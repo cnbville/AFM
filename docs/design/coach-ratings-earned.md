@@ -190,7 +190,7 @@ Cain chose on 2026-11-24: one skill maxes in one season of doing it every week. 
 | Top | Builder | Builds the whole program: staff, press, money | 4 and a signature |
 | Top | Institution | The program is his | 2 and a signature |
 
-**The base archetypes.** All three are open to every coach from day one: work is work. You pick your first archetype when you start your career, from the ones your road allows (section 8). That pick sets your starting tiers and what the world calls you. You hold a second or third base archetype once you have earned 8 of its 24 tiers.
+**The base archetypes.** All three are open to every coach from day one: work is work. You pick your first archetype when you start your career, from any road (section 8). That pick sets your starting tiers and what the world calls you. You hold a second or third base archetype once you have earned 8 of its 24 tiers.
 
 **Unlocking an advanced archetype** takes tiers you earned in its parents and one feat. The feat is read at your level, so a high school coach, a college coach and an NFL coach climb the same ladder.
 
@@ -343,14 +343,17 @@ Where reps come from:
 
 An ability you don't use for a full season drops one tier a season, never below tier 2, and keeps the perks it reached. It comes back at double speed. Your ratings move with it. An archetype you unlocked stays yours. Since only about a dozen abilities fit in your week, most coaches hold a dozen sharp abilities and the rest at tier 2 or 3.
 
-### 8. Where you start: your road and your first archetype
+### 8. Where you start: your road, your points and your first archetype
 
-- Your road's ratings are your start, as today (`setup.rs`, `BACKGROUNDS`).
-- You pick your first archetype from the ones your road allows. Its six abilities start at tier 1 or 2. Those tiers are already in your road's ratings, so they lift nothing; only tiers earned in play do.
-- Your road gives two cold abilities (version 2's blind spots). A cold ability reads 2 points low in its situation and levels at half speed until tier 1.
+Cain, 2026-11-28: "this shouldn't mean it's impossible for me to start with max evaluation, it should just mean that i should feel the effects of prioritzing one above the other". So a road never locks you out of anything. It sets what each choice costs, and what you didn't spend on shows.
+
+- **Your points.** As today (`setup.rs`, `BACKGROUNDS`, `you_from`): your road sets a total and its locked strengths. You can put any rating up to 20, paid for by points taken from the others. A locked strength can't go below its road's value. A Scout road starts Evaluation at 19, so 20 costs 1 point. A former NFL star starts it at 12, so 20 costs 8 points from his other ratings.
+- **Your first archetype.** Any of the three, from any road. The road's suggestion (the table) is where its points already sit, so it is the cheap pick. Another pick costs the points to lift its ratings.
+- **Starting tiers follow your points** (proposed, not confirmed): each of your first archetype's abilities starts at tier 1 if its rating is 15 or more and at tier 2 if it is 18 or more. Those tiers are already in your ratings, so they lift nothing; only tiers earned in play do.
+- **Cold abilities follow what you starved** (proposed, not confirmed): one ability under each of your two lowest ratings starts cold: the road's own (the table) where it sits under one of them, otherwise the first under that rating in section 6. A cold ability reads 2 points low in its situation and levels at half speed until tier 1. On a tie the road's own pair goes cold. So a former NFL star who takes 4 points each from Recruiting and Scheme to max Evaluation starts with Living Room and Install cold, not the road's Install and Flaw Fixing.
 - Nobody starts with an advanced archetype. Your road's past counts toward the tiers, never toward a feat.
 
-| Road | First archetype | Cold abilities |
+| Road | Suggested first archetype | Cold abilities if you don't move points |
 |---|---|---|
 | Former NFL star, Pro Bowler | Players' Coach | Install; Flaw Fixing |
 | Former NFL starter, journeyman | Players' Coach or Play Caller | End of Half; Boosters |
@@ -448,13 +451,13 @@ Cain was asleep and gave the proxy ("make decisions for me als long as you note 
 6. **Feats at your level**: each feat has a college, a high school and an NFL form (section 5), read against your own division, conference, district or league. Why: a Toledo coach can't sign a national top-five class, and a real reputation is made against your peers.
 7. **The feats themselves**: the table in section 5. Why: each is a thing coaches are really known for, and each can be read from what the world already stores.
 8. **Signatures**: one per advanced archetype, eight in all, each a full ability that starts at zero on the unlock. Why: an unlock needs something new to grind, and each signature needs the standing the feat gives.
-9. **Your first archetype**: you pick it at the start from the ones your road allows. Why: EA lets you pick; your road is your real past, so it limits the pick.
+9. **Your first archetype**: you pick it at the start, any of the three from any road; the road makes its own suggestion cheap and the others cost points (changed 2026-11-28 by Cain's rule in section 8: nothing is impossible, prioritizing is felt).
 10. **The base archetypes are open to all**: you hold a second or third at 8 of its 24 tiers. Why: nothing stops a real play caller from recruiting.
 11. **Three ways** (version 4's question): your team always, your screen when you play, your coach when you sim. Why: it is the only way found to keep his rule on manual play and sims.
 12. **Reps both ways** (version 4's question): a sim levels at the normal pace, your own calls at up to double or down to half. Why: playing well should pay, and simming should never be punished.
 13. **Ratings** (version 4's question): road plus earned, up to 6 when all of a rating's abilities are at tier 4. Why: the ratings he called useless now move because of what he did.
 14. **Rust**: one tier a season unused, never below tier 2, back at double speed, an archetype never lost. Why: coaches do go rusty at work they stop doing, and a title earned is not taken back.
-15. **Your road**: starting tiers in your first archetype and two cold abilities; no advanced archetype at the start. Why: the ladder is the game, so nobody starts up it.
+15. **Your road**: it sets your points and their cost, not what you may pick; starting tiers follow your ratings and your two cold abilities follow your two lowest (changed 2026-11-28 by Cain's rule in section 8); no advanced archetype at the start. Why: the ladder is the game, so nobody starts up it.
 16. **Weekly goals**: three from your real week, each paying about a week of bonus reps in one ability, one aimed at an archetype that is close. Why: an aimed grind.
 17. **The whole world**: every coach on the same abilities, ladder and feats, with his feats read from the world's history. Why: the AI on the same rules is a standing rule of this game.
 18. **The world reads your archetype**: hiring, recruits and staff candidates, as a small factor. Why: reputations are real, and "influences are noteworthy, rarely driving".
