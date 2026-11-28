@@ -96,7 +96,6 @@ The honeymoon ends when the first whistle blows. Let's use what's left of it. ~ 
 I like the way you carry yourself in this building. Let's see if the numbers I wrote down agree with me. ~ principal smooth
 Welcome to the part of the job where we pretend we aren't both a little nervous. ~ she warm
 Excuse the lack of small talk. Small talk is how meetings turn into hours. ~ impatient
-Let's start with the end. When it's all over in December, what should the scoreboard say? ~ ego
 Take it slowly if you like. Nothing on this list is due before kickoff. ~ patient
 Every time you win, I look smarter. So you can see where my interests lie. ~ ego
 Anything I forget to say today, I'll remember at two in the morning and text you. ~ modern meddler
@@ -322,7 +321,6 @@ If a player wants a meeting with you, give him one that day. Small things build 
 We'll know what kind of team this is by the time the leaves turn.
 Hard practices are fine. Disorganized practices are not.
 Teach the game to the young players like they'll all be coaches someday. Some of them will.
-The scoreboard's loud, but I'm listening for something quieter. Do the players like each other?
 I'd like to look up in a close game and see a coach who isn't rattled.
 Two bad games in a row shouldn't change what we believe. Remind everyone of that.
 Be aggressive with the things you can control. The rest will balance out over a season.
@@ -368,125 +366,66 @@ Take a second to enjoy the good weeks. They go by faster than the bad ones.
 I'd like to see ten minutes of unbelievable football in every game. The team that can do that wins a lot.
 
 @key boss.mid.open
-How are you coaching through a season while recruiting calls keep coming? ~ college
-Which walk-ons have earned a real look? I love those stories. ~ college warm
-I won't pretend the {record} start was the plan. Walk me through it. ~ college blunt
-Any redshirt decisions you're wrestling with right now? ~ college
-Is the team in a good place mentally? Seven games feels like a long time and a short one. ~ college
-What happens when the opponent does something you didn't prepare for? How does the staff adjust?
-How's the film study going? Do the players actually do the work? ~ college
-Where's the team's confidence right now, on a scale from shaky to rock solid?
+I won't pretend the {record} start was the plan. Walk me through it. ~ college blunt !pace=ahead
 I'd like to feel good about the Saturdays still ahead. Help me get there. ~ college
 This is the part of the year when programs show who they are. What are we showing?
 Where do we sit in the conference picture after {record}? ~ college
 I want to hear what's gone right before I hear what's gone wrong. ~ college patient
-{record} and eyes on us. I'd call that good pressure. Do you? ~ college
-I need to know who's actually starting by the end of this month and who's just hoping to. ~ college
-Our rivals won't wait for us to figure it out. How close are we to figuring it out? ~ college impatient
-There's a lot of money in this sport now, and it complicates every locker room. How's yours? ~ college nil
-How are the kids doing in class? I like to ask before anyone brings me a problem. ~ college warm
+Our rivals won't wait for us to figure it out. How close are we to figuring it out? ~ college impatient !pace=ahead
 Our donor base is paying attention to every snap. Reassure me, or tell me not to worry yet. ~ ad college smooth
 I won't micromanage you. I just want to feel in the loop. Where are we?
 Seven weeks in, I should know more than I do. Fill in the gaps for me. ~ college
-How would you grade the staff's game planning so far? I'll keep it between us. ~ college
 Let me hear it from you before I hear it from the radio. How's the team? ~ college
-You don't get many chances to turn a year around, and {record} may be one of them. Where do you see it going? ~ college
+You don't get many chances to turn a year around, and {record} may be one of them. Where do you see it going? ~ college !pace=ahead
 Forget the numbers for a minute. Does this feel like a good team to you?
-I can handle a rough stretch. What I can't handle is not knowing why. ~ college
+I can handle a rough stretch. What I can't handle is not knowing why. ~ college !pace=ahead
 Every program has a stretch where it either holds together or comes apart. Which stretch are we in? ~ college
-I haven't had breakfast with the team's leaders in a while. Who should I be talking to? ~ college
-I like how the team fights. I'd like to see if it can finish. What's your plan?
-How big a gap is there between this team and the best one on our schedule? ~ college blunt
-Is the offense where you want it by now?
-Every year around now, somebody on the roster starts thinking about transferring. Who is it this time? ~ college nil
 I'm a better listener when I'm not rushed. Take your time today. ~ college patient
-Give me the one thing keeping you awake at night, and the one thing letting you sleep. ~ college
-How would you describe this team's toughness? I don't mean practice drills. I mean in the fourth quarter. ~ college
-Where has the staff surprised itself this season? I want to know what's gone better than planned.
-Tell me what the football looks like when everything's clicking. I want to know what I'm hoping for. ~ college
-What's the first thing you'd tell a new fan about this team? ~ college smooth
+Where has the staff surprised itself this season? I want to know what's gone better than planned. ~ !pace=behind
 I wouldn't call it worry. I'd call it a hard look at where we stand. ~ college
-Is anybody in the building too comfortable? A team can get that way. ~ college blunt
-How's the team handling the noise from outside? Social media never rests. ~ college modern
-There are a couple of games I'm circling in red. I'd like to hear which ones you're circling. ~ college
-Our recruiting classes depend on how the fall goes. What does a strong finish do for us? ~ ad college
 Let's use this time well. I've got a few pointed questions and you've got the answers. ~ college
 Good seasons and bad ones both leave a mark. What's this one going to leave? ~ college
-Does the team believe in the game plan every week, or does it come and go? ~ college
-Do we have the horses to finish this season on a high note?
-We keep talking about development. Show me one player who proves it. ~ college
 You don't need to be careful with me. I'd rather have the real picture. ~ college
 When I got into this job, someone told me the middle of the season is where you find out what you've got. Let's find out. ~ ad college
-How's the staff's morale compared to the start of the year? I read faces fast, but I'd rather hear it. ~ college
-Is there someone on the roster you're about to lose to frustration? ~ college
 Take me through what's changed since the opener. The scheme, the lineup, the mood, all of it. ~ college
 I need a plain-spoken answer. Are we getting better or aren't we? ~ college impatient
-What are the next three weeks about? Give me a theme. ~ college
-Who surprised you in practice this week? I like hearing that kind of thing. ~ college
 I'll say what I always say. Be honest and I'll back you. Where are we? ~ ad college
 The scoreboard says {record}, but I want the story behind it. Start wherever you like. ~ college
 Our fans in {town} are loyal. They also have long memories. How are we doing? ~ college
-Is the rotation on the defensive line settled yet, or are you still searching?
-If a player came to you tomorrow wanting out, would you see it coming? ~ college nil
-The alumni magazine wants a coach's note for the fall issue. Help me with a line. ~ ad college
-I like what I've seen of the offense. I just can't explain it. Can you? ~ college
-Is the team practicing like a group that expects to win?
-Tell me where the line is between this team being young and this team being limited. ~ college blunt
 You don't owe me a pep talk. I want the truth about this roster. ~ college cold
 Football is what people in this town talk about at breakfast. I'd like to be ready for the next conversation. ~ college
-What's the one thing you'd change about how this season has gone? Don't hedge it. ~ college blunt
-Have you found the right guys at tackle yet? Everything else depends on them. ~ college meddler
+What's the one thing you'd change about how this season has gone? Don't hedge it. ~ college blunt !pace=ahead
 I keep a list of questions during the games. It got long. Let's go through it. ~ college meddler
-How's the staff dynamic? Anyone grinding the others down?
-When the season's over, what do you want to be able to say about this group? ~ college
 People pay attention to football in a way they don't to anything else I run. How's the team? ~ ad
-It's been a long stretch of Saturdays. How's your own energy holding up? ~ college warm
-I looked at the schedule from here to the finish. I like some of it and I'm nervous about the rest. ~ college
 Coach, I try to stay out of your hair. But {record} is worth a conversation. ~ college
-Our scholarship numbers are tight. Are you using them well? ~ ad college tight
 I like to tell people the team is in good hands. Let's make sure that's still true at {record}. ~ college smooth
-Look, I don't want to be the AD who's always in the way. Tell me where I'm useful. ~ ad college
-Who in this program is quietly doing great work? Give me a name I haven't heard. ~ college warm
-I read about a player who left another program for money. Is anything like that stirring here? ~ college nil
-How's the energy on game day Saturday mornings? I always ask the equipment staff, but I'd like your take. ~ college
 There was a time I thought {record} would settle the question for me. It didn't. Help me understand the team. ~ college
 I'm on campus all day and I hear football in every hallway. Tell me what to say back. ~ college
-Do you have everything you want from my office? If not, now's the time to say so. ~ ad college warm
-Last season ended {last_record}. I'm not going to compare. I just want to know whether this group knows it's different. ~ college patient
-What does the team need from this office that it isn't getting? ~ ad college
 Where do we stand after {record}, and what do you need from me?
 Give me the real picture at {record}, not the one you'd give a reporter.
 You know this building better than anyone. Walk me through where we are at {record}. ~ warm
 Quick question first: are we good enough to finish the year strong?
-Some people in this town have already written off the second half. I'm not one of them. Are you?
-If you could change one thing about the first half, what would it be?
+Some people in this town have already written off the second half. I'm not one of them. Are you? ~ !pace=ahead
+If you could change one thing about the first half, what would it be? ~ !pace=ahead
 Reed, sit down. Let's talk about the team and nothing else for twenty minutes.
 Our fans are patient until they aren't. Where does {record} put us on that scale?
-Let's go line by line through the roster. You start, I'll listen.
-Give me the number that matters most to you right now and tell me why.
 I'm curious how you're sleeping this week, and then I want the football update.
 Where are we on health, and where are we on the schedule ahead? Both matter at {record}.
 A lot of people are asking me whether this is the year. What do I tell them?
-Start with the thing that scares you most about the back half of the season.
-Tell me where the locker room is at. Not the press release version, the real one.
 The board wants a short update on the team. I'll give them whatever you give me.
 We're {record} and I'd like to know whether you still believe in the plan.
-What's the one player you've been surprised by this year, for better or worse?
 Let me hear your assessment before I form my own. That's how I like to work.
 With {record} on the board, what does a successful second half look like to you?
-Some folks think we need to make a change. I'd rather hear from you first what you think needs changing.
-How are the players handling all the outside noise right now?
-Every game we lose costs us more than a game. Help me understand how you're managing that.
-Let's get specific. Which three things do you need fixed before the next game?
+Some folks think we need to make a change. I'd rather hear from you first what you think needs changing. ~ !pace=ahead
+Every game we lose costs us more than a game. Help me understand how you're managing that. ~ !pace=ahead
+Let's get specific. Which three things do you need fixed before the next game? ~ !pace=ahead
 I'd like to know the team is getting better each week, not just hanging on.
 You have my full support, Coach, but I need more than optimism at {record}.
-Tell me what keeps you up at night about this roster.
-Be straight with me. Is this group capable of more than {record}?
+Be straight with me. Is this group capable of more than {record}? ~ !pace=ahead
 We're at the halfway point. Where do we go from here?
-Do the players believe in what the staff is teaching, or are they just going through the motions?
-I'd like a plan for the second half, not just a list of problems. What's the plan?
-How much of this season is bad luck and how much is us? I need an honest split.
-The money people want to know if this season is a loss. I'd like you to tell me it isn't.
+I'd like a plan for the second half, not just a list of problems. What's the plan? ~ !pace=ahead
+How much of this season is bad luck and how much is us? I need an honest split. ~ !pace=ahead
+The money people want to know if this season is a loss. I'd like you to tell me it isn't. ~ !pace=ahead
 
 @key boss.review.bad
 The film doesn't lie, and neither do I. It was a poor year. ~ blunt
@@ -538,7 +477,6 @@ Some years I'd be happy with effort alone. This wasn't one of them.
 I know you worked hard. I just need the results to catch up with the work.
 Every bad bounce in the world can't explain a gap this wide.
 That season was a long one for everybody who cares about this place.
-Where do you want to start, the film or the roster?
 The first thing people ask me at the grocery store is how the team is doing. Lately I dread it. ~ midwest !nfl
 This is a bottom-line business, and the bottom line isn't pretty. ~ owner tight
 Frankly, I'd have taken a close loss over some of what I watched. ~ blunt
@@ -573,7 +511,6 @@ We've got to be sharper in every area, starting with game planning.
 I'd rather lose arguing with you than lose quietly. So argue with me. What went wrong?
 People in {town} take this team personally. This year they took the losing personally too.
 There's a lot riding on how you handle the next few weeks. Please hear that. ~ smooth
-Let me ask the thing I've been dreading. Do you still want this job? ~ cold
 The kids on this team deserve a coach who sets the standard. I need to know that's you. ~ principal
 We aren't keeping up with the programs around us. That was the point of the goals. ~ college
 Maybe the goals were too high. I don't think so, but I've asked myself.
@@ -652,8 +589,6 @@ I have to be fair to you and fair to the kids. Right now I'm not sure I can do b
 I'll sit down with you once a month until spring. Whether you like it or not. ~ hs principal meddler
 Show me the offseason schedule. Weight room, 7-on-7, camps, all of it. I'll go through it with you. ~ hs meddler
 I'll be at the next practice. Don't change anything for me. ~ hs meddler
-I want to see the film of the first game and the last. Same team? Same plan? ~ hs meddler
-Your quarterback is a sophomore with a future. Why didn't he look like it? ~ hs meddler
 I've got a call from a father about playing time. I know it's a hard topic. We'll get to it. ~ hs principal
 Somebody posted the final score of the {rival} game on the school page with a laughing face. I took it down, but I saw it. ~ hs principal modern
 The kids' group chat about this season is brutal. I've seen screenshots. ~ hs principal modern
@@ -663,7 +598,6 @@ This isn't punishment. It's accounting. ~ hs cold principal
 Let's skip the speech about how hard the kids tried. I already believe that. ~ hs blunt
 The kids need a coach with answers. They didn't get answers this fall. ~ hs warm
 I want to see you in the weight room with them in January. Not in your office. ~ hs
-I've never had to ask a coach this before. Do the kids still like coming to practice? ~ hs principal
 I hate saying this to someone as sincere as you. You were out of your depth this fall. ~ hs warm blunt
 The community's patience is a gift. We used a lot of it this year. ~ hs principal patient
 There's a mother who still sends us baked goods. She's got no idea how tough this was. Let's earn those cookies. ~ hs warm
@@ -761,7 +695,6 @@ Every team that wins in this league had a bad stretch like this. We didn't climb
 Tell me the three things that changed between September and November.
 The school board is going to want numbers. I'd like you to bring the plan, not the excuses. ~ hs principal
 Our donors don't come to meetings to hear about heart. They want to see results.
-Some of that team looked like it had quit by October. Did it?
 I want the offseason calendar on my desk this week, every workout, every camp, every film session.
 Half the seniors came to see me about their futures. I didn't have good answers. ~ hs principal warm
 We're short on wins and short on answers. I'd like to fix at least one of those before spring.
@@ -1396,11 +1329,9 @@ My phone buzzed all fall. Some good news, some questions. Today I want to talk a
 I like where the freshmen are headed. I'd like the varsity to follow. ~ hs
 Our league's gotten deeper every year. Mixed results in it still count for something, just not enough. ~ ad college
 Revenue share is a big piece of the budget now. I want to see it move wins, not just sit on a spreadsheet. ~ ad college nil
-Walk-ons and scholarship kids both played big roles this year. Which group surprised you? ~ college
 Eligibility and academics held up. I'd like the wins column to be as steady. ~ ad college
 You got {met} of them. A first-year coach would take that. By next fall, I won't. ~ ad college
 There's a program worth backing here. I'm backing it. I'm also keeping score. ~ ad college
-Your assistants had a mixed year too. Which ones do you want back? ~ college
 Our fan base can live with a down year. It can't live with a confusing one. ~ ad college
 Your staff needs a hard look this winter. So does mine. ~ college blunt
 Mixed years are the hardest to read. A bad year at least tells you what to fix. ~ ad college

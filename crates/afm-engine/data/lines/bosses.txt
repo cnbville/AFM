@@ -52,21 +52,16 @@ I don't do moral victories. ~ impatient
 {record}. Talk to me. What do you see?
 We're {record}. I want your honest read, not the press conference version.
 Halfway home at {record}. What's working and what isn't?
-I've watched every game. I've got questions. Let's start with the lines. ~ impatient
-No agenda today. I just like to check in at the halfway point. How are the kids holding up? ~ patient !nfl
-I'm not worried about the record. I'd like to hear how the seniors are doing, and whether anybody's struggling in class. ~ principal patient
 {record}. I've got a lot of people asking me what that means. What does it mean? ~ owner
 I get calls too, Coach. Partners, sponsors, the league office. {record}. Tell me where this is going. ~ owner impatient
-I'm not here to talk X's and O's. I want to know how the boys are doing. Grades, attitude, all of it. ~ principal
 {record}. People stop me at the grocery store about it every week. How are you holding up? ~ hs
 The president asks me about us at every board meeting. {record}. Give me something to take upstairs. ~ ad college
-Sit down and close the door. How's the locker room?
 {record}, with the back half still to play. Tell me what you're worried about.
 I'll go first. I like some of what I see, and I don't like some of it. Your turn. ~ blunt
 Coach, good to see you. Everybody's talking about the team. {record}, and we're only halfway. ~ smooth
 {record}. Go. ~ cold
 I watch the gate as close as the scoreboard. {record}. Both matter. ~ tight !hs
-{record}. Explain to me what I'm watching every week. ~ hot
+{record}. Explain to me what I'm watching every week. ~ hot !pace=ahead
 
 # The end-of-season review, after he's read the goals. Facts: BASE, met.
 @key boss.review.good

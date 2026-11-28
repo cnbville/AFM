@@ -378,6 +378,12 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             let (wn, l) = facts::record_now(w, team);
             f.set("record", format!("{wn}-{l}"));
             s.narrate(format!("{} wants a word at the midpoint. You're {wn}-{l}.", b.link()));
+            // His opener asks what your answers answer, and one that
+            // assumes a bad stretch (or a good one) waits for one.
+            let pace = pace(w, team);
+            if let Some(p) = pace {
+                f.set("pace", p.key());
+            }
             let line = pen.line(&["boss.mid.open"], &spk, &f);
             s.them(
                 &b.name,
@@ -387,7 +393,6 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             // What you can say rests on where the season stands and who is
             // hurt (talk facts item 15): an option is on the table because
             // its fact is true.
-            let pace = pace(w, team);
             let rec = format!("{wn}-{l}");
             let (label, hint) = match pace {
                 Some(Pace::Ahead) => (
