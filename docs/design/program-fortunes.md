@@ -199,6 +199,22 @@ Built 2026-11-26 (thread "Make recruiter pull win at its level"). How it works: 
 - **Cause, from the rule's own terms**: a recruit's five favourites hold a national name (standing 0.94) for almost every 4-star and 5-star, so a great recruiter at a middling Power 4 school (standing about 0.80, a gap of 0.14 of the 0.25) keeps under half of his bond above the typical. The rule held the Group of 5, and it also held the Power 4 risers, who are the schools that make eras in real life (Utah, TCU, Baylor under Briles). The name term (0.4 of the standing) makes that gap large inside the Power 4.
 - Not merged on these numbers: the rule added a mechanism and no gain on the fitted arm. Cain said yes 2026-11-28 to a second arm: standing 0.9 level + 0.1 name, so Power 4 schools fight each other with nearly the whole bond and only the Group of 5 and FCS are held against the level above. Its results follow.
 
+### Second arm, measured 2026-11-28 (standing 0.9 level + 0.1 name; run 46143626604, the same four seeds)
+
+| Seed | Strength 1, 5, 10 years on | Win share 10 years on | Coach's share of class swings | Programs in both quarters | Group of 5 titles in 28 seasons | Marks met |
+|---|---|---|---|---|---|---|
+| 341 | 0.87, 0.74, 0.69 | 0.22 | 26% | 23 | 0 | 6 of 9 |
+| 351 | 0.88, 0.75, 0.68 | 0.19 | 27% | 24 | 0 | 6 of 9 |
+| 361 | 0.88, 0.73, 0.68 | 0.21 | 19% | 21 | 0 | 5 of 9 |
+| 371 | 0.88, 0.74, 0.68 | 0.19 | 14% | 34 | 0 | 5 of 9 |
+| Real | 0.74, 0.55, 0.49 | 0.21 | 29% | 27 | | |
+
+- **The head coach's share of class swings** went from 8 to 18% (first arm, mean 11.5%) and 9 to 16% (the fitted arm) to 14 to 27%, mean 21.5%: two seeds in the 20 to 35% band, one at 19%, one at 14%.
+- **No Group of 5 title on any seed** in 28 seasons (the stronger bond without the rule: 3 to 5). Most titles in any 15 years 5 to 7 (real 6), champions in the last 15 years 7 to 9 (real 8).
+- **Win share 10 years on 0.19 to 0.22** (real 0.21) and programs in both quarters 21 to 34 (real 27) are at real.
+- **Strength 10 years on is unchanged at 0.68 to 0.69** (the mark under 0.60, real 0.49; the fitted arm 0.67 to 0.71). A second lever is needed for it, not a bigger bond: the stronger bond without the rule reached 0.53 to 0.61 only through Group of 5 risers.
+- **Taken**: the second arm is the one merged (`BOND_NAME` 0.1, `LEVEL_STEP` 0.25, the stronger bond). The coach's-share mark is met on average; strength persistence is still open (`GAPS.md`).
+
 ## Questions
 
 **1. Should the name a recruit reads come from the results he has lived through?** Tradition becomes half a slow all-time part (the titles and history it holds today) and half the program's results over about the last 20 seasons, recent ones weighing more (a season's weight halves in about seven years). Today tradition keeps 99.5% of itself a year and only titles add to it. This keeps the confirmed rule that tradition is a steady grade.
