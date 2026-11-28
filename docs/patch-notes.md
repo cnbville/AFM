@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.724 (28 Nov, shipped): a coach's recruiting bond wins at his school's level first (program fortunes lane P3) (PR #675)
+**TLDR:** A great recruiter now wins the recruits at his own level first, so a rising program can build the best class among its rivals before it takes on the national names.
+- A coach's recruiting skill counts for more against schools at his program's level and below. (PR #675)
+- Against a much bigger name, a great recruiter's edge fades until the program has won enough to close the gap. (PR #675)
+- Recruiting skill matters more overall, with an average coach unchanged against schools at his level. (PR #675)
+- Look at: a Group of 5 head coach with a high recruiting rating and the classes he builds against his league. (PR #675)
+- Docs and tooling merged too, no game change: NFL scoring creep: the January rosters play the same on one engine (PR #685); NFL scoring creep: gone on the rebuilt engine, the men were not the cause (PR #686).
+
 ## 0.2.723 (28 Nov, shipped): no game change
 **TLDR:** Nothing new in the game in this version, so there is no need to update for the game's sake.
 - Docs and tooling merged too, no game change: Scheme duel test (section 12, lane GP0): duel_check and its baseline (PR #683); Future run, resume: creep jobs on the kept worlds, second job again after an upload… (PR #684).

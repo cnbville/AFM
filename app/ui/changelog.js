@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.724", date: "28 Nov", title: "A coach's recruiting bond wins at his school's level first (program fortunes lane P3)",
+    notes: [
+      "A great recruiter now wins the recruits at his own level first, so a rising program can build the best class among its rivals before it takes on the national names.",
+      "A coach's recruiting skill counts for more against schools at his program's level and below.",
+      "Against a much bigger name, a great recruiter's edge fades until the program has won enough to close the gap.",
+      "Recruiting skill matters more overall, with an average coach unchanged against schools at his level.",
+    ],
+  },
+  {
     v: "0.2.722", date: "27 Nov", title: "Talks: a player sees his own game, so a coach's word about his play is judged by it",
     notes: [
       "Players now know their own game. Tell a player something about his play and he answers from how he really plays, so a man who is weak at something doesn't act surprised to hear it.",
