@@ -1,0 +1,1515 @@
+# The press's questions by what they ask, and your answers to each (thread "Fix talk options that
+# ignore the question", 2026-11-28; written by tools/linebank/angles.py from the press bank, sorted by
+# the model). A reporter's question is one angle of its topic, and the answers on offer are that
+# angle's: press.q.<topic>.<angle> the question, press.a.<topic>.<angle>.<pick> your words for each
+# pick (its move and what it does stay the topic's own, folk/press.rs). Format in folk/voice.rs.
+
+# vision, expect: What fans should expect, what a good first season is, a number of wins.
+@key press.q.vision.expect
+Coach, welcome to {town}. What should {team} fans expect in year one?
+What does a successful first season look like? Is there a number?
+How will you measure success in year one?
+What should the fans be excited about?
+What's your message to this fan base? ~ nfl
+Is there a win total that would disappoint you in year one?
+Is the playoff a realistic goal for {team}? ~ college
+If we're sitting here in three years, what has to be true for you to call it a success?
+What do you owe the season ticket holders? ~ !hs
+How do you manage expectations coming off {last_record}?
+What would a bad first year look like?
+Do you understand what people here expect? ~ hot
+Year one goal, Coach? ~ impatient
+The old-timers in {town} remember how it used to be. What do you tell them? ~ old
+What do you think the fans expect?
+Are expectations here too high, too low, or about right?
+Is a state title a realistic goal here? ~ hs
+@key press.a.vision.expect.0
+We're here to win championships. Not someday. Now.
+Expect to win. This year, not three years from now.
+@key press.a.vision.expect.1
+It's a process. We'll build it the right way.
+Year one is about the foundation. The wins follow the work.
+@key press.a.vision.expect.2
+I want a team this town is proud of, on and off the field.
+Expect a team that plays hard and represents {team} the right way.
+
+# vision, timeline: How long it takes, how quickly you can turn it around, rebuild or win now, patience.
+@key press.q.vision.timeline
+This team went {last_record} last year. Is this a rebuild, or do you expect to win right away?
+How long does it take to build what you want to build here? Be honest.
+What's your timeline? Because people around here don't tend to be patient. ~ blunt
+How quickly can you turn this around?
+How will you balance winning now and building for later?
+Is there a timeline you've set for yourself?
+What's your timeline to win, in one sentence? ~ impatient
+When does this team win? ~ impatient
+Is this roster built to win now? ~ nfl
+How patient do you need people to be?
+When do you expect to compete for a championship?
+Is a conference title realistic in your first few years? ~ college
+What's the difference between a good year one and a good year three?
+Will you be disappointed if you aren't in the playoffs by year three?
+What would make year three a failure?
+How will you handle it if the first year is rough?
+Do you think you'll be judged fairly in year one?
+What would you tell someone who expects a quick fix?
+@key press.a.vision.timeline.0
+There's no rebuild here. We expect to win right away.
+Quickly. I didn't come here to wait.
+@key press.a.vision.timeline.1
+It takes time to build it right, and I won't skip steps. Judge us in a couple of years.
+It takes a few recruiting classes. I'd rather build it once than build it twice.
+@key press.a.vision.timeline.2
+However long it takes, people here will be proud of how we do it.
+
+# vision, rival: Closing the gap with the rival or the best team around, the rival as the measuring stick.
+@key press.q.vision.rival
+You're going to get asked about {rival} a lot. Have you circled that one yet?
+The series with {rival} stands at {series}. What do you make of that number?
+Is beating {rival} the first thing people here will judge you on?
+How do you close the gap with {rival}?
+Do you hate {rival} yet, Coach?
+Is {rival} the measuring stick for {team}?
+What does a win in {rivalry} do for a program like this one?
+@key press.a.vision.rival.0
+We're not here to close the gap with {rival}. We're here to beat them, starting this year.
+We're not here to close the gap. We're here to pass them, starting this year.
+@key press.a.vision.rival.1
+{rival} earned where they are. We close that gap one class and one season at a time.
+They earned where they are. We close that gap one class and one season at a time.
+@key press.a.vision.rival.2
+We'll worry about us. Build a team this place is proud of and the gap takes care of itself.
+
+# vision, believe: Why people should believe you, after years of promises; what you know that others did not.
+@key press.q.vision.believe
+Fans here have heard a lot of promises. Why should they believe this time is different? ~ blunt
+I've covered this program for a long time. What do you know about it that the last few guys didn't? ~ old
+What makes you think you can win here? ~ blunt
+What do you say to people who wanted someone else? ~ blunt
+I've seen a lot of introductions in this room. What do you bring that's different? ~ old
+How do you win over fans who are skeptical?
+Are you just going to tell us what we want to hear? ~ hot
+I wrote that you were the right hire. How do you plan to prove me right? ~ ego
+@key press.a.vision.believe.0
+Because this time we win. Hold me to it.
+@key press.a.vision.believe.1
+I'm not asking anyone to believe a speech. Watch how we work and judge us on that.
+@key press.a.vision.believe.2
+Because I'm going to earn it, on the field and in this community.
+
+# vision, identity: What your team will look like and be about, the first thing you change, your first message.
+@key press.q.vision.identity
+You've been on the job about forty-eight hours. What's the first thing you want to change?
+What does a {team} team look like under you? Offense, defense, the whole picture.
+Friday nights are a big deal in {town}. What kind of team are people going to see? ~ hs
+What's the identity of a {team} team going to be?
+What kind of culture do you want in the locker room?
+What's the first message you'll give the players?
+What do you want to be known for here?
+Paint us the picture of a {team} team three years from now. ~ smooth
+How will Sundays look different under you? ~ nfl
+Is the locker room ready for what you want to do?
+What was the biggest thing missing from the {last_record} team?
+Is there a team you want to model {team} after?
+How do you build a culture when the roster turns over every year? ~ nfl
+You'll stand in front of these players for the first time this week. Before any scheme or depth chart, what do you want them to understand about who you are? ~ patient
+@key press.a.vision.identity.0
+Tough, physical, and winning. Starting this year.
+@key press.a.vision.identity.1
+Disciplined and well coached. It'll take time to look the way I want, and that's fine.
+@key press.a.vision.identity.2
+A team that plays hard, handles itself right, and makes this town proud.
+
+# vision, bosses: What the administration, the school or ownership expects of you and how soon.
+@key press.q.vision.bosses
+What did the administration tell you they expect? ~ college
+What did ownership tell you they expect, and how soon? ~ nfl
+What do you need from the people above you to succeed?
+How do you see your relationship with ownership? ~ nfl
+Did you get any promises about time before you said yes?
+What did the interview tell you about the people you'll work for?
+@key press.a.vision.bosses.0
+They expect to win now. So do I.
+@key press.a.vision.bosses.1
+They know it's a build. We agreed to do it the right way, and they'll give it time.
+@key press.a.vision.bosses.2
+They want a program everybody here can be proud of. That's what I want too.
+
+# oldcoach, legacy: What the last coach built, following him, his shadow or standard, being compared to him.
+@key press.q.oldcoach.legacy
+How do you follow what {old} built here?
+{old_last} won a lot of games here. Is that a shadow or a standard?
+Does it help or hurt, following {old}?
+How do you handle the shadow of {old}?
+Is it hard to follow someone like {old}?
+How do you replace a coach like {old}?
+What do you respect most about what {old} did here?
+How do you talk about {old_last} with the players?
+Will you be compared to {old} all season?
+Are you different from {old_last}? How?
+Does following {old} make the job easier or harder?
+How do you honor {old}'s legacy while building your own? ~ smooth
+I covered {old_last}'s whole run here. Do you know what you're walking into? ~ old
+How well do you know {old_last}'s work?
+Is there anything you admire in how {old_last} ran things?
+What's {old}'s legacy here, as you see it?
+What part of {old_last}'s legacy do you want to protect?
+What did {old_last} build that will outlast his time here?
+What do you want people to say is different about you than {old_last}?
+In what ways are you like {old_last}?
+Do you want to be measured against {old_last}, or on your own?
+Will there be a moment this season to recognize {old_last}?
+What would you want {old_last} to say about this place in five years?
+What would make {old_last} proud of what you do here?
+Did {old_last} coach a lot of these kids' fathers? ~ hs
+What did {old_last} do well on the recruiting trail? ~ college
+You and {old_last} come from very different schools of thought, wouldn't you say? ~ smooth
+What's a story you've heard about {old_last} that stuck with you? ~ warm
+Following a coach is one of the hardest jobs in sports. Some men try to erase the past and some try to carry it. Where do you fall, and why? ~ patient
+I covered the coaches before {old_last} too, and most of them didn't last. What makes you different? ~ old
+What did you learn about this place from watching {old_last}'s teams?
+Do you want the players to stop comparing you to {old_last}, or is that only natural?
+Did following {old_last} make you want this job more or less?
+What did people tell you about {old_last} when you were deciding on this job?
+Did {old_last}'s results set expectations that help you or hurt you?
+What does {old_last}'s time here tell you about what this job asks of a coach?
+What does the man who follows {old_last} have to be?
+Do you get a honeymoon after {old_last}?
+Are you a louder coach than {old_last}?
+How do you plan to handle the questions about {old_last} that are going to keep coming?
+Did {old_last}'s teams play hard for him?
+Is any part of you nervous about following {old_last}?
+Will people around here judge you by {old_last}'s best year or by his last one?
+Do you see {last_record} as the standard to beat or a number to forget?
+Will {old_last}'s name stay on anything around the school? ~ hs
+I've written plenty about {old_last}. What should I be writing about you? ~ ego
+What's one thing {old_last} did that you wish you'd thought of?
+Is it easier to follow a coach who won or one who didn't?
+What's the best thing {old_last} built that nobody outside the building sees?
+What's the kindest thing anyone here has said to you about {old_last}? ~ warm
+Is it going to drive you crazy hearing {old_last}'s name every week? ~ hot
+@key press.a.oldcoach.legacy.0
+{old_last} built a lot here, and I'm grateful for it.
+A lot was built here before me, and I'm grateful for it.
+@key press.a.oldcoach.legacy.1
+That's the past. I'm here to talk about what's next.
+
+# oldcoach, keep: What you keep from the last staff: the system, traditions, the roster's fit, his assistants.
+@key press.q.oldcoach.keep
+Are you keeping anything {old_last} did, or is it a clean slate?
+How much of {old_last}'s staff are you keeping, and how did you decide?
+{old_last} ran a very different system. How long does the changeover take?
+The last staff recruited this roster. How much of it fits what you want to do?
+What did {old} build here that you want to keep?
+Are you going to keep any of {old_last}'s traditions?
+How much of {old_last}'s system will you keep?
+Is there a part of {old_last}'s program you want to change right away?
+Are you going to keep anyone from {old_last}'s staff?
+Did {old_last} leave you a good roster?
+What will your program borrow from {old_last}'s? ~ smooth
+Will {old_last}'s assistants stay on at the school? ~ hs
+{old_last}'s recruits are your roster now. How do you see them? ~ college
+How do you handle a roster built for {old_last}'s scheme? ~ nfl
+Which of {old_last}'s assistants have you talked to?
+How do you handle assistants who were loyal to {old_last}?
+What do you tell an assistant from the last staff whose job depends on you?
+Will {old_last}'s coordinators get an interview with you?
+Is there anything behind the scenes from {old_last}'s operation you'd keep, from the weight room to the video staff?
+Have any of {old_last}'s assistants asked to stay?
+How much continuity do you want with {old_last}'s staff?
+What will look different from {old_last}'s teams right away?
+How much of {old_last}'s playbook will the players recognize?
+How do you change the system without throwing out what the players already know?
+Have you ever borrowed anything from {old_last}'s playbook?
+How long before the players stop running {old_last}'s stuff out of habit?
+Will the terminology change from {old_last}'s?
+What's the biggest difference between your offense and {old_last}'s?
+Will you keep {old_last}'s summer program? ~ hs
+Will the middle school and youth teams keep running {old_last}'s system, or yours? ~ hs
+How much of {old_last}'s academic support setup stays in place? ~ college
+Is the culture {old_last} built something you can recruit to? ~ college
+Will you keep {old_last}'s practice week, or change the rhythm?
+People speak well of {old_last}, but they're excited about something new. What do you bring that's new? ~ smooth
+Are you changing the scheme from {old_last}'s, yes or no? ~ cold
+{old_last}'s system, keep it or scrap it? ~ impatient
+You'd be wise to keep {old_last}'s defensive staff. Have you thought about that? ~ meddler
+Wouldn't it be smart to keep a few of {old_last}'s people just for the locker room? ~ meddler
+How many of {old_last}'s players do you see as starters for you?
+Did {old_last} leave you a culture you can work with?
+How much of {old_last}'s offseason program will you keep?
+Will you keep {old_last}'s captains, or start the leadership over?
+Does {old_last}'s depth chart mean anything to you?
+Did {old_last}'s staff help with the transition?
+Was anything left half done that you have to finish first?
+Will {old_last}'s team rules stay in place?
+Did {old_last} have a leadership council, and will you keep one?
+Will practices run longer or shorter than they did under {old_last}?
+Is there anything about how {old_last} dealt with the media that you'll copy?
+What does the depth chart {old_last} left say about the next two years?
+Did {old_last} leave this team younger or older than you'd like?
+How many seniors did {old_last} leave you? ~ !nfl
+Will the photos from {old_last}'s time stay on the walls?
+How do you separate your respect for {old_last} from the need to change things?
+Is there something {old_last} never tried that you will?
+Will playing time be handed out differently than it was under {old_last}?
+How much of a culture shift should the players expect after {old_last}?
+Will your first season look like a clean break from {old_last}, or a handoff?
+{old_last}'s final team went {last_record}. How many of those players are coming back?
+Is the last draft class under {old_last} a group you can build around? ~ nfl
+How many of the free agents signed under {old_last} fit what you want? ~ nfl
+How many of {old_last}'s signees are already on campus? ~ college
+Every coach leaves fingerprints on a place. When you walk through this building, where do you see {old_last}'s, and which ones will you keep? ~ patient
+Is there a player {old_last} was building around who you'll build around too?
+How do you keep the good habits {old_last} left and drop the bad ones?
+Has anything about {old_last}'s setup surprised you, good or bad?
+Will {old_last}'s game-day routine stay?
+Will the music at practice change from {old_last}'s day?
+What did {old_last}'s players tell you they want to keep?
+What did {old_last}'s players tell you they want changed?
+Will the support staff {old_last} built, the analysts and the recruiting people, stay on? ~ college
+How much of {old_last}'s portal class is staying? ~ college
+Will {old_last}'s junior varsity and freshman coaches stay? ~ hs
+Isn't it true you'd do a lot of things differently than {old_last}? ~ smooth
+Every program has a story it tells about itself, and {old_last} wrote part of this one. What part of that story do you want to keep telling? ~ patient
+You'd do well to keep {old_last}'s offense for a year and change it slowly. Agree? ~ meddler
+@key press.a.oldcoach.keep.0
+A lot of what {old_last} built stays. You don't throw out what works.
+A lot of what was built here stays. You don't throw out what works.
+@key press.a.oldcoach.keep.1
+We'll do it our way, and that starts today.
+
+# oldcoach, contact: Whether you have talked to the last coach, his advice, your relationship with him.
+@key press.q.oldcoach.contact
+{old} is still well thought of in this town. Have you talked to him?
+What's your relationship with {old}, if you have one?
+Have you sat down with {old_last} yet? A lot of people in this town played for him. ~ hs
+Have you reached out to {old}?
+What's your relationship with {old_last} like?
+Did {old_last} give you any advice?
+What do you think {old_last} would say about you taking over?
+Have you had a chance to get to know {old_last}? ~ warm
+How has {old} welcomed you? ~ warm
+Is it true you've talked to {old_last}? ~ impatient
+{old_last} still teaches at the school. Have you talked? ~ hs
+Did you know {old} before you took this job?
+Has {old_last} reached out since the announcement?
+What would you want to ask {old_last} if you sat down with him?
+Do you and {old_last} share any coaching roots?
+Would you invite {old_last} to practice?
+If {old_last} wants to come to a game, is there a seat for him?
+Is there a role for {old_last} here if he wants one?
+Do you want {old_last} around, or is it better for everyone if he gives you some room?
+Did {old_last} give you a scouting report on the roster?
+Did {old_last} leave you any notes?
+Has anything {old_last} told you surprised you?
+What do you hope {old_last} thinks when he watches your first game? ~ warm
+I've known {old_last} a long time. What do you think he'd tell you to watch out for? ~ old
+Did {old_last} ever give you advice earlier in your career?
+Is it easier to follow a coach you know or one you don't?
+Have you thought about how {old_last} must feel watching someone else take over?
+Do you think {old_last} will be rooting for you?
+Would you want {old_last}'s blessing?
+Was there any overlap with {old_last} during the handoff?
+What's your read on {old_last} as a man, not a coach?
+Do you have any idea what {old_last} plans to do next?
+Is there something you want to say to {old_last} publicly?
+Did you ever interview for a job on {old_last}'s staff?
+Did you ever recruit against {old_last}? ~ college
+Would {old_last} have hired you onto his staff?
+Would you want {old_last} to speak to the team at some point?
+Did {old_last} have any say in who replaced him?
+You should get {old_last} on the phone before your first game. Will you? ~ meddler
+I've seen {old_last} on his best days and his worst. What do you know about the man? ~ old
+If {old_last} calls with advice during the season, will you take it?
+Would you ever want to coach against {old_last} down the road?
+How would you feel if {old_last} turned up on a rival's staff?
+Are you going to read what {old_last} says about you?
+If {old_last} criticizes you publicly, how will you respond?
+@key press.a.oldcoach.contact.0
+I have a lot of respect for {old_last}, and that door is always open.
+I have a lot of respect for the man, and that door is always open.
+@key press.a.oldcoach.contact.1
+Whatever's between {old_last} and me stays between us. Today is about this team.
+Whatever's between the two of us stays between us. Today is about this team.
+
+# oldcoach, critique: What the last coach got wrong, whether he was pushed out or treated unfairly, whether you are better than him.
+@key press.q.oldcoach.critique
+There were a lot of questions about how things ended for {old_last}. Did any of that give you pause? ~ blunt
+What did {old_last} get wrong? ~ blunt
+Was {old_last} pushed out, from what you know? ~ blunt
+What did {old_last} do wrong? ~ blunt
+Are you better than {old_last}? ~ blunt
+Some people say {old_last} was treated unfairly. Do you agree? ~ blunt
+Do you think you can top what {old_last} did? ~ ego
+{old_last}'s last team went {last_record}. What does that tell you about where things stand?
+How much of the {last_record} do you put on the roster and how much on the coaching?
+Was {last_record} better or worse than that roster deserved?
+What did the AD tell you about {old_last}'s tenure? ~ college
+Was {last_record} good enough under {old_last}? ~ blunt
+What can you do that {old_last} couldn't? ~ blunt
+Do you think {old_last} left this place better than he found it? ~ blunt
+What did {old_last}'s teams struggle with on film?
+Did {old_last} play the young players enough?
+Is there a player {old_last} didn't use the way you would?
+{last_record} was {old_last}'s last season. How much do you want to know about why?
+Will you be stricter than {old_last}?
+Will you be more hands-on than {old_last} was?
+How do you talk about {old_last} without sounding like you're criticizing him?
+Is there anything about {old_last}'s time here you won't comment on?
+Did the people who hired you say what they wanted different from {old_last}?
+How much did the {last_record} season have to do with you taking this job?
+Are you saying {old_last} did it wrong? ~ hot
+How much of what you heard about {old_last} turned out to be true once you got inside?
+Was {old_last} the problem? ~ blunt
+@key press.a.oldcoach.critique.0
+I'm not going to criticize {old_last}. A lot of good was done here.
+I'm not going to criticize the last staff. A lot of good was done here.
+@key press.a.oldcoach.critique.1
+I'm not going to grade the last staff. I'm here to talk about what's next.
+
+# oldcoach, loyal: Winning over the players, fans and town who loved the last coach; players who miss him.
+@key press.q.oldcoach.loyal
+Some of {old_last}'s players were very loyal to him. How do you win that locker room over?
+How will you win over the players who loved {old_last}?
+Do you feel you have to win over the fans who liked {old_last}?
+The players say they miss {old_last}. How do you handle that? ~ blunt
+A lot of people in {town} played for {old_last}. How do you win them over? ~ hs
+How do you keep {old_last}'s players from going to the portal? ~ college nil
+What do you say to a player who gave everything he had for {old_last}?
+Are you worried some of {old_last}'s players will check out?
+Have any of {old_last}'s players reached out to you?
+Do the leaders in the locker room still talk to {old_last}?
+How long before the players stop thinking of {old_last} as their coach?
+Will you let the players talk about {old_last} freely?
+How do you handle a team going through a coaching change it didn't choose?
+What do you say to the booster club members who were close to {old_last}? ~ hs
+Has the principal told you how the school feels about {old_last}? ~ hs
+How do the boosters who backed {old_last} feel about you? ~ college
+Do the veterans who played for {old_last} need to be won over? ~ nfl
+Are you ready for people calling for {old_last} the first time you lose? ~ hot
+In Texas a head coach's name gets tied to a town. How do you make {town} yours after {old_last}? ~ texas hs
+People here don't change their loyalties fast. How patient will you be with the ones still in {old_last}'s corner? ~ midwest
+Is there a player who will miss {old_last} more than anyone?
+How did {old_last} connect with the community, and will you do it differently?
+Will you invite the players from {old_last}'s best teams back?
+Did you talk to any of {old_last}'s former players before you said yes?
+How do you keep {old_last}'s players from feeling like their past doesn't count?
+Did any of {old_last}'s players enter the portal after the change? ~ college
+Have you met with the families of {old_last}'s seniors? ~ hs
+What do {old_last}'s players need to hear from you first?
+What would you want {old_last}'s former players to say about you a year from now?
+How do you handle the veterans who signed here to play for {old_last}? ~ nfl
+How much of the town still calls this {old_last}'s team? ~ hs
+My readers have strong feelings about {old_last}. What do you want them to know about you? ~ ego
+@key press.a.oldcoach.loyal.0
+Those players loved {old_last} for good reasons. I'll earn their trust the same way.
+Those players had good reasons to love the last staff. I'll earn their trust the same way.
+@key press.a.oldcoach.loyal.1
+I'll earn them the way anybody does: by what we do from here.
+
+# recruiting, state: Keeping the state's players home, where you recruit hardest, the state's high school coaches.
+@key press.q.recruiting.state
+How do you plan to recruit this state?
+The best players in this state have been leaving for years. How do you keep them home?
+Have you been on the phone with the high school coaches yet?
+What's the recruiting footprint going to look like? In-state first, or national?
+Where are you going to recruit hardest?
+How important are the high school coaches in this state to you?
+How do you plan to keep local players at home?
+What part of the country do you have the best ties in?
+What's your message to the high school coaches in {town}?
+The last staff struggled to keep players home. Why will you be different? ~ blunt
+I've watched a lot of coaches try to recruit this state. What's your plan? ~ old
+How many hours from {town} does your recruiting footprint reach?
+Which neighboring states will you work hardest?
+Is there a city you have to win to win here?
+Are there parts of the map you think this program has underworked?
+How far will you go for the right player?
+What share of the roster do you want from in-state?
+How many of the top players in this state can you realistically sign?
+What do you say to the in-state kid who grew up a {rival} fan?
+Is there an in-state player you've already called?
+How important is it to land the top in-state player every year?
+How do you earn the trust of a high school coach who's never met you?
+How often will your staff be inside the state's high schools?
+What do high school coaches want from a college staff?
+What's the fastest way to lose a high school coach's trust?
+Which high schools will you fight {rival} for?
+I've covered recruiting in this state for years. The kids I talk to don't know you yet. How do you fix that? ~ ego
+You should hire a couple of the big high school coaches in the state. Have you thought about it? ~ meddler
+Texas turns out more Division I players than most states. How much of your class comes from right here? ~ texas
+This part of the country doesn't turn out the numbers the South does. Where will you find players? ~ northeast
+Which high school in the state do you visit first?
+How do you recruit a kid whose high school coach is closer to another program?
+How much does distance from home matter to the kids you want?
+Will you recruit kids from {town} itself?
+Is there a high school in the state that should be sending players here and isn't?
+If you don't land the in-state kids in year one, what then? ~ blunt
+How do you recruit a kid who doesn't want to leave home?
+How do you handle a high school coach who's pushing a player you don't want?
+Is there a high school coach in this state you already know well?
+Does the conference you're in shape where you recruit?
+Every coach says he'll recruit the state. Tell us what that means for you, week by week, in the first month. ~ patient
+I'd go after the top quarterback in the state before anyone else. Is he on your list? ~ meddler
+@key press.a.recruiting.state.0
+We're going to build a fence around this state.
+The best players in this state stay home. That starts now.
+@key press.a.recruiting.state.1
+We'll recruit everywhere. Best players we can find.
+
+# recruiting, pitch: How you sell the program, its selling points, winning recruiting battles against bigger schools.
+@key press.q.recruiting.pitch
+What do you tell a kid who grew up dreaming about playing somewhere else?
+How does NIL factor into your pitch here? ~ nil
+With revenue sharing, can this school compete with the big budgets for top recruits? ~ nil blunt
+How do you sell {team} to a recruit?
+What's the biggest selling point of this program?
+What's your pitch to a kid with offers from bigger programs?
+How do you plan to compete with the schools around you for players?
+How do you recruit against negative recruiting?
+Can you win recruiting battles here? ~ blunt
+Is it possible to recruit at a high level here? ~ blunt
+How can you sell stability after all the turnover? ~ blunt
+Does revenue sharing change your recruiting pitch? ~ nil
+How do you sell a class the sites don't like?
+How do you sell the degree here?
+What does {town} offer an eighteen-year-old?
+How do you sell a program coming off {last_record}?
+What do you tell kids about playing early?
+Do you sell the NFL path, the degree, or the money first?
+How do you sell yourself to a kid who's never heard your name?
+What do you sell to a kid from far away?
+How do you sell the conference?
+How often do you expect to go head to head with {rival} for the same kid?
+What do you have that {rival} doesn't?
+What do you expect {rival} to say about you on the recruiting trail?
+Does beating {rival} on the field matter more than beating them for recruits?
+Do the graphics and edits still move the needle with recruits?
+How do you sell player development when you've just arrived?
+Will you cut corners to land players? ~ blunt
+You've got a reputation as a closer. Is that fair? ~ smooth
+I remember when a handshake in a living room sealed it. What seals it now? ~ old
+Will game days be your biggest recruiting tool?
+How much of the pitch is campus life away from football?
+Does the weather here help you or hurt you with recruits?
+Which former players will you lean on to sell this place?
+Is the NFL pipeline from this school strong enough to sell?
+How do you sell a kid on development over a bigger NIL number?
+Does your coaching style sell itself, or do you have to sell around it?
+Isn't recruiting here a losing fight? ~ hot
+How long until the wins on the field start helping you recruit?
+How do you sell a high school kid on a path to the field when you can always add a transfer over him?
+Why should a kid trust a coach who just got here? ~ hot
+@key press.a.recruiting.pitch.0
+The best players in this state belong here, and we're going to tell every one of them that.
+@key press.a.recruiting.pitch.1
+We sell what's real: playing time, development and a degree. The right kids will come.
+
+# recruiting, family: What you tell parents and families, families who want guarantees or promises.
+@key press.q.recruiting.family
+What do you want parents to know about you?
+What will you tell the families who visit? ~ warm
+What do you tell a committed kid's family the first time you meet them?
+What will you tell a parent who asks about graduation rates?
+What do you want a recruit's parents to feel after they meet you?
+Is honesty a recruiting tool for you?
+What will you never promise a recruit?
+How involved do you want parents in the process?
+What do you learn on a home visit that you can't learn anywhere else?
+Down here you win in the living room with mama at the table. Are you good at that? ~ south
+Do you recruit the player or the family?
+How do you handle a family that wants guarantees?
+How do you keep a recruit's family from getting bad advice?
+What do you say when a family asks how long you'll be here?
+@key press.a.recruiting.family.0
+Every family in this state is going to hear from us first. That I can promise.
+@key press.a.recruiting.family.1
+I don't promise playing time to anybody. I promise an honest chance to earn it, and the truth.
+
+# recruiting, approach: Your recruiting philosophy, what you look for, how you evaluate, the portal against high school, junior colleges, rankings, character.
+@key press.q.recruiting.approach
+Will you go to the junior college ranks to fill holes early?
+The recruiting sites had last year's class near the bottom of the league. Does that matter to you? ~ !pre2000
+How much of this roster is going to come from the portal, and how much from high school? ~ nil
+What's your recruiting philosophy?
+What do you look for in a recruit beyond talent?
+How will you approach the junior college ranks?
+Are you going to recruit the transfer portal heavily? ~ nil
+How do you evaluate a high school player?
+Will you take chances on players with off-field questions?
+Do you put much stock in the recruiting rankings?
+Will you offer early, or wait to evaluate?
+How do you think about academics in recruiting?
+What does the ideal {team} recruit look like? ~ smooth
+Walk us through your recruiting approach. ~ smooth
+Will the portal or high school recruiting be the priority? ~ nil
+Does an in-state kid get the benefit of the doubt when you evaluate him?
+Which positions will you go to the portal for first?
+How do you evaluate a transfer differently from a high school player?
+Is the portal a short-term fix for you or a long-term plan?
+What do you ask a player who's leaving somewhere else?
+How do you balance portal players and high school signees in one locker room?
+Is there a kind of transfer you won't take?
+Will you take a transfer who's only here for one year?
+Can you build a contender out of the portal alone?
+How do you know a transfer will fit your culture?
+What's the first thing you look for on a recruit's film?
+How much weight do you put on camps compared with film?
+Do you trust the measurables, or the tape?
+How do you evaluate a kid who plays at a small school?
+Do you prefer kids who play more than one sport?
+How do you find the players the recruiting sites miss?
+How do you evaluate character from a distance?
+Will you talk to a recruit's teachers and principal?
+How much do you need to see a kid in person before you offer?
+Do you recruit to a body type?
+How do you spot a late bloomer?
+Do you trust analytics in recruiting?
+With the portal, does junior college still matter?
+Where does this class need to rank for you to be happy?
+Will you take a two-star kid over a four-star if the film says so?
+Do the rankings matter more to the recruits than to you?
+Do you want kids who'll graduate, kids who'll go pro, or both?
+Do you take the best player available or recruit to need?
+How do you deal with tampering in the portal?
+Number one priority on the trail. Go. ~ impatient
+Recruiting has changed more in five years than in the fifty before. The portal, the money, the visits. How do you think about building a roster in a world like that? ~ patient
+Kids up here don't get the stars the Sun Belt kids get. Do you trust your eyes over the sites? ~ midwest
+Out west the talent is spread across a lot of miles. How do you cover it all? ~ west
+How young is too young to offer?
+How do you build a class when you don't know your own roster yet?
+What's your plan for the next portal window?
+Do you want a class full of leaders or a class full of talent?
+What's the first thing you'll ask a high school coach about a player?
+How much does a player's injury history change his recruitment?
+How do you evaluate a kid you can't see play live?
+Will you treat junior college players as long-term pieces or short-term help?
+Do you recruit to your scheme, or does the scheme follow the players?
+You must have a few names lined up already, don't you? ~ smooth
+Are you looking for speed first or size first?
+What kind of kid doesn't make it here?
+Do you go back years later and check how your evaluations turned out?
+Will you recruit the younger brothers of players already on the roster?
+Do the sons of former players here get a longer look?
+Does a kid's list of offers from other schools change your evaluation?
+Do you want a big high school class or a small one?
+Is there anything {old_last}'s staff did on the trail that you'll keep?
+Ballpark, how many transfers? ~ impatient
+@key press.a.recruiting.approach.0
+We start at home. The players in this state come first, and we'll go get them.
+@key press.a.recruiting.approach.1
+Best players we can find, wherever they are. Fit matters more than stars.
+
+# recruiting, class: Holding the current class together, the old staff's commits, the signing day window.
+@key press.q.recruiting.class
+You've got a short window before signing day. Can you hold this class together?
+Some of the commits are wavering after the coaching change. Have you talked to them?
+How do you approach the commits from the old staff?
+How many of the current commits fit what you want to do?
+Will you honor the offers {old_last}'s staff made?
+Do you expect other schools to come after your commits now?
+Did you lose any commits when the change happened?
+How many players do you want to sign in the early period?
+What does a good signing day look like for you this year?
+Will you save spots for after signing day?
+Do you like the early signing period, or would you rather wait?
+Is keeping a player harder than signing him now?
+How quickly can you get to know the kids in this class?
+Will you go back after players who decommitted from this program before you got here?
+How do you know when a kid is telling you the truth about where you stand?
+Have any {rival} commits reached out since you were hired?
+Is the class {old_last}'s staff started worth finishing?
+How do you handle a kid who's committed to you but still taking visits?
+What did {old_last}'s recruiting classes look like to you?
+Will you sign a full class in December, yes or no? ~ cold
+When I started covering this, kids picked a school and stayed four years. What do you tell a kid about staying now? ~ old
+@key press.a.recruiting.class.0
+We're keeping this state's kids home, starting with this class.
+@key press.a.recruiting.class.1
+We'll call every one of them and tell them the truth. Some stay, some go. That's recruiting.
+
+# rival, week: What the game means, how you approach the week, the intensity, whether it is personal, how you see it playing out.
+@key press.q.rival.week
+What does {rivalry} mean to you, now that you're on this side of it?
+Do you prepare differently for {rival} week?
+Is beating {rival} the measure of a season here?
+Some coaches say it's just another game. Is {rivalry} just another game?
+What do you know about {rivalry} now that you didn't know when you took this job?
+How much do you want this one, personally?
+It's a division game. How much does that change the week? ~ nfl
+What makes {rivalry} different from the other games on the schedule?
+How do you approach {rival} week with the players?
+Is there extra intensity in practice this week?
+Is {rival} the game this season is judged by?
+Do you change anything in your preparation for {rival}?
+What does a win over {rival} do for the program?
+Is this the biggest game of the year for you?
+How do you see the game playing out?
+Some coaches downplay rivalry games. Do you?
+Is it personal against {rival}?
+Do you ever lose sleep over {rival}?
+Do you dislike {rival}? ~ blunt
+How do you see the matchup with {rival} playing out? ~ smooth
+What does it feel like to be part of {rivalry}? ~ warm
+Does {rival} week ever get old? ~ warm
+Short version, Coach. Are you beating {rival}? ~ impatient
+What's the plan to win this one? ~ impatient
+I've covered a lot of these games. This one feels bigger. Does it to you? ~ old
+Do you want to be remembered for beating {rival}? ~ ego
+Is homecoming bigger or {rival} bigger? ~ hs
+Is beating {rival} more important than a bowl game? ~ college
+Does the division standing raise the stakes this year? ~ nfl
+Is a division game against {rival} worth more than any other? ~ nfl
+Will you bring any former players in to speak to the team before this one?
+Do the old players come around practice more during {rival} week?
+Is this game won with emotion or with execution?
+Is the first quarter of a rivalry game different from any other first quarter?
+Have you ever seen a team win this game on emotion alone?
+What's the hardest part of this week for you as a coach?
+Are you keeping practice closed this week?
+What's at stake in this one besides a win?
+Are there families around here split right down the middle on this game?
+Are there houses in {town} flying both flags this week? ~ !nfl
+Did you grow up with a rivalry like this one?
+If you win this one, how much of the rest of the year stops mattering to people?
+Does a win in this game count for more than one in the standings?
+What does a loss to {rival} cost you that another loss doesn't?
+Can a season be a good one with a loss to {rival} in it?
+Is there more pressure on you or on {rival} this week?
+Does the pressure of this game ever feel out of proportion?
+Has this week felt bigger than usual to you?
+What do you say to the fans who think this is the only game that matters?
+How much does a division win over {rival} matter for the tiebreakers? ~ nfl
+Does playing each other twice every season take any of the heat out of it? ~ nfl
+How much is the division race on your mind this week? ~ nfl
+Coming off {opp}, how quickly did you turn the page to {rival}?
+Did the loss to {opp} make this week easier or harder to coach? ~ result=loss
+Does anybody remember the loss to {opp} if you beat {rival}? ~ result=loss
+After {score} against {opp}, how was the turnaround to this week?
+Did you let them enjoy the win over {opp} for a night, or move straight on? ~ result=win
+Did the {opp} game feel like a warm-up for this one?
+Can you beat {rival} this year? Honestly. ~ blunt
+Are you good enough to win this game? ~ blunt
+Why should anyone pick you this week? ~ blunt
+Wouldn't you agree this game says more about a coach than any other? ~ smooth
+People are saying this is the week you make your name. Is that fair? ~ smooth
+Give me one thing that has to go right. ~ cold
+After the {opp} mess, is this the week your team finally shows up? ~ hot result=loss
+Do you even believe you can win this one? ~ hot
+I've been saying all week this is the game of the year. Do you agree? ~ ego
+One word for this week? ~ impatient
+Bottom line, what wins this game? ~ impatient
+I want to understand the week from the inside. Walk me through it from Monday to kickoff. ~ patient
+Down here this game is close to a religion. Do you feel that yet? ~ south
+From the coffee shops to the church parking lots, it's all anybody talks about. Do you hear it? ~ texas
+What does it mean for a senior to go out with a win over {rival}? ~ !nfl
+Will the playoff committee care about this game as much as you do? ~ college
+Does this game carry conference title stakes for you? ~ college
+With the playoff picture in mind, how big is this one? ~ nfl
+Do rivalry games come down to turnovers more than most?
+People say to throw the records out in a game like this. Do you?
+At {record}, what does this game do for your season?
+Is there a danger you leave everything in this one and have nothing for the week after?
+Would it be fair to say this is the game you've been pointing to since the summer? ~ smooth
+You'd agree the pressure is all on {rival}, wouldn't you? ~ smooth
+I picked {rival} in my column. Want to change my mind? ~ ego
+My readers want to know one thing. Are you winning this game? ~ ego
+I've called this game right three years running. Should I pick you? ~ ego
+There's the game, and then there's what the game is to the people here. How do you hold both of those in a week like this? ~ patient
+I've watched rivalry weeks wear on coaches over the years. What does this week take out of you, and what does it give back? ~ patient
+I've seen a lot of good teams lose this game for no reason at all. How do you guard against that? ~ old
+Out here people say rivalries don't run as deep. Is that wrong? ~ west
+In this part of the country you never live down a loss to {rival}. Do you feel that? ~ south
+Games like this one tend to turn into slugfests up here. Is your team built for that? ~ midwest
+Was the {opp} game good enough to win this one? ~ result=win
+If you play the way you did against {opp}, do you beat {rival}?
+Does the loss to {opp} take pressure off, or pile more on? ~ result=loss
+Is this the week that tells you whether the {opp} game was real? ~ result=win
+Does a rivalry need to be hyped, or does it sell itself?
+Is there ever a week where you just want the game to get here already?
+What does the morning after look like if you lose this one?
+Is this game harder to coach when you're expected to win, or when you're not?
+How do you manage your own nerves in a week like this?
+Is there a theme for this week?
+What happens if you fall behind early?
+Could a win here change your team's ceiling this year?
+Is a win over {rival} worth more than a win over a better team?
+Does this game follow you into the offseason, whichever way it goes?
+Does the division title run through {rival} this year? ~ nfl
+Is this rivalry more for the fans or for the players these days?
+Does this game have any bearing on the bracket? ~ hs
+Is there a part of the postgame you're already picturing?
+How much of this week has played out online?
+Have you looked at what's being said about you online this week?
+What do you do the night before a game like this?
+What would your younger self make of being in the middle of this game?
+Is this the game you always wanted to coach in?
+What happens to your season if you lose this? ~ blunt
+Do you still get butterflies for a game like this? ~ warm
+If you get embarrassed by {rival}, who answers for it? ~ hot
+Is there any excuse for losing this one? ~ hot
+You'll want to read my preview tomorrow. But first, how do you see it? ~ ego
+Rivalries change shape over the years. Some are about hatred, some about respect, some about the people in the stands. Which kind is this one, in your eyes? ~ patient
+I've seen this game make careers and end them. Which way does it feel like it's going for you? ~ old
+Around here people plan weddings around this game. Do you get that yet? ~ south
+In this part of the country folks drive hours for this one. What does that tell you? ~ midwest
+This game doesn't get the national attention some rivalries do. Does that matter to anyone in your building? ~ west college
+In Texas high school football this is the one they put on the marquee. Do you feel that? ~ texas hs
+What does {rival} week mean to {team} fans?
+What does a {team} win look like in this game?
+How much does the rest of the schedule disappear from view this week?
+Do you think the other side wants it more than you?
+If you could pick one word for how you want to play, what is it?
+When this one's over, what do you want people in {town} to say about your team?
+How do you feel when you see {rival}'s colors around town?
+Has anybody offered you advice about this game that you didn't ask for?
+How do you coach a week when everyone already knows what's at stake?
+How early in the year do you start thinking about {rival}?
+If you had one message for {rival} fans, what would it be?
+If you could only win one game this year, would it be this one?
+Does a blowout in this game mean more than a close one?
+Would you run up the score on {rival} if you could? ~ blunt
+Is this the game the people who moved away from {town} come home for? ~ hs
+Does it feel different coaching this game than watching it?
+What's the biggest mistake a coach can make in a rivalry week?
+When you look back on this week years from now, what do you hope you'll remember besides the score? ~ patient
+This feels like the week your program turns the corner, doesn't it? ~ smooth !nfl
+@key press.a.rival.week.0
+We're going to go beat them. Put that wherever you want.
+@key press.a.rival.week.1
+They're a good football team. It'll be a great game.
+
+# rival, history: The series and its history, turning the series around, the trophy.
+@key press.q.rival.history
+The series is {series}. How much do you talk about that history with the players?
+Does what's happened in this series lately change how you prepare?
+What's your history with {rival}?
+How much do you study {rival}'s history?
+The series stands at {series}. Do you feel that history?
+How much does the trophy matter? ~ !nfl
+Have you lost sleep over the last meeting with {rival}? ~ blunt
+Are you going to be the coach who finally turns this series around? ~ blunt
+Is it embarrassing to keep losing to {rival}? ~ blunt
+Do you know about the great games in this series from years back? ~ old
+How do the alumni let you know what this game means to them? ~ college
+What's the best thing a former player has ever told you about {rivalry}?
+At {series}, what does the series tell you about these two programs?
+Does a series that sits at {series} motivate you, or is it background noise?
+Would you rather talk to the players about {series}, or keep their eyes on this year?
+The all-time mark is {series}. Who in your building cares most about that number?
+Is {series} something you put up on the wall this week?
+One game only moves {series} by a single win. Why does it feel like so much more?
+Is this the game the old-timers in {town} talk about all year? ~ hs
+I've written that this series turns on the lines. Am I wrong? ~ ego
+Take me back to when you first heard about {rivalry}. What did you think it was, and what do you think it is now? ~ patient
+I remember when this game decided everything around here. Does it still? ~ old
+Around here coaches get remembered by how they did in this game. Do you know that history? ~ old
+When I started covering this, it was a different kind of rivalry. How would you describe it now? ~ old
+What does it take to win a close one in this series?
+Do rivalry games tend to stay close no matter what the records say?
+What's the oldest story you've heard about {rivalry}?
+At {series}, is this still a rivalry or just a date on the schedule? ~ blunt
+Is there a tradition this week you've come to love? ~ warm
+What's your own record against {rival}? ~ cold
+Which game in the history of this series does your staff talk about most?
+How do the players react when they hear the series is {series}?
+Does it matter to you which end of {series} you're on?
+When the series is {series}, is any single game ever really a surprise?
+Have you met any of the players from the old days of this rivalry?
+Does the history ever get in the way of the game plan?
+I covered this game when the stands were half this size. Is it bigger now than it's ever been? ~ old
+Have the two programs grown closer or further apart over the years? ~ !nfl
+Has the rivalry ever crossed a line that worries you?
+Do the two student sections have a history? ~ college
+Is there anything you'd change about this rivalry if you could?
+Is there a play or a call in this series that people still argue about?
+@key press.a.rival.history.0
+The series turns this year. You can write that down.
+@key press.a.rival.history.1
+There's a lot of history in this one, and they've earned their share of it. This is a new year.
+
+# rival, them: The rival team and its coach: how good they are, what you admire, what they will do, whether their coach has you figured out.
+@key press.q.rival.them
+What worries you about {rival}?
+Is there respect between the two sides?
+What's {rival}'s biggest strength?
+Is this the best {rival} team you've seen?
+What's the chess match with {rival}'s staff going to look like? ~ smooth
+Is this week about proving you're the better coach? ~ ego
+Has anything said on the other side this week made it onto your board?
+Have you read what their players have been saying?
+Do you ever use what the other side says as fuel?
+How well do you know their head coach?
+Do you and the coach across the field talk during the week?
+What do you respect most about how their coach runs things?
+Is this a game between two staffs as much as two teams?
+Have you and their head coach ever worked together?
+What do you expect their coach to try against you?
+Does their coach make it personal, or is it just business with him?
+You see {rival} twice a year. Is there anything left to hide from them? ~ nfl
+Do you know their coach from around the area? ~ hs
+Is {rival} just better than you right now? ~ blunt
+I hear their staff has been worried about you. Is the feeling mutual? ~ smooth
+Are you scared of {rival}? ~ hot
+Folks around here don't say much, but they say plenty about {rival}. What have you heard? ~ midwest
+Who's the best player you'll see on the other side?
+How do you match {rival}'s physicality?
+Do you expect any trick plays from {rival}?
+Do you expect {rival} to play you differently than they play everybody else?
+Do you actually like their coach? ~ blunt
+Some of your players think you have the better staff. Do you? ~ smooth
+Can your team handle {rival}'s physicality, or is it going to get pushed around? ~ hot
+Is there any coach you'd rather beat than the one across the field this week?
+Did anything their coach said this week catch your attention?
+Do you like coaching against someone you know well?
+What does {rival} do that nobody else on your schedule does?
+Where do you think they'll test you first?
+Does {rival} respect you? ~ blunt
+I've known their coach for twenty years. He thinks he has you figured out. Does he? ~ ego
+Is there a player on {rival} you'd want on your team?
+Who's the player on their side your guys talk about most?
+What's the single biggest difference between your team and {rival}'s?
+Do you watch {rival}'s games during the season?
+How much does {rival}'s record this year matter to you?
+Does what {rival} did last week change anything for you?
+Have you studied how {rival} played against teams built like yours?
+Where is {rival} vulnerable?
+What does {rival} do on film that gets under your skin?
+Is {rival} playing for anything beyond pride in this one?
+Is beating {rival} more satisfying when they're good?
+What does their coach tend to do when he's behind?
+Is there anything about how {rival} does things that you admire?
+Does {rival} do things the right way?
+I talked to their coach yesterday. He sounded nervous. Are you? ~ ego
+@key press.a.rival.them.0
+They're good. We're going to beat them anyway.
+@key press.a.rival.them.1
+They're well coached and they play hard. You have to respect that.
+
+# rival, players: Your players and the emotion: keeping them level, how they feel about the rival, the young players and the atmosphere, being careful what you say.
+@key press.q.rival.players
+How much are you leaning on the guys who've played in this game before?
+Are you careful what you say this week, knowing it could end up on a bulletin board across the way?
+Have the older guys told the young ones what this game is like?
+The whole town is going to be there Friday. How do you keep the kids from getting too high? ~ hs
+How do you keep the emotion of {rival} week in check?
+How do you handle the noise around {rival} week?
+How do your players feel about {rival}?
+Do the guys who aren't from around here understand what {rivalry} is about?
+Is there anything you won't say about {rival} this week?
+How do you prepare the young guys for the atmosphere?
+How do you keep the kids from getting into it with {rival} kids at school? ~ hs
+How do you keep the players focused with the whole campus fired up? ~ college
+Do the players still feel the history in this league? ~ nfl
+How do you explain to a new player what {rivalry} means around here?
+Do the stories from the old players help this team, or do they just add weight?
+Which of your players has the strongest feelings about {rival}?
+Have your seniors said anything to the team this week? ~ !nfl
+How can you tell when a player finally gets what this game means?
+Have you seen anything from the players this week that you haven't seen all year?
+What's your rule for players posting about {rival} this week?
+Did you tell the players to stay off social media until after the game?
+Is there a line your players can't cross when they talk about {rival}?
+How do you handle it when a player says something about {rival} that ends up everywhere?
+Do you want your guys talking this week, or keeping quiet?
+Are you okay with a little trash talk, or does it end up costing you?
+How much of the talk this week carries over onto the field?
+How do you keep a player from playing too fast in a game like this?
+What's the danger in wanting this one too much?
+Do you worry about penalties in a game this emotional?
+How do you settle down a player who's too wound up before kickoff?
+What happens when the emotion runs out in the second half?
+Does the emotion of a game like this last longer than a few series?
+When a game is this heated, who keeps your sideline calm?
+How do you keep practice from boiling over this week?
+Some rivalries are about a trophy and some are about bragging rights. What's this one about for your players?
+Do any of your players have family pulling for the other side?
+How do you handle a player who has friends on the other sideline?
+How many of your players grew up watching {rivalry}?
+Do the kids who grew up around here play this game differently? ~ !nfl
+For a player who grew up in this, how do you keep him from carrying it too heavy?
+What would beating {rival} do for your players' confidence?
+Who feels the pressure more this week, your players or you?
+How do you keep the pressure from tightening up your players?
+Is all the attention this week good for your team?
+Do your players read what's being written about this game?
+How well do your players know {rival}'s players by now? ~ nfl
+How many of these kids played youth ball together? ~ hs
+How do you keep things from getting ugly around town this week? ~ hs
+Do your kids know their kids away from football? ~ hs
+After beating {opp}, how do you make sure the team doesn't feel too good about itself? ~ result=win
+Have you talked to the team about personal fouls this week?
+What happens to a player who loses his head in this one?
+How do you stop the stuff after the whistle in a game like this?
+Have you thought about getting the young guys a taste of this game early? ~ meddler
+Do your players and theirs end up at the same summer camps and seven-on-sevens? ~ hs
+Do you worry about kids going at each other online when they know each other off the field? ~ hs
+How many of your kids have cousins or friends over at {rival}? ~ hs
+Will the middle school kids be watching this one, and does that matter to you? ~ hs
+Some of these kids could have gone to either school. Does that add something? ~ hs
+Have any of your players gone to school over there before? ~ hs
+Do the veterans pull the young guys aside this week? ~ nfl
+Is the last meeting on the players' minds?
+What's the mood in the building today?
+What was the first thing you said to the team when they walked in this week?
+How did the team react when {rival} went up on the board?
+Who's the loudest guy in your locker room this week?
+Who's been the quietest this week, and does that tell you anything?
+Is there a player whose practice week has stood out?
+This team went {last_record} last year. How much of that is still in the room for this one?
+How do you want your team to carry itself before the game?
+Has there been any talk about the handshake after the game?
+How do you keep the shoving out of pregame warmups?
+What will you tell the team in the last meeting before the game?
+Have you written your pregame speech yet?
+Do your players know the history, or is it just a name on the schedule to them?
+Are there younger players who don't get it yet?
+If your players talk this week, can they back it up? ~ blunt
+How are your players enjoying the week? ~ warm
+What makes you think your guys won't fold in the fourth quarter? ~ hot
+Fast answer. Are your guys ready? ~ impatient
+The back pages will be all over this one. How do you keep the players from reading them? ~ northeast nfl
+How did the players take the {opp} loss, knowing who was next? ~ result=loss
+You beat {opp}. Did anybody in the building even enjoy it with {rival} next? ~ result=win
+How do you get a team that just lost to {opp} ready for a game like this? ~ result=loss
+Are there any brothers or cousins on opposite sidelines in this one?
+Do you have players whose parents went to {rival}? ~ !nfl
+How would you handle a player whose father played for {rival}?
+Is there a version of this week where the hype gets to be too much?
+Have you had to tell anyone to tone it down this week?
+How simple do you keep things when the emotions are this high?
+Have the players been coming in early this week?
+Are your players getting enough rest, or are they too keyed up to sleep?
+Did you have to pull anyone off the practice field for getting chippy?
+Do you have local kids on the roster who came to this game as fans? ~ !nfl
+Who on your roster has the oldest memory of this game?
+Does a player from {town} feel this one differently than one who came from somewhere else?
+If you lose, how do you get this team back for the week after?
+What does a loss in this game do to a locker room?
+What does a win do for the guys on your roster who've never beaten {rival}?
+Does it still feel like a rivalry to the veterans who've played {rival} a dozen times? ~ nfl
+With free agency moving players around, is there still real dislike between these two teams? ~ nfl
+How do you keep the kids focused in class this week? ~ hs
+Have the teachers noticed a difference in your players this week? ~ hs
+What are the kids from the two schools saying to each other around town? ~ hs
+Would you discipline a player for giving {rival} something to pin on their wall?
+Do you want your players angry, or calm?
+What's the right temperature for a team going into a game like this?
+Do you have a plan for the first time somebody takes a cheap shot?
+What do you do with a player who wants it so badly he can't think straight?
+How do you get players to play with their heads when their hearts are this full?
+Did any of your guys get into it with {rival} players online?
+Do your players fear {rival}? ~ blunt
+Is your team tough enough for this one? ~ blunt
+Everyone I talk to says your guys are ready. Is that what you're seeing? ~ smooth
+Let's slow down for a second. Beyond the X's and O's, what do you want your players to feel when this one is over? ~ patient
+{coach}, what's your message to the team this week?
+Do {team} players ever get tired of hearing about {rival}?
+Will you talk to the team about how they carry themselves win or lose?
+Does a rivalry game ever bring out the worst in good players?
+Do your captains take over the room this week?
+Have the captains asked you for anything this week?
+Is this the week the young players grow up?
+Which freshman will this game teach the most? ~ college
+Which rookie needs this game the most? ~ nfl
+Is there a sophomore or junior who's ready for this stage? ~ hs
+How do you get a rookie ready for the noise in a division game? ~ nfl
+What do you tell a first-year player before his first {rivalry}? ~ !nfl
+Is this the week your best players have to play like your best players?
+Who's the guy who sets the tone for this week?
+What do you want your seniors to remember about this game twenty years from now? ~ !nfl
+Do you ever think about the losing locker room after a game like this?
+How do you keep a player from celebrating in their faces?
+Is there a line on how your team celebrates a win over {rival}?
+@key press.a.rival.players.0
+Our guys know what this one means. We're going to go take it.
+@key press.a.rival.players.1
+We'll keep it about football. They're a good team, and our guys respect that.
+
+# hotseat, job: Your job and future: will you be back, coaching to save your job, support from your bosses.
+@key press.q.hotseat.job
+You're {record}. Are you worried about your job?
+Have you talked to your boss about where things stand?
+Do you believe you're still the right person for this job? ~ blunt
+Have you spoken with the athletic director this week? ~ college
+Has ownership given you any vote of confidence? ~ nfl
+How much longer can this go on at {record}?
+Is it fair to judge your tenure on this season?
+Do you still have the support of the people above you?
+Have you met with your boss about the direction of the program?
+Do you think you'll be back next year?
+Are you coaching to save your job?
+Do you deserve another year? ~ blunt
+Should you be the coach next season? ~ blunt
+What would you do if you were your boss right now? ~ blunt
+How many more losses before it's out of your hands? ~ blunt
+Is this the end of the road for you here? ~ blunt
+Yes or no, Coach. Will you be here next year? ~ impatient
+How much longer do you need? ~ impatient
+Has the principal talked to you about the season? ~ hs
+The boosters are frustrated. Have you heard from them? ~ hs
+Is the school board involved in the conversation about your job? ~ hs
+Have you heard from the athletic director this week? ~ college
+Is a buyout being discussed? ~ college
+Has the general manager expressed confidence in you? ~ nfl
+Has the owner spoken to you this week? ~ nfl
+Is it fair to judge you on this roster? ~ nfl
+Are you coaching for your job the rest of the way? ~ nfl blunt
+Have you been given any guarantee that you'll finish the season?
+Has anyone put a number on how many wins you need to keep this job?
+Do you know what your bosses need to see the rest of the way?
+If a decision gets made about you, do you expect to hear it from your boss or read it somewhere first?
+Do you feel like you'll get the time to finish what you started here?
+Is there a scenario where you walk away on your own?
+Would you ever resign before they had the chance to make the call?
+Do you expect to be judged on wins alone, or on more than that?
+How do you keep your own future separate from the job in front of you?
+What does job security even mean in this business?
+Are you surprised it's come to this?
+Have you asked for a meeting about your future, or are you waiting to be called in?
+Do you think the decision on you has already been made?
+Is there anything you need from the people above you that you aren't getting?
+Do you feel supported upstairs, or just tolerated? ~ blunt
+Are you a lame duck, Coach? ~ blunt
+Have you started thinking about what comes after this job? ~ blunt
+If this turns out to be your last season here, how do you want to go out?
+Do you still have the same say in decisions you had at the start of the year?
+Have you been told you're safe through the end of the year?
+If you knew today you wouldn't be back, would you coach the rest of the way any differently?
+Are you coaching with any freedom left, or is every decision being watched?
+Does the principal have your back on this? ~ hs
+Has the superintendent gotten involved in the conversation about the program? ~ hs
+The booster club pays for a lot around here. Do they get a say in your future? ~ hs
+Do you expect the district to post your job after the season? ~ hs
+Has anyone from the school board been out to practice? ~ hs
+Has your name come up at school board meetings? ~ hs meddler
+How many coaches has this school gone through, and do you worry you're next? ~ hs old
+Has the president said anything that's made you feel better about your future? ~ college
+Does the size of your buyout protect you, or does it just make this more awkward? ~ college
+Is the board of trustees getting involved in the conversation about you? ~ college
+Would it surprise you if boosters offered to help cover a buyout? ~ college
+Did the AD give you a list of things that have to get fixed? ~ college
+What's an athletic director's vote of confidence worth in this business? ~ college
+Does getting to a bowl game save your job? ~ college
+Is bowl eligibility the bar you have to clear? ~ college
+Does attendance factor into how the school judges you? ~ college
+Has anyone from the president's office reached out to you directly? ~ college
+The school is putting real money into revenue sharing. Does that raise the bar for you? ~ college
+Does a coach get a full recruiting cycle anymore before he's judged? ~ college
+Has the owner been around the building more than usual? ~ nfl
+Is the owner coming down to the locker room after games? ~ nfl
+Do you think about Black Monday? ~ nfl
+Are you and the general manager on the same page about this roster? ~ nfl
+Is the general manager's job tied to yours? ~ nfl
+If ownership makes a change, do you think it starts with you or with the front office? ~ nfl
+Would a public statement from the owner help you right now? ~ nfl
+If the team sells at the trade deadline, what does that say about your future? ~ nfl
+Does a head coach get more than two seasons in this league anymore? ~ nfl
+How do you coach a roster that might be playing for a new staff next year? ~ nfl
+This league is full of coaches who got one more year. Do you expect to be one of them? ~ nfl
+In your own words, what does the owner want from this team? ~ nfl
+Do you check your phone a little differently on Monday mornings now?
+Are you worried a quarterback change would look like coaching for your job?
+Does anyone get patience in this business anymore?
+Has this place given you a fair amount of time?
+Will people here wait for a rebuild?
+Did you tell your bosses it might look like this?
+What's a fair amount of time before a coach gets judged?
+Is there a point where asking for patience becomes an excuse?
+This team went {last_record} last year. Does that make patience harder to ask for?
+If you're let go, would it be fair?
+Was {opp} a game you needed to win for your own sake?
+A {score} loss to {opp}. How do you explain that to the people who sign your checks? ~ result=loss
+How much did losing to {opp} hurt your case? ~ result=loss
+After a loss like that, is your future the first thing on your mind? ~ result=loss
+Did the {opp} loss change anything in your conversations upstairs? ~ result=loss
+Did you hear from your boss after the {opp} game? ~ result=loss
+Does beating {opp} buy you any time? ~ result=win
+Is one win enough to change the conversation about your job? ~ result=win
+Did anyone upstairs reach out after the {opp} win? ~ result=win
+Did you say anything to the team about your job before the {opp} game? ~ result=win
+Does the {rival} game carry extra weight for your future?
+How much do people here judge a coach by how he does against {rival}?
+Is a win over {rival} worth more to your job than the rest of the schedule?
+When your bosses make their decision, will the {rival} game count for more than {record}?
+Does this season change how other schools and teams look at you?
+How do you want people to remember your time here?
+Are you worried that {record} will follow you to your next job?
+Does a season like this end a coach's chances of moving up?
+Is your legacy here already written?
+When national people list your job among the next to open, do you see it? ~ !hs
+Is it a distraction when you're asked about your job every week?
+Is there a question about your job you wish someone would ask? ~ smooth
+Isn't it true every good coach has a year like this somewhere along the way? ~ smooth
+Have you been told you're out at the end of the year? ~ blunt
+Why should your boss keep you? ~ blunt
+The record speaks for itself. Anything to add? ~ cold
+Do you have anything new to say about your job? ~ cold
+Why are you so sure you're the answer? ~ hot
+My sources say your boss has started making calls. Can you confirm that? ~ ego
+I've been told the search firm has already been contacted. Have you heard the same? ~ ego !hs
+Quick one. Are you safe? ~ impatient
+If someone wrote the story of this season a few years from now, what do you hope the last chapter says? ~ patient
+Every coach who survived a stretch like this at this place had one thing in common. Do you know what it was? ~ old
+A coach used to get five years. Is that gone for good? ~ old
+I covered the last coach who went through this. Want to know how it ended? ~ old blunt
+Schools like this have fired coaches with better records than {record}. Does that worry you? ~ college blunt
+Would you take a smaller role on a staff after this, or only a head job? ~ college blunt
+How big is the gap between what the boosters expected and what they're seeing? ~ college
+Are the alumni still behind you, or have they moved on? ~ !nfl
+How much do the people in the luxury suites matter in a decision like this? ~ !hs
+Is there a conversation scheduled with ownership after the season? ~ nfl
+Has the front office given you a reason to believe you'll be back? ~ nfl
+Does it worry you when the owner talks about the future without your name in it? ~ nfl
+If the general manager goes, do you go with him? ~ nfl
+Would you take a coordinator job if it came to that? ~ nfl blunt
+Do you sense the building getting ready for a new staff? ~ nfl
+Are the people above you still consulting you about the roster? ~ nfl
+If this were your last season here, would you want the seniors to know first? ~ hs
+Is coaching worth the stipend when people are calling for your job? ~ hs blunt
+Has the district told you what they expect from the program? ~ hs
+Do you still have a good relationship with your boss away from all this?
+Is your boss feeling pressure of his own over this?
+Have people from upstairs started showing up at practice?
+Do you feel like you're coaching against the clock?
+Are you getting the resources you need to fix this?
+Has anyone told you to stop answering questions about your job?
+Do you think your boss reads what's written about you?
+Has the owner brought in outside consultants to look at the football side? ~ nfl
+@key press.a.hotseat.job.0
+I'm not worried about my job. I'm worried about this week.
+@key press.a.hotseat.job.1
+The people writing my obituary have never coached a down.
+@key press.a.hotseat.job.2
+The record is the record. I own it, and I'll answer for it.
+
+# hotseat, noise: The criticism and noise: talk radio, social media, frustrated fans, calls for change.
+@key press.q.hotseat.noise
+At {record}, what do you say to the fans calling for a change?
+There's a lot of noise out there about your future. Do you hear it?
+Talk radio's been rough on you this week. Does that reach the building?
+There's a lot on social media about your job status. Do the players see that? ~ modern
+Folks in {town} are talking, Coach. What do you say to them? ~ hs
+How do you handle the criticism?
+What's your message to the fans who are frustrated?
+How do you block out the noise about your job?
+What would you say to people who think it's time for a change?
+Do the players read what's being said about you?
+Do you think the fans have been fair to you?
+The fans have been calling for your job. Is it time? ~ blunt impatient
+Some people say the game has passed you by. Your response? ~ blunt old
+Fans want results now. Can you deliver them? ~ impatient
+Have parents gone to the principal about the season? ~ hs
+Do people stop you around {town} to talk about the team? ~ hs
+What do you say to the dads in the stands who think they could do your job better? ~ hs
+Do you think this paper has been fair to you this season? ~ hs
+What do you hear from the stands when it goes bad?
+How do you respond to fans who chant for your job?
+When a crowd turns on a coach, does it reach the players on the field?
+When the boos come, who do you think they're aimed at?
+Is the home crowd still an advantage for you at {record}?
+People pay good money to watch this team. Do they deserve better than {record}? ~ blunt
+What do you owe the fans who are still showing up?
+Have the fans earned the right to be angry?
+What would you say to someone who's stopped coming to games?
+Do you ever read the signs in the stands?
+Fans have flown banners over stadiums for less than {record}. Does that kind of thing get to you? ~ !hs
+Do you feel the mood in {town} when you're out to dinner?
+Is {town} still behind this team?
+If you could tell the fans one thing they don't see from the stands, what would it be?
+Do you understand why people are running out of patience?
+Has a message from a fan stuck with you this week? ~ warm
+What would it take to win the crowd back?
+How do you sell patience to people who are tired of waiting?
+Do you read what's said about you online?
+How do you keep the players off their phones this week?
+Have you seen the posts calling for your job?
+Is social media making this harder than it used to be for a coach in your spot?
+Have any of your players answered critics online? ~ meddler
+Do you have a rule about players posting about the season?
+Do you search your own name these days?
+Are the comments about you getting personal?
+Has any of the online stuff crossed into threats?
+If the fans were sitting in this room, what would you tell them?
+What's your promise to the fans the rest of the way?
+Is there anything you want to apologize for?
+What do you want the fans to know that they don't know?
+Do you think the fans still trust you?
+What did you tell the team after the {opp} game about the noise outside?
+Did the {score} win over {opp} quiet anything? ~ result=win
+After {score}, do you feel like the noise got a little quieter? ~ result=win
+Fans can forgive a lot if you beat {rival}. Do you believe that?
+How much did last year's {last_record} shape what people expected this year?
+Do you think the media has been fair to you?
+Has anyone in the media gone too far?
+What do you make of the columns calling for a change?
+Does the coverage change how you prepare the team?
+What have you got left to say to the people who've stopped believing? ~ cold
+Are you even listening to what people are saying out there? ~ hot
+How many more weeks of this are people supposed to sit through? ~ hot
+Out here, a coach is judged on Friday nights and nothing else. How is the town treating you? ~ texas hs
+This market doesn't let up on anybody. How do you handle it? ~ northeast !hs
+Out here people have plenty of other things to do on a weekend. Are you losing them? ~ west
+The fans in this part of the country show up no matter what. Are they still showing up for you? ~ south
+Is the student section still showing up? ~ hs
+What are the players' parents telling you? ~ !nfl
+Do you feel like people outside the program have written you off?
+@key press.a.hotseat.noise.0
+I don't read it. All my attention is on this week.
+@key press.a.hotseat.noise.1
+The people writing that have never coached a down.
+@key press.a.hotseat.noise.2
+People have every right to be frustrated. The record is on me.
+
+# hotseat, fix: What's wrong and the fix: the plan, which side of the ball, the play caller, what is left to play for.
+@key press.q.hotseat.fix
+Are you considering any staff changes in-season?
+Have you thought about giving up play-calling duties?
+Is {record} on the players or on the coaching? ~ blunt
+You're {record}. What's the plan to turn it around?
+Are you still confident in what you're doing at {record}?
+Has your approach changed since the start of the season?
+Are you changing anything about how you prepare?
+Are you going to change the play-caller?
+Would you consider shaking up the staff?
+What do you need to see to feel like it's turning?
+What's the plan if this keeps going?
+Is there a game on the schedule you've circled as the turning point?
+Is it a talent problem or a coaching problem at {record}? ~ blunt
+Are you the problem? ~ blunt
+Can you lay out your vision for turning this around? ~ smooth
+What do you want people to understand about where this program is? ~ smooth
+Help us see what you see in this team. ~ smooth
+What gives you hope at {record}? ~ smooth
+I've seen a lot of coaches go through stretches like this. How do you get out of it? ~ old
+This town's been through this before. Why is this time different? ~ old
+What do you want the fans to see from this team the rest of the way?
+Would giving up play calling be an admission that you got it wrong?
+Some coaches take over the play calling when things go bad. Would you?
+Has the play calling been the problem? ~ blunt
+Would you consider running one side of the ball yourself the rest of the way?
+How much of this season comes down to the calls?
+Do you second-guess your calls more than you used to?
+Is it time for fresh eyes on the game plan?
+Where are you compared to where you planned to be by now?
+Is {record} a step back, or part of the plan? ~ smooth
+When do you expect this team to look like what you want it to be?
+Do you still feel like you're on schedule?
+What's the one thing that would change the most if you fixed it?
+Is the problem something you can fix during the season?
+Is there a scheme change coming?
+Are you simplifying things for the players?
+Where's the bottom, and have you hit it?
+What does progress look like when the record doesn't show it?
+Is this about the details or the big picture?
+Do you go back to basics, or try something new?
+Do you take the blame for this?
+Where have you let this team down?
+What grade would you give yourself so far? ~ blunt
+When a coach says it's on him, what does that actually mean?
+If you could go back to the start of the season, what would you change?
+Are there decisions you regret?
+Did you misjudge this roster?
+Did you trust the wrong players?
+Did you take too long to make changes?
+Is there a game you'd like to have back?
+Was the offseason plan the problem?
+Would you hire the same staff again?
+Did you see {record} coming?
+What does {record} tell you about this team?
+Is {record} a fair picture of how you've played?
+How close is this team to being better than {record}?
+What separates a {record} team from a winning one?
+When you look at {record}, what jumps out at you?
+What one stat explains {record} better than anything else?
+At {record}, what are you still playing for?
+If the losses have been close, is that any comfort?
+Was the {opp} game the low point? ~ result=loss
+Losing to {opp} at {record}. How do you sell hope after that? ~ result=loss
+What did you say to your staff when you got back to the building after {opp}? ~ result=loss
+Was {score} a fair reflection of where this team is right now? ~ result=loss
+You can't keep losing games like the one to {opp}. How do you stop it? ~ result=loss
+Can you build on the {opp} win, or is it too late for this season? ~ result=win
+Even with the win over {opp}, you're {record}. Does that change anything? ~ result=win
+Was that win a sign of what's coming or just a good day? ~ result=win
+This team went {last_record} last year. What happened between then and now?
+After {last_record} last season, did you expect to be sitting here?
+Is it fair to measure this team against last year's {last_record}?
+Is the problem one side of the ball, or both?
+Has the defense let you down, or has the offense?
+Are you willing to change your scheme in the middle of a season?
+How stubborn are you about your system?
+Is your system too complicated for this roster?
+Is there anything we're getting wrong about this team? ~ smooth
+Would you say this program is in a better place than the record suggests? ~ smooth
+Help us understand what a turnaround would look like from inside the building. ~ smooth
+How much better is this team than people are giving it credit for? ~ smooth
+Is this team worse than when you got here? ~ blunt
+Name one thing that's gotten better since you took over. ~ blunt
+Do you have a plan, or are you just hoping it turns? ~ blunt
+Is this the worst team you've coached? ~ blunt
+Is there any reason for anyone to expect improvement? ~ cold
+Why would the next few weeks be different from the last few? ~ cold
+Is there a single thing about this team that's working? ~ cold
+Is it stubbornness that's keeping you from making changes? ~ hot
+Every coach in your spot says it's close. When does close turn into wins? ~ hot
+Are you blaming everybody but yourself? ~ hot
+I wrote last month that this was going to be a long year. Did you see it coming? ~ ego
+Will you call the plays this week, yes or no? ~ impatient
+Bottom line, Coach. What's changing? ~ impatient
+One word to describe where this team is right now. ~ impatient
+Let's step back from the record. What's working in this program that people aren't seeing? ~ patient
+Take me through how you've decided what to change and what to leave alone. ~ patient
+Have you thought about bringing in someone from outside to look at the offense? ~ meddler
+Which of your assistants would you move first if you had to? ~ meddler
+Has the owner asked you to make any changes to the staff? ~ nfl
+Have you talked with the principal about what you need to fix this? ~ hs
+Have you asked your players what they think is wrong?
+@key press.a.hotseat.fix.0
+We're working on it every day. That's all I'm going to get into.
+@key press.a.hotseat.fix.1
+We know what's wrong, and the people outside this building don't.
+@key press.a.hotseat.fix.2
+It starts with me. I have to coach better, and I will.
+
+# hotseat, room: The locker room: do you still have it, the effort, how the players are holding up, who leads.
+@key press.q.hotseat.room
+Do you still have the locker room?
+How do you keep the players believing at {record}?
+At {record}, how do you keep the team together?
+Do the players still believe in you?
+How does a team respond at {record}?
+Is the effort still there at {record}?
+Are you worried the locker room is splitting?
+Is it hard to stay upbeat with the players at {record}? ~ warm
+Are you worried about losing the locker room at {record}? ~ nfl
+Have any kids quit the team during this stretch? ~ hs
+Friday nights have been rough. What gets the kids back out to practice on Monday? ~ hs
+If the bracket slips out of reach, how do you keep the seniors invested? ~ hs
+Have any of your players asked what happens to them if you're let go? ~ college
+Are your players worried about their own jobs if there's a new regime? ~ nfl
+Have you seen any sign that players are tuning you out?
+How does a coach know when a team has quit on him?
+Have your captains come to you about the job talk?
+Has anyone in the room stood up for you this week?
+Are your veterans keeping the young players in line?
+What do your players say to you when nobody else is around?
+If the players got a vote, would they keep you? ~ blunt
+Does it help or hurt when your players defend you publicly?
+Do you worry players are already auditioning for the next coach?
+Is anyone in the room pointing fingers?
+Has there been a blowup in the locker room you'd like to tell us about? ~ meddler
+Are your players still practicing like a team that believes?
+How do you know the message is still landing?
+Does losing change how you talk to your players?
+Have you had to get in anybody's face this week?
+Are your best players still bought in?
+How much do you tell the players about your own situation?
+Have you addressed the job talk with the team directly?
+Do the players feel like your job is on them?
+What do you need from your best players right now?
+Would one win change the mood, or does it take more than that?
+Is it fair to put any of this on the players?
+Are the players holding each other accountable?
+Do you hold yourself to the same standard you hold the players to?
+Was the effort there against {opp}, start to finish?
+Are you confident your team didn't quit in the second half against {opp}? ~ result=loss blunt
+Did your players look like they believed against {opp}? ~ result=loss
+Did the players win that one for you? ~ result=win
+Was the locker room a little louder for you after that one? ~ result=win
+What did the {opp} win tell you about the fight left in this team? ~ result=win
+Was beating {opp} the response you were waiting for? ~ result=win
+What did it mean to see the way the players celebrated with you after {opp}? ~ result=win
+What do your captains tell you about the mood in the room?
+Have your leaders stepped up, or have they gone quiet?
+Do you need more leadership from the players?
+Who's been the voice in that locker room during this stretch?
+Is there a player who's carrying this for you?
+Has anyone on the team been a problem during this stretch?
+Will you sit players who aren't giving full effort?
+Are there players you've lost?
+How much does losing wear on a player's confidence?
+How do you coach confidence back into a group?
+What do you say to a player who's never lost like this before?
+We know you care about these kids. How are they holding up? ~ warm !nfl
+I've talked to people inside the building who say the room is split. Your response? ~ ego
+I hear some players aren't happy with their roles. Who? ~ meddler
+People around here value hard work over flash. Do they see that from this team? ~ midwest
+Veterans in this league have seen coaches come and go. How do you keep their attention? ~ nfl
+Do you think your players have already accepted a change is coming? ~ nfl
+What do you say to a senior who's spending his last season like this? ~ hs
+Is this a disciplined team at {record}?
+Is the chemistry the same as it was in camp?
+Is this team playing tight?
+Is the frustration inside the building as loud as it is outside?
+How do you handle a player who's openly fed up with the losing?
+@key press.a.hotseat.room.0
+They're working. That's all I'll say about it.
+@key press.a.hotseat.room.1
+Anybody who says we've lost the room hasn't been in it.
+@key press.a.hotseat.room.2
+If they're not where they need to be, that's on me.
+
+# hotseat, self: You personally: how it weighs on you, your family, whether the job is harder than you thought.
+@key press.q.hotseat.self
+Is this the toughest stretch of your career?
+Do you feel the pressure at {record}?
+Have you lost any sleep over the job talk?
+What do you tell your family when they read about your job?
+Is the job harder than you thought it would be?
+Are you pressing at all?
+How much does {record} weigh on you personally?
+How do you stay positive at {record}?
+How are you holding up, honestly? ~ warm
+How's your family handling all this? ~ warm
+What keeps you going on the hard weeks? ~ warm
+Do you ever think you took the wrong job? ~ ego
+Is your reputation taking a hit? ~ ego
+When you took this job, did you picture yourself answering these questions?
+Does it bother you that your future has become the main story?
+Do you think about your contract when you're lying awake at night?
+Does the record follow you into the hallways at school? ~ hs
+Do you still enjoy walking out of the tunnel?
+Does this follow you home at night?
+Do you try to shield the people at home from what's being said?
+What do you do to switch off at the end of the day?
+Have you told anyone close to you to stay off social media for a while?
+What was the walk off the field like after that one? ~ result=loss
+Did the {opp} loss feel different from the others? ~ result=loss
+How do you get up off the mat after {score}? ~ result=loss
+Did the win over {opp} feel like relief? ~ result=win
+Did you allow yourself to enjoy that one? ~ result=win
+Have you thought about what this is doing to your health?
+How much of yourself have you put into this job?
+Is this the hardest you've ever worked for the worst results?
+Do you still love coming to work?
+Is there a part of you that's tired of fighting this?
+Has losing changed you as a coach?
+What's the toughest part of a week like this for you personally?
+Has your routine changed since the losing started?
+Have you leaned on anyone outside the program for advice?
+Have any coaches you respect called you during this stretch?
+Has anybody who's been through this told you something that helped?
+Is the job too big for you? ~ blunt
+Are you taking care of yourself through all of this? ~ warm
+Has anything made you smile this week? ~ warm
+Who's been in your corner through this? ~ warm
+Does it help to hear from former players when things are like this? ~ warm
+Are your players taking care of you as much as you're taking care of them? ~ warm
+I want to ask about the person rather than the coach. How are you doing with all of this? ~ patient
+Did any of the coaches you learned from go through a stretch like this, and what did they teach you about it? ~ patient
+When you walk through the building late at night after a loss, what goes through your mind? ~ patient
+I've seen this job chew up good coaches. Is it doing that to you? ~ old
+This place has always been hard on its coaches. Did anyone warn you? ~ old
+Football is the whole conversation down here. Do you feel that weight every day? ~ south
+Is there any part of this you can still laugh about?
+Does a stretch like this make you appreciate the good years more?
+How do you keep your dignity in a week like this?
+Do you lean on anything outside football to get through a week like this?
+Have you been sleeping at the office?
+@key press.a.hotseat.self.0
+I'm fine. This isn't about me, it's about the team.
+@key press.a.hotseat.self.1
+I've been doing this a long time. I don't need anybody's sympathy.
+@key press.a.hotseat.self.2
+It weighs on me. It should. The record is mine.

@@ -60,6 +60,8 @@ const FACTS: &str = concat!(
     "defense margin upset streak run mood qb star goat cost next mascot color place at from station late class move draft time ",
     // why your player asked to see you before the portal (talks.rs)
     "reason ",
+    // where the season stands against the boss's bar (boss.rs, `meeting_open`)
+    "pace ",
     // the recruit and portal conversation (pitch.rs): a point's own facts and
     // the rival school that told him the same
     "school spot when rival_school score ",
@@ -123,10 +125,21 @@ fn asked() -> Vec<String> {
         v.push(format!("talk.close.{o}"));
     }
     v.push("talk.deflect".into());
-    for q in
-        ["vision", "oldcoach", "battle", "lastgame", "injury", "rival", "hotseat", "trouble", "recruiting", "player"]
-    {
+    for q in ["battle", "lastgame", "injury", "trouble", "player"] {
         v.push(format!("press.q.{q}"));
+    }
+    // The open topics are asked by angle, each with your answers in its own
+    // words (`press::angles_of`).
+    for (q, angles) in [
+        ("vision", &["expect", "timeline", "rival", "believe", "identity", "bosses"][..]),
+        ("oldcoach", &["legacy", "keep", "contact", "critique", "loyal"][..]),
+        ("recruiting", &["state", "pitch", "family", "approach", "class"][..]),
+        ("rival", &["week", "history", "them", "players"][..]),
+        ("hotseat", &["job", "noise", "fix", "room", "self"][..]),
+    ] {
+        for a in angles {
+            v.push(format!("press.q.{q}.{a}"));
+        }
     }
     for k in [
         "boss.mid.open",

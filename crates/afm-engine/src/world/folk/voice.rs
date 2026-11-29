@@ -112,6 +112,10 @@ const BANKS: &[&str] = &[
     // Ground's scenes (lane G5): a high school coach greeting you in his
     // office and on the phone.
     include_str!("../../../data/lines/ground.txt"),
+    // The press's questions by what they ask, each angle with your answers
+    // in its own words (thread "Fix talk options that ignore the question",
+    // 2026-11-28; `tools/linebank/angles.py`).
+    include_str!("../../../data/lines/press_angles.txt"),
 ];
 
 /// The facts that gate a line which denies (`blameless`) or admits

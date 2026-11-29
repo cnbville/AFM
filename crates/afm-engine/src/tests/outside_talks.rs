@@ -270,6 +270,98 @@ fn results(w: &mut World, wins: u32, losses: u32) {
     w.folk.goals.clear();
 }
 
+/// Whether `text` is `version` said: a `{fact}` hole takes any words, a
+/// `[a|b]` choice one of its words.
+fn says(version: &str, text: &str) -> bool {
+    fn go(v: &str, t: &str) -> bool {
+        if let Some(rest) = v.strip_prefix('{') {
+            let Some(z) = rest.find('}') else { return false };
+            let after = &rest[z + 1..];
+            return (1..=t.len()).any(|n| t.is_char_boundary(n) && go(after, &t[n..]));
+        }
+        if let Some(rest) = v.strip_prefix('[') {
+            let Some(z) = rest.find(']') else { return false };
+            let after = &rest[z + 1..];
+            return rest[..z].split('|').any(|c| t.starts_with(c) && go(after, &t[c.len()..]));
+        }
+        match v.chars().next() {
+            None => t.is_empty(),
+            Some(c) => t.starts_with(c) && go(&v[c.len_utf8()..], &t[c.len_utf8()..]),
+        }
+    }
+    go(version, text)
+}
+
+/// The angle of `topic` whose part holds `line`, if any.
+fn angle_of(topic: &str, part: &str, line: &str) -> Vec<String> {
+    let b = bank();
+    b.keys()
+        .into_iter()
+        .filter_map(|(k, _)| k.strip_prefix(&format!("press.{part}.{topic}.")).map(|a| (k, a.to_string())))
+        .filter(|(k, _)| b.versions(k).into_iter().any(|v| says(v.0, line)))
+        .map(|(_, a)| a.split('.').next().unwrap_or("").to_string())
+        .collect()
+}
+
+#[test]
+fn the_press_answers_are_answers_to_the_question_asked() {
+    // Cain 2026-11-28: three reporters asked about Clemson, the culture
+    // the last coach built and a family that wants guarantees, and the
+    // answer on offer was "We'll recruit everywhere."
+    for seed in 0..6u64 {
+        let mut w = seat("college");
+        let team = Team::seat(&w).expect("your team");
+        let mut s = Scene::new(Kind::PressIntro, w.today.add(seed as i32), "Introductory press conference");
+        s.team = Some(team);
+        s.stops = false;
+        let id = scene::add(&mut w, s);
+        let mut s = scene::open(&mut w, id).expect("the press conference opens");
+        let mut asked = 0;
+        for k in 0..4u32 {
+            let base = 100 * (k + 1);
+            let picks: Vec<_> = s.picks.iter().filter(|p| p.code / 100 == k + 1).cloned().collect();
+            if picks.is_empty() {
+                break;
+            }
+            asked += 1;
+            let q = him(&s);
+            // The one asking is the one across from you, and the read under
+            // the question speaks of him or her as who it is.
+            let last = s.lines.iter().rev().find(|l| l.by == 2).expect("a question");
+            let reps = crate::world::folk::cast::all(&w, team, crate::world::folk::cast::Role::Reporter);
+            let r = reps.iter().find(|c| last.name.starts_with(&c.name)).expect("a reporter asked");
+            assert!(
+                matches!(s.who.first(), Some(scene::Who::Cast(t)) if *t == r.r.token()),
+                "the asker leads the room"
+            );
+            if let Some(tell) = &last.tell {
+                if r.she {
+                    assert!(!tell.starts_with("He ") && !tell.contains(" he's asking"), "{tell}");
+                } else {
+                    assert!(!tell.starts_with("She ") && !tell.contains(" she's asking"), "{tell}");
+                }
+            }
+            for topic in ["vision", "oldcoach", "recruiting", "rival", "hotseat"] {
+                let qa = angle_of(topic, "q", &q);
+                if qa.is_empty() {
+                    continue;
+                }
+                // Every answer on offer is that angle's own.
+                for p in &picks {
+                    let said = p.label.trim_matches('"');
+                    let aa = angle_of(topic, "a", said);
+                    assert!(
+                        aa.iter().any(|a| qa.contains(a)),
+                        "seed {seed}: {q:?} ({qa:?}) answered with {said:?} ({aa:?})"
+                    );
+                }
+            }
+            s = scene::answer(&mut w, id, base).expect("an answer");
+        }
+        assert!(asked >= 2, "seed {seed}: only {asked} questions");
+    }
+}
+
 #[test]
 fn the_midseason_check_in_follows_where_the_season_stands() {
     for (wins, losses, pace, text) in [

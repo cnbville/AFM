@@ -864,7 +864,6 @@ I've put a lot of my reputation on this season. Don't spend it carelessly. ~ ego
 I want trophies in the lobby I can point to when people visit. ~ ego
 I'd like a season I can talk about at dinners for years. ~ ego
 You and I are both going to be very happy if this team shows what it can do. ~ smooth
-I'll handle everybody around you. You handle the team. Deal? ~ smooth
 Keep it positive in public. Every story we tell becomes the story. ~ smooth
 Let's under-promise to the press and over-deliver in the fall. ~ smooth
 I'll always make you look good in public. Make me look good on game day. ~ smooth
@@ -991,7 +990,6 @@ Some of our players have never been in a big game. Get them ready for what that 
 Keep the fans in their seats until the last whistle. Give them a reason not to beat the traffic.
 I want a team that's hard to rattle. Bad call, bad bounce, loud crowd. Doesn't matter.
 The public wants a winner. I want a winner that lasts.
-My measure is simple. Would I watch this team if I didn't have to?
 I want the training room to be a place players are honest in. Hiding injuries gets people hurt.
 If a player isn't ready, don't put him out there. Nothing hurts a team like players who look lost.
 My worry is that we peak too early. Pace this team.
@@ -1038,65 +1036,41 @@ We're halfway there. How are you feeling about the team?
 I want your honest read at {record}.
 What's the plan for the second half at {record}?
 {record}. What do you like and what worries you?
-Tell me how the locker room is doing.
 Are we healthy? What does the injury picture look like?
-How are the young players coming along?
-What do you need from me for the second half?
-{record} isn't where I hoped. Talk to me.
-{record}. Better than I expected. What's working?
+{record} isn't where I hoped. Talk to me. ~ !pace=ahead
+{record}. Better than I expected. What's working? ~ !pace=behind
 I wanted to sit down before the stretch run. How are things?
-Let's talk about the next few weeks. They're big.
-How are the coordinators doing? Be honest.
 I've got a few thoughts. First, yours.
-You've had a tough stretch. How are you holding up?
-You've had a good stretch. How do we keep it going?
+You've had a tough stretch. How are you holding up? ~ !pace=ahead
+You've had a good stretch. How do we keep it going? ~ !pace=behind
 I'd like to hear the plan for the rest of the year.
 I'm not here to panic. I'm here to listen.
 What's the one thing that would change the second half?
 Are we getting better? That's my only question.
-How's the quarterback playing in your eyes?
 {record}. People are talking. What do you want me to say to them? ~ impatient
-{record} isn't good enough. What's changing? ~ impatient blunt
-I'm not going to pretend {record} is okay. What's the fix? ~ blunt
-Let's not dress it up. {record}. What's going on? ~ blunt
+{record} isn't good enough. What's changing? ~ impatient blunt !pace=ahead
+I'm not going to pretend {record} is okay. What's the fix? ~ blunt !pace=ahead
+Let's not dress it up. {record}. What's going on? ~ blunt !pace=ahead
 I want the real answer at {record}, not the press conference one. ~ blunt
 At {record}, I need to know if we're headed the right way. ~ blunt
-I'm still behind you. I just want to understand {record}. ~ patient
-I didn't expect the first half to be easy. Talk me through {record}. ~ patient
-How are you holding up? I know {record} weighs on you. ~ warm
+I'm still behind you. I just want to understand {record}. ~ patient !pace=ahead
+I didn't expect the first half to be easy. Talk me through {record}. ~ patient !pace=ahead
+How are you holding up? I know {record} weighs on you. ~ warm !pace=ahead
 I've been proud of how the team competes. Tell me what you see. ~ warm
-I want to help however I can. What do you need at {record}? ~ smooth
 Let's think about how we finish strong from {record}. ~ smooth
 Short version. Where are we at {record}? ~ cold
-I've watched every snap. I've got questions about some of the calls. ~ meddler
-I talked to a couple of the players. I want to share what I heard. ~ meddler
-I've got some concerns about the depth chart. Can we go through it? ~ meddler
-I want to talk about the budget for the second half too. ~ tight
-We spent a lot on travel already. Let's talk about that too. ~ tight
 I've seen a lot of seasons turn at this point. Which way is ours going? ~ old
 {record}. People around town are talking to me about it. ~ old
 I've got the president asking about {record}. What do I tell him? ~ ad college
-How are the players doing in class? Midterms are coming. ~ ad college
 The donors are asking about the second half. I'd like an answer. ~ ad college
-Where are we on recruiting at {record}? ~ ad college
 Are we still in the conference race? ~ ad college
-Are any of the players looking at the portal? I'm hearing things. ~ ad college nil
-How's the collective money going? Anybody unhappy? ~ ad college nil
 {record}. The partners are asking. What's the plan? ~ owner
-I've got season-ticket renewals coming. {record} isn't helping. ~ owner impatient
-I want to talk about the trade deadline at {record}. ~ owner
-Are we buyers or sellers at {record}? ~ owner
-How's the quarterback looking? I want the truth. ~ owner meddler
+I've got season-ticket renewals coming. {record} isn't helping. ~ owner impatient !pace=ahead
 I talked to the GM. Now I want to hear from you. ~ owner
-I'm getting calls from the league office about the TV slot. {record}. ~ owner
 I want to win now. Tell me how we do it from {record}. ~ owner impatient
-How are the boys doing? In school, I mean. ~ principal
-Any discipline issues I should know about? ~ principal
 {record}. The parents are excited. Or worried. Depends on who you ask. ~ principal
 The boosters have been calling me about {record}. ~ principal
-I've had a couple of teachers mention your players. Mostly good. ~ principal warm
 What do the playoffs look like at {record}? ~ principal
-How are the seniors handling their last season? ~ principal warm
 Y'all have played hard. {record}. What's next? ~ south
 {record}. What's the plan, Coach? ~ midwest
 So. {record}. Talk to me. ~ northeast
@@ -1108,90 +1082,30 @@ What do you know about this team now that you didn't know in August?
 No speech needed. Three things. What's working, what isn't, and what you're doing about it.
 Where are we better than we were in camp?
 Which part of this team keeps you up at night?
-If you could replay one week of the first half, which one would it be?
-Walk me through the next few weeks of the schedule the way you see them.
 I've read every stat sheet. Tell me what the stat sheets miss.
 The numbers only tell me so much. What does your gut say?
 Is the team playing the way you want it to play yet?
-What's the personality of this group? I'm not sure I could put it into words myself.
-Who's surprised you so far? I'll take either kind of surprise.
-Are the players buying what the staff is selling?
-How's practice been? I can't see that from the stands.
-How do the midweek practices look right now? Sharp, or going through the motions?
-This time of year I always worry about legs. Is the team tired?
 Give me the real injury picture. Not the version we put out.
 Midseason is when I try to listen more than I talk. Go ahead.
 I've got a few minutes and a lot of questions. You pick where we start.
 Let's skip the small talk. {record}. Your read.
 Is the plan you laid out in the summer still the plan?
 What did we learn about ourselves in the first half?
-What are opponents doing to us that we haven't answered yet?
-What are we doing well that nobody outside this building has noticed?
-Are the coordinators on the same page? I'd rather hear it from you than from the hallway.
-What's the mood in the building on a Monday morning?
-What's the quarterback room like right now? Confident? Tight?
-Are the lines holding up? Everything I know about this game says it starts up front.
-I keep rewatching fourth quarters. What's happening late in games?
-I keep a tally of the flags every week. Where's your head on discipline?
-Turnovers are the number I can't stop looking at. Where are we on that?
-Nobody ever asks about special teams, so I will. How are they?
-How are the young players handling the speed of it?
-Who's the loudest voice in the locker room right now? Is it the right one?
-Do the players trust each other yet?
-Who's going to step up in the second half that hasn't yet?
-Is anybody in this building making your job harder than it has to be? I want to know.
-Anything brewing that I should hear from you before I read about it?
-If there's a player issue coming, I'd rather hear it today than on game day.
-What's one thing I can take off your plate for the rest of the year?
 {record}. I'm not going to tell you what that means. You tell me.
 Some weeks I think I know what we are. Then the next game comes. What are we?
 If you had to write the headline for the first half, what would it say?
 Where is the team ahead of schedule, and where is it behind?
-How are your assistants holding up? Coaches burn out this time of year too.
-Who on your staff has been better than you expected?
-Are the players having fun? People forget that matters.
 What does a good second half look like to you? Be specific.
 If you started the season over tomorrow, what would you do differently?
-How's the tackling? I've been watching that more than the scoreboard.
-I'd like to start with the run game, then everything else.
-How's the pass protection holding up? I watch the quarterback's feet more than the ball.
-How do you feel about us in the red zone? I don't need a percentage, just your feel.
-Third downs. Talk to me about third downs.
-Has the team found its leaders yet, or are you still looking?
-How's the communication on the sideline? From where I sit it's hard to tell.
-What's the conditioning like? Are we finishing games the way we start them?
-Who's the most improved player since camp opened?
-How's the health of the offensive line? That's the room I worry about every year.
-Do you have enough bodies on defense to make it to the end of the year?
-I want to understand the rotation. Who's playing more than you planned, and who's playing less?
-What's the hardest thing about this group to coach?
-How are we handling adversity inside a game? That's what I watch for.
-How does the team respond when the other side scores? I want your honest read.
-Tell me about the backups. If somebody goes down, who are we?
-Is the staff still learning this roster, or do you know it cold by now?
-What do the players say about the game plans? Do they feel prepared?
-Has anything in the schedule been harder than you expected? Travel, kickoff times, short weeks?
-I'd like to know which games you think matter most from here.
-Is there a player who's ready for more and isn't getting it? ~ meddler
 I've got a list. You'll see it after you give me your read. ~ meddler
 I wrote some notes on the plane home. Some of them are probably wrong. ~ meddler !hs
-Are we playing the best eleven on each side of the ball? ~ meddler
-How much of the playbook have we actually shown? ~ meddler
-I've got a theory about the run game. I'll tell you once you've told me yours. ~ meddler
-Why do we punt where we punt? I'd like to understand the thinking. ~ meddler
-Who makes the fourth-down calls, you or the analytics people? I'm curious. ~ meddler !hs
-I've been reading about tempo. Have we thought about going faster? ~ meddler
 I've yelled at the field more this year than I'd like to admit. Explain some of it to me. ~ hot
 I'm going to try to stay calm today. {record}. Start talking. ~ hot
-A couple of those calls had me out of my seat, and not to cheer. Tell me what I was watching. ~ hot
 I've got a temper, you know that. I'm keeping it in my pocket today. Talk to me. ~ hot
 Your assessment. Keep it short. ~ cold
 I have fifteen minutes. Use them. ~ cold
 I don't need the morale report. I need the football report. ~ cold
 Facts first, feelings later. Where are we? ~ cold
-Before football, how are you? Are you sleeping at all? ~ warm
-I brought coffee. Sit down and tell me how you're doing, then we'll get to the team. ~ warm
-I know this job eats every weekend you've got. I hope you're finding a little air. ~ warm
 Whatever the record says, I like how this group carries itself. Tell me what you see. ~ warm
 Always good to see you. A few friendly questions, nothing more. ~ smooth
 People are asking me things, and I'd love to give them the right answers. Help me with that. ~ smooth
@@ -1199,8 +1113,6 @@ You and I want the same thing, so let's just talk plainly. Where are we? ~ smoot
 There's a lot of football left, and I'll be the first to say so. Now, what's your read? ~ smooth
 I'm not going to sugarcoat anything, and I don't want you to either. ~ blunt
 Tell me the part of the first half you'd rather I didn't ask about. ~ blunt
-What's the weakest spot on this team? Don't spin it. ~ blunt
-I'll ask the uncomfortable one first. Is anybody on staff not pulling their weight? ~ blunt
 I don't do well with halfway. Where are we going, and how fast? ~ impatient
 What changes this week? Not next month, this week. ~ impatient
 I want answers before the next kickoff, not after. ~ impatient
@@ -1215,41 +1127,20 @@ When I was younger I'd panic or celebrate at this point. Now I just ask question
 My name comes up with this team every week. I'd like to know what it's attached to. ~ ego
 People stop me at dinner to talk about this team. I need better answers than the ones I've got. ~ ego
 I put a lot of myself into this place. Tell me what I'm looking at. ~ ego
-Before we get to football, the travel bill came in. We'll get there, I promise. ~ tight !hs
-Every hotel night and every flight crosses my desk. I'd like to know we're getting value. ~ tight !hs
-Overtime for the support staff is up. We'll get to that. First, the team. ~ tight
-Are you and the GM seeing the same team? ~ owner
-The trade deadline is close. I want your list before I hear the front office's. ~ owner
-How much room do we really have under the cap if something comes up? ~ owner tight
-Who on the practice squad deserves a look on the 53? ~ owner meddler
 I sat in the suite with sponsors last weekend. They had questions. I'd like better answers than I gave. ~ owner
-Compliance flagged a couple of small things this month. Nothing big, but you should hear it from me. ~ ad
-How's the official visit weekend shaping up? I'd like to be there. ~ ad college
-Any of your coaches falling behind on grading? I know the fall eats into it. ~ principal
-The band director wants the team to stay on the field for the alma mater after home games. Let's start there. ~ principal
 Everywhere I go, somebody wants my opinion on this team. I'd like to borrow yours.
 My dentist talked football through the whole appointment. I couldn't answer half of it.
-My barber has a whole theory about the offense. I'd rather hear yours.
-The questions I get are all over the place. Half want more passing, half want less.
 People want to know if this team is who they hoped it would be. I'd like to know too.
-Everybody asks me about the quarterback. Every single conversation. What should I say?
-The defense is what people ask me about most this month. What's your take?
-People keep asking me if the young players are going to see more of the field. Are they?
 When somebody asks me how we're doing, I'd like to say more than {record}. What should I say?
 I need a two-sentence answer for when people ask about the season. Help me write it.
-What do I tell people when they ask about the locker room?
-Somebody sent me a breakdown of our offense that a fan posted online. I'd rather have yours.
 The local paper wants a few minutes with me this week. Give me something true to say.
 The radio folks ask me for a quote every week. I keep giving them the same one. Give me a new one.
-I get asked if you're happy here. I'd like to know that myself.
 People ask me if we're on schedule with the plan. I tell them yes. Am I right?
-Folks want to know when the young talent starts showing up on Saturdays. What's your answer? ~ college
 The sponsors on the stadium signs ask me questions too. I'd like a straight answer to pass along.
 The former players always start calling around now. What do I tell them?
 My neighbor caught me at the mailbox to talk about the team. Even the mail is about football now.
 Everybody in the parking lot after games wants a minute with me. What do I tell them?
 I owe the fans a few words at the next home game. What should they hear?
-I'd like to tell the support staff something from the top this week. What do they need to hear?
 The season-ticket holders get a letter from me at midseason. What should it say? ~ !hs
 The talk shows have a new theory every day. I don't listen, mostly. What's the real story? ~ !hs
 The message boards are full of experts. I don't read them, but my staff does. Give me something real. ~ college
@@ -1265,13 +1156,10 @@ The trustees want to know what football means for the capital campaign. I'd like
 The president wants a paragraph on football for the trustees. I'd rather it come from both of us. ~ ad college
 The alumni chapter calls are piling up. Everybody's an expert in the fall. ~ ad
 The collective's board asked me for a midseason read. I'd like mine to match yours. ~ ad nil
-A few donors want to come watch practice. I'd like to know if that's a problem before I say yes. ~ ad
-A couple of big donors asked to sit in on a team meeting. I said I'd ask. I think I know your answer. ~ ad smooth
 When the alumni come back to campus, they ask about the team before they ask about anything else. What do I tell them? ~ ad
 The superintendent asked about the team at our last meeting. All I had was {record}. Give me more. ~ principal
 The school board wants a quick athletics update. Football will be the first thing they ask about. ~ principal
 The parents in the stands have opinions. I hear them on the walk to my car. ~ principal
-A few parents have asked me about playing time. I send them to you, but I'd like to know what I'm sending them into. ~ principal
 A couple of teachers asked me how the team's doing. They care more than you'd think. ~ principal
 The students ask me about the team in the hallway every Monday. What should I tell them? ~ principal
 My partners text me during every game. I'd love to have something smart to text back. ~ owner
@@ -1280,32 +1168,10 @@ The league office checks in with every owner about now. I'd like to sound like I
 Sponsors keep asking what the second half looks like. I've been giving them a smile. I'd like to give them more. ~ owner smooth
 The mayor brought up the team at a lunch last week. Football gets into everything in this city. ~ owner
 I owe the minority partners a call this week. Help me write the script. ~ owner
-I've been watching the sideline as much as the field. How players act after a bad snap tells me a lot.
-When we're on defense, I watch our bench. Who's into it, who's somewhere else. What do you see up close?
-Warmups tell you a lot about a team before the kickoff. What do you see in ours?
-I've started watching the last two minutes before halftime more than anything. Is that a good place to look?
-The way players come off the bus tells me more than any pregame show. What do you see when they do?
-First drive, first stop. That's what I watch. What's your thinking on how we open games?
-I've been watching body language on the sideline. Some of it worries me, some of it doesn't.
 The injury report gets more of my attention than the standings. How are the bodies holding up?
-The stat I keep looking at is yards after contact. I'm not sure why. Tell me if it means anything.
-Strange as it sounds, the punt team is what I watch. It tells you about effort. How are they?
-Our crowd in the third quarter tells me something every week. What do you feel from down on the field?
-I watch the players' faces in the tunnel. I'd like to know what you see in the locker room.
-In pregame, some of the young players look ready and some look nervous. Who's which?
-I keep track of who's first out of the locker room and who's last. Does that tell me anything?
-I watch who goes over to the fans after the game. It tells me who understands the place.
-I watch the coaches upstairs in the box. I'd like to know how the calls actually get made. ~ meddler
-The student section and the turnstiles are my numbers. Help me fill both. ~ !nfl
-Concessions track with the excitement. I watch both every week. ~ tight
-I check the gate receipts every Monday. Football pays for a lot of things in this building. ~ principal tight
-I watch the gate, the TV numbers and the scoreboard, in that order. Don't tell anybody. ~ owner tight
 People tell me the team looks different this year. Different how, in your eyes?
 I hear the word identity a lot on the radio. What's ours?
-People keep asking me who the leader of this team is. I'd like to know if there's an answer.
-I've heard every opinion in this county about the offensive line. I'd like the one that counts. ~ hs
 I've had more emails about football this month than about anything else in the school. ~ principal
-The bus drivers have opinions too, believe it or not. One of them wants the team to throw more. ~ hs
 The cafeteria staff quizzes me about the team when I'm on lunch duty. I'd like to have something to tell them. ~ principal
 The game program sold out at the last home game. People are paying attention. What are they seeing? ~ hs
 Down here, people ask about football before they ask how you are. So, how are we? ~ south
@@ -1319,149 +1185,49 @@ Before I answer anybody else's questions, I need you to answer mine. Where are w
 I've got three meetings this week where football will come up. Prep me.
 I'm asked one question more than any other. Is the team getting better week to week? What's the honest answer?
 I tell people to judge us at the end of the year, not the middle. They don't listen. What do I tell them?
-Folks want to know about the kicker. You'd be amazed how often the kicker comes up.
-The question I can never answer is why we do what we do on fourth down. Help me.
-People ask me about the playbook like I've seen it. I haven't. What should I know?
-Everybody seems to have a favorite player on this team. Who's yours, and why?
-I'd like to hear what you tell the team on Mondays. That might be what I tell everyone else.
 I hear complaints and compliments in the same breath. What's the version I should believe?
 Ask me what I hear from the fans. Go ahead. Actually, you go first.
-What do I say when people ask if we're tough enough? They ask that a lot.
-Everybody's got a stat they want me to look at. Which one do you look at?
-I've been asked about practice. Open or closed. People want to watch. What's your feeling?
 I keep hearing that the other teams in our league are watching us closely. What are they seeing?
 I've got to say something about the team at an event this weekend. Should it be bold or careful?
 My own staff asks me how the team's doing. I'd like to tell them something better than a shrug.
 I promised a reporter I'd have something on the season by the end of the week. Let's make it accurate.
-The questions are getting more specific every week. Coverages, rotations, play calls. Teach me something.
 Every fall I get a few letters, real paper letters, about the team. This year's pile is bigger. ~ old
 The folks I've known the longest ask me the hardest questions. They want to know what this team really is. ~ old
-I had someone recognize me at the airport and want to talk about the defense. ~ ego !hs
-People think I talk to you every day about the plays. Let's at least talk today. ~ ego
 I keep telling people I trust the plan. Make sure I'm telling the truth. ~ smooth
 Everybody wants a piece of me about the team. I'd like to give them less and know more. ~ cold
 I'll tell you what people are saying after you tell me what's true. ~ blunt
-A man two rows behind me screamed about the play calling all game. I almost turned around. Tell me what he's missing. ~ hot
-I heard three different opinions about the defense before lunch. I need one that's right. ~ impatient
 I don't mind the questions. People care. That's a good problem. What should I tell them? ~ patient
-People ask me how you're holding up. I'd like to tell them the truth. How are you? ~ warm
-I've been asked if we're spending enough on the program. I'd like to know if we're spending well. ~ tight
-I hear the fans want more of the backup. I've got my own ideas there too. ~ meddler
 {coach}, come on in. I've got questions and so does everybody else. You first.
 {you}, sit. {record}. Tell me about it. ~ cold
 {town} talks about this team every day. What should I be telling them?
-Half of {town} thinks it could call plays. I'd like to hear from the one who actually does.
 There's a lot of {team} talk around {town} right now. I'd like to know what's real.
 When I walk down Main Street in {town}, people ask me one thing. Where's this headed? ~ hs
 Every {team} team has a personality by this point in the year. What's this one's?
 {year} isn't over. Not even close. Where are we?
-When people look back at {year}, what do you want them to remember about this team?
 I wrote {year} at the top of my notes and nothing else. Fill it in for me.
 Last year ended {last_record}. People keep comparing. Should they?
 {last_record} last year, {record} now. I'm not doing math on it. I just want to know what's different.
 People keep bringing up {last_record}. I keep telling them this is a different team. Is it?
-Everybody asks me about {rival}. I tell them it's one game. Then I go home and think about it.
-{rivalry} comes up in every conversation I have. How do you keep the team's eyes on the week in front of it?
-{series} all time against {rival}. People quote that number to me like scripture.
 People in {town} measure the year by {rivalry}. I measure it by more than that. Talk to me about the whole thing.
-Three people brought up {rival} to me this week. Not one of them asked about anything else.
 People still compare everything to the {old_last} years. I'd rather talk about this team. What's your read?
 {record}, and {town} is paying attention. What do you want them to see in the second half?
 {team} at the halfway mark. This is where I always feel the season turn. How do you see it?
-{record} with {rival} somewhere on everybody's mind. How are you handling the noise?
-Tell me what a {team} player looks like this year. I want to know if you've found enough of them.
-If {town} could see what you see on film, what would surprise people?
-The trade deadline is coming. If there's a piece that changes our season, I want to hear about it. ~ owner
-I don't want to make a move just to make one. But I'd like to know what you'd do with one. ~ owner patient
-Who on the 53 is here on reputation and not on play? ~ owner blunt
-Which practice squad players would you protect if another team came calling? ~ owner
-Quarterback money is the biggest decision in this league. How do you see ours playing? ~ owner tight
-The suite holders paid a lot this year. I want them to feel the football is worth it. ~ owner tight
-The family asks how you're doing, not just how the team's doing. So, how are you? ~ owner warm
-The analytics group sent me a midseason packet. Do you read theirs? ~ owner
-Which of the free agents we signed are earning it? ~ owner
-How's the rookie class? Give me a name or two I can feel good about. ~ owner
 I sat with the scouts last week. They're already talking about April. I'd rather talk about now. ~ owner
-My partners want to know if this is a year to push chips in or hold them. What would you tell them? ~ owner
-I hear from the agents more than I'd like. Is the locker room happy with how we treat people? ~ owner
-I want to know how the GM's moves look from the sideline. Be fair to both of you. ~ owner
-Who's going to be a free agent after this year that we can't afford to lose? ~ owner tight
-The league's competition committee is always tinkering. Anything this year that's hurting us more than it should? ~ owner
-Short weeks are the hardest part of this league. How is the team handling them? ~ owner
-How's the quarterback handling the weekly grind? The media in this town never sleeps. ~ owner
-The grounds crew asked how the players like the field. I said I'd ask. Then football.
 Before you answer anything, know this. I'm not making moves out of panic. Now, where are we? ~ owner patient
-I've had two sponsors and a minority partner tell me what they'd do. I'd like to hear what you'd do. ~ owner smooth
-What does the team need that money can buy? I'd like to know that before the deadline. ~ owner
-The kickoff times for the back half are set. Night games bring their own headaches. How's the team handling them? ~ ad
-What do the academic advisors tell you that they don't tell me? ~ ad
-Our official visit weekend is coming. I want the team to look like a place recruits want to be. ~ ad college
-How's recruiting holding up during the season? I know it's two jobs at once. ~ ad
-Are the commits staying put? I hear rumbling every year about now. ~ ad
-How's the roster handling the revenue-share numbers? Players talk to each other about money now. ~ ad nil
-The collective is planning a winter push. I'd like your priorities before they set theirs. ~ ad nil
-Are any of our players getting calls they shouldn't be getting? Tampering is real and I want to know. ~ ad nil
-The president asked me if you're happy here. That's a real question, so I'm asking it. ~ ad
-The budget for next year gets built now. I'd like to know what football needs before the number's set. ~ ad tight
-How's the strength staff doing? I can tell a lot from how players look by this point. ~ ad
 The conference office sent a reminder about sideline conduct. Everybody got it. Now, how's the team? ~ ad
-The student section's been a topic in our office. How do the players feel about the atmosphere at home games? ~ ad
-The nutrition budget's up again. Before I defend it, tell me the players are using it. ~ ad tight
 The facilities people want your input on the indoor schedule this winter. Before that, how are we? ~ ad
-How many of the walk-ons are close to earning something? I like to hear those stories. ~ ad warm
-I've got a stack of NIL deals on my desk that compliance wants me to see. Tell me how the team's handling all of it. ~ ad nil
-What are you hearing about the conference race from the other staffs? I'd like the coaches' version. ~ ad
-The portal window isn't open yet, but the talk is. How much of it is reaching our locker room? ~ ad nil
-Are the coaches on the road recruiting this week? I'd like to know who's minding the store. ~ ad meddler
 The rankings shows on TV don't interest me yet. Our team does. Talk to me. ~ ad
-How are the eligibility checks looking? I don't want to lose anybody to a grade. ~ principal
-Six-week grades come out soon. I'd like to know who's close to the line. ~ principal texas
-Any players skipping class the day after games? Teachers notice, and so do I. ~ principal
-How are the freshmen holding up? Some of them have never been on a team like this. ~ hs
-How's JV coming along? The varsity of two years from now is on that field. ~ hs
 The bus company raised rates again. I'll handle that. You handle the football. How are we? ~ principal tight
 The custodians asked about the locker room after the last home game. Let's keep it clean. Now, how's the team? ~ principal
 The district wants an athletics report. Football's my first page. ~ principal
-A college recruiter came by to see one of our players. I want every senior to get looked at, not just one. ~ principal
-Senior night is coming. I want every senior and his family to get their moment. ~ principal warm
-How's the weight room after school? I keep the building open late for you. ~ principal
-Are the teachers on your staff keeping up with everything in the classroom? I know the fall is a lot. ~ principal
 Our athletic director gave me the numbers. I'd like the story behind them from you. ~ principal
-I've had a couple of calls about players' posts online. Nothing awful, but we should talk. ~ principal
 The school board member who sits behind our bench always has questions. I'd like to have answers. ~ principal
-The local paper wants a piece on our seniors. I'd like your blessing before I say yes. ~ principal
-The middle school coaches asked to watch a practice. I think it's good for the program. What do you think? ~ principal
-Any of the players having trouble at home that I should know about? The counselors keep me posted, but you see more. ~ principal warm
-The pep rally's this week. I'd like a couple of players to say a few words. Who do you trust with a microphone? ~ principal
-Homecoming is a lot on a team. How are the players handling the week? ~ principal
-How are the players with concussion protocol? The trainer told me it's been a busy fall. ~ principal
 I've had parents ask about the lifting schedule during class time. Let's talk about that. And the team, of course. ~ principal meddler
-How are we on volunteers for the chain gang and the clock? I'd rather fix that now than in November. ~ principal
-The lights on the far side went out for a minute at the last home game. That's fixed. How are you? ~ principal
-Are the players treating the teachers right? That matters more to me than {record}. ~ principal
-How do the underclassmen look in practice? The future of this program is on the scout team. ~ hs
-Friday nights are the part everybody sees. I want to hear about Monday through Thursday. ~ hs
 Every Friday I watch the stands fill. I'd like to know the team's giving them a reason to come. ~ hs
-How's the coaching staff doing on stipend money? I know you're all doing this for a lot less than it's worth. ~ principal warm
-The band and the team share a bus budget. I'd like everybody to get where they're going. ~ principal tight
 I know some of your coaches drive the bus too. Make sure they're getting rest. How's the team? ~ principal warm
-When I hand out the athletic letters this year, I'd like to know which players earned them on the practice field too. ~ principal
-How are the two-way players holding up? Some of them never come off the field. ~ hs
-This county lives and breathes Friday nights. I want to know how the team's handling all that attention. ~ hs south
 Summer workouts feel like a long time ago. Now it's the grind. How's the team holding up? ~ hs
-The first frost came early. How's the team practicing in the cold? ~ hs midwest
-How are the freshmen and sophomores taking to the weight room? That's where the next teams get built. ~ hs
-Our athletic trainer is stretched thin. Do you need more help on game nights? ~ principal tight
 There's a school board election next month. Football always ends up in the speeches. I'd like to know where we are. ~ principal
 The booster club wants to buy new sideline jackets. Before I approve it, tell me how the team's doing. ~ principal tight
-How are the seniors handling recruiting calls in the middle of the season? Some of them have a lot coming at them. ~ hs
-Practice is running late some nights, the parents tell me. How's the balance with homework? ~ principal
-Some of the teachers coach with you. How are they balancing it? I worry about them in October. ~ principal
-I came by practice Tuesday and stayed in the truck. I didn't want to be a distraction. Tell me what I missed. ~ hs
-How do the team's grades look next to last fall's? I care about that as much as {record}. ~ principal
-How are the players with the community service hours? The district's watching those this year. ~ principal
-Is there anybody on the roster I should check in on myself? Sometimes a kid needs to hear from the principal. ~ principal warm
-How are the kids who don't play much holding up? They matter just as much to me. ~ principal patient
 I do a lot of interviews. I'd like to stop guessing about this team. ~ ego !hs
 People introduce me as the one who runs this place. So tell me how it's running. ~ ego
 I don't like being surprised in front of other people. Brief me. ~ ego
@@ -1470,10 +1236,10 @@ I'm the face of this place whether I like it or not. Help me know what to say. ~
 I've been telling people I've got a feel for this team. Make sure I do. ~ ego
 When this works, I'd like to be able to explain why. So explain it to me now. ~ ego
 I'm not going to yell. I want that noted. Now, what's going on? ~ hot
-I threw my program at the glass last game. I want to know if I was right to. ~ hot !hs
+I threw my program at the glass last game. I want to know if I was right to. ~ hot !hs !pace=ahead
 I've got a short fuse and a long list. Start talking. ~ hot
 Don't tell me to relax. Just tell me where we are. ~ hot
-I took a long walk after the last game. I'd like to understand what I was walking off. ~ hot
+I took a long walk after the last game. I'd like to understand what I was walking off. ~ hot !pace=ahead
 I'll keep my voice down if you keep it straight with me. Deal? ~ hot
 The roster first, then the staff. Go. ~ cold
 I read your weekly report. Expand on it. ~ cold
@@ -1482,16 +1248,12 @@ Your projection for the rest of the year. Be specific. ~ cold
 Start with injuries. ~ cold
 Give me the version you'd give your coordinators. Skip the version you'd give me. ~ cold
 Whatever the scoreboard says, I'm glad you're here. Now tell me about the team. ~ warm
-I saw you on the sideline after the last game. You looked worn out. Are you okay? ~ warm
-I hope the staff is eating something besides vending machine food. How's everybody? ~ warm
 These midseason talks are the best part of my fall. So, what's new? ~ warm
 If you need a night off, tell me. Now, what do you see in the team? ~ warm
-I've been thinking about the players who don't get their names in the paper. How are they doing? ~ warm
 I'm going to ask hard questions. Don't take it personally. ~ blunt
-What's not working? Start there. ~ blunt
-Bad news first. ~ blunt
-Who isn't good enough to be starting right now? ~ blunt
-If I asked your players what needs fixing, what would they say? ~ blunt
+What's not working? Start there. ~ blunt !pace=ahead
+Bad news first. ~ blunt !pace=ahead
+If I asked your players what needs fixing, what would they say? ~ blunt !pace=ahead
 I'd rather be uncomfortable for an hour than surprised in December. Tell me everything. ~ blunt
 Let's keep this between us. That way you can tell me everything. ~ smooth
 I've been telling everybody we're right on track. Help me keep that true. ~ smooth
@@ -1508,15 +1270,7 @@ I'm not keeping score in here. Just tell me how the team is growing. ~ patient
 A season is long. I know that. Where are we in the growing part of it? ~ patient
 I'm not here to rush anything. I'd like to know the team's still learning. Is it? ~ patient
 Some of the best teams I've seen were still figuring themselves out in October. Is that us? ~ patient
-I've drawn up a couple of plays. Don't laugh. ~ meddler
-I'd like to sit in on a game plan meeting this week. Just to listen. ~ meddler
-Why isn't the backup quarterback getting more reps? I've watched him in warmups. ~ meddler
-I'd love a copy of the call sheet. I promise it stays with me. ~ meddler
-I talked to a friend who used to coordinate a defense. He had some thoughts on ours. ~ meddler
-I've been watching other teams' film at home. I've got ideas. ~ meddler
-I think the depth chart could use a fresh look. Let's do it together. ~ meddler
 Equipment orders are running ahead of budget. We'll talk about that after football. ~ tight
-I've been reading the road trip receipts. Somebody likes nice hotels. ~ tight !hs
 The meal money on road trips needs a look. After that, football. ~ tight !hs
 Every game day costs us money whether we're good or not. I'd like to know we're good. ~ tight
 I've got a spreadsheet for everything, including this meeting. Let's start with the roster. ~ tight
@@ -1527,81 +1281,23 @@ I've seen coaches come and go at this point in a season. The ones who last tell 
 The game moves a lot faster than it did. My questions don't. Where are we? ~ old
 Y'all have given people plenty to talk about. Tell me what's coming. ~ south
 Three people at church Sunday asked me about the team before the first hymn. ~ south !nfl
-It's still hot as blazes at practice, I hear. How are the players holding up? ~ south
 The folks at the diner think they know more than you. What do you know that they don't? ~ south
 Football's a religion in Texas. The congregation has questions. ~ texas
 Everybody in this state played football or knows somebody who did. They all called me. ~ texas
 Friday night, then Saturday morning questions at the donut shop. Where are we? ~ texas hs
-The weather's turning. How does the team look in the cold? ~ midwest
 Harvest is on, and people still find time to ask me about football. ~ midwest hs
 People around here don't make a fuss. But they're asking. ~ midwest
 Let's be quick about it. Where are we? ~ northeast
-Cold games are coming. Are we built for them? ~ northeast
 The writers here can smell a story from three counties away. Let's make sure there isn't one. ~ northeast
-We travel more than anybody. How are the bodies handling it? ~ west !hs
-Late kickoffs out here mean late nights. How's the team bouncing back? ~ west !hs
-Fire season always costs somebody practice time out here. Has the smoke set us back? ~ west
 When I took this job, people asked if I knew football. Now they ask me about the team every day. So tell me. ~ she
-Tell me about the person, not the player. Who on this team are you most proud of?
-What's the one thing you'd fix tomorrow if you had the power?
-Do you have what you need on staff, or are you covering for somebody?
-Is there anybody on the roster you're worried about off the field?
-How are the players handling school, life and football all at once? ~ !nfl
-What's your plan for keeping the team fresh for the last few weeks?
-How are the players taking hard coaching? Some groups bristle and some lean in.
-How much has the scheme changed since camp? I'd like to know what you've learned.
-Talk to me about the depth at corner. That's always the first thing that runs out.
-Who's playing hurt that people don't know about?
-How's the culture? I don't mean the slogan. I mean the habits.
-I'd like to hear about one practice this month that told you something.
-Did anything happen in a meeting room this season that told you who this team is?
-Is the team sleeping enough? I read something about that and I can't stop thinking about it.
-What's the biggest thing you've learned about yourself as a head coach this year?
-Have you had time to watch anything besides our film and the next opponent's?
-What's the toughest decision you've made this season? I'd like to understand it.
-What's the toughest decision you see coming?
-Is there a player who's turned the corner since camp? I like hearing about those.
-How's the kicking game? The kickers never tell me anything when I ask them.
-Talk to me about the defensive line. It feels like every game runs through them.
-How are the receivers coming along? Do the quarterback and the receivers see the same things yet?
-How are the linebackers doing with the communication? It looked busy back there a few times.
-What does the staff argue about? Good staffs argue.
-I'd like to know how you run a Monday. I've never really asked.
-How do you feel about the schedule from here? Don't give me one game at a time.
 I've got the season's goals in a folder. I haven't opened it yet. Where are we against them, in your eyes?
-Tell me where you've had to compromise this season. Every coach does somewhere.
-If you could add one more assistant, where would you put the help?
-I'm going to be at practice more in the second half. Is that a help or a distraction? Be honest.
-What's the one thing I could do that would actually help the team?
-How's the trainer's room? A busy trainer's room tells its own story.
-Are we holding up in the weight room during the season, or just hanging on?
 If the team had a scouting report on itself, what would it say?
-What part of the game plan is working better than you thought it would?
 How much of the first half was the opponents and how much was us?
-Is the team playing loose or tight? I can't tell from my seat.
-What do you say to the team after a game? I'd like to know what they hear.
-When you look at the next opponent's film, what do you see that worries you about us?
-How much of what we planned in the summer have we actually been able to install?
 I know the first half was a lot. Tell me the part you'd want me to remember.
-I want your read on the roster, then your read on yourself.
 Before you start, I'll tell you what I don't want. I don't want the speech. I want the notes.
 Halfway through the {year} season. Give me your honest midterm grade on the team.
-I want to hear how the team is practicing, not how it's playing. Practice tells me where we're headed.
-The second half of a season is a different animal. How are you getting the team ready for it?
-Let's go position by position. Stop me when you get to the one that worries you.
-What do the other coaches in the league say to you after games? I'm curious what they see.
-Who on the other side has played us best so far? I'd like to know what they did.
-How do the players feel about the travel so far? I know it wears on them.
-I keep thinking about our depth. Are we one injury away from trouble anywhere?
-What's the quarterback's best quality right now? I'd like to hear you say it.
-What would the players say about the staff if nobody was listening?
 I'll ask the question everybody wants me to ask. Are we any good? Then I'll ask the real questions.
-Does the team come in the same way on Monday, whatever happened in the last game? That's what I want to know.
-I want to know how the team practices the day after a game. That's the real test.
-What part of the program isn't on the field at all, but matters most right now?
-Tell me about the leaders. Then tell me about the ones who should be leading and aren't yet.
 {record} is a number. I'd like to know what's behind it in the trainer's room and the film room.
-I'd like to hear about one player who's become a different person this season.
 
 # The end-of-season review, after he's read the goals. Facts: BASE, met.
 @key boss.review.good
@@ -1623,7 +1319,6 @@ You've earned some trust this year. Use it wisely.
 It was a pleasure to watch this team.
 You did it the right way, too. That matters to me.
 I don't say this often. Great job.
-That's the standard now. Can you keep it?
 I'm going to fight for you in the budget meetings this year.
 You hit {met} of our goals. Let's set some bigger ones.
 I knew we had the right guy. This year proved it.
@@ -1702,7 +1397,6 @@ What I like most is how it happened, not just that it happened.
 You didn't cut corners getting there. That matters to me as much as the goals.
 The players believe in what you're doing. I could see it from my seat.
 The hard part starts now. Expectations just went up.
-People will expect this every year now. Are you ready for that?
 Success brings its own problems. I'd rather have these problems.
 Other teams will come after your assistants now. We should talk about keeping them.
 Let's not let the good feeling make us lazy this winter.
@@ -1780,7 +1474,6 @@ I've been telling everybody how much I believed in you. Thank you for making tha
 We're going to do great things together. This is the start. ~ smooth
 Let's talk about the future, because I like the one I see. ~ smooth
 I'm going to say nice things about you in a lot of rooms this winter. ~ smooth
-I enjoyed it for about a day. What's next? ~ impatient
 Don't tell me about the misses. Tell me how we get them next year. ~ impatient
 Enjoy it through the weekend. Monday I want the plan for next year. ~ impatient
 This is what happens when you let something grow. ~ patient
@@ -1789,7 +1482,6 @@ There's no rush to do more. Let's do this again, the same way. ~ patient
 Good year. I've got a few ideas for the offense, but they can wait until January. ~ meddler
 I'd like to sit in on the offseason planning. I promise to mostly listen. ~ meddler
 I'd like to think a couple of my ideas helped. Indulge me. ~ meddler
-On budget and on target. Do you know how rare that is? ~ tight
 The return on this year was the best I've seen in a while. ~ tight
 Good season, and the travel bills stayed sane. Both matter to me. ~ tight !hs
 At my age you stop getting excited easily. I got excited this fall. ~ old
@@ -2106,7 +1798,6 @@ The gate was fine. It wasn't what it could be. ~ principal tight
 My partners asked if we're getting closer. I said I think so. I'd like to be sure. ~ owner
 The fans paid to see a contender. Some weeks they saw one. ~ owner
 I've got a stadium to fill and a city that can't decide what to think. ~ owner
-The GM thinks we're a couple of pieces away. What do you think? ~ owner
 The cap will force hard choices this spring. I want your input before the GM's. ~ owner
 Free agency and the draft are where we fix this. I want your list early. ~ owner
 Next year's renewals will tell me what the fans think. I already have a guess. ~ owner tight
@@ -2154,7 +1845,6 @@ People here will give you the benefit of the doubt. Once. ~ midwest
 People out here wanted to see progress. They saw some. ~ west
 The offense and the defense seemed to have different seasons. I'd like to know why.
 Which side of the ball let us down more? I have an opinion. I want yours first.
-The young players are the part of this I most want to hear about. Are they the reason to believe?
 Tell me who got better this year. Then tell me who didn't.
 What's the one change that fixes the misses?
 I'm not asking for heads. I'm asking for a plan.
@@ -2176,7 +1866,6 @@ I've spent all week in meetings defending half of this year.
 I'd like next year's sheet to be harder to argue about.
 When I read this sheet, I hear two voices. One says patience. One says hurry.
 I want your honest explanation of the misses. Not excuses. Reasons.
-What did we learn about the roster this year that we didn't know in August?
 The roster has holes. You know where they are. I'd like to know how fast we fill them.
 I want the misses at the top of your whiteboard tomorrow morning.
 I'm going to ask you to be hard on yourself this winter. I'll be hard on myself too.
@@ -2223,7 +1912,6 @@ The JV and freshman coaches need to be part of the plan. That's where next year 
 The superintendent wants to know if the program's headed the right way. I'd like to say yes without blinking. ~ principal
 Our athletic director has some thoughts. So do I. Let's hear yours first. ~ principal
 I'd like to see more kids in the weight room this winter. That's where seasons like this get fixed. ~ hs
-The minority partners are asking whether this is a rebuild. I told them no. Was I right? ~ owner
 The league's built for parity. Years like this are normal. I don't want normal. ~ owner
 I want to know which players you'd build around and which you'd move. ~ owner
 The front office and the coaching staff need to see the same roster this winter. ~ owner
@@ -2418,7 +2106,6 @@ People are angry. Some of them are right.
 What worries me most isn't the scoreboard. It's how the team looked late in the year.
 People tell me the team stopped fighting late in the year. Tell me they're wrong.
 Do the players still believe? I need to know.
-Is the locker room still yours?
 There were times this fall I didn't recognize this team.
 By November nothing on this sheet surprised me anymore. That's the problem.
 We set the bar where we did for a reason. We weren't close.
@@ -2443,7 +2130,6 @@ I don't care about the noise. I care about the trend, and the trend is bad.
 Nobody in this building had a good year. That includes me.
 I made promises based on what we expected. I need help keeping them.
 I'd like to believe this was the bottom. Tell me it was.
-Bad seasons end. Bad cultures don't. Which one did we have? ~ blunt
 I didn't sleep after a lot of those games. I'm guessing you didn't either.
 A year like this changes the conversation. We both know it.
 I'm going to have to answer for this year. So are you.
@@ -2451,7 +2137,6 @@ I'll take my share of the blame. I need you to take yours.
 From where I sit, nothing worked. Tell me something did.
 If there was a bright spot, show it to me, because I missed it.
 Are the players still listening to you? I need to know that before anything else.
-Who on your staff do you trust right now? And who don't you?
 Either the roster isn't good enough or the coaching isn't. I want the honest answer on which.
 I want to see a different team the first day they're back in the building.
 Every goal on this sheet was something we both agreed was reachable.
@@ -2514,7 +2199,6 @@ You're a good coach and a good person. This year only showed the second part. ~ 
 Go home tonight, sleep, and come back tomorrow ready to fix it. I'll be here. ~ warm
 I'm on your side. That's why this conversation is so hard. ~ warm
 It was bad. I won't spend time finding a nicer way to say it. ~ blunt
-Did you lose the room or lose the scheme? Which one? ~ blunt
 This isn't working. Convince me otherwise. ~ blunt
 I'm closer to the end of my rope than the start of it. ~ blunt
 There's no silver lining I could find, and I looked. ~ blunt
@@ -2563,7 +2247,6 @@ This is the year I'll be asked about the most. I'd like a better answer than I h
 What did you tell the team after the last game? I'd like to hear it.
 What's your first move? Not your plan. Your first move.
 Talk me through the staff, one coach at a time.
-If a stranger watched our film, what would they say about the coaching?
 I don't want to hear about next year until I understand this one.
 A lot of people worked hard for a year like this. That's what bothers me.
 I've had a hard time explaining us to people who love this team. ~ warm
@@ -2641,7 +2324,6 @@ Our people stopped believing somewhere around midseason. I need them back.
 Win back the locker room, then win back the town. In that order.
 Your staff has to be better. You have to be better. I have to be better at helping you.
 Look, I won't keep you long. We both know what this was.
-I came in with a list of things to say. I'll start with one. Why?
 If we started next year tomorrow, would it look any different? Be honest.
 Sooner or later every program decides what it's going to be. This year we decided nothing.
 People in {town} have been kind to me about this. That's almost worse.

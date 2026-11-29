@@ -1444,7 +1444,6 @@ Is everybody starting from zero, or do last year's starters keep their spots?
 Will the kids know where they stand? The last staff never told anybody anything.
 How do you handle a kid who's better but doesn't work as hard?
 Some of these boys play three sports. Are you going to punish them for missing summer workouts?
-Is there going to be a junior varsity schedule, so the younger kids actually get to play?
 I want to know if my son's position is going to change. He's been a receiver his whole life.
 I'm not here to complain. I'm here to understand how it's going to work.
 Is the depth chart going to be posted? Or do the kids find out on Friday?
@@ -1453,7 +1452,6 @@ Are you going to have your own sons on this team? I have to ask. It's happened b
 The kids who played last year earned it. I hope you don't just throw that away.
 Some of the boys moved in from other schools last spring. Are they going to jump ahead of kids who've been here?
 Do the kids who come to summer camp get a leg up? I'd like to know before I pay for it.
-Are the coaches going to talk to the kids, or just yell at them?
 My son wants to know if he still has a chance. I told him I'd ask you myself.
 I'll tell you what we're afraid of. That you've already decided.
 Will you meet with the parents if there's a problem, or does it have to go through the AD?
@@ -1481,17 +1479,12 @@ My son's been told a lot of things by a lot of coaches. I'd like the truth for o
 Before anybody else gets up, I'll ask it. How does a kid get on the field for you?
 Simple question, {coach}. Is the depth chart written in pencil or pen?
 Does knowing the playbook cold count for anything, or is it all forty times?
-People are saying you've already watched film on every kid. Is that true, or just talk?
 Under {old_last}, if you weren't a senior you didn't play. Is that how you're going to run it?
 What does a sophomore have to do to beat out a senior in your program?
 Does a boy come out for one bad snap? Because that happened a whole lot around here. ~ south
 How long does a kid get to win a job? A week of camp? One scrimmage?
 Baseball's big around here. If a boy's at a tournament in July, does he lose his spot? ~ south
 Some of these kids have to be home right after school to help out. Is there a place for them on this team?
-If a college coach calls you about one of our kids, are you going to call him back?
-Who's going to cut the highlight film? Last year the kids made their own on their phones.
-Will the kids get to see their practice film? A kid can't fix what he can't see.
-Is special teams going to be the backups, or are you putting your best players out there?
 When the depth chart changes, does the kid hear it from you first, or from the group chat?
 Will you sit down with a kid who isn't playing and tell him why? Face to face?
 {old} had his guys. Everybody in {town} knew who they were. Do you have guys yet?
@@ -1502,13 +1495,10 @@ What about a kid who gets in trouble at school? Does he lose his spot, or just a
 Is {rivalry} going to be the seniors' game, or does whoever's best that week play? ~ texas
 Every kid on this team wants to play in {rivalry}. How do you decide who gets that?
 My son lifted with a private trainer all summer. Is that going to show up in your numbers or not? ~ west
-Are you going to test the kids? Forty, bench, vertical? Or is it the eye test? ~ west
 Do the weight room numbers decide anything, or are they just for the board in the hallway?
-Does my son need a tutor before the opener? Because I'd rather pay for one now than watch him sit in October.
 You're bringing your own system. Are you going to teach it to everybody, or just the kids you've already picked?
 If my son isn't good enough, are you going to tell him? Or does he find out on the bus?
 Can a kid switch positions if he's stuck behind somebody?
-Is this going to be a passing team? That changes who plays, and some of us would like to know.
 These boys stuck with this program through everything. Does loyalty count for anything with y'all? ~ south
 Kids leave schools over playing time. Are you going to give ours a reason to stay? ~ west
 Every family in this cafeteria thinks their kid got robbed at some point. How are you going to prove us wrong?
@@ -1517,8 +1507,6 @@ Does the booster club get a say in who plays? Because it sure looked like it bef
 I give to the booster club. I'm not asking for anything for it. I just want to know nobody else is either.
 Can freshmen play up? Some of the best athletes in this building are fourteen years old.
 Will a JV kid ever get called up during the season, or is the roster set on day one?
-How many kids dress on Friday night? All of them, or just varsity?
-What's your rule on a kid who misses practice for a college visit? Because my son might have one.
 Do kids lose their spot when they get hurt? We had a boy lose his job to a sprained ankle.
 What do you tell the backup at a spot where the starter never comes off the field?
 Does a kid keep his spot if he has a bad week because of something at home? These are kids. Stuff happens.
@@ -1530,17 +1518,12 @@ Is the starting quarterback already decided? I'll sit down if you say no.
 Do you look at last year's stats, or do you throw all that out?
 Does what a kid did for {old_last} matter to you, or only what he does for you?
 College coaches want to see a kid against real competition. Will they see my son against {rival}, or just in garbage time?
-Are you going to get the kids into college camps? The last staff never lifted a finger.
-When a college recruiter comes through the school, does he hear about everybody or just your starters?
 Can a kid earn a spot during the season, or is it locked once we play the opener?
 How often does the depth chart change? Every week? Never?
 Are you teaching here too? Because kids who sit in your class all day will get a better look, whether you mean it or not.
 You just got here. Who told you which kids were good? I'd like to know who you're listening to.
 Did the old staff hand you a list? If they did, I'd like to know what's on it.
-Are you keeping any of {old_last}'s assistants? Those guys had their favorites.
 Keep the same assistants and you'll get the same depth chart. That's what worries me.
-Who coaches the line? Around here the line coach decides more than the head coach. ~ midwest
-Do the players vote on captains, or do you pick them? Because captains always play.
 Can you promise every senior gets on the field on senior night? That much, at least.
 If my son puts on twenty pounds by August, does he get a new look?
 What about the quiet kid? He won't come knock on your door. Do you notice him anyway?
@@ -1548,19 +1531,14 @@ Is it going to be one depth chart for practice and another for Friday? Because t
 Every coach who stands up there says the best players will play. Then it's the same kids. Why are you different?
 With all respect, {coach}. Talk is cheap. When do we see a depth chart?
 Fair is easy to say in a cafeteria. Show us fair in September. ~ northeast
-How many kids are you carrying on varsity? If it's sixty, forty of them are watching. ~ texas
-Running back by committee. Is that going to be a thing? Because kids hate it.
 You're putting in a whole new playbook. If my son doesn't have it down by the opener, is he done?
 If a kid's taller, does he get the job? Because that's been the rule here.
 Size or speed. When it's close, which one wins?
 Do you go by the scale and the stopwatch, or by the film? They don't always agree. ~ west
 If two kids are dead even, does the senior get it?
 My son will play anywhere you put him. I'd like to know if anywhere includes the field.
-Is the scout team just for the kids you've given up on? ~ west
-When kids quit over playing time, does anybody ask them why? Because nobody ever has here.
 A lot of kids walked away under {old_last}. If you want them back, they'll want to know they'll play.
 If a kid who quit wants to come back, can he? And does he start at the bottom?
-How do you pick a kick returner? That's the job everybody wants and nobody explains.
 My son's out in the parking lot waiting to hear what you say. So make it good.
 I promised my son I'd ask you one thing. Do you play favorites? He wants to hear you say no.
 Is this {year} team going to be built on the kids from this town, or on kids from somewhere else?
@@ -1568,8 +1546,6 @@ Is {year} a rebuilding year? If it is, play the young kids. If it isn't, play th
 The kids who played in {rivalry} last year, do they keep that? That game means something here.
 The series is {series}. Every kid on this team wants a piece of the next one. Who decides that, you or the kids?
 What wins {rivalry}, experience or talent? Because that tells me who you'll play.
-Are you calling the plays yourself? Whoever calls them decides who gets the ball.
-Is anybody going to touch the ball besides the one kid everybody already knows about?
 Does attitude cost a kid snaps? A lot of these boys have a little edge, and that's football.
 What does a kid have to do to land in your doghouse? I'd like my son to know where it is.
 Say a kid lands in your doghouse. How does he get out?
@@ -1577,10 +1553,8 @@ Are you going to be at the JV games? If you're not watching, how does a JV kid e
 Who decides when a JV kid is ready, you or the JV coach?
 Do the teachers on your staff get a say on the depth chart? Some of these kids are in their classes.
 Is the principal going to have a say in who plays? I'd like to know who's really in charge.
-Can parents watch practice? A lot of us would like to see for ourselves.
 Will the parents hear anything about the depth chart, or do we keep finding out from the kids?
 We booked a family trip in July before anybody knew you were coming. Is my son going to pay for that on the depth chart?
-Seven-on-seven, camps, summer lifting. Which of those actually counts with you? ~ west
 If a family can't pay for camp, does their kid fall behind? That's a fair question in this town. ~ midwest
 Every family pays the same participation fee. Does every kid get the same chance? ~ midwest
 Some parents have worked the concession stand for years. Does that buy anything? It shouldn't. ~ midwest
@@ -1596,9 +1570,6 @@ Are you going to judge kids off last season's film? Some of our kids never got o
 The kids who sat all last year. Do they get a real look, or a courtesy look?
 Last year it was the same twenty-two kids every snap. That's not a team, that's a club. ~ northeast
 Will you play the whole roster in the preseason scrimmage? For some of these kids that's their only shot.
-Are you going to coach the backups as hard as the starters? Last year the backups just held bags.
-How are the reps going to be split in practice? A kid can't win a job he never practices for.
-How do you judge a lineman? Everybody sees a receiver catch the ball. Who's watching the line?
 Every snap one kid plays on both sides of the ball is a snap somebody else's son doesn't. That's just math.
 Don't take this wrong, {coach}, but I get the feeling you already know who your quarterback is. ~ northeast
 I'd like to hear you say the words. Open competition. Every spot. ~ northeast
@@ -1612,7 +1583,6 @@ Please tell me you're not going to split the quarterback job. Kids hate it, pare
 Kids here don't jump ship. They stay and wait. Don't make them wait forever. ~ midwest
 What happens when a kid is better than one of the coaches' favorites? That's what these boys are scared of.
 A kid who's ineligible for a grading period. Does he get his spot back when his grades come up?
-Do kids get a say in their position, or do you just tell them?
 You want kids to buy in. Kids buy in when they play. That's how it works. ~ west
 Most of these kids won't play college ball. This is it for them. I hope you coach like you know that.
 I'm not just up here for my son. I'm up here for every kid who sat last year and never said a word.
@@ -1635,10 +1605,8 @@ Some families here keep Sunday for church. Does a boy lose ground for that? ~ so
 I reckon every daddy in here is thinking the same thing, so I'll say it. Whose boys are going to play? ~ south
 Folks here know every boy on that roster by name. They'll know if you play favorites. ~ south
 Are y'all going to take care of the seniors? That's all some of these mamas want to hear tonight. ~ south
-Y'all going to rotate the linemen in the heat, or are those boys going to play every snap again? ~ south
 We've got boys here who'd run through a wall for this town. Are they going to get a chance? ~ south
 I'll say it nice once, Coach. Play the boys who've earned it. ~ south
-Some of these boys hunt on Saturday mornings in the fall. If one misses a Saturday film session, is he in trouble? ~ south
 A lot of us have been praying for a fresh start. I hope that means every boy gets one. ~ south
 We're not fancy people. We just want to see our boys play ball on Friday night. How do they get there? ~ south
 I'll be honest with you, the way I was raised. Some boys got passed over here, and folks noticed. ~ south
@@ -1648,7 +1616,6 @@ Friday nights here, the whole town's in the stands. I'd like my son on the field
 Folks here take the depth chart more seriously than the elections. How are you deciding it? ~ texas
 Homecoming mums are already ordered, Coach. Those boys want to be on the field that night. ~ texas
 These boys know the playoff math better than they know algebra. They want to know if they're part of the run. ~ texas
-In this state a college coach will find a kid off one good tape. Are you going to put the JV on film? ~ texas
 Everybody in this state plays football. The question is whether my son plays it on Friday night. ~ texas
 The band gets more snaps than some of these boys. I'm only half joking. ~ texas
 If we're still playing in December, who's out there? The kids you trust, or the kids who are best? ~ texas
@@ -1673,7 +1640,6 @@ Nobody here's asking for a handout. Tell us what you're looking for and the kids
 Folks here don't complain much. So when we do, listen. Some of these kids have been overlooked for years. ~ midwest
 Kids around here have played together since flag football. Are you going to break that up? ~ midwest
 You lose a kid over playing time, you lose his whole family from the stands. Around here that matters. ~ midwest
-Do you play hurt kids in {rivalry}? Because that's when it happens.
 Basketball's a big deal around here too. If a kid's thinking about the court in November, will you hold it against him? ~ midwest
 I'm not much for meetings, so I'll ask mine and head home. Who's making these calls, you or your assistants? ~ midwest
 We've got a lot of good kids who are a step slow. Will you play a smart, tough kid over a fast one? ~ midwest
@@ -1683,10 +1649,8 @@ A lot of families here have been through tough times. Football's the good part o
 My son would rather get yelled at than ignored. Make sure he's not ignored. ~ midwest
 We won't make a stink every week. Just get it right the first time. ~ midwest
 I'll be blunt, it's how we do it here. Who on your staff is going to tell my son the truth? ~ northeast
-Don't take it personal, Coach. We ask hard questions around here. Here's mine. What did the last staff get wrong about our kids? ~ northeast
 Every new coach gets a honeymoon. Around here it lasts about two games. Play the right kids. ~ northeast
 Let's not dance around it. How many of these kids are going to play? ~ northeast
-Half the athletes in this building play lacrosse in the spring. Are you going to make them choose? ~ northeast
 I'm not trying to be a pain. Okay, maybe a little. Who's starting? ~ northeast
 You want us to trust you. Fine. Trust goes both ways. Show us how you make the depth chart. ~ northeast
 Look, I'm going to be the guy who asks. Is it going to be politics or football? ~ northeast
@@ -1695,8 +1659,6 @@ I'll save everybody some time. We all want to know if our kids are going to play
 Some of these kids take AP classes and study till midnight. If they miss a lift for a test, do they lose their spot? ~ northeast
 Kids here have options. Prep schools come sniffing around every winter. You want to keep the good ones, play them. ~ northeast
 I know how this goes. The new guy plays the kids who make him look good in year one. Am I wrong? ~ northeast
-This town doesn't let things go, so let's start right. Tell us one thing you'll do different from {old_last}. ~ northeast
-Tell me something I can check in October. Not a promise. Something I can check. ~ northeast
 I've got a kid who'd rather play than eat. If he's not good enough, fine. But I'd like to know you looked. ~ northeast
 Some of us got burned by the last regime, so excuse the attitude. Who's playing? ~ northeast
 I'm going to ask what my neighbor wants to ask but won't. Are the coaches' friends' kids going to play? ~ northeast
@@ -1704,10 +1666,8 @@ I read your bio. Nice resume. Now tell us how you pick a starter. ~ northeast
 Everybody around here's got a cousin who knows somebody who says his kid should start. Ignore all of them. ~ northeast
 A lot of these kids have private position coaches. If yours tells a kid one thing and his trainer tells him another, does he sit for it? ~ west
 A lot of families here moved in from somewhere else. Their kids don't have history with anybody. Do they get a fair look? ~ west
-We drive forty minutes each way to practice. I'd like to know it's worth the gas. ~ west
 Kids here are used to coaches who explain things. Are you going to explain the depth chart, or just post it? ~ west
 These kids can look up anybody's stats on their phone. They'll know if the wrong kid is starting. ~ west
-Are you going to use any of the tracking stuff? GPS vests, the numbers? Or is it all eye test? ~ west
 Everybody out here's got a highlight reel on their phone. Do you go by those, or by what you see? ~ west
 Some of these kids do their recovery, their nutrition, all of it. Does a kid who does everything right get the benefit of the doubt? ~ west
 A lot of kids out here lose interest by junior year if they're not playing. You'll have to give them a reason. ~ west
@@ -1727,9 +1687,7 @@ Don't tell me it's complicated. Just tell me how it works.
 If you grade every play, the kids can see why they're sitting. That's all we want. The why.
 Is it going to be a meritocracy? I'll take any answer but maybe.
 I don't want to hear about culture. I want to hear about who plays.
-Have you watched last year's games yet? If you have, you know who should be playing.
 I'll be honest, some of us are scared you're going to come in here and clean house. ~ south
-Nobody gets cut from football here. Are you going to change that?
 High school football is supposed to be for the kids. All of them. Do you believe that?
 How do you balance winning and developing kids? At this level both matter.
 What do you do with a kid who's a better person than a player? Every team has a few, and they're the heart of it.
@@ -1738,42 +1696,23 @@ Seniors earn it, or seniors are owed it? Which do you believe?
 If a senior gets beaten out, will you find him a spot somewhere? Or does his last season end in August?
 Does a junior who sat last year have to sit again just because there's a senior ahead of him?
 Will you take a chance on a sophomore in a big game? The last guy never did.
-Do you fit the system to the kids or the kids to the system? That decides who plays.
-If you run it, the receivers' fathers are going to be up here. If you throw it, the running backs'. So which is it?
 Close games, you play your best. I get it. But how do you know who your best is if half of them never play?
-Give the young kids special teams. That's how they learn. Will you?
 When a kid gets benched, does the family get a call? Last year we found out from the program at the gate.
 I'm in the stands every Friday and I yell. Is my son going to sit because of me?
 If I call you about my son, is he going to pay for it? I'd like that answered in front of everybody.
-If a kid trash talks online, does that cost him snaps?
-A kid lost his spot last year over a post, and nobody told the rest of them it was a rule. Will the rules be written down this time?
 Should a kid with an offer play over a kid without one? I'm asking honestly. I don't know the answer.
-Do you know people at colleges? The last staff didn't know anybody.
 Answer me this. If your own son was in this program, what would you want to hear tonight? ~ northeast
-How do you handle a kid who's good enough to play in college but not good enough to start here? It happens.
-If my son can kick, does he get a look, or is that already settled?
-Is football going to be year-round now? That changes who can play.
-If a kid's in the band and on the team, does he have to choose? The old staff made them choose.
 When a kid gets hurt, does the next guy get a real shot, or does he just keep it warm?
-Kids hide injuries so they don't lose their spot. What are you going to do about that?
-Are you going to play kids hurt? The last staff did, and I won't have it.
 Will the depth chart depend on how a kid takes coaching? Some kids need to be told twice.
 I'll ask in front of everybody so nobody can say I went behind your back. How do kids earn time?
 My son won't come complain to you. So I'm asking before he has to.
-Is there going to be a leadership council? Those kids always end up starting.
 Ever split the team in half and let them scrimmage for jobs? That's the fairest thing I've ever seen a coach do.
 If my son's working until nine every night in August, I'd like to know he's playing in September.
-How do you split time at quarterback in the scrimmages? Because that's where it really gets decided.
 Do you play the kid who makes the big play or the kid who never busts an assignment?
-Who gets the ball in the red zone? Because that's where kids get noticed.
-If a kid's got a deal with a business in {town}, does that business get a say? Because they'll want one. ~ nil
-How many coaches does a kid have to impress? You, his position coach, the coordinator? Who's the one that matters?
 My son's going to ask me one thing tonight. Does the new coach even know who I am? So, do you?
 Is this going to be one of those programs where a kid's whole season is decided in the first week of camp?
-Do kids get punished on the field for what happens in the classroom? Detentions, that kind of thing?
 The kid who's a backup on offense might be a starter on defense. Are you going to look at every kid both ways before you decide?
 What's the one thing you'll look for in camp? One thing. I'll tell my son tonight.
-How do you keep a third-string kid from quitting? I'm asking for real.
 Do you play the kid who loves football or the kid who's good at it? Sometimes they're not the same kid.
 Some of these boys are late bloomers. Will you look at a kid again in October, or decide in August and stop looking?
 If a kid grows four inches over the summer, is he a new player to you, or the same kid from last year's film?
@@ -1781,8 +1720,6 @@ You'll have fifty kids who think they're starters. How do you tell most of them 
 I'll be at the next one of these meetings too. And the one after that. So let's get this right.
 When you say compete, what does that mean? Who's grading it?
 Do you play kids who make you nervous? Because the best ones usually do.
-Have you walked through the gym yet? There are athletes in this school who've never put on pads.
-Are you going to have a JV coach who actually coaches, or a guy who supervises? That's where young kids get better or don't.
 If you need somebody to run the chains, I'm your man. That doesn't buy my son anything, and I don't want it to.
 How many of our kids have you actually talked to? One on one?
 
