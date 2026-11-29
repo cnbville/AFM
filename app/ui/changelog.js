@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.725", date: "29 Nov", title: "Press and boss questions your answers answer",
+    notes: [
+      "Press conferences and meetings with your boss now offer answers to the question that was actually asked. Pick the line that fits, and the room hears you answer them.",
+      "Each reporter's question comes with answers written for that question, from closing the gap on your rival to a family that wants guarantees.",
+      "Your boss's midseason check-in asks things your answers can speak to, and doesn't ask why a good start went wrong.",
+      "The panel beside the conversation follows the reporter who is asking.",
+      "The note under a reporter's question now says \"she\" for a woman.",
+    ],
+  },
+  {
     v: "0.2.724", date: "28 Nov", title: "A coach's recruiting bond wins at his school's level first (program fortunes lane P3)",
     notes: [
       "A great recruiter now wins the recruits at his own level first, so a rising program can build the best class among its rivals before it takes on the national names.",

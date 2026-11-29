@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.725 (29 Nov, shipped): press and boss questions your answers answer (PR #687)
+**TLDR:** Press conferences and meetings with your boss now offer answers to the question that was actually asked. Pick the line that fits, and the room hears you answer them.
+- Each reporter's question comes with answers written for that question, from closing the gap on your rival to a family that wants guarantees. (PR #687)
+- Your boss's midseason check-in asks things your answers can speak to, and doesn't ask why a good start went wrong. (PR #687)
+- The panel beside the conversation follows the reporter who is asking. (PR #687)
+- The note under a reporter's question now says "she" for a woman. (PR #687)
+- Look at: your introductory press conference. (PR #687)
+- Docs and tooling merged too, no game change: Coach ratings design: a road sets what a start costs, never what you may pick (PR #688).
+
 ## 0.2.724 (28 Nov, shipped): a coach's recruiting bond wins at his school's level first (program fortunes lane P3) (PR #675)
 **TLDR:** A great recruiter now wins the recruits at his own level first, so a rising program can build the best class among its rivals before it takes on the national names.
 - A coach's recruiting skill counts for more against schools at his program's level and below. (PR #675)
