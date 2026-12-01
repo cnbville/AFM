@@ -1000,7 +1000,7 @@ function openFind(q = "") {
   if (document.querySelector(".find-room")) { document.querySelector(".find-room input").focus(); return; }
   const room = document.createElement("div");
   room.className = "find-room";
-  room.innerHTML = `<div class="find-box"><div class="find-in">${icon("search")}<input placeholder="Players, coaches, teams, towns, games, records, screens, notes, mail" autocomplete="off" spellcheck="false"><kbd>esc</kbd></div><div class="find-out"><div class="find-hint">Type two letters. ↑ ↓ to move, return to open, shift-return to open beside.</div></div></div>`;
+  room.innerHTML = `<div class="find-box"><div class="find-in">${icon("search")}<input placeholder="Screens, players, coaches, teams, towns, games, records, notes, mail" autocomplete="off" spellcheck="false"><kbd>esc</kbd></div><div class="find-out"><div class="find-hint">Type a screen's name or two letters of anything. ↑ ↓ to move, return to open, shift-return to open beside.</div></div></div>`;
   document.body.appendChild(room);
   const inp = room.querySelector("input"), out = room.querySelector(".find-out");
   let seq = 0, items = [], at = 0;
@@ -1012,9 +1012,13 @@ function openFind(q = "") {
     if (target[0] === "notes") { openNotes(); return; }
     if (beside) openBeside(target[0], target[1]); else go(target[0], target[1]);
   };
-  const draw = (x) => {
+  // The screens this seat has come from the sidebar's table (nav.js) at
+  // once, from the first letter; the game's answer follows them.
+  const draw = (x, note) => {
     items = [];
-    out.innerHTML = x.groups.length ? x.groups.map((g) => `<div class="find-group"><div class="st-label">${esc(g.name)}${g.more ? ` <small>and ${g.more} more</small>` : ""}</div>${g.items.map((it) => { items.push(it); const i = items.length - 1; return `<button class="find-item" data-i="${i}">${it.colors ? mark({ name: it.name, colors: it.colors }, 22) : ""}<span><b>${esc(plainText(it.name))}</b><small>${esc(it.sub || "")}</small></span></button>`; }).join("")}</div>`).join("") : `<div class="find-hint">Nothing matches "${esc(inp.value)}".</div>`;
+    const screensGroup = navFind(inp.value);
+    x = { ...x, groups: [...(screensGroup ? [screensGroup] : []), ...x.groups] };
+    out.innerHTML = (x.groups.length ? x.groups.map((g) => `<div class="find-group"><div class="st-label">${esc(g.name)}${g.more ? ` <small>and ${g.more} more</small>` : ""}</div>${g.items.map((it) => { items.push(it); const i = items.length - 1; return `<button class="find-item" data-i="${i}">${it.colors ? mark({ name: it.name, colors: it.colors }, 22) : ""}<span><b>${esc(plainText(it.name))}</b><small>${esc(it.sub || "")}</small></span></button>`; }).join("")}</div>`).join("") : `<div class="find-hint">Nothing matches "${esc(inp.value)}".</div>`) + (note ? `<div class="find-hint">${note}</div>` : "");
     at = 0;
     mark_();
   };
@@ -1034,7 +1038,7 @@ function openFind(q = "") {
       const x = await api("find", { q: text });
       if (n === seq && room.isConnected) draw(x);
     } catch (e) {
-      if (n === seq && room.isConnected) { items = []; out.innerHTML = `<div class="find-hint">The search could not finish: ${esc(e.message || "the game is busy")}. Type again to retry.</div>`; }
+      if (n === seq && room.isConnected) draw({ groups: [] }, `The search could not finish: ${esc(e.message || "the game is busy")}. Type again to retry.`);
     }
     asking = false;
     if (n !== seq) ask();
@@ -1042,10 +1046,14 @@ function openFind(q = "") {
   inp.addEventListener("input", () => {
     ++seq;
     clearTimeout(inp._t);
-    inp._t = setTimeout(() => {
-      if (inp.value.trim().length < 2) { out.innerHTML = '<div class="find-hint">Type two letters.</div>'; items = []; return; }
-      ask();
-    }, 110);
+    // A screen's name shows at once, from the first letter; the rest of the
+    // world is asked for from two letters, and its answer joins the screens.
+    const short = inp.value.trim().length < 2;
+    if (short || !items.length) {
+      if (navFind(inp.value)) draw({ groups: [] });
+      else if (short) { out.innerHTML = '<div class="find-hint">Type two letters.</div>'; items = []; }
+    }
+    if (!short) inp._t = setTimeout(ask, 110);
   });
   inp.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
@@ -2600,6 +2608,8 @@ function sandboxPanel(sb, nf, row) {
 // ---------- search as a page (the palette is ⌘K) ----------
 screens.search = async (a) => {
   const x = await api("find", { q: a.q || "" });
+  const sc = navFind(a.q);
+  if (sc) x.groups.unshift(sc);
   title("Search", a.q);
   const target = (it) => (it.kind === "player" ? ["player", { id: it.id }] : it.kind === "coach" ? ["coach", { id: it.id }] : it.kind === "team" ? ["team", it.ref] : it.kind === "game" ? ["game", { index: it.index }] : it.kind === "screen" ? [it.go, {}] : it.kind === "history" ? ["history", it.args] : it.kind === "finder" ? ["finder", it.args] : it.kind === "mail" ? ["inbox", { open: it.id }] : null);
   return `<div class="pad">${pageHead({ kicker: "Search", title: `"${esc(a.q || "")}"` })}<div class="sgrid">${x.groups.map((g) => `<div class="panel"><h2>${esc(g.name)}${g.more ? ` <small>and ${g.more} more</small>` : ""}</h2><div class="items">${g.items.map((it) => { const t = target(it); return `<div class="item">${it.colors ? mark({ name: it.name, colors: it.colors }, 20) : ""}<span>${t ? linkTo(t[0], t[1], esc(plainText(it.name))) : esc(plainText(it.name))}<br><small class="muted">${esc(it.sub || "")}</small></span></div>`; }).join("")}</div></div>`).join("") || `<div class="empty">Nothing matches.</div>`}</div></div>`;

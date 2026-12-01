@@ -9,7 +9,6 @@
 Object.assign(I, {
   situations: '<path d="M4 18h16M4 18V6M8 14l3-3 3 2 5-6"/><path d="M15 7h4v4"/>',
 });
-navAdd({ go: "situations", label: "Situations", icon: "situations", sec: "data", after: "analytics" });
 Object.assign(CRUMBS, { situations: "Situations", tgame: "Game" });
 
 const SX_TABS = ["Downs and distance", "Field zones", "Red zone", "Two-minute", "Score and garbage time", "4th downs and 2-point", "Concepts against coverages"];

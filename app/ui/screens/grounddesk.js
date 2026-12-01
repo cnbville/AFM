@@ -15,7 +15,6 @@
 "use strict";
 
 I.gddesk = '<rect x="3.5" y="8" width="17" height="10" rx="2"/><path d="M8 8V6.5A1.5 1.5 0 0 1 9.500 5h5A1.5 1.5 0 0 1 16 6.500V8"/><path d="M3.500 12.500h17"/>';
-navAdd({ go: "grounddesk", label: "Your desk", icon: "gddesk", sec: "top", after: "home", seats: ["college"], show: () => !!(S.status && S.status.mine) && typeof foIsHead === "function" && !foIsHead() });
 CRUMBS.grounddesk = "Your desk";
 
 const GK = { faces: [], said: "" };

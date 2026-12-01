@@ -81,22 +81,6 @@ Object.assign(I, {
   calls: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
 });
 I.clip = '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 10h7M8.5 14h7M8.5 18h4"/>';
-// The sidebar: a Scouting section for the NFL and college seats (between
-// your team and the world); a high school coach's calls sit with his team.
-if (!NAV_SECS.some(([k]) => k === "scout")) NAV_SECS.splice(NAV_SECS.findIndex(([k]) => k === "world"), 0, ["scout", "Scouting"]);
-// A CFL club scouts and drafts too (SK77); the other leagues' clubs don't.
-const scCfl = () => scSeat() !== "other" || !!(S.status && S.status.cfl);
-navAdd({ go: "scouting", label: "Department", icon: "scout", sec: "scout", seats: ["nfl", "college", "other"], show: scCfl });
-navAdd({ go: "draftboard", label: "Draft board", icon: "board", sec: "scout", seats: ["nfl"] });
-navAdd({ go: "predraft", label: "Pre-draft", icon: "clip", sec: "scout", seats: ["nfl"] });
-// The war room shows while the draft is live from your chair.
-{
-  const room = { go: "warroom", label: "War room", icon: "room", sec: "scout", badge: () => (S.status && S.status.draft_live ? "Live" : 0) };
-  Object.defineProperty(room, "seats", { get: () => (S.status && S.status.draft_live ? ["nfl"] : ["none"]), enumerable: true });
-  navAdd(room);
-}
-navAdd({ go: "proscout", label: "Pro scouting", icon: "pro", sec: "scout", seats: ["nfl"] });
-navAdd({ go: "hsside", label: "Colleges calling", icon: "calls", sec: "team", seats: ["hs"], after: "recruiting" });
 Object.assign(CRUMBS, {
   scout: "Scouting file",
   scouting: "Scouting",

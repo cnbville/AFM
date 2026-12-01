@@ -18,7 +18,6 @@
 "use strict";
 
 I.gdrival = '<circle cx="8.5" cy="8" r="3.2"/><path d="M2.5 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15 6l5 5m0-5l-5 5"/>';
-navAdd({ go: "groundrival", label: "Rivals", icon: "gdrival", sec: "ground", after: "groundperson", seats: ["college"] });
 CRUMBS.groundrival = "Rivals";
 
 const RV = { face: null };

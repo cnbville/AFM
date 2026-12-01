@@ -17,7 +17,6 @@
 "use strict";
 
 I.cpdonor = '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 5a3.5 3.5 0 0 1 0 7M18 14.5c2.2.6 3.5 2.4 3.5 5.5"/>';
-navAdd({ go: "capitaldonors", label: "Donors", icon: "cpdonor", sec: "capital", seats: ["college"] });
 CRUMBS.capitaldonors = "Donors";
 
 const CPD = { id: null, sort: "time", meal: "dinner", day: null };

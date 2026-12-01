@@ -16,7 +16,6 @@
 "use strict";
 
 I.gdweek = '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>';
-navAdd({ go: "groundweek", label: "The meeting", icon: "gdweek", sec: "ground", after: "ground", seats: ["college"] });
 CRUMBS.groundweek = "The meeting";
 
 const GW = { art: {}, drag: null, hideCall: null };

@@ -13,7 +13,6 @@
 "use strict";
 
 I.hunt = '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>';
-navAdd({ go: "hunt", label: "The hunt", icon: "hunt", sec: "scout", after: "film", seats: ["nfl", "college", "hs"] });
 CRUMBS.hunt = "The hunt";
 GOTO.hunt = () => (seatKind() === "nfl"
   ? [["Draft board", "draftboard"], ["Film room", "film"], ["Find prospects", "find_prospects"]]

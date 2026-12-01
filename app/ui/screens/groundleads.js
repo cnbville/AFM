@@ -20,7 +20,6 @@
 "use strict";
 
 I.gdlead = '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8v6M8 11h6"/>';
-navAdd({ go: "groundleads", label: "Leads", icon: "gdlead", sec: "ground", after: "groundweek", seats: ["college"], badge: () => GL.n });
 CRUMBS.groundleads = "Leads";
 
 const GL = { id: null, ask: null, n: 0 };
