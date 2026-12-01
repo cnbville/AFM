@@ -5,6 +5,7 @@
 //! the services' days, and a summer committer's own day falls inside his
 //! window.
 
+use crate::calendar::date_text;
 use crate::calendar::{Date, YearDates};
 use crate::world::recruiting::{EARLY_OFFER_PASSES, commit_day, early_want, first_wave, visited_leader};
 use crate::world::{CommitTiming, Visit, World, WorldOptions, clock};
@@ -27,7 +28,7 @@ fn early_offers_climb_week_by_week() {
     let mut mondays = 0;
     while d < Date::ymd(2024, 6, 15) {
         if let Some((most, _, look)) = early_want(season, jd, class_of, d) {
-            assert!(!look && most >= last && most <= jun.0, "{} {most}", d.pretty());
+            assert!(!look && most >= last && most <= jun.0, "{} {most}", date_text(d));
             last = most;
             mondays += 1;
         }
@@ -74,7 +75,7 @@ fn a_summer_committer_decides_on_his_own_day() {
         let (m, day) = clock::COMMIT_WAVES[wave as usize];
         let start = Date::ymd(p.class_of - 1, m, day);
         let july4 = Date::ymd(p.class_of - 1, 7, 4);
-        assert!(d == july4 || (d > start && start.days_to(d) <= spans[wave as usize]), "wave {wave}: {}", d.pretty());
+        assert!(d == july4 || (d > start && start.days_to(d) <= spans[wave as usize]), "wave {wave}: {}", date_text(d));
         days.insert(d.0);
     }
     assert!(days.len() > 150, "his own day, not a wave's: {}", days.len());

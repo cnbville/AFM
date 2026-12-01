@@ -576,7 +576,9 @@ impl Resolving for Conversation<'_> {
                             t.counter = Some(c.clone());
                         }
                         Weighed::Later(d) => {
-                            t.say.released.push(format!("He wants until {} to think it over.", d));
+                            t.say
+                                .released
+                                .push(format!("He wants until {} to think it over.", crate::calendar::date_words(*d)));
                         }
                         Weighed::Lowball => {
                             t.say.released.push("He's insulted by the offer.".into());
@@ -711,7 +713,7 @@ impl Resolving for Conversation<'_> {
                         Willing::Later(d) => t.say.released.push(format!(
                             "{} let you know by {}.",
                             if room_ask { "They'll" } else { "He'll" },
-                            d
+                            crate::calendar::date_words(*d)
                         )),
                         Willing::No => {
                             if plain {
@@ -1682,7 +1684,10 @@ fn settle_words(w: &World, him: Them, t: &mut Turn) {
             Weighed::Counter(c) => {
                 out.push(format!("still open: the coach offered \"{what}\"; you countered: {}", c.asks.join(", ")))
             }
-            Weighed::Later(d) => out.push(format!("still open: the coach offered \"{what}\"; you answer by {d}")),
+            Weighed::Later(d) => out.push(format!(
+                "still open: the coach offered \"{what}\"; you answer by {}",
+                crate::calendar::date_words(*d)
+            )),
             Weighed::Lowball => out.push(format!("you turned down \"{what}\" as a lowball")),
             Weighed::No => out.push(format!("you turned down \"{what}\"")),
         }
@@ -1692,7 +1697,9 @@ fn settle_words(w: &World, him: Them, t: &mut Turn) {
         match wl {
             Willing::Yes => out.push(format!("agreed: you'll {what}")),
             Willing::If(c) => out.push(format!("still open: you'd {what} if you get {}", c.asks.join(", "))),
-            Willing::Later(d) => out.push(format!("still open: you'll say by {d} whether you'll {what}")),
+            Willing::Later(d) => {
+                out.push(format!("still open: you'll say by {} whether you'll {what}", crate::calendar::date_words(*d)))
+            }
             Willing::No => out.push(format!("you said no: you won't {what}")),
         }
     }
@@ -1945,7 +1952,7 @@ pub fn asked_of_words(name: &str, wl: &Willing) -> String {
     match wl {
         Willing::Yes => format!("{name} will do it."),
         Willing::If(_) => format!("{name} wants something back for that first."),
-        Willing::Later(d) => format!("{name} will let you know by {d}."),
+        Willing::Later(d) => format!("{name} will let you know by {}.", crate::calendar::date_words(*d)),
         Willing::No => format!("{name} won't do that."),
     }
 }

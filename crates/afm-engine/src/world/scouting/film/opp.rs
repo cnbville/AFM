@@ -7,6 +7,7 @@
 //! the snap, not his feet.
 
 use super::tape::{Call, Dot, Game, Line, Role, Snap, Stat, Still};
+use crate::calendar::date_text;
 use crate::world::season::key_uniform;
 use crate::world::tape::{Snap as Kept, Tape};
 
@@ -235,7 +236,7 @@ pub fn team_cut(
     picks.sort_unstable();
     let other = t.names[1 - side as usize].clone();
     let games =
-        vec![Game { label: format!("{} vs {other}, {}", t.names[side as usize], t.date.pretty()), strength: 0.0 }];
+        vec![Game { label: format!("{} vs {other}, {}", t.names[side as usize], date_text(t.date)), strength: 0.0 }];
     let mut snaps = Vec::new();
     for (n, &k) in picks.iter().enumerate() {
         let s = &t.snaps[k];

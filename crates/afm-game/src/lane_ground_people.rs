@@ -5,6 +5,8 @@
 //! hidden number.
 
 use afm_engine::calendar::Date;
+use afm_engine::calendar::month_text;
+use afm_engine::calendar::short_text_year;
 use afm_engine::world::World;
 use afm_engine::world::coach::Employer;
 use afm_engine::world::folk::persona::Them;
@@ -132,18 +134,6 @@ fn school(w: &World, args: &Value) -> Reply {
 }
 
 // ---- What the person screen draws on top of the card (lane S5, GR74) ------
-
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-fn dmy(d: Date) -> String {
-    let (y, m, day) = d.parts();
-    format!("{} {}, {}", MONTHS[m as usize - 1], day, y)
-}
-
-fn my(d: Date) -> String {
-    let (y, m, _) = d.parts();
-    format!("{} {}", MONTHS[m as usize - 1], y)
-}
 
 fn lv_json(n: usize) -> Value {
     json!({ "n": n, "name": Level::ALL[n.min(3)].name() })
@@ -337,7 +327,7 @@ fn next_words(m: Option<&Memory>, level: Level, today: Date) -> String {
                 let from = broken.map_or(k, |b| b.max(k));
                 let open = from.add(365);
                 if today.days_to(open) > 0 {
-                    format!("Trusted, not before {}", my(open))
+                    format!("Trusted, not before {}", month_text(open))
                 } else {
                     "Trusted, when you've earned it".to_string()
                 }
@@ -349,7 +339,7 @@ fn next_words(m: Option<&Memory>, level: Level, today: Date) -> String {
                 let years = if m.did_well { 3 } else { 5 };
                 let open = m.met.add(years * 365);
                 if today.days_to(open) > 0 {
-                    format!("Home, not before {}", my(open))
+                    format!("Home, not before {}", month_text(open))
                 } else {
                     "Home, when you've earned it".to_string()
                 }
@@ -387,7 +377,7 @@ fn moments_full(w: &World, who: Who) -> Vec<Value> {
             String::new()
         };
         out.push(json!({
-            "date": dmy(m.date), "words": m.words, "good": m.good, "big": m.big,
+            "date": short_text_year(m.date), "words": m.words, "good": m.good, "big": m.big,
             "new": age <= 7 && out.is_empty(), "fade": !m.big && age > 365, "note": note,
         }));
         if out.len() == 5 {
@@ -457,7 +447,7 @@ fn staffs(w: &World, prog: usize, who: Who, you: (f32, Holder)) -> Vec<Value> {
         .min();
     out.push(json!({
         "program": prog, "name": w.program_name(prog), "color": team_colors(w, TeamRef::College(prog))[0],
-        "note": match met { Some(d) => format!("you, since {}", dmy(d).rsplit_once(", ").map_or(dmy(d), |x| x.0.to_string())), None => "you".to_string() },
+        "note": match met { Some(d) => format!("you, since {}", afm_engine::calendar::short_text(d)), None => "you".to_string() },
         "level": lv_json(Level::of(you.0) as usize), "you": true,
     }));
     out
@@ -516,9 +506,9 @@ fn extras(w: &World, prog: usize, who: Who, c: &card::Card, v: &mut Value) {
     v["staffs"] = json!(staffs(w, prog, who, you));
     v["talked"] = json!({ "times": talked, "about": about });
     v["last"] = json!(last.map(|d| ago(w.today, d)));
-    v["met"] = json!(mem.map(|m| dmy(m.met)));
+    v["met"] = json!(mem.map(|m| short_text_year(m.met)));
     v["call"] = json!(crate::lane_groundweek::who_key(who));
-    v["today"] = json!(dmy(w.today));
+    v["today"] = json!(short_text_year(w.today));
 }
 
 /// Everyone your staff has dealt with, the last in touch first: where the
@@ -547,5 +537,5 @@ fn people_list(w: &World) -> Reply {
             })
         })
         .collect();
-    Ok(json!({ "people": rows, "total": total, "today": dmy(w.today) }))
+    Ok(json!({ "people": rows, "total": total, "today": short_text_year(w.today) }))
 }

@@ -32,6 +32,7 @@ mod campus;
 mod coaches;
 mod visit;
 
+use crate::calendar::date_text;
 pub use coaches::{clinic_day, convention_day};
 
 use super::people::{self, Who};
@@ -745,10 +746,8 @@ pub(crate) fn level_key(w: &World, prog: usize, who: Who) -> &'static str {
     }
 }
 
-/// "8:40 AM".
-pub(crate) fn clock(minute: u16) -> String {
-    week::phone::clock(minute)
-}
+/// "8:40 AM" (`calendar::text`).
+pub(crate) use crate::calendar::clock;
 
 /// The last name of a person's full name.
 pub(crate) fn last(n: &str) -> String {
@@ -802,7 +801,7 @@ pub fn set_spring_game(w: &mut World, hold: bool) -> Result<String, String> {
     w.ground.scenes.spring_game.retain(|x| x.0 != season);
     w.ground.scenes.spring_game.push((season, hold));
     Ok(if hold {
-        format!("The spring game is on for {}.", y.spring_game.pretty())
+        format!("The spring game is on for {}.", date_text(y.spring_game))
     } else {
         "No spring game this year: the last Saturday of practice is a closed scrimmage.".into()
     })
@@ -816,7 +815,7 @@ pub(crate) fn coach_slots(w: &World, prog: usize, monday: Date) -> Vec<(u8, Slot
 }
 
 /// When a past day was, from today: "on Tuesday" within the week, else
-/// "on April 14".
+/// "on 14 April".
 pub(crate) fn ago(day: Date, today: Date) -> String {
     let n = day.days_to(today);
     if n == 0 {
@@ -824,9 +823,9 @@ pub(crate) fn ago(day: Date, today: Date) -> String {
     } else if n == 1 {
         "yesterday".into()
     } else if n < 7 {
-        format!("on {}", super::news::weekday_name(day))
+        format!("on {}", day.weekday().name())
     } else {
-        format!("on {}", day.pretty())
+        format!("on {}", crate::calendar::date_words(day))
     }
 }
 

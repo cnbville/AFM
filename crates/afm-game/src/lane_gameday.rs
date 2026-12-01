@@ -251,7 +251,7 @@ pub(crate) fn next_game(w: &World) -> Option<Next> {
             neutral: false,
             name: f.playoff.then(|| "Playoffs".to_string()),
             why: Vec::new(),
-            kick: Some("7:00 pm".into()),
+            kick: Some(kick_text(19 * 60)),
             kick_min: Some(19 * 60),
         }),
         CalLevel::Other => {
@@ -287,16 +287,9 @@ pub(crate) fn next_game(w: &World) -> Option<Next> {
     })
 }
 
-/// Minutes after midnight Eastern to "8:00 pm".
+/// A local kickoff minute to "8 PM" or "7:30 PM" (`calendar::text`).
 fn kick_text(m: u32) -> String {
-    let (h, mi) = ((m / 60) % 24, m % 60);
-    let (h12, ap) = match h {
-        0 => (12, "am"),
-        1..=11 => (h, "am"),
-        12 => (12, "pm"),
-        _ => (h - 12, "pm"),
-    };
-    format!("{h12}:{mi:02} {ap}")
+    afm_engine::calendar::clock(m as u16)
 }
 
 /// Film time for a week (lane 9, SK60): one ledger for all your film,

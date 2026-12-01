@@ -1,6 +1,7 @@
 //! Ground lane G1b: standing and one memory (`world/ground/`).
 
 use crate::calendar::Date;
+use crate::calendar::date_text;
 use crate::world::World;
 use crate::world::ground::standing::{self, Contact, Level};
 use crate::world::ground::{Holder, Who, people};
@@ -387,7 +388,7 @@ fn the_world_plays_the_same_with_the_ground() {
     // Through the spring evaluation's first Thursdays.
     let start = on.today;
     let end = if start < Date::ymd(start.parts().0, 5, 20) { Date::ymd(start.parts().0, 5, 20) } else { start.add(90) };
-    println!("from {} to {}", start.pretty(), end.pretty());
+    println!("from {} to {}", date_text(start), date_text(end));
     // The tiny world's board is empty, so both worlds get the same history
     // and the same looks by hand: a pipeline school, and a coach at a kid's
     // practice every Thursday through the real hook.
@@ -468,7 +469,7 @@ fn the_world_plays_the_same_with_the_ground() {
     assert!(!on.ground.memories.is_empty(), "the seat's ground was read");
     println!(
         "ground after {}: {} memories, {} bytes",
-        on.today.pretty(),
+        date_text(on.today),
         on.ground.memories.len(),
         rmp_serde::to_vec_named(&on.ground).unwrap().len()
     );

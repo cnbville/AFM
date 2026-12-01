@@ -21,6 +21,7 @@
 //! Other lanes post their own mail with [`send`]: build a [`Mail`] with
 //! [`letter`] and add answers made with [`answer`].
 
+use afm_engine::calendar::date_text;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Weekday};
@@ -380,7 +381,7 @@ impl<'a> Pen<'a> {
             people::staff_name(w, self.me, Job::Communications),
             Job::Communications.title(self.me).to_string(),
             self.to.clone(),
-            format!("Morning clips · {}", d.pretty()),
+            format!("Morning clips · {}", date_text(d)),
         );
         m.body = lines;
         m.keys = MEDIA;
@@ -863,7 +864,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
                 ),
             );
         }
-        let ds = d.pretty();
+        let ds = date_text(d);
         if !clips.is_empty() {
             let mut m = pen.clips(&format!("clips|{my_name}"), next, clips);
             m.body.insert(0, format!("{}, here is what the papers had on us and our rivals from {ds}.", pen.dear));
@@ -876,7 +877,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
                 6 * 60,
                 Head::Paper,
                 people::NATIONAL_PAPER.into(),
-                format!("Front page · {}", next.pretty()),
+                format!("Front page · {}", date_text(next)),
                 "The sports desk".into(),
                 String::new(),
                 String::new(),
@@ -2293,7 +2294,7 @@ fn injuries(pen: &mut Pen, d: Date) {
     }
     hurt.sort_by_key(|x| std::cmp::Reverse(x.1));
     let mut m =
-        pen.memo(&format!("injuries|{}", d.0), d, 16 * 60, Job::Trainer, format!("Injury report: {}", d.pretty()));
+        pen.memo(&format!("injuries|{}", d.0), d, 16 * 60, Job::Trainer, format!("Injury report: {}", date_text(d)));
     m.body = vec![format!("{}, the report the league gets from us today:", pen.dear)];
     m.table = vec![vec!["Player".into(), "Pos".into(), "Practice".into(), "Out".into()]];
     for (k, weeks) in &hurt {

@@ -2,6 +2,7 @@
 //! `scenes.rs`, `tour.rs`, `names.rs`, `ceremony.rs`;
 //! `docs/design/capital.md`, CP2, CP13, CP20, CP25, CP38).
 
+use crate::calendar::date_text;
 use crate::calendar::{Date, Weekday};
 use crate::world::capital::ceremony::Rite;
 use crate::world::capital::drive::{self, Stage};
@@ -62,7 +63,7 @@ fn donors_take_slots_in_your_week_and_only_the_suite_in_season() {
     w.today = monday;
     let v = week::slots(&w, mine, monday);
     for (rank, s) in &v {
-        println!("{rank} {} {}: {} ({})", s.date.pretty(), s.minute, s.title, s.reason);
+        println!("{rank} {} {}: {} ({})", date_text(s.date), s.minute, s.title, s.reason);
     }
     assert!(!v.is_empty(), "the office has a donor for you");
     assert!(v.iter().all(|x| x.1.kind == SlotKind::Donor && x.1.donor.is_some() && x.1.date >= monday));
@@ -92,7 +93,7 @@ fn donors_take_slots_in_your_week_and_only_the_suite_in_season() {
     for (d, _) in homes.iter().filter(|g| g.0.month() >= 9).take(3) {
         w.today = monday_of(*d);
         let v = week::slots(&w, mine, monday_of(*d));
-        println!("{}: {:?}", d.pretty(), v.iter().map(|x| x.1.title.clone()).collect::<Vec<_>>());
+        println!("{}: {:?}", date_text(*d), v.iter().map(|x| x.1.title.clone()).collect::<Vec<_>>());
         assert!(v.iter().all(|x| x.1.kind == SlotKind::DonorRoom), "in season only the suite");
         assert!(v.iter().any(|x| x.1.date == *d && x.1.title.starts_with("The suite")));
     }

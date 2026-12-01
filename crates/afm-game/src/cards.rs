@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use afm_engine::calendar::{Date, Event, Kind, Loudness};
+use afm_engine::calendar::{Event, Kind, Loudness};
 use afm_engine::world::World;
 use afm_engine::world::names::NameMode;
 use serde_json::{Value, json};
@@ -52,11 +52,7 @@ pub fn write_beside(path: &Path, w: &World, meta: &Value) {
     let _ = std::fs::write(beside(path), c.to_string());
 }
 
-fn month_text(d: Date) -> String {
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let (y, m, _) = d.parts();
-    format!("{} {y}", M[(m - 1) as usize])
-}
+use afm_engine::calendar::month_text;
 
 fn number_word(n: u32) -> String {
     const W: [&str; 21] = [
@@ -230,7 +226,7 @@ fn seat_part(w: &World) -> Value {
 fn headlines(w: &World) -> Vec<String> {
     let this_year = w.calendar.events.range(..=w.today).rev().flat_map(|(_, evs)| evs.iter().rev());
     let mut out: Vec<String> = Vec::new();
-    // What happened, not the dates on the calendar ("Super Bowl (Sun Feb 8).").
+    // What happened, not the dates on the calendar ("Super Bowl (Sun 8 Feb).").
     let news = |e: &&Event| {
         e.loud >= Loudness::Big
             && !matches!(e.kind, Kind::Date | Kind::Window | Kind::Deadline | Kind::Slot | Kind::Rhythm)

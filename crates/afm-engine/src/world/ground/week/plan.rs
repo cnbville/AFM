@@ -7,6 +7,7 @@ use super::road::{self, Window};
 use super::{
     Done, DoneKind, MayList, Planned, Road, Slot, SlotKind, beat, coordinator, last_name, monday_of, seat_program,
 };
+use crate::calendar::short_text;
 use crate::calendar::{Date, Weekday};
 use crate::world::ground::areas;
 use crate::world::ground::people::{self, Who};
@@ -392,7 +393,7 @@ fn draft_calls(w: &World, prog: usize, monday: Date) -> Vec<Planned> {
             && let Some(h) = people::school(w, m.who)
         {
             let t = talent.get(h).copied().unwrap_or(1.0) as f64;
-            add(3.0 + t.ln_1p(), m.who, format!("Slipping: no contact since {}", beat::short(m.last)), &mut cand);
+            add(3.0 + t.ln_1p(), m.who, format!("Slipping: no contact since {}", short_text(m.last)), &mut cand);
         }
     }
     let since = road::recruiting_year(monday);
@@ -571,18 +572,18 @@ pub fn set_road(w: &mut World, man: u32, area: u16, days: &[u32]) -> Result<Stri
         }
         let d = monday.add(k);
         if d < w.today {
-            return Err(format!("{} has gone.", beat::short(d)));
+            return Err(format!("{} has gone.", short_text(d)));
         }
-        let win = road::window(w, d)
-            .ok_or(format!("{} isn't a road day: the rules keep your staff home.", beat::short(d)))?;
+        let win =
+            road::window(w, d).ok_or(format!("{} isn't a road day: the rules keep your staff home.", short_text(d)))?;
         if !road::day_kind(win, d) {
-            return Err(format!("{}: the schools aren't open to you that day.", beat::short(d)));
+            return Err(format!("{}: the schools aren't open to you that day.", short_text(d)));
         }
         road::may_go(w, prog, man as usize, d)?;
         let cap = dept::off_campus_recruiters(&w.programs[prog], d).unwrap_or(0) as usize;
         let out = w.ground.week.roads.iter().filter(|r| r.man != man && r.days & (1 << k) != 0).count();
         if out >= cap {
-            return Err(format!("{} men are out {} already, the most the rules allow.", cap, beat::short(d)));
+            return Err(format!("{} men are out {} already, the most the rules allow.", cap, short_text(d)));
         }
     }
     let t = areas::trip_to_area(w, prog, area);
@@ -827,12 +828,12 @@ fn letter(w: &World, prog: usize, monday: Date, old_board: Option<&Vec<u32>>, bo
 
 /// "Tue-Thu", "Thu, Fri", "Mon".
 pub fn days_words(bits: u8) -> String {
-    const D: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    let d = |k: usize| crate::calendar::Weekday::ALL[k].short();
     let ks: Vec<usize> = (0..7).filter(|k| bits & (1 << k) != 0).collect();
     if ks.len() >= 3 && ks.windows(2).all(|p| p[1] == p[0] + 1) {
-        return format!("{}-{}", D[ks[0]], D[*ks.last().unwrap()]);
+        return format!("{}-{}", d(ks[0]), d(*ks.last().unwrap()));
     }
-    ks.iter().map(|&k| D[k]).collect::<Vec<_>>().join(", ")
+    ks.iter().map(|&k| d(k)).collect::<Vec<_>>().join(", ")
 }
 
 /// The letter for a Monday, if it was written.

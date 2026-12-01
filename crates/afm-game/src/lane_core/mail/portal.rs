@@ -15,6 +15,7 @@
 //! board, the needs map), so the Continue card and the clips leave out the
 //! lines these messages carry (`covered`).
 
+use afm_engine::calendar::date_text;
 use afm_engine::calendar::{Date, Event, Kind};
 use afm_engine::player::PlayingTime;
 use afm_engine::world::norms::Rated;
@@ -417,8 +418,8 @@ pub(super) fn window_close(pen: &mut Pen, from: Date, to: Date) {
         let mut body = vec![format!(
             "{}, the {lower} ({} to {}) closes today. {entered} players entered it{}.",
             pen.dear,
-            open.pretty(),
-            close.pretty(),
+            date_text(open),
+            date_text(close),
             if ours > 0 { format!(", {ours} of ours among the year's entrants") } else { String::new() }
         )];
         body.push(if open_targets > 0 {
@@ -478,7 +479,7 @@ mod tests {
         assert!(!covered(&line(
             Kind::Deadline,
             "Your front office",
-            "Your NIL deals pay on July 1: 3 players have nothing set."
+            "Your NIL deals pay on 1 July: 3 players have nothing set."
         )));
         assert!(!covered(&line(Kind::Transfer, "", "Riverbend adds a transfer coach.")));
         assert!(!covered(&line(Kind::News, "", "Marcus Webb entered the transfer portal.")));

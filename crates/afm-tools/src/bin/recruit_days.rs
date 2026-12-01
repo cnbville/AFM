@@ -12,6 +12,7 @@
 //!        those days, why the open blue chips wait (his lead over his bar,
 //!        whether he has seen the leader, his timing).
 
+use afm_engine::calendar::date_text;
 use afm_engine::world::data::Division;
 use afm_engine::world::{Stage, World, WorldOptions};
 use std::collections::BTreeMap;
@@ -28,7 +29,7 @@ fn main() {
     let t = std::time::Instant::now();
     let w =
         World::new(WorldOptions { seed, scale, history_years: years, engine_from: Some(2100), ..Default::default() });
-    println!("built in {:.0}s, today {}", t.elapsed().as_secs_f64(), w.today.pretty());
+    println!("built in {:.0}s, today {}", t.elapsed().as_secs_f64(), date_text(w.today));
     println!(
         "year | commits by month Jan..Dec | commits decommits flips | early late | blue verbal broken | by bar | blue signed, committed there before Sep 1"
     );
@@ -69,7 +70,7 @@ fn main() {
     let busiest: Vec<(String, u32)> = {
         let mut v: Vec<(i32, u32)> = days.iter().map(|(&d, &n)| (d, n)).collect();
         v.sort_by_key(|a| std::cmp::Reverse(a.1));
-        v.iter().take(8).map(|&(d, n)| (afm_engine::calendar::Date(d).pretty(), n)).collect()
+        v.iter().take(8).map(|&(d, n)| (date_text(afm_engine::calendar::Date(d)), n)).collect()
     };
     let total: u32 = days.values().sum();
     println!("class {class}: {total} verbals on {} days; busiest {:?}; by month {:?}", days.len(), busiest, weeks);
@@ -182,7 +183,7 @@ fn play(path: &str) {
     let class = season + 1;
     let sep1 = Date::ymd(season, 9, 1);
     let end = Date::ymd(class, 2, 20);
-    eprintln!("read in {:.0} s, today {}, class {class}", t.elapsed().as_secs_f64(), start.pretty());
+    eprintln!("read in {:.0} s, today {}, class {class}", t.elapsed().as_secs_f64(), date_text(start));
     let mut snaps: Vec<(Date, std::collections::HashMap<u32, Snap>)> = Vec::new();
     let marks =
         [Date::ymd(season, 6, 1), Date::ymd(season, 7, 1), Date::ymd(season, 8, 1), sep1, Date::ymd(season, 12, 1)];
@@ -193,7 +194,7 @@ fn play(path: &str) {
             let c = blue.iter().filter(|x| x.committed).count();
             println!(
                 "{}: blue chips (stars that day) committed {c} of {} ({:.0}%)",
-                w.today.pretty(),
+                date_text(w.today),
                 blue.len(),
                 100.0 * c as f64 / blue.len().max(1) as f64
             );
@@ -204,7 +205,7 @@ fn play(path: &str) {
         }
         w.advance_day();
     }
-    println!("played to {} in {:.0} s", w.today.pretty(), t.elapsed().as_secs_f64());
+    println!("played to {} in {:.0} s", date_text(w.today), t.elapsed().as_secs_f64());
     if let Some(l) = w.log_history.iter().chain(std::iter::once(&w.log)).find(|l| l.year == season) {
         println!(
             "class {class}, counted at signing: {} blue chips signed, {} committed there before Sep 1 ({:.0}%); commits by month {:?}; blue verbals {}, broken {}, by bar {}",
@@ -311,7 +312,7 @@ fn why_open(w: &World, class: i32) {
         *rows.entry(format!("timing {t}")).or_default() += 1;
         *rows.entry(format!("offers {}", p.cal.offers.len())).or_default() += 1;
     }
-    println!("{}: open blue chips", w.today.pretty());
+    println!("{}: open blue chips", date_text(w.today));
     for (k, v) in rows {
         println!("    {v:5} {k}");
     }

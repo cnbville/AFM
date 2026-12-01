@@ -8,9 +8,9 @@
 //! that: the services' public word, the kids' public numbers and your
 //! staff's files. Sorted by the composite rank by default (F3).
 
+use afm_engine::calendar::short_text;
 use std::collections::HashSet;
 
-use afm_engine::calendar::Date;
 use afm_engine::world::data::Division;
 use afm_engine::world::front_office::college as desk;
 use afm_engine::world::scouting::readers::Staff;
@@ -171,19 +171,12 @@ fn update_words(f: &Found) -> String {
         Some(d) => {
             let word = services::update_days(d.year()).iter().find(|u| u.0 == d).map(|u| u.1);
             match word {
-                Some(s) => format!("the services' {s} update was {}", short(d)),
-                None => format!("the services last rated the class {}", short(d)),
+                Some(s) => format!("the services' {s} update was {}", short_text(d)),
+                None => format!("the services last rated the class {}", short_text(d)),
             }
         }
         None => "the services haven't ranked this class yet".into(),
     }
-}
-
-/// A date the way the search writes it: "21 Jan".
-pub fn short(d: Date) -> String {
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let (_, m, day) = d.parts();
-    format!("{day} {}", M[(m - 1) as usize])
 }
 
 /// Find recruits: the page.
@@ -231,7 +224,7 @@ pub fn find(w: &World, j: usize, args: &Value) -> Reply {
     let pr = &w.programs[j];
     let sign = desk::next_class(w);
     let update = update_words(&f);
-    let since = ctx.ranks.prev_date.or(ctx.ranks.date).map(short);
+    let since = ctx.ranks.prev_date.or(ctx.ranks.date).map(short_text);
     Ok(json!({
         "seat": "college",
         "team": views::team_brief(w, team),
@@ -240,11 +233,11 @@ pub fn find(w: &World, j: usize, args: &Value) -> Reply {
         "class_words": class_words(w, f.class),
         "level": spec.level,
         // The late signing days still to come, while late recruits look (lane B).
-        "late": desk::late_days(w).map(|(next, last)| json!({ "next": short(next), "last": short(last) })),
+        "late": desk::late_days(w).map(|(next, last)| json!({ "next": short_text(next), "last": short_text(last) })),
         "home": w.states.get(pr.state).map(|s| s.code.clone()),
         "states": w.states.iter().map(|s| s.code.clone()).collect::<Vec<_>>(),
         "update": update,
-        "since": ctx.ranks.date.map(short),
+        "since": ctx.ranks.date.map(short_text),
         "prev_since": since,
         "count": f.matches.len(),
         "count_text": thousands(f.matches.len() as i64),
@@ -272,7 +265,7 @@ pub fn find(w: &World, j: usize, args: &Value) -> Reply {
         "saved": super::saved::list(w, "college"),
         "recruiters": recruiters(w, j),
         "insiders": insiders(w),
-        "next_update": short(services::next_update(w.today).0),
+        "next_update": short_text(services::next_update(w.today).0),
         "next_update_word": services::next_update(w.today).1,
         "spec": spec.json(),
     }))
@@ -399,7 +392,7 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
         let (n, right) = services::insider_record(w, x.desk as usize, w.year - 1);
         json!({
             "team": views::team_brief(w, TeamRef::College(x.program as usize)), "conf": x.conf, "desk": d.name,
-            "name": services::insider_name(d), "k": x.desk, "date": short(x.date),
+            "name": services::insider_name(d), "k": x.desk, "date": short_text(x.date),
             "pct": if n > 0 { Some((right as f64 * 100.0 / n as f64).round()) } else { None },
         })
     });
@@ -513,7 +506,7 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
     super::merge(&mut v, more);
     let more = json!({
         "committed": p.cal.commit.map(|c| views::team_brief(w, TeamRef::College(c.0))),
-        "top": tops.map(|t| json!({ "date": short(t.date), "schools": by_name(w, &t.schools).into_iter().map(|s| views::team_brief(w, TeamRef::College(s))).collect::<Vec<_>>() })),
+        "top": tops.map(|t| json!({ "date": short_text(t.date), "schools": by_name(w, &t.schools).into_iter().map(|s| views::team_brief(w, TeamRef::College(s))).collect::<Vec<_>>() })),
         "officials": fields::officials_used(ctx, i),
         "visits_you": fields::visits_to_you(ctx, i),
         "camp": fields::CAMP[fields::camp(ctx, i)],

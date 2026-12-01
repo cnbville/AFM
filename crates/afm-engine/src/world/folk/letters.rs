@@ -7,6 +7,7 @@
 use super::Team;
 use super::cast::{self, CastRef, Role};
 use super::scene::{Kind, Scene, Who};
+use crate::calendar::date_text;
 use crate::world::World;
 use crate::world::desk::{Head, Mail};
 
@@ -45,7 +46,7 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
     let to = format!("{you}, Head Coach");
     let org = team.name(w);
     let open = format!("[[s:people_scene?id={}|{}]]", s.id, if s.stops { "Open the meeting" } else { "Open it" });
-    let when = if s.date > w.today { format!(" on {}", s.date.pretty()) } else { String::new() };
+    let when = if s.date > w.today { format!(" on {}", date_text(s.date)) } else { String::new() };
     // A scene about one player keeps his id in `a` (the portal ask, a
     // parent's call, a rule broken, a second opinion): without it these
     // letters named nobody (the inbox lane).
@@ -246,7 +247,7 @@ pub fn takeover_schedule(w: &World) -> Vec<Vec<String>> {
     let mut rows: Vec<Vec<String>> = vec![vec!["Day".into(), "Meeting".into(), "Where".into()]];
     for id in &t.scenes {
         if let Some(s) = w.folk.scenes.iter().find(|s| s.id == *id) {
-            rows.push(vec![s.date.pretty(), format!("[[s:people_scene?id={}|{}]]", s.id, s.title), s.place.clone()]);
+            rows.push(vec![date_text(s.date), format!("[[s:people_scene?id={}|{}]]", s.id, s.title), s.place.clone()]);
         }
     }
     if rows.len() == 1 { Vec::new() } else { rows }
