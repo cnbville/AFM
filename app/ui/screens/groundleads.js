@@ -23,7 +23,7 @@ I.gdlead = '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8v6M8 11
 navAdd({ go: "groundleads", label: "Leads", icon: "gdlead", sec: "ground", after: "groundweek", seats: ["college"], badge: () => GL.n });
 CRUMBS.groundleads = "Leads";
 
-const GL = { id: null, ask: null, n: 0 };
+const GL = { id: null, ask: null, n: 0, pin: null };
 const GL_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const glDay = (iso) => new Date(iso + "T12:00:00").getTime() / 864e5;
 const glShort = (iso) => { const d = new Date(iso + "T12:00:00"); return `${GL_MONTHS[d.getMonth()]} ${d.getDate()}`; };
@@ -52,9 +52,12 @@ screens.groundleads = async (args) => {
   const rows = list.leads || [];
   GL.n = rows.length;
   // A link carries the lead once; picking another afterwards must stick.
-  if (args && args.id) { GL.id = +args.id; delete args.id; }
-  if (!rows.some((r) => r.kid.id === GL.id)) GL.id = rows.length ? (rows.find((r) => r.ready) || rows[0]).kid.id : null;
+  // A closed lead's card opens from a link or the closed list (its card
+  // stays on his file).
+  if (args && args.id) { GL.id = +args.id; GL.pin = GL.id; delete args.id; }
+  if (!rows.some((r) => r.kid.id === GL.id) && GL.pin !== GL.id) GL.id = rows.length ? (rows.find((r) => r.ready) || rows[0]).kid.id : null;
   title("Leads", rows.length ? `${rows.length} open` : "None open");
+  const shut = glShutList(list);
   const ready = rows.filter((r) => r.ready).length;
   const top = (x) => {
     const sv = x ? x.services : null;
@@ -63,11 +66,16 @@ screens.groundleads = async (args) => {
       <div class="gl-stat"><span>Leads</span><b>${rows.length} open${ready ? ` · ${ready} with every blank filled` : ""}</b></div>${nextStat}
       ${rows.length > 1 ? `<button class="st-btn primary" data-act="glnext">Next lead</button>` : ""}</div>`;
   };
-  if (!rows.length) {
-    return `<div class="pad sl gl">${top(null)}<section class="gl-pb gl-none"><div class="gl-lab">No leads yet</div>
+  if (GL.id == null) {
+    const none = shut
+      ? `<section class="gl-pb gl-none"><div class="gl-lab">No open leads</div>
+      <b class="gl-h">Every lead you had has closed.</b>
+      <p>A lead closes when what it was about is over (he commits, signs, leaves school, gets his fourth star, or you offer him) or when nobody works him for two months. A new name comes from your staff being at the schools.</p></section>`
+      : `<section class="gl-pb gl-none"><div class="gl-lab">No leads yet</div>
       <b class="gl-h">Nobody has told you about a kid yet.</b>
       <p>A lead starts when a person on your ground gives you a name: a head coach's list, a call that carries news, a tip from an alum, a kid who walks up at your camp. Your staff has to be at the schools for any of it to happen.</p>
-      <div><button class="st-btn primary" data-go="groundweek">Open this week</button> <button class="st-btn glass" data-go="ground">Open the map</button></div></section></div>`;
+      <div><button class="st-btn primary" data-go="groundweek">Open this week</button> <button class="st-btn glass" data-go="ground">Open the map</button></div></section>`;
+    return `<div class="pad sl gl">${top(null)}${none}${shut}</div>`;
   }
   const x = await api("ground_lead", { id: GL.id });
   const CAP = 14;
@@ -75,8 +83,25 @@ screens.groundleads = async (args) => {
   if (!shown.some((r) => r.kid.id === GL.id)) shown = [...shown.slice(0, CAP - 1), rows.find((r) => r.kid.id === GL.id)];
   const strip = rows.length > 1 ? `<div class="gl-strip" role="tablist" aria-label="Your leads">${shown.map((r) => `<button class="gl-chip${r.kid.id === GL.id ? " on" : ""}" role="tab" aria-selected="${r.kid.id === GL.id}" data-act="glpick" data-id="${r.kid.id}"><span class="gl-face sm" data-face="${r.kid.id}">${glIni(r.kid.name, 26)}</span><span class="tx"><b>${esc(r.kid.name)}</b><small>${esc(r.kid.pos)} · ${r.filled}/5</small></span></button>`).join("")}${rows.length > shown.length ? `<span class="gl-more">${rows.length - shown.length} more. Next lead walks through them all.</span>` : ""}</div>` : "";
   setTimeout(glFaces, 30);
-  return `<div class="pad sl gl">${top(x)}${strip}<div class="gl-grid">${glLeft(x)}${glMid(x)}${glRight(x)}</div></div>`;
+  return `<div class="pad sl gl">${top(x)}${strip}<div class="gl-grid">${glLeft(x)}${glMid(x)}${glRight(x)}</div>${shut}</div>`;
 };
+
+// The leads that closed in the last 30 days, each with why (sanity check
+// Y1): a name leaves your leads by itself once what it was about is over.
+function glShutList(list) {
+  const c = list.closed || [];
+  if (!c.length) return "";
+  const more = list.closed_n > c.length ? ` · ${list.closed_n} in all` : "";
+  return `<section class="gl-shut"><div class="gl-lab">Closed in the last 30 days${more}</div><div class="gl-strip">${c.map((r) => `<button class="gl-chip${r.id === GL.id ? " on" : ""}" data-act="glshut" data-id="${r.id}"><span class="tx"><b>${esc(r.name)}</b><small>${esc(r.pos)} · ${esc(r.closed.line)}</small></span></button>`).join("")}</div></section>`;
+}
+
+// A closed lead's reason, and the man's own words when it went cold.
+function glShut(x) {
+  const c = x.lead && x.lead.closed;
+  if (!c) return "";
+  const said = c.said ? `<p class="gl-q">${esc(c.by ? c.by.name : "Your area man")}: ${esc(glQuote(c.said))}</p>` : "";
+  return `<section class="gl-pb"><div class="gl-row"><div class="gl-lab">Lead closed</div><span class="gl-dim sm">${esc(c.date)}</span></div><b class="gl-h">${esc(c.line)}</b>${said}<small class="gl-dim">His card stays on his file.</small></section>`;
+}
 
 function glFaces() {
   const slots = [...document.querySelectorAll(".gl-face[data-face]")];
@@ -198,7 +223,7 @@ const glFillWord = (b) => ({ size: "Measure him", speed: "Time him", tape: "Get 
 
 // ---- the right column: the race and your word ----
 function glRight(x) {
-  return `<div class="gl-col c">${glRace(x)}${glWordBox(x)}${glBloom(x)}</div>`;
+  return `<div class="gl-col c">${glShut(x)}${glRace(x)}${glWordBox(x)}${glBloom(x)}</div>`;
 }
 
 function glRace(x) {
@@ -299,12 +324,13 @@ function glBloom(x) {
 // ---- actions ----
 const glSay = (r) => { if (r && r.text) toast(r.text); };
 Object.assign(CORE_MORE, {
-  glpick: (el) => { GL.id = +el.dataset.id; GL.ask = null; refresh(el); },
+  glpick: (el) => { GL.id = +el.dataset.id; GL.pin = null; GL.ask = null; refresh(el); },
+  glshut: (el) => { GL.id = +el.dataset.id; GL.pin = GL.id; GL.ask = null; refresh(el); },
   glnext: async (el) => {
     try {
       const rows = (await api("ground_leads", {})).leads;
       const i = rows.findIndex((r) => r.kid.id === GL.id);
-      if (rows.length) GL.id = rows[(i + 1) % rows.length].kid.id;
+      if (rows.length) { GL.id = rows[(i + 1) % rows.length].kid.id; GL.pin = null; }
     } catch (e) { toast(e.message); }
     GL.ask = null;
     refresh(el);

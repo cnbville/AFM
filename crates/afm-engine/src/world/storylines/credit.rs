@@ -774,6 +774,7 @@ pub(crate) fn mail(w: &World, tag: &str, head: Head, from: String, role: String,
         why: Vec::new(),
         count: 0,
         leads: 0,
+        job: None,
     }
 }
 

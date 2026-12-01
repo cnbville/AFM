@@ -212,7 +212,7 @@ async function slPrevious() {
       <b class="sl-prev-title">${rich(x.title)}</b>
       <p class="sl-prev-lead">${rich(x.body)}</p>
       ${rows ? `<div class="sl-pvs"><div class="sl-pv head st-label"><span>Open story · where it stood</span><span>Heat</span><span>What's next</span></div>${rows}</div>` : ""}
-      <div class="sl-line2 foot"><span class="sub">${esc(x.foot)}</span><span class="sl-btns"><button class="st-btn glass" data-sl="week">This week</button><button class="st-btn primary" data-sl="close">Pick up where you left off</button></span></div>`, "prev");
+      <div class="sl-line2 foot"><span class="sub">${esc(x.foot)}</span><span class="sl-btns">${x.market ? `<button class="st-btn glass" data-sl="market">Job market</button>` : `<button class="st-btn glass" data-sl="week">This week</button>`}<button class="st-btn primary" data-sl="close">Pick up where you left off</button></span></div>`, "prev");
   o.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-sl]");
     const g = ev.target.closest("[data-go]");
@@ -220,6 +220,7 @@ async function slPrevious() {
     if (!b) return;
     close();
     if (b.dataset.sl === "week") go("storylines");
+    if (b.dataset.sl === "market") go("market");
   });
 }
 
