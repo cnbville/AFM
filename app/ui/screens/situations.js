@@ -47,11 +47,11 @@ screens.situations = async (a) => {
   }
   const who = x.team ? `${x.team.name}` : "the league";
   title("Situations", `${who} · ${x.year}`);
-  const teamSel = `<select class="ssel" data-act="sxsel" data-k="team"><option value="">${x.level === "hs" ? "Your team" : "The league only"}</option>${(x.pick || []).map(([id, n]) => `<option value="${id}" ${x.team_id === id ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
+  const teamSel = stMenu('data-act="sxsel" data-k="team" aria-label="Team"', [["", x.level === "hs" ? "Your team" : "The league only"], ...(x.pick || [])], (id) => id === x.team_id);
   const side = tab.startsWith("4th") || tab.startsWith("Concepts") ? "" : `<div class="seg"><button data-act="sxside" data-v="o" aria-pressed="${x.side !== "d"}">With the ball</button><button data-act="sxside" data-v="d" aria-pressed="${x.side === "d"}">On defense</button></div>`;
   const bar = `<div class="tbar">${dtSeg("sxlevel", SX_LEVELS, x.level)}
-    ${x.level === "college" ? `<select class="ssel" data-act="sxsel" data-k="division">${x.divisions.map((d) => `<option ${d === x.division ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>` : ""}
-    ${(x.years || []).length ? `<select class="ssel" data-act="sxsel" data-k="year">${x.years.map((y) => `<option value="${y}" ${y === x.year ? "selected" : ""}>${y}</option>`).join("")}</select>` : ""}
+    ${x.level === "college" ? stMenu('data-act="sxsel" data-k="division" aria-label="Division"', x.divisions, (d) => d === x.division) : ""}
+    ${(x.years || []).length ? stMenu('data-act="sxsel" data-k="year" aria-label="Season"', x.years, (y) => y === x.year) : ""}
     ${x.level === "hs" ? "" : teamSel}${side}<span class="tspace"></span>${x.charted_to ? `<span class="muted small">Charted through ${esc(x.charted_to)}</span>` : ""}</div>`;
   const goto = gotoLine([["Player analytics", "analytics"], ["Leaderboards", "leaders"], ["Stat history", "stathist"]]);
   const sub = x.team ? `${x.mine ? "Your team" : esc(x.team.name)} against the ${esc(x.level === "college" ? x.division : x.level === "nfl" ? "NFL" : "level")}'s average team, ${x.year}.` : `Every team in the ${esc(x.level === "college" ? x.division : x.level === "nfl" ? "NFL" : "level")}, ${x.year}.`;

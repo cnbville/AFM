@@ -59,7 +59,7 @@ screens.groundreport = async (args) => {
 
   // ---- the top bar ----
   const years = x.years.length > 1
-    ? `<label class="gr-pick"><span>Spring</span><select data-act="grspring">${x.years.map((y) => `<option value="${y.year}"${y.year === x.year ? " selected" : ""}>${esc(y.title)}</option>`).join("")}</select></label>`
+    ? `<label class="gr-pick"><span>Spring</span>${stMenu('data-act="grspring"', x.years.map((y) => [y.year, y.title]), (v) => v === x.year)}</label>`
     : "";
   const top = `<div class="gr-top"><div><h1>${esc(grDate(x.date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }))}</h1><small>The ground report · the week before your first game</small></div><div class="gr-sp"></div>
     <div class="gr-stat"><span>Your goals</span><b>${esc(tally)}</b></div>

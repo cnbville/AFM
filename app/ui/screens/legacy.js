@@ -83,7 +83,7 @@ function lgTree(t) {
     const left = ((pos.x - NW / 2) / W) * 100;
     const nm = n.coach != null ? coachLink(n.coach, n.name) : esc(n.name);
     const grow = n.yours && kind !== "you" && kind !== "mentor"
-      ? `<select class="lgy-grow" data-lgchange="lggrow" data-coach="${n.coach}" title="How you grow him"><option value="">Grow: his own way</option>${[["calls", "calls his side's plays"], ["recruiting", "a recruiting area"], ["clinics", "clinics and visits"]].map(([v, l]) => `<option value="${v}" ${n.grow === v ? "selected" : ""}>${l}</option>`).join("")}</select>`
+      ? stMenu(`class="lgy-grow" data-lgchange="lggrow" data-coach="${n.coach}" title="How you grow him" aria-label="How you grow him"`, [["", "Grow: his own way"], ["calls", "calls his side's plays"], ["recruiting", "a recruiting area"], ["clinics", "clinics and visits"]], (v) => v !== "" && n.grow === v)
       : "";
     return `<div class="lgy-tn ${kind}" style="left:${left.toFixed(2)}%;top:${pos.y}px"><b>${nm}</b><span>${esc(n.line)}</span>${grow}</div>`;
   };
@@ -280,7 +280,7 @@ function lgControls(p, x) {
     const opts = [["playbook", "Your playbook"], ["clinic", "A clinic night"], ["assistant", "An assistant on its staff"], ["equipment", "Equipment ($2,500)"]];
     return `<div class="lgy-ctl lgy-feed">${e.feeders.map((f) => {
       const left = opts.filter(([k]) => !f[k]);
-      return `<div class="lgy-fd"><span><b>${esc(f.name)}</b><small>${esc(f.coach)}</small></span>${left.length ? `<select data-lgchange="lgfeeder" data-name="${esc(f.name)}"><option value="">Give…</option>${left.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select>` : '<span class="lgy-good small">All of it</span>'}</div>`;
+      return `<div class="lgy-fd"><span><b>${esc(f.name)}</b><small>${esc(f.coach)}</small></span>${left.length ? stMenu(`data-lgchange="lgfeeder" data-name="${esc(f.name)}" aria-label="Give ${esc(f.name)}"`, [["", "Give…"], ...left], "") : '<span class="lgy-good small">All of it</span>'}</div>`;
     }).join("")}<span class="sub small">The booster club has ${esc(Math.round(e.boosters || 0).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }))}.</span></div>`;
   }
   return "";

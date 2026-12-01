@@ -31,7 +31,7 @@ Object.assign(CRUMBS, { stathist: "Stat history", analytics: "Player analytics",
 
 const DT_LEVELS = [["college", "College"], ["nfl", "NFL"], ["hs", "High school"]];
 const dtSeg = (act, list, cur) => `<div class="seg">${list.map(([v, t]) => `<button data-act="${act}" data-v="${esc(v)}" aria-pressed="${String(cur) === String(v)}">${esc(t)}</button>`).join("")}</div>`;
-const dtSel = (k, list, cur, all) => `<select class="ssel" data-act="dsel" data-k="${k}">${all != null ? `<option value="">${esc(all)}</option>` : ""}${list.map((v) => { const [val, t] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(val)}" ${String(cur ?? "") === String(val) ? "selected" : ""}>${esc(t)}</option>`; }).join("")}</select>`;
+const dtSel = (k, list, cur, all) => stMenu(`data-act="dsel" data-k="${k}"`, [...(all != null ? [["", all]] : []), ...list], cur ?? "");
 const dtWho = (r) => (r.linked ? playerLink(r.id, r.name) : esc(r.name));
 const dtEra = (e) => (e == null ? "" : `<span class="dt-era ${e >= 130 ? "hi" : e < 90 ? "lo" : ""}" title="Era: 100 is that season's average for a regular at his position">${e}</span>`);
 const dtSource = (line) => (line ? `<p class="dt-src">${esc(line)}</p>` : "");
@@ -182,7 +182,7 @@ function dtViewsBar(x) {
   const views = x.views.length > 1 ? dtSeg("daview", x.views.map((v, i) => [i, v]), x.view) : "";
   const modes = [["raw", "Raw"], ["era", "Era +"]].concat(x.level !== "hs" ? [["adj", "Opponent-adjusted"]] : []);
   const saved = prefs.dataViews || [];
-  const pick = saved.length ? `<select class="ssel" data-act="dsel" data-k="v:load"><option value="">Saved views</option>${saved.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><button class="tbtn" data-act="daviewdel" title="Forget the saved view picked last">Forget</button>` : "";
+  const pick = saved.length ? `${stMenu('data-act="dsel" data-k="v:load" aria-label="Saved views"', [["", "Saved views"], ...saved.map((v, i) => [i, v.name])], "")}<button class="tbtn" data-act="daviewdel" title="Forget the saved view picked last">Forget</button>` : "";
   return `<div class="tbar dt-views">${views}<span class="tspace"></span>${dtSeg("dareading", modes, x.mode)}${pick}<button class="tbtn" data-act="daviewsave">Save view</button></div>`;
 }
 const DT_VIEW_KEYS = ["level", "division", "state", "group", "view", "mode", "min", "class", "rs", "age_min", "age_max", "team", "conference", "spot", "eligible", "transfer", "stars", "home"];
@@ -266,7 +266,7 @@ screens.history = async (a) => {
     body = `<div class="tbar">${dtSel("h:cstate", x.states.map((c) => [c, STATE_NAMES[c] || c]), x.state)}${dtSel("h:cclass", x.classes, H.cclass, "Every class")}</div>${table("dtstate", [{ k: "year", t: "Year" }, { k: "class", t: "Class", l: true }, { k: "team", t: "Champion", l: true, f: (r) => teamChip(r.team, 20), v: (r) => r.team.name }, { k: "record", t: "Record", l: true }, { k: "coach", t: "Coach", l: true, f: coach, v: (r) => (r.coach ? r.coach.name : "") }], rows, { tools: false, empty: "No state champions kept yet." })}`;
   } else {
     const x = await api("champions_more", { tab: "award", award: H.aname || undefined, award_level: H.alevel || undefined });
-    const pick = `<select class="ssel" data-act="dsel" data-k="h:award">${x.awards.map((w) => `<option value="${esc(w.level + "|" + w.name)}" ${w.name === x.award && w.level === x.award_level ? "selected" : ""}>${esc(w.level)} · ${esc(w.name)}</option>`).join("")}</select>`;
+    const pick = stMenu('data-act="dsel" data-k="h:award" aria-label="Award"', x.awards.map((w) => [w.level + "|" + w.name, `${w.level} · ${w.name}`]), x.award_level + "|" + x.award);
     body = `<div class="tbar">${dtSeg("damode", [["year", "By year"], ["award", "By award"]], "award")}${pick}</div>${table("dtaward", [{ k: "year", t: "Year" }, { k: "name", t: "Winner", l: true, f: (r) => dtWho(r), v: (r) => r.name }, { k: "pos", t: "Pos", l: true, f: (r) => esc(r.pos || "") }, { k: "team", t: "Team", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : ""), v: (r) => (r.team ? r.team.name : "") }], x.rows, { tools: false, empty: "Nobody has won it yet." })}`;
   }
   return `<div class="pad">${pageHead({ kicker: "The world's memory", title: "History", goto: gotoLine([["Stat history", "stathist"], ["Leaderboards", "leaders"]]) })}${tabs("htab", names, tab)}<div class="tabbody">${body}</div></div>`;
@@ -362,7 +362,7 @@ PLAYER_TABS.push({
     if (d.error) return `<div class="empty">${esc(d.error)}</div>`;
     const lv = (k) => ({ college: "College", nfl: "NFL" }[k] || k);
     const levels = d.other ? dtSeg("pdlevel", [[d.level, lv(d.level)], [d.other, lv(d.other)]].sort((a, b) => (a[0] === "college" ? -1 : 1)), d.level) : "";
-    const years = d.years.length > 1 ? `<select class="ssel" data-act="pdyear" data-pid="${p.id}">${d.years.map((y) => `<option value="${y}" ${y === d.year ? "selected" : ""}>${y}</option>`).join("")}</select>` : "";
+    const years = d.years.length > 1 ? stMenu(`data-act="pdyear" data-pid="${p.id}" aria-label="Season"`, d.years, (y) => y === d.year) : "";
     const bar = `<div class="tbar" data-pid="${p.id}">${levels}${years}<span class="tspace"></span>${d.team ? teamChip(d.team, 18) : ""}${d.games != null ? `<span class="muted small">${d.games} games · ${d.starts} starts</span>` : ""}</div>`;
     if (d.empty) return `<div class="dt pdt">${bar}<div class="empty">${esc(d.empty)}</div></div>`;
     const panel = (h, body, h8) => (body ? `<section class="panel dt-panel"><h2${h8 ? ` data-h8="${esc(h8)}"` : ""}>${esc(h)}</h2>${body}</section>` : "");
@@ -462,7 +462,7 @@ screens.teamdata = async (a) => {
   title("Team data", x.team.name);
   setColors(x.team.colors);
   const ta = x.team.ref;
-  const years = x.years.length > 1 ? `<select class="ssel" data-act="tdyear" data-k="teamdata:${esc((a.kind || "mine") + ":" + (a.id ?? ""))}">${x.years.map((y) => `<option value="${y}" ${y === x.year ? "selected" : ""}>${y}</option>`).join("")}</select>` : "";
+  const years = x.years.length > 1 ? stMenu(`data-act="tdyear" data-k="teamdata:${esc((a.kind || "mine") + ":" + (a.id ?? ""))}" aria-label="Season"`, x.years, (y) => y === x.year) : "";
   const bar = `<div class="tbar">${years}<span class="tspace"></span><span class="muted small">${x.record ? `${esc(x.record)} · ` : ""}ranked among ${esc(x.group)} (${x.n})</span></div>`;
   let body = "";
   if (x.error) body = `<div class="empty">${esc(x.error)}</div>`;
@@ -606,13 +606,13 @@ screens.teamlead = async (a) => {
   const view = { Leaderboard: "table", Tiers: "tiers", Power: "power" }[tab];
   const x = await api("team_leaders", { level: dtLevel(K), view, year: K.year || undefined, division: K.division || undefined, state: K.state || undefined, stat: K.stat || undefined, side: K.side || 0 });
   title("Team leaderboards", tab);
-  const years = `<select class="ssel" data-act="tlsel" data-k="year">${x.years.map((y) => `<option value="${y}" ${y === x.year ? "selected" : ""}>${y}</option>`).join("")}</select>`;
-  const where = x.level === "college" ? `<select class="ssel" data-act="tlsel" data-k="division">${x.divisions.map((d) => `<option ${d === x.division ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>` : x.level === "hs" ? `<select class="ssel" data-act="tlsel" data-k="state">${x.states.map((c) => `<option value="${esc(c)}" ${c === x.state ? "selected" : ""}>${esc(STATE_NAMES[c] || c)}</option>`).join("")}</select>` : "";
+  const years = stMenu('data-act="tlsel" data-k="year" aria-label="Season"', x.years, (y) => y === x.year);
+  const where = x.level === "college" ? stMenu('data-act="tlsel" data-k="division" aria-label="Division"', x.divisions, (d) => d === x.division) : x.level === "hs" ? stMenu('data-act="tlsel" data-k="state" aria-label="State"', x.states.map((c) => [c, STATE_NAMES[c] || c]), (c) => c === x.state) : "";
   let tools = "";
   let body = "";
   if (view === "table") {
     const st = x.stats.find((s) => s.key === x.stat) || x.stats[0];
-    tools = `<select class="ssel" data-act="tlsel" data-k="stat">${x.stats.map((s) => `<option value="${esc(s.key)}" ${s.key === x.stat ? "selected" : ""}>${esc(s.label)}</option>`).join("")}</select>${st && st.sides ? dtSeg("tlside", [[0, "Offense"], [1, "Defense"]], x.side) : ""}`;
+    tools = `${stMenu('data-act="tlsel" data-k="stat" aria-label="Number"', x.stats.map((s) => [s.key, s.label]), (k) => k === x.stat)}${st && st.sides ? dtSeg("tlside", [[0, "Offense"], [1, "Defense"]], x.side) : ""}`;
     const cols = [
       { k: "rank", t: "#" },
       { k: "team", t: "Team", l: true, f: (r) => teamChip(r.team, 18), v: (r) => (r.team ? r.team.name : "") },

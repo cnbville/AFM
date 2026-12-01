@@ -176,4 +176,4 @@
 .l5-st.up { color: var(--gold); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gold) 45%, transparent); }
 .l5-st.down { color: var(--live); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--live) 40%, transparent); }
 .l5-place { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.l5-place select { min-width: 0; flex: 1 1 180px; max-width: 100%; }
+.l5-place st-menu { min-width: 0; flex: 1 1 180px; }

@@ -119,7 +119,7 @@ async function gkFill() {
   let leads = [];
   try { leads = (await api("ground_leads", {})).leads || []; } catch (e) { return; }
   if (!leads.length) { box.innerHTML = '<p class="gk-empty">Nobody on your leads yet. Find a kid on your ground first.</p>'; return; }
-  box.innerHTML = `<div class="gk-lab">Bring him a kid</div><div class="gk-form"><select id="gkkid">${leads.map((l) => `<option value="${l.kid.id}">${esc(l.kid.name)} · ${esc(l.kid.pos)} · ${esc(l.kid.school)}</option>`).join("")}</select>
+  box.innerHTML = `<div class="gk-lab">Bring him a kid</div><div class="gk-form">${stMenu('id="gkkid" aria-label="Which kid"', leads.map((l) => [l.kid.id, `${l.kid.name} · ${l.kid.pos} · ${l.kid.school}`]))}
     <input id="gkcase" type="text" maxlength="160" placeholder="Your case, in a line (optional)"><button class="st-btn glass" data-act="gkpush">Bring him</button></div>`;
 }
 

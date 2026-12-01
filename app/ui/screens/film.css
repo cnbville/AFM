@@ -38,7 +38,7 @@
 .fm-mt { margin-top: 6px; }
 .fm-seg { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .fm-seg.end { justify-content: flex-start; padding-top: 4px; border-top: 1px solid var(--hair); margin-top: 4px; padding-top: 10px; }
-.fm-seg select { background: var(--raised); color: inherit; border: 1px solid var(--hair); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 13px; }
+.fm-seg st-menu { background: var(--raised); }
 .fm .st-btn.on { background: var(--sl-gold); color: #111; box-shadow: none; }
 .fm .st-btn small { opacity: .7; margin-left: 4px; font-weight: 500; }
 .fm-row { display: flex; flex-direction: column; gap: 6px; }

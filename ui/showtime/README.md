@@ -57,7 +57,30 @@ Load it from Google Fonts: `family=Archivo:wdth,wght@62..125,400..900`.
 
 All classes start with `st-`. Put `class="st"` on the page body for the base styles.
 
-Surfaces: Glass, Room. Showcase: Hero, Poster, Card, Moment. Live: NowCard, Banner, Sheet. Data: Row, Feed, Numbers, Meter, Table. Navigation: Tabs, Chrome. Status: Pill. Actions: Button.
+Surfaces: Glass, Room. Showcase: Hero, Poster, Card, Moment. Live: NowCard, Banner, Sheet. Data: Row, Feed, Numbers, Meter, Table. Navigation: Tabs, Chrome. Status: Pill. Actions: Button, Menu.
+
+## Menu
+
+The dropdown is `<st-menu>`, in place of the browser's own `<select>`. The game had 162 of those, each dressed by its own screen, so menus looked and worked differently from page to page (sanity check seed 402, K1). The menu needs `showtime.js`, loaded before the page's own scripts. The game (`app/ui`) and the World Reader (`reader/ui`) keep exact copies of it.
+
+Build a menu with the helper, never by hand:
+
+```js
+stMenu('class="small" data-act="year" aria-label="Season"', [[2026, "2026"], [2025, "2025"]], 2026)
+```
+
+- `attrs`: the menu's own attributes, as written on a tag. Escape what goes in them.
+- `items`: `[value, text]`; `[value, text, { off, tip }]` for a choice shown but not open to pick (`off`) or with hover text (`tip`); a plain string or number; `{ group: "Label", items }` for a labelled group.
+- `value`: the pick, compared as text, or a test `(v) => ...`. When nothing matches, the first choice that can be picked shows.
+- New choices for a menu already on the page: `menu.innerHTML = stMenuItems(items, value)`.
+
+It works as a `<select>` does: `.value`, `.selectedIndex`, `.options`, `.disabled`, a `name` in a form, and `input` and `change` events that bubble when the pick changes (none when you pick the same choice). It is as wide as its longest choice. It opens on a click, Space, Enter or an arrow key. A letter jumps to the next choice that starts with it, a list of more than 12 opens with a search box, and Escape or a click outside closes it. The list is drawn over the whole page, so a table, a card or a dialog never clips it.
+
+- Sizes: 32px by default, the height of `.st-btn.small`; `.small` is 26px, for toolbars and table cells; `.large` is 40px, for forms.
+- `.quiet` drops the fill, for a menu in a header or a line of text.
+- A screen with its own look (Press Box, Ground, the game plan) dresses `st-menu` with its own tokens, as it does its buttons.
+
+CI fails on a `<select>`, an `<option>` outside a `<datalist>`, a style rule or a selector for the select tag, an `<st-menu>` written by hand, and a copy of `showtime.js` or `showtime.css` that differs from this folder's (`.github/scripts/no_select.py`).
 
 ## Using it in other apps
 
@@ -79,4 +102,4 @@ For heavy programs: use `.st-table.dense`, `fill-1` rows and the light theme if 
 
 ## Drop it in
 
-One file holds everything: `showtime.css` (tokens plus components). Link it, add the Archivo font, set `class="st"` on `<body>`, then set `--accent` and `--accent-2` per item.
+One file holds the look: `showtime.css` (tokens plus components). Link it, add the Archivo font, set `class="st"` on `<body>`, then set `--accent` and `--accent-2` per item. A page with menus also loads `showtime.js`.

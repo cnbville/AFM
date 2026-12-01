@@ -104,11 +104,11 @@ jobs:
           --skip lane_capital_drive::tests::the_drive_reads_in_shares_with_its_calls
           --skip lane_capital_seat::tests::the_seat_screen_reads_a_high_school_and_an_nfl_seat
       - run: cargo test --workspace --doc
-  # Every screen script and data file must parse, and every colour name the
-  # screens use must exist, on every pull request. On one that skips the
-  # engine and changes app/ui, the game's two tests that read app/ui run here,
-  # with the engine and the game built unoptimised (the libraries they use
-  # come from main's "test" cache).
+  # Every screen script and data file must parse, every colour name the
+  # screens use must exist, and every menu must be Showtime's, on every pull
+  # request. On one that skips the engine and changes app/ui, the game's two
+  # tests that read app/ui run here, with the engine and the game built
+  # unoptimised (the libraries they use come from main's "test" cache).
   ui:
     needs: scope
     if: ${{ !cancelled() }}
@@ -130,6 +130,14 @@ jobs:
         run: |
           python3 .github/scripts/test_css_vars.py
           python3 .github/scripts/css_vars.py
+      # Every menu on the screens is Showtime's <st-menu>, built by stMenu():
+      # no browser dropdown (<select>) comes back on any screen, and
+      # Showtime's script and styles stay one file wherever a page loads them
+      # (sanity check seed 402, K1: 162 dropdowns, each dressed by its screen).
+      - name: Every menu is Showtime's
+        run: |
+          python3 .github/scripts/test_no_select.py
+          python3 .github/scripts/no_select.py
       - if: env.UI_TESTS == 'true'
         uses: dtolnay/rust-toolchain@stable
       - if: env.UI_TESTS == 'true'

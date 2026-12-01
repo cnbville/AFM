@@ -82,8 +82,8 @@ function tkChips(x) {
   const tones = o.tones.map((t) => chip("tone", t.key, t.name + (t.worn >= 0.6 ? " · worn" : ""), p.tone === t.key, t.worn >= 0.6 ? 'title="You have used this tone a lot lately: it reaches them less"' : "")).join("");
   const subs = p.move === "captain" ? "" : o.subjects.map((s) => chip("subject", s.key, s.name, p.subject === s.key)).join("");
   const one = p.subject === "one" && p.move !== "captain"
-    ? `<select class="tk-sel" data-act="tk-who">${(x.ones || []).map((o) => `<option value="${o.id}" ${o.id === p.who ? "selected" : ""}>${esc(o.name)} · ${esc(o.note)}</option>`).join("")}</select>` : "";
-  const caps = p.move === "captain" ? `<select class="tk-sel" data-act="tk-who">${(x.captains.voices || []).filter((v) => !v.you).map((v) => `<option value="${v.id}" ${v.id === p.who ? "selected" : ""}>${esc(v.name)} · ${esc(v.pos)}</option>`).join("")}</select>` : "";
+    ? stMenu('class="small" data-act="tk-who" aria-label="Who"', (x.ones || []).map((o) => [o.id, `${o.name} · ${o.note}`]), (id) => id === p.who) : "";
+  const caps = p.move === "captain" ? stMenu('class="small" data-act="tk-who" aria-label="Captain"', (x.captains.voices || []).filter((v) => !v.you).map((v) => [v.id, `${v.name} · ${v.pos}`]), (id) => id === p.who) : "";
   return `<div class="tk-picks"><span>Move</span><div>${moves}</div><span>Tone</span><div>${tones}</div>${subs ? `<span>Subject</span><div>${subs}${one}</div>` : `<span>Captain</span><div>${caps}</div>`}</div>`;
 }
 

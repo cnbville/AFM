@@ -279,8 +279,7 @@ tr.l7-best td b { color: var(--gold, #c9a227); }
 .setup { max-width: 1100px; margin: 0 auto; padding: 40px 26px 80px; display: grid; gap: 22px; }
 .field { display: grid; gap: 6px; }
 .field label { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--fg3); }
-.field input, .field select { border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg); border-radius: 12px; padding: 10px 12px; font: inherit; }
-.field select option { background: var(--raised); }
+.field input { border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg); border-radius: 12px; padding: 10px 12px; font: inherit; }
 .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
 .slider { display: grid; grid-template-columns: 190px 1fr 44px; gap: 12px; align-items: center; font-size: 13px; }
 .slider input { width: 100%; accent-color: var(--accent); }
@@ -337,7 +336,7 @@ tr.l7-best td b { color: var(--gold, #c9a227); }
 .item.cal .st-chip.huge { border-color: var(--live); color: var(--fg); }
 .teamcell { display: inline-flex; align-items: center; gap: 10px; }
 .tbl tr.mine td { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.tbl select.focus { background: transparent; color: var(--fg); border: 1px solid var(--hair); border-radius: 8px; padding: 4px 8px; font: inherit; max-width: 260px; }
+.tbl st-menu.focus { max-width: 260px; }
 
 /* The app's own update, bottom right. */
 .updatebar { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: grid; gap: 6px; max-width: 340px; padding: 14px 16px; border-radius: 18px; background: var(--raised); box-shadow: var(--shadow-sheet); font-size: 13px; }

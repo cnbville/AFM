@@ -117,9 +117,9 @@ function trFmtLike(sample) {
 
 // ---------- the number picker (up to three) ----------
 function trPicker(act, menu, stats) {
-  const opts = (cur) => menu.map((g) => `<optgroup label="${esc(g.group)}">${g.items.map((n) => `<option value="${esc(n.key)}" ${n.key === cur ? "selected" : ""}>${esc(n.label)}</option>`).join("")}</optgroup>`).join("");
-  const chips = stats.map((s, i) => `<span class="tr-pick"><select class="ssel" data-act="${act}" data-i="${i}">${opts(s.key)}</select>${stats.length > 1 ? `<button class="tbtn" data-act="${act}x" data-i="${i}" title="Take this number off">×</button>` : ""}</span>`).join("");
-  const add = stats.length < 3 ? `<select class="ssel tr-add" data-act="${act}" data-i="${stats.length}"><option value="">Add a number</option>${opts(null)}</select>` : "";
+  const items = menu.map((g) => ({ group: g.group, items: g.items.map((n) => [n.key, n.label]) }));
+  const chips = stats.map((s, i) => `<span class="tr-pick">${stMenu(`data-act="${act}" data-i="${i}" aria-label="Number ${i + 1}"`, items, (k) => k === s.key)}${stats.length > 1 ? `<button class="tbtn" data-act="${act}x" data-i="${i}" title="Take this number off">×</button>` : ""}</span>`).join("");
+  const add = stats.length < 3 ? stMenu(`class="quiet" data-act="${act}" data-i="${stats.length}" aria-label="Add a number"`, [["", "Add a number"], ...items], "") : "";
   return `<div class="tbar tr-picks">${chips}${add}</div>`;
 }
 
@@ -144,7 +144,7 @@ GOTO.trends = () => [["Compare", "dcompare"], ["Stat finder", "statfind"], ["Tea
 async function trLeague(K) {
   const x = await api("trends", { tab: "league", level: dtLevel(K), division: K.division || undefined, state: K.state || undefined, stats: K.stats || undefined });
   K.stats = x.stats.map((s) => s.key);
-  const where = x.level === "college" ? `<select class="ssel" data-act="trsel" data-k="division">${x.divisions.map((d) => `<option ${d === x.division ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>` : x.level === "hs" ? `<select class="ssel" data-act="trsel" data-k="state">${Object.keys(STATE_NAMES).map((c) => `<option value="${c}" ${c === x.state ? "selected" : ""}>${esc(STATE_NAMES[c])}</option>`).join("")}</select>` : "";
+  const where = x.level === "college" ? stMenu('data-act="trsel" data-k="division" aria-label="Division"', x.divisions, (d) => d === x.division) : x.level === "hs" ? stMenu('data-act="trsel" data-k="state" aria-label="State"', Object.keys(STATE_NAMES).map((c) => [c, STATE_NAMES[c]]), (c) => c === x.state) : "";
   const bar = `<div class="tbar">${dtSeg("trlevel", DT_LEVELS, x.level)}${where}<span class="tspace"></span><span class="muted small">${x.rows.length} seasons · ${esc(x.scope)}</span></div>`;
   if (!x.rows.length) return `${bar}<div class="empty">No season counted at this level yet.</div>`;
   const ys = x.rows.map((r) => r.year);
@@ -215,7 +215,7 @@ async function trCurve(id, P) {
     const c = x.curve.find((q) => q.age === age);
     return `<b>Age ${age}</b>${s.map((q) => `<span>${q.year}${q.class ? ` · ${esc(q.class)}` : ""} <b>${esc(q.text[k] || "–")}</b>${q.pct[k] != null ? ` · ${q.pct[k]}th pct` : ""}</span>`).join("")}${c && c.text[k] ? `<span>Usual ${esc(c.text[k])}</span><small>${c.n} seasons</small>` : ""}`;
   });
-  const metricSel = `<select class="ssel" data-act="trmetric" data-pid="${id}">${x.metrics.map((q, i) => `<option value="${i}" ${i === k ? "selected" : ""}>${esc(q.label)}</option>`).join("")}</select>`;
+  const metricSel = stMenu(`data-act="trmetric" data-pid="${id}" aria-label="Number"`, x.metrics.map((q, i) => [i, q.label]), (i) => i === k);
   const chart = trChart({ xs: ages, series: [{ name: x.name, cls: "tr-s1", pts: mine }, { name: "Usual", cls: "tr-ref", pts: usual, dash: true, dots: false }], fmt, xfmt: (a) => `${a}`, tips, label: `${x.name}: ${m.label} by age against the usual curve`, w: 900, h: 250 });
   const legend = trLegend([{ name: x.name, cls: "tr-s1" }, { name: `Usual ${x.group} at each age`, cls: "tr-ref", h8: "TrCurve" }]);
   const heads = ["Season", "Age", "Class", "Team", x.volume, ...x.metrics.map((q) => q.label)];
@@ -270,13 +270,13 @@ async function cmpPlayers(K) {
   let atSel = "";
   if (x.line === "age") {
     const ages = [...new Set(P.flatMap((p) => p.seasons.map((s) => s.age)).filter((v) => v != null))].sort((a, b) => a - b);
-    atSel = `<select class="ssel" data-act="cmpat">${ages.map((v) => `<option value="${v}" ${v === (x.at ?? P[0].season?.age) ? "selected" : ""}>Age ${v}</option>`).join("")}</select>`;
+    atSel = stMenu('data-act="cmpat" aria-label="Age"', ages.map((v) => [v, `Age ${v}`]), (v) => v === (x.at ?? P[0].season?.age));
   } else if (x.line === "year") {
     const ys = [...new Set(P.flatMap((p) => p.seasons.map((s) => s.year)))].sort((a, b) => b - a);
-    atSel = `<select class="ssel" data-act="cmpat">${ys.map((v) => `<option value="${v}" ${v === (x.at ?? P[0].season?.year) ? "selected" : ""}>${v}</option>`).join("")}</select>`;
+    atSel = stMenu('data-act="cmpat" aria-label="Season"', ys, (v) => v === (x.at ?? P[0].season?.year));
   } else if (x.line === "class") {
     const n = Math.max(1, ...P.flatMap((p) => p.seasons.map((s) => s.class_n || 1)));
-    atSel = `<select class="ssel" data-act="cmpat">${Array.from({ length: n }, (_, i) => i + 1).map((v) => `<option value="${v}" ${v === (x.at ?? 1) ? "selected" : ""}>${esc(trYearWord(v, x.level))}</option>`).join("")}</select>`;
+    atSel = stMenu('data-act="cmpat" aria-label="Year"', Array.from({ length: n }, (_, i) => i + 1).map((v) => [v, trYearWord(v, x.level)]), (v) => v === (x.at ?? 1));
   }
   const tools = `<div class="tbar">${dtSeg("cmpline", CMP_LINES, x.line)}${atSel}<span class="tspace"></span><span class="muted small">${esc(x.group)} card${x.charted ? ", charted" : ", box score"}</span></div>`;
   const legend = trLegend(P.map((p, i) => ({ name: `${p.name}${p.label ? ` (${p.label})` : ""}`, cls: cmpColor(i) })));
@@ -312,7 +312,7 @@ async function cmpTeams(K) {
   const bar = `<div class="tbar">${chips}${add}</div>`;
   if (!x.teams.length) return `${bar}<div class="empty">Add two to four teams.</div>`;
   const years = [...new Set(x.teams.flatMap((t) => t.years || []))].sort((a, b) => b - a);
-  const ysel = years.length ? `<select class="ssel" data-act="cmptyear"><option value="">Each team's latest season</option>${years.map((y) => `<option value="${y}" ${y === K.tyear ? "selected" : ""}>${y}</option>`).join("")}</select>` : "";
+  const ysel = years.length ? stMenu('data-act="cmptyear" aria-label="Season"', [["", "Each team's latest season"], ...years], (y) => y === K.tyear) : "";
   const heads = `<tr><th class="l">Number</th>${x.teams.map((t, i) => `<th class="l"><i class="tr-sw ${cmpColor(i)}"></i> ${esc(t.team.name)}<small class="muted"> ${t.year || ""}${t.record ? ` · ${esc(t.record)}` : ""}${t.group ? ` · ${esc(t.group)}` : ""}</small></th>`).join("")}</tr>`;
   let unit = "";
   const body = x.rows.map((r) => {
@@ -339,20 +339,17 @@ screens.statfind = async (a) => {
   const q = sfQuery(K);
   const x = await api("stat_finder", q);
   const level = x.level;
-  const opt = (list, cur, all) => `${all ? `<option value="">${esc(all)}</option>` : ""}${list.map((v) => { const [k, t] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(k)}" ${String(cur ?? "") === String(k) ? "selected" : ""}>${esc(t)}</option>`; }).join("")}`;
-  const statOpts = (cur) => {
-    const groups = [...new Set(SF_STATS.map((s) => s.group))];
-    return groups.map((g) => `<optgroup label="${esc(g)}">${SF_STATS.filter((s) => s.group === g).map((s) => `<option value="${esc(s.key)}" ${s.key === cur ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</optgroup>`).join("");
-  };
+  const sel = (k, list, cur, all, attrs = "") => stMenu(`data-act="sfset" data-k="${k}" ${attrs}`, [...(all ? [["", all]] : []), ...list], cur ?? "");
+  const statItems = [...new Set(SF_STATS.map((s) => s.group))].map((g) => ({ group: g, items: SF_STATS.filter((s) => s.group === g).map((s) => [s.key, s.name]) }));
   const now = (S.status && S.status.season) || x.to;
   const first = x.since || now - 40;
   const years = [];
   for (let y = now; y >= first; y--) years.push(y);
-  const where = level === "college" ? `<select class="ssel" data-act="sfset" data-k="division">${opt([["all", "Every division"], ...x.divisions.map((d) => [d, d])], x.division)}</select>` : level === "hs" ? `<select class="ssel" data-act="sfset" data-k="state">${opt(Object.keys(STATE_NAMES).map((c) => [c, STATE_NAMES[c]]), x.state)}</select>` : "";
-  const cls = level !== "nfl" ? `<select class="ssel" data-act="sfset" data-k="class">${opt([["Fr", level === "hs" ? "Freshmen" : "Freshmen"], ["So", "Sophomores"], ["Jr", "Juniors"], ["Sr", "Seniors"], ...(level === "college" ? [["5", "Fifth years"]] : [])], K.class, "Every class")}</select>${level === "college" ? `<select class="ssel" data-act="sfset" data-k="rs">${opt([["yes", "Redshirted"], ["no", "Not redshirted"]], K.rs, "Redshirt or not")}</select>` : ""}` : "";
+  const where = level === "college" ? sel("division", [["all", "Every division"], ...x.divisions], x.division, null, 'aria-label="Division"') : level === "hs" ? sel("state", Object.keys(STATE_NAMES).map((c) => [c, STATE_NAMES[c]]), x.state, null, 'aria-label="State"') : "";
+  const cls = level !== "nfl" ? `${sel("class", [["Fr", "Freshmen"], ["So", "Sophomores"], ["Jr", "Juniors"], ["Sr", "Seniors"], ...(level === "college" ? [["5", "Fifth years"]] : [])], K.class, "Every class")}${level === "college" ? sel("rs", [["yes", "Redshirted"], ["no", "Not redshirted"]], K.rs, "Redshirt or not") : ""}` : "";
   const ages = Array.from({ length: 27 }, (_, i) => i + 14);
-  const filters = `<div class="tbar sf-bar">${dtSeg("sflevel", DT_LEVELS, level)}${where}<select class="ssel" data-act="sfset" data-k="from" title="From">${opt(years.slice().reverse(), x.from)}</select><span class="muted small">to</span><select class="ssel" data-act="sfset" data-k="to" title="To">${opt(years, x.to)}</select><select class="ssel" data-act="sfset" data-k="pos">${opt(SF_POS, K.pos, "Every position")}</select>${cls}<select class="ssel" data-act="sfset" data-k="age_min" title="Youngest age">${opt(ages, K.age_min, "Any age")}</select><select class="ssel" data-act="sfset" data-k="age_max" title="Oldest age">${opt(ages, K.age_max, "to any age")}</select></div>`;
-  const conds = K.conds.map((c, i) => `<span class="sf-cond"><select class="ssel" data-act="sfcond" data-i="${i}" data-k="stat">${statOpts(c.stat)}</select><select class="ssel" data-act="sfcond" data-i="${i}" data-k="op"><option value=">=" ${c.op !== "<=" ? "selected" : ""}>at least</option><option value="<=" ${c.op === "<=" ? "selected" : ""}>at most</option></select><input class="ssel sf-v" type="number" step="any" value="${esc(c.v ?? "")}" data-act="sfcondv" data-i="${i}"><button class="tbtn" data-act="sfdel" data-i="${i}" title="Take this condition off">×</button></span>`).join("");
+  const filters = `<div class="tbar sf-bar">${dtSeg("sflevel", DT_LEVELS, level)}${where}${sel("from", years.slice().reverse(), x.from, null, 'title="From" aria-label="From"')}<span class="muted small">to</span>${sel("to", years, x.to, null, 'title="To" aria-label="To"')}${sel("pos", SF_POS, K.pos, "Every position", 'aria-label="Position"')}${cls}${sel("age_min", ages, K.age_min, "Any age", 'title="Youngest age" aria-label="Youngest age"')}${sel("age_max", ages, K.age_max, "to any age", 'title="Oldest age" aria-label="Oldest age"')}</div>`;
+  const conds = K.conds.map((c, i) => `<span class="sf-cond">${stMenu(`data-act="sfcond" data-i="${i}" data-k="stat" aria-label="Number"`, statItems, (k) => k === c.stat)}${stMenu(`data-act="sfcond" data-i="${i}" data-k="op" aria-label="How"`, [[">=", "at least"], ["<=", "at most"]], c.op === "<=" ? "<=" : ">=")}<input class="ssel sf-v" type="number" step="any" value="${esc(c.v ?? "")}" data-act="sfcondv" data-i="${i}"><button class="tbtn" data-act="sfdel" data-i="${i}" title="Take this condition off">×</button></span>`).join("");
   const streak = K.find === "streaks" ? `<label class="small muted">Games in a row, at least <input class="ssel sf-n" type="number" min="2" value="${esc(K.min_len || 3)}" data-act="sfminlen"></label>` : "";
   const condBar = `<div class="tbar sf-conds">${conds}${K.conds.length < 8 ? '<button class="tbtn" data-act="sfadd">+ Condition</button>' : ""}${streak}<span class="tspace"></span><button class="st-btn" data-act="sfrun">Search</button><button class="tbtn" data-act="sfsave">Save search</button></div>`;
   const saved = sfSavedPanel();

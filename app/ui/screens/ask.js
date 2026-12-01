@@ -273,7 +273,7 @@ function aiSourceRowHtml(f, src) {
   b.html = () => aiSourceRowHtml(f, src);
   const list = src.list || [];
   const topics = src.topics || [];
-  const sel = (name, items, cur, k, label) => `<select class="ai-pick" aria-label="${label}" data-ai-srcpick="${name}" data-ai="${esc(key)}">${items.map((it) => `<option value="${it[k]}"${String(it[k]) === String(cur ?? items[0][k]) ? " selected" : ""}>${esc(it.label)}</option>`).join("")}</select>`;
+  const sel = (name, items, cur, k, label) => stMenu(`class="ai-pick" aria-label="${label}" data-ai-srcpick="${name}" data-ai="${esc(key)}"`, items.map((it) => [it[k], it.label]), cur ?? items[0][k]);
   const ans = b.answer ? aiTextHtml(b.answer.text, b.answer.by, b.answer.small) : "";
   return `<div class="ai-box ai-srcrow" data-ai="${esc(key)}" data-aikind="source"><div class="ai-h"><span class="ai-lb">Ask a source</span></div>
     <div class="ai-srow">${list.length ? sel("source", list, b.source, "source", "Who you ask") : ""}${topics.length ? sel("topic", topics, b.topic, "topic", "What about") : ""}<button type="button" class="ai-btn ${b.answer ? "" : "pri"}" data-act="aisrc" data-ai="${esc(key)}">${b.answer ? "Ask again" : "Ask"}</button></div>

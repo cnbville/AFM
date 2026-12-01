@@ -74,8 +74,11 @@ td.ev-dim, span.ev-dim { margin: 0; }
 .ev-card > .ev-seg { margin: 6px 0 8px; }
 .ev-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 .ev-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
-.ev-form select, .ev-form input[type="number"], .ev-topics input { height: 30px; border-radius: 9px; border: 1px solid var(--hair); background: var(--sl-soft); color: var(--fg); font: inherit; font-size: 12.5px; padding: 0 8px; }
+.ev-form input[type="number"], .ev-topics input { height: 30px; border-radius: 9px; border: 1px solid var(--hair); background: var(--sl-soft); color: var(--fg); font: inherit; font-size: 12.5px; padding: 0 8px; }
 .ev-form input[type="number"] { width: 90px; }
+/* The menus (st-menu, showtime.css) as the boxes beside them. */
+.ev-form st-menu { height: 30px; padding: 0 8px; border-radius: 9px; background: var(--sl-soft); box-shadow: inset 0 0 0 1px var(--hair); font-size: 12.5px; }
+.ev-form st-menu:not([disabled]):hover, .ev-form st-menu[aria-expanded="true"] { background: var(--sl-hover); }
 .ev-check { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--sl-text2); }
 
 /* ---------- a staff range: a soft band on the 40-99 scale ---------- */

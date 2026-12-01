@@ -160,8 +160,8 @@ function evMeetings(x) {
 function evMinimums(x) {
   const rows = x.minimums.map((m) => `<tr><td>${esc(m.pos)}</td><td>${esc(m.words)}</td><td class="num">${m.value}</td><td>${m.drop ? "Off the board" : "Flagged"}</td><td>${evLk("evminoff", { pos: m.pos, measure: m.measure }, "Remove")}</td></tr>`).join("");
   const form = `<div class="ev-form">
-    <select data-ev="pos" aria-label="Position">${x.positions.map((p) => `<option>${esc(p)}</option>`).join("")}</select>
-    <select data-ev="measure" aria-label="Measure">${x.measures.map((m) => `<option value="${m.key}">${esc(m.words)}</option>`).join("")}</select>
+    ${stMenu('data-ev="pos" aria-label="Position"', x.positions)}
+    ${stMenu('data-ev="measure" aria-label="Measure"', x.measures.map((m) => [m.key, m.words]))}
     <input data-ev="value" type="number" step="0.01" placeholder="Line" aria-label="Line">
     <label class="ev-check"><input data-ev="drop" type="checkbox"> Take him off the board</label>
     ${evLk("evmin", {}, "Set", "pri")}</div>`;
@@ -261,15 +261,15 @@ async function evFileTab(id) {
   let f;
   try { f = await api("eval_file", { id }); } catch (e) { return evEmpty(e.message || String(e)); }
   const tape = f.tape.length ? `<ul class="ev-list">${f.tape.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : evEmpty("Nothing out of the ordinary on his tape, or no tape yet.");
-  const send = f.send.length ? `<select data-ev="send" aria-label="Who goes"><option value="">You go</option>${f.send.map((s) => `<option value="${s.code}">${esc(s.name)} · ${esc(s.job)}</option>`).join("")}</select>` : "";
+  const send = f.send.length ? stMenu('data-ev="send" aria-label="Who goes"', [["", "You go"], ...f.send.map((s) => [s.code, `${s.name} · ${s.job}`])]) : "";
   const trips = f.trips.length ? `<div class="ev-trips">${f.trips.map((t) => `<div class="ev-trip ${t.date ? "" : "off"}"><b>${esc(t.words)}</b>${t.date ? `<small>${esc(t.date)}</small>${evLk("evtrip", { id: f.id, kind: t.kind }, "Go", "pri")}` : `<small>${esc(t.why)}</small>`}</div>`).join("")}</div>${send && f.trips.some((t) => t.date) ? `<div class="ev-form">${send}</div>` : ""}` : evEmpty("No trips for your seat.");
   const planned = f.planned.length ? `<table class="tbl ev-tbl"><tbody>${f.planned.map((t) => `<tr><td class="ev-date">${esc(t.date)}</td><td>${esc(t.kind)}</td><td>${t.sent ? `Sent ${esc(t.sent)}` : "You"}</td><td>${t.done ? (t.seen ? '<span class="ev-amber">Seen</span>' : "Done") : '<span class="ev-gold">Planned</span>'}</td></tr>`).join("")}</tbody></table>` : "";
   const rooms = f.rooms.map((r) => `<div class="ev-room" data-room="${esc(r.room)}"><div class="ev-ph"><b>${esc(r.room)}</b><small>${r.minutes} minutes</small></div>
     <div class="ev-topics">${f.topics.map((t) => `<label><span>${esc(t.words)}</span><input type="number" min="0" max="${r.minutes}" step="1" value="0" data-topic="${t.key}"></label>`).join("")}</div>
     ${evLk("evtalkroom", { id: f.id, room: r.room }, "Sit down with him", "pri")} ${evLk("evinterview", { id: f.id, room: r.room }, "Spend the minutes as set")}</div>`).join("");
   const done = f.interviews.map((iv) => `<div class="ev-iv"><div class="ev-ph"><b>${esc(iv.room)}</b><small>${esc(iv.date)} · ${iv.minutes} minutes</small></div>${iv.answers.map((a) => `<p><span class="st-label">${esc(a.topic)}</span> ${esc(a.line)}</p>`).join("")}${iv.quiz ? `<p class="ev-note">${esc(iv.quiz)}</p>` : ""}</div>`).join("");
-  const word = f.word ? evCard("Your word to NFL clubs", `<div class="ev-form"><select data-ev="club" aria-label="Club">${f.word.clubs.map((c) => `<option value="${c.club}" ${c.given != null ? "disabled" : ""}>${esc(c.name)} · ${esc(c.words)}${c.given != null ? " (told)" : ""}</option>`).join("")}</select>
-    <select data-ev="strength" aria-label="What you tell them">${f.word.strengths.map((s, k) => `<option value="${k}">${esc(s)}</option>`).join("")}</select>${evLk("evword", { id: f.id }, "Tell them", "pri")}</div><p class="ev-dim">Settled after his draft: a sure thing holds if he goes in two rounds.</p>`) : "";
+  const word = f.word ? evCard("Your word to NFL clubs", `<div class="ev-form">${stMenu('data-ev="club" aria-label="Club"', f.word.clubs.map((c) => [c.club, `${c.name} · ${c.words}${c.given != null ? " (told)" : ""}`, { off: c.given != null }]))}
+    ${stMenu('data-ev="strength" aria-label="What you tell them"', f.word.strengths.map((s, k) => [k, s]))}${evLk("evword", { id: f.id }, "Tell them", "pri")}</div><p class="ev-dim">Settled after his draft: a sure thing holds if he goes in two rounds.</p>`) : "";
   const svc = f.service ? `<p><span class="st-label">${esc(f.service.name)}</span> <b class="ev-grade">${f.service.grade.toFixed(1)}</b></p>` : "";
   return `<div class="sl ev ev-file">
     ${f.under ? `<p class="ev-amber ev-flag">${esc(f.under)}</p>` : ""}

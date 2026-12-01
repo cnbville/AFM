@@ -374,8 +374,9 @@
 .dp-dc > span { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dp-dc > span.out { color: var(--dp-bad); }
 .dp-dc .rg { flex: none; }
-.dp-dc select { max-width: 100%; min-width: 0; flex: 1 1 auto; background: transparent; color: var(--dp-text2); border: 0; font: inherit; font-size: 12px; padding: 0; cursor: pointer; }
-.dp-dc select option { background: var(--dp-panel); color: var(--dp-text); }
+/* In a depth chart cell the menu (st-menu, showtime.css) reads as the name it shows. */
+.dp-dc st-menu { flex: 1 1 auto; min-width: 0; max-width: 100%; height: 24px; padding: 0 2px 0 0; background: transparent; box-shadow: none; color: var(--dp-text2); font-size: 12px; }
+.dp-dc st-menu:not([disabled]):hover, .dp-dc st-menu[aria-expanded="true"] { background: transparent; color: var(--dp-text); }
 .dp-rg { display: grid; grid-template-columns: 168px repeat(12, minmax(0, 1fr)) 60px; column-gap: 4px; align-items: center; min-height: 30px; }
 .dp-rg.th { min-height: 22px; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; color: var(--dp-faint); }
 .dp-rg.th > span { text-align: center; }
@@ -394,7 +395,7 @@
 .dp-key i.whole { background: var(--dp-bar); }
 .dp-key i.staff { background: var(--dp-bar-lo); }
 .dp-key i.rush { background: var(--dp-gold-bar); }
-.dp-rot select { background: var(--dp-chip); color: var(--dp-text2); border: 0; border-radius: 6px; font: inherit; font-size: 11px; padding: 2px 4px; cursor: pointer; }
+.dp-rot st-menu { height: 20px; padding: 0 4px 0 6px; border-radius: 6px; background: var(--dp-chip); box-shadow: none; color: var(--dp-text2); font-size: 11px; }
 
 /* ---------- The week's plan (25) ---------- */
 .dp-prow { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 12px; align-items: start; padding: 9px 0; box-shadow: inset 0 -1px 0 var(--dp-row); }
@@ -405,8 +406,8 @@
 .dp-prow small { font-size: 11.5px; color: var(--dp-dim); }
 .dp-prow b.us { font-size: 13px; font-weight: 700; }
 .dp-prow .ctl { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.dp-prow select, .dp-wsel { background: var(--dp-chip); color: var(--dp-text2); border: 0; border-radius: 7px; font: inherit; font-size: 11.5px; padding: 3px 6px; cursor: pointer; max-width: 100%; }
-.dp-prow select option, .dp-wsel option { background: var(--dp-panel); color: var(--dp-text); }
+st-menu.dp-wsel { height: 24px; padding: 0 6px 0 8px; border-radius: 7px; background: var(--dp-chip); box-shadow: none; color: var(--dp-text2); font-size: 11.5px; }
+.dp-rot st-menu:not([disabled]):hover, .dp-rot st-menu[aria-expanded="true"], st-menu.dp-wsel:not([disabled]):hover, st-menu.dp-wsel[aria-expanded="true"] { background: var(--dp-seg-on); }
 .dp-lrow { display: grid; grid-template-columns: minmax(0, 1fr) 70px; column-gap: 10px; align-items: center; padding: 7px 0; box-shadow: inset 0 -1px 0 var(--dp-row); }
 .dp-lrow > span:first-child { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .dp-lrow b { font-size: 13px; font-weight: 700; }
@@ -519,5 +520,5 @@
 .dp .gd-form { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .dp .gd-form > .seg { display: flex; flex-wrap: wrap; justify-self: stretch; margin-bottom: 8px; }
 .dp .gd-form > .seg button { flex: 1 1 auto; white-space: nowrap; }
-.dp .gd-form > select { justify-self: start; margin-bottom: 8px; }
+.dp .gd-form > st-menu { justify-self: start; margin-bottom: 8px; }
 .dp-rulesnote .dp-chipbtn { font-size: 11.5px; }

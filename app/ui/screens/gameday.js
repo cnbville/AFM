@@ -207,8 +207,7 @@
   }
 
   function pickSelect(name, cur, options, staffWords) {
-    const opt = (v, t) => `<option value="${v}" ${String(cur) === String(v) ? "selected" : ""}>${esc(t)}</option>`;
-    return `<select class="gd-select" data-act="gd-plan" data-k="${name}">${opt("staff", staffWords)}${opt("none", "Nobody: play it straight")}${options.map((o) => opt(o.id, `${o.name} (${o.pos})${o.seen ? ` · on tape ${o.seen} snap${o.seen === 1 ? "" : "s"}` : ""}`)).join("")}</select>`;
+    return stMenu(`data-act="gd-plan" data-k="${name}"`, [["staff", staffWords], ["none", "Nobody: play it straight"], ...options.map((o) => [o.id, `${o.name} (${o.pos})${o.seen ? ` · on tape ${o.seen} snap${o.seen === 1 ? "" : "s"}` : ""}`])], cur);
   }
   function triSeg(name, cur, words) {
     const v = cur == null ? "staff" : cur ? "yes" : "no";
@@ -308,7 +307,7 @@
   });
   document.addEventListener("change", (ev) => {
     const d = ev.target.dataset;
-    if (d.act === "gd-plan" && ev.target.tagName === "SELECT") {
+    if (d.act === "gd-plan" && ev.target.tagName === "ST-MENU") {
       const v = ev.target.value;
       gdDo("gameday_plan", { [d.k]: v === "staff" || v === "none" ? v : Number(v) });
     }
@@ -470,14 +469,14 @@
     let head = "", body = "", foot = "";
     const sideline = () => {
       const them = st.their_players || [];
-      const opts = (pos) => them.filter((x) => pos.includes(x.pos)).map((x) => `<option value="${x.id}">${esc(x.name)} (${esc(x.pos)})${x.today ? ` · ${x.today} today` : ""}</option>`).join("");
+      const opts = (pos) => them.filter((x) => pos.includes(x.pos)).map((x) => [x.id, `${x.name} (${x.pos})${x.today ? ` · ${x.today} today` : ""}`]);
       const ours = v.poss === mine;
       return `<details class="lv-side"><summary>Sideline <small>timeouts ${v.timeouts[mine]} · tempo ${esc(v.tempo)} · a word to a coordinator</small></summary><div class="lv-side-body">
         <div class="lv-row"><button class="st-btn small glass" data-act="lv-timeout" ${v.timeouts[mine] ? "" : "disabled"}><kbd>T</kbd> Timeout</button>
         ${ours ? `<div class="seg">${[["normal", "Normal"], ["hurry", "No-huddle"], ["milk", "Milk the clock"]].map(([k, t]) => `<button data-act="lv-tempo" data-v="${k}" aria-pressed="${v.tempo === k}">${t}</button>`).join("")}</div>` : ""}</div>
         <div class="gd-form small">
-          <label>Throw at</label><select data-act="lv-word" data-k="target_cb"><option value="">Your coordinator's choice</option><option value="none">Nobody in particular</option>${opts(["CB"])}</select>
-          <label>Bracket</label><select data-act="lv-word" data-k="bracket"><option value="">Your coordinator's choice</option><option value="none">Nobody</option>${opts(["WR", "TE"])}</select>
+          <label>Throw at</label>${stMenu('data-act="lv-word" data-k="target_cb"', [["", "Your coordinator's choice"], ["none", "Nobody in particular"], ...opts(["CB"])])}
+          <label>Bracket</label>${stMenu('data-act="lv-word" data-k="bracket"', [["", "Your coordinator's choice"], ["none", "Nobody"], ...opts(["WR", "TE"])])}
           <label>Their QB</label><div class="seg"><button data-act="lv-wordb" data-k="spy" data-v="1">Spy him</button><button data-act="lv-wordb" data-k="spy" data-v="0">No spy</button></div>
           <label>Kicking</label><div class="seg"><button data-act="lv-wordb" data-k="kick_away" data-v="1">Away from the returner</button><button data-act="lv-wordb" data-k="kick_away" data-v="0">Kick deep</button></div>
           <label>Their rush</label><div class="seg"><button data-act="lv-wordb" data-k="draws" data-v="1">Draws and screens</button><button data-act="lv-wordb" data-k="draws" data-v="0">As usual</button></div>
@@ -562,22 +561,22 @@
     const sh = st.sheet;
     const p = st.pending;
     const s = LV.sheet;
-    const sel = (k, list, label) => `<label>${label}</label><select data-act="lv-sheetv" data-k="${k}">${list.map((x) => { const v = typeof x === "string" ? x : x.name; return `<option value="${esc(v)}" ${s[k] === v ? "selected" : ""}>${esc(upper(v))}</option>`; }).join("")}</select>`;
+    const sel = (k, list, label) => `<label>${label}</label>${stMenu(`data-act="lv-sheetv" data-k="${k}"`, list.map((x) => { const v = typeof x === "string" ? x : x.name; return [v, upper(v)]; }), (v) => s[k] === v)}`;
     if (p.ask === "defense") {
       return `<div class="overlay lv-sheet-o"><div class="box lv-sheet"><b>Your defensive call</b>
         <div class="gd-form small">${sel("personnel", sh.def_personnel, "Package")}${sel("coverage", sh.coverages, "Coverage")}${sel("pressure", sh.pressures, "Pressure")}${sel("front", sh.fronts, "Front")}${sel("stunt", sh.stunts, "Stunt")}
-        <label>Disguise</label><select data-act="lv-sheetv" data-k="disguise"><option value="">Show it</option><option value="1" ${s.disguise ? "selected" : ""}>Disguise it</option></select>
-        <label>QB spy</label><select data-act="lv-sheetv" data-k="spy"><option value="">No</option><option value="1" ${s.spy ? "selected" : ""}>Yes</option></select></div>
+        <label>Disguise</label>${stMenu('data-act="lv-sheetv" data-k="disguise"', [["", "Show it"], ["1", "Disguise it"]], s.disguise ? "1" : "")}
+        <label>QB spy</label>${stMenu('data-act="lv-sheetv" data-k="spy"', [["", "No"], ["1", "Yes"]], s.spy ? "1" : "")}</div>
         <div class="ask-actions"><button class="st-btn glass" data-act="lv-sheet-x">Cancel</button><button class="st-btn primary" data-act="lv-sheet-go">Call it</button></div></div></div>`;
     }
     const plays = s.kind === "run" ? sh.runs : s.kind === "rpo" ? sh.rpos : sh.passes;
     return `<div class="overlay lv-sheet-o"><div class="box lv-sheet"><b>Your call from the full sheet</b><small class="sub">A play off the week's sheet is less practiced: a few more busts.</small>
       <div class="gd-form small">${sel("personnel", sh.personnel, "Personnel")}${sel("backfield", sh.backfield, "Backfield")}${sel("set", sh.set, "Set")}${sel("motion", sh.motion, "Motion")}
-      <label>Strength</label><select data-act="lv-sheetv" data-k="strength"><option value="left" ${s.strength === "left" ? "selected" : ""}>Left</option><option value="right" ${s.strength === "right" ? "selected" : ""}>Right</option></select>
-      <label>Kind</label><select data-act="lv-sheetv" data-k="kind">${[["pass", "Pass"], ["run", "Run"], ["rpo", "RPO"]].map(([k, t]) => `<option value="${k}" ${s.kind === k ? "selected" : ""}>${t}</option>`).join("")}</select>
+      <label>Strength</label>${stMenu('data-act="lv-sheetv" data-k="strength"', [["left", "Left"], ["right", "Right"]], s.strength)}
+      <label>Kind</label>${stMenu('data-act="lv-sheetv" data-k="kind"', [["pass", "Pass"], ["run", "Run"], ["rpo", "RPO"]], s.kind)}
       ${sel("play", plays, "Play")}
       ${s.kind === "rpo" ? sel("run", sh.runs, "The run") : ""}
-      ${s.kind !== "pass" ? `<label>Direction</label><select data-act="lv-sheetv" data-k="dir"><option value="left" ${s.dir === "left" ? "selected" : ""}>Left</option><option value="right" ${s.dir === "right" ? "selected" : ""}>Right</option></select>` : ""}</div>
+      ${s.kind !== "pass" ? `<label>Direction</label>${stMenu('data-act="lv-sheetv" data-k="dir"', [["left", "Left"], ["right", "Right"]], s.dir)}` : ""}</div>
       <div class="ask-actions"><button class="st-btn glass" data-act="lv-sheet-x">Cancel</button><button class="st-btn primary" data-act="lv-sheet-go">Call it</button></div></div></div>`;
   }
 
@@ -594,7 +593,7 @@
     const p = st.pending;
     const watching = LV.watch ? `<div class="lv-watching"><span class="st-pill live">Watching</span> Your staff calls it at ${LV.watch.pace === "every" ? "every-snap" : "key-play"} pace. <a class="link" data-act="lv-pace">${LV.watch.pace === "every" ? "Key plays only" : "Every snap"}</a> · <button class="st-btn small primary" data-act="lv-stepin">Step in <kbd>Esc</kbd></button></div>` : "";
     const stop = st.settings.stop;
-    const opts = `<select class="gd-select small" data-act="lv-set">${[["situations", "Your situations stop"], ["every", "Every snap stops"], ["off", "No snap stops"]].map(([k, t]) => `<option value="${k}" ${stop === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const opts = stMenu('class="small" data-act="lv-set" aria-label="Which snaps stop for you"', [["situations", "Your situations stop"], ["every", "Every snap stops"], ["off", "No snap stops"]], stop);
     return `<div class="st-room lv-room"><i></i><i></i><i></i>${scoreboard(st)}${fieldStrip(st)}</div>
       <div class="pad lv-pad">
         <div class="lv-bar"><span class="st-label">${esc(st.date)} · ${esc(st.weather.text)}</span><span class="lv-bar-r">${opts}
@@ -838,7 +837,7 @@
     "keydown",
     (ev) => {
       if (S.route.screen !== "live" || !LV.state) return;
-      const typing = ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]");
+      const typing = ev.target.closest && ev.target.closest("input, textarea, st-menu, [contenteditable]");
       if (typing || ev.metaKey || ev.ctrlKey || ev.altKey || document.querySelector(".overlay:not(.lv-sheet-o)")) return;
       const st = LV.state;
       const p = st.pending;

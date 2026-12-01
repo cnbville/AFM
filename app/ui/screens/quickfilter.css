@@ -29,9 +29,11 @@
 .qf-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; min-width: 0; }
 .qf-posline { padding-top: 8px; border-top: 1px solid var(--qf-line); gap: 6px; }
 
-.qf input, .qf select { font: inherit; font-size: 13px; color: var(--fg); background: var(--qf-field); border: 1px solid var(--qf-line); border-radius: 10px; height: 32px; padding: 0 10px; outline: none; }
-.qf input:focus, .qf select:focus { border-color: var(--qf-gold-ring); box-shadow: 0 0 0 3px var(--qf-gold-bg); }
-.qf select option, .qf select optgroup { background: var(--raised); color: var(--fg); }
+.qf input { font: inherit; font-size: 13px; color: var(--fg); background: var(--qf-field); border: 1px solid var(--qf-line); border-radius: 10px; height: 32px; padding: 0 10px; outline: none; }
+.qf input:focus { border-color: var(--qf-gold-ring); box-shadow: 0 0 0 3px var(--qf-gold-bg); }
+/* The menus (st-menu, showtime.css) as the boxes beside them. */
+.qf st-menu { height: 32px; padding: 0 9px 0 10px; border-radius: 10px; background: var(--qf-field); box-shadow: inset 0 0 0 1px var(--qf-line); }
+.qf st-menu:focus, .qf st-menu[aria-expanded="true"] { outline: none; box-shadow: inset 0 0 0 1px var(--qf-gold-ring), 0 0 0 3px var(--qf-gold-bg); }
 .qf input[aria-invalid="true"] { border-color: var(--qf-bad); }
 
 .qf-find { position: relative; display: inline-flex; align-items: center; flex: 0 1 280px; min-width: 180px; }
@@ -41,10 +43,10 @@
 
 .qf-rules { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .qf-rule { display: inline-flex; align-items: center; gap: 4px; }
-.qf-rule select[data-qf="k"] { max-width: 210px; }
-.qf-rule select[data-qf="op"] { width: 52px; padding: 0 6px; text-align: center; font-weight: 700; }
+.qf-rule st-menu[data-qf="k"] { max-width: 210px; }
+.qf-rule st-menu[data-qf="op"] { width: 52px; padding: 0 5px 0 7px; font-weight: 700; }
 .qf-rule input { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
-.qf-rule.on select[data-qf="k"] { color: var(--qf-gold); border-color: var(--qf-gold-ring); background: var(--qf-gold-bg); font-weight: 700; }
+.qf-rule.on st-menu[data-qf="k"] { color: var(--qf-gold); background: var(--qf-gold-bg); box-shadow: inset 0 0 0 1px var(--qf-gold-ring); font-weight: 700; }
 .qf-and { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--fg3); margin: 0 2px 0 4px; }
 .qf-x { border: 0; background: none; color: var(--fg3); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 4px; }
 .qf-x:hover { color: var(--fg); }
@@ -72,5 +74,5 @@
 
 @media (max-width: 760px) {
   .qf-find { flex-basis: 100%; }
-  .qf-rule select[data-qf="k"] { max-width: 160px; }
+  .qf-rule st-menu[data-qf="k"] { max-width: 160px; }
 }

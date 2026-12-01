@@ -59,7 +59,7 @@ const fcDot = (tone) => `<span class="dot ${tone || ""}"></span>`;
 // The years a deal is guaranteed (the new NIL scheme, item 12): one to four
 // money years. It saves on change; a recruit or transfer weighs the
 // guarantee by his makeup, and leaving owes half of what is left.
-const fcTerm = (id, years, what) => `<label class="fc-moneyin" title="${esc(what)}"><span class="fc-pot">Years</span><select data-fcterm="${id}">${[1, 2, 3, 4].map((n) => `<option value="${n}"${(years || 1) === n ? " selected" : ""}>${n === 1 ? "1 year" : n + " years"}</option>`).join("")}</select></label>`;
+const fcTerm = (id, years, what) => `<label class="fc-moneyin" title="${esc(what)}"><span class="fc-pot">Years</span>${stMenu(`data-fcterm="${id}"`, [1, 2, 3, 4].map((n) => [n, n === 1 ? "1 year" : n + " years"]), years || 1)}</label>`;
 const fcSum = (list, k) => list.reduce((a, r) => a + (r[k] || 0), 0);
 const fcIn = (n) => (n == null ? "" : n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`);
 const fcPlural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
@@ -442,7 +442,7 @@ function fcVisitPlanner(f) {
     .map((o) => {
       if (o.set) return `<div class="fc-vopt"><b>${esc(o.name)}</b><span class="fc-vset"><span class="fc-vdone">${fcDot("good")}Set for ${esc(o.set.date)}</span><button class="st-btn small glass" data-fc="vcancel" data-id="${f.id}" data-kind="${o.key}">Call off</button></span></div>`;
       if (!o.days.length) return `<div class="fc-vopt"><b>${esc(o.name)}</b><small class="sub">${esc(o.why || "Not possible this year.")}</small></div>`;
-      return `<div class="fc-vopt"><b>${esc(o.name)}</b><span class="fc-vset"><select data-fcsel="v-${f.id}-${o.key}">${o.days.map((d) => `<option value="${d.d}">${esc(d.date)}${d.word ? " · " + esc(d.word.replace(/ period$/, "").replace(/^home game against /, "vs ")) : ""}</option>`).join("")}</select><button class="st-btn small glass" data-fc="visit" data-id="${f.id}" data-kind="${o.key}">Invite</button></span></div>`;
+      return `<div class="fc-vopt"><b>${esc(o.name)}</b><span class="fc-vset">${stMenu(`data-fcsel="v-${f.id}-${o.key}" aria-label="When"`, o.days.map((d) => [d.d, d.date + (d.word ? " · " + d.word.replace(/ period$/, "").replace(/^home game against /, "vs ") : "")]))}<button class="st-btn small glass" data-fc="visit" data-id="${f.id}" data-kind="${o.key}">Invite</button></span></div>`;
     })
     .join("");
   return `<div class="fc-block"><div class="fc-h"><span class="st-label">Plan a visit</span><small class="sub">on the NCAA's calendar</small></div>${staffLine}<div class="fc-vopts">${rows}</div></div>`;
@@ -574,7 +574,7 @@ function fcPortalVisits(f) {
     .map((o) => {
       if (o.set) return `<div class="fc-vopt"><b>${esc(o.name)}</b><span class="fc-vset"><span class="fc-vdone">${fcDot("good")}Set for ${esc(o.set.date)}</span><button class="st-btn small glass" data-fc="pvcancel" data-id="${f.id}" data-kind="${o.key}">Call off</button></span></div>`;
       if (!o.days.length) return `<div class="fc-vopt"><b>${esc(o.name)}</b><small class="sub">${esc(o.why || "Not while he shops.")}</small></div>`;
-      return `<div class="fc-vopt"><b>${esc(o.name)}</b><span class="fc-vset"><select data-fcsel="pv-${f.id}-${o.key}">${o.days.map((d) => `<option value="${d.d}">${esc(d.date)}${d.word ? " · " + esc(d.word.replace(/ period$/, "")) : ""}</option>`).join("")}</select><button class="st-btn small glass" data-fc="pvisit" data-id="${f.id}" data-kind="${o.key}">Invite</button></span></div>`;
+      return `<div class="fc-vopt"><b>${esc(o.name)}</b><span class="fc-vset">${stMenu(`data-fcsel="pv-${f.id}-${o.key}" aria-label="When"`, o.days.map((d) => [d.d, d.date + (d.word ? " · " + d.word.replace(/ period$/, "") : "")]))}<button class="st-btn small glass" data-fc="pvisit" data-id="${f.id}" data-kind="${o.key}">Invite</button></span></div>`;
     })
     .join("");
   return `<div class="fc-block"><div class="fc-h"><span class="st-label">Plan a visit</span><small class="sub">24 to 48 hours, before he decides</small></div><div class="fc-vopts">${rows}</div></div>`;
@@ -651,15 +651,15 @@ async function fcInvite(x) {
   const open = o.options.filter((v) => !v.set && v.days.length);
   if (!open.some((v) => v.key === k.kind)) k.kind = open.length ? open[0].key : null;
   const kind = open.find((v) => v.key === k.kind);
-  const who = `<select class="fc-select" data-fcinv="id" aria-label="Who">${x.targets.map((t) => `<option value="${t.id}" ${t.id === k.id ? "selected" : ""}>${t.rank}. ${esc(t.name)} · ${esc(t.pos)}${t.stars ? " · " + "★".repeat(t.stars) : ""}${t.offered ? " · offered" : ""}</option>`).join("")}</select>`;
-  const kinds = `<select class="fc-select" data-fcinv="kind" aria-label="Kind of visit">${o.options.map((v) => {
+  const who = stMenu('data-fcinv="id" aria-label="Who"', x.targets.map((t) => [t.id, `${t.rank}. ${t.name} · ${t.pos}${t.stars ? " · " + "★".repeat(t.stars) : ""}${t.offered ? " · offered" : ""}`]), (v) => v === k.id);
+  const kinds = stMenu('data-fcinv="kind" aria-label="Kind of visit"', o.options.map((v) => {
     const ok = !v.set && v.days.length;
     const left = v.key === "official" && o.official_cap ? ` (${Math.max(0, o.official_cap - o.officials_used)} of ${o.official_cap} left)` : "";
-    return `<option value="${v.key}" ${v.key === k.kind ? "selected" : ""} ${ok ? "" : "disabled"}>${esc(v.name + left)}${v.set ? ` · set for ${esc(v.set.date)}` : ok ? "" : ` · ${esc(v.why || "not now")}`}</option>`;
-  }).join("")}</select>`;
+    return [v.key, v.name + left + (v.set ? ` · set for ${v.set.date}` : ok ? "" : ` · ${v.why || "not now"}`), { off: !ok }];
+  }), (v) => v === k.kind);
   const when = kind
-    ? `<select class="fc-select" data-fcsel="v-${k.id}-${kind.key}" aria-label="When">${kind.days.map((d) => `<option value="${d.d}">${esc(d.date)}${d.word ? " · " + esc(d.word.replace(/ period$/, "").replace(/^home game against /, "vs ")) : ""}</option>`).join("")}</select>`
-    : '<select class="fc-select" disabled aria-label="When"><option>No open date</option></select>';
+    ? stMenu(`data-fcsel="v-${k.id}-${kind.key}" aria-label="When"`, kind.days.map((d) => [d.d, d.date + (d.word ? " · " + d.word.replace(/ period$/, "").replace(/^home game against /, "vs ") : "")]))
+    : stMenu('disabled aria-label="When"', ["No open date"]);
   return `<div class="panel"><h2>Invite a recruit <small>only his open dates inside the NCAA calendar, each with your home game or the period</small></h2>
     <div class="fc-inv"><label><span class="st-label">Who</span>${who}</label><label><span class="st-label">Kind</span>${kinds}</label><label><span class="st-label">When</span>${when}</label>${kind ? `<button class="st-btn small primary" data-fc="visit" data-id="${k.id}" data-kind="${kind.key}">Invite</button>` : ""}</div></div>`;
 }
@@ -784,7 +784,7 @@ screens.portal_desk = async () => {
       { k: "offered", t: "Your offer", l: true, div: true, v: (r) => (r.offered ? 1 : 0), f: (r) => (r.committed ? '<span class="st-pill good">Told you yes</span>' : r.offered ? `<span class="fc-rowacts"><span class="st-pill good">Offered</span>${nilIn(r)}<button class="st-btn small primary" data-fc="poffer" data-id="${r.id}" data-fcsave hidden>Change</button><button class="st-btn small glass" data-fc="ppull" data-id="${r.id}">Pull</button></span>` : `<span class="fc-rowacts">${nilIn(r)}<button class="st-btn small primary" data-fc="poffer" data-id="${r.id}">Offer</button></span>`) },
     ];
     // The groups are the strip's: OL, DL and DB, and the specialists (the game takes them as one choice).
-    const posSel = `<select class="fc-select" data-fcf2="pos"><option value="ALL">Every position</option><optgroup label="Positions">${POS.map((p) => `<option ${k.pos === p ? "selected" : ""}>${p}</option>`).join("")}</optgroup><optgroup label="Groups">${["OL", "DL", "DB", "Specialists"].map((p) => `<option ${k.pos === p ? "selected" : ""}>${p}</option>`).join("")}</optgroup></select>`;
+    const posSel = stMenu('data-fcf2="pos" aria-label="Position"', [["ALL", "Every position"], { group: "Positions", items: POS }, { group: "Groups", items: ["OL", "DL", "DB", "Specialists"] }], k.pos);
     const divs = [["ALL", "Every division"], ["FBS", "FBS"], ["FCS", "FCS"], ["D2", "D2"], ["NAIA", "NAIA"], ["D3", "D3"], ["JUCO", "JUCO"]];
     body = `<div class="filters">${posSel}${fcSeg("fcp", "div", divs, k.div)}<span class="sub fc-note">${esc(x.sit)}</span></div>
       ${table("fcportal", cols, x.entrants, { sort: null, empty: open ? "Nobody in the portal matches." : "The portal is closed: entrants come when a window opens.", groups: [{ t: "Player", span: 7 }, { t: "Your staff", span: 2, div: true }, { t: "His move", span: 3, div: true }, { t: "Yours", span: 1, div: true }] })}`;
