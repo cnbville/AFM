@@ -18,17 +18,16 @@ fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
     }
 }
 
-/// The first team brief marked as yours, and the first that isn't, in a
-/// list of games.
-fn teams_in(games: &Value) -> (Value, Value) {
+/// Your team and another, from the standings of your conference.
+fn teams_in(standings: &Value) -> (Value, Value) {
     let mut mine = Value::Null;
     let mut other = Value::Null;
-    for g in games.as_array().into_iter().flatten() {
-        for side in ["home", "away"] {
-            let t = &g[side];
+    for group in standings["groups"].as_array().into_iter().flatten() {
+        for row in group["teams"].as_array().into_iter().flatten() {
+            let t = &row["team"];
             if t["mine"] == true && mine.is_null() {
                 mine = t["ref"].clone();
-            } else if t["mine"] == false && other.is_null() && t["ref"].is_object() {
+            } else if t["mine"] == false && other.is_null() {
                 other = t["ref"].clone();
             }
         }
@@ -43,9 +42,10 @@ fn screens(g: &mut Game) -> Vec<(&'static str, Value)> {
     let rows = roster["rows"].as_array().cloned().unwrap_or_default();
     let (p1, p2) = (rows[0]["id"].clone(), rows[rows.len() / 2]["id"].clone());
     let games = ok(g, "games", json!({}));
-    let list = games["games"].clone();
-    let (mine, other) = teams_in(&list);
-    let index = list.as_array().and_then(|l| l.first()).map_or(Value::Null, |x| x["index"].clone());
+    let index = games["games"].as_array().and_then(|l| l.first()).map_or(Value::Null, |x| x["index"].clone());
+    let (mine, other) = teams_in(&ok(g, "standings", json!({})));
+    assert!(mine["id"].is_u64() && other["id"].is_u64(), "your team and another in the standings: {mine} {other}");
+    assert!(index.is_u64(), "a game of yours is kept");
     let staff = ok(g, "staff", json!({}));
     // Your offensive coordinator (the head coach is you).
     let coach = staff["rows"].as_array().and_then(|r| r.get(1).or(r.first())).map_or(Value::Null, |c| c["id"].clone());
@@ -237,6 +237,11 @@ fn every_screen_reads_the_same_from_one_save() {
     let second = draw(&mut g, &calls);
 
     let answered = first.iter().filter(|v| v.get("error").is_none()).count();
+    for ((cmd, args), a) in calls.iter().zip(&first) {
+        if let Some(e) = a.get("error") {
+            eprintln!("no screen: {cmd} {args}: {e}");
+        }
+    }
     assert!(answered * 10 >= calls.len() * 9, "most screens answer: {answered} of {}", calls.len());
     let mut differ = Vec::new();
     for (((cmd, args), a), b) in calls.iter().zip(&first).zip(&second) {
