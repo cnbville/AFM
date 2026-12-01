@@ -22,7 +22,7 @@ use afm_engine::world::ground::campaign::{self, Held, Slot, goals};
 use afm_engine::world::ground::standing;
 use serde_json::{Value, json};
 
-use crate::views::date_text;
+use crate::views::{self, date_text};
 use crate::{Game, Reply};
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
@@ -226,10 +226,9 @@ fn catalogue(w: &World) -> Reply {
 fn report(w: &World, year: Option<i32>) -> Reply {
     campaign::seat(w).ok_or("The campaign is for a college head coach.")?;
     let c = &w.ground.campaign;
-    let r = match year {
-        Some(y) => c.reports.iter().find(|r| r.year == y),
-        None => c.reports.last(),
-    };
+    // A page of events: it opens on its newest report.
+    let y = views::newest_year(year, c.reports.iter().map(|r| r.year), w.today.year());
+    let r = c.reports.iter().find(|r| r.year == y);
     let years: Vec<Value> = c.reports.iter().rev().map(|r| json!({ "year": r.year, "title": r.title })).collect();
     let Some(r) = r else {
         let v = campaign::verdict_day(w, campaign::seat(w).unwrap_or(0), w.today.year());
