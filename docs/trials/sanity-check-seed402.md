@@ -1,5 +1,7 @@
 # Game sanity check, seed 402 (2026-12-01)
 
+**All findings in one place:** `sanity-check-seed402-all-findings.md` gathers this page, the full-size pass, the two traces and the run's notes, each item once and marked logged, counted, traced or impression. Start there; this page keeps the code pointer for every item.
+
 A triple-A sanity check of the game around the football, not of the football: the sidebar, screens that feel off, old controls, empty and error states, big actions without confirmation, decisions without feedback, time that doesn't stop for you, inbox noise, one concept on several scales, save and load, the first hour. Cain asked for the shared cause of each gap in the code and every occurrence, proven by search. Report only: nothing here is built. Cain's answers of 2026-12-01 are at the end of this page ("Cain's answers"). Nothing goes on an update list without Cain's yes to that item and that list.
 
 Code read at main `ba7d246`. The report with screenshots: https://claude.ai/artifact/AAdwBYDVJM2NxAJwJmjWVL. Screenshots, the running notes and the full occurrence lists are in the project folder at `afm/sanity-check-402/` (`findings.md`, `lists/`, `screenshots/`).
