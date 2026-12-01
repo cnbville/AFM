@@ -346,8 +346,7 @@ document.addEventListener("click", async (ev) => {
         break;
       }
       case "accept": {
-        const ok = await sure("Take the job?", "You leave your job today, and your family moves if the job is somewhere else.", "Take it");
-        if (!ok) break;
+        // The game asks first, with the job's terms (lane A1).
         const r = await api("market_accept", { k: Number(d.k) });
         S.status = r.status;
         toast(r.text);

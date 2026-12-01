@@ -528,11 +528,8 @@ Object.assign(CORE_MORE, {
       try { const x = await api("people_raise", { coach: Number(el.dataset.id), share: Number(r.dataset.v) }); toast(plainText(x.text)); refresh(el); } catch (err) { toast(err.message); }
     });
   },
-  ppfire: async (el) => {
-    const note = el.dataset.junior ? "You tell him yourself. His post is year to year, so nothing is owed, and it opens for you to fill. The players close to him will feel it." : "You tell him yourself. What's left of his deal is owed, and the room and his recruits will hear about it.";
-    if (!(await sure(`Let ${el.dataset.name} go?`, note, "Call him in"))) return;
-    ppGoScene(api("people_fire", { coach: Number(el.dataset.id) }));
-  },
+  // Calling him in moves nothing: the meeting's answer asks first (lane A1).
+  ppfire: (el) => ppGoScene(api("people_fire", { coach: Number(el.dataset.id) })),
   pprole: (el) => { keep("pshire", {}).role = el.dataset.v; keep("hrfilter", { page: 0 }).page = 0; refresh(el); },
   ppinterview: (el) => ppGoScene(api("people_interview", { coach: Number(el.dataset.id), role: el.dataset.role })),
 });

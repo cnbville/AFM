@@ -451,10 +451,11 @@ document.addEventListener("click", async (ev) => {
       if (v) await foDo("fo_tender", { id, level: v });
       break;
     }
-    case "erfa": if (await sure(`Tender ${d.name}?`, `An exclusive-rights tender at ${foM(Number(d.p))}: he can't talk to other clubs.`, "Tender him")) await foDo("fo_tender", { id, level: "erfa" }); break;
+    // The game asks first, with the price (lane A1).
+    case "erfa": await foDo("fo_tender", { id, level: "erfa" }); break;
     case "rescind":
       if (d.before === "1") await foDo("fo_rescind", { id });
-      else if (await sure(`Take back ${d.name}'s ${d.what}?`, "He becomes a free agent at once, and you owe nothing.", "Take it back")) await foDo("fo_rescind", { id });
+      else await foDo("fo_rescind", { id });
       break;
     case "option": await foDo("fo_option", { id, take: d.take === "1" }, d.take === "1" ? "You'll pick up his option." : "You'll decline his option."); break;
     case "sheet": await foDo("fo_sheet", { id, match: d.m === "1" }, d.m === "1" ? "You'll match." : "You'll let him go."); break;

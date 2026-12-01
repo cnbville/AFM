@@ -139,7 +139,7 @@ fn a_college_staff_searches_a_class() {
     if !on_board {
         ok(&mut g, "recruit_add", json!({ "id": pick }));
     }
-    let _ = g.call("recruit_offer", &json!({ "id": pick }));
+    let _ = g.call("recruit_offer", &json!({ "confirmed": true, "id": pick }));
     // The race (board 8): the log keeps each followed recruit's weeks, at
     // most 400 of them; his interest stays on 0-100 and his reasons'
     // weights are your staff's ranges on 1-5. The staff's board can start

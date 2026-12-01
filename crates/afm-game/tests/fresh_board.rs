@@ -143,7 +143,10 @@ fn a_new_staff_resets_the_board() {
     let w = g.world.as_ref().unwrap();
     let pipes: Vec<f64> =
         pick.iter().map(|&id| w.programs[j].hs_pipeline.get(&person(w, id).hs).map_or(0.0, |e| e.0)).collect();
-    let text = ok(&mut g, "recruit_pull_many", json!({ "ids": pick }))["text"].as_str().unwrap().to_string();
+    let text = ok(&mut g, "recruit_pull_many", json!({ "confirmed": true, "ids": pick }))["text"]
+        .as_str()
+        .unwrap()
+        .to_string();
     assert!(text.contains("costs you nothing") && text.contains("1 commitment with them"), "{text}");
     let w = g.world.as_ref().unwrap();
     for (k, &id) in pick.iter().enumerate() {
@@ -165,14 +168,14 @@ fn a_new_staff_resets_the_board() {
     assert!(text.starts_with("Took 2 recruits off"), "{text}");
 
     // A re-offer to one of them: his history keeps one first offer.
-    ok(&mut g, "recruit_offer", json!({ "id": pick[0] }));
+    ok(&mut g, "recruit_offer", json!({ "confirmed": true, "id": pick[0] }));
     let firsts = person(g.world.as_ref().unwrap(), pick[0])
         .notes
         .iter()
         .filter(|n| n.contains("first scholarship offer"))
         .count();
     assert!(firsts <= 1, "one first offer in his history, not {firsts}");
-    ok(&mut g, "recruit_pull", json!({ "id": pick[0] }));
+    ok(&mut g, "recruit_pull", json!({ "confirmed": true, "id": pick[0] }));
 
     // 3. After the fresh start the old staff's offers cost what any pull does.
     let until = g.world.as_ref().unwrap().front_office.college.fresh_until.unwrap();
@@ -187,7 +190,8 @@ fn a_new_staff_resets_the_board() {
     let w = g.world.as_ref().unwrap();
     let t = w.front_office.college.board.iter().find(|t| t.id == one).unwrap();
     assert!(!desk::free_pull(w, t), "not free any more");
-    let text = ok(&mut g, "recruit_pull", json!({ "id": one }))["text"].as_str().unwrap().to_string();
+    let text =
+        ok(&mut g, "recruit_pull", json!({ "confirmed": true, "id": one }))["text"].as_str().unwrap().to_string();
     assert!(text.starts_with("Pulled the offer to"), "a plain pull now: {text}");
 
     // One more commitment for the costly pull at the end.
@@ -199,7 +203,10 @@ fn a_new_staff_resets_the_board() {
     // no longer free.
     let commits = desk::inherited_out(g.world.as_ref().unwrap()).iter().filter(|x| x.1).count();
     if desk::inherited_out(g.world.as_ref().unwrap()).len() > commits {
-        let text = ok(&mut g, "recruit_reset", json!({ "keep_commits": true }))["text"].as_str().unwrap().to_string();
+        let text = ok(&mut g, "recruit_reset", json!({ "confirmed": true, "keep_commits": true }))["text"]
+            .as_str()
+            .unwrap()
+            .to_string();
         assert!(text.contains("off your board") && !text.contains("costs you nothing"), "{text}");
     }
     let left = desk::inherited_out(g.world.as_ref().unwrap());
@@ -210,7 +217,8 @@ fn a_new_staff_resets_the_board() {
     if let Some(&(id, _)) = left.first() {
         let hs = person(w, id).hs;
         let before = w.programs[j].hs_pipeline.get(&hs).map(|e| e.0);
-        let text = ok(&mut g, "recruit_pull", json!({ "id": id }))["text"].as_str().unwrap().to_string();
+        let text =
+            ok(&mut g, "recruit_pull", json!({ "confirmed": true, "id": id }))["text"].as_str().unwrap().to_string();
         assert!(text.contains("won't forget"), "{text}");
         let after = g.world.as_ref().unwrap().programs[j].hs_pipeline.get(&hs).map(|e| e.0);
         if let (Some(b), Some(a)) = (before, after) {

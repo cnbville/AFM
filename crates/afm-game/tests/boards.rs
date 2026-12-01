@@ -67,9 +67,9 @@ fn draft_through(g: &mut Game) {
             return;
         }
         if room["rush"].as_bool().unwrap_or(false) {
-            ok(g, "draft_rush", json!({}));
+            ok(g, "draft_rush", json!({ "confirmed": true }));
         } else if room["on_clock"].as_bool().unwrap_or(false) {
-            ok(g, "draft_auto", json!({}));
+            ok(g, "draft_auto", json!({ "confirmed": true }));
         } else {
             ok(g, "draft_go", json!({ "until": "yours" }));
         }

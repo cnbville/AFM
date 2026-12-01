@@ -127,7 +127,7 @@ fn an_nfl_war_room_runs_the_draft() {
     let first_pick = room["next"].as_u64().unwrap();
     let slots = room["slots"].as_u64().unwrap() as usize;
     let choice = room["board"][0]["id"].as_u64().unwrap();
-    let room = ok(&mut g, "draft_pick", json!({ "id": choice }));
+    let room = ok(&mut g, "draft_pick", json!({ "confirmed": true, "id": choice }));
     assert_eq!(room["revealed"]["id"].as_u64(), Some(choice));
     assert!(room["picks_made"].as_u64().unwrap() >= first_pick);
     // On to the next one; take an offer if one comes, else let the staff pick.
@@ -141,10 +141,10 @@ fn an_nfl_war_room_runs_the_draft() {
             room = ok(&mut g, "draft_live", json!({}));
         } else if room["on_clock"].as_bool().unwrap() {
             if !traded && !room["offers"].as_array().unwrap().is_empty() {
-                room = ok(&mut g, "draft_accept", json!({ "offer": 0 }));
+                room = ok(&mut g, "draft_accept", json!({ "confirmed": true, "offer": 0 }));
                 traded = true;
             } else {
-                room = ok(&mut g, "draft_auto", json!({}));
+                room = ok(&mut g, "draft_auto", json!({ "confirmed": true }));
             }
         } else {
             room = ok(&mut g, "draft_go", json!({ "until": "yours" }));
@@ -152,7 +152,7 @@ fn an_nfl_war_room_runs_the_draft() {
         guard += 1;
     }
     assert!(room["rush"].as_bool().unwrap(), "every pick is in");
-    let rec = ok(&mut g, "draft_rush", json!({}));
+    let rec = ok(&mut g, "draft_rush", json!({ "confirmed": true }));
     assert!(rec["mine"].as_array().unwrap().iter().any(|p| p["id"].as_u64() == Some(choice)), "{}", rec["mine"]);
     // Every pick is in the record (a small world's draft has only a few).
     assert_eq!(rec["all"].as_array().unwrap().len(), slots, "{}", rec["all"]);

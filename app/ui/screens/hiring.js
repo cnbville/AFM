@@ -207,7 +207,6 @@ const HR_ROOMS = HR_GROUPS.filter((g) => g[0]);
 Object.assign(CORE_MORE, {
   hrjpost: (el) => { const J = keep("hrjunior", { post: "" }); J.post = J.post === el.dataset.v ? "" : el.dataset.v; refresh(el); },
   hrjhire: async (el) => {
-    if (!(await sure(`Hire ${el.dataset.name}?`, "He takes the post at its pay, and the call takes an hour of your week.", "Hire him"))) return;
     const a = { post: el.dataset.post };
     if (el.dataset.coach != null) a.coach = Number(el.dataset.coach); else a.former = Number(el.dataset.former);
     try { const r = await api("people_junior_hire", a); toast(plainText(r.text)); refresh(el); } catch (e) { toast(e.message); }

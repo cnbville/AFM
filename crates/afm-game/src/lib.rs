@@ -8,6 +8,7 @@
 //! Q46). The engine's `debug` feature is never on in this crate.
 
 pub mod autosave;
+pub mod big;
 pub mod cards;
 pub mod colors;
 pub mod depth_plan;
@@ -91,6 +92,14 @@ pub struct Game {
     pub ai: live_talk::Ai,
     /// The autosave every 10 minutes (`autosave.rs`).
     pub autosave: autosave::Autosave,
+    /// The big actions' watch (`big`): on in debug builds and tests, it
+    /// stops any command that changes a roster, a staff, a contract or an
+    /// offer without asking first.
+    pub watch: bool,
+    /// The latest change to your own lists, for its toast's undo
+    /// (`big::undo`), and the count that names each one.
+    pub undo: Option<(u64, big::undo::Stash)>,
+    pub undo_token: u64,
 }
 
 pub type Reply = Result<Value, String>;
@@ -101,7 +110,17 @@ impl Game {
             let _ = std::fs::create_dir_all(home.join(d));
         }
         let ai = live_talk::Ai::new(&home);
-        Game { world: None, home, save_path: None, job: Default::default(), ai, autosave: Default::default() }
+        Game {
+            world: None,
+            home,
+            save_path: None,
+            job: Default::default(),
+            ai,
+            autosave: Default::default(),
+            watch: big::watching(),
+            undo: None,
+            undo_token: 0,
+        }
     }
 
     fn w(&self) -> Result<&World, String> {
@@ -115,6 +134,19 @@ impl Game {
     /// Runs one command. Unknown commands and bad arguments come back as
     /// errors in plain words.
     pub fn call(&mut self, cmd: &str, args: &Value) -> Reply {
+        // A big action asks first (lane A1): without your yes it comes
+        // back with its consequence, and nothing has happened.
+        if let Some(no) = big::gate(self.world.as_ref(), cmd, args) {
+            return Err(no);
+        }
+        if cmd == "undo" {
+            return big::undo::apply(self, args);
+        }
+        let watched = if self.watch { big::before(self.world.as_ref(), cmd, args) } else { None };
+        let stash = self.world.as_ref().and_then(|w| big::undo::stash(w, cmd, args));
+        if stash.is_some() || big::TIME.contains(&cmd) {
+            self.undo = None;
+        }
         self.autosave.touch(cmd);
         // Days never play while an autosave still shares the world's pages
         // (autosave.rs, module notes). Continue waits in its own arm, once
@@ -134,6 +166,12 @@ impl Game {
             lane_handbook::after_call(self, cmd);
             // Live talks: a box on a reply (the core fills this in).
             live_talk::after(self, cmd, args, &mut r);
+        }
+        if let Some(was) = watched {
+            big::after(self.world.as_ref(), cmd, was);
+        }
+        if let (Some(s), Ok(v)) = (stash, r.as_mut()) {
+            big::undo::keep(self, s, v);
         }
         r
     }

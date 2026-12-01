@@ -110,11 +110,11 @@ fn war_room(g: &mut Game) {
             break;
         }
         if room["rush"].as_bool().unwrap_or(false) {
-            g.call("draft_rush", &json!({})).expect("draft_rush");
+            g.call("draft_rush", &json!({ "confirmed": true })).expect("draft_rush");
             break;
         }
         let cmd = if room["on_clock"].as_bool().unwrap_or(false) { "draft_auto" } else { "draft_go" };
-        g.call(cmd, &json!({ "until": "yours" })).expect(cmd);
+        g.call(cmd, &json!({ "until": "yours", "confirmed": true })).expect(cmd);
     }
 }
 

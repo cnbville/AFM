@@ -22,7 +22,7 @@ fn hold(g: &mut Game, id: u64) {
             return;
         }
         let code = s["picks"][0]["code"].as_u64().unwrap();
-        s = ok(g, "people_answer", json!({ "id": id, "code": code }));
+        s = ok(g, "people_answer", json!({ "confirmed": true, "id": id, "code": code }));
     }
     if s["done"] != true {
         ok(g, "people_hand", json!({ "id": id }));
@@ -108,15 +108,18 @@ fn a_college_coach_finds_reads_and_offers_any_coach() {
     let x = ok(&mut g, "hiring_coach", json!({ "coach": c }));
     let job = x["openings"].as_array().unwrap().iter().find(|o| o["key"] == "dc").unwrap().clone();
     let asks = job["asksValue"].as_f64().unwrap();
-    let low =
-        ok(&mut g, "hiring_offer", json!({ "coach": c, "role": "dc", "salary": (asks * 0.4).round(), "years": 2 }));
+    let low = ok(
+        &mut g,
+        "hiring_offer",
+        json!({ "confirmed": true, "coach": c, "role": "dc", "salary": (asks * 0.4).round(), "years": 2 }),
+    );
     assert!(low["page"]["talking"] == true || low["page"]["talk"].is_string(), "{low}");
     // A good offer with a promise and a clause: he takes it, thinks it over
     // or names his number; never an error.
     let good = ok(
         &mut g,
         "hiring_offer",
-        json!({ "coach": c, "role": "dc", "salary": (asks * 1.4).round(), "years": 3, "promises": ["calling"], "clauses": [{ "mark": 2, "reward": 2 }] }),
+        json!({ "confirmed": true, "coach": c, "role": "dc", "salary": (asks * 1.4).round(), "years": 3, "promises": ["calling"], "clauses": [{ "mark": 2, "reward": 2 }] }),
     );
     assert!(good["text"].is_string(), "{good}");
     ok(&mut g, "holiday", json!({ "days": 3 }));
@@ -163,7 +166,7 @@ fn a_college_coach_raises_lets_go_and_hires_graduate_assistants() {
 
     // A raise lifts his pay above the post's.
     let pay = before[0]["salary"].as_str().unwrap().to_string();
-    let r = ok(&mut g, "people_raise", json!({ "coach": ga, "share": 0.2 }));
+    let r = ok(&mut g, "people_raise", json!({ "confirmed": true, "coach": ga, "share": 0.2 }));
     let row = gas(&r["staff"]).into_iter().find(|x| x["coach"] == ga).unwrap();
     assert_ne!(row["salary"].as_str().unwrap(), pay, "{}", r["text"]);
 
@@ -181,7 +184,7 @@ fn a_college_coach_raises_lets_go_and_hires_graduate_assistants() {
     assert!(rows.len() >= 5, "{}", c);
     assert!(rows.iter().all(|r| r["age"].as_u64().unwrap() <= 28), "{c}");
     let pick = rows.iter().find(|r| r["takes"] == true).expect("someone takes it");
-    let mut a = json!({ "post": "ga" });
+    let mut a = json!({ "post": "ga", "confirmed": true });
     if pick["coach"].is_u64() {
         a["coach"] = pick["coach"].clone();
     } else {
@@ -197,7 +200,7 @@ fn a_college_coach_raises_lets_go_and_hires_graduate_assistants() {
     let next = gas(&h["staff"])[0]["coach"].as_u64().unwrap();
     let s = ok(&mut g, "people_fire", json!({ "coach": next }));
     hold(&mut g, s["scene"].as_u64().unwrap());
-    let p = ok(&mut g, "people_junior_pick", json!({ "post": "ga", "group": "lb" }));
+    let p = ok(&mut g, "people_junior_pick", json!({ "confirmed": true, "post": "ga", "group": "lb" }));
     let rows = gas(&p["staff"]);
     assert_eq!(open(&p["staff"]), open0, "{}", p["text"]);
     assert!(rows.iter().any(|r| r["room"] == "Linebackers"), "{}", p["staff"]["juniors"]);

@@ -110,7 +110,6 @@ document.addEventListener("click", async (ev) => {
   const d = el.dataset;
   try {
     if (d.act === "cf-pick") {
-      if (!(await sure(`Draft ${d.name}?`, "The card goes in. It can't be taken back.", "Turn in the card"))) return;
       await api("cfl_pick", { id: Number(d.id) });
     } else if (d.act === "cf-auto") {
       await api("cfl_auto", {});

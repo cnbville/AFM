@@ -228,9 +228,9 @@ fn every_seat_starts_and_the_school_desk_runs() {
             assert_eq!(v["live"]["on_clock"], true, "the clock stops on your pick: {}", v["live"]);
             assert!(v["board"].as_array().is_some_and(|b| !b.is_empty()), "your board");
             if let Some(o) = v["live"]["offers"].as_array().and_then(|o| o.first()) {
-                ok(&mut g, "cfl_offer", json!({ "k": o["k"], "say": "no" }));
+                ok(&mut g, "cfl_offer", json!({ "confirmed": true, "k": o["k"], "say": "no" }));
             }
-            ok(&mut g, "cfl_auto", json!({}));
+            ok(&mut g, "cfl_auto", json!({ "confirmed": true }));
             picks += 1;
             guard += 1;
             r = ok(&mut g, "day", json!({}));

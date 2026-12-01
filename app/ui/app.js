@@ -14,20 +14,62 @@
 // ---------- talking to the game ----------
 // Calls still waiting on the game: the drawn heads wait while any is (faces.js).
 let apiBusy = 0;
+// A big action asks first (sanity check lane A1): a cut, a release, a
+// trade, a signing, a hire, an offer made or pulled. Without your yes the
+// game answers with its consequence (what happens, to whom, what it costs,
+// whether it can be taken back), this shows the one dialog, and the call
+// goes again with your yes. No is quiet: the caller's catch gets an error
+// whose toast never shows (`BIG_NO`).
+const BIG_NO = "\u2063";
+// The latest change to your own lists, for its toast's undo (lane A1).
+let apiUndo = null;
 async function api(cmd, args = {}) {
   apiBusy++;
   try {
-    if (window.__TAURI__ && window.__TAURI__.core) {
-      // The Mac app rejects with the game's message as a plain string.
-      try { return await window.__TAURI__.core.invoke("call", { cmd, args }); } catch (e) { throw new Error(plain(e && e.message ? e.message : String(e))); }
+    let r;
+    try {
+      r = await apiCall(cmd, args);
+    } catch (e) {
+      const ask = bigAsk(e);
+      if (!ask) throw e;
+      // The dialog waits on you, not on the game.
+      apiBusy--;
+      let yes = false;
+      try { yes = await bigSure(ask); } finally { apiBusy++; }
+      if (!yes) throw new Error(BIG_NO);
+      r = await apiCall(cmd, { ...args, confirmed: true });
     }
-    const r = await fetch("/api/" + cmd, { method: "POST", body: JSON.stringify(args) });
-    const j = await r.json();
-    if (j.err !== undefined) throw new Error(plain(j.err));
-    return j.ok;
+    // Your own lists: the screen's own toast carries the undo, or this one does.
+    if (r && r.undo) {
+      const u = (apiUndo = { ...r.undo, at: Date.now() });
+      setTimeout(() => { if (apiUndo === u && !u.shown) toast(u.text); }, 400);
+    }
+    return r;
   } finally {
     apiBusy--;
   }
+}
+async function apiCall(cmd, args) {
+  if (window.__TAURI__ && window.__TAURI__.core) {
+    // The Mac app rejects with the game's message as a plain string.
+    try { return await window.__TAURI__.core.invoke("call", { cmd, args }); } catch (e) { throw new Error(plain(e && e.message ? e.message : String(e))); }
+  }
+  const r = await fetch("/api/" + cmd, { method: "POST", body: JSON.stringify(args) });
+  const j = await r.json();
+  if (j.err !== undefined) throw new Error(plain(j.err));
+  return j.ok;
+}
+// The game's question, when its answer is one (`big::refusal`).
+function bigAsk(e) {
+  const m = e && e.message;
+  if (!m || m[0] !== "{" || !m.includes('"confirm"')) return null;
+  try { return JSON.parse(m).confirm || null; } catch (_) { return null; }
+}
+function bigSure(c) {
+  const line = (t) => (t ? `<small class="sub">${esc(t)}</small>` : "");
+  const { f, answer } = dialog(`<b>${esc(c.title)}</b>${line(c.what)}${line(c.cost)}${line(c.back)}`, c.ok || "Go on", () => true);
+  f.querySelector("[type=submit]").focus();
+  return answer.then((v) => v === true);
 }
 // The system's file errors in plain words.
 function plain(m) {
@@ -42,6 +84,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (v) => (v == null ? "" : (v < 0 ? "-" : "") + (Math.abs(v) >= 1e6 ? "$" + (Math.abs(v) / 1e6).toFixed(1) + "M" : "$" + Math.round(Math.abs(v) / 1e3) + "k"));
 function toast(text, open) {
+  // A big action you said no to leaves no word (lane A1).
+  if (String(text ?? "").includes(BIG_NO)) return;
   const t = document.createElement("div");
   t.className = "st-toast";
   // A name ending "Jr." closes its own sentence.
@@ -51,6 +95,21 @@ function toast(text, open) {
     t.classList.add("click");
     t.title = "Open it";
     t.onclick = () => { t.remove(); go(open.go, open.args || {}); };
+  }
+  // The latest change to your own lists takes back on a click (lane A1):
+  // nothing happened in the world, so it can be undone.
+  const u = !(open && open.go) && apiUndo && !apiUndo.shown && Date.now() - apiUndo.at < 2000 ? apiUndo : null;
+  if (u) {
+    u.shown = true;
+    t.classList.add("click");
+    t.title = "Undo";
+    t.textContent += " Undo";
+    t.onclick = async () => {
+      t.remove();
+      try { toast((await api("undo", { token: u.token })).text); } catch (e) { toast(e.message); }
+      if (typeof peekForget === "function") peekForget();
+      refresh();
+    };
   }
   $("#toasts").appendChild(t);
   // A long answer (a player's first word on your money, N1) stays long

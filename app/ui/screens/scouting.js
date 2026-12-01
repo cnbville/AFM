@@ -884,8 +884,7 @@ document.addEventListener("click", async (ev) => {
       break;
     }
     case "sc-draft": {
-      const ok = await sure(`Draft ${d.name}?`, "The card goes to the podium. It can't be taken back.", "Turn in the card");
-      if (!ok) break;
+      // The game asks first (lane A1).
       const r = await scDo("draft_pick", { id });
       if (r) { scAfterPick(r); }
       break;

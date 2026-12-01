@@ -175,7 +175,7 @@ fn a_typed_question_through_the_commands_is_the_clicked_one() {
         let (mut a, _) = game(&format!("click{code}"));
         let (mut b, f) = game(&format!("typed{code}"));
         let (ia, ib) = (interview(&mut a), interview(&mut b));
-        let clicked = ok(&mut a, "people_answer", json!({ "id": ia, "code": code }));
+        let clicked = ok(&mut a, "people_answer", json!({ "confirmed": true, "id": ia, "code": code }));
         let t = tag(&b, ib, code);
         f.push(READER, Ok(reading(&t, "clear", "none")));
         // The writer fails: the bank's line stays.
@@ -295,12 +295,12 @@ fn every_failure_falls_back_mid_scene() {
     let t = ok(&mut g, "people_say", json!({ "id": id, "text": "How would you use our players?" }))["ticket"]
         .as_u64()
         .unwrap();
-    ok(&mut g, "people_answer", json!({ "id": id, "code": 61 }));
+    ok(&mut g, "people_answer", json!({ "confirmed": true, "id": id, "code": 61 }));
     assert_eq!(finish(&mut g, t), json!({ "state": "off", "note": super::MOVED_ON }));
     assert_eq!(scene_of(&g, id).step, 1, "only the chip landed");
     // The chips go on after every failure.
     let next = scene_of(&g, id).picks[0].code;
-    assert!(ok(&mut g, "people_answer", json!({ "id": id, "code": next }))["lines"].is_array());
+    assert!(ok(&mut g, "people_answer", json!({ "confirmed": true, "id": id, "code": next }))["lines"].is_array());
 }
 
 #[test]
@@ -312,7 +312,7 @@ fn with_no_key_there_is_no_box() {
     assert!(v.get("say").is_none() && v.get("ask").is_none());
     assert_eq!(g.call("people_say", &json!({ "id": id, "text": "Hello" })), Err("No key is set.".into()));
     // The chips play as ever.
-    assert!(ok(&mut g, "people_answer", json!({ "id": id, "code": 60 }))["lines"].is_array());
+    assert!(ok(&mut g, "people_answer", json!({ "confirmed": true, "id": id, "code": 60 }))["lines"].is_array());
     // The money desks' box needs a key; the fact chips are gone (v3 has no
     // answer buttons: the call's page shows ideas).
     assert_eq!(g.call("fo_say", &json!({ "text": "Hello" })), Err("No key is set.".into()));
