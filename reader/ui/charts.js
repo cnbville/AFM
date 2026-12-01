@@ -71,7 +71,7 @@ function barsHtml(b, rows) {
     const w = numOf(r[wi]), re = ri >= 0 ? numOf(r[ri]) : NaN;
     const m = ri >= 0 && !Number.isNaN(re) && !Number.isNaN(w) ? markOf(w, re) : "";
     return `<tr class="${link ? "click" : ""}" ${link ? `data-go="${esc(link)}"` : ""}><td><b>${esc(r[li])}</b></td><td class="n">${esc(pctText(w, b.unit))}</td><td>${bar(w, "")}</td>` +
-      (ri >= 0 ? `<td class="n" style="color:var(--sub)">${esc(pctText(re, b.unit))}</td><td>${bar(re, "r")}</td><td>${mark(m)}</td>` : "") +
+      (ri >= 0 ? `<td class="n" style="color:var(--text-2)">${esc(pctText(re, b.unit))}</td><td>${bar(re, "r")}</td><td>${mark(m)}</td>` : "") +
       (ni >= 0 ? `<td class="n">${esc(fmt(r[ni]))}</td>` : "") +
       extra.map((i) => `<td>${esc(fmt(r[i]))}</td>`).join("") + "</tr>";
   }).join("");
@@ -191,7 +191,7 @@ function matrixHtml(b, rows) {
   const head = `<th>${esc(b.rowLabel || "")}</th>` + cs.map((c) => `<th class="n">${esc(c)}</th>`).join("");
   const body = rs.map((rv) => `<tr><td><b>${esc(rv)}</b></td>` + cs.map((cv) => {
     const r = at.get(rv + "\u0001" + cv);
-    if (!r) return `<td class="n" style="color:var(--faint)">–</td>`;
+    if (!r) return `<td class="n" style="color:var(--text-3)">–</td>`;
     const v = numOf(r[vi]);
     const a = Number.isNaN(v) ? 0 : Math.min(1, Math.abs(v) / max);
     const real = reali >= 0 && r[reali] != null ? `<span class="sub"> · ${esc(pctText(numOf(r[reali]), b.unit))}</span>` : "";

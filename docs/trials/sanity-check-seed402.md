@@ -7,7 +7,7 @@ Code read at main `ba7d246`. The report with screenshots: https://claude.ai/arti
 ## How it was run
 
 - World: seed 402, 3 years of history, 5% size (`AFM_WORLD_LOG=off afm_world 402 3 <folder> 0.05`). All 136 FBS programs and the NFL are there; high schools are thinned. A full build was lost to a machine restart, so list sizes, inbox volume and screen speed need a second look on a full world.
-- Career: Louisville, head coach, hired 9 Feb 2026. Screens served by `afm_play` in a browser at 1440 by 900, driven with Playwright. The Mac app's own shell was not checked, nor the NFL and high school seats, live talks with a key, or a live draft.
+- Career: Louisville, head coach, hired 9 Feb 2026. Screens served by `afm_play` in a browser at 1440 by 900, driven with Playwright. The Mac app's own shell was not checked, nor the NFL and high school seats, live talks with a key, or a live draft. A full-size world was measured afterwards on Cain's iMac: "The full-size pass on the iMac" below.
 - Continue by hand on sample days (day one, 20 Aug, game day 5 Sep, 1 and 2 Dec). Holiday for the rest, every early return logged. One game played live.
 - All 62 sidebar screens visited (text and screenshot kept) on day one, 20 Aug 2026, 6 Sep 2026 before and after a save and reload, and after three seasons.
 
@@ -81,6 +81,49 @@ See the report's list: the Ground report's "Invalid Date" and "Your first spring
 
 Day-one Home, meeting previews and results, the Holiday dialog's per-meeting preview, the live game's call sheet and final card, the Load confirm and the "Previously at" recap, the "Go to" chips from one helper (`core.js:118 gotoFor`).
 
+## The full-size pass on the iMac (2026-12-01, evening)
+
+The cloud run used a 5% world. This pass measured what that could not show. Report only.
+
+- Machine: Cain's iMac (iMac19,2, 6 cores, 8 GB, Fusion Drive, macOS 15.7.9). Code: main `052f9c0`, the game code of `ba7d246`.
+- World: a test copy of Cain's own full-size world (seed 321, 30 years, stands on 1 Jan 2026). Louisville, head coach, hired 1 Jan 2026, played to 15 Feb 2027 (401 game days) with the holiday command in weekly steps and Continue by hand on sample days. `AFM_AI_FAKE=1`.
+- All 62 sidebar screens opened at six points (day one twice, 20 Aug, 4 Sep, 1 Dec, 6 Jan, 15 Feb): no error toast, no console error, no blank screen. After a load everything checked came back identical.
+- The Mac was at its memory limit and swapping, so every time below is partly the machine. The run's notes, timings and 284 screenshots are on the iMac in `~/Library/Application Support/AFM/sanity-check-402/imac-pass/`.
+
+| Measured | Small world (5%) | Full world, 8 GB iMac |
+| --- | --- | --- |
+| Open a world, then take the job | not timed | 270 s, then 138 s |
+| Load a save | 5 s | 460 s, then 34 s for Home |
+| Save, save size | 4 s, 208 to 281 MB | 65 s and 26 s, 1.83 to 2.25 GB |
+| Memory `afm_play` holds | not measured | 4.9 GB day one, 5.87 GB peak (swap 2.8 GB) |
+| Continue at a change of day part | not timed | 8 to 127 s |
+| A week on holiday | not timed | 52 s off-season, 127 s in season |
+| 4 Sep to 1 Dec on holiday | 2.5 to 6 min a season | 33.6 min |
+| Holiday dialog, time to open | not timed | 51.6 s |
+| Unread mail, Aug / Sep / Dec / Jan | 80 / 147 / 246 / 307 | 160 / 216 / 248 / 339, 999 by Feb 2027 |
+| Most mail in one week | not measured | 1,262 (median week 54) |
+| Leads | 153 to 2,905 | 241 to 3,000 by August |
+| People on your ground | 132 to 1,300 | 283 to 7,017 (the screen lists 60) |
+| Portal in January | not counted | 15,307 (the list shows 400) |
+
+New causes (W), and old ones confirmed:
+
+- **W1 Whole-world steps take minutes (high).** Open, load, save, Continue at a day part, a holiday week, handing over the live game (139 s). The busy texts promise "under a minute" (`app/ui/pregame.js:1286`) and "about 20 seconds" (`app/ui/app.js:958`). Cause not traced: swapping and the game's own work are not separated. Fix: measure on an 8 GB Mac first; then memory diet lane M3 and what the measure names.
+- **W2 Five screens take 5 to 39 s with no loading state (high).** Trends 7 to 39 s, Rivals on your ground 6 to 26 s, Your numbers 5 to 16 s, Coaches (Data) 2 to 9 s, the NIL desk 3 to 12 s, on every visit. Same cause as K5 (`app/ui/app.js:694`); each screen's own cost not traced.
+- **W3 The Holiday dialog (high).** 51.6 s to open, 3,472 px tall, 52 meetings listed for one week, the button below a scroll. `people_holiday_preview` (`crates/afm-game/src/lane_people.rs:149`) works out each meeting in the span.
+- **W4 One week of coaching moves sends 1,262 mails (high).** 611 "X moves on" and about 500 "New coach at ...". Traced: `crates/afm-engine/src/world/ground/jobs.rs:94` posts one mail for each known person who moves and `:157` one for each new head coach at a school you knew. Fix: T6's digest.
+- **W5 Leads hit a hard cap (high). The same cause as the T7 trace (`sanity-check-seed402-t7-trace.md`), now measured at full size.** `crates/afm-engine/src/world/ground/leads.rs:125`, `KEPT = 3000`. Nothing ends a lead by rule; at the cap the oldest settled or dropped lead goes, else the oldest open one, silently (`:273`). Fix: a lead ends when its reason ends (the kid signs, his class leaves, you pass).
+- **W6 Lists the screen cannot hold (medium).** People on your ground 7,017 with 60 listed (a faded tie keeps its row, see the T7 trace); the portal list is cut at 400 (`crates/afm-game/src/lane_frontoffice/college.rs:1720`); Glossary 21,072 px, News 15,177 px, Coaches (Data) 12,780 px, Prospects 10,637 px. Fix: K3's table part with a count and a search.
+- **W7 Meetings stop Continue one at a time (medium).** 12 on 1 Jan, 14 family calls on 2 Jan, each handed to staff with its own confirm. Day one's inbox says "0 need you" while 4 meetings wait. Same cause as T1.
+- **T3 confirmed.** 62 of 111 holiday steps came back early, 47 with no reason, 25 after 0 days.
+- **H1 confirmed at the app's window sizes.** The window is 1,280 by 800 when not maximized, 1,024 by 640 at its smallest (`app/src-tauri/tauri.conf.json`); Download is outside the box at both.
+- **O2 confirmed.** On a world that starts on 1 Jan every screen reads the old season until December.
+- **O4, two more.** Home "Class of 2026: 1 commitment" beside the board's "25 in (24 signed)"; Squad 132 men (limit 105) beside the team meeting's "106 players". Still not traced.
+- **K3.** 11 tables wider than the window at 1,440.
+- **Small.** The NIL budget reads "-$500 left" on day one; "Invalid Date" on the Ground report at all six points.
+
+Not checked: the Mac app's own window (a screenshot needs the Screen Recording permission), how often autosave runs in play, what happened on NIL pay day.
+
 ## Cain's answers (from 2026-12-01)
 
 From the thread "Discuss the 23 sanity check items". Discussion only: nothing here is on an update list, and nothing is built until the whole check (the iMac pass included) is done.
@@ -114,7 +157,7 @@ Claude's picks, Cain's to change. The rule behind all six: a screen takes its pa
 - **K3.** One table part with a pinned name column and a column picker; the 144 tables move to it.
 - **K4.** One empty-state part with three slots (what this is, when it fills, a button to the place that fills it); the 425 hand-written lines move to it.
 - **K5.** A loading state on every screen change. A screen that fails shows the error in its own place with the reason and a retry, not a toast over the old screen. A failed autosave says why and what to do.
-- **K6.** The six undefined colour names become Showtime tokens, and a CI check that every `var(--name)` in the screens is a Showtime token or defined in its file.
+- **K6.** The six undefined colour names become Showtime tokens, and a CI check that every `var(--name)` in the screens is a Showtime token or defined in its file. Built 2026-12-01 (thread "Fix undefined colour tokens"): the 12 places, the World Reader's 2 (`--sub`, `--faint`), and 16 more of the same cause one level down, a name another screen sets on its own root, used where that root isn't (Capital's tabs on four of its six screens, the CFL screen, the cap panel's "Over the cap", `.dim` outside the Press Box screens, the live game's sideline word card, the note line the game plan and the new-career pages borrow from Ground). Claude's picks, Cain's to change: text on an `fg` fill takes `on-fg`; the coverage rows the note calls amber take the screen's own amber (`--sl-bad`); a missed tip and "Over the cap" take `live`; a borrowed name keeps its screen's value and falls back to Showtime elsewhere. The check reads each page's own files (the game, the World Reader, Showtime), not one file: the Press Box names on `.sl` serve 30 screens by design. It can't see where a name is used; that and the class names screens share are in `GAPS.md`.
 
 ### 3. Time, and what needs you: agreed as a problem (2026-12-01)
 
@@ -126,7 +169,7 @@ Claude's picks, Cain's to change. T2 and T3 touch rules he set; both were put to
 - **T4.** What happened while you were away comes as one grouped recap (commits, misses and the rest by kind, each row opening its own page). A full-screen moment is for something that happens at the stop you are standing on.
 - **T5.** Signing day's stop opens the board the screens design already decided (`docs/design/screens.md`: "signing day hour by hour", "signing day → the board"): who signs today, the letters as they come in, who is still out, a call on each. "Finish the day" names what it skips and what that costs before it does it (the postgame press conference: the office reads a statement and the beat writers' trust drops), through the big-actions confirm (A1); the press conference is an item on the open-decisions list.
 - **T6.** Reports that don't need you come as one digest per desk and week (scouting trips as rows in one mail, as the recruiting desk's digest already does); a find that needs you keeps its own mail. The unread badge counts what needs you, and the rest counts quietly beside it. Measured again on a full world.
-- **T7.** No pick: the cause is not traced. Trace it on a full world first, together with Y1 (nothing closes a lead when a job ends).
+- **T7.** No pick: the cause is not traced. Trace it on a full world first, together with Y1 (nothing closes a lead when a job ends). Traced 2026-12-01 from the code in `sanity-check-seed402-t7-trace.md`: the cause, every store it touches and a proposed fix (its part 4, a name nobody worked goes cold, waits for Cain).
 
 ### 4. One fact, several forms: agreed as a problem (2026-12-01)
 
@@ -135,7 +178,7 @@ Claude's picks, Cain's to change:
 - **O1.** One date-to-text helper in the engine and one in the screens, with one family of formats in the form the first playable's design already uses ("Wed 4 Mar", with the year where the year matters, hours on your local clock). The 19 Rust functions, 29 helpers and 47 inline calls go through them, and a CI check stops a new inline `toLocale...String`.
 - **O2.** One answer in the game to "which season is this" (the season today belongs to, and the season a screen opens on), read by all 27 places. No screen keeps its own fallback.
 - **O3.** The two scales stay as designed (`docs/design/screens.md`: lists show the staff's read as a range, the player page's level rating shows as a number). The big number gets its label where it stands ("89 among seniors") and a line on hover that says what it is and that lists show the read as a range.
-- **O4.** No pick: not traced to one cause. Trace first. The rule for the fix: every count on screen says what it counts (on the roster, counting toward the limit, signed, committed, offered), and each kind of count has one function.
+- **O4.** Traced 2026-12-01 (`sanity-check-seed402-O4-trace.md`): no screen shares a count function, and the board's "a yes needs a place" rule lives on the screen only, so the staff took commitments past the class. The fix pieces are in the note. The rule for the fix: every count on screen says what it counts (on the roster, counting toward the limit, signed, committed, offered), and each kind of count has one function.
 - **O5.** One helper that joins text and knows which pieces are names, so a marked name never loses its capital. The 91 helpers move to it and the 411 `to_lowercase()` calls are checked one by one.
 
 ### 5. Big actions: agreed as a problem (2026-12-01)
