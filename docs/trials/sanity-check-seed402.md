@@ -1,6 +1,6 @@
 # Game sanity check, seed 402 (2026-12-01)
 
-A triple-A sanity check of the game around the football, not of the football: the sidebar, screens that feel off, old controls, empty and error states, big actions without confirmation, decisions without feedback, time that doesn't stop for you, inbox noise, one concept on several scales, save and load, the first hour. Cain asked for the shared cause of each gap in the code and every occurrence, proven by search. Report only: nothing here is agreed or built. The yes/no list is in the thread "Run game sanity check" and nothing goes on an update list without Cain's yes to that item.
+A triple-A sanity check of the game around the football, not of the football: the sidebar, screens that feel off, old controls, empty and error states, big actions without confirmation, decisions without feedback, time that doesn't stop for you, inbox noise, one concept on several scales, save and load, the first hour. Cain asked for the shared cause of each gap in the code and every occurrence, proven by search. Report only: nothing here is built. Cain's answers of 2026-12-01 are at the end of this page ("Cain's answers"). Nothing goes on an update list without Cain's yes to that item and that list.
 
 Code read at main `ba7d246`. The report with screenshots: https://claude.ai/artifact/AAdwBYDVJM2NxAJwJmjWVL. Screenshots, the running notes and the full occurrence lists are in the project folder at `afm/sanity-check-402/` (`findings.md`, `lists/`, `screenshots/`).
 
@@ -80,3 +80,91 @@ See the report's list: the Ground report's "Invalid Date" and "Your first spring
 ## What works
 
 Day-one Home, meeting previews and results, the Holiday dialog's per-meeting preview, the live game's call sheet and final card, the Load confirm and the "Previously at" recap, the "Go to" chips from one helper (`core.js:118 gotoFor`).
+
+## Cain's answers (from 2026-12-01)
+
+From the thread "Discuss the 23 sanity check items". Discussion only: nothing here is on an update list, and nothing is built until the whole check (the iMac pass included) is done.
+
+How Cain wants it: the problem explained first, then the fix. On the navigation group he answered "agree, all the fixes are ux/ui i trust you to make the right decision". Read as: he agrees a group is a real problem, and where a fix only changes how the screens look and work, Claude picks it and tells him; a fix that changes how the game plays still goes to him. Picks made under that trust are marked "Claude's pick, Cain's to change".
+
+Where the discussion stands: every group is answered. Groups 2 and 3: "agree, trust you for the fixes" (2026-12-01 18:32 UTC). Groups 4 to 8, the small bugs and the two picks that touch rules he set (T2, T3): "agree on all" (2026-12-01 19:52 UTC), his answer to the message that put T2 and T3 to him by name and laid out the rest of the problems. Still open: T7 and O4 have no pick because their cause is not traced, and the iMac pass may add items.
+
+Nothing here is on an update list. Passing any of it to a build thread is the coordinator's, with Cain's message attached, once the whole check is done.
+
+Two of group 3's findings touch rules Cain set himself. He was told so before he answered, and the two picks (T2, T3 below) were put to him in the thread by name; he agreed to both on 2026-12-01 ("agree on all"):
+- T2: Continue stopping at every section, six times a day, is Cain's decision of 2026-10-30 (`docs/design/day-sections.md`, topic 1: he wanted an answer to an NIL offer the same day, not a day later).
+- T3: holiday mode stopping for every huge moment is the agreed rule in `docs/design/calendar.md` ("It always stops for the huge moments, like the draft"). The empty reason line is a plain bug either way.
+
+### 1. Navigation: agreed as a problem (2026-12-01)
+
+Claude's picks, Cain's to change:
+
+- **N1.** One sidebar table in one file (sections, order, seats), no `navAdd`, a test that fails on a screen missing from the table. The sidebar opens short: the daily screens on top, the section you are in open, every other section closed, and a search that jumps to any screen. Which screens count as daily is set when the lane is briefed.
+- **N2.** One player tab table with groups: about five on the top row, each with its own sub-tabs.
+- **N3.** The host owns the one tab row; a wrapped page hands its tabs up as a second level.
+- **N4.** Fixed with N3 (the crumb after a redirect, the meeting's doubled title).
+- **N5.** "Out of work" is a seat of its own in the sidebar table with a short list (Home, the inbox, the jobs open to you, Your career, the calendar, save and load). The exact list is set when the lane is briefed.
+
+### 2. Screens and Showtime: agreed as a problem (2026-12-01)
+
+Claude's picks, Cain's to change. The rule behind all six: a screen takes its parts from Showtime, and a part Showtime lacks is added to Showtime first.
+
+- **K1.** One Showtime menu and a helper, all 162 `<select>` replaced (the reader's 5 too), a CI check against a new `<select`.
+- **K2.** One tabs part and one switch part in Showtime; the 161 uses under 27 names move to them.
+- **K3.** One table part with a pinned name column and a column picker; the 144 tables move to it.
+- **K4.** One empty-state part with three slots (what this is, when it fills, a button to the place that fills it); the 425 hand-written lines move to it.
+- **K5.** A loading state on every screen change. A screen that fails shows the error in its own place with the reason and a retry, not a toast over the old screen. A failed autosave says why and what to do.
+- **K6.** The six undefined colour names become Showtime tokens, and a CI check that every `var(--name)` in the screens is a Showtime token or defined in its file.
+
+### 3. Time, and what needs you: agreed as a problem (2026-12-01)
+
+Claude's picks, Cain's to change. T2 and T3 touch rules he set; both were put to him by name and agreed on 2026-12-01.
+
+- **T1.** One open-decisions list in the engine (what, by when, what happens if you don't), read by Continue, Holiday, the pinned row, the inbox filter and Home. The four lists of today feed it or go.
+- **T2 (agreed by Cain, 2026-12-01).** Continue keeps stopping at every section, as Cain set it. A second gear beside it runs to the next thing that is yours (an item on the open-decisions list coming due, an answer you are waiting for coming back, a meeting or call at its hour, a live moment, your game) and plays the empty sections through. An empty stop says that nothing needs you and names what comes next.
+- **T3 (agreed by Cain, 2026-12-01; it replaces `calendar.md`'s "always stops for the huge moments").** Holiday returns for the huge moments that are yours and no longer for other teams' and other levels' (conference title day and the playoff rounds when you are not in them, the NFL playoffs, the Super Bowl and the NFL draft for a college coach); those go in the return's recap. The holiday dialog lists every huge date inside the span beside the meetings, each with the built "Stop for it" toggle, on for yours and off for the rest. Every return names its reason. No open decision passes silently: the staff member who would do it at an AI program does it and the recap says what he did, or the holiday stops for it, and the dialog shows which before you leave.
+- **T4.** What happened while you were away comes as one grouped recap (commits, misses and the rest by kind, each row opening its own page). A full-screen moment is for something that happens at the stop you are standing on.
+- **T5.** Signing day's stop opens the board the screens design already decided (`docs/design/screens.md`: "signing day hour by hour", "signing day → the board"): who signs today, the letters as they come in, who is still out, a call on each. "Finish the day" names what it skips and what that costs before it does it (the postgame press conference: the office reads a statement and the beat writers' trust drops), through the big-actions confirm (A1); the press conference is an item on the open-decisions list.
+- **T6.** Reports that don't need you come as one digest per desk and week (scouting trips as rows in one mail, as the recruiting desk's digest already does); a find that needs you keeps its own mail. The unread badge counts what needs you, and the rest counts quietly beside it. Measured again on a full world.
+- **T7.** No pick: the cause is not traced. Trace it on a full world first, together with Y1 (nothing closes a lead when a job ends).
+
+### 4. One fact, several forms: agreed as a problem (2026-12-01)
+
+Claude's picks, Cain's to change:
+
+- **O1.** One date-to-text helper in the engine and one in the screens, with one family of formats in the form the first playable's design already uses ("Wed 4 Mar", with the year where the year matters, hours on your local clock). The 19 Rust functions, 29 helpers and 47 inline calls go through them, and a CI check stops a new inline `toLocale...String`.
+- **O2.** One answer in the game to "which season is this" (the season today belongs to, and the season a screen opens on), read by all 27 places. No screen keeps its own fallback.
+- **O3.** The two scales stay as designed (`docs/design/screens.md`: lists show the staff's read as a range, the player page's level rating shows as a number). The big number gets its label where it stands ("89 among seniors") and a line on hover that says what it is and that lists show the read as a range.
+- **O4.** No pick: not traced to one cause. Trace first. The rule for the fix: every count on screen says what it counts (on the roster, counting toward the limit, signed, committed, offered), and each kind of count has one function.
+- **O5.** One helper that joins text and knows which pieces are names, so a marked name never loses its capital. The 91 helpers move to it and the 411 `to_lowercase()` calls are checked one by one.
+
+### 5. Big actions: agreed as a problem (2026-12-01)
+
+Claude's pick, Cain's to change:
+
+- **A1.** The game marks big commands in one table (cuts, releases, tags, trades, signings, firings, promotions, cancelled visits, pulled offers and the like). A big command without `confirmed` is refused and answers with its consequence (what happens, to whom, what it costs, whether it can be taken back), and `api()` shows the one dialog. A test fails on a command that changes a roster, a staff, a contract or an offer and is not in the table. A move in the world gets no undo, as in real life: the confirm carries the consequence instead. Your own lists (a board's order, a player taken off your list) get an undo on the toast, where nothing happened in the world.
+
+### 6. Save and load: agreed as a problem (2026-12-01)
+
+Claude's picks, Cain's to change:
+
+- **V1.** One ranking helper with a fixed tie-break, used by every ranking in the Data section; a search for every other place that ranks or lists out of a hash map; a test that draws every screen twice from one save and compares.
+- **Y3, the Load list.** An out-of-work save's row shows the day in the game's date form (O1), "Out of work" for the team and the last season coached. The rest of Y3 is fine.
+
+### 7. The first hour: agreed as a problem (2026-12-01)
+
+Claude's picks, Cain's to change:
+
+- **H1.** The World step's table takes the table part (K3) and fits its box, so Download is always on screen. Each world gets a plain name (its start year and its years of history), and the newest full world that fits this version of the game is marked "Recommended" and listed first. The seed and the build go to a detail line.
+- **H2.** The short sidebar (N1) takes the 62 doors away. Home shows your first week as a path: the first meetings at their hours and the first things that are yours, from the open-decisions list (T1), each with its button. This is not a tutorial: the beginner tutorial (Football 101) is its own update, paused by Cain. The notes meant for us leave the setup screens (`app/ui/pregame.js:790, 804`), with a CI check against "proposed, not confirmed" in the screens. Game day reads the calendar for a coach hired today (his first game and its date) in place of "Your season is over", the same cause as O2.
+
+### 8. After three seasons: agreed as a problem (2026-12-01)
+
+Claude's picks, Cain's to change:
+
+- **Y1.** When a job ends, the desk closes with it: the program's leads, its recruiting mail (filed under the old job and out of the unread count) and its Ground and Capital pages stay with the program. What is yours comes with you, as Ground already does for people (a new job drops the old program's memories and keeps your own, `docs/reference/how-it-works/ground.md`, `seed`). Out of work, the recap leads with your own story (how it ended, your record, the jobs open to you). The cause is not traced: first find what each list is keyed to (you or the program), together with T7.
+- **Y2.** The same cause and the same fix as T1 and T3, the open-decisions list. A deadline that is yours stops Continue on its day, shows on the pinned row and on Home with what it costs to leave it, and never passes silently on Holiday.
+
+### The small bugs
+
+No discussion needed: each one in the report's list is fixed at its cause.
