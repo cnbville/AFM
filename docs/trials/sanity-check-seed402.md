@@ -149,6 +149,7 @@ Claude's pick, Cain's to change:
 Claude's picks, Cain's to change:
 
 - **V1.** One ranking helper with a fixed tie-break, used by every ranking in the Data section; a search for every other place that ranks or lists out of a hash map; a test that draws every screen twice from one save and compares.
+  Built 2026-12-01 (thread "Fix Data rank ties after reload"; how it works in `docs/reference/how-it-works/records-and-data.md`, "Ranks and ties"). Rows that tie share a rank (1, 2, 2, 4) and list by id: Claude's pick, Cain's to change. The search found the same cause on the recruiting, portal, Concepts and Money pages, the game page and the NFL scouting coverage list, all fixed; and a second save and load bug beside it (the Data pages' kept seasons were not dropped when another world opened), fixed.
 - **Y3, the Load list.** An out-of-work save's row shows the day in the game's date form (O1), "Out of work" for the team and the last season coached. The rest of Y3 is fine.
 
 ### 7. The first hour: agreed as a problem (2026-12-01)

@@ -26,6 +26,7 @@ use afm_engine::world::tally::trends::{self as tr, Season as Tr};
 use afm_engine::world::tally::{self, Level};
 use serde_json::{Value, json};
 
+use super::rank;
 use super::teams::{self as tm, Lv, STATS};
 use super::{division_arg, state_arg, tier_arg, tier_key};
 use crate::views::{self, TeamRef};
@@ -274,6 +275,13 @@ fn world_key(w: &World) -> usize {
     w as *const World as usize ^ w.tally_dir().map_or(0, |p| p.as_os_str().len())
 }
 
+/// The seasons kept for the world that was open go (another opened).
+pub(super) fn forget() {
+    if let Ok(mut v) = TRENDS.lock() {
+        v.clear();
+    }
+}
+
 /// A season's trends rows at a level (a closed season read once and kept;
 /// the season being counted read off the open stores now).
 fn trend_pool(w: &World, level: Level, season: i32) -> Arc<Vec<Tr>> {
@@ -467,11 +475,7 @@ fn team(w: &World, args: &Value) -> Value {
                 .map(|n| {
                     let vals = s.values(n, &keep);
                     let mine = value(n, sq, trow, &s.lv);
-                    let rank = mine.and_then(|v| {
-                        n.up.map(|up| {
-                            1 + vals.iter().filter(|x| if up { x.1 > v + 1e-9 } else { x.1 < v - 1e-9 }).count()
-                        })
-                    });
+                    let rank = mine.and_then(|v| n.up.map(|up| rank::rank_in(vals.iter().map(|x| x.1), v, up)));
                     let mut g: Vec<f64> = vals.iter().map(|x| x.1).collect();
                     let n_teams = g.len();
                     json!({
