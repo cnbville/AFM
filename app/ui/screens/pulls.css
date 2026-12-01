@@ -48,7 +48,6 @@
 
 /* On a file page the panel sits among Showtime panels, full width. */
 .pl-wrap { margin-top: 16px; }
-.pl-wrap .fr-panel { background: var(--surface, var(--fr-raised)); }
 
 @media (max-width: 760px) {
   .fr .pl-row { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }

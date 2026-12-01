@@ -50,7 +50,7 @@
 .ho-hrow .when { color: var(--fg3); }
 .ho-hrow .ho-ln { color: var(--fg2); line-height: 1.35; }
 .ho-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; }
-.ho-hrow [data-stop][aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.ho-hrow [data-stop][aria-pressed="true"] { background: var(--fg); color: var(--on-fg); }
 .ho-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ho-sm { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); align-content: start; }
 .ho-sm p { margin: 0; font-size: 13px; color: var(--fg2); line-height: 1.4; }

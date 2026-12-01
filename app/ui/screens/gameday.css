@@ -216,7 +216,7 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .lv-crowd { color: var(--fg2); font-size: 12px; font-style: italic; margin-top: 2px; }
 .lv-crowd.big { font-size: 14px; margin: 0 0 8px; }
 .lv-signs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.lv-sign { padding: 5px 10px; border-radius: 6px; background: color-mix(in oklab, var(--fg) 92%, transparent); color: var(--bg); font-weight: 800; font-size: 12.5px; letter-spacing: .01em; transform: rotate(-1.2deg); }
+.lv-sign { padding: 5px 10px; border-radius: 6px; background: color-mix(in oklab, var(--fg) 92%, transparent); color: var(--on-fg); font-weight: 800; font-size: 12.5px; letter-spacing: .01em; transform: rotate(-1.2deg); }
 .lv-sign:nth-child(2n) { transform: rotate(1.4deg); }
 .lv-stands { margin-top: 18px; }
 .lv-yours { font-size: 9.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); background: color-mix(in oklab, var(--accent) 16%, transparent); padding: 1px 6px; border-radius: 5px; vertical-align: 1px; white-space: nowrap; }
