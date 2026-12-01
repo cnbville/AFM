@@ -87,9 +87,9 @@ From the thread "Discuss the 23 sanity check items". Discussion only: nothing he
 
 How Cain wants it: the problem explained first, then the fix. On the navigation group he answered "agree, all the fixes are ux/ui i trust you to make the right decision". Read as: he agrees a group is a real problem, and where a fix only changes how the screens look and work, Claude picks it and tells him; a fix that changes how the game plays still goes to him. Picks made under that trust are marked "Claude's pick, Cain's to change".
 
-Where the discussion stands: group 1 answered; groups 2 and 3 explained on 2026-12-01, not answered yet; groups 4 to 8 not discussed yet.
+Where the discussion stands: groups 1 to 3 answered ("agree, trust you for the fixes" on groups 2 and 3, 2026-12-01 18:32 UTC); groups 4 to 8 and the small bugs explained the same evening, not answered yet.
 
-Two of group 3's findings touch rules Cain set himself, so a change there is a change to an agreed design and needs his own word, not a pick:
+Two of group 3's findings touch rules Cain set himself. He was told so before he answered, and the two picks (T2, T3 below) were put to him in the thread by name on 2026-12-01; he has not answered them yet, so they stay "proposed, not confirmed" until he does:
 - T2: Continue stopping at every section, six times a day, is Cain's decision of 2026-10-30 (`docs/design/day-sections.md`, topic 1: he wanted an answer to an NIL offer the same day, not a day later).
 - T3: holiday mode stopping for every huge moment is the agreed rule in `docs/design/calendar.md` ("It always stops for the huge moments, like the draft"). The empty reason line is a plain bug either way.
 
@@ -102,3 +102,26 @@ Claude's picks, Cain's to change:
 - **N3.** The host owns the one tab row; a wrapped page hands its tabs up as a second level.
 - **N4.** Fixed with N3 (the crumb after a redirect, the meeting's doubled title).
 - **N5.** "Out of work" is a seat of its own in the sidebar table with a short list (Home, the inbox, the jobs open to you, Your career, the calendar, save and load). The exact list is set when the lane is briefed.
+
+### 2. Screens and Showtime: agreed as a problem (2026-12-01)
+
+Claude's picks, Cain's to change. The rule behind all six: a screen takes its parts from Showtime, and a part Showtime lacks is added to Showtime first.
+
+- **K1.** One Showtime menu and a helper, all 162 `<select>` replaced (the reader's 5 too), a CI check against a new `<select`.
+- **K2.** One tabs part and one switch part in Showtime; the 161 uses under 27 names move to them.
+- **K3.** One table part with a pinned name column and a column picker; the 144 tables move to it.
+- **K4.** One empty-state part with three slots (what this is, when it fills, a button to the place that fills it); the 425 hand-written lines move to it.
+- **K5.** A loading state on every screen change. A screen that fails shows the error in its own place with the reason and a retry, not a toast over the old screen. A failed autosave says why and what to do.
+- **K6.** The six undefined colour names become Showtime tokens, and a CI check that every `var(--name)` in the screens is a Showtime token or defined in its file.
+
+### 3. Time, and what needs you: agreed as a problem (2026-12-01)
+
+Claude's picks, Cain's to change. T2 and T3 change rules he set: proposed, not confirmed until he answers them by name.
+
+- **T1.** One open-decisions list in the engine (what, by when, what happens if you don't), read by Continue, Holiday, the pinned row, the inbox filter and Home. The four lists of today feed it or go.
+- **T2 (proposed, not confirmed).** Continue keeps stopping at every section, as Cain set it. A second gear beside it runs to the next thing that is yours (an item on the open-decisions list coming due, an answer you are waiting for coming back, a meeting or call at its hour, a live moment, your game) and plays the empty sections through. An empty stop says that nothing needs you and names what comes next.
+- **T3 (proposed, not confirmed).** Holiday returns for the huge moments that are yours and no longer for other teams' and other levels' (conference title day and the playoff rounds when you are not in them, the NFL playoffs, the Super Bowl and the NFL draft for a college coach); those go in the return's recap. The holiday dialog lists every huge date inside the span beside the meetings, each with the built "Stop for it" toggle, on for yours and off for the rest. Every return names its reason. No open decision passes silently: the staff member who would do it at an AI program does it and the recap says what he did, or the holiday stops for it, and the dialog shows which before you leave.
+- **T4.** What happened while you were away comes as one grouped recap (commits, misses and the rest by kind, each row opening its own page). A full-screen moment is for something that happens at the stop you are standing on.
+- **T5.** Signing day's stop opens the board the screens design already decided (`docs/design/screens.md`: "signing day hour by hour", "signing day → the board"): who signs today, the letters as they come in, who is still out, a call on each. "Finish the day" names what it skips and what that costs before it does it (the postgame press conference: the office reads a statement and the beat writers' trust drops), through the big-actions confirm (A1); the press conference is an item on the open-decisions list.
+- **T6.** Reports that don't need you come as one digest per desk and week (scouting trips as rows in one mail, as the recruiting desk's digest already does); a find that needs you keeps its own mail. The unread badge counts what needs you, and the rest counts quietly beside it. Measured again on a full world.
+- **T7.** No pick: the cause is not traced. Trace it on a full world first, together with Y1 (nothing closes a lead when a job ends).
