@@ -27,6 +27,8 @@ Dark is the main theme. Light is opt-in (`data-theme="light"`) for apps used in 
 
 Text on a hero, poster or room is always white, because those surfaces are dark in both themes.
 
+Use only names that exist. CSS gives no error for a `var(--name)` nobody defines: the property drops to its parent's value (white text on a white `fg` sign) or to the fallback after the comma, which never follows the light theme. In AFM, CI fails on such a name (`.github/scripts/css_vars.py`). A screen's own names go on its root; a part that can sit outside that root reads them with a Showtime fallback, `var(--sl-dim, var(--fg3))`.
+
 ## Type
 
 One family, **Archivo**, used at three widths. That is the trick that makes it feel designed.
