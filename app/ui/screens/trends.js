@@ -241,7 +241,7 @@ async function trComps(id, P, t) {
 }
 
 // The player page's Trends tab: his curve and his comps.
-PLAYER_TABS.push({ name: "Trends", after: "Data", draw: async (p) => `<div class="sl dt tr">${await trCurve(p.id, keep("trp:" + p.id, {}))}</div>` });
+playerTab("Trends", { draw: async (p) => `<div class="sl dt tr">${await trCurve(p.id, keep("trp:" + p.id, {}))}</div>` });
 
 // ---------- Compare (item 30, board 54) ----------
 const CMP_TABS = ["Players", "Teams"];

@@ -193,6 +193,13 @@ a { color: inherit; }
 .tabsline { display: flex; flex-wrap: wrap; gap: 0 22px; border-bottom: 1px solid var(--hair); }
 .tabsline button { white-space: nowrap; border: 0; background: none; padding: 10px 0; color: var(--fg2); font-weight: 600; font-size: 13.5px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabsline button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+/* A row of tabs under a tab row, as pills: a group's own tabs on the player
+   page, the four parts of his Development tab. */
+.subtabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: var(--radius-full); background: var(--fill-1); }
+.subtabs button { display: flex; align-items: center; gap: 8px; padding: 7px 16px; border: 0; border-radius: var(--radius-full); font: inherit; font-weight: 600; white-space: nowrap; color: var(--fg2); background: transparent; cursor: pointer; }
+.subtabs button:hover { color: var(--fg); }
+.subtabs button[aria-selected="true"] { color: var(--fg); background: var(--fill-3); }
+.subtabs button small { color: var(--fg3); font-size: 11px; font-weight: 800; }
 /* A sidebar entry's pages as tabs over the page (screens/hosts.js): above
    the film room's backdrop, one size up from a page's own tabs. */
 .host-bar { position: relative; z-index: 1; }

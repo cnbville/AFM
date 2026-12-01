@@ -325,9 +325,7 @@ function bdThrowNote(a, kind) {
   return `Solid, not special: ${c} of ${a.length}, ${bdSigned(epa)} points a throw.`;
 }
 
-PLAYER_TABS.push({
-  name: "Passing",
-  after: "Stats",
+playerTab("Passing", {
   show: (p) => p.pos === "QB",
   draw: async (p) => {
     const x = await api("board_passmap", { id: p.id });
