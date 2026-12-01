@@ -343,7 +343,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 
 **19. The FBS home edge is short, and so are finals by 3 and 7.** Home teams win 54.9% (real 58.5%). 6.7% of games end by 3 (real 9.9%) and 6.2% by 7 (8.6%). Not traced. Status: new.
 
-**20. FBS portal entrants lag the latest real rise.** 3,097 in 2024 (real about 3,700 in 2025, Hudl). Near real for 2021-22. Status: new.
+**20. FBS portal entrants lag the latest real rise.** 3,097 in 2024 (real about 3,700 in 2025, Hudl). Near real for 2021-22. Status: new. Measured again 2026-12-01 on the future run's book (thread "Fix falling FBS portal entries"; `future-run-seed321.md`, "Against real"): Hudl's count is only the entrants it tracked. Like for like, with walk-ons counted as the world counts them, the reports give more than 4,900 FBS entrants for the 2025 cycle and nearly 4,000 for the 2026 cycle, the first under the House limit, a real fall of 18% to 23%. The world reads 3,213 and 3,223, about 34% and 19% under, with no fall. FCS is near real. Every real figure there is reported, not verified (search summaries; the pages could not be opened), so the size waits for counts read from their pages. Cain 2026-12-01: the real target is those counts in place of Hudl's. Status: measured, not built.
 
 **21. Draft picks come from too many colleges.** 118 colleges with a pick a year (real 97), 8.2% of picks from FCS (real 6%). Status: new.
 
