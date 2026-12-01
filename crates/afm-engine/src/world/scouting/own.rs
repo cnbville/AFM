@@ -153,10 +153,12 @@ pub(crate) fn open_review(w: &mut World) {
         "The May review: your {n} scouts' contracts end on {}. Renew, raise, promote or let go, with each man's look-backs in front of you.",
         due.pretty()
     );
+    // The review closes on its day (`day`, `close_review`): a scout with
+    // no call is kept as he is.
     w.calendar.post(
         Event::new(w.today, Level::Nfl, CalKind::Coaching, Loudness::Medium, text)
             .team(t)
-            .decision()
+            .due(crate::calendar::zone::moment(due, 0), "Every scout you haven't decided on is kept on at his pay.")
             .rule("The May review"),
     );
 }

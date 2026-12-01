@@ -171,6 +171,29 @@ pub fn label(w: &World, s: &Scene) -> (Tone, String) {
     }
 }
 
+/// What happens to a meeting you neither hold nor hand on by its sweep
+/// (`scene::day`, `overnight`), in a sentence: the man who takes it, or
+/// the standard or skip it falls to (the open-decisions list,
+/// `world::decisions`). Cheap: no projection is run.
+pub fn if_not(w: &World, s: &Scene) -> String {
+    match s.kind {
+        Kind::OneOnOne | Kind::FlightRisks => taker(&label(w, s).1),
+        k if k.is_pitch() => taker(&label(w, s).1),
+        _ => {
+            let f = fixed(w, s);
+            if f.text.is_empty() { format!("{}.", f.word) } else { format!("{}. {}", f.word, f.text) }
+        }
+    }
+}
+
+/// "Hand to wide receivers coach Davis" as "Wide receivers coach Davis
+/// holds it for you."
+fn taker(label: &str) -> String {
+    let who = label.strip_prefix("Hand to ").unwrap_or(label);
+    let plural = who.ends_with("coaches") || who.ends_with("staffs");
+    format!("{} {} it for you.", up(who), if plural { "hold" } else { "holds" })
+}
+
 /// A standard or a skip, worked out in words.
 struct Fixed {
     tone: Tone,

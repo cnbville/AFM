@@ -420,15 +420,24 @@ function frame(content, crumb) {
   </div>`;
 }
 
-// Things that must be answered sit under Continue with their deadlines
-// (topic 1); each opens its decision.
+// What needs you sits under Continue (topic 1; the open-decisions list,
+// lane T1): what holds the clock, then by the day each lapses, each with
+// what happens if you leave it. Each opens its decision; the rest wait in
+// the inbox's "Needs you".
+function needOpen(p) {
+  return p.mail != null ? `data-act="openmail" data-id="${p.mail}"` : p.go ? `data-go="${esc(p.go)}"${p.id != null ? ` data-id="${p.id}"` : ""}${p.args ? ` data-args='${esc(JSON.stringify(p.args))}'` : ""}` : "";
+}
+function needWhen(p) {
+  if (p.holds) return "Waiting now";
+  if (!p.by) return p.date || "";
+  return `By ${p.in === 0 ? "today" : p.by}${p.at ? ", " + p.at : ""}`;
+}
 function pinnedHtml(st) {
-  const list = (st.pinned || []).slice(0, 4);
+  const all = st.pinned || [];
+  const list = all.slice(0, 4);
   if (!list.length) return "";
-  return `<div class="pinned">${list.map((p) => {
-    const open = p.mail != null ? `data-act="openmail" data-id="${p.mail}"` : p.go ? `data-go="${esc(p.go)}"${p.id != null ? ` data-id="${p.id}"` : ""}${p.args ? ` data-args='${esc(JSON.stringify(p.args))}'` : ""}` : "";
-    return `<button class="pin" ${open}><span class="pdot"></span><span class="ptxt"><b>${esc(p.text)}</b><small>${esc(p.rule || "Needs your answer")}</small></span><span class="when">${esc(p.by ? "Answer by " + p.by : p.date || "")}</span></button>`;
-  }).join("")}</div>`;
+  const more = (st.needs || all.length) - list.length;
+  return `<div class="pinned">${list.map((p) => `<button class="pin" ${needOpen(p)}><span class="pdot"></span><span class="ptxt"><b>${esc(p.text)}</b><small>${esc(p.rule || "Needs your answer")}</small></span><span class="when">${esc(needWhen(p))}</span></button>`).join("")}${more > 0 ? `<button class="pin pin-more" data-go="inbox" data-args='{"show":"need"}'><span></span><span class="ptxt"><small>${more} more ${more === 1 ? "waits" : "wait"} on you in the inbox</small></span><span></span></button>` : ""}</div>`;
 }
 
 // The path you took since your last sidebar click, each step a link (L7).
@@ -831,7 +840,9 @@ async function autosaveTick() {
 setInterval(autosaveTick, 30000);
 
 // ---------- Continue ----------
-async function cont() {
+// `args.staff` hands every meeting that waits to your staff first (the
+// dialog when several wait).
+async function cont(args = {}) {
   if (S.busy) return;
   S.busy = true;
   // Only the button and the bar change while the days play: drawing the
@@ -845,7 +856,7 @@ async function cont() {
   document.documentElement.classList.add("running");
   const from = S.route;
   try {
-    const r = await api("continue", {});
+    const r = await api("continue", args);
     S.status = r.status;
     S.busy = false;
     document.documentElement.classList.remove("running");
@@ -853,6 +864,9 @@ async function cont() {
     // to your staff from its page.
     if (r.blocked) {
       const b = r.blocked;
+      // Several wait (a new year's meetings, a morning of calls): all of
+      // them at once, each with who takes it, and one way to hand them on.
+      if (b.list && b.list.length > 1) { contWaiting(b.list); return; }
       toast(`${b.text} is waiting. Hold it or hand it to your staff first${b.more ? ` (${b.more} more after it)` : ""}.`);
       if (screens.people_scene && !(S.route.screen === "people_scene" && S.route.args && S.route.args.id === b.meeting)) go("people_scene", { id: b.meeting }); else render();
       return;
@@ -886,6 +900,23 @@ async function cont() {
     toast(e.message);
     render();
   }
+}
+
+// Every meeting that holds Continue: open one to hold it, or hand them
+// all to your staff and play on.
+async function contWaiting(list) {
+  const rows = list.map((m) => `<button type="button" class="pin" data-meet="${m.id}"><span class="pdot"></span><span class="ptxt"><b>${esc(m.text)}</b><small>${esc(m.if_not)}</small></span><span class="when">${esc(m.kind)}</span></button>`).join("");
+  const { f, answer } = dialog(`<b>${list.length} meetings are waiting</b><small class="sub">The days play on once each is held or handed on. Open one to hold it yourself, or hand them all on: each goes as its line says.</small><div class="need-dlg">${rows}</div>`, `Hand all ${list.length} on and continue`, () => true);
+  let opened = false;
+  f.addEventListener("click", (ev) => {
+    const row = ev.target.closest("[data-meet]");
+    if (!row) return;
+    opened = true;
+    f.querySelector("[data-dlg=no]").click();
+    go("people_scene", { id: Number(row.dataset.meet) });
+  });
+  if (await answer) cont({ staff: true });
+  else if (!opened) render();
 }
 
 // ---------- events ----------

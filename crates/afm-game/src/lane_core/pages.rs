@@ -266,6 +266,9 @@ pub fn dashboard(w: &World) -> Value {
         "around": around,
         "mail": mail_rows,
         "know": super::hero::know(w, me),
+        // What needs you (the open-decisions list): each with its day and
+        // what happens if you leave it.
+        "needs": super::needs::rows(w),
     })
 }
 

@@ -28,7 +28,7 @@ pub mod school;
 pub mod walk_ons;
 
 use super::World;
-use crate::calendar::{Date, Event, Kind, Level, Loudness};
+use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment};
 
 /// Who handles a duty for your team.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -348,6 +348,24 @@ pub(crate) fn tell_about(w: &mut World, d: Date, text: String, decision: bool, w
 
 /// The same, with the college programs it names linked too.
 pub(crate) fn tell_links(w: &mut World, d: Date, text: String, decision: bool, who: &[usize], schools: &[usize]) {
+    tell_full(w, d, text, decision, who, schools, None);
+}
+
+/// A decision for your inbox with the moment it lapses and what happens
+/// then (the open-decisions list, `world::decisions`).
+pub(crate) fn tell_due(w: &mut World, d: Date, text: String, who: &[usize], by: Moment, if_not: String) {
+    tell_full(w, d, text, true, who, &[], Some((by, if_not)));
+}
+
+fn tell_full(
+    w: &mut World,
+    d: Date,
+    text: String,
+    decision: bool,
+    who: &[usize],
+    schools: &[usize],
+    due: Option<(Moment, String)>,
+) {
     let Some(seat) = w.seat else { return };
     let mut e = Event::new(d, seat.level, Kind::Deadline, Loudness::Medium, text).rule("Your front office");
     for &i in who {
@@ -383,6 +401,9 @@ pub(crate) fn tell_links(w: &mut World, d: Date, text: String, decision: bool, w
     }
     if decision {
         e = e.decision();
+        if let Some((by, if_not)) = due {
+            e = e.due(by, if_not);
+        }
     }
     w.calendar.post(e);
 }

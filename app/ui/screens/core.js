@@ -1354,7 +1354,7 @@ document.addEventListener("keydown", (ev) => {
 // ---------- holiday mode on screen ----------
 async function holiday() {
   const picked = new Set();
-  const { f: box } = dialog(`<b>Go on holiday</b><p class="sub">Your staff runs the team while you're away and makes every call for you, meetings and choices included. The game comes back early only for a huge moment: the draft, the NFL's cutdown day and trade deadline, the playoffs and title games, or one of your own team's biggest games. Signing days and the tag deadline don't bring you back.</p>
+  const { f: box } = dialog(`<b>Go on holiday</b><p class="sub">Your staff runs the team while you're away and makes every call for you, meetings and choices included. The game comes back early for a huge moment (the draft, the NFL's cutdown day and trade deadline, the playoffs and title games, or one of your own team's biggest games) and for a decision of yours that comes due on the way, such as a letter's answer-by day or the NIL payday with players who have no deal: you are back the morning it is due. What is due the day you leave is on the row under Continue.</p>
     <div class="seg hseg">${[[7, "A week"], [14, "Two weeks"], [30, "A month"], [90, "Three months"]].map(([d, t], i) => `<button type="button" data-days="${d}" aria-pressed="${i === 0}">${t}</button>`).join("")}</div>
     <div class="ho-prev"></div>`, "Go on holiday", async (b) => {
     const pressed = b.querySelector('.hseg [aria-pressed="true"]');
@@ -1742,6 +1742,12 @@ function mailRow(m) {
     <span class="mtags">${tag}${clears}${(m.keys || []).slice(0, 2).map((k) => `<span class="tag key">${esc(k)}</span>`).join("")}</span>
     <span class="mtime">${esc(m.time)}</span></div>`;
 }
+// What needs you (the open-decisions list, lane T1) as rows: what it is,
+// what happens if you leave it, and by when; each opens its decision.
+function needsHtml(list, n) {
+  if (!list.length) return '<div class="empty">Nothing waits on your call.</div>';
+  return `<div class="needs">${list.slice(0, n).map((p) => `<button class="need-row" ${needOpen(p)}><span class="need-copy"><small>${esc(p.kind)}</small><b>${esc(p.text)}</b><em>${esc(p.if_not)}</em></span><span class="need-when ${p.holds || p.in === 0 ? "now" : ""}">${esc(needWhen(p))}</span></button>`).join("")}</div>`;
+}
 // What a hero slide's button opens, in words.
 const SLIDE_GO = { game: "Game page", games: "Game pages", schedule: "Schedule", player: "Player page", team: "Team page", coach: "Coach page", standings: "Standings", inbox: "Read it", news: "News", calendar: "Calendar", roster: "Squad", recruiting: "Recruiting", history: "History", leaders: "Leaderboards" };
 screens.home = async () => {
@@ -1794,6 +1800,7 @@ screens.home = async () => {
         <div class="panel"><h2>Around football <small>what concerns you</small></h2>${x.around.length ? `<div class="feed">${x.around.map((e) => `<div class="feed-row"><span class="feed-when">${esc(e.date)}</span><span class="feed-kind">${esc(e.kind)}</span><span>${rich(e.text)}</span></div>`).join("")}</div>` : '<div class="empty">Quiet around the league.</div>'}</div>
       </div>
       <div class="col">
+        <div class="panel"><h2>Needs you <small>${x.needs && x.needs.length ? `${x.needs.length} open · <a class="link" data-go="inbox" data-args='{"show":"need"}'>all of them</a>` : "what waits on your call"}</small></h2>${needsHtml(x.needs || [], 6)}</div>
         <div class="panel"><h2>The next seven days</h2>${week}</div>
         <div class="panel"><h2>${esc(boss.role)}</h2>${bossCard}</div>
         <div class="panel"><h2>${esc(x.team.name)} in words</h2><div class="words">${x.words.map((w) => `<p>${rich(w)}</p>`).join("")}</div></div>
@@ -1822,11 +1829,15 @@ function ibRow(m) {
 screens.inbox = async (a) => {
   const M = keep("mail", { show: "all", key: "", q: "", saved: false });
   if (a.key) { M.key = a.key; delete a.key; }
+  if (a.show) { M.show = a.show; M.key = ""; M.q = ""; M.saved = false; delete a.show; }
   const x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved });
   if (S.status) S.status.unread = x.unread;
   title("Inbox");
   let day = null;
-  const rows = x.rows.map((m) => {
+  // "Needs you" holds what has no letter of its own too (a meeting, a
+  // calendar call, a story, the NIL payday), above the letters.
+  const beside = M.show === "need" && x.decisions && x.decisions.length ? `<div class="mday">Waiting on you, no letter of its own</div>${needsHtml(x.decisions, x.decisions.length)}` : "";
+  const rows = beside + x.rows.map((m) => {
     const h = m.day !== day ? `<div class="mday">${esc(m.day)}</div>` : "";
     day = m.day;
     return h + ibRow(m);

@@ -516,6 +516,10 @@ pub(crate) fn bank_line(
 
 /// Adds a scene for you: it gets its id and, when it stops Continue, a line
 /// on the calendar waiting on your answer.
+/// The rule on a meeting's calendar line (`add`): the line is the meeting's,
+/// and the meeting is its own entry on the open-decisions list.
+pub const CAL_RULE: &str = "people: meeting";
+
 pub fn add(w: &mut World, mut s: Scene) -> u32 {
     w.folk.next_scene += 1;
     s.id = w.folk.next_scene;
@@ -533,7 +537,7 @@ pub fn add(w: &mut World, mut s: Scene) -> u32 {
     let id = s.id;
     if s.stops {
         let text = cal_text(&s);
-        super::post_mine(w, s.date, Loudness::Medium, true, "people: meeting", &text);
+        super::post_mine(w, s.date, Loudness::Medium, true, CAL_RULE, &text);
     }
     super::letters::for_scene(w, &s);
     w.folk.scenes.push(s);

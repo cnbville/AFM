@@ -219,6 +219,19 @@ pub struct Event {
     /// The names in `text` the screens link (L2; see the module notes).
     #[serde(default)]
     pub refs: Vec<Ref>,
+    /// A decision's day and what happens if you don't make it (the
+    /// open-decisions list, `world::decisions`), when its maker knows them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due: Option<Box<Due>>,
+}
+
+/// When a decision on the calendar lapses and what happens then.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Due {
+    /// The Eastern moment it lapses.
+    pub by: Moment,
+    /// What happens if you don't decide by then, in words.
+    pub if_not: String,
 }
 
 impl Event {
@@ -242,6 +255,7 @@ impl Event {
             season: None,
             regular: false,
             refs: Vec::new(),
+            due: None,
         }
     }
     /// Links `name` in the text to `to` (L2).
@@ -291,6 +305,12 @@ impl Event {
     }
     pub fn decision(mut self) -> Event {
         self.needs_decision = true;
+        self
+    }
+    /// A decision with its day and what happens if you don't make it.
+    pub fn due(mut self, by: Moment, if_not: impl Into<String>) -> Event {
+        self.needs_decision = true;
+        self.due = Some(Box::new(Due { by, if_not: if_not.into() }));
         self
     }
     pub fn program(mut self, p: usize) -> Event {

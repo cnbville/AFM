@@ -689,7 +689,9 @@ pub(crate) fn call_in(w: &mut World, d: Date, buyer: usize, _seller: usize, i: u
         until.pretty()
     );
     w.front_office.trades.calls.push(Call { date: d, until, buyer, player: id, picks, answered: false });
-    super::tell_about(w, d, text, true, &[i]);
+    // The call runs out at the end of its day (`day`).
+    let by = crate::calendar::zone::moment(until, crate::calendar::zone::DAY - 1);
+    super::tell_due(w, d, text, &[i], by, format!("The call lapses and {name} stays with you."));
 }
 
 /// Your answer to a call: yes makes the trade as offered.

@@ -1,0 +1,345 @@
+//! What needs you: one list of every open decision at your seat (the
+//! seed 402 sanity check, lane T1). Each entry says what it is, by when,
+//! and what happens if you don't make it.
+//!
+//! Before this list, four places each kept their own "needs you": the
+//! meetings that wait (`folk::scene::waiting`, the only one Continue read),
+//! the letters with an answer-by day (the game crate's inbox, which the
+//! clock never saw), the calendar's lines that wait on your call (the
+//! pinned row) and the stories you decide (This week's badge). Holiday
+//! mode read none of them, so a deadline of yours could pass while you
+//! were away and only show afterwards (July 1's NIL payday with players
+//! who had no deal). Every reader now reads this list: Continue's hold,
+//! holiday mode's return, the pinned row, the inbox's "Needs you" and
+//! Home.
+//!
+//! It is read, never stored: each entry is worked out from the store that
+//! owns it (a scene, a letter, a calendar line, a story, your NIL desk), so
+//! an entry closes the moment its store does.
+
+use super::World;
+use super::clock::hour;
+use super::desk::{self, Mail};
+use super::folk::scene::{self, Kind as SceneKind, Scene};
+use crate::calendar::{Date, Event, Moment, zone};
+
+/// Where a decision lives, so a screen can open it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// A meeting or call (scene id).
+    Meeting(u32),
+    /// A letter on your desk (mail id).
+    Mail(u64),
+    /// A calendar line that waits on your call: its day and its place in
+    /// that day's list.
+    Posted(Date, u16),
+    /// A story you decide (story id).
+    Story(u32),
+    /// July 1's NIL payday with players on your roster who have no deal.
+    NilPayday,
+}
+
+/// One open decision.
+#[derive(Clone, Debug)]
+pub struct Decision {
+    pub source: Source,
+    /// The kind in a word or two, for a row's small line.
+    pub kind: &'static str,
+    /// What it is, in plain words (no link markup).
+    pub what: String,
+    /// The day it opened (it came in, was set, was posted).
+    pub since: Date,
+    /// The Eastern moment it lapses. None: nothing ends it but you (or the
+    /// letter clearing from the inbox).
+    pub by: Option<Moment>,
+    /// What happens if you don't make it, in words.
+    pub if_not: String,
+    /// Continue can't play past it: a meeting whose hour has come, until
+    /// you hold it or hand it on.
+    pub holds: bool,
+    /// Letting it lapse changes something and nobody makes it for you:
+    /// holiday mode comes back for it on its day.
+    pub costs: bool,
+}
+
+/// How long before July 1 the NIL payday goes on the list when players
+/// have no deal (Claude's pick, Cain's to change: a month, so the June
+/// holiday comes back for it and the desk has time).
+pub const NIL_AHEAD: i32 = 30;
+
+/// How far back a calendar line with no day of its own stays open: the
+/// pinned row's two weeks.
+const POSTED_BACK: i32 = 14;
+
+/// How far back a calendar line with a day of its own is looked for.
+const DUE_BACK: i32 = 60;
+
+/// Every open decision at your seat: the meetings that hold Continue
+/// first, then by the moment each lapses (soonest first), then the ones
+/// with no day, newest first. Empty without a career.
+pub fn open(w: &World) -> Vec<Decision> {
+    if w.career.is_none() {
+        return Vec::new();
+    }
+    let mut v = Vec::new();
+    meetings(w, &mut v);
+    letters(w, &mut v);
+    posted(w, &mut v);
+    stories(w, &mut v);
+    nil_payday(w, &mut v);
+    v.sort_by(|a, b| {
+        b.holds.cmp(&a.holds).then_with(|| match (a.by, b.by) {
+            (Some(x), Some(y)) => x.cmp(&y),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => b.since.cmp(&a.since),
+        })
+    });
+    v
+}
+
+/// The meetings Continue can't play past, in the order they came (their
+/// scene ids): the list's `holds` entries.
+pub fn holding(w: &World) -> Vec<u32> {
+    scene::waiting(w).iter().map(|s| s.id).collect()
+}
+
+/// The first decision that costs something and lapses after now and by
+/// `before`, among the ones not in `seen`: holiday mode comes back for it
+/// (`clock::holiday_to_with`).
+pub fn lapsing(w: &World, seen: &[Source], before: Moment) -> Option<Decision> {
+    let now = w.now();
+    open(w).into_iter().find(|d| d.costs && !seen.contains(&d.source) && d.by.is_some_and(|b| b > now && b <= before))
+}
+
+/// Whether a letter waits on you (the inbox's "Needs you"): unanswered,
+/// and either a letter about a meeting of today or before that is still
+/// open (one set for a later day waits on you from its day), or one with
+/// answers whose day to answer by has not passed, or, with no such day,
+/// one with an answer that does something to people (a call, a note, a
+/// vote). An answer that only files the reply or adds names to your list
+/// is not a need. Once its day has passed, what happens without you has
+/// happened, so it no longer waits (before, a letter with an acting
+/// answer stayed "Needs you" after its day: the lesson letter still open a
+/// week on).
+pub fn mail_open(w: &World, m: &Mail) -> bool {
+    if m.answered.is_some() {
+        return false;
+    }
+    if let Some(id) = scene_of(m) {
+        return w.folk.scenes.iter().any(|s| s.id == id && meeting_open(s) && s.date <= w.today);
+    }
+    !m.answers.is_empty()
+        && match m.answer_by {
+            Some(d) => d >= w.today,
+            None => m.answers.iter().any(|a| !desk::act::files_only(a.act)),
+        }
+}
+
+/// The meeting a letter was written for, when it is one (it carries no
+/// answers of its own: the meeting is the answer).
+fn scene_of(m: &Mail) -> Option<u32> {
+    let id = m.id ^ super::folk::letters::SCENE_LETTER;
+    (m.answers.is_empty() && id <= u64::from(u32::MAX)).then_some(id as u32)
+}
+
+/// A meeting that waits on you: not over, and either one that stops the
+/// clock or a call to rule on (a rule broken, a second opinion).
+fn meeting_open(s: &Scene) -> bool {
+    !s.done && (s.stops || matches!(s.kind, SceneKind::Discipline | SceneKind::SecondOpinion))
+}
+
+/// The moment the clock's sweeps hand a meeting that rang at `at` on day
+/// `d` to your staff: the office hour's (`scene::day`) when it rang before
+/// it, else the overnight one (`scene::overnight`). A sweep already past
+/// moves on to the next.
+fn swept(w: &World, at: Moment, d: Date) -> Moment {
+    let now = w.now();
+    let d = d.max(w.today);
+    let office = zone::moment(d, hour::OFFICE);
+    let night = zone::moment(d, hour::OVERNIGHT);
+    if at < office && office > now {
+        office
+    } else if night > now {
+        night
+    } else {
+        zone::moment(d.add(1), hour::OFFICE)
+    }
+}
+
+fn meetings(w: &World, v: &mut Vec<Decision>) {
+    let waiting = holding(w);
+    // Today's and any left from before: one set for a later day is on the
+    // list from its day (the takeover's two weeks set dozens at once).
+    for s in w.folk.scenes.iter().filter(|s| meeting_open(s) && s.date <= w.today) {
+        // One that stops the clock holds it once its hour has come; before
+        // that it is on the list with its hour.
+        let holds = waiting.contains(&s.id);
+        let by = if s.stops {
+            swept(w, scene::rings(w, s), s.date)
+        } else {
+            // A call to rule on lapses a week on (`scene::day`).
+            zone::moment(s.date.add(7), hour::OFFICE)
+        };
+        v.push(Decision {
+            source: Source::Meeting(s.id),
+            kind: if s.kind == SceneKind::Story {
+                "A story you decide"
+            } else if !s.stops {
+                "A call to rule on"
+            } else if holds {
+                "A meeting waits for you"
+            } else {
+                "A meeting today"
+            },
+            what: super::folk::plain(&s.title),
+            since: s.date,
+            by: Some(by),
+            if_not: super::folk::handoff::if_not(w, s),
+            holds,
+            costs: false,
+        });
+    }
+}
+
+fn letters(w: &World, v: &mut Vec<Decision>) {
+    let Some(c) = &w.career else { return };
+    for m in c.desk.mails.iter().filter(|m| scene_of(m).is_none() && desk::arrived(w, m) && mail_open(w, m)) {
+        let acts = m.answers.iter().any(|a| !desk::act::files_only(a.act));
+        let if_not = if !m.if_not.is_empty() {
+            m.if_not.clone()
+        } else if !acts {
+            "Nothing changes: the answers only file your reply.".to_string()
+        } else if m.answer_by.is_some() {
+            "No answer by then: nothing is done for you.".to_string()
+        } else {
+            "No day on it: the chance passes when the letter clears.".to_string()
+        };
+        v.push(Decision {
+            source: Source::Mail(m.id),
+            kind: "A letter to answer",
+            what: super::folk::plain(&m.subject),
+            since: m.date,
+            by: m.answer_by.map(|d| zone::moment(d, zone::DAY - 1)),
+            if_not,
+            holds: false,
+            costs: m.answer_by.is_some() && acts,
+        });
+    }
+}
+
+/// Whether a calendar line is on screen yet (the six-part day: nothing
+/// shows before its hour, except the dated kinds that are known ahead).
+fn posted_shown(w: &World, d: Date, e: &Event) -> bool {
+    use crate::calendar::Kind;
+    let shown = w.has_come(e.when)
+        || matches!(e.kind, Kind::Date | Kind::Window | Kind::Deadline | Kind::Slot | Kind::Practice | Kind::Rhythm);
+    shown && (d <= w.today || (e.when.timed() && w.has_come(e.when)))
+}
+
+fn posted(w: &World, v: &mut Vec<Decision>) {
+    let seat = w.seat;
+    let now = w.now();
+    let from = w.today.add(-DUE_BACK);
+    for (d, evs) in w.calendar.events.range(from..=w.today.add(1)) {
+        for (k, e) in evs.iter().enumerate() {
+            if !e.needs_decision
+                // Meetings and the stories' asks have their own entries
+                // (the meeting, the letter).
+                || e.rule == scene::CAL_RULE
+                || e.rule == super::stories::ASK_RULE
+                || !(seat.is_some_and(|s| s.cares(e)) || matches!(e.rule, "Your school" | "Your career"))
+                || !posted_shown(w, *d, e)
+            {
+                continue;
+            }
+            let (by, if_not) = match &e.due {
+                Some(due) if due.by <= now => continue,
+                Some(due) => (Some(due.by), due.if_not.clone()),
+                None if *d < w.today.add(-POSTED_BACK) => continue,
+                None => (None, "No day on it: it waits for your call.".to_string()),
+            };
+            v.push(Decision {
+                source: Source::Posted(*d, k as u16),
+                kind: if e.rule.is_empty() { "Your call" } else { posted_kind(e) },
+                what: super::folk::plain(&e.text),
+                since: *d,
+                costs: by.is_some(),
+                by,
+                if_not,
+                holds: false,
+            });
+        }
+    }
+}
+
+/// A calendar line's rule in a row's words.
+fn posted_kind(e: &Event) -> &'static str {
+    match e.rule {
+        r if r == super::folk::CALL_RULE => "Your call",
+        r => r,
+    }
+}
+
+fn stories(w: &World, v: &mut Vec<Decision>) {
+    use super::storylines::view;
+    let mut all = view::mine(w);
+    all.extend(view::private(w));
+    for s in all {
+        // A story with its meeting open is that meeting's entry.
+        let met = w.folk.scenes.iter().any(|x| x.kind == SceneKind::Story && !x.done && x.a == s.id as u64);
+        if met || !view::needs_you(w, s) {
+            continue;
+        }
+        let (next, due) = view::next(w, s);
+        let if_not = match due {
+            Some(d) => format!("It plays on without your word; {next} comes {}.", d.pretty()),
+            None => format!("It plays on without your word until {next}."),
+        };
+        v.push(Decision {
+            source: Source::Story(s.id),
+            kind: "A story you decide",
+            what: super::folk::plain(&view::question(w, s)),
+            since: s.last_beat,
+            by: due.map(|d| zone::moment(d, 0)),
+            if_not,
+            holds: false,
+            costs: false,
+        });
+    }
+}
+
+/// July 1's NIL payday at your program, when players on your roster have
+/// no deal: each of them is paid nothing that money year, and one paid
+/// under half of what the roster split gives a man in his role leans
+/// toward the portal (`recruiting::nil_payouts`). On the list from
+/// `NIL_AHEAD` days before.
+fn nil_payday(w: &World, v: &mut Vec<Decision>) {
+    let Some(j) = super::front_office::college::paying(w) else { return };
+    let day = w.dates.money_year;
+    let by = zone::moment(day, hour::OFFICE);
+    if w.now() >= by || w.today.days_to(day) > NIL_AHEAD {
+        return;
+    }
+    let n = super::front_office::college::without_deal(w, j);
+    if n == 0 {
+        return;
+    }
+    v.push(Decision {
+        source: Source::NilPayday,
+        kind: "NIL payday",
+        what: format!(
+            "NIL payday on {}: {n} of your players {} no deal",
+            day.pretty(),
+            if n == 1 { "has" } else { "have" }
+        ),
+        since: day.add(-NIL_AHEAD),
+        by: Some(by),
+        if_not: format!(
+            "{} paid nothing this money year, and a player paid under half his worth leans toward the portal.",
+            if n == 1 { "He is" } else { "Each is" }
+        ),
+        holds: false,
+        costs: true,
+    });
+}

@@ -698,7 +698,10 @@ pub fn status(w: &World) -> Value {
         "sandbox": w.career.as_ref().is_some_and(|c| c.sandbox.on),
         "seat": crate::lane_frontoffice::setup::seat_json(w),
         "next": next,
-        "pinned": pinned(w).into_iter().chain(crate::lane_core::desk::pinned(w)).collect::<Vec<_>>(),
+        // What needs you (the open-decisions list): the pinned row under
+        // Continue, and how many in all.
+        "pinned": crate::lane_core::needs::pinned(w),
+        "needs": crate::lane_core::needs::count(w),
         "names": format!("{:?}", w.options.names),
         "unread": crate::lane_core::desk::unread(w),
         "reveals": w.career.as_ref().map_or(0, |c| c.desk.reveals.len()),
@@ -804,36 +807,6 @@ pub(crate) fn decision_go(e: &afm_engine::calendar::Event) -> Option<(&'static s
         "Board meeting" => ("evaluate", json!({ "tab": "Meetings" })),
         _ => return None,
     })
-}
-
-pub(crate) fn pinned(w: &World) -> Vec<Value> {
-    let seat = w.seat;
-    w.calendar
-        .events
-        .range(w.today.add(-14)..=w.today.add(1))
-        .flat_map(|(d, evs)| evs.iter().map(move |e| (d, e)))
-        .filter(|(d, e)| on_screen(w, **d, e))
-        .filter(|(_, e)| {
-            e.needs_decision
-                && e.rule != "people: meeting"
-                && e.rule != afm_engine::world::stories::ASK_RULE
-                && (seat.is_some_and(|s| s.cares(e)) || matches!(e.rule, "Your school" | "Your career"))
-        })
-        .map(|(d, e)| {
-            let mut v = json!({ "date": date_text(*d), "text": e.text, "rule": e.rule });
-            if let Some((go, args)) = decision_go(e) {
-                v["go"] = json!(go);
-                v["args"] = args;
-            }
-            v
-        })
-        .chain(
-            // A meeting that waits for you (people): it opens the room.
-            w.folk.scenes.iter().filter(|s| s.stops && !s.done && s.date <= w.today).map(|s| {
-                json!({ "date": date_text(s.date), "text": crate::lane_people::plain(&s.title), "rule": "A meeting waits for you", "go": "people_scene", "id": s.id })
-            }),
-        )
-        .collect()
 }
 
 /// After Continue: the days that ran and why it stopped.

@@ -15,6 +15,7 @@ pub mod hero;
 pub mod links;
 pub mod mail;
 pub mod moves;
+pub mod needs;
 pub mod pages;
 pub mod people;
 pub mod tables;
@@ -129,6 +130,8 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         ),
         // Pages.
         "dashboard" => Ok(pages::dashboard(w)),
+        // What needs you: the whole open-decisions list.
+        "needs" => Ok(json!({ "rows": needs::rows(w) })),
         "profile" => id_arg(args).and_then(|id| pages::profile(w, id as u32)),
         "peek" => pages::peek(w, args),
         "find" => Ok(pages::find(w, args.get("q").and_then(Value::as_str).unwrap_or(""))),

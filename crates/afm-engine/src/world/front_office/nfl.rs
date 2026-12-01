@@ -10,7 +10,7 @@
 //! of them bluffs, which your negotiating reads), your cap manager's read
 //! of the market, never the player's hidden ideal.
 
-use crate::calendar::Date;
+use crate::calendar::{Date, Moment};
 use crate::positions::Position;
 use crate::rng::clamp;
 use crate::world::folk::voice::Facts;
@@ -1808,6 +1808,11 @@ fn unpin(w: &mut World, from: Date, text: &str) {
 }
 
 fn remind(w: &mut World, what: u8, text: String, decision: bool) {
+    remind_due(w, what, text, decision, None);
+}
+
+/// `remind`, with the moment the decision lapses and what happens then.
+fn remind_due(w: &mut World, what: u8, text: String, decision: bool, due: Option<(Moment, String)>) {
     let year = w.year;
     if w.front_office.nfl.reminded.contains(&(what, year)) {
         return;
@@ -1817,7 +1822,10 @@ fn remind(w: &mut World, what: u8, text: String, decision: bool) {
     // Read the next morning: an inbox line dated that morning; a decision
     // stays on today, so Continue stops before the morning comes.
     let d = if decision { w.today } else { w.today.add(1) };
-    super::tell(w, d, text, decision);
+    match due {
+        Some((by, if_not)) if decision => super::tell_due(w, d, text, &[], by, if_not),
+        _ => super::tell(w, d, text, decision),
+    }
 }
 
 /// Your desk's day: reminders before the deadlines, offer sheets on your
@@ -1864,7 +1872,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if d == y.tag_deadline.date.add(-2) && super::yours(w, t, Duty::Tags) && year >= 1993 {
         let n = expiring_count(w, t);
         if n > 0 {
-            remind(
+            remind_due(
                 w,
                 2,
                 format!(
@@ -1872,13 +1880,17 @@ pub(crate) fn day(w: &mut World, d: Date) {
                     y.tag_deadline.date.pretty()
                 ),
                 true,
+                Some((
+                    y.tag_deadline,
+                    "With no new deal, tag or tender, they reach free agency at the new league year.".to_string(),
+                )),
             );
         }
     }
     if d == y.fifth_year_option.add(-8) && super::yours(w, t, Duty::Contracts) {
         let open: Vec<String> = options_open(w, t);
         if !open.is_empty() {
-            remind(
+            remind_due(
                 w,
                 3,
                 format!(
@@ -1887,6 +1899,10 @@ pub(crate) fn day(w: &mut World, d: Date) {
                     open.join(", ")
                 ),
                 true,
+                Some((
+                    crate::calendar::zone::moment(y.fifth_year_option, crate::world::clock::hour::DEADLINE),
+                    "Undecided options are declined: each player plays out his rookie deal.".to_string(),
+                )),
             );
         }
     }
@@ -1908,7 +1924,12 @@ pub(crate) fn day(w: &mut World, d: Date) {
             super::dollars(o.apy),
             until.pretty()
         );
-        super::tell_about(w, d, text, true, &[i]);
+        // The sheet is settled at the NFL's deadline hour of its last day
+        // (`pro::market::offer_sheets`); undecided, it isn't matched
+        // (`sheet_match`).
+        let by = crate::calendar::zone::moment(until, crate::world::clock::hour::DEADLINE);
+        let club = w.nfl[o.team].name;
+        super::tell_due(w, d, text, &[i], by, format!("Not matched by then: {name} signs with the {club}."));
     }
     // Talks the market settled: signed with you, gone elsewhere.
     let mut done: Vec<(usize, TalkState, String)> = Vec::new();

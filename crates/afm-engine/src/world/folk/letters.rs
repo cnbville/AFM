@@ -34,6 +34,11 @@ fn person_of(w: &World, team: Team, role: Role) -> Option<cast::Cast> {
     cast::has(w, team, role).then(|| cast::get(w, CastRef::new(team, role, 0)))
 }
 
+/// The id prefix of a letter written for a meeting (`for_scene`): the
+/// meeting's id is the rest. Such a letter carries no answers of its own;
+/// the meeting is the answer.
+pub const SCENE_LETTER: u64 = 0xF01C_0000_0000_0000;
+
 /// Files the letter for a scene that comes to you.
 pub(crate) fn for_scene(w: &mut World, s: &Scene) {
     let Some(team) = s.team.or(Team::seat(w)) else { return };
@@ -196,7 +201,7 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
         _ => return,
     };
     body.push(format!("{open}."));
-    let id = 0xF01C_0000_0000_0000 ^ s.id as u64;
+    let id = SCENE_LETTER ^ s.id as u64;
     let c = w.career.as_mut().expect("career");
     if c.desk.has(id) {
         return;
@@ -233,6 +238,7 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
         org_team: Some(team_code(team)),
         why: Vec::new(),
         count: 0,
+        if_not: String::new(),
         leads: 0,
     });
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));

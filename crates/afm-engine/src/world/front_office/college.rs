@@ -583,7 +583,7 @@ fn pays(w: &World, j: usize) -> bool {
 
 /// Your program while the desk pays it: every NIL dollar there is yours,
 /// so no one else names money for it (Cain 2026-11-08).
-pub(crate) fn paying(w: &World) -> Option<usize> {
+pub fn paying(w: &World) -> Option<usize> {
     super::program(w).filter(|&j| pays(w, j))
 }
 
@@ -620,6 +620,25 @@ pub fn deals_now(w: &World, j: usize) -> Option<(Deals, Deals)> {
         }
     }
     Some((school, coll))
+}
+
+/// How many of your players July 1 would pay nothing as your desk stands
+/// today (`deals_now`): no revenue share and no collective deal. One of
+/// yours in the portal and leaving is not counted (`first_deals`). 0 for a
+/// program the desk doesn't pay (the open-decisions list's NIL payday).
+pub fn without_deal(w: &World, j: usize) -> usize {
+    let Some((school, coll)) = deals_now(w, j) else { return 0 };
+    w.programs[j]
+        .roster
+        .iter()
+        .map(|&i| &w.people[i])
+        .filter(|p| p.stage == Stage::College && p.college == Some(j))
+        .filter(|p| p.cal.portal.is_none_or(|e| e.on_hold()))
+        .filter(|p| {
+            let id = p.player.id;
+            school.get(&id).copied().unwrap_or(0.0) + coll.get(&id).copied().unwrap_or(0.0) <= 0.0
+        })
+        .count()
 }
 
 /// Each of your players' money next year as July 1 will pay it (the stay

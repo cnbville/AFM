@@ -558,6 +558,7 @@ pub(crate) fn letter(
     m.loud = 2;
     let acts: Vec<u8> = answers.iter().map(|a| a.act).collect();
     m.answer_by = (!answers.is_empty()).then(|| w.today.add(14));
+    m.if_not = "With no answer, nothing is done and the chance passes.".into();
     m.answers = answers;
     let id = m.id;
     let fresh = w.career.as_ref().is_some_and(|c| !c.desk.has(id));
