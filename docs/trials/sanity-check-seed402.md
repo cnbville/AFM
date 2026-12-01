@@ -7,7 +7,7 @@ Code read at main `ba7d246`. The report with screenshots: https://claude.ai/arti
 ## How it was run
 
 - World: seed 402, 3 years of history, 5% size (`AFM_WORLD_LOG=off afm_world 402 3 <folder> 0.05`). All 136 FBS programs and the NFL are there; high schools are thinned. A full build was lost to a machine restart, so list sizes, inbox volume and screen speed need a second look on a full world.
-- Career: Louisville, head coach, hired 9 Feb 2026. Screens served by `afm_play` in a browser at 1440 by 900, driven with Playwright. The Mac app's own shell was not checked, nor the NFL and high school seats, live talks with a key, or a live draft.
+- Career: Louisville, head coach, hired 9 Feb 2026. Screens served by `afm_play` in a browser at 1440 by 900, driven with Playwright. The Mac app's own shell was not checked, nor the NFL and high school seats, live talks with a key, or a live draft. A full-size world was measured afterwards on Cain's iMac: "The full-size pass on the iMac" below.
 - Continue by hand on sample days (day one, 20 Aug, game day 5 Sep, 1 and 2 Dec). Holiday for the rest, every early return logged. One game played live.
 - All 62 sidebar screens visited (text and screenshot kept) on day one, 20 Aug 2026, 6 Sep 2026 before and after a save and reload, and after three seasons.
 
@@ -80,6 +80,49 @@ See the report's list: the Ground report's "Invalid Date" and "Your first spring
 ## What works
 
 Day-one Home, meeting previews and results, the Holiday dialog's per-meeting preview, the live game's call sheet and final card, the Load confirm and the "Previously at" recap, the "Go to" chips from one helper (`core.js:118 gotoFor`).
+
+## The full-size pass on the iMac (2026-12-01, evening)
+
+The cloud run used a 5% world. This pass measured what that could not show. Report only.
+
+- Machine: Cain's iMac (iMac19,2, 6 cores, 8 GB, Fusion Drive, macOS 15.7.9). Code: main `052f9c0`, the game code of `ba7d246`.
+- World: a test copy of Cain's own full-size world (seed 321, 30 years, stands on 1 Jan 2026). Louisville, head coach, hired 1 Jan 2026, played to 15 Feb 2027 (401 game days) with the holiday command in weekly steps and Continue by hand on sample days. `AFM_AI_FAKE=1`.
+- All 62 sidebar screens opened at six points (day one twice, 20 Aug, 4 Sep, 1 Dec, 6 Jan, 15 Feb): no error toast, no console error, no blank screen. After a load everything checked came back identical.
+- The Mac was at its memory limit and swapping, so every time below is partly the machine. The run's notes, timings and 284 screenshots are on the iMac in `~/Library/Application Support/AFM/sanity-check-402/imac-pass/`.
+
+| Measured | Small world (5%) | Full world, 8 GB iMac |
+| --- | --- | --- |
+| Open a world, then take the job | not timed | 270 s, then 138 s |
+| Load a save | 5 s | 460 s, then 34 s for Home |
+| Save, save size | 4 s, 208 to 281 MB | 65 s and 26 s, 1.83 to 2.25 GB |
+| Memory `afm_play` holds | not measured | 4.9 GB day one, 5.87 GB peak (swap 2.8 GB) |
+| Continue at a change of day part | not timed | 8 to 127 s |
+| A week on holiday | not timed | 52 s off-season, 127 s in season |
+| 4 Sep to 1 Dec on holiday | 2.5 to 6 min a season | 33.6 min |
+| Holiday dialog, time to open | not timed | 51.6 s |
+| Unread mail, Aug / Sep / Dec / Jan | 80 / 147 / 246 / 307 | 160 / 216 / 248 / 339, 999 by Feb 2027 |
+| Most mail in one week | not measured | 1,262 (median week 54) |
+| Leads | 153 to 2,905 | 241 to 3,000 by August |
+| People on your ground | 132 to 1,300 | 283 to 7,017 (the screen lists 60) |
+| Portal in January | not counted | 15,307 (the list shows 400) |
+
+New causes (W), and old ones confirmed:
+
+- **W1 Whole-world steps take minutes (high).** Open, load, save, Continue at a day part, a holiday week, handing over the live game (139 s). The busy texts promise "under a minute" (`app/ui/pregame.js:1286`) and "about 20 seconds" (`app/ui/app.js:958`). Cause not traced: swapping and the game's own work are not separated. Fix: measure on an 8 GB Mac first; then memory diet lane M3 and what the measure names.
+- **W2 Five screens take 5 to 39 s with no loading state (high).** Trends 7 to 39 s, Rivals on your ground 6 to 26 s, Your numbers 5 to 16 s, Coaches (Data) 2 to 9 s, the NIL desk 3 to 12 s, on every visit. Same cause as K5 (`app/ui/app.js:694`); each screen's own cost not traced.
+- **W3 The Holiday dialog (high).** 51.6 s to open, 3,472 px tall, 52 meetings listed for one week, the button below a scroll. `people_holiday_preview` (`crates/afm-game/src/lane_people.rs:149`) works out each meeting in the span.
+- **W4 One week of coaching moves sends 1,262 mails (high).** 611 "X moves on" and about 500 "New coach at ...". Traced: `crates/afm-engine/src/world/ground/jobs.rs:94` posts one mail for each known person who moves and `:157` one for each new head coach at a school you knew. Fix: T6's digest.
+- **W5 Leads hit a hard cap (high). This traces T7.** `crates/afm-engine/src/world/ground/leads.rs:125`, `KEPT = 3000`. Nothing ends a lead by rule; at the cap the oldest settled or dropped lead goes, else the oldest open one, silently (`:273`). Fix: a lead ends when its reason ends (the kid signs, his class leaves, you pass).
+- **W6 Lists the screen cannot hold (medium).** People on your ground 7,017 with 60 listed (ties do fade, so this is year one's growth); the portal list is cut at 400 (`crates/afm-game/src/lane_frontoffice/college.rs:1720`); Glossary 21,072 px, News 15,177 px, Coaches (Data) 12,780 px, Prospects 10,637 px. Fix: K3's table part with a count and a search.
+- **W7 Meetings stop Continue one at a time (medium).** 12 on 1 Jan, 14 family calls on 2 Jan, each handed to staff with its own confirm. Day one's inbox says "0 need you" while 4 meetings wait. Same cause as T1.
+- **T3 confirmed.** 62 of 111 holiday steps came back early, 47 with no reason, 25 after 0 days.
+- **H1 confirmed at the app's window sizes.** The window is 1,280 by 800 when not maximized, 1,024 by 640 at its smallest (`app/src-tauri/tauri.conf.json`); Download is outside the box at both.
+- **O2 confirmed.** On a world that starts on 1 Jan every screen reads the old season until December.
+- **O4, two more.** Home "Class of 2026: 1 commitment" beside the board's "25 in (24 signed)"; Squad 132 men (limit 105) beside the team meeting's "106 players". Still not traced.
+- **K3.** 11 tables wider than the window at 1,440.
+- **Small.** The NIL budget reads "-$500 left" on day one; "Invalid Date" on the Ground report at all six points.
+
+Not checked: the Mac app's own window (a screenshot needs the Screen Recording permission), how often autosave runs in play, what happened on NIL pay day.
 
 ## Cain's answers (from 2026-12-01)
 
