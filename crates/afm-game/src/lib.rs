@@ -522,6 +522,134 @@ mod screen_names {
     }
 }
 
+/// The sidebar is one table (`app/ui/nav.js`; sanity check seed 402, lane
+/// N1). Each lane used to add its own lines while its script loaded (63
+/// `navAdd` calls in 37 files), so nothing owned the order and a new screen
+/// could land anywhere or nowhere. Every screen the page registers has its
+/// row in the table, every row names a screen that exists, each line sits in
+/// a section the table has, each tab is drawn by a host, and no other script
+/// adds to the sidebar.
+#[cfg(test)]
+mod nav_table {
+    use std::collections::BTreeMap;
+
+    /// The keys a script registers: `screens.key = ...` or
+    /// `screens["key"] = ...` (also `??=` and `||=`), never `==`.
+    fn registered(text: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let b = text.as_bytes();
+        let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$';
+        let mut from = 0;
+        while let Some(at) = text[from..].find("screens") {
+            let i = from + at;
+            from = i + 7;
+            if i > 0 && (word(b[i - 1]) || b[i - 1] == b'.') {
+                continue;
+            }
+            let rest = &text[i + 7..];
+            let (key, after) = if let Some(r) = rest.strip_prefix('.') {
+                let n = r.bytes().take_while(|c| word(*c)).count();
+                (&r[..n], &r[n..])
+            } else if let Some(r) = rest.strip_prefix("[\"") {
+                let Some(n) = r.find("\"]") else { continue };
+                (&r[..n], &r[n + 2..])
+            } else {
+                continue;
+            };
+            let after = after.trim_start();
+            let assigns = after.starts_with("??=")
+                || after.starts_with("||=")
+                || (after.starts_with('=') && !after[1..].starts_with(['=', '>']));
+            if !key.is_empty() && assigns {
+                out.push(key.to_string());
+            }
+        }
+        out
+    }
+
+    /// The lines of a `const NAME = [` ... `];` block in nav.js.
+    fn block<'a>(nav: &'a str, name: &str) -> Vec<&'a str> {
+        let start = nav.find(&format!("const {name} = [")).unwrap_or_else(|| panic!("nav.js has no {name}"));
+        nav[start..].lines().skip(1).take_while(|l| !l.starts_with("];")).collect()
+    }
+    /// The text of `field: "value"` on a row line.
+    fn field<'a>(line: &'a str, name: &str) -> Option<&'a str> {
+        let at = line.find(&format!("{name}: \""))? + name.len() + 3;
+        line[at..].split('"').next()
+    }
+
+    #[test]
+    fn every_screen_is_in_the_sidebar_table() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let index = std::fs::read_to_string(ui.join("index.html")).unwrap();
+        let scripts: Vec<&str> = index.split("<script src=\"").skip(1).filter_map(|s| s.split('"').next()).collect();
+        assert!(scripts.contains(&"nav.js"), "index.html must load nav.js, the sidebar's table");
+        let nav = std::fs::read_to_string(ui.join("nav.js")).unwrap();
+
+        // Every screen the page registers, and where.
+        let mut screens: BTreeMap<String, String> = BTreeMap::new();
+        let mut strays = Vec::new();
+        for src in &scripts {
+            let text = std::fs::read_to_string(ui.join(src)).unwrap_or_else(|e| panic!("{src}: {e}"));
+            for key in registered(&text) {
+                screens.entry(key).or_insert_with(|| src.to_string());
+            }
+            if *src != "nav.js" {
+                for word in ["navAdd", "NAV_SECS", "NAV_SCREENS", "NAV_SECTIONS"] {
+                    if text.contains(word) {
+                        strays.push(format!("{src} uses {word}"));
+                    }
+                }
+            }
+        }
+        assert!(
+            strays.is_empty(),
+            "only nav.js changes the sidebar (read it with navVisible and navLabel): {strays:?}"
+        );
+
+        let sections: Vec<&str> = block(&nav, "NAV_SECTIONS").iter().filter_map(|l| field(l, "key")).collect();
+        let hosts = std::fs::read_to_string(ui.join("screens/hosts.js")).unwrap();
+        let mut rows: BTreeMap<String, usize> = BTreeMap::new();
+        let mut bad = Vec::new();
+        for line in block(&nav, "NAV_SCREENS").iter().map(|l| l.trim()) {
+            if !line.starts_with("{ go: \"") {
+                continue;
+            }
+            let key = field(line, "go").unwrap().to_string();
+            *rows.entry(key.clone()).or_default() += 1;
+            let sec = field(line, "sec");
+            let tab = line.contains("tab: true");
+            let page = line.contains("page: true");
+            if [sec.is_some(), tab, page].iter().filter(|x| **x).count() != 1 {
+                bad.push(format!("{key}: a row is one of a line (sec), a tab (tab: true) or a page (page: true)"));
+            }
+            if let Some(sec) = sec
+                && !sections.contains(&sec)
+            {
+                bad.push(format!("{key}: no section \"{sec}\" in NAV_SECTIONS"));
+            }
+            if tab && !hosts.contains(&format!("go: \"{key}\"")) {
+                bad.push(format!("{key}: a tab no host draws (hosts.js, hostTabs)"));
+            }
+            if !screens.contains_key(&key) {
+                bad.push(format!("{key}: no screen registers this key"));
+            }
+        }
+        for (key, n) in &rows {
+            if *n > 1 {
+                bad.push(format!("{key}: {n} rows"));
+            }
+        }
+        for (key, src) in &screens {
+            if !rows.contains_key(key) {
+                bad.push(format!("{key} ({src}): not in the sidebar's table; add its row to NAV_SCREENS in nav.js (a line, a tab or a page)"));
+            }
+        }
+        assert!(bad.is_empty(), "the sidebar's table (app/ui/nav.js) and the screens disagree:\n{}", bad.join("\n"));
+        assert!(rows.len() > 100, "nav.js lists every screen: {} rows", rows.len());
+    }
+}
+
 /// Opening a world or a save closes the one you had open before it reads
 /// the file, so two 30-year worlds (about 6 GB each) are never in memory at
 /// once (Cain's seed 181 saves that "won't load" on an 8 GB Mac,

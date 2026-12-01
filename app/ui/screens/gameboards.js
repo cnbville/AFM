@@ -22,17 +22,6 @@ I.blocks = '<rect x="3" y="4" width="10" height="9" rx="1.5"/><rect x="15" y="4"
 I.locker = '<circle cx="6" cy="7" r="2.2"/><circle cx="18" cy="7" r="2.2"/><circle cx="12" cy="17" r="2.2"/><path d="M8 8l2.6 7M16 8l-2.6 7M8.2 7h7.6"/>';
 I.race = '<path d="M3 18l5-6 4 3 4-7 5 4"/><circle cx="21" cy="12" r="1.2"/><path d="M3 21h18"/>';
 
-navAdd({
-  go: "capboard", icon: "blocks", sec: "team", after: "contracts", seats: ["nfl", "college"],
-  show: () => !!(S.status && S.status.mine),
-  get label() { return seatKind() === "college" ? "NIL budget" : "Cap"; },
-});
-navAdd({ go: "locker", label: "Locker room", icon: "locker", sec: "team", after: "people", seats: ["college", "nfl", "hs"], show: () => !!(S.status && S.status.mine) });
-navAdd({
-  go: "polls", icon: "race", sec: "world", after: "standings", seats: ["college", "nfl", "hs"],
-  show: () => !!(S.status && S.status.mine),
-  get label() { const k = seatKind(); return k === "nfl" ? "Playoff picture" : k === "hs" ? "State rankings" : "Polls"; },
-});
 Object.assign(CRUMBS, { capboard: "Where the money goes", locker: "Locker room", polls: "The race" });
 
 // ---------- shared ----------

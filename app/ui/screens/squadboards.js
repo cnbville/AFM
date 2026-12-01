@@ -560,7 +560,6 @@ screens.needs = async (a) => {
     <aside class="sb-side">${panel}</aside></div></div></div>`;
 };
 Object.assign(I, { needs: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><circle cx="16" cy="9" r="2"/>' });
-navAdd({ go: "needs", label: "Needs map", icon: "needs", sec: "team", seats: ["college", "nfl", "hs"], after: "depth" });
 GOTO.needs = () => [["Depth chart", "depth"], ["Squad", "roster"]];
 
 // ---------- V3: the roster at a calm glance ----------

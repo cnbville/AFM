@@ -251,6 +251,8 @@ function go(screen, args = {}, opt = true) {
     S.fwd = [];
   }
   S.route = { screen, args, root: !!o.root };
+  // A click in the sidebar (or a career opened) starts it short again.
+  if (o.root) navRoot();
   render();
 }
 // Into a career (taken, loaded or resumed): its history starts here.
@@ -333,39 +335,10 @@ const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 // The same icon drawn solid, for a switch that is on (the star on "On my players").
 const iconOn = (k) => `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[k] || ""}</svg>`;
 
-// ---------- the sidebar (topic 1): every area of your job, by seat ----------
-// Other lanes add their screens with navAdd({go, label, icon, sec, seats,
-// after}); seats lists "college", "nfl", "hs", "other" (a club in another
-// league; all when left out).
-const NAV = [
-  { go: "home", label: "Home", icon: "home", sec: "top" },
-  { go: "inbox", label: "Inbox", icon: "inbox", sec: "top", badge: () => (S.status && S.status.unread) || 0 },
-  { go: "calendar", label: "Calendar", icon: "cal", sec: "top" },
-  { go: "myplayers", label: "My players", icon: "star", sec: "top" },
-  { go: "roster", label: "Squad", icon: "squad", sec: "team" },
-  { go: "depth", label: "Depth chart", icon: "depth", sec: "team" },
-  // A club in another league practises on its own staff's plan (the
-  // world's training covers the NFL, college and high school seats).
-  { go: "training", label: "Training", icon: "train", sec: "team", seats: ["college", "nfl", "hs"] },
-  { go: "recruiting", label: "Recruiting", icon: "recruit", sec: "team", seats: ["college", "hs"] },
-  { go: "contracts", label: "Contracts", icon: "money", sec: "team", seats: ["nfl"] },
-  { go: "schedule", label: "Schedule", icon: "sched", sec: "team" },
-  { go: "games", label: "Game pages", icon: "game", sec: "team" },
-  { go: "staff", label: "Staff", icon: "staff", sec: "team" },
-  { go: "news", label: "News", icon: "news", sec: "world" },
-  { go: "standings", label: "Standings", icon: "table", sec: "world", seats: ["college", "nfl", "hs"] },
-  { go: "leaders", label: "Leaderboards", icon: "leader", sec: "world" },
-  { go: "history", label: "History", icon: "history", sec: "world" },
-  { go: "team", label: "Team history", icon: "team", sec: "world" },
-  { go: "you", label: "Your career", icon: "you", sec: "world" },
-];
-const NAV_SECS = [["top", ""], ["ground", "Ground"], ["team", "Your team"], ["world", "World"]];
-function navAdd(item) {
-  const i = NAV.findIndex((n) => n.go === item.go);
-  if (i >= 0) { NAV[i] = { ...NAV[i], ...item }; return; }
-  const at = item.after ? NAV.findIndex((n) => n.go === item.after) : -1;
-  if (at >= 0) NAV.splice(at + 1, 0, item); else NAV.push(item);
-}
+// ---------- your seat ----------
+// The kind of team you coach: "college", "nfl", "hs" or "other" (a club in
+// another league); null out of work. The sidebar (nav.js) shows each seat
+// its own lines.
 function seatKind() {
   const me = S.status && S.status.mine;
   return me ? me.ref.kind : null;
@@ -375,25 +348,11 @@ function seatKind() {
 function frame(content, crumb) {
   const st = S.status || {};
   const me = st.mine;
-  const seat = seatKind();
-  const navHtml = NAV_SECS.map(([sec, name]) => {
-    const items = NAV.filter((n) => n.sec === sec && (!n.seats || !seat || n.seats.includes(seat)) && (!n.show || n.show()) && screens[n.go]);
-    if (!items.length) return "";
-    // A named section folds away on a click of its name (kept between
-    // sessions); the section of the screen you're on stays open.
-    const here = items.some((n) => n.go === S.route.screen);
-    const shut = !!name && !here && (prefs.navShut || []).includes(sec);
-    const head = name ? `<button class="sec st-label" data-act="navsec" data-sec="${sec}" aria-expanded="${!shut}">${name}${icon("fold")}</button>` : "";
-    return head + `<div class="navgrp" data-sec="${sec}"${shut ? " hidden" : ""}>${items.map((n) => {
-      const b = n.badge ? n.badge() : 0;
-      return `<button class="nav" data-nav="${n.go}" aria-current="${S.route.screen === n.go}">${icon(n.icon)}<span>${esc(n.label)}</span>${b ? `<em class="badge">${b > 99 ? "99+" : b}</em>` : ""}</button>`;
-    }).join("")}</div>`;
-  }).join("");
   const next = st.next && st.next[0];
   return `<div class="frame">
     <aside class="side">
       <div class="brand">${me ? mark(me) : '<span class="st-mark">AFM</span>'}<div><b>${esc(me ? me.name : "AFM")}</b><small>${esc(st.you ? "Coach " + st.you : "American Football Manager")}</small>${st.sandbox ? '<button class="st-pill gold sb-badge" data-nav="settings" title="Sandbox mode is on: your own limits are lifted (Settings)">Sandbox</button>' : ""}</div></div>
-      <nav class="navs">${navHtml}</nav>
+      <nav class="navs">${navHtml()}</nav>
       <div class="autosave" id="autosave" aria-live="polite">${autosaveHtml()}</div>
       <div class="foot">
         <button class="nav save" data-act="save" title="Save game (⌘S)">${icon("save")}<span>Save</span></button>
@@ -940,17 +899,7 @@ document.addEventListener("click", async (ev) => {
     case "crumb": goBackTo(Number(d.n)); break;
     case "continue": cont(); break;
     case "theme": prefs.theme = prefs.theme === "light" ? "" : "light"; savePrefs(); applyPrefs(); break;
-    case "navsec": {
-      const grp = el.nextElementSibling;
-      const open = grp && grp.hidden;
-      if (grp) grp.hidden = !open;
-      el.setAttribute("aria-expanded", String(!!open));
-      const shut = new Set(prefs.navShut || []);
-      if (open) shut.delete(d.sec); else shut.add(d.sec);
-      prefs.navShut = [...shut];
-      savePrefs();
-      break;
-    }
+    case "navsec": navToggle(d.sec); break;
     case "save": {
       if (S.busy) break;
       const name = await ask("Save your career", { value: S.lastSaveName || `${S.status && S.status.mine ? S.status.mine.name : (S.status && S.status.you) || "career"} ${S.status ? S.status.season : ""}`, ok: "Save", note: "A save with the same name is replaced." });

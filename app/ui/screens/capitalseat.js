@@ -16,7 +16,6 @@
 "use strict";
 
 I.capseat = '<path d="M4 20.5h16"/><path d="M6 20.5V9l6-4.5L18 9v11.5"/><path d="M9.5 20.5v-6h5v6"/>';
-navAdd({ go: "capitalseat", label: "Your seat", icon: "capseat", sec: "capital", seats: ["hs", "nfl"] });
 CRUMBS.capitalseat = "Your seat";
 
 const CPS = { said: "", ask: false };
