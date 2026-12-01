@@ -13,18 +13,6 @@ Object.assign(I, {
   coachdata: '<path d="M12 3l3 6 6 .9-4.5 4.4 1 6.2L12 17.6 6.5 20.5l1-6.2L3 9.9 9 9z"/>',
   moneydata: '<circle cx="12" cy="12" r="9"/><path d="M15 8.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.3 0 3.2 6 1.7 6 4.9 0 1.4-1.3 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.6M12 5v2M12 17v2"/>',
 });
-{
-  const i = NAV.findIndex((n) => n.go === "stathist");
-  const items = [
-    { go: "yournum", label: "Your numbers", icon: "yournum", sec: "data" },
-    { go: "nextopp", label: "Next opponent", icon: "nextopp", sec: "data" },
-  ];
-  if (i >= 0) NAV.splice(i, 0, ...items); else items.forEach(navAdd);
-}
-navAdd({ go: "prospects", label: "Prospects", icon: "prospects", sec: "data", after: "history" });
-navAdd({ go: "draftdata", label: "Draft and recruiting", icon: "draftdata", sec: "data", after: "prospects" });
-navAdd({ go: "coachdata", label: "Coaches", icon: "coachdata", sec: "data", after: "draftdata" });
-navAdd({ go: "moneydata", label: "Money", icon: "moneydata", sec: "data", after: "coachdata" });
 Object.assign(CRUMBS, { yournum: "Your numbers", nextopp: "Next opponent", prospects: "Prospects", prospect: "Prospect", draftdata: "Draft and recruiting", coachdata: "Coaches", moneydata: "Money" });
 
 const dkN = (v, d = 1) => (v == null || Number.isNaN(Number(v)) ? "–" : Number(v).toFixed(d));

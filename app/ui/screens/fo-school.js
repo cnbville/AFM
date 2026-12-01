@@ -14,21 +14,6 @@ Object.assign(I, {
 });
 Object.assign(CRUMBS, { school: "School office", squads: "Varsity and JV", area: "School and feeders", market: "Job market" });
 
-foNavAdd("hs", [
-  ["school", "School office", "school"],
-  ["squads", "Varsity and JV", "squad"],
-  ["area", "School and feeders", "map"],
-]);
-// Colleges calling holds the seat's recruiting (SC1): it sits under Your
-// school after the school's own pages, and an assistant keeps it too.
-foNavHide("recruiting", "hs");
-{
-  const i = NAV.findIndex((n) => n.go === "hsside");
-  if (i >= 0) NAV.push({ ...NAV.splice(i, 1)[0], sec: "fo" });
-}
-// Every career has a job market: what's open, what you'd take, your offers.
-foNavAdd("all", [["market", "Job market", "market"]]);
-
 // Where each of the seat's screens leads (screens topic 17).
 GOTO.school = () => [["Varsity and JV", "squads"], ["School and feeders", "area"], ["Finances", "money"], ["Staff", "staff"], ["Schedule", "schedule"]];
 GOTO.squads = () => [["Depth chart", "depth"], ["Squad", "roster"], ["Schedule", "schedule"], ["School office", "school"]];
