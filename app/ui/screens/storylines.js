@@ -20,8 +20,6 @@
 I.flame = '<path d="M12 21.5c-4.2 0-7-2.8-7-6.6 0-3.4 2.3-5.4 3.8-7.9.5 1.9 1.5 3 2.8 3.5C12 7.6 13.5 5 15.8 3c.3 3.2 3.2 5.5 3.2 10.2 0 5.1-2.9 8.3-7 8.3z"/><path d="M12 21.5c-1.9 0-3.2-1.3-3.2-3.1 0-1.9 1.6-3 2.4-4.6.9 1.2 2.1 1.6 2.9 3 .4.7.6 1.2.6 1.8 0 1.7-1.2 2.9-2.7 2.9z"/>';
 I.book = '<path d="M4 5.5C6.5 4.3 9.3 4.2 12 6c2.7-1.8 5.5-1.7 8-.5V19c-2.5-1.2-5.3-1.1-8 .7-2.7-1.8-5.5-1.9-8-.7z"/><path d="M12 6v13.7"/>';
 
-navAdd({ go: "storylines", label: "This week", icon: "flame", sec: "top", after: "inbox", badge: () => (S.status && S.status.stories_need) || 0 });
-navAdd({ go: "chapters", label: "Season chapters", icon: "book", sec: "world", after: "story" });
 Object.assign(CRUMBS, { storylines: "This week", storyline: "Story", chapters: "Season chapters", jobpick: "Pick your next job" });
 
 // ---------- small pieces ----------

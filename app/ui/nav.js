@@ -1,0 +1,354 @@
+// The sidebar: every screen the game has, in one table (sanity check
+// seed 402, lane N1). The sections, their order, which seats see each
+// line, the short list on top and the search over screens all read this
+// file, and nothing else adds to the sidebar. A screen that registers in
+// `screens` without a row here fails the `nav_table` test (crates/afm-game,
+// `lib.rs`).
+//
+// The sidebar opens short: the daily screens on top, the section you are
+// in open, every other section closed. A click on a closed section's name
+// opens it to look in (one at a time); a click on a screen in the sidebar
+// closes the rest again. The search (⌘K) finds any screen by its name,
+// a tab under a screen included.
+"use strict";
+
+// The sections in sidebar order. `name` may differ by seat ({seat: name,
+// _: the rest}); `when` holds for every line in it.
+const NAV_SECTIONS = [
+  { key: "daily", name: "" },
+  { key: "team", name: "Your team", when: "job" },
+  { key: "office", name: { nfl: "Front office", college: "Recruiting office", hs: "Your school", _: "Front office" } },
+  { key: "ground", name: "Ground" },
+  { key: "scout", name: "Scouting" },
+  { key: "capital", name: "Capital" },
+  { key: "data", name: "Data" },
+  { key: "world", name: "World" },
+];
+
+// What a line can ask of your career before it shows.
+const NAV_WHEN = {
+  // You hold a job (out of work, a career has no team pages).
+  job: () => !!(S.status && S.status.mine),
+  // A desk is the head coach's; an assistant sees only what every career has.
+  head: () => foIsHead(),
+  assistant: () => !!(S.status && S.status.mine) && !foIsHead(),
+  // A career is open, with a job or without one.
+  career: () => !!(S.status && S.status.you),
+  // A new team's build year (Ground zero).
+  ground: () => !!(S.status && S.status.ground),
+  // Your league scouts and drafts: every seat, and of the other leagues'
+  // clubs only the CFL's (SK77).
+  drafts: () => seatKind() !== "other" || !!(S.status && S.status.cfl),
+  cfl: () => !!(S.status && S.status.cfl),
+  // The NFL draft is live from your chair.
+  draft_live: () => !!(S.status && S.status.draft_live),
+};
+
+// Every screen, one row a line, in sidebar order. A row is one of:
+//   a line    {go, label, icon, sec, seats?, when?, badge?, also?}: in the
+//             sidebar under its section. `seats` lists "college", "nfl",
+//             "hs" and "other" (a club in another league; every seat when
+//             left out). `label` may differ by seat ({seat: label, _: the
+//             rest}) or be a function. `also` holds other names the search
+//             knows it by.
+//   a tab     {go, tab: true}: drawn as a tab under another screen's line
+//             (hosts.js, `hostTabs`); the search finds it by the tab's name.
+//   a page    {go, page: true}: opened from a link or a button (a player,
+//             a team, a game, a file); with `label` and `find: true` the
+//             search finds it too.
+// A line whose screen a host draws as a tab for this seat shows under the
+// host's line instead (hosts.js, `hostOf`).
+const NAV_SCREENS = [
+  // ---------- on top: the daily screens ----------
+  { go: "home", label: "Home", icon: "home", sec: "daily" },
+  { go: "grounddesk", label: "Your desk", icon: "gddesk", sec: "daily", seats: ["college"], when: "assistant" },
+  { go: "inbox", label: "Inbox", icon: "inbox", sec: "daily", badge: () => (S.status && S.status.unread) || 0, also: ["Mail"] },
+  { go: "storylines", label: "This week", icon: "flame", sec: "daily", badge: () => (S.status && S.status.stories_need) || 0, also: ["Storylines", "Stories"] },
+  { go: "calendar", label: "Calendar", icon: "cal", sec: "daily" },
+  { go: "groundzero", label: "Ground zero", icon: "build", sec: "daily", when: "ground" },
+  { go: "roster", label: "Squad", icon: "squad", sec: "daily", when: "job", also: ["Roster"] },
+  { go: "depth", label: "Depth chart", icon: "depth", sec: "daily", when: "job" },
+  { go: "gameday", label: "Game day", icon: "gameday", sec: "daily", when: "job" },
+  { go: "recruit_board", label: "Recruiting board", icon: "board", sec: "daily", seats: ["college"], when: "head", also: ["Recruiting"] },
+  { go: "myplayers", label: "My players", icon: "star", sec: "daily", also: ["Tracked players"] },
+  // ---------- your team ----------
+  { go: "needs", label: "Needs map", icon: "needs", sec: "team", seats: ["college", "nfl", "hs"] },
+  { go: "training", label: "Training", icon: "train", sec: "team", seats: ["college", "nfl", "hs"], also: ["Practice"] },
+  { go: "plans", label: "Playbook", icon: "plans", sec: "team", seats: ["college", "nfl", "hs"], also: ["Plans", "Game plan", "Call sheet"] },
+  { go: "designer", label: "Play designer", icon: "design", sec: "team", seats: ["college", "nfl", "hs"] },
+  // An assistant's line; a head coach has it as a tab of NIL or the Cap sheet.
+  { go: "capboard", label: { college: "NIL budget", _: "Cap" }, icon: "blocks", sec: "team", seats: ["nfl", "college"] },
+  { go: "schedule", label: "Schedule", icon: "sched", sec: "team" },
+  { go: "games", label: "Game pages", icon: "game", sec: "team", also: ["Games", "Results"] },
+  { go: "people_staff", label: "Staff", icon: "staff", sec: "team", also: ["Your staff", "Hiring"] },
+  { go: "people", label: "People", icon: "people", sec: "team", also: ["Meetings"] },
+  { go: "money", label: "Finances", icon: "ledger", sec: "team", seats: ["college", "nfl", "hs"], also: ["Money", "Budget"] },
+  // ---------- the office: the desks are the head coach's ----------
+  { go: "fo_office", label: "Front office", icon: "office", sec: "office", seats: ["nfl"], when: "head" },
+  { go: "fo_cap", label: "Cap sheet", icon: "cap", sec: "office", seats: ["nfl"], when: "head", also: ["Contracts", "Salary cap"] },
+  { go: "fo_expiring", label: "Deals and tags", icon: "tag", sec: "office", seats: ["nfl"], when: "head", also: ["Extensions", "Franchise tag"] },
+  { go: "fo_market", label: "Free agency", icon: "fa", sec: "office", seats: ["nfl"], when: "head" },
+  { go: "fo_trades", label: "Trades", icon: "trade", sec: "office", seats: ["nfl"], when: "head" },
+  { go: "fo_moves", label: "Roster moves", icon: "cut", sec: "office", seats: ["nfl"], when: "head", also: ["Cuts", "Practice squad", "Waivers"] },
+  { go: "recruit_find", label: "Find recruits", icon: "find", sec: "office", seats: ["college"], when: "head" },
+  { go: "visits_desk", label: "Visits", icon: "visit", sec: "office", seats: ["college"], when: "head" },
+  { go: "portal_desk", label: "Transfer portal", icon: "portal", sec: "office", seats: ["college"], when: "head" },
+  { go: "nil_desk", label: "NIL", icon: "nil", sec: "office", seats: ["college"], when: "head" },
+  { go: "walkons_desk", label: "Walk-ons", icon: "walkon", sec: "office", seats: ["college"], when: "head" },
+  { go: "school", label: "School office", icon: "school", sec: "office", seats: ["hs"], when: "head" },
+  { go: "area", label: "School and feeders", icon: "map", sec: "office", seats: ["hs"], when: "head", also: ["Feeders"] },
+  // A high school's recruiting: its own players' offers; an assistant keeps it.
+  { go: "hsside", label: "Colleges calling", icon: "calls", sec: "office", seats: ["hs"], when: "job", also: ["Recruiting"] },
+  // ---------- Ground: the offseason game at a college ----------
+  { go: "ground", label: "The map", icon: "gdmap", sec: "ground", seats: ["college"], also: ["Ground"] },
+  { go: "groundweek", label: "The meeting", icon: "gdweek", sec: "ground", seats: ["college"] },
+  { go: "groundleads", label: "Leads", icon: "gdlead", sec: "ground", seats: ["college"], badge: () => GL.n },
+  { go: "groundperson", label: "People", icon: "gdpeople", sec: "ground", seats: ["college"] },
+  { go: "groundrival", label: "Rivals", icon: "gdrival", sec: "ground", seats: ["college"] },
+  { go: "groundreport", label: "Ground report", icon: "gdreport", sec: "ground", seats: ["college"] },
+  { go: "groundstaff", label: "Your men", icon: "gdstaff", sec: "ground", seats: ["college"], when: "head", badge: () => GS.n },
+  // ---------- scouting ----------
+  { go: "scouting", label: "Department", icon: "scout", sec: "scout", seats: ["nfl", "college", "other"], when: "drafts", also: ["Scouting", "Scouts"] },
+  { go: "evaluate", label: () => evName(seatKind()), icon: "eye", sec: "scout", seats: ["nfl", "college", "hs", "other"], when: "drafts" },
+  { go: "film", label: "Film room", icon: "film", sec: "scout", seats: ["nfl", "college", "hs", "other"], when: "drafts", also: ["Tape"] },
+  { go: "hunt", label: "The hunt", icon: "hunt", sec: "scout", seats: ["nfl", "college", "hs"] },
+  { go: "draftboard", label: "Draft board", icon: "board", sec: "scout", seats: ["nfl"] },
+  { go: "find_prospects", label: "Find prospects", icon: "find", sec: "scout", seats: ["nfl"] },
+  { go: "predraft", label: "Pre-draft", icon: "clip", sec: "scout", seats: ["nfl"], also: ["Combine", "Pro days"] },
+  { go: "warroom", label: "Draft room", icon: "room", sec: "scout", seats: ["nfl"], when: "draft_live", badge: () => "Live", also: ["War room"] },
+  { go: "proscout", label: "Pro scouting", icon: "pro", sec: "scout", seats: ["nfl"] },
+  // A high school head coach has it as a tab of School and feeders.
+  { go: "draftoutlook", label: "Draft outlook", icon: "board", sec: "scout", seats: ["college", "hs"] },
+  { go: "cfldraft", label: "CFL Draft", icon: "board", sec: "scout", seats: ["other"], when: "cfl", badge: () => (S.status && S.status.cfl_live ? "Live" : 0) },
+  // ---------- Capital: the buildings and the people who pay for them ----------
+  { go: "capitalcampus", label: "Campus", icon: "cccampus", sec: "capital", seats: ["college"], also: ["Facilities"] },
+  { go: "capitaldonors", label: "Donors", icon: "cpdonor", sec: "capital", seats: ["college"], also: ["Boosters"] },
+  { go: "capitaldrive", label: "The drive", icon: "capdrive", sec: "capital", seats: ["college"], also: ["Capital campaign"] },
+  { go: "capitalproject", label: "Project", icon: "cpjproject", sec: "capital", seats: ["college"] },
+  { go: "capitalpecking", label: "Pecking order", icon: "cappecking", sec: "capital", seats: ["college"] },
+  { go: "capitalseat", label: "Your seat", icon: "capseat", sec: "capital", seats: ["hs", "nfl"], also: ["Facilities"] },
+  // ---------- Data ----------
+  { go: "yournum", label: "Your numbers", icon: "yournum", sec: "data" },
+  { go: "nextopp", label: "Next opponent", icon: "nextopp", sec: "data" },
+  { go: "stathist", label: "Stat history", icon: "stathist", sec: "data", also: ["Records"] },
+  { go: "analytics", label: "Player analytics", icon: "analytics", sec: "data" },
+  { go: "situations", label: "Situations", icon: "situations", sec: "data" },
+  { go: "teamdata", label: "Team data", icon: "teamdata", sec: "data", also: ["Power rating"] },
+  { go: "leaders", label: "Leaderboards", icon: "leader", sec: "data", also: ["Leaders"] },
+  { go: "teamlead", label: "Team leaderboards", icon: "teamlead", sec: "data" },
+  { go: "trends", label: "Trends", icon: "trends", sec: "data" },
+  { go: "dcompare", label: "Compare", icon: "dcompare", sec: "data" },
+  { go: "statfind", label: "Stat finder", icon: "statfind", sec: "data" },
+  { go: "history", label: "History", icon: "history", sec: "data", also: ["Hall of Fame", "Record book", "Champions"] },
+  { go: "prospects", label: "Prospects", icon: "prospects", sec: "data" },
+  { go: "draftdata", label: "Draft and recruiting", icon: "draftdata", sec: "data" },
+  { go: "coachdata", label: "Coaches", icon: "coachdata", sec: "data" },
+  { go: "moneydata", label: "Money", icon: "moneydata", sec: "data" },
+  { go: "glossary", label: "Glossary", icon: "glossary", sec: "data" },
+  // ---------- the world ----------
+  { go: "news", label: "News", icon: "news", sec: "world" },
+  { go: "standings", label: "Standings", icon: "table", sec: "world", seats: ["college", "nfl", "hs"], also: ["Rankings"] },
+  // Another league's club: its league's table is its Standings.
+  { go: "leagues_mine", label: "Standings", icon: "table", sec: "world", seats: ["other"] },
+  { go: "market", label: "Job market", icon: "market", sec: "world", when: "career", also: ["Jobs"] },
+  { go: "you", label: "Your career", icon: "you", sec: "world", also: ["Your profile", "Profile"] },
+  { go: "handbook", label: "Handbook", icon: "book", sec: "world", also: ["Help"] },
+  // ---------- tabs under another screen's line (hosts.js) ----------
+  { go: "media", tab: true },
+  { go: "polls", tab: true },
+  { go: "leagues", tab: true },
+  // Your own team's history; any other team's page opens from its links.
+  { go: "team", tab: true },
+  { go: "story", tab: true },
+  { go: "chapters", tab: true },
+  { go: "legacy", tab: true },
+  { go: "office", tab: true },
+  { go: "locker", tab: true },
+  { go: "traditions", tab: true },
+  { go: "squads", tab: true },
+  // ---------- pages the search finds ----------
+  { go: "settings", page: true, label: "Settings", find: true, also: ["Preferences"] },
+  { go: "finder", page: true, label: "Player finder", find: true, also: ["Find players"] },
+  { go: "year", page: true, label: "The year", find: true, seats: ["college", "nfl", "hs"], when: "job" },
+  { go: "money_league", page: true, label: "League money", find: true },
+  { go: "logos", page: true, label: "Logos", find: true },
+  { go: "draftrecord", page: true, label: "Draft record", find: true, seats: ["nfl"], when: "job" },
+  // ---------- pages opened from a link or a button ----------
+  { go: "start", page: true },
+  { go: "setup", page: true },
+  { go: "load", page: true },
+  { go: "whatsnew", page: true },
+  { go: "search", page: true },
+  { go: "player", page: true },
+  { go: "coach", page: true },
+  { go: "staff", page: true },
+  { go: "staff_person", page: true },
+  { go: "game", page: true },
+  { go: "tgame", page: true },
+  { go: "live", page: true },
+  { go: "studio", page: true },
+  { go: "talk", page: true },
+  { go: "asking", page: true },
+  { go: "compare", page: true },
+  { go: "recruiting", page: true },
+  { go: "recruitboard", page: true },
+  { go: "recruit_file", page: true },
+  { go: "recruit_race", page: true },
+  { go: "portal_file", page: true },
+  { go: "colleges_calling", page: true },
+  { go: "find_offers", page: true },
+  { go: "find_insider", page: true },
+  { go: "contracts", page: true },
+  { go: "fo_talk", page: true },
+  { go: "fo_finder", page: true },
+  { go: "scout", page: true },
+  { go: "prospect", page: true },
+  { go: "people_scene", page: true },
+  { go: "people_cast", page: true },
+  { go: "storyline", page: true },
+  { go: "jobpick", page: true },
+  { go: "legacy_ambitions", page: true },
+  { go: "legacy_chases", page: true },
+  { go: "league_team", page: true },
+  { go: "teamseasons", page: true },
+  { go: "groundschool", page: true },
+  { go: "faces", page: true },
+  { go: "logos_pack", page: true },
+];
+
+const NAV_SEC = Object.fromEntries(NAV_SECTIONS.map((s) => [s.key, s]));
+// A name or a label as this seat reads it.
+function navBySeat(v) {
+  if (typeof v === "function") return v();
+  if (v && typeof v === "object") return v[seatKind()] ?? v._;
+  return v || "";
+}
+const navLabel = (n) => navBySeat(n.label);
+const navWhen = (k) => !k || NAV_WHEN[k]();
+// Out of work your seat is null and every seat's lines still pass `seats`
+// (lane N5 gives out of work a seat of its own).
+const navSeated = (n, seat) => !n.seats || !seat || n.seats.includes(seat);
+
+// The sections this seat has, with the lines each shows, in table order.
+function navVisible() {
+  const seat = seatKind();
+  const out = [];
+  for (const s of NAV_SECTIONS) {
+    if (!navWhen(s.when)) continue;
+    const items = NAV_SCREENS.filter((n) => {
+      if (n.sec !== s.key || !navSeated(n, seat) || !navWhen(n.when)) return false;
+      const host = hostOf(n.go);
+      return !host || host === n.go;
+    });
+    if (items.length) out.push({ key: s.key, name: navBySeat(s.name), items });
+  }
+  return out;
+}
+
+// What the sidebar keeps open: the section you are in (`here`, unless you
+// folded it), and one more you opened to look in (`peek`). A click on a
+// screen in the sidebar, or a career opened, starts it short again.
+const NAV_OPEN = { here: null, fold: null, peek: null };
+function navRoot() {
+  NAV_OPEN.peek = null;
+  NAV_OPEN.fold = null;
+}
+// The section you are in: the screen's own line, or on a page opened from
+// a link (a player, a game) the line you came from since your last click
+// in the sidebar.
+function navHere(vis) {
+  const secOf = (go) => (vis.find((g) => g.items.some((n) => n.go === go)) || {}).key || null;
+  const own = secOf(S.route.screen);
+  if (own || S.route.root) return own;
+  for (let i = S.back.length - 1; i >= 0; i--) {
+    const r = S.back[i];
+    if (outside(r)) break;
+    const s = secOf(r.screen);
+    if (s || r.root) return s;
+  }
+  return null;
+}
+// A line's count or word ("Live"), or nothing.
+const navBadge = (n) => (n.badge ? n.badge() || 0 : 0);
+function navBadgeHtml(b) {
+  return b ? `<em class="badge">${typeof b === "number" && b > 99 ? "99+" : esc(b)}</em>` : "";
+}
+// The sidebar's list (frame() in app.js draws it inside <nav class="navs">).
+function navHtml() {
+  const vis = navVisible();
+  const here = navHere(vis);
+  if (here !== NAV_OPEN.here) { NAV_OPEN.here = here; NAV_OPEN.fold = null; }
+  const line = (n) => `<button class="nav" data-nav="${n.go}" aria-current="${S.route.screen === n.go}">${icon(n.icon)}<span>${esc(navLabel(n))}</span>${navBadgeHtml(navBadge(n))}</button>`;
+  return vis.map((g) => {
+    if (g.key === "daily") return `<div class="navgrp" data-sec="daily">${g.items.map(line).join("")}</div>`;
+    const open = (g.key === here && NAV_OPEN.fold !== here) || g.key === NAV_OPEN.peek;
+    // A closed section names what is in it on hover and carries its
+    // lines' counts, so nothing waiting for you hides in it.
+    const counts = g.items.map(navBadge).filter(Boolean);
+    const sum = counts.some((b) => typeof b !== "number") ? counts.find((b) => typeof b !== "number") : counts.reduce((a, b) => a + b, 0);
+    const head = `<button class="sec st-label" data-act="navsec" data-sec="${g.key}" aria-expanded="${open}" title="${esc(g.items.map(navLabel).join(", "))}"><span>${esc(g.name)}</span>${open ? "" : navBadgeHtml(sum)}${icon("fold")}</button>`;
+    return head + `<div class="navgrp" data-sec="${g.key}"${open ? "" : " hidden"}>${g.items.map(line).join("")}</div>`;
+  }).join("");
+}
+// A click on a section's name: open it to look in (closing the last one
+// you opened), or close it.
+function navToggle(sec) {
+  const navs = $(".side .navs");
+  const head = navs && navs.querySelector(`.sec[data-sec="${CSS.escape(sec)}"]`);
+  if (!head) return;
+  if (head.getAttribute("aria-expanded") === "true") {
+    if (NAV_OPEN.peek === sec) NAV_OPEN.peek = null;
+    if (NAV_OPEN.here === sec) NAV_OPEN.fold = sec;
+  } else if (NAV_OPEN.here === sec) NAV_OPEN.fold = null;
+  else NAV_OPEN.peek = sec;
+  navs.innerHTML = navHtml();
+  const again = navs.querySelector(`.sec[data-sec="${CSS.escape(sec)}"]`);
+  if (again) again.focus();
+}
+
+// ---------- the search over screens (⌘K and the search page) ----------
+// Every screen this seat can open by its name: the sidebar's lines, the
+// tabs under them and the pages marked `find`, best match first. Returns
+// a group for the search's list, or null.
+function navFind(q) {
+  const t = String(q || "").trim().toLowerCase();
+  if (!t || !S.status) return null;
+  const seat = seatKind();
+  const hits = new Map();
+  const score = (names) => {
+    let best = 9;
+    names.forEach((name, i) => {
+      const s = String(name).toLowerCase();
+      const at = s.indexOf(t);
+      if (at < 0) return;
+      // The screen's own name before another name it goes by; a start
+      // of the name before a start of a word before anywhere in it.
+      const v = (i ? 3 : 0) + (at === 0 ? 0 : /\s|-/.test(s[at - 1]) ? 1 : 2);
+      best = Math.min(best, v);
+    });
+    return best;
+  };
+  const add = (go, name, sub, names, order) => {
+    const s = score(names);
+    if (s < 9 && (!hits.has(go) || hits.get(go).s > s)) hits.set(go, { s, order, item: { kind: "screen", go, name, sub } });
+  };
+  let order = 0;
+  for (const g of navVisible()) {
+    for (const n of g.items) {
+      const name = navLabel(n);
+      add(n.go, name, g.name ? `Screen · ${g.name}` : "Screen", [name, ...(n.also || [])], order++);
+      if (!HOSTS[n.go]) continue;
+      for (const p of hostParts(n.go, {})) if (p.go !== n.go) add(p.go, hostLabel(p), `Tab · ${name}`, [hostLabel(p)], order++);
+    }
+  }
+  for (const n of NAV_SCREENS) {
+    if (!n.find || !navSeated(n, seat) || !navWhen(n.when)) continue;
+    add(n.go, navLabel(n), "Screen", [navLabel(n), ...(n.also || [])], order++);
+  }
+  const items = [...hits.values()].sort((a, b) => a.s - b.s || a.order - b.order).slice(0, 8).map((h) => h.item);
+  return items.length ? { name: "Screens", items } : null;
+}
+
+// The old sidebar kept the sections you closed between sessions; it opens
+// short now, so that list goes.
+if (prefs.navShut) { delete prefs.navShut; savePrefs(); }
