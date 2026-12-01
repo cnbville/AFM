@@ -679,11 +679,13 @@ function bdCapCollege(x, st) {
   // designated walk-ons.
   const over = sch.whole && sch.counted > sch.cap;
   const rosterLine = sch.whole
-    ? `<span class="bd-dim${over ? " bad" : ""}">${sch.counted} of ${sch.cap} roster places used${sch.roster > sch.counted ? ` · ${sch.roster - sch.counted} designated walk-ons outside the limit` : ""}</span>`
-    : `<span class="bd-dim">${sch.walkOns} walk-ons · ${sch.roster} on the roster</span>`;
+    ? `<span class="bd-dim${over ? " bad" : ""}">${esc(sch.places.words)}${sch.roster > sch.counted ? ` · ${sch.roster - sch.counted} outside the limit: designated walk-ons or a COVID year` : ""}</span>`
+    : `<span class="bd-dim">${sch.walkOns} walk-ons · ${esc(sch.count.words)}</span>`;
+  // Next fall's places: who returns to a place and the signees.
+  const nextLine = sch.next ? `<span class="bd-dim${sch.next.over ? " bad" : ""}">${esc(sch.next.words)}</span>` : "";
   const aidHow = sch.aid === "none" ? "no athletic aid in Division III" : sch.aid === "equivalency" ? `on aid · ${sch.equiv} equivalencies, shared out` : `on aid${sch.limit ? "" : " · no scholarship limit"}`;
   const schCard = `<div class="bd-card"><div class="bd-line2"><span class="st-label">Scholarships, ${sch.season}</span><span class="bd-dim">${esc(x.level_name)}</span></div>
-    <div class="bd-hero"><b class="bd-cond bd-big${(sch.limit && sch.onAid > sch.limit) || over ? " bad" : ""}">${sch.aid === "none" ? "—" : `${sch.onAid}${sch.limit ? `/${sch.limit}` : ""}`}</b><span class="bd-how"><span>${aidHow}</span>${rosterLine}</span></div>
+    <div class="bd-hero"><b class="bd-cond bd-big${(sch.limit && sch.onAid > sch.limit) || over ? " bad" : ""}">${sch.aid === "none" ? "—" : `${sch.onAid}${sch.limit ? `/${sch.limit}` : ""}`}</b><span class="bd-how"><span>${aidHow}</span>${rosterLine}${nextLine}</span></div>
     ${sch.limit ? `<div class="bd-xp"><span class="bd-bar"><i style="width:${Math.min(100, (100 * sch.onAid) / sch.limit).toFixed(1)}%"></i></span></div>` : ""}
     ${bdCells([{ k: "Signees allowed", v: sch.signees ? String(sch.signees) : "no limit" }, { k: "Open now", v: sch.limit ? String(Math.max(0, sch.limit - sch.onAid)) : "—", bad: sch.limit && sch.onAid > sch.limit }])}
     <div class="bd-links"><a class="link" data-go="recruiting">Recruiting ›</a><a class="link" data-go="roster">Squad ›</a></div></div>`;

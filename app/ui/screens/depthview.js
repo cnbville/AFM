@@ -197,15 +197,13 @@ function dvSteps(page) {
   const cur = dvCurrentStep(page);
   const cap = d.cap && d.cap.scholarships;
   const steps = [];
-  // 1. Roster cuts: the roster places used (the NIL desk's own count).
-  if (cap) {
-    const n = cap.whole ? cap.counted : cap.roster;
-    const lim = cap.whole ? cap.cap : cap.limit;
-    const main = cap.whole ? `${n} of ${lim}` : lim != null ? `${cap.onAid} of ${lim} on aid` : `${n} on the roster`;
-    const over = lim != null && (cap.whole ? n : cap.onAid) > lim;
-    const note = over ? `${(cap.whole ? n : cap.onAid) - lim} over` : lim != null ? `${lim - (cap.whole ? n : cap.onAid)} to spare` : "";
-    steps.push({ n: 1, t: "Roster cuts", main, note, low: over });
-  } else steps.push({ n: 1, t: "Roster cuts", main: "Your squad", note: "" });
+  // 1. Roster cuts: the places taken next fall, the room the portal and
+  // the class read (the game's one count, with its words on hover).
+  if (cap && cap.next) {
+    const nx = cap.next;
+    steps.push({ n: 1, t: "Roster cuts", main: `${nx.n} of ${nx.of} for ${nx.season}`, note: nx.over ? `${nx.over} over` : `${nx.open} to spare`, low: nx.over > 0, tip: nx.words });
+  } else if (cap) steps.push({ n: 1, t: "Roster cuts", main: `${cap.count.n} on the roster`, note: "", tip: cap.count.words });
+  else steps.push({ n: 1, t: "Roster cuts", main: "Your squad", note: "" });
   // 2 and 3: the portal desk's roster and targets.
   const p = d.portal;
   if (p && p.roster) {
@@ -219,13 +217,13 @@ function dvSteps(page) {
     steps.push({ n: 2, t: "Leavers", main: "Your roster", note: "" });
     steps.push({ n: 3, t: "Portal targets", main: "Your list", note: "" });
   }
-  // 4. The class: the board's own commitments and places.
+  // 4. The class: everyone in it and its places left (the game's one count).
   const c = d.board && d.board.class;
   if (c) {
-    const left = Math.max(0, c.slots - c.commits);
-    steps.push({ n: 4, t: `Class of ${c.year}`, main: `${c.commits + c.signed} in`, note: `${left} ${left === 1 ? "place" : "places"} left`, low: left > 0 });
+    const left = c.left.n;
+    steps.push({ n: 4, t: `Class of ${c.year}`, main: `${c.count.n} in the class`, note: `${left} ${left === 1 ? "place" : "places"} left`, low: left > 0, tip: `${c.count.words}. ${c.left.words}.` });
   } else steps.push({ n: 4, t: "The class", main: "Your board", note: "" });
-  const html = steps.map((s) => `<button type="button" class="dv-step ${s.n === cur ? "on" : ""}" data-dv="step" data-n="${s.n}" ${s.n === cur ? 'aria-current="step"' : ""}><i>${s.n}</i><span><b>${esc(s.t)}</b><small>${esc(s.main)}</small>${s.note ? `<small class="${s.low ? "low" : "dim"}">${esc(s.note)}</small>` : ""}</span></button>`).join("");
+  const html = steps.map((s) => `<button type="button" class="dv-step ${s.n === cur ? "on" : ""}" data-dv="step" data-n="${s.n}" ${s.n === cur ? 'aria-current="step"' : ""}${s.tip ? ` title="${esc(s.tip)}"` : ""}><i>${s.n}</i><span><b>${esc(s.t)}</b><small>${esc(s.main)}</small>${s.note ? `<small class="${s.low ? "low" : "dim"}">${esc(s.note)}</small>` : ""}</span></button>`).join("");
   return `<div class="dv-steps" role="group" aria-label="The four offseason steps">${html}</div>`;
 }
 

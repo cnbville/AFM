@@ -256,31 +256,19 @@ fn football(frame: &Frame, y: &YearDates, page: Option<&SeasonPage>, state: &str
     out
 }
 
-/// Recruiting counts for a college in one class: commits, signed, official
-/// visits and offers out, early offers included as the recruiting screens
-/// count them (all public).
-fn recruit_counts(w: &World, prog: usize, class: i32) -> (u32, u32, u32, u32) {
-    let (mut commits, mut signed, mut official, mut offers) = (0, 0, 0, 0);
-    for p in w.people.iter().filter(|p| p.class_of == class && matches!(p.stage, Stage::HighSchool | Stage::PrepSchool))
-    {
-        if p.cal.signed.is_some_and(|s| s.program == prog) {
-            signed += 1;
-        } else if p.cal.commit.is_some_and(|c| c.0 == prog) {
-            commits += 1;
-        }
-        if p.cal.visits.iter().any(|v| v.0 == prog && v.2 == Visit::Official) {
-            official += 1;
-        }
-        // `views::offers_of`, without building the list for every boy.
-        if p.cal.early_offers.iter().any(|o| o.0 == prog)
-            || p.cal.offers.contains(&prog)
-            || p.cal.signed.is_some_and(|s| !s.walk_on && s.program == prog)
-            || p.cal.commit.is_some_and(|c| !c.2 && c.0 == prog)
-        {
-            offers += 1;
-        }
-    }
-    (commits, signed, official, offers)
+/// Recruiting counts for a college in one class: committed, signed (on
+/// campus early too) and offers out not yet answered, as every screen
+/// counts the class (`counts::class`), and the official visits booked (all
+/// public).
+fn recruit_counts(w: &World, prog: usize, class: i32) -> (usize, usize, usize, usize) {
+    let c = afm_engine::world::counts::class(w, prog, class);
+    let official = w
+        .people
+        .iter()
+        .filter(|p| p.class_of == class && matches!(p.stage, Stage::HighSchool | Stage::PrepSchool))
+        .filter(|p| p.cal.visits.iter().any(|v| v.0 == prog && v.2 == Visit::Official))
+        .count();
+    (c.committed(), c.signed() + c.enrolled(), official, c.offers_out())
 }
 
 /// The roster and recruiting lanes by level.
@@ -390,7 +378,7 @@ fn dates_lanes(w: &World, level: CalLevel, team: usize, y: &YearDates, page: Opt
             out.push(
                 Phase::new(2, y.junior_days.0, y.junior_days.1, "Junior days")
                     .kv("Who", format!("the class of {}", s + 1))
-                    .kv("Offers out", offers.to_string()),
+                    .kv("Offers out, not yet answered", offers.to_string()),
             );
             out.push(
                 Phase::new(2, Date::ymd(s, 4, 15), Date::ymd(s, 5, 31), "Spring evaluation")
@@ -416,13 +404,13 @@ fn dates_lanes(w: &World, level: CalLevel, team: usize, y: &YearDates, page: Opt
             if let Some(e) = y.early_signing {
                 out.push(
                     Phase::new(2, e, e.add(2), "Early signing")
-                        .kv("Commits", commits.to_string())
+                        .kv("Committed", commits.to_string())
                         .kv("Signed", signed.to_string()),
                 );
             }
             out.push(
                 Phase::new(2, y.signing_day, y.signing_day, "Signing day")
-                    .kv("Commits", commits.to_string())
+                    .kv("Committed", commits.to_string())
                     .kv("Signed", signed.to_string()),
             );
         }

@@ -198,6 +198,9 @@ pub(crate) fn view(w: &World) -> Reply {
         "last6_dates": last6.iter().map(|(g, side)| json!({ "date": views::date_text(g.date), "opp": g.names[1 - side] })).collect::<Vec<_>>(),
         "groups": groups,
         "rows": rows,
+        // Everyone on the books counted, with its words (`counts`): the
+        // same number as Home, the team page and the portal desk.
+        "count": crate::counts::roster_of(w, t),
         // The quick filter's fields (`quick_filter.rs`).
         "qf": squad["qf"],
     }))

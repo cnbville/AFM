@@ -4007,6 +4007,9 @@ pub fn hs_meter(w: &World, i: usize) -> Option<f64> {
 }
 
 /// Each morning: the recruits holding your offer who now clear their bar.
+/// A yes needs a place in the class (`class_room`), read once and again
+/// after each commitment the morning takes, since a flip takes a place no
+/// offer held for him.
 fn board_bar(w: &mut World, j: usize) {
     let ids: Vec<u32> = w
         .front_office
@@ -4016,19 +4019,33 @@ fn board_bar(w: &mut World, j: usize) {
         .filter(|t| t.offered.is_some() && t.pulled.is_none())
         .map(|t| t.id)
         .collect();
+    let mut room: Option<HashMap<u32, bool>> = None;
     for id in ids {
-        board_check(w, j, id);
+        if !race_ready(w, j, id) {
+            continue;
+        }
+        if room.get_or_insert_with(|| class_room(w, j)).get(&id) == Some(&false) {
+            continue;
+        }
+        if commit_here(w, j, id).is_some() {
+            room = None;
+        }
     }
 }
 
-/// A recruit of the class signing next who holds your offer and leads his
-/// race for you by his bar commits to you now (one committed elsewhere
-/// flips), and signs at the first signing day open to him. Some words for
-/// you.
+/// A recruit of the class signing next who holds your offer, leads his
+/// race for you by his bar and has a place in your class commits to you
+/// now (one committed elsewhere flips), and signs at the first signing day
+/// open to him. Some words for you.
 pub(crate) fn board_check(w: &mut World, j: usize, id: u32) -> Option<String> {
     if !commit_ready(w, j, id) {
         return None;
     }
+    commit_here(w, j, id)
+}
+
+/// His commitment to you, taken: the board's line and the inbox's.
+fn commit_here(w: &mut World, j: usize, id: u32) -> Option<String> {
     let i = super::index_of(w, id)?;
     let p = &w.people[i];
     let from = p.cal.commit.map(|c| w.program_name(c.0).to_string());
@@ -4054,10 +4071,17 @@ pub(crate) fn board_check(w: &mut World, j: usize, id: u32) -> Option<String> {
 }
 
 /// Whether a recruit would commit to you today (`board_check`'s rule
-/// without doing it): of the class signing next, holding your offer, not
-/// yours already, and leading his race for you by his bar. Live talks v3
-/// (lane N5a): asking him to commit runs `board_check`.
+/// without doing it): he would say yes (`race_ready`) and your class has a
+/// place for him (`class_room`). Live talks v3 (lane N5a): asking him to
+/// commit runs `board_check`.
 pub(crate) fn commit_ready(w: &World, j: usize, id: u32) -> bool {
+    race_ready(w, j, id) && class_room(w, j).get(&id) != Some(&false)
+}
+
+/// Whether a recruit would say yes to you today: of the class signing
+/// next, holding your offer, not yours already, and leading his race for
+/// you by his bar.
+pub(crate) fn race_ready(w: &World, j: usize, id: u32) -> bool {
     let Some(i) = super::index_of(w, id) else { return false };
     let p = &w.people[i];
     if p.stage != Stage::HighSchool
@@ -4070,6 +4094,56 @@ pub(crate) fn commit_ready(w: &World, j: usize, id: u32) -> bool {
     }
     let race = race_at(w, i);
     super::portal::lead(&race, j, HS_ALONE).is_some_and(|lead| lead >= hs_bar(w, i))
+}
+
+/// Whether a yes from each recruit holding your offer has a place in the
+/// class signing next, by player id: the board's "Past the class", and the
+/// rule your staff's daily commitments keep (Cain 2026-12-01, the sanity
+/// check's class places). The class's places still open
+/// (`counts::places_left`: your staff's plan less the commitments you
+/// hold, on your board or not) go to your open offers down your board's
+/// order, in the class and at his position; a recruit past them waits for
+/// a place (one above him signs elsewhere, you pull an offer above him or
+/// move him up your board), and his offer stands. A commitment you hold
+/// keeps his place. One committed elsewhere who would flip needs a place
+/// as an open one does, and holds none for those below him. Recruits of
+/// another class, the signed and the gone are not in it.
+pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
+    let left = crate::world::counts::places_left(w, j);
+    let live: Vec<u32> = w
+        .front_office
+        .college
+        .board
+        .iter()
+        .filter(|t| t.offered.is_some() && t.pulled.is_none())
+        .map(|t| t.id)
+        .collect();
+    let at = super::indices(w, &live);
+    let mut room = HashMap::new();
+    let mut above = 0usize;
+    let mut above_at = [0usize; crate::positions::POSITION_COUNT];
+    for id in live {
+        let Some(&i) = at.get(&id) else { continue };
+        let p = &w.people[i];
+        if p.class_of != left.year {
+            continue;
+        }
+        let k = p.player.position.index();
+        match standing(p, j) {
+            Standing::CommittedHere => {
+                room.insert(id, true);
+            }
+            s @ (Standing::Open | Standing::CommittedElsewhere) => {
+                room.insert(id, above < left.open && above_at[k] < left.at[k]);
+                if s == Standing::Open {
+                    above += 1;
+                    above_at[k] += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    room
 }
 
 /// What program `j` means to a recruit today, in `race`'s units (your own
@@ -4482,6 +4556,68 @@ mod tests {
         let signed = |p: &Person| p.cal.signed.filter(|s| !s.walk_on).map(|s| s.program);
         assert_eq!(signed(&w.people[low]), Some(j), "{}", w.people[low].name);
         assert_ne!(signed(&w.people[other]), Some(j), "never offered, never signed with you");
+    }
+
+    /// Class places (Cain 2026-12-01, the sanity check's O4): your open
+    /// offers take the class's places left (`counts::places_left`) down
+    /// your board's order, in the class and at his spot. A recruit past
+    /// them would say yes, but the board reads "Past the class" and
+    /// neither your offer nor the morning's check takes his commitment;
+    /// when a place opens (you pull a commitment's offer), the first past
+    /// it commits the next morning.
+    #[test]
+    fn a_yes_waits_for_a_place_in_the_class() {
+        let (mut w, j) = world(true);
+        w.front_office.fill_board = false;
+        let class = rec::next_class(&w);
+        let left = crate::world::counts::places_left(&w, j);
+        let pos = Position::ALL.into_iter().filter(|p| !p.is_specialist()).max_by_key(|p| left.at[p.index()]).unwrap();
+        let room = left.at[pos.index()].min(left.open);
+        assert!(room >= 1, "a place to fill at {pos:?}: {left:?}");
+        // Room for `room` at the spot, and two more: each holds only your
+        // offer and is easy to please, so each would say yes to it.
+        let men: Vec<usize> = (0..w.people.len())
+            .filter(|&i| {
+                let p = &w.people[i];
+                p.stage == Stage::HighSchool && p.class_of == class && p.cal.commit.is_none() && p.cal.signed.is_none()
+            })
+            .take(room + 2)
+            .collect();
+        assert_eq!(men.len(), room + 2);
+        for &i in &men {
+            let p = &mut w.people[i];
+            p.player.position = pos;
+            p.cal.offers.clear();
+            p.cal.early_offers.clear();
+            p.cal.commit_timing = Some(crate::world::CommitTiming::Summer(0));
+            p.family.decider = crate::world::background::Decider::Himself;
+            let t = &mut p.player.personality.traits;
+            (t.ego, t.ambition, t.loyalty) = (1, 1, 20);
+            p.player.personality.love_of_game = 20.0;
+        }
+        let ids: Vec<u32> = men.iter().map(|&i| w.people[i].player.id).collect();
+        for &id in &ids {
+            offer(&mut w, id).unwrap();
+        }
+        let here = |w: &World, i: usize| w.people[i].cal.commit.is_some_and(|c| c.0 == j);
+        let yes: Vec<bool> = men.iter().map(|&i| here(&w, i)).collect();
+        assert_eq!(yes, [vec![true; room], vec![false; 2]].concat(), "the first {room} take the places");
+        let fits = class_room(&w, j);
+        for &id in &ids[room..] {
+            assert!(race_ready(&w, j, id), "he would say yes");
+            assert_eq!(fits.get(&id), Some(&false), "past the class");
+            assert!(!commit_ready(&w, j, id));
+        }
+        assert_eq!(crate::world::counts::places_left(&w, j).at[pos.index()], left.at[pos.index()] - room);
+        board_bar(&mut w, j);
+        assert!(men[room..].iter().all(|&i| !here(&w, i)), "the morning takes no yes past the class");
+        // A place opens: the first past the class commits the next morning,
+        // the second still waits.
+        pull(&mut w, ids[0]).unwrap();
+        assert!(!here(&w, men[0]));
+        board_bar(&mut w, j);
+        assert!(here(&w, men[room]), "a place opened for him");
+        assert!(!here(&w, men[room + 1]));
     }
 
     #[test]

@@ -10,6 +10,7 @@
 pub mod autosave;
 pub mod cards;
 pub mod colors;
+pub mod counts;
 pub mod depth_plan;
 pub mod files;
 pub mod jobs;

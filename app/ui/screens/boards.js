@@ -201,7 +201,7 @@ async function frMap() {
       ["Rival commits", frN(sum), `the other ${frPlural(m.rivals_n, "school")}`],
       [topSt && topSt.rivals ? `From ${STATE_NAMES[topSt.code] || topSt.code}` : "Biggest state", topSt ? frN(topSt.rivals) : "0", topSt ? `${frmPct(topSt.rivals, sum)} of their classes` : ""],
       ["Within your 500 miles", frN(m.rivals_near[1]), `${frmPct(m.rivals_near[1], sum)} of their classes`],
-      [`From ${STATE_NAMES[m.home] || m.home}`, frN(home ? home.rivals : 0), `you have ${frPlural(home ? home.commits : 0, "commit")} there`],
+      [`From ${STATE_NAMES[m.home] || m.home}`, frN(home ? home.rivals : 0), `${frPlural(home ? home.commits : 0, "man", "men")} of your class from there`],
     ];
   }
   // Your class so far.
@@ -212,7 +212,7 @@ async function frMap() {
   const bar = `<div class="frm-split">${parts.map((v, i) => (v ? `<i style="width:${((v / tot) * 100).toFixed(1)}%;background:${shades[i]}"></i>` : "")).join("")}</div>`;
   const splitCells = c.split.map((s) => [s.k, s.v]).concat([["Open", c.open]]);
   const classCard = `<div class="frm-card"><div class="fr-ph"><span class="fr-k">Class of ${m.year}</span><span class="fr-mute">${c.signing ? `${esc(c.signing.name.toLowerCase())} ${esc(c.signing.date)}` : ""}</span></div>
-    <div class="frm-hero"><b class="fr-num">${c.commits}</b><div><span>${c.commits === 1 ? "commit" : "commits"} of ${frPlural(c.slots, "spot")}</span><span class="fr-mute">${c.open ? `${frPlural(c.open, "spot")} still open` : "the class is full"}</span></div></div>
+    <div class="frm-hero"><b class="fr-num">${c.commits}</b><div><span>on scholarship in the class, of ${frPlural(c.slots, "place")}</span><span class="fr-mute">${c.open ? esc(c.open_words) : "the class is full"}</span></div></div>
     ${bar}<div class="frm-quad">${splitCells.map(([kk, v]) => `<div><span class="fr-mute">${esc(kk)}</span><b class="fr-num">${v}</b></div>`).join("")}</div>
     <div class="frm-tri">
       <div><span class="fr-k">National</span><b class="fr-num">${c.rank ? frmOrd(c.rank) : "—"}</b><span class="fr-mute">${c.rank ? `of ${c.rank_of} ${esc(level)}` : "not ranked yet"}</span></div>
@@ -227,7 +227,7 @@ async function frMap() {
     : "";
   const kv = [
     ["On the board", s.board],
-    ["Committed to you", s.commits, s.commits ? "gold" : ""],
+    ["In your class", s.commits, s.commits ? "gold" : ""],
     ["Offers out", s.offers],
     ["Leaning elsewhere", s.leaning, s.leaning ? "amber" : ""],
     [m.floor >= 2 ? `${level}-level prospects` : "Prospects with a star or offer", s.all],

@@ -80,8 +80,7 @@ pub fn leads(w: &World, s: &Scene) -> Vec<Them> {
 /// draft (the talks audit, 2026-11-16: "this is a player with no
 /// eligibility left"). The team meeting's count and its room are both this.
 pub fn in_room(w: &World, team: Team) -> Vec<usize> {
-    use super::super::talk::standing::{Road, road};
-    team.roster(w).into_iter().filter(|&i| road(w, i) != Road::DraftBound).collect()
+    crate::world::counts::playing_on(w, team)
 }
 
 /// The room for a group scene: a captain first, then the rest.

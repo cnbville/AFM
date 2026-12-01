@@ -409,18 +409,11 @@ pub(crate) fn record_note(w: &World, t: TeamRef) -> String {
     season_record(w, t).1
 }
 
-/// The people on a team's books, as indices into `people`.
+/// Who is on a team's books today: the engine's one roster list
+/// (`afm_engine::world::counts::roster`), so the Squad, the team room and
+/// every roster count start from the same men.
 pub fn roster_people(w: &World, t: TeamRef) -> Vec<usize> {
-    let mut v: Vec<usize> = match t {
-        TeamRef::Nfl(i) => w.clubs.get(i).map_or(Vec::new(), |c| c.roster.clone()),
-        TeamRef::College(i) => w.programs[i].roster.clone(),
-        TeamRef::HighSchool(i) => w.high_schools[i].roster.clone(),
-        TeamRef::Other(i) => w.others.team(i).map_or(Vec::new(), |t| t.roster.iter().map(|&k| k as usize).collect()),
-    };
-    // A player who walked away from football (or whose playing days ended)
-    // stays on the list until the roster is rebuilt; he is not on the team.
-    v.retain(|&k| w.people.get(k).is_some_and(|p| p.stage != Stage::Done));
-    v
+    afm_engine::world::counts::roster(w, crate::counts::team(t))
 }
 
 pub(crate) fn is_mine(w: &World, t: TeamRef) -> bool {
@@ -1848,8 +1841,8 @@ pub fn team(w: &World, t: TeamRef) -> Value {
         }
         TeamRef::Nfl(i) => {
             v["level"] = json!("NFL");
-            if let Some(c) = w.clubs.get(i) {
-                v["roster_count"] = json!(c.roster.len());
+            if i < w.clubs.len() {
+                v["roster_count"] = json!(roster_people(w, t).len());
             }
             let titles: Vec<i32> = w.nfl_champions.iter().filter(|(_, t)| *t == i).map(|(y, _)| *y).collect();
             if !titles.is_empty() {
@@ -1907,8 +1900,8 @@ pub fn team(w: &World, t: TeamRef) -> Value {
             let k = o::league_of(i);
             v["level"] = json!(format!("{} · {}", o::league_name(k, w.year), other_line(w, i)));
             v["place"] = json!(o::city(i, w.year));
+            v["roster_count"] = json!(roster_people(w, t).len());
             let t = w.others.team(i).cloned().unwrap_or_default();
-            v["roster_count"] = json!(t.roster.len());
             v["titles"] = json!(t.titles);
             v["seasons"] = json!(
                 o::team_seasons(w, i)

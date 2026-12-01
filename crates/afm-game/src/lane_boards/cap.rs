@@ -8,6 +8,7 @@
 
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::positions::Position;
+use afm_engine::world::counts;
 use afm_engine::world::front_office::college as desk;
 use afm_engine::world::pro::{self, money};
 use afm_engine::world::{Stage, World, ncaa};
@@ -289,24 +290,13 @@ fn college(w: &World, j: usize) -> Reply {
     let suggested = false;
     let mut to_roster = 0.0;
     let mut blocks: Vec<Value> = Vec::new();
-    let whole = ncaa::whole_roster_limit(prog, season);
-    let mut on_aid = 0usize;
-    let mut walk_ons = 0usize;
-    let mut roster = 0usize;
-    let mut counted = 0usize;
+    // The roster's places this season, and next fall's (`counts`).
+    let places = counts::places_used(w, j, season);
+    let whole = places.whole;
     for &i in &prog.roster {
         let p = &w.people[i];
         if p.stage != Stage::College || p.college != Some(j) {
             continue;
-        }
-        roster += 1;
-        if afm_engine::world::charts::takes_a_place(w, i, whole, season) {
-            counted += 1;
-        }
-        if p.walk_on {
-            walk_ons += 1;
-        } else {
-            on_aid += 1;
         }
         let id = p.player.id;
         // His deal: yours as set, else (another program) the usual split.
@@ -331,7 +321,7 @@ fn college(w: &World, j: usize) -> Reply {
             "walkOn": p.walk_on,
         }));
     }
-    let (cap_now, signees) = ncaa::roster_limits(prog, season);
+    let (cap_now, signees) = (places.limit, ncaa::roster_limits(prog, season).1);
     // The aid rules by division: a count of players on aid (FBS and FCS),
     // equivalencies shared out (Division II 36, the NAIA 24; the world
     // counts heads there, so no limit is shown), or no athletic aid at all
@@ -385,12 +375,20 @@ fn college(w: &World, j: usize) -> Reply {
             "signees": signees,
             "aid": aid,
             "equiv": equiv,
-            "onAid": if aid == "none" { 0 } else { on_aid },
-            "counted": counted,
+            "onAid": if aid == "none" { 0 } else { places.aid },
+            "counted": places.used,
             "cap": cap_now,
-            "walkOns": walk_ons,
-            "roster": roster,
+            "walkOns": places.men - places.aid,
+            "roster": places.men,
+            // Everyone on the books, as the Squad and Home count it: the
+            // line under the hero says "on the roster" with this number.
+            "count": crate::counts::roster_of(w, TeamRef::College(j)),
             "whole": whole,
+            // The same places with their words, and next fall's: who
+            // returns to a place and the signees (the room the portal reads).
+            "places": crate::counts::places_json(&places),
+            "next": (limit.is_some() || whole)
+                .then(|| crate::counts::places_json(&counts::places_next(w, j, counts::next_fall(w)))),
         },
         "level_name": match prog.division {
             afm_engine::world::data::Division::FBS => "FBS",
