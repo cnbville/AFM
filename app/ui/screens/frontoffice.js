@@ -1,46 +1,14 @@
-// Front office screens (lane 10): the sidebar's front office entries for
-// your seat, and helpers the desks share. Each desk registers its own
-// screens in fo-nfl.js, fo-college.js and fo-school.js.
+// Front office screens (lane 10): helpers the desks share. Each desk
+// registers its own screens in fo-nfl.js, fo-college.js and fo-school.js;
+// their lines in the sidebar (the office section, named for the seat) are
+// in the sidebar's table, nav.js. A desk is the head coach's: an assistant
+// sees only what every career has (the job market, under World).
 "use strict";
 
-// The desks get their own section in the sidebar (NAV_SECS in app.js),
-// after "Your team", named for the seat.
-const FO_SEC = { nfl: "Front office", college: "Recruiting office", hs: "Your school" };
-NAV_SECS.splice(NAV_SECS.findIndex((x) => x[0] === "team") + 1, 0, ["fo", { toString: () => FO_SEC[seatKind()] || "Front office" }]);
-
-// Out of work, a career has no team pages: only its market and the world.
-for (const n of NAV) {
-  if (n.sec !== "team" && n.go !== "team") continue;
-  const before = n.show;
-  n.show = () => !!(S.status && S.status.mine) && (!before || before());
-}
-
-// Each desk adds its entries with foNavAdd(kind, entries), entries being
-// [screen, label, icon]; "all" is every career's (the job market, under
-// World). A desk is the head coach's: an assistant sees only "all". A
-// desk's entry with the same screen or label as a plain one takes its
-// place for that seat (the plain screen stays reachable by its links).
+// A head coach of a team (an assistant has no desk).
 function foIsHead() {
   const seat = S.status && S.status.seat;
   return !!(S.status && S.status.mine) && (!seat || seat.head !== false);
-}
-function foNavAdd(kind, entries) {
-  for (const [go, label, icon] of entries) {
-    if (kind === "all") {
-      const at = NAV.findIndex((n) => n.go === "you");
-      NAV.splice(at < 0 ? NAV.length : at, 0, { go, label, icon, sec: "world", fo: true, show: () => !!(S.status && S.status.you) });
-      continue;
-    }
-    const same = NAV.find((o) => !o.fo && (o.go === go || o.label === label));
-    if (same) foNavHide(same.go, kind);
-    NAV.push({ go, label, icon, sec: "fo", seats: [kind], fo: true, show: foIsHead });
-  }
-}
-// Takes a plain entry out of one seat's sidebar: the NFL desk's cap sheet
-// holds every contract by year, so it stands in for Contracts.
-function foNavHide(go, kind) {
-  const n = NAV.find((o) => o.go === go && !o.fo);
-  if (n) n.seats = (n.seats || ["nfl", "college", "hs"]).filter((k) => k !== kind);
 }
 
 // The desks' sidebar icons (24-grid strokes, like the rest in app.js).
