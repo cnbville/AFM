@@ -23,7 +23,6 @@ I.eye = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx=
 // A high school coach evaluates no staff: his desk is the athletes in his
 // building and his own days out, and is named for them (SC3).
 const evName = (seat) => (seat === "hs" ? "Athletes and days out" : "Evaluation");
-navAdd({ go: "evaluate", get label() { return evName(seatKind()); }, icon: "eye", sec: "scout", after: "scouting", seats: ["nfl", "college", "hs", "other"], show: () => seatKind() !== "other" || !!(S.status && S.status.cfl) });
 CRUMBS.evaluate = "Evaluation";
 GOTO.evaluate = () => (scSeat() === "other"
   ? [["Department", "scouting"], ["CFL Draft", "cfldraft"], ["Film room", "film"], ["Squad", "roster"]]

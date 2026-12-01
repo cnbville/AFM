@@ -13,9 +13,6 @@ Object.assign(I, {
   dcompare: '<path d="M8 4v16M16 4v16"/><path d="M4 9h8M12 15h8"/>',
   statfind: '<circle cx="10" cy="10" r="6"/><path d="M15 15l5 5M7.5 10h5"/>',
 });
-navAdd({ go: "trends", label: "Trends", icon: "trends", sec: "data", after: "teamlead" });
-navAdd({ go: "dcompare", label: "Compare", icon: "dcompare", sec: "data", after: "trends" });
-navAdd({ go: "statfind", label: "Stat finder", icon: "statfind", sec: "data", after: "dcompare" });
 Object.assign(CRUMBS, { trends: "Trends", dcompare: "Compare", statfind: "Stat finder" });
 
 const trH8 = (k) => (k ? ` data-h8="${esc(k)}" tabindex="0"` : "");

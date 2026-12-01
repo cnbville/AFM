@@ -13,7 +13,6 @@
 "use strict";
 
 I.cappecking = '<path d="M5 20.5V12M12 20.5V4.5M19 20.5V9"/><path d="M3.5 20.5h17"/>';
-navAdd({ go: "capitalpecking", label: "Pecking order", icon: "cappecking", sec: "capital", seats: ["college"] });
 CRUMBS.capitalpecking = "Pecking order";
 
 const cpkOrd = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 >= 11 && n % 100 <= 13) || n % 10 > 3 ? 0 : n % 10]}`;

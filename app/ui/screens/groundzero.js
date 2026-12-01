@@ -5,7 +5,6 @@
  * Every class is gz- so the app's global names never restyle it. */
 
 I.build = '<path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/>';
-navAdd({ go: "groundzero", label: "Ground zero", icon: "build", sec: "top", after: "calendar", show: () => !!(S.status && S.status.ground) });
 
 screens.groundzero = async () => {
   const x = await api("gz_page", {});

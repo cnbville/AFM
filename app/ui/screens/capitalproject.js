@@ -15,7 +15,6 @@
 "use strict";
 
 I.cpjproject = '<path d="M3.5 20.5h17"/><path d="M6 20.5V10h12v10.5"/><path d="M9 10V6.5h6V10"/><path d="M10 14h4M10 17h4"/>';
-navAdd({ go: "capitalproject", label: "Project", icon: "cpjproject", sec: "capital", seats: ["college"] });
 CRUMBS.capitalproject = "Project";
 
 const CPJ = { pick: -1, said: "" };
