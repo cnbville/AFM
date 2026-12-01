@@ -9,6 +9,26 @@
 //! game crate says in words what it did.
 
 use crate::calendar::Date;
+use crate::world::folk::Team;
+
+/// Whose desk it is (sanity check Y1): the job its new mail belongs to. A
+/// job change files the mail under the job it was open for
+/// (`seat::job_changed`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum DeskOf {
+    /// A file from before the job hook: set on load.
+    #[default]
+    Unknown,
+    /// Out of work: what comes now is your own (the job search).
+    Nobody,
+    Job(Team),
+}
+
+impl DeskOf {
+    pub fn of(team: Option<Team>) -> DeskOf {
+        team.map_or(DeskOf::Nobody, DeskOf::Job)
+    }
+}
 
 /// The letterhead a mail is printed on (10a).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -93,6 +113,11 @@ pub struct Mail {
     /// you open it with a key), 2 once it is written.
     #[serde(default)]
     pub leads: u8,
+    /// The job it was filed under once you left it (sanity check Y1): read,
+    /// its answers gone, kept under that team's name until it clears. None
+    /// for the desk you have now.
+    #[serde(default)]
+    pub job: Option<Team>,
 }
 
 /// One picked answer: its words, what it will do, and the act behind it.
@@ -244,6 +269,14 @@ pub struct Desk {
     /// told, and the day it was filed, so none is told twice.
     #[serde(default)]
     pub landed: Vec<(u32, Date)>,
+    /// Whose desk it is now: a job change files the old job's mail
+    /// (sanity check Y1).
+    #[serde(default)]
+    pub of: DeskOf,
+    /// The day it became so: a job's mail is the mail from that day on
+    /// (what came while you were out of work stays yours).
+    #[serde(default)]
+    pub of_since: Option<Date>,
 }
 
 /// Days mail is kept (10d): it clears the morning it turns 31 days old.
@@ -266,6 +299,22 @@ impl Desk {
         if self.contacts.len() > 2000 {
             let cut = self.contacts.len() - 2000;
             self.contacts.drain(..cut);
+        }
+    }
+
+    /// The job you left takes its mail with it (sanity check Y1): every mail
+    /// of the desk you had (`days` says which: from the day it was yours)
+    /// is filed under its team, read, an unanswered one without its answers
+    /// (you can't act at a job you left; an answered one keeps what you
+    /// picked), and it clears on its own day.
+    pub fn file_under(&mut self, team: Team, days: impl Fn(Date) -> bool) {
+        for m in self.mails.iter_mut().filter(|m| m.job.is_none() && days(m.date)) {
+            m.job = Some(team);
+            m.read = true;
+            if m.answered.is_none() {
+                m.answers.clear();
+                m.answer_by = None;
+            }
         }
     }
 
