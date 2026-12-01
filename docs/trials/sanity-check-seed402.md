@@ -126,7 +126,7 @@ Claude's picks, Cain's to change. T2 and T3 touch rules he set; both were put to
 - **T4.** What happened while you were away comes as one grouped recap (commits, misses and the rest by kind, each row opening its own page). A full-screen moment is for something that happens at the stop you are standing on.
 - **T5.** Signing day's stop opens the board the screens design already decided (`docs/design/screens.md`: "signing day hour by hour", "signing day → the board"): who signs today, the letters as they come in, who is still out, a call on each. "Finish the day" names what it skips and what that costs before it does it (the postgame press conference: the office reads a statement and the beat writers' trust drops), through the big-actions confirm (A1); the press conference is an item on the open-decisions list.
 - **T6.** Reports that don't need you come as one digest per desk and week (scouting trips as rows in one mail, as the recruiting desk's digest already does); a find that needs you keeps its own mail. The unread badge counts what needs you, and the rest counts quietly beside it. Measured again on a full world.
-- **T7.** No pick: the cause is not traced. Trace it on a full world first, together with Y1 (nothing closes a lead when a job ends).
+- **T7.** No pick: the cause is not traced. Trace it on a full world first, together with Y1 (nothing closes a lead when a job ends). Traced 2026-12-01 from the code in `sanity-check-seed402-t7-trace.md`: the cause, every store it touches and a proposed fix (its part 4, a name nobody worked goes cold, waits for Cain).
 
 ### 4. One fact, several forms: agreed as a problem (2026-12-01)
 
