@@ -120,7 +120,7 @@ After a six-month holiday the class of 2027 stood at 47 commitments with "0 plac
 Small world: 153 open leads on day one and 2,905 seven months later. Full world: 241 on day one and 3,000 by 20 August. 3,000 is a hard cap. At the cap the oldest finished lead goes first, and when there is none the oldest open one is dropped without a word.
 
 - Cause: nothing closes a lead when what it was about is over. A kid who committed elsewhere, signed or enrolled in college stays an open lead until you drop him by hand, and he keeps his extra weight on your recruiting board. Three smaller lists on your ground have the same shape. Rows that never leave also make the save bigger and every monthly pass longer.
-- Fix from the trace, proposed: a lead ends with a reason line when the kid commits elsewhere, signs, leaves high school or gets his fourth star. The cap never removes an open lead.
+- Fix from the trace, in work with Y1: a lead ends with a reason line when the kid commits elsewhere, signs, leaves high school or gets his fourth star. The cap never removes an open lead.
 - Waiting for you: a name nobody worked for 60 days goes cold, with a one-line why. It changes what your board sees.
 - Not counted on a save: how the open leads split (still live, committed elsewhere, signed, unworked).
 
@@ -129,7 +129,7 @@ Small world: 153 open leads on day one and 2,905 seven months later. Full world:
 Small world: 132 people on day one and 1,300 seven months later. Full world: 283 on day one and 7,017 after a year.
 
 - Cause: every touch makes a row, and so does word that reaches people who never met you. A tie that fades to nothing keeps its row.
-- Fix from the trace, proposed: the page counts and lists people at Known or better, plus anyone your staff dealt with in the last 90 days. The faded rows stay in memory, so nothing else changes.
+- Fix from the trace, in work with Y1: the page counts and lists people at Known or better, plus anyone your staff dealt with in the last 90 days. The faded rows stay in memory, so nothing else changes.
 
 **Y1. The old job follows you to the new one.** LOGGED. Cause TRACED.
 
@@ -339,7 +339,7 @@ The check covered the screens and the clock and barely touched decisions. Agains
 
 What that leaves:
 
-- **A season played by hand.** No holiday, every decision made, everything that comes back read. This is the pass that finds what the game is missing. It is being set up in the thread "Run the game sanity check on the iMac".
+- **A season played by hand.** No holiday, every decision made, everything that comes back read. This is the pass that finds what the game is missing. It started on 1 December, on the small world, in the thread "Play a season by hand for system gaps".
 - **Three checks, proposed on 1 December and not run.** Every command you can give, followed to what comes back to you, with 15 to 20 of them made by hand. Every number on a screen, checked that the game reads it. Every value the game decides with, checked that some screen shows it.
 - **What NIL pay day did.** Who was unset is logged. What happened next is not.
 - **The Mac app's own window.** A screenshot of it needs the Screen Recording permission on the iMac.
@@ -351,20 +351,20 @@ What that leaves:
 
 ## 7. Open with you
 
-Nothing here is new. Each was put to you once and has no answer yet. They are named, not numbered, so an answer can't land on the wrong one.
+Nothing here is new. Each was put to you once. Two have moved since and say so. The rest have no answer yet. They are named, not numbered, so an answer can't land on the wrong one.
 
 - **Speed lane.** Should a thread first measure where a load, a Continue press and a holiday week spend their time on an 8 GB Mac? The pick was yes, before more screens. It was item 24 in the old thread.
-- **Leads that end.** A lead ends when the kid signs somewhere, his class leaves school or you pass on him. The pick was yes. It was item 25. The trace adds one part that is yours: a name nobody worked for 60 days goes cold, and comes back with new news.
+- **Leads that end.** The part real life settles is in work with Y1: a lead ends when the kid commits elsewhere, signs, leaves high school or gets his fourth star. It was item 25. One part is still yours: a name nobody worked for 60 days goes cold, and comes back with new news.
 - **One button for routine meetings.** Continue offers "hand today's routine meetings to my staff", with a line on what each will do. The pick was yes. It was item 26.
 - **The Mac app's own window.** Grant the Screen Recording permission so the real window can be checked? The pick was no, since the screens are the same files. It was item 27.
 - **A yes needs a place in the class.** The game itself holds the rule, so your staff stops taking commitments the class has no room for. It changes play. You were told in the trace's thread that it is proposed; it has no answer.
 - **Live talks with a key.** You asked the cost and it is small. Not run without your yes.
-- **The season by hand.** Your answer in the other thread decides it.
+- **The season by hand.** No longer open. It started in the thread "Play a season by hand for system gaps".
 - **Housekeeping.** About 31 GB of test data sits on the iMac, in the game's folder under "sanity-check-402". Keep it if the speed lane is a yes, because that lane can reuse the saves. A stray copy of the report without pictures can be deleted: https://claude.ai/artifact/PvoNcGDTbFpBLY6CnXXMye.
 
 ## 8. Where each fix stands
 
-As of 1 December, 23:05 Cain's time. The lanes and their order are in `sanity-check-seed402-plan.md`.
+As of 1 December, 23:10 Cain's time. The lanes and their order are in `sanity-check-seed402-plan.md`.
 
 | Lane | What it fixes | Where it stands |
 | --- | --- | --- |
@@ -374,11 +374,11 @@ As of 1 December, 23:05 Cain's time. The lanes and their order are in `sanity-ch
 | V1 | The rank that changes on reload | In work |
 | The two traces | Why lists only grow (T7, Y1) and why counts disagree (O4) | Done, both notes merged |
 | T2, T3, T4, T5, T6 | Continue's second gear, Holiday, the recap, signing day, the digest | Not started. All wait on T1; T5 also on A1 |
-| N5, N3 with N4, N2 | Out of work, fused pages, the player page | Not started. N5 and N3 wait on N1 |
-| K1, K2, K3, K4, K5 | The menu, tabs, tables, empty states, loading | Not started. The big moves run one at a time, and K5 also waits on A1 |
+| N5, N3 with N4, N2 | Out of work, fused pages, the player page | N2 in work. N5 and N3 not started: both wait on N1 |
+| K1, K2, K3, K4, K5 | The menu, tabs, tables, empty states, loading | K1 in work. The rest not started: the big moves run one at a time, and K5 also waits on A1 |
 | A1 | Big actions | Not started |
-| O1, O2, O3, O4, O5 | Dates, the season, the scales, counts, capitals | Not started. O4's trace is done. The screens half of O1 waits on its engine half |
-| Y1 | The desk closes with the job | Not started. Its trace is done |
+| O1, O2, O3, O4, O5 | Dates, the season, the scales, counts, capitals | O2, O4 and the engine half of O1 in work. O3, O5 and the screens half of O1 not started |
+| Y1 | The desk closes with the job | In work, with the trace's fixes for leads that end and the People count. The cold-lead rule waits for you |
 | H1, H2 | The first hour | Not started. H1 waits on K3; H2 on N1, T1 and O2 |
 | Small bugs | One lane for the list in part 4 | Not started, last wave |
 | Speed | Measure on an 8 GB Mac | Waits for your yes (part 7) |
