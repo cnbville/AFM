@@ -14,7 +14,6 @@
 
 I.laurel = '<path d="M12 21v-6"/><path d="M12 15c-3.5 0-6.5-2.6-7-7 2.6.2 4.6 1.3 5.8 3.2"/><path d="M12 15c3.5 0 6.5-2.6 7-7-2.6.2-4.6 1.3-5.8 3.2"/><path d="M12 12c-1.6-1.4-2.3-3.4-2-6 1.6.9 2.6 2.4 2.9 4.3"/><path d="M12 12c1.6-1.4 2.3-3.4 2-6-1.6.9-2.6 2.4-2.9 4.3"/><path d="M8.5 21h7"/>';
 
-navAdd({ go: "legacy", label: "Your legacy", icon: "laurel", sec: "world", after: "chapters" });
 Object.assign(CRUMBS, { legacy: "Your legacy", legacy_ambitions: "What do you want here?", legacy_chases: "Your chases" });
 
 // ---------- small pieces ----------

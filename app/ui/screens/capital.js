@@ -1,19 +1,12 @@
 /* Capital's shared frame (lane CS1; docs/design/capital.md CP37, CP39): the
  * sidebar section the six Capital screens sit in and the tab row along the
- * top of each of them. A screen adds itself to the sidebar with navAdd
- * ({ sec: "capital" }) and to the tab row by listing its name in CAP_TABS
- * order; a tab shows only once its screen exists, so the lanes merge in any
+ * top of each of them. Each screen has its line in the sidebar's table
+ * (nav.js, section "capital") and lists its name in CAP_TABS for the tab
+ * row; a tab shows only once its screen exists, so the lanes merge in any
  * order. Screens: capitalcampus, capitaldonors, capitaldrive, capitalproject,
  * capitalpecking, capitalseat. Every class is cap- (the shared frame) so the
  * app's global names never restyle it. No dollar figures anywhere (CP39). */
 "use strict";
-
-(() => {
-  if (!NAV_SECS.some((s) => s[0] === "capital")) {
-    const at = NAV_SECS.findIndex((s) => s[0] === "ground");
-    NAV_SECS.splice(at >= 0 ? at + 1 : NAV_SECS.length, 0, ["capital", "Capital"]);
-  }
-})();
 
 const CAP_TABS = [
   ["capitalcampus", "Campus"],
