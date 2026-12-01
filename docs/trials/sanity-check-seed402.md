@@ -1,0 +1,82 @@
+# Game sanity check, seed 402 (2026-12-01)
+
+A triple-A sanity check of the game around the football, not of the football: the sidebar, screens that feel off, old controls, empty and error states, big actions without confirmation, decisions without feedback, time that doesn't stop for you, inbox noise, one concept on several scales, save and load, the first hour. Cain asked for the shared cause of each gap in the code and every occurrence, proven by search. Report only: nothing here is agreed or built. The yes/no list is in the thread "Run game sanity check" and nothing goes on an update list without Cain's yes to that item.
+
+Code read at main `ba7d246`. The report with screenshots: https://claude.ai/artifact/AAdwBYDVJM2NxAJwJmjWVL. Screenshots, the running notes and the full occurrence lists are in the project folder at `afm/sanity-check-402/` (`findings.md`, `lists/`, `screenshots/`).
+
+## How it was run
+
+- World: seed 402, 3 years of history, 5% size (`AFM_WORLD_LOG=off afm_world 402 3 <folder> 0.05`). All 136 FBS programs and the NFL are there; high schools are thinned. A full build was lost to a machine restart, so list sizes, inbox volume and screen speed need a second look on a full world.
+- Career: Louisville, head coach, hired 9 Feb 2026. Screens served by `afm_play` in a browser at 1440 by 900, driven with Playwright. The Mac app's own shell was not checked, nor the NFL and high school seats, live talks with a key, or a live draft.
+- Continue by hand on sample days (day one, 20 Aug, game day 5 Sep, 1 and 2 Dec). Holiday for the rest, every early return logged. One game played live.
+- All 62 sidebar screens visited (text and screenshot kept) on day one, 20 Aug 2026, 6 Sep 2026 before and after a save and reload, and after three seasons.
+
+## Causes, most important first
+
+Each row: the cause, where it lives, how many occurrences and the search that counts them, the fix at the source. Impact in brackets.
+
+### 1. Navigation has no single owner
+
+- **N1 The sidebar (high).** 62 entries in 8 sections for a college head coach, 2,456 px tall in a 761 px window; Squad is entry 18. `app/ui/app.js:340` `NAV` holds 18 base entries; each lane adds its own while its script loads: 63 `navAdd(` calls in 37 files and 4 `NAV_SECS.splice` calls (`capital.js:14`, `data.js:17`, `frontoffice.js:9`, `scouting.js:86`). Search: `grep -n -o "navAdd({[^}]*})" app/ui/*.js app/ui/screens/*.js`. Fix: one sidebar table in one file (sections, order, seats), no `navAdd`, a test that fails on a screen missing from the table.
+- **N2 The player page's 18 tabs (high).** 6 base tabs at `screens/core.js:1955` plus 12 `PLAYER_TABS.push` calls in 10 files. Fix: one tab table with groups.
+- **N3 Fusing by wrapping (medium).** `screens/hosts.js` `hostTabs` wraps old pages (9 hosts), each keeps its own title and tabs, so two tab rows show ("Profile" twice on Your career; Standings twice). Capital's five pages are in the sidebar and again as a row inside each page. Fix: the host owns the one tab row; a wrapped page hands its tabs up as a second level.
+- **N4 The crumb after a redirect (low).** Draft outlook reads "The hunt › Squad · Draft"; a meeting's title doubles.
+- **N5 Out of work, every seat's entries show (high).** After a firing the sidebar had 53 entries and 28 were dead (12 throw an error toast, 16 open a blank page): the old school's Ground and Capital, the NFL's Draft board, Pre-draft, Draft room and Pro scouting, Standings twice. Cause: `app/ui/app.js:380` shows an entry when `!n.seats || !seat || n.seats.includes(seat)`; with no job `seat` is null, so all 33 seat-limited `navAdd` entries pass. Fix: "out of work" is a seat of its own in the one sidebar table.
+
+### 2. Screens don't take their parts from Showtime
+
+Showtime has 67 component classes; `app/ui` defines 107 class families of its own in 68 style files (about 9,850 rules). `.st-tabs`, `.st-table` and `.st-card` are used 0 times; 509 of 944 `<button>` tags don't use `st-btn`.
+
+- **K1 Native dropdowns (high).** 162 `<select>`: 157 in `app/ui` (37 files), 5 in `reader/ui`; 25 class names, 52 with none, 51 style rules. Showtime has no menu. Search: `grep -n -o "<select[^>]*>" -r app/ui reader/ui --include=*.js`. Per screen: NIL 102 to 109, Play designer 17, Scouting 17, The meeting 11, Player analytics 11. Fix: one Showtime menu and helper, replace all, a CI check against new `<select`.
+- **K2 Tab rows and switches (medium).** 161 uses under 27 class names (`seg` 70, `fm-seg` 22, `tabsline` 16, ...). Fix: one tabs part and one switch part.
+- **K3 Wide tables (medium).** 144 tables in 31 files; the shared `.tbl` (`app.css:160`, 29 uses) scrolls sideways and pins no name column; 16 style rules re-declare the table look. NIL is 1,951 px wide at 1440. Fix: one table part with a pinned first column and a column picker.
+- **K4 Empty states (medium).** 425 hand-written empty lines in 58 files, 22 class names. Fix: one part with three slots (what this is, when it fills, a button to the place that fills it).
+- **K5 Loading and errors (medium).** No loading state (`app.js:694 render` draws when the data is back); an error is a toast and the old screen stays (`app.js:733`). A failed autosave is a small red line with no reason.
+- **K6 Colour names that don't exist (low).** `--bg`, `--amber`, `--fg1`, `--muted`, `--sl-panel` and `--surface` are used (12 places, 8 style files) and never defined; `gameday.css:219` is why the signs in "The stands" are white on white. Fix: a CI check that every `var(--name)` in the screens is a Showtime token or defined in its file.
+
+### 3. Time, and what needs you
+
+- **T1 Four lists of "needs you" (high).** Waiting meetings (`world/folk/scene.rs`, the only one Continue reads, `world/clock.rs:1240`), mails with an answer-by day (`afm-game/src/lane_core/desk.rs:97`, the clock can't see it), your calendar deadlines (`status.next`), stories you decide (`status.stories_need`). Fix: one open-decisions list in the engine (what, by when, what happens if you don't), read by Continue, Holiday, the pinned row, the inbox filter and Home.
+- **T2 Continue stops six times a day by rule (high).** `world/sections.rs:240 next_stop`. Five presses for Tue 1 Dec, three with nothing. Fix: a gear that runs to the next thing that is yours or the next game.
+- **T3 Holiday (high).** It comes back for any "huge" calendar event that isn't another level's regular-season game (`world/clock.rs:1277 huge_for`): a college coach's holiday returned after 0 or 1 day with an empty reason 14 times between 2 Dec 2026 and 14 Feb 2027 and 38 times in the run, on conference title day, the playoff rounds, the NFL playoff weekends, the Super Bowl and the NFL draft. It ran past the NIL pay day with 22 players unset in 2026 and 40 in 2027.
+- **T4 Moments (medium).** One full-screen moment per commit and per miss, no grouping (`afm-game/src/lane_core/mail.rs:682, 1189, 1223, 1602, 1899`, `world/front_office/market.rs:867`, `lane_core/desk.rs:638 take_reveals`): "1 of 75" after a holiday.
+- **T5 Big days with nothing to do (medium).** Signing day is a live stop with no action. "Finish the day" after a game skips the 11 PM press conference: the office reads a statement and each beat writer's trust drops (`world/folk/handoff.rs:280`), and nothing on screen says so.
+- **T6 Inbox volume (medium).** Unread 80, 147, 246, 307 from August to January on the small world; one mail per assistant per trip (`world/scouting/letters.rs:198`), daily clips.
+- **T7 Lists that only grow (medium).** Leads 153 to 2,905 in seven months; people on your ground 132 to 1,300. Cause not traced.
+
+### 4. One fact, several forms
+
+- **O1 Dates (medium).** 19 date-to-text functions in Rust, 29 date helpers and 47 inline `toLocale...String` calls in the screens; six formats on screen; "Invalid Date" on the Ground report (`groundreport.js:48`).
+- **O2 The season a screen opens on (medium).** 27 places in 22 files read a `year` or `season` argument with their own fallback. Home's captains read "in 2025" all through 2026.
+- **O3 Rating scales (medium).** Lists draw the staff's read with `range()` (`app.js:111`, 80 calls); the player page's big number is the level standing (`app.js:149 lvlParts`, one use, `core.js:1882`), unlabelled.
+- **O4 Counts that disagree (medium).** Roster 109 beside "99 of 105"; the 2027 class as 47, 36 and 29. Not traced to one cause.
+- **O5 Capitals in joined text (low).** 11 lower-case-first helpers, 80 capitalizing helpers, 411 `to_lowercase()` calls; none knows a phrase starts with a name.
+
+### 5. Big actions
+
+- **A1 Confirmation is each button's choice (high).** One helper, `sure()` (`app.js:1127`), 58 calls in 21 files; the game has no table of big commands. Without a confirm: `fo-college.js:1144, 1140, 1160, 1068, 1066, 1067, 1099`; `fo-nfl.js:344, 520, 521, 451, 414, 478, 495, 550`; `finder.js:300, 308, 309`; `scouting.js:920, 929, 953`; `fo-school.js:373`; `evaluate.js:302, 303, 330`; `groundleads.js:329`; `film.js:527`. No undo. Fix: the game marks big commands, refuses them without `confirmed` and returns the consequence; `api()` shows the one dialog.
+
+### 6. Save and load
+
+- **V1 (medium).** 57 of 62 screens identical after save and reload. Coaches (Data) changes: "Talent rank" ranks values out of a hash map, so ties land in a different order each start (`afm-game/src/lane_data/coaches.rs:97`). Fix: one ranking helper with a fixed tie-break.
+
+### 7. The first hour
+
+- **H1 (high).** New career, World step: the table is 1,153 px in a 1,010 px box, so Download is off screen; world names are build talk; no recommended world.
+- **H2 (medium).** 62 doors on day one, no first-week path; notes meant for us in setup (`pregame.js:790, 804`); "Your season is over" on Game day for a coach hired today.
+
+### 8. After three seasons
+
+Three seasons took about 25 minutes of holiday on the small world. Louisville went 7-6 in 2026, then slid; fired 8 Oct 2028 at 10-21, out of work to 10 Feb 2029, then the Gallaudet (D3) head job. Six full passes over the sidebar screens: no crash, and the only broken text was "Invalid Date".
+
+- **Y1 The old job follows you (high).** Day one at the new school: Leads "2,834 open" (the old school's), 255 unread mails of which 192 are the old school's recruiting. Out of work, the "Previously" recap leads with the old school's building story. Cause not traced; nothing closes the desk when a job ends.
+- **Y2 What you leave alone gets worse quietly (high).** NIL unset on pay day: 22 players in 2026, 40 in 2027, 57 in 2028. No holiday return named the job as its reason before the firing. Same cause as T1 and T3.
+- **Y3 Saves (fine).** 208 MB on day one, 241 MB in September 2026, 281 MB in February 2029; save 4 s, load 5 s; the second reload comparison differed only on the Coaches rank (V1). The Load list shows an out-of-work save's day as "2029-02-10" with team and season blank.
+
+## Small bugs
+
+See the report's list: the Ground report's "Invalid Date" and "Your first spring" in September, the press conference mail 12 hours before kickoff, "Returned 0 yards by #0", "about 0 weeks", hats reading "HOWA", toasts that stack, the save toast's file path, hover text shown as content on the portal desk, and the rest.
+
+## What works
+
+Day-one Home, meeting previews and results, the Holiday dialog's per-meeting preview, the live game's call sheet and final card, the Load confirm and the "Previously at" recap, the "Go to" chips from one helper (`core.js:118 gotoFor`).
