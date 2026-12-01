@@ -1018,9 +1018,9 @@ fn hire_now(w: &mut World, c: usize, role: Role, t: &Terms) -> Result<String, St
             effort: false,
         });
     }
-    // Results clauses read this season, or the next one past the season.
-    let season =
-        if today.month() >= 8 || today.month() <= 1 { w.year + if today.month() <= 1 { 0 } else { 1 } } else { w.year };
+    // Results clauses read the season your team's next game belongs to
+    // (sanity check O2): this one while a game of it is left, then the next.
+    let season = w.seat_season_ahead();
     for k in &t.clauses {
         w.folk.hiring.clauses.push(Clause {
             coach: c,

@@ -145,7 +145,7 @@ fn charted(w: &World, g: &games::GameRow) -> Option<super::Charting> {
 
 /// Item 24: any game's page.
 pub fn tally_game(w: &World, args: &Value) -> Value {
-    let year = args.get("year").and_then(Value::as_i64).map(|y| y as i32).unwrap_or(w.tally_open_season());
+    let year = args.get("year").and_then(Value::as_i64).map(|y| y as i32).unwrap_or_else(|| w.season_now());
     let Some(key) = args.get("key").and_then(Value::as_u64) else { return json!({ "error": "No such game." }) };
     let Some(g) = w.tally_game_row(year, key) else { return json!({ "error": "That game isn't in the books." }) };
     let tier = tier_of(g.level);

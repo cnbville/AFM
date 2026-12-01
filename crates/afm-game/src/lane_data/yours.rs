@@ -665,8 +665,8 @@ pub fn next_opponent(w: &World, args: &Value) -> Value {
     let Some((otier, oteam)) = teams::tier_of(opp).filter(|x| x.0 == tier) else {
         return json!({ "team": views::team_brief(w, mine), "opp": views::team_brief(w, opp), "error": "No numbers kept for that team." });
     };
-    let (years, first) = teams::team_years(w, otier, oteam);
-    let year = first.or(years.first().copied()).unwrap_or(w.year);
+    let (_, first) = teams::team_years(w, otier, oteam);
+    let year = first.unwrap_or_else(|| w.season_shown(views::tier_level(otier)));
     let depth = teams::depth_for(w, tier, oteam, year);
     let d = depth.unwrap_or(0);
     let mut out = json!({

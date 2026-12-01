@@ -1337,23 +1337,14 @@ fn his_players(w: &World, m: &Member) -> Vec<usize> {
 
 /// Your games this season: (points for, points against, plays, yards)
 /// summed, and the count.
-/// Before this season's first game it is last season's, and says so.
+/// Before this season's first game it is last season's, and says so: the
+/// season your boards read (sanity check O2, `plans::board_season`), your
+/// team's games at its level.
 fn season_games(w: &World) -> (u32, [f64; 4], &'static str) {
-    let Some(team) = Team::seat(w) else { return (0, [0.0; 4], "this season") };
-    let idx = match team {
-        Team::College(p) | Team::High(p) | Team::Nfl(p) | Team::Other(p) => p,
-    };
-    let start = Date::ymd(if w.today.month() >= 3 { w.today.year() } else { w.today.year() - 1 }, 7, 1);
-    let games = w.seat_games();
-    let (from, to, when) = if games.iter().any(|x| x.date >= start) {
-        (start, w.today, "this season")
-    } else {
-        (Date::ymd(start.year() - 1, 7, 1), start, "last season")
-    };
+    let when = if super::plans::board_season(w) == w.season_now() { "this season" } else { "last season" };
     let mut g = 0;
     let mut s = [0.0; 4];
-    for x in games.iter().filter(|x| x.date >= from && x.date < to.add(1)) {
-        let side = if x.teams[0] == idx { 0 } else { 1 };
+    for (x, side) in super::plans::own_games(w) {
         let ts = &x.stats.team;
         s[0] += x.stats.score[side] as f64;
         s[1] += x.stats.score[1 - side] as f64;

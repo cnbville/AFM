@@ -562,20 +562,23 @@ fn family_of(p: &SheetPlay) -> Family {
     }
 }
 
-/// The football season a day belongs to (January's bowls and playoffs
-/// close the last one).
-pub fn season_of(d: Date) -> i32 {
-    if d.month() <= 6 { d.year() - 1 } else { d.year() }
-}
-
-/// The season the self-scout reads: this one once you have played in it,
-/// else the last one (the tape a staff studies in the offseason and in
-/// camp).
+/// The season the self-scout and the squad boards read (sanity check O2):
+/// the one your level shows today (`World::season_shown`) once your team
+/// has a game of it on tape, else your newest before it (the tape a staff
+/// studies in the offseason and in camp). A game's season is the football
+/// year it falls in (`World::season_of`).
 pub fn board_season(w: &World) -> i32 {
-    let now = season_of(w.today);
-    let Some((level, t)) = w.seat_team() else { return now };
-    let played = w.seat_games().iter().any(|g| g.level == level && season_of(g.date) == now && g.teams.contains(&t));
-    if played { now } else { now - 1 }
+    let Some((level, t)) = w.seat_team() else { return w.season_now() };
+    let shown = w.season_shown(level);
+    let mut before = None;
+    for g in w.seat_games().iter().filter(|g| g.level == level && g.teams.contains(&t)) {
+        let s = w.season_of(g.date);
+        if s == shown {
+            return s;
+        }
+        before = before.max(Some(s).filter(|&s| s < shown));
+    }
+    before.unwrap_or(shown)
 }
 
 /// Your kept games of that season, at this level and with this team (a
@@ -586,7 +589,7 @@ pub fn own_games(w: &World) -> Vec<(&super::seat::SeatGame, usize)> {
     let season = board_season(w);
     w.seat_games()
         .iter()
-        .filter(|g| g.level == level && season_of(g.date) == season && g.teams.contains(&t))
+        .filter(|g| g.level == level && w.season_of(g.date) == season && g.teams.contains(&t))
         .map(|g| (g, if g.teams[0] == t { 0 } else { 1 }))
         .collect()
 }
@@ -749,7 +752,7 @@ pub fn tells(w: &World, full: bool) -> Vec<Tell> {
 /// Whether your staff did a full self-scout this season (a bye week's
 /// study, G6): it holds to the season's end.
 pub fn studied(w: &World) -> bool {
-    w.plans.study.is_some_and(|d| d.0 <= w.today.0 && season_of(d) == season_of(w.today))
+    w.plans.study.is_some_and(|d| d.0 <= w.today.0 && w.season_of(d) == w.season_now())
 }
 
 /// A full self-scout: the staff spends an in-season bye week on its own
@@ -767,9 +770,9 @@ pub fn can_study(w: &World) -> Result<(), String> {
     let Some(n) = next_game(w) else {
         return Err("Your staff studies its own film in a bye week, with the season under way.".into());
     };
-    let now = season_of(w.today);
+    let now = w.season_now();
     let played = w.seat_team().is_some_and(|(level, t)| {
-        w.seat_games().iter().any(|g| g.level == level && season_of(g.date) == now && g.teams.contains(&t))
+        w.seat_games().iter().any(|g| g.level == level && w.season_of(g.date) == now && g.teams.contains(&t))
     });
     if !played {
         return Err("Your staff studies its own film in a bye week: no game this season on tape yet.".into());

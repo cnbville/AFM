@@ -7,7 +7,7 @@ use afm_engine::world::World;
 use afm_engine::world::pro::other::{self as o, CFL, LEAGUE_COUNT, Row};
 use serde_json::{Value, json};
 
-use crate::views::{date_text, other_brief};
+use crate::views::{self, date_text, other_brief};
 
 /// The leagues that have a season in the world, the one asked for (the
 /// CFL by default) and its season: the live table while it runs, else the
@@ -63,12 +63,16 @@ pub(crate) fn leagues(w: &World, args: &Value) -> Value {
     years.sort_unstable();
     years.dedup();
     years.reverse();
-    let year = args
-        .get("year")
-        .and_then(Value::as_i64)
-        .map(|y| y as i32)
-        .filter(|y| years.contains(y))
-        .or(years.first().copied());
+    // The season asked for, else the league's newest with a game played
+    // (sanity check O2: never one with nothing in it yet), else its next.
+    let played = |y: i32| {
+        o_.seasons.iter().any(|s| s.league == k && s.year == y)
+            || o_.live.iter().any(|l| l.league == k && l.year == y && l.week > 0)
+    };
+    let asked = args.get("year").and_then(Value::as_i64).map(|y| y as i32);
+    let year = asked.filter(|y| years.contains(y)).or_else(|| {
+        years.first().map(|&next| views::newest_year(None, years.iter().copied().filter(|&y| played(y)), next))
+    });
     let season = year.map(|y| season(w, k, y));
     let champions: Vec<Value> = o_
         .seasons

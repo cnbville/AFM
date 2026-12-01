@@ -618,7 +618,9 @@ fn nil_clauses(w: &mut World, id: u32, offer: &Offer) -> Vec<String> {
     });
     let Some(pays) = pays.filter(|x| *x > 0.0 && !terms.is_empty()) else { return Vec::new() };
     let each = pays / terms.len() as f64;
-    let year = season::season_of(w.today);
+    // The season the clauses are judged on: your team's next game's
+    // (sanity check O2).
+    let year = w.seat_season_ahead();
     let made = w.today;
     let mut out = Vec::new();
     for u in terms {

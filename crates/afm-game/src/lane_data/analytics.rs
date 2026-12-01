@@ -873,13 +873,8 @@ pub fn table(w: &World, args: &Value) -> Value {
     // your charting has it.
     let (now, before) = charted_now(w, p, marks::season_now(w, p.tier, p.state));
     let ys = years(w, p, &now);
-    let year = args
-        .get("year")
-        .and_then(Value::as_i64)
-        .map(|y| y as i32)
-        .filter(|y| ys.contains(y))
-        .or(ys.first().copied())
-        .unwrap_or(w.year);
+    let asked = args.get("year").and_then(Value::as_i64).map(|y| y as i32);
+    let year = views::open_season_at(w.season_shown_in(views::tier_level(p.tier), p.state), asked, ys.iter().copied());
     let mode = mode_arg(args);
     let mut filter = Filter::of(args, p.tier);
     filter.home = match args.get("home").and_then(Value::as_str) {
@@ -1133,18 +1128,14 @@ pub fn card(w: &World, args: &Value) -> Value {
     mine.sort_unstable();
     mine.dedup();
     mine.reverse();
-    let year = args
-        .get("year")
-        .and_then(Value::as_i64)
-        .map(|y| y as i32)
-        .filter(|y| mine.contains(y))
-        .or(mine.first().copied());
-    let Some(year) = year else {
+    let shown = w.season_shown_in(views::tier_level(tier), p.state);
+    let asked = args.get("year").and_then(Value::as_i64).map(|y| y as i32);
+    let Some(year) = (!mine.is_empty()).then(|| views::open_season_at(shown, asked, mine.iter().copied())) else {
         let Some(group) = an::group_of(x.player.position) else {
             return json!({ "error": "No card for long snappers." });
         };
         let (_, _, word, ch) = card_of(w, p, group, 0);
-        let mut m = base(w, p, group, w.year, &mine, 0.0, word, ch);
+        let mut m = base(w, p, group, shown, &mine, 0.0, word, ch);
         m.insert("id".into(), json!(id));
         m.insert("name".into(), json!(x.name));
         m.insert("empty".into(), json!("No season at this level yet."));

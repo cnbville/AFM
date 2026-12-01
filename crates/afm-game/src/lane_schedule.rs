@@ -421,10 +421,9 @@ pub(super) fn announced(w: &World, level: CalLevel, g: &PageGame, first: Option<
     }
     match level {
         CalLevel::HighSchool => true,
-        CalLevel::Nfl => w.today >= w.dates.schedule_release || g.date.year() < w.dates.season,
+        CalLevel::Nfl => w.today >= w.dates.schedule_release || w.season_of(g.date) < w.dates.season,
         _ => {
-            let (y, _, _) = g.date.parts();
-            let june = Date::ymd(if g.date.month() <= 2 { y - 1 } else { y }, 6, 1);
+            let june = Date::ymd(w.season_of(g.date), 6, 1);
             g.date <= w.today.add(12)
                 || g.bowl
                 || g.playoff
@@ -687,21 +686,12 @@ fn seasons(w: &World, t: TeamRef, level: CalLevel, i: usize, cur: Option<&Season
     v
 }
 
-/// The season the page opens on: the one under way, else the last one
-/// played until the new season is a month off (February shows last season,
-/// with the next one a click away).
-fn default_season(w: &World, level: CalLevel, i: usize, cur: Option<&SeasonPage>) -> Option<i32> {
-    let (this, last) = sp::held_years(w, level);
-    let started = cur.is_some_and(|p| {
-        p.games.iter().any(|g| g.score.is_some() || g.won.is_some())
-            || p.games.first().is_some_and(|g| w.today.days_to(g.date) <= 30)
-    });
-    if started || last.is_some() {
-        return if started { this.or(last) } else { last };
-    }
-    // A high school holds only this season; your own last one is kept.
-    let prev = this.map(|y| y - 1).filter(|&y| sp::kept(w, level, i).iter().any(|k| k.year == y));
-    prev.or(this)
+/// The season the page opens on (sanity check O2): the one under way
+/// (`World::season_now`), since a schedule is a page of what is coming, so
+/// from the day after the Super Bowl it shows the new season's games with
+/// last season a click away; else the newest held before it.
+fn default_season(w: &World, list: &[(i32, String)]) -> Option<i32> {
+    (!list.is_empty()).then(|| views::open_season_at(w.season_now(), None, list.iter().map(|x| x.0)))
 }
 
 /// Whether a season's games are all played: a past football year, the
@@ -730,7 +720,7 @@ fn schedule(w: &World, t: TeamRef, want: Option<i32>) -> Value {
     let cur = sp::page(w, level, i, Held::This);
     let list = seasons(w, t, level, i, cur.as_ref());
     let (this, last) = sp::held_years(w, level);
-    let year = want.or_else(|| default_season(w, level, i, cur.as_ref())).or_else(|| list.last().map(|x| x.0));
+    let year = want.or_else(|| default_season(w, &list));
     // The next season once its dates are out, and what it opens with.
     let next_note = next_note(w, t, level, cur.as_ref());
     let page: Option<SeasonPage> = match year {

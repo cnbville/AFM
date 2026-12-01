@@ -7,8 +7,10 @@
 use std::path::Path;
 
 use afm_engine::body::body_now;
+use afm_engine::calendar::Level as CalLevel;
 use afm_engine::positions::Position;
 use afm_engine::world::hs_year::HsStat;
+use afm_engine::world::marks::{self, Tier};
 use afm_engine::world::records::{STAT_COUNT, Stat};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -297,32 +299,52 @@ fn lines(w: &World, scope: &str, year: i32, state: Option<usize>) -> Vec<Line> {
                 })
             })
             .collect(),
-        "hs" => w
-            .people
-            .iter()
-            .flat_map(|p| {
-                p.hs_lines.iter().filter(move |l| l.year as i32 == year).filter_map(move |l| {
-                    let school = l.school as usize;
-                    if state.is_some_and(|st| w.high_schools.get(school).is_none_or(|h| h.state != st)) {
-                        return None;
-                    }
-                    let mut s = [0f32; STAT_COUNT];
-                    for k in HS_STATS {
-                        s[hs_stat(k) as usize] = l.get(k) as f32;
-                    }
+        "hs" => {
+            let mut v: Vec<Line> = w
+                .people
+                .iter()
+                .flat_map(|p| {
+                    p.hs_lines.iter().filter(move |l| l.year as i32 == year).filter_map(move |l| {
+                        let school = l.school as usize;
+                        if state.is_some_and(|st| w.high_schools.get(school).is_none_or(|h| h.state != st)) {
+                            return None;
+                        }
+                        let mut s = [0f32; STAT_COUNT];
+                        for k in HS_STATS {
+                            s[hs_stat(k) as usize] = l.get(k) as f32;
+                        }
+                        Some(Line {
+                            id: p.player.id,
+                            name: p.name.clone(),
+                            pos: l.pos,
+                            team: Some(TeamRef::HighSchool(school)),
+                            games: l.games,
+                            s,
+                            age: season_age(p, year),
+                            class: hs_class(p.class_of, year),
+                        })
+                    })
+                })
+                .collect();
+            // A state still playing keeps its lines in the season's book
+            // until its final: the season under way reads them there.
+            if year == w.season_now() {
+                v.extend(marks::season_now(w, Tier::Hs, state).into_iter().filter_map(|l| {
+                    let p = &w.people[views::person_index(w, l.id)?];
                     Some(Line {
-                        id: p.player.id,
+                        id: l.id,
                         name: p.name.clone(),
                         pos: l.pos,
-                        team: Some(TeamRef::HighSchool(school)),
-                        games: l.games,
-                        s,
+                        team: Some(TeamRef::HighSchool(l.team)),
+                        games: l.games.min(255) as u8,
+                        s: l.all,
                         age: season_age(p, year),
                         class: hs_class(p.class_of, year),
                     })
-                })
-            })
-            .collect(),
+                }));
+            }
+            v
+        }
         _ => {
             use afm_engine::world::data::Division;
             let div = match scope {
@@ -331,6 +353,26 @@ fn lines(w: &World, scope: &str, year: i32, state: Option<usize>) -> Vec<Line> {
                     Division::ALL.iter().copied().find(|d| d.name().eq_ignore_ascii_case(s)).unwrap_or(Division::FBS),
                 ),
             };
+            if year == w.season_now() && !college_closed(w, year) {
+                // The season under way: its book until the title game files it.
+                return marks::season_now(w, Tier::College, None)
+                    .into_iter()
+                    .filter(|l| div.is_none_or(|d| w.programs.get(l.team).is_some_and(|p| p.division == d)))
+                    .filter_map(|l| {
+                        let p = &w.people[views::person_index(w, l.id)?];
+                        Some(Line {
+                            id: l.id,
+                            name: p.name.clone(),
+                            pos: l.pos,
+                            team: Some(TeamRef::College(l.team)),
+                            games: l.games.min(255) as u8,
+                            s: l.all,
+                            age: season_age(p, year),
+                            class: college_class(p.class_of, year),
+                        })
+                    })
+                    .collect();
+            }
             w.stats
                 .year(year)
                 .iter()
@@ -368,26 +410,39 @@ fn first_year(w: &World, scope: &str) -> i32 {
     first.unwrap_or(w.options.start_year - 3)
 }
 
-/// The latest season with lines in a scope.
-fn last_year(w: &World, scope: &str) -> i32 {
+/// Whether a college season is filed in the stat book (the title game
+/// files the season under way).
+fn college_closed(w: &World, year: i32) -> bool {
+    w.stats.year_index.iter().any(|x| x.0 == year)
+}
+
+/// A scope's level and, for high schools, its state.
+fn scope_level(scope: &str) -> CalLevel {
     match scope {
-        // The season under way once anyone has played in it.
-        "nfl" => {
-            w.year
-                - i32::from(
-                    !w.people.iter().any(|p| {
-                        p.pro.as_ref().is_some_and(|c| c.seasons.iter().any(|s| s.year == w.year && s.games > 0))
-                    }),
-                )
-        }
-        "hs" => {
-            w.year
-                - i32::from(
-                    !w.people.iter().any(|p| p.hs_lines.iter().any(|l| i32::from(l.year) == w.year && l.games > 0)),
-                )
-        }
-        _ => w.stats.year_index.last().map_or(w.year - 1, |x| x.0),
+        "nfl" => CalLevel::Nfl,
+        "hs" => CalLevel::HighSchool,
+        _ => CalLevel::College,
     }
+}
+
+/// The seasons a scope holds, newest first: every kept season (minor bug
+/// 43: every pro season line and every high school line from the engine's
+/// seasons stays in the world), and the season under way once its first
+/// game is played (`World::season_shown`), from its book until it is filed.
+fn scope_years(w: &World, scope: &str, state: Option<usize>) -> Vec<i32> {
+    let shown = w.season_shown_in(scope_level(scope), state);
+    let mut ys: Vec<i32> = match scope {
+        "nfl" | "hs" => (first_year(w, scope).min(shown)..=shown).collect(),
+        _ => {
+            let mut v: Vec<i32> = w.stats.year_index.iter().map(|x| x.0).collect();
+            v.push(shown);
+            v
+        }
+    };
+    ys.sort_unstable();
+    ys.dedup();
+    ys.reverse();
+    ys
 }
 
 fn pos_group(pos: Position) -> &'static str {
@@ -441,14 +496,9 @@ fn passes(w: &World, l: &Line, f: &Value, per: &str) -> bool {
 /// `per` total, game or snap; `filters`; `offset` and `limit` for the
 /// window the page draws.
 pub fn leaders(w: &World, args: &Value) -> Value {
-    let (rows, total, cols, year, scope) =
+    let (rows, total, cols, year, scope, state) =
         leader_rows(w, args, args.get("limit").and_then(Value::as_u64).unwrap_or(100) as usize);
-    // Every kept season (minor bug 43): every pro season line and every
-    // high school line from the engine's seasons stays in the world.
-    let years: Vec<i32> = match scope.as_str() {
-        "nfl" | "hs" => (first_year(w, &scope).min(last_year(w, &scope))..=last_year(w, &scope)).rev().collect(),
-        _ => w.stats.year_index.iter().map(|x| x.0).rev().collect(),
-    };
+    let years = scope_years(w, &scope, state);
     json!({
         "scope": scope,
         "year": year,
@@ -482,7 +532,11 @@ fn col_json(k: &str) -> Value {
     )
 }
 
-fn leader_rows(w: &World, args: &Value, limit: usize) -> (Vec<Value>, usize, Vec<String>, i32, String) {
+/// The leaders' rows, the count, the columns, the season, the scope and
+/// (high schools) the state.
+type Leaders = (Vec<Value>, usize, Vec<String>, i32, String, Option<usize>);
+
+fn leader_rows(w: &World, args: &Value, limit: usize) -> Leaders {
     let default_scope = match views::mine(w) {
         Some(TeamRef::Nfl(_) | TeamRef::Other(_)) => "nfl".to_string(),
         Some(TeamRef::HighSchool(_)) => "hs".to_string(),
@@ -490,7 +544,6 @@ fn leader_rows(w: &World, args: &Value, limit: usize) -> (Vec<Value>, usize, Vec
         None => "fbs".into(),
     };
     let scope = args.get("scope").and_then(Value::as_str).map(str::to_string).unwrap_or(default_scope);
-    let year = args.get("year").and_then(Value::as_i64).map_or_else(|| last_year(w, &scope), |y| y as i32);
     let state = match (scope.as_str(), args.get("state").and_then(Value::as_str)) {
         ("hs", Some(code)) => w.states.iter().position(|s| s.code == code),
         ("hs", None) => match views::mine(w) {
@@ -499,6 +552,9 @@ fn leader_rows(w: &World, args: &Value, limit: usize) -> (Vec<Value>, usize, Vec
         },
         _ => None,
     };
+    let asked = args.get("year").and_then(Value::as_i64).map(|y| y as i32);
+    let year =
+        views::open_season_at(w.season_shown_in(scope_level(&scope), state), asked, scope_years(w, &scope, state));
     let view = args.get("view").and_then(Value::as_str).unwrap_or("Passing");
     let cols: Vec<String> = match args.get("columns").and_then(Value::as_array) {
         Some(a) if !a.is_empty() => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
@@ -567,7 +623,7 @@ fn leader_rows(w: &World, args: &Value, limit: usize) -> (Vec<Value>, usize, Vec
             })
         })
         .collect();
-    (rows, total, cols, year, scope)
+    (rows, total, cols, year, scope, state)
 }
 
 // ---- The player finder ----
@@ -741,7 +797,7 @@ pub fn csv(w: &World, home: &Path, args: &Value) -> Result<Value, String> {
         }
         "players".to_string()
     } else {
-        let (rows, _, cols, year, scope) = leader_rows(w, args, 20000);
+        let (rows, _, cols, year, scope, _) = leader_rows(w, args, 20000);
         out.push_str("Rank,Name,Pos,Team");
         for k in &cols {
             out.push(',');

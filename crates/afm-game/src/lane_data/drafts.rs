@@ -416,12 +416,12 @@ pub fn recruit_data(w: &World, args: &Value) -> Value {
     if years.is_empty() {
         return json!({ "empty": "No recruiting class has been counted yet.", "tab": tab, "division": division.name(), "divisions": divisions });
     }
-    let year = args
-        .get("year")
-        .and_then(Value::as_i64)
-        .map(|y| y as i32)
-        .filter(|y| years.contains(y))
-        .unwrap_or(*years.last().unwrap());
+    // The class or year asked for, else the newest (sanity check O2).
+    let year = views::newest_year(
+        args.get("year").and_then(Value::as_i64).map(|y| y as i32),
+        years.iter().copied(),
+        w.season_now(),
+    );
     let ratings = signed_ratings(w);
     let mine = match views::mine(w) {
         Some(TeamRef::College(p)) => Some(p as u32),
@@ -610,12 +610,12 @@ pub fn portal_data(w: &World, args: &Value) -> Value {
     if years.is_empty() {
         return json!({ "empty": "No portal move has been counted yet.", "division": division.name(), "divisions": divisions });
     }
-    let year = args
-        .get("year")
-        .and_then(Value::as_i64)
-        .map(|y| y as i32)
-        .filter(|y| years.contains(y))
-        .unwrap_or(*years.last().unwrap());
+    // The class or year asked for, else the newest (sanity check O2).
+    let year = views::newest_year(
+        args.get("year").and_then(Value::as_i64).map(|y| y as i32),
+        years.iter().copied(),
+        w.season_now(),
+    );
     let thru = through(w);
     let mine = match views::mine(w) {
         Some(TeamRef::College(p)) => Some(p as u32),

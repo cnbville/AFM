@@ -277,17 +277,15 @@ fn season_line(w: &World, i: usize) -> Option<StatLine> {
     any.then_some(line)
 }
 
-/// Your college games this season (or last, before this one's first game).
+/// Your college games this season (or last, before this one's first game):
+/// the season college shows today (sanity check O2, `World::season_shown`)
+/// once you have a game of it, else your newest before it.
 fn season_games(w: &World) -> impl Iterator<Item = &crate::world::seat::SeatGame> {
     let college = |g: &&crate::world::seat::SeatGame| g.level == crate::calendar::Level::College;
-    let start = w.dates.fall_camp;
-    let any_now = w.seat_games.iter().any(|g| college(&g) && g.date >= start);
-    let from = if any_now {
-        start
-    } else {
-        w.seat_games.iter().filter(college).map(|g| g.date).max().map_or(start, |d| d.add(-200))
-    };
-    w.seat_games.iter().filter(move |g| college(g) && g.date >= from)
+    let shown = w.season_shown(crate::calendar::Level::College);
+    let season =
+        w.seat_games.iter().filter(college).map(|g| w.season_of(g.date)).filter(|&s| s <= shown).max().unwrap_or(shown);
+    w.seat_games.iter().filter(move |g| college(g) && w.season_of(g.date) == season)
 }
 
 /// His peers' rates for a stat: every pro at his position last season, or

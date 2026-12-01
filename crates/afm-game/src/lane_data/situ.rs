@@ -75,7 +75,7 @@ fn hs_games(w: &World, year: i32, team: usize) -> Vec<(usize, &afm_engine::world
     w.seat_games()
         .iter()
         .enumerate()
-        .filter(|(_, g)| g.level == CalLevel::HighSchool && g.date.year() == year && g.teams.contains(&team))
+        .filter(|(_, g)| g.level == CalLevel::HighSchool && w.season_of(g.date) == year && g.teams.contains(&team))
         .collect()
 }
 
@@ -90,7 +90,7 @@ pub(crate) fn scope(w: &World, args: &Value) -> Scope {
                 w.seat_games()
                     .iter()
                     .filter(|g| g.level == CalLevel::HighSchool && g.teams.contains(&h))
-                    .map(|g| g.date.year())
+                    .map(|g| w.season_of(g.date))
                     .collect()
             })
             .unwrap_or_default();
@@ -101,13 +101,11 @@ pub(crate) fn scope(w: &World, args: &Value) -> Scope {
         w.tally_seasons()
     };
     years.reverse();
-    let year = args
-        .get("year")
-        .and_then(Value::as_i64)
-        .map(|y| y as i32)
-        .filter(|y| years.contains(y))
-        .or(years.first().copied())
-        .unwrap_or(w.year);
+    // The season asked for, else the one the level shows today (sanity
+    // check O2; your high school's state), else the newest before it.
+    let state = mine.filter(|_| tier == Tier::Hs).and_then(|h| w.high_schools.get(h)).map(|h| h.state);
+    let asked = args.get("year").and_then(Value::as_i64).map(|y| y as i32);
+    let year = views::open_season_at(w.season_shown_in(views::tier_level(tier), state), asked, years.iter().copied());
     let valid = |t: usize| match tier {
         Tier::College => t < w.programs.len() && Some(super::season_place(w, t, year).0) == division,
         Tier::Nfl => t < w.nfl.len(),

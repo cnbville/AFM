@@ -37,13 +37,9 @@ impl Beat {
 }
 
 /// The season's dates a day belongs to (the football year runs from the
-/// day after the Super Bowl).
+/// day after the Super Bowl; sanity check O2: `World::season_of`).
 pub fn dates_for(w: &World, d: Date) -> YearDates {
-    if d >= w.dates.start && d <= w.dates.super_bowl {
-        return w.dates.clone();
-    }
-    let y = YearDates::new(d.year());
-    if d >= y.start { y } else { YearDates::new(d.year() - 1) }
+    w.season_dates(w.season_of(d))
 }
 
 /// The week number of a Monday: week 1 holds January 1.

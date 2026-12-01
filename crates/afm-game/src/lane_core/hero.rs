@@ -19,6 +19,7 @@ use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::folk::{Team, boss, takeover, talks};
+use afm_engine::world::records::{self, Stat};
 use afm_engine::world::season_page::{self as sp, Held, PageGame, SeasonPage};
 use afm_engine::world::stories::{numbers, traditions};
 use afm_engine::world::{Stage, World};
@@ -575,32 +576,41 @@ fn crest(c: &Ctx) -> String {
     if s.chars().count() == 1 { words[0].chars().take(3).collect::<String>().to_uppercase() } else { s.to_uppercase() }
 }
 
-/// A captain's line: his last season's numbers, his years, his town.
+/// A captain's line: his numbers this season once he has played in it,
+/// else his last season's; his years, his town.
 fn captain_line(c: &Ctx, k: usize) -> String {
     let w = c.w;
     let p = &w.people[k];
     let id = p.player.id;
     let nick = w.nickname_of(id).map(|n| format!("\"{n}\" · "));
-    let line = match p.stage {
+    // His numbers, or his games for a lineman and a line all zeros.
+    let say = |pos: Position, games: u32, when: String, get: &dyn Fn(Stat) -> f64| {
+        let numbers = crate::lane_core::mail::stat_line(pos, get);
+        if matches!(pos, Position::OT | Position::IOL | Position::LS) || numbers.starts_with("0 ") || numbers.is_empty()
+        {
+            format!("{games} games {when}")
+        } else {
+            format!("{numbers} {when}")
+        }
+    };
+    // The season under way first: a college season is filed only at its
+    // title game and a high school one at its state's final, so a filed
+    // line is last season's (sanity check O2: Home read "in 2025" all
+    // through 2026). A pro's season is on his career from its first game.
+    let now = records::season_so_far(w, id)
+        .filter(|o| o.level != CalLevel::Nfl)
+        .map(|o| say(o.pos, o.games, "this season".into(), &|s| o.stats[s as usize] as f64));
+    let line = now.or_else(|| match p.stage {
         Stage::Pro => p
             .pro
             .as_ref()
             .and_then(|x| x.seasons.iter().rev().find(|s| s.games > 0))
             .map(|s| format!("{} starts in {} games, {}", s.starts, s.games, s.year)),
-        Stage::College | Stage::Declared => w.stats.career(id).last().map(|r| {
-            let numbers = crate::lane_core::mail::stat_line(r.pos, |s| r.get(s));
-            // Linemen, and anyone whose line would be all zeros, by games.
-            if matches!(r.pos, Position::OT | Position::IOL | Position::LS)
-                || numbers.starts_with("0 ")
-                || numbers.is_empty()
-            {
-                format!("{} games in {}", r.games, r.year)
-            } else {
-                format!("{numbers} in {}", r.year)
-            }
-        }),
+        Stage::College | Stage::Declared => {
+            w.stats.career(id).last().map(|r| say(r.pos, r.games as u32, format!("in {}", r.year), &|s| r.get(s)))
+        }
         _ => p.hs_lines.last().map(|l| format!("{} games in {}", l.games, l.year)),
-    };
+    });
     let line = line.unwrap_or_else(|| format!("From {}", views::hometown(w, p)));
     format!("{}{line}", nick.unwrap_or_default())
 }

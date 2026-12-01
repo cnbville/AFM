@@ -910,27 +910,35 @@ pub struct SeasonSoFar {
     pub pos: Position,
     /// The season's numbers, indexed by `Stat as usize`.
     pub stats: [f32; STAT_COUNT],
-    /// An NFL season's regular-season line; false for a college season.
-    pub pro: bool,
+    /// The games he has played in it.
+    pub games: u32,
+    /// Where: college, the NFL (its regular season) or a high school.
+    pub level: CalLevel,
 }
 
 /// A player's line from the season still being played. A college season
 /// is filed only when the title game finishes (`close_season`), so until
 /// then it is read from the in-season book; an NFL season's row is on his
 /// career from the first game, so it is open until the regular season is
-/// booked on Black Monday. `None` when no season is open or he has no
-/// games in it.
+/// booked on Black Monday; a high school season is filed at its state's
+/// final. `None` when no season is open or he has no games in it.
 pub fn season_so_far(w: &World, id: u32) -> Option<SeasonSoFar> {
     if let Some(cs) = w.college.as_ref().filter(|c| c.started)
         && let Some(l) = cs.book.get(&id).filter(|l| l.games > 0)
         && let Some(pos) = l.pos
     {
-        return Some(SeasonSoFar { year: cs.year, pos, stats: from_line(&l.line), pro: false });
+        let stats = from_line(&l.line);
+        return Some(SeasonSoFar { year: cs.year, pos, stats, games: l.games, level: CalLevel::College });
+    }
+    let i = w.people.binary_search_by_key(&id, |p| p.player.id).ok()?;
+    if let Some((pos, games, s)) = super::hs_year::running_line(w, i).filter(|x| x.1 > 0) {
+        let stats = super::marks::hs_all(&s);
+        return Some(SeasonSoFar { year: w.year, pos, stats, games: games as u32, level: CalLevel::HighSchool });
     }
     let ns = w.nfl_season.as_ref().filter(|s| s.started && !s.booked)?;
-    let i = w.people.binary_search_by_key(&id, |p| p.player.id).ok()?;
     let s = w.people[i].pro.as_ref()?.seasons.iter().rev().find(|s| s.year == ns.year && s.games > 0)?;
-    Some(SeasonSoFar { year: ns.year, pos: w.people[i].player.position, stats: from_line(&s.stats), pro: true })
+    let (pos, stats) = (w.people[i].player.position, from_line(&s.stats));
+    Some(SeasonSoFar { year: ns.year, pos, stats, games: s.games, level: CalLevel::Nfl })
 }
 
 /// The season is over: its lines go into the book for good, with norms,

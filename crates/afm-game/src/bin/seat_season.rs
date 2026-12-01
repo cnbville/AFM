@@ -136,7 +136,7 @@ fn story_counts(w: &afm_engine::world::World, seat: &str, since: afm_engine::cal
         let Some(lead) = s.lead() else { continue };
         for b in s.beats.iter().filter(|b| told(&b.what) && !b.text.is_empty() && b.date.0 >= since.0) {
             lines += 1;
-            let season = if b.date.month() <= 2 { b.date.year() - 1 } else { b.date.year() };
+            let season = w.season_of(b.date);
             let v = seen.entry((lead, season)).or_default();
             if v.contains(&b.text.as_str()) {
                 twice.push(format!("{season} {}: {}", s.def().key, b.text));
