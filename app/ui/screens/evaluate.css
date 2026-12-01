@@ -35,6 +35,8 @@ td.ev-dim, span.ev-dim { margin: 0; }
 .ev-sub2 { margin: 14px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--sl-dim); }
 .ev-gold { color: var(--sl-gold); font-weight: 600; }
 .ev-amber { color: var(--sl-bad); font-weight: 600; }
+/* Coverage rows with players or picks and none of your looks: the note calls them amber, so they take the screen's amber. */
+.ev tr.l7-thin td { color: var(--sl-bad); }
 .ev-flag { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--sl-bad-bg); font-size: 13px; }
 .ev-rec b { font-weight: 800; }
 .ev-big { font-size: 15px; margin-top: 6px; }
@@ -66,7 +68,7 @@ td.ev-dim, span.ev-dim { margin: 0; }
 .ev-btn { height: 28px; padding: 0 11px; border-radius: 9px; border: 0; background: var(--sl-chip); color: var(--fg2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .ev-btn:hover { background: var(--sl-hover); color: var(--fg); }
 .ev-btn.on { background: var(--sl-gold-bg); color: var(--sl-gold); box-shadow: inset 0 0 0 1px var(--sl-gold-ring); }
-.ev-btn.pri { background: var(--fg); color: var(--bg, #08090c); }
+.ev-btn.pri { background: var(--fg); color: var(--on-fg); }
 .ev-btn:focus-visible { outline: 1px solid var(--sl-gold-ring); outline-offset: 2px; }
 .ev-seg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .ev-card > .ev-seg { margin: 6px 0 8px; }
