@@ -80,3 +80,25 @@ See the report's list: the Ground report's "Invalid Date" and "Your first spring
 ## What works
 
 Day-one Home, meeting previews and results, the Holiday dialog's per-meeting preview, the live game's call sheet and final card, the Load confirm and the "Previously at" recap, the "Go to" chips from one helper (`core.js:118 gotoFor`).
+
+## Cain's answers (from 2026-12-01)
+
+From the thread "Discuss the 23 sanity check items". Discussion only: nothing here is on an update list, and nothing is built until the whole check (the iMac pass included) is done.
+
+How Cain wants it: the problem explained first, then the fix. On the navigation group he answered "agree, all the fixes are ux/ui i trust you to make the right decision". Read as: he agrees a group is a real problem, and where a fix only changes how the screens look and work, Claude picks it and tells him; a fix that changes how the game plays still goes to him. Picks made under that trust are marked "Claude's pick, Cain's to change".
+
+Where the discussion stands: group 1 answered; groups 2 and 3 explained on 2026-12-01, not answered yet; groups 4 to 8 not discussed yet.
+
+Two of group 3's findings touch rules Cain set himself, so a change there is a change to an agreed design and needs his own word, not a pick:
+- T2: Continue stopping at every section, six times a day, is Cain's decision of 2026-10-30 (`docs/design/day-sections.md`, topic 1: he wanted an answer to an NIL offer the same day, not a day later).
+- T3: holiday mode stopping for every huge moment is the agreed rule in `docs/design/calendar.md` ("It always stops for the huge moments, like the draft"). The empty reason line is a plain bug either way.
+
+### 1. Navigation: agreed as a problem (2026-12-01)
+
+Claude's picks, Cain's to change:
+
+- **N1.** One sidebar table in one file (sections, order, seats), no `navAdd`, a test that fails on a screen missing from the table. The sidebar opens short: the daily screens on top, the section you are in open, every other section closed, and a search that jumps to any screen. Which screens count as daily is set when the lane is briefed.
+- **N2.** One player tab table with groups: about five on the top row, each with its own sub-tabs.
+- **N3.** The host owns the one tab row; a wrapped page hands its tabs up as a second level.
+- **N4.** Fixed with N3 (the crumb after a redirect, the meeting's doubled title).
+- **N5.** "Out of work" is a seat of its own in the sidebar table with a short list (Home, the inbox, the jobs open to you, Your career, the calendar, save and load). The exact list is set when the lane is briefed.
