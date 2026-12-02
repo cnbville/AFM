@@ -115,12 +115,17 @@ fn recruit_reach(game: &mut Game, cmd: &str, args: &Value) -> Reply {
 fn with(game: &mut Game, f: fn(&World, usize) -> Reply) -> Reply {
     let w = game.world.as_mut().ok_or("No world is loaded.")?;
     desk::ready(w);
+    let w: &World = w;
+    // A desk view reads the NIL medians for many men: one walk (SP7).
+    let _kept = afm_engine::world::NilKept::new(w);
     f(w, program(w)?)
 }
 
 fn with_args(game: &mut Game, args: &Value, f: fn(&World, usize, &Value) -> Reply) -> Reply {
     let w = game.world.as_mut().ok_or("No world is loaded.")?;
     desk::ready(w);
+    let w: &World = w;
+    let _kept = afm_engine::world::NilKept::new(w);
     f(w, program(w)?, args)
 }
 
