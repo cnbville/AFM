@@ -3550,10 +3550,10 @@ mod found_tests {
         // Ids in order with gaps, as the list is after a compaction.
         let list: Vec<u32> = (0..2_000u32).filter(|i| i % 7 != 3 && *i != 1_999).collect();
         let want: HashSet<u32> =
-            [0, 1, 3, 10, 700, 1_000, 1_996, 1_998, 1_999, 2_000, 5_000, u32::MAX].into_iter().collect();
+            [0, 1, 3, 10, 700, 1_000, 1_996, 1_997, 1_999, 2_000, 5_000, u32::MAX].into_iter().collect();
         let old: HashSet<u32> = list.iter().copied().filter(|id| want.contains(id)).collect();
         assert_eq!(found_by_id(&list, |&x| x, &want), old);
-        assert!(!old.contains(&3) && !old.contains(&1_999) && old.contains(&1_998));
+        assert!(!old.contains(&3) && !old.contains(&1_999) && old.contains(&1_997));
         assert!(found_by_id(&list, |&x| x, &HashSet::new()).is_empty());
         assert!(found_by_id::<u32>(&[], |&x| x, &want).is_empty());
     }
