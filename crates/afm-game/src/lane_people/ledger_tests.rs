@@ -1,0 +1,229 @@
+//! Where a promise stands (sanity check seed 402, hands-on J5): your
+//! ledger shows each open promise's state with its reason, the test it is
+//! judged by and the days it is read and judged; behind or owed first;
+//! every open promise listed, the closed ones folded; a booster's clean
+//! program reads behind on the day one of your players is arrested.
+
+use afm_engine::calendar::{Date, Level, Weekday, day_text};
+use afm_engine::game::stats::{GameStats, StatLine};
+use afm_engine::player::PlayingTime;
+use afm_engine::positions::Position;
+use afm_engine::world::data::Division;
+use afm_engine::world::folk::arrests::ArrestRuling;
+use afm_engine::world::folk::cast::{CastRef, Role, Want};
+use afm_engine::world::folk::rules::Response;
+use afm_engine::world::folk::talks::{self, Promise, PromiseKind, PromiseTo};
+use afm_engine::world::folk::{Team, promise};
+use afm_engine::world::seat::{Job, SeatGame, You};
+use afm_engine::world::{Stage, World, WorldOptions};
+use serde_json::{Value, json};
+
+use crate::Game;
+use crate::views::date_text;
+
+fn you() -> You {
+    let teaching = vec![12.0; afm_engine::world::coach::GROUP_COUNT];
+    serde_json::from_value(json!({
+        "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
+        "teaching": teaching, "scheme": 12.0, "game_management": 12.0,
+        "motivation": 12.0, "discipline": 12.0, "recruiting": 12.0, "network": 12.0, "relationships": 12.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
+        "yours": { "play_calling": 12.0, "adaptation": 12.0, "evaluation": 12.0, "negotiating": 12.0 }
+    }))
+    .unwrap()
+}
+
+/// The tiny world with your career at a college and `n` linebackers of
+/// yours, here for every game.
+fn world(n: usize) -> (World, usize, Vec<u32>) {
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    let job = Job::College(w.programs.iter().position(|p| p.division == Division::FBS).unwrap());
+    w.start_career(&you(), job, 7);
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    w.add_class_aged(19);
+    let year = w.year;
+    let coach = w.career.as_ref().map(|c| c.coach).unwrap() as u32;
+    let arrived = w.today.add(-300);
+    let v: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(n).collect();
+    assert_eq!(v.len(), n, "the tiny world has {n} boys to make yours");
+    let mut ids = Vec::new();
+    for &i in &v {
+        let q = &mut w.people[i];
+        q.stage = Stage::College;
+        q.college = Some(p);
+        q.class_of = year - 1;
+        q.college_seasons = 1;
+        q.last_role = Some(PlayingTime::Backup);
+        q.player.position = Position::LB;
+        q.trust = 0.5;
+        q.trust_in = coach;
+        let id = q.player.id;
+        w.programs[p].roster.push(i);
+        w.training.arrived.push((id, arrived));
+        ids.push(id);
+    }
+    (w, p, ids)
+}
+
+/// One of your games on `d`: each man's defensive snaps.
+fn game(w: &mut World, p: usize, d: Date, lines: &[(u32, u32)]) {
+    let opp = (0..w.programs.len()).find(|&j| j != p).unwrap();
+    let mut stats = GameStats::default();
+    for &(who, snaps) in lines {
+        stats.players[0].insert(who, StatLine { snaps_def: snaps, tackles: 3, games: 1, ..Default::default() });
+    }
+    w.seat_games.push(SeatGame {
+        date: d,
+        level: Level::College,
+        teams: [p, opp],
+        names: [w.program_name(p).to_string(), w.program_name(opp).to_string()],
+        stats,
+        replay: Vec::new(),
+        marks: Vec::new(),
+        gone: Vec::new(),
+        spread: None,
+        talks: Default::default(),
+        whistle: None,
+        mine: None,
+        hurt: Vec::new(),
+    });
+}
+
+/// A promise said today, judged on `due`.
+fn said(w: &mut World, to: PromiseTo, kind: PromiseKind, due: Date) {
+    let team = Team::seat(w);
+    let (made, who) = (w.today, "a man of yours".to_string());
+    w.folk.promises.push(Promise { made, due, who, team, ..Promise::blank(to, kind) });
+}
+
+/// The first Monday at least two weeks out.
+fn monday_after(d: Date) -> Date {
+    let mut m = d.add(14);
+    while m.weekday() != Weekday::Mon {
+        m = m.add(1);
+    }
+    m
+}
+
+fn game_with(w: World) -> Game {
+    let dir = std::env::temp_dir().join(format!("afm-ledger-{}-{}", std::process::id(), w.today.0));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut g = Game::new(dir);
+    g.world = Some(w);
+    g
+}
+
+fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
+    g.call(cmd, &args).unwrap_or_else(|e| panic!("{cmd}: {e}"))
+}
+
+fn rows(v: &Value, key: &str) -> Vec<Value> {
+    v[key].as_array().cloned().unwrap_or_default()
+}
+
+#[test]
+fn a_promise_behind_reads_behind_with_its_reason_and_every_open_one_shows() {
+    let (mut w, p, ids) = world(15);
+    let start = w.today;
+    let mon = monday_after(start);
+    let due = mon.add(120);
+    // A start for the first man, a start for the second, his position for
+    // twelve more: fourteen open promises, more than the old ledger's twelve.
+    talks::promise(&mut w, PromiseTo::Player(ids[0]), PromiseKind::Start, 0);
+    let k0 = w.folk.promises.len() - 1;
+    w.folk.promises[k0].due = due;
+    said(&mut w, PromiseTo::Player(ids[1]), PromiseKind::Start, due.add(-7));
+    for &id in &ids[2..14] {
+        said(&mut w, PromiseTo::Player(id), PromiseKind::Position(Position::LB as u8), due.add(30));
+    }
+    // And one already kept.
+    said(&mut w, PromiseTo::Player(ids[14]), PromiseKind::Start, start);
+    let last = w.folk.promises.len() - 1;
+    w.folk.promises[last].kept = Some(true);
+
+    // Two games: the first man on the field for 10 of 60 snaps, the second
+    // for all of them. Monday's read puts the first man's promise behind.
+    game(&mut w, p, mon.add(-9), &[(ids[0], 10), (ids[1], 60)]);
+    game(&mut w, p, mon.add(-2), &[(ids[0], 10), (ids[1], 60)]);
+    w.today = mon;
+    promise::week(&mut w, mon);
+    assert_eq!(promise::State::of(w.folk.promises[k0].state), promise::State::Behind, "the read");
+    // Wednesday, before anything new.
+    w.today = mon.add(2);
+    w.played = 0;
+    let mut g = game_with(w);
+
+    let a = ok(&mut g, "people_agenda", json!({}));
+    let open = rows(&a, "promises");
+    assert_eq!(open.len(), 14, "every open promise shows: {open:#?}");
+    let first = &open[0];
+    assert_eq!(first["state"], "behind", "behind sorts first: {first}");
+    assert_eq!(first["stateName"], "Behind");
+    assert_eq!(first["index"], k0);
+    let why = first["why"].as_str().unwrap();
+    assert!(why.contains("10 of 60 snaps against"), "the last game he played: {why}");
+    assert!(why.contains("Started in 0 of his 2 games so far."), "his count: {why}");
+    let test = first["test"].as_str().unwrap();
+    assert!(test.contains("a start (half the most snaps on his side of the ball)"), "{test}");
+    assert!(test.contains("3 of every 4 games he's healthy for"), "{test}");
+    assert_eq!(first["read"], day_text(mon), "the Monday read it stands on");
+    assert_eq!(first["next"], day_text(mon.add(7)), "the next read");
+    assert_eq!(first["due"], date_text(due));
+    // The rest are on track, by the day each is judged.
+    let rest: Vec<&str> = open[1..].iter().map(|r| r["state"].as_str().unwrap()).collect();
+    assert!(rest.iter().all(|s| *s == "on_track"), "{rest:?}");
+    assert_eq!(open[1]["index"], k0 + 1, "the second start is judged first");
+    assert!(open[1]["why"].as_str().unwrap().contains("Started in 2 of his 2 games so far."), "{}", open[1]);
+    for r in &open {
+        assert!(!r["test"].as_str().unwrap_or("").is_empty(), "every open promise says its test: {r}");
+    }
+    assert!(open[2]["test"].as_str().unwrap().contains("He's still at"), "a position's test: {}", open[2]);
+    // The kept one folds below.
+    let closed = rows(&a, "closed");
+    assert_eq!(closed.len(), 1, "{closed:#?}");
+    assert_eq!(closed[0]["state"], "kept");
+
+    // His page carries the same row.
+    let page = ok(&mut g, "people_player", json!({ "id": ids[0] }));
+    let his = rows(&page, "promises");
+    assert_eq!(his.len(), 1, "{his:#?}");
+    assert_eq!(his[0]["stateName"], "Behind");
+    assert_eq!(his[0]["why"], first["why"]);
+}
+
+#[test]
+fn a_clean_program_reads_behind_on_the_first_arrest_since() {
+    let (mut w, _, ids) = world(1);
+    let team = Team::seat(&w).unwrap();
+    let today = w.today;
+    let to = PromiseTo::Cast(CastRef::new(team, Role::Booster, 0), 0);
+    said(&mut w, to, PromiseKind::Booster(Want::Clean), today.add(200));
+    let k = w.folk.promises.len() - 1;
+    let mut g = game_with(w);
+    let a = ok(&mut g, "people_agenda", json!({}));
+    let row = rows(&a, "promises").into_iter().find(|r| r["index"] == k).unwrap();
+    assert_eq!(row["state"], "on_track", "clean so far: {row}");
+    assert!(row["test"].as_str().unwrap().starts_with("No case or arrest against your players"), "{row}");
+    assert_eq!(row["read"], Value::Null, "judged on its day, not each Monday");
+
+    // One of your players is arrested and you rule on it.
+    let w = g.world.as_mut().unwrap();
+    let case = today.add(3);
+    w.folk.rules.arrests.push(ArrestRuling {
+        id: ids[0],
+        case,
+        charge: "a DUI arrest".into(),
+        response: Response::Talk,
+        date: case,
+        star: false,
+        court: false,
+    });
+    w.today = today.add(4);
+    let a = ok(&mut g, "people_agenda", json!({}));
+    let row = rows(&a, "promises").into_iter().find(|r| r["index"] == k).unwrap();
+    assert_eq!(row["state"], "behind", "{row}");
+    assert_eq!(row["stateName"], "Behind");
+    let why = row["why"].as_str().unwrap();
+    assert!(why.contains("a DUI arrest"), "the case that breaks it: {why}");
+}

@@ -25,6 +25,9 @@ use serde_json::{Value, json};
 use crate::views::date_text;
 use crate::{Game, Reply};
 
+#[cfg(test)]
+mod ledger_tests;
+
 const COMMANDS: [&str; 40] = [
     "people_agenda",
     "people_sitdown",
@@ -634,30 +637,7 @@ fn agenda(w: &World) -> Value {
         .filter(|g| g.season >= season - 1)
         .map(|g| json!({ "season": g.season, "words": cap(&g.kind.words(level)), "met": g.met }))
         .collect();
-    let promises: Vec<Value> = w
-        .folk
-        .promises
-        .iter()
-        .enumerate()
-        .rev()
-        .filter(|(_, p)| p.kept.is_none() || p.due.days_to(w.today) < 60)
-        // Your promises here: the ones made at a job you left closed then.
-        .filter(|(_, p)| p.team.is_none_or(|t| Team::seat(w) == Some(t)))
-        .take(12)
-        .map(|(k, p)| {
-            // A promise on usage: its words, what keeps it, and whether you
-            // turned its plan setting off (lane N2).
-            let plan = p.terms.usage.map(|u| json!({ "kept_by": folk::usage::kept_by(&u), "off": p.terms.off }));
-            // A captaincy: you name him beside the room's vote, unless you
-            // let the vote stand.
-            let plan = plan.or_else(|| {
-                (p.kind == folk::talks::PromiseKind::Captain && p.kept.is_none()).then(|| {
-                    json!({ "kept_by": "When your room names its captains, you name him one beside the men it votes. Off, you let the vote stand.", "off": p.terms.off })
-                })
-            });
-            json!({ "index": k, "who": p.who, "what": p.words(), "made": date_text(p.made), "due": date_text(p.due), "kept": p.kept, "quiet": p.quiet(), "public": p.public, "plan": plan })
-        })
-        .collect();
+    let (promises, closed) = ledger(w);
     let due: Vec<Value> =
         facts::due(w, team).into_iter().take(6).map(|(d, t)| json!({ "date": date_text(d), "text": t })).collect();
     json!({
@@ -672,11 +652,78 @@ fn agenda(w: &World) -> Value {
         "recent": recent,
         "goals": goals,
         "promises": promises,
+        "closed": closed,
         "due": due,
         "takeover": w.folk.takeover.as_ref().and_then(|t| t.started).is_some_and(|d| d.days_to(w.today) <= 30),
         "subjects": Subject::ALL.iter().map(|s| json!({ "key": s.key(), "name": cap(s.name()) })).collect::<Vec<_>>(),
         "log": w.folk.log.iter().rev().take(14).map(log_entry).collect::<Vec<_>>(),
     })
+}
+
+/// Your promises at this job (sanity check J5): every open one, behind or
+/// owed first and then by the day each is judged, and the ones closed here,
+/// newest first, which the screen folds. A promise made at a job you left
+/// closed then (`talks::job_left`).
+fn ledger(w: &World) -> (Vec<Value>, Vec<Value>) {
+    let here = |p: &folk::talks::Promise| p.team.is_none_or(|t| Team::seat(w) == Some(t));
+    let mut open: Vec<(bool, Date, Date, Value)> = Vec::new();
+    let mut closed: Vec<(Date, usize, Value)> = Vec::new();
+    for (k, p) in w.folk.promises.iter().enumerate().filter(|(_, p)| here(p)) {
+        let (row, state) = promise_row(w, k, p);
+        match state {
+            Some(s) => open.push((!s.slipping(), p.due, p.made, row)),
+            None => closed.push((p.due, k, row)),
+        }
+    }
+    open.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(b.2.cmp(&a.2)));
+    closed.sort_by_key(|x| std::cmp::Reverse((x.0, x.1)));
+    (open.into_iter().map(|x| x.3).collect(), closed.into_iter().map(|x| x.2).collect())
+}
+
+/// One promise as your screens show it (sanity check J5): who and what,
+/// where it stands and why, the test it is judged by, the Monday read it
+/// stands on and the next, the day it is judged, and the plan setting that
+/// keeps it. The state for an open one (`promise::standing`).
+fn promise_row(
+    w: &World,
+    k: usize,
+    p: &folk::talks::Promise,
+) -> (Value, Option<afm_engine::world::folk::promise::State>) {
+    use afm_engine::calendar::day_text;
+    // A promise on usage: what keeps it, and whether you turned its plan
+    // setting off (lane N2).
+    let plan = p.terms.usage.map(|u| json!({ "kept_by": folk::usage::kept_by(&u), "off": p.terms.off }));
+    // A captaincy: you name him beside the room's vote, unless you let the
+    // vote stand.
+    let plan = plan.or_else(|| {
+        (p.kind == folk::talks::PromiseKind::Captain && p.kept.is_none()).then(|| {
+            json!({ "kept_by": "When your room names its captains, you name him one beside the men it votes. Off, you let the vote stand.", "off": p.terms.off })
+        })
+    });
+    let mut v = json!({
+        "index": k, "who": p.who, "what": p.words(), "made": date_text(p.made), "due": date_text(p.due),
+        "kept": p.kept, "quiet": p.quiet(), "public": p.public, "plan": plan,
+    });
+    let state = if p.kept.is_none() {
+        let s = folk::promise::standing(w, p);
+        v["state"] = json!(s.state.key());
+        v["stateName"] = json!(s.state.name());
+        v["why"] = json!(s.why);
+        v["test"] = json!(s.test);
+        v["read"] = json!(s.read.map(day_text));
+        v["next"] = json!(s.next.map(day_text));
+        Some(s.state)
+    } else {
+        let (key, name) = match p.kept {
+            _ if p.quiet() => ("closed", "Closed"),
+            Some(true) => ("kept", "Kept"),
+            _ => ("broken", "Broken"),
+        };
+        v["state"] = json!(key);
+        v["stateName"] = json!(name);
+        None
+    };
+    (v, state)
 }
 
 fn log_entry(e: &folk::Entry) -> Value {
@@ -756,12 +803,14 @@ fn player(w: &World, id: u32) -> Reply {
         .iter()
         .find(|x| x.0 == id && x.1 >= w.today)
         .map(|x| format!("{} (through {})", x.2, date_text(x.1)));
+    // Your word to him, each with where it stands (sanity check J5).
     let promises: Vec<Value> = w
         .folk
         .promises
         .iter()
-        .filter(|x| matches!(x.to, PromiseTo::Player(pid) if pid == id))
-        .map(|x| json!({ "what": x.kind.words(), "due": date_text(x.due), "kept": x.kept, "quiet": x.quiet() }))
+        .enumerate()
+        .filter(|(_, x)| matches!(x.to, PromiseTo::Player(pid) if pid == id))
+        .map(|(k, x)| promise_row(w, k, x).0)
         .collect();
     let (_, worry) = talks::concern(w, i);
     let trust = (Some(p.trust_in) == you).then_some(p.trust);

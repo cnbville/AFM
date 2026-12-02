@@ -790,7 +790,7 @@ pub(crate) fn kept(w: &World, p: &Promise) -> bool {
 
 /// A promise to a player of his place on your team: the kinds that end
 /// with his time there.
-fn of_his_place(p: &Promise) -> Option<u32> {
+pub(crate) fn of_his_place(p: &Promise) -> Option<u32> {
     match (p.to, p.kind) {
         (
             PromiseTo::Player(id),
