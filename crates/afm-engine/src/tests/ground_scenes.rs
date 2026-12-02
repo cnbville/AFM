@@ -2,6 +2,7 @@
 //! roll, the 15 scenes and their slots, a school visit's stops, the clinic
 //! played and handed on, the spring game's call from 2027.
 
+use crate::calendar::date_text;
 use crate::calendar::{Date, Weekday};
 use crate::world::folk::scene::{self as fscene, Kind as SceneKind};
 use crate::world::ground::people::{Holder, Who};
@@ -42,7 +43,7 @@ fn slot_of(w: &World, prog: usize, kind: SlotKind, d: Date) -> Slot {
         .into_iter()
         .map(|x| x.1)
         .find(|s| s.kind == kind && s.date == d)
-        .unwrap_or_else(|| panic!("a {} slot on {}", kind.key(), d.pretty()))
+        .unwrap_or_else(|| panic!("a {} slot on {}", kind.key(), date_text(d)))
 }
 
 #[test]

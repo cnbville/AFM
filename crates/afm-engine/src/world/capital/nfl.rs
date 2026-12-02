@@ -25,6 +25,7 @@
 //! facility number, so the world's past stays the same per seed. Sizes are
 //! Claude's (proposed, not confirmed).
 
+use crate::calendar::date_text;
 use serde::{Deserialize, Serialize};
 
 use super::rooms::{AGE_A_YEAR, ROOMS, Room};
@@ -674,7 +675,7 @@ pub fn seat_json(w: &World) -> Option<serde_json::Value> {
     let build = w.capital.club_builds.iter().rev().find(|b| b.team as usize == t && !b.done).map(|b| {
         serde_json::json!({
             "rooms": ROOMS_NFL.iter().filter(|r| b.rooms & r.bit() != 0).map(|&r| words(r)).collect::<Vec<_>>(),
-            "opens": b.opens.pretty(),
+            "opens": date_text(b.opens),
             "asked": b.asked,
         })
     });

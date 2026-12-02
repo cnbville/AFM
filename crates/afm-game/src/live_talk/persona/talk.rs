@@ -217,9 +217,7 @@ pub fn say(g: &mut Game, id: u32, text: String) -> Reply {
     let p = parts_for(s, &played);
     let (card, keys) =
         if group::is_group(s) { super::group::ear(w, s, &room, &text) } else { cards::ear(w, s, &room, &p, &text) };
-    let today = crate::views::date_text(w.today);
-    let (y, m, d) = w.today.parts();
-    let body = card.text(&format!("{today} ({y:04}-{m:02}-{d:02})"));
+    let body = card.text(&format!("{} ({})", crate::views::date_text(w.today), w.today));
     let req = ear::request(&body);
     if let Some(f) = g.ai.browser_fake() {
         f.push(ear::EAR, Ok(stand_in(&card)));
@@ -746,7 +744,11 @@ fn run(w: &mut World, scene: u32, him: Them, c: &Confirm) -> Vec<String> {
         Confirm::Offer(o) if recruit.is_some() => match talk::DEALS.weigh(w, him, o) {
             Weighed::Later(by) => {
                 deals::offered(w, him, o, &Weighed::Later(by));
-                vec![format!("You leave it with them: {}. Their answer comes by {by}.", folk::plain(&o.words))]
+                vec![format!(
+                    "You leave it with them: {}. Their answer comes by {}.",
+                    folk::plain(&o.words),
+                    afm_engine::calendar::date_words(by)
+                )]
             }
             Weighed::Yes => {
                 let a = deals::agree(w, &talk::DEALS, him, o);

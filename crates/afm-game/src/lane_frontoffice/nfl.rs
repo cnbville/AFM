@@ -196,7 +196,7 @@ fn office(w: &World) -> Reply {
             (y.rfa_deadline, "Offer sheet deadline for restricted free agents", "fo_market"),
             (y.draft[0].date, "The draft", "calendar"),
             (y.fifth_year_option, "Fifth-year option deadline", "fo_expiring"),
-            (y.june_1, "June 1: releases split their dead money", "fo_cap"),
+            (y.june_1, "1 June: releases split their dead money", "fo_cap"),
             (y.tag_long_term_deadline.date, "Deadline for tagged players' long-term deals", "fo_expiring"),
             (y.cutdown.date, "Cutdown to 53", "fo_moves"),
             (y.trade_deadline.date, "The trade deadline", "fo_trades"),

@@ -7,6 +7,8 @@
 //! league (TR42). Words and reads only: a player's prep word is your
 //! staff's read of it, and nothing here shows a ceiling.
 
+use afm_engine::calendar::Weekday;
+use afm_engine::calendar::day_text;
 use std::collections::HashMap;
 
 use afm_engine::calendar::Date;
@@ -25,8 +27,6 @@ use serde_json::{Map, Value, json};
 
 use crate::views::date_text;
 
-const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
 /// Hours and minutes: "3 h 10", "45 min".
 pub(super) fn hm(m: u32) -> String {
     let (h, r) = (m / 60, m % 60);
@@ -37,22 +37,9 @@ pub(super) fn hm(m: u32) -> String {
     }
 }
 
-/// A clock time from minutes after midnight: "6:35 am".
+/// A clock time from minutes after midnight: "6:35 AM" (`calendar::text`).
 pub(super) fn clock_text(m: u32) -> String {
-    let (h, mi) = ((m / 60) % 24, m % 60);
-    let (h12, ap) = match h {
-        0 => (12, "am"),
-        1..=11 => (h, "am"),
-        12 => (12, "pm"),
-        _ => (h - 12, "pm"),
-    };
-    format!("{h12}:{mi:02} {ap}")
-}
-
-fn short_date(d: Date) -> String {
-    let t = date_text(d);
-    // "Mon 9 Feb 2026" → "Mon 9 Feb".
-    t.rsplit_once(' ').map_or(t.clone(), |(a, _)| a.to_string())
+    afm_engine::calendar::clock(m as u16)
 }
 
 // ---------- who runs each period (TR3) ----------
@@ -388,8 +375,8 @@ pub(super) fn year(st: &SeatTeam, monday: Date, today: Date, next_games: &[(Date
                 "done": s.2 < monday,
                 "now": Some(k) == now,
                 "p": (p * 100.0).round(),
-                "from": short_date(s.1),
-                "to": short_date(s.2),
+                "from": day_text(s.1),
+                "to": day_text(s.2),
             })
         })
         .collect();
@@ -408,8 +395,8 @@ pub(super) fn year(st: &SeatTeam, monday: Date, today: Date, next_games: &[(Date
                 nb.label(st.tier),
                 days,
                 if days == 1 { "" } else { "s" },
-                short_date(nfrom),
-                short_date(nto)
+                day_text(nfrom),
+                day_text(nto)
             ));
         }
     }
@@ -419,7 +406,7 @@ pub(super) fn year(st: &SeatTeam, monday: Date, today: Date, next_games: &[(Date
         if let Some(k) = testing_day(f, m) {
             let d = m.add(k as i32);
             if d >= today {
-                say.push(format!("Testing day {}.", short_date(d)));
+                say.push(format!("Testing day {}.", day_text(d)));
                 break;
             }
         }
@@ -459,7 +446,7 @@ pub(super) fn cards(pw: &PlannedWeek, tier: Tier, counts: &[String], opener: Opt
     let longest = wk.days.iter().map(|d| d.countable()).max().unwrap_or(0);
     let off = wk.days.iter().filter(|d| d.rest()).count();
     let off_days: Vec<&str> =
-        wk.days.iter().enumerate().filter(|(_, d)| d.rest()).map(|(i, _)| &WEEKDAYS[i][..3]).collect();
+        wk.days.iter().enumerate().filter(|(_, d)| d.rest()).map(|(i, _)| Weekday::ALL[i].short()).collect();
     let game = wk.days.iter().any(|d| d.game);
     let hours = json!({
         "used": used,
@@ -518,7 +505,7 @@ pub(super) fn cards(pw: &PlannedWeek, tier: Tier, counts: &[String], opener: Opt
                 .collect();
             let gear = d.periods.iter().map(|p| p.gear).max().map(|g| g.label()).unwrap_or("");
             json!([
-                WEEKDAYS[i],
+                Weekday::ALL[i].name(),
                 if m > 0 { format!("{m} ({})", what.join(", ")) } else { format!("0 · {}", gear.to_lowercase()) }
             ])
         })
@@ -822,7 +809,7 @@ pub(super) fn reasons(
             Some((d, opp, home)) => format!(
                 "A {} game against {opp} on {}: the install goes in by Thursday and the legs stay fresh for game day.",
                 if *home { "home" } else { "road" },
-                WEEKDAYS[weekday_index(*d)]
+                Weekday::ALL[weekday_index(*d)].name()
             ),
             None if pw.block == Block::Postseason => {
                 "Bowl practice: extra reps, most of them early for the young players.".to_string()
@@ -883,7 +870,7 @@ pub(super) fn reasons(
                 .enumerate()
                 .filter(|(_, d)| !d.game && d.periods.iter().any(|p| p.kind.on_field()))
                 .filter(|(_, d)| d.periods.iter().map(|p| p.gear).max() == Some(g))
-                .map(|(i, _)| WEEKDAYS[i])
+                .map(|(i, _)| Weekday::ALL[i].name())
                 .collect()
         };
         let pads = gear_days(afm_engine::training::plan::Gear::Pads);
@@ -908,11 +895,18 @@ pub(super) fn reasons(
             _ => "severe weather",
         };
         match wx.place {
-            "inside" => {
-                v.push(format!("{}'s field work moved indoors: {}° and {}.", WEEKDAYS[i], wx.temp, what(wx.why)))
-            }
-            "lost" => v.push(format!("{}'s field work was lost to {}: no indoor field.", WEEKDAYS[i], what(wx.why))),
-            "delayed" => v.push(format!("A lightning hold cost {} half an hour on the field.", WEEKDAYS[i])),
+            "inside" => v.push(format!(
+                "{}'s field work moved indoors: {}° and {}.",
+                Weekday::ALL[i].name(),
+                wx.temp,
+                what(wx.why)
+            )),
+            "lost" => v.push(format!(
+                "{}'s field work was lost to {}: no indoor field.",
+                Weekday::ALL[i].name(),
+                what(wx.why)
+            )),
+            "delayed" => v.push(format!("A lightning hold cost {} half an hour on the field.", Weekday::ALL[i].name())),
             _ => {}
         }
     }
@@ -1227,9 +1221,9 @@ pub(super) fn wheres(w: &World, st: &SeatTeam, pw: &PlannedWeek) -> Value {
             Some(json!({
                 "p": link(i),
                 "what": h.kind.map_or(h.how.clone(), |k| k.name().to_string()),
-                "since": short_date(h.from),
+                "since": day_text(h.from),
                 "step": format!("Step {k} of {n}: {step}"),
-                "back": format!("Back about {}", short_date(h.until)),
+                "back": format!("Back about {}", day_text(h.until)),
             }))
         })
         .collect();
@@ -1263,7 +1257,7 @@ pub(super) fn wheres(w: &World, st: &SeatTeam, pw: &PlannedWeek) -> Value {
                 Tier::Pro => "Signed",
                 Tier::High => "New to the school",
             };
-            Some((at, json!({ "p": link(i), "how": how, "at": short_date(at) })))
+            Some((at, json!({ "p": link(i), "how": how, "at": day_text(at) })))
         })
         .collect();
     arrivals.sort_by_key(|a| std::cmp::Reverse(a.0));

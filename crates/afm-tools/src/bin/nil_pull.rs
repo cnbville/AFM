@@ -31,6 +31,7 @@
 
 use afm_engine::PlayingTime;
 use afm_engine::calendar::Date;
+use afm_engine::calendar::date_text;
 use afm_engine::debug;
 use afm_engine::world::front_office::college as desk;
 use afm_engine::world::{Stage, World};
@@ -46,7 +47,7 @@ fn date(s: &str) -> Date {
 fn read(path: &str) -> World {
     let t = std::time::Instant::now();
     let w = afm_engine::save::read_world(Path::new(path)).expect("read the world");
-    eprintln!("read {path} in {:.0}s: {}", t.elapsed().as_secs_f64(), w.today.pretty());
+    eprintln!("read {path} in {:.0}s: {}", t.elapsed().as_secs_f64(), date_text(w.today));
     w
 }
 
@@ -150,7 +151,7 @@ fn play(args: &[String]) {
         while w.today < day {
             w.advance_day();
         }
-        eprintln!("{} at {:.0}s", w.today.pretty(), t.elapsed().as_secs_f64());
+        eprintln!("{} at {:.0}s", date_text(w.today), t.elapsed().as_secs_f64());
         if save && !name.is_empty() {
             let file = out.join(format!("{name}.afmworld"));
             afm_engine::save::write_world(w, &file, "nil_pull", "nil_pull", None).expect("write");
@@ -294,7 +295,7 @@ fn outcome(w: &World, class: i32, picks: &[Pick], shoppers: &[Shopper]) {
     let at: std::collections::HashMap<u32, usize> =
         w.people.iter().enumerate().map(|(i, p)| (p.player.id, i)).collect();
     let pct = |n: usize, of: usize| 100.0 * n as f64 / of.max(1) as f64;
-    println!("# Where they went by {}", w.today.pretty());
+    println!("# Where they went by {}", date_text(w.today));
     println!("\n## The class of {class}: recruits with two or more schools after them on the first date");
     println!("| who | recruits | signed | with the most money | with his leader then | flipped from his commitment |");
     println!("|---|---|---|---|---|---|");
@@ -462,7 +463,7 @@ fn sd(v: &[f64]) -> f64 {
 
 fn recruits(w: &World, conference: &str) {
     let class = desk::next_class(w);
-    println!("# Recruits of the class of {class} on {} ({conference} schools' money moved)", w.today.pretty());
+    println!("# Recruits of the class of {class} on {} ({conference} schools' money moved)", date_text(w.today));
     let mut pairs: Vec<Pair> = Vec::new();
     // A school not on his list yet, coming in with an offer (three-stars up).
     let mut fresh: Vec<Pair> = Vec::new();
@@ -576,7 +577,7 @@ fn recruits(w: &World, conference: &str) {
 
 fn portal(w: &World, conference: &str, most: usize) {
     use afm_engine::world::data::Division;
-    println!("# Portal entrants on {} ({conference} schools' money moved)", w.today.pretty());
+    println!("# Portal entrants on {} ({conference} schools' money moved)", date_text(w.today));
     let entrants: Vec<usize> = w
         .people
         .iter()

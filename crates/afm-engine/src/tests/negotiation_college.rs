@@ -6,6 +6,7 @@
 //! gets caught; his makeup decides what the point costs.
 
 use super::legacy::seat;
+use crate::calendar::date_text;
 use crate::game::stats::StatLine;
 use crate::player::PlayingTime;
 use crate::positions::Position;
@@ -267,7 +268,7 @@ fn season_read_measure() {
     println!(
         "NG1 {} {}: college {college}, with a season read {with_perf}, with tape {}; shift p5 {:.2} p25 {:.2} p50 {:.2} p75 {:.2} p95 {:.2}; down over half a point {down}, up {up}; price at {}% a point",
         w.year,
-        w.today.pretty(),
+        date_text(w.today),
         shifts.len(),
         q(0.05),
         q(0.25),
