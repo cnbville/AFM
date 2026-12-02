@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.727", date: "2 Dec", title: "The sidebar from one table (sanity check lane N1) and 1 more",
+    notes: [
+      "Colours that went missing are back: the signs in the stands are readable again, and a few buttons and tabs that vanished in the light theme show up.",
+      "The fans' signs in \"The stands\" are readable again (they were white on white).",
+      "A pressed \"Stop for it\" on the handoff page shows its words.",
+      "In the light theme, the scouting screen's main button, Ground's ticked blanks and the active Capital tab are readable.",
+      "Scouting coverage rows with no looks are the same amber as the note says, and a sideline word that could rattle a player is marked again.",
+      "The sidebar is short and calm now: your everyday screens sit on top, and every other section stays folded until you need it. Search finds any screen by its name.",
+    ],
+  },
+  {
     v: "0.2.725", date: "29 Nov", title: "Press and boss questions your answers answer",
     notes: [
       "Press conferences and meetings with your boss now offer answers to the question that was actually asked. Pick the line that fits, and the room hears you answer them.",
