@@ -317,6 +317,8 @@ impl Game {
                 notebook::on_save(&self.home, self.save_path.as_deref(), &path);
                 depth_plan::on_save(&self.home, self.save_path.as_deref(), &path);
                 self.save_path = Some(path.clone());
+                // The write's buffers go back, as after a Continue.
+                memory::hand_back();
                 Ok(json!({ "saved": path.display().to_string() }))
             }
             "rename_save" => setup::rename_save(self, args),
@@ -422,6 +424,8 @@ impl Game {
                 // its end, and his day's message is written from the day.
                 let back = w.holiday_to_with(until, &mut |w| lane_core::mail::after_days(w));
                 lane_core::after_days(w);
+                // The week's freed rosters and lists go back, as after a Continue.
+                memory::hand_back();
                 let mut r = views::stopped(w, from, &filed);
                 // What brought you back comes first: a decision of yours
                 // coming due, a huge moment, the war room.
