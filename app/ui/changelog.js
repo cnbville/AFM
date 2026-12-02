@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.742", date: "2 Dec", title: "Every big action asks first and says what it costs (sanity check lane A1)",
+    notes: [
+      "Every big move now asks first and tells you exactly what it costs, and taking someone off your own lists can be undone from the toast.",
+      "Cuts, releases, tags, tenders, trades, signings, hires, raises, offers made or pulled and visits called off all ask before they happen.",
+      "The question names who it hits, what it costs and whether it can be taken back.",
+      "A move in the world can't be undone, as in real life, so the question always comes first.",
+      "Taking a player off your list or a recruit off your board, or moving a man on your board, comes back with one click on the toast.",
+      "Letting a coach go asks at the answer that lets him go, not when you call him in.",
+    ],
+  },
+  {
     v: "0.2.741", date: "2 Dec", title: "Label the level rating where it stands (sanity check O3) and 5 more",
     notes: [
       "When you take a new job, you start it clean. Your old school's meetings, goals and cases stay behind, while your reputation and the people who trust you come with you.",

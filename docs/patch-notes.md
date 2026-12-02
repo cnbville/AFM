@@ -8,6 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.742 (2 Dec, shipped): every big action asks first and says what it costs (sanity check lane A1) (PR #708)
+**TLDR:** Every big move now asks first and tells you exactly what it costs, and taking someone off your own lists can be undone from the toast.
+- Cuts, releases, tags, tenders, trades, signings, hires, raises, offers made or pulled and visits called off all ask before they happen. (PR #708)
+- The question names who it hits, what it costs and whether it can be taken back. (PR #708)
+- A move in the world can't be undone, as in real life, so the question always comes first. (PR #708)
+- Taking a player off your list or a recruit off your board, or moving a man on your board, comes back with one click on the toast. (PR #708)
+- Letting a coach go asks at the answer that lets him go, not when you call him in. (PR #708)
+- Look at: release a veteran on the NFL desk and read the dead money in the question. (PR #708)
+- Docs and tooling merged too, no game change: GAPS: the level rating's two scales are labelled (sanity check O3) (PR #717).
+
 ## 0.2.741 (2 Dec, shipped): a fresh start at every job (PR #714), screens: one answer to which season this is (sanity check O2) (PR #707), out of work gets its own sidebar (PR #711), and 3 more
 **TLDR:** 6 changes ship together. When you take a new job, you start it clean. Your old school's meetings, goals and cases stay behind, while your reputation and the people who trust you come with you. Every screen now agrees on which season it shows. Pages of what's been played switch to the new season as soon as its first game is played. Plus 4 more below.
 - A fresh start at every job (PR #714): When you take a new job, you start it clean. Your old school's meetings, goals and cases stay behind, while your reputation and the people who trust you come with you.
