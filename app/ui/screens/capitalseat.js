@@ -34,7 +34,7 @@ screens.capitalseat = async () => {
   title("Your seat", hs ? x.school : x.club);
   const said = CPS.said ? `<div class="cps-said"><b>${esc(CPS.said)}</b></div>` : "";
   CPS.said = "";
-  const head = `<div class="cps-top"><div class="cps-t"><div class="cps-k">Capital · ${esc(hs ? `${x.school} · ${x.town}` : x.club)}</div><h1>Your seat</h1></div><small class="cps-dim">${esc(capDate(x.today, { weekday: "short", month: "long", day: "numeric", year: "numeric" }))}</small></div>`;
+  const head = `<div class="cps-top"><div class="cps-t"><div class="cps-k">Capital · ${esc(hs ? `${x.school} · ${x.town}` : x.club)}</div><h1>Your seat</h1></div><small class="cps-dim">${esc(dateText(x.today))}</small></div>`;
   return `<div class="pad sl cps">${said}${head}${hs ? cpsHigh(x) : cpsPro(x)}</div>`;
 };
 
@@ -47,7 +47,7 @@ function cpsHigh(x) {
 
 function cpsBond(x) {
   const b = x.bond;
-  const day = capDate(b.day_iso, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  const day = dateText(b.day_iso);
   const what = b.package === "new"
     ? `A new stadium for ${b.seats.toLocaleString("en-US")}, with a turf field and a field house under the stands.`
     : `New stands, lights and a new turf field, for about ${b.seats.toLocaleString("en-US")}.`;
@@ -77,7 +77,7 @@ function cpsWork(x) {
   }).join("");
   const note = w.open
     ? "One slot a week. Each kind helps only so often."
-    : `The campaign opens ten weeks before election day, on ${capDate(w.opens, { month: "long", day: "numeric" })}.`;
+    : `The campaign opens ten weeks before election day, on ${dateWords(w.opens)}.`;
   return `<div class="cps-k">Your work in town</div><div class="cps-evs">${list}</div><small class="cps-dim">${esc(note)}</small>`;
 }
 
