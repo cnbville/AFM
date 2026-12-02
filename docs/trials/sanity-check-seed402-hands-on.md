@@ -1,6 +1,6 @@
 # Game sanity check, seed 402: a month played by hand (system improvements)
 
-2026-12-02. Report only. Nothing here is built and nothing is agreed until Cain says yes.
+2026-12-02. Report only. Nothing here is built. **Update, 2026-12-02:** Cain agreed to all 14 proposals ("agree on all, build propasal to start asap"). The lanes are in `sanity-check-seed402-hands-on-plan.md` (J1 to J14).
 
 Cain asked for system improvements that lift the game to triple-A, found by playing and looking forward, not a bug list read back from memory. This is that pass.
 
@@ -192,7 +192,7 @@ Built, and January could not show it: a player comes to you when his promise sli
 
 ## Proposals for Cain
 
-Each is one build, yes or no. Sizes and details would come in a design round. None is on any list.
+Each is one build. **Cain agreed to all 14 on 2026-12-02** ("agree on all, build propasal to start asap"). They are lanes J1 to J14 in `sanity-check-seed402-hands-on-plan.md`. The picks taken for him there are marked proposed, not confirmed.
 
 1. My staff's read comes with a stay-or-go talk: why he is looking and how set he is. Today the why comes the next morning, in the memo that says he is gone. **My pick: yes.**
 2. That memo says what might have kept each man, as the lost-transfer letter does. **My pick: yes.**
