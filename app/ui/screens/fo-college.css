@@ -99,6 +99,14 @@
 .fc-interest.good b { color: color-mix(in oklab, var(--good) 55%, var(--fg)); }
 .fc-interest.bad b { color: color-mix(in oklab, var(--live) 50%, var(--fg)); }
 .fc-interest.warn b { color: color-mix(in oklab, var(--gold) 55%, var(--fg)); }
+/* Your place in his race (lane J6): under his interest on the lists and the files. */
+.fc-race { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 2px; font-size: 12px; color: var(--fg2); }
+.fc-race b, .fc-race .link { color: var(--fg); font-weight: 700; }
+.fc-rmove.good { color: color-mix(in oklab, var(--good) 55%, var(--fg)); }
+.fc-rmove.bad { color: color-mix(in oklab, var(--live) 50%, var(--fg)); }
+.fc-rpass { flex-basis: 100%; color: color-mix(in oklab, var(--gold) 60%, var(--fg)); }
+.fc-block .fc-race { margin: 4px 0 2px; font-size: 13px; }
+.fc-ssum .fc-race { margin: 0; font-size: 13px; }
 .fc-schools { display: grid; gap: 4px; }
 .fc-school { display: grid; grid-template-columns: 18px 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; font-size: 13px; }
 .fc-school:hover { background: var(--fill-1); }

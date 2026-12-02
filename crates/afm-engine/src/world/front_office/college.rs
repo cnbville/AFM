@@ -328,6 +328,11 @@ pub struct CollegeDesk {
     /// another school (item 12): (id, dollars, the money year it came out
     /// of your revenue share).
     pub buyouts: Vec<(u32, f64, i32)>,
+    /// Where you stood in each race you are in when the last day closed
+    /// (lane J6, `places::close_day`): the daily lists and the man's file
+    /// read today's race against it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<super::places::Place>,
 }
 
 /// How long a new head coach's fresh start lasts, the day he takes over
