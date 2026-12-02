@@ -231,7 +231,10 @@ const outside = (r) => r.screen === "start" || r.screen === "setup" || r.screen 
 // screen) opens the cap sheet instead.
 // At the NFL the head coach's Contracts is his Cap sheet; an assistant
 // keeps the read-only Contracts table, whichever link he followed.
+// Out of work your Home is the job market, so a link to the job market
+// opens Home, the sidebar's first line (lane N5).
 function screenFor(screen) {
+  if (screen === "market" && seatKind() === "out" && S.status && S.status.you) return "home";
   if (seatKind() !== "nfl" || !screens.fo_cap) return screen;
   const head = typeof foIsHead !== "function" || foIsHead();
   if (screen === "contracts" && head) return "fo_cap";
@@ -337,11 +340,19 @@ const iconOn = (k) => `<svg viewBox="0 0 24 24" fill="currentColor" stroke="curr
 
 // ---------- your seat ----------
 // The kind of team you coach: "college", "nfl", "hs" or "other" (a club in
-// another league); null out of work. The sidebar (nav.js) shows each seat
-// its own lines.
+// another league), or "out": out of work, with no team (and before a
+// career opens). Out of work is a seat of its own (lane N5): the sidebar
+// (nav.js) and the tabs over a page (hosts.js) show each seat its own.
 function seatKind() {
   const me = S.status && S.status.mine;
-  return me ? me.ref.kind : null;
+  return me ? me.ref.kind : "out";
+}
+// The level you coach at, with a team or without one: "college", "nfl",
+// "hs" or "other". Out of work it is the level you are looking for work
+// at; the Data pages open on it.
+function seatLevel() {
+  const st = S.status;
+  return (st && st.mine && st.mine.ref.kind) || (st && st.seat && st.seat.level) || "college";
 }
 
 // ---------- the frame ----------

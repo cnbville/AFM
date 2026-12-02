@@ -31,7 +31,7 @@ screens.situations = async (a) => {
   for (const k of ["level", "division", "year", "team", "side", "view", "measure"]) if (a[k] != null) { K[k] = a[k]; delete a[k]; }
   if (a.kind && a.id != null) { K.level = a.kind === "hs" ? "hs" : a.kind; K.team = Number(a.id); delete a.kind; delete a.id; }
   const tab = tabOf("sxtab", SX_TABS, a);
-  const level = K.level || ({ nfl: "nfl", other: "nfl", hs: "hs" }[seatKind()] || "college");
+  const level = K.level || ({ nfl: "nfl", other: "nfl", hs: "hs" }[seatLevel()] || "college");
   const args = { level, division: K.division || undefined, year: K.year ? Number(K.year) : undefined, team: K.team === "" ? "none" : K.team != null ? Number(K.team) : undefined };
   let x, body;
   if (tab === "4th downs and 2-point") {

@@ -148,6 +148,7 @@ jobs:
           -- --exact
           screen_names::no_two_screens_declare_the_same_name
           nav_table::every_screen_is_in_the_sidebar_table
+          nav_table::out_of_work_is_a_seat_of_its_own
           lane_data::glossary::tests::every_stat_the_game_shows_explains_itself
   # The desktop app (app/src-tauri, outside the workspace) is built on the Mac
   # only on main (mac-app.yml); this checks that it still compiles against the

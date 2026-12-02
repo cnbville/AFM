@@ -1,27 +1,31 @@
 # The sidebar: how it works today
 
-Checked against main at 862d072 on 2026-12-01 (lane N1 of the seed 402 sanity check, the sidebar from one table).
+Checked against main at c648c3c on 2026-12-01 (lane N5 of the seed 402 sanity check, out of work as a seat of its own; lane N1 built the one table).
 
 ## Quick answers
 
 - Where is the sidebar defined? In one table, `app/ui/nav.js`: `NAV_SECTIONS` (the sections in order), `NAV_WHEN` (what a line can ask of your career) and `NAV_SCREENS` (every screen the game has, one row each). No screen file adds to the sidebar; the frame draws the table (`app/ui/app.js`, `frame`, through `navHtml`).
 - What are the sections? On top, with no name, the daily screens. Then Your team; the office (Front office at an NFL club or another league's club, Recruiting office at a college, Your school at a high school); Ground; Scouting; Capital; Data; World (`NAV_SECTIONS`). A section with no line for your seat doesn't show.
-- What is on top? Home, Your desk (a college assistant), Inbox, This week, Calendar, Ground zero (a new team's build year), Squad, Depth chart, Game day, Recruiting board (a college head coach) and My players (`NAV_SCREENS`, the rows with `sec: "daily"`).
+- What is on top? Home, Your desk (a college assistant), Inbox, This week, Calendar, Ground zero (a new team's build year), Squad, Depth chart, Game day, Recruiting board (a college head coach) and My players (`NAV_SCREENS`, the rows with `sec: "daily"`). Out of work: Job market, Inbox, This week, Calendar and My players.
 - Which sections are open? The list on top always. Of the rest, only the section you are in: your screen's own line, or on a page opened from a link (a player, a game) the line you came from since your last click in the sidebar (`navHere`). Every other section is closed.
 - How do I open a closed section? Click its name. It opens to look in, and opening another closes the one you opened before. Click an open section's name to close it, the one you are in included. A click on a screen in the sidebar, or a career opened, starts the sidebar short again (`navToggle`, `navRoot`; `app.js`, `go` with `root`).
 - Can a closed section hide something waiting for me? No. A closed section shows its lines' counts added up, or "Live", and names its lines when you hover its name (`navHtml`).
 - Which lines carry a count? Inbox (unread), This week (stories that need you), Leads (Ground's leads), Your men (Ground staff work waiting), Draft room ("Live" while the NFL draft is live from your chair) and CFL Draft ("Live") (`badge` on the row).
-- Who sees which line? A row lists its seats: "college", "nfl", "hs" and "other" (a club in another league); a row with none is every seat's. It may also ask one thing of your career (`when`): a job, the head coach's chair, an assistant's, a career open, a build year, a league that drafts, the CFL, the NFL draft live (`NAV_WHEN`). A section's own `when` holds for every line in it: Your team needs a job.
+- Who sees which line? Your seat is the kind of team you coach, "college", "nfl", "hs" or "other" (a club in another league), or "out": out of work, with no team (`app/ui/app.js`, `seatKind`). A row lists the seats with a team that see it; a row with none is every one of theirs. Out of work is a seat of its own and sees only the rows marked `out: true` (`navSeated`). A row may also ask one thing of your career (`when`): the head coach's chair, an assistant's, a build year, a league that drafts, the CFL, the NFL draft live (`NAV_WHEN`); a section's own `when` would hold for every line in it.
 - Why does a screen I know have no line? A screen another screen draws as a tab at your seat shows as a tab under that screen's line, not as a line of its own (`app/ui/screens/hosts.js`, `hostTabs`, `hostOf`; `navVisible`). At an NFL head coach's seat the Cap board is a tab of the Cap sheet; an NFL assistant has it as a line.
-- What does out of work show? Every line that needs no job, from every seat's list (`navSeated`). Out of work has no seat of its own yet; that is lane N5. Your team, Squad, Depth chart and Game day need a job.
+- What does out of work show? Its own short list (lane N5): on top Job market, Inbox, This week, Calendar and My players; World with News, Standings, Your career and the Handbook; Data with the league's pages (Stat history, Player analytics, Situations, Leaderboards, Team leaderboards, Trends, Compare, Stat finder, History, Prospects, Draft and recruiting, Coaches, Glossary). Nothing about a team you don't have: Your team, the office, Ground, Scouting and Capital don't show, nor Your numbers, Next opponent, Team data and Money. Save and load are the sidebar's foot, as at every seat. The search finds the same lines, their tabs, Settings, Player finder, League money and Logos.
+- Why does Home say Job market out of work? Out of work your Home is the job market (`app/ui/screens/core.js`, `screens.home`), so its line reads Job market with the job market's icon (`label` and `icon` by seat), the path says Job market, and a link to the job market opens Home, so one line lights (`app.js`, `screenFor`). Holding a job, Job market is a line in World.
+- Which tabs does out of work get? A host's tabs list their seats too (`app/ui/screens/hosts.js`, `hostParts`): out of work has the tabs that name no seats and those that list "out". So Standings shows Standings and Other leagues (not the polls, which read your team), News shows News and Media, History shows History, and Your career all five of its tabs. Capital's tab row lists the college's or Your seat's screens, so out of work it shows none (`capital.js`, `capTabs`).
+- Which level do the Data pages open on out of work? The one you are looking for work at (`seatLevel`: your seat's level from the game's status), so a coach let go by an NFL club opens the NFL's numbers. Holding a job it is your team's level, as before.
 - How does the search find screens? ⌘K and the search page list "Screens" first: every line your seat sees, every tab under them, and the pages marked `find` (Settings, Player finder, The year, League money, Logos, Draft record). The start of a name ranks before the start of a word, which ranks before anywhere in it, and a screen's own name before another name it goes by (`also`: Roster finds Squad, Hall of Fame finds History). Up to 8 (`navFind`; `app/ui/screens/core.js`, `openFind`, `screens.search`). One letter finds screens; from two letters the game also finds people, teams and the rest (`crates/afm-game/src/lane_core/pages.rs`, `find`).
 - What stops a screen from missing the table? The test `nav_table::every_screen_is_in_the_sidebar_table` (`crates/afm-game/src/lib.rs`) reads `app/ui`: every screen registered in `screens` has exactly one row; each row is a line, a tab or a page; every line's section exists; every tab is a tab in `hosts.js`; no row is there twice; no other script adds to the sidebar. CI's screens job runs it.
+- What keeps out of work's list honest? The test `nav_table::out_of_work_is_a_seat_of_its_own`: a row marked `out: true` is a line or a page the search finds, never in Your team, the office, Ground, Scouting or Capital, and asks nothing of a job; Home, Inbox, Calendar and Your career are on it; its list on top is six lines or fewer; and no script's seat test reads a missing seat as every seat (`!seat ||`, the cause of 28 dead lines after a firing in the seed 402 sanity check). CI's screens job runs it.
 
 ## The table
 
-- A line is `{go, label, icon, sec, seats?, when?, badge?, also?}`. `label` may differ by seat (`{college: "NIL budget", _: "Cap"}`) or be a function (Evaluation's name by seat, `evName`). Lines show in the table's order inside their section.
+- A line is `{go, label, icon, sec, seats?, out?, when?, badge?, also?}`. `label`, `icon` and `also` may differ by seat (`{college: "NIL budget", _: "Cap"}`, Home's `{out: "Job market", _: "Home"}`); `label` may be a function (Evaluation's name by seat, `evName`). `out: true` puts the line on out of work's list. Lines show in the table's order inside their section.
 - A tab is `{go, tab: true}`: a screen only ever drawn under another screen's line (Media under News, Polls under Standings, Legacy and Office under Your career).
-- A page is `{go, page: true}`: opened from a link or a button (a player, a team, a game, a file, a talk). With a `label` and `find: true` the search finds it.
+- A page is `{go, page: true}`: opened from a link or a button (a player, a team, a game, a file, a talk). With a `label` and `find: true` the search finds it, at the seats it lists (out of work with `out: true`).
 - The old sidebar remembered the sections you closed between sessions (`prefs.navShut`); the first load drops it, since the sidebar now opens short.
 
 ## Claude's picks, Cain's to change
@@ -34,10 +38,16 @@ Cain agreed on 2026-12-01 to one table and a sidebar that opens short (`docs/tri
 - One section open to look in at a time beside the one you are in.
 - A closed section showing its lines' counts.
 
+Cain agreed on 2026-12-01 that out of work is a seat of its own with a short list (N5). These details are Claude's pick (lane N5, Cain asleep, under his proxy):
+
+- The list: the agreed Home, inbox, jobs, Your career, calendar, save and load, plus what works with no team and a coach between jobs reads in real life: This week, My players, News, Standings, the Handbook and the league's Data pages. The four Data pages about your own team and every team section stay out.
+- Home reads Job market out of work, since that is what it shows; the Job market line in World is for a coach with a job.
+
 ## Where the knobs are
 
-- `app/ui/nav.js`: `NAV_SECTIONS` (the sections and their order), `NAV_SCREENS` (which screens are on top, each line's section, seats, label and count), `NAV_WHEN` (the conditions), `navFind` (up to 8 screens).
-- `app/ui/screens/hosts.js`: `HOSTS` (which screens are tabs of which).
+- `app/ui/nav.js`: `NAV_SECTIONS` (the sections and their order), `NAV_SCREENS` (which screens are on top, each line's section, seats, out of work's list, label and count), `NAV_WHEN` (the conditions), `navFind` (up to 8 screens).
+- `app/ui/screens/hosts.js`: `HOSTS` (which screens are tabs of which, each tab's seats).
+- `app/ui/app.js`: `seatKind` (your seat, "out" with no team), `seatLevel` (the level you coach at, or look for work at), `screenFor` (out of work the job market opens Home).
 
 ## Related pages
 
