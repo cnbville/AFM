@@ -802,9 +802,7 @@ screens.training = async (a) => {
 // ======================================================================
 // The Development tab on your players' pages (L8)
 // ======================================================================
-PLAYER_TABS.push({
-  name: "Development",
-  after: "Stats",
+playerTab("Development", {
   show: (p) => !!p.mine,
   draw: async (p) => {
     const d = await api("player_dev", { id: p.id });
@@ -815,7 +813,7 @@ PLAYER_TABS.push({
     // A gold dot on Progress when a point moved up a stage lately (topic 9b.2).
     const fresh = cr.points.some((x) => x.note && x.stage > 0);
     const strip = `<div class="panel dv-strip"><div><span class="st-label">Growth</span><b>${trGrowth(d.growth)}</b></div><div><span class="st-label">This year's growth</span><b>${esc(d.year)}</b></div><div><span class="st-label">Practice</span><b>${esc(trCap(d.grade.words))}${d.grade.value ? ` · ${d.grade.value}` : ""}</b></div><div><span class="st-label">Load</span><b>${esc(trCap(d.load.level))}</b></div><div><span class="st-label">Practice role</span><b>${esc(d.role)}</b></div></div>`;
-    const subs = `<div class="dv-subline"><nav class="dv-subs" role="tablist">${DEV_SUBS.map((t) => `<button role="tab" data-act="tr-dvsub" data-t="${t}" aria-selected="${t === sub.t}">${t}${t === "Progress" && fresh ? '<span class="dv-dot"></span>' : ""}${t === "Focus" ? `<span class="dv-n">${cr.set}/2</span>` : ""}</button>`).join("")}</nav><span class="muted">${cr.set ? `${trPlural(cr.set, "focus point")} set by you` : cr.points.length ? "His position coach picks his focus" : "No focus yet"}</span></div>`;
+    const subs = `<div class="dv-subline"><nav class="subtabs" role="tablist">${DEV_SUBS.map((t) => `<button role="tab" data-act="tr-dvsub" data-t="${t}" aria-selected="${t === sub.t}">${t}${t === "Progress" && fresh ? '<span class="dv-dot"></span>' : ""}${t === "Focus" ? `<span class="dv-n">${cr.set}/2</span>` : ""}</button>`).join("")}</nav><span class="muted">${cr.set ? `${trPlural(cr.set, "focus point")} set by you` : cr.points.length ? "His position coach picks his focus" : "No focus yet"}</span></div>`;
     const body = sub.t === "Progress" ? dvProgress(d) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
     return `<div class="dv" data-pid="${d.id}">${strip}${subs}${body}</div>`;
   },

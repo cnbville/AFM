@@ -53,9 +53,11 @@
  *   face(p, size)               The face slot: Lane 12 sets window.faceFor;
  *                               until then an initials silhouette.
  *   showReveals(n)              The big moments (topic 9), from the game.
- *   PLAYER_TABS                 The player page's tabs; other lanes push
- *                               {name, after, show(p), draw(p)} (Lane 11's
- *                               Development tab has its slot after Stats).
+ *   PLAYER_TAB_GROUPS           The player page's tabs, every one in one
+ *                               table: the groups on the top row, each with
+ *                               its own row of tabs. A lane draws its tab
+ *                               with playerTab(name, {show(p), draw(p)});
+ *                               the name must be in the table.
  *   noteBox(about, page)        "Add a note" anywhere: about {kind, id, name}.
  */
 
@@ -1648,7 +1650,6 @@ async function coreAct(act, el, ev) {
     case "hprev": case "hnext": { const H = keep("home", { i: 0 }); H.i += act === "hnext" ? 1 : -1; homeSlide(true); return true; }
     case "newskind": { const N = keep("newsfeed", {}); N.kind = d.v; N.chain = null; S.route.args = { kind: d.v }; refresh(el); return true; }
     case "hist": { const H = keep("history", {}); H[d.k] = d.v; refresh(el); return true; }
-    case "ptab": { keep("ptab", {}).t = d.t; refresh(el); return true; }
   }
   return false;
 }
@@ -1848,10 +1849,22 @@ screens.inbox = async (a) => {
 };
 
 // ---------- the player page (S1-S3) ----------
-// Other lanes add tabs: PLAYER_TABS.push({name, after, show(p), draw(p)});
-// draw may return a promise of HTML. Lane 11's Development tab sits after
-// Stats, Lane 12's face fills the hero through window.faceFor.
-const PLAYER_TABS = [];
+// Every tab of the player page in one table (sanity check N2): the groups on
+// the top row in order, each with its own row of tabs in order. Before it,
+// ten tabs lived here and each lane slid its own in after a named one while
+// its script loaded, so the row grew to 18 and its order rested on the load
+// order. PT[name] draws a tab (below, or a lane's playerTab); a tab drawn
+// but not in the table, or in it and never drawn, fails the screens' test
+// (`player_tabs` in crates/afm-game/src/lib.rs). Links name the tab
+// ({tab: "Development"}). Lane 12's face fills the hero (window.faceFor).
+const PLAYER_TAB_GROUPS = [
+  ["Profile", ["Overview", "Shape", "Attributes", "Body and testing", "Tendencies"]],
+  ["Reports", ["Reports", "Scouting", "At our place"]],
+  ["Development", ["Development"]],
+  ["Stats", ["Stats", "Data", "Trends", "Passing"]],
+  ["Career", ["Career", "Contract", "School", "Recruiting", "Story"]],
+  ["Personal", ["People", "History with you", "Notes"]],
+];
 const ROLE_SHORT = { "High school": "HS", College: "College", NFL: "NFL" };
 function seasonsTable(p) {
   if (!p.seasons.length) return '<div class="empty">No season lines yet.</div>';
@@ -1957,18 +1970,59 @@ const PT = {
     <div class="pnotes">${p.notes.map((n) => `<div class="pnote"><div class="ns-meta"><span>${esc(n.date)}</span><span class="tspace"></span><a class="link" data-act="pnoteedit" data-id="${p.id}" data-k="${n.k}">Save edit</a><a class="link" data-act="pnotedel" data-id="${p.id}" data-k="${n.k}">Delete</a></div><div class="ns-text" contenteditable="true" spellcheck="true">${esc(n.text)}</div></div>`).join("") || '<div class="empty">No notes yet.</div>'}</div>
     <button class="st-btn small primary" data-act="pnote" data-id="${p.id}" data-name="${esc(p.name)}">Add a note</button></div>`,
 };
+// When a tab shows (no entry: always) and the count on it.
+const PT_SHOW = {
+  Tendencies: (p) => p.tendencies.length > 0,
+  Recruiting: (p) => !!(p.recruiting && (p.recruiting.stars || p.recruiting.offers.length || p.stage === "HighSchool")),
+  Contract: (p) => !!p.pro,
+};
+const PT_BADGE = { Notes: (p) => p.notes.length || "" };
+// A lane's tab: its drawing (it may return a promise of HTML), when it shows
+// and its count. Where it sits is the table's business, not the lane's.
+function playerTab(name, { show, draw, badge }) {
+  if (!PLAYER_TAB_GROUPS.some(([, list]) => list.includes(name))) console.error(`The player tab "${name}" isn't in PLAYER_TAB_GROUPS, so it never shows.`);
+  PT[name] = draw;
+  if (show) PT_SHOW[name] = show;
+  if (badge) PT_BADGE[name] = badge;
+}
+// His groups, each with the tabs he has in the table's order; a group with
+// none is left out (Development on a player who isn't yours).
 function playerTabs(p) {
-  const list = ["Overview", "Attributes", "Reports", "Stats", "Career", "History with you"];
-  if (p.tendencies.length) list.push("Tendencies");
-  if (p.recruiting && (p.recruiting.stars || p.recruiting.offers.length || p.stage === "HighSchool")) list.push("Recruiting");
-  if (p.pro) list.push("Contract");
-  list.push({ name: "Notes", badge: p.notes.length || "" });
-  for (const t of PLAYER_TABS) {
-    if (t.show && !t.show(p)) continue;
-    const at = list.findIndex((x) => (typeof x === "string" ? x : x.name) === (t.after || "Stats"));
-    list.splice(at >= 0 ? at + 1 : list.length, 0, { name: t.name, badge: t.badge ? t.badge(p) : "" });
-  }
-  return list;
+  return PLAYER_TAB_GROUPS.map(([name, list]) => ({
+    name,
+    tabs: list.filter((t) => PT[t] && (!PT_SHOW[t] || PT_SHOW[t](p))).map((t) => ({ name: t, badge: PT_BADGE[t] ? PT_BADGE[t](p) : "" })),
+  })).filter((g) => g.tabs.length);
+}
+// The tab a group opens on: the one last open in it, else its first.
+function playerTabIn(g) {
+  const last = keep("ptabg", {})[g.name];
+  return g.tabs.some((t) => t.name === last) ? last : g.tabs[0].name;
+}
+// The tab to draw: the link's, else the one you had open. A tab he doesn't
+// have (a quarterback's Passing on a back's page) or a group's name opens
+// that group on its tab; with no such group, his first tab.
+function playerTabOf(groups, a) {
+  const names = groups.flatMap((g) => g.tabs.map((t) => t.name));
+  const pick = (want) => {
+    if (!want) return null;
+    if (names.includes(want)) return want;
+    const g = groups.find((x) => x.name === want || PLAYER_TAB_GROUPS.some(([n, list]) => n === x.name && list.includes(want)));
+    return g ? playerTabIn(g) : null;
+  };
+  const k = keep("ptab", { t: names[0] });
+  return (k.t = pick(a.tab) || pick(k.t) || names[0]);
+}
+// The two rows: the groups, then the open group's own tabs (no second row
+// for a group of one; the Development tab draws its own). A group's button
+// opens its tab; data-v tells the rows apart, so the button you pressed
+// stays where it was when the page draws again (anchorOf in app.js).
+function playerTabBar(groups, cur) {
+  const open = groups.find((g) => g.tabs.some((t) => t.name === cur)) || groups[0];
+  keep("ptabg", {})[open.name] = cur;
+  const btn = (row, label, t, on, badge) => `<button role="tab" data-act="tab" data-key="ptab" data-t="${esc(t)}" data-v="${row}" aria-selected="${on}">${esc(label)}${badge ? ` <small>${esc(badge)}</small>` : ""}</button>`;
+  const top = `<div class="tabsline" role="tablist">${groups.map((g) => btn("group", g.name, playerTabIn(g), g === open)).join("")}</div>`;
+  const sub = open.tabs.length > 1 ? `<div class="subtabs" role="tablist" aria-label="${esc(open.name)}">${open.tabs.map((t) => btn("tab", t.name, t.name, t.name === cur, t.badge)).join("")}</div>` : "";
+  return `<div class="ptabs">${top}${sub}</div>`;
 }
 // A school named for its town reads as the town on its own ("Prattville,
 // AL · Prattville"): say it's the high school.
@@ -1978,11 +2032,9 @@ screens.player = async (a) => {
   const c = p.colors || ["#2a2f3a", "#111"];
   setColors(c);
   title(p.name, p.pos);
-  const list = playerTabs(p);
-  const names = list.map((t) => (typeof t === "string" ? t : t.name));
-  const tab = tabOf("ptab", names, a);
-  const extra = PLAYER_TABS.find((t) => t.name === tab);
-  const body = extra ? await extra.draw(p) : await PT[tab](p);
+  const groups = playerTabs(p);
+  const tab = playerTabOf(groups, a);
+  const body = await PT[tab](p);
   const posHist = (p.positions || []).map(([age, pos]) => `${pos} from age ${age}`).join(" · ");
   const lr = p.level_rating ? `<span class="lvlpill" data-h3="${p.id}" tabindex="0">${esc(p.level_rating)}</span>` : "";
   const listBtn = p.listed
@@ -1994,7 +2046,7 @@ screens.player = async (a) => {
       <h1>${esc(p.name)}${p.nick ? ` <span class="pnick" title="The name he goes by">“${esc(p.nick)}”</span>` : ""}</h1>
       <div class="meta"><span>Age <b>${p.age}</b></span><span><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span><span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${joinLine(p.joining)}
       <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}</div></div></div></div>
-    <div class="pad" data-hpos="${esc(p.pos)}">${gotoFor("player", a, p)}${tabs("ptab", list, tab)}<div class="tabbody">${body}</div></div>`;
+    <div class="pad" data-hpos="${esc(p.pos)}">${gotoFor("player", a, p)}${playerTabBar(groups, tab)}<div class="tabbody">${body}</div></div>`;
 };
 // When he can sign with your team and his first day with it, or the first
 // day he is due once he has signed (Cain, 2026-11-15; `joining.rs`).
@@ -2016,10 +2068,8 @@ function heroMoves(p, listBtn) {
 }
 // His path at your place (lane 7, SK64): when he'd play, who's ahead of
 // him the year he arrives, his fit and who teaches him.
-PLAYER_TABS.push({
-  name: "At our place",
-  after: "Overview",
-  show: (p) => p.stake && p.stake.can,
+playerTab("At our place", {
+  show: (p) => !!(p.stake && p.stake.can),
   draw: async (p) => {
     let x = null;
     try { x = await api("l7_path", { id: p.id }); } catch (e) { x = null; }

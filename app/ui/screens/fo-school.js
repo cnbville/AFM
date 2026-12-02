@@ -126,9 +126,7 @@ screens.squads = async () => {
 // ---------- the player page's School tab (screens topic 5, tab 8) ----------
 // One of your players: the team he plays on, his grade, what keeps him
 // eligible, and the same Move to as Varsity and JV.
-PLAYER_TABS.push({
-  name: "School",
-  after: "Tendencies",
+playerTab("School", {
   show: (p) => !!p.mine && !!(p.team && p.team.ref && p.team.ref.kind === "hs"),
   draw: async (p) => {
     let x;

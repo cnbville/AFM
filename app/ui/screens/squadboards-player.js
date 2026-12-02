@@ -102,7 +102,7 @@ const sbSafe = (f) => async (p) => {
     return `<div class="empty">${esc(e.message || String(e))}</div>`;
   }
 };
-PLAYER_TABS.push({ name: "Shape", after: "Overview", draw: sbSafe(sbShapeTab) });
+playerTab("Shape", { draw: sbSafe(sbShapeTab) });
 
 // ---------- V5: the career arc (the Career tab) ----------
 const SB_ARC = { W: 960, H: 432, L: 46, R: 18, T: 22, B: 40, lo: 40, hi: 99 };
@@ -318,7 +318,7 @@ function sbBodyPlot(x, ti, ci, pj) {
   const legend = ci === 1 ? `<div class="sb-rleg"><span><i class="dot"></i>Drafted</span><span><i class="ring"></i>First round</span><span><i class="me"></i>Him</span>${pl}</div>` : ci === 2 ? `<div class="sb-rleg"><span><i class="po"></i>The real combine since 2000, one and two spreads</span><span><i class="me"></i>Him</span>${pl}</div>` : `<div class="sb-rleg"><span><i class="dot"></i>${pj ? esc(cap1(pj.level.long)) : "His level at his position"}</span><span><i class="me"></i>Him</span>${pl}</div>`;
   return `<svg class="sb-plot" viewBox="0 0 ${W} ${H}" data-w="${W}" role="img" aria-label="${esc(t.label)} against weight">${gx}${gy}${ell}${dots}${ring}${meDot}<g class="sb-hov"></g><text x="${W - R}" y="${H - 4}" class="sb-axl">${esc(t.label.toUpperCase())}${flip ? " · FASTER TO THE RIGHT" : ""}</text><text x="${L}" y="${T - 4}" class="sb-axl l">WEIGHT (LB)</text></svg>${legend}`;
 }
-PLAYER_TABS.push({ name: "Body and testing", after: "Shape", draw: sbSafe(sbBodyTab) });
+playerTab("Body and testing", { draw: sbSafe(sbBodyTab) });
 // A dot's label on hover (minor bug 30), drawn as the plot's own label.
 document.addEventListener("mouseover", (ev) => {
   const a = ev.target.closest && ev.target.closest(".sb-plot .sb-pt");
