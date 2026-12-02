@@ -65,62 +65,75 @@ use crate::calendar::Date;
 #[serde(default)]
 pub struct Ground {
     /// One memory per person and holder (GR62), sorted by (who, holder).
+    /// Split by holder: the program's and its men's rows go with a job
+    /// change (`close`); yours, and others' about you, stay.
     pub memories: Vec<Memory>,
     /// Your coach and program the day one was read for: a new job reads it
     /// again (your own ties go with you, the program's stay: GR29).
     pub(crate) seeded: Option<(u32, u32)>,
     /// The level each person last told you he stands at with your staff,
-    /// so moving up is said once (GR26). Sorted by who.
+    /// so moving up is said once (GR26). Sorted by who. The program's.
     pub(crate) told: Vec<(Who, u8)>,
     /// Things already paid into the memory (a kid who started, a pulled
-    /// offer, a promise judged), by key. Sorted.
+    /// offer, a promise judged), by key. Sorted. Yours: a promise judged at
+    /// a job you left is paid once, to your own word.
     pub(crate) done: Vec<u64>,
-    /// Lane G4: the news your seat keeps, with its order (`news`).
+    /// Lane G4: the news your seat keeps, with its order (`news`). The
+    /// program's.
     pub news: Vec<news::News>,
-    /// Your leads, sorted by kid (`leads`).
+    /// Your leads, sorted by kid (`leads`). The program's.
     pub leads: Vec<leads::Lead>,
-    /// Each teller's record with your staff, sorted by who.
+    /// Each teller's record with your staff, sorted by who. The program's.
     pub records: Vec<leads::Record>,
-    /// When each coach last gave you his list, sorted by who.
+    /// When each coach last gave you his list, sorted by who. The program's.
     pub(crate) lists: Vec<(Who, Date)>,
-    /// Your finds (`finds`), in the order you made them.
+    /// Your finds (`finds`), in the order you made them. Yours (each keeps
+    /// its program).
     pub finds: Vec<finds::Find>,
     /// Kids from your ground nobody of yours saw, who bloomed elsewhere.
+    /// The program's.
     pub misses: Vec<finds::Miss>,
-    /// Your men's records as finders, sorted by coach.
+    /// Your men's records as finders, sorted by coach. The program's.
     pub men: Vec<finds::Man>,
-    /// Your name as a finder (noteworthy, never driving): points from blooms.
+    /// Your name as a finder (noteworthy, never driving): points from
+    /// blooms. Yours.
     pub finder: f32,
-    /// Seniors under the academic line, by player id (sorted): crossing it is news.
+    /// Seniors under the academic line, by player id (sorted): crossing it
+    /// is news. The program's.
     pub(crate) notq: Vec<u32>,
     /// The head coach of each school whose coach your staff knows, by school
-    /// (sorted): a new man is news.
+    /// (sorted): a new man is news. The program's.
     pub(crate) heads: Vec<(u32, u32)>,
     /// The day's class values for the coach's read (not saved).
     #[serde(skip)]
     pub(crate) classes: leads::Classes,
     /// Word on its way to a man's ties and his area (GR62), by the day it
-    /// lands.
+    /// lands. The program's (each carries it).
     pub(crate) travel: Vec<word::Travel>,
     /// The new levels people told you lately: (day, who, level), for the
-    /// morning map's shading (GR26). Kept 60 days.
+    /// morning map's shading (GR26). Kept 60 days. The program's.
     pub ups: Vec<(crate::calendar::Date, Who, u8)>,
     /// High school head jobs whose man moved on: (school, the man, the
-    /// day), until the next man is in (`jobs`).
+    /// day), until the next man is in (`jobs`). The world's: it ends itself.
     pub(crate) vacated: Vec<(u32, Who, crate::calendar::Date)>,
-    /// Your week (lane G3): the plan, the road, the phone, the ledger.
+    /// Your week (lane G3): the plan, the road, the phone, the ledger. The
+    /// program's.
     pub week: week::Week,
     /// Your offseason campaign (lane G6): goals, the verdict, the guide.
+    /// The program's, but for the first offseason's guide, which is yours.
     pub campaign: campaign::Campaign,
     /// The favor book (lane G11b): switched off with `WorldOptions.favors`.
+    /// The program's.
     pub favors: favors::Favors,
-    /// The week's scenes played (lane G5).
+    /// The week's scenes played (lane G5). The program's.
     pub scenes: scenes::Book,
-    /// Your staff's ground and the assistant seat (lane G10).
+    /// Your staff's ground and the assistant seat (lane G10). The
+    /// program's.
     pub staff: staff::StaffGround,
     /// Lane G9: the AI's ground, every other program's ties and areas.
     pub ai: ai::Ai,
     /// Lane G9: your side of the race (signs, wavering commits, claims).
+    /// The program's.
     pub race: race::Race,
     /// Test switch: the seat's ground stands still (the same-world check).
     #[serde(skip)]
@@ -219,6 +232,38 @@ pub(crate) fn day(w: &mut crate::world::World, d: crate::calendar::Date) {
     race::day(w, d);
     let cut = d.add(-60);
     w.ground.ups.retain(|u| u.0 >= cut);
+}
+
+/// The job ended (sanity check Y1, `seat::job_changed`): the program's
+/// stores stay with the program, so your seat lets go of them; yours come
+/// with you. Kept: your own memories and others' of you (your ties, your
+/// roots, your word), the moments already paid, your finds and your name as
+/// a finder, the first offseason's guide, the world's open jobs and the AI's
+/// ground. A new college job reads its own day one (`standing::seed`).
+pub(crate) fn close(w: &mut crate::world::World) {
+    let you = w.career.as_ref().map(|c| c.coach as u32);
+    let g = &mut w.ground;
+    g.memories.retain(|m| you.is_some_and(|y| m.holder == Holder::Coach(y) || m.who == Who::Coach(y)));
+    g.seeded = None;
+    g.told.clear();
+    g.news.clear();
+    g.leads.clear();
+    g.records.clear();
+    g.lists.clear();
+    g.misses.clear();
+    g.men.clear();
+    g.notq.clear();
+    g.heads.clear();
+    g.classes = Default::default();
+    g.travel.clear();
+    g.ups.clear();
+    g.week = Default::default();
+    let guide = std::mem::take(&mut g.campaign.guide);
+    g.campaign = campaign::Campaign { guide, ..Default::default() };
+    g.favors = Default::default();
+    g.scenes = Default::default();
+    g.staff = Default::default();
+    g.race = Default::default();
 }
 
 /// A file from before lane G7: the high school coach's credit with each

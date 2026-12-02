@@ -343,12 +343,22 @@
       "year": 2025
     },
     "gaps": "No official count of D2 football portal entrants found (NCAA reports D2 only for all sports: 15,487 entrants in 2024-25).",
-    "house_era_fbs_windows": {
-      "jan_2025_window": 4201,
-      "jan_2026_window": "about 3,000 (down 23% by NCAA president Charlie Baker; 18% on another NCAA read)",
-      "source_url": "https://frontofficesports.com/article/college-football-transfers-down-23-after-schools-started-paying-players/",
+    "fbs_cycles_2025_2026_reported": {
+      "value": null,
+      "status": "reported, not verified",
+      "cycle_2025": "December 2024 and April 2025 windows, the last cycle before the House settlement. All players: more than 4,900 FBS and more than 3,200 FCS in the 2024-25 academic year (ESPN, quoted by KSL). On3's count: 4,201 FBS entrants (quoted by Front Office Sports; which players it counts is not confirmed; On3's tracker pages show 4,179 and 4,197).",
+      "cycle_2026": "The single window of 2 to 16 January 2026, the first under the 105-player House roster limit. All players: nearly 4,000 FBS (On3) and more than 6,700 Division I (ESPN). Scholarship players: just under 3,300 FBS (CBS Sports). No final NCAA count found.",
+      "change": "Down 23% by NCAA president Charlie Baker while the window was open (Front Office Sports, 2026-01-14; the window closed on the 16th); down roughly 18% on a later NCAA read (HoopsHQ, March 2026).",
+      "source_url": [
+        "https://frontofficesports.com/article/college-football-transfers-down-23-after-schools-started-paying-players/",
+        "https://www.hoopshq.com/ncaa/transfer-portal-cooling-down-march-2026",
+        "https://www.on3.com/news/college-football-transfer-portal-winners-lsu-indiana-more/",
+        "https://picks-s1.cbssports.com/college-football/news/2026-college-football-transfer-portal-winners-losers/",
+        "https://africa.espn.com/college-football/story/_/id/47624150/2026-college-football-transfer-portal-trends-prices-qbs",
+        "https://www.ksl.com/article/51424737/byu-football-2026-transfer-tracker-cougar-qb-intends-to-enter-portal"
+      ],
       "year": 2026,
-      "note": "FBS entrants, On3's count for 2025 and the NCAA's cut for 2026; the first window under the 105-player House roster limit. Found 2026-11-26 (future run, finding 3); not yet read by a check."
+      "note": "Every figure is from search summaries; no page was opened (the hosts are blocked in the cloud environment), so the value stays null and no check or panel reads this. The world's portal count has walk-ons in, so its like-for-like real figure is the all-players one. Replaces house_era_fbs_windows (2026-11-26), whose jan_2025_window was the whole 2025 cycle and whose 'about 3,000' was a count taken while the 2026 window was open."
     }
   },
   "juco_to_fbs_signees_per_year": {
