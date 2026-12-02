@@ -631,8 +631,11 @@ fn violation_open(w: &mut World, s: &mut Scene) {
             n => format!("It's the {} time.", ordinal(n as usize + 1)),
         }
     ));
-    // The precedent: how you handled the same rule before.
-    if let Some(r) = w.folk.rules.rulings.iter().rev().find(|r| r.kind == kind && r.id != id) {
+    // The precedent: how you handled the same rule before, in this room
+    // (a ruling at an earlier job is that room's, `job::this_job`).
+    if let Some(r) =
+        w.folk.rules.rulings.iter().rev().find(|r| r.kind == kind && r.id != id && super::job::this_job(w, r.date))
+    {
         let who = super::person(w, r.id).map_or_else(|| "a player".into(), |j| player_link(w, j));
         s.narrate(format!("Last time someone broke it, {who} got {}. The room remembers.", r.response.words(level)));
     }
@@ -919,7 +922,9 @@ pub(crate) fn carry_out(
     let gap = sev - his_due;
     let room_gap = sev - due;
     // Consistency: the same offense, a different answer for a star and a
-    // backup.
+    // backup, as this room saw it (`job::this_job`: your rulings at an
+    // earlier job were that room's).
+    let here = |d: Date| super::job::this_job(w, d);
     let past: Vec<(bool, i32)> = match over {
         Over::Rule(kind, _) => w
             .folk
@@ -927,6 +932,7 @@ pub(crate) fn carry_out(
             .rulings
             .iter()
             .rev()
+            .filter(|r| here(r.date))
             .take(30)
             .filter(|r| r.kind == *kind && r.id != id)
             .map(|r| (r.star, r.response.severity() as i32))
@@ -937,6 +943,7 @@ pub(crate) fn carry_out(
             .arrests
             .iter()
             .rev()
+            .filter(|r| here(r.date))
             .take(30)
             .filter(|r| r.id != id && r.court == *court)
             .map(|r| (r.star, r.response.severity() as i32))

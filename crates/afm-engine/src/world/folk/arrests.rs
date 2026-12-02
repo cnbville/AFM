@@ -285,8 +285,11 @@ fn arrest_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::co
     } else {
         "It's the first time he's been in trouble with the police.".to_string()
     });
-    // The precedent: how you ruled on the last arrest.
-    if let Some(r) = w.folk.rules.arrests.iter().rev().find(|r| !r.court && r.id != c.id).cloned() {
+    // The precedent: how you ruled on the last arrest, in this room (one
+    // at an earlier job was that room's, `job::this_job`).
+    if let Some(r) =
+        w.folk.rules.arrests.iter().rev().find(|r| !r.court && r.id != c.id && super::job::this_job(w, r.date)).cloned()
+    {
         let who = super::person(w, r.id).map_or_else(|| "a player".into(), |j| player_link(w, j));
         s.narrate(format!("When {who} was arrested ({}), you had him {}.", r.charge, r.response.words(level)));
     }

@@ -38,6 +38,7 @@ pub mod future;
 pub mod gametalk;
 pub mod handoff;
 pub mod hiring;
+pub mod job;
 pub mod juniors;
 pub mod letters;
 pub mod life;
@@ -554,9 +555,11 @@ pub fn after_load(w: &mut World) {
     for x in &mut w.folk.network.contacts {
         x.shift(0);
     }
-    if w.seat.is_some() && w.folk.mine.team.is_none() {
+    if Team::seat(w).is_some() && w.folk.mine.team.is_none() {
         // A save from before this build: you're at your job already, so
         // the people start from where you are without the first weeks.
+        // (Out of work there is no team to start from: `Mine.team` is None
+        // then, and your names and the rest stay as they are.)
         w.folk.mine = Mine { team: Team::seat(w), since: Some(w.today.add(-60)), ..Default::default() };
         network::build(w);
     }
