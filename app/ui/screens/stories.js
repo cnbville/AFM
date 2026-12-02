@@ -173,7 +173,7 @@ screens.story = async (a) => {
   }
   const kicker = x.team ? `Career story · ${teamA(x.team)}` : "Career story";
   const sub = [`Head coach since ${esc(x.since)}`, x.years ? soPlural(x.years, "year") : "first year", x.teams.map((t) => teamA(t)).join(", ")].filter(Boolean).join(" · ");
-  return `<div class="pad">${pageHead({ kicker, title: `${esc(x.you)}${x.nick ? ` <span class="pnick">“${esc(x.nick)}”</span>` : ""}`, sub, goto: gotoFor("story", a, x) })}${tiles}${tabs("sostory", list, tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker, title: `${esc(x.you)}${x.nick ? ` <span class="pnick">“${esc(x.nick)}”</span>` : ""}`, sub, goto: gotoFor("story", a, x) })}${tiles}${pageTabs(tabs("sostory", list, tab))}<div class="tabbody">${body}</div></div>`;
 };
 GOTO.story = () => [["Office", "office"], ["Your profile", "you"], ["Fourth downs", "media", { tab: "Grades" }], ["History", "history"]];
 
@@ -196,7 +196,7 @@ screens.media = async (a) => {
     Nicknames: () => soNicknames(b),
   }[tab]();
   const sub = `${esc(x.date)} · what the papers, the shows and the public say${x.team ? ` about ${teamA(x.team)}` : ""}`;
-  return `<div class="pad">${pageHead({ kicker: x.team ? teamA(x.team) : "The world", title: "Media", sub, goto: gotoFor("media", a, x) })}${soAsks(x.asks)}${tabs("somedia", x.tabs, tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: x.team ? teamA(x.team) : "The world", title: "Media", sub, goto: gotoFor("media", a, x) })}${soAsks(x.asks)}${pageTabs(tabs("somedia", x.tabs, tab))}<div class="tabbody">${body}</div></div>`;
 };
 GOTO.media = () => [["News", "news"], ["Media mail", "inbox", { key: "Media" }], ["Career story", "story"], ["Traditions", "traditions"]];
 
@@ -363,7 +363,7 @@ screens.traditions = async (a) => {
     "Parades and rings": () => soParades(b),
   }[tab]();
   const tc = (x.team && x.team.colors) || [];
-  return `<div class="pad">${pageHead({ kicker: x.team ? teamA(x.team) : "The world", title: "Traditions", sub: "The trophies, the uniforms, the honors and the rituals around the games", goto: gotoFor("traditions", a, x) })}${tabs("sotrad", x.tabs, tab)}<div class="tabbody" style="${tc[0] ? `--tc1:${tc[0]};--tc2:${tc[1] || tc[0]}` : ""}">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: x.team ? teamA(x.team) : "The world", title: "Traditions", sub: "The trophies, the uniforms, the honors and the rituals around the games", goto: gotoFor("traditions", a, x) })}${pageTabs(tabs("sotrad", x.tabs, tab))}<div class="tabbody" style="${tc[0] ? `--tc1:${tc[0]};--tc2:${tc[1] || tc[0]}` : ""}">${body}</div></div>`;
 };
 GOTO.traditions = () => [["Team history", "team"], ["Schedule", "schedule"], ["Office", "office"], ["Media", "media"]];
 

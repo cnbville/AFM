@@ -226,7 +226,9 @@ screens.chapters = async (a) => {
   const C = keep("slchap", {});
   if (a.season) C.yr = a.season;
   const x = await api("storylines_chapters", C.yr ? { season: C.yr } : {});
-  const list = ["Chapters", "Results"];
+  // Its first tab is "Overview": under Your career's Season chapters tab,
+  // "Chapters" said it twice (sanity check seed 402, N3).
+  const list = ["Overview", "Results"];
   const tab = tabOf("slchtab", list, a);
   title(`The ${x.yr} season`, tab);
   const n = x.slots.length;
@@ -266,7 +268,7 @@ screens.chapters = async (a) => {
   const crest = x.team ? `<span class="sl-crest">${mark(x.team, 40)}</span>` : "";
   const years = x.years.length > 1 ? `<select class="sl-year" data-sl-year>${x.years.map((y) => `<option value="${y}" ${y === x.yr ? "selected" : ""}>${y}</option>`).join("")}</select>` : `<span class="st-pill">${x.yr}</span>`;
   return `<div class="pad sl">
-    <header class="sl-head">${crest}<div class="sl-head-copy"><span class="st-label">${esc(x.ctx)}</span><h1 class="sl-h1">The ${x.yr} season</h1></div>${tabs("slchtab", list, tab)}<div class="sl-head-act">${years}</div></header>${gotoFor("chapters")}
+    <header class="sl-head">${crest}<div class="sl-head-copy"><span class="st-label">${esc(x.ctx)}</span><h1 class="sl-h1">The ${x.yr} season</h1></div>${pageTabs(tabs("slchtab", list, tab))}<div class="sl-head-act">${years}</div></header>${gotoFor("chapters")}
     <section class="panel sl-strip">
       <div class="sl-line2 baseline"><span><b>${esc(x.rec)}</b> <span class="sub">${esc(x.recSub)}</span></span><span class="sub">each bar is a chapter: the story it came from, from its spark to its end</span></div>
       <div class="sl-slots" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${slots}</div>

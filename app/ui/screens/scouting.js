@@ -789,8 +789,7 @@ async function scRecruitList(tab, board) {
 // The old Recruit board's key opens its list on the Recruiting board.
 screens.recruitboard = (a) => {
   const list = keep("sc-rb", { list: "board" }).list;
-  if (!S.besideDrawing && S.route.screen === "recruitboard") S.route.screen = "recruit_board";
-  return screens.recruit_board({ ...(a || {}), tab: list === "board" ? "watch" : list });
+  return redirect("recruitboard", "recruit_board", { ...(a || {}), tab: list === "board" ? "watch" : list });
 };
 
 // The high school coach's side (scouting topic 16) is Colleges calling now:

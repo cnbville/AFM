@@ -25,7 +25,9 @@
  *                               other lanes add theirs: GOTO.myscreen = ...
  *   tabs(key, list, current)    A tab bar; tabOf(key, list, args) reads the
  *                               current one (kept in the route, so back
- *                               returns to it, L4).
+ *                               returns to it, L4). tabRow(items) draws any
+ *                               row; pageTabs(row) marks a page's own row,
+ *                               which a host lifts into its bar (N3).
  *   table(key, cols, rows, opts) The sortable table (S8): click a column to
  *                               sort, shift-click for a second sort, the
  *                               Columns menu, saved views, the filter
@@ -118,6 +120,16 @@ function gotoLine(items) {
 function gotoFor(screen, args, data) {
   try { return GOTO[screen] ? gotoLine(GOTO[screen](args || {}, data || {})) : ""; } catch (e) { return ""; }
 }
+// The Go to lines in a page a host draws, without the chips its row already
+// shows: a plain chip to one of the host's tabs goes, and a line left with
+// none goes (hosts.js, N3). Career story's line named Office and Your
+// profile under those very tabs. Reads gotoLine's own markup.
+function gotoWithout(html, keys) {
+  return html.replace(/<nav class="goto" aria-label="Go to">([\s\S]*?)<\/nav>/g, (line, inner) => {
+    const kept = inner.replace(/<a class="gochip" data-go="([^"]*)" data-args='\{\}'>[\s\S]*?<\/a>/g, (chip, go) => (keys.includes(go) ? "" : chip));
+    return kept.includes('class="gochip"') ? `<nav class="goto" aria-label="Go to">${kept}</nav>` : "";
+  });
+}
 function pageHead({ kicker = "", title: t = "", sub = "", actions = "", goto = "" }) {
   return `<header class="phead"><div class="phead-copy">${kicker ? `<div class="st-label">${kicker}</div>` : ""}<div class="h1">${t}</div>${sub ? `<p class="sub">${sub}</p>` : ""}</div>${actions ? `<div class="phead-act">${actions}</div>` : ""}</header>${goto}`;
 }
@@ -144,13 +156,28 @@ GOTO.game = () => [["Game pages", "games"], ["Schedule", "schedule"], ["Standing
 const GOTO_AFTER = ["roster", "depth", "training", "recruiting", "contracts", "schedule", "games", "staff", "game"];
 
 // ---------- tabs (L4) ----------
-function tabs(key, list, cur) {
-  return `<div class="tabsline" role="tablist">${list.map((t) => {
-    const name = typeof t === "string" ? t : t.name;
-    const badge = typeof t === "string" || !t.badge ? "" : ` <small>${esc(t.badge)}</small>`;
-    return `<button role="tab" data-act="tab" data-key="${esc(key)}" data-t="${esc(name)}" aria-selected="${name === cur}">${esc(name)}${badge}</button>`;
+// One row of tabs. Every tab row is drawn here, the hosts' too (hosts.js),
+// so the look lives in one place. items: {name, on, data, badge}, where
+// data holds the button's data-* attributes ({act: "tab", key: "ytab"}).
+function tabRow(items, cls = "") {
+  return `<div class="tabsline${cls ? " " + cls : ""}" role="tablist">${items.map((t) => {
+    const data = Object.entries(t.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
+    return `<button role="tab"${data} aria-selected="${!!t.on}">${esc(t.name)}${t.badge ? ` <small>${esc(t.badge)}</small>` : ""}</button>`;
   }).join("")}</div>`;
 }
+function tabs(key, list, cur) {
+  return tabRow(list.map((t) => {
+    const name = typeof t === "string" ? t : t.name;
+    return { name, on: name === cur, badge: typeof t === "string" ? "" : t.badge, data: { act: "tab", key, t: name } };
+  }));
+}
+// A page's own tab row: pageTabs(tabs(key, list, cur)). Drawn on its own,
+// the page shows the row where it stands; drawn by a host as one of its
+// tabs, the host lifts the row into its bar as the second row under its
+// own (hosts.js, hostTabs), so a page shows one row of tabs, not two
+// (sanity check seed 402, N3).
+const PAGE_TABS = ["<!--page-tabs-->", "<!--/page-tabs-->"];
+const pageTabs = (row) => (row ? PAGE_TABS[0] + row + PAGE_TABS[1] : "");
 function tabOf(key, list, args) {
   const k = keep(key, { t: list[0] });
   if (args && args.tab && list.includes(args.tab)) k.t = args.tab;
@@ -2115,6 +2142,10 @@ screens.coach = async (a) => {
 GOTO.coach = (a, c) => [c.job && c.job.team ? ["His team", "team", c.job.team] : null, c.job && c.job.team ? ["His staff", "staff", c.job.team] : null, S.status && S.status.mine && screens.people_staff ? ["Hiring", "people_staff", { tab: "Hiring" }] : null, ["Coaching carousel", "history", { tab: "Coaching carousel" }]];
 
 const STYLE = [["risk", "Risk", "Conservative", "Aggressive"], ["freedom", "Structure or freedom", "Do your job", "Freelance"], ["physical", "Physical", "Protective", "Physical"], ["ball_hunting", "Ball hunting", "Sound", "Ball hunting"], ["mould", "Mould or adapt", "Adapt to him", "Mould him"]];
+// Your profile's own tabs, the second row under "Profile" on Your career
+// (hosts.js): its first is the overview, so the row never says "Profile"
+// under "Profile" (sanity check seed 402, N3).
+const YOU_TABS = ["Overview", "Contract", "Coaching tree", "Job market", "Jobs", "Big moments"];
 screens.you = async (a) => {
   const y = await api("career_page");
   if (!y) return `<div class="pad">${pageHead({ title: "No career yet" })}</div>`;
@@ -2122,9 +2153,9 @@ screens.you = async (a) => {
   const row = (t, v) => `<div class="attr"><span>${esc(t)}</span><span class="rg"><span class="t"><i style="left:0;width:${(v / 20) * 100}%;background:${rateColor(v * 5)}"></i></span><b>${v.toFixed(1)}</b></span></div>`;
   const x = y.extra;
   const p = y.profile || {};
-  const tab = tabOf("ytab", ["Profile", "Contract", "Coaching tree", "Job market", "Jobs", "Big moments"], a);
+  const tab = tabOf("ytab", YOU_TABS, a);
   let body = "";
-  if (tab === "Profile") {
+  if (tab === "Overview") {
     const from = [p.hometown, y.home_state].filter(Boolean).join(", ");
     const school = [p.alma_mater, p.college_years].filter(Boolean).join(", ") + (p.degree ? ` (${p.degree})` : "");
     const yr = Number(String(S.status && S.status.today).slice(-4));
@@ -2147,7 +2178,7 @@ screens.you = async (a) => {
   } else {
     body = y.history && y.history.length ? table("yjobs", [{ k: "where", t: "Where", l: true }, { k: "role", t: "Role", l: true }, { k: "from", t: "From" }, { k: "to", t: "To" }, { k: "record", t: "Record", l: true }], y.history, { tools: false }) : '<div class="empty">This is your first job.</div>';
   }
-  return `<div class="pad">${pageHead({ kicker: esc(y.title || `Head coach since ${y.started}`), title: esc(y.name), sub: esc(y.record) })}${gotoLine([["Your staff", "staff"], ["Your boss's letters", "inbox", { key: "Your job" }], ["Coaching carousel", "history", { tab: "Coaching carousel" }]])}${tabs("ytab", ["Profile", "Contract", "Coaching tree", "Job market", "Jobs", "Big moments"], tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: esc(y.title || `Head coach since ${y.started}`), title: esc(y.name), sub: esc(y.record) })}${gotoLine([["Your staff", "staff"], ["Your boss's letters", "inbox", { key: "Your job" }], ["Coaching carousel", "history", { tab: "Coaching carousel" }]])}${pageTabs(tabs("ytab", YOU_TABS, tab))}<div class="tabbody">${body}</div></div>`;
 };
 
 // ---------- the team page (the shared template, Cain 2026-11-14) ----------
@@ -2416,11 +2447,14 @@ function bracketHtml(b) {
     return `<div class="bk-game">${side(g.away, s ? s[1] : null, s && s[1] > s[0])}${side(g.home, s ? s[0] : null, s && s[0] > s[1])}${g.name || g.date ? `<small class="muted">${esc(g.name || "")}${g.name && g.date ? " · " : ""}${esc(g.date || "")}${g.page != null ? ` · <a class="link" data-go="game" data-index="${g.page}">game page</a>` : ""}</small>` : ""}</div>`;
   }).join("") || '<div class="bk-game empty">Not played yet</div>'}</div>`).join("")}</div>`;
 }
+// Standings' own tabs, the second row under the Standings tab (hosts.js):
+// the regular season's tables, then the playoffs (N3).
+const STAND_TABS = ["Regular season", "Playoffs"];
 screens.standings = async (a) => {
-  const tab = tabOf("stab", ["Standings", "Playoffs"], a);
+  const tab = tabOf("stab", STAND_TABS, a);
   title("Standings");
   let body = "";
-  if (tab === "Standings") {
+  if (tab === "Regular season") {
     const x = await api("standings", a.conference ? { conference: a.conference } : {});
     const groups = x.groups.map((g) => `<div class="panel"><h2>${compIn(g.name)}${esc(g.name)}</h2>${table("st:" + g.name, [
       { k: "team", t: "Team", l: true, f: (t) => teamChip(t.team, 20) + (t.champ ? ' <small class="muted">champions</small>' : ""), v: (t) => t.team.name },
@@ -2435,7 +2469,7 @@ screens.standings = async (a) => {
     const divs = b.level === "college" ? `<select class="ssel" data-act="bdiv">${["FBS", "FCS", "D2", "D3", "NAIA", "JUCO"].map((d) => `<option ${b.division === d ? "selected" : ""}>${d}</option>`).join("")}</select>` : "";
     body = `<div class="tbar">${divs}<b>${esc(b.title || "")}</b></div>${bracketHtml(b)}`;
   }
-  return `<div class="pad">${pageHead({ title: "Standings" })}${gotoLine([["Schedule", "schedule"], ["Leaderboards", "leaders"], ["History", "history"]])}${tabs("stab", ["Standings", "Playoffs"], tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ title: "Standings" })}${gotoLine([["Schedule", "schedule"], ["Leaderboards", "leaders"], ["History", "history"]])}${pageTabs(tabs("stab", STAND_TABS, tab))}<div class="tabbody">${body}</div></div>`;
 };
 
 // ---------- my players (S5) ----------
@@ -2563,7 +2597,7 @@ screens.history = async (a) => {
   } else {
     body = `<div class="tbar">${yearSel(b.year)}</div>${table("hdraft", [{ k: "round", t: "Rd" }, { k: "pick", t: "Pick" }, { k: "team", t: "Team", l: true, f: (r) => teamChip(r.team, 18), v: (r) => r.team.name }, { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) }, { k: "pos", t: "Pos", l: true }, { k: "college", t: "College", l: true, f: (r) => (r.college ? teamA(r.college) : ""), v: (r) => (r.college ? r.college.name : "") }], b.rows, { tools: false, sort: null, empty: "No draft that year yet." })}`;
   }
-  return `<div class="pad">${pageHead({ kicker: "The world's memory", title: "History" })}${tabs("htab", HIST.map((h) => h[0]), tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: "The world's memory", title: "History" })}${pageTabs(tabs("htab", HIST.map((h) => h[0]), tab))}<div class="tabbody">${body}</div></div>`;
 };
 
 // ---------- settings ----------
