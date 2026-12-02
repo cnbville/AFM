@@ -575,10 +575,7 @@ fn clock_json(kick: Option<u32>, level: CalLevel) -> Value {
         CalLevel::HighSchool => (22, 8),
         _ => (20, 12),
     };
-    let t = |m: u32| {
-        let h = (m / 60) % 24;
-        format!("{}:{:02}", if h.is_multiple_of(12) { 12 } else { h % 12 }, m % 60)
-    };
+    let t = |m: u32| afm_engine::calendar::clock(m as u16);
     json!({ "in": t(k.saturating_sub(inn)), "out": t(k.saturating_sub(out)), "kick": t(k), "minutes": inn - out })
 }
 

@@ -33,10 +33,7 @@ Object.assign(CRUMBS, {
   const plain = screens.recruiting;
   screens.recruiting = async (a) => {
     const me = S.status && S.status.mine;
-    if (me && me.ref.kind === "college") {
-      S.route = { screen: "recruit_board", args: a || {} };
-      return screens.recruit_board(a || {});
-    }
+    if (me && me.ref.kind === "college") return redirect("recruiting", "recruit_board", a || {});
     return plain(a);
   };
 }

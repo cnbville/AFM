@@ -19,8 +19,6 @@ use super::{kick_text, ordinal, wlt};
 use crate::Reply;
 use crate::views::{self, TeamRef};
 
-const MONTHS: [&str; 12] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-
 /// One bar on the ribbon.
 struct Phase {
     lane: u8,
@@ -42,12 +40,8 @@ impl Phase {
 
 /// Dates in a few words: "Sat 4 Sep", or "Sat 4 Sep to Sat 27 Nov".
 fn span_text(a: Date, b: Date) -> String {
-    let one = |d: Date| format!("{} {} {}", d.weekday().short(), d.day(), month_word(d.month()));
+    let one = afm_engine::calendar::day_text;
     if a == b { one(a) } else { format!("{} to {}", one(a), one(b)) }
-}
-
-fn month_word(m: u32) -> &'static str {
-    ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m as usize - 1]
 }
 
 fn hours(min: u32) -> String {
@@ -526,7 +520,7 @@ pub(super) fn year(w: &World) -> Reply {
     let mut m = Date::ymd(start.year(), start.month(), 1);
     while m <= end {
         if m >= start {
-            months.push(json!({ "n": MONTHS[m.month() as usize - 1], "x": x(m) }));
+            months.push(json!({ "n": afm_engine::calendar::month_short(m.month()).to_uppercase(), "x": x(m) }));
         }
         m = if m.month() == 12 { Date::ymd(m.year() + 1, 1, 1) } else { Date::ymd(m.year(), m.month() + 1, 1) };
     }
@@ -753,7 +747,7 @@ pub(super) fn year(w: &World) -> Reply {
     let ahead: Vec<Value> = ahead
         .into_iter()
         .take(5)
-        .map(|(d, t, s)| json!({ "d": d.day(), "m": MONTHS[d.month() as usize - 1], "t": t, "s": s, "in": today.days_to(d) }))
+        .map(|(d, t, s)| json!({ "d": d.day(), "m": afm_engine::calendar::month_short(d.month()).to_uppercase(), "t": t, "s": s, "in": today.days_to(d) }))
         .collect();
 
     Ok(json!({

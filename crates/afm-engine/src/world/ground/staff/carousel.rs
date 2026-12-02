@@ -13,6 +13,7 @@
 
 use super::{Courted, Left, Promise, Waver, beats, count, last, memo, men};
 use crate::calendar::Date;
+use crate::calendar::short_text;
 use crate::rng::clamp;
 use crate::world::coach::{Employer, Role};
 use crate::world::folk::coach_key;
@@ -139,7 +140,7 @@ pub(crate) fn courting(w: &mut World, c: usize, e: Employer, r: Role, prestige: 
     let mut body = vec![format!(
         "{there} wants {name} as {}: {why}. He's told them he'll answer by {}.",
         r.name(),
-        crate::world::ground::week::beat::short(until)
+        short_text(until)
     )];
     if let Some(es) = w.dates.early_signing
         && es > d

@@ -10,6 +10,7 @@
 //! Only your own and your staff's reads show: ranges, words and counts.
 
 use afm_engine::attributes::{ATTRIBUTE_COUNT, Attr};
+use afm_engine::calendar::date_text;
 use afm_engine::positions::Position;
 use afm_engine::world::scouting::film::{self as fm, session, tape, there, time};
 use afm_engine::world::scouting::{self as sc, readers, yours};
@@ -199,7 +200,7 @@ fn name_of(w: &World, id: u32) -> String {
 }
 
 fn dt(d: afm_engine::calendar::Date) -> String {
-    d.pretty()
+    date_text(d)
 }
 
 /// Your eye today in a word, and as a share (SK59).
@@ -962,7 +963,7 @@ fn signing_view(w: &World) -> Value {
             // The papers come in through the day, ceremonies first.
             let minute = 7 * 60 + 30 + (k as u32 * 37) % (10 * 60);
             json!({ "id": id, "name": name, "school": w.program_name(prog), "ours": ours, "flip": flip, "line": line,
-                "time": format!("{}:{:02} {}", if minute / 60 > 12 { minute / 60 - 12 } else { minute / 60 }, minute % 60, if minute / 60 >= 12 { "pm" } else { "am" }) })
+                "time": afm_engine::calendar::clock(minute as u16) })
         })
         .collect();
     json!({ "today": there::signing_today(w), "rows": rows, "seat_hs": sc::hs::school(w).is_some() })

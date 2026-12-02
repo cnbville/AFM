@@ -342,11 +342,7 @@ GOTO.year = () => [["Schedule", "schedule"], ["Calendar", "calendar"], ["Trainin
 
 // The year is Training's "The year" tab (SC1), drawn under Training's own
 // head; its old key opens it there.
-screens.year = (a) => {
-  const args = { ...(a || {}), tab: "The year" };
-  if (!S.besideDrawing && S.route.screen === "year") { S.route.screen = "training"; S.route.args = args; }
-  return screens.training(args);
-};
+screens.year = (a) => redirect("year", "training", { ...(a || {}), tab: "The year" });
 // The year board on its own (the ribbon, the week and the phase card), for
 // the top of Training's "The year" tab.
 async function yrBoard(a = {}) {

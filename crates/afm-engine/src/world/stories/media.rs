@@ -773,7 +773,7 @@ fn offer_doc(w: &mut World, year: i32) {
     let who = if matches!(me, TeamKey::Nfl(_)) { "NFL Films" } else { "The streaming service" };
     let boss = if matches!(me, TeamKey::Nfl(_)) { "the owner" } else { "the athletic director" };
     let text = format!(
-        "{who} wants {name} for {show} this summer: cameras in meetings, the locker room and your office from camp on. The answer is due by May 31; with none, {boss} decides."
+        "{who} wants {name} for {show} this summer: cameras in meetings, the locker room and your office from camp on. The answer is due by 31 May; with none, {boss} decides."
     );
     let e = news(w, me.level(), Loudness::Big, Some(me), text).decision().rule(super::ASK_RULE);
     post(w, e);

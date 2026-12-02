@@ -58,11 +58,8 @@ pub fn mine(w: &World) -> Option<TeamRef> {
     })
 }
 
-pub fn date_text(d: Date) -> String {
-    let (y, m, day) = d.parts();
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    format!("{} {} {} {}", d.weekday().short(), day, M[(m - 1) as usize], y)
-}
+/// "Sat 5 Sep 2026": the engine's one date helper (`calendar::text`).
+pub use afm_engine::calendar::date_text;
 
 pub fn team_name(w: &World, t: TeamRef) -> String {
     match t {
@@ -861,15 +858,8 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
     let local_now = w.local_now();
     let section = Zone::section_of(local_now.minute);
     let first_stop = live.is_none() && local_now.minute == 5 * 60;
-    // A stop's name: "1 PM" at a section's first minute, else "7:30 PM".
-    let name = |m: Moment| {
-        let l = w.local(m);
-        if zone::SECTION_HOURS.iter().any(|&h| h * 60 == l.minute) {
-            zone::short_clock(l.minute)
-        } else {
-            zone::clock(l.minute)
-        }
-    };
+    // A stop's name on your clock: "1 PM", "7:30 PM".
+    let name = |m: Moment| zone::clock(w.local(m).minute);
     // A college seat's portal lines (and the signing rankings) have their
     // own messages in the inbox: the card lists the message, not each line.
     let college = matches!(mine(w), Some(TeamRef::College(_)));
@@ -2017,7 +2007,7 @@ pub fn schedule(w: &World, t: TeamRef) -> Value {
                     });
                     json!({
                         "date": date_text(g.date),
-                        "kick": format!("{}:{:02}", g.kickoff.0, g.kickoff.1),
+                        "kick": w.clock_of(afm_engine::calendar::Moment::at(g.date, g.kickoff.0, g.kickoff.1)),
                         "opp": team_brief(w, TeamRef::College(opp)),
                         "at": if g.neutral { "vs (n)" } else if home { "vs" } else { "at" },
                         "name": g.name,
@@ -2086,7 +2076,7 @@ pub fn schedule(w: &World, t: TeamRef) -> Value {
                     let [a, b] = k.stats.score;
                     let (me, them) = if home { (a, b) } else { (b, a) };
                     let res = format!("{} {me}-{them}", if me > them { "W" } else if me < them { "L" } else { "T" });
-                    (k.date, json!({ "date": date_text(k.date), "kick": "19:00", "opp": team_brief(w, TeamRef::HighSchool(opp)), "at": if home { "vs" } else { "at" }, "result": res }))
+                    (k.date, json!({ "date": date_text(k.date), "kick": afm_engine::calendar::clock(19 * 60), "opp": team_brief(w, TeamRef::HighSchool(opp)), "at": if home { "vs" } else { "at" }, "result": res }))
                 })
                 .collect();
             for g in w.hs_fixtures(i).into_iter().filter(|g| g.date >= w.today) {
@@ -2095,7 +2085,7 @@ pub fn schedule(w: &World, t: TeamRef) -> Value {
                 }
                 let home = g.home == i;
                 let opp = if home { g.away } else { g.home };
-                rows.push((g.date, json!({ "date": date_text(g.date), "kick": "19:00", "opp": team_brief(w, TeamRef::HighSchool(opp)), "at": if home { "vs" } else { "at" }, "result": null })));
+                rows.push((g.date, json!({ "date": date_text(g.date), "kick": afm_engine::calendar::clock(19 * 60), "opp": team_brief(w, TeamRef::HighSchool(opp)), "at": if home { "vs" } else { "at" }, "result": null })));
             }
             rows.sort_by_key(|r| r.0);
             rows.into_iter().map(|r| r.1).collect()
@@ -2785,24 +2775,7 @@ pub(crate) fn hs_nil_json(w: &World, p: &Person) -> Option<Value> {
 
 /// A date of birth as the player page writes it: "14 March 2009".
 pub(crate) fn born_text(d: Date) -> Option<String> {
-    const MONTHS: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
-    (d != afm_engine::calendar::born::UNKNOWN).then(|| {
-        let (y, m, day) = d.parts();
-        format!("{day} {} {y}", MONTHS[m as usize - 1])
-    })
+    (d != afm_engine::calendar::born::UNKNOWN).then(|| afm_engine::calendar::date_words_year(d))
 }
 
 pub(crate) fn team_of(w: &World, p: &Person) -> Option<TeamRef> {

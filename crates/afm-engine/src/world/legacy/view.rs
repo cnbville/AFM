@@ -4,6 +4,7 @@
 
 use super::Yr;
 use crate::calendar::Level;
+use crate::calendar::date_text;
 use crate::world::World;
 use crate::world::coach::{Employer, Group};
 use crate::world::news::count;
@@ -71,7 +72,7 @@ pub fn five_title(level: Level) -> &'static str {
 }
 
 /// The page's context line: "Iowa State · 14 seasons coaching, 4 as head
-/// coach · Sun Dec 5, 2027".
+/// coach · Sun 5 Dec 2027".
 pub fn context(w: &World) -> String {
     let Some((me, team)) = super::you(w) else { return String::new() };
     let c = &w.coaches[me];
@@ -91,7 +92,7 @@ pub fn context(w: &World) -> String {
     let as_head = if head > 0 { format!(", {head} as head coach") } else { String::new() };
     let career =
         if all == 0 { "first season coaching".to_string() } else { format!("{} coaching{as_head}", seasons(all)) };
-    format!("{} · {career} · {}", super::tname(w, team), w.today.pretty())
+    format!("{} · {career} · {}", super::tname(w, team), date_text(w.today))
 }
 
 fn money(x: f64) -> String {
@@ -309,7 +310,13 @@ fn l3(w: &World, t: usize) -> Chase {
     };
     let next = classes.iter().find(|c| c.regrade.is_none()).map_or_else(
         || "Each class is re-graded three years on, from starts, Pro Bowls and second contracts".into(),
-        |c| format!("The {} class is re-graded on Sep 1, {}, from starts, Pro Bowls and contracts", c.year, c.year + 3),
+        |c| {
+            format!(
+                "The {} class is re-graded on 1 September {}, from starts, Pro Bowls and contracts",
+                c.year,
+                c.year + 3
+            )
+        },
     );
     Chase {
         code: "L3",
@@ -378,7 +385,7 @@ fn l4(w: &World, t: usize) -> Chase {
             2 => "You argued your case.",
             _ => "You refused.",
         };
-        format!("{}: {owner} wanted {what}. {said}", a.date.pretty())
+        format!("{}: {owner} wanted {what}. {said}", date_text(a.date))
     });
     let risk = if trust < 0.45 {
         "Another losing December and he steps in"
@@ -876,15 +883,7 @@ fn l9(w: &World, p: usize) -> Chase {
 
 fn l10(w: &World, p: usize) -> Chase {
     let r = super::college::resume(w, p);
-    let pts: Vec<(String, f64)> = r
-        .ranks
-        .iter()
-        .map(|(d, k)| {
-            let (_, m, day) = d.parts();
-            const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-            (format!("{} {day}", M[(m as usize).saturating_sub(1) % 12]), *k as f64)
-        })
-        .collect();
+    let pts: Vec<(String, f64)> = r.ranks.iter().map(|(d, k)| (crate::calendar::short_text(*d), *k as f64)).collect();
     let last = r.ranks.last().map(|x| x.1);
     let best = r.ranks.iter().map(|x| x.1).min();
     let marks: Vec<(usize, String)> = match best {
@@ -980,8 +979,10 @@ fn l11(w: &World, h: usize) -> Chase {
     };
     let next = match &hs.bond {
         Some(b) => match b.stage {
-            0 | 1 => format!("{}: the board decides on July 15", b.what),
-            2 => format!("{}: on the ballot, {}", b.what, b.vote.map_or_else(|| "in November".into(), |d| d.pretty())),
+            0 | 1 => format!("{}: the board decides on 15 July", b.what),
+            2 => {
+                format!("{}: on the ballot, {}", b.what, b.vote.map_or_else(|| "in November".into(), date_text))
+            }
             3 => format!("{}: passed; it opens in {}", b.what, b.opens),
             4 => format!("{} opened in {}", b.what, b.opens),
             5 => format!("{}: the vote failed; a second try costs more", b.what),

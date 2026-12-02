@@ -10,6 +10,7 @@
 use super::{LEAVE, State, put_doc, put_state, state};
 use crate::attributes::Attr;
 use crate::calendar::Date;
+use crate::calendar::date_text;
 use crate::world::World;
 use crate::world::folk::scene::{Scene, Who as SWho};
 use crate::world::folk::voice::Facts;
@@ -118,7 +119,7 @@ pub(super) fn open(w: &mut World, prog: usize, s: &mut Scene) {
     }
     let table: Vec<(Option<u32>, Vec<String>)> = rows
         .iter()
-        .map(|(p, day, why)| (None, vec![w.program_name(*p).to_string(), day.pretty(), why.clone()]))
+        .map(|(p, day, why)| (None, vec![w.program_name(*p).to_string(), date_text(*day), why.clone()]))
         .collect();
     put_doc(
         s,

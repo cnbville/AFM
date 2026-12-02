@@ -116,7 +116,7 @@ screens.squads = async () => {
     <p class="sub">${yours ? `Your staff's lists stand until you move someone${x.moves ? `: you have moved ${x.moves} player${x.moves === 1 ? "" : "s"}${x.set_on ? ", last on " + esc(x.set_on) : ""}` : ""}. A player you keep off varsity who would start there gets a JV starter's reps instead of a varsity starter's.` : esc(x.staff_does)} ${esc(x.rules)}</p>
     ${gotoFor("squads")}
     ${sugg}
-    <div class="tabsline">${x.teams.map((t) => `<button data-fs="tab" data-t="${t.key}" aria-selected="${t.key === cur.key}">${esc(t.name)} <small class="sub">${t.count}${t.record ? " · " + t.record : ""}</small></button>`).join("")}</div>
+    ${pageTabs(tabRow(x.teams.map((t) => ({ name: t.name, on: t.key === cur.key, badge: `${t.count}${t.record ? " · " + t.record : ""}`, data: { fs: "tab", t: t.key } }))))}
     ${yours && x.moves ? '<div><button class="st-btn small glass" data-fs="reset">Give every squad back to the staff\'s lists</button></div>' : ""}
     ${table("squad-" + cur.key, cols, cur.players, { groupBy: (r) => r.pos, empty: cur.key === "varsity" ? "Nobody on this team." : "Nobody on this team now: under 22 players can't dress, so they play a team up." })}
     ${cur.key !== "varsity" ? `<div class="panel"><h2>${esc(cur.name)} games <small>Thursdays${cur.record ? " · " + cur.record : ""}</small></h2>${games ? `<div class="tbl"><table><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th>Score</th><th class="l">Best lines</th></tr></thead><tbody>${games}</tbody></table></div>` : '<div class="empty">The schedule follows the varsity\'s: each week\'s game is the Thursday before Friday night.</div>'}</div>` : ""}

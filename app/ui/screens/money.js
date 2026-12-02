@@ -378,7 +378,7 @@ screens.leagues = async (a) => {
       : `<section class="panel"><h2>The ${x.year} CFL draft <small>Canadians from U Sports and American colleges, eight rounds</small></h2>${x.draft.length ? table("lgdraft", cols, x.draft, { tools: false }) : '<div class="empty">No draft held that year in this world.</div>'}</section>`;
   }
   const lgTabs = ["Season", "Champions", "Teams", "Rules", ...(x.league.k === 0 ? ["Draft"] : [])];
-  return `<div class="pad lg">${pageHead({ kicker: "Other leagues", title: esc(x.league.name), sub: "Full leagues on the engine under their own rule books: their players, coaches and champions live in the same world as yours.", actions: years, goto: gotoFor("leagues", a, x) })}${chips}${tabs("lgtab", lgTabs, tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad lg">${pageHead({ kicker: "Other leagues", title: esc(x.league.name), sub: "Full leagues on the engine under their own rule books: their players, coaches and champions live in the same world as yours.", actions: years, goto: gotoFor("leagues", a, x) })}${chips}${pageTabs(tabs("lgtab", lgTabs, tab))}<div class="tabbody">${body}</div></div>`;
 };
 
 screens.league_team = async (a) => {

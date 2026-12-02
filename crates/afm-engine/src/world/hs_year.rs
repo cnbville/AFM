@@ -1629,7 +1629,7 @@ fn hs_head(
     }
     head.insert("teams".into(), serde_json::json!(teams));
     head.insert("neutral".into(), final_game.into());
-    head.insert("kickoff".into(), "19:00 local".into());
+    head.insert("kickoff".into(), format!("{} local", crate::calendar::clock(19 * 60)).into());
     head
 }
 

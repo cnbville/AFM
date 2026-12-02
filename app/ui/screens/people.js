@@ -83,7 +83,7 @@ screens.people = async (a) => {
   const sub = `${esc(x.date)} · the room is <b>${esc(x.mood.words.toLowerCase())}</b> · ${rich(x.boss.link)}: ${esc(x.boss.words.toLowerCase())}`;
   const actions = `<div class="pp-week" title="Hours for people this week, beyond film and the game plan. They refill on Monday."><span class="st-label">Your week</span><b>${ppHours(hrs.left)}</b><small>of ${ppHours(hrs.week)} left</small><span class="pp-bar"><i style="width:${pct}%"></i></span></div>
     <button class="st-btn small glass" data-act="ppteamtalk" title="Talk to the whole team (half an hour, once a week)">${icon("talk")} Team talk</button>`;
-  return `<div class="pad">${pageHead({ kicker: rich(x.team.link), title: "People", sub, actions, goto: gotoFor("people", a, x) })}${tabs("pptab", tabList, tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: rich(x.team.link), title: "People", sub, actions, goto: gotoFor("people", a, x) })}${pageTabs(tabs("pptab", tabList, tab))}<div class="tabbody">${body}</div></div>`;
 };
 GOTO.people = () => [["Your staff", "people_staff"], ["Squad", "roster"], ["Inbox", "inbox", { key: "Your people" }], ["Calendar", "calendar"], ["Your profile", "you"]];
 

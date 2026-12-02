@@ -20,6 +20,7 @@ pub use super::talk_points::Topic;
 use super::talk_points::{self as tp, Answer, Rest, Stance};
 use super::voice::{Facts, Speaker};
 use super::{Team, player_link};
+use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
 use crate::world::people::Why;
@@ -575,7 +576,7 @@ pub fn check_promises(w: &mut World, d: Date) {
                         "{} missed the condition on the promise of {} you made on {}: you're released.",
                         p.who,
                         p.words(),
-                        p.made.pretty()
+                        date_text(p.made)
                     );
                     super::note(w, "talk", "Your promises".into(), text, None);
                     continue;
@@ -590,7 +591,7 @@ pub fn check_promises(w: &mut World, d: Date) {
         };
         w.folk.promises[k].kept = Some(kept);
         w.folk.promises[k].missed = if kept { 0.0 } else { scale };
-        let text = format!("{} the promise of {} you made to {} on {}.", text, p.words(), p.who, p.made.pretty());
+        let text = format!("{} the promise of {} you made to {} on {}.", text, p.words(), p.who, date_text(p.made));
         let cost = if kept { 1.0 } else { scale * public };
         let p = w.folk.promises[k].clone();
         if matches!(p.kind, PromiseKind::Draft(_)) {
@@ -2840,7 +2841,7 @@ pub fn break_now(w: &mut World, k: usize) -> Option<String> {
     w.folk.promises[k].missed = scale;
     let p = w.folk.promises[k].clone();
     settle_promise(w, &p, false, scale * public);
-    let text = format!("You went back on the promise of {} you made to {} on {}.", p.words(), p.who, p.made.pretty());
+    let text = format!("You went back on the promise of {} you made to {} on {}.", p.words(), p.who, date_text(p.made));
     super::note(w, "talk", "Your promises".into(), text.clone(), None);
     let today = w.today;
     super::post_mine(w, today, Loudness::Small, false, "people: promise", &text);
@@ -4023,7 +4024,7 @@ fn own_deadline(w: &mut World, s: &mut Scene, i: usize, k: usize) {
         line
     };
     s.them(&name, line, None);
-    s.outcome.push(format!("{name} set his own deadline: {}.", by.pretty()));
+    s.outcome.push(format!("{name} set his own deadline: {}.", date_text(by)));
 }
 
 /// He comes to you about a promise that slipped (section 6): a one-on-one
@@ -4295,7 +4296,7 @@ fn team_talk_open(w: &mut World, s: &mut Scene) {
     let wk = claims::team_rooms::week(w, team);
     let mood = team_mood(w, team);
     s.who.push(Who::Group("The team".into()));
-    let day = WEEKDAY_NAMES[w.today.weekday().index() as usize];
+    let day = w.today.weekday().name();
     match &wk.last {
         Some(g) => s.narrate(format!("{day}, {} {}", game_words(w, g), room_after(g))),
         None => {
@@ -4352,8 +4353,6 @@ fn team_talk_open(w: &mut World, s: &mut Scene) {
     s.narrate(format!("The room's mood: {}.", mood_words(mood)));
     add_team_picks(s, &wk);
 }
-
-const WEEKDAY_NAMES: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /// A game's opponent, linked when the point names his team.
 fn opp_link(w: &World, p: &Point) -> String {

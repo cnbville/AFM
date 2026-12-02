@@ -5,6 +5,7 @@
 //! Future years run the world on past the save's start (2026), the way the
 //! game will, and the report covers history and future together.
 
+use afm_engine::calendar::date_text;
 use std::collections::BTreeMap;
 use std::time::Instant;
 
@@ -2300,7 +2301,7 @@ fn nfl_league(w: &World, years: u32) {
     }
     println!("\n### Trades (last 15)");
     for t in w.market.picks.trades.iter().rev().take(15) {
-        println!("- {}: {}", t.date.pretty(), t.text);
+        println!("- {}: {}", date_text(t.date), t.text);
     }
     println!("\n### NFL awards (last ten seasons)");
     for a in w
@@ -2535,7 +2536,7 @@ fn following(w: &World) {
     let huge = commits.iter().filter(|e| e.loud == Loudness::Huge).count();
     println!("Big and huge commitment news kept: {} ({huge} huge). Last five:", commits.len());
     for e in commits.iter().rev().take(5) {
-        println!("  {}: {}", e.when.world_date().pretty(), e.text);
+        println!("  {}: {}", date_text(e.when.world_date()), e.text);
     }
     let mut lifted: Vec<_> = w.programs.iter().filter(|p| p.brand_lift > 0.0).collect();
     lifted.sort_by(|a, b| b.brand_lift.total_cmp(&a.brand_lift));

@@ -19,6 +19,8 @@
 //! - `ground_claim` {id, about, topic: job|depth|scheme}: your claim about a
 //!   rival to a kid's family; it settles on the facts.
 
+use afm_engine::calendar::date_text;
+use afm_engine::calendar::short_text;
 use afm_engine::world::ground::areas;
 use afm_engine::world::ground::people::{self, Who};
 use afm_engine::world::ground::race::{self, Rival, Topic};
@@ -26,7 +28,6 @@ use afm_engine::world::ground::standing::{self, Level};
 use afm_engine::world::{World, geo};
 use serde_json::{Value, json};
 
-use crate::lane_ground::{long_date, short_date};
 use crate::views::{TeamRef, team_colors};
 use crate::{Game, Reply};
 
@@ -35,7 +36,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     Some(match cmd {
         "ground_rivals" => {
             game.w().map(|w| {
-                json!({ "today": long_date(w.today), "rivals": race::rivals(w).iter().map(|r| rival_json(w, r)).collect::<Vec<_>>() })
+                json!({ "today": date_text(w.today), "rivals": race::rivals(w).iter().map(|r| rival_json(w, r)).collect::<Vec<_>>() })
             })
         }
         "ground_rival" => game.w().and_then(|w| {
@@ -123,14 +124,14 @@ fn name_of(w: &World, id: u32) -> String {
 fn race_json(w: &World) -> Value {
     let r = &w.ground.race;
     json!({
-        "today": long_date(w.today),
+        "today": date_text(w.today),
         "wavers": r.wavers.iter().rev().map(|x| json!({
             "id": x.id,
             "name": name_of(w, x.id),
             "rival": x.rival,
             "rival_school": w.programs.get(x.rival as usize).map(|p| p.real_name.clone()),
             "date": x.date.to_string(),
-            "date_words": short_date(x.date),
+            "date_words": short_text(x.date),
             "signs": x.signs,
             "fought": x.fought.is_some(),
             "line": x.line,
@@ -146,7 +147,7 @@ fn race_json(w: &World) -> Value {
             "words": c.words,
             "said": c.said.to_string(),
             "settles": c.settles.to_string(),
-            "settles_words": short_date(c.settles),
+            "settles_words": short_text(c.settles),
             "held": c.held,
         })).collect::<Vec<_>>(),
     })
@@ -186,8 +187,8 @@ fn claim_row(w: &World, c: &race::Claim) -> Value {
         "name": name_of(w, c.kid),
         "words": c.words,
         "topic": c.topic.key(),
-        "said": short_date(c.said),
-        "settles": short_date(c.settles),
+        "said": short_text(c.said),
+        "settles": short_text(c.settles),
         "held": c.held,
         "note": settles_on(c.topic.key(), c.man.is_none()),
     })
@@ -243,9 +244,9 @@ fn rival_page(w: &World, r: &Rival, mut v: Value) -> Reply {
             "position": q.player.position.name(),
             "school": w.school_name(h),
             "school_id": h,
-            "date": short_date(x.date),
+            "date": short_text(x.date),
             "signs": signs.iter().enumerate().map(|(n, s)| json!({
-                "n": n + 1, "date": short_date(s.0), "text": s.1, "source": source_words(&s.2),
+                "n": n + 1, "date": short_text(s.0), "text": s.1, "source": source_words(&s.2),
             })).collect::<Vec<_>>(),
             "told": race::told(w, x.id),
             "family": level_json(lv),
@@ -291,7 +292,7 @@ fn rival_page(w: &World, r: &Rival, mut v: Value) -> Reply {
     let mut staffs: Vec<u32> = total.iter().map(|x| x.program).collect();
     staffs.sort_unstable();
     staffs.dedup();
-    v["today"] = json!(long_date(w.today));
+    v["today"] = json!(date_text(w.today));
     v["totals"] =
         json!({ "men": total.len(), "staffs": staffs.len(), "kids": races.len(), "claims": his.len() + yours.len() });
     v["races"] = json!(races);

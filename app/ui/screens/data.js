@@ -225,9 +225,7 @@ screens.history = async (a) => {
   if (a.tab === "records" || a.tab === "nfl_records" || a.tab === "Record book") {
     const args = { level: a.tab === "nfl_records" ? "nfl" : "college" };
     if (a.division) { args.division = a.division; keep("stathist", {}).conference = null; }
-    const r = S.beside && S.beside.args === a ? S.beside : S.route.args === a ? S.route : null;
-    if (r) { r.screen = "stathist"; r.args = args; }
-    return screens.stathist(args);
+    return redirect("history", "stathist", args);
   }
   if (a.tab) { const m = HIST.find((h) => h[1] === a.tab); if (m) a.tab = m[0]; }
   const names = HIST.map((h) => h[0]);
@@ -256,7 +254,7 @@ screens.history = async (a) => {
     const pick = stMenu('data-act="dsel" data-k="h:award" aria-label="Award"', x.awards.map((w) => [w.level + "|" + w.name, `${w.level} · ${w.name}`]), x.award_level + "|" + x.award);
     body = `<div class="tbar">${dtSeg("damode", [["year", "By year"], ["award", "By award"]], "award")}${pick}</div>${table("dtaward", [{ k: "year", t: "Year" }, { k: "name", t: "Winner", l: true, f: (r) => dtWho(r), v: (r) => r.name }, { k: "pos", t: "Pos", l: true, f: (r) => esc(r.pos || "") }, { k: "team", t: "Team", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : ""), v: (r) => (r.team ? r.team.name : "") }], x.rows, { tools: false, empty: "Nobody has won it yet." })}`;
   }
-  return `<div class="pad">${pageHead({ kicker: "The world's memory", title: "History", goto: gotoLine([["Stat history", "stathist"], ["Leaderboards", "leaders"]]) })}${tabs("htab", names, tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: "The world's memory", title: "History", goto: gotoLine([["Stat history", "stathist"], ["Leaderboards", "leaders"]]) })}${pageTabs(tabs("htab", names, tab))}<div class="tabbody">${body}</div></div>`;
 };
 
 // ---------- actions ----------

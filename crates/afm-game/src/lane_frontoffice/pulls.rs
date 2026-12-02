@@ -10,7 +10,7 @@
 //! Every size here is Claude's (proposed, not confirmed).
 
 use crate::views::{self, TeamRef};
-use afm_engine::calendar::Date;
+use afm_engine::calendar::short_text_from;
 use afm_engine::world::World;
 use afm_engine::world::background::Decider;
 use afm_engine::world::folk::claims::{self, Ear, Group, Kind, Point, Sheet, Tier, words};
@@ -121,14 +121,6 @@ fn group_word(r: &Read, lead: bool) -> &'static str {
     } else {
         "Hard to say"
     }
-}
-
-/// A row's day: "3 Mar", with the year when it isn't this one.
-fn day(d: Date, today: Date) -> String {
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let (y, m, dd) = d.parts();
-    let mon = M[(m as usize).clamp(1, 12) - 1];
-    if y == today.parts().0 { format!("{dd} {mon}") } else { format!("{dd} {mon} {y}") }
 }
 
 /// A draft round as it reads in a line: "second round", or "a late pick".
@@ -377,8 +369,8 @@ pub(crate) fn section(w: &World, i: usize) -> Value {
             .map(|r| {
                 let by = r.by.and_then(|c| w.coaches.get(c)).map(|c| c.name.clone());
                 let from = match &by {
-                    Some(n) => format!("{n}, {}", day(r.on, today)),
-                    None => format!("{}, {}", r.from.words(), day(r.on, today)),
+                    Some(n) => format!("{n}, {}", short_text_from(r.on, today)),
+                    None => format!("{}, {}", r.from.words(), short_text_from(r.on, today)),
                 };
                 json!({ "text": r.says(), "from": from, "staff": by.is_some() })
             })
@@ -412,7 +404,8 @@ pub(crate) fn section(w: &World, i: usize) -> Value {
             })
         })
         .collect();
-    let told = w.folk.pulls.decides(id).map(|(_, from, on)| format!("{}, {}", from.words(), day(on, today)));
+    let told =
+        w.folk.pulls.decides(id).map(|(_, from, on)| format!("{}, {}", from.words(), short_text_from(on, today)));
     let transfer = p.cal.portal.is_some() || p.stage != afm_engine::world::Stage::HighSchool;
     json!({
         "groups": groups,
@@ -465,7 +458,7 @@ pub(crate) fn race_source(w: &World, i: usize, k: usize) -> Option<String> {
         .of(p.player.id)
         .filter(|r| r.ev != pulls::Ev::Decides && r.decider == family && r.group() == g)
         .last()
-        .map(|r| format!("{} ({}, {})", r.says(), r.from.words(), day(r.on, w.today)))
+        .map(|r| format!("{} ({}, {})", r.says(), r.from.words(), short_text_from(r.on, w.today)))
 }
 
 #[cfg(test)]
