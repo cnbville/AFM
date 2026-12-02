@@ -19,6 +19,7 @@ use afm_engine::world::{Stage, World, tally};
 use serde_json::{Value, json};
 
 use super::deep::{self, One, Src};
+use super::rank;
 use super::{charted, division_arg, state_arg, team_json, tier_arg, tier_key};
 use crate::views;
 
@@ -553,12 +554,11 @@ fn spots_for(group: usize) -> Vec<(usize, &'static str)> {
 /// The spot a man played most that season, as `spots_for` codes.
 fn spot_code(one: &One, group: usize) -> Option<usize> {
     let d = |c: u16| one.get(c);
-    spots_for(group)
+    let snaps = spots_for(group)
         .into_iter()
         .map(|(c, _)| (c, if c >= 100 { an::spot_snaps(&d, false, c - 100) } else { an::spot_snaps(&d, true, c) }))
-        .filter(|x| x.1 > 0.0)
-        .max_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|x| x.0)
+        .filter(|x| x.1 > 0.0);
+    rank::best(snaps, true, |x| x.1, |x| x.0).map(|x| x.0)
 }
 
 /// A team's conference that season: a college program's, or the NFL's
@@ -904,15 +904,13 @@ pub fn table(w: &World, args: &Value) -> Value {
     let dir = args.get("dir").and_then(Value::as_i64).unwrap_or(-1);
     let qualified = qual.iter().filter(|&&q| q).count();
     let mut order: Vec<usize> = (0..rows.len()).filter(|&i| qual[i] && pass[i]).collect();
-    // Sorted by percentile, so "best first" is the same for every metric.
-    order.sort_by(|&a, &b| {
-        // A card with no numbers (the box score line's blockers and
-        // punters) keeps the pool's order.
-        let at = |i: usize| pcts[i].get(sort).copied().flatten().unwrap_or(-1.0);
-        let (x, y) = (at(a), at(b));
-        let o = y.total_cmp(&x).then(rows[a].id.cmp(&rows[b].id));
-        if dir > 0 { o.reverse() } else { o }
-    });
+    // Sorted by percentile, so "best first" is the same for every metric,
+    // through the one Data ranking: men who tie share a rank, in the
+    // order of their ids. A card with no numbers (the box score line's
+    // blockers and punters) ties all the way down.
+    let at = |i: usize| pcts[i].get(sort).copied().flatten().unwrap_or(-1.0);
+    rank::order(&mut order, dir <= 0, |&i| at(i), |&i| rows[i].id);
+    let places = rank::ranks(&order, |&i| at(i));
     // The era index and the opponent-adjusted numbers (items 12 and 13),
     // shown beside the raw ones.
     let shown = match mode {
@@ -936,7 +934,7 @@ pub fn table(w: &World, args: &Value) -> Value {
         .map(|(n, &i)| {
             let r = &rows[i];
             let mut row = json!({
-                "rank": n + 1,
+                "rank": places[n],
                 "id": r.id,
                 "name": name(w, r.id),
                 "linked": views::person_index(w, r.id).is_some(),
@@ -1219,7 +1217,8 @@ pub fn card(w: &World, args: &Value) -> Value {
             like.push((gap, o.id, o.year, o.team, o.games));
         }
     }
-    like.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    // Closest first, ties by player and season.
+    rank::order(&mut like, false, |x| x.0, |x| (x.1, x.2));
     // One season a player: his closest.
     let mut seen = HashSet::new();
     like.retain(|l| seen.insert(l.1));

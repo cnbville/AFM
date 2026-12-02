@@ -421,7 +421,9 @@ fn nfl_coverage(w: &World, t: usize, seen: &HashSet<u32>, ever: &dyn Fn(u32) -> 
         }
     }
     let mut rows: Vec<(usize, (u32, u32, u32))> = by.into_iter().filter(|x| x.1.1 > 0 || x.1.0 > 0).collect();
-    rows.sort_by_key(|x| std::cmp::Reverse(x.1.1 * 4 + x.1.0));
+    // Most watched first; schools that tie in id order, whatever order the
+    // count kept them in.
+    crate::lane_data::rank::order(&mut rows, true, |x| (x.1.1 * 4 + x.1.0) as f64, |x| x.0);
     missed.sort_by_key(|x| x.0);
     json!({
         "seat": "nfl",
