@@ -44,6 +44,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         | "recruit_move"
         | "recruit_priority"
         | "recruit_offer"
+        | "recruit_offer_many"
         | "recruit_pull"
         | "recruit_pull_many"
         | "recruit_remove_many"
@@ -174,6 +175,19 @@ fn act(game: &mut Game, cmd: &str, args: &Value) -> Reply {
             desk::set_priority(w, id_arg(args)?, args.get("on").and_then(Value::as_bool).unwrap_or(true))?
         }
         "recruit_offer" => desk::offer(w, id_arg(args)?)?,
+        // The board's ticks: every offer in one call, with one confirm and
+        // one answer (big actions, lane A1).
+        "recruit_offer_many" => {
+            let ids = ids_arg(args)?;
+            let mut why = None;
+            let n = ids.iter().filter(|&&id| desk::offer(w, id).map_err(|e| why = Some(e)).is_ok()).count();
+            let noun = afm_engine::world::folk::noun;
+            match (n, why) {
+                (0, Some(e)) => return Err(e),
+                (n, None) => format!("{n} {} out.", noun(n, "offer")),
+                (n, Some(e)) => format!("{n} {} out; {} not: {e}", noun(n, "offer"), ids.len() - n),
+            }
+        }
         "recruit_pull" => desk::pull(w, id_arg(args)?)?,
         // The board's ticks, and the fresh start's reset of the old staff's offers.
         "recruit_pull_many" => desk::pull_many(w, &ids_arg(args)?)?,

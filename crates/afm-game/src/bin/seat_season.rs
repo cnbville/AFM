@@ -72,7 +72,7 @@ fn draft(run: &mut Run, g: &mut Game) {
             return;
         }
         if room["rush"].as_bool().unwrap_or(false) {
-            run.call(g, "draft_rush", json!({}));
+            run.call(g, "draft_rush", json!({ "confirmed": true }));
             run.call(g, "draft_record", json!({}));
             return;
         }
@@ -80,12 +80,12 @@ fn draft(run: &mut Run, g: &mut Game) {
             run.call(g, "draft_go", json!({ "until": "yours" }));
         } else if first && let Some(id) = room["board"][0]["id"].as_u64() {
             first = false;
-            run.call(g, "draft_pick", json!({ "id": id }));
+            run.call(g, "draft_pick", json!({ "confirmed": true, "id": id }));
         } else if !traded && room["offers"].as_array().is_some_and(|o| !o.is_empty()) {
             traded = true;
-            run.call(g, "draft_accept", json!({ "offer": 0 }));
+            run.call(g, "draft_accept", json!({ "confirmed": true, "offer": 0 }));
         } else {
-            run.call(g, "draft_auto", json!({}));
+            run.call(g, "draft_auto", json!({ "confirmed": true }));
         }
     }
     run.errors.push("the draft didn't finish in 400 steps".into());
@@ -399,7 +399,7 @@ fn off_field_talks(run: &mut Run, g: &mut Game, held: &mut std::collections::BTr
                 break;
             }
             let Some(code) = s["picks"][0]["code"].as_u64() else { break };
-            run.call(g, "people_answer", json!({ "id": sid, "code": code }));
+            run.call(g, "people_answer", json!({ "confirmed": true, "id": sid, "code": code }));
         }
     }
     for (id, kind) in waiting {
@@ -412,7 +412,7 @@ fn off_field_talks(run: &mut Run, g: &mut Game, held: &mut std::collections::BTr
                 break;
             }
             let Some(code) = s["picks"][0]["code"].as_u64() else { break };
-            run.call(g, "people_answer", json!({ "id": id, "code": code }));
+            run.call(g, "people_answer", json!({ "confirmed": true, "id": id, "code": code }));
         }
     }
 }
@@ -612,7 +612,7 @@ fn visit_all(run: &mut Run, g: &mut Game, extra: &[(String, Value)], seat: &str)
                                 break;
                             }
                             let Some(code) = s["picks"][0]["code"].as_u64() else { break };
-                            run.call(g, "people_answer", json!({ "id": sid, "code": code }));
+                            run.call(g, "people_answer", json!({ "confirmed": true, "id": sid, "code": code }));
                         }
                     }
                     let _ = g.call(
@@ -647,20 +647,20 @@ fn visit_all(run: &mut Run, g: &mut Game, extra: &[(String, Value)], seat: &str)
             && let Some(a) = o["rows"].as_array().and_then(|r| r.first())
             && players.len() % 7 == 0
         {
-            let _ = g.call("l7_outside_sign", &json!({ "key": a["key"] }));
+            let _ = g.call("l7_outside_sign", &json!({ "confirmed": true, "key": a["key"] }));
         }
         if seat == "college"
             && let Some(c) = run.call(g, "recruit_chain", json!({}))
             && c["waiting"].as_array().is_some_and(|x| !x.is_empty())
         {
-            let _ = g.call("chain_sign_all", &json!({}));
+            let _ = g.call("chain_sign_all", &json!({ "confirmed": true }));
         }
         if let Some(&id) = ids.first() {
             let _ = g.call("l7_path", &json!({ "id": id }));
             let _ = g.call("scout_ask", &json!({ "id": id, "kind": "Watch his film now" }));
         }
         if let Some(a) = v["hs"]["athletes"].as_array().and_then(|a| a.first()) {
-            run.call(g, "eval_athlete", json!({ "key": a["key"] }));
+            run.call(g, "eval_athlete", json!({ "confirmed": true, "key": a["key"] }));
         }
         // Lane 9 (update 3): the film room's home, a player's brief, one
         // cut-up watched snap by snap to your verdict (your hours can
@@ -1290,7 +1290,7 @@ fn main() {
                 && let Some(m) = run.call(&mut g, "storylines_meeting", json!({ "id": id }))
                 && let Some(code) = m["opts"][0]["code"].as_u64()
             {
-                run.call(&mut g, "people_answer", json!({ "id": id, "code": code }));
+                run.call(&mut g, "people_answer", json!({ "confirmed": true, "id": id, "code": code }));
             }
             // One move a stop in your hottest story that has one, the way a
             // player would answer from its page.

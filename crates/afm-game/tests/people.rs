@@ -26,7 +26,7 @@ fn hold(g: &mut Game, id: u64) -> Value {
         let picks = s["picks"].as_array().unwrap();
         assert!(!picks.is_empty(), "a scene waiting on you offers answers: {s}");
         let code = picks[0]["code"].as_u64().unwrap();
-        s = ok(g, "people_answer", json!({ "id": id, "code": code }));
+        s = ok(g, "people_answer", json!({ "confirmed": true, "id": id, "code": code }));
         assert!(!s["lines"].as_array().unwrap().is_empty(), "{s}");
     }
     assert_eq!(s["done"], true, "the scene ends: {s}");
@@ -75,7 +75,7 @@ fn takeover(level: &str, seed: u64) {
     if let Some(later) = waiting.iter().find(|s| s["today"] == false && s["late"] == false) {
         let s = ok(&mut g, "people_scene", json!({ "id": later["id"] }));
         assert_eq!(s["future"], true, "{s}");
-        assert!(g.call("people_answer", &json!({ "id": later["id"], "code": 900 })).is_err());
+        assert!(g.call("people_answer", &json!({ "confirmed": true, "id": later["id"], "code": 900 })).is_err());
     }
 
     // Today's first meeting, held to the end; the next one handed over.
@@ -114,7 +114,7 @@ fn takeover(level: &str, seed: u64) {
         let fiery = c - c % 10 + 3;
         let read = ok(&mut g, "people_expect", json!({ "id": sid, "code": fiery }));
         assert!(read.is_null() || read["what"].is_string(), "{read}");
-        let after = ok(&mut g, "people_answer", json!({ "id": sid, "code": fiery }));
+        let after = ok(&mut g, "people_answer", json!({ "confirmed": true, "id": sid, "code": fiery }));
         assert!(after["lines"].as_array().unwrap().len() > s["lines"].as_array().unwrap().len(), "{after}");
     }
     let s = ok(&mut g, "people_scene", json!({ "id": sid }));

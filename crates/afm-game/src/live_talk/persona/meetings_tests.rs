@@ -193,6 +193,6 @@ fn with_no_key_the_older_meetings_keep_their_chips() {
     assert!(v.get("say").is_none(), "no box with no key: {v}");
     let s = scene_of(&g, id);
     let code = s.picks[0].code;
-    ok(&mut g, "people_answer", json!({ "id": id, "code": code }));
+    ok(&mut g, "people_answer", json!({ "confirmed": true, "id": id, "code": code }));
     assert!(g.world.as_ref().unwrap().folk.live.persona.talks.is_empty(), "no v3 store is written");
 }

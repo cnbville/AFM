@@ -139,7 +139,7 @@ fn the_draft_room_and_the_outlook() {
     // The same room gives the same mock.
     assert_eq!(ok(&mut g, "dr_room", json!({}))["dr"], r["dr"]);
     let first = r["staff_pick"]["id"].as_u64().unwrap();
-    ok(&mut g, "draft_pick", json!({ "id": first }));
+    ok(&mut g, "draft_pick", json!({ "confirmed": true, "id": first }));
     // Between picks: chances below 100 for some, the mock strip filled.
     let r = room(&mut g);
     let mine = r["dr"]["cards"].as_array().unwrap().iter().find(|c| c["id"].as_u64() == Some(first)).cloned();
@@ -157,7 +157,7 @@ fn the_draft_room_and_the_outlook() {
             // Between the draft's nights: the clock runs on to the next.
             ok(&mut g, "continue", json!({ "staff": true }));
         } else if r["on_clock"].as_bool().unwrap() {
-            ok(&mut g, "draft_auto", json!({}));
+            ok(&mut g, "draft_auto", json!({ "confirmed": true }));
         } else {
             ok(&mut g, "draft_go", json!({ "until": "yours" }));
         }
@@ -165,7 +165,7 @@ fn the_draft_room_and_the_outlook() {
         guard += 1;
     }
     assert!(r["rush"].as_bool().unwrap(), "every pick is in");
-    ok(&mut g, "draft_rush", json!({}));
+    ok(&mut g, "draft_rush", json!({ "confirmed": true }));
 
     // A high school: its former players after the draft (a fresh career
     // on the world as it was: its last draft is the one before).

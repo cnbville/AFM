@@ -787,7 +787,7 @@ screens.portal_desk = async () => {
       { k: "nil", t: "NIL", tip: "Your offer's money a year: revenue share, and the collective's deal from July 2025", v: (r) => (r.nil || 0) + (r.coll || 0), f: (r) => (r.nil != null || r.coll != null ? money((r.nil || 0) + (r.coll || 0)) + (r.coll ? ` <small class="sub">${money(r.coll)} collective</small>` : "") : '<span class="muted">none</span>') },
       { k: "answer", t: "His answer", l: true, wrap: true, v: (r) => (r.answer ? r.answer.word : ""), f: (r) => (r.answer ? `<span class="st-pill ${FC_MOOD_TONE[r.answer.mood] || ""}">${esc(r.answer.word)}</span> <small class="sub">${esc(r.answer.text)}</small>` : '<span class="muted">-</span>') },
       { k: "decide", t: "Decides", l: true, f: (r) => esc(r.decide || "-") },
-      { k: "act", t: "", l: true, f: (r) => (r.settled || r.committed ? "" : `<button class="st-btn small glass" data-fc="pforget" data-id="${r.id}">Forget him</button>`) },
+      { k: "act", t: "", l: true, f: (r) => (r.settled || r.committed || r.offered ? "" : `<button class="st-btn small glass" data-fc="pforget" data-id="${r.id}">Forget him</button>`) },
     ], x.targets, { empty: "No targets yet. Offer an entrant, or reach out quietly to a player with whispers about him." });
   } else if (k.tab === "roster") {
     // The role each would have had if he stayed, in the Needs map's words (its
@@ -1058,14 +1058,14 @@ document.addEventListener(
       case "remove": fcDo("recruit_remove", { id }); break;
       case "offer": fcDo("recruit_offer", { id }); break;
       case "l7film": api("scout_ask", { id, kind: "Watch his film now" }).then((r) => { toast(r.said); render($(".view") && $(".view").scrollTop); }).catch((e) => toast(e.message || String(e))); break;
-      case "pull": if (await sure(...pullWords(d.free === "1"))) fcDo("recruit_pull", { id }); break;
+      // The game asks first, with what it costs (lane A1).
+      case "pull": fcDo("recruit_pull", { id }); break;
       // The fresh start's reset: every old offer, or all but the commitments.
       case "reset": {
         const f = FC_FRESH;
         if (!f) break;
         const keepC = d.keep === "1";
         const n = keepC ? f.offers - f.commits : f.offers;
-        if (!(await sure(`Pull ${n === 1 ? "the old staff's offer" : `the old staff's ${n} offers`}?`, `${keepC ? "The commitments stay. " : f.commits ? `${fcCap(fcPlural(f.commits, "commitment"))} ${f.commits === 1 ? "goes" : "go"} with ${f.commits === 1 ? "its offer" : "their offers"}. ` : ""}Your fresh start is on: a new staff resets the board, so it costs you nothing. They leave your board; Find recruits still has every one of them.`, "Pull them"))) break;
         // The ones that leave the board leave the ticks too.
         const gone = [...FC_ROWS.values()].filter((r) => r.inherited && r.offered && (!keepC || r.standing !== "committed")).map((r) => r.id);
         if (await fcDo("recruit_reset", { keep_commits: keepC })) {
@@ -1090,7 +1090,6 @@ document.addEventListener(
         const ids = rows.filter((r) => r.offered && !["signed", "enrolled"].includes(r.standing)).map((r) => r.id);
         if (!ids.length) break;
         // The pulled stay ticked, in view: Take off the board is the next click.
-        if (!(await sure(...pullWords(rows.filter((r) => ids.includes(r.id)).every((r) => r.free_pull), ids.length)))) break;
         try {
           const r = await api("recruit_pull_many", { ids });
           toast(r.text);
@@ -1163,7 +1162,7 @@ document.addEventListener(
         break;
       }
       case "nilusual": fcDo("nil_usual", {}); break;
-      case "woaward": if (await sure(`Put ${d.name} on scholarship?`, d.words, "Put him on scholarship")) fcDo("college_scholarship", { id }); break;
+      case "woaward": fcDo("college_scholarship", { id }); break;
       case "wohold": fcDo("tryout_hold", {}); break;
       case "wokeep": fcDo("tryout_keep", { id }); break;
       case "nilclear": if (await sure("Clear every deal?", "Every box on the roster goes to $0. A blank box pays nothing on July 1 until you set it.", "Clear them")) fcDo("nil_clear", {}); break;

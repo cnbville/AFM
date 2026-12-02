@@ -590,7 +590,7 @@ mod tests {
             c["word"]["options"].as_array().is_some_and(|o| o.iter().any(|x| x["key"] == "offer"))
         };
         let before = g.call("ground_lead", &json!({ "id": id })).unwrap();
-        if had(&before) && g.call("recruit_offer", &json!({ "id": id })).is_ok() {
+        if had(&before) && g.call("recruit_offer", &json!({ "confirmed": true, "id": id })).is_ok() {
             let after = g.call("ground_lead", &json!({ "id": id })).unwrap();
             assert!(after["word"]["offered"].as_bool().unwrap_or(false), "offered shows on the card");
             assert!(!had(&after), "an offer you've made isn't offered twice");

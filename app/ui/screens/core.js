@@ -314,14 +314,6 @@ const PICK_MAX = 300;
 function shownIds(list, opts) {
   return list.map((r) => opts.select(r)).filter((id) => id != null).slice(0, PICK_MAX);
 }
-// What pulling an offer costs, for the confirm: nothing for the old staff's
-// offers in your fresh start at a new job (a new staff resets the board).
-function pullWords(free, n = 1) {
-  const what = n === 1 ? "the offer" : `${n} offers`;
-  return free
-    ? [`Pull ${n === 1 ? "the old staff's offer" : `${n} of the old staff's offers`}?`, "Your fresh start is on: a new staff resets the board it inherits, so it costs you nothing with the recruit, his family or his high school coach. A commitment goes with its offer.", n === 1 ? "Pull it" : "Pull them"]
-    : [`Pull ${what}?`, "A committed recruit's commitment goes with it, and his high school coach remembers.", n === 1 ? "Pull it" : "Pull them"];
-}
 function moveBar(key, picked) {
   if (!picked.length) return "";
   const desk = (MOVEBAR_DESK[key] || []).map(([, cut, t]) => `<button class="st-btn small glass" data-act="mbplan" data-key="${esc(key)}" data-cut="${cut}">${esc(t)}</button>`).join("") + (MOVEBAR_EXTRA[key] ? MOVEBAR_EXTRA[key](picked) : "");
@@ -355,8 +347,7 @@ async function moveBarAct(act, el) {
       const r = el.getBoundingClientRect();
       const cmd = { board: "recruit_add", unboard: "recruit_remove", offer: "recruit_offer", squad: "set_squad", predraft: "board_list", block: "fo_block", keep: "keep_talk" };
       const pullAll = async () => {
-        const free = lists.every((l) => l.some((x) => x.k === "pull" && x.free));
-        if (!(await sure(...pullWords(free, ids.length)))) return;
+        // The game asks first, with what the pulls cost (lane A1).
         try { toast((await api("recruit_pull_many", { ids })).text); } catch (e) { toast(e.message || String(e)); }
         peekForget();
         S.status = null;
@@ -366,7 +357,15 @@ async function moveBarAct(act, el) {
       // your fresh start cost nothing, and a mix says which did.
       const pullMove = (l) => l.find((x) => x.k === "pull");
       const pulls = lists.every(pullMove) ? [{ label: `Pull ${ids.length === 1 ? "the offer" : `the ${ids.length} offers`}`, run: pullAll }] : [];
-      const items = [...pulls, ...common.filter((m) => m.k !== "pull").map((m) => ({ label: m.t, run: () => each(cmd[m.k], (id) => ({ id, squad: m.squad, list: m.list, on: m.on }), (n) => `${m.t}: ${n} done.`) }))];
+      // Offers go out in one call with one confirm, and the board's removals
+      // in one call with one undo (lane A1).
+      const many = (c) => async () => {
+        try { toast((await api(c, { ids })).text); } catch (e) { toast(e.message || String(e)); }
+        peekForget();
+        S.status = null;
+        refresh(el);
+      };
+      const items = [...pulls, ...common.filter((m) => m.k !== "pull").map((m) => ({ label: m.t, run: m.k === "offer" ? many("recruit_offer_many") : m.k === "unboard" ? many("recruit_remove_many") : () => each(cmd[m.k], (id) => ({ id, squad: m.squad, list: m.list, on: m.on }), (n) => `${m.t}: ${n} done.`) }))];
       ctxMenu({ preventDefault() {}, clientX: r.left, clientY: r.top - 8 - 32 * Math.max(1, items.length) }, items.length ? items : [{ label: "No other move fits every ticked player", run: () => {} }]);
       return true;
     }
@@ -844,26 +843,20 @@ async function runMove(m, who, at) {
     case "restructure":
     case "release": return foCapMove(m.k, id, name, m.cap);
     case "block": return moveDo("fo_block", { id, on: m.on }, m.on ? "On the block: buyers will call." : "Off the block.");
-    case "ir": if (await sure(`Put ${name} on injured reserve?`, m.words, "Place him")) moveDo("ir_place", { id }); return;
+    // The game asks first on every move in the world, with its cost (lane A1).
+    case "ir": return moveDo("ir_place", { id });
     case "ir_back":
       if (m.why) { toast(m.why); return; }
-      if (await sure(`Bring ${name} back?`, m.words, "Bring him back")) moveDo("ir_back", { id });
-      return;
+      return moveDo("ir_back", { id });
     case "trade": { Object.assign(foTrade(), { team: m.team, give: [], givePicks: [], get: [id], getPicks: [], cond: null, answer: null, shop: null }); return go("fo_trades", { team: m.team, get: [id] }); }
     case "trade_with": { Object.assign(foTrade(), { team: m.team, get: [], getPicks: [], cond: null, answer: null }); return go("fo_trades", { team: m.team }); }
     case "visit": return moveDo("fo_visit", { id });
     case "predraft": return moveDo("board_list", { id, list: m.list, on: m.on }, m.on ? `Added to ${m.t.replace(/^Add to /, "")}.` : "Taken off the list.");
     case "keep": return moveDo("keep_talk", { id });
     case "stay_go": return moveMenu(at, "Stay or go: what you tell him", STAY_GO, (v) => moveDo("eval_talk", { id, say: Number(v) }, "Your word is in."));
-    case "redshirt": {
-      const note = m.on
-        ? `${m.games ? `He has played ${m.games} game${m.games === 1 ? "" : "s"}. ` : ""}${m.four ? "He can play four games in all and keep the year." : "Any game now costs him the year."}`
-        : m.four ? "Four games or fewer and he still keeps his redshirt year; a fifth costs it." : "His first game costs his redshirt year.";
-      if (await sure(m.on ? `Redshirt ${name}?` : `Play ${name}?`, note, m.on ? "Redshirt him" : "Play him")) moveDo("redshirt_set", { id, on: m.on });
-      return;
-    }
-    case "cut": if (await sure(`Cut ${name}?`, m.words, "Cut him")) moveDo("college_cut", { id }); return;
-    case "scholarship": if (await sure(`Put ${name} on scholarship?`, m.words, "Put him on scholarship")) moveDo("college_scholarship", { id }); return;
+    case "redshirt": return moveDo("redshirt_set", { id, on: m.on });
+    case "cut": return moveDo("college_cut", { id });
+    case "scholarship": return moveDo("college_scholarship", { id });
     case "portal": return go("portal_file", { id });
     case "pcall": {
       try {
@@ -884,7 +877,7 @@ async function runMove(m, who, at) {
     }
     case "poffer": return moveDo("portal_offer", { id });
     case "offer": return moveDo("recruit_offer", { id });
-    case "pull": if (await sure(...pullWords(m.free))) moveDo("recruit_pull", { id }); return;
+    case "pull": return moveDo("recruit_pull", { id });
     case "board": return moveDo("recruit_add", { id });
     case "unboard": return moveDo("recruit_remove", { id });
     case "visit_plan":
@@ -905,9 +898,10 @@ async function runMove(m, who, at) {
     case "depth_down": return depthStep(id, m.k === "depth_up" ? -1 : 1);
     // A coach.
     case "raise": return moveMenu(at, "A raise", [[0.05, "5%"], [0.1, "10%"], [0.15, "15%"], [0.25, "25%: keep him from leaving"]], (v) => moveDo("people_raise", { coach: m.coach, share: Number(v) }));
-    case "fire": if (await sure(`Let ${name} go?`, m.junior ? "You tell him yourself. His post is year to year, so nothing is owed, and it opens for you to fill. The players close to him will feel it." : "You tell him yourself. What's left of his deal is owed, and the room and his recruits will hear about it.", "Call him in")) ppGoScene(api("people_fire", { coach: m.coach })); return;
+    // Calling him in moves nothing: the meeting's answer asks first (lane A1).
+    case "fire": return ppGoScene(api("people_fire", { coach: m.coach }));
     // An open graduate assistant, analyst or quality-control post (C36).
-    case "junior_hire": if (await sure(`Hire ${name}?`, "He takes the post at its pay, and the call takes an hour of your week.", "Hire him")) moveDo("people_junior_hire", { coach: m.coach, post: m.post }); return;
+    case "junior_hire": return moveDo("people_junior_hire", { coach: m.coach, post: m.post });
     case "interview": return ppGoScene(api("people_interview", { coach: m.coach, role: m.role }));
     // The offer with its years, promises and clauses (hiring.js, lane 18).
     case "hire": return hrOffer(m.coach, m.role);
@@ -1552,7 +1546,6 @@ async function coreAct(act, el, ev) {
     case "besideclose": closeBeside(); return true;
     case "besidefull": { const b = S.beside; closeBeside(); go(b.screen, b.args); return true; }
     case "l7pitch": {
-      if (!(await sure(`Talk to ${d.name}'s family about your school?`, "Most state associations bar recruiting. In Texas an athletic transfer sits out a year. If it comes out, your school forfeits the games he played and you are suspended for a year.", "Make the pitch"))) return true;
       try { const r = await api("hs_pitch", { id: Number(d.id) }); toast(r.text); refresh(el); } catch (e) { toast(e.message); }
       return true;
     }

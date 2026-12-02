@@ -232,6 +232,21 @@ fn name_of(w: &World, id: u32) -> String {
 /// One action said, read against the screens' rules: the confirm card's
 /// action, or why it can't run.
 pub fn check(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, across: bool) -> Result<Action, String> {
+    let mut a = check_plain(w, key, about, value, across)?;
+    // A move in the world says on the card what it does and costs, in the
+    // big actions' words, since the card is its one confirm (lane A1).
+    for (cmd, args) in &a.steps {
+        if let Some((_, s)) = crate::big::consequence(w, cmd, args) {
+            for part in [&s.what, &s.cost, &s.back].into_iter().filter(|x| !x.is_empty()) {
+                a.card.push(' ');
+                a.card.push_str(part);
+            }
+        }
+    }
+    Ok(a)
+}
+
+fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, across: bool) -> Result<Action, String> {
     let word = |code: u8| across.then_some(code);
     if key == "duty" {
         return duty(w, value);

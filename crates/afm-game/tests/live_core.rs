@@ -141,7 +141,7 @@ fn a_typed_line_replays_the_same_from_the_same_save() {
     assert_eq!(snapshot(&g), first, "the same reading on the same save");
     // The clicked chip from the same save: the same world.
     ok(&mut g, "load", json!({ "path": saved }));
-    ok(&mut g, "people_answer", json!({ "id": id, "code": 61 }));
+    ok(&mut g, "people_answer", json!({ "confirmed": true, "id": id, "code": 61 }));
     assert_eq!(snapshot(&g), first, "typed and clicked land the same");
     // The writer's words, when they pass, are what the save keeps.
     ok(&mut g, "load", json!({ "path": saved }));
@@ -165,5 +165,5 @@ fn a_save_made_with_live_talks_plays_without_them() {
     let mine = v["lines"].as_array().unwrap().iter().rev().find(|l| l["by"] == 1).unwrap().clone();
     assert_eq!(mine["typed"], "Say a kid won't listen. What then?", "your words came back with the save");
     let next = v["picks"][0]["code"].as_u64().unwrap();
-    assert!(ok(&mut h, "people_answer", json!({ "id": id, "code": next }))["lines"].is_array());
+    assert!(ok(&mut h, "people_answer", json!({ "confirmed": true, "id": id, "code": next }))["lines"].is_array());
 }

@@ -348,7 +348,7 @@ fn with_no_key_the_one_on_one_is_unchanged() {
     assert!(v.get("say").is_none(), "{v}");
     assert_eq!(g.call("people_say", &json!({ "id": id, "text": "Hello" })), Err("No key is set.".into()));
     let code = scene_of(&g, id).picks[0].code;
-    assert!(ok(&mut g, "people_answer", json!({ "id": id, "code": code }))["lines"].is_array());
+    assert!(ok(&mut g, "people_answer", json!({ "confirmed": true, "id": id, "code": code }))["lines"].is_array());
     assert!(g.world.as_ref().unwrap().folk.live.persona.is_empty(), "nothing of v3 is written");
     let _ = Them::Player(him);
 }

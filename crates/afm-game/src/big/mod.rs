@@ -1,0 +1,265 @@
+//! Big actions (sanity check lane A1, agreed 2026-12-01): every command
+//! that makes a move in the world (a cut, a release, a tag, a trade, a
+//! signing, a hire or a firing, an offer made or pulled, a visit called
+//! off and the like) is in one table. Sent without `confirmed`, the game
+//! refuses it and answers with its consequence: what happens, to whom,
+//! what it costs and whether it can be taken back. The screens' `api()`
+//! shows that one dialog and sends the command again with `confirmed`.
+//!
+//! A move in the world gets no undo, as in real life: the confirm carries
+//! the consequence instead. Your own lists (a board's order, a player
+//! taken off your list) change nothing in the world and get an undo on
+//! the toast (`undo`).
+//!
+//! The watch (`print`) keeps the table whole: in debug builds and tests,
+//! a command that changes a roster, a staff, a contract or an offer
+//! without being in the table panics with its name, so a new move can't
+//! slip in without its confirm. Commands that play days or load a world
+//! (`TIME`) move everything and are left alone, and so is the talk card
+//! that lands a move you already confirmed (`CONFIRMS`). A table command
+//! whose arguments ask nothing (a meeting's answer that isn't final) is
+//! held to its word: it may change none of the four.
+
+pub mod print;
+mod said;
+pub mod undo;
+
+#[cfg(test)]
+mod tests;
+
+use afm_engine::world::World;
+use serde_json::{Value, json};
+
+pub use said::Said;
+
+/// What a big command changes: the watch's four parts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Roster,
+    Staff,
+    Contract,
+    Offer,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 4] = [Kind::Roster, Kind::Staff, Kind::Contract, Kind::Offer];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Kind::Roster => "roster",
+            Kind::Staff => "staff",
+            Kind::Contract => "contract",
+            Kind::Offer => "offer",
+        }
+    }
+}
+
+/// One big command: its name, what it changes, and its consequence for
+/// these arguments (None when they make no move, as a trade call turned
+/// down or a talk's answer that moves nothing).
+pub struct Big {
+    pub cmd: &'static str,
+    pub kind: Kind,
+    pub said: fn(&World, &Value) -> Option<Said>,
+}
+
+const fn big(cmd: &'static str, kind: Kind, said: fn(&World, &Value) -> Option<Said>) -> Big {
+    Big { cmd, kind, said }
+}
+
+/// Every big command in the game.
+pub const TABLE: &[Big] = &[
+    // The college desk: offers, pulls, visits called off, cuts and
+    // scholarships.
+    big("recruit_offer", Kind::Offer, said::recruit_offer),
+    big("recruit_offer_many", Kind::Offer, said::recruit_offer_many),
+    big("camp_offer", Kind::Offer, said::recruit_offer),
+    big("recruit_pull", Kind::Offer, said::recruit_pull),
+    big("recruit_pull_many", Kind::Offer, said::recruit_pull_many),
+    big("recruit_reset", Kind::Offer, said::recruit_reset),
+    big("chain_sign", Kind::Offer, said::chain_sign),
+    big("chain_sign_all", Kind::Offer, said::chain_sign_all),
+    big("visit_cancel", Kind::Offer, said::visit_cancel),
+    big("portal_offer", Kind::Offer, said::portal_offer),
+    big("portal_pull", Kind::Offer, said::portal_pull),
+    big("portal_visit_cancel", Kind::Offer, said::portal_visit_cancel),
+    big("college_cut", Kind::Roster, said::college_cut),
+    big("college_scholarship", Kind::Contract, said::college_scholarship),
+    big("tryout_keep", Kind::Roster, said::tryout_keep),
+    big("redshirt_set", Kind::Roster, said::redshirt_set),
+    big("hs_pitch", Kind::Offer, said::hs_pitch),
+    big("eval_athlete", Kind::Roster, said::eval_athlete),
+    big("l7_outside_sign", Kind::Roster, said::outside_sign),
+    // The NFL desk: deals, tags, tenders, releases, trades and the squad.
+    big("fo_offer", Kind::Contract, said::fo_offer),
+    big("fo_tag", Kind::Contract, said::fo_tag),
+    big("fo_tender", Kind::Contract, said::fo_tender),
+    big("fo_rescind", Kind::Contract, said::fo_rescind),
+    big("fo_restructure", Kind::Contract, said::fo_restructure),
+    big("fo_release", Kind::Roster, said::fo_release),
+    big("fo_trade_propose", Kind::Roster, said::fo_trade_propose),
+    big("fo_call", Kind::Roster, said::fo_call),
+    big("tf_accept", Kind::Roster, said::tf_accept),
+    big("tf_revised", Kind::Roster, said::tf_revised),
+    big("tf_dump", Kind::Roster, said::tf_dump),
+    big("tf_night", Kind::Roster, said::tf_night),
+    big("fo_sign_squad", Kind::Roster, said::fo_sign_squad),
+    big("fo_sign_up", Kind::Roster, said::fo_sign_up),
+    big("ir_place", Kind::Roster, said::ir_place),
+    big("ir_back", Kind::Roster, said::ir_back),
+    // The draft rooms.
+    big("draft_pick", Kind::Roster, said::draft_pick),
+    big("draft_auto", Kind::Roster, said::draft_auto),
+    big("draft_accept", Kind::Roster, said::draft_accept),
+    big("draft_trade_up", Kind::Roster, said::draft_trade_up),
+    big("draft_rush", Kind::Roster, said::draft_rush),
+    big("cfl_pick", Kind::Roster, said::cfl_pick),
+    big("cfl_auto", Kind::Roster, said::cfl_auto),
+    big("cfl_offer", Kind::Roster, said::cfl_offer),
+    // Your staff: hires, raises and your own job.
+    big("people_offer", Kind::Staff, said::staff_offer),
+    big("hiring_offer", Kind::Staff, said::staff_offer),
+    big("people_raise", Kind::Contract, said::people_raise),
+    big("people_junior_hire", Kind::Staff, said::junior_hire),
+    big("people_junior_pick", Kind::Staff, said::junior_pick),
+    big("eval_sign", Kind::Staff, said::eval_sign),
+    big("eval_hire", Kind::Staff, said::eval_hire),
+    big("eval_let_go", Kind::Staff, said::eval_let_go),
+    big("eval_review_close", Kind::Staff, said::eval_review_close),
+    big("market_accept", Kind::Staff, said::market_accept),
+    // A meeting's answer that can't be undone: letting a coach go, a
+    // ruling on a player, a signee let out, a job taken (the talks'
+    // own list, `folk::finals`, and the picks marked final).
+    big("people_answer", Kind::Roster, said::people_answer),
+];
+
+/// Commands that play days, build, open or load a world, or start a
+/// career, a game or the draft's clock: everything in the world moves
+/// under them, so the watch leaves them alone. The moves inside them were
+/// yours to set before (a cutdown plan, a waiver claim, a match on an
+/// offer sheet), or are the world's own.
+pub const TIME: &[&str] = &[
+    "continue",
+    "day",
+    "holiday",
+    "play_on",
+    "build_world",
+    "build_world_file",
+    "open_world",
+    "load",
+    "import_world",
+    "download_world",
+    "job",
+    "job_stop",
+    "start_career",
+    "start_career_seat",
+    "sandbox_jump",
+    "draft_go",
+    "draft_timeout",
+    "gameday_now",
+    "gameday_kickoff",
+    "live_answer",
+    "live_take",
+    "live_staff",
+];
+
+/// The confirms that land a move asked about on a card of their own (a
+/// talk's action or final answer, `live_talk`).
+pub const CONFIRMS: &[&str] = &["talk_confirm"];
+
+/// The table's row for a command.
+pub fn of(cmd: &str) -> Option<&'static Big> {
+    TABLE.iter().find(|b| b.cmd == cmd)
+}
+
+/// Whether the call carries your yes.
+pub fn confirmed(args: &Value) -> bool {
+    args.get("confirmed").and_then(Value::as_bool) == Some(true)
+}
+
+/// The consequence of a big command with these arguments, or None when it
+/// makes no move (or there is no world, where it fails on its own).
+pub fn consequence(w: &World, cmd: &str, args: &Value) -> Option<(&'static Big, Said)> {
+    let b = of(cmd)?;
+    (b.said)(w, args).map(|s| (b, s))
+}
+
+/// The gate before every command: a big command without `confirmed` is
+/// refused with its consequence, as JSON the screens read (`api()`).
+pub fn gate(w: Option<&World>, cmd: &str, args: &Value) -> Option<String> {
+    if confirmed(args) {
+        return None;
+    }
+    let (b, s) = consequence(w?, cmd, args)?;
+    Some(refusal(b, &s))
+}
+
+/// The refusal: `{"confirm": {...}}`, the one dialog's words.
+pub fn refusal(b: &Big, s: &Said) -> String {
+    json!({ "confirm": {
+        "cmd": b.cmd,
+        "kind": b.kind.key(),
+        "title": s.title,
+        "what": s.what,
+        "cost": s.cost,
+        "back": s.back,
+        "ok": s.ok,
+    } })
+    .to_string()
+}
+
+/// Whether the watch runs: on in debug builds and tests, off in the app;
+/// `AFM_WATCH_BIG=1` turns it on anywhere and `0` off.
+pub fn watching() -> bool {
+    match std::env::var("AFM_WATCH_BIG").ok().as_deref() {
+        Some("1") => true,
+        Some("0") => false,
+        _ => cfg!(debug_assertions),
+    }
+}
+
+/// The world's prints before a command the watch reads, or None for the
+/// commands it leaves alone: those that play days and the confirmed card,
+/// a table command whose arguments make a move (it asked first), and a
+/// typed line's final reading landed from its own card. A table command
+/// whose arguments make no move (a trade call turned down, a meeting's
+/// answer that isn't final) is watched, so its "no move" holds.
+pub fn before(w: Option<&World>, cmd: &str, args: &Value) -> Option<print::Print> {
+    if TIME.contains(&cmd) || CONFIRMS.contains(&cmd) {
+        return None;
+    }
+    let w = w?;
+    if of(cmd).is_some_and(|b| (b.said)(w, args).is_some()) || final_reading(w, cmd, args) {
+        return None;
+    }
+    Some(print::of(w))
+}
+
+/// A typed line in a meeting that read as an answer that can't be undone
+/// comes back unsure, on a card with that one reading, and lands only when
+/// you pick it there (`people_say` with `ticket` and `pick`): that card is
+/// its question, as the talk card is a talk's (`live_talk/say`).
+fn final_reading(w: &World, cmd: &str, args: &Value) -> bool {
+    cmd == "people_say"
+        && args.get("pick").and_then(Value::as_u64).is_some_and(|code| {
+            said::people_answer(w, &json!({ "id": args.get("id").cloned().unwrap_or(Value::Null), "code": code }))
+                .is_some()
+        })
+}
+
+/// After the command: a roster, staff, contract or offer it changed
+/// without asking is a move nobody was asked about.
+pub fn after(w: Option<&World>, cmd: &str, was: print::Print) {
+    let Some(w) = w else { return };
+    let Some(k) = was.changed(&print::of(w)) else { return };
+    if of(cmd).is_some() {
+        panic!(
+            "`{cmd}` changed a {} on arguments its row says make no move: give them their consequence in big/said.rs (sanity check lane A1).",
+            k.key()
+        );
+    }
+    panic!(
+        "`{cmd}` changed a {} without asking first: give it a row in big::TABLE with its consequence (sanity check lane A1).",
+        k.key()
+    );
+}

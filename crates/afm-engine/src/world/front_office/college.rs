@@ -3690,6 +3690,12 @@ pub fn portal_forget(w: &mut World, id: u32) -> Result<String, String> {
     if said_yes(w, id) {
         return Err(SAID_YES.into());
     }
+    // Forgetting a man with your offer out would pull it without the
+    // question a pull asks (big actions, lane A1): as on your board, the
+    // offer comes off first.
+    if w.front_office.college.portal.iter().any(|t| t.id == id && !t.settled && t.offered.is_some()) {
+        return Err("Pull his offer first.".into());
+    }
     w.front_office.college.portal.retain(|t| t.id != id || t.settled);
     Ok("Taken off your portal list.".into())
 }
