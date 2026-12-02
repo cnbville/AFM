@@ -151,24 +151,22 @@ pub fn dashboard(w: &World) -> Value {
         }));
     }
     if let TeamRef::College(p) = me {
-        let class: Vec<usize> = w
-            .people
-            .iter()
-            .enumerate()
-            .filter(|(_, x)| x.cal.commit.is_some_and(|c| c.0 == p) && x.stage == Stage::HighSchool)
-            .map(|(k, _)| k)
-            .collect();
-        if !class.is_empty() {
-            let stars: f64 = class.iter().map(|&k| w.people[k].stars as f64).sum::<f64>() / class.len() as f64;
+        // The class signing next, as the board counts it (`counts::class`).
+        use afm_engine::world::counts;
+        let year = afm_engine::world::front_office::college::next_class(w);
+        let class = counts::class(w, p, year);
+        if class.total() > 0 {
+            let members = counts::class_members(w, p, year);
+            let stars: f64 = members.iter().map(|m| w.people[m.0].stars as f64).sum::<f64>() / members.len() as f64;
             slides.push(json!({
                 "kind": "recruit",
-                "kicker": format!("Class of {}", w.year + 1),
-                "title": format!("{} {}", class.len(), afm_engine::world::folk::noun(class.len(), "commitment")),
+                "kicker": format!("Class of {year}"),
+                "title": class.words(),
                 "sub": format!("Average {stars:.2} stars"),
                 "colors": colors,
                 "go": { "screen": "recruiting", "args": {}, "label": "Recruiting board" },
-                "stat": class.len(),
-                "stat_label": "Committed",
+                "stat": class.total(),
+                "stat_label": "In the class",
             }));
         }
     }

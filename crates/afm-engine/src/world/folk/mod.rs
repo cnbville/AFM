@@ -172,21 +172,7 @@ impl Team {
     /// Everyone on its roster (person indices), leaving out players who
     /// walked away.
     pub fn roster(self, w: &World) -> Vec<usize> {
-        let v: &[usize] = match self {
-            Team::College(p) => &w.programs[p].roster,
-            Team::Nfl(t) => w.clubs.get(t).map_or(&[], |c| &c.roster),
-            Team::High(h) => &w.high_schools[h].roster,
-            Team::Other(f) => {
-                return w.others.teams.get(f).map_or(Vec::new(), |t| {
-                    t.roster
-                        .iter()
-                        .map(|&k| k as usize)
-                        .filter(|&k| w.people.get(k).is_some_and(|p| p.stage != super::Stage::Done))
-                        .collect()
-                });
-            }
-        };
-        v.iter().copied().filter(|&k| w.people.get(k).is_some_and(|p| p.stage != super::Stage::Done)).collect()
+        super::counts::roster(w, self)
     }
 
     /// The state it is in (an NFL club: its market's state when known).

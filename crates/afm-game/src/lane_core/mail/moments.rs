@@ -59,9 +59,12 @@ pub(super) fn hire(w: &World, me: TeamRef, d: Date) -> Reveal {
     let role = w.career.as_ref().and_then(|c| c.role).map_or("Head coach", |r| r.name());
     let (rec, note) = views::season_record(w, me);
     let mut facts = vec![("Last season".to_string(), if note.is_empty() { rec } else { format!("{rec} ({note})") })];
-    let roster = views::roster_people(w, me).len();
-    if roster > 0 {
-        facts.push(("On the roster".into(), roster.to_string()));
+    // The roster as every screen counts it (`counts::roster_count`): an
+    // NFL club's books hold its practice squad and reserve too.
+    let rc = afm_engine::world::counts::roster_count(w, crate::counts::team(me));
+    if rc.on > 0 {
+        let label = if rc.nfl.is_some() { "On the books" } else { "On the roster" };
+        facts.push((label.into(), rc.on.to_string()));
     }
     Reveal {
         date: d,

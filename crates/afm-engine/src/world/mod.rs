@@ -23,6 +23,7 @@ pub use clock::{Back, portal_windows_for};
 pub mod coach;
 mod coach_form;
 pub(crate) mod college;
+pub mod counts;
 pub mod craft_work;
 pub mod data;
 pub mod deals;
