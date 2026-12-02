@@ -104,10 +104,11 @@ jobs:
           --skip lane_capital_drive::tests::the_drive_reads_in_shares_with_its_calls
           --skip lane_capital_seat::tests::the_seat_screen_reads_a_high_school_and_an_nfl_seat
       - run: cargo test --workspace --doc
-  # Every screen script and data file must parse, on every pull request. On
-  # one that skips the engine and changes app/ui, the game's two tests that
-  # read app/ui run here, with the engine and the game built unoptimised (the
-  # libraries they use come from main's "test" cache).
+  # Every screen script and data file must parse, and every colour name the
+  # screens use must exist, on every pull request. On one that skips the
+  # engine and changes app/ui, the game's two tests that read app/ui run here,
+  # with the engine and the game built unoptimised (the libraries they use
+  # come from main's "test" cache).
   ui:
     needs: scope
     if: ${{ !cancelled() }}
@@ -122,6 +123,13 @@ jobs:
           git ls-files -z 'app/ui/*.js' 'reader/ui/*.js' 'ui/showtime/*.js' | xargs -0 -n1 node --check
           git ls-files -z 'app/ui/*.json' 'reader/ui/*.json' 'ui/showtime/*.json' |
             xargs -0 -n1 node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))'
+      # Every var(--name) in the screens names a colour (or size) that the
+      # page defines: CSS drops an unknown name without a word (sanity check
+      # seed 402, K6: the signs in "The stands" were white on white).
+      - name: Every colour name is defined
+        run: |
+          python3 .github/scripts/test_css_vars.py
+          python3 .github/scripts/css_vars.py
       - if: env.UI_TESTS == 'true'
         uses: dtolnay/rust-toolchain@stable
       - if: env.UI_TESTS == 'true'
@@ -139,6 +147,7 @@ jobs:
           --config 'profile.test.package.afm-game.debug=0'
           -- --exact
           screen_names::no_two_screens_declare_the_same_name
+          nav_table::every_screen_is_in_the_sidebar_table
           lane_data::glossary::tests::every_stat_the_game_shows_explains_itself
   # The desktop app (app/src-tauri, outside the workspace) is built on the Mac
   # only on main (mac-app.yml); this checks that it still compiles against the

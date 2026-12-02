@@ -95,6 +95,7 @@ fn letter(w: &afm_engine::world::World, id: u64, subject: &str, by: afm_engine::
         count: 0,
         leads: 0,
         if_not: "The test's own default happens.".into(),
+        job: None,
     }
 }
 
@@ -197,6 +198,9 @@ fn the_nil_payday_with_players_on_no_deal_brings_the_holiday_back() {
     let (mut g, dir) = college_career("nil");
     let payday = {
         let w = g.world.as_mut().unwrap();
+        // The desk is set up the first time its day runs or it is read;
+        // the career is only a few hours old.
+        afm_engine::world::front_office::college::ready(w);
         let payday = w.today.add(10);
         w.dates.money_year = payday;
         w.front_office.college.deals.clear();

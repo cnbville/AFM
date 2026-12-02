@@ -317,6 +317,7 @@ pub(crate) fn memo(w: &mut World, d: Date, minute: u16, from: usize, subject: St
         count: 0,
         leads: 0,
         if_not: String::new(),
+        job: None,
     });
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));
 }

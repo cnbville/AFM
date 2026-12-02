@@ -123,7 +123,9 @@ pub fn lapsing(w: &World, seen: &[Source], before: Moment) -> Option<Decision> {
 /// answer stayed "Needs you" after its day: the lesson letter still open a
 /// week on).
 pub fn mail_open(w: &World, m: &Mail) -> bool {
-    if m.answered.is_some() {
+    // A letter filed under a job you left is there to read, not to answer
+    // (`Mail::job`).
+    if m.answered.is_some() || m.job.is_some() {
         return false;
     }
     if let Some(id) = scene_of(m) {

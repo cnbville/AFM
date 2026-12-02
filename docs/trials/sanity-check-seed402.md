@@ -1,5 +1,7 @@
 # Game sanity check, seed 402 (2026-12-01)
 
+**All findings in one place:** `sanity-check-seed402-all-findings.md` gathers this page, the full-size pass, the two traces and the run's notes, each item once and marked logged, counted, traced or impression. Start there; this page keeps the code pointer for every item.
+
 A triple-A sanity check of the game around the football, not of the football: the sidebar, screens that feel off, old controls, empty and error states, big actions without confirmation, decisions without feedback, time that doesn't stop for you, inbox noise, one concept on several scales, save and load, the first hour. Cain asked for the shared cause of each gap in the code and every occurrence, proven by search. Report only: nothing here is built. Cain's answers of 2026-12-01 are at the end of this page ("Cain's answers"). Nothing goes on an update list without Cain's yes to that item and that list.
 
 Code read at main `ba7d246`. The report with screenshots: https://claude.ai/artifact/AAdwBYDVJM2NxAJwJmjWVL. Screenshots, the running notes and the full occurrence lists are in the project folder at `afm/sanity-check-402/` (`findings.md`, `lists/`, `screenshots/`).
@@ -157,7 +159,7 @@ Claude's picks, Cain's to change. The rule behind all six: a screen takes its pa
 - **K3.** One table part with a pinned name column and a column picker; the 144 tables move to it.
 - **K4.** One empty-state part with three slots (what this is, when it fills, a button to the place that fills it); the 425 hand-written lines move to it.
 - **K5.** A loading state on every screen change. A screen that fails shows the error in its own place with the reason and a retry, not a toast over the old screen. A failed autosave says why and what to do.
-- **K6.** The six undefined colour names become Showtime tokens, and a CI check that every `var(--name)` in the screens is a Showtime token or defined in its file.
+- **K6.** The six undefined colour names become Showtime tokens, and a CI check that every `var(--name)` in the screens is a Showtime token or defined in its file. Built 2026-12-01 (thread "Fix undefined colour tokens"): the 12 places, the World Reader's 2 (`--sub`, `--faint`), and 16 more of the same cause one level down, a name another screen sets on its own root, used where that root isn't (Capital's tabs on four of its six screens, the CFL screen, the cap panel's "Over the cap", `.dim` outside the Press Box screens, the live game's sideline word card, the note line the game plan and the new-career pages borrow from Ground). Claude's picks, Cain's to change: text on an `fg` fill takes `on-fg`; the coverage rows the note calls amber take the screen's own amber (`--sl-bad`); a missed tip and "Over the cap" take `live`; a borrowed name keeps its screen's value and falls back to Showtime elsewhere. The check reads each page's own files (the game, the World Reader, Showtime), not one file: the Press Box names on `.sl` serve 30 screens by design. It can't see where a name is used; that and the class names screens share are in `GAPS.md`.
 
 ### 3. Time, and what needs you: agreed as a problem (2026-12-01)
 

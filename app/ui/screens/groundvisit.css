@@ -79,7 +79,7 @@
 .gv-blanks { display: grid; gap: 4px; }
 .gv-blank { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 12px; background: var(--fill-1); }
 .gv-blank .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; box-shadow: inset 0 0 0 1px var(--hair); }
-.gv-blank.done .n { background: var(--fg); color: var(--bg, #000); box-shadow: none; }
+.gv-blank.done .n { background: var(--fg); color: var(--on-fg); box-shadow: none; }
 .gv-blank b { font-size: 13px; display: block; }
 .gv-blank small { font-size: 11.5px; color: var(--fg2); }
 .gv-blank .d { font-size: 11px; color: var(--sl-dim); }

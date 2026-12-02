@@ -65,6 +65,7 @@ fn answered_letter(date: Date, yes: u8, no: u8, target: u32, pick: u8) -> Mail {
         count: 0,
         leads: 0,
         if_not: String::new(),
+        job: None,
     }
 }
 

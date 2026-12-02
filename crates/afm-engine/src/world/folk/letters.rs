@@ -240,6 +240,7 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
         count: 0,
         if_not: String::new(),
         leads: 0,
+        job: None,
     });
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));
 }

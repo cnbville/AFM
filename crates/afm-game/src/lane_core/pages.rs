@@ -939,31 +939,8 @@ pub fn peek(w: &World, args: &Value) -> Result<Value, String> {
 }
 
 // ---- Search everything (S6) ----
-
-/// The screens search reaches (S6): name and where it goes.
-const SCREENS: &[(&str, &str)] = &[
-    ("Home", "home"),
-    ("Inbox", "inbox"),
-    ("Calendar", "calendar"),
-    ("My players", "myplayers"),
-    ("Roster", "roster"),
-    ("Depth chart", "depth"),
-    ("Training", "training"),
-    ("Recruiting", "recruiting"),
-    ("Contracts", "contracts"),
-    ("Schedule", "schedule"),
-    ("Games", "games"),
-    ("Staff", "staff"),
-    ("News", "news"),
-    ("Standings", "standings"),
-    ("Leaders", "leaders"),
-    ("Player finder", "finder"),
-    ("History and records", "history"),
-    ("Hall of Fame", "history"),
-    ("Your team", "team"),
-    ("You", "you"),
-    ("Settings", "settings"),
-];
+// Screens are found on the screens' side, from the sidebar's table
+// (`app/ui/nav.js`, `navFind`), which knows the seat's screens and tabs.
 
 /// How many players the bar lists, and how many matches it only counts.
 const FIND_PLAYERS: usize = 12;
@@ -1091,14 +1068,6 @@ pub fn find(w: &World, q: &str) -> Value {
     }
     if !records.is_empty() {
         groups.push(json!({ "name": "Records", "items": records }));
-    }
-    let screens: Vec<Value> = SCREENS
-        .iter()
-        .filter(|(n, _)| hit(n))
-        .map(|(n, go)| json!({ "kind": "screen", "name": n, "go": go, "sub": "Screen" }))
-        .collect();
-    if !screens.is_empty() {
-        groups.push(json!({ "name": "Screens", "items": screens }));
     }
     let notes: Vec<Value> = desk::notes(w)["notes"]
         .as_array()

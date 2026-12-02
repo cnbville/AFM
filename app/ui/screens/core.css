@@ -711,7 +711,7 @@ html.calm.reading .frame { transform: none; }
 .tp-leg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .tp-capbar { height: 10px; border-radius: 5px; background: var(--fill-2); overflow: hidden; display: flex; }
 .tp-capbar i { display: block; height: 100%; }
-.tp-low { color: var(--dv-low, #f0a35e); }
+.tp-low { color: var(--live); }
 .tbl tr.tp-this td .link.team { font-weight: 800; }
 .tbl tr.tp-mine td .link.team { color: var(--gold); }
 /* The high school middle: talent by class as rows of dots, and the roster's read bars. */

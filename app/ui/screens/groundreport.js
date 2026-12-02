@@ -15,7 +15,6 @@
 "use strict";
 
 I.gdreport = '<path d="M6 3.5h9l4 4V20.5H6z"/><path d="M14.5 3.5V8H19"/><path d="M9 12h7M9 15.5h7"/>';
-navAdd({ go: "groundreport", label: "Ground report", icon: "gdreport", sec: "ground", after: "groundperson", seats: ["college"] });
 CRUMBS.groundreport = "Ground report";
 
 const GRP = { faces: [] };

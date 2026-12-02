@@ -500,17 +500,11 @@ pub(crate) fn day(w: &mut World, d: Date) {
 /// your own ties, and your roots (GR7): your own high school's coach
 /// Trusted, your hometown's coaches and your old schools' coaches Known.
 /// Only people at Known or better are kept; the rest stay day one until
-/// someone deals with them.
+/// someone deals with them. The program's ties stay with it and your own go
+/// with you: the job you left let go of its program's rows the day it
+/// ended (`ground::close`, sanity check Y1).
 fn seed(w: &mut World, prog: usize, you: usize, d: Date) {
     w.ground.seeded = Some((you as u32, prog as u32));
-    // The program's ties stay with it and your own go with you: drop
-    // whatever another program held.
-    let keep = holders(w, prog);
-    // Your own word's credit with each college staff (you as the person,
-    // `scouting/hs.rs`) stays wherever you go.
-    let me = Who::Coach(you as u32);
-    w.ground.memories.retain(|m| keep.contains(&m.holder) || m.holder == Holder::Coach(you as u32) || m.who == me);
-    w.ground.told.clear();
     let ph = Holder::Program(prog as u32);
     for h in 0..w.high_schools.len() {
         for who in [people::head_coach_of(w, h), Some(Who::Counselor(h as u32))].into_iter().flatten() {
@@ -1288,6 +1282,7 @@ pub(crate) fn post(w: &mut World, who: Who, d: Date, head: Head, subject: String
         count: 0,
         leads: 0,
         if_not: String::new(),
+        job: None,
     });
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));
 }

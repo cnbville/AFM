@@ -752,6 +752,8 @@ pub(crate) fn hired(w: &mut World, e: Employer, r: Role) {
     crate::world::scouting::dept::inherit(w);
     let name = employer_name(w, e);
     post(w, today, level_of(e), format!("You start as {} at {name}.", r.name()), false);
+    // The old job's desk closes, unless it is the same team (sanity check Y1).
+    crate::world::seat::job_changed(w);
 }
 
 /// The first line in the inbox of a career that starts on a staff or out
@@ -828,6 +830,12 @@ pub(crate) fn left(w: &mut World, why: &str) {
             format!("You are out at {name} ({why}). Your job market page lists what's open and what you'd take."),
             true,
         );
+    }
+    // The job's desk closes with it (sanity check Y1). A move straight to
+    // another job, or a promotion, is followed by its hire, which closes it
+    // there if the team changed.
+    if !matches!(why, "left for another job" | "promoted") {
+        crate::world::seat::job_changed(w);
     }
 }
 

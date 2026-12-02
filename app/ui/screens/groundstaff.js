@@ -21,7 +21,6 @@
 "use strict";
 
 I.gdstaff = '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3.5 2.7-5.5 5.5-5.5s5 2 5.5 5.5"/><circle cx="17" cy="9.5" r="2.3"/><path d="M16 14c2.4 0 4 1.5 4.5 4.5"/>';
-navAdd({ go: "groundstaff", label: "Your men", icon: "gdstaff", sec: "ground", after: "groundreport", seats: ["college"], show: () => typeof foIsHead !== "function" || foIsHead(), badge: () => GS.n });
 CRUMBS.groundstaff = "Your men";
 
 const GS = { faces: [], said: "", n: 0 };
