@@ -317,7 +317,8 @@ impl Game {
                 notebook::on_save(&self.home, self.save_path.as_deref(), &path);
                 depth_plan::on_save(&self.home, self.save_path.as_deref(), &path);
                 self.save_path = Some(path.clone());
-                Ok(json!({ "saved": path.display().to_string() }))
+                // The name as the Load page lists it, for the screen's word.
+                Ok(json!({ "saved": path.display().to_string(), "name": setup::save_name(&path) }))
             }
             "rename_save" => setup::rename_save(self, args),
             "delete_save" => setup::delete_save(self, args),

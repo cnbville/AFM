@@ -32,7 +32,7 @@ fn files(dir: &Path, ext: &str) -> Vec<Value> {
                 when,
                 json!({
                     "path": path.display().to_string(),
-                    "name": path.file_stem().map(|s| s.to_string_lossy().to_string()),
+                    "name": save_name(&path),
                     "mb": (size as f64 / 1e6).round(),
                     "meta": info,
                     "card": card,
@@ -192,8 +192,19 @@ pub fn reveal(g: &Game, args: &Value) -> Result<Value, String> {
     Ok(json!({ "shown": p.display().to_string() }))
 }
 
+/// A save by hand. A failure names the save as the Load page lists it, not
+/// its path, and says why and what to do (`files::write_failed`).
 pub fn write(w: &World, path: &Path) -> Result<(), String> {
-    crate::files::write_world(w, path).map_err(|e| format!("Could not save {}: {e}", path.display()))
+    crate::files::write_world(w, path).map_err(|e| {
+        let (why, todo) = crate::files::write_failed(&e);
+        format!("Could not save \"{}\": {why}. {todo}", save_name(path))
+    })
+}
+
+/// A save's name as the Load page lists it: its file's name without the
+/// extension (`files`).
+pub fn save_name(path: &Path) -> String {
+    path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
 }
 
 pub fn file_safe(name: &str) -> String {

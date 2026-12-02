@@ -447,3 +447,6 @@ body:has(.pg) .toasts { bottom: 96px; }
 .pg-rel li::before { content: ""; position: absolute; left: 0; top: .6em; width: 6px; height: 2px; border-radius: 1px; background: var(--pg-amber); }
 /* A dot on the menu line when a version came out since you last looked. */
 .pg-mi .pg-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pg-amber); }
+
+/* A page before a career, drawn again and taking its time: it stays, dimmed (K5). */
+.pg-main[aria-busy="true"] > * { opacity: 0.55; transition: opacity 0.2s; }

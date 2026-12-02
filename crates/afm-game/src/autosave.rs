@@ -33,6 +33,12 @@
 //!   the game into swap and froze the app for minutes. Screens that only read
 //!   change next to nothing and go on as before.
 //!
+//! - Says why: a failed autosave answers why and what to do, in plain words
+//!   (sanity check seed 402, K5: the sidebar said "Autosave failed" and no
+//!   more). The child sends its reason back on a socket before it leaves,
+//!   since its exit code alone can't carry one, and how it ended (killed by
+//!   the system, crashed) is read from its status (`ended`).
+//!
 //! The screens call `autosave_tick` about every 30 seconds while a career is
 //! open; the game decides whether 10 minutes have passed. Macs and Linux
 //! only (`fork`); elsewhere the tick answers `off`.
@@ -40,6 +46,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+#[cfg(unix)]
+use std::{io::Read, io::Write, os::unix::net::UnixStream};
 
 use serde_json::{Value, json};
 
@@ -55,6 +63,16 @@ const WAIT: Duration = Duration::from_secs(90);
 /// The child's niceness: the screens come first.
 #[cfg(unix)]
 const NICE: i32 = 10;
+/// The child's exit codes past 0: the file could not be written (what it
+/// sent says why), or a bug stopped it (what it sent is the bug's words).
+#[cfg(unix)]
+const WROTE_NOTHING: i32 = 1;
+#[cfg(unix)]
+const PANICKED: i32 = 2;
+/// What to do after most failures, and after a bug.
+const BY_HAND: &str = "Save by hand.";
+#[cfg(unix)]
+const BUG: &str = "Report the bug from the sidebar. A save by hand may hit the same bug.";
 
 #[cfg(unix)]
 mod sys {
@@ -78,8 +96,22 @@ enum Phase {
     Saving { pid: i32, since: Instant, partial: PathBuf },
     /// The file is whole: when, and how long it took.
     Saved { at: Instant, took: f64 },
-    /// It failed: when, and a plain line why.
-    Failed { at: Instant, note: String },
+    /// It failed: when, why and what to do, each a plain sentence.
+    Failed { at: Instant, why: String, todo: String },
+}
+
+impl Phase {
+    /// A failure now. `kept`: the last autosave is still on disk, which the
+    /// line says first, since a failed autosave never touches it.
+    fn failed(why: impl Into<String>, todo: &str, kept: bool) -> Phase {
+        let todo = if kept { format!("Your last autosave is still there. {todo}") } else { todo.to_string() };
+        Phase::Failed { at: Instant::now(), why: why.into(), todo }
+    }
+}
+
+/// Whether the autosave a running one would replace is on disk.
+fn kept(partial: &Path) -> bool {
+    partial.with_extension("afmsave").exists()
 }
 
 /// The phase and the number of the save it belongs to, shared with the
@@ -151,11 +183,15 @@ impl Autosave {
         self.set(Phase::Idle);
     }
 
-    /// A save by hand was taken: its moment counts as the last save. Ends
-    /// a running autosave first (call `cancel` before writing).
+    /// A save by hand was taken: its moment counts as the last save, and a
+    /// failed autosave's word is answered (it asked for this save). Ends a
+    /// running autosave first (call `cancel` before writing).
     pub fn saved_by_hand(&mut self) {
         self.last = Instant::now();
         self.saved_at = self.activity;
+        if matches!(self.phase(), Phase::Failed { .. }) {
+            self.set(Phase::Idle);
+        }
     }
 
     fn set(&self, phase: Phase) {
@@ -191,13 +227,14 @@ impl Autosave {
     /// one comes after the usual 10 minutes. Answers how long it waited.
     pub fn finish_first(&mut self) -> Duration {
         let t = Instant::now();
-        while matches!(self.phase(), Phase::Saving { .. }) {
+        while let Phase::Saving { partial, .. } = self.phase() {
             if t.elapsed() > WAIT {
                 self.cancel();
-                self.set(Phase::Failed {
-                    at: Instant::now(),
-                    note: "The autosave took too long and was stopped so the days could play.".into(),
-                });
+                self.set(Phase::failed(
+                    "It was still writing after 90 seconds, so it was stopped to let the days play.",
+                    BY_HAND,
+                    kept(&partial),
+                ));
                 break;
             }
             std::thread::sleep(Duration::from_millis(25));
@@ -213,7 +250,9 @@ impl Autosave {
             Phase::Idle => json!({ "state": "idle", "next_in": due }),
             Phase::Saving { since, .. } => json!({ "state": "saving", "for": ago(since) }),
             Phase::Saved { at, took } => json!({ "state": "saved", "age": ago(at), "took": took, "next_in": due }),
-            Phase::Failed { at, note } => json!({ "state": "failed", "age": ago(at), "note": note, "next_in": due }),
+            Phase::Failed { at, why, todo } => {
+                json!({ "state": "failed", "age": ago(at), "note": why, "todo": todo, "next_in": due })
+            }
         }
     }
 }
@@ -243,12 +282,11 @@ pub fn tick(g: &mut Game) -> Reply {
     #[cfg(unix)]
     {
         // A save that has run too long is ended.
-        if let Phase::Saving { since, .. } = g.autosave.phase()
+        if let Phase::Saving { since, partial, .. } = g.autosave.phase()
             && since.elapsed() > STUCK
         {
             g.autosave.cancel();
-            g.autosave
-                .set(Phase::Failed { at: Instant::now(), note: "The autosave took too long and was stopped.".into() });
+            g.autosave.set(Phase::failed("It ran for over 20 minutes and was stopped.", BY_HAND, kept(&partial)));
         }
         let a = &g.autosave;
         let owed = a.activity != a.saved_at;
@@ -258,8 +296,8 @@ pub fn tick(g: &mut Game) -> Reply {
             return Ok(g.autosave.status());
         }
         let Some(path) = path_for(g) else { return Ok(g.autosave.status()) };
-        if let Err(note) = start(g, &path) {
-            g.autosave.set(Phase::Failed { at: Instant::now(), note });
+        if let Err(why) = start(g, &path) {
+            g.autosave.set(Phase::failed(why, BY_HAND, path.exists()));
         }
         // The next one counts from now, so a failed one is not retried every tick.
         g.autosave.last = Instant::now();
@@ -269,7 +307,8 @@ pub fn tick(g: &mut Game) -> Reply {
 }
 
 /// Puts the files that go beside the save in place, then forks. The parent
-/// returns at once; the child writes the world and exits.
+/// returns at once; the child writes the world and exits. An error is why
+/// it could not start, as a sentence.
 #[cfg(unix)]
 fn start(g: &mut Game, path: &Path) -> Result<(), String> {
     // What goes beside the save is taken at the same moment as the world.
@@ -282,65 +321,121 @@ fn start(g: &mut Game, path: &Path) -> Result<(), String> {
     depth_plan::on_autosave(&g.home, from.as_deref(), path);
 
     let w = g.world.as_ref().ok_or("No world is loaded.")?;
-    // SAFETY: the child only writes the world to a file and leaves with
-    // `_exit`, touching no lock another thread of the game could hold (the
-    // allocator is fork-safe on Linux and on a Mac). A child that stuck
-    // anyway is ended by the 20 minute limit.
+    fork_writer(&g.autosave.shared, path, || crate::files::write_world(w, path))
+}
+
+/// Forks; the child runs `write` and leaves, the parent returns at once and
+/// a thread of its own waits for the child and sets the phase: saved, or
+/// failed with the child's words or how it ended (`ended`).
+#[cfg(unix)]
+fn fork_writer(
+    shared: &Arc<Mutex<Shared>>,
+    path: &Path,
+    write: impl FnOnce() -> std::io::Result<()>,
+) -> Result<(), String> {
+    let could_not = |e: std::io::Error| match e.kind() {
+        std::io::ErrorKind::OutOfMemory => "It couldn't start: there wasn't enough free memory.".to_string(),
+        _ => format!("It couldn't start. The system said: {e}."),
+    };
+    // The child's words come back on a socket: its exit code can't say why.
+    let (tell, hear) = UnixStream::pair().map_err(could_not)?;
+    // SAFETY: the child only writes the world to a file and its words to
+    // the socket and leaves with `_exit`, touching no lock another thread
+    // of the game could hold (the allocator is fork-safe on Linux and on a
+    // Mac). A child that stuck anyway is ended by the 20 minute limit.
     let pid = unsafe { sys::fork() };
     if pid < 0 {
-        return Err(format!("The autosave could not start: {}", std::io::Error::last_os_error()));
+        return Err(could_not(std::io::Error::last_os_error()));
     }
     if pid == 0 {
-        child(w, path);
+        drop(hear);
+        child(write, tell);
     }
+    // The child's end closes only in the child now, so the read below ends
+    // when the child does.
+    drop(tell);
+    let partial = path.with_extension("partial");
     let token = {
-        let mut s = g.autosave.shared.lock().map_err(|_| "The autosave state is locked.".to_string())?;
+        let mut s = shared.lock().map_err(|_| "It couldn't start: an earlier error locked it.".to_string())?;
         s.token += 1;
-        s.phase = Phase::Saving { pid, since: Instant::now(), partial: path.with_extension("partial") };
+        s.phase = Phase::Saving { pid, since: Instant::now(), partial: partial.clone() };
         s.token
     };
-    let shared = g.autosave.shared.clone();
+    let shared = shared.clone();
     let started = Instant::now();
     std::thread::spawn(move || {
+        let mut said = String::new();
+        let _ = (&hear).read_to_string(&mut said);
         let mut status = 0;
-        let ok = loop {
+        let left = loop {
             // SAFETY: waits for the child this thread was started for.
             let r = unsafe { sys::waitpid(pid, &mut status, 0) };
             if r == pid {
-                // Left by itself with code 0.
-                break status & 0x7f == 0 && (status >> 8) & 0xff == 0;
+                break Some(status);
             }
             if r < 0 && std::io::Error::last_os_error().raw_os_error() != Some(sys::EINTR) {
-                break false;
+                break None;
             }
         };
+        // A cancelled save took its token with it: nothing to say.
         if let Ok(mut s) = shared.lock()
             && s.token == token
         {
-            s.phase = if ok {
-                Phase::Saved { at: Instant::now(), took: started.elapsed().as_secs_f64() }
-            } else {
-                Phase::Failed {
-                    at: Instant::now(),
-                    note: "The autosave did not finish. Your last one is still there.".into(),
-                }
+            s.phase = match left {
+                // Left by itself with code 0.
+                Some(0) => Phase::Saved { at: Instant::now(), took: started.elapsed().as_secs_f64() },
+                _ => ended(left, &said, kept(&partial)),
             };
         }
     });
     Ok(())
 }
 
-/// The forked copy: writes the world as it stands and leaves.
+/// Why a child ended without its file, from how it left (`status` as
+/// `waitpid` gives it, none when it couldn't be read) and what it said.
 #[cfg(unix)]
-fn child(w: &afm_engine::world::World, path: &Path) -> ! {
+fn ended(status: Option<i32>, said: &str, kept: bool) -> Phase {
+    let Some(status) = status else { return Phase::failed("It didn't finish.", BY_HAND, kept) };
+    let (signal, code) = (status & 0x7f, (status >> 8) & 0xff);
+    // What it wrote: why, then on the next line what to do.
+    let (why, todo) = said.split_once('\n').unwrap_or((said, BY_HAND));
+    match (signal, code) {
+        (0, WROTE_NOTHING) if !why.is_empty() => Phase::failed(format!("It couldn't be written: {why}."), todo, kept),
+        (0, PANICKED) => Phase::failed(format!("A bug stopped it while it wrote the world ({why})."), BUG, kept),
+        (0, _) => Phase::failed("It didn't finish.", BY_HAND, kept),
+        // SIGKILL from anyone but the game (a cancel leaves no word): the
+        // system freeing memory, on a Mac and on Linux alike.
+        (9, _) => Phase::failed(
+            "The system stopped it before it finished, most likely to free memory.",
+            "Close other apps if you can, then save by hand.",
+            kept,
+        ),
+        (n, _) => Phase::failed(format!("It crashed before it finished (signal {n})."), BUG, kept),
+    }
+}
+
+/// The forked copy: writes the world as it stands, tells the game why if
+/// it couldn't, and leaves.
+#[cfg(unix)]
+fn child(write: impl FnOnce() -> std::io::Result<()>, mut tell: UnixStream) -> ! {
     // No sound: a message here could wait on a lock the game held.
     std::panic::set_hook(Box::new(|_| {}));
     // SAFETY: lowers this process's own priority.
     unsafe { sys::setpriority(0, 0, NICE) };
-    let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::files::write_world(w, path).is_ok()))
-        .unwrap_or(false);
+    let (code, said) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(write)) {
+        Ok(Ok(())) => (0, String::new()),
+        Ok(Err(e)) => {
+            let (why, todo) = crate::files::write_failed(&e);
+            (WROTE_NOTHING, format!("{why}\n{todo}"))
+        }
+        Err(p) => {
+            let words = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned());
+            (PANICKED, words.unwrap_or_else(|| "no words".into()))
+        }
+    };
+    let _ = tell.write_all(said.as_bytes());
     // SAFETY: ends this process without running the game's destructors.
-    unsafe { sys::_exit(if ok { 0 } else { 1 }) }
+    unsafe { sys::_exit(code) }
 }
 
 #[cfg(test)]
@@ -385,9 +480,79 @@ mod tests {
         assert_eq!(a.status()["state"], "idle");
         a.set(Phase::Saved { at: Instant::now(), took: 12.5 });
         assert_eq!(a.status()["state"], "saved");
-        a.set(Phase::Failed { at: Instant::now(), note: "no".into() });
-        assert_eq!(a.status()["note"], "no");
+        a.set(Phase::failed("It didn't finish.", BY_HAND, false));
+        assert_eq!(a.status()["note"], "It didn't finish.");
+        assert_eq!(a.status()["todo"], "Save by hand.");
+        a.set(Phase::failed("It didn't finish.", BY_HAND, true));
+        assert_eq!(a.status()["todo"], "Your last autosave is still there. Save by hand.");
         a.set(Phase::Saving { pid: 1, since: Instant::now(), partial: PathBuf::new() });
         assert_eq!(a.status()["state"], "saving");
+    }
+
+    /// Runs `write` in a forked child as an autosave does and answers
+    /// where it ended (sanity check seed 402, K5: a failed autosave says
+    /// why and what to do).
+    #[cfg(unix)]
+    fn forked(write: impl FnOnce() -> std::io::Result<()>, kill: bool) -> Value {
+        let dir = std::env::temp_dir().join(format!("afm-autosave-why-{}-{kill}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let a = Autosave::default();
+        fork_writer(&a.shared, &dir.join("Autosave - Test.afmsave"), write).unwrap();
+        if kill && let Phase::Saving { pid, .. } = a.phase() {
+            // The system, not the game: the token stays, so it is told.
+            std::thread::sleep(Duration::from_millis(100));
+            // SAFETY: SIGKILL to the child this test forked.
+            unsafe { sys::kill(pid, sys::SIGKILL) };
+        }
+        for _ in 0..400 {
+            if !matches!(a.phase(), Phase::Saving { .. }) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        a.status()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_autosave_says_why_and_what_to_do() {
+        use std::io::{Error, ErrorKind};
+        assert_eq!(forked(|| Ok(()), false)["state"], "saved");
+
+        let full = forked(|| Err(Error::from(ErrorKind::StorageFull)), false);
+        assert_eq!(full["state"], "failed", "{full}");
+        assert_eq!(full["note"], "It couldn't be written: the disk is full.");
+        assert_eq!(full["todo"], "Free some space on the disk, then save again.");
+
+        let barred = forked(|| Err(Error::from(ErrorKind::PermissionDenied)), false);
+        assert!(barred["note"].as_str().unwrap().contains("isn't allowed to write"), "{barred}");
+
+        let bug = forked(|| panic!("a list ran out"), false);
+        assert_eq!(bug["note"], "A bug stopped it while it wrote the world (a list ran out).");
+        assert_eq!(bug["todo"], BUG);
+
+        let killed = forked(
+            || {
+                std::thread::sleep(Duration::from_secs(30));
+                Ok(())
+            },
+            true,
+        );
+        assert_eq!(killed["note"], "The system stopped it before it finished, most likely to free memory.", "{killed}");
+    }
+
+    #[test]
+    fn a_write_that_fails_says_why_in_plain_words() {
+        use std::io::{Error, ErrorKind};
+        let words = |k| crate::files::write_failed(&Error::from(k));
+        assert_eq!(words(ErrorKind::StorageFull).0, "the disk is full");
+        assert_eq!(words(ErrorKind::QuotaExceeded).0, "the disk is full");
+        assert!(words(ErrorKind::ReadOnlyFilesystem).0.contains("can't be written"));
+        // The system's own error codes land on the same words.
+        assert_eq!(crate::files::write_failed(&Error::from_raw_os_error(28)).0, "the disk is full");
+        assert!(crate::files::write_failed(&Error::from_raw_os_error(13)).0.contains("isn't allowed"));
+        // Anything else keeps the system's words, for a bug report.
+        assert!(words(ErrorKind::Interrupted).0.starts_with("the system said: "));
     }
 }

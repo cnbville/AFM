@@ -57,7 +57,20 @@ Load it from Google Fonts: `family=Archivo:wdth,wght@62..125,400..900`.
 
 All classes start with `st-`. Put `class="st"` on the page body for the base styles.
 
-Surfaces: Glass, Room. Showcase: Hero, Poster, Card, Moment. Live: NowCard, Banner, Sheet. Data: Row, Feed, Numbers, Meter, Table. Navigation: Tabs, Chrome. Status: Pill. Actions: Button, Menu.
+Surfaces: Glass, Room. Showcase: Hero, Poster, Card, Moment. Live: NowCard, Banner, Sheet. Data: Row, Feed, Numbers, Meter, Table. Navigation: Tabs, Chrome. Status: Pill, Loading, Error. Actions: Button, Menu.
+
+## Loading and errors
+
+A page shows its own state in its own place, never in a toast over another page (sanity check seed 402, K5).
+
+- **Loading** (`.st-loading`): what is loading as a label, the word and the seconds, and a short moving bar. Show it only once a page has taken longer than a blink (AFM waits 250 ms), so a quick page never flickers.
+- **Error** (`.st-error`): a thin `live` rule down its left side, what didn't open as a label, one bold line, the reason in plain words, and the ways on: try again, go back, report it.
+
+```html
+<div class="st-loading" role="status"><span class="st-label">Trends</span><b>Loading · 0:07</b><div class="st-bar"><i></i></div></div>
+<div class="st-error" role="alert"><span class="st-label">Trends</span><b>This page didn't open</b><p>No such player.</p>
+  <div class="st-actions"><button class="st-btn small primary">Try again</button><button class="st-btn small glass">Back</button></div></div>
+```
 
 ## Menu
 
