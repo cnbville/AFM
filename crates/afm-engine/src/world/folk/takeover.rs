@@ -22,6 +22,8 @@ use super::facts;
 use super::scene::{self, Doc, DocRow, Kind, Pick, Scene, Who};
 use super::voice::{Facts, Pen, Speaker};
 use super::{Team, coach_link, player_link};
+use crate::calendar::clock;
+use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Weekday};
 use crate::player::Trait;
 use crate::world::{PlayingTime, Stage, World};
@@ -219,7 +221,10 @@ fn your_window(w: &mut World, (p, open, close): (usize, Date, Date)) {
         crate::calendar::Loudness::Medium,
         false,
         "NCAA: coaching-change window",
-        &format!("The coaching-change transfer window opens for your players today and runs until {}.", close.pretty()),
+        &format!(
+            "The coaching-change transfer window opens for your players today and runs until {}.",
+            date_text(close)
+        ),
     );
 }
 
@@ -350,7 +355,7 @@ fn schedule(w: &World, team: Team, _d0: Date) -> Vec<(i32, Kind, u64, String, St
                 Kind::TeamMeeting,
                 0,
                 format!("Your first team meeting at {name}"),
-                format!("{building}, the team room, 7:30 p.m."),
+                format!("{building}, the team room, {}", clock(19 * 60 + 30)),
             ));
             v.push((
                 1,
@@ -364,14 +369,14 @@ fn schedule(w: &World, team: Team, _d0: Date) -> Vec<(i32, Kind, u64, String, St
                 Kind::PressIntro,
                 0,
                 format!("Introduced as {name}'s head coach"),
-                format!("{building}, the media room, 11 a.m."),
+                format!("{building}, the media room, {}", clock(11 * 60)),
             ));
             v.push((
                 1,
                 Kind::BossFirst,
                 0,
                 "The athletic director's goals".into(),
-                "The athletic director's office, 3 p.m.".into(),
+                format!("The athletic director's office, {}", clock(15 * 60)),
             ));
             let staff = facts::assistants(w, team);
             for (c, role) in staff.iter().filter(|x| {
@@ -501,7 +506,7 @@ fn schedule(w: &World, team: Team, _d0: Date) -> Vec<(i32, Kind, u64, String, St
                 Kind::BossFirst,
                 0,
                 "The principal and the athletic director".into(),
-                format!("{school}, the principal's office, 7:15 a.m."),
+                format!("{school}, the principal's office, {}", clock(7 * 60 + 15)),
             ));
             v.push((0, Kind::HireReaction, 0, "How the town took your hire".into(), "The front office".into()));
             v.push((
@@ -548,7 +553,13 @@ fn schedule(w: &World, team: Team, _d0: Date) -> Vec<(i32, Kind, u64, String, St
             for k in 0..n.min(2) {
                 v.push((6, Kind::Booster, k as u64, String::new(), String::new()));
             }
-            v.push((7, Kind::Parents, 0, "The parents' meeting".into(), format!("{school}, the cafeteria, 7 p.m.")));
+            v.push((
+                7,
+                Kind::Parents,
+                0,
+                "The parents' meeting".into(),
+                format!("{school}, the cafeteria, {}", clock(19 * 60)),
+            ));
             v.push((
                 8,
                 Kind::Feeder,
@@ -2691,7 +2702,7 @@ fn flight_risks(w: &mut World, s: &mut Scene, team: Team) {
         "{srcname} has the list ready. {}",
         match team {
             Team::College(_) => {
-                let win = w.folk.window.map(|x| x.1.pretty());
+                let win = w.folk.window.map(|x| date_text(x.1));
                 match win {
                     Some(d) => format!("The coaching-change window opens {d}: fifteen days when any of your players can enter the portal and play next fall."),
                     None => "There's no coaching-change window in this era, but the next regular window comes all the same.".into(),
@@ -3036,7 +3047,7 @@ fn signee_open(w: &mut World, s: &mut Scene, team: Team) {
     let name = pp.name.clone();
     let first = name.split_whitespace().next().unwrap_or("He").to_string();
     let stars = crate::world::recruiting::recruiting_stars(pp);
-    let signed = pp.cal.signed.map(|x| x.date.pretty()).unwrap_or_default();
+    let signed = pp.cal.signed.map(|x| date_text(x.date)).unwrap_or_default();
     let others: Vec<String> =
         pp.cal.offers.iter().filter(|&&o| o != p).take(2).map(|&o| w.program_name(o).to_string()).collect();
     let old = w.folk.takeover.as_ref().and_then(|t| t.old_coach).map(|o| {
@@ -3777,7 +3788,7 @@ fn tour(w: &mut World, s: &mut Scene, team: Team) {
             title: "The schedule already set".into(),
             note: "Signed years ago; yours to play.".into(),
             cols: vec!["Date".into(), "Game".into()],
-            rows: fixtures.into_iter().map(|(d, t)| DocRow { pid: None, cells: vec![d.pretty(), t] }).collect(),
+            rows: fixtures.into_iter().map(|(d, t)| DocRow { pid: None, cells: vec![date_text(d), t] }).collect(),
         });
     }
     s.pick(120, "Thank him for the tour.", "Praise", "warm", "Filed in the takeover file.");
@@ -3802,14 +3813,14 @@ fn plan(w: &mut World, s: &mut Scene, team: Team) {
         title: "What's due".into(),
         note: "From now to fall camp.".into(),
         cols: vec!["Date".into(), "What".into()],
-        rows: due.iter().map(|(d, t)| DocRow { pid: None, cells: vec![d.pretty(), t.clone()] }).collect(),
+        rows: due.iter().map(|(d, t)| DocRow { pid: None, cells: vec![date_text(*d), t.clone()] }).collect(),
     });
     for (d, t) in due.iter().take(6) {
         super::note(
             w,
             "plan",
             host.as_ref().map_or("Your staff".into(), |h| h.link()),
-            format!("{}: {t}", d.pretty()),
+            format!("{}: {t}", date_text(*d)),
             None,
         );
     }

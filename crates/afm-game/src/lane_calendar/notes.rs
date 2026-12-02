@@ -24,7 +24,7 @@ use afm_engine::world::eligibility as el;
 use afm_engine::world::hs_year;
 use afm_engine::world::pro::market::VESTED_SEASONS;
 
-use super::{K, Lv, short_day};
+use super::{K, Lv};
 
 /// One note on one day.
 pub(super) struct Hit {
@@ -269,7 +269,7 @@ fn declare_text(y: &YearDates) -> String {
     let late = y.title_game.add(4);
     let base = "Players with no eligibility left, and underclassmen going pro, declare today.";
     if late > y.declare_deadline {
-        format!("{base} Teams still in the playoffs wait until {}.", short_day(late))
+        format!("{base} Teams still in the playoffs wait until {}.", afm_engine::calendar::day_text(late))
     } else {
         base.to_string()
     }

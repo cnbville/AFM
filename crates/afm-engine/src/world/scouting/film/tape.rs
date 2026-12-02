@@ -11,6 +11,7 @@
 //! Nothing here changes the world: it only reads it.
 
 use crate::attributes::Attr;
+use crate::calendar::date_text;
 use crate::game::pose::{Act, BallMode};
 use crate::game::sim::Frame;
 use crate::game::stats::PlayType;
@@ -525,7 +526,7 @@ fn tape_of(w: &World, id: u32, live: Option<crate::calendar::Date>, set: u8) -> 
         let side = if home { 0 } else { 1 };
         let look = Look { hash: s.rules.hash as f32, name: &|id| name_of(w, id) };
         let label = match (live, src) {
-            (Some(d), _) => format!("{} {} {}", d.pretty(), if home { "vs" } else { "at" }, name),
+            (Some(d), _) => format!("{} {} {}", date_text(d), if home { "vs" } else { "at" }, name),
             (None, _) if practice => format!("Practice {}, {name}'s looks", 3 * set as usize + k + 1),
             // A college player's high school tape says so.
             (None, Source::OldSchool(_, year)) => {
@@ -562,7 +563,7 @@ pub fn our_tape(w: &World, id: u32) -> Result<Tape, String> {
         let res = rs.play(true);
         let look = Look { hash: rs.rules.hash as f32, name: &|id| name_of(w, id) };
         let opp = 1 - side;
-        let label = format!("{} {} {}", g.date.pretty(), if side == 0 { "vs" } else { "at" }, g.names[opp]);
+        let label = format!("{} {} {}", date_text(g.date), if side == 0 { "vs" } else { "at" }, g.names[opp]);
         let st = strength(if opp == 0 { &rs.home } else { &rs.away });
         let gi = tape.games.len() as u8;
         tape.games.push(Game { label, strength: st });

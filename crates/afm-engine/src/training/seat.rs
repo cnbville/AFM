@@ -1104,10 +1104,10 @@ pub fn planned(w: &World, st: &SeatTeam, monday: Date) -> PlannedWeek {
     if wk != before {
         for (k, (a, b)) in before.days.iter().zip(wk.days.iter()).enumerate() {
             if a != b {
-                let day = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][k];
+                let day = crate::calendar::Weekday::ALL[k].name();
                 if heat_cut.0 & (1 << k) != 0 {
                     fitted.push(format!(
-                        "{day}: heat index {:.0} F at 3pm, so the state's heat rule cuts practice to an hour, moved to the evening.",
+                        "{day}: heat index {:.0} F at 3 PM, so the state's heat rule cuts practice to an hour, moved to the evening.",
                         heat_cut.1[k]
                     ));
                 } else {
@@ -2123,7 +2123,7 @@ fn heat_week(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, seed: u64,
             continue;
         }
         if st.heat {
-            w.training.note(date, 0, "trainers", format!("Heat index {hi:.0} F at 3pm: practice cut to an hour and moved to the evening, by the state's heat rule."));
+            w.training.note(date, 0, "trainers", format!("Heat index {hi:.0} F at 3 PM: practice cut to an hour and moved to the evening, by the state's heat rule."));
             continue;
         }
         let mut hurt_today = Vec::new();
