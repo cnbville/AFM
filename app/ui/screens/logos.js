@@ -159,7 +159,7 @@ screens.logos = async () => {
   if (LGR.review) return lgReviewHtml();
   const st = await api("logos_status");
   const ids = st.packs.flatMap((p) => p.sample);
-  const seg = (k, cur, on, off) => `<div class="seg">${[[true, on], [false, off]].map(([v, t]) => `<button data-lgact="set" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join("")}</div>`;
+  const onOff = (k, cur, label) => stToggle(`data-lgact="set" data-k="${k}" data-v="${!cur}" aria-label="${label}"`, cur, "");
   const packs = st.packs.length
     ? st.packs.map((p) => `<div class="lgo-pack">
         <div class="lgo-stack">${p.sample.map((id) => logoImg({ id })).join("")}</div>
@@ -171,8 +171,8 @@ screens.logos = async () => {
   ids.forEach((id) => logoSrc(id));
   return `<div class="pad lgo">${pageHead({ kicker: "Settings", title: "Logos", sub: "AFM has no logos of its own. A pack you install is copied into the game's folder, used by every save on this computer and never sent anywhere." })}
     <div class="lgo-bar"><button class="st-btn primary" data-lgact="install">Install a logo pack…</button>
-      <div class="setrow lgo-set"><div><b>Show logos</b><small>Off shows every team's drawn mark</small></div>${seg("show", st.show, "On", "Off")}</div>
-      ${st.world_fictional ? `<div class="setrow lgo-set"><div><b>In this fictional-names world</b><small>Real logos beside made-up names</small></div>${seg("fictional", st.fictional, "On", "Off")}</div>` : ""}</div>
+      <div class="setrow lgo-set"><div><b>Show logos</b><small>Off shows every team's drawn mark</small></div>${onOff("show", st.show, "Show logos")}</div>
+      ${st.world_fictional ? `<div class="setrow lgo-set"><div><b>In this fictional-names world</b><small>Real logos beside made-up names</small></div>${onOff("fictional", st.fictional, "Real logos beside made-up names")}</div>` : ""}</div>
     <div class="lgo-packs">${packs}</div>
     <div class="grid2 lgo-help">
       <div class="panel"><h2>What a pack is</h2><p class="sub">A folder of pictures (SVG, PNG, JPG or WebP), one or more per team, the way Football Manager's logo packs work. Pick the folder; the game reads every picture in it and its folders, shows what it found and keeps nothing until you press "Use these logos". A later pack's logo wins for a team both have.</p></div>
@@ -209,7 +209,7 @@ function lgReviewHtml() {
     : `<div class="empty">Nothing here.</div>`;
   return `<div class="pad lgo">${pageHead({ kicker: "Settings · Logos · install", title: esc(R.name), sub: `${lgPlural(R.rows.length, "picture")} found. Nothing is kept until you press "Use these logos".${R.notes.length ? " " + esc(R.notes.join(". ")) + "." : ""}` })}
     <div class="lgo-sum"><div><span class="st-label">Teams</span><b>${teams.toLocaleString()}</b></div><div><span class="st-label">Unsure</span><b>${n("unsure")}</b></div><div><span class="st-label">No match</span><b>${n("none")}</b></div><div><span class="st-label">Spare</span><b>${n("spare")}</b><small>other pictures of a team that has one</small></div></div>
-    <div class="tabs lgo-tabs">${LGR_TABS.map(([k, t]) => `<button data-lgact="tab" data-tab="${k}" aria-selected="${R.tab === k}">${t}<small>${n(k)}</small></button>`).join("")}</div>
+    ${stTabs('class="lgo-tabrow" aria-label="Logos"', LGR_TABS.map(([k, t]) => [k, t, { badge: n(k) }]), R.tab, (k) => `data-lgact="tab" data-tab="${k}"`)}
     ${body}
     <div class="lgo-foot"><button class="st-btn primary" data-lgact="apply">Use these logos</button><button class="st-btn ghost" data-lgact="cancel">Cancel</button><span class="muted">Remove takes a whole pack out again.</span></div></div>`;
 }

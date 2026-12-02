@@ -192,7 +192,7 @@ screens.legacy_ambitions = async () => {
   }).join("");
   const slots = [];
   x.held.forEach((a) => slots.push(`<div class="lgy-sl held"><div class="lgy-amt"><b>${esc(a.title)}</b><span class="lgy-chip">${a.loud ? "Said out loud" : "Private"}</span></div><span class="sub small">Already yours: it counts toward your three.</span></div>`));
-  picked.forEach((o) => slots.push(`<div class="lgy-sl"><div class="lgy-amt"><b>${esc(o.title)}</b><div class="seg lgy-seg"><button data-act="lgloud" data-id="${o.id}" data-loud="0" aria-pressed="${!o.loud}">Private</button><button data-act="lgloud" data-id="${o.id}" data-loud="1" aria-pressed="${o.loud}">Out loud</button></div></div><span class="small ${o.loud ? "lgy-gold" : "lgy-dim"}">${o.loud ? "Out loud: every step pays more, the press and fans hold you to it, and it becomes a story. If it closes, it costs reputation." : "Private: safer and pays less. If it closes, it just ends."}</span></div>`));
+  picked.forEach((o) => slots.push(`<div class="lgy-sl"><div class="lgy-amt"><b>${esc(o.title)}</b>${stSwitch('aria-label="Private or out loud"', [[0, "Private"], [1, "Out loud"]], o.loud ? 1 : 0, (v) => `data-act="lgloud" data-id="${o.id}" data-loud="${v}"`)}</div><span class="small ${o.loud ? "lgy-gold" : "lgy-dim"}">${o.loud ? "Out loud: every step pays more, the press and fans hold you to it, and it becomes a story. If it closes, it costs reputation." : "Private: safer and pays less. If it closes, it just ends."}</span></div>`));
   while (slots.length < x.max) slots.push('<div class="lgy-sl open"><b>An open slot</b><span class="sub small">Pick one on the left, or leave it open: new ones come when your life changes.</span></div>');
   const quotes = picked.filter((o) => o.loud).map((o) => `<span class="lgy-q">"${esc(o.quote)}"</span>`).join("");
   return `<div class="pad sl lg">
@@ -266,14 +266,14 @@ function lgViz(v, wide) {
 function lgControls(p, x) {
   const e = x.extra || {};
   if (p.code === "L1" && e.window != null) {
-    return `<div class="lgy-ctl"><span class="st-label">This league year</span><div class="seg lgy-seg">${["Hold", "Push in", "Reload"].map((t, k) => `<button data-act="lgwindow" data-v="${k}" aria-pressed="${e.window === k}">${t}</button>`).join("")}</div></div>`;
+    return `<div class="lgy-ctl"><span class="st-label">This league year</span>${stSwitch('aria-label="This league year"', ["Hold", "Push in", "Reload"].map((t, k) => [k, t]), e.window, { act: "lgwindow" })}</div>`;
   }
   if (p.code === "L9" && e.split) {
     const tot = e.split.reduce((a, b) => a + b, 0) || 1;
     const now = e.split.map((s) => Math.round((s / tot) * 100));
     const presets = [["Keep your stars", [0.6, 0.2, 0.2]], ["Balanced", [0.4, 0.3, 0.3]], ["Transfers", [0.3, 0.5, 0.2]], ["The new class", [0.3, 0.2, 0.5]]];
     const on = (s) => s.every((v, i) => Math.abs(v * 100 - now[i]) < 2);
-    return `<div class="lgy-ctl"><span class="st-label">How the collective spends</span><div class="seg lgy-seg">${presets.map(([t, s]) => `<button data-act="lgsplit" data-s="${s.join(",")}" aria-pressed="${on(s)}">${t}</button>`).join("")}</div></div>`;
+    return `<div class="lgy-ctl"><span class="st-label">How the collective spends</span>${stSwitch('aria-label="How the collective spends"', presets.map(([t, s], k) => [k, t]), (k) => on(presets[k][1]), (k) => `data-act="lgsplit" data-s="${presets[k][1].join(",")}"`)}</div>`;
   }
   if (p.code === "L14" && e.feeders && e.feeders.length) {
     const opts = [["playbook", "Your playbook"], ["clinic", "A clinic night"], ["assistant", "An assistant on its staff"], ["equipment", "Equipment ($2,500)"]];

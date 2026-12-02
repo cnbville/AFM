@@ -199,7 +199,7 @@ function aiCardHtml(st) {
   }
   const head = `<h2>Live talks <small>optional · the game plays fully without them</small></h2><p class="small ai-lede">Claude Haiku 5.5 reads your words and writes what comes back. The game decides every result.</p>`;
   const demo = st.fake
-    ? row("Demo", "This browser build answers every call on the fake client, and nothing leaves this machine. The demo shows every box on every page and lets you pick what it answers.", `<div class="seg"><button data-act="aidemo" data-v="" aria-pressed="${!aiDevOn()}">Off</button><button data-act="aidemo" data-v="1" aria-pressed="${aiDevOn()}">On</button></div>`)
+    ? row("Demo", "This browser build answers every call on the fake client, and nothing leaves this machine. The demo shows every box on every page and lets you pick what it answers.", stToggle(`data-act="aidemo" data-v="${aiDevOn() ? "" : "1"}" aria-label="Demo"`, aiDevOn()))
     : "";
   let key;
   if (!st.key_set) {
@@ -277,7 +277,7 @@ async function aiRunChecks(args) {
   await aiCardFresh();
 }
 const aiCardAct = {
-  aidemo: (el) => { prefs.aiDemo = el.dataset.v === "1" ? 1 : 0; savePrefs(); aiDevPaint(); aiCardPaint(); },
+  aidemo: (el) => { prefs.aiDemo = el.dataset.v === "1" ? 1 : 0; savePrefs(); aiDevPaint(); aiCardPaint(); refresh(el); },
   aidemooff: () => { prefs.aiDemo = 0; savePrefs(); aiDevPaint(); aiCardPaint(); if (S.route && !outside(S.route)) refresh(); },
   aikeysave: async (el) => {
     const inp = el.closest("[data-ai-card]").querySelector("[data-ai-key]");

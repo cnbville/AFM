@@ -88,8 +88,9 @@
 .sl-head-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sl-h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; font-stretch: 125%; }
 .sl-h1.sl-hq { font-size: clamp(20px, 2vw, 26px); font-stretch: 100%; line-height: 1.15; max-width: 980px; }
-.sl-head .tabsline { border-bottom: 0; align-self: flex-end; margin-left: 14px; }
-.sl .tabsline button[aria-selected="true"] { border-bottom-color: var(--sl-gold); }
+.sl-head > .st-tabs { align-self: flex-end; margin-left: 14px; }
+/* Showtime's tabs (stTabs) in the Storylines gold. */
+.sl { --st-tab-mark: var(--sl-gold); }
 .sl-head-act { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .sl-head + .goto { margin: -2px 0 14px; }
 
@@ -451,7 +452,7 @@ st-menu.sl-year:not([disabled]):hover, st-menu.sl-year[aria-expanded="true"] { b
 }
 @media (max-width: 1100px) {
   .sl-week, .sl-chapters, .sl-career { grid-template-columns: minmax(0, 1fr); }
-  .sl-head .tabsline { margin-left: 0; order: 3; flex-basis: 100%; }
+  .sl-head > .st-tabs { margin-left: 0; order: 3; flex-basis: 100%; }
 }
 @media (max-width: 860px) {
   .sl-story, .sl-jobs { grid-template-columns: minmax(0, 1fr); }

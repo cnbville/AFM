@@ -80,7 +80,7 @@ screens.groundleads = async (args) => {
   const CAP = 14;
   let shown = rows.slice(0, CAP);
   if (!shown.some((r) => r.kid.id === GL.id)) shown = [...shown.slice(0, CAP - 1), rows.find((r) => r.kid.id === GL.id)];
-  const strip = rows.length > 1 ? `<div class="gl-strip" role="tablist" aria-label="Your leads">${shown.map((r) => `<button class="gl-chip${r.kid.id === GL.id ? " on" : ""}" role="tab" aria-selected="${r.kid.id === GL.id}" data-act="glpick" data-id="${r.kid.id}"><span class="gl-face sm" data-face="${r.kid.id}">${glIni(r.kid.name, 26)}</span><span class="tx"><b>${esc(r.kid.name)}</b><small>${esc(r.kid.pos)} · ${r.filled}/5</small></span></button>`).join("")}${rows.length > shown.length ? `<span class="gl-more">${rows.length - shown.length} more. Next lead walks through them all.</span>` : ""}</div>` : "";
+  const strip = rows.length > 1 ? `<div class="gl-strip" role="group" aria-label="Your leads">${shown.map((r) => `<button class="gl-chip${r.kid.id === GL.id ? " on" : ""}" aria-pressed="${r.kid.id === GL.id}" data-act="glpick" data-id="${r.kid.id}"><span class="gl-face sm" data-face="${r.kid.id}">${glIni(r.kid.name, 26)}</span><span class="tx"><b>${esc(r.kid.name)}</b><small>${esc(r.kid.pos)} · ${r.filled}/5</small></span></button>`).join("")}${rows.length > shown.length ? `<span class="gl-more">${rows.length - shown.length} more. Next lead walks through them all.</span>` : ""}</div>` : "";
   setTimeout(glFaces, 30);
   return `<div class="pad sl gl">${top(x)}${strip}<div class="gl-grid">${glLeft(x)}${glMid(x)}${glRight(x)}</div>${shut}</div>`;
 };

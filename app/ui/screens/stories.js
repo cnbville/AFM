@@ -140,7 +140,7 @@ screens.story = async (a) => {
     const f = keep("sofilter", { v: "all" });
     const kinds = (SO_FILTERS.find((z) => z[0] === f.v) || SO_FILTERS[0])[2];
     const shown = x.entries.filter((e) => !kinds || kinds.includes(e.kind)).reverse();
-    const seg = `<div class="seg wrap">${SO_FILTERS.map(([v, t]) => `<button data-act="sofilter" data-v="${v}" aria-pressed="${f.v === v}">${t}</button>`).join("")}</div>`;
+    const seg = stSwitch('aria-label="Show"', SO_FILTERS.map(([v, t]) => [v, t]), f.v, { act: "sofilter" });
     let year = null;
     let rows = "";
     for (const e of shown) {
@@ -256,7 +256,7 @@ function soSchedule(b) {
 
 function soAnnuals(b) {
   if (!b.magazines.length) return soEmpty("The preseason annuals come out in the summer.");
-  const years = `<div class="seg wrap">${b.years.slice(0, 8).map((y) => `<button data-act="soyear" data-y="${y}" aria-pressed="${y === b.year}">${y}</button>`).join("")}</div>`;
+  const years = stSwitch('aria-label="Year"', b.years.slice(0, 8), b.year, (y) => `data-act="soyear" data-y="${y}"`);
   const mags = b.magazines.map((m) => {
     const top = `<ol class="so-top">${m.top.slice(0, m.nfl ? 32 : 25).map((t) => `<li class="${t.mine ? "mine" : ""}"><span class="so-rank">${t.rank}</span>${soTeam(t.team)}</li>`).join("")}</ol>`;
     const covers = m.covers.length ? `<p><span class="st-label">On the cover</span><br>${m.covers.map(soWhoPos).join("<br>")}</p>` : "";
@@ -332,7 +332,7 @@ function soPregame(b) {
 function soNicknames(b) {
   const views = [["yours", "Your team", b.yours], ["national", "Known everywhere", b.national], ["newest", "Newest", b.newest], ["coaches", "Coaches", b.coaches], ["units", "Units", b.units], ["plays", "Named plays", b.plays]];
   const st = keep("sonicks", { v: b.yours.length ? "yours" : "national" });
-  const seg = `<div class="seg wrap">${views.map(([v, t, l]) => `<button data-act="sonicks" data-v="${v}" aria-pressed="${st.v === v}">${t}<small>${l.length}</small></button>`).join("")}</div>`;
+  const seg = stSwitch('aria-label="Show"', views.map(([v, t, l]) => [v, t, { badge: l.length }]), st.v, { act: "sonicks" });
   let body;
   if (st.v === "units") {
     body = b.units.length ? `<div class="so-nicks">${b.units.map((u) => `<article class="so-nick-card"><div class="so-nick-top"><span class="so-nick-name">${esc(u.name)}</span></div><div class="so-nick-who">${soTeam(u.team)} · ${esc(u.unit)}</div><p>${rich(u.why)} <span class="muted">${u.from === u.last ? u.from : `${u.from}-${u.last}`}</span></p></article>`).join("")}</div>` : soEmpty("No unit has earned a name yet. It takes a season people remember: a defense that smothers everyone, a line that moves anyone.");

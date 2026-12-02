@@ -14,11 +14,9 @@
 .p3-g21 { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
 .p3-g11 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 
-/* tabs: the same line on every board */
-.p3 .tabsline { gap: 0 26px; margin-top: -2px; }
-.p3 .tabsline button { font-size: 14px; padding: 12px 0; }
-.p3 .tabsline button small { color: var(--fg3); margin-left: 6px; font-weight: 600; }
-.p3 .tabsline button[aria-selected="true"] { border-bottom-color: var(--gold); }
+/* tabs (stTabs): the same line on every board, in gold */
+.p3 { --st-tab-mark: var(--gold); }
+.p3 .st-tabs { margin-top: -2px; }
 
 /* the player in play: the same strip on every board */
 .p3-strip { display: grid; grid-template-columns: minmax(330px, 1.3fr) repeat(4, minmax(0, 1fr)); background: #101217; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--hair); }
@@ -85,10 +83,7 @@
 .p3-rad { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--fg3); margin-top: 2px; }
 .p3-opt.on .p3-rad { box-shadow: inset 0 0 0 5px var(--fg); }
 .p3-field { display: grid; gap: 8px; }
-.p3 .seg { border-color: var(--hair); }
-.p3 .seg button { font-size: 13px; padding: 8px 14px; border-right-color: var(--hair); }
-.p3 .seg button[aria-pressed="true"] { background: var(--fg); color: var(--on-fg); }
-.p3 .seg button small { color: inherit; opacity: .6; }
+.p3-field > .st-switch { justify-self: start; }
 .p3-note { padding: 12px 16px; border-radius: 14px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair), inset 3px 0 0 var(--gold); font-size: 13px; color: var(--fg2); line-height: 1.5; }
 .p3-note b { color: var(--fg); }
 .p3-tog { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; padding: 12px 16px; border-radius: 14px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); }

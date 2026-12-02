@@ -383,7 +383,7 @@ async function stepWorld(st) {
     </div>
     <aside class="pg-aside">
       <div class="pg-panel"><div class="pg-ph"><span>Names</span><small>fixed for the whole career</small></div>
-        <div class="pg-pad"><div class="pg-seg" role="group" aria-label="Names"><button class="${names === "real" ? "on" : ""}" ${names === "real" ? "" : "disabled"}>Real names</button><button class="${names === "fictional" ? "on" : ""}" ${names === "fictional" ? "" : "disabled"}>Fictional names</button></div>
+        <div class="pg-pad">${stSwitch('aria-label="Names"', [["real", "Real names", { off: names !== "real" }], ["fictional", "Fictional names", { off: names !== "fictional" }]], names)}
         <p class="pg-note">${names === "real"
           ? "The real NFL clubs, real colleges and their real conferences. Towns are real; high schools, players and coaches are generated either way. A world's names are set when it is built: Build a new world offers fictional names."
           : "Every college, conference and NFL club carries a made-up name. The towns, the cities the clubs play in and the bowls stay real; high schools, players and coaches are generated either way."}</p></div></div>
@@ -787,7 +787,7 @@ async function stepBackground(st) {
   const hover = o.ratings.map((rr) => `.pg-rd:has(.c-${rr.key}:hover) .m-${rr.key},.pg-rd:has(.c-${rr.key}:focus) .m-${rr.key}`).join(",") + "{opacity:1}" +
     o.backgrounds.map((_, j) => `.pg-rd:has(.r-${j}:hover) .t-${j}`).join(",") + "{background:#f4f5f7;top:0;height:14px}";
   const body = `<style>${hover}</style><div class="pg-rd">
-    <div class="pg-rd-top"><span>First job at</span><div class="pg-seg">${RD_LEVELS.map(([kk, n]) => `<button class="${kk === lv ? "on" : ""}" data-pg="rd-level" data-k="${kk}">${n}</button>`).join("")}</div></div>
+    <div class="pg-rd-top"><span>First job at</span>${stSwitch('aria-label="First job at"', RD_LEVELS, lv, (k) => `data-pg="rd-level" data-k="${k}"`)}</div>
     <section class="pg-rd-panel pg-rd-list"><div class="pg-rd-h big"><span>Eleven roads</span><small><i class="lk"></i>locked <i></i>pool <i class="gd"></i>your total</small></div>${rows}
       <p class="pg-rd-foot">Bars share one scale, 0 to 300. Totals were 174 to 239 when the road was one pool; now ${mn} to ${mx}. Point at a rating to mark the roads that lock it.</p></section>
     <section class="pg-rd-mid">
@@ -1023,7 +1023,7 @@ function jobFilters(st, all) {
   // An assistant's seat is on a college or NFL staff (lane 10).
   const levels = st.mode === "assistant" ? LEVELS.filter(([k]) => k !== "hs") : st.mode === "ground" ? LEVELS.filter(([k]) => k !== "other") : LEVELS;
   return `<nav class="pg-panel pg-filters" aria-label="Filters">
-    <div class="pg-seg ${levels.length === 2 ? "two" : levels.length === 4 ? "four" : ""}">${levels.map(([k, t]) => `<button class="${lv === k ? "on" : ""}" data-pg="level" data-k="${k}">${t}</button>`).join("")}</div>
+    ${stSwitch('class="block" aria-label="Level"', levels, lv, (k) => `data-pg="level" data-k="${k}"`)}
     <input class="pg-search" id="pg-q" value="${esc(st.q)}" placeholder="Find a team, town or state" aria-label="Find a team" autocomplete="off">
     <div class="pg-flt" data-keep="flt">${html}</div></nav>`;
 }
@@ -1087,7 +1087,7 @@ function jobFile(st, j) {
       <div><b>Start with no offers out</b><small>${st.noOffers
         ? "The old staff's scholarship offers are pulled the day you take over, their commitments with them, and your board starts empty. Players who signed stay signed."
         : "You inherit the old staff's offers and commitments. For your first month you can still pull any of them, one at a time or all at once."} A new staff resetting the board is how a coaching change goes: no recruit or high school coach holds it against you.</small></div>
-      <div class="pg-seg"><button class="${st.noOffers ? "" : "on"}" data-pg="nooffers" data-k="0">Off</button><button class="${st.noOffers ? "on" : ""}" data-pg="nooffers" data-k="1">On</button></div></div>`
+      ${stToggle(`data-pg="nooffers" data-k="${st.noOffers ? 0 : 1}" aria-label="Start with no offers out"`, st.noOffers, "")}</div>`
     : "";
   return `<aside class="pg-panel pg-jobfile"><div class="pg-filehead">${pgMark(j, true)}<div><b>${esc(j.name)}</b><small>${esc(j.city || j.town ? `${j.city || j.town + ", " + j.state} · ${j.line}` : j.line)}</small></div></div>
     <div class="pg-kv">${kv}</div>${grades}${clean}</aside>`;
@@ -1127,7 +1127,7 @@ function stepFree(st) {
   const [when, rung] = FREE_TEXT[lv];
   const body = `${modesBar(st)}<div class="pg-body"><div class="pg-col">
       <div class="pg-panel"><div class="pg-ph"><span>Where you want to coach</span><small>the jobs you let it be known you want</small></div>
-        <div class="pg-pad"><div class="pg-seg" style="justify-self:start">${LEVELS.map(([k, t]) => `<button class="${lv === k ? "on" : ""}" data-pg="free-level" data-k="${k}">${t}</button>`).join("")}</div>
+        <div class="pg-pad">${stSwitch('style="justify-self:start" aria-label="Level"', LEVELS, lv, (k) => `data-pg="free-level" data-k="${k}"`)}
         <p class="pg-note">${esc(when)}</p><p class="pg-note">${esc(rung)}</p></div></div>
       <div class="pg-panel"><div class="pg-ph"><span>How the market works</span></div><div class="pg-story">
         <div><span>Who calls</span><span>A search reads every name: the coaches who put theirs in and the ones known to want that kind of job. It judges you as it judges them, by your record, your reputation, your ratings as people around football see them, and who on the hiring side knows you.</span></div>
@@ -1223,7 +1223,7 @@ async function stepGround(st) {
   }
   const levels = LEVELS.filter(([k]) => k !== "other");
   const filters = `<nav class="pg-panel pg-filters" aria-label="Filters">
-    <div class="pg-seg">${levels.map(([k, t]) => `<button class="${lv === k ? "on" : ""}" data-pg="level" data-k="${k}">${t}</button>`).join("")}</div>
+    ${stSwitch('class="block" aria-label="Level"', levels, lv, (k) => `data-pg="level" data-k="${k}"`)}
     <input class="pg-search" id="pg-q" value="${esc(st.q)}" placeholder="Find a town, school or state" aria-label="Find a team" autocomplete="off">
     <div class="pg-flt" data-keep="flt">${flt}</div></nav>`;
   const cols = lv === "nfl" ? [["Club", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Market", (j) => `<td>${esc(j.city)}, ${esc(j.state)}</td>`], ["People", (j) => `<td class="n">${j.metro.toFixed(1)} m</td>`], ["First season", (j) => `<td class="n">${j.first}</td>`]]

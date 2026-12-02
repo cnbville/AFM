@@ -552,7 +552,7 @@ function twPrepTable(x) {
     { k: "rust", t: "Rust", l: true, v: (r) => r.prep.rust, f: (r) => (r.prep.rust ? `<span class="amber tw-rustc">${esc(r.prep.rust)}</span>` : '<span class="muted">None</span>') },
     { k: "says", t: "Your staff says", l: true, wrap: true, v: (r) => r.prep.says, f: (r) => (r.prep.says ? `<span class="tw-says ${r.prep.warn ? "amber" : ""}">${esc(r.prep.says)}</span>` : '<span class="muted">—</span>') },
   ];
-  const seg = `<div class="seg tw-seg2">${[["two", "The two-deep"], ["poor", "Poorly prepared or rusty"], ["all", "Everyone"]].map(([v, t]) => `<button data-act="tr-wprep" data-v="${v}" aria-pressed="${k.v === v}">${t}</button>`).join("")}</div>`;
+  const seg = stSwitch('class="tw-prepshow" aria-label="Show"', [["two", "The two-deep"], ["poor", "Poorly prepared or rusty"], ["all", "Everyone"]], k.v, { act: "tr-wprep" });
   return `${seg}${table("trprep", cols, rows, { groupBy: (r) => r.pos, empty: k.v === "poor" ? "Nobody poorly prepared or rusty this week." : "No players." })}`;
 }
 // The week's work by family, yours against your staff's own week.
@@ -756,7 +756,7 @@ function templatesTab(x) {
   const edit = x.head;
   const sel = TR.sel && TR.sel.tpl === t.slot && draft.days[TR.sel.d] && draft.days[TR.sel.d].periods[TR.sel.i] ? TR.sel : null;
   return `<p class="sub">A template is the week your staff runs whenever that kind of week comes round. The rules of the day still apply: your staff trims anything a day doesn't allow.</p>
-    <div class="seg tr-slots">${x.templates.map((s) => `<button data-act="tr-tslot" data-v="${s.slot}" aria-pressed="${s.slot === t.slot}">${esc(s.label)}${s.yours ? " ●" : ""}</button>`).join("")}</div>
+    ${stSwitch('aria-label="Week"', x.templates.map((s) => [s.slot, esc(s.label) + (s.yours ? " ●" : "")]), t.slot, { act: "tr-tslot" })}
     ${edit ? `<div class="st-actions"><button class="st-btn primary small" data-act="tr-tsave" data-slot="${t.slot}" ${draft.dirty ? "" : "disabled"}>Save the template</button>${draft.dirty ? `<button class="st-btn small glass" data-act="tr-tundo" data-slot="${t.slot}">Undo changes</button>` : ""}${t.yours ? `<button class="st-btn small glass" data-act="tr-treset" data-slot="${t.slot}">Use the staff's</button>` : ""}</div>` : ""}
     ${weekBoard(draft.days, x, t.slot, { edit })}${sel ? periodEditor(draft.days[sel.d].periods[sel.i], sel.d, sel.i, x, null) : ""}`;
 }
@@ -813,7 +813,7 @@ playerTab("Development", {
     // A gold dot on Progress when a point moved up a stage lately (topic 9b.2).
     const fresh = cr.points.some((x) => x.note && x.stage > 0);
     const strip = `<div class="panel dv-strip"><div><span class="st-label">Growth</span><b>${trGrowth(d.growth)}</b></div><div><span class="st-label">This year's growth</span><b>${esc(d.year)}</b></div><div><span class="st-label">Practice</span><b>${esc(trCap(d.grade.words))}${d.grade.value ? ` · ${d.grade.value}` : ""}</b></div><div><span class="st-label">Load</span><b>${esc(trCap(d.load.level))}</b></div><div><span class="st-label">Practice role</span><b>${esc(d.role)}</b></div></div>`;
-    const subs = `<div class="dv-subline"><nav class="subtabs" role="tablist">${DEV_SUBS.map((t) => `<button role="tab" data-act="tr-dvsub" data-t="${t}" aria-selected="${t === sub.t}">${t}${t === "Progress" && fresh ? '<span class="dv-dot"></span>' : ""}${t === "Focus" ? `<span class="dv-n">${cr.set}/2</span>` : ""}</button>`).join("")}</nav><span class="muted">${cr.set ? `${trPlural(cr.set, "focus point")} set by you` : cr.points.length ? "His position coach picks his focus" : "No focus yet"}</span></div>`;
+    const subs = `<div class="dv-subline">${stTabs('class="sub" aria-label="Development"', DEV_SUBS.map((t) => [t, t + (t === "Progress" && fresh ? '<span class="dv-dot"></span>' : ""), { badge: t === "Focus" ? `${cr.set}/2` : null }]), sub.t, (t) => `data-act="tr-dvsub" data-t="${t}"`)}<span class="muted">${cr.set ? `${trPlural(cr.set, "focus point")} set by you` : cr.points.length ? "His position coach picks his focus" : "No focus yet"}</span></div>`;
     const body = sub.t === "Progress" ? dvProgress(d) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
     return `<div class="dv" data-pid="${d.id}">${strip}${subs}${body}</div>`;
   },
@@ -1210,7 +1210,7 @@ async function squadDraft(x) {
 function squadCalls(r, x) {
   if (!r.junior) return "";
   const send = x.draft.committee ? `<button class="st-btn small glass" data-act="tr-sqadv" data-id="${r.id}" data-on="${r.sent ? 0 : 1}" aria-pressed="${r.sent}" title="${r.sent ? "On your advisory list: click to take him off" : "Ask the NFL's advisory committee for his round"}">${r.sent ? "Sent to the committee" : "Send to the committee"}</button>` : "";
-  return `<span class="tr-calls">${send}<span class="seg tr-say" title="Your stay-or-go talk">${SQUAD_SAY.map(([v, t]) => `<button data-act="tr-sqtalk" data-id="${r.id}" data-say="${v}" aria-pressed="${r.talk === v}">${t}</button>`).join("")}</span></span>`;
+  return `<span class="tr-calls">${send}${stSwitch('class="small" title="Your stay-or-go talk" aria-label="Your stay-or-go talk"', SQUAD_SAY, r.talk, (v) => `data-act="tr-sqtalk" data-id="${r.id}" data-say="${v}"`)}</span>`;
 }
 // A squad row's projects: the skill project (its year, who set it, a dead
 // end your staff sees) and the body project.
@@ -1285,8 +1285,9 @@ screens.roster = async (a) => {
   const qs = qfState("mine"), qfields = qfFields(x.qf);
   const rows = qfApply(base, qs, qfields);
   const count = (u) => x.rows.filter((r) => r.group === u).length;
-  const seg = `<div class="seg">${[["ALL", "All", x.rows.length], ["OFF", "Offense", count("OFF")], ["DEF", "Defense", count("DEF")], ["ST", "Special teams", count("ST")]].map(([v, t, n]) => `<button data-act="tr-squnit" data-v="${v}" aria-pressed="${f.unit === v}">${t}<small>${n}</small></button>`).join("")}</div>`;
-  const vseg = `<div class="seg tr-views">${views.map((v, i) => `<button data-act="tr-sqview" data-v="${v}" aria-pressed="${v === view}">${viewNames[i]}</button>`).join("")}</div>`;
+  const seg = stSwitch('aria-label="Unit"', [["ALL", "All", x.rows.length], ["OFF", "Offense", count("OFF")], ["DEF", "Defense", count("DEF")], ["ST", "Special teams", count("ST")]].map(([v, t, n]) => [v, t, { badge: n }]), f.unit, { act: "tr-squnit" });
+  // The squad boards' Overview leads the views on your own squad (squadboards.js).
+  const vseg = stSwitch('aria-label="View"', [...(a.overview ? ["Overview"] : []), ...views.map((v, i) => [v, viewNames[i]])], view, { act: "tr-sqview" });
   const out = x.rows.filter((r) => r.practice === "out").length;
   const hurt = x.rows.filter((r) => r.spike).length;
   const dr = x.draft;
@@ -1327,11 +1328,12 @@ screens.depth = async (a) => {
   if (a.kind && !trMine(a)) return depthBase(a);
   const x = await api("boards", {});
   setColors(x.team.colors);
-  const names = [...x.boards.map((b) => b.label), "By position"];
+  // The game plan's Packages page (gameplan.js) is a tab here too.
+  const names = [...x.boards.map((b) => b.label), ...(typeof dpPackagesPage === "function" ? ["Packages"] : []), "By position"];
   const tab = tabOf("trboard", names, a);
   title("Depth chart", tab);
   const head = pageHead({ kicker: `${esc(trTier(x.tier))} · game day`, title: "Depth chart", sub: "Drag a player onto a spot, or click a spot and then a player. Your position coaches' picks show under each spot; where you set an order, the engine plays yours.", goto: trGoto([["Squad", "roster"], ["Training", "training"], ["Playbook", "plans"], ["Game day", "gameday"], ["Schedule", "schedule"]]) });
-  const tabsHtml = tabs("trboard", names.map((n) => { const b = x.boards.find((q) => q.label === n); return b && b.yours ? { name: n, badge: "●" } : n; }), tab);
+  const tabsHtml = tabs("trboard", names.map((n) => { const b = x.boards.find((q) => q.label === n); return b && b.yours ? { name: n, badge: "●" } : n; }), tab, "tr-boards");
   if (tab === "By position") {
     // The position table inside this page's own padding, under its head:
     // without its second "Depth chart" heading, flush to the window's edge.

@@ -15,10 +15,9 @@ screens.calendar = async (a) => {
   title("Calendar", x.title);
   const view = C.view === "List" ? "List" : "Month";
   const kicker = x.head ? `${mark(x.head.team, 40)}` : "";
-  const tabBtn = (n, attrs) => `<button class="cb-tab" ${attrs} aria-selected="${n === view}">${n}</button>`;
   const head = `<div class="cb-head">
     <div class="cb-title">${kicker}<div><div class="st-label">${esc(x.head ? x.head.label : "")}</div><h1>${esc(x.title)}</h1></div>
-      <nav class="cb-tabs" role="tablist">${tabBtn("Month", 'data-act="cbview" data-v="Month"')}${x.level === "other" ? "" : tabBtn("Week", 'data-go="training"') + tabBtn("The year", 'data-go="year"')}${tabBtn("List", 'data-act="cbview" data-v="List"')}</nav></div>
+      ${stTabs('class="large inline cb-views" aria-label="Calendar"', [["Month", "Month", { attrs: 'data-act="cbview" data-v="Month"' }], ...(x.level === "other" ? [] : [["Week", "Week", { attrs: 'data-go="training"' }], ["The year", "The year", { attrs: 'data-go="year"' }]]), ["List", "List", { attrs: 'data-act="cbview" data-v="List"' }]], view)}</div>
     <div class="cb-nav"><button class="cb-btn" data-act="cbmonth" data-v="${x.prev}" aria-label="Previous month">‹</button><button class="cb-btn" data-act="cbmonth" data-v="">Today</button><button class="cb-btn" data-act="cbmonth" data-v="${x.next}" aria-label="Next month">›</button><b>${esc(x.today_text)}</b></div>
   </div>`;
   const body = view === "List" ? cbList(x) : cbMonth(x);

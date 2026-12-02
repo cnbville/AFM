@@ -158,21 +158,20 @@ GOTO.game = () => [["Game pages", "games"], ["Schedule", "schedule"], ["Standing
 const GOTO_AFTER = ["roster", "depth", "training", "recruiting", "contracts", "schedule", "games", "staff", "game"];
 
 // ---------- tabs (L4) ----------
-// One row of tabs: tabs(), the hosts' rows (hosts.js) and the rows pages
-// once wrote by hand are drawn here, so one part can take them all (K2).
+// One row of tabs: tabs() and the hosts' rows (hosts.js), on Showtime's tabs
+// (stTabs, showtime.js; sanity check seed 402, K2).
 // items: {name, on, data, badge}, where data holds the button's data-*
-// attributes ({act: "tab", key: "ytab"}).
+// attributes ({act: "tab", key: "ytab"}); cls the row's classes ("large",
+// "inline" in a head that draws its own line).
 function tabRow(items, cls = "") {
-  return `<div class="tabsline${cls ? " " + cls : ""}" role="tablist">${items.map((t) => {
-    const data = Object.entries(t.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
-    return `<button role="tab"${data} aria-selected="${!!t.on}">${esc(t.name)}${t.badge ? ` <small>${esc(t.badge)}</small>` : ""}</button>`;
-  }).join("")}</div>`;
+  const data = (d) => Object.entries(d || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ");
+  return stTabs(cls ? `class="${cls}"` : "", items.map((t, i) => [i, esc(t.name), { badge: t.badge || null, attrs: data(t.data) }]), (i) => !!items[i].on);
 }
-function tabs(key, list, cur) {
+function tabs(key, list, cur, cls = "") {
   return tabRow(list.map((t) => {
     const name = typeof t === "string" ? t : t.name;
     return { name, on: name === cur, badge: typeof t === "string" ? "" : t.badge, data: { act: "tab", key, t: name } };
-  }));
+  }), cls);
 }
 // A page's own tab row: pageTabs(tabs(key, list, cur)). Drawn on its own,
 // the page shows the row where it stands; drawn by a host as one of its
@@ -1387,9 +1386,9 @@ document.addEventListener("keydown", (ev) => {
 async function holiday() {
   const picked = new Set();
   const { f: box } = dialog(`<b>Go on holiday</b><p class="sub">Your staff runs the team while you're away and makes every call for you, meetings and choices included. The game comes back early for a huge moment (the draft, the NFL's cutdown day and trade deadline, the playoffs and title games, or one of your own team's biggest games) and for a decision of yours that comes due on the way, such as a letter's answer-by day or the NIL payday with players who have no deal: you are back the morning it is due. What is due the day you leave is on the row under Continue.</p>
-    <div class="seg hseg">${[[7, "A week"], [14, "Two weeks"], [30, "A month"], [90, "Three months"]].map(([d, t], i) => `<button type="button" data-days="${d}" aria-pressed="${i === 0}">${t}</button>`).join("")}</div>
+    ${stSwitch('class="hol-span" aria-label="How long"', [[7, "A week"], [14, "Two weeks"], [30, "A month"], [90, "Three months"]], 7, (d) => `data-days="${d}"`)}
     <div class="ho-prev"></div>`, "Go on holiday", async (b) => {
-    const pressed = b.querySelector('.hseg [aria-pressed="true"]');
+    const pressed = b.querySelector('.hol-span [aria-pressed="true"]');
     const days = Number(pressed ? pressed.dataset.days : 7);
     const stops = [...picked];
     const room = document.createElement("div");
@@ -1412,7 +1411,7 @@ async function holiday() {
   let seq = 0;
   const preview = async () => {
     const mine = ++seq;
-    const pressed = box.querySelector('.hseg [aria-pressed="true"]');
+    const pressed = box.querySelector('.hol-span [aria-pressed="true"]');
     try {
       const p = await api("people_holiday_preview", { days: Number(pressed ? pressed.dataset.days : 7) });
       if (mine !== seq || !prev.isConnected) return;
@@ -1875,12 +1874,12 @@ screens.inbox = async (a) => {
     day = m.day;
     return h + ibRow(m);
   }).join("");
-  const seg = [["all", "All", x.total], ["need", "Needs you", x.need], ["unread", "Unread", x.unread], ["read", "Read", x.total - x.unread]].map(([v, t, n]) => `<button data-act="mshow" data-v="${v}" aria-pressed="${M.show === v}">${t}<small>${n}</small></button>`).join("");
+  const seg = stSwitch('aria-label="Show"', [["all", "All", x.total], ["need", "Needs you", x.need], ["unread", "Unread", x.unread], ["read", "Read", x.total - x.unread]].map(([v, t, n]) => [v, t, { badge: n }]), M.show, { act: "mshow" });
   const chips = [["", "All", x.total], ...x.keywords.filter((k) => k.count > 0 || k.name === M.key).map((k) => [k.name, k.name, k.count])].map(([v, t, n]) => `<button class="chip" data-act="mchip" data-v="${esc(v)}" aria-pressed="${M.key === v}">${esc(t)}<small>${n}</small></button>`).join("");
   const none = M.q || M.key || M.saved || M.show !== "all" ? "No mail matches." : "No mail yet. It arrives each morning as the days play.";
   return `<div class="pad inbox ib">
     <header class="phead"><div class="phead-copy"><div class="st-label">${x.unread} unread · ${x.need} need you · kept 30 days</div><div class="h1">Inbox</div></div><div class="phead-act"><div class="msearch">${icon("search")}<input id="mq" value="${esc(M.q)}" placeholder="Search subject, sender and letters" autocomplete="off"></div></div></header>
-    <div class="mbar"><div class="seg">${seg}</div><span class="tspace"></span><button class="tbtn ${M.saved ? "on" : ""}" data-act="msaved">${icon("star")} Saved mails <small>${x.saved}</small></button>${x.asking ? `<button class="tbtn" data-go="asking" title="Calls and texts that come to you">${icon("note")} Asking for you <small>${x.asking}</small></button>` : ""}<button class="tbtn" data-act="notes">${icon("note")} Notes <small>${x.notes}</small></button><button class="tbtn" data-act="mallread">Mark all read</button></div>
+    <div class="mbar">${seg}<span class="tspace"></span><button class="tbtn ${M.saved ? "on" : ""}" data-act="msaved">${icon("star")} Saved mails <small>${x.saved}</small></button>${x.asking ? `<button class="tbtn" data-go="asking" title="Calls and texts that come to you">${icon("note")} Asking for you <small>${x.asking}</small></button>` : ""}<button class="tbtn" data-act="notes">${icon("note")} Notes <small>${x.notes}</small></button><button class="tbtn" data-act="mallread">Mark all read</button></div>
     <div class="ib-chips">${chips}</div>
     <div class="ib-panes"><div class="mlist ib-list" data-keep="iblist">${rows || `<div class="empty">${none}</div>`}</div><div class="ib-read"><div class="ib-empty"><b>Pick a message</b><span>${x.need ? `${x.need} wait${x.need === 1 ? "s" : ""} on you.` : "Nothing waits on you."} Arrow keys move between messages.</span></div></div></div></div>`;
 };
@@ -1965,12 +1964,12 @@ const PT = {
   Reports: (p) => `<div class="grid2"><div class="panel">${readCard(p)}</div><div class="panel"><h2>Reports on file</h2>${(p.reports || []).length ? `<div class="items">${p.reports.map((r) => `<div class="item"><span class="when">${esc(r.date)}</span><span><b>${esc(r.by || "")}</b> ${rich(r.text)}</span></div>`).join("")}</div>` : `<div class="empty">${p.mine ? "Your position coach grades him every week; his read is the bar on each attribute." : "No written reports yet. Put him on your list and your scouts will keep looking."}</div>`}</div></div>`,
   Stats: (p) => {
     const v = keep("pstats", { v: "Seasons" });
-    const seg = ["Seasons", "Game logs", "Splits"].map((t) => `<button data-act="pstatv" data-v="${t}" aria-pressed="${v.v === t}">${t}</button>`).join("");
+    const seg = stSwitch("", ["Seasons", "Game logs", "Splits"], v.v, { act: "pstatv" });
     let body = "";
     if (v.v === "Seasons") body = seasonsTable(p);
     else if (v.v === "Game logs") body = p.game_logs.length ? table("plogs", [{ k: "date", t: "Date", l: true }, { k: "opp", t: "Opponent", l: true }, { k: "result", t: "Result", l: true, f: (r) => `<a class="link" data-go="game" data-index="${r.index}">${esc(r.result)}</a>` }, { k: "line", t: "His line", l: true, wrap: true }], p.game_logs, { tools: false }) : '<div class="empty">Game logs come from the games you play and watch; he hasn\'t played in one yet.</div>';
     else body = p.splits.length ? table("psplits", [{ k: "name", t: "Split", l: true }, { k: "games", t: "G" }, { k: "yards", t: "Yards a game", f: (r) => r.yards.toFixed(1) }, { k: "td", t: "TD" }, { k: "tackles", t: "Tackles a game", f: (r) => r.tackles.toFixed(1) }], p.splits, { tools: false }) : '<div class="empty">No splits until he plays in your games.</div>';
-    return `<div class="tbar"><div class="seg">${seg}</div></div>${body}`;
+    return `<div class="tbar">${seg}</div>${body}`;
   },
   Career: (p) => {
     const hon = p.honors;
@@ -2056,9 +2055,9 @@ function playerTabOf(groups, a) {
 function playerTabBar(groups, cur) {
   const open = groups.find((g) => g.tabs.some((t) => t.name === cur)) || groups[0];
   keep("ptabg", {})[open.name] = cur;
-  const btn = (row, label, t, on, badge) => `<button role="tab" data-act="tab" data-key="ptab" data-t="${esc(t)}" data-v="${row}" aria-selected="${on}">${esc(label)}${badge ? ` <small>${esc(badge)}</small>` : ""}</button>`;
-  const top = `<div class="tabsline" role="tablist">${groups.map((g) => btn("group", g.name, playerTabIn(g), g === open)).join("")}</div>`;
-  const sub = open.tabs.length > 1 ? `<div class="subtabs" role="tablist" aria-label="${esc(open.name)}">${open.tabs.map((t) => btn("tab", t.name, t.name, t.name === cur, t.badge)).join("")}</div>` : "";
+  const each = (row) => (t) => `data-act="tab" data-key="ptab" data-t="${esc(t)}" data-v="${row}"`;
+  const top = stTabs("", groups.map((g) => [playerTabIn(g), esc(g.name)]), (t) => t === playerTabIn(open), each("group"));
+  const sub = open.tabs.length > 1 ? stTabs(`class="sub" aria-label="${esc(open.name)}"`, open.tabs.map((t) => [t.name, esc(t.name), { badge: t.badge || null }]), cur, each("tab")) : "";
   return `<div class="ptabs">${top}${sub}</div>`;
 }
 // A school named for its town reads as the town on its own ("Prattville,
@@ -2446,11 +2445,11 @@ screens.news = async (a) => {
     }
   }
   title("News");
-  const seg = FEEDS.map(([k, t]) => `<button data-act="newskind" data-v="${k}" aria-pressed="${N.kind === k}">${t}</button>`).join("");
-  if (N.kind === "fans") return `<div class="pad">${pageHead({ kicker: "What the town is saying", title: "News", actions: `<div class="seg">${seg}</div>` })}${fansFeed(x.fans)}</div>`;
+  const seg = stSwitch('aria-label="Feed"', FEEDS, N.kind, { act: "newskind" });
+  if (N.kind === "fans") return `<div class="pad">${pageHead({ kicker: "What the town is saying", title: "News", actions: seg })}${fansFeed(x.fans)}</div>`;
   const rows = x.rows.map((r) => `<article class="story ${r.mine ? "mine" : ""} loud-${esc(r.loud || "small")}"><div class="story-art">${posterScene(r.scene || "news", (S.status && S.status.mine && S.status.mine.colors) || ["#3b4252", "#1c1f27"])}</div><div class="story-copy"><div class="story-meta"><span class="st-label">${esc(r.kind)}</span><span class="cert cert-${esc((r.certainty || "").toLowerCase())}" title="How sure the source is">${esc(r.certainty || "")}</span><span class="muted">${esc(r.source || "")} · ${esc(r.date)}</span></div><p>${rich(r.text)}</p>${typeof hpWhy === "function" ? hpWhy(r.why, "small") : ""}${r.chain ? `<a class="link small" data-act="newschain" data-k="${esc(r.chain.key)}">${r.chain.count} more in this story</a>` : ""}</div></article>`).join("");
   const chain = N.chain ? `<div class="chainbar">Following one story <a class="link" data-act="newschain" data-k="">Show everything</a></div>` : "";
-  return `<div class="pad">${pageHead({ kicker: "Rumours are marked as rumours", title: "News", actions: `<div class="seg">${seg}</div>` })}${chain}<div class="stories">${rows || `<div class="empty">${N.kind === "beat" ? "Your beat writers haven't filed anything yet." : "Nothing in this feed yet."}</div>`}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: "Rumours are marked as rumours", title: "News", actions: seg })}${chain}<div class="stories">${rows || `<div class="empty">${N.kind === "beat" ? "Your beat writers haven't filed anything yet." : "Nothing in this feed yet."}</div>`}</div></div>`;
 };
 GOTO.news = () => [["Inbox", "inbox"], ["Calendar", "calendar"], ["Standings", "standings"]];
 
@@ -2590,8 +2589,8 @@ screens.leaders = async (a) => {
   const college = !["nfl", "hs"].includes(x.scope);
   const [a0, a1] = x.scope === "nfl" ? [21, 41] : x.scope === "hs" ? [13, 19] : [17, 26];
   const ages = Array.from({ length: a1 - a0 + 1 }, (_, k) => a0 + k);
-  const bar = `<div class="tbar">${sel("scope", SCOPES, x.scope)}${sel("year", x.years.map((y) => [y, y]), x.year)}${sel("pos", POS_GROUPS.map((p) => [p, p]), L.pos, "Every position")}${college && x.conferences.length ? sel("conf", x.conferences.map((c) => [c, c]), L.conf, "Every conference") : ""}${x.scope === "hs" ? sel("state", Object.entries(STATE_NAMES), L.state || (S.status && S.status.mine && S.status.mine.state) || "", "Your state") : ""}${x.scope !== "nfl" ? sel("cls", (x.scope === "hs" ? ["Fr", "So", "Jr", "Sr"] : ["Fr", "So", "Jr", "Sr", "Gr"]).map((c) => [c, c]), L.cls, "Every class") : ""}${sel("age", ages.map((n) => [n, `Age ${n}`]), L.age, "Every age")}<span class="tspace"></span><div class="seg">${["total", "game", "snap"].map((p) => `<button data-act="lper" data-v="${p}" aria-pressed="${L.per === p}">${p === "total" ? "Totals" : p === "game" ? "Per game" : "Per 100 snaps"}</button>`).join("")}</div></div>
-    <div class="tbar"><div class="seg wrap">${x.views.map((v) => `<button data-act="lview" data-v="${esc(v.name)}" aria-pressed="${view === v.name && !L.columns}">${esc(v.name)}</button>`).join("")}</div><span class="tspace"></span><button class="tchip" data-act="lmine" aria-pressed="${!!L.listed}"><i class="chipdot listed"></i>On my list</button><button class="tbtn" data-act="lcols">Columns</button><button class="tbtn" data-act="lcsv">CSV</button></div>`;
+  const bar = `<div class="tbar">${sel("scope", SCOPES, x.scope)}${sel("year", x.years.map((y) => [y, y]), x.year)}${sel("pos", POS_GROUPS.map((p) => [p, p]), L.pos, "Every position")}${college && x.conferences.length ? sel("conf", x.conferences.map((c) => [c, c]), L.conf, "Every conference") : ""}${x.scope === "hs" ? sel("state", Object.entries(STATE_NAMES), L.state || (S.status && S.status.mine && S.status.mine.state) || "", "Your state") : ""}${x.scope !== "nfl" ? sel("cls", (x.scope === "hs" ? ["Fr", "So", "Jr", "Sr"] : ["Fr", "So", "Jr", "Sr", "Gr"]).map((c) => [c, c]), L.cls, "Every class") : ""}${sel("age", ages.map((n) => [n, `Age ${n}`]), L.age, "Every age")}<span class="tspace"></span>${stSwitch('aria-label="Per"', [["total", "Totals"], ["game", "Per game"], ["snap", "Per 100 snaps"]], L.per, { act: "lper" })}</div>
+    <div class="tbar">${stSwitch('aria-label="View"', x.views.map((v) => [v.name, esc(v.name)]), (n) => view === n && !L.columns, { act: "lview" })}<span class="tspace"></span><button class="tchip" data-act="lmine" aria-pressed="${!!L.listed}"><i class="chipdot listed"></i>On my list</button><button class="tbtn" data-act="lcols">Columns</button><button class="tbtn" data-act="lcsv">CSV</button></div>`;
   return `<div class="pad">${pageHead({ kicker: `${(SCOPES.find((z) => z[0] === x.scope) || ["", x.scope])[1]} · ${x.year} · ${L.per === "total" ? "season totals" : L.per === "game" ? "per game" : "per 100 snaps"}`, title: "Leaderboards", sub: "Rate stats need the usual minimums. Click any number to rank by it; shift-click a heading for a second sort." })}${bar}${html}</div>`;
 };
 GOTO.leaders = () => [["Player finder", "finder"], ["Record books", "history", { tab: "Record book" }], ["Standings", "standings"]];
@@ -2661,7 +2660,7 @@ screens.history = async (a) => {
 // ---------- settings ----------
 screens.settings = async () => {
   title("Settings");
-  const seg = (k, list, cur) => `<div class="seg">${list.map(([v, t]) => `<button data-act="set" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join("")}</div>`;
+  const seg = (k, list, cur) => stSwitch("", list, cur, { act: "set", k });
   const row = (t, sub, ctl) => `<div class="setrow"><div><b>${t}</b><small>${sub}</small></div>${ctl}</div>`;
   const [nf, sb] = await Promise.all([api("no_fire").catch(() => null), api("sandbox").catch(() => null)]);
   const keys = [["Space", "Continue"], ["⌘K", "Search anything"], ["⌘[ and ⌘]", "Back and forward"], ["Shift-click", "Open beside this screen"], ["⌘-click", "Open in its own window"], ["Right-click a name", "Add to my players, add a note, compare"], ["↑ ↓ and return", "Move through a table and open the row"], ["← →", "Older and newer letter"], ["Esc", "Close the letter or panel"]];
@@ -2670,7 +2669,7 @@ screens.settings = async () => {
     ${row("Text size", `${Math.round((Number(prefs.textSize) || 1) * 100)}%`, `<input type="range" min="0.9" max="1.3" step="0.05" value="${Number(prefs.textSize) || 1}" data-act="textsize" aria-label="Text size">`)}
     ${row("Motion", "Reduced motion stops the hero carousel and the letter's rise", seg("motion", [["", "Like the system"], ["full", "Full"], ["reduce", "Reduced"]], prefs.motion || ""))}</div>
     <div class="panel"><h2>Reading</h2>
-    ${row("Hover cards", "A card when you rest on a name", seg("hover", [["", "On"], ["off", "Off"]], prefs.hover || ""))}
+    ${row("Hover cards", "A card when you rest on a name", stToggle(`data-act="set" data-k="hover" data-v="${prefs.hover === "off" ? "" : "off"}" aria-label="Hover cards"`, prefs.hover !== "off"))}
     ${row("Hover delay", "How long to rest first", seg("hoverDelay", [["250", "Quick"], ["", "Normal"], ["900", "Slow"]], prefs.hoverDelay || ""))}</div></div>
     ${sb && sb.career ? sandboxPanel(sb, nf, row) : ""}
     ${await aiSettingsPanel()}
@@ -2684,7 +2683,8 @@ screens.settings = async () => {
 // override is one of its switches, and the times it kept you in a job are
 // listed under it.
 function sandboxPanel(sb, nf, row) {
-  const onOff = (act, on, k) => `<div class="seg"><button data-act="${act}" ${k ? `data-key="${esc(k)}"` : ""} data-v="" aria-pressed="${!on}">Off</button><button data-act="${act}" ${k ? `data-key="${esc(k)}"` : ""} data-v="1" aria-pressed="${on}">On</button></div>`;
+  // A click flips it: data-v is what it turns to.
+  const onOff = (act, on, k) => stToggle(`data-act="${act}"${k ? ` data-key="${esc(k)}"` : ""} data-v="${on ? "" : "1"}"`, on);
   const mark = sb.since ? ` This career is marked as a sandbox career since ${esc(sb.since)}, on its saves too; the mark stays when you turn it off.` : " Turning it on lifts every switch below and marks this career and its saves for good.";
   const groups = [...new Set(sb.switches.map((s) => s.group))];
   const sw = groups.map((g) => `<h3 class="st-label sb-group">${esc(g)}</h3>${sb.switches.filter((s) => s.group === g).map((s) => row(esc(s.label), esc(s.what), onOff("sbsw", s.lifted, s.key))).join("")}`).join("");
@@ -2722,9 +2722,9 @@ if (!screens.studio) screens.studio = async (a) => liveRoom({ kicker: a.kicker |
 
 // The actions the screens above add.
 const CORE_MORE = {
+  // The on/off switches (onOff, stToggle): data-v is what a click turns them to.
   sandbox: async (el) => {
     const on = el.dataset.v === "1";
-    if (el.getAttribute("aria-pressed") === "true") return;
     if (on && !(await sure("Turn on sandbox mode?", "It lifts your own limits for testing; the AI and the world keep the real rules. This career is marked as a sandbox career, on its saves too, even after you turn it off.", "Turn it on"))) return;
     try {
       const r = await api("sandbox_set", { on });
@@ -2734,7 +2734,6 @@ const CORE_MORE = {
     } catch (e) { toast(e.message); }
   },
   sbsw: async (el) => {
-    if (el.getAttribute("aria-pressed") === "true") return;
     const on = el.dataset.v === "1";
     // Lifting a switch with the mode off turns it on: the same question.
     const box = el.closest(".sb-switches");

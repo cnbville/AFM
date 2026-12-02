@@ -119,7 +119,7 @@
     // the week's plan and the teams like us; without it the older tabs.
     if (tab.t === "Report") body = reportTab(h) + (typeof window.dpLikeUs === "function" ? await window.dpLikeUs(h) : "");
     else if (tab.t === "Film room") body = filmTab(h);
-    else if (tab.t === "Game plan") body = typeof window.dpWeekTab === "function" ? await window.dpWeekTab(h, { matchups: matchupsForm(h), fallback: planTab(h) }) : planTab(h);
+    else if (tab.t === "Game plan") body = typeof window.dpWeekTab === "function" ? await window.dpWeekTab(h, { matchups: matchupsForm(h, true), fallback: planTab(h) }) : planTab(h);
     else body = `${settingsPanel(h.settings)}${callingPanel(h.calling)}`;
     const go = goLine([
       ["Their squad", teamArgs(h.opp, "roster")],
@@ -129,7 +129,7 @@
       ["Standings", 'data-go="standings"'],
     ]);
     return `${hero}<div class="pad gd-pad">${go}
-      <div class="tabsline">${tabs.map((t) => `<button data-act="gd-tab" data-t="${t}" aria-selected="${t === tab.t}">${t}${t === "Film room" && h.finds.length ? ` <small class="gd-count">${h.finds.length}</small>` : ""}</button>`).join("")}</div>
+      ${stTabs("", tabs.map((t) => [t, t, { badge: t === "Film room" && h.finds.length ? h.finds.length : null }]), tab.t, (t) => `data-act="gd-tab" data-t="${t}"`)}
       ${body}</div>`;
   };
 
@@ -209,27 +209,29 @@
   function pickSelect(name, cur, options, staffWords) {
     return stMenu(`data-act="gd-plan" data-k="${name}"`, [["staff", staffWords], ["none", "Nobody: play it straight"], ...options.map((o) => [o.id, `${o.name} (${o.pos})${o.seen ? ` · on tape ${o.seen} snap${o.seen === 1 ? "" : "s"}` : ""}`])], cur);
   }
-  function triSeg(name, cur, words) {
+  function triSeg(name, cur, words, block) {
     const v = cur == null ? "staff" : cur ? "yes" : "no";
-    return `<div class="seg">${[["staff", "Staff decides"], ["yes", words[0]], ["no", words[1]]].map(([k, t]) => `<button data-act="gd-plan" data-k="${name}" data-v="${k}" aria-pressed="${v === k}">${t}</button>`).join("")}</div>`;
+    return stSwitch(block ? 'class="block"' : "", [["staff", "Staff decides"], ["yes", words[0]], ["no", words[1]]], v, { act: "gd-plan", k: name });
   }
   // The week's matchups against this opponent: whose corner to throw at,
   // the bracket, the spy, the kicks and the draws.
-  function matchupsForm(h) {
+  // block: the week's plan draws it label over control, each switch the
+  // column's width (gameplan.js, dpWeekTab).
+  function matchupsForm(h, block) {
     const p = h.plan;
     const o = p.options;
     return `<div class="gd-form">
           <label>Throw at their corner<small>your play caller looks his way first</small></label>${pickSelect("target_cb", p.target_cb, o.corners, "Staff decides")}
           <label>Bracket their receiver<small>two men on him, someone short elsewhere</small></label>${pickSelect("bracket", p.bracket, o.receivers, "Staff decides")}
-          <label>Spy their quarterback<small>a linebacker mirrors him instead of rushing or dropping</small></label>${triSeg("spy", p.spy, ["Spy him", "No spy"])}
-          <label>Kick away from their returner<small>shorter, safer kicks: field position for the return</small></label>${triSeg("kick_away", p.kick_away, ["Kick away", "Kick deep to him"])}
-          <label>Draws and screens<small>more of them against edge rushers who win upfield</small></label>${triSeg("draws", p.draws, ["More of them", "As usual"])}
+          <label>Spy their quarterback<small>a linebacker mirrors him instead of rushing or dropping</small></label>${triSeg("spy", p.spy, ["Spy him", "No spy"], block)}
+          <label>Kick away from their returner<small>shorter, safer kicks: field position for the return</small></label>${triSeg("kick_away", p.kick_away, ["Kick away", "Kick deep to him"], block)}
+          <label>Draws and screens<small>more of them against edge rushers who win upfield</small></label>${triSeg("draws", p.draws, ["More of them", "As usual"], block)}
         </div>
         <div class="sub">${p.hints ? `${p.hints} hint${p.hints === 1 ? "" : "s"} from your film study in the plan: your players key those habits from the snaps that show them. ` : ""}The plan holds whether you call the game or your staff does.</div>`;
   }
   function planTab(h) {
     const r = h.rules;
-    const seg = (k, cur, opts) => `<div class="seg">${opts.map(([v, t]) => `<button data-act="gd-rule" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join("")}</div>`;
+    const seg = (k, cur, opts) => stSwitch('class="block"', opts, cur, { act: "gd-rule", k });
     const fourth = { staff: "Your staff decides each one by its own lean and the game.", numbers: "Go for it whenever the model says going wins more often than punting or kicking.", aggressive: "Go for it unless kicking is clearly better (two points of win chance).", conservative: "Kick unless going is clearly better (four points of win chance)." };
     const two = { staff: "Your staff decides by its chart and its trust in the kicker.", chart: "Dick Vermeil's chart in the 4th quarter: go for two when the margin after the touchdown says so (down 2, 5, 9, 10, 13, 17 or 18; up 1, 4, 5, 12, 15 or 19).", kick: "Always kick the extra point." };
     return `<div class="grid2"><div class="panel warm"><h2>Matchups <small>the week's plan against ${esc(h.opp.name)}</small></h2>${matchupsForm(h)}</div>
@@ -244,7 +246,7 @@
   }
 
   function settingsPanel(s) {
-    const seg = (k, cur, opts) => `<div class="seg">${opts.map(([v, t]) => `<button data-act="gd-set" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join("")}</div>`;
+    const seg = (k, cur, opts) => stSwitch("", opts, cur, { act: "gd-set", k });
     const sits = SIT.map(([k, t]) => `<label class="gd-check"><input type="checkbox" data-act="gd-sit" data-k="${k}" ${s.situations[k] ? "checked" : ""} ${s.stop !== "situations" ? "disabled" : ""}> ${t}</label>`).join("");
     return `<div class="panel warm"><h2>How you call it <small>change it between any two snaps</small></h2>
       <div class="gd-form">
@@ -473,13 +475,13 @@
       const ours = v.poss === mine;
       return `<details class="lv-side"><summary>Sideline <small>timeouts ${v.timeouts[mine]} · tempo ${esc(v.tempo)} · a word to a coordinator</small></summary><div class="lv-side-body">
         <div class="lv-row"><button class="st-btn small glass" data-act="lv-timeout" ${v.timeouts[mine] ? "" : "disabled"}><kbd>T</kbd> Timeout</button>
-        ${ours ? `<div class="seg">${[["normal", "Normal"], ["hurry", "No-huddle"], ["milk", "Milk the clock"]].map(([k, t]) => `<button data-act="lv-tempo" data-v="${k}" aria-pressed="${v.tempo === k}">${t}</button>`).join("")}</div>` : ""}</div>
+        ${ours ? stSwitch('aria-label="Tempo"', [["normal", "Normal"], ["hurry", "No-huddle"], ["milk", "Milk the clock"]], v.tempo, { act: "lv-tempo" }) : ""}</div>
         <div class="gd-form small">
           <label>Throw at</label>${stMenu('data-act="lv-word" data-k="target_cb"', [["", "Your coordinator's choice"], ["none", "Nobody in particular"], ...opts(["CB"])])}
           <label>Bracket</label>${stMenu('data-act="lv-word" data-k="bracket"', [["", "Your coordinator's choice"], ["none", "Nobody"], ...opts(["WR", "TE"])])}
-          <label>Their QB</label><div class="seg"><button data-act="lv-wordb" data-k="spy" data-v="1">Spy him</button><button data-act="lv-wordb" data-k="spy" data-v="0">No spy</button></div>
-          <label>Kicking</label><div class="seg"><button data-act="lv-wordb" data-k="kick_away" data-v="1">Away from the returner</button><button data-act="lv-wordb" data-k="kick_away" data-v="0">Kick deep</button></div>
-          <label>Their rush</label><div class="seg"><button data-act="lv-wordb" data-k="draws" data-v="1">Draws and screens</button><button data-act="lv-wordb" data-k="draws" data-v="0">As usual</button></div>
+          <label>Their QB</label>${stSwitch('aria-label="Their QB"', [[1, "Spy him"], [0, "No spy"]], null, { act: "lv-wordb", k: "spy" })}
+          <label>Kicking</label>${stSwitch('aria-label="Kicking"', [[1, "Away from the returner"], [0, "Kick deep"]], null, { act: "lv-wordb", k: "kick_away" })}
+          <label>Their rush</label>${stSwitch('aria-label="Their rush"', [[1, "Draws and screens"], [0, "As usual"]], null, { act: "lv-wordb", k: "draws" })}
         </div></div></details>`;
     };
     if (p.ask === "toss") {
@@ -940,7 +942,7 @@
       ["Next game", 'data-go="gameday"'],
       [g.mine === 0 ? g.away.name : g.home.name, teamGo(g.mine === 0 ? g.away : g.home)],
     ]);
-    return `${hero}<div class="pad gp-pad">${go}<div class="tabsline">${tabs.map((t) => `<button data-act="gp-tab" data-t="${t}" aria-selected="${t === tab.t}">${t}</button>`).join("")}</div>${body}</div>`;
+    return `${hero}<div class="pad gp-pad">${go}${stTabs("", tabs, tab.t, (t) => `data-act="gp-tab" data-t="${t}"`)}${body}</div>`;
   };
 
   const yoursOn = (p, mine) => mine != null && p.yours && ((p.team === mine && p.yours & 1) || (p.team !== mine && p.yours & 2));
@@ -1053,7 +1055,7 @@
       if (f.only === "key") { const ks = new Set(g.key_plays.map((p) => p.n)); list = list.filter((p) => ks.has(p.n)); }
       if (f.only === "yours") list = list.filter((p) => yoursOn(p, g.mine));
       if (f.only === "scoring") list = list.filter((p) => p.td || p.kind === "FieldGoal");
-      const seg = (k, opts) => `<div class="seg">${opts.map(([v, t]) => `<button data-act="gp-f" data-k="${k}" data-v="${v}" aria-pressed="${String(f[k]) === v}">${t}</button>`).join("")}</div>`;
+      const seg = (k, opts) => stSwitch("", opts, f[k], { act: "gp-f", k });
       return `<div class="filters">${seg("team", [["all", "Both teams"], ["1", esc(g.away.name)], ["0", esc(g.home.name)]])}${seg("only", [["all", "Every snap"], ["key", "Key plays"], ["scoring", "Scores"], ...(g.mine != null ? [["yours", "Your calls"]] : [])])}${f.drive != null ? `<a class="link" data-act="gp-f" data-k="drive" data-v="">Drive ${f.drive + 1} only · show all ×</a>` : ""}</div>
         <div class="panel warm"><div class="tbl pbp gp-pbp"><table>${pbpHead(g)}<tbody>${playRows(list, g, { quarters: f.drive == null })}</tbody></table></div></div>`;
     },
@@ -1076,13 +1078,13 @@
       const u = keep("gprot", { u: "OFF" }).u;
       return `<div class="grid2 even"><div class="panel warm"><h2>${esc(g.away.name)} on offense <small>by personnel</small></h2>${pers(1)}<h2>Against ${esc(g.home.name)}'s packages</h2>${pack(1)}</div>
         <div class="panel warm"><h2>${esc(g.home.name)} on offense <small>by personnel</small></h2>${pers(0)}<h2>Against ${esc(g.away.name)}'s packages</h2>${pack(0)}</div></div>
-        <div class="filters"><div class="seg">${[["OFF", "Offense"], ["DEF", "Defense"], ["ST", "Special teams"]].map(([k, t]) => `<button data-act="gp-rot" data-v="${k}" aria-pressed="${u === k}">${t}</button>`).join("")}</div><span class="sub">The rotations: every player's snaps</span></div>
+        <div class="filters">${stSwitch('aria-label="Unit"', [["OFF", "Offense"], ["DEF", "Defense"], ["ST", "Special teams"]], u, { act: "gp-rot" })}<span class="sub">The rotations: every player's snaps</span></div>
         <div class="grid2 even"><div><div class="st-label gp-sl">${esc(g.away.name)}</div>${rot(1)}</div><div><div class="st-label gp-sl">${esc(g.home.name)}</div>${rot(0)}</div></div>`;
     },
     Charts: (g) => {
       const c = keep("gpchart", { team: g.mine != null ? String(g.mine) : "0" });
       const k = Number(c.team);
-      const seg = `<div class="seg">${[["1", esc(g.away.name)], ["0", esc(g.home.name)]].map(([v, t]) => `<button data-act="gp-ct" data-v="${v}" aria-pressed="${c.team === v}">${t}</button>`).join("")}</div>`;
+      const seg = stSwitch('aria-label="Team"', [["1", esc(g.away.name)], ["0", esc(g.home.name)]], c.team, { act: "gp-ct" });
       return `<div class="filters">${seg}<span class="sub">The offense's charts; their defense's are the other team's</span></div>
         <div class="grid2 even"><div class="panel warm"><h2>Pass chart <small>every throw from the line to where it was caught or fell</small></h2>${passChart(g, k)}</div>
           <div class="panel warm"><h2>Runs by gap <small>carries and yards a carry</small></h2>${gapChart(g, k)}</div></div>

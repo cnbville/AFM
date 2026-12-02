@@ -278,7 +278,7 @@ const HB8_HELP = [["full", "Full", "Your guided first week, first-time notes and
     if (typeof html !== "string" || !S.status || !S.status.mine) return html;
     let h;
     try { h = await api("l8_help"); } catch (e) { return html; }
-    const seg = `<div class="seg">${HB8_HELP.map(([v, t]) => `<button data-act="hb8help" data-v="${v}" aria-pressed="${h.level === v}">${t}</button>`).join("")}</div>`;
+    const seg = stSwitch('aria-label="Help"', HB8_HELP.map(([v, t]) => [v, t]), h.level, { act: "hb8help" });
     const cur = HB8_HELP.find((x) => x[0] === h.level) || HB8_HELP[0];
     const panel = `<div class="panel"><h2>Help</h2><div class="setrow"><div><b>How much the game guides you</b><small>${esc(cur[2])}. Turned to Full in your first week at a job, the guided week starts that day.</small></div>${seg}</div><div class="setrow"><div><b>The Handbook</b><small>One page per system, with examples from your save</small></div>${linkTo("handbook", {}, "Open the Handbook", "st-btn small")}</div></div>`;
     const at = html.indexOf('<div class="panel"><h2>Logos</h2>');
@@ -294,7 +294,7 @@ const hb8Default = () => (prefs.careers ? "hints" : "full");
   setupPage = function (st, o) {
     if (st.step !== 6) return page0(st, o);
     const cur = st.help || hb8Default();
-    const seg = `<span class="hb8-setup"><span>Help</span>${HB8_HELP.map(([v, t, s]) => `<button class="pg-btn ${cur === v ? "on" : ""}" data-hb8setup="${v}" title="${esc(s)}" aria-pressed="${cur === v}">${t}</button>`).join("")}</span>`;
+    const seg = `<span class="hb8-setup"><span>Help</span>${stSwitch('class="small" aria-label="Help"', HB8_HELP.map(([v, t, s]) => [v, t, { tip: s }]), cur, (v) => `data-hb8setup="${v}"`)}</span>`;
     return page0(st, { ...o, extra: (o.extra || "") + seg });
   };
   const args0 = startArgs;

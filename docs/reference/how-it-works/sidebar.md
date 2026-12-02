@@ -1,6 +1,6 @@
 # The sidebar: how it works today
 
-Checked against main at 6d505a4 on 2026-12-02 (lane N1 of the seed 402 sanity check, the sidebar from one table; lanes N3 and N4, one row of tabs and the path after a hand-over; lane N5, out of work as a seat of its own).
+Checked against main at ecd8bd1 on 2026-12-02 (lane N1 of the seed 402 sanity check, the sidebar from one table; lanes N3 and N4, one row of tabs and the path after a hand-over; lane N5, out of work as a seat of its own; lane K2, every row of tabs Showtime's).
 
 ## Quick answers
 
@@ -38,11 +38,11 @@ Checked against main at 6d505a4 on 2026-12-02 (lane N1 of the seed 402 sanity ch
 - A host is `hostTabs(key, parts)`: the line's own page and the pages drawn as its tabs, each with the seats and the condition it needs. A host left with one page for your seat draws it bare, with its own row in place (`hostParts`, `hostDraw`).
 - The host's row is the first row; a tab click keeps the tab in the route (`args.on`), so back returns to it (`CORE_MORE.hosttab`).
 - A page marks its own row with `pageTabs(tabs(...))`; drawn by a host, the row is lifted into the host's bar as the second row (`.host-sub` in `app/ui/app.css`); drawn on its own (beside, or with one page left), it stands where the page puts it. A page that hands itself to another screen while a host draws it shows as that screen, without the host's row (an old Record book link opens Stat history).
-- The hosts' rows, `tabs()` and the two rows that were hand-written (the race's polls, Varsity and JV) come from `tabRow` (`core.js`). The player page's groups and its Development tab draw their own rows (lane N2); K2 brings every row to one part.
-- The second row has the pill look of the player page's groups (`.subtabs` in `app/ui/app.css`), so a row of tabs under a row of tabs looks the same everywhere.
+- Every row of tabs is Showtime's `stTabs` (lane K2; `ui/showtime/README.md`, "Tabs and switches"). The hosts' rows, `tabs()` and the two rows that were hand-written (the race's polls, Varsity and JV) build it through `tabRow` (`core.js`); the player page's groups and its Development tab call it themselves (lane N2).
+- The host's own row is `large`. The second row is Showtime's pill row, `.st-tabs.sub`: `hostLift` gives a lifted row that class, and the player page's tabs under its groups use it too, so a row of tabs under a row of tabs looks the same everywhere.
 - A page's "Go to" line under a host drops the plain chips to the host's own tabs, and a line left empty goes (`gotoWithout`, `core.js`): Career story named Office and Your profile, Media named News and Other leagues named Standings, right under those tabs. A chip with a view of its own stays (Career story's Fourth downs opens Media's Grades).
 - `hosts.js` loads last (`app/ui/index.html`), because a host takes each page as it stands when it runs. It used to load before 28 later scripts, so `data.js`'s wrap of History sat outside the host: Conference champions, State champions and awards by award showed no host row, and the Team history tab opened History again while one of them was picked.
-- The test `one_tab_row::a_page_a_host_draws_hands_its_tab_row_up` (`crates/afm-game/src/lib.rs`) reads every page a host draws and fails on a tab row its screen draws in place. It reads the screen's own function, not helpers it calls. `one_tab_row::hosts_load_after_every_screen` fails when a script loads after `hosts.js`. CI's screens job runs both.
+- The test `one_tab_row::a_page_a_host_draws_hands_its_tab_row_up` (`crates/afm-game/src/lib.rs`) reads every page a host draws and fails on a tab row its screen draws in place (a call of `tabs`, `tabRow` or `stTabs` outside `pageTabs`). It reads the screen's own function, not helpers it calls. `one_tab_row::hosts_load_after_every_screen` fails when a script loads after `hosts.js`. CI's screens job runs both.
 
 ## Claude's picks, Cain's to change
 
@@ -56,7 +56,7 @@ Cain agreed on 2026-12-01 to one table and a sidebar that opens short (`docs/tri
 
 Cain agreed on 2026-12-01 to one tab row per host page and a path that survives a hand-over (`docs/trials/sanity-check-seed402.md`, N3 and N4). These details are Claude's pick:
 
-- The page's own tabs as a second row right under the host's, in the player page's pill look, above the page's head.
+- The page's own tabs as a second row right under the host's, in the second row's pill look (`.st-tabs.sub`), above the page's head.
 - "Overview" for Your profile's and Season chapters' first tabs and "Regular season" for Standings' first tab.
 - Capital's pages without a row: the sidebar's Capital section alone moves between them, as Ground's section does.
 - A hosted page's Go to line without the chips its host's row shows.
