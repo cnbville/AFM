@@ -223,7 +223,7 @@ async function frMap() {
   const s = by[k.st] || { code: k.st, board: 0, commits: 0, offers: 0, leaning: 0, all: 0, rivals: 0, top: [] };
   const name = STATE_NAMES[s.code] || s.code;
   const pick = m.staff.length
-    ? `<select class="fr-sel frm-area" data-fcarea="${s.code}" aria-label="Who recruits ${esc(name)}"><option value="">The staff's own split</option>${m.staff.map((cc) => `<option value="${cc.id}" ${s.set && s.coach && s.coach.id === cc.id ? "selected" : ""}>${esc(cc.name)}, ${esc(cc.job.toLowerCase())} (${cc.states.length})</option>`).join("")}</select>`
+    ? stMenu(`class="frm-area" data-fcarea="${s.code}" aria-label="Who recruits ${esc(name)}"`, [["", "The staff's own split"], ...m.staff.map((cc) => [cc.id, `${cc.name}, ${cc.job.toLowerCase()} (${cc.states.length})`])], s.set && s.coach ? s.coach.id : null)
     : "";
   const kv = [
     ["On the board", s.board],

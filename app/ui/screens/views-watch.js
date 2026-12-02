@@ -896,7 +896,7 @@
     }
     panelView() {
       const sw = (k, t, sub) => `<label class="vw-sw"><input type="checkbox" data-vw="set" data-k="${k}" ${SET[k] ? "checked" : ""}><span class="vw-sw-t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span><i></i></label>`;
-      const sel = (k, t, opts) => `<label class="vw-sel"><b>${t}</b><select data-vw="set" data-k="${k}">${opts.map(([v, n]) => `<option value="${v}" ${String(SET[k]) === String(v) ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
+      const sel = (k, t, opts) => `<label class="vw-sel"><b>${t}</b>${stMenu(`data-vw="set" data-k="${k}"`, opts, SET[k])}</label>`;
       return `<div class="vw-sec"><span class="st-label">Watching</span>
           ${sw("auto", "Play on into the next snap", "Off: each snap stops at its end")}
           ${sel("pace", "Opens on", [["every", "Every snap"], ["key", "Key plays only"]])}
@@ -1135,7 +1135,7 @@
         }
         return;
       }
-      const typing = ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]");
+      const typing = ev.target.closest && ev.target.closest("input, textarea, st-menu, [contenteditable]");
       if (typing) return;
       // Another window over the film (a letter, a dialog) has the keys.
       const over = [...document.querySelectorAll(".overlay")].some((o) => !o.classList.contains("vw-full") && !o.classList.contains("lv-sheet-o"));
@@ -1342,7 +1342,7 @@
     (ev) => {
       if (typeof S === "undefined" || !S.route || S.route.screen !== "live" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
       if (ev.key.toLowerCase() !== "r" || !document.querySelector(".vw-livebox")) return;
-      if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
+      if (ev.target.closest && ev.target.closest("input, textarea, st-menu, [contenteditable]")) return;
       if (document.querySelector(".overlay")) return;
       ev.preventDefault();
       ev.stopPropagation();

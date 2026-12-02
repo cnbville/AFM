@@ -388,7 +388,7 @@ fn story(w: &World) -> Value {
         "seasons": seasons,
         "entries": entries,
         "names": names,
-        "fourth": { "calls": calls.len(), "agreed": agreed, "given": (given * 10.0).round() / 10.0, "go_rate": w.stories.nfl.go_rate(w.year).map(|x| (x * 100.0).round()) },
+        "fourth": { "calls": calls.len(), "agreed": agreed, "given": (given * 10.0).round() / 10.0, "go_rate": w.stories.nfl.go_rate(&w.season_days(w.season_now())).map(|x| (x * 100.0).round()) },
         "office": w.stories.story.office.len(),
     })
 }
@@ -516,12 +516,10 @@ fn grades(w: &World) -> Value {
             report_json(w, r, lines)
         })
         .collect();
-    let year = w.year;
-    let calls: Vec<&nfl::Call> = reports
-        .iter()
-        .filter(|r| r.date.year() == year || r.date.year() == year + 1 && r.date.month() <= 2)
-        .flat_map(|r| &r.calls)
-        .collect();
+    // This football year's reports (sanity check O2).
+    let year = w.season_now();
+    let days = w.season_days(year);
+    let calls: Vec<&nfl::Call> = reports.iter().filter(|r| days.contains(&r.date)).flat_map(|r| &r.calls).collect();
     let level = st::seat_team(w).map(|t| t.level()).unwrap_or(afm_engine::calendar::Level::Nfl);
     json!({
         "reports": list,
@@ -532,7 +530,7 @@ fn grades(w: &World) -> Value {
             "go_said": calls.iter().filter(|c| c.bot == nfl::Choice::Go).count(),
             "went": calls.iter().filter(|c| c.bot == nfl::Choice::Go && c.chose == nfl::Choice::Go).count(),
             "given": (calls.iter().map(|c| c.cost).sum::<f32>() * 10.0).round() / 10.0,
-            "go_rate": w.stories.nfl.go_rate(year).map(|x| (x * 100.0).round()),
+            "go_rate": w.stories.nfl.go_rate(&days).map(|x| (x * 100.0).round()),
         },
     })
 }
@@ -700,7 +698,8 @@ fn annuals(w: &World, year: Option<i32>) -> Value {
         v.reverse();
         v
     };
-    let year = year.filter(|y| years.contains(y)).or_else(|| years.first().copied());
+    // The year asked for, else the newest annuals (sanity check O2).
+    let year = (!years.is_empty()).then(|| views::newest_year(year, years.iter().copied(), w.season_now()));
     let me = st::seat_team(w);
     let mags: Vec<Value> = w
         .stories

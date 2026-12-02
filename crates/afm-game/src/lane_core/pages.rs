@@ -845,7 +845,7 @@ fn season_lines(w: &World, k: usize) -> Value {
     let open = afm_engine::world::records::season_so_far(w, id);
     let college = || w.stats.career(id).last().map(|r| (r.year as i32, mail::stat_line(r.pos, |s| r.get(s))));
     let pro = || {
-        let open_pro = open.as_ref().filter(|o| o.pro).map(|o| o.year);
+        let open_pro = open.as_ref().filter(|o| o.level == CalLevel::Nfl).map(|o| o.year);
         p.pro.as_ref().and_then(|c| c.seasons.iter().rev().find(|s| s.games > 0 && Some(s.year) != open_pro)).map(|s| {
             let line = afm_engine::world::records::from_line(&s.stats);
             (s.year, mail::stat_line(p.player.position, |k| line[k as usize] as f64))
@@ -853,7 +853,10 @@ fn season_lines(w: &World, k: usize) -> Value {
     };
     let last = if p.stage == Stage::Pro { pro().or_else(college) } else { college().or_else(pro) };
     let now = open.map(|o| {
-        let tail = if o.pro { "the rest of the season and the playoffs to come" } else { "bowls and playoffs to come" };
+        let tail = match o.level {
+            CalLevel::Nfl | CalLevel::HighSchool => "the rest of the season and the playoffs to come",
+            _ => "bowls and playoffs to come",
+        };
         (format!("{}, so far ({tail})", o.year), mail::stat_line(o.pos, |s| o.stats[s as usize] as f64))
     });
     json!({
@@ -1282,7 +1285,17 @@ pub fn history(w: &World, args: &Value) -> Value {
             json!(v)
         }
         "awards" => {
-            let year = args.get("year").and_then(Value::as_i64).map_or(w.year - 1, |y| y as i32);
+            // The newest season whose awards are given (sanity check O2): the
+            // college awards in December, the NFL's before the Super Bowl.
+            let held = w
+                .stats
+                .honors
+                .values()
+                .flat_map(|h| h.awards.iter().map(|a| a.0))
+                .chain(w.nfl_book.awards.iter().map(|a| a.0))
+                .chain(w.nfl_book.coach_awards.iter().map(|a| a.0));
+            let asked = args.get("year").and_then(Value::as_i64).map(|y| y as i32);
+            let year = views::newest_year(asked, held, w.season_shown(CalLevel::World));
             let mut v: Vec<Value> = Vec::new();
             for (id, h) in &w.stats.honors {
                 for (y, a) in &h.awards {
@@ -1302,7 +1315,14 @@ pub fn history(w: &World, args: &Value) -> Value {
             json!({ "year": year, "rows": v })
         }
         "carousel" => {
-            let year = args.get("year").and_then(Value::as_i64).map_or(w.year, |y| y as i32);
+            // The newest coaching cycle with a move in it (sanity check O2).
+            let held = w
+                .news
+                .iter()
+                .filter(|n| matches!(n.kind, afm_engine::world::news::NewsKind::CoachHired | afm_engine::world::news::NewsKind::CoachFired | afm_engine::world::news::NewsKind::CoachLeft | afm_engine::world::news::NewsKind::CoachExtended))
+                .map(|n| n.year);
+            let asked = args.get("year").and_then(Value::as_i64).map(|y| y as i32);
+            let year = views::newest_year(asked, held, w.season_now());
             let names: Vec<String> = w
                 .news
                 .iter()
@@ -1317,10 +1337,11 @@ pub fn history(w: &World, args: &Value) -> Value {
             })).collect::<Vec<_>>() })
         }
         "drafts" => {
-            let year = args.get("year").and_then(Value::as_i64).map_or_else(
-                || if w.today.month() >= 5 { w.today.year() } else { w.today.year() - 1 },
-                |y| y as i32,
-            );
+            // The newest draft held (sanity check O2): this year's from the
+            // night it is made, in place of a cutover in May.
+            let held = w.people.iter().filter_map(|p| p.pro.as_ref()?.draft.map(|d| d.0));
+            let asked = args.get("year").and_then(Value::as_i64).map(|y| y as i32);
+            let year = views::newest_year(asked, held, w.today.year());
             let mut picks: Vec<(u32, u32, &afm_engine::world::Person, usize)> = w
                 .people
                 .iter()
@@ -1769,29 +1790,44 @@ pub fn team_page(w: &World, t: TeamRef) -> Value {
         .map(|c| json!({ "id": c, "name": w.coaches[c].name }))
     );
     if let TeamRef::College(p) = t {
-        // The team's statistical leaders last season.
-        let year = w.stats.year_index.last().map_or(w.year - 1, |x| x.0);
-        let mut leaders = Vec::new();
-        for (label, key) in [
-            ("Passing", afm_engine::world::records::Stat::PassYds),
-            ("Rushing", afm_engine::world::records::Stat::RushYds),
-            ("Receiving", afm_engine::world::records::Stat::RecYds),
-            ("Tackles", afm_engine::world::records::Stat::Tackles),
-            ("Sacks", afm_engine::world::records::Stat::Sacks),
-        ] {
-            if let Some(r) = w
-                .stats
-                .year(year)
+        // The team's statistical leaders in the season college shows today
+        // (sanity check O2): the one under way, from its open book, once
+        // its first game is played; else the one before.
+        use afm_engine::world::records::{STAT_COUNT, Stat};
+        let year = w.season_shown(CalLevel::College);
+        let filed = w.stats.year(year);
+        let open = filed.is_empty() && year == w.season_now();
+        let lines: Vec<(u32, Position, [f32; STAT_COUNT])> = if open {
+            afm_engine::world::marks::season_now(w, afm_engine::world::marks::Tier::College, None)
+                .into_iter()
+                .filter(|l| l.team == p)
+                .map(|l| (l.id, l.pos, l.all))
+                .collect()
+        } else {
+            filed
                 .iter()
                 .filter(|r| r.program as usize == p)
-                .max_by(|a, b| a.get(key).total_cmp(&b.get(key)))
-                && r.get(key) > 0.0
+                .map(|r| (r.id, r.pos, std::array::from_fn(|i| r.get(Stat::ALL[i]) as f32)))
+                .collect()
+        };
+        let mut leaders = Vec::new();
+        for (label, key) in [
+            ("Passing", Stat::PassYds),
+            ("Rushing", Stat::RushYds),
+            ("Receiving", Stat::RecYds),
+            ("Tackles", Stat::Tackles),
+            ("Sacks", Stat::Sacks),
+        ] {
+            if let Some((id, pos, all)) = lines.iter().max_by(|a, b| a.2[key as usize].total_cmp(&b.2[key as usize]))
+                && all[key as usize] > 0.0
             {
-                let name = views::person_index(w, r.id).map(|k| w.people[k].name.clone()).unwrap_or_default();
-                leaders.push(json!({ "label": label, "id": r.id, "name": name, "pos": r.pos.name(), "line": mail::stat_line(r.pos, |s| r.get(s)), "year": year }));
+                let name = views::person_index(w, *id).map(|k| w.people[k].name.clone()).unwrap_or_default();
+                leaders.push(json!({ "label": label, "id": id, "name": name, "pos": pos.name(), "line": mail::stat_line(*pos, |s| all[s as usize] as f64), "year": year }));
             }
         }
         v["leaders"] = json!(leaders);
+        v["leaders_year"] = json!(year);
+        v["leaders_open"] = json!(open);
     }
     super::team_page::blocks(w, t, &mut v);
     let _ = tables::COLS.len();

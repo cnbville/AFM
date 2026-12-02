@@ -338,7 +338,7 @@ pub fn board(w: &World, k: usize) -> Reply {
     let who = Who { w, names: super::game_names(w, g, &refs) };
     let charted = s.plays.iter().any(|r| r.line.is_some());
     let (key, lname) = super::level_key(w, g.level, g.teams[us]);
-    let now = super::season_now(w, g.level);
+    let now = w.season_now();
     let base = w.level_tally(key, now);
     let tapes = tape_games(w, g.teams[1 - us], g.level);
     let ctx =

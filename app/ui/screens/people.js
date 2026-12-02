@@ -83,7 +83,7 @@ screens.people = async (a) => {
   const sub = `${esc(x.date)} · the room is <b>${esc(x.mood.words.toLowerCase())}</b> · ${rich(x.boss.link)}: ${esc(x.boss.words.toLowerCase())}`;
   const actions = `<div class="pp-week" title="Hours for people this week, beyond film and the game plan. They refill on Monday."><span class="st-label">Your week</span><b>${ppHours(hrs.left)}</b><small>of ${ppHours(hrs.week)} left</small><span class="pp-bar"><i style="width:${pct}%"></i></span></div>
     <button class="st-btn small glass" data-act="ppteamtalk" title="Talk to the whole team (half an hour, once a week)">${icon("talk")} Team talk</button>`;
-  return `<div class="pad">${pageHead({ kicker: rich(x.team.link), title: "People", sub, actions, goto: gotoFor("people", a, x) })}${tabs("pptab", tabList, tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: rich(x.team.link), title: "People", sub, actions, goto: gotoFor("people", a, x) })}${pageTabs(tabs("pptab", tabList, tab))}<div class="tabbody">${body}</div></div>`;
 };
 GOTO.people = () => [["Your staff", "people_staff"], ["Squad", "roster"], ["Inbox", "inbox", { key: "Your people" }], ["Calendar", "calendar"], ["Your profile", "you"]];
 
@@ -212,7 +212,7 @@ async function ppNetwork() {
     : '<div class="empty">No tips yet. People you’re warm with send tape on kids they swear by.</div>';
   // Placing a player you can't keep with a friend (C16).
   const place = po && po.players.length && po.friends.length
-    ? `<div class="l5-place"><select class="ssel l5-pl" aria-label="Player">${po.players.map((p) => `<option value="${p.id}">${esc(plainText(p.link))}, ${esc(p.pos)}</option>`).join("")}</select><select class="ssel l5-fr" aria-label="Friend">${po.friends.map((f) => `<option value="${f.coach}">${esc(plainText(f.link))}, ${esc(f.at)}${f.sent ? ` · ${f.sent} sent` : ""}</option>`).join("")}</select><button class="st-btn small" data-act="l5place">Place him</button></div><p class="muted small">${esc(po.note)}</p>`
+    ? `<div class="l5-place">${stMenu('class="l5-pl" aria-label="Player"', po.players.map((p) => [p.id, `${plainText(p.link)}, ${p.pos}`]))}${stMenu('class="l5-fr" aria-label="Friend"', po.friends.map((f) => [f.coach, `${plainText(f.link)}, ${f.at}${f.sent ? ` · ${f.sent} sent` : ""}`]))}<button class="st-btn small" data-act="l5place">Place him</button></div><p class="muted small">${esc(po.note)}</p>`
     : `<div class="empty">${esc(po ? po.note : "")}${po && po.players.length && !po.friends.length ? " Nobody you're warm with is at the right level." : ""}</div>`;
   const road = `<div class="kv"><dt>Clinic talks</dt><dd>${n.clinics}</dd><dt>All-star games</dt><dd>${n.allstar.map((a) => `${a.year} ${esc(a.game)}`).join(", ") || "—"}</dd></div>`;
   return `<div class="grid2"><div class="col"><section class="panel"><h2>Your network <small>${n.rows.length} people · ${ppHours(n.hours)} left this week</small></h2>${table("pp-net", cols, n.rows, { sort: "warmth", empty: "Your network is empty." })}</section></div>

@@ -313,7 +313,8 @@ a.sl-chip:hover { background: var(--sl-track-dim); color: var(--fg); }
 .sl .sl-span:hover { background: var(--sl-track); }
 .sl .sl-span.t2 { color: var(--sl-bad); }
 .sl .sl-span.on { background: var(--sl-gold); color: var(--sl-on-gold); }
-.sl-year { height: 34px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--sl-chip); color: var(--fg); font: 600 13px var(--font-sans); box-shadow: inset 0 0 0 1px var(--sl-line); cursor: pointer; }
+st-menu.sl-year { height: 34px; padding: 0 10px 0 12px; border-radius: 12px; background: var(--sl-chip); font-weight: 600; box-shadow: inset 0 0 0 1px var(--sl-line); }
+st-menu.sl-year:not([disabled]):hover, st-menu.sl-year[aria-expanded="true"] { background: var(--sl-hover); }
 
 .sl-chapters { display: grid; grid-template-columns: minmax(0, 560fr) minmax(0, 800fr); gap: 16px; align-items: start; }
 .sl-book { padding: 16px 12px; gap: 4px; }

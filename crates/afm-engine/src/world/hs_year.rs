@@ -163,6 +163,12 @@ pub(crate) fn running(w: &World, i: usize) -> Option<(usize, [i32; HS_STAT_COUNT
     w.hs_season.as_ref()?.book.get(&i).map(|e| (e.school as usize, e.s))
 }
 
+/// His season so far with its position and games, until his state's final
+/// files it (`records::season_so_far`).
+pub(crate) fn running_line(w: &World, i: usize) -> Option<(Position, u8, [i32; HS_STAT_COUNT])> {
+    w.hs_season.as_ref()?.book.get(&i).map(|e| (e.pos, e.games, e.s))
+}
+
 pub(crate) fn hs_counts(l: &crate::game::stats::StatLine) -> [i32; HS_STAT_COUNT] {
     let mut s = [0; HS_STAT_COUNT];
     let mut set = |k: HsStat, v: f64| s[k as usize] = v.round() as i32;
@@ -1332,7 +1338,7 @@ pub(crate) fn camp_install(w: &mut World) {
     let Some(h) = w.seat.filter(|s| s.level == crate::calendar::Level::HighSchool).and_then(|s| s.program) else {
         return;
     };
-    let season = super::plans::season_of(w.today);
+    let season = w.season_now();
     if w.today.month() < 8 || w.plans.hs_install.is_some_and(|x| x.0 == season) {
         return;
     }
@@ -1366,7 +1372,7 @@ pub(crate) fn squad_team(
     // G2): a change from last season is known only as far as the systems
     // share their playbooks (S5) until a year on.
     let seat = varsity && w.seat_school() == Some(h);
-    let season = super::plans::season_of(w.today);
+    let season = w.season_now();
     let stored = w.plans.hs_install.filter(|_| seat).map(|(s, mut inst)| {
         if s != season {
             (inst.off_known, inst.def_known) = (1.0, 1.0);

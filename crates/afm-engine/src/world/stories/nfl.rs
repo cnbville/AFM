@@ -122,12 +122,14 @@ pub struct NflStories {
 }
 
 impl NflStories {
-    /// How often you went for it when the bot said go, this season.
-    pub fn go_rate(&self, year: i32) -> Option<f64> {
+    /// How often you went for it when the bot said go in a season: the
+    /// reports dated in its football year (`World::season_days`, sanity
+    /// check O2).
+    pub fn go_rate(&self, season: &std::ops::Range<Date>) -> Option<f64> {
         let calls: Vec<&Call> = self
             .reports
             .iter()
-            .filter(|r| r.date.year() == year || r.date.year() == year + 1 && r.date.month() <= 2)
+            .filter(|r| season.contains(&r.date))
             .flat_map(|r| &r.calls)
             .filter(|c| c.bot == Choice::Go)
             .collect();

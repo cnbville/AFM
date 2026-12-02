@@ -8,6 +8,21 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.727 (2 Dec, shipped): screens: every colour name exists, and CI checks it (sanity check K6) (PR #695), the sidebar from one table (sanity check lane N1) (PR #696)
+**TLDR:** 2 changes ship together. Colours that went missing are back: the signs in the stands are readable again, and a few buttons and tabs that vanished in the light theme show up. The sidebar is short and calm now: your everyday screens sit on top, and every other section stays folded until you need it. Search finds any screen by its name.
+- Screens: every colour name exists, and CI checks it (sanity check K6) (PR #695): Colours that went missing are back: the signs in the stands are readable again, and a few buttons and tabs that vanished in the light theme show up.
+- The fans' signs in "The stands" are readable again (they were white on white). (PR #695)
+- A pressed "Stop for it" on the handoff page shows its words. (PR #695)
+- In the light theme, the scouting screen's main button, Ground's ticked blanks and the active Capital tab are readable. (PR #695)
+- Scouting coverage rows with no looks are the same amber as the note says, and a sideline word that could rattle a player is marked again. (PR #695)
+- The sidebar from one table (sanity check lane N1) (PR #696): The sidebar is short and calm now: your everyday screens sit on top, and every other section stays folded until you need it. Search finds any screen by its name.
+- Home, Inbox, This week, Calendar, Squad, Depth chart, Game day and My players are always on top. (PR #696)
+- The section you are working in opens by itself; the rest stay folded, and a folded section still shows its counts. (PR #696)
+- Click a section's name to look inside without losing your place. (PR #696)
+- Type a screen's name in search to jump straight there, tabs under other screens included. (PR #696)
+- Look at: a home game's stands and the Capital tabs in the light theme. (PR #695) the sidebar on Home, then search for "depth" or "hall of fame". (PR #696)
+- Docs and tooling merged too, no game change: Game sanity check on seed 402: the trial doc and two gaps entries (PR #689); Sanity check seed 402: Cain's answers from the discussion (PR #690); Sanity check seed 402: lane plan (PR #691); Sanity check seed 402: trace why lists only grow (T7 with Y1) (PR #692); Trace sanity check O4: why counts disagree (PR #693); Game sanity check: the full-size pass on the iMac (PR #694); and 1 more.
+
 ## 0.2.725 (29 Nov, shipped): press and boss questions your answers answer (PR #687)
 **TLDR:** Press conferences and meetings with your boss now offer answers to the question that was actually asked. Pick the line that fits, and the room hears you answer them.
 - Each reporter's question comes with answers written for that question, from closing the gap on your rival to a family that wants guarantees. (PR #687)

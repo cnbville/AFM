@@ -449,8 +449,8 @@ fn side(p: Position) -> usize {
 fn snap_shares(w: &World) -> Snaps {
     let mut s = Snaps { his: HashMap::new(), team: [0; 3] };
     let Some((level, t)) = w.seat_team() else { return s };
-    let now = super::season_now(w, level);
-    for g in w.seat_games().iter().filter(|g| g.level == level && super::season_of(g.level, g.date) == now) {
+    let now = w.season_now();
+    for g in w.seat_games().iter().filter(|g| g.level == level && w.season_of(g.date) == now) {
         let Some(us) = g.teams.iter().position(|&x| x == t) else { continue };
         let lines = &g.stats.players[us];
         let most = [
