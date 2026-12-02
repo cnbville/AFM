@@ -89,16 +89,15 @@ pub const LEAGUE: u16 = 1 << 11;
 
 /// What a picked answer does (`Answer::act`).
 pub mod act {
-    /// Files the reply; nothing in the world changes.
-    pub const ACK: u8 = 0;
+    /// The answers that only file the reply or put names on your list
+    /// (files the reply, every named player, the one player, the first
+    /// `target` players) are the engine's: a letter whose answers are all
+    /// of these never waits on you (`world::decisions`).
+    pub use afm_engine::world::desk::act::{ACK, LIST_ALL, LIST_FIRST, LIST_ONE};
     /// You call the player (target): his mood rises and his trust in you a little.
     pub const CALL: u8 = 1;
     /// A short note to the player (target): his mood rises a little.
     pub const NOTE: u8 = 2;
-    /// Every player the mail names goes on "my players".
-    pub const LIST_ALL: u8 = 3;
-    /// The player (target) goes on "my players".
-    pub const LIST_ONE: u8 = 4;
     /// Congratulations to everyone the mail names: each player's mood rises a little.
     pub const CHEER_ALL: u8 = 5;
     /// You call everyone the mail names: their mood rises, a call is logged.
@@ -108,9 +107,6 @@ pub mod act {
     /// Gives your order at the positions in the target's bits back to the
     /// staff (H5).
     pub const DEPTH_BACK: u8 = 8;
-    /// The first `target` players the mail names go on "my players" (the
-    /// portal day's "add the ones who fit": they are named first).
-    pub const LIST_FIRST: u8 = 9;
 }
 
 /// What a mail is about, for `Mail::about` (the page opened beside it).
@@ -190,6 +186,7 @@ pub fn letter(
         why: Vec::new(),
         count: 0,
         leads: 0,
+        if_not: String::new(),
         job: None,
     }
 }
@@ -1832,6 +1829,7 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
             let (rec, _) = views::season_record(w, pen.me);
             b.why = lane_help::streak_why(&losses, &rec, &expectation(w, pen.me));
             b.answer_by = Some(g.date.add(7));
+            b.if_not = "Nothing changes: his patience rides on results, not on a reply.".into();
             b.loud = 2;
             pen.out.push(b);
         }

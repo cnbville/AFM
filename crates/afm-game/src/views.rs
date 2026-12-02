@@ -467,18 +467,11 @@ pub(crate) fn record_note(w: &World, t: TeamRef) -> String {
     season_record(w, t).1
 }
 
-/// The people on a team's books, as indices into `people`.
+/// Who is on a team's books today: the engine's one roster list
+/// (`afm_engine::world::counts::roster`), so the Squad, the team room and
+/// every roster count start from the same men.
 pub fn roster_people(w: &World, t: TeamRef) -> Vec<usize> {
-    let mut v: Vec<usize> = match t {
-        TeamRef::Nfl(i) => w.clubs.get(i).map_or(Vec::new(), |c| c.roster.clone()),
-        TeamRef::College(i) => w.programs[i].roster.clone(),
-        TeamRef::HighSchool(i) => w.high_schools[i].roster.clone(),
-        TeamRef::Other(i) => w.others.team(i).map_or(Vec::new(), |t| t.roster.iter().map(|&k| k as usize).collect()),
-    };
-    // A player who walked away from football (or whose playing days ended)
-    // stays on the list until the roster is rebuilt; he is not on the team.
-    v.retain(|&k| w.people.get(k).is_some_and(|p| p.stage != Stage::Done));
-    v
+    afm_engine::world::counts::roster(w, crate::counts::team(t))
 }
 
 pub(crate) fn is_mine(w: &World, t: TeamRef) -> bool {
@@ -756,7 +749,10 @@ pub fn status(w: &World) -> Value {
         "sandbox": w.career.as_ref().is_some_and(|c| c.sandbox.on),
         "seat": crate::lane_frontoffice::setup::seat_json(w),
         "next": next,
-        "pinned": pinned(w).into_iter().chain(crate::lane_core::desk::pinned(w)).collect::<Vec<_>>(),
+        // What needs you (the open-decisions list): the pinned row under
+        // Continue, and how many in all.
+        "pinned": crate::lane_core::needs::pinned(w),
+        "needs": crate::lane_core::needs::count(w),
         "names": format!("{:?}", w.options.names),
         "unread": crate::lane_core::desk::unread(w),
         "reveals": w.career.as_ref().map_or(0, |c| c.desk.reveals.len()),
@@ -862,36 +858,6 @@ pub(crate) fn decision_go(e: &afm_engine::calendar::Event) -> Option<(&'static s
         "Board meeting" => ("evaluate", json!({ "tab": "Meetings" })),
         _ => return None,
     })
-}
-
-pub(crate) fn pinned(w: &World) -> Vec<Value> {
-    let seat = w.seat;
-    w.calendar
-        .events
-        .range(w.today.add(-14)..=w.today.add(1))
-        .flat_map(|(d, evs)| evs.iter().map(move |e| (d, e)))
-        .filter(|(d, e)| on_screen(w, **d, e))
-        .filter(|(_, e)| {
-            e.needs_decision
-                && e.rule != "people: meeting"
-                && e.rule != afm_engine::world::stories::ASK_RULE
-                && (seat.is_some_and(|s| s.cares(e)) || matches!(e.rule, "Your school" | "Your career"))
-        })
-        .map(|(d, e)| {
-            let mut v = json!({ "date": date_text(*d), "text": e.text, "rule": e.rule });
-            if let Some((go, args)) = decision_go(e) {
-                v["go"] = json!(go);
-                v["args"] = args;
-            }
-            v
-        })
-        .chain(
-            // A meeting that waits for you (people): it opens the room.
-            w.folk.scenes.iter().filter(|s| s.stops && !s.done && s.date <= w.today).map(|s| {
-                json!({ "date": date_text(s.date), "text": crate::lane_people::plain(&s.title), "rule": "A meeting waits for you", "go": "people_scene", "id": s.id })
-            }),
-        )
-        .collect()
 }
 
 /// After Continue: the days that ran and why it stopped.
@@ -1899,8 +1865,8 @@ pub fn team(w: &World, t: TeamRef) -> Value {
         }
         TeamRef::Nfl(i) => {
             v["level"] = json!("NFL");
-            if let Some(c) = w.clubs.get(i) {
-                v["roster_count"] = json!(c.roster.len());
+            if i < w.clubs.len() {
+                v["roster_count"] = json!(roster_people(w, t).len());
             }
             let titles: Vec<i32> = w.nfl_champions.iter().filter(|(_, t)| *t == i).map(|(y, _)| *y).collect();
             if !titles.is_empty() {
@@ -1958,8 +1924,8 @@ pub fn team(w: &World, t: TeamRef) -> Value {
             let k = o::league_of(i);
             v["level"] = json!(format!("{} · {}", o::league_name(k, w.year), other_line(w, i)));
             v["place"] = json!(o::city(i, w.year));
+            v["roster_count"] = json!(roster_people(w, t).len());
             let t = w.others.team(i).cloned().unwrap_or_default();
-            v["roster_count"] = json!(t.roster.len());
             v["titles"] = json!(t.titles);
             v["seasons"] = json!(
                 o::team_seasons(w, i)

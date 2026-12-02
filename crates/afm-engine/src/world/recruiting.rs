@@ -2599,31 +2599,7 @@ pub(crate) fn camp_walk_ons(w: &mut World) {
     w.rebuild_rosters();
 }
 
-/// Whether a player takes a place under his program's limit (F17). The
-/// House era's limit counts the whole roster. Before it (and at the FCS
-/// programs that stayed out, D2 and junior colleges) the limit counts
-/// players on aid, and walk-ons sit outside it, except the specialists the
-/// class plan keeps in its own walk-on room under the limit.
-pub(crate) fn takes_a_place(p: &Person, whole_roster: bool, season: i32) -> bool {
-    // A 2020 senior back for his COVID year didn't count against the 2021
-    // scholarship limits (the NCAA's one-year exemption, A3).
-    if super::eligibility::covid_senior(p, season) {
-        return false;
-    }
-    // A player you cut (minor bug 60) is off the roster and leaves at the
-    // next window: his place goes to next year's class.
-    if p.cut_here().is_some() {
-        return false;
-    }
-    if whole_roster {
-        // The House settlement's designated student-athletes (real): a
-        // walk-on on a roster in 2024-25, or promised a place in the 2025
-        // class, never counts against the limit at any school.
-        !(p.walk_on && p.class_of <= super::ncaa::HOUSE_START)
-    } else {
-        !p.walk_on || p.player.position.is_specialist()
-    }
-}
+pub(crate) use super::counts::takes_a_place;
 
 /// Each program's places taken under its limit in `season`, the season the
 /// portal's entrants play next (`takes_a_place`): the players who return
@@ -2634,7 +2610,9 @@ pub(crate) fn takes_a_place(p: &Person, whole_roster: bool, season: i32) -> bool
 /// December had no room until its seniors left in January, and the good
 /// transfers it would have taken went to the FCS).
 pub(crate) fn counted_rosters(w: &World, season: i32) -> Vec<usize> {
-    // Whole counts, worked out on all cores (world speed lane).
+    // Whole counts, worked out on all cores (world speed lane). The rules
+    // are the counts module's, so a screen's count of next fall's places
+    // (`counts::places_next`) is this number.
     let mut n: Vec<usize> = w
         .programs
         .par_iter()
@@ -2643,37 +2621,12 @@ pub(crate) fn counted_rosters(w: &World, season: i32) -> Vec<usize> {
             let whole = super::ncaa::whole_roster_limit(prog, season);
             prog.roster
                 .iter()
-                .filter(|&&i| {
-                    let p = &w.people[i];
-                    takes_a_place(p, whole, season)
-                        && p.cal.portal.is_none()
-                        && p.cal.declare_plan != Some(true)
-                        && p.cal.signed.is_none_or(|s| s.program == j)
-                        && !super::college::no_season_left(p, prog.division, season - 1)
-                })
+                .filter(|&&i| super::counts::returns_to_a_place(&w.people[i], j, prog.division, whole, season))
                 .count()
         })
         .collect();
-    let signees: Vec<usize> = w
-        .people
-        .par_iter()
-        .with_min_len(4096)
-        .filter_map(|p| {
-            // A signee not yet enrolled, counted at his new school (a junior
-            // college mover is still on his old roster, not counted there).
-            let s = p.cal.signed?;
-            if p.college == Some(s.program) {
-                return None;
-            }
-            let prog = w.programs.get(s.program)?;
-            let counted = match (super::ncaa::whole_roster_limit(prog, season), s.walk_on) {
-                (_, false) => true,
-                (true, true) => p.class_of > super::ncaa::HOUSE_START,
-                (false, true) => p.player.position.is_specialist(),
-            };
-            counted.then_some(s.program)
-        })
-        .collect();
+    let signees: Vec<usize> =
+        w.people.par_iter().with_min_len(4096).filter_map(|p| super::counts::signee_place(w, p, season)).collect();
     for j in signees {
         n[j] += 1;
     }
@@ -2956,12 +2909,7 @@ fn class_plan(
         let (k, wo) = (p.player.position.index(), s.walk_on as usize);
         now[k][wo] += 1.0;
         stay[k][wo] += 1.0;
-        let counted = match (whole_roster, s.walk_on) {
-            (_, false) => true,
-            (true, true) => p.class_of > super::ncaa::HOUSE_START,
-            (false, true) => p.player.position.is_specialist(),
-        };
-        if counted {
+        if super::counts::signee_takes_a_place(p, s.walk_on, whole_roster) {
             returning += 1.0;
         }
         if !s.walk_on {

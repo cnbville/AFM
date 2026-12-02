@@ -1,6 +1,6 @@
 use crate::level_rating::{
-    LevelGroup, LevelScale, Pool, SCALE_SEASONS, ScaleHistory, build_level_scale, level_rating, pooled_level_scale,
-    season_anchors,
+    LevelGroup, LevelScale, Pool, SCALE_SEASONS, ScaleHistory, Standing, build_level_scale, level_rating,
+    pooled_level_scale, season_anchors,
 };
 use crate::player::Level;
 use crate::rng::Rng;
@@ -101,4 +101,18 @@ fn a_draft_board_puts_the_best_punter_in_the_fourth_round_not_the_top_20() {
     assert!((35..=60).contains(&capped), "a kicker read at 120 grades at {capped}");
     // Everyone else keeps his place.
     assert_eq!(draft.align(Position::QB, 60.0), plain.align(Position::QB, 60.0));
+}
+
+/// The number never goes out alone (sanity check O3): it says where it
+/// stands, his class at high school and every FBS player in college.
+#[test]
+fn a_level_rating_says_where_it_stands() {
+    let st = |rating, group| Standing { rating, group }.to_string();
+    assert_eq!(st(89, LevelGroup::HS(17)), "89 among seniors");
+    assert_eq!(st(89, LevelGroup::HS(18)), "89 among seniors");
+    assert_eq!(st(74, LevelGroup::HS(16)), "74 among juniors");
+    assert_eq!(st(61, LevelGroup::HS(15)), "61 among sophomores");
+    assert_eq!(st(55, LevelGroup::HS(14)), "55 among freshmen");
+    assert_eq!(st(73, LevelGroup::College), "73 among FBS players");
+    assert_eq!(Standing { rating: 73, group: LevelGroup::College }.words(), "among FBS players");
 }

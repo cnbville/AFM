@@ -203,16 +203,20 @@ function potStaffText(pot) {
 function potTag(pot) {
   return potMine(pot) ? ` <span class="pot-yours" title="${esc(potStaffText(pot))}">yours</span>` : "";
 }
-// "Senior level 89" -> { n: 89, words: "Senior level" } for the badge, and
-// the badge's hover: what each level means at his pool (minor bugs 55, 56).
-function lvlParts(s) {
-  const m = String(s || "").match(/^(.*?)\s*level (\d+)$/);
-  return m ? { n: m[2], words: `${m[1]} level`.trim() } : { n: "", words: String(s || "") };
-}
-function lvlTip(p) {
-  const head = "Your staff's read of him placed against everyone in his group this season";
-  if (!p.level_marks || !p.level_marks.length) return head + ".";
-  return `${head}. ${p.level_marks.map(([t, r]) => `${t}: ${Math.round(r)}`).join(" · ")}`;
+// His level rating where it stands (sanity check O3): "89 among seniors",
+// "73 among FBS players". It is his place on his group's 1-99 scale, not
+// his rating, so it never shows without its words: every screen draws the
+// game's `level_rating` ({ n, words }) here. `id` puts the hover on it (H3,
+// help_level: what it is, and that lists show the same read as a range);
+// leave it out on a kept season's, since the hover reads today's. `big`:
+// the read card's large number with its words under it; else `tag` and
+// `cls` wrap "89 among seniors" in one line.
+function standing(lv, id, o = {}) {
+  if (!lv) return "";
+  const h3 = id != null ? ` data-h3="${id}" tabindex="0"` : "";
+  if (o.big) return `<div class="lvl"${h3}><b>${Number(lv.n)}</b><small>${esc(lv.words)}</small></div>`;
+  const tag = o.tag || "span";
+  return `<${tag}${o.cls ? ` class="${o.cls}"` : ""}${h3}>${Number(lv.n)} ${esc(lv.words)}</${tag}>`;
 }
 // The hover card's address on a range: whose rating, which one, the range.
 function rrAttrs(ctx, lo, hi) {
@@ -290,7 +294,10 @@ const outside = (r) => r.screen === "start" || r.screen === "setup" || r.screen 
 // screen) opens the cap sheet instead.
 // At the NFL the head coach's Contracts is his Cap sheet; an assistant
 // keeps the read-only Contracts table, whichever link he followed.
+// Out of work your Home is the job market, so a link to the job market
+// opens Home, the sidebar's first line (lane N5).
 function screenFor(screen) {
+  if (screen === "market" && seatKind() === "out" && S.status && S.status.you) return "home";
   if (seatKind() !== "nfl" || !screens.fo_cap) return screen;
   const head = typeof foIsHead !== "function" || foIsHead();
   if (screen === "contracts" && head) return "fo_cap";
@@ -415,11 +422,19 @@ const iconOn = (k) => `<svg viewBox="0 0 24 24" fill="currentColor" stroke="curr
 
 // ---------- your seat ----------
 // The kind of team you coach: "college", "nfl", "hs" or "other" (a club in
-// another league); null out of work. The sidebar (nav.js) shows each seat
-// its own lines.
+// another league), or "out": out of work, with no team (and before a
+// career opens). Out of work is a seat of its own (lane N5): the sidebar
+// (nav.js) and the tabs over a page (hosts.js) show each seat its own.
 function seatKind() {
   const me = S.status && S.status.mine;
-  return me ? me.ref.kind : null;
+  return me ? me.ref.kind : "out";
+}
+// The level you coach at, with a team or without one: "college", "nfl",
+// "hs" or "other". Out of work it is the level you are looking for work
+// at; the Data pages open on it.
+function seatLevel() {
+  const st = S.status;
+  return (st && st.mine && st.mine.ref.kind) || (st && st.seat && st.seat.level) || "college";
 }
 
 // ---------- the frame ----------
@@ -457,15 +472,24 @@ function frame(content, crumb) {
   </div>`;
 }
 
-// Things that must be answered sit under Continue with their deadlines
-// (topic 1); each opens its decision.
+// What needs you sits under Continue (topic 1; the open-decisions list,
+// lane T1): what holds the clock, then by the day each lapses, each with
+// what happens if you leave it. Each opens its decision; the rest wait in
+// the inbox's "Needs you".
+function needOpen(p) {
+  return p.mail != null ? `data-act="openmail" data-id="${p.mail}"` : p.go ? `data-go="${esc(p.go)}"${p.id != null ? ` data-id="${p.id}"` : ""}${p.args ? ` data-args='${esc(JSON.stringify(p.args))}'` : ""}` : "";
+}
+function needWhen(p) {
+  if (p.holds) return "Waiting now";
+  if (!p.by) return p.date || "";
+  return `By ${p.in === 0 ? "today" : p.by}${p.at ? ", " + p.at : ""}`;
+}
 function pinnedHtml(st) {
-  const list = (st.pinned || []).slice(0, 4);
+  const all = st.pinned || [];
+  const list = all.slice(0, 4);
   if (!list.length) return "";
-  return `<div class="pinned">${list.map((p) => {
-    const open = p.mail != null ? `data-act="openmail" data-id="${p.mail}"` : p.go ? `data-go="${esc(p.go)}"${p.id != null ? ` data-id="${p.id}"` : ""}${p.args ? ` data-args='${esc(JSON.stringify(p.args))}'` : ""}` : "";
-    return `<button class="pin" ${open}><span class="pdot"></span><span class="ptxt"><b>${esc(p.text)}</b><small>${esc(p.rule || "Needs your answer")}</small></span><span class="when">${esc(p.by ? "Answer by " + p.by : p.date || "")}</span></button>`;
-  }).join("")}</div>`;
+  const more = (st.needs || all.length) - list.length;
+  return `<div class="pinned">${list.map((p) => `<button class="pin" ${needOpen(p)}><span class="pdot"></span><span class="ptxt"><b>${esc(p.text)}</b><small>${esc(p.rule || "Needs your answer")}</small></span><span class="when">${esc(needWhen(p))}</span></button>`).join("")}${more > 0 ? `<button class="pin pin-more" data-go="inbox" data-args='{"show":"need"}'><span></span><span class="ptxt"><small>${more} more ${more === 1 ? "waits" : "wait"} on you in the inbox</small></span><span></span></button>` : ""}</div>`;
 }
 
 // The path you took since your last sidebar click, each step a link (L7).
@@ -869,7 +893,9 @@ async function autosaveTick() {
 setInterval(autosaveTick, 30000);
 
 // ---------- Continue ----------
-async function cont() {
+// `args.staff` hands every meeting that waits to your staff first (the
+// dialog when several wait).
+async function cont(args = {}) {
   if (S.busy) return;
   S.busy = true;
   // Only the button and the bar change while the days play: drawing the
@@ -883,7 +909,7 @@ async function cont() {
   document.documentElement.classList.add("running");
   const from = S.route;
   try {
-    const r = await api("continue", {});
+    const r = await api("continue", args);
     S.status = r.status;
     S.busy = false;
     document.documentElement.classList.remove("running");
@@ -891,6 +917,9 @@ async function cont() {
     // to your staff from its page.
     if (r.blocked) {
       const b = r.blocked;
+      // Several wait (a new year's meetings, a morning of calls): all of
+      // them at once, each with who takes it, and one way to hand them on.
+      if (b.list && b.list.length > 1) { contWaiting(b.list); return; }
       toast(`${b.text} is waiting. Hold it or hand it to your staff first${b.more ? ` (${b.more} more after it)` : ""}.`);
       if (screens.people_scene && !(S.route.screen === "people_scene" && S.route.args && S.route.args.id === b.meeting)) go("people_scene", { id: b.meeting }); else render();
       return;
@@ -924,6 +953,23 @@ async function cont() {
     toast(e.message);
     render();
   }
+}
+
+// Every meeting that holds Continue: open one to hold it, or hand them
+// all to your staff and play on.
+async function contWaiting(list) {
+  const rows = list.map((m) => `<button type="button" class="pin" data-meet="${m.id}"><span class="pdot"></span><span class="ptxt"><b>${esc(m.text)}</b><small>${esc(m.if_not)}</small></span><span class="when">${esc(m.kind)}</span></button>`).join("");
+  const { f, answer } = dialog(`<b>${list.length} meetings are waiting</b><small class="sub">The days play on once each is held or handed on. Open one to hold it yourself, or hand them all on: each goes as its line says.</small><div class="need-dlg">${rows}</div>`, `Hand all ${list.length} on and continue`, () => true);
+  let opened = false;
+  f.addEventListener("click", (ev) => {
+    const row = ev.target.closest("[data-meet]");
+    if (!row) return;
+    opened = true;
+    f.querySelector("[data-dlg=no]").click();
+    go("people_scene", { id: Number(row.dataset.meet) });
+  });
+  if (await answer) cont({ staff: true });
+  else if (!opened) render();
 }
 
 // ---------- events ----------

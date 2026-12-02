@@ -82,38 +82,11 @@ fn stamp(_w: &World, m: &Mail) -> (Date, String) {
     (m.date, clock(m.minute))
 }
 
-/// Whether a mail waits on you: an answer that does something to people
-/// (a call, a note, a vote) or one with a day to answer by. An answer that
-/// only files the reply or adds names to your list is not a need. A day to
-/// answer by counts until it has passed.
+/// Whether a mail waits on you: the engine's open-decisions list decides
+/// (`world::decisions::mail_open`), so the inbox, the pinned row, Home and
+/// holiday mode read one rule.
 fn needs_you(w: &World, m: &Mail) -> bool {
-    use mail::act;
-    scene_waits(w, m)
-        || (m.answered.is_none()
-            && !m.answers.is_empty()
-            && (m.answer_by.is_some_and(|d| d >= w.today)
-                || m.answers
-                    .iter()
-                    .any(|a| !matches!(a.act, act::ACK | act::LIST_ALL | act::LIST_ONE | act::LIST_FIRST))))
-}
-
-/// The id prefix of a letter the engine writes for a meeting
-/// (`folk::letters::for_scene`).
-const SCENE_LETTER: u64 = 0xF01C_0000_0000_0000;
-
-/// An engine letter about a meeting that waits on you: a player asking for
-/// time, a rule broken, a second opinion to rule on. It carries no answers
-/// of its own (the meeting is the answer), so it is a need while its scene
-/// is open and either stops the clock or asks for your call.
-fn scene_waits(w: &World, m: &Mail) -> bool {
-    use afm_engine::world::folk::scene::Kind;
-    let id = m.id ^ SCENE_LETTER;
-    m.answered.is_none()
-        && m.answers.is_empty()
-        && id <= u64::from(u32::MAX)
-        && w.folk.scenes.iter().any(|s| {
-            u64::from(s.id) == id && !s.done && (s.stops || matches!(s.kind, Kind::Discipline | Kind::SecondOpinion))
-        })
+    afm_engine::world::decisions::mail_open(w, m)
 }
 
 /// How the list draws a mail: one that needs you, a plain message, or
@@ -195,11 +168,20 @@ pub fn list(w: &World, args: &Value) -> Value {
         .filter(|m| matches(m, q))
         .map(|m| row(w, m))
         .collect();
+    // "Needs you" holds everything on the open-decisions list: the letters
+    // that wait on you, and above them what has no letter of its own (a
+    // meeting, a calendar call, a story, the NIL payday).
+    let beside = if show == "need" && bit.is_none() && !saved && q.is_empty() {
+        super::needs::beside_mail(w)
+    } else {
+        Vec::new()
+    };
     json!({
         "rows": rows,
+        "decisions": beside,
         "total": mails.len(),
         "unread": unread(w),
-        "need": mails.iter().filter(|m| needs_you(w, m)).count(),
+        "need": super::needs::count(w),
         "saved": mails.iter().filter(|m| m.saved).count(),
         "keywords": KEYWORDS.iter().zip(counts).map(|(k, n)| json!({ "name": k, "count": n })).collect::<Vec<_>>(),
         "notes": notes_count(w),
@@ -655,22 +637,12 @@ pub fn reveal_again(w: &World, n: usize) -> Value {
 }
 
 /// Pinned under Continue (S10): mails waiting on an answer by a date.
-pub fn pinned(w: &World) -> Vec<Value> {
-    let Some(c) = &w.career else { return Vec::new() };
-    c.desk
-        .mails
-        .iter()
-        .filter(|m| m.answered.is_none() && m.answer_by.is_some_and(|d| d >= w.today) && !m.answers.is_empty())
-        .map(|m| json!({ "text": m.subject, "by": m.answer_by.map(views::date_text), "mail": m.id.to_string(), "date": views::date_text(m.date) }))
-        .collect()
-}
-
 pub fn unread(w: &World) -> usize {
     w.career.as_ref().map_or(0, |c| c.desk.mails.iter().filter(|m| !m.read && shown(w, m)).count())
 }
 
 /// Whether a letter's stamp has come on the clock (the six-part day: mail
-/// arrives at its stamp).
+/// arrives at its stamp; `world::desk::arrived`).
 pub fn shown(w: &World, m: &Mail) -> bool {
-    w.has_come(w.seat_zone().to_eastern(afm_engine::calendar::Moment { date: m.date, minute: m.minute }))
+    afm_engine::world::desk::arrived(w, m)
 }

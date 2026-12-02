@@ -662,7 +662,7 @@ function peekHtml(x) {
   if (x.kind === "depth") return dvCard(x.id);
   if (x.kind === "player") {
     return `<div class="pk-head">${face({ name: x.name, initials: x.initials, team: x.team }, 52)}<div><b>${esc(x.name)}</b><small>${esc(x.pos)}${x.jersey != null ? ` · #${x.jersey}` : ""} · ${x.team ? esc(x.team.name) : esc(x.where)}</small><small>${esc(x["class"])} · age ${x.age} · ${esc(x.ht)}, ${x.wt} lb ${stars(x.stars)}</small></div></div>
-      <div class="pk-body">${x.read ? `<div class="kvline"><span>Your staff's read</span>${range(x.read)}</div>` : ""}${x.yours ? `<div class="kvline"><span>Your own read</span>${yourRange(x.yours)}</div>` : ""}${x.level_rating ? `<div class="kvline"><span>Level</span><b data-h3="${x.id}" tabindex="0">${esc(x.level_rating)}</b></div>` : ""}${x.now ? `<div class="kvline"><span>${esc(x.now_label)}</span><b>${esc(x.now)}</b></div>` : ""}${x.last ? `<div class="kvline"><span>${esc(x.last_label || "Last season")}</span><b>${esc(x.last)}</b></div>` : ""}${x.status ? `<div class="kvline"><span>Status</span><b>${esc(x.status)}</b></div>` : ""}</div>
+      <div class="pk-body">${x.read ? `<div class="kvline"><span>Your staff's read</span>${range(x.read)}</div>` : ""}${x.yours ? `<div class="kvline"><span>Your own read</span>${yourRange(x.yours)}</div>` : ""}${x.level_rating ? `<div class="kvline"><span>Level rating</span>${standing(x.level_rating, x.id, { tag: "b" })}</div>` : ""}${x.now ? `<div class="kvline"><span>${esc(x.now_label)}</span><b>${esc(x.now)}</b></div>` : ""}${x.last ? `<div class="kvline"><span>${esc(x.last_label || "Last season")}</span><b>${esc(x.last)}</b></div>` : ""}${x.status ? `<div class="kvline"><span>Status</span><b>${esc(x.status)}</b></div>` : ""}</div>
       ${(() => { const mv = peekMoves(x); return mv.length ? `<div class="pk-moves">${mv.map((m) => moveBtn(m, { id: x.id, name: x.name }, "st-btn small glass")).join("")}</div>` : ""; })()}
       <div class="pk-foot">${x.listed ? '<span class="st-pill">On my list</span>' : ""}${x.noted ? '<span class="st-pill">Has my note</span>' : ""}<span class="muted small">Click to open · shift-click beside · right-click for more</span></div>`;
   }
@@ -1386,7 +1386,7 @@ document.addEventListener("keydown", (ev) => {
 // ---------- holiday mode on screen ----------
 async function holiday() {
   const picked = new Set();
-  const { f: box } = dialog(`<b>Go on holiday</b><p class="sub">Your staff runs the team while you're away and makes every call for you, meetings and choices included. The game comes back early only for a huge moment: the draft, the NFL's cutdown day and trade deadline, the playoffs and title games, or one of your own team's biggest games. Signing days and the tag deadline don't bring you back.</p>
+  const { f: box } = dialog(`<b>Go on holiday</b><p class="sub">Your staff runs the team while you're away and makes every call for you, meetings and choices included. The game comes back early for a huge moment (the draft, the NFL's cutdown day and trade deadline, the playoffs and title games, or one of your own team's biggest games) and for a decision of yours that comes due on the way, such as a letter's answer-by day or the NIL payday with players who have no deal: you are back the morning it is due. What is due the day you leave is on the row under Continue.</p>
     <div class="seg hseg">${[[7, "A week"], [14, "Two weeks"], [30, "A month"], [90, "Three months"]].map(([d, t], i) => `<button type="button" data-days="${d}" aria-pressed="${i === 0}">${t}</button>`).join("")}</div>
     <div class="ho-prev"></div>`, "Go on holiday", async (b) => {
     const pressed = b.querySelector('.hseg [aria-pressed="true"]');
@@ -1770,13 +1770,24 @@ function mailRow(m) {
     <span class="mtags">${tag}${clears}${(m.keys || []).slice(0, 2).map((k) => `<span class="tag key">${esc(k)}</span>`).join("")}</span>
     <span class="mtime">${esc(m.time)}</span></div>`;
 }
+// What needs you (the open-decisions list, lane T1) as rows: what it is,
+// what happens if you leave it, and by when; each opens its decision.
+function needsHtml(list, n) {
+  if (!list.length) return '<div class="empty">Nothing waits on your call.</div>';
+  return `<div class="needs">${list.slice(0, n).map((p) => `<button class="need-row" ${needOpen(p)}><span class="need-copy"><small>${esc(p.kind)}</small><b>${esc(p.text)}</b><em>${esc(p.if_not)}</em></span><span class="need-when ${p.holds || p.in === 0 ? "now" : ""}">${esc(needWhen(p))}</span></button>`).join("")}</div>`;
+}
 // What a hero slide's button opens, in words.
 const SLIDE_GO = { game: "Game page", games: "Game pages", schedule: "Schedule", player: "Player page", team: "Team page", coach: "Coach page", standings: "Standings", inbox: "Read it", news: "News", calendar: "Calendar", roster: "Squad", recruiting: "Recruiting", history: "History", leaders: "Leaderboards" };
 screens.home = async () => {
   const x = await api("dashboard");
   S.status = x.status;
-  // Out of work, home is the job market (lane 10, screens/fo-school.js).
-  if (!x.team) return S.status && S.status.you && screens.market ? screens.market() : `<div class="pad">${pageHead({ title: "Home" })}</div>`;
+  // Out of work, home is the job market (lane 10, screens/fo-school.js),
+  // and the sidebar's first line and the path say so (lane N5).
+  if (!x.team) {
+    if (!(S.status && S.status.you && screens.market)) return `<div class="pad">${pageHead({ title: "Home" })}</div>`;
+    title("Job market");
+    return screens.market();
+  }
   setColors(x.team.colors);
   title("Home");
   // The slide to open on: the one you picked last, by its kind.
@@ -1822,6 +1833,7 @@ screens.home = async () => {
         <div class="panel"><h2>Around football <small>what concerns you</small></h2>${x.around.length ? `<div class="feed">${x.around.map((e) => `<div class="feed-row"><span class="feed-when">${esc(e.date)}</span><span class="feed-kind">${esc(e.kind)}</span><span>${rich(e.text)}</span></div>`).join("")}</div>` : '<div class="empty">Quiet around the league.</div>'}</div>
       </div>
       <div class="col">
+        <div class="panel"><h2>Needs you <small>${x.needs && x.needs.length ? `${x.needs.length} open · <a class="link" data-go="inbox" data-args='{"show":"need"}'>all of them</a>` : "what waits on your call"}</small></h2>${needsHtml(x.needs || [], 6)}</div>
         <div class="panel"><h2>The next seven days</h2>${week}</div>
         <div class="panel"><h2>${esc(boss.role)}</h2>${bossCard}</div>
         <div class="panel"><h2>${esc(x.team.name)} in words</h2><div class="words">${x.words.map((w) => `<p>${rich(w)}</p>`).join("")}</div></div>
@@ -1850,11 +1862,15 @@ function ibRow(m) {
 screens.inbox = async (a) => {
   const M = keep("mail", { show: "all", key: "", q: "", saved: false });
   if (a.key) { M.key = a.key; delete a.key; }
+  if (a.show) { M.show = a.show; M.key = ""; M.q = ""; M.saved = false; delete a.show; }
   const x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved });
   if (S.status) S.status.unread = x.unread;
   title("Inbox");
   let day = null;
-  const rows = x.rows.map((m) => {
+  // "Needs you" holds what has no letter of its own too (a meeting, a
+  // calendar call, a story, the NIL payday), above the letters.
+  const beside = M.show === "need" && x.decisions && x.decisions.length ? `<div class="mday">Waiting on you, no letter of its own</div>${needsHtml(x.decisions, x.decisions.length)}` : "";
+  const rows = beside + x.rows.map((m) => {
     const h = m.day !== day ? `<div class="mday">${esc(m.day)}</div>` : "";
     day = m.day;
     return h + ibRow(m);
@@ -1919,7 +1935,7 @@ function readCard(p) {
   const mine = potMine(pot);
   const label = mine ? "Your own read" : `${who}'s read`;
   const staffLine = mine && pot.staff ? ` ${esc(who)}: ${esc(pot.staff.tier)}, ${esc(pot.staff.sure)}.` : mine ? ` ${esc(who)} ${p.mine ? "hasn't" : "haven't"} projected him.` : "";
-  return `<div class="readcard"><div class="rc-top"><div><div class="st-label">${esc(label)}</div><div class="rc-tier">${pot ? esc(pot.tier) : p.ovr ? "Rated, not projected" : "Not scouted"}</div></div>${p.level_rating ? `<div class="lvl" data-h3="${p.id}" tabindex="0"><b>${esc(lvlParts(p.level_rating).n)}</b><small>${esc(lvlParts(p.level_rating).words)}</small></div>` : ""}</div>
+  return `<div class="readcard"><div class="rc-top"><div><div class="st-label">${esc(label)}</div><div class="rc-tier">${pot ? esc(pot.tier) : p.ovr ? "Rated, not projected" : "Not scouted"}</div></div>${standing(p.level_rating, p.id, { big: true })}</div>
     ${pot ? `<p class="sub">${mine ? "You're" : "Staff"} ${esc(words(pot.sure))}.${pot.hints && pot.hints.length ? " " + pot.hints.map(esc).join(". ") + "." : ""}${staffLine}</p>` : `<p class="sub">${p.ovr ? "Your staff rates what he is now; nobody has projected what he could become." : "Nobody on your staff has seen him. Only his measurables and public profile are known."}</p>`}
     <div class="kv"><dt>Rating now</dt><dd>${range(p.ovr, who.toLowerCase(), { p: p.id, k: "ovr" })}</dd><dt>Your own read</dt><dd>${yourRange(p.yours, p.yours_looks, { p: p.id, k: "ovr" })}</dd><dt>Mood</dt><dd>${esc(p.mood)}</dd><dt>Status</dt><dd>${esc(p.status || "Available")}</dd>${p.born ? `<dt>Born</dt><dd>${esc(p.born)} <small class="sub">(${p.age})</small></dd>` : ""}${p.on_camera ? `<dt>On camera</dt><dd>${esc(p.on_camera)}</dd>` : ""}${p.followers ? `<dt>Followers</dt><dd>${fans(p.followers)}</dd>` : ""}${p.hs_nil ? hsNil(p.hs_nil) : p.brand ? `<dt>Ads and deals</dt><dd>${money(p.brand)} <small class="sub">a year, reported</small></dd>` : ""}</div></div>`;
 }
@@ -2057,7 +2073,7 @@ screens.player = async (a) => {
   const tab = playerTabOf(groups, a);
   const body = await PT[tab](p);
   const posHist = (p.positions || []).map(([age, pos]) => `${pos} from age ${age}`).join(" · ");
-  const lr = p.level_rating ? `<span class="lvlpill" data-h3="${p.id}" tabindex="0">${esc(p.level_rating)}</span>` : "";
+  const lr = standing(p.level_rating, p.id, { cls: "lvlpill" });
   const listBtn = p.listed
     ? `<button class="st-btn glass" data-act="listremove" data-id="${p.id}" aria-pressed="true">${iconOn("star")} On my players</button>`
     : `<button class="st-btn glass" data-act="listadd" data-id="${p.id}" aria-pressed="false">${icon("star")} Add to my players</button>`;
@@ -2130,7 +2146,7 @@ screens.compare = async (a) => {
   ps.forEach((p, i) => p.groups.forEach((g) => g.attrs.forEach((t) => { const k = g.name + "|" + t.label; if (!attrs.has(k)) attrs.set(k, { g: g.name, label: t.label, key: t.key, reads: [] }); attrs.get(k).reads[i] = t.read; })));
   const head = `<tr><th class="l"></th>${ps.map((p) => `<th class="l cmp-h">${face(p, 44)}<div>${playerLink(p.id, p.name)}<small>${esc(p.pos)} · ${esc(p.class)}${p.team ? " · " + esc(p.team.name) : ""}</small></div><button class="st-icon-btn" data-act="cmpdrop" data-id="${p.id}" aria-label="Take out">×</button></th>`).join("")}</tr>`;
   const row = (label, cells) => `<tr><td class="l">${label}</td>${cells.map((c) => `<td class="l">${c}</td>`).join("")}</tr>`;
-  let body = row("Rating now", ps.map((p) => range(p.ovr, null, { p: p.id, k: "ovr" }))) + row("Your own read", ps.map((p) => yourRange(p.yours, undefined, { p: p.id, k: "ovr" }))) + row("Level", ps.map((p) => (p.level_rating ? `<span data-h3="${p.id}" tabindex="0">${esc(p.level_rating)}</span>` : ""))) + row("Size", ps.map((p) => `${esc(p.ht)}, ${p.wt} lb`)) + row("Age", ps.map((p) => p.age)) + row("Stars", ps.map((p) => stars(p.stars))) + (ps.some((p) => p.now) ? row("This season, so far", ps.map((p) => esc(p.now ? `${p.now_label.split(", so far")[0]}: ${p.now}` : ""))) : "") + row("Last season", ps.map((p) => esc(p.last ? `${p.last_label ? p.last_label.replace(" season", "") + ": " : ""}${p.last}` : "")));
+  let body = row("Rating now", ps.map((p) => range(p.ovr, null, { p: p.id, k: "ovr" }))) + row("Your own read", ps.map((p) => yourRange(p.yours, undefined, { p: p.id, k: "ovr" }))) + row("Level rating", ps.map((p) => standing(p.level_rating, p.id))) + row("Size", ps.map((p) => `${esc(p.ht)}, ${p.wt} lb`)) + row("Age", ps.map((p) => p.age)) + row("Stars", ps.map((p) => stars(p.stars))) + (ps.some((p) => p.now) ? row("This season, so far", ps.map((p) => esc(p.now ? `${p.now_label.split(", so far")[0]}: ${p.now}` : ""))) : "") + row("Last season", ps.map((p) => esc(p.last ? `${p.last_label ? p.last_label.replace(" season", "") + ": " : ""}${p.last}` : "")));
   let g = null;
   for (const v of attrs.values()) {
     if (v.g !== g) { body += `<tr class="grouprow"><td class="l" colspan="${ps.length + 1}">${esc(v.g)}</td></tr>`; g = v.g; }

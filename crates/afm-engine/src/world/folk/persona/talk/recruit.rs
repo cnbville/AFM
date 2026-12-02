@@ -558,6 +558,12 @@ pub fn willing(w: &World, s: &Scene, r: &Request) -> Option<(Willing, String)> {
             (Willing::Yes, "He's ready: he commits to you.".into())
         } else if !offered(w, &x) {
             (Willing::No, "He'd need your offer before he could commit.".into())
+        } else if !x.transfer && front_office::college::race_ready(w, x.j, x.id) {
+            // His yes waits for a place in your class (`class_room`).
+            (
+                Willing::No,
+                "He'd say yes, but your class has no place for him yet: the commitments you hold and your offers above him on your board fill it.".into(),
+            )
         } else {
             (Willing::No, "He isn't ready to commit: he wants to see his other schools through.".into())
         }),

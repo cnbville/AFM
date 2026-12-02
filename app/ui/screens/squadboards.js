@@ -488,8 +488,7 @@ function hpWhyHere(x, s, k) {
 }
 
 // ---------- V2: the needs map in the stadium ----------
-// The commits box counts only the class that arrives next fall, so it says so
-// (the roster line counts every commit, this fall's class too).
+// The commits box counts only the class that arrives next fall, so it says so.
 const sbLeaveLabel = (t) => String(t).replace(/^Commits for (\d+)$/, "Commits for fall $1 (next class)");
 // A man in the portal, in the place he would have had in each of the next two
 // falls. A null fall is one he would be gone from anyway.
@@ -611,7 +610,7 @@ screens.roster = async (a) => {
     return `<div class="sb-band"><span class="sb-bn">${esc(g.name)}</span><small>${of}${sbPlural(g.count, "player")} · starters ${u.value != null ? u.value : "–"}${u.rank ? ` · ${esc(u.rank_words)} ${esc(u.among)}` : ""}</small><small class="sb-mix">${mix}</small></div>${rows.map((r) => sbRosterRow(r, pick && r.id === pick.id, qon ? qfHits(r, qs, qfields) : "")).join("")}`;
   }).join("") || (qon ? qfNone("mine", inRail, qs, qfields) : "");
   const pageH = pageHead({
-    kicker: `${esc(x.level_name)} · ${sbPlural(x.rows.length, "player")}`,
+    kicker: `${esc(x.level_name)} · ${x.count ? esc(x.count.words) : sbPlural(x.rows.length, "player")}`,
     title: `<span class="sb-crest">${mark(x.team, 40)}</span>${esc(x.team.name)}`,
     sub: `Your staff reads them every day. Snaps and grades from ${esc(x.season_words)}'s games.`,
     goto: gotoFor("roster", a),

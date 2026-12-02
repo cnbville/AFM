@@ -8,6 +8,29 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.732 (2 Dec, shipped): portal trace corrected: the world is under real in both cycles, not at real (PR #703), a job's end closes its desk; leads end and go cold (sanity check Y1) (PR #706), player page: every tab in one table, in six groups (sanity check N2) (PR #700), and 2 more
+**TLDR:** 5 changes ship together. Portal trace corrected: the world is under real in both cycles, not at real A new job now starts with a clean desk, and your leads close when the kid's story is over. Your recruiting desk stays about the kids you can still get. Plus 3 more below.
+- Portal trace corrected: the world is under real in both cycles, not at real (PR #703): no summary in the PR
+- A job's end closes its desk; leads end and go cold (sanity check Y1) (PR #706): A new job now starts with a clean desk, and your leads close when the kid's story is over. Your recruiting desk stays about the kids you can still get.
+- When you change jobs, the old job's mail is filed under that job, marked read and kept to read until it is 30 days old, like all mail. (PR #706)
+- The old program's leads, news and people go with the program. Your own ties and your name come with you. (PR #706)
+- A lead closes when the kid commits, signs, leaves high school, gets a fourth star or gets your offer, and opens again if he decommits. (PR #706)
+- A lead nobody has worked for two months goes cold, with your area recruiter's one-line reason, and comes back when there's news on him. (PR #706)
+- Out of work, the recap starts with how your last job ended, your record and the jobs open to you. (PR #706)
+- Player page: every tab in one table, in six groups (sanity check N2) (PR #700): The player page is tidier: its 18 tabs now sit in six groups, each with its own row of tabs, so what you want is two clicks away and always in the same place.
+- The top row has Profile, Reports, Development, Stats, Career and Personal. (PR #700)
+- The open group's tabs show as pills under the row, like the Development tab's own four. (PR #700)
+- A group opens on the tab you last had open in it. (PR #700)
+- Links from other screens still open the exact tab they name. (PR #700)
+- Data section: one ranking with a fixed tie-break (sanity check V1) (PR #699): The Data section now reads the same every time you open it: teams and players that tie share a rank and stay in one order, even after you save and load.
+- Teams and players that tie share a rank (1, 2, 2, 4) on every Data page, the way the stat sites count. (PR #699)
+- Coaches' talent ranks, recruiting class rankings, the portal table and the Concepts page no longer reshuffle ties after a reload. (PR #699)
+- The game page's rotation table and your coordinators' tips keep one order and name the same player each time. (PR #699)
+- Opening another save no longer shows the last save's numbers for an old season on the team and trend pages. (PR #699)
+- Real FBS classes, rosters and portal counts, 2025 and 2026 (research) (PR #705): no summary in the PR
+- Look at: the Leads screen's "Closed in the last 30 days" list after a few weeks of a recruiting season. (PR #706) any of your players, then click through the groups. (PR #700) Data, Coaches, then save, load and open it again. (PR #699)
+- Docs and tooling merged too, no game change: GAPS.md: the player page shows his game log and splits twice (PR #709).
+
 ## 0.2.727 (2 Dec, shipped): screens: every colour name exists, and CI checks it (sanity check K6) (PR #695), the sidebar from one table (sanity check lane N1) (PR #696)
 **TLDR:** 2 changes ship together. Colours that went missing are back: the signs in the stands are readable again, and a few buttons and tabs that vanished in the light theme show up. The sidebar is short and calm now: your everyday screens sit on top, and every other section stays folded until you need it. Search finds any screen by its name.
 - Screens: every colour name exists, and CI checks it (sanity check K6) (PR #695): Colours that went missing are back: the signs in the stands are readable again, and a few buttons and tabs that vanished in the light theme show up.

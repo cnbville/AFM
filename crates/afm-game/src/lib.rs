@@ -11,6 +11,7 @@ pub mod autosave;
 pub mod big;
 pub mod cards;
 pub mod colors;
+pub mod counts;
 pub mod depth_plan;
 pub mod files;
 pub mod jobs;
@@ -347,22 +348,33 @@ impl Game {
             "card" => Ok(cards::card(self.w()?)),
             "continue" => {
                 let w = self.wm()?;
-                // A meeting that waits for you stops the clock until you hold
-                // it or hand it to your staff. `staff: true` (the tools and
-                // tests) hands every one on, as the day's end always did.
-                let waiting: Vec<u32> = afm_engine::world::folk::scene::waiting(w).iter().map(|s| s.id).collect();
+                // A meeting that waits for you holds the clock until you hold
+                // it or hand it to your staff (the open-decisions list's
+                // `holds`). `staff: true` hands every one on, as the day's
+                // end always did: the tools and tests, and the screen's
+                // "hand them all to your staff" when several wait.
+                let waiting = afm_engine::world::decisions::holding(w);
                 if !waiting.is_empty() {
                     if args.get("staff").and_then(Value::as_bool) == Some(true) {
                         for id in waiting {
                             afm_engine::world::folk::scene::hand(w, id)?;
                         }
                     } else {
-                        let first = afm_engine::world::folk::scene::waiting(w)[0];
-                        let text = lane_people::plain(&first.title);
+                        let first = waiting[0];
+                        let text = w
+                            .folk
+                            .scenes
+                            .iter()
+                            .find(|s| s.id == first)
+                            .map(|s| lane_people::plain(&s.title))
+                            .unwrap_or_default();
                         let more = waiting.len() - 1;
+                        // Every meeting that waits, each with who takes it
+                        // if you hand it on, so several can go at once.
+                        let list = lane_core::needs::holding_rows(w);
                         return Ok(json!({
                             "status": views::status(w),
-                            "blocked": { "meeting": first.id, "text": text, "more": more },
+                            "blocked": { "meeting": first, "text": text, "more": more, "list": list },
                         }));
                     }
                 }
@@ -408,9 +420,17 @@ impl Game {
                 // The inbox is filed at each new day on the way: an entrant
                 // who decides inside the stretch is gone from the world by
                 // its end, and his day's message is written from the day.
-                w.holiday_to_with(until, &mut |w| lane_core::mail::after_days(w));
+                let back = w.holiday_to_with(until, &mut |w| lane_core::mail::after_days(w));
                 lane_core::after_days(w);
-                Ok(views::stopped(w, from, &filed))
+                let mut r = views::stopped(w, from, &filed);
+                // What brought you back comes first: a decision of yours
+                // coming due, a huge moment, the war room.
+                if let Some(why) = r["why"].as_array_mut() {
+                    for (k, text) in back.why.into_iter().enumerate() {
+                        why.insert(k, json!({ "text": text, "loud": "Huge", "decision": false, "back": true }));
+                    }
+                }
+                Ok(r)
             }
             "home" => Ok(views::home(self.w()?)),
             "inbox" => Ok(views::inbox(self.w()?, num("days").unwrap_or(60) as i32)),
@@ -556,6 +576,39 @@ mod screen_names {
             }
         }
         assert!(clashes.is_empty(), "names declared in two screens: {clashes:?}");
+    }
+}
+
+/// A level rating is his place on his group's 1-99 scale, not his rating,
+/// so it never shows without the words that say where it stands, "89 among
+/// seniors" (sanity check seed 402, O3). Before it the player page cut the
+/// number off "Senior level 89" with a pattern and showed it alone in large
+/// type beside his rating's range, and each screen labelled it its own way.
+/// Every screen line that reads the game's `level_rating` draws it with
+/// `standing()` (`app.js`).
+#[cfg(test)]
+mod level_standing {
+    #[test]
+    fn every_level_rating_on_screen_says_where_it_stands() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let index = std::fs::read_to_string(ui.join("index.html")).unwrap();
+        let (mut bare, mut drawn) = (Vec::new(), 0);
+        for src in index.split("<script src=\"").skip(1).filter_map(|s| s.split('"').next()) {
+            let Ok(text) = std::fs::read_to_string(ui.join(src)) else { continue };
+            for (n, line) in text.lines().enumerate() {
+                let code = line.trim_start();
+                if !line.contains("level_rating") || code.starts_with("//") || code.starts_with('*') {
+                    continue;
+                }
+                if line.contains("standing(") {
+                    drawn += 1;
+                } else {
+                    bare.push(format!("{src}:{}", n + 1));
+                }
+            }
+        }
+        assert!(bare.is_empty(), "a level rating drawn without standing(): {bare:?}");
+        assert!(drawn >= 5, "the peek, the read card, the hero, compare and the squad boards draw it: {drawn}");
     }
 }
 
@@ -770,6 +823,70 @@ mod nav_table {
         }
         assert!(bad.is_empty(), "the sidebar's table (app/ui/nav.js) and the screens disagree:\n{}", bad.join("\n"));
         assert!(rows.len() > 100, "nav.js lists every screen: {} rows", rows.len());
+    }
+
+    /// Out of work is a seat of its own (sanity check seed 402, lane N5):
+    /// a coach with no team sees only the rows marked `out: true`, never a
+    /// page about a team he doesn't have, and no seat test lets a missing
+    /// seat pass as every seat (the cause of 28 dead lines after a firing).
+    #[test]
+    fn out_of_work_is_a_seat_of_its_own() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let nav = std::fs::read_to_string(ui.join("nav.js")).unwrap();
+        let mut bad = Vec::new();
+        let mut out = Vec::new();
+        let mut daily = 0;
+        for line in block(&nav, "NAV_SCREENS").iter().map(|l| l.trim()) {
+            if !line.starts_with("{ go: \"") || !line.contains(", out: true") {
+                continue;
+            }
+            let key = field(line, "go").unwrap().to_string();
+            let sec = field(line, "sec");
+            // A tab takes its seats from its host (hosts.js); a page opened
+            // only from a link is in no list.
+            if sec.is_none() && !line.contains("find: true") {
+                bad.push(format!("{key}: only a line or a page the search finds can be out of work's"));
+            }
+            // Out of work has no team: nothing in the sections about one.
+            if let Some(s) = sec
+                && ["team", "office", "ground", "scout", "capital"].contains(&s)
+            {
+                bad.push(format!("{key}: out of work has no team, so nothing in \"{s}\""));
+            }
+            // Every condition is about a job; out of work's lines hold for
+            // every coach between jobs.
+            if field(line, "when").is_some() {
+                bad.push(format!("{key}: an out-of-work line asks nothing of a job"));
+            }
+            daily += usize::from(sec == Some("daily"));
+            out.push(key);
+        }
+        // The agreed short list: the job market (out of work, Home), the
+        // inbox, the calendar and your career; save and load are the
+        // sidebar's foot.
+        for key in ["home", "inbox", "calendar", "you"] {
+            if !out.iter().any(|k| k == key) {
+                bad.push(format!("{key}: out of work keeps it"));
+            }
+        }
+        if daily > 6 {
+            bad.push(format!("out of work's list on top is short: {daily} lines"));
+        }
+        // A test against a list of seats never lets a missing seat through
+        // as every seat (`!seat || ... .includes(seat)`).
+        let index = std::fs::read_to_string(ui.join("index.html")).unwrap();
+        for src in index.split("<script src=\"").skip(1).filter_map(|s| s.split('"').next()) {
+            let text = std::fs::read_to_string(ui.join(src)).unwrap_or_default();
+            for (n, line) in text.lines().enumerate() {
+                if line.contains("!seat ||") && line.contains(".includes(seat)") {
+                    bad.push(format!(
+                        "{src}:{}: `!seat ||` lets out of work pass every seat's list; out of work is the seat \"out\"",
+                        n + 1
+                    ));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "out of work's sidebar (app/ui/nav.js, `out: true`):\n{}", bad.join("\n"));
     }
 }
 

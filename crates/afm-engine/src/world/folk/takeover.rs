@@ -1213,8 +1213,11 @@ fn team_meeting_open(w: &mut World, s: &mut Scene, team: Team) {
     let roster = team.roster(w);
     let old = w.folk.takeover.as_ref().and_then(|t| t.old_coach);
     // The men in the room, as the talk's room counts them (not the ones
-    // gone for the draft).
+    // gone for the draft), and the men on the roster whose college football
+    // is over, so the room's number and the Squad's say why they differ
+    // (`counts::roster_count`).
     let n = super::persona::gameday::group::in_room(w, team).len();
+    let done = crate::world::counts::roster_count(w, team).done;
     let close: Vec<usize> = roster.iter().copied().filter(|&i| tie_to_old(w, i, old) > 0.45).collect();
     let captains = captains_of(w, team);
     // What the room knows on your first day (talk facts lane L9): the
@@ -1231,8 +1234,13 @@ fn team_meeting_open(w: &mut World, s: &mut Scene, team: Team) {
         Team::Nfl(_) => "the auditorium",
         _ => "the team room",
     };
+    let gone = match done {
+        0 => String::new(),
+        1 => " The one man whose college football is over isn't among them.".to_string(),
+        k => format!(" The {k} whose college football is over aren't among them."),
+    };
     s.narrate(format!(
-        "{n} players in {room}. {} The room is quiet in the way rooms are when nobody knows yet what you are.",
+        "{n} players in {room}.{gone} {} The room is quiet in the way rooms are when nobody knows yet what you are.",
         match (old, close.len()) {
             (Some(o), k) if k >= 6 => format!(
                 "A lot of them came here for {}: you can pick out the ones who are still wearing his last bowl gear.",
@@ -3008,23 +3016,13 @@ fn signee_calls(w: &mut World, p: usize, day: Date) {
     }
 }
 
-/// Your December class as it stands: signed, asked out, early enrollees
-/// and the commits still to sign.
+/// Your December class as it stands: signed, asked out, signed to enroll
+/// in January, and the commits still to sign. The class is the one
+/// signing next, counted as every screen counts it (`counts::class`).
 pub fn class_counts(w: &World, p: usize) -> (usize, usize, usize, usize) {
     let asked = w.folk.takeover.as_ref().map_or(0, |t| t.asked_out.len());
-    let (mut signed, mut early, mut committed) = (0, 0, 0);
-    for pp in &w.people {
-        if !matches!(pp.stage, Stage::HighSchool | Stage::PrepSchool) {
-            continue;
-        }
-        if let Some(x) = pp.cal.signed.filter(|x| x.program == p) {
-            signed += 1;
-            early += x.early_enrollee as usize;
-        } else if pp.cal.commit.is_some_and(|c| c.0 == p) {
-            committed += 1;
-        }
-    }
-    (signed, asked, early, committed)
+    let c = crate::world::counts::class(w, p, crate::world::recruiting::next_class(w));
+    (c.signed() + c.enrolled(), asked, c.early, c.committed())
 }
 
 fn signee_of(w: &World, s: &Scene, p: usize) -> Option<usize> {

@@ -48,10 +48,11 @@ function hostTabs(key, parts) {
   screens[key] = (a) => hostDraw(key, a || {});
   for (const p of parts) if (p.go !== key) screens[p.go] = (a) => hostAlias(p.go, a || {});
 }
-// The parts this seat and these args have.
+// The parts this seat and these args have. Out of work is a seat of its
+// own ("out"): it has the parts that name no seats, and those that list it.
 function hostParts(key, a) {
   const seat = seatKind();
-  return HOSTS[key].filter((p) => (!p.seats || !seat || p.seats.includes(seat)) && (!p.show || p.show(a)));
+  return HOSTS[key].filter((p) => (!p.seats || p.seats.includes(seat)) && (!p.show || p.show(a)));
 }
 // The host that draws a page as one of its tabs, or null.
 function hostOf(go, a = {}) {
@@ -147,7 +148,8 @@ hostTabs("area", [
 // ---------- SC2: related pages under one entry ----------
 hostTabs("news", [{ t: "News", go: "news" }, { t: "Media", go: "media" }]);
 hostTabs("standings", [
-  { t: "Standings", go: "standings", seats: HOST_SEATS },
+  // Out of work reads the standings too (nav.js, its own list).
+  { t: "Standings", go: "standings", seats: [...HOST_SEATS, "out"] },
   { t: () => ({ nfl: "Playoff picture", hs: "State rankings" })[seatKind()] || "Polls", go: "polls", seats: HOST_SEATS, show: hostMine },
   { t: "Other leagues", go: "leagues" },
 ]);

@@ -36,6 +36,7 @@ These pages describe what the code does on `main`, not what the design docs plan
 | [hunt.md](hunt.md) | The hunt: your one target over seasons at each seat, heat, his say, the boss, look-backs, the AI's hunts and the generational prospect |
 | [book.md](book.md) | The world reader's book: one SQLite file per world, its tables, checks against real, odd things, known issues, knobs, coverage, `afm_read` |
 | [records-and-data.md](records-and-data.md) | Record books at every level, single games, team books, rate records, the era column, records that fell, chasing now, player analytics and seasons like his |
+| [counts.md](counts.md) | The counts on screen: the roster, the places under the limit this season and next fall, a recruiting class, its offers out and places left; one function each, their words, and the class's places on your staff's commitments |
 | [squad-filter.md](squad-filter.md) | The squad's quick filter: search, any attribute or stat against a number, positions; what it reads (your staff's ranges, your games) |
 | [big-actions.md](big-actions.md) | Big actions: the one table of moves in the world (cuts, releases, trades, signings, hires, offers made or pulled), the question with its consequence before each, the undo on your own lists, the watch that keeps the table whole |
 | [sidebar.md](sidebar.md) | The sidebar: one table of every screen, its sections and who sees each line, the daily screens on top, which sections open, counts on closed sections, the search over screens, the test that keeps the table whole |

@@ -704,8 +704,9 @@ fn visit_all(run: &mut Run, g: &mut Game, extra: &[(String, Value)], seat: &str)
                     }
                 }
                 // Help on every screen (update 3, lane 6): the level rating's
-                // card, where his page shows one.
-                if run.call(g, "player", json!({ "id": p["id"] })).is_some_and(|v| v["level_rating"].is_string()) {
+                // card, where his page shows one (his page is "profile": the
+                // plain "player" view carries no level rating).
+                if run.call(g, "profile", json!({ "id": p["id"] })).is_some_and(|v| v["level_rating"].is_object()) {
                     run.call(g, "help_level", json!({ "p": p["id"] }));
                 }
             }
