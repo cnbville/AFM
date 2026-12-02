@@ -185,11 +185,11 @@ fn draft_through(g: &mut Game) {
             return;
         }
         if room["rush"].as_bool().unwrap_or(false) {
-            ok(g, "draft_rush", json!({}));
+            ok(g, "draft_rush", json!({ "confirmed": true }));
             return;
         }
         let cmd = if room["on_clock"].as_bool().unwrap_or(false) { "draft_auto" } else { "draft_go" };
-        ok(g, cmd, json!({ "until": "yours" }));
+        ok(g, cmd, json!({ "until": "yours", "confirmed": true }));
     }
     panic!("the draft didn't finish");
 }
