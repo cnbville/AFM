@@ -192,7 +192,7 @@ pub fn held_years(w: &World, level: Level) -> (Option<i32>, Option<i32>) {
             w.college_prev.as_ref().filter(|c| !c.games.is_empty()).map(|c| c.year),
         ),
         Level::Nfl => (w.nfl_season.as_ref().map(|s| s.year), w.nfl_prev.as_ref().map(|s| s.year)),
-        Level::HighSchool => (w.hs_season.as_ref().and_then(|h| h.states.first()).map(|s| s.start.year()), None),
+        Level::HighSchool => (w.hs_season.as_ref().and_then(|h| h.states.first()).map(|s| w.season_of(s.start)), None),
         _ => (None, None),
     }
 }

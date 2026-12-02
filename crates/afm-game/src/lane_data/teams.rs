@@ -715,19 +715,16 @@ pub(super) fn depth_for(w: &World, tier: Tier, team: usize, year: i32) -> Option
 // ---------------------------------------------------------------------
 // `team_data`.
 
-fn year_arg(w: &World, args: &Value, years: &[i32], first: Option<i32>) -> i32 {
-    args.get("year")
-        .and_then(Value::as_i64)
-        .map(|y| y as i32)
-        .filter(|y| years.contains(y))
-        .or(first)
-        .or(years.first().copied())
-        .unwrap_or(w.year)
+/// The season asked for when the page holds it, else the one it opens on.
+fn year_arg(args: &Value, years: &[i32], first: i32) -> i32 {
+    args.get("year").and_then(Value::as_i64).map(|y| y as i32).filter(|y| years.contains(y)).unwrap_or(first)
 }
 
 /// The seasons a team has in the squads tally, newest first, and the one
-/// a page opens on: the season being played once it has a game, else the
-/// last one counted.
+/// a page opens on (sanity check O2): the season its level shows today
+/// (`World::season_shown`, a high school's in its own state), once the
+/// team has a game in it, else the newest before it. None when the tally
+/// holds no season.
 pub(super) fn team_years(w: &World, tier: Tier, team: usize) -> (Vec<i32>, Option<i32>) {
     let open = w.tally_open_season();
     let mut ys: Vec<i32> = w
@@ -737,7 +734,9 @@ pub(super) fn team_years(w: &World, tier: Tier, team: usize) -> (Vec<i32>, Optio
         .collect();
     ys.sort_unstable_by(|a, b| b.cmp(a));
     let played = |y: i32| y != open || w.tally_squad(level_of(tier), y, team as u32).is_some();
-    let first = ys.iter().copied().find(|&y| played(y));
+    let state = (tier == Tier::Hs).then(|| w.high_schools.get(team).map(|h| h.state)).flatten();
+    let shown = w.season_shown_in(views::tier_level(tier), state);
+    let first = (!ys.is_empty()).then(|| views::open_season_at(shown, None, ys.iter().copied().filter(|&y| played(y))));
     (ys, first)
 }
 
@@ -768,7 +767,7 @@ pub fn team_data(w: &World, args: &Value) -> Value {
         return json!({ "team": views::team_brief(w, t), "error": "Another league's clubs keep no team data." });
     };
     let (years, first) = team_years(w, tier, team);
-    let year = year_arg(w, args, &years, first);
+    let year = year_arg(args, &years, first.unwrap_or_else(|| w.season_shown(views::tier_level(tier))));
     let depth = depth_for(w, tier, team, year);
     let d = depth.unwrap_or(0);
     let g = group(w, tier, team, year);
@@ -1673,10 +1672,10 @@ pub fn team_leaders(w: &World, args: &Value) -> Value {
     let state = super::state_arg(w, args);
     let mut years: Vec<i32> = w.tally_seasons();
     years.sort_unstable_by(|a, b| b.cmp(a));
-    // The newest season with games at the level.
-    let open = w.tally_open_season();
-    let first = years.iter().copied().find(|&y| y != open || !pool(w, level, y).is_empty());
-    let year = year_arg(w, args, &years, first);
+    // The season the level shows today (sanity check O2), one state's
+    // high schools at a time.
+    let first = w.season_shown_in(views::tier_level(tier), (tier == Tier::Hs).then_some(state));
+    let year = year_arg(args, &years, first);
     let ids: Vec<u32> = match tier {
         Tier::College => {
             (0..w.programs.len()).filter(|&p| super::season_place(w, p, year).0 == division).map(|p| p as u32).collect()

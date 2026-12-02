@@ -164,26 +164,6 @@ pub(crate) fn level_key(w: &World, level: CalLevel, team: usize) -> (u16, String
     }
 }
 
-/// The season a level's numbers are filed under today. The world's year
-/// turns the day after the Super Bowl, so it is the NFL's season until
-/// then.
-pub(crate) fn season_now(w: &World, level: CalLevel) -> i32 {
-    match level {
-        CalLevel::College => w.college_year().unwrap_or(w.year),
-        _ => w.year,
-    }
-}
-
-/// The season a game counts in (the NFL's runs into February, college
-/// bowls into January).
-pub(crate) fn season_of(level: CalLevel, d: afm_engine::calendar::Date) -> i32 {
-    match level {
-        CalLevel::Nfl if d.month() <= 2 => d.year() - 1,
-        CalLevel::College if d.month() == 1 => d.year() - 1,
-        _ => d.year(),
-    }
-}
-
 /// Rounds to one decimal for the screens.
 pub(crate) fn r1(x: f64) -> f64 {
     (x * 10.0).round() / 10.0

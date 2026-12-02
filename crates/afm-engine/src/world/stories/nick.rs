@@ -1277,19 +1277,20 @@ fn coaches(w: &mut World, level: Level) {
         let you = Some(c) == super::seat_coach(w);
         let style = w.coaches.get(c).map(|x| x.style());
         let Some(style) = style else { continue };
-        let theme = if (you && w.stories.nfl.go_rate(year).is_some_and(|r| r >= 0.6)) || style.risk >= 17.0 {
-            "aggressive"
-        } else if style.risk <= 4.0 && losses > wins {
-            "conservative"
-        } else if wins >= 10 && w.stories.story.big_wins(t, year) >= 2 {
-            "bigwin"
-        } else if w.stories.story.big_losses(t, year) >= 3 {
-            "chokes"
-        } else if style.freedom <= 4.0 && wins > losses {
-            "grinder"
-        } else {
-            continue;
-        };
+        let theme =
+            if (you && w.stories.nfl.go_rate(&w.season_days(year)).is_some_and(|r| r >= 0.6)) || style.risk >= 17.0 {
+                "aggressive"
+            } else if style.risk <= 4.0 && losses > wins {
+                "conservative"
+            } else if wins >= 10 && w.stories.story.big_wins(t, year) >= 2 {
+                "bigwin"
+            } else if w.stories.story.big_losses(t, year) >= 3 {
+                "chokes"
+            } else if style.freedom <= 4.0 && wins > losses {
+                "grinder"
+            } else {
+                continue;
+            };
         let chance = if you { 0.35 } else { 0.08 };
         if !w.stories.rng(seed).chance(chance) {
             continue;

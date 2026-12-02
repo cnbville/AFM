@@ -5,6 +5,7 @@
 //! The screens never see a hidden number: reads are ranges, potential is
 //! words, a room's growth is words.
 
+use afm_engine::calendar::Level as CalLevel;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Group, Role};
 use afm_engine::world::folk::coach_look::{self, FACETS, Source};
@@ -15,7 +16,7 @@ use afm_engine::world::units::{self, Pool, Stat};
 use serde_json::{Value, json};
 
 use crate::lane_people::{cap, group_key, money, num, role_arg, role_key};
-use crate::views::date_text;
+use crate::views::{self, date_text};
 use crate::{Game, Reply};
 
 const COMMANDS: [&str; 7] =
@@ -325,7 +326,7 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
 /// whose rooms grow well above the norm.
 fn watch(w: &World, args: &Value) -> Value {
     let level = args.get("level").and_then(Value::as_str).unwrap_or("");
-    let year = args.get("year").and_then(Value::as_i64).map_or(w.year - 1, |y| y as i32);
+    let asked = args.get("year").and_then(Value::as_i64).map(|y| y as i32);
     let mut pools: Vec<Pool> = Vec::new();
     match level {
         "nfl" => pools.push(Pool::Nfl),
@@ -339,6 +340,18 @@ fn watch(w: &World, args: &Value) -> Value {
             }
         }
     }
+    // The season asked for, else the newest whose units are filed at or
+    // before the one the level shows today (sanity check O2): a unit's
+    // season is filed when it ends.
+    let (cal, state) = match pools.first() {
+        Some(Pool::Nfl) => (CalLevel::Nfl, None),
+        Some(&Pool::State(s)) => (CalLevel::HighSchool, (pools.len() == 1).then_some(s)),
+        _ => (CalLevel::College, None),
+    };
+    let shown = w.season_shown_in(cal, state);
+    let filed = |y: i32| pools.iter().any(|&p| !units::pool_seasons(w, p, y).is_empty());
+    let year = asked
+        .unwrap_or_else(|| views::open_season_at(shown, None, [shown, shown - 1].into_iter().filter(|&y| filed(y))));
     let stat = args.get("stat").and_then(Value::as_str).unwrap_or("");
     let you = w.career.as_ref().map(|k| k.coach);
     let rows: Vec<Value> = units::standouts(w, &pools, year, 1.5)

@@ -114,15 +114,13 @@ pub(crate) struct Production {
 
 impl Production {
     pub(crate) fn of(w: &World) -> Option<Production> {
-        use crate::lane_squadboards::roster::season_of;
         let games = crate::lane_squadboards::my_games(w);
         if games.is_empty() {
             return None;
         }
-        let now = season_of(w.today);
-        let season = if games.iter().any(|(g, _)| season_of(g.date) == now) { now } else { now - 1 };
+        let season = afm_engine::world::plans::board_season(w);
         let mut by_id: HashMap<u32, Line> = HashMap::new();
-        for (g, side) in games.iter().filter(|(g, _)| season_of(g.date) == season) {
+        for (g, side) in games.iter().filter(|(g, _)| w.season_of(g.date) == season) {
             for (&id, l) in &g.stats.players[*side] {
                 let e = by_id.entry(id).or_insert(Line { games: 0, stats: [0.0; STAT_COUNT] });
                 if l.snaps_off + l.snaps_def + l.snaps_st > 0 {
@@ -133,7 +131,7 @@ impl Production {
                 }
             }
         }
-        let words = if season == now { "this season".to_string() } else { format!("the {season} season") };
+        let words = if season == w.season_now() { "this season".to_string() } else { format!("the {season} season") };
         Some(Production { words, by_id })
     }
 

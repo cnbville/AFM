@@ -870,10 +870,6 @@ fn out_of_work(w: &World) -> Option<String> {
 
 // --- Board 31: the season's chapters -------------------------------------------------------------
 
-fn season_of(d: Date) -> i32 {
-    if d.month() <= 2 { d.year() - 1 } else { d.year() }
-}
-
 fn team_index(t: TeamKey) -> (Level, usize) {
     match t {
         TeamKey::Hs(h) => (Level::HighSchool, h as usize),
@@ -921,19 +917,22 @@ fn chapters(w: &World, season: Option<i32>) -> Value {
     let all = &w.storylines.credit.chapters;
     let mut years: Vec<i32> = all.iter().map(|c| c.season).collect();
     if w.career.is_some() {
-        years.push(w.year);
+        years.push(w.season_now());
     }
     years.sort_unstable();
     years.dedup();
     years.reverse();
     // Opened without a season: the latest one with a chapter or a game, so
     // the weeks after the year turns still show the season just played.
-    let played = |y: i32| all.iter().any(|c| c.season == y) || w.seat_games().iter().any(|g| season_of(g.date) == y);
-    let yr = season
-        .filter(|y| years.contains(y))
-        .or_else(|| years.iter().copied().find(|&y| played(y)))
-        .or_else(|| years.first().copied())
-        .unwrap_or(w.year);
+    // (Sanity check O2: a game's season is the football year it falls in.)
+    let played = |y: i32| all.iter().any(|c| c.season == y) || w.seat_games().iter().any(|g| w.season_of(g.date) == y);
+    let yr = season.filter(|y| years.contains(y)).unwrap_or_else(|| {
+        views::newest_year(
+            None,
+            years.iter().copied().filter(|&y| played(y)),
+            years.first().copied().unwrap_or_else(|| w.season_now()),
+        )
+    });
     let list: Vec<&credit::Chapter> = all.iter().filter(|c| c.season == yr).collect();
     // The season's team: the one its chapters were about, else your team then.
     let team = list
@@ -946,7 +945,8 @@ fn chapters(w: &World, season: Option<i32>) -> Value {
     let (mut wins, mut losses, mut ties) = (0, 0, 0);
     if let Some(t) = team {
         let (level, i) = team_index(t);
-        for g in w.seat_games().iter().filter(|g| season_of(g.date) == yr && g.level == level && g.teams.contains(&i)) {
+        for g in w.seat_games().iter().filter(|g| w.season_of(g.date) == yr && g.level == level && g.teams.contains(&i))
+        {
             let k = if g.teams[0] == i { 0 } else { 1 };
             let [a, b] = g.stats.score;
             let (us, them) = if k == 0 { (a, b) } else { (b, a) };
@@ -1336,11 +1336,5 @@ mod tests {
         assert_eq!(heat_at(&pts, 7), 30.0);
         assert!((heat_at(&pts, 10) - 25.714).abs() < 0.01);
         assert_eq!(heat_at(&pts, 30), 20.0);
-    }
-
-    #[test]
-    fn seasons_turn_in_march() {
-        assert_eq!(season_of(Date::ymd(2027, 1, 10)), 2026);
-        assert_eq!(season_of(Date::ymd(2027, 9, 10)), 2027);
     }
 }

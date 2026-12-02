@@ -321,6 +321,65 @@ fn now(w: &World) -> Value {
         "kick": w.seat_kickoff(w.today).map(|k| w.clock_of(k)) })
 }
 
+/// What Game day says with no game of yours on a schedule (sanity check
+/// O2, with H2's last part): it reads the calendar for the season your
+/// next game belongs to (`World::seat_season_ahead`), when that season
+/// opens and when its schedule is set. "Your season is over" only for a
+/// season you coached a game of: a coach hired today reads where his
+/// first game comes.
+fn no_game_why(w: &World, level: CalLevel, t: usize) -> String {
+    let now = w.season_now();
+    let ahead = w.seat_season_ahead();
+    let day = views::date_text;
+    let coached = w.seat_games().iter().any(|g| g.level == level && g.teams.contains(&t) && w.season_of(g.date) == now);
+    let over = if coached { format!("Your {now} season is over. ") } else { String::new() };
+    // College: the regular season played, the bowls and the playoff still
+    // to be picked.
+    if level == CalLevel::College
+        && w.today <= w.dates.selection_day
+        && w.college_fixtures(Some(t)).iter().any(|f| f.score.is_some())
+    {
+        let regular = if coached { "Your regular season is over. " } else { "" };
+        return format!(
+            "{regular}Postseason games are set by {}: the conference title games first, then the bowls and the playoff. A game of yours shows here once it is set.",
+            day(w.dates.selection_day)
+        );
+    }
+    let d = w.season_dates(ahead);
+    // The NFL's dates come out in May: until then a club knows its
+    // opponents, not its days.
+    if level == CalLevel::Nfl && w.today < d.schedule_release {
+        let first = if coached { String::new() } else { format!("Your first game comes in the {ahead} season. ") };
+        return format!(
+            "{over}{first}The league releases the {ahead} schedule on {}; the season opens on {}.",
+            day(d.schedule_release),
+            day(d.nfl_kickoff)
+        );
+    }
+    if ahead == now {
+        // Still alive with no game set: a playoff round still to be drawn.
+        return "Your next game is in the playoffs: it is set when this round ends.".into();
+    }
+    let opens = match level {
+        CalLevel::Nfl => Some(d.nfl_kickoff),
+        CalLevel::College => d.cfb_weeks.first().copied(),
+        CalLevel::HighSchool => w
+            .high_schools
+            .get(t)
+            .and_then(|h| w.states.get(h.state))
+            .map(|s| afm_engine::world::hs_year::state_season_dates(&s.code, ahead).0),
+        _ => None,
+    };
+    let set = w.football_year_start(ahead);
+    let first = if coached { String::new() } else { format!("Your first game comes in the {ahead} season. ") };
+    match opens {
+        Some(o) => {
+            format!("{over}{first}The {ahead} season opens on {}; your schedule is set on {}.", day(o), day(set))
+        }
+        None => format!("{over}{first}Your next game shows here once the {ahead} schedule is set."),
+    }
+}
+
 fn hub(w: &World) -> Value {
     let Some((level, t)) = w.seat_team() else {
         return json!({ "has_game": false, "why": "You have no team." });
@@ -330,18 +389,8 @@ fn hub(w: &World) -> Value {
     let rules = rules_json(w);
     let mut calling = calling_record(w);
     let Some(n) = next_game(w) else {
-        calling["season_over"] = json!(true);
-        // Between seasons: say when the next games come, not just that
-        // none are left.
-        let why = if matches!(level, CalLevel::Nfl) && w.today < w.dates.schedule_release {
-            format!(
-                "Your season is over. The league releases the {} schedule on {}; your next game shows here from then.",
-                w.dates.season,
-                views::date_text(w.dates.schedule_release)
-            )
-        } else {
-            "Your season is over. Your next game shows here once next season's schedule is set.".to_string()
-        };
+        calling["season_over"] = json!(w.seat_season_ahead() > w.season_now());
+        let why = no_game_why(w, level, t);
         return json!({ "has_game": false, "why": why, "me": views::team_brief(w, me), "settings": settings, "rules": rules, "calling": calling });
     };
     let opp = team_ref(level, n.opp);

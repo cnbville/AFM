@@ -12,7 +12,7 @@ use afm_engine::world::World;
 use afm_engine::world::charts::depth_bin;
 use serde_json::{Value, json};
 
-use super::{r1, season_of};
+use super::r1;
 use crate::Reply;
 use crate::views;
 
@@ -64,7 +64,7 @@ pub fn board(w: &World, id: u32) -> Reply {
     let mut seen: Vec<afm_engine::calendar::Date> = Vec::new();
     for (k, g) in w.seat_games().iter().enumerate() {
         let Some(side) = (0..2).find(|&s| g.stats.players[s].contains_key(&id)) else { continue };
-        let season = season_of(g.level, g.date);
+        let season = w.season_of(g.date);
         for r in g.stats.plays.iter().filter(|r| r.passer == Some(id) && r.offense == side && !r.nullified) {
             if r.kind != PlayType::Pass {
                 continue;
@@ -87,14 +87,14 @@ pub fn board(w: &World, id: u32) -> Reply {
             for s in t.snaps.iter().filter(|s| s.passer == Some(id) && !s.null) {
                 let Some(th) = s.throw else { continue };
                 if th.away {
-                    away.push(season_of(t.level, t.date));
+                    away.push(w.season_of(t.date));
                     continue;
                 }
                 let opp = t.names[1 - s.off.min(1) as usize].clone();
                 let air = th.air as f64;
                 let sep = th.sep as f64 / 10.0;
                 throws.push(Throw {
-                    season: season_of(t.level, t.date),
+                    season: w.season_of(t.date),
                     date: views::date_text(t.date),
                     opp,
                     game: None,
@@ -168,7 +168,7 @@ pub fn board(w: &World, id: u32) -> Reply {
     let (level, team) = i.map_or((None, None), |i| level_of(w, i));
     let base = level.map(|(lv, t)| {
         let (key, name) = super::level_key(w, lv, t);
-        let now = super::season_now(w, lv);
+        let now = w.season_now();
         match w.level_tally(key, now) {
             Some((yr, t)) if t.throws > 0 => {
                 let n = t.throws as f64;
