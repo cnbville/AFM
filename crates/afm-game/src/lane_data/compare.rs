@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 
 use super::analytics::{self as ay, Place};
 use super::careers::{self, Bios, Field};
+use super::rank;
 use super::teams::{self as tm, STATS};
 use super::{team_json, tier_key};
 use crate::views::{self, TeamRef};
@@ -280,11 +281,11 @@ fn teams(w: &World, args: &Value) -> Value {
                 let peers: Vec<f64> = group.iter().filter_map(|s| (st.f)(s, side, &lv)).collect();
                 let (rank, pct) = match (v, up) {
                     (Some(v), Some(up)) => {
-                        let better = peers.iter().filter(|&&x| if up { x > v + 1e-9 } else { x < v - 1e-9 }).count();
-                        let worse = peers.iter().filter(|&&x| if up { x < v - 1e-9 } else { x > v + 1e-9 }).count();
-                        let same = peers.len().saturating_sub(better + worse) as f64;
+                        let rank = rank::rank_in(peers.iter().copied(), v, up);
+                        let worse = rank::rank_in(peers.iter().copied(), v, !up) - 1;
+                        let same = peers.len().saturating_sub(rank - 1 + worse) as f64;
                         let n = peers.len().max(1) as f64;
-                        (Some(better + 1), Some((100.0 * (worse as f64 + 0.5 * same) / n).round() as i64))
+                        (Some(rank), Some((100.0 * (worse as f64 + 0.5 * same) / n).round() as i64))
                     }
                     _ => (None, None),
                 };

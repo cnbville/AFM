@@ -22,7 +22,7 @@ use afm_engine::world::tally::teams::{add_adv, sub_adv};
 use serde_json::{Value, json};
 
 use super::teams::{self, Group, STATS, TStat, rank_of, stat_by, text};
-use super::tier_key;
+use super::{rank, tier_key};
 use crate::views::{self, TeamRef};
 
 /// A tile: the number's key, its side (0 the offense, 1 the defense), its
@@ -282,7 +282,7 @@ fn verdict(tl: &[Tile], reads: &[Option<Read>], group: &str) -> String {
     };
     let best_two = |ks: &[usize]| -> String {
         let mut v: Vec<(usize, Read)> = ks.iter().filter_map(|&k| at(k).map(|r| (k, r))).collect();
-        v.sort_by(|a, b| b.1.pct.unwrap_or(0.0).total_cmp(&a.1.pct.unwrap_or(0.0)));
+        rank::order(&mut v, true, |x| x.1.pct.unwrap_or(0.0), |x| x.0);
         let words: Vec<String> =
             v.iter().take(2).filter_map(|(k, r)| r.rank.map(|n| format!("{} in {}", ord(n), tl[*k].3))).collect();
         words.join(" and ")
@@ -299,7 +299,7 @@ fn verdict(tl: &[Tile], reads: &[Option<Read>], group: &str) -> String {
         )
     };
     let worst =
-        (0..tl.len()).filter_map(|k| at(k).and_then(|r| Some((k, r, r.pct?)))).min_by(|a, b| a.2.total_cmp(&b.2));
+        rank::best((0..tl.len()).filter_map(|k| at(k).and_then(|r| Some((k, r, r.pct?)))), false, |x| x.2, |x| x.0);
     match worst {
         Some((k, r, p)) if p < 33.0 => {
             if let Some(rank) = r.rank {
@@ -321,7 +321,7 @@ fn drivers(w: &World, tier: Tier, team: usize, year: i32, d: u8, tl: &[Tile], me
         .filter(|(s, side)| !tl.iter().any(|t| t.0 == s.key && t.1 == *side))
         .filter_map(|(s, side)| read(s, side, me, g).filter(|r| r.pct.is_some() && r.n >= 3).map(|r| (s, side, r)))
         .collect();
-    all.sort_by(|a, b| b.2.pct.unwrap_or(0.0).total_cmp(&a.2.pct.unwrap_or(0.0)));
+    rank::order(&mut all, true, |x| x.2.pct.unwrap_or(0.0), |x| (x.0.key, x.1));
     let line = |(s, side, r): &(&TStat, usize, Read), good: bool| {
         json!({
             "h": side_label(s, *side),
@@ -513,7 +513,7 @@ fn ranked_cells(p: &Players, row: &Value) -> Vec<(usize, i64)> {
         .filter(|(k, _)| p.cols.get(*k).and_then(|c| c.get("better")).and_then(Value::as_str) != Some("none"))
         .filter_map(|(k, x)| x.as_i64().map(|x| (k, x)))
         .collect();
-    v.sort_by_key(|x| std::cmp::Reverse(x.1));
+    rank::order(&mut v, true, |x| x.1 as f64, |x| x.0);
     v
 }
 
@@ -538,7 +538,7 @@ fn player_head(row: &Value) -> Value {
 /// 10th or below he is a worry; the strongest of each man's, at most
 /// twelve, the kickers, punters and returners left out).
 fn alerts(w: &World, tier: Tier, team: usize, year: i32) -> Vec<Value> {
-    let mut out: Vec<(i64, Value)> = Vec::new();
+    let mut out: Vec<(i64, u64, Value)> = Vec::new();
     for group in 0..an::GROUPS.len() {
         if matches!(an::GROUPS[group], "K" | "P" | "RET") {
             continue;
@@ -562,11 +562,11 @@ fn alerts(w: &World, tier: Tier, team: usize, year: i32) -> Vec<Value> {
             v["group"] = json!(an::GROUPS[group]);
             v["up"] = json!(up);
             v["cell"] = cell_words(&p, row, k, pct);
-            out.push((strength, v));
+            out.push((strength, row.get("id").and_then(Value::as_u64).unwrap_or(0), v));
         }
     }
-    out.sort_by_key(|x| std::cmp::Reverse(x.0));
-    out.into_iter().take(12).map(|x| x.1).collect()
+    rank::order(&mut out, true, |x| x.0 as f64, |x| x.1);
+    out.into_iter().take(12).map(|x| x.2).collect()
 }
 
 // ---------------------------------------------------------------------
@@ -741,7 +741,7 @@ pub fn next_opponent(w: &World, args: &Value) -> Value {
     let mut best = Vec::new();
     for &gi in &shown {
         let p = get(oteam, gi);
-        let mut rows: Vec<(f64, Value)> = p
+        let mut rows: Vec<(f64, u64, Value)> = p
             .rows
             .iter()
             .filter_map(|r| {
@@ -750,13 +750,13 @@ pub fn next_opponent(w: &World, args: &Value) -> Value {
                 let mut v = player_head(r);
                 v["mean"] = json!(mean.round() as i64);
                 v["best"] = json!(c.iter().take(2).map(|&(k, pct)| cell_words(p, r, k, pct)).collect::<Vec<_>>());
-                Some((mean, v))
+                Some((mean, r.get("id").and_then(Value::as_u64).unwrap_or(0), v))
             })
             .collect();
-        rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+        rank::order(&mut rows, true, |x| x.0, |x| x.1);
         if !rows.is_empty() {
             best.push(
-                json!({ "group": an::GROUPS[gi], "rows": rows.into_iter().take(2).map(|x| x.1).collect::<Vec<_>>() }),
+                json!({ "group": an::GROUPS[gi], "rows": rows.into_iter().take(2).map(|x| x.2).collect::<Vec<_>>() }),
             );
         }
     }

@@ -23,6 +23,7 @@ use afm_engine::world::marks;
 use afm_engine::world::tally::classes::{Pick, Signee};
 use serde_json::{Value, json};
 
+use super::rank;
 use crate::views::{self, TeamRef};
 
 /// A hit: 32 or more NFL starts (two full seasons; the mock-up's line,
@@ -234,20 +235,18 @@ pub fn draft_data(w: &World, args: &Value) -> Value {
         Some(TeamRef::Nfl(t)) => Some(t as u16),
         _ => None,
     };
-    let mut rows: Vec<Value> = by
+    let mut rows: Vec<(String, Value)> = by
         .into_iter()
-        .map(|(_, (s, label))| {
+        .map(|(k, (s, label))| {
             let mut v = s.json();
             v["label"] = label;
-            v
+            (k, v)
         })
         .collect();
     if tab != "rounds" {
-        rows.sort_by(|a, b| {
-            let f = |x: &Value| x["picks"].as_u64().unwrap_or(0);
-            f(b).cmp(&f(a))
-        });
+        rank::order(&mut rows, true, |x| x.1["picks"].as_u64().unwrap_or(0) as f64, |x| x.0.clone());
     }
+    let mut rows: Vec<Value> = rows.into_iter().map(|x| x.1).collect();
     // The real NFL beside each round.
     if tab == "rounds" {
         for r in rows.iter_mut() {
@@ -275,7 +274,7 @@ pub fn draft_data(w: &World, args: &Value) -> Value {
     // The best and worst against their slot.
     let mut judged: Vec<(&&Pick, f64)> =
         picks.iter().filter(|p| thru - p.year + 1 >= MATURE).map(|p| (p, slots.over(p, thru))).collect();
-    judged.sort_by(|a, b| b.1.total_cmp(&a.1));
+    rank::order(&mut judged, true, |x| x.1, |x| (x.0.year, x.0.id));
     let pick_json = |p: &Pick, over: f64| {
         let h = hon.get(&p.id).copied().unwrap_or_default();
         json!({
@@ -319,7 +318,7 @@ fn board_record(w: &World) -> Value {
     }
     let mut above: Vec<&afm_engine::world::scouting::lookback::Graded> =
         recs.iter().filter(|g| g.pick.is_some_and(|p| p as i64 - g.ours as i64 >= 30)).collect();
-    above.sort_by_key(|g| std::cmp::Reverse(g.pick.unwrap_or(0) as i64 - g.ours as i64));
+    rank::order(&mut above, true, |g| (g.pick.unwrap_or(0) as i64 - g.ours as i64) as f64, |g| (g.year, g.id));
     let rows: Vec<Value> = above
         .iter()
         .take(12)
@@ -331,26 +330,9 @@ fn board_record(w: &World) -> Value {
         })
         .collect();
     // Spearman's rank correlation of an order against the outcome order,
-    // over the graded players with an outcome.
-    let rho = |pairs: &[(f64, f64)]| -> Option<f64> {
-        let n = pairs.len() as f64;
-        if n < 10.0 {
-            return None;
-        }
-        let rank = |v: Vec<f64>| -> Vec<f64> {
-            let mut idx: Vec<usize> = (0..v.len()).collect();
-            idx.sort_by(|&a, &b| v[a].total_cmp(&v[b]));
-            let mut r = vec![0.0; v.len()];
-            for (k, &i) in idx.iter().enumerate() {
-                r[i] = k as f64;
-            }
-            r
-        };
-        let a = rank(pairs.iter().map(|x| x.0).collect());
-        let b = rank(pairs.iter().map(|x| x.1).collect());
-        let d2: f64 = a.iter().zip(&b).map(|(x, y)| (x - y) * (x - y)).sum();
-        Some(1.0 - 6.0 * d2 / (n * (n * n - 1.0)))
-    };
+    // over the graded players with an outcome (places that tie, as every
+    // class's own 1st does, share the middle of their places).
+    let rho = |pairs: &[(f64, f64)]| -> Option<f64> { if pairs.len() < 10 { None } else { rank::spearman(pairs) } };
     let ours: Vec<(f64, f64)> =
         recs.iter().filter_map(|g| Some((g.ours as f64, g.outcome? as f64))).filter(|x| x.0 <= 100.0).collect();
     let public: Vec<(f64, f64)> =
@@ -497,12 +479,13 @@ pub fn recruit_data(w: &World, args: &Value) -> Value {
                 e.1 += d / n.max(1.0);
                 e.2 += 1;
             }
-            let mut rows: Vec<(u32, (f64, f64, usize))> = by.into_iter().filter(|x| x.1.2 >= 20).collect();
-            rows.sort_by(|a, b| (b.1.0 - b.1.1).total_cmp(&(a.1.0 - a.1.1)));
+            let rows: Vec<(u32, (f64, f64, usize))> = by.into_iter().filter(|x| x.1.2 >= 20).collect();
+            // The one Data ranking: programs that tie share a rank.
+            let rows = rank::ranked(rows, true, |x| x.1.0 - x.1.1, |x| x.0);
             let row = |(p, (d, e, n)): &(u32, (f64, f64, usize))| json!({ "team": college(w, *p), "conference": conference_at(w, *p, thru), "signees": n, "picks": d, "expected": e, "over": d - e, "mine": Some(*p) == mine });
-            let top: Vec<Value> = rows.iter().take(15).map(row).collect();
-            let bottom: Vec<Value> = rows.iter().rev().take(8).map(row).collect();
-            let you = mine.and_then(|m| rows.iter().position(|r| r.0 == m).map(|k| (k + 1, row(&rows[k]))));
+            let top: Vec<Value> = rows.iter().take(15).map(|x| row(&x.1)).collect();
+            let bottom: Vec<Value> = rows.iter().rev().take(8).map(|x| row(&x.1)).collect();
+            let you = mine.and_then(|m| rows.iter().find(|r| r.1.0 == m).map(|r| (r.0, row(&r.1))));
             json!({ "develop": top, "least": bottom, "yours": you.map(|x| json!({ "rank": x.0, "of": rows.len(), "row": x.1 })) })
         }
         "pipelines" => {
@@ -516,20 +499,21 @@ pub fn recruit_data(w: &World, args: &Value) -> Value {
                 e.1 += (prog_state == Some(s.home_state)) as usize;
                 *e.2.entry(s.program).or_default() += 1;
             }
-            let mut rows: Vec<Value> = by
+            let mut rows: Vec<(u16, Value)> = by
                 .into_iter()
                 .map(|(st, (n, home, progs))| {
                     let mut top: Vec<(u32, usize)> = progs.into_iter().collect();
-                    top.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+                    rank::order(&mut top, true, |x| x.1 as f64, |x| x.0);
                     let code = w.states.get(st as usize).map_or("?", |s| s.code.as_str());
-                    json!({
+                    (st, json!({
                         "state": code, "signees": n, "stay": pct(home, n),
                         "top": top.iter().take(3).map(|(p, k)| json!({ "team": college(w, *p), "n": k })).collect::<Vec<_>>(),
                         "yours": mine.map(|m| top.iter().find(|x| x.0 == m).map_or(0, |x| x.1)),
-                    })
+                    }))
                 })
                 .collect();
-            rows.sort_by(|a, b| b["signees"].as_u64().cmp(&a["signees"].as_u64()));
+            rank::order(&mut rows, true, |x| x.1["signees"].as_u64().unwrap_or(0) as f64, |x| x.0);
+            let rows: Vec<Value> = rows.into_iter().map(|x| x.1).collect();
             json!({ "pipelines": rows, "span": [year - 4, year] })
         }
         _ => {
@@ -545,7 +529,7 @@ pub fn recruit_data(w: &World, args: &Value) -> Value {
                 e.0 += (s.stars >= 4) as usize;
                 e.1 += 1;
             }
-            let mut rows: Vec<(f64, Value)> = by
+            let rows: Vec<(f64, u32, Value)> = by
                 .into_iter()
                 .map(|(p, v)| {
                     let rs: Vec<f64> = v.iter().map(|s| rating_of(s.stars, ratings.get(&s.id).copied())).collect();
@@ -555,6 +539,7 @@ pub fn recruit_data(w: &World, args: &Value) -> Value {
                     let b = blue.get(&p).copied().unwrap_or((0, 0));
                     (
                         score,
+                        p,
                         json!({
                             "team": college(w, p), "conference": conference_at(w, p, year), "signees": v.len(),
                             "five": count(5), "four": count(4), "three": count(3), "avg": avg, "score": score,
@@ -563,12 +548,13 @@ pub fn recruit_data(w: &World, args: &Value) -> Value {
                     )
                 })
                 .collect();
-            rows.sort_by(|a, b| b.0.total_cmp(&a.0));
-            let ranked: Vec<Value> = rows
+            // The one Data ranking: classes that score the same share a
+            // rank, and the order of a tie is the program's, not the hash
+            // map's.
+            let ranked: Vec<Value> = rank::ranked(rows, true, |x| x.0, |x| x.1)
                 .into_iter()
-                .enumerate()
-                .map(|(k, (_, mut v))| {
-                    v["rank"] = json!(k + 1);
+                .map(|(k, (_, _, mut v))| {
+                    v["rank"] = json!(k);
                     v
                 })
                 .collect();
@@ -640,16 +626,16 @@ pub fn portal_data(w: &World, args: &Value) -> Value {
             }
         }
     }
-    let mut rows: Vec<Value> = by
+    // Busiest first; programs that tie in the program's order, not the
+    // hash map's.
+    let mut rows: Vec<(u32, [usize; 4])> = by.into_iter().collect();
+    rank::order(&mut rows, true, |x| (x.1[0] + x.1[1]) as f64, |x| x.0);
+    let rows: Vec<Value> = rows
         .into_iter()
         .map(|(p, e)| {
             json!({ "team": college(w, p), "in": e[0], "out": e[1], "net": e[0] as i64 - e[1] as i64, "played": e[2], "started": e[3], "mine": Some(p) == mine })
         })
         .collect();
-    rows.sort_by(|a, b| {
-        let f = |x: &Value| x["in"].as_i64().unwrap_or(0) + x["out"].as_i64().unwrap_or(0);
-        f(b).cmp(&f(a))
-    });
     // How transfers did: first season at the new school against the last
     // at the old, by the move's direction.
     let mut dirs: BTreeMap<&str, [f64; 6]> = BTreeMap::new();
