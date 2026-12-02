@@ -23,7 +23,9 @@ const dtWho = (r) => (r.linked ? playerLink(r.id, r.name) : esc(r.name));
 const dtEra = (e) => (e == null ? "" : `<span class="dt-era ${e >= 130 ? "hi" : e < 90 ? "lo" : ""}" title="Era: 100 is that season's average for a regular at his position">${e}</span>`);
 const dtSource = (line) => (line ? `<p class="dt-src">${esc(line)}</p>` : "");
 // The level the page shows: the one picked, else your seat's.
-const dtLevel = (K) => K.level || ({ nfl: "nfl", other: "nfl", hs: "hs" }[seatKind()] || "college");
+// The level the Data pages open on: your own (out of work, the one you
+// are looking for work at).
+const dtLevel = (K) => K.level || ({ nfl: "nfl", other: "nfl", hs: "hs" }[seatLevel()] || "college");
 
 // ---------- Stat history (items 15-22, board 43) ----------
 const DT_TABS = [["Careers", "career"], ["Single seasons", "season"], ["Single games", "game"], ["Rates", "rates"], ["Each year's leader", "leaders"], ["Team book", "team"]];

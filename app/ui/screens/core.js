@@ -1782,8 +1782,13 @@ const SLIDE_GO = { game: "Game page", games: "Game pages", schedule: "Schedule",
 screens.home = async () => {
   const x = await api("dashboard");
   S.status = x.status;
-  // Out of work, home is the job market (lane 10, screens/fo-school.js).
-  if (!x.team) return S.status && S.status.you && screens.market ? screens.market() : `<div class="pad">${pageHead({ title: "Home" })}</div>`;
+  // Out of work, home is the job market (lane 10, screens/fo-school.js),
+  // and the sidebar's first line and the path say so (lane N5).
+  if (!x.team) {
+    if (!(S.status && S.status.you && screens.market)) return `<div class="pad">${pageHead({ title: "Home" })}</div>`;
+    title("Job market");
+    return screens.market();
+  }
   setColors(x.team.colors);
   title("Home");
   // The slide to open on: the one you picked last, by its kind.
