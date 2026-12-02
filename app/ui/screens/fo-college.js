@@ -794,7 +794,7 @@ screens.portal_desk = async () => {
     // list of men and of your players in the portal); the columns wait for the map.
     await dvFetch(["needs"]);
     const stayCols = fcStayCols(DV.data.needs);
-    body = `<p class="sub">${esc(x.counts.roster.words)}. ${esc(x.counts.next.words)}. Your players by how likely they are to leave, in your staff's words. A talk sways a player the way your relationships with players do: a good one keeps him, a poor one can push him.</p>
+    body = `<p class="sub">${esc(x.counts.roster.words)}. ${esc(x.counts.next.words)}. Your players by how likely they are to leave, in your staff's words: their read is only as good as their eye and his trust in you, and sharper once he has sat down with you. A talk sways a player the way your relationships with players do: a good one keeps him, a poor one can push him.</p>
     ${table("fcproster", [
       { k: "rank", t: "", v: (r) => -r.rank, f: (r) => fcDot(fcTone(r.tone)) },
       { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name, "People") },
@@ -803,8 +803,8 @@ screens.portal_desk = async () => {
       { k: "role", t: "Last season", l: true, tip: "The role he had last season", v: (r) => r.role || "", f: (r) => esc(r.role || "-") },
       ...stayCols,
       { k: "read", t: "Read", div: true, v: (r) => mid(r.read), f: (r) => range(r.read, null, { p: r.id, k: "ovr" }) },
-      { k: "risk", t: "Mood about staying", l: true, div: true, v: (r) => -r.rank },
-      { k: "why", t: "What your staff hears", l: true, wrap: true, tip: "The strongest pull away this year, and the strongest reason he has to stay", f: (r) => `${esc(r.why ? r.why[0].toUpperCase() + r.why.slice(1) : "-")}${r.hold ? `<br><small class="sub">Keeping him: ${esc(r.hold)}</small>` : ""}` },
+      { k: "risk", t: "Where he stands", l: true, div: true, tip: "Your staff's read of how likely he is to leave, and how sure they are", v: (r) => -r.rank, f: (r) => `${esc(r.risk)}${r.stay ? `<br><small class="sub">${esc(r.stay.sure)}${r.stay.told ? ` · he told you: ${esc(r.stay.told.toLowerCase())}` : r.stay.asked ? ` · asked to see you ${esc(r.stay.asked)}` : ""}</small>` : ""}` },
+      { k: "why", t: "What your staff hears", l: true, wrap: true, tip: "The loudest pull away and the loudest reason he has to stay, as your staff hears them, and what of yours would keep him", f: (r) => `${esc(r.why ? r.why[0].toUpperCase() + r.why.slice(1) : "-")}${r.hold ? `<br><small class="sub">Holding him: ${esc(r.hold)}</small>` : ""}${r.stay && r.stay.keep.length ? `<br><small class="sub">Would keep him: ${esc(r.stay.keep.join("; ").toLowerCase())}</small>` : ""}` },
       { k: "nil", t: "NIL now", f: (r) => (r.nil ? money(r.nil) : '<span class="muted">-</span>') },
       { k: "talk", t: "Your talk", l: true, div: true, v: (r) => (r.talk ? 1 : 0), f: (r) => (r.talk ? `<small>${esc(r.talk.date)}: ${esc(r.talk.answer)}</small>` : r.in_portal ? "" : `<button class="st-btn small glass" data-fc="talk" data-id="${r.id}">Talk to him</button>`) },
     ], x.roster, { sort: "rank", groupBy: null })}`;

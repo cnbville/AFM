@@ -272,6 +272,7 @@ function cvRight(s, pp, T, moves, v3, key, box) {
   if (moves) out.push(moves);
   if (T.right && T.right.length) out.push(T.right.map((x) => cvSection({ ...x, key })).join(""));
   else if (pp) out.push(cvStand(s, pp, T));
+  if (s.stay) out.push(cvStay(s.stay));
   const ideas = T.ideas && T.ideas.length ? cvSection({ k: "ideas", label: "Ideas", note: "A click puts the words in your box to change", items: T.ideas, key }) : "";
   if (box && ideas) out.push(ideas);
   // While you talk (a v3 talk you've said a line in) the way out is a goodbye, typed
@@ -302,6 +303,14 @@ function cvStand(s, pp, T) {
   const was = bm && Math.round((bm.now - bm.from) * 100) ? ppCap(talksMoodWords(bm.from)) : "";
   const feel = [trust ? ["Trust", ppCap(trust)] : null].filter(Boolean);
   return `<div class="cv-sec"><div class="cv-h">Where this talk stands</div><p class="cv-mood"><b>${esc(ppCap(mood))}</b>${was ? ` <small>was ${esc(was)}</small>` : ""}</p>${feel.length ? `<div class="cv-tiles cv-tiles3">${feel.map(([l, v]) => `<div><span>${l}</span><b>${esc(v)}</b></div>`).join("")}</div>` : ""}${pp.staffSays ? `<p class="cv-read">${CV_EYE}<span>Your read: ${esc(pp.staffSays)}</span></p>` : ""}</div>`;
+}
+// Where he stands on staying, in a stay-or-go talk: your staff's read in words,
+// and the reason he gave you once he has given it.
+function cvStay(st) {
+  const row = (label, xs) => (xs && xs.length ? `<p class="cv-entry"><b>${label}</b> ${esc(xs.join("; "))}</p>` : "");
+  const told = st.told ? row("He told you", [st.told]) : st.asked ? row("Asked to see you", [st.asked]) : "";
+  const pull = st.pushes.length ? st.pushes : st.base ? [st.base] : [];
+  return `<div class="cv-sec"><div class="cv-h">On staying<span>${esc(st.sure)}</span></div><p class="cv-mood"><b>${esc(st.word)}</b></p>${told}${row("Pulling him away", pull)}${row("Holding him", st.holds)}${row("What would keep him", st.keep)}<p class="cv-read">${CV_EYE}<span>Read by ${cvT(st.who)}</span></p></div>`;
 }
 // The mood word for a number, as the game says it (only the words the bar sends).
 const talksMoodWords = (v) => (v > 0.5 ? "happy" : v > 0.15 ? "content" : v > -0.15 ? "level" : v > -0.5 ? "frustrated" : "angry");

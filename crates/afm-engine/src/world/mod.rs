@@ -92,6 +92,7 @@ pub mod sections;
 pub mod staff;
 pub mod staff_read;
 pub mod stay_read;
+pub mod stay_seen;
 pub mod stored;
 pub mod stories;
 pub mod storylines;
