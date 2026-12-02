@@ -375,7 +375,7 @@ As of 1 December, 23:10 Cain's time. The lanes and their order are in `sanity-ch
 | The two traces | Why lists only grow (T7, Y1) and why counts disagree (O4) | Done, both notes merged |
 | T2, T3, T4, T5, T6 | Continue's second gear, Holiday, the recap, signing day, the digest | Not started. All wait on T1; T5 also on A1 |
 | N5, N3 with N4, N2 | Out of work, fused pages, the player page | N2 in work. N5 and N3 not started: both wait on N1 |
-| K1, K2, K3, K4, K5 | The menu, tabs, tables, empty states, loading | K1 in work. The rest not started: the big moves run one at a time, and K5 also waits on A1 |
+| K1, K2, K3, K4, K5 | The menu, tabs, tables, empty states, loading | K1 built (thread "Replace the old dropdowns everywhere"), merged with this note. The rest not started: the big moves run one at a time, and K5 also waits on A1 |
 | A1 | Big actions | Not started |
 | O1, O2, O3, O4, O5 | Dates, the season, the scales, counts, capitals | O2, O4 and the engine half of O1 in work. O3, O5 and the screens half of O1 not started |
 | Y1 | The desk closes with the job | In work, with the trace's fixes for leads that end and the People count. The cold-lead rule waits for you |

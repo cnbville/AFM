@@ -142,7 +142,7 @@
 .gw-hm.ruled { cursor: default; opacity: .75; }
 .gw-hm em { font-style: normal; color: var(--fg3); }
 .gw-hm small { color: var(--gw-amber); font-size: 10.5px; }
-.gw-hm select { font: inherit; font-size: 11px; color: var(--fg2); background: transparent; border: 0; box-shadow: inset 0 0 0 1px var(--hair); border-radius: 8px; padding: 1px 4px; max-width: 130px; }
+.gw-hm st-menu { height: 20px; max-width: 130px; padding: 0 4px 0 6px; border-radius: 8px; background: transparent; color: var(--fg2); font-size: 11px; }
 
 .gw-away2 { display: grid; gap: 6px; padding-top: 2px; }
 .gw-ao { display: grid; grid-template-columns: 24px auto minmax(0, 1fr); gap: 8px; align-items: center; font-size: 12px; }

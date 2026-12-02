@@ -98,7 +98,7 @@ const H7_RE = new RegExp(`(^|[^A-Za-z0-9-])(${[...H7_ALIAS.keys()].sort((a, b) =
 
 // ---------- the scan: marking names and terms in a page ----------
 const HP = { cache: new Map(), timer: 0, hideTimer: 0, watch: 0, el: null, on: null, labels: null, stats: null, seen: new WeakMap(), queued: new Set(), scanning: false };
-const HP_SKIP = "a,button,input,textarea,select,option,script,style,svg,code,[data-rr],[data-h1],[data-h3],[data-h7],[data-h8],.rr-card,.hp-card,[contenteditable],.st-label,.h1,h1,h2,.sb-last,.sb-first";
+const HP_SKIP = "a,button,input,textarea,st-menu,script,style,svg,code,[data-rr],[data-h1],[data-h3],[data-h7],[data-h8],.rr-card,.hp-card,[contenteditable],.st-label,.h1,h1,h2,.sb-last,.sb-first";
 async function hpLabels() {
   if (HP.labels) return HP.labels;
   try {

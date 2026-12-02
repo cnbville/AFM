@@ -125,7 +125,7 @@ document.addEventListener("pointerdown", (ev) => {
     const el = ev.target.closest(kind.source);
     if (!el) continue;
     // A button or field inside a source (the "move up" arrow) keeps its click.
-    const inner = ev.target.closest("button, input, select, textarea, label");
+    const inner = ev.target.closest("button, input, st-menu, textarea, label");
     if (inner && inner !== el && el.contains(inner)) return;
     const payload = kind.payload(el);
     if (!payload) return;

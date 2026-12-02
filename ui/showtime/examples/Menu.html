@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><link rel="stylesheet" href="../showtime.css"><title>Menu</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap"><style>body{margin:0;background:var(--ground)}</style><script src="../showtime.js"></script></head>
+<body>
+<div class="st" style="padding:20px;display:grid;gap:16px;justify-items:start" id="menus"></div>
+<script>
+const TEAMS = ["Alabama", "Arizona State", "Clemson", "Florida State", "Georgia", "LSU", "Miami", "Michigan", "Notre Dame", "Ohio State", "Oklahoma", "Oregon", "Penn State", "Tennessee", "Texas", "Texas A&M", "USC", "Utah"];
+document.getElementById("menus").innerHTML = [
+  stMenu('aria-label="Season"', [[2026, "2026 season"], [2025, "2025 season"], [2024, "2024 season"]], 2026),
+  stMenu('class="small" aria-label="Position"', ["All", "QB", "RB", "WR", "TE", "OL"], "QB"),
+  stMenu('class="large" aria-label="Job"', [{ group: "Offense", items: [["oc", "Offensive coordinator"], ["qb", "Quarterbacks coach"]] }, { group: "Defense", items: [["dc", "Defensive coordinator"], ["lb", "Linebackers coach", { off: true, tip: "Filled until June" }]] }], "dc"),
+  stMenu('aria-label="School"', TEAMS, "Oregon"),
+  stMenu('class="quiet" aria-label="Sort"', [["rank", "By rank"], ["name", "By name"]], "rank"),
+  stMenu('disabled aria-label="Week"', ["No open week"]),
+].join("");
+</script>
+</body>
+</html>

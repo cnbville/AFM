@@ -118,9 +118,12 @@
 .pg-f { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .pg-f.w2 { grid-column: span 2; }
 .pg-f label { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--pg-fg3); }
-.pg-f input, .pg-f select, .pg-search { font-family: inherit; font-size: 14px; color: var(--pg-fg); background: var(--pg-field); border: 1px solid #2e343d; border-radius: 6px; min-height: 40px; padding: 0 12px; box-sizing: border-box; width: 100%; color-scheme: dark; }
-.pg-f input:focus, .pg-f select:focus, .pg-search:focus { outline: 2px solid var(--pg-amber); outline-offset: -1px; }
+.pg-f input, .pg-f st-menu, .pg-search { font-family: inherit; font-size: 14px; color: var(--pg-fg); background: var(--pg-field); border: 1px solid #2e343d; border-radius: 6px; min-height: 40px; padding: 0 12px; box-sizing: border-box; width: 100%; color-scheme: dark; }
+.pg-f input:focus, .pg-f st-menu:focus, .pg-search:focus { outline: 2px solid var(--pg-amber); outline-offset: -1px; }
 .pg-f input[disabled] { opacity: .5; }
+/* The menu (st-menu, Showtime's) dressed as these pages' own fields: their border, no Showtime ring or hover. */
+.pg-f st-menu, .pg-stop st-menu, .overlay.pg-dlg .box st-menu { box-shadow: none; }
+.pg-f st-menu:hover, .pg-stop st-menu:hover, .overlay.pg-dlg .box st-menu:hover { background: var(--pg-field); border-color: var(--pg-edge); }
 .pg-f small { font-size: 11.5px; color: var(--pg-fg3); }
 .pg-f.bad input { border-color: #c0564b; }
 .pg-kids > div { display: grid; grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1fr) 36px; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--pg-line2); font-size: 13px; align-items: center; }
@@ -238,7 +241,7 @@
 .overlay.pg-dlg { background: rgba(8, 9, 11, .72); }
 .overlay.pg-dlg .box { padding: 22px 24px; gap: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, .5); }
 .overlay.pg-dlg .box .sub { color: #8a919c; line-height: 1.5; }
-.overlay.pg-dlg .box input, .overlay.pg-dlg .box textarea, .overlay.pg-dlg .box select { font-family: inherit; font-size: 14px; color: #eceef1; background: #0f1216; border: 1px solid #2e343d; border-radius: 6px; min-height: 40px; padding: 0 12px; box-sizing: border-box; width: 100%; color-scheme: dark; }
+.overlay.pg-dlg .box input, .overlay.pg-dlg .box textarea, .overlay.pg-dlg .box st-menu { font-family: inherit; font-size: 14px; color: #eceef1; background: #0f1216; border: 1px solid #2e343d; border-radius: 6px; min-height: 40px; padding: 0 12px; box-sizing: border-box; width: 100%; color-scheme: dark; }
 .overlay.pg-dlg .box textarea { padding: 10px 12px; }
 .overlay.pg-dlg .st-btn { font-family: inherit; min-height: 40px; padding: 0 18px; border-radius: 8px; font-weight: 700; font-size: 14px; border: 1px solid #3a404a; background: transparent; color: #eceef1; box-shadow: none; }
 .overlay.pg-dlg .st-btn.primary { background: #f0b44c; border-color: #f0b44c; color: #14110a; }
@@ -269,8 +272,8 @@ body:has(.pg) .toasts { bottom: 96px; }
 .pg-role.on b { color: #fff; font-weight: 700; }
 .pg-stops > .pg-stop { display: grid; grid-template-columns: 120px minmax(0, 1.6fr) minmax(0, 1.3fr) 76px 76px 36px; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--pg-line2); align-items: center; font-size: 13px; }
 .pg-stops > .pg-stop.h { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--pg-fg3); }
-.pg-stop input, .pg-stop select { font-family: inherit; font-size: 13px; color: var(--pg-fg); background: var(--pg-field); border: 1px solid #2e343d; border-radius: 6px; min-height: 32px; padding: 0 8px; width: 100%; box-sizing: border-box; color-scheme: dark; min-width: 0; }
-.pg-stop input:focus, .pg-stop select:focus { outline: 2px solid var(--pg-amber); outline-offset: -1px; }
+.pg-stop input, .pg-stop st-menu { font-family: inherit; font-size: 13px; color: var(--pg-fg); background: var(--pg-field); border: 1px solid #2e343d; border-radius: 6px; min-height: 32px; padding: 0 8px; width: 100%; box-sizing: border-box; color-scheme: dark; min-width: 0; }
+.pg-stop input:focus, .pg-stop st-menu:focus { outline: 2px solid var(--pg-amber); outline-offset: -1px; }
 .pg-stop.bad input[data-sf="name"] { border-color: #c0564b; }
 .pg-stop .x { all: unset; cursor: pointer; color: var(--pg-fg3); font-size: 18px; text-align: center; }
 .pg-stop .x:hover { color: var(--pg-fg); }

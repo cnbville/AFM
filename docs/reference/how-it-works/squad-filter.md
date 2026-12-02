@@ -1,6 +1,7 @@
 # The squad's quick filter: how it works today
 
 Checked against main at e9344bb on 2026-11-04 (the quick filter lane).
+The menus (sanity check K1) checked over main 6390c74 on 2026-12-01.
 
 ## Quick answers
 
@@ -10,6 +11,7 @@ Checked against main at e9344bb on 2026-11-04 (the quick filter lane).
 - Is potential a field? No. Nothing in the catalog reads a ceiling (`quick_filter.rs`, `catalog`; the test `the_boards_at_every_seat` checks the labels).
 - What comparisons are there? Under, at most, exactly, at least and over (`<`, `≤`, `=`, `≥`, `>`). "Exactly" rounds a read's middle to the whole number typed; a count is exact, so a 4.5-sack season is not 5 (`qfTest`). "1,000" is a thousand; a lone comma before one or two digits is a decimal point (`qfNum`).
 - Can I combine rules? Yes, up to four, and every one must hold ("and") (`QF_RULES`, `qfApply`).
+- How do I find a field in a long list? The field menu is Showtime's menu: it opens with a search box, as every menu of more than 12 choices does, and every word typed must be in a field's name; the fields sit under their groups' labels (`qfBar`, `stMenu`; `ui/showtime/showtime.js`, `ST_MENU_SEARCH`).
 - How do positions work? Chips for each spot on the squad, grouped offense, defense and specialists, each with its count. Picked chips are "or": WR and CB shows both (`QF_POS`, `qfApply`).
 - What does the search box match? Every word typed must appear in his name, hometown or position, ignoring case and accents (`qfApply`, `qfNorm`).
 - How do I type a height? 6-2, 6'2", 6 2 or 74 (inches) (`qfNum`).

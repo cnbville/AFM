@@ -267,7 +267,7 @@ screens.chapters = async (a) => {
       </section></div>`;
   }
   const crest = x.team ? `<span class="sl-crest">${mark(x.team, 40)}</span>` : "";
-  const years = x.years.length > 1 ? `<select class="sl-year" data-sl-year>${x.years.map((y) => `<option value="${y}" ${y === x.yr ? "selected" : ""}>${y}</option>`).join("")}</select>` : `<span class="st-pill">${x.yr}</span>`;
+  const years = x.years.length > 1 ? stMenu('class="sl-year" data-sl-year aria-label="Season"', x.years, (y) => y === x.yr) : `<span class="st-pill">${x.yr}</span>`;
   return `<div class="pad sl">
     <header class="sl-head">${crest}<div class="sl-head-copy"><span class="st-label">${esc(x.ctx)}</span><h1 class="sl-h1">The ${x.yr} season</h1></div>${pageTabs(tabs("slchtab", list, tab))}<div class="sl-head-act">${years}</div></header>${gotoFor("chapters")}
     <section class="panel sl-strip">

@@ -337,7 +337,12 @@ screens.scouting = async () => {
   </div></div>`;
   let body = "";
   if (tab.t === "Staff") {
-    const opts = (p) => `<select class="sc-sel" data-act="sc-assign" data-who="${p.code}"><option value="none">No assignment: his own judgment</option>${d.assign_targets.map((t) => `<option value="${esc(t.key)}" ${p.assignment === t.words ? "selected" : ""}>${esc(t.words)}</option>`).join("")}${p.assignment && !d.assign_targets.some((t) => t.words === p.assignment) ? `<option selected>${esc(p.assignment)}</option>` : ""}</select>`;
+    const opts = (p) => {
+      // His assignment shows by its words; one no longer on the list stays as it is.
+      const on = d.assign_targets.find((t) => t.words === p.assignment);
+      const items = [["none", "No assignment: his own judgment"], ...d.assign_targets.map((t) => [t.key, t.words]), ...(p.assignment && !on ? [p.assignment] : [])];
+      return stMenu(`class="small" data-act="sc-assign" data-who="${p.code}"`, items, on ? on.key : p.assignment || "none");
+    };
     const track = "Track record: the players he graded for you, checked three years on against how they turned out. Right means he had the player close to where he ended up in his class (12 places at the top of a 300-man draft board, a third of his rank further down, the same share of a recruiting class). Too high or too low is a miss. A typical scout is right on about 4 in 10; ranking them at random gets 3 in 10.";
     const rec = (r) => {
       const n = r.held + r.high + r.low;
@@ -513,7 +518,7 @@ async function scBoardSide(r, x) {
       ${s.hints.length ? `<div class="sc-side-sec"><span class="st-label">Hints</span>${s.hints.slice(0, 2).map((h) => `<p class="sc-q">${esc(h.text)}${h.by ? `<small>${esc(h.by)}</small>` : ""}</p>`).join("")}</div>` : ""}
       ${f.voices.length ? `<div class="sc-side-sec"><span class="st-label">The meeting</span>${f.voices.slice(0, 3).map((v) => `<p class="sc-q">“${esc(v.says)}”<small>${esc(v.who)}, ${esc(v.job)}</small></p>`).join("")}<div class="sc-final"><span class="st-label">Final say</span><b>You, head coach</b></div></div>` : ""}` : ""}
     <div class="sc-side-sec"><span class="st-label">Your call</span>
-      <div class="sc-row2"><select class="sc-sel" data-act="sc-tier" data-id="${r.id}">${tiers.map((t, i) => `<option value="${i + 1}" ${i + 1 === r.tier ? "selected" : ""}>${esc(t[0])} · ${esc(t[1])}</option>`).join("")}</select>
+      <div class="sc-row2">${stMenu(`data-act="sc-tier" data-id="${r.id}" aria-label="Tier"`, tiers.map((t, i) => [i + 1, `${t[0]} · ${t[1]}`]), r.tier)}
       <button class="st-btn small glass" data-act="sc-moveto" data-id="${r.id}" data-rank="${r.rank}">Move to…</button></div>
       <div class="sc-switches">${lists}
         <button class="sc-switch small" data-act="sc-dnd" data-id="${r.id}" data-on="${r.dnd ? 0 : 1}" aria-pressed="${!!r.dnd}"><i></i><span>Do not draft${r.dnd ? ` <small class="muted">${esc(r.dnd)}</small>` : ""}</span></button>
@@ -559,7 +564,7 @@ screens.predraft = async () => {
   const addRow = (l) => {
     if (!l.lifted && l.rows.length >= l.cap) return `<p class="sub">The list is full: take someone off to add another.</p>`;
     const pool = x.board.rows.filter((r) => !r.taken && !(r.lists || []).includes(l.k)).slice(0, 150);
-    return pool.length ? `<div class="sc-row2"><select class="sc-sel" data-sc-add="${l.k}" aria-label="Add to ${esc(l.name.toLowerCase())}">${pool.map((r) => `<option value="${r.id}">${r.rank}. ${esc(r.name)} · ${esc(r.pos)} · ${esc(r.school)}</option>`).join("")}</select><button class="st-btn small glass" data-act="sc-listadd" data-list="${l.k}">Add</button></div>` : "";
+    return pool.length ? `<div class="sc-row2">${stMenu(`data-sc-add="${l.k}" aria-label="Add to ${esc(l.name.toLowerCase())}"`, pool.map((r) => [r.id, `${r.rank}. ${r.name} · ${r.pos} · ${r.school}`]))}<button class="st-btn small glass" data-act="sc-listadd" data-list="${l.k}">Add</button></div>` : "";
   };
   const listPanel = (l) => `<div class="panel warm"><h2>${esc(l.name)} <small>${l.rows.length} of ${l.cap}</small></h2>${l.rows.length ? `<div class="items">${l.rows.map((r) => `<div class="item sc-li"><span class="when">${esc(r.pos)}</span><span>${scName(r.id, r.name)} <small class="sub">· ${esc(r.school)}</small>${r.declined ? ' <span class="st-pill gold">Declined your visit</span>' : ""}</span><button class="sc-mini" data-act="sc-list" data-id="${r.id}" data-list="${l.k}" data-on="0" title="Take him off">✕</button></div>`).join("")}</div>` : scEmpty("Nobody yet. Pick a player from your board below.")}${addRow(l)}</div>`;
   return `<div class="film"><div class="pad">${scHead("The pre-draft season", "Visits, interviews, workouts and rechecks; who's staying in school; and the smoke every club blows before the draft.", scGoto([x.board.live ? ["warroom", "War room"] : null, ["draftboard", "Draft board"], ["scouting", "Department"], ["calendar", "Calendar"]]))}
@@ -567,7 +572,7 @@ screens.predraft = async () => {
     <div class="grid2"><div class="sc-lists4">${x.lists.map(listPanel).join("")}</div>
     <div style="display:grid;gap:18px"><div class="panel warm"><h2>Plant a story <small>the media listens to clubs</small></h2>
       <p class="sub">Leak real interest to scare a club off, or a smokescreen to send them the wrong way. Other clubs read your habits.</p>
-      <div class="sc-row2"><select class="sc-sel" id="sc-leak">${top.map((r) => `<option value="${r.id}">${r.rank}. ${esc(r.name)} · ${esc(r.pos)}</option>`).join("")}</select></div>
+      <div class="sc-row2">${stMenu('id="sc-leak" aria-label="Which player"', top.map((r) => [r.id, `${r.rank}. ${r.name} · ${r.pos}`]))}</div>
       <div class="sc-row2"><button class="st-btn small glass" data-act="sc-leak" data-real="1">Leak real interest</button><button class="st-btn small glass" data-act="sc-leak" data-real="0">Plant a smokescreen</button></div></div>
     <div class="panel warm"><h2>What's out there <small>${x.leaks.length}</small></h2>${x.leaks.length ? `<div class="items">${x.leaks.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${teamLink(l.team)} on ${scName(l.player.id, l.player.name)} <small class="sub">· ${esc(l.player.pos)}</small> <span class="st-pill ${l.yours ? "gold" : /real/.test(l.read) ? "good" : ""}">${esc(l.read)}</span></span></div>`).join("")}</div>` : scEmpty("No leaks yet. They pick up in the last weeks.")}</div>
     <div class="panel warm"><h2>Staying in school or declared</h2>${x.choices.length ? `<div class="items">${x.choices.map((r) => `<div class="item"><span class="when">${esc(r.pos)}</span><span>${scName(r.id, r.name)} <small class="sub">· ${esc(r.school)}</small> · ${esc(r.choices.join(", "))}</span></div>`).join("")}</div>` : scEmpty("No choices made yet.")}</div>
@@ -638,7 +643,7 @@ screens.warroom = async () => {
     <div class="sc-war-top"><div><span class="st-label">${esc(w.team.name)} war room · ${w.year} NFL Draft</span><div class="sc-mine-slots">${mine}</div></div>${scGo("warroom")}</div>
     ${nowCard}${actions}
     <div class="sc-war">
-      <div class="st-glass sc-wcol"><div class="sc-wcol-h"><h2>Your board <small>${w.board.length} left on it</small></h2><select class="sc-sel" data-act="sc-wargroup"><option value="All">Every position</option>${posList.map((p) => `<option ${k.group === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></div>
+      <div class="st-glass sc-wcol"><div class="sc-wcol-h"><h2>Your board <small>${w.board.length} left on it</small></h2>${stMenu('class="small" data-act="sc-wargroup" aria-label="Position"', [["All", "Every position"], ...posList], k.group)}</div>
         <div class="tbl sc-wtbl"><table><thead><tr><th>#</th><th class="l">Player</th><th title="Public rank">Pub</th><th title="Last shot: the last pick he lasts to, by your staff's guess">Last shot</th><th></th></tr></thead><tbody>${board || `<tr><td class="l" colspan="5">${scEmpty("Nobody left on your board here.")}</td></tr>`}</tbody></table></div></div>
       <div class="st-glass sc-wcol"><h2>The picks <small>newest first</small></h2><ul class="st-feed sc-feed">${feed || '<li><span></span><span></span><span class="sc-dim">No picks yet.</span></li>'}</ul></div>
       <div class="sc-wright"><div class="st-glass sc-wcol"><h2>Trade calls <small>${w.offers.length}</small></h2>${offers}${quote}</div>
@@ -726,12 +731,12 @@ screens.proscout = async () => {
   if (tab.t === "Street") {
     body = `<p class="sub">Unsigned pros: the ones your staff has read first, best read first, then the rest by what the league paid them. A tryout brings him in on Tuesday.</p>${table("sc-street", [...readCols, { k: "x", t: "", f: (r) => `${r.tried ? '<span class="st-pill">Tried out</span>' : `<button class="st-btn small glass" data-act="sc-tryout" data-id="${r.id}">Bring him in</button>`}${scSign(r)}` }], x.street, { empty: "Nobody worth a call is on the street right now." })}`;
   } else if (tab.t === "Club") {
-    body = `<div class="filters"><div class="field" style="min-width:280px"><label>Club</label><select data-act="sc-proclub"><option value="">Pick a club</option>${x.clubs.map((c) => `<option value="${c.ref.id}" ${x.club && x.club.ref.id === c.ref.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>${x.club ? `<span class="teamcell">${mark(x.club, 28)} ${teamLink(x.club)}</span>` : ""}</div>
+    body = `<div class="filters"><div class="field" style="min-width:280px"><label>Club</label>${stMenu('data-act="sc-proclub"', [["", "Pick a club"], ...x.clubs.map((c) => [c.ref.id, c.name])], (v) => x.club && x.club.ref.id === v)}</div>${x.club ? `<span class="teamcell">${mark(x.club, 28)} ${teamLink(x.club)}</span>` : ""}</div>
       ${x.club ? table("sc-club", [...readCols, { k: "apy", t: "A year", div: true, v: (r) => (r.contract ? r.contract.apy : 0), f: (r) => (r.contract ? money(r.contract.apy) : "") }, { k: "through", t: "Through", v: (r) => (r.contract ? r.contract.through : 0), f: (r) => (r.contract ? r.contract.through : "") }], x.roster) : `<div class="panel warm">${scEmpty("Pick a club to see its roster through your pro staff's eyes.")}</div>`}`;
   } else if (tab.t === "Tryouts") {
     body = table("sc-try", [{ k: "date", t: "Date", l: true }, { k: "name", t: "Name", l: true, f: (r) => scName(r.id, r.name) }, { k: "pos", t: "Pos", l: true }, { k: "school", t: "Where", l: true, f: scWhere }, { k: "x", t: "", f: scSign }], x.tryouts, { empty: "No tryouts yet." });
   } else if (tab.t === "Supp") {
-    body = `<p class="sub">The supplemental draft on ${esc(x.supp_date || "")}: bid a round, and if yours is the highest you give up that round next year.</p>${table("sc-supp", [...readCols, { k: "bid", t: "Your bid", div: true, f: (r) => `<select class="sc-sel" data-act="sc-supp" data-id="${r.id}"><option value="0">No bid</option>${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${r.bid === n ? "selected" : ""}>Round ${n}</option>`).join("")}</select>` }], x.supp, { empty: "Nobody eligible this year." })}
+    body = `<p class="sub">The supplemental draft on ${esc(x.supp_date || "")}: bid a round, and if yours is the highest you give up that round next year.</p>${table("sc-supp", [...readCols, { k: "bid", t: "Your bid", div: true, f: (r) => stMenu(`class="small" data-act="sc-supp" data-id="${r.id}"`, [[0, "No bid"], ...[1, 2, 3, 4, 5, 6, 7].map((n) => [n, `Round ${n}`])], r.bid) }], x.supp, { empty: "Nobody eligible this year." })}
       ${x.supp_past.length ? `<div class="panel warm"><h2>Past supplemental picks</h2>${tbl(["Year", "Player", "Club", "Round"], x.supp_past.map((s) => [String(s.year), playerLink(s.id, s.name), s.team ? s.team.name : "Nobody", s.round || "-"]))}</div>` : ""}`;
   } else {
     body = `<div class="sc-cards3">${x.scouts.map((s) => `<div class="panel warm"><h2>${esc(s.name)} <small>${esc(s.job)}</small></h2><span class="st-label">Covers</span><div class="sc-clubs">${s.clubs.map((c) => `<button class="sc-clubchip" data-act="sc-proclubgo" data-id="${c.ref.id}">${mark(c, 20)} ${esc(c.name)}</button>`).join("") || '<span class="sc-dim">The whole league</span>'}</div></div>`).join("")}</div>`;
@@ -782,7 +787,7 @@ async function scRecruitList(tab, board) {
     { k: "moves", t: "", l: true, f: moves },
     { k: "x", t: "", f: (r) => `<button class="sc-mini wide" data-act="sc-follow" data-id="${r.id}" data-on="${r.followed ? 0 : 1}">${r.followed ? "On my players" : "Add to my players"}</button>` },
   ];
-  return `<div class="filters"><div class="field"><label>Position</label><select data-act="sc-rbf" data-f="pos"><option value="All">Every position</option>${poss.map((p) => `<option ${k.pos === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></div>${k.list === "board" && classes.length > 1 ? `<div class="field"><label>Class</label><select data-act="sc-rbf" data-f="cls"><option value="All">Every class</option>${classes.map((c) => `<option ${String(k.cls) === String(c) ? "selected" : ""}>${c}</option>`).join("")}</select></div>` : ""}<span class="sub">${k.list === "board" ? "The players your staff watches, with its read on each. Ask for a look from his file." : k.list === "portal" ? "Players in the transfer portal from other programs. Your offers and their money are on the Transfer portal desk." : "Junior college players who could come to you."}</span></div>
+  return `<div class="filters"><div class="field"><label>Position</label>${stMenu('data-act="sc-rbf" data-f="pos"', [["All", "Every position"], ...poss], k.pos)}</div>${k.list === "board" && classes.length > 1 ? `<div class="field"><label>Class</label>${stMenu('data-act="sc-rbf" data-f="cls"', [["All", "Every class"], ...classes], k.cls)}</div>` : ""}<span class="sub">${k.list === "board" ? "The players your staff watches, with its read on each. Ask for a look from his file." : k.list === "portal" ? "Players in the transfer portal from other programs. Your offers and their money are on the Transfer portal desk." : "Junior college players who could come to you."}</span></div>
     <div class="panel warm">${facts}</div>
     ${table("sc-rbt-" + k.list, cols, rows, { empty: k.list === "portal" ? "Nobody in the portal right now. It opens after the season and in the spring." : "Nobody on this list yet." })}`;
 }
@@ -802,7 +807,7 @@ screens.recruitboard = (a) => {
 document.addEventListener("click", async (ev) => {
   const el = ev.target.closest("[data-act]");
   if (!el || !String(el.dataset.act).startsWith("sc-")) {
-    if (el || ev.target.closest("[data-go],[data-sort],input,select,textarea,button,a")) return;
+    if (el || ev.target.closest("[data-go],[data-sort],input,st-menu,textarea,button,a")) return;
     const tr = ev.target.closest("[data-sc-sel]");
     if (tr) {
       ev.stopPropagation();
@@ -811,7 +816,7 @@ document.addEventListener("click", async (ev) => {
     }
     return;
   }
-  if (el.tagName === "SELECT") return;
+  if (el.tagName === "ST-MENU") return;
   ev.stopPropagation();
   ev.preventDefault();
   const d = el.dataset;

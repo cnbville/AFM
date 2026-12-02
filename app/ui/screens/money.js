@@ -315,7 +315,7 @@ screens.leagues = async (a) => {
   if (tab === "Draft" && x.league.k !== 0) tab = "Season";
   title(x.league.name, x.year ? String(x.year) : "");
   const chips = `<div class="lg-switch">${x.leagues.map((l) => linkTo("leagues", { league: l.k }, `<b>${esc(l.short)}</b><small>${esc(l.name)}${l.from ? ` · ${l.from}${l.to && l.to !== l.from ? "-" + l.to : ""}` : ""}${l.live ? " · in season now" : l.now ? ` · plays in ${l.this_year}` : ""}</small>`, `lg-chip${l.k === x.league.k ? " on" : ""}`)).join("")}</div>`;
-  const years = x.years.length ? `<select class="ssel" data-act="lgyear" aria-label="Season">${x.years.map((y) => `<option value="${y}" ${y === x.year ? "selected" : ""}>${y}</option>`).join("")}</select>` : "";
+  const years = x.years.length ? stMenu('data-act="lgyear" aria-label="Season"', x.years, (y) => y === x.year) : "";
   const s = x.season;
   let body = "";
   if (tab === "Season") {

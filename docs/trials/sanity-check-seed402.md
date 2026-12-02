@@ -154,7 +154,7 @@ Claude's picks, Cain's to change:
 
 Claude's picks, Cain's to change. The rule behind all six: a screen takes its parts from Showtime, and a part Showtime lacks is added to Showtime first.
 
-- **K1.** One Showtime menu and a helper, all 162 `<select>` replaced (the reader's 5 too), a CI check against a new `<select`.
+- **K1.** One Showtime menu and a helper, all 162 `<select>` replaced (the reader's 5 too), a CI check against a new `<select`. Built 2026-12-01 (thread "Replace the old dropdowns everywhere"): `<st-menu>` and `stMenu()` in `ui/showtime/showtime.js`, the game and the Reader keeping exact copies; all 162 in 38 files moved, with their screens' own select rules. Claude's picks, Cain's to change: the menu works as a `<select>` does for the screens' code (`.value`, `change`), so no handler changed its logic; it opens with a search box past 12 choices; 32px by default (the small button's height), `small` 26px, `large` 40px, `quiet`; a screen with its own look (Press Box, Ground, the game plan, the new-career pages) dresses it with its own tokens. The check (`.github/scripts/no_select.py`) also fails on an `<option>` outside a `<datalist>`, a rule or selector for the select tag, a hand-written `<st-menu>` and a copy of Showtime's script or styles that differs; run on main it names all 162.
 - **K2.** One tabs part and one switch part in Showtime; the 161 uses under 27 names move to them.
 - **K3.** One table part with a pinned name column and a column picker; the 144 tables move to it.
 - **K4.** One empty-state part with three slots (what this is, when it fills, a button to the place that fills it); the 425 hand-written lines move to it.
