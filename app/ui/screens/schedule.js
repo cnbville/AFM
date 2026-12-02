@@ -78,7 +78,7 @@ function schHead(x, a) {
   const older = x.seasons.slice(6);
   const btn = (s) => linkTo("schedule", { ...targs, season: s.year }, `${s.year}${s.record ? ` <small>${esc(s.record)}</small>` : ""}`, `sch-yr${s.year === x.season ? " on" : ""}${s.held ? "" : " thin"}`);
   const pick = older.length
-    ? `<select class="sch-older" data-act="schseason" data-kind="${esc(String(x.team.ref.kind))}" data-id="${x.team.ref.id}" aria-label="Earlier seasons"><option value="">Earlier</option>${older.map((s) => `<option value="${s.year}" ${s.year === x.season ? "selected" : ""}>${s.year}${s.record ? ` · ${esc(s.record)}` : ""}</option>`).join("")}</select>`
+    ? stMenu(`class="small sch-older" data-act="schseason" data-kind="${esc(String(x.team.ref.kind))}" data-id="${x.team.ref.id}" aria-label="Earlier seasons"`, [["", "Earlier"], ...older.map((s) => [s.year, `${s.year}${s.record ? ` · ${s.record}` : ""}`])], (y) => y === x.season)
     : "";
   return `<header class="sch-head">
     <div class="sch-head-copy">
@@ -342,11 +342,7 @@ GOTO.year = () => [["Schedule", "schedule"], ["Calendar", "calendar"], ["Trainin
 
 // The year is Training's "The year" tab (SC1), drawn under Training's own
 // head; its old key opens it there.
-screens.year = (a) => {
-  const args = { ...(a || {}), tab: "The year" };
-  if (!S.besideDrawing && S.route.screen === "year") { S.route.screen = "training"; S.route.args = args; }
-  return screens.training(args);
-};
+screens.year = (a) => redirect("year", "training", { ...(a || {}), tab: "The year" });
 // The year board on its own (the ribbon, the week and the phase card), for
 // the top of Training's "The year" tab.
 async function yrBoard(a = {}) {

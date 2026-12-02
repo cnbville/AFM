@@ -129,13 +129,15 @@ pub fn money_data(w: &World, args: &Value) -> Value {
     let level = teams::level_of(tier);
     let mut years: Vec<i32> = w.tally_seasons();
     years.sort_unstable_by(|a, b| b.cmp(a));
-    let year =
-        args.get("year").and_then(Value::as_i64).map(|y| y as i32).filter(|y| years.contains(y)).unwrap_or_else(|| {
-            // The season being played, or the last one until its first game.
-            let open = w.tally_open_season();
-            let played = w.tally_squad(level, open, team as u32).is_some_and(|s| s.games > 0);
-            if played || !years.contains(&(open - 1)) { open } else { open - 1 }
-        });
+    // The season asked for, else the one the team's pages open on (sanity
+    // check O2).
+    let year = args
+        .get("year")
+        .and_then(Value::as_i64)
+        .map(|y| y as i32)
+        .filter(|y| years.contains(y))
+        .or(teams::team_years(w, tier, team).1)
+        .unwrap_or_else(|| w.season_shown(views::tier_level(tier)));
     let mut out = json!({
         "team": views::team_brief(w, t),
         "level": tier_key(tier),

@@ -249,6 +249,13 @@ pub fn super_bowl(season: i32) -> Date {
     nfl_last_sunday(season, nfl_regular_weeks(season)).add(sb_gap(season))
 }
 
+/// The first day of a football year: the day after the Super Bowl that
+/// closed the season before, whose regular season ran `prev_weeks` weeks
+/// (the world's rule book can make it 20, T11 change 1).
+pub fn football_year_start(season: i32, prev_weeks: usize) -> Date {
+    nfl_last_sunday(season - 1, prev_weeks).add(sb_gap(season - 1)).add(1)
+}
+
 /// The week whose Tuesday holds the trade deadline: after week 6 to 2011,
 /// week 8 from 2012, week 9 from 2024 (from memory, to verify).
 fn trade_deadline_week(season: i32) -> usize {
@@ -443,7 +450,7 @@ impl YearDates {
     /// the Super Bowl moves with the last Sunday.
     pub fn with_weeks(season: i32, weeks: usize, prev_weeks: usize) -> YearDates {
         let s = season;
-        let start = nfl_last_sunday(s - 1, prev_weeks).add(sb_gap(s - 1)).add(1);
+        let start = football_year_start(s, prev_weeks);
         let sb = nfl_last_sunday(s, weeks).add(sb_gap(s));
 
         // --- NFL offseason: the new league year opens the second Wednesday of

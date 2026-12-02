@@ -27,7 +27,7 @@ screens.capitalcampus = async () => {
   title("Campus", x.program);
   const said = CC.said ? `<div class="cc-said"><b>${esc(CC.said)}</b></div>` : "";
   CC.said = "";
-  const top = `<div class="cc-top"><div><span class="cc-lab">Capital · ${esc(x.program)}</span><h1>Campus</h1></div>${capTabs("capitalcampus")}<span class="cc-date">${esc(capDate(x.today, { weekday: "short", month: "long", day: "numeric", year: "numeric" }))}</span></div>`;
+  const top = `<div class="cc-top"><div><span class="cc-lab">Capital · ${esc(x.program)}</span><h1>Campus</h1></div><span class="cc-date">${esc(capDate(x.today, { weekday: "short", month: "long", day: "numeric", year: "numeric" }))}</span></div>`;
   return `<div class="pad sl cc">${said}${top}<div class="cc-grid"><div class="cc-col">${ccMap(x)}</div><div class="cc-col">${ccRooms(x)}${ccRival(x)}${ccNext(x)}</div></div></div>`;
 };
 

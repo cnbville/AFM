@@ -165,16 +165,11 @@ pub(crate) fn memento(w: &mut World, kind: MementoKind, text: String) {
     st.office.push(Memento { date, kind, text, team });
 }
 
-/// The season a game belongs to (January bowls and playoffs count for
-/// the fall before).
-fn season_of(d: Date) -> i32 {
-    if d.month() <= 2 { d.year() - 1 } else { d.year() }
-}
-
 /// After every game with its plays: the big-game tally for every team, and
 /// your own game's marks on the story.
 pub(crate) fn after_game(w: &mut World, ctx: &GameCtx, s: &GameStats) {
-    let season = season_of(w.today) as i16;
+    // The game's season: the football year under way (sanity check O2).
+    let season = w.season_now() as i16;
     let won = [s.score[0] > s.score[1], s.score[1] > s.score[0]];
     if ctx.big || ctx.pre < 0.3 || ctx.pre > 0.7 {
         // A big game: a ranked or rivalry game, the postseason, or a clear

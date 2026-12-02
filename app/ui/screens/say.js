@@ -81,7 +81,7 @@ function aiBoxHtml(b) {
   }
   const locked = b.phase === "wait";
   const choose = b.flag && b.flag.choose && b.flag.choose.options && b.flag.choose.options.length
-    ? `<select class="ai-pick" aria-label="Who you ask" data-ai-choose data-ai="${key}"${locked ? " disabled" : ""}>${b.flag.choose.options.map((op) => `<option value="${esc(op.value)}"${String(op.value) === String(b.choice ?? b.flag.choose.options[0].value) ? " selected" : ""}>${esc(op.label)}</option>`).join("")}</select>` : "";
+    ? stMenu(`class="ai-pick" aria-label="Who you ask" data-ai-choose data-ai="${key}"${locked ? " disabled" : ""}`, b.flag.choose.options.map((op) => [op.value, op.label]), b.choice ?? b.flag.choose.options[0].value) : "";
   const field = `<textarea class="ai-fld${n ? " typed" : ""}${locked ? " lock" : ""}" data-ai-in data-ai="${key}" rows="1" maxlength="${limit}" placeholder="${esc(w.ph)}" aria-label="${esc(w.title)}"${locked ? " readonly" : ""}>${esc(b.text)}</textarea>`;
   const go = locked
     ? `<button type="button" class="ai-btn dim" disabled>${esc(w.btn)}</button>`

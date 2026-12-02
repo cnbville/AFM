@@ -83,9 +83,9 @@ screens.school = async () => {
 // With your staff on the squads a move you make still stands (SC6); the
 // pill says whose move it was.
 function fsMoveCell(r, yours) {
-  const opts = (r.can || []).map((c) => `<option value="${c}">${c === "jv" ? "JV" : c[0].toUpperCase() + c.slice(1)}</option>`).join("");
+  const opts = (r.can || []).map((c) => [c, c === "jv" ? "JV" : c[0].toUpperCase() + c.slice(1)]);
   const pill = !r.moved ? "" : r.mine !== false ? `<span class="st-pill gold" title="Your staff had him on ${esc(r.staff)}">You moved him</span> ` : '<span class="st-pill gold">Your staff moved him</span> ';
-  return `${pill}${opts ? `<select class="fs-move" data-fs-move="${r.id}"><option value="">Move to…</option>${opts}</select>` : ""}`;
+  return `${pill}${opts.length ? stMenu(`class="small" data-fs-move="${r.id}" aria-label="Move him to"`, [["", "Move to…"], ...opts], "") : ""}`;
 }
 screens.squads = async () => {
   const x = await api("school_squads");
@@ -116,7 +116,7 @@ screens.squads = async () => {
     <p class="sub">${yours ? `Your staff's lists stand until you move someone${x.moves ? `: you have moved ${x.moves} player${x.moves === 1 ? "" : "s"}${x.set_on ? ", last on " + esc(x.set_on) : ""}` : ""}. A player you keep off varsity who would start there gets a JV starter's reps instead of a varsity starter's.` : esc(x.staff_does)} ${esc(x.rules)}</p>
     ${gotoFor("squads")}
     ${sugg}
-    <div class="tabsline">${x.teams.map((t) => `<button data-fs="tab" data-t="${t.key}" aria-selected="${t.key === cur.key}">${esc(t.name)} <small class="sub">${t.count}${t.record ? " · " + t.record : ""}</small></button>`).join("")}</div>
+    ${pageTabs(tabRow(x.teams.map((t) => ({ name: t.name, on: t.key === cur.key, badge: `${t.count}${t.record ? " · " + t.record : ""}`, data: { fs: "tab", t: t.key } }))))}
     ${yours && x.moves ? '<div><button class="st-btn small glass" data-fs="reset">Give every squad back to the staff\'s lists</button></div>' : ""}
     ${table("squad-" + cur.key, cols, cur.players, { groupBy: (r) => r.pos, empty: cur.key === "varsity" ? "Nobody on this team." : "Nobody on this team now: under 22 players can't dress, so they play a team up." })}
     ${cur.key !== "varsity" ? `<div class="panel"><h2>${esc(cur.name)} games <small>Thursdays${cur.record ? " · " + cur.record : ""}</small></h2>${games ? `<div class="tbl"><table><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th>Score</th><th class="l">Best lines</th></tr></thead><tbody>${games}</tbody></table></div>` : '<div class="empty">The schedule follows the varsity\'s: each week\'s game is the Thursday before Friday night.</div>'}</div>` : ""}
@@ -133,7 +133,7 @@ playerTab("School", {
     try { x = await api("school_player", { id: p.id }); } catch (e) { return `<div class="empty">${esc(e.message || String(e))}</div>`; }
     const teamName = (c) => (c === "jv" ? "JV" : c[0].toUpperCase() + c.slice(1));
     // A move you make stands while your staff sets the rest (SC6).
-    const move = (x.can.length ? `<select class="fs-move" data-fs-move="${x.id}" aria-label="Move him to"><option value="">Move to…</option>${x.can.map((c) => `<option value="${c}">${teamName(c)}</option>`).join("")}</select>` : '<span class="sub">No other team he can play on.</span>')
+    const move = (x.can.length ? stMenu(`class="small" data-fs-move="${x.id}" aria-label="Move him to"`, [["", "Move to…"], ...x.can.map((c) => [c, teamName(c)])], "") : '<span class="sub">No other team he can play on.</span>')
       + (x.owner === "you" ? "" : ` <span class="sub">Your staff sets the rest.</span> ${linkTo("squads", {}, "Varsity and JV")}`);
     const elig = x.eligibility.map((e) => `<div class="item"><span class="when">${esc(e.what)}</span><span><span class="dot ${e.ok ? "good" : "bad"}"></span>${esc(e.words)}${e.note ? `<br><small class="sub">${esc(e.note)}</small>` : ""}</span></div>`).join("");
     return `<div class="grid2"><div class="panel"><h2>His team <small>${esc(x.school.name)}</small></h2>
@@ -205,7 +205,7 @@ const FS_GIVE = [["playbook", "Your playbook"], ["clinic", "A clinic night"], ["
 function fsGive(f) {
   const given = FS_GIVE.filter(([k]) => f.help[k]).map(([, t]) => t.replace(/ \(.*\)$/, "").toLowerCase());
   const left = FS_GIVE.filter(([k]) => !f.help[k]);
-  return `<div class="fs-give"><span class="sub">${esc(f.help.runs)}${given.length ? ` · you gave ${esc(given.join(", "))}` : ""}</span>${left.length ? `<select class="fs-move" data-fs-give="${esc(f.name)}" aria-label="Give ${esc(f.name)}"><option value="">Give…</option>${left.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select>` : ""}</div>`;
+  return `<div class="fs-give"><span class="sub">${esc(f.help.runs)}${given.length ? ` · you gave ${esc(given.join(", "))}` : ""}</span>${left.length ? stMenu(`class="small" data-fs-give="${esc(f.name)}" aria-label="Give ${esc(f.name)}"`, [["", "Give…"], ...left], "") : ""}</div>`;
 }
 screens.area = async () => {
   const x = await api("school_area");
@@ -276,7 +276,7 @@ screens.market = async () => {
   // The states you'd move to: chips you can take off, and a list to add one.
   const picked = x.states.filter((s) => i.states.includes(s.code));
   const chips = picked.map((s) => `<span class="fs-chip">${esc(s.name)}<button data-fs="state-del" data-code="${s.code}" aria-label="Remove ${esc(s.name)}">×</button></span>`).join("");
-  const addState = `<select class="fs-move" data-fs-state-add><option value="">${picked.length ? "Add a state…" : "Only in one state…"}</option>${x.states.filter((s) => !i.states.includes(s.code)).map((s) => `<option value="${s.code}">${esc(s.name)}</option>`).join("")}</select>`;
+  const addState = stMenu('class="small" data-fs-state-add aria-label="Add a state"', [["", picked.length ? "Add a state…" : "Only in one state…"], ...x.states.filter((s) => !i.states.includes(s.code)).map((s) => [s.code, s.name])], "");
   const fam = x.family;
   const known = (x.known || []).slice(0, 6).map((k) => `<div class="item"><span class="when">${esc(k.close)}</span><span><a class="link" data-go="coach" data-id="${k.id}">${esc(k.name)}</a> <span class="sub">· ${esc(k.now)}</span><br><small class="sub">${esc(k.how)}, ${esc(k.years)}</small></span></div>`).join("");
   const job = x.job;

@@ -164,12 +164,12 @@ function qfBar(scope, groups, rows, shown, ask) {
   const st = qfState(scope);
   const fields = qfFields(groups);
   const on = qfOn(st, fields);
-  const opts = (u) => `<option value="">Any attribute or stat</option>${(groups || []).map((g) => `<optgroup label="${esc(g.name)}">${g.fields.map((f) => `<option value="${esc(f.k)}" ${f.k === u.k ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</optgroup>`).join("")}`;
+  const fieldItems = [["", "Any attribute or stat"], ...(groups || []).map((g) => ({ group: g.name, items: g.fields.map((f) => [f.k, f.label]) }))];
   const rule = (u, i) => {
     const f = fields.get(u.k);
     const bad = u.v !== "" && f && qfNum(u.v, f.kind) == null;
     const hint = f && f.kind === "height" ? "6-2" : f && f.kind === "read" ? "60" : "Value";
-    return `<span class="qf-rule${f && qfNum(u.v, f.kind) != null ? " on" : ""}${u.ai ? " set" : ""}">${i ? '<i class="qf-and">and</i>' : ""}<select data-qf="k" data-i="${i}" aria-label="Attribute or stat" title="${f ? esc(f.group) : "Pick an attribute, his body or a stat"}">${opts(u)}</select><select data-qf="op" data-i="${i}" aria-label="Comparison">${QF_OPS.map(([o, t]) => `<option value="${o}" ${o === u.op ? "selected" : ""} title="${t}">${o}</option>`).join("")}</select><input data-qf="v" data-i="${i}" value="${esc(u.v)}" placeholder="${hint}" inputmode="decimal" autocomplete="off" aria-label="Value"${bad ? ' aria-invalid="true"' : ""}>${i || u.k || u.v ? `<button class="qf-x" data-act="qf-del" data-i="${i}" aria-label="Remove this rule" title="Remove this rule">×</button>` : ""}</span>`;
+    return `<span class="qf-rule${f && qfNum(u.v, f.kind) != null ? " on" : ""}${u.ai ? " set" : ""}">${i ? '<i class="qf-and">and</i>' : ""}${stMenu(`data-qf="k" data-i="${i}" aria-label="Attribute or stat" title="${f ? esc(f.group) : "Pick an attribute, his body or a stat"}"`, fieldItems, u.k)}${stMenu(`data-qf="op" data-i="${i}" aria-label="Comparison"`, QF_OPS.map(([o, t]) => [o, o, { tip: t }]), u.op)}<input data-qf="v" data-i="${i}" value="${esc(u.v)}" placeholder="${hint}" inputmode="decimal" autocomplete="off" aria-label="Value"${bad ? ' aria-invalid="true"' : ""}>${i || u.k || u.v ? `<button class="qf-x" data-act="qf-del" data-i="${i}" aria-label="Remove this rule" title="Remove this rule">×</button>` : ""}</span>`;
   };
   const count = (p) => rows.filter((r) => r.pos === p).length;
   const chips = QF_POS.map((g) => g.filter((p) => count(p) || st.pos.includes(p))).filter((g) => g.length).map((g) => `<span class="qf-pg">${g.map((p) => `<button class="qf-chip" data-act="qf-pos" data-v="${p}" aria-pressed="${st.pos.includes(p)}">${p}<small>${count(p)}</small></button>`).join("")}</span>`).join("");
@@ -212,13 +212,13 @@ function qfLocal(el, focus) {
     const n = box.querySelector(`.qf [data-qf="${f.qf}"]${f.i != null ? `[data-i="${f.i}"]` : ""}`);
     if (!n) return;
     n.focus();
-    try { if (f.s != null) n.setSelectionRange(f.s, f.e); } catch (e) { /* a select has no caret */ }
+    try { if (f.s != null) n.setSelectionRange(f.s, f.e); } catch (e) { /* a menu has no caret */ }
   });
 }
 const qfOf = (el) => { const box = el.closest(".qf, [data-scope]"); return box ? qfState(box.dataset.scope) : null; };
 document.addEventListener("input", (ev) => {
   const t = ev.target;
-  if (!t.dataset || !t.dataset.qf || t.tagName === "SELECT") return;
+  if (!t.dataset || !t.dataset.qf || t.tagName === "ST-MENU") return;
   const st = qfOf(t);
   if (!st) return;
   if (t.dataset.qf === "q") st.q = t.value;
@@ -228,7 +228,7 @@ document.addEventListener("input", (ev) => {
 });
 document.addEventListener("change", (ev) => {
   const t = ev.target;
-  if (!t.dataset || !t.dataset.qf || t.tagName !== "SELECT") return;
+  if (!t.dataset || !t.dataset.qf || t.tagName !== "ST-MENU") return;
   const st = qfOf(t);
   if (!st) return;
   const u = st.rules[Number(t.dataset.i)];
@@ -239,7 +239,7 @@ document.addEventListener("change", (ev) => {
 });
 document.addEventListener("keydown", (ev) => {
   const t = ev.target;
-  if (ev.key !== "Escape" || !t.dataset || !t.dataset.qf || t.tagName === "SELECT") return;
+  if (ev.key !== "Escape" || !t.dataset || !t.dataset.qf || t.tagName === "ST-MENU") return;
   const st = qfOf(t);
   if (!st || !t.value) return;
   ev.preventDefault();

@@ -34,7 +34,7 @@ screens.capitalseat = async () => {
   title("Your seat", hs ? x.school : x.club);
   const said = CPS.said ? `<div class="cps-said"><b>${esc(CPS.said)}</b></div>` : "";
   CPS.said = "";
-  const head = `<div class="cps-top"><div class="cps-t"><div class="cps-k">Capital · ${esc(hs ? `${x.school} · ${x.town}` : x.club)}</div><h1>Your seat</h1></div>${capTabs("capitalseat")}<small class="cps-dim">${esc(capDate(x.today, { weekday: "short", month: "long", day: "numeric", year: "numeric" }))}</small></div>`;
+  const head = `<div class="cps-top"><div class="cps-t"><div class="cps-k">Capital · ${esc(hs ? `${x.school} · ${x.town}` : x.club)}</div><h1>Your seat</h1></div><small class="cps-dim">${esc(capDate(x.today, { weekday: "short", month: "long", day: "numeric", year: "numeric" }))}</small></div>`;
   return `<div class="pad sl cps">${said}${head}${hs ? cpsHigh(x) : cpsPro(x)}</div>`;
 };
 

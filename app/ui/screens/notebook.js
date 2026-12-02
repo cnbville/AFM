@@ -61,7 +61,7 @@ async function notebookToggle() {
   el.innerHTML = `<div class="nb-head"><div><div class="st-label">Notebook</div><b class="nb-count"> </b></div><span class="tspace"></span><button class="st-icon-btn" data-nb="close" aria-label="Close the notebook" title="Close (Esc)">×</button></div>
     <div class="nb-compose">
       <textarea class="nb-new" rows="2" placeholder="Write it down, for example: No DBs below 47 man coverage." aria-label="New note"></textarea>
-      <div class="nb-compose-row"><select class="nb-cat" aria-label="Category of the new note"></select><span class="tspace"></span><span class="nb-key">⌘↵</span><button class="st-btn small primary" data-nb="add">Add note</button></div>
+      <div class="nb-compose-row">${stMenu('class="nb-cat" aria-label="Category of the new note"', [])}<span class="tspace"></span><span class="nb-key">⌘↵</span><button class="st-btn small primary" data-nb="add">Add note</button></div>
     </div>
     <div class="nb-find"><span class="sicon">${icon("search")}</span><input class="nb-q" placeholder="Search your notes" aria-label="Search your notes" autocomplete="off" spellcheck="false"></div>
     <div class="nb-chips" role="tablist" aria-label="Categories"></div>
@@ -87,10 +87,9 @@ async function notebookToggle() {
 const notebookName = (c) => c || "General";
 const notebookPlural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 
-function notebookOptions(selected) {
-  const b = NOTEBOOK.book;
-  const opt = (v, t) => `<option value="${esc(v)}"${v === selected ? " selected" : ""}>${esc(t)}</option>`;
-  return opt("", "General") + b.categories.map((c) => opt(c.name, c.name)).join("");
+// The categories as a menu's choices (stMenu, showtime.js).
+function notebookCats() {
+  return [["", "General"], ...NOTEBOOK.book.categories.map((c) => c.name)];
 }
 
 // Everything on the panel from the book. The new note's box keeps what you
@@ -117,7 +116,7 @@ function notebookDraw() {
   // The box for a new note files into the category you are looking at.
   const sel = el.querySelector(".nb-cat");
   const keep = NOTEBOOK.cat !== null ? NOTEBOOK.cat : sel.value;
-  sel.innerHTML = notebookOptions(b.categories.some((c) => c.name === keep) ? keep : "") + '<option value="\u0001new">New category…</option>';
+  sel.innerHTML = stMenuItems([...notebookCats(), ["\u0001new", "New category…"]], b.categories.some((c) => c.name === keep) ? keep : "");
   sel.dataset.prev = sel.value;
 
   notebookList();
@@ -133,7 +132,7 @@ function notebookList() {
   const top = list.scrollTop;
   list.innerHTML = shown.map((n) => `<div class="nb-note" data-id="${n.id}">
       <div class="nb-text" contenteditable="${NOTEBOOK_EDITABLE}" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Note">${esc(n.text)}</div>
-      <div class="nb-meta"><select class="nb-move" aria-label="Category of this note" title="Move to another category">${notebookOptions(n.cat)}</select><span class="nb-when">${esc(notebookWhen(n))}</span><span class="tspace"></span><a class="link nb-del" data-nb="del">Delete</a></div>
+      <div class="nb-meta">${stMenu('class="nb-move" aria-label="Category of this note" title="Move to another category"', notebookCats(), n.cat)}<span class="nb-when">${esc(notebookWhen(n))}</span><span class="tspace"></span><a class="link nb-del" data-nb="del">Delete</a></div>
     </div>`).join("") || `<div class="empty">${
     b.total === 0 ? "Nothing written yet. Put a baseline, a rule of thumb or a name here. It stays with this career."
       : q ? `No note says “${esc(NOTEBOOK.q.trim())}”.`

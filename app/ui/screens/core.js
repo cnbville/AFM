@@ -25,7 +25,9 @@
  *                               other lanes add theirs: GOTO.myscreen = ...
  *   tabs(key, list, current)    A tab bar; tabOf(key, list, args) reads the
  *                               current one (kept in the route, so back
- *                               returns to it, L4).
+ *                               returns to it, L4). tabRow(items) draws any
+ *                               row; pageTabs(row) marks a page's own row,
+ *                               which a host lifts into its bar (N3).
  *   table(key, cols, rows, opts) The sortable table (S8): click a column to
  *                               sort, shift-click for a second sort, the
  *                               Columns menu, saved views, the filter
@@ -120,6 +122,16 @@ function gotoLine(items) {
 function gotoFor(screen, args, data) {
   try { return GOTO[screen] ? gotoLine(GOTO[screen](args || {}, data || {})) : ""; } catch (e) { return ""; }
 }
+// The Go to lines in a page a host draws, without the chips its row already
+// shows: a plain chip to one of the host's tabs goes, and a line left with
+// none goes (hosts.js, N3). Career story's line named Office and Your
+// profile under those very tabs. Reads gotoLine's own markup.
+function gotoWithout(html, keys) {
+  return html.replace(/<nav class="goto" aria-label="Go to">([\s\S]*?)<\/nav>/g, (line, inner) => {
+    const kept = inner.replace(/<a class="gochip" data-go="([^"]*)" data-args='\{\}'>[\s\S]*?<\/a>/g, (chip, go) => (keys.includes(go) ? "" : chip));
+    return kept.includes('class="gochip"') ? `<nav class="goto" aria-label="Go to">${kept}</nav>` : "";
+  });
+}
 function pageHead({ kicker = "", title: t = "", sub = "", actions = "", goto = "" }) {
   return `<header class="phead"><div class="phead-copy">${kicker ? `<div class="st-label">${kicker}</div>` : ""}<div class="h1">${t}</div>${sub ? `<p class="sub">${sub}</p>` : ""}</div>${actions ? `<div class="phead-act">${actions}</div>` : ""}</header>${goto}`;
 }
@@ -146,13 +158,29 @@ GOTO.game = () => [["Game pages", "games"], ["Schedule", "schedule"], ["Standing
 const GOTO_AFTER = ["roster", "depth", "training", "recruiting", "contracts", "schedule", "games", "staff", "game"];
 
 // ---------- tabs (L4) ----------
-function tabs(key, list, cur) {
-  return `<div class="tabsline" role="tablist">${list.map((t) => {
-    const name = typeof t === "string" ? t : t.name;
-    const badge = typeof t === "string" || !t.badge ? "" : ` <small>${esc(t.badge)}</small>`;
-    return `<button role="tab" data-act="tab" data-key="${esc(key)}" data-t="${esc(name)}" aria-selected="${name === cur}">${esc(name)}${badge}</button>`;
+// One row of tabs: tabs(), the hosts' rows (hosts.js) and the rows pages
+// once wrote by hand are drawn here, so one part can take them all (K2).
+// items: {name, on, data, badge}, where data holds the button's data-*
+// attributes ({act: "tab", key: "ytab"}).
+function tabRow(items, cls = "") {
+  return `<div class="tabsline${cls ? " " + cls : ""}" role="tablist">${items.map((t) => {
+    const data = Object.entries(t.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
+    return `<button role="tab"${data} aria-selected="${!!t.on}">${esc(t.name)}${t.badge ? ` <small>${esc(t.badge)}</small>` : ""}</button>`;
   }).join("")}</div>`;
 }
+function tabs(key, list, cur) {
+  return tabRow(list.map((t) => {
+    const name = typeof t === "string" ? t : t.name;
+    return { name, on: name === cur, badge: typeof t === "string" ? "" : t.badge, data: { act: "tab", key, t: name } };
+  }));
+}
+// A page's own tab row: pageTabs(tabs(key, list, cur)). Drawn on its own,
+// the page shows the row where it stands; drawn by a host as one of its
+// tabs, the host lifts the row into its bar as the second row under its
+// own (hosts.js, hostTabs), so a page shows one row of tabs, not two
+// (sanity check seed 402, N3).
+const PAGE_TABS = ["<!--page-tabs-->", "<!--/page-tabs-->"];
+const pageTabs = (row) => (row ? PAGE_TABS[0] + row + PAGE_TABS[1] : "");
 function tabOf(key, list, args) {
   const k = keep(key, { t: list[0] });
   if (args && args.tab && list.includes(args.tab)) k.t = args.tab;
@@ -352,7 +380,7 @@ function tableTools(key, cols, st, rows, opts) {
   const filters = st.filters.map((f, i) => `<span class="tfilter">${esc(colName(cols.find((c) => c.k === f.k) || {}) || f.k)} ${esc(FILTER_OPS[f.op] || f.op)} <b>${esc(f.v)}</b><button data-act="tfdel" data-key="${esc(key)}" data-i="${i}" aria-label="Remove filter">×</button></span>`).join("");
   const views = (prefs.views && prefs.views[key]) || [];
   const compare = opts.movebar ? "" : opts.select && st.picked.length >= 2 ? `<button class="st-btn small primary" data-act="compare" data-key="${esc(key)}">Compare ${st.picked.length}</button>` : opts.select && st.picked.length ? `<span class="muted small">${st.picked.length} picked · up to five</span>` : "";
-  return `<div class="ttools">${chips}${filters}<button class="tbtn" data-act="tfilter" data-key="${esc(key)}">+ Filter</button><span class="tspace"></span>${compare}${views.length ? `<select class="tview" data-act="tview" data-key="${esc(key)}"><option value="">Saved views</option>${views.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select>` : ""}<button class="tbtn" data-act="tsave" data-key="${esc(key)}" title="Keep these columns, filters and sort as a view">Save view</button><button class="tbtn" data-act="tcols" data-key="${esc(key)}">Columns</button>${opts.csv !== false ? `<button class="tbtn" data-act="tcsv" data-key="${esc(key)}" title="Save the table as a CSV file">CSV</button>` : ""}</div>`;
+  return `<div class="ttools">${chips}${filters}<button class="tbtn" data-act="tfilter" data-key="${esc(key)}">+ Filter</button><span class="tspace"></span>${compare}${views.length ? stMenu(`class="small" data-act="tview" data-key="${esc(key)}" aria-label="Saved views"`, [["", "Saved views"], ...views.map((v, i) => [i, v.name])], "") : ""}<button class="tbtn" data-act="tsave" data-key="${esc(key)}" title="Keep these columns, filters and sort as a view">Save view</button><button class="tbtn" data-act="tcols" data-key="${esc(key)}">Columns</button>${opts.csv !== false ? `<button class="tbtn" data-act="tcsv" data-key="${esc(key)}" title="Save the table as a CSV file">CSV</button>` : ""}</div>`;
 }
 
 function menuAt(el, html, onClick) {
@@ -383,8 +411,7 @@ const FILTER_OPS = { ">=": "at least", "<=": "at most", "=": "is", has: "contain
 // The add-a-filter form both filter menus share: the field on its own line,
 // then how, the value and Add on one line, sized to fit with no scrolling.
 function filterForm(ids, fields, ops) {
-  const opt = ([v, t, tip]) => `<option value="${esc(v)}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(t)}</option>`;
-  return `<div class="st-label">Add a filter</div><div class="fbuild"><select id="${ids[0]}" aria-label="Field">${fields.map(opt).join("")}</select><div class="frow"><select id="${ids[1]}" aria-label="How">${ops.map((o) => opt([o, FILTER_OPS[o]])).join("")}</select><input id="${ids[2]}" placeholder="Value" aria-label="Value" autocomplete="off"><button class="fadd" data-x="add">Add</button></div></div>`;
+  return `<div class="st-label">Add a filter</div><div class="fbuild">${stMenu(`id="${ids[0]}" aria-label="Field"`, fields.map(([v, t, tip]) => [v, t, { tip }]))}<div class="frow">${stMenu(`id="${ids[1]}" aria-label="How"`, ops.map((o) => [o, FILTER_OPS[o]]))}<input id="${ids[2]}" placeholder="Value" aria-label="Value" autocomplete="off"><button class="fadd" data-x="add">Add</button></div></div>`;
 }
 
 async function tableAct(act, el) {
@@ -487,7 +514,7 @@ document.addEventListener("change", (ev) => {
 // Arrow keys move through a table's rows; Enter opens the row (S8).
 document.addEventListener("keydown", (ev) => {
   if (!["ArrowDown", "ArrowUp", "Enter"].includes(ev.key) || ev.metaKey || ev.altKey) return;
-  if (ev.target.closest && ev.target.closest("input, textarea, select, button")) return;
+  if (ev.target.closest && ev.target.closest("input, textarea, st-menu, button")) return;
   if (document.querySelector(".letter-room, .find-room, .overlay, .st-moment.fixed")) return;
   const rows = [...document.querySelectorAll(".view .tbl tbody tr:not(.grouprow):not(.spacer)")];
   if (!rows.length) return;
@@ -1250,7 +1277,7 @@ document.addEventListener("keydown", (ev) => {
   // filtered or redrawn shows "Pick a message" and keeps the keys to itself).
   const pane = !room && S.route.screen === "inbox" ? ibPane() : null;
   const beside = !!(pane && pane.classList.contains("on") && MAIL.cur);
-  if ((!room && !beside) || (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]"))) return;
+  if ((!room && !beside) || (ev.target.closest && ev.target.closest("input, textarea, st-menu, [contenteditable]"))) return;
   if (ev.key === "Escape" && room) { ev.preventDefault(); closeLetter(); }
   if (ev.key === "ArrowRight" || ev.key === "j" || (beside && ev.key === "ArrowDown")) { ev.preventDefault(); if (MAIL.at < MAIL.list.length - 1) showLetter(MAIL.list[MAIL.at + 1]); }
   if (ev.key === "ArrowLeft" || ev.key === "k" || (beside && ev.key === "ArrowUp")) { ev.preventDefault(); if (MAIL.at > 0) showLetter(MAIL.list[MAIL.at - 1]); }
@@ -1349,7 +1376,7 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Escape" || !document.querySelector(".reveal-room")) return;
-  if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
+  if (ev.target.closest && ev.target.closest("input, textarea, st-menu, [contenteditable]")) return;
   ev.preventDefault();
   const hats = document.querySelector(".reveal-room[data-hats]");
   if (hats && hats._show) { delete hats.dataset.hats; hats._show(); return; }
@@ -1665,8 +1692,6 @@ document.addEventListener("change", (ev) => {
     refresh(t);
   }
   if (t.dataset.act === "hsel") { const H = keep("history", {}); H[t.dataset.k] = t.value; refresh(t); }
-  if (t.dataset.act === "mkey") { keep("mail", {}).key = t.value; refresh(t); }
-  if (t.dataset.act === "setsel") { prefs[t.dataset.k] = t.value; savePrefs(); applyPrefs(); refresh(t); }
   if (t.dataset.act === "bdiv") { keep("brackets", {}).division = t.value; refresh(t); }
 });
 document.addEventListener("input", (ev) => {
@@ -2159,6 +2184,10 @@ screens.coach = async (a) => {
 GOTO.coach = (a, c) => [c.job && c.job.team ? ["His team", "team", c.job.team] : null, c.job && c.job.team ? ["His staff", "staff", c.job.team] : null, S.status && S.status.mine && screens.people_staff ? ["Hiring", "people_staff", { tab: "Hiring" }] : null, ["Coaching carousel", "history", { tab: "Coaching carousel" }]];
 
 const STYLE = [["risk", "Risk", "Conservative", "Aggressive"], ["freedom", "Structure or freedom", "Do your job", "Freelance"], ["physical", "Physical", "Protective", "Physical"], ["ball_hunting", "Ball hunting", "Sound", "Ball hunting"], ["mould", "Mould or adapt", "Adapt to him", "Mould him"]];
+// Your profile's own tabs, the second row under "Profile" on Your career
+// (hosts.js): its first is the overview, so the row never says "Profile"
+// under "Profile" (sanity check seed 402, N3).
+const YOU_TABS = ["Overview", "Contract", "Coaching tree", "Job market", "Jobs", "Big moments"];
 screens.you = async (a) => {
   const y = await api("career_page");
   if (!y) return `<div class="pad">${pageHead({ title: "No career yet" })}</div>`;
@@ -2166,9 +2195,9 @@ screens.you = async (a) => {
   const row = (t, v) => `<div class="attr"><span>${esc(t)}</span><span class="rg"><span class="t"><i style="left:0;width:${(v / 20) * 100}%;background:${rateColor(v * 5)}"></i></span><b>${v.toFixed(1)}</b></span></div>`;
   const x = y.extra;
   const p = y.profile || {};
-  const tab = tabOf("ytab", ["Profile", "Contract", "Coaching tree", "Job market", "Jobs", "Big moments"], a);
+  const tab = tabOf("ytab", YOU_TABS, a);
   let body = "";
-  if (tab === "Profile") {
+  if (tab === "Overview") {
     const from = [p.hometown, y.home_state].filter(Boolean).join(", ");
     const school = [p.alma_mater, p.college_years].filter(Boolean).join(", ") + (p.degree ? ` (${p.degree})` : "");
     const yr = Number(String(S.status && S.status.today).slice(-4));
@@ -2191,7 +2220,7 @@ screens.you = async (a) => {
   } else {
     body = y.history && y.history.length ? table("yjobs", [{ k: "where", t: "Where", l: true }, { k: "role", t: "Role", l: true }, { k: "from", t: "From" }, { k: "to", t: "To" }, { k: "record", t: "Record", l: true }], y.history, { tools: false }) : '<div class="empty">This is your first job.</div>';
   }
-  return `<div class="pad">${pageHead({ kicker: esc(y.title || `Head coach since ${y.started}`), title: esc(y.name), sub: esc(y.record) })}${gotoLine([["Your staff", "staff"], ["Your boss's letters", "inbox", { key: "Your job" }], ["Coaching carousel", "history", { tab: "Coaching carousel" }]])}${tabs("ytab", ["Profile", "Contract", "Coaching tree", "Job market", "Jobs", "Big moments"], tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: esc(y.title || `Head coach since ${y.started}`), title: esc(y.name), sub: esc(y.record) })}${gotoLine([["Your staff", "staff"], ["Your boss's letters", "inbox", { key: "Your job" }], ["Coaching carousel", "history", { tab: "Coaching carousel" }]])}${pageTabs(tabs("ytab", YOU_TABS, tab))}<div class="tabbody">${body}</div></div>`;
 };
 
 // ---------- the team page (the shared template, Cain 2026-11-14) ----------
@@ -2369,7 +2398,7 @@ screens.team = async (a) => {
       ? table("tseasons", [{ k: "year", t: "Season", f: (s) => linkTo("schedule", { ...ta, season: s.year }, String(s.year)) }, { k: "record", t: "Record", l: true }, { k: "coach", t: "Head coach", l: true }, { k: "note", t: "Playoffs", l: true }], t.seasons, { tools: false })
       : table("tseasons", [{ k: "year", t: "Season", f: (s) => linkTo("schedule", { ...ta, season: s.year }, String(s.year)) }, { k: "record", t: "Record", l: true }, { k: "coach", t: "Coach", l: true }, { k: "pts", t: "Points", l: true, v: (s) => (s.g ? s.pf - s.pa : null), f: (s) => (s.g ? `${s.pf}-${s.pa}` : '<span class="muted">–</span>') }, { k: "titles", t: "Titles", l: true, wrap: true, v: (s) => (s.nat ? 2 : s.conf ? 1 : 0), f: (s) => [s.conf ? "Conference" : "", s.nat ? (t.ref.kind === "hs" ? "State" : s.nat_word || "National") : ""].filter(Boolean).join(", ") || '<span class="muted">–</span>' }], t.seasons, { tools: false })
     : `<div class="empty">${pro ? "The league's book of seasons starts with this world's next season." : "No seasons kept."}</div>`;
-  const leaders = (t.leaders || []).length ? `<div class="panel"><h2>Last season's leaders</h2><div class="items">${t.leaders.map((l) => `<div class="item"><span class="when">${esc(l.label)}</span><span>${playerLink(l.id, l.name)} <small class="muted">${esc(l.pos)}</small><br><small>${esc(l.line)}</small></span></div>`).join("")}</div></div>` : "";
+  const leaders = (t.leaders || []).length ? `<div class="panel"><h2>Leaders <small>${t.leaders_year}${t.leaders_open ? ", so far" : ""}</small></h2><div class="items">${t.leaders.map((l) => `<div class="item"><span class="when">${esc(l.label)}</span><span>${playerLink(l.id, l.name)} <small class="muted">${esc(l.pos)}</small><br><small>${esc(l.line)}</small></span></div>`).join("")}</div></div>` : "";
   const news = t.news.length ? `<div class="items">${t.news.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span><small class="muted">${esc(n.kind)}</small> ${rich(n.text)}</span></div>`).join("")}</div>` : '<div class="empty">Nothing in the last two months.</div>';
   const level = pro && t.table && t.table.name ? `NFL · ${t.table.name}` : t.level;
   const rivals = !pro && t.rivals.length ? `<div class="panel"><h2>${t.ref.kind === "hs" ? "Rivals and neighbours" : "Rivals"}</h2><div class="chips">${t.rivals.map((r) => teamChip(r, 20)).join("")}</div></div>` : "";
@@ -2460,26 +2489,29 @@ function bracketHtml(b) {
     return `<div class="bk-game">${side(g.away, s ? s[1] : null, s && s[1] > s[0])}${side(g.home, s ? s[0] : null, s && s[0] > s[1])}${g.name || g.date ? `<small class="muted">${esc(g.name || "")}${g.name && g.date ? " · " : ""}${esc(g.date || "")}${g.page != null ? ` · <a class="link" data-go="game" data-index="${g.page}">game page</a>` : ""}</small>` : ""}</div>`;
   }).join("") || '<div class="bk-game empty">Not played yet</div>'}</div>`).join("")}</div>`;
 }
+// Standings' own tabs, the second row under the Standings tab (hosts.js):
+// the regular season's tables, then the playoffs (N3).
+const STAND_TABS = ["Regular season", "Playoffs"];
 screens.standings = async (a) => {
-  const tab = tabOf("stab", ["Standings", "Playoffs"], a);
+  const tab = tabOf("stab", STAND_TABS, a);
   title("Standings");
   let body = "";
-  if (tab === "Standings") {
+  if (tab === "Regular season") {
     const x = await api("standings", a.conference ? { conference: a.conference } : {});
     const groups = x.groups.map((g) => `<div class="panel"><h2>${compIn(g.name)}${esc(g.name)}</h2>${table("st:" + g.name, [
       { k: "team", t: "Team", l: true, f: (t) => teamChip(t.team, 20) + (t.champ ? ' <small class="muted">champions</small>' : ""), v: (t) => t.team.name },
       ...(g.teams[0] && g.teams[0].cw != null ? [{ k: "conf", t: "Conf", f: (t) => `${t.cw}-${t.cl}`, v: (t) => t.cw - t.cl + t.cw / 100 }] : []),
       { k: "all", t: "Overall", f: (t) => `<b>${t.w}-${t.l}${t.t ? "-" + t.t : ""}</b>`, v: (t) => t.w - t.l + t.w / 100 },
     ], g.teams.map((t) => ({ ...t, mine: t.team.mine })), { tools: false })}</div>`).join("");
-    const confs = x.conferences ? `<select class="ssel" data-act="conf">${x.conferences.map((c) => `<option ${x.groups[0] && c === x.groups[0].name ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>` : "";
+    const confs = x.conferences ? stMenu('data-act="conf" aria-label="Conference"', x.conferences, x.groups[0] ? x.groups[0].name : null) : "";
     body = `${confs ? `<div class="tbar">${confs}</div>` : ""}<div class="${x.groups.length > 1 ? "grid2" : ""}">${groups || '<div class="empty">No standings until the season starts.</div>'}</div>`;
   } else {
     const B = keep("brackets", {});
     const b = await api("brackets", B.division ? { level: "college", division: B.division } : {});
-    const divs = b.level === "college" ? `<select class="ssel" data-act="bdiv">${["FBS", "FCS", "D2", "D3", "NAIA", "JUCO"].map((d) => `<option ${b.division === d ? "selected" : ""}>${d}</option>`).join("")}</select>` : "";
+    const divs = b.level === "college" ? stMenu('data-act="bdiv" aria-label="Division"', ["FBS", "FCS", "D2", "D3", "NAIA", "JUCO"], b.division) : "";
     body = `<div class="tbar">${divs}<b>${esc(b.title || "")}</b></div>${bracketHtml(b)}`;
   }
-  return `<div class="pad">${pageHead({ title: "Standings" })}${gotoLine([["Schedule", "schedule"], ["Leaderboards", "leaders"], ["History", "history"]])}${tabs("stab", ["Standings", "Playoffs"], tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ title: "Standings" })}${gotoLine([["Schedule", "schedule"], ["Leaderboards", "leaders"], ["History", "history"]])}${pageTabs(tabs("stab", STAND_TABS, tab))}<div class="tabbody">${body}</div></div>`;
 };
 
 // ---------- my players (S5) ----------
@@ -2538,7 +2570,7 @@ screens.leaders = async (a) => {
   const html = bigTable({ key: "leaders", cmd: "leaders", args, cols, empty: "Nobody qualifies yet." });
   BIG.leaders.cache.set(0, x.rows);
   BIG.leaders.total = x.total;
-  const sel = (k, list, cur, all) => `<select class="ssel" data-act="lsel" data-k="${k}">${all ? `<option value="">${all}</option>` : ""}${list.map(([v, t]) => `<option value="${esc(v)}" ${String(cur ?? "") === String(v) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  const sel = (k, list, cur, all) => stMenu(`data-act="lsel" data-k="${k}"`, [...(all ? [["", all]] : []), ...list], cur ?? "");
   const college = !["nfl", "hs"].includes(x.scope);
   const [a0, a1] = x.scope === "nfl" ? [21, 41] : x.scope === "hs" ? [13, 19] : [17, 26];
   const ages = Array.from({ length: a1 - a0 + 1 }, (_, k) => a0 + k);
@@ -2585,15 +2617,15 @@ screens.history = async (a) => {
   const x = await api("history", { tab: key, division: H.division || undefined, book: H.book || undefined, conf: H.conf || undefined, state: H.state || undefined, year: H["y:" + key] ? Number(H["y:" + key]) : undefined });
   title("History", tab);
   const b = x.body;
-  const yearSel = (cur) => `<select class="ssel" data-act="hsel" data-k="y:${key}">${x.years.map((y) => `<option ${y === cur ? "selected" : ""}>${y}</option>`).join("")}</select>`;
+  const yearSel = (cur) => stMenu(`data-act="hsel" data-k="y:${key}" aria-label="Season"`, x.years, (y) => y === cur);
   let body = "";
   if (key === "champions") {
     body = table("hchamps", [{ k: "year", t: "Year" }, { k: "level", t: "Level", l: true }, { k: "team", t: "Champion", l: true, f: (r) => teamChip(r.team, 20), v: (r) => r.team.name }, { k: "record", t: "Record", l: true }, { k: "coach", t: "Coach", l: true, f: (r) => (r.coach ? coachLink(r.coach.id, r.coach.name) : ""), v: (r) => (r.coach ? r.coach.name : "") }], b, { tools: false, empty: "No champions kept yet." });
   } else if (key === "records") {
     // A level's book, one of its conferences', or a state's high schools'.
-    const bookSel = `<select class="ssel" data-act="hsel" data-k="book">${[["level", "Level"], ["conference", "Conference"], ["state", "State (high school)"]].map(([v, t]) => `<option value="${v}" ${x.book === v ? "selected" : ""}>${t}</option>`).join("")}</select>`;
-    const divSel = x.book === "state" ? "" : `<select class="ssel" data-act="hsel" data-k="division">${["FBS", "FCS", "D2", "D3", "NAIA", "JUCO"].map((d) => `<option ${x.division === d ? "selected" : ""}>${d}</option>`).join("")}</select>`;
-    const subSel = x.book === "conference" ? `<select class="ssel" data-act="hsel" data-k="conf">${(x.confs || []).map((c) => `<option ${x.conf === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>` : x.book === "state" ? `<select class="ssel" data-act="hsel" data-k="state">${(x.states || []).map((c) => `<option ${x.state === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>` : "";
+    const bookSel = stMenu('data-act="hsel" data-k="book" aria-label="Record book"', [["level", "Level"], ["conference", "Conference"], ["state", "State (high school)"]], x.book);
+    const divSel = x.book === "state" ? "" : stMenu('data-act="hsel" data-k="division" aria-label="Division"', ["FBS", "FCS", "D2", "D3", "NAIA", "JUCO"], x.division);
+    const subSel = x.book === "conference" ? stMenu('data-act="hsel" data-k="conf" aria-label="Conference"', x.confs || [], x.conf) : x.book === "state" ? stMenu('data-act="hsel" data-k="state" aria-label="State"', x.states || [], x.state) : "";
     body = `<div class="tbar">${bookSel}${divSel}${subSel}<span class="muted small">Season, career and streak records; a live record is still being added to.</span></div>
       <div class="books">${b.map((bk) => `<div class="panel book"><h2>${esc(bk.name)}</h2><ol>${bk.rows.map((r) => `<li class="${r.live ? "live" : ""}"><b>${esc(r.value)}</b><span>${r.id ? playerLink(r.id, r.name) : esc(r.name)}<small>${r.team ? esc(r.team.name) + " · " : ""}${esc(r.year)}${r.live ? " · active" : ""}</small></span></li>`).join("")}</ol></div>`).join("") || '<div class="empty">No records yet.</div>'}</div>`;
   } else if (key === "nfl_records") {
@@ -2607,7 +2639,7 @@ screens.history = async (a) => {
   } else {
     body = `<div class="tbar">${yearSel(b.year)}</div>${table("hdraft", [{ k: "round", t: "Rd" }, { k: "pick", t: "Pick" }, { k: "team", t: "Team", l: true, f: (r) => teamChip(r.team, 18), v: (r) => r.team.name }, { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) }, { k: "pos", t: "Pos", l: true }, { k: "college", t: "College", l: true, f: (r) => (r.college ? teamA(r.college) : ""), v: (r) => (r.college ? r.college.name : "") }], b.rows, { tools: false, sort: null, empty: "No draft that year yet." })}`;
   }
-  return `<div class="pad">${pageHead({ kicker: "The world's memory", title: "History" })}${tabs("htab", HIST.map((h) => h[0]), tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: "The world's memory", title: "History" })}${pageTabs(tabs("htab", HIST.map((h) => h[0]), tab))}<div class="tabbody">${body}</div></div>`;
 };
 
 // ---------- settings ----------

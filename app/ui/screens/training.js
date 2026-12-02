@@ -35,7 +35,7 @@ async function trDo(cmd, args, said) {
 function trGoto(list) {
   return gotoLine(list.filter((x) => x && x[1] !== S.route.screen).slice(0, 5));
 }
-const trSel = (act, opts, cur, attrs = "") => `<select class="tr-sel" data-act="${act}" ${attrs}>${opts.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+const trSel = (act, opts, cur, attrs = "") => stMenu(`data-act="${act}" ${attrs}`, opts, cur);
 const trDot = (s) => `<span class="dot ${s === "out" ? "bad" : s === "limited" ? "warn" : "good"}"></span>`;
 function trStatus(r) {
   if (!r.practice || r.practice === "full") return `${trDot("full")}<span class="muted">Full</span>`;
@@ -520,7 +520,7 @@ function twEditor(x, p, i, allowed) {
   const row = (label, html, note) => `<label>${label}${note ? `<small>${esc(note)}</small>` : ""}</label>${html}`;
   const groups = {};
   for (const q of o.kinds) (groups[q.family || "Other"] = groups[q.family || "Other"] || []).push(q);
-  const kindSel = `<select class="tr-sel" data-act="tr-pf" data-f="kind">${Object.entries(groups).map(([g, list]) => `<optgroup label="${esc(g)}">${list.map((q) => `<option value="${q.kind}" ${q.kind === p.kind ? "selected" : ""}>${esc(q.label)}</option>`).join("")}</optgroup>`).join("")}</select>`;
+  const kindSel = stMenu('data-act="tr-pf" data-f="kind"', Object.entries(groups).map(([g, list]) => ({ group: g, items: list.map((q) => [q.kind, q.label]) })), p.kind);
   const field = kd.field && !twOwn(p);
   return `<div class="tw-sec tw-edit"><span class="tw-k">Change it</span><div class="gd-form">
     ${row("What", kindSel)}
@@ -669,8 +669,8 @@ function twLeague(x) {
 function twHour(x) {
   const h = x.practice_hour;
   if (!h) return "";
-  const opts = h.options.map((o) => `<option value="${o.at}" ${h.mine && o.at === h.at ? "selected" : ""}>${esc(o.text)}</option>`).join("");
-  return `<label class="tw-hour" title="Practice runs to ${esc(h.ends)}"><span class="st-label">Practice starts</span><select data-act="tr-hour"><option value="" ${h.mine ? "" : "selected"}>Staff's hour: ${esc(h.staff_text)}</option>${opts}</select></label>`;
+  const opts = [["", `Staff's hour: ${h.staff_text}`], ...h.options.map((o) => [o.at, o.text])];
+  return `<label class="tw-hour" title="Practice runs to ${esc(h.ends)}"><span class="st-label">Practice starts</span>${stMenu('class="small" data-act="tr-hour"', opts, h.mine ? h.at : "")}</label>`;
 }
 function weekTab(x) {
   const draft = trDraft(x);
@@ -705,7 +705,7 @@ function weekTab(x) {
   // Testing days you call (Cain 2026-11-15): each costs that day's training.
   const calls = n.calls || [];
   const called = calls.filter((c) => c.called);
-  const callPick = calls.length ? `<label class="tw-hour" title="The strength staff tests for an hour and the day's training goes. Pick a called day again to take it back."><span class="st-label">Call a testing day</span><select data-act="tr-testday"><option value="" selected>${called.length ? `Called: ${called.map((c) => esc(c.text)).join(", ")}` : "Pick a day (costs its training)"}</option>${calls.map((c) => `<option value="${c.day}">${esc(c.text)}${c.called ? " · called, pick to take back" : ""}</option>`).join("")}</select></label>` : "";
+  const callPick = calls.length ? `<label class="tw-hour" title="The strength staff tests for an hour and the day's training goes. Pick a called day again to take it back."><span class="st-label">Call a testing day</span>${stMenu('class="small" data-act="tr-testday"', [["", called.length ? `Called: ${called.map((c) => c.text).join(", ")}` : "Pick a day (costs its training)"], ...calls.map((c) => [c.day, c.text + (c.called ? " · called, pick to take back" : "")])], "")}</label>` : "";
   const numbers = `<div class="tw-sect"><h2>The strength coach's numbers</h2><span class="muted">${n.date ? `${n.baseline ? "Your staff's baseline" : n.previous ? "The previous staff's testing day" : "Testing day"}, ${esc(n.date)}` : "No testing yet"}${n.next ? ` · next testing day ${esc(n.next)}` : ""} · ${n.date && n.previous && !n.baseline ? "from the team's records" : `from ${esc(x.staff.str ? x.staff.str.name : "the strength staff")}`}${n.older && n.older.length ? ` · ${n.older.length} earlier ${n.older.length === 1 ? "day" : "days"} on each player's Body and testing tab` : ""}</span>${callPick}</div>${twNumbers(x)}`;
   const where = `<div class="tw-sect"><h2>Who's where</h2><span class="muted">Rehab, new arrivals, other sports, study hall</span></div>${twWhere(x)}`;
   return `<div class="tw">${head}${cards}${breaches}${grid}${prep}${panels}${numbers}${where}</div>${twSide(x, draft, edit)}`;
@@ -723,7 +723,7 @@ function playersTab(x) {
     { k: "practice", t: "Status", l: true, f: trStatus },
     { k: "load", t: "Load", l: true, div: true, f: trLoad, v: (r) => ["light", "moderate", "heavy", "very heavy"].indexOf(r.load) },
     { k: "load_trend", t: "Trend", l: true, hide: true },
-    { k: "focus", t: "Main focus", l: true, div: true, v: (r) => r.plan.focus_label || "", f: (r) => `<select class="tr-sel" data-act="tr-focus" data-id="${r.id}" ${r.may_plan === false ? 'disabled title="The head coach plans him"' : ""}><option value="">${esc(r.plan.staff_focus ? "Staff: " + r.plan.staff_focus : "Balanced")}</option>${r.plan.options.map((o) => `<option value="${o.key}" ${o.key === r.plan.focus ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>` },
+    { k: "focus", t: "Main focus", l: true, div: true, v: (r) => r.plan.focus_label || "", f: (r) => stMenu(`class="small" data-act="tr-focus" data-id="${r.id}" ${r.may_plan === false ? 'disabled title="The head coach plans him"' : ""}`, [["", r.plan.staff_focus ? "Staff: " + r.plan.staff_focus : "Balanced"], ...r.plan.options.map((o) => [o.key, o.label])], (v) => v === r.plan.focus) },
     { k: "habit", t: "Habit", l: true, v: (r) => (r.plan.habit ? r.plan.habit.label : ""), f: (r) => (r.plan.habit ? esc(r.plan.habit.label) : '<span class="muted">-</span>') },
     { k: "body", t: "Body", l: true, v: (r) => (r.plan.body ? r.plan.body.target : 0), f: (r) => (r.plan.body ? `${r.wt} → ${r.plan.body.target} lb` : '<span class="muted">-</span>') },
     { k: "moving", t: "Learning", l: true, v: (r) => (r.plan.moving ? r.plan.moving.to : ""), f: (r) => (r.plan.moving ? `${esc(r.plan.moving.to)} <small class="muted">${r.plan.moving.progress}%</small>` : '<span class="muted">-</span>') },
@@ -882,7 +882,7 @@ async function dvFocus(d) {
   const list = `<div class="panel dv-list"><span class="st-label">Flaws his coaches have seen</span>${flaws.length ? flaws.map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") : '<div class="empty">Nothing named yet. His coaches name a flaw once the tape or practice shows it.</div>'}
     ${cr.unexplained ? `<div class="dv-unx"><span class="muted">${trPlural(cr.unexplained, "loss", "losses")} on tape lately the staff can't explain yet.</span></div>` : ""}
     <span class="st-label">New skills he could learn</span>${cr.seen.filter((x) => x.kind === "tool").concat(cr.tools).map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") || '<div class="empty">He already uses every new skill his position has.</div>'}
-    <span class="st-label">Or a rating, all round</span><select class="tr-sel" data-act="tr-dvrating"><option value="">Pick a rating</option>${cr.ratings.map((o) => `<option value="${o.code}" ${pk.code === o.code ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>
+    <span class="st-label">Or a rating, all round</span>${stMenu('data-act="tr-dvrating"', [["", "Pick a rating"], ...cr.ratings.map((o) => [o.code, o.label])], (v) => v === pk.code)}
     <div class="dv-foot"><span class="st-label">Gains are ${esc(coach)}'s guesses</span><span class="muted">Rating points in that situation, the middle of his range. How well he spots flaws: ${esc(cr.eye)}.</span></div></div>`;
   let proj = '<div class="panel warm"><div class="empty">Pick a flaw, a skill or a rating to see what working on it gets him.</div></div>';
   if (pk.code != null) {
@@ -991,17 +991,17 @@ function dvPlan(d) {
   const ex = pl.extra;
   const plan = `<div class="gd-form">
       <label>A habit to coach<small>how often he tries something, not how well</small></label>
-      <div class="tr-row"><select class="tr-sel" data-act="tr-dev" data-id="${d.id}" data-f="habit" ${dis}><option value="">None</option>${d.habits.map((h) => `<option value="${h.k}" ${pl.habit && pl.habit.k === h.k ? "selected" : ""}>${esc(h.label)}</option>`).join("")}</select>
-      ${pl.habit ? `<select class="tr-sel" data-act="tr-dev" data-id="${d.id}" data-f="habit_target" ${dis}>${[[4, "Much less often"], [7, "Less often"], [13, "More often"], [16, "Much more often"]].map(([v, l]) => `<option value="${v}" ${pl.habit.target === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : ""}</div>
+      <div class="tr-row">${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="habit" ${dis}`, [["", "None"], ...d.habits.map((h) => [h.k, h.label])], (v) => pl.habit && pl.habit.k === v)}
+      ${pl.habit ? stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="habit_target" ${dis}`, [[4, "Much less often"], [7, "Less often"], [13, "More often"], [16, "Much more often"]], (v) => pl.habit.target === v) : ""}</div>
       <label>Body<small>${d.height}, ${d.weight} lb now</small></label>
       <div class="tr-row"><input class="tr-num" type="number" min="150" max="380" step="1" placeholder="Target lb" value="${pl.body ? pl.body.target : ""}" data-act="tr-dev" data-id="${d.id}" data-f="body" ${dis}>
-      <select class="tr-sel" data-act="tr-dev" data-id="${d.id}" data-f="body_emph" ${dis}>${[["strength", "Strength first"], ["speed", "Keep his speed"], ["lean", "Lean mass"]].map(([v, l]) => `<option value="${v}" ${pl.body && pl.body.emphasis === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="body_emph" ${dis}`, [["strength", "Strength first"], ["speed", "Keep his speed"], ["lean", "Lean mass"]], (v) => pl.body && pl.body.emphasis === v)}</div>
       <label>Learn a new position<small>${pl.moving ? `${esc(pl.moving.to)}: ${pl.moving.progress}% of the way` : "reps at another spot in individual periods"}</small></label>
-      <select class="tr-sel" data-act="tr-dev" data-id="${d.id}" data-f="moving" ${dis}><option value="">Stay at ${esc(d.pos)}</option>${d.positions.filter((x) => x !== d.pos).map((x) => `<option ${pl.moving && pl.moving.to === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+      ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="moving" ${dis}`, [["", `Stay at ${d.pos}`], ...d.positions.filter((x) => x !== d.pos)], (v) => pl.moving && pl.moving.to === v)}
       <label>Extra work<small>on top of the team's week; it adds load</small></label>
       <div class="tr-checks">${[["film", 1, "Extra film"], ["work", 2, "Extra technique"], ["lift", 4, "Extra lifting"]].map(([k, bit, l]) => `<label class="gd-check"><input type="checkbox" data-act="tr-dev" data-id="${d.id}" data-f="extra" data-bit="${bit}" ${ex[k] ? "checked" : ""} ${dis}> ${l}</label>`).join("")}</div>
       <label>Rest<small>days a week he sits out practice</small></label>
-      <select class="tr-sel" data-act="tr-dev" data-id="${d.id}" data-f="rest" ${dis}>${[[0, "Practises every day"], [1, "One rest day"], [2, "Two rest days"], [3, "Three rest days"]].map(([v, l]) => `<option value="${v}" ${pl.rest === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+      ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="rest" ${dis}`, [[0, "Practises every day"], [1, "One rest day"], [2, "Two rest days"], [3, "Three rest days"]], (v) => pl.rest === v)}
     </div>`;
   return `<div class="grid2"><div class="panel warm"><h2>The rest of his plan <small>${d.may_plan ? "yours to set" : "the head coach's"}</small></h2>${plan}</div>
       <div class="sc-col"><div class="panel warm"><h2>Who teaches him</h2><p class="bigline tr-teach">${teacher}</p><div class="kv"><dt>Individual time</dt><dd>${cr.minutes.field} min a week on the field · ${cr.minutes.film} in the film room</dd><dt>Practice</dt><dd>${trDot(d.practice.status)}${esc(trCap(d.practice.status))}${d.practice.why ? ` · ${esc(d.practice.why)}` : ""}</dd><dt>Mood</dt><dd>${esc(d.mood)}</dd>${d.sport ? `<dt>Other sport</dt><dd>${esc(trCap(d.sport.name))}${d.sport.now ? " · in season now" : ""}</dd>` : ""}</div><p class="sub">His focus points share his individual time. The room's periods are set in the week.</p><div class="st-actions"><button class="st-btn small glass" data-go="training">The practice week</button></div></div>
@@ -1072,7 +1072,7 @@ function sheetTabHtml(x) {
   return `<div class="tr-sheet"><div class="tr-sits">${x.sheet.map((s) => `<button class="tr-sit" data-act="tr-sit" data-k="${s.k}" aria-pressed="${s.k === sit.k}"><b>${esc(s.name)}</b><small>${trPlural(s.plays.length, "play")}</small></button>`).join("")}</div>
     <div><div class="panel warm"><h2>${esc(sit.name)} <small>${sit.plays.length ? "your play caller reaches for these first, top to bottom" : "empty: your play caller calls his own"}</small></h2>
       <div class="tbl"><table><thead><tr><th class="l">#</th><th class="l">Play</th><th class="l">Personnel · backfield · set</th><th>Install</th><th></th></tr></thead><tbody>${list || '<tr><td class="l" colspan="5"><div class="empty">No plays on the card for this situation.</div></td></tr>'}</tbody></table></div>
-      <div class="tr-addrow">${trSel("tr-add", x.personnels.map((p) => [p, p + " personnel"]), add.personnel, 'data-f="personnel"')}${trSel("tr-add", x.backfields.map((b) => [b, trCap(b)]), add.backfield, 'data-f="backfield"')}${trSel("tr-add", x.sets.map((s) => [s, trCap(s)]), add.set, 'data-f="set"')}${trSel("tr-add", [["pass", "Pass"], ["run", "Run"], ...(x.designs.length ? [["design", "Your design"]] : [])], add.kind, 'data-f="kind"')}${trSel("tr-add", playOpts, add.play, 'data-f="play"')}<button class="st-btn small primary" data-act="tr-sadd" ${sit.plays.length >= 12 ? "disabled" : ""}>Add to the card</button></div>
+      <div class="tr-addrow">${trSel("tr-add", x.personnels.map((p) => [p, p + " personnel"]), add.personnel, 'class="small" data-f="personnel"')}${trSel("tr-add", x.backfields.map((b) => [b, trCap(b)]), add.backfield, 'class="small" data-f="backfield"')}${trSel("tr-add", x.sets.map((s) => [s, trCap(s)]), add.set, 'class="small" data-f="set"')}${trSel("tr-add", [["pass", "Pass"], ["run", "Run"], ...(x.designs.length ? [["design", "Your design"]] : [])], add.kind, 'class="small" data-f="kind"')}${trSel("tr-add", playOpts, add.play, 'class="small" data-f="play"')}<button class="st-btn small primary" data-act="tr-sadd" ${sit.plays.length >= 12 ? "disabled" : ""}>Add to the card</button></div>
       <p class="sub">${trPlural(x.on_sheet, "play")} on the card. Plays from the playbook are known; reps on the card sharpen them. A play you drew stays off the card in games until your players know it about a third of the way.</p></div></div></div>`;
 }
 function bookTabHtml(x) {
@@ -1146,9 +1146,9 @@ screens.designer = async (a) => {
     const def = x.routes.find((q) => q.name === rt.route);
     const read = d.reads.indexOf(r.role);
     return `<tr class="${des.role === r.role ? "on" : ""}"><td class="l"><a class="link" data-act="tr-drole" data-role="${r.role}">${esc(r.label)}</a></td>
-      <td class="l">${trSel("tr-droute", [["", "Default for the protection"], ...x.routes.map((q) => [q.name, q.label])], rt.route, `data-role="${r.role}"`)}</td>
-      <td class="l">${def && def.depths.length ? trSel("tr-ddepth", def.depths.map((v) => [v, v + " yd"]), Math.round(rt.depth || def.depths[0]), `data-role="${r.role}"`) : '<span class="muted">-</span>'}</td>
-      <td>${trSel("tr-dread", [[0, "-"], [1, "1st"], [2, "2nd"], [3, "3rd"], [4, "4th"]], read >= 0 ? read + 1 : 0, `data-role="${r.role}"`)}</td></tr>`;
+      <td class="l">${trSel("tr-droute", [["", "Default for the protection"], ...x.routes.map((q) => [q.name, q.label])], rt.route, `class="small" data-role="${r.role}"`)}</td>
+      <td class="l">${def && def.depths.length ? trSel("tr-ddepth", def.depths.map((v) => [v, v + " yd"]), Math.round(rt.depth || def.depths[0]), `class="small" data-role="${r.role}"`) : '<span class="muted">-</span>'}</td>
+      <td>${trSel("tr-dread", [[0, "-"], [1, "1st"], [2, "2nd"], [3, "3rd"], [4, "4th"]], read >= 0 ? read + 1 : 0, `class="small" data-role="${r.role}"`)}</td></tr>`;
   }).join("");
   const sel = (k, opts, cur) => trSel("tr-dset", opts, cur, `data-f="${k}"`);
   const issues = g.issues.length ? `<div class="panel tr-breach"><h2>Not legal at your level</h2><div class="items">${g.issues.map((i) => `<div class="item story"><span>${esc(i)}</span></div>`).join("")}</div></div>` : `<p class="tr-ok">Legal at your level.</p>`;
@@ -1411,7 +1411,7 @@ async function trSaveSheet(k, plays) {
 const trDesignRedraw = trRedraw;
 document.addEventListener("click", async (ev) => {
   const el = ev.target.closest("[data-act^='tr-']");
-  if (!el || el.tagName === "SELECT" || (el.tagName === "INPUT" && el.type !== "checkbox")) return;
+  if (!el || el.tagName === "ST-MENU" || (el.tagName === "INPUT" && el.type !== "checkbox")) return;
   const d = el.dataset;
   switch (d.act) {
     case "tr-per": {
@@ -1656,7 +1656,7 @@ document.addEventListener("keydown", (ev) => {
 });
 document.addEventListener("click", (ev) => {
   if (!document.querySelector(".tw-side") || !ev.target.closest) return;
-  if (ev.target.closest(".tw-side, [data-act^='tr-w'], [data-act^='tr-p'], .popmenu, select, input, label")) return;
+  if (ev.target.closest(".tw-side, [data-act^='tr-w'], [data-act^='tr-p'], .popmenu, st-menu, input, label")) return;
   twClose();
 }, true);
 document.addEventListener("change", async (ev) => {

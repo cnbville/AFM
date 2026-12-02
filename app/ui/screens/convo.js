@@ -434,7 +434,7 @@ function cvBuilder(s, m) {
   const b = m.builder;
   if (!b) return "";
   const st = keep("cvb:" + s.id, {});
-  const fields = (b.fields || []).map((f) => `<label class="cv-f ${f.half ? "half" : ""}"><span>${esc(f.l)}</span><select data-act="cvfield" data-id="${s.id}" data-f="${esc(f.k)}">${f.opts.map((o) => `<option value="${esc(o.v)}" ${String(st[f.k] ?? f.pick ?? f.opts[0].v) === String(o.v) ? "selected" : ""}>${esc(o.t)}</option>`).join("")}</select></label>`).join("");
+  const fields = (b.fields || []).map((f) => `<label class="cv-f ${f.half ? "half" : ""}"><span>${esc(f.l)}</span>${stMenu(`class="large" data-act="cvfield" data-id="${s.id}" data-f="${esc(f.k)}"`, f.opts.map((o) => [o.v, o.t]), st[f.k] ?? f.pick ?? f.opts[0].v)}</label>`).join("");
   return `<div class="cv-build"><div class="cv-h">${esc(b.title || "Build it")}</div><div class="cv-fields">${fields}</div>${b.say ? `<div class="cv-h">You'd say</div><p class="cv-q">${cvT(b.say)}</p>` : ""}${b.judged ? `<div class="cv-h">Judged on · plan setting</div><p class="cv-small">${cvT(b.judged)}</p>` : ""}${b.go ? `<button type="button" class="st-btn primary cv-go" data-act="cvbuild" data-id="${s.id}" data-cmd="${esc(b.go.cmd)}" data-args='${esc(JSON.stringify(b.go.args || {}))}'>${esc(b.go.text || "Say it")}</button>` : ""}</div>`;
 }
 

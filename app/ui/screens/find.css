@@ -88,11 +88,13 @@
 .fr .fr-seg button { font: inherit; font-size: 12.5px; color: var(--fr-fg2); background: none; border: 0; border-radius: 7px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
 .fr .fr-seg button:hover { color: var(--fr-fg); }
 .fr .fr-seg button[aria-pressed="true"] { background: var(--fr-lift); color: var(--fr-fg); box-shadow: inset 0 0 0 1px var(--fr-edge); }
-.fr .fr-sel, .fr .fr-in { font: inherit; font-size: 13px; color: var(--fr-fg); background: var(--fr-sunk); border: 1px solid var(--fr-hair); border-radius: 8px; padding: 5px 8px; min-width: 0; max-width: 100%; }
-.fr .fr-sel option { background: var(--fr-raised); color: var(--fr-fg); }
+.fr .fr-in { font: inherit; font-size: 13px; color: var(--fr-fg); background: var(--fr-sunk); border: 1px solid var(--fr-hair); border-radius: 8px; padding: 5px 8px; min-width: 0; max-width: 100%; }
+/* The finder's menus (st-menu, showtime.css) in its own look, as its text boxes. */
+.fr st-menu { height: 28px; padding: 0 8px; border-radius: 8px; background: var(--fr-sunk); box-shadow: inset 0 0 0 1px var(--fr-hair); color: var(--fr-fg); font-size: 13px; }
+.fr st-menu:not([disabled]):hover, .fr st-menu[aria-expanded="true"] { background: var(--fr-sunk); box-shadow: inset 0 0 0 1px var(--fr-edge); }
 .fr .fr-in { width: 120px; }
 .fr .fr-q { flex: 1 1 200px; width: auto; max-width: 300px; }
-.fr .fr-sel:focus-visible, .fr .fr-in:focus-visible, .fr button:focus-visible { outline: 2px solid var(--fr-fg2); outline-offset: 1px; }
+.fr st-menu:not([data-mouse]):focus-visible, .fr .fr-in:focus-visible, .fr button:focus-visible { outline: 2px solid var(--fr-fg2); outline-offset: 1px; }
 .fr .fr-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
 .fr .fr-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--fr-lift); border-radius: 8px; padding: 3px 3px 3px 10px; box-shadow: inset 0 0 0 1px var(--fr-hair); max-width: 100%; }
 .fr .fr-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

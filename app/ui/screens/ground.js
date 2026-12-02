@@ -133,7 +133,7 @@ screens.ground = async (args) => {
   const picked = x.detail ? gdDetail(x, x.detail, areas[x.picked]) : "";
   const list = `<section class="gd-pb gd-list"><h2>${esc(x.state.name)} <small>${x.areas.length} area${x.areas.length === 1 ? "" : "s"}</small></h2><div class="gd-rows tight">${[...x.areas].sort((a, b) => b.you.level.points - a.you.level.points).map((a) => `<div class="gd-row${a.code === sel ? " pick" : ""}" data-act="gdarea" data-area="${esc(a.code)}"><span class="gd-sw" style="background:${a.leader ? gdTone(a.leader.colors[0], 0.9) : "transparent"}"></span><div><b>${esc(a.name)}</b><small>${a.leader ? `${a.leader.yours ? "Yours" : esc(a.leader.name)}${a.leader.contested ? ", contested" : ""}` : "Nobody leads it"}</small></div>${gdLv(a.you.level, a.you.level.n ? "you" : "")}</div>`).join("")}</div></section>`;
 
-  const states = `<select class="gd-state" aria-label="State">${x.states.map((s) => `<option value="${s.code}"${s.code === x.state.code ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`;
+  const states = stMenu('class="gd-state" aria-label="State"', x.states.map((s) => [s.code, s.name]), x.state.code);
   const topbar = `<div class="gd-top"><div><h1>${esc(x.today)}</h1><small>${esc(x.period.name)}: ${esc(x.period.note)}</small></div><div class="gd-sp"></div>${x.state.yours ? "" : `<button class="st-btn small glass" data-act="gdhome">Back to your state</button>`}<label class="gd-pick"><span class="st-label">Looking at</span>${states}</label></div>`;
   return `<div class="pad sl gd">${topbar}<div class="gd-body"><div class="gd-left">${art ? map : `<div class="gd-empty">No map is drawn for ${esc(x.state.name)} yet.</div>`}</div><aside class="gd-side">${head}${picked}${list}</aside></div></div>`;
 };

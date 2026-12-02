@@ -773,6 +773,127 @@ mod nav_table {
     }
 }
 
+/// One row of tabs per page (`app/ui/screens/hosts.js`; sanity check seed
+/// 402, lane N3). A host draws several pages under one sidebar line as tabs.
+/// The pages were wrapped whole, so each kept its own row of tabs under the
+/// host's: two rows, "Profile" over "Profile" on Your career. A page a host
+/// draws marks its own row with `pageTabs` (core.js) and the host lifts it
+/// into its bar as the second row. This reads every page a host draws and
+/// fails on a tab row its screen draws in place.
+#[cfg(test)]
+mod one_tab_row {
+    /// The keys of every page a host draws: each `hostTabs("key", [...])`
+    /// and the `go: "..."` of its parts.
+    fn hosted(hosts: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        for call in hosts.split("hostTabs(\"").skip(1) {
+            let Some(end) = call.find("]);") else { continue };
+            let call = &call[..end];
+            out.push(call.split('"').next().unwrap_or_default().to_string());
+            for part in call.split("go: \"").skip(1) {
+                out.push(part.split('"').next().unwrap_or_default().to_string());
+            }
+        }
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    /// The text of each `screens.key = ...` a script writes at its top
+    /// level: to the line `};` for a function body, else its one line.
+    fn bodies<'a>(text: &'a str, key: &str) -> Vec<&'a str> {
+        let head = format!("screens.{key} = ");
+        let mut out = Vec::new();
+        let mut from = 0;
+        while let Some(at) = text[from..].find(&head) {
+            let i = from + at;
+            from = i + head.len();
+            if i > 0 && text.as_bytes()[i - 1] != b'\n' {
+                continue;
+            }
+            let line_end = text[i..].find('\n').map_or(text.len(), |n| i + n);
+            let end = if text[i..line_end].trim_end().ends_with('{') {
+                text[i..].find("\n};").map_or(text.len(), |n| i + n)
+            } else {
+                line_end
+            };
+            out.push(&text[i..end]);
+        }
+        out
+    }
+
+    /// Whether the text at `at` sits inside a `pageTabs(...)` call.
+    fn marked(body: &str, at: usize) -> bool {
+        let Some(open) = body[..at].rfind("pageTabs(") else { return false };
+        let mut depth = 0i32;
+        for c in body[open + "pageTabs".len()..at].chars() {
+            match c {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ => {}
+            }
+        }
+        depth > 0
+    }
+
+    #[test]
+    fn a_page_a_host_draws_hands_its_tab_row_up() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let index = std::fs::read_to_string(ui.join("index.html")).unwrap();
+        let scripts: Vec<&str> = index.split("<script src=\"").skip(1).filter_map(|s| s.split('"').next()).collect();
+        let pages = hosted(&std::fs::read_to_string(ui.join("screens/hosts.js")).unwrap());
+        assert!(pages.len() > 15, "hosts.js draws {} pages", pages.len());
+        let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'.';
+        let mut bad = Vec::new();
+        let mut seen = 0;
+        for src in &scripts {
+            let text = std::fs::read_to_string(ui.join(src)).unwrap_or_else(|e| panic!("{src}: {e}"));
+            for key in &pages {
+                for body in bodies(&text, key) {
+                    seen += 1;
+                    let b = body.as_bytes();
+                    for needle in ["tabs(", "tabRow(", "role=\"tablist\"", "class=\"tabsline"] {
+                        let mut from = 0;
+                        while let Some(at) = body[from..].find(needle) {
+                            let i = from + at;
+                            from = i + needle.len();
+                            let call = needle.ends_with('(');
+                            if call && i > 0 && word(b[i - 1]) {
+                                continue;
+                            }
+                            if !marked(body, i) {
+                                bad.push(format!("{src}, screens.{key}: a tab row drawn in place ({needle}...); mark it with pageTabs(...) so its host lifts it into its bar"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(seen >= pages.len(), "found {seen} page functions for {} hosted pages", pages.len());
+        assert!(bad.is_empty(), "a page a host draws shows a second row of tabs:\n{}", bad.join("\n"));
+    }
+
+    /// A host takes each page as it stands when hosts.js runs. A script
+    /// loaded after it that wraps one of those pages wraps the host instead,
+    /// and draws its own views outside it: History's Conference champions,
+    /// State champions and awards by award lost the host's row, so Team
+    /// history couldn't be reached from them, and the Team history tab
+    /// opened History again while one of them was picked (data.js).
+    #[test]
+    fn hosts_load_after_every_screen() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let index = std::fs::read_to_string(ui.join("index.html")).unwrap();
+        let scripts: Vec<&str> = index.split("<script src=\"").skip(1).filter_map(|s| s.split('"').next()).collect();
+        let at = scripts.iter().position(|s| *s == "screens/hosts.js").expect("index.html loads screens/hosts.js");
+        let after = &scripts[at + 1..];
+        assert!(
+            after.is_empty(),
+            "screens/hosts.js must load last in index.html, after every screen it wraps; load these before it: {}",
+            after.join(", ")
+        );
+    }
+}
+
 /// Opening a world or a save closes the one you had open before it reads
 /// the file, so two 30-year worlds (about 6 GB each) are never in memory at
 /// once (Cain's seed 181 saves that "won't load" on an 8 GB Mac,

@@ -1453,7 +1453,7 @@ pub fn years_at(w: &World, t: TeamKey) -> u32 {
     // first season is the one he coaches).
     if let Some(c) = w.career.as_ref() {
         let co = &w.coaches[c.coach];
-        let start = if c.started.month() <= 2 { c.started.year() - 1 } else { c.started.year() };
+        let start = w.season_of(c.started);
         if let Some(j) = co.job
             && super::team_of_employer(j.employer) == Some(t)
             && j.since < start

@@ -84,9 +84,6 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .gd-form.stack > .seg button { flex: 1 1 auto; white-space: nowrap; }
 .gd-form.small { grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; }
 .gd-form.small > label { font-size: 12px; color: var(--fg2); }
-.gd-select, .gd-form select { background: var(--fill-1); color: var(--fg); border: 1px solid var(--warm-hair); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13px; max-width: 100%; }
-.gd-select option, .gd-form select option { background: var(--raised); }
-.gd-select.small { padding: 5px 8px; font-size: 12.5px; }
 .gd-checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .gd-check { font-size: 13px; color: var(--fg2); display: inline-flex; gap: 6px; align-items: center; }
 .gd-check input { accent-color: var(--accent); }
