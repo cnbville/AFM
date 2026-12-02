@@ -14,6 +14,7 @@ pub mod data;
 pub mod date;
 pub mod events;
 pub mod rules;
+pub mod text;
 pub mod weather;
 pub mod zone;
 
@@ -21,6 +22,10 @@ pub use anchors::{CfbPostseason, YearDates};
 pub use date::{Date, Moment, Weekday};
 pub use events::{Calendar, Event, Kind, Level, Link, Loudness, Pending, Ref};
 pub use rules::{Change, ChangeState, RuleBook};
+pub use text::{
+    clock, date_text, date_words, date_words_year, day_text, iso, month_name, month_short, month_text, month_words,
+    short_text, short_text_from, short_text_year, when_words,
+};
 pub use zone::Zone;
 
 /// The NCAA's FBS recruiting periods (topic 5): what college coaches may do

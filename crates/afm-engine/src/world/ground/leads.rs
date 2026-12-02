@@ -991,7 +991,7 @@ pub fn who_else(w: &World, kid: u32) -> Vec<(usize, String)> {
         for h in &n.order {
             let p = h.prog as usize;
             if Some(p) != you && h.day <= n.you.day && !v.iter().any(|x| x.0 == p) {
-                v.push((p, format!("heard {} on {}", n.what.words(), news::weekday_name(h.day))));
+                v.push((p, format!("heard {} on {}", n.what.words(), h.day.weekday().name())));
             }
         }
     }

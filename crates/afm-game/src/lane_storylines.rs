@@ -17,6 +17,7 @@
 //! them out. Story text is linked once per page (`link_tree`).
 
 use afm_engine::calendar::events::add_ref;
+use afm_engine::calendar::short_text;
 use afm_engine::calendar::{Date, Level, Link, Weekday};
 use afm_engine::world::World;
 use afm_engine::world::coach::{Employer, Role};
@@ -108,19 +109,13 @@ fn seat_kind(w: &World) -> &'static str {
     }
 }
 
-/// "Jan 9": a beat's day on a chart or a table.
-fn short_day(d: Date) -> String {
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    format!("{} {}", M[d.month() as usize - 1], d.day())
-}
-
 /// How long ago, for a quote's byline.
 fn ago(w: &World, d: Date) -> String {
     match d.days_to(w.today) {
         i32::MIN..=0 => "today".into(),
         1 => "yesterday".into(),
         n @ 2..=6 => format!("{n} days ago"),
-        _ => short_day(d),
+        _ => short_text(d),
     }
 }
 
@@ -364,7 +359,7 @@ fn card(w: &World, s: &Story) -> Value {
         "next": next,
         "due": due.map(date_text),
         "beats": beats,
-        "since": short_day(s.public_on.unwrap_or(s.opened)),
+        "since": short_text(s.public_on.unwrap_or(s.opened)),
         "following": view::following(w, s.id),
         "tag": tag(w, s),
         "mine": s.you.is_some(),
@@ -445,7 +440,7 @@ fn week(w: &World) -> Value {
         "year": w.year,
         "others": others,
         "where": where_,
-        "up": up.into_iter().map(|(d, t)| json!({ "d": short_day(d), "date": date_text(d), "text": t })).collect::<Vec<_>>(),
+        "up": up.into_iter().map(|(d, t)| json!({ "d": short_text(d), "date": date_text(d), "text": t })).collect::<Vec<_>>(),
     });
     link_tree(w, &mut v);
     v
@@ -585,7 +580,7 @@ fn story_page(w: &mut World, id: u32) -> Reply {
         .rev()
         .map(|b| {
             let d =
-                if years { format!("{} '{:02}", short_day(b.date), b.date.year() % 100) } else { short_day(b.date) };
+                if years { format!("{} '{:02}", short_text(b.date), b.date.year() % 100) } else { short_text(b.date) };
             json!({ "d": d, "src": view::source(&s, b), "text": b.text, "h": b.heat.max(0), "ours": ours(b) })
         })
         .collect();
@@ -646,7 +641,7 @@ fn story_page(w: &mut World, id: u32) -> Reply {
             "{} beat{} since {}",
             shown.len(),
             if shown.len() == 1 { "" } else { "s" },
-            if years { format!("{}, {}", short_day(start), start.year()) } else { short_day(start) }
+            if years { format!("{}, {}", short_text(start), start.year()) } else { short_text(start) }
         ),
         "chart": {
             "days": pts.last().map_or(1, |p| p.0.max(1)) + if s.phase.open() { 7 } else { 0 },
@@ -682,7 +677,7 @@ fn ticks(start: Date, days: i32) -> Vec<Value> {
     let end = start.add(span);
     // Across a new year the ends carry their years and January its own.
     let years = start.year() != end.year();
-    let label = |d: Date| if years { format!("{} '{:02}", short_day(d), d.year() % 100) } else { short_day(d) };
+    let label = |d: Date| if years { format!("{} '{:02}", short_text(d), d.year() % 100) } else { short_text(d) };
     let mut v = vec![json!([0, label(start)])];
     let step = match span {
         ..=150 => 1,
@@ -706,7 +701,7 @@ fn ticks(start: Date, days: i32) -> Vec<Value> {
             let t = if years && m.month() == 1 {
                 m.year().to_string()
             } else {
-                short_day(m).split(' ').next().unwrap_or("").to_string()
+                short_text(m).split(' ').next().unwrap_or("").to_string()
             };
             v.push(json!([d, t]));
         }
@@ -907,7 +902,7 @@ fn chapter_json(w: &World, k: usize, c: &credit::Chapter, slots: &[(Date, String
     } else {
         1
     };
-    let dates = if from == to { short_day(from) } else { format!("{} – {}", short_day(from), short_day(to)) };
+    let dates = if from == to { short_text(from) } else { format!("{} – {}", short_text(from), short_text(to)) };
     json!({
         "k": k + 1,
         "story": c.story,
@@ -921,7 +916,7 @@ fn chapter_json(w: &World, k: usize, c: &credit::Chapter, slots: &[(Date, String
         "outcome": c.outcome,
         "tone": tone,
         "text": if c.text.is_empty() { c.line.clone() } else { c.text.clone() },
-        "beats": c.beats.iter().map(|b| json!({ "d": short_day(b.0), "text": b.1 })).collect::<Vec<_>>(),
+        "beats": c.beats.iter().map(|b| json!({ "d": short_text(b.0), "text": b.1 })).collect::<Vec<_>>(),
         "cast": c.cast.join(", "),
         "left": c.left.iter().map(|l| json!({ "k": l.0, "t": l.1 })).collect::<Vec<_>>(),
         "paid": c.paid.iter().map(|p| json!({ "k": p.0, "v": p.1, "tone": p.2 })).collect::<Vec<_>>(),
@@ -1086,7 +1081,7 @@ fn career(w: &World) -> Value {
         .take(12)
         .map(|m| {
             let from = all.iter().position(|ch| ch.left.iter().any(|l| l.0 == "memento" && l.1 == m.text));
-            json!({ "icon": icon(m.kind), "label": m.kind.word(), "text": m.text, "date": short_day(m.date), "year": m.date.year(), "chapter": from.map(|k| k + 1), "team": m.team.map(|t| brief(w, t)) })
+            json!({ "icon": icon(m.kind), "label": m.kind.word(), "text": m.text, "date": short_text(m.date), "year": m.date.year(), "chapter": from.map(|k| k + 1), "team": m.team.map(|t| brief(w, t)) })
         })
         .collect();
     let mut names: Vec<Value> = nick::all_of(&w.stories, NWho::Coach(c.coach as u32))

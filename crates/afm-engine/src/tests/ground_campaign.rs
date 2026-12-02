@@ -4,6 +4,7 @@
 //! with its report, the class settling at signing day, and your first
 //! offseason's guide.
 
+use crate::calendar::date_text;
 use crate::calendar::{Date, Weekday};
 use crate::world::folk::Team;
 use crate::world::folk::boss::{self, GoalKind};
@@ -176,7 +177,7 @@ fn a_spring_runs_from_the_ads_talk_to_the_verdict() {
     // The verdict.
     let v = campaign::verdict_day(&w, prog, year);
     assert_eq!(v.weekday(), Weekday::Mon);
-    assert!(v.month() >= 8, "{}", v.pretty());
+    assert!(v.month() >= 8, "{}", date_text(v));
     let trust_before = boss::trust(&w, team);
     run(&mut w, monday.add(3), v);
     let c = &w.ground.campaign;

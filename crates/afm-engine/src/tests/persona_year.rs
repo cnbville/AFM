@@ -31,6 +31,16 @@ fn player() -> (World, usize) {
     (w, i)
 }
 
+/// The phrase, then a day the way the game writes it, day first: "on 2
+/// March" (`calendar::text`).
+fn dated(text: &str, phrase: &str, month: &str) -> bool {
+    text.split(phrase).skip(1).any(|r| {
+        let mut w = r.split(' ');
+        w.next().is_some_and(|d| d.parse::<u32>().is_ok_and(|d| (1..=31).contains(&d)))
+            && w.next().is_some_and(|m| m.trim_end_matches([',', '.', ';']) == month)
+    })
+}
+
 /// January 1 of the football year the world is in, its season over.
 fn new_years_day(w: &mut World) {
     w.today = Date::ymd(w.dates.season + 1, 1, 1);
@@ -46,14 +56,14 @@ fn january_first_is_the_offseason_with_winter_workouts_and_spring_ahead() {
     assert!(words.contains(&format!("The {s} season is over for the team")), "{words}");
     assert!(words.contains("winter workouts start"), "{words}");
     // The next day on the field is always named: spring practice.
-    assert!(words.contains("spring practice opens on March"), "{words}");
+    assert!(dated(&words, "spring practice opens on ", "March"), "{words}");
     assert!(!words.contains("next game"), "{words}");
     // His own place: last season, dated, then when the next one is set.
     let mine = standing::words(&w, Them::Player(id)).join(". ");
     assert!(mine.contains(&format!("In the {s} season you started")), "{mine}");
     assert!(mine.contains(&format!("Nobody's place for the {} season is set yet", s + 1)), "{mine}");
-    assert!(mine.contains("Spring practice, from March"), "{mine}");
-    assert!(mine.contains("fall camp, from August"), "{mine}");
+    assert!(dated(&mine, "Spring practice, from ", "March"), "{mine}");
+    assert!(dated(&mine, "fall camp, from ", "August"), "{mine}");
     assert!(!mine.contains("this season") && !mine.contains("right now"), "{mine}");
 }
 

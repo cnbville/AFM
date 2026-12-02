@@ -5,6 +5,7 @@
 //! earned a scholarship.
 
 use crate::calendar::Date;
+use crate::calendar::date_text;
 use crate::player::PlayingTime;
 use crate::world::data::Division;
 use crate::world::{Stage, World, key_normal, key_uniform, ncaa, recruiting as rec};
@@ -195,8 +196,8 @@ pub fn tryout_rule(w: &World) -> Result<usize, String> {
     if w.today < from || w.today > to {
         return Err(format!(
             "Open tryouts run from summer enrollment ({}) to the first weeks of fall classes ({}).",
-            from.pretty(),
-            to.pretty()
+            date_text(from),
+            date_text(to)
         ));
     }
     if w.late_signing.is_some() {
@@ -294,7 +295,7 @@ pub fn keep(w: &mut World, id: u32) -> Result<String, String> {
     }
     let (_, to) = window(w);
     if w.today > to {
-        return Err(format!("The tryout's students had to be kept by {}.", to.pretty()));
+        return Err(format!("The tryout's students had to be kept by {}.", date_text(to)));
     }
     let (n, cap, whole) = squad_room(w, j);
     if n >= cap {

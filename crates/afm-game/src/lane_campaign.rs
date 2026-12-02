@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 
 use crate::views::date_text;
 use crate::{Game, Reply};
+use afm_engine::calendar::iso;
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     Some(match cmd {
@@ -233,13 +234,13 @@ fn report(w: &World, year: Option<i32>) -> Reply {
     let years: Vec<Value> = c.reports.iter().rev().map(|r| json!({ "year": r.year, "title": r.title })).collect();
     let Some(r) = r else {
         let v = campaign::verdict_day(w, campaign::seat(w).unwrap_or(0), w.today.year());
-        return Ok(json!({ "ready": false, "verdict": date_text(v), "years": years }));
+        return Ok(json!({ "ready": false, "verdict": iso(v), "years": years }));
     };
     let mut v = serde_json::to_value(r).map_err(|e| e.to_string())?;
     v["ready"] = json!(true);
-    v["date"] = json!(date_text(r.date));
+    v["date"] = json!(iso(r.date));
     v["years"] = json!(years);
-    v["from"] = json!(date_text(campaign::Spring::of(r.year).meeting));
+    v["from"] = json!(iso(campaign::Spring::of(r.year).meeting));
     if let Some(gs) = v["goals"].as_array_mut() {
         for (g, line) in gs.iter_mut().zip(r.goals.iter()) {
             g["verdict"] = json!(line.verdict.words());
@@ -308,6 +309,7 @@ fn split_colon(s: &str) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use afm_engine::calendar::date_text;
     use serde_json::json;
 
     use crate::Game;
@@ -333,12 +335,12 @@ mod tests {
         }
         let year = w.today.year();
         let s = afm_engine::world::ground::campaign::Spring::of(year);
-        println!("start {}, door {}, meeting {}", w.today.pretty(), s.door.pretty(), s.meeting.pretty());
+        println!("start {}, door {}, meeting {}", date_text(w.today), date_text(s.door), date_text(s.meeting));
         // Through the meeting's day, then to the next Monday's meeting.
         while w.today <= s.meeting || w.today.weekday() != afm_engine::calendar::Weekday::Mon {
             w.advance_day();
         }
-        println!("guide door {:?}", w.ground.campaign.guide.door.map(|d| d.pretty()));
+        println!("guide door {:?}", w.ground.campaign.guide.door.map(date_text));
         let v = g.call("ground_campaign", &json!({})).unwrap();
         println!("{}", serde_json::to_string_pretty(&v).unwrap());
         assert_eq!(v["year"], json!(year));

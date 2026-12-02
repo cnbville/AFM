@@ -889,7 +889,7 @@ fn word(w: &mut World, prog: usize, d: Date) {
                 Some(("You did right by our son, like you said.".into(), true, false)),
             ),
             (false, "pulled") => {
-                let words = format!("You pulled his offer in {}.", MONTH[d.parts().1 as usize - 1]);
+                let words = format!("You pulled his offer in {}.", crate::calendar::month_name(d.month()));
                 pay_to(w, prog, to, fam, PROMISE_BROKEN, d, None, Some((words, false, true)));
             }
             (false, _) => {
@@ -909,7 +909,7 @@ fn word(w: &mut World, prog: usize, d: Date) {
                 Some((format!("You did right by {last}, like you said."), true, false)),
             ),
             (false, "pulled") => {
-                let words = format!("You pulled {last}'s offer in {}.", MONTH[d.parts().1 as usize - 1]);
+                let words = format!("You pulled {last}'s offer in {}.", crate::calendar::month_name(d.month()));
                 pay_to(w, prog, to, who, PROMISE_BROKEN, d, None, Some((words, false, true)));
             }
             (false, "play") => {
@@ -932,21 +932,6 @@ fn word(w: &mut World, prog: usize, d: Date) {
         }
     }
 }
-
-const MONTH: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
 
 /// How his kids fared with you (GR23), on their dates: who started last
 /// season (February 1), who was drafted and who graduated (May 20).
@@ -1109,7 +1094,7 @@ fn month(w: &mut World, prog: usize, d: Date) {
 /// A visit this month holds it."
 fn slipping(w: &World, who: Who, m: &Memory, riv: Option<&Vec<(usize, u16)>>, lv: Level) -> String {
     let place = people::school(w, who).map_or_else(|| people::name(w, who), |h| w.high_schools[h].town.clone());
-    let mut why = vec![format!("no visit since {}", MONTH[m.last.parts().1 as usize - 1])];
+    let mut why = vec![format!("no visit since {}", crate::calendar::month_name(m.last.month()))];
     let mine = m.month_contacts(w.today) as u16;
     if let Some(&(p, n)) = riv.and_then(|v| v.iter().filter(|x| x.1 > mine).max_by_key(|x| x.1)) {
         why.push(format!("{} was there {}", w.program_name(p), times(n)));
@@ -1385,7 +1370,7 @@ pub fn why(w: &World, prog: usize, who: Who) -> String {
             parts.push(format!("he remembers \"{}\"", g.words));
         }
         if m.contacts > 0 && m.last.days_to(d) > FADE_AFTER {
-            parts.push(format!("no visit since {}", MONTH[m.last.parts().1 as usize - 1]));
+            parts.push(format!("no visit since {}", crate::calendar::month_name(m.last.month())));
         }
     }
     let from_day_one = w.ground.get(who, holder).is_none_or(|m| m.roots.program || m.roots.tie);

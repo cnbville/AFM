@@ -239,7 +239,6 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
     // The week's chart: the six days before the game, logged where they
     // have passed, then the projection.
     let mut chart: Vec<Value> = Vec::new();
-    let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     let avg_now = if n > 0 { sum_now / n as f64 } else { 0.0 };
     let game = next.filter(|_| week).map(|nx| nx.date);
     for d in game.into_iter().flat_map(|g| (1..=6).rev().map(move |back| g.add(-back))) {
@@ -258,7 +257,7 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
             None => None,
         };
         if let Some((v, proj)) = v {
-            chart.push(json!({ "d": names[weekday_index(d)], "v": super::pct(v), "proj": proj }));
+            chart.push(json!({ "d": afm_engine::calendar::Weekday::ALL[weekday_index(d)].short(), "v": super::pct(v), "proj": proj }));
         }
     }
     let busts_words = |b: f64| {

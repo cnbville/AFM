@@ -7,6 +7,7 @@
 //! board and grades, your scouts' files and the public desks: their big
 //! boards and mocks.
 
+use afm_engine::calendar::short_text;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::calendar::YearDates;
@@ -20,7 +21,7 @@ use serde_json::{Value, json};
 
 use super::fields::{self, Ctx, Draft, Seat, Sure, Val};
 use super::query::{Query, thousands};
-use super::{page_of, short, sort_matches, staff};
+use super::{page_of, sort_matches, staff};
 use crate::Reply;
 use crate::views::{self, TeamRef};
 
@@ -341,10 +342,10 @@ pub fn find(w: &World, t: usize, args: &Value) -> Reply {
         "class": f.class,
         "classes": [dy, dy + 1],
         "this_draft": this,
-        "draft_date": short(draft.date),
-        "combine": [short(ctx.dd.combine_start), short(ctx.dd.combine_end)],
+        "draft_date": short_text(draft.date),
+        "combine": [short_text(ctx.dd.combine_start), short_text(ctx.dd.combine_end)],
         "combine_done": w.today > ctx.dd.combine_end && this,
-        "senior_bowl": short(senior_bowl_day),
+        "senior_bowl": short_text(senior_bowl_day),
         "senior_bowl_done": w.today > senior_bowl_day && this,
         "level": spec.level,
         "confs": confs,

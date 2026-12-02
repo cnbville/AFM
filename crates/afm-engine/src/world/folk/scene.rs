@@ -6,6 +6,7 @@
 //! Continue on the morning of a meeting that waits for you.
 
 use super::{Team, voice};
+use crate::calendar::date_text;
 use crate::calendar::{Date, Loudness};
 use crate::world::World;
 
@@ -378,7 +379,7 @@ pub struct Scene {
     pub kind: Kind,
     pub date: Date,
     pub title: String,
-    /// Where and when ("Ross-Ade Pavilion, the team room, 7:30 p.m.").
+    /// Where and when ("Ross-Ade Pavilion, the team room, 7:30 PM").
     pub place: String,
     pub who: Vec<Who>,
     pub lines: Vec<Said>,
@@ -719,7 +720,7 @@ fn land(w: &mut World, id: u32, code: u32, heard: Option<Heard>) -> Result<Scene
         return Err("That meeting is over.".into());
     }
     if s.date > w.today && !s.opened {
-        return Err(format!("That meeting is set for {}.", s.date.pretty()));
+        return Err(format!("That meeting is set for {}.", date_text(s.date)));
     }
     if !s.opened {
         s.opened = true;
@@ -1111,12 +1112,20 @@ pub fn your_name(w: &World) -> String {
     w.career.as_ref().map_or("You".to_string(), |c| c.you.name.clone())
 }
 
-/// The hour a place line names ("the team room, 7:30 p.m.", "11 a.m."), in
+/// The hour a place line names ("the team room, 7:30 PM", "11 AM", as
+/// `calendar::clock` writes it; a line bank's "7:30 p.m." too), in
 /// minutes after midnight.
 pub fn hour_in(place: &str) -> Option<u16> {
-    let low = place.to_lowercase();
+    let low = place.to_lowercase().replace("a.m.", "am").replace("p.m.", "pm");
     let word = |x: &str| low.split(|c: char| !c.is_ascii_alphanumeric()).any(|t| t == x);
-    let (k, pm) = match (low.rfind(" a.m."), low.rfind(" p.m.")) {
+    // The last " am" or " pm" that ends a word.
+    let last = |pat: &str| {
+        low.match_indices(pat)
+            .map(|(k, _)| k)
+            .filter(|&k| low[k + pat.len()..].chars().next().is_none_or(|c| !c.is_ascii_alphanumeric()))
+            .last()
+    };
+    let (k, pm) = match (last(" am"), last(" pm")) {
         (Some(a), Some(p)) => (a.max(p), p > a),
         (Some(a), None) => (a, false),
         (None, Some(p)) => (p, true),
@@ -1176,9 +1185,12 @@ fn default_hour(w: &World, s: &Scene) -> Option<u16> {
 mod hour_tests {
     #[test]
     fn hours_in_place_lines() {
-        assert_eq!(super::hour_in("Ross-Ade Pavilion, the team room, 7:30 p.m."), Some(19 * 60 + 30));
-        assert_eq!(super::hour_in("The media room, 11 a.m."), Some(11 * 60));
-        assert_eq!(super::hour_in("The athletic director's office, 3 p.m."), Some(15 * 60));
+        assert_eq!(super::hour_in("Ross-Ade Pavilion, the team room, 7:30 PM"), Some(19 * 60 + 30));
+        assert_eq!(super::hour_in("The media room, 11 AM"), Some(11 * 60));
+        assert_eq!(super::hour_in("The athletic director's office, 3 PM"), Some(15 * 60));
+        assert_eq!(super::hour_in("Your practice fields, 8 AM: stations"), Some(8 * 60));
+        assert_eq!(super::hour_in("The team room, 7:30 p.m."), Some(19 * 60 + 30));
+        assert_eq!(super::hour_in("The principal's office, 12 AM"), Some(0));
         assert_eq!(super::hour_in("The media room"), None);
         assert_eq!(super::hour_in("The facility's auditorium, noon"), Some(12 * 60));
         assert_eq!(super::hour_in("The weight room, in the afternoon"), None);

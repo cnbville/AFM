@@ -26,6 +26,7 @@ use super::cast::{self, Cast, CastRef, Want};
 use super::scene::{self, Kind, Scene, Who};
 use super::talks::{PromiseKind, PromiseTo};
 use super::{Team, player_link};
+use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Loudness};
 use crate::player::PlayingTime;
 use crate::world::{Stage, World};
@@ -110,7 +111,7 @@ fn settle(w: &mut World, k: usize, kept: bool, why: &str) {
         if kept { "You kept" } else { "You broke" },
         p.kind.words(),
         p.who,
-        p.made.pretty()
+        date_text(p.made)
     );
     super::note(w, "talk", "Your promises".into(), text.clone(), None);
     super::post_mine(w, w.today, Loudness::Small, false, "people: promise", &text);

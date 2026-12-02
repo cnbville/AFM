@@ -10,6 +10,7 @@
 //! counts, never a true rating. The rules are the real ones; the sizes are
 //! Claude's, proposed, not confirmed (listed in `docs/game.md`, lane 8).
 
+use crate::calendar::date_text;
 use std::collections::HashMap;
 
 use super::Kind;
@@ -151,7 +152,7 @@ pub(crate) fn open_review(w: &mut World) {
         Some(Review { year, due, calls: (0..n).map(|k| (k as u8, Call::Undecided)).collect(), hires: Vec::new() });
     let text = format!(
         "The May review: your {n} scouts' contracts end on {}. Renew, raise, promote or let go, with each man's look-backs in front of you.",
-        due.pretty()
+        date_text(due)
     );
     // The review closes on its day (`day`, `close_review`): a scout with
     // no call is kept as he is.
@@ -234,7 +235,7 @@ pub fn sign(w: &mut World, k: usize, place: Option<u8>) -> Result<String, String
     s.pay = s.market_pay(year).max(s.pay);
     let name = s.name.clone();
     w.scouting.own.review.as_mut().unwrap().hires.push((slot, s));
-    Ok(format!("{name} signs with you from June 1."))
+    Ok(format!("{name} signs with you from 1 June."))
 }
 
 fn scout_sizes(w: &World, t: usize) -> (usize, usize) {
@@ -787,7 +788,7 @@ pub fn go(w: &mut World, id: u32, kind: TripKind, send: Option<u32>) -> Result<S
         take_trips(w, d);
     }
     let who = if send.is_some() { "Sent" } else { "You go" };
-    Ok(format!("{who}: {} for {name}, {}.", kind.words().to_lowercase(), d.pretty()))
+    Ok(format!("{who}: {} for {name}, {}.", kind.words().to_lowercase(), date_text(d)))
 }
 
 // --- Bug 82: watching a player's film yourself -------------------------------------------
@@ -2384,7 +2385,7 @@ pub fn request_advisory(w: &mut World, id: u32, on: bool) -> Result<String, Stri
     }
     let year = w.year;
     if w.today > Date::ymd(year, 12, 10) && w.today.parts().1 == 12 {
-        return Err("The committee's requests closed on December 10.".into());
+        return Err("The committee's requests closed on 10 December.".into());
     }
     let name = p.name.clone();
     let exception = p.cal.draft_read.is_some_and(|r| r.round <= 1);

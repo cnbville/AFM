@@ -11,7 +11,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::book::{Book, Filters, json_sql, q};
-use crate::pages::{day_text, fmt, num};
+use crate::pages::{fmt, num};
 
 /// The bits of a season's `events` (`player::DevelopmentEvent`, in order).
 pub const EVENTS: [&str; 20] = [
@@ -42,26 +42,10 @@ pub fn event_words(bits: i64) -> Vec<&'static str> {
     EVENTS.iter().enumerate().filter(|(i, _)| bits & (1 << i) != 0).map(|(_, w)| *w).collect()
 }
 
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
 /// (year, month, day) of a book day number.
 fn ymd(days: i64) -> (i64, i64, i64) {
-    let t = day_text(days);
-    let p: Vec<i64> = t.split('-').filter_map(|x| x.parse().ok()).collect();
-    (p.first().copied().unwrap_or(0), p.get(1).copied().unwrap_or(1), p.get(2).copied().unwrap_or(1))
+    let (y, m, d) = afm_engine::calendar::Date(days as i32).parts();
+    (i64::from(y), i64::from(m), i64::from(d))
 }
 
 /// The football year a season row played: his birth year plus the row's
@@ -97,7 +81,7 @@ fn plain_words(b: &Book, row: &Map<String, Value>) -> Vec<Value> {
     let (day, _) = today(b);
     if let Some(bd) = born {
         let (y, m, d) = ymd(bd);
-        let mut t = format!("Born {d} {} {y}", MONTHS[(m - 1).clamp(0, 11) as usize]);
+        let mut t = format!("Born {}", afm_engine::calendar::date_words_year(afm_engine::calendar::Date(bd as i32)));
         if let Some(now) = day {
             let (ny, nm, nd) = ymd(now);
             let mut months = (ny - y) * 12 + nm - m - i64::from(nd < d);

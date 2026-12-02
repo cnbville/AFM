@@ -12,6 +12,7 @@ use super::college::{self, PollKind};
 use super::data::Division;
 use super::{CalendarLog, World, hs_year, nfl_year, recruiting, staff};
 use crate::calendar::data::MEDIA_DAYS;
+use crate::calendar::date_text;
 use crate::calendar::rules::TransferRule;
 use crate::calendar::zone;
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment, Weekday, YearDates};
@@ -954,9 +955,9 @@ fn year_start(w: &mut World) {
     super::franchise::year_start(w);
     let y = w.dates.clone();
     // The year's fixed dates on the calendar (T1.3).
-    let sb = format!("Super Bowl ({}).", y.super_bowl.pretty());
-    let draft = format!("The NFL draft opens {}.", y.draft[0].date.pretty());
-    let signing = format!("National signing day, {}.", y.signing_day.pretty());
+    let sb = format!("Super Bowl ({}).", date_text(y.super_bowl));
+    let draft = format!("The NFL draft opens {}.", date_text(y.draft[0].date));
+    let signing = format!("National signing day, {}.", date_text(y.signing_day));
     for (date, level, kind, loud, text) in [
         (y.start, Level::Nfl, Kind::Date, Loudness::Small, "The football year begins.".to_string()),
         (y.draft[0].date, Level::Nfl, Kind::Date, Loudness::Huge, draft),
@@ -972,7 +973,7 @@ fn year_start(w: &mut World) {
     }
     w.calendar.post(e);
     if let Some(esp) = y.early_signing {
-        let text = format!("The early signing period opens {}.", esp.pretty());
+        let text = format!("The early signing period opens {}.", date_text(esp));
         w.calendar
             .post(Event::new(esp, Level::Recruiting, Kind::Window, Loudness::Big, text).rule("NCAA: early signing"));
     }
@@ -1447,7 +1448,7 @@ mod tests {
                 }
                 w.seat = Some(seat_in(&w, level, zone));
                 let d = w.today;
-                assert!(w.live_moments(d).is_empty(), "{} is not quiet: {:?}", d.pretty(), w.live_moments(d));
+                assert!(w.live_moments(d).is_empty(), "{} is not quiet: {:?}", date_text(d), w.live_moments(d));
                 let mut got = Vec::new();
                 loop {
                     continue_until_needed(&mut w);
@@ -1460,7 +1461,7 @@ mod tests {
                     }
                     got.push(now.minute / 60);
                 }
-                assert_eq!(got, [5, 8, 13, 16, 19, 22], "{level:?} in {} on {}", zone.name(), d.pretty());
+                assert_eq!(got, [5, 8, 13, 16, 19, 22], "{level:?} in {} on {}", zone.name(), date_text(d));
             }
         }
     }

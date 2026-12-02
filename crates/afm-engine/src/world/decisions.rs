@@ -295,7 +295,7 @@ fn stories(w: &World, v: &mut Vec<Decision>) {
         }
         let (next, due) = view::next(w, s);
         let if_not = match due {
-            Some(d) => format!("It plays on without your word; {next} comes {}.", d.pretty()),
+            Some(d) => format!("It plays on without your word; {next} comes {}.", crate::calendar::date_text(d)),
             None => format!("It plays on without your word until {next}."),
         };
         v.push(Decision {
@@ -332,7 +332,7 @@ fn nil_payday(w: &World, v: &mut Vec<Decision>) {
         kind: "NIL payday",
         what: format!(
             "NIL payday on {}: {n} of your players {} no deal",
-            day.pretty(),
+            crate::calendar::date_text(day),
             if n == 1 { "has" } else { "have" }
         ),
         since: day.add(-NIL_AHEAD),

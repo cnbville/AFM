@@ -26,10 +26,11 @@
 use super::people::{self, Who};
 use super::standing::{self, Level};
 use super::{key, unit};
+use crate::calendar::date_text;
 use std::collections::HashMap;
 
 use crate::body::{body_now, height_share, height_text};
-use crate::calendar::{Date, Weekday};
+use crate::calendar::Date;
 use crate::world::folk::tips::rank;
 use crate::world::scouting::readers;
 use crate::world::times::{At, Event as Run, Timed};
@@ -237,23 +238,10 @@ pub fn public_lag(what: What, year: i32, small: bool) -> i32 {
     base + if small { 3 } else { 0 }
 }
 
-/// A day name ("Monday").
-pub fn weekday_name(d: Date) -> &'static str {
-    match d.weekday() {
-        Weekday::Mon => "Monday",
-        Weekday::Tue => "Tuesday",
-        Weekday::Wed => "Wednesday",
-        Weekday::Thu => "Thursday",
-        Weekday::Fri => "Friday",
-        Weekday::Sat => "Saturday",
-        Weekday::Sun => "Sunday",
-    }
-}
-
 /// When, against the day it happened: the weekday within the week, a
 /// date beyond it.
 pub fn when(d: Date, from: Date) -> String {
-    if from.days_to(d) < 7 { weekday_name(d).to_string() } else { d.pretty() }
+    if from.days_to(d) < 7 { d.weekday().name().to_string() } else { date_text(d) }
 }
 
 /// Every program's standing with a person (the higher of its program's

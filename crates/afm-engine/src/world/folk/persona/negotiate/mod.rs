@@ -44,6 +44,7 @@ use super::ear::{Ends, Item, Turn};
 use super::room::{Channel, Present, Room, Seat};
 use super::talk::Parts;
 use super::terms::{Best, DealKind, Decision, Give, Offer, Valuing, Weighed};
+use crate::calendar::date_text;
 use crate::world::World;
 use crate::world::folk::cast::{self, CastRef, Role};
 use crate::world::folk::scene::{self, Kind, Scene, Who};
@@ -254,7 +255,7 @@ pub fn call_agent(w: &mut World, id: u32) -> Result<u32, String> {
     if let Some(cold) = w.front_office.nfl.talk(id).and_then(|x| x.cold_until)
         && w.today < cold
     {
-        return Err(format!("His agent won't take your call until {}.", cold.pretty()));
+        return Err(format!("His agent won't take your call until {}.", date_text(cold)));
     }
     let who = match agent_of(w, i) {
         Some(a) => format!("{} on {}", w.market.agents[a].name, w.people[i].name),

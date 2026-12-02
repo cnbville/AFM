@@ -6,6 +6,7 @@
 //! urgency), the same numbers his AI trades use, and an executed trade
 //! keeps the cap rules the AI's do (the seller keeps the bonus).
 
+use crate::calendar::date_text;
 use crate::calendar::{Date, Kind, Loudness};
 use crate::rng::clamp;
 use crate::world::World;
@@ -686,7 +687,7 @@ pub(crate) fn call_in(w: &mut World, d: Date, buyer: usize, _seller: usize, i: u
         "The {} call about {name}: they offer {}. Answer by {}.",
         w.nfl[buyer].name,
         words.join(" and "),
-        until.pretty()
+        date_text(until)
     );
     w.front_office.trades.calls.push(Call { date: d, until, buyer, player: id, picks, answered: false });
     // The call runs out at the end of its day (`day`).

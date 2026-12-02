@@ -172,10 +172,7 @@ fn a_college_career_plays_through_its_first_games() {
     {
         use afm_engine::calendar::{Date, YearDates, anchors::eligibility_day};
         let year: i32 = cal["today"].as_str().unwrap()[..4].parse().unwrap();
-        let iso = |d: Date| {
-            let (y, m, dd) = d.parts();
-            format!("{y:04}-{m:02}-{dd:02}")
-        };
+        let iso = |d: Date| d.to_string();
         let y = YearDates::new(year);
         let board = ok(&mut g, "calendar_board", json!({ "day": iso(eligibility_day(year)) }));
         let rows = board["day"]["rows"].as_array().unwrap();
