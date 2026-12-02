@@ -69,10 +69,10 @@
 .fo-form label:has(input[type="range"]) { grid-template-columns: 1fr auto; align-items: center; }
 .fo-form label:has(input[type="range"]) input { grid-column: 1; }
 .fo-form label:has(input[type="range"]) b { grid-column: 2; grid-row: 2; color: var(--fg); font-size: 13px; letter-spacing: 0; font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
-.fo-form input[type="number"], .fo-form select, .fo-builder select, .fo-cond select, .fo-cond input, .fo .panel > select {
+.fo-form input[type="number"], .fo-cond input {
   border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13.5px; text-transform: none; letter-spacing: 0; font-weight: 600;
 }
-.fo-form select option, .fo-builder select option, .fo-cond select option, .fo .panel > select option { background: var(--raised); }
+.fo .panel > st-menu { justify-self: start; }
 .fo-form input[type="range"] { accent-color: var(--accent); width: 100%; }
 .fo-check { display: flex !important; align-items: center; gap: 8px !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; color: var(--fg) !important; font-weight: 600 !important; cursor: pointer; }
 .fo-check input { accent-color: var(--accent); width: 16px; height: 16px; }
@@ -87,7 +87,7 @@
 .fo-line.theirs { justify-self: start; background: var(--fill-1); }
 
 /* The trade desk. */
-.fo-builder > h2 select { margin-left: 6px; }
+.fo-builder > h2 st-menu { margin-left: 6px; }
 .fo-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .fo-sides > div { display: grid; gap: 8px; min-width: 0; }
 .fo-tradelist { max-height: 340px; }

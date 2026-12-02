@@ -381,7 +381,7 @@ function tableTools(key, cols, st, rows, opts) {
   const filters = st.filters.map((f, i) => `<span class="tfilter">${esc(colName(cols.find((c) => c.k === f.k) || {}) || f.k)} ${esc(FILTER_OPS[f.op] || f.op)} <b>${esc(f.v)}</b><button data-act="tfdel" data-key="${esc(key)}" data-i="${i}" aria-label="Remove filter">×</button></span>`).join("");
   const views = (prefs.views && prefs.views[key]) || [];
   const compare = opts.movebar ? "" : opts.select && st.picked.length >= 2 ? `<button class="st-btn small primary" data-act="compare" data-key="${esc(key)}">Compare ${st.picked.length}</button>` : opts.select && st.picked.length ? `<span class="muted small">${st.picked.length} picked · up to five</span>` : "";
-  return `<div class="ttools">${chips}${filters}<button class="tbtn" data-act="tfilter" data-key="${esc(key)}">+ Filter</button><span class="tspace"></span>${compare}${views.length ? `<select class="tview" data-act="tview" data-key="${esc(key)}"><option value="">Saved views</option>${views.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select>` : ""}<button class="tbtn" data-act="tsave" data-key="${esc(key)}" title="Keep these columns, filters and sort as a view">Save view</button><button class="tbtn" data-act="tcols" data-key="${esc(key)}">Columns</button>${opts.csv !== false ? `<button class="tbtn" data-act="tcsv" data-key="${esc(key)}" title="Save the table as a CSV file">CSV</button>` : ""}</div>`;
+  return `<div class="ttools">${chips}${filters}<button class="tbtn" data-act="tfilter" data-key="${esc(key)}">+ Filter</button><span class="tspace"></span>${compare}${views.length ? stMenu(`class="small" data-act="tview" data-key="${esc(key)}" aria-label="Saved views"`, [["", "Saved views"], ...views.map((v, i) => [i, v.name])], "") : ""}<button class="tbtn" data-act="tsave" data-key="${esc(key)}" title="Keep these columns, filters and sort as a view">Save view</button><button class="tbtn" data-act="tcols" data-key="${esc(key)}">Columns</button>${opts.csv !== false ? `<button class="tbtn" data-act="tcsv" data-key="${esc(key)}" title="Save the table as a CSV file">CSV</button>` : ""}</div>`;
 }
 
 function menuAt(el, html, onClick) {
@@ -412,8 +412,7 @@ const FILTER_OPS = { ">=": "at least", "<=": "at most", "=": "is", has: "contain
 // The add-a-filter form both filter menus share: the field on its own line,
 // then how, the value and Add on one line, sized to fit with no scrolling.
 function filterForm(ids, fields, ops) {
-  const opt = ([v, t, tip]) => `<option value="${esc(v)}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(t)}</option>`;
-  return `<div class="st-label">Add a filter</div><div class="fbuild"><select id="${ids[0]}" aria-label="Field">${fields.map(opt).join("")}</select><div class="frow"><select id="${ids[1]}" aria-label="How">${ops.map((o) => opt([o, FILTER_OPS[o]])).join("")}</select><input id="${ids[2]}" placeholder="Value" aria-label="Value" autocomplete="off"><button class="fadd" data-x="add">Add</button></div></div>`;
+  return `<div class="st-label">Add a filter</div><div class="fbuild">${stMenu(`id="${ids[0]}" aria-label="Field"`, fields.map(([v, t, tip]) => [v, t, { tip }]))}<div class="frow">${stMenu(`id="${ids[1]}" aria-label="How"`, ops.map((o) => [o, FILTER_OPS[o]]))}<input id="${ids[2]}" placeholder="Value" aria-label="Value" autocomplete="off"><button class="fadd" data-x="add">Add</button></div></div>`;
 }
 
 async function tableAct(act, el) {
@@ -516,7 +515,7 @@ document.addEventListener("change", (ev) => {
 // Arrow keys move through a table's rows; Enter opens the row (S8).
 document.addEventListener("keydown", (ev) => {
   if (!["ArrowDown", "ArrowUp", "Enter"].includes(ev.key) || ev.metaKey || ev.altKey) return;
-  if (ev.target.closest && ev.target.closest("input, textarea, select, button")) return;
+  if (ev.target.closest && ev.target.closest("input, textarea, st-menu, button")) return;
   if (document.querySelector(".letter-room, .find-room, .overlay, .st-moment.fixed")) return;
   const rows = [...document.querySelectorAll(".view .tbl tbody tr:not(.grouprow):not(.spacer)")];
   if (!rows.length) return;
@@ -1284,7 +1283,7 @@ document.addEventListener("keydown", (ev) => {
   // filtered or redrawn shows "Pick a message" and keeps the keys to itself).
   const pane = !room && S.route.screen === "inbox" ? ibPane() : null;
   const beside = !!(pane && pane.classList.contains("on") && MAIL.cur);
-  if ((!room && !beside) || (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]"))) return;
+  if ((!room && !beside) || (ev.target.closest && ev.target.closest("input, textarea, st-menu, [contenteditable]"))) return;
   if (ev.key === "Escape" && room) { ev.preventDefault(); closeLetter(); }
   if (ev.key === "ArrowRight" || ev.key === "j" || (beside && ev.key === "ArrowDown")) { ev.preventDefault(); if (MAIL.at < MAIL.list.length - 1) showLetter(MAIL.list[MAIL.at + 1]); }
   if (ev.key === "ArrowLeft" || ev.key === "k" || (beside && ev.key === "ArrowUp")) { ev.preventDefault(); if (MAIL.at > 0) showLetter(MAIL.list[MAIL.at - 1]); }
@@ -1383,7 +1382,7 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Escape" || !document.querySelector(".reveal-room")) return;
-  if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
+  if (ev.target.closest && ev.target.closest("input, textarea, st-menu, [contenteditable]")) return;
   ev.preventDefault();
   const hats = document.querySelector(".reveal-room[data-hats]");
   if (hats && hats._show) { delete hats.dataset.hats; hats._show(); return; }
@@ -1700,8 +1699,6 @@ document.addEventListener("change", (ev) => {
     refresh(t);
   }
   if (t.dataset.act === "hsel") { const H = keep("history", {}); H[t.dataset.k] = t.value; refresh(t); }
-  if (t.dataset.act === "mkey") { keep("mail", {}).key = t.value; refresh(t); }
-  if (t.dataset.act === "setsel") { prefs[t.dataset.k] = t.value; savePrefs(); applyPrefs(); refresh(t); }
   if (t.dataset.act === "bdiv") { keep("brackets", {}).division = t.value; refresh(t); }
 });
 document.addEventListener("input", (ev) => {
@@ -2513,12 +2510,12 @@ screens.standings = async (a) => {
       ...(g.teams[0] && g.teams[0].cw != null ? [{ k: "conf", t: "Conf", f: (t) => `${t.cw}-${t.cl}`, v: (t) => t.cw - t.cl + t.cw / 100 }] : []),
       { k: "all", t: "Overall", f: (t) => `<b>${t.w}-${t.l}${t.t ? "-" + t.t : ""}</b>`, v: (t) => t.w - t.l + t.w / 100 },
     ], g.teams.map((t) => ({ ...t, mine: t.team.mine })), { tools: false })}</div>`).join("");
-    const confs = x.conferences ? `<select class="ssel" data-act="conf">${x.conferences.map((c) => `<option ${x.groups[0] && c === x.groups[0].name ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>` : "";
+    const confs = x.conferences ? stMenu('data-act="conf" aria-label="Conference"', x.conferences, x.groups[0] ? x.groups[0].name : null) : "";
     body = `${confs ? `<div class="tbar">${confs}</div>` : ""}<div class="${x.groups.length > 1 ? "grid2" : ""}">${groups || '<div class="empty">No standings until the season starts.</div>'}</div>`;
   } else {
     const B = keep("brackets", {});
     const b = await api("brackets", B.division ? { level: "college", division: B.division } : {});
-    const divs = b.level === "college" ? `<select class="ssel" data-act="bdiv">${["FBS", "FCS", "D2", "D3", "NAIA", "JUCO"].map((d) => `<option ${b.division === d ? "selected" : ""}>${d}</option>`).join("")}</select>` : "";
+    const divs = b.level === "college" ? stMenu('data-act="bdiv" aria-label="Division"', ["FBS", "FCS", "D2", "D3", "NAIA", "JUCO"], b.division) : "";
     body = `<div class="tbar">${divs}<b>${esc(b.title || "")}</b></div>${bracketHtml(b)}`;
   }
   return `<div class="pad">${pageHead({ title: "Standings" })}${gotoLine([["Schedule", "schedule"], ["Leaderboards", "leaders"], ["History", "history"]])}${pageTabs(tabs("stab", STAND_TABS, tab))}<div class="tabbody">${body}</div></div>`;
@@ -2580,7 +2577,7 @@ screens.leaders = async (a) => {
   const html = bigTable({ key: "leaders", cmd: "leaders", args, cols, empty: "Nobody qualifies yet." });
   BIG.leaders.cache.set(0, x.rows);
   BIG.leaders.total = x.total;
-  const sel = (k, list, cur, all) => `<select class="ssel" data-act="lsel" data-k="${k}">${all ? `<option value="">${all}</option>` : ""}${list.map(([v, t]) => `<option value="${esc(v)}" ${String(cur ?? "") === String(v) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  const sel = (k, list, cur, all) => stMenu(`data-act="lsel" data-k="${k}"`, [...(all ? [["", all]] : []), ...list], cur ?? "");
   const college = !["nfl", "hs"].includes(x.scope);
   const [a0, a1] = x.scope === "nfl" ? [21, 41] : x.scope === "hs" ? [13, 19] : [17, 26];
   const ages = Array.from({ length: a1 - a0 + 1 }, (_, k) => a0 + k);
@@ -2627,15 +2624,15 @@ screens.history = async (a) => {
   const x = await api("history", { tab: key, division: H.division || undefined, book: H.book || undefined, conf: H.conf || undefined, state: H.state || undefined, year: H["y:" + key] ? Number(H["y:" + key]) : undefined });
   title("History", tab);
   const b = x.body;
-  const yearSel = (cur) => `<select class="ssel" data-act="hsel" data-k="y:${key}">${x.years.map((y) => `<option ${y === cur ? "selected" : ""}>${y}</option>`).join("")}</select>`;
+  const yearSel = (cur) => stMenu(`data-act="hsel" data-k="y:${key}" aria-label="Season"`, x.years, (y) => y === cur);
   let body = "";
   if (key === "champions") {
     body = table("hchamps", [{ k: "year", t: "Year" }, { k: "level", t: "Level", l: true }, { k: "team", t: "Champion", l: true, f: (r) => teamChip(r.team, 20), v: (r) => r.team.name }, { k: "record", t: "Record", l: true }, { k: "coach", t: "Coach", l: true, f: (r) => (r.coach ? coachLink(r.coach.id, r.coach.name) : ""), v: (r) => (r.coach ? r.coach.name : "") }], b, { tools: false, empty: "No champions kept yet." });
   } else if (key === "records") {
     // A level's book, one of its conferences', or a state's high schools'.
-    const bookSel = `<select class="ssel" data-act="hsel" data-k="book">${[["level", "Level"], ["conference", "Conference"], ["state", "State (high school)"]].map(([v, t]) => `<option value="${v}" ${x.book === v ? "selected" : ""}>${t}</option>`).join("")}</select>`;
-    const divSel = x.book === "state" ? "" : `<select class="ssel" data-act="hsel" data-k="division">${["FBS", "FCS", "D2", "D3", "NAIA", "JUCO"].map((d) => `<option ${x.division === d ? "selected" : ""}>${d}</option>`).join("")}</select>`;
-    const subSel = x.book === "conference" ? `<select class="ssel" data-act="hsel" data-k="conf">${(x.confs || []).map((c) => `<option ${x.conf === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>` : x.book === "state" ? `<select class="ssel" data-act="hsel" data-k="state">${(x.states || []).map((c) => `<option ${x.state === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>` : "";
+    const bookSel = stMenu('data-act="hsel" data-k="book" aria-label="Record book"', [["level", "Level"], ["conference", "Conference"], ["state", "State (high school)"]], x.book);
+    const divSel = x.book === "state" ? "" : stMenu('data-act="hsel" data-k="division" aria-label="Division"', ["FBS", "FCS", "D2", "D3", "NAIA", "JUCO"], x.division);
+    const subSel = x.book === "conference" ? stMenu('data-act="hsel" data-k="conf" aria-label="Conference"', x.confs || [], x.conf) : x.book === "state" ? stMenu('data-act="hsel" data-k="state" aria-label="State"', x.states || [], x.state) : "";
     body = `<div class="tbar">${bookSel}${divSel}${subSel}<span class="muted small">Season, career and streak records; a live record is still being added to.</span></div>
       <div class="books">${b.map((bk) => `<div class="panel book"><h2>${esc(bk.name)}</h2><ol>${bk.rows.map((r) => `<li class="${r.live ? "live" : ""}"><b>${esc(r.value)}</b><span>${r.id ? playerLink(r.id, r.name) : esc(r.name)}<small>${r.team ? esc(r.team.name) + " · " : ""}${esc(r.year)}${r.live ? " · active" : ""}</small></span></li>`).join("")}</ol></div>`).join("") || '<div class="empty">No records yet.</div>'}</div>`;
   } else if (key === "nfl_records") {

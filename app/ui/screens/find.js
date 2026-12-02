@@ -274,14 +274,14 @@ function frEditor(x, st) {
   const ops = f.kind === "text" ? ["is"] : f.kind === "flag" ? ["is"] : f.kind === "word" ? ["is", "ge", "le"] : ["ge", "le", "between", "is"];
   const op = ops.includes(e.op) ? e.op : ops[0];
   const val = (id, v) => {
-    if (f.kind === "word") return `<select class="fr-sel" id="${id}">${f.opts.map((o, i) => `<option value="${i}"${String(v) === String(i) ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-    if (f.kind === "flag") return `<select class="fr-sel" id="${id}"><option value="yes">yes</option><option value="no"${v === "no" ? " selected" : ""}>no</option></select>`;
-    if (f.opts && f.opts.length) return `<select class="fr-sel" id="${id}">${f.opts.map((o) => `<option${String(v) === o ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+    if (f.kind === "word") return stMenu(`id="${id}" aria-label="Value"`, f.opts.map((o, i) => [i, o]), v);
+    if (f.kind === "flag") return stMenu(`id="${id}" aria-label="Value"`, ["yes", "no"], v === "no" ? "no" : "yes");
+    if (f.opts && f.opts.length) return stMenu(`id="${id}" aria-label="Value"`, f.opts, v);
     return `<input class="fr-in" id="${id}" value="${esc(v ?? "")}" placeholder="${f.kind === "text" ? "a name or code" : "a number"}" ${f.kind === "num" ? 'inputmode="decimal"' : ""}>`;
   };
   const hint = f.k === "pos" ? FR_POS_HINT : f.kind === "word" ? `Worst to best: ${f.opts.join(", ")}.` : f.lower ? "Lower is better." : f.kind === "text" ? "A whole name finds only that name (Michigan, not Michigan State); part of one finds names whose words start with it." : "";
   return `<div class="fr-edit"><span class="fr-k">${esc(f.label)}</span>
-    <select class="fr-sel" id="fr-op" data-act="fr-op">${ops.map((o) => `<option value="${o}"${o === op ? " selected" : ""}>${FR_OPS[o]}</option>`).join("")}</select>
+    ${stMenu('id="fr-op" data-act="fr-op" aria-label="How"', ops.map((o) => [o, FR_OPS[o]]), op)}
     ${val("fr-v", e.v)}${op === "between" ? ` <span class="fr-mute">and</span> ${val("fr-v2", e.v2)}` : ""}
     <div class="fr-seg" role="group" aria-label="Join"><button data-act="fr-join" data-v="and" aria-pressed="${!e.or}">and</button><button data-act="fr-join" data-v="or" aria-pressed="${!!e.or}">or</button></div>
     <button class="fr-btn fr-main" data-act="fr-addgo">Add filter</button><button class="fr-btn" data-act="fr-editx">Cancel</button>
@@ -325,11 +325,10 @@ function frBuilder(x, st, seat) {
   const classes = x.classes.map((c) => [c, seat === "nfl" ? `${c} draft` : `Class of ${c}`]);
   // After February's signing day the recruits nobody signed are still looking until summer enrollment (lane B).
   const levels = seat === "nfl" ? [["all", "Every level"], ["fbs", "FBS"], ["fcs", "FCS"], ["small", "Division II and below"]] : [["hs", "High school"], ["juco", "Junior college"], ["portal", "Portal"], ...(x.late || x.level === "late" ? [["late", "Still unsigned"]] : [])];
-  const opt = (p) => `<option${st.pos === p ? " selected" : ""}>${p}</option>`;
-  const pos = `<select class="fr-sel" data-act="fr-f" data-f="pos" aria-label="Position" title="${FR_POS_HINT}"><option value="ALL">Every position</option><optgroup label="Positions">${POS.map(opt).join("")}</optgroup><optgroup label="Groups">${GROUPS.map(opt).join("")}</optgroup></select>`;
+  const pos = stMenu(`data-act="fr-f" data-f="pos" aria-label="Position" title="${FR_POS_HINT}"`, [["ALL", "Every position"], { group: "Positions", items: POS }, { group: "Groups", items: GROUPS }], st.pos);
   const place = seat === "nfl"
-    ? `<select class="fr-sel" data-act="fr-f" data-f="place" aria-label="Conference"><option value="">Every conference</option>${x.confs.map((c) => `<option value="${esc(c.k)}"${st.place === c.k ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select>`
-    : `<select class="fr-sel" data-act="fr-f" data-f="place" aria-label="State"><option value="">Every state</option>${x.states.map((s) => `<option value="${s}"${st.place === s ? " selected" : ""}>${esc(STATE_NAMES[s] || s)}${s === x.home ? " (yours)" : ""}</option>`).join("")}</select>`;
+    ? stMenu('data-act="fr-f" data-f="place" aria-label="Conference"', [["", "Every conference"], ...x.confs.map((c) => [c.k, c.name])], st.place ?? "")
+    : stMenu('data-act="fr-f" data-f="place" aria-label="State"', [["", "Every state"], ...x.states.map((s) => [s, (STATE_NAMES[s] || s) + (s === x.home ? " (yours)" : "")])], st.place ?? "");
   const saved = x.saved.map((s) => `<span class="fr-saved"><button class="fr-chipbtn" data-act="fr-open" data-k="${s.k}" title="Saved ${esc(s.since)}">${esc(s.name)}${s.new ? `<small>${s.new} new</small>` : ""}</button><button class="fr-x" data-act="fr-forget" data-k="${s.k}" aria-label="Forget ${esc(s.name)}">×</button></span>`).join("");
   return `<div class="fr-panel fr-builder">
     <div class="fr-row">${seat === "nfl" || st.level === "hs" || !st.level ? frSeg("fr-cls", classes, x.class, "Class") : ""}${frSeg("fr-level", levels, x.level, "Level")}${pos}${place}
@@ -366,7 +365,7 @@ function frChart(x, st) {
   const c = x.chart;
   const nums = [];
   for (const g of x.catalog) for (const f of g.fields) if (f.kind === "num") nums.push(f);
-  const sel = (act, cur) => `<select class="fr-sel" data-act="${act}">${nums.map((f) => `<option value="${esc(f.k)}"${f.k === cur ? " selected" : ""}>${esc(f.label)}</option>`).join("")}</select>`;
+  const sel = (act, cur) => stMenu(`data-act="${act}"`, nums.map((f) => [f.k, f.label]), (k) => k === cur);
   const pts = c.points;
   const W = 900, H = 420, m = { l: 58, r: 20, t: 16, b: 44 };
   const ext = (a) => { let lo = Math.min(...a), hi = Math.max(...a); if (lo === hi) { lo -= 1; hi += 1; } const pad = (hi - lo) * 0.08; return [lo - pad, hi + pad]; };
@@ -510,8 +509,8 @@ screens.colleges_calling = async (a = {}) => {
   const callBox = pick
     ? `<div class="fr-panel fr-call"><div class="fr-ph"><span class="fr-k">Call a college about ${playerLink(pick.id, pick.name)} · ${esc(pick.pos)}, class of ${pick.class_of}</span></div>
       <p class="fr-mute">Your word is worth what your record makes it. Push a player who doesn't pan out and the next call counts for less.</p>
-      <div class="fr-row"><label class="fr-k" for="sc-prog">Who you call</label><select class="fr-sel" id="sc-prog"><option value="">Every staff that recruits your area</option>${progs.map((t) => `<option value="${t.ref.id}">${esc(t.name)}</option>`).join("")}</select>
-      <label class="fr-k" for="sc-strength">What you say</label><select class="fr-sel" id="sc-strength">${x.strengths.map((s, i) => `<option value="${i}">${esc(s)}</option>`).join("")}</select>
+      <div class="fr-row"><label class="fr-k" for="sc-prog">Who you call</label>${stMenu('id="sc-prog"', [["", "Every staff that recruits your area"], ...progs.map((t) => [t.ref.id, t.name])])}
+      <label class="fr-k" for="sc-strength">What you say</label>${stMenu('id="sc-strength"', x.strengths.map((s, i) => [i, s]))}
       <button class="fr-btn fr-main" data-act="sc-promotego" data-id="${pick.id}">Make the call</button><button class="fr-btn" data-act="sc-promote" data-id="">Cancel</button></div></div>`
     : "";
   // The call box opens under the row you called from, so it stays in view.
@@ -527,7 +526,7 @@ screens.colleges_calling = async (a = {}) => {
   const calls = `<div class="fr-sect"><h2>Every college calling</h2><span class="fr-mute">${view === "map" ? "Around your school · filter by level, stage or player" : "Latest contact first · filter by level, stage or player"}</span><span class="fr-push"></span>${frSeg("fr-hsview", [["table", "Table"], ["map", "Map"]], view, "View")}</div>
     <div class="fr-panel fr-builder"><div class="fr-row">${frSeg("fr-hsf", [["all", "Every level"], ["fbs", "FBS"], ["fcs", "FCS"], ["small", "D2 and below"]], k.level, "Level").replace(/data-act="fr-hsf"/g, 'data-act="fr-hsf" data-f="level"')}
       ${frSeg("fr-hsf", [["all", "Any stage"], ["offer", "Offers"], ["visit", "Visits"], ["camp", "Camp invites"], ["interest", "Interest"], ["commit", "Committed or signed"]], k.stage, "Stage").replace(/data-act="fr-hsf"/g, 'data-act="fr-hsf" data-f="stage"')}
-      <select class="fr-sel" data-act="fr-hskid" aria-label="Player"><option value="">Every player</option>${kids.map((p) => `<option value="${p.id}"${String(k.kid) === String(p.id) ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div></div>
+      ${stMenu('data-act="fr-hskid" aria-label="Player"', [["", "Every player"], ...kids.map((p) => [p.id, p.name])], k.kid ?? "")}</div></div>
     ${view === "map" ? frHsMap(x, lines) : `<div class="fr-tbl"><table><thead><tr><th>College</th><th>Level</th><th>Who calls</th><th>About</th><th>Stage</th><th>Last contact</th><th>What they want</th><th>How they take your word</th></tr></thead><tbody>
     ${lines.map((l) => `<tr><td>${frTeam(l.team)}</td><td>${esc(l.level)}<div class="fr-l2">${esc(l.conf)}</div></td><td>${l.caller.id != null ? coachLink(l.caller.id, l.caller.name) : esc(l.caller.name)}<div class="fr-l2">${esc(l.caller.role)}</div></td><td class="wrap">${l.about.map((p) => playerLink(p.id, p.name)).join(", ")}</td><td>${/^(Offer|Committed|Signed)/.test(l.stage) ? `<b>${esc(l.stage)}</b>` : esc(l.stage)}</td><td class="fr-num">${esc(l.last)}</td><td class="wrap">${esc(l.want)}</td><td>${l.credit_word === "Low" ? '<span class="fr-amber">Low</span>' : esc(l.credit_word)}</td></tr>`).join("") || `<tr><td colspan="8"><div class="fr-empty">${x.lines.length ? "No college matches these filters." : "No college has called about your players yet."}</div></td></tr>`}
     </tbody></table></div>`}`;
@@ -599,7 +598,7 @@ document.addEventListener("click", async (ev) => {
   const el = ev.target.closest("[data-act]");
   if (!el || !String(el.dataset.act).startsWith("fr-")) return;
   const d = el.dataset;
-  if (el.tagName === "SELECT" || (el.tagName === "INPUT" && el.type !== "checkbox")) return;
+  if (el.tagName === "ST-MENU" || (el.tagName === "INPUT" && el.type !== "checkbox")) return;
   const inner = ev.target.closest("a[data-go]");
   if (inner && inner !== el && el.contains(inner)) return;
   ev.preventDefault();
@@ -630,7 +629,7 @@ document.addEventListener("click", async (ev) => {
       const st = frState();
       if (!st.edit) break;
       const v = $("#fr-v"), v2 = $("#fr-v2"), op = $("#fr-op");
-      const val = (e) => (!e ? "" : e.tagName === "SELECT" && /^\d+$/.test(e.value) ? Number(e.value) : e.value.trim());
+      const val = (e) => (!e ? "" : e.tagName === "ST-MENU" && /^\d+$/.test(e.value) ? Number(e.value) : e.value.trim());
       const t = { k: st.edit.k, op: op ? op.value : "is", v: val(v), v2: val(v2), or: !!st.edit.or };
       if (t.v === "" || (t.op === "between" && t.v2 === "")) { toast("Give the filter a value."); break; }
       const list = frFilters(st);

@@ -69,7 +69,8 @@
 .lgy-tn.you b { color: var(--sl-gold); }
 .lgy-tn.rival { box-shadow: inset 0 0 0 1px var(--sl-bad); }
 .lgy-tn.rival b { color: var(--sl-bad); }
-.lgy-grow { margin-top: 3px; font-size: 10.5px; max-width: 100%; background: var(--sl-chip); color: var(--sl-text2); border: 0; border-radius: 6px; padding: 2px 4px; }
+st-menu.lgy-grow { margin-top: 3px; height: 20px; padding: 0 4px 0 6px; border-radius: 6px; background: var(--sl-chip); box-shadow: none; color: var(--sl-text2); font-size: 10.5px; }
+st-menu.lgy-grow:not([disabled]):hover, st-menu.lgy-grow[aria-expanded="true"], .lgy-fd st-menu:not([disabled]):hover, .lgy-fd st-menu[aria-expanded="true"] { background: var(--sl-hover); }
 .lgy-tiles { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
 .lgy-tile { flex: 1 1 70px; display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 12px; background: var(--sl-soft); min-width: 0; }
 .lgy-tile b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -177,7 +178,7 @@
 .lgy-fd { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
 .lgy-fd > span { display: flex; flex-direction: column; min-width: 0; }
 .lgy-fd small { color: var(--sl-dim); font-size: 10.5px; }
-.lgy-fd select { font-size: 12px; background: var(--sl-chip); color: var(--fg); border: 0; border-radius: 8px; padding: 4px 6px; }
+.lgy-fd st-menu { height: 26px; padding: 0 6px 0 8px; border-radius: 8px; background: var(--sl-chip); box-shadow: none; font-size: 12px; }
 
 /* ---------- the strip on a chase's own screen, and Home ---------- */
 .lgy-strip { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; }
