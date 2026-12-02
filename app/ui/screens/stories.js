@@ -448,9 +448,7 @@ function soParades(b) {
 }
 
 // ---------- the player page's Story tab ----------
-PLAYER_TABS.push({
-  name: "Story",
-  after: "People",
+playerTab("Story", {
   draw: async (p) => {
     const x = await api("stories_player", { id: p.id });
     const give = x.can_name ? `<button class="st-btn small primary" data-act="sonick" data-id="${x.id}" data-name="${esc(x.name)}">Give him a nickname</button>` : "";

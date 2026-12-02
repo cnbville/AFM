@@ -359,6 +359,8 @@ fn an_oversold_kid_drops_the_tellers_record() {
             news: Vec::new(),
             word: None,
             dropped: false,
+            closed: None,
+            again: None,
         },
     );
     let man = w.programs[prog].head_coach.unwrap();
@@ -401,6 +403,8 @@ fn a_blank_fills_by_its_look_and_your_board_reads_your_ground() {
             news: Vec::new(),
             word: None,
             dropped: false,
+            closed: None,
+            again: None,
         },
     );
     let board = crate::world::scouting::dept::watch(&w, prog);

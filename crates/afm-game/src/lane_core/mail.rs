@@ -189,6 +189,7 @@ pub fn letter(
         why: Vec::new(),
         count: 0,
         leads: 0,
+        job: None,
     }
 }
 
@@ -538,7 +539,19 @@ const DIGEST_SPAN: i32 = 8;
 /// calls it after Continue, a day and a holiday). Mail older than 30 days
 /// is never written, so a long holiday costs nothing.
 pub fn after_days(w: &mut World) {
-    let Some(me) = views::mine(w) else { return };
+    let Some(me) = views::mine(w) else {
+        // Out of work nothing of a team's is written, but the desk still
+        // keeps its 30 days and files on from today, so the next job's
+        // desk starts the day it starts (sanity check Y1).
+        let today = w.today;
+        if let Some(c) = w.career.as_mut() {
+            if let Some(t) = c.desk.through {
+                c.desk.through = Some(t.max(today.add(-1)));
+            }
+            c.desk.clear_old(today);
+        }
+        return;
+    };
     let Some(c) = w.career.as_ref() else { return };
     let today = w.today;
     let last = today.add(-1);

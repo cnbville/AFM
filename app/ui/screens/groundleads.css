@@ -22,6 +22,7 @@
 .gl-chip .tx { display: grid; line-height: 1.15; }
 .gl-chip b { font-size: 12.5px; }
 .gl-chip small { font-size: 11px; color: var(--sl-dim); }
+.gl-shut { display: grid; gap: 8px; }
 
 .gl-grid { display: grid; grid-template-columns: 316px minmax(0, 1fr) 372px; gap: 14px; align-items: start; }
 .gl-col { display: grid; gap: 14px; min-width: 0; }

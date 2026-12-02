@@ -199,19 +199,24 @@ a { color: inherit; }
 .tabsline { display: flex; flex-wrap: wrap; gap: 0 22px; border-bottom: 1px solid var(--hair); }
 .tabsline button { white-space: nowrap; border: 0; background: none; padding: 10px 0; color: var(--fg2); font-weight: 600; font-size: 13.5px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabsline button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+/* A row of tabs under a tab row, as pills: a group's own tabs on the player
+   page, the four parts of his Development tab, and a page's own tabs handed
+   up to its host's bar (.host-sub, below: they are a tabs() row, so the
+   line's rule and underline are taken off). */
+.subtabs, .host-sub > .tabsline { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 0; border-radius: var(--radius-full); background: var(--fill-1); }
+.subtabs button, .host-sub > .tabsline button { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 16px; border: 0; border-radius: var(--radius-full); font: inherit; font-weight: 600; white-space: nowrap; color: var(--fg2); background: transparent; cursor: pointer; }
+.subtabs button:hover, .host-sub > .tabsline button:hover { color: var(--fg); }
+.subtabs button[aria-selected="true"], .host-sub > .tabsline button[aria-selected="true"] { color: var(--fg); background: var(--fill-3); }
+.subtabs button small, .host-sub > .tabsline button small { color: var(--fg3); font-size: 11px; font-weight: 800; }
 /* A sidebar entry's pages as tabs over the page (screens/hosts.js): above
    the film room's backdrop, one size up from a page's own tabs. The page's
-   own tabs, handed up, are the second row under them: one size down, no
-   rule, the open one on a soft fill (sanity check seed 402, N3). */
+   own tabs, handed up, are the second row under them, as the pills of
+   .subtabs above, as wide as their tabs (sanity check seed 402, N3). */
 .host-bar { position: relative; z-index: 1; }
 .view > .pad.host-bar { padding: 14px 26px 0; }
 .beside-body > .pad.host-bar { padding: 12px 18px 0; }
 .host-tabs button { font-size: 15px; }
-.host-sub { padding-top: 10px; }
-.host-sub .tabsline { border-bottom: 0; gap: 4px; }
-.host-sub .tabsline button { padding: 5px 12px; margin: 0; border: 0; border-radius: var(--radius-full); font-size: 13px; }
-.host-sub .tabsline button:hover { color: var(--fg); }
-.host-sub .tabsline button[aria-selected="true"] { background: var(--fill-2); color: var(--fg); }
+.host-sub { display: flex; padding-top: 12px; }
 .host-bar + .hero, .host-bar + .film > .hero:first-child { margin-top: 14px; }
 
 /* ---------- range bars (screens topic 4) ---------- */
