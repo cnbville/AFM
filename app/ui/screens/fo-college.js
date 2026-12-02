@@ -51,8 +51,6 @@ const fcTerm = (id, years, what) => `<label class="fc-moneyin" title="${esc(what
 const fcSum = (list, k) => list.reduce((a, r) => a + (r[k] || 0), 0);
 const fcIn = (n) => (n == null ? "" : n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`);
 const fcPlural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
-const fcWords = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-const fcCount = (n) => (n < fcWords.length ? fcWords[n] : String(n));
 const fcFollow = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
 const fcCap = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
 // A link to one of the desk's own screens (or any built screen), carrying its subject.
@@ -127,7 +125,7 @@ function fcOfferCell(r) {
   if (r.standing === "signed" || r.standing === "enrolled") return '<span class="muted">Signed</span>';
   if (r.offered) {
     const who = r.by && r.by !== "You" ? ` <small class="sub" title="${esc(r.why || "")}">· ${esc(r.by)}</small>` : "";
-    const room = r.committable === false ? ' <span class="st-pill gold" title="More live offers are ahead of him than your class has places, in the class or at his position: his yes waits until a place opens.">Past the class</span>' : "";
+    const room = r.committable === false ? ' <span class="st-pill gold" title="Your commitments and the offers above him on your board fill the class\'s places, in the class or at his position: his yes waits until a place opens, and your staff won\'t take it before.">Past the class</span>' : "";
     return `<span>Offered ${esc(r.offered_on || "")}</span>${who}${room}`;
   }
   if (r.pulled) return `<span class="muted">Pulled ${esc(r.pulled)}</span>`;
@@ -156,19 +154,17 @@ screens.recruit_board = async (a) => {
   const c = x.class;
   const yours = x.duties.list.find((d) => d.key === "board").yours;
   const year = c.year;
-  const cur = x.rows.filter((r) => r.class_of === year);
-  const live = cur.filter((r) => r.offered && !["signed", "enrolled", "signed_elsewhere", "gone"].includes(r.standing));
-  const commits = c.commits + c.signed;
-  const left = Math.max(0, c.slots - c.commits);
+  // The class and its places from the game's one count (every screen reads
+  // the same): everyone committed, signed or on campus, on your board or not.
   const sg = x.calendar.signing;
   const homes = x.homes.slice(0, 3).map((h) => esc(h.date)).join(", ");
   const heroLine = `${esc(fcCap(x.calendar.period))} · ${esc(x.calendar.rule)}`;
-  const sub = `${commits ? `${fcCap(fcCount(commits))} in${c.signed ? ` (${c.signed} signed)` : ""}` : "No commitments yet"}, ${fcPlural(left, "place")} to fill${live.length ? `, ${fcPlural(live.length, "offer")} out` : ""}.${homes ? ` Home weekends left: ${homes}.` : ""}`;
+  const sub = `${esc(c.count.words)}. ${esc(fcCap(c.left.words))}${c.count.offers_out ? `. ${esc(c.count.offers_words)}` : ""}.${homes ? ` Home weekends left: ${homes}.` : ""}`;
   const panel = `<h2>The class so far <small>${esc(x.division)} · ${c.whole_roster ? `${c.limit}-man roster` : c.yearly ? `${c.yearly} signees a year` : "no signing limit"}${sg ? ` · ${esc(sg.name.toLowerCase())} ${esc(sg.date)}` : ""}</small></h2>
     ${fcTiles([
-      [String(commits), commits === 1 ? "Commit" : "Commits"],
+      [String(c.count.n), `In the class of ${year}`],
       [c.rank ? ordinal(c.rank) : "-", c.rank ? `Public rank of ${c.rank_of}` : "Not ranked yet"],
-      [String(left), "Places left"],
+      [String(c.left.n), "Places left · staff estimate"],
       [sg ? String(sg.in) : "-", sg ? "Days to signing" : "No signing date"],
     ])}`;
   const ch = await api("recruit_chain").catch(() => null);
@@ -482,13 +478,16 @@ function fcBoardTable(x, k, yours) {
 // runs what, and the dates ahead.
 function fcPlan(x) {
   const c = x.class;
-  const rows = c.by_pos.map((p) => `<tr><td class="l"><a class="link" data-fc="planpos" data-v="${p.pos}">${p.pos}</a></td><td>${p.need}</td><td>${p.committed}</td><td>${p.signed}</td><td>${p.offers}</td><td><b>${p.open ? p.open : '<span class="muted">0</span>'}</b></td></tr>`).join("");
+  const rows = c.by_pos.map((p) => `<tr><td class="l"><a class="link" data-fc="planpos" data-v="${p.pos}">${p.pos}</a></td><td>${p.need}</td><td>${p.committed}</td><td>${p.signed}</td><td>${p.walk_ons || '<span class="muted">0</span>'}</td><td>${p.offers}</td><td><b>${p.open ? p.open : '<span class="muted">0</span>'}</b></td></tr>`).join("");
+  // The plan's room is a forecast: next fall's limit less the men your staff
+  // expects back, so it says so beside the counted places.
+  const est = "next fall, your staff's estimate after the men it expects to leave";
   const limit = c.whole_roster
-    ? `From 2025 the House settlement caps the whole roster at ${c.limit}, with no signee limit: your roster has room for ${c.room} more.`
+    ? `From 2025 the House settlement caps the whole roster at ${c.limit}, with no signee limit: room for ${c.room} more ${est}.`
     : `${c.yearly ? `The ${c.body} allows ${c.yearly} signees a year; ${c.signed} signed so far. ` : `The ${c.body} sets no yearly signing limit. `}${
-        c.aid === "none" ? `Division III gives no athletic aid; your roster has room for ${c.room} more.`
-        : c.aid === "shared" ? `${c.equiv} scholarships are shared out${c.aid_max ? ` among at most ${c.aid_max} players on aid` : ""}; your roster has room for ${c.room} more.`
-        : `Your ${c.limit} scholarships leave room for ${c.room}.`}`;
+        c.aid === "none" ? `Division III gives no athletic aid; room for ${c.room} more ${est}.`
+        : c.aid === "shared" ? `${c.equiv} scholarships are shared out${c.aid_max ? ` among at most ${c.aid_max} players on aid` : ""}; room for ${c.room} more ${est}.`
+        : `Your ${c.limit} scholarships leave room for ${c.room} ${est}.`}`;
   const duties = x.duties.list
     .map((d) => `<div class="fc-dutyrow"><div><b>${esc(d.name)}</b><small class="sub">${d.yours ? "You run it. Your staff steps in only when you hand it over." : esc(d.staff)} ${hoDutyLink(d.key)}</small></div>
       <div class="seg"><button data-fc="duty" data-duty="${d.key}" data-owner="you" aria-pressed="${d.yours}">You</button><button data-fc="duty" data-duty="${d.key}" data-owner="staff" aria-pressed="${!d.yours}">Your staff</button></div></div>`)
@@ -501,9 +500,9 @@ function fcPlan(x) {
     : '<div class="empty">No home games left this season.</div>';
   return `<div class="grid2">
     <div style="display:grid;gap:18px">
-      <div class="panel"><h2>Class of ${c.year} by position <small>your staff's plan: how many it would chase at each spot</small></h2>
-        <div class="tbl warm"><table><thead><tr><th class="l">Pos</th><th title="Recruits your staff would chase at the spot; the class itself takes only its places">Chase</th><th>Committed</th><th>Signed</th><th title="Live offers out">Offers</th><th>Open</th></tr></thead><tbody>${rows}</tbody></table></div>
-        <p class="sub">${esc(limit)} The class can take ${fcPlural(Math.max(0, c.slots - c.commits), "more commitment")}${c.slots > c.commits ? "" : ": new yeses wait for a place"}.</p></div>
+      <div class="panel"><h2>Class of ${c.year} by position <small>your staff's plan: how many it would chase at each spot, on scholarship</small></h2>
+        <div class="tbl warm"><table><thead><tr><th class="l">Pos</th><th title="Scholarship recruits your staff would chase at the spot; the class itself takes only its places">Chase</th><th title="Committed on scholarship, not signed">Committed</th><th title="Signed on scholarship, on campus early or not">Signed</th><th title="Walk-ons in the class at the spot, outside its scholarship places">Walk-ons</th><th title="Offers out, not yet answered">Offers</th><th title="Places left at the spot, your staff's estimate">Open</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <p class="sub">${esc(limit)} ${esc(c.count.words)}. The class can take ${fcPlural(c.left.n, "more commitment")}${c.left.n ? "" : ": new yeses wait for a place, and your staff takes none before"} (your staff's estimate: it moves as men decide to leave).</p></div>
       <div class="panel"><h2>Who runs what <small>hand any of it to your staff, take it back any day</small></h2>${duties}${fill}</div>
     </div>
     <div style="display:grid;gap:18px">
@@ -744,7 +743,7 @@ screens.portal_desk = async () => {
   const line = open ? `<span><b>${esc(open.name)} is open</b> · to ${esc(open.closes)}</span>` : next ? `<span>The ${esc(next.name.toLowerCase())} opens ${esc(next.opens)} (${fcIn(next.in)})</span>` : "<span>No window open</span>";
   const leaving = x.roster.filter((r) => r.rank <= 1).length;
   const panel = `<h2>The portal <small>where it stands today</small></h2>${fcTiles([[String(x.in_portal), "In the portal"], [String(x.targets.filter((t) => !t.settled).length), "Your targets"], [String(leaving), "Yours at risk"], [String(x.talks), "Talks held"]])}`;
-  const tabs = [["entrants", "Entrants", x.shown], ["targets", "Your targets", x.targets.length], ["roster", "Your roster", x.roster.length], ["whispers", "Quiet words", x.whispers.length]];
+  const tabs = [["entrants", "Entrants", x.shown], ["targets", "Your targets", x.targets.length], ["roster", "Your roster", x.counts.roster.n], ["whispers", "Quiet words", x.whispers.length]];
   if (left) tabs.unshift(tabs.splice(2, 1)[0]);
   // Every NIL dollar is yours (Cain, 2026-11-07): a blank box is no money,
   // and from July 2025 the collective's deal is a second box (B18). The
@@ -795,7 +794,7 @@ screens.portal_desk = async () => {
     // list of men and of your players in the portal); the columns wait for the map.
     await dvFetch(["needs"]);
     const stayCols = fcStayCols(DV.data.needs);
-    body = `<p class="sub">Your players by how likely they are to leave, in your staff's words. A talk sways a player the way your relationships with players do: a good one keeps him, a poor one can push him.</p>
+    body = `<p class="sub">${esc(x.counts.roster.words)}. ${esc(x.counts.next.words)}. Your players by how likely they are to leave, in your staff's words. A talk sways a player the way your relationships with players do: a good one keeps him, a poor one can push him.</p>
     ${table("fcproster", [
       { k: "rank", t: "", v: (r) => -r.rank, f: (r) => fcDot(fcTone(r.tone)) },
       { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name, "People") },
@@ -838,7 +837,7 @@ screens.portal_desk = async () => {
 function fcAidTiles(sch) {
   if (!sch) return [];
   const aid = sch.aid === "none" ? ["None", "Athletic aid (Division III)"] : [`${sch.onAid}${sch.limit ? "/" + sch.limit : ""}`, sch.aid === "equivalency" ? `On aid · ${sch.equiv} equivalencies` : "On scholarship"];
-  return [aid, sch.whole ? [`${sch.counted}/${sch.cap}`, "Roster places used"] : [String(sch.roster), `On the roster · ${sch.walkOns} walk-ons`]];
+  return [aid, sch.whole ? [`${sch.places.n}/${sch.places.of}`, fcCap(sch.places.label)] : [String(sch.count.n), `On the roster · ${sch.walkOns} walk-ons`]];
 }
 screens.nil_desk = async () => {
   const [x, cap] = await Promise.all([api("nil_desk"), api("board_cap").catch(() => null)]);

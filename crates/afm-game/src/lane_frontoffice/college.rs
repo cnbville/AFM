@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use afm_engine::calendar::Date;
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
+use afm_engine::world::folk::Team;
 use afm_engine::world::folk::claims::Group as PullGroup;
 use afm_engine::world::front_office::college::{self as desk, Source, Standing, VisitKind, VisitState};
 use afm_engine::world::front_office::{Duty, Owner, chain, dollars, portal, walk_ons as walk};
@@ -20,6 +21,7 @@ use serde_json::{Value, json};
 
 use crate::views::{self, TeamRef};
 use crate::{Game, Reply, colors, reads};
+use afm_engine::world::counts;
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     let reply = match cmd {
@@ -823,35 +825,29 @@ fn recruit_row(
 
 // --- The board --------------------------------------------------------------------------
 
-fn class_plan(w: &World, j: usize, rows: &[(usize, &desk::Target)]) -> Value {
+/// The class signing next on your board: the class counted
+/// (`counts::class`, everyone committed, signed or on campus, on your board
+/// or not), its places still open (`counts::places_left`) and the plan by
+/// position. Home, the portal desk, the map and the calendar read the same
+/// class.
+fn class_plan(w: &World, j: usize) -> Value {
     let o = desk::outlook(w, j);
-    let mut by_pos: Vec<Value> = Vec::new();
-    let mut commits = 0;
-    let mut signed = 0;
-    for pos in desk::BOARD_ORDER {
-        let k = pos.index();
-        let mut c = 0;
-        let mut s = 0;
-        let mut off = 0;
-        for &(i, t) in rows {
-            let p = &w.people[i];
-            if p.player.position != pos || p.class_of != o.sign_year {
-                continue;
-            }
-            match desk::standing(p, j) {
-                Standing::CommittedHere => c += 1,
-                Standing::SignedHere => s += 1,
-                _ if t.offered.is_some() && t.pulled.is_none() => off += 1,
-                _ => {}
-            }
-        }
-        commits += c;
-        signed += s;
-        // The plan's places are what is left after the signees (`class_plan`),
-        // so the class's need at the spot is them plus the signees.
-        let need = o.need[k] + s;
-        by_pos.push(json!({ "pos": pos.name(), "need": need, "committed": c, "signed": s, "offers": off, "open": need.saturating_sub(c + s) }));
-    }
+    let class = counts::class(w, j, o.sign_year);
+    let left = counts::left_of(&o, &class);
+    // At each spot, on scholarship: the plan's places are what is left
+    // after the signees and the men on campus (`class_plan`), so the
+    // class's need there is them plus those; walk-ons apart.
+    let by_pos: Vec<Value> = desk::BOARD_ORDER
+        .iter()
+        .map(|pos| {
+            let k = pos.index();
+            let [c, s, e] = class.aid[k];
+            json!({
+                "pos": pos.name(), "need": o.need[k] + s + e, "committed": c, "signed": s + e,
+                "walk_ons": class.walk_on[k].iter().sum::<usize>(), "offers": class.offers[k], "open": left.at[k],
+            })
+        })
+        .collect();
     let (rank, of) = class_rank(w, j, o.sign_year);
     // Each body's own rules (minor bug B7): the yearly signee cap only where
     // one exists, the body's name, and how its aid is counted.
@@ -890,8 +886,11 @@ fn class_plan(w: &World, j: usize, rows: &[(usize, &desk::Target)]) -> Value {
         "limit": o.limit,
         "signees": o.signees,
         "whole_roster": o.whole_roster,
-        "commits": commits,
-        "signed": signed,
+        // Signed letters toward a yearly cap: the signees and the men on
+        // campus early, on scholarship.
+        "signed": class.aid.iter().map(|x| x[1] + x[2]).sum::<usize>(),
+        "count": crate::counts::class_json(&class),
+        "left": crate::counts::left_json(&left),
         "by_pos": by_pos,
     })
 }
@@ -997,35 +996,16 @@ fn board(w: &World, j: usize) -> Reply {
             list.push((i, t));
         }
     }
-    // Committable: commitments first, then your order, up to the class's places.
-    let o = desk::outlook(w, j);
-    let mut order: Vec<usize> = (0..list.len())
-        .filter(|&k| {
-            list[k].1.offered.is_some() && list[k].1.pulled.is_none() && w.people[list[k].0].class_of == o.sign_year
-        })
-        .collect();
-    order.sort_by_key(|&k| desk::standing(&w.people[list[k].0], j) != Standing::CommittedHere);
     // A yes needs a place in the class and one at his position; a
-    // commitment you hold keeps his.
-    let mut committable: HashMap<usize, bool> = HashMap::new();
-    let mut n = 0;
-    let mut at_pos = vec![0usize; o.need.len()];
-    for k in order {
-        let s = desk::standing(&w.people[list[k].0], j);
-        if matches!(s, Standing::CommittedHere | Standing::Open) {
-            let pos = w.people[list[k].0].player.position.index();
-            let fits = s == Standing::CommittedHere || (n < o.slots && at_pos[pos] < o.need[pos]);
-            committable.insert(k, fits);
-            n += 1;
-            at_pos[pos] += 1;
-        }
-    }
+    // commitment you hold keeps his (`class_room`, the rule your staff's
+    // daily commitments keep too).
+    let room = desk::class_room(w, j);
     let rows: Vec<Value> = list
         .iter()
         .enumerate()
-        .map(|(k, &(i, t))| recruit_row(w, j, i, &ranks, Some(t), Some(k), committable.get(&k).copied()))
+        .map(|(k, &(i, t))| recruit_row(w, j, i, &ranks, Some(t), Some(k), room.get(&t.id).copied()))
         .collect();
-    let plan = class_plan(w, j, &list);
+    let plan = class_plan(w, j);
     let homes: Vec<Value> = home_weekends(w, j);
     Ok(json!({
         "team": brief(w, j),
@@ -1116,6 +1096,14 @@ fn map(w: &World, j: usize) -> Reply {
             None => (p.home_state.min(n - 1), ""),
         }
     };
+    // Your class on scholarship (`counts::class`), by home state: the same
+    // men as the class card below.
+    let class_count = counts::class(w, j, year);
+    let left = counts::left_of(&o, &class_count);
+    let class: Vec<usize> = counts::class_members(w, j, year).into_iter().filter(|m| !m.2).map(|m| m.0).collect();
+    for &i in &class {
+        commits[w.people[i].home_state.min(n - 1)] += 1;
+    }
     for t in &d.board {
         let Some(&i) = at.get(&t.id) else { continue };
         let p = &w.people[i];
@@ -1127,9 +1115,6 @@ fn map(w: &World, j: usize) -> Reply {
         let offered = t.offered.is_some() && t.pulled.is_none();
         let st = desk::standing(p, j);
         let here = matches!(st, Standing::CommittedHere | Standing::SignedHere | Standing::Enrolled);
-        if here {
-            commits[s] += 1;
-        }
         if offered {
             offers[s] += 1;
         }
@@ -1159,15 +1144,12 @@ fn map(w: &World, j: usize) -> Reply {
             }));
         }
     }
-    // Every prospect at your level, by state and by metro area; your class
-    // so far; your conference rivals' commits.
+    // Every prospect at your level, by state and by metro area; your
+    // conference rivals' commits.
     let conf = &pr.conference;
     let mut towns: HashMap<(usize, &str), u32> = HashMap::new();
     let mut rival_towns: HashMap<(usize, &str), u32> = HashMap::new();
-    let mut class: Vec<u32> = Vec::new();
-    let mut stars_in: Vec<u8> = Vec::new();
-    // (The plan's open slots already leave out the signees.)
-    let mut signed_n = 0usize;
+    let stars_in: Vec<u8> = class.iter().map(|&i| stars_of(&w.people[i])).collect();
     for p in &w.people {
         if p.class_of != year || !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool | Stage::College) {
             continue;
@@ -1185,11 +1167,6 @@ fn map(w: &World, j: usize) -> Reply {
             (None, Some(c)) if !c.2 => Some(c.0),
             _ => None,
         };
-        if to == Some(j) {
-            class.push(p.player.id);
-            stars_in.push(stars_of(p));
-            signed_n += usize::from(p.cal.signed.is_some());
-        }
         if let Some(c) = to
             && c != j
             && w.programs[c].conference == *conf
@@ -1276,7 +1253,7 @@ fn map(w: &World, j: usize) -> Reply {
     let comp = afm_engine::world::scouting::services::class_ranks(w, year)
         .map(|c| afm_engine::world::scouting::services::composite(w, c))
         .unwrap_or_default();
-    let rated: Vec<f64> = class.iter().filter_map(|id| comp.get(id).map(|c| c.1)).collect();
+    let rated: Vec<f64> = class.iter().filter_map(|&i| comp.get(&w.people[i].player.id).map(|c| c.1)).collect();
     let average = (!rated.is_empty()).then(|| (rated.iter().sum::<f64>() / rated.len() as f64 * 1000.0).round() / 10.0);
     let next = desk::next_signing(w);
     Ok(json!({
@@ -1294,8 +1271,11 @@ fn map(w: &World, j: usize) -> Reply {
         "campuses": campuses,
         "all_near": all_near,
         "rivals_near": rivals_near,
+        // The class on scholarship against its places (the plan's places
+        // left and the men already in), and the places left.
         "class": {
-            "commits": class.len(), "slots": o.slots + signed_n, "open": o.slots.saturating_sub(class.len() - signed_n),
+            "commits": class.len(), "slots": class.len() - class_count.aid_committed() + o.slots, "open": left.open,
+            "open_words": left.words(),
             "split": [
                 { "k": format!("{top_band}+ stars"), "v": split[0] },
                 { "k": format!("{floor} star{}", if floor == 1 { "" } else { "s" }), "v": split[1] },
@@ -1696,17 +1676,21 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
     entrants.sort_by(|a, b| b.0.total_cmp(&a.0));
     let shown = entrants.len();
     let entrants: Vec<Value> = entrants.into_iter().take(400).map(|e| e.1).collect();
-    // Your own roster: who might leave, in your staff's words.
+    // Your own roster, everyone on the books (`counts::roster`): who might
+    // leave, in your staff's words, and the men whose college football is
+    // over, who leave whatever you say.
     let mut roster: Vec<Value> = Vec::new();
-    for &i in &w.programs[j].roster {
+    for i in counts::roster(w, Team::College(j)) {
         let p = &w.people[i];
-        if p.stage != Stage::College || p.college != Some(j) {
-            continue;
-        }
+        let done = counts::done(w, i);
         let talk = d.talks.iter().find(|t| t.id == p.player.id);
         let lean = p.cal.lean;
         let (risk, tone) = if p.cal.portal.is_some() {
             ("In the portal", "bad")
+        } else if p.stage == Stage::Declared {
+            ("Declared for the draft", "")
+        } else if done {
+            ("His college football is over", "")
         } else if lean > 0.25 || p.cal.whispered {
             ("Whispers he may leave", "bad")
         } else if lean > 0.1 {
@@ -1730,10 +1714,17 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
             "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p),
             "role": p.last_role.map(views::role_words), "read": reads::overall(w, i).json(), "yours": reads::mine(w, i).json(),
             "risk": risk, "tone": tone, "why": why, "hold": hold, "talk": talk.map(|t| json!({ "date": day_text(t.date), "answer": t.answer })),
-            "in_portal": p.cal.portal.is_some(), "nil": p.nil_income, "stars": stars_of(p),
-            "rank": if p.cal.portal.is_some() { 0 } else if lean > 0.25 || p.cal.whispered { 1 } else if lean > 0.1 { 2 } else if lean > 0.03 { 3 } else { 4 },
+            "in_portal": p.cal.portal.is_some(), "nil": p.nil_income, "stars": stars_of(p), "done": done,
+            "rank": if p.cal.portal.is_some() { 0 } else if done { 5 } else if lean > 0.25 || p.cal.whispered { 1 } else if lean > 0.1 { 2 } else if lean > 0.03 { 3 } else { 4 },
         }));
     }
+    // The counts beside the list: the roster on the books, and the places
+    // taken next fall, the room your portal moves read (`counts`).
+    let next = counts::next_fall(w);
+    let counts_json = json!({
+        "roster": crate::counts::roster_json(&counts::roster_count(w, Team::College(j))),
+        "next": crate::counts::places_json(&counts::places_next(w, j, next)),
+    });
     // Players elsewhere with whispers about them: a quiet word is possible.
     let mut whispers: Vec<(u8, Value)> = Vec::new();
     for p in w.people.iter() {
@@ -1819,6 +1810,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
         "shown": shown,
         "in_portal": in_portal,
         "roster": roster,
+        "counts": counts_json,
         "whispers": whispers,
         "targets": targets,
         "talks": d.talks.len(),

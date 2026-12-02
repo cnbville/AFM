@@ -1,0 +1,601 @@
+//! Counts (sanity check O4, 2026-12-01): one function for each kind of
+//! count the game shows of a team's roster or a recruiting class, and the
+//! words that say what each one counts.
+//!
+//! Before, every screen walked a roster, or everyone in the world, with
+//! its own filter, and its label never said which: the portal desk read
+//! "Your roster 109" beside "Roster cuts 99 of 105", and the class of 2027
+//! read 47 on Home, 47 on the board and 36 on the portal desk
+//! (`docs/trials/sanity-check-seed402-O4-trace.md`). Now each kind of
+//! count has one function here, the screens and the game logic that count
+//! the same thing read it, and each count carries its own words, so two
+//! numbers side by side say why they differ.
+//!
+//! - `roster`: who is on a team's books today. `roster_count` adds the
+//!   parts that tell it apart from the other roster numbers: the men whose
+//!   college football is over, the men in the portal, an NFL club's
+//!   practice squad and reserve lists. `playing_on` is the team room.
+//! - `places_used`: the places a roster takes under its limit in a named
+//!   season (`takes_a_place`), and the men on aid.
+//! - `places_next`: the places taken next fall, the room the portal and
+//!   the recruiting matching read (`recruiting::counted_rosters`).
+//! - `class`: one recruiting class at a program, committed, signed and
+//!   enrolled early, walk-ons apart, and its offers still out.
+//! - `places_left`: the class's places still open, your staff's estimate
+//!   (`recruiting::class_outlook`), in all and at each position.
+//!
+//! How it works: `docs/reference/how-it-works/counts.md`.
+
+use std::collections::HashSet;
+
+use super::folk::Team;
+use super::folk::persona::talk::standing::{Road, road};
+use super::front_office::college::ClassOutlook;
+use super::{Person, Stage, World, ncaa};
+use crate::positions::{POSITION_COUNT, Position};
+
+// --- Rosters ------------------------------------------------------------------------------
+
+/// Who is on a team's books today, as indices into `people`: every count
+/// of a roster starts from this list, and so do the Squad and the team
+/// room. A man out of football is on none. A college roster keeps a man
+/// until the rosters are rebuilt, so one who declared for the draft stays
+/// listed until the withdrawal date (three days); an NFL club's books hold
+/// its roster, practice squad and reserve lists.
+pub fn roster(w: &World, team: Team) -> Vec<usize> {
+    let listed: Vec<usize> = match team {
+        Team::College(p) => w.programs.get(p).map_or_else(Vec::new, |x| x.roster.clone()),
+        Team::Nfl(t) => w.clubs.get(t).map_or_else(Vec::new, |c| c.roster.clone()),
+        Team::High(h) => w.high_schools.get(h).map_or_else(Vec::new, |s| s.roster.clone()),
+        Team::Other(f) => {
+            w.others.teams.get(f).map_or_else(Vec::new, |t| t.roster.iter().map(|&k| k as usize).collect())
+        }
+    };
+    listed.into_iter().filter(|&k| w.people.get(k).is_some_and(|p| p.stage != Stage::Done)).collect()
+}
+
+/// Whether a man's college football is over while he is still on the
+/// books: his last season played, or he declared for the draft (the road
+/// the talks call draft bound). He is on the roster until he leaves, and
+/// not in the team room.
+pub fn done(w: &World, i: usize) -> bool {
+    road(w, i) == Road::DraftBound
+}
+
+/// The team room: the men on the roster still playing for the team, those
+/// whose college football is over left out (`done`).
+pub fn playing_on(w: &World, team: Team) -> Vec<usize> {
+    roster(w, team).into_iter().filter(|&i| !done(w, i)).collect()
+}
+
+/// A roster counted, with the parts that tell its number apart from the
+/// other roster numbers beside it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RosterCount {
+    /// Everyone on the books today (`roster`).
+    pub on: usize,
+    /// Of them, the men whose college football is over (`done`).
+    pub done: usize,
+    /// Of them, the men in the transfer portal.
+    pub portal: usize,
+    /// An NFL club's books by list: the roster (the offseason roster, then
+    /// the 53), the practice squad and the reserve lists.
+    pub nfl: Option<[usize; 3]>,
+}
+
+impl RosterCount {
+    /// The men still playing for the team: the team room.
+    pub fn playing_on(&self) -> usize {
+        self.on - self.done
+    }
+
+    /// What `on` counts.
+    pub fn label(&self) -> &'static str {
+        if self.nfl.is_some() { "on the books: the roster, the practice squad and reserve" } else { "on the roster" }
+    }
+
+    /// The parts, each with its number, in the order a screen shows them.
+    pub fn parts(&self) -> Vec<(usize, String)> {
+        let mut v = Vec::new();
+        if let Some([roster, squad, reserve]) = self.nfl {
+            v.push((roster, "on the roster".to_string()));
+            if squad > 0 {
+                v.push((squad, "on the practice squad".to_string()));
+            }
+            if reserve > 0 {
+                v.push((reserve, "on reserve".to_string()));
+            }
+            return v;
+        }
+        if self.done > 0 {
+            v.push((self.done, "whose college football is over".to_string()));
+        }
+        if self.portal > 0 {
+            v.push((self.portal, "in the portal".to_string()));
+        }
+        v
+    }
+
+    /// The count in words: "132 on the roster (26 whose college football
+    /// is over, 3 in the portal)".
+    pub fn words(&self) -> String {
+        format!("{} {}", self.on, self.text())
+    }
+
+    /// The words without the number: "on the roster (26 whose college
+    /// football is over, 3 in the portal)".
+    pub fn text(&self) -> String {
+        let parts: Vec<String> = self.parts().into_iter().map(|(n, t)| format!("{n} {t}")).collect();
+        if parts.is_empty() {
+            self.label().to_string()
+        } else if self.nfl.is_some() {
+            format!("on the books: {}", parts.join(", "))
+        } else {
+            format!("{} ({})", self.label(), parts.join(", "))
+        }
+    }
+}
+
+/// A team's roster counted (`RosterCount`).
+pub fn roster_count(w: &World, team: Team) -> RosterCount {
+    let men = roster(w, team);
+    let mut c = RosterCount { on: men.len(), ..Default::default() };
+    match team {
+        Team::College(_) => {
+            for &i in &men {
+                c.done += usize::from(done(w, i));
+                c.portal += usize::from(w.people[i].cal.portal.is_some());
+            }
+        }
+        Team::Nfl(t) if t < w.clubs.len() => {
+            // The front office's own counts by list (`pro::count`), the
+            // ones the cutdown and the roster limit read.
+            use super::pro::{Status, count};
+            c.nfl = Some([Status::Roster, Status::PracticeSquad, Status::Reserve].map(|s| count(w, t, s)));
+        }
+        Team::Nfl(_) => {}
+        Team::High(_) | Team::Other(_) => {}
+    }
+    c
+}
+
+// --- Places under the limit ---------------------------------------------------------------
+
+/// Whether a player takes a place under his program's limit (F17). The
+/// House era's limit counts the whole roster. Before it (and at the FCS
+/// programs that stayed out, D2 and junior colleges) the limit counts
+/// players on aid, and walk-ons sit outside it, except the specialists the
+/// class plan keeps in its own walk-on room under the limit.
+pub(crate) fn takes_a_place(p: &Person, whole_roster: bool, season: i32) -> bool {
+    // A 2020 senior back for his COVID year didn't count against the 2021
+    // scholarship limits (the NCAA's one-year exemption, A3).
+    if super::eligibility::covid_senior(p, season) {
+        return false;
+    }
+    // A player you cut (minor bug 60) is off the roster and leaves at the
+    // next window: his place goes to next year's class.
+    if p.cut_here().is_some() {
+        return false;
+    }
+    if whole_roster {
+        // The House settlement's designated student-athletes (real): a
+        // walk-on on a roster in 2024-25, or promised a place in the 2025
+        // class, never counts against the limit at any school.
+        !(p.walk_on && p.class_of <= ncaa::HOUSE_START)
+    } else {
+        !p.walk_on || p.player.position.is_specialist()
+    }
+}
+
+/// Whether a signee takes a place under the limit of the school he signed
+/// with (`takes_a_place` for a man not yet enrolled): every scholarship
+/// signee; a walk-on under the House limit unless he is one of its
+/// designated walk-ons, and under a scholarship limit only a specialist.
+pub(crate) fn signee_takes_a_place(p: &Person, signed_walk_on: bool, whole_roster: bool) -> bool {
+    match (whole_roster, signed_walk_on) {
+        (_, false) => true,
+        (true, true) => p.class_of > ncaa::HOUSE_START,
+        (false, true) => p.player.position.is_specialist(),
+    }
+}
+
+/// Whether a man on program `j`'s books takes a place there next fall
+/// (`season`), as a staff counts its room for transfers: he takes a place,
+/// and he is not in the portal, not declaring, not a junior college player
+/// signed with a four-year school and not out of seasons. A senior with no
+/// season left, an entrant and a declarer are leaving, so their places are
+/// open (minor bug 131).
+pub(crate) fn returns_to_a_place(p: &Person, j: usize, division: super::Division, whole: bool, season: i32) -> bool {
+    takes_a_place(p, whole, season)
+        && p.cal.portal.is_none()
+        && p.cal.declare_plan != Some(true)
+        && p.cal.signed.is_none_or(|s| s.program == j)
+        && !super::college::no_season_left(p, division, season - 1)
+}
+
+/// The school a signee not yet enrolled takes a place at next fall
+/// (`season`), if he takes one: a junior college mover is still on his old
+/// roster and counts only at his new school.
+pub(crate) fn signee_place(w: &World, p: &Person, season: i32) -> Option<usize> {
+    let s = p.cal.signed?;
+    if p.college == Some(s.program) {
+        return None;
+    }
+    let prog = w.programs.get(s.program)?;
+    signee_takes_a_place(p, s.walk_on, ncaa::whole_roster_limit(prog, season)).then_some(s.program)
+}
+
+/// Which places a count reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlacesFor {
+    /// The roster on the books today, under a named season's limit.
+    Season,
+    /// Next fall's roster: who returns and the signees (`places_next`).
+    NextFall,
+}
+
+/// A program's places under its roster limit in one season.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Places {
+    pub season: i32,
+    pub of: PlacesFor,
+    /// The men who take a place.
+    pub used: usize,
+    /// The men on aid (every scholarship player, walk-ons apart). Only on
+    /// the roster today (`PlacesFor::Season`).
+    pub aid: usize,
+    /// Every man on the roster still a college player, walk-ons in: the
+    /// squad (a man who declared, listed until the withdrawal date, out).
+    /// Only on the roster today.
+    pub men: usize,
+    /// The limit: the House era's roster limit, else the scholarship limit.
+    pub limit: usize,
+    /// The House era's whole-roster limit, where every body counts; else a
+    /// scholarship limit, where walk-ons sit outside it.
+    pub whole: bool,
+}
+
+impl Places {
+    /// Places still open under the limit.
+    pub fn open(&self) -> usize {
+        self.limit.saturating_sub(self.used)
+    }
+
+    /// Men over the limit.
+    pub fn over(&self) -> usize {
+        self.used.saturating_sub(self.limit)
+    }
+
+    /// What `used` counts, the season named.
+    pub fn label(&self) -> String {
+        let what = if self.whole { "roster places" } else { "places under the scholarship limit" };
+        match self.of {
+            PlacesFor::Season => format!("{what} used in {}", self.season),
+            PlacesFor::NextFall => format!("{what} taken for {}", self.season),
+        }
+    }
+
+    /// The count in words: "99 of 105 roster places used in 2026".
+    pub fn words(&self) -> String {
+        format!("{} of {} {}", self.used, self.limit, self.label())
+    }
+}
+
+/// The places program `j`'s roster takes under its limit in `season`: the
+/// college players on its books today who count against it
+/// (`takes_a_place`), and those on aid. The trim to the limit before camp
+/// (`roster_call`), the walk-on desk's room and the NIL desk read it too.
+pub fn places_used(w: &World, j: usize, season: i32) -> Places {
+    let prog = &w.programs[j];
+    let whole = ncaa::whole_roster_limit(prog, season);
+    let (mut used, mut aid, mut men) = (0, 0, 0);
+    for i in roster(w, Team::College(j)) {
+        let p = &w.people[i];
+        if p.stage != Stage::College || p.college != Some(j) {
+            continue;
+        }
+        men += 1;
+        used += usize::from(takes_a_place(p, whole, season));
+        aid += usize::from(!p.walk_on);
+    }
+    Places { season, of: PlacesFor::Season, used, aid, men, limit: ncaa::roster_limits(prog, season).0, whole }
+}
+
+/// The places taken at program `j` next fall (`season`, `next_fall`): the
+/// men who return to a place (`returns_to_a_place`) and the signees not
+/// yet enrolled (`signee_place`), the room the portal's market and the
+/// recruiting matching read (`recruiting::counted_rosters`, the same rules
+/// for every program at once).
+pub fn places_next(w: &World, j: usize, season: i32) -> Places {
+    let prog = &w.programs[j];
+    let whole = ncaa::whole_roster_limit(prog, season);
+    let back =
+        prog.roster.iter().filter(|&&i| returns_to_a_place(&w.people[i], j, prog.division, whole, season)).count();
+    let signed = w.people.iter().filter(|p| signee_place(w, p, season) == Some(j)).count();
+    Places {
+        season,
+        of: PlacesFor::NextFall,
+        used: back + signed,
+        aid: 0,
+        men: 0,
+        limit: ncaa::roster_limits(prog, season).0,
+        whole,
+    }
+}
+
+/// The season of the next fall camp: next fall, the season the portal's
+/// entrants and a class signing now play first.
+pub fn next_fall(w: &World) -> i32 {
+    if w.today > w.dates.fall_camp { w.year + 1 } else { w.year }
+}
+
+// --- Recruiting classes -------------------------------------------------------------------
+
+/// Where a member of a class stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InClass {
+    /// A verbal commitment, not signed.
+    Committed,
+    /// Signed and not yet on campus.
+    Signed,
+    /// On campus already, before his first season: an early enrollee, or
+    /// the whole class once it arrives in the summer.
+    Enrolled,
+}
+
+impl InClass {
+    fn index(self) -> usize {
+        match self {
+            InClass::Committed => 0,
+            InClass::Signed => 1,
+            InClass::Enrolled => 2,
+        }
+    }
+}
+
+/// The fall a recruit arrives in at the school he committed or signed to:
+/// a high schooler's committed class, and next fall for a signee (every
+/// signee is on campus by summer enrollment), a prep school or junior
+/// college player.
+pub fn arrives(w: &World, p: &Person) -> i32 {
+    if p.stage == Stage::HighSchool && p.cal.signed.is_none() { p.class_of } else { next_fall(w) }
+}
+
+/// Whether he is on campus at `j` and still to play his first season
+/// there: enrolled from high school or prep school (`j` his first school)
+/// with no season used, no redshirt year taken and none in play.
+fn enrolled_new(p: &Person, j: usize) -> bool {
+    p.stage == Stage::College
+        && p.college == Some(j)
+        && p.cal.signed.is_none()
+        && p.path.len() == 1
+        && p.college_seasons == 0
+        && !p.redshirt_used
+        && !p.cal.count_pending
+}
+
+/// Where a person stands in program `j`'s class of `year`, if he is in it:
+/// committed (a high schooler, a prep school or junior college player),
+/// signed and not yet enrolled, or on campus before his first season (only
+/// for the class arriving next fall).
+pub fn in_class(w: &World, p: &Person, j: usize, year: i32) -> Option<(InClass, bool)> {
+    if let Some(s) = p.cal.signed {
+        // Signed: his class is next fall's, wherever he signed from.
+        return (s.program == j && p.college != Some(j) && year == next_fall(w))
+            .then_some((InClass::Signed, s.walk_on));
+    }
+    if let Some(c) = p.cal.commit.filter(|c| c.0 == j) {
+        let recruit = matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
+            || super::front_office::college::is_juco_recruit(p);
+        if recruit && arrives(w, p) == year {
+            return Some((InClass::Committed, c.2));
+        }
+    }
+    (year == next_fall(w) && enrolled_new(p, j)).then_some((InClass::Enrolled, p.walk_on))
+}
+
+/// Whether he holds program `j`'s scholarship offer and hasn't answered it
+/// yet: not committed or signed to `j`, and not signed or enrolled
+/// anywhere (a man committed elsewhere can still flip). `board` holds your
+/// own offers out: your board is where they stand, since a signing stage
+/// rewrites a recruit's list of offers.
+fn offer_out(p: &Person, j: usize, board: &HashSet<u32>) -> bool {
+    let holds =
+        p.cal.offers.contains(&j) || p.cal.early_offers.iter().any(|o| o.0 == j) || board.contains(&p.player.id);
+    let recruit =
+        matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || super::front_office::college::is_juco_recruit(p);
+    holds && recruit && p.cal.signed.is_none() && p.cal.commit.is_none_or(|c| c.0 != j)
+}
+
+/// Your offers out on your board, when `j` is your program.
+fn board_offers(w: &World, j: usize) -> HashSet<u32> {
+    if super::front_office::program(w) != Some(j) {
+        return HashSet::new();
+    }
+    w.front_office.college.board.iter().filter(|t| t.offered.is_some() && t.pulled.is_none()).map(|t| t.id).collect()
+}
+
+/// One recruiting class at a program, counted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Class {
+    pub program: usize,
+    /// The fall the class arrives in.
+    pub year: i32,
+    /// At each position (index): committed, signed and enrolled, on
+    /// scholarship.
+    pub aid: [[usize; 3]; POSITION_COUNT],
+    /// The same for walk-ons.
+    pub walk_on: [[usize; 3]; POSITION_COUNT],
+    /// At each position (index): recruits of the class holding the
+    /// program's offer and not yet answering it (`offer_out`).
+    pub offers: [usize; POSITION_COUNT],
+    /// Of the signees, those signed to enroll early, in January.
+    pub early: usize,
+}
+
+impl Class {
+    fn sum(&self, k: usize, walk_ons: bool) -> usize {
+        self.aid.iter().map(|x| x[k]).sum::<usize>()
+            + if walk_ons { self.walk_on.iter().map(|x| x[k]).sum() } else { 0 }
+    }
+
+    /// Committed and not signed, walk-ons in.
+    pub fn committed(&self) -> usize {
+        self.sum(0, true)
+    }
+
+    /// Signed and not yet on campus, walk-ons in.
+    pub fn signed(&self) -> usize {
+        self.sum(1, true)
+    }
+
+    /// On campus already, walk-ons in.
+    pub fn enrolled(&self) -> usize {
+        self.sum(2, true)
+    }
+
+    /// Everyone in the class.
+    pub fn total(&self) -> usize {
+        self.committed() + self.signed() + self.enrolled()
+    }
+
+    /// Offers out to the class, not yet answered.
+    pub fn offers_out(&self) -> usize {
+        self.offers.iter().sum()
+    }
+
+    /// Of everyone, the walk-ons.
+    pub fn walk_ons(&self) -> usize {
+        self.walk_on.iter().map(|x| x.iter().sum::<usize>()).sum()
+    }
+
+    /// Scholarship commitments: the ones that hold a place in the class
+    /// plan's count (`places_left`).
+    pub fn aid_committed(&self) -> usize {
+        self.sum(0, false)
+    }
+
+    /// At one position: committed, signed and enrolled, walk-ons in.
+    pub fn at(&self, pos: Position) -> [usize; 3] {
+        let (a, b) = (self.aid[pos.index()], self.walk_on[pos.index()]);
+        [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+    }
+
+    /// What `total` counts.
+    pub fn label(&self) -> String {
+        format!("in the class of {}", self.year)
+    }
+
+    /// The parts, each with its number: committed, signed, enrolled early,
+    /// and the walk-ons among them.
+    pub fn parts(&self) -> Vec<(usize, &'static str)> {
+        let mut v: Vec<(usize, &'static str)> = Vec::new();
+        for (n, t) in [(self.committed(), "committed"), (self.signed(), "signed"), (self.enrolled(), "on campus")] {
+            if n > 0 {
+                v.push((n, t));
+            }
+        }
+        if self.walk_ons() > 0 {
+            v.push((self.walk_ons(), if self.walk_ons() == 1 { "a walk-on" } else { "walk-ons" }));
+        }
+        v
+    }
+
+    /// The count in words: "47 in the class of 2027: 35 committed, 11
+    /// signed, 1 on campus".
+    pub fn words(&self) -> String {
+        match self.total() {
+            0 => format!("Nobody {} yet", self.label()),
+            n => format!("{n} {}", self.text()),
+        }
+    }
+
+    /// The words without the number: "in the class of 2027: 35
+    /// committed, 11 signed, 1 on campus".
+    pub fn text(&self) -> String {
+        let mut parts: Vec<String> = Vec::new();
+        for (k, t) in self.parts() {
+            if t == "a walk-on" || t == "walk-ons" {
+                parts.push(format!("{} of them {t}", if k == 1 { "one".to_string() } else { k.to_string() }));
+            } else {
+                parts.push(format!("{k} {t}"));
+            }
+        }
+        if parts.is_empty() { self.label() } else { format!("{}: {}", self.label(), parts.join(", ")) }
+    }
+}
+
+/// Program `j`'s class arriving in the fall of `year`: every recruit
+/// committed or signed to it and every new man on campus before his first
+/// season (`in_class`), whether he is on your board or not, and the offers
+/// still out to the class. Home, the board, the portal desk, the map, the
+/// calendar, the team page and the handbook all count the class here.
+pub fn class(w: &World, j: usize, year: i32) -> Class {
+    let mut c = Class {
+        program: j,
+        year,
+        aid: [[0; 3]; POSITION_COUNT],
+        walk_on: [[0; 3]; POSITION_COUNT],
+        offers: [0; POSITION_COUNT],
+        early: 0,
+    };
+    let board = board_offers(w, j);
+    for p in &w.people {
+        let k = p.player.position.index();
+        if let Some((at, walk_on)) = in_class(w, p, j, year) {
+            let row = if walk_on { &mut c.walk_on[k] } else { &mut c.aid[k] };
+            row[at.index()] += 1;
+            c.early += usize::from(at == InClass::Signed && p.cal.signed.is_some_and(|s| s.early_enrollee));
+        } else if offer_out(p, j, &board) && arrives(w, p) == year {
+            c.offers[k] += 1;
+        }
+    }
+    c
+}
+
+/// The people in program `j`'s class of `year` (`in_class`), with where
+/// each stands and whether he walks on, in people order.
+pub fn class_members(w: &World, j: usize, year: i32) -> Vec<(usize, InClass, bool)> {
+    w.people.iter().enumerate().filter_map(|(i, p)| in_class(w, p, j, year).map(|x| (i, x.0, x.1))).collect()
+}
+
+/// The class signing next's places still open, your staff's estimate: the
+/// class plan's places for it (`recruiting::class_outlook`, already less
+/// its signees and the men on campus) less its scholarship commitments, in
+/// all and at each position. A forecast: the plan reads who it expects to
+/// leave before next fall, so it moves as they do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlacesLeft {
+    /// The class (its fall).
+    pub year: i32,
+    /// Open places in the class.
+    pub open: usize,
+    /// Open places at each position (index).
+    pub at: [usize; POSITION_COUNT],
+}
+
+impl PlacesLeft {
+    pub fn label(&self) -> &'static str {
+        if self.open == 1 { "place left, your staff's estimate" } else { "places left, your staff's estimate" }
+    }
+
+    pub fn words(&self) -> String {
+        format!("{} {}", self.open, self.label())
+    }
+}
+
+/// The class signing next's places still open at program `j`
+/// (`PlacesLeft`), from the class plan and `class`.
+pub fn places_left(w: &World, j: usize) -> PlacesLeft {
+    let o = super::recruiting::class_outlook(w, j);
+    left_of(&o, &class(w, j, o.sign_year))
+}
+
+/// `places_left` from a class plan and its class, both already read.
+pub fn left_of(o: &ClassOutlook, c: &Class) -> PlacesLeft {
+    let mut at = [0; POSITION_COUNT];
+    for (k, n) in at.iter_mut().enumerate() {
+        *n = o.need[k].saturating_sub(c.aid[k][0]);
+    }
+    PlacesLeft { year: o.sign_year, open: o.slots.saturating_sub(c.aid_committed()), at }
+}

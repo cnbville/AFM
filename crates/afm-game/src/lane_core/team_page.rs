@@ -305,28 +305,19 @@ fn picks(w: &World, c: usize) -> Value {
 fn college_books(w: &World, j: usize) -> Value {
     let o = desk::outlook(w, j);
     let sign = o.sign_year;
-    // Commitments and signees for the class, by position.
-    let mut have = [0usize; afm_engine::positions::POSITION_COUNT];
-    let mut total = 0;
-    for p in &w.people {
-        if p.class_of != sign {
-            continue;
-        }
-        let here = match (p.cal.signed, p.cal.commit) {
-            (Some(s), _) => s.program == j && !s.walk_on,
-            (None, Some(c)) => c.0 == j && !c.2,
-            _ => false,
-        };
-        if here {
-            have[p.player.position.index()] += 1;
-            total += 1;
-        }
-    }
+    // The class on scholarship by position, as every screen counts it
+    // (`counts::class`), against its places there: the plan's places left
+    // plus the men already signed or on campus.
+    let class = afm_engine::world::counts::class(w, j, sign);
+    let have: Vec<usize> = class.aid.iter().map(|x| x.iter().sum()).collect();
+    let placed = |k: usize| o.need[k] + class.aid[k][1] + class.aid[k][2];
     let needs: Vec<Value> = NEED_POS
         .iter()
-        .filter(|pos| o.need[pos.index()] + have[pos.index()] > 0)
-        .map(|pos| json!({ "pos": pos.name(), "need": o.need[pos.index()].max(have[pos.index()]), "have": have[pos.index()] }))
+        .filter(|pos| placed(pos.index()) + have[pos.index()] > 0)
+        .map(|pos| json!({ "pos": pos.name(), "need": placed(pos.index()).max(have[pos.index()]), "have": have[pos.index()] }))
         .collect();
+    let total: usize = have.iter().sum();
+    let places = o.slots + class.aid.iter().map(|x| x[1] + x[2]).sum::<usize>();
     let (rank, of, conf_rank, conf_of) = crate::lane_frontoffice::college::class_ranks(w, j, sign);
     // The portal this cycle: who left (or is shopping) and who came in. A
     // transfer is new until his first development step at the school, the
@@ -372,7 +363,8 @@ fn college_books(w: &World, j: usize) -> Value {
         "sign_year": sign,
         "needs": needs,
         "committed": total,
-        "places": o.slots,
+        "places": places,
+        "class": crate::counts::class_json(&class),
         "rank": rank, "rank_of": of, "conf_rank": conf_rank, "conf_of": conf_of,
         "division": w.programs[j].division.name(),
         "portal": {
@@ -405,8 +397,8 @@ pub fn blocks(w: &World, t: TeamRef, v: &mut Value) {
         TeamRef::Nfl(c) => v["books"] = nfl_books(w, c),
         TeamRef::College(j) => v["books"] = college_books(w, j),
         TeamRef::HighSchool(h) => {
-            let s = &w.high_schools[h];
-            v["roster_count"] = json!(s.roster.len());
+            // The roster as the Squad counts it (`counts::roster`).
+            v["roster_count"] = json!(views::roster_people(w, t).len());
             v["alive"] = json!(w.hs_alive(h));
             v["hs"] = super::team_page_hs::books(w, h);
         }

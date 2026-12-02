@@ -276,9 +276,9 @@ fn page(w: &World) -> Result<Value, String> {
         }
         TeamRef::College(p) => {
             let n = w.new_teams.program(p).ok_or("Your program isn't new.")?;
-            let squad = w.programs[p].roster.len();
-            let coming = w.people.iter().filter(|x| x.cal.signed.is_some_and(|s| s.program == p)).count();
-            let committed = w.people.iter().filter(|x| x.cal.commit.is_some_and(|c| c.0 == p)).count();
+            // The squad and the class as every screen counts them (`counts`).
+            let squad = afm_engine::world::counts::roster(w, afm_engine::world::folk::Team::College(p)).len();
+            let (committed, coming) = crate::counts::commits_and_signees(w, p);
             json!({
                 "kind": "college", "team": brief, "build": n.build, "first": n.first, "restart": n.restart,
                 "building": w.new_teams.build_year(p, year),
