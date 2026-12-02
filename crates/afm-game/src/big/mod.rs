@@ -220,18 +220,31 @@ pub fn watching() -> bool {
 
 /// The world's prints before a command the watch reads, or None for the
 /// commands it leaves alone: those that play days and the confirmed card,
-/// and a table command whose arguments make a move (it asked first). A
-/// table command whose arguments make no move (a trade call turned down, a
-/// meeting's answer that isn't final) is watched, so its "no move" holds.
+/// a table command whose arguments make a move (it asked first), and a
+/// typed line's final reading landed from its own card. A table command
+/// whose arguments make no move (a trade call turned down, a meeting's
+/// answer that isn't final) is watched, so its "no move" holds.
 pub fn before(w: Option<&World>, cmd: &str, args: &Value) -> Option<print::Print> {
     if TIME.contains(&cmd) || CONFIRMS.contains(&cmd) {
         return None;
     }
     let w = w?;
-    if of(cmd).is_some_and(|b| (b.said)(w, args).is_some()) {
+    if of(cmd).is_some_and(|b| (b.said)(w, args).is_some()) || final_reading(w, cmd, args) {
         return None;
     }
     Some(print::of(w))
+}
+
+/// A typed line in a meeting that read as an answer that can't be undone
+/// comes back unsure, on a card with that one reading, and lands only when
+/// you pick it there (`people_say` with `ticket` and `pick`): that card is
+/// its question, as the talk card is a talk's (`live_talk/say`).
+fn final_reading(w: &World, cmd: &str, args: &Value) -> bool {
+    cmd == "people_say"
+        && args.get("pick").and_then(Value::as_u64).is_some_and(|code| {
+            said::people_answer(w, &json!({ "id": args.get("id").cloned().unwrap_or(Value::Null), "code": code }))
+                .is_some()
+        })
 }
 
 /// After the command: a roster, staff, contract or offer it changed

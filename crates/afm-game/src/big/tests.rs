@@ -12,18 +12,40 @@ fn game() -> Game {
     Game::new(dir)
 }
 
-/// Every row names a command the game has, once, and none is also a
-/// command the watch leaves alone.
+/// The game's source files outside this module and the tests, with their
+/// paths.
+fn sources() -> Vec<(String, String)> {
+    fn walk(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            let name = p.to_string_lossy().to_string();
+            if p.is_dir() {
+                if !name.ends_with("/big") {
+                    walk(&p, out);
+                }
+            } else if name.ends_with(".rs") && !name.ends_with("tests.rs") {
+                out.push((name, std::fs::read_to_string(&p).unwrap()));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut out);
+    out
+}
+
+/// Every row names a command the game answers (a match arm of its own in
+/// a lane), once, and none is also a command the watch leaves alone. Read
+/// from the source, since many lanes only answer with a world loaded.
 #[test]
 fn every_row_is_a_real_command_once() {
-    let mut g = game();
+    let src = sources();
     for (k, b) in TABLE.iter().enumerate() {
         assert!(!TABLE[..k].iter().any(|x| x.cmd == b.cmd), "{} is in the table twice", b.cmd);
         assert!(!TIME.contains(&b.cmd) && !CONFIRMS.contains(&b.cmd), "{} is both big and left alone", b.cmd);
-        let r = g.call(b.cmd, &json!({ "confirmed": true }));
+        let arms = [format!("\"{}\" =>", b.cmd), format!("\"{}\" |", b.cmd), format!("| \"{}\"", b.cmd)];
         assert!(
-            !matches!(&r, Err(e) if e.starts_with("Unknown command")),
-            "{} is in the table but the game has no such command",
+            src.iter().any(|(_, text)| text.lines().any(|l| arms.iter().any(|a| l.contains(a.as_str())))),
+            "{} is in the table but no lane answers it",
             b.cmd
         );
     }
