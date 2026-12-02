@@ -72,6 +72,7 @@ SP1 to SP7 and SP8's design start at once. They touch different code; SP5 and SP
 ### SP8, fresh load (item 8)
 - Cause: a load frees the old world first, and freeing walks every person, so a squeezed Mac reads the old world back from swap only to throw it away. Held to 3 GB, a load brought back 5.46 GB against 1.79 GB for an open.
 - Design first (docs only, for Cain's yes): the game in a second process that the app starts again on a load. What moves out of `app/src-tauri/src/main.rs`, how the page's calls reach it, the autosave, errors and a crash. The build comes after SP1 to SP7.
+- Spec: `docs/design/fresh-load.md` (2026-12-02), four questions for Cain.
 
 ### SP11, iMac measure (item 11)
 - Once SP1 to SP4 are in a Mac build Cain has: the same steps as `run1.py` and `run2.py` on his full-size saves through Remote Control, with `vm_stat` and swap use at each step. About an hour with the iMac left alone, so ask Cain for the hour first.
