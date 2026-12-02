@@ -1512,8 +1512,9 @@ pub(crate) fn win_chance(a: f64, b: f64, spread: f64, home: f64) -> f64 {
 }
 
 /// Level ratings for the season just played (note 8): "89 among seniors".
-/// High schoolers are ranked against everyone their age, college players on
-/// the FBS scale (FCS and small-college tape discounted), as in `level_rating`.
+/// High schoolers are ranked against their class (`season_group`), college
+/// players on the FBS scale (FCS and small-college tape discounted), as in
+/// `level_rating`.
 pub(crate) fn attach_level_ratings(w: &mut World) {
     use crate::level_rating::{
         LevelGroup, LevelScale, Pool, PositionAligner, ScaleHistory, SeasonAnchors, level_group, level_rating,
@@ -1530,7 +1531,7 @@ pub(crate) fn attach_level_ratings(w: &mut World) {
             if s.age + 1 != p.player.age || !sets_level_scale(s.level) {
                 continue;
             }
-            if let Some(key) = level_group(s.level, class_age(p, s)) {
+            if let Some(key) = season_group(p, s) {
                 groups
                     .entry(key)
                     .or_default()
@@ -1605,34 +1606,26 @@ fn class_age(p: &super::Person, s: &crate::player::SeasonRecord) -> u32 {
     if s.level == Level::HS { (s.age as i32 - p.years_off_class()).max(0) as u32 } else { s.age }
 }
 
-/// His class in a season's words, for the badge: "Senior" for a high
-/// schooler in his last year, "FBS" for a college player (FCS and small
-/// colleges are put on the FBS scale).
-fn level_words(p: &super::Person, s: &crate::player::SeasonRecord) -> &'static str {
-    match s.level {
-        Level::HS => match class_age(p, s) {
-            ..=14 => "Freshman",
-            15 => "Sophomore",
-            16 => "Junior",
-            _ => "Senior",
-        },
-        _ => "FBS",
-    }
+/// The group a season is rated in: a high schooler with his class, not his
+/// age (minor bug 52), every college player together, a pro in none. The
+/// world's ratings, the badge and its hover all group by this.
+pub fn season_group(p: &super::Person, s: &crate::player::SeasonRecord) -> Option<crate::level_rating::LevelGroup> {
+    crate::level_rating::level_group(s.level, class_age(p, s))
 }
 
 /// The level badge from a read of his overall (minor bugs 49-52): the read
 /// placed on the scale of the group his season `k` rated him in, the way
 /// the true ratings are placed (his position aligned, a small school's
-/// discount), and the words of that season ("Senior level 89", "FBS level
-/// 73"). None for a pro or a group with no scale yet.
-pub fn level_from_read(w: &World, i: usize, k: usize, centre: f64) -> Option<(u8, &'static str)> {
-    use crate::level_rating::{level_group, level_rating, pooled_level_scale};
+/// discount), with where it stands ("89 among seniors", "73 among FBS
+/// players"; sanity check O3). None for a pro or a group with no scale yet.
+pub fn level_from_read(w: &World, i: usize, k: usize, centre: f64) -> Option<crate::level_rating::Standing> {
+    use crate::level_rating::{Standing, level_rating, pooled_level_scale};
     let p = w.people.get(i)?;
     let s = p.player.history.get(k)?;
     if s.level == Level::NFL {
         return None;
     }
-    let key = level_group(s.level, class_age(p, s))?;
+    let key = season_group(p, s)?;
     let h = w.level_scales.iter().find(|h| h.group == key)?;
     let scale = pooled_level_scale(&h.end);
     if scale.points.is_empty() {
@@ -1644,7 +1637,7 @@ pub fn level_from_read(w: &World, i: usize, k: usize, centre: f64) -> Option<(u8
         _ => 0.0,
     };
     let x = h.align.as_ref().map_or(centre - discount, |a| a.align(p.player.position, centre - discount));
-    Some((level_rating(x, s.level, Some(&scale)), level_words(p, s)))
+    Some(Standing { rating: level_rating(x, s.level, Some(&scale)), group: key })
 }
 
 /// The pool a season's badge is read against, for its marks.

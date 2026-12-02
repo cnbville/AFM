@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 use afm_engine::body::body_now;
 use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness};
+use afm_engine::level_rating::Standing;
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
 use afm_engine::world::coach::{Employer, Role};
@@ -359,33 +360,29 @@ fn level_name(l: Level) -> &'static str {
     }
 }
 
-/// "Senior level 89", "FBS level 73": his level badge (minor bug 55).
-fn level_rating(w: &World, k: usize) -> Option<String> {
-    let (r, words) = level_read(w, k)?;
-    Some(format!("{words} level {r}"))
+/// His level rating as the screens get it (sanity check O3): the number
+/// with the words that say where it stands, `{ "n": 89, "words": "among
+/// seniors" }`, null for a pro or a player nobody of yours has seen.
+fn level_rating(w: &World, k: usize) -> Value {
+    level_read(w, k).map_or(Value::Null, standing_json)
+}
+
+/// A level rating for the screens, the one form every page sends (sanity
+/// check O3): the screens draw it with `standing()` (`app.js`), so the
+/// number never shows without its words.
+pub(crate) fn standing_json(s: Standing) -> Value {
+    json!({ "n": s.rating, "words": s.words() })
 }
 
 /// His level badge from your staff's read (minor bugs 49-52): your staff's
 /// overall now placed on the scale of his newest season's group (his class
-/// at high school, every FBS player in college), in that season's words.
+/// at high school, every FBS player in college), with where it stands.
 /// Nothing for a pro or a player nobody of yours has seen.
-pub(crate) fn level_read(w: &World, k: usize) -> Option<(u8, &'static str)> {
+pub(crate) fn level_read(w: &World, k: usize) -> Option<Standing> {
     let p = w.people.get(k)?;
     let last = p.player.history.len().checked_sub(1)?;
     let centre = reads::seen(w, k).now?.0;
     afm_engine::world::level_from_read(w, k, last, centre)
-}
-
-/// The badge's marks for its hover (minor bug 56): what each level means
-/// at his pool, from the scale's own anchors.
-pub(crate) fn level_marks(w: &World, k: usize) -> Value {
-    let Some(h) = w.people.get(k).and_then(|p| p.player.history.last()) else { return Value::Null };
-    match afm_engine::world::level_pool(h.level) {
-        Some(pool) => {
-            json!(afm_engine::level_rating::marks(pool).into_iter().map(|(t, r)| json!([t, r])).collect::<Vec<_>>())
-        }
-        None => Value::Null,
-    }
 }
 
 /// Measurables with where each was taken (S2).
@@ -791,10 +788,9 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["jersey"] = json!(team.and_then(|t| people::jersey(w, t, k)));
     // The name he goes by, wherever he shows (stories, A14).
     v["nick"] = json!(w.nickname_of(id));
-    v["level_rating"] = json!(level_rating(w, k));
+    v["level_rating"] = level_rating(w, k);
     // When he can sign with your team and his first day with it (Cain, 2026-11-15).
     v["joining"] = json!(crate::joining::line(w, id));
-    v["level_marks"] = level_marks(w, k);
     v["measurables"] = json!(measurables(w, k));
     v["key_mental"] = json!(mental);
     v["fit"] = json!(position_fit(w, k));
@@ -879,7 +875,7 @@ pub fn peek(w: &World, args: &Value) -> Result<Value, String> {
                 "class": views::class_text(w, p), "team": team.map(|t| views::team_brief(w, t)), "where": views::where_now(w, p),
                 "ht": views::ft_in(shown_body(w, p, own).0), "wt": shown_body(w, p, own).1.round(), "stars": p.stars,
                 "read": reads::overall(w, k).json(), "yours": reads::mine(w, k).json(),
-                "level_rating": level_rating(w, k), "level_marks": level_marks(w, k), "last": lines["last"], "last_label": lines["last_label"], "now": lines["now"], "now_label": lines["now_label"], "status": views::status_text(w, p),
+                "level_rating": level_rating(w, k), "last": lines["last"], "last_label": lines["last_label"], "now": lines["now"], "now_label": lines["now_label"], "status": views::status_text(w, p),
                 "listed": desk::is_listed(w, id), "noted": desk::has_note(w, id),
                 "jersey": team.and_then(|t| people::jersey(w, t, k)),
                 "initials": p.name.split_whitespace().filter_map(|s| s.chars().next()).take(2).collect::<String>(),
@@ -1145,7 +1141,7 @@ pub fn compare(w: &World, args: &Value) -> Value {
             Some(json!({
                 "id": id, "name": v["name"], "pos": v["pos"], "age": v["age"], "team": v["team"], "class": v["class"],
                 "ht": v["ht"], "wt": v["wt"], "stars": v["stars"], "ovr": v["ovr"], "groups": v["groups"], "mine": v["mine"], "yours": v["yours"],
-                "level_rating": level_rating(w, k), "level_marks": level_marks(w, k),
+                "level_rating": level_rating(w, k),
                 "last": lines["last"], "last_label": lines["last_label"], "now": lines["now"], "now_label": lines["now_label"],
             }))
         })

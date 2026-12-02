@@ -541,6 +541,39 @@ mod screen_names {
     }
 }
 
+/// A level rating is his place on his group's 1-99 scale, not his rating,
+/// so it never shows without the words that say where it stands, "89 among
+/// seniors" (sanity check seed 402, O3). Before it the player page cut the
+/// number off "Senior level 89" with a pattern and showed it alone in large
+/// type beside his rating's range, and each screen labelled it its own way.
+/// Every screen line that reads the game's `level_rating` draws it with
+/// `standing()` (`app.js`).
+#[cfg(test)]
+mod level_standing {
+    #[test]
+    fn every_level_rating_on_screen_says_where_it_stands() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let index = std::fs::read_to_string(ui.join("index.html")).unwrap();
+        let (mut bare, mut drawn) = (Vec::new(), 0);
+        for src in index.split("<script src=\"").skip(1).filter_map(|s| s.split('"').next()) {
+            let Ok(text) = std::fs::read_to_string(ui.join(src)) else { continue };
+            for (n, line) in text.lines().enumerate() {
+                let code = line.trim_start();
+                if !line.contains("level_rating") || code.starts_with("//") || code.starts_with('*') {
+                    continue;
+                }
+                if line.contains("standing(") {
+                    drawn += 1;
+                } else {
+                    bare.push(format!("{src}:{}", n + 1));
+                }
+            }
+        }
+        assert!(bare.is_empty(), "a level rating drawn without standing(): {bare:?}");
+        assert!(drawn >= 5, "the peek, the read card, the hero, compare and the squad boards draw it: {drawn}");
+    }
+}
+
 /// The player page's tabs live in one table, `PLAYER_TAB_GROUPS` in
 /// `screens/core.js`: the groups on the top row, each with its own tabs.
 /// Before it each lane slid its tab in after another one while its script

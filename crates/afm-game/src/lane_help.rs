@@ -7,9 +7,10 @@
 //! - H2 `last_year`: how your staff's read of a rating moved since the last
 //!   season it kept (`Career::kept_reads`) and the biggest reasons it can
 //!   see. `lane_ratings::card` adds it to the range's hover card.
-//! - H3 `help_level`: what a level badge ("FBS level 73", lane 7's read of
-//!   your staff) is placed against, its five-season scale and how many
-//!   rated above that last season.
+//! - H3 `help_level`: what a level rating ("73 among FBS players", lane 7's
+//!   read of your staff) is, that lists show the same read as a range, what
+//!   it is placed against, its five-season scale and how many rated above
+//!   that last season.
 //! - H4 `why_here`: who put a man on a depth chart spot, why, and who else
 //!   could play it (board 37, WhyHerePB; `lane_squadboards::depth`).
 //! - H5 `weak_spots`: the lineup choices of yours your staff thinks are
@@ -24,12 +25,12 @@
 
 use afm_engine::attributes::{Attr, AttributeGroup};
 use afm_engine::calendar::Date;
-use afm_engine::level_rating::{LevelGroup, level_group};
-use afm_engine::player::{DevelopmentEvent as E, PlayingTime};
+use afm_engine::level_rating::{LevelGroup, among};
+use afm_engine::player::{DevelopmentEvent as E, Level, PlayingTime};
 use afm_engine::positions::Position;
 use afm_engine::world::program::GradeCat;
 use afm_engine::world::staff_read::{self as sr, Job};
-use afm_engine::world::{Stage, World};
+use afm_engine::world::{Stage, World, season_group};
 use serde_json::{Value, json};
 
 use crate::lane_squadboards::{cap, families, first_last, health, key_attrs, mid};
@@ -570,17 +571,22 @@ fn level_help(w: &World, id: u32) -> Reply {
     let i = views::person_index(w, id).ok_or("That player is no longer in football.")?;
     let p = &w.people[i];
     let h = p.player.history.last().ok_or("He has no rated season yet.")?;
-    let group = level_group(h.level, h.age).ok_or("Pros carry no level rating.")?;
+    if h.level == Level::NFL {
+        return Err("Pros carry no level rating.".into());
+    }
     // Lane 7's badge (minor bugs 49-56): your staff's read placed on the
-    // scale of his newest season's group.
-    let (r, words) = crate::lane_core::pages::level_read(w, i).ok_or("Your staff hasn't read him yet.")?;
+    // scale of his newest season's group, with where it stands (sanity
+    // check O3).
+    let st = crate::lane_core::pages::level_read(w, i).ok_or("Your staff hasn't read him yet.")?;
+    let r = st.rating;
     let rating = |s: &afm_engine::player::SeasonRecord| s.level_rating_end.or(s.level_rating);
-    // Last season's rated rows in his group, as the world rates them
-    // (`attach_level_ratings`): the scale the badge is placed on.
+    // Last season's rated rows in his group, grouped as the world rates
+    // them (`attach_level_ratings`: a high schooler with his class): the
+    // scale the badge is placed on.
     let (mut above, mut total) = (0u32, 0u32);
     for q in &w.people {
         let Some(s) = q.player.history.last() else { continue };
-        if s.age + 1 != q.player.age || level_group(s.level, s.age) != Some(group) {
+        if s.age + 1 != q.player.age || season_group(q, s) != Some(st.group) {
             continue;
         }
         if let Some(x) = rating(s) {
@@ -591,9 +597,21 @@ fn level_help(w: &World, id: u32) -> Reply {
         }
     }
     let fresh = h.age + 1 == p.player.age;
-    let pool = match group {
-        LevelGroup::College => "Every college player on one scale. FBS seasons set it; an FCS player's read counts one point lower and a smaller college's five.".to_string(),
-        LevelGroup::HS(_) => format!("Every high school {} in the country.", plural_class(words)),
+    let (who, pool) = match st.group {
+        LevelGroup::College => (
+            among(st.group).to_string(),
+            "Every college player on one scale. FBS seasons set it; an FCS player's read counts one point lower and a smaller college's five.".to_string(),
+        ),
+        LevelGroup::HS(_) => (
+            format!("high school {} nationwide", among(st.group)),
+            format!("All high school {} in the country, on one scale.", among(st.group)),
+        ),
+    };
+    // The same read as the lists show it (sanity check O3): his rating, a
+    // range on the overall scale.
+    let lists = match reads::overall(w, i) {
+        Read::Range(lo, hi) => format!(" Lists show the same read as his rating, a range: {}.", reads::pair(lo, hi)),
+        Read::NotSeen => String::new(),
     };
     let marks = afm_engine::world::level_pool(h.level)
         .map(|pl| {
@@ -606,26 +624,18 @@ fn level_help(w: &World, id: u32) -> Reply {
         })
         .unwrap_or_default();
     Ok(json!({
-        "title": format!("{words} level {r}"),
+        "title": st.to_string(),
         "rating": r,
-        "what": "Your staff's read of his overall now, set against his own position so a 73 means the same at every spot, then placed on his group's scale.",
-        "pool": pool,
+        "what": format!("Where your staff's read puts him among {who}, from 1 to 99.{lists}"),
+        "pool": format!("{pool} His read is set against his own position first, so the number means the same at every spot."),
         "scale": format!("Pooled over the last five seasons' final ratings: {marks}."),
         "above": if fresh && total > 0 {
             Some(format!("{} rated above {r} last season, of {}.", count_words(above), thousands(total)))
         } else {
             None
         },
-        "public": "It comes from your staff's read, so another staff may place him higher or lower. The range is the same read in full.",
+        "public": "It comes from your staff's read, so another staff may place him higher or lower.",
     }))
-}
-
-/// "Senior" -> "seniors", for the high school pool's words.
-fn plural_class(words: &str) -> String {
-    match words {
-        "Freshman" => "freshmen".into(),
-        w => format!("{}s", w.to_lowercase()),
-    }
 }
 
 fn count_words(n: u32) -> String {

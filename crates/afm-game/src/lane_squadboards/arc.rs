@@ -281,11 +281,11 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
             "line": stat.and_then(|s| s["line"].as_str()),
             "what": what_happened(h),
             // The badge from the read your staff kept that season (minor
-            // bug 49), never his hidden rating.
+            // bug 49), never his hidden rating, with where it stood then.
             "level_rating": kr.and_then(|r| {
                 let c = (r.ovr[0] as f64 + r.ovr[1] as f64) / 2.0;
                 (r.ovr[1] > 0).then(|| afm_engine::world::level_from_read(w, i, k, c)).flatten()
-            }).map(|(r, words)| format!("{words} level {r}")),
+            }).map(crate::lane_core::pages::standing_json),
         }));
         if let Some(r) = kr {
             points.push(json!({
@@ -307,7 +307,7 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
         table.push(json!({
             "season": w.year, "age": age, "level": level_word(level_now), "pos": pos.name(), "team": team_now,
             "read": ovr.json(), "yours": mine_now, "keys": key_now, "now": true,
-            "level_rating": crate::lane_core::pages::level_read(w, i).map(|(r, words)| format!("{words} level {r}")),
+            "level_rating": crate::lane_core::pages::level_read(w, i).map(crate::lane_core::pages::standing_json),
             "games": this_stat.and_then(|s| s["games"].as_u64()),
             "line": this_stat.and_then(|s| s["line"].as_str()),
             "what": "This season, so far",
