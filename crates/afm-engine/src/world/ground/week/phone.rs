@@ -5,6 +5,7 @@
 
 use super::road::{Visited, names};
 use super::{CallBack, Done, DoneKind, monday_of, seat_program};
+use crate::calendar::short_text;
 use crate::calendar::{Date, Moment, Weekday};
 use crate::world::World;
 use crate::world::ground::people::{self, Who};
@@ -17,10 +18,8 @@ pub const CALL_HOURS: f32 = 0.25;
 /// past it he hangs up (proposed, not confirmed).
 pub const WAITS: i32 = 60;
 
-/// A local minute's clock ("1:20 PM").
-pub fn clock(minute: u16) -> String {
-    crate::calendar::zone::clock(minute)
-}
+/// A local minute's clock ("1:20 PM", `calendar::text`).
+pub use crate::calendar::clock;
 
 fn eastern(w: &World, d: Date, minute: u16) -> Moment {
     w.seat_zone().to_eastern(Moment::at(d, minute / 60, minute % 60))
@@ -205,7 +204,7 @@ pub fn call(w: &mut World, who: Who) -> Result<String, String> {
     w.ground.week.phone.push(CallBack { id, who, date: day, minute: hour, matters: true, state: 0, tries: 0 });
     Ok(format!(
         "{name} is teaching. You left a message: he calls back {} at {}.",
-        if day == d { "today".to_string() } else { super::beat::short(day) },
+        if day == d { "today".to_string() } else { short_text(day) },
         clock(hour)
     ))
 }
@@ -493,7 +492,7 @@ pub fn in_flight(w: &World) -> Vec<Flight> {
             what: format!("{} ({}) calling back", people::name(w, c.who), where_words(w, c.who)),
             lands: format!(
                 "{}by his {} planning period",
-                if c.date == d { String::new() } else { format!("{}, ", super::beat::short(c.date)) },
+                if c.date == d { String::new() } else { format!("{}, ", short_text(c.date)) },
                 clock(c.minute)
             ),
             date: c.date,
@@ -513,7 +512,7 @@ pub fn in_flight(w: &World) -> Vec<Flight> {
         let name = crate::world::scouting::place(w, q.id).map_or_else(String::new, |i| w.people[i].name.clone());
         v.push(Flight {
             what: format!("{name}'s tape from {}", q.from),
-            lands: format!("by {}", super::beat::short(q.by)),
+            lands: format!("by {}", short_text(q.by)),
             date: q.by,
             minute: None,
         });
@@ -548,14 +547,14 @@ pub fn in_flight(w: &World) -> Vec<Flight> {
     for (day, n, k) in hosted {
         v.push(Flight {
             what: format!("{n} {}{} on your campus", k, if n == 1 { "" } else { "s" }),
-            lands: super::beat::short(day),
+            lands: short_text(day),
             date: day,
             minute: None,
         });
     }
     let may = super::beat::may_list_day(d.year());
     if may > d && may.days_to(d) > -8 {
-        v.push(Flight { what: "The May list".into(), lands: super::beat::short(may), date: may, minute: Some(8 * 60) });
+        v.push(Flight { what: "The May list".into(), lands: short_text(may), date: may, minute: Some(8 * 60) });
     }
     v.sort_by_key(|f| (f.date, f.minute.unwrap_or(0)));
     v

@@ -293,9 +293,28 @@ function goBackTo(n) {
   S.route = r;
   render(r.scroll);
 }
+// A screen that hands its page to another screen (an old key, a seat's own
+// screen, a host's tab): redirect(from, to, args) draws `to` and moves the
+// route being drawn (the page beside's while it draws) from `from` to it,
+// in place, so a sidebar click stays the start of the path and back leads
+// where it did. A screen drawn inside another one leaves the route be.
+// Every hand-over goes through here: two screens that built a new route
+// lost the sidebar click, and the path read "The hunt › Squad · Draft"
+// after a click on Draft outlook (sanity check seed 402, N4).
+function moveRoute(from, to, args = {}) {
+  const r = S.besideDrawing ? S.beside : S.route;
+  if (r && r.screen === from) { r.screen = to; r.args = args; }
+}
+function redirect(from, to, args = {}) {
+  moveRoute(from, to, args);
+  return screens[to](args);
+}
 // A screen names itself for the path: title("Jalen Carter", "Development").
+// A part that repeats the name adds nothing ("The meeting at the map", not
+// "The meeting at the map · The meeting at the map", N4).
 function title(t, sub) {
-  S.title = sub ? `${t} · ${sub}` : t;
+  const same = String(sub ?? "").trim().toLowerCase() === String(t ?? "").trim().toLowerCase();
+  S.title = sub && !same ? `${t} · ${sub}` : t;
 }
 
 // ---------- icons ----------
@@ -679,7 +698,8 @@ async function render(scroll) {
       return;
     }
     if (!S.status) S.status = await api("status");
-    if (!screens[r.screen]) { S.route = { screen: "home", args: {} }; return render(); }
+    // A screen this seat doesn't have opens Home in its place.
+    if (!screens[r.screen]) { r.screen = "home"; r.args = {}; return render(); }
     S.title = null;
     const html = await screens[r.screen](r.args);
     // A newer screen was asked for while this one loaded: it draws instead.

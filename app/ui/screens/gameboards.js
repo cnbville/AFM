@@ -875,7 +875,7 @@ screens.locker = async (a) => {
   return `<div class="pad bd bd-lock">
     <header class="bd-head"><span class="bd-crest">${mark(x.team, 40)}</span><div class="bd-head-copy"><span class="st-label">${esc(x.team.name)} · the locker room · ${esc(x.date)}${after}</span><h1 class="bd-h1">Who's close to whom</h1></div>
       ${chem ? `<div class="bd-headr"><span class="st-label">Chemistry</span>${chem}</div>` : ""}</header>
-    <div class="bd-tabrow">${tabs("bd:lockt", BD_LOCK_TABS, tab)}<span class="bd-dim">The room is ${esc(x.mood.words)} · <a class="link" data-go="people" data-tab="Room">People ›</a></span></div>
+    <div class="bd-tabrow">${pageTabs(tabs("bd:lockt", BD_LOCK_TABS, tab))}<span class="bd-dim">The room is ${esc(x.mood.words)} · <a class="link" data-go="people" data-tab="Room">People ›</a></span></div>
     <div class="bd-cols">
       <section class="bd-panel">${main}</section>
       <aside class="bd-panel bd-side">${bdLockCard(x, sel)}${bdLockNotes(x)}</aside>
@@ -1023,13 +1023,13 @@ screens.polls = async () => {
     return `<div class="pad bd">${bdEmpty(x.why || "No race to show yet.")}</div>`;
   }
   title(BD_POLL_H1[x.level]);
-  const tabRow = `<div class="bd-tabrow"><div class="tabsline" role="tablist">${x.tabs.map((t) => `<button role="tab" data-act="bd-pick" data-k="bd:poll" data-f="tab" data-v="${esc(t.k)}" data-f2="sel" data-v2="" aria-selected="${t.k === x.tab}">${esc(t.n)}</button>`).join("")}</div>
+  const pollTabs = `<div class="bd-tabrow">${pageTabs(tabRow(x.tabs.map((t) => ({ name: t.n, on: t.k === x.tab, data: { act: "bd-pick", k: "bd:poll", f: "tab", v: t.k, f2: "sel", v2: "" } }))))}
     <span class="bd-dim"><a class="link" data-go="standings">Standings ›</a> · <a class="link" data-go="schedule">Schedule ›</a></span></div>`;
   const hero = bdCells(x.hero.map((h) => ({ k: h.k, v: h.v, warn: h.warn })));
   const head = `<header class="bd-head"><span class="bd-crest">${mark(x.team, 40)}</span><div class="bd-head-copy"><span class="st-label">${esc(x.head)}</span><h1 class="bd-h1">${BD_POLL_H1[x.level]}</h1></div>${hero}</header>`;
   const fbs = x.fbsOnly ? `<div class="bd-note soft">${esc(x.fbsOnly)}</div>` : "";
   if (!x.chart) {
-    return `<div class="pad bd bd-poll">${head}${tabRow}${fbs}
+    return `<div class="pad bd bd-poll">${head}${pollTabs}${fbs}
       <div class="bd-cols"><section class="bd-panel">${x.table ? `<div class="bd-ph"><b class="bd-pt">${esc(x.table.title)}</b></div>${bdTable(x.table)}` : bdEmpty("No league table yet.")}</section>
       <aside class="bd-panel bd-side">${bdPollNext(x)}</aside></div></div>`;
   }
@@ -1037,7 +1037,7 @@ screens.polls = async () => {
   if (st.wk == null || st.wk >= (x.moves || []).length) st.wk = Math.max(0, (x.moves || []).length - 1);
   const pick = c.lines.find((l) => l.id === st.sel) || c.lines.find((l) => l.me);
   const hls = bdSegs("bd:poll", "hl", c.hls.map((h, k) => [k, esc(h)]), st.hl ?? 0, "small");
-  return `<div class="pad bd bd-poll">${head}${tabRow}${fbs}
+  return `<div class="pad bd bd-poll">${head}${pollTabs}${fbs}
     <div class="bd-cols">
       <section class="bd-panel">
         <div class="bd-ph"><span><b class="bd-pt">${x.level === "nfl" ? "Place by week" : "Rank by week"}</b> <span class="bd-ps">${c.lines.length} teams shown · click a name or a letter</span></span>${hls}</div>

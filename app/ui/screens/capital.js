@@ -1,35 +1,12 @@
 /* Capital's shared frame (lane CS1; docs/design/capital.md CP37, CP39): the
- * sidebar section the six Capital screens sit in and the tab row along the
- * top of each of them. Each screen has its line in the sidebar's table
- * (nav.js, section "capital") and lists its name in CAP_TABS for the tab
- * row; a tab shows only once its screen exists, so the lanes merge in any
- * order. Screens: capitalcampus, capitaldonors, capitaldrive, capitalproject,
+ * helpers the six Capital screens share. Each screen has its line in the
+ * sidebar's table (nav.js, section "capital"), and that section is how you
+ * move between them: the pages no longer draw the same five names again
+ * as a row of their own (sanity check seed 402, N3). Screens:
+ * capitalcampus, capitaldonors, capitaldrive, capitalproject,
  * capitalpecking, capitalseat. Every class is cap- (the shared frame) so the
  * app's global names never restyle it. No dollar figures anywhere (CP39). */
 "use strict";
-
-const CAP_TABS = [
-  ["capitalcampus", "Campus"],
-  ["capitaldonors", "Donors"],
-  ["capitaldrive", "The drive"],
-  ["capitalproject", "Project"],
-  ["capitalpecking", "Pecking order"],
-  ["capitalseat", "Your seat"],
-];
-
-// Which seats each tab is for: the college screens are for a college seat,
-// Your seat for the high school and NFL ones.
-const CAP_SEATS = { capitalseat: ["hs", "nfl"] };
-
-// The tab row, with the screen you're on lit. A tab whose screen isn't built
-// (or isn't on this seat) is left out.
-function capTabs(active) {
-  // Out of work is a seat of its own ("out"), with none of these.
-  const seat = seatKind();
-  const tabs = CAP_TABS.filter(([go]) => (screens[go] || go === active) && (go === active || (CAP_SEATS[go] || ["college"]).includes(seat)));
-  if (tabs.length < 2) return "";
-  return `<nav class="cap-tabs" aria-label="Capital screens">${tabs.map(([go, label]) => `<button type="button" class="cap-tab${go === active ? " on" : ""}" data-go="${go}"${go === active ? ' aria-current="page"' : ""}>${esc(label)}</button>`).join("")}</nav>`;
-}
 
 // Pips for a level out of 5: ivory for what stands, gold for what a building
 // or a renovation adds.

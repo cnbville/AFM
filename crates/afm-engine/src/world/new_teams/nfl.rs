@@ -8,6 +8,7 @@
 //! back (the 1995 rule). Their places in their first draft are in
 //! `franchise::round_order`.
 
+use crate::calendar::date_text;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::rng::Rng;
 use crate::world::World;
@@ -342,7 +343,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
             "The other clubs hand in their protected lists: {} players are open to the {} in the expansion draft on {}.",
             pool.len(),
             names.join(" and the "),
-            draft_day(w).pretty()
+            date_text(draft_day(w))
         );
         w.calendar.post(Event::new(d, Level::Nfl, Kind::DraftChoice, Loudness::Big, text).team(new[0]));
     }

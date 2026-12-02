@@ -25,6 +25,7 @@
 //! "family:PLAYER" (the oldest brother) or "prep:N".
 
 use afm_engine::calendar::Date;
+use afm_engine::calendar::iso;
 use afm_engine::world::World;
 use afm_engine::world::ground::areas;
 use afm_engine::world::ground::people::{self, Who};
@@ -124,11 +125,6 @@ fn parse_day(s: &str) -> Option<Date> {
     let (y, m, d) = (it.next()??, it.next()??, it.next()??);
     ((1900..=2200).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d))
         .then(|| Date::ymd(y, m as u32, d as u32))
-}
-
-fn iso(d: Date) -> String {
-    let (y, m, dd) = d.parts();
-    format!("{y:04}-{m:02}-{dd:02}")
 }
 
 fn area_arg(v: Option<&Value>) -> Option<u16> {

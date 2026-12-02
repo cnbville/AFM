@@ -1,10 +1,14 @@
 // One sidebar entry per job (post-release 3, SC1 and SC2): screens that
-// draw their sibling pages as tabs. Loaded last, over every lane's screens.
+// draw their sibling pages as tabs. Loaded last, over every lane's screens:
+// a host takes each page as it stands now, so a script loaded after this
+// one that wrapped a page wrapped the host instead and drew its own views
+// outside it (History's Conference champions lost the host's row). The
+// test one_tab_row::hosts_load_after_every_screen keeps it last.
 "use strict";
 /* Several jobs had two or three sidebar entries: Cap and Cap sheet, News
  * and Media, Standings and the race, five pages about you. A host keeps one
- * entry and draws the others as tabs over the page. Nothing is cut: every
- * page draws as it did, with its own head, tabs and "Go to" line.
+ * entry and draws the others as tabs over the page. Every page draws as it
+ * did, with its own head and "Go to" line.
  *
  *   hostTabs(key, parts)  screens[key] becomes a host. parts, in tab order:
  *                         {t: the tab's name (or a function, for a name by
@@ -12,11 +16,21 @@
  *                         one of them is key itself, the host's own page. A
  *                         part a seat doesn't have shows no tab, and a host
  *                         left with one page draws it bare.
+ *   One row of tabs       the host owns the tab row (sanity check seed 402,
+ *                         N3). A page with tabs of its own marks its row
+ *                         (pageTabs, core.js) and the host lifts it into
+ *                         its bar as the second row, under the tab it
+ *                         belongs to: the page never draws a second full
+ *                         row of its own further down. Pages wrapped whole
+ *                         used to keep theirs, so "Profile" and "Standings"
+ *                         showed twice. No second-row tab carries the name
+ *                         of the tab above it.
  *   Old keys stay         go("media", args) opens News on its Media tab: the
- *                         route becomes the host's, so the sidebar lights its
- *                         entry and back returns to the tab. A page a host
- *                         draws as a tab for this seat has no sidebar line
- *                         of its own (nav.js reads hostOf).
+ *                         route becomes the host's (redirect, app.js), so
+ *                         the sidebar lights its entry and back returns to
+ *                         the tab. A page a host draws as a tab for this
+ *                         seat has no sidebar line of its own (nav.js reads
+ *                         hostOf).
  *   args.on               the tab shown, by its page's screen key, kept in
  *                         the route; a page's own tabs keep args.tab. With no
  *                         args, a sidebar click or a redraw keeps the last
@@ -64,22 +78,33 @@ async function hostDraw(key, a) {
   if (!p && bare && !S.besideDrawing && (S.route.root || S.route === k.route)) p = parts.find((q) => q.go === k.on);
   if (!p) p = own;
   if (!S.besideDrawing) { k.on = p.go; k.route = S.route; }
+  const route = S.besideDrawing ? S.beside : S.route;
+  const was = route && route.screen;
   const t0 = S.title;
-  const html = await HOST_PAGE[p.go](a);
+  const page = await HOST_PAGE[p.go](a);
+  // A page that handed itself to another screen (redirect) is that screen's
+  // now, without this host's tabs (an old Record book link is Stat history).
+  if (route && route.screen !== was) return page;
+  const [html, sub] = hostLift(page);
   // A page that names itself keeps its name; one that doesn't takes the host's.
   if (S.title === t0 && p !== own) title(CRUMBS[key] || hostLabel(own), hostLabel(p));
-  const bar = parts.map((q) => `<button role="tab" data-act="hosttab" data-host="${key}" data-on="${q.go}" aria-selected="${q === p}">${esc(hostLabel(q))}</button>`).join("");
-  return `<div class="pad host-bar"><div class="tabsline host-tabs" role="tablist">${bar}</div></div>${html}`;
+  const bar = tabRow(parts.map((q) => ({ name: hostLabel(q), on: q === p, data: { act: "hosttab", host: key, on: q.go } })), "host-tabs");
+  // Its Go to line keeps only the chips the row above doesn't show.
+  const rest = gotoWithout(html, parts.map((q) => q.go));
+  return `<div class="pad host-bar">${bar}${sub ? `<div class="host-sub">${sub}</div>` : ""}</div>${rest}`;
+}
+// The page's own tab row (pageTabs), out of its page and into the host's
+// bar: [the page without it, the row or ""].
+function hostLift(html) {
+  const [open, shut] = PAGE_TABS;
+  const at = html.indexOf(open);
+  const end = at < 0 ? -1 : html.indexOf(shut, at);
+  if (end < 0) return [html, ""];
+  return [html.slice(0, at) + html.slice(end + shut.length), html.slice(at + open.length, end)];
 }
 function hostAlias(go, a) {
   const key = hostOf(go, a);
-  return key ? hostMove(go, key, { ...a, on: go }) : HOST_PAGE[go](a);
-}
-// The route moves to the screen that draws the page now, unless the page
-// draws beside or inside another screen.
-function hostMove(from, to, a) {
-  if (!S.besideDrawing && S.route.screen === from) { S.route.screen = to; S.route.args = a; }
-  return screens[to](a);
+  return key ? redirect(go, key, { ...a, on: go }) : HOST_PAGE[go](a);
 }
 CORE_MORE.hosttab = (el) => {
   const d = el.dataset;
@@ -117,7 +142,7 @@ hostTabs("area", [
 // offers and where they stand, with every college that calls.
 {
   const page = screens.recruiting;
-  screens.recruiting = (a) => (seatKind() === "hs" ? hostMove("recruiting", "hsside", a || {}) : page(a));
+  screens.recruiting = (a) => (seatKind() === "hs" ? redirect("recruiting", "hsside", a || {}) : page(a));
 }
 
 // ---------- SC2: related pages under one entry ----------
@@ -150,7 +175,7 @@ hostTabs("people", [
   const alias = screens.leagues;
   screens.leagues = (a) => {
     if (seatKind() !== "other") return alias(a);
-    if (!S.besideDrawing && S.route.screen === "leagues") S.route.screen = "leagues_mine";
+    moveRoute("leagues", "leagues_mine", a || {});
     return HOST_PAGE.leagues(a || {});
   };
 }

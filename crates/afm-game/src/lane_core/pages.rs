@@ -5,6 +5,8 @@
 //! team page. Every line of text that names a team or a person carries the
 //! link markup (`links`), and nothing hidden is shown.
 
+use afm_engine::calendar::date_text;
+use afm_engine::calendar::iso;
 use std::collections::HashMap;
 
 use afm_engine::body::body_now;
@@ -23,10 +25,6 @@ use super::textfind::{Best, has_ci, starts_ci};
 use super::{desk, people, tables};
 use crate::reads;
 use crate::views::{self, TeamRef};
-
-fn d_text(d: Date) -> String {
-    views::date_text(d)
-}
 
 /// Events in a range that a filter keeps, newest first.
 fn events_in(w: &World, from: Date, to: Date, keep: impl Fn(&Event) -> bool) -> Vec<(Date, &Event)> {
@@ -134,7 +132,7 @@ pub fn dashboard(w: &World) -> Value {
         let (us, them) = (g.stats.score[side], g.stats.score[1 - side]);
         slides.push(json!({
             "kind": "result",
-            "kicker": format!("Last game · {}", d_text(g.date)),
+            "kicker": format!("Last game · {}", date_text(g.date)),
             "title": format!("{} {us}, {} {them}", g.names[side], g.names[1 - side]),
             "sub": if us > them { "A win. The film is ready." } else if us < them { "A loss. The film is ready." } else { "A tie." },
             "colors": colors,
@@ -146,7 +144,7 @@ pub fn dashboard(w: &World) -> Value {
     for (d, e) in recent.iter().filter(|(_, e)| yours(e) && e.loud >= Loudness::Medium).take(2) {
         slides.push(json!({
             "kind": scene(e),
-            "kicker": format!("{} · {}", kicker(e), d_text(*d)),
+            "kicker": format!("{} · {}", kicker(e), date_text(*d)),
             "title": tidy(&linker.event(e)),
             "sub": team_name,
             "colors": colors,
@@ -202,7 +200,7 @@ pub fn dashboard(w: &World) -> Value {
         stories.push(json!({
             "scene": scene(e),
             "kicker": kicker(e),
-            "date": d_text(*d),
+            "date": date_text(*d),
             "text": tidy(&linker.event(e)),
             "loud": e.loud.name(),
             "mine": yours(e),
@@ -217,7 +215,7 @@ pub fn dashboard(w: &World) -> Value {
     .into_iter()
     .rev()
     .take(10)
-    .map(|(d, e)| json!({ "date": d_text(d), "in": today.days_to(d), "text": tidy(&linker.event(e)), "mine": yours(e), "kind": kicker(e) }))
+    .map(|(d, e)| json!({ "date": date_text(d), "in": today.days_to(d), "text": tidy(&linker.event(e)), "mine": yours(e), "kind": kicker(e) }))
     .collect();
     if let Some(g) = views::next_game(w, me)
         && g["in"].as_i64().is_some_and(|n| n <= 7)
@@ -237,7 +235,7 @@ pub fn dashboard(w: &World) -> Value {
         "subject": boss_mail.map(|m| m.subject.clone()),
         "line": boss_mail.and_then(|m| m.body.iter().find(|l| l.len() > 40).map(|l| links::strip(l))),
         "mail": boss_mail.map(|m| m.id.to_string()),
-        "date": boss_mail.map(|m| d_text(m.date)),
+        "date": boss_mail.map(|m| date_text(m.date)),
     });
 
     // 9e: the team in words, and around football.
@@ -248,7 +246,7 @@ pub fn dashboard(w: &World) -> Value {
             !yours(e) && (e.loud == Loudness::Huge || (e.loud >= Loudness::Big && seat.is_none_or(|s| s.cares(e))))
         })
         .take(8)
-        .map(|(d, e)| json!({ "date": d_text(*d), "text": tidy(&linker.event(e)), "kind": kicker(e) }))
+        .map(|(d, e)| json!({ "date": date_text(*d), "text": tidy(&linker.event(e)), "kind": kicker(e) }))
         .collect();
     let mail_rows = desk::list(w, &json!({}))["rows"]
         .as_array()
@@ -661,7 +659,7 @@ fn game_logs(w: &World, id: u32) -> (Vec<Value>, Vec<Value>) {
             split[2] += tds;
             split[3] += (l.tackles + l.assists) as f64;
             logs.push(json!({
-                "index": k, "date": d_text(g.date), "opp": format!("{} {opp}", if side == 0 { "vs" } else { "at" }),
+                "index": k, "date": date_text(g.date), "opp": format!("{} {opp}", if side == 0 { "vs" } else { "at" }),
                 "result": format!("{} {us}-{them}", if us > them { "W" } else if us < them { "L" } else { "T" }),
                 "line": if parts.is_empty() { "Played".to_string() } else { parts.join(" · ") },
             }));
@@ -701,7 +699,7 @@ fn with_you(w: &World, k: usize) -> Value {
         .rev()
         .filter(|x| x.kind == 0 && x.id == id)
         .take(20)
-        .map(|x| json!({ "date": d_text(x.date), "what": x.what }))
+        .map(|x| json!({ "date": date_text(x.date), "what": x.what }))
         .collect();
     json!({ "seasons": seasons, "contacts": contacts, "listed": desk::is_listed(w, id) })
 }
@@ -713,7 +711,7 @@ fn recruiting(w: &World, k: usize) -> Value {
     let mut offers: Vec<Value> = cal
         .early_offers
         .iter()
-        .map(|&(j, d)| json!({ "team": views::team_brief(w, TeamRef::College(j)), "date": d_text(d) }))
+        .map(|&(j, d)| json!({ "team": views::team_brief(w, TeamRef::College(j)), "date": date_text(d) }))
         .collect();
     for &o in &cal.offers {
         if !cal.early_offers.iter().any(|x| x.0 == o) {
@@ -724,7 +722,7 @@ fn recruiting(w: &World, k: usize) -> Value {
         .visits
         .iter()
         .map(|&(j, d, v)| {
-            json!({ "team": views::team_brief(w, TeamRef::College(j)), "date": d_text(d), "kind": match v {
+            json!({ "team": views::team_brief(w, TeamRef::College(j)), "date": date_text(d), "kind": match v {
                 afm_engine::world::Visit::Official => "Official visit",
                 afm_engine::world::Visit::Unofficial => "Unofficial visit",
                 afm_engine::world::Visit::DropIn => "Coach drop-in",
@@ -739,8 +737,8 @@ fn recruiting(w: &World, k: usize) -> Value {
         "class_of": p.class_of,
         "offers": offers,
         "visits": visits,
-        "commit": cal.commit.map(|(j, d, walk)| json!({ "team": views::team_brief(w, TeamRef::College(j)), "date": d_text(d), "walk_on": walk })),
-        "signed": cal.signed.map(|s| json!({ "team": views::team_brief(w, TeamRef::College(s.program)), "date": d_text(s.date), "early": s.early_enrollee })),
+        "commit": cal.commit.map(|(j, d, walk)| json!({ "team": views::team_brief(w, TeamRef::College(j)), "date": date_text(d), "walk_on": walk })),
+        "signed": cal.signed.map(|s| json!({ "team": views::team_brief(w, TeamRef::College(s.program)), "date": date_text(s.date), "early": s.early_enrollee })),
         "all_state": match cal.all_state { 2 => Some("First-team all-state"), 1 => Some("All-state honorable mention"), _ => None },
         "test": cal.test_score,
     })
@@ -929,7 +927,9 @@ pub fn peek(w: &World, args: &Value) -> Result<Value, String> {
         "game" => {
             let k = num.ok_or("Missing index.")? as usize;
             let g = w.seat_games().get(k).ok_or("That game is not kept.")?;
-            Ok(json!({ "kind": "game", "index": k, "date": d_text(g.date), "names": g.names, "score": g.stats.score }))
+            Ok(
+                json!({ "kind": "game", "index": k, "date": date_text(g.date), "names": g.names, "score": g.stats.score }),
+            )
         }
         _ => Err("Nothing to show.".into()),
     }
@@ -1044,7 +1044,7 @@ pub fn find(w: &World, q: &str) -> Value {
         .rev()
         .filter(|(_, g)| g.names.iter().any(|n| hit(n)))
         .take(5)
-        .map(|(k, g)| json!({ "kind": "game", "index": k, "name": format!("{} {} at {} {}", g.names[1], g.stats.score[1], g.names[0], g.stats.score[0]), "sub": d_text(g.date) }))
+        .map(|(k, g)| json!({ "kind": "game", "index": k, "name": format!("{} {} at {} {}", g.names[1], g.stats.score[1], g.names[0], g.stats.score[0]), "sub": date_text(g.date) }))
         .collect();
     if !games.is_empty() {
         groups.push(json!({ "name": "Games", "items": games }));
@@ -1309,7 +1309,7 @@ pub fn history(w: &World, args: &Value) -> Value {
                 .collect();
             let lk = Linker::new(w, &names.iter().map(String::as_str).collect::<Vec<_>>(), false);
             json!({ "year": year, "rows": w.news.iter().rev().filter(|n| n.year == year && matches!(n.kind, afm_engine::world::news::NewsKind::CoachHired | afm_engine::world::news::NewsKind::CoachFired | afm_engine::world::news::NewsKind::CoachLeft | afm_engine::world::news::NewsKind::CoachExtended)).take(300).map(|n| json!({
-                "date": n.date.map(d_text), "kind": format!("{:?}", n.kind).replace("Coach", ""),
+                "date": n.date.map(date_text), "kind": format!("{:?}", n.kind).replace("Coach", ""),
                 "text": lk.link_refs(&n.text, &n.refs, &n.program.map(TeamRef::College).into_iter().collect::<Vec<_>>()),
             })).collect::<Vec<_>>() })
         }
@@ -1366,7 +1366,7 @@ pub fn brackets(w: &World, args: &Value) -> Value {
                     let gs: Vec<Value> = games
                         .iter()
                         .filter(|g| g.week == wk)
-                        .map(|g| json!({ "home": views::team_brief(w, TeamRef::Nfl(g.home)), "away": views::team_brief(w, TeamRef::Nfl(g.away)), "score": g.score, "date": g.when.map(d_text) }))
+                        .map(|g| json!({ "home": views::team_brief(w, TeamRef::Nfl(g.home)), "away": views::team_brief(w, TeamRef::Nfl(g.away)), "score": g.score, "date": g.when.map(date_text) }))
                         .collect();
                     json!({ "name": names[wk - 19], "games": gs })
                 })
@@ -1391,7 +1391,7 @@ pub fn brackets(w: &World, args: &Value) -> Value {
                             let score = [g.stats.score[0].max(0) as u32, g.stats.score[1].max(0) as u32];
                             json!({ "name": format!("Round {}", i + 1), "games": [json!({
                                 "home": views::team_brief(w, TeamRef::HighSchool(g.teams[0])), "away": views::team_brief(w, TeamRef::HighSchool(g.teams[1])),
-                                "score": score, "date": d_text(g.date), "page": k,
+                                "score": score, "date": date_text(g.date), "page": k,
                             })] })
                         })
                         .collect()
@@ -1455,7 +1455,7 @@ pub fn brackets(w: &World, args: &Value) -> Value {
                 .map(|(i, gs)| {
                     json!({ "name": names(i), "games": gs.iter().map(|&k| {
                         let g = &all[k];
-                        json!({ "home": views::team_brief(w, TeamRef::College(g.home)), "away": views::team_brief(w, TeamRef::College(g.away)), "score": g.score, "date": d_text(g.date), "name": g.name })
+                        json!({ "home": views::team_brief(w, TeamRef::College(g.home)), "away": views::team_brief(w, TeamRef::College(g.away)), "score": g.score, "date": date_text(g.date), "name": g.name })
                     }).collect::<Vec<_>>() })
                 })
                 .collect();
@@ -1536,7 +1536,7 @@ pub fn feed(w: &World, args: &Value) -> Value {
             }
         });
         items.push((
-            json!({ "date": d_text(*d), "text": text, "kind": kicker(e), "certainty": certainty(e), "source": source, "loud": e.loud.name(), "mine": yours(e), "scene": scene(e), "why": why }),
+            json!({ "date": date_text(*d), "text": text, "kind": kicker(e), "certainty": certainty(e), "source": source, "loud": e.loud.name(), "mine": yours(e), "scene": scene(e), "why": why }),
             subjects,
         ));
         if items.len() >= limit {
@@ -1646,7 +1646,7 @@ pub fn coach_page(w: &World, c: usize) -> Result<Value, String> {
             .iter()
             .enumerate()
             .filter(|(_, n)| n.about == Some((mail::ABOUT_COACH, c as u32)))
-            .map(|(i, n)| json!({ "k": i, "date": d_text(n.date), "text": n.text, "page": n.page }))
+            .map(|(i, n)| json!({ "k": i, "date": date_text(n.date), "text": n.text, "page": n.page }))
             .collect::<Vec<_>>()
     }));
     Ok(v)
@@ -1670,7 +1670,7 @@ fn rec_record(w: &World, c: usize) -> Value {
                 .map(|k| (w.people[k].name.clone(), w.people[k].player.position.name()))
                 .unwrap_or_default();
             json!({
-                "id": x.id, "name": name, "pos": pos, "date": d_text(x.date),
+                "id": x.id, "name": name, "pos": pos, "date": date_text(x.date),
                 "call": if x.wanted { "Wanted him" } else { "Passed" },
                 "you": if x.overruled { "Overruled" } else { "Agreed" },
                 "turned": x.turned, "right": x.settled,
@@ -1720,7 +1720,7 @@ pub fn career_page(w: &World) -> Value {
             json!({
                 "team": views::team_brief(w, TeamRef::College(p)),
                 "line": format!("{} · {}", prog.division.name(), prog.conference),
-                "date": n.date.map(d_text),
+                "date": n.date.map(date_text),
                 "filled": prog.head_coach.and_then(|h| w.coaches.get(h)).filter(|h| h.job.is_some_and(|j| j.since >= n.year)).map(|h| json!({ "id": h.id, "name": h.name })),
                 "prestige": views::prestige_words(prog.prestige_rel),
             })
@@ -1750,7 +1750,7 @@ pub fn team_page(w: &World, t: TeamRef) -> Value {
         lines
             .iter()
             .take(20)
-            .map(|(d, e)| json!({ "date": d_text(*d), "text": tidy(&lk.event(e)), "kind": kicker(e) }))
+            .map(|(d, e)| json!({ "date": date_text(*d), "text": tidy(&lk.event(e)), "kind": kicker(e) }))
             .collect::<Vec<_>>()
     );
     v["coach"] = json!(
@@ -1814,11 +1814,6 @@ fn parse_day(s: &str) -> Option<Date> {
     let mut it = s.split('-').map(|x| x.parse::<i32>().ok());
     let (y, m, d) = (it.next()??, it.next()??, it.next().flatten().unwrap_or(1));
     ((1..=12).contains(&m) && (1..=31).contains(&d)).then(|| Date::ymd(y, m as u32, d as u32))
-}
-
-fn iso(d: Date) -> String {
-    let (y, m, dd) = d.parts();
-    format!("{y:04}-{m:02}-{dd:02}")
 }
 
 /// One month of the calendar (topic 4 on screen): every day with your games
@@ -1936,7 +1931,7 @@ pub fn calendar_month(w: &World, args: &Value) -> Value {
         let texts: Vec<&str> = evs.iter().map(|e| e.text.as_str()).take(60).collect();
         let lk = Linker::new(w, &texts, matches!(me, Some(TeamRef::HighSchool(_))));
         json!({
-            "iso": iso(p), "pretty": p.pretty(), "in": w.today.days_to(p), "game": games.get(&p.0),
+            "iso": iso(p), "pretty": date_text(p), "in": w.today.days_to(p), "game": games.get(&p.0),
             "items": dates.iter().filter(|x| x.0 == p).map(|x| json!({ "text": x.1, "kind": "Date", "mine": false, "loud": "Medium" }))
                 .chain(evs.iter().take(60).map(|e| json!({ "text": tidy(&lk.event(e)), "kind": kicker(e), "mine": yours(e) || my_slot(e), "loud": e.loud.name() }))).collect::<Vec<_>>(),
             "kept": p >= w.today.add(-400),
@@ -1944,7 +1939,7 @@ pub fn calendar_month(w: &World, args: &Value) -> Value {
     });
     let ahead = views::calendar(w);
     json!({
-        "title": format!("{} {}", ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][focus.month() as usize - 1], focus.year()),
+        "title": afm_engine::calendar::month_words(focus),
         "month": format!("{:04}-{:02}", focus.year(), focus.month()),
         "prev": format!("{:04}-{:02}", prev.year(), prev.month()),
         "next": format!("{:04}-{:02}", next.year(), next.month()),

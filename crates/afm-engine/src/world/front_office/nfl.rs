@@ -11,6 +11,7 @@
 //! of the market, never the player's hidden ideal.
 
 use crate::calendar::Date;
+use crate::calendar::date_text;
 use crate::positions::Position;
 use crate::rng::clamp;
 use crate::world::folk::voice::Facts;
@@ -685,7 +686,7 @@ pub fn judge_said(w: &World, id: u32, p: &Proposal, said: Said) -> Result<Judged
     if let Some(cold) = w.front_office.nfl.talk(id).and_then(|x| x.cold_until)
         && today < cold
     {
-        return Err(format!("His agent won't take your call until {}.", cold.pretty()));
+        return Err(format!("His agent won't take your call until {}.", date_text(cold)));
     }
     let ideal = ideal_argued(w, i, kind, argued);
     let own = match kind {
@@ -891,7 +892,7 @@ pub fn propose(w: &mut World, id: u32, p: Proposal) -> Result<Answer, String> {
     if let Some(cold) = w.front_office.nfl.talk(id).and_then(|x| x.cold_until)
         && today < cold
     {
-        return Err(format!("His agent won't take your call until {}.", cold.pretty()));
+        return Err(format!("His agent won't take your call until {}.", date_text(cold)));
     }
     // Open the talk.
     if w.front_office.nfl.talk(id).is_none() {
@@ -1708,7 +1709,7 @@ pub fn release(w: &mut World, id: u32, june1: bool) -> Result<String, String> {
     }
     if june1 {
         if pro::after_june1(w, today) {
-            return Err("After June 1 every release splits its dead money already.".into());
+            return Err("After 1 June every release splits its dead money already.".into());
         }
         let used = w.front_office.nfl.june1.iter().filter(|x| x.1 == year).count();
         if year >= 2011 && used >= 2 {
@@ -1855,7 +1856,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
                 1,
                 format!(
                     "The tag window opens today: {n} of your players' deals run out at the new league year. Re-sign, tag or tender them by {}.",
-                    y.tag_deadline.date.pretty()
+                    date_text(y.tag_deadline.date)
                 ),
                 false,
             );
@@ -1869,7 +1870,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
                 2,
                 format!(
                     "The tag deadline is {}: {n} of your expiring players have no new deal, tag or tender.",
-                    y.tag_deadline.date.pretty()
+                    date_text(y.tag_deadline.date)
                 ),
                 true,
             );
@@ -1883,7 +1884,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
                 3,
                 format!(
                     "Fifth-year options are due {} ({}). Undecided options are declined.",
-                    y.fifth_year_option.pretty(),
+                    date_text(y.fifth_year_option),
                     open.join(", ")
                 ),
                 true,
@@ -1906,7 +1907,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
             o.years,
             crate::world::folk::noun(o.years, "year"),
             super::dollars(o.apy),
-            until.pretty()
+            date_text(until)
         );
         super::tell_about(w, d, text, true, &[i]);
     }
@@ -1949,13 +1950,13 @@ pub(crate) fn day(w: &mut World, d: Date) {
                         format!(
                             "{} agreed to terms with you: a verbal agreement that signs when the league year opens, {}.",
                             p.name,
-                            y.league_year.date.pretty()
+                            date_text(y.league_year.date)
                         )
                     } else {
                         format!(
                             "{} agreed to your offer; it signs on {} unless a clearly better one sways him.",
                             p.name,
-                            x.until.pretty()
+                            date_text(x.until)
                         )
                     };
                     done.push((k, TalkState::Agreed, text));

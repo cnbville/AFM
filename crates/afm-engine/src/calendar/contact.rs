@@ -23,6 +23,7 @@
 //! day) is the desk's (`world::front_office::college`), not a rule here.
 
 use super::{Date, Period, Weekday, YearDates};
+use crate::calendar::date_text;
 
 /// The first day of the 2023 football recruiting model.
 pub fn model_2023() -> Date {
@@ -51,7 +52,7 @@ impl CallLimit {
         match self {
             CallLimit::Open => "Calls are open: no limit.",
             CallLimit::Weekly => "One call a week.",
-            CallLimit::Once => "One call from April 15 to May 31 of his junior year.",
+            CallLimit::Once => "One call from 15 April to 31 May of his junior year.",
         }
     }
 }
@@ -126,7 +127,7 @@ pub fn call_rule(
         return if d >= opens {
             Ok(CallLimit::Open)
         } else {
-            Err(format!("Calls open June 15 after his sophomore year ({}).", opens.pretty()))
+            Err(format!("Calls open 15 June after his sophomore year ({}).", date_text(opens)))
         };
     }
     let senior = Date::ymd(class_of - 1, 9, 1);
@@ -145,15 +146,15 @@ pub fn call_rule(
     let (a, b) = (Date::ymd(class_of - 1, 4, 15), Date::ymd(class_of - 1, 5, 31));
     if d >= a && d <= b {
         return if calls.iter().any(|&c| c >= a && c <= b) {
-            Err("One call to a junior from April 15 to May 31, and you've made it.".into())
+            Err("One call to a junior from 15 April to 31 May, and you've made it.".into())
         } else {
             Ok(CallLimit::Once)
         };
     }
     Err(if d < a {
-        format!("You may call a junior once from April 15 ({}).", a.pretty())
+        format!("You may call a junior once from 15 April ({}).", date_text(a))
     } else {
-        format!("Calls open again on September 1 of his senior year ({}).", senior.pretty())
+        format!("Calls open again on 1 September of his senior year ({}).", date_text(senior))
     })
 }
 
@@ -165,11 +166,11 @@ pub fn message_rule(d: Date, class_of: i32, high_school: bool) -> Result<Medium,
         return Ok(medium);
     }
     let (opens, words) = if d >= model_2023() {
-        (Date::ymd(class_of - 2, 6, 15), "June 15 after his sophomore year")
+        (Date::ymd(class_of - 2, 6, 15), "15 June after his sophomore year")
     } else {
-        (Date::ymd(class_of - 2, 9, 1), "September 1 of his junior year")
+        (Date::ymd(class_of - 2, 9, 1), "1 September of his junior year")
     };
-    if d >= opens { Ok(medium) } else { Err(format!("Messages open {words} ({}).", opens.pretty())) }
+    if d >= opens { Ok(medium) } else { Err(format!("Messages open {words} ({}).", date_text(opens))) }
 }
 
 #[cfg(test)]

@@ -4,6 +4,7 @@
 //! Usage: calendar_check [scale] [history_years] [seed] [engine_from]
 
 use afm_engine::calendar::Loudness;
+use afm_engine::calendar::date_text;
 use afm_engine::world::{CalendarLog, World, WorldOptions};
 
 fn main() {
@@ -29,7 +30,7 @@ fn main() {
     for (year, events) in w.event_history.iter().rev().take(1) {
         println!("=== loud events {year} ===");
         for e in events.iter().filter(|e| e.loud >= Loudness::Big) {
-            println!("{} {:<6} {:<5} {}", e.when.date.pretty(), e.level.name(), e.loud.name(), e.text);
+            println!("{} {:<6} {:<5} {}", date_text(e.when.date), e.level.name(), e.loud.name(), e.text);
         }
     }
     println!("NFL champions: {:?}", w.nfl_champions);
@@ -86,7 +87,7 @@ fn print_log(l: &CalendarLog) {
         ("portal busiest days", {
             let mut v = l.portal_by_day.clone();
             v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-            v.iter().take(4).map(|(d, n)| format!("{} {n}", d.pretty())).collect::<Vec<_>>().join(", ")
+            v.iter().take(4).map(|(d, n)| format!("{} {n}", date_text(*d))).collect::<Vec<_>>().join(", ")
         }),
         ("whispers", l.whispers.to_string()),
         ("sit-out transfers", l.sit_out_transfers.to_string()),

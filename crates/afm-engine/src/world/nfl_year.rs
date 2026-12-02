@@ -1288,7 +1288,7 @@ fn dated_events(w: &mut World, d: Date, y: &YearDates) {
                 Kind::Date,
                 Loudness::Big,
                 "CBA: new league year",
-                "The new league year opens at 4pm ET: free agency and trades begin.",
+                "The new league year opens at 4 PM ET: free agency and trades begin.",
             ),
         }
     }
@@ -1426,8 +1426,8 @@ fn dated_events(w: &mut World, d: Date, y: &YearDates) {
             d,
             Kind::Date,
             Loudness::Small,
-            "CBA: June 1",
-            "June 1: a release now spreads dead money over two years.",
+            "CBA: 1 June",
+            "1 June: a release now spreads dead money over two years.",
         );
     }
     if d == y.minicamp.0 {
@@ -1545,7 +1545,7 @@ fn dated_events(w: &mut World, d: Date, y: &YearDates) {
             Kind::Deadline,
             Loudness::Huge,
             "CBA: trade deadline",
-            "The trade deadline, 4pm ET.",
+            "The trade deadline, 4 PM ET.",
         );
     }
     if d == y.pro_bowl_voting.0 {

@@ -16,6 +16,8 @@
 //! never his own plan.
 
 use afm_engine::calendar::Date;
+use afm_engine::calendar::month_text;
+use afm_engine::calendar::short_text;
 use afm_engine::world::background::Decider;
 use afm_engine::world::front_office::college::{self as desk, VisitKind, VisitState};
 use afm_engine::world::front_office::{dollars, race};
@@ -98,10 +100,6 @@ fn unique_shorts(w: &World, ids: &[usize]) -> Vec<(usize, String)> {
         left = next;
     }
     done
-}
-
-fn day(d: Date) -> String {
-    super::college::short(d)
 }
 
 /// How much a reason counts with him: a high school coach knows his own
@@ -228,7 +226,7 @@ pub fn page(w: &World, args: &Value) -> Reply {
             break;
         }
         if d >= first {
-            months.push(json!({ "t": first.days_to(d), "label": day(d) }));
+            months.push(json!({ "t": first.days_to(d), "label": short_text(d) }));
         }
         m += 1;
         if m > 12 {
@@ -448,7 +446,7 @@ pub fn page(w: &World, args: &Value) -> Reply {
         "id": id, "name": p.name, "pos": p.player.position.name(), "stars": stars, "class_of": p.class_of,
         "town": views::hometown(w, p), "seat": if seat_hs { "hs" } else { "college" },
         "me": me, "team": views::mine(w).map(|t| views::team_brief(w, t)),
-        "followed": !weeks.is_empty(), "since": day(first), "span": span,
+        "followed": !weeks.is_empty(), "since": short_text(first), "span": span,
         "months": months, "schools": schools, "moments": moments, "reasons": reasons, "compare": cmp,
         "decides": decides, "listens": decider,
         // What pulls him, as his file reads it (talk facts lane L13): the
@@ -562,15 +560,8 @@ fn decides_read(w: &World, i: usize, own: bool, known: bool) -> Option<DecidesRe
         ("a commitment", month_end)
     };
     let exact = (own || listed) && (0..=30).contains(&today.days_to(d));
-    let when = if exact { views::date_text(d) } else { month_year(d) };
+    let when = if exact { views::date_text(d) } else { month_text(d) };
     Some(DecidesRead { when, what, until: if exact { d } else { until }, exact, overdue: until < today })
-}
-
-/// "Dec 2026".
-fn month_year(d: Date) -> String {
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let (y, m, _) = d.parts();
-    format!("{} {y}", M[(m as usize).clamp(1, 12) - 1])
 }
 
 /// What could move a reason, in your staff's words.

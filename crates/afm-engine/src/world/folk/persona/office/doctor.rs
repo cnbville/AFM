@@ -16,6 +16,7 @@
 use super::super::Them;
 use super::super::knows::{Known, Source, Topic};
 use crate::calendar::Date;
+use crate::calendar::date_text;
 use crate::game::sim::InjuryKind;
 use crate::world::World;
 use crate::world::folk::cast::{self, CastRef, Role as CastRole};
@@ -128,7 +129,7 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
     } else if let Some(d) = c.rushed {
         words.push(format!(
             "{name} came back early; we're watching it closely until {}",
-            crate::calendar::Date(d.0 + 56).pretty()
+            date_text(crate::calendar::Date(d.0 + 56))
         ));
     } else {
         words.push(format!("{name} has nothing on his chart: he's cleared"));

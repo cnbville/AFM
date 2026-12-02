@@ -29,6 +29,7 @@
 pub mod ai;
 pub mod generational;
 
+use crate::calendar::date_text;
 use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness, Weekday};
 use crate::positions::Position;
 use crate::world::data::Division;
@@ -355,7 +356,7 @@ pub fn bank(w: &mut World, nil: Option<f64>, hold: Option<bool>) -> Result<Strin
             return Err("You can't set aside less than nothing.".into());
         }
         if !crate::world::ncaa::nil_era(w.today.year()) && x > 0.0 {
-            return Err("NIL deals are allowed from July 1, 2021.".into());
+            return Err("NIL deals are allowed from 1 July 2021.".into());
         }
         let b = crate::world::front_office::college::budget(w, j);
         if !b.fits(x - current) {
@@ -575,7 +576,7 @@ fn status(w: &mut World, d: Date) -> bool {
     let out: Option<(End, String)> = match s {
         Seat::College => match p.cal.signed {
             Some(sg) if sg.program == team => {
-                Some((End::Landed, format!("He signed with you on {}.", sg.date.pretty())))
+                Some((End::Landed, format!("He signed with you on {}.", date_text(sg.date))))
             }
             Some(sg) => Some((End::Lost, format!("{name} signed with {}.", w.program_name(sg.program)))),
             None if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && p.college.is_none() => {
@@ -608,7 +609,7 @@ fn status(w: &mut World, d: Date) -> bool {
         },
         Seat::School => {
             if p.hs == team && p.stage == Stage::HighSchool {
-                Some((End::Landed, format!("He transferred in from his old school on {}.", d.pretty())))
+                Some((End::Landed, format!("He transferred in from his old school on {}.", date_text(d))))
             } else if p.stage != Stage::HighSchool
                 || p.class_of <= w.dates.season && d.parts().1 >= 6 && d.parts().1 <= 7
             {

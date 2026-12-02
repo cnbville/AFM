@@ -70,7 +70,7 @@ pub fn card(w: &World, prog: usize, who: Who) -> Card {
     all.sort_by_key(|m| std::cmp::Reverse(m.date));
     for m in all {
         if !moments.iter().any(|x| x.1 == m.words) {
-            moments.push((people::month_year(m.date), m.words.clone(), m.good));
+            moments.push((crate::calendar::month_words(m.date), m.words.clone(), m.good));
         }
         if moments.len() == super::memory::MOMENTS {
             break;
@@ -122,7 +122,7 @@ pub fn card(w: &World, prog: usize, who: Who) -> Card {
         kids: mem.map(|m| m.kids.iter().rev().map(|k| (k.1.clone(), k.2.words())).collect()).unwrap_or_default(),
         favors: mem.and_then(|m| m.favor_words()),
         favor_list: mem
-            .map(|m| m.favors.iter().rev().map(|f| (people::month_year(f.date), f.words.clone())).collect())
+            .map(|m| m.favors.iter().rev().map(|f| (crate::calendar::month_words(f.date), f.words.clone())).collect())
             .unwrap_or_default(),
         your_word,
         read: mem.and_then(|m| read(m.his_word)),
@@ -150,16 +150,7 @@ fn read(rec: (u8, u8)) -> Option<String> {
     )
 }
 
-fn clock(min: u16) -> String {
-    let (h, m) = (min / 60, min % 60);
-    let (h12, am) = match h {
-        0 => (12, "AM"),
-        1..=11 => (h, "AM"),
-        12 => (12, "PM"),
-        _ => (h - 12, "PM"),
-    };
-    format!("{h12}:{m:02} {am}")
-}
+use crate::calendar::clock;
 
 /// The ground person a live talk is with: a coach on your ground, or a
 /// recruit's family.

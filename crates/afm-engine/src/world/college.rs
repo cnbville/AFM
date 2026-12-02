@@ -13,6 +13,7 @@
 //! Heisman by its 870 media voters, former winners and the fan vote. The
 //! position awards are still read from stats and film (Claude's pick).
 
+use crate::calendar::date_text;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rayon::prelude::*;
@@ -747,7 +748,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                     p.moved = true;
                 }
                 cs.games[k].tags.retain(|_| true);
-                let text = format!("{name} is moved to {} because of a hurricane.", d.pretty());
+                let text = format!("{name} is moved to {} because of a hurricane.", date_text(d));
                 w.calendar.post(
                     Event::new(date, CalLevel::College, Kind::Weather, Loudness::Medium, text)
                         .program(a)
@@ -1197,7 +1198,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             );
             head.insert("site".into(), serde_json::json!(g.site));
             head.insert("neutral".into(), j.neutral.into());
-            head.insert("kickoff".into(), format!("{:02}:{:02} ET", g.kickoff.0, g.kickoff.1).into());
+            head.insert("kickoff".into(), crate::calendar::Moment::at(g.date, g.kickoff.0, g.kickoff.1).clock().into());
             head.insert("line".into(), serde_json::json!(g.line));
             head.insert("weather".into(), serde_json::json!(played));
             head.insert("conditions".into(), serde_json::json!(j.venue.cond));

@@ -22,6 +22,7 @@ use super::ai;
 use super::people::{self, Holder, Who};
 use super::standing::{self, Level};
 use crate::calendar::Date;
+use crate::calendar::short_text;
 use crate::world::coach::{Employer, Role};
 use crate::world::{Stage, World};
 
@@ -195,7 +196,7 @@ pub fn at_school(w: &World, school: usize, d: Date) -> Option<String> {
         .iter()
         .filter(|x| x.date < d)
         .take(4)
-        .map(|x| format!("{}'s {} {}", x.school, last_name(&x.name), super::week::beat::short(x.date)))
+        .map(|x| format!("{}'s {} {}", x.school, last_name(&x.name), short_text(x.date)))
         .collect();
     if !earlier.is_empty() {
         parts.push(format!("The sign-in sheet: {}.", earlier.join(", ")));
@@ -419,7 +420,7 @@ fn rival_row(w: &World, prog: usize, man: u32, areas: &[u16], by_area: &[Vec<usi
         });
     }
     for x in w.ground.race.wavers.iter().filter(|x| x.rival as usize == p) {
-        history.push(format!("Worked your commit {} ({})", kid_name(w, x.id), super::week::beat::short(x.date)));
+        history.push(format!("Worked your commit {} ({})", kid_name(w, x.id), short_text(x.date)));
     }
     history.dedup();
     let mut seen: Vec<String> = Vec::new();
@@ -431,7 +432,7 @@ fn rival_row(w: &World, prog: usize, man: u32, areas: &[u16], by_area: &[Vec<usi
             }
             for v in sheet(w, h, w.today.add(-SHEET_DAYS), w.today) {
                 if v.man == man {
-                    seen.push(format!("{} {}", w.school_name(h), super::week::beat::short(v.date)));
+                    seen.push(format!("{} {}", w.school_name(h), short_text(v.date)));
                 }
             }
         }
@@ -498,12 +499,7 @@ pub(crate) fn watch(w: &mut World, d: Date) {
             if lv >= Level::Known {
                 add(
                     v.program as usize,
-                    format!(
-                        "{}'s {} was at his school {}",
-                        v.school,
-                        last_name(&v.name),
-                        super::week::beat::short(v.date)
-                    ),
+                    format!("{}'s {} was at his school {}", v.school, last_name(&v.name), short_text(v.date)),
                     v.date,
                     "sheet",
                     1,
@@ -512,24 +508,12 @@ pub(crate) fn watch(w: &mut World, d: Date) {
         }
         for &(p, day, kind) in &q.cal.visits {
             if p != prog && day >= since && day <= d {
-                add(
-                    p,
-                    format!("{} {}", visit_words(kind, &w.programs[p].real_name), super::week::beat::short(day)),
-                    day,
-                    "visit",
-                    2,
-                );
+                add(p, format!("{} {}", visit_words(kind, &w.programs[p].real_name), short_text(day)), day, "visit", 2);
             }
         }
         for &(p, day) in &q.cal.early_offers {
             if p != prog && day >= since && day <= d {
-                add(
-                    p,
-                    format!("{} offered him {}", w.programs[p].real_name, super::week::beat::short(day)),
-                    day,
-                    "offer",
-                    1,
-                );
+                add(p, format!("{} offered him {}", w.programs[p].real_name, short_text(day)), day, "offer", 1);
             }
         }
         by.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)));

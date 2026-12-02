@@ -193,7 +193,10 @@ pub fn tally_game(w: &World, args: &Value) -> Value {
     m.insert(
         "source".into(),
         json!(match (&ch, wait, tier) {
-            (_, Some(d), _) => format!("Your staff's charting of this game comes in on {d}: the box score until then."),
+            (_, Some(d), _) => format!(
+                "Your staff's charting of this game comes in on {}: the box score until then.",
+                afm_engine::calendar::day_text(d)
+            ),
             (None, _, Tier::Hs) => "High school is box scores: no one charts its snaps.".to_string(),
             (None, _, _) => "Your staff doesn't chart this game's division: the box score only.".to_string(),
             (Some(c), _, Tier::Nfl) =>

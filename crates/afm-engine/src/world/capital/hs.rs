@@ -29,6 +29,7 @@
 //! world's past stays the same per seed. Sizes are Claude's (proposed, not
 //! confirmed).
 
+use crate::calendar::date_text;
 use serde::{Deserialize, Serialize};
 
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Weekday};
@@ -628,13 +629,13 @@ fn call(w: &mut World, d: &[usize], asked: bool) -> Option<u32> {
     let text = match package {
         Package::New => format!(
             "The school board calls a bond election for {}: a new {}-seat stadium{}.",
-            day.pretty(),
+            date_text(day),
             seats,
             shared_words(w, d)
         ),
         Package::Renovation => format!(
             "The school board calls a bond election for {}: new stands, lights and turf for the stadium{}.",
-            day.pretty(),
+            date_text(day),
             shared_words(w, d)
         ),
     };
@@ -1028,7 +1029,7 @@ pub fn ask_bond(w: &mut World) -> Result<String, String> {
         return Ok(format!("The superintendent says no: {why}."));
     }
     let day = call_for(w, h)?;
-    Ok(format!("The board puts a stadium bond on the ballot for {}.", day.pretty()))
+    Ok(format!("The board puts a stadium bond on the ballot for {}.", date_text(day)))
 }
 
 /// Your work in town before a vote (CP32): each takes hours of your week,
@@ -1047,7 +1048,7 @@ pub fn town_work(w: &mut World, key: &str) -> Result<String, String> {
     let day = w.capital.bonds[k].day;
     let left = today.days_to(day);
     if left > WORK_DAYS {
-        return Err(format!("It's early: the campaign starts ten weeks before election day ({}).", day.pretty()));
+        return Err(format!("It's early: the campaign starts ten weeks before election day ({}).", date_text(day)));
     }
     if left < 0 {
         return Err("The vote is in.".into());
@@ -1067,7 +1068,7 @@ pub fn town_work(w: &mut World, key: &str) -> Result<String, String> {
     }
     w.capital.town.push(TownWork { bond: id, date: today, work });
     w.capital.bonds[k].work += lift;
-    Ok(format!("You did {}. Election day is {}.", work.words(), day.pretty()))
+    Ok(format!("You did {}. Election day is {}.", work.words(), date_text(day)))
 }
 
 /// One piece of your work in town.
@@ -1119,7 +1120,7 @@ pub fn seat_json(w: &World) -> Option<serde_json::Value> {
             .map(|t| {
                 let (_, lift, _) = t.work.size();
                 serde_json::json!({
-                    "date": t.date.pretty(),
+                    "date": date_text(t.date),
                     "work": t.work.key(),
                     "words": t.work.words(),
                     "points": (lift as f64 * 1000.0).round() / 10.0,
@@ -1132,7 +1133,7 @@ pub fn seat_json(w: &World) -> Option<serde_json::Value> {
             "name": b.name,
             "package": match b.package { Package::New => "new", Package::Renovation => "renovation" },
             "seats": b.seats,
-            "day": b.day.pretty(),
+            "day": date_text(b.day),
             "shared_with": b.schools.iter().filter(|&&o| o as usize != h).map(|&o| w.school_name(o as usize)).collect::<Vec<_>>(),
             "outlook": if b.pending() { outlook(w, b) } else { "" },
             "passed": b.passed,

@@ -226,10 +226,7 @@ function drPicks(dr) {
 screens.draftoutlook = async () => {
   // A college head coach's outlook is the Squad's Draft view, which adds
   // the advisory list and the stay-or-go talk to every row (SC1, bug 74).
-  if (seatKind() === "college" && foIsHead() && screens.roster) {
-    S.route = { screen: "roster", args: { view: "Draft" } };
-    return screens.roster({ view: "Draft" });
-  }
+  if (seatKind() === "college" && foIsHead() && screens.roster) return redirect("draftoutlook", "roster", { view: "Draft" });
   const x = await api("dr_outlook");
   setColors(x.team.colors);
   title("Draft outlook", `${x.draft_year} NFL Draft`);

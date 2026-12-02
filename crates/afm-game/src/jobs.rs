@@ -317,13 +317,13 @@ pub fn take_handoff(path: &Path) -> Option<World> {
 pub fn play_on(shared: &Shared, worlds: &Path, src: &Path) -> Result<String, String> {
     let meta = files::read_meta(src).map_err(|e| format!("Could not read {}: {e}", src.display()))?;
     if !meta["career"].is_null() {
-        return Err("Only a library world plays on to Jan 1.".into());
+        return Err("Only a library world plays on to 1 January.".into());
     }
     let stem = src.file_stem().and_then(|s| s.to_str()).ok_or("Not a world file.")?.to_string();
     let date = meta["world_date"].as_str().unwrap_or_default();
     let year: i32 = date.get(..4).and_then(|y| y.parse().ok()).ok_or("The world's date can't be read.")?;
     if date.get(5..7) == Some("01") {
-        return Err("This world already stands on Jan 1.".into());
+        return Err("This world already stands on 1 January.".into());
     }
     let name = jan1_name(&stem, year + 1);
     start(shared, "play", &name, "Opening the world…")?;
@@ -340,7 +340,7 @@ fn play_on_file(shared: &Shared, worlds: &Path, src: &Path, name: &str, t: Insta
     let to = worlds.join(format!("{name}.afmworld"));
     let mut w = files::read_world(src).map_err(|e| format!("Could not open {}: {e}", src.display()))?;
     if w.history_left() > 0 || w.options.stop_jan1 || w.year != w.options.start_year {
-        return Err("Only a built world standing after signing day plays on to Jan 1.".into());
+        return Err("Only a built world standing after signing day plays on to 1 January.".into());
     }
     // The season it plays becomes the history's last, stopped on Jan 1: a
     // career's first season is the next one (the card's years and the
@@ -439,7 +439,7 @@ pub fn build_named(
                 } else if !j.stopping {
                     j.done = 0.95 * weight(n) / weight(all);
                     j.text = if jan1 && n == all {
-                        format!("Season {year} played to Jan 1, {}", year + 1)
+                        format!("Season {year} played to 1 January {}", year + 1)
                     } else {
                         format!("Season {year} done ({n} of {all})")
                     };
