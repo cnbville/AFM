@@ -939,12 +939,37 @@ pub fn people_answer(w: &World, a: &Value) -> Option<Said> {
         return None;
     }
     let line = folk::plain(&p.label);
-    let what = talks::expect(w, s, code).map_or(String::new(), |e| e.0);
+    let (what, cost) = answer_words(w, s, p);
     said(
         if line.is_empty() { "Say it?".into() } else { format!("Say it: \u{201c}{line}\u{201d}?") },
         what,
-        "",
+        cost,
         "Once it's said, it can't be taken back.",
         "Say it",
     )
+}
+
+/// What a final answer does, and what it costs: an answer that lets a
+/// coach go names him, his post and what his deal still owes (the sum his
+/// meeting and the books use, `staffing::owed`); a one-on-one's move gets
+/// your staff's read of how he'll take it (`talks::expect`); every other
+/// meeting's answer its own words for the pick, which say what it does.
+fn answer_words(w: &World, s: &scene::Scene, p: &scene::Pick) -> (String, String) {
+    let hint = folk::plain(&p.hint);
+    let gone = |c: usize| {
+        let post = match w.coaches[c].junior_now() {
+            Some(j) if w.coaches[c].job.is_none() => format!("{} with the {}", j.post.name(), j.group.name()),
+            _ => folk::facts::coach_role(w, c),
+        };
+        let what = format!("{} is let go as your {post} today.", w.coaches[c].name);
+        (if hint.is_empty() { what } else { format!("{what} {hint}") }, folk::staffing::owed_words(w, c))
+    };
+    match (s.kind, p.code) {
+        // Letting a coach go, and a holdover told you're bringing your own man.
+        (scene::Kind::Firing, 70..=72) | (scene::Kind::Holdover, 22) => gone(s.a as usize),
+        _ => {
+            let read = talks::expect(w, s, p.code).map(|e| e.0).filter(|x| !x.is_empty());
+            (read.unwrap_or(hint), String::new())
+        }
+    }
 }

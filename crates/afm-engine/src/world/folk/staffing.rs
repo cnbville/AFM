@@ -457,14 +457,36 @@ pub fn drawn_staff(w: &World, team: Team) -> Vec<Drawn> {
     v
 }
 
+/// What letting coach `c` go today owes (takeover item 5): the rest of his
+/// deal at its buyout share, a quarter where none is written, and nothing
+/// for a junior post, which is year to year (`fire_junior`). One sum for
+/// the books (`fire`), the meeting's words and the question before it
+/// (sanity check lane A1).
+pub fn owed(w: &World, c: usize) -> f64 {
+    if w.coaches[c].job.is_none() {
+        return 0.0;
+    }
+    w.folk.staff.deal(c).map_or(0.0, |d| {
+        d.salary * (d.through - w.year + 1).max(0) as f64 * if d.buyout > 0.0 { d.buyout as f64 } else { 0.25 }
+    })
+}
+
+/// The line on what letting coach `c` go costs, as his meeting says it.
+pub fn owed_words(w: &World, c: usize) -> String {
+    let owed = owed(w, c);
+    if owed > 0.0 {
+        format!("Letting him go costs about ${} of his deal.", facts::thousands((owed / 1000.0) as u32) + ",000")
+    } else {
+        "His deal is year to year.".into()
+    }
+}
+
 /// Lets a coach go (takeover item 5, topic 11): his job ends, you owe the
 /// rest of his deal, and the room reacts by what it thought of him.
 pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
     let Some(job) = w.coaches[c].job else { return fire_junior(w, c) };
     let year = w.year;
-    let owed = w.folk.staff.deal(c).map_or(0.0, |d| {
-        d.salary * (d.through - year + 1).max(0) as f64 * if d.buyout > 0.0 { d.buyout as f64 } else { 0.25 }
-    });
+    let owed = owed(w, c);
     let name = w.coaches[c].name.clone();
     // The room (topic 11): players in his group; a coach they loved costs
     // trust, one they blamed can lift it.
@@ -1140,9 +1162,6 @@ pub fn start_firing(w: &mut World, c: usize) -> Result<u32, String> {
 fn firing_open(w: &mut World, s: &mut Scene) {
     let c = s.a as usize;
     s.who.push(Who::Coach(c));
-    let owed = w.folk.staff.deal(c).map_or(0.0, |d| {
-        d.salary * (d.through - w.year + 1).max(0) as f64 * if d.buyout > 0.0 { d.buyout as f64 } else { 0.25 }
-    });
     // His real record with you and his unit's year (talk facts item 23):
     // what you say to him, and whether you may blame his unit, rests on it.
     let unit = rooms::unit(w, c);
@@ -1169,15 +1188,7 @@ fn firing_open(w: &mut World, s: &mut Scene) {
             n => format!(" He has been your {} with the {} for {n} seasons.", j.post.name(), j.group.name()),
         };
     }
-    s.narrate(format!(
-        "{} knows why you called him in. {}{about}",
-        coach_link(w, c),
-        if owed > 0.0 {
-            format!("Letting him go costs about ${} of his deal.", facts::thousands((owed / 1000.0) as u32) + ",000")
-        } else {
-            "His deal is year to year.".into()
-        }
-    ));
+    s.narrate(format!("{} knows why you called him in. {}{about}", coach_link(w, c), owed_words(w, c)));
     // "It's the results" is offered when his results don't contradict it,
     // and blaming his unit only when it did badly. A good year changes
     // the words and removes the blame; nothing else about the choices.
