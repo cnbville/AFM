@@ -310,22 +310,33 @@ impl Game {
             "card" => Ok(cards::card(self.w()?)),
             "continue" => {
                 let w = self.wm()?;
-                // A meeting that waits for you stops the clock until you hold
-                // it or hand it to your staff. `staff: true` (the tools and
-                // tests) hands every one on, as the day's end always did.
-                let waiting: Vec<u32> = afm_engine::world::folk::scene::waiting(w).iter().map(|s| s.id).collect();
+                // A meeting that waits for you holds the clock until you hold
+                // it or hand it to your staff (the open-decisions list's
+                // `holds`). `staff: true` hands every one on, as the day's
+                // end always did: the tools and tests, and the screen's
+                // "hand them all to your staff" when several wait.
+                let waiting = afm_engine::world::decisions::holding(w);
                 if !waiting.is_empty() {
                     if args.get("staff").and_then(Value::as_bool) == Some(true) {
                         for id in waiting {
                             afm_engine::world::folk::scene::hand(w, id)?;
                         }
                     } else {
-                        let first = afm_engine::world::folk::scene::waiting(w)[0];
-                        let text = lane_people::plain(&first.title);
+                        let first = waiting[0];
+                        let text = w
+                            .folk
+                            .scenes
+                            .iter()
+                            .find(|s| s.id == first)
+                            .map(|s| lane_people::plain(&s.title))
+                            .unwrap_or_default();
                         let more = waiting.len() - 1;
+                        // Every meeting that waits, each with who takes it
+                        // if you hand it on, so several can go at once.
+                        let list = lane_core::needs::holding_rows(w);
                         return Ok(json!({
                             "status": views::status(w),
-                            "blocked": { "meeting": first.id, "text": text, "more": more },
+                            "blocked": { "meeting": first, "text": text, "more": more, "list": list },
                         }));
                     }
                 }
@@ -371,9 +382,17 @@ impl Game {
                 // The inbox is filed at each new day on the way: an entrant
                 // who decides inside the stretch is gone from the world by
                 // its end, and his day's message is written from the day.
-                w.holiday_to_with(until, &mut |w| lane_core::mail::after_days(w));
+                let back = w.holiday_to_with(until, &mut |w| lane_core::mail::after_days(w));
                 lane_core::after_days(w);
-                Ok(views::stopped(w, from, &filed))
+                let mut r = views::stopped(w, from, &filed);
+                // What brought you back comes first: a decision of yours
+                // coming due, a huge moment, the war room.
+                if let Some(why) = r["why"].as_array_mut() {
+                    for (k, text) in back.why.into_iter().enumerate() {
+                        why.insert(k, json!({ "text": text, "loud": "Huge", "decision": false, "back": true }));
+                    }
+                }
+                Ok(r)
             }
             "home" => Ok(views::home(self.w()?)),
             "inbox" => Ok(views::inbox(self.w()?, num("days").unwrap_or(60) as i32)),

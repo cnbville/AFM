@@ -774,6 +774,7 @@ pub(crate) fn mail(w: &World, tag: &str, head: Head, from: String, role: String,
         why: Vec::new(),
         count: 0,
         leads: 0,
+        if_not: String::new(),
         job: None,
     }
 }
@@ -922,6 +923,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         })
         .collect();
     m.answer_by = Some(d.add(21));
+    m.if_not = "Unanswered for three weeks, the point goes where you learned most.".into();
     m.loud = 2;
     m.sign = from;
     let id = m.id;

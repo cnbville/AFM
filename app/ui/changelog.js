@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.732", date: "2 Dec", title: "Data section: one ranking with a fixed tie-break (sanity check V1) and 2 more",
+    notes: [
+      "A new job now starts with a clean desk, and your leads close when the kid's story is over. Your recruiting desk stays about the kids you can still get.",
+      "When you change jobs, the old job's mail is filed under that job, marked read and kept to read until it is 30 days old, like all mail.",
+      "The old program's leads, news and people go with the program. Your own ties and your name come with you.",
+      "A lead closes when the kid commits, signs, leaves high school, gets a fourth star or gets your offer, and opens again if he decommits.",
+      "A lead nobody has worked for two months goes cold, with your area recruiter's one-line reason, and comes back when there's news on him.",
+      "Out of work, the recap starts with how your last job ended, your record and the jobs open to you.",
+    ],
+  },
+  {
     v: "0.2.727", date: "2 Dec", title: "The sidebar from one table (sanity check lane N1) and 1 more",
     notes: [
       "Colours that went missing are back: the signs in the stands are readable again, and a few buttons and tabs that vanished in the light theme show up.",

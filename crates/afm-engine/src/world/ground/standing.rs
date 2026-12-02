@@ -1266,6 +1266,7 @@ pub(crate) fn post(w: &mut World, who: Who, d: Date, head: Head, subject: String
         why: Vec::new(),
         count: 0,
         leads: 0,
+        if_not: String::new(),
         job: None,
     });
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));
