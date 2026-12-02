@@ -83,7 +83,10 @@ pub fn goals(o: &Offer) -> Vec<crate::world::folk::usage::Usage> {
 /// its bonus.
 fn goal_worth(w: &World, o: &Offer, salary: f64) -> f64 {
     let Some(team) = Team::seat(w) else { return 0.0 };
-    let year = crate::world::folk::terms::season_of(w.today);
+    // The season the goals are judged on: your team's next game's
+    // (sanity check O2), so a deal made after your last game reads next
+    // season's.
+    let year = w.seat_season_ahead();
     goals(o)
         .iter()
         .map(|u| crate::world::folk::terms::likely(w, crate::world::folk::terms::Who::Team(team), u, year))
@@ -97,7 +100,7 @@ fn goal_worth(w: &World, o: &Offer, salary: f64) -> f64 {
 fn add_goals(w: &mut World, c: usize, o: &Offer, salary: f64) -> Vec<String> {
     use crate::world::folk::terms::{self as st, Clause, On, Who};
     let Some(team) = Team::seat(w) else { return Vec::new() };
-    let season = st::season_of(w.today);
+    let season = w.seat_season_ahead();
     let made = w.today;
     let name = w.coaches[c].name.clone();
     let mut out = Vec::new();

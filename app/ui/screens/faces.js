@@ -470,7 +470,7 @@
         const who = r.match
           ? `${playerLink(r.match.id, r.match.name)} <small class="muted">${esc(r.match.pos)} · ${esc(r.match.team || "no team")} · class of ${r.match.class_of}</small>`
           : r.candidates
-            ? `<select data-imp="${i}"><option value="">Pick the player…</option>${r.candidates.map((c) => `<option value="${c.id}" ${c.id === r.pick ? "selected" : ""}>${esc(c.name)} · ${esc(c.pos)} · ${esc(c.team || "no team")} · ${c.class_of}</option>`).join("")}</select>`
+            ? stMenu(`class="small" data-imp="${i}" aria-label="Which player"`, [["", "Pick the player…"], ...r.candidates.map((c) => [c.id, `${c.name} · ${c.pos} · ${c.team || "no team"} · ${c.class_of}`])], (id) => id === r.pick)
             : `<span class="muted">${esc(r.why || "No match")}</span>`;
         return `<tr><td><input type="checkbox" data-imp-on="${i}" ${r.on ? "checked" : ""} ${r.pick ? "" : "disabled"}></td><td><img class="fc-thumb" src="${r.url}" alt=""></td><td class="l">${esc(r.file.name)}</td><td class="l">${who}</td><td class="l"><span class="st-pill ${r.how === "none" ? "" : r.how === "ambiguous" ? "gold" : "good"}">${HOW[r.how] || r.how}</span></td></tr>`;
       }).join("");

@@ -53,7 +53,7 @@ fn read_of(w: &World, i: usize, _t: TeamRef) -> Value {
 }
 
 fn nfl(w: &World, t: usize, args: &Value) -> Reply {
-    let first = w.year;
+    let first = w.season_now();
     let year = args.get("year").and_then(Value::as_i64).map_or(first, |y| y as i32).clamp(first, first + 4);
     let today = w.today;
     let club = &w.clubs[t];

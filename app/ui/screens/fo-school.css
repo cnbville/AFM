@@ -37,8 +37,6 @@
 .fs-out { color: color-mix(in oklab, var(--live) 70%, var(--fg)); font-variant-numeric: tabular-nums; }
 
 /* Squads: the move picker in a table row. */
-.fs-move { border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg); border-radius: 8px; padding: 3px 6px; font: inherit; font-size: 12px; }
-.fs-move option { background: var(--raised); }
 
 /* Feeders. */
 .fs-feeders { display: grid; gap: 10px; }

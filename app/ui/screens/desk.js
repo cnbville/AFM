@@ -24,7 +24,7 @@ const dkTone = (pct) => (pct == null ? "" : pct >= 75 ? "hi" : pct <= 25 ? "lo" 
 const dkBar = (pct) => (pct == null ? "" : `<span class="dk-bar ${dkTone(pct)}"><i style="width:${Math.max(2, Math.min(100, pct))}%"></i></span>`);
 const dkOrd = (n) => (n == null ? "–" : n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"));
 const dkPick = (r) => `<div class="tbar">${r}<span class="tspace"></span></div>`;
-const dkSel = (act, k, list, cur, store) => `<select class="ssel" data-act="${act}" data-k="${k}"${store ? ` data-store="${store}"` : ""}>${list.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(cur ?? "") ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+const dkSel = (act, k, list, cur, store) => stMenu(`data-act="${act}" data-k="${k}"${store ? ` data-store="${store}"` : ""}`, list, cur ?? "");
 // The data tables: names, teams and words read from the left, numbers
 // from the right (the app's tables right-align every cell).
 const DK_LEFT = new Set(["Number", "Player", "Group", "Opponent", "School", "State", "Committed", "Team", "Test", "Event", "Where", "Program", "Conference", "Club", "Move", "Why", "From", "To", "Role before", "Draft", "Went", "Outcome", "Best numbers", "How he turned out", "Line", "Coach", "Now", "Where they went", "Money in", "Money out", "Round", "Stars", "Season", "Date", "Tendency", "Contract", "Coach"]);

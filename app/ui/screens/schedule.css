@@ -23,7 +23,7 @@
 .sch-yr.on { color: var(--fg); background: var(--raised); border-color: var(--edge); }
 .sch-yr.on small { color: var(--sl-dim); }
 .sch-yr.thin { opacity: .78; }
-.sch-older { margin-left: 4px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--hair); background: var(--raised); color: var(--fg2); font: inherit; font-size: 12.5px; font-weight: 600; }
+st-menu.sch-older { margin-left: 4px; background: var(--raised); color: var(--fg2); font-weight: 600; }
 .sch-next { margin-left: 8px; max-width: 340px; font-size: 11.5px; color: var(--sl-dim); line-height: 1.35; }
 
 /* ---------- panels and the shapes ---------- */

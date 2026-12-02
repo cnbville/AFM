@@ -70,7 +70,7 @@ function aiDevPaint() {
     bar.id = "ai-devbar";
     document.body.appendChild(bar);
   }
-  bar.innerHTML = `<span class="ai-lb">Live talks demo</span><select aria-label="What the next box answers" data-ai-demo>${AI_DEMO.map(([v, t]) => `<option value="${v}" ${aiDemoState() === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select><button type="button" class="ai-btn sm" data-act="aidemooff">Switch off</button>`;
+  bar.innerHTML = `<span class="ai-lb">Live talks demo</span>${stMenu('class="small" aria-label="What the next box answers" data-ai-demo', AI_DEMO, aiDemoState())}<button type="button" class="ai-btn sm" data-act="aidemooff">Switch off</button>`;
 }
 
 // ---------- boxes ----------

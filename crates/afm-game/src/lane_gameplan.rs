@@ -199,7 +199,7 @@ pub(crate) fn season_games<'a>(w: &'a World, _s: &Seat) -> Vec<(&'a SeatGame, us
 /// "This season" or "the 2026 season" (the season the boards read).
 pub(crate) fn season_words(w: &World, _seat: &Seat) -> String {
     let s = plans::board_season(w);
-    if s == w.today.year() && w.today.month() >= 8 { "this season".into() } else { format!("the {s} season") }
+    if s == w.season_now() { "this season".into() } else { format!("the {s} season") }
 }
 
 pub(crate) fn pct(x: f64) -> f64 {

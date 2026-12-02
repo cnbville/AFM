@@ -31,7 +31,7 @@ screens.capitalproject = async () => {
   const b = x.building;
   const said = CPJ.said ? `<div class="cpj-said"><b>${esc(CPJ.said)}</b></div>` : "";
   CPJ.said = "";
-  const head = (name) => `<div class="cpj-top"><div class="cpj-t"><div class="cpj-k">Capital · ${esc(x.program)}</div><h1>${esc(name)}</h1></div>${capTabs("capitalproject")}<small class="cpj-dim">${esc(capDate(x.today, { weekday: "short", month: "long", day: "numeric", year: "numeric" }))}</small></div>`;
+  const head = (name) => `<div class="cpj-top"><div class="cpj-t"><div class="cpj-k">Capital · ${esc(x.program)}</div><h1>${esc(name)}</h1></div><small class="cpj-dim">${esc(capDate(x.today, { weekday: "short", month: "long", day: "numeric", year: "numeric" }))}</small></div>`;
   if (!b) {
     CPJ.pick = -1;
     const msg = x.ready

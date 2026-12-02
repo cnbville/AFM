@@ -174,7 +174,8 @@
 .gk-bring { display: grid; gap: 8px; }
 .gk-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; }
 @media (max-width: 800px) { .gk-form { grid-template-columns: 1fr; } }
-.gk-form select, .gk-form input { font: inherit; font-size: 13px; padding: 7px 10px; border-radius: 10px; background: var(--fill-1); color: var(--fg); border: 0; box-shadow: inset 0 0 0 1px var(--hair); min-width: 0; }
+.gk-form st-menu { min-width: 0; }
+.gk-form input { font: inherit; font-size: 13px; padding: 7px 10px; border-radius: 10px; background: var(--fill-1); color: var(--fg); border: 0; box-shadow: inset 0 0 0 1px var(--hair); min-width: 0; }
 .gk-pl { display: grid; gap: 3px; padding: 10px 12px; border-radius: 14px; background: var(--fill-1); }
 .gk-pl b { font-size: 14px; }
 .gk-pl span { font-size: 12.5px; color: var(--fg2); }

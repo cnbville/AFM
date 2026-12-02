@@ -192,9 +192,9 @@ function gwDays(x) {
   // Men at home: drag one to a day to send him to the first front, or pick his place.
   const home = x.men.filter((m) => !m.out);
   const inFront = new Set(x.fronts.map((f) => f.area.code));
-  const opts = x.fronts.map((f) => `<option value="${esc(f.area.code)}">${esc(f.area.name)}</option>`).join("")
-    + (x.home.areas.some((a) => !inFront.has(a.code)) ? `<optgroup label="Another area">${x.home.areas.filter((a) => !inFront.has(a.code)).map((a) => `<option value="${esc(a.code)}">${esc(a.name)}</option>`).join("")}</optgroup>` : "");
-  const tray = home.length ? `<div class="gw-tray"><span class="gw-lab">At home</span>${home.map((m) => `<span class="gw-hm${m.rule ? " ruled" : ""}" draggable="${m.rule ? "false" : "true"}" data-man="${m.man}" title="${esc(m.rule || "Drag him to a day")}">${gwIni(m.name)}<b>${esc(m.name.split(" ").pop())}</b><em>${esc(m.job)}</em>${m.rule ? `<small>${esc(m.rule)}</small>` : `<select aria-label="Where ${esc(m.name)} goes">${opts}</select>`}</span>`).join("")}</div>` : "";
+  const others = x.home.areas.filter((a) => !inFront.has(a.code));
+  const places = [...x.fronts.map((f) => [f.area.code, f.area.name]), ...(others.length ? [{ group: "Another area", items: others.map((a) => [a.code, a.name]) }] : [])];
+  const tray = home.length ? `<div class="gw-tray"><span class="gw-lab">At home</span>${home.map((m) => `<span class="gw-hm${m.rule ? " ruled" : ""}" draggable="${m.rule ? "false" : "true"}" data-man="${m.man}" title="${esc(m.rule || "Drag him to a day")}">${gwIni(m.name)}<b>${esc(m.name.split(" ").pop())}</b><em>${esc(m.job)}</em>${m.rule ? `<small>${esc(m.rule)}</small>` : stMenu(`aria-label="Where ${esc(m.name)} goes"`, places)}</span>`).join("")}</div>` : "";
   return `<section class="gw-pb gw-week"><div class="gw-row"><div class="gw-wt"><b>The week, day by day</b><span class="gw-dim sm">Drag a man to a day. Most go out three days or less, so the film gets done.</span></div>
     <div class="gw-key"><span><i class="dot on"></i>On the road</span><span><i class="dot fly"></i>Flying</span><span><i class="dot sc"></i>A scene for you</span></div></div>
     <div class="gw-days" style="--n:${cols.length}">${cols.join("")}</div>${tray}</section>`;
@@ -254,7 +254,7 @@ document.addEventListener("drop", async (ev) => {
   const { man, day: from, el } = GW.drag;
   const to = +day.dataset.k;
   let area = GW.drag.area;
-  const sel = el.querySelector && el.querySelector("select");
+  const sel = el.querySelector && el.querySelector("st-menu");
   if (sel) area = sel.value;
   else area = null;
   GW.drag = null;

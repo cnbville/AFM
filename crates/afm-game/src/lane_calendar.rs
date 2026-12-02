@@ -99,20 +99,26 @@ fn money(x: f64) -> String {
     format!("{s}${:.1}M", x.abs() / 1e6)
 }
 
-/// The football year a day belongs to in the rule books (the day after one
-/// Super Bowl to the next).
+/// The football year a day belongs to (the day after one Super Bowl to the
+/// next), on the world's own rule books (sanity check O2:
+/// `World::season_of`).
 fn season_of(d: Date, ys: &mut Years) -> i32 {
-    let y = d.year();
-    if d >= ys.get(y).start { y } else { y - 1 }
+    ys.w.season_of(d)
 }
 
 /// The anchor dates by football year, built once each.
-#[derive(Default)]
-struct Years(HashMap<i32, YearDates>);
+struct Years<'w> {
+    w: &'w World,
+    dates: HashMap<i32, YearDates>,
+}
 
-impl Years {
+impl<'w> Years<'w> {
+    fn new(w: &'w World) -> Self {
+        Years { w, dates: HashMap::new() }
+    }
+
     fn get(&mut self, s: i32) -> &YearDates {
-        self.0.entry(s).or_insert_with(|| YearDates::new(s))
+        self.dates.entry(s).or_insert_with(|| YearDates::new(s))
     }
 }
 
@@ -784,7 +790,7 @@ fn nfl_period(d: Date, ys: &mut Years) -> &'static str {
 
 /// The recruiting period on a day (the NCAA's calendar).
 fn ncaa_period(d: Date, ys: &mut Years) -> &'static str {
-    let s = if d.month() == 1 { d.year() - 1 } else { d.year() };
+    let s = season_of(d, ys);
     match recruiting_period(ys.get(s), d) {
         Period::Contact => "contact",
         Period::Evaluation => "eval",
@@ -1114,7 +1120,7 @@ fn board(w: &World, args: &Value) -> Value {
     let first = month_start(focus);
     let next = next_month(first);
     let prev = month_start(first.add(-1));
-    let mut ys = Years::default();
+    let mut ys = Years::new(w);
     let me = views::mine(w);
     let lv = me.map_or(Lv::College, level_of);
     let st = w.training_team();

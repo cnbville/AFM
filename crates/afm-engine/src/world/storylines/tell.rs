@@ -437,12 +437,13 @@ fn keys(s: &Story, what: BeatKind, extra: Option<&str>) -> Vec<String> {
 /// A beat's line from the bank, with the story's names and history.
 /// The lines another story told that a story must not tell again: all of
 /// them from its own season, else those told this season (`line`).
-fn told_lines(o: &Story, season: i32, now: i32) -> impl Iterator<Item = String> + '_ {
+fn told_lines(
+    o: &Story,
+    season: i32,
+    now: std::ops::Range<crate::calendar::Date>,
+) -> impl Iterator<Item = String> + '_ {
     let same = o.season == season;
-    o.beats
-        .iter()
-        .filter(move |b| !b.text.is_empty() && (same || super::told_season(b.date) == now))
-        .map(|b| b.text.clone())
+    o.beats.iter().filter(move |b| !b.text.is_empty() && (same || now.contains(&b.date))).map(|b| b.text.clone())
 }
 
 pub(crate) fn line(w: &mut World, s: &Story, what: BeatKind, extra: Option<&str>, f: &Fill) -> Option<String> {
@@ -453,7 +454,8 @@ pub(crate) fn line(w: &mut World, s: &Story, what: BeatKind, extra: Option<&str>
     // line once. A story opened after the Super Bowl belongs to the next
     // football year, so the lines of the weeks before count by their dates.
     let lead = s.lead();
-    let now = super::told_season(w.today);
+    // The days of this football year (sanity check O2).
+    let now = w.season_days(w.season_now());
     let kin = |o: &Story| {
         o.id != s.id && ((o.kind == s.kind && o.subject == s.subject) || lead.is_some() && o.lead() == lead)
     };
@@ -465,10 +467,10 @@ pub(crate) fn line(w: &mut World, s: &Story, what: BeatKind, extra: Option<&str>
         open.par_iter()
             .chain(ended.par_iter())
             .filter(|o| kin(o))
-            .flat_map_iter(|o| told_lines(o, s.season, now))
+            .flat_map_iter(|o| told_lines(o, s.season, now.clone()))
             .collect()
     } else {
-        open.iter().chain(ended).filter(|o| kin(o)).flat_map(|o| told_lines(o, s.season, now)).collect()
+        open.iter().chain(ended).filter(|o| kin(o)).flat_map(|o| told_lines(o, s.season, now.clone())).collect()
     };
     let said: Vec<&str> = s
         .beats

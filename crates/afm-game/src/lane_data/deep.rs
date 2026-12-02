@@ -715,12 +715,11 @@ pub fn player_data(w: &World, args: &Value) -> Value {
     let other = if tier == Tier::Nfl { Tier::College } else { Tier::Nfl };
     let other_has = level_of(other)
         .is_some_and(|l| w.tally_seasons().into_iter().any(|y| w.tally_player(l, y, id).is_some_and(|s| s.games > 0)));
-    let year = args
-        .get("year")
-        .and_then(Value::as_i64)
-        .map(|y| y as i32)
-        .filter(|y| years.contains(y))
-        .or(years.first().copied());
+    // The season asked for, else the one his level shows today (sanity
+    // check O2), else his newest before it.
+    let asked = args.get("year").and_then(Value::as_i64).map(|y| y as i32);
+    let year = (!years.is_empty())
+        .then(|| crate::views::open_season(w, crate::views::tier_level(tier), asked, years.iter().copied()));
     let mut m = serde_json::Map::new();
     m.insert("id".into(), json!(id));
     m.insert("level".into(), json!(super::tier_key(tier)));

@@ -13,7 +13,7 @@
 .gd-top small { font-size: 12.5px; color: var(--sl-dim); }
 .gd-sp { flex: 1; }
 .gd-pick { display: grid; gap: 3px; }
-.gd-state { font: inherit; font-size: 13px; font-weight: 700; color: var(--fg); background: var(--gd-panel); border: 0; border-radius: 12px; padding: 8px 12px; box-shadow: inset 0 0 0 1px var(--hair); min-width: 170px; }
+st-menu.gd-state { height: 34px; min-width: 170px; padding: 0 10px 0 12px; border-radius: 12px; background: var(--gd-panel); font-weight: 700; }
 
 .gd-body { display: flex; gap: 16px; align-items: flex-start; }
 .gd-left { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }

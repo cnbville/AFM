@@ -74,19 +74,22 @@ async function hrOffer(coach, role) {
   const job = x.openings.find((o) => o.key === role);
   if (!job) { toast("That job isn't open."); return; }
   const prom = x.promises.map((p) => `<label class="hr-chk"><input type="checkbox" name="pr" value="${esc(p.key)}"><span>${esc(p.name)}</span><small class="muted">${esc(p.believe)}</small></label>`).join("");
-  const opts = `<option value="">None</option>${x.clauses.map((c) => `<option value="${c.mark}.${c.reward}">${esc(c.words)}</option>`).join("")}`;
+  const clauses = [["", "None"], ...x.clauses.map((c) => [`${c.mark}.${c.reward}`, c.words])];
   const html = `<b>Offer ${esc(x.name)} the ${esc(job.name.toLowerCase())} job</b>
     <small class="sub">He asks about ${esc(job.asks)}.${x.talk ? ` ${esc(x.talk)}` : ""}${job.outside ? " It's outside the group he came up in: an adaptable man minds less." : ""} A low offer brings a warning, not the end; a promise counts by how much he believes it.</small>
     <div class="hr-form"><label>Salary a year<input name="salary" value="${Math.round(job.asksValue / 1000) * 1000}" autocomplete="off"></label>
-    <label>Years<select class="ssel" name="years">${[1, 2, 3, 4, 5].map((y) => `<option value="${y}" ${y === 2 ? "selected" : ""}>${y}</option>`).join("")}</select></label></div>
+    <label>Years${stMenu('name="years"', [1, 2, 3, 4, 5], 2)}</label></div>
     <span class="st-label">Promises <small>only what you control</small></span><div class="hr-proms">${prom}</div>
-    <span class="st-label">Results clauses <small>they reward results, never promise them</small></span><div class="hr-form"><select class="ssel" name="c1" aria-label="First clause">${opts}</select><select class="ssel" name="c2" aria-label="Second clause">${opts}</select></div>`;
-  const { answer } = dialog(html, "Make the offer", (f) => ({
-    salary: Number(String(f.elements.salary.value).replace(/[^0-9.]/g, "")),
-    years: Number(f.elements.years.value),
-    promises: [...f.querySelectorAll("input[name=pr]:checked")].map((i) => i.value),
-    clauses: [f.elements.c1.value, f.elements.c2.value].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).map((v) => { const [m, r] = v.split("."); return { mark: Number(m), reward: Number(r) }; }),
-  }));
+    <span class="st-label">Results clauses <small>they reward results, never promise them</small></span><div class="hr-form">${stMenu('name="c1" aria-label="First clause"', clauses)}${stMenu('name="c2" aria-label="Second clause"', clauses)}</div>`;
+  const { answer } = dialog(html, "Make the offer", (f) => {
+    const v = (n) => f.querySelector(`[name="${n}"]`).value;
+    return {
+      salary: Number(String(v("salary")).replace(/[^0-9.]/g, "")),
+      years: Number(v("years")),
+      promises: [...f.querySelectorAll("input[name=pr]:checked")].map((i) => i.value),
+      clauses: [v("c1"), v("c2")].filter(Boolean).filter((c, i, a) => a.indexOf(c) === i).map((c) => { const [m, r] = c.split("."); return { mark: Number(m), reward: Number(r) }; }),
+    };
+  });
   const t = await answer;
   if (!t) return;
   if (!t.salary) { toast("That isn't a salary."); return; }
@@ -135,7 +138,7 @@ async function hrSearch(x) {
   const seg = `<div class="seg wrap">${roles.map(([v, t, open]) => `<button data-act="pprole" data-v="${v}" aria-pressed="${k.role === v}">${esc(t)}${open ? " <small>open</small>" : ""}</button>`).join("")}</div>`;
   const c = await api("hiring_search", { role: k.role, ...F });
   const open = x.openings.some((o) => o.key === k.role);
-  const sel = (key, list) => `<select class="ssel hr-f" data-k="${key}" aria-label="${key}">${list.map(([v, t]) => `<option value="${v}" ${(F[key] || "") === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  const sel = (key, list) => stMenu(`class="hr-f" data-k="${key}" aria-label="${{ level: "Level", job: "Job", cameUp: "Came up with", sort: "Sort" }[key] || key}"`, list, F[key] || "");
   const num = (key, ph) => `<input class="hr-num" data-k="${key}" value="${F[key] ?? ""}" placeholder="${ph}" inputmode="numeric" aria-label="${ph}">`;
   const chk = (key, t) => `<label class="hr-tog"><input type="checkbox" class="hr-f" data-k="${key}" ${F[key] ? "checked" : ""}>${esc(t)}</label>`;
   const filters = `<div class="hr-filters">${sel("level", HR_LEVELS)}${sel("job", HR_JOBS)}${sel("cameUp", HR_GROUPS)}${num("ageMin", "Age from")}${num("ageMax", "to")}${num("repMin", "Reputation from")}${chk("known", "Known to you")}${chk("free", "Out of work")}<span class="hr-sp"></span>${sel("sort", HR_SORTS)}</div>`;
@@ -162,7 +165,7 @@ async function hrWatch() {
   const W = keep("hrwatch", { level: "college", stat: "" });
   const x = await api("hiring_watch", { level: W.level, stat: W.stat });
   const seg = `<div class="seg wrap">${HR_WATCH_LEVELS.map(([v, t]) => `<button data-act="hrwl" data-v="${v}" aria-pressed="${W.level === v}">${esc(t)}</button>`).join("")}</div>`;
-  const stats = `<select class="ssel hr-ws" aria-label="Stat"><option value="">Every stat</option>${x.stats.map((s) => `<option value="${esc(s)}" ${W.stat === s ? "selected" : ""}>${esc(cap(s))}</option>`).join("")}</select>`;
+  const stats = stMenu('class="hr-ws" aria-label="Stat"', [["", "Every stat"], ...x.stats.map((s) => [s, cap(s)])], W.stat);
   const rows = table("hr-watch", [
     { k: "team", t: "Team", l: true, f: (r) => rich(r.team), v: (r) => plainText(r.team) },
     { k: "stat", t: "What stood out", l: true, f: (r) => esc(cap(r.stat)) },

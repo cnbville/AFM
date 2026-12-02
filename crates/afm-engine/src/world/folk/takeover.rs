@@ -13,8 +13,9 @@
 //! coordinator's calls, the boosters, the beat reporters, the tour and the
 //! plan. An NFL club starts with the owner and the general manager; a high
 //! school with the principal and the athletic director, and ends with the
-//! parents' meeting and the feeder tour. The same arrival runs for every job
-//! in a career.
+//! parents' meeting and the feeder tour. The arrival runs when a career
+//! starts; a later job hands the people side over (`job`) without it
+//! (`GAPS.md`, "A later job has no arrival").
 
 use super::cast::{self, Cast, CastRef, Role, Want};
 use super::facts;
@@ -84,24 +85,11 @@ pub fn begin(w: &mut World) {
     let d0 = w.today;
     let old = facts::predecessor(w, team, you).map(|x| x.0);
     let fit = facts::fit(w, team) as f32;
-    // Scenes of an earlier job stay in the log, closed.
-    for s in w.folk.scenes.iter_mut().filter(|s| !s.done) {
-        s.done = true;
-        s.picks.clear();
-        s.handed = Some("nobody: you left the job".into());
-    }
-    // Your names travel (the promises design, section 4): the new room
-    // starts from what it has heard of you.
-    let names = w.folk.mine.carried(team.level() == Level::Nfl);
-    let straight = names.iter().sum::<f32>() / 3.0;
-    w.folk.mine = super::Mine { team: Some(team), since: Some(d0), names, named: true, straight, ..Default::default() };
-    w.folk.promises.clear();
-    w.folk.goals.clear();
-    w.folk.asks.clear();
-    w.folk.cases.clear();
-    // A boss's yes to more recruiting or staff money was for that job.
-    w.folk.staff.recruit_bonus = 0.0;
-    w.folk.staff.pool_bonus = 0.0;
+    // The people side is the job's from today (`job::start`, the same
+    // hand-over as every later move): the meetings of anything before
+    // stay in the log, closed, and your names travel (the promises design,
+    // section 4), so the new room starts from what it has heard of you.
+    super::job::start(w);
     let rush = rush_due(w, team, d0);
     w.folk.takeover =
         Some(Takeover { team: Some(team), started: Some(d0), old_coach: old, fit, rush, ..Default::default() });
@@ -208,19 +196,36 @@ fn coach_change_window(w: &mut World, p: usize, d0: Date, old: Option<usize>) {
         let open = d0.add(5);
         // The window's days counted with its first (minor bug B15).
         let close = open.add(days - 1);
-        w.folk.window = Some((p, open, close));
-        super::post_mine(
-            w,
-            open,
-            crate::calendar::Loudness::Medium,
-            false,
-            "NCAA: coaching-change window",
-            &format!(
-                "The coaching-change transfer window opens for your players today and runs until {}.",
-                date_text(close)
-            ),
-        );
+        your_window(w, (p, open, close));
     }
+}
+
+/// A later job's window (sanity check Y1's people side): a program whose
+/// head coach left after its cycle's window opened gives his players a
+/// window of their own five days after the next hire (minor bug 88), and
+/// when that hire is you the window is yours, as your first job's is
+/// (`staff::hire`, once your seat has moved). Before, your hire dropped the
+/// program's late window for one of yours that only a career's first job
+/// opened, so a later job's players never had theirs.
+pub(crate) fn later_window(w: &mut World, window: (usize, Date, Date)) {
+    your_window(w, window);
+}
+
+/// Your players' coaching-change window: kept for its day (`window_day`),
+/// on your calendar from today.
+fn your_window(w: &mut World, (p, open, close): (usize, Date, Date)) {
+    w.folk.window = Some((p, open, close));
+    super::post_mine(
+        w,
+        open,
+        crate::calendar::Loudness::Medium,
+        false,
+        "NCAA: coaching-change window",
+        &format!(
+            "The coaching-change transfer window opens for your players today and runs until {}.",
+            date_text(close)
+        ),
+    );
 }
 
 /// Opens the coaching-change window on its day (called from the people's

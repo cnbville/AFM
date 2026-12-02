@@ -61,6 +61,67 @@ pub fn mine(w: &World) -> Option<TeamRef> {
 /// "Sat 5 Sep 2026": the engine's one date helper (`calendar::text`).
 pub use afm_engine::calendar::date_text;
 
+/// A team's level on the calendar's terms.
+pub fn cal_level(t: TeamRef) -> CalLevel {
+    match t {
+        TeamRef::Nfl(_) => CalLevel::Nfl,
+        TeamRef::College(_) => CalLevel::College,
+        TeamRef::HighSchool(_) => CalLevel::HighSchool,
+        TeamRef::Other(_) => CalLevel::Other,
+    }
+}
+
+/// A stat book's tier on the calendar's terms.
+pub fn tier_level(t: afm_engine::world::marks::Tier) -> CalLevel {
+    use afm_engine::world::marks::Tier;
+    match t {
+        Tier::College => CalLevel::College,
+        Tier::Nfl => CalLevel::Nfl,
+        Tier::Hs => CalLevel::HighSchool,
+    }
+}
+
+/// The season a page of what has been played opens on (sanity check O2):
+/// the one asked for when the page holds it; else the season its level
+/// shows today (`World::season_shown`: the one under way once its first
+/// game there is played, else the one before) when the page holds it;
+/// else the newest the page holds before that; else its newest. `years`
+/// are the seasons the page holds, in any order. A page that holds none
+/// opens on the one asked for, else on the season shown. No page keeps a
+/// rule of its own.
+pub fn open_season(w: &World, level: CalLevel, asked: Option<i32>, years: impl IntoIterator<Item = i32>) -> i32 {
+    open_season_at(w.season_shown(level), asked, years)
+}
+
+/// `open_season` against a season already read (one state's high
+/// schools, `World::season_shown_in`).
+pub fn open_season_at(shown: i32, asked: Option<i32>, years: impl IntoIterator<Item = i32>) -> i32 {
+    let (mut held, mut before, mut newest) = (false, None, None);
+    for y in years {
+        held |= Some(y) == asked;
+        before = before.max(Some(y).filter(|&y| y <= shown));
+        newest = newest.max(Some(y));
+    }
+    asked.filter(|_| held).or(before).or(newest).or(asked).unwrap_or(shown)
+}
+
+/// The year a page of things that happened opens on (awards, drafts,
+/// signing classes, the coaching carousel, the magazines, your campaign
+/// reports): the one asked for when the page holds it, else the newest it
+/// holds. Such a page holds only years in which something happened, so its
+/// newest is the latest that did. A page that holds none opens on the one
+/// asked for, else on `none`.
+pub fn newest_year(asked: Option<i32>, years: impl IntoIterator<Item = i32>, none: i32) -> i32 {
+    let mut newest = None;
+    for y in years {
+        if Some(y) == asked {
+            return y;
+        }
+        newest = newest.max(Some(y));
+    }
+    newest.or(asked).unwrap_or(none)
+}
+
 pub fn team_name(w: &World, t: TeamRef) -> String {
     match t {
         TeamRef::Nfl(i) => w.nfl_team_name(i),
@@ -3493,4 +3554,34 @@ fn pitch_json(w: &World, k: usize) -> Value {
         .find(|x| x.id == p.player.id)
         .map(|x| json!({ "date": date_text(x.date), "moved": x.moved, "done": x.done }));
     json!({ "can": can, "on": on })
+}
+
+#[cfg(test)]
+mod season_tests {
+    use super::{newest_year, open_season_at};
+
+    #[test]
+    fn a_page_opens_on_the_season_shown() {
+        // The season its level shows, when the page holds it.
+        assert_eq!(open_season_at(2026, None, [2024, 2025, 2026]), 2026);
+        assert_eq!(open_season_at(2025, None, [2026, 2024, 2025]), 2025);
+        // Else its newest before it, else its newest.
+        assert_eq!(open_season_at(2026, None, [2023, 2024]), 2024);
+        assert_eq!(open_season_at(2022, None, [2023, 2024]), 2024);
+        // The one asked for when held, else the default.
+        assert_eq!(open_season_at(2026, Some(2024), [2024, 2025]), 2024);
+        assert_eq!(open_season_at(2026, Some(2019), [2024, 2025]), 2025);
+        // A page that holds none.
+        assert_eq!(open_season_at(2026, None, []), 2026);
+        assert_eq!(open_season_at(2026, Some(2021), []), 2021);
+    }
+
+    #[test]
+    fn a_page_of_events_opens_on_its_newest() {
+        assert_eq!(newest_year(None, [2024, 2026, 2025], 2000), 2026);
+        assert_eq!(newest_year(Some(2024), [2024, 2026], 2000), 2024);
+        assert_eq!(newest_year(Some(2019), [2024, 2026], 2000), 2026);
+        assert_eq!(newest_year(Some(2023), [], 2000), 2023);
+        assert_eq!(newest_year(None, [], 2000), 2000);
+    }
 }

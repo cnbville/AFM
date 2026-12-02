@@ -638,7 +638,7 @@ fn noun(n: usize, one: &str, many: &str) -> String {
 /// one before), anyone else held a starter's role.
 fn starters_back(w: &World, t: TeamRef) -> (usize, usize) {
     let r = views::roster_people(w, t);
-    let first = season_of(w.today) - 1;
+    let first = w.season_now() - 1;
     let started = |k: usize| {
         let p = &w.people[k];
         match (&p.pro, p.stage) {
@@ -673,8 +673,8 @@ fn meetings(w: &World, kinds: &[afm_engine::world::folk::scene::Kind]) -> Vec<(D
 fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
     use afm_engine::world::folk::scene::Kind;
     let today = w.today;
-    let ys = YearDates::new(season_of(today));
-    let next_ys = YearDates::new(season_of(today) + 1);
+    let ys = YearDates::new(w.season_of(today));
+    let next_ys = YearDates::new(w.season_of(today) + 1);
     let (back, size) = starters_back(w, t);
     match key {
         "depth" if w.seat_interim().is_some() => (
@@ -875,7 +875,7 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
             (ask, why.into())
         }
         "contact" => {
-            let p = period_words(recruiting_period(&ys_for(today), today));
+            let p = period_words(recruiting_period(&ys_for(w, today), today));
             (
                 format!("Today is a {p}. The contact calendar decides when you can see recruits and talk to them."),
                 "Your recruiting staff plans its trips around it.".into(),
@@ -987,13 +987,10 @@ fn period_words(p: Period) -> &'static str {
     }
 }
 
-/// The season a date belongs to: January still counts as last fall's.
-fn season_of(d: Date) -> i32 {
-    if d.month() == 1 { d.year() - 1 } else { d.year() }
-}
-
-fn ys_for(d: Date) -> YearDates {
-    YearDates::new(season_of(d))
+/// The anchor dates of the football year a day belongs to (sanity check
+/// O2: `World::season_of`).
+fn ys_for(w: &World, d: Date) -> YearDates {
+    YearDates::new(w.season_of(d))
 }
 
 /// Your class's commitments and signees, as every screen counts a class
@@ -1240,7 +1237,7 @@ struct Moment {
 fn moments(w: &World, me: TeamRef) -> Vec<Moment> {
     let today = w.today;
     let mut out = Vec::new();
-    for s in [season_of(today) - 1, season_of(today)] {
+    for s in [w.season_of(today) - 1, w.season_of(today)] {
         let y = YearDates::new(s);
         match me {
             TeamRef::College(_) => {
@@ -1485,7 +1482,7 @@ fn year_marks(w: &World, t: TeamRef) -> Vec<(Date, Vec<&'static str>, String, St
     let today = w.today;
     let mut v: Vec<(Date, Vec<&'static str>, String, String)> = Vec::new();
     let mut add = |d: Date, p: &[&'static str], a: &str, b: &str| v.push((d, p.to_vec(), a.to_string(), b.to_string()));
-    for s in [season_of(today) - 1, season_of(today), season_of(today) + 1] {
+    for s in [w.season_of(today) - 1, w.season_of(today), w.season_of(today) + 1] {
         let y = YearDates::new(s);
         match t {
             TeamRef::College(_) => {
@@ -2038,7 +2035,7 @@ fn live_portal(w: &World, t: TeamRef) -> Option<Value> {
     let TeamRef::College(p) = t else { return None };
     let n =
         w.people.iter().filter(|x| x.stage == Stage::College && x.college == Some(p) && x.cal.portal.is_some()).count();
-    let ys = ys_for(w.today);
+    let ys = ys_for(w, w.today);
     Some(json!({ "big": n.to_string(), "when": "in the portal today", "lines": [format!(
         "{} from your roster {} in the portal. This season's window runs {} to {}.",
         noun(n, "player", "players"),
@@ -2059,10 +2056,10 @@ fn live_draft(w: &World, t: TeamRef) -> Option<Value> {
             )] }))
         }
         TeamRef::Nfl(_) => {
-            let y = YearDates::new(if w.today < ys_for(w.today).draft[0].date {
-                season_of(w.today)
+            let y = YearDates::new(if w.today < ys_for(w, w.today).draft[0].date {
+                w.season_now()
             } else {
-                season_of(w.today) + 1
+                w.season_now() + 1
             });
             Some(
                 json!({ "lines": [format!("The next draft starts {}. Your board is your scouts' order, not the public's.", date_text(y.draft[0].date))] }),
@@ -2145,7 +2142,7 @@ fn live_calendar(w: &World, t: TeamRef) -> Option<Value> {
         return None;
     }
     let p = match t {
-        TeamRef::College(_) | TeamRef::HighSchool(_) => Some(period_words(recruiting_period(&ys_for(today), today))),
+        TeamRef::College(_) | TeamRef::HighSchool(_) => Some(period_words(recruiting_period(&ys_for(w, today), today))),
         _ => None,
     };
     let mut lines = vec![format!("Next: {}.", next.join(", "))];

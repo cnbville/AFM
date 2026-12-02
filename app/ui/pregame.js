@@ -39,6 +39,9 @@ function builtText(written) {
 const money0 = (v) => (v == null ? "" : v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + Math.round(v / 1e3) + "k" : "$" + Math.round(v));
 const thousands = (v) => (v == null ? "" : Number(v).toLocaleString("en-US"));
 const isMac = () => !!(window.__TAURI__ && window.__TAURI__.core);
+// A <datalist>'s suggestions: names a text box offers as you type. Not a menu;
+// every menu is Showtime's, built by stMenu() (showtime.js).
+const datalistOptions = (names) => names.map((n) => `<option value="${esc(n)}">`).join("");
 function worldTitle(x) {
   const m = x && x.meta;
   return m ? `World ${m.start_year}` : (x && x.name) || "A world";
@@ -538,7 +541,7 @@ async function stepYou(st) {
   const age = ageOn(st.born, o.today);
   const f = (id, label, input, cls = "", small = "") => `<div class="pg-f ${cls}"><label for="pg-${id}">${label}</label>${input}${small ? `<small>${small}</small>` : ""}</div>`;
   const inp = (k, ph = "", list = "") => `<input id="pg-${k}" data-f="${k}" value="${esc(st[k])}" placeholder="${esc(ph)}" autocomplete="off" ${list ? `list="${list}"` : ""}>`;
-  const sel = (k, opts) => `<select id="pg-${k}" data-f="${k}">${opts.map((x) => { const [v, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(v)}" ${v === st[k] ? "selected" : ""}>${esc(t)}</option>`; }).join("")}</select>`;
+  const sel = (k, opts) => stMenu(`id="pg-${k}" data-f="${k}"`, opts, st[k]);
   const kids = st.children.map((c, i) => {
     const a = Math.max(0, o.year - c.born);
     return `<div><input data-kid="${i}" data-kf="name" value="${esc(c.name)}" placeholder="Name"><input data-kid="${i}" data-kf="age" type="number" min="0" max="40" value="${a}"><span class="pg-dim">${esc(schoolYear(a))}</span><button class="x" data-pg="kid-del" data-i="${i}" aria-label="Remove">×</button></div>`;
@@ -584,9 +587,9 @@ async function stepYou(st) {
       </div><div class="pg-pad" style="padding-top:0"><p class="pg-note">Looks are for your photo and the press. What a room feels when you walk in is your presence: the world reads it from your road and how you deal with people, and nobody shows it to you as a number.</p></div></div>
       <div class="pg-panel" id="pg-known" data-n="6">${await knownHtml(st, 6)}</div>
     </aside></div>
-    <datalist id="pg-towns">${towns.towns.map((t) => `<option value="${esc(t.town)}">`).join("")}</datalist>
-    <datalist id="pg-schools">${(town ? town.schools : []).map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
-    <datalist id="pg-programs">${o.programs.map((p) => `<option value="${esc(p)}">`).join("")}</datalist>`;
+    <datalist id="pg-towns">${datalistOptions(towns.towns.map((t) => t.town))}</datalist>
+    <datalist id="pg-schools">${datalistOptions(town ? town.schools : [])}</datalist>
+    <datalist id="pg-programs">${datalistOptions(o.programs)}</datalist>`;
   return setupPage(st, {
     title: "You",
     lede: "The man the players, boosters and press will meet. Where you grew up and where you played decide who already knows you, and your family moves with you, or doesn't, every time you take a new job.",
@@ -642,19 +645,18 @@ async function stopsPanel(st) {
     if (k === "hs") l = l.filter((j) => j.state === st.state);
     lists[k] = l;
   }
-  const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(t)}</option>`;
   const rows = st.stops.map((s, i) => {
     const roles = [...(s.kind === "nfl" && bg.ex_pro ? [["played", "Played there"]] : []), ...STOP_ROLES];
     const bad = s.name.trim() && s.id == null;
     return `<div class="pg-stop ${bad ? "bad" : ""}">
-      <select data-stop="${i}" data-sf="kind" aria-label="Level">${STOP_KINDS.map(([v, t]) => opt(v, t, s.kind)).join("")}</select>
+      ${stMenu(`data-stop="${i}" data-sf="kind" aria-label="Level"`, STOP_KINDS, s.kind)}
       <input data-stop="${i}" data-sf="name" list="pg-stop-${s.kind}" value="${esc(s.name)}" placeholder="${s.kind === "nfl" ? "The club" : s.kind === "hs" ? "The school" : "The college"}" autocomplete="off" aria-label="Team">
-      <select data-stop="${i}" data-sf="role" aria-label="Job">${roles.map(([v, t]) => opt(v, t, s.role)).join("")}</select>
+      ${stMenu(`data-stop="${i}" data-sf="role" aria-label="Job"`, roles, s.role)}
       <input data-stop="${i}" data-sf="from" type="number" min="1970" max="${PG.opts.year}" value="${esc(s.from)}" aria-label="From">
       <input data-stop="${i}" data-sf="to" type="number" min="1970" max="${PG.opts.year}" value="${esc(s.to)}" aria-label="To">
       <button class="x" data-pg="stop-del" data-i="${i}" aria-label="Remove">×</button></div>`;
   }).join("");
-  const lists_html = Object.entries(lists).map(([k, l]) => `<datalist id="pg-stop-${k}">${l.map((j) => `<option value="${esc(j.name)}">`).join("")}</datalist>`).join("");
+  const lists_html = Object.entries(lists).map(([k, l]) => `<datalist id="pg-stop-${k}">${datalistOptions(l.map((j) => j.name))}</datalist>`).join("");
   return `<div class="pg-panel"><div class="pg-ph"><span>Where you've been</span><small>your last stops before this job, newest first · optional</small></div>
     ${rows ? `<div class="pg-stops"><div class="pg-stop h"><span>Level</span><span>Team</span><span>Job</span><span>From</span><span>To</span><span></span></div>${rows}</div>` : `<div class="pg-empty">No stops: the world knows you from your road, your high school and your college. Add the staffs you were on${bg.ex_pro ? " and the NFL clubs you played for" : ""}, and the coaches who were there with you know you.</div>`}
     <div class="pg-acts-row" style="padding-top:12px"><button class="pg-btn s" data-pg="stop-add" ${st.stops.length >= MAX_STOPS ? "disabled" : ""}>Add a stop</button>${st.stops.some((s) => s.name.trim() && s.id == null) ? '<span class="pg-note" style="align-self:center;color:var(--pg-amber)">A team not in the world is left out: pick one from the list.</span>' : ""}</div>${lists_html}</div>`;
@@ -1462,12 +1464,15 @@ document.addEventListener("click", async (ev) => {
     case "build": {
       const seed = Math.floor(Math.random() * 90000) + 10000;
       const { f, answer } = dialog(`<b>Build a new world</b><small class="sub">A full world is a whole football country with its history, kept in your library: it takes 2-3 hours and up to about 6.5 GB of memory at its peak, and you can keep using AFM. A test world is small and quick, for trying the game, and isn't kept.</small>
-        <div class="pg-grid two" style="padding:0"><div class="pg-f"><label>Kind</label><select name="kind"><option value="full">A full world</option><option value="test">A test world (about 2 minutes)</option></select></div>
+        <div class="pg-grid two" style="padding:0"><div class="pg-f"><label>Kind</label>${stMenu('name="kind" aria-label="Kind"', [["full", "A full world"], ["test", "A test world (about 2 minutes)"]])}</div>
         <div class="pg-f"><label>Seed</label><input name="seed" value="${seed}"></div><div class="pg-f"><label>Years of history (full)</label><input name="years" value="30"></div>
-        <div class="pg-f"><label>Size (test)</label><select name="scale"><option value="0.03">3%</option><option value="0.1">10%</option></select></div>
-        <div class="pg-f" style="grid-column:1/-1"><label>Names</label><select name="names"><option value="real">Real names: the real clubs, colleges and conferences</option><option value="fictional">Fictional names: made-up colleges, conferences and NFL clubs in the real cities</option></select></div>
-        <div class="pg-f" style="grid-column:1/-1"><label>Where it stops (full)</label><select name="stop"><option value="jan1">Jan 1, the day before the January portal</option><option value="feb9">The morning after the Super Bowl</option></select></div></div>`, "Build", (f) => ({ kind: f.elements.kind.value, seed: Number(f.elements.seed.value) || seed, years: Number(f.elements.years.value) || 30, scale: Number(f.elements.scale.value) || 0.03, names: f.elements.names.value, stop: f.elements.stop.value }));
-      f.elements.kind.focus();
+        <div class="pg-f"><label>Size (test)</label>${stMenu('name="scale" aria-label="Size (test)"', [["0.03", "3%"], ["0.1", "10%"]])}</div>
+        <div class="pg-f" style="grid-column:1/-1"><label>Names</label>${stMenu('name="names" aria-label="Names"', [["real", "Real names: the real clubs, colleges and conferences"], ["fictional", "Fictional names: made-up colleges, conferences and NFL clubs in the real cities"]])}</div>
+        <div class="pg-f" style="grid-column:1/-1"><label>Where it stops (full)</label>${stMenu('name="stop" aria-label="Where it stops (full)"', [["jan1", "Jan 1, the day before the January portal"], ["feb9", "The morning after the Super Bowl"]])}</div></div>`, "Build", (f) => {
+        const v = (n) => f.querySelector(`[name="${n}"]`).value;
+        return { kind: v("kind"), seed: Number(v("seed")) || seed, years: Number(v("years")) || 30, scale: Number(v("scale")) || 0.03, names: v("names"), stop: v("stop") };
+      });
+      f.querySelector('[name="kind"]').focus();
       const v = await answer;
       if (!v) break;
       if (v.kind === "full") {
@@ -1611,7 +1616,7 @@ document.addEventListener("change", async (ev) => {
   if (el.dataset.f === "hometown") {
     const town = await hometownOf(st);
     const list = $("#pg-schools"), hint = $("#pg-hshint");
-    if (list) list.innerHTML = (town ? town.schools : []).map((s) => `<option value="${esc(s)}">`).join("");
+    if (list) list.innerHTML = datalistOptions(town ? town.schools : []);
     if (hint) hint.innerHTML = schoolsHint(town);
   }
   if (["state", "status"].includes(el.dataset.f)) {

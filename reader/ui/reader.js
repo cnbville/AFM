@@ -99,7 +99,7 @@ function drawFilters() {
   const sel = (k, l) => {
     const list = vals[k] || [];
     const cur = (F[k] || [])[0] || "";
-    return `<label><span class="lbl">${l}</span><select class="field" data-f="${k}"><option value="">Any</option>${list.map((v) => `<option ${v === cur ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
+    return `<label><span class="lbl">${l}</span>${stMenu(`class="field" data-f="${k}"`, [["", "Any"], ...list], cur)}</label>`;
   };
   const yrs = ST.years || [1990, 2026];
   const y = F.year || yrs[1];
@@ -398,28 +398,29 @@ function compareBar(p) {
   const { args } = parseRoute();
   let form = "";
   if (p.compare === "worlds") {
-    form = `<div class="row-form"><label><span class="lbl">World A</span><select class="field" id="cmp-a"><option value="">Pick a book…</option></select></label><span class="sub">World B is the one open now: ${esc(ST.world)}.</span></div>`;
+    const pick = [["", "Pick a book…"]];
+    form = `<div class="row-form"><label><span class="lbl">World A</span>${stMenu('class="field" id="cmp-a"', pick, "")}</label><span class="sub">World B is the one open now: ${esc(ST.world)}.</span></div>`;
     setTimeout(async () => {
       const lib = await api("library");
       const s = $("#cmp-a");
       if (!s) return;
-      s.innerHTML += lib.books.filter((b) => b.path !== ST.path).map((b) => `<option value="${esc(b.path)}" ${b.path === args.a ? "selected" : ""}>${esc(b.name)}</option>`).join("");
+      s.innerHTML = stMenuItems([...pick, ...lib.books.filter((b) => b.path !== ST.path).map((b) => [b.path, b.name])], args.a ?? "");
     });
   } else if (p.compare === "years" || p.compare === "groups") {
     const tables = (p.pick && p.pick.tables) || [];
     const t = tables.find((x) => x.name === args.table);
-    const opts = tables.map((x) => `<option ${x.name === args.table ? "selected" : ""}>${esc(x.name)}</option>`).join("");
-    form = `<div class="row-form"><label><span class="lbl">Table</span><select class="field" id="cmp-t"><option value="">Pick…</option>${opts}</select></label>`;
+    form = `<div class="row-form"><label><span class="lbl">Table</span>${stMenu('class="field" id="cmp-t"', [["", "Pick…"], ...tables.map((x) => x.name)], args.table ?? "")}</label>`;
     if (p.compare === "years") {
       form += `<label><span class="lbl">Year 1</span><input class="field yr" type="number" id="cmp-y1" value="${args.y1 || ""}"></label><label><span class="lbl">Year 2</span><input class="field yr" type="number" id="cmp-y2" value="${args.y2 || ""}"></label>`;
     } else {
       const cols = t ? t.cols : [];
-      form += `<label><span class="lbl">Column</span><select class="field" id="cmp-c"><option value="">Pick…</option>${cols.map((c) => `<option ${c === args.col ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
-        <label><span class="lbl">Group 1</span><select class="field" id="cmp-g1"></select></label><label><span class="lbl">Group 2</span><select class="field" id="cmp-g2"></select></label>`;
+      // The groups' menus fill once the column's values come in.
+      form += `<label><span class="lbl">Column</span>${stMenu('class="field" id="cmp-c"', [["", "Pick…"], ...cols], args.col ?? "")}</label>
+        <label><span class="lbl">Group 1</span>${stMenu('class="field" id="cmp-g1"', [["", "Pick…"]], "")}</label><label><span class="lbl">Group 2</span>${stMenu('class="field" id="cmp-g2"', [["", "Pick…"]], "")}</label>`;
       if (args.table && args.col) setTimeout(async () => {
         const vals = await api("values", { table: args.table, col: args.col });
-        const o = (g) => vals.map((v) => `<option ${String(v.v) === String(args[g]) ? "selected" : ""} value="${esc(v.v)}">${esc(v.v)} (${fmt(v.n)})</option>`).join("");
-        if ($("#cmp-g1")) { $("#cmp-g1").innerHTML = `<option value="">Pick…</option>` + o("g1"); $("#cmp-g2").innerHTML = `<option value="">Pick…</option>` + o("g2"); }
+        const items = [["", "Pick…"], ...vals.map((v) => [v.v, `${v.v ?? ""} (${fmt(v.n)})`])];
+        if ($("#cmp-g1")) { $("#cmp-g1").innerHTML = stMenuItems(items, args.g1 ?? ""); $("#cmp-g2").innerHTML = stMenuItems(items, args.g2 ?? ""); }
       });
     }
     form += `<button class="btn sm pri" id="cmp-go" type="button">Compare</button></div>`;

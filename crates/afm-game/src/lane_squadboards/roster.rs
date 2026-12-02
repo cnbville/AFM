@@ -14,12 +14,6 @@ use super::{class_full, game_grade, health, my_games, my_team, snaps_in, team_sn
 use crate::Reply;
 use crate::views::{self, TeamRef};
 
-/// The season a date falls in: a game in January belongs to the fall
-/// before.
-pub(crate) fn season_of(d: afm_engine::calendar::Date) -> i32 {
-    if d.month() <= 6 { d.year() - 1 } else { d.year() }
-}
-
 /// A group's key, its name, its positions and its starters by position.
 type Group = (&'static str, &'static str, &'static [Position], &'static [(Position, usize)]);
 
@@ -104,9 +98,9 @@ pub(crate) fn view(w: &World) -> Reply {
         crate::lane_core::people::jerseys(w, t).into_iter().map(|(k, n)| (w.people[k].player.id, n)).collect();
     // The season the board reads: this one once it has a game, else the last.
     let games = my_games(w);
-    let now = season_of(w.today);
-    let season = if games.iter().any(|(g, _)| season_of(g.date) == now) { now } else { now - 1 };
-    let this: Vec<_> = games.iter().filter(|(g, _)| season_of(g.date) == season).copied().collect();
+    let now = w.season_now();
+    let season = afm_engine::world::plans::board_season(w);
+    let this: Vec<_> = games.iter().filter(|(g, _)| w.season_of(g.date) == season).copied().collect();
     let last6: Vec<_> = games.iter().rev().take(6).rev().copied().collect();
     let level = match t {
         TeamRef::HighSchool(_) => "hs",

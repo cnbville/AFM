@@ -290,9 +290,28 @@ function goBackTo(n) {
   S.route = r;
   render(r.scroll);
 }
+// A screen that hands its page to another screen (an old key, a seat's own
+// screen, a host's tab): redirect(from, to, args) draws `to` and moves the
+// route being drawn (the page beside's while it draws) from `from` to it,
+// in place, so a sidebar click stays the start of the path and back leads
+// where it did. A screen drawn inside another one leaves the route be.
+// Every hand-over goes through here: two screens that built a new route
+// lost the sidebar click, and the path read "The hunt › Squad · Draft"
+// after a click on Draft outlook (sanity check seed 402, N4).
+function moveRoute(from, to, args = {}) {
+  const r = S.besideDrawing ? S.beside : S.route;
+  if (r && r.screen === from) { r.screen = to; r.args = args; }
+}
+function redirect(from, to, args = {}) {
+  moveRoute(from, to, args);
+  return screens[to](args);
+}
 // A screen names itself for the path: title("Jalen Carter", "Development").
+// A part that repeats the name adds nothing ("The meeting at the map", not
+// "The meeting at the map · The meeting at the map", N4).
 function title(t, sub) {
-  S.title = sub ? `${t} · ${sub}` : t;
+  const same = String(sub ?? "").trim().toLowerCase() === String(t ?? "").trim().toLowerCase();
+  S.title = sub && !same ? `${t} · ${sub}` : t;
 }
 
 // ---------- icons ----------
@@ -487,7 +506,7 @@ screens.training = async () => {
     { k: "class", t: "Class", l: true, v: (r) => classRank(r.class) },
     { k: "age", t: "Age" },
     { k: "ovr", t: "Rating", div: true, v: (r) => mid(r.ovr), f: (r) => range(r.ovr, null, { p: r.id, k: "ovr" }) },
-    { k: "focus", t: "Main focus", l: true, div: true, v: (r) => r.focus || "", f: (r) => `<select class="focus" data-act="focus" data-id="${r.id}" ${r.may_plan === false ? `disabled title="${esc(S.status && S.status.seat && S.status.seat.boss ? S.status.seat.boss.name : "The head coach")} plans him: your job covers ${esc(S.status && S.status.seat ? S.status.seat.controls : "")}"` : ""}><option value="">Balanced (the staff's plan)</option>${r.options.map((o) => `<option value="${o.key}" ${o.key === r.focus ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>` },
+    { k: "focus", t: "Main focus", l: true, div: true, v: (r) => r.focus || "", f: (r) => stMenu(`class="focus small" data-act="focus" data-id="${r.id}" ${r.may_plan === false ? `disabled title="${esc(S.status && S.status.seat && S.status.seat.boss ? S.status.seat.boss.name : "The head coach")} plans him: your job covers ${esc(S.status && S.status.seat ? S.status.seat.controls : "")}"` : ""}`, [["", "Balanced (the staff's plan)"], ...r.options.map((o) => [o.key, o.label])], r.focus) },
   ];
   return `<div class="film"><div class="pad"><div class="h1">Training</div>
     <p class="sub">Each player's plan for the year. A main focus gets the bigger share of his individual periods: it grows up to half as fast again, and his other skills of the same kind a little slower. How much sticks depends on how coachable he is. Growth lands when his year's development does. <span id="focuscount">${set} of ${x.rows.length} players have a focus.</span></p>
@@ -668,7 +687,8 @@ async function render(scroll) {
       return;
     }
     if (!S.status) S.status = await api("status");
-    if (!screens[r.screen]) { S.route = { screen: "home", args: {} }; return render(); }
+    // A screen this seat doesn't have opens Home in its place.
+    if (!screens[r.screen]) { r.screen = "home"; r.args = {}; return render(); }
     S.title = null;
     const html = await screens[r.screen](r.args);
     // A newer screen was asked for while this one loaded: it draws instead.
@@ -860,7 +880,7 @@ function linkArgs(d) {
   return args;
 }
 document.addEventListener("click", async (ev) => {
-  let el = ev.target.closest("[data-go],[data-act],[data-sort],[data-nav],input,select,textarea,label");
+  let el = ev.target.closest("[data-go],[data-act],[data-sort],[data-nav],input,st-menu,textarea,label");
   // A click anywhere on a table row opens its first link, as in FM.
   if (!el) { const tr = ev.target.closest(".tbl tbody tr"); el = tr && !tr.classList.contains("grouprow") && tr.querySelector("[data-go]"); }
   if (!el || !el.dataset || (!el.dataset.go && !el.dataset.act && !el.dataset.sort && !el.dataset.nav)) return;
@@ -955,8 +975,8 @@ document.addEventListener("change", (ev) => {
     api("set_focus", { id: Number(ev.target.dataset.id), key: ev.target.value })
       .then(() => {
         toast("Plan saved.");
-        const n = document.querySelectorAll("select.focus").length;
-        const set = [...document.querySelectorAll("select.focus")].filter((x) => x.value).length;
+        const n = document.querySelectorAll("st-menu.focus").length;
+        const set = [...document.querySelectorAll("st-menu.focus")].filter((x) => x.value).length;
         const c = $("#focuscount");
         if (c) c.textContent = `${set} of ${n} players have a focus.`;
       })
@@ -964,7 +984,7 @@ document.addEventListener("change", (ev) => {
   }
 });
 document.addEventListener("keydown", (ev) => {
-  const typing = ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]");
+  const typing = ev.target.closest && ev.target.closest("input, textarea, st-menu, [contenteditable]");
   // A career with no job yet still runs its days (lane 10).
   const inCareer = S.status && (S.status.mine || S.status.you) && !outside(S.route);
   if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") { ev.preventDefault(); if (typeof openFind === "function") openFind(); else { const q = $("#q"); if (q) q.focus(); } return; }

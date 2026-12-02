@@ -1,6 +1,6 @@
 # Capital: how it works today
 
-Checked against main ffa2cfd (lanes C1-C6, CS1-CS5) plus lane CS6 (the Your seat screen) on 2026-11-20.
+Checked against main ffa2cfd (lanes C1-C6, CS1-CS5) plus lane CS6 (the Your seat screen) on 2026-11-20; the screens' shared frame against main c648c3c on 2026-12-01 (sanity check seed 402, N3: no row of the Capital screens inside the pages).
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`, `app/` or `data/`. Capital's spec is `docs/design/capital.md`; each lane adds its section here. Every size on this page is Claude's (proposed, not confirmed) unless the spec gives it.
 
@@ -301,7 +301,7 @@ Yes, from the season the world hands over (`capital::live`): the high school roo
 
 ### Quick answers
 
-- Where is it? `app/ui/screens/capitalcampus.js` and `.css` (screen `capitalcampus`, sidebar section Capital, college seats). The shared frame every Capital screen uses, the sidebar section and the tab row (`capTabs`, `CAP_TABS`, `capPips`), is `app/ui/screens/capital.js`: a tab shows only once its screen exists, so the other five screens (`capitaldonors`, `capitaldrive`, `capitalproject`, `capitalpecking`, `capitalseat`) join the row as their lanes merge.
+- Where is it? `app/ui/screens/capitalcampus.js` and `.css` (screen `capitalcampus`, sidebar section Capital, college seats). The helpers every Capital screen shares (`capPips`, `capDate`) are in `app/ui/screens/capital.js`. Each screen has its line in the sidebar's Capital section (`app/ui/nav.js`), and that section is how you move between them: the pages no longer draw the same names again as a row of their own (sanity check seed 402, N3).
 - What does it read? `capital_campus` (`crates/afm-game/src/lane_capital_campus.rs`): the program's `Campus.halls` with each room in the newest building that holds it, the room's level as shown (the read against the conference's best, `Campus::shown`, CP23), a building under way from the books' projects with the rooms it holds (`drive::rooms_of_project`) and the levels it opens them at (`rooms::opening_levels`), the open plots (`open_plots` less the buildings under way), every room against the conference with its tool (`Room::unlocks`), the program beside yours and what is next.
 - How do the squares read? Ivory squares are the level today, gold squares what a renovation this summer or a building under way adds (4 or 5 for a building's rooms). A room a building moves stays in its old hall with the gold squares and a note ("moves to the football performance center"); a room the building adds is listed on its plot as new.
 - Which program sits beside mine? The other side of your rivalry game this year if you have one (`calendar::data::RIVALRIES`, same division, playing), else the conference neighbour whose campus number is closest to yours. The page names the room where they are furthest ahead and lists the five rooms where you differ most. Only the levels shown to every recruit (`Campus::shown`) leave the page, never a rival's quiet phase (CP30).
@@ -316,7 +316,7 @@ Yes, from the season the world hands over (`capital::live`): the high school roo
 
 ## Lane CS4: the project screen
 
-Code: `crates/afm-game/src/lane_capital_project.rs` (the commands), `app/ui/screens/capitalproject.js` and `.css` (screen `capitalproject`, the Project tab of the Capital row, college seats). Board 4 of the mock-ups.
+Code: `crates/afm-game/src/lane_capital_project.rs` (the commands), `app/ui/screens/capitalproject.js` and `.css` (screen `capitalproject`, the Project line of the sidebar's Capital section, college seats). Board 4 of the mock-ups.
 
 ### Quick answers
 
@@ -332,7 +332,7 @@ Code: `crates/afm-game/src/lane_capital_project.rs` (the commands), `app/ui/scre
 
 ## Lane CS5: the Pecking order screen
 
-Code: `crates/afm-game/src/lane_capital_pecking.rs` (the command), `app/ui/screens/capitalpecking.js` and `.css` (screen `capitalpecking`, the Pecking order tab of the Capital row, college seats). Board 5 of the mock-ups.
+Code: `crates/afm-game/src/lane_capital_pecking.rs` (the command), `app/ui/screens/capitalpecking.js` and `.css` (screen `capitalpecking`, the Pecking order line of the sidebar's Capital section, college seats). Board 5 of the mock-ups.
 
 ### Quick answers
 
@@ -345,7 +345,7 @@ Code: `crates/afm-game/src/lane_capital_pecking.rs` (the command), `app/ui/scree
 
 ## Lane CS6: the Your seat screen
 
-Code: `crates/afm-game/src/lane_capital_seat.rs` (the commands), `app/ui/screens/capitalseat.js` and `.css` (screen `capitalseat`, the Your seat tab of the Capital row, high school and NFL seats; the college tabs hide on those seats, `CAP_SEATS` in `capital.js`). Board 6 of the mock-ups.
+Code: `crates/afm-game/src/lane_capital_seat.rs` (the commands), `app/ui/screens/capitalseat.js` and `.css` (screen `capitalseat`, the Your seat line of the sidebar's Capital section, high school and NFL seats; the college lines are for college seats, `app/ui/nav.js`). Board 6 of the mock-ups.
 
 ### Quick answers
 

@@ -471,7 +471,7 @@ fn carry(table: &HashMap<(u32, u8), [f64; 5]>, start: f64, age: u32, tiers: &[u8
 
 pub(crate) fn view(w: &World, args: &Value) -> Reply {
     let t = my_team(w)?;
-    let f0 = w.year;
+    let f0 = w.season_now();
     let falls = [f0, f0 + 1, f0 + 2];
     let year = args.get("year").and_then(Value::as_u64).unwrap_or(0).min(2) as usize;
     let table = growth_table(w);

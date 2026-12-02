@@ -359,11 +359,11 @@ async function dpSheetTab() {
       const a = keep("dpadd", { personnel: "11", backfield: "shotgun", set: "doubles", kind: "pass", k: 0 });
       const list = a.kind === "run" ? x.add.runs : x.add.passes;
       if (!list.some((p) => p.i === Number(a.k))) a.k = list[0] ? list[0].i : 0;
-      const sel = (f, opts, cur) => `<select class="dp-wsel" data-dpch="dpadd" data-f="${f}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+      const sel = (f, opts, cur) => stMenu(`class="dp-wsel" data-dpch="dpadd" data-f="${f}"`, opts, cur);
       add = `<div class="dp-notes">${sel("personnel", x.add.personnels.map((p) => [p, p + " personnel"]), a.personnel)}${sel("backfield", x.add.backfields.map((b) => [b, dpCap(b)]), a.backfield)}${sel("set", x.add.sets.map((s) => [s, dpCap(s)]), a.set)}${sel("kind", [["pass", "Pass"], ["run", "Run"]], a.kind)}${sel("k", list.map((p) => [p.i, dpCap(p.name)]), a.k)}</div>`;
     } else {
       const a = keep("dpaddd", { coverage: 0, pressure: 0 });
-      const sel = (f, opts, cur) => `<select class="dp-wsel" data-dpch="dpaddd" data-f="${f}">${opts.map((o) => `<option value="${o.i}" ${String(o.i) === String(cur) ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select>`;
+      const sel = (f, opts, cur) => stMenu(`class="dp-wsel" data-dpch="dpaddd" data-f="${f}"`, opts.map((o) => [o.i, o.name]), cur);
       add = `<div class="dp-notes">${sel("coverage", x.add.coverages, a.coverage)}${sel("pressure", x.add.pressures, a.pressure)}</div>`;
     }
     add = `<div class="dp-card"><span class="dp-lbl">Add a call of your own</span>${add}<div class="dp-btns"><button class="st-btn small glass" data-act="dpaddplay"${play ? "" : " disabled"}>${play ? `Add to ${esc(dpBoxOf(x, play.i))}` : "Pick a play in a box first"}</button></div></div>`;
@@ -459,7 +459,7 @@ async function dpPackagesPage(a) {
     const opts = pool(s.pos).filter((q) => !s.picks[0].p || q.id !== s.picks[0].p.id);
     const cur = pk.yours && p ? p.id : 0;
     const out = p && p.practice === "out";
-    return `<span class="dp-dc ${pk.yours ? "yours" : ""} ${i === 1 && s.thin ? "thin" : ""}" title="${p ? esc(`${p.name}: ${p.class}${p.practice !== "full" ? `, ${p.practice}` : ""}${p.note ? `, ${p.note}` : ""}`) : "Nobody behind him"}"><select data-dpch="dpdepth" data-board="${esc(x.open)}" data-slot="${s.k}" data-n="${i + 1}"${dis}><option value="0">${p && !pk.yours ? esc(p.name) : "Your staff's pick"}</option>${opts.map((q) => `<option value="${q.id}" ${q.id === cur ? "selected" : ""}>${esc(q.name)} · ${esc(q.class)}${q.practice !== "full" ? ` · ${esc(q.practice)}` : ""}</option>`).join("")}</select>${out ? '<span class="out">out</span>' : p ? range(p.read, null, { p: p.id, k: "ovr" }) : ""}</span>`;
+    return `<span class="dp-dc ${pk.yours ? "yours" : ""} ${i === 1 && s.thin ? "thin" : ""}" title="${p ? esc(`${p.name}: ${p.class}${p.practice !== "full" ? `, ${p.practice}` : ""}${p.note ? `, ${p.note}` : ""}`) : "Nobody behind him"}">${stMenu(`data-dpch="dpdepth" data-board="${esc(x.open)}" data-slot="${s.k}" data-n="${i + 1}"${dis}`, [[0, p && !pk.yours ? p.name : "Your staff's pick"], ...opts.map((q) => [q.id, `${q.name} · ${q.class}${q.practice !== "full" ? ` · ${q.practice}` : ""}`])], (v) => v !== 0 && v === cur)}${out ? '<span class="out">out</span>' : p ? range(p.read, null, { p: p.id, k: "ovr" }) : ""}</span>`;
   };
   const spots = x.spots.map((s) => `<div class="dp-drw"><span>${esc(s.slot)}</span>${s.picks.map((pk, i) => cell(s, pk, i)).join("")}</div>`).join("");
   const when = pkg.share != null ? `On ${pkg.share}% of ${pkg.group === "Defense" ? "the snaps your defense played" : "your offense's snaps"} this season.` : "Not enough snaps this season to count yet (30 or more).";
@@ -469,7 +469,7 @@ async function dpPackagesPage(a) {
     <div class="dp-foot" style="padding-top:10px">The 1st string is the package's board. Behind it, a spot you leave goes to your position coach's next man; a thin spot is one whose 2nd string is out or missing.</div></div></div></div>`;
   const series = Array.from({ length: x.series }, (_, i) => `<span>${i + 1}</span>`).join("");
   const line = x.line.length
-    ? x.line.map((p) => `<div class="dp-rg"><span><b>${playerLink(p.id, p.name)}</b><small class="dp-rot">${esc(p.pos)} · ${esc(p.string)} · <select data-dpch="dprot" data-id="${p.id}"${dis}>${DP_ROLES.map(([v, t]) => `<option value="${v}" ${v === p.role ? "selected" : ""}>${t}</option>`).join("")}</select></small></span>${p.cells.map((c) => `<i class="${c}"></i>`).join("")}<b>${p.snaps}</b></div>`).join("")
+    ? x.line.map((p) => `<div class="dp-rg"><span><b>${playerLink(p.id, p.name)}</b><small class="dp-rot">${esc(p.pos)} · ${esc(p.string)} · ${stMenu(`data-dpch="dprot" data-id="${p.id}"${dis}`, DP_ROLES, (v) => v === p.role)}</small></span>${p.cells.map((c) => `<i class="${c}"></i>`).join("")}<b>${p.snaps}</b></div>`).join("")
     : '<div class="empty">No defensive linemen on the depth chart.</div>';
   const rules = ["Whole series", "Every other", "Rush downs", "Staff's call"].map((t, i) => `<div class="dp-kv2"><span>${t}</span><span>${esc(x.rules[i] || "")}</span></div>`).join("");
   const right = `<div class="panel"><div class="dp-ph"><span><span class="dp-pt">Line rotation</span><span class="dp-ps">by series, a normal game</span></span></div>
@@ -520,13 +520,13 @@ window.dpWeekTab = async (h, parts) => {
     const rushes = [10, 20, 30, 40, 50, 60, 70];
     if (a.man != null && !mans.includes(a.man)) mans.push(a.man);
     if (a.rush != null && !rushes.includes(a.rush)) rushes.push(a.rush);
-    const sel = (f, opts, cur) => `<select data-dpch="dpans" data-k="${a.k}" data-f="${f}"${dis}>${opts.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+    const sel = (f, opts, cur) => stMenu(`class="dp-wsel" data-dpch="dpans" data-k="${a.k}" data-f="${f}"${dis}`, opts, cur);
     return `<div class="dp-prow"><span><b>${esc(a.name)}</b><small>${a.share}%</small></span><span><small>They ${esc(a.does)}${a.snaps ? ` · ${dpPlural(a.snaps, "snap")}` : ""}</small><b class="us">${esc(dpCap(pkg))} · ${man}% man · ${rush}% five or more</b><span class="ctl">${sel("pkg", [["staff", `Staff: ${a.staff.pkg}`], ["base", "Base"], ["nickel", "Nickel"], ["dime", "Dime"]], a.pkg)}${sel("man", [["staff", `Staff: ${a.staff.man}% man`], ...mans.sort((p, q) => p - q).map((v) => [v, `${v}% man`])], a.man != null ? a.man : "staff")}${sel("rush", [["staff", `Staff: ${a.staff.rush}% 5+`], ...rushes.sort((p, q) => p - q).map((v) => [v, `${v}% five or more`])], a.rush != null ? a.rush : "staff")}</span></span></div>`;
   }).join("");
   const limOpts = [0, 15, 20, 25, 30, 40, 50];
-  const limits = x.limits.map((l) => `<div class="dp-lrow"><span><b>${playerLink(l.id, l.name)} <small>· ${esc(l.pos)} · ${esc(l.practice)}${l.note ? ` · ${esc(l.note)}` : ""}</small></b><span class="ctl"><select class="dp-wsel" data-dpch="dplimit" data-id="${l.id}"${dis}>${[...new Set([...limOpts, l.limit || 0])].sort((p, q) => p - q).map((v) => `<option value="${v}" ${v === (l.limit || 0) ? "selected" : ""}>${v ? `${v} snaps` : "No limit"}</option>`).join("")}</select></span></span><span><b class="${l.limit ? "gold" : ""}">${l.limit || "Full"}</b><small>${l.limit ? "snap limit" : "no limit"}</small></span></div>`).join("");
+  const limits = x.limits.map((l) => `<div class="dp-lrow"><span><b>${playerLink(l.id, l.name)} <small>· ${esc(l.pos)} · ${esc(l.practice)}${l.note ? ` · ${esc(l.note)}` : ""}</small></b><span class="ctl">${stMenu(`class="dp-wsel" data-dpch="dplimit" data-id="${l.id}"${dis}`, [...new Set([...limOpts, l.limit || 0])].sort((p, q) => p - q).map((v) => [v, v ? `${v} snaps` : "No limit"]), l.limit || 0)}</span></span><span><b class="${l.limit ? "gold" : ""}">${l.limit || "Full"}</b><small>${l.limit ? "snap limit" : "no limit"}</small></span></div>`).join("");
   const addable = x.two_deep.filter((p) => !x.limits.some((l) => l.id === p.id));
-  const limitAdd = x.head && addable.length ? `<select class="dp-wsel" data-dpch="dplimitadd"><option value="">A limit for someone else…</option>${addable.map((p) => `<option value="${p.id}">${esc(p.name)} (${esc(p.pos)})</option>`).join("")}</select>` : "";
+  const limitAdd = x.head && addable.length ? stMenu('class="dp-wsel" data-dpch="dplimitadd" aria-label="A limit for someone else"', [["", "A limit for someone else…"], ...addable.map((p) => [p.id, `${p.name} (${p.pos})`])], "") : "";
   const p1 = `<div class="panel"><div><div class="dp-sec"><b>Their personnel, our answer</b><small>${esc(x.opp_name)}${x.film_snaps ? ` · ${x.film_snaps} snaps of film` : " · no film yet"}</small></div>${answers}</div>
     <div><div class="dp-sec"><b>Snap limits</b><small>back from injury or banged up</small></div>${limits || '<div class="dp-foot">Everyone in the two-deep practised in full: no limit needed.</div>'}${x.more_limits ? `<div class="dp-foot">${dpPlural(x.more_limits, "more man", "more men")} on load management after a heavy stretch; give any of them a limit below.</div>` : ""}${limitAdd ? `<div style="padding-top:8px">${limitAdd}</div>` : ""}</div>
     <div><div class="dp-sec"><b>Matchups</b><small>the week's plan against ${esc(x.opp_name)}</small></div>${parts.matchups || ""}</div></div>`;
@@ -534,7 +534,7 @@ window.dpWeekTab = async (h, parts) => {
   const orders = x.orders.map((o) => {
     const given = o.given.map((g) => `<span class="dp-tag gold">${esc(g.name)}${x.head ? ` <button ${wk({ order: { id: g.id, k: o.k, on: false } })} aria-label="Take it back">×</button>` : ""}</span>`).join(" ");
     const left = o.players.filter((p) => !o.given.some((g) => g.id === p.id));
-    return `<div class="dp-st"><span>${esc(o.name)}<br><small>${esc(o.for)}</small></span><span>${given ? `<span class="dp-notes">${given}</span>` : '<small class="muted">nobody this week</small>'}${x.head && left.length ? `<select class="dp-wsel" data-dpch="dporder" data-k="${o.k}"><option value="">Give it to…</option>${left.map((p) => `<option value="${p.id}">${esc(p.name)} (${esc(p.pos)})</option>`).join("")}</select>` : ""}</span></div>`;
+    return `<div class="dp-st"><span>${esc(o.name)}<br><small>${esc(o.for)}</small></span><span>${given ? `<span class="dp-notes">${given}</span>` : '<small class="muted">nobody this week</small>'}${x.head && left.length ? stMenu(`class="dp-wsel" data-dpch="dporder" data-k="${o.k}" aria-label="Give it to"`, [["", "Give it to…"], ...left.map((p) => [p.id, `${p.name} (${p.pos})`])], "") : ""}</span></div>`;
   }).join("");
   const checks = x.checks.map((c) => `<div class="dp-if"><span><b>${esc(c.text)}</b><small>${c.staff ? "on unless you take it off" : "off unless you put it on"}</small></span><button class="dp-chipbtn ${c.on ? "on" : ""}" ${wk({ check: { k: c.k, on: !c.on } })}${dis}>${c.on ? "On" : "Off"}</button></div>`).join("");
   const p2 = `<div class="panel"><div><div class="dp-sec"><b>If they do this, we go to</b><small>the play callers switch on the look</small></div>${ifs}</div>

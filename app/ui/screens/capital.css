@@ -3,12 +3,6 @@
    saturated fills. The page carries .sl so lane 1's tokens (and the light
    theme) apply; each Capital screen sets the --cp-* names on its own root. */
 
-.cap-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.cap-tab { font: inherit; font-size: 13px; font-weight: 600; color: var(--sl-dim); background: none; border: 0; border-radius: 999px; padding: 8px 12px; min-height: 36px; cursor: pointer; }
-.cap-tab:hover { color: var(--fg); background: var(--fill-1); }
-.cap-tab.on { color: var(--on-fg); background: var(--cp-ivory, var(--fg)); }
-.cap-tab:focus-visible { outline: 2px solid var(--cp-gold, var(--gold)); outline-offset: 2px; }
-
 .cap-pips { display: inline-flex; gap: 3px; vertical-align: middle; flex: none; }
 .cap-pips i { width: 9px; height: 9px; border-radius: 2px; background: var(--fill-2); display: block; }
 .cap-pips i.on { background: var(--cp-ivory, var(--fg)); }
