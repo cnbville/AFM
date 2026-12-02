@@ -19,7 +19,7 @@ pub mod capital;
 pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
-pub use clock::portal_windows_for;
+pub use clock::{Back, portal_windows_for};
 pub mod coach;
 mod coach_form;
 pub(crate) mod college;
@@ -27,6 +27,7 @@ pub mod counts;
 pub mod craft_work;
 pub mod data;
 pub mod deals;
+pub mod decisions;
 pub mod desk;
 pub(crate) mod early_entry;
 pub mod eligibility;
@@ -1894,7 +1895,7 @@ impl World {
         &mut self,
         until: crate::calendar::Date,
         each_day: &mut dyn FnMut(&mut World),
-    ) -> crate::calendar::Date {
+    ) -> clock::Back {
         clock::holiday_to_with(self, until, each_day)
     }
 

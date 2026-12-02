@@ -113,11 +113,41 @@ pub struct Mail {
     /// you open it with a key), 2 once it is written.
     #[serde(default)]
     pub leads: u8,
+    /// What happens if you don't answer by `answer_by`, in words (the
+    /// open-decisions list, `world::decisions`). Empty: the list says it
+    /// in general words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub if_not: String,
     /// The job it was filed under once you left it (sanity check Y1): read,
     /// its answers gone, kept under that team's name until it clears. None
     /// for the desk you have now.
     #[serde(default)]
     pub job: Option<Team>,
+}
+
+/// The answers that only file the reply or add names to your list: a mail
+/// whose answers are all of these never waits on you (`decisions`). The
+/// game crate's `mail::act` numbers every other act after these.
+pub mod act {
+    /// Files the reply; nothing in the world changes.
+    pub const ACK: u8 = 0;
+    /// Every player the mail names goes on "my players".
+    pub const LIST_ALL: u8 = 3;
+    /// The player (target) goes on "my players".
+    pub const LIST_ONE: u8 = 4;
+    /// The first `target` players the mail names go on "my players".
+    pub const LIST_FIRST: u8 = 9;
+
+    /// Whether an answer only files the reply or adds names to a list.
+    pub fn files_only(act: u8) -> bool {
+        matches!(act, ACK | LIST_ALL | LIST_ONE | LIST_FIRST)
+    }
+}
+
+/// Whether a letter's stamp has come on the clock (the six-part day: mail
+/// arrives at its stamp, written on your local clock).
+pub fn arrived(w: &super::World, m: &Mail) -> bool {
+    w.has_come(w.seat_zone().to_eastern(crate::calendar::Moment { date: m.date, minute: m.minute }))
 }
 
 /// One picked answer: its words, what it will do, and the act behind it.

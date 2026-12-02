@@ -1330,6 +1330,7 @@ pub fn after_days(w: &mut World) {
             mail::answer("Not this time", "He retires without the ceremony.", st::ACT_ONE_DAY_NO, id),
         ];
         m.answer_by = Some(asked.add(9));
+        m.if_not = "With no word in ten days, the club goes ahead and signs him for the day.".into();
         m.loud = 2;
         mail::send(w, m);
     }
@@ -1381,6 +1382,7 @@ pub fn after_days(w: &mut World) {
             ),
         ];
         m.answer_by = Some(Date::ymd(year as i32, 5, 31));
+        m.if_not = format!("With no answer, {} decides.", if nfl { "your owner" } else { "your athletic director" });
         m.loud = 2;
         mail::send(w, m);
     }

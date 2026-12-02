@@ -733,3 +733,18 @@ html.calm.reading .frame { transform: none; }
 .tp-pc .st-pill { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .tp-pc .st-pill.gold { color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: none; }
 @media (max-width: 1100px) { .tp-cards, .tp-gms { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* What needs you (the open-decisions list, lane T1): Home's panel, the
+   inbox's rows with no letter, Continue's waiting meetings. */
+.needs { display: grid; gap: 6px; }
+.need-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; width: 100%; text-align: left; border: 0; font: inherit; color: var(--fg); cursor: pointer; padding: 9px 12px; border-radius: 14px; background: none; box-shadow: inset 0 0 0 1px var(--hair); }
+.need-row:hover { background: color-mix(in oklab, var(--fg) 5%, transparent); }
+.need-copy { display: grid; gap: 2px; min-width: 0; }
+.need-copy small { color: var(--fg3); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.need-copy b { font-size: 13.5px; }
+.need-copy em { font-style: normal; color: var(--fg2); font-size: 12.5px; }
+.need-when { color: var(--fg2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.need-when.now { color: var(--gold); }
+.pin-more .ptxt small { color: var(--fg2); }
+.need-dlg { display: grid; gap: 6px; max-height: 52vh; overflow-y: auto; margin-top: 10px; }
+.need-dlg .ptxt { white-space: normal; display: grid; gap: 2px; }

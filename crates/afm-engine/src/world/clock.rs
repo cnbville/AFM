@@ -1243,8 +1243,9 @@ pub fn continue_until_needed(w: &mut World) -> Date {
     if super::scouting::live::holds(w) {
         return w.today;
     }
-    // What already waits (the tools play on past it) doesn't stop the run.
-    let before: Vec<u32> = super::folk::scene::waiting(w).iter().map(|s| s.id).collect();
+    // What already holds the clock (the tools play on past it) doesn't
+    // stop the run: the open-decisions list's meetings.
+    let before: Vec<u32> = super::decisions::holding(w);
     let mut target = w.next_stop();
     loop {
         let mut sooner = None;
@@ -1296,34 +1297,86 @@ pub fn jump_to(w: &mut World, until: Date) -> Date {
     w.today
 }
 
+/// Why a holiday ended, and on which day.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Back {
+    pub day: Date,
+    /// What brought you back, in words; empty when it is the day you
+    /// picked.
+    pub why: Vec<String>,
+}
+
 /// T10: holiday mode to a chosen date. Staff run things and the sections
 /// pass without stopping (topic 9); it comes back early for a huge moment,
-/// at the section stop after it. Returns the day it stopped on: the first
-/// section of `until`, or the day of the huge moment.
+/// at the section stop after it, and for a decision of yours that comes
+/// due on the way (the open-decisions list), at the first stop of its day.
+/// Returns the day it stopped on: the first section of `until`, or the day
+/// it came back.
 pub fn holiday_to(w: &mut World, until: Date) -> Date {
-    holiday_to_with(w, until, &mut |_| {})
+    holiday_to_with(w, until, &mut |_| {}).day
 }
 
 /// `holiday_to`, calling `each_day` at the first section of every new day it
 /// passes (the game files its inbox there: what the day's people did can be
 /// gone from the world a few days on). It only reads; the world plays the
 /// same days either way.
-pub fn holiday_to_with(w: &mut World, until: Date, each_day: &mut dyn FnMut(&mut World)) -> Date {
+///
+/// No decision of yours that costs something lapses silently on the way
+/// (the seed 402 sanity check, T1 and Y2): one that comes due inside the
+/// stretch brings you back at the first stop of its day (or the last stop
+/// before it lapses, when that comes first), with the reason.
+/// One that lapses before tomorrow's first stop was on your pinned row as
+/// you left, so it doesn't bring you straight back.
+pub fn holiday_to_with(w: &mut World, until: Date, each_day: &mut dyn FnMut(&mut World)) -> Back {
+    use super::decisions;
     let seat = w.seat;
+    let start = w.today;
+    // On your pinned row as you leave: what lapses before tomorrow's first
+    // stop.
+    let seen: Vec<decisions::Source> = {
+        let next = start.add(1);
+        let end = crate::calendar::zone::moment(next, w.seat_zone().stops(next)[0]);
+        decisions::open(w).into_iter().filter(|d| d.by.is_some_and(|b| b <= end)).map(|d| d.source).collect()
+    };
+    let back = |w: &World, x: decisions::Decision| {
+        let when = x.by.map_or(String::new(), |b| format!(", due {}", w.when_text(b)));
+        Back { day: w.today, why: vec![format!("{}{when}. If you don't: {}", x.what, x.if_not)] }
+    };
     loop {
         if super::scouting::live::holds(w) {
-            return w.today;
+            return Back { day: w.today, why: vec!["The draft is live in your war room.".to_string()] };
+        }
+        let (d, m) = w.next_section_stop();
+        // One that would lapse before the next stop: back at this one.
+        if let Some(x) = decisions::lapsing(w, &seen, crate::calendar::zone::moment(d, m)) {
+            return back(w, x);
         }
         let from = w.now();
-        let (d, m) = w.next_section_stop();
         let day = w.today;
         run_to(w, d, m);
         if w.today != day {
             each_day(w);
         }
-        let huge = w.calendar.between(from, w.now()).into_iter().any(|e| huge_for(seat, e));
-        if huge || w.today >= until {
-            return w.today;
+        let huge: Vec<String> = w
+            .calendar
+            .between(from, w.now())
+            .into_iter()
+            .filter(|e| huge_for(seat, e))
+            .map(|e| e.text.clone())
+            .collect();
+        if !huge.is_empty() {
+            return Back { day: w.today, why: huge };
+        }
+        // Its day has come: back at the day's first stop, with the day to
+        // make it.
+        if w.today != day
+            && let Some(x) =
+                decisions::lapsing(w, &seen, crate::calendar::zone::moment(w.today, crate::calendar::zone::DAY - 1))
+        {
+            return back(w, x);
+        }
+        if w.today >= until {
+            return Back { day: w.today, why: Vec::new() };
         }
     }
 }
@@ -1375,7 +1428,7 @@ mod tests {
         let ended = holiday_to(&mut a, until);
         let mut days = Vec::new();
         let ended_b = holiday_to_with(&mut b, until, &mut |w| days.push(w.today));
-        assert_eq!(ended, ended_b);
+        assert_eq!(ended, ended_b.day);
         assert_eq!((a.today, a.played), (b.today, b.played), "the same days are played");
         let want: Vec<Date> = (1..=(a.today.0 - start.0)).map(|n| start.add(n)).collect();
         assert_eq!(days, want, "once for each new day");

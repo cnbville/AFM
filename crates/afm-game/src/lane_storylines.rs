@@ -316,10 +316,17 @@ fn link_tree(w: &World, v: &mut Value) {
 
 /// How many of your stories wait on you, for the sidebar's badge.
 pub(crate) fn need_count(w: &World) -> usize {
-    if w.career.is_none() {
-        return 0;
-    }
-    view::mine(w).into_iter().filter(|s| view::needs_you(w, s)).count()
+    use afm_engine::world::decisions::{self, Source};
+    // The stories on the open-decisions list: yours to decide and running
+    // hot, or with their meeting open.
+    decisions::open(w)
+        .iter()
+        .filter(|d| match d.source {
+            Source::Story(_) => true,
+            Source::Meeting(id) => w.folk.scenes.iter().any(|s| s.id == id && s.kind == SceneKind::Story),
+            _ => false,
+        })
+        .count()
 }
 
 /// One story as a card: its question, heat and the last weeks of it, your

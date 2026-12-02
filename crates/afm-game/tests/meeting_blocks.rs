@@ -3,6 +3,7 @@
 
 mod common;
 
+use afm_engine::world::desk::{Answer, Head, Mail};
 use afm_engine::world::folk::scene::{self, Kind, Scene};
 use afm_game::Game;
 use serde_json::{Value, json};
@@ -49,4 +50,184 @@ fn an_open_meeting_stops_continue_until_it_is_held_or_handed_on() {
     assert!(r.get("blocked").is_none(), "nothing waits now");
     assert!(g.world.as_ref().unwrap().now() > now, "the clock moved on");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A college career on the seed-12 world, its takeover's meetings handed on.
+fn college_career(tag: &str) -> (Game, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("afm-needs-{tag}-{}", std::process::id()));
+    let mut g = Game::new(dir.clone());
+    common::build_world(&mut g, json!({ "seed": 12, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
+    let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
+    let job = jobs["jobs"][0]["ref"].clone();
+    ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
+    ok(&mut g, "continue", json!({ "staff": true }));
+    (g, dir)
+}
+
+/// A letter to answer by `by`, with an answer that does something.
+fn letter(w: &afm_engine::world::World, id: u64, subject: &str, by: afm_engine::calendar::Date) -> Mail {
+    Mail {
+        id,
+        date: w.today,
+        minute: 0,
+        head: Head::Memo,
+        org: "Test".into(),
+        org_line: String::new(),
+        from: "Test".into(),
+        role: "Test".into(),
+        to: "You".into(),
+        subject: subject.into(),
+        body: Vec::new(),
+        table: Vec::new(),
+        attach: Vec::new(),
+        sign: "Test".into(),
+        keys: 0,
+        about: None,
+        answers: vec![Answer { label: "Call him".into(), does: "He hears from you.".into(), act: 1, target: 0 }],
+        answered: None,
+        answer_by: Some(by),
+        read: false,
+        saved: false,
+        loud: 2,
+        ids: Vec::new(),
+        org_team: None,
+        why: Vec::new(),
+        count: 0,
+        leads: 0,
+        if_not: "The test's own default happens.".into(),
+        job: None,
+    }
+}
+
+/// The seed 402 sanity check (T1; the iMac pass: 12 meetings on 1 January,
+/// each holding Continue alone, and "0 need you" in the inbox while 4
+/// waited): every meeting that waits is on one list, Continue names them
+/// all with who takes each, the inbox counts them, and handing them on
+/// lets the days play.
+#[test]
+fn every_waiting_meeting_is_on_one_list() {
+    let (mut g, dir) = college_career("meetings");
+    let ids: Vec<u32> = {
+        let w = g.world.as_mut().unwrap();
+        (0..3)
+            .map(|k| {
+                let mut s = Scene::new(Kind::TeamMeeting, w.today, format!("Meeting number {k}"));
+                s.minute = Some(0);
+                scene::add(w, s)
+            })
+            .collect()
+    };
+    let r = ok(&mut g, "continue", json!({}));
+    let list = r["blocked"]["list"].as_array().expect("Continue lists every meeting that waits").clone();
+    for id in &ids {
+        let row = list.iter().find(|m| m["id"] == json!(id)).expect("each meeting is named");
+        assert_eq!(row["holds"], json!(true));
+        assert!(!row["if_not"].as_str().unwrap_or("").is_empty(), "each says what happens if you hand it on");
+    }
+    // The pinned row leads with what holds the clock.
+    let pinned = r["status"]["pinned"].as_array().unwrap();
+    assert_eq!(pinned[0]["holds"], json!(true), "{pinned:?}");
+    assert!(r["status"]["needs"].as_u64().unwrap() >= 3);
+    // The inbox's "Needs you" counts them, letter or not.
+    let inbox = ok(&mut g, "mail", json!({ "show": "need" }));
+    assert!(inbox["need"].as_u64().unwrap() >= 3, "the inbox counts the meetings that wait: {}", inbox["need"]);
+    let shown = inbox["decisions"].as_array().unwrap().len()
+        + inbox["rows"].as_array().unwrap().iter().filter(|m| m["kind"] == json!("need")).count();
+    assert_eq!(shown as u64, inbox["need"].as_u64().unwrap(), "every open decision has one row in Needs you");
+    // Handed on together, the days play.
+    let r = ok(&mut g, "continue", json!({ "staff": true }));
+    assert!(r.get("blocked").is_none());
+    let w = g.world.as_ref().unwrap();
+    assert!(ids.iter().all(|id| w.folk.scenes.iter().any(|s| s.id == *id && s.done)), "all three handed on");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A letter's day to answer by (T1): open until its day, then not (the
+/// lesson letter stayed "Needs you" a week after its day); and a holiday
+/// never runs past it: it comes back on its day and names it.
+#[test]
+fn a_letter_due_on_the_way_brings_the_holiday_back() {
+    use afm_engine::world::decisions;
+    let (mut g, dir) = college_career("letter");
+    let due = {
+        let w = g.world.as_mut().unwrap();
+        let due = w.today.add(3);
+        let a = letter(w, 0x7E57_0001, "Answer this before Friday", due);
+        let b = letter(w, 0x7E57_0002, "This one's day has passed", w.today.add(-1));
+        let c = w.career.as_mut().unwrap();
+        c.desk.mails.push(a);
+        c.desk.mails.push(b);
+        let w = g.world.as_ref().unwrap();
+        let c = w.career.as_ref().unwrap();
+        assert!(decisions::mail_open(w, &c.desk.mails[c.desk.mails.len() - 2]));
+        assert!(
+            !decisions::mail_open(w, &c.desk.mails[c.desk.mails.len() - 1]),
+            "a day passed: what happens without you has happened"
+        );
+        let open = decisions::open(w);
+        let d = open.iter().find(|d| d.source == decisions::Source::Mail(0x7E57_0001)).expect("on the list");
+        assert!(d.costs && d.by.is_some());
+        assert_eq!(d.if_not, "The test's own default happens.");
+        due
+    };
+    // Holidays until the letter's day: one that runs past it fails.
+    for _ in 0..6 {
+        let r = ok(&mut g, "holiday", json!({ "days": 7 }));
+        let today = g.world.as_ref().unwrap().today;
+        assert!(today <= due, "the holiday ran past the letter's day");
+        if today == due {
+            let why: Vec<String> =
+                r["why"].as_array().unwrap().iter().map(|x| x["text"].as_str().unwrap_or("").to_string()).collect();
+            assert!(
+                why.iter().any(|t| t.contains("Answer this before Friday") && t.contains("If you don't")),
+                "{why:?}"
+            );
+            let _ = std::fs::remove_dir_all(dir);
+            return;
+        }
+    }
+    panic!("the holiday never came back for the letter");
+}
+
+/// July 1's NIL payday (Y2: 22 players had no deal and the holiday ran past
+/// it): with players on no deal it is on the list a month ahead, with what
+/// it costs, and a holiday comes back for it on its day.
+#[test]
+fn the_nil_payday_with_players_on_no_deal_brings_the_holiday_back() {
+    use afm_engine::world::decisions::{self, Source};
+    let (mut g, dir) = college_career("nil");
+    let payday = {
+        let w = g.world.as_mut().unwrap();
+        // The desk is set up the first time its day runs or it is read;
+        // the career is only a few hours old.
+        afm_engine::world::front_office::college::ready(w);
+        let payday = w.today.add(10);
+        w.dates.money_year = payday;
+        w.front_office.college.deals.clear();
+        w.front_office.college.coll_deals.clear();
+        payday
+    };
+    {
+        let w = g.world.as_ref().unwrap();
+        let Some(j) = afm_engine::world::front_office::college::paying(w) else {
+            panic!("a college head coach's desk pays his program");
+        };
+        assert!(afm_engine::world::front_office::college::without_deal(w, j) > 0);
+        let d =
+            decisions::open(w).into_iter().find(|d| d.source == Source::NilPayday).expect("the payday is on the list");
+        assert!(d.costs && d.if_not.contains("paid nothing"), "{d:?}");
+    }
+    for _ in 0..6 {
+        let r = ok(&mut g, "holiday", json!({ "days": 14 }));
+        let today = g.world.as_ref().unwrap().today;
+        assert!(today <= payday, "the holiday ran past the payday");
+        if today == payday {
+            let why: Vec<String> =
+                r["why"].as_array().unwrap().iter().map(|x| x["text"].as_str().unwrap_or("").to_string()).collect();
+            assert!(why.iter().any(|t| t.contains("NIL payday")), "{why:?}");
+            let _ = std::fs::remove_dir_all(dir);
+            return;
+        }
+    }
+    panic!("the holiday never came back for the payday");
 }

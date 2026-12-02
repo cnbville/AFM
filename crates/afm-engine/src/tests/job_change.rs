@@ -44,6 +44,7 @@ fn mail(id: u64, d: Date, answered: bool) -> Mail {
         why: Vec::new(),
         count: 0,
         leads: 0,
+        if_not: String::new(),
         job: None,
     }
 }
