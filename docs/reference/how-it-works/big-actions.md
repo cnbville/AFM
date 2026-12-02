@@ -4,7 +4,7 @@ Checked against main at c648c3c on 2026-12-01 (lane A1 of the seed 402 sanity ch
 
 ## Quick answers
 
-- What is a big action? A command that makes a move in the world: a cut, a release, a tag or tender, a trade, a signing, a draft pick, a hire, a raise, an offer made or pulled, a visit called off, a walk-on kept or put on scholarship, a redshirt set, a job taken. Every one is a row in one table, `big::TABLE` (`crates/afm-game/src/big/mod.rs`), 51 rows today.
+- What is a big action? A command that makes a move in the world: a cut, a release, a tag or tender, a trade, a signing, a draft pick, a hire, a raise, an offer made or pulled, a visit called off, a walk-on kept or put on scholarship, a redshirt set, a job taken. Every one is a row in one table, `big::TABLE` (`crates/afm-game/src/big/mod.rs`), 54 rows today.
 - What happens when I click one? The game refuses it without your yes and answers with its consequence: what happens, to whom, what it costs and whether it can be taken back. The screens show that in one dialog and send the command again with `confirmed: true` (`big::gate`, `Game::call`; `app/ui/app.js`, `api`, `bigSure`).
 - Did anything happen before I said yes? No. The gate runs before the command, and a test checks that the world's rosters, staffs, contracts and offers are the same after a refusal (`crates/afm-game/tests/big_actions.rs`, `asked`).
 - Where do the words come from? From the same functions the screens use beside the move: the trainer's word on injured reserve (`front_office/reserve.rs`, `place_words`, `activate_words`), a college cut's cost (`front_office/college.rs`, `cut_words`), a walk-on's scholarship (`front_office/walk_ons.rs`, `scholarship_words`), a release's dead money (`crates/afm-game/src/lane_frontoffice/nfl.rs`, `cap_moves`), a tag's price (`front_office/nfl.rs`, `tag_prices`), a tender's price (`pro/money.rs`, `tender_price`), the redshirt rule (`front_office/redshirt.rs`, `read`), the fresh start's free pulls (`front_office/college.rs`, `free_pull`, `inherited_out`). The rest are written in `crates/afm-game/src/big/said.rs`.
@@ -20,12 +20,12 @@ Checked against main at c648c3c on 2026-12-01 (lane A1 of the seed 402 sanity ch
 
 ## The table
 
-Each row is a command, what it changes (roster, staff, contract or offer) and a function that reads the world and the call's arguments into the dialog's words, or into nothing when the call makes no move: a trade call turned down (`fo_call` without `yes`), a CFL offer not taken (`cfl_offer` without `say: take`), a meeting's answer that isn't final (`big/said.rs`).
+Each row is a command, what it changes (roster, staff, contract or offer) and a function that reads the world and the call's arguments into the dialog's words, or into nothing when the call makes no move: a trade call turned down (`fo_call` without `yes`), new trade terms walked away from (`tf_revised` without `yes`), a CFL offer not taken (`cfl_offer` without `say: take`), a meeting's answer that isn't final (`big/said.rs`).
 
 - College desk: `recruit_offer`, `recruit_offer_many`, `camp_offer`, `recruit_pull`, `recruit_pull_many`, `recruit_reset`, `chain_sign`, `chain_sign_all`, `visit_cancel`, `portal_offer`, `portal_pull`, `portal_visit_cancel`, `college_cut`, `college_scholarship`, `tryout_keep`, `redshirt_set`.
 - High school: `hs_pitch` (the illegal pitch to a family, with what it costs if it comes out), `eval_athlete` (an athlete from another sport asked to come out).
 - Outside players: `l7_outside_sign`.
-- NFL desk: `fo_offer`, `fo_tag`, `fo_tender`, `fo_rescind`, `fo_restructure`, `fo_release`, `fo_trade_propose`, `fo_call`, `tf_accept`, `fo_sign_squad`, `fo_sign_up`, `ir_place`, `ir_back`.
+- NFL desk: `fo_offer`, `fo_tag`, `fo_tender`, `fo_rescind`, `fo_restructure`, `fo_release`, `fo_trade_propose`, `fo_call`, `fo_sign_squad`, `fo_sign_up`, `ir_place`, `ir_back`; the trade finder's `tf_accept`, `tf_revised` (new terms after the physical, taken), `tf_dump` (a salary dump, done on the spot) and `tf_night` (a player for a club's picks on draft night).
 - Draft rooms: `draft_pick`, `draft_auto`, `draft_accept`, `draft_trade_up`, `draft_rush`, `cfl_pick`, `cfl_auto`, `cfl_offer`.
 - Staff: `people_offer`, `hiring_offer`, `people_raise`, `people_junior_hire`, `people_junior_pick`, `eval_sign`, `eval_hire`, `eval_let_go`, `eval_review_close` (your May review closed early: your scouts let go, promoted and raised), `market_accept` (a job taken).
 - Meetings: `people_answer`, only for a final pick.
@@ -45,10 +45,10 @@ What is not in the table, and why: plans that wait for a date or a deadline (a c
   - Rosters: each person's stage, college, high school, cut and portal flags, a pro's club, status and waivers; every program's and club's roster; draft picks that changed hands (sorted), trades, comp and forfeited picks; the live draft's slots and progress.
   - Staffs: every coach's job, junior post and retirement; each program's head coach, coordinators, position coaches, sideline coach, support heads and department size; each club's scouts; your personnel posts.
   - Contracts: each person's signing, walk-on status, pro contract and tender.
-  - Offers: each person's offers, early offers and commitment; your board's offers and pulls; your portal offers.
+  - Offers: each person's offers, early offers and commitment (your board's offers and pulls are these: the board mirrors them, and fills itself from them the first time you open it at a new job); your portal offers, which live on your desk alone, while the desk is your current job's.
 - What it does not read: ratings, moods, notes, plans, depth charts, visits set, NIL desk numbers. A screen that reads or plans never trips it.
 - It runs around `Game::call`: before the command (`big::before`) and after it and its after-hooks (`big::after`).
-- It reads lists as who is in them, not their order: a depth chart, a roster or a board moved around is no move. Your board's offers count only while they are out: taking a man whose offer you pulled off your board moves nothing.
+- It reads lists as who is in them, not their order: a depth chart, a roster or a board moved around is no move. Taking a man whose offer you pulled off your board moves nothing.
 - Forgetting a transfer whose offer is out would pull it without the question, so the desk says to pull it first, as your board does (`front_office/college.rs`, `portal_forget`).
 
 ## Where the knobs are

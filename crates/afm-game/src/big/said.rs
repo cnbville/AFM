@@ -7,7 +7,7 @@
 
 use afm_engine::world::folk::{self, scene, talks};
 use afm_engine::world::front_office::college::{self as fc, VisitKind};
-use afm_engine::world::front_office::{market, nfl, redshirt, reserve, walk_ons};
+use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, walk_ons};
 use afm_engine::world::scouting::{live, own};
 use afm_engine::world::{Stage, World};
 use serde_json::Value;
@@ -62,7 +62,7 @@ fn coach(w: &World, c: Option<u64>) -> String {
 }
 
 fn club(w: &World, t: Option<u64>) -> String {
-    t.and_then(|t| w.nfl.get(t as usize)).map_or_else(|| "the other club".into(), |c| c.name.to_string())
+    t.and_then(|t| w.nfl.get(t as usize)).map_or_else(|| "other club".into(), |c| c.name.to_string())
 }
 
 /// Money in the screens' words: $1.2M, $350k.
@@ -573,6 +573,76 @@ pub fn tf_accept(w: &World, a: &Value) -> Option<Said> {
         "",
         "A trade can't be taken back.",
         "Take it",
+    )
+}
+
+/// New terms after the physical: taking them closes the deal; walking
+/// away moves nothing.
+pub fn tf_revised(w: &World, a: &Value) -> Option<Said> {
+    if !flag(a, "yes") {
+        return None;
+    }
+    let shop = w.front_office.trades.shop.as_ref();
+    let who = name(w, shop.map(|s| s.player));
+    let to = club(w, shop.and_then(|s| s.closing.as_ref()).map(|c| c.club as u64));
+    said(
+        format!("Take the {to}'s new terms for {who}?"),
+        format!(
+            "The deal closes today on the terms they set after his physical: {who} goes to them with his contract."
+        ),
+        "",
+        "A trade can't be taken back.",
+        "Take the terms",
+    )
+}
+
+/// A salary dump: priced at the other club's walk-away, so it is done on
+/// the spot, with what you send along and what it does to your cap.
+pub fn tf_dump(w: &World, a: &Value) -> Option<Said> {
+    let who = name(w, id(a));
+    let to = club(w, num(a, "club"));
+    let d = id(a)
+        .and_then(|i| finder::dumps(w, i).ok())
+        .and_then(|(_, ds)| ds.into_iter().find(|d| Some(d.club as u64) == num(a, "club")));
+    let mut with: Vec<String> = Vec::new();
+    let mut cost = String::new();
+    if let Some(d) = &d {
+        with.extend(d.picks.iter().map(|p| format!("a {} round {} pick", p.year, p.round)));
+        if d.paydown > 0.0 {
+            with.push(format!("{} of his pay", money(d.paydown)));
+        }
+        if let Some(b) = d.back {
+            with.push(format!("{} comes back to you with his deal", name(w, Some(b))));
+        }
+        cost = format!("{} in dead money this year, and {} off your cap.", money(d.dead), money(d.saved));
+    }
+    let with = if with.is_empty() { String::new() } else { format!("; with him: {}", with.join(", ")) };
+    said(
+        format!("Trade {who} to the {to}?"),
+        format!("They said yes at this price, so it's done today: {who} goes to them with his contract{with}."),
+        cost,
+        "A trade can't be taken back.",
+        "Make the trade",
+    )
+}
+
+/// A club's picks tonight for one of your players, during the draft.
+pub fn tf_night(w: &World, a: &Value) -> Option<Said> {
+    let who = name(w, id(a));
+    let to = club(w, num(a, "club"));
+    let o = id(a)
+        .and_then(|i| finder::night_offers(w, i).ok())
+        .and_then(|os| os.into_iter().find(|o| Some(o.club as u64) == num(a, "club")));
+    let slots = o.map_or_else(
+        || "their picks".to_string(),
+        |o| o.slots.iter().map(|s| format!("pick {}", s + 1)).collect::<Vec<_>>().join(" and "),
+    );
+    said(
+        format!("Trade {who} to the {to} for {slots}?"),
+        format!("It's done tonight: {who} joins them with his contract, and {slots} in this draft are yours."),
+        "",
+        "A trade can't be taken back.",
+        "Make the trade",
     )
 }
 

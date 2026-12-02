@@ -117,14 +117,13 @@ pub fn of(w: &World) -> Print {
             b.0.hash(&mut roster);
         }
     }
-    // Your desk's live offers, the board's and the portal's, in any order:
-    // moving a man on your board, or taking one whose offer you already
-    // pulled off it, is no move.
+    // Your portal offers live on your desk alone (a recruit's are on his
+    // own list above; the board only mirrors them, and fills itself from
+    // them the first time you open it). A desk left from an old job holds
+    // nothing live: it starts over when you next open it.
     let fo = &w.front_office.college;
-    let board: Vec<_> =
-        fo.board.iter().filter(|t| t.offered.is_some() && t.pulled.is_none()).map(|t| (t.id, t.offered)).collect();
-    sorted(&board).hash(&mut offer);
-    let portal: Vec<_> = fo.portal.iter().filter(|t| t.offered.is_some()).map(|t| (t.id, t.offered)).collect();
+    let mine = fo.program.is_some() && fo.program == w.seat.and_then(|s| s.program);
+    let portal: Vec<_> = fo.portal.iter().filter(|t| mine && t.offered.is_some()).map(|t| (t.id, t.offered)).collect();
     sorted(&portal).hash(&mut offer);
     Print([roster.finish(), staff.finish(), contract.finish(), offer.finish()])
 }
