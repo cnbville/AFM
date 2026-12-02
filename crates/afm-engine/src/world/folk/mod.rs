@@ -40,6 +40,7 @@ pub mod handoff;
 pub mod hiring;
 pub mod job;
 pub mod juniors;
+pub mod leaving;
 pub mod letters;
 pub mod life;
 pub mod network;
@@ -522,6 +523,11 @@ pub struct Folk {
     /// program and spot, for the cycle's portal market.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub over: roster_call::Over,
+    /// A leaver's file closes (sanity check J4, `leaving`): your team's
+    /// books last night, the sits teams' own staffs gave and the men
+    /// dismissed today.
+    #[serde(default, skip_serializing_if = "leaving::Book::is_empty")]
+    pub leaving: leaving::Book,
 }
 
 /// Fills what a world built before this build lacks (an old world or save
@@ -621,6 +627,9 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 persona::talk::recruit::day(w, d);
             }
         }
+        // After the portal's landings: what is keyed to a man who left a
+        // team closes (sanity check J4).
+        hour::NIGHT => leaving::night(w),
         hour::OVERNIGHT => {
             ensure_base(w);
             courts::opens(w);
@@ -634,16 +643,18 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
 
 /// A line for your inbox and calendar, about your team, in plain words.
 pub(crate) fn post_mine(w: &mut World, d: Date, loud: Loudness, decision: bool, rule: &'static str, text: &str) {
-    post_mine_about(w, d, loud, decision, rule, text, None);
+    post_mine_about(w, d, loud, decision, rule, text, None, None);
 }
 
 /// The rule of the line a talk leaves when you end it without settling a
 /// decision (`persona::talk::wrap`).
 pub(crate) const CALL_RULE: &str = "people: decision";
 
-/// `post_mine`, with the coach the line is about linked in its text (the
-/// name must appear in `text`), so the line can be found again and closed
-/// when that decision is settled (`settle_calls`).
+/// `post_mine`, with the coach or the player the line is about linked in
+/// its text (the name must appear in `text`), so the line can be found
+/// again and closed when that decision is settled (`settle_calls`,
+/// `settle_player_calls`).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn post_mine_about(
     w: &mut World,
     d: Date,
@@ -652,6 +663,7 @@ pub(crate) fn post_mine_about(
     rule: &'static str,
     text: &str,
     about: Option<usize>,
+    player: Option<u32>,
 ) {
     let Some(t) = Team::seat(w) else { return };
     let mut e = Event::new(d, t.level(), Kind::Slot, loud, plain(text)).rule(rule);
@@ -667,7 +679,30 @@ pub(crate) fn post_mine_about(
         let name = plain(&w.coaches[c].name);
         e = e.coach_link(c, &name);
     }
+    if let Some(i) = player.and_then(|id| person(w, id)) {
+        let name = plain(&w.people[i].name);
+        e = e.person(w.people[i].player.id, &name);
+    }
     w.calendar.post(e);
+}
+
+/// The player a talk's "still your call" line is about left your team
+/// (sanity check J4): the line stops waiting on you. A line from before it
+/// linked him is found by his name after "your talk with".
+pub(crate) fn settle_player_calls(w: &mut World, id: u32, name: &str) {
+    if w.seat.is_none() {
+        return;
+    }
+    let (from, to) = (w.today.add(-60), w.today.add(1));
+    let who = crate::calendar::Link::Person(id);
+    let said = format!("your talk with {name}:");
+    for (_, list) in w.calendar.events.range_mut(from..=to) {
+        for e in list.iter_mut().filter(|e| e.needs_decision && e.rule == CALL_RULE) {
+            if e.refs.iter().any(|r| r.to == who) || !name.is_empty() && e.text.contains(&said) {
+                e.needs_decision = false;
+            }
+        }
+    }
 }
 
 /// A decision about this coach is settled (he left his job, was hired, or

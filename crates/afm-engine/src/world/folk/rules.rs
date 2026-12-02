@@ -321,6 +321,38 @@ pub fn sitting(w: &World, id: u32, d: Date) -> bool {
     w.folk.out.iter().any(|x| x.0 == id && x.1 >= d) || w.folk.ai_out.get(&id).is_some_and(|&x| x >= d)
 }
 
+/// A sit your team gives (a suspension, a rest, an ineligibility at your
+/// school): its row, and the team that gave it, so his time there ending
+/// ends it (sanity check J4, `leaving::Sat`). A league's, the state's or
+/// a family leave's row is pushed on its own: it goes with him.
+pub(crate) fn sit(w: &mut World, id: u32, until: Date, why: String, team: Option<Team>) {
+    w.folk.out.push((id, until, why));
+    if let Some(t) = team.or(Team::seat(w)) {
+        w.folk.leaving.sat.push(super::leaving::Sat { id, team: t, until: Some(until), games: 0 });
+    }
+}
+
+/// Another team's own sit for its player (`ai_out`), with the team that
+/// gave it (J4).
+pub(crate) fn ai_sit(w: &mut World, id: u32, until: Date, team: Team) {
+    w.folk.ai_out.insert(id, until);
+    w.folk.leaving.sat.push(super::leaving::Sat { id, team, until: Some(until), games: 0 });
+}
+
+/// A club's own games on a pro's suspension count, kept apart from a
+/// league's: released or traded, he owes the club none (J4).
+pub(crate) fn club_sit(w: &mut World, i: usize, team: Team, games: u32) {
+    let id = w.people[i].player.id;
+    if let Some(c) = w.people[i].pro.as_mut() {
+        c.suspended += games;
+    }
+    if let Some(x) = w.folk.leaving.sat.iter_mut().find(|x| x.id == id && x.team == team && x.until.is_none()) {
+        x.games += games;
+    } else {
+        w.folk.leaving.sat.push(super::leaving::Sat { id, team, until: None, games });
+    }
+}
+
 /// The day after the n-th next game of your team (for a suspension).
 pub(crate) fn after_games(w: &World, team: Team, n: u8) -> Date {
     let games = super::facts::team_games(w, team);
@@ -412,15 +444,13 @@ fn ai_week(w: &mut World, d: Date) {
             Response::BenchGame | Response::Suspend(_) => {
                 let n = if let Response::Suspend(n) = resp { n } else { 1 };
                 if level == Level::Nfl {
-                    if let Some(c) = w.people[i].pro.as_mut() {
-                        c.suspended += n.min(4) as u32;
-                    }
+                    club_sit(w, i, t, n.min(4) as u32);
                 } else {
                     let until = after_games(w, t, n);
-                    w.folk.ai_out.insert(id, until);
+                    ai_sit(w, id, until, t);
                 }
             }
-            Response::Dismiss => dismiss(w, i, level),
+            Response::Dismiss => dismiss(w, i, t),
             _ => {}
         }
         if (3..6).contains(&resp.severity()) {
@@ -1031,9 +1061,11 @@ pub(crate) fn carry_out(
                 _ => 1,
             };
             if level == Level::Nfl {
-                if let Some(c) = w.people[i].pro.as_mut() {
+                if let Some(t) = team
+                    && w.people[i].pro.is_some()
+                {
                     // Over the four-week cap the player grieves (Article 42).
-                    c.suspended += n.min(4) as u32;
+                    club_sit(w, i, t, n.min(4) as u32);
                     if n > 4 {
                         super::courts::grievance(w, id, n as u32);
                         extra = " (he filed a grievance with the union)".into();
@@ -1042,7 +1074,7 @@ pub(crate) fn carry_out(
             } else if let Some(t) = team {
                 let until = after_games(w, t, n);
                 w.folk.out.retain(|x| x.0 != id);
-                w.folk.out.push((id, until, format!("{} for {reason}", resp.words(level))));
+                sit(w, id, until, format!("{} for {reason}", resp.words(level)), Some(t));
             }
             talks::mood_event(w, id, Reason::Benched, -0.06 * n as f32);
         }
@@ -1050,15 +1082,14 @@ pub(crate) fn carry_out(
             // Out until you reinstate him, or the court day ends it
             // (`arrests::court_day`).
             w.folk.out.retain(|x| x.0 != id);
-            w.folk.out.push((
-                id,
-                w.today.add(super::arrests::INDEFINITE_DAYS),
-                format!("suspended indefinitely for {reason}"),
-            ));
+            let until = w.today.add(super::arrests::INDEFINITE_DAYS);
+            sit(w, id, until, format!("suspended indefinitely for {reason}"), team);
             talks::mood_event(w, id, Reason::Benched, -0.12);
         }
         Response::Dismiss => {
-            dismiss(w, i, level);
+            if let Some(t) = team {
+                dismiss(w, i, t);
+            }
         }
         _ => {}
     }
@@ -1148,10 +1179,22 @@ fn dismissed(w: &World, id: u32, d: Date) -> bool {
     w.folk.ai_out.get(&id).is_some_and(|&x| d.days_to(x) > DISMISSED_DAYS / 2)
 }
 
-fn dismiss(w: &mut World, i: usize, level: Level) {
+/// `dismissed`, for the leaver's file (J4: an old save's dismissed man).
+pub(crate) fn is_dismissed(w: &World, id: u32, d: Date) -> bool {
+    dismissed(w, id, d)
+}
+
+/// His team dismisses him: off it for the season, until his next school
+/// takes him (that school's books end the sit, `leaving`); what is keyed
+/// to him there closes tonight (sanity check J4). An NFL club releases
+/// him.
+pub(crate) fn dismiss(w: &mut World, i: usize, team: Team) {
     let d = w.today;
+    let level = team.level();
+    let id = w.people[i].player.id;
     if level != Level::Nfl {
-        w.folk.ai_out.insert(w.people[i].player.id, d.add(DISMISSED_DAYS));
+        ai_sit(w, id, d.add(DISMISSED_DAYS), team);
+        super::leaving::dismissed(w, id, team);
     }
     match level {
         Level::Nfl => {
