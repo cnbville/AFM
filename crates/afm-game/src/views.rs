@@ -1034,8 +1034,14 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
     };
     let studio = if afm_engine::world::pro::cfl::holds(w) {
         Some(json!({ "screen": "cfldraft", "cfltab": "Draft room" }))
+    } else if afm_engine::world::scouting::live::holds(w) {
+        Some(json!({ "screen": "warroom" }))
     } else {
-        afm_engine::world::scouting::live::holds(w).then(|| json!({ "screen": "warroom" }))
+        // Signing day's first hour opens its board (lane T5 of the seed
+        // 402 sanity check). A meeting that rang on the way opens first; the
+        // board waits in the film room and the search.
+        let signing = live.as_ref().is_some_and(|l| l.what == afm_engine::world::sections::SIGNING_OPENS);
+        (signing && meeting.is_none()).then(|| json!({ "screen": "signingday" }))
     };
     let story = w
         .folk

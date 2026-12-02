@@ -186,6 +186,24 @@ pub fn if_not(w: &World, s: &Scene) -> String {
     }
 }
 
+/// What leaving a meeting to its sweep costs you when the cost is fixed:
+/// one sentence a bar of its standard or skip ("Each beat writer's trust
+/// drops."), for the open-decisions list and the confirm that names what a
+/// step skips (lane T5). Empty for the meetings a man on your staff takes,
+/// whose result his rating sizes (`if_not` names him). Cheap: no
+/// projection is run.
+pub fn costs(w: &World, s: &Scene) -> Vec<String> {
+    match s.kind {
+        Kind::OneOnOne | Kind::FlightRisks => Vec::new(),
+        k if k.is_pitch() => Vec::new(),
+        _ => fixed(w, s)
+            .bars
+            .iter()
+            .map(|(name, d)| format!("{name} {}.", if *d < 0.0 { "drops" } else { "rises" }))
+            .collect(),
+    }
+}
+
 /// "Hand to wide receivers coach Davis" as "Wide receivers coach Davis
 /// holds it for you."
 fn taker(label: &str) -> String {

@@ -1,6 +1,7 @@
 //! Game day (section 9) on a small world: Continue stops the morning of
 //! your game, the game day screen reads the opponent, your game is played
-//! live with your calls and the day keeps the result you saw; a game you
+//! live with your calls and the day keeps the result you saw ("Finish the
+//! day" names the postgame press conference it skips first); a game you
 //! don't play live is the one the morning showed; a game saved mid-way
 //! plays on after loading.
 
@@ -125,7 +126,21 @@ fn game_day_from_the_morning_to_the_game_page() {
     ok(&mut g, "gameday_rules", json!({ "fourth": "numbers", "two": "chart" }));
     let fin = play_live(&mut g);
     let score: Vec<i64> = fin["view"]["score"].as_array().unwrap().iter().map(|x| x.as_i64().unwrap()).collect();
-    let day = ok(&mut g, "day", json!({}));
+    // The rest of the day (lane T5 of the seed 402 sanity check): the
+    // postgame press conference waits on the final's screen, and "Finish
+    // the day" names it and what skipping it costs before it plays, then
+    // the office reads a statement.
+    let tonight = fin["after"]["tonight"].as_array().cloned().unwrap_or_default();
+    assert!(tonight.iter().any(|x| x["kind"] == "A press conference"), "{}", fin["after"]["tonight"]);
+    let ask = g.call("finish_day", &json!({})).expect_err("Finish the day asks first");
+    let ask: Value = serde_json::from_str(&ask).expect("the confirm's words");
+    assert_eq!(ask["confirm"]["kind"], "time", "{ask}");
+    assert!(ask["confirm"]["what"].as_str().is_some_and(|t| t.contains("Postgame press conference")), "{ask}");
+    assert!(ask["confirm"]["cost"].as_str().is_some_and(|t| t.contains("beat writer's trust drops")), "{ask}");
+    let day = ok(&mut g, "finish_day", json!({ "confirmed": true }));
+    let w = g.world.as_ref().unwrap();
+    let podium = w.folk.scenes.iter().filter(|s| s.title == "Postgame press conference");
+    assert!(podium.clone().all(|s| s.done && s.handed.is_some()), "the night handed the podium on");
     let k = day["game"]["index"].as_u64().expect("the day kept your game");
     let page = ok(&mut g, "game_page", json!({ "index": k }));
     let kept: Vec<i64> = page["sides"].as_array().unwrap().iter().map(|s| s["score"].as_i64().unwrap()).collect();

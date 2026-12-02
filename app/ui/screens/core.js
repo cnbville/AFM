@@ -1774,7 +1774,7 @@ function mailRow(m) {
 // what happens if you leave it, and by when; each opens its decision.
 function needsHtml(list, n) {
   if (!list.length) return '<div class="empty">Nothing waits on your call.</div>';
-  return `<div class="needs">${list.slice(0, n).map((p) => `<button class="need-row" ${needOpen(p)}><span class="need-copy"><small>${esc(p.kind)}</small><b>${esc(p.text)}</b><em>${esc(p.if_not)}</em></span><span class="need-when ${p.holds || p.in === 0 ? "now" : ""}">${esc(needWhen(p))}</span></button>`).join("")}</div>`;
+  return `<div class="needs">${list.slice(0, n).map((p) => `<button class="need-row" ${needOpen(p)}><span class="need-copy"><small>${esc(p.kind)}</small><b>${esc(p.text)}</b><em>${esc(p.if_not)}${p.cost ? " " + esc(p.cost) : ""}</em></span><span class="need-when ${p.holds || p.in === 0 ? "now" : ""}">${esc(needWhen(p))}</span></button>`).join("")}</div>`;
 }
 // What a hero slide's button opens, in words.
 const SLIDE_GO = { game: "Game page", games: "Game pages", schedule: "Schedule", player: "Player page", team: "Team page", coach: "Coach page", standings: "Standings", inbox: "Read it", news: "News", calendar: "Calendar", roster: "Squad", recruiting: "Recruiting", history: "History", leaders: "Leaderboards" };

@@ -23,20 +23,26 @@ let apiBusy = 0;
 const BIG_NO = "\u2063";
 // The latest change to your own lists, for its toast's undo (lane A1).
 let apiUndo = null;
-async function api(cmd, args = {}) {
+// `opts.busy` puts up the busy box with those words while the game works,
+// and takes it down while its question is open (a step of the clock that
+// asks first, lane T5: "Finish the day"). The caller hides it after.
+async function api(cmd, args = {}, opts = {}) {
   apiBusy++;
   try {
     let r;
     try {
+      if (opts.busy) showBusy(opts.busy);
       r = await apiCall(cmd, args);
     } catch (e) {
       const ask = bigAsk(e);
       if (!ask) throw e;
       // The dialog waits on you, not on the game.
       apiBusy--;
+      if (opts.busy) hideBusy();
       let yes = false;
       try { yes = await bigSure(ask); } finally { apiBusy++; }
       if (!yes) throw new Error(BIG_NO);
+      if (opts.busy) showBusy(opts.busy);
       r = await apiCall(cmd, { ...args, confirmed: true });
     }
     // Your own lists: the screen's own toast carries the undo, or this one does.
@@ -528,7 +534,7 @@ function crumbHtml() {
 
 // ---------- screens ----------
 const screens = {};
-const CRUMBS = { home: "Home", inbox: "Inbox", news: "News", calendar: "Calendar", roster: "Squad", depth: "Depth chart", training: "Training", recruiting: "Recruiting", contracts: "Contracts", player: "Player", schedule: "Schedule", games: "Game pages", game: "Game", standings: "Standings", staff: "Staff", coach: "Coach", team: "Team", search: "Search", you: "Your profile", myplayers: "My players", leaders: "Leaderboards", history: "History", settings: "Settings", compare: "Compare", studio: "Live" };
+const CRUMBS = { home: "Home", inbox: "Inbox", news: "News", calendar: "Calendar", roster: "Squad", depth: "Depth chart", training: "Training", recruiting: "Recruiting", contracts: "Contracts", player: "Player", schedule: "Schedule", games: "Game pages", game: "Game", standings: "Standings", staff: "Staff", coach: "Coach", team: "Team", search: "Search", you: "Your profile", myplayers: "My players", leaders: "Leaderboards", history: "History", settings: "Settings", compare: "Compare", studio: "Live", signingday: "Signing day" };
 
 // ---------- your team's screens (section 8; Lanes 10, 11 and 2 deepen them) ----------
 const CLASSES = ["Fr", "So", "Jr", "Sr"];
