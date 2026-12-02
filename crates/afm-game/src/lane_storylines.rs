@@ -772,6 +772,8 @@ fn previously(w: &mut World) -> Value {
         return json!({ "show": false });
     }
     let mine: Vec<Story> = view::mine(w).into_iter().take(5).cloned().collect();
+    // Out of work, the recap leads with your own story (sanity check Y1).
+    let own = if views::mine(w).is_none() { out_of_work(w) } else { None };
     let last_game = w.seat_games().last().filter(|g| g.date.days_to(w.today) <= 21).map(|g| {
         let t = views::mine(w);
         let me = t.and_then(|t| match t {
@@ -795,7 +797,7 @@ fn previously(w: &mut World) -> Value {
             None => format!("{} {} at {} {}.", g.names[1], b, g.names[0], a),
         }
     });
-    if mine.is_empty() && last_game.is_none() {
+    if mine.is_empty() && last_game.is_none() && own.is_none() {
         return json!({ "show": false });
     }
     view::previously_seen(w);
@@ -809,7 +811,8 @@ fn previously(w: &mut World) -> Value {
         )
     });
     let hottest = mine.first().map(|s| format!("The loudest story: {}", view::question(w, s)));
-    let lead = [last_game, next, hottest].into_iter().flatten().collect::<Vec<_>>().join(" ");
+    let market = own.is_some();
+    let lead = [own, last_game, next, hottest].into_iter().flatten().collect::<Vec<_>>().join(" ");
     let rows: Vec<Value> = mine
         .iter()
         .map(|s| {
@@ -826,10 +829,48 @@ fn previously(w: &mut World) -> Value {
         "title": format!("Previously {}", team.map_or_else(|| "in your career".to_string(), |t| format!("at {}", views::team_name(w, t)))),
         "body": lead,
         "rows": rows,
+        "market": market,
         "foot": "The world doesn't move while the game is closed.",
     });
     link_tree(w, &mut v);
     v
+}
+
+/// Your own story while you're out of work (sanity check Y1): how your last
+/// job ended, your record as a head coach and the jobs open to you (your
+/// offers, and the openings that fit what you'd take, the searches' own
+/// test).
+fn out_of_work(w: &World) -> Option<String> {
+    let c = w.career.as_ref()?;
+    let coach = w.coaches.get(c.coach)?;
+    let mut parts = Vec::new();
+    if let Some(s) = coach.history.last() {
+        let years = if s.to > s.from { format!("{} to {}", s.from, s.to) } else { s.from.to_string() };
+        let rec = if s.wins + s.losses > 0 { format!(", {}-{}", s.wins, s.losses) } else { String::new() };
+        parts.push(format!(
+            "Your last job: {} at {}, {years}{rec} ({}).",
+            s.role.name(),
+            views::employer_name(w, s.employer),
+            s.ended
+        ));
+    }
+    let (won, lost) =
+        coach.history.iter().filter(|s| s.role == Role::HeadCoach).fold((0, 0), |a, s| (a.0 + s.wins, a.1 + s.losses));
+    if won + lost > 0 {
+        parts.push(format!("Your record as a head coach: {won}-{lost}."));
+    }
+    let offers = c.market.offers.len();
+    let fits =
+        market::openings(w).iter().filter(|o| market::interest_fits(w, &c.market.interest, o.employer, o.role)).count();
+    let jobs = |n: usize| if n == 1 { "open job fits" } else { "open jobs fit" };
+    let waits = |n: usize| if n == 1 { "offer waits" } else { "offers wait" };
+    parts.push(match (offers, fits) {
+        (0, 0) => "No open job fits what you'd take yet; the job market lists every opening.".to_string(),
+        (0, n) => format!("{n} {} what you'd take.", jobs(n)),
+        (o, 0) => format!("{o} {} on you.", waits(o)),
+        (o, n) => format!("{o} {} on you, and {n} {} what you'd take.", waits(o), jobs(n)),
+    });
+    Some(parts.join(" "))
 }
 
 // --- Board 31: the season's chapters -------------------------------------------------------------
