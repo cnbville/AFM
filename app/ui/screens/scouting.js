@@ -965,9 +965,7 @@ document.addEventListener("change", async (ev) => {
 
 // ---------- the player page's Scouting tab ----------
 // Your staff's file in short on every player page; the full file is one click on.
-PLAYER_TABS.push({
-  name: "Scouting",
-  after: "Reports",
+playerTab("Scouting", {
   show: (p) => p.stage !== "Done",
   draw: async (p) => {
     let f = null;
