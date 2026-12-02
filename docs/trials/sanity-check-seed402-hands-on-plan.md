@@ -89,7 +89,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 ### J8. Portal opening day
 
 - **Cause.** Big days are built one by one (`docs/design/screens.md`, the big moments). The portal's opening day is not on that list, so it arrives as mail: 36 letters in 49 minutes and six meetings (4 Jan).
-- **Build.** A one-page design for Cain's yes first, then the build on lane T5's board. Proposed: the morning shows my men who asked to go, ranked by what they mean to the team, each with J1's read and three choices (see him today, hand it, let him go). Through the day's six sections the entrants at my positions of need come in with my staff's fits (J11) and the rivals' moves on my men and my targets. The evening closes the day: who I saw, who entered, what tomorrow needs. One live day per window; the later days keep the daily memo.
+- **Build.** A one-page design for Cain's yes first (confirmed 2026-12-02), then the build on lane T5's board. Proposed: the morning shows my men who asked to go, ranked by what they mean to the team, each with J1's read and three choices (see him today, hand it, let him go). Through the day's six sections the entrants at my positions of need come in with my staff's fits (J11) and the rivals' moves on my men and my targets. The evening closes the day: who I saw, who entered, what tomorrow needs. One live day per window (confirmed 2026-12-02); the later days keep the daily memo.
 - **Realism.** The windows come from each era's rule book (`calendar/rules.rs`). My hours are real: I cannot see 36 men in a day (the six talks a day in `ask_first` are "proposed, not confirmed"), so who I see first is the decision. AI coaches run the same day through the same functions.
 - **Proof.** A screen test of the board on a seat with intents; holiday mode treats the day by T3's rules.
 
@@ -131,7 +131,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 ### J14. One scoreboard for the job
 
 - **Cause.** What I am judged by sits in four places, and none shows a standing: the boss's goals (`w.folk.goals`; the AD's goals come the day after signing day and are judged in late August), the boss's and the president's patience, my ambitions (a next step, no standing) and the five chases (`lane_legacy.rs`). Each is judged by a function that runs on its verdict day. Nothing runs it early.
-- **Build.** One mock-up for Cain's yes first. Proposed: one panel on Home and at the top of the Legacy screen, no new sidebar row. Each goal has a light (on course, at risk, off course, decided), its number against its mark, the day it is judged and a door to the screen where I can act on it. The light comes from running the goal's own verdict function on today's world, so the scoreboard and the verdict cannot disagree.
+- **Build.** One mock-up for Cain's yes first (confirmed 2026-12-02). Proposed: one panel on Home and at the top of the Legacy screen, no new sidebar row. Each goal has a light (on course, at risk, off course, decided), its number against its mark, the day it is judged and a door to the screen where I can act on it. The light comes from running the goal's own verdict function on today's world, so the scoreboard and the verdict cannot disagree.
 - **Realism.** Goals with public numbers show exactly. A boss's patience shows as his last word to you, never as a hidden meter.
 - **Proof.** A test for each kind of goal: the standing on the verdict day equals the verdict. A screen test.
 
@@ -155,10 +155,15 @@ Rolling, as in the fix plan: start the next lane the hour its "Needs" is merged 
 
 Fourteen lanes, one thread each: four small, six medium, four large. No lane needs a world run beyond a small test world (J11's measure).
 
-## Picks taken for Cain in this plan (proposed, not confirmed)
+## Picks taken for Cain in this plan
+
+Confirmed by Cain on 2026-12-02 ("yes" to both questions put to him in the thread):
 
 1. **J8, one live day per window.** The opening day is live. The later days keep the daily memo.
 2. **J8 and J14 start with one page for his yes** (a design note for J8, a mock-up for J14). The other twelve build straight from this plan.
+
+Proposed, not confirmed (his to change):
+
 3. **J14 has no new sidebar row.** It sits on Home and at the top of Legacy.
 4. **J10 is one letter a morning**, only when something was done, not one per duty.
 5. **J7's warning comes once**, on the day the class can no longer take every yes you are waiting on, and again only when it gets worse.
