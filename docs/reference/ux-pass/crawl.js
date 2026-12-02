@@ -314,7 +314,7 @@ function pageMap() {
   const ui = path.resolve(__dirname, "../../../app/ui");
   const html = fs.readFileSync(path.join(ui, "index.html"), "utf8");
   const order = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
-  const reg = {}, nav = {}, crumbs = {}, tabs = [];
+  const reg = {}, nav = {}, crumbs = {}, tabs = [], groups = [];
   for (const f of order) {
     const t = fs.readFileSync(path.join(ui, f), "utf8");
     t.split("\n").forEach((line, i) => {
@@ -326,8 +326,10 @@ function pageMap() {
       if (nv && nv[4]) nav[nv[1]] = { label: nv[2] || (nv[3] ? [...nv[3].matchAll(/"([^"]+)"/g)].map((x) => x[1]).join(" / ") : null), sec: nv[4], seats: nv[5] ? nv[5].replace(/"/g, "").replace(/\s+/g, "") : null };
       const cr = line.match(/^\s*CRUMBS\.([a-z_0-9]+)\s*=\s*"([^"]+)"/);
       if (cr) crumbs[cr[1]] = cr[2];
-      const pt = line.match(/PLAYER_TABS\.push\(\{\s*name:\s*"([^"]+)"/);
+      const pt = line.match(/^playerTab\("([^"]+)"/);
       if (pt) tabs.push([pt[1], `${f}:${i + 1}`]);
+      const pg = line.match(/^  \["([^"]+)", \[(.*)\]\],$/);
+      if (pg && f === "screens/core.js") groups.push([pg[1], [...pg[2].matchAll(/"([^"]+)"/g)].map((m) => m[1])]);
     });
   }
   // The sidebar's sections (nav.js); the office is named for the seat.
@@ -339,8 +341,9 @@ function pageMap() {
     const v = nav[n];
     md += `| \`${n}\`${crumbs[n] ? ` (${crumbs[n]})` : ""} | ${v ? `${sec[v.sec] || v.sec} › ${v.label || n}` : "linked from other pages"} | ${v && v.seats ? v.seats : "all"} | ${reg[n].map((x) => "`" + x.replace("screens/", "") + "`").join(" → ")} |\n`;
   }
-  md += "\n## Player page tabs\n\nThe `player` page draws `PT.<Tab>` in `core.js` for Overview, Attributes, Reports, Stats, Career, History with you, Tendencies, Recruiting, Contract and Notes. Other scripts add tabs with `PLAYER_TABS.push`:\n\n";
-  for (const [n, w] of tabs) md += `- ${n}: \`${w.replace("screens/", "")}\`\n`;
+  md += "\n## Player page tabs\n\nThe `player` page's tabs are one table, `PLAYER_TAB_GROUPS` in `core.js`: the groups on the top row, each with its own tabs. `core.js` draws `PT.<Tab>` for Overview, Attributes, Reports, Stats, Career, History with you, Tendencies, Recruiting, Contract and Notes; other scripts draw theirs with `playerTab(name, {show, draw})`:\n\n";
+  const at = Object.fromEntries(tabs);
+  for (const [g, list] of groups) md += `- **${g}**: ${list.map((n) => (at[n] ? `${n} (\`${at[n].replace("screens/", "")}\`)` : n)).join(", ")}\n`;
   return md;
 }
 
