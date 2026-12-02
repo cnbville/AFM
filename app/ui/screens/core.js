@@ -1151,7 +1151,8 @@ function letterSide(m, pane) {
     ? `<div class="lt-answers"><div class="st-label">${m.answered != null ? "Your answer" : "Answer"}${m.answer_by && m.answered == null ? ` · by ${esc(m.answer_by)}` : ""}</div>${m.answers.map((a, i) => `<button class="ans ${m.answered === i ? "picked" : ""}" data-act="answer" data-i="${i}" ${m.answered != null ? "disabled" : ""}><b>${esc(a.label)}</b><small>${esc(a.does)}</small></button>`).join("")}</div>`
     : "";
   const tools = `<div class="lt-tools"><button class="st-icon-btn ${m.saved ? "on" : ""}" data-act="letterstar" title="${m.saved ? "Saved: stays until you delete it" : "Save: keeps it past 30 days"}">${icon("star")}</button><button class="st-btn small glass" data-act="letterunread">Mark unread</button><button class="st-btn small glass" data-act="letterdel">Delete</button></div>`;
-  const clears = m.clears_in != null ? `<div class="muted small">Clears in ${m.clears_in} d unless saved.</div>` : "";
+  const filed = m.job ? `<div class="muted small">From your job at ${esc(m.job)}. You've left it, so it's here to read, not to answer.</div>` : "";
+  const clears = `${filed}${m.clears_in != null ? `<div class="muted small">Clears in ${m.clears_in} d unless saved.</div>` : ""}`;
   const noteBtn = `<button class="st-btn glass" data-act="letternote">Add a note</button>`;
   const notes = m.notes && m.notes.length ? `<div class="lt-notes">${m.notes.map((n) => `<div class="ns-note"><div class="ns-meta"><span>${esc(n.date)}</span></div>${esc(n.text)}</div>`).join("")}</div>` : "";
   const nav = `<div class="lt-nav"><button class="st-btn small glass" data-act="letterprev" ${MAIL.at > 0 ? "" : "disabled"}>‹ Newer</button><span class="muted small">${MAIL.at + 1} of ${MAIL.list.length}</span><button class="st-btn small glass" data-act="letternext" ${MAIL.at < MAIL.list.length - 1 ? "" : "disabled"}>Older ›</button></div>`;
@@ -1742,7 +1743,7 @@ function homeWire() {
 }
 function mailRow(m) {
   const tag = m.answer_by ? `<span class="tag due">Answer by ${esc(m.answer_by)}</span>` : m.answers && m.answered == null ? '<span class="tag">Needs an answer</span>' : "";
-  const clears = m.clears_in != null ? `<span class="tag soft">Clears in ${m.clears_in} d</span>` : "";
+  const clears = `${m.job ? `<span class="tag soft" title="From your job at ${esc(m.job)}">${esc(m.job)}</span>` : ""}${m.clears_in != null ? `<span class="tag soft">Clears in ${m.clears_in} d</span>` : ""}`;
   return `<div class="mrow ${m.unread ? "unread" : ""} ${m.saved ? "saved" : ""} head-${m.head}" data-act="mrow" data-id="${m.id}" role="button" tabindex="0">
     <span class="mdot"></span><button class="mstar ${m.saved ? "on" : ""}" data-act="mstar" data-id="${m.id}" title="${m.saved ? "Saved" : "Save"}">${icon("star")}</button>
     <span class="mfrom">${esc(m.from)}<small>${esc(m.org)}</small></span>
@@ -1821,7 +1822,7 @@ function ibRow(m) {
   const [tag, cls] = IB_GLYPH[key] || [String(m.org || m.from || "?").trim().slice(0, 2).toUpperCase(), ""];
   const need = m.kind === "need" ? `<span class="tag need">${m.answer_by ? `Answer by ${esc(m.answer_by)}` : "Needs you"}</span>` : "";
   const count = m.count > 1 ? `<span class="badge ib-count" title="${m.count} entries in this message">${m.count}</span>` : "";
-  const clears = m.clears_in != null ? `<span class="tag soft">Clears in ${m.clears_in} d</span>` : "";
+  const clears = `${m.job ? `<span class="tag soft" title="From your job at ${esc(m.job)}">${esc(m.job)}</span>` : ""}${m.clears_in != null ? `<span class="tag soft">Clears in ${m.clears_in} d</span>` : ""}`;
   return `<div class="mrow irow kind-${m.kind || "news"} ${m.unread ? "unread" : ""} ${m.saved ? "saved" : ""} head-${m.head}" data-act="mrow" data-id="${m.id}" role="button" tabindex="0">
     <span class="mdot"></span><span class="iglyph ${cls}">${esc(tag)}</span>
     <span class="imain"><span class="ifrom">${esc(m.from)}${m.org ? ` · ${esc(m.org)}` : ""}</span><span class="isubj"><b>${esc(m.subject)}</b></span><span class="iprev">${esc(m.preview)}</span></span>
