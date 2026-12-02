@@ -1037,6 +1037,7 @@ pub(crate) fn memo(w: &mut World, d: Date, minute: u16, from: &str, subject: Str
         why: Vec::new(),
         count: 0,
         leads: 0,
+        job: None,
     });
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));
 }

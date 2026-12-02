@@ -340,9 +340,7 @@ document.addEventListener("change", (ev) => {
 // Facet grades, where he lined up, the throw map by zone, the route map,
 // run paths, the pressure map, his splits and his games, one season at a
 // time, as deep as your charting goes at his level.
-PLAYER_TABS.push({
-  name: "Data",
-  after: "Stats",
+playerTab("Data", {
   show: (p) => p.stage !== "HighSchool",
   draw: async (p) => {
     const P = keep("pdata:" + p.id, {});

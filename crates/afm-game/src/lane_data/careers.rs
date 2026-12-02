@@ -496,7 +496,8 @@ pub fn career_comps(w: &World, args: &Value) -> Value {
         }
         found.push((gap, oid, theirs));
     }
-    found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    // Closest first, ties by player.
+    super::rank::order(&mut found, false, |x| x.0, |x| x.1);
     found.truncate(want);
     let season_json = |&(s, i): &(usize, usize), who: u32| {
         let fs = &f.seasons[s];

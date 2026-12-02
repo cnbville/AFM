@@ -93,6 +93,7 @@ mod finder;
 pub(crate) mod glossary;
 mod money;
 mod prospects;
+pub(crate) mod rank;
 pub(crate) mod situ;
 pub(crate) mod teams;
 pub(crate) mod tgame;
@@ -152,6 +153,16 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
 
 /// Your seat's level, as the record store's tiers (a club in another
 /// league reads the NFL's).
+/// A world opened: the closed seasons the Data pages kept for the last
+/// one go. Every world opens in the same place in memory with its tallies
+/// in the same folder, so a kept season's key can't tell two worlds apart,
+/// and a page read the last save's season for this one's.
+pub(crate) fn forget_kept() {
+    deep::forget();
+    teams::forget();
+    trends::forget();
+}
+
 pub(crate) fn seat_tier(w: &World) -> Tier {
     match w.seat.map(|s| s.level) {
         Some(CalLevel::Nfl) | Some(CalLevel::Other) => Tier::Nfl,
