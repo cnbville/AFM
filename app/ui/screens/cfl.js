@@ -6,7 +6,6 @@
  * app's global names never restyle them. */
 "use strict";
 
-navAdd({ go: "cfldraft", label: "CFL Draft", icon: "board", sec: "scout", seats: ["other"], show: () => !!(S.status && S.status.cfl), badge: () => (S.status && S.status.cfl_live ? "Live" : 0) });
 CRUMBS.cfldraft = "CFL Draft";
 GOTO.cfldraft = () => [["Department", "scouting"], ["Evaluation", "evaluate"], ["Film room", "film"]];
 

@@ -1,6 +1,6 @@
 /* The Data section (update 3, lane L20; boards 43 and 46) in Press Box: its
- * own place in the sidebar between Your team and World, at every seat, with
- * Stat history, Player analytics, Leaderboards and History in it. Stat
+ * own section in the sidebar at every seat (nav.js), with Stat history,
+ * Player analytics, Leaderboards and History in it. Stat
  * history keeps every level's careers, seasons, single games, rate records
  * and each year's leader, with the era column, the real NFL record on top,
  * who is chasing a record now, what fell this season and the team's own
@@ -14,19 +14,6 @@ Object.assign(I, {
   analytics: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8l6 4"/>',
   glossary: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
 });
-if (!NAV_SECS.some(([k]) => k === "data")) NAV_SECS.splice(NAV_SECS.findIndex(([k]) => k === "world"), 0, ["data", "Data"]);
-navAdd({ go: "stathist", label: "Stat history", icon: "stathist", sec: "data" });
-navAdd({ go: "analytics", label: "Player analytics", icon: "analytics", sec: "data", after: "stathist" });
-// Leaderboards and History move in from World (item 2).
-{
-  for (const go of ["leaders", "history"]) {
-    const i = NAV.findIndex((n) => n.go === go);
-    if (i >= 0) NAV.splice(i, 1);
-  }
-  const at = NAV.findIndex((n) => n.go === "analytics");
-  NAV.splice(at + 1, 0, { go: "leaders", label: "Leaderboards", icon: "leader", sec: "data" }, { go: "history", label: "History", icon: "history", sec: "data" });
-}
-navAdd({ go: "glossary", label: "Glossary", icon: "glossary", sec: "data", after: "history" });
 Object.assign(CRUMBS, { stathist: "Stat history", analytics: "Player analytics", glossary: "Glossary" });
 
 const DT_LEVELS = [["college", "College"], ["nfl", "NFL"], ["hs", "High school"]];
@@ -351,9 +338,7 @@ document.addEventListener("change", (ev) => {
 // Facet grades, where he lined up, the throw map by zone, the route map,
 // run paths, the pressure map, his splits and his games, one season at a
 // time, as deep as your charting goes at his level.
-PLAYER_TABS.push({
-  name: "Data",
-  after: "Stats",
+playerTab("Data", {
   show: (p) => p.stage !== "HighSchool",
   draw: async (p) => {
     const P = keep("pdata:" + p.id, {});
@@ -432,8 +417,6 @@ Object.assign(I, {
   teamdata: '<path d="M4 20V9M10 20V4M16 20v-7M22 20H2"/>',
   teamlead: '<path d="M7 20V10M12 20V4M17 20v-6"/><circle cx="12" cy="3" r="1"/>',
 });
-navAdd({ go: "teamlead", label: "Team leaderboards", icon: "teamlead", sec: "data", after: "leaders" });
-navAdd({ go: "teamdata", label: "Team data", icon: "teamdata", sec: "data", after: "analytics" });
 Object.assign(CRUMBS, { teamdata: "Team data", teamseasons: "Stats by season", teamlead: "Team leaderboards" });
 {
   const core = GOTO.team;

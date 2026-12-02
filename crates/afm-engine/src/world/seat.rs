@@ -1335,8 +1335,50 @@ impl World {
         super::folk::takeover::begin(self);
         // The program's recruiting file stays with it (minor bug 248).
         super::scouting::dept::inherit(self);
+        // Whose desk it is (sanity check Y1): the job you start in.
+        let of = super::desk::DeskOf::of(super::folk::Team::seat(self));
+        if let Some(c) = self.career.as_mut() {
+            (c.desk.of, c.desk.of_since) = (of, Some(today));
+        }
         id
     }
+}
+
+/// A job change (sanity check Y1): when a job ends, the desk closes with
+/// it. `market::hired` and `market::left` call it last; a move straight to
+/// another job calls it once, from the hire, so a promotion at the same
+/// team keeps its desk. Each seat store says in its comment whose it is.
+/// The program's stay with the program and close here: the old job's mail
+/// is filed under its team (read, out of the unread count, cleared on its
+/// own day), Ground's program stores and the program's people go, and the
+/// stories whose only tie was the team let you go. Yours come with you:
+/// your notes, "my players", your watches, your finds, your own people and
+/// roots, and the stories that cast you by name.
+pub(crate) fn job_changed(w: &mut World) {
+    let now = super::folk::Team::seat(w);
+    let today = w.today;
+    let Some(c) = w.career.as_mut() else { return };
+    let desk = &mut c.desk;
+    let new = super::desk::DeskOf::of(now);
+    if desk.of == new {
+        return;
+    }
+    if let super::desk::DeskOf::Job(t) = desk.of {
+        let since = desk.of_since;
+        desk.file_under(t, |d| since.is_none_or(|s| d >= s));
+    }
+    desk.of = new;
+    desk.of_since = Some(today);
+    // The new desk files from today: none of the old job's days are written
+    // again for the new one.
+    if let Some(t) = desk.through {
+        desk.through = Some(t.max(today.add(-1)));
+    }
+    let seeded = w.ground.seeded.map(|(_, p)| p as usize);
+    if seeded.is_some() && seeded != super::ground::ai::seat_college(w) {
+        super::ground::close(w);
+    }
+    super::storylines::seat_changed(w);
 }
 
 /// Your career (section 8): who you are, your coach in the world, where you
@@ -1799,6 +1841,7 @@ impl World {
         // A save that had the no-fire override on: sandbox mode with that switch.
         super::sandbox::after_load(self);
         super::storylines::after_load(self);
+        self.job_after_load();
         // A world file from before the poll and award voters gets them now.
         super::voters::ensure(self);
         // Long snappers made before the final build at a lineman's weight
@@ -1846,6 +1889,50 @@ impl World {
         // a deal.
         super::front_office::college::after_load(self);
         self.batch6_dates_after_load();
+    }
+
+    /// A save from before the job hook (sanity check Y1): whose desk it is,
+    /// and, for a save already past a job change, what the job you left
+    /// kept: its mail (from before you left, or before the job you have
+    /// now) filed under its team, the leads and news your staff had there,
+    /// its Ground when you are out of work, and the stories whose only tie
+    /// was that team.
+    pub(crate) fn job_after_load(&mut self) {
+        use super::desk::DeskOf;
+        let now = super::folk::Team::seat(self);
+        let last = self
+            .career
+            .as_ref()
+            .and_then(|c| self.coaches.get(c.coach)?.history.last())
+            .map(|s| super::folk::Team::from_employer(s.employer));
+        let mut moved = None;
+        if let Some(c) = self.career.as_mut()
+            && c.desk.of == DeskOf::Unknown
+        {
+            let since = if now.is_some() { c.market.job_since } else { c.market.out_since };
+            // A promotion at the same team kept its desk.
+            if let (Some(t), Some(s)) = (last, since)
+                && Some(t) != now
+            {
+                c.desk.file_under(t, |d| d < s);
+                moved = Some(s);
+            }
+            c.desk.of = DeskOf::of(now);
+            c.desk.of_since = since.or(Some(c.started));
+        }
+        // At the new job already: day one was read for it, but the old
+        // job's leads and news were kept.
+        if let Some(s) = moved
+            && now.is_some()
+        {
+            self.ground.leads.retain(|l| l.since >= s);
+            self.ground.news.retain(|n| n.date >= s);
+        }
+        let seeded = self.ground.seeded.map(|(_, p)| p as usize);
+        if seeded.is_some() && seeded != super::ground::ai::seat_college(self) {
+            super::ground::close(self);
+        }
+        super::storylines::seat_changed(self);
     }
 
     /// Dates and rules fixed in minor bugs batch 6 reach a saved year: the

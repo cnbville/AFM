@@ -251,8 +251,10 @@ fn your_roots_are_ground_on_day_one_and_your_own_ties_go_with_you() {
     let today = w.today;
     standing::contact(&mut w, prog, None, who, Contact::Visit, 1.0, today);
     assert!(w.ground.get(who, ph).is_some());
+    // The job change's hook lets the old program's go (sanity check Y1).
     let other = (0..w.programs.len()).find(|&p| p != prog).unwrap();
     w.seat.as_mut().unwrap().program = Some(other);
+    crate::world::seat::job_changed(&mut w);
     let today = w.today;
     standing::day(&mut w, today);
     assert!(w.ground.get(who, ph).is_none(), "the program's ties stay with it");

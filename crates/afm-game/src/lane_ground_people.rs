@@ -516,13 +516,24 @@ fn extras(w: &World, prog: usize, who: Who, c: &card::Card, v: &mut Value) {
 fn people_list(w: &World) -> Reply {
     let prog = prog(w)?;
     let holders = standing::holders(w, prog);
-    let mut seen: Vec<(Date, Who)> = Vec::new();
+    // Your ground is the people who know your staff (Known or better) and
+    // the people your staff dealt with in the last 90 days (sanity check
+    // Y1). A row from word alone, or one faded to Stranger, stays in the
+    // store as a real memory but isn't counted until he is Known again.
+    let today = w.today;
+    let mut seen: Vec<(Date, Who, bool)> = Vec::new();
     for m in w.ground.memories.iter().filter(|m| holders.contains(&m.holder)) {
+        let lately = m.recent.last().is_some_and(|r| *r <= today && r.days_to(today) <= 90);
         match seen.iter_mut().find(|x| x.1 == m.who) {
-            Some(x) => x.0 = x.0.max(m.last),
-            None => seen.push((m.last, m.who)),
+            Some(x) => (x.0, x.2) = (x.0.max(m.last), x.2 || lately),
+            None => seen.push((m.last, m.who, lately)),
         }
     }
+    let mut seen: Vec<(Date, Who)> = seen
+        .into_iter()
+        .filter(|&(_, x, lately)| lately || Level::of(standing::staff(w, prog, x).0) >= Level::Known)
+        .map(|(d, x, _)| (d, x))
+        .collect();
     seen.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     let total = seen.len();
     let rows: Vec<Value> = seen

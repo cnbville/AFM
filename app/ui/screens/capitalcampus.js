@@ -14,7 +14,6 @@
 "use strict";
 
 I.cccampus = '<rect x="3.5" y="9" width="7" height="11" rx="1"/><rect x="13.5" y="4" width="7" height="16" rx="1"/><path d="M6 12.500h2M6 16h2M16.500 8h2M16.500 12h2M16.500 16h2"/>';
-navAdd({ go: "capitalcampus", label: "Campus", icon: "cccampus", sec: "capital", seats: ["college"] });
 CRUMBS.capitalcampus = "Campus";
 
 const CC = { said: "", compare: true };

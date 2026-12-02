@@ -20,8 +20,6 @@
 I.flame = '<path d="M12 21.5c-4.2 0-7-2.8-7-6.6 0-3.4 2.3-5.4 3.8-7.9.5 1.9 1.5 3 2.8 3.5C12 7.6 13.5 5 15.8 3c.3 3.2 3.2 5.5 3.2 10.2 0 5.1-2.9 8.3-7 8.3z"/><path d="M12 21.5c-1.9 0-3.2-1.3-3.2-3.1 0-1.9 1.6-3 2.4-4.6.9 1.2 2.1 1.6 2.9 3 .4.7.6 1.2.6 1.8 0 1.7-1.2 2.9-2.7 2.9z"/>';
 I.book = '<path d="M4 5.5C6.5 4.3 9.3 4.2 12 6c2.7-1.8 5.5-1.7 8-.5V19c-2.5-1.2-5.3-1.1-8 .7-2.7-1.8-5.5-1.9-8-.7z"/><path d="M12 6v13.7"/>';
 
-navAdd({ go: "storylines", label: "This week", icon: "flame", sec: "top", after: "inbox", badge: () => (S.status && S.status.stories_need) || 0 });
-navAdd({ go: "chapters", label: "Season chapters", icon: "book", sec: "world", after: "story" });
 Object.assign(CRUMBS, { storylines: "This week", storyline: "Story", chapters: "Season chapters", jobpick: "Pick your next job" });
 
 // ---------- small pieces ----------
@@ -212,7 +210,7 @@ async function slPrevious() {
       <b class="sl-prev-title">${rich(x.title)}</b>
       <p class="sl-prev-lead">${rich(x.body)}</p>
       ${rows ? `<div class="sl-pvs"><div class="sl-pv head st-label"><span>Open story · where it stood</span><span>Heat</span><span>What's next</span></div>${rows}</div>` : ""}
-      <div class="sl-line2 foot"><span class="sub">${esc(x.foot)}</span><span class="sl-btns"><button class="st-btn glass" data-sl="week">This week</button><button class="st-btn primary" data-sl="close">Pick up where you left off</button></span></div>`, "prev");
+      <div class="sl-line2 foot"><span class="sub">${esc(x.foot)}</span><span class="sl-btns">${x.market ? `<button class="st-btn glass" data-sl="market">Job market</button>` : `<button class="st-btn glass" data-sl="week">This week</button>`}<button class="st-btn primary" data-sl="close">Pick up where you left off</button></span></div>`, "prev");
   o.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-sl]");
     const g = ev.target.closest("[data-go]");
@@ -220,6 +218,7 @@ async function slPrevious() {
     if (!b) return;
     close();
     if (b.dataset.sl === "week") go("storylines");
+    if (b.dataset.sl === "market") go("market");
   });
 }
 

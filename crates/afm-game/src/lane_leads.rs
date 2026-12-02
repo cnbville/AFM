@@ -17,7 +17,7 @@
 use afm_engine::calendar::Date;
 use afm_engine::calendar::iso;
 use afm_engine::world::ground::finds::{self, Find};
-use afm_engine::world::ground::leads::{self, Blank, Lead};
+use afm_engine::world::ground::leads::{self, Blank, Closed, End, Lead};
 use afm_engine::world::ground::news::{self, News};
 use afm_engine::world::ground::people::{self, Who};
 use afm_engine::world::ground::standing::{self, Level};
@@ -128,9 +128,53 @@ fn row(w: &World, l: &Lead) -> Option<Value> {
     }))
 }
 
+/// Why a lead closed, in words (sanity check Y1): "Committed to Auburn."
+fn closed_json(w: &World, c: &Closed) -> Value {
+    let school = c.to.map(|t| w.program_name(t as usize).to_string()).unwrap_or_default();
+    let mine = c.to.is_some_and(|t| your_program(w) == Some(t as usize));
+    let line = match c.why {
+        End::Committed if mine => "He committed to you.".to_string(),
+        End::Committed => format!("Committed to {school}."),
+        End::Signed if mine => "He signed with you.".to_string(),
+        End::Signed => format!("Signed with {school}."),
+        End::Left if c.to.is_some() => format!("Out of high school: he's at {school} now."),
+        End::Left => "Out of high school.".to_string(),
+        End::Rated => "The services gave him a fourth star: he's on every board now.".to_string(),
+        End::Offered => "You offered him: he's on your recruiting board now.".to_string(),
+        End::Cold => "Gone cold: nobody worked him for two months. News about him brings him back.".to_string(),
+    };
+    json!({
+        "why": c.why.key(),
+        "line": line,
+        "date": date_text(c.on),
+        "iso": iso(c.on),
+        "by": man(w, c.by),
+        "said": (!c.said.is_empty()).then(|| c.said.clone()),
+    })
+}
+
+/// Your open leads, and the ones that closed in the last 30 days (each
+/// with why), newest first.
 fn list(w: &World) -> Value {
     let rows: Vec<Value> = leads::open(w).into_iter().filter_map(|l| row(w, l)).collect();
-    json!({ "leads": rows, "finder": finds::finder_words(w), "today": iso(w.today) })
+    let d = w.today;
+    let mut shut: Vec<(&Lead, &Closed)> = w
+        .ground
+        .leads
+        .iter()
+        .filter(|l| !l.dropped)
+        .filter_map(|l| l.closed.as_ref().filter(|c| c.at <= d && c.at.days_to(d) <= 30).map(|c| (l, c)))
+        .collect();
+    shut.sort_by(|a, b| b.1.at.cmp(&a.1.at).then(a.0.kid.cmp(&b.0.kid)));
+    let closed: Vec<Value> = shut
+        .iter()
+        .take(12)
+        .filter_map(|(l, c)| {
+            let p = &w.people[sc::place(w, l.kid)?];
+            Some(json!({ "id": l.kid, "name": p.name, "pos": p.player.position.name(), "closed": closed_json(w, c) }))
+        })
+        .collect();
+    json!({ "leads": rows, "closed": closed, "closed_n": shut.len(), "finder": finds::finder_words(w), "today": iso(w.today) })
 }
 
 fn news_json(w: &World, n: &News) -> Value {
@@ -380,6 +424,7 @@ fn card(w: &World, id: u32) -> Result<Value, String> {
             "word": l.word,
             "man": man(w, l.man),
             "dropped": l.dropped,
+            "closed": l.closed.as_ref().map(|c| closed_json(w, c)),
         })),
         "growth": {
             "measured": measured.then(|| json!({

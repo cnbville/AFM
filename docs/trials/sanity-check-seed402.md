@@ -145,7 +145,7 @@ Two of group 3's findings touch rules Cain set himself. He was told so before he
 Claude's picks, Cain's to change:
 
 - **N1.** One sidebar table in one file (sections, order, seats), no `navAdd`, a test that fails on a screen missing from the table. The sidebar opens short: the daily screens on top, the section you are in open, every other section closed, and a search that jumps to any screen. Which screens count as daily is set when the lane is briefed.
-- **N2.** One player tab table with groups: about five on the top row, each with its own sub-tabs.
+- **N2.** One player tab table with groups: about five on the top row, each with its own sub-tabs. Built 2026-12-01 (thread "Group the player page tabs"): `PLAYER_TAB_GROUPS` in `screens/core.js` holds every tab; the 11 tabs the lanes slid in after a named one now only draw (`playerTab(name, {show, draw})`) and a test fails on a tab missing from the table. The groups (Claude's pick, Cain's to change): Profile (Overview, Shape, Attributes, Body and testing, Tendencies), Reports (Reports, Scouting, At our place), Development (your own players, with its own four parts), Stats (Stats, Data, Trends, Passing), Career (Career, Contract, School, Recruiting, Story), Personal (People, History with you, Notes): six on the top row for your own player, five for anyone else's. A group's tabs are pills under the row, as the Development tab's own were, and a group opens on the tab you last had open in it.
 - **N3.** The host owns the one tab row; a wrapped page hands its tabs up as a second level.
 - **N4.** Fixed with N3 (the crumb after a redirect, the meeting's doubled title).
 - **N5.** "Out of work" is a seat of its own in the sidebar table with a short list (Home, the inbox, the jobs open to you, Your career, the calendar, save and load). The exact list is set when the lane is briefed.
@@ -194,6 +194,7 @@ Claude's pick, Cain's to change:
 Claude's picks, Cain's to change:
 
 - **V1.** One ranking helper with a fixed tie-break, used by every ranking in the Data section; a search for every other place that ranks or lists out of a hash map; a test that draws every screen twice from one save and compares.
+  Built 2026-12-01 (thread "Fix Data rank ties after reload"; how it works in `docs/reference/how-it-works/records-and-data.md`, "Ranks and ties"). Rows that tie share a rank (1, 2, 2, 4) and list by id: Claude's pick, Cain's to change. The search found the same cause on the recruiting, portal, Concepts and Money pages, the game page and the NFL scouting coverage list, all fixed; and a second save and load bug beside it (the Data pages' kept seasons were not dropped when another world opened), fixed.
 - **Y3, the Load list.** An out-of-work save's row shows the day in the game's date form (O1), "Out of work" for the team and the last season coached. The rest of Y3 is fine.
 
 ### 7. The first hour: agreed as a problem (2026-12-01)

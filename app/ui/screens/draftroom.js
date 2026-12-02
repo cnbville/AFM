@@ -32,11 +32,8 @@ const drPct = (v) => (v == null ? "–" : Math.round(v) + "%");
 const drShort = (t) => esc(String((t && t.name) || "").split(" ").slice(-1)[0]);
 const drNum = (v) => Math.round(v).toLocaleString("en-US");
 
-navAdd({ go: "draftoutlook", label: "Draft outlook", icon: "board", sec: "scout", seats: ["college", "hs"] });
 CRUMBS.draftoutlook = "Draft outlook";
 CRUMBS.warroom = "Draft room";
-// The war room is the draft room now (its seats stay live: set only the label).
-for (const n of NAV) if (n.go === "warroom") n.label = "Draft room";
 GOTO.draftoutlook = () => [["Squad", "roster"], ["Needs map", "needs"], ["My players", "myplayers"]];
 
 // ---------- the draft room ----------

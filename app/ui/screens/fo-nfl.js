@@ -5,15 +5,6 @@
 // league's or your staff's read; a player's hidden wants never show.
 "use strict";
 
-foNavHide("contracts", "nfl");
-foNavAdd("nfl", [
-  ["fo_office", "Front office", "office"],
-  ["fo_cap", "Cap sheet", "cap"],
-  ["fo_expiring", "Deals and tags", "tag"],
-  ["fo_market", "Free agency", "fa"],
-  ["fo_trades", "Trades", "trade"],
-  ["fo_moves", "Roster moves", "cut"],
-]);
 Object.assign(CRUMBS, {
   fo_office: "Front office", fo_cap: "Cap sheet", fo_expiring: "Deals and tags", fo_talk: "Negotiation",
   fo_market: "Free agency", fo_trades: "Trades", fo_moves: "Roster moves",

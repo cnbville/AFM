@@ -8,6 +8,7 @@ use afm_engine::world::marks::{self, CAREER, GAME, Mark, RATES, SEASON, Tier};
 use afm_engine::world::records::{Book, RECORD_STATS, RecordEntry, Scope, Stat};
 use serde_json::{Value, json};
 
+use super::rank;
 use super::{division_arg, fmt_num, state_arg, team_json, tier_arg, tier_key};
 use crate::views::{self, TeamRef};
 
@@ -93,7 +94,8 @@ fn year_span(from: i32, year: i32) -> String {
     if from != year && from != 0 { format!("{from}-{year}") } else { year.to_string() }
 }
 
-/// A level list's entry.
+/// A level list's entry at its rank (from 1; `rank::ranks`, so marks that
+/// tie share it).
 fn entry_json(w: &World, tier: Tier, rank: usize, e: &RecordEntry, b: Book) -> Value {
     // Entries from before lane L20 carry the school in the name and no team.
     let team = if e.program == usize::MAX { Value::Null } else { team_json(w, tier, e.program) };
@@ -103,7 +105,7 @@ fn entry_json(w: &World, tier: Tier, rank: usize, e: &RecordEntry, b: Book) -> V
     };
     let per_game = (e.games > 0 && matches!(b, Book::Season(_) | Book::Career(_))).then(|| e.value / e.games as f64);
     json!({
-        "rank": rank + 1,
+        "rank": rank,
         "value": value,
         "raw": e.value,
         "id": e.id,
@@ -189,8 +191,9 @@ pub fn stat_history(w: &World, args: &Value) -> Value {
     let conference = matches!(scope, Scope::Conference(..));
     let mut lists = Vec::new();
     let list_json = |b: Book, top: usize, name: String, extra: Value| {
+        let list: Vec<&RecordEntry> = get(b).into_iter().flatten().take(top).collect();
         let rows: Vec<Value> =
-            get(b).into_iter().flatten().take(top).enumerate().map(|(i, e)| entry_json(w, tier, i, e, b)).collect();
+            list.iter().zip(rank::ranks(&list, |e| e.value)).map(|(e, r)| entry_json(w, tier, r, e, b)).collect();
         let mut v = json!({ "key": format!("{}:{}", kind_of(b), match b { Book::Season(j) | Book::Career(j) | Book::Game(j) | Book::RateSeason(j) | Book::RateCareer(j) | Book::Streak(j) => j, Book::WinStreak => 0 }), "kind": kind_of(b), "name": name, "rows": rows });
         if let (Value::Object(m), Value::Object(x)) = (&mut v, extra) {
             m.extend(x);
@@ -371,7 +374,7 @@ fn leaders(w: &World, tier: Tier, scope: &Scope, j: usize) -> Value {
                         })
                         .filter(|r| r.get(stat) > 0.0)
                         .collect();
-                    best.sort_by(|a, b| b.get(stat).total_cmp(&a.get(stat)).then(a.id.cmp(&b.id)));
+                    rank::order(&mut best, true, |r| r.get(stat), |r| r.id);
                     let entry = |r: &afm_engine::world::records::SeasonRecord| {
                         let norm =
                             w.stats.norms.get(&(year, r.division, r.pos)).map_or(0.0, |n| n[stat as usize] as f64);
@@ -389,10 +392,11 @@ fn leaders(w: &World, tier: Tier, scope: &Scope, j: usize) -> Value {
                         }
                     };
                     let first = best.first()?;
+                    let second = best.get(1).map(|r| (second_rank(first.get(stat), r.get(stat)), r));
                     Some(json!({
                         "year": year,
-                        "first": entry_json(w, tier, 0, &entry(first), b),
-                        "second": best.get(1).map(|r| entry_json(w, tier, 1, &entry(r), b)),
+                        "first": entry_json(w, tier, 1, &entry(first), b),
+                        "second": second.map(|(k, r)| entry_json(w, tier, k, &entry(r), b)),
                     }))
                 })
                 .collect()
@@ -405,8 +409,8 @@ fn leaders(w: &World, tier: Tier, scope: &Scope, j: usize) -> Value {
                 .map(|l| {
                     json!({
                         "year": l.year,
-                        "first": entry_json(w, tier, 0, &l.first, b),
-                        "second": l.second.as_ref().map(|e| entry_json(w, tier, 1, e, b)),
+                        "first": entry_json(w, tier, 1, &l.first, b),
+                        "second": l.second.as_ref().map(|e| entry_json(w, tier, second_rank(l.first.value, e.value), e, b)),
                     })
                 })
                 .collect()
@@ -505,6 +509,12 @@ fn tier_of(t: TeamRef) -> Option<(Tier, usize)> {
     }
 }
 
+/// A year's runner-up shares the leader's rank when their numbers tie.
+fn second_rank(first: f64, second: f64) -> usize {
+    rank::ranks(&[first, second], |&v| v)[1]
+}
+
+/// A team list's mark at its rank (from 1; `rank::ranks`).
 fn mark_json(w: &World, tier: Tier, rank: usize, m: &Mark) -> Value {
     let kind = m.kind();
     let game = (kind == GAME).then(|| {
@@ -518,7 +528,7 @@ fn mark_json(w: &World, tier: Tier, rank: usize, m: &Mark) -> Value {
         })
     });
     json!({
-        "rank": rank + 1,
+        "rank": rank,
         "value": fmt_num(m.value as f64),
         "id": m.id,
         "name": marks::name_of(w, m.id).unwrap_or_else(|| "a former player".into()),
@@ -539,8 +549,9 @@ fn team_book_json(w: &World, t: TeamRef, focus: Option<usize>) -> Value {
             if focus.is_some_and(|f| f != j) {
                 continue;
             }
+            let list = marks::team_list(book, kind, j);
             let rows: Vec<Value> =
-                marks::team_list(book, kind, j).iter().enumerate().map(|(i, m)| mark_json(w, tier, i, m)).collect();
+                list.iter().zip(rank::ranks(list, |m| m.value as f64)).map(|(m, r)| mark_json(w, tier, r, m)).collect();
             lists.push(json!({
                 "kind": KINDS[kind as usize],
                 "stat": j,
@@ -567,7 +578,7 @@ fn own_top(w: &World, t: TeamRef) -> Value {
     let rows: Vec<Value> = stats_for(tier)
         .into_iter()
         .filter_map(|j| {
-            let first = |k: u8| marks::team_list(book, k, j).first().map(|m| mark_json(w, tier, 0, m));
+            let first = |k: u8| marks::team_list(book, k, j).first().map(|m| mark_json(w, tier, 1, m));
             let (c, s, g) = (first(CAREER), first(SEASON), first(GAME));
             (c.is_some() || s.is_some() || g.is_some()).then(|| {
                 json!({ "stat": j, "name": title_case(RECORD_STATS[j].name()), "h8": RECORD_STATS[j].key(), "career": c, "season": s, "game": g })

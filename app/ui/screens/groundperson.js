@@ -18,7 +18,6 @@
 "use strict";
 
 I.gdpeople = '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.6.2 4.5 2.4 4.5 5.3"/>';
-navAdd({ go: "groundperson", label: "People", icon: "gdpeople", sec: "ground", after: "groundweek", seats: ["college"] });
 CRUMBS.groundperson = "People";
 
 const GP = { face: null };
@@ -94,12 +93,13 @@ screens.groundperson = async (args) => {
   return `<div class="sl gd"><div class="gd-room gp-room" style="--c1:${esc(c1)};--c2:${esc(c2)}">${top}<div class="gp-body"><div class="gp-col l">${left}</div><div class="gp-col m">${mid}</div>${right}</div></div></div>`;
 };
 
-// Where the People page starts: everyone your staff has dealt with.
+// Where the People page starts: your ground, the people who know your staff
+// (Known or better) and anyone your staff dealt with in the last 90 days.
 async function gpList() {
   const x = await api("ground_people", {});
   title("People", `${x.total} on your ground`);
   const rows = x.people.map((p) => gpLink(p.key, `<span class="gp-tie lg">${gdIni(p.name, 36)}<div><b>${esc(p.name)}</b><small>${esc(gpCap(p.role))} · last in touch ${esc(p.last.toLowerCase())}</small></div>${gdLv(p.lv, p.lv.n ? "you" : "")}</span>`, "gp-tielink")).join("");
-  return `<div class="sl gd"><div class="gd-room gp-room" style="--c1:#1d7a55;--c2:#0a2d20"><div class="gd-top"><div><h1>People</h1><small>${esc(x.today)} · ${x.total} on your ground, the last in touch first</small></div></div>
+  return `<div class="sl gd"><div class="gd-room gp-room" style="--c1:#1d7a55;--c2:#0a2d20"><div class="gd-top"><div><h1>People</h1><small>${esc(x.today)} · ${x.total} on your ground: everyone who knows your staff, and anyone you dealt with in the last 90 days, the last in touch first</small></div></div>
     <section class="gd-glass gp-list">${rows || '<div class="gd-empty">Nobody yet. Visit a school or call a coach and he shows here, with what he keeps of you.</div>'}</section></div></div>`;
 }
 

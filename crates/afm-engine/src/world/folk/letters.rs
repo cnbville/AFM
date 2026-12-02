@@ -235,6 +235,7 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
         why: Vec::new(),
         count: 0,
         leads: 0,
+        job: None,
     });
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));
 }

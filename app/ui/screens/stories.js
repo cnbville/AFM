@@ -26,10 +26,6 @@ I.flag = '<path d="M5 21V4M5 4.5h11.5l-2.2 4 2.2 4H5"/>';
 I.story = '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M8.5 7h7M8.5 10.5h7M8.5 14h4"/>';
 I.office = '<path d="M3 20.5h18M4.5 20.5V4h15v16.5M4.5 12h15M7.5 12V8.5h2.5V12M13.5 12V7.5h2V12M8 20.5v-4.5h3v4.5M14 20.5V17h3v3.5"/>';
 
-navAdd({ go: "media", label: "Media", icon: "mic", sec: "world", after: "news" });
-navAdd({ go: "traditions", label: "Traditions", icon: "flag", sec: "team", after: "people", seats: ["college", "nfl", "hs"] });
-navAdd({ go: "story", label: "Career story", icon: "story", sec: "world", after: "you" });
-navAdd({ go: "office", label: "Office", icon: "office", sec: "world", after: "story" });
 Object.assign(CRUMBS, { office: "Office", story: "Career story", media: "Media", traditions: "Traditions" });
 
 // ---------- small pieces ----------
@@ -452,9 +448,7 @@ function soParades(b) {
 }
 
 // ---------- the player page's Story tab ----------
-PLAYER_TABS.push({
-  name: "Story",
-  after: "People",
+playerTab("Story", {
   draw: async (p) => {
     const x = await api("stories_player", { id: p.id });
     const give = x.can_name ? `<button class="st-btn small primary" data-act="sonick" data-id="${x.id}" data-name="${esc(x.name)}">Give him a nickname</button>` : "";
