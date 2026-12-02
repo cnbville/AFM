@@ -540,6 +540,92 @@ mod screen_names {
     }
 }
 
+/// The player page's tabs live in one table, `PLAYER_TAB_GROUPS` in
+/// `screens/core.js`: the groups on the top row, each with its own tabs.
+/// Before it each lane slid its tab in after another one while its script
+/// loaded, so the row grew to 18 and its order rested on the load order
+/// (sanity check seed 402, N2). A tab drawn but not in the table never
+/// shows, a tab in it that nothing draws is a hole, and a tab drawn twice
+/// loses the first drawing.
+#[cfg(test)]
+mod player_tabs {
+    /// The strings in double quotes on a line, in order.
+    fn quoted(line: &str) -> Vec<String> {
+        line.split('"').skip(1).step_by(2).map(str::to_string).collect()
+    }
+
+    #[test]
+    fn every_player_tab_is_in_the_one_table() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let index = std::fs::read_to_string(ui.join("index.html")).unwrap();
+        let core = std::fs::read_to_string(ui.join("screens/core.js")).unwrap();
+        // The lines inside a top-level `[` or `{` up to its own closing line.
+        let block = |open: &str| {
+            let at = core.find(open).unwrap_or_else(|| panic!("`{open}` in screens/core.js"));
+            let close = if open.ends_with('[') { "\n];" } else { "\n};" };
+            let end = core[at..].find(close).unwrap_or_else(|| panic!("the end of `{open}`"));
+            core[at..at + end].lines().skip(1).map(str::to_string).collect::<Vec<_>>()
+        };
+
+        // The table: one ["Group", ["Tab", ...]] row a line.
+        let mut groups: Vec<(String, Vec<String>)> = Vec::new();
+        for line in block("const PLAYER_TAB_GROUPS = [") {
+            let mut q = quoted(&line);
+            if !q.is_empty() {
+                let group = q.remove(0);
+                groups.push((group, q));
+            }
+        }
+        assert!(groups.len() >= 4, "the table's rows: {groups:?}");
+        let listed: Vec<&String> = groups.iter().flat_map(|(_, tabs)| tabs).collect();
+        let mut twice: Vec<&String> =
+            listed.iter().filter(|t| listed.iter().filter(|u| u == t).count() > 1).copied().collect();
+        twice.dedup();
+        assert!(twice.is_empty(), "tabs in two places in the table: {twice:?}");
+        // A group's name opens that group: it must not name a tab elsewhere.
+        for (group, tabs) in &groups {
+            let elsewhere = groups.iter().any(|(g, t)| g != group && t.contains(group));
+            assert!(!elsewhere, "the group {group} is named like a tab in another group");
+            assert!(!tabs.is_empty(), "the group {group} has no tabs");
+        }
+
+        // Who draws each tab: the base tabs (`const PT = {` keys, two
+        // spaces in), then every lane's playerTab("Name", ...).
+        let mut drawn: Vec<(String, String)> = Vec::new();
+        for line in block("const PT = {") {
+            let Some(rest) = line.strip_prefix("  ") else { continue };
+            let name = match rest.chars().next() {
+                Some('"') => rest[1..].split('"').next().map(str::to_string),
+                Some(c) if c.is_ascii_uppercase() => {
+                    rest.split(':').next().filter(|n| !n.contains(' ') && !n.contains('(')).map(str::to_string)
+                }
+                _ => None,
+            };
+            if let Some(name) = name {
+                drawn.push((name, "screens/core.js (PT)".to_string()));
+            }
+        }
+        for src in index.split("<script src=\"").skip(1).filter_map(|s| s.split('"').next()) {
+            let Ok(text) = std::fs::read_to_string(ui.join(src)) else { continue };
+            assert!(
+                !text.contains("PLAYER_TABS"),
+                "{src} uses PLAYER_TABS, gone since sanity check N2: put the tab's name in PLAYER_TAB_GROUPS and draw it with playerTab(name, {{ show, draw }})"
+            );
+            for part in text.split("playerTab(\"").skip(1) {
+                drawn.push((part.split('"').next().unwrap_or_default().to_string(), src.to_string()));
+            }
+        }
+
+        let unlisted: Vec<&(String, String)> = drawn.iter().filter(|(n, _)| !listed.contains(&n)).collect();
+        assert!(unlisted.is_empty(), "tabs drawn but not in PLAYER_TAB_GROUPS, so they never show: {unlisted:?}");
+        let undrawn: Vec<&&String> = listed.iter().filter(|t| !drawn.iter().any(|(n, _)| n == **t)).collect();
+        assert!(undrawn.is_empty(), "tabs in PLAYER_TAB_GROUPS that nothing draws: {undrawn:?}");
+        let doubled: Vec<&(String, String)> =
+            drawn.iter().filter(|(n, _)| drawn.iter().filter(|(m, _)| m == n).count() > 1).collect();
+        assert!(doubled.is_empty(), "tabs drawn twice, the later drawing wins: {doubled:?}");
+    }
+}
+
 /// The sidebar is one table (`app/ui/nav.js`; sanity check seed 402, lane
 /// N1). Each lane used to add its own lines while its script loaded (63
 /// `navAdd` calls in 37 files), so nothing owned the order and a new screen

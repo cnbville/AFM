@@ -99,7 +99,7 @@ fn player_lines(w: &World, g: &games::GameRow, side: u8) -> Value {
     };
     let lines: Vec<&games::Line> = g.lines.iter().filter(|l| l.side == side).collect();
     let pick = |stat: Stat, cols: &[Stat], top: usize| -> Vec<Value> {
-        let mut v: Vec<(f64, Value)> = lines
+        let mut v: Vec<(f64, u32, Value)> = lines
             .iter()
             .filter(|l| l.get(stat) > 0.0)
             .map(|l| {
@@ -113,11 +113,15 @@ fn player_lines(w: &World, g: &games::GameRow, side: u8) -> Value {
                         super::fmt_num(if yards(c) { v.round() } else { v })
                     })
                     .collect();
-                (l.get(stat), json!({ "who": name(l.id), "pos": l.pos.map(|p| format!("{p:?}")), "cells": cells }))
+                (
+                    l.get(stat),
+                    l.id,
+                    json!({ "who": name(l.id), "pos": l.pos.map(|p| format!("{p:?}")), "cells": cells }),
+                )
             })
             .collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0));
-        v.into_iter().take(top).map(|x| x.1).collect()
+        super::rank::order(&mut v, true, |x| x.0, |x| x.1);
+        v.into_iter().take(top).map(|x| x.2).collect()
     };
     json!({
         "passing": pick(Stat::Att, &[Stat::Cmp, Stat::Att, Stat::PassYds, Stat::PassTd, Stat::Int, Stat::Sacked], 3),

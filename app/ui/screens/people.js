@@ -419,9 +419,7 @@ GOTO.people_staff = () => [["People", "people"], ["Network", "people", { tab: "N
 }
 
 // ---------- the player page's People tab ----------
-PLAYER_TABS.push({
-  name: "People",
-  after: "Career",
+playerTab("People", {
   draw: async (p) => {
     const x = await api("people_player", { id: p.id });
     const reasons = x.reasons.length ? `<div class="items">${x.reasons.map((r) => `<div class="item"><span class="when">${esc(r.date)}</span><span><span class="delta ${r.up ? "up" : "down"}">${r.up ? "▲" : "▼"}</span> ${esc(ppCap(r.why))}</span></div>`).join("")}</div>` : '<div class="empty">Nothing dated: his mood is his role, the team and his life.</div>';
