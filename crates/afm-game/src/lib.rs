@@ -734,6 +734,70 @@ mod nav_table {
         assert!(bad.is_empty(), "the sidebar's table (app/ui/nav.js) and the screens disagree:\n{}", bad.join("\n"));
         assert!(rows.len() > 100, "nav.js lists every screen: {} rows", rows.len());
     }
+
+    /// Out of work is a seat of its own (sanity check seed 402, lane N5):
+    /// a coach with no team sees only the rows marked `out: true`, never a
+    /// page about a team he doesn't have, and no seat test lets a missing
+    /// seat pass as every seat (the cause of 28 dead lines after a firing).
+    #[test]
+    fn out_of_work_is_a_seat_of_its_own() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let nav = std::fs::read_to_string(ui.join("nav.js")).unwrap();
+        let mut bad = Vec::new();
+        let mut out = Vec::new();
+        let mut daily = 0;
+        for line in block(&nav, "NAV_SCREENS").iter().map(|l| l.trim()) {
+            if !line.starts_with("{ go: \"") || !line.contains(", out: true") {
+                continue;
+            }
+            let key = field(line, "go").unwrap().to_string();
+            let sec = field(line, "sec");
+            // A tab takes its seats from its host (hosts.js); a page opened
+            // only from a link is in no list.
+            if sec.is_none() && !line.contains("find: true") {
+                bad.push(format!("{key}: only a line or a page the search finds can be out of work's"));
+            }
+            // Out of work has no team: nothing in the sections about one.
+            if let Some(s) = sec
+                && ["team", "office", "ground", "scout", "capital"].contains(&s)
+            {
+                bad.push(format!("{key}: out of work has no team, so nothing in \"{s}\""));
+            }
+            // Every condition is about a job; out of work's lines hold for
+            // every coach between jobs.
+            if field(line, "when").is_some() {
+                bad.push(format!("{key}: an out-of-work line asks nothing of a job"));
+            }
+            daily += usize::from(sec == Some("daily"));
+            out.push(key);
+        }
+        // The agreed short list: the job market (out of work, Home), the
+        // inbox, the calendar and your career; save and load are the
+        // sidebar's foot.
+        for key in ["home", "inbox", "calendar", "you"] {
+            if !out.iter().any(|k| k == key) {
+                bad.push(format!("{key}: out of work keeps it"));
+            }
+        }
+        if daily > 6 {
+            bad.push(format!("out of work's list on top is short: {daily} lines"));
+        }
+        // A test against a list of seats never lets a missing seat through
+        // as every seat (`!seat || ... .includes(seat)`).
+        let index = std::fs::read_to_string(ui.join("index.html")).unwrap();
+        for src in index.split("<script src=\"").skip(1).filter_map(|s| s.split('"').next()) {
+            let text = std::fs::read_to_string(ui.join(src)).unwrap_or_default();
+            for (n, line) in text.lines().enumerate() {
+                if line.contains("!seat ||") && line.contains(".includes(seat)") {
+                    bad.push(format!(
+                        "{src}:{}: `!seat ||` lets out of work pass every seat's list; out of work is the seat \"out\"",
+                        n + 1
+                    ));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "out of work's sidebar (app/ui/nav.js, `out: true`):\n{}", bad.join("\n"));
+    }
 }
 
 /// One row of tabs per page (`app/ui/screens/hosts.js`; sanity check seed
