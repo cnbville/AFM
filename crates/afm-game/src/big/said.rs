@@ -215,7 +215,7 @@ pub fn chain_sign_all(w: &World, _: &Value) -> Option<Said> {
 fn visit_words(a: &Value, set: Option<afm_engine::calendar::Date>) -> (String, String) {
     let kind = a.get("kind").and_then(Value::as_str).and_then(VisitKind::from_key);
     let k = kind.map_or("visit".to_string(), |k| k.name().to_lowercase());
-    (k, set.map_or(String::new(), |d| format!(" on {}", d.pretty())))
+    (k, set.map_or(String::new(), |d| format!(" on {}", afm_engine::calendar::date_words(d))))
 }
 
 pub fn visit_cancel(w: &World, a: &Value) -> Option<Said> {
