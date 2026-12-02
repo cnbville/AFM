@@ -123,6 +123,42 @@ pub fn level_group(level: Level, age: u32) -> Option<LevelGroup> {
     }
 }
 
+/// Who a group's level rating ranks him among (sanity check O3): his class
+/// at high school ("seniors"), every FBS player in college (FCS and small
+/// colleges are read on the FBS scale).
+pub fn among(group: LevelGroup) -> &'static str {
+    match group {
+        LevelGroup::HS(..=14) => "freshmen",
+        LevelGroup::HS(15) => "sophomores",
+        LevelGroup::HS(16) => "juniors",
+        LevelGroup::HS(_) => "seniors",
+        LevelGroup::College => "FBS players",
+    }
+}
+
+/// A level rating with where it stands (sanity check O3): "89 among
+/// seniors", "73 among FBS players". The number is his place on his
+/// group's 1-99 scale, not his overall, so it never goes out without its
+/// words: the screens and the hover take both from here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Standing {
+    pub rating: u8,
+    pub group: LevelGroup,
+}
+
+impl Standing {
+    /// The words that go with the number: "among seniors".
+    pub fn words(&self) -> String {
+        format!("among {}", among(self.group))
+    }
+}
+
+impl std::fmt::Display for Standing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} {}", self.rating, self.words())
+    }
+}
+
 /// Whether a season sets the scale for its group (only FBS seasons set the college scale).
 pub fn sets_level_scale(level: Level) -> bool {
     matches!(level, Level::HS | Level::FBS)

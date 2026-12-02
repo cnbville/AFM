@@ -137,6 +137,23 @@ fn the_desk_files_answers_and_clears_its_mail() {
     }
     assert!(p["key_mental"].as_array().unwrap().len() <= 5);
     assert!(p.get("potential_true").is_none() && p.get("ceiling").is_none(), "nothing hidden");
+    // His level rating says where it stands (sanity check O3): a number on
+    // his group's 1-99 scale with its words, and its hover says what it is
+    // and names the range the lists show for the same read.
+    let lv = p["level_rating"].clone();
+    assert!(lv.is_null() || lv.is_object(), "{lv}");
+    if lv.is_object() {
+        let n = lv["n"].as_u64().unwrap_or(0);
+        let words = lv["words"].as_str().unwrap_or("");
+        assert!((1..=99).contains(&n) && words.starts_with("among "), "{lv}");
+        let help = ok(&mut g, "help_level", json!({ "p": pid }));
+        assert_eq!(help["title"], format!("{n} {words}"), "{help}");
+        assert_eq!(help["rating"], n, "{help}");
+        let r = p["ovr"].as_array().unwrap_or_else(|| panic!("a read behind the standing: {p}"));
+        let shown = |v: &Value| if v.as_u64().unwrap_or(0) >= 100 { "99+".to_string() } else { v.to_string() };
+        let range = format!("Lists show the same read as his rating, a range: {}-{}.", shown(&r[0]), shown(&r[1]));
+        assert!(help["what"].as_str().is_some_and(|w| w.ends_with(&range)), "{help}");
+    }
     let home = ok(&mut g, "dashboard", json!({}));
     assert!(!home["slides"].as_array().unwrap().is_empty(), "{home}");
     // The Home hero's three slides come first (lane 16), the season's own after.
@@ -173,6 +190,9 @@ fn the_desk_files_answers_and_clears_its_mail() {
     }
     let both = ok(&mut g, "compare", json!({ "ids": [pid] }));
     assert_eq!(both["players"][0]["last_label"], peek["last_label"], "{both}");
+    // One form of the level rating on every page that shows it.
+    assert_eq!(peek["level_rating"], lv, "{peek}");
+    assert_eq!(both["players"][0]["level_rating"], lv, "{both}");
     for (cmd, args) in [
         ("find", json!({ "q": "Te" })),
         ("leaders", json!({})),

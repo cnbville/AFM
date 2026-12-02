@@ -144,16 +144,20 @@ function potStaffText(pot) {
 function potTag(pot) {
   return potMine(pot) ? ` <span class="pot-yours" title="${esc(potStaffText(pot))}">yours</span>` : "";
 }
-// "Senior level 89" -> { n: 89, words: "Senior level" } for the badge, and
-// the badge's hover: what each level means at his pool (minor bugs 55, 56).
-function lvlParts(s) {
-  const m = String(s || "").match(/^(.*?)\s*level (\d+)$/);
-  return m ? { n: m[2], words: `${m[1]} level`.trim() } : { n: "", words: String(s || "") };
-}
-function lvlTip(p) {
-  const head = "Your staff's read of him placed against everyone in his group this season";
-  if (!p.level_marks || !p.level_marks.length) return head + ".";
-  return `${head}. ${p.level_marks.map(([t, r]) => `${t}: ${Math.round(r)}`).join(" · ")}`;
+// His level rating where it stands (sanity check O3): "89 among seniors",
+// "73 among FBS players". It is his place on his group's 1-99 scale, not
+// his rating, so it never shows without its words: every screen draws the
+// game's `level_rating` ({ n, words }) here. `id` puts the hover on it (H3,
+// help_level: what it is, and that lists show the same read as a range);
+// leave it out on a kept season's, since the hover reads today's. `big`:
+// the read card's large number with its words under it; else `tag` and
+// `cls` wrap "89 among seniors" in one line.
+function standing(lv, id, o = {}) {
+  if (!lv) return "";
+  const h3 = id != null ? ` data-h3="${id}" tabindex="0"` : "";
+  if (o.big) return `<div class="lvl"${h3}><b>${Number(lv.n)}</b><small>${esc(lv.words)}</small></div>`;
+  const tag = o.tag || "span";
+  return `<${tag}${o.cls ? ` class="${o.cls}"` : ""}${h3}>${Number(lv.n)} ${esc(lv.words)}</${tag}>`;
 }
 // The hover card's address on a range: whose rating, which one, the range.
 function rrAttrs(ctx, lo, hi) {

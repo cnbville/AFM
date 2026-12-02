@@ -106,7 +106,7 @@ jobs:
       - run: cargo test --workspace --doc
   # Every screen script and data file must parse, and every colour name the
   # screens use must exist, on every pull request. On one that skips the
-  # engine and changes app/ui, the game's two tests that read app/ui run here,
+  # engine and changes app/ui, the game's tests that read app/ui run here,
   # with the engine and the game built unoptimised (the libraries they use
   # come from main's "test" cache).
   ui:
@@ -147,6 +147,7 @@ jobs:
           --config 'profile.test.package.afm-game.debug=0'
           -- --exact
           screen_names::no_two_screens_declare_the_same_name
+          level_standing::every_level_rating_on_screen_says_where_it_stands
           player_tabs::every_player_tab_is_in_the_one_table
           nav_table::every_screen_is_in_the_sidebar_table
           lane_data::glossary::tests::every_stat_the_game_shows_explains_itself

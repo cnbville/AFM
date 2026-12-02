@@ -40,7 +40,7 @@ hbAdd({
     ["One scale for every level", "A 60 is a 60 anywhere. A high school star and an NFL starter sit on the same line, so most high schoolers rate far below the pros."],
     ["Position ratings weigh what the spot needs", "His rating at a position mixes the ratings it uses: a quarterback's arm, accuracy and decisions, a corner's speed, coverage and ball skills. Height and weight don't count in it; they count in how well he fits the spot."],
     ["You see reads, never the number", "Every rating is a range from your staff, with yours beside it from your own looks. Your own players read narrow; other teams' players read wider. Hover a rating's name for what it does and how it grows, and its range for how it moved since last season."],
-    ["The level rating ranks him", "\"Senior level 89\" or \"FBS level 73\" places your staff's read on his group's scale, pooled over five seasons; hover it to see how many rated above. It is a label for comparing and changes nothing on the field."],
+    ["The level rating ranks him", "\"89 among seniors\" or \"73 among FBS players\" says where your staff's read puts him in his group, from 1 to 99, on a scale pooled over five seasons. It is not his rating: lists show the same read as a range. Hover it to see how many rated above. It is a label for comparing and changes nothing on the field."],
   ],
   lv: {
     hs: "Ratings grow fastest from 14 to 18. Level ratings compare him with every high schooler in his class, nationwide. You see your own players every day; other schools' only on film.",
@@ -305,7 +305,7 @@ hbScreen("depth", "ratings", [
 ]);
 hbScreen("player", "ratings", [
   ["Your staff's read", "A range until your staff knows him well; narrow means sure. Speed is exact once he is timed.", "Ratings"],
-  ["The level rating", "\"81 among 3A juniors\" ranks him against his class and level over the last five seasons."],
+  ["The level rating", "\"81 among juniors\" ranks your staff's read of him against every high school junior in the country (\"among FBS players\" in college), on a scale pooled over five seasons. Lists show the same read as a range."],
   ["Since last year", "The change since last season, with the reasons on the Development tab.", "Development"],
 ]);
 hbScreen("training", "training", [
