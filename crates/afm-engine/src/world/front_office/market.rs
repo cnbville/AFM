@@ -9,6 +9,7 @@
 //! you, you're from here). When you'd be the hire the job waits for your
 //! answer, as a real offer does, and goes to the next name if you say no.
 
+use crate::calendar::date_text;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
@@ -564,7 +565,7 @@ pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64) {
             r.name(),
             super::dollars(pay),
             if years == 1 { "" } else { "s" },
-            until.pretty()
+            date_text(until)
         ),
         true,
     );
@@ -675,8 +676,8 @@ pub fn apply(w: &mut World, e: Employer, r: Role) -> Result<String, String> {
     // A head job sits you down with the people who hire (lane 14, D11).
     let sit = crate::world::folk::dialogue::interview_set(w, e, r, open.decides);
     if let Some(d) = open.decides {
-        let talk = sit.map_or(String::new(), |t| format!(" They want to sit down with you on {}.", t.pretty()));
-        return Ok(format!("Your name is in at {name}. The search decides around {}.{talk}", d.pretty()));
+        let talk = sit.map_or(String::new(), |t| format!(" They want to sit down with you on {}.", date_text(t)));
+        return Ok(format!("Your name is in at {name}. The search decides around {}.{talk}", date_text(d)));
     }
     if sit.is_some() {
         return Ok(format!(

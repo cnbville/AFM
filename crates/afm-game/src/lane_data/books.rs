@@ -1,6 +1,7 @@
 //! Stat history (items 15-22, board 43) and the teams' own books (item 17).
 
 use afm_engine::calendar::Date;
+use afm_engine::calendar::date_text;
 use afm_engine::world::World;
 use afm_engine::world::data::Division;
 use afm_engine::world::marks::{self, CAREER, GAME, Mark, RATES, SEASON, Tier};
@@ -91,10 +92,6 @@ fn rate_value(k: usize, v: f64) -> String {
 
 fn year_span(from: i32, year: i32) -> String {
     if from != year && from != 0 { format!("{from}-{year}") } else { year.to_string() }
-}
-
-fn date_text(d: Date) -> String {
-    views::date_text(d)
 }
 
 /// A level list's entry at its rank (from 1; `rank::ranks`, so marks that

@@ -15,6 +15,7 @@
 //!   misses, your men's records and your name as a finder.
 
 use afm_engine::calendar::Date;
+use afm_engine::calendar::iso;
 use afm_engine::world::ground::finds::{self, Find};
 use afm_engine::world::ground::leads::{self, Blank, Closed, End, Lead};
 use afm_engine::world::ground::news::{self, News};
@@ -57,11 +58,6 @@ fn your_program(w: &World) -> Option<usize> {
         readers::Staff::Program(p) => Some(p),
         _ => None,
     }
-}
-
-fn iso(d: Date) -> String {
-    let (y, m, dd) = d.parts();
-    format!("{y:04}-{m:02}-{dd:02}")
 }
 
 fn level_name(k: u8) -> &'static str {
@@ -515,6 +511,7 @@ fn finds_page(w: &World) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use afm_engine::calendar::date_text;
     use serde_json::json;
 
     use crate::Game;
@@ -547,8 +544,8 @@ mod tests {
             }
             println!(
                 "{} to {} in {:.0}s: {} news ({} delivered), {} leads {:?}, {} finds, {} records",
-                start.pretty(),
-                w.today.pretty(),
+                date_text(start),
+                date_text(w.today),
                 t.elapsed().as_secs_f64(),
                 gr.news.len(),
                 gr.news.iter().filter(|n| n.delivered).count(),

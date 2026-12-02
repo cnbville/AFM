@@ -61,8 +61,7 @@ fn the_donors_screen_carries_what_it_draws() {
             today[8..10].parse().unwrap(),
         )
         .add(k);
-        let (y, m, d) = day.parts();
-        let iso = format!("{y:04}-{m:02}-{d:02}");
+        let iso = day.to_string();
         if let Ok(r) = g.call("capital_book", &json!({ "donor": id, "date": iso, "dinner": false })) {
             assert!(r["said"].is_string());
             booked = true;

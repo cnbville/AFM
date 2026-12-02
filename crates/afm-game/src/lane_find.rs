@@ -30,6 +30,7 @@ mod school;
 pub(crate) mod staff;
 
 use afm_engine::calendar::Date;
+use afm_engine::calendar::short_text;
 use afm_engine::world::World;
 use afm_engine::world::front_office::college as desk;
 use afm_engine::world::scouting::services;
@@ -281,11 +282,6 @@ pub fn now_range(ctx: &Ctx, i: usize) -> Option<String> {
     Some(format!("{}-{}", crate::reads::shown(lo), crate::reads::shown(hi)))
 }
 
-/// A date the way the search writes it: "21 Jan".
-pub fn short(d: Date) -> String {
-    college::short(d)
-}
-
 /// A kid's offers (minor bug 16): every school, its level and conference,
 /// with the dates the early ones came. In a public order, never his own:
 /// the schools on his announced list first, then by when they offered,
@@ -332,7 +328,7 @@ fn offers(w: &World, args: &Value) -> Reply {
                 "team": views::team_brief(w, TeamRef::College(c)),
                 "level": division_word(pr.division),
                 "conf": w.conference_name(&pr.conference),
-                "date": d.map(short),
+                "date": d.map(short_text),
                 "yours": Some(c) == mine,
                 "committed": Some(c) == commit,
                 "listed": listed(c),
@@ -376,7 +372,7 @@ fn insider(w: &World, args: &Value) -> Reply {
             "player": i.map(|i| { let p = &w.people[i]; json!({ "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "cls": p.class_of, "stars": p.stars }) }),
             "team": views::team_brief(w, TeamRef::College(x.program as usize)),
             "conf": x.conf,
-            "date": short(x.date),
+            "date": short_text(x.date),
             "desk": w.scouting.desks.get(x.desk as usize).map(|d| d.name.clone()),
             "name": w.scouting.desks.get(x.desk as usize).map(services::insider_name),
         })

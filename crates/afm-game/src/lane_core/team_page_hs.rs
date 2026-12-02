@@ -27,8 +27,6 @@ const REST: usize = 10;
 /// The classes "where its players go" counts back.
 const CLASSES: i32 = 8;
 
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 /// Where one player stands with the viewer: a short kind the dots and pills
 /// colour by (`mine` offered or committed to you, `visited`, `none`,
 /// `away` committed elsewhere) and the words.
@@ -56,8 +54,7 @@ fn stand(w: &World, k: usize, me: Option<TeamRef>) -> (&'static str, String) {
                 return ("mine", if official { "Offered, official visit" } else { "Offered" }.into());
             }
             if let Some(v) = visit {
-                let (_, m, _) = v.1.parts();
-                return ("visited", format!("Visited in {}", MONTHS[(m as usize).clamp(1, 12) - 1]));
+                return ("visited", format!("Visited in {}", afm_engine::calendar::month_short(v.1.month())));
             }
             if super::desk::is_listed(w, p.player.id) {
                 return ("visited", "Watching".into());

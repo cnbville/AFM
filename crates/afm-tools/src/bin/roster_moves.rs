@@ -6,6 +6,7 @@
 //! at fall camp against real, then the log's own lane B counters.
 //! Usage: roster_moves [scale] [history_years] [seed] [seasons] [engine_from]
 
+use afm_engine::calendar::date_text;
 use afm_engine::calendar::{Date, YearDates};
 use afm_engine::world::data::Division;
 use afm_engine::world::{Stage, World, WorldOptions};
@@ -55,7 +56,7 @@ fn main() {
         hs_engine_years: None,
         ..Default::default()
     });
-    println!("built in {:.0}s; today {} (world year {})", t.elapsed().as_secs_f64(), w.today.pretty(), w.year);
+    println!("built in {:.0}s; today {} (world year {})", t.elapsed().as_secs_f64(), date_text(w.today), w.year);
     let first = w.year;
     let mut seen: Vec<(i32, Offseason)> = Vec::new();
     let mut cur = Offseason::default();
@@ -112,7 +113,7 @@ fn main() {
             seen.push((w.year, std::mem::take(&mut cur)));
         }
     }
-    println!("played on to {} in {:.0}s", w.today.pretty(), t.elapsed().as_secs_f64());
+    println!("played on to {} in {:.0}s", date_text(w.today), t.elapsed().as_secs_f64());
     for (season, o) in &seen {
         report(&w, *season, o);
     }
@@ -161,8 +162,11 @@ fn report(w: &World, season: i32, o: &Offseason) {
         100.0 * returned as f64 / n,
         100.0 * left as f64 / n
     );
-    let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let row: Vec<String> = months.iter().zip(by_month).filter(|x| x.1 > 0).map(|(m, k)| format!("{m} {k}")).collect();
+    let row: Vec<String> = (1..=12)
+        .zip(by_month)
+        .filter(|x| x.1 > 0)
+        .map(|(m, k)| format!("{} {k}", afm_engine::calendar::month_short(m)))
+        .collect();
     println!("  landed by month: {}", row.join(", "));
     for (k, l) in LEVELS.iter().enumerate() {
         let [a, b, c] = by_from[k];
@@ -199,8 +203,11 @@ fn report(w: &World, season: i32, o: &Offseason) {
         .map(|(l, [h, j])| format!("{} {h}+{j}", l.name()))
         .collect();
     println!("late signings after signing day: {total} (high school + JUCO): {}", row.join(", "));
-    let row: Vec<String> =
-        months.iter().zip(o.late_by_month).filter(|x| x.1 > 0).map(|(m, k)| format!("{m} {k}")).collect();
+    let row: Vec<String> = (1..=12)
+        .zip(o.late_by_month)
+        .filter(|x| x.1 > 0)
+        .map(|(m, k)| format!("{} {k}", afm_engine::calendar::month_short(m)))
+        .collect();
     println!("  by month: {}", row.join(", "));
     if let Some(l) = w.log_history.iter().find(|l| l.year == season).or((w.log.year == season).then_some(&w.log)) {
         println!("walk-ons put on scholarship {} / open tryouts {}", l.walk_on_scholarships, l.tryouts);

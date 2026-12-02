@@ -165,10 +165,10 @@ fn main() {
             }
             afm_game::memory::hand_back();
             let w = g.world.as_ref().expect("world");
-            let (y, m, d) = w.today.parts();
+            let y = w.today.year();
             let now = peak_gb();
             if now > peak + 0.005 {
-                line(&format!("peak rose by {:.2} GB to {y}-{m:02}-{d:02}", now - peak), &t);
+                line(&format!("peak rose by {:.2} GB to {}", now - peak, w.today), &t);
                 peak = now;
             }
             if w.seat_games.iter().any(|g| g.date.parts().0 == year && g.date.parts().1 >= 8) || y > year {
@@ -185,9 +185,9 @@ fn main() {
             line("draft done", &t);
         }
         let w = g.world.as_ref().expect("world");
-        let (y, m, d) = w.today.parts();
+        let (y, m, _) = w.today.parts();
         let _ = r;
-        line(&format!("stopped {y}-{m:02}-{d:02}"), &t);
+        line(&format!("stopped {}", w.today), &t);
         println!(
             "  people {} (room {}), alumni {}, news {}, records {}",
             w.people.len(),
@@ -223,8 +223,7 @@ fn main() {
                 war_room(&mut g);
             }
         }
-        let (y, m, d) = g.world.as_ref().expect("world").today.parts();
-        line(&format!("on to {y}-{m:02}-{d:02}"), &t);
+        line(&format!("on to {}", g.world.as_ref().expect("world").today), &t);
     }
     // The film room (lane 13): what watching your last game back adds.
     if let Some(k) = g.world.as_ref().and_then(|w| w.seat_games.len().checked_sub(1)) {

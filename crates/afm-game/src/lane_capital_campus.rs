@@ -12,8 +12,8 @@
 //!
 //! No dollar figures leave this file (CP39): money reads in words.
 
-use afm_engine::calendar::Date;
 use afm_engine::calendar::data::RIVALRIES;
+use afm_engine::calendar::iso;
 use afm_engine::world::World;
 use afm_engine::world::capital::rooms::{self, Room};
 use afm_engine::world::capital::{drive, week};
@@ -21,21 +21,6 @@ use afm_engine::world::finance::{Owner, Project, ProjectKind};
 use serde_json::{Value, json};
 
 use crate::{Game, Reply};
-
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     Some(match cmd {
@@ -54,11 +39,6 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         }),
         _ => return None,
     })
-}
-
-fn iso(d: Date) -> String {
-    let (y, m, dd) = d.parts();
-    format!("{y:04}-{m:02}-{dd:02}")
 }
 
 /// A room's level read against the conference's best, in words.
@@ -139,7 +119,7 @@ fn under_way(w: &World, prog: usize, x: &Project) -> Value {
         .iter()
         .rev()
         .find(|d| d.program == prog as u32 && d.kind == x.name && d.ground == Some(x.started));
-    let broke = d.and_then(|d| d.ground_day).map(|g| MONTHS[(g.month() as usize).clamp(1, 12) - 1]);
+    let broke = d.and_then(|d| d.ground_day).map(|g| afm_engine::calendar::month_name(g.month()));
     let holder =
         |r: Room| p.campus.halls.iter().filter(|h| h.holds(r)).max_by_key(|h| h.opened).map(|h| h.name.clone());
     let rows: Vec<Value> = Room::ALL

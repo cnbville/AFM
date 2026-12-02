@@ -471,10 +471,7 @@ pub fn kept(reading: &Reading, promises: &[PromiseRead], keys: &EarKeys) -> (Vec
                     k.what = "ultimatum".into();
                 }
             }
-            Act::Deadline(d) => {
-                let (y, m, day) = d.parts();
-                k.when = format!("{y:04}-{m:02}-{day:02}");
-            }
+            Act::Deadline(d) => k.when = d.to_string(),
             Act::Apology { for_promise, .. } => {
                 k.what = for_promise.map_or_else(String::new, |p| item_tag(&Item::Promise(p)));
             }

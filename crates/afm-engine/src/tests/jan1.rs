@@ -6,6 +6,7 @@
 //! Builds a small world, so the quick check skips it (full tests run it).
 
 use crate::calendar::Date;
+use crate::calendar::date_text;
 use crate::world::folk::Team;
 use crate::world::folk::scene::{self, Kind, Scene};
 use crate::world::seat::{Job, Start, You};
@@ -66,7 +67,7 @@ fn go_to(w: &mut World, d: Date) {
             w.advance_day();
         }
     }
-    assert!(w.today >= d, "the clock never reached {}", d.pretty());
+    assert!(w.today >= d, "the clock never reached {}", date_text(d));
 }
 
 #[test]
@@ -205,7 +206,7 @@ fn an_nfl_club_taken_in_season_keeps_its_last_games_on_the_interims_record() {
     // The first team meeting waits for the offseason program.
     let v = scenes_of(&w);
     let meet = v.iter().find(|s| s.kind == Kind::TeamMeeting).unwrap();
-    assert!(meet.date > w.today.add(30), "{}", meet.date.pretty());
+    assert!(meet.date > w.today.add(30), "{}", date_text(meet.date));
     assert!(v.iter().filter(|s| s.kind != Kind::TeamMeeting).all(|s| s.date <= w.today.add(1)));
 
     // Black Monday: the book's season is the interim's, none of it yours.

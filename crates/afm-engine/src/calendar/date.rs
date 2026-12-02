@@ -27,12 +27,7 @@ impl Weekday {
     pub fn index(self) -> i32 {
         self as i32
     }
-    pub fn short(self) -> &'static str {
-        ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][self as usize]
-    }
 }
-
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 impl Date {
     /// The date for a year, month (1-12) and day (1-31).
@@ -112,14 +107,10 @@ impl Date {
     pub fn day_of_year(self) -> u32 {
         (self.0 - Date::ymd(self.year(), 1, 1).0) as u32
     }
-
-    /// "Sat Sep 5, 2026".
-    pub fn pretty(self) -> String {
-        let (y, m, d) = self.parts();
-        format!("{} {} {d}, {y}", self.weekday().short(), MONTHS[m as usize - 1])
-    }
 }
 
+/// "2026-09-05": the ISO form the screens, files and the world log read as
+/// data. Text for a person goes through `calendar::text` ("Sat 5 Sep").
 impl fmt::Display for Date {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (y, m, d) = self.parts();
@@ -157,21 +148,6 @@ impl Moment {
     /// Eastern the night is still the day before's.
     pub fn world_date(self) -> Date {
         if self.timed() && self.minute < 5 * 60 { self.date.add(-1) } else { self.date }
-    }
-    /// "4:00pm ET".
-    pub fn clock(self) -> String {
-        if !self.timed() {
-            return "all day".to_string();
-        }
-        let h = self.minute / 60;
-        let m = self.minute % 60;
-        let (h12, ap) = match h {
-            0 => (12, "am"),
-            1..=11 => (h, "am"),
-            12 => (12, "pm"),
-            _ => (h - 12, "pm"),
-        };
-        format!("{h12}:{m:02}{ap} ET")
     }
 }
 

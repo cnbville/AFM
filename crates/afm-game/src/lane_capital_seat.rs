@@ -15,7 +15,8 @@
 //! The NFL owner is asked in the owner meeting (`folk::boss`, CP35); this
 //! screen shows what he would be asked for and how he leans.
 
-use afm_engine::calendar::{Date, Level};
+use afm_engine::calendar::Level;
+use afm_engine::calendar::iso;
 use afm_engine::world::World;
 use afm_engine::world::capital::hs::{self, Work};
 use afm_engine::world::capital::nfl;
@@ -53,11 +54,6 @@ fn school_seat(w: &World) -> Option<usize> {
 /// Your NFL club, when you coach one.
 fn club_seat(w: &World) -> Option<usize> {
     w.seat.filter(|s| s.level == Level::Nfl).and_then(|s| s.nfl_team)
-}
-
-fn iso(d: Date) -> String {
-    let (y, m, dd) = d.parts();
-    format!("{y:04}-{m:02}-{dd:02}")
 }
 
 fn view(w: &World) -> Reply {

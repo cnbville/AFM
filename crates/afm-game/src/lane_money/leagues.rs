@@ -170,7 +170,7 @@ fn season(w: &World, k: u8, year: i32) -> Value {
             } else if l.week == 0 {
                 format!(
                     "Camp is open; the first game is {}",
-                    o::format(k, year).map_or(String::new(), |f| f.start.pretty())
+                    o::format(k, year).map_or(String::new(), |f| date_text(f.start))
                 )
             } else {
                 format!("After week {} of {reg}", l.week)

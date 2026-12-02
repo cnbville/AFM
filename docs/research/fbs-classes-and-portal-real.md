@@ -67,7 +67,7 @@ Reported, not verified (search summaries). The world's label is the football yea
 - Scholarship share of the all-player count: 3,300 of 4,000 is 82% in 2026; 4,201 of 4,900 is 86% in 2025.
 - **The entry rate is the larger gap.** Entrants over the roster stock (ESPN rows: 16,412 in 2024, 15,835 in 2025): about 30% in the 2025 cycle and 25% in 2026. The world's all-roles rate is 18.2% on 17,676 at 1 January 2026. So the world is low on the rate, not only on the pool: the pool the world has (17,676, 130 a program) is bigger than real, and it still enters fewer. The earlier answer that "each role's yearly entry rate stays" was given on the premise that the world was at real in 2026; it was not (`future-run-seed321.md`, "Against real").
 - **Landings, read from the rosters** (`fbs_transfers_real.csv`): players on an FBS roster in a season who were on another team's roster the season before. 2,340 from FBS programs (2025 season) and 2,366 (2026), plus 461 and 700 from lower divisions (a floor, since the lower divisions' rosters in the file are thin), and 1,118, 1,487, 1,788 from FBS in 2022, 2023, 2024. So real landings on FBS rosters about doubled from 2022 to 2025 and held in 2026 while entries fell 18% to 23%. Against the 4,000 entrants of 2026, FBS-to-FBS landings alone are 59%; the NCAA's 2022 figure for any new aid school was 62.8%.
-- **The world's landings:** the trace reads 957 transfers landing in FBS for 2025 and 600 to 860 after. If that is the same thing (not checked, the book's `C40.landed` panel is where to read it), the world lands about a third of what real does, which matters more for signees than the entry count does: real FBS programs bring in about 25.6 signees and about 22 players from other rosters a year, the world about 30 signees and 7.
+- **The world's landings:** the 957 is only FBS-to-FBS; read from every origin the world lands 1,676 and 1,652 (2025 and 2026), about 60% and 54% of real, and 40% of real's FBS-to-FBS count. Real FBS programs bring in about 25.6 signees and about 22 players from other rosters a year, the world about 30 signees and 12. See section 6 (read 2026-12-02).
 
 ## 4. What the reader's panel now shows
 
@@ -84,9 +84,40 @@ Each item stands on its own. They reopen item 1 of Cain's 2026-12-01 answers ("e
 5. **Keep walk-ons at 3% until a real count exists.** No reachable source counts them, and the ESPN roster surplus (112 to 115 against 105) is designated athletes as much as walk-ons. Yes / no. My pick: yes, keep; the roster size from 130 down to 104 is the part to compare on the re-run (real 2026 median 111).
 6. **Real classes for the world's own check.** Replace the five-year mean in `C37.fbs_signees` by the real series per class (the CSV), so the check reads each class against its own real number. Yes / no. My pick: yes.
 
+## 6. The world's landings, read (2026-12-02)
+
+Read-only: the future run's existing book (`future-seed321-20261125-7071c19`, PR #667's run, before the rebuild lanes) through `future-read.yml`; no world run, no game code. Raw rows: `docs/trials/future-run-seed321-raw/read-6-landings.txt`. This answers item 1 above.
+
+**What the 957 counts.** Only FBS entrants whose landing school is FBS. The book's `recruiting_log__portal` has one row a player a cycle (`from`, `to` and `to_program` are the divisions and the school he landed at; a player who went back to his old school has `to` empty, so he is not a landing; no row has the same school at both ends). The earlier query filtered `"from" = 'FBS'`, so everyone who came up from FCS, Division II, III or the NAIA was left out. Junior college players never land in FBS through the portal (their moves up are signees). The same rows count every window of the cycle, after signing day included.
+
+**The like-for-like count.** A cycle's label Y is the season just played, so label 2024 is the real 2025 cycle (landing on 2025 rosters) and label 2025 the real 2026 cycle. Players landing on an FBS roster from another team's roster:
+
+| Real season (world label) | World, all origins | of it from FBS | of it from below FBS | Real, all (FBS + below) | Real from FBS | Real from below (floor) |
+|---|---|---|---|---|---|---|
+| 2022 (2021) | 517 | 235 | 282 | not read | 1,118 | not read |
+| 2023 (2022) | 983 | 599 | 384 | not read | 1,487 | not read |
+| 2024 (2023) | 1,214 | 666 | 548 | not read | 1,788 | not read |
+| **2025 (2024)** | **1,676** | 834 | 842 | **2,801** | 2,340 | 461 |
+| **2026 (2025)** | **1,652** | 957 | 695 | **3,066** | 2,366 | 700 |
+
+Later labels (the world after the House cycles): 1,312 (2026), 1,344, 1,196, 1,347, 1,292, 1,126, 1,354, 1,022, 1,095 (2034); from FBS 600 to 860.
+
+- **The world lands 60% (2025) and 54% (2026) of real, not a third.** The 957 was the FBS-to-FBS part; the whole is 1,652. A program takes in about 12 transfers a year in the world against about 22 in real (3,066 over 138 programs), not 7 against 22.
+- **The shortfall is all FBS-to-FBS.** The world lands 36% (2025) and 40% (2026) of real's FBS-to-FBS count (834 against 2,340; 957 against 2,366), and 21%, 40% and 37% in the three earlier years. From below FBS the world is at or above real's floor (842 against 461; 695 against 700), so that part is not short.
+- **Entrants that found an FBS school.** 957 of the world's 3,223 FBS entrants (30%) in label 2025, against real's 2,366 of about 4,000 (59%). The world's other FBS entrants: 924 landed in FCS, 880 found no school or went back, the rest elsewhere. So the world is low on the landing side by more than on the entry side (entrants 81% of real in 2026, landings 40%).
+- **The book's own checks do not read this.** `C40.fbs_found` (FBS entrants who found an NCAA scholarship school, 60.4% against the NCAA's 62.8% for 2021-22) is a share of FBS entrants who landed at a scholarship school (its exact definition was not re-read), not a count of FBS arrivals, so it can sit at real while the FBS-to-FBS count is well under real. `C40.landed` is a panel, with no real. `log_history.portal_landed` (12,844 in label 2025) counts landings at every level, junior colleges included, so it is not an FBS figure either.
+
+**Caveats.** Real counts are name matches between two ESPN roster files, so they include every change of roster (a cut and re-signed player, a transfer without a portal entry, a name clash) and the world's are portal rows only. The lower-division real counts are a floor. The world's rows past label 2034 are partial (the run ends in 2035).
+
+**Items 2 to 4, after the read** (each still proposed, not confirmed):
+
+2. **Landings check: still holds, with the definition fixed.** Count every portal row with `to = 'FBS'` whatever the origin, and show FBS-to-FBS and from-below beside it, against real 2,801 and 3,066 (and 1,118, 1,487, 1,788 for the three years before). The world's all-origin count is 1,676 and 1,652; the 957 would have been compared with the wrong real figure.
+3. **Raise the entry rate to 25%: does not hold as a first step.** The gap is in landings (FBS-to-FBS at 40% of real) far more than in entries (81%). Raising the rate alone adds entrants with no school: the world already leaves 880 of 3,223 FBS entrants with none. Hold it until the landing side is traced and fixed, then read what entry rate is left to close. Entry and landing share the 130-to-104 roster pool, so they should be read together on the queued re-run.
+4. **Size the class after the portal: still holds, and the read supports it.** The world lands fewer transfers while its classes sit above real (41% and 17% in the first two House classes). The class plan (`class_plan`, `world/recruiting.rs`) counts a portal entrant's place as open to the class because he is leaving, and counts a transfer only once he has landed, so signees can take places the landing transfers would have filled. That is a reading of the code, not measured: nothing here proves how much of the 40% FBS-to-FBS gap it explains, and the first step is the landing trace in item 3.
+
 ## Gaps noticed
 
-- **Logic (medium):** the world's portal landings may be a third of real, and the class plan may lean on that (items 1 and 4).
+- **Logic (medium):** the world's FBS-to-FBS portal landings are 40% of real (section 6), and the class plan may lean on that (item 4); the landing side is untraced.
 - **Tools (low):** `C37.fbs_signees` averages five classes across the first House jump (item 6); the portal row keeps no scholarship flag (`GAPS.md`).
 - **Tools (low):** every portal figure above is reported and unread; the first thread with access to ESPN, On3, CBS or NCAA.com should read the pages and replace "reported" in `rates.json` (`portal_entrants.fbs_cycles_2025_2026_reported`).
 

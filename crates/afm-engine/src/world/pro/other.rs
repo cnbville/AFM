@@ -11,6 +11,7 @@
 //! starts; the team lists by year are Claude's reading of each league's
 //! history (see `docs/world-model.md`, "Final build lane 4").
 
+use crate::calendar::date_text;
 use std::collections::{HashMap, HashSet};
 
 use rayon::prelude::*;
@@ -940,7 +941,7 @@ fn open(w: &mut World, d: Date, k: u8, f: &Format) {
             "The {} opens camp: {n} teams, {} games each, the first on {}.",
             league_name(k, year),
             f.games,
-            f.start.pretty()
+            date_text(f.start)
         );
         super::market::post(w, d, None, None, Loudness::Small, Kind::News, text);
     }

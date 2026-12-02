@@ -9,6 +9,7 @@
 
 use super::college::{Plan, PortalTalk, VisitKind, VisitState};
 use super::{index_of, note, program, tell};
+use crate::calendar::date_text;
 use crate::calendar::{Date, recruiting_period};
 use crate::player::PlayingTime;
 use crate::world::background::Decider;
@@ -381,7 +382,7 @@ pub fn call(w: &mut World, id: u32) -> Result<u32, String> {
             if e.on_hold() {
                 "He isn't in the portal yet: his team is still playing.".into()
             } else {
-                format!("He isn't in the portal yet: he enters on {}.", e.entered.pretty())
+                format!("He isn't in the portal yet: he enters on {}.", date_text(e.entered))
             }
         } else {
             "He isn't in the portal: a call now is tampering. Reach out quietly instead.".into()
@@ -418,7 +419,7 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
         return Some("A visit is set from tomorrow.".into());
     }
     if d > e.decide_by {
-        return Some(format!("He decides by {}.", e.decide_by.pretty()));
+        return Some(format!("He decides by {}.", date_text(e.decide_by)));
     }
     let period = recruiting_period(&w.dates, d);
     if !period.unofficial_visits() {
@@ -467,8 +468,8 @@ fn answer(w: &World, i: usize, j: usize, kind: VisitKind, d: Date) -> Result<Str
 /// His yes to a visit, in the desk's words.
 fn yes_words(name: &str, kind: VisitKind, d: Date) -> String {
     match kind {
-        VisitKind::Official => format!("{name} accepted: he'll be on campus on {}.", d.pretty()),
-        _ => format!("{name} will see you at home on {}.", d.pretty()),
+        VisitKind::Official => format!("{name} accepted: he'll be on campus on {}.", date_text(d)),
+        _ => format!("{name} will see you at home on {}.", date_text(d)),
     }
 }
 
@@ -507,7 +508,7 @@ fn visit_check(w: &World, id: u32, kind: VisitKind, d: Date) -> Result<(usize, u
         return Err(format!("You have his {} already.", kind.name().to_lowercase()));
     }
     if t.visits.iter().any(|v| v.date == d && v.state == VisitState::Set) {
-        return Err(format!("You see him on {} already.", d.pretty()));
+        return Err(format!("You see him on {} already.", date_text(d)));
     }
     Ok((i, j))
 }
@@ -541,7 +542,7 @@ fn record_visit(
         dialogue::transfer_talk(w, id, j, d, at_of(kind));
     }
     let name = w.people[i].name.clone();
-    note(w, format!("{} for portal entrant {name} on {}: {text}", kind.name(), d.pretty()), Some(id));
+    note(w, format!("{} for portal entrant {name} on {}: {text}", kind.name(), date_text(d)), Some(id));
     reply
 }
 

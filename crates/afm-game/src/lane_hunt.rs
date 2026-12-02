@@ -127,7 +127,7 @@ fn deadline(w: &World, h: &Hunt, k: usize) -> String {
     let p = &w.people[k];
     match h.seat {
         Seat::College => match afm_engine::calendar::anchors::early_signing(p.class_of - 1) {
-            Some(d) => format!("He can sign on {} or in February {}.", d.pretty(), p.class_of),
+            Some(d) => format!("He can sign on {} or in February {}.", date_text(d), p.class_of),
             None => format!("He signs in February {}.", p.class_of),
         },
         Seat::Club => {
