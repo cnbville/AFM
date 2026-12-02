@@ -11,7 +11,7 @@
 //! the squads tally's points against its state's class, as a high school
 //! keeps no charting.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use afm_engine::positions::Position;
 use afm_engine::world::World;
@@ -22,6 +22,7 @@ use afm_engine::world::tally::{Level, squads};
 use afm_engine::world::units::Charge;
 use serde_json::{Value, json};
 
+use super::rank;
 use super::teams::{self, stat_by, text};
 use super::{division_arg, state_arg, tier_arg, tier_key};
 use crate::views::{self, TeamRef};
@@ -144,8 +145,9 @@ fn talent(w: &World, tier: Tier, year: i32, role: Role, teams_in: &[u32]) -> Has
         }
         Tier::Hs => {}
     }
-    vals.sort_by(|a, b| b.1.total_cmp(&a.1));
-    vals.iter().enumerate().map(|(k, &(t, v))| (t, (v, k + 1))).collect()
+    // Ranked with the one Data ranking: teams that tie share a rank,
+    // whatever order the tally handed them out in (lane V1).
+    rank::ranked(vals, true, |x| x.1, |x| x.0).into_iter().map(|(k, (t, v))| (t, (v, k))).collect()
 }
 
 /// A play-calling tendency for the role's unit that season, and the head
@@ -238,7 +240,7 @@ pub fn coach_data(w: &World, args: &Value) -> Value {
     let teams_in: Vec<u32> = current.iter().filter_map(|(_, v)| v.last().map(|s| s.team)).collect();
     let tal = talent(w, tier, latest, role, &teams_in);
     let mine = views::mine(w);
-    let mut rows: Vec<(f64, Value)> = current
+    let mut rows: Vec<(f64, usize, Value)> = current
         .iter()
         .map(|(c, v)| {
             let last = v.last().expect("a season");
@@ -265,6 +267,7 @@ pub fn coach_data(w: &World, args: &Value) -> Value {
             let contract = coach.and_then(|c| c.contract.as_ref());
             (
                 key,
+                *c,
                 json!({
                     "coach": c,
                     "name": coach.map(|c| c.name.clone()),
@@ -288,7 +291,9 @@ pub fn coach_data(w: &World, args: &Value) -> Value {
             )
         })
         .collect();
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    // Best first; coaches who tie keep one order (by coach), not the
+    // order the hash map gave them.
+    rank::order(&mut rows, true, |r| r.0, |r| r.1);
     let what = match (tier, role) {
         (Tier::Hs, Role::HeadCoach) => "point margin a game",
         (Tier::Hs, Role::DefensiveCoordinator) => "points allowed a game",
@@ -310,7 +315,7 @@ pub fn coach_data(w: &World, args: &Value) -> Value {
             Tier::College => "the services' average stars",
             Tier::Hs => "",
         },
-        "rows": rows.into_iter().map(|x| x.1).collect::<Vec<_>>(),
+        "rows": rows.into_iter().map(|x| x.2).collect::<Vec<_>>(),
     })
 }
 
@@ -329,8 +334,8 @@ fn hs_seasons(
     let lv = teams::Lv::default();
     for y in w.tally_seasons() {
         let pool = teams::pool(w, Level::Hs, y);
-        // By class: (team, value).
-        let mut by_class: HashMap<u32, Vec<(u32, f64, u32)>> = HashMap::new();
+        // By class: (team, value), the classes in order.
+        let mut by_class: BTreeMap<u32, Vec<(u32, f64, u32)>> = BTreeMap::new();
         for s in pool.iter() {
             let Some(h) = w.high_schools.get(s.team as usize) else { continue };
             if h.state != state || s.games == 0 {
@@ -352,13 +357,14 @@ fn hs_seasons(
             continue;
         }
         let charge = Charge::new(w, y);
-        for (_, mut v) in by_class {
-            v.sort_by(|a, b| b.1.total_cmp(&a.1));
+        for (_, v) in by_class {
+            // Ranked as the people tally ranks college and NFL units:
+            // schools that tie share a rank.
             let n = v.len() as u16;
-            for (k, &(t, _, games)) in v.iter().enumerate() {
+            for (k, (t, _, games)) in rank::ranked(v, true, |x| x.1, |x| x.0) {
                 let Some(c) = charge.get(Team::High(t as usize), role) else { continue };
                 groups.entry(t).or_insert_with(|| teams::group_name(w, Tier::Hs, t as usize, y));
-                let rank = (k as u16 + 1, n);
+                let rank = (k as u16, n);
                 by.entry(c).or_default().push(Season {
                     year: y,
                     team: t,

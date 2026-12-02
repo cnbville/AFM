@@ -16,6 +16,7 @@ use super::super::memory::Ready;
 use super::super::terms::{Counter, Offer, Request};
 use super::super::wants::{Acting, Ran, Want, WantKind, Willing};
 use super::{Facet, contract, gm_club};
+use crate::calendar::date_text;
 use crate::world::World;
 use crate::world::folk::cast;
 use crate::world::front_office::{self as fo, nfl};
@@ -145,7 +146,7 @@ impl Acting for Doing<'_> {
                         ran.done.push(format!(
                             "He'll take your offer to {} and call you back by {}.",
                             w.people[i].name,
-                            by.pretty()
+                            date_text(by)
                         ));
                     }
                     None => ran.done.push("There's no offer of yours on the desk for him to take.".into()),

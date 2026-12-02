@@ -6,6 +6,7 @@
 //! place in its conference week by week by the seeding rule, and your
 //! division. High school: your state's polls, your class and all classes.
 
+use afm_engine::calendar::day_text;
 use std::cmp::Ordering;
 
 use afm_engine::calendar::{CfbPostseason, Date};
@@ -41,12 +42,6 @@ fn ord(n: usize) -> String {
         _ => "th",
     };
     format!("{n}{s}")
-}
-
-/// "Sun 10 Oct".
-fn short(d: Date) -> String {
-    let t = views::date_text(d);
-    t.rsplit_once(' ').map_or(t.clone(), |x| x.0.to_string())
 }
 
 /// A rank's move between two lists (0 = not ranked).
@@ -115,9 +110,7 @@ fn col_label(w: &World, p: &PollWeek) -> String {
     } else if p.kind.starts_with("final") {
         "FINAL".into()
     } else if p.key == "cfp" || p.key == "bcs" {
-        let (_, m, d) = p.date.parts();
-        const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        format!("{d} {}", M[(m - 1) as usize].to_uppercase())
+        afm_engine::calendar::short_text(p.date).to_uppercase()
     } else {
         format!("WK {}", w.dates.cfb_weeks.iter().filter(|&&d| d < p.date).count())
     }
@@ -233,7 +226,7 @@ fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
     let note = match w.rules.cfb_postseason {
         CfbPostseason::FourTeam | CfbPostseason::TwelveTeam => {
             let d = w.dates.first_cfp_ranking;
-            Some(json!({ "t": "Playoff committee's first ranking", "d": short(d), "done": w.today >= d }))
+            Some(json!({ "t": "Playoff committee's first ranking", "d": day_text(d), "done": w.today >= d }))
         }
         _ => None,
     };
@@ -360,7 +353,7 @@ fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
             _ => "this week".to_string(),
         },
         kind,
-        short(last.date)
+        day_text(last.date)
     );
     Ok(json!({
         "level": "college",
@@ -377,7 +370,7 @@ fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
             "lines": lines,
             "hls": [conf_name.clone(), "Top 10".to_string(), "All".to_string()],
             "poll": kind,
-            "date": short(last.date),
+            "date": day_text(last.date),
         },
         "ballots": (!ballots.is_empty()).then(|| json!({ "voters": ballots.len() })),
         "moves": lettered(moves),
@@ -508,7 +501,7 @@ fn next_college(w: &World, j: usize, poll: Option<&PollWeek>) -> Vec<Value> {
                 _ => "a ranked win on the road",
             };
             json!({
-                "d": short(f.date),
+                "d": day_text(f.date),
                 "o": format!("{}{}", if home || f.neutral { "" } else { "at " }, views::team_name(w, TeamRef::College(opp))),
                 "t": views::team_brief(w, TeamRef::College(opp)),
                 "r": if r > 0 { format!("No. {r}") } else { "—".into() },
@@ -606,7 +599,7 @@ fn nfl(w: &World, t: usize, tab: Option<&str>) -> Reply {
             .iter()
             .flatten()
             .max()
-            .map_or(Value::Null, |d| json!({ "t": "The regular season ends", "d": short(*d), "done": false }))
+            .map_or(Value::Null, |d| json!({ "t": "The regular season ends", "d": day_text(*d), "done": false }))
     };
     // Your games still to play.
     let mut mine: Vec<_> = fixtures.iter().filter(|f| !f.played && (f.home == t || f.away == t)).collect();
@@ -629,7 +622,7 @@ fn nfl(w: &World, t: usize, tab: Option<&str>) -> Reply {
                 "against the other conference"
             };
             json!({
-                "d": f.when.map_or(format!("Week {}", f.week), short),
+                "d": f.when.map_or(format!("Week {}", f.week), day_text),
                 "o": format!("{}{}", if home { "" } else { "at " }, name(o)),
                 "t": views::team_brief(w, TeamRef::Nfl(o)),
                 "r": rec(o),
@@ -856,7 +849,7 @@ fn high_school(w: &World, h: usize, tab: Option<&str>) -> Reply {
         { "k": "Class", "v": if my_class > 0 && my_class <= 25 { format!("{} in {class}", ord(my_class)) } else { "NR".into() } },
         { "k": "State", "v": if my_state > 0 && my_state <= 25 { format!("{} in {state}", ord(my_state)) } else { "NR".into() } },
         { "k": "Record", "v": rec },
-        { "k": "Poll", "v": last.map_or("none yet".to_string(), |p| format!("{} of {}", p.which.to_lowercase(), short(p.date))) },
+        { "k": "Poll", "v": last.map_or("none yet".to_string(), |p| format!("{} of {}", p.which.to_lowercase(), day_text(p.date))) },
     ]);
     let table = standings.as_ref().map(|(n, rows)| {
         json!({
@@ -888,7 +881,7 @@ fn high_school(w: &World, h: usize, tab: Option<&str>) -> Reply {
                 _ => "a ranked win",
             };
             json!({
-                "d": short(f.date),
+                "d": day_text(f.date),
                 "o": format!("{}{}", if home { "" } else { "at " }, name(o)),
                 "t": views::team_brief(w, TeamRef::HighSchool(o)),
                 "r": if r > 0 { format!("No. {r}") } else { "—".into() },
@@ -1026,7 +1019,7 @@ fn high_school(w: &World, h: usize, tab: Option<&str>) -> Reply {
     Ok(json!({
         "level": "hs",
         "team": views::team_brief(w, TeamRef::HighSchool(h)),
-        "head": format!("{head_base} · {} poll of {}", last.which.to_lowercase(), short(last.date)),
+        "head": format!("{head_base} · {} poll of {}", last.which.to_lowercase(), day_text(last.date)),
         "tabs": tabs,
         "tab": tab,
         "hero": hero,
@@ -1038,7 +1031,7 @@ fn high_school(w: &World, h: usize, tab: Option<&str>) -> Reply {
             "lines": lines,
             "hls": [if tab == "state" { format!("{class} schools") } else { "Your league".to_string() }, "Top 10".to_string(), "All".to_string()],
             "poll": if tab == "state" { format!("{state} top 25") } else { format!("{class} rankings") },
-            "date": short(last.date),
+            "date": day_text(last.date),
         },
         "moves": lettered(moves),
         "next": next,

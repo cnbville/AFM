@@ -18,7 +18,7 @@
 //! won and what might have done it. With no talk between you he gives only
 //! the short version, and the rest is your staff's guess.
 
-use afm_engine::calendar::Date;
+use afm_engine::calendar::short_text;
 use afm_engine::player::PlayingTime;
 use afm_engine::world::folk::claims::Group;
 use afm_engine::world::folk::pulls::Ev;
@@ -44,12 +44,6 @@ pub(crate) const REASONS: [&str; 7] = [
 /// The talk groups that speak to each reason (what his file reads).
 const GROUPS: [Group; 7] =
     [Group::Home, Group::PlayingTime, Group::Money, Group::League, Group::Winning, Group::School, Group::People];
-
-fn short(d: Date) -> String {
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let (_, m, day) = d.parts();
-    format!("{} {day}", M[(m as usize).clamp(1, 12) - 1])
-}
 
 fn ord(n: usize) -> String {
     let s = match (n % 10, n % 100) {
@@ -213,7 +207,7 @@ fn work(t: &PortalTarget, row: &StandRow, yours: bool) -> (String, f64) {
         }
         let visit = t.visits.iter().find(|x| x.state == VisitState::Done && x.kind.key() == "official").map(|x| x.date);
         if let Some(d) = visit.or(row.hosted) {
-            v.push(format!("his visit {}", short(d)));
+            v.push(format!("his visit {}", short_text(d)));
         }
         if t.promise.is_some() {
             v.push("a promise".into());
@@ -225,7 +219,7 @@ fn work(t: &PortalTarget, row: &StandRow, yours: bool) -> (String, f64) {
         (v.join(", "), score)
     } else {
         match row.hosted {
-            Some(d) => (format!("A call, his visit {}", short(d)), 3.0),
+            Some(d) => (format!("A call, his visit {}", short_text(d)), 3.0),
             None => ("A call".into(), 1.0),
         }
     }

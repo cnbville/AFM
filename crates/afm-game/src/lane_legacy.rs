@@ -15,6 +15,7 @@
 //! never shows a choice you already made as open.
 
 use afm_engine::calendar::Level;
+use afm_engine::calendar::date_text;
 use afm_engine::world::World;
 use afm_engine::world::front_office::index_of;
 use afm_engine::world::legacy::{self as lg, ambitions, guys, hall, scheme, tree, view};
@@ -536,10 +537,10 @@ fn picker(w: &World) -> Value {
         "open": true,
         "team": views::team_brief(w, tref(p.team)),
         "level": level_name(level),
-        "ctx": format!("Taking the job · {} · {} {}", lg::tname(w, p.team), p.how.to_lowercase(), p.date.pretty()),
+        "ctx": format!("Taking the job · {} · {} {}", lg::tname(w, p.team), p.how.to_lowercase(), date_text(p.date)),
         "start": p.start,
-        "later": p.later.map(|d| d.pretty()),
-        "introT": format!("{} · {}", p.how, p.date.pretty()),
+        "later": p.later.map(date_text),
+        "introT": format!("{} · {}", p.how, date_text(p.date)),
         "introW": said_where,
         "offers": offers,
         "held": held,

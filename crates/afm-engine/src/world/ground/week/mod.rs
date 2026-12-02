@@ -35,6 +35,7 @@ pub mod plan;
 pub mod road;
 
 use super::people::Who;
+use crate::calendar::short_text;
 use crate::calendar::{Date, Weekday};
 use crate::world::World;
 use crate::world::scouting::readers::{self, Staff};
@@ -440,13 +441,13 @@ pub fn take_off(w: &mut World, from: Date, weeks: u32) -> Result<String, String>
     for k in 0..(7 * weeks as i32) {
         let d = from.add(k);
         if crate::calendar::recruiting_period(&y, d) != crate::calendar::Period::Dead || !matches!(d.month(), 6 | 7) {
-            return Err(format!("Only inside the summer dead period: {} isn't.", beat::short(d)));
+            return Err(format!("Only inside the summer dead period: {} isn't.", short_text(d)));
         }
     }
     w.ground.week.off = Some((from, to));
     Ok(format!(
         "You're off {} to {}. Your coordinator holds the phones; your family has you for the time.",
-        beat::short(from),
-        beat::short(to)
+        short_text(from),
+        short_text(to)
     ))
 }

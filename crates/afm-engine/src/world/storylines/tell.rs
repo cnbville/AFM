@@ -96,20 +96,6 @@ const ORDINALS: [&str; 13] = [
     "", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh",
     "twelfth",
 ];
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
 
 /// The lead's he or she: your own coach as you set it up, a boss as drawn,
 /// everyone else he.
@@ -233,7 +219,7 @@ pub(crate) fn fill(w: &World, s: &Story) -> Fill {
         }
     }
     if s.age(w.today) >= 20 {
-        f = f.set("since", MONTHS[(s.opened.month() as usize).saturating_sub(1) % 12]);
+        f = f.set("since", crate::calendar::month_name(s.opened.month()));
     }
     if !s.word.is_empty() {
         let key = match K::ALL.get(s.kind as usize) {

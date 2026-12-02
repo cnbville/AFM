@@ -14,7 +14,6 @@
 //! so a person is the same every time. Nobody sees the hidden numbers: you
 //! learn them from his record and your staff's read.
 
-use crate::calendar::Date;
 use crate::player::Trait;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
@@ -752,24 +751,4 @@ pub fn post_key(w: &World, who: Who) -> u32 {
         Who::Counselor(h) => counselor(w, h, w.year).0 as u32,
         _ => 0,
     }
-}
-
-/// A short date in words ("March 2027").
-pub fn month_year(d: Date) -> String {
-    const M: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
-    let (y, m, _) = d.parts();
-    format!("{} {y}", M[m as usize - 1])
 }

@@ -17,6 +17,8 @@
 
 use afm_engine::attributes::Attr;
 use afm_engine::body::{Drills, body_now};
+use afm_engine::calendar::clock;
+use afm_engine::calendar::short_text_from;
 use afm_engine::calendar::{Date, Period, YearDates, recruiting_period};
 use afm_engine::player::{Level, PlayingTime};
 use afm_engine::positions::Position;
@@ -668,11 +670,6 @@ fn meetings(w: &World, kinds: &[afm_engine::world::folk::scene::Kind]) -> Vec<(D
     v
 }
 
-/// "9 AM", "12:30 PM".
-fn hour(m: u16) -> String {
-    afm_engine::calendar::zone::short_clock(m)
-}
-
 fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
     use afm_engine::world::folk::scene::Kind;
     let today = w.today;
@@ -703,7 +700,7 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
                         .map(|r| format!("the {r}"))
                         .or_else(|| title.strip_prefix("The holdover ").map(|r| format!("the {r}")))
                         .unwrap_or_else(|| title.to_lowercase());
-                    format!("{who} at {}", hour(m))
+                    format!("{who} at {}", clock(m))
                 })
                 .collect();
             let line = if list.is_empty() {
@@ -735,9 +732,9 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
             let at = meetings(w, &[Kind::TeamMeeting]).into_iter().next();
             let when = at.map_or(String::new(), |(d, m, _)| {
                 if d == today {
-                    format!("Tonight at {}: ", hour(m))
+                    format!("Tonight at {}: ", clock(m))
                 } else {
-                    format!("{}, {}: ", date_text(d), hour(m))
+                    format!("{}, {}: ", date_text(d), clock(m))
                 }
             });
             (
@@ -749,7 +746,7 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
         }
         "flight" => {
             let at = meetings(w, &[Kind::FlightRisks]).into_iter().next();
-            let when = at.map_or(String::new(), |(_, m, _)| format!(" at {}", hour(m)));
+            let when = at.map_or(String::new(), |(_, m, _)| format!(" at {}", clock(m)));
             // The college transfer windows; an NFL roster has none.
             let college = matches!(t, TeamRef::College(_));
             let window =
@@ -793,7 +790,7 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
                 format!(
                     " {} at {}{}.",
                     title,
-                    hour(m),
+                    clock(m),
                     if d == today { String::new() } else { format!(", {}", date_text(d)) }
                 )
             });
@@ -1319,7 +1316,7 @@ fn moments(w: &World, me: TeamRef) -> Vec<Moment> {
                     date: y.trade_deadline.date,
                     page: "contracts",
                     title: "The trade deadline".into(),
-                    text: "No more trades after 4 pm today until the new league year. A trade puts the player's remaining bonus on the seller's cap now.".into(),
+                    text: "No more trades after 4 PM ET today until the new league year. A trade puts the player's remaining bonus on the seller's cap now.".into(),
                     who: Job::CapManager,
                 });
                 out.push(Moment {
@@ -1450,7 +1447,7 @@ fn page(g: &mut Game, args: &Value) -> Reply {
             fresh
         })
         .take(3)
-        .map(|m| json!({ "d": short_date(m.0, today), "t": m.2, "s": m.3 }))
+        .map(|m| json!({ "d": short_text_from(m.0, today), "t": m.2, "s": m.3 }))
         .collect();
     let mut due: Vec<&str> =
         marks.iter().filter(|m| today.days_to(m.0) <= 31).flat_map(|m| m.1.iter().copied()).collect();
@@ -1480,12 +1477,6 @@ fn page(g: &mut Game, args: &Value) -> Reply {
         "read": help(w).map_or(Vec::new(), |h| h.read.clone()),
         "help": help(w).map_or("full", |h| level_key(h.level)),
     }))
-}
-
-fn short_date(d: Date, today: Date) -> String {
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let m = M[(d.month() - 1) as usize];
-    if d.year() == today.year() { format!("{} {m}", d.day()) } else { format!("{m} {}", d.year()) }
 }
 
 /// The year's dates that touch the pages: (date, pages, what, why it

@@ -81,7 +81,7 @@ fn every_week_has_its_beat_from_the_years_calendar() {
     let w16 = &weeks[15];
     assert_eq!(w16.monday, Date::ymd(2026, 4, 13));
     assert_eq!(w16.line(), "Week 16: the road opens Wednesday, the spring game is Saturday.");
-    assert_eq!(w16.period, "Contact from Apr 15");
+    assert_eq!(w16.period, "Contact from 15 Apr");
     // Signing day is week 6's beat, the May list week 22's.
     assert!(weeks[5].beat.starts_with("Signing day is Wednesday"), "{}", weeks[5].beat);
     assert!(weeks[5].on.iter().any(|x| x.0 == Date::ymd(2026, 2, 4)));

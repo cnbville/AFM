@@ -73,7 +73,7 @@ impl World {
         let start = zone::SECTION_HOURS[Zone::section_of(now.minute)] * 60;
         // Before 5 AM the night belongs to the day before's 10 PM section.
         let date = if now.minute < 5 * 60 { now.date.add(-1) } else { now.date };
-        format!("{}, {}", day_text(date), zone::short_clock(start))
+        format!("{}, {}", day_text(date), zone::clock(start))
     }
 
     /// "7:30 PM": an Eastern moment on your local clock ("All day" when it
@@ -272,12 +272,8 @@ impl World {
     }
 }
 
-/// "Fri 24 Apr".
-pub fn day_text(d: Date) -> String {
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let (_, m, day) = d.parts();
-    format!("{} {day} {}", d.weekday().short(), MONTHS[m as usize - 1])
-}
+/// "Fri 24 Apr": the calendar's one date helper (`calendar::text`).
+pub use crate::calendar::day_text;
 
 /// A club's zone in the other pro leagues, by its town.
 fn other_zone(city: &str) -> Zone {

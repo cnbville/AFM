@@ -4,6 +4,7 @@
 //! need. Nothing here changes an AI team; a world without a seat plays
 //! exactly as before.
 
+use crate::calendar::date_text;
 use crate::calendar::{Date, Moment};
 use crate::game::GameStats;
 use crate::positions::Position;
@@ -408,7 +409,7 @@ impl World {
                     "The combine opens",
                     format!(
                         "The combine opens in Indianapolis today: interview the prospects on your list by {}.",
-                        y.combine_end.pretty()
+                        date_text(y.combine_end)
                     ),
                 );
                 add(d == y.tag_deadline.date, "The tag deadline", "The franchise tag deadline is today.".into());
@@ -454,8 +455,8 @@ impl World {
                     d == y.june_1
                         && self.rules.salary_cap.is_some()
                         && s.nfl_team.is_some_and(|t| fo::yours(self, t, fo::Duty::Cap)),
-                    "June 1",
-                    "June 1: from today a release spreads his dead money over two years.".into(),
+                    "1 June",
+                    "1 June: from today a release spreads his dead money over two years.".into(),
                 );
                 add(d == y.cutdown.date, "Cutdown day", "Cutdown day: rosters go to 53 today.".into());
                 add(d == y.trade_deadline.date, "The trade deadline", "The trade deadline is today.".into());
@@ -469,7 +470,7 @@ impl World {
                                 && self.people[i].pro.as_ref().is_some_and(|c| c.status == pro::Status::Roster)
                         }),
                     "The tagged players' deadline",
-                    "The last day for a long-term deal with your tagged player: after 4pm ET he plays the year on the tag.".into(),
+                    "The last day for a long-term deal with your tagged player: after 4 PM ET he plays the year on the tag.".into(),
                 );
                 add(
                     d == y.fifth_year_option
@@ -512,7 +513,7 @@ impl World {
                         && self.rules.junior_officials
                         && s.program.is_some_and(|c| fo::yours_program(self, c, fo::Duty::Visits)),
                     "Junior official visits open",
-                    "Juniors may take official visits from today to June 30: set them on your recruiting desk.".into(),
+                    "Juniors may take official visits from today to 30 June: set them on your recruiting desk.".into(),
                 );
                 // The NFL's advisory committee takes names to December 10
                 // (`scouting::own::request_advisory`), and your

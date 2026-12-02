@@ -3318,9 +3318,11 @@ pub const PANELS: &[Panel] = &[
         area: "C40",
         title: r#"Portal entrants a year by division"#,
         kind: "line",
-        note: r#"Every portal entry (`recruiting_log.portal`) by the division he left, against NCAA 2021-2022 (FBS 2,531 then 2,918; FCS 2,085 in 2022) and Hudl 2025."#,
+        note: r#"Every portal entry (`recruiting_log.portal`, walk-ons in) by the division he left, against the NCAA's 2021-2022 counts (FBS 2,531 then 2,918; FCS 2,085 in 2022) and, for the last two cycles, the reports of all FBS players (2024, the December 2024 and April 2025 windows: more than 4,900 and FCS more than 3,200; 2025, the January 2026 window: nearly 4,000) and of FBS scholarship players (2024: 4,201 on On3's count, which players it counts is not confirmed; 2025: just under 3,300). The year is the football year (the record rolls over after the Super Bowl). The 2024 and 2025 figures are reported, not verified: search summaries of pages the cloud environment could not open (`docs/research/fbs-classes-and-portal-real.md`). Hudl's 2025 point (3,681, tracked entrants only) is gone."#,
         sql: r#"SELECT year, SUM("from" = 'FBS') AS fbs, SUM("from" = 'FCS') AS fcs, SUM("from" NOT IN ('FBS', 'FCS')) AS lower,
-                CASE year WHEN 2021 THEN 2531 WHEN 2022 THEN 2918 WHEN 2025 THEN 3681 END AS real_fbs, CASE year WHEN 2022 THEN 2085 WHEN 2025 THEN 665 END AS real_fcs
+                CASE year WHEN 2021 THEN 2531 WHEN 2022 THEN 2918 WHEN 2024 THEN 4900 WHEN 2025 THEN 4000 END AS real_fbs,
+                CASE year WHEN 2024 THEN 4201 WHEN 2025 THEN 3300 END AS real_fbs_aid,
+                CASE year WHEN 2022 THEN 2085 WHEN 2024 THEN 3200 END AS real_fcs
            FROM recruiting_log__portal GROUP BY year ORDER BY year"#,
         says: None,
         needs: W,

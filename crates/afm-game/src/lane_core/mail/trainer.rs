@@ -5,6 +5,7 @@
 //! hurt, the day he is back, what it was), so nothing here raises a world
 //! event. An NFL seat has its own injury report (`mail::injuries`).
 
+use afm_engine::calendar::date_text;
 use std::collections::HashSet;
 
 use afm_engine::calendar::Date;
@@ -131,7 +132,7 @@ pub(super) fn report(pen: &mut Pen, d: Date, game: Option<Date>) {
                     p.last_role.map_or("", views::role_words).into(),
                     what(h),
                     out_words(days),
-                    h.until.pretty(),
+                    date_text(h.until),
                 ]);
                 shown += 1;
             }

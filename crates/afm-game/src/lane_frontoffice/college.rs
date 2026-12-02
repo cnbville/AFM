@@ -4,6 +4,8 @@
 //! your staff's read as a range, potential only in words, and a recruit's
 //! interest in your staff's words, never a number.
 
+use afm_engine::calendar::date_text;
+use afm_engine::calendar::day_text;
 use std::collections::HashMap;
 
 use afm_engine::calendar::Date;
@@ -256,7 +258,7 @@ fn act(game: &mut Game, cmd: &str, args: &Value) -> Reply {
         "nil_clear" => {
             let n = desk::clear_deals(w)?;
             format!(
-                "{n} {} set to nothing. Each pays nothing on July 1 until you set it.",
+                "{n} {} set to nothing. Each pays nothing on 1 July until you set it.",
                 afm_engine::world::folk::noun(n, "deal")
             )
         }
@@ -328,10 +330,10 @@ fn chain_view(w: &World, _j: usize) -> Reply {
         Some(json!({
             "id": r.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p),
             "stars": stars_of(p), "hs": hs_brief(w, p.hs), "coach": coach(r.coach),
-            "film": r.film.map(coach), "date": short_date(r.date), "read": [r.read.0, r.read.1], "line": r.line,
+            "film": r.film.map(coach), "date": day_text(r.date), "read": [r.read.0, r.read.1], "line": r.line,
             "now": reads::overall(w, k).json(), "yours": reads::mine(w, k).json(),
             "conviction": r.conviction, "argue": argue(r.conviction), "why": r.why, "gem": r.gem, "pull": r.pull,
-            "answer": format!("{:?}", r.answer), "answered": r.answered.map(short_date),
+            "answer": format!("{:?}", r.answer), "answered": r.answered.map(day_text),
         }))
     };
     let waiting: Vec<Value> = chain::waiting(w).into_iter().filter_map(rec).collect();
@@ -345,7 +347,7 @@ fn chain_view(w: &World, _j: usize) -> Reply {
             let (k, p) = who(x.id)?;
             Some(json!({
                 "id": x.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p),
-                "stars": x.stars, "hs": hs_brief(w, p.hs), "coach": coach(x.coach), "date": short_date(x.date),
+                "stars": x.stars, "hs": hs_brief(w, p.hs), "coach": coach(x.coach), "date": day_text(x.date),
                 "why": x.why, "then": [x.read.0, x.read.1], "now": reads::overall(w, k).json(),
                 "yours": reads::mine(w, k).json(), "flag": x.flag, "back": x.back,
                 "where": views::where_now(w, p),
@@ -380,32 +382,8 @@ fn hs_brief(w: &World, h: usize) -> Value {
     views::team_brief(w, TeamRef::HighSchool(h))
 }
 
-fn date(d: Date) -> String {
-    views::date_text(d)
-}
-
-fn short_date(d: Date) -> String {
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let (_, m, day) = d.parts();
-    format!("{} {day} {}", d.weekday().short(), M[(m - 1) as usize])
-}
-
 fn month(d: Date) -> &'static str {
-    const M: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
-    M[(d.month() - 1) as usize]
+    afm_engine::calendar::month_name(d.month())
 }
 
 fn standing_key(s: Standing) -> &'static str {
@@ -571,7 +549,7 @@ pub(crate) fn interest(w: &World, j: usize, i: usize, offered: bool) -> Interest
                 None => Interest {
                     words: "Committed to you".into(),
                     tone: "good",
-                    reason: format!("{first} committed on {}. He sounds settled.", short_date(c.1)),
+                    reason: format!("{first} committed on {}. He sounds settled.", day_text(c.1)),
                     leader: Some(j),
                 },
             };
@@ -588,7 +566,7 @@ pub(crate) fn interest(w: &World, j: usize, i: usize, offered: bool) -> Interest
             reason: if listening {
                 format!("He still takes your calls. {reason}")
             } else {
-                format!("He committed on {}. It would take something big.", short_date(c.1))
+                format!("He committed on {}. It would take something big.", day_text(c.1))
             },
             leader: Some(c.0),
         };
@@ -709,17 +687,17 @@ fn schools(w: &World, j: usize, i: usize) -> Vec<Value> {
             if p.cal.signed.is_some_and(|s| s.program == x) {
                 bits.push("Signed".into());
             } else if let Some(c) = p.cal.commit.filter(|c| c.0 == x) {
-                bits.push(format!("Committed {}", short_date(c.1)));
+                bits.push(format!("Committed {}", day_text(c.1)));
             } else {
                 bits.push("Offer".into());
             }
             if let Some(v) = p.cal.visits.iter().find(|v| v.0 == x && v.2 == Visit::Official) {
-                bits.push(format!("official visit {}", short_date(v.1)));
+                bits.push(format!("official visit {}", day_text(v.1)));
             } else if x == j
                 && let Some(v) =
                     w.front_office.college.visits.iter().find(|v| v.id == p.player.id && v.state == VisitState::Set)
             {
-                bits.push(format!("{} set {}", v.kind.name().to_lowercase(), short_date(v.date)));
+                bits.push(format!("{} set {}", v.kind.name().to_lowercase(), day_text(v.date)));
             } else if let Some(v) = p.cal.visits.iter().find(|v| v.0 == x && v.2 == Visit::Unofficial) {
                 bits.push(format!("unofficial in {}", month(v.1)));
             } else if p.cal.visits.iter().any(|v| v.0 == x && v.2 == Visit::Home) {
@@ -746,7 +724,7 @@ fn visits_of(w: &World, j: usize, p: &Person) -> Vec<Value> {
             Visit::Home => "Home visit",
             Visit::DropIn => "Drop-in at practice",
         };
-        v.push((e.1, json!({ "date": date(e.1), "d": e.1.0, "kind": kind, "state": "Done", "note": "" })));
+        v.push((e.1, json!({ "date": date_text(e.1), "d": e.1.0, "kind": kind, "state": "Done", "note": "" })));
     }
     for x in w.front_office.college.visits.iter().filter(|x| x.id == p.player.id && x.state != VisitState::Done) {
         let state = match x.state {
@@ -755,7 +733,7 @@ fn visits_of(w: &World, j: usize, p: &Person) -> Vec<Value> {
             VisitState::Off => "Off",
             VisitState::Done => "Done",
         };
-        v.push((x.date, json!({ "date": date(x.date), "d": x.date.0, "kind": x.kind.name(), "key": x.kind.key(), "state": state, "note": x.note })));
+        v.push((x.date, json!({ "date": date_text(x.date), "d": x.date.0, "kind": x.kind.name(), "key": x.kind.key(), "state": state, "note": x.note })));
     }
     v.sort_by_key(|x| x.0);
     v.into_iter().map(|x| x.1).collect()
@@ -820,8 +798,8 @@ fn recruit_row(
         "leader": it.leader.map(|x| brief(w, x)),
         "offers": offers,
         "offered": offered,
-        "offered_on": t.and_then(|t| t.offered).map(date),
-        "pulled": t.and_then(|t| t.pulled).map(date),
+        "offered_on": t.and_then(|t| t.offered).map(date_text),
+        "pulled": t.and_then(|t| t.pulled).map(date_text),
         "by": t.map(|t| source_word(t.by)),
         "why": t.and_then(|t| t.why.clone()),
         "priority": t.is_some_and(|t| t.priority),
@@ -830,7 +808,7 @@ fn recruit_row(
         "qualifies": desk::qualifies(w, j, i),
         "committable": committable,
         "place": place.map(|k| k + 1),
-        "next": next.map(|n| json!({ "date": short_date(n.0), "what": n.1 })),
+        "next": next.map(|n| json!({ "date": day_text(n.0), "what": n.1 })),
         "on_board": t.is_some(),
         "reader": reader_name(w, j, p.player.position),
     });
@@ -994,15 +972,15 @@ fn calendar(w: &World) -> Value {
     let dates: Vec<Value> = desk::key_dates(w)
         .into_iter()
         .take(14)
-        .map(|(d, t)| json!({ "date": short_date(d), "full": date(d), "in": w.today.days_to(d), "text": t }))
+        .map(|(d, t)| json!({ "date": day_text(d), "full": date_text(d), "in": w.today.days_to(d), "text": t }))
         .collect();
     let next = desk::next_signing(w);
     json!({
-        "today": date(w.today),
+        "today": date_text(w.today),
         "period": period,
         "rule": rule,
         "dates": dates,
-        "signing": next.map(|(d, n)| json!({ "date": short_date(d), "full": date(d), "in": w.today.days_to(d), "name": n })),
+        "signing": next.map(|(d, n)| json!({ "date": day_text(d), "full": date_text(d), "in": w.today.days_to(d), "name": n })),
     })
 }
 
@@ -1054,7 +1032,7 @@ fn fresh_json(w: &World) -> Value {
         return Value::Null;
     }
     json!({
-        "until": date(until),
+        "until": date_text(until),
         "days": w.today.days_to(until) + 1,
         "offers": out.len(),
         "commits": out.iter().filter(|x| x.1).count(),
@@ -1304,7 +1282,7 @@ fn map(w: &World, j: usize) -> Reply {
                 { "k": match floor { 0 | 1 => "Unrated".to_string(), 2 => "1 star or none".to_string(), f => format!("{} or fewer", f - 1) }, "v": split[2] },
             ],
             "rank": rank, "rank_of": of, "conf_rank": conf_rank, "conf_of": conf_of, "average": average,
-            "signing": next.map(|(d, n)| json!({ "date": short_date(d), "name": n })),
+            "signing": next.map(|(d, n)| json!({ "date": day_text(d), "name": n })),
         },
     }))
 }
@@ -1359,7 +1337,7 @@ fn home_weekends(w: &World, j: usize) -> Vec<Value> {
         .filter(|(d, _)| *d > w.today)
         .map(|(d, opp)| {
             let n = set.iter().filter(|s| s.0 == d).count();
-            json!({ "date": short_date(d), "opp": brief(w, opp), "officials": n })
+            json!({ "date": day_text(d), "opp": brief(w, opp), "officials": n })
         })
         .collect()
 }
@@ -1393,7 +1371,7 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
         views::offers_of(p)
             .into_iter()
             .map(|x| {
-                let date = early.iter().find(|o| o.0 == x).map_or_else(|| "Later".to_string(), |o| short_date(o.1));
+                let date = early.iter().find(|o| o.0 == x).map_or_else(|| "Later".to_string(), |o| day_text(o.1));
                 json!({ "team": brief(w, x), "date": date })
             })
             .collect()
@@ -1476,8 +1454,8 @@ fn visit_options(w: &World, i: usize, id: u32) -> Vec<Value> {
             json!({
                 "key": k.key(),
                 "name": k.name(),
-                "set": set.map(|x| json!({ "d": x.date.0, "date": date(x.date), "note": x.note })),
-                "days": days.iter().map(|(d, w2)| json!({ "d": d.0, "date": short_date(*d), "word": w2 })).collect::<Vec<_>>(),
+                "set": set.map(|x| json!({ "d": x.date.0, "date": date_text(x.date), "note": x.note })),
+                "days": days.iter().map(|(d, w2)| json!({ "d": d.0, "date": day_text(*d), "word": w2 })).collect::<Vec<_>>(),
                 "why": why,
             })
         })
@@ -1539,7 +1517,7 @@ fn visits(w: &World, j: usize) -> Reply {
         Some(json!({
             "id": v.id, "name": p.name, "pos": p.player.position.name(), "stars": stars_of(p),
             "cls": views::class_text(w, p), "town": views::hometown(w, p),
-            "kind": v.kind.name(), "key": v.kind.key(), "date": short_date(v.date), "d": v.date.0,
+            "kind": v.kind.name(), "key": v.kind.key(), "date": day_text(v.date), "d": v.date.0,
             "in": w.today.days_to(v.date), "state": state, "note": v.note,
             "interest": interest(w, j, i, w.front_office.college.board.iter().any(|t| t.id == v.id && t.offered.is_some() && t.pulled.is_none())).words,
         }))
@@ -1587,7 +1565,7 @@ fn visits(w: &World, j: usize) -> Reply {
         if days.is_empty() {
             break;
         }
-        weeks.push(json!({ "start": short_date(start), "days": days }));
+        weeks.push(json!({ "start": day_text(start), "days": days }));
         day = start.add(7);
     }
     Ok(json!({
@@ -1684,7 +1662,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
                 "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "stars": stars_of(p),
                 "from": brief(w, c), "division": w.programs[c].division.name(), "cls": views::class_text(w, p),
                 "left": seasons_ahead(w, p, mine_div), "role": p.last_role.map(views::role_words), "read": read.json(),
-                "why": e.why, "entered": short_date(e.entered), "decide": short_date(e.decide_by),
+                "why": e.why, "entered": day_text(e.entered), "decide": day_text(e.decide_by),
                 "days": today.days_to(e.decide_by).max(0), "held": e.on_hold(),
                 "offered": t.is_some_and(|t| t.offered.is_some()), "nil": t.and_then(|t| t.nil),
                 "coll": t.and_then(|t| t.nil_coll), "years": t.map_or(0, |t| t.years),
@@ -1735,7 +1713,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
         roster.push(json!({
             "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p),
             "role": p.last_role.map(views::role_words), "read": reads::overall(w, i).json(), "yours": reads::mine(w, i).json(),
-            "risk": risk, "tone": tone, "why": why, "hold": hold, "talk": talk.map(|t| json!({ "date": short_date(t.date), "answer": t.answer })),
+            "risk": risk, "tone": tone, "why": why, "hold": hold, "talk": talk.map(|t| json!({ "date": day_text(t.date), "answer": t.answer })),
             "in_portal": p.cal.portal.is_some(), "nil": p.nil_income, "stars": stars_of(p), "done": done,
             "rank": if p.cal.portal.is_some() { 0 } else if done { 5 } else if lean > 0.25 || p.cal.whispered { 1 } else if lean > 0.1 { 2 } else if lean > 0.03 { 3 } else { 4 },
         }));
@@ -1761,7 +1739,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
                 "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "from": brief(w, c),
                 "division": w.programs[c].division.name(), "cls": views::class_text(w, p), "stars": stars_of(p),
                 "role": p.last_role.map(views::role_words), "read": views::person_index(w, p.player.id).map_or(reads::Read::NotSeen, |k| reads::overall(w, k)).json(),
-                "contacted": t.and_then(|t| t.contacted).map(short_date), "leaked": t.is_some_and(|t| t.leaked),
+                "contacted": t.and_then(|t| t.contacted).map(day_text), "leaked": t.is_some_and(|t| t.leaked),
             }),
         ));
     }
@@ -1791,18 +1769,18 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
             };
             Some(json!({
                 "id": t.id, "name": p.name, "pos": p.player.position.name(), "from": brief(w, t.from),
-                "status": status, "offered": t.offered.map(short_date), "nil": t.nil, "coll": t.nil_coll,
-                "decide": p.cal.portal.filter(|e| !e.on_hold()).map(|e| short_date(e.decide_by)), "settled": t.settled,
+                "status": status, "offered": t.offered.map(day_text), "nil": t.nil, "coll": t.nil_coll,
+                "decide": p.cal.portal.filter(|e| !e.on_hold()).map(|e| day_text(e.decide_by)), "settled": t.settled,
                 "answer": desk::reaction(w, t.id, desk::MoneyKind::Portal).map(answer_json),
                 "interest": (!t.settled && p.cal.portal.is_some()).then(|| { let it = portal_interest(w, j, i, t); json!({ "words": it.words, "tone": it.tone }) }),
-                "promise": t.promise.map(|x| promise_words(x.0)), "committed": t.committed.filter(|_| !t.settled).map(short_date),
-                "next": t.visits.iter().filter(|v| v.state == VisitState::Set && v.date >= today).min_by_key(|v| v.date).map(|v| format!("{}, {}", v.kind.name(), short_date(v.date))),
+                "promise": t.promise.map(|x| promise_words(x.0)), "committed": t.committed.filter(|_| !t.settled).map(day_text),
+                "next": t.visits.iter().filter(|v| v.state == VisitState::Set && v.date >= today).min_by_key(|v| v.date).map(|v| format!("{}, {}", v.kind.name(), day_text(v.date))),
             }))
         })
         .collect();
     let windows: Vec<Value> = desk::windows(w)
         .into_iter()
-        .map(|(o, c, n)| json!({ "name": n, "opens": short_date(o), "closes": short_date(c), "open": o <= today && today <= c, "in": today.days_to(o) }))
+        .map(|(o, c, n)| json!({ "name": n, "opens": day_text(o), "closes": day_text(c), "open": o <= today && today <= c, "in": today.days_to(o) }))
         .collect();
     let rule = w.changes.rules(w.year).transfer;
     use afm_engine::calendar::rules::TransferRule;
@@ -1982,7 +1960,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
                         "flat" => "Polite, he'll think it over",
                         _ => "It cooled him",
                     };
-                    json!({ "date": short_date(x.date), "place": place, "pitch": x.pitch, "how": how })
+                    json!({ "date": day_text(x.date), "place": place, "pitch": x.pitch, "how": how })
                 })
                 .collect()
         })
@@ -1998,7 +1976,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
                         VisitState::Off => "Off",
                         VisitState::Done => "Done",
                     };
-                    json!({ "date": date(v.date), "kind": v.kind.name(), "key": v.kind.key(), "state": state, "note": v.note })
+                    json!({ "date": date_text(v.date), "kind": v.kind.name(), "key": v.kind.key(), "state": state, "note": v.note })
                 })
                 .collect()
         })
@@ -2018,8 +1996,8 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
             };
             json!({
                 "key": k.key(), "name": if k == VisitKind::Official { "Campus visit" } else { "Home visit" },
-                "set": set.map(|x| json!({ "d": x.date.0, "date": date(x.date), "note": x.note })),
-                "days": if had { Vec::new() } else { days.iter().map(|(d, w2)| json!({ "d": d.0, "date": short_date(*d), "word": w2 })).collect::<Vec<_>>() },
+                "set": set.map(|x| json!({ "d": x.date.0, "date": date_text(x.date), "note": x.note })),
+                "days": if had { Vec::new() } else { days.iter().map(|(d, w2)| json!({ "d": d.0, "date": day_text(*d), "word": w2 })).collect::<Vec<_>>() },
                 "why": why,
             })
         })
@@ -2027,7 +2005,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
     let status = if shopping {
         "In the portal".to_string()
     } else if let Some(x) = e.filter(|x| !x.on_hold() && p.stage == Stage::College) {
-        format!("He enters the portal on {}", short_date(x.entered))
+        format!("He enters the portal on {}", day_text(x.entered))
     } else if e.is_some() {
         "His team is still playing: he enters when its season ends".to_string()
     } else if c == Some(j) && t.is_none_or(|t| t.from != j) {
@@ -2054,7 +2032,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
     let more = json!({
         "status": status, "shopping": shopping, "why": e.map(|e| e.why.to_string()),
         // A held entrant's dates wait for his team's season to end.
-        "entered": open.map(|e| short_date(e.entered)), "decide": open.map(|e| short_date(e.decide_by)),
+        "entered": open.map(|e| day_text(e.entered)), "decide": open.map(|e| day_text(e.decide_by)),
         "days": open.map(|e| today.days_to(e.decide_by).max(0)), "sits": sits,
         "interest": it.as_ref().map(|it| it.words.clone()), "tone": it.as_ref().map(|it| it.tone), "reason": it.as_ref().map(|it| it.reason.clone()),
         "schools": schools, "schools_n": race.len(),
@@ -2066,10 +2044,10 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         "usual": if ncaa::nil_era(w.year) { pot_total / 40.0 } else { 0.0 },
         "coll_usual": if ncaa::nil_era(w.year) { coll_pot / 40.0 } else { 0.0 },
         "answer": desk::reaction(w, id, desk::MoneyKind::Portal).map(answer_json),
-        "committed": t.and_then(|t| t.committed).map(short_date),
-        "promise": t.and_then(|t| t.promise).map(|x| json!({ "words": promise_words(x.0), "date": short_date(x.1) })),
+        "committed": t.and_then(|t| t.committed).map(day_text),
+        "promise": t.and_then(|t| t.promise).map(|x| json!({ "words": promise_words(x.0), "date": day_text(x.1) })),
         "called_today": t.is_some_and(|t| t.called == Some(today)),
-        "contacted": t.and_then(|t| t.contacted).map(short_date),
+        "contacted": t.and_then(|t| t.contacted).map(day_text),
         "talks": talks, "visits": visits, "options": options,
         // What pulls him, as his file reads it (talk facts lane L7).
         "pulls": super::pulls::section(w, i),
@@ -2094,7 +2072,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
 
 /// A player's first answer to your money (N1), for a screen.
 fn answer_json(r: &desk::Reaction) -> Value {
-    json!({ "mood": r.mood.key(), "word": r.mood.word(), "text": r.text, "date": short_date(r.date), "money": r.money })
+    json!({ "mood": r.mood.key(), "word": r.mood.word(), "text": r.text, "date": day_text(r.date), "money": r.money })
 }
 
 fn budget_json(w: &World, j: usize) -> Value {
@@ -2209,7 +2187,7 @@ fn nil(w: &World, j: usize) -> Reply {
         "house": two,
         "yours": true,
         "year": year,
-        "pay_day": short_date(Date::ymd(if w.today >= Date::ymd(w.today.year(), 7, 1) { w.today.year() + 1 } else { w.today.year() }, 7, 1)),
+        "pay_day": day_text(Date::ymd(if w.today >= Date::ymd(w.today.year(), 7, 1) { w.today.year() + 1 } else { w.today.year() }, 7, 1)),
         "budget": budget_json(w, j),
         "rows": rows,
         "promised": promised,
@@ -2305,9 +2283,9 @@ fn walk_ons(w: &World, j: usize) -> Reply {
         "squad": { "n": squad, "cap": cap, "whole": whole },
         "rows": rows.into_iter().map(|r| r.2).collect::<Vec<_>>(),
         "tryout": {
-            "from": short_date(from), "to": short_date(to),
+            "from": day_text(from), "to": day_text(to),
             "can": rule.is_ok(), "why": rule.err(),
-            "held": held.map(|t| short_date(t.date)),
+            "held": held.map(|t| day_text(t.date)),
             "came": came,
             "looks": walk::TRYOUT_LOOKS,
         },

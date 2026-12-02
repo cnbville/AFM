@@ -342,21 +342,6 @@ fn clock(w: &World, team: Team) -> Option<Clock> {
     }
 }
 
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
 fn ordinal(d: u32) -> String {
     let s = match (d % 10, d % 100) {
         (_, 11..=13) => "th",
@@ -368,15 +353,11 @@ fn ordinal(d: u32) -> String {
     format!("{d}{s}")
 }
 
-/// "the 2nd" within the month, "January 2" further off.
+/// "the 2nd" within the month, "2 January" further off.
 fn day_words(today: Date, d: Date) -> String {
     let (_, m0, _) = today.parts();
     let (_, m, day) = d.parts();
-    if m == m0 && today.days_to(d) < 31 {
-        format!("the {}", ordinal(day))
-    } else {
-        format!("{} {}", MONTHS[m as usize - 1], ordinal(day))
-    }
+    if m == m0 && today.days_to(d) < 31 { format!("the {}", ordinal(day)) } else { crate::calendar::date_words(d) }
 }
 
 fn clock_words(w: &World, c: Option<Clock>) -> String {
@@ -389,7 +370,7 @@ fn clock_words(w: &World, c: Option<Clock>) -> String {
             format!("The window opens on {}.", day_words(today, open))
         }
         Some(Clock::Window { open, .. }) => {
-            format!("The next window is in {}.", MONTHS[open.parts().1 as usize - 1])
+            format!("The next window is in {}.", crate::calendar::month_name(open.month()))
         }
         Some(Clock::Nfl { day, what }) => format!("{} is on {}.", capital(what), day_words(today, day)),
         Some(Clock::Season { .. }) => "The season is the clock: he plays this fall or he doesn't.".into(),
@@ -1401,7 +1382,7 @@ mod tests {
     #[test]
     fn day_words_say_the_day() {
         let today = Date::ymd(2025, 12, 31);
-        assert_eq!(day_words(today, Date::ymd(2026, 1, 2)), "January 2nd");
+        assert_eq!(day_words(today, Date::ymd(2026, 1, 2)), "2 January");
         assert_eq!(day_words(Date::ymd(2026, 1, 1), Date::ymd(2026, 1, 2)), "the 2nd");
     }
 }

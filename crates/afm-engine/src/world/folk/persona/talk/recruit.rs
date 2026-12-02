@@ -47,6 +47,7 @@ use super::super::terms::{Give, Offer, Request, Valuing, Weighed};
 use super::super::wants::{Want, WantKind, Willing};
 use super::store::Open;
 use super::{DEALS, hits};
+use crate::calendar::date_text;
 use crate::calendar::{Date, Loudness};
 use crate::world::World;
 use crate::world::background::Decider;
@@ -730,7 +731,7 @@ pub fn turn(w: &World, s: &Scene, reading: &Reading, t: &mut Turn) {
                 Some(d) => {
                     // What the coach did, from the recruit's side (it read
                     // "You invite him", the talks audit of 2026-11-16).
-                    t.say.heard.push(format!("He invites you to an official visit on {}", d.pretty()));
+                    t.say.heard.push(format!("He invites you to an official visit on {}", date_text(d)));
                     // The invite is his to take, not one he'll "hear more
                     // about" (the general invite's words).
                     t.say.released.retain(|x| x != "He'll hear more about that once it's set.");
@@ -744,7 +745,7 @@ pub fn turn(w: &World, s: &Scene, reading: &Reading, t: &mut Turn) {
                         Ok(_) => {
                             t.say
                                 .released
-                                .push(format!("His answer: yes, he'll take the official visit on {}.", d.pretty()));
+                                .push(format!("His answer: yes, he'll take the official visit on {}.", date_text(d)));
                             t.confirm.push(super::super::ear::Confirm::Request(Request::Other(VISIT.into())));
                         }
                         Err(no) => {

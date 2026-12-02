@@ -10,6 +10,7 @@
 //! history on Jan 1, so the takeover comes before the January window.
 //! Usage: coach_change_check [history_years] [seed] [programs]
 
+use afm_engine::calendar::date_text;
 use std::collections::HashMap;
 
 use afm_engine::player::PlayingTime;
@@ -69,7 +70,7 @@ fn main() {
         afm_engine::save::write_world(&w, &file, "check", "now", None).expect("write");
         w
     };
-    println!("built in {:.0}s; today {} (world year {})", t.elapsed().as_secs_f64(), w.today.pretty(), w.year);
+    println!("built in {:.0}s; today {} (world year {})", t.elapsed().as_secs_f64(), date_text(w.today), w.year);
 
     // (1) The AI's changes: entrants per FBS program and cycle.
     let mut entrants: HashMap<(usize, i32), (u32, u32)> = HashMap::new();
@@ -203,7 +204,7 @@ fn main() {
         .collect();
     losing.sort_by_key(|x| x.0);
     let pick: Vec<_> = losing.iter().step_by((losing.len() / n_seats.max(1)).max(1)).take(n_seats).collect();
-    println!("\nYour takeover on {} at {} losing FBS programs (last three seasons)", w.today.pretty(), pick.len());
+    println!("\nYour takeover on {} at {} losing FBS programs (last three seasons)", date_text(w.today), pick.len());
     // One world in memory at a time.
     drop(w);
     for promised in [false, true] {

@@ -60,6 +60,7 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
 /// seasons the world holds in memory are written there.
 pub fn on_open(home: &Path, w: &mut World, from: Option<&Path>) {
     let live = live(home);
+    crate::lane_data::forget_kept();
     w.detach_tallies();
     if live.exists()
         && let Err(e) = std::fs::remove_dir_all(&live)

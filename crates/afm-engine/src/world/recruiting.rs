@@ -3,6 +3,7 @@
 //! school (topic 6, 1.6), the draft, the transfer portal, tampering and NIL
 //! (topic 8).
 
+use crate::calendar::date_text;
 use rayon::prelude::*;
 
 use super::background::Decider;
@@ -4927,24 +4928,6 @@ fn keeps_looking(on_board: bool, offered: bool) -> bool {
     on_board || offered
 }
 
-fn month_name(m: u32) -> &'static str {
-    const M: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
-    M[(m.clamp(1, 12) - 1) as usize]
-}
-
 /// When a recruit makes up his mind (T5.2), from his personality and family:
 /// a kid who decides for himself and loves the game commits early; a family
 /// that enjoys the attention, or a handler shopping him, waits; an older
@@ -7350,7 +7333,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         if std::env::var("AFM_DEBUG").is_ok() {
             eprintln!(
                 "week {} {stage:?}: due {}, racing {}, leading {}, by bar {}",
-                today.pretty(),
+                date_text(today),
                 decided.len(),
                 racing.len(),
                 reads.len(),
@@ -7589,7 +7572,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     }
                     _ => services,
                 };
-                let late_when = format!(" in {}, after signing day", month_name(today.month()));
+                let late_when = format!(" in {}, after signing day", crate::calendar::month_name(today.month()));
                 let when = match stage {
                     SignStage::Early => " in the early signing period",
                     SignStage::JanuaryEnrollees => " as a January enrollee",
@@ -8987,11 +8970,11 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         }
     }
     let text = match which {
-        PortalWindow::Winter => format!("The transfer window opens until {}.", close.pretty()),
-        PortalWindow::Spring => format!("The spring transfer window opens until {}.", close.pretty()),
+        PortalWindow::Winter => format!("The transfer window opens until {}.", date_text(close)),
+        PortalWindow::Spring => format!("The spring transfer window opens until {}.", date_text(close)),
         PortalWindow::Graduate => format!("{} graduates look for a last season elsewhere.", entrants.len()),
         PortalWindow::CoachChange => {
-            format!("Players at programs with a new head coach may enter the portal until {}.", close.pretty())
+            format!("Players at programs with a new head coach may enter the portal until {}.", date_text(close))
         }
     };
     let loud = if which == PortalWindow::CoachChange { Loudness::Medium } else { Loudness::Big };

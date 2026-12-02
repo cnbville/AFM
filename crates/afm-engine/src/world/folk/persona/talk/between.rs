@@ -200,10 +200,10 @@ pub fn room(w: &World) -> Vec<String> {
 }
 
 /// When a past day was: "today", "yesterday", "on Saturday", "last week",
-/// "on March 3", with its year once it's most of a year back.
+/// "on 3 March", with its year once it's most of a year back.
 fn when(w: &World, d: Date) -> String {
     if d.days_to(w.today) > 300 {
-        format!("on {}, {}", words::date_words(d), d.parts().0)
+        format!("on {}", crate::calendar::date_words_year(d))
     } else {
         words::when_words(d, w.today)
     }
@@ -229,9 +229,9 @@ fn arrival(w: &World, kind: Kind) -> Option<String> {
     let role = stakes::your_role(w);
     let days = since.days_to(w.today).max(0);
     let on = when(w, since);
-    // "since March 3, 2021", never "since on March 3".
+    // "since 3 March 2021", never "since on 3 March".
     let from = match days {
-        d if d > 300 => format!("{}, {}", words::date_words(since), since.parts().0),
+        d if d > 300 => crate::calendar::date_words_year(since),
         _ => words::date_words(since),
     };
     // Inside two weeks the day says it ("today", "on Saturday"); past that
@@ -296,9 +296,9 @@ fn moment(w: &World, team: Team) -> Option<String> {
 /// A day ahead the way people say it, never read off a calendar: "on
 /// Saturday" inside a week, "in about a week", "in about two weeks", then
 /// "in early March", "in mid-March", "in late March" (a player told "spring
-/// opens on March 3" said the date back).
+/// opens on 3 March" said the date back).
 fn ahead(d: Date, t: Date) -> String {
-    let month = words::date_words(d).split(' ').next().unwrap_or_default().to_string();
+    let month = crate::calendar::month_name(d.month());
     match t.days_to(d) {
         ..=6 => words::when_words(d, t),
         7..=10 => "in about a week".into(),

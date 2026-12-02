@@ -11,7 +11,8 @@
 //!
 //! It only reads: nothing here moves a result.
 
-use afm_engine::calendar::Date;
+use afm_engine::calendar::iso;
+use afm_engine::calendar::short_text;
 use afm_engine::world::World;
 use afm_engine::world::capital::drive::{self, Drive, Stage};
 use afm_engine::world::capital::race::{self, Placed, Seen};
@@ -23,23 +24,11 @@ use crate::{Game, Reply};
 /// The longest list of rumors the page shows.
 const RUMORS: usize = 8;
 
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 pub fn call(game: &mut Game, cmd: &str, _args: &Value) -> Option<Reply> {
     Some(match cmd {
         "capital_pecking" => game.w().and_then(view),
         _ => return None,
     })
-}
-
-fn iso(d: Date) -> String {
-    let (y, m, dd) = d.parts();
-    format!("{y:04}-{m:02}-{dd:02}")
-}
-
-fn short(d: Date) -> String {
-    let (_, m, dd) = d.parts();
-    format!("{} {dd}", MONTHS[(m as usize).saturating_sub(1).min(11)])
 }
 
 fn pct(x: f64) -> i64 {
@@ -144,7 +133,7 @@ fn rumor_line(w: &World, seen: &[Seen]) -> Vec<Value> {
             }
             json!({
                 "title": race::headline(r.stage, them, &r.building),
-                "source": format!("{who}, {}", short(r.date)),
+                "source": format!("{who}, {}", short_text(r.date)),
                 "detail": detail.join(" "),
                 "program": them,
             })

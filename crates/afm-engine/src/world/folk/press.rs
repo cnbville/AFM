@@ -273,9 +273,8 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
         _ => format!(
             "The {} availability: the regulars, coffee, the same seats as always.",
             match s.date.weekday() {
-                Weekday::Wed => "Wednesday",
-                Weekday::Fri => "Friday",
-                _ => "Monday",
+                d @ (Weekday::Wed | Weekday::Fri) => d.name(),
+                _ => Weekday::Mon.name(),
             }
         ),
     };
