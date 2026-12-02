@@ -3,7 +3,7 @@
 //! drive chart, every snap with your call beside your staff's, the charts
 //! and the officials; and the live game's halftime and final screens.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use afm_engine::game::GameResult;
 use afm_engine::game::drives::{Drive, drives};
@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use super::film::Names;
 use super::{clock_text, down_text, quarter_text, spot, success, team_ref};
 use crate::lane_boards::flow::Wp;
+use crate::lane_data::rank;
 use crate::views;
 
 fn scrimmage(r: &PlayRecord) -> bool {
@@ -836,21 +837,23 @@ fn snap_counts(s: &GameStats, names: &Names) -> Value {
                 *count.entry((id, unit)).or_default() += 1;
             }
         }
-        let mut list: Vec<Value> = count
+        // Most snaps first; men with the same count in id order, whatever
+        // order the count kept them in.
+        let mut list: Vec<(u32, (u32, &str), Value)> = count
             .iter()
             .filter(|((id, _), _)| names.contains_key(id))
-            .map(|((id, unit), n)| {
-                let ui = match *unit {
+            .map(|(&(id, unit), &n)| {
+                let ui = match unit {
                     "OFF" => 0,
                     "DEF" => 1,
                     _ => 2,
                 };
-                let (nm, p) = names.get(id).cloned().unwrap_or_default();
-                json!({ "id": id, "name": nm, "pos": p, "unit": unit, "snaps": n, "share": (100.0 * *n as f64 / units[ui].max(1) as f64).round() })
+                let (nm, p) = names.get(&id).cloned().unwrap_or_default();
+                (n, (id, unit), json!({ "id": id, "name": nm, "pos": p, "unit": unit, "snaps": n, "share": (100.0 * n as f64 / units[ui].max(1) as f64).round() }))
             })
             .collect();
-        list.sort_by(|a, b| b["snaps"].as_u64().cmp(&a["snaps"].as_u64()));
-        players.push(list);
+        rank::order(&mut list, true, |x| x.0 as f64, |x| x.1);
+        players.push(list.into_iter().map(|x| x.2).collect::<Vec<_>>());
     }
     json!({ "personnel": personnel, "packages": packages, "players": players })
 }
@@ -1049,7 +1052,7 @@ pub fn halftime(r: &GameResult, mine: usize, names: &Names, sides: &[String; 2])
         })
     };
     // What works: your best and worst calls by play, and what hurt you.
-    let mut by_play: HashMap<String, (u32, f64)> = HashMap::new();
+    let mut by_play: BTreeMap<String, (u32, f64)> = BTreeMap::new();
     for p in first.iter().filter(|x| x.offense == mine) {
         let name = p.call.splitn(4, ' ').last().unwrap_or("").to_string();
         let e = by_play.entry(name).or_default();
@@ -1057,7 +1060,7 @@ pub fn halftime(r: &GameResult, mine: usize, names: &Names, sides: &[String; 2])
         e.1 += p.epa;
     }
     let mut bp: Vec<(String, (u32, f64))> = by_play.into_iter().filter(|x| x.1.0 >= 2).collect();
-    bp.sort_by(|a, b| (b.1.1 / b.1.0 as f64).total_cmp(&(a.1.1 / a.1.0 as f64)));
+    rank::order(&mut bp, true, |x| x.1.1 / x.1.0 as f64, |x| x.0.clone());
     let works: Vec<String> = bp
         .iter()
         .take(2)
@@ -1073,8 +1076,8 @@ pub fn halftime(r: &GameResult, mine: usize, names: &Names, sides: &[String; 2])
         .collect();
     // Coordinators' adjustments, each with its reason and the plan change.
     let mut adjust: Vec<Value> = Vec::new();
-    let mut tgt: HashMap<u32, (u32, f64)> = HashMap::new();
-    let mut cov: HashMap<u32, (u32, u32, f64)> = HashMap::new();
+    let mut tgt: BTreeMap<u32, (u32, f64)> = BTreeMap::new();
+    let mut cov: BTreeMap<u32, (u32, u32, f64)> = BTreeMap::new();
     for p in first.iter().filter(|x| x.kind == PlayType::Pass) {
         if p.offense == them
             && let Some(t) = p.target
@@ -1093,7 +1096,7 @@ pub fn halftime(r: &GameResult, mine: usize, names: &Names, sides: &[String; 2])
         }
     }
     let their_yds: f64 = tgt.values().map(|x| x.1).sum();
-    if let Some((&id, &(n, y))) = tgt.iter().max_by(|a, b| a.1.1.total_cmp(&b.1.1))
+    if let Some((&id, &(n, y))) = rank::best(tgt.iter(), true, |x| x.1.1, |x| *x.0)
         && y >= 50.0
         && y >= 0.4 * their_yds
     {
@@ -1103,7 +1106,7 @@ pub fn halftime(r: &GameResult, mine: usize, names: &Names, sides: &[String; 2])
                 "change": { "bracket": id },
             }));
     }
-    if let Some((&id, &(n, c, y))) = cov.iter().filter(|x| pos(*x.0) == "CB").max_by(|a, b| a.1.2.total_cmp(&b.1.2))
+    if let Some((&id, &(n, c, y))) = rank::best(cov.iter().filter(|x| pos(*x.0) == "CB"), true, |x| x.1.2, |x| *x.0)
         && c >= 3
         && y >= 40.0
     {

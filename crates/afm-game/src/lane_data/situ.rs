@@ -33,7 +33,7 @@ use afm_engine::world::tally::{self, calls, decide, games, teams};
 use afm_engine::world::units::Charge;
 use serde_json::{Value, json};
 
-use super::Charting;
+use super::{Charting, rank};
 use crate::views::{self, TeamRef};
 
 /// What a page reads: the level, the season, the team and your charting.
@@ -824,7 +824,7 @@ pub fn decisions(w: &World, args: &Value) -> Value {
     }
     // Each head coach's season against the model.
     let charge = Charge::new(w, sc.year);
-    let mut coaches: Vec<(f64, Value)> = all
+    let mut coaches: Vec<(f64, u32, Value)> = all
         .iter()
         .filter(|c| c.sum.weighed > 0)
         .map(|c| {
@@ -832,6 +832,7 @@ pub fn decisions(w: &World, args: &Value) -> Value {
             let agree = 100.0 * s.agreed as f64 / s.weighed.max(1) as f64;
             (
                 agree,
+                c.team,
                 json!({
                     "coach": coach_of(w, &sc, &charge, c.team as usize),
                     "team": super::team_json(w, sc.tier, c.team as usize),
@@ -841,7 +842,7 @@ pub fn decisions(w: &World, args: &Value) -> Value {
             )
         })
         .collect();
-    coaches.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rank::order(&mut coaches, true, |x| x.0, |x| x.1);
     let med = |f: &dyn Fn(&calls::Sums) -> Option<f64>| median(all.iter().filter_map(|c| f(&c.sum)).collect());
     m.insert(
         "median".into(),
@@ -855,7 +856,7 @@ pub fn decisions(w: &World, args: &Value) -> Value {
             "won": med(&|s| (s.challenges > 0).then(|| 100.0 * s.won as f64 / s.challenges as f64)),
         }),
     );
-    m.insert("coaches".into(), json!(coaches.into_iter().map(|c| c.1).collect::<Vec<_>>()));
+    m.insert("coaches".into(), json!(coaches.into_iter().map(|c| c.2).collect::<Vec<_>>()));
     m.insert("clear".into(), json!(100.0 * calls::CLEAR));
     m.insert("pick".into(), json!(pick_calls(w, &sc, &all)));
     Value::Object(m)
@@ -915,11 +916,11 @@ fn best_answer(
     how: &str,
     min: f32,
 ) -> Option<(String, f64, f32)> {
-    cells
+    let cells = cells
         .iter()
         .filter(|((_, v), s)| v == cov && s[0] >= min)
-        .map(|((c, _), s)| (c.clone(), measure_of(s, how), s[0]))
-        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|((c, _), s)| (c.clone(), measure_of(s, how), s[0]));
+    rank::best(cells, true, |x| x.1, |x| x.0.clone())
 }
 
 /// Item 27: concepts against coverages.
@@ -973,7 +974,7 @@ pub fn concepts(w: &World, args: &Value) -> Value {
         *con_n.entry(c.as_str()).or_default() += s[0];
     }
     let mut covs: Vec<&str> = cov_n.keys().copied().collect();
-    covs.sort_by(|a, b| cov_n[b].total_cmp(&cov_n[a]).then(a.cmp(b)));
+    rank::order(&mut covs, true, |v| cov_n[v] as f64, |v| *v);
     let mut cons: Vec<&str> = con_n.keys().copied().collect();
     cons.sort_by(|a, b| is_pass(b).cmp(&is_pass(a)).then(con_n[b].total_cmp(&con_n[a])).then(a.cmp(b)));
     let total: f32 = cov_n.values().sum();
@@ -1018,11 +1019,13 @@ pub fn concepts(w: &World, args: &Value) -> Value {
     // The tiles: your offense's view.
     if let Some(t) = team {
         let off = cc_cells(t, "o");
-        let mut seen_by: HashMap<&str, f32> = HashMap::new();
+        // Coverage by coverage in name order: a tie never goes to the
+        // hash map's order.
+        let mut seen_by: BTreeMap<&str, f32> = BTreeMap::new();
         for ((_, v), s) in &off {
             *seen_by.entry(v.as_str()).or_default() += s[0];
         }
-        let most = seen_by.iter().max_by(|a, b| a.1.total_cmp(b.1)).map(|(v, n)| (v.to_string(), *n));
+        let most = rank::best(seen_by.iter(), true, |x| *x.1 as f64, |x| *x.0).map(|(v, n)| (v.to_string(), *n));
         let off_total: f32 = seen_by.values().sum();
         let mut tiles = serde_json::Map::new();
         if let Some((v, n)) = &most {
@@ -1033,7 +1036,7 @@ pub fn concepts(w: &World, args: &Value) -> Value {
         }
         // Costing you most: the cell with the most EPA lost, at least 8 snaps.
         if let Some(((c, v), s)) =
-            off.iter().filter(|(_, s)| s[0] >= 8.0 && s[2] < 0.0).min_by(|a, b| a.1[2].total_cmp(&b.1[2]))
+            rank::best(off.iter().filter(|(_, s)| s[0] >= 8.0 && s[2] < 0.0), false, |x| x.1[2] as f64, |x| x.0)
         {
             tiles.insert("costly".into(), json!({ "concept": c, "coverage": v, "epa": s[2], "n": s[0] }));
         }
@@ -1041,9 +1044,9 @@ pub fn concepts(w: &World, args: &Value) -> Value {
         // Your calls against what you saw.
         let mut yours = Vec::new();
         let mut seen_sorted: Vec<(&str, f32)> = seen_by.iter().map(|(k, v)| (*k, *v)).collect();
-        seen_sorted.sort_by(|a, b| b.1.total_cmp(&a.1));
+        rank::order(&mut seen_sorted, true, |x| x.1 as f64, |x| x.0);
         for (v, n) in seen_sorted {
-            let called = off.iter().filter(|((_, cv), _)| cv == v).max_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+            let called = rank::best(off.iter().filter(|((_, cv), _)| cv == v), true, |x| x.1[0] as f64, |x| x.0);
             let Some(((c, _), s)) = called else { continue };
             let lvl = lv.get(&(c.clone(), v.to_string()));
             let best = best_answer(&lv, v, how, 30.0);
@@ -1074,7 +1077,7 @@ pub fn concepts(w: &World, args: &Value) -> Value {
         let shares = |s: &teams::Season| {
             let cc = cc_cells(s, "o");
             let tot: f32 = cc.values().map(|v| v[0]).sum();
-            let mut by: HashMap<String, f32> = HashMap::new();
+            let mut by: BTreeMap<String, f32> = BTreeMap::new();
             for ((c, _), v) in cc {
                 *by.entry(c).or_default() += v[0];
             }
@@ -1083,10 +1086,12 @@ pub fn concepts(w: &World, args: &Value) -> Value {
         let (now, nt) = shares(&level);
         let (then, tt) = shares(&sum_seasons(&last));
         if tt > 1.0 {
-            let grow = now
-                .iter()
-                .map(|(c, n)| (c.clone(), 100.0 * n / nt - 100.0 * then.get(c).copied().unwrap_or(0.0) / tt))
-                .max_by(|a, b| a.1.total_cmp(&b.1));
+            let grow = rank::best(
+                now.iter().map(|(c, n)| (c.clone(), 100.0 * n / nt - 100.0 * then.get(c).copied().unwrap_or(0.0) / tt)),
+                true,
+                |x| x.1 as f64,
+                |x| x.0.clone(),
+            );
             if let Some((c, g)) = grow.filter(|g| g.1 > 0.5) {
                 m.insert("copying".into(), json!({ "concept": c, "up": g }));
             }
@@ -1100,7 +1105,7 @@ pub fn concepts(w: &World, args: &Value) -> Value {
         && let Some(o) = all.iter().find(|s| s.team as usize == n.opp)
     {
         let d = cc_cells(o, "d");
-        let mut by: HashMap<String, f32> = HashMap::new();
+        let mut by: BTreeMap<String, f32> = BTreeMap::new();
         for ((_, v), s) in &d {
             *by.entry(v.clone()).or_default() += s[0];
         }
@@ -1113,12 +1118,13 @@ pub fn concepts(w: &World, args: &Value) -> Value {
             .map(|(k, v)| (k[pre.len()..].to_string(), v[0]))
             .collect();
         let tot3: f32 = third.values().sum::<f32>().max(1.0);
-        let mut rows: Vec<(f32, Value)> = by
+        let mut rows: Vec<(f32, &String, Value)> = by
             .iter()
             .map(|(v, n)| {
                 let best = best_answer(&lv, v, how, 30.0);
                 (
                     *n,
+                    v,
                     json!({
                         "coverage": v,
                         "all": 100.0 * n / tot,
@@ -1128,13 +1134,13 @@ pub fn concepts(w: &World, args: &Value) -> Value {
                 )
             })
             .collect();
-        rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+        rank::order(&mut rows, true, |x| x.0 as f64, |x| x.1.clone());
         m.insert(
             "next".into(),
             json!({
                 "team": super::team_json(w, sc.tier, n.opp),
                 "date": n.date.to_string(),
-                "rows": rows.into_iter().map(|r| r.1).collect::<Vec<_>>(),
+                "rows": rows.into_iter().map(|r| r.2).collect::<Vec<_>>(),
             }),
         );
     }

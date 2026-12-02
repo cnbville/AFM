@@ -1050,7 +1050,11 @@ pub fn find(w: &World, q: &str) -> Value {
         groups.push(json!({ "name": "Games", "items": games }));
     }
     let mut records: Vec<Value> = Vec::new();
-    for ((scope, book), list) in &w.stats.books {
+    // The books in one order: the first six hits are the same each search,
+    // not whichever the store's hash map hands out first.
+    let mut books: Vec<_> = w.stats.books.iter().collect();
+    books.sort_by(|a, b| a.0.cmp(b.0));
+    for ((scope, book), list) in books {
         if records.len() >= 6 {
             break;
         }
