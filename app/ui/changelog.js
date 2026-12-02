@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.741", date: "2 Dec", title: "Label the level rating where it stands (sanity check O3) and 5 more",
+    notes: [
+      "When you take a new job, you start it clean. Your old school's meetings, goals and cases stay behind, while your reputation and the people who trust you come with you.",
+      "Taking a new job closes the old job's open meetings, the boss's goals, your asks and the open discipline cases.",
+      "Your time at a job now counts from its own first day, so your new boss and players judge you on your time with them.",
+      "Your names travel with you: a new locker room starts from what it heard of you on the trail.",
+      "A new discipline case only weighs the rulings that room saw you make.",
+      "Players at a school you join late in the winter now get their coaching-change transfer window.",
+    ],
+  },
+  {
     v: "0.2.735", date: "2 Dec", title: "One menu everywhere and 2 more",
     notes: [
       "Dates and times now read the same way everywhere: day first, like \"Wed 4 Mar\" and \"4 March\", and hours like \"7 PM\" or \"7:30 PM\".",

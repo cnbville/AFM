@@ -3678,6 +3678,21 @@
   "title": "The sidebar from one table (sanity check lane N1)",
   "tldr": "The sidebar is short and calm now: your everyday screens sit on top, and every other section stays folded until you need it. Search finds any screen by its name."
  },
+ "697": {
+  "auto": false,
+  "bullets": [
+   "The row under Continue, Home and the inbox's \"Needs you\" show the same list: what holds the clock first, then by the day each runs out.",
+   "Each item says what happens if you leave it, like who takes a meeting or what July's NIL payday does to a player with no deal.",
+   "When several meetings wait, Continue shows them all at once with who would take each, and one button hands them all on.",
+   "A holiday comes back on the day a decision of yours runs out and says why.",
+   "A letter whose answer day has passed no longer sits in \"Needs you\"."
+  ],
+  "h": "5a6d604f3455",
+  "look": "start a college career on 1 January, press Continue, then open the inbox's \"Needs you\".",
+  "players": true,
+  "title": "One list of what needs you",
+  "tldr": "Everything that waits on you is now in one place, with its day and what happens if you leave it, and a holiday never runs past a deadline of yours."
+ },
  "698": {
   "auto": false,
   "bullets": [],
@@ -3752,6 +3767,20 @@
   "title": "Portal trace corrected: the world is under real in both cycles, not at real",
   "tldr": ""
  },
+ "704": {
+  "auto": false,
+  "bullets": [
+   "Home, the Squad, the portal desk, the cap board and the NIL desk show the same roster number, with the men whose college football is over and the men in the portal named beside it.",
+   "Roster places name their season: places used this season, or places taken for next fall.",
+   "Your class reads the same on Home, the board, the map, the team page and the depth view: committed, signed and on campus, with your offers out and your staff's estimate of the places left.",
+   "On holiday your staff take a commitment only while the class has a place for him. A recruit past the class waits, and the board marks him \"Past the class\"."
+  ],
+  "h": "4c4cb7adb2a5",
+  "look": "the portal desk and the recruiting board's class header in December and January.",
+  "players": true,
+  "title": "Counts: every count agrees and says what it counts; the class's places in the engine (sanity check O4)",
+  "tldr": "Every count of your roster and your recruiting class now matches from screen to screen, and each one says what it counts. Your staff also stop taking commitments once your class is full, so recruits no longer fall through on signing day for want of a place."
+ },
  "705": {
   "auto": false,
   "bullets": [],
@@ -3776,6 +3805,21 @@
   "title": "A job's end closes its desk; leads end and go cold (sanity check Y1)",
   "tldr": "A new job now starts with a clean desk, and your leads close when the kid's story is over. Your recruiting desk stays about the kids you can still get."
  },
+ "707": {
+  "auto": false,
+  "bullets": [
+   "Leaderboards, a team's leaders and your captains on Home show this season's numbers as the games come in, not last year's until the season ends.",
+   "Awards, drafts, the coaching carousel and other history pages open on their newest year.",
+   "Your schedule shows the new season's games from the day after the Super Bowl, with last season a click away.",
+   "Game day tells a newly hired coach when his first season opens and when its schedule comes out, in place of \"Your season is over\".",
+   "Bowls, playoff games and the Super Bowl count in the season they belong to on every screen."
+  ],
+  "h": "3fdd74b6f063",
+  "look": "Home's captains and the leaderboards in the first weeks of a season.",
+  "players": true,
+  "title": "Screens: one answer to which season this is (sanity check O2)",
+  "tldr": "Every screen now agrees on which season it shows. Pages of what's been played switch to the new season as soon as its first game is played."
+ },
  "709": {
   "auto": false,
   "bullets": [],
@@ -3799,6 +3843,20 @@
   "title": "One row of tabs, and a path that survives a hand-over (sanity check N3, N4)",
   "tldr": "Pages with tabs are tidier: each screen shows one row of tabs, and a page's own views sit in a row of pills right under it. The path at the top now starts where you clicked."
  },
+ "711": {
+  "auto": false,
+  "bullets": [
+   "After a firing, or when you start with no job, the first line reads Job market and opens it.",
+   "Pages about a team you don't have (Squad, Ground, Capital, Scouting, Your numbers) no longer show, so no line opens an empty page or an error.",
+   "Standings shows once, with the league's standings and the other leagues.",
+   "The search finds only what you can open, and the Data pages open on the level you're looking for work at."
+  ],
+  "h": "c5038589214b",
+  "look": "start a career with no job and look down the sidebar.",
+  "players": true,
+  "title": "Out of work gets its own sidebar",
+  "tldr": "Out of work, the sidebar is yours now: the job market on top, your inbox, calendar and career, and the league's pages, with nothing left over from a team you no longer have."
+ },
  "712": {
   "auto": false,
   "bullets": [],
@@ -3816,6 +3874,35 @@
   "players": false,
   "title": "Sanity check, seed 402: a month played by hand (system improvements, report only)",
   "tldr": ""
+ },
+ "714": {
+  "auto": false,
+  "bullets": [
+   "Taking a new job closes the old job's open meetings, the boss's goals, your asks and the open discipline cases.",
+   "Your time at a job now counts from its own first day, so your new boss and players judge you on your time with them.",
+   "Your names travel with you: a new locker room starts from what it heard of you on the trail.",
+   "A new discipline case only weighs the rulings that room saw you make.",
+   "Players at a school you join late in the winter now get their coaching-change transfer window."
+  ],
+  "h": "7674d9d1efe5",
+  "look": "take another job in your career and open your inbox and the people screen.",
+  "players": true,
+  "title": "A fresh start at every job",
+  "tldr": "When you take a new job, you start it clean. Your old school's meetings, goals and cases stay behind, while your reputation and the people who trust you come with you."
+ },
+ "715": {
+  "auto": false,
+  "bullets": [
+   "The level rating always shows with its group: \"89 among seniors\" in high school, \"73 among FBS players\" in college.",
+   "Hovering it says what it is first, and gives the same read as his rating range in the lists.",
+   "The same wording on his page, the quick look, compare and the season card in Squad Boards.",
+   "The count of players rated above him now uses his own class, as the rating does."
+  ],
+  "h": "d5d23ad93491",
+  "look": "a high school recruit's page, then hover the big number beside his read.",
+  "players": true,
+  "title": "Label the level rating where it stands (sanity check O3)",
+  "tldr": "The big number on a player's page now says where it stands, like \"89 among seniors\", so it no longer looks like a second rating beside his range."
  },
  "716": {
   "auto": false,

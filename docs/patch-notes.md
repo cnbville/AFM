@@ -8,6 +8,43 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.741 (2 Dec, shipped): a fresh start at every job (PR #714), screens: one answer to which season this is (sanity check O2) (PR #707), out of work gets its own sidebar (PR #711), and 3 more
+**TLDR:** 6 changes ship together. When you take a new job, you start it clean. Your old school's meetings, goals and cases stay behind, while your reputation and the people who trust you come with you. Every screen now agrees on which season it shows. Pages of what's been played switch to the new season as soon as its first game is played. Plus 4 more below.
+- A fresh start at every job (PR #714): When you take a new job, you start it clean. Your old school's meetings, goals and cases stay behind, while your reputation and the people who trust you come with you.
+- Taking a new job closes the old job's open meetings, the boss's goals, your asks and the open discipline cases. (PR #714)
+- Your time at a job now counts from its own first day, so your new boss and players judge you on your time with them. (PR #714)
+- Your names travel with you: a new locker room starts from what it heard of you on the trail. (PR #714)
+- A new discipline case only weighs the rulings that room saw you make. (PR #714)
+- Players at a school you join late in the winter now get their coaching-change transfer window. (PR #714)
+- Screens: one answer to which season this is (sanity check O2) (PR #707): Every screen now agrees on which season it shows. Pages of what's been played switch to the new season as soon as its first game is played.
+- Leaderboards, a team's leaders and your captains on Home show this season's numbers as the games come in, not last year's until the season ends. (PR #707)
+- Awards, drafts, the coaching carousel and other history pages open on their newest year. (PR #707)
+- Your schedule shows the new season's games from the day after the Super Bowl, with last season a click away. (PR #707)
+- Game day tells a newly hired coach when his first season opens and when its schedule comes out, in place of "Your season is over". (PR #707)
+- Bowls, playoff games and the Super Bowl count in the season they belong to on every screen. (PR #707)
+- Out of work gets its own sidebar (PR #711): Out of work, the sidebar is yours now: the job market on top, your inbox, calendar and career, and the league's pages, with nothing left over from a team you no longer have.
+- After a firing, or when you start with no job, the first line reads Job market and opens it. (PR #711)
+- Pages about a team you don't have (Squad, Ground, Capital, Scouting, Your numbers) no longer show, so no line opens an empty page or an error. (PR #711)
+- Standings shows once, with the league's standings and the other leagues. (PR #711)
+- The search finds only what you can open, and the Data pages open on the level you're looking for work at. (PR #711)
+- Counts: every count agrees and says what it counts; the class's places in the engine (sanity check O4) (PR #704): Every count of your roster and your recruiting class now matches from screen to screen, and each one says what it counts. Your staff also stop taking commitments once your class is full, so recruits no longer fall through on signing day for want of a place.
+- Home, the Squad, the portal desk, the cap board and the NIL desk show the same roster number, with the men whose college football is over and the men in the portal named beside it. (PR #704)
+- Roster places name their season: places used this season, or places taken for next fall. (PR #704)
+- Your class reads the same on Home, the board, the map, the team page and the depth view: committed, signed and on campus, with your offers out and your staff's estimate of the places left. (PR #704)
+- On holiday your staff take a commitment only while the class has a place for him. A recruit past the class waits, and the board marks him "Past the class". (PR #704)
+- One list of what needs you (PR #697): Everything that waits on you is now in one place, with its day and what happens if you leave it, and a holiday never runs past a deadline of yours.
+- The row under Continue, Home and the inbox's "Needs you" show the same list: what holds the clock first, then by the day each runs out. (PR #697)
+- Each item says what happens if you leave it, like who takes a meeting or what July's NIL payday does to a player with no deal. (PR #697)
+- When several meetings wait, Continue shows them all at once with who would take each, and one button hands them all on. (PR #697)
+- A holiday comes back on the day a decision of yours runs out and says why. (PR #697)
+- A letter whose answer day has passed no longer sits in "Needs you". (PR #697)
+- Label the level rating where it stands (sanity check O3) (PR #715): The big number on a player's page now says where it stands, like "89 among seniors", so it no longer looks like a second rating beside his range.
+- The level rating always shows with its group: "89 among seniors" in high school, "73 among FBS players" in college. (PR #715)
+- Hovering it says what it is first, and gives the same read as his rating range in the lists. (PR #715)
+- The same wording on his page, the quick look, compare and the season card in Squad Boards. (PR #715)
+- The count of players rated above him now uses his own class, as the rating does. (PR #715)
+- Look at: take another job in your career and open your inbox and the people screen. (PR #714) Home's captains and the leaderboards in the first weeks of a season. (PR #707) start a career with no job and look down the sidebar. (PR #711)
+
 ## 0.2.735 (2 Dec, shipped): one date-to-text helper in the engine (sanity check O1, engine half) (PR #701), one row of tabs, and a path that survives a hand-over (sanity check N3, N4) (PR #710), one menu everywhere (PR #702)
 **TLDR:** 3 changes ship together. Dates and times now read the same way everywhere: day first, like "Wed 4 Mar" and "4 March", and hours like "7 PM" or "7:30 PM". Pages with tabs are tidier: each screen shows one row of tabs, and a page's own views sit in a row of pills right under it. The path at the top now starts where you clicked. Plus 1 more below.
 - One date-to-text helper in the engine (sanity check O1, engine half) (PR #701): Dates and times now read the same way everywhere: day first, like "Wed 4 Mar" and "4 March", and hours like "7 PM" or "7:30 PM".
