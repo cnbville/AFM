@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.735", date: "2 Dec", title: "One menu everywhere and 2 more",
+    notes: [
+      "Dates and times now read the same way everywhere: day first, like \"Wed 4 Mar\" and \"4 March\", and hours like \"7 PM\" or \"7:30 PM\".",
+      "Talks no longer show raw dates like \"2026-03-04\": people say \"by 4 March\".",
+      "Deadlines in messages and on the desks read day first, like \"Your NIL deals pay on 1 July\".",
+      "Stop cards and schedules write every hour the same way, so a stop reads \"5 AM to 7 AM\".",
+      "The Ground report shows its dates again instead of \"Invalid Date\".",
+      "Pages with tabs are tidier: each screen shows one row of tabs, and a page's own views sit in a row of pills right under it. The path at the top now starts where you clicked.",
+    ],
+  },
+  {
     v: "0.2.732", date: "2 Dec", title: "Data section: one ranking with a fixed tie-break (sanity check V1) and 2 more",
     notes: [
       "A new job now starts with a clean desk, and your leads close when the kid's story is over. Your recruiting desk stays about the kids you can still get.",

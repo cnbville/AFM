@@ -8,6 +8,26 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.735 (2 Dec, shipped): one date-to-text helper in the engine (sanity check O1, engine half) (PR #701), one row of tabs, and a path that survives a hand-over (sanity check N3, N4) (PR #710), one menu everywhere (PR #702)
+**TLDR:** 3 changes ship together. Dates and times now read the same way everywhere: day first, like "Wed 4 Mar" and "4 March", and hours like "7 PM" or "7:30 PM". Pages with tabs are tidier: each screen shows one row of tabs, and a page's own views sit in a row of pills right under it. The path at the top now starts where you clicked. Plus 1 more below.
+- One date-to-text helper in the engine (sanity check O1, engine half) (PR #701): Dates and times now read the same way everywhere: day first, like "Wed 4 Mar" and "4 March", and hours like "7 PM" or "7:30 PM".
+- Talks no longer show raw dates like "2026-03-04": people say "by 4 March". (PR #701)
+- Deadlines in messages and on the desks read day first, like "Your NIL deals pay on 1 July". (PR #701)
+- Stop cards and schedules write every hour the same way, so a stop reads "5 AM to 7 AM". (PR #701)
+- The Ground report shows its dates again instead of "Invalid Date". (PR #701)
+- One row of tabs, and a path that survives a hand-over (sanity check N3, N4) (PR #710): Pages with tabs are tidier: each screen shows one row of tabs, and a page's own views sit in a row of pills right under it. The path at the top now starts where you clicked.
+- Your career, Standings, History, People and News show one row of tabs, with their pages' own views in a row of pills just below. (PR #710)
+- Capital's pages no longer repeat the sidebar's list as a row of their own. (PR #710)
+- Opening Draft outlook from the sidebar starts the path at the top fresh, and no step names the same thing twice. (PR #710)
+- History's champions and awards views keep the History and Team history tabs. (PR #710)
+- One menu everywhere (PR #702): Every dropdown in the game now looks and works the same way, in the game's own style. Long lists open with a search box, so a school, a player or a stat is a few letters away.
+- Every menu in the game and the World Reader is one new menu, in place of the plain system dropdown. (PR #702)
+- Lists of more than 12 choices open with a search box: type a few letters to narrow them. (PR #702)
+- Arrow keys, Enter, Escape and a choice's first letter work in every menu. (PR #702)
+- Menus open over the page, so a table or a panel never cuts one off. (PR #702)
+- Look at: the Ground report before your verdict, a recruit's talk that asks for time to think, and the day's stop card. (PR #701) Your career, then Standings and History. (PR #710) the squad's quick filter, whose field menu now has a search box. (PR #702)
+- Docs and tooling merged too, no game change: Sanity check, seed 402: a month played by hand (system improvements, report only) (PR #713); Speed lane: why the game is slow on an 8 GB Mac (measure only) (PR #712); Research: the world's FBS portal landings, read from every origin (PR #716).
+
 ## 0.2.732 (2 Dec, shipped): portal trace corrected: the world is under real in both cycles, not at real (PR #703), a job's end closes its desk; leads end and go cold (sanity check Y1) (PR #706), player page: every tab in one table, in six groups (sanity check N2) (PR #700), and 2 more
 **TLDR:** 5 changes ship together. Portal trace corrected: the world is under real in both cycles, not at real A new job now starts with a clean desk, and your leads close when the kid's story is over. Your recruiting desk stays about the kids you can still get. Plus 3 more below.
 - Portal trace corrected: the world is under real in both cycles, not at real (PR #703): no summary in the PR
