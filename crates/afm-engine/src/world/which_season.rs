@@ -19,6 +19,9 @@
 //! - `season_shown`: the season a screen opens on at a level: the one under
 //!   way once its first game there is played, else the one before, so a
 //!   screen never opens on a season with nothing in it yet.
+//! - `seat_season_played`: the season of your own games at a level: the one
+//!   under way once you have played in it, else your newest before it (the
+//!   tape your boards and a negotiation's points read).
 //! - `seat_season_ahead`: the season your team's next game belongs to: the
 //!   one under way while your team still has a game of it to play, then the
 //!   next (what a deal made today is judged on, and what Game day waits for).
@@ -125,6 +128,20 @@ impl World {
         if self.season_begun(level, state) { self.year } else { self.year - 1 }
     }
 
+    /// The season of your own games at a level (your team's there when
+    /// given): the one your newest game there belongs to, so the season
+    /// under way once you have played in it, else your newest before it.
+    /// With no game there, the season the level shows. A staff studies its
+    /// own tape: in the offseason and in camp that is last season's.
+    pub fn seat_season_played(&self, level: Level, team: Option<usize>) -> i32 {
+        self.seat_games
+            .iter()
+            .filter(|g| g.level == level && team.is_none_or(|t| g.teams.contains(&t)))
+            .map(|g| self.season_of(g.date))
+            .max()
+            .unwrap_or_else(|| self.season_shown(level))
+    }
+
     /// The season your team's next game belongs to: the one under way while
     /// your team still has a game of it to play (a playoff game it is alive
     /// for included), then the next. Without a team, the one under way.
@@ -198,5 +215,29 @@ mod tests {
         }
         // No team of yours: the season under way is the one ahead.
         assert_eq!(w.seat_season_ahead(), 2026);
+    }
+
+    #[test]
+    fn your_own_tape_is_the_season_of_your_newest_game() {
+        let mut w = world(2026);
+        let game = |d: Date, team: usize| -> crate::world::seat::SeatGame {
+            serde_json::from_value(serde_json::json!({
+                "date": d, "level": Level::College, "teams": [team, 9], "names": ["Us", "Them"],
+                "stats": crate::game::stats::GameStats::default(),
+            }))
+            .unwrap()
+        };
+        // No game of yours: the season the level shows.
+        assert_eq!(w.seat_season_played(Level::College, None), 2025);
+        // Last season's games, a January bowl among them, until your first
+        // game of this one, whatever the level's own books hold.
+        w.seat_games.push(game(Date::ymd(2025, 11, 29), 3));
+        w.seat_games.push(game(Date::ymd(2026, 1, 2), 3));
+        assert_eq!(w.seat_season_played(Level::College, Some(3)), 2025);
+        w.seat_games.push(game(Date::ymd(2026, 9, 5), 4));
+        assert_eq!(w.seat_season_played(Level::College, None), 2026);
+        // Another team's game is not your team's tape.
+        assert_eq!(w.seat_season_played(Level::College, Some(3)), 2025);
+        assert_eq!(w.seat_season_played(Level::Nfl, None), w.season_shown(Level::Nfl));
     }
 }

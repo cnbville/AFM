@@ -563,22 +563,13 @@ fn family_of(p: &SheetPlay) -> Family {
 }
 
 /// The season the self-scout and the squad boards read (sanity check O2):
-/// the one your level shows today (`World::season_shown`) once your team
-/// has a game of it on tape, else your newest before it (the tape a staff
-/// studies in the offseason and in camp). A game's season is the football
-/// year it falls in (`World::season_of`).
+/// your team's own tape at your level (`World::seat_season_played`), the
+/// season under way once your team has a game of it, else your newest
+/// before it (the tape a staff studies in the offseason and in camp). A
+/// game's season is the football year it falls in (`World::season_of`).
 pub fn board_season(w: &World) -> i32 {
     let Some((level, t)) = w.seat_team() else { return w.season_now() };
-    let shown = w.season_shown(level);
-    let mut before = None;
-    for g in w.seat_games().iter().filter(|g| g.level == level && g.teams.contains(&t)) {
-        let s = w.season_of(g.date);
-        if s == shown {
-            return s;
-        }
-        before = before.max(Some(s).filter(|&s| s < shown));
-    }
-    before.unwrap_or(shown)
+    w.seat_season_played(level, Some(t))
 }
 
 /// Your kept games of that season, at this level and with this team (a
