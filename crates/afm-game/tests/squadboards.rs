@@ -9,6 +9,8 @@
 mod common;
 
 use afm_engine::attributes::ATTRIBUTE_COUNT;
+use afm_engine::world::counts;
+use afm_engine::world::folk::Team;
 use afm_game::Game;
 use serde_json::{Value, json};
 
@@ -221,23 +223,51 @@ fn set_portal(g: &mut Game, id: u32, entry: Option<bool>) {
 }
 
 /// A starter who enters the transfer portal counts as gone on the needs
-/// map (Cain 2026-11-12): he is off every fall, the next man starts, the
-/// roster count drops, and the map says the place he would have had. An
-/// entrant on hold for a playoff run plays this fall out.
+/// map (Cain 2026-11-12): he is off every fall, the next man starts, and the
+/// map says the place he would have had. He stays on the books until he
+/// leaves (sanity check O4, `world::counts`, Cain's yes 2026-12-01), so the
+/// roster count keeps him and its words name him in the portal, while next
+/// fall's places lose him. An entrant on hold for a playoff run plays this
+/// fall out.
 fn portal_on_the_needs_map(g: &mut Game) {
     let before = board(g, "sb_needs", json!({}));
     assert_eq!(before["portal"], json!([]), "nobody in the portal yet");
     let spots = |v: &Value| v["spots"].as_array().unwrap().clone();
-    // A spot whose starter holds it this fall and next.
+    // A spot whose starter holds it this fall and next, and who is on the
+    // books for a place next fall: a designated walk-on takes none and a man
+    // set to declare is not coming back, so neither would cost the places
+    // count anything by leaving through the portal.
+    let returning: std::collections::HashSet<u64> = {
+        let w = g.world.as_ref().unwrap();
+        let on_the_books = w.people.iter().filter(|p| !p.walk_on && p.cal.declare_plan != Some(true));
+        on_the_books.map(|p| u64::from(p.player.id)).collect()
+    };
     let spot = spots(&before)
         .into_iter()
-        .find(|s| s["names"][0]["id"].is_u64() && s["names"][0]["id"] == s["names"][1]["id"])
+        .find(|s| {
+            let id = &s["names"][0]["id"];
+            id.is_u64() && *id == s["names"][1]["id"] && returning.contains(&id.as_u64().unwrap())
+        })
         .expect("a starter who stays");
     let key = spot["key"].as_str().unwrap().to_string();
     let id = spot["names"][0]["id"].as_u64().unwrap() as u32;
     let at = |v: &Value| spots(v).into_iter().find(|s| s["key"] == key.as_str()).unwrap();
     let man = |v: &Value| v["men"].as_array().unwrap().iter().find(|m| m["id"] == json!(id)).unwrap().clone();
     let counted = |v: &Value| v["roster_line"].as_str().unwrap().split(' ').next().unwrap().parse::<u32>().unwrap();
+    // The engine's own count of the seat's roster and of next fall's places,
+    // and the roster line they make in their own words.
+    let engine = |g: &Game| {
+        let w = g.world.as_ref().unwrap();
+        let (_, j) = w.seat_team().expect("a college seat");
+        (counts::roster_count(w, Team::College(j)), counts::places_next(w, j, counts::next_fall(w)))
+    };
+    let line = |g: &Game| {
+        let (on, next) = engine(g);
+        json!(format!("{} · {}", on.words(), next.words()))
+    };
+    let (on_before, next_before) = engine(g);
+    assert_eq!(on_before.portal, 0, "nobody in the portal on the books");
+    assert_eq!(before["roster_line"], line(g), "the roster line is the engine's count in its own words");
     assert_eq!(man(&before)["spots"][0], key.as_str(), "the men list knows where he starts");
     assert_eq!(man(&before)["portal"], false);
 
@@ -271,8 +301,15 @@ fn portal_on_the_needs_map(g: &mut Game) {
     let leaving = after["leaving"].as_array().unwrap().iter().find(|l| l["label"] == "In the portal").unwrap();
     assert_eq!(leaving["n"], 1);
     assert_eq!(leaving["names"][0], spot["names"][0]["name"]);
-    assert_eq!(counted(&after) + 1, counted(&before), "off the roster count");
-    assert!(after["roster_line"].as_str().unwrap().contains("· 1 in the portal"), "{}", after["roster_line"]);
+    // He is on the books until he leaves: the roster count keeps him and its
+    // words name him in the portal, and he does not come back to a place next
+    // fall. The line is the engine's count in its own words.
+    let (on_after, next_after) = engine(g);
+    assert_eq!(counted(&after), counted(&before), "still on the roster count, on the books until he leaves");
+    assert_eq!((on_after.on, on_after.portal), (on_before.on, on_before.portal + 1), "named in the portal");
+    assert!(after["roster_line"].as_str().unwrap().contains("1 in the portal"), "{}", after["roster_line"]);
+    assert_eq!(next_after.used + 1, next_before.used, "off next fall's places");
+    assert_eq!(after["roster_line"], line(g), "the roster line is the engine's count in its own words");
 
     // On hold for a playoff run: he plays this fall out and is gone after.
     set_portal(g, id, Some(true));
@@ -282,6 +319,7 @@ fn portal_on_the_needs_map(g: &mut Game) {
     assert_ne!(s["names"][1]["id"], json!(id), "{key}: gone next fall");
     assert_eq!((&held["portal"][0]["on_hold"], &man(&held)["gone"]["at"]), (&json!(true), &json!(1)));
     assert_eq!(counted(&held), counted(&before), "still on the roster count");
+    assert_eq!(held["roster_line"], line(g), "the roster line is the engine's count in its own words");
 
     // Out of the portal again, the map is as it was.
     set_portal(g, id, None);
