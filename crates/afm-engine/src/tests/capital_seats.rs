@@ -2,6 +2,7 @@
 //! `nfl.rs`; `docs/design/capital.md`, CP32-CP36).
 
 use crate::calendar::Date;
+use crate::calendar::date_text;
 use crate::world::World;
 use crate::world::capital::hs::{self, HsRoom, Package};
 use crate::world::capital::nfl::{self, ROOMS_NFL};
@@ -95,7 +96,7 @@ fn bond_night_votes_and_the_district_shares_the_stadium() {
     w.today = Date::ymd(w.year, 1, 10);
     let day = hs::call_for(&mut w, h).expect("the board calls it");
     assert!(w.today.days_to(day) >= hs::ORDER_DAYS);
-    assert!(hs::election_days(day.year()).contains(&day), "{}", day.pretty());
+    assert!(hs::election_days(day.year()).contains(&day), "{}", date_text(day));
     assert!(hs::call_for(&mut w, h).is_err(), "one bond at a time");
     // Too early for the campaign.
     assert!(hs::town_work(&mut w, "rotary").is_err());

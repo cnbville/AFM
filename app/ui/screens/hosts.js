@@ -14,8 +14,9 @@
  *                         left with one page draws it bare.
  *   Old keys stay         go("media", args) opens News on its Media tab: the
  *                         route becomes the host's, so the sidebar lights its
- *                         entry and back returns to the tab. The page's own
- *                         sidebar line goes wherever its host holds it.
+ *                         entry and back returns to the tab. A page a host
+ *                         draws as a tab for this seat has no sidebar line
+ *                         of its own (nav.js reads hostOf).
  *   args.on               the tab shown, by its page's screen key, kept in
  *                         the route; a page's own tabs keep args.tab. With no
  *                         args, a sidebar click or a redraw keeps the last
@@ -32,11 +33,6 @@ function hostTabs(key, parts) {
   HOSTS[key] = parts;
   screens[key] = (a) => hostDraw(key, a || {});
   for (const p of parts) if (p.go !== key) screens[p.go] = (a) => hostAlias(p.go, a || {});
-  for (const n of NAV) {
-    if (n.go === key || !parts.some((p) => p.go === n.go)) continue;
-    const was = n.show;
-    n.show = () => !hostOf(n.go) && (!was || was());
-  }
 }
 // The parts this seat and these args have.
 function hostParts(key, a) {
@@ -148,7 +144,6 @@ hostTabs("people", [
   { t: "Traditions", go: "traditions", seats: HOST_SEATS, show: hostMine },
 ]);
 // A club in another league: its league's page is its Standings already.
-navAdd({ go: "leagues", seats: HOST_SEATS });
 {
   const alias = screens.leagues;
   screens.leagues = (a) => {

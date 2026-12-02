@@ -5,7 +5,7 @@
 // interest in your staff's words.
 "use strict";
 
-// ---------- sidebar, crumbs and icons ----------
+// ---------- crumbs and icons ----------
 Object.assign(I, {
   board: '<path d="M5 4h14v17H5z M9 4V2.5h6V4 M8.5 9h7M8.5 13h7M8.5 17h4"/>',
   find: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
@@ -14,17 +14,8 @@ Object.assign(I, {
   walkon: '<circle cx="12" cy="7" r="3.2"/><path d="M6 21v-3.5c0-2.8 2.7-4.8 6-4.8s6 2 6 4.8V21M16.5 4.5l3 3M19.5 4.5l-3 3"/>',
   nil: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.6-.9-1.6-1.3-2.8-1.3-1.6 0-2.8.8-2.8 2.1 0 3 5.8 1.5 5.8 4.3 0 1.3-1.3 2.2-3 2.2-1.3 0-2.4-.5-3-1.4M12 6.5v11"/>',
 });
-// The board holds the plain Recruiting table's job, and the watch, portal
-// and JUCO lists as tabs (SC1).
-foNavHide("recruiting", "college");
-foNavAdd("college", [
-  ["recruit_board", "Recruiting board", "board"],
-  ["recruit_find", "Find recruits", "find"],
-  ["visits_desk", "Visits", "visit"],
-  ["portal_desk", "Transfer portal", "portal"],
-  ["nil_desk", "NIL", "nil"],
-  ["walkons_desk", "Walk-ons", "walkon"],
-]);
+// The board holds the plain Recruiting table's job (that screen's links
+// open the board), and the watch, portal and JUCO lists as tabs (SC1).
 Object.assign(CRUMBS, {
   recruit_board: "Recruiting board",
   recruit_find: "Find recruits",

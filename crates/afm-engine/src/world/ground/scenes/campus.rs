@@ -512,7 +512,7 @@ pub(super) fn setup_camp(w: &mut World, prog: usize, s: &mut Scene) -> bool {
         return false;
     }
     let ids: Vec<u32> = kids.iter().map(|&i| w.people[i].player.id).collect();
-    s.place = "Your practice fields, 8 a.m.: stations, lasers, the one-on-one pit".into();
+    s.place = format!("Your practice fields, {}: stations, lasers, the one-on-one pit", crate::calendar::clock(8 * 60));
     s.who = ids.iter().take(4).map(|&id| SWho::Player(id)).collect();
     let st = State { ids, ..State::default() };
     put_state(s, &st);

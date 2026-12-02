@@ -1122,6 +1122,22 @@ pub(crate) fn market(w: &World, t: Option<TeamKey>) -> f32 {
     }
 }
 
+/// A job change (sanity check Y1, `seat::job_changed`): the stories whose
+/// only tie to you was the team you left are no longer yours, from today
+/// (not the next Monday). A story that casts you by name stays yours; the
+/// new team's are yours already (`credit::hired`). Ended stories keep the
+/// part you had then: you were in them.
+pub(crate) fn seat_changed(w: &mut World) {
+    let team = super::stories::seat_team(w);
+    for k in 0..w.storylines.open.len() {
+        let you = your_part(w, &w.storylines.open[k]);
+        let s = &mut w.storylines.open[k];
+        if you.is_none() && !team.is_some_and(|t| s.about(t)) {
+            s.you = None;
+        }
+    }
+}
+
 /// Your part in a story, if you are in it: the lead of your own stories,
 /// the decider of your team's, the rival of a rival's.
 fn your_part(w: &World, s: &Story) -> Option<Part> {
@@ -1411,6 +1427,7 @@ fn step(w: &mut World, d: Date, id: u32) {
 /// effects of the week, and the store kept small.
 fn weekly(w: &mut World, d: Date) {
     let n = w.storylines.open.len();
+    let team = super::stories::seat_team(w);
     for k in 0..n {
         let (open, near0) = {
             let s = &w.storylines.open[k];
@@ -1427,7 +1444,10 @@ fn weekly(w: &mut World, d: Date) {
                 s.weeks.remove(0);
             }
         }
-        s.you = you.or(s.you);
+        // A part you were given (`credit::hired` adopts the new team's
+        // stories) holds while the story is about your team; a story whose
+        // only tie to you was a team you left lets you go (sanity check Y1).
+        s.you = you.or(s.you.filter(|_| team.is_some_and(|t| s.about(t))));
         s.near = near || (near0 && !open);
         s.fame = fame.max(0.85 * s.fame);
         s.market = market;

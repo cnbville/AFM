@@ -234,23 +234,8 @@ const TOWNS: &[(&str, &str, Zone)] = &[
     ("OR", "Ontario", Zone::Mountain),
 ];
 
-/// "4:00 PM" for a clock minute after midnight.
-pub fn clock(minute: u16) -> String {
-    let h = minute / 60 % 24;
-    let m = minute % 60;
-    let (h12, ap) = match h {
-        0 => (12, "AM"),
-        1..=11 => (h, "AM"),
-        12 => (12, "PM"),
-        _ => (h - 12, "PM"),
-    };
-    format!("{h12}:{m:02} {ap}")
-}
-
-/// "4 PM" for a section's first hour, "4:30 PM" off the hour.
-pub fn short_clock(minute: u16) -> String {
-    if minute.is_multiple_of(60) { clock(minute).replace(":00", "") } else { clock(minute) }
-}
+/// "4 PM", "4:30 PM": the game's one hour form (`calendar::text`).
+pub use super::text::clock;
 
 #[cfg(test)]
 mod tests {
@@ -291,8 +276,8 @@ mod tests {
         assert_eq!(Zone::of_place("FL", "Pensacola", None), Zone::Central);
         assert_eq!(Zone::of_place("FL", "Tallahassee", Some((30.44, -84.28))), Zone::Eastern);
         assert_eq!(Zone::of_place("TN", "Chattanooga", Some((35.05, -85.31))), Zone::Eastern);
-        assert_eq!(clock(16 * 60), "4:00 PM");
-        assert_eq!(short_clock(19 * 60), "7 PM");
+        assert_eq!(clock(16 * 60), "4 PM");
+        assert_eq!(clock(19 * 60 + 30), "7:30 PM");
         assert_eq!(Zone::section_of(16 * 60), 3);
         assert_eq!(Zone::section_of(2 * 60), 5);
     }

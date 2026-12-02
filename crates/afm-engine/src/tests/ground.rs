@@ -1,6 +1,7 @@
 //! Ground lane G1b: standing and one memory (`world/ground/`).
 
 use crate::calendar::Date;
+use crate::calendar::date_text;
 use crate::world::World;
 use crate::world::ground::standing::{self, Contact, Level};
 use crate::world::ground::{Holder, Who, people};
@@ -250,8 +251,10 @@ fn your_roots_are_ground_on_day_one_and_your_own_ties_go_with_you() {
     let today = w.today;
     standing::contact(&mut w, prog, None, who, Contact::Visit, 1.0, today);
     assert!(w.ground.get(who, ph).is_some());
+    // The job change's hook lets the old program's go (sanity check Y1).
     let other = (0..w.programs.len()).find(|&p| p != prog).unwrap();
     w.seat.as_mut().unwrap().program = Some(other);
+    crate::world::seat::job_changed(&mut w);
     let today = w.today;
     standing::day(&mut w, today);
     assert!(w.ground.get(who, ph).is_none(), "the program's ties stay with it");
@@ -387,7 +390,7 @@ fn the_world_plays_the_same_with_the_ground() {
     // Through the spring evaluation's first Thursdays.
     let start = on.today;
     let end = if start < Date::ymd(start.parts().0, 5, 20) { Date::ymd(start.parts().0, 5, 20) } else { start.add(90) };
-    println!("from {} to {}", start.pretty(), end.pretty());
+    println!("from {} to {}", date_text(start), date_text(end));
     // The tiny world's board is empty, so both worlds get the same history
     // and the same looks by hand: a pipeline school, and a coach at a kid's
     // practice every Thursday through the real hook.
@@ -468,7 +471,7 @@ fn the_world_plays_the_same_with_the_ground() {
     assert!(!on.ground.memories.is_empty(), "the seat's ground was read");
     println!(
         "ground after {}: {} memories, {} bytes",
-        on.today.pretty(),
+        date_text(on.today),
         on.ground.memories.len(),
         rmp_serde::to_vec_named(&on.ground).unwrap().len()
     );

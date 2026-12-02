@@ -15,7 +15,6 @@
 "use strict";
 
 I.capdrive = '<path d="M4 20.5h16"/><path d="M6 20.5V9l6-4.5L18 9v11.5"/><path d="M9.5 20.5v-5h5v5"/><path d="M12 11v1"/>';
-navAdd({ go: "capitaldrive", label: "The drive", icon: "capdrive", sec: "capital", seats: ["college"] });
 CRUMBS.capitaldrive = "The drive";
 
 const cdrDate = (iso, opt) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", opt || { month: "short", year: "numeric" }) : "");

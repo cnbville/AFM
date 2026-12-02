@@ -71,22 +71,8 @@ fn a_coach_asked_for_his_read_gives_it_in_words_and_nothing_is_decided() {
     assert!(words.len() >= 3);
     let digits: Vec<&String> = words.iter().filter(|s| s.chars().any(|ch| ch.is_ascii_digit())).collect();
     assert!(digits.iter().any(|d| d.contains(&format!("of your {of}"))), "{words:?}");
-    const MONTHS: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
     for d in &digits {
-        let dated = d.contains("window") || MONTHS.iter().any(|m| d.contains(m));
+        let dated = d.contains("window") || (1..=12).any(|m| d.contains(crate::calendar::month_name(m)));
         assert!(d.contains(&format!("of your {of}")) || dated, "a number that isn't a place or a date: {d}");
     }
     // Only a coach on your staff takes it on.

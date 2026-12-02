@@ -24,6 +24,7 @@ use super::rules::{self, Over, Response};
 use super::scene::{Kind, PickKind, Scene};
 use super::talks::{self, Reason};
 use super::{Team, player_link};
+use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
 use crate::world::World;
 
@@ -382,7 +383,7 @@ fn court_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::cou
     s.narrate(match ruled.as_ref().map(|r| r.response) {
         Some(Response::Indefinite) if out_now => format!(
             "You suspended him indefinitely on {}. {}",
-            ruled.as_ref().map_or(String::new(), |r| r.date.pretty()),
+            ruled.as_ref().map_or(String::new(), |r| date_text(r.date)),
             if served > 0 {
                 format!("He has sat {served} {} since.", super::noun(served as u32, "game"))
             } else {

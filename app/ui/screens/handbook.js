@@ -10,7 +10,6 @@
 "use strict";
 
 I.book = '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 7.5h7M9 11h5"/>';
-navAdd({ go: "handbook", label: "Handbook", icon: "book", sec: "world" });
 CRUMBS.handbook = "Handbook";
 const HB8 = { week: null, q: "" };
 const HB8_LEVELS = { hs: "High school", college: "College", nfl: "NFL" };

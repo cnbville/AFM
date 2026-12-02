@@ -15,7 +15,7 @@
 //! The drive itself (goal, pledges, going public) is the drive screen's
 //! (lane CS3); the rooms' map is the campus screen's (CS1).
 
-use afm_engine::calendar::Date;
+use afm_engine::calendar::iso;
 use afm_engine::world::World;
 use afm_engine::world::capital::drive::{self, Drive, Fix};
 use afm_engine::world::capital::gifts::{self, CatchKind};
@@ -57,11 +57,6 @@ fn done(w: &World, said: String) -> Reply {
     let mut v = view(w)?;
     v["said"] = json!(said);
     Ok(v)
-}
-
-fn iso(d: Date) -> String {
-    let (y, m, dd) = d.parts();
-    format!("{y:04}-{m:02}-{dd:02}")
 }
 
 fn cap(s: &str) -> String {

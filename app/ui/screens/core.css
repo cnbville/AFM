@@ -506,6 +506,9 @@ html.reading .frame { filter: blur(10px) saturate(.8); transform: scale(.985); t
 .phero-in { display: flex; align-items: flex-end; gap: 26px; padding: 0 0 0 30px; }
 .phero-in > .face, .phero-in > img, .phero-in > .face-img { margin-bottom: 30px; box-shadow: 0 16px 40px rgba(0,0,0,.45), 0 0 0 3px rgba(255,255,255,.18); }
 .phero .copy { padding-left: 0; }
+/* His tabs (sanity check N2): the groups, then the open group's own tabs. */
+.ptabs { display: grid; gap: 12px; justify-items: start; }
+.ptabs > .tabsline { justify-self: stretch; }
 .pjoin { font-size: 13.5px; color: rgba(255,255,255,.72); }
 .pjoin b { color: #fff; font-weight: 600; }
 .pjoin .pj-why, .pjoin .pj-can { color: rgba(255,255,255,.55); }

@@ -21,6 +21,7 @@
 //! Other lanes post their own mail with [`send`]: build a [`Mail`] with
 //! [`letter`] and add answers made with [`answer`].
 
+use afm_engine::calendar::date_text;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Weekday};
@@ -189,6 +190,7 @@ pub fn letter(
         why: Vec::new(),
         count: 0,
         leads: 0,
+        job: None,
     }
 }
 
@@ -380,7 +382,7 @@ impl<'a> Pen<'a> {
             people::staff_name(w, self.me, Job::Communications),
             Job::Communications.title(self.me).to_string(),
             self.to.clone(),
-            format!("Morning clips · {}", d.pretty()),
+            format!("Morning clips · {}", date_text(d)),
         );
         m.body = lines;
         m.keys = MEDIA;
@@ -538,7 +540,19 @@ const DIGEST_SPAN: i32 = 8;
 /// calls it after Continue, a day and a holiday). Mail older than 30 days
 /// is never written, so a long holiday costs nothing.
 pub fn after_days(w: &mut World) {
-    let Some(me) = views::mine(w) else { return };
+    let Some(me) = views::mine(w) else {
+        // Out of work nothing of a team's is written, but the desk still
+        // keeps its 30 days and files on from today, so the next job's
+        // desk starts the day it starts (sanity check Y1).
+        let today = w.today;
+        if let Some(c) = w.career.as_mut() {
+            if let Some(t) = c.desk.through {
+                c.desk.through = Some(t.max(today.add(-1)));
+            }
+            c.desk.clear_old(today);
+        }
+        return;
+    };
     let Some(c) = w.career.as_ref() else { return };
     let today = w.today;
     let last = today.add(-1);
@@ -863,7 +877,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
                 ),
             );
         }
-        let ds = d.pretty();
+        let ds = date_text(d);
         if !clips.is_empty() {
             let mut m = pen.clips(&format!("clips|{my_name}"), next, clips);
             m.body.insert(0, format!("{}, here is what the papers had on us and our rivals from {ds}.", pen.dear));
@@ -876,7 +890,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
                 6 * 60,
                 Head::Paper,
                 people::NATIONAL_PAPER.into(),
-                format!("Front page · {}", next.pretty()),
+                format!("Front page · {}", date_text(next)),
                 "The sports desk".into(),
                 String::new(),
                 String::new(),
@@ -2293,7 +2307,7 @@ fn injuries(pen: &mut Pen, d: Date) {
     }
     hurt.sort_by_key(|x| std::cmp::Reverse(x.1));
     let mut m =
-        pen.memo(&format!("injuries|{}", d.0), d, 16 * 60, Job::Trainer, format!("Injury report: {}", d.pretty()));
+        pen.memo(&format!("injuries|{}", d.0), d, 16 * 60, Job::Trainer, format!("Injury report: {}", date_text(d)));
     m.body = vec![format!("{}, the report the league gets from us today:", pen.dear)];
     m.table = vec![vec!["Player".into(), "Pos".into(), "Practice".into(), "Out".into()]];
     for (k, weeks) in &hurt {

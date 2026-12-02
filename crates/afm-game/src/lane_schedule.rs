@@ -280,18 +280,6 @@ fn kick_text(w: &World, d: Date, k: (u16, u16), level: CalLevel) -> String {
     afm_engine::calendar::zone::clock(minute)
 }
 
-fn day_name(d: Weekday) -> &'static str {
-    match d {
-        Weekday::Mon => "Monday",
-        Weekday::Tue => "Tuesday",
-        Weekday::Wed => "Wednesday",
-        Weekday::Thu => "Thursday",
-        Weekday::Fri => "Friday",
-        Weekday::Sat => "Saturday",
-        Weekday::Sun => "Sunday",
-    }
-}
-
 /// The rest before a game (SC5): days since the last one, off a bye, a
 /// short week, an odd day.
 fn rest_json(g: &PageGame, level: CalLevel) -> Value {
@@ -301,7 +289,7 @@ fn rest_json(g: &PageGame, level: CalLevel) -> Value {
         _ => Weekday::Sat,
     };
     let wd = g.date.weekday();
-    let odd = (wd != usual && !g.bowl && !g.playoff).then(|| day_name(wd));
+    let odd = (wd != usual && !g.bowl && !g.playoff).then(|| wd.name());
     let (text, short) = match g.rest {
         None => ("Opener".to_string(), false),
         Some(d) if d >= 13 && !g.bowl && !g.playoff => (format!("Off a bye ({d} days)"), false),
@@ -917,7 +905,7 @@ fn jv_rows(w: &World, h: usize, p: &SeasonPage) -> Vec<Value> {
                 json!({
                     "date": views::date_text(s.date),
                     "squad": s.squad,
-                    "kick": if s.squad == "JV" { "6:00 PM" } else { "4:30 PM" },
+                    "kick": if s.squad == "JV" { "6 PM" } else { "4:30 PM" },
                     "at": if s.home { "vs" } else { "at" },
                     "opp": views::team_brief(w, TeamRef::HighSchool(s.opp)),
                     "result": res,
@@ -952,7 +940,7 @@ fn jv_rows(w: &World, h: usize, p: &SeasonPage) -> Vec<Value> {
                     json!({
                         "date": views::date_text(d),
                         "squad": squad,
-                        "kick": if squad == "JV" { "6:00 PM" } else { "4:30 PM" },
+                        "kick": if squad == "JV" { "6 PM" } else { "4:30 PM" },
                         "at": if g.home { "at" } else { "vs" },
                         "opp": views::team_brief(w, TeamRef::HighSchool(g.opp)),
                         "result": null,

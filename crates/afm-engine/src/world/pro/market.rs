@@ -2585,7 +2585,7 @@ pub(crate) fn clear_room(w: &mut World, t: usize, d: Date, before_league_year: b
                 line += &format!(", ${:.1}M dead", dead / 1e6);
             }
             if next >= 0.05e6 {
-                line += &format!(" and ${:.1}M next year after June 1", next / 1e6);
+                line += &format!(" and ${:.1}M next year after 1 June", next / 1e6);
             }
             line.push(')');
             told.push((i, line));

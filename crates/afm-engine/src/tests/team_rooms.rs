@@ -120,8 +120,6 @@ fn team_talk(w: &mut World) -> Scene {
     scene::open(w, sid).expect("it opens")
 }
 
-const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
 // ---------------------------------------------------------------------------
 // The team talk (item 18).
 
@@ -131,7 +129,7 @@ fn the_team_talk_opens_on_the_real_day_and_words_its_options_for_the_win() {
     game(&mut w, p, 2, [31, 17], &[]);
     let s = team_talk(&mut w);
     let t = text(&s);
-    let day = WEEKDAYS[w.today.weekday().index() as usize];
+    let day = w.today.weekday().name();
     assert!(t.starts_with(&format!("{day}, two days after the 31-17 win over")), "{t}");
     assert!(t.contains(OPP) && t.contains("somebody has music on"), "{t}");
     assert_eq!(codes(&s), [200, 201, 202, 203, 204], "every code is on the table");

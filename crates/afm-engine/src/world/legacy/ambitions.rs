@@ -11,6 +11,7 @@
 //! Claude's picks (proposed, not confirmed).
 
 use super::{Bank, Played, World, Yr};
+use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
 use crate::world::coach::{Employer, Role};
 use crate::world::stories::TeamKey;
@@ -1064,7 +1065,7 @@ pub fn keep(w: &mut World, later: bool) -> Result<String, String> {
             return Err("You already put it off once.".into());
         }
         p.later = Some(w.today.add(LATER_DAYS));
-        return Ok(format!("It waits until {}.", w.today.add(LATER_DAYS).pretty()));
+        return Ok(format!("It waits until {}.", date_text(w.today.add(LATER_DAYS))));
     }
     let n = close_picker(w, true);
     Ok(match n {
@@ -1671,7 +1672,7 @@ pub struct Other {
     /// "AD", "Principal", "Owner", "Board", "Family", "Fans".
     pub who: String,
     pub text: String,
-    /// "set Dec 1", "met", "fits", "1-7 since 2016".
+    /// "set 1 Dec", "met", "fits", "1-7 since 2016".
     pub status: String,
     /// The status reads badly (a losing record, a missed goal).
     pub warn: bool,
@@ -1698,7 +1699,7 @@ pub fn others(w: &World) -> Vec<Other> {
         let (status, warn) = match g.met {
             Some(true) => ("met".to_string(), false),
             Some(false) => ("missed".to_string(), true),
-            None => (format!("set {}", short_day(g.set_on)), false),
+            None => (format!("set {}", crate::calendar::short_text(g.set_on)), false),
         };
         out.push(Other { who: who.into(), text, status, warn });
     }
@@ -1739,12 +1740,6 @@ pub fn others(w: &World) -> Vec<Other> {
         out.push(Other { who: "Fans".into(), text: format!("Beat {rname} {every}"), status, warn });
     }
     out
-}
-
-fn short_day(d: Date) -> String {
-    let (_, m, day) = d.parts();
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    format!("{} {day}", M[(m as usize).saturating_sub(1) % 12])
 }
 
 /// The town a team plays in.

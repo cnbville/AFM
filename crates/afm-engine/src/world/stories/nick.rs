@@ -854,20 +854,7 @@ fn named_play(w: &mut World, ctx: &GameCtx, s: &GameStats, who: &std::collection
         let last2 = w.people[si].name.split_whitespace().last().unwrap_or("").to_string();
         f = f.set("last2", last2);
     }
-    let month = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ][(w.today.month() as usize).saturating_sub(1).min(11)];
+    let month = crate::calendar::month_name(w.today.month());
     f = f.set("opp", super::short_name(w, opp)).set("month", month).set("site", super::city(w, ctx.teams[0]));
     if let Some(m) = super::mascot(w, opp) {
         f = f.set("opp_mascot", m);

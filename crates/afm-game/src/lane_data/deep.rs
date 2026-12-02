@@ -131,6 +131,16 @@ fn kept<T>(store: &Kept<T>, key: (usize, u8, i32, String), make: impl FnOnce() -
     x
 }
 
+/// The seasons kept for the world that was open go (another opened).
+pub(super) fn forget() {
+    if let Ok(mut v) = SEASONS.lock() {
+        v.clear();
+    }
+    if let Ok(mut v) = SCHEDS.lock() {
+        v.clear();
+    }
+}
+
 /// Which world a cached season belongs to.
 fn world_key(w: &World) -> usize {
     w as *const World as usize ^ w.tally_dir().map_or(0, |p| p.as_os_str().len())
@@ -762,7 +772,7 @@ pub fn player_data(w: &World, args: &Value) -> Value {
     if depth >= 1 {
         // The throw map for the role he had most throws in.
         let att = |role: usize| (0..12).map(|c| one.get(dp::throw_code(role, c / 3, c % 3, 0))).sum::<f64>();
-        let role = (0..3).max_by(|&a, &b| att(a).total_cmp(&att(b))).unwrap_or(0);
+        let role = super::rank::best(0..3, true, |&r| att(r), |&r| r).unwrap_or(0);
         if att(role) > 0.0 && (role != 2 || depth >= 2) {
             m.insert("throws".into(), throw_map(&one, role));
         }

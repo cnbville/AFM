@@ -9,6 +9,7 @@
 //! Usage: class_check [scale] [history_years] [seed] [seasons]
 
 use afm_engine::calendar::Date;
+use afm_engine::calendar::date_text;
 use afm_engine::world::data::Division;
 use afm_engine::world::{Stage, World, WorldOptions};
 use std::collections::HashMap;
@@ -49,7 +50,7 @@ fn main() {
         hs_engine_years: None,
         ..Default::default()
     });
-    println!("built in {:.0}s; today {} (world year {})", t.elapsed().as_secs_f64(), w.today.pretty(), w.year);
+    println!("built in {:.0}s; today {} (world year {})", t.elapsed().as_secs_f64(), date_text(w.today), w.year);
     let first = w.year;
     let fbs: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS).collect();
     // Freshmen each fall in the seasons played here: [on aid, walk-on].
@@ -73,7 +74,7 @@ fn main() {
             fresh.push((d.year(), by));
         }
     }
-    println!("played to {} in {:.0}s", w.today.pretty(), t.elapsed().as_secs_f64());
+    println!("played to {} in {:.0}s", date_text(w.today), t.elapsed().as_secs_f64());
     // High school classes from the tally (walk-ons included).
     let mut classes: HashMap<(i32, usize), usize> = HashMap::new();
     for s in &w.tallies.classes.signees {

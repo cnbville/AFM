@@ -1198,7 +1198,7 @@ pub(crate) fn staff_meeting_day(w: &mut World, d: Date) {
     let date = g.date.add(1);
     let role = if kind <= 1 { "DC" } else { "OC" };
     let mut s = Scene::new(Kind::StaffMeeting, date, format!("Staff meeting: your {role} wants a change"));
-    s.place = "The staff room, 7:00 a.m.".into();
+    s.place = format!("The staff room, {}", crate::calendar::clock(7 * 60));
     s.a = coach as u64;
     s.b = kind as u64;
     s.c = before as i64;

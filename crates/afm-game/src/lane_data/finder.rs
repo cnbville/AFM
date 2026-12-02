@@ -351,11 +351,10 @@ impl Query {
 
     fn sort_rows(&self, rows: &mut [Found]) {
         let k = self.sort;
-        rows.sort_by(|a, b| {
-            let (x, y) = (a.vals[k].unwrap_or(f64::NEG_INFINITY), b.vals[k].unwrap_or(f64::NEG_INFINITY));
-            let o = if self.up { x.total_cmp(&y) } else { y.total_cmp(&x) };
-            o.then(b.year.cmp(&a.year)).then(a.id.cmp(&b.id))
-        });
+        // `up` here asks for the lowest first; ties by the newest year,
+        // then the player.
+        let num = |r: &Found| r.vals[k].unwrap_or(f64::NEG_INFINITY);
+        super::rank::order(rows, !self.up, num, |r| (std::cmp::Reverse(r.year), r.id));
     }
 }
 
@@ -686,7 +685,7 @@ fn streaks(w: &World, q: &Query, bios: &Bios, min_len: u32) -> (Vec<Streak>, Vec
         let now = q.to >= w.year && gs.last().is_some_and(|x| x.1 == w.tally_open_season());
         close(run, &mut out, now, &mut cache);
     }
-    out.sort_by(|a, b| b.len.cmp(&a.len).then(b.to.cmp(&a.to)).then(a.id.cmp(&b.id)));
+    super::rank::order(&mut out, true, |s| s.len as f64, |s| (std::cmp::Reverse(s.to), s.id));
     (out, seasons)
 }
 

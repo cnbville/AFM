@@ -2,6 +2,7 @@
 //! on anything (10g), "my players" (S5) and saved searches (watches).
 
 use afm_engine::calendar::Date;
+use afm_engine::calendar::date_text;
 use afm_engine::world::desk::{DeskNote, Head, Listed, Mail};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -39,16 +40,7 @@ fn day_heading(today: Date, d: Date) -> String {
     }
 }
 
-fn clock(minute: u16) -> String {
-    let (h, m) = (minute / 60, minute % 60);
-    let (h12, ap) = match h {
-        0 => (12, "am"),
-        1..=11 => (h, "am"),
-        12 => (12, "pm"),
-        _ => (h - 12, "pm"),
-    };
-    format!("{h12}:{m:02} {ap}")
-}
+use afm_engine::calendar::clock;
 
 fn preview(m: &Mail) -> String {
     let first = m.body.iter().find(|l| l.len() > 30 && !l.ends_with(',')).or(m.body.first());
@@ -152,6 +144,7 @@ fn row(w: &World, m: &Mail) -> Value {
         "day": day_heading(w.today, day),
         "time": time,
         "head": head_name(m.head),
+        "job": m.job.map(|t| t.name(w)),
         "from": m.from,
         "org": m.org,
         "subject": m.subject,
@@ -262,11 +255,12 @@ pub fn open(w: &mut World, id: u64) -> Result<Value, String> {
     Ok(json!({
         "id": m.id.to_string(),
         "date": views::date_text(stamp(w, &m).0),
-        "pretty": stamp(w, &m).0.pretty(),
+        "pretty": date_text(stamp(w, &m).0),
         "time": stamp(w, &m).1,
         "head": head_name(m.head),
         "org": m.org,
         "org_line": m.org_line,
+        "job": m.job.map(|t| t.name(w)),
         "colors": colors,
         "from": m.from,
         "role": m.role,

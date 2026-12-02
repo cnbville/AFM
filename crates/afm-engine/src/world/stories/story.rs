@@ -5,6 +5,7 @@
 //! balls, trophies, rings, photos, magazine covers, gifts) and moves with
 //! you from job to job.
 
+use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Loudness};
 use crate::game::GameStats;
 use crate::world::World;
@@ -232,8 +233,8 @@ pub(crate) fn after_game(w: &mut World, ctx: &GameCtx, s: &GameStats) {
     let score = format!("{us}-{them}");
     let opp_name = super::team_name(w, opp);
     let ball = match &ctx.name {
-        Some(game) => format!("{game}: {} {us}, {opp_name} {them}, {}", super::team_name(w, me), w.today.pretty()),
-        None => format!("{} {us}, {opp_name} {them}, {}", super::team_name(w, me), w.today.pretty()),
+        Some(game) => format!("{game}: {} {us}, {opp_name} {them}, {}", super::team_name(w, me), date_text(w.today)),
+        None => format!("{} {us}, {opp_name} {them}, {}", super::team_name(w, me), date_text(w.today)),
     };
     w.stories.story.wins += 1;
     let n = w.stories.story.wins;
@@ -359,7 +360,7 @@ pub fn notice_job(w: &mut World, d: Date) {
             .line(seed, "story.hired", &f, year)
             .unwrap_or_else(|| format!("Hired by {} in {year}.", super::team_name(w, new)));
         log(w, EntryKind::Hired, text, Some(new));
-        let photo = format!("Your first day at {}, {}", super::team_name(w, new), d.pretty());
+        let photo = format!("Your first day at {}, {}", super::team_name(w, new), date_text(d));
         memento(w, MementoKind::Photo, photo);
     }
     w.stories.story.last_team = now;

@@ -5,6 +5,7 @@
 //! say in the room are read from them, and the chemistry is the seasons
 //! the starters have played together, as the engine reads it.
 
+use afm_engine::calendar::day_text;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::calendar::Date;
@@ -53,11 +54,6 @@ const SAY: [&str; 5] = ["little", "some", "fair", "a lot", "the most"];
 fn cap(s: &str) -> String {
     let mut c = s.chars();
     c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
-fn short_date(d: Date) -> String {
-    let t = views::date_text(d);
-    t.rsplit_once(' ').map_or(t.clone(), |x| x.0.to_string())
 }
 
 fn surname(n: &str) -> &str {
@@ -363,7 +359,7 @@ pub fn board(w: &World) -> Reply {
     });
     Ok(json!({
         "team": views::team_brief(w, tref),
-        "date": short_date(w.today),
+        "date": day_text(w.today),
         "after": last,
         "mood": { "words": talks::mood_words(mood), "step": mood_step(mood) },
         "roster": n,
@@ -519,9 +515,9 @@ fn node(
     let recent: Vec<&(Date, String, f32)> = reasons.iter().filter(|x| x.0.days_to(w.today) <= 14).collect();
     let net: f32 = recent.iter().map(|x| x.2).sum();
     let trend = if net > 0.05 {
-        recent.iter().find(|x| x.2 > 0.0).map_or("rising".into(), |x| format!("rising since {}", short_date(x.0)))
+        recent.iter().find(|x| x.2 > 0.0).map_or("rising".into(), |x| format!("rising since {}", day_text(x.0)))
     } else if net < -0.05 {
-        recent.iter().find(|x| x.2 < 0.0).map_or("falling".into(), |x| format!("falling since {}", short_date(x.0)))
+        recent.iter().find(|x| x.2 < 0.0).map_or("falling".into(), |x| format!("falling since {}", day_text(x.0)))
     } else {
         "steady".to_string()
     };

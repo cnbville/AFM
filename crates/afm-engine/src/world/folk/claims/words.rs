@@ -2,47 +2,13 @@
 //! Everything here is something a person would say out loud and could
 //! check: a box score, a weekday, a count.
 
-use crate::calendar::Date;
 use crate::game::stats::StatLine;
 use crate::positions::Position;
 use crate::world::folk::{count_words, noun};
 
-const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
-/// "March 3".
-pub fn date_words(d: Date) -> String {
-    let (_, m, day) = d.parts();
-    format!("{} {day}", MONTHS[m as usize - 1])
-}
-
-/// When a past day was, as someone would say it today: "today",
-/// "yesterday", "on Saturday" (inside a week), "last week", then "on
-/// March 3". A day ahead reads "on Saturday" inside a week, else its date.
-pub fn when_words(d: Date, today: Date) -> String {
-    let age = d.days_to(today);
-    match age {
-        0 => "today".into(),
-        1 => "yesterday".into(),
-        -1 => "tomorrow".into(),
-        2..=6 | -6..=-2 => format!("on {}", WEEKDAYS[d.weekday().index() as usize]),
-        7..=13 => "last week".into(),
-        _ => format!("on {}", date_words(d)),
-    }
-}
+/// "3 March" and "on Saturday", "last week", "on 3 March": a day as people
+/// say it, from the calendar's one date helper (`calendar::text`).
+pub use crate::calendar::{date_words, when_words};
 
 /// A position as people say it.
 pub fn spot(p: Position) -> &'static str {

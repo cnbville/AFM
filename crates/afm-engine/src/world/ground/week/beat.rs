@@ -5,6 +5,7 @@
 //! 35-week sheet in `docs/design/ground/months.md` is the 2026 reading of
 //! these rules. From September the season runs and Ground goes on under it.
 
+use crate::calendar::short_text;
 use crate::calendar::{Date, Period, Weekday, YearDates, recruiting_period};
 use crate::world::World;
 
@@ -14,7 +15,7 @@ pub struct Beat {
     /// Week 1 is the week of January 1; weeks past 35 are the season's.
     pub week: u8,
     pub monday: Date,
-    /// "Quiet", "Contact from Apr 15", "Dead to Feb 4, then quiet".
+    /// "Quiet", "Contact from 15 Apr", "Dead to 4 Feb, then quiet".
     pub period: String,
     /// What is on the calendar, dated, in order.
     pub on: Vec<(Date, String)>,
@@ -47,15 +48,6 @@ pub fn week_number(monday: Date) -> u8 {
     let jan1 = Date::ymd(monday.add(6).year(), 1, 1);
     let first = jan1.on_or_before(Weekday::Mon);
     (1 + first.days_to(monday).div_euclid(7)).clamp(1, 53) as u8
-}
-
-const DAY: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
-/// "Apr 15".
-pub fn short(d: Date) -> String {
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let (_, m, day) = d.parts();
-    format!("{} {day}", M[m as usize - 1])
 }
 
 /// Memorial Day: the last Monday of May.
@@ -94,16 +86,16 @@ fn period_words(w: &World, monday: Date) -> String {
         2 => {
             let (a, b) = (runs[0], runs[1]);
             if b.0 == Period::Dead || a.0 == Period::Dead && b.1 >= 4 {
-                format!("{}, {} from {}", cap(name(a.0)), name(b.0), short(monday.add(b.1)))
+                format!("{}, {} from {}", cap(name(a.0)), name(b.0), short_text(monday.add(b.1)))
             } else if a.0 == Period::Dead {
-                format!("Dead to {}, then {}", short(monday.add(b.1 - 1)), name(b.0))
+                format!("Dead to {}, then {}", short_text(monday.add(b.1 - 1)), name(b.0))
             } else {
-                format!("{} from {}", cap(name(b.0)), short(monday.add(b.1)))
+                format!("{} from {}", cap(name(b.0)), short_text(monday.add(b.1)))
             }
         }
         _ => cap(&runs
             .iter()
-            .map(|r| format!("{} from {}", name(r.0), short(monday.add(r.1))))
+            .map(|r| format!("{} from {}", name(r.0), short_text(monday.add(r.1))))
             .collect::<Vec<_>>()
             .join(", ")),
     }
@@ -216,7 +208,7 @@ pub fn beat(w: &World, monday: Date) -> Beat {
     on.sort_by_key(|x| x.0);
     on.dedup();
     let has = |t: &str| on.iter().find(|x| x.1.starts_with(t)).map(|x| x.0);
-    let day = |d: Date| DAY[d.weekday().index() as usize];
+    let day = |d: Date| d.weekday().name();
     let period = period_words(w, monday);
     let open = |d: Date| matches!(period_on(w, d), Period::Contact | Period::Evaluation);
     let (beat, stake): (String, &str) = if let Some(d) = has("Signing day") {

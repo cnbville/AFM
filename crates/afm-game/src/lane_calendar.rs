@@ -30,6 +30,9 @@
 
 mod notes;
 
+use afm_engine::calendar::Weekday;
+use afm_engine::calendar::day_text;
+use afm_engine::calendar::iso;
 use std::collections::HashMap;
 
 use afm_engine::calendar::anchors::nfl_regular_weeks;
@@ -60,33 +63,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     }
 }
 
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTHS_LONG: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
 fn parse_day(s: &str) -> Option<Date> {
     let mut it = s.split('-').map(|x| x.parse::<i32>().ok());
     let (y, m, d) = (it.next()??, it.next()??, it.next().flatten().unwrap_or(1));
     ((1900..=2200).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d))
         .then(|| Date::ymd(y, m as u32, d as u32))
-}
-
-fn iso(d: Date) -> String {
-    let (y, m, dd) = d.parts();
-    format!("{y:04}-{m:02}-{dd:02}")
 }
 
 fn month_start(d: Date) -> Date {
@@ -97,14 +78,9 @@ fn next_month(d: Date) -> Date {
     if d.month() == 12 { Date::ymd(d.year() + 1, 1, 1) } else { Date::ymd(d.year(), d.month() + 1, 1) }
 }
 
-/// "Tue 16 Nov".
-fn short_day(d: Date) -> String {
-    format!("{} {} {}", d.weekday().short(), d.day(), MONTHS[d.month() as usize - 1])
-}
-
-/// "14:30" from minutes after midnight.
+/// "2:30 PM" from minutes after midnight, on your local clock.
 fn hhmm(m: u32) -> String {
-    format!("{:02}:{:02}", m / 60 % 24, m % 60)
+    afm_engine::calendar::clock(m as u16)
 }
 
 /// "in 4 d", "Today", "3 d ago".
@@ -702,7 +678,7 @@ fn practice_line(w: &World, st: &ts::SeatTeam, d: Date) -> Option<Line> {
     let what = if field > 0 {
         format!(
             "Practice: {}, {}{}",
-            ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][d.weekday() as usize],
+            d.weekday().name(),
             match gear {
                 Gear::Pads => "full pads",
                 Gear::Shells => "shells",
@@ -766,7 +742,8 @@ fn plan_words(wk: &Week, block: Block) -> String {
         .iter()
         .take(3)
         .map(|(c, a, b)| {
-            let days = if a == b { DAYS[*a].to_string() } else { format!("{}-{}", DAYS[*a], DAYS[*b]) };
+            let day = |k: usize| Weekday::ALL[k].short();
+            let days = if a == b { day(*a).to_string() } else { format!("{}-{}", day(*a), day(*b)) };
             format!("{c} {days}")
         })
         .collect();
@@ -1189,7 +1166,7 @@ fn board(w: &World, args: &Value) -> Value {
         let mut months = Vec::new();
         let mut m = r0;
         while m < r1 {
-            months.push(json!({ "n": MONTHS[m.month() as usize - 1].to_uppercase(), "x": x(m), "month": format!("{:04}-{:02}", m.year(), m.month()), "on": m == first }));
+            months.push(json!({ "n": afm_engine::calendar::month_short(m.month()).to_uppercase(), "x": x(m), "month": format!("{:04}-{:02}", m.year(), m.month()), "on": m == first }));
             m = next_month(m);
         }
         let lane_b = match lv {
@@ -1204,10 +1181,10 @@ fn board(w: &World, args: &Value) -> Value {
             "months": months,
             "phases": phase_at.iter().filter(|p| p.1 >= r0 && p.0 < r1).map(|(a, b, n, l)| {
                 let (a, b) = ((*a).max(r0), (*b).min(r1.add(-1)));
-                json!({ "n": n, "x": x(a), "w": ((x(b.add(1)) - x(a)) * 100.0).round() / 100.0, "l": l, "from": short_day(a), "to": short_day(b), "month": format!("{:04}-{:02}", a.year(), a.month()) })
+                json!({ "n": n, "x": x(a), "w": ((x(b.add(1)) - x(a)) * 100.0).round() / 100.0, "l": l, "from": day_text(a), "to": day_text(b), "month": format!("{:04}-{:02}", a.year(), a.month()) })
             }).collect::<Vec<_>>(),
             "pers": pers.iter().map(|(a, b, k)| json!({ "k": k, "x": x(*a), "w": ((x(b.add(1)) - x(*a)) * 100.0).round() / 100.0 })).collect::<Vec<_>>(),
-            "marks": marks(w, t, lv, r0, r1, &mut ys).into_iter().map(|(d, n)| json!({ "n": n, "x": x(d), "date": short_day(d), "iso": iso(d) })).collect::<Vec<_>>(),
+            "marks": marks(w, t, lv, r0, r1, &mut ys).into_iter().map(|(d, n)| json!({ "n": n, "x": x(d), "date": day_text(d), "iso": iso(d) })).collect::<Vec<_>>(),
             "today": (w.today >= r0 && w.today < r1).then(|| x(w.today)),
             "box": { "x": x(first), "w": ((x(next) - x(first)) * 100.0).round() / 100.0 },
             "prev_year": format!("{:04}-{:02}", r0.year() - 1, r0.month()),
@@ -1278,7 +1255,7 @@ fn board(w: &World, args: &Value) -> Value {
     }
     let day = json!({
         "iso": iso(pick),
-        "title": short_day(pick),
+        "title": day_text(pick),
         "rel": rel(w.today.days_to(pick)),
         "today": pick == w.today,
         "ctx": ctx.join(" · "),
@@ -1301,7 +1278,7 @@ fn board(w: &World, args: &Value) -> Value {
     json!({
         "level": match lv { Lv::High => "hs", Lv::College => "college", Lv::Nfl => "nfl", Lv::Other => "other" },
         "head": head,
-        "title": format!("{} {}", MONTHS_LONG[first.month() as usize - 1], first.year()),
+        "title": afm_engine::calendar::month_words(first),
         "month": format!("{:04}-{:02}", first.year(), first.month()),
         "prev": format!("{:04}-{:02}", prev.year(), prev.month()),
         "next": format!("{:04}-{:02}", next.year(), next.month()),
@@ -1364,7 +1341,7 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
                 dates.push((
                     y.portal_open,
                     "Transfer portal opens".into(),
-                    format!("Open to {}", short_day(y.portal_close)),
+                    format!("Open to {}", day_text(y.portal_close)),
                     None,
                 ));
                 dates.push((y.selection_day, "Playoff selection day".into(), "The committee's field".into(), None));
@@ -1447,7 +1424,7 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
         .take(4)
         .map(|(d, t, s, bar)| {
             json!({
-                "iso": iso(d), "d": d.day(), "m": MONTHS[d.month() as usize - 1].to_uppercase(), "t": t, "s": s,
+                "iso": iso(d), "d": d.day(), "m": afm_engine::calendar::month_short(d.month()).to_uppercase(), "t": t, "s": s,
                 "in": rel(today.days_to(d)),
                 // A class is short when under half its places are filled
                 // with a month to go.

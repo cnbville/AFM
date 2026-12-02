@@ -458,7 +458,7 @@ fn asks(w: &World) -> Vec<Value> {
         v.push(json!({
             "what": "doc",
             "title": format!("{show} wants your team"),
-            "text": format!("Cameras in meetings, the locker room and your office from camp on. With no answer by May 31, {boss} decides."),
+            "text": format!("Cameras in meetings, the locker room and your office from camp on. With no answer by 31 May, {boss} decides."),
             "by": date_text(Date::ymd(*year as i32, 5, 31)),
             "yes": "Say yes",
             "no": "Say no",
@@ -1361,7 +1361,7 @@ pub fn after_days(w: &mut World) {
         m.body = vec![
             format!("We'd like {team} for {show} this year. Our crews would be with you from the start of camp: meetings, the locker room, the cut-down days, your office and your home if you'll have us."),
             "Teams on the show see their players' names travel (a breakout star comes out of every season) and their phones ring with sponsors. It is also a camera in every room, and some players perform for it.".into(),
-            format!("We need your answer by May 31. With none, {} decides.", if nfl { "your owner" } else { "your athletic director" }),
+            format!("We need your answer by 31 May. With none, {} decides.", if nfl { "your owner" } else { "your athletic director" }),
         ];
         m.sign = "Documentary series".into();
         m.keys = mail::MEDIA;

@@ -22,7 +22,7 @@ const HAND: u32 = 3;
 
 pub(super) fn setup_meeting(w: &mut World, prog: usize, s: &mut Scene) -> bool {
     let Some(c) = week::coordinator(w, prog) else { return false };
-    s.place = "The staff room, the map on the wall, 8 a.m.".into();
+    s.place = format!("The staff room, the map on the wall, {}", crate::calendar::clock(8 * 60));
     s.who = vec![SWho::Coach(c)];
     let st = State { who: Some(Who::Coach(c as u32)), man: Some(c as u32), ..State::default() };
     put_state(s, &st);
@@ -430,7 +430,7 @@ fn send_back(w: &mut World, man: usize, d: Date) -> String {
         let mut try_days = days.clone();
         try_days.push(k);
         if plan::set_road(w, man as u32, r.area, &try_days).is_ok() {
-            let day = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][k as usize];
+            let day = crate::calendar::Weekday::ALL[k as usize].name();
             return format!("I'll go back {day}.");
         }
     }

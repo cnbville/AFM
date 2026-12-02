@@ -19,8 +19,17 @@
 //! word on the kid's size and speed settles when your camp measures him:
 //! an oversold kid drops the teller's record with you. The sizes are the
 //! build's picks (proposed, not confirmed).
+//!
+//! A lead ends when what it is about ends (sanity check Y1), the way a real
+//! staff's list loses a name by itself: he commits to a school (back if he
+//! decommits), signs anywhere, leaves high school, or the services give him
+//! a fourth star (he is on every board), and your offer moves him to your
+//! recruiting board. A lead nobody worked for 60 days (no look by your
+//! staff, no look asked for, no news, nobody telling you again) goes cold
+//! with your area man's why, and comes back on new news (Cain 2026-12-01).
+//! A closed lead's card stays on his file.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::news::{self, News};
 use super::people::{self, Who};
@@ -111,6 +120,67 @@ pub struct Lead {
     pub word: Option<bool>,
     /// You took him off your leads.
     pub dropped: bool,
+    /// Why the lead is over and since when (sanity check Y1), None while
+    /// it is open.
+    #[serde(default)]
+    pub closed: Option<Closed>,
+    /// The last day someone told you about him again or you saw him
+    /// yourself (the cold rule counts from it).
+    #[serde(default)]
+    pub again: Option<Date>,
+}
+
+impl Lead {
+    /// On your leads now: not dropped and not closed.
+    pub fn live(&self) -> bool {
+        !self.dropped && self.closed.is_none()
+    }
+}
+
+/// Why a lead is over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum End {
+    /// He committed to a school (yours or another): back if he decommits.
+    Committed,
+    /// He signed, with anyone.
+    Signed,
+    /// He left high school: his class is done, or he is in college, out
+    /// of football or away.
+    Left,
+    /// The services gave him a fourth star: he is on every board (back if
+    /// he loses it).
+    Rated,
+    /// You offered him: he is on your recruiting board.
+    Offered,
+    /// Nobody worked him for 60 days: your area man's why. Back on news.
+    Cold,
+}
+
+impl End {
+    pub fn key(self) -> &'static str {
+        match self {
+            End::Committed => "committed",
+            End::Signed => "signed",
+            End::Left => "left",
+            End::Rated => "rated",
+            End::Offered => "offered",
+            End::Cold => "cold",
+        }
+    }
+}
+
+/// A closed lead: why, the day it happened (his commitment's, his
+/// signing's), the day the lead closed, the school it names (his
+/// commitment, his signing, his college) and, gone cold, the man who let it
+/// go and his why.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Closed {
+    pub why: End,
+    pub on: Date,
+    pub at: Date,
+    pub to: Option<u32>,
+    pub by: Option<u32>,
+    pub said: String,
 }
 
 /// A teller's record with your staff: how many of his kids held up.
@@ -121,8 +191,11 @@ pub struct Record {
     pub of: u8,
 }
 
-/// Leads your seat keeps (the oldest settled or dropped go first).
+/// Leads your seat keeps: past it the oldest dropped or closed lead goes,
+/// never an open one.
 pub const KEPT: usize = 3000;
+/// Days a lead nobody works stays open (Cain 2026-12-01).
+pub const COLD_DAYS: i32 = 60;
 /// A coach gives his list once a month (build's pick).
 pub const LIST_EVERY: i32 = 30;
 /// The names on one list, at most.
@@ -239,10 +312,11 @@ pub fn lead(w: &World, kid: u32) -> Option<&Lead> {
     g.leads.binary_search_by_key(&kid, |l| l.kid).ok().map(|k| &g.leads[k])
 }
 
-/// Your leads that have reached you (today or before), newest first.
+/// Your leads that have reached you (today or before) and are open, newest
+/// first.
 pub fn open(w: &World) -> Vec<&Lead> {
     let d = w.today;
-    let mut v: Vec<&Lead> = w.ground.leads.iter().filter(|l| l.since <= d && !l.dropped).collect();
+    let mut v: Vec<&Lead> = w.ground.leads.iter().filter(|l| l.since <= d && l.live()).collect();
     v.sort_by(|a, b| b.since.cmp(&a.since).then(a.kid.cmp(&b.kid)));
     v
 }
@@ -254,6 +328,7 @@ pub(crate) fn add(w: &mut World, l: Lead) -> bool {
     match g.leads.binary_search_by_key(&l.kid, |x| x.kid) {
         Ok(k) => {
             let x = &mut g.leads[k];
+            let fresh = l.news.iter().any(|n| !x.news.contains(n));
             for n in l.news {
                 if !x.news.contains(&n) {
                     x.news.push(n);
@@ -266,17 +341,26 @@ pub(crate) fn add(w: &mut World, l: Lead) -> bool {
             if x.dropped && l.how != How::Paper {
                 x.dropped = false;
             }
+            // A cold lead comes back on new news, or when someone tells you
+            // about him again.
+            if x.closed.as_ref().is_some_and(|c| c.why == End::Cold) && (fresh || l.how != How::Paper) {
+                x.closed = None;
+            }
+            x.again = Some(x.again.map_or(l.since, |a| a.max(l.since)));
             false
         }
         Err(k) => {
             g.leads.insert(k, l);
             if g.leads.len() > KEPT {
-                // The oldest dropped or settled lead goes, else the oldest.
-                let pick = |f: &dyn Fn(&Lead) -> bool| {
-                    g.leads.iter().enumerate().filter(|(_, x)| f(x)).min_by_key(|(_, x)| x.since).map(|(k, _)| k)
-                };
-                let drop = pick(&|x: &Lead| x.dropped || x.word.is_some()).or_else(|| pick(&|_: &Lead| true));
-                if let Some(k) = drop {
+                // The oldest dropped or closed lead goes; an open one never.
+                let gone = g
+                    .leads
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, x)| !x.live())
+                    .min_by_key(|(_, x)| x.closed.as_ref().map_or(x.since, |c| c.at))
+                    .map(|(k, _)| k);
+                if let Some(k) = gone {
                     g.leads.remove(k);
                 }
             }
@@ -556,7 +640,7 @@ pub(crate) fn coach_list(w: &mut World, prog: usize, man: Option<u32>, hs: usize
     let trusted = lv >= Level::Trusted;
     for (i, c) in picked {
         let id = w.people[i].player.id;
-        if lead(w, id).is_some_and(|l| !l.dropped) {
+        if lead(w, id).is_some_and(|l| l.live()) {
             continue;
         }
         let (since, said, nums, claim) = if lv == Level::Stranger {
@@ -585,6 +669,8 @@ pub(crate) fn coach_list(w: &mut World, prog: usize, man: Option<u32>, hs: usize
                 news: Vec::new(),
                 word: None,
                 dropped: false,
+                closed: None,
+                again: None,
             },
         );
         if trusted {
@@ -644,7 +730,7 @@ pub(crate) fn on_look(w: &mut World, id: u32, code: u32, kind: Kind, d: Date) {
 /// room, your camp's stations): a lead you found yourself, unless he is
 /// one already. True when it's new.
 pub(crate) fn seen(w: &mut World, man: Option<u32>, id: u32, d: Date, said: String) -> bool {
-    if lead(w, id).is_some_and(|l| !l.dropped) {
+    if lead(w, id).is_some_and(|l| l.live()) {
         return false;
     }
     add(w, walk_up(id, d, How::Seen, man, said))
@@ -686,6 +772,8 @@ fn walk_up(kid: u32, d: Date, how: How, man: Option<u32>, said: String) -> Lead 
         news: Vec::new(),
         word: None,
         dropped: false,
+        closed: None,
+        again: None,
     }
 }
 
@@ -768,6 +856,8 @@ pub(crate) fn from_tip(
             news: Vec::new(),
             word: None,
             dropped: false,
+            closed: None,
+            again: None,
         },
     );
 }
@@ -828,6 +918,8 @@ pub(crate) fn from_news(w: &mut World, prog: usize, n: &News) {
             news: vec![n.key],
             word: None,
             dropped: false,
+            closed: None,
+            again: None,
         },
     );
     // Only a man who calls you home rings you (build's pick); the rest
@@ -860,6 +952,12 @@ pub fn fill(w: &mut World, id: u32, b: Blank) -> Result<String, String> {
     }
     let d = w.today;
     w.scouting.dept.asks.push((id, kind, d));
+    // Working a cold lead brings it back.
+    if let Ok(k) = w.ground.leads.binary_search_by_key(&id, |l| l.kid)
+        && w.ground.leads[k].closed.as_ref().is_some_and(|c| c.why == End::Cold)
+    {
+        w.ground.leads[k].closed = None;
+    }
     let (what, time) = b.fills();
     let when = match b {
         Blank::Size | Blank::Speed => {
@@ -893,7 +991,7 @@ pub fn who_else(w: &World, kid: u32) -> Vec<(usize, String)> {
         for h in &n.order {
             let p = h.prog as usize;
             if Some(p) != you && h.day <= n.you.day && !v.iter().any(|x| x.0 == p) {
-                v.push((p, format!("heard {} on {}", n.what.words(), news::weekday_name(h.day))));
+                v.push((p, format!("heard {} on {}", n.what.words(), h.day.weekday().name())));
             }
         }
     }
@@ -937,7 +1035,7 @@ impl Board {
             .ground
             .leads
             .iter()
-            .filter(|l| !l.dropped && l.since <= d)
+            .filter(|l| l.live() && l.since <= d)
             .map(|l| {
                 let filled = blanks(w, l.kid).iter().filter(|f| f.filled.is_some()).count() as f64;
                 (l.kid, 4.0 + 2.0 * l.claim.unwrap_or(0) as f64 + filled)
@@ -958,12 +1056,118 @@ impl Board {
 }
 
 /// Each day for your seat: the news reaching you, Monday's look at what
-/// happened to the kids you follow, and your finds.
+/// happened to the kids you follow, the leads that ended or went cold, and
+/// your finds.
 pub(crate) fn day(w: &mut World, d: Date) {
     let Some(prog) = seat(w) else { return };
     if d.weekday() == crate::calendar::Weekday::Mon {
         news::week(w, prog, d);
     }
     news::deliver(w, prog, d);
+    ends(w, prog, d);
     super::finds::day(w, prog, d);
+}
+
+/// What ended a kid's lead today, if anything did: he signed, left high
+/// school, committed, has a fourth star, or you offered him.
+fn end_of(w: &World, prog: usize, p: &crate::world::Person, d: Date) -> Option<Closed> {
+    let close = |why, on, to: Option<usize>| {
+        Some(Closed { why, on, at: d, to: to.map(|t| t as u32), by: None, said: String::new() })
+    };
+    if let Some(s) = &p.cal.signed {
+        return close(End::Signed, s.date, Some(s.program));
+    }
+    if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || p.class_of <= w.dates.season {
+        return close(End::Left, d, p.college);
+    }
+    if let Some((j, on, _)) = p.cal.commit {
+        return close(End::Committed, on, Some(j));
+    }
+    if p.stars >= 4 {
+        return close(End::Rated, d, None);
+    }
+    let early = p.cal.early_offers.iter().find(|o| o.0 == prog).map(|o| o.1);
+    if early.is_some() || p.cal.offers.contains(&prog) {
+        return close(End::Offered, early.unwrap_or(d), Some(prog));
+    }
+    None
+}
+
+/// The leads that ended, came back or went cold today (sanity check Y1).
+/// An end that lifts (a decommitment, a fourth star lost) opens the lead
+/// again; a cold lead waits for news or for you to work him.
+fn ends(w: &mut World, prog: usize, d: Date) {
+    if w.ground.leads.is_empty() {
+        return;
+    }
+    // The day each piece of news reached you, and the kids whose look you
+    // asked for and wait on.
+    let heard: HashMap<u64, Date> =
+        w.ground.news.iter().filter(|n| n.delivered).map(|n| (n.key, n.you.day.min(d))).collect();
+    let asked: HashSet<u32> = w.scouting.dept.asks.iter().map(|a| a.0).collect();
+    let mut cold = Vec::new();
+    for k in 0..w.ground.leads.len() {
+        let l = &w.ground.leads[k];
+        if l.dropped || l.since > d {
+            continue;
+        }
+        let Some(i) = crate::world::scouting::place(w, l.kid) else { continue };
+        let end = end_of(w, prog, &w.people[i], d);
+        let now = l.closed.as_ref().map(|c| c.why);
+        match (now, end) {
+            (_, Some(e)) if now != Some(e.why) => w.ground.leads[k].closed = Some(e),
+            (Some(End::Committed | End::Rated), None) => w.ground.leads[k].closed = None,
+            (None, None) => {
+                if asked.contains(&l.kid) {
+                    continue;
+                }
+                let looked = w.scouting.dept.looks.get(&l.kid).and_then(|v| v.iter().map(|x| x.date).max());
+                let news = l.news.iter().filter_map(|n| heard.get(n).copied()).max();
+                let last = [Some(l.since), l.again, looked, news].into_iter().flatten().max().unwrap_or(l.since);
+                if last.days_to(d) > COLD_DAYS {
+                    cold.push(k);
+                }
+            }
+            _ => {}
+        }
+    }
+    for k in cold {
+        let (by, said) = cold_words(w, prog, k);
+        w.ground.leads[k].closed = Some(Closed { why: End::Cold, on: d, at: d, to: None, by, said });
+    }
+}
+
+/// Your area man's why when a lead goes cold: what your staff knows of him,
+/// in his words. Watched tape is read by his own eye against your level's
+/// bar (the tips' bar, `folk/tips.rs`).
+fn cold_words(w: &mut World, prog: usize, k: usize) -> (Option<u32>, String) {
+    let l = &w.ground.leads[k];
+    let (kid, claim, word, heard_by) = (l.kid, l.claim, l.word, l.man);
+    let Some(i) = crate::world::scouting::place(w, kid) else { return (heard_by, String::new()) };
+    let by = man_for(w, prog, i).or(heard_by);
+    let tape = blanks(w, kid).iter().any(|f| f.blank == Blank::Tape && f.filled.is_some());
+    let said = if word == Some(false) {
+        "He didn't measure up to what we were told, and nothing new has come in on him since."
+    } else if tape {
+        let level = crate::world::folk::tips::rank(w.programs[prog].division);
+        let eye = by.and_then(|c| w.coaches.get(c as usize)).map_or(10.0, |c| c.ability.recruiting);
+        let played = crate::world::recruiting::hs_played(w);
+        let (value, class_of) = {
+            let p = &w.people[i];
+            (crate::world::recruiting::film_raw(p, &played), p.class_of)
+        };
+        let sd = 1.5 + 0.45 * (20.0 - eye).max(0.0);
+        let read = value + sd * crate::world::season::key_normal(super::key(&[0xC01D, prog as u64]), kid as u64);
+        let young = class_of - w.dates.season >= 2;
+        if percentile(classes(w), class_of, read) < crate::world::folk::tips::bar(false, level) {
+            if young { "Watched his tape: not our level yet." } else { "Watched his tape: not our level." }
+        } else {
+            "Good tape, but nobody's taken the next step in two months. He's in his file if you want him."
+        }
+    } else if claim.is_some_and(|c| c >= 1) {
+        "His coach says he can play for us, and nobody's gotten to his tape in two months."
+    } else {
+        "Nobody's gotten to his tape, and nothing new has come in on him in two months."
+    };
+    (by, said.to_string())
 }

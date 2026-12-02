@@ -15,7 +15,7 @@
 //! Another program's money is what its reported deals add up to (the
 //! tally's rows), marked estimated.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use afm_engine::positions::Position;
 use afm_engine::world::World;
@@ -26,6 +26,7 @@ use afm_engine::world::tally::money::{Pay, Row};
 use afm_engine::world::tally::squads::Season as Sq;
 use serde_json::{Value, json};
 
+use super::rank;
 use super::teams::{self, Group, stat_by, text};
 use super::tier_key;
 use crate::views::{self, TeamRef};
@@ -111,9 +112,10 @@ fn nfl_cash(r: &Row) -> f64 {
     if c > 0.0 { c } else { r.pay.iter().map(|p| p.b as f64).sum() }
 }
 
+/// A team's rank among `vals` (1 the most), by the one Data ranking.
 fn rank_desc(vals: &[(u32, f64)], team: u32) -> Option<usize> {
     let mine = vals.iter().find(|x| x.0 == team)?.1;
-    Some(1 + vals.iter().filter(|x| x.1 > mine + 1e-9).count())
+    Some(rank::rank_in(vals.iter().map(|x| x.1), mine, true))
 }
 
 pub fn money_data(w: &World, args: &Value) -> Value {
@@ -224,11 +226,8 @@ fn pro_college(w: &World, tier: Tier, team: usize, year: i32, rows: &[Row], me: 
                     gap_best = Some((gap, k, m, *r));
                 }
             }
-            let biggest = me
-                .pay
-                .iter()
-                .filter(|p| p.pos.map(group_of) == Some(k))
-                .max_by(|a, b| paid(level, a).total_cmp(&paid(level, b)));
+            let biggest =
+                rank::best(me.pay.iter().filter(|p| p.pos.map(group_of) == Some(k)), true, |p| paid(level, p), |p| p.id);
             let (school, collective) = me
                 .pay
                 .iter()
@@ -312,7 +311,8 @@ fn ord(n: usize) -> String {
 /// money a year, its win share).
 fn scatter(w: &World, tier: Tier, team: usize, year: i32, ids: &[u32]) -> Value {
     let level = teams::level_of(tier);
-    let mut sums: HashMap<u32, (f64, u32, u32, u32)> = HashMap::new();
+    // In team order, so the dots and the fit read the same every time.
+    let mut sums: BTreeMap<u32, (f64, u32, u32, u32)> = BTreeMap::new();
     let ys: Vec<i32> = w.tally_seasons().into_iter().filter(|&y| y <= year && y > year - 3).collect();
     for &y in &ys {
         let rows = w.tally_money_level(level, y);
@@ -361,7 +361,7 @@ fn scatter(w: &World, tier: Tier, team: usize, year: i32, ids: &[u32]) -> Value 
 fn value(w: &World, level: Level, year: i32, me: &Row) -> Value {
     let unit = if level == Level::Nfl { 1e6 } else { 1e5 };
     let floor = if level == Level::Nfl { 0.75e6 } else { 1e4 };
-    let mut v: Vec<(f64, Value)> = me
+    let mut v: Vec<(f64, u32, Value)> = me
         .pay
         .iter()
         .filter(|p| paid(level, p) >= floor)
@@ -371,6 +371,7 @@ fn value(w: &World, level: Level, year: i32, me: &Row) -> Value {
             let per = snaps as f64 / (paid(level, p) / unit);
             Some((
                 per,
+                p.id,
                 json!({
                     "id": p.id,
                     "name": afm_engine::world::marks::name_of(w, p.id),
@@ -385,10 +386,10 @@ fn value(w: &World, level: Level, year: i32, me: &Row) -> Value {
             ))
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rank::order(&mut v, true, |x| x.0, |x| x.1);
     let n = v.len();
-    let best: Vec<Value> = v.iter().take(4).map(|x| x.1.clone()).collect();
-    let worst: Vec<Value> = v.iter().skip(n.saturating_sub(3).max(4)).rev().map(|x| x.1.clone()).collect();
+    let best: Vec<Value> = v.iter().take(4).map(|x| x.2.clone()).collect();
+    let worst: Vec<Value> = v.iter().skip(n.saturating_sub(3).max(4)).rev().map(|x| x.2.clone()).collect();
     json!({ "per": if level == Level::Nfl { "snaps a $1M" } else { "snaps a $100K" }, "best": best, "worst": worst })
 }
 

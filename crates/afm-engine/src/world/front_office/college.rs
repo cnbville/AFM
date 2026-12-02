@@ -36,6 +36,7 @@
 //! A duty handed to your staff runs exactly as the AI's. The desk keeps
 //! person ids (people move when the world compacts each year).
 
+use crate::calendar::date_text;
 use std::collections::HashMap;
 
 use super::{Duty, Owner, dollars, indices, key, note, tell};
@@ -817,7 +818,7 @@ pub(crate) fn after_load(w: &mut World) {
                 w,
                 today,
                 format!(
-                    "Every NIL dollar is yours now. {} no deal yet and July 1 pays {} nothing: the going rate beside each box on the NIL desk is only an estimate. Set theirs there.",
+                    "Every NIL dollar is yours now. {} no deal yet and 1 July pays {} nothing: the going rate beside each box on the NIL desk is only an estimate. Set theirs there.",
                     if none == 1 { "1 player has".to_string() } else { format!("{none} players have") },
                     if none == 1 { "him" } else { "them" }
                 ),
@@ -1428,7 +1429,7 @@ fn reminders(w: &mut World, j: usize, d: Date) {
             tell(
                 w,
                 d,
-                format!("Your NIL deals pay on July 1: {}. Set them on the NIL desk.", parts.join(", and ")),
+                format!("Your NIL deals pay on 1 July: {}. Set them on the NIL desk.", parts.join(", and ")),
                 true,
             );
         }
@@ -1533,9 +1534,9 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
                 return Some(if p.class_of > sign_year + 1 || (p.class_of == sign_year + 1 && !junior_officials) {
                     "Only the class signing next may take official visits.".to_string()
                 } else if p.class_of == sign_year + 1 {
-                    "Juniors may take official visits only from April 1 to June 30.".to_string()
+                    "Juniors may take official visits only from 1 April to 30 June.".to_string()
                 } else {
-                    "Seniors take official visits from September 1.".to_string()
+                    "Seniors take official visits from 1 September.".to_string()
                 });
             }
             if !lift && (p.cal.visits.iter().any(|v| v.0 == j && v.2 == Visit::Official) || planned(kind) > 0) {
@@ -1727,10 +1728,10 @@ fn answer(w: &World, i: usize, j: usize, kind: VisitKind, d: Date) -> Result<Str
 /// His yes to a visit, in the desk's words.
 fn yes_words(first: &str, kind: VisitKind, d: Date) -> String {
     match kind {
-        VisitKind::Official => format!("{first} accepted: the weekend of {} is set.", d.pretty()),
-        VisitKind::Unofficial => format!("{first} and his family will come on {}, at their own cost.", d.pretty()),
-        VisitKind::Home => format!("{first}'s family will host you on {}.", d.pretty()),
-        VisitKind::DropIn => format!("Your coaches will watch {first} practice on {}.", d.pretty()),
+        VisitKind::Official => format!("{first} accepted: the weekend of {} is set.", date_text(d)),
+        VisitKind::Unofficial => format!("{first} and his family will come on {}, at their own cost.", date_text(d)),
+        VisitKind::Home => format!("{first}'s family will host you on {}.", date_text(d)),
+        VisitKind::DropIn => format!("Your coaches will watch {first} practice on {}.", date_text(d)),
     }
 }
 
@@ -1814,7 +1815,7 @@ fn record_visit(
         crate::world::folk::dialogue::home_visit_set(w, id, j, d);
     }
     let name = w.people[i].name.clone();
-    note(w, format!("{} for {name} on {}: {text}", kind.name(), d.pretty()), Some(id));
+    note(w, format!("{} for {name} on {}: {text}", kind.name(), date_text(d)), Some(id));
     reply
 }
 
@@ -2023,7 +2024,7 @@ pub(crate) fn paid_buyout(w: &mut World, j: usize, id: u32, amount: f64) {
 pub fn set_term(w: &mut World, id: u32, years: u8) -> Result<String, String> {
     let j = super::program(w).ok_or("You have no college job.")?;
     if !ncaa::two_pots(w.today) {
-        return Err("Multi-year NIL deals come with revenue sharing, from July 1, 2025.".into());
+        return Err("Multi-year NIL deals come with revenue sharing, from 1 July 2025.".into());
     }
     if !(1..=4).contains(&years) {
         return Err("A deal runs one to four years.".into());
@@ -2540,7 +2541,7 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
 pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) -> Result<String, String> {
     let j = super::program(w).ok_or("You have no college job.")?;
     if !ncaa::nil_era(w.today.year()) && !(w.today >= Date::ymd(ncaa::NIL_START, 7, 1)) {
-        return Err("NIL deals are allowed from July 1, 2021.".into());
+        return Err("NIL deals are allowed from 1 July 2021.".into());
     }
     let i = super::index_of(w, id).ok_or("No such player.")?;
     // Only your budget limits the numbers (minor bug 61).
@@ -2549,7 +2550,7 @@ pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) 
     }
     let two = ncaa::two_pots(w.today);
     if coll.is_some() && !two {
-        return Err("Before July 1, 2025 the collective's money is one pot: promise one number.".into());
+        return Err("Before 1 July 2025 the collective's money is one pot: promise one number.".into());
     }
     let b = budget(w, j);
     let before = w.front_office.college.board.iter().find(|t| t.id == id).and_then(promised);
@@ -3057,9 +3058,9 @@ pub fn set_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) 
     let said = remember(w, r);
     let name = &w.people[i].name;
     Ok(if ncaa::two_pots(w.today) {
-        format!("{name}: {} revenue share and a {} collective deal a year, from July 1. {said}", dollars(s), dollars(c))
+        format!("{name}: {} revenue share and a {} collective deal a year, from 1 July. {said}", dollars(s), dollars(c))
     } else {
-        format!("{name}: {} a year in NIL, from July 1. {said}", dollars(s))
+        format!("{name}: {} a year in NIL, from 1 July. {said}", dollars(s))
     })
 }
 
@@ -3122,7 +3123,7 @@ pub fn clear_deals(w: &mut World) -> Result<usize, String> {
 fn put_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> Result<(usize, usize), String> {
     let j = super::program(w).ok_or("You have no college job.")?;
     if !ncaa::nil_era(w.today.year()) && w.today < Date::ymd(ncaa::NIL_START, 6, 1) {
-        return Err("NIL deals are allowed from July 1, 2021.".into());
+        return Err("NIL deals are allowed from 1 July 2021.".into());
     }
     let i = super::index_of(w, id).ok_or("No such player.")?;
     if w.people[i].college != Some(j) || w.people[i].stage != Stage::College {
@@ -3137,7 +3138,7 @@ fn put_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> R
     }
     let two = ncaa::two_pots(w.today);
     if coll.is_some() && !two {
-        return Err("Before July 1, 2025 the collective's money is one pot: set one deal.".into());
+        return Err("Before 1 July 2025 the collective's money is one pot: set one deal.".into());
     }
     // The deals he has stand (`fill_deals` gives him his first).
     fill_deals(w);
@@ -3475,7 +3476,7 @@ fn portal_reaction(w: &World, i: usize, j: usize, after: Option<(f64, f64)>) -> 
         v.push(format!("Money isn't what decides it for him: {top} is."));
     }
     if let Some(e) = p.cal.portal {
-        v.push(format!("He decides by {}.", e.decide_by.pretty()));
+        v.push(format!("He decides by {}.", date_text(e.decide_by)));
     }
     Reaction {
         id: p.player.id,
@@ -3532,7 +3533,7 @@ fn deal_reaction(w: &World, i: usize, j: usize, amount: f64, mine_coll: f64) -> 
         Mood::Fine => format!("He's fine with it: about what {role}."),
         Mood::WantsMore => format!("He expected more, about {}, but he'll live with it.", dollars(fair)),
         Mood::Insulted => format!(
-            "He feels underpaid: {role} about {}. If it stands on July 1, the portal will look better to him.",
+            "He feels underpaid: {role} about {}. If it stands on 1 July, the portal will look better to him.",
             dollars(fair)
         ),
     });
@@ -3605,11 +3606,11 @@ pub fn portal_offer(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>)
         return Err(SAID_YES.into());
     }
     if (nil.is_some() || coll.is_some()) && !ncaa::nil_era(w.today.year()) {
-        return Err("NIL deals are allowed from July 1, 2021.".into());
+        return Err("NIL deals are allowed from 1 July 2021.".into());
     }
     let two = ncaa::two_pots(w.today);
     if coll.is_some() && !two {
-        return Err("Before July 1, 2025 the collective's money is one pot: offer one number.".into());
+        return Err("Before 1 July 2025 the collective's money is one pot: offer one number.".into());
     }
     // Only your budget limits the numbers (minor bug 61).
     if nil.is_some_and(|x| x < 0.0) || coll.is_some_and(|x| x < 0.0) {
@@ -4205,7 +4206,7 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
         v.push((p.signing_day, "National signing day".into()));
     }
     if w.changes.rules(s).junior_officials {
-        v.push((Date::ymd(s, 4, 1), "Juniors may take official visits (to June 30)".into()));
+        v.push((Date::ymd(s, 4, 1), "Juniors may take official visits (to 30 June)".into()));
     }
     if let Some(e) = y.early_signing {
         v.push((e, "Early signing period opens".into()));
@@ -4214,7 +4215,7 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
         v.push((y.money_year, "The NIL money year starts: deals are paid".into()));
     }
     for (open, close, name) in windows(w) {
-        v.push((open, format!("{name} opens (to {})", close.pretty())));
+        v.push((open, format!("{name} opens (to {})", date_text(close))));
     }
     // The NCAA's periods as they change.
     let mut d = w.today;
@@ -4425,14 +4426,14 @@ mod tests {
             if period == Period::Dead {
                 dead += 1;
                 for k in VisitKind::ALL {
-                    assert!(visit_rule(&w, senior, k, d).is_some(), "{} on a dead day {}", k.name(), d.pretty());
+                    assert!(visit_rule(&w, senior, k, d).is_some(), "{} on a dead day {}", k.name(), date_text(d));
                 }
             }
             if period != Period::Contact {
                 assert!(visit_rule(&w, senior, VisitKind::Home, d).is_some());
             } else if d.weekday() != Weekday::Sun {
                 contact_home += 1;
-                assert!(visit_rule(&w, senior, VisitKind::Home, d).is_none(), "home visit on {}", d.pretty());
+                assert!(visit_rule(&w, senior, VisitKind::Home, d).is_none(), "home visit on {}", date_text(d));
                 assert!(visit_rule(&w, soph, VisitKind::Home, d).is_some(), "a sophomore at home");
             }
             if d.weekday() != Weekday::Fri {
@@ -4441,7 +4442,7 @@ mod tests {
             assert!(visit_rule(&w, soph, VisitKind::Official, d).is_some(), "a sophomore's official");
             if period != Period::Dead && d.weekday() == Weekday::Sat && !(9..=11).contains(&d.month()) {
                 open_saturday += 1;
-                assert!(visit_rule(&w, soph, VisitKind::Unofficial, d).is_none(), "unofficial {}", d.pretty());
+                assert!(visit_rule(&w, soph, VisitKind::Unofficial, d).is_none(), "unofficial {}", date_text(d));
             }
             d = d.add(1);
         }

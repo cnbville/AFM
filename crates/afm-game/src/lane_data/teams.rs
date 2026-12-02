@@ -19,7 +19,7 @@
 //! reads scores, the schedule, the production back and the recruiting
 //! stars (`world::power`).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use afm_engine::game::stats::StatLine;
@@ -35,6 +35,7 @@ use afm_engine::world::tally::{self, Level, teams};
 use afm_engine::world::units::Charge;
 use serde_json::{Value, json};
 
+use super::rank;
 use super::{tier_arg, tier_key};
 use crate::views::{self, TeamRef};
 
@@ -584,6 +585,19 @@ fn world_key(w: &World) -> usize {
     w as *const World as usize ^ w.tally_dir().map_or(0, |p| p.as_os_str().len())
 }
 
+/// The seasons kept for the world that was open go (another opened).
+pub(super) fn forget() {
+    if let Ok(mut v) = POOLS.lock() {
+        v.clear();
+    }
+    if let Ok(mut v) = POWER.lock() {
+        v.clear();
+    }
+    if let Ok(mut v) = FITS.lock() {
+        v.clear();
+    }
+}
+
 pub(super) fn pool(w: &World, level: Level, season: i32) -> Arc<Vec<Sq>> {
     let read = || {
         let mut v = Vec::new();
@@ -689,8 +703,7 @@ pub(super) fn group(w: &World, tier: Tier, team: usize, year: i32) -> Group {
 pub(super) fn rank_of(st: &TStat, side: usize, g: &Group, v: f64) -> (Option<usize>, Option<f64>) {
     let vals: Vec<f64> = g.rows.iter().filter_map(|s| (st.f)(s, side, &g.lv)).collect();
     let avg = (!vals.is_empty()).then(|| vals.iter().sum::<f64>() / vals.len() as f64);
-    let rank =
-        better(st, side).map(|up| 1 + vals.iter().filter(|&&x| if up { x > v + 1e-9 } else { x < v - 1e-9 }).count());
+    let rank = better(st, side).map(|up| rank::rank_in(vals.iter().copied(), v, up));
     (rank, avg)
 }
 
@@ -1311,7 +1324,7 @@ fn talent_rank(w: &World, tier: Tier, team: usize, year: i32, mine: f32) -> Valu
         .iter()
         .filter_map(|s| if open { Some(stars_now(w, s.team as usize)[0]) } else { s.talent.first().copied() })
         .collect();
-    json!([1 + vals.iter().filter(|&&v| v > mine + 1e-6).count(), vals.len()])
+    json!([rank::rank_in(vals.iter().map(|&v| v as f64), mine as f64, true), vals.len()])
 }
 
 /// An NFL club's snaps back: the share of last season's offensive and
@@ -1356,8 +1369,10 @@ struct PowerSeason {
     odds: HashMap<u32, Odds>,
 }
 
-/// The projection's inputs for each team of a level going into `year`.
-fn inputs(w: &World, tier: Tier, year: i32) -> HashMap<u32, Inputs> {
+/// The projection's inputs for each team of a level going into `year`, in
+/// team order: the projection's fit sums its rows in this order, and a
+/// hash map's order would move its last digits each time.
+fn inputs(w: &World, tier: Tier, year: i32) -> BTreeMap<u32, Inputs> {
     let level = level_of(tier);
     let last = power::season_ratings(w, level, year - 1);
     let before = power::season_ratings(w, level, year - 2);
@@ -1479,7 +1494,7 @@ fn team_power(w: &World, tier: Tier, team: usize, year: i32) -> Value {
         // Ranked in its group, as every other number on the page.
         let group: HashSet<u32> = members(w, tier, team, year).into_iter().collect();
         let pool: Vec<&Rating> = r.iter().filter(|x| group.contains(x.0)).map(|x| x.1).collect();
-        let rank = 1 + pool.iter().filter(|x| x.overall() > me.overall() + 1e-9).count();
+        let rank = rank::rank_in(pool.iter().map(|x| x.overall()), me.overall(), true);
         return json!({ "closing": rating_json(me), "rank": [rank, pool.len()] });
     }
     let state = (tier == Tier::Hs).then(|| w.high_schools[team].state);
@@ -1488,7 +1503,7 @@ fn team_power(w: &World, tier: Tier, team: usize, year: i32) -> Value {
     let me = ps.fit.get(t);
     let group: HashSet<u32> = members(w, tier, team, year).into_iter().collect();
     let pool: Vec<f64> = ps.fit.teams.iter().filter(|x| group.contains(x.0)).map(|x| x.1.overall()).collect();
-    let rank = 1 + pool.iter().filter(|&&x| x > me.overall() + 1e-9).count();
+    let rank = rank::rank_in(pool.iter().copied(), me.overall(), true);
     let coming: Vec<Value> = ps
         .games
         .iter()
@@ -1716,11 +1731,10 @@ pub fn team_leaders(w: &World, args: &Value) -> Value {
             let side = args.get("side").and_then(Value::as_u64).map_or(0, |s| s.min(1) as usize);
             let side = if stat.unit == 0 { side } else { 0 };
             let up = better(stat, side).unwrap_or(true);
-            let mut list: Vec<(&Sq, f64)> =
-                rows.iter().filter_map(|s| (stat.f)(s, side, &lv).map(|v| (*s, v))).collect();
-            list.sort_by(|a, b| {
-                if up { b.1.total_cmp(&a.1) } else { a.1.total_cmp(&b.1) }.then(a.0.team.cmp(&b.0.team))
-            });
+            let list: Vec<(&Sq, f64)> = rows.iter().filter_map(|s| (stat.f)(s, side, &lv).map(|v| (*s, v))).collect();
+            // The one Data ranking: teams that tie share a rank, as on
+            // each team's own page.
+            let list = rank::ranked(list, up, |x| x.1, |x| x.0.team);
             out["stat"] = json!(stat.key);
             out["side"] = json!(side);
             out["stats"] = json!(
@@ -1739,10 +1753,9 @@ pub fn team_leaders(w: &World, args: &Value) -> Value {
             out["cols"] = json!(core.iter().map(|s| json!({ "key": s.key, "label": s.label })).collect::<Vec<_>>());
             out["rows"] = json!(list
                 .iter()
-                .enumerate()
                 .map(|(k, (s, v))| {
                     json!({
-                        "rank": k + 1,
+                        "rank": k,
                         "team": brief(s),
                         "record": format!("{}-{}", s.wins, s.losses),
                         "value": text(stat.fmt, *v),
@@ -1760,11 +1773,11 @@ fn power_table(w: &World, tier: Tier, rows: &[&Sq], year: i32, state: Option<usi
     let ids: HashSet<u32> = rows.iter().map(|s| s.team).collect();
     if year != w.tally_open_season() {
         let r = power::season_ratings(w, level_of(tier), year);
-        let mut list: Vec<(u32, Rating)> = r.into_iter().filter(|x| ids.contains(&x.0)).collect();
-        list.sort_by(|a, b| b.1.overall().total_cmp(&a.1.overall()).then(a.0.cmp(&b.0)));
+        let list: Vec<(u32, Rating)> = r.into_iter().filter(|x| ids.contains(&x.0)).collect();
+        let list = rank::ranked(list, true, |x| x.1.overall(), |x| x.0);
         return json!({
             "closing": true,
-            "rows": list.iter().enumerate().map(|(k, (t, r))| json!({ "rank": k + 1, "team": brief(*t), "now": rating_json(r) })).collect::<Vec<_>>(),
+            "rows": list.iter().map(|(k, (t, r))| json!({ "rank": k, "team": brief(*t), "now": rating_json(r) })).collect::<Vec<_>>(),
         });
     }
     let ps = power_season(w, tier, state);
@@ -1776,15 +1789,15 @@ fn power_table(w: &World, tier: Tier, rows: &[&Sq], year: i32, state: Option<usi
             list.push((*t, *r));
         }
     }
-    list.sort_by(|a, b| b.1.overall().total_cmp(&a.1.overall()).then(a.0.cmp(&b.0)));
+    let list = rank::ranked(list, true, |x| x.1.overall(), |x| x.0);
     let rec: HashMap<u32, (u32, u32)> = rows.iter().map(|s| (s.team, (s.wins, s.losses))).collect();
     json!({
         "closing": false,
         "season": ps.season,
         "home": format!("{:.1}", ps.fit.home),
         "sigma": format!("{:.1}", ps.sigma),
-        "rows": list.iter().enumerate().map(|(k, (t, r))| json!({
-            "rank": k + 1,
+        "rows": list.iter().map(|(k, (t, r))| json!({
+            "rank": k,
             "team": brief(*t),
             "record": rec.get(t).map(|x| format!("{}-{}", x.0, x.1)),
             "now": rating_json(r),
