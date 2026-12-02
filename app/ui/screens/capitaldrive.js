@@ -88,7 +88,7 @@ screens.capitaldrive = async () => {
     return `<div class="pad sl cdr"><section class="cdr-card"><div class="cdr-k">Capital</div><p class="cdr-empty">${esc(e.message || String(e))}</p></section></div>`;
   }
   title("The drive", x.program);
-  const top = `<div class="cdr-top"><div class="cdr-t"><div class="cdr-k">Capital · ${esc(x.program)}</div><h1>The drive</h1></div>${capTabs("capitaldrive")}<small class="cdr-dim">${esc(cdrDate(x.today, { weekday: "short", month: "long", day: "numeric", year: "numeric" }))}</small></div>`;
+  const top = `<div class="cdr-top"><div class="cdr-t"><div class="cdr-k">Capital · ${esc(x.program)}</div><h1>The drive</h1></div><small class="cdr-dim">${esc(cdrDate(x.today, { weekday: "short", month: "long", day: "numeric", year: "numeric" }))}</small></div>`;
   const d = x.drive;
   if (!d) {
     const msg = x.ready

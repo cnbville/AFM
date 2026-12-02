@@ -25,6 +25,7 @@ use super::gifts::{self, Answer, Side};
 use super::week::{self, meal};
 use super::{Stage, donors};
 use crate::calendar::Date;
+use crate::calendar::date_text;
 use crate::world::World;
 use crate::world::folk::scene::{self as fscene, Kind as SceneKind, PickKind, Scene, Who as SWho};
 use crate::world::ground::week::{Slot, SlotKind};
@@ -349,7 +350,7 @@ fn open_donor(w: &mut World, prog: usize, s: &mut Scene) {
     let last = d
         .bond(me)
         .and_then(|b| b.last)
-        .map_or_else(|| "You've never met.".to_string(), |l| format!("You last saw him on {}.", l.pretty()));
+        .map_or_else(|| "You've never met.".to_string(), |l| format!("You last saw him on {}.", date_text(l)));
     s.narrate(format!(
         "{} with {}, {}. {last} The office's file: {} {catch} He's {}.",
         meal(s.minute.unwrap_or(week::DINNER)),

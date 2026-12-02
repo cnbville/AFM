@@ -27,6 +27,7 @@
 //! promises' worth and the clauses' odds are in `weigh`.
 
 use super::{Team, coach_key, facts, network};
+use crate::calendar::date_text;
 use crate::calendar::{Date, Loudness};
 use crate::rng::clamp;
 use crate::world::World;
@@ -865,7 +866,7 @@ pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String
         let text = format!(
             "{said}{name} wants {} to talk it over with his family. He'll call you {}.",
             if days == 1 { "a day" } else { "two days" },
-            today.add(days).pretty()
+            date_text(today.add(days))
         );
         let tk = talk_mut(w, c, role);
         tk.thinking = Some((today.add(days), t.clone()));
@@ -1286,7 +1287,7 @@ pub fn talk_words(w: &World, c: usize) -> Option<String> {
         v.push(format!("his school countered at {}{}", money(p), if r.fract() > 0.0 { " with a title" } else { "" }));
     }
     if let Some((d, _)) = &t.thinking {
-        v.push(format!("he'll answer {}", d.pretty()));
+        v.push(format!("he'll answer {}", date_text(*d)));
     }
     if t.closed.is_some() {
         v.push("the talks are closed".into());

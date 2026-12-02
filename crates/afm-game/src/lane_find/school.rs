@@ -14,6 +14,7 @@
 //! June camp. The last contact keeps to the recruiting calendar: no visit
 //! to school in a dead or quiet period.
 
+use afm_engine::calendar::short_text;
 use std::collections::HashMap;
 
 use afm_engine::calendar::{self as cal, Date, Period, Weekday};
@@ -27,7 +28,6 @@ use serde_json::{Value, json};
 
 use super::fields::Ranks;
 use super::query::thousands;
-use super::short;
 use crate::Reply;
 use crate::views::{self, TeamRef};
 
@@ -143,23 +143,23 @@ fn wants(w: &World, prog: usize, p: &afm_engine::world::Person, stage: Stage2, s
         Stage2::Committed => "Keeping him close until he signs".into(),
         Stage2::Offer => {
             if let Some(v) = p.cal.visits.iter().find(|v| v.0 == prog && v.1 > w.today) {
-                format!("{} visit set for {}", if v.2 == Visit::Official { "Official" } else { "A" }, short(v.1))
+                format!("{} visit set for {}", if v.2 == Visit::Official { "Official" } else { "A" }, short_text(v.1))
             } else if senior {
                 "Wants his decision before signing day".into()
             } else if (1..=3).contains(&m) {
                 "Wants him on campus for a junior day".into()
             } else if m <= 6 && w.today < camp {
-                format!("Wants him at their {} camp", short(camp))
+                format!("Wants him at their {} camp", short_text(camp))
             } else {
                 "Asked for his latest film".into()
             }
         }
         Stage2::Visit => match p.cal.visits.iter().filter(|v| v.0 == prog).max_by_key(|v| v.1) {
-            Some(v) if v.1 > w.today => format!("Visit set for {}", short(v.1)),
-            Some(v) => format!("Visited {}; still evaluating", short(v.1)),
+            Some(v) if v.1 > w.today => format!("Visit set for {}", short_text(v.1)),
+            Some(v) => format!("Visited {}; still evaluating", short_text(v.1)),
             None => "Wants him on campus".into(),
         },
-        Stage2::Camp => format!("Camp {}", short(camp)),
+        Stage2::Camp => format!("Camp {}", short_text(camp)),
         Stage2::Interest => {
             if matches!(pr.academic_tier, afm_engine::world::data::AcademicTier::Aau)
                 && key_uniform(0xAC4D ^ prog as u64, p.player.id as u64) < 0.6
@@ -429,7 +429,7 @@ pub fn calling(w: &World, _args: &Value) -> Reply {
                 "stage": stage,
                 "stage_key": top.stage.key(),
                 "last": format!("{} · {}", views::date_text(last.date), last.how),
-                "last_date": short(last.date),
+                "last_date": short_text(last.date),
                 "want": top.want,
                 "credit": cred,
                 "credit_word": credit_word(cred),
@@ -501,7 +501,7 @@ pub fn calling(w: &World, _args: &Value) -> Reply {
         "strengths": hs::STRENGTHS,
         "colleges": [],
         "period": period_word,
-        "next_update": format!("{} ({})", short(next.0), next.1),
+        "next_update": format!("{} ({})", short_text(next.0), next.1),
     }))
 }
 

@@ -26,6 +26,7 @@
 //! confirmed).
 
 use super::scenes;
+use crate::calendar::date_text;
 use crate::calendar::{Date, Moment, Weekday};
 use crate::world::World;
 use crate::world::ground::week::{self as gweek, Slot, SlotKind};
@@ -252,7 +253,7 @@ pub fn suggest(w: &World, prog: usize, monday: Date) -> Vec<(u32, bool, String)>
         } else {
             format!(
                 "Unseen since {}. The office: {}",
-                last.unwrap().pretty(),
+                date_text(last.unwrap()),
                 read.words.trim_end_matches('.').to_lowercase()
             )
         };
@@ -327,7 +328,7 @@ pub fn book(w: &mut World, donor: u32, date: Date, dinner: bool) -> Result<Strin
     w.capital.booked.push(Booked { donor, date, minute });
     let cut = w.today.add(-14);
     w.capital.booked.retain(|b| b.date >= cut);
-    let mut said = format!("{} with {} on {}.", meal(minute), d.name, date.pretty());
+    let mut said = format!("{} with {} on {}.", meal(minute), d.name, date_text(date));
     // This week's plan: the slot is yours now, and one goes to your
     // coordinator if you're at five.
     if w.ground.week.monday == Some(monday) {

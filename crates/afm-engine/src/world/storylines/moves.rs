@@ -19,6 +19,7 @@
 //! Sizes are Claude's picks (proposed, not confirmed).
 
 use super::{BeatKind, Family, K, Part, Phase, Rating, Story, Voice, Who, add_beat};
+use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
 use crate::player::Trait;
 use crate::world::World;
@@ -1685,7 +1686,7 @@ pub(crate) fn open(w: &mut World, sc: &mut Scene) {
         ..Default::default()
     };
     for b in said.iter().rev().take(12) {
-        doc.rows.push(scene::DocRow { pid: None, cells: vec![b.date.pretty(), b.by.name().into(), b.text.clone()] });
+        doc.rows.push(scene::DocRow { pid: None, cells: vec![date_text(b.date), b.by.name().into(), b.text.clone()] });
     }
     if !doc.rows.is_empty() {
         sc.docs.push(doc);

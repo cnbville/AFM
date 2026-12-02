@@ -7,6 +7,7 @@
 //! college retune; 0 days reads the file as it is).
 //! Usage: follow_check <world file> <days>
 
+use afm_engine::calendar::date_text;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -187,7 +188,7 @@ fn following(w: &World) {
     let huge = commits.iter().filter(|e| e.loud == Loudness::Huge).count();
     println!("Big and huge commitment news kept: {} ({huge} huge). Last five:", commits.len());
     for e in commits.iter().rev().take(5) {
-        println!("  {}: {}", e.when.world_date().pretty(), e.text);
+        println!("  {}: {}", date_text(e.when.world_date()), e.text);
     }
     let mut lifted: Vec<_> = w.programs.iter().filter(|p| p.brand_lift > 0.0).collect();
     lifted.sort_by(|a, b| b.brand_lift.total_cmp(&a.brand_lift));

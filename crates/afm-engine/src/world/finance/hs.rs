@@ -10,6 +10,7 @@
 
 use super::data::{FUNDRAISERS, PURCHASES, hs_index, pay_to_play_share};
 use super::{Book, Line, Spread, dollars, draw, month_share};
+use crate::calendar::date_text;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::world::World;
 
@@ -481,7 +482,7 @@ pub fn seat_json(w: &World) -> Option<serde_json::Value> {
         "unlimited": w.sandbox(crate::world::sandbox::Switch::Money),
         "asked": seat.asked == w.year,
         "done": seat.done,
-        "running": seat.running.iter().map(|r| serde_json::json!({ "key": r.key, "name": names(&r.key), "ends": r.ends.pretty() })).collect::<Vec<_>>(),
-        "ledger": seat.ledger.iter().rev().take(40).map(|e| serde_json::json!({ "date": e.date.pretty(), "what": e.what, "amount": e.amount.round() })).collect::<Vec<_>>(),
+        "running": seat.running.iter().map(|r| serde_json::json!({ "key": r.key, "name": names(&r.key), "ends": date_text(r.ends) })).collect::<Vec<_>>(),
+        "ledger": seat.ledger.iter().rev().take(40).map(|e| serde_json::json!({ "date": date_text(e.date), "what": e.what, "amount": e.amount.round() })).collect::<Vec<_>>(),
     }))
 }

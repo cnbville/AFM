@@ -6,6 +6,7 @@
 //! position coaches' proposals. Every rating here is your staff's read
 //! (a range or words), never a true number, and never a ceiling.
 
+use afm_engine::calendar::Weekday;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::attributes::Attr;
@@ -297,22 +298,6 @@ fn monday_of(d: Date) -> Date {
 /// Monday's plan at 7 AM Eastern, before a western seat's first stop).
 fn week_monday(w: &World) -> Date {
     if afm_engine::training::plan::weekday_index(w.today) == 6 { w.today.add(1) } else { monday_of(w.today) }
-}
-
-const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
-/// A kickoff's minutes after midnight from its text ("7:30 pm").
-fn kick_minutes(t: &str) -> Option<u32> {
-    let (hm, ap) = t.trim().split_once(' ')?;
-    let (h, m) = hm.split_once(':')?;
-    let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
-    let h = match (h, ap) {
-        (12, "am") => 0,
-        (12, _) => 12,
-        (h, "pm") => h + 12,
-        (h, _) => h,
-    };
-    Some(h * 60 + m)
 }
 
 /// The other team in a game, at your team's level.
@@ -651,7 +636,7 @@ fn practice(w: &World) -> Reply {
     let ahead: Vec<(Date, String)> = crate::views::schedule_rows(w, t).into_iter().map(|(d, s, _)| (d, s)).collect();
     let this_game = next.as_ref().filter(|g| g.date >= monday && g.date < monday.add(7));
     let kick_of = |d: Date| -> u32 {
-        let parsed = this_game.filter(|g| g.date == d).and_then(|g| g.kick.as_deref()).and_then(kick_minutes);
+        let parsed = this_game.filter(|g| g.date == d).and_then(|g| g.kick_min);
         parsed.unwrap_or(match st.tier {
             Tier::Pro => 780,
             Tier::College => 930,
@@ -720,7 +705,7 @@ fn practice(w: &World) -> Reply {
             }));
             v["kick"] = json!(kick.map(week::clock_text));
             v["date"] = json!(date_text(date));
-            v["weekday"] = json!(WEEKDAYS[k]);
+            v["weekday"] = json!(Weekday::ALL[k].name());
             v["today"] = json!(date == w.today);
             v["past"] = json!(date < w.today);
             v["rule"] = json!(bk.rule);
@@ -735,7 +720,7 @@ fn practice(w: &World) -> Reply {
         .collect();
     let breaches: Vec<Value> = afm_engine::training::rules::check_week(&pw.books, &pw.week)
         .into_iter()
-        .map(|b| json!({ "day": b.day.map(|d| WEEKDAYS[d as usize]), "text": b.text }))
+        .map(|b| json!({ "day": b.day.map(|d| Weekday::ALL[d as usize].name()), "text": b.text }))
         .collect();
     // The week's work against your staff's default, family by family.
     let mine_w = afm_engine::training::work::week_work(&pw.week, Role::Starter, block == Block::Camp, 1.0);
@@ -895,7 +880,7 @@ fn practice(w: &World) -> Reply {
         crate::views::team_name(w, t),
         block.label(st.tier),
         if weeks_in.1 > 1 { format!(", week {} of {}", weeks_in.0, weeks_in.1) } else { String::new() },
-        date_text(monday).rsplit_once(' ').map_or_else(|| date_text(monday), |x| x.0.to_string()),
+        afm_engine::calendar::day_text(monday),
         date_text(monday.add(6)),
         this_game.and_then(|g| g.kick.clone()).map_or(String::new(), |k| format!(" · kickoff {k}"))
     );
@@ -1118,7 +1103,7 @@ fn save_week(w: &mut World, args: &Value) -> Result<(), String> {
         let list: Vec<String> = b
             .iter()
             .map(|x| match x.day {
-                Some(d) => format!("{}: {}", WEEKDAYS[d as usize], x.text),
+                Some(d) => format!("{}: {}", Weekday::ALL[d as usize].name(), x.text),
                 None => x.text.clone(),
             })
             .collect();
@@ -1134,7 +1119,7 @@ fn save_template(w: &mut World, args: &Value) -> Result<(), String> {
         let list: Vec<String> = b
             .iter()
             .map(|x| match x.day {
-                Some(d) => format!("{}: {}", WEEKDAYS[d as usize], x.text),
+                Some(d) => format!("{}: {}", Weekday::ALL[d as usize].name(), x.text),
                 None => x.text.clone(),
             })
             .collect();

@@ -543,7 +543,7 @@ pub(crate) fn log_game(
     head.insert("level".into(), "nfl".into());
     head.insert("season".into(), season.into());
     head.insert("date".into(), f.at.date.to_string().into());
-    head.insert("kickoff".into(), format!("{} ET", f.at.clock()).into());
+    head.insert("kickoff".into(), f.at.clock().into());
     head.insert("teams".into(), serde_json::json!([f.home, f.away]));
     head.insert("neutral".into(), f.neutral.into());
     head.insert("indoor".into(), v.indoor.into());

@@ -2,6 +2,7 @@
 
 use super::mean;
 use crate::attributes::Attr;
+use crate::calendar::date_text;
 use crate::player::{ProspectOptions, generate_prospect};
 use crate::rng::Rng;
 use crate::world::background::{BackgroundSeed, apply_background, generate_background, generate_family, hardship};
@@ -527,10 +528,10 @@ fn all_star_rosters_are_named_after_the_title_games_and_the_withdrawal_day() {
         .unwrap();
         let day = all_star_roster_day(&y);
         let fcs_final = *y.fcs_rounds.last().unwrap();
-        assert!(day > y.title_game && day > fcs_final, "{season}: {}", day.pretty());
-        assert!(day <= first && day >= first.add(-7), "{season}: {} vs {}", day.pretty(), first.pretty());
+        assert!(day > y.title_game && day > fcs_final, "{season}: {}", date_text(day));
+        assert!(day <= first && day >= first.add(-7), "{season}: {} vs {}", date_text(day), date_text(first));
         if first.add(-1) >= y.declare_withdraw {
-            assert!(day >= y.declare_withdraw, "{season}: {}", day.pretty());
+            assert!(day >= y.declare_withdraw, "{season}: {}", date_text(day));
         }
     }
 }

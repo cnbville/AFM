@@ -11,6 +11,8 @@
 //! school's own page (GR11). Your men's routes, road days and the week's
 //! hours come with lane G3, the overnight list's news order with G4.
 
+use afm_engine::calendar::date_text;
+use afm_engine::calendar::short_text;
 use afm_engine::calendar::{Date, Period, recruiting_period};
 use afm_engine::world::coach::Role;
 use afm_engine::world::folk::facts::state_name;
@@ -31,38 +33,12 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     })
 }
 
-const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
 /// Ground is your college seat's game: your program.
 fn seat(w: &World) -> Result<usize, String> {
     match mine(w) {
         Some(TeamRef::College(p)) => Ok(p),
         _ => Err("Ground is a college head coach's offseason game.".into()),
     }
-}
-
-pub(crate) fn long_date(d: Date) -> String {
-    let (y, m, day) = d.parts();
-    format!("{}, {} {}, {}", WEEKDAYS[d.weekday().index() as usize], MONTHS[m as usize - 1], day, y)
-}
-
-pub(crate) fn short_date(d: Date) -> String {
-    let (_, m, day) = d.parts();
-    format!("{} {}", MONTHS[m as usize - 1], day)
 }
 
 fn period_json(w: &World) -> Value {
@@ -201,7 +177,7 @@ fn map(w: &World, args: &Value) -> Reply {
             "people": heads.len(),
             "fog": fog,
             "leader": leader,
-            "you": { "level": level_json(mine_pts), "known": known, "of": heads.len(), "since": first_met.map(short_date) },
+            "you": { "level": level_json(mine_pts), "known": known, "of": heads.len(), "since": first_met.map(short_text) },
             "public": ch.public,
             "words": if fog { Vec::new() } else { ch.words.clone() },
             "signees": sigs,
@@ -245,7 +221,7 @@ fn map(w: &World, args: &Value) -> Reply {
                 mo.date,
                 json!({
                     "who": who_json(m.who), "name": people::name(w, m.who), "role": people::role(w, m.who),
-                    "words": mo.words, "good": mo.good, "date": short_date(mo.date),
+                    "words": mo.words, "good": mo.good, "date": short_text(mo.date),
                     "school": school, "area": school.map(|h| areas::code(w.high_schools[h].ground_area)),
                 }),
             ));
@@ -265,7 +241,7 @@ fn map(w: &World, args: &Value) -> Reply {
     Ok(json!({
         "team": team_brief(w, TeamRef::College(prog)),
         "coach": w.career.as_ref().map(|c| c.you.name.clone()),
-        "today": long_date(w.today),
+        "today": date_text(w.today),
         "season": w.dates.season,
         "period": period_json(w),
         "state": { "code": code, "name": state_name(code), "yours": st == home },
@@ -274,7 +250,7 @@ fn map(w: &World, args: &Value) -> Reply {
         "picked": picked,
         "detail": detail,
         "lately": lately.into_iter().map(|x| x.1).collect::<Vec<_>>(),
-        "since": short_date(since),
+        "since": short_text(since),
         "pending": ["Your men's routes and road days", "Your week's hours", "Friday nights"],
     }))
 }
@@ -400,7 +376,7 @@ fn school(w: &World, args: &Value) -> Reply {
             "name": if matches!(who, Who::Counselor(_)) { "Counselor".to_string() } else { people::name(w, *who) },
             "role": if matches!(who, Who::Counselor(_)) { "guidance office".to_string() } else { role }, "level": level_json(pts),
             "why": if lv >= Level::Known { Some(standing::why(w, prog, *who)) } else { None },
-            "moment": m.and_then(|m| m.moments.last()).filter(|_| lv >= Level::Known).map(|x| json!({ "words": x.words, "date": short_date(x.date), "good": x.good })),
+            "moment": m.and_then(|m| m.moments.last()).filter(|_| lv >= Level::Known).map(|x| json!({ "words": x.words, "date": short_text(x.date), "good": x.good })),
             "head": matches!(who, Who::Coach(c) if hs.coach == Some(*c as usize)),
         }));
     }

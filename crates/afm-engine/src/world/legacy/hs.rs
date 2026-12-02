@@ -10,6 +10,7 @@
 //! state's real rule for school bonds.
 
 use super::{ACT_BOND, Bank, key, letter, memo, pay};
+use crate::calendar::date_text;
 use crate::calendar::{Date, Weekday};
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
@@ -286,7 +287,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
                 "The bond is on the ballot".into(),
                 vec![format!(
                     "The school board put the bond on the November ballot, for {}.",
-                    election_day(year).pretty()
+                    date_text(election_day(year))
                 )],
             );
         } else {

@@ -102,6 +102,8 @@
 .bd-tabrow .tabsline { border-bottom: 0; }
 .bd .tabsline button[aria-selected="true"] { border-bottom-color: var(--bd-gold); }
 .bd-tabrow > .bd-dim { font-size: 12.5px; padding-bottom: 10px; }
+/* Its tabs handed up to a host's bar (hosts.js), the links keep the right. */
+.bd-tabrow > .bd-dim:only-child { margin-left: auto; }
 
 .bd-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: 16px; align-items: start; }
 .bd-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

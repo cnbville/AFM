@@ -35,6 +35,7 @@
 //! (defaults 0.02, 1, 331; games on the stand-in). `game` and `hand` build
 //! that small world themselves for its rosters and staffs.
 
+use afm_engine::calendar::date_text;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
@@ -218,7 +219,7 @@ fn seat_world(file: &Path, level: &str) -> (World, Vec<GameTeam>) {
                     let why = w.news.iter().rev().take(40).find(|n| n.text.contains(&w.coaches[me].name));
                     eprintln!(
                         "{level}: career {career} lost the job on {} ({}); playing another",
-                        w.today.pretty(),
+                        date_text(w.today),
                         why.map_or("no news names him", |n| n.text.as_str())
                     );
                     return None;
@@ -295,7 +296,7 @@ fn dressed(w: &mut World, seat: &Seat, rating: Option<&str>) -> (GameTeam, Level
         panic!(
             "{}: your team does not dress on {} (seat {:?}; your job {:?}; {})",
             seat.name,
-            w.today.pretty(),
+            date_text(w.today),
             w.seat.map(|s| (s.level, s.nfl_team, s.program)),
             w.coaches[c].job.map(|j| (j.employer, j.role)),
             club.unwrap_or_default()
@@ -420,7 +421,7 @@ fn game(games: usize, seed: u32, file: &Path) {
         println!("\n## {}", seat.name);
         println!(
             "your team against the sixteen teams nearest it ({}): sim {:.1}-{:.1}, {:.0}% wins; by hand {:.1}-{:.1}, {:.0}% wins",
-            w.today.pretty(),
+            date_text(w.today),
             col(&base_sim, 0),
             col(&base_sim, 1),
             100.0 * col(&base_sim, 2),
@@ -706,7 +707,7 @@ fn year(args: &[String]) {
     let days: u32 = args.iter().rev().find_map(|s| s.strip_prefix("days=").and_then(|d| d.parse().ok())).unwrap_or(400);
     println!(
         "# A played year: one rating {LIFT} points higher for every fourth head coach, {days} days from {}",
-        w.today.pretty()
+        date_text(w.today)
     );
     drop(w);
     let t = std::time::Instant::now();

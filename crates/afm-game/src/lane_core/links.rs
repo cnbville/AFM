@@ -144,8 +144,7 @@ pub fn game(index: usize, text: &str) -> String {
 }
 
 pub fn day(d: Date, text: &str) -> String {
-    let (y, m, dd) = d.parts();
-    format!("[[d:{y:04}-{m:02}-{dd:02}|{}]]", clean(text))
+    format!("[[d:{d}|{}]]", clean(text))
 }
 
 pub fn screen(target: &str, text: &str) -> String {

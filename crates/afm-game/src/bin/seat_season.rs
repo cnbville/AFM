@@ -17,6 +17,7 @@
 //! reached the same person twice in a season (the storylines' design
 //! checks).
 
+use afm_engine::calendar::date_text;
 use std::collections::BTreeSet;
 use std::time::Instant;
 
@@ -185,7 +186,7 @@ fn story_counts(w: &afm_engine::world::World, seat: &str, since: afm_engine::cal
             "  OLD {} #{} since {}: {} beats, heat {:.0}, {}",
             s.def().key,
             s.id,
-            s.opened.pretty(),
+            date_text(s.opened),
             s.beats.len(),
             s.heat,
             afm_engine::world::storylines::view::question(w, s)
@@ -1257,7 +1258,7 @@ fn main() {
             && stops < days as usize * 10 + 100
         {
             let tc = Instant::now();
-            let from = g.world.as_ref().map(|w| w.today.pretty()).unwrap_or_default();
+            let from = g.world.as_ref().map(|w| date_text(w.today)).unwrap_or_default();
             let day0 = g.world.as_ref().map(|w| w.today.0).unwrap_or_default();
             // AFM_SEAT_CMD=day plays whole days without the section stops,
             // to weigh what the stops themselves cost.
@@ -1267,7 +1268,7 @@ fn main() {
             e.1 += 1;
             if tc.elapsed().as_secs_f64() > longest {
                 longest = tc.elapsed().as_secs_f64();
-                let to = g.world.as_ref().map(|w| w.today.pretty()).unwrap_or_default();
+                let to = g.world.as_ref().map(|w| date_text(w.today)).unwrap_or_default();
                 longest_span = format!("{from} to {to}");
             }
             stops += 1;
