@@ -290,23 +290,30 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
         w.coaches[coach].mentor = Some(hc);
     }
     // His program's late coaching-change window (minor bug 88) opens five
-    // days after his hire; your own hire opens yours instead.
+    // days after his hire. Yours too, kept as your players' window once
+    // your seat has moved (`takeover::later_window`): a career's first job
+    // opens its own (`takeover::begin`; you are no one's hire yet then).
+    let mut yours = None;
     if role == Role::HeadCoach
         && let Employer::College(p) = employer
         && let Some(k) = w.late_windows.iter().position(|x| x.0 == p && x.1.is_none())
     {
+        use crate::calendar::rules::TransferRule;
+        let days = if w.changes.rules(cycle_year(w)).transfer == TransferRule::Windows { 30 } else { 15 };
+        let open = w.today.add(5);
         if market::is_you(w, coach) {
             w.late_windows.remove(k);
+            yours = Some((p, open, open.add(days - 1)));
         } else {
-            use crate::calendar::rules::TransferRule;
-            let days = if w.changes.rules(cycle_year(w)).transfer == TransferRule::Windows { 30 } else { 15 };
-            let open = w.today.add(5);
             w.late_windows[k].1 = Some((open, open.add(days - 1)));
         }
     }
     // Your seat follows your job; anyone else's hire may be news to you.
     if market::is_you(w, coach) {
         market::hired(w, employer, role);
+        if let Some(x) = yours {
+            super::folk::takeover::later_window(w, x);
+        }
     } else {
         market::someone_hired(w, coach, employer, role);
     }

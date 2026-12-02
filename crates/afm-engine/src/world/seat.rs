@@ -1353,32 +1353,37 @@ impl World {
 /// own day), Ground's program stores and the program's people go, and the
 /// stories whose only tie was the team let you go. Yours come with you:
 /// your notes, "my players", your watches, your finds, your own people and
-/// roots, and the stories that cast you by name.
+/// roots, and the stories that cast you by name. Last, the people side
+/// changes hands the same way (`folk::job`): the old job's meetings,
+/// goals, asks, cases and the rest stay with it, and your time at the job
+/// counts from the new one's first day.
 pub(crate) fn job_changed(w: &mut World) {
     let now = super::folk::Team::seat(w);
     let today = w.today;
     let Some(c) = w.career.as_mut() else { return };
     let desk = &mut c.desk;
     let new = super::desk::DeskOf::of(now);
-    if desk.of == new {
-        return;
+    if desk.of != new {
+        if let super::desk::DeskOf::Job(t) = desk.of {
+            let since = desk.of_since;
+            desk.file_under(t, |d| since.is_none_or(|s| d >= s));
+        }
+        desk.of = new;
+        desk.of_since = Some(today);
+        // The new desk files from today: none of the old job's days are
+        // written again for the new one.
+        if let Some(t) = desk.through {
+            desk.through = Some(t.max(today.add(-1)));
+        }
+        let seeded = w.ground.seeded.map(|(_, p)| p as usize);
+        if seeded.is_some() && seeded != super::ground::ai::seat_college(w) {
+            super::ground::close(w);
+        }
+        super::storylines::seat_changed(w);
     }
-    if let super::desk::DeskOf::Job(t) = desk.of {
-        let since = desk.of_since;
-        desk.file_under(t, |d| since.is_none_or(|s| d >= s));
-    }
-    desk.of = new;
-    desk.of_since = Some(today);
-    // The new desk files from today: none of the old job's days are written
-    // again for the new one.
-    if let Some(t) = desk.through {
-        desk.through = Some(t.max(today.add(-1)));
-    }
-    let seeded = w.ground.seeded.map(|(_, p)| p as usize);
-    if seeded.is_some() && seeded != super::ground::ai::seat_college(w) {
-        super::ground::close(w);
-    }
-    super::storylines::seat_changed(w);
+    // The people side keeps its own owner (`Mine.team`), so it changes
+    // hands here too when only it still held the old job.
+    super::folk::job::changed(w);
 }
 
 /// Your career (section 8): who you are, your coach in the world, where you
@@ -1895,8 +1900,8 @@ impl World {
     /// and, for a save already past a job change, what the job you left
     /// kept: its mail (from before you left, or before the job you have
     /// now) filed under its team, the leads and news your staff had there,
-    /// its Ground when you are out of work, and the stories whose only tie
-    /// was that team.
+    /// its Ground when you are out of work, the stories whose only tie was
+    /// that team, and its people side (`folk::job::after_load`).
     pub(crate) fn job_after_load(&mut self) {
         use super::desk::DeskOf;
         let now = super::folk::Team::seat(self);
@@ -1933,6 +1938,9 @@ impl World {
             super::ground::close(self);
         }
         super::storylines::seat_changed(self);
+        // A save past a job change from before the people side had its
+        // hook: what it still held of the job you left goes (`folk::job`).
+        super::folk::job::after_load(self);
     }
 
     /// Dates and rules fixed in minor bugs batch 6 reach a saved year: the
