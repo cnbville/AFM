@@ -163,12 +163,6 @@ pub enum Who {
     Team(Team),
 }
 
-/// The football season a day falls in: January and February belong to the
-/// season before (bowls, the playoffs, the Super Bowl).
-pub fn season_of(d: Date) -> i32 {
-    if d.month() <= 2 { d.year() - 1 } else { d.year() }
-}
-
 /// His season from your own games: his line summed, games played, games
 /// started (half the most snaps on his side), and the play-log games with
 /// his side, for a measure read off the plays. None when he played none.
@@ -179,7 +173,7 @@ fn yours(w: &World, id: u32, year: i32) -> Option<Yours> {
     let mut sum = StatLine::default();
     let (mut games, mut starts) = (0u32, 0u32);
     let mut plays = Vec::new();
-    for (k, g) in w.seat_games.iter().enumerate().filter(|(_, g)| season_of(g.date) == year) {
+    for (k, g) in w.seat_games.iter().enumerate().filter(|(_, g)| w.season_of(g.date) == year) {
         let Some(side) = (0..2).find(|&s| g.stats.players[s].contains_key(&id)) else { continue };
         let l = &g.stats.players[side][&id];
         let off = l.snaps_off >= l.snaps_def;
