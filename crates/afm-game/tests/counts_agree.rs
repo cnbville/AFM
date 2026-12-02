@@ -175,12 +175,37 @@ fn agree(g: &mut Game) -> Truth {
     t
 }
 
-/// On holiday to the morning of `d`.
-fn holiday_to(g: &mut Game, d: Date) {
-    let days = g.world.as_ref().unwrap().today.days_to(d);
-    if days > 0 {
-        ok(g, "holiday", json!({ "days": days }));
+/// The draft live from your chair: your staff picks through the night, then
+/// the rush on the last (a live draft holds the clock until it is done).
+fn draft_through(g: &mut Game) {
+    for _ in 0..400 {
+        let room = ok(g, "draft_live", json!({}));
+        // Between the draft's nights the room waits while the days run.
+        if !room["live"].as_bool().unwrap_or(false) || room["waiting"] == json!(true) {
+            return;
+        }
+        if room["rush"].as_bool().unwrap_or(false) {
+            ok(g, "draft_rush", json!({}));
+            return;
+        }
+        let cmd = if room["on_clock"].as_bool().unwrap_or(false) { "draft_auto" } else { "draft_go" };
+        ok(g, cmd, json!({ "until": "yours" }));
     }
+    panic!("the draft didn't finish");
+}
+
+/// On holiday to the morning of `d`: a holiday comes back early for a huge
+/// moment, so it goes again from there.
+fn holiday_to(g: &mut Game, d: Date) {
+    for _ in 0..200 {
+        let today = g.world.as_ref().unwrap().today;
+        if today >= d {
+            return;
+        }
+        ok(g, "holiday", json!({ "days": today.days_to(d) }));
+        draft_through(g);
+    }
+    panic!("the holiday never reached {}-{:02}-{:02}", d.year(), d.month(), d.day());
 }
 
 #[test]
