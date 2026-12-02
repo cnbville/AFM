@@ -1906,16 +1906,14 @@ fn room(c: &Ctx) -> Value {
     };
     let last = c.seasons.last();
     let mut facts: Vec<(String, String, u8)> = Vec::new();
-    let held = match c.lv {
-        Lv::Hs => "players in the program",
-        Lv::Nfl | Lv::Other => "players under contract",
-        Lv::College => "players on the roster",
-    };
+    // The roster counted with its words (`counts::roster_count`): the
+    // same number as the Squad and the team page.
+    let held = afm_engine::world::counts::roster_count(w, crate::counts::team(c.me)).text();
     let photo = match (c.in_season(), last) {
         (true, _) | (false, None) => "Your starters are in the photo.".to_string(),
         (false, Some(s)) => format!("The starters from {} are in the photo.", s.year),
     };
-    facts.push((n.to_string(), format!("{held}. {photo}"), 0));
+    facts.push((n.to_string(), format!("players {held}. {photo}"), 0));
     // The mood follows this season's record once it has one.
     let after = match (c.in_season(), c.this_record(), last) {
         (true, Some((wn, l, t, _)), _) => format!(" at {}", wlt(wn, l, t)),
@@ -1939,26 +1937,26 @@ fn room(c: &Ctx) -> Value {
     });
     match c.me {
         TeamRef::College(p) if !c.in_season() => {
-            let class: Vec<usize> = w
-                .people
-                .iter()
-                .enumerate()
-                .filter(|(_, x)| {
-                    x.stage == Stage::HighSchool
-                        && (x.cal.signed.is_some_and(|s| s.program == p) || x.cal.commit.is_some_and(|c| c.0 == p))
-                })
-                .map(|(k, _)| k)
+            // The class arriving next fall, counted as every screen counts
+            // it (`counts::class`): committed, signed and on campus.
+            use afm_engine::world::counts;
+            let year = counts::next_fall(w);
+            let class = counts::class(w, p, year);
+            let four: Vec<usize> = counts::class_members(w, p, year)
+                .into_iter()
+                .map(|m| m.0)
+                .filter(|&k| w.people[k].stars >= 4)
                 .collect();
-            let four: Vec<usize> = class.iter().copied().filter(|&k| w.people[k].stars >= 4).collect();
-            if !class.is_empty() {
+            if class.total() > 0 {
                 facts.push((
-                    class.len().to_string(),
+                    class.total().to_string(),
                     format!(
-                        "signees and commitments arrive in June{}",
+                        "{}{}",
+                        class.text(),
                         if four.is_empty() {
                             ".".to_string()
                         } else {
-                            format!(", {} of them four-stars or better: {}.", four.len(), names(&four))
+                            format!("; {} of them four-stars or better: {}.", four.len(), names(&four))
                         }
                     ),
                     0,

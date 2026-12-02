@@ -158,6 +158,7 @@ jobs:
           level_standing::every_level_rating_on_screen_says_where_it_stands
           player_tabs::every_player_tab_is_in_the_one_table
           nav_table::every_screen_is_in_the_sidebar_table
+          nav_table::out_of_work_is_a_seat_of_its_own
           one_tab_row::a_page_a_host_draws_hands_its_tab_row_up
           one_tab_row::hosts_load_after_every_screen
           lane_data::glossary::tests::every_stat_the_game_shows_explains_itself

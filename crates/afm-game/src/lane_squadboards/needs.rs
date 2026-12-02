@@ -453,11 +453,14 @@ pub(super) fn class_in(w: &World, i: usize, fall: i32) -> String {
     }
 }
 
+/// Whether a recruit is in one of your classes, committed or signed and
+/// not yet on campus (`counts::in_class`, the classes every screen counts).
 pub(super) fn is_commit(w: &World, i: usize) -> bool {
+    use afm_engine::world::counts;
     let p = &w.people[i];
     let Some(TeamRef::College(c)) = views::mine(w) else { return false };
     matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
-        && (p.cal.signed.is_some_and(|s| s.program == c) || p.cal.commit.is_some_and(|x| x.0 == c))
+        && counts::in_class(w, p, c, counts::arrives(w, p)).is_some_and(|x| x.0 != counts::InClass::Enrolled)
 }
 
 /// Carries a read forward by the median growth at his age and level
@@ -795,17 +798,12 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
     let roster_n = views::roster_people(w, t).len();
     let roster_line = match t {
         TeamRef::College(c) => {
-            let (lim, _) = afm_engine::world::ncaa::roster_limits(&w.programs[c], f0);
-            let commits = men.iter().filter(|m| m.commit).count();
-            // The men in the portal are off the count; one on hold for the
-            // playoff run still plays.
-            let away = views::roster_people(w, t)
-                .into_iter()
-                .filter(|&i| portal_entry(w, &w.people[i], season_on).is_some_and(|e| !e.1))
-                .count();
-            let left = if away > 0 { format!(" · {away} in the portal") } else { String::new() };
-            let s = if commits == 1 { "" } else { "s" };
-            format!("{} on the roster of {lim}{left} · {commits} commit{s}", roster_n - away)
+            // The roster on the books and next fall's places, in the words
+            // every screen uses (`counts`).
+            use afm_engine::world::counts;
+            let on = counts::roster_count(w, afm_engine::world::folk::Team::College(c));
+            let next = counts::places_next(w, c, counts::next_fall(w));
+            format!("{} · {}", on.words(), next.words())
         }
         TeamRef::Nfl(n) => {
             // The front office's own count: the men on the roster, not the

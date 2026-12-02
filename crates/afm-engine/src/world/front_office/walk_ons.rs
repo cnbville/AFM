@@ -70,15 +70,13 @@ pub fn window(w: &World) -> (Date, Date) {
 /// and a bit.
 pub fn squad_room(w: &World, j: usize) -> (usize, usize, bool) {
     let prog = &w.programs[j];
-    let season = w.dates.season;
-    let whole = ncaa::whole_roster_limit(prog, season);
-    let here = |i: &&usize| w.people[**i].stage == Stage::College && w.people[**i].college == Some(j);
-    if whole {
-        let n = prog.roster.iter().filter(here).filter(|&&i| rec::takes_a_place(&w.people[i], true, season)).count();
-        (n, ncaa::roster_limits(prog, season).0, true)
+    // The roster's places this season (`counts::places_used`): the places
+    // used under the House limit, else every man on the squad.
+    let p = crate::world::counts::places_used(w, j, w.dates.season);
+    if p.whole {
+        (p.used, p.limit, true)
     } else {
-        let n = prog.roster.iter().filter(here).count();
-        (n, (rec::level_roster(prog.division) * SQUAD_OVER).round() as usize, false)
+        (p.men, (rec::level_roster(prog.division) * SQUAD_OVER).round() as usize, false)
     }
 }
 
@@ -93,16 +91,8 @@ pub fn aid_room(w: &World, j: usize) -> Result<(usize, usize), String> {
     if ncaa::aid(prog, season) != ncaa::Aid::Athletic {
         return Err(format!("{} gives no athletic scholarships.", prog.real_name));
     }
-    let limit = ncaa::roster_limits(prog, season).0;
-    let on_aid = prog
-        .roster
-        .iter()
-        .filter(|&&i| {
-            let p = &w.people[i];
-            p.stage == Stage::College && p.college == Some(j) && !p.walk_on
-        })
-        .count();
-    Ok((on_aid, limit))
+    let p = crate::world::counts::places_used(w, j, season);
+    Ok((p.aid, p.limit))
 }
 
 fn yours(w: &World, id: u32) -> Result<(usize, usize), String> {

@@ -33,7 +33,7 @@ function dkTable(heads, rows, keys = []) {
   return `<div class="tbl dk-tbl"><table><thead><tr>${heads.map((h, i) => `<th class="${left[i] ? "l" : ""}"${tdH8(keys[i])}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${left[i] ? "l" : ""}">${v ?? ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 const DK_POS = ["QB", "RB", "WR", "TE", "OT", "IOL", "EDGE", "DT", "LB", "CB", "S", "K", "P"];
-const dkLevel = () => ({ nfl: "nfl", other: "nfl", hs: "hs" }[seatKind()] || "college");
+const dkLevel = () => ({ nfl: "nfl", other: "nfl", hs: "hs" }[seatLevel()] || "college");
 
 // ---------- Your numbers (item 41, board 45) ----------
 screens.yournum = async () => {

@@ -402,7 +402,7 @@ fn pool(w: &World, team: Team) -> Option<(Pool, u8)> {
 
 /// The next season he has not started yet.
 fn next_season(w: &World) -> i32 {
-    if w.today > w.dates.fall_camp { w.year + 1 } else { w.year }
+    crate::world::counts::next_fall(w)
 }
 
 /// Years of growth before his last season: his college seasons left from
@@ -1085,18 +1085,10 @@ fn tell(w: &mut World, i: usize, today: Date) {
     p.cal.lean_events.push((today, "his coaches told him he isn't in the plans", 1.0));
 }
 
+/// Men over the limit this season, as the roster's places count them
+/// (`counts::places_used`, the number the screens show).
 fn over_limit(w: &World, j: usize) -> usize {
-    let prog = &w.programs[j];
-    let s = w.year;
-    let whole = crate::world::ncaa::whole_roster_limit(prog, s);
-    let limit = crate::world::ncaa::roster_limits(prog, s).0;
-    let used = prog
-        .roster
-        .iter()
-        .filter(|&&i| w.people[i].stage == Stage::College)
-        .filter(|&&i| crate::world::recruiting::takes_a_place(&w.people[i], whole, s))
-        .count();
-    used.saturating_sub(limit)
+    crate::world::counts::places_used(w, j, w.year).over()
 }
 
 /// The order a trim cuts in: the men furthest under their bar first.

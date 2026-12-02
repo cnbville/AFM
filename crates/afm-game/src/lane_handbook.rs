@@ -993,22 +993,11 @@ fn ys_for(w: &World, d: Date) -> YearDates {
     YearDates::new(w.season_of(d))
 }
 
-/// Your class's commits and signed players.
+/// Your class's commitments and signees, as every screen counts a class
+/// (`counts::commits_and_signees`).
 fn class_count(w: &World, t: TeamRef) -> (usize, usize) {
     let TeamRef::College(p) = t else { return (0, 0) };
-    let mut commits = 0;
-    let mut signed = 0;
-    for x in &w.people {
-        if x.stage != Stage::HighSchool {
-            continue;
-        }
-        if x.cal.signed.as_ref().is_some_and(|s| s.program == p) {
-            signed += 1;
-        } else if x.cal.commit.is_some_and(|c| c.0 == p) {
-            commits += 1;
-        }
-    }
-    (commits, signed)
+    crate::counts::commits_and_signees(w, p)
 }
 
 /// The Getting started card (H13): the week's tasks with what each asks,
