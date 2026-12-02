@@ -482,12 +482,15 @@ function fcBoardTable(x, k, yours) {
 function fcPlan(x) {
   const c = x.class;
   const rows = c.by_pos.map((p) => `<tr><td class="l"><a class="link" data-fc="planpos" data-v="${p.pos}">${p.pos}</a></td><td>${p.need}</td><td>${p.committed}</td><td>${p.signed}</td><td>${p.walk_ons || '<span class="muted">0</span>'}</td><td>${p.offers}</td><td><b>${p.open ? p.open : '<span class="muted">0</span>'}</b></td></tr>`).join("");
+  // The plan's room is a forecast: next fall's limit less the men your staff
+  // expects back, so it says so beside the counted places.
+  const est = "next fall, your staff's estimate after the men it expects to leave";
   const limit = c.whole_roster
-    ? `From 2025 the House settlement caps the whole roster at ${c.limit}, with no signee limit: your roster has room for ${c.room} more.`
+    ? `From 2025 the House settlement caps the whole roster at ${c.limit}, with no signee limit: room for ${c.room} more ${est}.`
     : `${c.yearly ? `The ${c.body} allows ${c.yearly} signees a year; ${c.signed} signed so far. ` : `The ${c.body} sets no yearly signing limit. `}${
-        c.aid === "none" ? `Division III gives no athletic aid; your roster has room for ${c.room} more.`
-        : c.aid === "shared" ? `${c.equiv} scholarships are shared out${c.aid_max ? ` among at most ${c.aid_max} players on aid` : ""}; your roster has room for ${c.room} more.`
-        : `Your ${c.limit} scholarships leave room for ${c.room}.`}`;
+        c.aid === "none" ? `Division III gives no athletic aid; room for ${c.room} more ${est}.`
+        : c.aid === "shared" ? `${c.equiv} scholarships are shared out${c.aid_max ? ` among at most ${c.aid_max} players on aid` : ""}; room for ${c.room} more ${est}.`
+        : `Your ${c.limit} scholarships leave room for ${c.room} ${est}.`}`;
   const duties = x.duties.list
     .map((d) => `<div class="fc-dutyrow"><div><b>${esc(d.name)}</b><small class="sub">${d.yours ? "You run it. Your staff steps in only when you hand it over." : esc(d.staff)} ${hoDutyLink(d.key)}</small></div>
       <div class="seg"><button data-fc="duty" data-duty="${d.key}" data-owner="you" aria-pressed="${d.yours}">You</button><button data-fc="duty" data-duty="${d.key}" data-owner="staff" aria-pressed="${!d.yours}">Your staff</button></div></div>`)
