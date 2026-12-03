@@ -378,8 +378,6 @@ st-table[data-key="trprep"] td.wrap .tw-says { min-width: 150px; }
 .dv-bar.now i { background: var(--gold); }
 .dv-pc { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .dv-chart { width: 100%; height: auto; max-height: 170px; }
-.dv-chart.empty { height: 150px; }
-.dv-chart.empty { display: flex; align-items: center; justify-content: center; color: var(--fg3); border: 1px dashed var(--hair); border-radius: 12px; }
 .dv-chart .ax { stroke: var(--hair); }
 .dv-chart .ax.half { stroke-dasharray: 2 6; }
 .dv-fixed { font-size: 17px; }

@@ -159,6 +159,16 @@ jobs:
         run: |
           python3 .github/scripts/test_one_table.py
           python3 .github/scripts/one_table.py
+      # Every empty place on the screens is Showtime's empty part, built by
+      # stEmpty() with its three slots (what is empty, when it fills, a button
+      # to the place that fills it): no retired class name (empty, gd-empty,
+      # ...) comes back, no part written by hand, and no screen dresses it
+      # beyond its colours and its place (sanity check seed 402, K4: 413
+      # hand-written lines in 58 files under 22 class names).
+      - name: Every empty place is Showtime's
+        run: |
+          python3 .github/scripts/test_one_empty.py
+          python3 .github/scripts/one_empty.py
       # Every date on the screens comes from app/ui/dates.js, in the game's
       # one family of forms: no browser date words, no Date of a screen's
       # own, no month tables, no cutting the game's date text, nothing month

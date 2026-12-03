@@ -144,7 +144,7 @@
 .pp-movefoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .08); }
 .pp-room .st-btn.glass { color: #f4f1ea; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
 .pp-room .st-btn.glass:hover { background: rgba(255, 255, 255, .14); }
-.pp-room .empty { color: rgba(244, 241, 234, .55); }
+.pp-room .st-none { --st-none-fg: rgba(244, 241, 234, .8); --st-none-fg2: rgba(244, 241, 234, .55); }
 
 /* ---------- smaller windows ---------- */
 @media (max-width: 1280px) {

@@ -26,7 +26,6 @@
 .cc-head > div { flex: 1 1 240px; display: grid; gap: 2px; }
 .cc-note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--fg2); }
 .cc-dim { color: var(--sl-dim); }
-.cc-empty { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--sl-dim); }
 
 /* the map: a stylized layout, not real geography (CP21) */
 .cc-map { position: relative; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--hair); padding: 22px 18px; overflow: hidden;

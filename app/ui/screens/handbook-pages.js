@@ -261,9 +261,9 @@ hbAdd({
 });
 hbAdd({
   id: "calendar", group: "Running the team", title: "The calendar",
-  lede: "The world runs on a daily clock with each level's real dates: games, signing days, the portal, the combine, the draft. Continue stops when something needs you.",
+  lede: "The world runs on a daily clock with each level's real dates: games, signing days, the portal, the combine, the draft. Continue stops at each part of your day; Next for you plays on to the next thing that is yours.",
   how: [
-    ["One day at a time", "Continue plays days until something needs your answer. Nothing pops up: it lands in your inbox and under Continue."],
+    ["Two gears", "Continue plays to your next stop: six a day (5 AM, 8 AM, 1 PM, 4 PM, 7 PM and 10 PM on your clock) and every live moment, such as your kickoff. Next for you (Shift+Space) plays the stops with nothing of yours through to the next one that has something: your game, a meeting or call at its hour, a new decision or one coming due, an answer you were waiting for. Letters and news wait in your inbox and on the stop's card. Nothing pops up: it lands in your inbox and under Continue."],
     ["Each level's year", "High school runs from summer workouts to the state final; college adds recruiting periods, signing days and the portal; the NFL runs from the combine to the Super Bowl."],
     ["Periods decide contact", "Recruiting has contact, evaluation, quiet and dead periods; the NFL has its own scouting calendar."],
     ["What's coming", "The year strip and Ahead show the next dates that matter, with what each one asks of you."],
@@ -366,7 +366,7 @@ hbScreen("calendar", "calendar", [
 hbScreen("home", "calendar", [
   ["What's next", "Your next game and the next dates that matter."],
   ["Inbox", "Mail from your staff, your boss and the world. Nothing pops up; it all lands here."],
-  ["Continue", "Plays days until something needs you."],
+  ["Continue", "Plays to your next stop. Next for you, beside it, plays on to the next thing that is yours."],
 ]);
 hbScreen("inbox", "calendar", [
   ["Letters", "Every mail with who sent it and why. Some ask for an answer by a date."],

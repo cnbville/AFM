@@ -700,8 +700,33 @@ fn recap_json(w: &World, r: &Recap) -> Value {
             Some(json!({ "kind": kind, "title": title, "rows": rows }))
         })
         .collect();
-    json!({ "span": span_text(w, r.from, r.to), "count": r.reveals.len(), "groups": groups })
+    // Lines that are no moment (T3): what your staff did with what you left,
+    // what lapsed, and other teams' big days. No play button; its words are
+    // already its row.
+    let mut groups = groups;
+    for (kind, title) in ALSO_GROUPS {
+        let rows: Vec<Value> = r
+            .also
+            .iter()
+            .filter(|x| x.kind == kind)
+            .map(|x| {
+                json!({
+                    "k": null, "kind": x.kind, "x": views::rich_line(w, &x.text, &x.refs, x.program, x.nfl_team),
+                    "note": x.note, "date": afm_engine::calendar::short_text_from(x.at.date, w.today),
+                })
+            })
+            .collect();
+        if !rows.is_empty() {
+            groups.push(json!({ "kind": kind, "title": title, "rows": rows }));
+        }
+    }
+    json!({ "span": span_text(w, r.from, r.to), "count": r.reveals.len() + r.also.len(), "groups": groups })
 }
+
+/// The recap's other groups (T3), after the moments: what your staff did
+/// with what you left, what lapsed, and big days that are not yours.
+const ALSO_GROUPS: [(&str, &str); 3] =
+    [("staff", "Your staff took these"), ("lapsed", "Ended while you were away"), ("elsewhere", "Big days elsewhere")];
 
 /// The big moments waiting to be shown, taken off the desk as they are
 /// handed over: the ones of the stop you stand on, each to play

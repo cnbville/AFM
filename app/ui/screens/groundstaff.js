@@ -51,7 +51,7 @@ screens.groundstaff = async (args) => {
   let st;
   try { st = await api("ground_staff", {}); } catch (e) {
     title("Your men", "");
-    return `<div class="pad sl gs"><section class="gs-pb"><div class="gs-lab">Your men</div><p class="gs-empty">${esc(e.message || String(e))}</p></section></div>`;
+    return `<div class="pad sl gs"><section class="gs-pb"><div class="gs-lab">Your men</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
   }
   GS.faces = [];
   GS.n = st.courted.length;
@@ -73,7 +73,7 @@ screens.groundstaff = async (args) => {
     <div class="gs-stat"><span>Areas with nobody</span><b class="${empty ? "amb" : ""}">${empty || "None"}</b></div>
     <button class="st-btn primary" data-go="staff">Open the staff room</button></div>`;
 
-  const body = showWarn ? gsWarning(warn) : page ? gsMan(page, st) : '<section class="gs-pb"><p class="gs-empty">You have no men on the road yet. Hire a position coach and the coordinator gives him his ground.</p></section>';
+  const body = showWarn ? gsWarning(warn) : page ? gsMan(page, st) : ('<section class="gs-pb">' + stEmpty("", "You have no men on the road yet.", "Hire a position coach and the coordinator gives him his ground.") + '</section>');
   return `<div class="pad sl gs">${said}${top}${body}${gsRail(st, sel)}</div>`;
 };
 
@@ -118,7 +118,7 @@ function gsWarning(x) {
     const teach = t.teaching ? t.teaching : null;
     return `<div class="gs-tk${t.barred ? " barred" : ""}">${gsIni(t.name, 34)}<div><b>${esc(t.name)}${t.barred ? ' <span class="gs-chip amb">Barred</span>' : ""}</b><small>${esc(t.now || "")}${t.barred ? ` ${esc(t.barred)}` : ""}</small>
       <div class="gs-tkm"><span>Ground</span><b>${esc(t.ground)}</b>${t.tag === "teaching" ? '<span class="gs-chip">Best teacher</span>' : ""}${t.tag === "ground" ? '<span class="gs-chip">Knows the ground</span>' : ""}</div>${(t.signs || []).slice(0, 2).map((s) => `<small class="gs-dim">${esc(gsCap(s))}</small>`).join("")}</div></div>`;
-  }).join("") : '<p class="gs-empty">Nobody on the market fits the job.</p>';
+  }).join("") : stEmpty("", "Nobody on the market fits the job.");
   const tk = `<section class="gs-pb"><div class="gs-lab">If he goes · who takes his area</div><span class="gs-dim sm">The best man rarely has the ground. Teaching, ground and the rules in signs.</span>${takers}</section>`;
 
   // the days
@@ -132,7 +132,7 @@ function gsWarning(x) {
     const sh = x.shaken.find((s) => s.id === k.id);
     return `<div class="gs-wv">${gsIni(k.name, 34)}<div><b>${esc(k.name)} · ${esc(k.pos)}</b><small>${k.stars}-star${sh ? `. ${esc(sh.line || "A warning, and a scene.")}` : ". He would waver."}</small></div>${sh && !sh.called ? `<button class="st-btn glass" data-act="gswaver" data-id="${k.id}">Call him</button>` : sh && sh.called ? '<small class="gs-dim">Called</small>' : ""}</div>`;
   }).join("");
-  const leaves = `<section class="gs-pb"><div class="gs-lab">What leaves with him</div>${lv || '<p class="gs-empty">Nothing of yours sits on his ground.</p>'}
+  const leaves = `<section class="gs-pb"><div class="gs-lab">What leaves with him</div>${lv || stEmpty("", "Nothing of yours sits on his ground.")}
     ${x.wavers.length ? `<div class="gs-lab gs-sub">${x.wavers.length} commit${x.wavers.length === 1 ? "" : "s"} could waver</div>${wavers}` : ""}</section>`;
 
   return `<div class="gs-grid"><div class="gs-col">${line}${pulls}</div><div class="gs-col">${hall}${tk}</div><div class="gs-col">${day}${leaves}</div></div>`;
@@ -153,14 +153,14 @@ function gsMan(m, st) {
   const rec = `<section class="gs-pb"><div class="gs-lab">His record with you</div>
     <div class="gs-tiles"><div><span>Kids he wanted</span><b>${r[0]}</b><small>offers he asked for</small></div><div><span>Kids he passed on</span><b>${r[1]}</b><small>he'd not offer</small></div><div><span>He was right</span><b>${r[2]}</b><small>the world caught up</small></div><div><span>Overruled</span><b class="${r[3] > 2 ? "amb" : ""}">${r[3]}</b><small>by you or the board</small></div></div>
     <div class="gs-row sm"><span>Road days</span><b>${m.days[0]} this spring · ${m.days[1]} this fall · ${m.days[2]} this week</b></div>
-    ${m.credited.length ? `<div class="gs-lab gs-sub">Kids credited to him</div>${m.credited.slice(0, 5).map((k) => `<div class="gs-row sm"><span>${esc(k.name)} <small class="gs-dim">${k.stars}-star · ${k.year}</small></span><b>${esc(gsCap(k.now))}</b></div>`).join("")}` : '<p class="gs-empty">No signee has been credited to him yet.</p>'}</section>`;
+    ${m.credited.length ? `<div class="gs-lab gs-sub">Kids credited to him</div>${m.credited.slice(0, 5).map((k) => `<div class="gs-row sm"><span>${esc(k.name)} <small class="gs-dim">${k.stars}-star · ${k.year}</small></span><b>${esc(gsCap(k.now))}</b></div>`).join("")}` : stEmpty("", "No signee has been credited to him yet.")}</section>`;
 
   // his areas, moved on any Monday
   const open = st.empty;
   const mine = m.areas;
   const areas = mine.map((a) => `<div class="gs-ar"><div><b>${esc(a.nickname)}</b><small>${esc(a.why)}${a.with.length ? ` · with ${esc(a.with.join(", "))}` : ""}</small></div>${gsLv(a.level)}<small class="gs-dim">${a.heads} head coaches${a.known + a.trusted + a.home ? `, ${a.known + a.trusted + a.home} of them Known or better` : ""}</small><button class="st-btn glass sm" data-act="gsdrop" data-man="${m.man}" data-area="${esc(a.code)}" title="Take ${esc(a.nickname)} off his list">Take off</button></div>`).join("");
   const adds = open.length ? `<div class="gs-lab gs-sub">Nobody works these</div><div class="gs-opens">${open.map((a) => `<button class="st-btn glass sm" data-act="gsadd" data-man="${m.man}" data-area="${esc(a.code)}">Give ${esc(first)} ${esc(a.nickname)}</button>`).join("")}</div>` : "";
-  const ar = `<section class="gs-pb"><div class="gs-row"><div class="gs-lab">His areas</div><span class="gs-dim sm">changes take hold the next Monday</span></div>${areas || '<p class="gs-empty">He has no area. The coordinator gives him one on Monday.</p>'}${adds}</section>`;
+  const ar = `<section class="gs-pb"><div class="gs-row"><div class="gs-lab">His areas</div><span class="gs-dim sm">changes take hold the next Monday</span></div>${areas || stEmpty("", "He has no area.", "The coordinator gives him one on Monday.")}${adds}</section>`;
   const sign = m.signs && m.signs.length ? `<section class="gs-pb"><div class="gs-lab">What the people around him say</div>${m.signs.map((s) => `<p class="gs-note">${esc(gsCap(s))}</p>`).join("")}</section>` : "";
   const ties = m.people && m.people.length ? `<section class="gs-pb"><div class="gs-lab">His people · ${m.levels[2]} Home, ${m.levels[1]} Trusted, ${m.levels[0]} Known</div>${m.people.slice(0, 6).map((p) => `<a class="gs-ps" data-go="groundperson" data-kind="${esc(p.key.kind)}" data-id="${p.key.id}">${gsIni(p.name, 28)}<div><b>${esc(p.name)}</b><small>${esc(gsCap(p.role))}</small></div>${gsLv(p.level)}</a>`).join("")}</section>` : "";
 

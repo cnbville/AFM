@@ -191,7 +191,7 @@ function qfEmpty(rows, st, fields) {
   return blind ? `Nobody matches: your staff has no ${blind.f.label.toLowerCase()} read of anyone here yet.` : "Nobody matches the quick filter.";
 }
 function qfNone(scope, rows, st, fields) {
-  return `<div class="qf-none"><b>${esc(qfEmpty(rows || [], st || qfState(scope), fields || new Map()))}</b> <button class="qf-link" data-act="qf-clear" data-scope="${esc(scope)}">Clear it</button></div>`;
+  return stEmpty("", esc(qfEmpty(rows || [], st || qfState(scope), fields || new Map())), "", { label: "Clear the quick filter", act: "qf-clear", data: { scope } });
 }
 
 // ---------- the bar's controls ----------

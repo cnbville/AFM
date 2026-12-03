@@ -441,3 +441,12 @@ st-table.pbp { --st-table-max: 760px; }
   .drv { grid-template-columns: 90px 64px 1fr; }
   .drv > .num, .drv > .drv-r { grid-column: span 1; }
 }
+
+/* Showtime's empty part (ui/showtime/README.md, "Empty places"), in the Reader's colours. */
+.st-none { display: grid; gap: 6px; justify-items: start; max-width: 62ch; padding: 14px 4px; }
+.st-none b { font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
+.st-none p { font-size: 13px; line-height: 1.45; color: var(--text-3); overflow-wrap: anywhere; }
+.st-none .st-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.st-none.small { gap: 3px; padding: 8px 2px; }
+.st-none.small b { font-size: 13px; font-weight: 500; }
+.st-none.small p { font-size: 12px; }

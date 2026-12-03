@@ -161,6 +161,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 }
             }
             v["untilText"] = json!(date_text(until));
+            // The huge dates inside and the open decisions that fall due
+            // (T3): which bring you back, which your staff takes.
+            let extra = crate::lane_core::holiday::preview(w, until);
+            v["big"] = extra["big"].clone();
+            v["decisions"] = extra["decisions"].clone();
             Ok(v)
         }
         "people_hand" => (|| {

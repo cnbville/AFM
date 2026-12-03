@@ -32,7 +32,6 @@
 .gw-tn { font-size: 13px; font-weight: 700; }
 .gw-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .gw-row.sm { font-size: 11.5px; color: var(--fg2); }
-.gw-empty { font-size: 12.5px; color: var(--sl-dim); padding: 4px 2px; line-height: 1.45; }
 
 .gw-ini { --s: 18px; width: var(--s); height: var(--s); flex: none; border-radius: 50%; display: inline-grid; place-items: center; font-size: calc(var(--s) * .38); font-weight: 800; color: #fff; background: linear-gradient(160deg, #5a5d66, #26282e); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
 .gw-who { display: flex; gap: 11px; align-items: center; }

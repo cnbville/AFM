@@ -167,7 +167,7 @@ screens.logos = async () => {
           <div class="lgo-cells"><div><span class="st-label">Teams</span><b>${p.teams.toLocaleString()}</b></div><div><span class="st-label">Competitions</span><b>${p.comps}</b></div></div></div>
         <div class="lgo-pack-acts"><button class="st-btn small" data-lgact="check" data-pack="${esc(p.id)}">Check matches</button><button class="st-btn small ghost" data-lgact="remove" data-pack="${esc(p.id)}" data-name="${esc(p.name)}">Remove</button></div>
       </div>`).join("")
-    : `<div class="empty">No logo pack yet. Every team shows its drawn mark until you install one.</div>`;
+    : stEmpty("", "No logo pack yet.", "Every team shows its drawn mark until you install one.");
   ids.forEach((id) => logoSrc(id));
   return `<div class="pad lgo">${pageHead({ kicker: "Settings", title: "Logos", sub: "AFM has no logos of its own. A pack you install is copied into the game's folder, used by every save on this computer and never sent anywhere." })}
     <div class="lgo-bar"><button class="st-btn primary" data-lgact="install">Install a logo pack…</button>
@@ -206,7 +206,7 @@ function lgReviewHtml() {
     ? `${stTable('class="lgo-tbl"', `<tr><th></th><th class="l">Picture</th><th class="l">Team</th><th class="l">Matched by</th><th></th></tr>`, `${shown
         .map(([r, i]) => `<tr><td class="lgo-th"><img src="${R.urls[r.file] || ""}" alt="" loading="lazy" class="${R.dark[r.file] ? "lgo-d" : ""}"></td><td class="l lgo-file">${esc(r.file)}</td><td class="l">${team(r, i)}</td><td class="l lgo-how">${esc(r.how || "")}${r.variant ? " · another version" : ""}</td><td class="lgo-acts">${acts(r, i)}</td></tr>`)
         .join("")}`)}${rows.length > shown.length ? `<button class="st-btn small" data-lgact="more">Show ${Math.min(200, rows.length - shown.length)} more of ${rows.length - shown.length}</button>` : ""}`
-    : `<div class="empty">Nothing here.</div>`;
+    : stEmpty("", "Nothing here.");
   return `<div class="pad lgo">${pageHead({ kicker: "Settings · Logos · install", title: esc(R.name), sub: `${lgPlural(R.rows.length, "picture")} found. Nothing is kept until you press "Use these logos".${R.notes.length ? " " + esc(R.notes.join(". ")) + "." : ""}` })}
     <div class="lgo-sum"><div><span class="st-label">Teams</span><b>${teams.toLocaleString()}</b></div><div><span class="st-label">Unsure</span><b>${n("unsure")}</b></div><div><span class="st-label">No match</span><b>${n("none")}</b></div><div><span class="st-label">Spare</span><b>${n("spare")}</b><small>other pictures of a team that has one</small></div></div>
     ${stTabs('class="lgo-tabrow" aria-label="Logos"', LGR_TABS.map(([k, t]) => [k, t, { badge: n(k) }]), R.tab, (k) => `data-lgact="tab" data-tab="${k}"`)}
@@ -365,7 +365,7 @@ async function lgOwn(kind, id, name) {
   const mine = !!cur && String(cur[0]).startsWith("own:");
   let got = null, drop = false;
   const { f, answer } = dialog(`<b>Change logo</b><small class="sub">${esc(name)}</small>
-    <div class="lgo-own"><span class="lgo-own-pic">${cur ? logoImg({ id: cur[0], dark: !!cur[4] }) : `<span class="lgo-own-none">${esc(initials(name))}</span>`}</span>
+    <div class="lgo-own"><span class="lgo-own-pic">${cur ? logoImg({ id: cur[0], dark: !!cur[4] }) : stEmpty("", esc(initials(name)))}</span>
       <div class="lgo-own-copy"><button type="button" class="st-btn small glass" data-lgown="pick">Choose a picture…</button><small class="lgo-own-file">${mine ? "Your logo" : cur ? "From a logo pack" : "No logo yet"}</small></div></div>
     <small class="sub">Kept with this save, beside your photos. A pack's logo for this team gives way to yours.</small>
     ${mine ? '<button type="button" class="st-btn small glass lgo-own-drop" data-lgown="drop">Remove your logo</button>' : ""}`, "Use this logo", () => (drop ? "drop" : got ? "use" : null));

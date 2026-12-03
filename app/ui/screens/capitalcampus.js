@@ -22,7 +22,7 @@ screens.capitalcampus = async () => {
   let x;
   try { x = await api("capital_campus", {}); } catch (e) {
     title("Campus", "");
-    return `<div class="pad sl cc"><section class="cc-pb"><div class="cc-lab">Capital</div><p class="cc-empty">${esc(e.message || String(e))}</p></section></div>`;
+    return `<div class="pad sl cc"><section class="cc-pb"><div class="cc-lab">Capital</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
   }
   title("Campus", x.program);
   const said = CC.said ? `<div class="cc-said"><b>${esc(CC.said)}</b></div>` : "";
