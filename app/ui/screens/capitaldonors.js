@@ -93,8 +93,7 @@ function cpdSort(all) {
 }
 
 function cpdList(list) {
-  const seg = [["time", "Worth your time"], ["loyal", "Closest to you"], ["unseen", "Longest unseen"]]
-    .map(([k, t]) => `<button class="cpd-seg${CPD.sort === k ? " on" : ""}" role="tab" aria-selected="${CPD.sort === k}" data-act="cpdsort" data-k="${k}">${t}</button>`).join("");
+  const seg = stSwitch('aria-label="Sort donors"', [["time", "Worth your time"], ["loyal", "Closest to you"], ["unseen", "Longest unseen"]], CPD.sort, (k) => `data-act="cpdsort" data-k="${k}"`);
   const rows = list.map((d) => {
     const s = cpdSeen(d);
     const lo = d.warmth < 0.35 && d.met > 0;
@@ -106,7 +105,7 @@ function cpdList(list) {
       <span class="cpd-loy"><span class="cpd-bar${lo ? " amb" : ""}"><i style="width:${d.met === 0 && d.last == null ? 0 : Math.round(d.warmth * 100)}%"></i></span><small>${esc(cpdLoyalty(d))}</small></span>
       <span class="cpd-seen${s.slip ? " amb" : ""}">${esc(s.text)}</span></button>`;
   }).join("");
-  return `<div class="cpd-bar2" role="tablist" aria-label="Sort donors">${seg}</div>
+  return `${seg}
     <div class="cpd-head"><span></span><span>Donor</span><span>Could give</span><span>Loyalty to you</span><span>Last seen</span></div>${rows}
     <p class="cpd-foot">The range is the development office's screening of what a donor's assets show. It misses debt, and it narrows each time you meet him. His lean to buildings or NIL shows once you have met.</p>`;
 }
@@ -154,7 +153,7 @@ function cpdBook(d, v, wk) {
     return `<button class="cpd-day${x === CPD.day ? " on" : ""}${b ? " off" : ""}" data-act="cpdday" data-d="${x}" ${b ? "disabled" : ""} aria-pressed="${x === CPD.day}"><b>${weekdayShort(x)}</b><span>${shortText(x)}</span>${b ? `<small>Booked</small>` : ""}</button>`;
   }).join("");
   const mine = taken.get(CPD.day);
-  const meal = `<div class="cpd-bar2" role="tablist" aria-label="Lunch or dinner">${["lunch", "dinner"].map((m) => `<button class="cpd-seg${CPD.meal === m ? " on" : ""}" role="tab" aria-selected="${CPD.meal === m}" data-act="cpdmeal" data-m="${m}">${cpdCap(m)}</button>`).join("")}</div>`;
+  const meal = stSwitch('aria-label="Lunch or dinner"', ["lunch", "dinner"].map((m) => [m, cpdCap(m)]), CPD.meal, (m) => `data-act="cpdmeal" data-m="${m}"`);
   const label = `${cpdCap(CPD.meal)} with ${esc(cpdFirst(d.name))} on ${esc(dayText(CPD.day))}`;
   const booked = (v.booked || []).filter((b) => b.date >= v.today).map((b) => {
     const who = (cpdAllDonors(v, b.donor) || {}).name || "A donor";

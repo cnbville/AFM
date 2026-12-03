@@ -306,6 +306,21 @@ impl State {
             State::Paused => "paused",
         }
     }
+    /// The state on a screen (your ledger, sanity check J5).
+    pub fn name(self) -> &'static str {
+        match self {
+            State::Waiting => "Waiting",
+            State::OnTrack => "On track",
+            State::Behind => "Behind",
+            State::Owed => "Owed",
+            State::Missed => "Missed",
+            State::Paused => "Paused",
+        }
+    }
+    /// Behind or owed: it needs you (your ledger lists these first).
+    pub fn slipping(self) -> bool {
+        matches!(self, State::Behind | State::Owed)
+    }
     /// Where a week of it moves his belief (section 4): on track 0.9, owed
     /// 0.4, behind 0.25; the rest hold.
     fn pull(self) -> Option<f64> {
@@ -1415,4 +1430,451 @@ pub fn nfl_start_kept(w: &World, i: usize, club: usize) -> Option<bool> {
     }
     let starts = s.field_starts.unwrap_or(s.starts);
     Some(starts as f64 >= KEPT_SHARE * s.games.min(4) as f64)
+}
+
+// ---------------------------------------------------------------------------
+// Where a promise stands (sanity check seed 402, hands-on J5): your ledger
+// and his page show each open promise's state, why, the test it is judged
+// by and the days it is read and judged.
+
+/// Where an open promise stands today.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Standing {
+    pub state: State,
+    /// What anyone could see that puts it there, with its days: facts, not
+    /// a verdict. Empty when there is nothing to tell yet.
+    pub why: String,
+    /// The test it is judged by (`test_words`).
+    pub test: String,
+    /// The Monday read it stands on, for one read over his games (`week`).
+    pub read: Option<Date>,
+    /// The next Monday read, when one comes before its day.
+    pub next: Option<Date>,
+}
+
+/// Where an open promise stands. One judged over his games shows the state
+/// its Monday read keeps (`week`, `Promise::state`), the state his talk,
+/// his sheet and your staff's warnings read, with why from the games that
+/// read saw. One judged only on its day shows its own test read today
+/// (`day_read`).
+pub fn standing(w: &World, p: &Promise) -> Standing {
+    let test = test_words(w, p);
+    if read_weekly(p) {
+        let (read, next) = reads(w, p);
+        let state = State::of(p.state);
+        Standing { state, why: weekly_why(w, p, state, read), test, read, next }
+    } else {
+        let (state, why) = day_read(w, p);
+        Standing { state, why, test, read: None, next: None }
+    }
+}
+
+/// Read each Monday (`week`): a promise to a player, judged over his games.
+fn read_weekly(p: &Promise) -> bool {
+    matches!(p.to, PromiseTo::Player(_)) && over_games(p.kind)
+}
+
+/// The Monday read a promise stands on, and the next one before its day.
+/// The read runs at practice (`talks::day`), so until Monday's practice a
+/// promise stands on the Monday before. No read for one made since.
+fn reads(w: &World, p: &Promise) -> (Option<Date>, Option<Date>) {
+    use crate::calendar::Weekday;
+    let read_today = w.today.weekday() == Weekday::Mon && w.played > crate::world::clock::hour::PRACTICE;
+    let mut last = if read_today { w.today } else { w.today.add(-1) };
+    while last.weekday() != Weekday::Mon {
+        last = last.add(-1);
+    }
+    let mut next = if read_today { w.today.add(1) } else { w.today };
+    while next.weekday() != Weekday::Mon {
+        next = next.add(1);
+    }
+    ((last >= p.made).then_some(last), (next < p.due).then_some(next))
+}
+
+/// His name, plain.
+fn name_of(w: &World, id: u32) -> Option<String> {
+    super::person(w, id).map(|i| w.people[i].name.clone())
+}
+
+/// "3 of every 4": the share a promise over games keeps (`KEPT_SHARE`).
+fn kept_share_words() -> String {
+    format!("{} of every 4", (KEPT_SHARE * 4.0).round() as i32)
+}
+
+/// A promise of his place to a man who isn't on your team: a recruit who
+/// signed and hasn't come yet, or a man who left (his promise closes on
+/// its day, `talks::lapsed`).
+fn not_here(w: &World, p: &Promise) -> Option<String> {
+    let id = super::talks::of_his_place(p)?;
+    let team = Team::seat(w)?;
+    let Some(i) = super::person(w, id) else { return Some("He's no longer on your team.".into()) };
+    if team.roster(w).contains(&i) {
+        return None;
+    }
+    let q = &w.people[i];
+    let coming = matches!(p.kind, PromiseKind::Recruit(..)) && q.college.is_none() && q.stage == Stage::HighSchool;
+    Some(if coming { "He hasn't arrived yet." } else { "He's no longer on your team." }.into())
+}
+
+/// A game in a row: "against Ohio State on 4 Oct".
+fn against(w: &World, g: &seen::Game) -> String {
+    let opp = w.seat_games.get(g.at).map_or("", |s| s.names[1 - g.side].as_str());
+    format!("against {opp} on {}", crate::calendar::short_text_from(g.date, w.today))
+}
+
+/// What he got in one game, as the box shows it: his snaps of the most on
+/// his side (and the named man's), his touches, or whether he kicked.
+fn game_line(w: &World, p: &Promise, g: &seen::Game) -> String {
+    let at = against(w, g);
+    if p.kind == PromiseKind::Touches {
+        return format!("{} touches {at}", g.touches());
+    }
+    if g.kicks {
+        return if g.snaps() > 0 { format!("He kicked {at}") } else { format!("He didn't kick {at}") };
+    }
+    let mut s = format!("{} of {} snaps {at}", g.snaps(), g.most);
+    if let (Some((m, hurt)), Some(name)) = (g.mate, p.terms.ahead.and_then(|x| name_of(w, x))) {
+        s.push_str(&if hurt { format!(", {name} out hurt") } else { format!(", {name} {m}") });
+    }
+    s
+}
+
+/// His count so far, in the promise's own words.
+fn tally_words(kind: PromiseKind, n: usize, of: usize) -> String {
+    let did = match kind {
+        PromiseKind::Start | PromiseKind::Join(0) | PromiseKind::Place(0) | PromiseKind::Recruit(0, _) => "Started",
+        PromiseKind::Snaps => "Had his share of the snaps",
+        PromiseKind::Touches => "Had his touches",
+        _ => "Had a real role",
+    };
+    format!("{did} in {n} of his {of} games so far.")
+}
+
+/// Why a promise read over his games stands where it does: from the
+/// games before its read's day (a Monday night game comes after the read),
+/// the last healthy one and his count so far, then his condition.
+fn weekly_why(w: &World, p: &Promise, st: State, read: Option<Date>) -> String {
+    let PromiseTo::Player(id) = p.to else { return String::new() };
+    let mut out: Vec<String> = not_here(w, p).into_iter().collect();
+    let Some(r) = read else { return out.join(" ") };
+    if st == State::Paused {
+        out.push(format!(
+            "He was hurt on {}: it waits until he's cleared.",
+            crate::calendar::short_text_from(r, w.today)
+        ));
+    }
+    let from = opens(w, p.made, p.terms.by);
+    if from >= r {
+        out.push(format!("His games count from {}.", crate::calendar::short_text_from(from, w.today)));
+        return out.join(" ");
+    }
+    let gs = seen::games(w, id, from, r.add(-1), p.terms.ahead);
+    if usage_kind(p.kind) {
+        let team_term = p.terms.usage.is_some_and(|u| u.team());
+        let said: Vec<(&seen::Game, bool)> = gs
+            .iter()
+            .filter(|g| team_term || !g.hurt)
+            .filter_map(|g| got_usage(w, &p.terms, g, id).map(|k| (g, k > 0.0)))
+            .collect();
+        match said.last() {
+            None => out.push("No game has tested it yet.".into()),
+            Some(_) if p.terms.usage.is_some_and(|u| u.never()) => match said.iter().find(|x| !x.1) {
+                Some((g, _)) => out.push(format!("Broken {}.", against(w, g))),
+                None => out.push(format!("Kept in all {} games that tested it so far.", said.len())),
+            },
+            Some(&(g, k)) => {
+                out.push(format!("{} {}.", if k { "Kept" } else { "Not kept" }, against(w, g)));
+                let n = said.iter().filter(|x| x.1).count();
+                out.push(format!("Kept in {n} of the {} games that tested it so far.", said.len()));
+            }
+        }
+        return out.join(" ");
+    }
+    let healthy: Vec<&seen::Game> = gs.iter().filter(|g| !g.hurt).collect();
+    let Some(last) = healthy.last() else {
+        out.push("No game for him yet.".into());
+        return out.join(" ");
+    };
+    out.push(format!("{}.", game_line(w, p, last)));
+    let n = healthy.iter().filter(|g| got(p.kind, &p.terms, g) > 0.0).count();
+    out.push(tally_words(p.kind, n, healthy.len()));
+    let halves = healthy
+        .iter()
+        .filter(|g| {
+            let x = got(p.kind, &p.terms, g);
+            x > 0.0 && x < 1.0
+        })
+        .count();
+    if halves > 0
+        && let Some(m) = p.terms.ahead.and_then(|x| name_of(w, x))
+    {
+        out.push(format!("{halves} of them with {m} out hurt, which count half."));
+    }
+    if let Some(i) = super::person(w, id)
+        && let Some(c) = cond_why(w, p, i, &gs)
+    {
+        out.push(c);
+    }
+    out.join(" ")
+}
+
+/// His condition in words.
+fn cond_words(w: &World, t: &Terms) -> String {
+    match t.cond {
+        Cond::None => String::new(),
+        Cond::Stat => t.stat.words(t.bar),
+        Cond::Practice => match t.ahead.and_then(|m| name_of(w, m)) {
+            Some(m) => format!("winning it in practice over {m}"),
+            None => "winning it in practice".into(),
+        },
+        Cond::Conduct => "no team rule broken and no arrest".into(),
+        Cond::Grades => "staying eligible".into(),
+        Cond::Weight => format!("{} lb by camp", t.bar.round() as i32),
+        Cond::Health => "being cleared to play".into(),
+    }
+}
+
+/// Where his condition stands, from the same games (`cond_met`), with his
+/// own number for a stat line.
+fn cond_why(w: &World, p: &Promise, i: usize, gs: &[seen::Game]) -> Option<String> {
+    let t = &p.terms;
+    if t.cond == Cond::None {
+        return None;
+    }
+    let so_far = match cond_met(w, i, p, gs) {
+        Some(true) => "met so far",
+        Some(false) => "missed so far",
+        None => "too early to tell",
+    };
+    let number = (t.cond == Cond::Stat)
+        .then(|| {
+            let lines: Vec<&StatLine> = gs.iter().filter(|g| !g.hurt).filter_map(|g| g.line.as_ref()).collect();
+            let (n, d) = lines.iter().map(|l| t.stat.of_line(l)).fold((0.0, 0.0), |a, x| (a.0 + x.0, a.1 + x.1));
+            (lines.len() >= 2 && d > 0.0).then(|| {
+                let v = n / d;
+                if t.stat == Stat::CmpShare { format!("{}%", (v * 100.0).round() as i32) } else { format!("{v:.1}") }
+            })
+        })
+        .flatten();
+    Some(match number {
+        Some(v) => format!("His condition, {}: {v} so far, {so_far}.", cond_words(w, t)),
+        None => format!("His condition, {}: {so_far}.", cond_words(w, t)),
+    })
+}
+
+/// How a promise judged only on its day is tested.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DayTest {
+    /// Kept by holding things as they are: you stay, his position and his
+    /// place, a clean program, a booster's pass, his say in hires, his
+    /// name on a building.
+    Hold,
+    /// Kept by doing something by its day: a contract, a raise, his work,
+    /// a recruit's first game and his games past a redshirt, a booster's
+    /// kid's look and his old school's prospects.
+    Do,
+    /// Settled by an event on its day: the draft, help that starts the
+    /// opener, the captains' vote, the rival game, a winning season, the
+    /// collective's money.
+    Event,
+}
+
+fn day_test(kind: PromiseKind) -> DayTest {
+    use super::cast::Want;
+    use super::pledge::Kind as R;
+    match kind {
+        PromiseKind::Stay
+        | PromiseKind::Position(_)
+        | PromiseKind::Place(_)
+        | PromiseKind::Booster(Want::Clean | Want::Access | Want::SayInHires | Want::Building) => DayTest::Hold,
+        PromiseKind::Recruit(k, _) => match R::of(k) {
+            Some(R::Position) => DayTest::Hold,
+            Some(R::Early | R::NoRedshirt) => DayTest::Do,
+            _ => DayTest::Event,
+        },
+        PromiseKind::Contract
+        | PromiseKind::Raise
+        | PromiseKind::Work(_)
+        | PromiseKind::Booster(Want::SayOnPlayer | Want::OldSchool) => DayTest::Do,
+        _ => DayTest::Event,
+    }
+}
+
+/// A promise judged only on its day, read today by the test its day runs
+/// (`talks::kept`): one kept by holding things as they are is on track
+/// while it holds and behind once it doesn't; one kept by doing something
+/// is on track once done and waits until then; one an event settles waits
+/// for its day. A promise of his place to a man not on your team waits.
+fn day_read(w: &World, p: &Promise) -> (State, String) {
+    if let Some(gone) = not_here(w, p) {
+        return (State::Waiting, gone);
+    }
+    let test = day_test(p.kind);
+    if test == DayTest::Event {
+        return (State::Waiting, String::new());
+    }
+    let now = super::talks::kept(w, p);
+    match (test, now) {
+        (_, true) => (State::OnTrack, done_words(p)),
+        (DayTest::Hold, false) => (State::Behind, broken_words(w, p)),
+        _ => (State::Waiting, String::new()),
+    }
+}
+
+/// What a promise judged on its day already has, in a line.
+fn done_words(p: &Promise) -> String {
+    use super::cast::Want;
+    use super::pledge::Kind as R;
+    match p.kind {
+        PromiseKind::Contract => "A new contract is signed.".into(),
+        PromiseKind::Raise => "He has his raise.".into(),
+        PromiseKind::Work(k) => {
+            let mut s = super::talks::work_words(k);
+            if let Some(c) = s.get_mut(0..1) {
+                c.make_ascii_uppercase();
+            }
+            format!("{s} is on his plan.")
+        }
+        PromiseKind::Recruit(k, _) if R::of(k) == Some(R::Early) => "He has played for you.".into(),
+        PromiseKind::Recruit(k, _) if R::of(k) == Some(R::NoRedshirt) => "He has played past a redshirt.".into(),
+        PromiseKind::Booster(Want::SayOnPlayer) => "The kid he named has had his look.".into(),
+        PromiseKind::Booster(Want::OldSchool) => "His old school's best prospects have heard from you.".into(),
+        _ => String::new(),
+    }
+}
+
+/// What breaks a promise kept by holding things as they are, as it stands.
+fn broken_words(w: &World, p: &Promise) -> String {
+    use super::cast::Want;
+    let spot_now = |id: u32| {
+        super::person(w, id)
+            .map(|i| format!("He plays {} now.", super::claims::words::spot(w.people[i].player.position)))
+    };
+    match (p.to, p.kind) {
+        (_, PromiseKind::Booster(Want::Clean)) => Team::seat(w)
+            .and_then(|t| super::backers::first_case(w, t, p.made))
+            .map(|(id, d, what)| {
+                format!(
+                    "{}: {what}, {}.",
+                    name_of(w, id).unwrap_or_else(|| "One of your players".into()),
+                    crate::calendar::short_text_from(d, w.today)
+                )
+            })
+            .unwrap_or_default(),
+        (PromiseTo::Player(id), PromiseKind::Position(_) | PromiseKind::Recruit(..)) => {
+            spot_now(id).unwrap_or_default()
+        }
+        (_, PromiseKind::Stay) => "You've left this job.".into(),
+        _ => String::new(),
+    }
+}
+
+/// The test a promise is judged by, in words: what its day reads (`judge`,
+/// `talks::kept`). The day itself is on the row beside it.
+pub fn test_words(w: &World, p: &Promise) -> String {
+    use super::cast::Want;
+    use super::pledge::Kind as R;
+    if read_weekly(p) {
+        return games_test(w, p);
+    }
+    let spot = |pos: u8| super::claims::words::spot(Position::ALL[pos as usize % crate::positions::POSITION_COUNT]);
+    match p.kind {
+        PromiseKind::Contract => "A new contract signed by its day.".into(),
+        PromiseKind::Stay => "You're still in this job on its day. Taking another job breaks it that day.".into(),
+        PromiseKind::Raise => "A raise or a new title for him by its day.".into(),
+        PromiseKind::Place(_) => "He's still on your team on its day.".into(),
+        PromiseKind::Position(pos) => format!("He's still at {} on its day.", spot(pos)),
+        PromiseKind::Recruit(k, pos) => match R::of(k) {
+            Some(R::Position) => format!("He's still at {} at the end of his first season.", spot(pos)),
+            Some(R::Early) => "He plays in a game for you by his fourth.".into(),
+            Some(R::NoRedshirt) if w.changes.rules(w.dates.season).four_game_redshirt => {
+                "He plays in more than four games for you in his first season.".into()
+            }
+            Some(R::NoRedshirt) => "He plays in a game for you in his first season.".into(),
+            _ => String::new(),
+        },
+        PromiseKind::Booster(want) => match want {
+            Want::Clean => {
+                "No case or arrest against your players from the day you said it. An arrest you rule on counts even after he leaves."
+            }
+            Want::Access => {
+                "His pass holds. The first time he crosses the line in a season, pull it and you break it that day."
+            }
+            Want::SayInHires => "Every coordinator you hire meets him first. Hire one he never met and you break it that day.",
+            Want::SayOnPlayer => {
+                "The local kid he named gets a real look this season: 4 games or a start, or a starter's or rotation role."
+            }
+            Want::OldSchool => {
+                "His old high school's best prospect in each class hears from you: an offer, a visit, or he signs with you."
+            }
+            Want::Building => "When your boss grants a facility, you back his name on it.",
+            Want::BeatRival => "You beat your rival the last time you play them before its day.",
+            Want::WinNow => "A winning season: more wins than losses.",
+            Want::NilDeals => "Your collective has booster money for NIL deals on its day.",
+        }
+        .into(),
+        PromiseKind::Draft(r) => format!(
+            "Your club takes him {} in the draft. Broken if he's still there at one of your picks by then; nothing to judge if he's gone before your first chance.",
+            match r {
+                1 => "in the first round".to_string(),
+                r if r >= 7 => "at all".to_string(),
+                r => format!("by round {r}"),
+            }
+        ),
+        PromiseKind::Help(pos) => format!(
+            "A man new to your club{}, signed, traded for or taken in the first two rounds, starts next season's opener.",
+            Position::ALL.get(pos as usize).map_or_else(String::new, |p| format!(" at {}", p.name()))
+        ),
+        PromiseKind::Captain => {
+            "Your room names him a captain, or you name him beside its vote while your setting is on.".into()
+        }
+        PromiseKind::Work(k) => format!("You put him on {} by its day.", super::talks::work_words(k)),
+        _ => String::new(),
+    }
+}
+
+/// The test of a promise judged over his games (`judge`): what he has to
+/// get in a game, in what share of his healthy games, from when; the named
+/// man and his condition.
+fn games_test(w: &World, p: &Promise) -> String {
+    let from = opens(w, p.made, p.terms.by);
+    let over = if from > p.made {
+        format!("Over your games from {} to its day", crate::calendar::short_text_from(from, w.today))
+    } else {
+        "Over your games to its day".into()
+    };
+    if usage_kind(p.kind) {
+        return if p.terms.usage.is_some_and(|u| u.never()) {
+            format!("{over}, on the play log: one game that breaks it breaks the promise, judged the Monday after.")
+        } else {
+            format!("{over}, on the play log: kept in {} games that test it.", kept_share_words())
+        };
+    }
+    let ahead = p.terms.ahead.and_then(|m| name_of(w, m));
+    let pct = |x: f64| (x * 100.0).round() as i32;
+    let need = match p.kind {
+        PromiseKind::Start | PromiseKind::Join(0) | PromiseKind::Place(0) | PromiseKind::Recruit(0, _) => {
+            match &ahead {
+                Some(m) => format!("a start (half the most snaps on his side of the ball) with at least {m}'s snaps"),
+                None => "a start (half the most snaps on his side of the ball)".into(),
+            }
+        }
+        PromiseKind::Snaps => format!(
+            "{}% or more of the most snaps on his side of the ball",
+            pct(ROLE_SHARE.max(p.terms.base as f64 + 0.1).min(0.6))
+        ),
+        PromiseKind::Touches => {
+            format!("{} touches or more (carries and targets)", (1.25 * p.terms.base as f64).max(4.0).round() as i32)
+        }
+        _ => format!("a real role ({}% or more of the most snaps on his side of the ball)", pct(ROLE_SHARE)),
+    };
+    let mut s = format!("{over}: {need}, in {} games he's healthy for.", kept_share_words());
+    if let Some(m) = &ahead {
+        s.push_str(&format!(" A game while {m} is hurt counts half."));
+    }
+    if p.terms.cond != Cond::None {
+        let fair = if p.terms.cond == Cond::Practice { " as far as he thinks you judged it fairly" } else { "" };
+        s.push_str(&format!(" If he misses his condition ({}), you're released{fair}.", cond_words(w, &p.terms)));
+    }
+    s
 }

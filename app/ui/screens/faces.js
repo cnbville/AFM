@@ -525,10 +525,12 @@
     if (r.screen === "roster") {
       const filters = view.querySelector(".filters");
       if (filters && !filters.querySelector("[data-fact=faces-page]")) {
-        const d = document.createElement("div");
-        d.className = "seg";
-        d.innerHTML = `<button data-fact="faces-page">Photos and AI prompts</button>`;
-        filters.appendChild(d);
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "st-btn small glass";
+        b.dataset.fact = "faces-page";
+        b.textContent = "Photos and AI prompts";
+        filters.appendChild(b);
       }
     }
   }

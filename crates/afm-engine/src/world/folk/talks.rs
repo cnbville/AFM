@@ -844,7 +844,7 @@ pub(crate) fn kept(w: &World, p: &Promise) -> bool {
 /// with his time there. A contract talk and the help you'd sign him are
 /// his club's too (sanity check J4: before, a man who signed elsewhere
 /// read as a contract talk kept).
-fn of_his_place(p: &Promise) -> Option<u32> {
+pub(crate) fn of_his_place(p: &Promise) -> Option<u32> {
     match (p.to, p.kind) {
         (
             PromiseTo::Player(id),

@@ -47,7 +47,7 @@ screens.situations = async (a) => {
   const who = x.team ? `${x.team.name}` : "the league";
   title("Situations", `${who} · ${x.year}`);
   const teamSel = stMenu('data-act="sxsel" data-k="team" aria-label="Team"', [["", x.level === "hs" ? "Your team" : "The league only"], ...(x.pick || [])], (id) => id === x.team_id);
-  const side = tab.startsWith("4th") || tab.startsWith("Concepts") ? "" : `<div class="seg"><button data-act="sxside" data-v="o" aria-pressed="${x.side !== "d"}">With the ball</button><button data-act="sxside" data-v="d" aria-pressed="${x.side === "d"}">On defense</button></div>`;
+  const side = tab.startsWith("4th") || tab.startsWith("Concepts") ? "" : stSwitch('aria-label="Side"', [["o", "With the ball"], ["d", "On defense"]], x.side === "d" ? "d" : "o", { act: "sxside" });
   const bar = `<div class="tbar">${dtSeg("sxlevel", SX_LEVELS, x.level)}
     ${x.level === "college" ? stMenu('data-act="sxsel" data-k="division" aria-label="Division"', x.divisions, (d) => d === x.division) : ""}
     ${(x.years || []).length ? stMenu('data-act="sxsel" data-k="year" aria-label="Season"', x.years, (y) => y === x.year) : ""}

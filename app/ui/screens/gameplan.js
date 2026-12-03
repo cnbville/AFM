@@ -44,9 +44,9 @@ async function dpDo(cmd, args, el, said) {
 const dpPlural = (n, w, ws) => `${n} ${n === 1 ? w : ws || w + "s"}`;
 const dpCap = (s) => (s ? String(s)[0].toUpperCase() + String(s).slice(1) : "");
 const dpNum = (v) => (typeof v === "number" && isFinite(v) ? v : 0);
+// Showtime's switch (stSwitch, showtime.js); dis: you can look, not change.
 function dpSeg(act, items, cur, data = {}, cls = "", dis = false) {
-  const da = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
-  return `<span class="dp-seg ${cls}">${items.map(([v, label, own]) => `<button data-act="${act}"${da} data-v="${esc(v)}" aria-pressed="${String(v) === String(cur)}"${dis ? " disabled" : ""}>${esc(label)}${own ? '<i class="own"></i>' : ""}</button>`).join("")}</span>`;
+  return stSwitch(cls ? `class="${cls}"` : "", items.map(([v, label]) => [v, esc(label), { off: dis }]), cur, { act, ...data });
 }
 function dpHead(team, kicker, name, tabsHtml, actions) {
   return `<div class="dp-head"><span class="dp-crest">${mark(team, 44)}</span><div class="dp-head-copy"><span class="dp-lbl">${kicker}</span><h1 class="dp-h1">${esc(name)}</h1></div>${tabsHtml || ""}<div class="dp-head-act">${actions || ""}</div></div>`;
@@ -99,7 +99,7 @@ async function dpPlans(a) {
   }
   const kicker = [team ? esc(team.name) : "", st.season ? esc(st.season) : "", st.today ? esc(st.today) : "", out.kick || ""].filter(Boolean).join(" · ");
   const goto = gotoLine([["Game day", "gameday"], ["Depth chart", "depth"], ["Training", "training"], ["Play designer", "designer"], ["Staff", "people_staff"]]);
-  return `<div class="film"><div class="pad dp">${dpHead(team, kicker, "Playbook", tabs("dpplan", DP_PLAN_TABS, tab), out.actions)}${goto}<div class="tabbody">${out.body}</div></div></div>`;
+  return `<div class="film"><div class="pad dp">${dpHead(team, kicker, "Playbook", tabs("dpplan", DP_PLAN_TABS, tab, "inline"), out.actions)}${goto}<div class="tabbody">${out.body}</div></div></div>`;
 }
 
 // ---------- Identity (board 19) ----------
@@ -121,7 +121,8 @@ function dpIdRow(x, r, on) {
   let ctl;
   if (r.kind === "options") {
     const cur = e.set ? e.to : r.own;
-    ctl = `<span class="dp-seg ${e.set ? "gold" : ""}">${r.options.map((o) => `<button data-act="dpopt" data-key="${esc(r.key)}" data-v="${esc(o.v)}" aria-pressed="${o.v === cur}" title="${esc(o.fit ? `${o.label}: your staff reads the roster as a ${o.fit.toLowerCase()} fit${o.own ? ". His own." : ""}` : o.own ? `${o.label}: his own` : o.label)}"${dis}>${esc(o.label)}${o.own ? '<i class="own"></i>' : ""}</button>`).join("")}</span>`;
+    // Gold (mine) when the pick is yours, not his own; a dot under his own.
+    ctl = stSwitch(e.set ? 'class="mine"' : "", r.options.map((o) => [o.v, `${esc(o.label)}${o.own ? '<i class="dp-own"></i>' : ""}`, { off: !x.head, tip: o.fit ? `${o.label}: your staff reads the roster as a ${o.fit.toLowerCase()} fit${o.own ? ". His own." : ""}` : o.own ? `${o.label}: his own` : o.label }]), cur, { act: "dpopt", key: r.key });
   } else {
     const span = Math.max(1, r.max - r.min);
     const P = (v) => Math.max(0, Math.min(100, ((dpNum(v) - r.min) / span) * 100)).toFixed(1);
@@ -133,7 +134,7 @@ function dpIdRow(x, r, on) {
       <button class="dp-nud" data-act="dpnud" data-key="${esc(r.key)}" data-d="${r.step}" aria-label="Higher"${dis}>+</button></span>`;
   }
   const fit = r.fit ? `<span class="dp-fit"><b class="f${r.fit.n - 1}">${esc(r.fit.word)}</b><span class="dp-fitbar">${[1, 2, 3, 4].map((j) => `<i class="${j <= r.fit.n ? "on" : ""}"></i>`).join("")}</span></span>` : `<span class="dp-fit"><b class="fn">Not a roster call</b></span>`;
-  const firm = `<span class="dp-seg small ${e.set ? "gold" : ""}">${["firm", "lean", "theirs"].map((f, i) => `<button data-act="dpfirm" data-key="${esc(r.key)}" data-v="${f}" aria-pressed="${e.set ? e.firm === f : f === "theirs"}"${dis}>${esc(r.firm_labels[i])}</button>`).join("")}</span>`;
+  const firm = stSwitch(`class="small${e.set ? " mine" : ""}"`, ["firm", "lean", "theirs"].map((f, i) => [f, esc(r.firm_labels[i]), { off: !x.head }]), e.set ? e.firm : "theirs", { act: "dpfirm", key: r.key });
   const ex = dpExpCell(x, r, e);
   return `<div class="dp-grow ${on ? "on" : ""} ${e.pend ? "pend" : ""}"><button class="dp-nm" data-act="dpsel" data-k="idrow" data-v="${esc(r.key)}"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></button>${ctl}${fit}${firm}<span class="dp-exp"><b>${esc(ex.v)}</b><small>${esc(ex.u)}</small></span></div>`;
 }
@@ -401,7 +402,7 @@ async function dpInstallsTab() {
     : `<div class="empty">${x.has_game && !x.week ? "The chart fills in the week of the game." : "The week's chart fills in from Monday."}</div>`;
   let card = "";
   if (sel) {
-    const opt = (xk, label, on, note) => `<div class="dp-opt"><span>${label}</span><span class="dp-btns" style="align-items:center"><small>${note}</small><button class="dp-chipbtn ${on ? "on" : ""}" data-act="dpextra" data-id="${sel.id}" data-x="${xk}" data-on="${on ? 0 : 1}"${x.week ? "" : " disabled"}>${on ? "On" : "Add"}</button></span></div>`;
+    const opt = (xk, label, on, note) => `<div class="dp-opt"><span>${label}</span><span class="dp-btns" style="align-items:center"><small>${note}</small>${stToggle(`data-act="dpextra" data-id="${sel.id}" data-x="${xk}" data-on="${on ? 0 : 1}"${x.week ? "" : " disabled"} aria-label="${esc(label)}"`, on)}</span></div>`;
     card = `<div class="dp-card"><span class="dp-lbl">${esc(sel.pos)} · ${esc(sel.class)} · ${esc(sel.role)} string</span><div class="dp-sec"><b>${playerLink(sel.id, sel.name)}</b><b class="num ${sel.flag ? "bad" : ""}">${x.week ? `${sel.now}% → ${sel.friday}%` : `${sel.now}%`}</b></div><span>Your staff's read: he ${esc(sel.iq_words)}. ${x.week ? `${dpPlural(sel.calls, "new call")} this week, ${esc(sel.film)} h of film. ${sel.flag ? (sel.calls ? "At this pace he isn't game ready by game day: expect busts on the new calls." : "At this pace he isn't game ready by game day: nothing on the sheet is new to him, but he doesn't know it well enough yet, so expect more busts than from a ready man.") : "Game ready by game day at this pace."}` : `${sel.calls ? `${dpPlural(sel.calls, "call")} on the sheet he doesn't know yet` : "He knows every call on the sheet"}. Extra film, walkthroughs and base downs open in the week of the game.`}</span>
       ${opt("film", "Extra film tonight", sel.extra.film, "+1.5 h")}${opt("walk", "An extra walkthrough", sel.extra.walk, "the new calls, at walking pace")}${opt("base", "Base downs only this week", sel.extra.base, "the new calls go to his backup")}</div>`;
   }
@@ -430,8 +431,9 @@ screens.depth = async (a) => {
     const k = keep("trboard", { t: null });
     if (a.tab === "Packages") k.t = "Packages";
     if (k.t === "Packages" && (!a.tab || a.tab === "Packages")) return await dpPackagesPage(a);
-    const html = await dpDepthBase(a);
-    return html.replace('<button role="tab" data-act="tab" data-key="trboard" data-t="By position"', '<button role="tab" data-act="tab" data-key="trboard" data-t="Packages" aria-selected="false">Packages</button><button role="tab" data-act="tab" data-key="trboard" data-t="By position"');
+    // The depth page lists Packages among its tabs while this page exists
+    // (training.js, screens.depth).
+    return await dpDepthBase(a);
   } finally {
     DP.reuse = false;
   }
@@ -443,7 +445,7 @@ async function dpPackagesPage(a) {
   title("Depth chart", "Packages");
   const names = [...bx.boards.map((b) => b.label), "Packages", "By position"];
   const head = pageHead({ kicker: `${esc(typeof trTier === "function" ? trTier(bx.tier) : bx.tier)} · game day`, title: "Depth chart", sub: "Who plays in each package, three deep, and how the defensive line rotates. Your position coaches fill what you leave.", goto: gotoLine([["Squad", "roster"], ["Training", "training"], ["Playbook", "plans"], ["Game day", "gameday"], ["Schedule", "schedule"]]) });
-  const tabsHtml = tabs("trboard", names.map((n) => { const b = bx.boards.find((q) => q.label === n); return b && b.yours ? { name: n, badge: "●" } : n; }), "Packages");
+  const tabsHtml = tabs("trboard", names.map((n) => { const b = bx.boards.find((q) => q.label === n); return b && b.yours ? { name: n, badge: "●" } : n; }), "Packages", "tr-boards");
   const want = keep("dppk", { board: "Nickel" });
   const x = await dpGet("dp_packages", { board: want.board });
   const dis = x.head ? "" : " disabled";
@@ -530,22 +532,22 @@ window.dpWeekTab = async (h, parts) => {
   const p1 = `<div class="panel"><div><div class="dp-sec"><b>Their personnel, our answer</b><small>${esc(x.opp_name)}${x.film_snaps ? ` · ${x.film_snaps} snaps of film` : " · no film yet"}</small></div>${answers}</div>
     <div><div class="dp-sec"><b>Snap limits</b><small>back from injury or banged up</small></div>${limits || '<div class="dp-foot">Everyone in the two-deep practised in full: no limit needed.</div>'}${x.more_limits ? `<div class="dp-foot">${dpPlural(x.more_limits, "more man", "more men")} on load management after a heavy stretch; give any of them a limit below.</div>` : ""}${limitAdd ? `<div style="padding-top:8px">${limitAdd}</div>` : ""}</div>
     <div><div class="dp-sec"><b>Matchups</b><small>the week's plan against ${esc(x.opp_name)}</small></div>${parts.matchups || ""}</div></div>`;
-  const ifs = x.ifs.map((f) => `<div class="dp-if"><span><span><i>IF </i>${esc(f.when)}</span><b><i>THEN </i>${esc(f.then)}</b>${f.staff ? "<small>your staff's pick from their film</small>" : ""}</span><button class="dp-chipbtn ${f.on ? "on" : ""}" ${wk({ if: { k: f.k, on: !f.on } })}${dis}>${f.on ? "On" : "Off"}</button></div>`).join("");
+  const ifs = x.ifs.map((f) => `<div class="dp-if"><span><span><i>IF </i>${esc(f.when)}</span><b><i>THEN </i>${esc(f.then)}</b>${f.staff ? "<small>your staff's pick from their film</small>" : ""}</span>${stToggle(`${wk({ if: { k: f.k, on: !f.on } })}${dis} aria-label="${esc(f.then)}"`, f.on)}</div>`).join("");
   const orders = x.orders.map((o) => {
     const given = o.given.map((g) => `<span class="dp-tag gold">${esc(g.name)}${x.head ? ` <button ${wk({ order: { id: g.id, k: o.k, on: false } })} aria-label="Take it back">×</button>` : ""}</span>`).join(" ");
     const left = o.players.filter((p) => !o.given.some((g) => g.id === p.id));
     return `<div class="dp-st"><span>${esc(o.name)}<br><small>${esc(o.for)}</small></span><span>${given ? `<span class="dp-notes">${given}</span>` : '<small class="muted">nobody this week</small>'}${x.head && left.length ? stMenu(`class="dp-wsel" data-dpch="dporder" data-k="${o.k}" aria-label="Give it to"`, [["", "Give it to…"], ...left.map((p) => [p.id, `${p.name} (${p.pos})`])], "") : ""}</span></div>`;
   }).join("");
-  const checks = x.checks.map((c) => `<div class="dp-if"><span><b>${esc(c.text)}</b><small>${c.staff ? "on unless you take it off" : "off unless you put it on"}</small></span><button class="dp-chipbtn ${c.on ? "on" : ""}" ${wk({ check: { k: c.k, on: !c.on } })}${dis}>${c.on ? "On" : "Off"}</button></div>`).join("");
+  const checks = x.checks.map((c) => `<div class="dp-if"><span><b>${esc(c.text)}</b><small>${c.staff ? "on unless you take it off" : "off unless you put it on"}</small></span>${stToggle(`${wk({ check: { k: c.k, on: !c.on } })}${dis} aria-label="${esc(c.text)}"`, c.on)}</div>`).join("");
   const p2 = `<div class="panel"><div><div class="dp-sec"><b>If they do this, we go to</b><small>the play callers switch on the look</small></div>${ifs}</div>
     <div><div class="dp-sec"><b>Player instructions</b><small>for ${esc(x.opp_name)} only</small></div>${orders}</div>
     <div><div class="dp-sec"><b>The quarterback's checks</b><small>at the line, from what he sees</small></div>${checks}</div></div>`;
   const filmOf = (key) => (x.teams.film && x.teams.film[key] ? `<small class="muted">${esc(x.teams.film[key])}</small>` : "");
-  const teams = DP_ST.map(([key, label, opts]) => `<div class="dp-st"><span>${label}</span><span><span class="dp-seg small">${opts.map((t, v) => `<button ${wk({ teams: { [key]: v } })} aria-pressed="${x.teams[key] === v}"${dis}>${t}</button>`).join("")}</span>${filmOf(key)}</span></div>`).join("");
+  const teams = DP_ST.map(([key, label, opts]) => `<div class="dp-st"><span>${label}</span><span>${stSwitch(`class="small" aria-label="${esc(label)}"`, opts.map((t, v) => [v, t, { off: !!dis }]), x.teams[key], (v) => wk({ teams: { [key]: v } }))}${filmOf(key)}</span></div>`).join("");
   const keys = x.keys.length ? x.keys.map((k, i) => `<div class="dp-lk"><span>${esc(k.text)}</span><span>${i + 1}</span></div>`).join("") : `<div class="dp-foot">Your staff writes the keys on plan day, ${esc(x.keys_day)}.</div>`;
   const last = x.last_keys ? `<div><div class="dp-sec"><b>Last game's keys · ${esc(x.last_keys.opp)}</b><small>${x.last_keys.met} of ${x.last_keys.of} met</small></div>${x.last_keys.keys.map((k) => `<div class="dp-lk" title="${esc(k.what)}"><span>${esc(k.text)}<br><small class="muted">${esc(k.what)}</small></span><span class="${k.met ? "" : "miss"}">${k.met ? "✓" : "✗"}</span></div>`).join("")}</div>` : "";
   const r = x.week_rules;
-  const rseg = (k, items) => `<span class="dp-seg small">${items.map(([v, t]) => `<button data-act="gd-rule" data-k="${k}" data-v="${v}" aria-pressed="${r[k] === v}"${dis}>${t}</button>`).join("")}</span>`;
+  const rseg = (k, items) => stSwitch('class="small"', items.map(([v, t]) => [v, t, { off: !!dis }]), r[k], { act: "gd-rule", k });
   const rules = `<div class="dp-rulesnote"><span class="dp-lbl">Game rules · ${x.rules_changed ? "changed for this game" : "from the identity"}</span><span>4th downs ${esc(DP_FOURTH[r.fourth])} · two-point ${esc(DP_TWO[r.two])} · ${esc(DP_TO[r.timeouts])} · four-minute: ${esc(DP_FM[r.four])} · ${esc(DP_TEMPO[r.tempo])}. Change any of them for this game only.</span>
     <div class="row"><small>4th downs</small>${rseg("fourth", [["staff", "Staff"], ["numbers", "Numbers"], ["aggressive", "Aggressive"], ["conservative", "Conservative"]])}</div>
     <div class="row"><small>Two-point</small>${rseg("two", [["staff", "Staff"], ["chart", "Chart"], ["kick", "Kick"]])}</div>

@@ -17,7 +17,7 @@ Object.assign(I, {
 Object.assign(CRUMBS, { stathist: "Stat history", analytics: "Player analytics", glossary: "Glossary" });
 
 const DT_LEVELS = [["college", "College"], ["nfl", "NFL"], ["hs", "High school"]];
-const dtSeg = (act, list, cur) => `<div class="seg">${list.map(([v, t]) => `<button data-act="${act}" data-v="${esc(v)}" aria-pressed="${String(cur) === String(v)}">${esc(t)}</button>`).join("")}</div>`;
+const dtSeg = (act, list, cur) => stSwitch("", list.map(([v, t]) => [v, esc(t)]), cur, { act });
 const dtSel = (k, list, cur, all) => stMenu(`data-act="dsel" data-k="${k}"`, [...(all != null ? [["", all]] : []), ...list], cur ?? "");
 const dtWho = (r) => (r.linked ? playerLink(r.id, r.name) : esc(r.name));
 const dtEra = (e) => (e == null ? "" : `<span class="dt-era ${e >= 130 ? "hi" : e < 90 ? "lo" : ""}" title="Era: 100 is that season's average for a regular at his position">${e}</span>`);
@@ -77,7 +77,7 @@ function dtList(l, K) {
 
 function dtLeaders(x) {
   const L = x.leaders;
-  const chips = `<div class="seg wrap">${x.stats.map((n, i) => (x.level === "hs" && i === 12 ? "" : `<button data-act="dtstat" data-v="${i}" aria-pressed="${L.stat === i}" data-h8="${esc((x.stat_keys || [])[i] || "")}">${esc(n)}</button>`)).join("")}</div>`;
+  const chips = stSwitch('aria-label="Stat"', x.stats.map((n, i) => [i, esc(n), { attrs: `data-h8="${esc((x.stat_keys || [])[i] || "")}"` }]).filter((c) => !(x.level === "hs" && c[0] === 12)), (i) => L.stat === i, { act: "dtstat" });
   const cell = (e) => (e ? `<div class="dt-lead"><b class="dt-v">${esc(e.value)}</b> ${dtWho(e)} <small>${e.team ? teamA(e.team) : ""}${e.pos ? " · " + esc(e.pos) : ""}</small>${dtEra(e.era)}</div>` : "");
   const rows = L.rows.map((r) => `<tr><td>${r.year}</td><td class="l">${cell(r.first)}</td><td class="l">${cell(r.second)}</td></tr>`).join("");
   return `${chips}<div class="tbl"><table><thead><tr><th>Season</th><th class="l"${L.h8 ? ` data-h8="${esc(L.h8)}"` : ""}>${esc(L.name)}: the leader</th><th class="l">Runner-up</th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">No seasons in the books yet.</td></tr>'}</tbody></table></div>`;
@@ -86,7 +86,7 @@ function dtLeaders(x) {
 function dtTeamBook(b, stats, K, level, keys = []) {
   const groups = [["career", "Career"], ["season", "Season"], ["game", "Single game"]];
   // High school books keep no return touchdowns (stat 12), as on Each year's leader.
-  const chips = `<div class="seg wrap"><button data-act="dtstat" data-v="" aria-pressed="${K.stat == null}">Every stat</button>${stats.map((n, i) => (level === "hs" && i === 12 ? "" : `<button data-act="dtstat" data-v="${i}" aria-pressed="${String(K.stat) === String(i)}" data-h8="${esc(keys[i] || "")}">${esc(n)}</button>`)).join("")}</div>`;
+  const chips = stSwitch('aria-label="Stat"', [["", "Every stat"], ...stats.map((n, i) => [i, esc(n), { attrs: `data-h8="${esc(keys[i] || "")}"` }]).filter((c) => !(level === "hs" && c[0] === 12))], (v) => (v === "" ? K.stat == null : String(K.stat) === String(v)), { act: "dtstat" });
   const body = groups.map(([k, n]) => {
     const lists = b.lists.filter((l) => l.kind === k && l.rows.length);
     if (!lists.length) return "";

@@ -84,7 +84,7 @@ screens.storylines = async (a) => {
   const up = x.up.length ? x.up.map((u) => `<div class="sl-up"><span title="${esc(u.date)}">${esc(u.d)}</span><span>${rich(u.text)}</span></div>`).join("") : '<div class="sub small">No dates set in your stories.</div>';
   const crest = x.team ? `<span class="sl-crest">${mark(x.team, 40)}</span>` : "";
   return `<div class="pad sl">
-    <header class="sl-head">${crest}<div class="sl-head-copy"><span class="st-label">${esc(x.ctx)}</span><h1 class="sl-h1">This week</h1></div>${tabs("slweek", list, tab)}<div class="sl-head-act"><button class="st-btn primary" data-act="continue">Continue</button></div></header>${gotoFor("storylines")}
+    <header class="sl-head">${crest}<div class="sl-head-copy"><span class="st-label">${esc(x.ctx)}</span><h1 class="sl-h1">This week</h1></div>${tabs("slweek", list, tab, "inline")}<div class="sl-head-act"><button class="st-btn primary" data-act="continue">Continue</button></div></header>${gotoFor("storylines")}
     <div class="sl-week">
       <section class="panel sl-main">${main}</section>
       <aside class="panel sl-side">
@@ -269,7 +269,7 @@ screens.chapters = async (a) => {
   const crest = x.team ? `<span class="sl-crest">${mark(x.team, 40)}</span>` : "";
   const years = x.years.length > 1 ? stMenu('class="sl-year" data-sl-year aria-label="Season"', x.years, (y) => y === x.yr) : `<span class="st-pill">${x.yr}</span>`;
   return `<div class="pad sl">
-    <header class="sl-head">${crest}<div class="sl-head-copy"><span class="st-label">${esc(x.ctx)}</span><h1 class="sl-h1">The ${x.yr} season</h1></div>${pageTabs(tabs("slchtab", list, tab))}<div class="sl-head-act">${years}</div></header>${gotoFor("chapters")}
+    <header class="sl-head">${crest}<div class="sl-head-copy"><span class="st-label">${esc(x.ctx)}</span><h1 class="sl-h1">The ${x.yr} season</h1></div>${pageTabs(tabs("slchtab", list, tab, "inline"))}<div class="sl-head-act">${years}</div></header>${gotoFor("chapters")}
     <section class="panel sl-strip">
       <div class="sl-line2 baseline"><span><b>${esc(x.rec)}</b> <span class="sub">${esc(x.recSub)}</span></span><span class="sub">each bar is a chapter: the story it came from, from its spark to its end</span></div>
       <div class="sl-slots" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${slots}</div>

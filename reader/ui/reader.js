@@ -64,9 +64,9 @@ async function refresh() {
 }
 
 async function drawSide() {
-  const hb = $("#hidden");
-  hb.setAttribute("aria-pressed", ST.hidden ? "true" : "false");
-  $("#hidden-sub").textContent = ST.hidden ? "True potential, ceilings and hidden ratings show, marked debug." : "Off: nothing hidden in the game shows. Use it for a world you play.";
+  // Hidden truths: Showtime's on/off (stToggle); a click asks the reader to flip it.
+  const sub = ST.hidden ? "True potential, ceilings and hidden ratings show, marked debug." : "Off: nothing hidden in the game shows. Use it for a world you play.";
+  $("#hidden-foot").innerHTML = stToggle('class="row" id="hidden"', ST.hidden, `<b>Hidden truths</b><br><span class="sub">${sub}</span>`);
   const nav = $("#nav");
   if (!ST.open) {
     nav.innerHTML = `<div class="lbl" style="padding: 0 12px 6px">Pages</div><span class="sub" style="padding: 0 12px">Open a world to read it.</span>`;
@@ -313,7 +313,7 @@ function drawPage(t0) {
   H = [];
   const p = PAGE;
   let html = "";
-  if (p.tabs) html += `<div class="tabs">${p.tabs.map((t) => `<a class="${t.slug === p.tab ? "on" : ""}" href="#/tools/${t.slug}">${esc(t.title)}${t.code ? ` <span class="sub">${t.code}</span>` : ""}</a>`).join("")}</div>`;
+  if (p.tabs) html += stTabs('aria-label="Tools"', p.tabs.map((t) => [t.slug, esc(t.title), { href: `#/tools/${t.slug}`, badge: t.code || null }]), p.tab);
   if (p.compare) html += compareBar(p);
   const firstHero = p.blocks && p.blocks[0] && p.blocks[0].kind === "hero";
   if (!firstHero) html += `<div class="sec"><h1 class="wide" style="margin:0;font-size:34px;font-weight:800;letter-spacing:-.02em">${esc(p.title)}</h1></div>`;
@@ -394,7 +394,7 @@ async function openFile() {
 // ---------- Compare ----------
 function compareBar(p) {
   const modes = [["worlds", "Two worlds"], ["years", "Two years"], ["groups", "Two groups"], ["player", "A player against real"]];
-  const tabs = `<div class="tabs">${modes.map(([m, l]) => `<a class="${p.compare === m ? "on" : ""}" href="#/compare/${m}">${l}</a>`).join("")}</div>`;
+  const tabs = stTabs('aria-label="Compare"', modes.map(([m, l]) => [m, l, { href: `#/compare/${m}` }]), p.compare);
   const { args } = parseRoute();
   let form = "";
   if (p.compare === "worlds") {

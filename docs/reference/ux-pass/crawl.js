@@ -33,11 +33,28 @@ const W = +(A.width || 1280), H = +(A.height || 800);
 const ONLY = A.only ? A.only.split(",") : null;
 const SETTLE = +(A.settle || 350);
 
-async function call(cmd, args = {}) {
-  const r = await fetch(`${BASE}/api/${cmd}`, { method: "POST", body: JSON.stringify(args) });
-  const j = await r.json();
-  if (j.err !== undefined) throw new Error(`${cmd}: ${j.err}`);
-  return j.ok;
+// Node's http, not fetch: fetch gives up on a reply after 5 minutes, and a
+// small world takes about 15 on the opt-level 1 build (README, Setup).
+const http = require("http");
+function call(cmd, args = {}) {
+  return new Promise((done, fail) => {
+    const req = http.request(`${BASE}/api/${cmd}`, { method: "POST" }, (r) => {
+      let body = "";
+      r.setEncoding("utf8");
+      r.on("data", (c) => (body += c));
+      r.on("end", () => {
+        try {
+          const j = JSON.parse(body);
+          if (j.err !== undefined) fail(new Error(`${cmd}: ${j.err}`));
+          else done(j.ok);
+        } catch (e) {
+          fail(e);
+        }
+      });
+    });
+    req.on("error", fail);
+    req.end(JSON.stringify(args));
+  });
 }
 
 // ---------- setup: a career for a seat ----------

@@ -120,7 +120,7 @@ function cvLeft(s, lead, pp, cast, peek, head, T) {
   if (T.room) return cvRoom(s, T, pic, nameRow, bio, prime);
   // A compact head for talks that are about numbers on the left (the film room).
   const small = T.compact ? `<div class="cv-minihead"><span class="cv-minipic">${head || face({ name: plainText(lead.link), id: lead.id }, 56)}</span><div><h2 class="cv-name sm">${cvT(lead.link)}</h2><p class="cv-bio">${esc(lead.pos || "")}${peek && peek.jersey != null ? ` · #${esc(peek.jersey)}` : ""}${peek && peek["class"] ? ` · ${esc(peek["class"].toLowerCase())}` : ""}</p></div></div>` : "";
-  const tabsHtml = pp ? `<div class="cv-seg" role="tablist">${tabs.map((x) => `<button type="button" role="tab" data-act="cvside" data-v="${x}" aria-pressed="${t.t === x}">${x}</button>`).join("")}</div>` : "";
+  const tabsHtml = pp ? stTabs('aria-label="About him"', tabs, t.t, { act: "cvside" }) : "";
   let body = "";
   if (pp) body = t.t === "Now" ? cvNow(pp, T) : cvSideTab(t.t, pp, lead);
   else if (cast) body = `<div class="cv-sec"><div class="cv-h">Where you stand</div><p>${cast.trust ? esc(cast.trust.words) : "New to you"}</p></div>${(cast.reputation || []).length ? `<div class="cv-sec"><div class="cv-h">What people say</div>${cast.reputation.map((r) => `<p class="cv-small">${esc(r)}</p>`).join("")}</div>` : ""}`;
@@ -131,6 +131,14 @@ function cvLeft(s, lead, pp, cast, peek, head, T) {
   return `${tabsHtml}${pic}${nameRow}${bio}${body}${t.t === "Now" || !pp ? more : ""}${room}`;
 }
 
+// Where your word to him stands (sanity check J5): kept, broken or closed,
+// or an open one's state (behind and owed marked) with its day.
+function cvWord(p) {
+  if (p.kept != null) return p.quiet ? "<i>Closed</i>" : p.kept ? '<i class="ok">Kept</i>' : '<i class="bad">Broken</i>';
+  const slip = p.state === "behind" || p.state === "owed";
+  return `<i${slip ? ' class="bad"' : ""}>${esc(p.stateName || "Open")}, due ${esc(p.due)}</i>`;
+}
+
 // "Now": his read, in dated lines, from what your people have seen.
 function cvNow(pp, T) {
   const mood = `<div class="cv-sec"><div class="cv-h">Your read<span>${pp.mine ? "your own" : "from outside"}</span></div>
@@ -139,7 +147,7 @@ function cvNow(pp, T) {
     ${(pp.reasons || []).slice(0, 4).map((r) => `<p class="cv-entry"><b>${esc(r.date)}</b> ${esc(ppCap(r.why))}</p>`).join("")}
     ${pp.out ? `<p class="cv-entry"><b>Sitting</b> ${esc(pp.out)}</p>` : ""}${pp.life ? `<p class="cv-entry"><b>At home</b> ${esc(ppCap(pp.life))}</p>` : ""}</div>`;
   const word = (pp.promises || []).length
-    ? `<div class="cv-word"><b>Your word to him</b>${pp.promises.map((p) => `<span>${esc(ppCap(p.what))} ${p.quiet ? "<i>Closed</i>" : p.kept === true ? "<i class=\"ok\">Kept</i>" : p.kept === false ? "<i class=\"bad\">Broken</i>" : `<i>Due ${esc(p.due)}</i>`}</span>`).join("")}</div>`
+    ? `<div class="cv-word"><b>Your word to him</b>${pp.promises.map((p) => `<span>${esc(ppCap(p.what))} ${cvWord(p)}</span>`).join("")}</div>`
     : "";
   return mood + word;
 }
@@ -148,7 +156,7 @@ function cvSideTab(tab, pp, lead) {
     return `<div class="cv-sec">${pp.trust ? `<p class="cv-kv"><span>Trust</span><b>${esc(ppCap(pp.trust.words))}</b></p>` : ""}${pp.mentor ? `<p class="cv-kv"><span>Mentor</span><b>${cvT(pp.mentor)}</b></p>` : ""}${pp.case ? `<p class="cv-kv"><span>A case</span><b>${esc(pp.case)}</b></p>` : ""}${pp.line ? `<p class="cv-kv"><span>Your line</span><b>${esc(ppCap(pp.line))}</b></p>` : ""}<p><a class="link" data-go="player" data-id="${lead.id}">His full page</a></p></div>`;
   }
   if (tab === "With you") {
-    return `<div class="cv-sec">${(pp.promises || []).length ? pp.promises.map((p) => `<p class="cv-entry"><b>${esc(p.due)}</b> ${esc(ppCap(p.what))} ${p.quiet ? "<i>Closed</i>" : p.kept === true ? "<i class=\"ok\">Kept</i>" : p.kept === false ? "<i class=\"bad\">Broken</i>" : ""}</p>`).join("") : '<p class="cv-small">No promises between you.</p>'}</div>`;
+    return `<div class="cv-sec">${(pp.promises || []).length ? pp.promises.map((p) => `<p class="cv-entry"><b>${esc(p.due)}</b> ${esc(ppCap(p.what))} ${cvWord(p)}${p.why ? `<br><span class="cv-small">${esc(p.why)}</span>` : ""}</p>`).join("") : '<p class="cv-small">No promises between you.</p>'}</div>`;
   }
   return `<div class="cv-sec">${(pp.ear || []).length ? pp.ear.map((e) => `<p class="cv-entry"><b>${esc(e.sure)}</b> ${cvT(e.who)}<br><span class="cv-small">${esc(e.what)}</span></p>`).join("") : '<p class="cv-small">Nobody your staff knows of.</p>'}</div>`;
 }
@@ -404,7 +412,7 @@ async function cvMoves(s, st, T) {
   };
   const chips = offered.map((p) => `<button type="button" class="cv-opt ${chosen && chosen.code === p.code ? "on" : ""}" data-act="pppick" data-id="${s.id}" data-code="${p.code}" data-tone="${esc(p.tone)}" title="${esc(plainText(p.label))}"><span>${esc(chipText(p))}</span></button>`).join("");
   const tone = st.tone || (chosen && chosen.tone);
-  const tones = talk ? `<div class="cv-pick"><span>Tone</span><div class="cv-segw">${PP_TONES.map(([k, t]) => `<button type="button" data-act="pptone" data-id="${s.id}" data-v="${k}" aria-pressed="${tone === k}">${t}</button>`).join("")}</div></div>` : "";
+  const tones = talk ? `<div class="cv-pick"><span>Tone</span>${stSwitch('class="block" aria-label="Tone"', PP_TONES, tone, (v) => `data-act="pptone" data-id="${s.id}" data-v="${v}"`)}</div>` : "";
   const subjects = talk && s.subjects && s.subjects.length ? `<div class="cv-sec cv-about"><div class="cv-h">Ask about</div>${s.subjects.map((x) => `<button type="button" class="cv-opt ${x.key === (turn || s.subject) ? "on" : ""}" data-act="tksubject" data-id="${s.id}" data-s="${x.key}"><span>${esc(x.name)}</span></button>`).join("")}</div>` : "";
   let say = "";
   if (chosen) {
@@ -432,7 +440,7 @@ function cvMoveTabs(s, T) {
   const st = keep("cvm:" + s.id, {});
   const k = m.tabs.some((x) => x.k === st.k) ? st.k : m.tabs[0].k;
   const tab = m.tabs.find((x) => x.k === k);
-  const bar = `<div class="cv-seg" role="tablist">${m.tabs.map((x) => `<button type="button" role="tab" data-act="cvtab" data-id="${s.id}" data-v="${esc(x.k)}" aria-pressed="${x.k === k}">${esc(x.name)}</button>`).join("")}</div>`;
+  const bar = stTabs('aria-label="Your moves"', m.tabs.map((x) => [x.k, esc(x.name)]), k, (v) => `data-act="cvtab" data-id="${s.id}" data-v="${esc(v)}"`);
   const rows = (tab.rows || []).map((r) => `<button type="button" class="cv-opt cv-row" data-act="cvdo" data-cmd="${esc(r.cmd)}" data-args='${esc(JSON.stringify(r.args || {}))}'><span>${esc(r.text)}</span>${r.tag ? `<em class="cv-tag">${esc(r.tag)}</em>` : ""}</button>`).join("");
   return `${bar}${tab.builder ? cvBuilder(s, { builder: tab.builder }) : ""}${rows ? `<div class="cv-sec"><div class="cv-h"><em>${esc(tab.label || "Ask about")}</em></div>${rows}</div>` : ""}`;
 }

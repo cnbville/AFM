@@ -28,7 +28,6 @@
   --dp-hover: rgba(255, 255, 255, .04);
   --dp-sel: rgba(255, 255, 255, .05);
   --dp-chip: rgba(255, 255, 255, .06);
-  --dp-seg: rgba(255, 255, 255, .04);
   --dp-seg-on: rgba(255, 255, 255, .1);
   --dp-track: rgba(255, 255, 255, .08);
   --dp-bar: rgba(255, 255, 255, .32);
@@ -61,7 +60,6 @@
   --dp-hover: rgba(0, 0, 0, .035);
   --dp-sel: rgba(0, 0, 0, .045);
   --dp-chip: rgba(0, 0, 0, .05);
-  --dp-seg: rgba(0, 0, 0, .04);
   --dp-seg-on: rgba(0, 0, 0, .09);
   --dp-track: rgba(0, 0, 0, .08);
   --dp-bar: rgba(0, 0, 0, .28);
@@ -86,8 +84,7 @@
 .dp-crest { flex: none; display: inline-flex; }
 .dp-head-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .dp-h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; font-stretch: 125%; }
-.dp-head .tabsline { border-bottom: 0; align-self: flex-end; margin-left: 14px; }
-.dp .tabsline button[aria-selected="true"] { border-bottom-color: var(--dp-gold); }
+.dp-head > .st-tabs { align-self: flex-end; margin-left: 14px; }
 .dp-head-act { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .dp-head + .goto { margin: -2px 0 14px; }
 
@@ -101,14 +98,11 @@
 .dp-sec > small { font-size: 11.5px; color: var(--dp-dim); text-align: right; }
 .dp-lbl { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--dp-faint); }
 
-.dp-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 11px; background: var(--dp-seg); flex-wrap: wrap; }
-.dp-seg button { height: 28px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--dp-dim); font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; position: relative; }
-.dp-seg button:hover { color: var(--dp-text); }
-.dp-seg button[aria-pressed="true"] { background: var(--dp-seg-on); color: var(--dp-text); }
-.dp-seg.gold button[aria-pressed="true"] { background: var(--dp-gold-bg); color: var(--dp-gold); }
-.dp-seg.small button { height: 24px; padding: 0 8px; font-size: 11px; }
-.dp-seg button:disabled { opacity: .45; cursor: default; }
-.dp-seg button i.own { position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--dp-ring); }
+/* Showtime's tabs and switches (stTabs, stSwitch) in the Press Box gold: the
+   picked tab's line, and a switch's pick that is your own call (.mine). The
+   dot marks the staff's own lean on an identity switch. */
+.dp { --st-tab-mark: var(--dp-gold); --st-mine: var(--dp-gold); }
+.dp .dp-own { position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; background: var(--dp-ring); }
 
 .dp-cols { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
 .dp-cols.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -351,10 +345,6 @@
 .dp-opt small { color: var(--dp-dim); white-space: nowrap; }
 
 /* ---------- Packages (24) ---------- */
-/* The depth chart's tabs (every board, Jumbo and Packages) go onto a
-   second row in a narrow window instead of pushing the page wide. */
-.tr-pad > .tabsline { flex-wrap: wrap; gap: 0 20px; }
-.tr-pad > .tabsline button { white-space: nowrap; }
 .dp-pkw { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; }
 .dp-pk { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--dp-text); text-align: left; cursor: pointer; }
 .dp-pk:hover { background: var(--dp-hover); }
@@ -518,7 +508,6 @@ st-menu.dp-wsel { height: 24px; padding: 0 6px 0 8px; border-radius: 7px; backgr
 
 /* Game day's matchups inside the week's plan: label over control. */
 .dp .gd-form { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.dp .gd-form > .seg { display: flex; flex-wrap: wrap; justify-self: stretch; margin-bottom: 8px; }
-.dp .gd-form > .seg button { flex: 1 1 auto; white-space: nowrap; }
+.dp .gd-form > .st-switch { justify-self: stretch; margin-bottom: 8px; }
 .dp .gd-form > st-menu { justify-self: start; margin-bottom: 8px; }
 .dp-rulesnote .dp-chipbtn { font-size: 11.5px; }
