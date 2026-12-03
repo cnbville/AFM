@@ -92,7 +92,7 @@ async function verOpen() {
     const note = (typeof CHANGELOG !== "undefined" ? CHANGELOG : []).find((e) => e.v === b.version);
     const what = note
       ? `<details><summary>${esc(note.title)}</summary><ul>${(note.notes || []).map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>`
-      : '<span class="ver-none">Nothing a player could see changed.</span>';
+      : stEmpty("", "Nothing a player could see changed.");
     const tag = b.build === here ? '<span class="pg-tag">INSTALLED</span>' : b.build > here ? '<span class="pg-tag">NEWER</span>' : "";
     const btn = b.build === here ? "" : `<button type="button" class="st-btn small glass" data-ver-pick="${b.build}">Install</button>`;
     return `<div class="ver-row"><div><span class="ver-head"><b>${esc(b.version)}</b><span class="ver-date">${esc(builtText(b.date))}</span>${tag}</span>${what}</div>${btn}</div>`;

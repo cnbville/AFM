@@ -34,7 +34,7 @@ GOTO.evaluate = () => (scSeat() === "other"
 
 const evLk = (act, data, html, cls = "") => `<button class="ev-btn ${cls}" data-act="${act}" ${Object.entries(data).map(([k, v]) => `data-${k}="${esc(String(v))}"`).join(" ")}>${html}</button>`;
 const evCard = (label, body, cls = "") => `<section class="ev-card ${cls}"><div class="st-label">${esc(label)}</div>${body}</section>`;
-const evEmpty = (t) => `<p class="ev-empty">${esc(t)}</p>`;
+const evEmpty = (t) => stEmpty("", esc(t));
 const evFileLink = (p) => (p ? `<a class="link name" data-go="scout" data-id="${p.id}">${esc(p.name)}</a>` : "");
 // A staffer's track record: the players he graded, checked three years on
 // against how they turned out (the look-back).

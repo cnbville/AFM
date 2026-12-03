@@ -52,7 +52,7 @@ function scMed(word) {
   return `<span class="dot ${k}"></span>${esc(word)}`;
 }
 function scEmpty(text) {
-  return `<div class="empty">${esc(text)}</div>`;
+  return stEmpty("", esc(text));
 }
 // Days as squares (scouting topic 3): solid used, hollow open.
 function scSquares(used, limit, label) {

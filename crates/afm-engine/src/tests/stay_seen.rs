@@ -161,6 +161,39 @@ fn a_man_who_has_not_asked_reads_in_the_desks_words() {
 }
 
 #[test]
+fn the_reads_bookkeeping_is_never_what_your_staff_hears() {
+    // The day's read writes its levelling across divisions and its limit as
+    // lean events of their own. They are arithmetic, not reasons: the desk
+    // once printed the loudest event as "what your staff hears" and showed
+    // the level's own words ("Against every player's read at his level").
+    let mut w = seat("college");
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    w.add_class_aged(19);
+    let year = w.year;
+    let today = w.today;
+    let i = (0..w.people.len()).find(|&i| w.people[i].stage == Stage::HighSchool).unwrap();
+    let q = &mut w.people[i];
+    q.stage = Stage::College;
+    q.college = Some(p);
+    q.class_of = year - 1;
+    q.college_seasons = 1;
+    q.last_role = Some(PlayingTime::Backup);
+    q.cal.lean = 0.4;
+    q.cal.lean_events = vec![
+        (today, "a backup at fall camp", 0.2),
+        (today, "his head coach broke a promise", 1.3),
+        (today, stay_read::LEVEL, 1.6),
+        (today, stay_read::LIMIT, 0.8),
+    ];
+    w.programs[p].roster.push(i);
+    let st = Seer::new(&w).read(&w, i).unwrap();
+    let words: Vec<&str> = st.pushes.iter().chain(&st.holds).copied().chain(st.base).collect();
+    assert!(!words.is_empty(), "he has reasons your staff hears");
+    assert!(words.iter().all(|x| *x != stay_read::LEVEL && *x != stay_read::LIMIT), "{words:?}");
+    assert_eq!(st.pushes.first().copied(), Some("his head coach broke a promise"), "the loudest real reason leads");
+}
+
+#[test]
 fn the_projection_is_the_lean_his_own_day_would_write() {
     // The read stands on his lean as his day's read would leave it today:
     // one division's context reads him as the whole world's does.

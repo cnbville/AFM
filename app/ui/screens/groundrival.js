@@ -71,7 +71,7 @@ screens.groundrival = async (args) => {
         <div class="rv-signs">${r.signs.map((s) => `<div class="rv-sg"><span class="k">${s.n}</span><span class="d">${esc(s.date)}</span><div><b>${esc(s.text)}</b></div><span class="src">${esc(s.source)}</span></div>`).join("")}</div>
         ${r.told.length ? `<div class="rv-told">${r.told.map((l) => `<p>${esc(l)}</p>`).join("")}</div>` : ""}
         <small class="dim">${esc(r.position)} at <a data-go="groundschool" data-id="${r.school_id}">${esc(r.school)}</a>${r.said ? ` · you called the family: ${esc(r.said)}` : ""}</small></section>`).join("")
-    : `<section class="gd-glass"><div class="gd-lab2">The race, in signs</div><div class="gd-empty">${esc(x.name)} isn't working any commit of yours right now. ${x.seen.length ? `Your people have seen him at ${esc(x.seen.slice(0, 3).join(", "))}.` : "Your people haven't seen him at a school lately."}</div></section>`;
+    : `<section class="gd-glass"><div class="gd-lab2">The race, in signs</div>${stEmpty("", `${esc(x.name)} isn't working any commit of yours right now. ${x.seen.length ? `Your people have seen him at ${esc(x.seen.slice(0, 3).join(", "))}.` : "Your people haven't seen him at a school lately."}`)}</section>`;
 
   const open = x.claims_his.filter((c) => c.held == null);
   const settled = [...x.claims_his, ...x.claims_yours].filter((c) => c.held != null);
@@ -91,17 +91,17 @@ screens.groundrival = async (args) => {
     }
   }
   if (open.length) answers.unshift(`<div class="rv-ans calm"><div><b>Let ${esc(open[0].settles)} answer it</b><small>Costs nothing now. If it isn't true, the family remembers who said it, and so does his coach.</small></div><span class="gd-chip gold">free</span></div>`);
-  const answer = `<section class="gd-glass rv-answer">${claims}<div class="gd-lab2">Your answer</div>${answers.length ? answers.join("") : '<div class="gd-empty">Nothing to answer. He has no claim out and none of your commits is in his race.</div>'}${settledRows}</section>`;
+  const answer = `<section class="gd-glass rv-answer">${claims}<div class="gd-lab2">Your answer</div>${answers.length ? answers.join("") : stEmpty("", "Nothing to answer.", "He has no claim out and none of your commits is in his race.")}${settledRows}</section>`;
   const mid = `<div class="rv-col m">${races}${answer}</div>`;
 
   // ---- the right column: where he works, history, your men against him ----
   const hist = x.history.length
     ? x.history.map((h) => `<div class="rv-hist"><span class="rv-dot"></span><div>${esc(h)}</div></div>`).join("")
-    : '<div class="gd-empty">Nothing between you yet. You haven\'t coached together or raced for a kid.</div>';
+    : stEmpty("", "Nothing between you yet.", "You haven't coached together or raced for a kid.");
   const against = x.against.length
     ? x.against.map((a) => `<div class="rv-vs"><div><b>${esc(a.man || "Nobody")}</b><small>${esc(a.nickname)}${a.man ? "" : " · no man of yours is on it"}</small></div><div class="rv-lvs"><span>You</span>${gdLv(a.you, a.you.n ? "you" : "")}<span>Him</span>${rvLv(a.his)}</div></div>`).join("")
-    : '<div class="gd-empty">He isn\'t working an area you cover.</div>';
-  const right = `<div class="rv-col r"><section class="gd-glass"><div class="gd-lab2">Where he works</div><div id="rv-map" class="rv-map" data-map='${esc(JSON.stringify({ map: x.map, colors: [hue, hue], races: x.races.map((r, n) => ({ n: n + 1, name: r.name, school: r.school, state: r.state, at: r.at })) }))}'><div class="gd-empty">Drawing the map.</div></div><small class="dim">His program's color is his ground. The dashed lines are its pipelines to campus.</small></section>
+    : stEmpty("", "He isn't working an area you cover.");
+  const right = `<div class="rv-col r"><section class="gd-glass"><div class="gd-lab2">Where he works</div><div id="rv-map" class="rv-map" data-map='${esc(JSON.stringify({ map: x.map, colors: [hue, hue], races: x.races.map((r, n) => ({ n: n + 1, name: r.name, school: r.school, state: r.state, at: r.at })) }))}'>${stEmpty("", "Drawing the map.")}</div><small class="dim">His program's color is his ground. The dashed lines are its pipelines to campus.</small></section>
     <section class="gd-glass"><div class="gd-lab2">His history with you</div>${hist}</section>
     <section class="gd-glass"><div class="gd-lab2">Your men against him</div>${against}</section></div>`;
 
@@ -116,13 +116,13 @@ async function rvList() {
   const rows = a.rivals.map((r) => rvLink(r.man, `<span class="rv-row"><span class="rv-sw" style="background:${gdTone(r.colors[0], 0.95)}"></span><div><b>${esc(r.name)}</b><small>${esc(r.school)} · ${esc(r.role)} · ${esc(r.style)}</small></div><span class="rv-areas">${r.areas.slice(0, 2).map((z) => `<span>${esc(z[1])} ${rvLv(z[2])}</span>`).join("")}</span></span>`, "rv-rowlink")).join("");
   const wavers = b.wavers.length
     ? b.wavers.slice(0, 8).map((x) => `<div class="rv-wv"><div><b>${esc(x.name)}</b><small>${esc(x.rival_school || "A rival")} is working him · ${esc(x.date_words)} · ${rvPlural(x.signs.length, "sign")}</small>${x.line ? `<small class="said">${esc(x.line)}</small>` : ""}</div>${x.fought ? '<span class="gd-chip">You called</span>' : `<button class="st-btn small" data-act="rvfight" data-id="${x.id}">Call the family</button>`}</div>`).join("")
-    : '<div class="gd-empty">None of your commits is wavering.</div>';
+    : stEmpty("", "None of your commits is wavering.");
   const claims = b.claims.length
     ? b.claims.slice(0, 8).map((c) => `<div class="rv-wv"><div><b>${esc(c.yours ? "You" : c.by || "A rival")}: “${esc(c.words)}”</b><small>${esc(c.name)}'s family · settles ${esc(c.settles_words)}</small></div><span class="gd-chip${c.held === false ? " gold" : ""}">${c.held == null ? "Open" : c.held ? "It held up" : "It wasn't true"}</span></div>`).join("")
-    : '<div class="gd-empty">No claims either way.</div>';
+    : stEmpty("", "No claims either way.");
   return `<div class="sl gd"><div class="gd-room rv-room" style="--c1:#c25b0c;--c2:#2a1204"><div class="gd-top"><div><h1>Rivals</h1><small>${esc(a.today)} · The other staffs' men on your ground</small></div><div class="gd-sp"></div>
     <div class="gp-stat"><span>On your ground</span><b>${rvPlural(a.rivals.length, "rival man", "rival men")}, ${rvPlural(staffs, "staff")}</b></div></div>
-    <div class="rv-listbody"><section class="gd-glass rv-list"><div class="gd-lab2">The men working your areas, the most ground first</div>${rows || '<div class="gd-empty">No rival has been seen on your ground yet. Visit a school and read the sign-in sheet.</div>'}</section>
+    <div class="rv-listbody"><section class="gd-glass rv-list"><div class="gd-lab2">The men working your areas, the most ground first</div>${rows || stEmpty("", "No rival has been seen on your ground yet.", "Visit a school and read the sign-in sheet.")}</section>
     <div class="rv-col"><section class="gd-glass"><div class="gd-lab2">Your commits in play</div>${wavers}</section><section class="gd-glass"><div class="gd-lab2">Claims out there</div>${claims}</section></div></div></div></div>`;
 }
 
@@ -154,9 +154,9 @@ async function rvDrawMap(box) {
   const d = JSON.parse(box.dataset.map);
   const states = d.map.states;
   const picked = states.includes(S.route.args && S.route.args.state) ? S.route.args.state : (d.races.find((r) => states.includes(r.state)) || {}).state || states[0];
-  if (!picked) { box.innerHTML = '<div class="gd-empty">No map for him yet.</div>'; return; }
+  if (!picked) { box.innerHTML = stEmpty("", "No map for him yet."); return; }
   const [m, art] = await Promise.all([api("ground_map", { state: picked }), gdArt(picked)]);
-  if (!art) { box.innerHTML = `<div class="gd-empty">No map is drawn for ${esc(m.state.name)} yet.</div>`; return; }
+  if (!art) { box.innerHTML = stEmpty("", `No map is drawn for ${esc(m.state.name)} yet.`); return; }
   if (!box.isConnected) return;
   const W = art.projection.w, H = art.projection.h;
   const mine = new Set(d.map.areas);

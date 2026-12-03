@@ -36,13 +36,13 @@ screens.situations = async (a) => {
   let x, body;
   if (tab === "4th downs and 2-point") {
     x = await api("decisions", args);
-    body = x.blocked ? `<div class="empty">${esc(x.blocked)}</div>` : sxDecisions(x);
+    body = x.blocked ? stEmpty("", esc(x.blocked)) : sxDecisions(x);
   } else if (tab === "Concepts against coverages") {
     x = await api("concepts", { ...args, view: K.view || undefined, measure: K.measure || undefined });
-    body = x.blocked ? `<div class="empty">${esc(x.blocked)}</div>` : sxConcepts(x);
+    body = x.blocked ? stEmpty("", esc(x.blocked)) : sxConcepts(x);
   } else {
     x = await api("situations", { ...args, side: K.side || "o" });
-    body = x.blocked ? `<div class="empty">${esc(x.blocked)}</div>` : sxSituations(x, tab);
+    body = x.blocked ? stEmpty("", esc(x.blocked)) : sxSituations(x, tab);
   }
   const who = x.team ? `${x.team.name}` : "the league";
   title("Situations", `${who} · ${x.year}`);
@@ -116,7 +116,7 @@ function sxDecisions(x) {
       <td class="l"><b>${esc(f.did)}</b></td><td class="l">${f.best ? `<span class="sx-call ${f.best}">${word[f.best]}</span>` : "–"}</td>
       <td class="sx-wp">${wpc(f.wp[0])} · ${wpc(f.wp[1])} · ${wpc(f.wp[2])}</td><td class="${f.lost > 1 ? "down" : ""}">${f.lost == null ? "–" : f.lost < 0.05 ? "0" : "−" + sxNum(f.lost, 1)}</td>
       <td class="l">${esc(f.result)}${f.who ? ` · ${playerLink(f.who.id, f.who.name)}` : ""}</td></tr>`).join("");
-  const list = x.team ? `<section class="panel dt-panel"><h2>${x.mine ? "Your" : esc(x.team.name) + "'s"} 4th downs <small>every one this season, newest first, against the model</small></h2>${fourths ? `${stTable("", `<tr><th class="l">Game</th><th class="l">Clock</th><th>Score</th><th class="l">Down and spot</th><th class="l">${x.mine ? "You" : "They"}</th><th class="l">Model</th><th data-h8="WinChanceLive">Win chance go · punt · kick</th><th data-h8="WpLost">Cost</th><th class="l">What happened</th></tr>`, fourths)}` : '<div class="empty">No 4th downs charted yet.</div>'}</section>` : "";
+  const list = x.team ? `<section class="panel dt-panel"><h2>${x.mine ? "Your" : esc(x.team.name) + "'s"} 4th downs <small>every one this season, newest first, against the model</small></h2>${fourths ? `${stTable("", `<tr><th class="l">Game</th><th class="l">Clock</th><th>Score</th><th class="l">Down and spot</th><th class="l">${x.mine ? "You" : "They"}</th><th class="l">Model</th><th data-h8="WinChanceLive">Win chance go · punt · kick</th><th data-h8="WpLost">Cost</th><th class="l">What happened</th></tr>`, fourths)}` : stEmpty("", "No 4th downs charted yet.")}</section>` : "";
   // The model's grid, with the level's (and the team's) go rate in each cell.
   const grid = `<section class="panel dt-panel"><h2>The model's call on 4th down <small>${esc(lvName)}, a tied game, 10:00 in the 2nd quarter · the small number is how often the ${esc(lvName)} went for it there${x.team ? `, then ${x.mine ? "you" : "this team"}` : ""}</small></h2>
     <div class="sx-grid" style="--cols:${x.zones.length}"><span></span>${x.zones.map((z) => `<span class="sx-gz">${esc(z)}</span>`).join("")}
@@ -220,7 +220,7 @@ function sxWpChart(wp, mineHome = true) {
 
 screens.tgame = async (a) => {
   const g = await api("tally_game", { year: a.year, key: a.key });
-  if (g.error) return `<div class="pad"><div class="empty">${esc(g.error)}</div></div>`;
+  if (g.error) return `<div class="pad">${stEmpty("", esc(g.error))}</div>`;
   const [h, w] = [g.box[0], g.box[1]];
   const won = (k) => g.score[k] > g.score[1 - k];
   title("Game", `${g.away ? g.away.name : "?"} at ${g.home ? g.home.name : "?"}`);
@@ -239,7 +239,7 @@ screens.tgame = async (a) => {
     const P = g.players[k];
     const t = (head, cols, list) => (list && list.length ? tbl([head, ...cols], list.map((r) => [r.who.id != null ? playerLink(r.who.id, r.who.name) : esc(r.who.name), ...r.cells])) : "");
     const body = t("Passing", ["Cmp", "Att", "Yds", "TD", "Int", "Sk"], P.passing) + t("Rushing", ["Car", "Yds", "TD"], P.rushing) + t("Receiving", ["Tgt", "Rec", "Yds", "TD"], P.receiving) + t("Defense", ["Tkl", "TFL", "Sk", "Int", "PBU"], P.defense) + t("Kicking", ["FG", "FGA", "XP", "Long"], P.kicking);
-    return `<section class="panel dt-panel"><h2>${esc(name)}</h2>${body || '<div class="empty">No player lines kept at this level.</div>'}</section>`;
+    return `<section class="panel dt-panel"><h2>${esc(name)}</h2>${body || stEmpty("", "No player lines kept at this level.")}</section>`;
   };
   let five = "", chart = "", adv = "";
   if (g.charted) {
@@ -259,7 +259,7 @@ screens.tgame = async (a) => {
       return `<tr><td class="l">${esc(t.clock)}</td><td class="l">${side ? esc(side.name) : ""}</td><td class="l"><b>${t.two ? "Went for two" : "Kicked"}</b> ${t.good ? "good" : "no good"}</td><td>${t.wp[0] < 0 ? "–" : sxNum(t.wp[0], 0)} · ${t.wp[1] < 0 ? "–" : sxNum(t.wp[1], 0)}</td><td class="l">${t.best_two == null ? "–" : t.even ? '<span class="sx-call even">Even</span>' : t.best_two ? "Go for two" : "Kick"}</td><td>${t.lost == null ? "–" : t.lost < 0.05 ? "0" : "−" + sxNum(t.lost, 1)}</td></tr>`;
     }).join("");
     five = nb8Five(g.advanced, g.pgwe, g.away ? g.away.name : "Away", g.home ? g.home.name : "Home");
-    adv = `<section class="panel dt-panel"><h2>Every 4th down against the model <small>win chance going, punting and kicking at the snap</small></h2>${fr ? `${stTable("", `<tr><th class="l">When</th><th class="l">Team</th><th class="l">Down and spot</th><th class="l">Did</th><th class="l">Model</th><th data-h8="WinChanceLive">Go · punt · kick</th><th data-h8="WpLost">Cost</th></tr>`, fr)}` : '<div class="empty">No 4th-down decisions in this game.</div>'}</section>
+    adv = `<section class="panel dt-panel"><h2>Every 4th down against the model <small>win chance going, punting and kicking at the snap</small></h2>${fr ? `${stTable("", `<tr><th class="l">When</th><th class="l">Team</th><th class="l">Down and spot</th><th class="l">Did</th><th class="l">Model</th><th data-h8="WinChanceLive">Go · punt · kick</th><th data-h8="WpLost">Cost</th></tr>`, fr)}` : stEmpty("", "No 4th-down decisions in this game.")}</section>
       ${tr ? `<section class="panel dt-panel"><h2>Tries after touchdowns</h2>${stTable("", `<tr><th class="l">When</th><th class="l">Team</th><th class="l">Did</th><th data-h8="WinChanceLive">Kick · two</th><th class="l">Model</th><th data-h8="WpLost">Cost</th></tr>`, tr)}</section>` : ""}`;
   }
   const goto = gotoLine([["Situations", "situations"], ["Leaderboards", "leaders"], ["Stat history", "stathist"]]);

@@ -161,7 +161,6 @@ a { color: inherit; }
 .warm:not(st-table) { background: var(--warm-glass); box-shadow: inset 0 0 0 1px var(--warm-hair), var(--shadow-card); }
 /* A table on the warm glass: the box under its rows, not its bar. */
 st-table.warm { --st-table-fill: var(--warm-glass); --st-table-ring: inset 0 0 0 1px var(--warm-hair), var(--shadow-card); }
-.empty { color: var(--fg3); padding: 18px 4px; }
 
 /* ---------- the warm film room behind data screens ---------- */
 .film { position: relative; isolation: isolate; }

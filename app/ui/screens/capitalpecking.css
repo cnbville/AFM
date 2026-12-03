@@ -17,7 +17,6 @@
 
 .cpk-card { background: var(--cpk-panel); border-radius: 18px; box-shadow: inset 0 0 0 1px var(--hair); padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cpk-card p { margin: 0; font-size: 13.5px; line-height: 1.45; }
-.cpk-empty { color: var(--sl-dim); max-width: 640px; }
 
 .cpk-cols { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .cpk-table { flex: 999 1 640px; gap: 4px; }

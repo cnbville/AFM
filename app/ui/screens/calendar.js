@@ -78,7 +78,7 @@ function cbList(x) {
     const picked = C.day ? C.day === d.iso : x.day.iso === d.iso;
     return `<button class="cb-lrow ${d.past ? "past" : ""} ${picked ? "pick" : ""} ${d.today ? "today" : ""}" data-act="cbday" data-iso="${d.iso}"><span class="cb-ld"><b>${d.day}</b><small>${wd}</small></span><span class="cb-lls">${d.lines.map((l) => `<span class="cb-ln ${l.k}">${CB_GLYPH(l.k)}<span>${esc(l.t)}</span></span>`).join("")}</span>${d.res ? `<em class="cb-lres ${d.rk ? d.rk.toLowerCase() : "ha"}">${esc(d.res)}</em>` : "<span></span>"}</button>`;
   }).join("");
-  return `<section class="cb-panel cb-list"><div class="cb-ph2"><b>${esc(x.title)}</b><span>${days.length} days with something on them</span></div>${rows || '<div class="cb-empty">Nothing on the calendar this month.</div>'}</section>`;
+  return `<section class="cb-panel cb-list"><div class="cb-ph2"><b>${esc(x.title)}</b><span>${days.length} days with something on them</span></div>${rows || stEmpty("", "Nothing on the calendar this month.")}</section>`;
 }
 
 // CAL6: the picked day, hour by hour.
@@ -98,7 +98,7 @@ function cbDay(x, C) {
   };
   const rest = d.rows.filter((r) => r.k !== "n").slice(4);
   const more = !all && rest.length ? `<button class="cb-dmore" data-act="cball" data-iso="${d.iso}">+${rest.length} more on this day: ${esc(rest.map((r) => plainText(r.t)).join(" · "))}</button>` : "";
-  const empty = d.rows.length ? "" : `<div class="cb-empty">Nothing on the calendar. The week's plan runs as set.</div>`;
+  const empty = d.rows.length ? "" : stEmpty("", "Nothing on the calendar.", "The week's plan runs as set.");
   return `<section class="cb-panel cb-day"><div class="cb-dh"><h2>${esc(d.title)}</h2><span class="cb-rel ${d.today ? "now" : ""}">${esc(d.rel)}</span></div>${d.ctx ? `<div class="cb-ctx">${esc(d.ctx)}</div>` : ""}${shown.map(row).join("")}${more}${empty}</section>`;
 }
 

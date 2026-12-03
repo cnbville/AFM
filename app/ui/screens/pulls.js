@@ -39,7 +39,7 @@ function plPanel(x, o = {}) {
   const anyYours = x.groups.some((g) => g.yours);
   const intro = `<p class="pl-intro fr-mute">Nothing yet from him. What he brings up, how he takes each point and what he tells you when you ask all land here.</p>`;
   if (x.empty && !anyYours) {
-    body = `<div class="pl-none"><p class="fr-mute">Nothing yet. What he brings up, how he takes each point and what he tells you when you ask all land here.</p>
+    body = `<div class="pl-bare">${stEmpty("", "Nothing yet.", "What he brings up, how he takes each point and what he tells you when you ask all land here.")}
       <div class="pl-names">${x.groups.map((g) => `<span class="frr-tag">${esc(g.name)}</span>`).join("")}</div></div>`;
   } else {
     body = (x.empty ? intro : "") + x.groups.map((g) => {

@@ -37,7 +37,7 @@ screens.grounddesk = async () => {
   let x;
   try { x = await api("ground_desk", {}); } catch (e) {
     title("Your desk", "");
-    return `<div class="pad sl gk"><section class="gk-pb"><div class="gk-lab">Your desk</div><p class="gk-empty">${esc(e.message || String(e))}</p>${typeof foIsHead === "function" && foIsHead() ? '<button class="st-btn glass" data-go="groundstaff">Your men</button>' : ""}</section></div>`;
+    return `<div class="pad sl gk"><section class="gk-pb"><div class="gk-lab">Your desk</div>${stEmpty("", esc(e.message || String(e)))}${typeof foIsHead === "function" && foIsHead() ? '<button class="st-btn glass" data-go="groundstaff">Your men</button>' : ""}</section></div>`;
   }
   GK.faces = [];
   title("Your desk", `Under ${x.boss}`);
@@ -64,7 +64,7 @@ screens.grounddesk = async () => {
     const answer = `<div class="gk-ans ${vc}"><div class="gk-live">Coach ${esc(boss)} · ${esc(shortText(p.date))}</div><b>${esc(head)}</b>${p.verdict === "waiting" ? "<p>He decides when the film is in.</p>" : head !== vw || what ? `<p>${head !== vw ? esc(vw) : ""} ${esc(what)}</p>` : ""}${act}</div>`;
     return `<div class="gk-push"><div class="gk-kid"><div class="gk-kh">${gkIni(p.name, 52, "sq")}<div><b>${esc(p.name)}</b>${p.find ? ' <span class="gk-chip gold">Your find</span>' : ""}<small>${esc(p.pos)} · ${esc(p.school)} · ${p.stars ? `${p.stars}-star` : "Unrated"}</small></div></div>
       <p class="gk-case"><b>Your case:</b> “${esc(p.case)}”</p>${p.film_word ? `<p class="gk-case gk-film"><b>The film:</b> “${esc(p.film_word)}”${p.film ? ` <small class="gk-dim">${esc(p.film)}</small>` : ""}</p>` : p.film ? `<p class="gk-case gk-film gk-dim">${esc(p.film)} is watching the film.</p>` : ""}</div>${answer}</div>`;
-  }).join("") : '<p class="gk-empty">You haven\'t brought him a kid yet. Take one from your leads, in your area or your group, and say why he should be offered.</p>';
+  }).join("") : stEmpty("", "You haven't brought him a kid yet.", "Take one from your leads, in your area or your group, and say why he should be offered.");
   const list = `<section class="gk-pb gk-list"><div class="gk-row"><h2>Your list this week</h2><span class="gk-dim sm">you bring up to two, the film's word, ${esc(boss)} decides</span></div>${rows}
     <p class="gk-note">A kid ${esc(boss)} signs is your find, when the world still rates him low. One he says wait on isn't, since your program never offered. He and the people around him still remember who pushed.</p>
     <div class="gk-bring" id="gkbring"></div></section>`;
@@ -74,10 +74,10 @@ screens.grounddesk = async () => {
     ? `<section class="gk-pb"><div class="gk-row"><h2>His Monday plan for you</h2><span class="gk-dim sm">${esc(shortText(x.plan.date))}</span></div>
         <div class="gk-pl"><b>${x.plan.days ? `${x.plan.days} road day${x.plan.days === 1 ? "" : "s"}` : "No road days this week"}</b><span>${esc(x.plan.area ? `In ${x.plan.area}.` : "")} ${x.plan.days ? "You plan your own route inside his days." : "A quiet week: campus and the phone."}</span></div>
         <button class="st-btn glass" data-go="groundweek">Plan your route</button></section>`
-    : `<section class="gk-pb"><h2>His Monday plan for you</h2><p class="gk-empty">He hasn't given you a plan yet. It comes with his Monday meeting.</p></section>`;
+    : `<section class="gk-pb"><h2>His Monday plan for you</h2>${stEmpty("", "He hasn't given you a plan yet.", "It comes with his Monday meeting.")}</section>`;
 
   // ---- his memory of you ----
-  const mem = x.memory.length ? x.memory.slice(0, 5).map((m) => `<div class="gk-m${m.good ? "" : " bad"}"><span>${esc(shortText(m.date))}</span><p>“${esc(m.words)}”</p></div>`).join("") : '<p class="gk-empty">He has not formed a view of you yet. One call he judges and he will.</p>';
+  const mem = x.memory.length ? x.memory.slice(0, 5).map((m) => `<div class="gk-m${m.good ? "" : " bad"}"><span>${esc(shortText(m.date))}</span><p>“${esc(m.words)}”</p></div>`).join("") : stEmpty("", "He has not formed a view of you yet.", "One call he judges and he will.");
   const rec = x.pushes.filter((p) => p.verdict === "signed").length;
   const args = x.pushes.filter((p) => p.pushed_back != null).length;
   const you = `<section class="gk-pb gk-boss"><div class="gk-bh">${gkFace(x.face, x.boss, 52)}<div><span class="gk-lab">Your head coach</span><b>${esc(x.boss)}</b><small>${esc(gkCap(x.trust))}. He knows you: ${esc(x.memory_level)}.</small></div></div>
@@ -90,7 +90,7 @@ screens.grounddesk = async () => {
   const goals = x.goals.map((g) => {
     const share = g.target ? Math.min(100, Math.round((100 * g.got) / g.target)) : 0;
     return `<div class="gk-goal${g.met === true ? " met" : g.met === false ? " miss" : ""}"><span class="gk-lab">${goalLab[g.kind] || "Goal"}</span><b>${esc(g.text)}</b><small>${g.met === true ? "Met." : g.met === false ? "Short." : g.got ? `${g.got} of ${g.target} so far.` : "None yet."}</small><div class="gk-bar"><i style="width:${share}%"></i></div></div>`;
-  }).join("") || '<p class="gk-empty">Your goals come from the February meeting.</p>';
+  }).join("") || stEmpty("", "Your goals come from the February meeting.");
   const picks = x.choices.length
     ? `<div class="gk-lab gk-sub">Pick your own ground goal</div>${x.choices.map((c, k) => `<button class="gk-choice" data-act="gkgoal" data-k="${k}"><b>${esc(c.text)}</b><small>${esc(GK_OWN[c.own] || "")}</small></button>`).join("")}`
     : "";
@@ -116,7 +116,7 @@ async function gkFill() {
   box.dataset.done = "1";
   let leads = [];
   try { leads = (await api("ground_leads", {})).leads || []; } catch (e) { return; }
-  if (!leads.length) { box.innerHTML = '<p class="gk-empty">Nobody on your leads yet. Find a kid on your ground first.</p>'; return; }
+  if (!leads.length) { box.innerHTML = stEmpty("", "Nobody on your leads yet.", "Find a kid on your ground first."); return; }
   box.innerHTML = `<div class="gk-lab">Bring him a kid</div><div class="gk-form">${stMenu('id="gkkid" aria-label="Which kid"', leads.map((l) => [l.kid.id, `${l.kid.name} · ${l.kid.pos} · ${l.kid.school}`]))}
     <input id="gkcase" type="text" maxlength="160" placeholder="Your case, in a line (optional)"><button class="st-btn glass" data-act="gkpush">Bring him</button></div>`;
 }

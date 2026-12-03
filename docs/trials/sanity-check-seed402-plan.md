@@ -109,4 +109,4 @@ Running beside them: speed lanes SP1 to SP7 (`speed-8gb-plan.md`) and hands-on J
 | H1 | K3 merged |
 | H2 | SP2 (#727, Home linker) merged; and it runs before J14's build (both edit Home) |
 | O5 | Last: every Rust lane that writes text (SP3 to SP7, T2 to T6, J lanes) merged; it touches the 411 `to_lowercase()` calls across the engine |
-| Small-bug lane, last two | T4 (press conference mail); J1 and J11 (portal desk) |
+| Small-bug lane, last two | T4 (press conference mail); J1 and J11 (portal desk). **Built 2026-12-03:** the postgame memo is filed at the final whistle (`letters.rs`, `filed_at`); the portal desk's "Against every player's read at his level" went with J1's rewrite of the column on `stay_seen` (the read's levelling and limit are never heard), pinned by `tests::stay_seen` |

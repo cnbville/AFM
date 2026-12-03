@@ -613,7 +613,7 @@ function twBody(x) {
 function twNumbers(x) {
   const n = x.numbers;
   const coach = x.staff.str ? x.staff.str.name : "the strength staff";
-  if (!n.rows.length) return `<div class="panel tw-panel"><div class="empty">No testing yet this year.${n.next ? ` The next testing day is ${esc(n.next)}.` : ""}</div></div>`;
+  if (!n.rows.length) return `<div class="panel tw-panel">${stEmpty("", `No testing yet this year.${n.next ? ` The next testing day is ${esc(n.next)}.` : ""}`)}</div>`;
   const cols = [
     { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name, "Development") },
     { k: "pos", t: "Pos", l: true },
@@ -746,7 +746,7 @@ function trProjects(pj) {
 function templatesTab(x) {
   const k = keep("trtpl", { slot: x.slot });
   const t = x.templates.find((s) => s.slot === k.slot) || x.templates[0];
-  if (!t) return '<div class="empty">No templates at this level.</div>';
+  if (!t) return stEmpty("", "No templates at this level.");
   if (!TR.tpl[t.slot]) TR.tpl[t.slot] = { days: trClone(t.days), dirty: false };
   const draft = TR.tpl[t.slot];
   const edit = x.head;
@@ -763,13 +763,13 @@ function yearTab(x) {
 }
 function reportsTab(x) {
   const log = x.log.map((l) => `<div class="panel warm"><h2>Week of ${esc(l.monday)} <small>${esc(l.block || "")} · ${trPlural(l.practices, "practice")} · ${l.minutes} min on the field · ${l.snaps} team snaps${l.injuries ? ` · ${l.injuries} hurt` : ""}</small></h2>
-    <div class="grid2"><div><div class="st-label">Best practice grades</div><div class="items">${l.best.map((b) => `<div class="item"><span class="when">${b.grade}</span><span>${rich(b.link)}</span></div>`).join("") || '<div class="empty">No grades.</div>'}</div></div>
-    <div><div class="st-label">Battles</div><div class="items">${l.battles.map((b) => `<div class="item story"><span>${rich(b.a)} <b>${b.aw}-${b.bw}</b> ${rich(b.b)}</span></div>`).join("") || '<div class="empty">No battles this week.</div>'}</div></div></div></div>`).join("");
+    <div class="grid2"><div><div class="st-label">Best practice grades</div><div class="items">${l.best.map((b) => `<div class="item"><span class="when">${b.grade}</span><span>${rich(b.link)}</span></div>`).join("") || stEmpty("", "No grades.")}</div></div>
+    <div><div class="st-label">Battles</div><div class="items">${l.battles.map((b) => `<div class="item story"><span>${rich(b.a)} <b>${b.aw}-${b.bw}</b> ${rich(b.b)}</span></div>`).join("") || stEmpty("", "No battles this week.")}</div></div></div></div>`).join("");
   const reports = x.reports.map((r) => `<div class="panel warm"><h2>${esc(r.block)} report <small>${esc(r.date)}</small></h2><div class="items">${r.lines.map(([a, b]) => `<div class="item"><span class="when">${esc(a)}</span><span>${rich(b)}</span></div>`).join("")}</div></div>`).join("");
   const hurt = x.hurt.length ? `<div class="panel warm"><h2>Hurt in practice and off the field <small>${x.hurt.length}</small></h2><div class="items">${x.hurt.map((h) => `<div class="item"><span class="when">${esc(h.from)}</span><span>${rich(h.link)}: ${esc(h.what)}${h.how && h.how !== h.what ? ` <small class="muted">(${esc(h.how)})</small>` : ""} · back about ${esc(h.until)}</span></div>`).join("")}</div></div>` : "";
   const cases = x.cases.length ? `<div class="panel tr-breach"><h2>Rule cases <small>practice outside the rules that came out</small></h2><div class="items">${x.cases.map((c) => `<div class="item"><span class="when">${esc(c.date)}</span><span><b>${esc(c.what)}</b> ${esc(c.how)}. ${esc(c.penalty)}</span></div>`).join("")}</div></div>` : "";
-  const notes = `<div class="panel warm"><h2>Staff notes <small>the trainers, the strength staff and your position coaches</small></h2>${x.notes.length ? `<div class="items">${x.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span><b>${esc(n.dept)}</b> ${rich(n.text)}</span></div>`).join("")}</div>` : '<div class="empty">No notes yet. They come in after each week.</div>'}</div>`;
-  return `${cases}${hurt}${notes}${reports}${log || '<div class="empty">No practice weeks logged yet this year.</div>'}`;
+  const notes = `<div class="panel warm"><h2>Staff notes <small>the trainers, the strength staff and your position coaches</small></h2>${x.notes.length ? `<div class="items">${x.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span><b>${esc(n.dept)}</b> ${rich(n.text)}</span></div>`).join("")}</div>` : stEmpty("", "No notes yet.", "They come in after each week.")}</div>`;
+  return `${cases}${hurt}${notes}${reports}${log || stEmpty("", "No practice weeks logged yet this year.")}`;
 }
 screens.training = async (a) => {
   const x = TR.reuse && TR.x ? TR.x : await api("practice");
@@ -802,7 +802,7 @@ playerTab("Development", {
   show: (p) => !!p.mine,
   draw: async (p) => {
     const d = await api("player_dev", { id: p.id });
-    if (!d.mine) return '<div class="empty">Only your own players have a development plan.</div>';
+    if (!d.mine) return stEmpty("", "Only your own players have a development plan.");
     const cr = d.craft;
     const sub = keep("devsub", { t: "Progress" });
     if (!DEV_SUBS.includes(sub.t)) sub.t = "Progress";
@@ -827,7 +827,7 @@ function dvChart(pt, today) {
   // at a time (rows with too few reps left out).
   const ok = (r) => r.shows >= 3;
   const games = pt.games.filter(ok), practice = pt.practice.filter(ok), all = games.concat(practice);
-  if (all.length < 2) return '<div class="dv-chart empty">The chart starts once the tape has a few reps of it.</div>';
+  if (all.length < 2) return stEmpty('class="dv-chart"', "The chart starts once the tape has a few reps of it.");
   const W = 560, H = 150, x0 = Math.min(...all.map((r) => r.d)), x1 = Math.max(today, ...all.map((r) => r.d));
   const rate = (r) => r.lost / r.shows;
   const X = (d) => 10 + ((d - x0) / Math.max(1, x1 - x0)) * (W - 20), Y = (v) => 128 - v * 110;
@@ -841,7 +841,7 @@ function dvBar(label, lost, shows, now) {
 }
 function dvProgress(d) {
   const cr = d.craft;
-  if (!cr.points.length) return `<div class="panel warm"><div class="empty">No focus points yet. ${cr.seen.length ? "His coaches have seen something to work on." : "His coaches haven't named a flaw yet."} <a class="link" data-act="tr-dvsub" data-t="Focus">Pick his focus</a></div></div>`;
+  if (!cr.points.length) return `<div class="panel warm">${stEmpty("", `No focus points yet. ${cr.seen.length ? "His coaches have seen something to work on." : "His coaches haven't named a flaw yet."} <a class="link" data-act="tr-dvsub" data-t="Focus">Pick his focus</a>`)}</div>`;
   return cr.points.map((pt, k) => {
     const head = `<span class="st-label">Focus ${pt.n} · ${DV_KIND[pt.kind]}${pt.by === "staff" ? " · his coach's pick" : ""}</span>`;
     if (pt.kind === "rating") {
@@ -875,12 +875,12 @@ async function dvFocus(d) {
   const onOf = (code) => (cr.by === "you" ? codes.indexOf(code) + 1 : 0);
   const coach = cr.teacher.name ? trLast(cr.teacher.name) : "His coach";
   const flaws = cr.seen.filter((x) => x.kind === "flaw");
-  const list = `<div class="panel dv-list"><span class="st-label">Flaws his coaches have seen</span>${flaws.length ? flaws.map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") : '<div class="empty">Nothing named yet. His coaches name a flaw once the tape or practice shows it.</div>'}
+  const list = `<div class="panel dv-list"><span class="st-label">Flaws his coaches have seen</span>${flaws.length ? flaws.map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") : stEmpty("", "Nothing named yet.", "His coaches name a flaw once the tape or practice shows it.")}
     ${cr.unexplained ? `<div class="dv-unx"><span class="muted">${trPlural(cr.unexplained, "loss", "losses")} on tape lately the staff can't explain yet.</span></div>` : ""}
-    <span class="st-label">New skills he could learn</span>${cr.seen.filter((x) => x.kind === "tool").concat(cr.tools).map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") || '<div class="empty">He already uses every new skill his position has.</div>'}
+    <span class="st-label">New skills he could learn</span>${cr.seen.filter((x) => x.kind === "tool").concat(cr.tools).map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") || stEmpty("", "He already uses every new skill his position has.")}
     <span class="st-label">Or a rating, all round</span>${stMenu('data-act="tr-dvrating"', [["", "Pick a rating"], ...cr.ratings.map((o) => [o.code, o.label])], (v) => v === pk.code)}
     <div class="dv-foot"><span class="st-label">Gains are ${esc(coach)}'s guesses</span><span class="muted">Rating points in that situation, the middle of his range. How well he spots flaws: ${esc(cr.eye)}.</span></div></div>`;
-  let proj = '<div class="panel warm"><div class="empty">Pick a flaw, a skill or a rating to see what working on it gets him.</div></div>';
+  let proj = ('<div class="panel warm">' + stEmpty("", "Pick a flaw, a skill or a rating to see what working on it gets him.") + '</div>');
   if (pk.code != null) {
     let x = null;
     try { x = await api("player_dev_project", { id: d.id, code: pk.code }); } catch (e) { x = null; }
@@ -895,7 +895,7 @@ const dvGain = (g) => (g[1] > g[0] ? `+${g[0]} to +${g[1]}` : `+${g[0]}`);
 function dvProjects(d) {
   const pj = d.projects;
   if (!pj) return "";
-  if (pj.none) return `<div class="panel warm dv-pj"><h2>Development projects</h2><div class="empty">${esc(pj.none)}</div></div>`;
+  if (pj.none) return `<div class="panel warm dv-pj"><h2>Development projects</h2>${stEmpty("", esc(pj.none))}</div>`;
   const st = keep("devproj:" + d.id, { open: null, pick: null });
   const dis = pj.may_plan ? "" : 'disabled title="The head coach plans him"';
   const coach = d.craft.teacher.name ? trLast(d.craft.teacher.name) : "His coach";
@@ -1005,8 +1005,8 @@ function dvPlan(d) {
 }
 function dvReports(d, p) {
   const key = d.key.map((k) => `<div class="attr ${k.focus ? "tr-focus" : ""}"><span>${esc(k.label)} <small class="muted">${esc(k.family)}</small>${k.focus ? ' <span class="tag soft">Focus</span>' : ""}</span>${range(k.read, "your position coach", { p: p.id, k: k.key })}</div>`).join("");
-  const notes = d.notes.length ? `<div class="items">${d.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span><b>${esc(n.dept)}</b> ${rich(n.text)}</span></div>`).join("")}</div>` : '<div class="empty">No staff notes on him yet.</div>';
-  const log = d.practice_log.length ? `<div class="items">${d.practice_log.map((l) => `<div class="item"><span class="when">${esc(l.monday)}</span><span>${l.grade != null ? `Practice grade <b>${l.grade}</b>. ` : ""}${l.battles.map(rich).join(" · ")}</span></div>`).join("")}</div>` : '<div class="empty">No practice reps logged yet.</div>';
+  const notes = d.notes.length ? `<div class="items">${d.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span><b>${esc(n.dept)}</b> ${rich(n.text)}</span></div>`).join("")}</div>` : stEmpty("", "No staff notes on him yet.");
+  const log = d.practice_log.length ? `<div class="items">${d.practice_log.map((l) => `<div class="item"><span class="when">${esc(l.monday)}</span><span>${l.grade != null ? `Practice grade <b>${l.grade}</b>. ` : ""}${l.battles.map(rich).join(" · ")}</span></div>`).join("")}</div>` : stEmpty("", "No practice reps logged yet.");
   return `<div class="dv-rep"><div class="panel warm"><h2>What matters at ${esc(d.pos)} <small>your position coach's read, as ranges</small></h2>${key}<p class="sub">Your staff reads where he is, not where he could end up: nobody sees a ceiling.</p></div>${dvClues(d.clues)}<div class="panel warm"><h2>Staff notes</h2>${notes}</div><div class="panel warm"><h2>Practice <small>grades and one-on-ones</small></h2>${log}</div></div>`;
 }
 // The knack's clues (the progression design, item 3): what his staff has
@@ -1015,7 +1015,7 @@ function dvReports(d, p) {
 function dvClues(c) {
   if (!c) return "";
   const rows = (v) => v.map((x) => `<div class="item"><span class="when">${esc(x.who)}</span><span>${x.on ? `<small class="muted">${esc(x.on)} · </small>` : ""}<b>${esc(trCap(x.says))}</b> <small class="muted">· ${esc(x.sure)}</small><br><small class="muted">${esc(x.hint)}</small></span></div>`).join("");
-  const tech = c.technique.length ? `<div class="items">${rows(c.technique)}</div>` : '<div class="empty">Nothing to go on yet: a project shows how he takes to new technique.</div>';
+  const tech = c.technique.length ? `<div class="items">${rows(c.technique)}</div>` : stEmpty("", "Nothing to go on yet: a project shows how he takes to new technique.");
   return `<div class="panel warm"><h2>How he takes to new work <small>clues, never a number</small></h2><span class="st-label">New technique</span>${tech}<span class="st-label">His body</span><div class="items">${rows(c.body)}</div></div>`;
 }
 async function dvSetPoints(el, codes) {
@@ -1067,7 +1067,7 @@ function sheetTabHtml(x) {
   const list = sit.plays.map((p, i) => `<tr><td class="l">${i + 1}</td><td class="l"><b>${esc(trCap(p.name))}</b> <small class="muted">${esc(p.kind)} · ${esc(p.family)}</small></td><td class="l">${esc(p.personnel)} · ${esc(p.backfield)} · ${esc(p.set)}</td><td>${trInstall(p.install, p.words)}</td><td><button class="sc-mini" data-act="tr-sup" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button> <button class="sc-mini" data-act="tr-sdel" data-i="${i}">×</button></td></tr>`).join("");
   return `<div class="tr-sheet"><div class="tr-sits">${x.sheet.map((s) => `<button class="tr-sit" data-act="tr-sit" data-k="${s.k}" aria-pressed="${s.k === sit.k}"><b>${esc(s.name)}</b><small>${trPlural(s.plays.length, "play")}</small></button>`).join("")}</div>
     <div><div class="panel warm"><h2>${esc(sit.name)} <small>${sit.plays.length ? "your play caller reaches for these first, top to bottom" : "empty: your play caller calls his own"}</small></h2>
-      ${stTable("", `<tr><th class="l">#</th><th class="l">Play</th><th class="l">Personnel · backfield · set</th><th>Install</th><th></th></tr>`, `${list || '<tr><td class="l" colspan="5"><div class="empty">No plays on the card for this situation.</div></td></tr>'}`, { pin: 2 })}
+      ${stTable("", `<tr><th class="l">#</th><th class="l">Play</th><th class="l">Personnel · backfield · set</th><th>Install</th><th></th></tr>`, `${list || ('<tr><td class="l" colspan="5">' + stEmpty("", "No plays on the card for this situation.") + '</td></tr>')}`, { pin: 2 })}
       <div class="tr-addrow">${trSel("tr-add", x.personnels.map((p) => [p, p + " personnel"]), add.personnel, 'class="small" data-f="personnel"')}${trSel("tr-add", x.backfields.map((b) => [b, trCap(b)]), add.backfield, 'class="small" data-f="backfield"')}${trSel("tr-add", x.sets.map((s) => [s, trCap(s)]), add.set, 'class="small" data-f="set"')}${trSel("tr-add", [["pass", "Pass"], ["run", "Run"], ...(x.designs.length ? [["design", "Your design"]] : [])], add.kind, 'class="small" data-f="kind"')}${trSel("tr-add", playOpts, add.play, 'class="small" data-f="play"')}<button class="st-btn small primary" data-act="tr-sadd" ${sit.plays.length >= 12 ? "disabled" : ""}>Add to the card</button></div>
       <p class="sub">${trPlural(x.on_sheet, "play")} on the card. Plays from the playbook are known; reps on the card sharpen them. A play you drew stays off the card in games until your players know it about a third of the way.</p></div></div></div>`;
 }
@@ -1076,7 +1076,7 @@ function bookTabHtml(x) {
     ${f.runs.length ? `<div class="tr-plays"><span class="st-label">Runs</span>${f.runs.map((r) => `<span class="tag soft">${esc(trCap(r))}</span>`).join("")}</div>` : ""}
     ${f.passes.length ? `<div class="tr-plays"><span class="st-label">Passes</span>${f.passes.map((r) => `<span class="tag soft">${esc(trCap(r))}</span>`).join("")}</div>` : ""}</div>`).join("");
   const def = x.defense.map((f) => `<div class="attr"><span>${esc(trCap(f.family))} <small class="muted">${f.reps} reps</small></span>${trInstall(f.install, f.words)}</div>`).join("");
-  const des = x.designs.length ? x.designs.map((d) => `<div class="item"><span class="when">${esc(d.saved)}</span><span><a class="link" data-go="designer" data-args='${esc(JSON.stringify({ k: d.k }))}'>${esc(d.design.name)}</a> <small class="muted">${esc(d.design.personnel)} · ${esc(d.design.set)}${d.on_sheet ? " · on the card" : ""}</small> ${trInstall(d.install, d.words)}</span></div>`).join("") : `<div class="empty">No plays of your own yet. <a class="link" data-go="designer">Draw one</a>.</div>`;
+  const des = x.designs.length ? x.designs.map((d) => `<div class="item"><span class="when">${esc(d.saved)}</span><span><a class="link" data-go="designer" data-args='${esc(JSON.stringify({ k: d.k }))}'>${esc(d.design.name)}</a> <small class="muted">${esc(d.design.personnel)} · ${esc(d.design.set)}${d.on_sheet ? " · on the card" : ""}</small> ${trInstall(d.install, d.words)}</span></div>`).join("") : stEmpty("", "No plays of your own yet.", "", { label: "Draw one", screen: "designer" });
   return `<p class="sub">Your playbook by family. Your players know the base playbook; plays on the call sheet get the team periods' reps this year, and plays in a family share their rules, so reps on one sharpen the others.</p>
     <div class="tr-fams">${fam}</div><div class="grid2"><div class="panel warm"><h2>Defense <small>fronts and coverages</small></h2>${def}</div><div class="panel warm"><h2>Your designs</h2><div class="items">${des}</div></div></div>`;
 }
@@ -1084,7 +1084,7 @@ function installTabHtml(x) {
   const p = x.pace;
   const des = x.designs.map((d) => `<label class="gd-check tr-instrow"><input type="checkbox" data-act="tr-inst" data-k="${d.k}" ${d.installing ? "checked" : ""}> <b>${esc(d.design.name)}</b> ${trInstall(d.install, d.words)}</label>`).join("");
   return `<div class="st-tiles tr-tiles"><div><b>${p.team_minutes}</b><small>team and situation minutes this week</small></div><div><b>${p.keys}</b><small>families and designs being installed</small></div><div><b>${p.reps_each}</b><small>reps a week for each</small></div><div><b>${p.to_know || "-"}</b><small>weeks until they know a new one</small></div></div>
-    <div class="grid2"><div class="panel warm"><h2>What goes in <small>every family on the card, and the designs you tick</small></h2>${des || '<div class="empty">No designs to install. The card\'s families go in by themselves.</div>'}<p class="sub">The card's families and the designs you tick share the week's team reps: fewer things in, more reps each. A design goes into games once your players know it about a third of the way.</p></div>
+    <div class="grid2"><div class="panel warm"><h2>What goes in <small>every family on the card, and the designs you tick</small></h2>${des || stEmpty("", "No designs to install.", "The card's families go in by themselves.")}<p class="sub">The card's families and the designs you tick share the week's team reps: fewer things in, more reps each. A design goes into games once your players know it about a third of the way.</p></div>
     <div class="panel warm"><h2>How it goes in</h2><div class="items"><div class="item story"><span>Team periods, seven-on-seven, situations and walkthroughs teach the plan. Your week's minutes are on Training.</span></div><div class="item story"><span>A family the players know well rusts slowly when it's off the card.</span></div><div class="item story"><span>A design your players don't know yet stays off the card on game day; your play caller calls from the playbook instead.</span></div></div>
     <div class="st-actions"><button class="st-btn small glass" data-go="training">The practice week</button></div></div></div>`;
 }
@@ -1152,7 +1152,7 @@ screens.designer = async (a) => {
   const review = saved && saved.review.length ? `<div class="panel warm"><h2>${esc(x.coordinator || "Your coordinator")}'s review</h2><div class="items">${saved.review.map((r) => `<div class="item story"><span>${esc(r)}</span></div>`).join("")}</div>${saved.read && saved.read.snaps ? `<p class="sub">Called ${trPlural(saved.read.snaps, "time")}: ${saved.read.yards} yards a play, ${trPlural(saved.read.completions, "completion")}.</p>` : ""}</div>` : "";
   const list = x.designs.map((q) => `<button class="tr-dl ${des.k === q.k ? "on" : ""}" data-act="tr-dopen" data-k="${q.k}">${fieldSvg(q.geometry, { small: true })}<span><b>${esc(q.design.name)}</b><small>${esc(q.design.personnel)} · ${esc(q.design.set)} · ${esc(q.words)}</small></span></button>`).join("");
   return `<div class="film"><div class="pad tr-pad">${pageHead({ kicker: `${esc(trTier(x.tier))} · plays and tactics`, title: "Play designer", sub: "Draw a pass play from a formation and routes. It goes into your playbook, your players learn it in team periods, and your play caller can call it once it's on the card.", goto: trGoto([["Playbook", "plans", { tab: "Playbook" }], ["Call sheet", "plans", { tab: "Call sheet" }], ["Training", "training"]]) })}
-    <div class="tr-des"><aside class="tr-dlist"><button class="st-btn small primary" data-act="tr-dnew">New play</button>${list || '<div class="empty">No plays yet.</div>'}</aside>
+    <div class="tr-des"><aside class="tr-dlist"><button class="st-btn small primary" data-act="tr-dnew">New play</button>${list || stEmpty("", "No plays yet.")}</aside>
     <div class="tr-dboard"><div class="panel warm tr-dfield">${fieldSvg(g.geometry, { click: true, sel: des.role })}<p class="sub">Click a player to pick his row. Numbers are the quarterback's reads in order.</p></div>${issues}
     <div class="panel warm"><h2>Routes and reads <small>a player with no route runs his job in the protection</small></h2>${stTable("", `<tr><th class="l">Player</th><th class="l">Route</th><th class="l">Depth</th><th>Read</th></tr>`, roleRows)}</div>${review}</div>
     <div class="tr-dform"><div class="panel warm"><h2>The play</h2><div class="gd-form">
@@ -1356,7 +1356,7 @@ screens.depth = async (a) => {
       <div class="tr-board ${b.kind}" data-board="${esc(b.key)}" style="aspect-ratio:${(60 / fr.span).toFixed(3)};--yd:${((5 / fr.span) * 100).toFixed(2)}%"><div class="tr-los" style="top:${((-fr.top / fr.span) * 100).toFixed(2)}%"></div>${b.slots.map((s, k) => slotCard(s, k, b, sel === k, fr)).join("")}</div>
       <div class="st-actions">${props ? `<button class="st-btn small" data-act="tr-bprop" data-board="${esc(b.key)}">Use the coaches' picks</button>` : ""}${b.yours ? `<button class="st-btn small glass" data-act="tr-breset" data-board="${esc(b.key)}">Give it back to the staff</button>` : ""}${sel != null ? `<button class="st-btn small glass" data-act="tr-bclear" data-board="${esc(b.key)}" data-k="${sel}">Clear ${esc(want.slot)}</button>` : ""}</div>
       ${changes ? `<div class="tr-props"><div class="st-label">Your position coaches would change</div><div class="items">${changes}</div></div>` : ""}</div>
-    <aside class="panel warm tr-pool"><h2>${want ? `For ${esc(want.slot)} <small>${esc(want.pos)}s first</small>` : "Players <small>drag onto a spot</small>"}</h2>${want ? `<label class="gd-check"><input type="checkbox" data-act="tr-poolall" ${keep("trpoolall", { v: false }).v ? "checked" : ""}> Everyone, not only ${esc(want.pos)}s</label>` : ""}<div class="tr-pplist">${poolHtml || '<div class="empty">Nobody at that position.</div>'}</div></aside></div></div></div>`;
+    <aside class="panel warm tr-pool"><h2>${want ? `For ${esc(want.slot)} <small>${esc(want.pos)}s first</small>` : "Players <small>drag onto a spot</small>"}</h2>${want ? `<label class="gd-check"><input type="checkbox" data-act="tr-poolall" ${keep("trpoolall", { v: false }).v ? "checked" : ""}> Everyone, not only ${esc(want.pos)}s</label>` : ""}<div class="tr-pplist">${poolHtml || stEmpty("", "Nobody at that position.")}</div></aside></div></div></div>`;
 };
 
 // ---------- actions ----------
