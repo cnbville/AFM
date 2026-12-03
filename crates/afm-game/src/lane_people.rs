@@ -20,10 +20,14 @@ use afm_engine::world::folk::rules::RuleKind;
 use afm_engine::world::folk::scene::{Kind, Scene, Who};
 use afm_engine::world::folk::talks::{self, Line, PromiseTo, Subject};
 use afm_engine::world::folk::{self as folk, Team, boss, facts, juniors, network, staffing, ties};
+use afm_engine::world::stay_seen::{self, Seer};
 use serde_json::{Value, json};
 
 use crate::views::date_text;
 use crate::{Game, Reply};
+
+#[cfg(test)]
+mod ledger_tests;
 
 const COMMANDS: [&str; 40] = [
     "people_agenda",
@@ -542,6 +546,9 @@ fn scene(w: &mut World, id: u32) -> Reply {
         });
     }
     if s.kind == Kind::OneOnOne {
+        // Where he stands on staying, in a stay-or-go talk: your staff's read,
+        // words only (sanity check J1).
+        v["stay"] = stay_seen::in_talk(w, &s).map_or(Value::Null, |x| stay_json(w, &x));
         v["subject"] = json!(talks::Topic::of(s.b).key());
         // His friend's leaving is a chip only while it weighs on him.
         v["subjects"] = json!(
@@ -589,6 +596,18 @@ fn scene(w: &mut World, id: u32) -> Reply {
     Ok(v)
 }
 
+/// Your staff's read of where he stands on staying (sanity check J1), for
+/// the talk page and the portal desk: words only, never his lean or bar.
+pub(crate) fn stay_json(w: &World, st: &stay_seen::Stay) -> Value {
+    json!({
+        "word": st.word, "tone": st.tone, "sure": st.sure,
+        "who": talks::adviser_words(w, st.adviser),
+        "asked": st.asked.map(date_text), "told": st.told,
+        "base": st.base.map(cap), "pushes": st.pushes.iter().map(|x| cap(x)).collect::<Vec<_>>(),
+        "holds": st.holds.iter().map(|x| cap(x)).collect::<Vec<_>>(), "keep": st.keep,
+    })
+}
+
 /// His face for a tell your read caught (dialogue D1): the drawn head's
 /// expression and how strongly, which way he turns (degrees, to his left)
 /// and how far he drops his eyes, with the words. A line with no tell reads
@@ -634,36 +653,7 @@ fn agenda(w: &World) -> Value {
         .filter(|g| g.season >= season - 1)
         .map(|g| json!({ "season": g.season, "words": cap(&g.kind.words(level)), "met": g.met }))
         .collect();
-    let promises: Vec<Value> = w
-        .folk
-        .promises
-        .iter()
-        .enumerate()
-        .rev()
-        .filter(|(_, p)| p.kept.is_none() || p.due.days_to(w.today) < 60)
-        // Your promises here: the ones made at a job you left closed then.
-        .filter(|(_, p)| p.team.is_none_or(|t| Team::seat(w) == Some(t)))
-        .take(12)
-        .map(|(k, p)| {
-            // A promise on usage: its words, what keeps it, and whether you
-            // turned its plan setting off (lane N2).
-            let plan = p.terms.usage.map(|u| json!({ "kept_by": folk::usage::kept_by(&u), "off": p.terms.off }));
-            // A captaincy: you name him beside the room's vote, unless you
-            // let the vote stand.
-            let plan = plan.or_else(|| {
-                (p.kind == folk::talks::PromiseKind::Captain && p.kept.is_none()).then(|| {
-                    json!({ "kept_by": "When your room names its captains, you name him one beside the men it votes. Off, you let the vote stand.", "off": p.terms.off })
-                })
-            });
-            // A man of yours in the portal is still yours until he lands:
-            // his promise stays open, marked (sanity check J4).
-            let portal = p.kept.is_none()
-                && matches!(p.to, PromiseTo::Player(id) if folk::person(w, id).is_some_and(|i| {
-                    w.people[i].cal.portal.is_some() && Team::seat(w).is_some_and(|t| folk::leaving::on_books(w, i, t))
-                }));
-            json!({ "index": k, "who": p.who, "what": p.words(), "made": date_text(p.made), "due": date_text(p.due), "kept": p.kept, "quiet": p.quiet(), "public": p.public, "plan": plan, "portal": portal })
-        })
-        .collect();
+    let (promises, closed) = ledger(w);
     let due: Vec<Value> =
         facts::due(w, team).into_iter().take(6).map(|(d, t)| json!({ "date": date_text(d), "text": t })).collect();
     json!({
@@ -678,11 +668,84 @@ fn agenda(w: &World) -> Value {
         "recent": recent,
         "goals": goals,
         "promises": promises,
+        "closed": closed,
         "due": due,
         "takeover": w.folk.takeover.as_ref().and_then(|t| t.started).is_some_and(|d| d.days_to(w.today) <= 30),
         "subjects": Subject::ALL.iter().map(|s| json!({ "key": s.key(), "name": cap(s.name()) })).collect::<Vec<_>>(),
         "log": w.folk.log.iter().rev().take(14).map(log_entry).collect::<Vec<_>>(),
     })
+}
+
+/// Your promises at this job (sanity check J5): every open one, behind or
+/// owed first and then by the day each is judged, and the ones closed here,
+/// newest first, which the screen folds. A promise made at a job you left
+/// closed then (`talks::job_left`).
+fn ledger(w: &World) -> (Vec<Value>, Vec<Value>) {
+    let here = |p: &folk::talks::Promise| p.team.is_none_or(|t| Team::seat(w) == Some(t));
+    let mut open: Vec<(bool, Date, Date, Value)> = Vec::new();
+    let mut closed: Vec<(Date, usize, Value)> = Vec::new();
+    for (k, p) in w.folk.promises.iter().enumerate().filter(|(_, p)| here(p)) {
+        let (row, state) = promise_row(w, k, p);
+        match state {
+            Some(s) => open.push((!s.slipping(), p.due, p.made, row)),
+            None => closed.push((p.due, k, row)),
+        }
+    }
+    open.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(b.2.cmp(&a.2)));
+    closed.sort_by_key(|x| std::cmp::Reverse((x.0, x.1)));
+    (open.into_iter().map(|x| x.3).collect(), closed.into_iter().map(|x| x.2).collect())
+}
+
+/// One promise as your screens show it (sanity check J5): who and what,
+/// where it stands and why, the test it is judged by, the Monday read it
+/// stands on and the next, the day it is judged, and the plan setting that
+/// keeps it. The state for an open one (`promise::standing`).
+fn promise_row(
+    w: &World,
+    k: usize,
+    p: &folk::talks::Promise,
+) -> (Value, Option<afm_engine::world::folk::promise::State>) {
+    use afm_engine::calendar::day_text;
+    // A promise on usage: what keeps it, and whether you turned its plan
+    // setting off (lane N2).
+    let plan = p.terms.usage.map(|u| json!({ "kept_by": folk::usage::kept_by(&u), "off": p.terms.off }));
+    // A captaincy: you name him beside the room's vote, unless you let the
+    // vote stand.
+    let plan = plan.or_else(|| {
+        (p.kind == folk::talks::PromiseKind::Captain && p.kept.is_none()).then(|| {
+            json!({ "kept_by": "When your room names its captains, you name him one beside the men it votes. Off, you let the vote stand.", "off": p.terms.off })
+        })
+    });
+    // A man of yours in the portal is still yours until he lands: his
+    // promise stays open, marked (sanity check J4).
+    let portal = p.kept.is_none()
+        && matches!(p.to, PromiseTo::Player(id) if folk::person(w, id).is_some_and(|i| {
+            w.people[i].cal.portal.is_some() && Team::seat(w).is_some_and(|t| folk::leaving::on_books(w, i, t))
+        }));
+    let mut v = json!({
+        "index": k, "who": p.who, "what": p.words(), "made": date_text(p.made), "due": date_text(p.due),
+        "kept": p.kept, "quiet": p.quiet(), "public": p.public, "plan": plan, "portal": portal,
+    });
+    let state = if p.kept.is_none() {
+        let s = folk::promise::standing(w, p);
+        v["state"] = json!(s.state.key());
+        v["stateName"] = json!(s.state.name());
+        v["why"] = json!(s.why);
+        v["test"] = json!(s.test);
+        v["read"] = json!(s.read.map(day_text));
+        v["next"] = json!(s.next.map(day_text));
+        Some(s.state)
+    } else {
+        let (key, name) = match p.kept {
+            _ if p.quiet() => ("closed", "Closed"),
+            Some(true) => ("kept", "Kept"),
+            _ => ("broken", "Broken"),
+        };
+        v["state"] = json!(key);
+        v["stateName"] = json!(name);
+        None
+    };
+    (v, state)
 }
 
 fn log_entry(e: &folk::Entry) -> Value {
@@ -762,14 +825,19 @@ fn player(w: &World, id: u32) -> Reply {
         .iter()
         .find(|x| x.0 == id && x.1 >= w.today)
         .map(|x| format!("{} (through {})", x.2, date_text(x.1)));
+    // Your word to him, each with where it stands (sanity check J5).
     let promises: Vec<Value> = w
         .folk
         .promises
         .iter()
-        .filter(|x| matches!(x.to, PromiseTo::Player(pid) if pid == id))
-        .map(|x| json!({ "what": x.kind.words(), "due": date_text(x.due), "kept": x.kept, "quiet": x.quiet() }))
+        .enumerate()
+        .filter(|(_, x)| matches!(x.to, PromiseTo::Player(pid) if pid == id))
+        .map(|(k, x)| promise_row(w, k, x).0)
         .collect();
-    let (_, worry) = talks::concern(w, i);
+    // Your staff's read of who might leave (sanity check J1): what they think
+    // is on his mind never reads his lean itself.
+    let seer = Seer::new(w);
+    let (_, worry) = talks::concern_seen(w, i, &seer);
     let trust = (Some(p.trust_in) == you).then_some(p.trust);
     // In his ear (screens topic 8): who he listens to, each with how sure
     // your staff is about it.
@@ -794,7 +862,8 @@ fn player(w: &World, id: u32) -> Reply {
             json!({ "who": "His agent", "what": "Talks to him about his next deal more than you do", "sure": "Sure" }),
         );
     }
-    if p.stage == afm_engine::world::Stage::College && p.cal.lean > 0.25 {
+    // Your staff's read for your own man, the whispers for anyone's.
+    if p.stage == afm_engine::world::Stage::College && (p.cal.whispered || seer.thinks_portal(w, i)) {
         ear.push(json!({ "who": "Outside voices", "what": "People around him are telling him to look at the portal", "sure": "Likely" }));
     }
     Ok(json!({
@@ -839,6 +908,7 @@ fn player(w: &World, id: u32) -> Reply {
 fn room(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
     let you = w.career.as_ref().map(|c| c.coach as u32);
+    let seer = Seer::new(w);
     let caps: Vec<u32> = folk::takeover::captains_of(w, team).iter().map(|&i| w.people[i].player.id).collect();
     let rows: Vec<Value> = team
         .roster(w)
@@ -857,7 +927,7 @@ fn room(w: &World) -> Value {
                 "mood": p.mood,
                 "moodWords": talks::mood_words(p.mood),
                 "trust": if Some(p.trust_in) == you { Some(p.trust) } else { None },
-                "why": why.unwrap_or_else(|| cap(&talks::concern(w, i).1)),
+                "why": why.unwrap_or_else(|| cap(&talks::concern_seen(w, i, &seer).1)),
                 "friends": friends,
                 "captain": caps.contains(&id),
                 "council": w.folk.rules.council.contains(&id),

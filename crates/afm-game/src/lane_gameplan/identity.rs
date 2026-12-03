@@ -266,7 +266,7 @@ pub(super) fn view(w: &World) -> Reply {
             .filter_map(|(gm, side)| {
                 let v = measure(key, gm, *side, pick)?;
                 let (_, name) = opp_of(gm, *side);
-                Some(json!({ "o": abbr(name, *side == 1), "title": name, "v": pct(v) }))
+                Some(json!({ "o": abbr(name, s.level, *side == 1), "title": name, "v": pct(v) }))
             })
             .collect()
     };

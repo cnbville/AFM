@@ -311,8 +311,9 @@ pub fn name(fr: usize, year: i32) -> &'static str {
         .map_or("", |d| d.name)
 }
 
-/// Nicknames of two words ("Blue Bombers", "Sea Devils").
-const TWO_WORDS: &[&str] = &[
+/// Nicknames of two words ("Blue Bombers", "Sea Devils"; the one splitter
+/// is `franchise::split_name`).
+pub(crate) const TWO_WORDS: &[&str] = &[
     "Battle Wings",
     "Blue Bombers",
     "Fighting Pike",
@@ -328,17 +329,12 @@ const TWO_WORDS: &[&str] = &[
 
 /// The franchise's nickname in a season ("Elks", "Blue Bombers").
 pub fn nickname(fr: usize, year: i32) -> &'static str {
-    let n = name(fr, year);
-    match TWO_WORDS.iter().find(|t| n.ends_with(*t)) {
-        Some(t) => &n[n.len() - t.len()..],
-        None => n.rsplit_once(' ').map_or(n, |x| x.1),
-    }
+    crate::world::franchise::split_name(name(fr, year)).1
 }
 
 /// The franchise's city in a season (its name less the nickname).
 pub fn city(fr: usize, year: i32) -> &'static str {
-    let n = name(fr, year);
-    n.strip_suffix(nickname(fr, year)).map_or(n, str::trim_end)
+    crate::world::franchise::split_name(name(fr, year)).0
 }
 
 /// The franchise's league.

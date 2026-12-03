@@ -935,6 +935,7 @@ pub(crate) fn join_drafted(w: &mut World, i: usize, t: usize, year: i32, pick: u
     c.contract = Some(money::build(t, money::Kind::Rookie, year, &terms));
     c.alumnus = w.recording.then(|| w.alumni.len().saturating_sub(1));
     w.people[i].pro = Some(Box::new(c));
+    w.kept.note_pro(i);
     w.clubs[t].roster.push(i);
     market::sign_agent(w, i);
     // 3.12 a meddling owner's pet: his first-round quarterback.
@@ -978,6 +979,7 @@ pub(crate) fn join_undrafted(w: &mut World, i: usize, t: usize, year: i32, terms
     c.contract = Some(money::build(t, money::Kind::Undrafted, year, &terms));
     c.alumnus = w.recording.then(|| w.alumni.len().saturating_sub(1));
     w.people[i].pro = Some(Box::new(c));
+    w.kept.note_pro(i);
     w.clubs[t].roster.push(i);
     market::sign_agent(w, i);
     // The next team in the rush sees him on its board.

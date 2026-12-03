@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 use afm_engine::game::GameResult;
 use afm_engine::game::drives::{Drive, drives};
 use afm_engine::game::live::Reviewer;
+use afm_engine::game::sim::out_for;
 use afm_engine::game::stats::{GameStats, PlayRecord, PlayType};
 use afm_engine::world::World;
 use afm_engine::world::tally::{self, calls, decide};
@@ -1150,12 +1151,11 @@ pub fn halftime(r: &GameResult, mine: usize, names: &Names, sides: &[String; 2])
         .filter(|(side, _)| *side == mine)
         .map(|(_, i)| {
             format!(
-                "{} ({}): {}, about {:.0} week{}{}",
+                "{} ({}): {}, about {}{}",
                 name(i.id),
                 pos(i.id),
                 i.kind.name(),
-                i.weeks,
-                if i.weeks.round_ties_even() == 1.0 { "" } else { "s" },
+                out_for(i.days()),
                 if i.plays_on {
                     ", playing through it"
                 } else if i.back.is_some() {
@@ -1188,15 +1188,7 @@ pub fn after_game(w: &World, r: &GameResult, mine: usize, names: &Names, sides: 
         .injuries
         .iter()
         .filter(|(side, _)| *side == mine)
-        .map(|(_, i)| {
-            format!(
-                "{}: {}, about {:.0} week{}",
-                name(i.id),
-                i.kind.name(),
-                i.weeks,
-                if i.weeks.round_ties_even() == 1.0 { "" } else { "s" }
-            )
-        })
+        .map(|(_, i)| format!("{}: {}, about {}", name(i.id), i.kind.name(), out_for(i.days())))
         .collect();
     let won = s.score[mine] > s.score[1 - mine];
     let tied = s.score[0] == s.score[1];

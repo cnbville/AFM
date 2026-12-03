@@ -555,25 +555,9 @@ fn end_zones(c: &Ctx) -> (String, String) {
     }
 }
 
-/// The crest's letters: the city's first three at the NFL, else initials.
+/// The crest's letters: the team's short name (a club by its city).
 fn crest(c: &Ctx) -> String {
-    let words: Vec<&str> =
-        c.name.split_whitespace().filter(|x| x.chars().next().is_some_and(char::is_alphabetic)).collect();
-    // NFL clubs go by their city: DAL, KC, NYG (two clubs share New York and
-    // Los Angeles, so those add the nickname).
-    if matches!(c.lv, Lv::Nfl) && words.len() > 1 {
-        let city = &words[..words.len() - 1];
-        if city.len() == 1 {
-            return city[0].chars().take(3).collect::<String>().to_uppercase();
-        }
-        let mut s: String = city.iter().filter_map(|x| x.chars().next()).collect::<String>().to_uppercase();
-        if s == "NY" || s == "LA" {
-            s.extend(words[words.len() - 1].chars().next().map(|x| x.to_ascii_uppercase()));
-        }
-        return s;
-    }
-    let s: String = words.iter().filter_map(|x| x.chars().next()).take(3).collect();
-    if s.chars().count() == 1 { words[0].chars().take(3).collect::<String>().to_uppercase() } else { s.to_uppercase() }
+    views::short_name(&c.name, matches!(c.lv, Lv::Nfl | Lv::Other))
 }
 
 /// A captain's line: his numbers this season once he has played in it,
@@ -1872,13 +1856,22 @@ fn room(c: &Ctx) -> Value {
     let mood_words = talks::mood_words(mood);
     let mood_short = mood_words.split([':', ',']).next().unwrap_or(mood_words).trim().to_string();
     let unhappy: Vec<(usize, String)> = {
+        // Your staff's read of who might leave, built only when a man with
+        // no dated reason needs it (sanity check J1).
+        let seer = std::cell::OnceCell::new();
         let mut v: Vec<(f32, usize, String)> = roster
             .iter()
             .copied()
             .filter(|&k| w.people[k].mood < -0.25)
             .map(|k| {
                 let why = talks::reasons(w, w.people[k].player.id).into_iter().next().map(|x| x.1);
-                (w.people[k].mood, k, why.unwrap_or_else(|| talks::concern(w, k).1))
+                (
+                    w.people[k].mood,
+                    k,
+                    why.unwrap_or_else(|| {
+                        talks::concern_seen(w, k, seer.get_or_init(|| afm_engine::world::stay_seen::Seer::new(w))).1
+                    }),
+                )
             })
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -2057,7 +2050,7 @@ pub fn know(w: &World, me: TeamRef) -> Vec<Value> {
             .into_iter()
             .next()
             .map(|x| x.1)
-            .unwrap_or_else(|| talks::concern(w, k).1);
+            .unwrap_or_else(|| talks::concern_seen(w, k, &afm_engine::world::stay_seen::Seer::new(w)).1);
         add(k, cap_first(&why), 2, &mut out);
     }
     for &k in &caps {

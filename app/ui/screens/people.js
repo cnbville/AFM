@@ -35,6 +35,24 @@ const PP_TONES = [["calm", "Calm"], ["warm", "Warm"], ["firm", "Firm"], ["fiery"
 const PP_TONE_CODE = { calm: 0, warm: 1, firm: 2, fiery: 3 };
 const ppCap = (t) => String(t || "").replace(/^./, (c) => c.toUpperCase());
 const ppHours = (h) => (h == null ? "" : `${Math.round(h * 10) / 10} h`);
+// Where a promise stands, as a tag (sanity check J5): behind, owed and
+// broken in the live colour, kept in gold, waiting, paused and closed quiet.
+const PP_WORD_CLS = { behind: "due", owed: "due", broken: "due", kept: "gold", on_track: "", missed: "", paused: "soft", waiting: "soft", closed: "soft" };
+function ppWordTag(p) {
+  const s = p.state || (p.quiet ? "closed" : p.kept === true ? "kept" : p.kept === false ? "broken" : "waiting");
+  return `<span class="tag ${PP_WORD_CLS[s] ?? "soft"}">${esc(p.stateName || ppCap(s.replace("_", " ")))}</span>`;
+}
+// One open promise on the ledger: where it stands and why, the test it is
+// judged by, the plan setting that keeps it, and the days it is read and
+// judged.
+function ppWordRow(p) {
+  const reads = p.read ? [`read ${p.read}`, p.next ? `next read ${p.next}` : ""] : [p.next ? `first read ${p.next}` : ""];
+  const days = ppCap([...reads, `judged ${p.due}`].filter(Boolean).join(" · "));
+  const plan = p.plan
+    ? `<br><span class="small">${esc(p.plan.kept_by)}</span> ${p.plan.off ? '<span class="tag soft">Setting off</span> ' : ""}<a class="link small" data-act="ppplan" data-i="${p.index}" data-off="${p.plan.off ? "" : "1"}">${p.plan.off ? "Turn it back on" : "Turn it off"}</a>`
+    : "";
+  return `<div class="item pp-word"><span class="when">${ppWordTag(p)}</span><span>${rich(p.who)}: ${esc(p.what)}${p.public ? ' <span class="tag key">In public</span>' : ""}${p.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}${p.why ? `<br><span class="small muted">${esc(p.why)}</span>` : ""}${p.test ? `<br><span class="small">${esc(p.test)}</span>` : ""}${plan}<br><span class="small muted">${esc(days)}</span></span></div>`;
+}
 function ppMoodDot(v) {
   const c = v > 0.35 ? "var(--good)" : v > 0.1 ? "color-mix(in oklab, var(--good) 55%, var(--fg3))" : v > -0.15 ? "var(--fg3)" : v > -0.4 ? "color-mix(in oklab, var(--live) 55%, var(--fg3))" : "var(--live)";
   return `<i class="pp-dot" style="background:${c}"></i>`;
@@ -98,9 +116,16 @@ function ppAgenda(x) {
   const goals = x.goals.length
     ? `<div class="items">${x.goals.map((g) => `<div class="item"><span class="when">${g.season}</span><span>${esc(g.words)} ${g.met === true ? '<span class="tag gold">Met</span>' : g.met === false ? '<span class="tag due">Missed</span>' : ""}</span></div>`).join("")}</div>`
     : '<div class="empty">No goals set yet: your boss sets them before the season.</div>';
+  // The ledger (sanity check J5): every open promise with where it stands,
+  // behind or owed first; the closed ones fold below.
+  const closed = (x.closed || []).length
+    ? `<details class="pp-closed"><summary>Closed <small>${x.closed.length}</small></summary><div class="items">${x.closed.map((p) => `<div class="item"><span class="when">${ppWordTag(p)}</span><span>${rich(p.who)}: ${esc(p.what)}${p.public ? ' <span class="tag key">In public</span>' : ""}<br><span class="small muted">Made ${esc(p.made)} · judged ${esc(p.due)}</span></span></div>`).join("")}</div></details>`
+    : "";
   const promises = x.promises.length
-    ? `<div class="items">${x.promises.map((p) => `<div class="item"><span class="when">${esc(p.due)}</span><span>${rich(p.who)}: ${esc(p.what)}${p.public ? ' <span class="tag key">In public</span>' : ""}${p.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""} ${p.quiet ? '<span class="tag soft">Closed</span>' : p.kept === true ? '<span class="tag gold">Kept</span>' : p.kept === false ? '<span class="tag due">Broken</span>' : '<span class="tag soft">Open</span>'}</span></div>`).join("")}</div>`
-    : '<div class="empty">You haven\'t promised anyone anything. Every promise you make lands here, with its date.</div>';
+    ? `<div class="items">${x.promises.map(ppWordRow).join("")}</div>${closed}`
+    : closed
+      ? `<div class="empty">Nothing open: every promise you made here has been judged.</div>${closed}`
+      : '<div class="empty">You haven\'t promised anyone anything. Every promise you make lands here, with where it stands.</div>';
   const due = x.due.length ? `<div class="items">${x.due.map((d) => `<div class="item"><span class="when">${esc(d.date)}</span><span>${rich(d.text)}</span></div>`).join("")}</div>` : '<div class="empty">Nothing dated ahead.</div>';
   const log = x.log.length ? `<div class="items">${x.log.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}</span></div>`).join("")}</div>` : '<div class="empty">Nothing said yet.</div>';
   return `<div class="grid2">
@@ -108,7 +133,7 @@ function ppAgenda(x) {
       <section class="panel"><h2>Lately <small>what came of it</small></h2>${recent}</section></div>
     <div class="col">
       <section class="panel"><h2>Your boss <small>${esc(x.boss.title)}</small></h2><p class="bigline">${rich(x.boss.link)}</p><p class="muted">${esc(x.boss.words)}</p>${goals}<div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">Ask for a meeting</button><a class="link small" data-act="pptabgo" data-t="Boss">The full file</a></div></section>
-      <section class="panel"><h2>Promises <small>the ledger</small></h2>${promises}</section>
+      <section class="panel"><h2>Promises <small>the ledger${x.promises.length ? ` · ${x.promises.length} open` : ""}</small></h2>${promises}</section>
       <section class="panel"><h2>Coming up</h2>${due}</section>
       <section class="panel"><h2>What was said <small><a class="link" data-act="pptabgo" data-t="Log">All of it</a></small></h2>${log}</section>
     </div></div>`;
@@ -323,7 +348,7 @@ function ppSide(s, lead, pp, cast) {
     } else if (t.t === "File") {
       inner = `<div class="kv">${pp.trust ? `<dt>Trust</dt><dd>${esc(pp.trust.words)}</dd>` : ""}${pp.mentor ? `<dt>Mentor</dt><dd>${rich(pp.mentor)}</dd>` : ""}${pp.case ? `<dt>A case</dt><dd>${esc(pp.case)}</dd>` : ""}${pp.line ? `<dt>Your line</dt><dd>${esc(ppCap(pp.line))}</dd>` : ""}</div><p><a class="link" data-go="player" data-id="${lead.id}">His full page</a></p>`;
     } else if (t.t === "With you") {
-      inner = pp.promises.length ? `<div class="items">${pp.promises.map((p) => `<div class="item"><span class="when">${esc(p.due)}</span><span>${esc(ppCap(p.what))} ${p.quiet ? '<span class="tag soft">Closed</span>' : p.kept === true ? '<span class="tag gold">Kept</span>' : p.kept === false ? '<span class="tag due">Broken</span>' : '<span class="tag soft">Open</span>'}</span></div>`).join("")}</div>` : '<div class="muted small">No promises between you.</div>';
+      inner = pp.promises.length ? `<div class="items">${pp.promises.map((p) => `<div class="item"><span class="when">${esc(p.due)}</span><span>${esc(ppCap(p.what))} ${ppWordTag(p)}${p.why ? `<br><span class="small muted">${esc(p.why)}</span>` : ""}</span></div>`).join("")}</div>` : '<div class="muted small">No promises between you.</div>';
     } else {
       inner = pp.ear.length ? `<div class="items">${pp.ear.map((e) => `<div class="item"><span class="when">${esc(e.sure)}</span><span>${rich(e.who)}<br><span class="muted small">${esc(e.what)}</span></span></div>`).join("")}</div>` : '<div class="muted small">Nobody your staff knows of.</div>';
     }
@@ -436,7 +461,7 @@ playerTab("People", {
     const bonds = (x.bonds || []).length
       ? `${x.bondSays ? `<p class="small"><span class="st-label">Your staff says</span><br>${esc(x.bondSays)}</p>` : ""}<div class="items">${x.bonds.map((b) => `<div class="item"><span class="when">${esc(b.step)}</span><span>${rich(b.who)} <span class="muted">· ${esc(b.role)} · ${esc(b.met)}</span><br><span class="small muted">${esc(b.sign)}</span>${b.moments.length ? `<br><span class="small">${b.moments.map((m) => `${esc(m.date)}: ${esc(m.what)}`).join("<br>")}</span>` : ""}</span></div>`).join("")}</div>`
       : '<div class="empty">No coach close to him yet.</div>';
-    const promises = x.promises.length ? `<div class="items">${x.promises.map((q) => `<div class="item"><span class="when">${esc(q.due)}</span><span>${esc(ppCap(q.what))} ${q.quiet ? '<span class="tag soft">Closed</span>' : q.kept === true ? '<span class="tag gold">Kept</span>' : q.kept === false ? '<span class="tag due">Broken</span>' : '<span class="tag soft">Open</span>'}</span></div>`).join("")}</div>` : "";
+    const promises = x.promises.length ? `<div class="items">${x.promises.map((q) => `<div class="item"><span class="when">${esc(q.due)}</span><span>${esc(ppCap(q.what))} ${ppWordTag(q)}${q.why ? `<br><span class="small muted">${esc(q.why)}</span>` : ""}${q.test ? `<br><span class="small">${esc(q.test)}</span>` : ""}</span></div>`).join("")}</div>` : "";
     return `<div class="grid2"><div class="col"><section class="panel"><h2>How he is</h2><p class="pp-mood">${ppMoodDot(x.mood.value)} ${esc(x.mood.words)}${x.trust ? ` · <span class="muted">${esc(x.trust.words)}</span>` : ""}</p>${x.staffSays ? `<p class="small"><span class="st-label">Your staff thinks</span><br>${esc(x.staffSays)}</p>` : ""}${reasons}${x.out ? `<p><span class="tag due">Sitting</span> ${esc(x.out)}</p>` : ""}${x.life ? `<p><span class="st-label">At home</span><br>${esc(ppCap(x.life))}</p>` : ""}${x.case ? `<p><span class="st-label">A case</span><br>${esc(x.case)}</p>` : ""}</section>${mine}</div>
       <div class="col"><section class="panel"><h2>His coaches</h2>${bonds}</section><section class="panel"><h2>In his ear</h2>${ear}</section><section class="panel"><h2>Close ties</h2>${x.mentor ? `<p class="small">Mentor: ${rich(x.mentor)}</p>` : ""}${ties}</section>${promises ? `<section class="panel"><h2>Promises to him</h2>${promises}</section>` : ""}</div></div>`;
   },
@@ -486,6 +511,9 @@ Object.assign(CORE_MORE, {
     });
   },
   ppline: async (el) => { try { await api("people_line", { id: Number(el.dataset.id), line: el.dataset.v }); refresh(el); } catch (e) { toast(e.message); } },
+  // The plan setting that keeps a promise: off, your staff stops keeping it
+  // and warns you before each game; back on, it keeps it again.
+  ppplan: async (el) => { try { await api("people_promise_plan", { index: Number(el.dataset.i), off: el.dataset.off === "1" }); refresh(el); } catch (e) { toast(e.message); } },
   pprule: async (el) => { try { await api("people_rules_set", { key: el.dataset.k, strict: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },
   pprituals: async (el) => { try { await api("people_rules_set", { rituals: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },
   ppcouncil: async (el) => {

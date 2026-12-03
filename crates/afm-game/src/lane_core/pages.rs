@@ -206,12 +206,17 @@ pub fn dashboard(w: &World) -> Value {
         }));
     }
 
-    // 9d: the next seven days and the boss's latest word.
+    // Your first week as a path (sanity check H2), on top while it lasts.
+    let first_week = super::first_week::path(w);
+
+    // 9d: the next seven days and the boss's latest word. In your first
+    // week its meetings are on the path, so the panel leaves them to it.
     let seat = w.seat;
     let mut week: Vec<Value> = events_in(w, today, today.add(7), |e| {
         yours(e) || (e.loud >= Loudness::Medium && seat.is_none_or(|s| s.cares(e)))
     })
     .into_iter()
+    .filter(|(d, e)| first_week.is_none() || !super::first_week::on_path(w, *d, e.rule))
     .rev()
     .take(10)
     .map(|(d, e)| json!({ "date": date_text(d), "in": today.days_to(d), "text": tidy(&linker.event(e)), "mine": yours(e), "kind": kicker(e) }))
@@ -262,10 +267,14 @@ pub fn dashboard(w: &World) -> Value {
         "words": words,
         "around": around,
         "mail": mail_rows,
-        "know": super::hero::know(w, me),
+        // People to know first: the first week's frame under the hero, gone
+        // once the week is (it stayed on Home for good before, H2).
+        "know": super::first_week::first_day(w).map(|_| super::hero::know(w, me)),
         // What needs you (the open-decisions list): each with its day and
-        // what happens if you leave it.
+        // what happens if you leave it. In your first week the path holds
+        // it, so Home shows the path in its place.
         "needs": super::needs::rows(w),
+        "first_week": first_week,
     })
 }
 

@@ -971,12 +971,13 @@ fn kicks(m: &mut Dense, r: &PlayRecord, o: usize, d: usize) {
                 m.one(o, k, Dc::Ko);
                 m.put(o, k, Dc::KoTb, r.touchback as u8 as f64);
                 m.put(o, k, Dc::KoHang, r.hang as f64);
-                if r.returner.is_some() && !r.touchback {
+                if r.returner.is_some() && !r.fair_catch && !r.touchback {
                     m.one(o, k, Dc::KoRet);
                     m.put(o, k, Dc::KoRetYds, r.return_yards);
                 }
             }
             if let Some(kr) = r.returner
+                && !r.fair_catch
                 && !r.touchback
             {
                 m.one(d, kr, Dc::Kr);

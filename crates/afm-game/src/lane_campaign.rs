@@ -18,13 +18,13 @@
 //! - `ground_report` {year}: the verdict's report (the newest by default).
 
 use afm_engine::world::World;
-use afm_engine::world::ground::campaign::{self, Held, Slot, goals};
+use afm_engine::world::ground::campaign::{self, Held, Slot, Stage, goals};
 use afm_engine::world::ground::standing;
 use serde_json::{Value, json};
 
 use crate::views::{self, date_text};
 use crate::{Game, Reply};
-use afm_engine::calendar::iso;
+use afm_engine::calendar::{iso, when_words};
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     Some(match cmd {
@@ -224,16 +224,45 @@ fn catalogue(w: &World) -> Reply {
     Ok(json!({ "goals": rows }))
 }
 
+/// The page before your first report: the spring by name and where it
+/// stands today (before the February meeting, running, or begun before you
+/// were the head coach here).
+fn waiting(w: &World, prog: usize) -> (String, String) {
+    let today = w.today;
+    let y = today.year();
+    match campaign::stage(w) {
+        Stage::Ahead => (
+            format!("{} · starts at the February meeting", campaign::report::spring_title(w, prog, y)),
+            format!(
+                "Your goals are set at the February meeting, {}. The report comes at the verdict, the week before your first game.",
+                when_words(campaign::Spring::of(y).meeting, today)
+            ),
+        ),
+        Stage::Going => (
+            format!("{} · still going", campaign::report::spring_title(w, prog, y)),
+            format!("The report comes at the verdict, {}.", when_words(campaign::verdict_day(w, prog, y), today)),
+        ),
+        Stage::Missed => (
+            "No spring of yours this year".to_string(),
+            format!(
+                "This year's spring began at the February meeting, before you were the head coach here, so it holds no goals of yours and gets no report. {} starts at the next one, {}.",
+                campaign::report::spring_title(w, prog, y + 1),
+                when_words(campaign::Spring::of(y + 1).meeting, today)
+            ),
+        ),
+    }
+}
+
 fn report(w: &World, year: Option<i32>) -> Reply {
-    campaign::seat(w).ok_or("The campaign is for a college head coach.")?;
+    let prog = campaign::seat(w).ok_or("The campaign is for a college head coach.")?;
     let c = &w.ground.campaign;
     // A page of events: it opens on its newest report.
     let y = views::newest_year(year, c.reports.iter().map(|r| r.year), w.today.year());
     let r = c.reports.iter().find(|r| r.year == y);
     let years: Vec<Value> = c.reports.iter().rev().map(|r| json!({ "year": r.year, "title": r.title })).collect();
     let Some(r) = r else {
-        let v = campaign::verdict_day(w, campaign::seat(w).unwrap_or(0), w.today.year());
-        return Ok(json!({ "ready": false, "verdict": iso(v), "years": years }));
+        let (head, line) = waiting(w, prog);
+        return Ok(json!({ "ready": false, "head": head, "line": line, "years": years }));
     };
     let mut v = serde_json::to_value(r).map_err(|e| e.to_string())?;
     v["ready"] = json!(true);
@@ -335,11 +364,22 @@ mod tests {
         let year = w.today.year();
         let s = afm_engine::world::ground::campaign::Spring::of(year);
         println!("start {}, door {}, meeting {}", date_text(w.today), date_text(s.door), date_text(s.meeting));
+        // Before the meeting the page names the spring to come, not one
+        // still going (sanity check, small bugs).
+        if w.today < s.meeting {
+            let r = g.call("ground_report", &json!({})).unwrap();
+            assert_eq!(r["ready"], json!(false));
+            assert_eq!(r["head"], json!("Your first spring · starts at the February meeting"), "{r}");
+        }
+        let w = g.wm().unwrap();
         // Through the meeting's day, then to the next Monday's meeting.
         while w.today <= s.meeting || w.today.weekday() != afm_engine::calendar::Weekday::Mon {
             w.advance_day();
         }
         println!("guide door {:?}", w.ground.campaign.guide.door.map(date_text));
+        let r = g.call("ground_report", &json!({})).unwrap();
+        assert_eq!(r["head"], json!("Your first spring · still going"), "{r}");
+        assert!(r["line"].as_str().is_some_and(|l| l.starts_with("The report comes at the verdict, on ")), "{r}");
         let v = g.call("ground_campaign", &json!({})).unwrap();
         println!("{}", serde_json::to_string_pretty(&v).unwrap());
         assert_eq!(v["year"], json!(year));
@@ -382,6 +422,14 @@ mod tests {
         assert!(r["men"].is_array());
         assert!(r["ad_parts"]["line"].as_str().is_some_and(|l| !l.is_empty()), "{}", r["ad_parts"]);
         assert!(r["paper_parts"].is_object());
+        // A spring that began before you were the head coach here (a job
+        // taken after March) holds nothing of yours: the page says so and
+        // when yours starts, never "still going" in September.
+        let w = g.wm().unwrap();
+        w.ground.campaign = Default::default();
+        let r = g.call("ground_report", &json!({})).unwrap();
+        assert_eq!(r["head"], json!("No spring of yours this year"), "{r}");
+        assert!(r["line"].as_str().is_some_and(|l| l.contains("Your first spring starts at the next one, on ")), "{r}");
         let _ = std::fs::remove_dir_all(dir);
     }
 

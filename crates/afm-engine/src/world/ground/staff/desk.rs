@@ -343,6 +343,7 @@ fn decide(w: &mut World, prog: usize, you: usize, hc: usize, k: usize, d: Date) 
 /// The offer goes out from your program (his signature).
 fn offer(w: &mut World, prog: usize, i: usize, d: Date) {
     let school = w.programs[prog].real_name.clone();
+    w.kept.note_day(d, i);
     let p = &mut w.people[i];
     if !p.cal.offers.contains(&prog) {
         p.cal.offers.push(prog);

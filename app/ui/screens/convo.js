@@ -131,6 +131,14 @@ function cvLeft(s, lead, pp, cast, peek, head, T) {
   return `${tabsHtml}${pic}${nameRow}${bio}${body}${t.t === "Now" || !pp ? more : ""}${room}`;
 }
 
+// Where your word to him stands (sanity check J5): kept, broken or closed,
+// or an open one's state (behind and owed marked) with its day.
+function cvWord(p) {
+  if (p.kept != null) return p.quiet ? "<i>Closed</i>" : p.kept ? '<i class="ok">Kept</i>' : '<i class="bad">Broken</i>';
+  const slip = p.state === "behind" || p.state === "owed";
+  return `<i${slip ? ' class="bad"' : ""}>${esc(p.stateName || "Open")}, due ${esc(p.due)}</i>`;
+}
+
 // "Now": his read, in dated lines, from what your people have seen.
 function cvNow(pp, T) {
   const mood = `<div class="cv-sec"><div class="cv-h">Your read<span>${pp.mine ? "your own" : "from outside"}</span></div>
@@ -139,7 +147,7 @@ function cvNow(pp, T) {
     ${(pp.reasons || []).slice(0, 4).map((r) => `<p class="cv-entry"><b>${esc(r.date)}</b> ${esc(ppCap(r.why))}</p>`).join("")}
     ${pp.out ? `<p class="cv-entry"><b>Sitting</b> ${esc(pp.out)}</p>` : ""}${pp.life ? `<p class="cv-entry"><b>At home</b> ${esc(ppCap(pp.life))}</p>` : ""}</div>`;
   const word = (pp.promises || []).length
-    ? `<div class="cv-word"><b>Your word to him</b>${pp.promises.map((p) => `<span>${esc(ppCap(p.what))} ${p.quiet ? "<i>Closed</i>" : p.kept === true ? "<i class=\"ok\">Kept</i>" : p.kept === false ? "<i class=\"bad\">Broken</i>" : `<i>Due ${esc(p.due)}</i>`}</span>`).join("")}</div>`
+    ? `<div class="cv-word"><b>Your word to him</b>${pp.promises.map((p) => `<span>${esc(ppCap(p.what))} ${cvWord(p)}</span>`).join("")}</div>`
     : "";
   return mood + word;
 }
@@ -148,7 +156,7 @@ function cvSideTab(tab, pp, lead) {
     return `<div class="cv-sec">${pp.trust ? `<p class="cv-kv"><span>Trust</span><b>${esc(ppCap(pp.trust.words))}</b></p>` : ""}${pp.mentor ? `<p class="cv-kv"><span>Mentor</span><b>${cvT(pp.mentor)}</b></p>` : ""}${pp.case ? `<p class="cv-kv"><span>A case</span><b>${esc(pp.case)}</b></p>` : ""}${pp.line ? `<p class="cv-kv"><span>Your line</span><b>${esc(ppCap(pp.line))}</b></p>` : ""}<p><a class="link" data-go="player" data-id="${lead.id}">His full page</a></p></div>`;
   }
   if (tab === "With you") {
-    return `<div class="cv-sec">${(pp.promises || []).length ? pp.promises.map((p) => `<p class="cv-entry"><b>${esc(p.due)}</b> ${esc(ppCap(p.what))} ${p.quiet ? "<i>Closed</i>" : p.kept === true ? "<i class=\"ok\">Kept</i>" : p.kept === false ? "<i class=\"bad\">Broken</i>" : ""}</p>`).join("") : '<p class="cv-small">No promises between you.</p>'}</div>`;
+    return `<div class="cv-sec">${(pp.promises || []).length ? pp.promises.map((p) => `<p class="cv-entry"><b>${esc(p.due)}</b> ${esc(ppCap(p.what))} ${cvWord(p)}${p.why ? `<br><span class="cv-small">${esc(p.why)}</span>` : ""}</p>`).join("") : '<p class="cv-small">No promises between you.</p>'}</div>`;
   }
   return `<div class="cv-sec">${(pp.ear || []).length ? pp.ear.map((e) => `<p class="cv-entry"><b>${esc(e.sure)}</b> ${cvT(e.who)}<br><span class="cv-small">${esc(e.what)}</span></p>`).join("") : '<p class="cv-small">Nobody your staff knows of.</p>'}</div>`;
 }
@@ -272,6 +280,7 @@ function cvRight(s, pp, T, moves, v3, key, box) {
   if (moves) out.push(moves);
   if (T.right && T.right.length) out.push(T.right.map((x) => cvSection({ ...x, key })).join(""));
   else if (pp) out.push(cvStand(s, pp, T));
+  if (s.stay) out.push(cvStay(s.stay));
   const ideas = T.ideas && T.ideas.length ? cvSection({ k: "ideas", label: "Ideas", note: "A click puts the words in your box to change", items: T.ideas, key }) : "";
   if (box && ideas) out.push(ideas);
   // While you talk (a v3 talk you've said a line in) the way out is a goodbye, typed
@@ -302,6 +311,14 @@ function cvStand(s, pp, T) {
   const was = bm && Math.round((bm.now - bm.from) * 100) ? ppCap(talksMoodWords(bm.from)) : "";
   const feel = [trust ? ["Trust", ppCap(trust)] : null].filter(Boolean);
   return `<div class="cv-sec"><div class="cv-h">Where this talk stands</div><p class="cv-mood"><b>${esc(ppCap(mood))}</b>${was ? ` <small>was ${esc(was)}</small>` : ""}</p>${feel.length ? `<div class="cv-tiles cv-tiles3">${feel.map(([l, v]) => `<div><span>${l}</span><b>${esc(v)}</b></div>`).join("")}</div>` : ""}${pp.staffSays ? `<p class="cv-read">${CV_EYE}<span>Your read: ${esc(pp.staffSays)}</span></p>` : ""}</div>`;
+}
+// Where he stands on staying, in a stay-or-go talk: your staff's read in words,
+// and the reason he gave you once he has given it.
+function cvStay(st) {
+  const row = (label, xs) => (xs && xs.length ? `<p class="cv-entry"><b>${label}</b> ${esc(xs.join("; "))}</p>` : "");
+  const told = st.told ? row("He told you", [st.told]) : st.asked ? row("Asked to see you", [st.asked]) : "";
+  const pull = st.pushes.length ? st.pushes : st.base ? [st.base] : [];
+  return `<div class="cv-sec"><div class="cv-h">On staying<span>${esc(st.sure)}</span></div><p class="cv-mood"><b>${esc(st.word)}</b></p>${told}${row("Pulling him away", pull)}${row("Holding him", st.holds)}${row("What would keep him", st.keep)}<p class="cv-read">${CV_EYE}<span>Read by ${cvT(st.who)}</span></p></div>`;
 }
 // The mood word for a number, as the game says it (only the words the bar sends).
 const talksMoodWords = (v) => (v > 0.5 ? "happy" : v > 0.15 ? "content" : v > -0.15 ? "level" : v > -0.5 ? "frustrated" : "angry");

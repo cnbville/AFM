@@ -128,6 +128,16 @@ pub fn stand(w: &World, i: usize) -> Option<super::college::Stand> {
     stand_of(&rec::portal_reasons(w, i), j, w.today)
 }
 
+/// Tests only: the winter window opens today and closes in `days` days, as
+/// it does on its day on the calendar (`recruiting::portal_open`), so a
+/// screen test can chase a transfer without playing to January. The game
+/// never calls it.
+#[doc(hidden)]
+pub fn open_window_now(w: &mut World, days: i32) {
+    let close = w.today.add(days);
+    rec::portal_open(w, crate::world::clock::PortalWindow::Winter, close);
+}
+
 /// Your roster for the portal's season as a transfer counts it, and its
 /// limit (None outside a window): at the limit your offer is out of every
 /// race, unless the sandbox lifts the limits.

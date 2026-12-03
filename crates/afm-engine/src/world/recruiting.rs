@@ -4203,6 +4203,7 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
             1 => "junior",
             _ => "senior",
         };
+        w.kept.note_day(d, i);
         let p = &mut w.people[i];
         for &j in &new {
             p.cal.early_offers.push((j, d));
@@ -4472,6 +4473,7 @@ pub(crate) fn commit_now(w: &mut World, i: usize, j: usize, d: Date, walk_on: bo
         w.hs_season.as_ref().is_some_and(|h| h.states.get(w.high_schools[p.hs].state).is_some_and(|s| s.developed));
     // Read as he chose, before his commitment's hold is on him (bug 118).
     let why = w.logging().then(|| super::wlog::why::choice(w, i, j, "commit", walk_on));
+    w.kept.note_day(d, i);
     let p = &mut w.people[i];
     p.cal.commit = Some((j, d, walk_on));
     // A flip is counted as a flip, as signing day counts one, not as a
@@ -4836,6 +4838,7 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
         let p = &w.people[i];
         let stars = p.stars;
         let name = p.name.clone();
+        w.kept.note_day(d, i);
         let p = &mut w.people[i];
         for (j, v) in new {
             p.cal.visits.push((j, d, v));
@@ -7538,6 +7541,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 if yours.is_some() {
                     w.log.nil_multi += 1;
                 }
+                // He signs today (`cal.signed` below): the inbox's list.
+                w.kept.note_day(today, i);
                 let p = &mut w.people[i];
                 if let Some((t, amount)) = yours {
                     p.cal.nil_deal = Some(super::nil_bid::NilDeal {
@@ -8000,6 +8005,19 @@ impl Why {
             Why::Told => "after his coaches told him he isn't in their plans",
         }
     }
+    /// The reason as he gives it to you in his talk (sanity check J1).
+    fn told(self) -> &'static str {
+        match self {
+            Why::PlayingTime => "He wants more snaps",
+            Why::SpringDepth => "He lost the spring depth chart battle",
+            Why::CoachingChange => "The coaching change",
+            Why::Steered => "He wants to choose for himself",
+            Why::MoveUp => "He wants to play a level up",
+            Why::Money => "A bigger NIL deal",
+            Why::Graduate => "He wants his last year somewhere else",
+            Why::Dismissed | Why::Cut | Why::ProgramDropped | Why::Told => "His own reasons",
+        }
+    }
     fn from_reason(r: &str) -> Why {
         match r {
             "coaching change" => Why::CoachingChange,
@@ -8144,6 +8162,23 @@ pub(crate) fn intent_told(w: &World, id: u32, today: Date) -> Option<&'static st
     w.portal_intents.iter().find(|t| t.is(id)).filter(|t| t.talk <= today).and_then(|_| intent_reason(w, id))
 }
 
+/// The reason he gave you, in words, once the day of his talk with you
+/// has come (sanity check J1: your staff's read, `stay_seen`).
+pub(crate) fn intent_words(w: &World, id: u32, today: Date) -> Option<&'static str> {
+    w.portal_intents.iter().find(|t| t.is(id)).filter(|t| t.talk <= today).map(|t| t.why.told())
+}
+
+/// Your player's wish to leave as your staff's read needs it (sanity check
+/// J1, read only): the day of his talk with you and the bar his lean must
+/// stay above on his day. The bar is his own: only the read's words show
+/// it, through your staff's eye.
+pub(crate) fn intent_of(w: &World, id: u32) -> Option<(Date, f64)> {
+    w.portal_intents.iter().find(|t| t.is(id)).map(|t| (t.talk, t.bar))
+}
+
+/// The lean event of a man who asked to leave and stayed after his talk.
+pub(crate) const STAYED: &str = "decided to stay after talking it over";
+
 /// Your program, when you are its head coach.
 fn talks_first(w: &World) -> Option<usize> {
     fo::program(w)
@@ -8222,7 +8257,7 @@ pub(crate) fn intents_day(w: &mut World) {
                 &format!("{link} entered the transfer portal."),
             );
         } else {
-            w.people[i].cal.lean_events.push((today, "decided to stay after talking it over", 1.0));
+            w.people[i].cal.lean_events.push((today, STAYED, 1.0));
             super::folk::post_mine(
                 w,
                 today,
@@ -8254,6 +8289,7 @@ fn enter_portal(w: &mut World, i: usize, c: usize, entered: Date, decide_by: Dat
     // counts against your budget while he shops (minor bug 375).
     let id = w.people[i].player.id;
     fo::college::drop_deals(w, id);
+    w.kept.note_day(entered, i);
     let p = &mut w.people[i];
     // A multi-year deal ends too, and leaving costs half of what it still
     // owes him (the new NIL scheme, item 12; the Big 12 template): the

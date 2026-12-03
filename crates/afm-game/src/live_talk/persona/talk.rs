@@ -825,6 +825,10 @@ mod recruit_tests;
 mod future_tests;
 
 #[cfg(test)]
+#[path = "stay_tests.rs"]
+mod stay_tests;
+
+#[cfg(test)]
 #[path = "n7_tests.rs"]
 pub(crate) mod n7_tests;
 
