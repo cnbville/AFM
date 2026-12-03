@@ -17,6 +17,14 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.744", date: "3 Dec", title: "Hand freed memory back after a holiday week and a save (SP1)",
+    notes: [
+      "The game now gives memory back right after a holiday week or a save, so it stays lighter on smaller Macs.",
+      "After a holiday week the game releases the memory the week used straight away.",
+      "Saving does the same once the file is written.",
+    ],
+  },
+  {
     v: "0.2.742", date: "2 Dec", title: "Every big action asks first and says what it costs (sanity check lane A1)",
     notes: [
       "Every big move now asks first and tells you exactly what it costs, and taking someone off your own lists can be undone from the toast.",

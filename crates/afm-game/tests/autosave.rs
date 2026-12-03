@@ -108,7 +108,11 @@ fn the_autosave_is_the_world_at_the_tick_and_never_in_the_way() {
     ok(&mut g, "day", json!({}));
     let moved = g.world.as_ref().unwrap().today.to_string();
     assert_eq!(ok(&mut g, "autosave_tick", json!({}))["state"], "saving");
-    let hand = ok(&mut g, "save", json!({ "name": "by hand" }))["saved"].as_str().unwrap().to_string();
+    let saved = ok(&mut g, "save", json!({ "name": "by hand" }));
+    // The screen's word names the save as the Load page lists it, not its
+    // path (sanity check seed 402, K5).
+    assert_eq!(saved["name"], "by hand", "{saved}");
+    let hand = saved["saved"].as_str().unwrap().to_string();
     assert_eq!(ok(&mut g, "autosave_status", json!({}))["state"], "idle");
     assert_eq!(world_date(Path::new(&hand)), moved);
     std::thread::sleep(Duration::from_secs(1));

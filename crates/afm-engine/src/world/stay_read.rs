@@ -46,14 +46,14 @@ pub(crate) const READ_MAX: f64 = 2.0;
 pub const READ_UNDO: &str = "his earlier read, replaced";
 
 const OLD_ROLE_HALF: &str = "the old staff's role counts half under a new head coach";
-const YOUR_WORD: &str = "his head coach's word on his role";
+pub(crate) const YOUR_WORD: &str = "his head coach's word on his role";
 const SEES_START: &str = "sees himself starting next fall";
 const SEES_NEXT: &str = "sees himself next in line next fall";
 const YOUNG_STARTER: &str = "a young starter with seasons left";
-const PROMISE_OPEN: &str = "a promise from his head coach";
+pub(crate) const PROMISE_OPEN: &str = "a promise from his head coach";
 const PROMISE_BROKEN: &str = "his head coach broke a promise";
 const TRUSTS: &str = "trusts his head coach";
-const DOUBTS: &str = "doesn't trust his head coach";
+pub(crate) const DOUBTS: &str = "doesn't trust his head coach";
 /// Coach and player bonds (section 7): x (1 - 0.4 x closeness to the head
 /// coach) x (1 - 0.25 x closeness to his position coach).
 const CLOSE: &str = "close to his coaches";
@@ -61,11 +61,11 @@ const CLOSE: &str = "close to his coaches";
 /// coach is close to.
 const PASSED: &str = "passed over for the coach's guy";
 const HAPPY: &str = "happy where he is";
-const UNHAPPY: &str = "unhappy where he is";
+pub(crate) const UNHAPPY: &str = "unhappy where he is";
 const PAID: &str = "well paid where he is";
-const UNDERPAID: &str = "underpaid where he is";
+pub(crate) const UNDERPAID: &str = "underpaid where he is";
 const CONTRACT: &str = "a multi-year NIL deal with a buyout";
-const LIMIT: &str = "the day's read held at its limit";
+pub(crate) const LIMIT: &str = "the day's read held at its limit";
 pub(crate) const LEVEL: &str = "against every player's read at his level";
 
 /// Every lean event the day's read writes.
@@ -159,6 +159,10 @@ pub(crate) struct Ctx {
     /// deals (`front_office::college::next_year_pay`), by id. Empty when
     /// the desk doesn't pay a program of yours.
     next_deal: HashMap<u32, f64>,
+    /// Level only this division (your staff's read of your own players,
+    /// sanity check J1): its level is the same number, worked out without
+    /// every other division's reads. None levels them all.
+    only: Option<Division>,
 }
 
 /// The money level a program pays at: Power 4, the rest of FBS, FCS, below.
@@ -178,6 +182,17 @@ fn role_key(r: Option<PlayingTime>) -> u8 {
 
 impl Ctx {
     pub(crate) fn new(w: &World, label: i32) -> Ctx {
+        Ctx::build(w, label, None)
+    }
+
+    /// The read's context for one division's players (sanity check J1:
+    /// your staff's read of your own men, read only). Every number a
+    /// player of that division reads is the same as [`Ctx::new`]'s.
+    pub(crate) fn of_division(w: &World, label: i32, div: Division) -> Ctx {
+        Ctx::build(w, label, Some(div))
+    }
+
+    fn build(w: &World, label: i32, only: Option<Division>) -> Ctx {
         let mut returning: HashMap<(usize, usize), Vec<(u32, f64)>> = HashMap::new();
         let mut pay: HashMap<(u8, usize, u8), Vec<f64>> = HashMap::new();
         let nil_era = super::ncaa::nil_era(label);
@@ -214,7 +229,7 @@ impl Ctx {
         let mine = super::front_office::program(w);
         let ai = super::folk::ai_promise::index(w);
         let next_deal = mine.map(|j| super::front_office::college::next_year_pay(w, j)).unwrap_or_default();
-        let mut ctx = Ctx { label, returning, nil_median, nil_era, mine, level: HashMap::new(), ai, next_deal };
+        let mut ctx = Ctx { label, returning, nil_median, nil_era, mine, level: HashMap::new(), ai, next_deal, only };
         ctx.levels(w);
         ctx
     }
@@ -225,10 +240,14 @@ impl Ctx {
         let mut sums: HashMap<Division, (f64, f64)> = HashMap::new();
         for i in readable(w) {
             let p = &w.people[i];
+            let div = w.programs[p.college.unwrap()].division;
+            if ctx.only.is_some_and(|d| d != div) {
+                continue;
+            }
             let prev: f64 = p.cal.lean_events.iter().filter(|e| is_read(e.1)).map(|e| e.2).product();
             let lean = p.cal.lean / prev;
-            let f: f64 = raw(w, ctx, i).iter().map(|x| x.1).product();
-            let s = sums.entry(w.programs[p.college.unwrap()].division).or_default();
+            let f: f64 = raw(w, ctx, i, &What::NOW).iter().map(|x| x.1).product();
+            let s = sums.entry(div).or_default();
             s.0 += lean * f;
             s.1 += lean;
         }
@@ -336,7 +355,7 @@ pub(crate) fn promise_belief(w: &World, _ctx: &Ctx, i: usize, pr: &super::folk::
 }
 
 /// The role a playing-time promise gives him.
-fn promised_role(kind: PromiseKind) -> Option<PlayingTime> {
+pub(crate) fn promised_role(kind: PromiseKind) -> Option<PlayingTime> {
     match kind {
         PromiseKind::Start | PromiseKind::Join(0) => Some(PlayingTime::Starter),
         PromiseKind::Snaps | PromiseKind::Join(_) => Some(PlayingTime::Rotation),
@@ -383,7 +402,27 @@ fn promises<'a>(w: &'a World, ctx: &Ctx, i: usize) -> (Option<&'a super::folk::t
 /// against his division's and held to the floor and ceiling. Empty when
 /// he has no lean to read.
 pub(crate) fn read(w: &World, ctx: &Ctx, i: usize) -> Vec<(&'static str, f64)> {
-    let mut parts = raw(w, ctx, i);
+    read_if(w, ctx, i, &What::NOW)
+}
+
+/// A what-if on the day's read (sanity check J1, read only: nothing in
+/// the world moves): his trust in his head coach and his mood moved by
+/// these, and a word on his role as he would hear it now (the role and
+/// his belief). [`What::NOW`] reads him as he is, so `read` is unchanged.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct What {
+    pub trust: f32,
+    pub mood: f32,
+    pub word: Option<(PlayingTime, f64)>,
+}
+
+impl What {
+    pub(crate) const NOW: What = What { trust: 0.0, mood: 0.0, word: None };
+}
+
+/// The day's read as it would be with `what` (see [`What`]).
+pub(crate) fn read_if(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'static str, f64)> {
+    let mut parts = raw(w, ctx, i, what);
     if parts.is_empty() {
         return parts;
     }
@@ -402,7 +441,7 @@ pub(crate) fn read(w: &World, ctx: &Ctx, i: usize) -> Vec<(&'static str, f64)> {
 }
 
 /// The read's own parts, before levelling and the limit.
-fn raw(w: &World, ctx: &Ctx, i: usize) -> Vec<(&'static str, f64)> {
+fn raw(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'static str, f64)> {
     let p = &w.people[i];
     let mut parts: Vec<(&'static str, f64)> = Vec::new();
     if p.stage != Stage::College || p.cal.lean <= 0.0 {
@@ -426,6 +465,15 @@ fn raw(w: &World, ctx: &Ctx, i: usize) -> Vec<(&'static str, f64)> {
         // An AI head coach's word (promises lane P2), as yours.
         ctx.ai.get(&p.player.id).map_or((None, false), |x| (x.0.map(|(r, b)| (r, b.clamp(0.2, 1.0))), x.1))
     };
+    // A word not said yet (a what-if): it stands where it promises as much
+    // as the open one or more, as a new promise of a kind replaces the old.
+    let word = match (word, what.word) {
+        (Some(old), Some(new)) if (new.0 as u8) > (old.0 as u8) => Some(old),
+        (_, Some((r, b))) => Some((r, b.clamp(0.2, 1.0))),
+        (old, None) => old,
+    };
+    let trust = (p.trust + what.trust).clamp(0.0, 1.0);
+    let mood = (p.mood + what.mood).clamp(-1.0, 1.0);
     if let Some(b0) = camp.map(|e| e.2) {
         // 2a: a new head coach hasn't seen him practice; the old staff's
         // role counts half, his own guess the other half.
@@ -468,7 +516,7 @@ fn raw(w: &World, ctx: &Ctx, i: usize) -> Vec<(&'static str, f64)> {
     }
     // 6: trust in his current head coach only.
     if w.programs[c].head_coach.is_some_and(|h| h as u32 == p.trust_in) {
-        let f = (1.0 - (p.trust as f64 - 0.5)).clamp(0.7, 1.3);
+        let f = (1.0 - (trust as f64 - 0.5)).clamp(0.7, 1.3);
         if (f - 1.0).abs() > 0.01 {
             parts.push((if f < 1.0 { TRUSTS } else { DOUBTS }, f));
         }
@@ -484,7 +532,7 @@ fn raw(w: &World, ctx: &Ctx, i: usize) -> Vec<(&'static str, f64)> {
         parts.push((PASSED, f));
     }
     // 8: his mood today.
-    let f = (1.0 - 0.5 * p.mood as f64).clamp(0.75, 1.4);
+    let f = (1.0 - 0.5 * mood as f64).clamp(0.75, 1.4);
     if (f - 1.0).abs() > 0.01 {
         parts.push((if f < 1.0 { HAPPY } else { UNHAPPY }, f));
     }
@@ -497,7 +545,7 @@ fn raw(w: &World, ctx: &Ctx, i: usize) -> Vec<(&'static str, f64)> {
         && rate > 0.0
     {
         let m = (6.0 * p.family.own_wants.money).clamp(0.0, 2.0);
-        let wants_out = parts.iter().map(|x| x.1).product::<f64>() > 1.0 || p.mood < -0.15;
+        let wants_out = parts.iter().map(|x| x.1).product::<f64>() > 1.0 || mood < -0.15;
         // His school's keep-him offer is his money now (the new NIL scheme,
         // item 9); a richer school's top bid well past it pulls him out as
         // being underpaid does (proposed, not confirmed: past 1.5 times).
@@ -546,6 +594,28 @@ pub(crate) fn apply(p: &mut super::Person, date: Date, parts: &[(&'static str, f
         p.cal.lean *= f;
         p.cal.lean_events.push((date, why, f));
     }
+}
+
+/// The parts of the read written last (sanity check J1: your staff's read
+/// of a man whose day isn't coming): the read's events since the one
+/// before was taken back out.
+pub(crate) fn last_read(p: &super::Person) -> impl Iterator<Item = (&'static str, f64)> + '_ {
+    let ev = &p.cal.lean_events;
+    let from = ev.iter().rposition(|e| e.1 == READ_UNDO).map_or(0, |k| k + 1);
+    ev[from..].iter().filter(|e| is_read(e.1)).map(|e| (e.1, e.2))
+}
+
+/// His lean as his own day's read would leave it today (sanity check J1,
+/// read only): the lean with the last read taken out and this one in, as
+/// [`apply`] writes it, with `what` moved (see [`What`]).
+pub(crate) fn lean_if(w: &World, ctx: &Ctx, i: usize, what: &What) -> f64 {
+    let p = &w.people[i];
+    let prev: f64 = p.cal.lean_events.iter().filter(|e| is_read(e.1)).map(|e| e.2).product();
+    let now: f64 = read_if(w, ctx, i, what).iter().map(|x| x.1).product();
+    if (now / prev - 1.0).abs() < 1e-9 {
+        return p.cal.lean;
+    }
+    p.cal.lean / prev * now
 }
 
 /// Reads every college player with a lean today (a window's day).

@@ -28,6 +28,7 @@ use afm_engine::world::program::GradeCat;
 use afm_engine::world::{Stage, World, geo};
 use serde_json::{Value, json};
 
+use super::place::ord;
 use crate::views::{self, TeamRef};
 
 /// The seven reasons, in the engine's order.
@@ -44,17 +45,6 @@ pub(crate) const REASONS: [&str; 7] = [
 /// The talk groups that speak to each reason (what his file reads).
 const GROUPS: [Group; 7] =
     [Group::Home, Group::PlayingTime, Group::Money, Group::League, Group::Winning, Group::School, Group::People];
-
-fn ord(n: usize) -> String {
-    let s = match (n % 10, n % 100) {
-        (_, 11..=13) => "th",
-        (1, _) => "st",
-        (2, _) => "nd",
-        (3, _) => "rd",
-        _ => "th",
-    };
-    format!("{n}{s}")
-}
 
 /// Your calls, home visit and campus talk with him, and his visit to you:
 /// how well your staff knows him.
@@ -396,7 +386,6 @@ fn read(w: &World, j: usize, i: usize, t: &PortalTarget, s: &Stand) -> Value {
     }
     let who = coordinator(w, j).map(|c| w.coaches[c].name.clone());
     json!({
-        "place": you.as_ref().map(|y| y.place), "place_text": you.as_ref().map(|y| ord(y.place as usize)),
         "schools": s.schools, "versus": other.map(|o| w.program_name(o.program).to_string()),
         "ahead": ahead.into_iter().take(3).collect::<Vec<_>>(), "behind": behind.into_iter().take(3).collect::<Vec<_>>(),
         "columns": columns, "rows": rows, "contacts": contacts(t),
@@ -515,13 +504,5 @@ mod tests {
         assert_eq!(money_rel(1.0, 1.0), "about the same as ours");
         assert_eq!(money_rel(2.0, 1.0), "about twice ours");
         assert_eq!(money_rel(2.0, 0.0), "real money, and we offered none");
-    }
-
-    #[test]
-    fn places_read_as_words() {
-        assert_eq!(ord(1), "1st");
-        assert_eq!(ord(4), "4th");
-        assert_eq!(ord(12), "12th");
-        assert_eq!(ord(22), "22nd");
     }
 }

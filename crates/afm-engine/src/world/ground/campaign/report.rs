@@ -109,17 +109,24 @@ fn spring_words(n: usize) -> &'static str {
     }
 }
 
+/// A spring's name, the report's and the page's before it is written:
+/// "Your first spring", then "Your second spring at Georgia State",
+/// counted by the reports of the springs before it in this job.
+pub fn spring_title(w: &World, prog: usize, year: i32) -> String {
+    let springs = 1 + w.ground.campaign.reports.iter().filter(|r| r.year < year).count();
+    match spring_words(springs) {
+        "" => format!("Your {year} spring at {}", w.program_name(prog)),
+        s if springs == 1 => format!("Your {s} spring"),
+        s => format!("Your {s} spring at {}", w.program_name(prog)),
+    }
+}
+
 /// Builds the report at the verdict.
 pub(crate) fn build(w: &World, prog: usize, d: Date) -> Report {
     let c = &w.ground.campaign;
     let year = c.year;
     let class = c.class;
-    let springs = 1 + c.reports.iter().filter(|r| r.year < year).count();
-    let title = match spring_words(springs) {
-        "" => format!("Your {year} spring at {}", w.program_name(prog)),
-        s if springs == 1 => format!("Your {s} spring"),
-        s => format!("Your {s} spring at {}", w.program_name(prog)),
-    };
+    let title = spring_title(w, prog, year);
     // The goals: this spring's, each with its reading now.
     let goals: Vec<GoalLine> = c
         .goals

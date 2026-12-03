@@ -73,13 +73,38 @@ fn unreadable_why(written: &str, writer: Option<&str>, ours: Option<&str>, detai
     }
 }
 
-pub fn write_world(w: &World, path: &Path) -> Result<(), String> {
+/// Writes a save or a world file. The system's error is kept, so a save
+/// by hand and the autosave can say why it failed (`write_failed`).
+pub fn write_world(w: &World, path: &Path) -> std::io::Result<()> {
     let written = now_utc();
     // Written to a temporary file first, so a failed save never breaks the old one.
     let tmp = path.with_extension("partial");
     let card = Some(crate::cards::card(w));
-    afm_engine::save::write_world(w, &tmp, env!("CARGO_PKG_VERSION"), &written, card).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+    afm_engine::save::write_world(w, &tmp, env!("CARGO_PKG_VERSION"), &written, card)?;
+    std::fs::rename(&tmp, path)
+}
+
+/// Why a file could not be written, and what to do about it, in plain
+/// words (sanity check seed 402, K5): the system's own "No space left on
+/// device (os error 28)" says little, and a failed autosave said nothing.
+/// The old file is always still there (`write_world` writes beside it).
+pub fn write_failed(e: &std::io::Error) -> (String, &'static str) {
+    use std::io::ErrorKind as K;
+    match e.kind() {
+        K::StorageFull | K::QuotaExceeded | K::FileTooLarge => {
+            ("the disk is full".into(), "Free some space on the disk, then save again.")
+        }
+        K::PermissionDenied => (
+            "AFM isn't allowed to write to its saves folder".into(),
+            "Check the folder's permissions (Get Info in Finder), then save again.",
+        ),
+        K::ReadOnlyFilesystem => {
+            ("the disk holding AFM's saves can't be written to".into(), "Free the disk for writing, then save again.")
+        }
+        K::OutOfMemory => ("there wasn't enough free memory".into(), "Close other apps, then save again."),
+        // Anything else in the system's own words, for a bug report.
+        _ => (format!("the system said: {e}"), "Save again; if it fails again, report the bug."),
+    }
 }
 
 /// The JSON block at the front of a world file, read without loading it.

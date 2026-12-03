@@ -213,13 +213,15 @@ const FICTIONAL: [&[&str]; 32] = [
     &["Senators", "Football Team", "Admirals"],
 ];
 
-/// A real club name's nickname and its place ("Washington Football Team":
-/// "Washington", "Football Team").
-fn split_name(name: &str) -> (&str, &str) {
-    let cut = if name.ends_with("Football Team") {
-        name.len() - "Football Team".len()
-    } else {
-        name.rfind(' ').map_or(0, |i| i + 1)
+/// Any club's name as its place and its nickname: the last word, or a
+/// nickname of two ("Washington Football Team": "Washington", "Football
+/// Team"; "Winnipeg Blue Bombers": "Winnipeg", "Blue Bombers"; "San
+/// Francisco 49ers": "San Francisco", "49ers").
+pub fn split_name(name: &str) -> (&str, &str) {
+    let mut two = std::iter::once("Football Team").chain(crate::world::pro::other::TWO_WORDS.iter().copied());
+    let cut = match two.find(|t| name.ends_with(t)) {
+        Some(t) => name.len() - t.len(),
+        None => name.rfind(' ').map_or(0, |i| i + 1),
     };
     (name[..cut].trim_end(), &name[cut..])
 }

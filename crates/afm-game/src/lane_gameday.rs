@@ -22,6 +22,7 @@ use afm_engine::game::playbook::{
     Backfield, Coverage, DefCall, DefPersonnel, Formation, FrontLook, Motion, OffCall, PASS_CONCEPTS, Personnel,
     PlayKind, Pressure, RUN_CONCEPTS, Set, Stunt, call_family,
 };
+use afm_engine::game::sim::out_for;
 use afm_engine::game::stats::{GameStats, PlayRecord, PlayType};
 use afm_engine::game::win_chance;
 use afm_engine::game::{GameResult, GameTeam};
@@ -1160,7 +1161,7 @@ fn play_row(r: &PlayRecord, names: &film::Names, sides: &[String; 2], mine: usiz
         "td": r.touchdown,
         "turnover": r.turnover,
         "officiating": r.officiating.as_ref().map(|o| page::with_names(&o.note, names)),
-        "injuries": r.injuries.iter().map(|i| format!("{} is hurt ({}, about {:.0} weeks)", name(i.id), i.kind.name(), i.weeks)).collect::<Vec<_>>(),
+        "injuries": r.injuries.iter().map(|i| format!("{} is hurt ({}, about {})", name(i.id), i.kind.name(), out_for(i.days()))).collect::<Vec<_>>(),
         "wp_home": wp,
         "x": 100.0 - r.yardline_100,
         "gain": r.yards,

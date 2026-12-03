@@ -174,6 +174,9 @@ pub(crate) fn day(w: &mut World, d: Date) {
     };
     let mut fresh: Vec<KidRace> = Vec::new();
     let mut lines: Vec<(u32, RaceWeek)> = Vec::new();
+    // Every school's paid line read once for the week's races
+    // (`recruiting::PaidScope`).
+    let paid = crate::world::recruiting::PaidScope::open(w);
     for &i in &kids {
         let id = w.people[i].player.id;
         let have = w.front_office.race.kids.iter().find(|k| k.id == id);
@@ -201,6 +204,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
             None => fresh.push(KidRace { id, base, weeks: vec![week] }),
         }
     }
+    drop(paid);
     let log = &mut w.front_office.race;
     for (id, week) in lines {
         if let Some(k) = log.kids.iter_mut().find(|k| k.id == id) {

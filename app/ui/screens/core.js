@@ -767,6 +767,15 @@ async function drawBeside(fresh, from) {
   const anchor = fresh ? null : anchorOf(from, body);
   const keepTitle = S.title;
   S.besideDrawing = true;
+  // A page that takes its time says so, and one that fails says why with a
+  // way to try again, as the screen does (app.js, `render`; K5): a new page
+  // in its own place, the page drawn again dimmed where it is.
+  const wait = setTimeout(() => {
+    if (S.beside !== b) return;
+    if (!fresh) return body.setAttribute("aria-busy", "true");
+    body.innerHTML = `<div class="pad">${loadingPart("")}</div>`;
+    loadingClock(body, Date.now() - LOADING_AFTER);
+  }, LOADING_AFTER);
   try {
     const html = await screens[b.screen](b.args);
     if (S.beside !== b) return;
@@ -775,8 +784,15 @@ async function drawBeside(fresh, from) {
     body.scrollTop = top;
     keepAnchor(body, anchor);
     bigWire();
-  } catch (e) { body.innerHTML = `<div class="empty">${esc(e.message || e)}</div>`; }
-  finally { S.besideDrawing = false; S.title = keepTitle; }
+  } catch (e) {
+    console.error(e);
+    if (S.beside === b) body.innerHTML = `<div class="pad">${failedPart("", failedWhy(e), '<button class="st-btn small primary" data-act="besideretry">Try again</button>')}</div>`;
+  } finally {
+    clearTimeout(wait);
+    body.removeAttribute("aria-busy");
+    S.besideDrawing = false;
+    S.title = keepTitle;
+  }
 }
 function openWindow(screen, args) {
   // The Mac app has one window: ⌘-click opens the page wide beside the
@@ -1303,12 +1319,6 @@ async function showReveals(n) {
   if (x.recap) BM.recap = x.recap;
   if (!document.querySelector(".reveal-room")) { BM.n = 0; nextReveal(); }
 }
-// Cap lettering: initials of a long name, the first letters of a short one.
-function bmAbbr(name) {
-  const words = String(name).split(/\s+/).filter((x) => x && !/^(of|the|at|and|&)$/i.test(x));
-  const s = words.length <= 1 ? (words[0] || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 4) : words.map((x) => x[0]).join("").slice(0, 4);
-  return s.toUpperCase();
-}
 function bmShade(c, pct) { return `color-mix(in oklab, ${c} ${pct}%, #000)`; }
 function bmFrame(r, inner, opt = {}) {
   const c = r.colors || ["#a71930", "#322f2b"];
@@ -1323,8 +1333,9 @@ function bmFrame(r, inner, opt = {}) {
 function bmHatTable(r) {
   const hats = r.hats.map((h, i) => {
     const c = h.colors || ["#666", "#333"];
-    const ab = bmAbbr(h.name);
-    return `<div class="bm-hat${i === r.chosen ? " pick" : ""}"><span class="nub" style="background:${c[0]}"></span><span class="cap" style="background:${c[0]};color:#fff;font-size:${ab.length > 2 ? 24 : 36}px">${esc(ab)}</span><span class="brim" style="background:${bmShade(c[0], 70)}"></span></div>`;
+    // The school's short name, the one on its crest ("LOU").
+    const ab = h.short || h.name;
+    return `<div class="bm-hat${i === r.chosen ? " pick" : ""}"><span class="nub" style="background:${c[0]}"></span><span class="cap" style="background:${c[0]};color:#fff;font-size:${ab.length > 4 ? 20 : ab.length > 2 ? 24 : 36}px">${esc(ab)}</span><span class="brim" style="background:${bmShade(c[0], 70)}"></span></div>`;
   }).join("");
   const names = r.hats.map((h) => `<div><b>${esc(h.name)}</b></div>`).join("");
   const room = r.room ? `<div class="bm-room">${esc(r.room)}</div>` : "";
@@ -1641,6 +1652,7 @@ async function coreAct(act, el, ev) {
       return true;
     }
     case "besideclose": closeBeside(); return true;
+    case "besideretry": drawBeside(true); return true;
     case "besidefull": { const b = S.beside; closeBeside(); go(b.screen, b.args); return true; }
     case "l7pitch": {
       try { const r = await api("hs_pitch", { id: Number(d.id) }); toast(r.text); refresh(el); } catch (e) { toast(e.message); }
@@ -1920,7 +1932,11 @@ screens.home = async () => {
   const boss = x.boss;
   const bossCard = `<div class="boss">${face({ name: boss.name }, 44)}<div><b>${esc(boss.name)}</b><small>${esc(boss.role)}${boss.date ? " · " + esc(boss.date) : ""}</small>${boss.line ? `<p>"${esc(boss.line)}"</p>` : '<p class="muted">Nothing from him lately.</p>'}${boss.mail ? `<a class="link small" data-act="openmail" data-id="${boss.mail}">Read the letter</a>` : ""}</div></div>`;
   const mail = x.mail.length ? `<div class="mlist compact">${x.mail.map(mailRow).join("")}</div>` : '<div class="empty">Nothing in the inbox.</div>';
-  return `${car}<div class="pad home">
+  // Your first week as a path (sanity check H2, firstweek.js): on top while
+  // the week lasts, in place of the Needs you panel, whose rows it holds.
+  const fw = x.first_week && typeof fwPath === "function" ? `<div class="pad fw-pad">${fwPath(x.first_week)}</div>` : "";
+  const needs = fw ? "" : `<div class="panel"><h2>Needs you <small>${x.needs && x.needs.length ? `${x.needs.length} open · <a class="link" data-go="inbox" data-args='{"show":"need"}'>all of them</a>` : "what waits on your call"}</small></h2>${needsHtml(x.needs || [], 6)}</div>`;
+  return `${fw}${car}<div class="pad home">
     ${gotoLine([[S.status.unread ? `Inbox · ${S.status.unread} unread` : "Inbox", "inbox"], ["Calendar", "calendar"], ["Squad", "roster"], ["Standings", "standings"], ["History", "history"], ["News", "news"], ["My players", "myplayers"]])}
     <div class="home-grid">
       <div class="col">
@@ -1930,7 +1946,7 @@ screens.home = async () => {
         <div class="panel"><h2>Around football <small>what concerns you</small></h2>${x.around.length ? `<div class="feed">${x.around.map((e) => `<div class="feed-row"><span class="feed-when">${esc(e.date)}</span><span class="feed-kind">${esc(e.kind)}</span><span>${rich(e.text)}</span></div>`).join("")}</div>` : '<div class="empty">Quiet around the league.</div>'}</div>
       </div>
       <div class="col">
-        <div class="panel"><h2>Needs you <small>${x.needs && x.needs.length ? `${x.needs.length} open · <a class="link" data-go="inbox" data-args='{"show":"need"}'>all of them</a>` : "what waits on your call"}</small></h2>${needsHtml(x.needs || [], 6)}</div>
+        ${needs}
         <div class="panel"><h2>The next seven days</h2>${week}</div>
         <div class="panel"><h2>${esc(boss.role)}</h2>${bossCard}</div>
         <div class="panel"><h2>${esc(x.team.name)} in words</h2><div class="words">${x.words.map((w) => `<p>${rich(w)}</p>`).join("")}</div></div>

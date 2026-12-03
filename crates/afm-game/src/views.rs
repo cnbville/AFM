@@ -131,6 +131,59 @@ pub fn team_name(w: &World, t: TeamRef) -> String {
     }
 }
 
+/// A team's short name, the one every screen writes on a cap, a crest, a
+/// chart's foot or a button ("LOU", "OSU", "KC"). A club goes by its city
+/// (`franchise::split_name`): the first three letters of a one-word city
+/// ("DAL"), else its initials ("KC", "SF"), and New York's and Los
+/// Angeles' two clubs add their nickname's ("NYG", "LAR"). A school: a
+/// name in capitals stays as it is ("UCLA", "TCU",
+/// "UConn" as "UCONN"), and so does one of four letters or fewer ("IOWA");
+/// a State takes its initials and "SU" ("OSU", "SDSU", "NCSU") and an A&M
+/// its initials and "AMU" ("TAMU"); two words or more their initials
+/// ("ND", "BC", "SFA"); one word its first three letters ("LOU", "HOW",
+/// "ALA"). A state in brackets is left out ("Miami (FL)" is "MIA").
+pub fn short_name(name: &str, club: bool) -> String {
+    let caps = |x: &str| x.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_uppercase();
+    // A word in capitals gives all its letters ("NC", "UT", "A&M"), any
+    // other its first.
+    let initial = |x: &str| {
+        if x.chars().any(char::is_lowercase) {
+            x.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().collect()).unwrap_or_default()
+        } else {
+            caps(x)
+        }
+    };
+    if club {
+        let (place, nick) = afm_engine::world::franchise::split_name(name);
+        let city: Vec<&str> = place.split_whitespace().collect();
+        if let [one] = city.as_slice() {
+            return caps(one).chars().take(3).collect();
+        }
+        if !city.is_empty() {
+            let mut s: String = city.iter().map(|x| initial(x)).collect();
+            if s == "NY" || s == "LA" {
+                s.push_str(&initial(nick));
+            }
+            return s;
+        }
+    }
+    let words: Vec<&str> = name
+        .split(|c: char| c.is_whitespace() || c == '-')
+        .filter(|x| !x.is_empty() && !x.starts_with('(') && !matches!(*x, "of" | "the" | "at" | "and" | "&"))
+        .collect();
+    match words.as_slice() {
+        [] => String::new(),
+        [one] => {
+            let s = caps(one);
+            let capitals = one.chars().take(2).all(char::is_uppercase);
+            if capitals || s.chars().count() <= 4 { s } else { s.chars().take(3).collect() }
+        }
+        [rest @ .., "State"] => rest.iter().map(|x| initial(x)).collect::<String>() + "SU",
+        [rest @ .., "A&M"] => rest.iter().map(|x| initial(x)).collect::<String>() + "AMU",
+        _ => words.iter().map(|x| initial(x)).collect(),
+    }
+}
+
 pub fn team_colors(w: &World, t: TeamRef) -> [String; 2] {
     match t {
         TeamRef::Nfl(i) => colors::nfl(&w.nfl_team_name(i), i),
@@ -3594,5 +3647,44 @@ mod season_tests {
         assert_eq!(newest_year(Some(2019), [2024, 2026], 2000), 2026);
         assert_eq!(newest_year(Some(2023), [], 2000), 2023);
         assert_eq!(newest_year(None, [], 2000), 2000);
+    }
+}
+
+#[cfg(test)]
+mod short_name_tests {
+    use super::short_name;
+
+    #[test]
+    fn every_screen_shortens_a_team_one_way() {
+        // Schools (the reveal's hats read "HOWA" for Howard before).
+        for (name, short) in [
+            ("Howard", "HOW"),
+            ("Louisville", "LOU"),
+            ("Alabama", "ALA"),
+            ("Iowa", "IOWA"),
+            ("UCLA", "UCLA"),
+            ("UConn", "UCONN"),
+            ("Ohio State", "OSU"),
+            ("San Diego State", "SDSU"),
+            ("NC State", "NCSU"),
+            ("Texas A&M", "TAMU"),
+            ("Notre Dame", "ND"),
+            ("Miami (FL)", "MIA"),
+            ("Stephen F. Austin", "SFA"),
+        ] {
+            assert_eq!(short_name(name, false), short, "{name}");
+        }
+        // Clubs by their city, a nickname of two words left off.
+        for (name, short) in [
+            ("Dallas Cowboys", "DAL"),
+            ("Kansas City Chiefs", "KC"),
+            ("San Francisco 49ers", "SF"),
+            ("New York Giants", "NYG"),
+            ("Los Angeles Rams", "LAR"),
+            ("Washington Football Team", "WAS"),
+            ("Winnipeg Blue Bombers", "WIN"),
+        ] {
+            assert_eq!(short_name(name, true), short, "{name}");
+        }
     }
 }

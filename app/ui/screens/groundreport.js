@@ -42,8 +42,8 @@ screens.groundreport = async (args) => {
   if (!x.ready) {
     title("Ground report", "Written at the verdict");
     return `<div class="pad sl gr"><div class="gr-top"><div><h1>The ground report</h1><small>Not written yet</small></div></div>
-      <section class="gr-pb gr-wait"><div class="gr-lab">Your first spring · still going</div>
-        <p class="gr-q">The report comes at the verdict, on ${esc(dateWords(x.verdict))}.</p>
+      <section class="gr-pb gr-wait"><div class="gr-lab">${esc(x.head)}</div>
+        <p class="gr-q">${esc(x.line)}</p>
         <p class="gr-empty">It reads your goals as verdicts, the kids you found, where your ground moved from February to August, who outworked whom and what you missed. Until then the week, the map and the leads are where the spring is played.</p>
         <div class="gr-two"><button class="st-btn glass" data-go="groundweek">The meeting</button><button class="st-btn glass" data-go="ground">The map</button></div></section></div>`;
   }

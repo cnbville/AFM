@@ -320,7 +320,8 @@ impl Game {
                 self.save_path = Some(path.clone());
                 // The write's buffers go back, as after a Continue.
                 memory::hand_back();
-                Ok(json!({ "saved": path.display().to_string() }))
+                // The name as the Load page lists it, for the screen's word.
+                Ok(json!({ "saved": path.display().to_string(), "name": setup::save_name(&path) }))
             }
             "rename_save" => setup::rename_save(self, args),
             "delete_save" => setup::delete_save(self, args),

@@ -14,7 +14,7 @@ use afm_engine::positions::Position;
 use afm_engine::world::folk::Team;
 use afm_engine::world::folk::claims::Group as PullGroup;
 use afm_engine::world::front_office::college::{self as desk, Source, Standing, VisitKind, VisitState};
-use afm_engine::world::front_office::{Duty, Owner, chain, dollars, portal, walk_ons as walk};
+use afm_engine::world::front_office::{Duty, Owner, chain, dollars, places, portal, walk_ons as walk};
 use afm_engine::world::program::NilTrend;
 use afm_engine::world::{Person, Stage, Visit, World, geo, ncaa};
 use serde_json::{Value, json};
@@ -321,7 +321,9 @@ fn staff_line(who: &str, d: Duty) -> String {
     match d {
         Duty::Board => format!("{who} ranks the board; his offers and pulls wait for your signature each week."),
         Duty::Visits => format!("{who} brings the board's top names in for visits."),
-        Duty::Portal => "Your staff chases the transfers who fill the two-deep's holes.".into(),
+        Duty::Portal => {
+            "Your staff watches the transfers at your thin spots and chases the ones its tape calls fits.".into()
+        }
         _ => "Your collective pays the roster by what each player means to the team.".into(),
     }
 }
@@ -495,61 +497,70 @@ fn reader_role(w: &World, j: usize, pos: Position) -> String {
 }
 
 /// His interest in your program in your staff's words: a headline, a
-/// tone, a reason, and who leads.
+/// tone, a reason, who leads, and your place in his race while you are in
+/// it (lane J6: the same read as his file).
 pub(crate) struct Interest {
     pub(crate) words: String,
     pub(crate) tone: &'static str,
     pub(crate) reason: String,
     pub(crate) leader: Option<usize>,
+    pub(crate) place: Option<super::place::Line>,
+}
+
+impl Interest {
+    fn new(words: impl Into<String>, tone: &'static str, reason: impl Into<String>, leader: Option<usize>) -> Interest {
+        Interest { words: words.into(), tone, reason: reason.into(), leader, place: None }
+    }
 }
 
 pub(crate) fn interest(w: &World, j: usize, i: usize, offered: bool) -> Interest {
     let p = &w.people[i];
-    let s = desk::standing(p, j);
-    let first = p.name.split_whitespace().next().unwrap_or("He").to_string();
-    match s {
+    match desk::standing(p, j) {
         Standing::SignedHere if p.cal.signed.is_some_and(|x| x.walk_on) => {
-            return Interest {
-                words: "Walking on with you".into(),
-                tone: "good",
-                reason: "A preferred walk-on: a roster place without a scholarship.".into(),
-                leader: Some(j),
-            };
+            return Interest::new(
+                "Walking on with you",
+                "good",
+                "A preferred walk-on: a roster place without a scholarship.",
+                Some(j),
+            );
         }
         Standing::SignedHere => {
-            return Interest {
-                words: "Signed with you".into(),
-                tone: "good",
-                reason: "His letter is in. He's yours.".into(),
-                leader: Some(j),
-            };
+            return Interest::new("Signed with you", "good", "His letter is in. He's yours.", Some(j));
         }
-        Standing::Enrolled => {
-            return Interest {
-                words: "On campus".into(),
-                tone: "good",
-                reason: "Enrolled with you.".into(),
-                leader: Some(j),
-            };
-        }
+        Standing::Enrolled => return Interest::new("On campus", "good", "Enrolled with you.", Some(j)),
         Standing::SignedElsewhere => {
             let x = p.cal.signed.unwrap();
-            let (words, reason) = if x.walk_on {
-                (
+            return if x.walk_on {
+                Interest::new(
                     format!("Walking on at {}", name(w, x.program)),
+                    "bad",
                     "A preferred walk-on there: no letter, but his mind is made up.",
+                    Some(x.program),
                 )
             } else {
-                (format!("Signed with {}", name(w, x.program)), "A signed letter binds him.")
+                Interest::new(
+                    format!("Signed with {}", name(w, x.program)),
+                    "bad",
+                    "A signed letter binds him.",
+                    Some(x.program),
+                )
             };
-            return Interest { words, tone: "bad", reason: reason.into(), leader: Some(x.program) };
         }
-        Standing::Gone => {
-            return Interest { words: "Off the market".into(), tone: "bad", reason: String::new(), leader: None };
-        }
+        Standing::Gone => return Interest::new("Off the market", "bad", "", None),
         _ => {}
     }
+    // His race is live: the words, and your place in it from the same read.
     let race = desk::race_at(w, i);
+    let mut it = live_interest(w, j, i, offered, &race);
+    it.place = super::place::line(w, j, p.player.id, false, &race);
+    it
+}
+
+/// His interest while his race is live (open, or committed to you or to
+/// another school), from his race (`race`, best first).
+fn live_interest(w: &World, j: usize, i: usize, offered: bool, race: &[(usize, f64)]) -> Interest {
+    let p = &w.people[i];
+    let first = p.name.split_whitespace().next().unwrap_or("He").to_string();
     let mine = if offered { race.iter().find(|r| r.0 == j).map(|r| r.1) } else { None };
     let yours = mine.unwrap_or_else(|| desk::appeal_of(w, i, j) - 0.12);
     let best = race.iter().find(|r| r.0 != j).copied();
@@ -559,63 +570,57 @@ pub(crate) fn interest(w: &World, j: usize, i: usize, offered: bool) -> Interest
         if c.0 == j {
             let pushing = best.filter(|b| b.1 > yours - 0.5 * hold);
             return match pushing {
-                Some(b) => Interest {
-                    words: format!("Committed to you, {} pushing", name(w, b.0)),
-                    tone: "warn",
-                    reason: format!("{} keeps calling. Keep him close.", name(w, b.0)),
-                    leader: Some(j),
-                },
-                None => Interest {
-                    words: "Committed to you".into(),
-                    tone: "good",
-                    reason: format!("{first} committed on {}. He sounds settled.", day_text(c.1)),
-                    leader: Some(j),
-                },
+                Some(b) => Interest::new(
+                    format!("Committed to you, {} pushing", name(w, b.0)),
+                    "warn",
+                    format!("{} keeps calling. Keep him close.", name(w, b.0)),
+                    Some(j),
+                ),
+                None => Interest::new(
+                    "Committed to you",
+                    "good",
+                    format!("{first} committed on {}. He sounds settled.", day_text(c.1)),
+                    Some(j),
+                ),
             };
         }
         let theirs = race.iter().find(|r| r.0 == c.0).map_or(0.0, |r| r.1);
         let listening = yours > theirs - hold;
-        return Interest {
-            words: if listening {
+        return Interest::new(
+            if listening {
                 format!("Committed to {}, listening", name(w, c.0))
             } else {
                 format!("Committed to {}, firm", name(w, c.0))
             },
-            tone: if listening { "warn" } else { "bad" },
-            reason: if listening {
+            if listening { "warn" } else { "bad" },
+            if listening {
                 format!("He still takes your calls. {reason}")
             } else {
                 format!("He committed on {}. It would take something big.", day_text(c.1))
             },
-            leader: Some(c.0),
-        };
+            Some(c.0),
+        );
     }
     let Some(b) = best else {
-        return Interest {
-            words: if offered { "Your offer is his only one".into() } else { "Nobody has offered".into() },
-            tone: if offered { "good" } else { "" },
+        return Interest::new(
+            if offered { "Your offer is his only one" } else { "Nobody has offered" },
+            if offered { "good" } else { "" },
             reason,
-            leader: offered.then_some(j),
-        };
+            offered.then_some(j),
+        );
     };
     let gap = yours - b.1;
     let other = name(w, b.0);
     if !offered {
-        return Interest {
-            words: if gap > -0.05 { "Would listen to an offer".into() } else { format!("Looking at {other}") },
-            tone: "",
+        return Interest::new(
+            if gap > -0.05 { "Would listen to an offer".to_string() } else { format!("Looking at {other}") },
+            "",
             reason,
-            leader: Some(b.0),
-        };
+            Some(b.0),
+        );
     }
-    let (words, tone) = match gap {
-        g if g > 0.08 => ("Leaning your way".to_string(), "good"),
-        g if g > 0.025 => ("You lead".to_string(), "good"),
-        g if g > -0.025 => (format!("Even with {other}"), "warn"),
-        g if g > -0.08 => ("Listening, not leaning".to_string(), "warn"),
-        _ => (format!("Behind {other}, for now"), "bad"),
-    };
-    Interest { words, tone, reason, leader: Some(if gap > 0.025 { j } else { b.0 }) }
+    let (words, tone) = super::place::margin(gap, &other);
+    Interest::new(words, tone, reason, Some(if gap > 0.025 { j } else { b.0 }))
 }
 
 /// The one thing your staff would say about where he leans (and, against
@@ -696,11 +701,13 @@ fn schools(w: &World, j: usize, i: usize) -> Vec<Value> {
     let race = desk::race_at(w, i);
     // Who leads, or the top two neck and neck (inside a few hundredths).
     let close = race.len() > 1 && race[1].1 > race[0].1 - 0.025;
-    // His top six, and your program where it stands when it is further down.
-    let yours_at = race.iter().position(|r| r.0 == j).filter(|&k| k >= 6);
+    // His top six (`places::TOP`: a school that passes you into them is
+    // marked on your lists), and your program where it stands when it is
+    // further down.
+    let yours_at = race.iter().position(|r| r.0 == j).filter(|&k| k >= places::TOP);
     race.iter()
         .enumerate()
-        .filter(|&(n, _)| n < 6 || Some(n) == yours_at)
+        .filter(|&(n, _)| n < places::TOP || Some(n) == yours_at)
         .map(|(n, &(x, _))| {
             let mut bits: Vec<String> = Vec::new();
             if p.cal.signed.is_some_and(|s| s.program == x) {
@@ -815,6 +822,8 @@ fn recruit_row(
         "tone": it.tone,
         "reason": it.reason,
         "leader": it.leader.map(|x| brief(w, x)),
+        // Your place in his race (lane J6): the same line as his file.
+        "race": it.place.as_ref().map(|l| l.json(w)),
         "offers": offers,
         "offered": offered,
         "offered_on": t.and_then(|t| t.offered).map(date_text),
@@ -1611,19 +1620,11 @@ fn eligibility_left(w: &World, p: &Person) -> u32 {
     eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), w.year)
 }
 
-/// The seasons a transfer could play from next season on: the season in
-/// play counts until January 2 settles it, next season's rules apply, and
-/// the five-year clock from high school runs out too. The windows from
-/// December to January follow the season just played; the spring and
-/// graduate windows come after the football year turned.
+/// The seasons a transfer could play for you from next season on, at your
+/// division (minor bug B9; `world::needs::seasons_ahead`, which your
+/// staff's portal board reads too).
 pub(crate) fn seasons_ahead(w: &World, p: &Person, div: afm_engine::world::data::Division) -> u32 {
-    let m = w.today.month();
-    let next = if m == 12 || m <= 1 { w.year + 1 } else { w.year };
-    // At the division he would play for: yours (minor bug B9).
-    let allowed = afm_engine::world::eligibility::seasons_allowed(next, div);
-    let used = p.college_seasons + p.cal.count_pending as u32;
-    let clock = (afm_engine::world::eligibility::clock_last(p) - next + 1).max(0) as u32;
-    allowed.saturating_sub(used).min(clock)
+    afm_engine::world::needs::seasons_ahead(w, p, div)
 }
 
 fn portal(w: &World, j: usize, args: &Value) -> Reply {
@@ -1699,42 +1700,35 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
     // leave, in your staff's words, and the men whose college football is
     // over, who leave whatever you say.
     let mut roster: Vec<Value> = Vec::new();
+    // Your staff's read of where each man stands (sanity check J1): how set
+    // he is in words, what they hear and what would keep him, never his
+    // lean itself.
+    let seer = afm_engine::world::stay_seen::Seer::new(w);
     for i in counts::roster(w, Team::College(j)) {
         let p = &w.people[i];
         let done = counts::done(w, i);
         let talk = d.talks.iter().find(|t| t.id == p.player.id);
-        let lean = p.cal.lean;
-        let (risk, tone) = if p.cal.portal.is_some() {
-            ("In the portal", "bad")
+        let gone = p.cal.portal.is_some() || p.stage == Stage::Declared || done;
+        let st = if gone { None } else { seer.read(w, i) };
+        let (risk, tone, rank) = if p.cal.portal.is_some() {
+            ("In the portal", "bad", 0)
         } else if p.stage == Stage::Declared {
-            ("Declared for the draft", "")
+            ("Declared for the draft", "", 5)
         } else if done {
-            ("His college football is over", "")
-        } else if lean > 0.25 || p.cal.whispered {
-            ("Whispers he may leave", "bad")
-        } else if lean > 0.1 {
-            ("Restless", "warn")
-        } else if lean > 0.03 {
-            ("Thinking about his role", "warn")
+            ("His college football is over", "", 5)
         } else {
-            ("Settled", "")
+            st.as_ref().map_or(("Settled", "", 4), |x| (x.word, x.tone, x.rank))
         };
-        // What your staff hears: the strongest pull away this year (the
-        // first event is his role at fall camp, the base), and the strongest
-        // reason he has to stay.
-        // The day's read takes its previous read back out first: that step
-        // is bookkeeping, not a reason (playtest bug 15).
-        let ev: Vec<_> =
-            p.cal.lean_events.iter().filter(|e| e.1 != afm_engine::world::stay_read::READ_UNDO).cloned().collect();
-        let push = ev.iter().skip(1).filter(|e| e.2 > 1.0).max_by(|a, b| a.2.total_cmp(&b.2)).map(|e| e.1);
-        let hold = ev.iter().skip(1).filter(|e| e.2 < 1.0).min_by(|a, b| a.2.total_cmp(&b.2)).map(|e| e.1);
-        let why = push.or_else(|| ev.first().map(|e| e.1)).unwrap_or("");
+        // What your staff hears: the loudest pull away (else his role at
+        // fall camp, the base) and the loudest reason he has to stay.
+        let why = st.as_ref().and_then(|x| x.pushes.first().copied().or(x.base)).unwrap_or("");
+        let hold = st.as_ref().and_then(|x| x.holds.first().copied());
         roster.push(json!({
             "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p),
             "role": p.last_role.map(views::role_words), "read": reads::overall(w, i).json(), "yours": reads::mine(w, i).json(),
             "risk": risk, "tone": tone, "why": why, "hold": hold, "talk": talk.map(|t| json!({ "date": day_text(t.date), "answer": t.answer })),
             "in_portal": p.cal.portal.is_some(), "nil": p.nil_income, "stars": stars_of(p), "done": done,
-            "rank": if p.cal.portal.is_some() { 0 } else if done { 5 } else if lean > 0.25 || p.cal.whispered { 1 } else if lean > 0.1 { 2 } else if lean > 0.03 { 3 } else { 4 },
+            "rank": rank, "stay": st.as_ref().map(|x| crate::lane_people::stay_json(w, x)),
         }));
     }
     // The counts beside the list: the roster on the books, and the places
@@ -1773,6 +1767,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
         .filter_map(|t| {
             let i = *at.get(&t.id)?;
             let p = &w.people[i];
+            let it = (!t.settled && p.cal.portal.is_some()).then(|| portal_interest(w, j, i, t, &portal::race(w, i)));
             let status = if p.cal.portal.is_some() {
                 if t.offered.is_some() { "Offered, deciding".to_string() } else { "In the portal".to_string() }
             } else if p.college == Some(j) && t.from != j {
@@ -1791,7 +1786,9 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
                 "status": status, "offered": t.offered.map(day_text), "nil": t.nil, "coll": t.nil_coll,
                 "decide": p.cal.portal.filter(|e| !e.on_hold()).map(|e| day_text(e.decide_by)), "settled": t.settled,
                 "answer": desk::reaction(w, t.id, desk::MoneyKind::Portal).map(answer_json),
-                "interest": (!t.settled && p.cal.portal.is_some()).then(|| { let it = portal_interest(w, j, i, t); json!({ "words": it.words, "tone": it.tone }) }),
+                "interest": it.as_ref().map(|it| json!({ "words": it.words, "tone": it.tone })),
+                // Your place in his race (lane J6): the same line as his file.
+                "race": it.as_ref().and_then(|it| it.place.as_ref()).map(|l| l.json(w)),
                 "promise": t.promise.map(|x| promise_words(x.0)), "committed": t.committed.filter(|_| !t.settled).map(day_text),
                 "next": t.visits.iter().filter(|v| v.state == VisitState::Set && v.date >= today).min_by_key(|v| v.date).map(|v| format!("{}, {}", v.kind.name(), day_text(v.date))),
             }))
@@ -1848,17 +1845,22 @@ fn promise_words(kind: u8) -> &'static str {
     if kind == 0 { "A starting job" } else { "A real role, every week" }
 }
 
-/// His interest in your program while he shops, in your staff's words.
-fn portal_interest(w: &World, j: usize, i: usize, t: &desk::PortalTarget) -> Interest {
-    let race = portal::race(w, i);
+/// His interest in your program while he shops, in your staff's words,
+/// and your place in his race (`portal::race`, best first) once your offer
+/// is in it (lane J6: the same read as his file's "Where you stand").
+fn portal_interest(w: &World, j: usize, i: usize, t: &desk::PortalTarget, race: &[(usize, f64)]) -> Interest {
+    let mut it = portal_words(w, j, i, t, race);
+    if t.offered.is_some() && t.committed.is_none() {
+        it.place = super::place::line(w, j, t.id, true, race);
+    }
+    it
+}
+
+/// [`portal_interest`]'s words from his race (`race`, best first).
+fn portal_words(w: &World, j: usize, i: usize, t: &desk::PortalTarget, race: &[(usize, f64)]) -> Interest {
     let first = w.people[i].name.split_whitespace().next().unwrap_or("He").to_string();
     if t.committed.is_some() {
-        return Interest {
-            words: "Committed to you".into(),
-            tone: "good",
-            reason: format!("{first} told you yes. He signs tonight."),
-            leader: Some(j),
-        };
+        return Interest::new("Committed to you", "good", format!("{first} told you yes. He signs tonight."), Some(j));
     }
     let mine = race.iter().find(|r| r.0 == j).map(|r| r.1);
     let best = race.iter().find(|r| r.0 != j).copied();
@@ -1867,43 +1869,36 @@ fn portal_interest(w: &World, j: usize, i: usize, t: &desk::PortalTarget) -> Int
         && t.offered.is_some()
         && let Some((n, limit)) = portal::your_room(w).filter(|r| r.0 >= r.1)
     {
-        return Interest {
-            words: "Your offer doesn't count yet".into(),
-            tone: "bad",
-            reason: format!(
+        return Interest::new(
+            "Your offer doesn't count yet",
+            "bad",
+            format!(
                 "Your roster for next season is full ({n} of {limit}), so {first} can't weigh a place you don't have. Free a spot and he will."
             ),
-            leader: best.map(|b| b.0),
-        };
+            best.map(|b| b.0),
+        );
     }
     let (Some(yours), true) = (mine, t.offered.is_some()) else {
-        return Interest {
-            words: match best {
+        return Interest::new(
+            match best {
                 Some(b) => format!("Looking at {}", name(w, b.0)),
                 None => "Nobody has called".into(),
             },
-            tone: "",
-            reason: "Offer him to get into his race.".into(),
-            leader: best.map(|b| b.0),
-        };
+            "",
+            "Offer him to get into his race.",
+            best.map(|b| b.0),
+        );
     };
     let Some(b) = best else {
-        return Interest {
-            words: "Your offer is his only one".into(),
-            tone: "good",
-            reason: "Nobody else has a place for him. He may still wait for one.".into(),
-            leader: Some(j),
-        };
+        return Interest::new(
+            "Your offer is his only one",
+            "good",
+            "Nobody else has a place for him. He may still wait for one.",
+            Some(j),
+        );
     };
     let gap = yours - b.1;
-    let other = name(w, b.0);
-    let (words, tone) = match gap {
-        g if g > 0.08 => ("Leaning your way".to_string(), "good"),
-        g if g > 0.025 => ("You lead".to_string(), "good"),
-        g if g > -0.025 => (format!("Even with {other}"), "warn"),
-        g if g > -0.08 => ("Listening, not leaning".to_string(), "warn"),
-        _ => (format!("Behind {other}, for now"), "bad"),
-    };
+    let (words, tone) = super::place::margin(gap, &name(w, b.0));
     // What pulls him, as his file reads it (talk facts design, section 7):
     // what your talks have shown, never his own numbers.
     let file = super::pulls::file(w, i);
@@ -1913,7 +1908,7 @@ fn portal_interest(w: &World, j: usize, i: usize, t: &desk::PortalTarget) -> Int
         super::pulls::summary(&file, &first)
             .unwrap_or_else(|| format!("Your talks haven't shown what {first} is after yet. Ask him."))
     };
-    Interest { words, tone, reason, leader: Some(if gap > 0.025 { j } else { b.0 }) }
+    Interest::new(words, tone, reason, Some(if gap > 0.025 { j } else { b.0 }))
 }
 
 /// How close your offer is to what he needs (the satisfaction bar), in
@@ -1946,11 +1941,13 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
     let c = p.college;
     let shopping = e.is_some_and(|e| !e.on_hold() && e.entered <= today) && p.stage == Stage::College;
     let race = if shopping { portal::race(w, i) } else { Vec::new() };
-    let it = t.filter(|_| shopping).map(|t| portal_interest(w, j, i, t));
+    let it = t.filter(|_| shopping).map(|t| portal_interest(w, j, i, t, &race));
+    // His top six, and your program where it stands when it is further
+    // down, as a recruit's file lists them (lane J6).
     let schools: Vec<Value> = race
         .iter()
-        .take(6)
         .enumerate()
+        .filter(|&(n, r)| n < places::TOP || r.0 == j)
         .map(|(n, r)| {
             json!({ "n": n + 1, "team": brief(w, r.0), "yours": r.0 == j, "status": format!("{} · {}", name(w, r.0).split(" (").next().unwrap_or(""), w.programs[r.0].division.name()), "pill": if n == 0 { "Leads" } else { "" } })
         })
@@ -2054,6 +2051,8 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         "entered": open.map(|e| day_text(e.entered)), "decide": open.map(|e| day_text(e.decide_by)),
         "days": open.map(|e| today.days_to(e.decide_by).max(0)), "sits": sits,
         "interest": it.as_ref().map(|it| it.words.clone()), "tone": it.as_ref().map(|it| it.tone), "reason": it.as_ref().map(|it| it.reason.clone()),
+        // Your place in his race (lane J6): the same line as the portal desk's.
+        "race": it.as_ref().and_then(|it| it.place.as_ref()).map(|l| l.json(w)),
         "schools": schools, "schools_n": race.len(),
         // Where you stand (Cain 2026-11-14): your staff's read of his
         // reasons against his top three, once your offer is out.
