@@ -33,6 +33,20 @@
 .ds-mark { display: flex; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--fg2); }
 .ds-mark i { width: 2px; height: 11px; border-radius: 2px; background: var(--gold); align-self: center; }
 
+/* what is yours at this stop (lane T2): what stopped Next for you, or that
+   nothing needs you and the next thing that is yours */
+.ds-yours { display: grid; gap: 6px; padding: 11px 14px 12px; border-radius: 14px; background: color-mix(in oklab, color-mix(in oklab, var(--accent) 70%, #fff) 9%, transparent); box-shadow: inset 3px 0 0 color-mix(in oklab, var(--accent) 55%, #fff), inset 0 0 0 1px var(--hair); }
+.ds-yh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ds-yh .st-label { font-size: 10.5px; }
+.ds-yh small { color: var(--fg3); font-size: 12px; }
+.ds-yours ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; line-height: 1.4; color: var(--fg); }
+.ds-yours li.ds-ymore { color: var(--fg3); font-size: 12.5px; }
+.ds-yours.quiet { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); }
+.ds-yours.quiet .ds-v { font-size: 14px; color: var(--fg2); }
+.ds-yours.quiet .ds-v b { color: var(--fg); font-weight: 650; }
+.ds-yours .st-btn { gap: 6px; white-space: nowrap; }
+.ds-yours .st-btn svg { width: 14px; height: 14px; }
+
 /* since the last stop: every new thing, in clock order */
 .ds-since { display: grid; gap: 4px; }
 .ds-sh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 8px 4px; border-bottom: 1px solid var(--hair); }

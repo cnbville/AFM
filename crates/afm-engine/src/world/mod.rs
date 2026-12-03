@@ -36,6 +36,7 @@ pub mod fame;
 pub mod finance;
 pub mod folk;
 pub mod following;
+pub mod for_you;
 pub mod former;
 pub mod fortunes;
 pub mod franchise;
