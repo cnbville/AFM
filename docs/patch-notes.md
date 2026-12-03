@@ -8,6 +8,53 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.754 (3 Dec, shipped): speed: the NIL medians worked out once per read (SP7) (PR #723), a leaver's file closes (sanity check J4) (PR #737), home finds linked people by id (speed lane SP2) (PR #727), and 6 more
+**TLDR:** 9 changes ship together. The Holiday dialog opens almost at once now, and talks and the NIL desk no longer stall while the game sums up every starter's pay bar. When a player leaves your team, his file there closes the same night. No old promises, suspensions, stories or meetings about him linger on your screens. Plus 7 more below.
+- Speed: the NIL medians worked out once per read (SP7) (PR #723): The Holiday dialog opens almost at once now, and talks and the NIL desk no longer stall while the game sums up every starter's pay bar.
+- The holiday preview reads each player's money bar once instead of once per meeting. (PR #723)
+- Talks, the NIL desk and the cap board do the same. (PR #723)
+- Nothing in your world plays differently: the same seed gives the same results. (PR #723)
+- A leaver's file closes (sanity check J4) (PR #737): When a player leaves your team, his file there closes the same night. No old promises, suspensions, stories or meetings about him linger on your screens.
+- A transfer who lands at another school drops off your Rules tab, your needs list and your stories the night he lands. (PR #737)
+- A promise about his place closes when he leaves: quietly if he left on his own, broken if you cut or dismissed him. (PR #737)
+- A story he led at your team ends with a line that says how he left. (PR #737)
+- A man in the portal is still yours until he lands, and your screens tag him "In the portal". (PR #737)
+- A player you dismiss sits until his next school takes him, then plays for them. (PR #737)
+- Home finds linked people by id (speed lane SP2) (PR #727): Home and the inbox open faster and use far less memory.
+- Home no longer scans every person in the world to link names. (PR #727)
+- The same names are linked as before. (PR #727)
+- Screens: one date helper (sanity check O1, screens half) (PR #732): Every date and hour on every screen now reads the same way, day first, in the game's own form. The Load list also shows a save from a coach between jobs properly.
+- Dates read the same everywhere: "Wed 4 Mar" on rows and cards, "4 March" in sentences, "7 PM" and "7:30 PM" for hours. (PR #732)
+- The Ground report no longer shows "Invalid Date". (PR #732)
+- The Data section shows "4 Oct 2026" where it showed "2026-10-04". (PR #732)
+- A save made while you are out of work shows "Out of work", your last job and the day in the game. (PR #732)
+- Signing day's board (PR #734): Signing day now has its own live board. Watch your class sign, see the letters land and make your last calls before compliance files them. Finishing a game day also tells you first when it would skip your postgame press conference.
+- Signing day's first hour opens a studio in your colours, with your commits due, the letters as they land and the targets still holding your offer. (PR #734)
+- Each target still out shows where your staff thinks he leans, with a call when the day's rules allow one. (PR #734)
+- High school coaches see their seniors at the signing table and can call colleges about the ones still out. (PR #734)
+- The final whistle's page lists what still waits for you tonight, such as the postgame press conference, and what skipping it costs. (PR #734)
+- "Finish the day" asks first when it would skip something, and says what that costs. (PR #734)
+- Ground news reads each person's standing once a pass (SP6) (PR #742): The spring weigh-in week plays much faster.
+- Ground news works out who hears first once per person instead of once per story. (PR #742)
+- Weeks with lots of recruiting news no longer stall. (PR #742)
+- One look for tabs and switches (PR #740): Every row of tabs and every switch in the game now looks and works the same way. Tabs are clean underlined words and choices sit in one tidy segmented control, so every page reads alike.
+- Every page's tabs are one row of words with the picked one underlined, and a section's own tabs sit as pills right under them. (PR #740)
+- Choices such as a view, a range, a unit or a speed are one segmented control everywhere, with the pick filled in. (PR #740)
+- Things you turn on or off, such as hover cards or a setting in Sandbox, are one on/off switch. (PR #740)
+- The arrow keys move along any row of tabs or choices. (PR #740)
+- Where a promise stands: the ledger shows each promise's state, reason and test (sanity check J5) (PR #731): Your promises ledger now tells you where every promise stands and why, before it is judged.
+- Each open promise shows On track, Behind, Owed, Missed, Paused or Waiting, with the game or event behind it. (PR #731)
+- Each says the test it is judged by, when it is read next and when it is judged. (PR #731)
+- Behind and owed promises come first, every open promise is listed, and the closed ones fold below. (PR #731)
+- A booster's clean-program promise turns Behind the day one of your players is arrested, naming the case. (PR #731)
+- A promise on how you'll use a player, or a captaincy, has its plan switch right on the ledger. (PR #731)
+- Lean Continue: the inbox and the plan leak read kept lists (speed lane SP3) (PR #743): Continue is a little quicker: your inbox's recruiting and portal news and your game plan no longer look through every person in the world each time.
+- The recruiting and portal memos find the day's movers straight away. (PR #743)
+- Your game week finds the former players who know your call words straight away. (PR #743)
+- Monday's note on your former players does the same. (PR #743)
+- Look at: the Holiday dialog in the off-season with a few meetings set. (PR #723) the promise ledger and the Rules tab's "Sitting now" after the portal window. (PR #737) Home and Inbox links. (PR #727)
+- Docs and tooling merged too, no game change: J14: the mock-up's six picks decided under Cain's proxy (PR #736); GAPS and the UX pass's build after the screens' date helper (PR #746); GAPS: what signing day's board (sanity check T5) leaves (PR #748).
+
 ## 0.2.745 (3 Dec, shipped): portal real target: the 2025 and 2026 cycles' counts read from the pages (PR #725)
 **TLDR:** Portal real target: the 2025 and 2026 cycles' counts read from the pages
 

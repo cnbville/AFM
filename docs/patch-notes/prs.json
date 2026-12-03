@@ -3987,6 +3987,19 @@
   "title": "Fresh load (SP8): the design spec",
   "tldr": "The design spec for speed lane SP8, fresh load (docs/design/fresh-load.md)."
  },
+ "723": {
+  "auto": false,
+  "bullets": [
+   "The holiday preview reads each player's money bar once instead of once per meeting.",
+   "Talks, the NIL desk and the cap board do the same.",
+   "Nothing in your world plays differently: the same seed gives the same results."
+  ],
+  "h": "9fbc39c4f39f",
+  "look": "the Holiday dialog in the off-season with a few meetings set.",
+  "players": true,
+  "title": "Speed: the NIL medians worked out once per read (SP7)",
+  "tldr": "The Holiday dialog opens almost at once now, and talks and the NIL desk no longer stall while the game sums up every starter's pay bar."
+ },
  "724": {
   "auto": false,
   "bullets": [],
@@ -4014,6 +4027,18 @@
   "title": "Fresh load (SP8): Cain's yes recorded",
   "tldr": "Cain agreed to the fresh load design and all four questions on 2026-12-02 (\"agree on all\")."
  },
+ "727": {
+  "auto": false,
+  "bullets": [
+   "Home no longer scans every person in the world to link names.",
+   "The same names are linked as before."
+  ],
+  "h": "707b155ca4d7",
+  "look": "Home and Inbox links.",
+  "players": true,
+  "title": "Home finds linked people by id (speed lane SP2)",
+  "tldr": "Home and the inbox open faster and use far less memory."
+ },
  "728": {
   "auto": false,
   "bullets": [],
@@ -4040,5 +4065,136 @@
   "players": true,
   "title": "J14 mock-up: the link in the plan and three verdict gaps",
   "tldr": "Lane J14 (one scoreboard for the job) starts with a mock-up for Cain's yes."
+ },
+ "731": {
+  "auto": false,
+  "bullets": [
+   "Each open promise shows On track, Behind, Owed, Missed, Paused or Waiting, with the game or event behind it.",
+   "Each says the test it is judged by, when it is read next and when it is judged.",
+   "Behind and owed promises come first, every open promise is listed, and the closed ones fold below.",
+   "A booster's clean-program promise turns Behind the day one of your players is arrested, naming the case.",
+   "A promise on how you'll use a player, or a captaincy, has its plan switch right on the ledger."
+  ],
+  "h": "6c2f91283b26",
+  "look": "People, the Promises panel, the Monday after your next game.",
+  "players": true,
+  "title": "Where a promise stands: the ledger shows each promise's state, reason and test (sanity check J5)",
+  "tldr": "Your promises ledger now tells you where every promise stands and why, before it is judged."
+ },
+ "732": {
+  "auto": false,
+  "bullets": [
+   "Dates read the same everywhere: \"Wed 4 Mar\" on rows and cards, \"4 March\" in sentences, \"7 PM\" and \"7:30 PM\" for hours.",
+   "The Ground report no longer shows \"Invalid Date\".",
+   "The Data section shows \"4 Oct 2026\" where it showed \"2026-10-04\".",
+   "A save made while you are out of work shows \"Out of work\", your last job and the day in the game."
+  ],
+  "h": "eb2bcd757295",
+  "look": "the Load list, the Ground and Capital screens, and the Data section's fourth downs.",
+  "players": true,
+  "title": "Screens: one date helper (sanity check O1, screens half)",
+  "tldr": "Every date and hour on every screen now reads the same way, day first, in the game's own form. The Load list also shows a save from a coach between jobs properly."
+ },
+ "734": {
+  "auto": false,
+  "bullets": [
+   "Signing day's first hour opens a studio in your colours, with your commits due, the letters as they land and the targets still holding your offer.",
+   "Each target still out shows where your staff thinks he leans, with a call when the day's rules allow one.",
+   "High school coaches see their seniors at the signing table and can call colleges about the ones still out.",
+   "The final whistle's page lists what still waits for you tonight, such as the postgame press conference, and what skipping it costs.",
+   "\"Finish the day\" asks first when it would skip something, and says what that costs."
+  ],
+  "h": "190cdd2c5385",
+  "look": "the early signing period's first morning, then the final whistle of your next game.",
+  "players": true,
+  "title": "Signing day's board",
+  "tldr": "Signing day now has its own live board. Watch your class sign, see the letters land and make your last calls before compliance files them. Finishing a game day also tells you first when it would skip your postgame press conference."
+ },
+ "736": {
+  "auto": true,
+  "bullets": [
+   "The plan's J14 section: the six picks are decided under Cain's proxy (his to change in the morning).",
+   "The plan's Order section: J14 → the week names the goal it serves (report 7.2), its own small lane."
+  ],
+  "h": "460cbf173c87",
+  "look": "",
+  "players": true,
+  "title": "J14: the mock-up's six picks decided under Cain's proxy",
+  "tldr": "Cain gave full proxy for the night (2026-12-02)."
+ },
+ "737": {
+  "auto": false,
+  "bullets": [
+   "A transfer who lands at another school drops off your Rules tab, your needs list and your stories the night he lands.",
+   "A promise about his place closes when he leaves: quietly if he left on his own, broken if you cut or dismissed him.",
+   "A story he led at your team ends with a line that says how he left.",
+   "A man in the portal is still yours until he lands, and your screens tag him \"In the portal\".",
+   "A player you dismiss sits until his next school takes him, then plays for them."
+  ],
+  "h": "72f9e2430abf",
+  "look": "the promise ledger and the Rules tab's \"Sitting now\" after the portal window.",
+  "players": true,
+  "title": "A leaver's file closes (sanity check J4)",
+  "tldr": "When a player leaves your team, his file there closes the same night. No old promises, suspensions, stories or meetings about him linger on your screens."
+ },
+ "740": {
+  "auto": false,
+  "bullets": [
+   "Every page's tabs are one row of words with the picked one underlined, and a section's own tabs sit as pills right under them.",
+   "Choices such as a view, a range, a unit or a speed are one segmented control everywhere, with the pick filled in.",
+   "Things you turn on or off, such as hover cards or a setting in Sandbox, are one on/off switch.",
+   "The arrow keys move along any row of tabs or choices."
+  ],
+  "h": "cc0fe4349428",
+  "look": "the Squad page, whose views, unit filter and depth chart tabs now share one look.",
+  "players": true,
+  "title": "One look for tabs and switches",
+  "tldr": "Every row of tabs and every switch in the game now looks and works the same way. Tabs are clean underlined words and choices sit in one tidy segmented control, so every page reads alike."
+ },
+ "742": {
+  "auto": false,
+  "bullets": [
+   "Ground news works out who hears first once per person instead of once per story.",
+   "Weeks with lots of recruiting news no longer stall."
+  ],
+  "h": "e51d550c8b61",
+  "look": "holiday through early April.",
+  "players": true,
+  "title": "Ground news reads each person's standing once a pass (SP6)",
+  "tldr": "The spring weigh-in week plays much faster."
+ },
+ "743": {
+  "auto": false,
+  "bullets": [
+   "The recruiting and portal memos find the day's movers straight away.",
+   "Your game week finds the former players who know your call words straight away.",
+   "Monday's note on your former players does the same."
+  ],
+  "h": "d2553ff5d212",
+  "look": "pressing Continue in January and February, when the recruiting mail is busiest.",
+  "players": true,
+  "title": "Lean Continue: the inbox and the plan leak read kept lists (speed lane SP3)",
+  "tldr": "Continue is a little quicker: your inbox's recruiting and portal news and your game plan no longer look through every person in the world each time."
+ },
+ "746": {
+  "auto": false,
+  "bullets": [],
+  "h": "bcdab7be7a2e",
+  "look": "",
+  "players": false,
+  "title": "GAPS and the UX pass's build after the screens' date helper",
+  "tldr": ""
+ },
+ "748": {
+  "auto": true,
+  "bullets": [
+   "The seed 402 \"time\" entry: the postgame podium is now named before you skip it, so only the weekly availabilities' silent cost stays.",
+   "Engine: signing day's letters have no hours of their own (the office step signs the whole day at once)."
+  ],
+  "h": "13b5e624fb45",
+  "look": "",
+  "players": true,
+  "title": "GAPS: what signing day's board (sanity check T5) leaves",
+  "tldr": "The gaps lane T5 (signing day's board, #734) leaves, kept out of the code PR as the brief asked:"
  }
 }
