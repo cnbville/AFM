@@ -550,6 +550,22 @@ pub(crate) fn judge(w: &mut World) {
         burned.into_iter().filter(|&id| person(w, id).is_some_and(|i| w.people[i].stage != Stage::Done)).collect();
 }
 
+/// He left the program (sanity check J4, `leaving::close`): its open
+/// promises to him close today, not at the season's judging. He left on
+/// his own: it lapses, as the judging reads a man gone (`verdict`). His
+/// staff let him go (cut or dismissed): broken in full, as yours is.
+pub(crate) fn he_left(w: &mut World, id: u32, prog: usize, sent: bool) {
+    let open: Vec<usize> = (0..w.folk.ai_promises.promises.len())
+        .filter(|&k| {
+            let x = &w.folk.ai_promises.promises[k];
+            x.to == id && x.prog as usize == prog && x.kept.is_none() && !x.lapsed
+        })
+        .collect();
+    for k in open {
+        settle(w, k, if sent { promise::Verdict::Broken(1.0) } else { promise::Verdict::Lapsed });
+    }
+}
+
 /// Pays a verdict out: his trust and mood, his friends', the coach's name
 /// and the burned list.
 fn settle(w: &mut World, k: usize, v: promise::Verdict) {
