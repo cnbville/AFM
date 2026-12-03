@@ -42,7 +42,7 @@ fn hire(k: usize) -> Hire {
 /// Your FBS program with nobody at kicker and `staff` personnel staffers,
 /// the portal open, and the high schoolers nobody of yours has looked at
 /// (to make college players of) with the other FBS programs.
-fn world(staff: usize) -> (World, usize, Vec<usize>, Vec<usize>) {
+pub(super) fn world(staff: usize) -> (World, usize, Vec<usize>, Vec<usize>) {
     let mut w = seat("college");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(20);
@@ -67,7 +67,7 @@ fn world(staff: usize) -> (World, usize, Vec<usize>, Vec<usize>) {
 
 /// Makes person `i` a kicker in his third year at program `q`, rated `v`
 /// everywhere (`lean` 0: the window doesn't take him on its own).
-fn kicker(w: &mut World, i: usize, q: usize, v: f64) {
+pub(super) fn kicker(w: &mut World, i: usize, q: usize, v: f64) {
     let year = w.year;
     let p = &mut w.people[i];
     p.stage = Stage::College;
@@ -85,7 +85,7 @@ fn kicker(w: &mut World, i: usize, q: usize, v: f64) {
 /// Opens the winter window with only the test's own entrants in it. A
 /// window nobody enters opens no market, so one man at another FBS program
 /// who wants out opens it, then leaves it again with the rest.
-fn open(w: &mut World) {
+pub(super) fn open(w: &mut World) {
     let mine = w.seat.and_then(|s| s.program).unwrap();
     let q = (0..w.programs.len()).rev().find(|&q| q != mine && w.programs[q].division == Division::FBS).unwrap();
     let i = (0..w.people.len()).rev().find(|&i| w.people[i].stage == Stage::HighSchool).unwrap();
@@ -109,7 +109,7 @@ fn open(w: &mut World) {
 }
 
 /// Puts person `i` in the portal from today, deciding in ten days.
-fn enter(w: &mut World, i: usize) {
+pub(super) fn enter(w: &mut World, i: usize) {
     let today = w.today;
     w.people[i].cal.portal = Some(PortalEntry {
         entered: today,
@@ -136,7 +136,7 @@ fn film_today(w: &World, i: usize, who: impl Fn(u32) -> bool) -> bool {
 
 /// Five lesser kickers who stay at their schools, then the entrants,
 /// rated 85, at the next programs. Returns the entrants.
-fn kickers(w: &mut World, free: &[usize], others: &[usize], entrants: usize) -> Vec<usize> {
+pub(super) fn kickers(w: &mut World, free: &[usize], others: &[usize], entrants: usize) -> Vec<usize> {
     for k in 0..5 {
         kicker(w, free[k], others[k], 50.0);
     }

@@ -4845,6 +4845,10 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     let mut homes = Vec::new();
     let mut sits = Vec::new();
     let (mut off, mut unoff, mut drops) = (0u32, 0u32, 0u32);
+    // Your staff's visits (the morning report): the officials it hosted and
+    // the homes it made, as (recruit, visit).
+    let mine_prog = fo::program(w);
+    let mut told: Vec<(usize, Visit)> = Vec::new();
     // Each recruit's day planned on all cores (world speed lane): his own
     // visits and keyed rolls only. The official visit's school cap counts
     // the visitors taken before him, so his pick among the offers that pass
@@ -4900,6 +4904,10 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
                 Visit::Official => {
                     off += 1;
                     sits.push((i, j));
+                    // A visit you set yourself is yours, not the staff's.
+                    if Some(j) == mine_prog && !planned.as_ref().is_some_and(|x| x.1.contains(&p.player.id)) {
+                        told.push((i, v));
+                    }
                     if let Some(h) = hosted.as_mut() {
                         h[j] += 1;
                     }
@@ -4915,6 +4923,9 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
                 Visit::Home => {
                     homes.push((i, j));
                     drops += 1;
+                    if Some(j) == mine_prog {
+                        told.push((i, v));
+                    }
                 }
                 Visit::Unofficial => unoff += 1,
                 Visit::DropIn => drops += 1,
@@ -4924,6 +4935,23 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     w.log.official_visits += off;
     w.log.unofficial_visits += unoff;
     w.log.drop_ins += drops;
+    if let Some(j) = mine_prog {
+        for (i, v) in told {
+            let name = w.people[i].name.clone();
+            let (what, door) = match v {
+                Visit::Home => (
+                    format!("Sent your staff to {name}'s home"),
+                    fo::report::Door::to("visits_desk", "Set the visits yourself, or take them back"),
+                ),
+                _ => (
+                    format!("Brought {name} in for an official visit"),
+                    fo::report::Door::to("visits_desk", "Set the visits yourself, or take them back"),
+                ),
+            };
+            let why = fo::report::visit_why(w, i, j);
+            fo::report::program(w, j, fo::Duty::Visits, Some(i), what, why, door);
+        }
+    }
     for (i, j) in homes {
         super::folk::dialogue::ai_home_visit(w, i, j, d);
     }
@@ -10170,6 +10198,19 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         let (stars, starter, name) =
             (w.people[i].stars, w.people[i].last_role == Some(PlayingTime::Starter), w.people[i].name.clone());
         landings.push((i, j));
+        // Your staff landed him: nobody of yours made the offer (sanity
+        // check J10, the morning report).
+        if pwant.as_ref().is_none_or(|m| !m.offers.contains_key(&id)) {
+            fo::report::program(
+                w,
+                j,
+                fo::Duty::Portal,
+                Some(i),
+                format!("Landed {name}, {} from {from_name}", pos.name()),
+                fo::report::portal_why(w, i, id),
+                fo::report::Door::to("portal_desk", "Take the portal back, or let him go from the roster"),
+            );
+        }
         // An AI head coach's word to him goes in the book (promises lane P2).
         super::folk::ai_promise::log_transfer(w, i, j, role);
         // His multi-year deal's buyout (the new NIL scheme, item 12): the
