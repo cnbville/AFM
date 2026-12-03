@@ -1464,6 +1464,8 @@ fn reminders(w: &mut World, j: usize, d: Date) {
 /// rate for their role (the July 1 check that grows a portal lean reads
 /// the same line).
 fn short_deals(w: &World, j: usize) -> (usize, usize) {
+    // One walk for the NIL medians however often this reads them (SP7).
+    let _kept = rec::NilKept::new(w);
     let two = ncaa::two_pots(w.today);
     let medians = rec::nil_medians(w);
     let (mut none, mut low) = (0, 0);
@@ -2797,6 +2799,8 @@ pub fn splits_for(w: &World, j: usize, year: i32) -> Vec<(u32, f64, f64, f64)> {
 /// split of what is left, a deal holder's too, and no number you set on
 /// the desk moves anyone's going rate ahead of July 1.
 fn split_rows(w: &World, j: usize, year: i32, ahead: bool) -> Vec<(u32, f64, f64, f64)> {
+    // One walk for the NIL medians however often this reads them (SP7).
+    let _kept = rec::NilKept::new(w);
     let prog = &w.programs[j];
     let two = ncaa::two_pots(w.today);
     let roster: Vec<usize> = prog
@@ -2954,6 +2958,8 @@ pub fn market_price(w: &World, i: usize) -> Option<f64> {
 ///   never below nothing (`fit`; proposed, not confirmed). Only deals he
 ///   signed can leave a pot short.
 fn inherited_deals(w: &World, j: usize) -> Vec<(u32, f64, f64)> {
+    // One walk for the NIL medians however often this reads them (SP7).
+    let _kept = rec::NilKept::new(w);
     let two = ncaa::two_pots(w.today);
     let year = deals_year(w);
     let prog = &w.programs[j];
@@ -3452,6 +3458,8 @@ fn promise_reaction(w: &World, i: usize, j: usize, before: Option<(f64, f64)>, a
 /// you against what he makes now and the usual portal money for him at your
 /// place, whether money moves him, and his decision date.
 fn portal_reaction(w: &World, i: usize, j: usize, after: Option<(f64, f64)>) -> Reaction {
+    // One walk for the NIL medians however often this reads them (SP7).
+    let _kept = rec::NilKept::new(w);
     let p = &w.people[i];
     let (school, coll) = rec::portal_usual(w, j, i);
     let usual = school + coll;
