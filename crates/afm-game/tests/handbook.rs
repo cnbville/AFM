@@ -1,6 +1,8 @@
 //! Lane 8, the Handbook (H8-H15): every page answers at each level with
 //! your level first, the guided week's card and your No. 2's first memo,
 //! a task ticking, and Help set to Off ending the week and the warnings.
+//! Home's first week (the seed 402 sanity check, H2): the path at any Help
+//! level, and gone after the week.
 
 mod common;
 
@@ -64,6 +66,78 @@ fn the_handbook_and_the_first_week_at_each_level() {
         assert_eq!(h["level"], "off", "{h}");
         assert_eq!(ok(&mut g, "l8_started", json!({}))["show"], false);
         assert!(!afm_game::lane_handbook::warnings_on(g.world.as_ref().unwrap()));
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Home's first week (the seed 402 sanity check, H2): a path of your first
+/// seven days at the job at any Help level, the week's meetings at their
+/// hours with their buttons, everything that waits on you on it, your No.
+/// 2's tasks only with Help on Full, and gone after the week together with
+/// "People to know first".
+#[test]
+fn home_shows_your_first_week_as_a_path() {
+    let dir = std::env::temp_dir().join(format!("afm-first-week-{}", std::process::id()));
+    let mut g = Game::new(dir.clone());
+    common::build_world(&mut g, json!({ "seed": 13, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
+    let fresh = ok(&mut g, "save", json!({ "name": "fresh" }))["saved"].as_str().unwrap().to_string();
+
+    for help in ["hints", "full"] {
+        ok(&mut g, "load", json!({ "path": fresh }));
+        let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
+        let job = jobs["jobs"][0]["ref"].clone();
+        ok(
+            &mut g,
+            "start_career",
+            json!({ "name": "Test Coach", "age": 44, "background": "college_assistant", "job": job, "seed": 3, "help": help }),
+        );
+        let first = g.world.as_ref().unwrap().today;
+
+        let home = ok(&mut g, "dashboard", json!({}));
+        let p = home["first_week"].clone();
+        assert!(p.is_object(), "{help}: no first week on day one: {home}");
+        assert_eq!((p["day"].as_i64(), p["of"].as_i64()), (Some(1), Some(7)), "{help}: {p}");
+        assert_eq!(p["days"][0]["today"], true, "{help}: today first: {p}");
+        assert!(home["know"].is_array(), "{help}: People to know first in the first week");
+        let rows: Vec<Value> =
+            p["days"].as_array().unwrap().iter().flat_map(|d| d["rows"].as_array().unwrap().clone()).collect();
+
+        // The welcome meetings, each at its hour (or first thing, when it
+        // has none) with its button to the meeting's page.
+        let meetings: Vec<&Value> = rows.iter().filter(|r| r["type"] == "meeting").collect();
+        assert!(!meetings.is_empty(), "{help}: no meetings on the path: {p}");
+        let w = g.world.as_ref().unwrap();
+        for m in &meetings {
+            assert_eq!(m["go"], "people_scene", "{m}");
+            assert!(m["button"].is_string() && m["text"].is_string(), "{m}");
+            let s = w.folk.scenes.iter().find(|s| m["id"] == json!(s.id)).unwrap_or_else(|| panic!("no scene: {m}"));
+            assert!(m["at"].is_string() || !s.stops, "a meeting that stops the clock has its hour: {m}");
+        }
+        // Everything that waits on you is on it: a meeting's row or its own.
+        let waiting = rows
+            .iter()
+            .filter(|r| r["type"] == "decision" || (r["type"] == "meeting" && r["if_not"].is_string()))
+            .count();
+        assert_eq!(Some(waiting as u64), p["open"].as_u64(), "{help}: {p}");
+
+        // Your No. 2's tasks only with Help on Full.
+        let tasks = rows.iter().filter(|r| r["type"] == "task").count();
+        if help == "full" {
+            assert!(tasks > 0 && p["from"].is_string() && p["help"].is_string(), "{help}: {p}");
+        } else {
+            assert!(tasks == 0 && p["from"].is_null() && p["help"].is_null(), "{help}: {p}");
+        }
+
+        // After the week: no path, and no "People to know first".
+        for _ in 0..10 {
+            if g.world.as_ref().unwrap().today >= first.add(7) {
+                break;
+            }
+            ok(&mut g, "holiday", json!({ "days": 7 }));
+        }
+        assert!(g.world.as_ref().unwrap().today >= first.add(7), "the holiday never got past the week");
+        let home = ok(&mut g, "dashboard", json!({}));
+        assert!(home["first_week"].is_null() && home["know"].is_null(), "{help}: still on Home after the week: {home}");
     }
     let _ = std::fs::remove_dir_all(dir);
 }
