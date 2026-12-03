@@ -43,3 +43,31 @@ The era change lands FBS and is the root cause of item 20, but merging it alone 
 - Division I in 2025 (January 2026) over 6,700 (ESPN, a floor).
 - FCS rosters near the real count it finds.
 - If roster sizes change, FBS signees and transfers landing move too: read them against `fbs-classes-and-portal-real.md`.
+
+## The FCS lane's findings (2026-12-03, thread "Fix FCS rosters and portal rate")
+
+Under Cain's night proxy. Nothing in the engine was changed: the two causes above do not hold as written, and the one that remains needs a design choice. Proposed, not confirmed: everything below that is a recommendation.
+
+### What was measured
+
+- **Real rosters** (ESPN, cfbfastR-data `rosters/csv`, every player listed on a team, walk-ons in; counted 2026-12-03): a team's players in the file, FBS 118.6 (2022), 119.1 (2024), 115.1 (2025), 112.6 (2026); FCS 108.5 (2022, 117 teams), 106.8 (2025, 120 teams), 105.6 (2026, 122 teams). The 2023 and 2024 files list few FCS players, so those two years are not read.
+- **The world, fall camp**, seed 442, scale 0.25, 6 years of history on the branch's era (`AFM_SQUAD_TRACE`, a temporary trace; the patch, the trace and the run's output are in the project folder at `afm/item20-portal/`): FBS 121.9 (2022), 121.8 (2023), 123.9 (2024), then 133.9 in 2025; FCS 110.0, 110.0, 108.8, then 120.9 in 2025. A second world (seed 441, played on to February 2027) read 123.5 FBS and 120.8 FCS in the fall of 2026 (the House limit, with the real 112.6 and 105.6).
+- **The portal**, the same traced run, entrants a cycle (label as the world counts it): FBS 2,723 (2022), 5,057 (2024), 4,118 (2025); FCS 2,436, 4,773, 3,639. Real: FBS 2,918, more than 4,900, nearly 4,000; FCS 2,085, more than 3,200, and Division I more than 6,700 in the cycle of January 2026 (the world's 7,757).
+
+### Cause 1 does not hold before the House limit
+
+FCS rosters before the House limit are at real: 110.0 (2022) against 108.5, and 108.8 (2024) against 106.8; FBS 121.9 against 118.6. The earlier "126 a program" was the winter pool (14,059 across 128 programs, 110 a program) read as 87% of a roster, but the pool is the whole squad: the seniors are still on it in December. So the pre-House pool is real, and the 2024 FCS count (the 2025 cycle) is not high because of roster size. The squad plan (`recruiting::class_plan`, FCS 108) holds.
+
+What is over is the House years. From 2025 the limit counts every body except the "designated" walk-ons, and the world designates every walk-on who was on a roster in 2024-25 (`counts::takes_a_place`: `walk_on && class_of <= HOUSE_START`). The aid places then fill to the limit and the walk-ons sit on top: 133.9 FBS in 2025 (real 115.1) and 120.9 FCS (real 106.8), 13% to 16% over; 123.5 and 120.8 in 2026 (real 112.6 and 105.6). The real rule exempts only the athletes a school would otherwise have had to cut: about 10 an FBS program and next to none at FCS, because an FCS roster was already near 105. The same excess is the January 2026 window's pool, so it adds to FCS 3,639 and FBS 4,118 in that cycle. Recommendation: designate only as many walk-ons as the program was over the limit (best first), not all of them; this needs a stored flag on the person (a save field), so it is its own lane.
+
+### Cause 2 holds, and is larger than the 0.85 first read
+
+The world's FCS entry rate per player on the winter pool is the FBS rate: 18.1% against 18.2% in 2022 on the traced world, 38.8% against 35.6% in 2024. Real: FCS about 0.85 of FBS per roster place in 2022, and 3,200 over 4,900 on pools of about 13,000 and 16,400 in the 2025 cycle (0.76 of FBS's rate). Where the extra FCS entrants sit in 2024 (a pool of 12,303 against FBS's 14,224): steered kids 475 (FBS 216), told 382 (FBS 33), moving up 103, playing time 1,705 and coaching change 788. The steered and told paths have no pool to scale by, and the steered path multiplies by the era (`recruiting.rs`, `u < 0.45 * era`: at 2.35 every steered kid enters), so it is the part that grew most.
+
+Real FCS players leave less, from ESPN's own rosters (2025 to 2026, players not in their last year): FCS 72.7% stay, 6.1% appear on another listed roster, 21.2% on none; FBS 63.1%, 17.6%, 19.3%. So an FCS player who leaves is much less likely to land where the data can see him (22% of leavers against 48% at FBS), while the world lands 85% of FCS entrants (any division) against 82% at FBS. The structure that keeps real FCS players home is the landing odds, which a player reads from last year's class. A flat factor would hide it, and a landing rate that makes FCS leavers as rare as real is its own change to the portal's market, so no number is built here.
+
+### What was and was not done
+
+- Nothing merged: PR #771 (the era) still lands FBS and still puts FCS 49% over in the 2025 cycle (4,773 against more than 3,200), so it stays a draft.
+- No fix was built for either cause: cause 1 is not the cause, the House-year exemption is a design change (a saved flag), and cause 2 needs a choice between landing odds in the lean and a sized steered path. One traced world (about 90 minutes at scale 0.25, 6 years) is the cost of each measure.
+- Next lane, proposed, not confirmed: (1) landing odds by level in the entry lean, read from the last cycle's landings by origin, with the steered path read as a lean and not as the era times a flat 45%; (2) designated walk-ons only up to a program's excess over the limit. Measure both on one world: FCS 2022 near 2,085, the 2025 cycle a little over 3,200, Division I in January 2026 over 6,700, FBS unchanged, FCS squads near 106 from 2025.
