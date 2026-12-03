@@ -28,6 +28,7 @@ use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Weekd
 use afm_engine::positions::Position;
 use afm_engine::world::coach::Group;
 use afm_engine::world::desk::{Answer, Head, KEEP_DAYS, Mail, Reveal};
+use afm_engine::world::kept::Rows;
 use afm_engine::world::news::{Channel, NewsKind};
 use afm_engine::world::records::Stat;
 use afm_engine::world::{Stage, World};
@@ -537,6 +538,9 @@ const DIGEST_SPAN: i32 = 8;
 /// calls it after Continue, a day and a holiday). Mail older than 30 days
 /// is never written, so a long holiday costs nothing.
 pub fn after_days(w: &mut World) {
+    // Who had a recruiting move on which day, for `people_mail` (built by
+    // one walk the first time, then kept up by the world).
+    w.kept_days_ready();
     let Some(me) = views::mine(w) else {
         // Out of work nothing of a team's is written, but the desk still
         // keeps its 30 days and files on from today, so the next job's
@@ -1084,7 +1088,12 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
             // board and every 5-star (the digest's "Around the trail").
             let on_board = trail::board(w, pi);
             let mut around: Vec<(Date, usize, trail::Step)> = Vec::new();
-            for (k, p) in w.people.iter().enumerate() {
+            // Everything below reads a move dated inside the stretch: only
+            // the men with one, in the list's order (speed lane SP3); a
+            // walk of everyone when the kept list isn't ready.
+            let who = w.kept_days(from, to).unwrap_or_else(|| (0..w.people.len()).collect());
+            for k in who {
+                let p = &w.people[k];
                 let cal = &p.cal;
                 if p.stage == Stage::HighSchool && (p.stars == 5 || on_board.contains(&p.player.id)) {
                     around.extend(trail::steps(cal, pi, inside).into_iter().map(|(d, s)| (d, k, s)));
@@ -2079,8 +2088,11 @@ fn your_people(pen: &mut Pen, d: Date, coach: usize) {
     let mut names: Vec<(String, u32)> = Vec::new();
     let started = w.career.as_ref().map_or(w.year, |c| c.started.year());
     match pen.me {
+        // Only the men a kept list names (speed lane SP3), in the list's
+        // order: the same men a walk of everyone finds.
         TeamRef::College(_) => {
-            for (k, p) in w.people.iter().enumerate() {
+            for k in w.kept_rows(Rows::Head(coach)) {
+                let p = &w.people[k];
                 if !mine.contains(&k)
                     && p.stage != Stage::Done
                     && p.college_staff.iter().any(|s| s.2 == Some(coach) && s.0 >= started)
@@ -2090,7 +2102,8 @@ fn your_people(pen: &mut Pen, d: Date, coach: usize) {
             }
         }
         TeamRef::Nfl(t) => {
-            for (k, p) in w.people.iter().enumerate() {
+            for k in w.kept_pros() {
+                let p = &w.people[k];
                 if !mine.contains(&k)
                     && p.stage == Stage::Pro
                     && p.pro.as_ref().is_some_and(|c| c.seasons.iter().any(|s| s.team == Some(t) && s.year >= started))
@@ -2112,7 +2125,8 @@ fn your_people(pen: &mut Pen, d: Date, coach: usize) {
             }
         }
         TeamRef::Other(f) => {
-            for (k, p) in w.people.iter().enumerate() {
+            for k in w.kept_pros() {
+                let p = &w.people[k];
                 if !mine.contains(&k)
                     && p.stage == Stage::Pro
                     && p.pro.as_ref().is_some_and(|c| c.other.iter().any(|s| s.team as usize == f && s.year >= started))

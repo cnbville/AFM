@@ -4203,6 +4203,7 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
             1 => "junior",
             _ => "senior",
         };
+        w.kept.note_day(d, i);
         let p = &mut w.people[i];
         for &j in &new {
             p.cal.early_offers.push((j, d));
@@ -4472,6 +4473,7 @@ pub(crate) fn commit_now(w: &mut World, i: usize, j: usize, d: Date, walk_on: bo
         w.hs_season.as_ref().is_some_and(|h| h.states.get(w.high_schools[p.hs].state).is_some_and(|s| s.developed));
     // Read as he chose, before his commitment's hold is on him (bug 118).
     let why = w.logging().then(|| super::wlog::why::choice(w, i, j, "commit", walk_on));
+    w.kept.note_day(d, i);
     let p = &mut w.people[i];
     p.cal.commit = Some((j, d, walk_on));
     // A flip is counted as a flip, as signing day counts one, not as a
@@ -4836,6 +4838,7 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
         let p = &w.people[i];
         let stars = p.stars;
         let name = p.name.clone();
+        w.kept.note_day(d, i);
         let p = &mut w.people[i];
         for (j, v) in new {
             p.cal.visits.push((j, d, v));
@@ -7538,6 +7541,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 if yours.is_some() {
                     w.log.nil_multi += 1;
                 }
+                // He signs today (`cal.signed` below): the inbox's list.
+                w.kept.note_day(today, i);
                 let p = &mut w.people[i];
                 if let Some((t, amount)) = yours {
                     p.cal.nil_deal = Some(super::nil_bid::NilDeal {
@@ -8284,6 +8289,7 @@ fn enter_portal(w: &mut World, i: usize, c: usize, entered: Date, decide_by: Dat
     // counts against your budget while he shops (minor bug 375).
     let id = w.people[i].player.id;
     fo::college::drop_deals(w, id);
+    w.kept.note_day(entered, i);
     let p = &mut w.people[i];
     // A multi-year deal ends too, and leaving costs half of what it still
     // owes him (the new NIL scheme, item 12; the Big 12 template): the

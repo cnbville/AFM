@@ -1304,6 +1304,7 @@ fn join(w: &mut World, i: usize, fr: usize, school: Option<u8>) {
             p.pro = Some(Box::new(super::ProCareer::new(None, Status::FreeAgent, year)));
         }
     }
+    w.kept.note_pro(i);
     if let Some(s) = school {
         w.others.nationals.insert(id, s);
     }
@@ -1389,6 +1390,7 @@ fn after_drafts(w: &mut World, year: i32) {
             p.stage = Stage::Pro;
             p.pro = Some(Box::new(super::ProCareer::new(None, Status::FreeAgent, year)));
             p.note(format!("Undrafted, a free agent at {age}."));
+            w.kept.note_pro(i);
             w.others.nationals.insert(id, school);
         } else {
             p.stage = Stage::Done;
