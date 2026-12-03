@@ -57,6 +57,7 @@ pub mod looks;
 pub mod marks;
 pub mod names;
 pub mod ncaa;
+pub mod needs;
 pub mod new_teams;
 pub mod news;
 pub(crate) mod nfl_year;

@@ -749,8 +749,10 @@ pub(crate) fn hired(w: &mut World, e: Employer, r: Role) {
     super::super::finance::hs::open_seat(w);
     w.prune_tapes();
     move_family(w, e);
-    // A college job comes with the program's recruiting file (minor bug 248).
+    // A college job comes with the program's recruiting file (minor bug 248),
+    // and with the portal open, its staff's portal board (lane J11).
     crate::world::scouting::dept::inherit(w);
+    crate::world::scouting::portal_tape::after_load(w);
     let name = employer_name(w, e);
     post(w, today, level_of(e), format!("You start as {} at {name}.", r.name()), false);
     // The old job's desk closes, unless it is the same team (sanity check Y1).

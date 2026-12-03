@@ -9156,6 +9156,18 @@ const STEP_DOWN_POW: f64 = 2.0;
 /// its region. Proposed, not confirmed.
 const SMALL_PORTAL_REACH: f64 = 0.2;
 
+/// Whether program `j`'s staff works the portal where entrant `i` (leaving
+/// program `c`) is: a Division II, NAIA or Division III staff works its own
+/// region (minor bug 246), an entrant from inside its footprint or one
+/// playing in its state; everyone above works the whole country. The
+/// market's suitors and your staff's portal tape (lane J11) read it.
+pub(crate) fn in_reach(w: &World, j: usize, i: usize, c: usize) -> bool {
+    let prog = &w.programs[j];
+    !matches!(prog.division, Division::D2 | Division::NAIA | Division::D3)
+        || prog.footprint[w.people[i].home_state] >= SMALL_PORTAL_REACH
+        || prog.state == w.programs[c].state
+}
+
 /// One program that wants an entrant, as he weighs it: (program, his
 /// utility there, the money it would pay him, the role he'd have, his play
 /// over the level's starters at his spot, what the room at his spot there
@@ -9176,6 +9188,10 @@ struct Shop<'a> {
     counted: &'a [usize],
     adds: &'a [usize],
     season: i32,
+    /// Your staff's portal board when it works the portal for you (lane
+    /// J11): your program and the entrants its reads call fits (sorted
+    /// ids). None without a college seat.
+    board: Option<(usize, &'a [u32])>,
 }
 
 /// Who wants an entrant (11.16) and what each program means to him: a
@@ -9281,7 +9297,15 @@ fn suitors(
             // its third man at the spot (part B 9).
             let room = counted[j] + today_adds[j] + 5 <= limit;
             let deep = if room { 3 } else { 2 };
-            let wanted = ahead < deep * slots || (mk.open[j][k] > 0 && perf > mk.backups_best[j][k]);
+            // Your staff working the portal for you (lane J11) goes after
+            // the men on its portal board, the ones its own reads call fits
+            // at the positions the needs map calls thin or a hole, and no
+            // one else: never by the market's read of his season.
+            let board = s.board.filter(|b| b.0 == j).map(|b| b.1);
+            let wanted = match board {
+                Some(fits) => fits.binary_search(&wr.people[i].player.id).is_ok(),
+                None => ahead < deep * slots || (mk.open[j][k] > 0 && perf > mk.backups_best[j][k]),
+            };
             // No count of transfers stops a staff: only its places under
             // the roster limit and whether he'd make its two-deep (realism
             // audit item 11, Cain 2026-11-15: "if there are no boundaries,
@@ -9299,11 +9323,7 @@ fn suitors(
             // transfer down drew offers from the whole country and 19% of
             // Division III's transfers came from 1,000 miles or more.
             // Proposed, not confirmed.
-            let small = matches!(d, Division::D2 | Division::NAIA | Division::D3);
-            let prog = &wr.programs[j];
-            let near =
-                prog.footprint[wr.people[i].home_state] >= SMALL_PORTAL_REACH || prog.state == wr.programs[c].state;
-            if small && !near && bond == 0.0 && !s.looked.contains(&(wr.people[i].player.id, j)) {
+            if !in_reach(wr, j, i, c) && bond == 0.0 && !s.looked.contains(&(wr.people[i].player.id, j)) {
                 return None;
             }
             // A dismissed player starts over a level down or at JUCO; a
@@ -9320,8 +9340,12 @@ fn suitors(
             // The bar is the weakest quarter of the level's starters, not
             // the middle (part B 10: real FBS entrants land at FBS about
             // half the time, mostly as depth at a program a notch down;
-            // the median bar sent four in five down a level).
-            if !allowed || (bond == 0.0 && perf + 2.0 < floor(d) - if d as usize > from as usize { 3.0 } else { 0.0 }) {
+            // the median bar sent four in five down a level). Your staff's
+            // board has its own bar, from its reads.
+            let floored = board.is_none()
+                && bond == 0.0
+                && perf + 2.0 < floor(d) - if d as usize > from as usize { 3.0 } else { 0.0 };
+            if !allowed || floored {
                 return None;
             }
             let p = &wr.people[i];
@@ -9727,6 +9751,7 @@ fn portal_ranked_hosts(w: &World, i: usize, swap: Option<(usize, f64)>) -> (Vec<
         counted: &counted,
         adds: &adds,
         season: mk.season,
+        board: super::scouting::portal_tape::fits_for(w),
     };
     let mut ranked = suitors(w, mk, &shop, i, c, why, mk.serious.contains(&i), followed);
     let money = TransferMoney::of(w, mk, i);
@@ -9920,6 +9945,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
                 counted: &counted,
                 adds: &today_adds,
                 season,
+                board: super::scouting::portal_tape::fits_for(w),
             };
             suitors(w, &market, &shop, i, c, why, serious, followed)
         };

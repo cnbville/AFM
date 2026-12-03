@@ -173,7 +173,7 @@ impl Duty {
             }
             Duty::Visits => "Your recruiting coordinator brings the board's top names in for visits.",
             Duty::Portal => {
-                "Your staff chases the transfers who fill the two-deep's holes. Its offers carry no NIL money: you set it."
+                "Your staff watches the tape of the transfers at your thin spots and chases the ones it reads as fits. Its offers carry no NIL money: you set it."
             }
             Duty::Nil => "NIL is always yours: you set every player's revenue share and collective deal.",
             Duty::Squads => {

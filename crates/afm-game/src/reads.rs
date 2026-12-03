@@ -298,17 +298,14 @@ pub fn judging(w: &World, k: usize) -> Option<Judging> {
 
 /// The public read of another team's player nobody of yours has looked at,
 /// for comparing your team with its rivals: what every staff sees of its
-/// opponents on game film and television. It carries the public's own
-/// lasting misread (keyed by the player, the same for every seat; wider
-/// for high schoolers and small schools, narrower for pros), so the truth
-/// can sit outside it (proposed, not confirmed: sd 4 points at FBS,
-/// x the film's visibility, shown +-5).
+/// opponents on game film and television, with the public's own lasting
+/// misread (`scouting::file::public_read`, which your staff's portal tape
+/// is ordered by too).
 pub fn public(w: &World, k: usize) -> Read {
-    let Some(p) = w.people.get(k) else { return Read::NotSeen };
-    let vis = file::visibility(w, k);
-    let miss = 4.0 * vis * afm_engine::world::key_normal(0x009A_B11C, p.player.id as u64);
-    let c = p.player.overall() + miss;
-    Read::of(Some(yours::range((c, 5.0 * vis))))
+    if w.people.get(k).is_none() {
+        return Read::NotSeen;
+    }
+    Read::of(Some(yours::range(file::public_read(w, k))))
 }
 
 /// Forgets the kept reads (a test's fresh world).
