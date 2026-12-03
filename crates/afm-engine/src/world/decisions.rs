@@ -24,7 +24,7 @@ use super::folk::scene::{self, Kind as SceneKind, Scene};
 use crate::calendar::{Date, Event, Moment, zone};
 
 /// Where a decision lives, so a screen can open it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Source {
     /// A meeting or call (scene id).
     Meeting(u32),
