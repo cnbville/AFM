@@ -25,9 +25,9 @@ Seed 433, full scale, 8 history years, every game on the stand-in (`entry_check 
 5. **Why FCS is high.** Two parts, both outside this lane. (a) FCS rosters run about 126 a program before the House limit (14,059 players coming back in 2022 across 128 programs), against about 100 to 110 real: about 33 walk-ons coming back a program. (b) An FCS player enters at an FBS player's rate in the world (19.0% against 18.7% of those coming back in 2022), where real FCS players enter at about 0.85 of the FBS rate per roster place (NCAA 2022: 16% against 19%; the 2025 cycle: about 25% against 30%). Together they make about the 28% to 47%.
 6. **Division II, NAIA, Division III and junior colleges** share the factor too and would grow the same way. No real count exists for their football portal.
 
-## The choice taken (proposed, not confirmed)
+## The choice taken (confirmed by Cain, 2026-12-03)
 
-The era change lands FBS and is the root cause of item 20, but merging it alone puts FCS 47% over. Under Cain's night proxy (2026-12-03) the coordinator took the thread's recommended option: an FCS lane first, then both changes merge together, measured on one world. The FBS change waits on its branch (`claude/project-thread-6owien`, draft PR #771). Cain's card in the thread is still open; proposed, not confirmed. The era sizes are proposed, not confirmed too.
+The era change lands FBS and is the root cause of item 20, but merging it alone puts FCS 47% over. Under Cain's night proxy (2026-12-03) the coordinator took the thread's recommended option: an FCS lane first, then both changes merge together, measured on one world. The FBS change waits on its branch (`claude/project-thread-6owien`, draft PR #771). Cain confirmed it on the thread's card the same morning ("FCS lane first, then merge"). The era sizes are proposed, not confirmed too.
 
 ## Handoff for the FCS lane
 
