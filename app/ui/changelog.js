@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.780", date: "3 Dec", title: "Hand today's routine meetings to your staff from Continue",
+    notes: [
+      "A morning full of calls no longer means opening each one: Continue can hand today's routine meetings to your staff in one press, and leaves what's yours waiting.",
+      "When meetings wait, the routine ones (recruits' and parents' calls, the takeover's briefings) are listed first, each with what the coach who takes it will do.",
+      "One button, \"Hand today's routine meetings to my staff\", hands them all on, the ones later today too.",
+      "Meetings that are yours, like your boss or a player's own talk, still wait for you.",
+      "Handing everything on stays one press away.",
+    ],
+  },
+  {
     v: "0.2.779", date: "3 Dec", title: "Portal opening day: a live board for a window's first day (J8) and 1 more",
     notes: [
       "Your staff now tells you every morning what it did in your name, with its reason and where you can change it.",
