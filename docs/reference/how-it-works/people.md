@@ -1,6 +1,6 @@
 # People: how it works today
 
-Your boss's season judged by one reading per goal (sanity check J14: `boss::judge`, `goal_met` through `world/folk/standing.rs`; the review you skip judged too; the NFL review's season) added over main 2fee447 on 2026-12-03, before it merged. Your staff's read in a stay-or-go talk (sanity check J1: the card, each move's line on staying and the closing read, `world/stay_seen.rs`; `talks::concern_seen`) added over main 3df6389 on 2026-12-03, before it merged.
+Your boss's season judged by one reading per goal (sanity check J14: `boss::judge`, `goal_met` through `world/folk/standing.rs`; the review you skip judged too; the NFL review's season) added over main c6ccd41 on 2026-12-03, before it merged. Your staff's read in a stay-or-go talk (sanity check J1: the card, each move's line on staying and the closing read, `world/stay_seen.rs`; `talks::concern_seen`) added over main 3df6389 on 2026-12-03, before it merged.
 
 Where a promise stands on your ledger (sanity check J5: `promise::standing`, the ledger in `lane_people.rs`) added over main 8c4ca28 on 2026-12-02 and merged with main at 3df6389 (J4) on 2026-12-03, before it merged.
 

@@ -1,6 +1,6 @@
 # The scoreboard: how it works today
 
-Checked over main 2fee447 on 2026-12-03, before it merged (sanity check J14, "One scoreboard for the job").
+Checked over main c6ccd41 on 2026-12-03, before it merged (sanity check J14, "One scoreboard for the job").
 
 Every goal you are judged by in one place: your boss's goals, your class goals, your ambitions, your level's five chases, and your family's and the fans'. The whole board is on top of Your legacy; Home shows only what needs you; each screen where you act on a goal shows that goal's row on top. Each goal has a light, its number against its mark, the day it is judged and a door to the screen where you act on it.
 
