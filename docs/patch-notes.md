@@ -8,6 +8,52 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.775 (3 Dec, shipped): one scoreboard for the job (hands-on lane J14) (PR #763), a private move opens the talk (sanity check J9) (PR #770), lean screens: Trends and Coaches stop reading every person (speed lane SP4) (PR #745), and 6 more
+**TLDR:** 9 changes ship together. Your legacy now opens on one scoreboard of everything you're judged by, and each light is the verdict your boss will give on the day he judges it. When a story calls for a private word with someone, you now sit down with him: the talk opens, he answers as himself, and the story reflects how it went. Plus 7 more below.
+- One scoreboard for the job (hands-on lane J14) (PR #763): Your legacy now opens on one scoreboard of everything you're judged by, and each light is the verdict your boss will give on the day he judges it.
+- Your boss's goals, your class goals, your ambitions, your five chases, and your family's and the fans' hopes sit on one board, each with a light, where it stands, when it's judged and a link to act on it. (PR #763)
+- Home shows only what's off course, at risk or still to be set, with the next verdict. (PR #763)
+- Each screen where you act on a goal shows that goal on top. (PR #763)
+- "Go to a bowl" now means a bowl, "beat the rival" means this season's game, and "fill the stadium" reads your home crowds. (PR #763)
+- A review you skip is still judged, and the NFL review judges the season you just played. (PR #763)
+- A private move opens the talk (sanity check J9) (PR #770): When a story calls for a private word with someone, you now sit down with him: the talk opens, he answers as himself, and the story reflects how it went.
+- A private answer on a story about one of your players or coaches opens a one-on-one or sit-down (PR #770)
+- Calling a recruit from a story follows the era's contact rules (PR #770)
+- How the talk went decides what it does to your record on the story (PR #770)
+- Lean screens: Trends and Coaches stop reading every person (speed lane SP4) (PR #745): The Data section's Trends and Coaches pages open faster and use far less memory, and the recruiting and NIL desks find players quicker.
+- Trends and the coaches' rankings read only the level you are looking at. (PR #745)
+- Looking up players on the recruiting, portal and NIL desks no longer reads through the whole world. (PR #745)
+- On a Mac short of memory, these pages no longer push the rest of the game out to disk. (PR #745)
+- Next for you: Continue's second gear (sanity check T2) (PR #769): Continue has a second gear. Next for you plays the quiet parts of the day through and stops at the next thing that is yours, and it tells you why it stopped.
+- Next for you sits beside Continue (Shift+Space). It stops for your games, meetings and calls at their hour, new decisions and the ones coming due, answers you were waiting for, and the draft. (PR #769)
+- Its card says what stopped it and how many quiet stops it played through. (PR #769)
+- A stop with nothing for you says so, and names the next thing that is yours and when. (PR #769)
+- Continue still stops at every part of the day, as before. (PR #769)
+- Handing all waiting meetings to your staff from the game day screen now plays on as it should. (PR #769)
+- A holiday that knows what is yours (PR #774): Holiday now brings you back only for your own big moments, tells you why every time, and the recap lists what your staff handled and what other teams did.
+- Other teams' and leagues' big days no longer cut your holiday short (PR #774)
+- The holiday window lists every huge date with a switch to stop for it (PR #774)
+- The holiday window shows which open decisions your staff takes, which lapse and which bring you back (PR #774)
+- Every return names its reason (PR #774)
+- One empty-state part: every empty place is Showtime's stEmpty (sanity check K4) (PR #768): Every empty list and panel now looks and reads the same, and many say what comes next and take you to the place that fills them.
+- An empty list shows a short bold line for what is missing and a quieter line for when it fills. (PR #768)
+- Some now carry a button to the place that fills them, such as the player finder, your board or the schedule. (PR #768)
+- Cleared quick filters now offer a "Clear the quick filter" button. (PR #768)
+- The postgame press memo comes at the final whistle (sanity check small bugs) (PR #776): The postgame press conference's note from your communications director now reaches you when the game ends, not at breakfast.
+- The memo for the postgame press conference arrives at the final whistle. (PR #776)
+- Fresh load: the game in its own process (speed lane SP8) (PR #780): Loading a save while a career is open is much quicker on a busy Mac, and if the game ever stops on an error the window stays up and takes you back to the start page with your saves.
+- A load no longer makes the Mac read your old world back from memory just to throw it away. (PR #780)
+- The first clicks after a load are quicker. (PR #780)
+- If the game stops on an error, AFM says so and goes to the start page instead of asking you to restart. (PR #780)
+- Nothing plays differently. (PR #780)
+- What moved the class's places (sanity check J7) (PR #781): Your recruiting board now says what moved your class's places each day and who it was, and tells you the day a recruit is ready to commit but your class has no place for him.
+- The board lists dated lines under the class count: the transfer who signed, the recruit who committed, the men your staff now expects to stay. (PR #781)
+- A class with more commitments than places says how many it is over, instead of reading 0. (PR #781)
+- A recruit whose yes is waiting for a place appears on your needs list by name. (PR #781)
+- Your recruiting office writes one letter the day it starts, and again only if more yeses wait. (PR #781)
+- Look at: Your legacy, Home, the Recruiting board. (PR #763) a story page, a private answer. (PR #770) Data, Trends and Coaches, at college and NFL. (PR #745)
+- Docs and tooling merged too, no game change: GAPS: what the one table part (sanity check K3) closes and leaves (PR #772); GAPS: what the scoreboard (sanity check J14) closes and leaves (PR #773); GAPS and plan: what J9 closes and leaves (PR #775); GAPS: what Next for you (sanity check T2) closes and leaves (PR #777).
+
 ## 0.2.766 (3 Dec, shipped): recruiting: read each school's paid line once while the world stands still (speed lane SP5) (PR #747), your staff watches the portal's tape (PR #741), what happened while you were away comes as one grouped recap (sanity check T4) (PR #755), and 4 more
 **TLDR:** 7 changes ship together. Holidays in the offseason run faster: every school's recruiting money is now worked out once for each pass instead of again for every recruit and rival offer. Your staff now watches the transfer portal's tape. On window days your scouts and position coaches watch the entrants at your thin spots, so the portal memo names real fits with real reads, and a staff running the portal for you only chases men it has watched. Plus 5 more below.
 - Recruiting: read each school's paid line once while the world stands still (speed lane SP5) (PR #747): Holidays in the offseason run faster: every school's recruiting money is now worked out once for each pass instead of again for every recruit and rival offer.
