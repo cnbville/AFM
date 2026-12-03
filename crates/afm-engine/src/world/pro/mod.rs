@@ -1154,10 +1154,30 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
                 else {
                     break;
                 };
+                let weeks = out(i);
                 let c = w.people[i].pro.as_mut().unwrap();
                 c.status = Status::Reserve;
                 c.pup = false;
                 changed = true;
+                if mine {
+                    let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
+                    let why = format!(
+                        "out {weeks} more week{}, past the list's minimum, and the roster needs the spot for a healthy {pos}",
+                        if weeks == 1 { "" } else { "s" }
+                    );
+                    super::front_office::report::club(
+                        w,
+                        t,
+                        super::front_office::Duty::InjuredReserve,
+                        Some(i),
+                        format!("Put {nm} on injured reserve"),
+                        why,
+                        super::front_office::report::Door::to(
+                            "fo_moves",
+                            "Take injured reserve back, or bring him off it",
+                        ),
+                    );
+                }
                 continue;
             }
             if my_fa && healthy >= dress {
@@ -1179,6 +1199,23 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
             }
             sign(w, i, t, d, price, 1, money::Kind::Minimum);
             signed = true;
+            if mine {
+                let nm = w.people[i].name.clone();
+                let why = format!(
+                    "{}, and your roster was thin at {}",
+                    super::front_office::report::read_words(w, i),
+                    pos.name()
+                );
+                super::front_office::report::club(
+                    w,
+                    t,
+                    super::front_office::Duty::FreeAgency,
+                    Some(i),
+                    format!("Signed {nm} to a minimum deal"),
+                    why,
+                    super::front_office::report::Door::to("fo_market", "Take free agency back, or release him"),
+                );
+            }
         }
         changed |= signed;
     }
@@ -2361,6 +2398,23 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
             super::front_office::roster::seat_cutdown(w, t, &keep).unwrap_or_else(|| cut_split(w, t, &keep));
         if super::front_office::club(w) == Some(t) {
             tell_cutdown(w, d, &chosen, &squad, &cut);
+            super::front_office::report::club(
+                w,
+                t,
+                super::front_office::Duty::Cutdown,
+                None,
+                format!(
+                    "Cut the roster to {}: {} released, {} kept on the practice squad",
+                    chosen.len(),
+                    cut.len(),
+                    squad.len()
+                ),
+                "by the camp and preseason tape, and the best young men kept on the squad".to_string(),
+                super::front_office::report::Door::to(
+                    "fo_moves",
+                    "Take the cutdown back next year, or sign a released man",
+                ),
+            );
         }
         for i in chosen {
             // Kept while hurt in camp: injured reserve once the cutdown is

@@ -1206,6 +1206,29 @@ pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: mone
         );
         post(w, d, Some(t), Some(i), loud, Kind::Signing, text);
     }
+    // Your staff's signing, for the morning report: not the deal you made
+    // yourself in a talk (sanity check J10).
+    if kind == money::Kind::Veteran && why != "talks with your front office" {
+        let (duty, what) = if was == Some(t) {
+            (Duty::Contracts, format!("Re-signed {}", w.people[i].name))
+        } else {
+            (Duty::FreeAgency, format!("Signed {}", w.people[i].name))
+        };
+        let what = format!(
+            "{what}, {} {} year{}",
+            w.people[i].player.position.name(),
+            years,
+            if years == 1 { "" } else { "s" }
+        );
+        let pos = w.people[i].player.position.name();
+        let why = format!("{}, a {pos} your roster uses; {why}", fo::report::read_words(w, i));
+        let door = if duty == Duty::Contracts {
+            fo::report::Door::to("fo_expiring", "Take contracts back, or release him from Roster moves")
+        } else {
+            fo::report::Door::to("fo_market", "Take free agency back, or release him from Roster moves")
+        };
+        fo::report::club(w, t, duty, Some(i), what, why, door);
+    }
     if w.logging() {
         w.log_why(crate::world::wlog::why::transaction(w, i, "signed", why));
     }
@@ -1725,6 +1748,17 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
                 Kind::Signing,
                 format!("{who} gets the {what} tag (${:.1}M).", price / 1e6),
             );
+            let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
+            let why = format!("{}, a {pos} it would lose to free agency otherwise", fo::report::read_words(w, i));
+            fo::report::club(
+                w,
+                t,
+                Duty::Tags,
+                Some(i),
+                format!("Put the {what} tag on {nm}"),
+                why,
+                fo::report::Door::to("fo_expiring", "Take tags back, or withdraw it before the league year"),
+            );
         } else if accrued >= 3 && view >= 66.0 {
             let tender = if view >= 80.0 && walk >= money::tender_price(year, money::Tender::First) {
                 money::Tender::First
@@ -1752,6 +1786,17 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
                 price / 1e6
             ));
             w.market.year_mut(year).tenders += 1;
+            let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
+            let why = format!("{}, a restricted {pos} worth keeping the right to match", fo::report::read_words(w, i));
+            fo::report::club(
+                w,
+                t,
+                Duty::Tags,
+                Some(i),
+                format!("Tendered {nm}"),
+                why,
+                fo::report::Door::to("fo_expiring", "Take tags back, or withdraw the tender"),
+            );
         } else if accrued < 3 && view >= 62.0 {
             let price = money::minimum(year, credited);
             let deal = money::build(t, money::Kind::Tender, year, &money::Terms::flat(1, price));
@@ -2168,6 +2213,17 @@ pub(crate) fn extension_talks(w: &mut World, d: Date, deadline: bool) {
             continue;
         }
         extend(w, i, &o, d);
+        let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
+        let why = format!("{}, a {pos} the club builds around", fo::report::read_words(w, i));
+        fo::report::club(
+            w,
+            t,
+            Duty::Contracts,
+            Some(i),
+            format!("Extended {nm}, {}", count(o.years, "more year")),
+            why,
+            fo::report::Door::to("fo_expiring", "Take contracts back for the next one"),
+        );
         let rookie = w.people[i].pro.as_ref().unwrap().draft.is_some_and(|x| x.0 >= year - 4);
         let my = w.market.year_mut(year);
         if rookie {
@@ -2529,6 +2585,16 @@ pub(crate) fn clear_room(w: &mut World, t: usize, d: Date, before_league_year: b
             if mine {
                 told.push((i, format!("restructured {} (${:.1}M of room)", p.name, saved / 1e6)));
             }
+            let nm = p.name.clone();
+            fo::report::club(
+                w,
+                t,
+                Duty::Cap,
+                Some(i),
+                format!("Restructured {nm}'s deal"),
+                "to keep room for the draft class and the market".to_string(),
+                fo::report::Door::to("fo_cap", "Take cap moves back"),
+            );
         }
     }
     if short <= 0.0 || !cuts {
@@ -2596,6 +2662,19 @@ pub(crate) fn clear_room(w: &mut World, t: usize, d: Date, before_league_year: b
             }
             line.push(')');
             told.push((i, line));
+        }
+        {
+            let nm = w.people[i].name.clone();
+            let why = format!("a cap casualty: {}, and the room is worth more", fo::report::read_words(w, i));
+            fo::report::club(
+                w,
+                t,
+                Duty::Cap,
+                Some(i),
+                format!("Released {nm}"),
+                why,
+                fo::report::Door::to("fo_cap", "Take cap moves back"),
+            );
         }
         super::club_lets_go(w, i);
         release_with(
@@ -2760,6 +2839,8 @@ pub(crate) fn claims(w: &mut World, d: Date) {
         let from = w.people[i].pro.as_ref().unwrap().former;
         let pos = w.people[i].player.position;
         let mut claimed = None;
+        // The claim you put in yourself is not your staff's act.
+        let mut by_you = false;
         for &t in &order {
             if Some(t) == from {
                 continue;
@@ -2769,6 +2850,7 @@ pub(crate) fn claims(w: &mut World, d: Date) {
             if fo::seat_head_club(w, t) {
                 if let Some(drop) = fo::roster::seat_claim(w, t, i, limit) {
                     claimed = Some((t, drop));
+                    by_you = true;
                     break;
                 }
                 if fo::yours(w, t, Duty::Waivers) {
@@ -2855,6 +2937,19 @@ pub(crate) fn claims(w: &mut World, d: Date) {
         let age = p.row_age();
         p.note(format!("Claimed off waivers by the {name} at {age}."));
         w.clubs[t].roster.push(i);
+        if !by_you {
+            let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
+            let why = format!("{}, a {pos} it grades above your worst man at the spot", fo::report::read_words(w, i));
+            fo::report::club(
+                w,
+                t,
+                Duty::Waivers,
+                Some(i),
+                format!("Claimed {nm} off waivers"),
+                why,
+                fo::report::Door::to("fo_moves", "Take waivers back, or release him"),
+            );
+        }
         w.market.year_mut(year).waiver_claims += 1;
         // The stories there about his position hear it (sanity check J3).
         crate::world::storylines::decided::joined(

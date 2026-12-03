@@ -853,6 +853,38 @@ fn execute(
     let text = format!("The {from} trade {who} to the {to} for {list}.");
     let loud = if fair >= 82.0 { Loudness::Big } else { Loudness::Medium };
     post(w, d, Some(buyer), Some(i), loud, Kind::Transfer, text.clone());
+    // Your staff's trade, for the morning report (sanity check J10).
+    for (club, bought) in [(buyer, true), (seller, false)] {
+        let pos = w.people[i].player.position.name();
+        let (what, why) = if bought {
+            (
+                format!("Traded for {}", w.people[i].name),
+                format!(
+                    "{}, a {pos} for your biggest hole; the deal: {}",
+                    crate::world::front_office::report::read_words(w, i),
+                    text.trim_end_matches('.')
+                ),
+            )
+        } else {
+            (
+                format!("Traded away {}", w.people[i].name),
+                format!(
+                    "{}, a {pos} it judged worth the return; the deal: {}",
+                    crate::world::front_office::report::read_words(w, i),
+                    text.trim_end_matches('.')
+                ),
+            )
+        };
+        crate::world::front_office::report::club(
+            w,
+            club,
+            crate::world::front_office::Duty::Trades,
+            Some(i),
+            what,
+            why,
+            crate::world::front_office::report::Door::to("fo_trades", "Take trades back"),
+        );
+    }
     let my = w.market.year_mut(year);
     my.trades += 1;
     my.picks_traded += picks.len() as u32;

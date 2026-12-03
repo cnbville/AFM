@@ -492,6 +492,23 @@ pub(crate) fn refill_squads(w: &mut World, d: Date) -> bool {
             p.note(format!("Signed to the {name} practice squad in season at {age}."));
             w.clubs[t].roster.push(i);
             changed = true;
+            let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
+            let why = format!(
+                "{}, a {pos} to fill an open place on the squad",
+                crate::world::front_office::report::read_words(w, i)
+            );
+            crate::world::front_office::report::club(
+                w,
+                t,
+                crate::world::front_office::Duty::PracticeSquad,
+                Some(i),
+                format!("Signed {nm} to the practice squad"),
+                why,
+                crate::world::front_office::report::Door::to(
+                    "fo_moves",
+                    "Take the practice squad back, or release him",
+                ),
+            );
         }
     }
     changed
@@ -512,6 +529,17 @@ fn sign_up(w: &mut World, t: usize, i: usize, pay: f64) {
     let age = p.row_age();
     p.note(format!("Signed up from the {} practice squad to the 53 at {age}.", super::possessive(name)));
     w.market.year_mut(year).signed_up += 1;
+    let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
+    let why = format!("{}, a {pos} the roster has a place for", crate::world::front_office::report::read_words(w, i));
+    crate::world::front_office::report::club(
+        w,
+        t,
+        crate::world::front_office::Duty::PracticeSquad,
+        Some(i),
+        format!("Called {nm} up to the 53"),
+        why,
+        crate::world::front_office::report::Door::to("fo_moves", "Take the practice squad back"),
+    );
 }
 
 fn take(w: &mut World, from: usize, t: usize, i: usize, d: Date, pay: f64) {

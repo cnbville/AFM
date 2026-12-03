@@ -545,6 +545,7 @@ function fcPlan(x) {
         <p class="sub">${esc(limit)} ${esc(c.count.words)}. The class can take ${fcPlural(c.left.n, "more commitment")}${c.left.n ? "" : ": new yeses wait for a place, and your staff takes none before"} (your staff's estimate: it moves as men decide to leave).</p></div>
       ${fcPlaceLedger(c, 12, true)}
       <div class="panel"><h2>Who runs what <small>hand any of it to your staff, take it back any day</small></h2>${duties}${fill}</div>
+      ${foActs(x.duties.report)}
     </div>
     <div style="display:grid;gap:18px">
       <div class="panel"><h2>The recruiting calendar <small>${esc(x.calendar.today)} · ${esc(x.calendar.period)}</small></h2><div class="items">${dates || stEmpty("", "Nothing ahead this year.")}</div></div>

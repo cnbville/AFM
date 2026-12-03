@@ -217,7 +217,7 @@ fn office(w: &World) -> Reply {
         .take(40)
         .map(|m| json!({ "date": views::date_text(m.date), "text": m.text, "id": m.player }))
         .collect();
-    let mut out = json!({ "duties": duties, "ahead": ahead, "log": log, "level": format!("{level:?}") });
+    let mut out = json!({ "duties": duties, "ahead": ahead, "log": log, "level": format!("{level:?}"), "report": super::report_json(w) });
     if let Ok(t) = my_club(w) {
         let year = w.year;
         let carry = w.clubs[t].carryover;
