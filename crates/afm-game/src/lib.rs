@@ -14,6 +14,8 @@ pub mod colors;
 pub mod counts;
 pub mod depth_plan;
 pub mod files;
+#[cfg(unix)]
+pub mod host;
 pub mod jobs;
 pub mod joining;
 pub mod lane_boards;

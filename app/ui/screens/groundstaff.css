@@ -33,7 +33,6 @@
 .gs-row.sm { font-size: 12px; color: var(--fg2); }
 .gs-row.sm b { color: var(--fg); text-align: right; }
 .gs-row.gs-end { align-items: center; margin-top: 2px; }
-.gs-empty, .gk-empty { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--sl-dim); }
 .gs-note, .gk-note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--fg2); }
 .gs-body { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--fg2); }
 .gs-q { margin: 2px 0 0; font-size: 14px; line-height: 1.45; font-style: italic; }

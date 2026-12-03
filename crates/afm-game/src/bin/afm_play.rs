@@ -2,6 +2,12 @@
 //! game's commands on localhost, the same commands the desktop app calls.
 //! For testing and for playing where the desktop app isn't built.
 //! Usage: afm_play [port] [ui folder] [game folder]
+//!
+//! Fresh load (speed lane SP8, `docs/design/fresh-load.md`): `afm_play --game
+//! <game folder>` is the game alone, in its own process, serving commands on
+//! its pipes; with `AFM_FRESH_LOAD=1` the browser server runs the game that
+//! way (the desktop app's path, so the cloud machine measures it). Without it
+//! the game stays in this process, as before.
 
 use afm_game::Game;
 
@@ -27,13 +33,63 @@ fn live_talk_from_env(game: &mut Game) {
     }
 }
 
+/// The game in its own process (`--game`): the live talks fake or key from
+/// the environment, then commands until the pipe closes.
+#[cfg(unix)]
+fn serve_game(args: &[String]) -> ! {
+    let home = args.get(2).map(std::path::PathBuf::from).unwrap_or_else(afm_game::default_home);
+    afm_game::host::serve_stdio(home, live_talk_from_env)
+}
+
+/// The game's answer as the page reads it, from the game in this process or
+/// in its own.
+enum Engine {
+    Here(Box<Game>),
+    #[cfg(unix)]
+    Apart(Box<afm_game::host::Host>),
+}
+
+impl Engine {
+    fn call(&mut self, cmd: &str, args: &serde_json::Value) -> String {
+        match self {
+            Engine::Here(g) => match g.call(cmd, args) {
+                Ok(v) => serde_json::json!({ "ok": v }).to_string(),
+                Err(e) => serde_json::json!({ "err": e }).to_string(),
+            },
+            #[cfg(unix)]
+            Engine::Apart(h) => match h.call(cmd, args) {
+                Ok(text) => format!("{{\"ok\":{text}}}"),
+                Err(e) => serde_json::json!({ "err": e }).to_string(),
+            },
+        }
+    }
+}
+
+/// The game in this process, or (`AFM_FRESH_LOAD=1`) the game in its own.
+fn start_engine(home: std::path::PathBuf) -> Engine {
+    #[cfg(unix)]
+    if std::env::var("AFM_FRESH_LOAD").is_ok_and(|v| v == "1") {
+        let exe = std::env::current_exe().expect("this program's own file");
+        let mut host = afm_game::host::Host::new(exe, vec!["--game".into(), home.clone().into()], home);
+        host.start().expect("the game process did not start");
+        println!("Fresh load: the game runs in its own process (AFM_FRESH_LOAD=1).");
+        return Engine::Apart(Box::new(host));
+    }
+    let mut game = Game::new(home);
+    live_talk_from_env(&mut game);
+    Engine::Here(Box::new(game))
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    #[cfg(unix)]
+    if args.get(1).is_some_and(|a| a == "--game") {
+        serve_game(&args);
+    }
     let port: u16 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(7700);
     let ui = std::path::PathBuf::from(args.get(2).cloned().unwrap_or_else(|| "app/ui".into()));
     let home = args.get(3).map(std::path::PathBuf::from).unwrap_or_else(afm_game::default_home);
-    let mut game = Game::new(home);
-    live_talk_from_env(&mut game);
+    let mut game = start_engine(home);
     let server = tiny_http::Server::http(("127.0.0.1", port)).expect("port in use");
     println!("AFM on http://127.0.0.1:{port}");
     for mut req in server.incoming_requests() {
@@ -43,12 +99,9 @@ fn main() {
             let _ = req.as_reader().read_to_string(&mut body);
             let args: serde_json::Value = serde_json::from_str(&body).unwrap_or(serde_json::Value::Null);
             let t = std::time::Instant::now();
-            let reply = match game.call(cmd, &args) {
-                Ok(v) => serde_json::json!({ "ok": v }),
-                Err(e) => serde_json::json!({ "err": e }),
-            };
+            let reply = game.call(cmd, &args);
             eprintln!("{cmd} {:.0} ms", t.elapsed().as_secs_f64() * 1000.0);
-            let resp = tiny_http::Response::from_string(reply.to_string())
+            let resp = tiny_http::Response::from_string(reply)
                 .with_header("Content-Type: application/json".parse::<tiny_http::Header>().unwrap());
             let _ = req.respond(resp);
             continue;

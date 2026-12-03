@@ -2444,6 +2444,15 @@ struct ClassPlan {
     /// a whole-roster limit that depth is the plan's target; under a
     /// scholarship limit it is a real full squad's, walk-ons included.
     open_at: [usize; POSITION_COUNT],
+    /// The parts `room` and `slots` are made of (sanity check J7), so the
+    /// ledger of what moved the class's places can name them: the men on
+    /// the roster expected back (a sum of chances), the signees and signed
+    /// transfers taking a place, the specialists' walk-on places the staff
+    /// keeps under the limit, and the yearly signing cap left.
+    back: f64,
+    signed_places: usize,
+    held: usize,
+    cap_left: usize,
 }
 
 impl ClassPlan {
@@ -2857,6 +2866,50 @@ pub(crate) fn signed_ahead(p: &Person) -> Option<super::Signed> {
     p.cal.signed.filter(|s| p.college != Some(s.program))
 }
 
+/// The chances a college man is gone before next fall and before the fall
+/// after, as the class plan counts him: `None` for a man it leaves out (not
+/// a college player, in the portal, or signed at a four-year school and not
+/// yet enrolled). A player in the portal is leaving: since entrants keep
+/// shopping after signing day (minor bug 337), his place is open to the
+/// class. So is a junior college player who signed with a four-year school:
+/// he counts at his new school (`signed_ahead`), as the portal's rooms
+/// count him (`counted_rosters`).
+fn expected(
+    p: &Person,
+    division: Division,
+    sign_year: i32,
+    bars: Option<(f64, f64)>,
+    read: RosterRead,
+    told: &[u32],
+) -> Option<(f64, f64)> {
+    if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() {
+        return None;
+    }
+    Some(gone(p, division, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()))
+}
+
+/// Each man on program `j`'s roster the class plan counts as taking a place
+/// next fall, with his chance of being back (sanity check J7): the parts of
+/// `back` by man, for the ledger of what moved the class's places.
+pub(crate) fn class_chances(w: &World, j: usize) -> Vec<(u32, f64)> {
+    let sign_year = next_class(w);
+    let read = RosterRead::today(w, sign_year);
+    let prog = &w.programs[j];
+    if !prog.plays(sign_year) {
+        return Vec::new();
+    }
+    let told = super::folk::roster_call::told_ids(w);
+    let whole_roster = super::ncaa::whole_roster_limit(prog, sign_year);
+    prog.roster
+        .iter()
+        .filter_map(|&i| {
+            let p = &w.people[i];
+            let (next, _) = expected(p, prog.division, sign_year, w.draft_bars, read, &told)?;
+            takes_a_place(p, whole_roster, sign_year).then_some((p.player.id, 1.0 - next))
+        })
+        .collect()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn class_plan(
     prog: &Program,
@@ -2880,22 +2933,16 @@ fn class_plan(
     let mut stay = [[0.0; 2]; POSITION_COUNT];
     let mut returning = 0.0;
     let whole_roster = super::ncaa::whole_roster_limit(prog, sign_year);
+    let mut back = 0.0;
     for &i in &prog.roster {
         let p = &people[i];
-        // A player in the portal is leaving: since entrants keep shopping
-        // after signing day (minor bug 337), his place is open to the class.
-        // So is a junior college player who signed with a four-year school:
-        // he counts at his new school (`signed_ahead`), as the portal's
-        // rooms count him (`counted_rosters`).
-        if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() {
-            continue;
-        }
+        let Some((next, two)) = expected(p, prog.division, sign_year, bars, read, told) else { continue };
         let (k, wo) = (p.player.position.index(), p.walk_on as usize);
-        let (next, two) = gone(p, prog.division, sign_year, bars, read, told.binary_search(&p.player.id).is_ok());
         now[k][wo] += 1.0 - next;
         stay[k][wo] += 1.0 - two;
         if takes_a_place(p, whole_roster, sign_year) {
             returning += 1.0 - next;
+            back += 1.0 - next;
         }
     }
     // Recruits who signed in an earlier period and haven't enrolled
@@ -2903,6 +2950,7 @@ fn class_plan(
     // roster and of this class. Every count in the plan is what is left
     // after them, so the matching counts only its own period's signees.
     let mut signed_class = 0;
+    let mut signed_places = 0;
     for &i in signed {
         let p = &people[i];
         let Some(s) = p.cal.signed else { continue };
@@ -2911,6 +2959,7 @@ fn class_plan(
         stay[k][wo] += 1.0;
         if super::counts::signee_takes_a_place(p, s.walk_on, whole_roster) {
             returning += 1.0;
+            signed_places += 1;
         }
         if !s.walk_on {
             signed_class += 1;
@@ -2984,6 +3033,8 @@ fn class_plan(
     // (`plan_count`) within the room, as a real staff's is (realism audit
     // item 13, Cain 2026-11-15). Before, a class stopped at 30 there.
     plan.slots = (room - under).min(signees.saturating_sub(signed_class));
+    (plan.back, plan.signed_places, plan.held, plan.cap_left) =
+        (back, signed_places, under, signees.saturating_sub(signed_class));
     // Under the House limit the places the class can't fill go to
     // walk-ons on partial aid or none, signed in the final period after
     // the January portal window has had its turn (proposed, not
@@ -12328,6 +12379,10 @@ pub(crate) fn class_outlook(w: &World, j: usize) -> ClassOutlook {
         limit,
         signees,
         whole_roster: plan.whole_roster,
+        back: plan.back,
+        signed_places: plan.signed_places,
+        held: plan.held,
+        cap_left: plan.cap_left,
     }
 }
 

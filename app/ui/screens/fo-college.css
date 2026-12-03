@@ -227,6 +227,7 @@
 .fc-fresh { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; padding: 14px 18px; border-radius: 16px; background: color-mix(in oklab, var(--gold) 10%, var(--raised)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gold) 22%, transparent); font-size: 13.5px; }
 .fc-fresh > div:first-child { flex: 1 1 420px; min-width: 0; }
 .fc-fresh p { margin: 4px 0 0; max-width: 92ch; line-height: 1.45; }
+.fc-pl-wait { margin: 0 0 10px; max-width: 92ch; font-size: 13.5px; line-height: 1.45; }
 .fc-fresh b { font-weight: 700; }
 .fc-fresh .fc-acts { flex: none; }
 .fc-barm { margin-top: 10px; display: grid; gap: 4px; }

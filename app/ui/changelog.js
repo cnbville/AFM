@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.759", date: "3 Dec", title: "Pages that show they are loading and 4 more",
+    notes: [
+      "Your first week at a new job is now a clear path on Home: every meeting at its hour and everything that waits on you, in the order it comes, whatever your Help setting.",
+      "Home opens on your first seven days as a path, a day at a time, with each meeting's hour, place and a button to hold it.",
+      "Anything that needs your call sits under today, so nothing waits unseen.",
+      "With Help on Full, your No. 2's task for each day sits in the same path.",
+      "\"People to know first\" now leaves Home after your first week.",
+      "Setup no longer shows notes meant for the developers.",
+    ],
+  },
+  {
     v: "0.2.754", date: "3 Dec", title: "Lean Continue: the inbox and the plan leak read kept lists (speed lane SP3) and 8 more",
     notes: [
       "The Holiday dialog opens almost at once now, and talks and the NIL desk no longer stall while the game sums up every starter's pay bar.",

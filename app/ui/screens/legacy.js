@@ -24,7 +24,7 @@ Object.assign(CRUMBS, { legacy: "Your legacy", legacy_ambitions: "What do you wa
 // ---------- small pieces ----------
 const LG_TONE = ["lgy-good", "lgy-plain", "lgy-bad"];
 const lgTone = (t) => LG_TONE[t] || "lgy-plain";
-const lgEmpty = (t) => `<div class="empty">${esc(t)}</div>`;
+const lgEmpty = (t) => stEmpty("", esc(t));
 const lgCrest = (t) => (t ? `<span class="lgy-crest">${mark(t, 40)}</span>` : "");
 function lgHead(x, h1, act) {
   return `<header class="lgy-head">${lgCrest(x.team)}<div class="lgy-head-copy"><span class="st-label">${esc(x.ctx || "")}</span><h1 class="lgy-h1">${esc(h1)}</h1></div><div class="lgy-head-act">${act || ""}</div></header>`;
@@ -232,7 +232,7 @@ function lgFive(x) {
 screens.legacy = async (a) => {
   const x = await api("legacy_page");
   title("Your legacy");
-  if (!x.team) return `<div class="pad sl lg">${lgHead(x, "Your legacy")}<div class="empty">${esc(x.ctx)}</div></div>`;
+  if (!x.team) return `<div class="pad sl lg">${lgHead(x, "Your legacy")}${stEmpty("", esc(x.ctx))}</div>`;
   const ams = x.ambitions.length
     ? x.ambitions.map((a) => `<div class="lgy-am"><div class="lgy-amt"><b>${esc(a.title)}</b><span class="lgy-tags"><span class="lgy-chip">${esc(a.group)}</span><span class="lgy-chip ${a.loud ? "lgy-gold" : ""}">${a.loud ? "Said out loud" : "Private"}</span></span></div>${lgLadder(a.steps)}<span class="lgy-gold small">${esc(a.next)}</span></div>`).join("")
     : lgEmpty(x.picker ? "Your new job's ambitions wait for you." : "No ambitions of your own right now. New ones come with a new job or when your life changes.");
@@ -385,7 +385,7 @@ function lgPanel(p, k, x) {
 screens.legacy_chases = async (a) => {
   const x = await api("legacy_chases");
   title(x.title || "Your chases");
-  if (!x.panels.length) return `<div class="pad sl lg">${lgHead(x, x.title || "Your chases")}<div class="empty">${esc(x.ctx)}</div></div>`;
+  if (!x.panels.length) return `<div class="pad sl lg">${lgHead(x, x.title || "Your chases")}${stEmpty("", esc(x.ctx))}</div>`;
   const html = `<div class="pad sl lg">
     ${lgHead({ team: x.team, ctx: x.ctx + " · each chase also lives on its own screen" }, x.title, linkTo("legacy", {}, "Your legacy", "st-btn glass small"))}${gotoFor("legacy_chases")}
     <div class="lgy-five">${x.panels.map((p, k) => lgPanel(p, k, x)).join("")}</div></div>`;

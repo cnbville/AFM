@@ -78,7 +78,7 @@
 .dp .num { font-stretch: 75%; font-variant-numeric: tabular-nums; }
 .dp button { font-family: inherit; }
 .dp button:focus-visible, .dp [role="link"]:focus-visible { outline: 2px solid var(--dp-gold); outline-offset: 2px; }
-.dp .empty { padding: 14px 0; color: var(--dp-dim); font-size: 13px; }
+.dp .st-none { --st-none-fg2: var(--dp-dim); }
 
 .dp-head { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 12px; }
 .dp-crest { flex: none; display: inline-flex; }

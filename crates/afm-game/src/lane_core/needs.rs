@@ -28,6 +28,10 @@ fn link(w: &World, d: &Decision, v: &mut Value) {
         }
         Source::Story(_) => v["go"] = json!("storylines"),
         Source::NilPayday => v["go"] = json!("nil_desk"),
+        Source::ClassPlace(id) => {
+            v["go"] = json!("recruit_file");
+            v["args"] = json!({ "id": id });
+        }
     }
 }
 

@@ -1,16 +1,18 @@
 //! AFM on the desktop (section 8, topic 9): one window with the screens in
 //! `app/ui`, and one command, `call`, that hands a screen's request to the
-//! game. The game runs on its own thread, so a long Continue never freezes
-//! the window.
+//! game. The game runs in a process of its own, this program started again
+//! with `--game` (fresh load, speed lane SP8, `docs/design/fresh-load.md`),
+//! so a long Continue never freezes the window and a load throws the old
+//! world away by ending its process instead of freeing it piece by piece.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::io::Write;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use afm_game::Game;
+use afm_game::host::Host;
 use serde_json::{Value, json};
 
 mod keychain;
@@ -21,27 +23,33 @@ mod keychain;
 /// own app file. The normal update manifest always points at the newest one.
 const RELEASES: &str = "https://github.com/cnbville/AFM/releases/download";
 
-struct Engine(Arc<Mutex<Game>>);
+/// The game's process and its pipes. One call at a time, as always: the lock
+/// goes round the pipe.
+struct Engine(Arc<Mutex<Host>>);
+
+fn locked(host: &Mutex<Host>) -> MutexGuard<'_, Host> {
+    host.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 #[tauri::command]
-async fn call(engine: tauri::State<'_, Engine>, cmd: String, args: Value) -> Result<Value, String> {
-    let game = engine.0.clone();
+async fn call(engine: tauri::State<'_, Engine>, cmd: String, args: Value) -> Result<tauri::ipc::Response, String> {
+    let host = engine.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let asked = Instant::now();
-        let mut g = game.lock().map_err(|_| "the game stopped after an error; restart AFM".to_string())?;
+        let mut h = locked(&host);
         let waited = asked.elapsed();
-        let r = g.call(&cmd, &args);
-        slow_call(&g.home, &cmd, waited, asked.elapsed());
+        // The game's answer goes to the page as it came: one copy, no parse.
+        let r = h.call(&cmd, &args);
+        slow_call(h.home(), &cmd, waited, asked.elapsed());
         if !(matches!(cmd.as_str(), "ai_key_set" | "ai_key_clear") && r.is_ok()) {
-            return r;
+            return r.map(tauri::ipc::Response::new);
         }
         // The Keychain may stop to ask the person (a new build is signed
         // afresh), so it runs with the game unlocked: the screens must not
         // freeze behind a question.
-        drop(g);
+        drop(h);
         let saved = follow_keychain(&cmd, &args);
-        let mut g = game.lock().map_err(|_| "the game stopped after an error; restart AFM".to_string())?;
-        Ok(keychain_status(&mut g, &cmd, &args, saved))
+        locked(&host).key_status(&cmd, &args, saved).map(tauri::ipc::Response::new)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -100,24 +108,6 @@ fn follow_keychain(cmd: &str, args: &Value) -> Result<(), String> {
     }
 }
 
-/// The answer to `ai_key_set` and `ai_key_clear`: the game's status, with
-/// where the key is kept and, if the Keychain would not take it, its note.
-/// A new key reads as kept in the Keychain only when it was saved there and
-/// is still the key the game holds.
-fn keychain_status(g: &mut Game, cmd: &str, args: &Value, saved: Result<(), String>) -> Value {
-    if cmd == "ai_key_set" && saved.is_ok() {
-        let key = args.get("key").and_then(Value::as_str).unwrap_or("").trim();
-        if g.ai.key_tail().as_deref() == key.get(key.len().saturating_sub(4)..) {
-            g.ai.set_kept("keychain");
-        }
-    }
-    let mut status = g.ai.status();
-    if let Err(note) = saved {
-        status["keychain_note"] = json!(note);
-    }
-    status
-}
-
 /// A call that took two seconds or more goes into `logs/slow-calls.log` in
 /// the game folder, with how long it waited for the game and how long in
 /// all, so a freeze on a player's Mac can be read afterwards (2026-10-30).
@@ -145,16 +135,24 @@ fn slow_call(home: &Path, cmd: &str, waited: Duration, took: Duration) {
 }
 
 fn main() {
-    let mut game = Game::new(afm_game::default_home());
-    // The live talks key, saved in the Keychain, is handed to the game once.
+    // The game's own process: the same program started again, never a window.
+    let mut argv = std::env::args().skip(1);
+    if argv.next().as_deref() == Some("--game") {
+        let home = argv.next().map(std::path::PathBuf::from).unwrap_or_else(afm_game::default_home);
+        afm_game::host::serve_stdio(home, |_| {});
+    }
+    let home = afm_game::default_home();
+    let exe = std::env::current_exe().expect("AFM's own program file");
+    let mut host = Host::new(exe, vec!["--game".into(), home.clone().into()], home);
+    // The live talks key, saved in the Keychain, is handed to every game once.
     match keychain::get() {
-        Ok(Some(k)) => {
-            if game.ai.set_key(&k).is_ok() {
-                game.ai.set_kept("keychain");
-            }
-        }
+        Ok(Some(k)) => host.set_key(&k, true),
         Ok(None) => {}
         Err(e) => eprintln!("AFM: the Keychain would not give up the live talks key. {e}"),
+    }
+    // A game that won't start answers every call with why, and starts again.
+    if let Err(e) = host.start() {
+        eprintln!("AFM: the game did not start. {e}");
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -162,7 +160,7 @@ fn main() {
         // tauri.conf.json; the screens check at start, app.js `checkUpdate`).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .manage(Engine(Arc::new(Mutex::new(game))))
+        .manage(Engine(Arc::new(Mutex::new(host))))
         .invoke_handler(tauri::generate_handler![call, install_version])
         .run(tauri::generate_context!())
         .expect("AFM could not start");

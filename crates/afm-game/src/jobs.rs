@@ -304,6 +304,17 @@ pub fn take_handoff(path: &Path) -> Option<World> {
     (p == path).then_some(w)
 }
 
+/// The file a play-on's kept world was written to, if one is kept (fresh
+/// load, `host::wants_fresh`).
+pub fn handoff_path() -> Option<PathBuf> {
+    HANDOFF.lock().ok()?.as_ref().map(|(p, _)| p.clone())
+}
+
+/// A job (a build, a download or a play-on) is running beside the game.
+pub fn running(shared: &Shared) -> bool {
+    shared.lock().ok().is_some_and(|g| g.as_ref().is_some_and(|j| !j.finished))
+}
+
 /// The Jan 1 start (Cain 2026-11-08: "why would that be a question?"): a
 /// library world stopped the morning after the Super Bowl plays on, once,
 /// through its season to the morning of Jan 1, and stays in the library as

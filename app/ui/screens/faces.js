@@ -481,7 +481,7 @@
     }
     const past = b.batches.length
       ? b.batches.map((x) => `<div class="item"><span class="when">${esc(x.date || "")}</span><span>Import ${x.batch}: ${x.count} photo${x.count === 1 ? "" : "s"}</span><button class="st-btn small glass" data-fact="undo" data-batch="${x.batch}">Undo</button></div>`).join("")
-      : '<div class="empty">No imports yet.</div>';
+      : stEmpty("", "No imports yet.");
     return `<div class="film"><div class="pad"><div class="h1">Faces and photos</div>
       <p class="sub">Give players your own pictures: one at a time with "Change photo" on his page, or many at once from a folder. Files are matched by name: <b>41234.jpg</b> (his id), <b>Jalen Smith - Alabama.png</b> (name and team), <b>Jalen Smith 2027.jpg</b> (name and class or draft year), or just his name when only one active player has it. Photos are copied into this save's own folder and never leave your computer.</p>
       <div class="grid2"><div class="panel"><h2>Import photos</h2><div class="sub">PNG, JPEG, WebP, and HEIC where this computer reads it.</div>

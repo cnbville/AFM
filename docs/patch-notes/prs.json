@@ -4095,6 +4095,21 @@
   "title": "Screens: one date helper (sanity check O1, screens half)",
   "tldr": "Every date and hour on every screen now reads the same way, day first, in the game's own form. The Load list also shows a save from a coach between jobs properly."
  },
+ "733": {
+  "auto": false,
+  "bullets": [
+   "Each recruit and transfer you have offered shows your place among the schools after him, like \"16th of 232\", right on the list.",
+   "The place says which way it moved and when: \"up 4 today\", \"down 2 yesterday\".",
+   "A school that jumps past you into his top schools is named the day it happens.",
+   "The words for how he leans are the same on every list.",
+   "Click the place to open his file at the part that explains it."
+  ],
+  "h": "cfe88a251636",
+  "look": "the board's Full board and the portal's Your targets after a few days of recruiting.",
+  "players": true,
+  "title": "Sanity check J6: my place in a race on the daily lists",
+  "tldr": "Your recruiting board and portal targets now show where you really stand in each race, which way it moved and who just passed you."
+ },
  "734": {
   "auto": false,
   "bullets": [
@@ -4109,6 +4124,20 @@
   "players": true,
   "title": "Signing day's board",
   "tldr": "Signing day now has its own live board. Watch your class sign, see the letters land and make your last calls before compliance files them. Finishing a game day also tells you first when it would skip your postgame press conference."
+ },
+ "735": {
+  "auto": false,
+  "bullets": [
+   "The talk card shows \"On staying\": how set he is, how sure your staff is, the reason he gave you and what would keep him.",
+   "Every move's forecast says what it would do to his staying.",
+   "The talk ends with your staff's read of where he stands now.",
+   "The transfer portal's roster tab uses the same read, and a weaker staff can misread a man."
+  ],
+  "h": "831db1c78756",
+  "look": "the Transfer portal's \"Your roster\" tab when a window opens, then the talk with a player who asked to see you.",
+  "players": true,
+  "title": "Your staff's read of where a man stands on staying, in the talk and on the desk (sanity check J1)",
+  "tldr": "When a player asks to see you about leaving, your staff now tells you why he's looking, how set he is and what would keep him, before, during and after the talk."
  },
  "736": {
   "auto": true,
@@ -4136,6 +4165,35 @@
   "players": true,
   "title": "A leaver's file closes (sanity check J4)",
   "tldr": "When a player leaves your team, his file there closes the same night. No old promises, suspensions, stories or meetings about him linger on your screens."
+ },
+ "738": {
+  "auto": false,
+  "bullets": [
+   "A slow page shows its name and a moving bar straight away, with the time once it runs long, instead of the old page sitting still.",
+   "A page that fails says why in its own place, with Try again, Back and Report the bug, instead of a note over the page you left.",
+   "A failed autosave says why (a full disk, no permission, the system stopping it) and what to do, with Save now right beside it.",
+   "The same message no longer piles up when you press a button again, and at most four messages show at once.",
+   "The save message names your save as the Load page lists it, not the file's full location."
+  ],
+  "h": "0d878c1dba8b",
+  "look": "open Trends or Rivals and watch the loading bar, then save by hand.",
+  "players": true,
+  "title": "Pages that show they are loading",
+  "tldr": "Every page now shows that it is loading, and a page that can't open tells you why with a Try again button. A failed autosave says what went wrong and what to do."
+ },
+ "739": {
+  "auto": false,
+  "bullets": [
+   "A kickoff fair catch names the man who caught it, and no longer reads as a return of 0 yards.",
+   "A short injury reads in days (\"about 3 days\"), never \"about 0 weeks\".",
+   "Hats, crests and charts use one short name per team (\"HOW\" for Howard, \"SF\" for San Francisco).",
+   "The ground report's page before your first report says whether your spring has started, is running or began before you took the job."
+  ],
+  "h": "657307ea99ae",
+  "look": "the ground report before your February meeting, and the hats on your next commitment.",
+  "players": true,
+  "title": "Small text bugs: kickoff fair catch, short injuries, team short names, the ground report's wait",
+  "tldr": "Small text fixes on game day, recruiting reveals and the ground report: every line now says what really happened."
  },
  "740": {
   "auto": false,
@@ -4176,6 +4234,15 @@
   "title": "Lean Continue: the inbox and the plan leak read kept lists (speed lane SP3)",
   "tldr": "Continue is a little quicker: your inbox's recruiting and portal news and your game plan no longer look through every person in the world each time."
  },
+ "744": {
+  "auto": false,
+  "bullets": [],
+  "h": "c6d9a5382df8",
+  "look": "",
+  "players": false,
+  "title": "Sanity check, seed 402: the big stretches played by hand (part 2)",
+  "tldr": ""
+ },
  "746": {
   "auto": false,
   "bullets": [],
@@ -4196,5 +4263,65 @@
   "players": true,
   "title": "GAPS: what signing day's board (sanity check T5) leaves",
   "tldr": "The gaps lane T5 (signing day's board, #734) leaves, kept out of the code PR as the brief asked:"
+ },
+ "750": {
+  "auto": false,
+  "bullets": [
+   "Home opens on your first seven days as a path, a day at a time, with each meeting's hour, place and a button to hold it.",
+   "Anything that needs your call sits under today, so nothing waits unseen.",
+   "With Help on Full, your No. 2's task for each day sits in the same path.",
+   "\"People to know first\" now leaves Home after your first week.",
+   "Setup no longer shows notes meant for the developers."
+  ],
+  "h": "abfff474631e",
+  "look": "start a new career and open Home on your first day.",
+  "players": true,
+  "title": "Home shows your first week as a path (sanity check H2)",
+  "tldr": "Your first week at a new job is now a clear path on Home: every meeting at its hour and everything that waits on you, in the order it comes, whatever your Help setting."
+ },
+ "751": {
+  "auto": true,
+  "bullets": [
+   "The screens' shared causes no longer list the 161 tab rows and switches under 27 class names: K2 built them.",
+   "Three UI gaps K2 found, each low: checkboxes have no Showtime part (29 in 14 screen files), filter chips come in six looks, and a few pick lists that are neither tabs nor a switch still write their own pressed mark."
+  ],
+  "h": "1bd18903ad7b",
+  "look": "",
+  "players": true,
+  "title": "GAPS: what lane K2 (tabs and switches) leaves",
+  "tldr": "GAPS.md after lane K2 (tabs and switches, #740), kept out of the code PR."
+ },
+ "752": {
+  "auto": true,
+  "bullets": [
+   "The two hands-on entries (Logic and UI) now say J5 is built, and the UI one drops the ledger's clause (\"Open\" only, the newest twelve).",
+   "The Logic one drops the booster sentence (\"judged once, at the season's end ... with no sign before\"): a clean-program promise now reads behind on the ledger from the first case or arrest since it was made."
+  ],
+  "h": "ce723f210c0d",
+  "look": "",
+  "players": true,
+  "title": "GAPS: what J5 (where a promise stands) closes and leaves",
+  "tldr": "GAPS.md after hands-on lane J5, \"Where a promise stands\" (#731, merged), kept out of the code PR as the brief asked."
+ },
+ "756": {
+  "auto": true,
+  "bullets": [],
+  "h": "c1b3be8aa0d6",
+  "look": "",
+  "players": true,
+  "title": "GAPS: a career that starts at night shows two dates (sanity check H2)",
+  "tldr": "One gap found while checking lane H2 (Home's first week, #750) in the game, kept out of the code PR as asked: a career that starts at night shows Sunday in the top bar (\"Sun 8 Feb, 10 PM\", the night section named by the day it began) and Monday on the welcome…"
+ },
+ "757": {
+  "auto": true,
+  "bullets": [
+   "The hands-on entry drops its stay-or-go sentence (the staff's read is now in the talk) and says J1 is built beside J5.",
+   "Logic: a player's stated reason for leaving is one switch, not his lean (medium); the desk's \"Talk to him\" answers on a draw (medium); a talk you start about his future shows no staying read (low); the day's read…"
+  ],
+  "h": "3f3f559e5e14",
+  "look": "",
+  "players": true,
+  "title": "GAPS: what sanity check J1 (the staff's read in the talk) leaves",
+  "tldr": "GAPS.md after sanity check J1 (the staff's read in the talk, #735), kept out of the code PR:"
  }
 }
