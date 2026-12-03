@@ -23,10 +23,6 @@ I.gdlead = '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8v6M8 11
 CRUMBS.groundleads = "Leads";
 
 const GL = { id: null, ask: null, n: 0, pin: null };
-const GL_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const glDay = (iso) => new Date(iso + "T12:00:00").getTime() / 864e5;
-const glShort = (iso) => { const d = new Date(iso + "T12:00:00"); return `${GL_MONTHS[d.getMonth()]} ${d.getDate()}`; };
-const glLong = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 const glIni = (name, size = 28) => `<span class="gl-ini" style="--s:${size}px">${esc((name || "?").split(/[\s,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase())}</span>`;
 const glLast = (n) => { const w = (n || "").split(" ").filter(Boolean); while (w.length > 1 && /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(w[w.length - 1])) w.pop(); return w[w.length - 1] || ""; };
 // A line he said, in quotes once (the engine's own line may carry them already).
@@ -35,11 +31,13 @@ const glWord = (n) => ["no", "one", "two", "three", "four", "five", "six"][n] ??
 
 // "rising junior, class of 2028": a class's year in school from the date.
 function glYear(classOf, iso) {
-  const d = new Date(iso + "T12:00:00");
-  const end = d.getFullYear() + (d.getMonth() >= 7 ? 1 : 0);
+  const p = isoParts(iso);
+  if (!p) return `class of ${classOf}`;
+  // The school year ends in the spring: from August he counts toward the next one.
+  const end = p.y + (p.m >= 8 ? 1 : 0);
   const left = classOf - end;
   const names = ["senior", "junior", "sophomore", "freshman"];
-  const summer = d.getMonth() === 5 || d.getMonth() === 6;
+  const summer = p.m === 6 || p.m === 7;
   if (left < 0 || left > 4) return `class of ${classOf}`;
   const k = summer ? left - 1 : left;
   if (k < 0) return `class of ${classOf}`;
@@ -60,8 +58,8 @@ screens.groundleads = async (args) => {
   const ready = rows.filter((r) => r.ready).length;
   const top = (x) => {
     const sv = x ? x.services : null;
-    const nextStat = sv && !sv.rated ? `<div class="gl-stat"><span>Services' next update</span><b>${esc(glShort(sv.next.date))} · ${esc(sv.next.season)}</b></div>` : "";
-    return `<div class="gl-top"><div><h1>${esc(glLong(list.today))}</h1><small>${esc(list.finder || "")}</small></div><div class="gl-sp"></div>
+    const nextStat = sv && !sv.rated ? `<div class="gl-stat"><span>Services' next update</span><b>${esc(shortText(sv.next.date))} · ${esc(sv.next.season)}</b></div>` : "";
+    return `<div class="gl-top"><div><h1>${esc(dateText(list.today))}</h1><small>${esc(list.finder || "")}</small></div><div class="gl-sp"></div>
       <div class="gl-stat"><span>Leads</span><b>${rows.length} open${ready ? ` · ${ready} with every blank filled` : ""}</b></div>${nextStat}
       ${rows.length > 1 ? `<button class="st-btn primary" data-act="glnext">Next lead</button>` : ""}</div>`;
   };
@@ -120,10 +118,10 @@ function glLeft(x) {
   const all = x.offers_all || k.offers;
   const offers = all.length ? `${all.length} ${all.length === 1 ? "offer" : "offers"}` : "None";
   const offerLine = all.length ? all.slice(0, 3).join(", ") + (all.length > 3 ? ` and ${all.length - 3} more` : "") : "public";
-  const face = `<section class="gl-pb gl-id"><div class="gl-face big" data-face="${k.id}">${glIni(k.name, 96)}<div class="gl-over"><div class="gl-lab">Lead${l ? ` · since ${esc(glShort(l.since_iso))}` : ""}</div><div class="gl-name">${esc(k.name)}</div></div></div>
+  const face = `<section class="gl-pb gl-id"><div class="gl-face big" data-face="${k.id}">${glIni(k.name, 96)}<div class="gl-over"><div class="gl-lab">Lead${l ? ` · since ${esc(shortText(l.since_iso))}` : ""}</div><div class="gl-name">${esc(k.name)}</div></div></div>
     <div class="gl-dim">${esc(k.pos)} · ${esc(k.school)} · ${esc(glYear(k.class_of, x.today))}</div>
     ${chips ? `<div class="gl-tags">${chips}</div>` : ""}
-    <div class="gl-kv"><div><span>The services</span><b>${sv.rated ? `${sv.stars} ${sv.stars === 1 ? "star" : "stars"}` : "Not rated"}</b><small>${sv.rated ? "rated" : `the ${esc(sv.next.season)} update is ${esc(glShort(sv.next.date))}`}</small></div>
+    <div class="gl-kv"><div><span>The services</span><b>${sv.rated ? `${sv.stars} ${sv.stars === 1 ? "star" : "stars"}` : "Not rated"}</b><small>${sv.rated ? "rated" : `the ${esc(sv.next.season)} update is ${esc(shortText(sv.next.date))}`}</small></div>
       <div><span>Offers</span><b>${esc(offers)}</b><small>${esc(offerLine)}</small></div></div></section>`;
   return `<div class="gl-col a">${face}${glGrowth(x)}${glRecord(x)}</div>`;
 }
@@ -193,7 +191,7 @@ function glMid(x) {
   };
   const rowsHtml = bl.map((b, i) => {
     if (b.filled) {
-      return `<div class="gl-ev"><span class="n">${i + 1}</span><div><b>${esc(b.name)}</b><p>${esc(found(b))}</p></div><div class="wh">${glIni(b.filled.by, 28)}<div><b>${esc(b.filled.by)}</b>${esc(b.filled.how || "")} · ${esc(glShort(b.filled.iso))}</div></div></div>`;
+      return `<div class="gl-ev"><span class="n">${i + 1}</span><div><b>${esc(b.name)}</b><p>${esc(found(b))}</p></div><div class="wh">${glIni(b.filled.by, 28)}<div><b>${esc(b.filled.by)}</b>${esc(b.filled.how || "")} · ${esc(shortText(b.filled.iso))}</div></div></div>`;
     }
     const first = b === open[0];
     const note = b.key === "character" && l ? `${esc(l.from ? glLast(l.from.name) : "He")} says ${esc(glQuote(l.said))} That's what he tells you at ${esc((l.from && l.from.level) || "his level")}.` : "";
@@ -227,10 +225,10 @@ function glRight(x) {
 
 function glRace(x) {
   const R = x.race, sv = x.services;
-  const today = glDay(x.today);
+  const today = dayNumber(x.today);
   const marks = [...R.you.map((m) => m.iso), ...R.rivals.flatMap((r) => r.marks.map((m) => m.iso).filter(Boolean))];
-  const winEnd = !sv.rated ? glDay(sv.next.date) : null;
-  const t0 = Math.min(today - 10, ...marks.map(glDay)) - 4;
+  const winEnd = !sv.rated ? dayNumber(sv.next.date) : null;
+  const t0 = Math.min(today - 10, ...marks.map(dayNumber)) - 4;
   const t1 = Math.max(today + 14, winEnd ? winEnd : 0) + 4;
   const W = 340, X0 = 8, X1 = 332, ROW = 56, TOP = 34;
   const px = (t) => X0 + ((t - t0) / (t1 - t0)) * (X1 - X0);
@@ -242,22 +240,22 @@ function glRace(x) {
     svg += `<line class="gl-end" x1="${px(winEnd).toFixed(1)}" x2="${px(winEnd).toFixed(1)}" y1="${TOP - 10}" y2="${TOP + rows.length * ROW}"/>`;
     const wk = Math.max(1, Math.round((winEnd - today) / 7));
     svg += `<text class="gl-wl" x="${((px(today) + px(winEnd)) / 2).toFixed(1)}" y="${TOP + 12}" text-anchor="middle">YOUR WINDOW</text><text class="gl-ws" x="${((px(today) + px(winEnd)) / 2).toFixed(1)}" y="${TOP + 26}" text-anchor="middle">${wk} ${wk === 1 ? "week" : "weeks"}</text>`;
-    svg += `<text class="gl-el" x="${W - 4}" y="12" text-anchor="end">${esc(glShort(sv.next.date)).toUpperCase()} · SERVICES' ${esc(sv.next.season).toUpperCase()} UPDATE</text>`;
+    svg += `<text class="gl-el" x="${W - 4}" y="12" text-anchor="end">${esc(shortText(sv.next.date)).toUpperCase()} · SERVICES' ${esc(sv.next.season).toUpperCase()} UPDATE</text>`;
   }
-  svg += `<line class="gl-now" x1="${px(today).toFixed(1)}" x2="${px(today).toFixed(1)}" y1="${TOP - 10}" y2="${TOP + rows.length * ROW}"/><text class="gl-nl" x="${(px(today) - 4).toFixed(1)}" y="${TOP - 14}" text-anchor="end">NOW · ${esc(glShort(x.today)).toUpperCase()}</text>`;
+  svg += `<line class="gl-now" x1="${px(today).toFixed(1)}" x2="${px(today).toFixed(1)}" y1="${TOP - 10}" y2="${TOP + rows.length * ROW}"/><text class="gl-nl" x="${(px(today) - 4).toFixed(1)}" y="${TOP - 14}" text-anchor="end">NOW · ${esc(shortText(x.today)).toUpperCase()}</text>`;
   rows.forEach((r, ri) => {
     const y = TOP + ri * ROW + 16;
     svg += `<text class="gl-rn${r.you ? " you" : ""}" x="${X0}" y="${y - 10}">${esc(r.name.toUpperCase())}</text><line class="gl-rl" x1="${X0}" x2="${X1}" y1="${y + 4}" y2="${y + 4}"/>`;
-    const dated = r.marks.filter((m) => m.iso).sort((a, b) => glDay(a.iso) - glDay(b.iso));
+    const dated = r.marks.filter((m) => m.iso).sort((a, b) => dayNumber(a.iso) - dayNumber(b.iso));
     const undated = r.marks.filter((m) => !m.iso);
-    if (dated.length > 1) svg += `<line class="gl-seg2${r.you ? " you" : ""}" x1="${px(glDay(dated[0].iso)).toFixed(1)}" x2="${px(glDay(dated[dated.length - 1].iso)).toFixed(1)}" y1="${y + 4}" y2="${y + 4}"/>`;
+    if (dated.length > 1) svg += `<line class="gl-seg2${r.you ? " you" : ""}" x1="${px(dayNumber(dated[0].iso)).toFixed(1)}" x2="${px(dayNumber(dated[dated.length - 1].iso)).toFixed(1)}" y1="${y + 4}" y2="${y + 4}"/>`;
     // Labels sit under the line in two lanes; one that would overlap its lane's last is left to its title.
     const lane = [-1e9, -1e9];
     for (const m of dated) {
-      const cx = px(glDay(m.iso));
+      const cx = px(dayNumber(m.iso));
       const off = /offered/.test(m.what);
-      svg += `<circle class="gl-dot${r.you ? " you" : ""}${off ? " off" : ""}" cx="${cx.toFixed(1)}" cy="${y + 4}" r="5.2"><title>${esc(glShort(m.iso))}: ${esc(m.what)}</title></circle>`;
-      const txt = `${glShort(m.iso)} · ${m.what}`;
+      svg += `<circle class="gl-dot${r.you ? " you" : ""}${off ? " off" : ""}" cx="${cx.toFixed(1)}" cy="${y + 4}" r="5.2"><title>${esc(shortText(m.iso))}: ${esc(m.what)}</title></circle>`;
+      const txt = `${shortText(m.iso)} · ${m.what}`;
       const w = txt.length * 5.4;
       let left = Math.min(Math.max(cx - w / 2, X0), X1 - w);
       const k = lane[0] + 6 <= left ? 0 : lane[1] + 6 <= left ? 1 : -1;
@@ -273,13 +271,11 @@ function glRace(x) {
   });
   // Month ticks along the bottom.
   const ticks = [];
-  const d0 = new Date(t0 * 864e5 + 12 * 36e5);
-  for (let d = new Date(d0.getFullYear(), d0.getMonth() + 1, 1, 12); d.getTime() / 864e5 < t1; d = new Date(d.getFullYear(), d.getMonth() + 1, 1, 12)) {
-    const cx = px(d.getTime() / 864e5);
-    ticks.push(`<text class="gl-tk" x="${cx.toFixed(1)}" y="${H - 4}">${GL_MONTHS[d.getMonth()].toUpperCase()}</text>`);
+  for (const iso of monthStarts(t0, t1)) {
+    ticks.push(`<text class="gl-tk" x="${px(dayNumber(iso)).toFixed(1)}" y="${H - 4}">${monthShort(isoParts(iso).m).toUpperCase()}</text>`);
   }
   svg += `<line class="gl-axis" x1="${X0}" x2="${X1}" y1="${H - 16}" y2="${H - 16}"/>${ticks.join("")}`;
-  const aria = `The race: ${R.rivals.length ? R.rivals.map((r) => `${r.program} ${r.marks.map((m) => `${m.what}${m.iso ? " " + glShort(m.iso) : ""}`).join(", ")}`).join("; ") + ". " : "Nobody else shows on him. "}You: ${R.you.map((m) => `${m.what} ${glShort(m.iso)}`).join(", ")}.`;
+  const aria = `The race: ${R.rivals.length ? R.rivals.map((r) => `${r.program} ${r.marks.map((m) => `${m.what}${m.iso ? " " + shortText(m.iso) : ""}`).join(", ")}`).join("; ") + ". " : "Nobody else shows on him. "}You: ${R.you.map((m) => `${m.what} ${shortText(m.iso)}`).join(", ")}.`;
   const note = sv.rated ? `The services have him at ${sv.stars} ${sv.stars === 1 ? "star" : "stars"}, so everybody can see him now.` : R.rivals.length ? "Only what you can see: who heard when, and who has offered." : "No other staff shows on him yet. That can change any day.";
   return `<section class="gl-pb"><div class="gl-row"><div class="gl-lab">The race · who heard, and when</div><span class="gl-dim sm">in signs</span></div>
     <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(aria)}">${svg}</svg><small class="gl-dim">${esc(note)}</small></section>`;

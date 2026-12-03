@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::reads;
 use crate::views::{TeamRef, date_text};
+use afm_engine::calendar::month_text;
 
 /// Up to this many weeks the projection looks ahead (three years).
 const LOOK_WEEKS: u32 = 156;
@@ -352,7 +353,8 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
                     })
                     .count()
             });
-            json!({ "weeks": wk, "weeks_range": [lo, hi], "from": date_text(at(lo)), "to": date_text(at(hi)), "payoff": pay })
+            // The months it holds between, as the card says them ("Mar 2026").
+            json!({ "weeks": wk, "weeks_range": [lo, hi], "from": month_text(at(lo)), "to": month_text(at(hi)), "payoff": pay })
         });
         let more = weeks(mins + 15.0);
         v["hold"] = hold.unwrap_or(Value::Null);

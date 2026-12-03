@@ -376,7 +376,9 @@ pub(crate) fn family_json(w: &World) -> Value {
     let Some(c) = &w.career else { return Value::Null };
     let p = &c.you.profile;
     let f = &c.family;
-    let year = w.year;
+    // A child's age in today's calendar year (only his birth year is kept),
+    // not the season's, which turns only after the Super Bowl.
+    let year = w.today.year();
     json!({
         "status": p.status,
         "spouse": p.spouse,

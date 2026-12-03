@@ -1847,6 +1847,9 @@ impl World {
         super::sandbox::after_load(self);
         super::storylines::after_load(self);
         self.job_after_load();
+        // A save from before a leaver's file closed (sanity check J4): what
+        // it kept for men already gone from your team closes now.
+        super::folk::leaving::after_load(self);
         // A world file from before the poll and award voters gets them now.
         super::voters::ensure(self);
         // Long snappers made before the final build at a lineman's weight

@@ -185,10 +185,10 @@ function aiTextHtml(text, by, small, report) {
 }
 
 // ---------- the settings card ----------
-const AI_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// "1 Jan": the first day after the spend book's month ("2026-12").
 function aiNextMonth(month) {
-  const m = /^(\d{4})-(\d\d)$/.exec(month || "");
-  return m ? "1 " + AI_MONTHS[Number(m[2]) % 12] : "next month";
+  const p = isoParts(`${month}-01`);
+  return p ? shortText(p.m === 12 ? isoOf(p.y + 1, 1, 1) : isoOf(p.y, p.m + 1, 1)) : "next month";
 }
 function aiCardHtml(st) {
   const row = (t, sub, ctl, extra) => `<div class="setrow"><div><b>${t}</b><small>${sub}</small>${extra || ""}</div><div class="ai-ctl">${ctl || ""}</div></div>`;

@@ -146,7 +146,7 @@ screens.story = async (a) => {
     for (const e of shown) {
       if (e.year !== year) { year = e.year; rows += `<div class="so-year"><span>${year}</span></div>`; }
       const tagc = ["Title", "First win", "Milestone", "Big win"].includes(e.kind) ? "gold" : e.kind === "Hard year" ? "due" : "soft";
-      rows += `<div class="so-entry kind-${esc(e.kind.toLowerCase().replace(/\s+/g, "-"))}"><span class="when">${esc(e.date.replace(/ \d{4}$/, ""))}</span><span class="so-entry-copy"><span class="tag ${tagc}">${esc(e.kind)}</span> ${rich(e.text)}</span>${e.team ? `<span class="so-entry-team">${mark(e.team, 18)}</span>` : "<span></span>"}</div>`;
+      rows += `<div class="so-entry kind-${esc(e.kind.toLowerCase().replace(/\s+/g, "-"))}"><span class="when">${esc(e.day)}</span><span class="so-entry-copy"><span class="tag ${tagc}">${esc(e.kind)}</span> ${rich(e.text)}</span>${e.team ? `<span class="so-entry-team">${mark(e.team, 18)}</span>` : "<span></span>"}</div>`;
     }
     body = `<div class="so-bar">${seg}<span class="muted small">${soPlural(shown.length, "moment")}</span></div><div class="so-timeline">${rows || soEmpty("Nothing here yet. Your story is written as it happens: the first win, the upsets, the trophies, the players you send on.")}</div>`;
   } else if (tab === "Seasons") {

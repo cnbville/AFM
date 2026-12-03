@@ -71,7 +71,7 @@ for (const s of ["training", "depth", "roster"]) {
 // ======================================================================
 // Training: the week, players, templates, the year, reports
 // ======================================================================
-const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAY_SHORT = weekHeads();
 const GROUP_CLS = { technique: "f", team: "t", situations: "t", special: "t", body: "b", classroom: "m", people: "r" };
 const trClone = (days) => JSON.parse(JSON.stringify(days.map((d) => ({ periods: d.periods, game: d.game, second: d.second }))));
 // A day's sum, worked out in the page as you edit it.
@@ -152,10 +152,6 @@ function twHm(m) {
   m = Math.max(0, Math.round(Number(m) || 0));
   const h = Math.floor(m / 60), r = m % 60;
   return h ? `${h} h${r ? " " + r : ""}` : `${r} min`;
-}
-function twClock(m) {
-  const h = Math.floor(m / 60) % 24, mi = Math.round(m % 60);
-  return `${h % 12 === 0 ? 12 : h % 12}:${String(mi).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 }
 const twMin = (p) => Number(p.min) || 0;
 const twKind = (x, k) => x.options.kinds.find((o) => o.kind === k) || { kind: k, label: trCap(String(k).replace(/_/g, " ")), field: false, counted: true, film: false, strength: false, slot: "day", whats: [], by: [], family: null, family_full: null, grows: "" };
@@ -362,8 +358,8 @@ function twDay(x, d, k, meta, edit) {
   const filmCap = x.cards.hours.film_cap;
   let counted = 0, field = 0;
   const body = items.map((it) => {
-    if (it.cls) return `<div class="tw-per class"><div class="t"><span>${twClock(it.cls.from)}</span></div><div class="n">Classes</div><div class="m">${esc(it.cls.name)} · until ${esc(twClock(it.cls.to))}</div></div>`;
-    if (it.game) return `<div class="tw-per game"><div class="t"><span>${twClock(it.t)}</span><span class="cnt">Kickoff</span></div><div class="n">${esc(meta && meta.game_text ? meta.game_text : "Game day")}</div><div class="m">The game day counts 3 hours</div></div>`;
+    if (it.cls) return `<div class="tw-per class"><div class="t"><span>${clockText(it.cls.from)}</span></div><div class="n">Classes</div><div class="m">${esc(it.cls.name)} · until ${esc(clockText(it.cls.to))}</div></div>`;
+    if (it.game) return `<div class="tw-per game"><div class="t"><span>${clockText(it.t)}</span><span class="cnt">Kickoff</span></div><div class="n">${esc(meta && meta.game_text ? meta.game_text : "Game day")}</div><div class="m">The game day counts 3 hours</div></div>`;
     const p = d.periods[it.i];
     const kd = twKind(x, p.kind);
     const cnt = twCounted(x, p);
@@ -377,7 +373,7 @@ function twDay(x, d, k, meta, edit) {
     const on = TR.sel && TR.sel.tpl == null && TR.sel.d === k && TR.sel.i === it.i;
     const detail = twDetail(x, p);
     return `<button class="tw-per ${twFull(p) ? "contact" : ""} ${cnt || d.game ? "" : "free"} ${on ? "on" : ""}" data-act="tr-wper" data-d="${k}" data-i="${it.i}" title="${esc(kd.grows || "")}">
-      <div class="t"><span>${it.eve ? "Evening" : twClock(it.t)}</span><span class="cnt">${label}</span></div>
+      <div class="t"><span>${it.eve ? "Evening" : clockText(it.t)}</span><span class="cnt">${label}</span></div>
       <div class="n">${esc(twName(x, p))}</div>
       <div class="m">${twMin(p)} min${place}${fam ? ` · ${esc(fam)}` : ""}${detail ? ` · ${esc(detail)}` : ""}</div>
       ${who ? `<div class="who">${esc(who.name)}${who.words ? ` · ${esc(who.words)}` : ""}</div>` : ""}</button>`;
@@ -388,7 +384,7 @@ function twDay(x, d, k, meta, edit) {
   const wxText = wx ? `${wx.temp}°${wx.why ? ` · ${wx.why}` : ""}${wx.place === "inside" ? " · moved indoors" : wx.place === "lost" ? " · field work lost" : wx.place === "delayed" ? (wx.why === "lightning" ? " · lightning hold" : " · held off the field") : ""}` : "";
   const add = edit && !d.game ? `<button class="tw-addp" data-act="tr-padd" data-d="${k}">+ Period</button>` : "";
   const foot = d.game ? "3 h counted" : `${twHm(counted)} counted${field ? ` · ${twHm(field)} on the field` : ""}`;
-  return `<div class="tw-day ${meta && meta.today ? "today" : ""} ${meta && meta.past ? "past" : ""}"><div class="tw-dh"><b>${esc(meta ? meta.weekday : DAY_SHORT[k])}</b><span>${esc(meta ? String(meta.date).split(" ").slice(1, 3).join(" ") : "")}</span></div>${wxText ? `<div class="tw-wx ${wx.place !== "outside" ? "moved" : ""}">${esc(wxText)}</div>` : ""}${off}${none}${body}${add}<div class="tw-df"><span>${foot}</span></div></div>`;
+  return `<div class="tw-day ${meta && meta.today ? "today" : ""} ${meta && meta.past ? "past" : ""}"><div class="tw-dh"><b>${esc(meta ? meta.weekday : DAY_SHORT[k])}</b><span>${esc(meta ? meta.short : "")}</span></div>${wxText ? `<div class="tw-wx ${wx.place !== "outside" ? "moved" : ""}">${esc(wxText)}</div>` : ""}${off}${none}${body}${add}<div class="tw-df"><span>${foot}</span></div></div>`;
 }
 // What a kind of period is, for the side panel (by sub-kind where it has
 // them).
@@ -451,8 +447,8 @@ function twSide(x, draft, edit) {
     const fam = twFamily(x, p);
     const famGrows = fam ? (x.options.grows.find((g) => g[0] === fam) || [])[1] : "";
     const whoCell = who ? (who.group ? `<a class="link" data-act="tr-wcoach" data-key="${who.key}">${esc(who.name)}</a>` : who.you ? "You" : who.id != null ? `<a class="link" data-act="tr-wcoach" data-key="${who.key}">${esc(who.name)}</a>` : esc(who.name)) : "—";
-    h = `${pr(`Period · ${esc(meta.weekday)} ${esc(String(meta.date).split(" ").slice(1, 3).join(" "))}`)}<h2>${esc(twName(x, p))}</h2>
-      <div class="tw-lede">${it && it.t != null ? twClock(it.t) : "Evening"} · ${twMin(p)} min${twDetail(x, p) ? ` · ${esc(twDetail(x, p))}` : ""}</div>
+    h = `${pr(`Period · ${esc(meta.weekday)} ${esc(meta.short)}`)}<h2>${esc(twName(x, p))}</h2>
+      <div class="tw-lede">${it && it.t != null ? clockText(it.t) : "Evening"} · ${twMin(p)} min${twDetail(x, p) ? ` · ${esc(twDetail(x, p))}` : ""}</div>
       <div class="tw-cells">${twCell("Runs it", whoCell)}${twCell(who && who.teach === false ? "Your read of his work" : "Teaching", who && who.words ? `${esc(who.words)}${who.sure ? ` <small>· ${esc(who.sure.toLowerCase())}</small>` : ""}` : "—")}${twCell("Family", esc(fam || "None"))}${twCell("The rule", esc(twCountedText(x, p, day.game)))}</div>
       <div class="tw-sec"><span class="tw-k">What it is</span><p>${esc(twIs(p))}</p></div>
       <div class="tw-sec"><span class="tw-k">What it grows</span><p>${esc(trCap(kd.grows || ""))}${famGrows ? `<br><span class="muted">${esc(fam)}: ${esc(famGrows)}</span>` : ""}</p></div>`;
@@ -470,7 +466,7 @@ function twSide(x, draft, edit) {
         const p = day.periods[it.i];
         const w = twRunner(x, p);
         const same = w && (w.key === TW.side.key || w.name === m.name || (w.group && w.group.some((g) => g.name === m.name)));
-        if (same) runs.push(`<p>${DAY_SHORT[dk]} ${it.t != null ? twClock(it.t) : "evening"} · ${esc(twName(x, p))}</p>`);
+        if (same) runs.push(`<p>${DAY_SHORT[dk]} ${it.t != null ? clockText(it.t) : "evening"} · ${esc(twName(x, p))}</p>`);
       }));
       const rg = m.range ? `<div class="tw-range"><i style="left:${((m.range[0] - 1) / 19) * 100}%;width:${Math.max(3, ((m.range[1] - m.range[0]) / 19) * 100)}%"></i></div><div class="tw-l2">${m.teach ? "Teaching" : "His job"}, your staff's read on 1-20: ${m.range[0]}-${m.range[1]}</div>` : "";
       h = `${pr("Staff")}<h2>${esc(m.name)}</h2><div class="tw-lede">${esc(m.title || "")}</div>
@@ -601,7 +597,7 @@ function twGroups(x, days) {
     if (g.at === -2) return "after practice";
     if (!at) return "no lifting this week";
     const k = order.indexOf(g);
-    if (slots[k] != null) return twClock(slots[k]);
+    if (slots[k] != null) return clockText(slots[k]);
     return /rehab/i.test(g.name) ? "with the trainers, around classes" : "after practice";
   };
   return `${twPh("Lift groups", lift.length ? esc(lift.join(" ")) : "")}<ul class="tw-list">${shown.map((g) => {
@@ -967,7 +963,7 @@ function dvProjection(d, x, on, coach) {
   let clock = "";
   if (x.kind !== "rating") {
     const h = x.hold;
-    const when = h ? (h.weeks === 0 ? "It already holds in games." : `${esc(trCap(h.from.split(" ").slice(2).join(" ")))} to ${esc(h.to.split(" ").slice(2).join(" "))}`) : "Not inside three years at this pace.";
+    const when = h ? (h.weeks === 0 ? "It already holds in games." : `${esc(h.from)} to ${esc(h.to)}`) : "Not inside three years at this pace.";
     const pay = h && h.payoff != null ? `<b class="gold">${h.payoff === 0 ? "No season" : trPlural(h.payoff, "season")}</b> <span class="muted">of payoff before his time with you runs out</span>` : x.seasons_left == null ? '<span class="muted">A pro: the payoff runs as long as he plays.</span>' : "";
     const late = h && h.payoff === 0 ? `<span class="dv-warn">It likely won't land in time for his games here.</span>` : "";
     clock = `<div class="dv-card"><div class="dv-ch"><span class="st-label">When it holds in games</span><span>${pay}</span></div><span class="dv-when">${when}</span>${late}<span class="muted">${x.minutes} min a week with ${esc(coach)}.${x.sooner ? ` 15 more a week lands it about ${trPlural(x.sooner, "week")} sooner.` : ""}${x.mine === false ? "" : ""}</span></div>`;
@@ -1292,7 +1288,7 @@ screens.roster = async (a) => {
   const hurt = x.rows.filter((r) => r.spike).length;
   const dr = x.draft;
   const draftNote = dr
-    ? `<p class="sub">${dr.committee ? `The NFL's advisory committee answers your underclassmen's names with a round${dr.limit ? `: ${dr.limit} names a school since 2014 (${dr.sent} sent), more only for a likely first-rounder` : ""}. Requests close December 10.` : "The advisory committee doesn't exist yet (it began in 1994): your juniors go on their own and their agents' word."} Your talk sways a junior by how far he trusts you. Declare by ${esc(dr.deadline)}.</p>`
+    ? `<p class="sub">${dr.committee ? `The NFL's advisory committee answers your underclassmen's names with a round${dr.limit ? `: ${dr.limit} names a school since 2014 (${dr.sent} sent), more only for a likely first-rounder` : ""}. Requests close 10 December.` : "The advisory committee doesn't exist yet (it began in 1994): your juniors go on their own and their agents' word."} Your talk sways a junior by how far he trusts you. Declare by ${esc(dr.deadline)}.</p>`
     : "";
   return `<div class="film"><div class="pad tr-pad">${pageHead({ kicker: `${esc(trTier(x.tier))} · ${x.squadCount ?? x.rows.length} players`, title: `<span class="tr-tmark">${mark(x.team, 40)}</span>${esc(x.team.name)}`, sub: `Your staff reads them every day.${out ? ` ${trPlural(out, "player")} out of practice.` : ""}${hurt ? ` ${hurt} on load watch.` : ""}`, goto: gotoFor("roster", a) })}
     <div class="filters">${vseg}${seg}</div>${qfBar("mine", x.qf, base, rows.length, x.ask)}${draftNote}

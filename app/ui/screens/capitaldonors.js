@@ -20,13 +20,6 @@ I.cpdonor = '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6
 CRUMBS.capitaldonors = "Donors";
 
 const CPD = { id: null, sort: "time", meal: "dinner", day: null };
-const CPD_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const CPD_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const cpdDate = (iso) => new Date(iso + "T12:00:00");
-const cpdShort = (iso) => { const d = cpdDate(iso); return `${CPD_MONTHS[d.getMonth()]} ${d.getDate()}`; };
-const cpdMonthYear = (iso) => { const d = cpdDate(iso); return `${CPD_MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
-const cpdLong = (iso) => cpdDate(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-const cpdIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const cpdIni = (name, size = 44) => `<span class="cpd-ini" style="--s:${size}px">${esc((name || "?").split(/[\s,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase())}</span>`;
 const cpdFirst = (n) => (n || "").split(" ")[0];
 const cpdQuote = (t) => `“${String(t || "").replace(/^["“]+|["”"]+$/g, "")}”`;
@@ -76,7 +69,7 @@ screens.capitaldonors = async (args) => {
 function cpdTop(v, all) {
   const lead = all.filter((d) => d.lead).length;
   const unseen = all.filter((d) => d.seenDays == null || d.seenDays >= 120).length;
-  return `<div class="cpd-top"><div><h1>${esc(cpdLong(v.today))}</h1><small>${esc(v.program)}, the development office's list.</small></div><div class="cpd-sp"></div>
+  return `<div class="cpd-top"><div><h1>${esc(dateText(v.today))}</h1><small>${esc(v.program)}, the development office's list.</small></div><div class="cpd-sp"></div>
     <div class="cpd-stat"><span>Donors</span><b>${all.length}</b></div>
     ${lead ? `<div class="cpd-stat"><span>Lead donors for the drive</span><b>${lead}</b></div>` : ""}
     <div class="cpd-stat"><span>Not seen in four months</span><b>${unseen}</b></div></div>`;
@@ -85,8 +78,8 @@ function cpdTop(v, all) {
 // The fever: how hot donors are for you, and the moments that set it.
 function cpdFever(f) {
   const segs = f.moments.map((m, i) => `<i class="s${Math.min(i, 3)}" style="width:${Math.max(1, Math.round(m.share * 100))}%"></i>`).join("");
-  const why = f.moments.map((m, i) => `<span><b class="${i === 0 ? "gold" : ""}">${esc(cpdCap(m.what))}${m.who ? `: ${esc(m.who)}` : ""}, ${esc(cpdMonthYear(m.date))}</b>${i === 0 ? " the biggest part" : ""}</span>`).join("");
-  const fade = f.value < 0.05 ? "Nothing is carrying donors right now." : f.fades ? `Fades by ${esc(cpdMonthYear(f.fades))} without another run.` : "Still climbing with the run.";
+  const why = f.moments.map((m, i) => `<span><b class="${i === 0 ? "gold" : ""}">${esc(cpdCap(m.what))}${m.who ? `: ${esc(m.who)}` : ""}, ${esc(monthText(m.date))}</b>${i === 0 ? " the biggest part" : ""}</span>`).join("");
+  const fade = f.value < 0.05 ? "Nothing is carrying donors right now." : f.fades ? `Fades by ${esc(monthText(f.fades))} without another run.` : "Still climbing with the run.";
   return `<section class="cpd-pb cpd-fever" aria-label="The fever"><div class="cpd-fv"><div class="cpd-lab">The fever</div><div class="cpd-word ${f.value >= 0.4 ? "hot" : ""}">${esc(f.word)}</div></div>
     <div class="cpd-fb"><div class="cpd-track" role="img" aria-label="Fever ${Math.round(f.value * 100)} out of 100">${segs}</div>
     <div class="cpd-why">${why}<span>${fade}</span></div></div></section>`;
@@ -127,7 +120,7 @@ function cpdPage(d, v) {
   const rec = [];
   if (d.met === 0 && d.last == null) rec.push("You haven't met.");
   else {
-    rec.push(`You've sat down ${d.met === 1 ? "once" : `${d.met} times`}${d.last ? `, last on ${cpdShort(d.last)}` : ""}. ${cpdCap(cpdHe(d))} is ${d.withYou}.`);
+    rec.push(`You've sat down ${d.met === 1 ? "once" : `${d.met} times`}${d.last ? `, last on ${dateWords(d.last)}` : ""}. ${cpdCap(cpdHe(d))} is ${d.withYou}.`);
     if (d.kept || d.broken) rec.push(`${d.kept ? `You've kept ${d.kept} ${d.kept === 1 ? "promise" : "promises"} to ${cpdHim(d)}` : ""}${d.kept && d.broken ? " and " : ""}${d.broken ? `${d.kept ? "broken" : "You've broken"} ${d.broken}` : ""}.`);
     if (d.heard) rec.push(`${cpdCap(he)} has heard about ${d.heard === 1 ? "a promise" : `${d.heard} promises`} you broke to people in the same circle.`);
   }
@@ -144,14 +137,12 @@ function cpdPage(d, v) {
 // Book a lunch or a dinner: any weekday from tomorrow to eight weeks out,
 // January to August; the engine says why a day won't do.
 function cpdBook(d, v, wk) {
-  const today = cpdDate(v.today);
   const taken = new Map((v.booked || []).map((b) => [b.date, b]));
   const days = [];
   for (let k = 1; k <= 56 && days.length < 10; k++) {
-    const x = new Date(today); x.setDate(x.getDate() + k);
-    const g = x.getDay();
-    if (g === 0 || g === 6 || x.getMonth() >= 8) continue;
-    days.push(cpdIso(x));
+    const x = isoAdd(v.today, k), p = isoParts(x);
+    if (!p || p.wd === 0 || p.wd === 6 || p.m >= 9) continue;
+    days.push(x);
   }
   if (!days.length) {
     return `<section class="cpd-pb"><div class="cpd-lab">This week</div><p class="cpd-note">From September to December your only donor time is the hour in a suite before a home game. Lunches and dinners open again in January.</p>${cpdWeek(wk)}</section>`;
@@ -159,15 +150,14 @@ function cpdBook(d, v, wk) {
   if (!days.includes(CPD.day)) CPD.day = days.find((x) => !taken.has(x)) || days[0];
   const chips = days.map((x) => {
     const b = taken.get(x);
-    const dt = cpdDate(x);
-    return `<button class="cpd-day${x === CPD.day ? " on" : ""}${b ? " off" : ""}" data-act="cpdday" data-d="${x}" ${b ? "disabled" : ""} aria-pressed="${x === CPD.day}"><b>${CPD_DAYS[dt.getDay()]}</b><span>${CPD_MONTHS[dt.getMonth()]} ${dt.getDate()}</span>${b ? `<small>Booked</small>` : ""}</button>`;
+    return `<button class="cpd-day${x === CPD.day ? " on" : ""}${b ? " off" : ""}" data-act="cpdday" data-d="${x}" ${b ? "disabled" : ""} aria-pressed="${x === CPD.day}"><b>${weekdayShort(x)}</b><span>${shortText(x)}</span>${b ? `<small>Booked</small>` : ""}</button>`;
   }).join("");
   const mine = taken.get(CPD.day);
   const meal = stSwitch('aria-label="Lunch or dinner"', ["lunch", "dinner"].map((m) => [m, cpdCap(m)]), CPD.meal, (m) => `data-act="cpdmeal" data-m="${m}"`);
-  const label = `${cpdCap(CPD.meal)} with ${esc(cpdFirst(d.name))} on ${esc(CPD_DAYS[cpdDate(CPD.day).getDay()])}, ${esc(cpdShort(CPD.day))}`;
+  const label = `${cpdCap(CPD.meal)} with ${esc(cpdFirst(d.name))} on ${esc(dayText(CPD.day))}`;
   const booked = (v.booked || []).filter((b) => b.date >= v.today).map((b) => {
     const who = (cpdAllDonors(v, b.donor) || {}).name || "A donor";
-    return `<div class="cpd-bk"><span><b>${esc(who)}</b> · ${CPD_DAYS[cpdDate(b.date).getDay()]}, ${esc(cpdShort(b.date))}, ${b.minute < 15 * 60 ? "lunch" : "dinner"}</span><button class="cpd-lnk" data-act="cpdunbook" data-id="${b.donor}" data-d="${b.date}">Call off</button></div>`;
+    return `<div class="cpd-bk"><span><b>${esc(who)}</b> · ${esc(dayText(b.date))}, ${b.minute < 15 * 60 ? "lunch" : "dinner"}</span><button class="cpd-lnk" data-act="cpdunbook" data-id="${b.donor}" data-d="${b.date}">Call off</button></div>`;
   }).join("");
   return `<section class="cpd-pb"><div class="cpd-lab">This week</div>${cpdWeek(wk)}
     <div class="cpd-lab sp">Book a meal</div>${meal}<div class="cpd-days">${chips}</div>
@@ -180,7 +170,7 @@ const cpdAllDonors = (v, id) => (v.donors || []).find((x) => x.id === id);
 function cpdWeek(wk) {
   const slots = wk ? wk.slots : [];
   if (!slots.length) return `<p class="cpd-note">No donor on your week yet. The development office has the lunches nobody asked you to take.</p>`;
-  return `<div class="cpd-wk">${slots.map((s) => `<div class="cpd-sl${s.yours ? " mine" : ""}"><b>${esc(CPD_DAYS[cpdDate(s.date).getDay()])}</b><span>${esc(s.title)}</span><small>${s.yours ? "Yours" : "The office's"}${s.donor ? ` · ${esc(s.donor.withYou)}` : ""}</small></div>`).join("")}</div>`;
+  return `<div class="cpd-wk">${slots.map((s) => `<div class="cpd-sl${s.yours ? " mine" : ""}"><b>${esc(weekdayShort(s.date))}</b><span>${esc(s.title)}</span><small>${s.yours ? "Yours" : "The office's"}${s.donor ? ` · ${esc(s.donor.withYou)}` : ""}</small></div>`).join("")}</div>`;
 }
 
 function cpdFaces() {

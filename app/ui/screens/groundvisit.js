@@ -31,10 +31,6 @@ const GV_STOPS = [
 const GV_LEAVE = 900;
 const GV_TALK = { ask: "asked about his kids", straight: "told him straight about his best kid", clinic: "asked him to your clinic", sell: "sold him on your program" };
 const gvCap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-const gvClock = (m) => {
-  const h = Math.floor(m / 60) % 24;
-  return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")}`;
-};
 const gvHours = (min) => {
   const h = Math.floor(min / 60), m = min % 60;
   return !min ? "None left" : h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`;
@@ -96,7 +92,7 @@ function gvStops(s, g, open) {
   const sheetHtml = sheet && sheet.rows.length
     ? `<div class="gv-sheet" aria-label="The sign-in sheet">${sheet.rows.map((r) => `<div><span>${esc(r.cells[1])}</span><span>${esc(r.cells[0])}<i>${esc(r.cells[2])}</i></span></div>`).join("")}</div>`
     : '<div class="gv-sheet blank">No college names on it since spring. Nobody has been in.</div>';
-  const rows = [`<div class="gv-stop"><span class="t">${gvClock(start)}</span><span class="n done"></span><div><b>Front office, the sign-in sheet</b><small>Who came before you</small>${sheetHtml}</div></div>`];
+  const rows = [`<div class="gv-stop"><span class="t">${clockText(start)}</span><span class="n done"></span><div><b>Front office, the sign-in sheet</b><small>Who came before you</small>${sheetHtml}</div></div>`];
   // The ones you've done, in the order you did them, then the ones still open.
   const order = [...doneKeys.map((k) => GV_STOPS.find((q) => q.key === k)), ...GV_STOPS.filter((q) => !doneKeys.includes(q.key))];
   let cursor = start;
@@ -107,12 +103,12 @@ function gvStops(s, g, open) {
     if (d) {
       const here = g.at === k.key;
       const text = k.key === "office" ? (talked.length ? `You ${talked.join(", ")}.` : "") : d.text;
-      rows.push(`<div class="gv-stop"><span class="t">${gvClock(cursor)}</span><span class="n ${here ? "now" : "done"}"></span><div><b>${esc(k.name)}</b>${text || here ? `<small>${esc(text || "")}${here ? " Now." : ""}</small>` : ""}</div></div>`);
+      rows.push(`<div class="gv-stop"><span class="t">${clockText(cursor)}</span><span class="n ${here ? "now" : "done"}"></span><div><b>${esc(k.name)}</b>${text || here ? `<small>${esc(text || "")}${here ? " Now." : ""}</small>` : ""}</div></div>`);
       cursor += k.min;
       count++;
     } else if (!s.done && (pick || (g.at && !k.optional && left >= k.min))) {
       const play = pick && !g.at ? ` data-act="gvpick" data-id="${s.id}" data-code="${k.code}" role="button" tabindex="0"` : "";
-      rows.push(`<div class="gv-stop open"${play}><span class="t">${gvClock(cursor)}</span><span class="n"></span><div><b>${esc(k.name)}</b><small>${esc((pick && pick.hint) || k.open)}</small></div></div>`);
+      rows.push(`<div class="gv-stop open"${play}><span class="t">${clockText(cursor)}</span><span class="n"></span><div><b>${esc(k.name)}</b><small>${esc((pick && pick.hint) || k.open)}</small></div></div>`);
       cursor += k.min;
       count++;
     } else if (!k.optional) {
