@@ -113,7 +113,7 @@ async function hrJuniors(x) {
   const posts = x.juniorPosts || [];
   if (!posts.length) return "";
   const J = keep("hrjunior", { post: "" });
-  const seg = `<div class="seg wrap">${posts.map((p) => `<button data-act="hrjpost" data-v="${p.key}" aria-pressed="${J.post === p.key}">${esc(p.name)} <small>${p.posts - p.open} of ${p.posts}${p.open ? ", " + p.open + " open" : ""}</small></button>`).join("")}</div>`;
+  const seg = stSwitch('aria-label="Post"', posts.map((p) => [p.key, esc(p.name), { badge: `${p.posts - p.open} of ${p.posts}${p.open ? ", " + p.open + " open" : ""}` }]), J.post, { act: "hrjpost" });
   const head = `<h2>${x.level === "nfl" ? "Quality control" : "Graduate assistants and analysts"} <small>pick a post to see who could take it</small></h2>`;
   if (!J.post) return `<section class="panel hr">${head}${seg}</section>`;
   let c;
@@ -135,7 +135,7 @@ async function hrSearch(x) {
   const roles = [...x.openings.map((o) => [o.key, o.name, true]), ["oc", "Offensive coordinator"], ["dc", "Defensive coordinator"], ["qb", "Quarterbacks coach"], ["rb", "Running backs coach"], ["wr", "Wide receivers coach"], ["ol", "Offensive line coach"], ["dl", "Defensive line coach"], ["lb", "Linebackers coach"], ["db", "Defensive backs coach"], ["st", "Special teams coordinator"]].filter((r, i, arr) => arr.findIndex((y) => y[0] === r[0]) === i);
   const k = keep("pshire", { role: x.openings[0] ? x.openings[0].key : "oc" });
   const F = keep("hrfilter", { page: 0 });
-  const seg = `<div class="seg wrap">${roles.map(([v, t, open]) => `<button data-act="pprole" data-v="${v}" aria-pressed="${k.role === v}">${esc(t)}${open ? " <small>open</small>" : ""}</button>`).join("")}</div>`;
+  const seg = stSwitch('aria-label="Role"', roles.map(([v, t, open]) => [v, esc(t), { badge: open ? "open" : null }]), k.role, { act: "pprole" });
   const c = await api("hiring_search", { role: k.role, ...F });
   const open = x.openings.some((o) => o.key === k.role);
   const sel = (key, list) => stMenu(`class="hr-f" data-k="${key}" aria-label="${{ level: "Level", job: "Job", cameUp: "Came up with", sort: "Sort" }[key] || key}"`, list, F[key] || "");
@@ -164,7 +164,7 @@ const HR_WATCH_LEVELS = [["college", "College"], ["fbs", "FBS"], ["fcs", "FCS"],
 async function hrWatch() {
   const W = keep("hrwatch", { level: "college", stat: "" });
   const x = await api("hiring_watch", { level: W.level, stat: W.stat });
-  const seg = `<div class="seg wrap">${HR_WATCH_LEVELS.map(([v, t]) => `<button data-act="hrwl" data-v="${v}" aria-pressed="${W.level === v}">${esc(t)}</button>`).join("")}</div>`;
+  const seg = stSwitch('aria-label="Level"', HR_WATCH_LEVELS.map(([v, t]) => [v, esc(t)]), W.level, { act: "hrwl" });
   const stats = stMenu('class="hr-ws" aria-label="Stat"', [["", "Every stat"], ...x.stats.map((s) => [s, cap(s)])], W.stat);
   const rows = table("hr-watch", [
     { k: "team", t: "Team", l: true, f: (r) => rich(r.team), v: (r) => plainText(r.team) },

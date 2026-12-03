@@ -72,7 +72,7 @@ screens.evaluate = async (a) => {
   const sub = x.seat === "nfl" || x.seat === "cfl" ? "Your scouts, your own days out, the room and the rules you hold to." : x.seat === "college" ? "Your personnel staff, your days out, the NFL on your campus and your juniors' calls." : "Your days out and the athletes in your building who don't play yet.";
   return `<div class="pad sl ev ev-${x.seat}">
     <header class="ev-head"><div><div class="st-label">Scouting · ${esc(x.today)}</div><h1 class="ev-h1">${evName(x.seat)}</h1><p class="ev-sub">${esc(sub)}</p></div>${evTops(x)}</header>
-    <div class="ev-tabs">${tabs("evtab", list, tab)}</div>
+    ${tabs("evtab", list, tab, "ev-tabrow")}
     ${body}
     <div class="ev-foot">${gotoFor("evaluate", a, x)}</div>
   </div>`;
@@ -105,7 +105,7 @@ function evScouts(x) {
   const head = `<thead><tr><th>Scout</th><th class="num">Age</th><th>Contacts</th>${evTrackTh}<th class="num">Pay</th><th class="num">Market</th>`;
   let review = "";
   if (n.review) {
-    const rows = n.review.scouts.map((s) => evScoutRow(s, `<td><div class="ev-seg">${n.review.calls.map((c) => evLk("evcall", { place: s.place, call: c.key }, esc(c.words), s.call === c.key ? "on" : "")).join("")}</div></td>`)).join("");
+    const rows = n.review.scouts.map((s) => evScoutRow(s, `<td>${stSwitch('class="small" aria-label="Your call"', n.review.calls.map((c) => [c.key, esc(c.words)]), s.call, (v) => `data-act="evcall" data-place="${esc(String(s.place))}" data-call="${esc(v)}"`)}</td>`)).join("");
     const hires = n.review.hires.length ? `<div class="ev-sub2">Signed for 1 June</div><table class="tbl ev-tbl">${head}<th>Post</th></tr></thead><tbody>${n.review.hires.map((s) => evScoutRow(s, `<td>${esc(s.post)}</td>`)).join("")}</tbody></table>` : "";
     review = evCard(`The May review · contracts end ${n.review.due}`, `<p class="ev-dim">Every call you leave undecided is a renewal. A sharp man you don't raise may take another club's offer.</p>
       <table class="tbl ev-tbl">${head}<th>Your call</th></tr></thead><tbody>${rows}</tbody></table>${hires}
@@ -122,10 +122,11 @@ function evScouts(x) {
 function evService(x) {
   const s = x.nfl.service;
   const a = x.nfl.analytics;
-  const opts = s.options.map((o) => evLk("evservice", { service: o.key }, esc(o.words), (s.next ? s.next === o.words : s.words === o.words) ? "on" : "")).join("");
+  const pick = s.options.find((o) => (s.next ? s.next === o.words : s.words === o.words));
+  const opts = stSwitch('aria-label="Your scouting service"', s.options.map((o) => [o.key, esc(o.words)]), pick ? pick.key : null, (v) => `data-act="evservice" data-service="${esc(v)}"`);
   return `<div class="ev-grid">
     ${evCard("Your scouting service", `<h2 class="ev-h2">${esc(s.words)}</h2><p class="ev-dim">About two-thirds of clubs belong to National or BLESTO: ${esc(s.fee)} and a scout lent for part of the fall. The service grades every rising senior in the spring (1.0 to 9.0; 7.0 and up is about round one) and your fall calls start from its list. Outside the services your scouts travel more on the money saved.</p>
-      <div class="ev-seg">${opts}</div>${s.next ? `<p class="ev-note">From after the draft: ${esc(s.next)}.</p>` : ""}`)}
+      ${opts}${s.next ? `<p class="ev-note">From after the draft: ${esc(s.next)}.</p>` : ""}`)}
     ${evCard("Your analytics staff", a.has ? `<h2 class="ev-h2">${esc(a.name)}</h2><p class="ev-dim">Reads his numbers (production, age, testing, against his level), not his tape. Its own order of each class is kept and checked three years on against how the players turned out.</p><div class="ev-big">${evRec(a.record)}</div>` : evEmpty("No analytics department reads college numbers yet (clubs from 2003)."))}
   </div>`;
 }
@@ -151,7 +152,7 @@ function evMeetings(x) {
         <td>${esc(it.by)}${it.manner ? ` <small class="ev-dim">${esc(it.manner)}</small>` : ""}</td>
         <td><small>${esc(it.high.name)}</small>${evBand(it.high.read[0], it.high.read[1], "hi", ...dom)}</td>
         <td><small>${esc(it.low.name)}</small>${evBand(it.low.read[0], it.low.read[1], "lo", ...dom)}</td>
-        <td><div class="ev-seg">${[[1, "High"], [3, "Between"], [2, "Low"]].map(([v, t]) => evLk("evsettle", { meeting: m.index, id: it.id, side: v }, t, it.settled === v ? "on" : "")).join("")}</div></td></tr>`).join("")}</tbody></table>` : evEmpty("Your room agreed on everyone."), "wide")).join("")
+        <td>${stSwitch('class="small" aria-label="Settle it"', [[1, "High"], [3, "Between"], [2, "Low"]], it.settled, (v) => `data-act="evsettle" data-meeting="${m.index}" data-id="${it.id}" data-side="${v}"`)}</td></tr>`).join("")}</tbody></table>` : evEmpty("Your room agreed on everyone."), "wide")).join("")
     : evCard("Board meetings", evEmpty(x.seat === "nfl" ? "The room meets after the all-star games in February and for April's final stack." : x.seat === "cfl" ? "The room meets after the winter Bureau in January and for the final board in April." : "Your staff meets 1 June, 1 August and 1 December."), "wide");
   return `${ms}${evCard("Who was right in the room", rec)}`;
 }
@@ -181,12 +182,12 @@ function evPersonnel(x) {
 
 function evCampus(x) {
   const c = x.college;
-  const open = [[0, "Closed"], [1, "Open practice"], [2, "Practice and the film room"]].map(([v, t]) => evLk("evopen", { level: v }, t, c.openness === v ? "on" : "")).join("");
+  const open = stSwitch('aria-label="Practice"', [[0, "Closed"], [1, "Open practice"], [2, "Practice and the film room"]], c.openness, (v) => `data-act="evopen" data-level="${v}"`);
   const rows = c.campus.map((p) => `<tr><td>${evFileLink(p)} <small class="ev-dim">${esc(p.pos)} · ${esc(p.class)}</small></td><td class="num">${p.clubs}</td><td class="num">${p.heads}</td>
     <td>${p.words.length ? p.words.map((w) => `${esc(w.club)}: ${["worth a look", "can play", "a sure thing"][w.strength]}${w.held === true ? " ✓" : w.held === false ? ' <span class="ev-amber">✗</span>' : ""}`).join("; ") : '<span class="ev-dim">—</span>'}</td></tr>`).join("");
   const clubs = c.clubs.slice().sort((a, b) => b.cred - a.cred).map((k) => `<tr><td>${teamLink({ name: k.name, ref: { kind: "nfl", id: k.club } })}</td><td><span class="ev-meter"><i style="width:${k.cred}%"></i></span></td><td class="${k.cred < 25 ? "ev-amber" : ""}">${esc(k.words)}</td></tr>`).join("");
   return `<div class="ev-grid">
-    ${evCard("NFL scouts on your campus this year", `<div class="ev-seg">${open}</div><p class="ev-dim">Closed practice hides more from them; the film room shows more. Their traffic shows your players' stock.</p>${rows ? `<table class="tbl ev-tbl"><thead><tr><th>Player</th><th class="num">Clubs</th><th class="num">Head men</th><th>Your word</th></tr></thead><tbody>${rows}</tbody></table>` : evEmpty("No NFL club has been through this fall yet.")}`, "wide")}
+    ${evCard("NFL scouts on your campus this year", `${open}<p class="ev-dim">Closed practice hides more from them; the film room shows more. Their traffic shows your players' stock.</p>${rows ? `<table class="tbl ev-tbl"><thead><tr><th>Player</th><th class="num">Clubs</th><th class="num">Head men</th><th>Your word</th></tr></thead><tbody>${rows}</tbody></table>` : evEmpty("No NFL club has been through this fall yet.")}`, "wide")}
     ${evCard("Each club's credit for your word", `<p class="ev-dim">Your word on a player is settled after his draft: it builds your credit with that club or burns it.</p><table class="tbl ev-tbl"><tbody>${clubs}</tbody></table>`)}
   </div>`;
 }
@@ -208,7 +209,7 @@ function evAdvisory(x) {
   const say = [[0, "Stay a year"], [1, "Your call"], [2, "You're ready"]];
   const rows = a.juniors.map((j) => `<tr><td>${evFileLink(j)} <small class="ev-dim">${esc(j.pos)} · ${esc(j.class)}</small></td><td>${esc(j.nfl_word)}</td>
     <td>${a.committee ? evLk("evadv", { id: j.id, on: j.sent ? 0 : 1 }, j.sent ? "Sent" : "Send", j.sent ? "on" : "") : ""}</td><td>${j.grade ? esc(j.grade) : '<span class="ev-dim">—</span>'}</td>
-    <td><div class="ev-seg">${say.map(([v, t]) => evLk("evtalk", { id: j.id, say: v }, t, j.talk === v ? "on" : "")).join("")}</div></td></tr>`).join("");
+    <td>${stSwitch('class="small" aria-label="Your word"', say, j.talk, (v) => `data-act="evtalk" data-id="${j.id}" data-say="${v}"`)}</td></tr>`).join("");
   return evCard("The NFL's advisory grades and your talks", `<p class="ev-dim">${esc(rule)} Requests close 10 December.</p>${rows ? `<table class="tbl ev-tbl"><thead><tr><th>Player</th><th>The NFL's word</th><th>Committee</th><th>Grade</th><th>Your talk</th></tr></thead><tbody>${rows}</tbody></table>` : evEmpty("None of your underclassmen has an NFL read this year.")}`, "wide");
 }
 

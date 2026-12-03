@@ -43,7 +43,7 @@ Load it from Google Fonts: `family=Archivo:wdth,wght@62..125,400..900`.
 ## Space and shape
 
 - Side gutter: 16px on phones up to 56px (`--gutter`). Standard gap between panels: `space-5` (18px).
-- Corners grow with size: pills 7px, buttons 16px, rows 22px, panels 28px, sheets 32px, tabs fully round.
+- Corners grow with size: pills 7px, switches 10px, buttons 16px, rows 22px, panels 28px, sheets 32px, second-row tabs and chips fully round.
 - Shadows are deep and soft (`shadow-card`, `shadow-float`), because the ground is dark.
 
 ## Motion
@@ -57,7 +57,7 @@ Load it from Google Fonts: `family=Archivo:wdth,wght@62..125,400..900`.
 
 All classes start with `st-`. Put `class="st"` on the page body for the base styles.
 
-Surfaces: Glass, Room. Showcase: Hero, Poster, Card, Moment. Live: NowCard, Banner, Sheet. Data: Row, Feed, Numbers, Meter, Table. Navigation: Tabs, Chrome. Status: Pill. Actions: Button, Menu.
+Surfaces: Glass, Room. Showcase: Hero, Poster, Card, Moment. Live: NowCard, Banner, Sheet. Data: Row, Feed, Numbers, Meter, Table. Navigation: Tabs (with the switch, the toggle and chips), Chrome. Status: Pill. Actions: Button, Menu.
 
 ## Menu
 
@@ -81,6 +81,34 @@ It works as a `<select>` does: `.value`, `.selectedIndex`, `.options`, `.disable
 - A screen with its own look (Press Box, Ground, the game plan) dresses `st-menu` with its own tokens, as it does its buttons.
 
 CI fails on a `<select>`, an `<option>` outside a `<datalist>`, a style rule or a selector for the select tag, an `<st-menu>` written by hand, and a copy of `showtime.js` or `showtime.css` that differs from this folder's (`.github/scripts/no_select.py`).
+
+## Tabs and switches
+
+Three parts for a page's sections and its choices, built by helpers in `showtime.js`. The game had 161 rows of tabs and switches under 27 class names (`seg` 70, `fm-seg` 22, `tabsline` 16 and more), each drawn and dressed by its own screen, so a row of tabs or a switch looked and worked differently from page to page (sanity check seed 402, K2). Build them with the helpers, never by hand:
+
+```js
+stTabs('aria-label="Draft room"', [["home", "Home"], ["board", "Board", { badge: 32 }]], "home", { act: "tab" })
+stSwitch('class="small" aria-label="View"', [["table", "Table"], ["chart", "Chart"]], "table", { act: "view" })
+stToggle('data-act="auto" data-v="0"', true, "Run the depth chart for me")
+```
+
+- **Tabs**, `stTabs(attrs, items, value, each)`: a page's sections. Words on a hairline; the picked one takes a 2px line in `--st-tab-mark`, the subject's accent unless the page sets its own (the pages in a gold look, such as the game plan, the squad boards and the boards, set their gold). Each tab is a `<button role="tab">` with `aria-selected`, or a link when it has an `href`. `class="large"` is the row over a page (a sidebar entry's pages); `class="sub"` the second row, a section's own tabs as pills under the first; `class="inline"` a row in a head that draws its own line under it.
+- **Switch**, `stSwitch(attrs, items, value, each)`: one of a few choices (a view, a range, a side, a speed). Segments with hairline borders, the pick on a fill (Cain, 2026-10-21: "filters are segmented with hairline borders"). Each choice is a `<button>` with `aria-pressed`. A switch is as wide as its choices, even in a column that stretches its children. `class="small"` for a table or a toolbar; `block` fills the width and shares it out; `stack` puts long choices one a line; `mine` shows the pick in `--st-mine` (gold) where the call is your own, not the staff's.
+- **Toggle**, `stToggle(attrs, on, html)`: one thing on or off, a knob with its words beside it. A click always flips it, so `attrs` carries the value it turns to. `class="row"` is a full-width line in a list of them; `small` for a table or a toolbar.
+- **Chips**, `.st-chips` with `aria-pressed` buttons: filters you can stack, in a line that scrolls sideways. They have no helper.
+
+The helpers take:
+
+- `attrs`: the row's own attributes, as written on a tag. Its classes join the part's own. Escape what goes in them.
+- `items`: `[value, html]`, with `html` the words as markup (escape the game's text in it); `[value, html, { badge, off, tip, attrs, href }]` for a count after the words (`badge`), a choice shown but not open to pick (`off`), hover text (`tip`), more attributes for its button (`attrs`) or a tab that is a link (`href`); or a plain string or number.
+- `value`: the pick, compared as text, or a test `(v) => ...`. Only the first match is picked; when none matches, nothing is.
+- `each`: what every choice carries for the page's own click handler. An object of data attributes, `{ act: "set", k: "pace" }`, gives each button those and `data-v` with its value; a function `(value, i) => attributes` gives its own.
+
+The arrow keys move along a row of tabs or a switch, Home and End to its ends; Enter or Space picks, as on any button. A screen draws a row of tabs again with its new pick; none moves a tab's mark by hand.
+
+A screen decides a part's colours (`--st-tab-mark`, `--st-mine`, or the theme's own on a page that stays dark, such as the film room's bar and the meeting room) and where it sits (margin, flex, order, its own alignment, the grid, width, `display: none`). Its look is Showtime's. The World Reader loads no Showtime styles, so `reader/ui/reader.css` draws the three parts in the Reader's colours. On phones a page's top sections move to `.st-tabbar` (Chrome).
+
+CI fails on a tab's role or `aria-selected` written by hand on the screens, a retired class name (`seg`, `tabsline` and the rest) in a class attribute, a class list call, a selector or a style rule, and a screen's style rule for one of the parts that sets more than its colours and its place (`.github/scripts/tabs_switches.py`).
 
 ## Using it in other apps
 

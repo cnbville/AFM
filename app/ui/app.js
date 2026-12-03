@@ -567,13 +567,13 @@ screens.roster = async (a) => {
     { k: "status", t: "Status", l: true, f: (r) => (r.status ? `<span class="dot ${/Injur|Susp|ineligible/.test(r.status) ? "bad" : "warn"}"></span>${esc(r.status)}` : '<span class="muted">Available</span>') },
   ];
   const allCols = qfCols(cols, qs, qfields, "roster");
-  const seg = (k, opts) => `<div class="seg">${opts.map(([v, t, n]) => `<button data-act="rf" data-f="${k}" data-v="${v}" aria-pressed="${f[k] === v}">${t}${n != null ? `<small>${n}</small>` : ""}</button>`).join("")}</div>`;
+  const seg = (k, opts) => stSwitch(`aria-label="${k === "unit" ? "Unit" : "Class"}"`, opts.map(([v, t, n]) => [v, t, { badge: n }]), f[k], { act: "rf", f: k });
   return `<div class="film"><div class="pad">
     <div style="display:flex;align-items:center;gap:14px">${mark(x.team, 48)}<div><div class="h1">${esc(x.team.name)}</div><div class="sub">${x.rows.length} players · ${x.mine ? "your staff reads them every day" : "only what is public: measurables and stars"}</div></div></div>
     <div class="filters">
       ${seg("unit", [["ALL", "All", x.rows.length], ["OFF", "Offense", count((r) => r.group === "OFF")], ["DEF", "Defense", count((r) => r.group === "DEF")], ["ST", "Special teams", count((r) => r.group === "ST")]])}
       ${seg("cls", [["ALL", pro ? "Everyone" : "All classes"], ...bands.map(([v, t]) => [v, t, count((r) => band(r) === v)])])}
-      <div class="seg"><button data-act="rinj" aria-pressed="${f.injured}">Injured only</button></div>
+      ${stToggle('data-act="rinj"', f.injured, "Injured only")}
     </div>
     ${qfBar(scope, x.qf, base, rows.length, x.ask)}
     ${table("roster", allCols, rows, {
@@ -668,7 +668,7 @@ screens.depth = async () => {
   }).join("");
   return `<div class="film"><div class="pad">
     <div class="h1">Depth chart</div><p class="sub">The order your team plays on game day, as the staff will dress it: a player listed at another spot shows where they would use him too, as small schools play their best athletes both ways. Where you set an order, the engine plays yours. Where a row names a spot (LT, MIKE, FS), the man in that row plays it. Players in grey after the line aren't in the game-day list.</p>
-    <div class="tabsline">${x.positions.map((p) => `<button data-act="dpos" data-p="${p.pos}" aria-selected="${p.pos === cur.pos}"${p.controls === false ? ` style="opacity:.5" title="${esc(boss)}'s call"` : ""}>${p.pos}${p.set_by_you ? " ●" : ""}</button>`).join("")}</div>
+    ${stTabs('aria-label="Positions"', x.positions.map((p) => [p.pos, `${p.pos}${p.set_by_you ? " ●" : ""}`, p.controls === false ? { attrs: 'style="opacity:.5"', tip: `${boss}'s call` } : {}]), cur.pos, (v) => `data-act="dpos" data-p="${esc(v)}"`)}
     <div class="panel warm"><h2>${esc(cur.pos)} <small>${cur.starters} start · ${cur.set_by_you ? "your order" : !ctl ? `${esc(boss)}'s call: your job covers ${esc(seat.controls)}` : seat && !seat.head ? `the staff's order · you propose it, ${esc(boss)} has the last word` : "the staff's order"}</small></h2>
     <div class="tbl"><table><thead><tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr></thead><tbody>
     ${rows || `<tr><td class="l" colspan="7"><div class="empty">Nobody on the roster plays ${esc(cur.pos)}. On game day the staff gives the job to the best fit they have.</div></td></tr>`}
@@ -732,7 +732,7 @@ screens.game = async (a) => {
     <div class="st-label">${esc(g.date)}${g.overtime ? " · overtime" : ""}</div>
     <div class="score" style="margin-top:10px"><span class="side-name">${esc(w.name)}</span><span class="pts">${w.score}</span><span class="sub">at</span><span class="pts">${h.score}</span><span class="side-name">${esc(h.name)}</span></div>
     <div class="tbl" style="max-width:520px;margin-top:14px"><table><thead><tr><th class="l"></th>${qs}<th>T</th></tr></thead><tbody><tr><td class="l">${esc(w.name)}</td>${line(1)}<td><b>${w.score}</b></td></tr><tr><td class="l">${esc(h.name)}</td>${line(0)}<td><b>${h.score}</b></td></tr></tbody></table></div></div>
-    <div class="pad"><div class="tabsline">${["Box score", "Play by play"].map((t) => `<button data-act="gtab" data-t="${t}" aria-selected="${t === tab.t}">${t}</button>`).join("")}</div>${body}</div>`;
+    <div class="pad">${stTabs("", ["Box score", "Play by play"], tab.t, (t) => `data-act="gtab" data-t="${t}"`)}${body}</div>`;
 };
 function tbl(head, rows) {
   if (!rows.length) return "";
@@ -837,7 +837,7 @@ function refresh(el) {
 // never throws you back up the page (Cain, 2026-11-02: the page beside
 // jumped up on each tab).
 function anchorOf(el, box) {
-  if (!el || !el.dataset || !box || !el.closest || !el.closest('[role=tablist], .tabsline, .seg, .sb-seg')) return null;
+  if (!el || !el.dataset || !box || !el.closest || !el.closest(".st-tabs, .st-switch, .st-toggle")) return null;
   const d = el.dataset;
   const sel = ["act", "key", "t", "v", "host", "on"].filter((k) => d[k] != null).map((k) => `[data-${k}="${CSS.escape(d[k])}"]`).join("");
   return sel ? { sel, y: el.getBoundingClientRect().top - box.getBoundingClientRect().top } : null;

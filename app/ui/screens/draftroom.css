@@ -60,10 +60,7 @@
 .dr-note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--dr-text2); }
 .dr-sub { margin: 0; font-size: 13px; color: var(--dr-dim); }
 .dr-card { background: var(--dr-panel); border-radius: 20px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.dr-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--dr-seg); flex-wrap: wrap; }
-.dr-seg button { border: 0; background: none; height: 26px; padding: 0 10px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--dr-dim); cursor: pointer; white-space: nowrap; }
-.dr-seg button:hover { color: var(--dr-text); }
-.dr-seg button[aria-pressed="true"] { background: var(--dr-seg-on); color: var(--dr-text); }
+.dr-clock { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dr-meter { position: relative; display: block; height: 5px; border-radius: 3px; background: var(--dr-track); overflow: hidden; min-width: 30px; }
 .dr-meter i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--dr-bar); }
 .dr-meter i.hi { background: var(--dr-bar-hi); }
@@ -165,7 +162,6 @@
 .dr-file-h { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 .dr-fn { font-size: 26px; font-weight: 800; font-stretch: 78%; line-height: 1.05; }
 .dr-fn a { color: inherit; }
-.dr-tabs { align-self: flex-start; }
 .dr-fb { display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
 .dr-file-a { display: flex; gap: 8px; flex-wrap: wrap; }
 .dr-tr { display: grid; grid-template-columns: minmax(0, 1.25fr) 52px 52px minmax(40px, 1fr) 36px; align-items: center; gap: 6px; font-size: 12.5px; padding: 3px 0; font-variant-numeric: tabular-nums; }
