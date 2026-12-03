@@ -117,7 +117,7 @@ screens.fo_cap = async (a) => {
   const dead = x.dead.map((d) => `<tr><td class="l">${d.year}</td><td class="l">${playerLink(d.id, d.name)}</td><td class="l">${esc(d.why)}</td><td>${foM(d.amount)}</td></tr>`).join("") || `<tr><td class="l" colspan="4"><div class="empty">No dead money on the books.</div></td></tr>`;
   const picks = x.picks.map(foPick).join("") || '<span class="muted">No picks.</span>';
   return `<div class="film"><div class="pad fo">
-    ${foHead(x.team, "Cap sheet", `Every contract's cap number for five league years, with what a release costs and saves today. ${x.top51 ? "<b>The rule of 51 is on:</b> until the first game only the 51 biggest cap numbers count. " : ""}${x.after_june1 ? "After June 1 a release splits its dead money over two years by itself." : `Post-June 1 designations used: ${x.june1_used} of 2.`}`, foOwner("cap", x.owner))}
+    ${foHead(x.team, "Cap sheet", `Every contract's cap number for five league years, with what a release costs and saves today. ${x.top51 ? "<b>The rule of 51 is on:</b> until the first game only the 51 biggest cap numbers count. " : ""}${x.after_june1 ? "After 1 June a release splits its dead money over two years by itself." : `Post-June 1 designations used: ${x.june1_used} of 2.`}`, foOwner("cap", x.owner))}
     <div class="fo-books">${book}</div>
     <div class="fo-legend"><span><i class="fo-gtd">Underlined</i> fully guaranteed</span><span><i class="fo-void">In italics</i> a void year: only the bonus spread</span><span><i class="neg">In red</i> a release costs room</span><span>Hover a cap number for its parts.</span></div>
     ${table("fo_cap", cols, x.rows, { sort: "y" + yrs[0], groups: [{ t: "", span: 4 }, { t: "Cap number by league year", span: yrs.length, div: true }, { t: "The deal", span: 3, div: true }, { t: `Released today${x.after_june1 ? " (split)" : ""}`, span: 3, div: true }] })}
@@ -243,10 +243,10 @@ screens.fo_market = async () => {
       const a = r.agreed;
       const tip = a.verbal ? `A verbal agreement from the negotiating window: he signs when the league year opens unless a clearly better offer sways him.` : `He likes this offer and decides by ${a.until}. A clearly better one can still sway him.`;
       const who = a.mine ? "you" : a.team.name;
-      return `<span class="st-pill ${a.mine ? "good" : ""}" title="${esc(tip)}">${a.verbal ? `Verbal: ${esc(who)}` : `Leaning to ${esc(who)}`}</span>${a.verbal ? "" : ` <small class="muted">by ${esc(a.until.replace(/^\w+ /, "").replace(/ \d{4}$/, ""))}</small>`}`;
+      return `<span class="st-pill ${a.mine ? "good" : ""}" title="${esc(tip)}">${a.verbal ? `Verbal: ${esc(who)}` : `Leaning to ${esc(who)}`}</span>${a.verbal ? "" : ` <small class="muted">by ${esc(a.by)}</small>`}`;
     }
     if (r.kind === "OfferSheet") return `<span class="st-pill">Restricted (${esc(r.rfa || "")})</span>`;
-    if (!r.kind) return `<span class="muted" title="Released: he is free now, and his market opens with every other club's on ${esc(x.league_year)}">Released · talks from ${esc(x.league_year.replace(/^\w+ /, "").replace(/ \d{4}$/, ""))}</span>`;
+    if (!r.kind) return `<span class="muted" title="Released: he is free now, and his market opens with every other club's on ${esc(x.league_year)}">Released · talks from ${esc(x.league_year_short)}</span>`;
     if (r.kind === "ReSign") return '<span class="muted">Yours until the league year</span>';
     return '<span class="muted">No deal yet</span>';
   };
@@ -374,7 +374,7 @@ screens.fo_moves = async () => {
       { k: "through", t: "Through" },
       { k: "act", t: "", f: (r) => foBtn("claim", r.claimed ? "Withdraw claim" : "Claim him", { id: r.id, on: r.claimed ? 0 : 1 }, r.claimed ? "glass" : "primary") },
     ];
-    body = `<p class="sub">Players stay on the wire until 4 p.m. the next day. Claims go in the league's order (worst record first): you are <b>${x.place ? "#" + x.place : "-"}</b>. A claim takes over his contract. Roster ${x.roster} of ${x.limit} · room ${foM(x.room)}.</p>
+    body = `<p class="sub">Players stay on the wire until 4 PM ET the next day. Claims go in the league's order (worst record first): you are <b>${x.place ? "#" + x.place : "-"}</b>. A claim takes over his contract. Roster ${x.roster} of ${x.limit} · room ${foM(x.room)}.</p>
       <div class="filters">${foOwner("waivers", x.owner)}</div>${table("fo_wire", cols, x.rows, { sort: "ovr", empty: "Nobody is on waivers today." })}`;
   }
   return `<div class="film"><div class="pad fo">${foHead(team, "Roster moves", "")}
@@ -399,7 +399,7 @@ async function foCapMove(kind, id, name, cap) {
   const split = c.june1 > 0 && (c.dj2 > 0 || c.dj !== c.dead);
   const v = await foChoose(`Release ${name}`, "Every later year's bonus spread lands on the cap, with any guaranteed pay he's owed.", [
     { v: "now", t: `Release now · ${foM(c.dead)} dead, ${c.saves >= 0 ? "saves" : "costs"} ${foM(Math.abs(c.saves || 0))}` },
-    ...(split ? [{ v: "june1", t: `Post-June 1 designation · ${foM(c.dj)} dead now, ${foM(c.dj2)} next year`, s: `Saves ${foM(c.sj)} this year once June 1 passes. ${c.june1} of 2 left this year.` }] : []),
+    ...(split ? [{ v: "june1", t: `Post-June 1 designation · ${foM(c.dj)} dead now, ${foM(c.dj2)} next year`, s: `Saves ${foM(c.sj)} this year once 1 June passes. ${c.june1} of 2 left this year.` }] : []),
   ]);
   if (v) await foDo("fo_release", { id, june1: v === "june1" });
 }
@@ -463,7 +463,7 @@ document.addEventListener("click", async (ev) => {
       if (Number(d.re) && !Number(d.last)) opts.push({ v: "re0", t: "Restructure over the years left", s: "His base above the minimum becomes a signing bonus spread over his deal: room now, more on later caps." });
       if (Number(d.re) && Number(d.voids)) opts.push({ v: "re2", t: "Restructure with two void years", s: "Spreads it further; what's left lands on the cap the year the deal voids." });
       opts.push({ v: "now", t: `Release him now · ${foM(Number(d.dead))} dead, ${Number(d.saves) >= 0 ? "saves" : "costs"} ${foM(Math.abs(Number(d.saves)))}`, s: "Every later year's bonus spread lands on this year's cap, with any guaranteed pay he's owed." });
-      if (Number(d.june1) > 0 && (Number(d.dj2) > 0 || Number(d.dj) !== Number(d.dead))) opts.push({ v: "june1", t: `Release with a post-June 1 designation · ${foM(Number(d.dj))} dead now, ${foM(Number(d.dj2))} next year`, s: `Saves ${foM(Number(d.sj))} once June 1 passes. ${d.june1} of 2 left this year.` });
+      if (Number(d.june1) > 0 && (Number(d.dj2) > 0 || Number(d.dj) !== Number(d.dead))) opts.push({ v: "june1", t: `Release with a post-June 1 designation · ${foM(Number(d.dj))} dead now, ${foM(Number(d.dj2))} next year`, s: `Saves ${foM(Number(d.sj))} once 1 June passes. ${d.june1} of 2 left this year.` });
       const v = await foChoose(d.name, "", opts);
       if (v === "re0" || v === "re2") await foDo("fo_restructure", { id, voids: v === "re2" ? 2 : 0 });
       else if (v === "now" || v === "june1") await foDo("fo_release", { id, june1: v === "june1" });
@@ -481,7 +481,7 @@ document.addEventListener("click", async (ev) => {
       const after = Number(d.dj2) > 0 || Number(d.dj) !== Number(d.dead);
       const v = await foChoose(`Release ${d.name}`, "Every later year's bonus spread lands on the cap, with any guaranteed pay he's owed.", [
         { v: "now", t: `Release now · ${foM(Number(d.dead))} dead, saves ${foM(Number(d.saves))}` },
-        ...(after ? [{ v: "june1", t: `Post-June 1 designation · ${foM(Number(d.dj))} dead now, ${foM(Number(d.dj2))} next year`, s: `Saves ${foM(Number(d.sj))} this year once June 1 passes. Two a year.` }] : []),
+        ...(after ? [{ v: "june1", t: `Post-June 1 designation · ${foM(Number(d.dj))} dead now, ${foM(Number(d.dj2))} next year`, s: `Saves ${foM(Number(d.sj))} this year once 1 June passes. Two a year.` }] : []),
       ]);
       if (v) await foDo("fo_release", { id, june1: v === "june1" });
       break;

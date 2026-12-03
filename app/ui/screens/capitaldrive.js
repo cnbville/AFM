@@ -17,7 +17,6 @@
 I.capdrive = '<path d="M4 20.5h16"/><path d="M6 20.5V9l6-4.5L18 9v11.5"/><path d="M9.5 20.5v-5h5v5"/><path d="M12 11v1"/>';
 CRUMBS.capitaldrive = "The drive";
 
-const cdrDate = (iso, opt) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", opt || { month: "short", year: "numeric" }) : "");
 
 // The bar: paid in, pledged, then what is left to raise, with the pledges
 // donors pulled marked inside that space (they were never raised).
@@ -36,7 +35,7 @@ function cdrBar(d) {
 
 function cdrStages(d) {
   return `<div class="cdr-stages">${d.stages.map((s) => {
-    const when = s.date ? (s.state === "next" ? `by ${cdrDate(s.date)}` : cdrDate(s.date)) : "";
+    const when = s.date ? (s.state === "next" ? `by ${monthText(s.date)}` : monthText(s.date)) : "";
     return `<div class="cdr-st ${s.state}"><span class="ln"></span><b>${esc(s.label)}</b><span class="cdr-dim">${esc(s.note)}${when ? ` · ${esc(when)}` : ""}</span></div>`;
   }).join("")}</div>`;
 }
@@ -48,7 +47,7 @@ function cdrGifts(d) {
     const bits = [esc(g.size), g.share ? `${g.share}% of the goal` : "under 1% of the goal"];
     if (g.tied) bits.push("tied to you");
     if (g.state === "pulled") bits.push('<b class="amb">pulled</b>');
-    return `<div class="cdr-pl${g.state === "pulled" ? " pulled" : ""}"><span class="cdr-dim">${esc(cdrDate(g.when))}</span><span class="who"><b>${esc(g.who)}</b><small>${bits.join(" · ")}</small></span><span>${esc(g.what)}</span><span class="mo">${esc(g.moment)}</span></div>`;
+    return `<div class="cdr-pl${g.state === "pulled" ? " pulled" : ""}"><span class="cdr-dim">${esc(monthText(g.when))}</span><span class="who"><b>${esc(g.who)}</b><small>${bits.join(" · ")}</small></span><span>${esc(g.what)}</span><span class="mo">${esc(g.moment)}</span></div>`;
   }).join("");
   return head + rows;
 }
@@ -88,7 +87,7 @@ screens.capitaldrive = async () => {
     return `<div class="pad sl cdr"><section class="cdr-card"><div class="cdr-k">Capital</div><p class="cdr-empty">${esc(e.message || String(e))}</p></section></div>`;
   }
   title("The drive", x.program);
-  const top = `<div class="cdr-top"><div class="cdr-t"><div class="cdr-k">Capital · ${esc(x.program)}</div><h1>The drive</h1></div><small class="cdr-dim">${esc(cdrDate(x.today, { weekday: "short", month: "long", day: "numeric", year: "numeric" }))}</small></div>`;
+  const top = `<div class="cdr-top"><div class="cdr-t"><div class="cdr-k">Capital · ${esc(x.program)}</div><h1>The drive</h1></div><small class="cdr-dim">${esc(dateText(x.today))}</small></div>`;
   const d = x.drive;
   if (!d) {
     const msg = x.ready
@@ -98,12 +97,12 @@ screens.capitaldrive = async () => {
   }
   const closed = d.stage === "closed";
   const label = closed ? (d.shelved ? "A drive shelved" : d.hit ? "A drive closed on its goal" : "A drive closed short") : d.setByYou ? "Your goal" : "The study's goal";
-  const when = closed ? (d.closed ? `, ${cdrDate(d.closed)}` : "") : d.publicOn ? `, announced ${cdrDate(d.publicOn, { month: "long", day: "numeric", year: "numeric" })}` : "";
+  const when = closed ? (d.closed ? `, ${monthText(d.closed)}` : "") : d.publicOn ? `, announced ${dateWordsYear(d.publicOn)}` : "";
   const close = d.stages.find((s) => s.key === "close");
   const big = d.shelved ? "Shelved" : `${d.pct.total}%`;
-  const sub = d.shelved ? "its pledges wait for the next drive" : closed ? "of the goal raised" : `pledged${close && close.date ? ` · close by ${cdrDate(close.date)}` : ""}`;
+  const sub = d.shelved ? "its pledges wait for the next drive" : closed ? "of the goal raised" : `pledged${close && close.date ? ` · close by ${monthText(close.date)}` : ""}`;
   const building = d.groundBroke
-    ? `<p class="cdr-dim sm">Ground broke ${esc(cdrDate(d.groundBroke, { month: "long", day: "numeric", year: "numeric" }))}${d.opens ? `; it opens in ${d.opens}` : ""}.${d.overrun ? ' <b class="amb">The cost has run over: it needs your answer.</b>' : ""} ${screens.capitalproject ? '<button class="cdr-link" data-go="capitalproject">Open the project</button>' : ""}</p>` : "";
+    ? `<p class="cdr-dim sm">Ground broke ${esc(dateWordsYear(d.groundBroke))}${d.opens ? `; it opens in ${d.opens}` : ""}.${d.overrun ? ' <b class="amb">The cost has run over: it needs your answer.</b>' : ""} ${screens.capitalproject ? '<button class="cdr-link" data-go="capitalproject">Open the project</button>' : ""}</p>` : "";
   const hero = `<section class="cdr-card cdr-hero">
     <div class="cdr-h"><div class="cdr-hl"><div class="cdr-k">${label}${esc(when)}</div><div class="cdr-bt">${esc(d.title)}</div><p class="cdr-dim">${esc(d.story)}</p></div>
       <div class="cdr-hr"><div class="cdr-big${d.shelved ? " small" : ""}">${esc(big)}</div><div class="cdr-dim sm">${esc(sub)}</div></div></div>

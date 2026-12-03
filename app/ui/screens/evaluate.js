@@ -106,7 +106,7 @@ function evScouts(x) {
   let review = "";
   if (n.review) {
     const rows = n.review.scouts.map((s) => evScoutRow(s, `<td><div class="ev-seg">${n.review.calls.map((c) => evLk("evcall", { place: s.place, call: c.key }, esc(c.words), s.call === c.key ? "on" : "")).join("")}</div></td>`)).join("");
-    const hires = n.review.hires.length ? `<div class="ev-sub2">Signed for June 1</div><table class="tbl ev-tbl">${head}<th>Post</th></tr></thead><tbody>${n.review.hires.map((s) => evScoutRow(s, `<td>${esc(s.post)}</td>`)).join("")}</tbody></table>` : "";
+    const hires = n.review.hires.length ? `<div class="ev-sub2">Signed for 1 June</div><table class="tbl ev-tbl">${head}<th>Post</th></tr></thead><tbody>${n.review.hires.map((s) => evScoutRow(s, `<td>${esc(s.post)}</td>`)).join("")}</tbody></table>` : "";
     review = evCard(`The May review · contracts end ${n.review.due}`, `<p class="ev-dim">Every call you leave undecided is a renewal. A sharp man you don't raise may take another club's offer.</p>
       <table class="tbl ev-tbl">${head}<th>Your call</th></tr></thead><tbody>${rows}</tbody></table>${hires}
       <div class="ev-actions">${evLk("evclose", {}, "Close the review now", "pri")}</div>`, "wide");
@@ -152,7 +152,7 @@ function evMeetings(x) {
         <td><small>${esc(it.high.name)}</small>${evBand(it.high.read[0], it.high.read[1], "hi", ...dom)}</td>
         <td><small>${esc(it.low.name)}</small>${evBand(it.low.read[0], it.low.read[1], "lo", ...dom)}</td>
         <td><div class="ev-seg">${[[1, "High"], [3, "Between"], [2, "Low"]].map(([v, t]) => evLk("evsettle", { meeting: m.index, id: it.id, side: v }, t, it.settled === v ? "on" : "")).join("")}</div></td></tr>`).join("")}</tbody></table>` : evEmpty("Your room agreed on everyone."), "wide")).join("")
-    : evCard("Board meetings", evEmpty(x.seat === "nfl" ? "The room meets after the all-star games in February and for April's final stack." : x.seat === "cfl" ? "The room meets after the winter Bureau in January and for the final board in April." : "Your staff meets June 1, August 1 and December 1."), "wide");
+    : evCard("Board meetings", evEmpty(x.seat === "nfl" ? "The room meets after the all-star games in February and for April's final stack." : x.seat === "cfl" ? "The room meets after the winter Bureau in January and for the final board in April." : "Your staff meets 1 June, 1 August and 1 December."), "wide");
   return `${ms}${evCard("Who was right in the room", rec)}`;
 }
 
@@ -209,7 +209,7 @@ function evAdvisory(x) {
   const rows = a.juniors.map((j) => `<tr><td>${evFileLink(j)} <small class="ev-dim">${esc(j.pos)} · ${esc(j.class)}</small></td><td>${esc(j.nfl_word)}</td>
     <td>${a.committee ? evLk("evadv", { id: j.id, on: j.sent ? 0 : 1 }, j.sent ? "Sent" : "Send", j.sent ? "on" : "") : ""}</td><td>${j.grade ? esc(j.grade) : '<span class="ev-dim">—</span>'}</td>
     <td><div class="ev-seg">${say.map(([v, t]) => evLk("evtalk", { id: j.id, say: v }, t, j.talk === v ? "on" : "")).join("")}</div></td></tr>`).join("");
-  return evCard("The NFL's advisory grades and your talks", `<p class="ev-dim">${esc(rule)} Requests close December 10.</p>${rows ? `<table class="tbl ev-tbl"><thead><tr><th>Player</th><th>The NFL's word</th><th>Committee</th><th>Grade</th><th>Your talk</th></tr></thead><tbody>${rows}</tbody></table>` : evEmpty("None of your underclassmen has an NFL read this year.")}`, "wide");
+  return evCard("The NFL's advisory grades and your talks", `<p class="ev-dim">${esc(rule)} Requests close 10 December.</p>${rows ? `<table class="tbl ev-tbl"><thead><tr><th>Player</th><th>The NFL's word</th><th>Committee</th><th>Grade</th><th>Your talk</th></tr></thead><tbody>${rows}</tbody></table>` : evEmpty("None of your underclassmen has an NFL read this year.")}`, "wide");
 }
 
 // ---------- high school ----------
