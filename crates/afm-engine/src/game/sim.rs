@@ -784,6 +784,29 @@ pub struct Injury {
     pub cause: Cause,
 }
 
+impl Injury {
+    /// The days he will miss as the game sees them: whole days, at least
+    /// one. The world takes the same count and moves it a little by his
+    /// program's medical staff (`training/seat.rs`, `game_injuries`).
+    pub fn days(&self) -> i32 {
+        (self.weeks * 7.0).ceil().max(1.0) as i32
+    }
+}
+
+/// An injury's time out in words: days under two weeks, then whole weeks
+/// ("1 day", "10 days", "3 weeks"). A short injury is days, never "0
+/// weeks". Tables keep their short "5 d" and "3 wk".
+pub fn out_for(days: i32) -> String {
+    let days = days.max(1);
+    if days >= 14 {
+        format!("{} weeks", (days + 3) / 7)
+    } else if days == 1 {
+        "1 day".into()
+    } else {
+        format!("{days} days")
+    }
+}
+
 /// What hurt him (engine gaps items 1 and 2): the collision, or the move
 /// with nobody touching him.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

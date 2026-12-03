@@ -40,20 +40,10 @@ const REASONS: [&str; 7] = [
     "His ties and feel",
 ];
 
-/// A school's name short enough for a button: its initials ("SU" for a
-/// State, the way the schools write it: Boise State is BSU), or the first
-/// four letters of a one-word name.
+/// A school's name short enough for a button: its short name, the one
+/// on its cap and crest ("BSU", "LOU").
 fn short_name(name: &str) -> String {
-    let words: Vec<&str> =
-        name.split_whitespace().filter(|w| w.chars().next().is_some_and(char::is_uppercase) && *w != "of").collect();
-    if words.len() >= 2 && words.last() == Some(&"State") {
-        let head: String = words[..words.len() - 1].iter().filter_map(|w| w.chars().next()).collect();
-        format!("{}SU", head.to_uppercase())
-    } else if words.len() >= 2 {
-        words.iter().filter_map(|w| w.chars().next()).collect::<String>().to_uppercase()
-    } else {
-        name.chars().filter(|c| c.is_alphanumeric()).take(4).collect::<String>().to_uppercase()
-    }
+    views::short_name(name, false)
 }
 
 /// Short names for the schools on one page, none shared: the usual

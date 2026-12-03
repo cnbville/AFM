@@ -1297,12 +1297,6 @@ async function showReveals(n) {
   try { REVEALS.push(...(await api("reveals"))); } catch (e) { return; }
   if (!document.querySelector(".reveal-room")) { BM.n = 0; nextReveal(); }
 }
-// Cap lettering: initials of a long name, the first letters of a short one.
-function bmAbbr(name) {
-  const words = String(name).split(/\s+/).filter((x) => x && !/^(of|the|at|and|&)$/i.test(x));
-  const s = words.length <= 1 ? (words[0] || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 4) : words.map((x) => x[0]).join("").slice(0, 4);
-  return s.toUpperCase();
-}
 function bmShade(c, pct) { return `color-mix(in oklab, ${c} ${pct}%, #000)`; }
 function bmFrame(r, inner, opt = {}) {
   const c = r.colors || ["#a71930", "#322f2b"];
@@ -1317,8 +1311,9 @@ function bmFrame(r, inner, opt = {}) {
 function bmHatTable(r) {
   const hats = r.hats.map((h, i) => {
     const c = h.colors || ["#666", "#333"];
-    const ab = bmAbbr(h.name);
-    return `<div class="bm-hat${i === r.chosen ? " pick" : ""}"><span class="nub" style="background:${c[0]}"></span><span class="cap" style="background:${c[0]};color:#fff;font-size:${ab.length > 2 ? 24 : 36}px">${esc(ab)}</span><span class="brim" style="background:${bmShade(c[0], 70)}"></span></div>`;
+    // The school's short name, the one on its crest ("LOU").
+    const ab = h.short || h.name;
+    return `<div class="bm-hat${i === r.chosen ? " pick" : ""}"><span class="nub" style="background:${c[0]}"></span><span class="cap" style="background:${c[0]};color:#fff;font-size:${ab.length > 4 ? 20 : ab.length > 2 ? 24 : 36}px">${esc(ab)}</span><span class="brim" style="background:${bmShade(c[0], 70)}"></span></div>`;
   }).join("");
   const names = r.hats.map((h) => `<div><b>${esc(h.name)}</b></div>`).join("");
   const room = r.room ? `<div class="bm-room">${esc(r.room)}</div>` : "";

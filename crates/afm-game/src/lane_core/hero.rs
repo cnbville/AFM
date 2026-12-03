@@ -555,25 +555,9 @@ fn end_zones(c: &Ctx) -> (String, String) {
     }
 }
 
-/// The crest's letters: the city's first three at the NFL, else initials.
+/// The crest's letters: the team's short name (a club by its city).
 fn crest(c: &Ctx) -> String {
-    let words: Vec<&str> =
-        c.name.split_whitespace().filter(|x| x.chars().next().is_some_and(char::is_alphabetic)).collect();
-    // NFL clubs go by their city: DAL, KC, NYG (two clubs share New York and
-    // Los Angeles, so those add the nickname).
-    if matches!(c.lv, Lv::Nfl) && words.len() > 1 {
-        let city = &words[..words.len() - 1];
-        if city.len() == 1 {
-            return city[0].chars().take(3).collect::<String>().to_uppercase();
-        }
-        let mut s: String = city.iter().filter_map(|x| x.chars().next()).collect::<String>().to_uppercase();
-        if s == "NY" || s == "LA" {
-            s.extend(words[words.len() - 1].chars().next().map(|x| x.to_ascii_uppercase()));
-        }
-        return s;
-    }
-    let s: String = words.iter().filter_map(|x| x.chars().next()).take(3).collect();
-    if s.chars().count() == 1 { words[0].chars().take(3).collect::<String>().to_uppercase() } else { s.to_uppercase() }
+    views::short_name(&c.name, matches!(c.lv, Lv::Nfl | Lv::Other))
 }
 
 /// A captain's line: his numbers this season once he has played in it,
