@@ -17,6 +17,7 @@
 //! confirmed), listed in `docs/world-model.md`.
 
 pub mod ai_promise;
+pub mod aim;
 pub mod arrests;
 pub mod asked;
 pub mod backchannel;
@@ -529,6 +530,10 @@ pub struct Folk {
     /// dismissed today.
     #[serde(default, skip_serializing_if = "leaving::Book::is_empty")]
     pub leaving: leaving::Book,
+    /// Your standing order for a stay-or-go talk handed on without the
+    /// sheet (sanity check J12, `aim`): keep him unless you set another.
+    #[serde(default, skip_serializing_if = "aim::Aim::is_keep")]
+    pub hand_aim: aim::Aim,
 }
 
 /// Fills what a world built before this build lacks (an old world or save

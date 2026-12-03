@@ -451,6 +451,10 @@ pub struct Scene {
     /// mood together; kept in `Folk.talked` when the talk ends.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub made: Vec<(String, String, f32)>,
+    /// What you wanted from it when you handed it on (sanity check J12):
+    /// a stay-or-go talk's aim, set as it is handed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aim: Option<super::aim::Aim>,
     /// What a typed line carried beyond its pick (live talks), set by `say`
     /// for the one answer it lands on and cleared right after. Never saved.
     #[serde(skip)]
@@ -484,6 +488,7 @@ impl Scene {
             born: None,
             reach: Vec::new(),
             made: Vec::new(),
+            aim: None,
             heard: None,
         }
     }
@@ -820,13 +825,22 @@ fn put_typed(s: &mut Scene, before: usize, label: &str, words: String, name: Str
 }
 
 /// Hands a scene to your staff: it plays out the way your staff would
-/// play it (calendar topic 10).
+/// play it (calendar topic 10). A stay-or-go talk carries your standing
+/// order (`aim`).
 pub fn hand(w: &mut World, id: u32) -> Result<Scene, String> {
+    hand_with(w, id, None)
+}
+
+/// Hands a scene to your staff with what you want from it (sanity check
+/// J12): the aim you picked on the sheet, else your standing order. Only a
+/// stay-or-go talk takes one (`aim::takes_aim`).
+pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result<Scene, String> {
     let k = w.folk.scenes.iter().position(|s| s.id == id).ok_or("No such meeting.")?;
     let mut s = w.folk.scenes[k].clone();
     if s.done {
         return Err("That meeting is over.".into());
     }
+    s.aim = super::aim::for_hand(w, &s, aim);
     if !s.opened {
         s.opened = true;
         // A recruit talk you never opened is your staff's alone: opening it

@@ -13,6 +13,7 @@
 //! Sizes no source publishes are Claude's picks (proposed, not confirmed):
 //! ten hours of people time a week, the move table below, the fade.
 
+use super::aim::Aim;
 use super::claims::{self, Kind as PointKind, Point, Sheet};
 use super::scene::{self, Kind, Pick, PickKind, Scene, Who};
 use super::takeover::{Message, Tone};
@@ -5110,6 +5111,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
                 mood_event(w, id, Reason::Talk, s.f[1]);
             }
             let mut by = "his position coach";
+            let mut aim = None;
             if let Some(i) = super::person(w, id) {
                 // The man at his position coach's seat today has it, or the
                 // man covering an empty seat.
@@ -5119,9 +5121,16 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
                 let d = 0.02 * (rel - 9.0) as f32 / 5.0;
                 w.people[i].trust = (w.people[i].trust + d * 0.5).clamp(0.0, 1.0);
                 mood_event(w, id, Reason::Talk, d);
-                // He came to say he's leaving: his position coach asks him to stay.
+                // He came to say he's leaving: the coach does what you
+                // wanted from it (sanity check J12). Only keeping him asks
+                // him to stay; letting him go and finding out leave his
+                // lean alone.
                 if asked_to_leave(w, id) {
-                    super::takeover::position_coach_word(w, i);
+                    let a = s.aim.unwrap_or_default();
+                    if a == Aim::Keep {
+                        super::takeover::position_coach_word(w, i);
+                    }
+                    aim = Some((a, i));
                 }
             }
             s.handed = Some(by.into());
@@ -5131,6 +5140,17 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
             } else {
                 format!("{by} talked to him instead. It's not the same as hearing it from you.")
             });
+            match aim {
+                Some((Aim::Keep, _)) => s.outcome.push(format!("{by} asked him to stay.")),
+                Some((Aim::LetGo, _)) => s.outcome.push(format!(
+                    "{by} told him the staff won't stand in his way. Nothing was said to move his lean to leave."
+                )),
+                Some((Aim::FindOut, i)) => {
+                    s.outcome.push(format!("{by} asked what he's after, without pushing him either way."));
+                    s.outcome.extend(crate::world::stay_seen::found_out(w, i));
+                }
+                None => {}
+            }
         }
         Kind::TeamMeeting | Kind::Parents | Kind::Holdover => super::takeover::hand(w, s),
         Kind::ParentCall => {
