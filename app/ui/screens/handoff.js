@@ -35,40 +35,60 @@ function hoRead(r) {
   return `<div class="ho-read"><span>${esc(r.name)}</span><b>${val}</b><span class="ho-rbar"><i class="${r.yours ? "yours" : ""}" style="left:${pos(r.lo)}%;width:${Math.max(2.5, pos(r.hi) - pos(r.lo))}%"></i></span></div>`;
 }
 
-function hoSide(side, cls, tone, primary) {
+// What you want from a stay-or-go talk (sanity check J12): the three aims,
+// the line for the one picked and the standing order's switch.
+function hoAims(h, aim, standing) {
+  if (!(h.aims || []).length) return "";
+  const pick = h.aims.find((a) => a.key === aim) || h.aims[0];
+  const seg = stSwitch('class="small" aria-label="What you want from it"', h.aims.map((a) => [a.key, esc(a.label)]), pick.key, (k) => `data-hoaim="${esc(k)}"`);
+  const mine = pick.key === h.aim;
+  const knob = stToggle(`data-hostand="1" aria-label="Standing order"${mine ? " disabled" : ""}`, mine || standing, mine ? "Your standing order" : "Make it my standing order");
+  return `<div class="ho-aims"><span class="st-label">What you want from it</span>${seg}<p>${rich(pick.line)}</p>${knob}</div>`;
+}
+
+function hoSide(side, cls, tone, primary, extra) {
   const reads = side.reads.length ? `<div class="ho-reads">${side.reads.map(hoRead).join("")}</div>` : "";
   const bars = side.bars.length ? `<div class="ho-bars">${side.bars.map(hoBar).join("")}</div>` : "";
   const list = side.list.length ? `<div class="ho-list"><span class="st-label ${cls === "hand" ? "give" : "get"}">${esc(side.list_head)}</span>${side.list.map((x) => `<p>${rich(x)}</p>`).join("")}</div>` : "";
   return `<section class="ho-side ho-${cls} ${cls === "hand" ? "tone-" + HO_CLS[tone] : ""}">
     <div class="ho-top"><b>${rich(side.title)}</b>${side.aside ? `<span class="muted small">${esc(side.aside)}</span>` : ""}</div>
-    ${reads}
+    ${reads}${extra || ""}
     <div class="ho-say"><span class="st-label">${esc(side.head)}</span><div class="ho-word">${esc(side.word)}</div>${side.text ? `<p>${rich(side.text)}</p>` : ""}</div>
     ${bars}${list}
     <button type="button" class="st-btn ${primary ? "primary" : "glass"} ${cls === "hand" && tone === "skip" ? "danger" : ""}" data-ho="${cls}">${esc(side.button)}</button>
   </section>`;
 }
 
-// The sheet. Resolves { pick: "hand" | "hold", label } or null (not now).
+// The sheet. Resolves { pick: "hand" | "hold", label, aim, standing } or
+// null (not now). A stay-or-go talk picks what you want from it first.
 function handSheet(id) {
   return new Promise(async (done) => {
     let h;
     try { h = await api("people_handoff", { id }); } catch (e) { toast(e.message); return done(null); }
+    let aim = h.aim || ((h.aims || [])[0] || {}).key || null;
+    let standing = false;
     const o = document.createElement("div");
     o.className = "overlay ho-overlay";
-    o.innerHTML = `<div class="box ho" role="dialog" aria-modal="true" aria-label="${esc(h.label)}">
+    const draw = () => {
+      o.innerHTML = `<div class="box ho" role="dialog" aria-modal="true" aria-label="${esc(h.label)}">
       <header><span class="st-label">${esc(h.tone === "man" ? "A man on your staff" : h.tone === "standard" ? "A fixed standard" : "Nobody goes")}</span><h2>${rich(h.title)}</h2></header>
-      <div class="ho-grid">${hoSide(h.hand, "hand", h.tone, false)}${hoSide(h.hold, "hold", h.tone, true)}</div>
+      <div class="ho-grid">${hoSide(h.hand, "hand", h.tone, false, hoAims(h, aim, standing))}${hoSide(h.hold, "hold", h.tone, true)}</div>
       ${h.note ? `<p class="ho-note">${esc(h.note)}</p>` : ""}
       <div class="ho-foot"><button type="button" class="st-btn glass" data-ho="no">Not now</button></div></div>`;
+    };
+    draw();
     document.body.appendChild(o);
     const keys = (ev) => { if (ev.key === "Escape") { ev.preventDefault(); end(null); } };
     const end = (v) => { o.remove(); document.removeEventListener("keydown", keys, true); done(v); };
     document.addEventListener("keydown", keys, true);
     o.addEventListener("mousedown", (ev) => { if (ev.target === o) end(null); });
     o.addEventListener("click", (ev) => {
+      const pickAim = ev.target.closest("[data-hoaim]");
+      if (pickAim) { aim = pickAim.dataset.hoaim; standing = false; draw(); const f = o.querySelector(`[data-hoaim="${aim}"]`); if (f) f.focus(); return; }
+      if (ev.target.closest("[data-hostand]")) { standing = !standing; draw(); const f = o.querySelector("[data-hostand]"); if (f) f.focus(); return; }
       const b = ev.target.closest("[data-ho]");
       if (!b) return;
-      end(b.dataset.ho === "no" ? null : { pick: b.dataset.ho, label: h.label });
+      end(b.dataset.ho === "no" ? null : { pick: b.dataset.ho, label: h.label, aim: (h.aims || []).length ? aim : null, standing });
     });
     const first = o.querySelector('[data-ho="hold"]');
     if (first) first.focus();
@@ -87,7 +107,7 @@ async function handOff(el, ev) {
     return;
   }
   try {
-    await api("people_hand", { id });
+    await api("people_hand", r.aim ? { id, aim: r.aim, standing: r.standing } : { id });
     S.status = await api("status");
     toast(r.label.replace(/^Hand to /, "Handed to ").replace(/^Let /, "Let ") + ".");
     if (S.route.screen === "people_scene") refresh(); else refresh(el);
