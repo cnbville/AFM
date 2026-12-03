@@ -377,7 +377,10 @@ fn every_week_names_the_goals_it_serves_off_the_scoreboard() {
         assert!(lines[0].starts_with("Serves: "), "week {}: {lines:?}", b.week);
     }
     // A week no goal rides on says so, and a week of the class names the class.
-    assert_eq!(scoreboard::serves_lines(&w, Serves::Nothing), vec!["Serves: no goal on your board rides on this week."]);
+    assert_eq!(
+        scoreboard::serves_lines(&w, Serves::Nothing),
+        vec!["Serves: no goal on your board rides on this week."]
+    );
     let signing = beat::beat(&w, first.add(7 * 5));
     assert_eq!(signing.serves, Serves::Class);
     let media = (0..35).map(|k| beat::beat(&w, first.add(7 * k))).find(|b| b.stake == "Your name").expect("media days");
@@ -385,7 +388,9 @@ fn every_week_names_the_goals_it_serves_off_the_scoreboard() {
     // Each line names a goal on the board, with its light.
     let board = scoreboard::board(&w).expect("a board");
     for s in [Serves::Class, Serves::Season, Serves::Family] {
-        for line in scoreboard::serves_lines(&w, s).iter().filter(|l| l.starts_with("Serves: ") && !l.contains("no goal")) {
+        for line in
+            scoreboard::serves_lines(&w, s).iter().filter(|l| l.starts_with("Serves: ") && !l.contains("no goal"))
+        {
             assert!(
                 board.rows.iter().any(|r| line.contains(&r.goal) && line.contains(r.light.words())),
                 "{s:?}: {line} is not a row of the board"
