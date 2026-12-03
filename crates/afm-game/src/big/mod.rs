@@ -166,13 +166,17 @@ pub const TIME: &[&str] = &[
     "live_staff",
 ];
 
+/// What a step of the clock asks before it plays: its words, or None when
+/// it skips nothing and plays at once.
+pub type TimeAsk = fn(&World, &Value) -> Option<Said>;
+
 /// The commands that play time and still ask first (lane T5 of the seed
 /// 402 sanity check): the live game's "Finish the day" names what the rest
 /// of the day skips (the postgame press conference, a meeting of tonight,
 /// a letter due today) and what each costs, before it plays. Each is in
 /// `TIME` too, so the watch leaves what the day moves alone. Its words
 /// are None when nothing lapses: it plays at once.
-pub const TIME_ASKS: &[(&str, fn(&World, &Value) -> Option<Said>)] = &[("finish_day", said::finish_day)];
+pub const TIME_ASKS: &[(&str, TimeAsk)] = &[("finish_day", said::finish_day)];
 
 /// The confirms that land a move asked about on a card of their own (a
 /// talk's action or final answer, `live_talk`).
