@@ -589,6 +589,11 @@ pub fn after_load(w: &mut World) {
 pub(crate) fn step(w: &mut World, d: Date, t: u16) {
     use super::clock::hour;
     match t {
+        // Before any kickoff: the game day's podium (`press::podium`).
+        hour::DAWN => {
+            ensure_base(w);
+            press::podium(w, d);
+        }
         hour::PLAN => {
             ensure_base(w);
             if w.seat.is_some() {
