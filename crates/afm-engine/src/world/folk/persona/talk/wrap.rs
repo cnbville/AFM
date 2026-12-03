@@ -68,6 +68,7 @@ pub fn close(w: &mut World, id: u32) -> bool {
         let kind = s.kind;
         let name = across_name(w, s).map(|n| crate::world::folk::plain(&n));
         let about = scene::subject_coach(w, s);
+        let player = scene::subject_player(s);
         let (what, whr) = still_yours(kind);
         if kind == Kind::Interview {
             let c = s.a as usize;
@@ -90,7 +91,8 @@ pub fn close(w: &mut World, id: u32) -> bool {
         };
         let today = w.today;
         let rule = crate::world::folk::CALL_RULE;
-        crate::world::folk::post_mine_about(w, today, crate::calendar::Loudness::Small, true, rule, &text, about);
+        let small = crate::calendar::Loudness::Small;
+        crate::world::folk::post_mine_about(w, today, small, true, rule, &text, about, player);
         return true;
     }
     scene::leave(w, id, |w, s| {

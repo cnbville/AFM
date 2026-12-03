@@ -18,6 +18,11 @@ pub struct LiveMoment {
     pub what: String,
 }
 
+/// Signing day's live moment: 7 AM on your clock on the early period's
+/// first day and February's signing day. Its stop opens signing day's
+/// board (lane T5, the game's `views::stopped`).
+pub const SIGNING_OPENS: &str = "Signing day opens";
+
 impl World {
     /// The zone a team lives in, by its town.
     pub fn team_zone(&self, level: Level, t: usize) -> Zone {
@@ -194,7 +199,7 @@ impl World {
             Level::College | Level::HighSchool => {
                 let z = self.seat_zone();
                 for day in [y.early_signing, Some(y.signing_day)].into_iter().flatten() {
-                    add(z.to_eastern(Moment::at(day, 7, 0)), "Signing day opens");
+                    add(z.to_eastern(Moment::at(day, 7, 0)), SIGNING_OPENS);
                 }
             }
             _ => {}

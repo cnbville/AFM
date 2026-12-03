@@ -610,20 +610,31 @@ impl World {
 
     /// Your high school's seniors who hold an offer and haven't signed.
     fn seniors_to_sign(&self) -> usize {
-        let Some(h) = self.seat.and_then(|s| s.program) else { return 0 };
+        self.seniors_signing().len()
+    }
+
+    /// Your high school's seniors who hold an offer and haven't signed, in
+    /// roster order (people indices): the morning's count and signing day's
+    /// board (lane T5) read the same men.
+    pub fn seniors_signing(&self) -> Vec<usize> {
+        let Some(h) = self.seat.filter(|s| s.level == crate::calendar::Level::HighSchool).and_then(|s| s.program)
+        else {
+            return Vec::new();
+        };
         let seniors = if self.today < self.dates.hs_school_start { self.year } else { self.year + 1 };
-        self.high_schools.get(h).map_or(0, |school| {
+        self.high_schools.get(h).map_or(Vec::new(), |school| {
             school
                 .roster
                 .iter()
-                .filter(|&&i| {
+                .copied()
+                .filter(|&i| {
                     let p = &self.people[i];
                     p.stage == super::Stage::HighSchool
                         && p.class_of == seniors
                         && !p.cal.offers.is_empty()
                         && p.cal.signed.is_none()
                 })
-                .count()
+                .collect()
         })
     }
 
@@ -1847,6 +1858,9 @@ impl World {
         super::sandbox::after_load(self);
         super::storylines::after_load(self);
         self.job_after_load();
+        // A save from before a leaver's file closed (sanity check J4): what
+        // it kept for men already gone from your team closes now.
+        super::folk::leaving::after_load(self);
         // A world file from before the poll and award voters gets them now.
         super::voters::ensure(self);
         // Long snappers made before the final build at a lineman's weight

@@ -416,6 +416,9 @@ fn keys(s: &Story, what: BeatKind, extra: Option<&str>) -> Vec<String> {
         BeatKind::Resolve => {
             let e = def.ending_key(s.ending);
             v.push(format!("sl.{}.end.{e}", def.key));
+            // An ending any kind can have (he left the team, sanity check
+            // J4) before the kind's own general end line.
+            v.push(format!("sl.any.end.{e}"));
             v.push(format!("sl.{}.end", def.key));
             v.push(format!("sl.{fam}.end"));
             v.push("sl.any.end".to_string());
@@ -889,6 +892,7 @@ pub(crate) fn legacy(w: &mut World, id: u32) {
     let mut out = None;
     for k in [
         format!("sl.{}.legacy.{e}", def.key),
+        format!("sl.any.legacy.{e}"),
         format!("sl.{}.legacy", def.key),
         format!("sl.{}.legacy", def.family.key()),
     ] {

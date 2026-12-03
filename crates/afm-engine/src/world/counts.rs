@@ -559,6 +559,21 @@ pub fn class_members(w: &World, j: usize, year: i32) -> Vec<(usize, InClass, boo
     w.people.iter().enumerate().filter_map(|(i, p)| in_class(w, p, j, year).map(|x| (i, x.0, x.1))).collect()
 }
 
+/// The recruits of program `j`'s class of `year` who hold its offer and
+/// haven't answered it (`offer_out`, the class's `offers`), in people
+/// order: signing day's board lists them as the targets still out (lane T5
+/// of the seed 402 sanity check), so its rows and the class's count are
+/// the same men.
+pub fn offers_out(w: &World, j: usize, year: i32) -> Vec<usize> {
+    let board = board_offers(w, j);
+    w.people
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| offer_out(p, j, &board) && arrives(w, p) == year)
+        .map(|(i, _)| i)
+        .collect()
+}
+
 /// The class signing next's places still open, your staff's estimate: the
 /// class plan's places for it (`recruiting::class_outlook`, already less
 /// its signees and the men on campus) less its scholarship commitments, in

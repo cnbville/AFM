@@ -17,25 +17,10 @@ function pgMark(team, big) {
   const c = team && team.colors && hex(team.colors[0]) && hex(team.colors[1]) ? team.colors : ["#2a2f37", "#eceef1"];
   return `<span class="pg-mk ${big ? "big" : ""}" style="background:${esc(c[0])};color:${esc(c[1])}">${esc(initials(team && team.name) || "?")}</span>`;
 }
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const size = (mb) => (mb >= 1000 ? (mb / 1000).toFixed(2) + " GB" : Math.max(1, Math.round(mb)) + " MB");
 const yrs = (n) => `${n} year${n === 1 ? "" : "s"}`;
-// When a file was saved, in your own time: "Today, 11:42", "19 Oct, 16:05".
-function savedText(secs) {
-  if (!secs) return "";
-  const d = new Date(secs * 1000), now = new Date();
-  const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((day(now) - day(d)) / 864e5);
-  if (diff === 0) return `Today, ${hm}`;
-  if (diff === 1) return `Yesterday, ${hm}`;
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? " " + d.getFullYear() : ""}, ${hm}`;
-}
-// "2026-10-21 14:03 UTC" -> "21 Oct 2026".
-function builtText(written) {
-  const m = String(written || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : "";
-}
+// When a file was saved (savedText) and a world built (builtText) are
+// written by the one date helper, dates.js.
 const money0 = (v) => (v == null ? "" : v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + Math.round(v / 1e3) + "k" : "$" + Math.round(v));
 const thousands = (v) => (v == null ? "" : Number(v).toLocaleString("en-US"));
 const isMac = () => !!(window.__TAURI__ && window.__TAURI__.core);
@@ -47,17 +32,18 @@ function worldTitle(x) {
   return m ? `World ${m.start_year}` : (x && x.name) || "A world";
 }
 // The Jan 1 start (Cain 2026-11-08): a world stands on Jan 1 (built so or
-// played on), or on the morning after the Super Bowl.
-const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// played on), or on the morning after the Super Bowl. A file's day is ISO.
+const worldDay = (x) => isoParts(x && x.meta && x.meta.world_date);
 function worldYear(x) {
-  return Number(String((x && x.meta && x.meta.world_date) || "").slice(0, 4)) || null;
+  const d = worldDay(x);
+  return d ? d.y : null;
 }
 function isJan1World(x) {
-  return !!(x && ((x.card && x.card.world && x.card.world.jan1) || String((x.meta && x.meta.world_date) || "").slice(5, 7) === "01"));
+  const d = worldDay(x);
+  return !!(x && ((x.card && x.card.world && x.card.world.jan1) || (d && d.m === 1)));
 }
-function jan1Text(y) {
-  return `${WD[new Date(Date.UTC(y, 0, 1)).getUTCDay()]} 1 Jan ${y}`;
-}
+// "Thu 1 Jan 2026".
+const jan1Text = (y) => dateText(isoOf(y, 1, 1));
 // The library's Jan 1 world played on from this one, if it is there and
 // newer than this build of it (a newer download plays on again).
 function jan1Twin(worlds, x) {
@@ -90,6 +76,15 @@ async function appHello() {
   return h;
 }
 
+// A save out of work: its card's seat has no team (Y3). An older save's
+// card has none, and its file names you alone ("Pat Tester", where a job
+// reads "Pat Tester, Allen").
+const saveOut = (x) => {
+  const s = x && x.card && x.card.seat;
+  return s ? !s.team : !!(x && x.meta && x.meta.career && !x.meta.career.includes(", "));
+};
+const saveCoach = (x) => (x.card && x.card.seat && x.card.seat.coach ? x.card.seat.coach.split(", ")[0] : (x.meta && x.meta.career) || x.name);
+
 // ---------- the opening screen ----------
 screens.start = async () => {
   const [lib, hello] = await Promise.all([api("library"), PG.hello ? Promise.resolve(PG.hello) : appHello()]);
@@ -109,15 +104,16 @@ screens.start = async () => {
   }
   const seat = card && card.seat;
   if (open || last) {
-    const free = open && !S.status.mine;
-    const name = seat ? seat.team.name : free ? S.status.you : open ? S.status.mine.name : (last.meta && last.meta.career) || last.name;
-    const role = seat ? `${seat.role}` : free ? "Out of coaching" : "Head coach";
+    // Out of work: a card with no team (Y3), or an older save's none.
+    const free = open ? !S.status.mine : seat ? !seat.team : saveOut(last);
+    const name = seat && seat.team ? seat.team.name : free ? (open ? S.status.you : saveCoach(last)) : open ? S.status.mine.name : (last.meta && last.meta.career) || last.name;
+    const role = seat ? `${seat.role}` : free ? "Out of work" : "Head coach";
     const sub = seat ? [seat.line, seat.record, seat.next ? "next: " + seat.next : ""].filter(Boolean).join(" · ") : free ? "Looking for a job" : (last && last.meta ? last.meta.career || "" : "");
-    const team = seat ? seat.team : free ? { name, colors: null } : open ? S.status.mine : { name, colors: null };
+    const team = seat && seat.team ? seat.team : free ? { name, colors: null } : open ? S.status.mine : { name, colors: null };
     cont = `<button class="pg-mi on" data-pg="continue">Continue</button>
       <button class="pg-save" data-pg="continue">
         <div class="t">${pgMark(team)}<div><b>${esc(name)} · ${esc(role)}</b><small>${esc(sub)}</small></div></div>
-        <div class="w"><span>${esc(seat ? seat.date : open ? S.status.today : last.meta ? last.meta.world_date : "")}</span><span>${esc(savedLine)}</span></div>
+        <div class="w"><span>${esc(seat ? seat.date : open ? S.status.today : dateText(last.meta && last.meta.world_date))}</span><span>${esc(savedLine)}</span></div>
       </button>`;
   }
   // Around football: the headlines of that card's world, else the library's.
@@ -176,6 +172,7 @@ screens.load = async () => {
   if (!saves.find((x) => x.path === st.sel)) st.sel = saves[0] ? saves[0].path : null;
   const cur = saves.find((x) => x.path === st.sel);
   const seatOf = (x) => (x.card && x.card.seat) || null;
+  const inGame = (x) => { const s = seatOf(x); return s ? s.date : dateText(x.meta && x.meta.world_date); };
   const worldOf = (x) => {
     const w = x.card && x.card.world;
     return w ? `World ${w.first + w.history_years} · ${w.names} names` : x.meta ? `World ${x.meta.start_year} · seed ${x.meta.seed}` : "";
@@ -183,9 +180,9 @@ screens.load = async () => {
   const rows = saves.map((x) => {
     const s = seatOf(x);
     return `<tr data-pg="pick-save" data-path="${esc(x.path)}" class="${x.path === st.sel ? "sel" : ""}">
-      <td style="font-weight:600">${esc(x.name)}${x.meta && x.meta.sandbox ? ` <span class="pg-sandbox" title="Sandbox mode was used in this career, first on ${esc(x.meta.sandbox)}">Sandbox</span>` : x.meta && x.meta.no_fire ? ` <small class="pg-dim" title="The no-fire override was used in this career">· no-fire</small>` : ""}</td>
-      <td>${s ? pgMark(s.team) + esc(s.team.name) : esc(x.meta && x.meta.career ? x.meta.career.split(", ").slice(1).join(", ") : "")}</td>
-      <td>${esc(s ? s.date : x.meta ? x.meta.world_date : "")}</td>
+      <td style="font-weight:600">${esc(x.name)}${x.meta && x.meta.sandbox ? ` <span class="pg-sandbox" title="Sandbox mode was used in this career, first on ${esc(dateWordsYear(x.meta.sandbox))}">Sandbox</span>` : x.meta && x.meta.no_fire ? ` <small class="pg-dim" title="The no-fire override was used in this career">· no-fire</small>` : ""}</td>
+      <td>${s && s.team ? pgMark(s.team) + esc(s.team.name) : saveOut(x) ? "Out of work" : esc(x.meta && x.meta.career ? x.meta.career.split(", ").slice(1).join(", ") : "")}</td>
+      <td>${esc(inGame(x))}</td>
       <td class="n">${esc(s ? s.record : "")}</td>
       <td class="pg-dim">${esc(worldOf(x))}</td>
       <td class="n pg-dim">${esc(savedText(x.modified))}</td></tr>`;
@@ -193,13 +190,13 @@ screens.load = async () => {
   const s = cur && seatOf(cur);
   const side = cur
     ? `<aside class="pg-aside"><div class="pg-panel">
-        <div class="pg-filehead">${pgMark(s ? s.team : { name: cur.name }, true)}<div><b>${esc(s ? s.team.name : cur.name)}</b><small>${esc(s ? `${s.role} · ${s.line}` : cur.meta ? cur.meta.career || "" : "")}</small></div></div>
+        <div class="pg-filehead">${pgMark(s && s.team ? s.team : { name: cur.name }, true)}<div><b>${esc(s && s.team ? s.team.name : saveOut(cur) ? "Out of work" : cur.name)}</b><small>${esc(s ? (s.team ? `${s.role} · ${s.line}` : s.line) : cur.meta ? cur.meta.career || "" : "")}</small></div></div>
         <div class="pg-kv">
           <span>Coach</span><span>${esc(s ? s.coach : cur.meta && cur.meta.career ? cur.meta.career.split(", ")[0] : "")}</span>
-          <span>In the game</span><span>${esc(s ? s.date : cur.meta ? cur.meta.world_date : "")}</span>
-          ${s ? `<span>This season</span><span>${esc(s.record)}</span><span>Next</span><span>${esc(s.next || "-")}</span>` : ""}
+          <span>In the game</span><span>${esc(inGame(cur))}</span>
+          ${s ? `<span>${s.team ? "This season" : "Season"}</span><span>${esc(s.record || "-")}</span><span>Next</span><span>${esc(s.next || "-")}</span>` : ""}
           <span>World</span><span>${esc(worldOf(cur))}</span>
-          ${cur.meta && cur.meta.sandbox ? `<span>Testing</span><span>Sandbox mode used, first on ${esc(cur.meta.sandbox)}</span>` : cur.meta && cur.meta.no_fire ? `<span>Testing</span><span>No-fire override used, first on ${esc(cur.meta.no_fire)}</span>` : ""}
+          ${cur.meta && cur.meta.sandbox ? `<span>Testing</span><span>Sandbox mode used, first on ${esc(dateWordsYear(cur.meta.sandbox))}</span>` : cur.meta && cur.meta.no_fire ? `<span>Testing</span><span>No-fire override used, first on ${esc(dateWordsYear(cur.meta.no_fire))}</span>` : ""}
           <span>Saved</span><span>${esc(savedText(cur.modified))}</span>
           <span>Size</span><span>${esc(size(cur.mb))}</span>
         </div>
@@ -216,7 +213,7 @@ screens.load = async () => {
     kicker: "Load game",
     title: "Pick up where you left off",
     body,
-    foot: `<button class="pg-btn" data-pg="home">Back</button><span class="pg-sum">${cur ? esc(`${cur.name} · ${s ? s.date : cur.meta ? cur.meta.world_date : ""}`) : ""}</span><button class="pg-btn p" data-pg="load-save" ${cur ? "" : "disabled"}>Load</button>`,
+    foot: `<button class="pg-btn" data-pg="home">Back</button><span class="pg-sum">${cur ? esc(`${cur.name} · ${inGame(cur)}`) : ""}</span><button class="pg-btn p" data-pg="load-save" ${cur ? "" : "disabled"}>Load</button>`,
   });
 };
 
@@ -255,12 +252,12 @@ async function afterFailedOpen(st) {
 // ---------- a new career ----------
 const STEPS = ["World", "You", "Background", "Ratings", "Style", "Job"];
 function newSetup() {
-  const y = new Date().getFullYear();
   // A world already open with no career goes on from it without reopening.
   const open = S.status && !S.status.you && PG.loaded ? PG.loaded : null;
   return {
     step: 1, reached: 1, world: open, loaded: open,
-    first: "", last: "", pro: "he", born: `${y - 42}-06-15`, eth: "white",
+    // Your birth date: 42 years before the world's day, once its options are in.
+    first: "", last: "", pro: "he", born: "", eth: "white",
     hometown: "", state: "TX", high_school: "", alma_mater: "", college_years: "", degree: "",
     status: "Married", spouse: "", roots: "", raised: "", children: [],
     height: "6 ft 1", build: "Athletic", hair: "Short, dark", facial_hair: "Clean-shaven", photo: null,
@@ -300,6 +297,7 @@ screens.setup = async () => {
   const ready = st.loaded && S.status && !S.status.you;
   if (st.step > 1 && !ready) st.step = 1;
   if (st.step > 1 && !PG.opts) PG.opts = await api("setup");
+  if (PG.opts && !st.born) st.born = isoOf(PG.opts.year - 42, 6, 15);
   return [null, stepWorld, stepYou, stepBackground, stepRatings, stepStyle, stepJob][st.step](st);
 };
 
@@ -326,9 +324,9 @@ async function stepWorld(st) {
     const jan = isJan1World(x);
     const base = jan ? worlds.find((o) => x.name === `${o.name}-jan${(worldYear(o) || 0) + 1}`) : null;
     const years = w ? `${yrs(w.history_years)}, ${w.first}-${w.last}` : m.history_years ? yrs(m.history_years) : "";
-    const tag = jan ? ` <span class="pg-tag">${base ? "PLAYED ON" : "JAN 1"}</span>` : "";
+    const tag = jan ? ` <span class="pg-tag">${base ? "PLAYED ON" : "1 JAN"}</span>` : "";
     return `<tr data-pg="pick-world" data-path="${esc(x.path)}" class="${x.path === st.world ? "sel" : ""}">
-      <td><b>${esc(worldTitle(x))}</b> <span class="pg-dim">· seed ${esc(m.seed)}</span>${tag}</td><td>${esc(years)}</td><td>${esc(w ? w.starts : m.world_date || "")}</td>
+      <td><b>${esc(worldTitle(x))}</b> <span class="pg-dim">· seed ${esc(m.seed)}</span>${tag}</td><td>${esc(years)}</td><td>${esc(w ? w.starts : dateText(m.world_date))}</td>
       <td>${w ? champ(w.sb) : '<span class="pg-dim">read when it first opens</span>'}</td><td>${w ? champ(w.nc) : ""}</td>
       <td class="n">${esc(size(x.mb))}</td><td class="n">${esc(builtText(m.written))}</td></tr>`;
   });
@@ -354,22 +352,22 @@ async function stepWorld(st) {
   st.start ??= "jan1";
   const selJan = isJan1World(sel), twin = sel && !selJan ? jan1Twin(worlds, sel) : null;
   const yr = worldYear(sel);
-  const janDay = selJan ? (wc ? wc.starts : jan1Text(yr || 2027)) : yr ? jan1Text(yr + 1) : "Jan 1";
+  const janDay = selJan ? (wc ? wc.starts : jan1Text(yr || 2027)) : yr ? jan1Text(yr + 1) : "1 January";
   const start = st.world === "test" || !sel ? null : selJan ? "jan1" : st.start;
   const playOn = !!(sel && !selJan && start === "jan1" && !twin);
-  const janNote = selJan ? "This world stands on Jan 1: every career from it starts that morning."
+  const janNote = selJan ? "This world stands on 1 January: every career from it starts that morning."
     : twin ? `Played on once already: your career starts at once from ${worldTitle(twin)}, ${janDay}.`
     : `This world plays on to ${janDay} once, about 10 to 15 minutes, and stays in your library as its own world.`;
   const startPanel = start ? `<div class="pg-panel pg-start"><div class="pg-ph"><span>When you start</span></div>
       <div class="pg-starts">
-        <button class="pg-startc ${start === "jan1" ? "on" : ""}" data-pg="pick-start" data-v="jan1" aria-pressed="${start === "jan1"}"><b>January 1 · before the portal</b>
-          <span>You take the job the day before the January window. Jan 1 and 2 are your welcome meetings: keep or let go the old staff, hire yours, meet the team, then the flight risks, your signees and the portal. A team still in the playoff plays its last games under an interim; you run everything else.</span>
+        <button class="pg-startc ${start === "jan1" ? "on" : ""}" data-pg="pick-start" data-v="jan1" aria-pressed="${start === "jan1"}"><b>1 January · before the portal</b>
+          <span>You take the job the day before the January window. 1 and 2 January are your welcome meetings: keep or let go the old staff, hire yours, meet the team, then the flight risks, your signees and the portal. A team still in the playoff plays its last games under an interim; you run everything else.</span>
           <em>${esc(janNote)}</em></button>
-        <button class="pg-startc ${start === "feb9" ? "on" : ""}" data-pg="pick-start" data-v="feb9" aria-pressed="${start === "feb9"}" ${selJan ? "disabled" : ""}><b>February 9 · after signing day</b>
+        <button class="pg-startc ${start === "feb9" ? "on" : ""}" data-pg="pick-start" data-v="feb9" aria-pressed="${start === "feb9"}" ${selJan ? "disabled" : ""}><b>9 February · after signing day</b>
           <span>The morning after the Super Bowl. The class is signed and the January window is shut: you start from the roster the last staff left. Your meetings spread over two weeks.</span>
           <em>${selJan ? "This world is past it." : "Starts at once on this world."}</em></button>
       </div></div>` : "";
-  const startsOn = start === "jan1" ? janDay : wc ? wc.starts : sel && sel.meta ? sel.meta.world_date : "";
+  const startsOn = start === "jan1" ? janDay : wc ? wc.starts : sel && sel.meta ? dateText(sel.meta.world_date) : "";
   const firstSeason = start === "jan1" ? (selJan ? yr : (yr || 2026) + 1) : yr;
   const body = `<div class="pg-body"><div class="pg-col">
       <div class="pg-panel"><div class="pg-ph"><span>World library <small>· ${worlds.length} world${worlds.length === 1 ? "" : "s"}</small></span>
@@ -391,14 +389,14 @@ async function stepWorld(st) {
         <div class="pg-kv"><span>World</span><span>${esc(st.world === "test" ? "Test world" : sel ? `${worldTitle(sel)} · seed ${sel.meta ? sel.meta.seed : ""}` : "-")}</span><span>Names</span><span>${names === "real" ? "Real names" : "Fictional names"}</span>
         ${start ? `<span>You start</span><span>${esc(startsOn)}</span><span>Your first season</span><span>${esc(firstSeason || "")}</span>` : ""}
         <span>You</span><span class="pg-dim">step 2</span><span>Background</span><span class="pg-dim">step 3</span><span>Job</span><span class="pg-dim">step 6</span></div>
-        ${start === "jan1" ? '<p class="pg-note">A college team still in the playoff on Jan 1 plays its last games under an interim head coach. You run everything else from day one.</p>' : ""}</div>
+        ${start === "jan1" ? '<p class="pg-note">A college team still in the playoff on 1 January plays its last games under an interim head coach. You run everything else from day one.</p>' : ""}</div>
     </aside></div>`;
   return setupPage(st, {
     title: "Choose your world",
     lede: "Each world is a whole football country with its history behind it. Pick the world, then the day you take the job: every career you start from it plays out fresh from that morning.",
     body,
     sum: esc(st.world === "test" ? "Test world" : sel ? `${worldTitle(sel)} · seed ${sel.meta ? sel.meta.seed : ""} · from ${startsOn}` : "Pick a world"),
-    next: playOn ? "Play on to Jan 1, then: You" : "Next: You",
+    next: playOn ? "Play on to 1 January, then: You" : "Next: You",
     nextOk: !!st.world && !(job && !job.finished && job.kind === "play"),
   });
 }
@@ -406,7 +404,7 @@ async function stepWorld(st) {
 function buildPanel(j) {
   const pct = Math.round((j.done || 0) * 100);
   const min = Math.round((j.seconds || 0) / 60);
-  const what = j.finished ? (j.error ? "Stopped" : "Ready") : j.kind === "build" ? "Building" : j.kind === "play" ? "Playing on to Jan 1" : "Downloading";
+  const what = j.finished ? (j.error ? "Stopped" : "Ready") : j.kind === "build" ? "Building" : j.kind === "play" ? "Playing on to 1 January" : "Downloading";
   const stop = j.finished || j.stopping ? "" : `<button class="pg-btn s" data-pg="jobstop">Stop</button>`;
   return `<div class="pg-pad" id="pg-job" style="border-top:1px solid var(--pg-line)"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><b>${esc(what)} · ${esc(j.name)} <span class="pg-dim">${pct}% · ${min} min</span></b>${stop}</div>
     <div class="pg-meter"><i style="width:${pct}%"></i></div><p class="pg-note" ${j.error ? 'style="color:#ff9c90"' : ""}>${esc(j.error || j.text)}</p></div>`;
@@ -439,12 +437,12 @@ const BUILDS = ["Lean", "Athletic", "Average", "Stocky", "Heavy", "Former linema
 const HAIR = ["Short, dark", "Short, greying at the sides", "Grey", "White", "Thinning", "Shaved", "Bald", "Longer, swept back", "Close-cropped", "Curly"];
 const FACIAL = ["Clean-shaven", "Stubble", "Moustache", "Goatee", "Trimmed beard", "Full beard", "Grey beard"];
 const HERITAGE = [["white", "White"], ["black", "Black"], ["hispanic", "Hispanic"], ["polynesian", "Polynesian"], ["east_asian", "East Asian"], ["southeast_asian", "Southeast Asian"], ["south_asian", "South Asian"]];
+// Your age on the world's day (both ISO: your birth date and the setup's
+// `today_iso`).
 function ageOn(born, today) {
-  const m = String(born || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return null;
-  const t = String(today || "").match(/(\d+) (\w{3}) (\d{4})$/);
-  const ty = t ? Number(t[3]) : new Date().getFullYear(), tm = t ? MONTHS.indexOf(t[2]) + 1 : 1, td = t ? Number(t[1]) : 1;
-  return ty - Number(m[1]) - ((tm < Number(m[2]) || (tm === Number(m[2]) && td < Number(m[3]))) ? 1 : 0);
+  const b = isoParts(born), t = isoParts(today);
+  if (!b || !t) return null;
+  return t.y - b.y - (t.m < b.m || (t.m === b.m && t.d < b.d) ? 1 : 0);
 }
 // A child's school year from his age (US schools, a February date).
 function schoolYear(age) {
@@ -457,7 +455,7 @@ function schoolYear(age) {
 }
 const fullName = (st) => `${st.first.trim()} ${st.last.trim()}`.trim();
 function youSummary(st) {
-  const age = ageOn(st.born, PG.opts && PG.opts.today);
+  const age = ageOn(st.born, PG.opts && PG.opts.today_iso);
   const state = PG.opts ? (PG.opts.states.find((s) => s.code === st.state) || {}).name : st.state;
   return [fullName(st) || "Your name", age != null ? String(age) : "", st.hometown ? `${st.hometown}, ${state}` : state, st.alma_mater].filter(Boolean).map(esc).join(" · ");
 }
@@ -477,7 +475,7 @@ function stopArgs(st) {
 }
 function knownArgs(st) {
   return {
-    age: ageOn(st.born, PG.opts && PG.opts.today) || 42, home_state: st.state, background: st.bg,
+    age: ageOn(st.born, PG.opts && PG.opts.today_iso) || 42, home_state: st.state, background: st.bg,
     profile: { born: st.born, high_school: st.high_school, alma_mater: st.alma_mater, college_years: st.college_years },
     stops: stopArgs(st),
   };
@@ -538,7 +536,7 @@ async function stepYou(st) {
   const o = PG.opts;
   const town = await hometownOf(st);
   const towns = PG.towns[st.state] || { towns: [] };
-  const age = ageOn(st.born, o.today);
+  const age = ageOn(st.born, o.today_iso);
   const f = (id, label, input, cls = "", small = "") => `<div class="pg-f ${cls}"><label for="pg-${id}">${label}</label>${input}${small ? `<small>${small}</small>` : ""}</div>`;
   const inp = (k, ph = "", list = "") => `<input id="pg-${k}" data-f="${k}" value="${esc(st[k])}" placeholder="${esc(ph)}" autocomplete="off" ${list ? `list="${list}"` : ""}>`;
   const sel = (k, opts) => stMenu(`id="pg-${k}" data-f="${k}"`, opts, st[k]);
@@ -1257,7 +1255,7 @@ async function worldForStart(st) {
   if (st.pendingPlay) {
     let j = null;
     try { j = await api("job"); } catch (e) { /* no job */ }
-    if (j && j.kind === "play" && !j.finished) { toast("The world is still playing on to Jan 1."); return false; }
+    if (j && j.kind === "play" && !j.finished) { toast("The world is still playing on to 1 January."); return false; }
     // It finished while you were away from this step: its world, or a fresh try.
     const done = j && j.kind === "play" && !j.error && j.path && j.name === st.pendingPlay;
     st.pendingPlay = null;
@@ -1273,7 +1271,7 @@ async function worldForStart(st) {
       try {
         const r = await api("play_on", { path: sel.path });
         st.pendingPlay = r.name; st.loaded = null; PG.loaded = null; S.status = null;
-        toast("Playing the world on to Jan 1: about 10 to 15 minutes. Your career goes on from there.");
+        toast("Playing the world on to 1 January: about 10 to 15 minutes. Your career goes on from there.");
         render();
       } catch (e) { toast(e.message); }
       return false;
@@ -1328,7 +1326,7 @@ function readPhoto(file) {
   });
 }
 function aiPrompt(st) {
-  const age = ageOn(st.born, PG.opts && PG.opts.today) || 42;
+  const age = ageOn(st.born, PG.opts && PG.opts.today_iso) || 42;
   const her = (HERITAGE.find((h) => h[0] === st.eth) || [, ""])[1].toLowerCase();
   return `Professional head-and-shoulders portrait photograph of a ${age}-year-old ${her} American football head coach, ${st.height.replace(" ft ", "'")}" tall, ${st.build.toLowerCase()} build, ${st.hair.toLowerCase()} hair, ${st.facial_hair.toLowerCase()}. ${st.pro === "she" ? "She" : "He"} wears a plain team quarter-zip and stands on a practice field on media day. Soft natural daylight, 85 mm lens, f/2.8, realistic skin texture, a calm, confident expression with a slight smile. No logos, no text, no watermark. Portrait 4:5.`;
 }
@@ -1346,7 +1344,7 @@ function startArgs(st) {
   const style = {};
   for (const s of STYLE_SETS) style[s.key] = STYLE_VALUES[st.style[s.key]];
   return {
-    name: fullName(st), she: st.pro === "she", age: ageOn(st.born, o.today) || 42, home_state: st.state, ethnicity: st.eth, background: st.bg,
+    name: fullName(st), she: st.pro === "she", age: ageOn(st.born, o.today_iso) || 42, home_state: st.state, ethnicity: st.eth, background: st.bg,
     position: rdPick(st, o.backgrounds.find((b) => b.key === st.bg) || o.backgrounds[0]),
     ratings: st.ratings, style, job: st.job, calls: callsOf(st), coach: coachRecord(st),
     profile: {
@@ -1468,7 +1466,7 @@ document.addEventListener("click", async (ev) => {
         <div class="pg-f"><label>Seed</label><input name="seed" value="${seed}"></div><div class="pg-f"><label>Years of history (full)</label><input name="years" value="30"></div>
         <div class="pg-f"><label>Size (test)</label>${stMenu('name="scale" aria-label="Size (test)"', [["0.03", "3%"], ["0.1", "10%"]])}</div>
         <div class="pg-f" style="grid-column:1/-1"><label>Names</label>${stMenu('name="names" aria-label="Names"', [["real", "Real names: the real clubs, colleges and conferences"], ["fictional", "Fictional names: made-up colleges, conferences and NFL clubs in the real cities"]])}</div>
-        <div class="pg-f" style="grid-column:1/-1"><label>Where it stops (full)</label>${stMenu('name="stop" aria-label="Where it stops (full)"', [["jan1", "Jan 1, the day before the January portal"], ["feb9", "The morning after the Super Bowl"]])}</div></div>`, "Build", (f) => {
+        <div class="pg-f" style="grid-column:1/-1"><label>Where it stops (full)</label>${stMenu('name="stop" aria-label="Where it stops (full)"', [["jan1", "1 January, the day before the January portal"], ["feb9", "The morning after the Super Bowl"]])}</div></div>`, "Build", (f) => {
         const v = (n) => f.querySelector(`[name="${n}"]`).value;
         return { kind: v("kind"), seed: Number(v("seed")) || seed, years: Number(v("years")) || 30, scale: Number(v("scale")) || 0.03, names: v("names"), stop: v("stop") };
       });
@@ -1591,7 +1589,7 @@ document.addEventListener("input", (ev) => {
   const st = setupState();
   if (el.dataset.f) {
     st[el.dataset.f] = el.value;
-    if (el.dataset.f === "born") { const a = ageOn(el.value, PG.opts && PG.opts.today); const t = $("#pg-age"); if (t) t.textContent = a != null ? `${a} years old` : ""; }
+    if (el.dataset.f === "born") { const a = ageOn(el.value, PG.opts && PG.opts.today_iso); const t = $("#pg-age"); if (t) t.textContent = a != null ? `${a} years old` : ""; }
     const s = $("#pg-yousum");
     if (s) s.innerHTML = youSummary(st);
   } else if (el.dataset.kid !== undefined) {

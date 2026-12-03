@@ -3938,5 +3938,23 @@
   "players": true,
   "title": "GAPS: the level rating's two scales are labelled (sanity check O3)",
   "tldr": "The GAPS.md half of sanity check O3, kept out of #715 because every sanity lane edits the same line as it lands."
+ },
+ "718": {
+  "auto": true,
+  "bullets": [],
+  "h": "22ee792de701",
+  "look": "",
+  "players": true,
+  "title": "GAPS: the race-mix world test is red on every nightly, a known FBS DB gap",
+  "tldr": "Docs only: one new entry in GAPS.md for the race-mix world test (each_position_has_its_real_race_mix), which has failed on every nightly Full tests run on main since 2026-11-20 and was the only red test on the last two."
+ },
+ "719": {
+  "auto": false,
+  "bullets": [],
+  "h": "e2b1bd249605",
+  "look": "",
+  "players": false,
+  "title": "Needs board test: a man in the portal stays on the roster count (sanity check O4 follow-up)",
+  "tldr": ""
  }
 }

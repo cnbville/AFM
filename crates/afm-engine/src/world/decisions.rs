@@ -54,6 +54,11 @@ pub struct Decision {
     pub by: Option<Moment>,
     /// What happens if you don't make it, in words.
     pub if_not: String,
+    /// What leaving it costs you, in words, when the cost is fixed: the
+    /// bars of a meeting's standard or skip ("Each beat writer's trust
+    /// drops."); empty when a man on your staff takes it, whose result his
+    /// rating sizes, and when `if_not` already says it.
+    pub cost: String,
     /// Continue can't play past it: a meeting whose hour has come, until
     /// you hold it or hand it on.
     pub holds: bool,
@@ -112,6 +117,19 @@ pub fn lapsing(w: &World, seen: &[Source], before: Moment) -> Option<Decision> {
     open(w).into_iter().find(|d| d.costs && !seen.contains(&d.source) && d.by.is_some_and(|b| b > now && b <= before))
 }
 
+/// The open decisions a whole day played from here passes: each one that
+/// lapses after now and by tomorrow's first stop (lane T5). The live game's
+/// "Finish the day" plays the rest of today and stops there, so it names
+/// these first (the big-actions confirm) and the final whistle's screen
+/// lists them: the postgame press conference, a meeting of tonight, a
+/// letter or a calendar call due today. Each lapses as its `if_not` says.
+pub fn tonight(w: &World) -> Vec<Decision> {
+    let now = w.now();
+    let next = w.today.add(1);
+    let morning = zone::moment(next, w.seat_zone().stops(next)[0]);
+    open(w).into_iter().filter(|d| d.by.is_some_and(|b| b > now && b <= morning)).collect()
+}
+
 /// Whether a letter waits on you (the inbox's "Needs you"): unanswered,
 /// and either a letter about a meeting of today or before that is still
 /// open (one set for a later day waits on you from its day), or one with
@@ -145,10 +163,12 @@ fn scene_of(m: &Mail) -> Option<u32> {
     (m.answers.is_empty() && id <= u64::from(u32::MAX)).then_some(id as u32)
 }
 
-/// A meeting that waits on you: not over, and either one that stops the
-/// clock or a call to rule on (a rule broken, a second opinion).
+/// A meeting that waits on you: not over, and either one held at its hour
+/// or not at all (one that stops the clock, the postgame press conference:
+/// `scene::on_its_day`) or a call to rule on (a rule broken, a second
+/// opinion).
 fn meeting_open(s: &Scene) -> bool {
-    !s.done && (s.stops || matches!(s.kind, SceneKind::Discipline | SceneKind::SecondOpinion))
+    !s.done && (scene::on_its_day(s) || matches!(s.kind, SceneKind::Discipline | SceneKind::SecondOpinion))
 }
 
 /// The moment the clock's sweeps hand a meeting that rang at `at` on day
@@ -162,7 +182,9 @@ fn swept(w: &World, at: Moment, d: Date) -> Moment {
     let night = zone::moment(d, hour::OVERNIGHT);
     if at < office && office > now {
         office
-    } else if night > now {
+    } else if at < night && night > now {
+        // One whose hour is after the night's sweep (a podium after a late
+        // game) waits for the next morning's.
         night
     } else {
         zone::moment(d.add(1), hour::OFFICE)
@@ -177,7 +199,9 @@ fn meetings(w: &World, v: &mut Vec<Decision>) {
         // One that stops the clock holds it once its hour has come; before
         // that it is on the list with its hour.
         let holds = waiting.contains(&s.id);
-        let by = if s.stops {
+        // One held at its hour or not at all lapses at the sweep after its
+        // hour (the postgame press conference too, the night of the game).
+        let by = if scene::on_its_day(s) {
             swept(w, scene::rings(w, s), s.date)
         } else {
             // A call to rule on lapses a week on (`scene::day`).
@@ -187,6 +211,8 @@ fn meetings(w: &World, v: &mut Vec<Decision>) {
             source: Source::Meeting(s.id),
             kind: if s.kind == SceneKind::Story {
                 "A story you decide"
+            } else if super::folk::press::postgame(s) {
+                "A press conference"
             } else if !s.stops {
                 "A call to rule on"
             } else if holds {
@@ -198,6 +224,7 @@ fn meetings(w: &World, v: &mut Vec<Decision>) {
             since: s.date,
             by: Some(by),
             if_not: super::folk::handoff::if_not(w, s),
+            cost: super::folk::handoff::costs(w, s).join(" "),
             holds,
             costs: false,
         });
@@ -224,6 +251,7 @@ fn letters(w: &World, v: &mut Vec<Decision>) {
             since: m.date,
             by: m.answer_by.map(|d| zone::moment(d, zone::DAY - 1)),
             if_not,
+            cost: String::new(),
             holds: false,
             costs: m.answer_by.is_some() && acts,
         });
@@ -269,6 +297,7 @@ fn posted(w: &World, v: &mut Vec<Decision>) {
                 costs: by.is_some(),
                 by,
                 if_not,
+                cost: String::new(),
                 holds: false,
             });
         }
@@ -305,6 +334,7 @@ fn stories(w: &World, v: &mut Vec<Decision>) {
             since: s.last_beat,
             by: due.map(|d| zone::moment(d, 0)),
             if_not,
+            cost: String::new(),
             holds: false,
             costs: false,
         });
@@ -341,6 +371,7 @@ fn nil_payday(w: &World, v: &mut Vec<Decision>) {
             "{} paid nothing this money year, and a player paid under half his worth leans toward the portal.",
             if n == 1 { "He is" } else { "Each is" }
         ),
+        cost: String::new(),
         holds: false,
         costs: true,
     });

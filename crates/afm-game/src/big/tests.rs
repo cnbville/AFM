@@ -51,6 +51,24 @@ fn every_row_is_a_real_command_once() {
     }
 }
 
+/// A step of the clock that asks first (lane T5) plays time: the watch
+/// leaves it alone, it is no big move, and a lane answers it. Without a
+/// world nothing is asked.
+#[test]
+fn a_step_that_asks_plays_time() {
+    let src = sources();
+    for (cmd, _) in TIME_ASKS {
+        assert!(TIME.contains(cmd), "{cmd} asks before it plays time but isn't in TIME");
+        assert!(of(cmd).is_none(), "{cmd} is both a big move and a step of the clock");
+        let arms = [format!("\"{cmd}\" =>"), format!("\"{cmd}\" |"), format!("| \"{cmd}\"")];
+        assert!(
+            src.iter().any(|(_, text)| text.lines().any(|l| arms.iter().any(|a| l.contains(a.as_str())))),
+            "{cmd} asks but no lane answers it"
+        );
+        assert!(gate(None, cmd, &json!({})).is_none());
+    }
+}
+
 /// The refusal is the one dialog's words, as JSON `api()` reads.
 #[test]
 fn the_refusal_carries_its_consequence() {

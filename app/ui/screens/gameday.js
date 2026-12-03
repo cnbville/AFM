@@ -613,12 +613,16 @@
     const kp = a.key_plays.map((p) => `<li class="${p.td ? "td" : ""} ${p.turnover ? "to" : ""}"><span class="lv-fq">${esc(p.q)} ${esc(p.clock)}</span><div><div class="lv-ftext">${linkNames(p.text, p.who)}</div><div class="lv-cmp">${esc(p.call || "")}${p.why ? " · " + esc(p.why) : ""}</div></div><span class="lv-fe ${(p.team === mine) === (p.swing * (mine === 0 ? 1 : -1) > 0) ? "up" : "down"}">${sign(100 * Math.abs(p.swing) * ((mine === 0 ? 1 : -1) * Math.sign(p.swing)), 0)}%</span></li>`).join("");
     const balls = a.stars.map((s) => `<div class="lv-star ${s.side === mine ? "mine" : ""}">${playerLink(s.id, s.name)} <small>${esc(s.pos || "")} · ${esc(s.team)}</small><div class="sub">${esc(s.line)}</div></div>`).join("");
     const off = a.officials;
+    // What finishing the day skips (lane T5): the podium first, each with
+    // what happens instead and its cost; a row opens it.
+    const tonight = a.tonight && a.tonight.length ? `<div class="panel warm"><h2>Before the day ends <small>${a.tonight.length === 1 ? "it waits for you tonight, and finishing the day skips it" : "they wait for you tonight, and finishing the day skips them"}</small></h2>${needsHtml(a.tonight, 6)}</div>` : "";
     return `<div class="st-room lv-room"><i></i><i></i><i></i>${scoreboard(st)}</div>
       <div class="pad lv-pad">
         <div class="lv-final"><div><div class="st-label">Final · ${esc(st.date)}</div><div class="h1">${word}, ${v.score[mine]}-${v.score[1 - mine]}</div></div>
           <button class="st-btn primary" data-act="lv-finish">Finish the day and open the game page <kbd>↵</kbd></button></div>
         <div class="grid2"><div class="panel warm"><h2>The plays that decided it <small>by the swing in your win chance</small></h2><ul class="lv-feed">${kp}</ul></div>
           <div style="display:grid;gap:18px;align-content:start">
+            ${tonight}
             <div class="panel warm"><h2>Your calls and your staff's <small>this game</small></h2><div class="tbl"><table><thead><tr><th class="l">Called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr></thead><tbody>${row("You", a.calls.yours)}${row("Your staff", a.calls.staff)}</tbody></table></div>${a.calls.off_sheet ? `<div class="sub">${a.calls.off_sheet} of your calls ${a.calls.off_sheet === 1 ? "was" : "were"} off the week's sheet.</div>` : ""}</div>
             <div class="panel warm"><h2>Game balls</h2>${balls || '<div class="empty">Nobody stood out.</div>'}</div>
             ${a.hurt.length ? `<div class="panel warm"><h2>The trainers <small>scans tomorrow</small></h2>${a.hurt.map((x) => `<div class="lv-hurt">${esc(x)}</div>`).join("")}</div>` : ""}
@@ -804,9 +808,10 @@
       send({ kind: "call", custom: s, ...(p.view.down === 4 || p.staff_fourth ? { fourth: "go" } : {}) });
     },
     "lv-finish": async () => {
-      showBusy("The rest of the day plays…");
+      // It names what the rest of the day skips first, when anything is
+      // left tonight (the big-actions confirm, lane T5).
       try {
-        const r = await api("day");
+        const r = await api("finish_day", {}, { busy: "The rest of the day plays…" });
         S.status = r.status;
         hideBusy();
         LV.state = null;
