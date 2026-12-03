@@ -159,8 +159,8 @@ async function ppRules() {
   const r = await api("people_rules");
   if (r.none) return "";
   const levels = [[0, "Off"], [1, "Lenient"], [2, "Firm"], [3, "Strict"]];
-  const cards = r.kinds.map((k) => `<div class="pp-rule ${k.strict ? "on" : ""}"><div><b>${esc(k.name)}</b><p class="muted small">${esc(k.about)}</p></div><div class="seg">${levels.map(([v, t]) => `<button data-act="pprule" data-k="${k.key}" data-v="${v}" aria-pressed="${k.strict === v}">${t}</button>`).join("")}</div></div>`).join("");
-  const rit = r.ritualsOn ? `<section class="panel"><h2>Rookie rituals</h2><p class="muted small">Carrying pads, the haircut, the rookie dinner. Within limits keeps it a rite of passage; the veterans' call risks a bill or a story.</p><div class="seg">${[[0, "Banned"], [1, "Within limits"], [2, "The veterans' call"]].map(([v, t]) => `<button data-act="pprituals" data-v="${v}" aria-pressed="${r.rituals === v}">${t}</button>`).join("")}</div></section>` : "";
+  const cards = r.kinds.map((k) => `<div class="pp-rule ${k.strict ? "on" : ""}"><div><b>${esc(k.name)}</b><p class="muted small">${esc(k.about)}</p></div>${stSwitch(`aria-label="${esc(k.name)}"`, levels, k.strict, (v) => `data-act="pprule" data-k="${k.key}" data-v="${v}"`)}</div>`).join("");
+  const rit = r.ritualsOn ? `<section class="panel"><h2>Rookie rituals</h2><p class="muted small">Carrying pads, the haircut, the rookie dinner. Within limits keeps it a rite of passage; the veterans' call risks a bill or a story.</p>${stSwitch('aria-label="Rookie rituals"', [[0, "Banned"], [1, "Within limits"], [2, "The veterans' call"]], r.rituals, { act: "pprituals" })}</section>` : "";
   const council = r.council.length ? `<div class="items">${r.council.map((c) => `<div class="item"><span class="when">Council</span><span>${rich(c.link)} <a class="link small" data-act="ppcouncil" data-id="${c.id}" data-off="1">Remove</a></span></div>`).join("")}</div>` : '<div class="empty">No council. Name players from the Room tab or in a one-on-one; the council can decide cases you hand it.</div>';
   const out = r.out.length ? `<div class="items">${r.out.map((o) => `<div class="item"><span class="when">to ${esc(o.through)}</span><span>${rich(o.link)}: ${esc(o.why)}${o.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}</span></div>`).join("")}</div>` : '<div class="empty">Nobody is sitting.</div>';
   const rulings = r.rulings.length
@@ -236,7 +236,7 @@ async function ppLeague() {
 async function ppLog() {
   const k = keep("pplog", { topic: "" });
   const l = await api("people_log", { topic: k.topic });
-  const seg = `<div class="seg wrap"><button data-act="pplogtopic" data-v="" aria-pressed="${!k.topic}">Everything</button>${l.topics.map((t) => `<button data-act="pplogtopic" data-v="${esc(t)}" aria-pressed="${k.topic === t}">${esc(ppCap(t))}</button>`).join("")}</div>`;
+  const seg = stSwitch('aria-label="Topic"', [["", "Everything"], ...l.topics.map((t) => [t, esc(ppCap(t))])], k.topic || "", { act: "pplogtopic" });
   const rows = l.rows.length ? `<div class="items">${l.rows.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}${e.angle ? `<br><span class="muted small">${rich(e.angle)}</span>` : ""}${e.check ? `<br><span class="tag key">${esc(e.check)}</span>` : ""}</span></div>`).join("")}</div>` : '<div class="empty">Nothing yet.</div>';
   return `<section class="panel"><h2>Everything said <small>the people log</small></h2>${seg}${rows}</section>`;
 }
@@ -289,7 +289,7 @@ screens.people_scene = async (a) => {
       const code = talk && chosen.code >= 100 && chosen.code < 190 ? chosen.code - (chosen.code % 10) + PP_TONE_CODE[st.tone || chosen.tone] : chosen.code;
       let expect = null;
       if (talk && chosen.code !== 900) expect = await api("people_expect", { id: s.id, code }).catch(() => null);
-      const tones = talk && chosen.code >= 100 && chosen.code < 190 ? `<div class="pp-tones"><span class="st-label">Tone</span><div class="seg">${PP_TONES.map(([k, t]) => `<button data-act="pptone" data-id="${s.id}" data-v="${k}" aria-pressed="${(st.tone || chosen.tone) === k}">${t}</button>`).join("")}</div></div>` : "";
+      const tones = talk && chosen.code >= 100 && chosen.code < 190 ? `<div class="pp-tones"><span class="st-label">Tone</span>${stSwitch('class="block" aria-label="Tone"', PP_TONES, st.tone || chosen.tone, (v) => `data-act="pptone" data-id="${s.id}" data-v="${v}"`)}</div>` : "";
       const read = expect ? `<div class="pp-read"><div class="st-label">${rich(expect.who)} · ${esc(expect.sure)}</div><p>${esc(expect.what)}</p></div>` : chosen.hint ? `<div class="pp-read"><div class="st-label">What it tends to do</div><p>${esc(chosen.hint)}</p></div>` : "";
       confirm = `<div class="pp-confirm"><p class="pp-quote">${rich(chosen.label)}</p>${tones}${read}<div class="pp-acts"><button class="st-btn small primary" data-act="ppsay" data-id="${s.id}" data-code="${code}">${chosen.code === 900 ? "End it" : "Say it"}</button><button class="st-btn small glass" data-act="ppunpick" data-id="${s.id}">Something else</button></div></div>`;
     }
@@ -316,7 +316,7 @@ function ppSide(s, lead, pp, cast) {
     const t = keep("ppside", { t: "Now" });
     const list = ["Now", "File", "With you", "In his ear"];
     if (!list.includes(t.t)) t.t = "Now";
-    const tabsHtml = `<div class="seg pp-sidetabs">${list.map((x) => `<button data-act="ppsidetab" data-v="${x}" aria-pressed="${t.t === x}">${x}</button>`).join("")}</div>`;
+    const tabsHtml = stTabs('aria-label="About him"', list, t.t, { act: "ppsidetab" });
     let inner = "";
     if (t.t === "Now") {
       inner = `<p class="pp-mood">${ppMoodDot(pp.mood.value)} ${esc(pp.mood.words)}</p>${pp.staffSays ? `<p class="small"><span class="st-label">Your staff thinks</span><br>${esc(pp.staffSays)}</p>` : ""}${pp.reasons.length ? `<div class="items">${pp.reasons.slice(0, 6).map((r) => `<div class="item"><span class="when">${esc(r.date)}</span><span><span class="delta ${r.up ? "up" : "down"}">${r.up ? "▲" : "▼"}</span> ${esc(ppCap(r.why))}</span></div>`).join("")}</div>` : ""}${pp.out ? `<p class="small"><span class="tag due">Sitting</span> ${esc(pp.out)}</p>` : ""}${pp.life ? `<p class="small"><span class="st-label">At home</span><br>${esc(ppCap(pp.life))}</p>` : ""}`;
@@ -429,7 +429,7 @@ playerTab("People", {
     const cur = x.line === "keep him level" ? "level" : x.line === "push him" ? "push" : x.line === "tell me if he's slipping" ? "watch" : "";
     const mine = x.mine
       ? `<section class="panel"><h2>Talk to him <small>an hour · ${ppHours(x.hours)} left this week</small></h2><div class="pp-subjects">${x.subjects.map((s) => `<button class="st-btn small glass" data-act="pptalk" data-id="${p.id}" data-s="${s.key}">${esc(s.name)}</button>`).join("")}</div>
-        <div><div class="st-label">Your line to his position coach</div><div class="seg wrap">${lines.map(([v, t]) => `<button data-act="ppline" data-id="${p.id}" data-v="${v}" aria-pressed="${cur === v}">${esc(t)}</button>`).join("")}</div></div></section>`
+        <div><div class="st-label">Your line to his position coach</div>${stSwitch('aria-label="Your line to his position coach"', lines.map(([v, t]) => [v, esc(t)]), cur, (v) => `data-act="ppline" data-id="${p.id}" data-v="${v}"`)}</div></section>`
       : "";
     // His coaches (coach and player bonds): the stage in words, never a
     // number, and the moments that built it, newest first.

@@ -57,6 +57,7 @@ pub mod lane_race;
 pub mod lane_ratings;
 pub mod lane_schedule;
 pub mod lane_scouting;
+pub mod lane_signing;
 pub mod lane_squadboards;
 pub mod lane_stories;
 pub mod lane_storylines;
@@ -391,9 +392,11 @@ impl Game {
                 memory::hand_back();
                 Ok(views::stopped(w, from, &filed))
             }
-            "day" => {
-                // A whole day (the debug tools): the rest of today, then to
-                // your next stop.
+            "day" | "finish_day" => {
+                // A whole day: the rest of today, then to your next stop.
+                // `day` is the debug tools' and never asks; `finish_day` is
+                // the live game's "Finish the day", which names what the day
+                // skips first (`big::TIME_ASKS`, lane T5).
                 let w = self.wm()?;
                 let (from, filed) = (w.now(), views::desk_ids(w));
                 w.next_day();
@@ -509,6 +512,7 @@ impl Game {
                     lane_help::call,
                     lane_paths::call,
                     lane_film::call,
+                    lane_signing::call,
                     lane_handbook::call,
                     lane_groundzero::call,
                     lane_ground_people::call,
@@ -901,7 +905,9 @@ mod nav_table {
 /// host's: two rows, "Profile" over "Profile" on Your career. A page a host
 /// draws marks its own row with `pageTabs` (core.js) and the host lifts it
 /// into its bar as the second row. This reads every page a host draws and
-/// fails on a tab row its screen draws in place.
+/// fails on a tab row its screen draws in place. Every tab row is
+/// Showtime's `stTabs`, by itself or through core.js's `tabs` and `tabRow`
+/// (lane K2; `.github/scripts/tabs_switches.py` fails on one by hand).
 #[cfg(test)]
 mod one_tab_row {
     /// The keys of every page a host draws: each `hostTabs("key", [...])`
@@ -974,7 +980,7 @@ mod one_tab_row {
                 for body in bodies(&text, key) {
                     seen += 1;
                     let b = body.as_bytes();
-                    for needle in ["tabs(", "tabRow(", "role=\"tablist\"", "class=\"tabsline"] {
+                    for needle in ["tabs(", "tabRow(", "stTabs("] {
                         let mut from = 0;
                         while let Some(at) = body[from..].find(needle) {
                             let i = from + at;

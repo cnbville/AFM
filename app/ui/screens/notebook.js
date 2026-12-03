@@ -64,7 +64,7 @@ async function notebookToggle() {
       <div class="nb-compose-row">${stMenu('class="nb-cat" aria-label="Category of the new note"', [])}<span class="tspace"></span><span class="nb-key">⌘↵</span><button class="st-btn small primary" data-nb="add">Add note</button></div>
     </div>
     <div class="nb-find"><span class="sicon">${icon("search")}</span><input class="nb-q" placeholder="Search your notes" aria-label="Search your notes" autocomplete="off" spellcheck="false"></div>
-    <div class="nb-chips" role="tablist" aria-label="Categories"></div>
+    <div class="st-chips nb-chips" role="group" aria-label="Categories"></div>
     <div class="nb-catbar"></div>
     <div class="nb-list"></div>
     <div class="nb-foot"><a class="link" data-nb="old">Notes on players and letters ›</a></div>`;
@@ -102,11 +102,12 @@ function notebookDraw() {
   if (NOTEBOOK.cat && !b.categories.some((c) => c.name === NOTEBOOK.cat)) NOTEBOOK.cat = null;
   el.querySelector(".nb-count").textContent = notebookPlural(b.total, "note");
 
-  const chip = (cat, label, n) => `<button class="nb-chip" role="tab" data-nb="chip" data-cat="${esc(cat ?? "")}" data-all="${cat === null ? 1 : 0}" aria-selected="${NOTEBOOK.cat === cat}">${esc(label)}<small>${n}</small></button>`;
+  // Showtime's filter chips: the notes by category.
+  const chip = (cat, label, n) => `<button type="button" data-nb="chip" data-cat="${esc(cat ?? "")}" data-all="${cat === null ? 1 : 0}" aria-pressed="${NOTEBOOK.cat === cat}">${esc(label)} <small>${n}</small></button>`;
   el.querySelector(".nb-chips").innerHTML = chip(null, "All", b.total)
     + (b.general ? chip("", "General", b.general) : "")
     + b.categories.map((c) => chip(c.name, c.name, c.count)).join("")
-    + '<button class="nb-chip nb-plus" data-nb="newcat" title="New category" aria-label="New category">+</button>';
+    + '<button type="button" class="nb-plus" data-nb="newcat" title="New category" aria-label="New category">+</button>';
 
   const bar = el.querySelector(".nb-catbar");
   const named = NOTEBOOK.cat ? b.categories.find((c) => c.name === NOTEBOOK.cat) : null;

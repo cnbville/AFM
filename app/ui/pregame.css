@@ -72,10 +72,8 @@
 .pg-btn.p:hover { background: var(--pg-amber-hi); }
 .pg-btn.s { min-height: 34px; padding: 0 12px; font-size: 12.5px; }
 .pg-btn[disabled] { opacity: .45; cursor: default; pointer-events: none; }
-.pg-seg { display: inline-flex; border: 1px solid var(--pg-edge); border-radius: 8px; overflow: hidden; }
-.pg-seg button { font-size: 13px; font-weight: 600; color: var(--pg-fg2); background: transparent; border: 0; padding: 0 16px; min-height: 40px; cursor: pointer; }
-.pg-seg button.on { background: var(--pg-fg); color: var(--pg-ink); }
-.pg-seg button[disabled] { color: var(--pg-fg4); cursor: default; }
+/* Showtime's switches and on/off (stSwitch, stToggle) as they are: graphite
+   and hairlines are this look too. */
 
 /* The bottom bar: Back, what you picked, Next. */
 .pg-foot { display: flex; align-items: center; gap: 16px; padding: 14px 32px; border-top: 1px solid var(--pg-line); background: var(--pg-bar); flex-wrap: wrap; }
@@ -169,8 +167,7 @@
 /* Job (step 6): filters on the left, the table, the job's file. */
 .pg-jobs { display: flex; flex-wrap: wrap; gap: 16px; padding: 4px 32px 22px; align-items: flex-start; }
 .pg-filters { flex: 1 1 210px; max-width: 240px; }
-.pg-filters .pg-seg { display: grid; grid-template-columns: 0.8fr 1fr 1.3fr; margin: 8px; }
-.pg-filters .pg-seg button { padding: 0 2px; min-height: 36px; font-size: 12px; white-space: nowrap; }
+.pg-filters > .st-switch { width: auto; margin: 8px; }
 .pg-search { min-height: 36px; font-size: 13px; padding: 0 10px; margin: 0 8px 4px; width: calc(100% - 16px); }
 .pg-flt { display: grid; gap: 2px; padding: 4px 8px 8px; max-height: 52vh; overflow-y: auto; }
 .pg-flt h4 { margin: 10px 8px 4px; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--pg-fg3); }
@@ -190,7 +187,7 @@
 .pg-clean > div:first-child { flex: 1 1 auto; min-width: 0; }
 .pg-clean b { display: block; font-size: 13px; color: var(--pg-fg); }
 .pg-clean small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--pg-fg3); }
-.pg-clean .pg-seg { flex: none; }
+.pg-clean > .st-toggle { flex: none; }
 
 /* The opening screen: the stadium, the logo, the menu. */
 .pg-stage { position: fixed; inset: 0; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 64px 72px 44px; background: linear-gradient(90deg, #0b0d10 0%, rgba(11, 13, 16, .94) 26%, rgba(11, 13, 16, .55) 46%, rgba(11, 13, 16, 0) 66%), linear-gradient(0deg, rgba(11, 13, 16, .85) 0%, rgba(11, 13, 16, 0) 30%), url("art/stadium.jpg") 70% 50% / cover no-repeat, #0b0d10; }
@@ -259,10 +256,6 @@ body:has(.pg) .toasts { bottom: 96px; }
 .pg-mode:hover { border-color: var(--pg-edge); }
 .pg-mode.on { border-color: var(--pg-amber); box-shadow: inset 3px 0 0 var(--pg-amber); background: #1b1f25; }
 .pg-mode:focus-visible, .pg-role:focus-visible { outline: 2px solid var(--pg-amber); outline-offset: -2px; }
-.pg-filters .pg-seg.two { grid-template-columns: 1fr 1fr; }
-/* Four levels (the other leagues too): two rows of two. */
-.pg-filters .pg-seg.four { grid-template-columns: 1fr 1fr; }
-.pg-filters .pg-seg.four button:nth-child(-n + 2) { border-bottom: 1px solid var(--pg-edge); }
 .pg-roles { display: grid; gap: 4px; padding: 8px 10px 14px; }
 .pg-role { all: unset; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
 .pg-role b { font-weight: 600; color: #d5d9df; }
@@ -296,7 +289,6 @@ body:has(.pg) .toasts { bottom: 96px; }
   display: grid; grid-template-columns: minmax(300px, 330px) minmax(0, 1fr) minmax(300px, 340px); gap: 16px; padding: 4px 32px 20px; align-items: start; }
 :where(.pg-rd) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; }
 .pg-rd-top { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 12px; font-size: 12.5px; color: var(--rd-dim); }
-.pg-rd-top .pg-seg button { min-height: 34px; padding: 0 14px; }
 .pg-rd-panel { background: var(--rd-panel); border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); padding: 14px 16px; min-width: 0; }
 .pg-rd-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--pg-fg2); }
 .pg-rd-h.big { font-size: 17px; letter-spacing: -.01em; text-transform: none; color: var(--pg-fg); font-weight: 800; flex-wrap: wrap; }

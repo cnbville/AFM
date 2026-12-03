@@ -1145,7 +1145,7 @@ fn lane9(run: &mut Run, g: &mut Game, ids: &[u64]) {
         let _ = g.call("camp_close", &json!({}));
     }
     if h["signing_day"] == json!(true) {
-        run.call(g, "signing_room", json!({}));
+        run.call(g, "signing_board", json!({}));
     }
     if !h["combine"].is_null() {
         run.call(g, "combine_week", json!({}));

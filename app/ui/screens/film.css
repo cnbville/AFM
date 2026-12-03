@@ -36,9 +36,10 @@
 .fm-note { color: var(--sl-gold-label); font-size: 13px; margin: 0 0 12px; }
 .fm-big { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
 .fm-mt { margin-top: 6px; }
-.fm-seg { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.fm-seg.end { justify-content: flex-start; padding-top: 4px; border-top: 1px solid var(--hair); margin-top: 4px; padding-top: 10px; }
-.fm-seg st-menu { background: var(--raised); }
+/* A row of actions (the choices themselves are Showtime's switches). */
+.fm-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fm-acts.end { justify-content: flex-start; padding-top: 4px; border-top: 1px solid var(--hair); margin-top: 4px; padding-top: 10px; }
+.fm-acts st-menu { background: var(--raised); }
 .fm .st-btn.on { background: var(--sl-gold); color: #111; box-shadow: none; }
 .fm .st-btn small { opacity: .7; margin-left: 4px; font-weight: 500; }
 .fm-row { display: flex; flex-direction: column; gap: 6px; }

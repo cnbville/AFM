@@ -973,3 +973,31 @@ fn answer_words(w: &World, s: &scene::Scene, p: &scene::Pick) -> (String, String
         }
     }
 }
+
+// --- Time --------------------------------------------------------------------------------------
+
+/// "Finish the day" (lane T5 of the seed 402 sanity check): the rest of
+/// today plays without you, to tomorrow's first section, so it names what
+/// that skips first, each with what happens instead (the open-decisions
+/// list's `if_not`) and what it costs (`cost`): the postgame press
+/// conference, a meeting of tonight, a letter or a calendar call due
+/// today. When nothing lapses tonight it asks nothing and plays at once.
+pub fn finish_day(w: &World, _: &Value) -> Option<Said> {
+    let skips = afm_engine::world::decisions::tonight(w);
+    if skips.is_empty() {
+        return None;
+    }
+    let items: Vec<String> = skips.iter().map(|d| format!("{}: {}", d.what, d.if_not)).collect();
+    let cost: Vec<&str> = skips.iter().map(|d| d.cost.as_str()).filter(|c| !c.is_empty()).collect();
+    said(
+        "Finish the day?".into(),
+        format!(
+            "It skips {} tonight. {}",
+            if skips.len() == 1 { "one thing".to_string() } else { noun(skips.len(), "thing", "things") },
+            items.join(" ")
+        ),
+        cost.join(" "),
+        "What it skips can't be held later.",
+        "Finish the day",
+    )
+}

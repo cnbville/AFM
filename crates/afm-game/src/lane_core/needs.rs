@@ -41,7 +41,8 @@ fn by_text(w: &World, d: &Decision) -> (Option<String>, Option<String>) {
 }
 
 /// One decision as a row: what, its kind, by when, what happens if you
-/// don't, whether it holds Continue, and where it opens.
+/// don't and what that costs, whether it holds Continue, and where it
+/// opens.
 pub fn row(w: &World, d: &Decision) -> Value {
     let (by, at) = by_text(w, d);
     let mut v = json!({
@@ -52,6 +53,7 @@ pub fn row(w: &World, d: &Decision) -> Value {
         "at": at,
         "in": d.by.map(|b| w.today.days_to(w.local(b).date)),
         "if_not": d.if_not,
+        "cost": d.cost,
         "holds": d.holds,
         "costs": d.costs,
     });
@@ -75,7 +77,7 @@ pub fn pinned(w: &World) -> Vec<Value> {
         .filter(|d| d.holds || d.by.is_some() || matches!(d.source, Source::Posted(..)))
         .map(|d| {
             let mut v = row(w, d);
-            v["rule"] = json!(d.if_not);
+            v["rule"] = json!(if d.cost.is_empty() { d.if_not.clone() } else { format!("{} {}", d.if_not, d.cost) });
             v["date"] = json!(views::date_text(d.since));
             v
         })

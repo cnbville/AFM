@@ -42,7 +42,6 @@
 /* A toolbar's text box, as tall as the menus beside it (st-menu, showtime.css). */
 .ssel { box-sizing: border-box; height: 32px; border: 1px solid var(--warm-hair); background: var(--fill-1); color: var(--fg); border-radius: 10px; padding: 0 10px; font: inherit; font-size: 12.5px; max-width: 260px; }
 .tbar st-menu { max-width: 260px; }
-.seg.wrap { flex-wrap: wrap; }
 .tag { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--fg2); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); white-space: nowrap; }
 .tag.due { color: #fff; background: color-mix(in oklab, var(--live) 70%, transparent); box-shadow: none; }
 .tag.soft { color: var(--fg3); background: transparent; }
@@ -435,7 +434,7 @@ html.reading .frame { filter: blur(10px) saturate(.8); transform: scale(.985); t
 .hol-copy .st-bar { width: 260px; height: 4px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.25); justify-self: center; }
 .hol-copy .st-bar i { display: block; height: 100%; width: 30%; background: #fff; animation: st-scan 1.2s ease-in-out infinite alternate; }
 @keyframes hol-pulse { to { transform: scale(1.08); } }
-.hseg { margin-top: 8px; }
+.hol-span { margin-top: 8px; }
 
 /* ---------- Home (9a-9e) ---------- */
 .hcar { position: relative; }
@@ -509,7 +508,7 @@ html.reading .frame { filter: blur(10px) saturate(.8); transform: scale(.985); t
 .phero .copy { padding-left: 0; }
 /* His tabs (sanity check N2): the groups, then the open group's own tabs. */
 .ptabs { display: grid; gap: 12px; justify-items: start; }
-.ptabs > .tabsline { justify-self: stretch; }
+.ptabs > .st-tabs { justify-self: stretch; }
 .pjoin { font-size: 13.5px; color: rgba(255,255,255,.72); }
 .pjoin b { color: #fff; font-weight: 600; }
 .pjoin .pj-why, .pjoin .pj-can { color: rgba(255,255,255,.55); }
@@ -633,7 +632,7 @@ html.reading .frame { filter: blur(10px) saturate(.8); transform: scale(.985); t
 .setrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--hair); }
 .setrow b { display: block; font-size: 13.5px; }
 .setrow small { color: var(--fg3); font-size: 12px; }
-.setrow > .seg { flex-shrink: 0; }
+.setrow > .st-switch, .setrow > .st-toggle { flex-shrink: 0; }
 .setrow input[type="range"] { width: 200px; accent-color: var(--accent); }
 /* Sandbox mode (Settings, a test switch) */
 .panel.sandbox.on { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gold) 45%, transparent); }
