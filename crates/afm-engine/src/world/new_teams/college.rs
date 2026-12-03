@@ -255,6 +255,7 @@ pub(crate) fn tryouts(w: &mut World) {
 
 fn sign(w: &mut World, i: usize, p: usize, date: crate::calendar::Date, walk_on: bool) {
     let name = w.programs[p].real_name.clone();
+    w.kept.note_day(date, i);
     let x = &mut w.people[i];
     x.cal.signed = Some(crate::world::Signed {
         program: p,

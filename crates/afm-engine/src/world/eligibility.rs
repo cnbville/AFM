@@ -296,6 +296,7 @@ pub(crate) fn summer_roads(w: &mut super::World) {
         let age = p.row_age();
         match a.program.map(|c| c as usize).filter(|&c| w.programs[c].plays(year)) {
             Some(c) => {
+                w.kept.note_day(today, i);
                 p.cal.signed = Some(super::Signed {
                     program: c,
                     walk_on: p.walk_on,

@@ -909,6 +909,9 @@ pub(crate) fn project_notes(w: &mut World, news: Vec<(u32, crate::progression::N
 }
 
 pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
+    // Each college player gets this season's row in `college_staff` below:
+    // the kept lists of rows start again (`kept`).
+    w.kept_rows_stale();
     super::coach::set_freedom_norms(w);
     let year = w.year as u64;
     let n = w.people.len();

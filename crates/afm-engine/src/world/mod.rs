@@ -50,6 +50,7 @@ pub mod high_school;
 pub mod hs_playoffs;
 pub mod hs_year;
 pub mod hunt;
+pub mod kept;
 pub mod legacy;
 pub mod live_seat;
 pub mod looks;
@@ -1232,6 +1233,10 @@ pub struct World {
     /// donors, circles, pledges and estates (`capital`).
     #[serde(default)]
     pub capital: capital::Capital,
+    /// Short lists beside the people list (speed lane SP3, `kept`): never
+    /// saved, built on first read.
+    #[serde(skip)]
+    pub kept: kept::Kept,
 }
 
 /// What the dated systems did in one football year, for trials.
@@ -1834,6 +1839,7 @@ impl World {
             results: crate::results::Book::default(),
             ground: Default::default(),
             capital: Default::default(),
+            kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).
         capital::rooms::after_load(&mut w);
@@ -2372,6 +2378,8 @@ impl World {
         marks::keep_names(self, &map);
         let mut stays = map.iter();
         self.people.retain(|_| stays.next().is_some_and(|m| m.is_some()));
+        // The short lists hold places in the people list (speed lane SP3).
+        self.kept_reset();
         // Hand back the room of everyone who left, keeping a third more for
         // next year's class and the year's pros, so the list never doubles
         // (section 8, memory: it held room for 2.0 million people).

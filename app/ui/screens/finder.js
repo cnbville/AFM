@@ -43,7 +43,7 @@ screens.fo_finder = async (a = {}) => {
   // He's gone: the shop's record and draft night stay, the rest needs a player of yours.
   if (x.player.mine === false && !["offers", "closing", "talks", "draft"].includes(st.tab)) st.tab = "closing";
   const tabs = [["shop", "Shop him"], ["offers", "Offers", shop ? shop.count.offers : 0], ["talks", "Talks"], ["closing", "Closing"], ["draft", "Draft night"], ["move", "Move a contract"]];
-  const tabline = `<div class="tabsline" role="tablist">${tabs.map(([k, t, n]) => `<button data-act="tf" data-tf="tab" data-t="${k}" aria-selected="${k === st.tab}">${t}${n ? `<small>${n}</small>` : ""}</button>`).join("")}</div>`;
+  const tabline = stTabs("", tabs.map(([k, t, n]) => [k, t, { badge: n || null }]), st.tab, (k) => `data-act="tf" data-tf="tab" data-t="${k}"`);
   const p = x.player;
   const status = p.mine === false ? `<span class="gold">Traded to the ${esc(p.gone_to || "")}</span>` : p.wants_out ? '<span class="gold">Trade request</span>' : p.leverage.length ? `<span class="gold">${esc(p.leverage[0])}</span>` : "Under contract";
   const strip = `<div class="p3-strip"><div>${mark(p.team || x.team, 40)}<b class="nm">${playerLink(p.id, p.name)}</b><span class="sub"><span>${esc(p.pos)} · ${p.age}</span>${range(p.ovr, null, { p: p.id, k: "ovr" })}</span></div>
@@ -82,8 +82,8 @@ function tfShop(x, st) {
       <td>${r.fits ? "Yes" : '<span class="p3-tag gold">No room</span>'}</td>
       <td style="min-width:240px">${band}<b>${r.pass === "Won't buy" ? "Won't buy" : `${r.low} to ${r.high} pts`}</b>${pass}</td></tr>`;
   }).join("");
-  const askSeg = [["best", "Best offers"], ["second", "A second"], ["first", "A first"], ["starter", "A starter back and a pick"]].map(([k, t]) => `<button data-act="tf" data-tf="ask" data-v="${k}" aria-pressed="${st.ask === k}">${t}</button>`).join("");
-  const pdSeg = x.paydowns.map((d) => `<button data-act="tf" data-tf="paydown" data-v="${d.share}" aria-pressed="${Math.abs(st.paydown - d.share) < 0.01}">${d.share === 0 ? "No" : d.share === 0.25 ? "A quarter" : "Half"}${d.share ? ` <small>${foM(d.amount)}</small>` : ""}</button>`).join("");
+  const askSeg = stSwitch('aria-label="Your asking price"', [["best", "Best offers"], ["second", "A second"], ["first", "A first"], ["starter", "A starter back and a pick"]], st.ask, (k) => `data-act="tf" data-tf="ask" data-v="${k}"`);
+  const pdSeg = stSwitch('aria-label="Pay part of his salary down"', x.paydowns.map((d) => [d.share, d.share === 0 ? "No" : d.share === 0.25 ? "A quarter" : "Half", { badge: d.share ? foM(d.amount) : null }]), (v) => Math.abs(st.paydown - v) < 0.01, (v) => `data-act="tf" data-tf="paydown" data-v="${v}"`);
   const reach = st.open ? reads.length : st.clubs.length;
   const lev = x.player.leverage;
   const levNote = lev.length ? `<div class="p3-note"><b>Clubs know your hand.</b> ${esc(lev.join(". "))}. Every GM has read it: expect offers below his worth to you.</div>` : "";
@@ -94,9 +94,9 @@ function tfShop(x, st) {
             <div class="p3-opt ${st.open ? "" : "on"}" data-act="tf" data-tf="mode" data-v="0" style="cursor:pointer"><span class="p3-rad"></span><div><b>Quietly</b><span class="t2">Only the clubs you tick hear from you. Each call can still leak to the press.</span></div></div>
             <div class="p3-opt ${st.open ? "on" : ""}" data-act="tf" data-tf="mode" data-v="1" style="cursor:pointer"><span class="p3-rad"></span><div><b>Openly</b><span class="t2">The whole league hears. More clubs bid and each keeps less for himself, the media runs it, and he hears it too: it hurts him more.</span></div></div>
           </div>
-          <div class="p3-field"><span class="lb">Your asking price</span><div class="seg">${askSeg}</div>
+          <div class="p3-field"><span class="lb">Your asking price</span>${askSeg}
             <span class="t3">A club whose own price is far below it won't call back. The gold tick in the market below is your ask${x.ask_points ? ` (${x.ask_points} pts)` : ""}.</span></div>
-          <div class="p3-field"><span class="lb">Pay part of his salary down</span><div class="seg">${pdSeg}</div>
+          <div class="p3-field"><span class="lb">Pay part of his salary down</span>${pdSeg}
             <span class="t3">His salary becomes a signing bonus before the trade, so he fits a buyer's cap. The bonus stays on your cap as dead money.</span></div>
           <div class="p3-tog" data-act="tf" data-tf="agent" style="cursor:pointer"><span class="sw" style="${st.agent ? "" : "background:var(--fill-2)"}"></span><div><b>Buyers may talk to his agent about a new deal</b><span class="t3">An offer can then hang on an extension: no deal, no trade.</span></div></div>
         </div></div>
