@@ -24,6 +24,16 @@ pub struct Choice {
     pub public: bool,
     /// What your staff expects it to do: (tag, tone 0 good, 1 plain, 2 bad).
     pub chips: Vec<(String, u8)>,
+    /// The man it sits you down with, when the move is a talk with him (J9).
+    pub talk: Option<String>,
+}
+
+/// What a move came to: the lines, and the talk it opened (a scene) when it
+/// was a word with a person.
+#[derive(Clone, Debug, Default)]
+pub struct Chosen {
+    pub said: Vec<String>,
+    pub scene: Option<u32>,
 }
 
 /// What you can do about a story you are in, public and private.
@@ -37,6 +47,7 @@ pub fn choices(w: &mut World, id: u32) -> Vec<Choice> {
         .map(|o| Choice {
             code: o.mv.code(),
             chips: moves::chips(w, &s, o.mv),
+            talk: if o.mv == moves::Move::Private { super::private::across(w, &s, &o.label) } else { None },
             label: o.label,
             name: o.mv.name(),
             tone: o.mv.tone(),
@@ -48,6 +59,12 @@ pub fn choices(w: &mut World, id: u32) -> Vec<Choice> {
 
 /// Makes a move from the story's page; returns what came of it.
 pub fn choose(w: &mut World, id: u32, code: u32) -> Result<Vec<String>, String> {
+    choose_talk(w, id, code).map(|c| c.said)
+}
+
+/// `choose`, and the talk it opened: a private word with one person is a
+/// meeting with him (sanity check J9), told to the story when it ends.
+pub fn choose_talk(w: &mut World, id: u32, code: u32) -> Result<Chosen, String> {
     let Some(s) = w.storylines.get(id).cloned() else { return Err("No such story.".into()) };
     if s.you.is_none() {
         return Err("You aren't in that story.".into());
@@ -56,11 +73,20 @@ pub fn choose(w: &mut World, id: u32, code: u32) -> Result<Vec<String>, String> 
         return Err("That story is over.".into());
     }
     let opt = moves::menu(w, &s, false).into_iter().find(|o| o.mv.code() == code).ok_or("That isn't on the table.")?;
+    if opt.mv == moves::Move::Private
+        && let Some(whom) = super::private::with(w, &s, &opt.label)
+    {
+        let scene = super::private::start(w, id, opt.mv, &opt.label, whom, None)?;
+        return Ok(Chosen {
+            said: vec!["The talk is open: you hold it yourself, and the story hears how it went.".into()],
+            scene: Some(scene),
+        });
+    }
     let out = moves::make_told(w, id, opt.mv, &opt.label);
     if out.is_empty() {
         return Err("Nothing came of it: that story is over.".into());
     }
-    Ok(out)
+    Ok(Chosen { said: out, scene: None })
 }
 
 /// Follows a story (its beats reach your inbox until it ends) or stops.
