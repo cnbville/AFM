@@ -1445,6 +1445,19 @@ pub(crate) fn my_slot_test(w: &World) -> impl Fn(&afm_engine::calendar::Event) -
     move |e| e.kind == afm_engine::calendar::Kind::Slot && (e.level == CalLevel::HighSchool || yours(e))
 }
 
+/// The wanted ids that are in a list kept in id order, each found by binary
+/// search (Home built two linkers and each walked all 1.17 million people).
+/// `w.people` grows in id order and its yearly compaction keeps that order
+/// (`folk::person`'s note); an id no longer in it is simply not found, the
+/// same as the full walk it replaces.
+fn found_by_id<T>(
+    list: &[T],
+    id_of: impl Fn(&T) -> u32,
+    want: &std::collections::HashSet<u32>,
+) -> std::collections::HashSet<u32> {
+    want.iter().copied().filter(|&id| list.binary_search_by_key(&id, &id_of).is_ok()).collect()
+}
+
 /// Turns the linked names of lines into the screens' parts (L2): plain text
 /// `{t}`, or a link `{t, go, kind?, id?, index?}` that `app.js` opens. A
 /// person is linked while he is in the world; a game opens its game page
@@ -1461,11 +1474,7 @@ impl Linker {
                 _ => None,
             })
             .collect();
-        let people = if want.is_empty() {
-            Default::default()
-        } else {
-            w.people.iter().map(|p| p.player.id).filter(|id| want.contains(id)).collect()
-        };
+        let people = if want.is_empty() { Default::default() } else { found_by_id(&w.people, |p| p.player.id, &want) };
         Linker { people }
     }
 
@@ -3580,6 +3589,27 @@ fn pitch_json(w: &World, k: usize) -> Value {
         .find(|x| x.id == p.player.id)
         .map(|x| json!({ "date": date_text(x.date), "moved": x.moved, "done": x.done }));
     json!({ "can": can, "on": on })
+}
+
+#[cfg(test)]
+mod found_tests {
+    use super::found_by_id;
+    use std::collections::HashSet;
+
+    /// The binary search finds the same ids the old walk over the whole
+    /// list did: present ones, and not the gaps, the ends or the missing.
+    #[test]
+    fn found_by_id_matches_the_full_walk() {
+        // Ids in order with gaps, as the list is after a compaction.
+        let list: Vec<u32> = (0..2_000u32).filter(|i| i % 7 != 3 && *i != 1_999).collect();
+        let want: HashSet<u32> =
+            [0, 1, 3, 10, 700, 1_000, 1_996, 1_997, 1_999, 2_000, 5_000, u32::MAX].into_iter().collect();
+        let old: HashSet<u32> = list.iter().copied().filter(|id| want.contains(id)).collect();
+        assert_eq!(found_by_id(&list, |&x| x, &want), old);
+        assert!(!old.contains(&3) && !old.contains(&1_999) && old.contains(&1_997));
+        assert!(found_by_id(&list, |&x| x, &HashSet::new()).is_empty());
+        assert!(found_by_id::<u32>(&[], |&x| x, &want).is_empty());
+    }
 }
 
 #[cfg(test)]

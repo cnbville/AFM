@@ -4,8 +4,9 @@
 # Keys, most specific first:
 #   sl.<kind>.<beat>.<extra>, sl.<family>.<beat>.<extra>, sl.any.<beat>.<extra>,
 #   sl.<kind>.<beat>, sl.<family>.<beat>, sl.any.<beat>
-#   endings: sl.<kind>.end.<ending>, sl.<kind>.end, sl.<family>.end, sl.any.end
-#   legacy and chapters: sl.<kind>.legacy.<ending>, sl.<kind>.legacy, sl.<family>.legacy
+#   endings: sl.<kind>.end.<ending>, sl.any.end.<ending>, sl.<kind>.end, sl.<family>.end, sl.any.end
+#   legacy and chapters: sl.<kind>.legacy.<ending>, sl.any.legacy.<ending>, sl.<kind>.legacy,
+#                        sl.<family>.legacy
 #                        sl.<kind>.chapter.<ending>, sl.<kind>.chapter, sl.<family>.chapter
 # Beats: spark (.post .parent .rival), report, leak, column, radio, fans (.for .against),
 #   jab, post (.paper before 2008), quote (.boss .ask .spin .spin_straight), peak,
@@ -110,6 +111,11 @@ Nobody brought it up this week, and that is usually how these end.
 [sl.any.end]
 It has its answer now.
 And that was that. The question that hung over {team} has been answered.
+[sl.any.end.left]
+{lead} is gone from {team}, and the question went with {him}.
+{lead} has left {team}. Whatever was going to happen there won't now.
+[sl.any.legacy.left]
+Remembered as the year {lead_last} left {team}.
 [sl.any.callback.memento]
 A framed front page from the week it broke, signed by the people in it.
 The newspaper from that week, kept in a drawer and then in a frame.

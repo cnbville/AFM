@@ -1,7 +1,7 @@
 //! Handing freed memory back to the system (final build lane 1, memory).
 //! A season frees what its days built (game rosters, the year's lists),
 //! and the system allocator keeps those pages for itself unless it's asked
-//! to let them go. Asking after a load and after each Continue keeps the
+//! to let them go. Asking after a load, each Continue, a holiday week and a save keeps the
 //! game's resident memory near what it really holds (about 0.2 GB less in
 //! season on the 30-year world). It changes no result.
 

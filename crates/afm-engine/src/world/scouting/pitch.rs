@@ -229,11 +229,15 @@ fn caught(w: &mut World, h: usize, k: usize, d: Date) {
         r.wins = 0;
     }
     if let Some(i) = super::place(w, x.id) {
-        w.folk.out.push((
+        // Ineligible at your school: his time there ending ends it
+        // (sanity check J4).
+        crate::world::folk::rules::sit(
+            w,
             x.id,
             Date::ymd(w.dates.season + 1, 1, 15),
             "ruled ineligible: recruited to his school".into(),
-        ));
+            Some(crate::world::folk::Team::High(h)),
+        );
         let age = w.people[i].player.age;
         w.people[i].note(format!("At {age} the state association ruled he had been recruited to {school}."));
     }

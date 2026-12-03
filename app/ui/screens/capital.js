@@ -16,4 +16,3 @@ function capPips(level, target) {
 }
 
 const capCap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-const capDate = (iso, opt) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", opt) : "");

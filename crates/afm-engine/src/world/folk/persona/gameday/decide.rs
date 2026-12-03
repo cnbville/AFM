@@ -61,6 +61,6 @@ fn suspend(w: &mut World, id: u32) -> Vec<String> {
     if rules::sitting(w, id, until) {
         return vec![format!("{name} already sits your next game.")];
     }
-    w.folk.out.push((id, until, "suspended for a game by you".into()));
+    rules::sit(w, id, until, "suspended for a game by you".into(), Some(team));
     vec![format!("{name} sits your next game.")]
 }

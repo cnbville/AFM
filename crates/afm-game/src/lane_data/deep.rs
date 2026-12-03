@@ -566,7 +566,7 @@ fn games(w: &World, tier: Tier, year: i32, s: &players::Season, group: usize) ->
             "T"
         };
         rows.push(json!({
-            "date": g.date().to_string(),
+            "date": crate::views::date_text(g.date()),
             "at": at,
             "opp": super::team_json(w, tier, opp),
             "result": format!("{res} {us}-{them}"),

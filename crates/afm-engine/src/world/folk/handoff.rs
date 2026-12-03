@@ -979,6 +979,9 @@ fn one_line(w: &World, s: &Scene) -> (Tone, String) {
 /// before the day it comes back (`scene::day`), a call that waits a week
 /// lapses.
 pub fn holiday(w: &World, until: Date) -> HolidayPreview {
+    // Each meeting's line reads his money: one walk for the NIL medians
+    // for the whole preview, not one a meeting (SP7).
+    let _kept = crate::world::NilKept::new(w);
     let mut rows: Vec<HolidayRow> = w
         .folk
         .scenes

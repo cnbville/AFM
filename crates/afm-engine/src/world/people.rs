@@ -1746,6 +1746,9 @@ pub(crate) fn pro_rulings_day(w: &mut World, d: Date) {
 pub(crate) fn pro_trouble_week(w: &mut World, d: Date) {
     use rayon::prelude::*;
     let in_season = d > w.dates.nfl_kickoff && d <= w.dates.super_bowl;
+    // A club's own games count down with the rest, served first, so a
+    // release takes off only what is left of them (sanity check J4).
+    let serving = super::folk::leaving::serving(w, in_season);
     // Each person's own counters: any order gives the same world.
     w.people.par_iter_mut().with_min_len(4096).for_each(|p| {
         if let Some(c) = p.pro.as_mut() {
@@ -1757,6 +1760,7 @@ pub(crate) fn pro_trouble_week(w: &mut World, d: Date) {
             }
         }
     });
+    super::folk::leaving::served(w, &serving);
 }
 
 /// The league rules on a case (topic 7): games without pay, the year's

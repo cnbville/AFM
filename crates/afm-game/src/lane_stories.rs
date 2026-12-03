@@ -325,6 +325,8 @@ fn story(w: &World) -> Value {
         .map(|(e, t)| {
             json!({
                 "date": date_text(e.date),
+                // The day under its year's heading ("Sat 5 Sep").
+                "day": afm_engine::calendar::day_text(e.date),
                 "iso": e.date.0,
                 "year": e.date.year(),
                 "kind": entry_kind(e.kind),

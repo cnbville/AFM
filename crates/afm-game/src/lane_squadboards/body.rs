@@ -466,7 +466,7 @@ fn projections(
                 .iter()
                 .map(|&(d, wt)| {
                     let (y, m, dd) = d.parts();
-                    json!({ "label": views::date_text(d), "sort": y as f64 + (m as f64 - 1.0 + dd as f64 / 31.0) / 12.0, "wt": wt.round() })
+                    json!({ "label": views::date_text(d), "tick": afm_engine::calendar::month_text(d), "sort": y as f64 + (m as f64 - 1.0 + dd as f64 / 31.0) / 12.0, "wt": wt.round() })
                 })
                 .collect();
             let dots: Vec<Value> = pool
@@ -815,7 +815,7 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
         } else {
             "The previous staff's testing day"
         };
-        weights.push(json!({ "label": views::date_text(*date), "sort": y as f64 + (m as f64 - 1.0 + dd as f64 / 31.0) / 12.0, "wt": r.weight, "source": source }));
+        weights.push(json!({ "label": views::date_text(*date), "tick": afm_engine::calendar::month_text(*date), "sort": y as f64 + (m as f64 - 1.0 + dd as f64 / 31.0) / 12.0, "wt": r.weight, "source": source }));
     }
     let history: Vec<Value> = tested
         .iter()
