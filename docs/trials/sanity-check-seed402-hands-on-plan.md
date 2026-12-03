@@ -67,6 +67,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** One function, called on every exit (a transfer lands, a dismissal, a cut, graduation, the draft, retirement), for every program. It closes what is keyed to him there: promises, discipline in force, open stories (a closing beat), meetings that wait on him, hand-offs, plan settings that keep a promise. The lane first lists every store keyed by a player and says for each: closes, moves with him, or stays as history. A man in the portal has not left: his rows are marked, and they close when he lands. A save from before the change cleans up on load.
 - **Also touches** (the bug process's list): people, promises, team rules, stories, the needs list, the depth chart, practice plans, NIL, saves.
 - **Proof.** A test: a suspended man with a promise and a story lands elsewhere; no open promise, no suspension row, the story closed with a beat, nothing about him on the needs list. The same test for an AI program.
+- **Built** 2026-12-02 (`world/folk/leaving.rs`, `tests/leaver.rs`; the store list and how it works in `docs/reference/how-it-works/people.md`, "A leaver's file closes"). Pick 6 built as proposed: a man in the portal is still yours until he lands.
 
 ### J5. Where a promise stands
 

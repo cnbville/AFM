@@ -560,6 +560,15 @@ pub fn check_promises(w: &mut World, d: Date) {
                 if kept(w, &p) { super::promise::Verdict::Kept } else { super::promise::Verdict::Broken(1.0) }
             })
         };
+        land(w, k, verdict, d);
+    }
+}
+
+/// A promise's verdict paid out, on its day (`check_promises`) or the day
+/// he left your team (`he_left`).
+fn land(w: &mut World, k: usize, verdict: super::promise::Verdict, d: Date) {
+    let p = w.folk.promises[k].clone();
+    {
         let public = if p.public { 2.0 } else { 1.0 };
         let (kept, scale, text) = match verdict {
             super::promise::Verdict::Kept => (true, 1.0, "You kept"),
@@ -579,14 +588,14 @@ pub fn check_promises(w: &mut World, d: Date) {
                         date_text(p.made)
                     );
                     super::note(w, "talk", "Your promises".into(), text, None);
-                    continue;
+                    return;
                 }
                 (false, super::promise::broken_scale(p.belief, holds), "He holds you to")
             }
             super::promise::Verdict::Lapsed => {
                 w.folk.promises[k].kept = Some(true);
                 w.folk.promises[k].released = true;
-                continue;
+                return;
             }
         };
         w.folk.promises[k].kept = Some(kept);
@@ -613,6 +622,49 @@ pub fn check_promises(w: &mut World, d: Date) {
         }
         super::note(w, "talk", "Your promises".into(), text.clone(), None);
         super::post_mine(w, d, Loudness::Small, false, "people: promise", &text);
+    }
+}
+
+/// He left your team (sanity check J4, `leaving::close`): each open
+/// promise to him made there closes today instead of on its day. A promise
+/// of his place (`of_his_place`) lapses quietly when he left on his own,
+/// and is broken in full when your team let him go (cut, traded or
+/// dismissed: the promises design, section 2) while he plays on, as its day
+/// would have judged it; one whose condition was his conduct releases you
+/// when you dismissed him. A pro club's own call is the mark `let_go` left
+/// (code oddity 29: a man released for his conduct left on his own terms).
+/// Your word that you'd stay closes quietly with him gone. A draft promise
+/// waits for the draft (`DraftCall`).
+pub(crate) fn he_left(w: &mut World, id: u32, team: Team, exit: super::leaving::Exit) {
+    let today = w.today;
+    let seat = Team::seat(w);
+    let Some(i) = super::person(w, id) else { return };
+    let playing = w.people[i].stage != Stage::Done;
+    for k in 0..w.folk.promises.len() {
+        let p = &w.folk.promises[k];
+        if p.kept.is_some() || !matches!(p.to, PromiseTo::Player(x) if x == id) || p.team.or(seat) != Some(team) {
+            continue;
+        }
+        if p.kind == PromiseKind::Stay {
+            close_quietly(&mut w.folk.promises[k], today, false);
+            continue;
+        }
+        if of_his_place(p).is_none() {
+            continue;
+        }
+        let sent = match team {
+            Team::Nfl(_) | Team::Other(_) => p.sent,
+            Team::College(_) | Team::High(_) => exit.sent() || p.sent,
+        };
+        if sent && playing {
+            let conduct = exit == super::leaving::Exit::Dismissed && p.terms.cond == super::promise::Cond::Conduct;
+            w.folk.promises[k].due = today;
+            let verdict =
+                if conduct { super::promise::Verdict::Released(0.0) } else { super::promise::Verdict::Broken(1.0) };
+            land(w, k, verdict, today);
+        } else {
+            close_quietly(&mut w.folk.promises[k], today, false);
+        }
     }
 }
 
@@ -789,7 +841,9 @@ pub(crate) fn kept(w: &World, p: &Promise) -> bool {
 }
 
 /// A promise to a player of his place on your team: the kinds that end
-/// with his time there.
+/// with his time there. A contract talk and the help you'd sign him are
+/// his club's too (sanity check J4: before, a man who signed elsewhere
+/// read as a contract talk kept).
 fn of_his_place(p: &Promise) -> Option<u32> {
     match (p.to, p.kind) {
         (
@@ -803,7 +857,9 @@ fn of_his_place(p: &Promise) -> Option<u32> {
             | PromiseKind::Position(_)
             | PromiseKind::Usage
             | PromiseKind::Captain
-            | PromiseKind::Work(_),
+            | PromiseKind::Work(_)
+            | PromiseKind::Contract
+            | PromiseKind::Help(_),
         ) => Some(id),
         _ => None,
     }
