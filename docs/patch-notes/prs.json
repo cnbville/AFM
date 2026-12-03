@@ -4258,6 +4258,19 @@
   "title": "Sanity check, seed 402: the big stretches played by hand (part 2)",
   "tldr": ""
  },
+ "745": {
+  "auto": false,
+  "bullets": [
+   "Trends and the coaches' rankings read only the level you are looking at.",
+   "Looking up players on the recruiting, portal and NIL desks no longer reads through the whole world.",
+   "On a Mac short of memory, these pages no longer push the rest of the game out to disk."
+  ],
+  "h": "8c112ba03594",
+  "look": "Data, Trends and Coaches, at college and NFL.",
+  "players": true,
+  "title": "Lean screens: Trends and Coaches stop reading every person (speed lane SP4)",
+  "tldr": "The Data section's Trends and Coaches pages open faster and use far less memory, and the recruiting and NIL desks find players quicker."
+ },
  "746": {
   "auto": false,
   "bullets": [],
@@ -4443,6 +4456,21 @@
   "title": "GAPS: what the portal tape (sanity check J11) leaves",
   "tldr": ""
  },
+ "763": {
+  "auto": false,
+  "bullets": [
+   "Your boss's goals, your class goals, your ambitions, your five chases, and your family's and the fans' hopes sit on one board, each with a light, where it stands, when it's judged and a link to act on it.",
+   "Home shows only what's off course, at risk or still to be set, with the next verdict.",
+   "Each screen where you act on a goal shows that goal on top.",
+   "\"Go to a bowl\" now means a bowl, \"beat the rival\" means this season's game, and \"fill the stadium\" reads your home crowds.",
+   "A review you skip is still judged, and the NFL review judges the season you just played."
+  ],
+  "h": "0ffee9450275",
+  "look": "Your legacy, Home, the Recruiting board.",
+  "players": true,
+  "title": "One scoreboard for the job (hands-on lane J14)",
+  "tldr": "Your legacy now opens on one scoreboard of everything you're judged by, and each light is the verdict your boss will give on the day he judges it."
+ },
  "764": {
   "auto": true,
   "bullets": [
@@ -4494,5 +4522,154 @@
   "players": true,
   "title": "World step: table fits its box, plain world names, Recommended first (sanity check H1)",
   "tldr": "Choosing a world is easier: the list now fits the window, every world has a plain name, and the best one to start with is marked Recommended."
+ },
+ "768": {
+  "auto": false,
+  "bullets": [
+   "An empty list shows a short bold line for what is missing and a quieter line for when it fills.",
+   "Some now carry a button to the place that fills them, such as the player finder, your board or the schedule.",
+   "Cleared quick filters now offer a \"Clear the quick filter\" button."
+  ],
+  "h": "5946311f59e6",
+  "look": "Home with no players on your list yet, and an inbox with no mail.",
+  "players": true,
+  "title": "One empty-state part: every empty place is Showtime's stEmpty (sanity check K4)",
+  "tldr": "Every empty list and panel now looks and reads the same, and many say what comes next and take you to the place that fills them."
+ },
+ "769": {
+  "auto": false,
+  "bullets": [
+   "Next for you sits beside Continue (Shift+Space). It stops for your games, meetings and calls at their hour, new decisions and the ones coming due, answers you were waiting for, and the draft.",
+   "Its card says what stopped it and how many quiet stops it played through.",
+   "A stop with nothing for you says so, and names the next thing that is yours and when.",
+   "Continue still stops at every part of the day, as before.",
+   "Handing all waiting meetings to your staff from the game day screen now plays on as it should."
+  ],
+  "h": "7190e0e158f1",
+  "look": "press Next for you on a quiet morning and see where it stops.",
+  "players": true,
+  "title": "Next for you: Continue's second gear (sanity check T2)",
+  "tldr": "Continue has a second gear. Next for you plays the quiet parts of the day through and stops at the next thing that is yours, and it tells you why it stopped."
+ },
+ "770": {
+  "auto": false,
+  "bullets": [
+   "A private answer on a story about one of your players or coaches opens a one-on-one or sit-down",
+   "Calling a recruit from a story follows the era's contact rules",
+   "How the talk went decides what it does to your record on the story"
+  ],
+  "h": "32a82aee5c45",
+  "look": "a story page, a private answer.",
+  "players": true,
+  "title": "A private move opens the talk (sanity check J9)",
+  "tldr": "When a story calls for a private word with someone, you now sit down with him: the talk opens, he answers as himself, and the story reflects how it went."
+ },
+ "772": {
+  "auto": true,
+  "bullets": [
+   "The \"screens' shared causes\" line drops the wide tables with no pinned name column, closed by K3's one table part.",
+   "Seven table gaps go in the UI section (two medium, five low): most tables don't sort by a click on a column; the portal's search and the Data section's tables see only the rows the game sends; the game boards' table and…"
+  ],
+  "h": "5bdea626e091",
+  "look": "",
+  "players": true,
+  "title": "GAPS: what the one table part (sanity check K3) closes and leaves",
+  "tldr": "Docs only."
+ },
+ "773": {
+  "auto": true,
+  "bullets": [
+   "Removed, built: \"Three boss goals don't judge their own words\".",
+   "The two hands-on entries name J14 as built; the UI one no longer lists \"goals show no standing\"."
+  ],
+  "h": "b4343a1837fc",
+  "look": "",
+  "players": true,
+  "title": "GAPS: what the scoreboard (sanity check J14) closes and leaves",
+  "tldr": "GAPS.md after sanity check hands-on lane J14, \"One scoreboard for the job\" (PR 763, merged):"
+ },
+ "774": {
+  "auto": false,
+  "bullets": [
+   "Other teams' and leagues' big days no longer cut your holiday short",
+   "The holiday window lists every huge date with a switch to stop for it",
+   "The holiday window shows which open decisions your staff takes, which lapse and which bring you back",
+   "Every return names its reason"
+  ],
+  "h": "fb6a4a5dd455",
+  "look": "Home after a holiday, the recap sheet, the holiday window",
+  "players": true,
+  "title": "A holiday that knows what is yours",
+  "tldr": "Holiday now brings you back only for your own big moments, tells you why every time, and the recap lists what your staff handled and what other teams did."
+ },
+ "775": {
+  "auto": false,
+  "bullets": [],
+  "h": "08ce90adcf41",
+  "look": "",
+  "players": false,
+  "title": "GAPS and plan: what J9 closes and leaves",
+  "tldr": "_Generated by Claude Code_"
+ },
+ "776": {
+  "auto": false,
+  "bullets": [
+   "The memo for the postgame press conference arrives at the final whistle."
+  ],
+  "h": "70e665c1e35e",
+  "look": "your inbox after your next game.",
+  "players": true,
+  "title": "The postgame press memo comes at the final whistle (sanity check small bugs)",
+  "tldr": "The postgame press conference's note from your communications director now reaches you when the game ends, not at breakfast."
+ },
+ "777": {
+  "auto": false,
+  "bullets": [],
+  "h": "a4c7afc714c9",
+  "look": "",
+  "players": false,
+  "title": "GAPS: what Next for you (sanity check T2) closes and leaves",
+  "tldr": ""
+ },
+ "779": {
+  "auto": false,
+  "bullets": [
+   "The letter ends with a \"Serves\" line for each goal the week is for, worst first.",
+   "Each line shows the goal's light and its number, the same as your scoreboard.",
+   "A week no goal rides on says so."
+  ],
+  "h": "017e92c0a39d",
+  "look": "Monday's letter in the Ground week.",
+  "players": true,
+  "title": "The week names the goal it serves (J14 follow-up)",
+  "tldr": "Your coordinator's Monday letter now tells you which of your goals the week is for, with where that goal stands today."
+ },
+ "780": {
+  "auto": false,
+  "bullets": [
+   "A load no longer makes the Mac read your old world back from memory just to throw it away.",
+   "The first clicks after a load are quicker.",
+   "If the game stops on an error, AFM says so and goes to the start page instead of asking you to restart.",
+   "Nothing plays differently."
+  ],
+  "h": "fa840327b856",
+  "look": "load a save while another career is open.",
+  "players": true,
+  "title": "Fresh load: the game in its own process (speed lane SP8)",
+  "tldr": "Loading a save while a career is open is much quicker on a busy Mac, and if the game ever stops on an error the window stays up and takes you back to the start page with your saves."
+ },
+ "781": {
+  "auto": false,
+  "bullets": [
+   "The board lists dated lines under the class count: the transfer who signed, the recruit who committed, the men your staff now expects to stay.",
+   "A class with more commitments than places says how many it is over, instead of reading 0.",
+   "A recruit whose yes is waiting for a place appears on your needs list by name.",
+   "Your recruiting office writes one letter the day it starts, and again only if more yeses wait."
+  ],
+  "h": "d36640f73eb7",
+  "look": "Recruiting board, Class plan tab, the inbox.",
+  "players": true,
+  "title": "What moved the class's places (sanity check J7)",
+  "tldr": "Your recruiting board now says what moved your class's places each day and who it was, and tells you the day a recruit is ready to commit but your class has no place for him."
  }
 }

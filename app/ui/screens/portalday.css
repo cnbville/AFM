@@ -1,0 +1,12 @@
+/* The portal's opening day (lane J8): signing day's room, with a man's three
+   choices under his row and the six hours under the list. */
+.pd-cols { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr); }
+.pd-list li.pd-man { grid-template-columns: 62px minmax(0, 1fr) auto; row-gap: 8px; }
+.pd-man .pd-acts { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; padding-left: 62px; }
+.pd-man small { display: block; }
+.pd-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; }
+.pd-hours li { grid-template-columns: 62px minmax(0, 1fr); }
+.pd-hours li.pd-past { opacity: .5; }
+@media (max-width: 1200px) {
+  .pd-cols { grid-template-columns: 1fr; }
+}

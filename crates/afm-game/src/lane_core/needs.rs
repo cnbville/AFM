@@ -62,6 +62,15 @@ pub fn row(w: &World, d: &Decision) -> Value {
         "costs": d.costs,
     });
     link(w, d, &mut v);
+    // A meeting your staff takes as a matter of course (Continue's
+    // "Hand today's routine meetings to my staff").
+    // Its own hour on your local clock, when it has one.
+    if let Source::Meeting(id) = d.source
+        && let Some(s) = w.folk.scenes.iter().find(|s| s.id == id)
+    {
+        v["routine"] = json!(s.kind.routine());
+        v["hour"] = json!(s.minute.map(zone::clock));
+    }
     v
 }
 
@@ -119,4 +128,17 @@ pub fn beside_mail(w: &World) -> Vec<Value> {
 /// each with what happens if you hand it on.
 pub fn holding_rows(w: &World) -> Vec<Value> {
     decisions::open(w).iter().filter(|d| d.holds).map(|d| row(w, d)).collect()
+}
+
+/// Today's routine meetings as rows (`scene::routine_today`), each with
+/// what the man who takes it will do and its hour, for Continue's "Hand
+/// today's routine meetings to my staff" (the seed 402 sanity check, item
+/// 26). The ones whose hour is still ahead today are on it too.
+pub fn routine_rows(w: &World) -> Vec<Value> {
+    let ids: Vec<u32> = afm_engine::world::folk::scene::routine_today(w).iter().map(|s| s.id).collect();
+    decisions::open(w)
+        .iter()
+        .filter(|d| matches!(d.source, Source::Meeting(id) if ids.contains(&id)))
+        .map(|d| row(w, d))
+        .collect()
 }

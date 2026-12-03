@@ -55,6 +55,7 @@ pub mod lane_logos;
 pub mod lane_money;
 pub mod lane_paths;
 pub mod lane_people;
+pub mod lane_portalday;
 pub mod lane_race;
 pub mod lane_ratings;
 pub mod lane_schedule;
@@ -359,6 +360,16 @@ impl Game {
                 // `holds`). `staff: true` hands every one on, as the day's
                 // end always did: the tools and tests, and the screen's
                 // "hand them all to your staff" when several wait.
+                // `staff: "routine"` hands today's routine meetings on, the
+                // ones still ahead today too, and the rest still hold it
+                // (the seed 402 sanity check, item 26: "Hand today's
+                // routine meetings to my staff").
+                if args.get("staff").and_then(Value::as_str) == Some("routine") {
+                    let ids: Vec<u32> = afm_engine::world::folk::scene::routine_today(w).iter().map(|s| s.id).collect();
+                    for id in ids {
+                        afm_engine::world::folk::scene::hand(w, id)?;
+                    }
+                }
                 let waiting = afm_engine::world::decisions::holding(w);
                 if !waiting.is_empty() {
                     if args.get("staff").and_then(Value::as_bool) == Some(true) {
@@ -378,9 +389,13 @@ impl Game {
                         // Every meeting that waits, each with who takes it
                         // if you hand it on, so several can go at once.
                         let list = lane_core::needs::holding_rows(w);
+                        // Today's routine meetings, the ones still ahead
+                        // today too, each with what its man will do: one
+                        // button hands them all on.
+                        let routine = lane_core::needs::routine_rows(w);
                         return Ok(json!({
                             "status": views::status(w),
-                            "blocked": { "meeting": first, "text": text, "more": more, "list": list },
+                            "blocked": { "meeting": first, "text": text, "more": more, "list": list, "routine": routine },
                         }));
                     }
                 }
@@ -554,6 +569,7 @@ impl Game {
                     lane_paths::call,
                     lane_film::call,
                     lane_signing::call,
+                    lane_portalday::call,
                     lane_handbook::call,
                     lane_groundzero::call,
                     lane_ground_people::call,

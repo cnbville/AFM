@@ -17,6 +17,26 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.776", date: "3 Dec", title: "The week names the goal it serves (J14 follow-up)",
+    notes: [
+      "Your coordinator's Monday letter now tells you which of your goals the week is for, with where that goal stands today.",
+      "The letter ends with a \"Serves\" line for each goal the week is for, worst first.",
+      "Each line shows the goal's light and its number, the same as your scoreboard.",
+      "A week no goal rides on says so.",
+    ],
+  },
+  {
+    v: "0.2.775", date: "3 Dec", title: "What moved the class's places (sanity check J7) and 8 more",
+    notes: [
+      "Your legacy now opens on one scoreboard of everything you're judged by, and each light is the verdict your boss will give on the day he judges it.",
+      "Your boss's goals, your class goals, your ambitions, your five chases, and your family's and the fans' hopes sit on one board, each with a light, where it stands, when it's judged and a link to act on it.",
+      "Home shows only what's off course, at risk or still to be set, with the next verdict.",
+      "Each screen where you act on a goal shows that goal on top.",
+      "\"Go to a bowl\" now means a bowl, \"beat the rival\" means this season's game, and \"fill the stadium\" reads your home crowds.",
+      "A review you skip is still judged, and the NFL review judges the season you just played.",
+    ],
+  },
+  {
     v: "0.2.766", date: "3 Dec", title: "Tables: pin the name, not only the rank or date beside it (K3 follow-up) and 6 more",
     notes: [
       "Holidays in the offseason run faster: every school's recruiting money is now worked out once for each pass instead of again for every recruit and rival offer.",

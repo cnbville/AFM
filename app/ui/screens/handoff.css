@@ -18,6 +18,8 @@
 .ho-say { display: grid; gap: 4px; }
 .ho-word { font-size: 18px; font-weight: 700; line-height: 1.25; }
 .ho-say p { margin: 0; color: var(--fg2); line-height: 1.45; }
+.ho-aims { display: grid; gap: 6px; justify-items: start; padding: 8px 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+.ho-aims p { margin: 0; color: var(--fg2); font-size: 13.5px; line-height: 1.4; }
 .ho-bars { display: grid; gap: 7px; font-size: 13px; }
 .ho-bar { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 10px; }
 .ho-bar > span:first-child { color: var(--fg3); }

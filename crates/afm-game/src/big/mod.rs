@@ -86,6 +86,9 @@ pub const TABLE: &[Big] = &[
     big("portal_pull", Kind::Offer, said::portal_pull),
     big("portal_visit_cancel", Kind::Offer, said::portal_visit_cancel),
     big("college_cut", Kind::Roster, said::college_cut),
+    // The portal's opening day (J8): a talk moved, a man let go.
+    big("portal_day_see", Kind::Roster, said::portal_day_see),
+    big("portal_day_go", Kind::Roster, said::portal_day_go),
     big("college_scholarship", Kind::Contract, said::college_scholarship),
     big("tryout_keep", Kind::Roster, said::tryout_keep),
     big("redshirt_set", Kind::Roster, said::redshirt_set),
