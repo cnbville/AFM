@@ -343,22 +343,44 @@
       "year": 2025
     },
     "gaps": "No official count of D2 football portal entrants found (NCAA reports D2 only for all sports: 15,487 entrants in 2024-25).",
-    "fbs_cycles_2025_2026_reported": {
-      "value": null,
-      "status": "reported, not verified",
-      "cycle_2025": "December 2024 and April 2025 windows, the last cycle before the House settlement. All players: more than 4,900 FBS and more than 3,200 FCS in the 2024-25 academic year (ESPN, quoted by KSL). On3's count: 4,201 FBS entrants (quoted by Front Office Sports; which players it counts is not confirmed; On3's tracker pages show 4,179 and 4,197).",
-      "cycle_2026": "The single window of 2 to 16 January 2026, the first under the 105-player House roster limit. All players: nearly 4,000 FBS (On3) and more than 6,700 Division I (ESPN). Scholarship players: just under 3,300 FBS (CBS Sports). No final NCAA count found.",
-      "change": "Down 23% by NCAA president Charlie Baker while the window was open (Front Office Sports, 2026-01-14; the window closed on the 16th); down roughly 18% on a later NCAA read (HoopsHQ, March 2026).",
+    "fbs_cycles_2025_2026": {
+      "status": "read from the pages on 2026-12-02, except where a line says reported",
+      "cycle_2025": {
+        "windows": "9 to 28 December 2024 and 16 to 25 April 2025, the last cycle before the House settlement (the world's label 2024)",
+        "FBS_all_players": 4900,
+        "FCS_all_players": 3200,
+        "FBS_scholarship_players": 3400,
+        "FBS_scholarship_players_in_april": 1100,
+        "on3_count": 4201,
+        "note": "Each ESPN figure is 'more than', so a floor. All players (ESPN, 2025-10-07 and 2025-10-10): 'During the 2024-25 school year, more than 4,900 FBS players and more than 3,200 FCS players entered their names in the transfer portal.' Scholarship players (ESPN, 2025-05-14): 'More than 3,400 FBS scholarship players entered the NCAA transfer portal this offseason'; more than 1,100 of them in April, and a later line has the FBS scholarship total as 'surpassed 3,200 in 2024-25' (ESPN, 2025-09-17). First week of the December window (ESPN, 2024-12-13): more than 1,500 FBS scholarship players and almost 2,000 FBS players in all. On3's own count of 4,201 FBS entrants (quoted by Front Office Sports, 2026-01-14) sits between ESPN's two counts, so it is neither all players nor scholarship players only."
+      },
+      "cycle_2026": {
+        "windows": "the single window of 2 to 16 January 2026 (to 24 January for the two teams in the title game), the first under the 105-player House roster limit (the world's label 2025)",
+        "division_1_all_players": 6700,
+        "FBS_scholarship_players": 3200,
+        "FBS_scholarship_players_unsigned_on_15_january": 1200,
+        "FBS_all_players_reported": "nearly 4,000 (On3; reported, not read: the site refuses automated readers)",
+        "FBS_scholarship_players_reported": "just shy of 3,300 (CBS Sports; reported, not read: the address the search gave, on picks-s1.cbssports.com, answers 'not found')",
+        "note": "Each ESPN figure is 'more than', so a floor. ESPN, 2026-01-17: 'more than 6,700 Division I players entering their names in the portal' in the two weeks, and 'more than 1,200 unsigned FBS scholarship players in the NCAA's transfer portal database as of Thursday night', which it calls 'more than one-third of the FBS scholarship players in the portal'. ESPN, 2026-02-17: 'the offseason transfer window has officially closed with more than 3,200 FBS scholarship players making moves in January'. No count of all FBS players was read from a page, and no final NCAA count was found."
+      },
+      "change": "Division I, all players, on ESPN's counts: more than 8,100 (4,900 FBS and 3,200 FCS) to more than 6,700, about 17% down. FBS scholarship players on ESPN's counts: more than 3,400 to more than 3,200, about 6% down, so most of the fall is players without a scholarship. NCAA president Charlie Baker said on 13 January 2026, with the window open until the 16th, that entry into the FBS portal was down 23% from the year before (Front Office Sports, 2026-01-14, which set On3's 4,201 against 'just over 3,000 entrants' at that point). A later NCAA read of roughly 18% (HoopsHQ, March 2026) is reported, not read.",
       "source_url": [
-        "https://frontofficesports.com/article/college-football-transfers-down-23-after-schools-started-paying-players/",
-        "https://www.hoopshq.com/ncaa/transfer-portal-cooling-down-march-2026",
+        "https://www.espn.com/college-football/story/_/id/42939964/college-football-transfer-portal-week-1-takeaways",
+        "https://www.espn.com/college-football/story/_/id/45112485/college-football-transfer-portal-final-ranking-100-best",
+        "https://www.espn.com/college-football/story/_/id/46296718/ncaa-eliminates-spring-transfer-portal-window-football",
+        "https://www.espn.com/college-football/story/_/id/46524004/ncaa-adopts-jan-2-16-transfer-portal-window-fbs-fcs-26",
+        "https://www.espn.com/college-football/story/_/id/46545831/college-football-single-transfer-portal-january-faq",
+        "https://www.espn.com/college-football/story/_/id/47624150/2026-college-football-transfer-portal-trends-prices-qbs",
+        "https://www.espn.com/college-football/story/_/id/47909332/best-college-football-transfer-portal-addition-top-25-teams",
+        "https://frontofficesports.com/article/college-football-transfers-down-23-after-schools-started-paying-players/"
+      ],
+      "source_url_not_read": [
         "https://www.on3.com/news/college-football-transfer-portal-winners-lsu-indiana-more/",
         "https://picks-s1.cbssports.com/college-football/news/2026-college-football-transfer-portal-winners-losers/",
-        "https://africa.espn.com/college-football/story/_/id/47624150/2026-college-football-transfer-portal-trends-prices-qbs",
-        "https://www.ksl.com/article/51424737/byu-football-2026-transfer-tracker-cougar-qb-intends-to-enter-portal"
+        "https://www.hoopshq.com/ncaa/transfer-portal-cooling-down-march-2026"
       ],
       "year": 2026,
-      "note": "Every figure is from search summaries; no page was opened (the hosts are blocked in the cloud environment), so the value stays null and no check or panel reads this. The world's portal count has walk-ons in, so its like-for-like real figure is the all-players one. Replaces house_era_fbs_windows (2026-11-26), whose jan_2025_window was the whole 2025 cycle and whose 'about 3,000' was a count taken while the 2026 window was open."
+      "note": "The world's portal count has walk-ons in, so its like-for-like real figure is the all-players one: FBS in the 2025 cycle, Division I in 2026 (reader checks C40.fbs_entrants_2025 and C40.d1_entrants_2026). Read on 2026-12-02 once the cloud environment allowed www.espn.com and frontofficesports.com. Replaces fbs_cycles_2025_2026_reported (2026-12-01), which had every figure from search summaries and On3's 4,201 as the scholarship count; ESPN's page gives more than 3,400 for that."
     }
   },
   "juco_to_fbs_signees_per_year": {

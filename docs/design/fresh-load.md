@@ -1,6 +1,6 @@
 # Fresh load: the game in its own process (speed lane SP8)
 
-Design only, 2026-12-02. Item 8 of `docs/trials/speed-8gb-seed321.md`; its lane is SP8 in `docs/trials/speed-8gb-plan.md`. Cain agreed to the item on 2026-12-02 ("agreed on all"). Everything below is proposed, not confirmed, until he answers the questions at the end. The build waits for his yes and for SP1 to SP7 to merge.
+Design only, 2026-12-02. Item 8 of `docs/trials/speed-8gb-seed321.md`; its lane is SP8 in `docs/trials/speed-8gb-plan.md`. Cain agreed to the item on 2026-12-02 ("agreed on all") and to the design and all four questions the same day ("agree on all"). The build waits for SP1 to SP7 to merge.
 
 ## What it does
 
@@ -124,6 +124,9 @@ L, about 7 to 8 hours: `host.rs` and its tests, `main.rs` split, `afm_play`'s mo
 - UI, low: a crash has no page of its own today; the note and the start page are the whole of it. A bug pack from the crash log would help reports.
 
 ## Questions for Cain
+
+All four agreed by Cain on 2026-12-02 ("agree on all").
+
 
 1. The game runs in its own process, the app's own program started again, and a fresh one replaces it whenever a world is replaced. My pick: yes.
 2. When the game crashes, the window stays up, says the game stopped, and goes to the start page with your saves, instead of "restart AFM". My pick: yes.

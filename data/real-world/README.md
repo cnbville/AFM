@@ -107,7 +107,7 @@ Gaps (exact):
 - Computed draft rates (ESPN ratings, classes 2013-2021, drafted within 2-7 years): 5-star 62.2% any round / 21.0% first round; 4-star 24.4% / 3.4%; 3-star 6.0% / 0.5%; 2-star 2.1% / 0.1%. Matching is by player name, so a few same-name mix-ups are possible.
 - Recruits per star per class: ESPN counts for 2013-2026.
 - NIL: position ranges for starters at major programs (CBS via SI, 2024); the Opendorse Power 4 earnings spread and totals (2025); Power 4 budget share by position per conference.
-- Portal: official NCAA counts for 2022 (FBS 2,918, FCS 2,085); Hudl's 2025 counts by level and destination.
+- Portal: official NCAA counts for 2022 (FBS 2,918, FCS 2,085); Hudl's 2025 counts by level and destination; ESPN's counts of the 2025 and 2026 cycles, read from its pages on 2026-12-02 (all players and scholarship players, each "more than"; `portal_entrants.fbs_cycles_2025_2026`). For the 2026 window no count of FBS players alone was read: On3's nearly 4,000 is reported only.
 
 Gaps (exact):
 - JUCO-to-FBS and prep-school signees per year: still no source (checked again 2026-10-13). The open recruit dataset has no recruit-type column, and the CFBD API needs a key. Only clue: of the top 50 JUCO players, 43 went to power programs in 2015 and 33 around 2025 (https://www.outkick.com/sports/juco-no-mo-how-transfer-portal-killed-junior-college-ranks).
