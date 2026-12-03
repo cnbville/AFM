@@ -190,7 +190,7 @@ function gvLead(s, g, newKids, card, open) {
   }
   const k = card.kid;
   const l = card.lead;
-  const tabs = newKids.length > 1 ? `<div class="gv-tabs">${newKids.map((x) => `<button class="gd-chip${x.id === k.id ? " gold" : ""}" data-act="gvkid" data-s="${s.id}" data-id="${x.id}">${esc(x.name)}</button>`).join("")}</div>` : "";
+  const tabs = newKids.length > 1 ? stTabs('class="sub" aria-label="New faces"', newKids.map((x) => [x.id, esc(x.name)]), k.id, (id) => `data-act="gvkid" data-s="${s.id}" data-id="${id}"`) : "";
   const pub = k.stars > 0 ? `${k.stars}-star` : "Not rated";
   const offers = k.offers.length ? `${k.offers.length} offer${k.offers.length === 1 ? "" : "s"}` : "No offers";
   const said = l && (l.said_height || l.claim) ? [l.said_height, l.said_forty ? `${l.said_forty} forty` : ""].filter(Boolean).join(", ") || gvCap(l.claim) : "Nothing yet";

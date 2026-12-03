@@ -34,7 +34,7 @@ function foBtn(fo, text, data = {}, cls = "glass") {
 // Who runs a duty; with your staff, a move you make yourself still stands (SC6).
 function foOwner(key, owner, label) {
   const note = owner === "staff" ? `<small class="muted fo-ownernote">${label ? esc(label) + ": y" : "Y"}our staff runs it; a move you make yourself stands.</small>` : label ? `<small class="muted fo-ownernote">${esc(label)}</small>` : "";
-  return `${note}${typeof hoDutyLink === "function" ? hoDutyLink(key) : ""}<div class="seg fo-owner" title="Who decides this for your club"><button data-act="fo" data-fo="owner" data-duty="${key}" data-owner="you" aria-pressed="${owner === "you"}">You</button><button data-act="fo" data-fo="owner" data-duty="${key}" data-owner="staff" aria-pressed="${owner === "staff"}">Your staff</button></div>`;
+  return `${note}${typeof hoDutyLink === "function" ? hoDutyLink(key) : ""}${stSwitch(`class="small${owner === "you" ? " mine" : ""}" title="Who decides this for your club" aria-label="Who decides"`, [["you", "You"], ["staff", "Your staff"]], owner, (o) => `data-act="fo" data-fo="owner" data-duty="${key}" data-owner="${o}"`)}`;
 }
 function foPick(p) {
   return `<span class="fo-pick ${p.comp ? "comp" : ""}" title="${esc(p.text)} · ${p.points} point${p.points === 1 ? "" : "s"} on your chart">${mark(p.from, 18)}<b>${p.year} R${p.round}</b>${p.own ? "" : `<small>${esc(p.from.name.split(" ").pop())}</small>`}${p.comp ? "<small>comp</small>" : ""}</span>`;
@@ -139,8 +139,8 @@ screens.fo_expiring = async () => {
     if (r.tenders && x.before_league_year) b.push(foBtn("tender", "Tender", { id: r.id, name: r.name, a: r.tenders.first, b: r.tenders.second, c: r.tenders.original, drafted: r.tenders.drafted || 0 }));
     if (r.erfa != null && x.before_league_year) b.push(foBtn("erfa", "Tender (ERFA)", { id: r.id, name: r.name, p: r.erfa }));
     if (r.tagged) b.push(foBtn("rescind", x.before_league_year ? "Withdraw" : "Take back", { id: r.id, name: r.name, before: x.before_league_year ? 1 : 0, what: /tag/i.test(r.tagged) ? "tag" : "tender" }));
-    if (r.option) b.push(`<div class="seg fo-mini"><button data-act="fo" data-fo="option" data-id="${r.id}" data-take="1" aria-pressed="${r.option_choice === true}">Pick up</button><button data-act="fo" data-fo="option" data-id="${r.id}" data-take="0" aria-pressed="${r.option_choice === false}">Decline</button></div>`);
-    if (r.sheet) b.push(`<div class="seg fo-mini"><button data-act="fo" data-fo="sheet" data-id="${r.id}" data-m="1" aria-pressed="${r.sheet.choice === true}">Match</button><button data-act="fo" data-fo="sheet" data-id="${r.id}" data-m="0" aria-pressed="${r.sheet.choice === false}">Let him go</button></div>`);
+    if (r.option) b.push(stSwitch('class="small" aria-label="The option"', [[1, "Pick up"], [0, "Decline"]], r.option_choice == null ? null : r.option_choice ? 1 : 0, (v) => `data-act="fo" data-fo="option" data-id="${r.id}" data-take="${v}"`));
+    if (r.sheet) b.push(stSwitch('class="small" aria-label="The offer sheet"', [[1, "Match"], [0, "Let him go"]], r.sheet.choice == null ? null : r.sheet.choice ? 1 : 0, (v) => `data-act="fo" data-fo="sheet" data-id="${r.id}" data-m="${v}"`));
     return b.join(" ");
   };
   const what = (r) => {
@@ -262,10 +262,10 @@ screens.fo_market = async () => {
     { k: "talk", t: "Your talks", l: true, div: true, v: (r) => (r.talk ? 1 : 0), f: (r) => foTalkChip(r.talk) },
     { k: "act", t: "", f: (r) => `${r.can_visit ? foBtn("visit", "Bring him in", { id: r.id }) + " " : ""}${r.kind ? foBtn("talk", r.talk ? "Talks" : "Make an offer", { id: r.id }, r.talk ? "glass" : "primary") : ""}` },
   ];
-  const posSeg = `<div class="seg"><button data-act="fo" data-fo="mpos" data-v="" aria-pressed="${!f.pos}">All</button>${x.positions.map((p) => `<button data-act="fo" data-fo="mpos" data-v="${p}" aria-pressed="${f.pos === p}">${p}</button>`).join("")}</div>`;
+  const posSeg = stSwitch('aria-label="Position"', [["", "All"], ...x.positions], f.pos || "", { act: "fo", fo: "mpos" });
   return `<div class="film"><div class="pad fo">
     ${foHead(x.team, "Free agency", `<b>${esc(x.phase)}.</b> The negotiating window opens ${esc(x.opens)}; the league year ${esc(x.league_year)}. Your offers sit beside every other club's, and each player takes the one that fits what he wants. Room ${foM(x.room)} · roster ${x.roster} of ${x.limit}.`, foOwner("free_agency", x.owner))}
-    <div class="filters">${posSeg}<div class="seg"><button data-act="fo" data-fo="mstreet" aria-pressed="${f.street}">Include the street</button><button data-act="fo" data-fo="mmine" aria-pressed="${f.mine}">Your talks only</button></div></div>
+    <div class="filters">${posSeg}${stToggle('data-act="fo" data-fo="mstreet"', f.street, "Include the street")}${stToggle('data-act="fo" data-fo="mmine"', f.mine, "Your talks only")}</div>
     ${table("fo_market", cols, rows, { sort: "market", empty: "Nobody on the market fits." })}
   </div></div>`;
 };
@@ -335,7 +335,8 @@ screens.fo_moves = async () => {
     team = x.team;
     const final = (r) => r.plan || r.staff;
     const n = (k) => x.rows.filter((r) => final(r) === k).length;
-    const seg = (r) => `<div class="seg fo-mini">${["keep", "squad", "release"].map((k) => `<button data-act="fo" data-fo="plan" data-id="${r.id}" data-cut="${k}" aria-pressed="${r.plan === k}" ${k === "squad" && !r.squad_ok ? "disabled title=\"Too many seasons for the squad\"" : ""}>${{ keep: "53", squad: "Squad", release: "Cut" }[k]}</button>`).join("")}${r.plan ? `<button data-act="fo" data-fo="plan" data-id="${r.id}" data-cut="" title="Back to the staff's call">Staff</button>` : ""}</div>`;
+    // The staff's call is a choice of its own, picked until you make one.
+    const seg = (r) => stSwitch('class="small" aria-label="Cutdown plan"', [["", "Staff", { tip: "The staff's call" }], ["keep", "53"], ["squad", "Squad", r.squad_ok ? {} : { off: true, tip: "Too many seasons for the squad" }], ["release", "Cut"]], r.plan || "", (k) => `data-act="fo" data-fo="plan" data-id="${r.id}" data-cut="${k}"`);
     const cols = [
       { k: "rank", t: "#", tip: "Your staff's ranking from camp and the preseason tape", v: (r) => -r.rank, f: (r) => r.rank },
       { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) },
@@ -378,7 +379,7 @@ screens.fo_moves = async () => {
       <div class="filters">${foOwner("waivers", x.owner)}</div>${table("fo_wire", cols, x.rows, { sort: "ovr", empty: "Nobody is on waivers today." })}`;
   }
   return `<div class="film"><div class="pad fo">${foHead(team, "Roster moves", "")}
-    <div class="tabsline">${tabs.map((t) => `<button data-act="fo" data-fo="mtab" data-t="${t}" aria-selected="${t === tab.t}">${t}</button>`).join("")}</div>
+    ${stTabs("", tabs, tab.t, (t) => `data-act="fo" data-fo="mtab" data-t="${t}"`)}
     ${body}</div></div>`;
 };
 

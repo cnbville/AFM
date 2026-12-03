@@ -37,13 +37,7 @@ st-menu.nb-cat { max-width: 190px; }
 .nb-find .sicon svg { width: 15px; height: 15px; }
 .nb-q { width: 100%; box-sizing: border-box; border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg); border-radius: 999px; padding: 8px 14px 8px 34px; font: inherit; font-size: 13px; outline: none; }
 .nb-q:focus { border-color: var(--edge); background: var(--fill-2); }
-.nb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.nb-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 5px 11px; background: var(--fill-1); color: var(--fg2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .12s; }
-.nb-chip small { color: var(--fg3); font-size: 11px; font-weight: 700; }
-.nb-chip:hover { background: var(--fill-2); }
-.nb-chip[aria-selected="true"] { background: var(--fg); color: var(--on-fg); }
-.nb-chip[aria-selected="true"] small { color: inherit; opacity: .6; }
-.nb-plus { color: var(--fg3); padding: 5px 10px; }
+.nb-chips .nb-plus { color: var(--fg3); }
 .nb-catbar { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--fg3); }
 .nb-catbar[hidden] { display: none; }
 .nb-catbar span:first-child { color: var(--fg); font-weight: 700; font-size: 12.5px; }
