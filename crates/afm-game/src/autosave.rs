@@ -115,7 +115,7 @@ impl Default for Autosave {
 
 /// Commands that play days: they wait for a running autosave (module notes).
 pub fn plays_days(cmd: &str) -> bool {
-    matches!(cmd, "continue" | "day" | "holiday")
+    matches!(cmd, "continue" | "day" | "finish_day" | "holiday")
 }
 
 /// Commands that change nothing and so don't count as play.
