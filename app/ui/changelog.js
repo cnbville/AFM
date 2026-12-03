@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.776", date: "3 Dec", title: "The week names the goal it serves (J14 follow-up)",
+    notes: [
+      "Your coordinator's Monday letter now tells you which of your goals the week is for, with where that goal stands today.",
+      "The letter ends with a \"Serves\" line for each goal the week is for, worst first.",
+      "Each line shows the goal's light and its number, the same as your scoreboard.",
+      "A week no goal rides on says so.",
+    ],
+  },
+  {
     v: "0.2.775", date: "3 Dec", title: "What moved the class's places (sanity check J7) and 8 more",
     notes: [
       "Your legacy now opens on one scoreboard of everything you're judged by, and each light is the verdict your boss will give on the day he judges it.",

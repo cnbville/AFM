@@ -4631,6 +4631,19 @@
   "title": "GAPS: what Next for you (sanity check T2) closes and leaves",
   "tldr": ""
  },
+ "779": {
+  "auto": false,
+  "bullets": [
+   "The letter ends with a \"Serves\" line for each goal the week is for, worst first.",
+   "Each line shows the goal's light and its number, the same as your scoreboard.",
+   "A week no goal rides on says so."
+  ],
+  "h": "017e92c0a39d",
+  "look": "Monday's letter in the Ground week.",
+  "players": true,
+  "title": "The week names the goal it serves (J14 follow-up)",
+  "tldr": "Your coordinator's Monday letter now tells you which of your goals the week is for, with where that goal stands today."
+ },
  "780": {
   "auto": false,
   "bullets": [

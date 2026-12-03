@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.776 (3 Dec, shipped): the week names the goal it serves (J14 follow-up) (PR #779)
+**TLDR:** Your coordinator's Monday letter now tells you which of your goals the week is for, with where that goal stands today.
+- The letter ends with a "Serves" line for each goal the week is for, worst first. (PR #779)
+- Each line shows the goal's light and its number, the same as your scoreboard. (PR #779)
+- A week no goal rides on says so. (PR #779)
+- Look at: Monday's letter in the Ground week. (PR #779)
+
 ## 0.2.775 (3 Dec, shipped): one scoreboard for the job (hands-on lane J14) (PR #763), a private move opens the talk (sanity check J9) (PR #770), lean screens: Trends and Coaches stop reading every person (speed lane SP4) (PR #745), and 6 more
 **TLDR:** 9 changes ship together. Your legacy now opens on one scoreboard of everything you're judged by, and each light is the verdict your boss will give on the day he judges it. When a story calls for a private word with someone, you now sit down with him: the talk opens, he answers as himself, and the story reflects how it went. Plus 7 more below.
 - One scoreboard for the job (hands-on lane J14) (PR #763): Your legacy now opens on one scoreboard of everything you're judged by, and each light is the verdict your boss will give on the day he judges it.
