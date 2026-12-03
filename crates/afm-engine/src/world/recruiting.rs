@@ -8537,10 +8537,17 @@ fn release_held(w: &mut World, market: &mut PortalMarket) {
 /// proposed, not confirmed): before the portal a transfer needed his
 /// school's release and sat a year, so about half as many moved; the first
 /// portal years about four in five. The one-time free transfer and NIL
-/// (2021) set the 2022 flow (NCAA: 2,918 FBS entrants); revenue sharing and
-/// roster limits grew it to about 4,200 (2024-25). From the 2025 season
-/// the single January window takes the players who would have waited for
-/// spring.
+/// (2021) set the 2022 flow (NCAA: 2,918 FBS entrants). Revenue sharing,
+/// NIL and unlimited transfers took it to more than 4,900 FBS players in
+/// the 2025 cycle (ESPN, all players), about 1.68 times 2022. The world's
+/// count does not follow this factor one for one: cuts and dismissals do
+/// not grow with it and the spring window draws from the players the
+/// winter window left. So the 2023 and 2024 factors are sized on a world
+/// against the counts (audit item 20, seed 433, 2026-12-03: 1.45 gave
+/// FBS 3,434, 2.35 gives 5,271); 2023 sits between in the old proportion.
+/// From the 2025 season the single January window takes the players who
+/// would have waited for spring (× 1.3), under the House limit's flow
+/// (1.83: FBS nearly 4,000 in January 2026, On3, reported; the world 4,132).
 fn era_factor(label: i32, rule: crate::calendar::rules::TransferRule) -> f64 {
     use crate::calendar::rules::TransferRule;
     match rule {
@@ -8548,9 +8555,9 @@ fn era_factor(label: i32, rule: crate::calendar::rules::TransferRule) -> f64 {
         TransferRule::OpenPortal if label < 2020 => 0.8,
         TransferRule::OpenPortal if label < 2021 => 0.9,
         _ if label <= 2022 => 1.0,
-        _ if label == 2023 => 1.2,
-        TransferRule::January => 1.45 * 1.3,
-        _ => 1.45,
+        _ if label == 2023 => 1.6,
+        TransferRule::January => 1.83 * 1.3,
+        _ => 2.35,
     }
 }
 
