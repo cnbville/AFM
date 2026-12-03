@@ -25,7 +25,6 @@ CRUMBS.groundstaff = "Your men";
 
 const GS = { faces: [], said: "", n: 0 };
 const gsCap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-const gsDate = (iso, opt) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", opt) : "");
 const gsIni = (name, size = 30, tone = "") => `<span class="gs-ini ${tone}" style="--s:${size}px">${esc((name || "?").split(/[\s,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase())}</span>`;
 const gsPips = (n, of = 4, cls = "") => `<span class="gs-pips ${cls}" aria-hidden="true">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
 const GS_LV = { Stranger: 0, Known: 1, Trusted: 2, Home: 3 };
@@ -68,7 +67,7 @@ screens.groundstaff = async (args) => {
   const said = GS.said ? `<div class="gs-said"><b>${esc(GS.said)}</b></div>` : "";
   GS.said = "";
   const empty = st.empty.length;
-  const top = `<div class="gs-top"><div><h1>${esc(gsDate(st.today, { weekday: "long", month: "long", day: "numeric", year: "numeric" }))}</h1><small>${showWarn ? "The carousel" : "Your staff's ground"} · the February meeting is ${esc(gsDate(st.february_meeting, { month: "long", day: "numeric" }))}</small></div><div class="gs-sp"></div>
+  const top = `<div class="gs-top"><div><h1>${esc(dateText(st.today))}</h1><small>${showWarn ? "The carousel" : "Your staff's ground"} · the February meeting is ${esc(dateWords(st.february_meeting))}</small></div><div class="gs-sp"></div>
     <div class="gs-stat"><span>Your men</span><b>${st.men.length} on the road</b></div>
     <div class="gs-stat"><span>Warnings</span><b class="${st.courted.length ? "amb" : ""}">${st.courted.length ? (st.courted.length === 1 ? "1 man may go" : `${st.courted.length} men may go`) : "None"}</b></div>
     <div class="gs-stat"><span>Areas with nobody</span><b class="${empty ? "amb" : ""}">${empty || "None"}</b></div>
@@ -83,13 +82,13 @@ function gsWarning(x) {
   const c = x.courted;
   const first = c.name.split(" ").slice(-1)[0];
   const days = c.days_to_early_signing;
-  const es = days != null ? new Date(new Date(x.today + "T12:00:00").getTime() + days * 864e5).toISOString().slice(0, 10) : null;
+  const es = days != null ? isoAdd(x.today, days) : null;
   const step = (cls, nm, sub) => `<div class="${cls}"><i></i><b>${esc(nm)}</b><span>${esc(sub)}</span></div>`;
-  const line = `<section class="gs-pb gs-warn"><div class="gs-live">A warning · ${esc(gsDate(c.made, { month: "short", day: "numeric" }))}</div>
+  const line = `<section class="gs-pb gs-warn"><div class="gs-live">A warning · ${esc(shortText(c.made))}</div>
     <div class="gs-big">${gsFace(c.face, c.name, 180, "big")}<div class="gs-cap"><span class="gs-lab">${esc(gsCap(c.role))}</span><b>${esc(c.name)}</b></div></div>
     <h2>${esc(first)} may go</h2>
     <p class="gs-body">${esc(c.to)} wants him as ${esc(c.job)}.${c.why ? ` ${esc(gsCap(c.why))}.` : ""}</p>
-    <div class="gs-cd">${step("now", "Offer", gsDate(c.made, { month: "short", day: "numeric" }))}${step("", "Your counter", `by ${gsDate(c.until, { month: "short", day: "numeric" })}`)}${es ? step("end", "Early signing day", gsDate(es, { month: "short", day: "numeric" })) : ""}</div></section>`;
+    <div class="gs-cd">${step("now", "Offer", shortText(c.made))}${step("", "Your counter", `by ${shortText(c.until)}`)}${es ? step("end", "Early signing day", shortText(es)) : ""}</div></section>`;
 
   // what is pulling him each way, and your read of him
   const stay = c.pulls_stay || [], away = c.pulls_away || [];
@@ -112,7 +111,7 @@ function gsWarning(x) {
   }).join("");
   const hall = `<section class="gs-pb"><div class="gs-row"><div class="gs-lab">His office</div><span class="gs-dim sm">one counter, his answer at once</span></div>
     <div class="gs-hall">${gsFace(c.face, c.name, 38)}<div><small>${esc(first)}, in the hallway</small><p class="gs-q">${esc(c.line)}</p></div></div>${counters}
-    <div class="gs-row gs-end"><span class="gs-dim sm">No counter by ${esc(gsDate(c.until, { month: "long", day: "numeric" }))} and the search hires him.</span><button class="st-btn glass" data-act="gsletgo" data-man="${c.man}">Let him go now</button></div></section>`;
+    <div class="gs-row gs-end"><span class="gs-dim sm">No counter by ${esc(dateWords(c.until))} and the search hires him.</span><button class="st-btn glass" data-act="gsletgo" data-man="${c.man}">Let him go now</button></div></section>`;
 
   // who takes his area
   const takers = x.takers.length ? x.takers.map((t) => {
@@ -166,8 +165,8 @@ function gsMan(m, st) {
   const ties = m.people && m.people.length ? `<section class="gs-pb"><div class="gs-lab">His people · ${m.levels[2]} Home, ${m.levels[1]} Trusted, ${m.levels[0]} Known</div>${m.people.slice(0, 6).map((p) => `<a class="gs-ps" data-go="groundperson" data-kind="${esc(p.key.kind)}" data-id="${p.key.id}">${gsIni(p.name, 28)}<div><b>${esc(p.name)}</b><small>${esc(gsCap(p.role))}</small></div>${gsLv(p.level)}</a>`).join("")}</section>` : "";
 
   // the staff's own business: the coordinator's letter, rides, who left, misses
-  const letter = st.proposal.letter && st.proposal.letter.length ? `<section class="gs-pb gs-letter"><div class="gs-lab">The coordinator's letter${st.proposal.date ? ` · ${esc(gsDate(st.proposal.date, { month: "short", day: "numeric" }))}` : ""}</div>${st.proposal.letter.map((l) => `<p class="gs-note">${esc(l)}</p>`).join("")}</section>` : "";
-  const left = st.left.length ? `<section class="gs-pb"><div class="gs-lab">Men who left</div>${st.left.map((l) => `<div class="gs-row sm"><span><b>${esc(l.name || "A coach")}</b> <small class="gs-dim">${esc(gsDate(l.date, { month: "short", year: "numeric" }))}</small><br><small class="gs-dim">${esc(l.why || "")}</small></span><span class="gs-tag ${l.terms === "angry" ? "amb" : ""}">${esc(gsCap(l.terms))}</span></div>`).join("")}</section>` : "";
+  const letter = st.proposal.letter && st.proposal.letter.length ? `<section class="gs-pb gs-letter"><div class="gs-lab">The coordinator's letter${st.proposal.date ? ` · ${esc(shortText(st.proposal.date))}` : ""}</div>${st.proposal.letter.map((l) => `<p class="gs-note">${esc(l)}</p>`).join("")}</section>` : "";
+  const left = st.left.length ? `<section class="gs-pb"><div class="gs-lab">Men who left</div>${st.left.map((l) => `<div class="gs-row sm"><span><b>${esc(l.name || "A coach")}</b> <small class="gs-dim">${esc(monthText(l.date))}</small><br><small class="gs-dim">${esc(l.why || "")}</small></span><span class="gs-tag ${l.terms === "angry" ? "amb" : ""}">${esc(gsCap(l.terms))}</span></div>`).join("")}</section>` : "";
   const miss = st.misses.length ? `<section class="gs-pb"><div class="gs-lab">Kids from areas nobody of yours works</div>${st.misses.map((k) => `<div class="gs-row sm"><span><b>${esc(k.name)}</b> <small class="gs-dim">${k.stars}-star · ${esc(k.area)}</small></span><b>Signed with ${esc(k.to)}</b></div>`).join("")}</section>` : "";
   return `<div class="gs-grid"><div class="gs-col">${who}</div><div class="gs-col">${ar}${rec}</div><div class="gs-col">${sign}${ties}${letter}${left}${miss}</div></div>`;
 }

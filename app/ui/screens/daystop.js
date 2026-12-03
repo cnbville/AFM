@@ -6,7 +6,8 @@
 // now and what's due before the next stop. A click anywhere closes it.
 "use strict";
 
-const DS_SECTIONS = ["5 AM", "8 AM", "1 PM", "4 PM", "7 PM", "10 PM"];
+// The six sections of your day, by the hour each starts.
+const DS_SECTIONS = [5, 8, 13, 16, 19, 22].map((h) => clockText(h * 60));
 const DS_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 function dsRail(c) {

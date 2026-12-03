@@ -513,6 +513,8 @@ pub fn options(w: &World) -> Value {
     let pair = |(a, b): (f64, f64)| json!([a, b]);
     json!({
         "today": date_text(w.today),
+        // Data for the screen's age sums (your birth date against the world's day).
+        "today_iso": afm_engine::calendar::iso(w.today),
         "year": w.today.year(),
         "backgrounds": BACKGROUNDS.iter().map(|b| {
             let (r, floor) = starting(b, None);

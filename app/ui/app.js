@@ -1009,12 +1009,13 @@ window.addEventListener("resize", fitBoxes);
 // game's autosave.rs: a copy of the process writes the file, so nothing
 // here waits). The screen only asks every 30 seconds whether it is time and
 // shows one quiet line over the Save button: "Saving in the background",
-// then "Autosaved 14:32". It is never a box and never takes focus. A failed
-// one says there why and what to do, with Save now beside it (K5).
+// then "Autosaved 2:32 PM" (this computer's clock, in the game's hour form,
+// dates.js). It is never a box and never takes focus. A failed one says
+// there why and what to do, with Save now beside it (K5).
 const AUTO = { state: "idle", at: null, note: "", todo: "", ticking: false, poll: 0 };
 function autosaveHtml() {
   if (AUTO.state === "saving") return '<i class="pulse"></i><span>Saving in the background</span>';
-  const t = AUTO.at ? AUTO.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  const t = AUTO.at ? clockOfTime(AUTO.at) : "";
   if (AUTO.state === "saved") return `<span>Autosaved ${esc(t)}</span>`;
   // A failed one says why and what to do, with the save a click away (sanity
   // check seed 402, K5: it was one red line, its reason only on hover).
@@ -1023,7 +1024,7 @@ function autosaveHtml() {
 }
 function autosaveSee(r) {
   AUTO.state = r && r.state ? r.state : "idle";
-  if (r && r.age != null) AUTO.at = new Date(Date.now() - r.age * 1000);
+  if (r && r.age != null) AUTO.at = Date.now() - r.age * 1000;
   AUTO.note = (r && r.note) || "";
   AUTO.todo = (r && r.todo) || "";
   const el = $("#autosave");
@@ -1359,7 +1360,7 @@ function sure(title, note, ok = "Go on") {
 function leaveCareer() {
   if (!(S.status && S.status.you)) return Promise.resolve(true);
   const since = S.savedOn ? (S.savedOn === S.status.today ? "You saved today." : `Your last save was on ${S.savedOn}; the days since then are lost.`) : "You haven't saved this career yet: all of it is lost.";
-  const auto = AUTO.state === "saved" && AUTO.at ? ` Your autosave from ${AUTO.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} stays on the Load page.` : "";
+  const auto = AUTO.state === "saved" && AUTO.at ? ` Your autosave from ${clockOfTime(AUTO.at)} stays on the Load page.` : "";
   return sure("Close the career you have open?", `${since}${auto} Save first from the sidebar if you want to keep it.`, "Close it");
 }
 

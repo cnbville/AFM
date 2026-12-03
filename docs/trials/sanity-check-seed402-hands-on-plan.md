@@ -66,6 +66,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** One function, called on every exit (a transfer lands, a dismissal, a cut, graduation, the draft, retirement), for every program. It closes what is keyed to him there: promises, discipline in force, open stories (a closing beat), meetings that wait on him, hand-offs, plan settings that keep a promise. The lane first lists every store keyed by a player and says for each: closes, moves with him, or stays as history. A man in the portal has not left: his rows are marked, and they close when he lands. A save from before the change cleans up on load.
 - **Also touches** (the bug process's list): people, promises, team rules, stories, the needs list, the depth chart, practice plans, NIL, saves.
 - **Proof.** A test: a suspended man with a promise and a story lands elsewhere; no open promise, no suspension row, the story closed with a beat, nothing about him on the needs list. The same test for an AI program.
+- **Built** 2026-12-02 (`world/folk/leaving.rs`, `tests/leaver.rs`; the store list and how it works in `docs/reference/how-it-works/people.md`, "A leaver's file closes"). Pick 6 built as proposed: a man in the portal is still yours until he lands.
 
 ### J5. Where a promise stands
 
@@ -134,7 +135,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** One mock-up for Cain's yes first (confirmed 2026-12-02). Proposed: one panel on Home and at the top of the Legacy screen, no new sidebar row. Each goal has a light (on course, at risk, off course, decided), its number against its mark, the day it is judged and a door to the screen where I can act on it. The light comes from running the goal's own verdict function on today's world, so the scoreboard and the verdict cannot disagree.
 - **Realism.** Goals with public numbers show exactly. A boss's patience shows as his last word to you, never as a hidden meter.
 - **Proof.** A test for each kind of goal: the standing on the verdict day equals the verdict. A screen test.
-- **Mock-up (2026-12-02).** https://claude.ai/artifact/XA9T9cXSfsyj7k2rQuuVQh, sources in the project folder at `afm/sanity-check-402/j14-mockup/`. January as the save stands (Tue 26 Jan 2027, 15 goals: the AD's four for 2027, his class goals due 4 February, three ambitions, the five, the family's and the fans'), the Recruiting board's strip, the help card and a made-up November. Six picks wait on Cain's yes or no (proposed, not confirmed): the board as drawn; Home shows only what is off course, at risk or coming; at risk means one result from flipping, either way; each goal's own screen carries its strip; "fill the stadium" is judged by home attendance, met at 90% of capacity across the home games; the week naming the goal it serves (report 7.2) gets its own lane after J14. Writing the standings found three verdicts that don't judge their own words (`GAPS.md`, "Three boss goals don't judge their own words"); the build fixes them where it writes each goal kind's standing.
+- **Mock-up (2026-12-02).** https://claude.ai/artifact/XA9T9cXSfsyj7k2rQuuVQh, sources in the project folder at `afm/sanity-check-402/j14-mockup/`. January as the save stands (Tue 26 Jan 2027, 15 goals: the AD's four for 2027, his class goals due 4 February, three ambitions, the five, the family's and the fans'), the Recruiting board's strip, the help card and a made-up November. Decided under Cain's proxy on the night of 2026-12-02 (yes to all six of its picks; his to change in the morning): the board as drawn; Home shows only what is off course, at risk or coming; at risk means one result from flipping, either way; each goal's own screen carries its strip; "fill the stadium" is judged by home attendance, met at 90% of capacity across the home games; the week naming the goal it serves (report 7.2) gets its own lane after J14. Writing the standings found three verdicts that don't judge their own words (`GAPS.md`, "Three boss goals don't judge their own words"); the build fixes them where it writes each goal kind's standing.
 
 ## Order
 
@@ -143,6 +144,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - J11 → J10 → J13.
 - T5 → J8. The routine-meetings lane and J12 run one after the other.
 - J6 and J7 share one file: J6 first (it is small), then J7.
+- J14 → the week names the goal it serves (report 7.2), its own small lane (the mock-up's pick 6).
 
 ## Waves
 
@@ -165,7 +167,7 @@ Confirmed by Cain on 2026-12-02 ("yes" to both questions put to him in the threa
 
 Proposed, not confirmed (his to change):
 
-3. **J14 has no new sidebar row.** It sits on Home and at the top of Legacy.
+3. **J14 has no new sidebar row.** It sits on Home and at the top of Legacy. Decided under Cain's proxy on the night of 2026-12-02, with the mock-up's picks.
 4. **J10 is one letter a morning**, only when something was done, not one per duty.
 5. **J7's warning comes once**, on the day the class can no longer take every yes you are waiting on, and again only when it gets worse.
 6. **J4 treats a man in the portal as still yours** until he lands, as the roster count does (PR 719).
