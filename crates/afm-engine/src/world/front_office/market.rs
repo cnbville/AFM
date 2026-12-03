@@ -856,6 +856,7 @@ fn fired_reveal(w: &mut World, name: &str, why: &str) {
         name: format!("You're out at {name}"),
         colors: ["#3a4252".into(), "#3a4252".into()],
         quiet: true,
+        at: Some(w.now()),
         ..Default::default()
     };
     if let Some(s) = stint {

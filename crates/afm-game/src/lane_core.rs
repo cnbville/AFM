@@ -32,7 +32,8 @@ use serde_json::{Value, json};
 use crate::{Game, Reply};
 
 /// Files mail for the days the clock just ran, and on Mondays tells you
-/// what your saved searches found.
+/// what your saved searches found. Every clock move ends here, at the stop
+/// you then stand on (`desk::stand`).
 pub fn after_days(w: &mut World) {
     let before = w.career.as_ref().and_then(|c| c.desk.through);
     mail::after_days(w);
@@ -51,6 +52,8 @@ pub fn after_days(w: &mut World) {
         }
         crate::lane_find::after_days(w, b);
     }
+    // You stand here now: what the clock ran past goes in the recap (T4).
+    desk::stand(w);
 }
 
 fn id_arg(args: &Value) -> Result<u64, String> {
@@ -119,7 +122,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         })(),
         "reveals" => Ok(desk::take_reveals(w)),
         "reveal_list" => Ok(desk::reveal_list(w)),
-        "reveal_again" => Ok(desk::reveal_again(w, args.get("n").and_then(Value::as_u64).unwrap_or(u64::MAX) as usize)),
+        "reveal_recap" => Ok(desk::recap(w)),
+        "reveal_again" => {
+            let at = |k: &str| args.get(k).and_then(Value::as_u64).map(|n| n as usize);
+            Ok(desk::reveal_again(w, at("n"), at("recap")))
+        }
         // The big tables.
         "leaders" => Ok(tables::leaders(w, args)),
         "finder" => Ok(tables::finder(w, args)),

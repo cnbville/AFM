@@ -42,7 +42,12 @@ fn a_commitment_pop_up_and_its_letter_arrive_at_the_same_stop() {
             .expect("a high school recruit");
         p.stars = 4;
         p.cal.commit = Some((pi, today, false));
-        (p.name.clone(), p.player.id)
+        let him = (p.name.clone(), p.player.id);
+        // A move written by hand is on none of the kept lists the inbox
+        // reads (`world::kept`; the world's own writers note theirs): the
+        // lists start again, as a load starts them.
+        w.kept = Default::default();
+        him
     };
     ok(&mut g, "continue", json!({ "staff": true }));
     {
@@ -51,7 +56,7 @@ fn a_commitment_pop_up_and_its_letter_arrive_at_the_same_stop() {
         assert_eq!(l.date, w.today, "the stop is on the same day");
         assert!(l.minute < 21 * 60, "a stop before the evening hour the letter used to wait for: {}", l.minute);
     }
-    let reveals = ok(&mut g, "reveals", json!({}));
+    let reveals = ok(&mut g, "reveals", json!({}))["moments"].clone();
     let popped = reveals.as_array().unwrap().iter().any(|r| r["name"] == name.as_str() && r["kind"] == "commit");
     let mail = ok(&mut g, "mail", json!({}));
     let lettered = mail["rows"]
@@ -65,7 +70,7 @@ fn a_commitment_pop_up_and_its_letter_arrive_at_the_same_stop() {
     // Told once: another stop writes neither again.
     ok(&mut g, "continue", json!({ "staff": true }));
     assert!(
-        !ok(&mut g, "reveals", json!({})).as_array().unwrap().iter().any(|r| r["name"] == name.as_str()),
+        !ok(&mut g, "reveals", json!({}))["moments"].as_array().unwrap().iter().any(|r| r["name"] == name.as_str()),
         "the pop-up is not shown twice"
     );
     let mail = ok(&mut g, "mail", json!({}));

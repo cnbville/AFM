@@ -43,7 +43,7 @@ fn the_desk_files_answers_and_clears_its_mail() {
         mail["rows"].as_array().unwrap().iter().find(|r| r["head"] == "school").unwrap_or_else(|| panic!("{mail}"));
     let id = welcome["id"].as_str().unwrap().to_string();
     assert_eq!(ok(&mut g, "status", json!({}))["reveals"], 1);
-    let reveals = ok(&mut g, "reveals", json!({}));
+    let reveals = ok(&mut g, "reveals", json!({}))["moments"].clone();
     assert_eq!(reveals[0]["kind"], "hire", "{reveals}");
     assert_eq!(ok(&mut g, "status", json!({}))["reveals"], 0);
     let letter = ok(&mut g, "letter", json!({ "id": id }));

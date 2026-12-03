@@ -15,6 +15,10 @@
 //! school, conference, level and league records for a season or a career,
 //! Hall of Fame classes only for men who were on your roster or staff, and
 //! first starts only when your notes have a line on him from 14 to 16.
+//!
+//! Each carries when it happened when the world says (`Reveal::at`): the
+//! show is for the stop you stand on, and what happened while you were
+//! away comes in one grouped recap (sanity check T4, `Desk::stand`).
 
 use afm_engine::calendar::{Date, Kind as EvKind, Level as CalLevel, Link};
 use afm_engine::world::World;
@@ -285,6 +289,7 @@ fn titles(pen: &Pen, from: Date, to: Date, out: &mut Vec<Reveal>) {
                             about: Some((ABOUT_TEAM, team_code(pen.me))),
                             colors: views::team_colors(w, pen.me),
                             facts: vec![("Season".into(), rec)],
+                            at: e.when.timed().then_some(e.when),
                             ..Default::default()
                         });
                     }
@@ -388,6 +393,7 @@ fn hall(pen: &Pen, from: Date, to: Date, out: &mut Vec<Reveal>) {
                     about: Some((if is_coach { 1 } else { ABOUT_PLAYER }, id)),
                     colors: ["#8a6a1f".into(), "#e9c36a".into()],
                     cards: if why.is_empty() { Vec::new() } else { vec![("Why he is in".into(), vec![why])] },
+                    at: e.when.timed().then_some(e.when),
                     ..Default::default()
                 });
             }
