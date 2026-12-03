@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.779", date: "3 Dec", title: "Portal opening day: a live board for a window's first day (J8) and 1 more",
+    notes: [
+      "Your staff now tells you every morning what it did in your name, with its reason and where you can change it.",
+      "A morning letter from your chief of staff lists what your staff did yesterday, grouped by duty.",
+      "Each line says what was done, how your staff read the man, and links to the screen where you can still act.",
+      "Who runs what shows the same list.",
+      "The first day of the transfer window now plays like signing day: a board shows the men who want to leave, ranked by what they mean to your team, and you decide whom to sit down with in your six hours.",
+      "Your men who asked to see you are ranked by role and stars, with your staff's read of each.",
+    ],
+  },
+  {
     v: "0.2.776", date: "3 Dec", title: "The week names the goal it serves (J14 follow-up)",
     notes: [
       "Your coordinator's Monday letter now tells you which of your goals the week is for, with where that goal stands today.",
