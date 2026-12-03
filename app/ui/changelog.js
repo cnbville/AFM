@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.754", date: "3 Dec", title: "Lean Continue: the inbox and the plan leak read kept lists (speed lane SP3) and 8 more",
+    notes: [
+      "The Holiday dialog opens almost at once now, and talks and the NIL desk no longer stall while the game sums up every starter's pay bar.",
+      "The holiday preview reads each player's money bar once instead of once per meeting.",
+      "Talks, the NIL desk and the cap board do the same.",
+      "Nothing in your world plays differently: the same seed gives the same results.",
+      "When a player leaves your team, his file there closes the same night. No old promises, suspensions, stories or meetings about him linger on your screens.",
+      "A transfer who lands at another school drops off your Rules tab, your needs list and your stories the night he lands.",
+    ],
+  },
+  {
     v: "0.2.744", date: "3 Dec", title: "Hand freed memory back after a holiday week and a save (SP1)",
     notes: [
       "The game now gives memory back right after a holiday week or a save, so it stays lighter on smaller Macs.",

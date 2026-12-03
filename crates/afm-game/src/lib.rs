@@ -387,10 +387,15 @@ impl Game {
                 self.autosave.finish_first();
                 let w = self.wm()?;
                 let (from, filed) = (w.now(), views::desk_ids(w));
-                w.continue_until_needed();
-                lane_core::after_days(w);
-                memory::hand_back();
-                Ok(views::stopped(w, from, &filed))
+                // `until: "yours"`: Continue's second gear, Next for you
+                // (lane T2), plays the stops through to the first one where
+                // something is yours. Either way the card says what of yours
+                // stands at the stop.
+                let gear = args.get("until").and_then(Value::as_str) == Some("yours");
+                let stop = lane_core::for_you::press(w, gear);
+                let mut r = views::stopped(w, from, &filed);
+                lane_core::for_you::card(w, &mut r, &stop, gear, from);
+                Ok(r)
             }
             "day" | "finish_day" => {
                 // A whole day: the rest of today, then to your next stop.

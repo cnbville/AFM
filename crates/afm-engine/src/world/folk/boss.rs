@@ -246,22 +246,25 @@ pub const REVIEW_POINT_TRUST: f32 = 0.04;
 /// course for over the whole schedule, against the bar he set (half the
 /// games when he set none). None before a game has been played.
 pub fn pace(w: &World, team: Team) -> Option<Pace> {
+    let bar = w.folk.goals.iter().filter(|g| g.season == w.year).find_map(|g| match g.kind {
+        GoalKind::Wins(n) => Some(n as f64),
+        _ => None,
+    });
+    pace_to(w, team, bar)
+}
+
+/// How the record is heading against a bar of wins (half the games when
+/// None): the wins it is on course for over the whole schedule. The
+/// scoreboard reads every wins goal with it (`standing`), so its light and
+/// his check-in read the season the same way. None before a game.
+pub fn pace_to(w: &World, team: Team, bar: Option<f64>) -> Option<Pace> {
     let (wn, l) = facts::record_now(w, team);
     let played = (wn + l) as f64;
     if played == 0.0 {
         return None;
     }
     let total = (facts::team_games(w, team).len() as f64).max(played);
-    let bar = w
-        .folk
-        .goals
-        .iter()
-        .filter(|g| g.season == w.year)
-        .find_map(|g| match g.kind {
-            GoalKind::Wins(n) => Some(n as f64),
-            _ => None,
-        })
-        .unwrap_or(total / 2.0);
+    let bar = bar.unwrap_or(total / 2.0);
     let on_course = wn as f64 / played * total;
     Some(if on_course >= bar + PACE_BAND {
         Pace::Ahead
@@ -311,7 +314,9 @@ pub(crate) fn draft_goals(w: &World, team: Team) -> Vec<GoalKind> {
             if avg_wp > 0.5 {
                 v.push(GoalKind::Postseason);
             }
-            if avg_wp > 0.7 {
+            // An independent has no conference title to win.
+            let in_conference = matches!(team, Team::College(p) if !w.programs[p].conference.contains("Independent"));
+            if avg_wp > 0.7 && in_conference {
                 v.push(GoalKind::Title);
             }
             // His class goal came in his talk after signing day when he
@@ -340,7 +345,9 @@ pub(crate) fn draft_goals(w: &World, team: Team) -> Vec<GoalKind> {
     {
         v.push(GoalKind::BeatRival);
     }
-    if level != Level::HighSchool && b.tight >= 13.0 {
+    // Fill the stadium where the gates are kept (a college's and an NFL
+    // club's books; another league keeps none, so nothing could judge it).
+    if matches!(team, Team::College(_) | Team::Nfl(_)) && b.tight >= 13.0 {
         v.push(GoalKind::Crowds);
     }
     v.truncate(5);
@@ -586,34 +593,25 @@ pub(crate) fn why_goal(w: &World, team: Team, g: GoalKind) -> String {
 fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut super::voice::Pen, f: &mut Facts) {
     let level = team.level();
     let season = s.b as i32;
-    let mut doc = Doc {
+    let ended = judge(w, team, season);
+    let met = ended.iter().filter(|x| x.1).count() as u32;
+    let total = ended.len() as u32;
+    s.docs.push(Doc {
         title: format!("The {season} review"),
         note: "What he set, and how it ended.".into(),
         cols: vec!["Goal".into(), "How it ended".into()],
-        rows: Vec::new(),
-    };
-    let mut met = 0;
-    let mut total = 0;
-    let goals: Vec<Goal> = w.folk.goals.iter().filter(|g| g.season == season).cloned().collect();
-    for g in &goals {
-        let ok = goal_met(w, team, g.kind, season);
-        total += 1;
-        met += ok as u32;
-        doc.rows.push(DocRow {
-            pid: None,
-            cells: vec![
-                super::takeover::cap_first(&g.kind.words(level)),
-                if ok { "Met".into() } else { "Missed".into() },
-            ],
-        });
-    }
-    let ended: Vec<(GoalKind, bool)> = goals.iter().map(|g| (g.kind, goal_met(w, team, g.kind, season))).collect();
-    for g in w.folk.goals.iter_mut().filter(|g| g.season == season) {
-        g.met = ended.iter().find(|x| x.0 == g.kind).map(|x| x.1);
-    }
-    s.docs.push(doc);
+        rows: ended
+            .iter()
+            .map(|(k, ok)| DocRow {
+                pid: None,
+                cells: vec![
+                    super::takeover::cap_first(&k.words(level)),
+                    if *ok { "Met".into() } else { "Missed".into() },
+                ],
+            })
+            .collect(),
+    });
     let share = if total == 0 { 0.5 } else { met as f32 / total as f32 };
-    w.folk.mine.nudge(b.key(), 0.25 * (share - 0.5));
     s.narrate(format!("{} has the season in front of {}: {met} of {total} goals met.", b.link(), b.him()));
     f.set("met", met.to_string());
     let key = if share >= 0.67 {
@@ -670,6 +668,28 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
     add_ask_picks(w, s, team);
 }
 
+/// His verdict on a season: every goal he set read on the day (`goal_met`,
+/// the scoreboard's own reading), kept on the goal, and his trust moved by
+/// the share met. The review meeting runs it, and so does a review you
+/// skipped (`hand`): he judges the season whether or not you come.
+/// A season already judged keeps its verdicts.
+pub fn judge(w: &mut World, team: Team, season: i32) -> Vec<(GoalKind, bool)> {
+    let goals: Vec<Goal> = w.folk.goals.iter().filter(|g| g.season == season).cloned().collect();
+    let fresh = goals.iter().any(|g| g.met.is_none());
+    let ended: Vec<(GoalKind, bool)> =
+        goals.iter().map(|g| (g.kind, g.met.unwrap_or_else(|| goal_met(w, team, g.kind, season)))).collect();
+    for g in w.folk.goals.iter_mut().filter(|g| g.season == season) {
+        g.met = ended.iter().find(|x| x.0 == g.kind).map(|x| x.1);
+    }
+    if fresh {
+        let met = ended.iter().filter(|x| x.1).count() as f32;
+        let share = if ended.is_empty() { 0.5 } else { met / ended.len() as f32 };
+        let b = boss(w, team);
+        w.folk.mine.nudge(b.key(), 0.25 * (share - 0.5));
+    }
+    ended
+}
+
 /// A program's recruiting class's place in its conference in a season
 /// (1 the best), from the classes' scores; None when it signed none.
 pub fn class_rank(w: &World, p: usize, season: i32) -> Option<u32> {
@@ -685,50 +705,11 @@ pub fn class_rank(w: &World, p: usize, season: i32) -> Option<u32> {
     scores.iter().position(|x| x.0 == p).map(|r| r as u32 + 1)
 }
 
-/// Whether a goal was met in a season, from the world's record.
+/// Whether a goal is met in a season: its reading on the day it is asked
+/// (`standing::of`). His review asks on its day, so the verdict is the
+/// scoreboard's light on that day (sanity check J14).
 pub fn goal_met(w: &World, team: Team, k: GoalKind, season: i32) -> bool {
-    let s = facts::seasons(w, team, 6).into_iter().find(|s| s.year == season);
-    let Some(s) = s else { return false };
-    match k {
-        GoalKind::Wins(n) => s.wins >= n as u32,
-        GoalKind::Postseason => match team {
-            Team::College(_) => s.wins >= 6,
-            Team::Nfl(_) | Team::Other(_) => !s.note.is_empty(),
-            // Your own school knows whether it made the field; the record
-            // stands in for anyone else's.
-            Team::High(h) => {
-                let desk = &w.front_office.school;
-                if desk.school == Some(h) && desk.year == season { desk.in_playoffs } else { s.wins >= 7 }
-            }
-        },
-        GoalKind::Title => s.note.contains("champion") || s.note.contains("won"),
-        GoalKind::BeatRival => want_met(w, Want::BeatRival),
-        GoalKind::Recruiting(n) => match team {
-            Team::College(p) => class_rank(w, p, season).is_some_and(|r| r <= n as u32),
-            _ => true,
-        },
-        GoalKind::Clean => !w
-            .folk
-            .courts
-            .closed
-            .iter()
-            .chain(w.folk.courts.open.iter())
-            .any(|c| c.opened.year() == season && team.roster(w).iter().any(|&i| w.people[i].player.id == c.id)),
-        GoalKind::Grades => {
-            team.roster(w)
-                .iter()
-                .filter(|&&i| {
-                    let c = &w.people[i].cal;
-                    c.academic_sit || c.fall_ineligible || c.hs_grade_out > 0
-                })
-                .count()
-                <= 2
-        }
-        GoalKind::Develop => true,
-        GoalKind::Crowds => s.wins * 2 >= s.losses * 2,
-        GoalKind::Measure(u) => super::terms::met(w, super::terms::Who::Team(team), &u, season) == Some(true),
-        GoalKind::Campaign(a) => crate::world::ground::campaign::met(w, team, &a),
-    }
+    super::standing::of(w, team, k, season).pass
 }
 
 /// Whether a booster's want is met now (promises, takeover item 14).
@@ -1241,6 +1222,10 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         return;
     }
     let Some(team) = s.team.or(Team::seat(w)) else { return };
+    // He judges the season whether or not you come to hear it.
+    if s.c == 2 {
+        judge(w, team, s.b as i32);
+    }
     let b = boss(w, team);
     w.folk.mine.nudge(b.key(), -0.06);
     s.handed = Some("nobody: you sent word you couldn't make it".into());
@@ -1313,6 +1298,29 @@ pub fn booster_push(w: &World, p: usize) -> f64 {
     (0.08 * (0.5 - t) + 0.03 * broken).clamp(-0.02, 0.06)
 }
 
+/// A season's three meetings with your boss: his goals before it, the
+/// midseason check-in and the review after the last game. Another league
+/// meets on its own season (minor bug B40): goals three weeks before the
+/// opener, the midpoint, and the review after the title game.
+pub fn meeting_days(w: &World, team: Team, season: i32) -> Option<(Date, Date, Date)> {
+    if let Team::Other(f) = team {
+        let k = crate::world::pro::other::league_of(f);
+        let (start, half, end) = crate::world::pro::other::season_span(k, season)?;
+        return Some((start.add(-21), half.add(2), end.add(4)));
+    }
+    Some(super::standing::on_dates(w, season, |y| match team.level() {
+        Level::Nfl => {
+            (y.minicamp.1.add(2), y.nfl_weeks.get(8).copied().unwrap_or(y.nfl_kickoff.add(60)), y.black_monday.add(2))
+        }
+        Level::College => (
+            y.fall_camp.add(-10),
+            y.cfb_weeks.get(6).copied().unwrap_or(y.fall_camp.add(70)).add(2),
+            y.bowl_season.1.add(4),
+        ),
+        _ => (y.hs_school_start.add(-12), y.hs_school_start.add(45), y.december_graduation.add(-5)),
+    }))
+}
+
 /// The meetings on the calendar: before the season, at midseason and after
 /// the last game.
 pub(crate) fn day(w: &mut World, d: Date) {
@@ -1321,30 +1329,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if since.days_to(d) < 20 {
         return;
     }
-    // Another league meets on its own season (minor bug B40): goals three
-    // weeks before the opener, as camp opens, the midpoint, and the review
-    // after the title game.
-    let (pre, mid, post) = if let Team::Other(f) = team {
-        let k = crate::world::pro::other::league_of(f);
-        let Some((start, half, end)) = crate::world::pro::other::season_span(k, w.year) else { return };
-        (start.add(-21), half.add(2), end.add(4))
-    } else {
-        match team.level() {
-            Level::Nfl => (
-                w.dates.minicamp.1.add(2),
-                w.dates.nfl_weeks.get(8).copied().unwrap_or(w.dates.nfl_kickoff.add(60)),
-                w.dates.black_monday.add(2),
-            ),
-            Level::College => (
-                w.dates.fall_camp.add(-10),
-                w.dates.cfb_weeks.get(6).copied().unwrap_or(w.dates.fall_camp.add(70)).add(2),
-                w.dates.bowl_season.1.add(4),
-            ),
-            _ => {
-                (w.dates.hs_school_start.add(-12), w.dates.hs_school_start.add(45), w.dates.december_graduation.add(-5))
-            }
-        }
-    };
+    let Some((pre, mid, post)) = meeting_days(w, team, w.year) else { return };
     // Each meeting goes on the calendar the day before, so its morning
     // stops for you; set on the day itself, the end of that day would hand
     // it to your staff before you saw it.
@@ -1361,10 +1346,9 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if let Some((c, title)) = which {
         let mut s = Scene::new(Kind::BossMeeting, when, title);
         s.c = c;
+        // The review judges the season just played: this football year's
+        // (the NFL's Black Monday is in its January, before the year turns).
         s.b = if c == 2 { w.year as u64 } else { 0 };
-        if c == 2 && matches!(team, Team::Nfl(_)) {
-            s.b = (w.year - 1).max(0) as u64;
-        }
         s.team = Some(team);
         s.stops = c != 1;
         s.place = match team.level() {

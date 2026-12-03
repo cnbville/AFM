@@ -103,6 +103,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** A private move that is a word with a person opens a one-on-one with him on the story's subject. It runs on the game's own moves without a key and as a live talk with one. The beat is written from how the talk went. Moves that are not a conversation stay instant (J3 covers them).
 - **Realism.** He answers as himself: his makeup, your relationship, how you talk (coach voice).
 - **Proof.** A test: the private move on a staff story makes a scene with that coach; ending it writes the beat with the talk's result.
+- **Built** 2026-12-03 (`world/storylines/private.rs`, `moves::make_after`, `view::choose_talk`, `scene::log_scene`'s hook, `tests/private_talk.rs`; how it works in `docs/reference/how-it-works/people.md`, "A private move opens the talk"). A private answer that names one person is the game's own one-on-one (a player of yours), sit-down (a coach on your staff) or call (a recruit, on the era's contact rule); the beat is written when the talk ends, from his trust and mood across it, and a talk your staff held leaves a note and no move. Two men or the leaders in stay instant (`GAPS.md`). Cut-offs and record sizes proposed, not confirmed.
 
 ### J10. A morning report from my staff
 

@@ -960,6 +960,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
 }
 
 fn log_scene(w: &mut World, s: &Scene) {
+    // A talk a story's private move opened tells its story (J9).
+    crate::world::storylines::private::ended(w, s);
     let text = if s.outcome.is_empty() {
         match &s.handed {
             Some(h) => format!("Handed to {h}."),

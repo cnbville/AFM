@@ -1183,7 +1183,10 @@
   // game day screen has its own sidebar line, not only the morning's stop.
   I.gameday = '<circle cx="6.5" cy="17" r="2.5"/><path d="M15 4l5 5M20 4l-5 5M8.5 15c2.5-4.5 5.5-6.5 9.5-6.5M15.5 6.5l2.5 2-2 2.5"/>';
   const baseCont = cont;
-  cont = async function () {
+  // Continue's arguments go through: `staff` (hand every waiting meeting
+  // on) and `until` (Next for you, lane T2). Before, this wrapper dropped
+  // them, so the waiting meetings' "Hand all on and continue" asked again.
+  cont = async function (args = {}) {
     if (S.busy) return;
     if (S.status && S.status.mine) {
       let now = null;
@@ -1197,7 +1200,7 @@
         if (!(await sure("Hand the rest of your game to your staff?", "Continue plays the day: your staff calls every snap left with your plan and rules.", "Hand it over"))) return;
       }
     }
-    await baseCont();
+    await baseCont(args);
     // The kickoff stop: the game day screen opens.
     if (S.lastLive === "Kickoff" && S.route.screen !== "gameday") go("gameday");
   };

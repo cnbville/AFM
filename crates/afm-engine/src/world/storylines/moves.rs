@@ -18,7 +18,7 @@
 //!
 //! Sizes are Claude's picks (proposed, not confirmed).
 
-use super::{BeatKind, Family, K, Part, Phase, Rating, Story, Voice, Who, add_beat};
+use super::{BeatKind, Family, K, Part, Phase, Rating, Story, Voice, Who, add_beat, private};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
 use crate::player::Trait;
@@ -1228,26 +1228,49 @@ fn fit(w: &World, s: &Story, mv: Move) -> f32 {
 /// Makes a move on a story: its beat, what it does to the story and the
 /// people, and the words for the outcome.
 pub(crate) fn make(w: &mut World, id: u32, mv: Move, said: &str) -> Vec<String> {
+    make_with(w, id, mv, said, None)
+}
+
+/// The story told after a private talk you held (sanity check J9,
+/// `private::ended`): the beat says how the talk went, and your record on
+/// the story moves by it, in place of the move's own fixed size. A talk your
+/// staff held for you leaves only a private note.
+pub(crate) fn make_after(w: &mut World, id: u32, mv: Move, said: &str, text: &str, went: private::Went) {
+    if went == private::Went::Handed {
+        add_beat(w, id, BeatKind::Private, Voice::You, 255, 0.0, text.to_string());
+        return;
+    }
+    make_with(w, id, mv, said, Some((text, went)));
+}
+
+fn make_with(w: &mut World, id: u32, mv: Move, said: &str, talked: Option<(&str, private::Went)>) -> Vec<String> {
     let Some(s) = w.storylines.get(id).cloned() else { return Vec::new() };
     if !s.phase.open() {
         return Vec::new();
     }
     // The same line twice in a week is no new move: nothing comes of it.
-    if s.beats.iter().any(|b| b.by == Voice::You && b.date.days_to(w.today) < 7 && b.text.ends_with(said)) {
+    // (A talk you held is a new move every time: it is the man's answer.)
+    if talked.is_none()
+        && s.beats.iter().any(|b| b.by == Voice::You && b.date.days_to(w.today) < 7 && b.text.ends_with(said))
+    {
         return vec!["You said that this week already; nothing new comes of it.".into()];
     }
     // Said on the story before: the papers note it's the same line again.
     let again = s.beats.iter().any(|b| b.by == Voice::You && b.text.ends_with(said));
-    let line = match (mv.public(), again) {
-        (true, false) => format!("{}: {said}", scene::your_name(w)),
-        (true, true) => format!("{}, again: {said}", scene::your_name(w)),
-        (false, false) => said.to_string(),
-        (false, true) => format!("Again: {said}"),
+    let line = match (mv.public(), again, talked) {
+        (_, _, Some((text, _))) => text.to_string(),
+        (true, false, _) => format!("{}: {said}", scene::your_name(w)),
+        (true, true, _) => format!("{}, again: {said}", scene::your_name(w)),
+        (false, false, _) => said.to_string(),
+        (false, true, _) => format!("Again: {said}"),
     };
     let seed = w.options.seed;
     let fam = s.family();
     let noise = (w.storylines.rng(seed).next() as f32 - 0.5) * 0.08;
-    let q = (fit(w, &s, mv) + 0.12 * skill(w, mv.rating(fam)) + noise).clamp(-0.6, 0.6);
+    let q = match talked {
+        Some((_, went)) => private::quality(went),
+        None => (fit(w, &s, mv) + 0.12 * skill(w, mv.rating(fam)) + noise).clamp(-0.6, 0.6),
+    };
     let credible = 0.55 + 0.45 * w.folk.mine.straight.clamp(0.0, 1.0);
     let team = crate::world::folk::Team::seat(w);
     let mut out = Vec::new();
@@ -1397,6 +1420,8 @@ pub(crate) fn make(w: &mut World, id: u32, mv: Move, said: &str) -> Vec<String> 
             }
             w.folk.mine.hard = (w.folk.mine.hard + 0.06).min(1.0);
         }
+        // A talk you held already moved him (trust and mood, in the talk).
+        Move::Private if talked.is_some() => {}
         Move::Private => {
             for id in [lead, rival].into_iter().flatten() {
                 bump_trust(w, id, 0.04 * (1.0 + z).max(0.2));
@@ -1593,6 +1618,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         consider(w, id);
     }
     w.storylines.met.retain(|m| m.1.days_to(d) < 60);
+    private::day(w);
 }
 
 fn consider(w: &mut World, id: u32) {
@@ -1739,6 +1765,27 @@ pub fn public_read(w: &World, s: &Story) -> String {
 pub(crate) fn answer(w: &mut World, sc: &mut Scene, code: u32, picked: &Pick) {
     let id = sc.a as u32;
     let mv = Move::from_code(code.saturating_sub(10));
+    // A private word with one person is a talk with him (J9).
+    if mv == Move::Private
+        && let Some(s) = w.storylines.get(id).cloned()
+        && let Some(whom) = private::with(w, &s, &picked.label)
+    {
+        match private::start(w, id, mv, &picked.label, whom, Some(sc.id)) {
+            Ok(_) => {
+                sc.narrate(picked.label.clone());
+                sc.outcome.push("The talk is open: you hold it yourself, and the story hears how it went.".into());
+                sc.end();
+            }
+            Err(why) => {
+                // Not today (no hours, or the contact rule): the answers stay.
+                sc.narrate(why);
+                for o in menu(w, &s, false) {
+                    sc.pick(10 + o.mv.code(), o.label, o.mv.name(), o.mv.tone(), &o.hint);
+                }
+            }
+        }
+        return;
+    }
     if mv.public() {
         sc.you(&scene::your_name(w), picked.label.clone());
     } else {

@@ -512,6 +512,8 @@ fn scene(w: &mut World, id: u32) -> Reply {
         .ok_or("No such meeting.")?;
     let mut v = scene_brief(w, &s);
     v["future"] = json!(future);
+    // The talk a story meeting's private answer opened (J9): the screen goes to it.
+    v["opens"] = json!(afm_engine::world::storylines::private::opened_by(w, s.id));
     v["lines"] = if future {
         let at = if s.place.is_empty() { String::new() } else { format!(", {}", s.place) };
         json!([{ "by": 0, "name": "", "text": format!("Set for {}{at}. Your staff has it on the calendar; it opens that morning.", date_text(s.date)), "tell": null }])
