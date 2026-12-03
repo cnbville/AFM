@@ -25,6 +25,21 @@ Seed 433, full scale, 8 history years, every game on the stand-in (`entry_check 
 5. **Why FCS is high.** Two parts, both outside this lane. (a) FCS rosters run about 126 a program before the House limit (14,059 players coming back in 2022 across 128 programs), against about 100 to 110 real: about 33 walk-ons coming back a program. (b) An FCS player enters at an FBS player's rate in the world (19.0% against 18.7% of those coming back in 2022), where real FCS players enter at about 0.85 of the FBS rate per roster place (NCAA 2022: 16% against 19%; the 2025 cycle: about 25% against 30%). Together they make about the 28% to 47%.
 6. **Division II, NAIA, Division III and junior colleges** share the factor too and would grow the same way. No real count exists for their football portal.
 
-## What waits on Cain
+## The choice taken (proposed, not confirmed)
 
-The era change lands FBS and is the root cause of item 20, but merging it alone puts FCS 47% over. See the decision in the thread. Sizes proposed, not confirmed.
+The era change lands FBS and is the root cause of item 20, but merging it alone puts FCS 47% over. Under Cain's night proxy (2026-12-03) the coordinator took the thread's recommended option: an FCS lane first, then both changes merge together, measured on one world. The FBS change waits on its branch (`claude/project-thread-6owien`, draft PR #771). Cain's card in the thread is still open; proposed, not confirmed. The era sizes are proposed, not confirmed too.
+
+## Handoff for the FCS lane
+
+**Start from** the branch `claude/project-thread-6owien` (the era factors: 2023 1.6, 2024 2.35, from 2025 1.83 × 1.3), so FCS is measured under the era that lands FBS. The lane's PR carries both changes, or merges after #771 is taken in.
+
+**Root cause 1: FCS rosters are oversized.** Before the House limit an FCS program carries about 126 players (14,059 coming back in the 2022 winter across 128 programs, about 87% of a roster), against about 100 to 110 real. The extra is walk-ons: about 33 come back a program, against 77 on aid. The aid side is the FCS rule of 85 players on aid (`ncaa::scholarship_rules`). Look at how a class plan fills walk-on places at FCS (`recruiting.rs`, `class_plan`, `plan.walk_on_room`) and why walk-ons stay on. FBS runs about 130 against about 119 real, a smaller version of the same thing; check whether the cause is shared. Find a real count of FCS roster sizes first (ESPN's rosters in cfbfastR-data `rosters/csv` cover every division, `docs/research/fbs-classes-and-portal-real.md` section 2 reads FBS from them).
+
+**Root cause 2: an FCS player enters at an FBS player's rate.** In the world, 19.0% of FCS players coming back entered in 2022 against 18.7% at FBS. Real FCS players enter at about 0.85 of the FBS rate per roster place (NCAA 2022: 2,085 of about 12,800 against 2,918 of about 15,500; the 2025 cycle: more than 3,200 against more than 4,900 on about 16,400 FBS roster places). The lean's base is the same by role in every division (`college.rs`, `lean_checkpoint`; `PIPELINE.portal_entry`), and the day's read is levelled per division (`stay_read.rs`). Find what keeps real FCS players home (money in play, partial aid, where a backup can go: an FBS backup has FCS as a step down with aid, an FCS backup has Division II) and build it into the lean from his situation. A flat FCS factor is the stopgap the card turned down.
+
+**What the lane must measure.** One world with the trace this thread used (a temporary `eprintln` in `portal_open` behind an env var, per division: players coming back by role and aid, entrants by role, aid and why; the code is in this doc's history, not on the branch): `entry_check 1.0 8 433 2100` with the env var, about 3 hours plus a 10-minute build (`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_LTO=off ... -j 3`). Targets, labels as the world counts them:
+- FCS: 2022 near 2,085 (NCAA); 2024 (the 2025 cycle) a little over 3,200 (ESPN, a floor).
+- FBS stays where the branch puts it: 2024 a little over 4,900, 2025 near 4,000.
+- Division I in 2025 (January 2026) over 6,700 (ESPN, a floor).
+- FCS rosters near the real count it finds.
+- If roster sizes change, FBS signees and transfers landing move too: read them against `fbs-classes-and-portal-real.md`.
