@@ -128,8 +128,14 @@ impl Reader {
     /// faster with a hard worker; measurements at once). Your own look is
     /// in your head the day you take it, and your film is written as you
     /// watch (Cain 2026-11-04: six hours of tape and no read).
+    ///
+    /// Your staff's portal tape is the exception (lane J11): a cut-up of
+    /// his college snaps, graded as it is watched, the way staffs work the
+    /// transfer portal, where a man can commit days after his name goes in.
+    /// Its read is in his file the day it is watched (proposed, not
+    /// confirmed).
     pub fn lag(&self, kind: Kind, id: u32, date: Date) -> i32 {
-        if kind.instant() || matches!(self.link, Link::Event | Link::You) {
+        if kind.instant() || kind == Kind::PortalFilm || matches!(self.link, Link::Event | Link::You) {
             return 0;
         }
         let base = 7.0 + 0.7 * (20.0 - self.work.clamp(1.0, 20.0));
@@ -227,6 +233,7 @@ pub fn sees(kind: Kind, a: Attr) -> Option<f64> {
         Kind::Film
         | Kind::HsFilm
         | Kind::CollegeFilm
+        | Kind::PortalFilm
         | Kind::ProFilm
         | Kind::CrossCheck
         | Kind::Director
@@ -408,7 +415,9 @@ fn trait_sees(kind: Kind) -> (&'static [usize], f64) {
         Kind::AllStar => (&[2, 1, 9, 0], 3.0),
         Kind::Director | Kind::Gm => (&[0, 2, 3, 1], 3.2),
         Kind::Coach => (&[2, 3, 1], 3.4),
-        Kind::Film | Kind::HsFilm | Kind::CollegeFilm | Kind::ProFilm | Kind::CrossCheck => (&[2, 3], 4.0),
+        Kind::Film | Kind::HsFilm | Kind::CollegeFilm | Kind::PortalFilm | Kind::ProFilm | Kind::CrossCheck => {
+            (&[2, 3], 4.0)
+        }
         Kind::Transcript => (&[10], 4.0),
         // On another man's tape your eye wasn't on him between the whistles.
         Kind::Combine | Kind::ProDay | Kind::Medical | Kind::Showcase | Kind::Numbers | Kind::SideFilm => (&[], 9.0),
@@ -618,6 +627,21 @@ pub fn visibility(w: &World, i: usize) -> f64 {
             if w.year < 2008 && small { 1.55 } else { 1.25 }
         }
     }
+}
+
+/// The public's read of a player: what every staff sees of him on game
+/// film and television, with the public's own lasting misread (keyed by
+/// the player, the same for every seat; wider for high schoolers and small
+/// schools, narrower for pros), so the truth can sit outside it. Centre and
+/// sd (proposed, not confirmed: the misread's sd 4 points at FBS, the
+/// read shown +-5, both times the film's visibility). The screens compare
+/// your team with its rivals on it (`reads::public` in the game), and your
+/// staff orders the portal's tape by it (`portal_tape`).
+pub fn public_read(w: &World, i: usize) -> (f64, f64) {
+    let p = &w.people[i];
+    let vis = visibility(w, i);
+    let miss = 4.0 * vis * crate::world::key_normal(0x009A_B11C, p.player.id as u64);
+    (p.player.overall() + miss, 5.0 * vis)
 }
 
 /// Reads a file: each attribute, each trait, the overall now and where he

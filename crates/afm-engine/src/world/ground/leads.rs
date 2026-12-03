@@ -257,7 +257,9 @@ impl Blank {
             // showcase measure him too.
             Blank::Size => matches!(l.kind, Kind::Camp | Kind::Showcase) || (spring && l.kind == Kind::Practice),
             Blank::Speed => matches!(l.kind, Kind::Camp | Kind::Showcase),
-            Blank::Tape => matches!(l.kind, Kind::HsFilm | Kind::Film | Kind::SideFilm | Kind::CollegeFilm),
+            Blank::Tape => {
+                matches!(l.kind, Kind::HsFilm | Kind::Film | Kind::SideFilm | Kind::CollegeFilm | Kind::PortalFilm)
+            }
             Blank::Live => matches!(l.kind, Kind::Practice | Kind::Game | Kind::Camp | Kind::Showcase),
             Blank::Character => matches!(l.kind, Kind::Call | Kind::Transcript | Kind::HomeVisit),
         }

@@ -18,7 +18,6 @@
 use afm_engine::calendar::date_text;
 use afm_engine::calendar::{Date, Event, Kind};
 use afm_engine::player::PlayingTime;
-use afm_engine::world::norms::Rated;
 use afm_engine::world::{Stage, World};
 
 use super::super::links;
@@ -80,41 +79,48 @@ fn school(w: &World, k: usize) -> String {
 
 /// One day's entrants at other schools, as one message (`days` holds
 /// each entry day with the people who entered on it).
+///
+/// Who fits is your staff's portal board (lane J11,
+/// `scouting::portal_tape`): the entrants at the positions the needs map
+/// calls thin or a hole, with a season to play for us, that your staff
+/// watched and reads at least halfway from an average backup to an
+/// average starter there; the same board your staff's portal duty goes
+/// after. The message says how many of the day's men at those positions
+/// it watched.
 pub(super) fn day_messages(pen: &mut Pen, pi: usize, days: Vec<(Date, Vec<usize>)>) {
-    use crate::lane_frontoffice::college::seasons_ahead;
+    use afm_engine::world::needs::{HOLE, SPOTS};
     if days.is_empty() {
         return;
     }
     let w = pen.w;
     let me = TeamRef::College(pi);
-    let weak = crate::lane_squadboards::needs::weak_positions(w);
-    let div = w.programs[pi].division;
+    let map = crate::lane_squadboards::needs::draw(w, me);
+    let staff_read = |k: usize| match reads::overall(w, k) {
+        Read::Range(lo, hi) => Some((lo, hi)),
+        Read::NotSeen => None,
+    };
+    let board = afm_engine::world::scouting::portal_tape::board_on(w, &map, &staff_read);
     for (d, mut ks) in days {
         let n = ks.len();
         ks.sort_by_key(|&k| (std::cmp::Reverse(rank(w, k)), w.people[k].player.id));
-        // Who fits: he plays a position the needs map calls thin or a hole,
-        // has a season to play for us and, by your staff's read, would be
-        // at least halfway from an average backup to an average starter there.
         let mut fits: Vec<(usize, Read, String)> = Vec::new();
-        for &k in &ks {
-            let p = &w.people[k];
-            let Some((spot, verdict)) = weak.get(p.player.position.name()) else { continue };
-            if seasons_ahead(w, p, div) == 0 {
-                continue;
+        let mut watched_line: Option<String> = None;
+        if let Some(b) = &board {
+            for e in b.fits().into_iter().filter(|e| ks.contains(&e.i)) {
+                let p = &w.people[e.i];
+                let Some((spot, verdict)) = b.needs.iter().find(|x| x.0 == e.pos).map(|x| (x.1, x.2)) else {
+                    continue;
+                };
+                let spot = SPOTS[spot].2.to_lowercase();
+                let state = if verdict == HOLE { "has a hole" } else { "is thin" };
+                let role = p.last_role.map(|r| views::role_words(r).to_lowercase());
+                let why = match role {
+                    Some(r) => format!("Need: our {spot} {state}. He was a {r}."),
+                    None => format!("Need: our {spot} {state}."),
+                };
+                fits.push((e.i, reads::overall(w, e.i), why));
             }
-            let read = reads::overall(w, k);
-            let Some(mid) = read.mid() else { continue };
-            let Some(m) = crate::lane_squadboards::marks(w, me, p.player.position, Rated::Overall) else { continue };
-            if mid < (m.backup + m.starter) / 2.0 {
-                continue;
-            }
-            let state = if *verdict == "Hole" { "has a hole" } else { "is thin" };
-            let role = p.last_role.map(|r| views::role_words(r).to_lowercase());
-            let why = match role {
-                Some(r) => format!("Need: our {spot} {state}. He was a {r}."),
-                None => format!("Need: our {spot} {state}."),
-            };
-            fits.push((k, read, why));
+            watched_line = watched_words(&b.tally(|e| ks.contains(&e.i)));
         }
         let stars: Vec<usize> = ks.iter().copied().filter(|&k| w.people[k].stars >= 4 || starter(w, k)).collect();
         if fits.is_empty() && stars.is_empty() {
@@ -135,6 +141,7 @@ pub(super) fn day_messages(pen: &mut Pen, pi: usize, days: Vec<(Date, Vec<usize>
             pen.dear,
             if n == 1 { "player" } else { "players" }
         )];
+        m.body.extend(watched_line);
         m.table = vec![vec![
             "Player".into(),
             "Pos".into(),
@@ -211,6 +218,53 @@ pub(super) fn day_messages(pen: &mut Pen, pi: usize, days: Vec<(Date, Vec<usize>
         m.loud = 1;
         pen.out.push(m);
     }
+}
+
+/// How much of the day's tape at our needs your staff got through, by
+/// position: "At our needs your staff watched 10 of the 13 who entered
+/// today and could play for us: offensive tackles 9 of 12, kicker 1 of 1.
+/// It passed over 1 the public's read puts well below a backup there, and
+/// 2 wait for tomorrow's tape." None when nobody entered at a position of
+/// need.
+fn watched_words(tally: &[afm_engine::world::scouting::portal_tape::Need]) -> Option<String> {
+    let here: Vec<_> = tally.iter().filter(|t| t.entrants > 0).collect();
+    let all: usize = here.iter().map(|t| t.entrants).sum();
+    if all == 0 {
+        return None;
+    }
+    let watched: usize = here.iter().map(|t| t.watched).sum();
+    let passed: usize = here.iter().map(|t| t.passed).sum();
+    let waiting = all.saturating_sub(watched + passed);
+    let parts: Vec<String> = here
+        .iter()
+        .map(|t| {
+            let (one, many) = crate::lane_ratings::pos_words(t.pos);
+            format!("{} {} of {}", if t.entrants == 1 { one } else { many }, t.watched, t.entrants)
+        })
+        .collect();
+    let how_many = match (watched, all) {
+        (1, 1) => "the one".to_string(),
+        (0, a) => format!("none of the {a}"),
+        (w, a) if w == a => format!("all {a}"),
+        (w, a) => format!("{w} of the {a}"),
+    };
+    let mut line = format!(
+        "At our needs your staff watched {how_many} who entered today and could play for us: {}.",
+        parts.join(", ")
+    );
+    match (passed, waiting) {
+        (0, 0) => {}
+        (p, 0) => line.push_str(&format!(
+            " It passed over {p}: the public's read puts {} well below a backup there.",
+            if p == 1 { "him" } else { "them" }
+        )),
+        (0, k) => line.push_str(&format!(" {k} {} for tomorrow's tape.", if k == 1 { "waits" } else { "wait" })),
+        (p, k) => line.push_str(&format!(
+            " It passed over {p} the public's read puts well below a backup there, and {k} {} for tomorrow's tape.",
+            if k == 1 { "waits" } else { "wait" }
+        )),
+    }
+    Some(line)
 }
 
 /// The players you chased who decided that day (`lines` are the front
@@ -485,6 +539,30 @@ mod tests {
         assert!(!covered(&line(Kind::News, "", "Marcus Webb entered the transfer portal.")));
         assert!(target_line("Mateo Reyes (OT) chose Riverbend over your offer."));
         assert!(!target_line("Marcus Webb entered the transfer portal."));
+    }
+
+    #[test]
+    fn the_day_says_how_much_of_its_tape_the_staff_got_through() {
+        use afm_engine::positions::Position;
+        use afm_engine::world::scouting::portal_tape::Need;
+        let need = |pos, entrants, watched, passed| Need { pos, spot: 0, verdict: "Hole", entrants, watched, passed };
+        assert_eq!(watched_words(&[need(Position::OT, 0, 0, 0)]), None, "nobody entered at a need");
+        assert_eq!(
+            watched_words(&[need(Position::OT, 12, 9, 1), need(Position::K, 1, 1, 0), need(Position::CB, 0, 0, 0)])
+                .unwrap(),
+            "At our needs your staff watched 10 of the 13 who entered today and could play for us: offensive \
+             tackles 9 of 12, kicker 1 of 1. It passed over 1 the public's read puts well below a backup there, \
+             and 2 wait for tomorrow's tape."
+        );
+        assert_eq!(
+            watched_words(&[need(Position::K, 3, 3, 0)]).unwrap(),
+            "At our needs your staff watched all 3 who entered today and could play for us: kickers 3 of 3."
+        );
+        assert_eq!(
+            watched_words(&[need(Position::S, 2, 0, 0)]).unwrap(),
+            "At our needs your staff watched none of the 2 who entered today and could play for us: safeties 0 of 2. \
+             2 wait for tomorrow's tape."
+        );
     }
 
     #[test]
