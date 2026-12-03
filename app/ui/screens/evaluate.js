@@ -137,7 +137,7 @@ function evTrips(x) {
   const rows = x.trips.map((t) => `<tr><td class="ev-date">${esc(t.date)}</td><td>${evFileLink(t.player)} <small class="ev-dim">${esc(t.player.pos)} · ${esc(t.player.class)}</small></td>
     <td>${esc(t.kind)}</td><td>${t.sent ? `Sent ${esc(t.sent)}` : "You"}</td>
     <td>${t.done ? (t.seen ? '<span class="ev-amber">Seen: the press reported it</span>' : '<span class="ev-dim">Not noticed</span>') : '<span class="ev-gold">Planned</span>'}</td></tr>`).join("");
-  return evCard("Your days out", `<p class="ev-dim">A head coach or GM turning up is news, so the interest leaks; a man you send isn't.</p>${stTable('class="ev-tbl"', `<tr><th>Date</th><th>Player</th><th>Trip</th><th>Who went</th><th>Seen</th></tr>`, rows, { text: true })}`, "wide");
+  return evCard("Your days out", `<p class="ev-dim">A head coach or GM turning up is news, so the interest leaks; a man you send isn't.</p>${stTable('class="ev-tbl"', `<tr><th>Date</th><th>Player</th><th>Trip</th><th>Who went</th><th>Seen</th></tr>`, rows, { text: true, pin: 2 })}`, "wide");
 }
 
 function evMeetings(x) {

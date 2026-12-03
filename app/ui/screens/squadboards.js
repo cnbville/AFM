@@ -323,7 +323,7 @@ function sbByPosPlan(x) {
     <div class="panel warm"><h2>${esc(x.pos)} <small>${x.starters} start · fall ${x.fall} · ${x.yours ? "your plan" : "follows your chart"}${ctl ? "" : " · the head coach's call"}</small></h2>
     ${stTable("", `<tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class in ${x.fall}</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr>`, `
     ${rows || `<tr><td class="l" colspan="7"><div class="empty">Nobody at ${esc(x.pos)} is with you in fall ${x.fall} yet: a place to recruit.</div></td></tr>`}
-    `)}${gone}
+    `, { pin: 2 })}${gone}
     <div style="display:flex;gap:10px">${x.yours && ctl ? '<button class="st-btn small glass" data-act="sbpreset">Reset this year to my chart</button>' : ""}</div></div>`;
 }
 async function sbPlanPos(el, change) {

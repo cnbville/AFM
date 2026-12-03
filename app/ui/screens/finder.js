@@ -108,7 +108,7 @@ function tfShop(x, st) {
         ${levNote}
       </div></div>`;
   const market = `<div class="panel"><h2>The market for him <small>your pro scouts' read of each club${st.open ? "" : "; tick the clubs you call"}</small></h2>
-      ${stTable('class="p3-t"', `<tr><th></th><th>Club</th><th>Their season</th><th>Need at ${esc(x.player.pos)}</th><th class="num">Cap room</th><th>Fits his cap</th><th>What he'd fetch <span style="text-transform:none;letter-spacing:0;font-weight:500">· <span style="color:var(--gold)">| your ask</span> · on your chart</span></th></tr>`, rows, { text: true })}
+      ${stTable('class="p3-t"', `<tr><th></th><th>Club</th><th>Their season</th><th>Need at ${esc(x.player.pos)}</th><th class="num">Cap room</th><th>Fits his cap</th><th>What he'd fetch <span style="text-transform:none;letter-spacing:0;font-weight:500">· <span style="color:var(--gold)">| your ask</span> · on your chart</span></th></tr>`, rows, { text: true, pin: 2 })}
       <div class="body t3" style="border-top:1px solid var(--hair)">What he'd fetch is your staff's read of where each club's offers land. Its top price stays hidden, as it does in real life. A club in the race near the deadline pays by its playoff odds.</div></div>`;
   const note = `${st.open ? "Open shop" : `Quiet shop · ${reach} club${reach === 1 ? "" : "s"}`} · ${{ best: "best offers", second: "asking a second", first: "asking a first", starter: "asking a starter back and a pick" }[st.ask]}${st.paydown ? ` · paying ${st.paydown === 0.5 ? "half" : "a quarter"} down` : ""}`;
   const act = live
@@ -143,7 +143,7 @@ function tfOffers(x, st) {
       <div><span class="lb">How he's taking it</span><b>${x.mood.knows ? (x.mood.trust >= 60 ? "Fine" : x.mood.trust >= 35 ? "Unsettled" : "Angry") : "Unaware"}</b><span class="t3">${esc(x.mood.words)}</span></div>
     </div></div>
     <div class="panel"><h2>Offers for ${esc(x.player.name)} <small>best first, on your chart · the tick is his worth to you</small></h2>
-      ${stTable('class="p3-t"', `<tr><th></th><th>Club</th><th>Offer</th><th>Against his worth</th><th>Expires</th><th></th></tr>`, `${rows || `<tr><td colspan="6"><div class="empty">No offers yet. Clubs answer in a day or two.</div></td></tr>`}${others}`, { text: true })}</div>
+      ${stTable('class="p3-t"', `<tr><th></th><th>Club</th><th>Offer</th><th>Against his worth</th><th>Expires</th><th></th></tr>`, `${rows || `<tr><td colspan="6"><div class="empty">No offers yet. Clubs answer in a day or two.</div></td></tr>`}${others}`, { text: true, pin: 2 })}</div>
     <div class="panel"><h2>The talks <small>day by day</small></h2><div class="p3-log">${log}</div></div>
     ${tfAct(s.closed ? "" : tfBtn("close", "Close the shop"), "Accepting starts the closing: owners, his new deal, the physical", best ? tfBtn("talk", "Counter the best offer", { club: best.club }, "primary") : "")}`;
 }
@@ -257,7 +257,7 @@ function tfMove(x, st) {
   const rel = m.release;
   return `${m.worth < 0 ? `<div class="p3-note"><b>Nobody takes his deal as it is.</b> Every club's read has him worth less than his pay (${m.worth} pts to you). To move him you pay with a pick, take a worse deal back or pay part of his salary down.</div>` : `<div class="p3-note"><b>His deal still has value</b> (${m.worth} pts to you). Shop him for offers instead; these are the prices to move him for nothing back.</div>`}
     <div class="panel"><h2>What it costs, club by club <small>cheapest first · hatched is your dead money, solid is cap saved this year</small></h2>
-      ${stTable('class="p3-t"', `<tr><th></th><th>Club</th><th>What it takes</th><th class="num">Your dead money</th><th class="num">Cap saved</th><th></th></tr>`, `${rows || `<tr><td colspan="6"><div class="empty">No club takes him on any terms.</div></td></tr>`}`, { text: true })}
+      ${stTable('class="p3-t"', `<tr><th></th><th>Club</th><th>What it takes</th><th class="num">Your dead money</th><th class="num">Cap saved</th><th></th></tr>`, `${rows || `<tr><td colspan="6"><div class="empty">No club takes him on any terms.</div></td></tr>`}`, { text: true, pin: 2 })}
       ${rel ? `<div class="body" style="border-top:1px solid var(--hair)"><span class="t2"><b style="color:var(--fg)">Or release him.</b> No pick leaves: ${foM(rel.dead)} lands on your cap now${rel.later ? ` and ${foM(rel.later)} next year` : ""}, saving ${foM(rel.saved)} this year.</span><span class="t3">Real example: in 2017 Houston gave Cleveland a second-round pick to take Brock Osweiler's contract.</span></div>` : ""}</div>
     ${tfAct(`<a class="st-btn small glass" data-go="fo_cap">Open the cap sheet</a>`, sel ? `${esc(sel.team.name)} · ${sel.cost > 0 ? sel.cost + " pts" : "no picks"}` : "", tfBtn("dumpgo", "Make this offer", {}, "primary", !sel || !x.open))}`;
 }

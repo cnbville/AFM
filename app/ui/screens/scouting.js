@@ -254,7 +254,7 @@ function scFileLooks(f) {
       { k: "job", t: "Job", l: true },
       { k: "kind", t: "Kind of look", l: true, div: true, f: (r) => `<span class="st-pill">${esc(r.kind)}</span>` },
       { k: "family", t: "Family", l: true },
-    ], rows, { empty: "No looks yet. Ask your staff for one from the top of the file." })}`;
+    ], rows, { pin: 2, empty: "No looks yet. Ask your staff for one from the top of the file." })}`;
 }
 
 function scFileTend(f) {
@@ -552,7 +552,7 @@ function scBoardLists(x) {
     sub = `${SC_LISTS[i]}: ${x.lists[i] ? `${x.lists[i].n} of ${x.lists[i].cap} used` : ""}. Add players from the board's side panel.`;
     cols = [...base, { k: "x", t: "", f: (r) => `<button class="st-btn small glass" data-act="sc-list" data-id="${r.id}" data-list="${i}" data-on="0">Take him off</button>` }];
   }
-  return `${chips}<p class="sub">${esc(sub)}</p>${table("sc-list-" + k.l, cols, rows, { empty: "Nobody on this list." })}`;
+  return `${chips}<p class="sub">${esc(sub)}</p>${table("sc-list-" + k.l, cols, rows, { pin: 2, empty: "Nobody on this list." })}`;
 }
 
 // ---------- the pre-draft season (scouting topic 10) ----------
@@ -734,7 +734,7 @@ screens.proscout = async () => {
     body = `<div class="filters"><div class="field" style="min-width:280px"><label>Club</label>${stMenu('data-act="sc-proclub"', [["", "Pick a club"], ...x.clubs.map((c) => [c.ref.id, c.name])], (v) => x.club && x.club.ref.id === v)}</div>${x.club ? `<span class="teamcell">${mark(x.club, 28)} ${teamLink(x.club)}</span>` : ""}</div>
       ${x.club ? table("sc-club", [...readCols, { k: "apy", t: "A year", div: true, v: (r) => (r.contract ? r.contract.apy : 0), f: (r) => (r.contract ? money(r.contract.apy) : "") }, { k: "through", t: "Through", v: (r) => (r.contract ? r.contract.through : 0), f: (r) => (r.contract ? r.contract.through : "") }], x.roster) : `<div class="panel warm">${scEmpty("Pick a club to see its roster through your pro staff's eyes.")}</div>`}`;
   } else if (tab.t === "Tryouts") {
-    body = table("sc-try", [{ k: "date", t: "Date", l: true }, { k: "name", t: "Name", l: true, f: (r) => scName(r.id, r.name) }, { k: "pos", t: "Pos", l: true }, { k: "school", t: "Where", l: true, f: scWhere }, { k: "x", t: "", f: scSign }], x.tryouts, { empty: "No tryouts yet." });
+    body = table("sc-try", [{ k: "date", t: "Date", l: true }, { k: "name", t: "Name", l: true, f: (r) => scName(r.id, r.name) }, { k: "pos", t: "Pos", l: true }, { k: "school", t: "Where", l: true, f: scWhere }, { k: "x", t: "", f: scSign }], x.tryouts, { pin: 2, empty: "No tryouts yet." });
   } else if (tab.t === "Supp") {
     body = `<p class="sub">The supplemental draft on ${esc(x.supp_date || "")}: bid a round, and if yours is the highest you give up that round next year.</p>${table("sc-supp", [...readCols, { k: "bid", t: "Your bid", div: true, f: (r) => stMenu(`class="small" data-act="sc-supp" data-id="${r.id}"`, [[0, "No bid"], ...[1, 2, 3, 4, 5, 6, 7].map((n) => [n, `Round ${n}`])], r.bid) }], x.supp, { empty: "Nobody eligible this year." })}
       ${x.supp_past.length ? `<div class="panel warm"><h2>Past supplemental picks</h2>${tbl(["Year", "Player", "Club", "Round"], x.supp_past.map((s) => [String(s.year), playerLink(s.id, s.name), s.team ? s.team.name : "Nobody", s.round || "-"]))}</div>` : ""}`;
