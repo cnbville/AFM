@@ -1460,12 +1460,16 @@ pub fn concern(w: &World, i: usize) -> (Subject, String) {
 /// screens that say what you or your staff read use this; what he says
 /// when he opens up stays [`concern`].
 pub fn concern_seen(w: &World, i: usize, seer: &crate::world::stay_seen::Seer) -> (Subject, String) {
-    let sheet = claims::player(w, i);
-    tp::on_mind(&sheet)
-        .filter(|pt| pt.known)
-        .map(|pt| (Topic::Point(pt.kind).subject(), tp::worry_words(pt)))
-        .or_else(|| worry_old_on(w, i, seer.thinks_portal(w, i)))
-        .unwrap_or_else(|| unnamed(w, i))
+    worry_seen(w, i, &claims::player(w, i), seer).map_or_else(|| unnamed(w, i), |(t, x)| (t.subject(), x))
+}
+
+/// What your staff thinks is on his mind, when something is: [`worry_on`]
+/// with the portal from your staff's read ([`concern_seen`]).
+fn worry_seen(w: &World, i: usize, sheet: &Sheet, seer: &crate::world::stay_seen::Seer) -> Option<(Topic, String)> {
+    if let Some(pt) = tp::on_mind(sheet).filter(|pt| pt.known) {
+        return Some((Topic::Point(pt.kind), tp::worry_words(pt)));
+    }
+    worry_old_on(w, i, seer.thinks_portal(w, i)).map(|(s, x)| (Topic::Subject(s), x))
 }
 
 /// No worry he would name: unhappy without saying why, or settled.
@@ -5298,7 +5302,10 @@ fn staff_line_answer(w: &mut World, s: &mut Scene, code: u32) {
         if let Some(i) = super::person(w, id) {
             let mut sc = Scene::new(Kind::OneOnOne, w.today.add(1), format!("One-on-one with {}", w.people[i].name));
             sc.a = id as u64;
-            sc.b = worry_on(w, i, &claims::player(w, i)).map_or(concern(w, i).0 as u64, |x| x.0.code());
+            // The talk opens on what your staff told you is wrong
+            // (sanity check J1), never on his lean itself.
+            let seer = crate::world::stay_seen::Seer::new(w);
+            sc.b = worry_seen(w, i, &claims::player(w, i), &seer).map_or(unnamed(w, i).0 as u64, |x| x.0.code());
             sc.place = "Your office".into();
             sc.stops = false;
             scene::add(w, sc);
