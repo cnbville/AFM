@@ -1090,24 +1090,34 @@ pub(crate) fn fence_pull(w: &World, p: &crate::world::Person, j: usize) -> f64 {
     }
 }
 
-pub(crate) fn day(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
-    let Some(since) = w.folk.mine.since else { return };
+/// Your team and its games (`facts::team_games`).
+type Covered = (Team, Vec<(Date, Team, bool)>);
+
+/// Your team and its games when the press follows it on day `d`: in
+/// season, from two weeks into the job (the NFL's from training camp).
+fn covered(w: &World, d: Date) -> Option<Covered> {
+    let team = Team::seat(w)?;
+    let since = w.folk.mine.since?;
     if since.days_to(d) < 14 {
-        return;
+        return None;
     }
-    let level = team.level();
     let games = facts::team_games(w, team);
     // The NFL's policy runs from training camp (veterans report).
-    let nfl = matches!(team, Team::Nfl(_));
-    let camp = nfl.then_some(w.dates.veterans_report);
+    let camp = matches!(team, Team::Nfl(_)).then_some(w.dates.veterans_report);
     let in_season = games.first().is_some_and(|g| d >= camp.map_or(g.0.add(-6), |c| c.min(g.0.add(-6))))
         && games.last().is_some_and(|g| d <= g.0.add(1));
-    if !in_season {
-        return;
-    }
-    // Postgame: the podium the day of a game (it waits for you).
-    if games.iter().any(|g| g.0 == d) && level != Level::HighSchool {
+    in_season.then_some((team, games))
+}
+
+/// Postgame: the podium the day of a game (it waits for you), set at the
+/// game day's dawn so it is on the day's list before any kickoff. Before,
+/// the 1 PM press step set it, so a game that kicked off before 1 PM (a
+/// noon kickoff) ended with no podium yet: the final whistle's screen and
+/// "Finish the day" named nothing, and the podium came later and lapsed
+/// unseen (full tests' game day check, after lane T5).
+pub(crate) fn podium(w: &mut World, d: Date) {
+    let Some((team, games)) = covered(w, d) else { return };
+    if games.iter().any(|g| g.0 == d) && team.level() != Level::HighSchool {
         let mut s = Scene::new(Kind::Press, d, "Postgame press conference");
         s.c = 2;
         s.stops = false;
@@ -1115,6 +1125,12 @@ pub(crate) fn day(w: &mut World, d: Date) {
         s.place = "The interview room under the stands".into();
         scene::add(w, s);
     }
+}
+
+pub(crate) fn day(w: &mut World, d: Date) {
+    let Some((team, games)) = covered(w, d) else { return };
+    let level = team.level();
+    let nfl = matches!(team, Team::Nfl(_));
     // The NFL's media policy asks the head coach for at least three days
     // in each practice week, camp through the season (minor bug B39): the
     // Monday after the game, then Wednesday and Friday, the practice days

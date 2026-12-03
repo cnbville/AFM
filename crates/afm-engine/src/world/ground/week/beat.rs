@@ -8,6 +8,7 @@
 use crate::calendar::short_text;
 use crate::calendar::{Date, Period, Weekday, YearDates, recruiting_period};
 use crate::world::World;
+use crate::world::scoreboard::Serves;
 
 /// One week's beat.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
@@ -23,6 +24,8 @@ pub struct Beat {
     pub beat: String,
     /// What is at stake.
     pub stake: String,
+    /// Which goals on your scoreboard the week serves (the letter names them).
+    pub serves: Serves,
 }
 
 impl Beat {
@@ -211,74 +214,91 @@ pub fn beat(w: &World, monday: Date) -> Beat {
     let day = |d: Date| d.weekday().name();
     let period = period_words(w, monday);
     let open = |d: Date| matches!(period_on(w, d), Period::Contact | Period::Evaluation);
-    let (beat, stake): (String, &str) = if let Some(d) = has("Signing day") {
-        (format!("signing day is {}, then your AD's office", day(d)), "The class you start from")
+    let (beat, stake, serves): (String, &str, Serves) = if let Some(d) = has("Signing day") {
+        (format!("signing day is {}, then your AD's office", day(d)), "The class you start from", Serves::Class)
     } else if has("The February meeting").is_some() {
-        ("the February meeting: the spring's goals, then the road plan".into(), "Your goals")
+        ("the February meeting: the spring's goals, then the road plan".into(), "Your goals", Serves::Class)
     } else if has("The verdict at the map").is_some() {
-        ("the verdict before the season".into(), "The verdict")
+        ("the verdict before the season".into(), "The verdict", Serves::Class)
     } else if sun.month() == 1 && monday <= pc {
-        ("Ground waits: the takeover and the portal come first".into(), "Your roster")
+        ("Ground waits: the takeover and the portal come first".into(), "Your roster", Serves::Season)
     } else if monday.month() == 1 && nsd > sun {
         if nsd <= sun.add(7) {
-            ("the last calls and home visits before signing day".into(), "The class")
+            ("the last calls and home visits before signing day".into(), "The class", Serves::Class)
         } else {
             (
                 "your staff on the road: home visits with your commits and next year's schools".into(),
                 "Saving the class; the first find",
+                Serves::Class,
             )
         }
     } else if has("Spring practice opens").is_some() {
-        ("spring practice opens: your first open practice for coaches".into(), "Warmth with many coaches")
+        (
+            "spring practice opens: your first open practice for coaches".into(),
+            "Warmth with many coaches",
+            Serves::Class,
+        )
     } else if has("Official visits open").is_some() {
-        ("official visit invitations go out: the kids book their weekends for late May and June".into(), "Who visits")
+        (
+            "official visit invitations go out: the kids book their weekends for late May and June".into(),
+            "Who visits",
+            Serves::Class,
+        )
     } else if let Some(d) = has("The spring road opens") {
         let mut b = format!("the road opens {}", day(d));
         if let Some(g) = has("The spring game") {
             b.push_str(&format!(", the spring game is {}", day(g)));
         }
-        (b, "First leads")
+        (b, "First leads", Serves::Class)
     } else if road.is_some_and(|(a, _)| a > sun && a.days_to(sun) > -8) {
-        ("the road plan for the opening: who goes where first".into(), "Being first")
+        ("the road plan for the opening: who goes where first".into(), "Being first", Serves::Class)
     } else if let Some(d) = has("The road closes") {
-        (format!("the road's last days: it closes {}", day(d)), "The days left")
+        (format!("the road's last days: it closes {}", day(d)), "The days left", Serves::Class)
     } else if has("The NFL draft").is_some() && open(monday.add(1)) {
-        ("the road, with your draft picks in every pitch".into(), "Proof")
+        ("the road, with your draft picks in every pitch".into(), "Proof", Serves::Class)
     } else if has("The services' spring update").is_some() && open(monday.add(1)) {
-        ("the road, and your finds against the services' new lists".into(), "The hunt")
+        ("the road, and your finds against the services' new lists".into(), "The hunt", Serves::Class)
     } else if open(monday.add(1)) && monday.month() <= 6 {
-        ("the road: your men at high school spring practices".into(), "Names")
+        ("the road: your men at high school spring practices".into(), "Names", Serves::Class)
     } else if has("The May list").is_some() {
-        ("the May list, then your first official visit weekend after the road".into(), "Who gets your officials")
+        (
+            "the May list, then your first official visit weekend after the road".into(),
+            "Who gets your officials",
+            Serves::Class,
+        )
     } else if has("Your signees arrive").is_some() {
-        ("your first real look at the class you signed; an official visit weekend".into(), "Commitments")
+        ("your first real look at the class you signed; an official visit weekend".into(), "Commitments", Serves::Class)
     } else if has("Your first camp").is_some() || has("Your second camp").is_some() {
-        ("your camp, and an official visit weekend".into(), "Names, times, offers")
+        ("your camp, and an official visit weekend".into(), "Names, times, offers", Serves::Class)
     } else if has("The summer dead period").is_some() {
-        ("the phones: the kids decide after their officials".into(), "Commitments")
+        ("the phones: the kids decide after their officials".into(), "Commitments", Serves::Class)
     } else if has("NIL payday").is_some() {
-        ("the announcements and the flips".into(), "Holding what you have")
+        ("the announcements and the flips".into(), "Holding what you have", Serves::Class)
     } else if has("Media days open").is_some() {
-        ("media days".into(), "Your name")
+        ("media days".into(), "Your name", Serves::Nothing)
     } else if sun.month() == 7 && monday.day() >= 18 {
-        ("your state's coaches' convention and your AD's season goals".into(), "His season goals")
+        ("your state's coaches' convention and your AD's season goals".into(), "His season goals", Serves::Season)
     } else if sun.month() == 7 {
-        ("a quiet July: a week off, if you take it".into(), "Rest, your family")
+        ("a quiet July: a week off, if you take it".into(), "Rest, your family", Serves::Family)
     } else if has("Fall camp opens").is_some() || monday.month() == 8 && monday.day() < 17 {
-        ("recruits at camp practice; the phones".into(), "The race in public")
+        ("recruits at camp practice; the phones".into(), "The race in public", Serves::Class)
     } else if monday.month() == 8 {
-        ("the verdict before the season".into(), "The verdict")
+        ("the verdict before the season".into(), "The verdict", Serves::Class)
     } else if has("Junior day").is_some() {
-        ("junior day: the families on campus, and who you offer".into(), "The juniors' first look at you")
+        (
+            "junior day: the families on campus, and who you offer".into(),
+            "The juniors' first look at you",
+            Serves::Class,
+        )
     } else {
         match period_on(w, monday.add(2)) {
-            Period::Quiet => ("your campus: visits and the phones".into(), "Interest"),
-            Period::Dead => ("the phones".into(), "Holding what you have"),
-            Period::Evaluation => ("Friday nights and your evaluation days".into(), "Names"),
-            Period::Contact => ("the road and home visits".into(), "Commitments"),
+            Period::Quiet => ("your campus: visits and the phones".into(), "Interest", Serves::Class),
+            Period::Dead => ("the phones".into(), "Holding what you have", Serves::Class),
+            Period::Evaluation => ("Friday nights and your evaluation days".into(), "Names", Serves::Class),
+            Period::Contact => ("the road and home visits".into(), "Commitments", Serves::Class),
         }
     };
-    Beat { week, monday, period, on, beat: beat_cap(beat), stake: stake.to_string() }
+    Beat { week, monday, period, on, beat: beat_cap(beat), stake: stake.to_string(), serves }
 }
 
 fn beat_cap(s: String) -> String {

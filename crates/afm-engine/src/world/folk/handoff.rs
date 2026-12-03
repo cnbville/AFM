@@ -95,6 +95,19 @@ pub struct Handoff {
     pub exact: bool,
     /// The note under the two sides.
     pub note: String,
+    /// What you can want from it, each with what it does (sanity check
+    /// J12): empty for a meeting with one aim.
+    pub aims: Vec<AimView>,
+    /// Your standing order's key among `aims` (the one picked first).
+    pub aim: Option<&'static str>,
+}
+
+/// One aim on the sheet: its key, its words and what it does.
+#[derive(Clone, Debug, Serialize)]
+pub struct AimView {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub line: String,
 }
 
 /// A meeting that falls inside a holiday, and what happens to it.
@@ -177,7 +190,7 @@ pub fn label(w: &World, s: &Scene) -> (Tone, String) {
 /// `world::decisions`). Cheap: no projection is run.
 pub fn if_not(w: &World, s: &Scene) -> String {
     match s.kind {
-        Kind::OneOnOne | Kind::FlightRisks => taker(&label(w, s).1),
+        Kind::OneOnOne | Kind::FlightRisks => with_aim(w, s, taker(&label(w, s).1)),
         k if k.is_pitch() => taker(&label(w, s).1),
         _ => {
             let f = fixed(w, s);
@@ -206,6 +219,15 @@ pub fn costs(w: &World, s: &Scene) -> Vec<String> {
 
 /// "Hand to wide receivers coach Davis" as "Wide receivers coach Davis
 /// holds it for you."
+/// A stay-or-go talk's line with your standing order (sanity check J12):
+/// "... holds it for you and asks him to stay (your standing order)."
+fn with_aim(w: &World, s: &Scene, line: String) -> String {
+    match super::aim::for_hand(w, s, None) {
+        Some(a) => format!("{} and {} (your standing order).", line.trim_end_matches('.'), a.does()),
+        None => line,
+    }
+}
+
 fn taker(label: &str) -> String {
     let who = label.strip_prefix("Hand to ").unwrap_or(label);
     let plural = who.ends_with("coaches") || who.ends_with("staffs");
@@ -607,6 +629,48 @@ fn sure_words(q: f32) -> &'static str {
     }
 }
 
+/// What keeping him does to his lean to leave at a Relationships rating, in
+/// 100 (`takeover::position_coach_word`: a factor of 1 - 0.02 × (R - 8),
+/// held to 0.85-1.05): positive eases it, negative grows it.
+fn keep_ease(rel: u8) -> i32 {
+    ((1.0 - (1.0 - 0.02 * (rel as f64 - 8.0)).clamp(0.85, 1.05)) * 100.0).round() as i32
+}
+
+/// The three aims of a stay-or-go talk, each with what the coach does and
+/// what it does to his lean to leave (sanity check J12, `aim`), at both
+/// ends of your read of the coach's Relationships.
+fn aim_views(rel: Option<(u8, u8)>, by: &str) -> Vec<AimView> {
+    let (lo, hi) = rel.unwrap_or((9, 9));
+    let (a, b) = (keep_ease(lo), keep_ease(hi));
+    let read = if rel.is_some() { ", by your read" } else { "" };
+    let lean = match (a.min(b), a.max(b)) {
+        (0, 0) => "his lean to leave barely moves".to_string(),
+        (x, y) if x >= 0 => format!("his lean to leave eases by {x} to {y} in 100{read}"),
+        (x, y) if y <= 0 => {
+            format!("his lean to leave grows by {} to {} in 100{read}: he doesn't warm to the ask", -y, -x)
+        }
+        (x, y) => format!("his lean to leave moves from {} in 100 more to {y} in 100 less{read}", -x),
+    };
+    super::aim::Aim::ALL
+        .into_iter()
+        .map(|a| {
+            let line = match a {
+                super::aim::Aim::Keep => format!("{} {}: {lean}.", up(by), a.does()),
+                super::aim::Aim::LetGo => format!(
+                    "{} {}. His lean to leave is left alone: he decides on what he already has.",
+                    up(by),
+                    a.does()
+                ),
+                super::aim::Aim::FindOut => format!(
+                    "{} asks what he's after and doesn't push. His lean to leave is left alone; his reason, your staff's read of how set he is and what would keep him come back to you.",
+                    up(by)
+                ),
+            };
+            AimView { key: a.key(), label: a.label(), line }
+        })
+        .collect()
+}
+
 fn one_on_one(w: &World, s: &Scene) -> Option<Handoff> {
     let h = talks::hand_one(w, s)?;
     let hold = talks::hold_one(w, s);
@@ -625,19 +689,11 @@ fn one_on_one(w: &World, s: &Scene) -> Option<Handoff> {
         if h.rel.is_some() { format!(": only your read of {by_whom} makes it a range") } else { String::new() },
         if h.spoke { " What you already said still lands." } else { "" }
     );
-    let mut give = vec![
+    let give = vec![
         "What he wants: his answer stays with him and his coach, and you hear it second-hand.".to_string(),
         "A promise: only you can make one.".to_string(),
     ];
-    if h.asked {
-        let (lo, hi) = h.rel.unwrap_or((9, 9));
-        let pc = |r: u8| ((0.02 * (r as f32 - 8.0)) * 100.0).round() as i32;
-        give.push(format!(
-            "Keeping him: {by_whom} asks him to stay, and his lean to leave eases by {} to {} in 100, by your read.",
-            pc(lo).max(0),
-            pc(hi).max(0)
-        ));
-    }
+    let aims = if h.asked { aim_views(h.rel, &by_whom) } else { Vec::new() };
     let hand = Side {
         title: label.clone(),
         aside: "your read".to_string(),
@@ -725,6 +781,8 @@ fn one_on_one(w: &World, s: &Scene) -> Option<Handoff> {
         hold: hold_side,
         exact: false,
         note: "Bars: the solid part is the likely move, the faint part how far it can go; the tick is no change. Your staff's read, never the true numbers.".to_string(),
+        aim: (!aims.is_empty()).then(|| w.folk.hand_aim.key()),
+        aims,
     })
 }
 
@@ -914,6 +972,8 @@ fn pitch_talk(w: &World, s: &Scene) -> Option<Handoff> {
         hold,
         exact: false,
         note: "The pull bar is scaled to what a talk can add. Where he stands in the race stays in words, as today: his wants and your case are never shown.".to_string(),
+        aims: Vec::new(),
+        aim: None,
     })
 }
 
@@ -940,6 +1000,8 @@ fn flight_risks(w: &World, s: &Scene) -> Handoff {
         hold,
         exact: false,
         note: String::new(),
+        aims: Vec::new(),
+        aim: None,
     }
 }
 
@@ -968,6 +1030,8 @@ pub fn preview(w: &World, id: u32) -> Result<Handoff, String> {
             hold,
             exact: true,
             note: "Nothing in this is hidden: the standard is the same every time.".to_string(),
+            aims: Vec::new(),
+            aim: None,
         }
     }))
 }
@@ -983,6 +1047,11 @@ fn one_line(w: &World, s: &Scene) -> (Tone, String) {
                 format!("{who}: {he}, as it would for you.")
             } else {
                 format!("{who}: {he}. You'd likely get \"{you}\".")
+            };
+            // A stay-or-go talk goes with your standing order (J12).
+            let line = match super::aim::for_hand(w, s, None) {
+                Some(a) => format!("{line} He {} (your standing order).", a.does()),
+                None => line,
             };
             (Tone::Man, line)
         }

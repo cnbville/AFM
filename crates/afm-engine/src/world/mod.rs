@@ -78,6 +78,7 @@ pub mod people;
 mod person_form;
 pub mod plans;
 pub(crate) mod polls;
+pub mod portal_day;
 pub mod power;
 pub mod pro;
 pub mod program;

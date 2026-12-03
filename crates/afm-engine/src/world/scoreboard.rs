@@ -236,6 +236,72 @@ impl Board {
     }
 }
 
+/// Which goals a week of Ground serves (sanity check J14's follow-up, report
+/// 7.2: each weekly plan says which goal it serves). Each week's beat names
+/// one (`ground::week::beat`); the letter reads them off the board.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub enum Serves {
+    /// The class: the class goals of the campaign and the boss's class goal.
+    Class,
+    /// The season's goals your boss set (his class goal is the class's).
+    Season,
+    /// Your family and the fans.
+    Family,
+    /// No goal on the board rides on this week.
+    Nothing,
+}
+
+impl Board {
+    /// The rows a week serves, the worst light first.
+    pub fn serving(&self, s: Serves) -> Vec<&Row> {
+        let mut v: Vec<&Row> = self
+            .rows
+            .iter()
+            .filter(|r| match s {
+                Serves::Class => r.group == Group::Class || (r.group == Group::Boss && r.door == Door::RecruitBoard),
+                Serves::Season => r.group == Group::Boss && r.door != Door::RecruitBoard,
+                Serves::Family => r.group == Group::Others,
+                Serves::Nothing => false,
+            })
+            .collect();
+        let rank = |l: Light| Light::ALL.iter().position(|&x| x == l).unwrap_or(0);
+        v.sort_by_key(|r| rank(r.light));
+        v
+    }
+}
+
+/// The letter's lines for a week: each open goal it serves with its light
+/// and number ("Serves: Sign a top-6 class in the conference: At risk, 4th
+/// of 17."), at most three. When nothing it serves is open, it says what is
+/// decided, or that no goal on your board rides on the week.
+pub fn serves_lines(w: &World, s: Serves) -> Vec<String> {
+    const NONE: &str = "Serves: no goal on your board rides on this week.";
+    let Some(b) = board(w) else {
+        return vec![NONE.into()];
+    };
+    let rows = b.serving(s);
+    let shown = |r: &Row| {
+        let tail = match (r.light, r.now.is_empty()) {
+            (Light::Coming, _) => format!("{}, {}", r.light.words(), r.when),
+            (_, true) => r.light.words().to_string(),
+            (_, false) => format!("{}, {}", r.light.words(), r.now),
+        };
+        format!("{}: {}", r.goal, tail)
+    };
+    let open: Vec<&&Row> = rows.iter().filter(|r| !r.light.decided()).collect();
+    if open.is_empty() {
+        return match rows.first() {
+            Some(r) => vec![format!("Serves: nothing open. {} is already decided.", shown(r))],
+            None => vec![NONE.into()],
+        };
+    }
+    let mut v: Vec<String> = open.iter().take(3).map(|r| format!("Serves: {}.", shown(r))).collect();
+    if open.len() > 3 {
+        v.push(format!("{} more goals ride on it on your scoreboard.", open.len() - 3));
+    }
+    v
+}
+
 /// Days a judged season's goals stay on the board after the review, so the
 /// verdict can be seen there (proposed, not confirmed).
 pub const KEEP_DAYS: i32 = 7;

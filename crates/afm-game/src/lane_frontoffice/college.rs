@@ -919,7 +919,41 @@ fn class_plan(w: &World, j: usize) -> Value {
         "signed": class.aid.iter().map(|x| x[1] + x[2]).sum::<usize>(),
         "count": crate::counts::class_json(&class),
         "left": crate::counts::left_json(&left),
+        "places": places_ledger(w, j),
         "by_pos": by_pos,
+    })
+}
+
+/// What the class's places are made of today and what moved them (lane J7,
+/// `class_places`): the sum with its minus, the dated lines newest first,
+/// and the men whose yes waits for a place. Your staff's estimate.
+fn places_ledger(w: &World, j: usize) -> Value {
+    use afm_engine::world::front_office::class_places as cp;
+    let now = cp::read(w, j);
+    let book = cp::book(w);
+    let raw = now.raw();
+    let lines: Vec<Value> = book
+        .lines
+        .iter()
+        .rev()
+        .take(12)
+        .map(|l| json!({ "date": views::date_text(l.date), "text": cp::words(w, l), "delta": l.delta, "ids": l.ids }))
+        .collect();
+    let since = book.last.as_ref().map(|x| views::date_text(x.0));
+    let waiting: Vec<Value> = cp::waiting(w)
+        .into_iter()
+        .filter_map(|(id, d)| {
+            let i = afm_engine::world::front_office::index_of(w, id)?;
+            Some(json!({ "id": id, "name": w.people[i].name, "pos": w.people[i].player.position.name(), "since": views::date_text(d) }))
+        })
+        .collect();
+    json!({
+        "raw": raw,
+        "over": (-raw).max(0),
+        "sum": now.sum().into_iter().map(|(label, n)| json!({ "label": label, "n": n })).collect::<Vec<_>>(),
+        "lines": lines,
+        "since": since,
+        "waiting": waiting,
     })
 }
 
@@ -992,7 +1026,12 @@ fn duties(w: &World, j: usize) -> Value {
             })
         })
         .collect();
-    json!({ "list": list, "fill": w.front_office.fill_board, "coordinator": who.trim_start_matches("Your recruiting coordinator, ").trim_end_matches(',') })
+    json!({
+        "list": list,
+        "fill": w.front_office.fill_board,
+        "coordinator": who.trim_start_matches("Your recruiting coordinator, ").trim_end_matches(','),
+        "report": super::report_json(w),
+    })
 }
 
 fn calendar(w: &World) -> Value {
@@ -1849,7 +1888,13 @@ fn promise_words(kind: u8) -> &'static str {
 /// His interest in your program while he shops, in your staff's words,
 /// and your place in his race (`portal::race`, best first) once your offer
 /// is in it (lane J6: the same read as his file's "Where you stand").
-fn portal_interest(w: &World, j: usize, i: usize, t: &desk::PortalTarget, race: &[(usize, f64)]) -> Interest {
+pub(crate) fn portal_interest(
+    w: &World,
+    j: usize,
+    i: usize,
+    t: &desk::PortalTarget,
+    race: &[(usize, f64)],
+) -> Interest {
     let mut it = portal_words(w, j, i, t, race);
     if t.offered.is_some() && t.committed.is_none() {
         it.place = super::place::line(w, j, t.id, true, race);

@@ -606,7 +606,7 @@ function crumbHtml(now) {
 
 // ---------- screens ----------
 const screens = {};
-const CRUMBS = { home: "Home", inbox: "Inbox", news: "News", calendar: "Calendar", roster: "Squad", depth: "Depth chart", training: "Training", recruiting: "Recruiting", contracts: "Contracts", player: "Player", schedule: "Schedule", games: "Game pages", game: "Game", standings: "Standings", staff: "Staff", coach: "Coach", team: "Team", search: "Search", you: "Your profile", myplayers: "My players", leaders: "Leaderboards", history: "History", settings: "Settings", compare: "Compare", studio: "Live", signingday: "Signing day" };
+const CRUMBS = { home: "Home", inbox: "Inbox", news: "News", calendar: "Calendar", roster: "Squad", depth: "Depth chart", training: "Training", recruiting: "Recruiting", contracts: "Contracts", player: "Player", schedule: "Schedule", games: "Game pages", game: "Game", standings: "Standings", staff: "Staff", coach: "Coach", team: "Team", search: "Search", you: "Your profile", myplayers: "My players", leaders: "Leaderboards", history: "History", settings: "Settings", compare: "Compare", studio: "Live", signingday: "Signing day", portalday: "Portal opening day" };
 
 // ---------- your team's screens (section 8; Lanes 10, 11 and 2 deepen them) ----------
 const CLASSES = ["Fr", "So", "Jr", "Sr"];
@@ -1108,9 +1108,10 @@ async function cont(args = {}) {
     // to your staff from its page.
     if (r.blocked) {
       const b = r.blocked;
-      // Several wait (a new year's meetings, a morning of calls): all of
-      // them at once, each with who takes it, and one way to hand them on.
-      if (b.list && b.list.length > 1) { contWaiting(b.list, args); return; }
+      // Several wait (a new year's meetings, a morning of calls), or any of
+      // today's are routine: all of them at once, each with who takes it,
+      // and one button for the routine ones.
+      if ((b.list && b.list.length > 1) || (b.routine && b.routine.length)) { contWaiting(b.list || [], args, b.routine || []); return; }
       toast(`${b.text} is waiting. Hold it or hand it to your staff first${b.more ? ` (${b.more} more after it)` : ""}.`);
       if (screens.people_scene && !(S.route.screen === "people_scene" && S.route.args && S.route.args.id === b.meeting)) go("people_scene", { id: b.meeting }); else render();
       return;
@@ -1147,19 +1148,44 @@ async function cont(args = {}) {
 }
 
 // Every meeting that holds Continue: open one to hold it, or hand them
-// all to your staff and play on (in the gear you pressed: `args`).
-async function contWaiting(list, args = {}) {
-  const rows = list.map((m) => `<button type="button" class="pin" data-meet="${m.id}"><span class="pdot"></span><span class="ptxt"><b>${esc(m.text)}</b><small>${esc(m.if_not)}</small></span><span class="when">${esc(m.kind)}</span></button>`).join("");
-  const { f, answer } = dialog(`<b>${list.length} meetings are waiting</b><small class="sub">The days play on once each is held or handed on. Open one to hold it yourself, or hand them all on: each goes as its line says.</small><div class="need-dlg">${rows}</div>`, `Hand all ${list.length} on and continue`, () => true);
+// on and play on (in the gear you pressed: `args`). Today's routine
+// meetings (a recruit's family calling, a parent's call, the takeover's
+// briefings; the seed 402 sanity check, item 26) come first under one
+// button, "Hand today's routine meetings to my staff", each with what its
+// man will do; the rest are yours, and the days stop for them still.
+async function contWaiting(list, args = {}, routine = []) {
+  const row = (m) => `<button type="button" class="pin" data-meet="${m.id}"><span class="pdot"></span><span class="ptxt"><b>${esc(m.text)}</b><small>${esc(m.if_not)}</small></span><span class="when">${esc(m.holds ? m.kind : (m.hour || m.kind))}</span></button>`;
+  const mine = list.filter((m) => !m.routine);
+  const rows = routine.length
+    ? `<small class="need-head">Routine: your staff takes these</small>${routine.map(row).join("")}${mine.length ? `<small class="need-head">Yours</small>${mine.map(row).join("")}` : ""}`
+    : list.map(row).join("");
+  const n = routine.length;
+  const title = list.length > 1 ? `${list.length} meetings are waiting` : list.length ? "A meeting is waiting" : "Today's routine meetings";
+  const sub = !n
+    ? "The days play on once each is held or handed on. Open one to hold it yourself, or hand them all on: each goes as its line says."
+    : mine.length
+      ? "Your staff takes the routine ones as each line says, the ones later today too. The days stop again for the ones that are yours: open one to hold it."
+      : "Each goes to the man its line names, the ones later today too. A call that comes in later still rings. Open one to hold it yourself.";
+  const ok = n ? `Hand today's ${n === 1 ? "routine meeting" : `${n} routine meetings`} to my staff` : `Hand all ${list.length} on and continue`;
+  const { f, answer } = dialog(`<b>${title}</b><small class="sub">${sub}</small><div class="need-dlg">${rows}</div>`, ok, () => (n ? "routine" : true));
+  // With routine ones and yours, handing them all on stays one press away.
+  if (n && mine.length) f.querySelector(".ask-actions [type=submit]").insertAdjacentHTML("beforebegin", `<button type="button" class="st-btn glass" data-dlg="all">Hand all ${list.length} waiting on</button>`);
   let opened = false;
   f.addEventListener("click", (ev) => {
-    const row = ev.target.closest("[data-meet]");
-    if (!row) return;
+    if (ev.target.closest("[data-dlg=all]")) {
+      opened = true;
+      f.querySelector("[data-dlg=no]").click();
+      cont({ ...args, staff: true });
+      return;
+    }
+    const r = ev.target.closest("[data-meet]");
+    if (!r) return;
     opened = true;
     f.querySelector("[data-dlg=no]").click();
-    go("people_scene", { id: Number(row.dataset.meet) });
+    go("people_scene", { id: Number(r.dataset.meet) });
   });
-  if (await answer) cont({ ...args, staff: true });
+  const a = await answer;
+  if (a) cont({ ...args, staff: a });
   else if (!opened) render();
 }
 

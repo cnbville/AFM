@@ -186,7 +186,7 @@ screens.recruit_board = async (a) => {
     ${fcTiles([
       [String(c.count.n), `In the class of ${year}`],
       [c.rank ? ordinal(c.rank) : "-", c.rank ? `Public rank of ${c.rank_of}` : "Not ranked yet"],
-      [String(c.left.n), "Places left · staff estimate"],
+      [String(c.left.n), c.places && c.places.over ? `Places left · ${c.places.over} over, staff estimate` : "Places left · staff estimate"],
       [sg ? String(sg.in) : "-", sg ? "Days to signing" : "No signing date"],
     ])}`;
   const ch = await api("recruit_chain").catch(() => null);
@@ -205,9 +205,27 @@ screens.recruit_board = async (a) => {
     <div class="fc-bar">${fcTabs("fcb", tabs, k.tab)}${fcGoto([["recruit_find", "Find recruits"], ["visits_desk", "Visits"], ["scouting", "Scouting"], ["calendar", "Calendar"], ["roster", "Squad"]])}</div>
     ${dvBlock("board")}
     ${yours ? fcFresh(x) : fcDuty(x.duties, "board")}
+    ${k.tab === "plan" ? "" : fcPlaceLedger(c, 5, false)}
     ${body}
   </div></div>`;
 };
+
+// What the class's places are made of and what moved them (lane J7): the
+// sum with its minus, the men whose yes waits for a place, and the dated
+// lines, newest first. Your staff's estimate, and it says so.
+function fcPlaceLedger(c, most, sum) {
+  const p = c.places;
+  if (!p || (!p.lines.length && !p.over && !p.waiting.length)) return "";
+  const wait = p.waiting.length
+    ? `<p class="fc-pl-wait"><b>${fcPlural(p.waiting.length, "yes waits", "yeses wait")} for a place:</b> ${p.waiting.map((w) => `${playerLink(w.id, w.name)} <small class="sub">${esc(w.pos)} · since ${esc(w.since)}</small>`).join(", ")}. Your staff takes no yes past the class; a place opens when a man above him signs elsewhere, you pull an offer above him or move him up, or you free one with a cut.</p>`
+    : "";
+  const over = p.over ? `<p class="fc-pl-wait"><b>The class is ${fcPlural(p.over, "place")} over:</b> ${fcPlural(p.over, "commitment")} more than your staff reckons it has places for, so the count above reads 0.</p>` : "";
+  const parts = sum
+    ? `<div class="items">${p.sum.map((x) => `<div class="item"><span class="when">${x.n > 0 ? "" : "less "}${Math.abs(x.n)}</span><span>${esc(x.label)}</span></div>`).join("")}</div>`
+    : "";
+  const lines = p.lines.slice(0, most).map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${esc(l.text)}</span></div>`).join("");
+  return `<div class="panel fc-places"><h2>What moved the class's places <small>your staff's estimate${p.since ? `, kept since ${esc(p.since)}` : ""}</small></h2>${over}${wait}${parts}${lines ? `<div class="items">${lines}</div>` : '<p class="sub">Nothing has moved them since your desk began keeping the account.</p>'}</div>`;
+}
 
 // Your fresh start at a new job: the old staff's offers still out, and a
 // new staff's reset of the board, free until its last day.
@@ -525,7 +543,9 @@ function fcPlan(x) {
       <div class="panel"><h2>Class of ${c.year} by position <small>your staff's plan: how many it would chase at each spot, on scholarship</small></h2>
         ${stTable('class="warm"', `<tr><th class="l">Pos</th><th title="Scholarship recruits your staff would chase at the spot; the class itself takes only its places">Chase</th><th title="Committed on scholarship, not signed">Committed</th><th title="Signed on scholarship, on campus early or not">Signed</th><th title="Walk-ons in the class at the spot, outside its scholarship places">Walk-ons</th><th title="Offers out, not yet answered">Offers</th><th title="Places left at the spot, your staff's estimate">Open</th></tr>`, rows)}
         <p class="sub">${esc(limit)} ${esc(c.count.words)}. The class can take ${fcPlural(c.left.n, "more commitment")}${c.left.n ? "" : ": new yeses wait for a place, and your staff takes none before"} (your staff's estimate: it moves as men decide to leave).</p></div>
+      ${fcPlaceLedger(c, 12, true)}
       <div class="panel"><h2>Who runs what <small>hand any of it to your staff, take it back any day</small></h2>${duties}${fill}</div>
+      ${foActs(x.duties.report)}
     </div>
     <div style="display:grid;gap:18px">
       <div class="panel"><h2>The recruiting calendar <small>${esc(x.calendar.today)} · ${esc(x.calendar.period)}</small></h2><div class="items">${dates || stEmpty("", "Nothing ahead this year.")}</div></div>

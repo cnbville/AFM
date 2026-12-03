@@ -4,7 +4,8 @@
 //! the college desk (board, offers, visits, portal, NIL), the high school
 //! seat, and the setup's leftovers.
 
-use serde_json::Value;
+use afm_engine::world::World;
+use serde_json::{Value, json};
 
 use crate::{Game, Reply};
 
@@ -25,4 +26,30 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         .or_else(|| college::call(game, cmd, args))
         .or_else(|| school::call(game, cmd, args))
         .or_else(|| setup::call(game, cmd, args))
+}
+
+/// What your staff did in your name, newest first (sanity check J10): each
+/// act with the man it was about, the staff's reason and the door to the
+/// screen where you can still act. "Who runs what" shows it.
+pub(crate) fn report_json(w: &World) -> Value {
+    let acts: Vec<Value> = w
+        .front_office
+        .report
+        .acts
+        .iter()
+        .rev()
+        .take(40)
+        .map(|a| {
+            json!({
+                "date": crate::views::date_text(a.date),
+                "duty": a.duty.name(),
+                "what": a.what,
+                "why": a.why,
+                "id": a.who.as_ref().map(|x| x.0),
+                "screen": a.door.screen,
+                "door": a.door.text,
+            })
+        })
+        .collect();
+    Value::Array(acts)
 }

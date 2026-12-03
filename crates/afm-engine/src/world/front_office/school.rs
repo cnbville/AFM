@@ -1227,6 +1227,15 @@ fn ready_to_move_up(w: &mut World, h: usize, d: Date) {
             w.front_office.school.moves.push((id, to));
             super::note(w, format!("Your staff moved {name} up to {}.", to.name().to_lowercase()), Some(id));
             post(w, d, format!("Your staff moved {pos} {name} up to {}: {why}", to.name().to_lowercase()), false);
+            let why = format!("{}; {}", super::report::read_words(w, i), why.trim_end_matches('.').to_lowercase());
+            super::report::school(
+                w,
+                Duty::Squads,
+                Some(i),
+                format!("Moved {name} up to {}", to.name().to_lowercase()),
+                why,
+                super::report::Door::to("school", "Take squads back, or set him down again"),
+            );
         } else {
             w.front_office.school.suggestions.push(Suggestion { id, date: d, to, why: why.clone() });
             post(
@@ -1268,6 +1277,16 @@ fn call_ups(w: &mut World, d: Date) {
             let id = w.people[i].player.id;
             w.front_office.school.moves.retain(|m| m.0 != id);
             w.front_office.school.moves.push((id, Squad::Varsity));
+            let name = w.people[i].name.clone();
+            let why = format!("{}; the JV season is over", super::report::read_words(w, i));
+            super::report::school(
+                w,
+                Duty::Squads,
+                Some(i),
+                format!("Called {name} up to the varsity"),
+                why,
+                super::report::Door::to("school", "Take squads back, or set him down again"),
+            );
         }
         post(
             w,

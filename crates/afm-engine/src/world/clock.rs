@@ -400,6 +400,8 @@ fn run_step(w: &mut World, t: u16) {
         hour::LATE => late(w, d),
         _ => {}
     }
+    // A window's opening day: your staff's tape comes in through the day.
+    super::portal_day::step(w, d, t);
     // The NFL and the people keep their own hours.
     timed("nfl", || nfl_year::step(w, d, t));
     timed("people", || super::folk::step(w, d, t));
@@ -910,6 +912,8 @@ fn late(w: &mut World, d: Date) {
     // Lane J6: where you stand in each race you are in as the day closes,
     // after the evening's recruiting and the night's portal decisions.
     timed("places", || super::front_office::places::close_day(w, d));
+    // Lane J7: what moved the class's places as the day closes.
+    timed("class places", || super::front_office::class_places::close_day(w, d));
 }
 
 /// The regular portal windows of `season`'s offseason under its rule (the
@@ -919,7 +923,7 @@ pub fn portal_windows_for(w: &World, season: i32) -> Vec<(Date, Date)> {
     portal_windows(season, transfer_rule_of(w, season)).into_iter().map(|(open, close, _)| (open, close)).collect()
 }
 
-fn transfer_rule_of(w: &World, season: i32) -> TransferRule {
+pub(crate) fn transfer_rule_of(w: &World, season: i32) -> TransferRule {
     w.changes.rules(season).transfer
 }
 
