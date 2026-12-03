@@ -34,6 +34,14 @@
 .pp-mood { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pp-h3 { margin: 6px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg3); }
 
+/* The ledger (sanity check J5): each promise's state in the left column,
+   why, the test and its days under it; the closed ones fold. */
+.pp-word .small { line-height: 1.45; }
+.pp-closed { margin-top: 4px; }
+.pp-closed summary { cursor: pointer; padding: 6px 10px; font-size: 12.5px; color: var(--fg3); }
+.pp-closed summary:hover { color: var(--fg2); }
+.pp-closed summary small { margin-left: 4px; }
+
 /* Your rules: one card a rule, its strictness on the right. */
 .pp-rules { display: grid; gap: 8px; }
 .pp-rule { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 14px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); }
