@@ -1816,6 +1816,13 @@ fn rule(w: &mut World, d: Date, case: &Case) {
         && w.clubs[t].office.owner.pet != Some(i)
     {
         pro::release(w, i, d, "released after his suspension");
+        // His stories close on it today (sanity check J3).
+        crate::world::storylines::decided::gone(
+            w,
+            crate::world::folk::Team::Nfl(t),
+            i,
+            crate::world::folk::leaving::Exit::Released,
+        );
     }
 }
 

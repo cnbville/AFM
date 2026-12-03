@@ -1175,6 +1175,13 @@ pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: mone
     ));
     if was != Some(t) {
         w.clubs[t].roster.push(i);
+        // The stories there about his position hear it (sanity check J3).
+        crate::world::storylines::decided::joined(
+            w,
+            crate::world::folk::Team::Nfl(t),
+            i,
+            crate::world::storylines::decided::How::Signed,
+        );
     }
     if let Some(f) = former
         && f != t
@@ -2827,6 +2834,12 @@ pub(crate) fn claims(w: &mut World, d: Date) {
             super::club_lets_go(w, j);
             release_with(w, j, d, "let go after a waiver claim", false, false, DeadWhy::Released);
             w.people[j].pro.as_mut().unwrap().on_waivers = false;
+            crate::world::storylines::decided::gone(
+                w,
+                crate::world::folk::Team::Nfl(t),
+                j,
+                crate::world::folk::leaving::Exit::Released,
+            );
         }
         let name = w.nfl[t].name;
         let p = &mut w.people[i];
@@ -2843,6 +2856,13 @@ pub(crate) fn claims(w: &mut World, d: Date) {
         p.note(format!("Claimed off waivers by the {name} at {age}."));
         w.clubs[t].roster.push(i);
         w.market.year_mut(year).waiver_claims += 1;
+        // The stories there about his position hear it (sanity check J3).
+        crate::world::storylines::decided::joined(
+            w,
+            crate::world::folk::Team::Nfl(t),
+            i,
+            crate::world::storylines::decided::How::Claimed,
+        );
     }
 }
 

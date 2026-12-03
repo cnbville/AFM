@@ -147,6 +147,7 @@ mod stale_games;
 mod stay_read;
 mod stay_seen;
 mod stories;
+mod story_beats;
 mod storylines;
 mod strength_split;
 mod support_departments;

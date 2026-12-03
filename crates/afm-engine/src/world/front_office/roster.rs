@@ -188,6 +188,13 @@ pub fn sign_to_squad(w: &mut World, id: u32) -> Result<String, String> {
     let age = p.row_age();
     p.note(format!("Signed to the {name} practice squad at {age}."));
     w.clubs[t].roster.push(i);
+    // The stories there about his position hear it (sanity check J3).
+    crate::world::storylines::decided::joined(
+        w,
+        crate::world::folk::Team::Nfl(t),
+        i,
+        crate::world::storylines::decided::How::Squad,
+    );
     let pname = w.people[i].name.clone();
     let text = format!("Signed {pname} to the practice squad.");
     super::note(w, text.clone(), Some(id));

@@ -10188,6 +10188,14 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
                     .school_link(j, &to_name),
             );
         }
+        // The stories at his new school about his position hear it (sanity
+        // check J3).
+        crate::world::storylines::decided::joined(
+            w,
+            super::folk::Team::College(j),
+            i,
+            crate::world::storylines::decided::How::Transfer,
+        );
     }
     w.portal_pending = waiting;
     if w.portal_pending.is_empty() {

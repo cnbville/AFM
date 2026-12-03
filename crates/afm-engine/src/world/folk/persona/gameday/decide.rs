@@ -62,5 +62,8 @@ fn suspend(w: &mut World, id: u32) -> Vec<String> {
         return vec![format!("{name} already sits your next game.")];
     }
     rules::sit(w, id, until, "suspended for a game by you".into(), Some(team));
+    // His stories hear it (sanity check J3).
+    let why = crate::world::storylines::decided::Why::Coach;
+    crate::world::storylines::decided::ruled(w, team, id, rules::Response::BenchGame, why, Some(until));
     vec![format!("{name} sits your next game.")]
 }

@@ -537,6 +537,13 @@ fn take(w: &mut World, from: usize, t: usize, i: usize, d: Date, pay: f64) {
         super::possessive(b)
     ));
     w.clubs[t].roster.push(i);
+    // The stories there about his position hear it (sanity check J3).
+    crate::world::storylines::decided::joined(
+        w,
+        crate::world::folk::Team::Nfl(t),
+        i,
+        crate::world::storylines::decided::How::Signed,
+    );
     let who = super::describe(w, i);
     market::post(
         w,

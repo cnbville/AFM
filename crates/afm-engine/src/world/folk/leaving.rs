@@ -31,7 +31,10 @@
 //!   (`ai_promise::he_left`), the sits his team gave (a suspension, a
 //!   benching, a rest, a dismissal once he lands, a club's games inside a
 //!   pro's suspension; `Sat`), the stories he leads there with a closing
-//!   beat (`STORIES`), your meetings about him and their hand-offs, the
+//!   beat (`STORIES`; the others he is in get the fact, and a cut, a release,
+//!   a trade or a dismissal closes them the moment it is decided, J3's
+//!   `storylines::decided::gone`), your meetings about him and their
+//!   hand-offs, the
 //!   "still your call" lines they left, the letters that wait on him, your
 //!   lines to his position coach, the chart changes he hadn't seen, your
 //!   council seat for him, your word in the roster meeting, the takeover's
@@ -51,7 +54,7 @@
 //! still yours is the plan's pick 6 (proposed, not confirmed).
 
 use super::Team;
-use super::scene::{self, Kind};
+use super::scene;
 use crate::calendar::Date;
 use crate::world::storylines;
 use crate::world::{Stage, World};
@@ -510,39 +513,11 @@ pub fn ending(kind: &str, exit: Exit) -> &'static str {
 }
 
 /// The open stories he leads at `team` close, each with a closing beat that
-/// says how he left, and your meeting about one closes with it.
+/// says how he left, and your meeting about one closes with it; the other
+/// stories there he is in get the fact. The same function closes them when
+/// a decision sends him away (sanity check J3, `storylines::decided`).
 fn stories(w: &mut World, i: usize, team: Team, exit: Exit) {
-    let id = w.people[i].player.id;
-    let key = storylines::team_key(team);
-    let ids: Vec<(u32, &'static str)> = w
-        .storylines
-        .open
-        .iter()
-        .filter(|s| s.phase.open() && s.team == Some(key) && s.lead_player() == Some(id))
-        .filter(|s| STORIES.contains(&s.def().key))
-        .map(|s| (s.id, s.def().key))
-        .collect();
-    if ids.is_empty() {
-        return;
-    }
-    let what = said(w, i, team, exit);
-    let here = crate::world::stories::team_in_text(w, key);
-    for (sid, kind) in ids {
-        storylines::close(w, sid, ending(kind, exit), Some(format!("{what} That ends it at {here}.")));
-        let open: Vec<u32> = w
-            .folk
-            .scenes
-            .iter()
-            .filter(|s| !s.done && s.kind == Kind::Story && s.a == sid as u64)
-            .map(|s| s.id)
-            .collect();
-        for s in open {
-            scene::leave(w, s, |_, s| {
-                s.handed = Some("nobody: he has left".into());
-                s.outcome.insert(0, format!("{what} The meeting is off."));
-            });
-        }
-    }
+    storylines::decided::gone(w, team, i, exit);
 }
 
 /// How he left, in a sentence: "Iowa dismissed Jalen Ross.", "Jalen Ross

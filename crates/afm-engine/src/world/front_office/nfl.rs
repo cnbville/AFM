@@ -1721,6 +1721,13 @@ pub fn release(w: &mut World, id: u32, june1: bool) -> Result<String, String> {
     let name = w.people[i].name.clone();
     pro::club_lets_go(w, i);
     pro::release_with(w, i, today, "released by your front office", june1, true, DeadWhy::Released);
+    // His stories close on it today (sanity check J3).
+    crate::world::storylines::decided::gone(
+        w,
+        crate::world::folk::Team::Nfl(t),
+        i,
+        crate::world::folk::leaving::Exit::Released,
+    );
     if june1 {
         w.front_office.nfl.june1.push((id, year));
     }

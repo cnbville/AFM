@@ -132,6 +132,17 @@ fn carousel(w: &mut World, d: Date, teams: &[TeamKey]) {
     }
 }
 
+/// One team's look now, on a staff move (sanity check J3,
+/// `decided::staff`): only a team the carousel already watches, so the
+/// first look of a new game still only records.
+pub(crate) fn look(w: &mut World, t: TeamKey) {
+    if !w.storylines.watch.heads.contains_key(&tcode(t)) {
+        return;
+    }
+    let d = w.today;
+    carousel(w, d, &[t]);
+}
+
 /// The stint a coach just ended at a team, if it is his last.
 fn last_stint(w: &World, c: usize, t: TeamKey) -> Option<crate::world::coach::Stint> {
     w.coaches[c].history.last().filter(|s| team_of_employer(s.employer) == t).cloned()

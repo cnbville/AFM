@@ -60,6 +60,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** At each place where you decide on a person or group that has an open story (`storylines::open_id`), write a dated beat with what you decided and move the story on: rulings (suspension, dismissal, reinstatement), roster moves (a cut, a signing at the story's position), promises, staff moves. The next-step line reads the beats. The lane lists every such place before it builds. Read first: the Claude Doc "The storyline engine" (the design named in `storylines/mod.rs`).
 - **Realism.** An AI coach's decisions reach his team's stories through the same function. How loud a beat is comes from the story's own heat.
 - **Proof.** A test: suspend a man with an open off-field story; the story holds a beat dated today that names the ruling, and its next step is no longer "the decision on his status".
+- **Built** 2026-12-03 (`world/storylines/decided.rs`, `tests/story_beats.rs`; every decision place and what it does in `docs/reference/how-it-works/people.md`, "Decisions as story beats"). Under Cain's proxy (proposed, not confirmed): which rulings the public sees (the start, a game or more, every answer to an arrest), the beats' words, a suspension ending a social media storm, which stories a signing reaches (by the position they are about), staff moves through the carousel's own look, and an AI staff's promise staying inside its building.
 
 ### J4. A leaver's file closes
 

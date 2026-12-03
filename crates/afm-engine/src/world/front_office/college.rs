@@ -3888,6 +3888,13 @@ pub fn cut(w: &mut World, id: u32) -> Result<String, String> {
         (p.name.clone(), p.player.position, p.stars >= 4 || p.last_role == Some(crate::player::PlayingTime::Starter))
     };
     w.programs[j].roster.retain(|&x| x != i);
+    // His stories close on it today (sanity check J3).
+    crate::world::storylines::decided::gone(
+        w,
+        crate::world::folk::Team::College(j),
+        i,
+        crate::world::folk::leaving::Exit::Released,
+    );
     drop_deals(w, id);
     // A multi-year deal ends with no buyout: you sent him away (item 12).
     w.people[i].cal.nil_deal = None;
