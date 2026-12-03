@@ -25,7 +25,6 @@
 .gr-dim { color: var(--sl-dim); }
 .gr-dim.sm, .sm { font-size: 12px; }
 .gr-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.gr-empty { font-size: 12.5px; color: var(--sl-dim); line-height: 1.45; margin: 0; padding: 4px 2px; }
 .gr-q { margin: 0; font-size: 14.5px; line-height: 1.45; font-style: italic; }
 .gr-q::before { content: "\201C"; } .gr-q::after { content: "\201D"; }
 .gr-q.dim { color: var(--fg2); font-size: 13px; }

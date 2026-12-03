@@ -58,7 +58,7 @@
 .fr .link { color: inherit; cursor: pointer; }
 .fr .link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .fr .fr-push { margin-left: auto; }
-.fr .fr-empty { color: var(--fr-fg2); padding: 18px 8px; text-align: center; }
+.fr .st-none { --st-none-fg: var(--fr-fg2); --st-none-fg2: var(--fr-fg2); }
 
 /* ---------- the head: the count, the rule, the hero card ---------- */
 .fr .fr-head { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(330px, 1fr); gap: 18px; align-items: start; }

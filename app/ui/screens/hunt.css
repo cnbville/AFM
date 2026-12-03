@@ -39,7 +39,7 @@
 .hn-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 16px; align-items: start; }
 .hn-col, .hn-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
-.hn-empty, .hn-note { font-size: 12.5px; color: var(--sl-dim); line-height: 1.5; margin: 6px 0; }
+.hn-note { font-size: 12.5px; color: var(--sl-dim); line-height: 1.5; margin: 6px 0; }
 .hn-dim { color: var(--sl-faint); }
 .hn-on { color: var(--sl-gold); font-weight: 600; }
 .hn-amber { color: var(--hn-amber); font-weight: 600; }

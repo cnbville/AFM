@@ -20,7 +20,6 @@
 
 .cpj-card { background: var(--cpj-panel); border-radius: 18px; box-shadow: inset 0 0 0 1px var(--hair); padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cpj-card p { margin: 0; font-size: 13.5px; line-height: 1.45; }
-.cpj-empty { color: var(--sl-dim); max-width: 640px; }
 .cpj-link { align-self: flex-start; font: inherit; font-size: 13px; font-weight: 700; padding: 0; border: 0; background: none; color: var(--cpj-gold); cursor: pointer; }
 .cpj-link:hover { text-decoration: underline; }
 

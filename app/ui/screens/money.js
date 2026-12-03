@@ -46,7 +46,7 @@ const mnOrd = (n) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return n
 function mnLine(years, series, { h = 150, fmt = mn$, zero = false } = {}) {
   const w = 560, padL = 54, padR = 12, padT = 12, padB = 22;
   const all = series.flatMap((s) => s.values).filter((v) => v != null);
-  if (years.length < 2 || !all.length) return '<div class="empty">The books open their first year this season: the chart fills as the years close.</div>';
+  if (years.length < 2 || !all.length) return stEmpty("", "The books open their first year this season: the chart fills as the years close.");
   let lo = zero ? 0 : Math.min(...all), hi = Math.max(...all);
   if (hi === lo) { hi += 1; lo -= zero ? 0 : 1; }
   const pad = (hi - lo) * 0.08; hi += pad; if (!zero) lo -= pad;
@@ -86,7 +86,7 @@ screens.money = async (a) => {
   const x = await api("money_books", a.kind ? { kind: a.kind, id: a.id } : {});
   setColors(x.team.colors);
   const b = x.books;
-  if (!b) return `<div class="pad">${pageHead({ title: "Finances" })}<div class="empty">No books for this team yet.</div></div>`;
+  if (!b) return `<div class="pad">${pageHead({ title: "Finances" })}${stEmpty("", "No books for this team yet.")}</div>`;
   const list = x.seat === "nfl" ? (x.own ? ["Overview", "Football budget", "Gate", "Report card"] : ["Overview", "Gate", "Report card"])
     : x.seat === "college" ? (x.own ? ["Overview", "Football budget", "Department", "Gate"] : ["Overview", "Department", "Gate"])
     : x.own ? ["Overview", "Equipment", "Fundraisers", "Ledger"] : ["Overview"];
@@ -141,14 +141,14 @@ function mnNfl(x, b, tab) {
 
 function mnGates(gates, h, years) {
   const rows = (gates || []).map((g) => [esc(g.date), `${teamChip(g.opp, 18)}`, esc(g.kind), mnN(g.attendance), g.sold_out ? '<span class="tag gold">Sold out</span>' : "", g.blackout ? '<span class="tag due" title="Not sold out 72 hours before kickoff: off local TV (the rule ran 1973-2014)">Blacked out</span>' : ""]);
-  const games = rows.length ? `${stTable("", `<tr><th class="l">Date</th><th class="l">Visitor</th><th class="l">Game</th><th>Crowd</th><th></th><th></th></tr>`, `${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i < 3 ? "l" : ""}">${c}</td>`).join("")}</tr>`).join("")}`, { pin: 2 })}` : '<div class="empty">No home games yet this season.</div>';
+  const games = rows.length ? `${stTable("", `<tr><th class="l">Date</th><th class="l">Visitor</th><th class="l">Game</th><th>Crowd</th><th></th><th></th></tr>`, `${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i < 3 ? "l" : ""}">${c}</td>`).join("")}</tr>`).join("")}`, { pin: 2 })}` : stEmpty("", "No home games yet this season.");
   const past = h.length ? `${stTable("", `<tr><th class="l">Season</th><th>Crowd a game</th><th>Seats</th><th>Sellouts</th><th>Blackouts</th><th>Ticket</th><th>Renewed</th></tr>`, `${h.slice().reverse().map((r) => `<tr><td class="l">${r.year}</td><td>${mnN(r.attendance)}</td><td>${mnN(r.capacity)}</td><td>${r.sellouts ?? ""}${r.home_games ? ` of ${r.home_games}` : ""}</td><td>${r.blackouts || ""}</td><td>${mn$(r.price)}</td><td>${mnPct(r.renewal)}</td></tr>`).join("")}`)}` : "";
-  return `<div class="grid2"><section class="panel"><h2>This season at home</h2>${games}</section><section class="panel"><h2>Seasons past</h2>${past || '<div class="empty">The first season closes after the Super Bowl.</div>'}</section></div>`;
+  return `<div class="grid2"><section class="panel"><h2>This season at home</h2>${games}</section><section class="panel"><h2>Seasons past</h2>${past || stEmpty("", "The first season closes after the Super Bowl.")}</section></div>`;
 }
 
 function mnCard(c, own) {
-  if (!c) return '<div class="empty">The NFLPA surveys players from 2023: the first report cards come out in late February.</div>';
-  if (c.hidden) return `<div class="empty">The ${c.year} report cards stayed inside the union: an arbitrator ruled in 2025 they can't be published. Players and agents still talk.</div>`;
+  if (!c) return stEmpty("", "The NFLPA surveys players from 2023: the first report cards come out in late February.");
+  if (c.hidden) return stEmpty("", `The ${c.year} report cards stayed inside the union: an arbitrator ruled in 2025 they can't be published. Players and agents still talk.`);
   const tone = (s) => (s >= 10 ? "var(--good)" : s >= 7 ? "var(--fg2)" : s >= 4 ? "var(--gold)" : "var(--live)");
   const rows = c.grades.map((g) => `<div class="mn-grade"><span>${esc(g.part)}</span><b style="color:${tone(g.score)}">${esc(g.grade)}</b></div>`).join("");
   return `<section class="panel"><h2>NFLPA team report card <small>${c.year} · ${mnOrd(c.rank)} of ${c.of}${c.public ? "" : " · the union's own, shared with you"}</small></h2><div class="mn-grades">${rows}</div><p class="sub">Players grade their club every year. Free agents and their agents read it; a bad grade on the owner or the food is the kind of thing an owner hears about.${c.newer_hidden ? ` The ${c.newer_hidden} cards stayed inside the union: this is the last one published.` : ""}</p></section>`;
@@ -179,14 +179,14 @@ function mnCollege(x, b, tab) {
       <div class="kv"><dt>Coaches</dt><dd>Your pay and your staff's</dd><dt>Support staff</dt><dd>Analysts, strength, nutrition, video, recruiting staff</dd><dt>Recruiting</dt><dd>Travel, visits, mail and the off-campus calendar</dd><dt>Scholarships</dt><dd>Tuition, room and board, cost of attendance</dd><dt>Revenue sharing</dt><dd>Payments to players from 2025 (the House settlement)</dd><dt>Guarantees</dt><dd>What you pay visitors to come and play</dd></div></section></div>`;
   }
   if (tab === "Department") {
-    if (!r) return `<section class="panel"><h2>${esc(x.team.name)} athletics</h2><div class="empty">${b.private ? `A private school: the department publishes no report. The federal totals (EADA) for ${b.eada ? b.eada.year : "last year"}: revenue ${b.eada ? mn$(b.eada.revenue) : "-"}, expenses ${b.eada ? mn$(b.eada.expenses) : "-"}.` : "The first report is filed when the money year closes in June."}</div></section>`;
+    if (!r) return `<section class="panel"><h2>${esc(x.team.name)} athletics</h2>${stEmpty("", `${b.private ? `A private school: the department publishes no report. The federal totals (EADA) for ${b.eada ? b.eada.year : "last year"}: revenue ${b.eada ? mn$(b.eada.revenue) : "-"}, expenses ${b.eada ? mn$(b.eada.expenses) : "-"}.` : "The first report is filed when the money year closes in June."}`)}</section>`;
     const inc = [["Conference distributions", r.conference], ["Tickets", r.tickets], ["Donations", r.donations], ["NCAA distributions", r.ncaa], ["Media rights and licensing", r.media_rights], ["Guarantees received", r.guarantees_in], ["University and students", r.support]];
     const out = [["Coaches", r.coaches], ["Scholarships", r.scholarships], ["Revenue sharing", r.rev_share], ["Debt on facilities", r.debt]];
     return `<div class="grid2"><section class="panel"><h2>Money in <small>${r.year}-${String(r.year + 1).slice(2)} · ${mn$(r.revenue)}</small></h2>${mnShare(inc.map(([n, v], i) => ({ name: n, value: v, color: MN_C[i] })))}</section>
       <section class="panel"><h2>Money out <small>${mn$(r.expenses)}${r.expenses > r.revenue ? ' · <span style="color:var(--live)">in the red</span>' : ""}</small></h2>${mnShare(out.map(([n, v], i) => ({ name: n, value: v, color: MN_C[i] })).concat([{ name: "Everything else", value: Math.max(0, r.expenses - out.reduce((a, o) => a + o[1], 0)), color: MN_C[7] }]))}</section></div>`;
   }
   // Gate
-  const past = h.length ? `${stTable("", `<tr><th class="l">Season</th><th>Crowd a game</th><th>Home games</th><th>Sellouts</th><th>Ticket</th><th>Season tickets</th><th>Renewed</th></tr>`, `${h.slice().reverse().map((y) => `<tr><td class="l">${y.year}</td><td>${mnN(y.attendance)}</td><td>${y.home_games}</td><td>${y.sellouts}</td><td>${mn$(y.price)}</td><td>${mnN(y.season_tickets)}</td><td>${mnPct(y.renewal)}</td></tr>`).join("")}`)}` : '<div class="empty">The first season closes in June.</div>';
+  const past = h.length ? `${stTable("", `<tr><th class="l">Season</th><th>Crowd a game</th><th>Home games</th><th>Sellouts</th><th>Ticket</th><th>Season tickets</th><th>Renewed</th></tr>`, `${h.slice().reverse().map((y) => `<tr><td class="l">${y.year}</td><td>${mnN(y.attendance)}</td><td>${y.home_games}</td><td>${y.sellouts}</td><td>${mn$(y.price)}</td><td>${mnN(y.season_tickets)}</td><td>${mnPct(y.renewal)}</td></tr>`).join("")}`)}` : stEmpty("", "The first season closes in June.");
   const att = mnLine(years, [{ name: "Crowd a game", values: h.map((y) => y.attendance), color: MN_C[2] }], { fmt: (v) => mnN(Math.round(v)), h: 120 });
   return `<div class="grid2"><section class="panel"><h2>Seasons past</h2>${past}</section><section class="panel"><h2>The crowd</h2>${att}<p class="sub">Season tickets renew in the spring: the price, last season and the fans' mood decide how many come back. A sellout sets the price up; empty seats hold it.</p></section></div>`;
 }
@@ -231,10 +231,10 @@ function mnHs(x, b, tab) {
       return `<div class="mn-buy ${done ? "done" : ""}"><div><b>${esc(f.name)}</b><small>${esc(f.what)} · ${f.weeks} week${f.weeks > 1 ? "s" : ""}</small></div><span class="mn-price">${f.take ? `${mn$(f.take[0])}-${mn$(f.take[1])}` : ""}</span>${going ? '<span class="tag key">Running</span>' : done ? '<span class="tag soft">Done this year</span>' : `<button class="st-btn small primary" data-act="mnhs" data-what="fundraiser" data-key="${f.key}" ${(s.running || []).length >= 2 ? "disabled" : ""}>Run it</button>`}</div>`;
     }).join("");
     return `<div class="grid2"><section class="panel"><h2>Fundraisers you run <small>the money goes to the booster club</small></h2><p class="sub">What each brings depends on the town's money and the program's name. Two at a time: the town has only so many weekends.</p><div class="mn-buys">${cards}</div></section>
-      <section class="panel"><h2>Under way</h2>${run ? `<div class="items">${run}</div>` : '<div class="empty">Nothing running.</div>'}</section></div>`;
+      <section class="panel"><h2>Under way</h2>${run ? `<div class="items">${run}</div>` : stEmpty("", "Nothing running.")}</section></div>`;
   }
   const led = (s.ledger || []).map((e) => `<div class="item"><span class="when">${esc(e.date)}</span><span>${esc(e.what)} <b style="color:${e.amount < 0 ? "var(--live)" : "var(--good)"}">${mn$(e.amount, { sign: true })}</b></span></div>`).join("");
-  return `<section class="panel"><h2>What you ran, bought and asked for</h2>${led ? `<div class="items">${led}</div>` : '<div class="empty">Nothing yet.</div>'}</section>`;
+  return `<section class="panel"><h2>What you ran, bought and asked for</h2>${led ? `<div class="items">${led}</div>` : stEmpty("", "Nothing yet.")}</section>`;
 }
 
 // ---------- the league's money ----------
@@ -254,8 +254,8 @@ screens.money_league = async (a) => {
       { k: "support", t: "University support", f: (r) => (r.support == null ? '<span class="muted" title="Private: not published">-</span>' : mn$(r.support)) },
       { k: "attendance", t: "Crowd", f: (r) => mnN(r.attendance) },
     ];
-    const deals = x.deals.length ? `<div class="items">${x.deals.map((d) => `<div class="item"><span class="when">to ${d.until}</span><span><b>${esc(d.conference)}</b> · ${mn$(d.per_school)} a school a year</span></div>`).join("")}</div>` : '<div class="empty">The real deals run through 2026; the world negotiates its own after.</div>';
-    const moves = x.moves.length ? `<div class="items">${x.moves.map((m) => `<div class="item"><span class="when">${esc(m.date)}</span><span>${esc(m.text)}</span></div>`).join("")}</div>` : '<div class="empty">No conference moves this year.</div>';
+    const deals = x.deals.length ? `<div class="items">${x.deals.map((d) => `<div class="item"><span class="when">to ${d.until}</span><span><b>${esc(d.conference)}</b> · ${mn$(d.per_school)} a school a year</span></div>`).join("")}</div>` : stEmpty("", "The real deals run through 2026; the world negotiates its own after.");
+    const moves = x.moves.length ? `<div class="items">${x.moves.map((m) => `<div class="item"><span class="when">${esc(m.date)}</span><span>${esc(m.text)}</span></div>`).join("")}</div>` : stEmpty("", "No conference moves this year.");
     body = `<div class="grid2"><section class="panel"><h2>Athletic departments <small>FBS and FCS, last money year</small></h2>${table("mnleaguecol", cols, x.rows, { sort: "revenue" })}</section><div class="col"><section class="panel"><h2>Media deals</h2>${deals}</section><section class="panel"><h2>Conference moves <small>this year</small></h2>${moves}</section></div></div>`;
   } else {
     const cols = [
@@ -310,7 +310,7 @@ screens.leagues = async (a) => {
   if (a.year != null) K.year = a.year;
   let tab = tabOf("lgtab", ["Season", "Champions", "Teams", "Rules", "Draft"], a);
   const x = await api("leagues", { ...(K.league != null ? { league: K.league } : {}), ...(K.year != null ? { year: K.year } : {}) });
-  if (!x.league) return `<div class="pad">${pageHead({ title: "Other leagues" })}<div class="empty">${esc(x.note || "No other league has played yet.")}</div></div>`;
+  if (!x.league) return `<div class="pad">${pageHead({ title: "Other leagues" })}${stEmpty("", esc(x.note || "No other league has played yet."))}</div>`;
   K.league = x.league.k;
   if (tab === "Draft" && x.league.k !== 0) tab = "Season";
   title(x.league.name, x.year ? String(x.year) : "");
@@ -319,7 +319,7 @@ screens.leagues = async (a) => {
   const s = x.season;
   let body = "";
   if (tab === "Season") {
-    if (!s) body = '<div class="empty">No season to show yet: the league opens camp three weeks before its first game.</div>';
+    if (!s) body = stEmpty("", "No season to show yet: the league opens camp three weeks before its first game.");
     else {
       const divs = [...new Set(s.table.map((r) => r.division))];
       const cfl = x.league.k === 0;
@@ -337,7 +337,7 @@ screens.leagues = async (a) => {
             const hw = g.score[0] > g.score[1], aw = g.score[1] > g.score[0];
             return `<div class="lg-game"><span class="${aw ? "win" : ""}">${teamChip(g.away, 16)}<b>${g.score[1]}</b></span><span class="${hw ? "win" : ""}">${teamChip(g.home, 16)}<b>${g.score[0]}</b></span></div>`;
           }).join("")}</div>`).join("")
-        : '<div class="empty">The scores of seasons before the last two aren\'t kept: the table and the champion are.</div>';
+        : stEmpty("", "The scores of seasons before the last two aren't kept: the table and the champion are.");
       body = `<p class="lg-status"><b>${esc(s.status)}</b></p><div class="${divs.length > 1 ? "grid2" : ""}">${tables}</div><section class="panel" style="margin-top:18px"><h2>Results <small>newest first</small></h2><div class="lg-weeks">${weeks}</div></section>`;
     }
   } else if (tab === "Champions") {
@@ -351,7 +351,7 @@ screens.leagues = async (a) => {
     for (const c of x.champions) if (c.champion) titles[c.champion.name] = (titles[c.champion.name] || 0) + 1;
     const top = Object.entries(titles).sort((p, q) => q[1] - p[1]).slice(0, 6);
     const most = top.length ? `<div class="st-tiles">${top.map(([n, c]) => mnTile(c, n)).join("")}</div>` : "";
-    body = `${most ? `<section class="panel"><h2>Most titles <small>in this world</small></h2>${most}</section>` : ""}<section class="panel" style="margin-top:18px"><h2>${esc(x.format ? x.format.title : "Title game")} by year</h2>${x.champions.length ? table("lgchamps", cols, x.champions, { tools: false }) : '<div class="empty">No season finished yet.</div>'}</section>`;
+    body = `${most ? `<section class="panel"><h2>Most titles <small>in this world</small></h2>${most}</section>` : ""}<section class="panel" style="margin-top:18px"><h2>${esc(x.format ? x.format.title : "Title game")} by year</h2>${x.champions.length ? table("lgchamps", cols, x.champions, { tools: false }) : stEmpty("", "No season finished yet.")}</section>`;
   } else if (tab === "Teams") {
     const cols = [
       { k: "team", t: "Team", l: true, f: (r) => teamChip(r.team, 20), v: (r) => r.team.name },
@@ -359,7 +359,7 @@ screens.leagues = async (a) => {
       { k: "coach", t: "Head coach", l: true, f: (r) => (r.coach ? coachLink(r.coach.id, r.coach.name) : '<span class="muted">Open</span>'), v: (r) => (r.coach ? r.coach.name : "") },
       { k: "titles", t: "Titles" },
     ];
-    body = `<section class="panel"><h2>The ${x.year || ""} teams</h2>${x.teams.length ? table("lgteams", cols, x.teams, { tools: false }) : '<div class="empty">No teams this season.</div>'}</section>`;
+    body = `<section class="panel"><h2>The ${x.year || ""} teams</h2>${x.teams.length ? table("lgteams", cols, x.teams, { tools: false }) : stEmpty("", "No teams this season.")}</section>`;
   } else if (tab === "Rules") {
     const f = x.format;
     const fmt = f ? `<div class="kv">${[["Season", `${f.games} games from ${esc(f.start)}`], ["Playoffs", esc(f.playoffs)], ["Title game", esc(f.title)], ["Roster", `${f.roster} players`]].map(([k, v]) => `<div class="kvline"><span>${k}</span><b>${v}</b></div>`).join("")}</div>` : "";
@@ -374,8 +374,8 @@ screens.leagues = async (a) => {
       { k: "school", t: "School", l: true },
     ];
     body = x.league.k !== 0
-      ? '<div class="empty">Only the CFL holds a draft: the other leagues sign their players from the street, and the spring leagues held theirs before the world began.</div>'
-      : `<section class="panel"><h2>The ${x.year} CFL draft <small>Canadians from U Sports and American colleges, eight rounds</small></h2>${x.draft.length ? table("lgdraft", cols, x.draft, { tools: false }) : '<div class="empty">No draft held that year in this world.</div>'}</section>`;
+      ? stEmpty("", "Only the CFL holds a draft: the other leagues sign their players from the street, and the spring leagues held theirs before the world began.")
+      : `<section class="panel"><h2>The ${x.year} CFL draft <small>Canadians from U Sports and American colleges, eight rounds</small></h2>${x.draft.length ? table("lgdraft", cols, x.draft, { tools: false }) : stEmpty("", "No draft held that year in this world.")}</section>`;
   }
   const lgTabs = ["Season", "Champions", "Teams", "Rules", ...(x.league.k === 0 ? ["Draft"] : [])];
   return `<div class="pad lg">${pageHead({ kicker: "Other leagues", title: esc(x.league.name), sub: "Full leagues on the engine under their own rule books: their players, coaches and champions live in the same world as yours.", actions: years, goto: gotoFor("leagues", a, x) })}${chips}${pageTabs(tabs("lgtab", lgTabs, tab))}<div class="tabbody">${body}</div></div>`;
@@ -387,7 +387,7 @@ screens.league_team = async (a) => {
   setColors(t.colors);
   title(t.name, x.league.short);
   const cfl = x.league.k === 0;
-  const staff = x.staff.length ? `<div class="items">${x.staff.map((c) => `<div class="item"><span class="when">${esc(c.role)}</span><span>${coachLink(c.id, c.name)} <small class="muted">age ${c.age}</small></span></div>`).join("")}</div>` : '<div class="empty">No staff named: the club hires before camp.</div>';
+  const staff = x.staff.length ? `<div class="items">${x.staff.map((c) => `<div class="item"><span class="when">${esc(c.role)}</span><span>${coachLink(c.id, c.name)} <small class="muted">age ${c.age}</small></span></div>`).join("")}</div>` : stEmpty("", "No staff named: the club hires before camp.");
   const cols = [
     { k: "name", t: "Name", l: true, f: (r) => playerLink(r.id, r.name) + (r.national ? ' <span class="st-pill" title="Canadian: counts toward the ratio">CAN</span>' : ""), v: (r) => r.name },
     { k: "pos", t: "Pos" },
@@ -396,10 +396,10 @@ screens.league_team = async (a) => {
     { k: "nfl_years", t: "NFL yrs", tip: "Accrued NFL seasons" },
     { k: "line", t: "This season", l: true, wrap: true, f: (r) => esc(r.line || ""), v: (r) => r.line || "" },
   ];
-  const roster = x.roster.length ? table("lgroster", cols, x.roster, { groupBy: (r) => r.pos }) : '<div class="empty">No one under contract: the roster fills at camp.</div>';
-  const games = x.games.length ? `<div class="items">${x.games.slice().reverse().map((g) => `<div class="item"><span class="when">${g.round ? `Playoffs ${g.round}` : `Week ${g.week}`}</span><span>${g.home ? "vs" : "at"} ${teamA(g.opp)} · <b>${esc(g.result)}</b></span></div>`).join("")}</div>` : '<div class="empty">No games yet this season.</div>';
+  const roster = x.roster.length ? table("lgroster", cols, x.roster, { groupBy: (r) => r.pos }) : stEmpty("", "No one under contract: the roster fills at camp.");
+  const games = x.games.length ? `<div class="items">${x.games.slice().reverse().map((g) => `<div class="item"><span class="when">${g.round ? `Playoffs ${g.round}` : `Week ${g.week}`}</span><span>${g.home ? "vs" : "at"} ${teamA(g.opp)} · <b>${esc(g.result)}</b></span></div>`).join("")}</div>` : stEmpty("", "No games yet this season.");
   const next = x.upcoming.length ? `<div class="items">${x.upcoming.map((g) => `<div class="item"><span class="when">${esc(g.date)}</span><span>${g.home ? "vs" : "at"} ${teamA(g.opp)}</span></div>`).join("")}</div>` : "";
-  const seasons = x.seasons.length ? table("lgseasons", [{ k: "year", t: "Season" }, { k: "record", t: "Record", l: true }, { k: "note", t: "", l: true }], x.seasons, { tools: false }) : '<div class="empty">No season finished in this world yet.</div>';
+  const seasons = x.seasons.length ? table("lgseasons", [{ k: "year", t: "Season" }, { k: "record", t: "Record", l: true }, { k: "note", t: "", l: true }], x.seasons, { tools: false }) : stEmpty("", "No season finished in this world yet.");
   const rec = x.record ? `<span><b>${esc(x.record.text)}</b> in ${x.record.year} · ${x.record.pf}-${x.record.pa} points</span>` : "";
   return `<div class="hero" style="--c1:${t.colors[0]};--c2:${t.colors[1] || t.colors[0]}"><div class="art"></div>${(typeof logoHero === "function" && logoHero(t)) || `<div class="st-outline">${esc(initials(t.name))}</div>`}<div class="copy"><div class="st-label">${esc(x.league.name)}${x.division ? " · " + esc(x.division) : ""}</div><h1>${esc(t.name)}</h1>
     <div class="meta">${rec}<span>${esc(x.city)}</span>${x.titles ? `<span>${x.titles} title${x.titles > 1 ? "s" : ""}</span>` : ""}${cfl ? `<span>${x.nationals} Canadians</span>` : ""}${x.playing ? "" : "<span>Not playing this year</span>"}</div>

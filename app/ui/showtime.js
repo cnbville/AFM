@@ -539,6 +539,25 @@ function stToggle(attrs, on, html) {
   return `<button type="button" ${stPartAttrs("st-toggle", attrs)} aria-pressed="${!!on}"><i aria-hidden="true"></i>${html ? `<span>${html}</span>` : ""}</button>`;
 }
 
+// A place with nothing in it yet (sanity check seed 402, K4): three slots.
+// `what` says what is empty, in words (markup, so escape what is the game's);
+// `when` says when it fills; `go` is the way to the place that fills it: an
+// object `{ label, screen, args }` for a link to a screen, `{ label, act, data }`
+// for a button (data: attributes without the `data-` prefix), or markup
+// already built. `attrs` are the part's own, as written on a tag; its classes
+// join the part's (`small` for a card's corner or a table's cell). The last
+// two slots are left out when there is nothing true to say in them.
+function stEmpty(attrs, what, when, go) {
+  let way = "";
+  if (go && typeof go === "object") {
+    const a = Object.entries(go.data || {}).map(([k, v]) => ` data-${k}="${stMenuEsc(v)}"`).join("");
+    way = go.screen != null
+      ? `<a class="st-btn small glass" data-go="${stMenuEsc(go.screen)}"${go.args ? ` data-args='${stMenuEsc(JSON.stringify(go.args))}'` : ""}${a}>${stMenuEsc(go.label)}</a>`
+      : `<button type="button" class="st-btn small glass" data-act="${stMenuEsc(go.act)}"${a}>${stMenuEsc(go.label)}</button>`;
+  } else if (go) way = String(go);
+  return `<div ${stPartAttrs("st-none", attrs)} role="note"><b>${what ?? ""}</b>${when ? `<p>${when}</p>` : ""}${way ? `<div class="st-actions">${way}</div>` : ""}</div>`;
+}
+
 // The arrow keys move along a row of tabs or a switch (focus only; Enter or
 // Space picks). Home and End go to its ends.
 document.addEventListener("keydown", (ev) => {

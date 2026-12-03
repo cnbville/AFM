@@ -35,7 +35,7 @@ const soTeam = (t) => (t ? teamChip(t, 18) : "");
 const soRec = (w, l, t) => `${w}-${l}${t ? `-${t}` : ""}`;
 const soPct = (v) => (v == null ? "" : String(v.toFixed(3)).replace(/^0/, ""));
 const soPlural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
-const soEmpty = (t) => `<div class="empty">${esc(t)}</div>`;
+const soEmpty = (t) => stEmpty("", esc(t));
 const soPanel = (h, body, sub) => `<section class="panel"><h2>${h}${sub ? ` <small>${sub}</small>` : ""}</h2>${body}</section>`;
 const soMoney = (n) => (n >= 1e6 ? `$${(n / 1e6).toFixed(n % 1e6 ? 2 : 0)}M` : n >= 1000 ? `$${Math.round(n / 1000)}K` : `$${n}`);
 
@@ -93,7 +93,7 @@ screens.office = async (a) => {
     const items = shown.map((m) => `<figure class="so-obj so-${s.key}" tabindex="0">${soGlyph(s.key)}<figcaption><b>${m.year}</b><span>${rich(m.text)}</span>${m.team ? `<small>${esc(m.team.name)}</small>` : ""}</figcaption></figure>`).join("");
     const none = { ring: "Room for your first ring.", trophy: "A title or a rivalry trophy goes here.", gameball: "The players hand you a ball after the big wins.", cover: "A magazine cover lands here when one puts you on it.", photo: "Photos from the days that mattered.", gift: "What people give you over the years.", plaque: "Plaques and honors." }[s.key];
     const more = all.length > 10 ? `<button class="so-more" data-act="soshelf" data-k="${s.key}">${open ? "Fewer" : `All ${all.length}`}</button>` : "";
-    return `<div class="so-shelf"><div class="so-shelf-head"><span class="st-label">${esc({ ring: "Rings", trophy: "Trophies", gameball: "Game balls", cover: "Magazine covers", photo: "Photos", gift: "Gifts", plaque: "Plaques" }[s.key] || s.kind)}</span><small>${all.length || ""}</small>${more}</div><div class="so-shelf-row">${items || `<div class="so-shelf-none">${esc(none)}</div>`}</div><div class="so-board"></div></div>`;
+    return `<div class="so-shelf"><div class="so-shelf-head"><span class="st-label">${esc({ ring: "Rings", trophy: "Trophies", gameball: "Game balls", cover: "Magazine covers", photo: "Photos", gift: "Gifts", plaque: "Plaques" }[s.key] || s.kind)}</span><small>${all.length || ""}</small>${more}</div><div class="so-shelf-row">${items || stEmpty("", esc(none))}</div><div class="so-board"></div></div>`;
   };
   const road = x.stints.length
     ? `<div class="items">${x.stints.slice().reverse().map((s) => `<div class="item"><span class="when">${s.now ? `${s.from}-now` : s.from === s.to ? s.from : `${s.from}-${s.to}`}</span><span>${soTeam(s.team)}${s.now ? ' <span class="tag soft">Now</span>' : ""}</span></div>`).join("")}</div>`

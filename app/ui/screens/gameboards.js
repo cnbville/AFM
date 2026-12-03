@@ -48,7 +48,7 @@ function bdSegs(key, field, list, cur, cls = "", extra = "") {
 function bdCells(list) {
   return `<div class="bd-cells">${list.map((c) => `<div class="bd-cell${c.bad || c.warn ? " bad" : ""}"${c.tip ? ` title="${esc(c.tip)}"` : ""}><span class="st-label">${esc(c.k)}</span><b class="bd-cond">${c.html != null ? c.html : esc(c.v)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ""}</div>`).join("")}</div>`;
 }
-const bdEmpty = (t) => `<div class="bd-empty">${esc(t)}</div>`;
+const bdEmpty = (t) => stEmpty("", esc(t));
 const bdTeam = (t, text) => (t && t.ref ? teamLink(t, text) : esc(text || (t && t.name) || ""));
 Object.assign(CORE_MORE, {
   "bd-pick": (el) => {

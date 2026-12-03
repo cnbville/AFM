@@ -21,13 +21,13 @@ screens.capitalpecking = async () => {
   let x;
   try { x = await api("capital_pecking", {}); } catch (e) {
     title("Pecking order", "");
-    return `<div class="pad sl cpk"><section class="cpk-card"><div class="cpk-k">Capital</div><p class="cpk-empty">${esc(e.message || String(e))}</p></section></div>`;
+    return `<div class="pad sl cpk"><section class="cpk-card"><div class="cpk-k">Capital</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
   }
   title("Pecking order", x.program);
   const head = `<div class="cpk-top"><div class="cpk-t"><div class="cpk-k">Capital · ${esc(x.program)}</div><h1>Pecking order</h1></div><small class="cpk-dim">${esc(dateText(x.today))}</small></div>`;
   const p = x.pecking;
   if (!p) {
-    return `<div class="pad sl cpk">${head}<section class="cpk-card"><div class="cpk-k">Nothing ranked yet</div><p class="cpk-empty">The press ranks every conference's facilities each July, and recruiting sites quote it. The first order comes out this July.</p></section>${cpkRumors(x)}</div>`;
+    return `<div class="pad sl cpk">${head}<section class="cpk-card"><div class="cpk-k">Nothing ranked yet</div>${stEmpty("", "The press ranks every conference's facilities each July, and recruiting sites quote it.", "The first order comes out this July.")}</section>${cpkRumors(x)}</div>`;
   }
   return `<div class="pad sl cpk">${head}<div class="cpk-cols"><section class="cpk-card cpk-table">${cpkTable(p)}</section><div class="cpk-side">${cpkYears(x)}${cpkRumors(x)}</div></div></div>`;
 };

@@ -25,7 +25,7 @@ const TR_TIPS = {};
 let trSeq = 0;
 function trChart({ xs, series, band, fmt, xfmt = String, tips, label, h = 200, w = 560 }) {
   const vals = [...series.flatMap((s) => s.pts.map((p) => p[1])), ...(band || []).flatMap((b) => [b[1], b[2]])].filter((v) => v != null && Number.isFinite(v));
-  if (!vals.length || !xs.length) return '<div class="empty small">Nothing counted yet.</div>';
+  if (!vals.length || !xs.length) return stEmpty('class="small"', "Nothing counted yet.");
   const W = w, H = h, L = 58, R = 70, T = 10, B = 26;
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const pad = (hi - lo) * 0.1 || Math.abs(hi) * 0.05 || 1;
@@ -143,7 +143,7 @@ async function trLeague(K) {
   K.stats = x.stats.map((s) => s.key);
   const where = x.level === "college" ? stMenu('data-act="trsel" data-k="division" aria-label="Division"', x.divisions, (d) => d === x.division) : x.level === "hs" ? stMenu('data-act="trsel" data-k="state" aria-label="State"', Object.keys(STATE_NAMES).map((c) => [c, STATE_NAMES[c]]), (c) => c === x.state) : "";
   const bar = `<div class="tbar">${dtSeg("trlevel", DT_LEVELS, x.level)}${where}<span class="tspace"></span><span class="muted small">${x.rows.length} seasons · ${esc(x.scope)}</span></div>`;
-  if (!x.rows.length) return `${bar}<div class="empty">No season counted at this level yet.</div>`;
+  if (!x.rows.length) return `${bar}${stEmpty("", "No season counted at this level yet.")}`;
   const ys = x.rows.map((r) => r.year);
   const charts = x.stats.map((s, k) => {
     const pts = x.rows.map((r) => [r.year, r.cells[k] ? r.cells[k].v : null]);
@@ -165,9 +165,9 @@ async function trLeague(K) {
 async function trTeam(K) {
   const t = K.team || (S.status && S.status.mine ? S.status.mine.ref : null);
   const finder = `<div class="tbar tr-find"><input class="ssel" type="search" placeholder="Find a team" data-act="trfind" data-kind="teams" data-into="trteam"><div class="tr-hits" id="trteam-hits"></div></div>`;
-  if (!t) return `${finder}<div class="empty">Pick a team to see its seasons.</div>`;
+  if (!t) return `${finder}${stEmpty("", "Pick a team to see its seasons.")}`;
   const x = await api("trends", { tab: "team", kind: t.kind, id: t.id, stats: K.tstats || undefined, all: K.all || undefined });
-  if (x.error) return `${finder}<div class="empty">${esc(x.error)}</div>`;
+  if (x.error) return `${finder}${stEmpty("", esc(x.error))}`;
   K.tstats = x.stats.map((s) => s.key);
   const ys = x.rows.map((r) => r.year);
   const charts = x.stats.map((s, k) => {
@@ -191,7 +191,7 @@ async function trTeam(K) {
 
 async function trPlayerTab(K) {
   const finder = `<div class="tbar tr-find"><input class="ssel" type="search" placeholder="Find a player" data-act="trfind" data-kind="players" data-into="trplayer"><div class="tr-hits" id="trplayer-hits"></div></div>`;
-  if (K.pid == null) return `${finder}<div class="empty">Pick a player to lay his seasons over the usual curve at his spot.</div>`;
+  if (K.pid == null) return `${finder}${stEmpty("", "Pick a player to lay his seasons over the usual curve at his spot.")}`;
   return `${finder}<div class="tbar">${playerLink(K.pid, "Player page")}<span class="tspace"></span></div>${await trCurve(K.pid, keep("trp:" + K.pid, {}))}`;
 }
 
@@ -199,8 +199,8 @@ async function trPlayerTab(K) {
 // the careers whose seasons looked like his (items 29 and 31).
 async function trCurve(id, P) {
   let x;
-  try { x = await api("player_trend", { id, level: P.level || undefined, group: P.group || undefined }); } catch (e) { return `<div class="empty">${esc(e.message || "No numbers.")}</div>`; }
-  if (x.error) return `<div class="empty">${esc(x.error)}</div>`;
+  try { x = await api("player_trend", { id, level: P.level || undefined, group: P.group || undefined }); } catch (e) { return stEmpty("", esc(e.message || "No numbers.")); }
+  if (x.error) return stEmpty("", esc(x.error));
   const k = Math.min(P.metric || 0, x.metrics.length - 1);
   const m = x.metrics[k];
   const ages = [...new Set([...x.seasons.map((s) => s.age), ...x.curve.map((c) => c.age)].filter((a) => a != null))].sort((a, b) => a - b);
@@ -261,7 +261,7 @@ async function cmpPlayers(K) {
   const x = K.ids.length ? await api("data_compare", { kind: "players", ids: K.ids, line: K.line || "class", at: K.at != null ? Number(K.at) : undefined }) : { players: [], empty: "Add two to four players." };
   const chips = (x.players || []).map((p, i) => `<span class="tr-chip"><i class="tr-sw ${cmpColor(i)}"></i>${trWho(p)}<button class="tbtn" data-act="cmpx" data-i="${i}" title="Take him off">×</button></span>`).join("");
   const bar = `<div class="tbar">${chips}${add}</div>`;
-  if (x.error || x.empty || !x.players.length) return `${bar}<div class="empty">${esc(x.error || x.empty || "Add two to four players.")}</div>`;
+  if (x.error || x.empty || !x.players.length) return `${bar}${stEmpty("", esc(x.error || x.empty || "Add two to four players."))}`;
   const P = x.players;
   // Which season to line up: a class, an age or a year everyone shares.
   let atSel = "";
@@ -307,7 +307,7 @@ async function cmpTeams(K) {
   const x = K.teams.length ? await api("data_compare", { kind: "teams", teams: K.teams, year: K.tyear || undefined }) : { teams: [], rows: [] };
   const chips = x.teams.map((t, i) => `<span class="tr-chip"><i class="tr-sw ${cmpColor(i)}"></i>${teamChip(t.team, 18)}<button class="tbtn" data-act="cmptx" data-i="${i}" title="Take it off">×</button></span>`).join("");
   const bar = `<div class="tbar">${chips}${add}</div>`;
-  if (!x.teams.length) return `${bar}<div class="empty">Add two to four teams.</div>`;
+  if (!x.teams.length) return `${bar}${stEmpty("", "Add two to four teams.")}`;
   const years = [...new Set(x.teams.flatMap((t) => t.years || []))].sort((a, b) => b - a);
   const ysel = years.length ? stMenu('data-act="cmptyear" aria-label="Season"', [["", "Each team's latest season"], ...years], (y) => y === K.tyear) : "";
   const heads = `<tr><th class="l">Number</th>${x.teams.map((t, i) => `<th class="l"><i class="tr-sw ${cmpColor(i)}"></i> ${esc(t.team.name)}<small class="muted"> ${t.year || ""}${t.record ? ` · ${esc(t.record)}` : ""}${t.group ? ` · ${esc(t.group)}` : ""}</small></th>`).join("")}</tr>`;
@@ -351,8 +351,8 @@ screens.statfind = async (a) => {
   const condBar = `<div class="tbar sf-conds">${conds}${K.conds.length < 8 ? '<button class="tbtn" data-act="sfadd">+ Condition</button>' : ""}${streak}<span class="tspace"></span><button class="st-btn" data-act="sfrun">Search</button><button class="tbtn" data-act="sfsave">Save search</button></div>`;
   const saved = sfSavedPanel();
   let body;
-  if (x.empty) body = `<div class="empty">${esc(x.empty)}</div>`;
-  else if (!x.rows.length) body = '<div class="empty">Nothing meets every condition.</div>';
+  if (x.empty) body = stEmpty("", esc(x.empty));
+  else if (!x.rows.length) body = stEmpty("", "Nothing meets every condition.");
   else body = sfTable(x, K.find);
   const say = sfSay(K, x);
   // Saved searches are checked again once a game day has passed.

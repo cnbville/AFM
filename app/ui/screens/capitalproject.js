@@ -24,7 +24,7 @@ screens.capitalproject = async () => {
   let x;
   try { x = await api("capital_project", {}); } catch (e) {
     title("Project", "");
-    return `<div class="pad sl cpj"><section class="cpj-card"><div class="cpj-k">Capital</div><p class="cpj-empty">${esc(e.message || String(e))}</p></section></div>`;
+    return `<div class="pad sl cpj"><section class="cpj-card"><div class="cpj-k">Capital</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
   }
   title("Project", x.program);
   const b = x.building;
@@ -37,7 +37,7 @@ screens.capitalproject = async () => {
       ? "No building is going up. A drive breaks ground when its pledges reach four fifths of the goal, or half if your AD borrows. The building's rooms, its timeline and any cost overrun come here."
       : "Buildings begin with the first season of your career. Until then they come from the department's old decisions.";
     const drive = screens.capitaldrive ? '<button type="button" class="cpj-link" data-go="capitaldrive">Open the drive</button>' : "";
-    return `<div class="pad sl cpj">${said}${head("Project")}<section class="cpj-card"><div class="cpj-k">Nothing under way</div><p class="cpj-empty">${esc(msg)}</p>${drive}</section></div>`;
+    return `<div class="pad sl cpj">${said}${head("Project")}<section class="cpj-card"><div class="cpj-k">Nothing under way</div>${stEmpty("", esc(msg))}${drive}</section></div>`;
   }
   const d = b.decision;
   if (!d || CPJ.pick >= d.options.length || (CPJ.pick >= 0 && !d.options[CPJ.pick].can)) CPJ.pick = -1;

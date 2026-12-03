@@ -39,5 +39,5 @@ function youLife(y) {
   const home = f.home ? `<dt>Home</dt><dd>${esc(f.home)}${f.since ? ` since ${f.since}` : ""}${f.moves ? ` · moved ${f.moves} time${f.moves === 1 ? "" : "s"} for football` : ""}</dd>` : "";
   const kids = f.children.length ? `<dt>Children</dt><dd>${f.children.map((c) => `${esc(c.name)}, ${c.age} <span class="sub">(${esc(c.school.toLowerCase())})</span>`).join("; ")}</dd>` : "";
   const fam = `<div class="panel"><h2>At home <small>${esc(f.mood)}</small></h2><dl class="kv">${home}${kids}</dl>${log ? `<div class="items">${log}</div>` : ""}</div>`;
-  return `<div class="grid2">${fam}<div class="panel"><h2>People who know you <small>a search calls them about you</small></h2><div class="items">${known || '<div class="empty">Nobody in the world\'s history yet: they come with every staff you join.</div>'}</div></div></div>`;
+  return `<div class="grid2">${fam}<div class="panel"><h2>People who know you <small>a search calls them about you</small></h2><div class="items">${known || stEmpty("", "Nobody in the world's history yet: they come with every staff you join.")}</div></div></div>`;
 }

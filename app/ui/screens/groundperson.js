@@ -56,12 +56,12 @@ screens.groundperson = async (args) => {
     <section class="gd-glass"><div class="gd-lab2">Your staff's read of him</div>${
       sr.eye || sr.straight || sr.nature
         ? `${sr.eye ? line("His eye", esc(sr.eye)) : ""}${sr.straight ? line("Straight", esc(sr.straight)) : ""}${sr.nature ? line("Nature", esc(sr.nature)) : ""}`
-        : '<div class="gd-empty">Your staff doesn\'t know him well enough to read him yet.</div>'}</section>`;
+        : stEmpty("", "Your staff doesn't know him well enough to read him yet.")}</section>`;
 
   // ---- the middle: his memory of you ----
   const moments = x.moments.length
     ? x.moments.map((m) => `<div class="gp-mo${m.new ? " new" : ""}${m.fade ? " fade" : ""}${m.good ? "" : " bad"}"><span class="d">${esc(m.date)}</span><div><div class="q">${esc(m.words)}</div>${m.note ? `<small>${esc(m.note)}</small>` : ""}</div></div>`).join("")
-    : '<div class="gd-empty">He keeps nothing of you yet. Nobody on your staff has dealt with him.</div>';
+    : stEmpty("", "He keeps nothing of you yet.", "Nobody on your staff has dealt with him.");
   const favor = x.favors ? `<b>${esc(x.favors)}</b><small>${x.favor_list.length ? esc(x.favor_list[0][1]) : ""}</small>` : "<b>None either way</b><small>Nobody owes anybody.</small>";
   const kids = x.kids.length
     ? `<b>${x.kids.length}${x.kids.length === 1 ? `, ${esc(x.kids[0][1])}` : ""}</b><small>${x.kids.slice(0, 3).map((k) => `${esc(k[0])}, ${esc(k[1])}`).join("; ")}${x.kids.length > 3 ? `; and ${x.kids.length - 3} more` : ""}.</small>`
@@ -69,7 +69,7 @@ screens.groundperson = async (args) => {
   const word = x.your_word ? `<b>${esc(x.your_word)}</b><small>${x.his_word ? `His: ${esc(x.his_word)}.` : ""}</small>` : `<b>Nothing settled</b><small>${x.his_word ? `His: ${esc(x.his_word)}.` : "No call of yours has played out with him yet."}</small>`;
   const talked = x.talked.times
     ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${x.talked.about.map((t) => `<span class="gd-chip">${esc(t)}</span>`).join("")}<span class="gd-chip dim">${x.talked.times} talk${x.talked.times === 1 ? "" : "s"}${x.last ? `, last ${esc(x.last.toLowerCase())}` : ""}</span></div>`
-    : '<div class="gd-empty">You haven\'t talked it through with him yet.</div>';
+    : stEmpty("", "You haven't talked it through with him yet.");
   const gets = x.gets;
   const nextCell = gets.next ? `<div><span>${esc(gets.next.level)}, next</span><small>${esc(gets.next.words)}</small></div>` : `<div><span>The top</span><small>There is nothing above Home. Keep it.</small></div>`;
   const mid = `<section class="gd-glass gp-mid"><div class="gp-head"><div class="gd-lab2">His memory of you · what he keeps, in his words</div><span class="dim">one record, read by every talk</span></div>
@@ -100,7 +100,7 @@ async function gpList() {
   title("People", `${x.total} on your ground`);
   const rows = x.people.map((p) => gpLink(p.key, `<span class="gp-tie lg">${gdIni(p.name, 36)}<div><b>${esc(p.name)}</b><small>${esc(gpCap(p.role))} · last in touch ${esc(p.last.toLowerCase())}</small></div>${gdLv(p.lv, p.lv.n ? "you" : "")}</span>`, "gp-tielink")).join("");
   return `<div class="sl gd"><div class="gd-room gp-room" style="--c1:#1d7a55;--c2:#0a2d20"><div class="gd-top"><div><h1>People</h1><small>${esc(x.today)} · ${x.total} on your ground: everyone who knows your staff, and anyone you dealt with in the last 90 days, the last in touch first</small></div></div>
-    <section class="gd-glass gp-list">${rows || '<div class="gd-empty">Nobody yet. Visit a school or call a coach and he shows here, with what he keeps of you.</div>'}</section></div></div>`;
+    <section class="gd-glass gp-list">${rows || stEmpty("", "Nobody yet.", "Visit a school or call a coach and he shows here, with what he keeps of you.")}</section></div></div>`;
 }
 
 Object.assign(CORE_MORE, {
