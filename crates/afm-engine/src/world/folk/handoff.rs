@@ -994,8 +994,9 @@ fn one_line(w: &World, s: &Scene) -> (Tone, String) {
 /// What a holiday to `until` would do to the meetings already set: the
 /// ones that fall inside, each with its line, what can't be known yet and
 /// the duties your staff holds. The holiday hands every meeting dated
-/// before the day it comes back (`scene::day`), a call that waits a week
-/// lapses.
+/// before the day it comes back, and the postgame press conference of a
+/// game inside it (`scene::day`, `scene::on_its_day`); a call that waits a
+/// week lapses.
 pub fn holiday(w: &World, until: Date) -> HolidayPreview {
     // Each meeting's line reads his money: one walk for the NIL medians
     // for the whole preview, not one a meeting (SP7).
@@ -1005,7 +1006,7 @@ pub fn holiday(w: &World, until: Date) -> HolidayPreview {
         .scenes
         .iter()
         .filter(|s| !s.done)
-        .filter(|s| if s.stops { s.date < until } else { s.date.add(7) < until })
+        .filter(|s| if super::scene::on_its_day(s) { s.date < until } else { s.date.add(7) < until })
         .map(|s| {
             let (tone, line) = one_line(w, s);
             HolidayRow { id: s.id, date: s.date.0, title: super::plain(&s.title), tone, line }
