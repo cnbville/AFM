@@ -192,7 +192,9 @@ fn the_desk_files_answers_and_clears_its_mail() {
     photo.sort_unstable();
     photo.dedup();
     assert_eq!(photo.len(), all, "a player twice in the team photo: {c}");
-    assert!(home["know"].as_array().is_some_and(|k| k.len() <= 3), "{}", home["know"]);
+    // What to know comes only in the job's first week (`first_week::first_day`,
+    // sanity check H2); past it the field is null.
+    assert!(home["know"].is_null() || home["know"].as_array().is_some_and(|k| k.len() <= 3), "{}", home["know"]);
     // The hover card names the season it shows by its year, and the season
     // still being played (a college season is filed only when its title game
     // finishes) is its own line, marked as so far.
