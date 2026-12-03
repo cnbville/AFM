@@ -806,6 +806,8 @@ pub fn status(w: &World) -> Value {
         // Continue, and how many in all.
         "pinned": crate::lane_core::needs::pinned(w),
         "needs": crate::lane_core::needs::count(w),
+        // The next thing that is yours, for Next for you's hover (lane T2).
+        "for_you": crate::lane_core::for_you::next(w),
         "names": format!("{:?}", w.options.names),
         "unread": crate::lane_core::desk::unread(w),
         // The big moments to show: the stop's own, and one for a new recap
@@ -1096,7 +1098,14 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
         // 402 sanity check). A meeting that rang on the way opens first; the
         // board waits in the film room and the search.
         let signing = live.as_ref().is_some_and(|l| l.what == afm_engine::world::sections::SIGNING_OPENS);
-        (signing && meeting.is_none()).then(|| json!({ "screen": "signingday" }))
+        // A window's first day opens its board at the office hour and again
+        // at the evening (sanity check J8).
+        let portal = live.as_ref().is_some_and(|l| {
+            l.what == afm_engine::world::portal_day::OPENS || l.what == afm_engine::world::portal_day::EVENING
+        });
+        (signing && meeting.is_none())
+            .then(|| json!({ "screen": "signingday" }))
+            .or_else(|| (portal && meeting.is_none()).then(|| json!({ "screen": "portalday" })))
     };
     let story = w
         .folk
@@ -1229,6 +1238,19 @@ fn practice_day(w: &World) -> bool {
 }
 
 /// The screens' rich text (`[[p:id|Name]]`) from a line's linked parts.
+/// A calendar line as rich text (its linked names marked), for lists that
+/// are not the stop card (the recap's lines, sanity check T3).
+pub(crate) fn rich_line(
+    w: &World,
+    text: &str,
+    refs: &[afm_engine::calendar::Ref],
+    program: Option<usize>,
+    club: Option<usize>,
+) -> String {
+    let link = Linker::new(w, refs.iter());
+    rich_parts(&link.parts(w, text, refs, program, club))
+}
+
 pub(crate) fn rich_parts(parts: &Value) -> String {
     let mut out = String::new();
     for p in parts.as_array().into_iter().flatten() {

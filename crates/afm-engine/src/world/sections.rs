@@ -201,6 +201,12 @@ impl World {
                 for day in [y.early_signing, Some(y.signing_day)].into_iter().flatten() {
                     add(z.to_eastern(Moment::at(day, 7, 0)), SIGNING_OPENS);
                 }
+                // A window's first day (sanity check J8): the office hour
+                // opens it, and the evening closes the day.
+                if s.level == Level::College && super::portal_day::opening(self, d).is_some() {
+                    add(Moment::at(d, 10, 0), super::portal_day::OPENS);
+                    add(z.to_eastern(Moment::at(d, 19, 0)), super::portal_day::EVENING);
+                }
             }
             _ => {}
         }

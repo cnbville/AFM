@@ -161,11 +161,29 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 }
             }
             v["untilText"] = json!(date_text(until));
+            // The huge dates inside and the open decisions that fall due
+            // (T3): which bring you back, which your staff takes.
+            let extra = crate::lane_core::holiday::preview(w, until);
+            v["big"] = extra["big"].clone();
+            v["decisions"] = extra["decisions"].clone();
             Ok(v)
         }
+        // Hands a meeting on. A stay-or-go talk takes what you want from it
+        // (`aim`: keep, let_go or find_out; sanity check J12), else your
+        // standing order; `standing: true` makes the aim your standing
+        // order for the ones handed on without the sheet.
         "people_hand" => (|| {
             let id = num(args, "id")? as u32;
-            folk::scene::hand(w, id)?;
+            let aim = match args.get("aim").and_then(Value::as_str) {
+                Some(k) => Some(folk::aim::Aim::from_key(k).ok_or("No such aim.")?),
+                None => None,
+            };
+            if let Some(a) = aim
+                && args.get("standing").and_then(Value::as_bool) == Some(true)
+            {
+                w.folk.hand_aim = a;
+            }
+            folk::scene::hand_with(w, id, aim)?;
             scene(w, id)
         })(),
         "people_subject" => (|| {

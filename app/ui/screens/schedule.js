@@ -93,7 +93,7 @@ function schHead(x, a) {
 // A season the world keeps only as its line in the book.
 function schSummary(x) {
   const s = x.summary;
-  if (!s) return `<div class="sch-panel sch-empty">${esc(x.season ? `No games on record for ${x.season} yet. The schedule comes out before the season.` : "The schedule comes out with the season.")}</div>`;
+  if (!s) return stEmpty('class="sch-panel"', `${esc(x.season ? `No games on record for ${x.season} yet. The schedule comes out before the season.` : "The schedule comes out with the season.")}`);
   return `<div class="sch-panel sch-sumonly">
     <div class="sch-ph"><span class="st-label">${x.season} in the book</span><span class="st-label">Game by game is kept for this season and last, and for your own seasons</span></div>
     <div class="sch-hero"><b>${esc(s.record)}</b><span>${s.coach ? `under ${esc(s.coach)}` : ""}</span></div>
@@ -147,7 +147,7 @@ function schTags(r, x) {
 }
 
 function schTable(x) {
-  if (!x.rows.length) return `<div class="sch-panel sch-empty">${x.summary ? "This season is kept as its line in the book: the record above, its games no longer." : "The schedule comes out with the season."}</div>`;
+  if (!x.rows.length) return stEmpty('class="sch-panel"', x.summary ? "This season is kept as its line in the book: the record above, its games no longer." : "The schedule comes out with the season.");
   const hs = x.level === "hs";
   const nfl = x.level === "nfl";
   const cols = hs ? 6 : 7;
@@ -199,12 +199,12 @@ function schJv(x) {
     const res = r.result;
     return `<tr><td><div class="sch-l1">${esc(r.date)}</div><div class="sch-l2">${esc(r.kick)} · the night before the varsity</div></td><td><span class="sch-tag">${esc(r.squad)}</span></td><td><div class="sch-l1">${esc(r.at)} ${teamA(r.opp)}</div>${r.note ? `<div class="sch-l2">${esc(r.note)}</div>` : ""}</td><td>${res ? `<span class="sch-res ${res.wl === "W" ? "w" : ""}"><span class="sch-wl">${esc(res.wl)}</span>${res.us}-${res.them}</span>` : `<span class="sch-dim">${r.note ? "No game" : "To play"}</span>`}</td></tr>`;
   }).join("");
-  return `${rows ? `${stTable('class="sch-tbl narrow"', `<tr><th>Date</th><th>Team</th><th>Opponent</th><th>Result</th></tr>`, rows, { text: true, pin: 3 })}` : '<div class="sch-panel sch-empty">No JV or freshman games this season.</div>'}
+  return `${rows ? `${stTable('class="sch-tbl narrow"', `<tr><th>Date</th><th>Team</th><th>Opponent</th><th>Result</th></tr>`, rows, { text: true, pin: 3 })}` : stEmpty('class="sch-panel"', "No JV or freshman games this season.")}
     <div class="sch-note">JV and freshmen play Thursday against Friday's opponent, at the other school's field. Moving a player up or down shows here first (${linkTo("school", {}, "Your school")}).</div>`;
 }
 
 function schFuture(x) {
-  if (!x.future.length) return `<div class="sch-panel sch-empty">Nothing on the books yet.</div>`;
+  if (!x.future.length) return stEmpty('class="sch-panel"', "Nothing on the books yet.");
   return `<div class="sch-fut">${x.future.map((f) => `<div class="sch-panel"><h3>${esc(f.title)}</h3><ul>${f.lines.map((l) => `<li><span>${l.opp ? teamA(l.opp, l.what) : esc(l.what)}</span><span>${esc(l.note)}</span></li>`).join("")}</ul></div>`).join("")}</div>
     <div class="sch-note">${esc(x.future_note)}</div>`;
 }
@@ -214,7 +214,7 @@ function schOther(x, a, pk) {
   const games = x.games.map((g) => `<tr><td>${esc(g.week ? "Wk " + g.week : "")} ${esc(g.date || "")}</td><td>${esc(g.at)} ${teamA(g.opp)}${g.name ? ` <span class="sch-tag gold">${esc(g.name)}</span>` : ""}</td><td>${g.result ? `<b>${esc(g.result)}</b>` : '<span class="sch-dim">To play</span>'}</td></tr>`).join("");
   const kept = (x.box_scores || []).map((g) => `<li><span><a class="link" data-go="game" data-index="${g.index}">${esc(g.away)} ${g.score[1]} at ${esc(g.home)} ${g.score[0]}</a></span><span>${esc(g.date)}</span></li>`).join("");
   return `<div class="pad sl sch" data-pk="${pk}"><header class="sch-head"><div class="sch-head-copy"><h1 class="sch-h1">${teamA(x.team)} schedule</h1></div></header>
-    ${stTable('class="sch-tbl narrow"', "<tr><th>Date</th><th>Opponent</th><th>Result</th></tr>", games, { text: true, pin: 2, empty: '<div class="empty">The schedule comes out with the season.</div>' })}
+    ${stTable('class="sch-tbl narrow"', "<tr><th>Date</th><th>Opponent</th><th>Result</th></tr>", games, { text: true, pin: 2, empty: stEmpty("", "The schedule comes out with the season.") })}
     ${kept ? `<div class="sch-fut"><div class="sch-panel"><h3>Game pages</h3><ul>${kept}</ul></div></div>` : ""}
     <div class="sch-foot">${gotoFor("schedule", a, x)}</div></div>`;
 }

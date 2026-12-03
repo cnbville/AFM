@@ -17,6 +17,69 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.780", date: "3 Dec", title: "Hand today's routine meetings to your staff from Continue",
+    notes: [
+      "A morning full of calls no longer means opening each one: Continue can hand today's routine meetings to your staff in one press, and leaves what's yours waiting.",
+      "When meetings wait, the routine ones (recruits' and parents' calls, the takeover's briefings) are listed first, each with what the coach who takes it will do.",
+      "One button, \"Hand today's routine meetings to my staff\", hands them all on, the ones later today too.",
+      "Meetings that are yours, like your boss or a player's own talk, still wait for you.",
+      "Handing everything on stays one press away.",
+    ],
+  },
+  {
+    v: "0.2.779", date: "3 Dec", title: "Portal opening day: a live board for a window's first day (J8) and 1 more",
+    notes: [
+      "Your staff now tells you every morning what it did in your name, with its reason and where you can change it.",
+      "A morning letter from your chief of staff lists what your staff did yesterday, grouped by duty.",
+      "Each line says what was done, how your staff read the man, and links to the screen where you can still act.",
+      "Who runs what shows the same list.",
+      "The first day of the transfer window now plays like signing day: a board shows the men who want to leave, ranked by what they mean to your team, and you decide whom to sit down with in your six hours.",
+      "Your men who asked to see you are ranked by role and stars, with your staff's read of each.",
+    ],
+  },
+  {
+    v: "0.2.776", date: "3 Dec", title: "The week names the goal it serves (J14 follow-up)",
+    notes: [
+      "Your coordinator's Monday letter now tells you which of your goals the week is for, with where that goal stands today.",
+      "The letter ends with a \"Serves\" line for each goal the week is for, worst first.",
+      "Each line shows the goal's light and its number, the same as your scoreboard.",
+      "A week no goal rides on says so.",
+    ],
+  },
+  {
+    v: "0.2.775", date: "3 Dec", title: "What moved the class's places (sanity check J7) and 8 more",
+    notes: [
+      "Your legacy now opens on one scoreboard of everything you're judged by, and each light is the verdict your boss will give on the day he judges it.",
+      "Your boss's goals, your class goals, your ambitions, your five chases, and your family's and the fans' hopes sit on one board, each with a light, where it stands, when it's judged and a link to act on it.",
+      "Home shows only what's off course, at risk or still to be set, with the next verdict.",
+      "Each screen where you act on a goal shows that goal on top.",
+      "\"Go to a bowl\" now means a bowl, \"beat the rival\" means this season's game, and \"fill the stadium\" reads your home crowds.",
+      "A review you skip is still judged, and the NFL review judges the season you just played.",
+    ],
+  },
+  {
+    v: "0.2.766", date: "3 Dec", title: "Tables: pin the name, not only the rank or date beside it (K3 follow-up) and 6 more",
+    notes: [
+      "Holidays in the offseason run faster: every school's recruiting money is now worked out once for each pass instead of again for every recruit and rival offer.",
+      "The recruiting race's daily and weekly reads take a fraction of the time they did.",
+      "February and late March holiday weeks on the full-size world finish up to twice as fast.",
+      "Nothing about who signs where or for how much changes.",
+      "Your staff now watches the transfer portal's tape. On window days your scouts and position coaches watch the entrants at your thin spots, so the portal memo names real fits with real reads, and a staff running the portal for you only chases men it has watched.",
+      "On each portal window day your personnel staff and position coaches watch the entrants at the positions your Needs map calls thin or a hole, best first.",
+    ],
+  },
+  {
+    v: "0.2.759", date: "3 Dec", title: "Pages that show they are loading and 4 more",
+    notes: [
+      "Your first week at a new job is now a clear path on Home: every meeting at its hour and everything that waits on you, in the order it comes, whatever your Help setting.",
+      "Home opens on your first seven days as a path, a day at a time, with each meeting's hour, place and a button to hold it.",
+      "Anything that needs your call sits under today, so nothing waits unseen.",
+      "With Help on Full, your No. 2's task for each day sits in the same path.",
+      "\"People to know first\" now leaves Home after your first week.",
+      "Setup no longer shows notes meant for the developers.",
+    ],
+  },
+  {
     v: "0.2.754", date: "3 Dec", title: "Lean Continue: the inbox and the plan leak read kept lists (speed lane SP3) and 8 more",
     notes: [
       "The Holiday dialog opens almost at once now, and talks and the NIL desk no longer stall while the game sums up every starter's pay bar.",

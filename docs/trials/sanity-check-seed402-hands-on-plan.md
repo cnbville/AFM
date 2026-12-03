@@ -14,7 +14,7 @@ The month was played on `6390c74`. Three merged lanes change where these builds 
 - **O4** (`world/counts.rs`, PR 704): the class's places have one function (`places_left` over `recruiting::class_outlook`), and your staff stops taking commitments past the class. J7 reads it. O4 also left the gap J7 closes (`GAPS.md`, "Nothing tells you when a recruit's yes waits for a place in your class").
 - **A1** (PR 708): every big action asks first and says what it costs. J9 and J12 use that one dialog.
 
-Not merged yet, and named below where a lane waits on them: **T5** (the signing day stop opens a board), **T3** (holiday's huge moments), **T4** (one recap after time away), **T6** (one digest per desk), and the routine-meetings button (baseline item 26).
+Not merged yet, and named below where a lane waits on them: **T5** (the signing day stop opens a board), **T3** (holiday's huge moments), **T4** (one recap after time away), **T6** (one digest per desk), and the routine-meetings button (baseline item 26; built 2026-12-03, `scene::Kind::routine`, how it works in `docs/reference/how-it-works/clock.md`, "Can Continue carry on past an open meeting?").
 
 ## The lanes
 
@@ -89,6 +89,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** Trace first: which parts of `class_outlook` moved on those days, in the save (`afm/sanity-check-402/hands-on/save/`). If a part is wrong, fix it at its cause. Then: the outlook returns its parts with names (transfers signed, commitments, men expected to leave who stayed); a dated line each day a part moves (a small saved store); the board shows those lines under the number; a letter from the recruiting office the day the class can no longer take every yes you are waiting on, with what took the places and what you can do; an entry on the needs list (`world/decisions.rs`) while a man's yes waits for a place, naming him.
 - **Realism.** It stays an estimate by your staff and says so.
 - **Proof.** A test: a signed transfer lowers the places by one and writes a line that names him; the letter comes once, not daily; the lines survive save and load. Closes the `GAPS.md` entry on a yes that waits for a place.
+- **Built** 2026-12-03 (`world/front_office/class_places.rs`, `recruiting.rs`, `class_chances`, `world/decisions.rs`, `lane_core/mail/places.rs`, `tests/class_places.rs`; how it works in `docs/reference/how-it-works/counts.md`, "What moved the class's places"). The trace was read from the code and the 20 to 24 January notes, not replayed on the save (loading it takes minutes and the days are not kept): the number is the roster limit less the men your staff expects back (a sum of chances, rounded) and the signees, less the specialists' walk-on places, less the commitments, cut off at zero. Nothing in the sum is wrong at its cause. What is left unexplained is which parts moved on those days: the likely part is the men your staff expected to leave, since each man's chance is read from today's date and the January window closes (they become men who stay), but only the new ledger will show it on a played year. The cut-off at zero hid the minus (four commitments for two places read 0). Now the parts have names, each close keeps them and writes a dated line for each part that moved with the men named, the board shows the sum and the lines and says "N over" for the minus, a man whose yes waits is on the needs list, and one letter comes the day a yes first waits. Line sizes proposed, not confirmed.
 
 ### J8. Portal opening day
 
@@ -111,6 +112,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** A small saved store at your seat: who did what in your name, about whom, his reason in a sentence, and what you can still do about it. It is written at every place a duty acts, at every level, and where a handed meeting or a "Leave it to" answer is carried out (J13). A letter from your chief of staff on mornings with something to report, grouped by duty, every line with a door. The "Who runs what" block opens the same list. Lane T4's recap reads the same store for days away.
 - **Realism.** The reason is the staff member's own read of the man, as a range, so you can judge his eye. No money named by the game: an NIL move links to the NIL desk.
 - **Proof.** A test: with the portal at your staff, a signing writes one act with its reason and shows in the next morning's letter; no letter on a day with no acts; the store survives save and load and is trimmed after a season.
+- **Built** 2026-12-03 (`world/front_office/report.rs`, a hook at each staff-held duty, `lane_core/mail/report.rs`, `foActs` on "Who runs what", `tests/staff_report.rs`, `tests/morning_report.rs`; how it works in `docs/reference/how-it-works/people.md`, "Your staff's morning report"). One act for each move: portal landings, official and home visits, the coordinator's fill offers, signings, re-signings, extensions, tags, claims, trades, cap moves, the cutdown, practice squad signings and call-ups, injured reserve, squad moves. The letter is dated the morning after. Keep time, the 40 lines shown, visits limited to official and home, the board's recommendations left out and the coverage as built: Cain agreed to all five, 2026-12-03. What no act covers is in `GAPS.md`.
 
 ### J11. Staff watches the portal's tape
 
@@ -126,6 +128,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** The hand-off sheet offers the aims that are real for that kind of meeting. For a stay-or-go talk: keep him, let him go, or find out what he wants. Each aim has its own projection and its own line in "Lately: what came of it". "Find out" comes back with J1's read. Other kinds get aims only where there is a real choice. The routine-meetings button uses the same aims as standing orders.
 - **Realism.** The result comes from the coach's Relationships rating and his bond with the man, as today. The aim only picks which of his moves he makes.
 - **Proof.** A test: the same handed talk with "let him go" leaves his lean alone and says so; "find out" returns his reason.
+- **Built** 2026-12-03 (`world/folk/aim.rs`, `handoff::aim_views`, `talks::hand`, `stay_seen::found_out`, the sheet in `app/ui/screens/handoff.js`, `tests/hand_aim.rs`; how it works in `docs/reference/how-it-works/people.md`, "Hand-off projections"). The trace: `talks::hand` called `position_coach_word` for every man who asked to leave, and the sheet had no place for an aim. Keep him is that talk; let him go and find out leave his lean alone, and find out brings back his reason and J1's read. A hand-off without the sheet carries a standing order the sheet sets (keep him until you change it); no routine kind has more than one real aim today, so the routine button's meetings carry none. The sheet's keep line also showed a coach under 8 Relationships as easing the lean by 0, where he makes the man likelier to go; it now says so. Picks proposed, not confirmed: the three aims' words, a clean "lean alone" for let him go, one standing order for every unsheeted hand-off.
 
 ### J13. "Leave it to..." does the work
 
@@ -149,7 +152,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - J11 → J10 → J13.
 - T5 → J8. The routine-meetings lane and J12 run one after the other.
 - J6 and J7 share one file: J6 first (it is small), then J7.
-- J14 → the week names the goal it serves (report 7.2), its own small lane (the mock-up's pick 6).
+- J14 → the week names the goal it serves (report 7.2), its own small lane (the mock-up's pick 6). Built 2026-12-03 for Ground's Monday letter: a "Serves:" line read off the scoreboard (`world/scoreboard.rs`, `serves_lines`); the other weekly plans in `GAPS.md`. Which goals each beat serves is proposed, not confirmed.
 
 ## Waves
 

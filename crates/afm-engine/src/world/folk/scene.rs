@@ -114,6 +114,35 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// A meeting a head coach's staff takes as a matter of course, the
+    /// kind Continue's "Hand today's routine meetings to my staff" hands on
+    /// (the seed 402 sanity check, item 26, agreed by Cain 2026-12-01): the
+    /// recruiting phone work a program's recruiters make and return (a
+    /// call or message to a recruit, his family's call, a call to a
+    /// transfer), a parent's call, the commits' calls at a takeover and the
+    /// takeover's briefings that leave you notes. Anything with your boss,
+    /// the press, a player's own talk, a ruling, a hire or a deal, and the
+    /// head coach's own sit-downs (a home visit, an official visit's case,
+    /// a transfer's visit), stays yours. Which kinds: Claude's pick,
+    /// proposed, not confirmed.
+    pub fn routine(self) -> bool {
+        matches!(
+            self,
+            Kind::RecruitCall
+                | Kind::RecruitMessage
+                | Kind::FamilyCall
+                | Kind::PortalCall
+                | Kind::ParentCall
+                | Kind::Recruiting
+                | Kind::StaffReport
+                | Kind::Academic
+                | Kind::Trainer
+                | Kind::Tour
+                | Kind::Plan
+                | Kind::HireReaction
+        )
+    }
+
     /// A recruit or transfer conversation on the fact sheet (`pitch`).
     pub fn is_pitch(self) -> bool {
         matches!(
@@ -422,6 +451,10 @@ pub struct Scene {
     /// mood together; kept in `Folk.talked` when the talk ends.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub made: Vec<(String, String, f32)>,
+    /// What you wanted from it when you handed it on (sanity check J12):
+    /// a stay-or-go talk's aim, set as it is handed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aim: Option<super::aim::Aim>,
     /// What a typed line carried beyond its pick (live talks), set by `say`
     /// for the one answer it lands on and cleared right after. Never saved.
     #[serde(skip)]
@@ -455,6 +488,7 @@ impl Scene {
             born: None,
             reach: Vec::new(),
             made: Vec::new(),
+            aim: None,
             heard: None,
         }
     }
@@ -791,13 +825,22 @@ fn put_typed(s: &mut Scene, before: usize, label: &str, words: String, name: Str
 }
 
 /// Hands a scene to your staff: it plays out the way your staff would
-/// play it (calendar topic 10).
+/// play it (calendar topic 10). A stay-or-go talk carries your standing
+/// order (`aim`).
 pub fn hand(w: &mut World, id: u32) -> Result<Scene, String> {
+    hand_with(w, id, None)
+}
+
+/// Hands a scene to your staff with what you want from it (sanity check
+/// J12): the aim you picked on the sheet, else your standing order. Only a
+/// stay-or-go talk takes one (`aim::takes_aim`).
+pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result<Scene, String> {
     let k = w.folk.scenes.iter().position(|s| s.id == id).ok_or("No such meeting.")?;
     let mut s = w.folk.scenes[k].clone();
     if s.done {
         return Err("That meeting is over.".into());
     }
+    s.aim = super::aim::for_hand(w, &s, aim);
     if !s.opened {
         s.opened = true;
         // A recruit talk you never opened is your staff's alone: opening it
@@ -815,6 +858,24 @@ pub fn hand(w: &mut World, id: u32) -> Result<Scene, String> {
         *slot = s.clone();
     }
     Ok(s)
+}
+
+/// Moves a meeting that waits to another day and hour, its calendar line
+/// with it (the portal's opening day, `portal_day`). Its letter keeps the
+/// day it was written for.
+pub(crate) fn reschedule(w: &mut World, id: u32, date: Date, minute: Option<u16>) {
+    let Some(k) = w.folk.scenes.iter().position(|s| s.id == id && !s.done) else { return };
+    let text = cal_text(&w.folk.scenes[k]);
+    let from = w.folk.scenes[k].date;
+    for (_, list) in w.calendar.events.range_mut(from..=from.add(1)) {
+        list.retain(|e| !(e.rule == CAL_RULE && e.text == text));
+    }
+    let s = &mut w.folk.scenes[k];
+    s.date = date;
+    s.minute = minute;
+    if s.stops {
+        super::post_mine(w, date, Loudness::Medium, true, CAL_RULE, &text);
+    }
 }
 
 /// Ends a scene you left open without handing it on: `end` writes what
@@ -863,6 +924,18 @@ pub fn waiting(w: &World) -> Vec<&Scene> {
             _ => true,
         })
         .collect();
+    v.sort_by_key(|s| s.id);
+    v
+}
+
+/// Today's routine meetings (`Kind::routine`): every one that stops you,
+/// dated today or left from before, that you have neither held nor handed
+/// on, the ones whose hour is still ahead today too, in the order they
+/// came. Continue's "Hand today's routine meetings to my staff" hands
+/// them all on at once; a call made later today still rings.
+pub fn routine_today(w: &World) -> Vec<&Scene> {
+    let mut v: Vec<&Scene> =
+        w.folk.scenes.iter().filter(|s| !s.done && s.stops && s.date <= w.today && s.kind.routine()).collect();
     v.sort_by_key(|s| s.id);
     v
 }

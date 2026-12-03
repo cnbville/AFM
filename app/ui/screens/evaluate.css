@@ -30,7 +30,6 @@
 .ev-dim, .ev-card small.ev-dim { color: var(--sl-dim); font-size: 12.5px; line-height: 1.45; }
 .ev-dim { margin: 0 0 10px; }
 td.ev-dim, span.ev-dim { margin: 0; }
-.ev-empty { color: var(--sl-dim); margin: 6px 0; font-size: 13px; }
 .ev-note { color: var(--sl-gold-label); font-size: 12.5px; margin: 8px 0 0; }
 .ev-sub2 { margin: 14px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--sl-dim); }
 .ev-gold { color: var(--sl-gold); font-weight: 600; }

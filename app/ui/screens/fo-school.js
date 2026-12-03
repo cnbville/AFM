@@ -44,10 +44,10 @@ screens.school = async () => {
         const small = [g.by, g.deal, g.prog].filter(Boolean).map(esc).join(" · ");
         return `<div class="fs-goal"><div><b>${esc(g.text)}</b><small>${small}</small></div>${pill}</div>`;
       }).join("")
-    : '<div class="empty">The principal sets the year\'s goals in the start-of-year meeting, before school starts; the athletic director adds the program\'s numbers the week it does.</div>';
+    : stEmpty("", "The principal sets the year's goals in the start-of-year meeting, before school starts; the athletic director adds the program's numbers the week it does.");
   const b = x.boosters;
   const raised = b.raised.reduce((a, r) => a + r.x, 0), spent = b.spent.reduce((a, r) => a + r.x, 0);
-  const flow = (rows, total) => rows.filter((r) => r.x > 0).map((r) => `<div class="fs-flow"><span>${esc(r.what)}</span><span class="t"><i style="width:${fsPct(r.x, total)}%"></i></span><b>${money(r.x)}</b></div>`).join("") || '<div class="empty">Nothing yet this football year.</div>';
+  const flow = (rows, total) => rows.filter((r) => r.x > 0).map((r) => `<div class="fs-flow"><span>${esc(r.what)}</span><span class="t"><i style="width:${fsPct(r.x, total)}%"></i></span><b>${money(r.x)}</b></div>`).join("") || stEmpty("", "Nothing yet this football year.");
   const nextUp = b.projects.find((p) => !p.done);
   const wish = b.projects.map((p, i) => `<tr class="${p.done ? "deep" : ""}"><td class="l">${p.done ? "✓" : p.rank}</td><td class="l wrap">${esc(p.name)}${p === nextUp ? ' <span class="st-pill gold">Next</span>' : ""}</td><td>${money(p.cost)}</td><td class="l">${p.done ? `Paid for in ${p.done}` : `<button class="st-btn small glass" data-fs="wish" data-k="${p.k}" data-d="-1" ${i === 0 ? "disabled" : ""}>Up</button> <button class="st-btn small glass" data-fs="wish" data-k="${p.k}" data-d="1" ${i === b.projects.length - 1 ? "disabled" : ""}>Down</button>`}</td></tr>`).join("");
   const ledger = b.ledger.map((l) => `<tr><td class="l">${esc(l.date)}</td><td class="l wrap">${esc(l.what)}</td><td class="${l.x < 0 ? "fs-out" : "fs-in"}">${l.x < 0 ? "-" : "+"}${money(Math.abs(l.x))}</td></tr>`).join("");
@@ -116,10 +116,11 @@ screens.squads = async () => {
     <p class="sub">${yours ? `Your staff's lists stand until you move someone${x.moves ? `: you have moved ${x.moves} player${x.moves === 1 ? "" : "s"}${x.set_on ? ", last on " + esc(x.set_on) : ""}` : ""}. A player you keep off varsity who would start there gets a JV starter's reps instead of a varsity starter's.` : esc(x.staff_does)} ${esc(x.rules)}</p>
     ${gotoFor("squads")}
     ${sugg}
+    ${yours && !x.report.length ? "" : foActs(x.report)}
     ${pageTabs(tabRow(x.teams.map((t) => ({ name: t.name, on: t.key === cur.key, badge: `${t.count}${t.record ? " · " + t.record : ""}`, data: { fs: "tab", t: t.key } }))))}
     ${yours && x.moves ? '<div><button class="st-btn small glass" data-fs="reset">Give every squad back to the staff\'s lists</button></div>' : ""}
     ${table("squad-" + cur.key, cols, cur.players, { groupBy: (r) => r.pos, empty: cur.key === "varsity" ? "Nobody on this team." : "Nobody on this team now: under 22 players can't dress, so they play a team up." })}
-    ${cur.key !== "varsity" ? `<div class="panel"><h2>${esc(cur.name)} games <small>Thursdays${cur.record ? " · " + cur.record : ""}</small></h2>${games ? `${stTable("", `<tr><th class="l">Date</th><th class="l">Opponent</th><th>Score</th><th class="l">Best lines</th></tr>`, games, { pin: 2 })}` : '<div class="empty">The schedule follows the varsity\'s: each week\'s game is the Thursday before Friday night.</div>'}</div>` : ""}
+    ${cur.key !== "varsity" ? `<div class="panel"><h2>${esc(cur.name)} games <small>Thursdays${cur.record ? " · " + cur.record : ""}</small></h2>${games ? `${stTable("", `<tr><th class="l">Date</th><th class="l">Opponent</th><th>Score</th><th class="l">Best lines</th></tr>`, games, { pin: 2 })}` : stEmpty("", "The schedule follows the varsity's: each week's game is the Thursday before Friday night.")}</div>` : ""}
   </div></div>`;
 };
 
@@ -130,7 +131,7 @@ playerTab("School", {
   show: (p) => !!p.mine && !!(p.team && p.team.ref && p.team.ref.kind === "hs"),
   draw: async (p) => {
     let x;
-    try { x = await api("school_player", { id: p.id }); } catch (e) { return `<div class="empty">${esc(e.message || String(e))}</div>`; }
+    try { x = await api("school_player", { id: p.id }); } catch (e) { return stEmpty("", esc(e.message || String(e))); }
     const teamName = (c) => (c === "jv" ? "JV" : c[0].toUpperCase() + c.slice(1));
     // A move you make stands while your staff sets the rest (SC6).
     const move = (x.can.length ? stMenu(`class="small" data-fs-move="${x.id}" aria-label="Move him to"`, [["", "Move to…"], ...x.can.map((c) => [c, teamName(c)])], "") : '<span class="sub">No other team he can play on.</span>')
@@ -219,7 +220,7 @@ screens.area = async () => {
   // The athletes in your building who play another sport (SK22).
   const athletes = x.athletes.length
     ? `<div class="items">${x.athletes.map((a) => `<div class="item fs-ath"><span class="when">${esc(a.sport)}</span><span><b>${esc(a.name)}</b> <span class="sub">class of ${a.class_of} · could play ${esc(a.pos)} · tools ${a.tools[0]}-${a.tools[1]} of 20 · spotted by ${esc(a.spotted_by)}</span></span><button class="st-btn small glass" data-fs="athlete" data-key="${a.key}">Talk to him</button></div>`).join("")}</div>`
-    : '<div class="empty">Nobody new caught your staff\'s eye this year.</div>';
+    : stEmpty("", "Nobody new caught your staff's eye this year.");
   const seasons = x.seasons.map((s) => `<tr><td class="l">${s.year}</td><td><b>${esc(s.record)}</b></td><td class="l">${s.coach_id != null ? `<a class="link" data-go="coach" data-id="${s.coach_id}">${esc(s.coach)}</a>` : ""}</td><td>${esc(s.points || "")}</td><td class="l">${s.title ? '<span class="st-pill gold">State champions</span>' : ""}</td></tr>`).join("");
   const coaches = x.coaches.map((c) => `<tr><td class="l"><a class="link" data-go="coach" data-id="${c.id}">${esc(c.name)}</a></td><td>${esc(c.years)}</td><td>${esc(c.record)}</td></tr>`).join("");
   const levels = ["NFL", "Free agent", "Draft pool", "FBS", "FCS", "D2", "NAIA", "D3", "JUCO", "College"];
@@ -242,8 +243,8 @@ screens.area = async () => {
           <dt>Mascot</dt><dd>The ${esc(x.mascot)}</dd><dt>The program</dt><dd>${esc(x.prestige)}</dd>
           <dt>Weight room and staff</dt><dd>${esc(x.resources)}</dd><dt>The area</dt><dd>${esc(x.money)}, ${esc(x.safety).toLowerCase()}</dd>
           <dt>Transfers in</dt><dd>${x.transfer > 0 ? `Sit ${Math.round(x.transfer * 100)}% of a varsity season without a family move` : "Eligible at once"}</dd></dl></div>
-        <div class="panel"><h2>Seasons <small>the school's own book</small></h2>${seasons ? `${stTable("", `<tr><th class="l">Year</th><th>Record</th><th class="l">Head coach</th><th>Points</th><th class="l"></th></tr>`, seasons)}` : '<div class="empty">No seasons kept.</div>'}</div>
-        <div class="panel"><h2>Head coaches</h2>${coaches ? `${stTable("", `<tr><th class="l">Coach</th><th>Years</th><th>Record</th></tr>`, coaches)}` : '<div class="empty">No record.</div>'}</div>
+        <div class="panel"><h2>Seasons <small>the school's own book</small></h2>${seasons ? `${stTable("", `<tr><th class="l">Year</th><th>Record</th><th class="l">Head coach</th><th>Points</th><th class="l"></th></tr>`, seasons)}` : stEmpty("", "No seasons kept.")}</div>
+        <div class="panel"><h2>Head coaches</h2>${coaches ? `${stTable("", `<tr><th class="l">Coach</th><th>Years</th><th>Record</th></tr>`, coaches)}` : stEmpty("", "No record.")}</div>
       </div>
       <div style="display:grid;gap:18px;align-content:start">${x.feeders.length ? fsTownMap(x) : ""}
       <div class="panel"><h2>Where your players come from <small>${x.came_in} on the roster moved in or transferred</small></h2><div class="fs-feeders">${feeders}</div>
@@ -293,15 +294,15 @@ screens.market = async () => {
         <div class="fs-states"><span class="st-label">Where</span>${chips || '<span class="sub">Anywhere</span>'}${addState}</div>
         <small class="sub">NFL and other-league jobs go anywhere.</small></div>
       ${fam ? `<div class="panel"><h2>Your family <small>${esc(fam.mood)}</small></h2><dl class="kv"><dt>Home</dt><dd>${esc(fam.home || "")}${fam.since ? ` since ${fam.since}` : ""}${fam.moves ? ` · moved ${fam.moves} time${fam.moves === 1 ? "" : "s"}` : ""}</dd>${fam.status === "Married" && fam.spouse ? `<dt>Married to</dt><dd>${esc(fam.spouse)}</dd>` : fam.status ? `<dt>Status</dt><dd>${esc(fam.status)}</dd>` : ""}${fam.children.length ? `<dt>Children</dt><dd>${fam.children.map((c) => `${esc(c.name)}, ${c.age} <span class="sub">(${esc(c.school.toLowerCase())})</span>`).join("; ")}</dd>` : ""}</dl></div>` : ""}
-      <div class="panel"><h2>People who know you <small>a search calls them about you</small></h2><div class="items">${known || '<div class="empty">Nobody in the world\'s history yet: they come with every staff you join.</div>'}</div>${(x.known || []).length > 6 ? '<a class="link sub" data-go="you">Everyone who knows you, on your profile</a>' : ""}</div>
+      <div class="panel"><h2>People who know you <small>a search calls them about you</small></h2><div class="items">${known || stEmpty("", "Nobody in the world's history yet: they come with every staff you join.")}</div>${(x.known || []).length > 6 ? '<a class="link sub" data-go="you">Everyone who knows you, on your profile</a>' : ""}</div>
     </div>
     <div class="panel"><h2>Open jobs <small>${open.length} ${f.show === "all" ? "in all" : "of the kind you want"}${open.length > 250 ? ", the first 250 by standing" : ""}</small></h2>
       <div class="filters">${stSwitch('aria-label="Show"', [["fits", "What you'd take"], ["all", "Every opening"]], f.show, { fs: "show" })}<input class="fs-q" id="fs-q" value="${esc(f.q)}" placeholder="Find a team or a job"></div>
-      ${rows ? `${stTable("", `<tr><th class="l">Team</th><th class="l">Job</th><th class="l">Pays</th><th class="l">Search</th><th class="l"></th></tr>`, rows)}` : `<div class="empty">${none}</div>`}
+      ${rows ? `${stTable("", `<tr><th class="l">Team</th><th class="l">Job</th><th class="l">Pays</th><th class="l">Search</th><th class="l"></th></tr>`, rows)}` : stEmpty("", none)}
     </div>
     ${x.applied.length || x.log.length ? `<div class="grid2">
-      <div class="panel"><h2>Your market so far</h2><div class="items">${x.log.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${esc(l.text)}</span></div>`).join("") || '<div class="empty">Nothing yet.</div>'}</div></div>
-      <div class="panel"><h2>Your name is in</h2><div class="items">${x.applied.map((a) => `<div class="item"><span class="when">${esc(a.on)}</span><span>${esc(a.role)}, ${teamLink(a.team)}</span></div>`).join("") || '<div class="empty">Nowhere right now.</div>'}</div></div>
+      <div class="panel"><h2>Your market so far</h2><div class="items">${x.log.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${esc(l.text)}</span></div>`).join("") || stEmpty("", "Nothing yet.")}</div></div>
+      <div class="panel"><h2>Your name is in</h2><div class="items">${x.applied.map((a) => `<div class="item"><span class="when">${esc(a.on)}</span><span>${esc(a.role)}, ${teamLink(a.team)}</span></div>`).join("") || stEmpty("", "Nowhere right now.")}</div></div>
     </div>` : ""}
   </div>`;
 };

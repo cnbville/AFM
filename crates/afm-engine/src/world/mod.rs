@@ -20,6 +20,7 @@ pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
 pub use clock::{Back, portal_windows_for};
+pub mod big_days;
 pub mod coach;
 mod coach_form;
 pub(crate) mod college;
@@ -36,6 +37,7 @@ pub mod fame;
 pub mod finance;
 pub mod folk;
 pub mod following;
+pub mod for_you;
 pub mod former;
 pub mod fortunes;
 pub mod franchise;
@@ -76,6 +78,7 @@ pub mod people;
 mod person_form;
 pub mod plans;
 pub(crate) mod polls;
+pub mod portal_day;
 pub mod power;
 pub mod pro;
 pub mod program;
@@ -1911,6 +1914,17 @@ impl World {
         each_day: &mut dyn FnMut(&mut World),
     ) -> clock::Back {
         clock::holiday_to_with(self, until, each_day)
+    }
+
+    /// `holiday_to_with`, passing the huge moments of yours that fall on
+    /// the days in `pass` (switched off in the holiday dialog, T3).
+    pub fn holiday_plan(
+        &mut self,
+        until: crate::calendar::Date,
+        pass: &[crate::calendar::Date],
+        each_day: &mut dyn FnMut(&mut World),
+    ) -> clock::Back {
+        clock::holiday_plan(self, until, pass, each_day)
     }
 
     /// Sandbox mode's jump (a test tool): every day to `until` played as

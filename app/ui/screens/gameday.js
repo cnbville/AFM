@@ -156,7 +156,7 @@
         <div class="sub">${r.games ? `From ${r.games} game${r.games === 1 ? "" : "s"} of film, ${r.snaps} snaps tagged by ${esc(r.staff)}.${r.thin ? " Early in the season the report is thin: read every line as a small sample." : ""}` : `No film of ${esc(h.opp.name)} this season yet: they haven't played. The report fills in from their games, tagged by ${esc(r.staff)}.`}</div></div>
         <a class="link gd-side-link" data-act="gd-tab" data-t="Film room">Study their tapes yourself →</a></div>
       ${finds}
-      <div class="gd-report">${sections || '<div class="panel warm"><div class="empty">No film of them yet this season. The report fills in once they play.</div></div>'}${mine}${prep}</div>`;
+      <div class="gd-report">${sections || ('<div class="panel warm">' + stEmpty("", "No film of them yet this season.", "The report fills in once they play.") + '</div>')}${mine}${prep}</div>`;
   }
   // A line whose subject is a player: his name (the text's start) links.
   function linkFirst(text, id) {
@@ -199,10 +199,10 @@
               <span class="gd-tape-date">${esc(t.date)}</span>
               <span class="gd-tape-vs"><span class="muted">${esc(t.home ? "vs" : "at")}</span>${mark(t.vs_ref, 22)}<a class="link name" ${teamGo(t.vs_ref)}>${esc(t.vs)}</a></span>
               <span class="gd-tape-score">${esc(t.score)}</span><span class="muted">${t.snaps} snaps</span>${action}</div>
-              ${t.studied ? (t.hints.length ? t.hints.map((x) => hintRow(x, t.key)).join("") : '<div class="empty">Nothing on this tape stood out: no habit showed often enough to trust.</div>') : ""}</div>`;
+              ${t.studied ? (t.hints.length ? t.hints.map((x) => hintRow(x, t.key)).join("") : stEmpty("", "Nothing on this tape stood out: no habit showed often enough to trust.")) : ""}</div>`;
           })
           .join("")
-      : `<div class="panel warm"><div class="empty">No tape of ${esc(h.opp.name)} yet this season. Their games reach your film room as they play them.</div></div>`;
+      : `<div class="panel warm">${stEmpty("", `No tape of ${esc(h.opp.name)} yet this season. Their games reach your film room as they play them.`)}</div>`;
     return `${meter}${tapes}`;
   }
 
@@ -626,7 +626,7 @@
           <div style="display:grid;gap:18px;align-content:start">
             ${tonight}
             <div class="panel warm"><h2>Your calls and your staff's <small>this game</small></h2>${stTable("", `<tr><th class="l">Called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr>`, `${row("You", a.calls.yours)}${row("Your staff", a.calls.staff)}`)}${a.calls.off_sheet ? `<div class="sub">${a.calls.off_sheet} of your calls ${a.calls.off_sheet === 1 ? "was" : "were"} off the week's sheet.</div>` : ""}</div>
-            <div class="panel warm"><h2>Game balls</h2>${balls || '<div class="empty">Nobody stood out.</div>'}</div>
+            <div class="panel warm"><h2>Game balls</h2>${balls || stEmpty("", "Nobody stood out.")}</div>
             ${a.hurt.length ? `<div class="panel warm"><h2>The trainers <small>scans tomorrow</small></h2>${a.hurt.map((x) => `<div class="lv-hurt">${esc(x)}</div>`).join("")}</div>` : ""}
             <div class="panel warm"><h2>The officials</h2><div class="sub">${off.close ? `${off.close} close call${off.close === 1 ? "" : "s"}: ${off.wrong} wrong on the field, ${off.fixed} fixed by replay.` : "No close calls."}</div></div>
             ${standsPanel(st, true)}
@@ -895,11 +895,11 @@
     const f = await api("fans_game", { index: g.index });
     const town = f.town.length
       ? `<div class="fn-voices">${f.town.map((v) => `<div class="fn-voice"><p>${rich(v.text)}</p><div class="fn-who">${esc(v.who)}${v.place ? `, ${esc(v.place)}` : ""}</div></div>`).join("")}</div>`
-      : '<div class="empty">The town had nothing to say.</div>';
+      : stEmpty("", "The town had nothing to say.");
     const signs = f.signs.length ? `<div class="lv-signs">${f.signs.map((x) => `<span class="lv-sign">${esc(x)}</span>`).join("")}</div>` : "";
     const crowd = f.crowd.length
       ? `<ul class="lv-feed">${f.crowd.map((c) => `<li><span class="lv-fq">${esc(c.q || "")} ${esc(c.clock || "")}</span><div>${c.play ? `<div class="lv-ftext">${linkNames(c.play, c.who)}</div>` : ""}<div class="lv-crowd">${rich(c.text)}</div></div><span></span></li>`).join("")}</ul>`
-      : '<div class="empty">A quiet crowd.</div>';
+      : stEmpty("", "A quiet crowd.");
     return `<div class="grid2"><div class="panel warm"><h2>Around town <small>${esc(f.team.name)}'s fans after the game · going in ${esc(f.mood_before.toLowerCase())}, now ${esc(f.mood_after.toLowerCase())}</small></h2>${town}</div>
       <div class="panel warm"><h2>The stands <small>${esc(f.crowd_team.name)}'s home crowd · its signs, then the plays that moved it</small></h2>${signs}${crowd}</div></div>`;
   };
@@ -982,8 +982,8 @@
         .join("");
       const calls = g.calls ? `<div class="panel warm"><h2>Your calls and your staff's <small>EPA for your team, success by the 40/60/100 rule</small></h2>${stTable("", `<tr><th class="l">Called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr>`, `${[["You", g.calls.yours], ["Your staff", g.calls.staff]].map(([t, x]) => `<tr><td class="l">${t}</td><td>${x.snaps}</td><td>${sign(x.epa)}</td><td>${x.success.toFixed(0)}%</td></tr>`).join("")}`)}</div>` : "";
       const stars = g.stars.map((s) => `<div class="lv-star ${s.side === g.mine ? "mine" : ""}">${playerLink(s.id, s.name)} <small>${esc(s.pos || "")} · ${esc(s.team)}</small><div class="sub">${esc(s.line)}</div></div>`).join("");
-      return `<div class="grid2"><div class="panel warm"><h2>The plays that decided it <small>the biggest swings in win chance, scores and turnovers</small></h2>${rows || '<div class="empty">No play swung this one.</div>'}</div>
-        <div style="display:grid;gap:18px;align-content:start">${calls}<div class="panel warm"><h2>Game balls</h2>${stars || '<div class="empty">Nobody stood out.</div>'}</div></div></div>`;
+      return `<div class="grid2"><div class="panel warm"><h2>The plays that decided it <small>the biggest swings in win chance, scores and turnovers</small></h2>${rows || stEmpty("", "No play swung this one.")}</div>
+        <div style="display:grid;gap:18px;align-content:start">${calls}<div class="panel warm"><h2>Game balls</h2>${stars || stEmpty("", "Nobody stood out.")}</div></div></div>`;
     },
     "Box score": (g) => {
       const [h, w] = g.sides;
@@ -1010,7 +1010,7 @@
       return `<div class="grid2 gp-box-top"><div class="panel warm"><h2>Team stats</h2>${stTable("", `<tr><th class="l"></th><th>${esc(w.name)}</th><th>${esc(h.name)}</th></tr>`, `
         ${stat("Total yards", (t) => t.yards)}${stat("Passing", (t) => t.pass)}${stat("Rushing", (t) => t.rush)}${stat("First downs", (t) => t.first_downs)}${stat("Third downs", (t) => t.third)}${stat("Fourth downs", (t) => t.fourth)}${stat("Sacks by", (t) => t.sacks)}${stat("Turnovers", (t) => t.turnovers)}${stat("Penalties", (t) => t.penalties)}${stat("Possession", (t) => t.top)}${stat("Plays", (t) => t.plays)}
         `)}</div>
-        <div class="panel warm"><h2>Scoring <small>${esc(w.name)} first</small></h2>${scores || '<div class="empty">No points in this game.</div>'}</div></div>
+        <div class="panel warm"><h2>Scoring <small>${esc(w.name)} first</small></h2>${scores || stEmpty("", "No points in this game.")}</div></div>
         <div class="grid2 even">${side(w, 1)}${side(h, 0)}</div>
         <div class="sub">Clean and pressured: completions and attempts with the pocket clean and under pressure. Sep: yards of separation at the catch point. Pres: pressures. Before contact: yards a carry before the first defender touched him.</div>`;
     },
@@ -1034,7 +1034,7 @@
         ${halves.length ? `<div class="panel warm"><h2>By half</h2>${stTable("", `<tr><th class="l"></th>${halves.map((x, i) => `<th>${i === 0 ? "1st" : i === 1 ? "2nd" : "OT"} · ${esc(initials(A[1].name))}</th><th>${esc(initials(A[0].name))}</th>`).join("")}</tr>`, `
           ${hrow("EPA a play", (x) => sign(x.epa_play))}${hrow("Success rate", (x) => x.success.toFixed(0) + "%")}${hrow("Explosive plays", (x) => x.explosive)}${hrow("Pressure rate allowed", (x) => x.pressure.toFixed(0) + "%")}`)}</div>` : ""}
         ${five}
-        <div class="panel warm"><h2>Every 4th down against the model <small>the analysts' win chance of going, punting and kicking at the snap, fitted on every snap the engine plays</small></h2>${fourth ? `${stTable("", `<tr><th class="l">When</th><th class="l">Team</th><th class="l">Situation</th><th class="l">Did</th><th data-h8="WpGo">Go</th><th data-h8="WpPunt">Punt</th><th data-h8="WpKick">Kick</th><th class="l">The model</th></tr>`, fourth)}` : '<div class="empty">No 4th-down decisions in this game.</div>'}</div>
+        <div class="panel warm"><h2>Every 4th down against the model <small>the analysts' win chance of going, punting and kicking at the snap, fitted on every snap the engine plays</small></h2>${fourth ? `${stTable("", `<tr><th class="l">When</th><th class="l">Team</th><th class="l">Situation</th><th class="l">Did</th><th data-h8="WpGo">Go</th><th data-h8="WpPunt">Punt</th><th data-h8="WpKick">Kick</th><th class="l">The model</th></tr>`, fourth)}` : stEmpty("", "No 4th-down decisions in this game.")}</div>
         ${tries ? `<div class="panel warm"><h2>Every try after a touchdown <small>the win chance kicking and going for two</small></h2>${stTable("", `<tr><th class="l">When</th><th class="l">Team</th><th class="l">Did</th><th>Kick</th><th>Two</th><th class="l">The model</th></tr>`, tries)}</div>` : ""}`;
     },
     "Drive chart": (g) => {
@@ -1066,7 +1066,7 @@
     },
     Snaps: (g) => {
       const sn = g.snap_counts;
-      if (!sn) return '<div class="empty">No snap counts for this game.</div>';
+      if (!sn) return stEmpty("", "No snap counts for this game.");
       const pers = (k) => tbl(["Personnel", "Snaps", "Share", "Run", "Pass", "Yds a play", "EPA a play"], sn.personnel[k].map((r) => [`<b>${esc(r.name)}</b>`, r.n, r.share + "%", r.run + "%", r.pass + "%", one(r.ypp), sign(r.epa)]));
       const pack = (k) => tbl(["Their package", "Snaps", "Share", "Yds a play", "EPA a play"], sn.packages[k].map((r) => [`<b>${esc(r.name)}</b>`, r.n, r.share + "%", one(r.ypp), sign(r.epa)]));
       const rot = (k) => {
@@ -1110,9 +1110,9 @@
         .join("");
       return `<div class="gp-stack"><div class="panel warm"><h2>Flags <small>${flags.length} thrown · every one on the play-by-play</small></h2>
           <div class="gp-flags">${tally}</div>
-          ${frows ? `${stTable("", `<tr><th class="l">When</th><th class="l">Against</th><th class="l">Foul</th><th class="l">On</th><th>Yards</th><th class="l"></th></tr>`, frows)}` : '<div class="empty">A clean game: no flags.</div>'}</div>
+          ${frows ? `${stTable("", `<tr><th class="l">When</th><th class="l">Against</th><th class="l">Foul</th><th class="l">On</th><th>Yards</th><th class="l"></th></tr>`, frows)}` : stEmpty("", "A clean game: no flags.")}</div>
         <div class="panel warm"><h2>Close calls <small>${o.close} · ${o.wrong} wrong on the field · ${o.fixed} fixed by replay</small></h2>
-          ${rows ? `${stTable("", `<tr><th class="l">When</th><th class="l">The call</th><th class="l">What happened</th><th class="l">On the field</th><th class="l">Review</th><th class="l">Result</th><th class="l">Against</th></tr>`, rows)}` : `<div class="empty">No close calls: nothing in this game was a matter of inches or angles.</div>`}
+          ${rows ? `${stTable("", `<tr><th class="l">When</th><th class="l">The call</th><th class="l">What happened</th><th class="l">On the field</th><th class="l">Review</th><th class="l">Result</th><th class="l">Against</th></tr>`, rows)}` : stEmpty("", "No close calls: nothing in this game was a matter of inches or angles.")}
           <div class="sub">A close call is a catch at the sideline, a ball across the goal line, a spot against the line to gain, a fumble or a trapped ball. ${g.level === "High school" ? "High school games have no replay." : g.level === "NFL" ? "Coaches challenge with a red flag; the booth reviews scoring plays, turnovers and the last two minutes of each half." : "The booth can review any play."}</div></div></div>`;
     },
   };
@@ -1120,7 +1120,7 @@
   // ---------- the charts ----------
   function passChart(g, k) {
     const throws = (g.passes || []).filter((p) => p.team === k);
-    if (!throws.length) return '<div class="empty">No throws charted.</div>';
+    if (!throws.length) return stEmpty("", "No throws charted.");
     const W = 420, H = 380, x0 = W / 2, y0 = H - 40, sy = 6.2, sx = 7.4;
     const grid = [-10, 0, 10, 20, 30, 40, 50].map((d) => `<line x1="10" x2="${W - 10}" y1="${y0 - d * sy}" y2="${y0 - d * sy}" class="${d === 0 ? "gp-los" : "gp-gl"}"/><text x="4" y="${y0 - d * sy - 3}" class="gp-gt">${d}</text>`).join("");
     const cls = (p) => (p.int ? "int" : p.td ? "td" : p.complete ? "c" : "i");
@@ -1136,7 +1136,7 @@
   }
   function gapChart(g, k) {
     const gaps = (g.gaps || [])[k];
-    if (!gaps || !gaps.some((x) => x.n)) return '<div class="empty">No designed runs.</div>';
+    if (!gaps || !gaps.some((x) => x.n)) return stEmpty("", "No designed runs.");
     const max = Math.max(...gaps.map((x) => x.n));
     return `<div class="gp-gaps">${gaps.map((x) => `<div class="gp-gap"><div class="gp-gapbar"><i style="height:${(100 * x.n) / Math.max(1, max)}%"></i></div><b>${x.n ? one(x.ypc) : "–"}</b><small>${x.n} ${x.n === 1 ? "carry" : "carries"}</small><span>${esc(x.name)}</span></div>`).join("")}</div>`;
   }
@@ -1183,7 +1183,10 @@
   // game day screen has its own sidebar line, not only the morning's stop.
   I.gameday = '<circle cx="6.5" cy="17" r="2.5"/><path d="M15 4l5 5M20 4l-5 5M8.5 15c2.5-4.5 5.5-6.5 9.5-6.5M15.5 6.5l2.5 2-2 2.5"/>';
   const baseCont = cont;
-  cont = async function () {
+  // Continue's arguments go through: `staff` (hand every waiting meeting
+  // on) and `until` (Next for you, lane T2). Before, this wrapper dropped
+  // them, so the waiting meetings' "Hand all on and continue" asked again.
+  cont = async function (args = {}) {
     if (S.busy) return;
     if (S.status && S.status.mine) {
       let now = null;
@@ -1197,7 +1200,7 @@
         if (!(await sure("Hand the rest of your game to your staff?", "Continue plays the day: your staff calls every snap left with your plan and rules.", "Hand it over"))) return;
       }
     }
-    await baseCont();
+    await baseCont(args);
     // The kickoff stop: the game day screen opens.
     if (S.lastLive === "Kickoff" && S.route.screen !== "gameday") go("gameday");
   };

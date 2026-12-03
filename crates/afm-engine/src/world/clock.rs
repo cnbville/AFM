@@ -400,6 +400,8 @@ fn run_step(w: &mut World, t: u16) {
         hour::LATE => late(w, d),
         _ => {}
     }
+    // A window's opening day: your staff's tape comes in through the day.
+    super::portal_day::step(w, d, t);
     // The NFL and the people keep their own hours.
     timed("nfl", || nfl_year::step(w, d, t));
     timed("people", || super::folk::step(w, d, t));
@@ -910,6 +912,8 @@ fn late(w: &mut World, d: Date) {
     // Lane J6: where you stand in each race you are in as the day closes,
     // after the evening's recruiting and the night's portal decisions.
     timed("places", || super::front_office::places::close_day(w, d));
+    // Lane J7: what moved the class's places as the day closes.
+    timed("class places", || super::front_office::class_places::close_day(w, d));
 }
 
 /// The regular portal windows of `season`'s offseason under its rule (the
@@ -919,7 +923,7 @@ pub fn portal_windows_for(w: &World, season: i32) -> Vec<(Date, Date)> {
     portal_windows(season, transfer_rule_of(w, season)).into_iter().map(|(open, close, _)| (open, close)).collect()
 }
 
-fn transfer_rule_of(w: &World, season: i32) -> TransferRule {
+pub(crate) fn transfer_rule_of(w: &World, season: i32) -> TransferRule {
     w.changes.rules(season).transfer
 }
 
@@ -1271,16 +1275,15 @@ pub fn continue_until_needed(w: &mut World) -> Date {
     w.today
 }
 
-fn cares(seat: Option<super::Seat>, e: &Event) -> bool {
-    seat.is_none_or(|s| s.cares(e))
-}
-
-/// A huge moment anywhere (N58): the draft, cutdown day, the deadlines, the
-/// playoffs and the title games. A regular-season game is huge only for its
-/// own teams (topic 8), so another level's rivalry game or season-deciding
-/// game is not one for you.
+/// A huge moment that is yours (N58, then the seed 402 sanity check, T3):
+/// the draft, cutdown day and the deadlines at your own level, your own
+/// team's playoff and title games and its games with the season on them.
+/// Another team's or level's big days (the NFL playoffs, the Super Bowl and
+/// the draft for a college coach, a conference title game between two other
+/// schools) are not: they come in the recap of what you missed
+/// (`big_days::yours`).
 fn huge_for(seat: Option<super::Seat>, e: &Event) -> bool {
-    e.loud == Loudness::Huge && (!e.regular || cares(seat, e))
+    e.loud == Loudness::Huge && super::big_days::yours(seat, e)
 }
 
 /// Sandbox mode's jump to a date (a test tool): every day to `until`
@@ -1331,6 +1334,14 @@ pub fn holiday_to(w: &mut World, until: Date) -> Date {
 /// One that lapses before tomorrow's first stop was on your pinned row as
 /// you left, so it doesn't bring you straight back.
 pub fn holiday_to_with(w: &mut World, until: Date, each_day: &mut dyn FnMut(&mut World)) -> Back {
+    holiday_plan(w, until, &[], each_day)
+}
+
+/// `holiday_to_with`, passing the huge moments of yours on `pass` (days you
+/// switched off in the holiday dialog): a moment on one of them doesn't
+/// bring you back. The days you switched on are the caller's: it cuts
+/// `until` at the earliest one, so you are back the morning it falls.
+pub fn holiday_plan(w: &mut World, until: Date, pass: &[Date], each_day: &mut dyn FnMut(&mut World)) -> Back {
     use super::decisions;
     let seat = w.seat;
     let start = w.today;
@@ -1364,7 +1375,7 @@ pub fn holiday_to_with(w: &mut World, until: Date, each_day: &mut dyn FnMut(&mut
             .calendar
             .between(from, w.now())
             .into_iter()
-            .filter(|e| huge_for(seat, e))
+            .filter(|e| huge_for(seat, e) && !pass.contains(&e.when.date))
             .map(|e| e.text.clone())
             .collect();
         if !huge.is_empty() {
@@ -1436,6 +1447,62 @@ mod tests {
         let want: Vec<Date> = (1..=(a.today.0 - start.0)).map(|n| start.add(n)).collect();
         assert_eq!(days, want, "once for each new day");
         assert!(!days.is_empty());
+    }
+
+    /// A college coach's world with three huge lines on the way: the NFL's
+    /// draft, another school's title and his own school's title (T3).
+    fn big_days_world() -> (World, [Date; 3]) {
+        let mut w = small();
+        w.seat = Some(seat_in(&w, Level::College, Zone::Eastern));
+        let me = w.seat.unwrap().program.unwrap();
+        let other = (me + 1) % w.programs.len();
+        let d = w.today;
+        let days = [d.add(1), d.add(2), d.add(4)];
+        let line = |at: Date, level, kind, text: &str| Event::new(at, level, kind, Loudness::Huge, text);
+        w.calendar.post(line(days[0], Level::Nfl, Kind::Date, "The NFL draft opens."));
+        w.calendar.post(line(days[1], Level::College, Kind::Game, "Another school wins its title.").program(other));
+        w.calendar.post(line(days[2], Level::College, Kind::Game, "Your school wins its title.").program(me));
+        (w, days)
+    }
+
+    /// T3: a holiday comes back for a huge moment that is yours and passes
+    /// the ones that are not (the NFL's draft and another school's title
+    /// game used to bring a college coach back at once, with no reason).
+    #[test]
+    fn a_holiday_comes_back_for_your_huge_moments_only() {
+        let (mut w, days) = big_days_world();
+        let until = w.today.add(8);
+        let back = holiday_to_with(&mut w, until, &mut |_| {});
+        assert!(
+            back.day >= days[2],
+            "it ran past the draft and the other school's title: back on {}",
+            date_text(back.day)
+        );
+        assert!(back.day <= days[2].add(1), "and came back for the one that is yours");
+        assert_eq!(back.why, ["Your school wins its title."], "naming it");
+    }
+
+    /// T3: switched off in the dialog, a moment of yours passes too.
+    #[test]
+    fn a_huge_moment_of_yours_passes_when_you_switch_it_off() {
+        let (mut w, days) = big_days_world();
+        let until = w.today.add(8);
+        let back = holiday_plan(&mut w, until, &[days[2]], &mut |_| {});
+        assert_eq!(back.day, until, "nothing brought it back before its length");
+        assert!(back.why.is_empty());
+    }
+
+    /// T3: the dialog lists every huge date inside the span, the college
+    /// coach's own switched on and the rest off, and nothing outside it.
+    #[test]
+    fn the_dialog_lists_every_huge_date_in_the_span() {
+        let (w, days) = big_days_world();
+        let list = super::super::big_days::ahead(&w, w.today.add(3));
+        let got: Vec<(Date, bool)> = list.iter().map(|b| (b.date, b.mine)).collect();
+        assert_eq!(got, [(days[0], false), (days[1], false)], "{list:?}");
+        let list = super::super::big_days::ahead(&w, w.today.add(8));
+        assert!(list.iter().any(|b| b.date == days[2] && b.mine && b.text == "Your school wins its title."));
+        assert!(list.iter().filter(|b| b.mine).all(|b| b.date == days[2]), "only his own school's is switched on");
     }
 
     /// Proof 1: Continue stops six times on a quiet day, at 5:00, 8:00,

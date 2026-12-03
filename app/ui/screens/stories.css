@@ -54,7 +54,7 @@ b.so-rank { color: var(--fg); font-size: 18px; }
 .so-more { margin-left: auto; border: 0; background: transparent; color: rgba(244, 241, 234, .7); font-size: 12px; font-weight: 600; cursor: pointer; }
 .so-more:hover { color: #fff; }
 .so-shelf-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 2px; scrollbar-width: thin; min-height: 94px; align-items: flex-end; }
-.so-shelf-none { align-self: center; color: rgba(244, 241, 234, .38); font-size: 13px; font-style: italic; padding: 0 4px; }
+.so-shelf-row .st-none { align-self: center; --st-none-fg: rgba(244, 241, 234, .55); --st-none-fg2: rgba(244, 241, 234, .38); }
 .so-board { height: 9px; border-radius: 3px; background: linear-gradient(180deg, #6d4c33, #3e2a1c 60%, #251810); box-shadow: 0 6px 12px -6px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .12); }
 .so-obj { flex: none; width: 112px; margin: 0; display: grid; justify-items: center; gap: 4px; text-align: center; outline: none; }
 .so-obj .so-glyph { width: 46px; height: 46px; color: #e9dcc0; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5)); transition: transform .25s var(--ease); }

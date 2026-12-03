@@ -142,6 +142,63 @@ fn every_waiting_meeting_is_on_one_list() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The seed 402 sanity check, item 26 (agreed by Cain 2026-12-01; the
+/// hands-on pass: 13 recruits' calls in a game week, each with its own
+/// sheet and confirm): Continue offers "Hand today's routine meetings to my
+/// staff". Today's routine meetings come with a line on what each man will
+/// do, the ones later today too; the button hands them all on and leaves
+/// what is yours waiting.
+#[test]
+fn todays_routine_meetings_go_to_the_staff_in_one_press() {
+    let (mut g, dir) = college_career("routine");
+    let (mine, routine, now) = {
+        let w = g.world.as_mut().unwrap();
+        let mut add = |kind: Kind, title: &str, minute: u16| {
+            let mut s = Scene::new(kind, w.today, title);
+            s.minute = Some(minute);
+            scene::add(w, s)
+        };
+        let mine = add(Kind::TeamMeeting, "A meeting that is yours", 0);
+        // Two briefings that wait now and one set for late tonight.
+        let routine = vec![
+            add(Kind::Tour, "A tour that waits", 0),
+            add(Kind::Plan, "A plan that waits", 0),
+            add(Kind::Academic, "A report late tonight", 23 * 60 + 59),
+        ];
+        (mine, routine, w.now())
+    };
+    let r = ok(&mut g, "continue", json!({}));
+    let b = &r["blocked"];
+    let rows = b["routine"].as_array().expect("Continue lists today's routine meetings").clone();
+    for id in &routine {
+        let row = rows.iter().find(|m| m["id"] == json!(id)).expect("each routine meeting is named");
+        assert_eq!(row["routine"], json!(true));
+        assert!(!row["if_not"].as_str().unwrap_or("").is_empty(), "each says what its man will do");
+    }
+    assert!(rows.iter().all(|m| m["id"] != json!(mine)), "a meeting that is yours is not routine");
+    let list = b["list"].as_array().unwrap();
+    let yours = list.iter().find(|m| m["id"] == json!(mine)).expect("yours waits on the list");
+    assert_eq!(yours["routine"], json!(false));
+
+    // The button: the routine ones go, yours still holds the clock.
+    let r = ok(&mut g, "continue", json!({ "staff": "routine" }));
+    assert_eq!(r["blocked"]["meeting"], json!(mine), "what is yours still waits");
+    assert!(r["blocked"]["routine"].as_array().unwrap().is_empty(), "no routine meeting is left today");
+    {
+        let w = g.world.as_ref().unwrap();
+        assert_eq!(w.now(), now, "the clock waits for yours");
+        for id in &routine {
+            let s = w.folk.scenes.iter().find(|s| s.id == *id).unwrap();
+            assert!(s.done && s.handed.is_some(), "{} was handed to the staff", s.title);
+        }
+    }
+    ok(&mut g, "people_hand", json!({ "id": mine }));
+    let r = ok(&mut g, "continue", json!({ "staff": "routine" }));
+    assert!(r.get("blocked").is_none(), "nothing waits now");
+    assert!(g.world.as_ref().unwrap().now() > now, "the clock moved on");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A letter's day to answer by (T1): open until its day, then not (the
 /// lesson letter stayed "Needs you" a week after its day); and a holiday
 /// never runs past it: it comes back on its day and names it.
@@ -230,4 +287,141 @@ fn the_nil_payday_with_players_on_no_deal_brings_the_holiday_back() {
         }
     }
     panic!("the holiday never came back for the payday");
+}
+
+/// Lane J7: a recruit whose yes waits for a place in your class is on the
+/// needs list naming him, and the recruiting office writes one letter, not
+/// one a day.
+#[test]
+fn a_yes_that_waits_for_a_place_is_on_the_list_and_writes_one_letter() {
+    use afm_engine::world::decisions::{self, Source};
+    use afm_engine::world::front_office::class_places::Alert;
+    use afm_engine::world::front_office::college::{self as fc, Target};
+    use afm_game::lane_core::mail;
+    let (mut g, dir) = college_career("places");
+    let (id, name, day) = {
+        let w = g.world.as_mut().unwrap();
+        fc::ready(w);
+        let year = fc::next_class(w);
+        let Some(p) = w.people.iter().find(|p| {
+            p.stage == afm_engine::world::Stage::HighSchool
+                && p.class_of == year
+                && p.cal.commit.is_none()
+                && p.cal.signed.is_none()
+        }) else {
+            panic!("a recruit of the class signing next");
+        };
+        let (id, name) = (p.player.id, p.name.clone());
+        let day = w.today;
+        let d = &mut w.front_office.college;
+        d.board.retain(|t| t.id != id);
+        d.board.push(Target {
+            id,
+            added: day,
+            by: fc::Source::You,
+            offered: Some(day),
+            pulled: None,
+            priority: false,
+            nil: None,
+            nil_coll: None,
+            years: 0,
+            why: None,
+            seen: Default::default(),
+        });
+        d.class_places.year = year;
+        d.class_places.waiting = vec![(id, day)];
+        d.class_places.told = 1;
+        d.class_places.alerts = vec![Alert { date: day, waiting: vec![id], left: -1 }];
+        (id, name, day)
+    };
+    {
+        let w = g.world.as_ref().unwrap();
+        let row = decisions::open(w)
+            .into_iter()
+            .find(|d| d.source == Source::ClassPlace(id))
+            .expect("the waiting yes is on the needs list");
+        assert!(row.what.contains(&name) && !row.costs && !row.holds, "{row:?}");
+    }
+    // The letter is written once, however many times the days are read.
+    let count = |g: &Game| {
+        g.world
+            .as_ref()
+            .unwrap()
+            .career
+            .as_ref()
+            .unwrap()
+            .desk
+            .mails
+            .iter()
+            .filter(|m| m.subject.contains("for a place in the class"))
+            .count()
+    };
+    {
+        let w = g.world.as_mut().unwrap();
+        w.career.as_mut().unwrap().desk.through = Some(day.add(-1));
+        mail::after_days(w);
+    }
+    assert_eq!(count(&g), 1, "the day the yes began to wait");
+    {
+        let w = g.world.as_mut().unwrap();
+        w.today = day.add(2);
+        mail::after_days(w);
+        w.today = day.add(3);
+        mail::after_days(w);
+    }
+    assert_eq!(count(&g), 1, "not daily");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// T3 of the seed 402 sanity check: a holiday doesn't come back for another
+/// level's big day (the NFL's, for a college coach), the dialog lists that
+/// day switched off, the recap says what he missed, every return names its
+/// reason, and a date switched on cuts the holiday to its morning.
+#[test]
+fn a_holiday_passes_other_big_days_and_names_every_return() {
+    use afm_engine::calendar::{Event, Kind, Level, Loudness};
+    let (mut g, dir) = college_career("big");
+    let (start, line) = {
+        let w = g.world.as_mut().unwrap();
+        let line = "The NFL's own huge day, nothing to do with a college job.";
+        w.calendar.post(Event::new(w.today.add(2), Level::Nfl, Kind::Game, Loudness::Huge, line));
+        (w.today, line)
+    };
+    // The dialog lists it, and it is not switched on for you.
+    let p = ok(&mut g, "people_holiday_preview", json!({ "days": 7 }));
+    let row = p["big"].as_array().unwrap().iter().find(|b| b["text"] == json!(line)).expect("listed").clone();
+    assert_eq!(row["mine"], json!(false), "another level's day is not yours");
+    assert_eq!(row["date"], json!(start.add(2).0));
+    assert!(p["decisions"].is_array(), "the open decisions that fall due are listed too");
+    // Holidays on past it: every return names a reason, none is for the NFL's day.
+    for _ in 0..8 {
+        let r = ok(&mut g, "holiday", json!({ "days": 7 }));
+        let why: Vec<&str> = r["why"].as_array().unwrap().iter().filter_map(|x| x["text"].as_str()).collect();
+        assert!(!why.is_empty(), "a return with no reason");
+        assert!(!why.contains(&line), "it came back for another level's day: {why:?}");
+        if g.world.as_ref().unwrap().today > start.add(2) {
+            break;
+        }
+    }
+    assert!(g.world.as_ref().unwrap().today > start.add(2), "the holiday passed the day");
+    // The recap holds it under "Big days elsewhere".
+    let recap = ok(&mut g, "reveal_recap", json!({}));
+    let elsewhere = recap["groups"].as_array().unwrap().iter().find(|x| x["kind"] == json!("elsewhere"));
+    let rows = elsewhere.expect("a group of big days elsewhere")["rows"].as_array().unwrap();
+    assert!(rows.iter().any(|r| r["x"].as_str().is_some_and(|x| x.contains(line))), "{rows:?}");
+    // A date switched on cuts the holiday to its morning and names it.
+    let day = {
+        let w = g.world.as_mut().unwrap();
+        let day = w.today.add(3);
+        w.calendar.post(Event::new(day, Level::Nfl, Kind::Game, Loudness::Huge, "Another league day."));
+        day
+    };
+    let r = ok(&mut g, "holiday", json!({ "days": 7, "stop_dates": [day.0] }));
+    let w = g.world.as_ref().unwrap();
+    let why: Vec<&str> = r["why"].as_array().unwrap().iter().filter_map(|x| x["text"].as_str()).collect();
+    assert!(w.today <= day, "it ran past the day you switched on");
+    if w.today == day {
+        assert!(why.iter().any(|t| t.contains("a day you picked") && t.contains("Another league day.")), "{why:?}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
 }

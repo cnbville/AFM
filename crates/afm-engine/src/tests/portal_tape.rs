@@ -42,7 +42,7 @@ fn hire(k: usize) -> Hire {
 /// Your FBS program with nobody at kicker and `staff` personnel staffers,
 /// the portal open, and the high schoolers nobody of yours has looked at
 /// (to make college players of) with the other FBS programs.
-fn world(staff: usize) -> (World, usize, Vec<usize>, Vec<usize>) {
+pub(super) fn world(staff: usize) -> (World, usize, Vec<usize>, Vec<usize>) {
     let mut w = seat("college");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(20);
@@ -67,7 +67,7 @@ fn world(staff: usize) -> (World, usize, Vec<usize>, Vec<usize>) {
 
 /// Makes person `i` a kicker in his third year at program `q`, rated `v`
 /// everywhere (`lean` 0: the window doesn't take him on its own).
-fn kicker(w: &mut World, i: usize, q: usize, v: f64) {
+pub(super) fn kicker(w: &mut World, i: usize, q: usize, v: f64) {
     let year = w.year;
     let p = &mut w.people[i];
     p.stage = Stage::College;
@@ -85,7 +85,7 @@ fn kicker(w: &mut World, i: usize, q: usize, v: f64) {
 /// Opens the winter window with only the test's own entrants in it. A
 /// window nobody enters opens no market, so one man at another FBS program
 /// who wants out opens it, then leaves it again with the rest.
-fn open(w: &mut World) {
+pub(super) fn open(w: &mut World) {
     let mine = w.seat.and_then(|s| s.program).unwrap();
     let q = (0..w.programs.len()).rev().find(|&q| q != mine && w.programs[q].division == Division::FBS).unwrap();
     let i = (0..w.people.len()).rev().find(|&i| w.people[i].stage == Stage::HighSchool).unwrap();
@@ -109,7 +109,7 @@ fn open(w: &mut World) {
 }
 
 /// Puts person `i` in the portal from today, deciding in ten days.
-fn enter(w: &mut World, i: usize) {
+pub(super) fn enter(w: &mut World, i: usize) {
     let today = w.today;
     w.people[i].cal.portal = Some(PortalEntry {
         entered: today,
@@ -136,7 +136,7 @@ fn film_today(w: &World, i: usize, who: impl Fn(u32) -> bool) -> bool {
 
 /// Five lesser kickers who stay at their schools, then the entrants,
 /// rated 85, at the next programs. Returns the entrants.
-fn kickers(w: &mut World, free: &[usize], others: &[usize], entrants: usize) -> Vec<usize> {
+pub(super) fn kickers(w: &mut World, free: &[usize], others: &[usize], entrants: usize) -> Vec<usize> {
     for k in 0..5 {
         kicker(w, free[k], others[k], 50.0);
     }
@@ -214,6 +214,49 @@ fn a_staff_half_the_size_watches_half_the_tape() {
     assert!(half > 0 && full < 100, "a day's tapes run out before a hundred kickers: {full}");
     assert_eq!(full, 2 * half, "each staffer gets through his own tapes");
     assert!(half_read < full_read, "{half_read} read against {full_read}");
+}
+
+/// Lane J8: on a window's first day the tape comes in through the
+/// afternoon, a quarter of the day's hours at each of three steps and the
+/// last quarter at night, so the board fills as the day goes; the day's
+/// total is a day's.
+#[test]
+fn an_opening_days_tape_comes_in_through_the_afternoon() {
+    use crate::world::clock;
+    use crate::world::portal_day;
+    let run = |opening: bool| -> Vec<usize> {
+        let (mut w, mine, free, others) = world(6);
+        if opening {
+            let rule = clock::transfer_rule_of(&w, w.year);
+            w.today = clock::portal_windows(w.year, rule).into_iter().find(|x| x.2 == PortalWindow::Winter).unwrap().0;
+            assert!(portal_day::opening(&w, w.today).is_some());
+        }
+        let ks = kickers(&mut w, &free, &others, 100);
+        open(&mut w);
+        for &i in &ks {
+            enter(&mut w, i);
+        }
+        let today = w.today;
+        let read = |w: &World| ks.iter().filter(|&&i| staff_read(w, mine, i).is_some()).count();
+        let mut seen = vec![read(&w)];
+        if opening {
+            for t in portal_day::TAPE_STEPS {
+                portal_day::step(&mut w, today, t);
+                seen.push(read(&w));
+            }
+        }
+        portal_tape::day(&mut w, mine, today);
+        seen.push(read(&w));
+        seen
+    };
+    let ordinary = run(false);
+    let day = run(true);
+    assert_eq!(ordinary[0], 0);
+    assert_eq!(day[0], 0, "nothing is watched before the afternoon");
+    assert!(day[1] > 0, "the first afternoon step watched some: {day:?}");
+    assert!(day.windows(2).all(|x| x[0] < x[1]), "every step adds tape: {day:?}");
+    let (a, b) = (*day.last().unwrap(), *ordinary.last().unwrap());
+    assert!(a.abs_diff(b) <= 8, "the day's total is a day's ({a} against {b}): {day:?}");
 }
 
 #[test]

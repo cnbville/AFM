@@ -134,10 +134,10 @@ function notebookList() {
   list.innerHTML = shown.map((n) => `<div class="nb-note" data-id="${n.id}">
       <div class="nb-text" contenteditable="${NOTEBOOK_EDITABLE}" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Note">${esc(n.text)}</div>
       <div class="nb-meta">${stMenu('class="nb-move" aria-label="Category of this note" title="Move to another category"', notebookCats(), n.cat)}<span class="nb-when">${esc(notebookWhen(n))}</span><span class="tspace"></span><a class="link nb-del" data-nb="del">Delete</a></div>
-    </div>`).join("") || `<div class="empty">${
+    </div>`).join("") || stEmpty("", `${
     b.total === 0 ? "Nothing written yet. Put a baseline, a rule of thumb or a name here. It stays with this career."
       : q ? `No note says “${esc(NOTEBOOK.q.trim())}”.`
-        : `No notes in ${esc(notebookName(NOTEBOOK.cat))} yet.`}</div>`;
+        : `No notes in ${esc(notebookName(NOTEBOOK.cat))} yet.`}`);
   list.scrollTop = top;
 }
 const notebookWhen = (n) => (n.made ? n.made : "") + (n.edited ? ` · edited ${n.edited}` : "");

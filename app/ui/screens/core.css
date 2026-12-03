@@ -219,7 +219,6 @@ html.has-beside .view { padding-right: min(560px, 46vw); }
 .mlist.compact .mrow { grid-template-columns: 10px 22px minmax(0, 150px) minmax(0, 1fr) 58px; padding: 7px 4px; }
 .mlist.compact .mtags, .mlist.compact .msubj small { display: none; }
 .mlist.compact .msubj b { max-width: none; }
-.mlist > .empty { padding: 28px 20px; }
 
 /* The two-pane inbox: the list beside the open message. */
 .ib-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: thin; }
@@ -232,8 +231,7 @@ html.has-beside .view { padding-right: min(560px, 46vw); }
 .ib-list, .ib-read { height: max(480px, calc(100vh - 290px)); overflow-y: auto; min-width: 0; }
 .ib-list { align-content: start; grid-auto-rows: min-content; }
 .ib-read { display: flex; flex-direction: column; border-radius: 20px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hair); overflow: hidden; }
-.ib-empty { margin: auto; display: grid; gap: 4px; justify-items: center; text-align: center; color: var(--fg3); padding: 24px; }
-.ib-empty b { color: var(--fg2); font-size: 15px; }
+.ib-read .st-none { margin: auto; }
 .ib-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--hair); flex: none; }
 .ib-bar .lt-nav { display: flex; align-items: center; gap: 8px; }
 .ib-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 18px clamp(12px, 2.4vw, 28px) 30px; display: grid; gap: 16px; align-content: start; }
@@ -433,6 +431,8 @@ a.rc-main:hover { background: var(--fill-1); }
 .rc-who b, .rc-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rc-who b { font-size: 14px; }
 .rc-who small { font-size: 12px; color: var(--fg3); }
+.rc-row.also .rc-who b { white-space: normal; font-weight: 500; }
+.rc-row.also .rc-note { white-space: normal; }
 .rc-row.quiet .rc-who b { font-weight: 600; color: var(--fg2); }
 .rc-note { font-size: 12.5px; line-height: 1.35; color: var(--fg2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rc-date { font-size: 12px; color: var(--fg3); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -766,3 +766,4 @@ html.calm.reading .frame { transform: none; }
 .pin-more .ptxt small { color: var(--fg2); }
 .need-dlg { display: grid; gap: 6px; max-height: 52vh; overflow-y: auto; margin-top: 10px; }
 .need-dlg .ptxt { white-space: normal; display: grid; gap: 2px; }
+.need-dlg .need-head { color: var(--fg3); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin: 6px 0 0 4px; }

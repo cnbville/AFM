@@ -333,6 +333,10 @@ pub struct CollegeDesk {
     /// read today's race against it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub places: Vec<super::places::Place>,
+    /// What moved the class's places, day by day, and the yes that waits
+    /// for one (lane J7, `class_places::close_day`).
+    #[serde(skip_serializing_if = "super::class_places::Book::is_empty")]
+    pub class_places: super::class_places::Book,
 }
 
 /// How long a new head coach's fresh start lasts, the day he takes over
@@ -916,6 +920,34 @@ pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], final_da
                     added += 1;
                 }
             }
+        }
+        for &id in coordinator {
+            let Some(&i) = at.get(&id) else { continue };
+            let new = w
+                .front_office
+                .college
+                .board
+                .iter()
+                .any(|t| t.id == id && t.offered == Some(today) && t.by == Source::Coordinator);
+            if !new {
+                continue;
+            }
+            let (name, pos) = (w.people[i].name.clone(), w.people[i].player.position);
+            let why = format!(
+                "{}: {} had {} open in the class and your board didn't cover it",
+                super::report::read_words(w, i),
+                pos.name(),
+                count(outlook.need[pos.index()], "spot")
+            );
+            super::report::program_standing(
+                w,
+                j,
+                Duty::Board,
+                Some(i),
+                format!("Offered {name} a scholarship"),
+                why,
+                super::report::Door::to("recruit_board", "Pull the offer, or turn his fill switch off"),
+            );
         }
         if added > 0 {
             let who = coordinator_name(w, j);
@@ -3971,6 +4003,16 @@ pub struct ClassOutlook {
     pub limit: usize,
     pub signees: usize,
     pub whole_roster: bool,
+    /// What `room` and `slots` are made of (sanity check J7, `class_places`):
+    /// the men on the roster expected back (a sum of chances), the signees
+    /// and signed transfers taking a place, the specialists' walk-on places
+    /// the plan keeps under the limit, and the yearly signing cap left.
+    /// `room` is the limit less `back` and `signed_places` rounded, and
+    /// `slots` is `room` less `held`, held to `cap_left`.
+    pub back: f64,
+    pub signed_places: usize,
+    pub held: usize,
+    pub cap_left: usize,
 }
 
 pub fn outlook(w: &World, j: usize) -> ClassOutlook {

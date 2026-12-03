@@ -14,7 +14,7 @@ const cfBtn = (act, data, html, cls = "") => `<button class="st-btn small ${cls 
 const cfWho = (r) => `${scName(r.id, r.name)}<small class="cf-sub">${esc(r.pos)} · ${esc(r.from)}${r.note ? ` · ${esc(r.note)}` : ""}</small>`;
 const cfDash = '<span class="muted">-</span>';
 const cfPanel = (h, side, body, cls = "") => `<section class="cf-panel ${cls}"><h2>${esc(h)}${side ? ` <small>${side}</small>` : ""}</h2>${body}</section>`;
-const cfTable = (head, rows, empty) => (rows.length ? `${stTable('class="cf-tbl"', `<tr>${head.map(([t, l]) => `<th class="${l ? "l" : "num"}">${esc(t)}</th>`).join("")}</tr>`, `${rows.join("")}`)}` : `<div class="empty">${esc(empty)}</div>`);
+const cfTable = (head, rows, empty) => (rows.length ? `${stTable('class="cf-tbl"', `<tr>${head.map(([t, l]) => `<th class="${l ? "l" : "num"}">${esc(t)}</th>`).join("")}</tr>`, `${rows.join("")}`)}` : stEmpty("", esc(empty)));
 
 screens.cfldraft = async (a) => {
   const x = await api("cfl_draft");
@@ -50,7 +50,7 @@ function cfBoard(x, compact) {
 }
 
 function cfBureau(x) {
-  if (!x.bureau.length) return cfPanel("CFL Scouting Bureau", "", '<div class="empty">The Bureau\'s first top 20 comes out in mid September.</div>');
+  if (!x.bureau.length) return cfPanel("CFL Scouting Bureau", "", stEmpty("", "The Bureau's first top 20 comes out in mid September."));
   // One row a man, his place in each edition, the latest first.
   const eds = x.bureau.slice().reverse();
   const men = new Map();
@@ -73,7 +73,7 @@ function cfPre(x) {
   const steps = `<div class="cf-steps">${x.steps.map((s) => `<div class="cf-step ${s.state}"><b>${esc(s.t)}</b><span>${esc(s.d)}</span><small>${esc(s.date)}</small></div>`).join("")}</div>`;
   const tests = x.national
     ? cfTests(x.national, "CFL Combine", `every club gets the same numbers · ${x.national.length} tested`)
-    : cfPanel("CFL Combine", "", '<div class="empty">The national combine is in mid March: tests for every club and fifteen interviews for your director.</div>');
+    : cfPanel("CFL Combine", "", stEmpty("", "The national combine is in mid March: tests for every club and fifteen interviews for your director."));
   const inv = cfTests(x.invitational, "Invitational combine", "early March · the best nine go on to the national");
   const south = cfTable([["Player", true], ["Your staff's read", true], ["Where he stands", true], ["Your board", false]], x.south.map((r) => `<tr><td class="l">${cfWho(r)}</td><td class="l">${scNow(r.read, r.id)} ${scRole(r.read)}</td><td class="l">${esc(r.what)}</td><td>${r.board ?? cfDash}</td></tr>`), "No Canadians at American colleges in this class.");
   return `${steps}${tests}${inv}${cfPanel("South of the border", "the NFL draft comes first · draft him anyway and you hold his CFL rights", south)}`;
@@ -91,7 +91,7 @@ function cfRoom(x) {
   const staff = live.on_clock && live.staff_pick ? `<p class="cf-dim">Your staff would take ${scName(live.staff_pick.id, live.staff_pick.name)}, ${esc(live.staff_pick.pos)}, ${esc(live.staff_pick.from)}.</p>` : "";
   const made = live.made.length
     ? `<div class="cf-made">${live.made.map((p) => `<div><b class="st-cond">${p.n}</b><span><b>${esc(p.club.name)}</b> · ${scName(p.id, p.name)} <span class="cf-dim">${esc(p.pos)} · ${esc(p.from)}${p.now ? ` · ${esc(p.now)}` : ""}</span></span></div>`).join("")}</div>`
-    : '<div class="empty">None yet.</div>';
+    : stEmpty("", "None yet.");
   const side = `${offers}${cfPanel("Picks so far", `${live.pick - 1} of ${live.picks}`, made)}${trades}`;
   return `<div class="cf-room"><div class="cf-main">${staff}${cfBoard(x, true)}</div><div class="cf-side">${side}</div></div>`;
 }

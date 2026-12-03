@@ -2444,6 +2444,15 @@ struct ClassPlan {
     /// a whole-roster limit that depth is the plan's target; under a
     /// scholarship limit it is a real full squad's, walk-ons included.
     open_at: [usize; POSITION_COUNT],
+    /// The parts `room` and `slots` are made of (sanity check J7), so the
+    /// ledger of what moved the class's places can name them: the men on
+    /// the roster expected back (a sum of chances), the signees and signed
+    /// transfers taking a place, the specialists' walk-on places the staff
+    /// keeps under the limit, and the yearly signing cap left.
+    back: f64,
+    signed_places: usize,
+    held: usize,
+    cap_left: usize,
 }
 
 impl ClassPlan {
@@ -2857,6 +2866,50 @@ pub(crate) fn signed_ahead(p: &Person) -> Option<super::Signed> {
     p.cal.signed.filter(|s| p.college != Some(s.program))
 }
 
+/// The chances a college man is gone before next fall and before the fall
+/// after, as the class plan counts him: `None` for a man it leaves out (not
+/// a college player, in the portal, or signed at a four-year school and not
+/// yet enrolled). A player in the portal is leaving: since entrants keep
+/// shopping after signing day (minor bug 337), his place is open to the
+/// class. So is a junior college player who signed with a four-year school:
+/// he counts at his new school (`signed_ahead`), as the portal's rooms
+/// count him (`counted_rosters`).
+fn expected(
+    p: &Person,
+    division: Division,
+    sign_year: i32,
+    bars: Option<(f64, f64)>,
+    read: RosterRead,
+    told: &[u32],
+) -> Option<(f64, f64)> {
+    if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() {
+        return None;
+    }
+    Some(gone(p, division, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()))
+}
+
+/// Each man on program `j`'s roster the class plan counts as taking a place
+/// next fall, with his chance of being back (sanity check J7): the parts of
+/// `back` by man, for the ledger of what moved the class's places.
+pub(crate) fn class_chances(w: &World, j: usize) -> Vec<(u32, f64)> {
+    let sign_year = next_class(w);
+    let read = RosterRead::today(w, sign_year);
+    let prog = &w.programs[j];
+    if !prog.plays(sign_year) {
+        return Vec::new();
+    }
+    let told = super::folk::roster_call::told_ids(w);
+    let whole_roster = super::ncaa::whole_roster_limit(prog, sign_year);
+    prog.roster
+        .iter()
+        .filter_map(|&i| {
+            let p = &w.people[i];
+            let (next, _) = expected(p, prog.division, sign_year, w.draft_bars, read, &told)?;
+            takes_a_place(p, whole_roster, sign_year).then_some((p.player.id, 1.0 - next))
+        })
+        .collect()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn class_plan(
     prog: &Program,
@@ -2880,22 +2933,16 @@ fn class_plan(
     let mut stay = [[0.0; 2]; POSITION_COUNT];
     let mut returning = 0.0;
     let whole_roster = super::ncaa::whole_roster_limit(prog, sign_year);
+    let mut back = 0.0;
     for &i in &prog.roster {
         let p = &people[i];
-        // A player in the portal is leaving: since entrants keep shopping
-        // after signing day (minor bug 337), his place is open to the class.
-        // So is a junior college player who signed with a four-year school:
-        // he counts at his new school (`signed_ahead`), as the portal's
-        // rooms count him (`counted_rosters`).
-        if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() {
-            continue;
-        }
+        let Some((next, two)) = expected(p, prog.division, sign_year, bars, read, told) else { continue };
         let (k, wo) = (p.player.position.index(), p.walk_on as usize);
-        let (next, two) = gone(p, prog.division, sign_year, bars, read, told.binary_search(&p.player.id).is_ok());
         now[k][wo] += 1.0 - next;
         stay[k][wo] += 1.0 - two;
         if takes_a_place(p, whole_roster, sign_year) {
             returning += 1.0 - next;
+            back += 1.0 - next;
         }
     }
     // Recruits who signed in an earlier period and haven't enrolled
@@ -2903,6 +2950,7 @@ fn class_plan(
     // roster and of this class. Every count in the plan is what is left
     // after them, so the matching counts only its own period's signees.
     let mut signed_class = 0;
+    let mut signed_places = 0;
     for &i in signed {
         let p = &people[i];
         let Some(s) = p.cal.signed else { continue };
@@ -2911,6 +2959,7 @@ fn class_plan(
         stay[k][wo] += 1.0;
         if super::counts::signee_takes_a_place(p, s.walk_on, whole_roster) {
             returning += 1.0;
+            signed_places += 1;
         }
         if !s.walk_on {
             signed_class += 1;
@@ -2984,6 +3033,8 @@ fn class_plan(
     // (`plan_count`) within the room, as a real staff's is (realism audit
     // item 13, Cain 2026-11-15). Before, a class stopped at 30 there.
     plan.slots = (room - under).min(signees.saturating_sub(signed_class));
+    (plan.back, plan.signed_places, plan.held, plan.cap_left) =
+        (back, signed_places, under, signees.saturating_sub(signed_class));
     // Under the House limit the places the class can't fill go to
     // walk-ons on partial aid or none, signed in the final period after
     // the January portal window has had its turn (proposed, not
@@ -4794,6 +4845,10 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     let mut homes = Vec::new();
     let mut sits = Vec::new();
     let (mut off, mut unoff, mut drops) = (0u32, 0u32, 0u32);
+    // Your staff's visits (the morning report): the officials it hosted and
+    // the homes it made, as (recruit, visit).
+    let mine_prog = fo::program(w);
+    let mut told: Vec<(usize, Visit)> = Vec::new();
     // Each recruit's day planned on all cores (world speed lane): his own
     // visits and keyed rolls only. The official visit's school cap counts
     // the visitors taken before him, so his pick among the offers that pass
@@ -4849,6 +4904,10 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
                 Visit::Official => {
                     off += 1;
                     sits.push((i, j));
+                    // A visit you set yourself is yours, not the staff's.
+                    if Some(j) == mine_prog && !planned.as_ref().is_some_and(|x| x.1.contains(&p.player.id)) {
+                        told.push((i, v));
+                    }
                     if let Some(h) = hosted.as_mut() {
                         h[j] += 1;
                     }
@@ -4864,6 +4923,9 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
                 Visit::Home => {
                     homes.push((i, j));
                     drops += 1;
+                    if Some(j) == mine_prog {
+                        told.push((i, v));
+                    }
                 }
                 Visit::Unofficial => unoff += 1,
                 Visit::DropIn => drops += 1,
@@ -4873,6 +4935,23 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     w.log.official_visits += off;
     w.log.unofficial_visits += unoff;
     w.log.drop_ins += drops;
+    if let Some(j) = mine_prog {
+        for (i, v) in told {
+            let name = w.people[i].name.clone();
+            let (what, door) = match v {
+                Visit::Home => (
+                    format!("Sent your staff to {name}'s home"),
+                    fo::report::Door::to("visits_desk", "Set the visits yourself, or take them back"),
+                ),
+                _ => (
+                    format!("Brought {name} in for an official visit"),
+                    fo::report::Door::to("visits_desk", "Set the visits yourself, or take them back"),
+                ),
+            };
+            let why = fo::report::visit_why(w, i, j);
+            fo::report::program(w, j, fo::Duty::Visits, Some(i), what, why, door);
+        }
+    }
     for (i, j) in homes {
         super::folk::dialogue::ai_home_visit(w, i, j, d);
     }
@@ -8129,12 +8208,46 @@ pub(crate) struct Intent {
     decide_in: i32,
     why: Why,
     bar: f64,
+    /// The day he came out of his window's first day (his entry's own day):
+    /// he never enters before it, however early his talk is moved (the
+    /// portal's opening day, `portal_day`). Saves from before it read the
+    /// day after his talk.
+    #[serde(default)]
+    entered: Date,
 }
 
 impl Intent {
     pub(crate) fn is(&self, id: u32) -> bool {
         self.id == id
     }
+
+    pub(crate) fn id(&self) -> u32 {
+        self.id
+    }
+}
+
+/// When his talk with you is and the day he decides (`portal_day`).
+pub(crate) fn intent_days(w: &World, id: u32) -> Option<(Date, Date)> {
+    w.portal_intents.iter().find(|t| t.is(id)).map(|t| (t.talk, t.enters))
+}
+
+/// His talk moves to `talk`: he decides the day after it (never before the
+/// day he came out), as `ask_first` set it.
+pub(crate) fn intent_retime(w: &mut World, id: u32, talk: Date) -> bool {
+    let Some(t) = w.portal_intents.iter_mut().find(|t| t.is(id)) else { return false };
+    t.talk = talk;
+    t.enters = t.entered.max(talk.add(1));
+    true
+}
+
+/// You won't hold his talk: he decides the day after today (the office
+/// hour's own sweep for today has run), his talk gone.
+pub(crate) fn intent_release(w: &mut World, id: u32) -> bool {
+    let today = w.today;
+    let Some(t) = w.portal_intents.iter_mut().find(|t| t.is(id)) else { return false };
+    t.talk = today;
+    t.enters = t.entered.max(today.add(1));
+    true
 }
 
 /// His lean as it stood on `d`: the product of its dated factors (the fall
@@ -8194,8 +8307,19 @@ fn talks_first(w: &World) -> Option<usize> {
 /// best first; one already on your calendar counts. Each decides the day
 /// after his talk at the earliest. Proposed, not confirmed: six a day.
 fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
-    list.sort_by_key(|x| (x.1, x.0));
+    // On a window's opening day every one of your men asks today, so the six
+    // hours go to the men who mean most to the team (a starter before a
+    // backup, the better known first), whatever day each means to enter
+    // (it only floors his decision). Other days keep the earliest entries
+    // first and, within a day, the same order, not whoever sits first on the
+    // roster (the portal's opening day, J8).
     let today = w.today;
+    let hours = super::portal_day::opening(w, today).is_some();
+    if hours {
+        list.sort_by_key(|x| (super::portal_day::worth(w, x.0), x.0));
+    } else {
+        list.sort_by_key(|x| (x.1, super::portal_day::worth(w, x.0), x.0));
+    }
     for (k, (i, entered_on, decide_in, why, bar)) in list.into_iter().enumerate() {
         let id = w.people[i].player.id;
         let Some(program) = w.people[i].college else { continue };
@@ -8210,12 +8334,13 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
             Some(d) => d,
             None => {
                 let d = today.add(k as i32 / 6);
-                super::folk::talks::portal_ask(w, i, d);
+                let hour = (hours && k < super::portal_day::HOURS.len()).then(|| super::portal_day::HOURS[k]);
+                super::folk::talks::portal_ask(w, i, d, hour);
                 d
             }
         };
         let enters = entered_on.max(talk.add(1));
-        w.portal_intents.push(Intent { id, program, talk, enters, decide_in, why, bar });
+        w.portal_intents.push(Intent { id, program, talk, enters, decide_in, why, bar, entered: entered_on });
     }
 }
 
@@ -10073,6 +10198,19 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         let (stars, starter, name) =
             (w.people[i].stars, w.people[i].last_role == Some(PlayingTime::Starter), w.people[i].name.clone());
         landings.push((i, j));
+        // Your staff landed him: nobody of yours made the offer (sanity
+        // check J10, the morning report).
+        if pwant.as_ref().is_none_or(|m| !m.offers.contains_key(&id)) {
+            fo::report::program(
+                w,
+                j,
+                fo::Duty::Portal,
+                Some(i),
+                format!("Landed {name}, {} from {from_name}", pos.name()),
+                fo::report::portal_why(w, i, id),
+                fo::report::Door::to("portal_desk", "Take the portal back, or let him go from the roster"),
+            );
+        }
         // An AI head coach's word to him goes in the book (promises lane P2).
         super::folk::ai_promise::log_transfer(w, i, j, role);
         // His multi-year deal's buyout (the new NIL scheme, item 12): the
@@ -12282,6 +12420,10 @@ pub(crate) fn class_outlook(w: &World, j: usize) -> ClassOutlook {
         limit,
         signees,
         whole_roster: plan.whole_roster,
+        back: plan.back,
+        signed_places: plan.signed_places,
+        held: plan.held,
+        cap_left: plan.cap_left,
     }
 }
 

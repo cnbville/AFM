@@ -24,7 +24,7 @@ Object.assign(CRUMBS, { storylines: "This week", storyline: "Story", chapters: "
 
 // ---------- small pieces ----------
 const slHeat = (h) => (h >= 60 ? "sl-hot" : h >= 30 ? "sl-warm" : "sl-cool");
-const slEmpty = (t) => `<div class="empty">${esc(t)}</div>`;
+const slEmpty = (t) => stEmpty("", esc(t));
 const slSigned = (d) => (d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(d);
 const SL_PHASES = ["Seed", "Spark", "Building", "Peak", "Resolved", "Aftermath"];
 
@@ -75,7 +75,7 @@ screens.storylines = async (a) => {
       ${x.following.length ? `<div class="sl-cards">${x.following.map(slCard).join("")}</div>` : slEmpty("You follow nothing yet. The + beside a story elsewhere follows it.")}`;
   } else {
     main = `<div class="sl-ph"><span><b class="sl-pt">Ended this season</b> <span class="sub">yours, the ones you followed and the ones around you</span></span></div>
-      ${x.ended.length ? `<div class="sl-ended">${x.ended.map((e) => `<div class="sl-erow" data-go="storyline" data-id="${e.id}" role="link" tabindex="0"><span class="sl-num ${slHeat(e.heat)}">${e.heat}</span><span><b>${rich(e.q)}</b><small>${rich(e.text)}</small></span><span class="st-label">${esc(e.fam)}</span><span class="sl-out">${esc(e.outcome)}</span></div>`).join("")}</div>` : `<div class="empty">Nothing has ended yet in the ${x.year} season. Last season's stories are in ${linkTo("chapters", { season: x.year - 1 }, "its chapters")}.</div>`}`;
+      ${x.ended.length ? `<div class="sl-ended">${x.ended.map((e) => `<div class="sl-erow" data-go="storyline" data-id="${e.id}" role="link" tabindex="0"><span class="sl-num ${slHeat(e.heat)}">${e.heat}</span><span><b>${rich(e.q)}</b><small>${rich(e.text)}</small></span><span class="st-label">${esc(e.fam)}</span><span class="sl-out">${esc(e.outcome)}</span></div>`).join("")}</div>` : stEmpty("", `Nothing has ended yet in the ${x.year} season.`, "Last season's stories are in its chapters.", { label: "Last season's chapters", screen: "chapters", args: { season: x.year - 1 } })}`;
   }
   const others = x.others.length
     ? x.others.map((o) => `<div class="sl-orow"><span class="sl-num ${slHeat(o.heat)}">${o.heat}</span><span class="sl-otext" data-go="storyline" data-id="${o.id}" role="link" tabindex="0"><b>${rich(o.q)}</b><small>${esc(o.fam)} · ${esc(o.phase.toLowerCase())}</small></span><span class="st-label sl-tag">${esc(o.tag)}</span>${slFollow(o)}</div>`).join("")

@@ -24,7 +24,7 @@ use super::folk::scene::{self, Kind as SceneKind, Scene};
 use crate::calendar::{Date, Event, Moment, zone};
 
 /// Where a decision lives, so a screen can open it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Source {
     /// A meeting or call (scene id).
     Meeting(u32),
@@ -37,6 +37,8 @@ pub enum Source {
     Story(u32),
     /// July 1's NIL payday with players on your roster who have no deal.
     NilPayday,
+    /// A recruit whose yes waits for a place in your class (player id).
+    ClassPlace(u32),
 }
 
 /// One open decision.
@@ -92,6 +94,7 @@ pub fn open(w: &World) -> Vec<Decision> {
     posted(w, &mut v);
     stories(w, &mut v);
     nil_payday(w, &mut v);
+    class_places(w, &mut v);
     v.sort_by(|a, b| {
         b.holds.cmp(&a.holds).then_with(|| match (a.by, b.by) {
             (Some(x), Some(y)) => x.cmp(&y),
@@ -381,4 +384,37 @@ fn nil_payday(w: &World, v: &mut Vec<Decision>) {
         holds: false,
         costs: true,
     });
+}
+
+/// A recruit ready to say yes whose yes waits for a place in your class
+/// (lane J7, `class_places`): your staff takes no commitment past the class
+/// (Cain 2026-12-01), so he stays on your board with his offer standing
+/// until a place opens. One entry for each man, from the day he began to
+/// wait. Nothing lapses with it, so it holds no day.
+fn class_places(w: &World, v: &mut Vec<Decision>) {
+    let waiting = super::front_office::class_places::waiting(w);
+    if waiting.is_empty() {
+        return;
+    }
+    let ids: Vec<u32> = waiting.iter().map(|x| x.0).collect();
+    let at = super::front_office::indices(w, &ids);
+    for (id, since) in waiting {
+        let Some(&i) = at.get(&id) else { continue };
+        let p = &w.people[i];
+        v.push(Decision {
+            source: Source::ClassPlace(id),
+            kind: "A yes waits for a place",
+            what: format!(
+                "{} ({}) would say yes, and your class has no place for him",
+                p.name,
+                p.player.position.name()
+            ),
+            since,
+            by: None,
+            if_not: "He stays on your board and his offer stands. Your staff takes no yes past the class: a place opens when a man above him signs elsewhere, you pull an offer above him, or you move him up. Your staff's estimate of the places moves as men decide to leave.".to_string(),
+            cost: String::new(),
+            holds: false,
+            costs: false,
+        });
+    }
 }
