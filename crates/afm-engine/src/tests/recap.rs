@@ -92,3 +92,33 @@ fn a_holiday_brings_one_recap_and_the_stops_own_moments() {
     assert_eq!((r.from, r.to, r.seen), (at(15, 5), at(22, 5), false));
     assert!(d.reveals.is_empty());
 }
+
+/// Sanity check T3: lines that are no moment (other teams' big days, what
+/// the staff did) open a recap of their own when nothing else did, and join
+/// the one waiting when something did.
+#[test]
+fn also_lines_open_or_join_a_recap() {
+    use crate::world::desk::Also;
+    let line = |text: &str| Also {
+        kind: "elsewhere".into(),
+        at: at(5, 20),
+        text: text.into(),
+        refs: Vec::new(),
+        program: None,
+        nfl_team: None,
+        note: String::new(),
+    };
+    let mut d = Desk::default();
+    d.add_also(at(1, 13), at(9, 19), Vec::new());
+    assert!(d.recap.is_none(), "nothing to add, nothing opened");
+    d.add_also(at(1, 13), at(9, 19), vec![line("The Super Bowl.")]);
+    let r = d.recap.as_ref().expect("a recap of its own");
+    assert_eq!((r.from, r.to, r.reveals.len(), r.also.len()), (at(1, 13), at(9, 19), 0, 1));
+    d.add_also(at(9, 19), at(12, 5), vec![line("The draft.")]);
+    let r = d.recap.as_ref().unwrap();
+    assert_eq!((r.from, r.to, r.also.len()), (at(1, 13), at(12, 5), 2), "the unseen one takes the next stretch");
+    d.recap.as_mut().unwrap().seen = true;
+    d.add_also(at(20, 5), at(25, 5), vec![line("A title game.")]);
+    let r = d.recap.as_ref().unwrap();
+    assert_eq!((r.from, r.also.len(), r.seen), (at(20, 5), 1, false), "a shown one is left; the new stretch is new");
+}
