@@ -62,7 +62,12 @@ fn the_portal_comes_as_messages_with_the_names_matched() {
             .find(|p| p.stage == Stage::College && p.college == Some(pi) && p.cal.portal.is_none())
             .expect("a player of ours");
         own.cal.portal = Some(entry);
-        (pi, n, own.player.id)
+        let own_id = own.player.id;
+        // Entries written by hand are on none of the kept lists the inbox
+        // reads (`world::kept`; the world's own writers note theirs): the
+        // lists start again, as a load starts them.
+        w.kept = Default::default();
+        (pi, n, own_id)
     };
     // Two Medium lines of my own school's, the kind the card keeps when it
     // runs long: a man of mine entering (a portal message carries him) and a

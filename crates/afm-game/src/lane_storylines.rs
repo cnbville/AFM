@@ -413,7 +413,7 @@ fn week(w: &World) -> Value {
     for s in &mine {
         let (what, due) = view::next(w, s);
         if let Some(d) = due {
-            let line = format!("{}: {}", upper(what), view::question(w, s));
+            let line = format!("{}: {}", upper(&what), view::question(w, s));
             match up.iter_mut().find(|x| x.0 == d) {
                 Some(x) => x.1 = format!("{} · {line}", x.1),
                 None => up.push((d, line)),

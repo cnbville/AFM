@@ -4818,11 +4818,14 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
         home_tomorrow: &home_tomorrow,
     };
     let world: &World = w;
+    // Every school's paid line read once for the whole pass (`PaidScope`).
+    let paid = PaidScope::open(world);
     let plans: Vec<(usize, VisitPlan)> = (0..w.people.len())
         .into_par_iter()
         .with_min_len(4096)
         .filter_map(|i| plan_visits(world, i, &day).map(|plan| (i, plan)))
         .collect();
+    drop(paid);
     for (i, (official, rest)) in plans {
         let mut new: Vec<(usize, Visit)> = Vec::new();
         if let Some(&j) = official
@@ -7315,6 +7318,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // cores.
     if summer && !racing.is_empty() {
         let wr: &World = w;
+        let paid = PaidScope::open(wr);
         // (k, lead over his bar, weeks to his own day)
         let reads: Vec<(usize, f64, f64)> = racing
             .par_iter()
@@ -7332,6 +7336,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 Some((k, lead / fo::college::hs_bar(wr, i).max(1e-6), weeks))
             })
             .collect();
+        drop(paid);
         let won: Vec<usize> = reads.iter().filter(|r| r.1 >= 1.0 + r.2 / WAIT_WEEKS).map(|r| r.0).collect();
         if std::env::var("AFM_DEBUG").is_ok() {
             eprintln!(
@@ -9151,6 +9156,18 @@ const STEP_DOWN_POW: f64 = 2.0;
 /// its region. Proposed, not confirmed.
 const SMALL_PORTAL_REACH: f64 = 0.2;
 
+/// Whether program `j`'s staff works the portal where entrant `i` (leaving
+/// program `c`) is: a Division II, NAIA or Division III staff works its own
+/// region (minor bug 246), an entrant from inside its footprint or one
+/// playing in its state; everyone above works the whole country. The
+/// market's suitors and your staff's portal tape (lane J11) read it.
+pub(crate) fn in_reach(w: &World, j: usize, i: usize, c: usize) -> bool {
+    let prog = &w.programs[j];
+    !matches!(prog.division, Division::D2 | Division::NAIA | Division::D3)
+        || prog.footprint[w.people[i].home_state] >= SMALL_PORTAL_REACH
+        || prog.state == w.programs[c].state
+}
+
 /// One program that wants an entrant, as he weighs it: (program, his
 /// utility there, the money it would pay him, the role he'd have, his play
 /// over the level's starters at his spot, what the room at his spot there
@@ -9171,6 +9188,10 @@ struct Shop<'a> {
     counted: &'a [usize],
     adds: &'a [usize],
     season: i32,
+    /// Your staff's portal board when it works the portal for you (lane
+    /// J11): your program and the entrants its reads call fits (sorted
+    /// ids). None without a college seat.
+    board: Option<(usize, &'a [u32])>,
 }
 
 /// Who wants an entrant (11.16) and what each program means to him: a
@@ -9276,7 +9297,15 @@ fn suitors(
             // its third man at the spot (part B 9).
             let room = counted[j] + today_adds[j] + 5 <= limit;
             let deep = if room { 3 } else { 2 };
-            let wanted = ahead < deep * slots || (mk.open[j][k] > 0 && perf > mk.backups_best[j][k]);
+            // Your staff working the portal for you (lane J11) goes after
+            // the men on its portal board, the ones its own reads call fits
+            // at the positions the needs map calls thin or a hole, and no
+            // one else: never by the market's read of his season.
+            let board = s.board.filter(|b| b.0 == j).map(|b| b.1);
+            let wanted = match board {
+                Some(fits) => fits.binary_search(&wr.people[i].player.id).is_ok(),
+                None => ahead < deep * slots || (mk.open[j][k] > 0 && perf > mk.backups_best[j][k]),
+            };
             // No count of transfers stops a staff: only its places under
             // the roster limit and whether he'd make its two-deep (realism
             // audit item 11, Cain 2026-11-15: "if there are no boundaries,
@@ -9294,11 +9323,7 @@ fn suitors(
             // transfer down drew offers from the whole country and 19% of
             // Division III's transfers came from 1,000 miles or more.
             // Proposed, not confirmed.
-            let small = matches!(d, Division::D2 | Division::NAIA | Division::D3);
-            let prog = &wr.programs[j];
-            let near =
-                prog.footprint[wr.people[i].home_state] >= SMALL_PORTAL_REACH || prog.state == wr.programs[c].state;
-            if small && !near && bond == 0.0 && !s.looked.contains(&(wr.people[i].player.id, j)) {
+            if !in_reach(wr, j, i, c) && bond == 0.0 && !s.looked.contains(&(wr.people[i].player.id, j)) {
                 return None;
             }
             // A dismissed player starts over a level down or at JUCO; a
@@ -9315,8 +9340,12 @@ fn suitors(
             // The bar is the weakest quarter of the level's starters, not
             // the middle (part B 10: real FBS entrants land at FBS about
             // half the time, mostly as depth at a program a notch down;
-            // the median bar sent four in five down a level).
-            if !allowed || (bond == 0.0 && perf + 2.0 < floor(d) - if d as usize > from as usize { 3.0 } else { 0.0 }) {
+            // the median bar sent four in five down a level). Your staff's
+            // board has its own bar, from its reads.
+            let floored = board.is_none()
+                && bond == 0.0
+                && perf + 2.0 < floor(d) - if d as usize > from as usize { 3.0 } else { 0.0 };
+            if !allowed || floored {
                 return None;
             }
             let p = &wr.people[i];
@@ -9722,6 +9751,7 @@ fn portal_ranked_hosts(w: &World, i: usize, swap: Option<(usize, f64)>) -> (Vec<
         counted: &counted,
         adds: &adds,
         season: mk.season,
+        board: super::scouting::portal_tape::fits_for(w),
     };
     let mut ranked = suitors(w, mk, &shop, i, c, why, mk.serious.contains(&i), followed);
     let money = TransferMoney::of(w, mk, i);
@@ -9915,6 +9945,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
                 counted: &counted,
                 adds: &today_adds,
                 season,
+                board: super::scouting::portal_tape::fits_for(w),
             };
             suitors(w, &market, &shop, i, c, why, serious, followed)
         };
@@ -10157,6 +10188,14 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
                     .school_link(j, &to_name),
             );
         }
+        // The stories at his new school about his position hear it (sanity
+        // check J3).
+        crate::world::storylines::decided::joined(
+            w,
+            super::folk::Team::College(j),
+            i,
+            crate::world::storylines::decided::How::Transfer,
+        );
     }
     w.portal_pending = waiting;
     if w.portal_pending.is_empty() {
@@ -11514,8 +11553,28 @@ pub(crate) fn paid_lines(w: &World) -> Vec<PaidLine> {
 /// What program `j`'s July split would pay recruit `i` (`PaidLine::pays`),
 /// read today: its roster and plan as `class_outlook` reads them, and its
 /// signees' deals as the last signing stage left them
-/// (`NilBook::signed_paid`).
+/// (`NilBook::signed_paid`). The line is read once while the world stands
+/// still (`PaidScope`).
 fn pays_recruit(w: &World, j: usize, i: usize) -> Option<f64> {
+    let paid = PaidScope::open(w);
+    if !super::ncaa::two_pots(Date::ymd(paid.reads.sign_year, 7, 1)) {
+        return Some(0.0);
+    }
+    let line = paid.line(j);
+    let share = paid.share();
+    let p = &w.people[i];
+    let pays = line.pays(line.standing(p, share), p.player.overall(), p.player.position);
+    if w.paid_memo.check {
+        let fresh = pays_fresh(w, j, i);
+        assert_eq!(pays.map(f64::to_bits), fresh.map(f64::to_bits), "kept paid line, {j} {i} {:?}", w.today);
+        w.paid_memo.checked[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    pays
+}
+
+/// [`pays_recruit`] read fresh, every part again: what a kept read must
+/// equal (`PaidMemo::check`).
+fn pays_fresh(w: &World, j: usize, i: usize) -> Option<f64> {
     let sign_year = next_class(w);
     if !super::ncaa::two_pots(Date::ymd(sign_year, 7, 1)) {
         return Some(0.0);
@@ -11529,6 +11588,143 @@ fn pays_recruit(w: &World, j: usize, i: usize) -> Option<f64> {
     let line = PaidLine::read(prog, &w.people, &[], sign_year, w.draft_bars, read, &plan, deals, &told, &share);
     let p = &w.people[i];
     line.pays(line.standing(p, &share), p.player.overall(), p.player.position)
+}
+
+/// Every program's July paid set and its bids, kept while the world can't
+/// change (speed lane SP5, 2026-12-02). A recruit's money list
+/// (`money_field`) weighs each school on it, and each school's offer
+/// (`usual_nil_parts`) prices the best of the rival offers, so every
+/// school's class plan and paid line was read again for each school on his
+/// list and each rival offer weighed: in the seed 321 world's January to
+/// September, `class_plan`, `leaving`, `share_standing` and
+/// `ahead_of_recruit` were 26% of all the time.
+///
+/// A read is kept only while a [`PaidScope`] is open. Every scope holds the
+/// world borrowed, so nothing can change it while any scope is open, and
+/// the last scope to close drops the reads: a kept read is always the one a
+/// fresh read would give. The recruiting race's passes open one over the
+/// whole pass; `pays_recruit`, `usual_nil_parts` and `money_field` open
+/// their own (or join the one open). Not saved.
+#[derive(Default)]
+pub(crate) struct PaidMemo {
+    /// How many scopes are open, and their reads.
+    open: std::sync::Mutex<(usize, Option<std::sync::Arc<PaidReads>>)>,
+    /// Tests: every kept read is checked against a fresh one, bit for bit.
+    pub(crate) check: bool,
+    /// Tests: the kept reads checked so far (lines, then bids).
+    pub(crate) checked: [std::sync::atomic::AtomicUsize; 2],
+}
+
+/// The reads a [`PaidScope`] keeps: today's class and roster read, and each
+/// program's line and bids as they are first asked for.
+struct PaidReads {
+    sign_year: i32,
+    read: RosterRead,
+    told: Vec<u32>,
+    /// The share bars, when the book holds none yet (`nil_bid::share_bars`).
+    bars: std::sync::OnceLock<super::nil_bid::ShareBars>,
+    kept: Box<[Kept]>,
+}
+
+/// One program's line, and its bids by recruit (`recruit_bid`), each
+/// worked out the first time it is asked for.
+#[derive(Default)]
+struct Kept {
+    line: std::sync::OnceLock<PaidLine>,
+    bids: std::sync::Mutex<std::collections::HashMap<usize, (f64, f64)>>,
+}
+
+/// An open read of the paid lines (`PaidMemo`): it holds the world
+/// borrowed, so the world stands still while it is open.
+pub(crate) struct PaidScope<'a> {
+    w: &'a World,
+    reads: std::sync::Arc<PaidReads>,
+}
+
+impl<'a> PaidScope<'a> {
+    /// Opens a read, or joins the one open.
+    pub(crate) fn open(w: &'a World) -> PaidScope<'a> {
+        let mut g = w.paid_memo.open.lock().unwrap_or_else(|e| e.into_inner());
+        let reads = match &g.1 {
+            Some(r) => r.clone(),
+            None => {
+                let sign_year = next_class(w);
+                let r = std::sync::Arc::new(PaidReads {
+                    sign_year,
+                    read: RosterRead::today(w, sign_year),
+                    told: super::folk::roster_call::told_ids(w),
+                    bars: std::sync::OnceLock::new(),
+                    kept: (0..w.programs.len()).map(|_| Kept::default()).collect(),
+                });
+                g.1 = Some(r.clone());
+                r
+            }
+        };
+        g.0 += 1;
+        PaidScope { w, reads }
+    }
+
+    /// Tests: whether two scopes share one read.
+    #[cfg(test)]
+    pub(crate) fn same(&self, other: &PaidScope) -> bool {
+        std::sync::Arc::ptr_eq(&self.reads, &other.reads)
+    }
+
+    /// The share bars in force (`nil_bid::share_bars`).
+    fn share(&self) -> &super::nil_bid::ShareBars {
+        if self.w.nil_book.bars.is_empty() {
+            self.reads.bars.get_or_init(|| super::nil_bid::ShareBars::read(self.w))
+        } else {
+            &self.w.nil_book.bars
+        }
+    }
+
+    /// Program `j`'s line, read the first time it is asked for (the read
+    /// `paid_lines` makes for every program).
+    fn line(&self, j: usize) -> &PaidLine {
+        self.reads.kept[j].line.get_or_init(|| {
+            let (w, r) = (self.w, &*self.reads);
+            let prog = &w.programs[j];
+            let plan =
+                class_plan(prog, &w.people, &[], r.sign_year, w.options.seed as u64, w.draft_bars, r.read, &r.told);
+            let deals = w.nil_book.signed_paid.get(j).copied().unwrap_or(0) as usize;
+            PaidLine::read(prog, &w.people, &[], r.sign_year, w.draft_bars, r.read, &plan, deals, &r.told, self.share())
+        })
+    }
+
+    /// Program `j`'s bid for recruit `i` (`recruit_bid`), worked out once.
+    fn bid(&self, j: usize, i: usize, work: impl FnOnce() -> (f64, f64)) -> (f64, f64) {
+        let kept = &self.reads.kept[j];
+        if let Some(&b) = kept.bids.lock().unwrap_or_else(|e| e.into_inner()).get(&i) {
+            if self.w.paid_memo.check {
+                let fresh = work();
+                assert_eq!((b.0.to_bits(), b.1.to_bits()), (fresh.0.to_bits(), fresh.1.to_bits()), "kept bid, {j} {i}");
+                self.w.paid_memo.checked[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            return b;
+        }
+        let b = work();
+        kept.bids.lock().unwrap_or_else(|e| e.into_inner()).insert(i, b);
+        b
+    }
+}
+
+impl PaidMemo {
+    /// Tests: whether a read is open.
+    #[cfg(test)]
+    pub(crate) fn is_open(&self) -> bool {
+        self.open.lock().unwrap_or_else(|e| e.into_inner()).1.is_some()
+    }
+}
+
+impl Drop for PaidScope<'_> {
+    fn drop(&mut self) {
+        let mut g = self.w.paid_memo.open.lock().unwrap_or_else(|e| e.into_inner());
+        g.0 -= 1;
+        if g.0 == 0 {
+            g.1 = None;
+        }
+    }
 }
 
 // --- Reads for your desk (lane 10) ---------------------------------------------------------
@@ -11553,7 +11749,8 @@ pub(crate) fn usual_nil_parts(w: &World, j: usize, i: usize) -> (f64, f64) {
     // What wins him (the new NIL scheme, item 5): this school's top bid
     // priced against the best of the other schools that offered him.
     // Never under what his place in its July paid set pays (Cain
-    // 2026-11-19).
+    // 2026-11-19). Each rival's line is read once (`PaidScope`).
+    let _paid = PaidScope::open(w);
     let (top, floor) = recruit_bid(w, j, i);
     let rival = p.cal.offers.iter().filter(|&&k| k != j).map(|&k| recruit_top(w, k, i)).fold(0.0, f64::max);
     let money = super::nil_bid::price(top, rival).max(floor);
@@ -11570,15 +11767,21 @@ pub(crate) fn recruit_top(w: &World, j: usize, i: usize) -> f64 {
     recruit_bid(w, j, i).0
 }
 
-/// [`recruit_top`] and the floor under any offer: (top, floor).
+/// [`recruit_top`] and the floor under any offer: (top, floor), worked
+/// out once while the world stands still (`PaidScope`).
 fn recruit_bid(w: &World, j: usize, i: usize) -> (f64, f64) {
+    if w.programs[j].collective.budget <= 0.0 {
+        return (0.0, 0.0);
+    }
+    PaidScope::open(w).bid(j, i, || recruit_bid_now(w, j, i))
+}
+
+/// [`recruit_bid`] worked out.
+fn recruit_bid_now(w: &World, j: usize, i: usize) -> (f64, f64) {
     let prog = &w.programs[j];
     let p = &w.people[i];
     let pos = p.player.position;
     let ahead = ahead_of_recruit(w, j, i);
-    if prog.collective.budget <= 0.0 {
-        return (0.0, 0.0);
-    }
     let Some(floor) = pays_recruit(w, j, i) else {
         return (0.0, 0.0);
     };
@@ -11629,6 +11832,7 @@ pub(crate) fn first_wave(class_of: i32) -> Date {
 /// signing day adds. Money that tops every other offer on his list counts
 /// once more ([`top_money`], F3).
 pub(crate) fn appeal(w: &World, i: usize, j: usize, nil: Option<f64>) -> f64 {
+    let _paid = PaidScope::open(w);
     let nil = nil.unwrap_or_else(|| offer_money(w, j, i));
     appeal_in(w, i, j, nil, &money_field(w, i, None))
 }
@@ -11992,6 +12196,9 @@ impl TopTwo {
 /// offered), each at the money he would weigh from it ([`offer_money`]).
 /// `with` sets one school's money, on his list or coming onto it.
 pub(crate) fn money_field(w: &World, i: usize, with: Option<(usize, f64)>) -> TopTwo {
+    // Each school on his list prices every other: their lines and bids are
+    // read once (`PaidScope`).
+    let _paid = PaidScope::open(w);
     let p = &w.people[i];
     let mine = fo::program(w).filter(|_| fo::college::offered_here(w, p.player.id));
     let mut field = TopTwo::new();
@@ -12021,6 +12228,7 @@ fn recruit_top_weight(p: &Person, year: i32) -> f64 {
 /// `with` sets one school's money, and every other school is weighed
 /// against it too (the top offer it may no longer be).
 pub(crate) fn appeals(w: &World, i: usize, schools: &[usize], with: Option<(usize, f64)>) -> Vec<f64> {
+    let _paid = PaidScope::open(w);
     let field = money_field(w, i, with);
     schools
         .iter()

@@ -818,11 +818,14 @@ fn execute(
     crate::world::folk::bonds::left_him(w, id, head, crate::world::folk::bonds::What::Traded);
     super::club_lets_go(w, i);
     super::transfer(w, i, buyer, "traded");
+    // Both clubs' stories hear it today (sanity check J3).
+    crate::world::storylines::decided::traded(w, i, seller, buyer);
     crate::world::people::grudge(&mut w.people[i], seller, hurt);
     for &j in &back {
         let hurt = trade_hurt(w, j, buyer);
         super::club_lets_go(w, j);
         super::transfer(w, j, seller, "traded");
+        crate::world::storylines::decided::traded(w, j, buyer, seller);
         crate::world::people::grudge(&mut w.people[j], buyer, hurt);
         let c = w.people[j].pro.as_mut().unwrap();
         c.wants_out = false;

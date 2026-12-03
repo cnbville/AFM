@@ -20,6 +20,7 @@ use super::talks::{self, Reason};
 use super::{Team, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
+use crate::world::storylines::decided::{self, Why};
 use crate::world::{Stage, World};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -434,6 +435,7 @@ fn ai_week(w: &mut World, d: Date) {
         e.1 = year;
         let p = &mut w.people[i];
         p.mood = (p.mood - 0.05 * resp.severity() as f32 / 3.0).max(-1.0);
+        let mut until = None;
         match resp {
             Response::Fine => {
                 let fine = nfl_fine(year, kind);
@@ -445,14 +447,19 @@ fn ai_week(w: &mut World, d: Date) {
                 let n = if let Response::Suspend(n) = resp { n } else { 1 };
                 if level == Level::Nfl {
                     club_sit(w, i, t, n.min(4) as u32);
+                    until = Some(after_games(w, t, n.min(4)));
                 } else {
-                    let until = after_games(w, t, n);
-                    ai_sit(w, id, until, t);
+                    let back = after_games(w, t, n);
+                    until = Some(back);
+                    ai_sit(w, id, back, t);
                 }
             }
             Response::Dismiss => dismiss(w, i, t),
             _ => {}
         }
+        // His stories hear it as they hear yours (J3): the public sees a
+        // game or more and the start; the rest stays in the building.
+        decided::ruled(w, t, id, resp, Why::Rule(kind), until);
         if (3..6).contains(&resp.severity()) {
             let p = &mut w.people[i];
             let age = p.row_age();
@@ -1042,6 +1049,8 @@ pub(crate) fn carry_out(
     };
     // Games and money.
     let mut extra = String::new();
+    // The day he is back from a sit of a game or more, for his stories.
+    let mut until: Option<Date> = None;
     match resp {
         Response::Fine => {
             if let Over::Rule(kind, prior) = over {
@@ -1066,15 +1075,17 @@ pub(crate) fn carry_out(
                 {
                     // Over the four-week cap the player grieves (Article 42).
                     club_sit(w, i, t, n.min(4) as u32);
+                    until = Some(after_games(w, t, n.min(4)));
                     if n > 4 {
                         super::courts::grievance(w, id, n as u32);
                         extra = " (he filed a grievance with the union)".into();
                     }
                 }
             } else if let Some(t) = team {
-                let until = after_games(w, t, n);
+                let back = after_games(w, t, n);
+                until = Some(back);
                 w.folk.out.retain(|x| x.0 != id);
-                sit(w, id, until, format!("{} for {reason}", resp.words(level)), Some(t));
+                sit(w, id, back, format!("{} for {reason}", resp.words(level)), Some(t));
             }
             talks::mood_event(w, id, Reason::Benched, -0.06 * n as f32);
         }
@@ -1093,6 +1104,23 @@ pub(crate) fn carry_out(
         }
         _ => {}
     }
+    // The ruling reaches his stories (sanity check J3): a dated beat with
+    // what you decided, and his off-field story moves on.
+    let why = match over {
+        Over::Rule(kind, _) => Why::Rule(*kind),
+        Over::Arrest { court: false, .. } => Why::Arrest,
+        Over::Arrest { case, court: true, .. } => Why::Court {
+            out: w
+                .folk
+                .rules
+                .arrests
+                .iter()
+                .rev()
+                .find(|r| r.id == id && r.case == *case)
+                .is_some_and(|r| r.response == Response::Indefinite),
+        },
+    };
+    let told = team.is_some_and(|t| decided::ruled(w, t, id, resp, why, until));
     match over {
         Over::Rule(kind, _) => {
             w.folk.rules.rulings.push(Ruling { date: w.today, id, kind: *kind, response: resp, star });
@@ -1145,8 +1173,9 @@ pub(crate) fn carry_out(
             None,
         );
     }
-    // A public suspension reaches the news.
-    if sev >= 3 && team.is_some() {
+    // A public suspension reaches the news: through his story when he has
+    // one the public follows, as loud as its heat (J3), or on its own.
+    if sev >= 3 && team.is_some() && !told {
         let why = match over {
             Over::Rule(..) => "for a violation of team rules",
             Over::Arrest { court: false, .. } => "following his arrest",

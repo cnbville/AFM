@@ -927,6 +927,8 @@ Three seat runs (`seat_season` on its small world: seed 7, every college and NFL
 - Most stories are answered, not fizzled. In the college run: rivalries 1,552 answered and 7 fizzled (6 days on average), job security 1,458/15 (41 days), leaving 1,345/11 (26 days), comebacks 882/9 (181 days), streaks and chases 925/187 (44 days), position battles 703/187 (92 days). Off the field fizzles most (151/127, 57 days): many incidents simply go quiet.
 - The storylines take 6.7 seconds of a season's 147 (about 4.5%) in the small world's college seat (`AFM_PROFILE=1`), about as much as the training battles.
 
+Decisions made on other screens reach the stories too (sanity check J3, 2026-12-03, `storylines/decided.rs`): a ruling, a cut, a release, a trade, a signing at a story's position, your promise and a staff move write a beat dated that day in the stories of the people they are about, for every team through the same function, and the next-step line reads them (how it works in `docs/reference/how-it-works/people.md`, "Decisions as story beats").
+
 ### Claude's picks (proposed, not confirmed)
 
 - The heat amplifier, the daily fades (0.93, 0.95, 0.965), the summer factor (1.45 from June 1 to July 20) and the audience caps (10 national, 3 a team).

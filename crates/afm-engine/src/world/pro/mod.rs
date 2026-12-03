@@ -981,6 +981,13 @@ pub(crate) fn join_undrafted(w: &mut World, i: usize, t: usize, year: i32, terms
     w.people[i].pro = Some(Box::new(c));
     w.kept.note_pro(i);
     w.clubs[t].roster.push(i);
+    // The stories there about his position hear it (sanity check J3).
+    crate::world::storylines::decided::joined(
+        w,
+        crate::world::folk::Team::Nfl(t),
+        i,
+        crate::world::storylines::decided::How::Undrafted,
+    );
     market::sign_agent(w, i);
     // The next team in the rush sees him on its board.
     let p = &w.people[i].player;
@@ -1478,8 +1485,18 @@ pub(crate) fn release(w: &mut World, i: usize, d: Date, why: &str) {
 /// man back from injured reserve): its word to him is marked first
 /// (`club_lets_go`).
 pub(crate) fn cut_by_club(w: &mut World, i: usize, d: Date, why: &str) {
+    let team = w.people[i].pro.as_ref().and_then(|c| c.team);
     club_lets_go(w, i);
     release(w, i, d, why);
+    // His stories close on it today, at every club (sanity check J3).
+    if let Some(t) = team {
+        crate::world::storylines::decided::gone(
+            w,
+            crate::world::folk::Team::Nfl(t),
+            i,
+            crate::world::folk::leaving::Exit::Released,
+        );
+    }
 }
 
 /// Your NFL club lets a man go by its own call, cut or traded (code
@@ -1716,6 +1733,13 @@ pub(crate) fn sign(w: &mut World, i: usize, t: usize, d: Date, apy: f64, years: 
         apy / 1e6
     ));
     w.clubs[t].roster.push(i);
+    // The stories there about his position hear it (sanity check J3).
+    crate::world::storylines::decided::joined(
+        w,
+        crate::world::folk::Team::Nfl(t),
+        i,
+        crate::world::storylines::decided::How::Signed,
+    );
     if w.logging() {
         w.log_why(crate::world::wlog::why::transaction(w, i, "signed", &format!("{kind:?}")));
     }

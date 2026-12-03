@@ -317,6 +317,9 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     } else {
         market::someone_hired(w, coach, employer, role);
     }
+    // The stories about his new team's staff move on today (sanity check
+    // J3): a search answered, a raided staff filled.
+    crate::world::storylines::decided::staff(w, employer);
 }
 
 /// Ends a coach's current job and records the stint.
@@ -412,6 +415,9 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     if market::is_you(w, coach) {
         market::left(w, why);
     }
+    // His stories there move on today, on how he went (sanity check J3):
+    // fired, resigned, left for another job.
+    crate::world::storylines::decided::staff(w, job.employer);
 }
 
 /// Every college staff job: head coach, coordinators and the position coaches.

@@ -808,7 +808,9 @@ pub fn status(w: &World) -> Value {
         "needs": crate::lane_core::needs::count(w),
         "names": format!("{:?}", w.options.names),
         "unread": crate::lane_core::desk::unread(w),
-        "reveals": w.career.as_ref().map_or(0, |c| c.desk.reveals.len()),
+        // The big moments to show: the stop's own, and one for a new recap
+        // of what happened while you were away (sanity check T4).
+        "reveals": w.career.as_ref().map_or(0, |c| c.desk.reveals.len() + usize::from(c.desk.fresh_recap().is_some())),
         "my_players": w.career.as_ref().map_or(0, |c| c.desk.listed.len()),
         // The draft live from your chair: the sidebar shows the war room.
         "draft_live": w.scouting.live.is_some(),

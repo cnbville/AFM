@@ -31,6 +31,7 @@ pub mod outside;
 pub mod own;
 pub mod physical;
 pub mod pitch;
+pub mod portal_tape;
 pub mod predraft;
 pub mod pro;
 pub mod public;
@@ -98,7 +99,8 @@ pub enum Kind {
     Social,
     /// His high school's game film (Hudl from about 2008).
     HsFilm,
-    /// A portal or junior college player's college film and stat book.
+    /// A junior college player's college film and stat book, and any
+    /// college player's from your film room or an ask.
     CollegeFilm,
     /// A call to the staff he left (it runs cold).
     OldStaff,
@@ -113,6 +115,11 @@ pub enum Kind {
     /// you were watching of someone else. A film look, three quarters as
     /// far in from the wide guess (`file::SIDE_SHARE`).
     SideFilm,
+    /// Your staff's portal tape (lane J11): a cut-up of a transfer portal
+    /// entrant's college snaps, graded as it is watched, because a man can
+    /// commit days after his name goes in. It shows what college film
+    /// shows, and its read is in his file that day (`file::Reader::lag`).
+    PortalFilm,
 }
 
 /// The looks log's two families of looks at him playing or on tape
@@ -121,7 +128,7 @@ pub const FAMILY_LIVE: &str = "Live and school";
 pub const FAMILY_FILM: &str = "Film and charting";
 
 impl Kind {
-    pub const ALL: [Kind; 33] = [
+    pub const ALL: [Kind; 34] = [
         Kind::School,
         Kind::Film,
         Kind::CrossCheck,
@@ -155,6 +162,7 @@ impl Kind {
         Kind::ProFilm,
         Kind::Numbers,
         Kind::SideFilm,
+        Kind::PortalFilm,
     ];
 
     pub fn name(self) -> &'static str {
@@ -192,6 +200,7 @@ impl Kind {
             Kind::ProFilm => "Pro film",
             Kind::Numbers => "His numbers",
             Kind::SideFilm => "On another man's tape",
+            Kind::PortalFilm => "Portal film",
         }
     }
 
@@ -205,6 +214,7 @@ impl Kind {
             | Kind::Gm
             | Kind::HsFilm
             | Kind::CollegeFilm
+            | Kind::PortalFilm
             | Kind::ProFilm
             | Kind::Numbers
             | Kind::SideFilm => CHIP_FILM,
@@ -244,6 +254,7 @@ impl Kind {
             | Kind::Gm
             | Kind::HsFilm
             | Kind::CollegeFilm
+            | Kind::PortalFilm
             | Kind::ProFilm
             | Kind::Numbers
             | Kind::SideFilm => FAMILY_FILM,
@@ -285,6 +296,7 @@ impl Kind {
                 | Kind::School
                 | Kind::HsFilm
                 | Kind::CollegeFilm
+                | Kind::PortalFilm
                 | Kind::Game
                 | Kind::SideFilm
         )
@@ -436,6 +448,8 @@ pub(crate) fn after_load(w: &mut crate::world::World) {
     services::catch_up(w);
     // A save from before minor bug 248 takes over its program's file.
     dept::inherit(w);
+    // A save from before lane J11 draws its staff's portal board.
+    portal_tape::after_load(w);
     // A save from before minor bug 333: each class's size for its look-back.
     lookback::fill_sizes(&mut w.scouting.records);
 }

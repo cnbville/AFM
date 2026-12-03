@@ -429,6 +429,7 @@ fn on_tape(k: Kind) -> bool {
             | Kind::Gm
             | Kind::HsFilm
             | Kind::CollegeFilm
+            | Kind::PortalFilm
             | Kind::ProFilm
             | Kind::SideFilm
     )

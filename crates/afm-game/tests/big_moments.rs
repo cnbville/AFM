@@ -27,7 +27,9 @@ fn the_big_moments_carry_their_facts_and_play_again() {
     ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
 
     // The job you are given: the room's colours, the boss's bar, last season.
-    let first = ok(&mut g, "reveals", json!({}));
+    let given = ok(&mut g, "reveals", json!({}));
+    assert!(given["recap"].is_null(), "your first stop is no time away: {given}");
+    let first = &given["moments"];
     let hire = &first[0];
     assert_eq!(hire["kind"], "hire", "{first}");
     assert_eq!(hire["kicker"], "The job is yours", "{first}");
@@ -67,10 +69,14 @@ fn the_big_moments_carry_their_facts_and_play_again() {
         w.people[a].cal.commit = Some((pi, today, false));
         w.people[b].stars = 2;
         w.people[b].cal.commit = Some((pi, today, true));
+        // Moves written by hand are on none of the kept lists the inbox
+        // reads (`world::kept`; the world's own writers note theirs): the
+        // lists start again, as a load starts them.
+        w.kept = Default::default();
         (w.people[a].name.clone(), w.people[b].name.clone())
     };
     ok(&mut g, "continue", json!({ "staff": true }));
-    let got = ok(&mut g, "reveals", json!({}));
+    let got = ok(&mut g, "reveals", json!({}))["moments"].clone();
     let list = got.as_array().unwrap();
     let r = list.iter().find(|r| r["name"] == star.as_str()).unwrap_or_else(|| panic!("his reveal: {got}"));
     assert_eq!(r["kind"], "commit");
@@ -81,6 +87,66 @@ fn the_big_moments_carry_their_facts_and_play_again() {
     assert!(r["verdict"].as_str().unwrap().contains("over 3 other offers"), "{r}");
     assert!(!r["token"].as_str().unwrap().is_empty(), "his position is the token: {r}");
     assert!(!list.iter().any(|r| r["name"] == walk.as_str()), "a walk-on had no offer, so no reveal: {got}");
+
+    // Away for the rest of the day (sanity check T4): a recruit who commits
+    // today comes in the recap of what happened while you were away, not
+    // as a show of his own at tomorrow's first stop.
+    if g.world.as_ref().unwrap().section() == 5 {
+        // From the night's stop a whole day is just the next stop.
+        ok(&mut g, "continue", json!({ "staff": true }));
+        ok(&mut g, "reveals", json!({}));
+    }
+    let away = {
+        let w = g.world.as_mut().unwrap();
+        let Some(TeamRef::College(pi)) = views::mine(w) else { panic!("a college seat") };
+        let today = w.today;
+        let others: Vec<usize> = (0..w.programs.len()).filter(|&i| i != pi).take(2).collect();
+        let p = w
+            .people
+            .iter_mut()
+            .find(|p| p.stage == Stage::HighSchool && p.cal.commit.is_none() && p.cal.signed.is_none())
+            .expect("a high school recruit");
+        p.stars = 4;
+        p.cal.offers = others;
+        p.cal.commit = Some((pi, today, false));
+        let name = p.name.clone();
+        w.kept = Default::default();
+        name
+    };
+    ok(&mut g, "day", json!({}));
+    assert!(ok(&mut g, "status", json!({}))["reveals"].as_u64().unwrap() >= 1, "a new recap counts as one to show");
+    let back = ok(&mut g, "reveals", json!({}));
+    assert!(
+        !back["moments"].as_array().unwrap().iter().any(|r| r["name"] == away.as_str()),
+        "his commitment is not a show of its own: {back}"
+    );
+    let recap = &back["recap"];
+    assert!(recap["span"].as_str().is_some_and(|s| !s.is_empty()), "{recap}");
+    let commits = recap["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| g["kind"] == "commit")
+        .unwrap_or_else(|| panic!("a group of commitments: {recap}"));
+    assert_eq!(commits["title"], "Committed to you");
+    let row = commits["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == away.as_str())
+        .unwrap_or_else(|| panic!("his row: {recap}"));
+    assert_eq!(row["about"]["kind"], "player", "his row opens his page: {row}");
+    // Handed over once; Big moments keeps it, and it plays on its own.
+    assert!(ok(&mut g, "reveals", json!({}))["recap"].is_null());
+    let kept = ok(&mut g, "reveal_recap", json!({}));
+    assert_eq!(kept["count"], recap["count"], "{kept}");
+    let played = ok(&mut g, "reveal_again", json!({ "recap": row["k"] }));
+    assert_eq!(played[0]["name"], away.as_str(), "{played}");
+    assert!(played[0]["hats"].as_array().unwrap().len() >= 2, "the show is whole: {played}");
+    assert!(
+        !ok(&mut g, "reveal_list", json!({})).as_array().unwrap().iter().any(|m| m["name"] == away.as_str()),
+        "the replay list holds the moments that played"
+    );
     std::fs::remove_dir_all(dir).ok();
 }
 

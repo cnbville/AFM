@@ -31,6 +31,11 @@
 //! - Your side (`moves.rs`, `credit.rs`, `view.rs`): your moves are beats,
 //!   a beat that needs you stops Continue, handling a story well pays
 //!   (S10), and the job pick reads a job's inherited stories (S8).
+//! - Decisions made anywhere else (`decided.rs`, sanity check J3): a
+//!   ruling, a cut or a release, a trade, a signing at a story's position,
+//!   a promise and a staff move write a dated beat in the stories of the
+//!   people they are about, yours and every AI team's through the same
+//!   function, and the next-step line reads them.
 //!
 //! Detail follows distance: stories around you keep every beat; far ones
 //! keep their cast, heat and key beats. The store has its own random
@@ -39,6 +44,7 @@
 
 pub mod catalogue;
 pub mod credit;
+pub mod decided;
 pub mod detect;
 pub mod effects;
 pub mod moves;
@@ -52,6 +58,7 @@ use super::World;
 use super::stories::TeamKey;
 use super::stories::lines::{self, Fill};
 pub use catalogue::{Def, Family, K, Rating};
+pub use decided::Next;
 
 /// The rule on every calendar line the storylines post.
 pub const RULE: &str = "storylines";
@@ -302,6 +309,11 @@ pub struct Beat {
     /// Heat it added, rounded.
     pub heat: i8,
     pub text: String,
+    /// What a decision on someone in it left next (sanity check J3): the
+    /// next-step line reads the newest (`decided::after`). None on every
+    /// other beat, and on every beat of a file saved before.
+    #[serde(default, skip_serializing_if = "Next::is_none")]
+    pub next: Next,
 }
 
 /// One story.
@@ -940,6 +952,12 @@ pub(crate) fn slow_news(d: Date) -> f32 {
 
 /// Records a beat: heat, the public's belief, links' heat, your inbox.
 pub(crate) fn add_beat(w: &mut World, id: u32, what: BeatKind, by: Voice, who: u8, heat: f32, text: String) {
+    beat(w, id, what, by, who, heat, text, Next::None);
+}
+
+/// `add_beat` with what a decision left next (`decided.rs`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn beat(w: &mut World, id: u32, what: BeatKind, by: Voice, who: u8, heat: f32, text: String, next: Next) {
     let d = w.today;
     let slow = slow_news(d);
     let Some(k) = w.storylines.idx(id) else { return };
@@ -959,7 +977,7 @@ pub(crate) fn add_beat(w: &mut World, id: u32, what: BeatKind, by: Voice, who: u
         let keep = s.near || s.you.is_some() || key || s.heat >= 70.0;
         if keep && !(text.is_empty() && what == BeatKind::Seed && !s.beats.is_empty()) {
             let text = if s.near || s.heat >= 55.0 || what != BeatKind::Fact { text } else { String::new() };
-            s.beats.push(Beat { date: d, what, by, who, heat: gain.round().clamp(-100.0, 100.0) as i8, text });
+            s.beats.push(Beat { date: d, what, by, who, heat: gain.round().clamp(-100.0, 100.0) as i8, text, next });
             let cap = if s.near || s.you.is_some() { 160 } else { 8 };
             if s.beats.len() > cap {
                 // Keep the first beat (how it started) and the newest.
