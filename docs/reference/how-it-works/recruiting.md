@@ -220,7 +220,7 @@ The room the screens design decided for signing day (`docs/design/screens.md`, t
 
 ## The portal's opening day (lane J8 of the seed 402 sanity check, 2026-12-03)
 
-The first day of a transfer window is a live day for a college head coach, like signing day. The design is [portal-opening-day.md](../../design/portal-opening-day.md); sizes and hours are proposed, not confirmed.
+The first day of a transfer window is a live day for a college head coach, like signing day. The design is [portal-opening-day.md](../../design/portal-opening-day.md); sizes and hours agreed by Cain 2026-12-03.
 
 - **Which days** (`world/portal_day.rs`, `opening`): the winter window of the season just played and the spring window of the one before, in the eras with windows (`TransferRule::Windows` and `January`), the day `clock::office` opens them. Not the older rule books, not a coaching change's own window, not another seat. The later days of a window have no board (the daily memo and the meetings, as before).
 - **When the game stands** (`world/sections.rs`, `live_moments`): at the office hour, 10 AM Eastern (`portal_day::OPENS`), after the step that opens the window and books the talks, and at 7 PM on your clock (`portal_day::EVENING`). The stop opens the board (`views::stopped`, `studio`), unless a meeting rang at the same stop.

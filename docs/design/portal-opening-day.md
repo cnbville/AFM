@@ -1,6 +1,6 @@
 # The portal's opening day (sanity check J8)
 
-Written 2026-12-03 with the build. Cain's yes to the item and to "one live day per window" is 2026-12-02 (`docs/trials/sanity-check-seed402-hands-on-plan.md`, J8). Every size and hour below is **proposed, not confirmed** until he answers the numbered list at the end.
+Written 2026-12-03 with the build. Cain's yes to the item and to "one live day per window" is 2026-12-02 (`docs/trials/sanity-check-seed402-hands-on-plan.md`, J8). Cain agreed to all seven picks at the end on 2026-12-03 ("agree on all"), so the sizes and hours below are confirmed.
 
 ## The problem
 
@@ -43,7 +43,7 @@ Hidden numbers stay hidden: his lean and his bar never reach the board, only the
 - The days after the first keep the memo and the meetings, with no board.
 - A man's rivals before he enters (tampering rumors) are not modelled; the board shows rivals for my targets only.
 
-## Picks for Cain, proposed, not confirmed
+## Picks for Cain (all seven agreed 2026-12-03)
 
 1. The six hours are 11 AM, noon, 2, 3, 4 and 5 PM on my clock.
 2. The board opens at the office hour (10 AM Eastern), not 7 AM on my clock like signing day.
