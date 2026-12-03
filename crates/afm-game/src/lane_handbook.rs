@@ -1000,33 +1000,78 @@ fn class_count(w: &World, t: TeamRef) -> (usize, usize) {
     crate::counts::commits_and_signees(w, p)
 }
 
-/// The Getting started card (H13): the week's tasks with what each asks,
-/// or nothing once all are done (or with Help on Hints only or Off).
-fn started(w: &World) -> Value {
-    let (Some(me), Some(h)) = (views::mine(w), help(w)) else { return json!({ "show": false }) };
-    let Some(wk) = h.week.as_ref().filter(|wk| wk.team == team_code(me) && h.level == HelpLevel::Full) else {
-        return json!({ "show": false });
-    };
-    let done = wk.tasks.iter().filter(|t| t.done).count();
-    if done == wk.tasks.len() {
-        return json!({ "show": false });
-    }
-    let (from, role) = number_two(w, me);
-    let today = w.today;
-    let tasks: Vec<Value> = wk
+/// The guided week at your team, with Help on Full. Home's first week
+/// reads it, done tasks and all.
+fn week_at(w: &World) -> Option<(TeamRef, &Help, &Week)> {
+    let (me, h) = (views::mine(w)?, help(w)?);
+    let wk = h.week.as_ref().filter(|wk| wk.team == team_code(me) && h.level == HelpLevel::Full)?;
+    Some((me, h, wk))
+}
+
+/// The guided week while it runs: a task still open. The Getting started
+/// card reads it.
+fn week_now(w: &World) -> Option<(TeamRef, &Help, &Week)> {
+    week_at(w).filter(|(_, _, wk)| wk.tasks.iter().any(|t| !t.done))
+}
+
+/// One task as a row: what it asks, its day, where it opens and whether
+/// it is done.
+fn task_row(w: &World, me: TeamRef, t: &Task) -> Option<Value> {
+    let d = def(&t.key)?;
+    let (ask, _) = task_text(w, me, &t.key);
+    Some(json!({
+        "key": t.key, "day": date_text(t.day), "title": d.title, "text": ask,
+        "go": d.go, "button": d.button, "page": d.page, "done": t.done,
+        "today": t.day == w.today, "act": d.look.is_empty(),
+    }))
+}
+
+/// "Full", or "Full, kept on at this job" after the first job.
+fn help_word(h: &Help) -> &'static str {
+    if h.jobs <= 1 { "Full" } else { "Full, kept on at this job" }
+}
+
+/// The guided week as Home's first week shows it (the seed 402 sanity
+/// check, H2).
+pub(crate) struct PathTasks {
+    /// Each task as a row, with its day.
+    pub tasks: Vec<(Date, Value)>,
+    /// Who sends them: "Name, your offensive coordinator".
+    pub from: String,
+    /// The Help word: "Full", or "Full, kept on at this job".
+    pub help: &'static str,
+}
+
+/// The guided week on Home's first-week path: each task with its day,
+/// done ones too, so a task ticks on the path. A winter-rush task the
+/// takeover's meetings tick (keep or let go, the first team meeting, who
+/// might leave, the signees) is those meetings on the path, so it isn't
+/// listed twice.
+pub(crate) fn path_tasks(w: &World) -> Option<PathTasks> {
+    let (me, h, wk) = week_at(w)?;
+    let rush = rushing(w, wk);
+    let tasks = wk
         .tasks
         .iter()
-        .filter_map(|t| {
-            let d = def(&t.key)?;
-            let (ask, _) = task_text(w, me, &t.key);
-            Some(json!({
-                "key": t.key, "day": date_text(t.day), "title": d.title, "text": ask,
-                "go": d.go, "button": d.button, "page": d.page, "done": t.done,
-                "today": t.day == today, "act": d.look.is_empty(),
-            }))
-        })
+        .filter(|t| !(rush && MET.contains(&t.key.as_str())))
+        .filter_map(|t| Some((t.day, task_row(w, me, t)?)))
         .collect();
-    let first = h.jobs <= 1;
+    let (from, role) = number_two(w, me);
+    Some(PathTasks { tasks, from: format!("{from}, your {role}"), help: help_word(h) })
+}
+
+/// The rush tasks that the takeover's meetings tick (`done_by_scenes`).
+const MET: [&str; 4] = ["keep", "team", "flight", "signees"];
+
+/// The Getting started card (H13): the week's tasks with what each asks,
+/// or nothing once all are done (or with Help on Hints only or Off). In
+/// your first week Home shows the tasks on its path instead (H2).
+fn started(w: &World) -> Value {
+    let Some((me, h, wk)) = week_now(w) else { return json!({ "show": false }) };
+    let done = wk.tasks.iter().filter(|t| t.done).count();
+    let (from, role) = number_two(w, me);
+    let today = w.today;
+    let tasks: Vec<Value> = wk.tasks.iter().filter_map(|t| task_row(w, me, t)).collect();
     let rush = rushing(w, wk);
     json!({
         "show": true,
@@ -1049,7 +1094,7 @@ fn started(w: &World) -> Value {
         },
         "done": done, "of": wk.tasks.len(),
         "day": wk.start.days_to(today) + 1,
-        "help": if first { "Full" } else { "Full, kept on at this job" },
+        "help": help_word(h),
         "tasks": tasks,
     })
 }

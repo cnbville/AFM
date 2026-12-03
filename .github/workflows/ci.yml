@@ -138,6 +138,14 @@ jobs:
         run: |
           python3 .github/scripts/test_no_select.py
           python3 .github/scripts/no_select.py
+      # Our marks for a value nobody has agreed yet ("proposed, not
+      # confirmed", "Claude's pick", "Cain's to change") stay in comments and
+      # the docs: none in a screen's text or in a string the game's Rust can
+      # show (sanity check seed 402, H2: setup's roads step showed one).
+      - name: No notes meant for us on the screens
+        run: |
+          python3 .github/scripts/test_no_dev_notes.py
+          python3 .github/scripts/no_dev_notes.py
       - if: env.UI_TESTS == 'true'
         uses: dtolnay/rust-toolchain@stable
       - if: env.UI_TESTS == 'true'

@@ -145,10 +145,17 @@ fn scene_of(m: &Mail) -> Option<u32> {
     (m.answers.is_empty() && id <= u64::from(u32::MAX)).then_some(id as u32)
 }
 
-/// A meeting that waits on you: not over, and either one that stops the
-/// clock or a call to rule on (a rule broken, a second opinion).
+/// A meeting that waits on you: not over, and one of yours (`is_meeting`).
 fn meeting_open(s: &Scene) -> bool {
-    !s.done && (s.stops || matches!(s.kind, SceneKind::Discipline | SceneKind::SecondOpinion))
+    !s.done && is_meeting(s)
+}
+
+/// A meeting the list holds while it is open: one that stops the clock or a
+/// call to rule on (a rule broken, a second opinion). Home's first week
+/// reads the same rule for the meetings set ahead and the ones already held
+/// (`afm-game`, `lane_core/first_week.rs`).
+pub fn is_meeting(s: &Scene) -> bool {
+    s.stops || matches!(s.kind, SceneKind::Discipline | SceneKind::SecondOpinion)
 }
 
 /// The moment the clock's sweeps hand a meeting that rang at `at` on day

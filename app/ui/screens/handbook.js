@@ -229,7 +229,9 @@ function hb8Card(c) {
   const home0 = screens.home;
   screens.home = async (a) => {
     const html = await home0(a);
-    if (typeof html !== "string") return html;
+    // In your first week the tasks are on Home's path (sanity check H2,
+    // firstweek.js); the card carries any still open after it.
+    if (typeof html !== "string" || html.indexOf('data-fw="1"') >= 0) return html;
     let c;
     try { c = await api("l8_started"); } catch (e) { return html; }
     HB8.week = !!c.show;
