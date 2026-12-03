@@ -84,9 +84,17 @@ pub fn key(level: Level, team: u32) -> u64 {
 
 /// Every team's money as the season closes.
 pub fn rows(w: &World, season: i32) -> Vec<(u64, Row)> {
+    rows_at(w, season, None)
+}
+
+/// One level's rows only (`Some(level)`), as `rows` gives them: an NFL
+/// page doesn't read every college player's NIL money off the whole people
+/// list (speed lane SP4).
+pub fn rows_at(w: &World, season: i32, only: Option<Level>) -> Vec<(u64, Row)> {
+    let wanted = |l: Level| only.is_none_or(|o| o == l);
     let mut out = Vec::new();
     // The NFL: the league year is the season's until March.
-    for (t, club) in w.clubs.iter().enumerate().take(w.nfl.len()) {
+    for (t, club) in w.clubs.iter().enumerate().take(if wanted(Level::Nfl) { w.nfl.len() } else { 0 }) {
         let mut pay = Vec::new();
         for &i in &club.roster {
             let p = &w.people[i];
@@ -121,8 +129,8 @@ pub fn rows(w: &World, season: i32) -> Vec<(u64, Row)> {
     }
     // College: the NIL year that began on 1 July of the season.
     let july = Date::ymd(season, 7, 1);
-    let mut by_prog: Vec<Vec<Pay>> = vec![Vec::new(); w.programs.len()];
-    for p in &w.people {
+    let mut by_prog: Vec<Vec<Pay>> = vec![Vec::new(); if wanted(Level::College) { w.programs.len() } else { 0 }];
+    for p in w.people.iter().take(if wanted(Level::College) { usize::MAX } else { 0 }) {
         if p.stage != crate::world::Stage::College || p.nil_income <= 0.0 {
             continue;
         }
@@ -160,7 +168,7 @@ pub fn rows(w: &World, season: i32) -> Vec<(u64, Row)> {
         ));
     }
     // High school: the money year that began on 1 July of the season.
-    for (h, s) in w.finance.hs.iter().enumerate() {
+    for (h, s) in w.finance.hs.iter().enumerate().take(if wanted(Level::Hs) { usize::MAX } else { 0 }) {
         if s.budget.year == 0 && s.now.year == 0 {
             continue;
         }

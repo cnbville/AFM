@@ -2044,6 +2044,20 @@ impl World {
         Some((side.team, people))
     }
 
+    /// A person's place in `people` by player id. Ids are handed out in
+    /// turn (`next_person`) and the list is only appended to or retained,
+    /// so it stays in id order and a binary search finds anyone in about
+    /// twenty reads; a whole-list map or scan reads every person, about 1.8
+    /// GB on a full world (speed lane SP4). None: he has left the world.
+    pub fn person_at(&self, id: u32) -> Option<usize> {
+        self.people.binary_search_by_key(&id, |p| p.player.id).ok()
+    }
+
+    /// A finder for many lookups at once (`PersonFinder`).
+    pub fn person_finder(&self) -> PersonFinder {
+        PersonFinder::new(self)
+    }
+
     pub fn program_name(&self, id: usize) -> &str {
         self.programs[id].name(self.options.names)
     }
@@ -2659,5 +2673,34 @@ fn new_kid(
         trust_in: u32::MAX,
         looks: looks::Looks::new(seed_world, id),
         later: Default::default(),
+    }
+}
+
+/// Many people found by id in one read (speed lane SP4). A binary search
+/// over the whole list for each of thousands of ids lands on nearly every
+/// page of it (1.8 GB on a full world), since its first steps are spread
+/// across the list. This keeps every 256th person's id (4,600 numbers on
+/// a full world, read off one page in 256) and searches only the stretch
+/// of 256 that holds the id, so the reads stay near the men looked up.
+/// The list is in id order (`World::person_at`), so it finds the same
+/// place a whole-list map would.
+pub struct PersonFinder {
+    ids: Vec<u32>,
+}
+
+impl PersonFinder {
+    const STEP: usize = 256;
+
+    pub fn new(w: &World) -> PersonFinder {
+        PersonFinder { ids: w.people.iter().step_by(Self::STEP).map(|p| p.player.id).collect() }
+    }
+
+    /// His place in `w.people` (the world the finder was made from, not
+    /// changed since). None: he has left the world.
+    pub fn at(&self, w: &World, id: u32) -> Option<usize> {
+        let b = self.ids.partition_point(|&x| x <= id).checked_sub(1)?;
+        let from = b * Self::STEP;
+        let to = (from + Self::STEP).min(w.people.len());
+        w.people[from..to].binary_search_by_key(&id, |p| p.player.id).ok().map(|k| from + k)
     }
 }
