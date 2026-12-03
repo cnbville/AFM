@@ -29,7 +29,7 @@ GOTO.fo_moves = () => [["Front office", "fo_office"], ["Depth chart", "depth"], 
 // screen where you can still act. Drawn under "Who runs what" at every seat.
 function foActs(acts) {
   const rows = (acts || []).map((a) => `<div class="item"><span class="when">${esc(a.date)}<br><small>${esc(a.duty)}</small></span><span>${a.id ? `<a class="link" data-go="player" data-id="${a.id}">${esc(a.what)}</a>` : esc(a.what)}<br><small class="sub">${esc(a.why)}${a.screen ? ` · <a class="link" data-go="${esc(a.screen)}">${esc(a.door)}</a>` : ""}</small></span></div>`).join("");
-  return `<div class="panel"><h2>What your staff did lately <small>every move in your name, with its reason</small></h2><div class="items fo-log">${rows || '<div class="empty">Nothing yet. When your staff acts on a duty you handed over, it is written here and in your morning letter.</div>'}</div></div>`;
+  return `<div class="panel"><h2>What your staff did lately <small>every move in your name, with its reason</small></h2><div class="items fo-log">${rows || stEmpty("", "Nothing yet", "When your staff acts on a duty you handed over, it is written here and in your morning letter.")}</div></div>`;
 }
 
 function foHead(team, title, sub, extra = "") {
