@@ -183,6 +183,9 @@ const NAV_SCREENS = [
   { go: "money_league", page: true, label: "League money", find: true, out: true },
   { go: "logos", page: true, label: "Logos", find: true, out: true },
   { go: "draftrecord", page: true, label: "Draft record", find: true, seats: ["nfl"] },
+  // Signing day's board (lane T5): the 7 AM stop on a signing day opens it,
+  // and the film room's signing day links to it.
+  { go: "signingday", page: true, label: "Signing day", find: true, seats: ["college", "hs"], also: ["Signing room", "Letters"] },
   // ---------- pages opened from a link or a button ----------
   { go: "start", page: true },
   { go: "setup", page: true },

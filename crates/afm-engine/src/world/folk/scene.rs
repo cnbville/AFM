@@ -891,6 +891,15 @@ pub fn rings_now(w: &World, before: &[u32]) -> bool {
         .any(|s| !s.done && s.stops && s.date <= w.today && !before.contains(&s.id) && rings(w, s) <= now)
 }
 
+/// Whether a scene is held at its hour or not at all: a meeting that stops
+/// you, and the postgame press conference, which waits for you without
+/// stopping the clock (`press::postgame`). The sweeps hand it on once its
+/// hour has passed; a scene that waits for you some other way (a weekly
+/// press availability, a call, a ruling) lapses a week on.
+pub fn on_its_day(s: &Scene) -> bool {
+    s.stops || super::press::postgame(s)
+}
+
 /// The end of the clock's day (1 AM, the day runs from 5 AM): a meeting
 /// that stops you and whose hour has passed is handed to your staff. A
 /// holiday or a jump comes back at the first section of the next day,
@@ -904,7 +913,7 @@ pub(crate) fn overnight(w: &mut World, d: Date) {
         .folk
         .scenes
         .iter()
-        .filter(|s| !s.done && s.stops && s.date <= d)
+        .filter(|s| !s.done && on_its_day(s) && s.date <= d)
         // One made in this same step (a call at 1 AM) can't have waited.
         .filter(|s| !s.born.is_some_and(|b| b >= now))
         .filter(|s| match s.minute {
@@ -918,9 +927,9 @@ pub(crate) fn overnight(w: &mut World, d: Date) {
     }
 }
 
-/// The end of a day: a meeting you didn't hold is handed to your staff; a
-/// scene that waited a week (a press availability, a call) lapses the same
-/// way.
+/// The end of a day: a meeting you didn't hold (and the postgame press
+/// conference, `on_its_day`) is handed to your staff; a scene that waited
+/// a week (a weekly press availability, a call) lapses the same way.
 pub(crate) fn day(w: &mut World, d: Date) {
     // A meeting with its hour waits for it: it is handed only once its hour
     // has passed (the six-part day, topic 8), the next morning's office
@@ -942,7 +951,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         .folk
         .scenes
         .iter()
-        .filter(|s| !s.done && ((s.stops && due(s)) || (!s.stops && s.date.add(7) <= d)))
+        .filter(|s| !s.done && if on_its_day(s) { due(s) } else { s.date.add(7) <= d })
         .map(|s| s.id)
         .collect();
     for id in late {
