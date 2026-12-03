@@ -7,8 +7,8 @@
 //! money is named here (an NIL move links to the NIL desk).
 
 use afm_engine::calendar::Date;
-use afm_engine::world::front_office::report::Act;
 use afm_engine::world::front_office::Duty;
+use afm_engine::world::front_office::report::Act;
 
 use super::super::links;
 use super::super::people::Job;
