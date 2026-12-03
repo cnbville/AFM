@@ -18,6 +18,7 @@ pub mod deals;
 pub mod finder;
 pub mod market;
 pub mod nfl;
+pub mod places;
 pub mod portal;
 pub mod preview;
 pub mod race;

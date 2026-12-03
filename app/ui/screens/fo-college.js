@@ -109,6 +109,28 @@ const fcPublic = (r) => `<small>${esc(r.rank)}${r.camp ? ` · <span title="The k
 const fcTone = (t) => (t === "good" ? "good" : t === "bad" ? "bad" : t === "warn" ? "warn" : "");
 // A recruit's school: his high school's page, or his junior college's.
 const fcSchool = (r) => (r.hs ? teamLink(r.hs) : esc(r.high_school || ""));
+// Your place in his race (lane J6), from the same read as his file: "16th
+// of 232", which way it last moved and on what day, and the last school to
+// pass you into his top schools while it is still ahead of you. On a list
+// the place is a link to the file's panel (`go`: its screen, his id and
+// the panel).
+function fcRace(x, go) {
+  if (!x) return "";
+  const place = go ? fcLink(go.screen, x.text, { id: go.id, args: JSON.stringify({ at: go.at }) }) : `<b>${esc(x.text)}</b>`;
+  const moved = x.moved ? `<span class="fc-rmove ${x.dir > 0 ? "good" : "bad"}">${x.dir > 0 ? "▲" : "▼"} ${esc(x.moved)}</span>` : "";
+  const passed = x.passed ? `<span class="fc-rpass">${esc(x.passed)}</span>` : "";
+  return `<span class="fc-race" title="Your place among the schools after him, as your staff reads his race today">${place}${moved}${passed}</span>`;
+}
+// A file opened from a list's place line (lane J6) scrolls to that panel
+// once; drawn again, it stays where you are.
+function fcScrollTo(a, ...ids) {
+  if (!a || !a.at) return;
+  delete a.at;
+  setTimeout(() => {
+    const el = ids.map((id) => document.getElementById(id)).find(Boolean);
+    if (el) el.scrollIntoView({ block: "start", behavior: prefs.motion === "reduce" ? "auto" : "smooth" });
+  }, 30);
+}
 function fcStanding(r) {
   return {
     committed: '<span class="st-pill good">Committed to you</span>',
@@ -338,8 +360,8 @@ function fcFile(f, ctx, compact) {
       </div></div>`;
   const mid = `<div class="fc-mid">
       <div class="fc-block"><div class="fc-h"><span class="st-label">Your staff's read</span>${compact ? fcLink("recruit_file", "Open his full file", { id: f.id }) : playerLink(f.id, "His player page")}</div>${read}</div>
-      <div class="fc-block"><div class="fc-h"><span class="st-label">His interest in ${esc(ctx.team.name)}</span>${fcLink("recruit_race", "The race, month by month", { id: f.id })}</div>
-        <div class="fc-interest ${fcTone(f.tone)}">${fcDot(fcTone(f.tone))}<b>${esc(f.interest)}</b></div><p class="sub">${esc(f.reason)}</p>${fcBarMeter(f.bar)}</div>
+      <div class="fc-block" id="fc-race"><div class="fc-h"><span class="st-label">His interest in ${esc(ctx.team.name)}</span>${fcLink("recruit_race", "The race, month by month", { id: f.id })}</div>
+        <div class="fc-interest ${fcTone(f.tone)}">${fcDot(fcTone(f.tone))}<b>${esc(f.interest)}</b></div>${fcRace(f.race)}<p class="sub">${esc(f.reason)}</p>${fcBarMeter(f.bar)}</div>
       <div class="fc-block"><div class="fc-h"><span class="st-label">His top schools</span><small class="sub">${f.schools_n > 1 ? `${f.schools_n} schools after him · ` : ""}as your staff hears it</small></div><div class="fc-schools">${schools}</div></div>
       <div class="fc-next"><span class="st-label">Next contact</span><span>${nextLine}</span></div>
     </div>`;
@@ -457,7 +479,7 @@ function fcBoardTable(x, k, yours) {
     { k: "yours", t: "Yours", tip: "Your own read: what you have seen of him yourself, or your first impression", v: (r) => mid(r.yours), f: (r) => yourRange(r.yours, undefined, { p: r.id, k: "ovr" }) },
     { k: "for_us", t: "For us", tip: "Best for us: his read with when he'd play here and how he fits what you run (his path on his page)", v: (r) => (r.for_us == null ? -99 : r.for_us), f: (r) => (r.for_us == null ? '<span class="muted">-</span>' : `<b>${Math.round(r.for_us)}</b>`) },
     { k: "pot", t: "Ceiling", l: true, tip: "How far he can go: your own words once you've seen him yourself, your staff's before", v: (r) => (r.pot ? r.pot.tier : ""), f: (r) => fcPot(r.pot) },
-    { k: "interest", t: "His interest", l: true, div: true, f: (r) => `<span title="${esc(r.reason)}">${fcDot(fcTone(r.tone))}${esc(r.interest)}</span>` },
+    { k: "interest", t: "His interest", l: true, div: true, f: (r) => `<span title="${esc(r.reason)}">${fcDot(fcTone(r.tone))}${esc(r.interest)}</span>${fcRace(r.race, { screen: "recruit_file", id: r.id, at: "race" })}` },
     { k: "leader", t: "Leader", l: true, v: (r) => (r.leader ? r.leader.name : ""), f: (r) => (r.leader ? teamLink(r.leader) : '<span class="muted">-</span>') },
     { k: "offers", t: "Offers" },
     { k: "offered", t: "Your offer", l: true, div: true, v: (r) => (r.offered ? 1 : 0), f: fcOfferCell },
@@ -516,6 +538,7 @@ screens.recruit_file = async (a) => {
   const [f, b] = await Promise.all([api("recruit_file", { id: a.id }), api("recruit_board")]);
   setColors(b.team.colors);
   const go = fcGoto([["recruit_board", "Recruiting board"], ["recruit_race", "The race", { id: f.id }], ["visits_desk", "Visits"], ["player", "His player page", { id: f.id }], ["recruit_find", "Find recruits"]]);
+  fcScrollTo(a, "fc-race");
   return `<div class="film"><div class="pad fc-pad">
     <div class="fc-bar"><div><div class="st-label">${teamLink(b.team)} · Recruiting · Class of ${f.class_of}</div><div class="h1">${esc(f.name)}</div></div>${go}</div>
     ${fcFile(f, b, false)}
@@ -569,15 +592,16 @@ function fcPortalVisits(f) {
 // Where you stand with a transfer (Cain 2026-11-14): his reasons in the
 // order your staff thinks they count, you against his top three on each,
 // who wins the row and how your staff knows; your coordinator's word.
-function fcStand(x) {
+function fcStand(x, race) {
   if (!x || !x.columns.length) return "";
   const sq = ([lo, hi]) => `<span class="fc-sw" title="Your staff's read: ${lo === hi ? lo : `${lo} to ${hi}`} of 5">${[1, 2, 3, 4, 5].map((q) => `<i class="${q <= lo ? "f" : q <= hi ? "o" : ""}"></i>`).join("")}</span>`;
   const head = x.columns.map((c, i) => `<th class="l ${i === 0 ? "div" : ""}">${c.yours ? "You" : esc(c.name)}${c.yours ? "" : ` <small>${c.place}</small>`}</th>`).join("");
   const body = x.rows.map((r) => `<tr><td class="l"><b>${esc(r.name)}</b></td><td class="l">${sq(r.weight)}</td>${r.cells.map((c, i) => `<td class="l wrap ${i === 0 ? "div" : ""}">${c.win ? '<i class="fc-swin" title="Wins this row"></i>' : ""}${esc(c.fact)}</td>`).join("")}<td class="l div"><span class="fc-src">${esc(r.source)}</span></td></tr>`).join("");
   const read = x.contacts ? `${x.contacts === 1 ? "one talk" : `${x.contacts} talks and visits`} in` : "no talk yet, so the read is wide";
   const sum = [x.ahead.length ? `ahead on ${x.ahead.join(", ")}` : "", x.behind.length ? `behind on ${x.behind.join(", ")}` : ""].filter(Boolean).join(" · ");
-  return `<div class="panel fc-stand"><h2>Where you stand <small>his reasons in the order your staff thinks they count, against his top schools · ${esc(read)}</small></h2>
-    <div class="fc-ssum"><b>${esc(x.place_text || "")}</b><span class="sub"><i class="fc-swin"></i>wins the row · of ${x.schools} ${x.schools === 1 ? "school" : "schools"} after him${x.versus && sum ? ` · against ${esc(x.versus)}: ${esc(sum)}` : ""}</span></div>
+  // Your place is the race line the portal desk shows (lane J6).
+  return `<div class="panel fc-stand" id="fc-stand"><h2>Where you stand <small>his reasons in the order your staff thinks they count, against his top schools · ${esc(read)}</small></h2>
+    <div class="fc-ssum">${fcRace(race)}<span class="sub"><i class="fc-swin"></i>wins the row${x.versus && sum ? ` · against ${esc(x.versus)}: ${esc(sum)}` : ""}</span></div>
     <div class="tbl warm box fc-stbl"><table><thead><tr><th class="l">His reason</th><th class="l">Counts to him</th>${head}<th class="l div">How you know</th></tr></thead><tbody>${body}</tbody></table></div>
     ${x.says ? `<div class="fc-sstaff"><p><b>${x.who ? `${esc(x.who)}, your recruiting coordinator:` : "Your recruiting coordinator:"}</b> ${esc(x.says)}</p>${x.move ? `<p class="sub">What could move it: ${esc(x.move)}</p>` : ""}</div>` : ""}
   </div>`;
@@ -602,7 +626,7 @@ screens.portal_file = async (a) => {
       </div></div>`;
   const mid = `<div class="fc-mid">
       <div class="fc-block"><div class="fc-h"><span class="st-label">Your staff's read</span>${playerLink(f.id, "His player page")}</div>${read}</div>
-      ${f.interest ? `<div class="fc-block"><div class="fc-h"><span class="st-label">His interest in your program</span></div><div class="fc-interest ${fcTone(f.tone)}">${fcDot(fcTone(f.tone))}<b>${esc(f.interest)}</b></div><p class="sub">${esc(f.reason)}</p>${fcBarMeter(f.bar)}</div>` : ""}
+      ${f.interest ? `<div class="fc-block" id="fc-race"><div class="fc-h"><span class="st-label">His interest in your program</span></div><div class="fc-interest ${fcTone(f.tone)}">${fcDot(fcTone(f.tone))}<b>${esc(f.interest)}</b></div>${fcRace(f.race)}<p class="sub">${esc(f.reason)}</p>${fcBarMeter(f.bar)}</div>` : ""}
       <div class="fc-block"><div class="fc-h"><span class="st-label">His top schools</span><small class="sub">${f.schools_n > 1 ? `${f.schools_n} schools after him · ` : ""}as your staff hears it</small></div><div class="fc-schools">${schools}</div></div>
       <div class="fc-next"><span class="st-label">Next contact</span><span>${next ? `<b>${esc(next.date)}</b> · ${esc(next.kind)}` : f.shopping ? "Nothing set: a call is open any day" : "Nothing set"}</span></div>
     </div>`;
@@ -614,10 +638,11 @@ screens.portal_file = async (a) => {
     ? `<div class="items">${f.visits.map((v) => `<div class="item"><span class="when">${esc(v.date)}</span><span><b>${esc(v.kind)}</b> · ${esc(v.state)}${v.note ? `<br><small class="sub">${esc(v.note)}</small>` : ""}</span></div>`).join("")}</div>`
     : '<div class="empty">He hasn\'t been on your campus.</div>';
   const go = fcGoto([["portal_desk", "Transfer portal"], ["player", "His player page", { id: f.id }], ["nil_desk", "NIL"], ["depth", "Depth chart"]]);
+  fcScrollTo(a, "fc-stand", "fc-race");
   return `<div class="film"><div class="pad fc-pad">
     <div class="fc-bar"><div><div class="st-label">Transfer portal${f.from ? ` · from ${esc(f.from.name)}` : ""}</div><div class="h1">${esc(f.name)}</div></div>${go}</div>
     <section class="fc-file warm">${left}${mid}${right}</section>
-    ${fcStand(f.stand)}
+    ${fcStand(f.stand, f.race)}
     ${plPanel(f.pulls, { wrap: true })}
     <div class="grid3"><div class="panel"><h2>Your talks <small>the latest at each place counts</small></h2>${talks}</div><div class="panel"><h2>Visits <small>with your program</small></h2>${visits}</div><div class="panel"><h2>How a transfer decides</h2><p class="sub">He weighs the same things a recruit's family does, for himself: playing time against who's ahead of him, the money, the school, home, the staff, his shot at the league and winning. Every staff with a place for him calls; his finalists host him. When one school clearly gives him what he needs, he stops shopping and says yes, often days before his date.</p></div></div>
   </div></div>`;
@@ -781,7 +806,7 @@ screens.portal_desk = async () => {
       { k: "pos", t: "Pos", l: true },
       { k: "from", t: "From", l: true, v: (r) => r.from.name, f: (r) => teamLink(r.from) },
       { k: "status", t: "Where it stands", l: true, div: true, f: (r) => `${esc(r.committed ? `Committed to you, ${r.committed}` : r.status)}${r.promise ? `<br><small class="sub">Promised: ${esc(r.promise.toLowerCase())}</small>` : ""}` },
-      { k: "interest", t: "His interest", l: true, v: (r) => (r.interest ? r.interest.words : ""), f: (r) => (r.interest ? `${fcDot(fcTone(r.interest.tone))}${esc(r.interest.words)}` : '<span class="muted">-</span>') },
+      { k: "interest", t: "His interest", l: true, v: (r) => (r.interest ? r.interest.words : ""), f: (r) => (r.interest ? `${fcDot(fcTone(r.interest.tone))}${esc(r.interest.words)}${fcRace(r.race, { screen: "portal_file", id: r.id, at: "stand" })}` : '<span class="muted">-</span>') },
       { k: "next", t: "Next contact", l: true, f: (r) => esc(r.next || "-") },
       { k: "offered", t: "Offered", l: true, f: (r) => esc(r.offered || "-") },
       { k: "nil", t: "NIL", tip: "Your offer's money a year: revenue share, and the collective's deal from July 2025", v: (r) => (r.nil || 0) + (r.coll || 0), f: (r) => (r.nil != null || r.coll != null ? money((r.nil || 0) + (r.coll || 0)) + (r.coll ? ` <small class="sub">${money(r.coll)} collective</small>` : "") : '<span class="muted">none</span>') },

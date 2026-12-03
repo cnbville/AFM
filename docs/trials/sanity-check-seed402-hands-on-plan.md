@@ -80,6 +80,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Cause.** The daily lists' words come from the gap to the leader alone, in two copies of the same code. The man's file works out my place among the schools after him (`stand.rs`).
 - **Build.** One function for the words, in place of both copies. It adds my place and its direction ("16th of 232, up 4") wherever the file has that read, and marks the day a school passes me. The row opens the file's panel. The lane checks whether recruits have the same read as transfers and says so if they do not.
 - **Proof.** A test: the list and the file print the same place for the same man on the same day.
+- **Built** 2026-12-02: one `margin` for the words, your place on the board and the portal desk from the race the file reads, its move and the school that passed you from the day's close (`world/front_office/places.rs`, `lane_frontoffice/place.rs`; how it works in `docs/reference/how-it-works/recruiting.md`, "Your place in a race"). Recruits have the same read of the race as transfers (their top schools, the same race), so both get it; only transfers have "Where you stand" reason by reason.
 
 ### J7. Class places running short
 

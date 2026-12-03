@@ -11,6 +11,9 @@ use crate::{Game, Reply};
 pub mod college;
 pub mod finder;
 pub mod nfl;
+pub(crate) mod place;
+#[cfg(test)]
+mod place_tests;
 pub(crate) mod pulls;
 pub mod school;
 pub mod setup;
