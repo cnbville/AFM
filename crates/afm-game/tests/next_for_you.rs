@@ -8,6 +8,7 @@ mod common;
 
 use afm_engine::calendar::{Moment, zone};
 use afm_engine::world::decisions;
+use afm_engine::world::desk::Reveal;
 use afm_engine::world::folk::scene::{self, Kind, Scene};
 use afm_engine::world::front_office::college::{self, MoneyKind, Mood, Reaction};
 use afm_game::Game;
@@ -103,6 +104,44 @@ fn next_for_you_stands_at_what_is_yours() {
     assert!(at(answer_at).contains("An answer to your NIL number is back."), "{stood:?}");
     assert!(at(hour).contains("Meeting: The gear's test meeting"), "{stood:?}");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The stops the gear plays through are not stops you stand on: a big
+/// moment made where you stood when you pressed comes in the recap of what
+/// happened while you were away (T4), not full-screen at the gear's stop.
+#[test]
+fn what_the_gear_plays_through_goes_in_the_recap() {
+    let (mut g, dir) = college_career("recap");
+    let mut staff = false;
+    for _ in 0..80 {
+        {
+            // A moment made at the stop you stand on, not yet shown.
+            let w = g.world.as_mut().unwrap();
+            let (today, now) = (w.today, w.now());
+            w.career.as_mut().unwrap().desk.reveals.push(Reveal {
+                date: today,
+                kind: "record".into(),
+                name: "The gear's test moment".into(),
+                at: Some(now),
+                ..Default::default()
+            });
+        }
+        let r = ok(&mut g, "continue", json!({ "until": "yours", "staff": staff }));
+        if r.get("blocked").is_some() {
+            staff = true;
+            continue;
+        }
+        staff = false;
+        if r["card"]["gear"]["passed"].as_u64().unwrap_or(0) > 0 {
+            let desk = &g.world.as_ref().unwrap().career.as_ref().unwrap().desk;
+            let ours = |v: &[Reveal]| v.iter().any(|x| x.name == "The gear's test moment");
+            assert!(desk.fresh_recap().is_some_and(|x| ours(&x.reveals)), "the moment is in the recap");
+            assert!(!ours(&desk.reveals), "the moment doesn't play full-screen");
+            let _ = std::fs::remove_dir_all(dir);
+            return;
+        }
+    }
+    panic!("the gear never played a stop through");
 }
 
 /// A stop of Continue with nothing of yours says so on its card and names
