@@ -274,3 +274,28 @@ fn a_first_offseason_waits_for_the_window_then_your_coordinator_guides_you() {
     campaign::guide_off(&mut w).unwrap();
     assert!(campaign::TOOLS.iter().all(|t| campaign::tool_open(&w, t)));
 }
+
+/// Where this year's spring stands, for the ground report's page before
+/// your first report (sanity check, small bugs): ahead of the February
+/// meeting, going once the meeting has set it, and missed when the meeting
+/// went by before you were the head coach (a job taken after March).
+#[test]
+fn the_springs_stage_follows_the_meeting() {
+    use campaign::Stage as At;
+    let year = 2038;
+    let (mut w, _) = college(year + 1);
+    let s = Spring::of(year);
+    w.today = s.meeting.add(-10);
+    assert_eq!(campaign::stage(&w), At::Ahead);
+    run(&mut w, s.meeting.add(-10), s.meeting);
+    assert_eq!(w.ground.campaign.year, year, "the meeting set the spring");
+    assert_eq!(campaign::stage(&w), At::Going);
+    // No spring of yours this year: the next one is ahead from January.
+    w.ground.campaign = Default::default();
+    w.today = Date::ymd(year, 4, 15);
+    assert_eq!(campaign::stage(&w), At::Missed);
+    w.today = Date::ymd(year, 9, 6);
+    assert_eq!(campaign::stage(&w), At::Missed);
+    w.today = Date::ymd(year + 1, 1, 10);
+    assert_eq!(campaign::stage(&w), At::Ahead);
+}
