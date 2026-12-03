@@ -7,6 +7,7 @@
 
 mod common;
 
+use afm_engine::world::data::Division;
 use afm_engine::world::{Stage, World, portal_day};
 use afm_game::Game;
 use afm_game::views::{self, TeamRef};
@@ -22,12 +23,34 @@ fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
 /// A college career on the seed-12 world with `n` of your players wanting
 /// out, the takeover's meetings handed on and the clock on the day before
 /// the window opens.
+///
+/// The program is a middling FBS one with a full roster. A program still in
+/// the playoff on the window's first day has its men held until its run ends
+/// (T3, `recruiting::portal_open`): none of them asks to see you that day.
+/// On this world the best known program, the job list's first, plays a
+/// semifinal ten days after the window opens.
 fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!("afm-portal-day-{tag}-{}", std::process::id()));
     let mut g = Game::new(dir.clone());
     common::build_world(&mut g, json!({ "seed": 12, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
+    // The middle third of FBS by name, the fullest roster there.
+    let pick = {
+        let w = world(&g);
+        let mut fbs: Vec<usize> = (0..w.programs.len())
+            .filter(|&j| w.programs[j].division == Division::FBS && w.programs[j].plays(w.year))
+            .collect();
+        fbs.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
+        let third = fbs.len() / 3;
+        fbs[third..2 * third]
+            .iter()
+            .copied()
+            .max_by_key(|&j| (w.programs[j].roster.len(), std::cmp::Reverse(j)))
+            .unwrap()
+    };
     let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
-    let job = jobs["jobs"][0]["ref"].clone();
+    let all = jobs["jobs"].as_array().unwrap();
+    let job =
+        all.iter().find(|j| j["ref"]["id"] == json!(pick)).unwrap_or_else(|| panic!("no job at {pick}"))["ref"].clone();
     ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
     ok(&mut g, "continue", json!({ "staff": true }));
     let open = world(&g).dates.portal_open;
@@ -37,6 +60,9 @@ fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf) {
         w.kept = Default::default();
         let today = w.today;
         let Some(TeamRef::College(pi)) = views::mine(w) else { panic!("a college seat") };
+        // Out of the playoff by the window, or its men would be held.
+        let left = w.college_fixtures(Some(pi)).into_iter().filter(|f| f.score.is_none() && !f.cancelled).count();
+        assert_eq!(left, 0, "{} still plays: its men are held until its run ends", w.program_name(pi));
         let mut k = 0;
         for (i, p) in w.people.iter_mut().enumerate() {
             // Underclassmen: a man with no season left never asks to leave.

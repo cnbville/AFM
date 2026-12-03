@@ -13,6 +13,7 @@ The first day of an era's transfer window is a live day for a college head coach
 - **Which days.** The winter window of the season just played and the spring window of the one before, in the eras with windows (2022 on: `calendar/rules.rs`, `TransferRule::Windows` and `January`), `world/portal_day.rs`, `opening`. Not the older rule books: before 2018 a transfer asked his school for a release, and 2018-21 the portal was open all year. Not a coaching change's own window.
 - **When it opens.** At the office hour (10 AM Eastern), because that is the step where the world opens the window and where my men who want out each ask to see me (`clock::office`, `recruiting::portal_open`, `ask_first`). Signing day opens at 7 AM on my clock, before the letters land at the same office hour. Here the board opens after, so it has something to show.
 - **When it closes.** At 7 PM on my clock, with the evening.
+- **A team still in the playoff.** Its men who mean to leave are held until its run ends (T3, the 2024-25 rule), so none of them asks to see me that day; each asks within five days of the last game, six talks a day with no hours. The board still opens for the pool and my targets. Saying why the first column is empty is in `GAPS.md`.
 
 ## The board
 
