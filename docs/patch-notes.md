@@ -8,6 +8,47 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.766 (3 Dec, shipped): recruiting: read each school's paid line once while the world stands still (speed lane SP5) (PR #747), your staff watches the portal's tape (PR #741), what happened while you were away comes as one grouped recap (sanity check T4) (PR #755), and 4 more
+**TLDR:** 7 changes ship together. Holidays in the offseason run faster: every school's recruiting money is now worked out once for each pass instead of again for every recruit and rival offer. Your staff now watches the transfer portal's tape. On window days your scouts and position coaches watch the entrants at your thin spots, so the portal memo names real fits with real reads, and a staff running the portal for you only chases men it has watched. Plus 5 more below.
+- Recruiting: read each school's paid line once while the world stands still (speed lane SP5) (PR #747): Holidays in the offseason run faster: every school's recruiting money is now worked out once for each pass instead of again for every recruit and rival offer.
+- The recruiting race's daily and weekly reads take a fraction of the time they did. (PR #747)
+- February and late March holiday weeks on the full-size world finish up to twice as fast. (PR #747)
+- Nothing about who signs where or for how much changes. (PR #747)
+- Your staff watches the portal's tape (PR #741): Your staff now watches the transfer portal's tape. On window days your scouts and position coaches watch the entrants at your thin spots, so the portal memo names real fits with real reads, and a staff running the portal for you only chases men it has watched.
+- On each portal window day your personnel staff and position coaches watch the entrants at the positions your Needs map calls thin or a hole, best first. (PR #741)
+- Their reads are in the player's file that same day, so the portal memo, the portal desk and your staff's portal work read one board. (PR #741)
+- The portal memo says how many of the day's entrants at your needs your staff watched, by position. (PR #741)
+- More scouts, or harder workers, get through more tape; a small staff gets to the best men first. (PR #741)
+- With the portal handed to your staff, it chases only the transfers its own tape calls fits. (PR #741)
+- What happened while you were away comes as one grouped recap (sanity check T4) (PR #755): Coming back from a holiday or a long run of the clock now gives you one tidy recap of everything big that happened, grouped by kind, instead of a long line of full-screen shows. The full-screen moments are kept for what happens at the stop you are on.
+- After a holiday or Finish the day, one sheet lists what happened while you were away: commitments, recruits who chose elsewhere, titles, records and more, each group with its count. (PR #755)
+- Every row opens that player's, coach's or team's page, and a play button shows that one moment in full. (PR #755)
+- Moments that happen in the part of the day you stop at still play full-screen, as before. (PR #755)
+- Your career's Big moments keeps the last recap until the next one. (PR #755)
+- My decisions as story beats (sanity check J3) (PR #749): Your decisions now show up in the stories around your team the same day. Suspend a man, cut him, sign a quarterback or make a promise, and his story says so and moves on to what comes next.
+- A suspension, a dismissal or a reinstatement is written into his story the day you rule, and the story then waits on his return or his next court date instead of on you. (PR #749)
+- Cutting, releasing or trading a man closes the story he leads that day, and a position battle hears about every arrival and departure at the spot. (PR #749)
+- A promise you make to a player is kept as a private note in his story. (PR #749)
+- Firing a coordinator ends the talk about his job the same day. (PR #749)
+- Other head coaches' rulings reach their own teams' stories the same way. (PR #749)
+- One table part: every table is Showtime's (sanity check K3) (PR #761): Every table in the game now works the same way: the name stays in view when you scroll sideways, long lists have a search and a count, and you can hide the columns you don't need.
+- The name column (and the rank on ranked lists) stays put when a wide table scrolls sideways, and the heads stay at the top of a long one. (PR #761)
+- Lists of more than 15 rows have a search box and say how many rows they hold, or how many of the whole list they show. (PR #761)
+- Tables with 8 or more columns have a Columns button to hide the ones you don't need; a right click on a column's name opens it too, and the table remembers your choice. (PR #761)
+- Every table has the same look and spacing, and a table drawn again keeps its place. (PR #761)
+- World step: table fits its box, plain world names, Recommended first (sanity check H1) (PR #767): Choosing a world is easier: the list now fits the window, every world has a plain name, and the best one to start with is marked Recommended.
+- The Download button is always on screen, at every window size. (PR #767)
+- Worlds read "World 2026, 30 years of history" instead of seed and build numbers. (PR #767)
+- The newest full world is listed first and marked Recommended. (PR #767)
+- Seed, build, size and date moved to a small line under each name. (PR #767)
+- Tables: pin the name, not only the rank or date beside it (K3 follow-up) (PR #766): On wide lists the name now stays in view as you scroll sideways, not only the rank or the date beside it.
+- Schedules and game logs keep the date and the opponent in view. (PR #766)
+- Play-by-play lists keep the quarter and the clock in view. (PR #766)
+- Ranked lists, such as Prospects, the recruiting board and your scouting lists, keep the rank and the name in view. (PR #766)
+- The stat finder keeps the year and the player in view. (PR #766)
+- Look at: a holiday week in February. (PR #747) the "Portal day" message in your inbox during a window, and a transfer's scouting file. (PR #741) take a week's holiday during recruiting, then read the recap when you come back. (PR #755)
+- Docs and tooling merged too, no game change: GAPS: what J6 (my place in a race) closes and leaves (PR #758); GAPS: what the small-bug lane leaves (PR #759); GAPS: what loading and errors (sanity check K5) leaves (PR #760); Reference pages: three facts from the hands-on play, part 2 (PR #754); GAPS: what the portal tape (sanity check J11) leaves (PR #762); GAPS: what the grouped recap (sanity check T4) leaves (PR #764); and 1 more.
+
 ## 0.2.759 (3 Dec, shipped): home shows your first week as a path (sanity check H2) (PR #750), your staff's read of where a man stands on staying, in the talk and on the desk (sanity check J1) (PR #735), sanity check J6: my place in a race on the daily lists (PR #733), and 2 more
 **TLDR:** 5 changes ship together. Your first week at a new job is now a clear path on Home: every meeting at its hour and everything that waits on you, in the order it comes, whatever your Help setting. When a player asks to see you about leaving, your staff now tells you why he's looking, how set he is and what would keep him, before, during and after the talk. Plus 3 more below.
 - Home shows your first week as a path (sanity check H2) (PR #750): Your first week at a new job is now a clear path on Home: every meeting at its hour and everything that waits on you, in the order it comes, whatever your Help setting.

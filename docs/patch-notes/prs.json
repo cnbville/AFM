@@ -4209,6 +4209,21 @@
   "title": "One look for tabs and switches",
   "tldr": "Every row of tabs and every switch in the game now looks and works the same way. Tabs are clean underlined words and choices sit in one tidy segmented control, so every page reads alike."
  },
+ "741": {
+  "auto": false,
+  "bullets": [
+   "On each portal window day your personnel staff and position coaches watch the entrants at the positions your Needs map calls thin or a hole, best first.",
+   "Their reads are in the player's file that same day, so the portal memo, the portal desk and your staff's portal work read one board.",
+   "The portal memo says how many of the day's entrants at your needs your staff watched, by position.",
+   "More scouts, or harder workers, get through more tape; a small staff gets to the best men first.",
+   "With the portal handed to your staff, it chases only the transfers its own tape calls fits."
+  ],
+  "h": "4dcef32ead5b",
+  "look": "the \"Portal day\" message in your inbox during a window, and a transfer's scouting file.",
+  "players": true,
+  "title": "Your staff watches the portal's tape",
+  "tldr": "Your staff now watches the transfer portal's tape. On window days your scouts and position coaches watch the entrants at your thin spots, so the portal memo names real fits with real reads, and a staff running the portal for you only chases men it has watched."
+ },
  "742": {
   "auto": false,
   "bullets": [
@@ -4252,6 +4267,19 @@
   "title": "GAPS and the UX pass's build after the screens' date helper",
   "tldr": ""
  },
+ "747": {
+  "auto": false,
+  "bullets": [
+   "The recruiting race's daily and weekly reads take a fraction of the time they did.",
+   "February and late March holiday weeks on the full-size world finish up to twice as fast.",
+   "Nothing about who signs where or for how much changes."
+  ],
+  "h": "89e3cacd354d",
+  "look": "a holiday week in February.",
+  "players": true,
+  "title": "Recruiting: read each school's paid line once while the world stands still (speed lane SP5)",
+  "tldr": "Holidays in the offseason run faster: every school's recruiting money is now worked out once for each pass instead of again for every recruit and rival offer."
+ },
  "748": {
   "auto": true,
   "bullets": [
@@ -4263,6 +4291,21 @@
   "players": true,
   "title": "GAPS: what signing day's board (sanity check T5) leaves",
   "tldr": "The gaps lane T5 (signing day's board, #734) leaves, kept out of the code PR as the brief asked:"
+ },
+ "749": {
+  "auto": false,
+  "bullets": [
+   "A suspension, a dismissal or a reinstatement is written into his story the day you rule, and the story then waits on his return or his next court date instead of on you.",
+   "Cutting, releasing or trading a man closes the story he leads that day, and a position battle hears about every arrival and departure at the spot.",
+   "A promise you make to a player is kept as a private note in his story.",
+   "Firing a coordinator ends the talk about his job the same day.",
+   "Other head coaches' rulings reach their own teams' stories the same way."
+  ],
+  "h": "0627352283a5",
+  "look": "suspend a player who has an open off-field story, then open the story and read its next step.",
+  "players": true,
+  "title": "My decisions as story beats (sanity check J3)",
+  "tldr": "Your decisions now show up in the stories around your team the same day. Suspend a man, cut him, sign a quarterback or make a promise, and his story says so and moves on to what comes next."
  },
  "750": {
   "auto": false,
@@ -4303,6 +4346,29 @@
   "title": "GAPS: what J5 (where a promise stands) closes and leaves",
   "tldr": "GAPS.md after hands-on lane J5, \"Where a promise stands\" (#731, merged), kept out of the code PR as the brief asked."
  },
+ "754": {
+  "auto": false,
+  "bullets": [],
+  "h": "9154629fb1cc",
+  "look": "",
+  "players": false,
+  "title": "Reference pages: three facts from the hands-on play, part 2",
+  "tldr": ""
+ },
+ "755": {
+  "auto": false,
+  "bullets": [
+   "After a holiday or Finish the day, one sheet lists what happened while you were away: commitments, recruits who chose elsewhere, titles, records and more, each group with its count.",
+   "Every row opens that player's, coach's or team's page, and a play button shows that one moment in full.",
+   "Moments that happen in the part of the day you stop at still play full-screen, as before.",
+   "Your career's Big moments keeps the last recap until the next one."
+  ],
+  "h": "d974dd7d14e5",
+  "look": "take a week's holiday during recruiting, then read the recap when you come back.",
+  "players": true,
+  "title": "What happened while you were away comes as one grouped recap (sanity check T4)",
+  "tldr": "Coming back from a holiday or a long run of the clock now gives you one tidy recap of everything big that happened, grouped by kind, instead of a long line of full-screen shows. The full-screen moments are kept for what happens at the stop you are on."
+ },
  "756": {
   "auto": true,
   "bullets": [],
@@ -4323,5 +4389,110 @@
   "players": true,
   "title": "GAPS: what sanity check J1 (the staff's read in the talk) leaves",
   "tldr": "GAPS.md after sanity check J1 (the staff's read in the talk, #735), kept out of the code PR:"
+ },
+ "758": {
+  "auto": false,
+  "bullets": [],
+  "h": "cfb7442ffdbb",
+  "look": "",
+  "players": false,
+  "title": "GAPS: what J6 (my place in a race) closes and leaves",
+  "tldr": "_Generated by Claude Code_"
+ },
+ "759": {
+  "auto": true,
+  "bullets": [
+   "Engine: a kickoff's fair catch is a flat 30% chance inside the 25, not the returner's call (a punt's reads his judgment, an order and the coverage).",
+   "UI: team short names come from one rule with no real abbreviations, so several schools share \"OSU\" or \"MSU\"."
+  ],
+  "h": "1a5675e24522",
+  "look": "",
+  "players": true,
+  "title": "GAPS: what the small-bug lane leaves",
+  "tldr": "The gaps the sanity check's small-bug lane (#739) found and left, kept out of the code PR so its shared lines didn't conflict:"
+ },
+ "760": {
+  "auto": false,
+  "bullets": [],
+  "h": "476906aa4e78",
+  "look": "",
+  "players": false,
+  "title": "GAPS: what loading and errors (sanity check K5) leaves",
+  "tldr": ""
+ },
+ "761": {
+  "auto": false,
+  "bullets": [
+   "The name column (and the rank on ranked lists) stays put when a wide table scrolls sideways, and the heads stay at the top of a long one.",
+   "Lists of more than 15 rows have a search box and say how many rows they hold, or how many of the whole list they show.",
+   "Tables with 8 or more columns have a Columns button to hide the ones you don't need; a right click on a column's name opens it too, and the table remembers your choice.",
+   "Every table has the same look and spacing, and a table drawn again keeps its place."
+  ],
+  "h": "4716f48a1dc8",
+  "look": "the Squad, the portal and the leaderboards, then scroll one sideways and try Columns.",
+  "players": true,
+  "title": "One table part: every table is Showtime's (sanity check K3)",
+  "tldr": "Every table in the game now works the same way: the name stays in view when you scroll sideways, long lists have a search and a count, and you can hide the columns you don't need."
+ },
+ "762": {
+  "auto": false,
+  "bullets": [],
+  "h": "f35d1157fa91",
+  "look": "",
+  "players": false,
+  "title": "GAPS: what the portal tape (sanity check J11) leaves",
+  "tldr": ""
+ },
+ "764": {
+  "auto": true,
+  "bullets": [
+   "The time entry no longer lists \"one full-screen moment per commit\": T4 built it.",
+   "Logic, low: a big moment that knows only its day (a record, a first NFL start, a high school's state title, a later job's hire) goes in the recap after any stretch away, even when it fell in the section you stopped at."
+  ],
+  "h": "d8514016cea6",
+  "look": "",
+  "players": true,
+  "title": "GAPS: what the grouped recap (sanity check T4) leaves",
+  "tldr": "The gaps the grouped recap (sanity check T4, #755) leaves, kept out of its code PR."
+ },
+ "765": {
+  "auto": true,
+  "bullets": [
+   "The seed 402 hand-play entry: J3 built, and its \"a suspension never becomes a beat in the player's story\" part removed.",
+   "Logic: other staffs never rule on an arrest (medium); your depth chart call reaches a position battle only at the next look (medium); decisions the stories still hear a day late (low)."
+  ],
+  "h": "dc8b19fe5e85",
+  "look": "",
+  "players": true,
+  "title": "GAPS: what J3 (my decisions as story beats) closes and leaves",
+  "tldr": "GAPS.md after sanity check J3 (#749, my decisions as story beats), kept out of the code PR:"
+ },
+ "766": {
+  "auto": false,
+  "bullets": [
+   "Schedules and game logs keep the date and the opponent in view.",
+   "Play-by-play lists keep the quarter and the clock in view.",
+   "Ranked lists, such as Prospects, the recruiting board and your scouting lists, keep the rank and the name in view.",
+   "The stat finder keeps the year and the player in view."
+  ],
+  "h": "2905f9fb511a",
+  "look": "Prospects or the stat finder in a narrow window, scrolled sideways.",
+  "players": true,
+  "title": "Tables: pin the name, not only the rank or date beside it (K3 follow-up)",
+  "tldr": "On wide lists the name now stays in view as you scroll sideways, not only the rank or the date beside it."
+ },
+ "767": {
+  "auto": false,
+  "bullets": [
+   "The Download button is always on screen, at every window size.",
+   "Worlds read \"World 2026, 30 years of history\" instead of seed and build numbers.",
+   "The newest full world is listed first and marked Recommended.",
+   "Seed, build, size and date moved to a small line under each name."
+  ],
+  "h": "4277acc41408",
+  "look": "New career, step 1.",
+  "players": true,
+  "title": "World step: table fits its box, plain world names, Recommended first (sanity check H1)",
+  "tldr": "Choosing a world is easier: the list now fits the window, every world has a plain name, and the best one to start with is marked Recommended."
  }
 }
