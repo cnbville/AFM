@@ -62,7 +62,7 @@ pub(crate) mod nfl_year;
 pub mod nil_bid;
 pub mod norms;
 pub use nfl_year::NflTeamSeason;
-pub use recruiting::DraftRun;
+pub use recruiting::{DraftRun, NilKept};
 pub use season::{key_normal, key_uniform, level_from_read, level_pool, season_group};
 
 /// Last season's draft order once the season has ended (for the coming draft).

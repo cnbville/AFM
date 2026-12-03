@@ -45,7 +45,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** One read-only function for "where he stands on staying": the reason he gave (`intent_told`, known from the day of the talk, as today), how set he is in words, what would keep him (the largest factors in his lean that are yours to change), what your staff hears. The desk and the talk page both call it. The card shows it during a stay-or-go talk. Each move's forecast adds its effect on staying in words, as the hand-off sheet already does ("his lean to leave eases by 8 to 20 in 100, by your read"). The closing line adds your staff's read after the talk.
 - **Realism.** It is your staff's read, in words and ranges. The lean and the bar stay hidden. If the desk's read is exact today, the lane says so and proposes how a staff's eye should blur it before it builds anything.
 - **Proof.** A test on a seat: the reason shows on the card on the talk's day and not before; the words move after a move that changes his lean; no hidden number is in the page's data.
-- **Built** (2026-12-03): `world/stay_seen.rs` (`Seer::read` for the desk and every screen, `in_talk` for the card, `forecast` for each move, `after_talk` for the closing line). For a man who asked to see you it stands on `stay_read::lean_if` (his lean as his own day's read will leave it), on the day's read context kept once a day for the screens (`kept_ctx`); anyone else is read on his lean as it stands, so no screen walks every person for him. J2 reads `Seer::read`. The desk's read was exact, so the build blurs it: one steady misread a term sized by your staff's eye and his trust, halved once he has sat down with you, and a weaker staff hears fewer reasons but never a wrong one. Taken under Cain's night proxy (his answer was pending), proposed, not confirmed. How it works: `docs/reference/how-it-works/recruiting.md`, "Your staff's read of where he stands".
+- **Built** (2026-12-03): `world/stay_seen.rs` (`Seer::read` for the desk and every screen, `in_talk` for the card, `forecast` for each move, `after_talk` for the closing line). For a man who asked to see you it stands on `stay_read::lean_if` (his lean as his own day's read will leave it), on the day's read context the screens keep while the clock stands (`kept_ctx`); anyone else is read on his lean as it stands, so no screen walks every person for him. J2 reads `Seer::read`. The desk's read was exact, so the build blurs it: one steady misread a term sized by your staff's eye and his trust, halved once he has sat down with you, and a weaker staff hears fewer reasons but never a wrong one. Taken under Cain's night proxy (his answer was pending), proposed, not confirmed. How it works: `docs/reference/how-it-works/recruiting.md`, "Your staff's read of where he stands".
 
 ### J2. What might have kept him
 
@@ -135,7 +135,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** One mock-up for Cain's yes first (confirmed 2026-12-02). Proposed: one panel on Home and at the top of the Legacy screen, no new sidebar row. Each goal has a light (on course, at risk, off course, decided), its number against its mark, the day it is judged and a door to the screen where I can act on it. The light comes from running the goal's own verdict function on today's world, so the scoreboard and the verdict cannot disagree.
 - **Realism.** Goals with public numbers show exactly. A boss's patience shows as his last word to you, never as a hidden meter.
 - **Proof.** A test for each kind of goal: the standing on the verdict day equals the verdict. A screen test.
-- **Mock-up (2026-12-02).** https://claude.ai/artifact/XA9T9cXSfsyj7k2rQuuVQh, sources in the project folder at `afm/sanity-check-402/j14-mockup/`. January as the save stands (Tue 26 Jan 2027, 15 goals: the AD's four for 2027, his class goals due 4 February, three ambitions, the five, the family's and the fans'), the Recruiting board's strip, the help card and a made-up November. Six picks wait on Cain's yes or no (proposed, not confirmed): the board as drawn; Home shows only what is off course, at risk or coming; at risk means one result from flipping, either way; each goal's own screen carries its strip; "fill the stadium" is judged by home attendance, met at 90% of capacity across the home games; the week naming the goal it serves (report 7.2) gets its own lane after J14. Writing the standings found three verdicts that don't judge their own words (`GAPS.md`, "Three boss goals don't judge their own words"); the build fixes them where it writes each goal kind's standing.
+- **Mock-up (2026-12-02).** https://claude.ai/artifact/XA9T9cXSfsyj7k2rQuuVQh, sources in the project folder at `afm/sanity-check-402/j14-mockup/`. January as the save stands (Tue 26 Jan 2027, 15 goals: the AD's four for 2027, his class goals due 4 February, three ambitions, the five, the family's and the fans'), the Recruiting board's strip, the help card and a made-up November. Decided under Cain's proxy on the night of 2026-12-02 (yes to all six of its picks; his to change in the morning): the board as drawn; Home shows only what is off course, at risk or coming; at risk means one result from flipping, either way; each goal's own screen carries its strip; "fill the stadium" is judged by home attendance, met at 90% of capacity across the home games; the week naming the goal it serves (report 7.2) gets its own lane after J14. Writing the standings found three verdicts that don't judge their own words (`GAPS.md`, "Three boss goals don't judge their own words"); the build fixes them where it writes each goal kind's standing.
 
 ## Order
 
@@ -144,6 +144,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - J11 → J10 → J13.
 - T5 → J8. The routine-meetings lane and J12 run one after the other.
 - J6 and J7 share one file: J6 first (it is small), then J7.
+- J14 → the week names the goal it serves (report 7.2), its own small lane (the mock-up's pick 6).
 
 ## Waves
 
@@ -166,7 +167,7 @@ Confirmed by Cain on 2026-12-02 ("yes" to both questions put to him in the threa
 
 Proposed, not confirmed (his to change):
 
-3. **J14 has no new sidebar row.** It sits on Home and at the top of Legacy.
+3. **J14 has no new sidebar row.** It sits on Home and at the top of Legacy. Decided under Cain's proxy on the night of 2026-12-02, with the mock-up's picks.
 4. **J10 is one letter a morning**, only when something was done, not one per duty.
 5. **J7's warning comes once**, on the day the class can no longer take every yes you are waiting on, and again only when it gets worse.
 6. **J4 treats a man in the portal as still yours** until he lands, as the roster count does (PR 719).

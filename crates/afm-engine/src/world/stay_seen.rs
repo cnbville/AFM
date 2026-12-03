@@ -135,18 +135,21 @@ fn sat_down(w: &World, i: usize, talk: Option<Date>) -> bool {
 
 /// The day's read context for your division, kept for the screens (one
 /// world open at a time, as `growth::cached` keeps its table): built the
-/// first time a screen reads a man who asked to see you that day, and again
-/// when your desk's deals for next year change. Building it walks every
-/// person, so no screen builds it twice a day. The world's own reads build
-/// theirs fresh, so no game ever reads a kept one.
+/// first time a screen reads a man who asked to see you in a part of the
+/// day, and again when your desk's deals for next year change. Building it
+/// walks every person, so no screen builds it twice while the clock
+/// stands; the world's own steps run only when the clock moves, so what it
+/// holds is fresh but for your own moves since, and those it reads live
+/// (his trust, his mood, your word). The world's own reads build theirs
+/// fresh, so no game ever reads a kept one.
 pub(crate) fn kept_ctx(w: &World, div: Division) -> Arc<Ctx> {
-    type Key = (u32, Date, usize, Option<usize>, Division, u64);
+    type Key = (u32, Date, u16, usize, Option<usize>, Division, u64);
     static KEPT: Mutex<Option<(Key, Arc<Ctx>)>> = Mutex::new(None);
     let desk = &w.front_office.college;
     let deals = desk.deals.iter().chain(&desk.coll_deals).fold(0xCBF2_9CE4_8422_2325u64, |h, &(id, x)| {
         ((h ^ id as u64).wrapping_mul(0x100_0000_01B3) ^ x.to_bits()).wrapping_mul(0x100_0000_01B3)
     });
-    let key = (w.options.seed, w.today, w.people.len(), super::front_office::program(w), div, deals);
+    let key = (w.options.seed, w.today, w.played, w.people.len(), super::front_office::program(w), div, deals);
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((k, ctx)) = kept.as_ref()
         && *k == key
