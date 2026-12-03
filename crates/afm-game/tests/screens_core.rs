@@ -192,7 +192,9 @@ fn the_desk_files_answers_and_clears_its_mail() {
     photo.sort_unstable();
     photo.dedup();
     assert_eq!(photo.len(), all, "a player twice in the team photo: {c}");
-    assert!(home["know"].as_array().is_some_and(|k| k.len() <= 3), "{}", home["know"]);
+    // "People to know first" lives only in the first week (H2); the
+    // holiday above is long past it. The week itself is `handbook.rs`'s.
+    assert!(home["know"].is_null(), "People to know first after the first week: {}", home["know"]);
     // The hover card names the season it shows by its year, and the season
     // still being played (a college season is filed only when its title game
     // finishes) is its own line, marked as so far.
