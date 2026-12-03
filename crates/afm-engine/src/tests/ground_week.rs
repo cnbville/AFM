@@ -108,6 +108,8 @@ fn the_coordinator_drafts_the_spring_road_and_the_days_come_off_the_140() {
     assert!(letter[0].starts_with(&format!("Week {}:", beat::week_number(mon))), "{letter:?}");
     assert!(letter.iter().any(|l| l.contains("road days left this spring")), "{letter:?}");
     assert!(letter.iter().any(|l| l.starts_with("The plan:")), "{letter:?}");
+    // Every plan says which goal it serves, read off the scoreboard (J14, 7.2).
+    assert!(letter.iter().any(|l| l.starts_with("Serves:")), "{letter:?}");
     // The week plays: every man-day out is one of the 140.
     let before = w.scouting.dept.eval_days.2;
     run(&mut w, mon.add(1), 6);
@@ -361,4 +363,33 @@ fn no_seat_no_week() {
     let d = w.today;
     week::day(&mut w, d);
     assert!(w.ground.week.monday.is_none() && w.ground.week.log.is_empty(), "the world's own programs have no week");
+}
+
+#[test]
+fn every_week_names_the_goals_it_serves_off_the_scoreboard() {
+    use crate::world::scoreboard::{self, Serves};
+    let (w, _, _) = college();
+    let first = Date::ymd(2026, 1, 1).on_or_before(Weekday::Mon);
+    for k in 0..35 {
+        let b = beat::beat(&w, first.add(7 * k));
+        let lines = scoreboard::serves_lines(&w, b.serves);
+        assert!(!lines.is_empty() && lines.iter().all(|l| !l.contains(['{', '}'])), "week {}: {lines:?}", b.week);
+        assert!(lines[0].starts_with("Serves: "), "week {}: {lines:?}", b.week);
+    }
+    // A week no goal rides on says so, and a week of the class names the class.
+    assert_eq!(scoreboard::serves_lines(&w, Serves::Nothing), vec!["Serves: no goal on your board rides on this week."]);
+    let signing = beat::beat(&w, first.add(7 * 5));
+    assert_eq!(signing.serves, Serves::Class);
+    let media = (0..35).map(|k| beat::beat(&w, first.add(7 * k))).find(|b| b.stake == "Your name").expect("media days");
+    assert_eq!(media.serves, Serves::Nothing);
+    // Each line names a goal on the board, with its light.
+    let board = scoreboard::board(&w).expect("a board");
+    for s in [Serves::Class, Serves::Season, Serves::Family] {
+        for line in scoreboard::serves_lines(&w, s).iter().filter(|l| l.starts_with("Serves: ") && !l.contains("no goal")) {
+            assert!(
+                board.rows.iter().any(|r| line.contains(&r.goal) && line.contains(r.light.words())),
+                "{s:?}: {line} is not a row of the board"
+            );
+        }
+    }
 }

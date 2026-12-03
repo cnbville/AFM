@@ -149,7 +149,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - J11 → J10 → J13.
 - T5 → J8. The routine-meetings lane and J12 run one after the other.
 - J6 and J7 share one file: J6 first (it is small), then J7.
-- J14 → the week names the goal it serves (report 7.2), its own small lane (the mock-up's pick 6).
+- J14 → the week names the goal it serves (report 7.2), its own small lane (the mock-up's pick 6). Built 2026-12-03 for Ground's Monday letter: a "Serves:" line read off the scoreboard (`world/scoreboard.rs`, `serves_lines`); the other weekly plans in `GAPS.md`. Which goals each beat serves is proposed, not confirmed.
 
 ## Waves
 

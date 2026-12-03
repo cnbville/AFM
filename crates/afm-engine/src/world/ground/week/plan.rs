@@ -823,6 +823,9 @@ fn letter(w: &World, prog: usize, monday: Date, old_board: Option<&Vec<u32>>, bo
     // he guides your first offseason.
     lines.extend(crate::world::ground::campaign::letter_lines(w, prog));
     lines.push(format!("At stake: {}.", b.stake.to_lowercase()));
+    // The goal the week serves, off your scoreboard (sanity check J14,
+    // report 7.2): its light and its number, so the stake is checkable.
+    lines.extend(crate::world::scoreboard::serves_lines(w, b.serves));
     lines
 }
 
