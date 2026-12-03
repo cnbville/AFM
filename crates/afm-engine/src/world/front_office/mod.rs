@@ -13,6 +13,7 @@
 //! no other draw.
 
 pub mod chain;
+pub mod class_places;
 pub mod college;
 pub mod deals;
 pub mod finder;

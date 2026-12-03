@@ -1,6 +1,6 @@
 # Counts: how it works today
 
-Checked against main at 6390c74 on 2026-12-01, before it merged (sanity check O4, "Make every count agree").
+Checked against main at 14ea887 on 2026-12-03 (sanity check O4, "Make every count agree", and hands-on lane J7, "Class places running short").
 
 Every number a screen shows of a roster, of the places a roster takes under its limit, of a recruiting class or of the class's places left comes from one function in `world/counts.rs`, and the game logic that counts the same thing reads the same function. Each count carries its own words, so two numbers side by side say what each counts. The screens get a count through `crates/afm-game/src/counts.rs` as `{ n, label, words, ... }`: `n` the number, `label` what it counts without the number, `words` the two together with the parts.
 
@@ -48,9 +48,19 @@ Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` 
 - `commit_ready` is the race ready (`race_ready`: a high schooler of the class, unsigned, holding your offer, his lead over the field past his own bar) and a place in the class. Your staff's daily commitments (`board_bar`, `board_check`) and a recruit's yes in a talk (`world/folk/persona/talk/recruit.rs`, `willing`) read it, so a yes past the class waits: "He'd say yes, but your class has no place for him yet". The board's "Past the class" reads the same function (`crates/afm-game/src/lane_frontoffice/college.rs`, `board`).
 - A place opens when one above him signs elsewhere, you pull an offer above him or move him up your board; his offer stands meanwhile.
 
+## What moved the class's places
+
+- The number has named parts: `places left = min(room - held, cap left) - committed`, where `room` is the roster limit less the men your staff expects back (a sum of chances) and the signees and signed transfers taking a place, rounded; `held` the walk-on places your staff keeps for specialists; `cap left` the yearly signing cap. `recruiting::class_outlook` returns them (`ClassOutlook::back`, `signed_places`, `held`, `cap_left`), `class_places::Parts` adds the commitments and the men by name, and `Parts::sum` lists them as the rows the class plan tab shows ("Roster limit 105, men your staff expects back, signed, kept for specialist walk-ons, committed to you").
+- The screens cut the number off at zero (`counts::left_of`). `Parts::raw` keeps the minus, so a class that holds four commitments for two places says "2 over" on the board's tile and the ledger.
+- Your desk keeps the parts when each day closes (4:00 AM, `world/front_office/class_places.rs`, `close_day`, stored on `CollegeDesk::class_places`) and writes a dated line for each part that moved since the last close, with the men it names: the transfer who signed, the recruit who committed or left, and the men your staff expected to leave who stayed or went (`recruiting::class_chances`, their chance of being back). The parts are compared one at a time in a fixed order (signings, commitments, the men expected to stay, the specialists' places, the cap, the roster limit), so the lines of a day add up to the move of the number exactly. A man counts as moved when his chance of being back changes by 5 points or more; a line names three men and says "and N more".
+- Lines are kept for the class signing next (60 at most) and dropped when the class rolls over in February. The board shows the last five under the hero and the plan tab twelve, with the sum.
+- A recruit holding your open offer who would say yes (`race_ready`) and has no place (`class_room`) is on the needs list, one entry for each man naming him (`decisions::Source::ClassPlace`, kind "A yes waits for a place"), from the day he began to wait, until he commits, signs elsewhere, is pulled or gets a place. Nothing lapses with it.
+- One letter from your director of player personnel the day a yes first waits, with the men, the estimate, what took the places lately and what you can do (`crates/afm-game/src/lane_core/mail/places.rs`). A second only when more men wait than the last letter spoke of (`Book::alert`); it starts again once nobody waits.
+- It stays an estimate by your staff, and every screen says so. Only your seat's desk keeps it, and nothing in the world reads it. Sizes (60 lines, 3 names, the 5-point move) are proposed, not confirmed.
+
 ## Where the knobs are
 
-- None. The counts only count. The words are in `world/counts.rs` (`RosterCount::label`, `Places::label`, `Class::label`, `PlacesLeft::label`) and `crates/afm-game/src/counts.rs` (`offers_words`).
+- `class_places.rs`: `KEEP_LINES`, `NAMED` and `MOVED` (proposed, not confirmed). Otherwise none: the counts only count. The words are in `world/counts.rs` (`RosterCount::label`, `Places::label`, `Class::label`, `PlacesLeft::label`) and `crates/afm-game/src/counts.rs` (`offers_words`).
 
 ## Related pages
 

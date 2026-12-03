@@ -232,6 +232,90 @@ fn the_nil_payday_with_players_on_no_deal_brings_the_holiday_back() {
     panic!("the holiday never came back for the payday");
 }
 
+/// Lane J7: a recruit whose yes waits for a place in your class is on the
+/// needs list naming him, and the recruiting office writes one letter, not
+/// one a day.
+#[test]
+fn a_yes_that_waits_for_a_place_is_on_the_list_and_writes_one_letter() {
+    use afm_engine::world::decisions::{self, Source};
+    use afm_engine::world::front_office::class_places::Alert;
+    use afm_engine::world::front_office::college::{self as fc, Target};
+    use afm_game::lane_core::mail;
+    let (mut g, dir) = college_career("places");
+    let (id, name, day) = {
+        let w = g.world.as_mut().unwrap();
+        fc::ready(w);
+        let year = fc::next_class(w);
+        let Some(p) = w.people.iter().find(|p| {
+            p.stage == afm_engine::world::Stage::HighSchool
+                && p.class_of == year
+                && p.cal.commit.is_none()
+                && p.cal.signed.is_none()
+        }) else {
+            panic!("a recruit of the class signing next");
+        };
+        let (id, name) = (p.player.id, p.name.clone());
+        let day = w.today;
+        let d = &mut w.front_office.college;
+        d.board.retain(|t| t.id != id);
+        d.board.push(Target {
+            id,
+            added: day,
+            by: fc::Source::You,
+            offered: Some(day),
+            pulled: None,
+            priority: false,
+            nil: None,
+            nil_coll: None,
+            years: 0,
+            why: None,
+            seen: Default::default(),
+        });
+        d.class_places.year = year;
+        d.class_places.waiting = vec![(id, day)];
+        d.class_places.told = 1;
+        d.class_places.alerts = vec![Alert { date: day, waiting: vec![id], left: -1 }];
+        (id, name, day)
+    };
+    {
+        let w = g.world.as_ref().unwrap();
+        let row = decisions::open(w)
+            .into_iter()
+            .find(|d| d.source == Source::ClassPlace(id))
+            .expect("the waiting yes is on the needs list");
+        assert!(row.what.contains(&name) && !row.costs && !row.holds, "{row:?}");
+    }
+    // The letter is written once, however many times the days are read.
+    let count = |g: &Game| {
+        g.world
+            .as_ref()
+            .unwrap()
+            .career
+            .as_ref()
+            .unwrap()
+            .desk
+            .mails
+            .iter()
+            .filter(|m| m.subject.contains("for a place in the class"))
+            .count()
+    };
+    {
+        let w = g.world.as_mut().unwrap();
+        w.career.as_mut().unwrap().desk.through = Some(day.add(-1));
+        mail::after_days(w);
+    }
+    assert_eq!(count(&g), 1, "the day the yes began to wait");
+    {
+        let w = g.world.as_mut().unwrap();
+        w.today = day.add(2);
+        mail::after_days(w);
+        w.today = day.add(3);
+        mail::after_days(w);
+    }
+    assert_eq!(count(&g), 1, "not daily");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// T3 of the seed 402 sanity check: a holiday doesn't come back for another
 /// level's big day (the NFL's, for a college coach), the dialog lists that
 /// day switched off, the recap says what he missed, every return names its
