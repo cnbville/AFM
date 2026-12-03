@@ -14,7 +14,7 @@ The month was played on `6390c74`. Three merged lanes change where these builds 
 - **O4** (`world/counts.rs`, PR 704): the class's places have one function (`places_left` over `recruiting::class_outlook`), and your staff stops taking commitments past the class. J7 reads it. O4 also left the gap J7 closes (`GAPS.md`, "Nothing tells you when a recruit's yes waits for a place in your class").
 - **A1** (PR 708): every big action asks first and says what it costs. J9 and J12 use that one dialog.
 
-Not merged yet, and named below where a lane waits on them: **T5** (the signing day stop opens a board), **T3** (holiday's huge moments), **T4** (one recap after time away), **T6** (one digest per desk), and the routine-meetings button (baseline item 26).
+Not merged yet, and named below where a lane waits on them: **T5** (the signing day stop opens a board), **T3** (holiday's huge moments), **T4** (one recap after time away), **T6** (one digest per desk), and the routine-meetings button (baseline item 26; built 2026-12-03, `scene::Kind::routine`, how it works in `docs/reference/how-it-works/clock.md`, "Can Continue carry on past an open meeting?").
 
 ## The lanes
 
