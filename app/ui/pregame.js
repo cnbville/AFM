@@ -31,6 +31,43 @@ function worldTitle(x) {
   const m = x && x.meta;
   return m ? `World ${m.start_year}` : (x && x.name) || "A world";
 }
+// A world's plain name (sanity check H1, proposed, not confirmed): its start
+// year and its years of history. The seed and the build go to the detail line
+// under it, never into the name.
+const plainName = (start, years, fictional) =>
+  `World ${start}${years ? `, ${yrs(years)} of history` : ""}${fictional ? ", fictional names" : ""}`;
+function worldName(x) {
+  const m = x && x.meta, w = x && x.card && x.card.world;
+  if (!m) return (x && x.name) || "A world";
+  return plainName(m.start_year, w ? w.history_years : m.history_years, w && w.names === "fictional");
+}
+// A world on the worlds page is known by the file name its release carries
+// (`world-2026-seed321[-Ny][-fictional][-jan2026]`, jobs.rs `built_name`) and
+// the title ("Seed 321, 30 years of history (game 094635f)").
+function onlineInfo(o) {
+  const n = /^world-(\d{4})-seed(\d+)(?:-(\d+)y)?(-fictional)?(?:-jan\d{4})?/.exec((o && o.name) || "");
+  const t = String((o && o.title) || "");
+  if (!n) return { name: t || (o && o.name) || "A world", years: 0, jan: false };
+  const yt = /(\d+) years? of history/.exec(t);
+  const years = n[3] ? +n[3] : yt ? +yt[1] : 30;
+  const g = /\(game ([0-9a-f]+)\)/.exec(t);
+  return { name: plainName(+n[1], years, !!n[4]), start: +n[1], seed: n[2], years, game: g ? g[1] : "", jan: /-jan\d{4}/.test(o.name) };
+}
+// A whole world is the standard 30 years of history; a shorter one is a test.
+const FULL_YEARS = 30;
+const worldYears = (x) => { const w = x && x.card && x.card.world, m = x && x.meta; return w ? w.history_years : m ? m.history_years : 0; };
+// The world to take: the newest full world in the library that opens in this
+// game (its header reads), real names first, else the newest full one on the
+// worlds page.
+function recommended(worlds, online) {
+  const stamp = (x) => String((x.meta && x.meta.written) || "").replace(" UTC", "");
+  const full = worlds.filter((x) => x.meta && worldYears(x) >= FULL_YEARS).sort((a, b) => stamp(b).localeCompare(stamp(a)));
+  const real = (x) => !(x.card && x.card.world && x.card.world.names === "fictional");
+  const mine = full.find(real) || full[0];
+  if (mine) return { path: mine.path };
+  const up = (online || []).find((o) => onlineInfo(o).years >= FULL_YEARS);
+  return up ? { tag: up.tag } : null;
+}
 // The Jan 1 start (Cain 2026-11-08): a world stands on Jan 1 (built so or
 // played on), or on the morning after the Super Bowl. A file's day is ISO.
 const worldDay = (x) => isoParts(x && x.meta && x.meta.world_date);
@@ -315,28 +352,36 @@ async function stepWorld(st) {
   }
   const worlds = lib.worlds.slice();
   const test = st.loaded === "test";
+  // A newer build of a world you have shows too: downloading it replaces yours.
+  const online = PG.online ? PG.online.worlds.filter((o) => !o.have && (o.newer || !worlds.some((x) => x.name === o.name))) : [];
+  // The world to take is marked and listed first (sanity check H1).
+  const rec = recommended(worlds, online);
+  const first = rec && rec.path ? worlds.findIndex((x) => x.path === rec.path) : -1;
+  if (first > 0) worlds.unshift(...worlds.splice(first, 1));
   // A world open from outside the library (a save with no career yet).
   const extra = st.loaded && st.loaded !== "test" && !worlds.find((x) => x.path === st.loaded) ? st.loaded : null;
   if (!st.world || (st.world !== "test" && st.world !== extra && !worlds.find((x) => x.path === st.world))) st.world = test ? "test" : extra || (worlds[0] ? worlds[0].path : null);
   const champ = (list) => (list && list.length ? `${esc(list[0][0])} <span class="pg-dim">${esc(list[0][1])}</span>` : '<span class="pg-dim">-</span>');
+  const recTag = ' <span class="pg-tag pro">RECOMMENDED</span>';
   const rows = worlds.map((x) => {
     const w = x.card && x.card.world, m = x.meta || {};
     const jan = isJan1World(x);
     const base = jan ? worlds.find((o) => x.name === `${o.name}-jan${(worldYear(o) || 0) + 1}`) : null;
-    const years = w ? `${yrs(w.history_years)}, ${w.first}-${w.last}` : m.history_years ? yrs(m.history_years) : "";
-    const tag = jan ? ` <span class="pg-tag">${base ? "PLAYED ON" : "1 JAN"}</span>` : "";
+    const tag = (rec && rec.path === x.path ? recTag : "") + (jan ? ` <span class="pg-tag">${base ? "PLAYED ON" : "1 JAN"}</span>` : "");
+    const detail = [w ? `Stands on ${w.starts}` : m.world_date ? `Stands on ${dateText(m.world_date)}` : "", m.seed != null ? `seed ${m.seed}` : "", m.commit ? `game ${String(m.commit).slice(0, 7)}` : "", size(x.mb), m.written ? `built ${builtText(m.written)}` : ""].filter(Boolean).join(" · ");
     return `<tr data-pg="pick-world" data-path="${esc(x.path)}" class="${x.path === st.world ? "on" : ""}">
-      <td><b>${esc(worldTitle(x))}</b> <span class="pg-dim">· seed ${esc(m.seed)}</span>${tag}</td><td>${esc(years)}</td><td>${esc(w ? w.starts : dateText(m.world_date))}</td>
-      <td>${w ? champ(w.sb) : '<span class="pg-dim">read when it first opens</span>'}</td><td>${w ? champ(w.nc) : ""}</td>
-      <td class="num">${esc(size(x.mb))}</td><td class="num">${esc(builtText(m.written))}</td></tr>`;
+      <td><b>${esc(worldName(x))}</b>${tag}<span class="pg-sub">${esc(detail)}</span></td><td><span class="pg-nb">${esc(w ? `${w.first}-${w.last}` : m.history_years ? yrs(m.history_years) : "")}</span></td>
+      <td>${w ? champ(w.sb) : '<span class="pg-dim">read when it first opens</span>'}</td><td>${w ? champ(w.nc) : ""}</td><td class="num"></td></tr>`;
   });
-  if (extra) rows.push(`<tr data-pg="pick-world" data-path="${esc(extra)}" class="${st.world === extra ? "on" : ""}"><td><b>${esc(extra.split(/[\\/]/).pop())}</b> <span class="pg-dim">· open now</span></td><td colspan="6" class="pg-dim">A save with no career yet: a new career starts from it as it is.</td></tr>`);
-  if (test) rows.push(`<tr data-pg="pick-world" data-path="test" class="${st.world === "test" ? "on" : ""}"><td><b>Test world</b> <span class="pg-dim">· small, not kept</span></td><td>2 years</td><td>${esc(S.status ? S.status.today : "")}</td><td class="pg-dim">-</td><td class="pg-dim">-</td><td class="num pg-dim">in memory</td><td class="num"></td></tr>`);
-  // A newer build of a world you have shows too: downloading it replaces yours.
-  const online = PG.online ? PG.online.worlds.filter((o) => !o.have && (o.newer || !worlds.some((x) => x.name === o.name))) : [];
+  if (extra) rows.push(`<tr data-pg="pick-world" data-path="${esc(extra)}" class="${st.world === extra ? "on" : ""}"><td><b>${esc(extra.split(/[\\/]/).pop())}</b> <span class="pg-dim">· open now</span></td><td colspan="4" class="pg-dim">A save with no career yet: a new career starts from it as it is.</td></tr>`);
+  if (test) rows.push(`<tr data-pg="pick-world" data-path="test" class="${st.world === "test" ? "on" : ""}"><td><b>Test world</b> <span class="pg-dim">· small, not kept</span></td><td>2 years</td><td class="pg-dim">-</td><td class="pg-dim">-</td><td class="num"></td></tr>`);
   for (const o of online) {
-    const what = o.newer ? "A newer build of a world in your library, made by the current game: downloading it replaces yours (your saves keep their own copy)" : "Ready-built on the worlds page: download it into your library";
-    rows.push(`<tr><td><b>${esc(o.title || o.name)}</b> <span class="pg-tag">${o.newer ? "NEWER BUILD" : "ONLINE"}</span></td><td colspan="4" class="pg-dim">${what}</td><td class="num">${esc(size(o.mb))}</td><td class="num"><button class="pg-btn s" data-pg="download" data-tag="${esc(o.tag)}">${o.newer ? "Update" : "Download"}</button></td></tr>`);
+    const i = onlineInfo(o);
+    const what = o.newer ? "A newer build of a world in your library, made by the current game: downloading it replaces yours (your saves keep their own copy)." : "Ready-built on the worlds page: download it into your library.";
+    const detail = [i.start ? `seed ${i.seed}` : "", i.game ? `game ${i.game}` : "", size(o.mb), o.date ? `built ${builtText(o.date)}` : ""].filter(Boolean).join(" · ");
+    const tag = (rec && rec.tag === o.tag ? recTag : "") + ` <span class="pg-tag">${o.newer ? "NEWER BUILD" : "ONLINE"}</span>` + (i.jan ? ' <span class="pg-tag">1 JAN</span>' : "");
+    const seasons = i.start && i.years ? `${i.start - i.years}-${i.start - 1}` : "";
+    rows.push(`<tr><td><b>${esc(i.name)}</b>${tag}<span class="pg-sub">${esc(detail)}</span></td><td><span class="pg-nb">${esc(seasons)}</span></td><td colspan="2" class="pg-dim">${what}</td><td class="num"><button class="pg-btn s" data-pg="download" data-tag="${esc(o.tag)}">${o.newer ? "Update" : "Download"}</button></td></tr>`);
   }
   const sel = worlds.find((x) => x.path === st.world);
   const wc = sel && sel.card && sel.card.world;
@@ -372,7 +417,7 @@ async function stepWorld(st) {
   const body = `<div class="pg-body"><div class="pg-col">
       <div class="pg-panel"><div class="pg-ph"><span>World library <small>· ${worlds.length} world${worlds.length === 1 ? "" : "s"}</small></span>
         <span class="pg-acts">${isMac() ? '<button class="pg-btn s" data-pg="import">Import a world folder…</button><button class="pg-btn s" data-pg="import" data-file="1">Import a world file…</button>' : '<button class="pg-btn s" data-pg="import">Import from a path…</button>'}<button class="pg-btn s" data-pg="build">Build a new world</button></span></div>
-        ${rows.length ? `${stTable('class="pg-tbl" data-key="worlds"', `<tr><th>World</th><th>History</th><th>Stands on</th><th>Super Bowl champions</th><th>National champions</th><th class="num">Size</th><th class="num">Built</th></tr>`, `${rows.join("")}`, { text: true })}`
+        ${rows.length ? `${stTable('class="pg-tbl" data-key="worlds"', `<tr><th>World</th><th>Seasons</th><th>Super Bowl champions</th><th>National champions</th><th class="num" aria-label="Download"></th></tr>`, `${rows.join("")}`, { text: true })}`
           : stEmpty("", "Your library is empty.", "Download a ready-built world below, import a world folder, or build one.")}
         ${progress}${offline}
       </div>
