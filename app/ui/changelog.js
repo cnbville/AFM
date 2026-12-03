@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.766", date: "3 Dec", title: "Tables: pin the name, not only the rank or date beside it (K3 follow-up) and 6 more",
+    notes: [
+      "Holidays in the offseason run faster: every school's recruiting money is now worked out once for each pass instead of again for every recruit and rival offer.",
+      "The recruiting race's daily and weekly reads take a fraction of the time they did.",
+      "February and late March holiday weeks on the full-size world finish up to twice as fast.",
+      "Nothing about who signs where or for how much changes.",
+      "Your staff now watches the transfer portal's tape. On window days your scouts and position coaches watch the entrants at your thin spots, so the portal memo names real fits with real reads, and a staff running the portal for you only chases men it has watched.",
+      "On each portal window day your personnel staff and position coaches watch the entrants at the positions your Needs map calls thin or a hole, best first.",
+    ],
+  },
+  {
     v: "0.2.759", date: "3 Dec", title: "Pages that show they are loading and 4 more",
     notes: [
       "Your first week at a new job is now a clear path on Home: every meeting at its hour and everything that waits on you, in the order it comes, whatever your Help setting.",
