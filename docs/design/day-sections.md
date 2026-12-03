@@ -27,6 +27,7 @@ A time on a boundary opens the next section (4:00 PM is S4). The day runs 5 AM t
 Cain, 2026-10-30 12:27 UTC: "Every slot, mainly because right now it's very annoying when i for example offer an NIL to a player, and i want to see their response, i expect an idea of their response preetty soon, now it just skips an entire day".
 
 - Continue stops at every section, six times a day. This replaces the confirmed rule "Continue skips quiet days" (`calendar.md` topic 1 item 1 and topic 10; also `first-playable.md` and `game.md`).
+- A second gear beside it (lane T2 of the seed 402 sanity check; Cain, 2026-12-01: "agree on all"; built 2026-12-03): Continue keeps stopping at every section, and Next for you plays the same stops through to the next thing that is yours (a live moment, your game, a meeting or call at its hour, a decision of yours coming due, an answer coming back) and stands there. A stop with nothing of yours says so and names what comes next. The sanity check counted five presses for Tue 1 Dec, three with nothing, about 2,190 a year (`docs/trials/sanity-check-seed402.md`, T2; how it works in `docs/reference/how-it-works/clock.md`).
 
 ## Topic 2. Where you stand when Continue stops (Cain, yes to all four, 2026-11-04 21:38 UTC)
 
@@ -71,7 +72,7 @@ Cain, 2026-10-30 12:27 UTC: "Every slot, mainly because right now it's very anno
 ## Topic 9. Quiet stretches (settled, no question)
 
 - Holiday mode stays as built. You pick a week, two weeks, a month or three months. It passes the sections without stopping, your staff makes every call, and it comes back early only for a huge moment (`app/ui/screens/core.js` `holiday`). The dialog's old promise to stop "for anything only you can decide" is already gone from main.
-- Continue stops at every section (topic 1). A quiet stretch like South Carolina's high school dead week (June 28 to July 4, 2026) is 42 stops. Holiday mode is the way past it.
+- Continue stops at every section (topic 1). A quiet stretch like South Carolina's high school dead week (June 28 to July 4, 2026) is 42 stops. Holiday mode is the way past it, and since 2026-12-03 Next for you, which plays them through and stops only for what is yours (topic 1).
 
 ## What the build has to do
 

@@ -806,6 +806,8 @@ pub fn status(w: &World) -> Value {
         // Continue, and how many in all.
         "pinned": crate::lane_core::needs::pinned(w),
         "needs": crate::lane_core::needs::count(w),
+        // The next thing that is yours, for Next for you's hover (lane T2).
+        "for_you": crate::lane_core::for_you::next(w),
         "names": format!("{:?}", w.options.names),
         "unread": crate::lane_core::desk::unread(w),
         // The big moments to show: the stop's own, and one for a new recap
