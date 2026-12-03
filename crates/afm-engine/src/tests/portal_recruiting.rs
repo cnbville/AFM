@@ -8,7 +8,7 @@ use crate::player::PlayingTime;
 use crate::world::clock::PortalWindow;
 use crate::world::data::Division;
 use crate::world::folk::scene;
-use crate::world::front_office::{college as desk, portal};
+use crate::world::front_office::{college as desk, places, portal};
 use crate::world::{PortalEntry, Stage, World, recruiting};
 
 /// Your FBS program, and a good starter at another FBS program in the
@@ -290,4 +290,34 @@ fn a_transfers_reasons_add_up_to_his_race() {
         assert!((sum - x.total).abs() < 1e-9, "the seven add up: {sum} against {}", x.total);
         assert!((x.total - r.1).abs() < 1e-12, "the same appeal as his race");
     }
+}
+
+/// Lane J6: when a day closes your desk keeps where you stand in a
+/// transfer's race (his place, how many schools, the schools ahead), and a
+/// man out of every race leaves the store at the next close.
+#[test]
+fn the_days_close_keeps_your_place_in_his_race() {
+    let (mut w, mine, i) = entrant();
+    let id = w.people[i].player.id;
+    // Your desk, as the day you take the job sets it up.
+    desk::ready(&mut w);
+    desk::portal_offer(&mut w, id, None, None).unwrap();
+    // A yes on the spot is taken back: he is still shopping.
+    w.front_office.college.portal.iter_mut().find(|t| t.id == id).unwrap().committed = None;
+    let race = portal::race(&w, i);
+    let n = race.iter().position(|r| r.0 == mine).expect("your offer puts you in his race") + 1;
+    let d = w.today;
+    places::close_day(&mut w, d);
+    let kept = places::last(&w, id, true).expect("the close kept his race").clone();
+    assert_eq!((kept.date, kept.place as usize, kept.of as usize), (d, n, race.len()));
+    let ahead: Vec<u16> = race[..n - 1].iter().map(|r| r.0 as u16).collect();
+    assert_eq!(kept.ahead, ahead, "the schools ahead of you, best first");
+    assert!(places::last(&w, id, false).is_none(), "a transfer's race, not a recruit's");
+    // Read the same day against its own close: nothing moved, nobody passed.
+    let now = places::read(&race, mine, Some(&kept), d).unwrap();
+    assert_eq!((now.place, now.moved, now.passed), (n, None, None));
+    // Your offer pulled: out of his race, he leaves the store.
+    desk::portal_pull(&mut w, id).unwrap();
+    places::close_day(&mut w, d.add(1));
+    assert!(places::last(&w, id, true).is_none(), "a man out of every race leaves the store");
 }

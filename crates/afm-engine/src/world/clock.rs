@@ -907,6 +907,9 @@ fn late(w: &mut World, d: Date) {
     // Update 2, lane 5: the call sheet drafted on plan day, the week's
     // keys, and the call words.
     timed("plans", || super::plans::day(w, d));
+    // Lane J6: where you stand in each race you are in as the day closes,
+    // after the evening's recruiting and the night's portal decisions.
+    timed("places", || super::front_office::places::close_day(w, d));
 }
 
 /// The regular portal windows of `season`'s offseason under its rule (the
