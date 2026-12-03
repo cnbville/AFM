@@ -116,6 +116,7 @@ mod playing_time_grade;
 mod polls;
 mod portal_recruiting;
 mod portal_talks;
+mod portal_tape;
 mod praise;
 mod pro_role;
 mod progression;

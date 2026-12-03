@@ -316,7 +316,9 @@ fn staff_line(who: &str, d: Duty) -> String {
     match d {
         Duty::Board => format!("{who} ranks the board; his offers and pulls wait for your signature each week."),
         Duty::Visits => format!("{who} brings the board's top names in for visits."),
-        Duty::Portal => "Your staff chases the transfers who fill the two-deep's holes.".into(),
+        Duty::Portal => {
+            "Your staff watches the transfers at your thin spots and chases the ones its tape calls fits.".into()
+        }
         _ => "Your collective pays the roster by what each player means to the team.".into(),
     }
 }
@@ -1606,19 +1608,11 @@ fn eligibility_left(w: &World, p: &Person) -> u32 {
     eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), w.year)
 }
 
-/// The seasons a transfer could play from next season on: the season in
-/// play counts until January 2 settles it, next season's rules apply, and
-/// the five-year clock from high school runs out too. The windows from
-/// December to January follow the season just played; the spring and
-/// graduate windows come after the football year turned.
+/// The seasons a transfer could play for you from next season on, at your
+/// division (minor bug B9; `world::needs::seasons_ahead`, which your
+/// staff's portal board reads too).
 pub(crate) fn seasons_ahead(w: &World, p: &Person, div: afm_engine::world::data::Division) -> u32 {
-    let m = w.today.month();
-    let next = if m == 12 || m <= 1 { w.year + 1 } else { w.year };
-    // At the division he would play for: yours (minor bug B9).
-    let allowed = afm_engine::world::eligibility::seasons_allowed(next, div);
-    let used = p.college_seasons + p.cal.count_pending as u32;
-    let clock = (afm_engine::world::eligibility::clock_last(p) - next + 1).max(0) as u32;
-    allowed.saturating_sub(used).min(clock)
+    afm_engine::world::needs::seasons_ahead(w, p, div)
 }
 
 fn portal(w: &World, j: usize, args: &Value) -> Reply {

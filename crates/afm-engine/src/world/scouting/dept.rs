@@ -101,6 +101,21 @@ pub struct Dept {
     /// took over (`inherit`), so it is taken over once.
     #[serde(default)]
     pub inherited: Option<(u32, Date)>,
+    /// Your staff's portal board (lane J11): the entrants its own reads
+    /// call fits, which its portal duty goes after (`portal_tape`).
+    #[serde(default)]
+    pub portal: PortalBoard,
+}
+
+/// Your staff's portal board (lane J11): the program it is for, the day it
+/// was drawn and the entrants your staff's reads call fits at the spots the
+/// needs map calls thin or a hole (player ids, sorted). Drawn each day your
+/// staff watches the portal's tape (`portal_tape::day`) and at load.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct PortalBoard {
+    pub program: Option<usize>,
+    pub date: Option<Date>,
+    pub fits: Vec<u32>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -216,7 +231,8 @@ pub(crate) fn campers(w: &World, prog: usize, d: Date) -> Vec<usize> {
 /// Your college program's board: the recruits it looks at (topic 15): the
 /// ones it offered, who visited, who committed, and the best in its
 /// footprint and pipelines for the next two classes, by the public's word
-/// and its need; plus portal entrants while the portal is open.
+/// and its need. Portal entrants are watched on their own clock, the
+/// window's, at the positions of need (lane J11, `portal_tape`).
 pub fn watch(w: &World, prog: usize) -> Vec<usize> {
     let p = &w.programs[prog];
     let season = w.dates.season;
@@ -230,8 +246,7 @@ pub fn watch(w: &World, prog: usize) -> Vec<usize> {
             && q.class_of > season
             && q.class_of <= season + 2
             && q.player.age >= 15;
-        let portal = q.stage == Stage::College && q.cal.lean > 0.99 && q.college != Some(prog);
-        if !recruit && !portal {
+        if !recruit {
             continue;
         }
         let ours = q.cal.offers.contains(&prog)
@@ -239,21 +254,17 @@ pub fn watch(w: &World, prog: usize) -> Vec<usize> {
             || q.cal.commit.is_some_and(|c| c.0 == prog)
             || q.cal.signed.is_some_and(|s| s.program == prog);
         if let Some(g) = ground.as_mut() {
-            let lead = if recruit { g.lead(q.player.id) } else { 0.0 };
-            if !ours && lead <= 0.0 && q.stars < 3 && !portal {
+            let lead = g.lead(q.player.id);
+            if !ours && lead <= 0.0 && q.stars < 3 {
                 continue;
             }
-            let near = if recruit { g.near(w, q.hs) } else { 0.0 };
-            let s = if ours { 100.0 } else { 0.0 }
-                + lead
-                + q.stars as f64 * 2.0
-                + near * 3.0
-                + if portal { 4.0 } else { 0.0 };
+            let near = g.near(w, q.hs);
+            let s = if ours { 100.0 } else { 0.0 } + lead + q.stars as f64 * 2.0 + near * 3.0;
             scored.push((s, i));
             continue;
         }
         let near = p.footprint[q.home_state.min(50)] + 0.5 * p.pipeline[q.home_state.min(50)];
-        let s = if ours { 100.0 } else { 0.0 } + q.stars as f64 * 2.0 + near * 3.0 + if portal { 4.0 } else { 0.0 };
+        let s = if ours { 100.0 } else { 0.0 } + q.stars as f64 * 2.0 + near * 3.0;
         if ours || q.stars >= 3 || near > 0.6 {
             scored.push((s, i));
         }
@@ -817,6 +828,9 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
             add(w, id, hc, kind, d);
         }
     }
+    // The transfer portal's tape (lane J11): on window days and days men
+    // enter, the entrants at the positions of need.
+    super::portal_tape::day(w, prog, d);
     // Transcripts through the Eligibility Center each fall for seniors on
     // the board, and their social media.
     if d == Date::ymd(season, 10, 1) {

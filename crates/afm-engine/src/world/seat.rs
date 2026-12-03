@@ -1335,6 +1335,9 @@ impl World {
         super::folk::takeover::begin(self);
         // The program's recruiting file stays with it (minor bug 248).
         super::scouting::dept::inherit(self);
+        // With the portal open, your staff's portal board is this program's
+        // from the first day (lane J11).
+        super::scouting::portal_tape::after_load(self);
         // Whose desk it is (sanity check Y1): the job you start in.
         let of = super::desk::DeskOf::of(super::folk::Team::seat(self));
         if let Some(c) = self.career.as_mut() {
