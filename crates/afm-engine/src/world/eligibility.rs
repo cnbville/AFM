@@ -346,6 +346,7 @@ pub(crate) fn summer_roads(w: &mut super::World) {
             Some((_, j)) => {
                 p.stage = Stage::College;
                 p.college = Some(j);
+                w.kept.note_college(i, j);
                 p.path.push(j);
                 p.walk_on = true;
                 p.note(format!(

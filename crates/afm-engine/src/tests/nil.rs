@@ -1373,3 +1373,55 @@ fn kept_medians_are_fresh() {
         w.advance_day();
     }
 }
+
+/// The NIL desk lane (2026-12-03): under a screen's hold
+/// (`rec::NilKept::screen`) the medians, the bid lifts and the college
+/// market read each program's kept college players (`World::kept_college`)
+/// instead of walking everyone. Every such read in a test checks itself
+/// against a walk, bit for bit (`rec::college_men`, `screen_medians`,
+/// `bid_lifts`, `nil_bid::Market::new`); played day by day, with men moved
+/// between programs the way the world moves them.
+#[test]
+fn screen_reads_are_fresh() {
+    use crate::player::{Level, PlayingTime as R};
+    let bits = |m: &rec::Medians| m.iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let mut w = seat("college");
+    let j = crate::world::front_office::program(&w).expect("a college seat");
+    for (k, p) in w.people.iter_mut().filter(|p| p.stage == Stage::Pro).take(40).enumerate() {
+        let play = 50.0 + (k % 9) as f64 * 3.0;
+        p.stage = Stage::College;
+        p.pro = None;
+        p.college = Some(j);
+        p.college_seasons = 1;
+        p.last_role = Some(R::Starter);
+        p.player.history = vec![season_row(Level::FBS, R::Starter, play)];
+        p.last_performance = Some(play).into();
+    }
+    w.rebuild_rosters();
+    let end = w.today.add(21);
+    let mut reads = 0;
+    while w.today < end {
+        {
+            let _kept = rec::NilKept::screen(&w);
+            assert!(rec::screen_read(&w));
+            assert_eq!(bits(&rec::nil_medians(&w)), bits(&rec::fresh_medians(&w)));
+            let prices = crate::world::front_office::college::market_prices(&w, j);
+            let _ = budget(&w, j);
+            let _ = usual_deals(&w, j);
+            let _ = collective_deals(&w, j);
+            reads += prices.len();
+        }
+        assert!(!rec::screen_read(&w), "the hold ends with the screen");
+        // A man of ours is moved elsewhere, noted as the world's writers
+        // note a move, and the next screen finds him there.
+        let k = (0..w.programs.len()).find(|&k| k != j && w.programs[k].division == w.programs[j].division);
+        if let (Some(k), Some(i)) =
+            (k, (0..w.people.len()).find(|&i| w.people[i].stage == Stage::College && w.people[i].college == Some(j)))
+        {
+            w.people[i].college = Some(k);
+            w.kept.note_college(i, k);
+        }
+        w.advance_day();
+    }
+    assert!(reads > 0, "the screens priced some men");
+}

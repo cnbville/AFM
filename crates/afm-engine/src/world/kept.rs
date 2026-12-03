@@ -21,6 +21,13 @@
 //! - `pros`: everyone with a pro career, for the same read at the NFL.
 //!   Every writer that gives a man already on the list one notes him
 //!   (`Kept::note_pro`).
+//! - `college`: each program's college players (stage `College` there),
+//!   for the NIL desk's market and medians (`nil_bid::Market`,
+//!   `recruiting::nil_medians` under a screen's `NilKept::screen`). Every
+//!   writer that puts a man already on the people list at a college (he
+//!   enrolls, transfers in, walks on, comes back from the draft) notes him
+//!   (`Kept::note_college`). A man who leaves stays on his old program's
+//!   list, and the reader asks him again.
 //!
 //! People added to the end of the list since a list was built are read
 //! once when the list is next read (`seen`), so a new man needs no note.
@@ -50,6 +57,14 @@ struct Pros {
 }
 
 #[derive(Default)]
+struct College {
+    /// By program: everyone at the college stage there since the list was
+    /// built, and maybe some who left.
+    by_program: Vec<Vec<u32>>,
+    seen: usize,
+}
+
+#[derive(Default)]
 pub struct Kept {
     /// People by the day of a recruiting move (`None` until first read).
     days: Option<Days>,
@@ -57,6 +72,8 @@ pub struct Kept {
     rows: Mutex<Vec<(Rows, Vec<u32>, usize)>>,
     /// Everyone with a pro career.
     pros: Mutex<Option<Pros>>,
+    /// Each program's college players.
+    college: Mutex<Option<College>>,
 }
 
 /// Whose rows in `college_staff` a list holds.
@@ -113,6 +130,20 @@ impl Kept {
             && dated(d)
         {
             days.by_day.entry(d).or_default().push(i as u32);
+        }
+    }
+
+    /// Person `i`, already on the people list, is now a college player at
+    /// program `j` (stage `College` there).
+    pub(crate) fn note_college(&mut self, i: usize, j: usize) {
+        if let Some(c) = self.college.get_mut().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            if c.by_program.len() <= j {
+                c.by_program.resize_with(j + 1, Vec::new);
+            }
+            let v = &mut c.by_program[j];
+            if !v.contains(&(i as u32)) {
+                v.push(i as u32);
+            }
         }
     }
 
@@ -207,5 +238,45 @@ impl World {
         v.men.sort_unstable();
         v.men.dedup();
         v.men.iter().map(|&i| i as usize).collect()
+    }
+
+    /// Everyone at the college stage at one of `programs` (a college
+    /// player there, cut or not), in the people list's order: what a walk
+    /// of everyone asking `stage == College && college == Some(j)` finds,
+    /// reading only the men on those programs' lists.
+    pub fn kept_college(&self, programs: &[usize]) -> Vec<usize> {
+        let mut g = self.kept.college.lock().unwrap_or_else(|e| e.into_inner());
+        let c = g.get_or_insert_with(College::default);
+        let n = self.people.len();
+        let room = self.programs.len();
+        if c.by_program.len() < room {
+            c.by_program.resize_with(room, Vec::new);
+        }
+        for i in c.seen..n {
+            let p = &self.people[i];
+            if p.stage == super::Stage::College
+                && let Some(j) = p.college
+            {
+                if c.by_program.len() <= j {
+                    c.by_program.resize_with(j + 1, Vec::new);
+                }
+                c.by_program[j].push(i as u32);
+            }
+        }
+        c.seen = n;
+        let mut out: Vec<usize> = Vec::new();
+        for &j in programs {
+            let Some(v) = c.by_program.get_mut(j) else { continue };
+            // Drop the men who left (read here anyway), so a list holds
+            // about one roster.
+            v.retain(|&i| {
+                let p = &self.people[i as usize];
+                p.stage == super::Stage::College && p.college == Some(j)
+            });
+            out.extend(v.iter().map(|&i| i as usize));
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
     }
 }

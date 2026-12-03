@@ -1,15 +1,16 @@
 //! Speed lane SP3, "lean Continue": the inbox's recruiting mail and the men
 //! who know your call words read short kept lists (`world::kept`) instead
-//! of walking everyone. Each list must hold everyone a walk of everyone
+//! of walking everyone; the NIL desk's market and medians read each
+//! program's kept college players (2026-12-03). Each list must hold everyone a walk of everyone
 //! would find, at every stop over a played stretch, so what they write and
 //! what the game plays stay the same to the bit.
 
 mod common;
 
 use afm_engine::calendar::Date;
-use afm_engine::world::World;
 use afm_engine::world::desk::KEEP_DAYS;
 use afm_engine::world::kept::Rows;
+use afm_engine::world::{Stage, World};
 use afm_game::Game;
 use afm_game::views::{self, TeamRef};
 use serde_json::{Value, json};
@@ -60,6 +61,25 @@ fn check(w: &World, pi: usize, moves: &mut usize) {
     let lost = (0..w.people.len()).filter(|&i| w.people[i].pro.is_some() && pros.binary_search(&i).is_err()).count();
     assert_eq!(lost, 0, "{}: everyone with a pro career", today.0);
     assert!(pros.windows(2).all(|x| x[0] < x[1]));
+    // Each program's college players: every man at the college stage
+    // there, cut or not, in the list's order, one program at a time and
+    // all at once.
+    let n = w.programs.len();
+    let mut by: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, p) in w.people.iter().enumerate() {
+        if p.stage == Stage::College
+            && let Some(j) = p.college
+        {
+            by[j].push(i);
+        }
+    }
+    for (j, men) in by.iter().enumerate() {
+        assert_eq!(&w.kept_college(&[j]), men, "{}: program {j}'s college players", today.0);
+    }
+    let all: Vec<usize> = (0..n).collect();
+    let mut every: Vec<usize> = by.concat();
+    every.sort_unstable();
+    assert_eq!(w.kept_college(&all), every, "{}: every college player", today.0);
 }
 
 #[test]
