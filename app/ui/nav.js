@@ -297,6 +297,12 @@ function navQuietHtml(n) {
   const q = n.quiet ? n.quiet() || 0 : 0;
   return q ? `<em class="badge quiet" title="${q} unread, nothing that needs you">${q > 99 ? "99+" : q}</em>` : "";
 }
+// A line's counts as drawn at its end, by its screen (the inbox redraws
+// its own after a letter is read, core.js `badge`).
+function navCountsHtml(go) {
+  const n = NAV_SCREENS.find((x) => x.go === go);
+  return n ? navQuietHtml(n) + navBadgeHtml(navBadge(n)) : "";
+}
 // The sidebar's list (frame() in app.js draws it inside <nav class="navs">).
 function navHtml() {
   const vis = navVisible();

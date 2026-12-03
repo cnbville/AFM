@@ -1292,8 +1292,7 @@ function badge() {
   const nav = document.querySelector('.nav[data-nav="inbox"]');
   if (!nav) return;
   nav.querySelectorAll(".badge").forEach((b) => b.remove());
-  const line = NAV_SCREENS.find((n) => n.go === "inbox");
-  if (line) nav.insertAdjacentHTML("beforeend", navQuietHtml(line) + navBadgeHtml(navBadge(line)));
+  nav.insertAdjacentHTML("beforeend", navCountsHtml("inbox"));
 }
 // A mail command's answer carries the inbox's counts.
 function mailCounts(r) {
