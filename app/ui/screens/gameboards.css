@@ -83,7 +83,7 @@
 .bd-cond { font-stretch: 68%; font-variant-numeric: tabular-nums; }
 .bd-r { text-align: right; justify-self: end; }
 .bd-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.bd-empty { padding: 28px 20px; text-align: center; color: var(--bd-dim); font-size: 13px; line-height: 1.5; border-radius: 16px; background: var(--bd-card); }
+.bd .st-none { --st-none-fg2: var(--bd-dim); }
 .bd-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12.5px; line-height: 1.45; padding: 10px 14px; border-radius: 12px; background: var(--bd-bad-bg); color: var(--bd-text2); }
 .bd-note.bad { color: var(--bd-bad); }
 .bd-note.soft { background: var(--bd-soft); color: var(--bd-dim); }

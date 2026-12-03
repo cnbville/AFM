@@ -315,3 +315,56 @@ fn a_yes_that_waits_for_a_place_is_on_the_list_and_writes_one_letter() {
     assert_eq!(count(&g), 1, "not daily");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// T3 of the seed 402 sanity check: a holiday doesn't come back for another
+/// level's big day (the NFL's, for a college coach), the dialog lists that
+/// day switched off, the recap says what he missed, every return names its
+/// reason, and a date switched on cuts the holiday to its morning.
+#[test]
+fn a_holiday_passes_other_big_days_and_names_every_return() {
+    use afm_engine::calendar::{Event, Kind, Level, Loudness};
+    let (mut g, dir) = college_career("big");
+    let (start, line) = {
+        let w = g.world.as_mut().unwrap();
+        let line = "The NFL's own huge day, nothing to do with a college job.";
+        w.calendar.post(Event::new(w.today.add(2), Level::Nfl, Kind::Game, Loudness::Huge, line));
+        (w.today, line)
+    };
+    // The dialog lists it, and it is not switched on for you.
+    let p = ok(&mut g, "people_holiday_preview", json!({ "days": 7 }));
+    let row = p["big"].as_array().unwrap().iter().find(|b| b["text"] == json!(line)).expect("listed").clone();
+    assert_eq!(row["mine"], json!(false), "another level's day is not yours");
+    assert_eq!(row["date"], json!(start.add(2).0));
+    assert!(p["decisions"].is_array(), "the open decisions that fall due are listed too");
+    // Holidays on past it: every return names a reason, none is for the NFL's day.
+    for _ in 0..8 {
+        let r = ok(&mut g, "holiday", json!({ "days": 7 }));
+        let why: Vec<&str> = r["why"].as_array().unwrap().iter().filter_map(|x| x["text"].as_str()).collect();
+        assert!(!why.is_empty(), "a return with no reason");
+        assert!(!why.contains(&line), "it came back for another level's day: {why:?}");
+        if g.world.as_ref().unwrap().today > start.add(2) {
+            break;
+        }
+    }
+    assert!(g.world.as_ref().unwrap().today > start.add(2), "the holiday passed the day");
+    // The recap holds it under "Big days elsewhere".
+    let recap = ok(&mut g, "reveal_recap", json!({}));
+    let elsewhere = recap["groups"].as_array().unwrap().iter().find(|x| x["kind"] == json!("elsewhere"));
+    let rows = elsewhere.expect("a group of big days elsewhere")["rows"].as_array().unwrap();
+    assert!(rows.iter().any(|r| r["x"].as_str().is_some_and(|x| x.contains(line))), "{rows:?}");
+    // A date switched on cuts the holiday to its morning and names it.
+    let day = {
+        let w = g.world.as_mut().unwrap();
+        let day = w.today.add(3);
+        w.calendar.post(Event::new(day, Level::Nfl, Kind::Game, Loudness::Huge, "Another league day."));
+        day
+    };
+    let r = ok(&mut g, "holiday", json!({ "days": 7, "stop_dates": [day.0] }));
+    let w = g.world.as_ref().unwrap();
+    let why: Vec<&str> = r["why"].as_array().unwrap().iter().filter_map(|x| x["text"].as_str()).collect();
+    assert!(w.today <= day, "it ran past the day you switched on");
+    if w.today == day {
+        assert!(why.iter().any(|t| t.contains("a day you picked") && t.contains("Another league day.")), "{why:?}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

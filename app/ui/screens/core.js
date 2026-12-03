@@ -291,7 +291,7 @@ function table(key, cols, rows, opts = {}) {
       return `<td class="${c.l ? "l" : ""} ${c.div ? "div" : ""} ${c.wrap ? "wrap" : ""} ${c.stat ? "statcell" : ""}"${stat}>${inner}${i === 0 && chips ? " " + chips : ""}</td>`;
     }).join("")}</tr>`;
   }
-  const empty = `<div class="empty">${esc(rows.length ? "Nothing matches these filters." : opts.empty || "Nothing here yet.")}</div>`;
+  const empty = stEmpty("", esc(rows.length ? "Nothing matches these filters." : opts.empty || "Nothing here yet."));
   const tools = opts.tools === false ? {} : tableTools(key, cols, st, rows, opts);
   return `${stTable(`class="warm" data-key="${esc(key)}"`, `${groups}<tr>${head}</tr>`, body, {
     pin: (opts.pin || 1) + (opts.select ? 1 : 0), hidden: st.hidden, empty, noun: opts.noun, total: opts.total,
@@ -539,7 +539,7 @@ function bigTable(cfg) {
   const head = cfg.cols.map((c) => `<th ${c.nosort ? "" : `data-sort="${cfg.key}|${c.k}"`} data-col="${esc(c.k)}" class="${c.l ? "l" : ""} ${s.k !== c.k && s.k2 === c.k ? "sort2" : ""}"${s.k === c.k ? ` aria-sort="${s.dir < 0 ? "descending" : "ascending"}"` : ""} ${c.h8 ? `data-h8="${esc(c.h8)}"` : `title="${esc(c.tip || c.t)}"`}>${esc(c.t)}</th>`).join("");
   // The game sorts and counts the rows (the line under the table): the
   // table's own search would see only the rows in view.
-  return `${stTable(`class="warm big" data-big="${esc(cfg.key)}" data-key="big:${esc(cfg.key)}"`, `<tr>${head}</tr>`, `<tr class="st-empty"><td colspan="${cfg.cols.length}"><div class="empty">Loading…</div></td></tr>`, { find: false, cols: cfg.picker, pin: cfg.pin })}<div class="bigfoot muted small" data-bigfoot="${esc(cfg.key)}"></div>`;
+  return `${stTable(`class="warm big" data-big="${esc(cfg.key)}" data-key="big:${esc(cfg.key)}"`, `<tr>${head}</tr>`, `<tr class="st-empty"><td colspan="${cfg.cols.length}">${stEmpty("", "Loading…")}</td></tr>`, { find: false, cols: cfg.picker, pin: cfg.pin })}<div class="bigfoot muted small" data-bigfoot="${esc(cfg.key)}"></div>`;
 }
 async function bigFill(key) {
   const B = BIG[key];
@@ -573,7 +573,7 @@ async function bigFill(key) {
     html += `<tr class="${r.mine ? "mine" : ""}" style="height:${rowH}px">${cols.map((c) => `<td class="${c.l ? "l" : ""} ${c.stat ? "statcell" : ""}"${c.stat ? ` data-stat="${esc(c.stat)}"` : ""}>${c.f ? c.f(r) : esc(num(r[c.k]))}${c.chips && chips ? " " + chips : ""}</td>`).join("")}</tr>`;
   }
   if (total > end) html += `<tr class="spacer" style="height:${(total - end) * rowH}px"><td colspan="${cols.length}"></td></tr>`;
-  box.querySelector("tbody").innerHTML = total ? html : `<tr class="st-empty"><td colspan="${cols.length}"><div class="empty">${esc(B.empty || "Nothing matches.")}</div></td></tr>`;
+  box.querySelector("tbody").innerHTML = total ? html : `<tr class="st-empty"><td colspan="${cols.length}">${stEmpty("", esc(B.empty || "Nothing matches."))}</td></tr>`;
   const foot = document.querySelector(`[data-bigfoot="${key}"]`);
   if (foot) foot.textContent = total ? `${total.toLocaleString()} row${total === 1 ? "" : "s"} · the game sorts them all` : "";
 }
@@ -759,7 +759,7 @@ async function drawBeside(fresh, from) {
   if (!el) {
     el = document.createElement("aside");
     el.className = "beside";
-    el.innerHTML = `<div class="beside-bar"><b class="beside-title"></b><span class="tspace"></span><button class="st-btn small glass" data-act="besidefull">Open full</button><button class="st-icon-btn" data-act="besideclose" aria-label="Close">×</button></div><div class="beside-body"><div class="empty">Loading…</div></div>`;
+    el.innerHTML = `<div class="beside-bar"><b class="beside-title"></b><span class="tspace"></span><button class="st-btn small glass" data-act="besidefull">Open full</button><button class="st-icon-btn" data-act="besideclose" aria-label="Close">×</button></div><div class="beside-body">${stEmpty("", "Loading…")}</div>`;
     document.body.appendChild(el);
     document.documentElement.classList.add("has-beside");
   }
@@ -1145,7 +1145,7 @@ async function openNotes() {
     return esc(a.name);
   };
   el.innerHTML = `<div class="ns-head"><div><div class="st-label">Your notes</div><b>${x.notes.length} note${x.notes.length === 1 ? "" : "s"}</b></div><span class="tspace"></span><button class="st-btn small primary" data-act="noteadd">Add a note</button><button class="st-icon-btn" data-act="notesclose" aria-label="Close">×</button></div>
-    <div class="ns-list">${x.notes.map((n) => `<div class="ns-note" data-src="${n.src}" data-id="${n.id ?? ""}" data-k="${n.k}"><div class="ns-meta"><span>${esc(n.date)}</span><span class="ns-page">${esc(n.page || "")}</span></div>${ab(n) ? `<div class="ns-about">${ab(n)}</div>` : ""}<div class="ns-text" contenteditable="true" spellcheck="true">${esc(n.text)}</div><div class="ns-act"><a class="link" data-act="notesave">Save edit</a><a class="link" data-act="notedel">Delete</a></div></div>`).join("") || '<div class="empty">No notes yet. Write one from any page: right-click a name, or "Add a note" in a letter.</div>'}</div>`;
+    <div class="ns-list">${x.notes.map((n) => `<div class="ns-note" data-src="${n.src}" data-id="${n.id ?? ""}" data-k="${n.k}"><div class="ns-meta"><span>${esc(n.date)}</span><span class="ns-page">${esc(n.page || "")}</span></div>${ab(n) ? `<div class="ns-about">${ab(n)}</div>` : ""}<div class="ns-text" contenteditable="true" spellcheck="true">${esc(n.text)}</div><div class="ns-act"><a class="link" data-act="notesave">Save edit</a><a class="link" data-act="notedel">Delete</a></div></div>`).join("") || stEmpty("", "No notes yet.", "Write one from any page: right-click a name, or \"Add a note\" in a letter.")}</div>`;
 }
 
 // ---------- the inbox's letter (10a, 10c) ----------
@@ -1432,6 +1432,12 @@ function recapGo(r) {
 }
 const RECAP_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
 function recapRow(r) {
+  // A line with no moment to play (sanity check T3): what your staff took,
+  // what ended without you, another team's big day.
+  if (r.x !== undefined) {
+    const tok = { staff: "Staff", lapsed: "Lapsed", elsewhere: "Other" }[r.kind] || "";
+    return `<div class="rc-row also"><span class="rc-main"><span class="rc-tok">${esc(tok)}</span><span class="rc-who"><b>${rich(r.x)}</b></span><span class="rc-note">${esc(r.note || "")}</span><span class="rc-date">${esc(r.date)}</span></span></div>`;
+  }
   const tok = r.number || r.token;
   const go = recapGo(r);
   const who = `<span class="rc-tok">${esc(tok)}</span><span class="rc-who"><b>${esc(r.name)}</b><small>${esc(r.sub || r.kicker)}</small></span><span class="rc-note">${esc(r.verdict)}</span><span class="rc-date">${esc(r.date)}</span>`;
@@ -1460,7 +1466,7 @@ function showRecap(x) {
   sheet.setAttribute("aria-modal", "true");
   sheet.setAttribute("aria-label", "While you were away");
   sheet.innerHTML = `<span class="st-grab"></span>
-    <div class="rc-head"><span class="st-label">While you were away · ${esc(x.span)}</span><h3>${x.count === 1 ? "One big moment" : `${x.count} big moments`}</h3><small>${esc(counts)}</small></div>
+    <div class="rc-head"><span class="st-label">While you were away · ${esc(x.span)}</span><h3>${x.count === 1 ? "One thing" : `${x.count} things`} happened without you</h3><small>${esc(counts)}</small></div>
     <div class="rc-body">${recapGroups(x, false)}</div>
     <div class="st-actions"><button type="button" class="st-btn primary" data-act="recapclose">Close</button><a class="st-btn glass" data-go="you" data-args='{"tab":"Big moments"}'>All big moments</a></div>`;
   sheet._recap = x;
@@ -1486,18 +1492,23 @@ document.addEventListener("keydown", (ev) => {
 // ---------- holiday mode on screen ----------
 async function holiday() {
   const picked = new Set();
-  const { f: box } = dialog(`<b>Go on holiday</b><p class="sub">Your staff runs the team while you're away and makes every call for you, meetings and choices included. The game comes back early for a huge moment (the draft, the NFL's cutdown day and trade deadline, the playoffs and title games, or one of your own team's biggest games) and for a decision of yours that comes due on the way, such as a letter's answer-by day or the NIL payday with players who have no deal: you are back the morning it is due. What is due the day you leave is on the row under Continue.</p>
+  // Each huge date inside the holiday: yours start switched on, the rest
+  // off (sanity check T3). Kept across the lengths, by date.
+  const big = new Map();
+  const { f: box } = dialog(`<b>Go on holiday</b><p class="sub">Your staff runs the team while you're away and makes every call for you, meetings and choices included. The game comes back early for a huge moment of yours (your own team's playoff and title games and biggest games, and at your level the days that belong to you, like the NFL's draft, cutdown day and trade deadline) and for a decision of yours that comes due on the way, such as a letter's answer-by day or the NIL payday with players who have no deal: you are back the morning it is due. Other teams' and leagues' big days don't bring you back; they wait in the recap. Every huge date inside the holiday is listed below with a switch: turn one on to be back that morning, or off to let it pass. What is due the day you leave is on the row under Continue.</p>
     ${stSwitch('class="hol-span" aria-label="How long"', [[7, "A week"], [14, "Two weeks"], [30, "A month"], [90, "Three months"]], 7, (d) => `data-days="${d}"`)}
     <div class="ho-prev"></div>`, "Go on holiday", async (b) => {
     const pressed = b.querySelector('.hol-span [aria-pressed="true"]');
     const days = Number(pressed ? pressed.dataset.days : 7);
     const stops = [...picked];
+    const stop_dates = [...big.entries()].filter(([, v]) => v.on).map(([d]) => Number(d));
+    const pass_dates = [...big.entries()].filter(([, v]) => v.mine && !v.on).map(([d]) => Number(d));
     const room = document.createElement("div");
     room.className = "holiday-room";
-    room.innerHTML = `<div class="hol-sun"></div><div class="hol-copy"><div class="st-label">On holiday</div><div class="h1">Your staff has the keys</div><p class="sub">Back in ${days} days, or sooner for a huge moment${stops.length ? " or the meeting you picked" : ""}.</p><div class="st-bar"><i></i></div></div>`;
+    room.innerHTML = `<div class="hol-sun"></div><div class="hol-copy"><div class="st-label">On holiday</div><div class="h1">Your staff has the keys</div><p class="sub">Back in ${days} days, or sooner for a huge moment of yours${stops.length || stop_dates.length ? " or a day you picked" : ""}.</p><div class="st-bar"><i></i></div></div>`;
     document.body.appendChild(room);
     try {
-      const r = await api("holiday", { days, stops });
+      const r = await api("holiday", { days, stops, stop_dates, pass_dates });
       S.status = r.status;
       toast(`Back from holiday: ${r.days} day${r.days === 1 ? "" : "s"}, now ${r.today}.${r.why && r.why.length ? " " + r.why.map((w) => w.text).slice(0, 2).join(" · ") : ""}`);
       go("home", {}, { root: true });
@@ -1519,7 +1530,12 @@ async function holiday() {
       // A pick whose meeting no longer falls inside is dropped.
       const ids = new Set(p.rows.map((r) => r.id));
       [...picked].forEach((id) => { if (!ids.has(id)) picked.delete(id); });
-      prev.innerHTML = typeof hoHolidayHtml === "function" ? hoHolidayHtml(p, picked) : "";
+      // A huge date's switch starts on when it is yours; a date no longer
+      // inside the holiday is dropped.
+      const dates = new Set((p.big || []).map((b) => b.date));
+      [...big.keys()].forEach((d) => { if (!dates.has(d)) big.delete(d); });
+      (p.big || []).forEach((b) => { if (!big.has(b.date)) big.set(b.date, { mine: b.mine, on: b.mine }); });
+      prev.innerHTML = typeof hoHolidayHtml === "function" ? hoHolidayHtml(p, picked, big) : "";
     } catch (e) { if (mine === seq) prev.innerHTML = ""; }
   };
   box.addEventListener("click", (e) => {
@@ -1527,6 +1543,13 @@ async function holiday() {
     if (t) {
       box.querySelectorAll("[data-days]").forEach((x) => x.setAttribute("aria-pressed", String(x === t)));
       preview();
+      return;
+    }
+    const bg = e.target.closest("[data-big]");
+    if (bg) {
+      const d = Number(bg.dataset.big);
+      const v = big.get(d);
+      if (v) { v.on = !v.on; bg.setAttribute("aria-pressed", String(v.on)); }
       return;
     }
     const st = e.target.closest("[data-stop]");
@@ -1889,7 +1912,7 @@ function mailRow(m) {
 // What needs you (the open-decisions list, lane T1) as rows: what it is,
 // what happens if you leave it, and by when; each opens its decision.
 function needsHtml(list, n) {
-  if (!list.length) return '<div class="empty">Nothing waits on your call.</div>';
+  if (!list.length) return stEmpty("", "Nothing waits on your call.");
   return `<div class="needs">${list.slice(0, n).map((p) => `<button class="need-row" ${needOpen(p)}><span class="need-copy"><small>${esc(p.kind)}</small><b>${esc(p.text)}</b><em>${esc(p.if_not)}${p.cost ? " " + esc(p.cost) : ""}</em></span><span class="need-when ${p.holds || p.in === 0 ? "now" : ""}">${esc(needWhen(p))}</span></button>`).join("")}</div>`;
 }
 // What a hero slide's button opens, in words.
@@ -1927,18 +1950,18 @@ screens.home = async () => {
   const car = `<section class="hcar" aria-roledescription="carousel"><div class="hstage">${slides}</div><div class="hbar"><span></span><div class="hctl"><button class="hnav" data-act="hprev" aria-label="Previous slide">${icon("back")}</button><div class="hdots">${x.slides.map((s, i) => `<button data-act="hslide" data-i="${i}" aria-label="Slide ${i + 1}" title="${esc(names[s.kind] || s.kicker.split(" · ")[0])}"></button>`).join("")}</div><button class="hnav" data-act="hnext" aria-label="Next slide">${icon("fwd")}</button></div><span class="hbar-name"></span></div></section>`;
   const stories = x.stories.length
     ? `<div class="posters">${x.stories.map((s) => `<article class="poster ${s.mine ? "mine" : ""}">${posterScene(s.scene, x.team.colors)}<div class="poster-cap"><div class="st-label">${esc(s.kicker)} · ${esc(s.date)}</div><p>${rich(s.text)}</p></div></article>`).join("")}</div>`
-    : `<div class="empty">No stories about your team yet. They come with the season.</div>`;
-  const week = x.week.length ? `<div class="wk">${x.week.map((e) => `<div class="wk-row ${e.mine ? "mine" : ""}"><span class="wk-when"><b>${e.in === 0 ? "Today" : e.in === 1 ? "Tomorrow" : "In " + e.in + " d"}</b><small>${esc(e.date)}</small></span><span class="wk-kind">${esc(e.kind)}</span><span>${rich(e.text)}</span></div>`).join("")}</div>` : '<div class="empty">A quiet week.</div>';
+    : stEmpty("", "No stories about your team yet.", "They come with the season.");
+  const week = x.week.length ? `<div class="wk">${x.week.map((e) => `<div class="wk-row ${e.mine ? "mine" : ""}"><span class="wk-when"><b>${e.in === 0 ? "Today" : e.in === 1 ? "Tomorrow" : "In " + e.in + " d"}</b><small>${esc(e.date)}</small></span><span class="wk-kind">${esc(e.kind)}</span><span>${rich(e.text)}</span></div>`).join("")}</div>` : stEmpty("", "A quiet week.");
   const tracked = x.tracked.length
     ? `<div class="trk">${x.tracked.slice(0, 7).map((p) => {
       const then = p.then && p.then.read, now = p.read;
       const d = then && now ? Math.round(mid(now) - mid(then)) : null;
       return `<div class="trk-row"><span>${playerLink(p.id, p.name)}<small>${esc(p.pos)} · ${esc(p.where)}</small></span>${now ? range(now, null, { p: p.id, k: "ovr" }) : `<small class="muted">${esc(p.level)}</small>`}${d != null && d !== 0 ? `<span class="delta ${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)}</span>` : "<span></span>"}</div>`;
     }).join("")}</div>`
-    : `<div class="empty">Nobody on your list yet. Right-click any name, or use "Add to my players" on a player's page.</div>`;
+    : stEmpty("", "Nobody on your list yet.", "Right-click any name, or use \"Add to my players\" on a player's page.", { label: "Open the player finder", screen: "finder" });
   const boss = x.boss;
   const bossCard = `<div class="boss">${face({ name: boss.name }, 44)}<div><b>${esc(boss.name)}</b><small>${esc(boss.role)}${boss.date ? " · " + esc(boss.date) : ""}</small>${boss.line ? `<p>"${esc(boss.line)}"</p>` : '<p class="muted">Nothing from him lately.</p>'}${boss.mail ? `<a class="link small" data-act="openmail" data-id="${boss.mail}">Read the letter</a>` : ""}</div></div>`;
-  const mail = x.mail.length ? `<div class="mlist compact">${x.mail.map(mailRow).join("")}</div>` : '<div class="empty">Nothing in the inbox.</div>';
+  const mail = x.mail.length ? `<div class="mlist compact">${x.mail.map(mailRow).join("")}</div>` : stEmpty("", "Nothing in the inbox.", "Mail lands here as the days pass.", { label: "See what is coming", screen: "calendar" });
   // Your first week as a path (sanity check H2, firstweek.js): on top while
   // the week lasts, in place of the Needs you panel, whose rows it holds.
   const fw = x.first_week && typeof fwPath === "function" ? `<div class="pad fw-pad">${fwPath(x.first_week)}</div>` : "";
@@ -1950,7 +1973,7 @@ screens.home = async () => {
         ${typeof heroKnow === "function" && x.know ? `<div class="panel"><h2>People to know first <small><a class="link" data-go="people" data-args='{"tab":"Room"}'>the room</a></small></h2>${heroKnow(x.know, x.team.colors)}</div>` : ""}
         <div class="panel"><h2>Storylines <small>your team, your rivals, your people</small></h2>${stories}</div>
         <div class="panel"><h2>Inbox <small>${S.status.unread || 0} unread · <a class="link" data-nav="inbox">open the inbox</a></small></h2>${mail}</div>
-        <div class="panel"><h2>Around football <small>what concerns you</small></h2>${x.around.length ? `<div class="feed">${x.around.map((e) => `<div class="feed-row"><span class="feed-when">${esc(e.date)}</span><span class="feed-kind">${esc(e.kind)}</span><span>${rich(e.text)}</span></div>`).join("")}</div>` : '<div class="empty">Quiet around the league.</div>'}</div>
+        <div class="panel"><h2>Around football <small>what concerns you</small></h2>${x.around.length ? `<div class="feed">${x.around.map((e) => `<div class="feed-row"><span class="feed-when">${esc(e.date)}</span><span class="feed-kind">${esc(e.kind)}</span><span>${rich(e.text)}</span></div>`).join("")}</div>` : stEmpty("", "Quiet around the league.")}</div>
       </div>
       <div class="col">
         ${needs}
@@ -2002,7 +2025,7 @@ screens.inbox = async (a) => {
     <header class="phead"><div class="phead-copy"><div class="st-label">${x.unread} unread · ${x.need} need you · kept 30 days</div><div class="h1">Inbox</div></div><div class="phead-act"><div class="msearch">${icon("search")}<input id="mq" value="${esc(M.q)}" placeholder="Search subject, sender and letters" autocomplete="off"></div></div></header>
     <div class="mbar">${seg}<span class="tspace"></span><button class="tbtn ${M.saved ? "on" : ""}" data-act="msaved">${icon("star")} Saved mails <small>${x.saved}</small></button>${x.asking ? `<button class="tbtn" data-go="asking" title="Calls and texts that come to you">${icon("note")} Asking for you <small>${x.asking}</small></button>` : ""}<button class="tbtn" data-act="notes">${icon("note")} Notes <small>${x.notes}</small></button><button class="tbtn" data-act="mallread">Mark all read</button></div>
     <div class="ib-chips">${chips}</div>
-    <div class="ib-panes"><div class="mlist ib-list" data-keep="iblist">${rows || `<div class="empty">${none}</div>`}</div><div class="ib-read"><div class="ib-empty"><b>Pick a message</b><span>${x.need ? `${x.need} wait${x.need === 1 ? "s" : ""} on you.` : "Nothing waits on you."} Arrow keys move between messages.</span></div></div></div></div>`;
+    <div class="ib-panes"><div class="mlist ib-list" data-keep="iblist">${rows || stEmpty("", none)}</div><div class="ib-read">${stEmpty("", "Pick a message", `${x.need ? `${x.need} wait${x.need === 1 ? "s" : ""} on you.` : "Nothing waits on you."} Arrow keys move between messages.`)}</div></div></div>`;
 };
 
 // ---------- the player page (S1-S3) ----------
@@ -2024,7 +2047,7 @@ const PLAYER_TAB_GROUPS = [
 ];
 const ROLE_SHORT = { "High school": "HS", College: "College", NFL: "NFL" };
 function seasonsTable(p) {
-  if (!p.seasons.length) return '<div class="empty">No season lines yet.</div>';
+  if (!p.seasons.length) return stEmpty("", "No season lines yet.");
   return table("pseasons", [
     { k: "year", t: "Year" },
     { k: "level", t: "Level", l: true },
@@ -2074,7 +2097,7 @@ const PT = {
       ? `<div class="panel"><h2>Where else he could play <small>your staff's read at each spot</small></h2>${p.fit.map((f) => `<div class="attr"><span>${esc(f.pos)}${f.now ? ' <span class="tag soft">Now</span>' : ""}</span>${range(f.read, null, { p: p.id, k: "at:" + f.pos })}</div>`).join("")}</div>`
       : "";
     return `<div class="grid2"><div class="panel">${readCard(p)}</div>
-      <div class="panel"><h2>Five that matter at ${esc(p.pos)} <small>the mental side</small></h2>${p.key_mental.map((a) => `<div class="attr"><span>${esc(a.label)}</span>${range(a.read, null, { p: p.id, k: a.key })}</div>`).join("") || '<div class="empty">Not seen.</div>'}</div></div>
+      <div class="panel"><h2>Five that matter at ${esc(p.pos)} <small>the mental side</small></h2>${p.key_mental.map((a) => `<div class="attr"><span>${esc(a.label)}</span>${range(a.read, null, { p: p.id, k: a.key })}</div>`).join("") || stEmpty("", "Not seen.")}</div></div>
       ${p.measurables.length ? `<div class="panel"><h2>Measurables <small>where each was taken</small></h2>${measurablesHtml(p)}</div>` : ""}
       ${linksHtml(p)}
       <div class="grid2">${last ? `<div class="panel"><h2>Latest season <small>${esc(last.year)} · ${esc(last.level)}</small></h2><p class="bigline">${esc(last.line)}</p>${last.team ? `<p class="sub">${teamChip(last.team, 18)} · ${last.games} game${last.games === 1 ? "" : "s"}</p>` : ""}</div>` : ""}${fit}</div>
@@ -2082,14 +2105,14 @@ const PT = {
   },
   // The attributes page: screens/attrs.js.
   Attributes: (p) => attrTab(p),
-  Reports: (p) => `<div class="grid2"><div class="panel">${readCard(p)}</div><div class="panel"><h2>Reports on file</h2>${(p.reports || []).length ? `<div class="items">${p.reports.map((r) => `<div class="item"><span class="when">${esc(r.date)}</span><span><b>${esc(r.by || "")}</b> ${rich(r.text)}</span></div>`).join("")}</div>` : `<div class="empty">${p.mine ? "Your position coach grades him every week; his read is the bar on each attribute." : "No written reports yet. Put him on your list and your scouts will keep looking."}</div>`}</div></div>`,
+  Reports: (p) => `<div class="grid2"><div class="panel">${readCard(p)}</div><div class="panel"><h2>Reports on file</h2>${(p.reports || []).length ? `<div class="items">${p.reports.map((r) => `<div class="item"><span class="when">${esc(r.date)}</span><span><b>${esc(r.by || "")}</b> ${rich(r.text)}</span></div>`).join("")}</div>` : stEmpty("", p.mine ? "Your position coach grades him every week; his read is the bar on each attribute." : "No written reports yet. Put him on your list and your scouts will keep looking.")}</div></div>`,
   Stats: (p) => {
     const v = keep("pstats", { v: "Seasons" });
     const seg = stSwitch("", ["Seasons", "Game logs", "Splits"], v.v, { act: "pstatv" });
     let body = "";
     if (v.v === "Seasons") body = seasonsTable(p);
-    else if (v.v === "Game logs") body = p.game_logs.length ? table("plogs", [{ k: "date", t: "Date", l: true }, { k: "opp", t: "Opponent", l: true }, { k: "result", t: "Result", l: true, f: (r) => `<a class="link" data-go="game" data-index="${r.index}">${esc(r.result)}</a>` }, { k: "line", t: "His line", l: true, wrap: true }], p.game_logs, { tools: false, pin: 2 }) : '<div class="empty">Game logs come from the games you play and watch; he hasn\'t played in one yet.</div>';
-    else body = p.splits.length ? table("psplits", [{ k: "name", t: "Split", l: true }, { k: "games", t: "G" }, { k: "yards", t: "Yards a game", f: (r) => r.yards.toFixed(1) }, { k: "td", t: "TD" }, { k: "tackles", t: "Tackles a game", f: (r) => r.tackles.toFixed(1) }], p.splits, { tools: false }) : '<div class="empty">No splits until he plays in your games.</div>';
+    else if (v.v === "Game logs") body = p.game_logs.length ? table("plogs", [{ k: "date", t: "Date", l: true }, { k: "opp", t: "Opponent", l: true }, { k: "result", t: "Result", l: true, f: (r) => `<a class="link" data-go="game" data-index="${r.index}">${esc(r.result)}</a>` }, { k: "line", t: "His line", l: true, wrap: true }], p.game_logs, { tools: false, pin: 2 }) : stEmpty("", "Game logs come from the games you play and watch; he hasn't played in one yet.");
+    else body = p.splits.length ? table("psplits", [{ k: "name", t: "Split", l: true }, { k: "games", t: "G" }, { k: "yards", t: "Yards a game", f: (r) => r.yards.toFixed(1) }, { k: "td", t: "TD" }, { k: "tackles", t: "Tackles a game", f: (r) => r.tackles.toFixed(1) }], p.splits, { tools: false }) : stEmpty("", "No splits until he plays in your games.");
     return `<div class="tbar">${seg}</div>${body}`;
   },
   Career: (p) => {
@@ -2105,8 +2128,8 @@ const PT = {
   },
   "History with you": (p) => {
     const w = p.with_you || { seasons: [], contacts: [] };
-    return `<div class="grid2"><div class="panel"><h2>Seasons with you</h2>${w.seasons.length ? `<div class="items">${w.seasons.map((s) => `<div class="item"><span class="when">${s.year}</span><span>${teamChip(s.team, 18)}</span></div>`).join("")}</div>` : '<div class="empty">He hasn\'t played for you.</div>'}</div>
-      <div class="panel"><h2>What you've done <small>calls, notes, letters</small></h2>${w.contacts.length ? `<div class="items">${w.contacts.map((c) => `<div class="item"><span class="when">${esc(c.date)}</span><span>${esc(c.what)}</span></div>`).join("")}</div>` : '<div class="empty">No contact logged yet. Answers to your mail land here.</div>'}</div></div>`;
+    return `<div class="grid2"><div class="panel"><h2>Seasons with you</h2>${w.seasons.length ? `<div class="items">${w.seasons.map((s) => `<div class="item"><span class="when">${s.year}</span><span>${teamChip(s.team, 18)}</span></div>`).join("")}</div>` : stEmpty("", "He hasn't played for you.")}</div>
+      <div class="panel"><h2>What you've done <small>calls, notes, letters</small></h2>${w.contacts.length ? `<div class="items">${w.contacts.map((c) => `<div class="item"><span class="when">${esc(c.date)}</span><span>${esc(c.what)}</span></div>`).join("")}</div>` : stEmpty("", "No contact logged yet.", "Answers to your mail land here.")}</div></div>`;
   },
   Tendencies: (p) => `<div class="panel"><h2>Tendencies <small>how often he tries things, not how well</small></h2><div class="attrs">${p.tendencies.map((t) => `<div class="attr"><span>${esc(t.label)}</span>${range(t.read)}</div>`).join("")}</div></div>`,
   Recruiting: (p) => {
@@ -2114,17 +2137,17 @@ const PT = {
     const line = (x) => `<div class="item"><span class="when">${esc(x.date || "")}</span><span>${teamChip(x.team, 18)}${x.kind ? ` <small class="muted">${esc(x.kind)}</small>` : ""}</span></div>`;
     return `<div class="st-tiles rtiles"><div><b>${r.stars ? stars(r.stars) : "Unrated"}</b><small>${r.class_of ? "Class of " + r.class_of : "Recruiting stars"}</small></div>${r.camp_stars ? `<div><b>${stars(r.camp_stars)}</b><small>at camps</small></div>` : ""}<div><b>${r.offers.length}</b><small>offers</small></div><div><b>${r.visits.length}</b><small>visits</small></div>${r.all_state ? `<div><b>${esc(r.all_state)}</b><small>honors</small></div>` : ""}</div>
       ${r.commit || r.signed ? `<div class="panel"><h2>Where he's going</h2><div class="items">${r.signed ? `<div class="item"><span class="when">${esc(r.signed.date)}</span><span>Signed with ${teamChip(r.signed.team, 18)}${r.signed.early ? " · early enrollee" : ""}</span></div>` : ""}${r.commit ? `<div class="item"><span class="when">${esc(r.commit.date)}</span><span>Committed to ${teamChip(r.commit.team, 18)}${r.commit.walk_on ? " as a walk-on" : ""}</span></div>` : ""}</div></div>` : ""}
-      <div class="grid2"><div class="panel"><h2>Offers</h2>${r.offers.length ? `<div class="items">${r.offers.map(line).join("")}</div>` : '<div class="empty">No offers.</div>'}</div><div class="panel"><h2>Visits</h2>${r.visits.length ? `<div class="items">${r.visits.map(line).join("")}</div>` : '<div class="empty">No visits.</div>'}</div></div>`;
+      <div class="grid2"><div class="panel"><h2>Offers</h2>${r.offers.length ? `<div class="items">${r.offers.map(line).join("")}</div>` : stEmpty("", "No offers.")}</div><div class="panel"><h2>Visits</h2>${r.visits.length ? `<div class="items">${r.visits.map(line).join("")}</div>` : stEmpty("", "No visits.")}</div></div>`;
   },
   Contract: (p) => {
     const c = p.pro.contract;
     // Your own player's numbers open his row on the cap sheet, every year of the deal.
     const cap = (h) => (p.mine && seatKind() === "nfl" && screens.fo_cap ? linkTo("fo_cap", { id: p.id }, h) : h);
-    return `<div class="panel"><h2>Contract</h2>${c ? `<div class="st-tiles"><div><b>${cap(money(c.apy))}</b><small>a year</small></div><div><b>${cap(money(c.total))}</b><small>${c.years} year${c.years === 1 ? "" : "s"} total</small></div><div><b>${cap(money(c.guaranteed))}</b><small>guaranteed</small></div><div><b>${cap(money(c.cap_hit))}</b><small>cap hit this year</small></div><div><b>${cap(c.through)}</b><small>through</small></div></div>` : '<div class="empty">No contract.</div>'}
+    return `<div class="panel"><h2>Contract</h2>${c ? `<div class="st-tiles"><div><b>${cap(money(c.apy))}</b><small>a year</small></div><div><b>${cap(money(c.total))}</b><small>${c.years} year${c.years === 1 ? "" : "s"} total</small></div><div><b>${cap(money(c.guaranteed))}</b><small>guaranteed</small></div><div><b>${cap(money(c.cap_hit))}</b><small>cap hit this year</small></div><div><b>${cap(c.through)}</b><small>through</small></div></div>` : stEmpty("", "No contract.")}
       <div class="kv"><dt>Drafted</dt><dd>${esc(p.pro.draft || "Undrafted")}</dd><dt>Accrued seasons</dt><dd>${p.pro.accrued}</dd><dt>Career earnings</dt><dd>${money(p.pro.earnings)}</dd></div></div>`;
   },
   Notes: (p) => `<div class="panel"><h2>Your notes on ${esc(p.name)} <small>only you see them; they stay with him for his whole career</small></h2>
-    <div class="pnotes">${p.notes.map((n) => `<div class="pnote"><div class="ns-meta"><span>${esc(n.date)}</span><span class="tspace"></span><a class="link" data-act="pnoteedit" data-id="${p.id}" data-k="${n.k}">Save edit</a><a class="link" data-act="pnotedel" data-id="${p.id}" data-k="${n.k}">Delete</a></div><div class="ns-text" contenteditable="true" spellcheck="true">${esc(n.text)}</div></div>`).join("") || '<div class="empty">No notes yet.</div>'}</div>
+    <div class="pnotes">${p.notes.map((n) => `<div class="pnote"><div class="ns-meta"><span>${esc(n.date)}</span><span class="tspace"></span><a class="link" data-act="pnoteedit" data-id="${p.id}" data-k="${n.k}">Save edit</a><a class="link" data-act="pnotedel" data-id="${p.id}" data-k="${n.k}">Delete</a></div><div class="ns-text" contenteditable="true" spellcheck="true">${esc(n.text)}</div></div>`).join("") || stEmpty("", "No notes yet.")}</div>
     <button class="st-btn small primary" data-act="pnote" data-id="${p.id}" data-name="${esc(p.name)}">Add a note</button></div>`,
 };
 // When a tab shows (no entry: always) and the count on it.
@@ -2230,8 +2253,8 @@ playerTab("At our place", {
   draw: async (p) => {
     let x = null;
     try { x = await api("l7_path", { id: p.id }); } catch (e) { x = null; }
-    if (!x) return '<div class="empty">Your staff hasn\'t seen enough of him to project his path here.</div>';
-    const ahead = x.ahead.length ? table("l7ahead", [{ k: "name", t: "Ahead of him the year he arrives", l: true, f: (r) => `${playerLink(r.id, r.name)} <small class="sub">${esc(r.class)}</small>` }, { k: "read", t: "Staff read", v: (r) => mid(r.read), f: (r) => range(r.read, null, { p: r.id, k: "ovr" }) }, { k: "leaves", t: "Through" }], x.ahead, { tools: false }) : `<div class="empty">Nobody ahead of him at ${esc(p.pos)} the year he arrives.</div>`;
+    if (!x) return stEmpty("", "Your staff hasn't seen enough of him to project his path here.");
+    const ahead = x.ahead.length ? table("l7ahead", [{ k: "name", t: "Ahead of him the year he arrives", l: true, f: (r) => `${playerLink(r.id, r.name)} <small class="sub">${esc(r.class)}</small>` }, { k: "read", t: "Staff read", v: (r) => mid(r.read), f: (r) => range(r.read, null, { p: r.id, k: "ovr" }) }, { k: "leaves", t: "Through" }], x.ahead, { tools: false }) : stEmpty("", `Nobody ahead of him at ${esc(p.pos)} the year he arrives.`);
     return `<div class="grid2"><div class="panel"><h2>His path here <small>arrives ${x.arrives} · ${x.starters} starter${x.starters === 1 ? "" : "s"} at ${esc(p.pos)}</small></h2>
       <p class="bigline">${esc(x.when)}${x.start ? ` <small class="sub">(${x.start})</small>` : ""}</p>${x.transfer_risk ? '<p class="sub">A kid this rated who sits two years often transfers.</p>' : ""}
       <div class="kv"><dt>Fit</dt><dd>${esc(x.fit_words)} <small class="sub">${esc(words(x.scheme))}</small></dd><dt>Who teaches him</dt><dd>${x.teacher ? coachLink(x.teacher.id, x.teacher.name) : "Nobody yet"}${x.takes ? ` · he ${esc(x.takes)}` : ""}</dd><dt>Best for us</dt><dd><b>${Math.round(x.for_us)}</b> <small class="sub">${x.whose === "yours" ? "your own read" : "his read"} and its road, less the years he waits, plus his fit</small></dd></div></div>
@@ -2280,7 +2303,7 @@ screens.compare = async (a) => {
 const cap = (t) => String(t || "").replace(/^./, (c) => c.toUpperCase());
 const jobLine = (j) => (j ? `${esc(cap(j.role))} · ${j.team ? teamA({ ref: j.team, name: j.name }) : esc(j.name)} since ${j.since}${j.record ? ` · ${esc(j.record)}` : ""}` : "Out of work");
 function treeHtml(list, empty) {
-  return list.length ? `<div class="tree">${list.map((t) => `<div class="tree-node">${face({ name: t.name }, 34)}<span>${coachLink(t.id, t.name)}<small>${t.job ? esc(`${t.job.role}, ${t.job.name}`) : "Out of work"}${t.reputation ? " · " + esc(t.reputation) : ""}</small></span></div>`).join("")}</div>` : `<div class="empty">${empty}</div>`;
+  return list.length ? `<div class="tree">${list.map((t) => `<div class="tree-node">${face({ name: t.name }, 34)}<span>${coachLink(t.id, t.name)}<small>${t.job ? esc(`${t.job.role}, ${t.job.name}`) : "Out of work"}${t.reputation ? " · " + esc(t.reputation) : ""}</small></span></div>`).join("")}</div>` : stEmpty("", empty);
 }
 screens.coach = async (a) => {
   const c = await api("coach_page", { id: a.id });
@@ -2298,7 +2321,7 @@ screens.coach = async (a) => {
   } else if (tab === "Profile") {
     body = `<div class="grid2"><div class="panel"><h2>Who ${he} is</h2><div class="kv"><dt>Age</dt><dd>${c.age}</dd><dt>Standing</dt><dd>${esc(c.reputation)}</dd>${c.renown ? `<dt>Name</dt><dd>${esc(c.renown)}</dd>` : ""}<dt>Came up as</dt><dd>${esc(c.came_up)}</dd><dt>As a player</dt><dd>${c.played ? esc(c.played.replace(/^Played: /, "")) : c.ex_pro ? "Played pro" : "Didn't play college football"}</dd><dt>Titles</dt><dd>${c.titles}</dd>${c.ats ? `<dt>Against the spread</dt><dd>${esc(c.ats)}</dd>` : ""}${c.mentor_line ? `<dt>Learned under</dt><dd>${rich(c.mentor_line)}</dd>` : ""}${c.voice ? `<dt>How you come across</dt><dd>${esc(c.voice)}</dd>` : ""}</div></div>
       ${(c.closest || []).length ? `<div class="panel"><h2>Closest to ${him}</h2><div class="items">${c.closest.map((r) => `<div class="item"><span class="when">${esc(r.step)}</span><span>${playerLink(r.id, r.name)} <small class="sub">${esc(r.pos)}</small></span></div>`).join("")}</div></div>` : ""}
-      <div class="panel"><h2>Contract <small>as reported</small></h2>${c.contract ? `<div class="st-tiles"><div><b>${money(c.contract.salary)}</b><small>a year</small></div><div><b>${c.contract.through}</b><small>through</small></div><div><b>${c.contract.buyout > 0 ? money(c.contract.buyout) : "None"}</b><small>buyout now</small></div></div>` : '<div class="empty">No contract reported.</div>'}</div></div>`;
+      <div class="panel"><h2>Contract <small>as reported</small></h2>${c.contract ? `<div class="st-tiles"><div><b>${money(c.contract.salary)}</b><small>a year</small></div><div><b>${c.contract.through}</b><small>through</small></div><div><b>${c.contract.buyout > 0 ? money(c.contract.buyout) : "None"}</b><small>buyout now</small></div></div>` : stEmpty("", "No contract reported.")}</div></div>`;
   } else if (tab === "Recruiting record") {
     // His calls on recruits for you (lane 7, SK30): whom he wanted, whom he
     // passed on, and how they turned out three years on.
@@ -2310,9 +2333,9 @@ screens.coach = async (a) => {
   } else if (tab === "Coaching tree") {
     body = `<div class="panel"><h2>Coaches who learned under ${him} <small>${c.tree.length}</small></h2>${treeHtml(c.tree, `Nobody has come up under ${him} yet.`)}</div>`;
   } else if (tab === developed) {
-    body = c.developed.length ? table("cdev", [{ k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) }, { k: "pos", t: "Pos", l: true }, { k: "year", t: "Drafted" }, { k: "round", t: "Rd" }, { k: "pick", t: "Pick" }, { k: "team", t: "By", l: true, f: (r) => teamChip(r.team, 18), v: (r) => r.team.name }], c.developed, { tools: false }) : `<div class="empty">No player ${he} coached has been drafted yet.</div>`;
+    body = c.developed.length ? table("cdev", [{ k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) }, { k: "pos", t: "Pos", l: true }, { k: "year", t: "Drafted" }, { k: "round", t: "Rd" }, { k: "pick", t: "Pick" }, { k: "team", t: "By", l: true, f: (r) => teamChip(r.team, 18), v: (r) => r.team.name }], c.developed, { tools: false }) : stEmpty("", `No player ${he} coached has been drafted yet.`);
   } else {
-    body = `<div class="panel"><h2>Your notes on ${esc(c.name)}</h2>${(c.notes || []).length ? `<div class="items">${c.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span>${esc(n.text)}</span></div>`).join("")}</div>` : '<div class="empty">No notes yet.</div>'}<button class="st-btn small primary" data-act="cnote" data-id="${c.id ?? a.id}" data-name="${esc(c.name)}">Add a note</button></div>`;
+    body = `<div class="panel"><h2>Your notes on ${esc(c.name)}</h2>${(c.notes || []).length ? `<div class="items">${c.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span>${esc(n.text)}</span></div>`).join("")}</div>` : stEmpty("", "No notes yet.")}<button class="st-btn small primary" data-act="cnote" data-id="${c.id ?? a.id}" data-name="${esc(c.name)}">Add a note</button></div>`;
   }
   return `<div class="pad">${pageHead({ kicker: jobLine(c.job), title: `${esc(c.name)}${c.you ? ' <span class="st-pill gold">You</span>' : ""}`, actions: `${!c.you && !c.your_staff && S.status && S.status.seat ? `<button class="st-btn small primary" data-act="hrhire" data-id="${a.id}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}<button class="st-btn small glass" data-act="cnote" data-id="${a.id}" data-name="${esc(c.name)}">${icon("note")} Add a note</button>` })}${gotoFor("coach", a, c)}${tabs("ctab", tab === "Notes" ? names : [...names.slice(0, -1), { name: "Notes", badge: (c.notes || []).length || "" }], tab)}<div class="tabbody">${body}</div></div>`;
 };
@@ -2345,7 +2368,7 @@ screens.you = async (a) => {
       ${y.style ? `<div class="panel"><h2>Your coaching style <small>1-20</small></h2>${STYLE.map(([k, t, lo, hi]) => `<div class="attr"><span>${esc(t)} <small class="sub">${esc(lo)} to ${esc(hi)}</small></span><span class="rg"><span class="t"><i style="left:0;width:${(y.style[k] / 20) * 100}%;background:${rateColor(y.style[k] * 5)}"></i></span><b>${Math.round(y.style[k])}</b></span></div>`).join("")}</div>` : ""}</div>${typeof youLife === "function" ? youLife(y) : ""}`;
   } else if (tab === "Contract") {
     const c = y.contract;
-    body = c ? `<div class="panel"><h2>Your contract</h2><div class="st-tiles"><div><b>${money(c.salary)}</b><small>a year</small></div><div><b>${c.through}</b><small>through</small></div><div><b>${money(c.buyout)}</b><small>what firing you costs now</small></div><div><b>${Math.round((c.buyout_share || 0) * 100)}%</b><small>of what's left is guaranteed</small></div></div><p class="sub">Your boss reads your contract with your results: a big buyout buys patience, a small one doesn't.</p></div>` : '<div class="empty">No written contract: high school coaches work year to year.</div>';
+    body = c ? `<div class="panel"><h2>Your contract</h2><div class="st-tiles"><div><b>${money(c.salary)}</b><small>a year</small></div><div><b>${c.through}</b><small>through</small></div><div><b>${money(c.buyout)}</b><small>what firing you costs now</small></div><div><b>${Math.round((c.buyout_share || 0) * 100)}%</b><small>of what's left is guaranteed</small></div></div><p class="sub">Your boss reads your contract with your results: a big buyout buys patience, a small one doesn't.</p></div>` : stEmpty("", "No written contract: high school coaches work year to year.");
   } else if (tab === "Coaching tree") {
     body = `<div class="panel"><h2>Coaches who learned under you</h2>${treeHtml(y.tree, "Nobody has come up under you yet. Assistants who work for you a few years join your tree when they move on.")}</div>`;
   } else if (tab === "Big moments") {
@@ -2353,11 +2376,11 @@ screens.you = async (a) => {
     // The last recap of what happened while you were away (T4), whole.
     const away = recap ? `<div class="panel rc-panel"><h2>While you were away <small>${esc(recap.span)} · each row opens its page</small></h2><div class="rc-body">${recapGroups(recap, true)}</div></div>` : "";
     const played = list.length ? `<div class="panel"><h2>Big moments <small>play any of them again</small></h2><div class="bm-list">${list.map((m) => `<div class="bm-li"><span class="bm-lk">${esc(m.kicker)}</span><b>${esc(m.name)}</b><small>${esc(m.date)}</small><button type="button" class="st-btn small glass" data-act="revealagain" data-n="${m.n}">Replay</button></div>`).join("")}</div></div>` : "";
-    body = away || played ? away + played : '<div class="empty">Nothing yet. A recruit\'s commitment, a new job, a final won, a record that falls or a first start shows up here after it happens.</div>';
+    body = away || played ? away + played : stEmpty("", "Nothing yet.", "A recruit's commitment, a new job, a final won, a record that falls or a first start shows up here after it happens.");
   } else if (tab === "Job market") {
-    body = `${screens.market ? `<div class="sub" style="margin-bottom:12px">${linkTo("market", {}, "Open the job market", "st-btn small primary")} to apply, put your name in and answer offers.</div>` : ""}<div class="panel"><h2>Head jobs that opened <small>this year and last · your stock: ${esc(y.stock)}</small></h2>${y.market.length ? table("ymarket", [{ k: "team", t: "Job", l: true, f: (r) => teamChip(r.team, 18), v: (r) => r.team.name }, { k: "line", t: "Where", l: true }, { k: "prestige", t: "Program", l: true }, { k: "date", t: "Opened", l: true }, { k: "filled", t: "Filled by", l: true, f: (r) => (r.filled ? coachLink(r.filled.id, r.filled.name) : '<span class="tag due">Open</span>'), v: (r) => (r.filled ? r.filled.name : "") }], y.market, { tools: false }) : '<div class="empty">No head jobs have opened yet. Black Monday and the end of the college season move the carousel.</div>'}</div>`;
+    body = `${screens.market ? `<div class="sub" style="margin-bottom:12px">${linkTo("market", {}, "Open the job market", "st-btn small primary")} to apply, put your name in and answer offers.</div>` : ""}<div class="panel"><h2>Head jobs that opened <small>this year and last · your stock: ${esc(y.stock)}</small></h2>${y.market.length ? table("ymarket", [{ k: "team", t: "Job", l: true, f: (r) => teamChip(r.team, 18), v: (r) => r.team.name }, { k: "line", t: "Where", l: true }, { k: "prestige", t: "Program", l: true }, { k: "date", t: "Opened", l: true }, { k: "filled", t: "Filled by", l: true, f: (r) => (r.filled ? coachLink(r.filled.id, r.filled.name) : '<span class="tag due">Open</span>'), v: (r) => (r.filled ? r.filled.name : "") }], y.market, { tools: false }) : stEmpty("", "No head jobs have opened yet.", "Black Monday and the end of the college season move the carousel.")}</div>`;
   } else {
-    body = y.history && y.history.length ? table("yjobs", [{ k: "where", t: "Where", l: true }, { k: "role", t: "Role", l: true }, { k: "from", t: "From" }, { k: "to", t: "To" }, { k: "record", t: "Record", l: true }], y.history, { tools: false }) : '<div class="empty">This is your first job.</div>';
+    body = y.history && y.history.length ? table("yjobs", [{ k: "where", t: "Where", l: true }, { k: "role", t: "Role", l: true }, { k: "from", t: "From" }, { k: "to", t: "To" }, { k: "record", t: "Record", l: true }], y.history, { tools: false }) : stEmpty("", "This is your first job.");
   }
   return `<div class="pad">${pageHead({ kicker: esc(y.title || `Head coach since ${y.started}`), title: esc(y.name), sub: esc(y.record) })}${gotoLine([["Your staff", "staff"], ["Your boss's letters", "inbox", { key: "Your job" }], ["Coaching carousel", "history", { tab: "Coaching carousel" }]])}${pageTabs(tabs("ytab", YOU_TABS, tab))}<div class="tabbody">${body}</div></div>`;
 };
@@ -2446,7 +2469,7 @@ function tpNflBooks(t) {
     out += `<div class="panel"><h2>Cap and contracts <small>${b.year} · share of the cap</small></h2><div class="tp-capbar">${parts.map(([c, , v]) => `<i style="width:${Math.min(100, v)}%;background:${c}"></i>`).join("")}</div><div class="tp-leg">${parts.map(([c, l, v]) => `<span><i style="background:${c}"></i>${l} ${v}%</span>`).join("")}</div><div class="kv">${b.top ? `<dt>Biggest hit</dt><dd>${playerLink(b.top.id, b.top.name)} <small class="muted">${esc(b.top.pos)}</small> · ${b.top.share}% of the cap</dd>` : ""}<dt>Expiring</dt><dd>${b.ending} deal${b.ending === 1 ? "" : "s"} ${b.ending_now ? "run out when the new league year opens" : "after this season"}</dd><dt>Cap space</dt><dd>${b.over ? '<span class="tp-low">Over the cap</span>' : `<b>${b.room}%</b> of the cap`}</dd></div></div>`;
   }
   const p = b.picks;
-  if (p && p.year) out += `<div class="panel"><h2>Draft picks <small>${p.year} · ${p.list.length} in all</small></h2>${p.list.length ? `<div class="chips">${p.list.map((x) => `<span class="st-pill" title="${esc(x.text)}">R${x.round}${x.comp ? " comp" : ""}${x.from ? ` · from ${esc(x.from.name)}` : ""}</span>`).join("")}</div>` : '<div class="empty">No picks in this draft: they were traded away.</div>'}</div>`;
+  if (p && p.year) out += `<div class="panel"><h2>Draft picks <small>${p.year} · ${p.list.length} in all</small></h2>${p.list.length ? `<div class="chips">${p.list.map((x) => `<span class="st-pill" title="${esc(x.text)}">R${x.round}${x.comp ? " comp" : ""}${x.from ? ` · from ${esc(x.from.name)}` : ""}</span>`).join("")}</div>` : stEmpty("", "No picks in this draft: they were traded away.")}</div>`;
   return out;
 }
 function tpCollegeBooks(t) {
@@ -2455,7 +2478,7 @@ function tpCollegeBooks(t) {
   const mine = t.mine;
   const needs = (b.needs || []).length
     ? b.needs.map((n) => `<div class="tp-ur"><span>${esc(n.pos)}</span><div class="tp-ub"><i style="width:${n.need ? Math.min(100, (100 * n.have) / n.need) : 100}%"></i></div><b>${n.have}/${n.need}</b></div>`).join("")
-    : '<div class="empty">No places left to fill in this class.</div>';
+    : stEmpty("", "No places left to fill in this class.");
   const pin = b.portal.in_names.map((x) => `${esc(x.pos)} ${playerLink(x.id, x.name)}`).join(", ");
   const kv = `<div class="kv"><dt>Committed</dt><dd><b>${b.committed}</b> of ${b.places} places</dd>${b.conf_rank ? `<dt>In the conference</dt><dd>${TP_ORD(b.conf_rank)} of ${b.conf_of}</dd>` : ""}<dt>Portal in</dt><dd><b>${b.portal.in}</b>${pin ? ` · ${pin}${b.portal.in > b.portal.in_names.length ? " and more" : ""}` : ""}</dd><dt>Portal out</dt><dd><b>${b.portal.out}</b>${b.portal.out_starters ? ` · ${b.portal.out_starters} starter${b.portal.out_starters === 1 ? "" : "s"}` : ""}</dd></div>`;
   let out = `<div class="panel"><h2>Class and portal <small>class of ${b.sign_year} · committed against the places ${mine ? "you still need" : "it needs"}</small></h2><div class="tp-units">${needs}</div>${kv}</div>`;
@@ -2536,9 +2559,9 @@ screens.team = async (a) => {
     ? pro
       ? table("tseasons", [{ k: "year", t: "Season", f: (s) => linkTo("schedule", { ...ta, season: s.year }, String(s.year)) }, { k: "record", t: "Record", l: true }, { k: "coach", t: "Head coach", l: true }, { k: "note", t: "Playoffs", l: true }], t.seasons, { tools: false })
       : table("tseasons", [{ k: "year", t: "Season", f: (s) => linkTo("schedule", { ...ta, season: s.year }, String(s.year)) }, { k: "record", t: "Record", l: true }, { k: "coach", t: "Coach", l: true }, { k: "pts", t: "Points", l: true, v: (s) => (s.g ? s.pf - s.pa : null), f: (s) => (s.g ? `${s.pf}-${s.pa}` : '<span class="muted">–</span>') }, { k: "titles", t: "Titles", l: true, wrap: true, v: (s) => (s.nat ? 2 : s.conf ? 1 : 0), f: (s) => [s.conf ? "Conference" : "", s.nat ? (t.ref.kind === "hs" ? "State" : s.nat_word || "National") : ""].filter(Boolean).join(", ") || '<span class="muted">–</span>' }], t.seasons, { tools: false })
-    : `<div class="empty">${pro ? "The league's book of seasons starts with this world's next season." : "No seasons kept."}</div>`;
+    : stEmpty("", pro ? "The league's book of seasons starts with this world's next season." : "No seasons kept.");
   const leaders = (t.leaders || []).length ? `<div class="panel"><h2>Leaders <small>${t.leaders_year}${t.leaders_open ? ", so far" : ""}</small></h2><div class="items">${t.leaders.map((l) => `<div class="item"><span class="when">${esc(l.label)}</span><span>${playerLink(l.id, l.name)} <small class="muted">${esc(l.pos)}</small><br><small>${esc(l.line)}</small></span></div>`).join("")}</div></div>` : "";
-  const news = t.news.length ? `<div class="items">${t.news.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span><small class="muted">${esc(n.kind)}</small> ${rich(n.text)}</span></div>`).join("")}</div>` : '<div class="empty">Nothing in the last two months.</div>';
+  const news = t.news.length ? `<div class="items">${t.news.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span><small class="muted">${esc(n.kind)}</small> ${rich(n.text)}</span></div>`).join("")}</div>` : stEmpty("", "Nothing in the last two months.");
   const level = pro && t.table && t.table.name ? `NFL · ${t.table.name}` : t.level;
   const rivals = !pro && t.rivals.length ? `<div class="panel"><h2>${t.ref.kind === "hs" ? "Rivals and neighbours" : "Rivals"}</h2><div class="chips">${t.rivals.map((r) => teamChip(r, 20)).join("")}</div></div>` : "";
   const books = pro ? tpNflBooks(t) : t.ref.kind === "college" ? tpCollegeBooks(t) : "";
@@ -2573,24 +2596,24 @@ screens.news = async (a) => {
   if (N.kind === "fans") return `<div class="pad">${pageHead({ kicker: "What the town is saying", title: "News", actions: seg })}${fansFeed(x.fans)}</div>`;
   const rows = x.rows.map((r) => `<article class="story ${r.mine ? "mine" : ""} loud-${esc(r.loud || "small")}"><div class="story-art">${posterScene(r.scene || "news", (S.status && S.status.mine && S.status.mine.colors) || ["#3b4252", "#1c1f27"])}</div><div class="story-copy"><div class="story-meta"><span class="st-label">${esc(r.kind)}</span><span class="cert cert-${esc((r.certainty || "").toLowerCase())}" title="How sure the source is">${esc(r.certainty || "")}</span><span class="muted">${esc(r.source || "")} · ${esc(r.date)}</span></div><p>${rich(r.text)}</p>${typeof hpWhy === "function" ? hpWhy(r.why, "small") : ""}${r.chain ? `<a class="link small" data-act="newschain" data-k="${esc(r.chain.key)}">${r.chain.count} more in this story</a>` : ""}</div></article>`).join("");
   const chain = N.chain ? `<div class="chainbar">Following one story <a class="link" data-act="newschain" data-k="">Show everything</a></div>` : "";
-  return `<div class="pad">${pageHead({ kicker: "Rumours are marked as rumours", title: "News", actions: seg })}${chain}<div class="stories">${rows || `<div class="empty">${N.kind === "beat" ? "Your beat writers haven't filed anything yet." : "Nothing in this feed yet."}</div>`}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: "Rumours are marked as rumours", title: "News", actions: seg })}${chain}<div class="stories">${rows || stEmpty("", N.kind === "beat" ? "Your beat writers haven't filed anything yet." : "Nothing in this feed yet.")}</div></div>`;
 };
 GOTO.news = () => [["Inbox", "inbox"], ["Calendar", "calendar"], ["Standings", "standings"]];
 
 // The fans (people topic 9): the town after your last game, the call-in
 // show and the message board, all drawn as the page opens.
 function fansFeed(f) {
-  if (!f) return '<div class="empty">Take a job and your fans will have plenty to say.</div>';
+  if (!f) return stEmpty("", "Take a job and your fans will have plenty to say.");
   const who = (v) => `<div class="fn-who">${esc(v.who)}${v.place ? `, ${esc(v.place)}` : ""}</div>`;
   const town = f.town && f.town.voices.length
     ? `<section class="panel warm fn-town"><h2>${esc(f.town.label)} <small>${esc(f.town.date)} · around town that night and the morning after · <a class="link" data-go="game" data-index="${f.town.index}" data-tab="Fans">the game's fans</a></small></h2><div class="fn-voices">${f.town.voices.map((v) => `<div class="fn-voice"><p>${rich(v.text)}</p>${who(v)}</div>`).join("")}</div></section>`
     : "";
   const shows = f.shows.length
     ? f.shows.map((s) => `<div class="fn-show"><div class="fn-show-h"><span class="st-label">${esc(s.date)}</span><b>${esc(s.name)}</b></div>${s.calls.map((c) => `<div class="fn-call">${c.intro ? `<div class="fn-host">${esc(c.intro)}</div>` : ""}<p>${rich(c.text)}</p><div class="fn-who">${esc(c.caller)}${c.regular ? ' <span class="st-pill">Regular</span>' : ""}</div></div>`).join("")}</div>`).join("")
-    : '<div class="empty">The phone lines are quiet this fortnight.</div>';
+    : stEmpty("", "The phone lines are quiet this fortnight.");
   const threads = f.threads.length
     ? f.threads.map((t) => `<div class="fn-thread"><div class="fn-show-h"><span class="st-label">${esc(t.date)}</span><b>${rich(t.title)}</b><span class="muted small">${t.posts.length} post${t.posts.length === 1 ? "" : "s"}</span></div>${t.posts.map((p) => `<div class="fn-post"><span class="fn-by">${esc(p.by)}</span><p>${rich(p.text)}</p></div>`).join("")}</div>`).join("")
-    : '<div class="empty">Nothing new on the board this fortnight.</div>';
+    : stEmpty("", "Nothing new on the board this fortnight.");
   return `<div class="fn-head"><span class="st-label">The fans</span><b class="fn-mood fn-${esc(f.mood_key)}">${esc(f.mood)}</b><span class="muted">${esc(f.team ? f.team.name : "")} · every line here is a fan's, not your staff's</span></div>
     ${town}<div class="grid2 fn-grid"><section class="panel"><h2>On the air <small>${esc(f.station)} · the call-in show</small></h2>${shows}</section><section class="panel"><h2>${esc(f.board)} <small>the threads this fortnight</small></h2>${threads}</section></div>`;
 }
@@ -2611,7 +2634,7 @@ screens.calendar = async (a) => {
   const grid = `<div class="cal-grid">${head}${x.weeks.flat().map(cell).join("")}</div>`;
   const d = x.day;
   const side = d
-    ? `<div class="panel"><h2>${esc(d.pretty)} <small>${d.in === 0 ? "today" : d.in > 0 ? "in " + d.in + " days" : -d.in + " days ago"}</small></h2>${d.game ? `<p class="bigline">${esc(d.game.at)} ${teamA(d.game.opp)}${d.game.score ? ` · ${d.game.score[0]}-${d.game.score[1]}` : ""}${d.game.page != null ? ` · <a class="link" data-go="game" data-index="${d.game.page}">game page</a>` : ""}</p>` : ""}${d.items.length ? `<div class="items">${d.items.map((e) => `<div class="item"><span class="when">${esc(e.kind)}</span><span>${e.mine ? "<b>" : ""}${rich(e.text)}${e.mine ? "</b>" : ""}</span></div>`).join("")}</div>` : `<div class="empty">${d.in > 0 ? "Nothing posted for this day yet." : "Nothing kept for this day."}</div>`}</div>`
+    ? `<div class="panel"><h2>${esc(d.pretty)} <small>${d.in === 0 ? "today" : d.in > 0 ? "in " + d.in + " days" : -d.in + " days ago"}</small></h2>${d.game ? `<p class="bigline">${esc(d.game.at)} ${teamA(d.game.opp)}${d.game.score ? ` · ${d.game.score[0]}-${d.game.score[1]}` : ""}${d.game.page != null ? ` · <a class="link" data-go="game" data-index="${d.game.page}">game page</a>` : ""}</p>` : ""}${d.items.length ? `<div class="items">${d.items.map((e) => `<div class="item"><span class="when">${esc(e.kind)}</span><span>${e.mine ? "<b>" : ""}${rich(e.text)}${e.mine ? "</b>" : ""}</span></div>`).join("")}</div>` : stEmpty("", d.in > 0 ? "Nothing posted for this day yet." : "Nothing kept for this day.")}</div>`
     : "";
   const ahead = (x.ahead || []).length ? `<div class="panel"><h2>Coming up</h2><div class="items">${x.ahead.map((e) => `<div class="item cal"><span class="when">${esc(e.date)}<br><small>${e.in === 0 ? "today" : "in " + e.in + " d"}</small></span><span>${e.mine ? "<b>" + esc(e.text) + "</b>" : esc(e.text)}</span></div>`).join("")}</div></div>` : "";
   return `<div class="pad">${pageHead({ kicker: `Today is ${esc(S.status ? S.status.today : x.today)}`, title: esc(x.title), actions: `<button class="st-icon-btn" data-act="calmove" data-v="${x.prev}" aria-label="Previous month">${icon("back")}</button><button class="st-btn small glass" data-act="calmove" data-v="">Today</button><button class="st-icon-btn" data-act="calmove" data-v="${x.next}" aria-label="Next month">${icon("fwd")}</button>` })}
@@ -2621,12 +2644,12 @@ GOTO.calendar = () => [["Schedule", "schedule"], ["Inbox", "inbox"], ["News", "n
 
 // ---------- standings and playoff brackets ----------
 function bracketHtml(b) {
-  if (!b.rounds || !b.rounds.length) return `<div class="empty">${b.pending ? "The bracket fills in once the playoffs are set." : "No playoffs to show yet."}</div>`;
+  if (!b.rounds || !b.rounds.length) return stEmpty("", b.pending ? "The bracket fills in once the playoffs are set." : "No playoffs to show yet.");
   const side = (t, s, won) => `<div class="bk-t ${won ? "won" : ""}">${t ? `${mark(t, 18)}${teamA(t)}` : '<span class="muted">To be decided</span>'}<b>${s ?? ""}</b></div>`;
   return `<div class="bracket">${b.rounds.map((r) => `<div class="bk-round"><div class="st-label">${esc(r.name)}</div>${r.games.map((g) => {
     const s = g.score;
     return `<div class="bk-game">${side(g.away, s ? s[1] : null, s && s[1] > s[0])}${side(g.home, s ? s[0] : null, s && s[0] > s[1])}${g.name || g.date ? `<small class="muted">${esc(g.name || "")}${g.name && g.date ? " · " : ""}${esc(g.date || "")}${g.page != null ? ` · <a class="link" data-go="game" data-index="${g.page}">game page</a>` : ""}</small>` : ""}</div>`;
-  }).join("") || '<div class="bk-game empty">Not played yet</div>'}</div>`).join("")}</div>`;
+  }).join("") || stEmpty('class="bk-game"', "Not played yet")}</div>`).join("")}</div>`;
 }
 // Standings' own tabs, the second row under the Standings tab (hosts.js):
 // the regular season's tables, then the playoffs (N3).
@@ -2643,7 +2666,7 @@ screens.standings = async (a) => {
       { k: "all", t: "Overall", f: (t) => `<b>${t.w}-${t.l}${t.t ? "-" + t.t : ""}</b>`, v: (t) => t.w - t.l + t.w / 100 },
     ], g.teams.map((t) => ({ ...t, mine: t.team.mine })), { tools: false })}</div>`).join("");
     const confs = x.conferences ? stMenu('data-act="conf" aria-label="Conference"', x.conferences, x.groups[0] ? x.groups[0].name : null) : "";
-    body = `${confs ? `<div class="tbar">${confs}</div>` : ""}<div class="${x.groups.length > 1 ? "grid2" : ""}">${groups || '<div class="empty">No standings until the season starts.</div>'}</div>`;
+    body = `${confs ? `<div class="tbar">${confs}</div>` : ""}<div class="${x.groups.length > 1 ? "grid2" : ""}">${groups || stEmpty("", "No standings until the season starts.")}</div>`;
   } else {
     const B = keep("brackets", {});
     const b = await api("brackets", B.division ? { level: "college", division: B.division } : {});
@@ -2676,7 +2699,7 @@ screens.myplayers = async () => {
   ], rows, { empty: "Nobody yet. Right-click any name, or press \"Add to my players\" on a player's page.", select: (r) => r.id, groupBy: (r) => r.level });
   const watches = x.watches.length
     ? `<div class="items">${x.watches.map((w) => `<div class="item"><span class="when">${esc(w.since)}</span><span><b>${esc(w.name)}</b> <small class="muted">${w.seen} found so far</small></span>${linkTo("finder", w.query || {}, "Open", "st-btn small glass")}<button class="st-btn small" data-act="unwatch" data-k="${w.k}">Stop watching</button></div>`).join("")}</div>`
-    : '<div class="empty">No saved searches. Build one in the player finder and press "Watch"; every Monday your personnel office reports who\'s new.</div>';
+    : stEmpty("", "No saved searches.", "Build one in the player finder and press \"Watch\"; every Monday your personnel office reports who's new.", { label: "Open the player finder", screen: "finder" });
   return `<div class="pad">${pageHead({ kicker: "Your list, your notes, your watches", title: "My players", actions: linkTo("finder", {}, `${icon("search")} Player finder`, "st-btn small primary") })}${gotoLine([["Player finder", "finder"], ["Recruiting", "recruiting"], ["Leaderboards", "leaders"]])}${t}<div class="panel"><h2>Saved searches <small>watched every Monday</small></h2>${watches}</div></div>`;
 };
 
@@ -2768,15 +2791,15 @@ screens.history = async (a) => {
     const divSel = x.book === "state" ? "" : stMenu('data-act="hsel" data-k="division" aria-label="Division"', ["FBS", "FCS", "D2", "D3", "NAIA", "JUCO"], x.division);
     const subSel = x.book === "conference" ? stMenu('data-act="hsel" data-k="conf" aria-label="Conference"', x.confs || [], x.conf) : x.book === "state" ? stMenu('data-act="hsel" data-k="state" aria-label="State"', x.states || [], x.state) : "";
     body = `<div class="tbar">${bookSel}${divSel}${subSel}<span class="muted small">Season, career and streak records; a live record is still being added to.</span></div>
-      <div class="books">${b.map((bk) => `<div class="panel book"><h2>${esc(bk.name)}</h2><ol>${bk.rows.map((r) => `<li class="${r.live ? "live" : ""}"><b>${esc(r.value)}</b><span>${r.id ? playerLink(r.id, r.name) : esc(r.name)}<small>${r.team ? esc(r.team.name) + " · " : ""}${esc(r.year)}${r.live ? " · active" : ""}</small></span></li>`).join("")}</ol></div>`).join("") || '<div class="empty">No records yet.</div>'}</div>`;
+      <div class="books">${b.map((bk) => `<div class="panel book"><h2>${esc(bk.name)}</h2><ol>${bk.rows.map((r) => `<li class="${r.live ? "live" : ""}"><b>${esc(r.value)}</b><span>${r.id ? playerLink(r.id, r.name) : esc(r.name)}<small>${r.team ? esc(r.team.name) + " · " : ""}${esc(r.year)}${r.live ? " · active" : ""}</small></span></li>`).join("")}</ol></div>`).join("") || stEmpty("", "No records yet.")}</div>`;
   } else if (key === "nfl_records") {
     body = table("hnfl", [{ k: "stat", t: "Record", l: true }, { k: "career", t: "Kind", l: true, f: (r) => (r.career ? "Career" : "Season") }, { k: "value", t: "Mark", l: true }, { k: "holder", t: "Held by", l: true }, { k: "year", t: "Year" }, { k: "world", t: "", l: true, f: (r) => (r.world ? '<span class="tag gold">Set in this world</span>' : '<span class="muted">Real record</span>') }], b, { tools: false });
   } else if (key === "hall") {
-    body = b.length ? `<div class="hof">${b.map((h) => `<div class="hof-card">${face({ name: h.name }, 56)}<div><div class="st-label">${esc(h.level)} · ${h.year}</div><b>${h.id ? playerLink(h.id, h.name) : h.coachId != null ? coachLink(h.coachId, h.name) : esc(h.name)}</b>${h.pos ? ` <small class="muted">${esc(h.pos)}</small>` : ""}${h.coach ? ' <span class="tag soft">Coach</span>' : ""}<p class="sub">${esc(h.why || "")}</p>${(h.teams || []).length ? `<div class="chips">${h.teams.map((t) => teamChip(t, 16)).join("")}</div>` : ""}</div></div>`).join("")}</div>` : '<div class="empty">Nobody inducted yet.</div>';
+    body = b.length ? `<div class="hof">${b.map((h) => `<div class="hof-card">${face({ name: h.name }, 56)}<div><div class="st-label">${esc(h.level)} · ${h.year}</div><b>${h.id ? playerLink(h.id, h.name) : h.coachId != null ? coachLink(h.coachId, h.name) : esc(h.name)}</b>${h.pos ? ` <small class="muted">${esc(h.pos)}</small>` : ""}${h.coach ? ' <span class="tag soft">Coach</span>' : ""}<p class="sub">${esc(h.why || "")}</p>${(h.teams || []).length ? `<div class="chips">${h.teams.map((t) => teamChip(t, 16)).join("")}</div>` : ""}</div></div>`).join("")}</div>` : stEmpty("", "Nobody inducted yet.");
   } else if (key === "awards") {
     body = `<div class="tbar">${yearSel(b.year)}</div>${table("hawards", [{ k: "award", t: "Award", l: true }, { k: "level", t: "Level", l: true }, { k: "name", t: "Winner", l: true, f: (r) => (r.coach ? coachLink(r.coachId, r.name) : playerLink(r.id, r.name)) }, { k: "pos", t: "Pos", l: true, f: (r) => esc(r.coach ? "Coach" : r.pos || "") }, { k: "team", t: "Team", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : ""), v: (r) => (r.team ? r.team.name : "") }], b.rows, { tools: false, empty: "No awards that year." })}`;
   } else if (key === "carousel") {
-    body = `<div class="tbar">${yearSel(b.year)}</div>${b.rows.length ? `<div class="items">${b.rows.map((r) => `<div class="item"><span class="when">${esc(r.date || "")}</span><span><span class="tag ${r.kind === "Fired" ? "due" : "soft"}">${esc(r.kind)}</span> ${rich(r.text)}</span></div>`).join("")}</div>` : '<div class="empty">No coaching moves that year yet.</div>'}`;
+    body = `<div class="tbar">${yearSel(b.year)}</div>${b.rows.length ? `<div class="items">${b.rows.map((r) => `<div class="item"><span class="when">${esc(r.date || "")}</span><span><span class="tag ${r.kind === "Fired" ? "due" : "soft"}">${esc(r.kind)}</span> ${rich(r.text)}</span></div>`).join("")}</div>` : stEmpty("", "No coaching moves that year yet.")}`;
   } else {
     body = `<div class="tbar">${yearSel(b.year)}</div>${table("hdraft", [{ k: "round", t: "Rd" }, { k: "pick", t: "Pick" }, { k: "team", t: "Team", l: true, f: (r) => teamChip(r.team, 18), v: (r) => r.team.name }, { k: "name", t: "Player", l: true, f: (r) => playerLink(r.id, r.name) }, { k: "pos", t: "Pos", l: true }, { k: "college", t: "College", l: true, f: (r) => (r.college ? teamA(r.college) : ""), v: (r) => (r.college ? r.college.name : "") }], b.rows, { tools: false, sort: null, empty: "No draft that year yet." })}`;
   }
@@ -2833,7 +2856,7 @@ screens.search = async (a) => {
   if (sc) x.groups.unshift(sc);
   title("Search", a.q);
   const target = (it) => (it.kind === "player" ? ["player", { id: it.id }] : it.kind === "coach" ? ["coach", { id: it.id }] : it.kind === "team" ? ["team", it.ref] : it.kind === "game" ? ["game", { index: it.index }] : it.kind === "screen" ? [it.go, {}] : it.kind === "history" ? ["history", it.args] : it.kind === "finder" ? ["finder", it.args] : it.kind === "mail" ? ["inbox", { open: it.id }] : null);
-  return `<div class="pad">${pageHead({ kicker: "Search", title: `"${esc(a.q || "")}"` })}<div class="sgrid">${x.groups.map((g) => `<div class="panel"><h2>${esc(g.name)}${g.more ? ` <small>and ${g.more} more</small>` : ""}</h2><div class="items">${g.items.map((it) => { const t = target(it); return `<div class="item">${it.colors ? mark({ name: it.name, colors: it.colors }, 20) : ""}<span>${t ? linkTo(t[0], t[1], esc(plainText(it.name))) : esc(plainText(it.name))}<br><small class="muted">${esc(it.sub || "")}</small></span></div>`; }).join("")}</div></div>`).join("") || `<div class="empty">Nothing matches.</div>`}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: "Search", title: `"${esc(a.q || "")}"` })}<div class="sgrid">${x.groups.map((g) => `<div class="panel"><h2>${esc(g.name)}${g.more ? ` <small>and ${g.more} more</small>` : ""}</h2><div class="items">${g.items.map((it) => { const t = target(it); return `<div class="item">${it.colors ? mark({ name: it.name, colors: it.colors }, 20) : ""}<span>${t ? linkTo(t[0], t[1], esc(plainText(it.name))) : esc(plainText(it.name))}<br><small class="muted">${esc(it.sub || "")}</small></span></div>`; }).join("")}</div></div>`).join("") || stEmpty("", "Nothing matches.")}</div></div>`;
 };
 
 // ---------- the live rooms' shared presentation ----------
@@ -2844,7 +2867,7 @@ function liveRoom(o) {
   const c = o.colors || (S.status && S.status.mine && S.status.mine.colors) || ["#1d2330", "#0c0f15"];
   return `<div class="liveroom" style="--c1:${c[0]};--c2:${c[1] || c[0]}"><header class="lr-head"><span class="st-pill live">Live</span><div><div class="st-label">${esc(o.kicker || "")}</div><h1>${esc(o.title || "")}</h1>${o.sub ? `<p>${rich(o.sub)}</p>` : ""}</div>${o.clock ? `<div class="lr-clock">${esc(o.clock)}</div>` : ""}</header><div class="lr-body"><div class="lr-main">${o.body || ""}</div>${o.side ? `<aside class="lr-side">${o.side}</aside>` : ""}</div>${o.actions ? `<footer class="lr-foot">${o.actions}</footer>` : ""}</div>`;
 }
-if (!screens.studio) screens.studio = async (a) => liveRoom({ kicker: a.kicker || "Live", title: a.title || "The room", sub: a.sub || "", body: (a.lines || []).map((l) => `<p>${rich(l)}</p>`).join("") || '<div class="empty">Nothing live right now.</div>' });
+if (!screens.studio) screens.studio = async (a) => liveRoom({ kicker: a.kicker || "Live", title: a.title || "The room", sub: a.sub || "", body: (a.lines || []).map((l) => `<p>${rich(l)}</p>`).join("") || stEmpty("", "Nothing live right now.") });
 
 // The actions the screens above add.
 const CORE_MORE = {

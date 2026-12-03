@@ -442,16 +442,14 @@ pub fn dollars(x: f64) -> String {
 }
 
 /// A person's place in `people` from his id (people move when the world
-/// is compacted each year, so the desks keep ids).
+/// is compacted each year, so the desks keep ids): a binary search, since
+/// the list stays in id order (`World::person_at`).
 pub fn index_of(w: &World, id: u32) -> Option<usize> {
-    w.people.iter().position(|p| p.player.id == id)
+    w.person_at(id)
 }
 
-/// Several ids at once, in one pass over the people.
+/// Several ids at once, each by a binary search (a pass over the people
+/// read every person, about 1.8 GB on a full world).
 pub(crate) fn indices(w: &World, ids: &[u32]) -> std::collections::HashMap<u32, usize> {
-    if ids.is_empty() {
-        return Default::default();
-    }
-    let want: std::collections::HashSet<u32> = ids.iter().copied().collect();
-    w.people.iter().enumerate().filter(|(_, p)| want.contains(&p.player.id)).map(|(i, p)| (p.player.id, i)).collect()
+    ids.iter().filter_map(|&id| w.person_at(id).map(|i| (id, i))).collect()
 }

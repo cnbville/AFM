@@ -37,7 +37,7 @@ function fwDay(d) {
   const sum = d.rows.map((r) => r.title || r.text).join(" · ");
   return `<li class="fw-day ${open ? "open" : ""} ${node ? "n-" + node : ""} ${d.past ? "past" : ""}" data-day="${esc(d.date)}">
     <button class="fw-dh" data-act="fwday" aria-expanded="${open}"><span class="fw-node">${node === "done" ? "✓" : ""}</span><b>${esc(d.date)}</b><span class="fw-rel">${esc(d.rel || "")}</span><span class="fw-sum">${esc(sum)}</span><span class="fw-cnt">${d.of ? `${d.done} of ${d.of} done` : ""}</span></button>
-    <div class="fw-rows">${d.rows.length ? d.rows.map(fwRow).join("") : '<div class="fw-none">Nothing set for today. Continue moves the day on.</div>'}</div></li>`;
+    <div class="fw-rows">${d.rows.length ? d.rows.map(fwRow).join("") : stEmpty("", "Nothing set for today.", "Continue moves the day on.")}</div></li>`;
 }
 
 function fwPath(p) {

@@ -153,10 +153,21 @@ fn style_side(t: &teams::Season, p: &str) -> [f32; STYLE.len()] {
 /// Every team's row of the season being counted, read off the open stores
 /// and the people as they are now (the season closes on these).
 pub fn rows(w: &World) -> Vec<(u64, Season)> {
+    rows_at(w, None)
+}
+
+/// The rows of one level only (`Some(level)`), as `rows` gives them: a
+/// page of one level reads only its own teams' starters (speed lane SP4:
+/// the high schools' starters are most of the people list).
+pub fn rows_at(w: &World, only: Option<Level>) -> Vec<(u64, Season)> {
+    let wanted = |l: u8| only.is_none_or(|o| o as u8 == l);
     let t = &w.tallies;
     let mut out: HashMap<u64, Season> = HashMap::new();
     // Style: college and the NFL keep cells.
     for (k, s) in t.teams.rows() {
+        if !wanted(s.level) {
+            continue;
+        }
         let e = out.entry(k).or_insert_with(|| Season { level: s.level, team: s.team, ..Default::default() });
         e.games = s.games;
         let mut v = style_side(&s, "o|").to_vec();
@@ -170,6 +181,9 @@ pub fn rows(w: &World) -> Vec<(u64, Season)> {
             continue;
         }
         let level = if p.level == Level::Nfl as u8 { Level::Nfl } else { Level::College };
+        if !wanted(level as u8) {
+            continue;
+        }
         let e = out.entry(key(level, p.team)).or_insert_with(|| Season {
             level: level as u8,
             team: p.team,
@@ -183,13 +197,16 @@ pub fn rows(w: &World) -> Vec<(u64, Season)> {
         }
     }
     // Sizes: every man who started a game, by his listed position now.
-    let by_id: HashMap<u32, usize> = w.people.iter().enumerate().map(|(k, p)| (p.player.id, k)).collect();
+    let find = w.person_finder();
     for (k, s) in t.squads.rows() {
+        if !wanted(s.level) {
+            continue;
+        }
         let e = out.entry(k).or_insert_with(|| Season { level: s.level, team: s.team, ..Default::default() });
         e.games = e.games.max(s.games);
         let mut sizes: Vec<(u8, [f32; 3])> = Vec::new();
         for &(id, o, d) in &s.starters {
-            let Some(&p) = by_id.get(&id) else { continue };
+            let Some(p) = find.at(w, id) else { continue };
             let pl = &w.people[p].player;
             let starts = (o as f32) + (d as f32);
             if starts <= 0.0 {

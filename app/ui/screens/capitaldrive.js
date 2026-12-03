@@ -41,7 +41,7 @@ function cdrStages(d) {
 }
 
 function cdrGifts(d) {
-  if (!d.gifts.length) return `<p class="cdr-empty">No pledge yet. ${d.stage === "study" ? "The study comes first." : "The lead gifts need you in the room."}</p>`;
+  if (!d.gifts.length) return stEmpty("", `No pledge yet. ${d.stage === "study" ? "The study comes first." : "The lead gifts need you in the room."}`);
   const head = `<div class="cdr-pl cdr-hd"><span>When</span><span>Who</span><span>For</span><span>What brought it</span></div>`;
   const rows = d.gifts.map((g) => {
     const bits = [esc(g.size), g.share ? `${g.share}% of the goal` : "under 1% of the goal"];
@@ -84,7 +84,7 @@ screens.capitaldrive = async () => {
   let x;
   try { x = await api("capital_drive", {}); } catch (e) {
     title("The drive", "");
-    return `<div class="pad sl cdr"><section class="cdr-card"><div class="cdr-k">Capital</div><p class="cdr-empty">${esc(e.message || String(e))}</p></section></div>`;
+    return `<div class="pad sl cdr"><section class="cdr-card"><div class="cdr-k">Capital</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
   }
   title("The drive", x.program);
   const top = `<div class="cdr-top"><div class="cdr-t"><div class="cdr-k">Capital · ${esc(x.program)}</div><h1>The drive</h1></div><small class="cdr-dim">${esc(dateText(x.today))}</small></div>`;
@@ -93,7 +93,7 @@ screens.capitaldrive = async () => {
     const msg = x.ready
       ? "No drive under way. Your AD opens a study each July when the department's money and fans would keep your facilities above where they stand, or the fever is up. You can also ask him for a facility in a meeting."
       : "Drives begin with the first season of your career. Until then the buildings come from the department's old decisions.";
-    return `<div class="pad sl cdr">${top}<section class="cdr-card"><div class="cdr-k">The drive</div><p class="cdr-empty">${esc(msg)}</p></section></div>`;
+    return `<div class="pad sl cdr">${top}<section class="cdr-card"><div class="cdr-k">The drive</div>${stEmpty("", esc(msg))}</section></div>`;
   }
   const closed = d.stage === "closed";
   const label = closed ? (d.shelved ? "A drive shelved" : d.hit ? "A drive closed on its goal" : "A drive closed short") : d.setByYou ? "Your goal" : "The study's goal";

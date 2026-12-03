@@ -302,7 +302,7 @@ function areaHtml(b) {
 // A dated timeline: one card per line, grouped by year.
 function timelineHtml(b) {
   const items = b.items || [];
-  if (!items.length) return `<p class="sub">${esc(b.empty || "Nothing dated yet.")}</p>`;
+  if (!items.length) return stEmpty("", esc(b.empty || "Nothing dated yet."));
   return `<div class="tline">${items.map((i) => `<div class="tl-it"><b>${esc(i.when)}</b><p>${i.link ? `<a href="#/${esc(i.link)}">${esc(i.text)}</a>` : esc(i.text)}${i.why ? `<span class="why">${esc(i.why)}</span>` : ""}</p>${i.mark ? mark(i.mark) : ""}</div>`).join("")}</div>`;
 }
 
@@ -322,7 +322,7 @@ function metersHtml(b) {
 function bandsHtml(b) {
   const lanes = b.lanes || [];
   const all = lanes.flatMap((l) => l.items || []);
-  if (!all.length) return `<p class="sub">${esc(b.empty || "Nothing to draw.")}</p>`;
+  if (!all.length) return stEmpty("", esc(b.empty || "Nothing to draw."));
   const x0 = b.x0 != null ? b.x0 : Math.min(...all.map((i) => i.from));
   const x1 = Math.max(x0 + 1, b.x1 != null ? b.x1 : Math.max(...all.map((i) => i.to)));
   const span = x1 - x0 + 1;

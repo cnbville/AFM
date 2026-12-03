@@ -763,7 +763,7 @@
         })
         .join("");
       const cut = this.listName ? `<div class="vw-cutnote">Playing: <b>${esc(this.listName)}</b> · ${this.list.length} snap${this.list.length === 1 ? "" : "s"} <a class="link" data-vw="list" data-k="all">Back to every snap</a></div>` : "";
-      return `${chips}${cut}<div class="vw-rows">${rows || '<div class="empty">No snaps in this list.</div>'}</div>`;
+      return `${chips}${cut}<div class="vw-rows">${rows || stEmpty("", "No snaps in this list.")}</div>`;
     }
     highlightRow(scroll) {
       const body = this.$(".vw-side-body");
@@ -845,7 +845,7 @@
     panelGrades() {
       const c = this.clip;
       const ix = this.film.ix;
-      if (ix.mine == null) return '<div class="empty">Your position coaches grade your own team\'s film only.</div>';
+      if (ix.mine == null) return stEmpty("", "Your position coaches grade your own team's film only.");
       const g = (c && c.grades) || {};
       const ids = Object.keys(g).map(Number);
       const snap = ids.length
@@ -856,7 +856,7 @@
               return `<button class="vw-grade" data-vw="gpick" data-id="${id}"><span class="vw-mark m${x.mark === "+" ? "p" : x.mark === "-" ? "m" : "z"}">${x.mark}</span><span class="vw-grade-who"><b>#${pl.num} ${esc(pl.name)}</b> <small>${esc(pl.pos)}</small><small class="vw-grade-notes">${x.notes.map((n) => esc(n)).join(" · ")}</small></span></button>`;
             })
             .join("")
-        : '<div class="empty">Nobody of yours to grade on this snap.</div>';
+        : stEmpty("", "Nobody of yours to grade on this snap.");
       let sheet;
       if (!this.sheet) {
         sheet = '<div class="vw-sheetwait"><span></span>Your position coaches are grading the game…</div>';
@@ -883,7 +883,7 @@
             const tone = r.grade >= 90 ? "up" : r.grade < 80 ? "down" : "";
             return `${head}<button class="vw-sheet" data-vw="gcut" data-id="${r.id}" title="Watch his snaps, isolated on him"><span class="vw-sheet-who"><b>#${r.num} ${esc(r.name)}</b> <small>${esc(r.pos)}</small><small class="vw-grade-notes">${r.notes.map(([k, n]) => `${esc(k)}${n > 1 ? " ×" + n : ""}`).join(" · ")}${r.busts ? ` · <span class="down">${r.busts} bust${r.busts > 1 ? "s" : ""}</span>` : ""}${r.loafs ? ` · <span class="down">${r.loafs} loaf${r.loafs > 1 ? "s" : ""}</span>` : ""}</small></span><span class="vw-sheet-n"><b class="${tone} st-tnum">${r.grade}%</b><small class="st-tnum">${r.snaps} snap${r.snaps === 1 ? "" : "s"} · +${r.plus} −${r.minus}</small></span></button>`;
           })
-          .join("") || `<div class="empty">${esc(this.sheet.err || "No grades for this game.")}</div>`;
+          .join("") || stEmpty("", esc(this.sheet.err || "No grades for this game."));
       }
       return `<div class="vw-sec"><span class="st-label">This snap</span>${snap}</div><div class="vw-sec"><span class="st-label">The game · the share of snaps each man did his job</span>${sheet}</div>`;
     }
@@ -896,7 +896,7 @@
         <div class="vw-tools">${TOOLS.map(([k, t, p]) => `<button data-vw="tool" data-k="${k}" aria-pressed="${this.tool === k}" title="${t}">${ico(p)}<span>${t}</span></button>`).join("")}</div>
         <div class="vw-colors">${COLORS.map((c, i) => `<button data-vw="color" data-i="${i}" aria-pressed="${this.color === i}" style="--c:${c}" title="${COLOR_NAMES[i]}" aria-label="${COLOR_NAMES[i]}"></button>`).join("")}</div>
         <div class="vw-drawbtns"><button class="st-btn small glass" data-vw="undo" ${this.marks.length ? "" : "disabled"}>${ico(IC.undo)} Undo <kbd>Z</kbd></button><button class="st-btn small glass" data-vw="clearsnap" ${mine.length ? "" : "disabled"}>Clear this snap</button></div></div>
-        <div class="vw-sec"><span class="st-label">On this snap</span>${mine.length ? mine.map(([m, i]) => `<button class="vw-markrow" data-vw="jump" data-t="${m.t}"><i style="background:${COLORS[m.color]}"></i>${KIND_TOOL[m.kind]} at ${m.t < 0 ? "the set" : m.t.toFixed(1) + " s"}<span class="link" data-vw="delmark" data-i="${i}">Delete</span></button>`).join("") : '<div class="empty">No drawings on this snap yet.</div>'}</div>
+        <div class="vw-sec"><span class="st-label">On this snap</span>${mine.length ? mine.map(([m, i]) => `<button class="vw-markrow" data-vw="jump" data-t="${m.t}"><i style="background:${COLORS[m.color]}"></i>${KIND_TOOL[m.kind]} at ${m.t < 0 ? "the set" : m.t.toFixed(1) + " s"}<span class="link" data-vw="delmark" data-i="${i}">Delete</span></button>`).join("") : stEmpty("", "No drawings on this snap yet.")}</div>
         <div class="vw-sec"><span class="st-label">The whole game</span><p class="vw-note">${this.marks.length} drawing${this.marks.length === 1 ? "" : "s"} on ${((k) => `${k} snap${k === 1 ? "" : "s"}`)(new Set(this.marks.map((m) => m.play)).size)}. ${this.marks.length ? '<a class="link" data-vw="markcut">Watch the snaps you drew on</a>' : ""}</p></div>`;
     }
     panelView() {

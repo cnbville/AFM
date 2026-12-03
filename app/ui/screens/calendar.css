@@ -181,7 +181,6 @@
 .cb .cb-chip:hover { filter: brightness(1.08); }
 .cb .cb-dmore { font-size: 11.5px; color: var(--sl-dim); padding-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cb .cb-dmore:hover { color: var(--fg); }
-.cb-empty { font-size: 12px; color: var(--sl-dim); padding: 10px 0; }
 
 /* CAL7: Ahead. */
 .cb-ahead { padding: 14px 18px 8px; display: flex; flex-direction: column; }

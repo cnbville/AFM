@@ -286,7 +286,9 @@ pub(super) fn forget() {
 /// the season being counted read off the open stores now).
 fn trend_pool(w: &World, level: Level, season: i32) -> Arc<Vec<Tr>> {
     if season == w.tally_open_season() {
-        return Arc::new(tr::rows(w).into_iter().map(|x| x.1).filter(|t| t.level == level as u8).collect());
+        return Arc::new(
+            tr::rows_at(w, Some(level)).into_iter().map(|x| x.1).filter(|t| t.level == level as u8).collect(),
+        );
     }
     let key = (world_key(w), level as u8, season);
     if let Some(x) = TRENDS.lock().ok().and_then(|v| v.iter().find(|e| e.0 == key).map(|e| e.1.clone())) {

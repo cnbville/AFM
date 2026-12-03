@@ -24,7 +24,7 @@
 .gz-ph { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 8px; }
 .gz-ph b { font-size: 15px; font-weight: 800; white-space: nowrap; }
 .gz-ph span { font-size: 11.5px; color: var(--sl-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gz-empty, .gz-note { font-size: 12.5px; color: var(--sl-dim, var(--fg3)); line-height: 1.5; margin: 6px 0; }
+.gz-note { font-size: 12.5px; color: var(--sl-dim, var(--fg3)); line-height: 1.5; margin: 6px 0; }
 .gz-dim { color: var(--sl-faint); }
 .gz-on { color: var(--sl-gold); font-weight: 600; }
 

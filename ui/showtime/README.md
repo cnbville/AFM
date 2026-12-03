@@ -57,7 +57,7 @@ Load it from Google Fonts: `family=Archivo:wdth,wght@62..125,400..900`.
 
 All classes start with `st-`. Put `class="st"` on the page body for the base styles.
 
-Surfaces: Glass, Room. Showcase: Hero, Poster, Card, Moment. Live: NowCard, Banner, Sheet. Data: Row, Feed, Numbers, Meter, Table. Navigation: Tabs (with the switch, the toggle and chips), Chrome. Status: Pill, Loading, Error. Actions: Button, Menu.
+Surfaces: Glass, Room. Showcase: Hero, Poster, Card, Moment. Live: NowCard, Banner, Sheet. Data: Row, Feed, Numbers, Meter, Table. Navigation: Tabs (with the switch, the toggle and chips), Chrome. Status: Pill, Loading, Error, Empty place. Actions: Button, Menu.
 
 ## Loading and errors
 
@@ -141,6 +141,23 @@ The head stays at the top and the pinned columns at the left as the box scrolls,
 A screen decides a table's colours with the tokens (`--st-table-fg`, `--st-table-fg2`, `--st-table-label`, `--st-table-hair`, `--st-table-zebra`, `--st-table-hover`, `--st-table-head`, `--st-table-pin`, `--st-table-fill`, `--st-table-ring`, `--st-table-mine`, `--st-table-on`, `--st-table-mark`) and sizes (`--st-table-size`, `--st-table-pad`, `--st-table-head-size`, `--st-table-head-pad`, `--st-table-max` for the box's height, `--st-table-min` for the table's width), a row's tint (`--st-row`), a cell's (`--st-cell`), a drawing in a cell (`--st-fill`, an image such as a bar) and a mark at a row's left edge (`--st-mark`). It also sets a cell's colour and weight, how its words wrap and sit, the cursor, a column's width and where the table sits. Its look is Showtime's. Every token is named in `showtime.css`, unset, so the part falls back to its own look until a screen sets one. The game fits every table's box to the window (`--st-table-fit`, `fitBoxes` in `app.js`), so a long list keeps its head in view. The World Reader loads no Showtime styles, so `reader/ui/reader.css` draws the part in the Reader's colours.
 
 CI fails on a table's tags (`<table>`, `<thead>`, `<tbody>`, `<tfoot>`, `<caption>`, `<colgroup>`) or a script that makes a table's parts, an `<st-table>` written by hand, a retired class name (`tbl`, `grouprow`, `tsec`, `pickcol`, `sorted-2`, `sorted-asc`, `sorted-desc`) in a class attribute, a class list call, a selector or a style rule, and a screen's style rule for the table or its cells that sets more than its colours and its place (`.github/scripts/one_table.py`).
+
+## Empty places
+
+A place with nothing in it yet is `.st-none`, built by `stEmpty()` in `showtime.js`. The game had 413 hand-written empty lines in 58 files under 22 class names: some said what fills them and when, most were one bare line, and none had a way to the place that fills them (sanity check seed 402, K4). Build one with the helper, never by hand:
+
+```js
+stEmpty("", "No saved searches.", "Build one in the player finder and press \"Watch\".", { label: "Open the player finder", screen: "finder" })
+```
+
+- **What** (the bold line): what is empty, in words. Markup, so escape the game's text in it.
+- **When** (the quieter line): when it fills. Left out when there is nothing true to say.
+- **Go** (the button): the way to the place that fills it. `{ label, screen, args }` links to a screen; `{ label, act, data }` is a button the screen handles (`data` becomes `data-` attributes); a string is markup already built. Left out when there is no such place.
+- `attrs`: the part's own attributes, as written on a tag. Its classes join the part's: `small` for a card's corner or a table's cell.
+
+A screen decides its colours (`--st-none-fg` for the bold line, `--st-none-fg2` for the quieter one) and where it sits (margin, grid, align-self, width). Its look is Showtime's. In a table with no rows, hand it to the table: `stTable(..., { empty: stEmpty("", "No offers yet.") })`. The World Reader loads no Showtime styles, so `reader/ui/reader.css` draws the part in the Reader's colours.
+
+CI fails on a retired class name (`empty`, any name ending in `-empty`, `ver-none` and its kin) in a class attribute, a class list call, a selector or a style rule, on `class="st-none"` written by hand, and on a screen's style rule for the part that sets more than its colours and its place (`.github/scripts/one_empty.py`). `empty` stays on a slot that has nobody in it (`tr-slot`, `sb-plate`, `pl-row`), and `st-empty` is the table's own row.
 
 ## Using it in other apps
 

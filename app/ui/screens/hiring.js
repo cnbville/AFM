@@ -23,7 +23,7 @@ function hrMini(r, label) {
 // The coach page's Ratings tab for a coach who isn't on your staff (C24).
 async function hrReadTab(id) {
   let x;
-  try { x = await api("hiring_coach", { coach: id }); } catch (e) { return `<div class="empty">${esc(e.message)}</div>`; }
+  try { x = await api("hiring_coach", { coach: id }); } catch (e) { return stEmpty("", esc(e.message)); }
   return hrReadHtml(x);
 }
 
@@ -39,19 +39,19 @@ function hrReadHtml(x) {
     : "";
   const sources = x.sources.length
     ? `<div class="hr-src">${x.sources.map((s) => `<div class="hr-srow"><span>${esc(s.label)} <small class="muted">${s.warm ? `tie ${s.warm}` : "a stranger to you"}</small></span><button class="st-btn small glass" data-act="hrsource" data-id="${x.coach}" data-src="${esc(s.code)}" title="Half an hour; you owe him a favour">Ask for an honest read</button></div>`).join("")}</div>`
-    : '<div class="empty">Nobody you could call knows him.</div>';
+    : stEmpty("", "Nobody you could call knows him.");
   const units = x.units.length
     ? table("hr-units", [{ k: "year", t: "Season" }, { k: "team", t: "Team", l: true, f: (r) => rich(r.team), v: (r) => plainText(r.team) }, { k: "side", t: "Side", l: true }, { k: "ppg", t: "Points", tip: "Points a game for an offense, allowed for a defense" }, { k: "rank", t: "Rank", l: true, f: (r) => esc(r.rank ? `${r.rank} ${r.pool ? `in ${r.pool}` : ""}` : "—") }], x.units, { tools: false })
-    : '<div class="empty">He hasn\'t run a side in a season the game kept.</div>';
+    : stEmpty("", "He hasn't run a side in a season the game kept.");
   const rooms = x.rooms.length
     ? `<div class="items">${x.rooms.map((r) => `<div class="item"><span class="when">${esc(r.group)}</span><span>${esc(r.growth)} <small class="muted">· about ${r.seasons} season${r.seasons === 1 ? "" : "s"}${r.movedUp >= 1 ? ` · ${r.movedUp} moved up` : ""}</small></span></div>`).join("")}</div>`
-    : '<div class="empty">No room of his has a record yet.</div>';
+    : stEmpty("", "No room of his has a record yet.");
   const talk = x.talk ? `<p class="hr-talk">${esc(x.talk)}</p>${(x.log || []).length ? `<div class="items">${x.log.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${rich(l.text)}</span></div>`).join("")}</div>` : ""}` : "";
   const jobs = x.yours
-    ? '<div class="empty">He\'s on your staff.</div>'
+    ? stEmpty("", "He's on your staff.")
     : x.openings.length
       ? `<div class="hr-jobs">${x.openings.map((o) => `<div class="hr-job"><span><b>${esc(o.name)}</b> <small class="muted">asks about ${esc(o.asks)}${o.outside ? " · outside the group he came up in" : ""}</small></span><span class="hr-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${x.coach}" data-role="${o.key}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${x.coach}" data-role="${o.key}">Make an offer</button></span></div>`).join("")}</div>`
-      : '<div class="empty">You have no open job. Let someone go first.</div>';
+      : stEmpty("", "You have no open job.", "Let someone go first.");
   return `<div class="hr"><div class="grid2"><div class="col"><section class="panel"><h2>Your read <small>on the hidden 1 to 20 scale · a stranger's is the whole scale</small></h2>${facetRows}
       <div class="hr-pot"><span class="st-label">Potential</span><b>${esc(x.potential)}</b><small class="muted">${esc(x.sure)}</small></div></section></div>
     <div class="col"><section class="panel"><h2>Look into him <small>${spent ? `${hrHours(x.film)} on his film, ${hrHours(x.talked)} asking around` : "you haven't looked yet"} · ${hrHours(x.hoursLeft)} left this week</small></h2>
@@ -117,7 +117,7 @@ async function hrJuniors(x) {
   const head = `<h2>${x.level === "nfl" ? "Quality control" : "Graduate assistants and analysts"} <small>pick a post to see who could take it</small></h2>`;
   if (!J.post) return `<section class="panel hr">${head}${seg}</section>`;
   let c;
-  try { c = await api("people_junior_candidates", { post: J.post }); } catch (e) { return `<section class="panel hr">${head}${seg}<div class="empty">${esc(e.message)}</div></section>`; }
+  try { c = await api("people_junior_candidates", { post: J.post }); } catch (e) { return `<section class="panel hr">${head}${seg}${stEmpty("", esc(e.message))}</section>`; }
   const pick = c.open ? `<button class="st-btn small glass" data-act="hrjpick" data-post="${c.post}">Let a position coach bring one in</button>` : "";
   const cols = [
     { k: "link", t: "Name", l: true, f: (r) => `<span class="hr-two">${rich(r.link)}<small>${r.age}${r.tie ? ` · <span class="tag key">${esc(r.tie)}</span>` : ""}</small></span>`, v: (r) => plainText(r.link) },
@@ -177,7 +177,7 @@ async function hrWatch() {
   ], x.rows, { empty: "No unit stood out, or the season's numbers aren't in yet." });
   const rooms = x.rooms.length
     ? table("hr-rooms", [{ k: "link", t: "Coach", l: true, f: (r) => rich(r.link), v: (r) => plainText(r.link) }, { k: "now", t: "Now", l: true }, { k: "group", t: "Room", l: true }, { k: "growth", t: "His players", l: true }], x.rooms, { tools: false })
-    : '<div class="empty">No room stands out yet.</div>';
+    : stEmpty("", "No room stands out yet.");
   return `<div class="hr"><section class="panel"><h2>Units that stood out <small>${x.year} season, well above their level's average</small></h2><div class="hr-filters">${seg}<span class="hr-sp"></span>${stats}</div>${rows}</section>
     <section class="panel"><h2>Rooms that grow players <small>position coaches whose players grow well above the norm</small></h2>${rooms}</section></div>`;
 }
