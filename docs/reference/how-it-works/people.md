@@ -786,7 +786,7 @@ A duty handed to your staff (`front_office::Duty`, `Owner::Staff`) acts through 
 - **The reason is the staff's own read.** `report::read_words` gives "your staff reads him 71 to 76" from your staff's file (`needs::staff_read`), a range, never his true rating; with no look yet it says nobody of yours has one. A portal landing adds whether he stood on the staff's portal board (J11). No money is named by the game.
 - **The letter.** `mail/report.rs`, called from `compose` for every seat: one memo a morning from your chief of staff, only when something was done the day before, the table grouped by duty (Duty, Done with the man linked, Why, Your move: `[[s:screen|what you can do]]`). The letter dated day `d` tells what happened on `d - 1`.
 - **Where else it shows.** "Who runs what" at every seat carries the same list (`lane_frontoffice::report_json`, `foActs` in `fo-nfl.js`: the NFL front office, the college recruiting board, the high school squads). `Report::between(from, to)` is the list for days away (lane T4's recap reads it).
-- **Kept.** 400 days and 600 acts, trimmed each day from `front_office::day` (`KEEP_DAYS`, `KEEP_ACTS`: proposed, not confirmed). It saves with the front office, and a save from before loads empty.
+- **Kept.** 400 days and 600 acts, trimmed each day from `front_office::day` (`KEEP_DAYS`, `KEEP_ACTS`; Cain agreed to the 400 days and 600 acts, the 40 lines shown, the official and home visits only, the board's recommendations left out and the cutdown, IR and practice squad coverage as built, 2026-12-03). It saves with the front office, and a save from before loads empty.
 
 ## Where the knobs are
 
