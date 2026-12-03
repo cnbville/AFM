@@ -56,3 +56,31 @@ fn the_field_goal_rush_sells_out_more_on_long_kicks() {
     assert!(fg_all_out(25.0) < fg_all_out(40.0) && fg_all_out(40.0) < fg_all_out(55.0));
     assert!(fg_all_out(70.0) <= 0.7 && fg_all_out(10.0) >= 0.03);
 }
+
+/// A kickoff fair caught inside the 25 (college from 2018) is the deep
+/// man's catch: the line names him, and it is no return in his book
+/// (sanity check, small bugs: "Returned 0 yards by #0").
+#[test]
+fn a_kickoff_fair_catch_names_its_catcher_and_is_no_return() {
+    use crate::game::{PlayType, quick_game};
+    let teams = synthetic_league(Level::FBS, 24, 77);
+    let mut fair = 0;
+    for g in 0..12 {
+        let res = quick_game(&teams[2 * g], &teams[2 * g + 1], Level::FBS, 4_400_000 + g as u64);
+        let kicks: Vec<_> = res.stats.plays.iter().filter(|r| r.kind == PlayType::Kickoff).collect();
+        for r in &kicks {
+            assert!(!r.why.contains("#0"), "{}", r.why);
+            if r.fair_catch {
+                fair += 1;
+                let id = r.returner.expect("a fair catch is the deep man's");
+                assert!(r.why.starts_with(&format!("Fair catch by #{id} ")), "{}", r.why);
+                assert!(!r.touchback && r.return_yards == 0.0, "{}", r.why);
+            }
+        }
+        // His book counts the kicks he brought out, never one he fair caught.
+        let booked: u32 = res.stats.players.iter().flat_map(|t| t.values()).map(|l| l.kr).sum();
+        let returned = kicks.iter().filter(|r| r.returner.is_some() && !r.fair_catch).count() as u32;
+        assert_eq!(booked, returned);
+    }
+    assert!(fair > 0, "no kickoff was fair caught in 12 games");
+}

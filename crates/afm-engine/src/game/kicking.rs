@@ -882,9 +882,10 @@ pub fn kickoff(
         return res;
     }
     // A fair catch inside the 25 is a touchback: college from 2018, the NFL
-    // in 2023 (minor bug B47).
+    // in 2023 (minor bug B47). It is the deep man's catch, as on a punt.
     if rules.fair_catch_touchback && land_x < 25.0 && land_x > -1.0 && rng.chance(0.3) {
         res.fair_catch = true;
+        res.returner = Some(rp.id);
         res.spot = 25.0;
         res.duration = hang;
         return res;

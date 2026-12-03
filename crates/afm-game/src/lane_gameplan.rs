@@ -215,16 +215,10 @@ pub(crate) fn is_pass(k: PlayType) -> bool {
     matches!(k, PlayType::Pass | PlayType::Sack | PlayType::Scramble)
 }
 
-/// A team's short tag for a chart's foot: initials, or the first letters
-/// of a one-word name; "@" for a road game.
-pub(crate) fn abbr(name: &str, away: bool) -> String {
-    let words: Vec<&str> =
-        name.split_whitespace().filter(|x| !matches!(*x, "of" | "the" | "at" | "and" | "&")).collect();
-    let mut s: String = if words.len() <= 1 {
-        name.chars().filter(|c| c.is_alphanumeric()).take(4).collect::<String>().to_uppercase()
-    } else {
-        words.iter().filter_map(|x| x.chars().next()).take(4).collect::<String>().to_uppercase()
-    };
+/// A team's short tag for a chart's foot: its short name (a club by its
+/// city), "@" for a road game.
+pub(crate) fn abbr(name: &str, level: Cal, away: bool) -> String {
+    let mut s = crate::views::short_name(name, matches!(level, Cal::Nfl | Cal::Other));
     if s.is_empty() {
         s = "OPP".into();
     }

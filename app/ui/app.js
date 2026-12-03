@@ -58,13 +58,38 @@ async function api(cmd, args = {}, opts = {}) {
 async function apiCall(cmd, args) {
   if (window.__TAURI__ && window.__TAURI__.core) {
     // The Mac app rejects with the game's message as a plain string.
-    try { return await window.__TAURI__.core.invoke("call", { cmd, args }); } catch (e) { throw new Error(plain(e && e.message ? e.message : String(e))); }
+    try { return await window.__TAURI__.core.invoke("call", { cmd, args }); } catch (e) { throw callError(e && e.message ? e.message : String(e), "game"); }
   }
-  const r = await fetch("/api/" + cmd, { method: "POST", body: JSON.stringify(args) });
-  const j = await r.json();
-  if (j.err !== undefined) throw new Error(plain(j.err));
+  // The browser build: a server that stopped, or an answer that isn't the
+  // game's, says so in words, not as the browser's "Failed to fetch".
+  let j;
+  try {
+    const r = await fetch("/api/" + cmd, { method: "POST", body: JSON.stringify(args) });
+    j = await r.json();
+  } catch (e) {
+    throw callError("The game isn't answering: the page lost its line to it (is afm_play still running?).", "link");
+  }
+  if (j.err !== undefined) throw callError(j.err, "game");
   return j.ok;
 }
+// A failed call says where it failed (sanity check seed 402, K5): `from`
+// "game" is the game's own answer, "link" the line to it. A screen's own
+// bug carries neither, so a page that fails can say which it was
+// (`pageFailed`), and an action nobody caught still says why (below).
+function callError(m, from) {
+  const e = new Error(plain(m));
+  e.from = from;
+  return e;
+}
+// An action whose call failed with nothing to catch it (a click handler
+// without a catch) said nothing at all: the game's answer still shows, in a
+// toast. A screen's own slip stays in the console.
+window.addEventListener("unhandledrejection", (ev) => {
+  const e = ev.reason;
+  if (!e || !e.from) return;
+  ev.preventDefault();
+  toast(e.message);
+});
 // The game's question, when its answer is one (`big::refusal`).
 function bigAsk(e) {
   const m = e && e.message;
@@ -89,13 +114,23 @@ function plain(m) {
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (v) => (v == null ? "" : (v < 0 ? "-" : "") + (Math.abs(v) >= 1e6 ? "$" + (Math.abs(v) / 1e6).toFixed(1) + "M" : "$" + Math.round(Math.abs(v) / 1e3) + "k"));
+// The most toasts on screen at once: the oldest goes first (4 is proposed,
+// not confirmed).
+const TOASTS_MAX = 4;
 function toast(text, open) {
   // A big action you said no to leaves no word (lane A1).
   if (String(text ?? "").includes(BIG_NO)) return;
+  // A name ending "Jr." closes its own sentence.
+  const words = String(text).replace(/\b(Jr|Sr)\.\./g, "$1.");
+  const box = $("#toasts");
+  // The same words show once (sanity check seed 402: five presses of one
+  // button stacked five copies). The newest takes the old one's place, with
+  // its own time on screen, its own click and its own undo.
+  for (const old of box.querySelectorAll(".st-toast")) if (old.dataset.words === words) old.remove();
   const t = document.createElement("div");
   t.className = "st-toast";
-  // A name ending "Jr." closes its own sentence.
-  t.textContent = String(text).replace(/\b(Jr|Sr)\.\./g, "$1.");
+  t.dataset.words = words;
+  t.textContent = words;
   // A stop for a decision opens its desk on a click (minor bug 69).
   if (open && open.go) {
     t.classList.add("click");
@@ -117,7 +152,9 @@ function toast(text, open) {
       refresh();
     };
   }
-  $("#toasts").appendChild(t);
+  box.appendChild(t);
+  const all = box.querySelectorAll(".st-toast");
+  for (let i = 0; i < all.length - TOASTS_MAX; i++) all[i].remove();
   // A long answer (a player's first word on your money, N1) stays long
   // enough to read.
   setTimeout(() => t.remove(), open && open.go ? 8000 : Math.min(12000, Math.max(4200, String(text).length * 55)));
@@ -284,6 +321,10 @@ const S = {
   // Each render's number: a slow screen that finishes after a newer one
   // never draws over it.
   drawn: 0,
+  // The route whose page is on screen, drawn whole (null after a failure):
+  // a render of another route is a page you opened, which shows it is
+  // loading; a render of this one draws the page you are on again (K5).
+  shown: null,
   // What the screen being drawn calls itself, for the path (L7).
   title: null,
   // The page shown beside the screen (L6): {screen, args} or null.
@@ -502,7 +543,8 @@ function pinnedHtml(st) {
 // A sidebar click makes the page you land on the start of a new path, so
 // the old steps drop at once (Cain, 2026-11-13: the old path stayed after
 // a click). Only the steps after it, opened from it, add to the path.
-function crumbHtml() {
+// `now` names the page you are on before it has drawn (loading, or failed).
+function crumbHtml(now) {
   const path = [];
   for (let i = S.back.length - 1; i >= 0 && !S.route.root; i--) {
     const r = S.back[i];
@@ -510,7 +552,7 @@ function crumbHtml() {
     path.unshift({ r, n: S.back.length - i });
     if (r.root) break;
   }
-  path.push({ r: { ...S.route, title: S.title }, n: 0 });
+  path.push({ r: { ...S.route, title: now || S.title }, n: 0 });
   const label = (r) => r.title || CRUMBS[r.screen] || r.screen;
   // A page shows once, by what the step says (a film room reopened with
   // other arguments still reads "Jalen Carter · Film room"). Opening a page
@@ -758,10 +800,18 @@ screens.staff = async (a) => {
 };
 
 // ---------- render ----------
+// A page shows that it is loading once it takes longer than a blink, and a
+// page that fails says so in its own place, with why and the ways on
+// (sanity check seed 402, K5). Before, the old screen stayed with no sign
+// until the data was back (Trends took 7 to 39 seconds a visit), and a
+// failure was a toast over the screen you had left. The 250 ms is proposed,
+// not confirmed.
+const LOADING_AFTER = 250;
 async function render(scroll) {
   const r = S.route;
   const app = $("#app");
   const n = ++S.drawn;
+  const wait = setTimeout(() => { if (n === S.drawn) pageLoading(r); }, LOADING_AFTER);
   try {
     if (outside(r)) {
       // These pages lay themselves out to the window (pregame.css) and
@@ -773,6 +823,7 @@ async function render(scroll) {
       app.innerHTML = html;
       app.dataset.page = page;
       for (const [k, t] of kept) { const el = app.querySelector(`[data-keep="${k}"]`); if (el) el.scrollTop = t; }
+      S.shown = r;
       return;
     }
     if (!S.status) S.status = await api("status");
@@ -783,15 +834,9 @@ async function render(scroll) {
     // A newer screen was asked for while this one loaded: it draws instead.
     if (n !== S.drawn) return;
     r.title = S.title || CRUMBS[r.screen] || r.screen;
-    app.dataset.page = "";
     const keepY = scroll ?? null;
-    // The menu on the left keeps where you scrolled it: every click draws
-    // the frame again, and it used to jump back to its top (Cain,
-    // 2026-11-02 and 11-03).
-    const navs = $(".side .navs");
-    const navY = navs ? navs.scrollTop : 0;
-    app.innerHTML = frame(html, crumbHtml());
-    keepNav(navY);
+    drawFrame(html, crumbHtml());
+    S.shown = r;
     // The page beside stays where you scrolled it while the screen draws again.
     if (S.beside) drawBeside();
     if (typeof afterRender === "function") afterRender();
@@ -799,10 +844,108 @@ async function render(scroll) {
     if (S.stopCard && typeof dsDraw === "function") dsDraw();
     if (keepY) $(".view").scrollTop = keepY;
   } catch (e) {
+    // A newer page was asked for meanwhile: it draws instead.
+    if (n !== S.drawn) return;
     console.error(e);
-    toast(e.message || String(e));
-    if (!app.innerHTML) app.innerHTML = frame(`<div class="pad"><div class="h1">Something went wrong</div><p class="sub">${esc(e.message || e)}</p></div>`);
+    pageFailed(r, e);
+  } finally {
+    clearTimeout(wait);
   }
+}
+// The frame drawn again around a page. The menu on the left keeps where
+// you scrolled it: every click draws the frame again, and it used to jump
+// back to its top (Cain, 2026-11-02 and 11-03).
+function drawFrame(html, crumb) {
+  const app = $("#app");
+  const navs = $(".side .navs");
+  const navY = navs ? navs.scrollTop : 0;
+  app.innerHTML = frame(html, crumb);
+  app.dataset.page = "";
+  keepNav(navY);
+}
+// A page's name before it has drawn: the name it gave the path last time,
+// its line in the sidebar, or the path's own word for it.
+const OUTSIDE_NAMES = { start: "AFM", load: "Load game", setup: "New career", whatsnew: "What's new" };
+function pageName(r) {
+  if (r.title && r.title !== r.screen) return r.title;
+  if (outside(r)) return OUTSIDE_NAMES[r.screen] || "";
+  // Its line as this seat's sidebar shows it (nav.js), once the career's
+  // state is known.
+  const line = S.status ? navVisible().flatMap((s) => s.items).find((n) => n.go === r.screen) : null;
+  return (line && navLabel(line)) || CRUMBS[r.screen] || "";
+}
+// A page still loading after LOADING_AFTER. One you opened shows it in its
+// own place: what is loading, and the seconds once it runs long. The page
+// you are on, drawn again (a tab, a sort, after Continue), keeps what it
+// shows, dimmed under the top bar's moving line, so its place is never lost.
+function pageLoading(r) {
+  const app = $("#app");
+  if (r === S.shown) {
+    const v = outside(r) ? app.querySelector(".pg-main") : $(".view");
+    if (v) v.setAttribute("aria-busy", "true");
+    const top = $(".topbar");
+    if (top && !top.querySelector(".progress")) top.insertAdjacentHTML("beforeend", '<div class="progress"><i></i></div>');
+    return;
+  }
+  // Before the career's state is known there is no frame to draw yet.
+  if (!outside(r) && !S.status) return;
+  const name = pageName(r);
+  // A page before a career names itself in its band (pgPage).
+  if (outside(r)) {
+    const part = loadingPart("");
+    app.innerHTML = typeof pgPage === "function" ? pgPage({ kicker: "", title: name, body: `<div class="pg-body">${part}</div>`, foot: "" }) : part;
+    app.dataset.page = "";
+  } else drawFrame(`<div class="pad">${loadingPart(name)}</div>`, crumbHtml(name || "Loading"));
+  loadingClock(app, Date.now() - LOADING_AFTER);
+}
+// A page that failed, in its own place: what didn't open, why, and the
+// ways on (try again, back, report it), in place of a toast over the
+// screen you had left. Why reads where it failed: the game's own answer,
+// the line to the game, or a bug in the page itself (`callError`).
+function pageFailed(r, e) {
+  S.shown = null;
+  const app = $("#app");
+  const name = pageName(r);
+  const out = outside(r);
+  const ways = [
+    '<button class="st-btn small primary" data-act="pageretry">Try again</button>',
+    out ? (r.screen !== "start" ? '<button class="st-btn small glass" data-pg="home">Main menu</button>' : "")
+      : S.back.length ? '<button class="st-btn small glass" data-act="back">Back</button>' : "",
+    out ? "" : '<button class="st-btn small glass" data-act="bug">Report the bug</button>',
+  ].join("");
+  if (out) {
+    const part = failedPart("", failedWhy(e), ways);
+    app.innerHTML = typeof pgPage === "function" ? pgPage({ kicker: "", title: name, body: `<div class="pg-body">${part}</div>`, foot: "" }) : part;
+    app.dataset.page = "";
+  } else drawFrame(`<div class="pad">${failedPart(name, failedWhy(e), ways)}</div>`, crumbHtml(name || "Didn't open"));
+}
+// Showtime's loading and error parts (ui/showtime/README.md, "Loading and
+// errors"), for the screen and the page beside alike. `label` names the
+// page; `ways` are the buttons on.
+function loadingPart(label) {
+  return `<div class="st-loading" role="status">${label ? `<span class="st-label">${esc(label)}</span>` : ""}<b>Loading</b><div class="st-bar"><i></i></div></div>`;
+}
+// The seconds on a loading part under `root` once it runs long, counted
+// from `t0`; it stops when the part is gone.
+function loadingClock(root, t0) {
+  const word = root.querySelector(".st-loading b");
+  if (!word) return;
+  const tick = setInterval(() => {
+    if (!word.isConnected) return clearInterval(tick);
+    const s = Math.floor((Date.now() - t0) / 1000);
+    if (s >= 2) word.textContent = `Loading · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }, 500);
+}
+function failedPart(label, why, ways) {
+  return `<div class="st-error" role="alert">${label ? `<span class="st-label">${esc(label)}</span>` : ""}<b>This page didn't open</b><p>${esc(why)}</p><div class="st-actions">${ways}</div></div>`;
+}
+// Why a page failed, by where it failed (`callError`): the game's own
+// words, the line to it, or a bug in the page.
+function failedWhy(e) {
+  const msg = String((e && e.message) || e || "");
+  if (msg.includes(BIG_NO)) return "You said no, so nothing changed.";
+  if (e && e.from) return msg.charAt(0).toUpperCase() + msg.slice(1);
+  return `A bug in this page stopped it: ${msg}`;
 }
 // The menu drawn again at the scroll it had. Only when a link took you to
 // another screen whose item is out of view is it nudged just enough to
@@ -873,19 +1016,23 @@ window.addEventListener("resize", fitBoxes);
 // here waits). The screen only asks every 30 seconds whether it is time and
 // shows one quiet line over the Save button: "Saving in the background",
 // then "Autosaved 2:32 PM" (this computer's clock, in the game's hour form,
-// dates.js). It is never a box and never takes focus.
-const AUTO = { state: "idle", at: null, note: "", ticking: false, poll: 0 };
+// dates.js). It is never a box and never takes focus. A failed one says
+// there why and what to do, with Save now beside it (K5).
+const AUTO = { state: "idle", at: null, note: "", todo: "", ticking: false, poll: 0 };
 function autosaveHtml() {
   if (AUTO.state === "saving") return '<i class="pulse"></i><span>Saving in the background</span>';
   const t = AUTO.at ? clockOfTime(AUTO.at) : "";
   if (AUTO.state === "saved") return `<span>Autosaved ${esc(t)}</span>`;
-  if (AUTO.state === "failed") return `<span class="bad" title="${esc(AUTO.note)}">Autosave failed ${esc(t)}: save by hand</span>`;
+  // A failed one says why and what to do, with the save a click away (sanity
+  // check seed 402, K5: it was one red line, its reason only on hover).
+  if (AUTO.state === "failed") return `<div class="as-failed"><b class="bad">Autosave failed ${esc(t)}</b><small>${esc(AUTO.note)} ${esc(AUTO.todo)}</small><button class="st-btn small glass" data-act="save">Save now</button></div>`;
   return "";
 }
 function autosaveSee(r) {
   AUTO.state = r && r.state ? r.state : "idle";
   if (r && r.age != null) AUTO.at = Date.now() - r.age * 1000;
   AUTO.note = (r && r.note) || "";
+  AUTO.todo = (r && r.todo) || "";
   const el = $("#autosave");
   if (el) el.innerHTML = autosaveHtml();
   // While it writes, look again soon so the line clears when it is done.
@@ -1029,6 +1176,8 @@ document.addEventListener("click", async (ev) => {
     case "back": goBack(); break;
     case "fwd": goFwd(); break;
     case "crumb": goBackTo(Number(d.n)); break;
+    // A page that didn't open, asked for again (pageFailed).
+    case "pageretry": render(); break;
     case "continue": cont(); break;
     case "theme": prefs.theme = prefs.theme === "light" ? "" : "light"; savePrefs(); applyPrefs(); break;
     case "navsec": navToggle(d.sec); break;
@@ -1042,7 +1191,10 @@ document.addEventListener("click", async (ev) => {
         S.savedOn = S.status && S.status.today;
         S.lastSaveName = name;
         hideBusy();
-        toast("Saved: " + r.saved);
+        // Its name as the Load page lists it, not the file's path.
+        toast(`Saved as "${r.name}".`);
+        // A failed autosave's word is answered by this save.
+        if (AUTO.state === "failed") api("autosave_status").then(autosaveSee, () => {});
       } catch (e) { hideBusy(); toast(e.message); }
       break;
     }

@@ -150,6 +150,8 @@
 .beside-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--chrome); box-shadow: 0 1px 0 var(--hair); }
 .beside-title { font-size: 13.5px; }
 .beside-body { overflow-y: auto; overflow-x: hidden; }
+/* The page beside, drawn again and taking its time: it stays, dimmed (K5). */
+.beside-body[aria-busy="true"] > * { opacity: 0.55; transition: opacity 0.2s; }
 .beside-body > .pad { padding: 18px 18px 40px; display: grid; gap: 16px; }
 .beside-body .hero { border-radius: 0; min-height: 220px; }
 .beside-body .grid2, .beside-body .home-grid, .beside-body .cal-wrap { grid-template-columns: 1fr; }

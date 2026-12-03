@@ -1991,7 +1991,8 @@ pub(crate) fn game_injuries(
                 how: "game".into(),
             });
             let name = crate::world::folk::person(w, inj.id).map_or(String::new(), |i| w.people[i].name.clone());
-            let long = if days >= 14 { format!("about {} weeks", (days + 3) / 7) } else { format!("{days} days") };
+            let long = crate::game::sim::out_for(days);
+            let long = if days >= 14 { format!("about {long}") } else { long };
             w.training.note(
                 date,
                 inj.id,

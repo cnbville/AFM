@@ -95,6 +95,11 @@ a { color: inherit; }
 .side .autosave { display: flex; align-items: center; gap: 7px; padding: 0 10px 7px; font-size: 11.5px; color: var(--fg3); min-height: 0; }
 .side .autosave:empty { display: none; }
 .side .autosave .bad { color: var(--live); }
+/* A failed autosave: why and what to do, and the save a click away (K5). */
+.side .autosave .as-failed { display: grid; gap: 4px; justify-items: start; }
+.side .autosave .as-failed b { font-weight: 700; }
+.side .autosave .as-failed small { color: var(--fg2); font-size: 11.5px; line-height: 1.35; }
+.side .autosave .as-failed .st-btn { margin-top: 3px; padding: 5px 10px; font-size: 12px; }
 .side .autosave .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--fg3); flex: none; animation: as-pulse 1.6s ease-in-out infinite; }
 @keyframes as-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
 @media (prefers-reduced-motion: reduce) { .side .autosave .pulse { animation: none; opacity: 0.6; } }
@@ -123,6 +128,9 @@ a { color: inherit; }
 .progress i { display: block; height: 100%; width: 30%; background: var(--accent); animation: st-scan 1.1s ease-in-out infinite alternate; }
 
 .view { flex: 1; overflow-y: auto; overflow-x: hidden; scroll-behavior: auto; }
+/* The page you are on, drawn again and taking its time (a tab, a sort, after
+   Continue): it stays, dimmed, under the top bar's moving line (K5). */
+.view[aria-busy="true"] > * { opacity: 0.55; transition: opacity 0.2s; }
 .view > .pad, .view > .film > .pad { padding: 22px 26px 60px; display: grid; gap: 18px; align-content: start; }
 .pinned { display: grid; gap: 8px; padding: 10px 26px 0; }
 

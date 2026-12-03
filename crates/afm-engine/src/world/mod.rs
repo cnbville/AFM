@@ -951,6 +951,10 @@ pub struct World {
     /// `staff::LiveCoaches`. Not saved.
     #[serde(skip)]
     pub(crate) live_coaches: staff::LiveCoaches,
+    /// Each program's July paid line, kept while the world stands still
+    /// (speed lane SP5, `recruiting::PaidScope`). Not saved.
+    #[serde(skip)]
+    pub(crate) paid_memo: recruiting::PaidMemo,
     /// Trial tooling, see `WorldOptions::keep_game_log`.
     /// Trial tooling only: not saved (`save.rs`).
     #[serde(skip)]
@@ -1770,6 +1774,7 @@ impl World {
             played: 0,
             names_changed: 0,
             live_coaches: Default::default(),
+            paid_memo: Default::default(),
             rules: changes.rules(year),
             dates,
             prev_dates: None,

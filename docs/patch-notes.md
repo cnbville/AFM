@@ -8,6 +8,9 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.745 (3 Dec, shipped): portal real target: the 2025 and 2026 cycles' counts read from the pages (PR #725)
+**TLDR:** Portal real target: the 2025 and 2026 cycles' counts read from the pages
+
 ## 0.2.744 (3 Dec, shipped): hand freed memory back after a holiday week and a save (SP1) (PR #721)
 **TLDR:** The game now gives memory back right after a holiday week or a save, so it stays lighter on smaller Macs.
 - After a holiday week the game releases the memory the week used straight away. (PR #721)

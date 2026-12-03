@@ -767,6 +767,15 @@ async function drawBeside(fresh, from) {
   const anchor = fresh ? null : anchorOf(from, body);
   const keepTitle = S.title;
   S.besideDrawing = true;
+  // A page that takes its time says so, and one that fails says why with a
+  // way to try again, as the screen does (app.js, `render`; K5): a new page
+  // in its own place, the page drawn again dimmed where it is.
+  const wait = setTimeout(() => {
+    if (S.beside !== b) return;
+    if (!fresh) return body.setAttribute("aria-busy", "true");
+    body.innerHTML = `<div class="pad">${loadingPart("")}</div>`;
+    loadingClock(body, Date.now() - LOADING_AFTER);
+  }, LOADING_AFTER);
   try {
     const html = await screens[b.screen](b.args);
     if (S.beside !== b) return;
@@ -775,8 +784,15 @@ async function drawBeside(fresh, from) {
     body.scrollTop = top;
     keepAnchor(body, anchor);
     bigWire();
-  } catch (e) { body.innerHTML = `<div class="empty">${esc(e.message || e)}</div>`; }
-  finally { S.besideDrawing = false; S.title = keepTitle; }
+  } catch (e) {
+    console.error(e);
+    if (S.beside === b) body.innerHTML = `<div class="pad">${failedPart("", failedWhy(e), '<button class="st-btn small primary" data-act="besideretry">Try again</button>')}</div>`;
+  } finally {
+    clearTimeout(wait);
+    body.removeAttribute("aria-busy");
+    S.besideDrawing = false;
+    S.title = keepTitle;
+  }
 }
 function openWindow(screen, args) {
   // The Mac app has one window: ⌘-click opens the page wide beside the
@@ -1297,12 +1313,6 @@ async function showReveals(n) {
   try { REVEALS.push(...(await api("reveals"))); } catch (e) { return; }
   if (!document.querySelector(".reveal-room")) { BM.n = 0; nextReveal(); }
 }
-// Cap lettering: initials of a long name, the first letters of a short one.
-function bmAbbr(name) {
-  const words = String(name).split(/\s+/).filter((x) => x && !/^(of|the|at|and|&)$/i.test(x));
-  const s = words.length <= 1 ? (words[0] || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 4) : words.map((x) => x[0]).join("").slice(0, 4);
-  return s.toUpperCase();
-}
 function bmShade(c, pct) { return `color-mix(in oklab, ${c} ${pct}%, #000)`; }
 function bmFrame(r, inner, opt = {}) {
   const c = r.colors || ["#a71930", "#322f2b"];
@@ -1317,8 +1327,9 @@ function bmFrame(r, inner, opt = {}) {
 function bmHatTable(r) {
   const hats = r.hats.map((h, i) => {
     const c = h.colors || ["#666", "#333"];
-    const ab = bmAbbr(h.name);
-    return `<div class="bm-hat${i === r.chosen ? " pick" : ""}"><span class="nub" style="background:${c[0]}"></span><span class="cap" style="background:${c[0]};color:#fff;font-size:${ab.length > 2 ? 24 : 36}px">${esc(ab)}</span><span class="brim" style="background:${bmShade(c[0], 70)}"></span></div>`;
+    // The school's short name, the one on its crest ("LOU").
+    const ab = h.short || h.name;
+    return `<div class="bm-hat${i === r.chosen ? " pick" : ""}"><span class="nub" style="background:${c[0]}"></span><span class="cap" style="background:${c[0]};color:#fff;font-size:${ab.length > 4 ? 20 : ab.length > 2 ? 24 : 36}px">${esc(ab)}</span><span class="brim" style="background:${bmShade(c[0], 70)}"></span></div>`;
   }).join("");
   const names = r.hats.map((h) => `<div><b>${esc(h.name)}</b></div>`).join("");
   const room = r.room ? `<div class="bm-room">${esc(r.room)}</div>` : "";
@@ -1543,6 +1554,7 @@ async function coreAct(act, el, ev) {
       return true;
     }
     case "besideclose": closeBeside(); return true;
+    case "besideretry": drawBeside(true); return true;
     case "besidefull": { const b = S.beside; closeBeside(); go(b.screen, b.args); return true; }
     case "l7pitch": {
       try { const r = await api("hs_pitch", { id: Number(d.id) }); toast(r.text); refresh(el); } catch (e) { toast(e.message); }

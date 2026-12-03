@@ -96,6 +96,7 @@ mod offer_days;
 mod one_on_ones;
 mod one_store;
 mod outside_talks;
+mod paid_memo;
 mod persona;
 mod persona_asks_of;
 mod persona_coaching;
