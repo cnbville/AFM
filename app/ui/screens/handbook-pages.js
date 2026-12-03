@@ -159,7 +159,7 @@ hbAdd({
   lede: "College players can leave through the transfer portal and earn money from their name, image and likeness. Both decide who stays on your roster.",
   how: [
     ["Why players enter", "Playing time, being buried on the depth chart, mood and a coaching change all push a player toward the portal. Happy players who play rarely leave."],
-    ["The windows", "Players enter only in the transfer windows, or when their head coach leaves. Since the 2025 season there is one window, in January (January 2-16 in 2026, then ten days from the first business day of the year), and a head coach's change gives his players 15 days from five days after the new hire. From 2022 to 2024 there were two windows, in December and in the spring; before 2022 a player could enter any time."],
+    ["The windows", "Players enter only in the transfer windows, or when their head coach leaves. Since the 2025 season there is one window, in January (2-16 January in 2026, then ten days from the first business day of the year), and a head coach's change gives his players 15 days from five days after the new hire. From 2022 to 2024 there were two windows, in December and in the spring; before 2022 a player could enter any time."],
     ["Recruiting the portal", "A transfer picks a school by his own wants, like a recruit: playing time, money, the level and the people he knows."],
     ["NIL", "From July 2021 players earn from brand deals and the school's collective. Stars with a big following earn the most."],
     ["High school NIL", "Each state sets its own rule. Most allow deals from local businesses, gear, trading cards and apparel brands, with no school logos, no pay for play and no money to move schools; Alabama, Hawaii, Mississippi, South Carolina and Wyoming bar it. Arkansas and Missouri allow it only once a senior signs with a college in the state, and Texas only with a college, paid after high school. Few high schoolers earn anything: the famous five-star quarterbacks most. A player's page shows his deals and his state's rule."],
@@ -194,7 +194,7 @@ hbAdd({
   lede: "An NFL contract is salary plus bonuses, under a hard cap. A signing bonus is paid at once but counts in equal shares over up to five years.",
   how: [
     ["The cap hit", "What counts this year: his salary plus this year's share of his signing bonus."],
-    ["Dead money", "Cut or trade him and every bonus share still to come counts at once, plus any guaranteed salary. After June 1 it splits over two years."],
+    ["Dead money", "Cut or trade him and every bonus share still to come counts at once, plus any guaranteed salary. After 1 June it splits over two years."],
     ["Tags and tenders", "One franchise or transition tag a year keeps a star, at a price set by the top salaries at his position."],
     ["Free agency", "A free agent's price comes from where he ranks at his position, cut for age. He weighs money after state tax, guarantees, role and the city."],
   ],

@@ -318,6 +318,7 @@ impl Film {
         json!({
             "index": k,
             "date": crate::views::date_text(self.date),
+            "iso": afm_engine::calendar::iso(self.date),
             "live": self.live,
             "level": match self.cal {
                 // The other leagues' games are played on the pro field.

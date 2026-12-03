@@ -178,7 +178,6 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let said = there::team_camp(w, num("program")? as usize)?;
             Ok(with_said(home(w), said))
         }),
-        "signing_room" => game.w().map(signing_view),
         "combine_week" => game.w().map(combine_view),
         _ => return None,
     };
@@ -953,20 +952,6 @@ fn camp_view(w: &World) -> Value {
         "one_on_ones": c.map(|c| c.one_on_ones.iter().map(|o| json!({ "win": o.0, "lose": o.1, "line": o.2 })).collect::<Vec<_>>()).unwrap_or_default(),
         "offered": c.map(|c| c.offered.clone()).unwrap_or_default(),
     })
-}
-
-fn signing_view(w: &World) -> Value {
-    let rows: Vec<Value> = there::signings(w)
-        .into_iter()
-        .enumerate()
-        .map(|(k, (id, name, prog, ours, flip, line))| {
-            // The papers come in through the day, ceremonies first.
-            let minute = 7 * 60 + 30 + (k as u32 * 37) % (10 * 60);
-            json!({ "id": id, "name": name, "school": w.program_name(prog), "ours": ours, "flip": flip, "line": line,
-                "time": afm_engine::calendar::clock(minute as u16) })
-        })
-        .collect();
-    json!({ "today": there::signing_today(w), "rows": rows, "seat_hs": sc::hs::school(w).is_some() })
 }
 
 fn combine_view(w: &World) -> Value {
