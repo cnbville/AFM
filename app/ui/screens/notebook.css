@@ -44,7 +44,6 @@ st-menu.nb-cat { max-width: 190px; }
 
 /* The notes */
 .nb-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 8px; align-content: start; }
-.nb-list > .empty { padding: 20px 4px; font-size: 13px; line-height: 1.5; }
 .nb-note { background: var(--fill-1); border-radius: 14px; padding: 10px 12px; display: grid; gap: 8px; font-size: 13.5px; }
 .nb-text { outline: none; border-radius: 8px; padding: 2px 4px; margin: 0 -4px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .nb-text:focus { background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); }

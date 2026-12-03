@@ -81,7 +81,7 @@ function ppSceneCard(s, opts = {}) {
 const PP_TABS_ALL = ["Agenda", "Takeover", "Room", "Rules", "Boss", "Network", "League", "Log"];
 screens.people = async (a) => {
   const x = await api("people_agenda");
-  if (x.none) return `<div class="pad">${pageHead({ title: "People" })}<div class="empty">You need a job first.</div></div>`;
+  if (x.none) return `<div class="pad">${pageHead({ title: "People" })}${stEmpty("", "You need a job first.")}</div>`;
   const list = PP_TABS_ALL.filter((t) => t !== "Takeover" || x.takeover);
   const tab = tabOf("pptab", list, a);
   title("People", tab);
@@ -110,12 +110,12 @@ function ppAgenda(x) {
   const ahead = x.waiting.filter((s) => !s.today && !s.late);
   const waiting = now.length
     ? `<div class="pp-cards">${now.map((s) => ppSceneCard(s)).join("")}</div>`
-    : '<div class="empty">Nothing is waiting for you today. Your door is open: talk to a player from his page, or call a team talk.</div>';
+    : stEmpty("", "Nothing is waiting for you today.", "Your door is open: talk to a player from his page, or call a team talk.");
   const later = ahead.length ? `<section class="panel"><h2>On the calendar <small>${ahead.length} set</small></h2><div class="pp-cards slim">${ahead.map((s) => ppSceneCard(s)).join("")}</div></section>` : "";
-  const recent = x.recent.length ? `<div class="pp-cards slim">${x.recent.map((s) => ppSceneCard(s, { noActs: true })).join("")}</div>` : '<div class="empty">No meetings yet.</div>';
+  const recent = x.recent.length ? `<div class="pp-cards slim">${x.recent.map((s) => ppSceneCard(s, { noActs: true })).join("")}</div>` : stEmpty("", "No meetings yet.");
   const goals = x.goals.length
     ? `<div class="items">${x.goals.map((g) => `<div class="item"><span class="when">${g.season}</span><span>${esc(g.words)} ${g.met === true ? '<span class="tag gold">Met</span>' : g.met === false ? '<span class="tag due">Missed</span>' : ""}</span></div>`).join("")}</div>`
-    : '<div class="empty">No goals set yet: your boss sets them before the season.</div>';
+    : stEmpty("", "No goals set yet: your boss sets them before the season.");
   // The ledger (sanity check J5): every open promise with where it stands,
   // behind or owed first; the closed ones fold below.
   const closed = (x.closed || []).length
@@ -124,10 +124,10 @@ function ppAgenda(x) {
   const promises = x.promises.length
     ? `<div class="items">${x.promises.map(ppWordRow).join("")}</div>${closed}`
     : closed
-      ? `<div class="empty">Nothing open: every promise you made here has been judged.</div>${closed}`
-      : '<div class="empty">You haven\'t promised anyone anything. Every promise you make lands here, with where it stands.</div>';
-  const due = x.due.length ? `<div class="items">${x.due.map((d) => `<div class="item"><span class="when">${esc(d.date)}</span><span>${rich(d.text)}</span></div>`).join("")}</div>` : '<div class="empty">Nothing dated ahead.</div>';
-  const log = x.log.length ? `<div class="items">${x.log.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}</span></div>`).join("")}</div>` : '<div class="empty">Nothing said yet.</div>';
+      ? `${stEmpty("", "Nothing open: every promise you made here has been judged.")}${closed}`
+      : stEmpty("", "You haven't promised anyone anything.", "Every promise you make lands here, with where it stands.");
+  const due = x.due.length ? `<div class="items">${x.due.map((d) => `<div class="item"><span class="when">${esc(d.date)}</span><span>${rich(d.text)}</span></div>`).join("")}</div>` : stEmpty("", "Nothing dated ahead.");
+  const log = x.log.length ? `<div class="items">${x.log.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}</span></div>`).join("")}</div>` : stEmpty("", "Nothing said yet.");
   return `<div class="grid2">
     <div class="col"><section class="panel"><h2>Waiting for you <small>${now.length || ""}</small></h2>${waiting}</section>${later}
       <section class="panel"><h2>Lately <small>what came of it</small></h2>${recent}</section></div>
@@ -141,14 +141,14 @@ function ppAgenda(x) {
 
 async function ppTakeover() {
   const t = await api("people_takeover");
-  if (t.none) return '<div class="empty">No takeover on file.</div>';
+  if (t.none) return stEmpty("", "No takeover on file.");
   const meet = t.meetings.map((s) => ppSceneCard(s)).join("");
   const risks = t.risks.length
     ? table("pp-risks", [{ k: "link", t: "Player", l: true, f: (r) => rich(r.link), v: (r) => plainText(r.link) }, { k: "pos", t: "Pos" }, { k: "why", t: "Why your staff worries", l: true, wrap: true }], t.risks, { tools: false })
-    : '<div class="empty">Your staff hasn\'t flagged anyone yet.</div>';
+    : stEmpty("", "Your staff hasn't flagged anyone yet.");
   const claims = t.claims.length
     ? `<div class="items">${t.claims.map((c) => `<div class="item"><span class="when">${esc(c.by)}</span><span>${rich(c.link)} ${t.checked ? `<span class="tag ${c.dir === "oversold" ? "due" : "gold"}">${esc(c.dir)}</span>` : '<span class="tag soft">to check after spring</span>'}</span></div>`).join("")}</div>`
-    : '<div class="empty">No claims to check.</div>';
+    : stEmpty("", "No claims to check.");
   const staff = `<div class="kv"><dt>Kept</dt><dd>${t.kept.map(rich).join(", ") || "—"}</dd><dt>Let go</dt><dd>${t.letGo.map(rich).join(", ") || "—"}</dd></div>`;
   return `<div class="grid2"><div class="col"><section class="panel"><h2>Your first two weeks <small>since ${esc(t.started || "")}</small></h2><div class="pp-cards">${meet}</div></section></div>
     <div class="col"><section class="panel"><h2>The job</h2><div class="kv">${t.team ? `<dt>Team</dt><dd>${rich(t.team.link)}</dd>` : ""}${t.old ? `<dt>You replaced</dt><dd>${rich(t.old)}</dd>` : ""}<dt>How the hire read</dt><dd>${esc(ppCap(t.fit))}</dd>${t.window ? `<dt>Transfer window</dt><dd>Your players may enter the portal ${esc(t.window.open)} to ${esc(t.window.close)}</dd>` : ""}</div></section>
@@ -186,11 +186,11 @@ async function ppRules() {
   const levels = [[0, "Off"], [1, "Lenient"], [2, "Firm"], [3, "Strict"]];
   const cards = r.kinds.map((k) => `<div class="pp-rule ${k.strict ? "on" : ""}"><div><b>${esc(k.name)}</b><p class="muted small">${esc(k.about)}</p></div>${stSwitch(`aria-label="${esc(k.name)}"`, levels, k.strict, (v) => `data-act="pprule" data-k="${k.key}" data-v="${v}"`)}</div>`).join("");
   const rit = r.ritualsOn ? `<section class="panel"><h2>Rookie rituals</h2><p class="muted small">Carrying pads, the haircut, the rookie dinner. Within limits keeps it a rite of passage; the veterans' call risks a bill or a story.</p>${stSwitch('aria-label="Rookie rituals"', [[0, "Banned"], [1, "Within limits"], [2, "The veterans' call"]], r.rituals, { act: "pprituals" })}</section>` : "";
-  const council = r.council.length ? `<div class="items">${r.council.map((c) => `<div class="item"><span class="when">Council</span><span>${rich(c.link)} <a class="link small" data-act="ppcouncil" data-id="${c.id}" data-off="1">Remove</a></span></div>`).join("")}</div>` : '<div class="empty">No council. Name players from the Room tab or in a one-on-one; the council can decide cases you hand it.</div>';
-  const out = r.out.length ? `<div class="items">${r.out.map((o) => `<div class="item"><span class="when">to ${esc(o.through)}</span><span>${rich(o.link)}: ${esc(o.why)}${o.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}</span></div>`).join("")}</div>` : '<div class="empty">Nobody is sitting.</div>';
+  const council = r.council.length ? `<div class="items">${r.council.map((c) => `<div class="item"><span class="when">Council</span><span>${rich(c.link)} <a class="link small" data-act="ppcouncil" data-id="${c.id}" data-off="1">Remove</a></span></div>`).join("")}</div>` : stEmpty("", "No council.", "Name players from the Room tab or in a one-on-one; the council can decide cases you hand it.");
+  const out = r.out.length ? `<div class="items">${r.out.map((o) => `<div class="item"><span class="when">to ${esc(o.through)}</span><span>${rich(o.link)}: ${esc(o.why)}${o.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}</span></div>`).join("")}</div>` : stEmpty("", "Nobody is sitting.");
   const rulings = r.rulings.length
     ? table("pp-rulings", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "rule", t: "Rule", l: true }, { k: "response", t: "What you did", l: true }, { k: "star", t: "Starter", f: (x) => (x.star ? "Yes" : "") }], r.rulings, { tools: false, pin: 2 })
-    : '<div class="empty">No rulings yet. The room watches the first few closely: a star treated softer than a walk-on is noticed.</div>';
+    : stEmpty("", "No rulings yet.", "The room watches the first few closely: a star treated softer than a walk-on is noticed.");
   const t = r.trouble;
   const tw = t < 0.92 ? "Your book keeps trouble down" : t > 1.08 ? "A loose book: more trouble than usual" : "About the usual trouble";
   return `<div class="grid2"><div class="col"><section class="panel"><h2>Your rules <small>${esc(tw)}</small></h2><div class="pp-rules">${cards}</div></section></div>
@@ -202,9 +202,9 @@ async function ppBoss() {
   if (b.none) return "";
   const goals = b.goals.length
     ? b.goals.map((g) => `<h3 class="pp-h3">${g.season}</h3><div class="items">${g.rows.map((r) => `<div class="item"><span class="when">${r.deal > 0 ? "Raised" : r.deal < 0 ? "Asked down" : "As set"}</span><span>${esc(r.words)} ${r.met === true ? '<span class="tag gold">Met</span>' : r.met === false ? '<span class="tag due">Missed</span>' : r.now ? '<span class="tag soft">On track</span>' : '<span class="tag soft">Not yet</span>'}</span></div>`).join("")}</div>`).join("")
-    : '<div class="empty">No goals yet.</div>';
-  const asks = b.asks.length ? `<div class="items">${b.asks.map((a) => `<div class="item"><span class="when">${esc(a.date)}</span><span><b>${esc(a.what)}</b> ${a.granted ? '<span class="tag gold">Yes</span>' : '<span class="tag due">No</span>'}<br><span class="muted">${rich(a.words)}</span></span></div>`).join("")}</div>` : '<div class="empty">You haven\'t asked for anything.</div>';
-  const meet = b.meetings.length ? `<div class="pp-cards slim">${b.meetings.map((s) => ppSceneCard(s, { noActs: s.done })).join("")}</div>` : '<div class="empty">No meetings yet.</div>';
+    : stEmpty("", "No goals yet.");
+  const asks = b.asks.length ? `<div class="items">${b.asks.map((a) => `<div class="item"><span class="when">${esc(a.date)}</span><span><b>${esc(a.what)}</b> ${a.granted ? '<span class="tag gold">Yes</span>' : '<span class="tag due">No</span>'}<br><span class="muted">${rich(a.words)}</span></span></div>`).join("")}</div>` : stEmpty("", "You haven't asked for anything.");
+  const meet = b.meetings.length ? `<div class="pp-cards slim">${b.meetings.map((s) => ppSceneCard(s, { noActs: s.done })).join("")}</div>` : stEmpty("", "No meetings yet.");
   const others = b.others.length ? `<div class="items">${b.others.map((o) => `<div class="item"><span class="when">${esc(o.title)}</span><span>${rich(o.link)}${o.trust ? ` · <span class="muted">${esc(o.trust)}</span>` : ""}</span></div>`).join("")}</div>` : "";
   return `<div class="grid2"><div class="col">${ppCastCard(b.boss, `<div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet" ${b.canRequest ? "" : 'disabled title="You saw him less than a month ago"'}>Ask for a meeting</button></div>`)}
       <section class="panel"><h2>Goals</h2>${goals}</section></div>
@@ -229,16 +229,16 @@ async function ppNetwork() {
     { k: "balance", t: "Favours", tip: "Plus: he owes you. Minus: you owe him.", f: (x) => (x.balance > 0 ? `<span class="delta up">+${x.balance}</span>` : x.balance < 0 ? `<span class="delta down">${x.balance}</span>` : "") },
     { k: "reach", t: "", f: (x) => x.coach == null ? "" : `<span class="hr-acts"><button class="st-btn small glass" data-act="ppreach" data-id="${x.coach}" ${x.recent >= 3 ? 'title="You\'ve called him a lot this month"' : ""}>Reach out</button><button class="st-btn small glass" data-act="hrhire" data-id="${x.coach}" title="Interview him or make an offer for a job you have open">Hire</button></span>`, v: () => 0 },
   ];
-  const ledger = n.ledger.length ? `<div class="items">${n.ledger.map((f) => `<div class="item"><span class="when">${esc(f.date)}</span><span>${f.asked ? "You asked" : "He asked"}: ${rich(f.words)} · ${rich(f.who)}</span></div>`).join("")}</div>` : '<div class="empty">No favours either way yet.</div>';
-  const interest = n.interest.length ? `<div class="items">${n.interest.map((i) => `<div class="item"><span class="when">${i.year}</span><span>${rich(i.team)}: ${rich(i.words)}</span></div>`).join("")}</div>` : '<div class="empty">Nobody has asked about you. Win, and they will.</div>';
+  const ledger = n.ledger.length ? `<div class="items">${n.ledger.map((f) => `<div class="item"><span class="when">${esc(f.date)}</span><span>${f.asked ? "You asked" : "He asked"}: ${rich(f.words)} · ${rich(f.who)}</span></div>`).join("")}</div>` : stEmpty("", "No favours either way yet.");
+  const interest = n.interest.length ? `<div class="items">${n.interest.map((i) => `<div class="item"><span class="when">${i.year}</span><span>${rich(i.team)}: ${rich(i.words)}</span></div>`).join("")}</div>` : stEmpty("", "Nobody has asked about you.", "Win, and they will.");
   // Tips from people you know (lane 5, SK35 and C14).
   const tips = n.tips.length
     ? `<div class="items l5-tips">${n.tips.map((t) => `<div class="item"><span class="when">${esc(t.date)}</span><span><span class="l5-say"><b>${rich(t.from)}</b> sent tape on ${rich(t.player)}: “${esc(t.claim)}.”</span>${t.lines.length ? `<span class="l5-lines">${t.lines.map(esc).join(" ")}</span>` : ""}<span class="l5-st ${t.status === "Held up" ? "up" : t.status === "Missed" ? "down" : ""}">${esc(t.status)}</span></span></div>`).join("")}</div>`
-    : '<div class="empty">No tips yet. People you’re warm with send tape on kids they swear by.</div>';
+    : stEmpty("", "No tips yet.", "People you’re warm with send tape on kids they swear by.");
   // Placing a player you can't keep with a friend (C16).
   const place = po && po.players.length && po.friends.length
     ? `<div class="l5-place">${stMenu('class="l5-pl" aria-label="Player"', po.players.map((p) => [p.id, `${plainText(p.link)}, ${p.pos}`]))}${stMenu('class="l5-fr" aria-label="Friend"', po.friends.map((f) => [f.coach, `${plainText(f.link)}, ${f.at}${f.sent ? ` · ${f.sent} sent` : ""}`]))}<button class="st-btn small" data-act="l5place">Place him</button></div><p class="muted small">${esc(po.note)}</p>`
-    : `<div class="empty">${esc(po ? po.note : "")}${po && po.players.length && !po.friends.length ? " Nobody you're warm with is at the right level." : ""}</div>`;
+    : stEmpty("", `${esc(po ? po.note : "")}${po && po.players.length && !po.friends.length ? " Nobody you're warm with is at the right level." : ""}`);
   const road = `<div class="kv"><dt>Clinic talks</dt><dd>${n.clinics}</dd><dt>All-star games</dt><dd>${n.allstar.map((a) => `${a.year} ${esc(a.game)}`).join(", ") || "—"}</dd></div>`;
   return `<div class="grid2"><div class="col"><section class="panel"><h2>Your network <small>${n.rows.length} people · ${ppHours(n.hours)} left this week</small></h2>${table("pp-net", cols, n.rows, { sort: "warmth", empty: "Your network is empty." })}</section></div>
     <div class="col"><section class="panel"><h2>Tips from people you know</h2>${tips}</section><section class="panel"><h2>Place a player with a friend</h2>${place}</section><section class="panel"><h2>The favour ledger</h2>${ledger}</section><section class="panel"><h2>Who has asked about you</h2>${interest}</section><section class="panel"><h2>On the road</h2>${road}</section></div></div>`;
@@ -248,13 +248,13 @@ async function ppLeague() {
   const l = await api("people_league");
   const years = l.years.length
     ? table("pp-lyears", [{ k: "year", t: "Year", l: true }, { k: "nflFines", t: "NFL fines" }, { k: "nflSuspensions", t: "Suspensions for hits" }, { k: "targeting", t: "Targeting ejections" }, { k: "hsEjections", t: "High school ejections" }], l.years, { tools: false })
-    : '<div class="empty">No season on record yet.</div>';
+    : stEmpty("", "No season on record yet.");
   const recent = l.recent.length
     ? table("pp-lfines", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "level", t: "Level" }, { k: "what", t: "For", l: true, wrap: true }, { k: "amount", t: "Fine", f: (x) => esc(x.amount || "") }, { k: "games", t: "Games", f: (x) => (x.games ? x.games : "") }, { k: "appealed", t: "Appeal", l: true, f: (x) => (x.appealed ? (x.reduced ? "Reduced" : "Upheld") : "") }], l.recent, { pin: 2 })
-    : '<div class="empty">No fines or ejections yet.</div>';
+    : stEmpty("", "No fines or ejections yet.");
   const cases = l.cases.length
     ? table("pp-lcases", [{ k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "what", t: "Case", l: true, wrap: true }, { k: "opened", t: "Opened", l: true }, { k: "step", t: "Where it stands", l: true }, { k: "outcome", t: "Outcome", l: true, wrap: true, f: (x) => esc(x.outcome || "") }], l.cases, {})
-    : '<div class="empty">No cases in the courts.</div>';
+    : stEmpty("", "No cases in the courts.");
   return `<section class="panel"><h2>League discipline <small>fines, ejections and suspensions on the real scale</small></h2>${years}</section><section class="panel"><h2>This season's rulings</h2>${recent}</section><section class="panel"><h2>In the courts and appeals</h2>${cases}</section>`;
 }
 
@@ -262,7 +262,7 @@ async function ppLog() {
   const k = keep("pplog", { topic: "" });
   const l = await api("people_log", { topic: k.topic });
   const seg = stSwitch('aria-label="Topic"', [["", "Everything"], ...l.topics.map((t) => [t, esc(ppCap(t))])], k.topic || "", { act: "pplogtopic" });
-  const rows = l.rows.length ? `<div class="items">${l.rows.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}${e.angle ? `<br><span class="muted small">${rich(e.angle)}</span>` : ""}${e.check ? `<br><span class="tag key">${esc(e.check)}</span>` : ""}</span></div>`).join("")}</div>` : '<div class="empty">Nothing yet.</div>';
+  const rows = l.rows.length ? `<div class="items">${l.rows.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}${e.angle ? `<br><span class="muted small">${rich(e.angle)}</span>` : ""}${e.check ? `<br><span class="tag key">${esc(e.check)}</span>` : ""}</span></div>`).join("")}</div>` : stEmpty("", "Nothing yet.");
   return `<section class="panel"><h2>Everything said <small>the people log</small></h2>${seg}${rows}</section>`;
 }
 
@@ -318,7 +318,7 @@ screens.people_scene = async (a) => {
       const read = expect ? `<div class="pp-read"><div class="st-label">${rich(expect.who)} · ${esc(expect.sure)}</div><p>${esc(expect.what)}</p></div>` : chosen.hint ? `<div class="pp-read"><div class="st-label">What it tends to do</div><p>${esc(chosen.hint)}</p></div>` : "";
       confirm = `<div class="pp-confirm"><p class="pp-quote">${rich(chosen.label)}</p>${tones}${read}<div class="pp-acts"><button class="st-btn small primary" data-act="ppsay" data-id="${s.id}" data-code="${code}">${chosen.code === 900 ? "End it" : "Say it"}</button><button class="st-btn small glass" data-act="ppunpick" data-id="${s.id}">Something else</button></div></div>`;
     }
-    moves = `<aside class="pp-moves"><div class="st-label">Your move</div>${confirm || `<div class="pp-movelist">${list || '<div class="empty">Waiting on them.</div>'}</div>`}
+    moves = `<aside class="pp-moves"><div class="st-label">Your move</div>${confirm || `<div class="pp-movelist">${list || stEmpty("", "Waiting on them.")}</div>`}
       ${aiSayBox(s, "scene:" + s.id, { preset: { cmd: "people_say", args: { id: s.id }, limit: 400 }, log: "scene:" + s.id, words: { ph: "Type what you'd say. The moves above still work.", foot: "The moves above still work." } })}
       <div class="pp-movefoot"><button class="st-btn small glass ${ppHandCls(s)}" data-act="pphand" data-id="${s.id}" title="See what you give up and what you get first">${esc(ppHandLabel(s))}</button><span class="muted small">${ppHours(s.hours)} left this week</span></div></aside>`;
   }
@@ -369,7 +369,7 @@ screens.people_cast = async (a) => {
   const r = c.reporter
     ? `<section class="panel"><h2>The reporter</h2><div class="kv"><dt>Outlet</dt><dd>${esc(c.reporter.outlet)}${c.reporter.national ? " (national)" : ""}</dd><dt>Beat</dt><dd>${esc(ppCap(c.reporter.beat))}</dd><dt>Lean</dt><dd>${esc(c.reporter.lean)}</dd><dt>His reports</dt><dd>${esc(c.reporter.accuracy)}</dd><dt>Who talks to him</dt><dd>${c.reporter.sources.map(esc).join(", ") || "—"}</dd>${c.reporter.leaks ? "<dt>Careful</dt><dd>What's said in the building reaches him</dd>" : ""}</div></section>`
     : "";
-  const scenes = c.scenes.length ? `<div class="pp-cards slim">${c.scenes.map((s) => ppSceneCard(s, { noActs: s.done })).join("")}</div>` : '<div class="empty">You haven\'t met yet.</div>';
+  const scenes = c.scenes.length ? `<div class="pp-cards slim">${c.scenes.map((s) => ppSceneCard(s, { noActs: s.done })).join("")}</div>` : stEmpty("", "You haven't met yet.");
   const log = c.log.length ? `<div class="items">${c.log.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span>${rich(e.text)}</span></div>`).join("")}</div>` : "";
   return `<div class="pad">${pageHead({ kicker: `${esc(c.title)} · ${rich(c.team.link)}`, title: esc(c.name), sub: `${c.age} · ${c.years ? `${c.years} year${c.years === 1 ? "" : "s"} in the job` : "New in the job"}`, goto: gotoFor("people_cast", a, c) })}
     <div class="grid2"><div class="col">${ppCastCard(c)}${b}${r}</div><div class="col"><section class="panel"><h2>Your meetings</h2>${scenes}</section>${log ? `<section class="panel"><h2>What's on file</h2>${log}</section>` : ""}</div></div></div>`;
@@ -383,7 +383,7 @@ GOTO.people_cast = (a, c) => [["People", "people"], c && c.team ? ["Their team",
 const PS_TABS = ["Quality", "Jobs and hand-offs", "Contracts", "Hiring", "Coaches to watch"];
 screens.people_staff = async (a) => {
   const x = await api("people_staff");
-  if (x.none) return `<div class="pad">${pageHead({ title: "Your staff" })}<div class="empty">You need a job first.</div></div>`;
+  if (x.none) return `<div class="pad">${pageHead({ title: "Your staff" })}${stEmpty("", "You need a job first.")}</div>`;
   // The office's old tab names still open where they lived.
   const was = { "Your staff": "Contracts", "Support staff": "Contracts" }[a && a.tab];
   const tab = tabOf("pstab", PS_TABS, was ? { ...a, tab: was } : a);
@@ -447,9 +447,9 @@ GOTO.people_staff = () => [["People", "people"], ["Network", "people", { tab: "N
 playerTab("People", {
   draw: async (p) => {
     const x = await api("people_player", { id: p.id });
-    const reasons = x.reasons.length ? `<div class="items">${x.reasons.map((r) => `<div class="item"><span class="when">${esc(r.date)}</span><span><span class="delta ${r.up ? "up" : "down"}">${r.up ? "▲" : "▼"}</span> ${esc(ppCap(r.why))}</span></div>`).join("")}</div>` : '<div class="empty">Nothing dated: his mood is his role, the team and his life.</div>';
-    const ties = x.ties.length ? `<div class="items">${x.ties.map((t) => `<div class="item"><span class="when">${esc(ppCap(t.words))}</span><span>${rich(t.link)}</span></div>`).join("")}</div>` : '<div class="empty">No close ties on file.</div>';
-    const ear = x.ear.length ? `<div class="items">${x.ear.map((e) => `<div class="item"><span class="when">${esc(e.sure)}</span><span>${rich(e.who)}: <span class="muted">${esc(e.what)}</span></span></div>`).join("")}</div>` : '<div class="empty">Nobody your staff knows of.</div>';
+    const reasons = x.reasons.length ? `<div class="items">${x.reasons.map((r) => `<div class="item"><span class="when">${esc(r.date)}</span><span><span class="delta ${r.up ? "up" : "down"}">${r.up ? "▲" : "▼"}</span> ${esc(ppCap(r.why))}</span></div>`).join("")}</div>` : stEmpty("", "Nothing dated: his mood is his role, the team and his life.");
+    const ties = x.ties.length ? `<div class="items">${x.ties.map((t) => `<div class="item"><span class="when">${esc(ppCap(t.words))}</span><span>${rich(t.link)}</span></div>`).join("")}</div>` : stEmpty("", "No close ties on file.");
+    const ear = x.ear.length ? `<div class="items">${x.ear.map((e) => `<div class="item"><span class="when">${esc(e.sure)}</span><span>${rich(e.who)}: <span class="muted">${esc(e.what)}</span></span></div>`).join("")}</div>` : stEmpty("", "Nobody your staff knows of.");
     const lines = [["", "No line"], ["level", "Keep him level"], ["push", "Push him"], ["watch", "Tell me if he's slipping"]];
     const cur = x.line === "keep him level" ? "level" : x.line === "push him" ? "push" : x.line === "tell me if he's slipping" ? "watch" : "";
     const mine = x.mine
@@ -460,7 +460,7 @@ playerTab("People", {
     // number, and the moments that built it, newest first.
     const bonds = (x.bonds || []).length
       ? `${x.bondSays ? `<p class="small"><span class="st-label">Your staff says</span><br>${esc(x.bondSays)}</p>` : ""}<div class="items">${x.bonds.map((b) => `<div class="item"><span class="when">${esc(b.step)}</span><span>${rich(b.who)} <span class="muted">· ${esc(b.role)} · ${esc(b.met)}</span><br><span class="small muted">${esc(b.sign)}</span>${b.moments.length ? `<br><span class="small">${b.moments.map((m) => `${esc(m.date)}: ${esc(m.what)}`).join("<br>")}</span>` : ""}</span></div>`).join("")}</div>`
-      : '<div class="empty">No coach close to him yet.</div>';
+      : stEmpty("", "No coach close to him yet.");
     const promises = x.promises.length ? `<div class="items">${x.promises.map((q) => `<div class="item"><span class="when">${esc(q.due)}</span><span>${esc(ppCap(q.what))} ${ppWordTag(q)}${q.why ? `<br><span class="small muted">${esc(q.why)}</span>` : ""}${q.test ? `<br><span class="small">${esc(q.test)}</span>` : ""}</span></div>`).join("")}</div>` : "";
     return `<div class="grid2"><div class="col"><section class="panel"><h2>How he is</h2><p class="pp-mood">${ppMoodDot(x.mood.value)} ${esc(x.mood.words)}${x.trust ? ` · <span class="muted">${esc(x.trust.words)}</span>` : ""}</p>${x.staffSays ? `<p class="small"><span class="st-label">Your staff thinks</span><br>${esc(x.staffSays)}</p>` : ""}${reasons}${x.out ? `<p><span class="tag due">Sitting</span> ${esc(x.out)}</p>` : ""}${x.life ? `<p><span class="st-label">At home</span><br>${esc(ppCap(x.life))}</p>` : ""}${x.case ? `<p><span class="st-label">A case</span><br>${esc(x.case)}</p>` : ""}</section>${mine}</div>
       <div class="col"><section class="panel"><h2>His coaches</h2>${bonds}</section><section class="panel"><h2>In his ear</h2>${ear}</section><section class="panel"><h2>Close ties</h2>${x.mentor ? `<p class="small">Mentor: ${rich(x.mentor)}</p>` : ""}${ties}</section>${promises ? `<section class="panel"><h2>Promises to him</h2>${promises}</section>` : ""}</div></div>`;

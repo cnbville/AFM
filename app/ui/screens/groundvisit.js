@@ -91,7 +91,7 @@ function gvStops(s, g, open) {
   const sheet = (s.docs || []).find((d) => d.title === "The sign-in sheet");
   const sheetHtml = sheet && sheet.rows.length
     ? `<div class="gv-sheet" aria-label="The sign-in sheet">${sheet.rows.map((r) => `<div><span>${esc(r.cells[1])}</span><span>${esc(r.cells[0])}<i>${esc(r.cells[2])}</i></span></div>`).join("")}</div>`
-    : '<div class="gv-sheet blank">No college names on it since spring. Nobody has been in.</div>';
+    : stEmpty('class="gv-sheet"', "No college names on it since spring.", "Nobody has been in.");
   const rows = [`<div class="gv-stop"><span class="t">${clockText(start)}</span><span class="n done"></span><div><b>Front office, the sign-in sheet</b><small>Who came before you</small>${sheetHtml}</div></div>`];
   // The ones you've done, in the order you did them, then the ones still open.
   const order = [...doneKeys.map((k) => GV_STOPS.find((q) => q.key === k)), ...GV_STOPS.filter((q) => !doneKeys.includes(q.key))];
@@ -126,7 +126,7 @@ function gvWent(x) {
   const maxk = Math.max(1, ...rows.map((w) => w.kids));
   const list = rows.length
     ? rows.map((w) => `<div class="gv-hb"><span style="${w.yours ? "color:#8fb0ff" : ""}">${esc(w.name)}</span><span class="tr"><i style="width:${Math.max(6, Math.round((100 * w.kids) / maxk))}%;background:${w.yours ? "#2f6fff" : gdTone(w.color, 0.9)}"></i></span><b>${w.kids}</b></div>`).join("")
-    : '<div class="gd-empty">Nobody from here has gone on in this world\'s years.</div>';
+    : stEmpty("", "Nobody from here has gone on in this world's years.");
   return `<section class="gd-glass"><div class="gd-lab2">Where ${esc(x.school.name)}'s kids went${x.first_season ? ` · since ${x.first_season}` : ""}</div><div class="gv-went">${list}</div><small class="gv-note">${x.kids} on to college, ${x.drafted} drafted.${x.went.length > 6 ? ` ${x.went.length - 6} more colleges took one or two.` : ""}</small></section>`;
 }
 
@@ -186,7 +186,7 @@ function gvMoves(s, g, open, inOffice) {
 // A new lead, the five blanks, filling as the stops go.
 function gvLead(s, g, newKids, card, open) {
   if (!newKids.length || !card) {
-    return `<section class="gd-glass"><div class="gd-lab2">A new lead</div><div class="gd-empty">No new name yet. His list in the office and your eye in the weight room are where they come from.</div></section>`;
+    return `<section class="gd-glass"><div class="gd-lab2">A new lead</div>${stEmpty("", "No new name yet.", "His list in the office and your eye in the weight room are where they come from.")}</section>`;
   }
   const k = card.kid;
   const l = card.lead;
@@ -209,7 +209,7 @@ function gvOrder(card) {
   if (!n) return "";
   const rows = n.order.map((h) => `<div class="gv-ord"><span class="t">${esc(h.day)}</span><span class="dot${h.you ? " you" : ""}"></span><div><b>${esc(h.program)}${h.you ? " (you)" : ""}</b><small>${esc(h.level)} here${h.why ? ` · ${esc(String(h.why).replace(/_/g, " "))}` : ""}</small></div></div>`).join("");
   const found = card.find;
-  return `<section class="gd-glass"><div class="gd-lab2">Who heard first</div>${rows || '<div class="gd-empty">Nobody on record yet.</div>'}<small class="gv-note">${esc(n.order_words || "")} Hearing first doesn't make him a find. Offering first does, and ${found ? "you have" : "nobody has"}.</small></section>`;
+  return `<section class="gd-glass"><div class="gd-lab2">Who heard first</div>${rows || stEmpty("", "Nobody on record yet.")}<small class="gv-note">${esc(n.order_words || "")} Hearing first doesn't make him a find. Offering first does, and ${found ? "you have" : "nobody has"}.</small></section>`;
 }
 
 // Your ground with the coach, and what this visit moved.

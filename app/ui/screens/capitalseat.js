@@ -28,7 +28,7 @@ screens.capitalseat = async () => {
   let x;
   try { x = await api("capital_seat", {}); } catch (e) {
     title("Your seat", "");
-    return `<div class="pad sl cps"><section class="cps-card"><div class="cps-k">Capital</div><p class="cps-empty">${esc(e.message || String(e))}</p></section></div>`;
+    return `<div class="pad sl cps"><section class="cps-card"><div class="cps-k">Capital</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
   }
   const hs = x.seat === "hs";
   title("Your seat", hs ? x.school : x.club);

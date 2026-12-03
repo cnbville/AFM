@@ -149,7 +149,7 @@ function cellHtml(v, col, names) {
 function tableHtml(b) {
   const cols = b.cols || [];
   const rows = b.rows || [];
-  if (!rows.length) return `<p class="sub">${esc(b.empty || "No rows.")}</p>`;
+  if (!rows.length) return stEmpty("", esc(b.empty || "No rows."));
   const head = `<tr>${cols.map((c) => `<th class="${c.num ? "num" : ""}" data-h="${hv(c.h)}">${esc(c.label || c.name)}</th>`).join("")}</tr>`;
   const body = rows.map((r, i) => {
     const link = b.links && b.links[i];
@@ -259,7 +259,7 @@ function blockHtml(b, id) {
       return `<section class="sec">${title}<div class="tiles">${(b.tiles || []).map((t) => `<a class="tile" ${t.link ? `href="#/${esc(t.link)}"` : ""} data-h="${hv(t.h)}"><div class="row1"><span class="lbl">${esc(t.label)}</span>${mark(t.mark)}</div><span class="big">${esc(t.value)}</span><span class="sub">${esc(t.sub)}</span></a>`).join("")}</div></section>`;
     case "list": {
       const items = b.items || [];
-      const body = items.length ? items.map((i) => `<div class="it"><p>${i.link ? `<a href="#/${esc(i.link)}">${esc(i.text)}</a>` : esc(i.text)}${i.why ? `<span class="why">${esc(i.why)}</span>` : ""}</p>${mark(i.mark)}</div>`).join("") : `<p class="sub">${esc(b.empty || "Nothing here.")}</p>`;
+      const body = items.length ? items.map((i) => `<div class="it"><p>${i.link ? `<a href="#/${esc(i.link)}">${esc(i.text)}</a>` : esc(i.text)}${i.why ? `<span class="why">${esc(i.why)}</span>` : ""}</p>${mark(i.mark)}</div>`).join("") : stEmpty("", esc(b.empty || "Nothing here."));
       return `<section class="panel">${title}<div class="items${b.dense ? " dense" : ""}">${body}</div></section>`;
     }
     case "links":

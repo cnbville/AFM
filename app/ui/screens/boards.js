@@ -239,7 +239,7 @@ async function frMap() {
   const dotWord = { c: "", g: "", b: "amber", n: "mute" };
   const tops = s.top.length
     ? s.top.map((p) => `<div class="frm-prow${k.pp === p.id ? " on" : ""}" data-act="fr-mappp" data-id="${p.id}"><span class="frm-pn">${playerLink(p.id, p.name)}<small class="fr-mute">${esc(p.pos)} · ${esc(p.town)}</small></span>${frStars(p.stars, "—")}<span class="frm-pw ${dotWord[p.k] || ""}">${linkTo("recruit_race", { id: p.id }, esc(p.words))}</span></div>`).join("")
-    : `<div class="fr-empty">${s.board ? `${s.board} on your board, none in this class.` : `Nobody from ${esc(name)} is on your board.`} ${linkTo("recruit_find", { state: s.code }, "Find recruits there")}</div>`;
+    : stEmpty("", s.board ? `${s.board} on your board, none in this class.` : `Nobody from ${esc(name)} is on your board.`, "", { label: "Find recruits there", screen: "recruit_find", args: { state: s.code } });
   const modes = frSeg("fr-mapmode", Object.entries(MODES).map(([v, d]) => [v, d[0].replace(`${m.conference} rivals' commits`, "Rivals' commits")]), k.mode, "Map");
   return `<div class="fr frm">
     <section class="fr-panel frm-main">
@@ -293,7 +293,7 @@ function frHsMap(x, lines) {
   const pickSt = k.mapst && count[k.mapst] ? k.mapst : null;
   const list = (pickSt ? st(pickSt) : offers.length ? offers : lines).slice().sort((a, b) => a.mi - b.mi).slice(0, 14);
   const side = `<div class="fr-panel"><div class="fr-ph"><span class="fr-k">${pickSt ? esc(STATE_NAMES[pickSt] || pickSt) : offers.length ? "The offers, nearest first" : "Nearest first"}</span>${pickSt ? '<button class="fr-chipbtn" data-act="fr-hsst" data-v="">Every state</button>' : ""}</div>
-    ${list.length ? `<div class="frm-tops">${list.map((l) => `<div class="frm-prow frm-cl"><span class="frm-pn">${teamLink(l.team)}<small class="fr-mute">${esc(l.level)} · ${l.about.map((p) => esc(p.name)).join(", ")}</small></span><span class="fr-num fr-mute">${frN(l.mi)} mi</span><span class="frm-pw">${/^(offer|commit)$/.test(l.stage_key) ? `<b>${esc(l.stage)}</b>` : esc(l.stage)}</span></div>`).join("")}</div>` : '<div class="fr-empty">No college calls from there.</div>'}</div>`;
+    ${list.length ? `<div class="frm-tops">${list.map((l) => `<div class="frm-prow frm-cl"><span class="frm-pn">${teamLink(l.team)}<small class="fr-mute">${esc(l.level)} · ${l.about.map((p) => esc(p.name)).join(", ")}</small></span><span class="fr-num fr-mute">${frN(l.mi)} mi</span><span class="frm-pw">${/^(offer|commit)$/.test(l.stage_key) ? `<b>${esc(l.stage)}</b>` : esc(l.stage)}</span></div>`).join("")}</div>` : stEmpty("", "No college calls from there.")}</div>`;
   const legend = `<div class="frm-key">${[["c", "Committed or signed"], ["g", "Offered"], ["v", "Visit"], ["n", "Camp invite or interest"]].map(([c, t]) => `<span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect class="frm-cc ${c}" x="2" y="2" width="8" height="8" rx="1.5"/></svg>${t}</span>`).join("")}<span class="frm-ringkey"><i></i>250 and 500 miles from ${esc(home.town)}</span></div>`;
   return `<div class="frm frm-hs"><section class="fr-panel frm-main"><div class="frm-wrap">${svg}</div>${legend}${frmCells(cells)}</section><aside class="frm-side">${side}</aside></div>`;
 }
@@ -414,7 +414,7 @@ screens.recruit_race = async (a) => {
       <polyline class="frr-gline" points="${line}"/>
       <line class="frr-snap" x1="${GX(tSnap).toFixed(1)}" x2="${GX(tSnap).toFixed(1)}" y1="28" y2="${Y1}"/>
       ${marks}</svg>`
-    : `<div class="fr-empty">Your staff logs his race each Monday${x.followed ? "" : " once he is on your board"}; the chart fills as the weeks come.</div>`;
+    : stEmpty("", `Your staff logs his race each Monday${x.followed ? "" : " once he is on your board"}; the chart fills as the weeks come.`);
   // The tug of war of his reasons.
   const refId = ref ? ref.id : null;
   const at = (r, j) => r.by.find((b) => b.id === j);
@@ -435,7 +435,7 @@ screens.recruit_race = async (a) => {
   const rivSeg = others.length ? frSeg("fr-racerival", others.slice(0, 5).map((j) => [String(j), shortOf(j)]), String(rivalId), "Against") : "";
   const weighs = `<div class="fr-panel frr-weighs"><div class="fr-ph"><span><b class="frr-h3">What he weighs</b> <span class="fr-mute">his ${x.reasons.length} reasons, how much each counts to your staff's read, and who wins it</span></span><span class="frr-against"><span class="fr-mute">Against</span>${rivSeg}</span></div>
     <div class="frr-tug frr-th"><span class="fr-k">His reason</span><span class="fr-k">Weight</span><span class="fr-k frr-ends"><span>← ${esc(rival ? rival.name : "")} better</span><span>${esc(ref ? ref.name : "")} better →</span></span><span class="fr-k">Points</span></div>
-    ${rival ? tug : '<div class="fr-empty">No other school is after him yet.</div>'}
+    ${rival ? tug : stEmpty("", "No other school is after him yet.")}
     ${rival ? `<div class="frr-tug frr-net"><span class="frr-rn"><b>His reasons alone</b></span><span></span><span class="frr-bar"><i class="frr-mid"></i><i class="frr-fill${net >= 0 ? " us" : ""}" style="left:${(net >= 0 ? 50 : 50 - nlen).toFixed(1)}%;width:${nlen.toFixed(1)}%"></i></span><b class="fr-num${net >= 0 ? " us" : ""}">${frmSign(net, 1)}</b></div>` : ""}</div>`;
   // Where it stands, today.
   const leaderOther = nowOrder.find((l) => !mine || l.s.id !== mine.id);
@@ -485,7 +485,7 @@ screens.recruit_race = async (a) => {
   }
   const moments = x.moments.length
     ? x.moments.map((e, i) => `<div class="frr-mrow${i === evIx ? " on" : ""}" data-act="fr-raceev" data-v="${i}"><span class="frr-mn">${i + 1}</span><span class="frr-mt2"><small>${esc(e.date)}</small><span>${esc(e.text)}</span></span><b class="fr-num ${e.planned ? "fr-mute" : e.school && e.school.me ? "frm-gold" : ""}">${e.planned ? "planned" : e.delta != null && e.school ? `${frmSign(e.delta)} ${esc(e.school.short)}` : ""}</b></div>`).join("")
-    : '<div class="fr-empty">Nothing has moved him since your staff began following him.</div>';
+    : stEmpty("", "Nothing has moved him since your staff began following him.");
   const kicker = `Class of ${x.class_of} · ${esc(x.pos)} · ${x.stars ? `${x.stars} stars` : "unranked"} · ${esc(x.town)}`;
   return `<div class="pad fr frr">
     <div class="frr-headrow"><div><div class="fr-k">${kicker}</div><h1 class="fr-h1">${playerLink(x.id, x.name)}</h1></div></div>
@@ -493,7 +493,7 @@ screens.recruit_race = async (a) => {
     <div class="frr-grid">
       <div class="frr-left">
         <div class="fr-panel"><div class="fr-ph"><span><b class="frr-h3">The race</b> <span class="fr-mute">his interest, 0 to 100, as your staff reads it · ${snapIx === 0 ? "where it started" : `trail since ${esc(snaps[snapIx - 1][0])}`}</span></span>${snapSeg}</div>
-          <div class="frr-lanes">${lanes || '<div class="fr-empty">No school is after him yet.</div>'}</div>${chart}</div>
+          <div class="frr-lanes">${lanes || stEmpty("", "No school is after him yet.")}</div>${chart}</div>
         ${weighs}
         ${plPanel(x.pulls)}
       </div>

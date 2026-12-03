@@ -1370,9 +1370,10 @@ fn home_weekends(w: &World, j: usize) -> Vec<Value> {
         .collect()
 }
 
+/// Each id's place in `people`, by binary search (the list is in id
+/// order; a pass over everyone read about 1.8 GB on a full world).
 fn index_map(w: &World, ids: &[u32]) -> HashMap<u32, usize> {
-    let want: std::collections::HashSet<u32> = ids.iter().copied().collect();
-    w.people.iter().enumerate().filter(|(_, p)| want.contains(&p.player.id)).map(|(i, p)| (p.player.id, i)).collect()
+    ids.iter().filter_map(|&id| views::person_index(w, id).map(|i| (id, i))).collect()
 }
 
 // --- One recruit's file -----------------------------------------------------------------

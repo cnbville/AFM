@@ -97,7 +97,7 @@ screens.groundweek = async () => {
     return `<div class="gw-fr"><span class="gw-mk${f.kind === "new door" ? " new" : ""}">${f.n}</span><div><div class="gw-tt"><b>${esc(f.area.name)}</b><span class="gw-chip sm">${tag}</span></div>
       <p>${esc(men)} · ${esc(f.days_words)}${f.flight ? ", flying" : ""}. ${esc(f.why)}</p>
       <div class="gw-rc"><span class="gw-bar2"><i style="width:${Math.max(pct, f.known ? 4 : 0)}%"></i></span><b>${f.known ? `Known with ${f.known} of ${f.of}` : `Known with none of ${f.of}`}</b></div></div></div>`;
-  }).join("") : `<div class="gw-empty">${x.road ? "Nobody is out this week. Drag a man to a day below to send him." : "No road this week."}</div>`;
+  }).join("") : stEmpty("", x.road ? "Nobody is out this week. Drag a man to a day below to send him." : "No road this week.");
   const frontsBox = `<section class="gw-pb"><div class="gw-row"><div class="gw-lab">${x.fronts.length === 1 ? "The front" : "The fronts"}</div><span class="gw-dim sm">where the plan sends a man</span></div>${fronts}</section>`;
 
   // ---- his one call ----
@@ -123,7 +123,7 @@ function gwHeadline(x) {
 }
 
 function gwBoard(x, art) {
-  if (!art) return `<div class="gw-empty">No map is drawn for this state yet.</div>`;
+  if (!art) return stEmpty("", "No map is drawn for this state yet.");
   const W = art.projection.w, H = art.projection.h;
   const byCode = Object.fromEntries(x.fronts.map((f) => [f.area.code, f]));
   const paths = Object.entries(art.areas).map(([k, v]) => {

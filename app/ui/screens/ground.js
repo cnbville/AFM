@@ -128,14 +128,14 @@ screens.ground = async (args) => {
     </div></div>`;
 
   // ---- the side ----
-  const lately = x.lately.length ? x.lately.map((m) => `<div class="gd-row" ${m.school != null ? `data-go="groundschool" data-id="${m.school}"` : ""}>${gdIni(m.name, 30)}<div><b class="${m.good ? "" : "amber"}">${esc(m.name)}</b><small>${esc(m.role)}: “${esc(m.words)}”</small></div></div>`).join("") : `<div class="gd-empty">Quiet since ${esc(x.since)}. Nobody on your ground has said anything new.</div>`;
+  const lately = x.lately.length ? x.lately.map((m) => `<div class="gd-row" ${m.school != null ? `data-go="groundschool" data-id="${m.school}"` : ""}>${gdIni(m.name, 30)}<div><b class="${m.good ? "" : "amber"}">${esc(m.name)}</b><small>${esc(m.role)}: “${esc(m.words)}”</small></div></div>`).join("") : stEmpty("", `Quiet since ${esc(x.since)}. Nobody on your ground has said anything new.`);
   const head = `<section class="gd-pb"><h2>Lately <small>${x.lately.length ? `${x.lately.length} since ${esc(x.since)}` : "what people kept of you"}</small></h2><div class="gd-rows">${lately}</div></section>`;
   const picked = x.detail ? gdDetail(x, x.detail, areas[x.picked]) : "";
   const list = `<section class="gd-pb gd-list"><h2>${esc(x.state.name)} <small>${x.areas.length} area${x.areas.length === 1 ? "" : "s"}</small></h2><div class="gd-rows tight">${[...x.areas].sort((a, b) => b.you.level.points - a.you.level.points).map((a) => `<div class="gd-row${a.code === sel ? " pick" : ""}" data-act="gdarea" data-area="${esc(a.code)}"><span class="gd-sw" style="background:${a.leader ? gdTone(a.leader.colors[0], 0.9) : "transparent"}"></span><div><b>${esc(a.name)}</b><small>${a.leader ? `${a.leader.yours ? "Yours" : esc(a.leader.name)}${a.leader.contested ? ", contested" : ""}` : "Nobody leads it"}</small></div>${gdLv(a.you.level, a.you.level.n ? "you" : "")}</div>`).join("")}</div></section>`;
 
   const states = stMenu('class="gd-state" aria-label="State"', x.states.map((s) => [s.code, s.name]), x.state.code);
   const topbar = `<div class="gd-top"><div><h1>${esc(x.today)}</h1><small>${esc(x.period.name)}: ${esc(x.period.note)}</small></div><div class="gd-sp"></div>${x.state.yours ? "" : `<button class="st-btn small glass" data-act="gdhome">Back to your state</button>`}<label class="gd-pick"><span class="st-label">Looking at</span>${states}</label></div>`;
-  return `<div class="pad sl gd">${topbar}<div class="gd-body"><div class="gd-left">${art ? map : `<div class="gd-empty">No map is drawn for ${esc(x.state.name)} yet.</div>`}</div><aside class="gd-side">${head}${picked}${list}</aside></div></div>`;
+  return `<div class="pad sl gd">${topbar}<div class="gd-body"><div class="gd-left">${art ? map : stEmpty("", `No map is drawn for ${esc(x.state.name)} yet.`)}</div><aside class="gd-side">${head}${picked}${list}</aside></div></div>`;
 };
 
 function gdDetail(x, d, a) {
@@ -148,7 +148,7 @@ function gdDetail(x, d, a) {
     : `<p class="gd-note">${esc(a.public)}${a.words.length ? ` ${esc(a.words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(". "))}.` : ""}</p>`;
   const who = d.fog
     ? `<div class="gd-lab2">Biggest schools, by the public view</div><div class="gd-rows tight">${d.public.map((s) => `<div class="gd-row" data-go="groundschool" data-id="${s.school}">${gdIni(s.name, 26)}<div><b>${esc(s.name)}</b><small>${esc(s.town)} · ${s.enrollment.toLocaleString()} students</small></div><span class="gd-lv">Stranger <i><b></b><b></b><b></b></i></span></div>`).join("")}</div>`
-    : `<div class="gd-lab2">Who matters here</div><div class="gd-rows tight">${d.people.map((p) => `<div class="gd-row" data-go="groundperson" data-kind="${esc(p.who.kind)}" data-id="${p.who.id}">${gdIni(p.name, 26)}<div><b>${esc(p.name)}</b><small>${esc(p.role)}</small></div>${gdLv(p.level, p.level.n ? "you" : "")}</div>`).join("") || '<div class="gd-empty">No head coaches on file here.</div>'}</div>`;
+    : `<div class="gd-lab2">Who matters here</div><div class="gd-rows tight">${d.people.map((p) => `<div class="gd-row" data-go="groundperson" data-kind="${esc(p.who.kind)}" data-id="${p.who.id}">${gdIni(p.name, 26)}<div><b>${esc(p.name)}</b><small>${esc(p.role)}</small></div>${gdLv(p.level, p.level.n ? "you" : "")}</div>`).join("") || stEmpty("", "No head coaches on file here.")}</div>`;
   const cells = `<div class="gd-kv c3"><div><span>From campus</span><b>${esc(d.trip.replace(/^a /, "A "))}</b><small>${d.a_day} school${d.a_day === 1 ? "" : "s"} a day</small></div><div><span>Signed</span><b class="tn">${d.signed}</b><small>since ${x.season - 3}</small></div><div><span>Schools</span><b class="tn">${d.schools}</b><small>${d.heads} head coaches</small></div></div>`;
   return `<section class="gd-pb gd-detail"><div><div class="st-label">Selected area</div><h2 class="gd-h">${esc(d.name)}</h2><div class="gd-sub">${esc(d.nickname)}${d.codes && !d.nickname.includes(d.codes.split(",")[0]) ? ` · area code ${esc(d.codes)}` : ""} · ${esc(d.counties)}</div></div>
     <div class="gd-kv c2">${lead}${you}</div>${words}<div class="gd-hr"></div>${who}${cells}</section>`;
@@ -162,9 +162,9 @@ screens.groundschool = async (args) => {
   const [c1, c2] = s.colors;
   const folks = x.folks.map((p) => `<div class="gd-person${p.head ? " head" : ""}" data-go="groundperson" data-kind="${esc(p.who.kind)}" data-id="${p.who.id}" style="cursor:pointer">${gdIni(p.name, 40)}<div class="gd-pb2"><b>${esc(p.name)}</b><small>${esc(p.role)}</small>${p.why ? `<small class="why">${esc(p.why)}</small>` : '<small class="why dim">Nobody on your staff has dealt with him yet.</small>'}${p.moment ? `<p class="gd-q ${p.moment.good ? "" : "bad"}">${esc(p.moment.words)} <small>${esc(p.moment.date)}</small></p>` : ""}</div>${gdLv(p.level, p.level.n ? "you" : "")}</div>`).join("");
   const maxk = Math.max(1, ...x.went.map((w) => w.kids));
-  const went = x.went.length ? x.went.map((w) => `<div class="gd-went"><span class="gd-sw" style="background:${gdTone(w.color, 0.9)}"></span><b>${teamLinkById(w)}</b><span class="gd-bar"><i style="width:${Math.max(6, Math.round(100 * w.kids / maxk))}%;background:${gdTone(w.color, 0.9)}"></i></span><span class="tn">${w.kids}${w.drafted ? ` · ${w.drafted} drafted` : ""}</span></div>`).join("") : '<div class="gd-empty">Nobody from here has gone on in this world\'s years.</div>';
+  const went = x.went.length ? x.went.map((w) => `<div class="gd-went"><span class="gd-sw" style="background:${gdTone(w.color, 0.9)}"></span><b>${teamLinkById(w)}</b><span class="gd-bar"><i style="width:${Math.max(6, Math.round(100 * w.kids / maxk))}%;background:${gdTone(w.color, 0.9)}"></i></span><span class="tn">${w.kids}${w.drafted ? ` · ${w.drafted} drafted` : ""}</span></div>`).join("") : stEmpty("", "Nobody from here has gone on in this world's years.");
   const seasons = x.seasons.map((z) => `<div class="gd-ssn"><span class="tn">${z.year}</span><b class="tn">${z.w}-${z.l}</b>${z.state_title ? '<span class="gd-chip gold">State champs</span>' : z.title ? `<span class="gd-chip">${esc(z.title)}</span>` : ""}</div>`).join("");
-  const mine = x.signees.length ? x.signees.slice(0, 12).map((p) => `<div class="gd-ssn">${p.player ? `<a data-go="player" data-id="${p.player}">${esc(p.name)}</a>` : esc(p.name)}<span class="dim">${esc(p.pos)} · class of ${p.class}</span></div>`).join("") : '<div class="gd-empty">You haven\'t signed anyone from here.</div>';
+  const mine = x.signees.length ? x.signees.slice(0, 12).map((p) => `<div class="gd-ssn">${p.player ? `<a data-go="player" data-id="${p.player}">${esc(p.name)}</a>` : esc(p.name)}<span class="dim">${esc(p.pos)} · class of ${p.class}</span></div>`).join("") : stEmpty("", "You haven't signed anyone from here.");
   const moreMine = x.signees.length > 12 ? `<small class="dim">and ${x.signees.length - 12} more.</small>` : "";
   const legends = x.legends.length ? x.legends.map((p) => `<div class="gd-ssn">${esc(p.name)}<span class="dim">${esc(p.pos)} · ${esc(p.what)}</span></div>`).join("") : "";
   const facts = [
@@ -177,8 +177,8 @@ screens.groundschool = async (args) => {
       <div><div class="st-label">${esc(x.area.nickname)} · <a data-go="ground" data-args='${esc(JSON.stringify({ state: s.state, area: x.area.code }))}'>${esc(x.area.name)}</a></div><h1>${esc(s.name)}</h1><div class="gd-sub">${esc(s.town)}, ${esc(s.state_name)} · ${facts.map(esc).join(" · ")}</div></div></div>
     <div class="gd-cols"><div class="gd-glass"><h2>The people</h2>${folks}${x.head_since ? `<small class="dim">Head coach since ${x.head_since}.</small>` : ""}</div>
       <div class="gd-glass"><h2>Where its kids went</h2><div class="gd-rows tight">${went}</div><small class="dim">${x.kids} on to college, ${x.drafted} drafted.</small></div>
-      <div class="gd-glass"><h2>Its seasons</h2>${seasons || '<div class="gd-empty">No seasons on file.</div>'}<small class="dim">${esc(tape)}</small></div></div>
-    <div class="gd-cols two"><div class="gd-glass"><h2>Yours from here</h2>${mine}${moreMine}</div><div class="gd-glass"><h2>Its legends</h2>${legends || '<div class="gd-empty">None the world remembers yet.</div>'}</div></div></div></div>`;
+      <div class="gd-glass"><h2>Its seasons</h2>${seasons || stEmpty("", "No seasons on file.")}<small class="dim">${esc(tape)}</small></div></div>
+    <div class="gd-cols two"><div class="gd-glass"><h2>Yours from here</h2>${mine}${moreMine}</div><div class="gd-glass"><h2>Its legends</h2>${legends || stEmpty("", "None the world remembers yet.")}</div></div></div></div>`;
 };
 const teamLinkById = (w) => `<a data-go="team" data-kind="college" data-id="${w.program}">${esc(w.name)}</a>${w.yours ? " (yours)" : ""}`;
 

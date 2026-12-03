@@ -201,15 +201,15 @@ function rrDetail(d) {
 }
 async function rrQuality() {
   const x = await api("staff_quality");
-  if (x.none) return '<div class="empty">You need a job first.</div>';
+  if (x.none) return stEmpty("", "You need a job first.");
   const k = keep("rrq", { dept: null, who: null });
   const dept = x.depts.find((d) => d.name === k.dept) || x.depts[0];
   if (!dept.rows.some((r) => r.who === k.who)) k.who = dept.rows.length ? dept.rows[0].who : null;
   const seg = stSwitch('aria-label="Department"', x.depts.map((d) => [d.name, esc(d.name), { badge: d.rows.length || null }]), (n) => n === dept.name, { act: "rrdept" });
-  const rows = dept.rows.length ? dept.rows.map((r) => rrRow(r, r.who === k.who)).join("") : `<div class="empty">${esc(dept.empty)}</div>`;
-  let side = `<div class="empty">${esc(dept.empty)}</div>`;
+  const rows = dept.rows.length ? dept.rows.map((r) => rrRow(r, r.who === k.who)).join("") : stEmpty("", esc(dept.empty));
+  let side = stEmpty("", esc(dept.empty));
   if (k.who) {
-    try { side = rrDetail(await api("staff_member", { who: k.who })); } catch (e) { side = `<div class="empty">${esc(e.message)}</div>`; }
+    try { side = rrDetail(await api("staff_member", { who: k.who })); } catch (e) { side = stEmpty("", esc(e.message)); }
   }
   return `<div class="rr-q">
     <section class="panel rr-p"><div class="rr-ph"><div><b>Your read of them</b><span class="sub">from their work, on the hidden 1 to 20 scale</span></div>${seg}</div>
@@ -221,9 +221,9 @@ async function rrQuality() {
 // ---------- your staff, Jobs and hand-offs ----------
 async function rrJobs() {
   const x = await api("staff_quality");
-  if (x.none) return '<div class="empty">You need a job first.</div>';
+  if (x.none) return stEmpty("", "You need a job first.");
   return `<div class="rr-jobs">${x.depts.map((d) => `<section class="panel rr-p"><div class="rr-ph"><div><b>${esc(d.name)}</b><span class="sub">${esc(d.foot)}</span></div></div>
-    ${d.rows.length ? d.rows.map((r) => `<div class="rr-job"><div class="rr-who">${rrName(r)}<small>${esc(r.title)}${r.age ? ` · ${r.age}` : ""}</small></div><span>${esc(r.runs)}</span><small class="sub">${esc(r.hired)}</small></div>`).join("") : `<div class="empty">${esc(d.empty)}</div>`}</section>`).join("")}</div>`;
+    ${d.rows.length ? d.rows.map((r) => `<div class="rr-job"><div class="rr-who">${rrName(r)}<small>${esc(r.title)}${r.age ? ` · ${r.age}` : ""}</small></div><span>${esc(r.runs)}</span><small class="sub">${esc(r.hired)}</small></div>`).join("") : stEmpty("", esc(d.empty))}</section>`).join("")}</div>`;
 }
 // The office's deals with your read beside them (Q5: your own assistants
 // get a read, as the coaches you could hire do).
@@ -285,10 +285,10 @@ function rrRatingsHtml(x) {
   const pick = k.pick != null ? k.pick : x.moved.length ? x.moved[0].id : null;
   const moved = x.moved.length
     ? x.moved.map((m) => `<div class="rr-mv ${m.id === pick ? "on" : ""}" data-act="rrmv" data-who="${x.who}" data-id="${m.id}"><span>${playerLink(m.id, m.name)}<small>${esc(m.pos)} · ${esc(rrLower(m.class))}</small></span><span class="rr-mvr">${m.from != null ? `${m.from} → <b>${m.to ?? "—"}</b>` : ""}</span><span class="sub">${esc(m.then)} → ${esc(m.now)}</span></div>`).join("")
-    : '<div class="empty">Nobody has moved up the depth chart under him yet.</div>';
+    : stEmpty("", "Nobody has moved up the depth chart under him yet.");
   const record = rec.seasons.length
     ? `${rrChart(rec, pick)}<div class="rr-mean"><b>${rrSigned(rec.mean)}</b><span>${esc(rec.line)}</span></div>`
-    : `<div class="rr-work">${x.facets.filter((f) => !f.why).map((f) => `<div class="rr-ev"><span class="st-label">${esc(f.name)}</span><span>${esc(f.rests)}</span></div>`).join("") || '<div class="empty">His first season with you: nothing measured yet.</div>'}</div>`;
+    : `<div class="rr-work">${x.facets.filter((f) => !f.why).map((f) => `<div class="rr-ev"><span class="st-label">${esc(f.name)}</span><span>${esc(f.rests)}</span></div>`).join("") || stEmpty("", "His first season with you: nothing measured yet.")}</div>`;
   const o = x.outside;
   const tiles = [
     o ? [`Reputation`, o.reputation, "the word around the league"] : null,
@@ -311,7 +311,7 @@ async function rrCoachTab(id) {
   try {
     return `<div class="sl rr">${rrRatingsHtml(await api("coach_ratings", { id }))}</div>`;
   } catch (e) {
-    return `<div class="empty">${esc(e.message)}</div>`;
+    return stEmpty("", esc(e.message));
   }
 }
 // A support staff member's page (Q4): the same reads and his work record.

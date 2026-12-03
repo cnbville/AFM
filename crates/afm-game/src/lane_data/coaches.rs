@@ -107,7 +107,7 @@ fn talent(w: &World, tier: Tier, year: i32, role: Role, teams_in: &[u32]) -> Has
             if year == w.tally_open_season() {
                 // The season in progress: its rosters so far.
                 let k = squads::TALENT_COLLEGE.iter().position(|&n| n == name).unwrap_or(0);
-                for ((level, team), t) in w.tally_talent_now() {
+                for ((level, team), t) in w.tally_talent_now(Level::College) {
                     if level == Level::College as u8
                         && teams_in.contains(&team)
                         && t.get(k + 3).is_some_and(|&n| n > 0.0)

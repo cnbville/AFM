@@ -444,6 +444,7 @@ const I = {
   bug: '<rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 7V4M9 4.5l1.5 2.5M15 4.5L13.5 7M4 12h3M17 12h3M4 18l3-1.5M20 18l-3-1.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   fwd: '<path d="M9 5l7 7-7 7"/>',
+  ffwd: '<path d="M4 6l6 6-6 6M12 6l6 6-6 6"/>',
   team: '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>',
   recruit: '<path d="M4 20V6l8-3 8 3v14M9 20v-6h6v6M8 9h.01M16 9h.01"/>',
   money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v6M18 9v6"/>',
@@ -510,13 +511,23 @@ function frame(content, crumb) {
         <div class="search"><span class="sicon">${icon("search")}</span><input id="q" placeholder="Search anything" autocomplete="off" spellcheck="false"><kbd>⌘K</kbd></div>
         <button class="st-icon-btn nb-toggle" data-act="notebook" title="Notebook: your own notes, in categories, beside any screen" aria-label="Notebook" aria-pressed="${typeof NOTEBOOK !== "undefined" && NOTEBOOK.open}">${icon("notebook")}</button>
         <div class="datebox"><b>${esc(st.clock || st.today || "")}</b><small>${next ? esc(`${next.text.slice(0, 60)}${next.text.length > 60 ? "…" : ""} · ${next.in === 0 ? "today" : next.in === 1 ? "tomorrow" : "in " + next.in + " d"}`) : ""}</small></div>
-        <button class="st-btn primary continue ${S.busy ? "busy" : ""}" data-act="continue" title="Continue (space)">${S.busy ? "Playing…" : "Continue"}</button>
+        <button class="st-btn primary continue ${S.busy ? "busy" : ""}" data-act="continue" title="Continue to the next stop (space)">${S.busy ? "Playing…" : "Continue"}</button>
+        <button class="st-btn glass for-you ${S.busy ? "busy" : ""}" data-act="foryou" title="${esc(forYouTitle(st))}" aria-label="Next for you">${icon("ffwd")}<span>Next for you</span></button>
         ${S.busy ? '<div class="progress"><i></i></div>' : ""}
       </header>
       ${pinnedHtml(st)}
       <div class="view">${content}</div>
     </section>
   </div>`;
+}
+
+// Next for you, Continue's second gear (lane T2): its hover names the next
+// thing that is yours as far as the game knows it now. Something new that
+// is yours (a call, a decision, an answer) stops it sooner.
+function forYouTitle(st) {
+  const n = st && st.for_you;
+  const to = n ? `, ${n.when}: ${n.what}` : "";
+  return `Next for you: play on to the next thing that is yours${to}. Anything new of yours stops it sooner (Shift+Space).`;
 }
 
 // What needs you sits under Continue (topic 1; the open-decisions list,
@@ -712,7 +723,7 @@ screens.depth = async () => {
     <div class="h1">Depth chart</div><p class="sub">The order your team plays on game day, as the staff will dress it: a player listed at another spot shows where they would use him too, as small schools play their best athletes both ways. Where you set an order, the engine plays yours. Where a row names a spot (LT, MIKE, FS), the man in that row plays it. Players in grey after the line aren't in the game-day list.</p>
     ${stTabs('aria-label="Positions"', x.positions.map((p) => [p.pos, `${p.pos}${p.set_by_you ? " ●" : ""}`, p.controls === false ? { attrs: 'style="opacity:.5"', tip: `${boss}'s call` } : {}]), cur.pos, (v) => `data-act="dpos" data-p="${esc(v)}"`)}
     <div class="panel warm"><h2>${esc(cur.pos)} <small>${cur.starters} start · ${cur.set_by_you ? "your order" : !ctl ? `${esc(boss)}'s call: your job covers ${esc(seat.controls)}` : seat && !seat.head ? `the staff's order · you propose it, ${esc(boss)} has the last word` : "the staff's order"}</small></h2>
-    ${stTable('data-key="depth"', '<tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr>', rows, { pin: 2, empty: `<div class="empty">Nobody on the roster plays ${esc(cur.pos)}. On game day the staff gives the job to the best fit they have.</div>` })}
+    ${stTable('data-key="depth"', '<tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr>', rows, { pin: 2, empty: stEmpty("", `Nobody on the roster plays ${esc(cur.pos)}. On game day the staff gives the job to the best fit they have.`) })}
     <div style="display:flex;gap:10px">${cur.set_by_you ? '<button class="st-btn small glass" data-act="dreset">Give it back to the staff</button>' : ""}</div></div>
   </div></div>`;
 };
@@ -732,13 +743,13 @@ screens.schedule = async (a) => {
   const games = x.games.map((g) => `<tr><td class="l">${esc(g.week ? "Wk " + g.week : "")} ${esc(g.date || "")}</td><td class="l">${esc(g.at)} ${teamLink(g.opp)}${g.name ? ` <span class="st-pill gold">${esc(g.name)}</span>` : ""}${g.conf ? ' <span class="muted">conf</span>' : ""}</td><td class="l muted">${esc((g.why || []).join(", "))}</td><td class="l">${schedLine(g.line)}</td><td>${g.result ? `<b>${esc(g.result)}</b>` : '<span class="muted">' + esc(g.kick || "") + "</span>"}</td></tr>`).join("");
   const kept = x.box_scores.map((g) => `<div class="item"><span class="when">${esc(g.date)}</span><span><a class="link" data-go="game" data-index="${g.index}">${esc(g.away)} ${g.score[1]} at ${esc(g.home)} ${g.score[0]}</a></span></div>`).join("");
   return `<div class="film"><div class="pad"><div class="h1">${esc(x.team.name)} schedule</div>
-    ${stTable('class="warm"', '<tr><th class="l">Date</th><th class="l">Opponent</th><th class="l">Why it matters</th><th class="l" title="Your side of the betting line, the total, and how the game went against it">Line</th><th>Result</th></tr>', games, { pin: 2, noun: ["game", "games"], empty: '<div class="empty">The schedule comes out with the season.</div>' })}
+    ${stTable('class="warm"', '<tr><th class="l">Date</th><th class="l">Opponent</th><th class="l">Why it matters</th><th class="l" title="Your side of the betting line, the total, and how the game went against it">Line</th><th>Result</th></tr>', games, { pin: 2, noun: ["game", "games"], empty: stEmpty("", "The schedule comes out with the season.") })}
     ${kept ? `<div class="panel"><h2>Game pages <small>box score and every play</small></h2><div class="items">${kept}</div></div>` : ""}</div></div>`;
 };
 
 screens.games = async () => {
   const x = await api("games");
-  return `<div class="pad"><div class="h1">Game pages</div><div class="panel"><div class="items">${x.games.map((g) => `<div class="item"><span class="when">${esc(g.date)}</span><span><a class="link" data-go="game" data-index="${g.index}">${esc(g.away)} ${g.score[1]} at ${esc(g.home)} ${g.score[0]}</a></span></div>`).join("") || '<div class="empty">Your games show here once the season starts.</div>'}</div></div></div>`;
+  return `<div class="pad"><div class="h1">Game pages</div><div class="panel"><div class="items">${x.games.map((g) => `<div class="item"><span class="when">${esc(g.date)}</span><span><a class="link" data-go="game" data-index="${g.index}">${esc(g.away)} ${g.score[1]} at ${esc(g.home)} ${g.score[0]}</a></span></div>`).join("") || stEmpty("", "Your games show here once the season starts.", "", { label: "See the schedule", screen: "schedule" })}</div></div></div>`;
 };
 
 screens.game = async (a) => {
@@ -1050,16 +1061,21 @@ setInterval(autosaveTick, 30000);
 
 // ---------- Continue ----------
 // `args.staff` hands every meeting that waits to your staff first (the
-// dialog when several wait).
+// dialog when several wait). `args.until: "yours"` is Continue's second
+// gear, Next for you (lane T2): it plays the sections through to the next
+// thing that is yours, and its card says what stopped it.
 async function cont(args = {}) {
   if (S.busy) return;
   S.busy = true;
-  // Only the button and the bar change while the days play: drawing the
+  // Only the buttons and the bar change while the days play: drawing the
   // whole screen again would fetch it again and could land after the next one.
   const b = $(".continue");
+  const f = $(".for-you");
   // A running autosave is written first: days played while it writes
   // would copy half the world (autosave.rs).
-  if (b) { b.classList.add("busy"); b.textContent = AUTO.state === "saving" ? "Finishing the autosave…" : "Playing…"; }
+  const playing = AUTO.state === "saving" ? "Finishing the autosave…" : "Playing…";
+  if (b) { b.classList.add("busy"); if (!args.until) b.textContent = playing; }
+  if (f) { f.classList.add("busy"); const t = f.querySelector("span"); if (args.until && t) t.textContent = playing; }
   const top = $(".topbar");
   if (top && !top.querySelector(".progress")) top.insertAdjacentHTML("beforeend", '<div class="progress"><i></i></div>');
   document.documentElement.classList.add("running");
@@ -1075,7 +1091,7 @@ async function cont(args = {}) {
       const b = r.blocked;
       // Several wait (a new year's meetings, a morning of calls): all of
       // them at once, each with who takes it, and one way to hand them on.
-      if (b.list && b.list.length > 1) { contWaiting(b.list); return; }
+      if (b.list && b.list.length > 1) { contWaiting(b.list, args); return; }
       toast(`${b.text} is waiting. Hold it or hand it to your staff first${b.more ? ` (${b.more} more after it)` : ""}.`);
       if (screens.people_scene && !(S.route.screen === "people_scene" && S.route.args && S.route.args.id === b.meeting)) go("people_scene", { id: b.meeting }); else render();
       return;
@@ -1112,8 +1128,8 @@ async function cont(args = {}) {
 }
 
 // Every meeting that holds Continue: open one to hold it, or hand them
-// all to your staff and play on.
-async function contWaiting(list) {
+// all to your staff and play on (in the gear you pressed: `args`).
+async function contWaiting(list, args = {}) {
   const rows = list.map((m) => `<button type="button" class="pin" data-meet="${m.id}"><span class="pdot"></span><span class="ptxt"><b>${esc(m.text)}</b><small>${esc(m.if_not)}</small></span><span class="when">${esc(m.kind)}</span></button>`).join("");
   const { f, answer } = dialog(`<b>${list.length} meetings are waiting</b><small class="sub">The days play on once each is held or handed on. Open one to hold it yourself, or hand them all on: each goes as its line says.</small><div class="need-dlg">${rows}</div>`, `Hand all ${list.length} on and continue`, () => true);
   let opened = false;
@@ -1124,7 +1140,7 @@ async function contWaiting(list) {
     f.querySelector("[data-dlg=no]").click();
     go("people_scene", { id: Number(row.dataset.meet) });
   });
-  if (await answer) cont({ staff: true });
+  if (await answer) cont({ ...args, staff: true });
   else if (!opened) render();
 }
 
@@ -1181,6 +1197,7 @@ document.addEventListener("click", async (ev) => {
     // A page that didn't open, asked for again (pageFailed).
     case "pageretry": render(); break;
     case "continue": cont(); break;
+    case "foryou": cont({ until: "yours" }); break;
     case "theme": prefs.theme = prefs.theme === "light" ? "" : "light"; savePrefs(); applyPrefs(); break;
     case "navsec": navToggle(d.sec); break;
     case "save": {
@@ -1259,7 +1276,8 @@ document.addEventListener("keydown", (ev) => {
   if ((ev.metaKey || ev.ctrlKey) && ev.key === "]" && inCareer) { ev.preventDefault(); goFwd(); return; }
   // ⌘S saves, as the sidebar's Save game does.
   if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "s" && inCareer) { ev.preventDefault(); const b = $('[data-act="save"]'); if (b) b.click(); return; }
-  if (ev.key === " " && ev.target === document.body && inCareer && !document.querySelector(".overlay, .letter-room, .st-moment.fixed")) { ev.preventDefault(); cont(); return; }
+  // Space is Continue; Shift+Space is its second gear, Next for you.
+  if (ev.key === " " && ev.target === document.body && inCareer && !document.querySelector(".overlay, .letter-room, .st-moment.fixed")) { ev.preventDefault(); cont(ev.shiftKey ? { until: "yours" } : {}); return; }
   // Option+arrows move by a word inside a text field on a Mac.
   if (ev.altKey && !typing && ev.key === "ArrowLeft" && inCareer) goBack();
   if (ev.altKey && !typing && ev.key === "ArrowRight" && inCareer) goFwd();

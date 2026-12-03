@@ -210,7 +210,7 @@ async function attrTab(p) {
     b = st.with ? (a.with && a.with.skills ? a.with : await api("attr_view", { id: st.with.id })) : null;
   } catch (e) {
     st.with = null;
-    return `<div class="panel"><div class="empty">The attributes couldn't be read just now: ${esc(e.message || String(e))}</div></div>`;
+    return `<div class="panel">${stEmpty("", `The attributes couldn't be read just now: ${esc(e.message || String(e))}`)}</div>`;
   }
   if (a.with && a.with.name && st.with) st.with.name = a.with.name;
   const byKey = Object.fromEntries(a.skills.map((s) => [s.key, s]));
@@ -256,7 +256,7 @@ async function attrTab(p) {
   const out = a.skills.length - inPlay.length;
   const foot = `<div class="at-foot"><span>Filled bars are your own read where you have one, and your ${staffWord}' where you don't; outlined bars are your ${staffWord}'. A narrow bar is a sure read; nobody sees a true number.</span>${all ? "" : `<span>${out} skills are not part of ${esc(attrArticle(pos))}'s job · <a class="link" data-act="attrview" data-v="all">see All 67</a></span>`}</div>`;
   if (!a.skills.some(attrRead)) {
-    return `<div class="at">${tb}<div class="panel"><div class="empty">${p.mine ? "Your position coach hasn't graded him yet." : "Nobody on your staff has seen his skills yet. Put him on your list and your scouts will keep looking."}</div></div></div>`;
+    return `<div class="at">${tb}<div class="panel">${stEmpty("", p.mine ? "Your position coach hasn't graded him yet." : "Nobody on your staff has seen his skills yet. Put him on your list and your scouts will keep looking.")}</div></div>`;
   }
   return `<div class="at">${tb}${strip}<div class="at-cols">${cards}</div>${foot}</div>`;
 }

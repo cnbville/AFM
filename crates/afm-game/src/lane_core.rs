@@ -12,7 +12,9 @@
 
 pub mod desk;
 pub mod first_week;
+pub mod for_you;
 pub mod hero;
+pub mod holiday;
 pub mod links;
 pub mod mail;
 pub mod moves;
@@ -35,6 +37,16 @@ use crate::{Game, Reply};
 /// what your saved searches found. Every clock move ends here, at the stop
 /// you then stand on (`desk::stand`).
 pub fn after_days(w: &mut World) {
+    file_days(w);
+    // You stand here now: what the clock ran past goes in the recap (T4).
+    desk::stand(w);
+}
+
+/// `after_days` at a stop you don't stand on: Next for you files each stop
+/// it plays through as Continue would (a letter filed there can be a new
+/// decision, lane T2), and you stand only where it stops, so the big
+/// moments it ran past go into the recap (T4).
+pub fn file_days(w: &mut World) {
     let before = w.career.as_ref().and_then(|c| c.desk.through);
     mail::after_days(w);
     crate::lane_stories::after_days(w);
@@ -52,8 +64,6 @@ pub fn after_days(w: &mut World) {
         }
         crate::lane_find::after_days(w, b);
     }
-    // You stand here now: what the clock ran past goes in the recap (T4).
-    desk::stand(w);
 }
 
 fn id_arg(args: &Value) -> Result<u64, String> {
