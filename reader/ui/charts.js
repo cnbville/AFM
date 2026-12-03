@@ -65,17 +65,17 @@ function barsHtml(b, rows) {
   const extra = (b.cols || []).map((c, i) => i).filter((i) => ![li, wi, ri, ni, colIx(b, "grp"), colIx(b, "year")].includes(i) && !/^_/.test(b.cols[i]));
   const max = Math.max(1e-9, ...rows.flatMap((r) => [numOf(r[wi]), ri >= 0 ? numOf(r[ri]) : 0].filter((x) => !Number.isNaN(x))));
   const bar = (v, cls) => Number.isNaN(numOf(v)) ? "" : `<div class="bar ${cls}"><span style="width:${Math.max(0, Math.min(100, (numOf(v) / max) * 100)).toFixed(1)}%"></span></div>`;
-  const head = `<th>${esc(b.label || "")}</th><th class="n">World</th><th></th>${ri >= 0 ? `<th class="n">Real</th><th></th><th>Mark</th>` : ""}${ni >= 0 ? `<th class="n">n</th>` : ""}${extra.map((i) => `<th>${esc(label(b.cols[i]))}</th>`).join("")}`;
+  const head = `<tr><th>${esc(b.label || "")}</th><th class="num">World</th><th></th>${ri >= 0 ? `<th class="num">Real</th><th></th><th>Mark</th>` : ""}${ni >= 0 ? `<th class="num">n</th>` : ""}${extra.map((i) => `<th>${esc(label(b.cols[i]))}</th>`).join("")}</tr>`;
   const body = rows.map((r) => {
     const link = openOf(b, r);
     const w = numOf(r[wi]), re = ri >= 0 ? numOf(r[ri]) : NaN;
     const m = ri >= 0 && !Number.isNaN(re) && !Number.isNaN(w) ? markOf(w, re) : "";
-    return `<tr class="${link ? "click" : ""}" ${link ? `data-go="${esc(link)}"` : ""}><td><b>${esc(r[li])}</b></td><td class="n">${esc(pctText(w, b.unit))}</td><td>${bar(w, "")}</td>` +
-      (ri >= 0 ? `<td class="n" style="color:var(--text-2)">${esc(pctText(re, b.unit))}</td><td>${bar(re, "r")}</td><td>${mark(m)}</td>` : "") +
-      (ni >= 0 ? `<td class="n">${esc(fmt(r[ni]))}</td>` : "") +
+    return `<tr class="${link ? "click" : ""}" ${link ? `data-go="${esc(link)}"` : ""}><td><b>${esc(r[li])}</b></td><td class="num">${esc(pctText(w, b.unit))}</td><td>${bar(w, "")}</td>` +
+      (ri >= 0 ? `<td class="num" style="color:var(--text-2)">${esc(pctText(re, b.unit))}</td><td>${bar(re, "r")}</td><td>${mark(m)}</td>` : "") +
+      (ni >= 0 ? `<td class="num">${esc(fmt(r[ni]))}</td>` : "") +
       extra.map((i) => `<td>${esc(fmt(r[i]))}</td>`).join("") + "</tr>";
   }).join("");
-  return `<div class="tbl"><table class="bars"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  return stTable('class="bars"', head, body, { text: true });
 }
 
 // Near within 5% of real (or 0.5 points on a share), off within 15%.
@@ -188,17 +188,17 @@ function matrixHtml(b, rows) {
   const cs = [...new Set(rows.map((r) => r[ci]))];
   const at = new Map(rows.map((r) => [r[ri] + "\u0001" + r[ci], r]));
   const max = Math.max(1e-9, ...rows.map((r) => Math.abs(numOf(r[vi]))).filter((x) => !Number.isNaN(x)));
-  const head = `<th>${esc(b.rowLabel || "")}</th>` + cs.map((c) => `<th class="n">${esc(c)}</th>`).join("");
+  const head = `<tr><th>${esc(b.rowLabel || "")}</th>${cs.map((c) => `<th class="num">${esc(c)}</th>`).join("")}</tr>`;
   const body = rs.map((rv) => `<tr><td><b>${esc(rv)}</b></td>` + cs.map((cv) => {
     const r = at.get(rv + "\u0001" + cv);
-    if (!r) return `<td class="n" style="color:var(--text-3)">–</td>`;
+    if (!r) return `<td class="num" style="color:var(--text-3)">–</td>`;
     const v = numOf(r[vi]);
     const a = Number.isNaN(v) ? 0 : Math.min(1, Math.abs(v) / max);
     const real = reali >= 0 && r[reali] != null ? `<span class="sub"> · ${esc(pctText(numOf(r[reali]), b.unit))}</span>` : "";
     const link = openOf(b, r);
-    return `<td class="n heat ${link ? "click" : ""}" ${link ? `data-go="${esc(link)}"` : ""} style="background:rgba(240,96,124,${(0.06 + a * 0.55).toFixed(2)})" title="${esc(rv)} · ${esc(cv)}">${esc(pctText(v, b.unit))}${real}</td>`;
+    return `<td class="num heat ${link ? "click" : ""}" ${link ? `data-go="${esc(link)}"` : ""} style="--st-cell:rgba(240,96,124,${(0.06 + a * 0.55).toFixed(2)})" title="${esc(rv)} · ${esc(cv)}">${esc(pctText(v, b.unit))}${real}</td>`;
   }).join("") + "</tr>").join("");
-  return `<div class="tbl"><table class="matrix"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  return stTable('class="matrix"', head, body, { text: true });
 }
 
 // A class funnel: each stage's bar against the start, the real share as a tick.
@@ -258,16 +258,16 @@ function panelTableHtml(b, rows) {
   // A row that opens its page needs no id on screen (lane R7).
   if (b.open && /\{id\}/.test(b.open)) hide.add("id");
   const cols = (b.cols || []).map((c, i) => ({ c, i })).filter((x) => !hide.has(x.c));
-  const head = cols.map(({ c }) => `<th class="${/^(n|world|real|share|pct|value)$|_n$|^n_/.test(c) ? "n" : ""}">${esc(label(c))}</th>`).join("");
+  const head = `<tr>${cols.map(({ c }) => `<th class="${/^(n|world|real|share|pct|value)$|_n$|^n_/.test(c) ? "num" : ""}">${esc(label(c))}</th>`).join("")}</tr>`;
   const body = rows.map((r) => {
     const link = openOf(b, r);
     return `<tr class="${link ? "click" : ""}" ${link ? `data-go="${esc(link)}"` : ""}>` + cols.map(({ c, i }) => {
       const v = r[i];
       const yearish = /(^|_)(year|season|class)$/.test(c) && typeof v === "number";
-      return `<td class="${typeof v === "number" ? "n" : ""}">${esc(yearish ? String(v) : fmt(v))}</td>`;
+      return `<td class="${typeof v === "number" ? "num" : ""}">${esc(yearish ? String(v) : fmt(v))}</td>`;
     }).join("") + "</tr>";
   }).join("");
-  return `<div class="tbl" style="max-height:520px;overflow:auto"><table><thead><tr>${head}</tr></thead><tbody>${body || `<tr><td class="sub">No rows.</td></tr>`}</tbody></table></div>`;
+  return stTable('class="pnltbl"', head, body, { text: true, empty: "No rows." });
 }
 
 function label(c) {

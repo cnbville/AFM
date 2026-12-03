@@ -493,7 +493,7 @@ function fcBoardTable(x, k, yours) {
   ];
   const note = `${rows.length} of ${x.rows.length} shown. Rest on a row for his staff's reason; a row opens his file.${yours ? " Tick rows to pull their offers together." : ""}`;
   return `<div class="filters">${fcSeg("fcb", "cls", classes, k.cls)}${fcSeg("fcb", "pos", posOpts, k.pos)}${k.pos.startsWith("g:") ? dvPickPill() : ""}${fcSeg("fcb", "offers", offerOpts, k.offers)}${fcSeg("fcb", "order", [["mine", "Your order"], ["pos", "By position"]], k.order)}<span class="sub fc-note">${esc(note)}</span></div>
-    ${table("fcboard", cols, rows, { groupBy: k.order === "pos" ? (r) => r.pos : null, empty: "Nobody on the board in this view.", groups: [{ t: "Recruit", span: 7 }, { t: "Your staff", who: "position coaches", span: 4, div: true }, { t: "His recruitment", span: 3, div: true }, { t: "Yours", span: yours ? 3 : 2, div: true }] })}`;
+    ${table("fcboard", cols, rows, { pin: 2, groupBy: k.order === "pos" ? (r) => r.pos : null, empty: "Nobody on the board in this view.", groups: [{ t: "Recruit", span: 7 }, { t: "Your staff", who: "position coaches", span: 4, div: true }, { t: "His recruitment", span: 3, div: true }, { t: "Yours", span: yours ? 3 : 2, div: true }] })}`;
 }
 
 // The class plan: the spots your staff would fill, the NCAA's limits, who
@@ -523,7 +523,7 @@ function fcPlan(x) {
   return `<div class="grid2">
     <div style="display:grid;gap:18px">
       <div class="panel"><h2>Class of ${c.year} by position <small>your staff's plan: how many it would chase at each spot, on scholarship</small></h2>
-        <div class="tbl warm"><table><thead><tr><th class="l">Pos</th><th title="Scholarship recruits your staff would chase at the spot; the class itself takes only its places">Chase</th><th title="Committed on scholarship, not signed">Committed</th><th title="Signed on scholarship, on campus early or not">Signed</th><th title="Walk-ons in the class at the spot, outside its scholarship places">Walk-ons</th><th title="Offers out, not yet answered">Offers</th><th title="Places left at the spot, your staff's estimate">Open</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${stTable('class="warm"', `<tr><th class="l">Pos</th><th title="Scholarship recruits your staff would chase at the spot; the class itself takes only its places">Chase</th><th title="Committed on scholarship, not signed">Committed</th><th title="Signed on scholarship, on campus early or not">Signed</th><th title="Walk-ons in the class at the spot, outside its scholarship places">Walk-ons</th><th title="Offers out, not yet answered">Offers</th><th title="Places left at the spot, your staff's estimate">Open</th></tr>`, rows)}
         <p class="sub">${esc(limit)} ${esc(c.count.words)}. The class can take ${fcPlural(c.left.n, "more commitment")}${c.left.n ? "" : ": new yeses wait for a place, and your staff takes none before"} (your staff's estimate: it moves as men decide to leave).</p></div>
       <div class="panel"><h2>Who runs what <small>hand any of it to your staff, take it back any day</small></h2>${duties}${fill}</div>
     </div>
@@ -602,7 +602,7 @@ function fcStand(x, race) {
   // Your place is the race line the portal desk shows (lane J6).
   return `<div class="panel fc-stand" id="fc-stand"><h2>Where you stand <small>his reasons in the order your staff thinks they count, against his top schools · ${esc(read)}</small></h2>
     <div class="fc-ssum">${fcRace(race)}<span class="sub"><i class="fc-swin"></i>wins the row${x.versus && sum ? ` · against ${esc(x.versus)}: ${esc(sum)}` : ""}</span></div>
-    <div class="tbl warm box fc-stbl"><table><thead><tr><th class="l">His reason</th><th class="l">Counts to him</th>${head}<th class="l div">How you know</th></tr></thead><tbody>${body}</tbody></table></div>
+    ${stTable('class="warm fc-stbl"', `<tr><th class="l">His reason</th><th class="l">Counts to him</th>${head}<th class="l div">How you know</th></tr>`, body)}
     ${x.says ? `<div class="fc-sstaff"><p><b>${x.who ? `${esc(x.who)}, your recruiting coordinator:` : "Your recruiting coordinator:"}</b> ${esc(x.says)}</p>${x.move ? `<p class="sub">What could move it: ${esc(x.move)}</p>` : ""}</div>` : ""}
   </div>`;
 }
@@ -799,7 +799,7 @@ screens.portal_desk = async () => {
     const posSel = stMenu('data-fcf2="pos" aria-label="Position"', [["ALL", "Every position"], { group: "Positions", items: POS }, { group: "Groups", items: ["OL", "DL", "DB", "Specialists"] }], k.pos);
     const divs = [["ALL", "Every division"], ["FBS", "FBS"], ["FCS", "FCS"], ["D2", "D2"], ["NAIA", "NAIA"], ["D3", "D3"], ["JUCO", "JUCO"]];
     body = `<div class="filters">${posSel}${fcSeg("fcp", "div", divs, k.div)}<span class="sub fc-note">${esc(x.sit)}</span></div>
-      ${table("fcportal", cols, x.entrants, { sort: null, empty: open ? "Nobody in the portal matches." : "The portal is closed: entrants come when a window opens.", groups: [{ t: "Player", span: 7 }, { t: "Your staff", span: 2, div: true }, { t: "His move", span: 3, div: true }, { t: "Yours", span: 1, div: true }] })}`;
+      ${table("fcportal", cols, x.entrants, { sort: null, total: x.shown, noun: ["player", "players"], empty: open ? "Nobody in the portal matches." : "The portal is closed: entrants come when a window opens.", groups: [{ t: "Player", span: 7 }, { t: "Your staff", span: 2, div: true }, { t: "His move", span: 3, div: true }, { t: "Yours", span: 1, div: true }] })}`;
   } else if (k.tab === "targets") {
     body = table("fcptargets", [
       { k: "name", t: "Player", l: true, f: (r) => fcLink("portal_file", r.name, { id: r.id }) },
@@ -832,7 +832,7 @@ screens.portal_desk = async () => {
       { k: "why", t: "What your staff hears", l: true, wrap: true, tip: "The loudest pull away and the loudest reason he has to stay, as your staff hears them, and what of yours would keep him", f: (r) => `${esc(r.why ? r.why[0].toUpperCase() + r.why.slice(1) : "-")}${r.hold ? `<br><small class="sub">Holding him: ${esc(r.hold)}</small>` : ""}${r.stay && r.stay.keep.length ? `<br><small class="sub">Would keep him: ${esc(r.stay.keep.join("; ").toLowerCase())}</small>` : ""}` },
       { k: "nil", t: "NIL now", f: (r) => (r.nil ? money(r.nil) : '<span class="muted">-</span>') },
       { k: "talk", t: "Your talk", l: true, div: true, v: (r) => (r.talk ? 1 : 0), f: (r) => (r.talk ? `<small>${esc(r.talk.date)}: ${esc(r.talk.answer)}</small>` : r.in_portal ? "" : `<button class="st-btn small glass" data-fc="talk" data-id="${r.id}">Talk to him</button>`) },
-    ], x.roster, { sort: "rank", groupBy: null })}`;
+    ], x.roster, { sort: "rank", groupBy: null, pin: 2 })}`;
   } else {
     body = `<p class="sub">Players elsewhere with whispers that they may leave. Calling one before he enters is tampering: the NCAA rarely proves it, but word gets around about one call in eight.</p>
     ${table("fcpwhisper", [
@@ -949,7 +949,7 @@ screens.nil_desk = async () => {
     ? x.portal.map((p) => `<div class="item"><span class="when">${money(p.nil)}</span><span>${playerLink(p.id, p.name, "Recruiting")} <small class="sub">· ${esc(p.pos)} from ${teamLink(p.from)}</small>${parts(p)}</span></div>`).join("")
     : '<div class="empty">No portal offers carry money.</div>';
   const hist = x.history.length
-    ? `<div class="tbl warm"><table><thead><tr><th class="l">Season</th><th>NIL budget</th><th>From boosters</th></tr></thead><tbody>${x.history.map((h) => `<tr><td class="l">${h.season}</td><td>${m(h.budget)}</td><td>${m(h.boosters)}</td></tr>`).join("")}</tbody></table></div>`
+    ? `${stTable('class="warm"', `<tr><th class="l">Season</th><th>NIL budget</th><th>From boosters</th></tr>`, `${x.history.map((h) => `<tr><td class="l">${h.season}</td><td>${m(h.budget)}</td><td>${m(h.boosters)}</td></tr>`).join("")}`)}`
     : '<div class="empty">No seasons yet.</div>';
   const cards = two
     ? `<div class="fc-nilcards"><div class="fc-nilcard"><b>Revenue share · you set it</b><span>The school pays it, under the House cap. Your number is his number.</span></div>

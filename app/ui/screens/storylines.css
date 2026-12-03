@@ -67,6 +67,18 @@
   --sl-sheet: #ffffff;
   --sl-scrim: rgba(20, 20, 26, .38);
 }
+/* Showtime's tables in the Press Box: flat rows on its hairlines, the head
+   and the pinned name on the sheet's colour when the table scrolls. */
+.sl {
+  --st-table-label: var(--sl-faint);
+  --st-table-hair: var(--sl-line);
+  --st-table-hover: var(--sl-hover);
+  --st-table-zebra: transparent;
+  --st-table-head: var(--sl-sheet);
+  --st-table-pin: var(--sl-sheet);
+  --st-table-mine: var(--sl-gold-bg);
+  --st-table-mark: var(--sl-gold);
+}
 
 /* ---------- shared ---------- */
 .sl .panel { border-radius: 24px; }

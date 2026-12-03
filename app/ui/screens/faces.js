@@ -187,7 +187,7 @@
     // Marked data-face-dot, never data-fc: that is the recruiting desks'
     // click (fo-college.js), which swallowed every click on a name in a
     // table (Cain, 2026-11-02).
-    const links = [...view.querySelectorAll(".tbl td a.link.name[data-go=player]:not([data-face-dot])")];
+    const links = [...view.querySelectorAll(".st-table td a.link.name[data-go=player]:not([data-face-dot])")];
     if (!links.length) return;
     const need = [];
     for (const a of links) {
@@ -476,7 +476,7 @@
       }).join("");
       review = `<div class="panel"><h2>Review <small>${IMP.rows.length} picture${IMP.rows.length === 1 ? "" : "s"} · ${n} to import</small></h2>
         <p class="sub">Each picture is cropped to his face automatically (4:5). Untick any you don't want; pick the player where a name is shared.</p>
-        <div class="tbl"><table><thead><tr><th></th><th></th><th class="l">File</th><th class="l">Player</th><th class="l">Matched</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${stTable("", `<tr><th></th><th></th><th class="l">File</th><th class="l">Player</th><th class="l">Matched</th></tr>`, rows)}
         <div style="display:flex;gap:10px"><button class="st-btn small primary" data-fact="import-go">Import ${n} photo${n === 1 ? "" : "s"}</button><button class="st-btn small glass" data-fact="import-cancel">Cancel</button></div></div>`;
     }
     const past = b.batches.length

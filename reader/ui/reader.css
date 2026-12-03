@@ -213,23 +213,75 @@ a.tile:hover { text-decoration: none; background: #171a20; }
 .kv span:last-child { font-stretch: 80%; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
 
-/* Tables. */
-.tbl { overflow-x: auto; border-radius: 12px; }
-table { border-collapse: collapse; width: 100%; }
-th { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); text-align: left; padding: 10px; border-bottom: 1px solid var(--line-2); white-space: nowrap; position: relative; }
-th.sort { cursor: pointer; }
-th.sort:hover { color: var(--text); }
-th.dbgc { border-bottom: 1px dashed rgba(255, 255, 255, .35); }
-th .arrow { margin-left: 4px; color: var(--text); }
-td { padding: 9px 10px; border-bottom: 1px solid rgba(255, 255, 255, .06); font-size: 13px; line-height: 1.4; vertical-align: top; max-width: 520px; min-width: 64px; overflow-wrap: break-word; }
-td a { white-space: nowrap; }
-td.n, th.n { text-align: right; }
-td.n { font-stretch: 68%; font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 700; white-space: nowrap; }
-td.dbgc { background: rgba(255, 255, 255, .025); }
-tr.click { cursor: pointer; }
-tr.click:hover td { background: rgba(255, 255, 255, .035); }
-tr.cur td { background: rgba(167, 25, 48, .18); }
-td a { font-weight: 700; }
+/* The table: Showtime's <st-table>, built by stTable() in showtime.js
+   (ui/showtime/README.md, "Table"). The Reader loads no Showtime styles, so
+   these rules draw the part in the Reader's colours, with the part's own
+   tokens (--st-table-*, --st-row, --st-cell, --st-fill, --st-mark). Words
+   read from the left in a table of words (every table here is one), numbers
+   ("num") from the right in the condensed figures; the first column stays
+   put when a wide table scrolls sideways; a search and a count from 16 rows,
+   a column picker from 8 columns. The Reader's own .wrap is its page column,
+   so no cell here takes it. Every token is named here, unset (initial), so
+   each rule below falls back to the Reader's own look until a table sets one. */
+:root { --st-table-fg: initial; --st-table-label: initial; --st-table-hair: initial; --st-table-hover: initial; --st-table-head: initial; --st-table-pin: initial; --st-table-fill: initial; --st-table-mine: initial; --st-table-on: initial; --st-table-mark: initial; --st-table-size: initial; --st-table-pad: initial; --st-table-head-size: initial; --st-table-head-pad: initial; --st-table-max: initial; --st-table-min: initial; --st-row: initial; --st-cell: initial; --st-fill: initial; --st-mark: initial; }
+st-table { display: block; position: relative; min-width: 0; max-width: 100%; }
+st-table[hidden] { display: none; }
+.st-table-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 8px; }
+.st-table-gap { flex: 1 1 0; min-width: 0; }
+.st-table-count { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-table-find { width: 200px; max-width: 100%; height: 30px; margin: 0; padding: 0 12px; border: 1px solid var(--fill-3); border-radius: 10px; background: var(--fill-1); color: var(--text); font-size: 13px; outline: none; }
+.st-table-find:focus { border-color: var(--text-3); }
+.st-table-find::placeholder { color: var(--text-3); }
+.st-table-pick { height: 30px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fill-2); color: var(--text-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.st-table-pick:hover, .st-table-pick[aria-expanded="true"] { background: var(--fill-3); color: var(--text); }
+.st-table-box { position: relative; overflow: auto; max-height: var(--st-table-max, none); border-radius: 12px; background: var(--st-table-fill, transparent); overscroll-behavior-x: contain; }
+.st-table-box > table { width: 100%; min-width: var(--st-table-min, 0); border-collapse: separate; border-spacing: 0; color: var(--st-table-fg, var(--text)); font-size: var(--st-table-size, 13px); line-height: 1.4; }
+.st-table th { position: sticky; top: 0; z-index: 2; padding: var(--st-table-head-pad, 10px); border-bottom: 1px solid var(--st-table-hair, var(--line-2)); color: var(--st-table-label, var(--text-3)); font-size: var(--st-table-head-size, 11px); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; text-align: right; white-space: nowrap; vertical-align: bottom; }
+.st-table th[data-sort] { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.st-table th[data-sort]:hover { color: var(--text); }
+.st-table th[aria-sort="descending"]::after { content: " ↓"; color: var(--text); }
+.st-table th[aria-sort="ascending"]::after { content: " ↑"; color: var(--text); }
+.st-table td { padding: var(--st-table-pad, 9px 10px); border-bottom: 1px solid var(--st-table-hair, rgba(255, 255, 255, .06)); text-align: right; white-space: nowrap; vertical-align: top; max-width: 520px; min-width: 64px; overflow-wrap: break-word; background-image: var(--st-fill, none), linear-gradient(var(--st-cell, transparent), var(--st-cell, transparent)), linear-gradient(var(--st-row, transparent), var(--st-row, transparent)); }
+.st-table td a { font-weight: 700; white-space: nowrap; }
+.st-table :is(th, td).l { text-align: left; }
+.st-table :is(th, td).num { text-align: right; white-space: nowrap; }
+.st-table td.num { font-stretch: 68%; font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 700; }
+.st-table :is(th, td).div { border-left: 1px solid var(--st-table-hair, var(--line-2)); }
+.st-table-text :is(th, td) { text-align: left; }
+.st-table-text td { white-space: normal; }
+.st-table th.dbgc { border-bottom-style: dashed; border-bottom-color: rgba(255, 255, 255, .35); }
+.st-table td.dbgc { --st-cell: rgba(255, 255, 255, .025); }
+.st-table tbody tr > :first-child { box-shadow: inset 3px 0 0 var(--st-mark, transparent); }
+:where(.st-table tbody tr:not(.group, .st-empty, .spacer):hover), :where(.st-table tbody tr:hover + tr.sub), :where(.st-table tbody tr:has(+ tr.sub:hover)) { --st-row: var(--st-table-hover, rgba(255, 255, 255, .035)); }
+.st-table tbody tr:is(.mine, .hi) { --st-row: var(--st-table-mine, rgba(167, 25, 48, .14)); }
+.st-table tbody tr.on { --st-row: var(--st-table-on, rgba(167, 25, 48, .18)); --st-mark: var(--st-table-mark, var(--accent)); }
+.st-table tbody tr.group { --st-row: var(--fill-1); }
+.st-table tbody tr.group td { color: var(--st-table-label, var(--text-3)); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; text-align: left; white-space: normal; }
+.st-table tbody tr:has(+ tr.sub) td { border-bottom-color: transparent; }
+.st-table tbody tr.sub td { padding-top: 0; text-align: left; white-space: normal; }
+.st-table tr.st-empty td { text-align: left; white-space: normal; color: var(--text-3); }
+.st-table .st-off, .st-table tr.st-out { display: none; }
+.st-table-none { margin: 0; padding: 14px 10px; color: var(--text-3); font-size: 13px; }
+/* The pinned columns: the first by default, up to three (how.pin). */
+st-table:not([data-pin="0"]) tr > :first-child:not([colspan]), st-table:is([data-pin="2"], [data-pin="3"]) tr:not(:has(> [colspan])) > :nth-child(2), st-table[data-pin="3"] tr:not(:has(> [colspan])) > :nth-child(3) { position: sticky; left: 0; z-index: 1; }
+st-table:is([data-pin="2"], [data-pin="3"]) tr:not(:has(> [colspan])) > :nth-child(2) { left: var(--st-pin1, 0px); }
+st-table[data-pin="3"] tr:not(:has(> [colspan])) > :nth-child(3) { left: var(--st-pin2, 0px); }
+st-table:not([data-pin="0"]) thead tr > :first-child:not([colspan]), st-table:is([data-pin="2"], [data-pin="3"]) thead tr:not(:has(> [colspan])) > :nth-child(2), st-table[data-pin="3"] thead tr:not(:has(> [colspan])) > :nth-child(3) { z-index: 3; }
+st-table[data-pin="1"] tr > :first-child:not([colspan]), st-table[data-pin="2"] tr:not(:has(> [colspan])) > :nth-child(2), st-table[data-pin="3"] tr:not(:has(> [colspan])) > :nth-child(3) { border-right: 1px solid transparent; }
+st-table[data-sx]:not([data-pin="0"]) tr > :first-child:not([colspan]), st-table[data-sx]:is([data-pin="2"], [data-pin="3"]) tr:not(:has(> [colspan])) > :nth-child(2), st-table[data-sx][data-pin="3"] tr:not(:has(> [colspan])) > :nth-child(3) { background-color: var(--st-table-pin, var(--raised)); }
+st-table[data-sx][data-pin="1"] tr > :first-child:not([colspan]), st-table[data-sx][data-pin="2"] tr:not(:has(> [colspan])) > :nth-child(2), st-table[data-sx][data-pin="3"] tr:not(:has(> [colspan])) > :nth-child(3) { border-right-color: var(--st-table-hair, var(--line-2)); }
+st-table[data-sy] thead th { background-color: var(--st-table-head, var(--raised)); }
+/* The column picker, drawn in the menu's list. */
+.st-table-cols { min-width: 200px; }
+.st-table-cols .st-menu-item { width: 100%; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.st-table-cols .st-menu-item:hover, .st-table-cols .st-menu-item:focus-visible { background: var(--fill-2); outline: none; }
+.st-table-cols .st-menu-item[aria-pressed="true"]::before { content: ""; position: absolute; left: 12px; top: 50%; width: 9px; height: 5px; border: solid currentColor; border-width: 0 0 2px 2px; transform: translateY(-70%) rotate(-45deg); }
+.st-table-cols .st-menu-item[aria-disabled="true"] { color: var(--text-3); cursor: default; background: none; }
+.st-table-cols .st-table-all { margin-top: 4px; padding-left: 12px; color: var(--text-2); box-shadow: 0 -1px 0 var(--line-2); }
+/* The Reader's tables: the snaps of a replay, a panel's rows, the bars. */
+st-table.snaplist { --st-table-max: 420px; }
+st-table.pnltbl { --st-table-max: 520px; }
+st-table.bars { --st-table-pad: 8px 10px; }
 .pager { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 
 /* Charts. */
@@ -286,12 +338,10 @@ pre.copy { margin: 0; padding: 18px; border-radius: 16px; background: var(--grou
 .mk.code { color: var(--text); background: var(--fill-3); letter-spacing: .04em; }
 .pnl .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; justify-content: space-between; }
 .says { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text); max-width: 100ch; }
-table.bars td { padding-top: 8px; padding-bottom: 8px; }
 .bar { height: 10px; border-radius: 999px; background: var(--fill-2); overflow: hidden; min-width: 90px; }
 .bar span { display: block; height: 100%; border-radius: 999px; background: #f0607c; }
 .bar.r span { background: #7c818c; }
-table.matrix td.heat { text-align: right; min-width: 64px; }
-table.matrix td.click, tr.click, .click { cursor: pointer; }
+.click { cursor: pointer; }
 .funnel { display: flex; flex-direction: column; gap: 10px; }
 .fstage { display: grid; grid-template-columns: minmax(180px, 300px) 1fr; gap: 14px; align-items: center; }
 .fstage .fl { display: flex; flex-direction: column; gap: 2px; }
@@ -374,10 +424,9 @@ a.bd:hover { text-decoration: none; filter: brightness(1.12); }
 .drv-f b { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; }
 .seg-near { background: var(--near); } .seg-off { background: var(--off); } .seg-far { background: var(--far); } .seg-dim { background: var(--text-3); }
 .drv-r { font-weight: 600; } .t-dim { color: var(--text-3); }
-.pbp td { vertical-align: top; }
-.pbp-q td { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); background: var(--fill-1); }
-.pbp-sc td { background: rgba(48, 209, 88, .06); }
-.pbp-to td { background: rgba(255, 55, 95, .07); }
+st-table.pbp { --st-table-max: 760px; }
+.st-table tr.pbp-sc { --st-row: rgba(48, 209, 88, .06); }
+.st-table tr.pbp-to { --st-row: rgba(255, 55, 95, .07); }
 .strip { display: flex; flex-wrap: wrap; gap: 6px; }
 .strip-it { display: flex; flex-direction: column; align-items: center; min-width: 62px; padding: 8px 6px; border-radius: 10px; border: 2px solid transparent; color: var(--text); text-decoration: none; font-size: 12px; }
 .strip-it b { font-size: 13px; }

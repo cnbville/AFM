@@ -157,7 +157,7 @@ async function trLeague(K) {
   const legend = trLegend([{ name: "Average team", cls: "tr-s1" }, { name: "Middle half of teams", cls: "tr-bandsw", h8: "TrBand" }]);
   const heads = ["Season", ...x.stats.map((s) => s.label)];
   const rows = x.rows.slice().reverse().map((r) => [r.year, ...r.cells.map((c) => (c ? `${esc(c.text)} <small class="muted">${esc(c.lo_text)}–${esc(c.hi_text)}</small>` : "–"))]);
-  const table = `<div class="tbl"><table><thead><tr>${heads.map((h, i) => `<th class="${i ? "" : "l"}"${trH8(i ? x.stats[i - 1].h8 : "")}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i ? "" : "l"}">${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const table = `${stTable("", `<tr>${heads.map((h, i) => `<th class="${i ? "" : "l"}"${trH8(i ? x.stats[i - 1].h8 : "")}>${esc(h)}</th>`).join("")}</tr>`, `${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i ? "" : "l"}">${v}</td>`).join("")}</tr>`).join("")}`)}`;
   const src = x.depth < 2 ? '<p class="dt-src">Formation, personnel and coverage numbers need film charting at this level; your seat has ' + (x.depth ? "play by play" : "box scores") + " here.</p>" : "";
   return `${bar}${trPicker("trpick", x.menu, x.stats)}${legend}<div class="tr-grid3">${charts}</div><section class="panel dt-panel"><h2>Season by season</h2>${table}</section>${src}`;
 }
@@ -184,7 +184,7 @@ async function trTeam(K) {
   const legend = trLegend([{ name: x.team.name, cls: "tr-s1" }, { name: "League average", cls: "tr-ref" }, { name: "Middle half of its league", cls: "tr-bandsw", h8: "TrBand" }]);
   const heads = ["Season", "League", "Record", ...x.stats.map((s) => s.label)];
   const rows = x.rows.slice().reverse().map((r) => [r.year, esc(r.group || ""), esc(r.record || ""), ...r.cells.map((c) => `${esc(c.text || "–")}${c.rank ? ` <small class="dt-rk2">${c.rank}</small>` : ""}`)]);
-  const table = `<div class="tbl"><table><thead><tr>${heads.map((h, i) => `<th class="${i < 3 ? "l" : ""}"${trH8(i > 2 ? x.stats[i - 3].h8 : "")}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i < 3 ? "l" : ""}">${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const table = `${stTable("", `<tr>${heads.map((h, i) => `<th class="${i < 3 ? "l" : ""}"${trH8(i > 2 ? x.stats[i - 3].h8 : "")}>${esc(h)}</th>`).join("")}</tr>`, `${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i < 3 ? "l" : ""}">${v}</td>`).join("")}</tr>`).join("")}`)}`;
   const head = `<div class="tbar">${teamChip(x.team, 22)}<span class="tspace"></span>${dtSeg("trall", [["", "Last 10 seasons"], ["1", "Every season"]], K.all ? "1" : "")}${linkTo("teamdata", { kind: x.team.ref.kind, id: x.team.ref.id }, "Team data", "gochip")}</div>`;
   return `${finder}${head}${trPicker("trtpick", x.menu, x.stats)}${legend}<div class="tr-grid3">${charts}</div><section class="panel dt-panel"><h2>Season by season</h2>${table}<p class="muted small">The small number is the rank in its league that season.</p></section>`;
 }
@@ -217,7 +217,7 @@ async function trCurve(id, P) {
   const legend = trLegend([{ name: x.name, cls: "tr-s1" }, { name: `Usual ${x.group} at each age`, cls: "tr-ref", h8: "TrCurve" }]);
   const heads = ["Season", "Age", "Class", "Team", x.volume, ...x.metrics.map((q) => q.label)];
   const rows = x.seasons.slice().reverse().map((s) => `<tr><td class="l">${s.year}</td><td>${s.age ?? ""}</td><td class="l">${esc(s.class || "")}</td><td class="l">${s.team ? teamA(s.team) : ""}</td><td>${s.vol}${s.qualified ? "" : ' <small class="muted" title="Below the minimum that season">·</small>'}</td>${s.text.map((t, i) => `<td>${esc(t || "–")}${s.pct[i] != null ? ` <small class="dt-rk2" title="Percentile among ${s.field} qualifiers">${s.pct[i]}</small>` : ""}</td>`).join("")}</tr>`).join("");
-  const table = `<div class="tbl"><table><thead><tr>${heads.map((h, i) => `<th class="${i === 0 || i === 2 || i === 3 ? "l" : ""}"${trH8(i > 4 ? x.metrics[i - 5].key : i === 4 ? "Vol" : "")}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  const table = `${stTable("", `<tr>${heads.map((h, i) => `<th class="${i === 0 || i === 2 || i === 3 ? "l" : ""}"${trH8(i > 4 ? x.metrics[i - 5].key : i === 4 ? "Vol" : "")}>${esc(h)}</th>`).join("")}</tr>`, rows)}`;
   const comps = await trComps(id, P, x);
   return `<section class="panel dt-panel tr-panel"><header><div><div class="st-label">${esc(x.group)} card · ${x.charted ? "charted" : "box score"}${x.since ? ` · seasons since ${x.since}` : ""}</div><h2${trH8(m.key)}>${esc(m.label)} by age</h2></div>${metricSel}</header>${legend}${chart}<p class="muted small">The usual curve is the average qualifier at his position at each age (an age shows once ${x.curve_min} seasons count). ${esc(x.outcome.text)}.</p></section>
     <section class="panel dt-panel"><h2>Season by season</h2>${table}<p class="muted small">The small number is his percentile among that season's qualifiers.</p></section>${comps}`;
@@ -292,7 +292,7 @@ async function cmpPlayers(K) {
     const s = p.seasons.find((q) => (by === "age" ? q.age : q.class_n) === v);
     return s ? `<td class="l"><b>${s.year}</b> ${first.map((m, i) => `<span class="tr-mini">${esc(m.label)} ${esc(s.text[i] || "–")}${s.pct[i] != null ? ` <small>${s.pct[i]}</small>` : ""}</span>`).join("")}</td>` : '<td class="l muted">–</td>';
   }).join("")}</tr>`).join("");
-  const linedPanel = `<section class="panel dt-panel"><h2>Every season, lined up by ${by}</h2><div class="tbl"><table><thead><tr><th class="l">${by === "age" ? "Age" : "Year"}</th>${P.map((p, i) => `<th class="l"><i class="tr-sw ${cmpColor(i)}"></i> ${esc(p.name)}</th>`).join("")}</tr></thead><tbody>${lined}</tbody></table></div></section>`;
+  const linedPanel = `<section class="panel dt-panel"><h2>Every season, lined up by ${by}</h2>${stTable("", `<tr><th class="l">${by === "age" ? "Age" : "Year"}</th>${P.map((p, i) => `<th class="l"><i class="tr-sw ${cmpColor(i)}"></i> ${esc(p.name)}</th>`).join("")}</tr>`, lined)}</section>`;
   const next = `<section class="panel dt-panel"><h2>What came next</h2><ul class="tr-next2">${P.map((p, i) => `<li><i class="tr-sw ${cmpColor(i)}"></i>${trWho(p)}<span>${esc(p.outcome.text)}</span></li>`).join("")}</ul></section>`;
   return `${bar}${tools}${barsPanel}${linedPanel}${next}`;
 }
@@ -313,7 +313,7 @@ async function cmpTeams(K) {
   const heads = `<tr><th class="l">Number</th>${x.teams.map((t, i) => `<th class="l"><i class="tr-sw ${cmpColor(i)}"></i> ${esc(t.team.name)}<small class="muted"> ${t.year || ""}${t.record ? ` · ${esc(t.record)}` : ""}${t.group ? ` · ${esc(t.group)}` : ""}</small></th>`).join("")}</tr>`;
   let unit = "";
   const body = x.rows.map((r) => {
-    const cap = r.unit !== unit ? `<tr class="tr-unit"><td colspan="${x.teams.length + 1}">${esc(r.unit)}</td></tr>` : "";
+    const cap = r.unit !== unit ? `<tr class="group tr-unit"><td colspan="${x.teams.length + 1}">${esc(r.unit)}</td></tr>` : "";
     unit = r.unit;
     return `${cap}<tr><td class="l"${trH8(r.h8)}>${esc(r.label)}</td>${x.teams.map((t, i) => {
       if (t.empty) return '<td class="l muted">–</td>';
@@ -321,7 +321,7 @@ async function cmpTeams(K) {
       return `<td class="l"><span class="tr-bar sm"><i class="${cmpColor(i)}" style="width:${c.pct ?? 0}%"></i><b>${esc(c.text || "–")}</b><small>${c.rank ? `${c.rank} of ${t.of}` : ""}</small></span></td>`;
     }).join("")}</tr>`;
   }).join("");
-  return `${bar}<div class="tbar">${ysel}<span class="tspace"></span><span class="muted small">Ranks and bars are within each team's own league that season.</span></div><section class="panel dt-panel"><div class="tbl"><table class="tr-ttbl"><thead>${heads}</thead><tbody>${body}</tbody></table></div></section>`;
+  return `${bar}<div class="tbar">${ysel}<span class="tspace"></span><span class="muted small">Ranks and bars are within each team's own league that season.</span></div><section class="panel dt-panel">${stTable('class="tr-ttbl"', heads, body)}</section>`;
 }
 
 // ---------- Stat finder (item 32, board 55) ----------
@@ -389,7 +389,7 @@ function sfTable(x, find) {
   else if (find === "games") cols = [{ k: "date", t: "Date", l: true, v: (r) => (r.extra ? r.extra.date : ""), f: (r) => (r.extra ? esc(shortTextYear(r.extra.date)) : "") }, who, pos, team, { k: "opp", t: "Opponent", l: true, v: (r) => (r.extra && r.extra.opp ? r.extra.opp.name : ""), f: (r) => (r.extra ? `${r.extra.at ? r.extra.at + " " : ""}${r.extra.opp ? teamA(r.extra.opp) : "?"}` : "") }, { k: "res", t: "Result", l: true, v: (r) => (r.extra ? r.extra.result : "") }, ...vcols];
   else if (find === "streaks") cols = [who, pos, team, { k: "len", t: "Games", tip: "Games in a row that met every condition" }, { k: "from", t: "From", l: true, f: (r) => esc(shortTextYear(r.from)) }, { k: "to", t: "To", l: true, f: (r) => `${esc(shortTextYear(r.to))}${r.running ? ' <span class="tag soft" title="Still going">running</span>' : ""}` }, { k: "seasons", t: "Seasons", l: true }];
   else cols = [{ k: "year", t: "Year", l: true }, who, pos, team, { k: "class", t: "Class", l: true }, { k: "age", t: "Age" }, { k: "games", t: "G", h8: "Games" }, ...vcols];
-  return table("finder:" + find, cols, x.rows.map((r, i) => ({ ...r, _i: i })), { sort: null });
+  return table("finder:" + find, cols, x.rows.map((r, i) => ({ ...r, _i: i })), { sort: null, pin: find === "careers" || find === "streaks" ? 1 : 2 });
 }
 
 // Saved searches: kept in this app's settings, each with the matches seen

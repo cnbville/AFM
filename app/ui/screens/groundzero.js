@@ -49,12 +49,12 @@ function gzNfl(x) {
   const byId = Object.fromEntries((x.open || []).map((p) => [p.id, p]));
   const rows = (x.open || []).map((p) => {
     const at = q.indexOf(p.id);
-    return `<tr><td>${esc(p.club)}</td><td>${playerLink(p.id, p.name)}</td><td>${esc(p.pos)}</td><td class="n">${p.age}</td><td class="n">${p.grade}</td>
-      <td class="n">${x.drafted ? "" : at >= 0 ? `<button class="gz-btn on" data-act="gzqdel" data-id="${p.id}">#${at + 1} · take off</button>` : `<button class="gz-btn" data-act="gzqadd" data-id="${p.id}">Queue</button>`}</td></tr>`;
+    return `<tr><td>${esc(p.club)}</td><td>${playerLink(p.id, p.name)}</td><td>${esc(p.pos)}</td><td class="num">${p.age}</td><td class="num">${p.grade}</td>
+      <td class="num">${x.drafted ? "" : at >= 0 ? `<button class="gz-btn on" data-act="gzqdel" data-id="${p.id}">#${at + 1} · take off</button>` : `<button class="gz-btn" data-act="gzqadd" data-id="${p.id}">Queue</button>`}</td></tr>`;
   }).join("");
   const what = x.drafted ? "The expansion draft is done" : x.lists_in ? `The lists are in: the expansion draft is ${esc(x.draft_day)}` : `Your staff's guess: the lists come in ${esc(x.lists_day)}`;
   const open = `<section class="gz-panel"><div class="gz-ph"><b>The other clubs' open players</b><span>${what} · ${(x.open || []).length} players</span></div>
-    ${rows ? `<div class="gz-tbl"><table><thead><tr><th>Club</th><th>Player</th><th>Pos</th><th class="n">Age</th><th class="n">Staff grade</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="gz-empty">${x.drafted ? "Your picks are on the squad." : "No list yet."}</div>`}</section>`;
+    ${rows ? `${stTable('class="gz-tbl"', `<tr><th>Club</th><th>Player</th><th>Pos</th><th class="num">Age</th><th class="num">Staff grade</th><th></th></tr>`, rows, { text: true })}` : `<div class="gz-empty">${x.drafted ? "Your picks are on the squad." : "No list yet."}</div>`}</section>`;
   const queue = q.length ? q.map((id, k) => { const p = byId[id]; return `<li><span>${k + 1}</span>${p ? `${playerLink(p.id, p.name)} <small>${esc(p.pos)} · ${esc(p.club)}</small>` : `<small>Off the list</small>`}${k ? `<button class="gz-btn" data-act="gzqup" data-id="${id}" aria-label="Move up">↑</button>` : ""}</li>`; }).join("") : "";
   const taken = (x.taken || []).map((p) => `<li>${playerLink(p.id, p.name)} <small>${esc(p.pos)} · ${p.age}</small></li>`).join("");
   const side = `<section class="gz-panel"><div class="gz-ph"><b>${x.drafted ? "Your picks" : "Your queue"}</b><span>${x.drafted ? `${(x.taken || []).length} players` : "your staff takes the rest by grade"}</span></div>
@@ -77,10 +77,10 @@ function gzSchool(x) {
       <div class="gz-stats"><div class="gz-stat"><b>${x.moved}</b><span>moved to you</span></div><div class="gz-stat"><b>${x.stayed}</b><span>chose to stay</span></div></div></section>
       <div class="gz-side"><section class="gz-panel"><div class="gz-ph"><b>Your squad</b></div><div class="gz-kv"><span>Players</span><span><a class="link" data-go="roster">The squad</a></span></div></section></div></div>`;
   }
-  const rows = x.zone.map((p) => `<tr><td>${playerLink(p.id, p.name)}</td><td>${esc(p.pos)}</td><td>${esc(p.grade)}</td><td class="n">${p.grade === "Senior" ? '<span class="gz-dim">Stays</span>' : p.chance >= 100 ? "Moves" : `${p.chance}%`}</td>
-    <td class="n">${p.grade === "Junior" ? (p.pitched ? '<span class="gz-on">Visited</span>' : `<button class="gz-btn" data-act="gzpitch" data-id="${p.id}">Visit his family</button>`) : ""}</td></tr>`).join("");
+  const rows = x.zone.map((p) => `<tr><td>${playerLink(p.id, p.name)}</td><td>${esc(p.pos)}</td><td>${esc(p.grade)}</td><td class="num">${p.grade === "Senior" ? '<span class="gz-dim">Stays</span>' : p.chance >= 100 ? "Moves" : `${p.chance}%`}</td>
+    <td class="num">${p.grade === "Junior" ? (p.pitched ? '<span class="gz-on">Visited</span>' : `<button class="gz-btn" data-act="gzpitch" data-id="${p.id}">Visit his family</button>`) : ""}</td></tr>`).join("");
   return `<div class="gz-main"><section class="gz-panel"><div class="gz-ph"><b>Your zone</b><span>${x.zone.length} players at ${x.parents.map((t) => esc(t.name)).join(", ")} live in it · the first day is ${esc(x.class_day || "in August")}</span></div>
-    ${rows ? `<div class="gz-tbl"><table><thead><tr><th>Player</th><th>Pos</th><th>Grade</th><th class="n">Chance to come</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="gz-empty">No players live in the zone yet.</div>`}</section>
+    ${rows ? `${stTable('class="gz-tbl"', `<tr><th>Player</th><th>Pos</th><th>Grade</th><th class="num">Chance to come</th><th></th></tr>`, rows, { text: true })}` : `<div class="gz-empty">No players live in the zone yet.</div>`}</section>
     <div class="gz-side"><section class="gz-panel"><div class="gz-ph"><b>The families choose</b><span>${x.pitched} of ${x.pitches} home visits</span></div>
       <p class="gz-note">Freshmen and sophomores in the zone must move. Juniors choose: a starter where he is tends to stay, a backup goes where he'd play, and your visit helps. Seniors finish where they started. The new freshmen come with the class.</p>
       <div class="gz-kv"><span>Old school</span><span>${x.parents.map((t) => teamLink(t)).join(", ")}</span></div></section></div></div>`;

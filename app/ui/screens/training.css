@@ -110,7 +110,7 @@
 .tr-dboard { display: grid; gap: 12px; }
 .tr-dform { display: grid; gap: 12px; }
 .tr-dform .gd-form { grid-template-columns: 100px minmax(0, 1fr); gap: 8px 12px; }
-.tr-dform tr.on td { background: var(--fill-1); }
+.tr-dform tr.on { --st-row: var(--fill-1); }
 .tr-field { width: 100%; height: auto; display: block; border-radius: 14px; background: linear-gradient(180deg, #1d3b26, #17301f); }
 .tr-field.small { border-radius: 8px; }
 .tr-field .yd { stroke: rgba(255,255,255,.18); stroke-width: 1; }
@@ -299,7 +299,7 @@
 .tw-says { display: block; min-width: 170px; max-width: 230px; white-space: normal; font-size: 12px; line-height: 1.35; color: var(--fg2); }
 .tw-says.amber { color: var(--tw-amber); }
 .tw-rustc { display: inline-block; max-width: 96px; white-space: normal; line-height: 1.3; }
-[data-table="trprep"] td .tw-l2 { margin-top: 1px; }
+st-table[data-key="trprep"] td .tw-l2 { margin-top: 1px; }
 
 /* panels */
 .tw-g3 { margin-top: 14px; gap: 12px; }
@@ -320,9 +320,6 @@
 .tw-fam { display: grid; grid-template-columns: 116px minmax(0, 1fr) 132px; gap: 8px; align-items: center; font-size: 12px; margin-bottom: 6px; }
 .tw-fam .tw-bar { margin: 0; }
 .tw-fam .v { color: var(--fg3); text-align: right; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tw-small { width: 100%; border-collapse: collapse; font-size: 12px; }
-.tw-small th { text-align: left; font-size: 10px; letter-spacing: .11em; text-transform: uppercase; color: var(--fg3); font-weight: 600; padding: 0 8px 6px 0; }
-.tw-small td { padding: 6px 8px 6px 0; border-top: 1px solid var(--hair); vertical-align: top; }
 .tw-small td.muted { color: var(--fg3); }
 
 /* the side panel */
@@ -347,9 +344,9 @@
 @media (max-width: 860px) { .tw-head, .tw-sum, .tw-g3, .tw-g2 { grid-template-columns: 1fr; } .tw-h1 { font-size: 26px; } }
 @media (prefers-reduced-motion: reduce) { .tw-side { animation: none; } }
 /* The prep table fits a laptop: its heads and longer cells wrap when it's short of room. */
-.tbl[data-table="trprep"] thead th { white-space: normal; vertical-align: bottom; hyphens: manual; }
-.tbl[data-table="trprep"] td.wrap { min-width: 84px; }
-.tbl[data-table="trprep"] td.wrap .tw-says { min-width: 150px; }
+st-table[data-key="trprep"] thead th { white-space: normal; }
+st-table[data-key="trprep"] td.wrap { min-width: 84px; }
+st-table[data-key="trprep"] td.wrap .tw-says { min-width: 150px; }
 
 /* ---------- the Development tab (individual practice topic 9b) ---------- */
 .dv { display: grid; gap: 14px; }

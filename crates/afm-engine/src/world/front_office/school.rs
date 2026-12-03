@@ -1359,71 +1359,11 @@ pub fn principal_goals(w: &World) -> (i32, Vec<crate::world::folk::boss::Goal>) 
 }
 
 /// Where one of the principal's goals stands now: (in words, on track).
+/// The one reading of a boss's goal (`folk::standing`): the principal's
+/// review, the school's review and the scoreboard all read it.
 pub fn principal_goal_now(w: &World, h: usize, g: &crate::world::folk::boss::Goal) -> (String, bool) {
-    use crate::world::folk::boss::GoalKind as K;
-    let (wins, _) = if g.season == w.year { w.hs_record(h).unwrap_or((0, 0)) } else { (0, 0) };
-    let roster: Vec<usize> =
-        w.high_schools[h].roster.iter().copied().filter(|&i| w.people[i].stage == Stage::HighSchool).collect();
-    match g.kind {
-        K::Wins(n) => (format!("{wins} of {n}"), wins >= n as u32),
-        K::Postseason => {
-            let made = g.season == w.year && w.front_office.school.in_playoffs;
-            (if made { "In the field".into() } else { String::new() }, made)
-        }
-        K::Grades => {
-            let n = roster
-                .iter()
-                .filter(|&&i| {
-                    let c = &w.people[i].cal;
-                    c.hs_grade_out > 0 || c.academic_sit || c.fall_ineligible
-                })
-                .count();
-            (format!("{n} ruled out, 2 at most"), n <= 2)
-        }
-        K::Clean => {
-            let ids: Vec<u32> = roster.iter().map(|&i| w.people[i].player.id).collect();
-            let n = w
-                .folk
-                .courts
-                .closed
-                .iter()
-                .chain(w.folk.courts.open.iter())
-                .filter(|c| c.opened.year() == g.season && ids.contains(&c.id))
-                .count();
-            (if n == 0 { "No cases".into() } else { format!("{n} case{}", if n == 1 { "" } else { "s" }) }, n == 0)
-        }
-        K::BeatRival => {
-            let team = crate::world::folk::Team::High(h);
-            let Some((rival, game, ..)) = crate::world::folk::facts::rival(w, team) else {
-                return (String::new(), true);
-            };
-            let (_, r) = rival.parts();
-            let played = w
-                .seat_games
-                .iter()
-                .rev()
-                .find(|x| x.date.year() == g.season && x.teams.contains(&r) && x.teams.contains(&h));
-            match played {
-                Some(x) => {
-                    let side = if x.teams[0] == h { 0 } else { 1 };
-                    let won = x.stats.score[side] > x.stats.score[1 - side];
-                    (
-                        format!(
-                            "{} {}-{}",
-                            if won { "Won" } else { "Lost" },
-                            x.stats.score[side],
-                            x.stats.score[1 - side]
-                        ),
-                        won,
-                    )
-                }
-                None => (game.to_string(), false),
-            }
-        }
-        _ => {
-            (String::new(), crate::world::folk::boss::goal_met(w, crate::world::folk::Team::High(h), g.kind, g.season))
-        }
-    }
+    let r = crate::world::folk::standing::of(w, crate::world::folk::Team::High(h), g.kind, g.season);
+    (r.now, r.pass)
 }
 
 /// Which of the four wants a principal's goal serves.

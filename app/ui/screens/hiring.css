@@ -40,7 +40,7 @@
 .hr-mini { display: inline-grid; gap: 4px; width: 52px; vertical-align: middle; }
 .hr-mini b { font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .hr-mini .hr-t { height: 4px; }
-.tbl[data-table="hr-cand"] td.wrap { min-width: 150px; max-width: 220px; }
+st-table[data-key="hr-cand"] td.wrap { min-width: 150px; max-width: 220px; }
 
 /* ---------- the offer ---------- */
 .hr-form { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; }

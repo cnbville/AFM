@@ -63,8 +63,6 @@
 .fm-item:first-child { border-top: 0; padding-top: 2px; }
 .fm-item > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .fm-item small { color: var(--sl-dim); font-size: 12px; }
-.fm-tbl { width: 100%; }
-.fm-tbl td, .fm-tbl th { font-size: 13px; }
 
 /* ---------- the queue ---------- */
 .fm-q-row { display: flex; flex-direction: column; gap: 5px; padding: 12px 0; border-top: 1px solid var(--hair); }

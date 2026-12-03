@@ -73,7 +73,7 @@ screens.fo_office = async () => {
     ${alerts.length ? `<div class="fo-alerts">${alerts.map(([t, s, g]) => `<button class="st-banner" data-go="${g}"><span class="st-mark" style="background:var(--gold);color:#000">!</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span></button>`).join("")}</div>` : ""}
     <div class="grid2">
       <div class="panel"><h2>Who handles what <small title="Your own rating: it reads agents' claims and sets how far you can push">${linkTo("you", {}, `Your negotiating ${x.gm ? x.gm.negotiating : "-"}/20`)}</small></h2>
-        <div class="tbl"><table><thead><tr><th class="l">Duty</th><th class="l">What your staff does with it</th><th>Decides</th></tr></thead><tbody>${duties}</tbody></table></div></div>
+        ${stTable("", `<tr><th class="l">Duty</th><th class="l">What your staff does with it</th><th>Decides</th></tr>`, duties)}</div>
       <div style="display:grid;gap:18px">
         <div class="panel"><h2>The league year ahead</h2><div class="items">${ahead}</div></div>
         <div class="panel"><h2>Your moves</h2><div class="items fo-log">${log}</div></div>
@@ -91,7 +91,7 @@ screens.fo_cap = async (a) => {
   const him = a && a.id != null ? x.rows.find((r) => r.id === a.id) : null;
   if (him) {
     him.cls = "kbd";
-    setTimeout(() => { const tr = document.querySelector('.tbl[data-table="fo_cap"] tr.kbd'); if (tr) tr.scrollIntoView({ block: "nearest" }); }, 30);
+    setTimeout(() => { const tr = document.querySelector('st-table[data-key="fo_cap"] tr.kbd'); if (tr) tr.scrollIntoView({ block: "nearest" }); }, 30);
   }
   const book = x.books.map((b) => {
     const used = Math.min(1, (b.committed + b.dead) / (b.cap + (b.carryover || 0)));
@@ -122,7 +122,7 @@ screens.fo_cap = async (a) => {
     <div class="fo-legend"><span><i class="fo-gtd">Underlined</i> fully guaranteed</span><span><i class="fo-void">In italics</i> a void year: only the bonus spread</span><span><i class="neg">In red</i> a release costs room</span><span>Hover a cap number for its parts.</span></div>
     ${table("fo_cap", cols, x.rows, { sort: "y" + yrs[0], groups: [{ t: "", span: 4 }, { t: "Cap number by league year", span: yrs.length, div: true }, { t: "The deal", span: 3, div: true }, { t: `Released today${x.after_june1 ? " (split)" : ""}`, span: 3, div: true }] })}
     <div class="grid2">
-      <div class="panel"><h2>Dead money <small>charge by charge</small></h2><div class="tbl"><table><thead><tr><th class="l">Year</th><th class="l">Player</th><th class="l">Why</th><th>Amount</th></tr></thead><tbody>${dead}</tbody></table></div></div>
+      <div class="panel"><h2>Dead money <small>charge by charge</small></h2>${stTable("", `<tr><th class="l">Year</th><th class="l">Player</th><th class="l">Why</th><th>Amount</th></tr>`, dead)}</div>
       <div class="panel"><h2>Your draft picks <small>the next three drafts</small></h2><div class="fo-picks">${picks}</div></div>
     </div>
   </div></div>`;
@@ -213,7 +213,7 @@ screens.fo_talk = async (a) => {
           <label class="fo-check"><input type="checkbox" data-fo-d="start" ${d.start ? "checked" : ""}> Promise him a starting job</label>
         </div>
         ${pv ? `<div class="st-tiles"><div><b>${foM(pv.total)}</b><small>total</small></div><div><b>${foM(pv.guaranteed)}</b><small>guaranteed</small></div><div><b>${foM(pv.bonus)}</b><small>signing bonus</small></div><div><b>${foM(pv.first_cash)}</b><small>cash in year one</small></div></div>
-        <div class="tbl"><table><thead><tr><th class="l">Year</th><th>Base</th><th>Bonus</th><th>Roster etc.</th><th>Cap number</th><th>Of cap</th><th>Guaranteed</th><th title="Your cap room once this deal is on the books">Room after</th></tr></thead><tbody>${yearsRows}</tbody></table></div>
+        ${stTable("", `<tr><th class="l">Year</th><th>Base</th><th>Bonus</th><th>Roster etc.</th><th>Cap number</th><th>Of cap</th><th>Guaranteed</th><th title="Your cap room once this deal is on the books">Room after</th></tr>`, yearsRows)}
         ${pv.over ? `<div class="fo-warn">Year one is ${foM(pv.over)} over your cap room. A bigger signing bonus, a back-loaded shape${t.voids_ok ? " or void years" : ""} lower it; so does clearing room on the cap sheet.</div>` : ""}` : ""}
         <div class="st-actions">${live ? foBtn("offer", "Make the offer", { id: t.id }, "primary") : ""} ${ask ? foBtn("meet", "Write in his ask", { id: t.id }) : ""} ${t.can_visit ? foBtn("visit", "Bring him in for a visit", { id: t.id }) : ""} ${aiCallBtn(t, t.agent ? "Call his agent" : "Call him")}</div>
         <small class="sub">Minimum for his seasons ${foM(t.minimum)} · cap ${foM(t.cap)} · your room ${foM(t.room)} this year, ${foM(t.room_next)} next.</small>
@@ -296,7 +296,7 @@ screens.fo_trades = async (a = {}) => {
   const givePts = giveP.reduce((s, r) => s + r.points, 0) + pts(x.picks, tr.givePicks, foPickKey);
   const getPts = getP.reduce((s, r) => s + r.points, 0) + (other ? pts(other.picks, tr.getPicks, foPickKey) : 0);
   const pickBox = (list, sel, side) => list.map((p) => `<label class="fo-pickbox ${sel.includes(foPickKey(p)) ? "on" : ""}"><input type="checkbox" data-fo-pick="${side}" data-k="${foPickKey(p)}" ${sel.includes(foPickKey(p)) ? "checked" : ""}>${foPick(p)}<small>${p.points}</small></label>`).join("") || '<span class="muted">No picks to trade.</span>';
-  const plist = (rows, sel, side) => `<div class="tbl fo-tradelist"><table><thead><tr><th></th><th class="l">Player</th><th class="l">Pos</th><th>Age</th><th>Rating</th><th>Cap hit</th><th title="His value over his contract, on your chart">Value</th></tr></thead><tbody>${rows.slice().sort((a, b) => sel.includes(b.id) - sel.includes(a.id) || mid(b.ovr) - mid(a.ovr)).map((r) => `<tr class="${sel.includes(r.id) ? "on" : ""}"><td><input type="checkbox" data-fo-pl="${side}" data-id="${r.id}" ${sel.includes(r.id) ? "checked" : ""} ${r.no_trade ? 'title="No-trade clause"' : ""}></td><td class="l">${playerLink(r.id, r.name)}${r.no_trade ? ' <span class="st-pill">NTC</span>' : ""}${r.block ? ' <span class="st-pill gold">Block</span>' : ""}</td><td class="l">${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td>${foM(r.hit)}</td><td class="${r.points < 0 ? "neg" : ""}">${r.points}</td></tr>`).join("")}</tbody></table></div>`;
+  const plist = (rows, sel, side) => `${stTable('class="fo-tradelist"', `<tr><th></th><th class="l">Player</th><th class="l">Pos</th><th>Age</th><th>Rating</th><th>Cap hit</th><th title="His value over his contract, on your chart">Value</th></tr>`, `${rows.slice().sort((a, b) => sel.includes(b.id) - sel.includes(a.id) || mid(b.ovr) - mid(a.ovr)).map((r) => `<tr class="${sel.includes(r.id) ? "on" : ""}"><td><input type="checkbox" data-fo-pl="${side}" data-id="${r.id}" ${sel.includes(r.id) ? "checked" : ""} ${r.no_trade ? 'title="No-trade clause"' : ""}></td><td class="l">${playerLink(r.id, r.name)}${r.no_trade ? ' <span class="st-pill">NTC</span>' : ""}${r.block ? ' <span class="st-pill gold">Block</span>' : ""}</td><td class="l">${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td>${foM(r.hit)}</td><td class="${r.points < 0 ? "neg" : ""}">${r.points}</td></tr>`).join("")}`, { pin: 2 })}`;
   const calls = x.calls.filter((c) => !c.answered).map((c) => `<div class="fo-call">${mark(c.team, 40)}<div><b>${teamLink(c.team)} call about ${c.player ? playerLink(c.player.id, c.player.name) : "a player"}</b><small>They offer ${c.picks.map(foPick).join(" ")} · answer by ${esc(c.until)}</small></div><div class="st-actions">${foBtn("call", "Accept", { k: c.k, yes: 1 }, "primary")} ${foBtn("call", "Turn down", { k: c.k, yes: 0 })}</div></div>`).join("");
   const ans = tr.answer;
   const condOpts = tr.givePicks.length && tr.get.length ? `<div class="fo-cond"><label class="fo-check"><input type="checkbox" data-fo-cond="on" ${tr.cond ? "checked" : ""}> Make one of your picks conditional</label>${tr.cond ? `${stMenu('data-fo-cond="pick" aria-label="The pick"', x.picks.filter((p) => tr.givePicks.includes(foPickKey(p)) && p.round > 1).map((p) => [foPickKey(p), p.text]), tr.cond.pick)} moves up a round ${stMenu('data-fo-cond="kind" aria-label="On what"', [["games", "if he plays in"], ["starts", "if he starts"], ["pro_bowl", "if he makes the Pro Bowl"], ["snaps", "if he plays"]], tr.cond.kind)}${tr.cond.kind !== "pro_bowl" ? `<input type="number" min="1" max="${tr.cond.kind === "snaps" ? 100 : 17}" data-fo-cond="n" value="${tr.cond.n || 8}"> ${tr.cond.kind === "snaps" ? "% of the snaps" : "games"}` : ""} · ${stMenu('data-fo-cond="player" aria-label="Who"', getP.map((r) => [r.id, r.name]), tr.cond.player)}` : ""}</div>` : "";
@@ -352,7 +352,7 @@ screens.fo_moves = async () => {
     ];
     body = `<p class="sub">Cutdown day is ${esc(x.date)}${x.in >= 0 ? ` (in ${x.in} day${x.in === 1 ? "" : "s"})` : ""}. Your call stands; every player you leave to the staff goes where their ranking puts him. <b>${n("keep")} of ${x.limit}</b> on the 53 · <b>${n("squad")} of ${x.squad_limit}</b> on the squad · ${n("release")} cut.</p>
       <div class="filters">${foOwner("cutdown", x.owner)}</div>
-      ${table("fo_cut", cols, x.rows, { groupBy: (r) => r.pos, empty: "Nobody under contract for the season yet." })}`;
+      ${table("fo_cut", cols, x.rows, { pin: 2, groupBy: (r) => r.pos, empty: "Nobody under contract for the season yet." })}`;
   } else if (tab.t === "Practice squad") {
     const x = await api("fo_squad");
     team = x.team;
@@ -360,8 +360,8 @@ screens.fo_moves = async () => {
     const st = x.street.map((r) => `<tr><td class="l">${playerLink(r.id, r.name)}</td><td class="l">${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td class="l">${r.team ? teamLink(r.team) : '<span class="muted">Unsigned</span>'}</td><td>${x.open ? foBtn("signsquad", "Sign to the squad", { id: r.id }) : ""}</td></tr>`).join("");
     body = `<p class="sub">${x.squad.length} of ${x.limit} on the squad · roster ${x.roster} of ${x.roster_limit}. ${x.protect ? `Protect up to ${x.protect} a week: other clubs can sign the rest to their 53.` : ""} ${x.open ? "" : "Squads are formed at cutdown."}</p>
       <div class="filters">${foOwner("practice_squad", x.owner)}</div>
-      <div class="grid2"><div class="panel"><h2>Your squad</h2><div class="tbl"><table><thead><tr><th class="l">Player</th><th class="l">Pos</th><th>Age</th><th>Rating</th><th title="Game-day elevations this season">Elev.</th><th></th><th></th></tr></thead><tbody>${sq}</tbody></table></div></div>
-      <div class="panel"><h2>Eligible on the street <small>the league's read</small></h2><div class="tbl"><table><thead><tr><th class="l">Player</th><th class="l">Pos</th><th>Age</th><th>Rating</th><th class="l"></th><th></th></tr></thead><tbody>${st}</tbody></table></div></div></div>`;
+      <div class="grid2"><div class="panel"><h2>Your squad</h2>${stTable("", `<tr><th class="l">Player</th><th class="l">Pos</th><th>Age</th><th>Rating</th><th title="Game-day elevations this season">Elev.</th><th></th><th></th></tr>`, sq)}</div>
+      <div class="panel"><h2>Eligible on the street <small>the league's read</small></h2>${stTable("", `<tr><th class="l">Player</th><th class="l">Pos</th><th>Age</th><th>Rating</th><th class="l"></th><th></th></tr>`, st)}</div></div>`;
   } else {
     const x = await api("fo_wire");
     team = x.team;

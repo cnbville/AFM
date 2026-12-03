@@ -37,9 +37,9 @@
 .fo-legend i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--fg2); margin-right: 6px; }
 .fo-legend i.fo-void { font-style: italic; color: var(--fg3); }
 .fo-gtd { box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--gold) 70%, transparent); }
-.fo .tbl td, .fo .tbl thead th { padding-left: 7px; padding-right: 7px; }
-.fo .tbl td .rg { grid-template-columns: 52px 42px; gap: 6px; }
-.fo .tbl td .st-btn.small { padding: 5px 10px; font-size: 12px; border-radius: 9px; }
+.fo st-table { --st-table-pad: 7px; --st-table-head-pad: 9px 7px; }
+.fo .st-table td .rg { grid-template-columns: 52px 42px; gap: 6px; }
+.fo .st-table td .st-btn.small { padding: 5px 10px; font-size: 12px; border-radius: 9px; }
 
 /* Draft picks as small chips. */
 .fo-picks { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -83,8 +83,7 @@
 .fo-builder > h2 st-menu { margin-left: 6px; }
 .fo-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .fo-sides > div { display: grid; gap: 8px; min-width: 0; }
-.fo-tradelist { max-height: 340px; }
-.fo-tradelist tr.on td { background: color-mix(in oklab, var(--accent) 16%, transparent) !important; }
+st-table.fo-tradelist { --st-table-max: 340px; --st-table-on: color-mix(in oklab, var(--accent) 16%, transparent); }
 .fo-tradelist input, .fo-pickbox input { accent-color: var(--accent); }
 .fo-pickbox { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 6px; border-radius: 999px; cursor: pointer; border: 1px solid transparent; }
 .fo-pickbox:hover { background: var(--fill-1); }

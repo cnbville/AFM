@@ -50,14 +50,10 @@
 .p3-seg i.on { background: var(--fg); }
 
 /* rows and tables */
-.p3-t { width: 100%; border-collapse: collapse; font-size: 14px; }
-.p3-t th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--fg3); padding: 10px 14px; border-bottom: 1px solid var(--hair); white-space: nowrap; }
-.p3-t td { padding: 12px 14px; border-bottom: 1px solid var(--hair); vertical-align: middle; font-variant-numeric: tabular-nums; }
-.p3-t tr:last-child td { border-bottom: 0; }
-.p3-t th.r, .p3-t td.r { text-align: right; }
+/* The trade finder's tables: Showtime's table of words, flat, with the
+   pick in hand marked gold. */
+st-table.p3-t { --st-table-zebra: transparent; --st-table-mark: var(--gold); }
 .p3-t td small, .p3-t .sm { display: block; color: var(--fg3); font-size: 12px; margin-top: 2px; font-weight: 400; }
-.p3-t tr.on td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
-.p3-t tr.on td { background: rgba(255,255,255,.03); }
 .p3-t tr.dim td { color: var(--fg3); }
 .p3-t tr.dim td b { color: var(--fg2); font-weight: 600; }
 .p3-t td b { font-weight: 600; }

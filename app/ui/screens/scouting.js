@@ -254,7 +254,7 @@ function scFileLooks(f) {
       { k: "job", t: "Job", l: true },
       { k: "kind", t: "Kind of look", l: true, div: true, f: (r) => `<span class="st-pill">${esc(r.kind)}</span>` },
       { k: "family", t: "Family", l: true },
-    ], rows, { empty: "No looks yet. Ask your staff for one from the top of the file." })}`;
+    ], rows, { pin: 2, empty: "No looks yet. Ask your staff for one from the top of the file." })}`;
 }
 
 function scFileTend(f) {
@@ -466,7 +466,7 @@ screens.draftboard = async () => {
       let g = "";
       if (r.tier !== last) {
         const [n, sub] = tiers[r.tier - 1] || ["Tier " + r.tier, ""];
-        g = `<tr class="grouprow sc-tierrow ${scTierClass(r.tier)}"><td class="l" colspan="9"><b class="st-wide">${esc(n)}</b> <span>${esc(sub)}</span></td></tr>`;
+        g = `<tr class="group sc-tierrow ${scTierClass(r.tier)}"><td colspan="9"><b class="st-wide">${esc(n)}</b> <span>${esc(sub)}</span></td></tr>`;
         last = r.tier;
       }
       const marks = (r.lists || []).map((l) => `<span class="sc-mk" title="${SC_LISTS[l]}">${SC_LIST_SHORT[l]}</span>`).join("") + (r.pfa ? '<span class="sc-mk pfa" title="Priority free agent">PFA</span>' : "");
@@ -480,7 +480,7 @@ screens.draftboard = async () => {
         <td class="l">${r.taken ? '<span class="muted">Taken</span>' : r.choices && r.choices.length ? `<small class="muted">${esc(r.choices.join(", "))}</small>` : ""}</td>
         <td class="sc-move-c"><button class="sc-mini" data-act="sc-move" data-id="${r.id}" data-to="${Math.max(1, r.rank - 1)}" title="Move up one" ${r.rank === 1 ? "disabled" : ""}>▲</button><button class="sc-mini" data-act="sc-move" data-id="${r.id}" data-to="${r.rank + 1}" title="Move down one">▼</button></td></tr>`;
     }).join("");
-    main = `${filt}<div class="tbl warm box sc-boardtbl"><table><thead><tr><th>#</th><th class="l">Player</th><th class="l div">Your grade</th><th class="div" title="The public's consensus rank; LIMB: far from yours">Public</th><th title="The best mock's pick">Mock</th><th class="l" title="V visit · I interview · W workout · M medical recheck">Lists</th><th class="l">Status</th><th>Move</th></tr></thead><tbody>${body || `<tr><td class="l" colspan="9">${scEmpty("Nobody at this position on your board.")}</td></tr>`}</tbody></table></div>`;
+    main = `${filt}${stTable('class="warm sc-boardtbl"', `<tr><th>#</th><th class="l">Player</th><th class="l div">Your grade</th><th class="div" title="The public's consensus rank; LIMB: far from yours">Public</th><th title="The best mock's pick">Mock</th><th class="l" title="V visit · I interview · W workout · M medical recheck">Lists</th><th class="l">Status</th><th>Move</th></tr>`, `${body || `<tr><td class="l" colspan="9">${scEmpty("Nobody at this position on your board.")}</td></tr>`}`, { pin: 2 })}`;
   } else if (tab.t === "Horizontal") {
     const cols = x.groups.map((g) => {
       const list = x.rows.filter((r) => r.group === g && !(k.hideTaken && r.taken)).slice(0, 30);
@@ -552,7 +552,7 @@ function scBoardLists(x) {
     sub = `${SC_LISTS[i]}: ${x.lists[i] ? `${x.lists[i].n} of ${x.lists[i].cap} used` : ""}. Add players from the board's side panel.`;
     cols = [...base, { k: "x", t: "", f: (r) => `<button class="st-btn small glass" data-act="sc-list" data-id="${r.id}" data-list="${i}" data-on="0">Take him off</button>` }];
   }
-  return `${chips}<p class="sub">${esc(sub)}</p>${table("sc-list-" + k.l, cols, rows, { empty: "Nobody on this list." })}`;
+  return `${chips}<p class="sub">${esc(sub)}</p>${table("sc-list-" + k.l, cols, rows, { pin: 2, empty: "Nobody on this list." })}`;
 }
 
 // ---------- the pre-draft season (scouting topic 10) ----------
@@ -601,7 +601,7 @@ screens.warroom = async () => {
   const board = brows.map((r) => {
     let g = "";
     if (r.tier !== last) {
-      g = `<tr class="grouprow sc-tierrow ${scTierClass(r.tier)}"><td class="l" colspan="6"><b class="st-wide">${esc((tiers[r.tier - 1] || [])[0] || "Tier " + r.tier)}</b> <span>${esc((tiers[r.tier - 1] || [])[1] || "")} · ${w.tier_left[r.tier - 1] || 0} left</span></td></tr>`;
+      g = `<tr class="group sc-tierrow ${scTierClass(r.tier)}"><td colspan="6"><b class="st-wide">${esc((tiers[r.tier - 1] || [])[0] || "Tier " + r.tier)}</b> <span>${esc((tiers[r.tier - 1] || [])[1] || "")} · ${w.tier_left[r.tier - 1] || 0} left</span></td></tr>`;
       last = r.tier;
     }
     return `${g}<tr class="${r.dnd ? "sc-dnd" : ""}"><td><b class="st-cond sc-rank">${r.rank}</b></td>
@@ -644,7 +644,7 @@ screens.warroom = async () => {
     ${nowCard}${actions}
     <div class="sc-war">
       <div class="st-glass sc-wcol"><div class="sc-wcol-h"><h2>Your board <small>${w.board.length} left on it</small></h2>${stMenu('class="small" data-act="sc-wargroup" aria-label="Position"', [["All", "Every position"], ...posList], k.group)}</div>
-        <div class="tbl sc-wtbl"><table><thead><tr><th>#</th><th class="l">Player</th><th title="Public rank">Pub</th><th title="Last shot: the last pick he lasts to, by your staff's guess">Last shot</th><th></th></tr></thead><tbody>${board || `<tr><td class="l" colspan="5">${scEmpty("Nobody left on your board here.")}</td></tr>`}</tbody></table></div></div>
+        ${stTable('class="sc-wtbl"', `<tr><th>#</th><th class="l">Player</th><th title="Public rank">Pub</th><th title="Last shot: the last pick he lasts to, by your staff's guess">Last shot</th><th></th></tr>`, `${board || `<tr><td class="l" colspan="5">${scEmpty("Nobody left on your board here.")}</td></tr>`}`, { pin: 2 })}</div>
       <div class="st-glass sc-wcol"><h2>The picks <small>newest first</small></h2><ul class="st-feed sc-feed">${feed || '<li><span></span><span></span><span class="sc-dim">No picks yet.</span></li>'}</ul></div>
       <div class="sc-wright"><div class="st-glass sc-wcol"><h2>Trade calls <small>${w.offers.length}</small></h2>${offers}${quote}</div>
         <div class="st-glass sc-wcol"><h2>Up next</h2><ul class="st-feed sc-feed">${upcoming}</ul></div>
@@ -734,7 +734,7 @@ screens.proscout = async () => {
     body = `<div class="filters"><div class="field" style="min-width:280px"><label>Club</label>${stMenu('data-act="sc-proclub"', [["", "Pick a club"], ...x.clubs.map((c) => [c.ref.id, c.name])], (v) => x.club && x.club.ref.id === v)}</div>${x.club ? `<span class="teamcell">${mark(x.club, 28)} ${teamLink(x.club)}</span>` : ""}</div>
       ${x.club ? table("sc-club", [...readCols, { k: "apy", t: "A year", div: true, v: (r) => (r.contract ? r.contract.apy : 0), f: (r) => (r.contract ? money(r.contract.apy) : "") }, { k: "through", t: "Through", v: (r) => (r.contract ? r.contract.through : 0), f: (r) => (r.contract ? r.contract.through : "") }], x.roster) : `<div class="panel warm">${scEmpty("Pick a club to see its roster through your pro staff's eyes.")}</div>`}`;
   } else if (tab.t === "Tryouts") {
-    body = table("sc-try", [{ k: "date", t: "Date", l: true }, { k: "name", t: "Name", l: true, f: (r) => scName(r.id, r.name) }, { k: "pos", t: "Pos", l: true }, { k: "school", t: "Where", l: true, f: scWhere }, { k: "x", t: "", f: scSign }], x.tryouts, { empty: "No tryouts yet." });
+    body = table("sc-try", [{ k: "date", t: "Date", l: true }, { k: "name", t: "Name", l: true, f: (r) => scName(r.id, r.name) }, { k: "pos", t: "Pos", l: true }, { k: "school", t: "Where", l: true, f: scWhere }, { k: "x", t: "", f: scSign }], x.tryouts, { pin: 2, empty: "No tryouts yet." });
   } else if (tab.t === "Supp") {
     body = `<p class="sub">The supplemental draft on ${esc(x.supp_date || "")}: bid a round, and if yours is the highest you give up that round next year.</p>${table("sc-supp", [...readCols, { k: "bid", t: "Your bid", div: true, f: (r) => stMenu(`class="small" data-act="sc-supp" data-id="${r.id}"`, [[0, "No bid"], ...[1, 2, 3, 4, 5, 6, 7].map((n) => [n, `Round ${n}`])], r.bid) }], x.supp, { empty: "Nobody eligible this year." })}
       ${x.supp_past.length ? `<div class="panel warm"><h2>Past supplemental picks</h2>${tbl(["Year", "Player", "Club", "Round"], x.supp_past.map((s) => [String(s.year), playerLink(s.id, s.name), s.team ? s.team.name : "Nobody", s.round || "-"]))}</div>` : ""}`;

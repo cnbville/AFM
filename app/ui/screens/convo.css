@@ -196,11 +196,11 @@
 .cv-deal { gap: 10px; }
 .cv-dealh { align-items: baseline; }
 .cv-dealh b { font-size: 22px; font-stretch: 75%; letter-spacing: 0; text-transform: none; color: var(--fg); font-weight: 800; }
-.cv-dt { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.cv-dt th { text-align: right; font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--fg3); padding: 6px 0; }
-.cv-dt td { padding: 7px 0; box-shadow: inset 0 1px 0 var(--hair); text-align: right; font-weight: 700; }
-.cv-dt td:first-child, .cv-dt th:first-child { text-align: left; font-weight: 500; color: var(--fg2); }
-.cv-dt tr.hot td { color: var(--gold); background: color-mix(in oklab, var(--gold) 10%, transparent); }
+st-table.cv-dt { --st-table-zebra: transparent; }
+.cv-dt td { font-weight: 700; }
+.cv-dt td:first-child { font-weight: 500; color: var(--fg2); }
+.cv-dt tr.hot { --st-row: color-mix(in oklab, var(--gold) 10%, transparent); }
+.cv-dt tr.hot td { color: var(--gold); }
 .cv-dt tr.hot td:first-child { color: var(--fg2); }
 
 /* what waits on your say-so */
@@ -244,9 +244,6 @@
 
 /* a table that came with the scene (a plan, a proposal) */
 .cv-doc { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); }
-.cv-doc table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.cv-doc th { text-align: left; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--fg3); padding: 4px 6px 4px 0; }
-.cv-doc td { padding: 6px 6px 6px 0; box-shadow: inset 0 1px 0 var(--hair); vertical-align: top; }
 .cv-end { display: grid; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--edge); }
 .cv-end p { font-size: 14px; line-height: 1.4; }
 

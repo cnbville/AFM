@@ -83,19 +83,18 @@ function pbpHtml(b, id) {
   let lastQ = null;
   const rows = plays.map((p) => {
     let head = "";
-    if (p.q !== lastQ) { lastQ = p.q; head = `<tr class="pbp-q"><td colspan="7">${p.q <= 4 ? "Quarter " + p.q : "Overtime"}</td></tr>`; }
+    if (p.q !== lastQ) { lastQ = p.q; head = `<tr class="group"><td colspan="7">${p.q <= 4 ? "Quarter " + p.q : "Overtime"}</td></tr>`; }
     const call = [p.call ? esc(p.call) : "", p.call_why ? `<i>${esc(p.call_why)}</i>` : "", p.defense ? `vs ${esc(p.defense)}` : ""].filter(Boolean).join(" · ");
     const cls = p.flags.includes("score") ? "pbp-sc" : p.flags.includes("turnover") ? "pbp-to" : "";
     const epa = p.epa == null ? "" : `<span class="${p.epa >= 0 ? "t-near" : "t-far"}">${p.epa > 0 ? "+" : ""}${p.epa.toFixed(2)}</span>`;
     return `${head}<tr class="${cls}"><td class="sub">${esc(p.clock)}</td><td><span class="drv-t" style="border-color:${p.side ? G_AWAY : G_HOME}">${esc(b.sides[p.side])}</span></td>
       <td class="sub">${p.down ? esc(p.down) + "<br>" : ""}${esc(p.spot)}</td><td style="min-width:360px">${namesIn(p.why, b.names)}${call ? `<span class="why">${call}</span>` : ""}</td>
-      <td class="n">${epa}</td><td class="n">${p.wp == null ? "" : p.wp.toFixed(0) + "%"}</td><td class="n">${esc(p.score)}</td></tr>`;
+      <td class="num">${epa}</td><td class="num">${p.wp == null ? "" : p.wp.toFixed(0) + "%"}</td><td class="num">${esc(p.score)}</td></tr>`;
   }).join("");
   const opts = [["all", "Every snap"], ["score", "Scores"], ["turnover", "Turnovers"], ["big", "Big plays"], ["fourth", "Fourth downs"], ["flag", "Flags"]];
   const qopts = [["all", "All quarters"]].concat(qs.map((x) => [String(x), x <= 4 ? "Q" + x : "OT"]));
   return `<section class="panel sec" id="blk-${id}">${headHtml(b)}<div class="tags">${segHtml(id, "show", opts, show)}${segHtml(id, "q", qopts, q)}</div>
-    <div class="tbl" style="max-height:760px;overflow:auto"><table class="pbp"><thead><tr><th>When</th><th>Ball</th><th>Down</th><th>What happened, and why</th><th class="n">EPA</th><th class="n">${esc(b.sides[0])} chance</th><th class="n">Score</th></tr></thead>
-    <tbody>${rows || `<tr><td colspan="7" class="sub">No snap of this kind.</td></tr>`}</tbody></table></div><span class="sub">${plays.length} of ${(b.plays || []).length} snaps</span></section>`;
+    ${stTable('class="pbp"', `<tr><th>When</th><th>Ball</th><th>Down</th><th>What happened, and why</th><th class="num">EPA</th><th class="num">${esc(b.sides[0])} chance</th><th class="num">Score</th></tr>`, rows, { text: true, total: (b.plays || []).length, noun: ["snap", "snaps"], empty: "No snap of this kind." })}</section>`;
 }
 
 function tabtablesHtml(b, id) {
