@@ -59,17 +59,17 @@ fn the_desk_files_answers_and_clears_its_mail() {
     // Speed lane SP4: the Data pages and the desks find a man by that
     // binary search (`World::person_at`) or the sampled finder
     // (`PersonFinder`), not a map of everyone; for every id the open
-    // tallies hold, and ids no one holds, both find the place the map found.
+    // tallies hold (none yet in this world's January), every seventh man
+    // on the list and ids no one holds, both find the place the map found.
     let by_id: std::collections::HashMap<u32, usize> =
         w.people.iter().enumerate().map(|(k, p)| (p.player.id, k)).collect();
     let mut ids: Vec<u32> = w.tallies.players.rows().iter().map(|(_, p)| p.id).collect();
     for (_, s) in w.tallies.squads.rows() {
         ids.extend(s.starters.iter().map(|x| x.0));
     }
-    assert!(!ids.is_empty(), "the tallies hold men");
     let last = w.people.last().map_or(0, |p| p.player.id);
     ids.extend([0, 1, last, last + 1, u32::MAX]);
-    ids.extend(w.people.iter().step_by(97).flat_map(|p| [p.player.id, p.player.id + 1]));
+    ids.extend(w.people.iter().step_by(7).flat_map(|p| [p.player.id, p.player.id + 1]));
     let find = w.person_finder();
     for id in ids {
         assert_eq!(w.person_at(id), by_id.get(&id).copied(), "player {id}");
