@@ -1,0 +1,197 @@
+//! The portal's opening day (sanity check J8): the office hour of a window's
+//! first day stops the clock at a board; your men who asked to see you are
+//! on it best first with your staff's read, six hours hold their talks, and
+//! the three choices (see him today, hand it, let him go) move them; the
+//! evening closes the day. Holiday mode passes it as it passes any moment
+//! that isn't huge.
+
+mod common;
+
+use afm_engine::world::{Stage, World, portal_day};
+use afm_game::Game;
+use afm_game::views::{self, TeamRef};
+use serde_json::{Value, json};
+
+fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
+    match g.call(cmd, &args) {
+        Ok(v) => v,
+        Err(e) => panic!("{cmd}: {e}"),
+    }
+}
+
+/// A college career on the seed-12 world with `n` of your players wanting
+/// out, the takeover's meetings handed on and the clock on the day before
+/// the window opens.
+fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("afm-portal-day-{tag}-{}", std::process::id()));
+    let mut g = Game::new(dir.clone());
+    common::build_world(&mut g, json!({ "seed": 12, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
+    let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
+    let job = jobs["jobs"][0]["ref"].clone();
+    ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
+    ok(&mut g, "continue", json!({ "staff": true }));
+    let open = world(&g).dates.portal_open;
+    holiday_to(&mut g, open.add(-1));
+    {
+        let w = g.world.as_mut().unwrap();
+        w.kept = Default::default();
+        let today = w.today;
+        let Some(TeamRef::College(pi)) = views::mine(w) else { panic!("a college seat") };
+        let mut k = 0;
+        for (i, p) in w.people.iter_mut().enumerate() {
+            // Underclassmen: a man with no season left never asks to leave.
+            if k < n
+                && p.stage == Stage::College
+                && p.college == Some(pi)
+                && p.cal.portal.is_none()
+                && p.college_seasons <= 2
+                && p.cal.declare_plan != Some(true)
+            {
+                // Different men: a spread of stars and places so the board has an order.
+                p.stars = (k % 5) as u8;
+                // His lean is read from its dated factors every night: give him
+                // one, so the day's sweep keeps him leaning.
+                p.cal.lean_events.push((today, "wants more playing time", 3.0));
+                p.cal.lean = 3.0;
+                k += 1;
+                let _ = i;
+            }
+        }
+        assert_eq!(k, n, "enough players of yours");
+    }
+    (g, dir)
+}
+
+/// The draft live from your chair: your staff picks through the night, then
+/// the rush on the last.
+fn draft_through(g: &mut Game) {
+    for _ in 0..400 {
+        let room = ok(g, "draft_live", json!({}));
+        if !room["live"].as_bool().unwrap_or(false) || room["waiting"] == json!(true) {
+            return;
+        }
+        if room["rush"].as_bool().unwrap_or(false) {
+            ok(g, "draft_rush", json!({ "confirmed": true }));
+            return;
+        }
+        let cmd = if room["on_clock"].as_bool().unwrap_or(false) { "draft_auto" } else { "draft_go" };
+        ok(g, cmd, json!({ "until": "yours", "confirmed": true }));
+    }
+    panic!("the draft didn't finish");
+}
+
+/// On holiday to the morning of `d`: a holiday comes back early for a huge
+/// moment, so it goes again from there.
+fn holiday_to(g: &mut Game, d: afm_engine::calendar::Date) {
+    for _ in 0..200 {
+        let today = g.world.as_ref().unwrap().today;
+        if today >= d {
+            return;
+        }
+        ok(g, "holiday", json!({ "days": today.days_to(d) }));
+        draft_through(g);
+    }
+    panic!("the holiday never reached the day before the window");
+}
+
+/// Plays on with your staff holding whatever meeting rings, to the next stop
+/// whose live moment is `what`; returns that stop.
+fn play_to(g: &mut Game, what: &str) -> Value {
+    let mut seen = Vec::new();
+    for _ in 0..120 {
+        let r = ok(g, "continue", json!({ "staff": true }));
+        if r["card"]["live"] == json!(what) {
+            return r;
+        }
+        let w = g.world.as_ref().unwrap();
+        seen.push(format!("{} {} {}", w.today.0, r["card"]["stop"], r["card"]["live"]));
+        assert!(w.today <= w.dates.portal_open.add(2), "the day passed without {what}: {seen:?}");
+    }
+    panic!("never stopped at {what}: {seen:?}");
+}
+
+fn world(g: &Game) -> &World {
+    g.world.as_ref().unwrap()
+}
+
+#[test]
+fn the_portal_opens_into_a_board_and_the_choices_move_the_talks() {
+    let (mut g, dir) = career("board", 12);
+    // Not today: the board says when the next window opens.
+    let b = ok(&mut g, "portal_day_board", json!({}));
+    assert_eq!(b["day"], json!(false));
+    assert!(b["next"]["name"].is_string(), "{b}");
+
+    let r = play_to(&mut g, portal_day::OPENS);
+    assert_eq!(r["studio"]["screen"], json!("portalday"), "the stop opens its board");
+    assert_eq!(world(&g).today, world(&g).dates.portal_open);
+
+    let b = ok(&mut g, "portal_day_board", json!({}));
+    common::nothing_hidden("portal_day_board", &b, "");
+    assert_eq!(b["day"], json!(true));
+    assert_eq!(b["stage"], json!("day"));
+    let asked = b["asked"].as_array().unwrap().clone();
+    assert!(asked.len() >= 7, "most of the twelve asked to see you: {}", asked.len());
+    // Ranked best first and numbered.
+    for (k, r) in asked.iter().enumerate() {
+        assert_eq!(r["rank"], json!(k + 1));
+        assert!(r["stay"].is_object(), "your staff's read of {}: {r}", r["name"]);
+    }
+    // Six hours, all held; the first man has the first.
+    let hours = b["hours"].as_array().unwrap();
+    assert_eq!(hours.len(), 6);
+    assert!(hours.iter().all(|h| h["who"].is_object()), "{hours:?}");
+    assert_eq!(hours[0]["who"]["id"], asked[0]["id"]);
+    assert_eq!(b["hours_left"], json!(0));
+    assert!(b["pool"]["needs"].is_array() && b["targets"].is_array());
+
+    // See the seventh today: all six hours are held, so the game asks first.
+    let seventh = asked[6]["id"].clone();
+    let e = g.call("portal_day_see", &json!({ "id": seventh })).unwrap_err();
+    assert!(e.contains("\"confirm\""), "{e}");
+    let said = ok(&mut g, "portal_day_see", json!({ "id": seventh, "confirmed": true }));
+    assert!(said["say"].as_str().unwrap().contains("today's list"), "{said}");
+    let b = ok(&mut g, "portal_day_board", json!({}));
+    let hours = b["hours"].as_array().unwrap();
+    assert!(hours.iter().any(|h| h["who"]["id"] == seventh), "he holds an hour now");
+
+    // Let the first go: the game asks first, then he has no talk.
+    let first = asked[0]["id"].clone();
+    assert!(g.call("portal_day_go", &json!({ "id": first })).unwrap_err().contains("\"confirm\""));
+    ok(&mut g, "portal_day_go", json!({ "id": first, "confirmed": true }));
+    // Hand the second to his position coach.
+    let scene = ok(&mut g, "portal_day_board", json!({}))["asked"].as_array().unwrap()[1]["talk"]["scene"].clone();
+    ok(&mut g, "people_hand", json!({ "id": scene }));
+    let b = ok(&mut g, "portal_day_board", json!({}));
+    let by_id = |id: &Value| b["asked"].as_array().unwrap().iter().find(|r| r["id"] == *id).cloned().unwrap();
+    assert!(by_id(&first)["talk"].is_null(), "no talk for the man you let go");
+    assert!(by_id(&asked[1]["id"])["talk"].is_null(), "his position coach has it");
+
+    // The evening closes the day: every talk is held, handed or let go.
+    let r = play_to(&mut g, portal_day::EVENING);
+    assert_eq!(r["studio"]["screen"], json!("portalday"));
+    let b = ok(&mut g, "portal_day_board", json!({}));
+    assert_eq!(b["stage"], json!("evening"));
+    let t = &b["tonight"];
+    let n = |k: &str| t[k].as_array().unwrap().len();
+    assert_eq!(n("let_go"), 1, "{t}");
+    assert!(n("handed") >= 1, "{t}");
+    assert!(t["waiting"].as_u64().unwrap() >= 1, "the rest wait for tomorrow: {t}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn holiday_mode_passes_the_opening_day() {
+    let (mut g, dir) = career("holiday", 8);
+    let open = world(&g).dates.portal_open;
+    let r = ok(&mut g, "holiday", json!({ "days": 4 }));
+    let w = world(&g);
+    assert!(w.today > open, "the holiday played through the opening day");
+    // It did not come back for the board: the talks it passed were handed
+    // to the position coaches at their hours.
+    assert!(r["studio"].is_null() || r["studio"]["screen"] != json!("portalday"), "{r}");
+    let asked: Vec<_> = w.folk.scenes.iter().filter(|s| portal_day::is_asked(s)).collect();
+    assert!(!asked.is_empty(), "your men asked to see you");
+    assert!(asked.iter().filter(|s| s.date <= open).all(|s| s.done && s.handed.is_some()), "handed on");
+    let _ = std::fs::remove_dir_all(dir);
+}

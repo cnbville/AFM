@@ -116,6 +116,7 @@ mod placement;
 mod play_action_leftovers;
 mod playing_time_grade;
 mod polls;
+mod portal_day;
 mod portal_recruiting;
 mod portal_talks;
 mod portal_tape;

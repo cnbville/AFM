@@ -1849,7 +1849,13 @@ fn promise_words(kind: u8) -> &'static str {
 /// His interest in your program while he shops, in your staff's words,
 /// and your place in his race (`portal::race`, best first) once your offer
 /// is in it (lane J6: the same read as his file's "Where you stand").
-fn portal_interest(w: &World, j: usize, i: usize, t: &desk::PortalTarget, race: &[(usize, f64)]) -> Interest {
+pub(crate) fn portal_interest(
+    w: &World,
+    j: usize,
+    i: usize,
+    t: &desk::PortalTarget,
+    race: &[(usize, f64)],
+) -> Interest {
     let mut it = portal_words(w, j, i, t, race);
     if t.offered.is_some() && t.committed.is_none() {
         it.place = super::place::line(w, j, t.id, true, race);

@@ -8129,12 +8129,46 @@ pub(crate) struct Intent {
     decide_in: i32,
     why: Why,
     bar: f64,
+    /// The day he came out of his window's first day (his entry's own day):
+    /// he never enters before it, however early his talk is moved (the
+    /// portal's opening day, `portal_day`). Saves from before it read the
+    /// day after his talk.
+    #[serde(default)]
+    entered: Date,
 }
 
 impl Intent {
     pub(crate) fn is(&self, id: u32) -> bool {
         self.id == id
     }
+
+    pub(crate) fn id(&self) -> u32 {
+        self.id
+    }
+}
+
+/// When his talk with you is and the day he decides (`portal_day`).
+pub(crate) fn intent_days(w: &World, id: u32) -> Option<(Date, Date)> {
+    w.portal_intents.iter().find(|t| t.is(id)).map(|t| (t.talk, t.enters))
+}
+
+/// His talk moves to `talk`: he decides the day after it (never before the
+/// day he came out), as `ask_first` set it.
+pub(crate) fn intent_retime(w: &mut World, id: u32, talk: Date) -> bool {
+    let Some(t) = w.portal_intents.iter_mut().find(|t| t.is(id)) else { return false };
+    t.talk = talk;
+    t.enters = t.entered.max(talk.add(1));
+    true
+}
+
+/// You won't hold his talk: he decides the day after today (the office
+/// hour's own sweep for today has run), his talk gone.
+pub(crate) fn intent_release(w: &mut World, id: u32) -> bool {
+    let today = w.today;
+    let Some(t) = w.portal_intents.iter_mut().find(|t| t.is(id)) else { return false };
+    t.talk = today;
+    t.enters = t.entered.max(today.add(1));
+    true
 }
 
 /// His lean as it stood on `d`: the product of its dated factors (the fall
@@ -8194,8 +8228,19 @@ fn talks_first(w: &World) -> Option<usize> {
 /// best first; one already on your calendar counts. Each decides the day
 /// after his talk at the earliest. Proposed, not confirmed: six a day.
 fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
-    list.sort_by_key(|x| (x.1, x.0));
+    // On a window's opening day every one of your men asks today, so the six
+    // hours go to the men who mean most to the team (a starter before a
+    // backup, the better known first), whatever day each means to enter
+    // (it only floors his decision). Other days keep the earliest entries
+    // first and, within a day, the same order, not whoever sits first on the
+    // roster (the portal's opening day, J8).
     let today = w.today;
+    let hours = super::portal_day::opening(w, today).is_some();
+    if hours {
+        list.sort_by_key(|x| (super::portal_day::worth(w, x.0), x.0));
+    } else {
+        list.sort_by_key(|x| (x.1, super::portal_day::worth(w, x.0), x.0));
+    }
     for (k, (i, entered_on, decide_in, why, bar)) in list.into_iter().enumerate() {
         let id = w.people[i].player.id;
         let Some(program) = w.people[i].college else { continue };
@@ -8210,12 +8255,13 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
             Some(d) => d,
             None => {
                 let d = today.add(k as i32 / 6);
-                super::folk::talks::portal_ask(w, i, d);
+                let hour = (hours && k < super::portal_day::HOURS.len()).then(|| super::portal_day::HOURS[k]);
+                super::folk::talks::portal_ask(w, i, d, hour);
                 d
             }
         };
         let enters = entered_on.max(talk.add(1));
-        w.portal_intents.push(Intent { id, program, talk, enters, decide_in, why, bar });
+        w.portal_intents.push(Intent { id, program, talk, enters, decide_in, why, bar, entered: entered_on });
     }
 }
 
