@@ -598,7 +598,7 @@ fn reveal_json(w: &World, r: &afm_engine::world::desk::Reveal) -> Value {
         "verdict": r.verdict, "colors": r.colors, "date": views::date_text(r.date),
         "token": r.token, "quiet": r.quiet,
         "facts": r.facts, "cards": r.cards,
-        "hats": r.hats.iter().map(|(n, c)| json!({ "name": n, "colors": c })).collect::<Vec<_>>(),
+        "hats": r.hats.iter().map(|(n, c)| json!({ "name": n, "short": views::short_name(n, false), "colors": c })).collect::<Vec<_>>(),
         "chosen": r.chosen, "room": r.room, "bars": r.bars, "steps": r.steps,
         "also": r.also.as_ref().map(|(label, kind, id)| json!({ "label": label, "kind": kind, "id": id })),
         "about": r.about.map(|(k, id)| json!({ "kind": match k { 0 => "player", 1 => "coach", 2 => "team", _ => "game" }, "id": id,

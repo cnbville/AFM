@@ -69,7 +69,7 @@ fn main() {
             spot_sum += spot;
             if r.touchback {
                 tb += 1;
-            } else if r.returner.is_some() {
+            } else if r.returner.is_some() && !r.fair_catch {
                 ret += 1;
                 yds += r.return_yards;
                 ys.push(r.return_yards);

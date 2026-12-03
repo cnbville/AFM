@@ -1563,7 +1563,10 @@ impl GameStats {
                     l.kickoffs += 1;
                     l.ko_tb += r.touchback as u32;
                 }
-                if let Some(kr) = r.returner {
+                // A fair catch is his, but not a return (as on a punt).
+                if let Some(kr) = r.returner
+                    && !r.fair_catch
+                {
                     let l = self.line(d, kr);
                     l.kr += 1;
                     l.kr_yds += r.return_yards;

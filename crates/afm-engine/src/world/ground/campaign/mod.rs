@@ -264,6 +264,28 @@ pub fn verdict_day(w: &World, prog: usize, year: i32) -> Date {
     first.add(-7).on_or_before(Weekday::Mon)
 }
 
+/// Where this year's spring stands for your seat: before its February
+/// meeting, running to the verdict, or begun without you (you became the
+/// head coach here after March, so it holds no goals of yours and gets no
+/// report; `day`'s late start).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Ahead,
+    Going,
+    Missed,
+}
+
+pub fn stage(w: &World) -> Stage {
+    let y = w.today.year();
+    if w.ground.campaign.year == y {
+        Stage::Going
+    } else if w.today <= Spring::of(y).meeting {
+        Stage::Ahead
+    } else {
+        Stage::Missed
+    }
+}
+
 /// How far the spring has gone, February meeting 0 to the verdict 1.
 pub fn elapsed(w: &World, prog: usize) -> f32 {
     let y = w.today.year();

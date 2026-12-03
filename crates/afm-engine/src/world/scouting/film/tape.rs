@@ -1061,6 +1061,8 @@ fn grade_of(r: &PlayRecord, me: u32, role: Role) -> i8 {
                 0
             }
         }
+        // A fair catch is a catch and a call, neither good nor bad.
+        Role::Carrier if r.fair_catch => 0,
         Role::Carrier => {
             if r.fumble_lost {
                 -1
@@ -1362,6 +1364,8 @@ fn result_words(r: &PlayRecord, role: Role, me: u32) -> String {
         PlayType::Kickoff => {
             if r.touchback {
                 "Touchback".into()
+            } else if r.fair_catch {
+                "Fair catch".into()
             } else if r.tackled_by().contains(&me) {
                 format!("His tackle at the {}", (100.0 - r.yardline_100).round() as i32)
             } else {
@@ -1429,6 +1433,7 @@ fn caption_moment(r: &PlayRecord, role: Role, grade: i8) -> String {
                 "Still engaged as the ball comes out.".into()
             }
         }
+        Role::Carrier if r.fair_catch => "He waves for the fair catch and takes the ball.".into(),
         Role::Carrier => {
             if good {
                 "First contact, and he keeps going.".into()
@@ -1536,6 +1541,8 @@ fn cues_of(
             v
         }
         Role::Route => vec![RouteRunning, Release, Motor],
+        // A fair catch shows only the catch.
+        Role::Carrier if kick_play && r.fair_catch => vec![BallTracking, BallSecurity],
         Role::Carrier if kick_play => {
             let mut v = vec![BallCarrierVision, Elusiveness, Speed, BallSecurity];
             if r.kind == PlayType::Punt {
