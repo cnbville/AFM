@@ -740,7 +740,7 @@ fn free_agents(w: &World, args: &Value) -> Reply {
             v["kind"] = json!(nfl::negotiable(w, i).map(|k| format!("{k:?}")));
             v["former"] = p.pro.as_ref().and_then(|c| c.former.or(c.team)).map_or(Value::Null, |o| views::team_brief(w, TeamRef::Nfl(o)));
             let pending = w.market.pending.iter().find(|x| x.person == i);
-            v["agreed"] = pending.map_or(Value::Null, |x| json!({ "team": views::team_brief(w, TeamRef::Nfl(x.offer.team)), "mine": x.offer.team == t, "until": views::date_text(x.until), "verbal": x.verbal }));
+            v["agreed"] = pending.map_or(Value::Null, |x| json!({ "team": views::team_brief(w, TeamRef::Nfl(x.offer.team)), "mine": x.offer.team == t, "until": views::date_text(x.until), "by": afm_engine::calendar::short_text(x.until), "verbal": x.verbal }));
             v["talk"] = talk_brief(w, p.player.id);
             let visited = w.front_office.nfl.visits.iter().any(|x| x.0 == p.player.id);
             v["visited"] = json!(visited);
@@ -769,6 +769,7 @@ fn free_agents(w: &World, args: &Value) -> Reply {
     Ok(json!({
         "team": views::team_brief(w, TeamRef::Nfl(t)), "rows": rows, "phase": phase,
         "opens": views::date_text(opened), "league_year": views::date_text(lyd),
+        "league_year_short": afm_engine::calendar::short_text(lyd),
         "room": pro::cap_room(w, t, year).round(),
         "roster": roster::count(w, t, Status::Roster), "limit": roster::roster_limit(w),
         "owner": if w.front_office.owner(Duty::FreeAgency) == Owner::You { "you" } else { "staff" },

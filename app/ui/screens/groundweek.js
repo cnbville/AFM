@@ -33,9 +33,6 @@ const gwPt = (art, lat, lon) => {
   return [p.pad + (lo - p.lon0) * p.cos * p.k, p.pad + (p.lat1 - lat) * p.k];
 };
 const gwIni = (name, size = 18) => `<span class="gw-ini" style="--s:${size}px">${esc((name || "?").split(/[\s,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase())}</span>`;
-const GW_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const gwDate = (iso, opt) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", opt);
-const gwAdd = (iso, k) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + k); return d; };
 const gwH = (h) => (Math.round(h * 10) / 10).toString().replace(/\.0$/, "");
 
 screens.groundweek = async () => {
@@ -51,13 +48,13 @@ screens.groundweek = async () => {
   const monday = x.monday;
 
   // ---- the top bar ----
-  const closes = rd && rd.closes ? `<div class="gw-stat"><span>The road closes</span><b>${esc(gwDate(rd.closes, { weekday: "long", month: "long", day: "numeric" }))}</b></div>` : "";
+  const closes = rd && rd.closes ? `<div class="gw-stat"><span>The road closes</span><b>${esc(dayText(rd.closes))}</b></div>` : "";
   const roadStat = rd && rd.pool != null ? `<div class="gw-stat"><span>Road days</span><b>${rd.left} of ${rd.pool} left</b><div class="gw-bar"><i style="width:${Math.max(2, Math.round(100 * rd.left / Math.max(1, rd.pool)))}%"></i></div></div>` : rd ? `<div class="gw-stat"><span>Road days</span><b>No limit this window</b></div>` : "";
   const hrsStat = hrs.free > 0 ? `<div class="gw-stat"><span>Your free hours</span><b>${gwH(hrs.left)} of ${gwH(hrs.free)} left</b><div class="gw-bar amb"><i style="width:${Math.min(100, Math.round(100 * (hrs.free - hrs.left) / hrs.free))}%"></i></div></div>` : "";
   const handBtn = x.handed
     ? `<button class="st-btn glass" data-act="gwhand" data-on="0">Take the week back</button>`
     : `<button class="st-btn primary" data-act="gwhand" data-on="1">Hand the week to ${esc(coLast)}</button>`;
-  const top = `<div class="gw-top"><div><h1>${esc(gwDate(monday, { weekday: "long", month: "long", day: "numeric", year: "numeric" }))}</h1><small>${esc(b.line || "")}</small></div><div class="gw-sp"></div>${closes}${roadStat}${hrsStat}${handBtn}</div>`;
+  const top = `<div class="gw-top"><div><h1>${esc(dateText(monday))}</h1><small>${esc(b.line || "")}</small></div><div class="gw-sp"></div>${closes}${roadStat}${hrsStat}${handBtn}</div>`;
 
   // ---- the letter ----
   const letter = x.letter || [];
@@ -73,7 +70,7 @@ screens.groundweek = async () => {
   if (rd && rd.pool != null) {
     const n = Math.min(rd.left, 44), s = Math.min(spent, n);
     const ticks = Array.from({ length: n }, (_, i) => `<i class="${i < s ? "" : "k"}"></i>`).join("");
-    roadBox = `<section class="gw-pb"><div class="gw-row"><div><div class="gw-lab">Road days</div><div class="gw-big"><span>${spent}</span><small>spent this week<br>of ${rd.left} left</small></div></div>${rd.closes ? `<span class="gw-chip amb">Closes ${esc(gwDate(rd.closes, { weekday: "short" }))}</span>` : ""}</div>
+    roadBox = `<section class="gw-pb"><div class="gw-row"><div><div class="gw-lab">Road days</div><div class="gw-big"><span>${spent}</span><small>spent this week<br>of ${rd.left} left</small></div></div>${rd.closes ? `<span class="gw-chip amb">Closes ${esc(weekdayShort(rd.closes))}</span>` : ""}</div>
       <div class="gw-ticks" role="img" aria-label="${rd.left} road days left: ${spent} spent this week">${ticks}</div>
       <div class="gw-row sm"><span>${spent} in ${esc(coLast)}'s draft${x.money && x.money.flights ? `: ${esc(x.money.words)}` : ""}</span><span>${Math.max(0, rd.left - spent)} kept back</span></div></section>`;
   } else {
@@ -120,7 +117,7 @@ screens.groundweek = async () => {
 
 function gwHeadline(x) {
   const n = x.fronts.length;
-  const closes = x.road && x.road.closes ? `, and the road closes ${gwDate(x.road.closes, { weekday: "long" })}` : "";
+  const closes = x.road && x.road.closes ? `, and the road closes on ${weekdayName(x.road.closes)}` : "";
   if (!n) return x.road ? "Nobody is on the road yet." : "No road this week.";
   return `${n === 1 ? "One front wants" : n + " fronts want"} a man${closes}.`;
 }
@@ -171,23 +168,22 @@ function gwDays(x) {
   const slotsBy = {};
   for (const s of x.slots) (slotsBy[s.date] = slotsBy[s.date] || []).push(s);
   const roadDays = new Set(x.roads.flatMap((r) => r.days));
-  const last = Math.max(4, ...x.roads.flatMap((r) => r.days), ...x.slots.map((s) => Math.round((new Date(s.date) - new Date(monday)) / 864e5)));
+  const last = Math.max(4, ...x.roads.flatMap((r) => r.days), ...x.slots.map((s) => isoDays(monday, s.date)));
   const cols = [];
   for (let k = 0; k <= Math.min(6, last); k++) {
-    const d = gwAdd(monday, k);
-    const iso = d.toISOString().slice(0, 10);
+    const iso = isoAdd(monday, k);
     const out = x.roads.filter((r) => r.days.includes(k));
     const chips = out.map((r) => {
       const nm = (r.name || "").split(" ").pop();
-      return `<div class="gw-dc${r.flight ? " fly" : ""}${r.yours ? " yours" : ""}" draggable="true" data-man="${r.man}" data-day="${k}" data-area="${r.area.id}" title="${esc(r.why)}${r.yours ? "" : ". Drag him to another day."}">${gwIni(r.name)}<span class="tx"><b>${esc(nm)}</b> <em>${esc(r.area.name)}</em></span><button class="gw-x" data-act="gwcut" data-man="${r.man}" data-day="${k}" aria-label="Take ${esc(nm)} off ${GW_DAYS[k]}">×</button></div>`;
+      return `<div class="gw-dc${r.flight ? " fly" : ""}${r.yours ? " yours" : ""}" draggable="true" data-man="${r.man}" data-day="${k}" data-area="${r.area.id}" title="${esc(r.why)}${r.yours ? "" : ". Drag him to another day."}">${gwIni(r.name)}<span class="tx"><b>${esc(nm)}</b> <em>${esc(r.area.name)}</em></span><button class="gw-x" data-act="gwcut" data-man="${r.man}" data-day="${k}" aria-label="Take ${esc(nm)} off ${weekdayName(iso)}">×</button></div>`;
     }).join("");
     const sl = (slotsBy[iso] || []).map((s) => {
       const done = s.line && !s.yours ? `<small>${esc(s.line)}</small>` : `<small>${esc(s.title)}</small>`;
       const play = s.scene != null && s.yours ? ` data-go="people_scene" data-id="${s.scene}" style="cursor:pointer"` : "";
       return `<div class="gw-sn${s.yours ? " yours" : ""}" title="${esc(s.reason)}"${play}><i></i><div><b>${esc(s.time)}</b>${done}</div></div>`;
     }).join("");
-    const past = x.today && k < Math.round((new Date(x.today) - new Date(monday)) / 864e5) ? " past" : "";
-    cols.push(`<div class="gw-day${slotsBy[iso] && slotsBy[iso].some((s) => s.yours) && !out.length ? " scene" : ""}${past}" data-k="${k}"><div class="gw-dh"><span>${d.getDate()}</span><div><b>${GW_DAYS[k]}</b><small>${out.length ? `${out.length} out` : slotsBy[iso] ? "At home" : "Open"}</small></div></div>${chips}${sl ? `<div class="gw-snw">${sl}</div>` : ""}</div>`);
+    const past = x.today && k < isoDays(monday, x.today) ? " past" : "";
+    cols.push(`<div class="gw-day${slotsBy[iso] && slotsBy[iso].some((s) => s.yours) && !out.length ? " scene" : ""}${past}" data-k="${k}"><div class="gw-dh"><span>${isoParts(iso).d}</span><div><b>${weekdayShort(iso)}</b><small>${out.length ? `${out.length} out` : slotsBy[iso] ? "At home" : "Open"}</small></div></div>${chips}${sl ? `<div class="gw-snw">${sl}</div>` : ""}</div>`);
   }
   // Men at home: drag one to a day to send him to the first front, or pick his place.
   const home = x.men.filter((m) => !m.out);

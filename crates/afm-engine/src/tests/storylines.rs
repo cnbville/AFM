@@ -93,7 +93,9 @@ fn every_line_belongs_to_a_kind_and_a_beat() {
         assert!(have.contains(&format!("sl.{}.spark", d.key)), "{} has no spark line", d.key);
         for (e, _) in d.endings {
             assert!(
-                have.contains(&format!("sl.{}.end.{e}", d.key)) || have.contains(&format!("sl.{}.end", d.key)),
+                have.contains(&format!("sl.{}.end.{e}", d.key))
+                    || have.contains(&format!("sl.any.end.{e}"))
+                    || have.contains(&format!("sl.{}.end", d.key)),
                 "{}.{e} has no end line",
                 d.key
             );
