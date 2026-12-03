@@ -36,7 +36,7 @@ function scTabs(key, list) {
 }
 function scSeg(key, field, opts) {
   const k = S.keep[key];
-  return `<div class="seg">${opts.map(([v, t, n]) => `<button data-act="sc-seg" data-k="${key}" data-f="${field}" data-v="${esc(v)}" aria-pressed="${String(k[field]) === String(v)}">${esc(t)}${n != null ? `<small>${n}</small>` : ""}</button>`).join("")}</div>`;
+  return stSwitch("", opts.map(([v, t, n]) => [v, esc(t), { badge: n }]), k[field], (v) => `data-act="sc-seg" data-k="${key}" data-f="${field}" data-v="${esc(v)}"`);
 }
 // Your staff's short read in a row: the range now and the role in words.
 function scNow(read, id) {
@@ -359,9 +359,9 @@ screens.scouting = async () => {
   } else if (tab.t === "Instructions") {
     const main = d.instructions.filter((i) => !/^focus/.test(i.key));
     const focus = d.instructions.filter((i) => /^focus/.test(i.key));
-    const sw = (i) => `<button class="sc-switch" data-act="sc-instr" data-key="${i.key}" data-on="${i.on ? 0 : 1}" aria-pressed="${i.on}"><i></i><span>${esc(i.words)}</span></button>`;
-    body = `<div class="grid2"><div class="panel warm"><h2>Standing instructions <small>plain choices; each man answers by his own lights</small></h2><div class="sc-switches">${main.map(sw).join("")}</div></div>
-      <div class="panel warm"><h2>A focus for the year <small>one at a time</small></h2><div class="sc-switches">${focus.map(sw).join("")}</div></div></div>`;
+    const sw = (i) => stToggle(`class="row" data-act="sc-instr" data-key="${i.key}" data-on="${i.on ? 0 : 1}"`, i.on, esc(i.words));
+    body = `<div class="grid2"><div class="panel warm"><h2>Standing instructions <small>plain choices; each man answers by his own lights</small></h2><div class="sc-toggles">${main.map(sw).join("")}</div></div>
+      <div class="panel warm"><h2>A focus for the year <small>one at a time</small></h2><div class="sc-toggles">${focus.map(sw).join("")}</div></div></div>`;
   } else if (tab.t === "Work") {
     body = `<div class="grid2"><div class="panel warm"><h2>Asks on your staff's list <small>${d.asks.length}</small></h2>${d.asks.length ? `<div class="items">${d.asks.map((x) => `<div class="item"><span class="when">${esc(x.asked)}</span><span>${scName(x.id, x.name)} <small class="sub">· ${esc(x.kind)}</small></span></div>`).join("")}</div>` : scEmpty("No asks waiting. Ask for a look from any scouting file.")}</div>
       <div class="panel warm"><h2>Days on the road <small>the last ${d.days.length}</small></h2>${d.days.length ? `<div class="items">${d.days.map((x) => `<div class="item"><span class="when">${esc(x.date)}</span><span><b>${esc(x.who)}</b>${x.player ? ` saw ${scName(x.player.id, x.player.name)}` : ""}</span></div>`).join("")}</div>` : scEmpty(nfl ? "Your scouts' days show here as they take them." : "No evaluation days used yet. The fall period opens in September.")}</div></div>`;
@@ -459,7 +459,7 @@ screens.draftboard = async () => {
   </div></div>`;
   let main = "";
   const groups = ["All", ...x.groups];
-  const filt = `<div class="filters">${scSeg("sc-board", "group", groups.map((g) => [g, g === "All" ? "Every position" : g, g === "All" ? null : x.rows.filter((r) => r.group === g).length]))}<div class="seg"><button data-act="sc-seg" data-k="sc-board" data-f="hideTaken" data-v="${!k.hideTaken}" aria-pressed="${k.hideTaken}">Hide players taken</button></div></div>`;
+  const filt = `<div class="filters">${scSeg("sc-board", "group", groups.map((g) => [g, g === "All" ? "Every position" : g, g === "All" ? null : x.rows.filter((r) => r.group === g).length]))}${stToggle(`data-act="sc-seg" data-k="sc-board" data-f="hideTaken" data-v="${!k.hideTaken}"`, k.hideTaken, "Hide players taken")}</div>`;
   if (tab.t === "Vertical") {
     let last = null;
     const body = rows.map((r) => {
@@ -507,7 +507,7 @@ async function scBoardSide(r, x) {
   const lists = SC_LISTS.map((n, i) => {
     const on = (r.lists || []).includes(i);
     const cap = x.lists && x.lists[i];
-    return `<button class="sc-switch small" data-act="sc-list" data-id="${r.id}" data-list="${i}" data-on="${on ? 0 : 1}" aria-pressed="${on}"><i></i><span>${esc(n)}${cap ? ` <small class="muted">${cap.n}/${cap.cap}</small>` : ""}</span></button>`;
+    return stToggle(`class="row small" data-act="sc-list" data-id="${r.id}" data-list="${i}" data-on="${on ? 0 : 1}"`, on, `${esc(n)}${cap ? ` <small>${cap.n}/${cap.cap}</small>` : ""}`);
   }).join("");
   return `<aside class="sc-side st-glass">
     <div class="sc-side-h"><div class="sc-pills"><span class="st-pill">${esc(r.pos)}</span><span class="st-pill">Tier ${r.tier}</span><span class="st-pill">No. ${r.rank}</span>${r.public ? `<span class="st-pill">Public ${r.public}</span>` : ""}</div>
@@ -520,9 +520,9 @@ async function scBoardSide(r, x) {
     <div class="sc-side-sec"><span class="st-label">Your call</span>
       <div class="sc-row2">${stMenu(`data-act="sc-tier" data-id="${r.id}" aria-label="Tier"`, tiers.map((t, i) => [i + 1, `${t[0]} · ${t[1]}`]), r.tier)}
       <button class="st-btn small glass" data-act="sc-moveto" data-id="${r.id}" data-rank="${r.rank}">Move to…</button></div>
-      <div class="sc-switches">${lists}
-        <button class="sc-switch small" data-act="sc-dnd" data-id="${r.id}" data-on="${r.dnd ? 0 : 1}" aria-pressed="${!!r.dnd}"><i></i><span>Do not draft${r.dnd ? ` <small class="muted">${esc(r.dnd)}</small>` : ""}</span></button>
-        <button class="sc-switch small" data-act="sc-pfa" data-id="${r.id}" data-on="${r.pfa ? 0 : 1}" aria-pressed="${r.pfa}"><i></i><span>Priority free agent if he goes undrafted</span></button></div>
+      <div class="sc-toggles">${lists}
+        ${stToggle(`class="row small" data-act="sc-dnd" data-id="${r.id}" data-on="${r.dnd ? 0 : 1}"`, r.dnd, `Do not draft${r.dnd ? ` <small>${esc(r.dnd)}</small>` : ""}`)}
+        ${stToggle(`class="row small" data-act="sc-pfa" data-id="${r.id}" data-on="${r.pfa ? 0 : 1}"`, r.pfa, "Priority free agent if he goes undrafted")}</div>
       <button class="st-btn small primary" data-go="scout" data-id="${r.id}">Open his full file</button></div>
   </aside>`;
 }
@@ -630,7 +630,7 @@ screens.warroom = async () => {
     ? `<div class="st-glass sc-now"><div class="st-now-who"><span class="st-mark" style="--s:64px;background:var(--good)">✓</span><div><span class="st-label">${w.year} NFL Draft</span><h1>Every pick is in</h1><p>${w.picks_made} players taken. The phones start now: the undrafted rush.</p></div></div><div class="sc-nowact"><button class="st-btn primary" data-act="sc-rush">Open the undrafted rush</button></div></div>`
     : `<div class="st-glass sc-now ${w.on_clock ? "mine" : ""}"><div class="st-now-who">${mark(otc, 68)}<div><span class="st-label">On the clock · pick ${w.next} · round ${w.round}</span><h1>${w.on_clock ? "You're on the clock" : esc(otc ? otc.name : "")}</h1><p>${w.on_clock ? (w.staff_pick ? `Your staff would take ${scName(w.staff_pick.id, w.staff_pick.name)}, ${esc(w.staff_pick.pos)}, ${esc(w.staff_pick.school)}.` : "Your staff is still talking.") : `${w.picks_made} of ${w.slots} picks made.`}</p></div></div>
       <div class="st-timer"><b id="sc-clock">${scClockText()}</b><div class="st-bar"><i id="sc-clockbar" style="width:100%"></i></div>
-        <div class="sc-clockctl"><button class="sc-mini wide" data-act="sc-clock" data-v="pause">${SC.clock.paused ? "Run" : "Pause"}</button><button class="sc-mini wide ${SC.clock.speed === 10 ? "on" : ""}" data-act="sc-clock" data-v="10">×10</button><button class="sc-mini wide ${SC.clock.speed === 60 ? "on" : ""}" data-act="sc-clock" data-v="60">×60</button></div></div></div>`;
+        <div class="sc-clockctl"><button class="sc-mini wide" data-act="sc-clock" data-v="pause">${SC.clock.paused ? "Run" : "Pause"}</button>${stSwitch('class="small" aria-label="Clock speed"', [[1, "×1"], [10, "×10"], [60, "×60"]], SC.clock.speed, { act: "sc-clock" })}</div></div></div>`;
   const actions = done
     ? ""
     : w.on_clock
@@ -917,7 +917,7 @@ document.addEventListener("click", async (ev) => {
     case "sc-clock": {
       if (!SC.clock) break;
       if (d.v === "pause") SC.clock.paused = !SC.clock.paused;
-      else SC.clock.speed = SC.clock.speed === Number(d.v) ? 1 : Number(d.v);
+      else SC.clock.speed = Number(d.v) || 1;
       scRedraw();
       break;
     }

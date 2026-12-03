@@ -283,7 +283,7 @@ function frEditor(x, st) {
   return `<div class="fr-edit"><span class="fr-k">${esc(f.label)}</span>
     ${stMenu('id="fr-op" data-act="fr-op" aria-label="How"', ops.map((o) => [o, FR_OPS[o]]), op)}
     ${val("fr-v", e.v)}${op === "between" ? ` <span class="fr-mute">and</span> ${val("fr-v2", e.v2)}` : ""}
-    <div class="fr-seg" role="group" aria-label="Join"><button data-act="fr-join" data-v="and" aria-pressed="${!e.or}">and</button><button data-act="fr-join" data-v="or" aria-pressed="${!!e.or}">or</button></div>
+    ${stSwitch('class="small" aria-label="Join"', ["and", "or"], e.or ? "or" : "and", { act: "fr-join" })}
     <button class="fr-btn fr-main" data-act="fr-addgo">Add filter</button><button class="fr-btn" data-act="fr-editx">Cancel</button>
     ${hint ? `<span class="fr-mute fr-small">${esc(hint)}</span>` : ""}${f.staff ? '<span class="fr-mute fr-small">Reads your staff\'s files: "Not seen" applies.</span>' : ""}</div>`;
 }
@@ -317,7 +317,7 @@ function frCatFilter(box, typed) {
   if (none) none.hidden = any;
 }
 function frSeg(act, list, cur, label) {
-  return `<div class="fr-seg" role="group" aria-label="${esc(label)}">${list.map(([v, t]) => `<button data-act="${act}" data-v="${esc(v)}" aria-pressed="${String(v) === String(cur)}">${esc(t)}</button>`).join("")}</div>`;
+  return stSwitch(`class="small" aria-label="${esc(label)}"`, list.map(([v, t]) => [v, esc(t)]), cur, { act });
 }
 function frBuilder(x, st, seat) {
   const POS = ["QB", "RB", "WR", "TE", "OT", "IOL", "EDGE", "DT", "LB", "CB", "S", "K", "P", "LS"];

@@ -40,9 +40,9 @@ const bdSur = (n) => {
   while (w.length > 1 && /^(jr|sr|ii|iii|iv|v)\.?$/i.test(w[w.length - 1])) w.pop();
   return w.pop() || "";
 };
-// A segmented switch: each button sets keep(key)[field] and redraws.
+// A switch (Showtime's stSwitch): each choice sets keep(key)[field] and redraws.
 function bdSegs(key, field, list, cur, cls = "", extra = "") {
-  return `<div class="bd-segs ${cls}" role="tablist">${list.map(([v, n]) => `<button class="bd-seg" role="tab" data-act="bd-pick" data-k="${esc(key)}" data-f="${esc(field)}" data-v="${esc(v)}" aria-selected="${String(v) === String(cur)}"${extra}>${n}</button>`).join("")}</div>`;
+  return stSwitch(cls ? `class="${cls}"` : "", list, cur, (v) => `data-act="bd-pick" data-k="${esc(key)}" data-f="${esc(field)}" data-v="${esc(v)}"${extra}`);
 }
 // Equal label-over-value cells, the hero row's numbers.
 function bdCells(list) {
@@ -248,7 +248,7 @@ window.gamePageTabs["Line battles"] = async (g, a) => {
     side = p ? `<div class="bd-card">
       <div class="bd-line2"><span class="st-label">${esc(r.spot || r.pos)} · ${esc(r.cls || "")}</span><span class="bd-dim">${r.won + r.even + r.lost} rep${r.won + r.even + r.lost === 1 ? "" : "s"}</span></div>
       <span class="bd-mtitle">${playerLink(p.a, p.aName)} <span class="bd-dim">vs</span> ${playerLink(p.b, p.bName)} <small class="bd-dim">${esc(p.bPos)}</small></span>
-      ${ps.length > 1 ? `<div class="bd-segs small">${ps.map((q) => `<button class="bd-seg" data-act="bd-pick" data-k="bd:batp" data-f="${r.id}" data-v="${q.b}" aria-selected="${q.b === p.b}">${esc(bdSur(q.bName))} <small>${q.reps}</small></button>`).join("")}</div>` : ""}
+      ${ps.length > 1 ? stSwitch('class="small" aria-label="Against"', ps.map((q) => [q.b, esc(bdSur(q.bName)), { badge: q.reps }]), p.b, (v) => `data-act="bd-pick" data-k="bd:batp" data-f="${r.id}" data-v="${v}"`) : ""}
       <div class="bd-hero"><b class="bd-cond bd-big">${Math.round(p.pct)}%</b><span class="bd-how"><span>${mk === "rush" ? "rush wins" : "reps won"}, ${p.won} of ${p.reps}</span><span class="bd-dim">${p.even} even · ${p.lost} lost${p.avgThrow != null ? ` · ball out in ${bdNum(p.avgThrow)} s` : ""}</span></span></div>
       <div class="bd-wel"><i class="o0" style="width:${p.pct}%"></i><i class="o1" style="width:${p.evenPct}%"></i><i class="o2" style="width:${p.lostPct}%"></i></div>
       <div class="bd-two"><div><span class="st-label">${esc(bdSur(p.aName))} · ${esc(p.fromA || "your staff")}</span>${rr(p.ra, "your staff")}</div><div><span class="st-label">${esc(bdSur(p.bName))} · ${esc(p.fromB || "film")}</span>${rr(p.rb, p.fromB || "film")}</div></div>
@@ -877,7 +877,7 @@ screens.locker = async (a) => {
   return `<div class="pad bd bd-lock">
     <header class="bd-head"><span class="bd-crest">${mark(x.team, 40)}</span><div class="bd-head-copy"><span class="st-label">${esc(x.team.name)} · the locker room · ${esc(x.date)}${after}</span><h1 class="bd-h1">Who's close to whom</h1></div>
       ${chem ? `<div class="bd-headr"><span class="st-label">Chemistry</span>${chem}</div>` : ""}</header>
-    <div class="bd-tabrow">${pageTabs(tabs("bd:lockt", BD_LOCK_TABS, tab))}<span class="bd-dim">The room is ${esc(x.mood.words)} · <a class="link" data-go="people" data-tab="Room">People ›</a></span></div>
+    <div class="bd-tabrow">${pageTabs(tabs("bd:lockt", BD_LOCK_TABS, tab, "inline"))}<span class="bd-dim">The room is ${esc(x.mood.words)} · <a class="link" data-go="people" data-tab="Room">People ›</a></span></div>
     <div class="bd-cols">
       <section class="bd-panel">${main}</section>
       <aside class="bd-panel bd-side">${bdLockCard(x, sel)}${bdLockNotes(x)}</aside>
@@ -1025,7 +1025,7 @@ screens.polls = async () => {
     return `<div class="pad bd">${bdEmpty(x.why || "No race to show yet.")}</div>`;
   }
   title(BD_POLL_H1[x.level]);
-  const pollTabs = `<div class="bd-tabrow">${pageTabs(tabRow(x.tabs.map((t) => ({ name: t.n, on: t.k === x.tab, data: { act: "bd-pick", k: "bd:poll", f: "tab", v: t.k, f2: "sel", v2: "" } }))))}
+  const pollTabs = `<div class="bd-tabrow">${pageTabs(tabRow(x.tabs.map((t) => ({ name: t.n, on: t.k === x.tab, data: { act: "bd-pick", k: "bd:poll", f: "tab", v: t.k, f2: "sel", v2: "" } })), "inline"))}
     <span class="bd-dim"><a class="link" data-go="standings">Standings ›</a> · <a class="link" data-go="schedule">Schedule ›</a></span></div>`;
   const hero = bdCells(x.hero.map((h) => ({ k: h.k, v: h.v, warn: h.warn })));
   const head = `<header class="bd-head"><span class="bd-crest">${mark(x.team, 40)}</span><div class="bd-head-copy"><span class="st-label">${esc(x.head)}</span><h1 class="bd-h1">${BD_POLL_H1[x.level]}</h1></div>${hero}</header>`;

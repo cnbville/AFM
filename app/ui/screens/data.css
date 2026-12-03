@@ -5,7 +5,6 @@
    apply. Every class is dt- so the app's global names never restyle these. */
 
 .dt { font-variant-numeric: tabular-nums; padding-bottom: 48px; }
-.dt .seg.wrap { flex-wrap: wrap; }
 .dt-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; margin-top: 12px; }
 .dt-main.full { grid-template-columns: minmax(0, 1fr); }
 .dt-body { min-width: 0; display: grid; gap: 12px; align-content: start; }

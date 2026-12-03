@@ -30,7 +30,7 @@ GAME_C=(lane_leads:: lane_logos:: lane_training::)
 # world each builds (one build is about 13 minutes; tests/common::build_world
 # shares a world inside one job, so files on the same seed share a shard).
 SCREENS_1=(autosave career counts_agree depth_overview draftroom film find fresh_board scouting attr_view squadboards) # seeds 7, 17
-SCREENS_2=(big_moments inbox_college inbox_commit_sync inbox_portal meeting_blocks stories boards gameplan handbook testing_history people) # seeds 12, 13 (+11 for people)
+SCREENS_2=(big_moments kept_lists inbox_college inbox_commit_sync inbox_portal meeting_blocks stories boards gameplan handbook testing_history people) # seeds 12, 13 (+11 for people)
 SCREENS_3=(gameday screens_core screens_twice seats live_core) # seed 11, and 12 with the 2025 engine
 SCREENS_4=(capital_campus_screen capital_donors_screen ground_person_screen ground_rival_screen ground_staff_screen ground_week_screen) # seeds 22, 23
 # screens-5 is every other file, so a new file lands there.

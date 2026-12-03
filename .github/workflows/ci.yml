@@ -139,6 +139,16 @@ jobs:
         run: |
           python3 .github/scripts/test_no_select.py
           python3 .github/scripts/no_select.py
+      # Every tab row and switch on the screens is Showtime's: stTabs() for a
+      # page's sections, stSwitch() for one of a few choices and stToggle()
+      # for one thing on or off. No screen writes a tab's roles by hand, uses
+      # a retired class name (seg, tabsline, ...) or dresses a part beyond
+      # its colours and its place (sanity check seed 402, K2: 161 tab rows
+      # and switches under 27 class names, each drawn by its own screen).
+      - name: Every tab row and switch is Showtime's
+        run: |
+          python3 .github/scripts/test_tabs_switches.py
+          python3 .github/scripts/tabs_switches.py
       # Every date on the screens comes from app/ui/dates.js, in the game's
       # one family of forms: no browser date words, no Date of a screen's
       # own, no month tables, no cutting the game's date text, nothing month

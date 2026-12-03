@@ -66,7 +66,7 @@ screens.warroom = async () => {
       ${stat("Our pick", at ? at : "–", "gold")}
       ${stat("Picks away", at ? dr.away : "–")}
       <div class="dr-stat dr-ctl"><span class="dr-lbl">Our picks</span><span class="dr-slots">${slots || '<span class="dr-dim">None left</span>'}</span></div>
-      <div class="dr-stat dr-ctl"><span class="dr-lbl">Clock</span><span class="dr-seg"><button data-act="sc-clock" data-v="pause" aria-pressed="${!!SC.clock.paused}">${SC.clock.paused ? "Run" : "Pause"}</button><button data-act="sc-clock" data-v="10" aria-pressed="${SC.clock.speed === 10}">×10</button><button data-act="sc-clock" data-v="60" aria-pressed="${SC.clock.speed === 60}">×60</button></span></div>
+      <div class="dr-stat dr-ctl"><span class="dr-lbl">Clock</span><span class="dr-clock"><button class="st-btn small glass" data-act="sc-clock" data-v="pause">${SC.clock.paused ? "Run" : "Pause"}</button>${stSwitch('class="small" aria-label="Clock speed"', [[1, "×1"], [10, "×10"], [60, "×60"]], SC.clock.speed, { act: "sc-clock" })}</span></div>
     </div>`;
   // What you can do now.
   const night = ["Round 1", "Rounds 2 and 3", "Rounds 4 to 7"][w.night] || "The night";
@@ -79,7 +79,7 @@ screens.warroom = async () => {
       : `<div class="dr-acts"><button class="st-btn primary" data-act="sc-go" data-until="yours">Sim to my pick</button><button class="st-btn glass" data-act="sc-go" data-until="next">Next pick</button><button class="st-btn glass" data-act="sc-go" data-until="round">Finish the round</button><span class="dr-dim">${w.picks_made} of ${w.slots} picks made</span></div>`;
   // The board: views, the mock strip, the tiers.
   const V = [["all", "Everyone"], ["needs", "Needs only"], ["hide", "Hide drafted"], ["likely", at ? `Likely at ${at}` : "Likely there"]];
-  const views = `<span class="dr-seg">${V.map(([v, n]) => `<button data-act="drview" data-v="${v}" aria-pressed="${k.view === v}">${n}</button>`).join("")}</span>`;
+  const views = stSwitch('class="small" aria-label="Show"', V, k.view, { act: "drview" });
   const gn = dr.gone_note;
   const note = at && dr.away ? `~${gn.likely_go} of our ${gn.left} left likely go; ~${gn.off_board} ${gn.off_board === 1 ? "pick goes" : "picks go"} off our board` : at ? "You're on the clock: everyone left is yours to take" : "No more picks this draft";
   const strip = dr.strip.map((s) => `<div class="dr-sc ${s.on_clock ? "otc" : ""} ${s.guess && s.guess.id === sel.id ? "on" : ""}">
@@ -189,7 +189,7 @@ async function drFileCard(c, dr, w, tab) {
   }
   return `<div class="dr-card dr-file"><div class="dr-file-h"><span class="dr-lbl">${esc(c.pos)} · ${esc(c.school)}</span><span class="dr-dim">board ${c.rank}</span></div>
     <span class="dr-fn">${playerLink(c.id, c.name)}</span>
-    <span class="dr-seg dr-tabs">${tabs.map((n) => `<button data-act="drtab" data-v="${n}" aria-pressed="${n === t}">${n}</button>`).join("")}</span>
+    ${stTabs('aria-label="His file"', tabs, t, { act: "drtab" })}
     <div class="dr-fb">${body}</div>
     <div class="dr-file-a">${linkTo("scout", { id: c.id }, "Full scouting file", "st-btn small glass")}${w.on_clock && !c.gone ? `<button class="st-btn small primary" data-act="sc-draft" data-id="${c.id}" data-name="${esc(c.name)}">Draft him</button>` : ""}</div></div>`;
 }

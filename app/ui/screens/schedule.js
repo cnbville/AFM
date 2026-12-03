@@ -65,7 +65,7 @@ screens.schedule = async (a) => {
   return `<div class="pad sl sch sch-${lv}" data-pk="${pk}">
     ${schHead(x, a)}
     ${x.rows.length ? schShapes(x) : schSummary(x)}
-    <div class="sch-tabs">${tabs("schtab", tabList, tab)}</div>
+    ${tabs("schtab", tabList, tab, "sch-tabrow")}
     ${body}
     <div class="sch-foot">${gotoFor("schedule", a, x)}</div>
     <aside class="sch-side" aria-label="Details" hidden><button class="sch-x" data-act="schclose" aria-label="Close">×</button><div class="sch-sbody"></div></aside>

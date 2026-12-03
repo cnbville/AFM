@@ -46,11 +46,6 @@
 .cpd-col.side { gap: 14px; }
 @media (max-width: 1100px) { .cpd-grid { grid-template-columns: 1fr; } }
 
-.cpd-bar2 { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: var(--cpd-panel); box-shadow: inset 0 0 0 1px var(--hair); width: max-content; max-width: 100%; flex-wrap: wrap; }
-.cpd-seg { border: 0; background: transparent; color: var(--fg2); font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
-.cpd-seg:hover { color: var(--fg); }
-.cpd-seg.on { background: var(--cpd-ivory); color: #0a0c10; }
-:root[data-theme="light"] .cpd-seg.on { color: #fff; }
 
 .cpd-head, .cpd-row { display: grid; grid-template-columns: 44px minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) 76px; gap: 14px; align-items: center; }
 .cpd-head { padding: 0 14px; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--sl-dim); }

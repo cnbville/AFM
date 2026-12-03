@@ -188,13 +188,14 @@ const SB_FORM_OF = {
 const SB_FORM_LABEL = Object.fromEntries(Object.entries(SB_FORM_OF).map(([label, [, f]]) => [f, label]));
 const SB_DEF_FORMS = ["defense", "nickel", "dime", "goal_line_d", "punt_return"];
 function sbDcTabs(cur, x) {
-  const t = tabs("trboard", SB_DC_ALL, cur);
+  const t = tabs("trboard", SB_DC_ALL, cur, "inline");
   const view = keep("sbdcview", { v: "Broadcast" }).v;
   let extra = "";
   if (SB_DC_TABS.includes(cur) && x) {
     const tab = x.tabs.find((q) => q.label === cur);
     const forms = tab ? tab.forms : [];
-    extra = `<span class="sb-tabx">${forms.length > 1 ? `<span class="sb-seg" aria-label="Formation">${forms.map((f) => `<button data-act="sbform" data-tab="${esc(cur)}" data-v="${esc(f.key)}" aria-pressed="${f.key === x.form}">${esc(f.label)}</button>`).join("")}</span>` : ""}<span class="sb-seg" aria-label="View">${["Broadcast", "Overhead"].map((v) => `<button data-act="sbdcview" data-v="${v}" aria-pressed="${v === view}">${v}</button>`).join("")}</span></span>`;
+    const formSw = forms.length > 1 ? stSwitch('aria-label="Formation"', forms.map((f) => [f.key, esc(f.label)]), x.form, (v) => `data-act="sbform" data-tab="${esc(cur)}" data-v="${esc(v)}"`) : "";
+    extra = `<span class="sb-tabx">${formSw}${stSwitch('aria-label="View"', ["Broadcast", "Overhead"], view, { act: "sbdcview" })}</span>`;
   }
   // Plan ahead (Cain, 2026-11-13): the same board for the next three falls, a
   // private plan of who starts when you recruit. Base boards, broadcast view.
@@ -202,10 +203,13 @@ function sbDcTabs(cur, x) {
   const byPos = cur === "By position";
   if ((SB_DC_TABS.includes(cur) || byPos) && x && x.plan_falls && (view === "Broadcast" || byPos)) {
     const y = x.plan ? x.plan.offset : 0;
-    plan = `<div class="sb-planrow"><span class="sb-lbl">Plan ahead</span><span class="sb-seg" aria-label="Plan ahead">${x.plan_falls.map((f, i) => `<button data-act="sbplan" data-v="${i}" aria-pressed="${i === y}">${i === 0 ? `Now <small>${f}</small>` : f}</button>`).join("")}</span><span class="sb-plan-priv"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Your private plan. Nothing in the game reads it.</span></div>`;
+    plan = `<div class="sb-planrow"><span class="sb-lbl">Plan ahead</span>${stSwitch('aria-label="Plan ahead"', x.plan_falls.map((f, i) => (i === 0 ? [0, "Now", { badge: f }] : [i, esc(f)])), y, { act: "sbplan" })}<span class="sb-plan-priv"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Your private plan. Nothing in the game reads it.</span></div>`;
   }
   return `<div class="sb-tabrow">${t}${extra}</div>${plan}`;
 }
+// The depth chart's own row of tabs (training.js and gameplan.js, the boards'
+// row, class tr-boards): the stadium's row takes its place.
+const SB_TAB_ROW = /<div class="st-tabs tr-boards"[^>]*>[\s\S]*?<\/div>/;
 const sbDepthBase = screens.depth;
 screens.depth = async (a) => {
   a = a || {};
@@ -236,7 +240,7 @@ screens.depth = async (a) => {
     const html = await sbDepthBase({ ...a, tab: cur });
     k.t = cur;
     if (cur === "By position") return sbByPos(html);
-    return html.replace(/<div class="tabsline" role="tablist">[\s\S]*?<\/div>/, sbDcTabs(cur, null));
+    return html.replace(SB_TAB_ROW, sbDcTabs(cur, null));
   }
   if (pid != null) delete keep("sbform", {})[cur];
   const form = keep("sbform", {})[cur] || SB_TAB_KEY[cur];
@@ -263,9 +267,8 @@ screens.depth = async (a) => {
     k.t = label;
     const html = await sbDepthBase({ ...a, tab: label, pid });
     k.t = cur;
-    // On .sb, which holds the toggle's colours: without it the pressed view
-    // didn't show on the flat board.
-    return html.replace(/<div class="tabsline" role="tablist">[\s\S]*?<\/div>/, () => `<div class="sb">${sbDcTabs(cur, x)}</div>`);
+    // On .sb, which holds the board's gold for the picked tab.
+    return html.replace(SB_TAB_ROW, () => `<div class="sb">${sbDcTabs(cur, x)}</div>`);
   }
   if (pid != null) {
     // The spot he starts at, else the first where he is in the depth.
@@ -282,7 +285,6 @@ screens.depth = async (a) => {
 // stadium does; Now is the chart as it is.
 const SB_POS_ALL = ["QB", "RB", "WR", "TE", "OT", "IOL", "EDGE", "DT", "LB", "CB", "S", "K", "P", "LS"];
 async function sbByPos(html) {
-  const tabsRe = /<div class="tabsline" role="tablist">[\s\S]*?<\/div>/;
   const planK = keep("sbplan", { y: 0 });
   const pos = keep("depthpos", { p: "QB" }).p;
   let pp = null;
@@ -295,9 +297,9 @@ async function sbByPos(html) {
       try { pp = await sbGet("sb_plan_pos", { offset: 0, pos }); } catch (e2) { pp = null; }
     }
   }
-  if (!pp) return html.replace(tabsRe, sbDcTabs("By position", null));
+  if (!pp) return html.replace(SB_TAB_ROW, sbDcTabs("By position", null));
   const row = `<div class="sb">${sbDcTabs("By position", { plan_falls: pp.falls, plan: pp.offset ? { offset: pp.offset } : null })}</div>`;
-  html = html.replace(tabsRe, () => row);
+  html = html.replace(SB_TAB_ROW, () => row);
   if (!pp.offset) return html;
   // A fall to come: the position's planned order in place of the chart now.
   const body = sbByPosPlan(pp);
@@ -317,7 +319,7 @@ function sbByPosPlan(x) {
   const gone = x.gone.length ? `<p class="sub">Gone by fall ${x.fall}: ${x.gone.map((g) => playerLink(g.id, g.name)).join(", ")}.</p>` : "";
   const star = x.college ? ` <span class="sb-star">*</span> Committed, not signed yet: if he backs out, he drops off the plan.` : "";
   return `<p class="sub">Fall ${x.fall}: everyone still with you then${x.college ? ", with your signed and committed recruits" : ""}. Move a man up or down to plan the order; the stadium's ${x.fall} plan reads the same list.${star}</p>
-    <div class="tabsline">${SB_POS_ALL.map((p) => `<button data-act="dpos" data-p="${p}" aria-selected="${p === x.pos}">${p}${x.set.includes(p) ? " ●" : ""}</button>`).join("")}</div>
+    ${stTabs('aria-label="Positions"', SB_POS_ALL.map((p) => [p, p + (x.set.includes(p) ? " ●" : "")]), x.pos, (p) => `data-act="dpos" data-p="${p}"`)}
     <div class="panel warm"><h2>${esc(x.pos)} <small>${x.starters} start · fall ${x.fall} · ${x.yours ? "your plan" : "follows your chart"}${ctl ? "" : " · the head coach's call"}</small></h2>
     <div class="tbl"><table><thead><tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class in ${x.fall}</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr></thead><tbody>
     ${rows || `<tr><td class="l" colspan="7"><div class="empty">Nobody at ${esc(x.pos)} is with you in fall ${x.fall} yet: a place to recruit.</div></td></tr>`}
@@ -573,10 +575,8 @@ screens.roster = async (a) => {
   const k = keep("sqview", { v: "Overview" });
   if (a.view) k.v = a.view;
   if (!mine || k.v !== "Overview") {
-    const html = await sbRosterBase(a);
-    if (!mine) return html;
-    // The Overview button joins the six views.
-    return html.replace('<div class="seg tr-views">', `<div class="seg tr-views"><button data-act="tr-sqview" data-v="Overview" aria-pressed="false">Overview</button>`);
+    // Your own squad: the Overview joins the views (training.js reads overview).
+    return sbRosterBase(mine ? { ...a, overview: true } : a);
   }
   let x;
   try {
@@ -589,7 +589,7 @@ screens.roster = async (a) => {
   title("Squad", "Overview");
   const rail = keep("sbrail", { g: "ALL" });
   const groups = x.groups.filter((g) => g.count > 0);
-  const vseg = `<div class="seg tr-views"><button data-act="tr-sqview" data-v="Overview" aria-pressed="true">Overview</button>${["General", "Ratings", "Development", "Fitness", "Depth", "Contract", ...(seatKind() === "college" ? ["Draft"] : [])].map((v) => `<button data-act="tr-sqview" data-v="${v}" aria-pressed="false">${v === "Contract" && seatKind() !== "nfl" ? "Eligibility" : v}</button>`).join("")}</div>`;
+  const vseg = stSwitch('aria-label="View"', ["Overview", "General", "Ratings", "Development", "Fitness", "Depth", "Contract", ...(seatKind() === "college" ? ["Draft"] : [])].map((v) => [v, v === "Contract" && seatKind() !== "nfl" ? "Eligibility" : v]), "Overview", { act: "tr-sqview" });
   const railHtml = `<nav class="sb-rail" aria-label="Position groups"><button data-act="sbrail" data-v="ALL" aria-pressed="${rail.g === "ALL"}"><span>All</span><small>${x.rows.length}</small></button>${groups.map((g) => `<button data-act="sbrail" data-v="${g.key}" aria-pressed="${rail.g === g.key}"><span>${esc(g.key)}</span><small>${g.count}</small></button>`).join("")}</nav>`;
   // The quick filter (Cain, 2026-11-04): the bar's rows, in the rail's groups.
   const qs = qfState("mine"), qfields = qfFields(x.qf), qon = qfOn(qs, qfields);

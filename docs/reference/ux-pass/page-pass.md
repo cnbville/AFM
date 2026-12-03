@@ -54,9 +54,9 @@ Report plainly when a page had no problems; a clean page is a result.
 
 A game must be running with a career at the seat you're checking. If one already is (`curl -s -X POST -d '{}' http://127.0.0.1:7700/api/status`), use it. Otherwise (the full steps are in `README.md`):
 
-1. `cargo build --profile test -p afm-game --bin afm_play` (about 12 minutes the first time).
+1. `CARGO_INCREMENTAL=0 CARGO_PROFILE_TEST_OPT_LEVEL=1 CARGO_PROFILE_TEST_CODEGEN_UNITS=256 CARGO_PROFILE_TEST_LTO=off CARGO_PROFILE_TEST_DEBUG=0 cargo build --profile test -p afm-game --bin afm_play -j 1` (about 22 minutes the first time; the plain test profile is killed for memory).
 2. `AFM_AI_FAKE=1 AFM_HOME=/tmp/ux ./target/debug/afm_play 7700 app/ui /tmp/ux &`
-3. `node docs/reference/ux-pass/crawl.js setup --seat=hs --build` (about 5 minutes; a world holds one career, so a second seat means running this again).
+3. `node docs/reference/ux-pass/crawl.js setup --seat=hs --build` (about 15 minutes; a world holds one career, so a second seat means running this again).
 
 `app/ui` is read from disk, so editing a screen needs no rebuild; reload the page.
 
