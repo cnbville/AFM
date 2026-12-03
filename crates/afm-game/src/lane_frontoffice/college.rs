@@ -1699,42 +1699,35 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
     // leave, in your staff's words, and the men whose college football is
     // over, who leave whatever you say.
     let mut roster: Vec<Value> = Vec::new();
+    // Your staff's read of where each man stands (sanity check J1): how set
+    // he is in words, what they hear and what would keep him, never his
+    // lean itself.
+    let seer = afm_engine::world::stay_seen::Seer::new(w);
     for i in counts::roster(w, Team::College(j)) {
         let p = &w.people[i];
         let done = counts::done(w, i);
         let talk = d.talks.iter().find(|t| t.id == p.player.id);
-        let lean = p.cal.lean;
-        let (risk, tone) = if p.cal.portal.is_some() {
-            ("In the portal", "bad")
+        let gone = p.cal.portal.is_some() || p.stage == Stage::Declared || done;
+        let st = if gone { None } else { seer.read(w, i) };
+        let (risk, tone, rank) = if p.cal.portal.is_some() {
+            ("In the portal", "bad", 0)
         } else if p.stage == Stage::Declared {
-            ("Declared for the draft", "")
+            ("Declared for the draft", "", 5)
         } else if done {
-            ("His college football is over", "")
-        } else if lean > 0.25 || p.cal.whispered {
-            ("Whispers he may leave", "bad")
-        } else if lean > 0.1 {
-            ("Restless", "warn")
-        } else if lean > 0.03 {
-            ("Thinking about his role", "warn")
+            ("His college football is over", "", 5)
         } else {
-            ("Settled", "")
+            st.as_ref().map_or(("Settled", "", 4), |x| (x.word, x.tone, x.rank))
         };
-        // What your staff hears: the strongest pull away this year (the
-        // first event is his role at fall camp, the base), and the strongest
-        // reason he has to stay.
-        // The day's read takes its previous read back out first: that step
-        // is bookkeeping, not a reason (playtest bug 15).
-        let ev: Vec<_> =
-            p.cal.lean_events.iter().filter(|e| e.1 != afm_engine::world::stay_read::READ_UNDO).cloned().collect();
-        let push = ev.iter().skip(1).filter(|e| e.2 > 1.0).max_by(|a, b| a.2.total_cmp(&b.2)).map(|e| e.1);
-        let hold = ev.iter().skip(1).filter(|e| e.2 < 1.0).min_by(|a, b| a.2.total_cmp(&b.2)).map(|e| e.1);
-        let why = push.or_else(|| ev.first().map(|e| e.1)).unwrap_or("");
+        // What your staff hears: the loudest pull away (else his role at
+        // fall camp, the base) and the loudest reason he has to stay.
+        let why = st.as_ref().and_then(|x| x.pushes.first().copied().or(x.base)).unwrap_or("");
+        let hold = st.as_ref().and_then(|x| x.holds.first().copied());
         roster.push(json!({
             "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p),
             "role": p.last_role.map(views::role_words), "read": reads::overall(w, i).json(), "yours": reads::mine(w, i).json(),
             "risk": risk, "tone": tone, "why": why, "hold": hold, "talk": talk.map(|t| json!({ "date": day_text(t.date), "answer": t.answer })),
             "in_portal": p.cal.portal.is_some(), "nil": p.nil_income, "stars": stars_of(p), "done": done,
-            "rank": if p.cal.portal.is_some() { 0 } else if done { 5 } else if lean > 0.25 || p.cal.whispered { 1 } else if lean > 0.1 { 2 } else if lean > 0.03 { 3 } else { 4 },
+            "rank": rank, "stay": st.as_ref().map(|x| crate::lane_people::stay_json(w, x)),
         }));
     }
     // The counts beside the list: the roster on the books, and the places

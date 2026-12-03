@@ -1516,13 +1516,34 @@ pub fn spend(w: &mut World, hours: f32) -> bool {
 /// What is really on his mind (topic 3's hidden parts and topic 6's events):
 /// the reason, and the words he'd use if he opened up.
 pub fn concern(w: &World, i: usize) -> (Subject, String) {
-    worry(w, i).unwrap_or_else(|| {
-        if w.people[i].mood < -0.2 {
-            (Subject::Role, "he isn't happy, and won't say why".into())
-        } else {
-            (Subject::Team, "nothing much: he's settled".into())
-        }
-    })
+    worry(w, i).unwrap_or_else(|| unnamed(w, i))
+}
+
+/// What your staff thinks is on his mind (sanity check J1): [`concern`],
+/// except that the portal comes from your staff's read of where he stands
+/// (`stay_seen::Seer::thinks_portal`), never from his lean itself. The
+/// screens that say what you or your staff read use this; what he says
+/// when he opens up stays [`concern`].
+pub fn concern_seen(w: &World, i: usize, seer: &crate::world::stay_seen::Seer) -> (Subject, String) {
+    worry_seen(w, i, &claims::player(w, i), seer).map_or_else(|| unnamed(w, i), |(t, x)| (t.subject(), x))
+}
+
+/// What your staff thinks is on his mind, when something is: [`worry_on`]
+/// with the portal from your staff's read ([`concern_seen`]).
+fn worry_seen(w: &World, i: usize, sheet: &Sheet, seer: &crate::world::stay_seen::Seer) -> Option<(Topic, String)> {
+    if let Some(pt) = tp::on_mind(sheet).filter(|pt| pt.known) {
+        return Some((Topic::Point(pt.kind), tp::worry_words(pt)));
+    }
+    worry_old_on(w, i, seer.thinks_portal(w, i)).map(|(s, x)| (Topic::Subject(s), x))
+}
+
+/// No worry he would name: unhappy without saying why, or settled.
+fn unnamed(w: &World, i: usize) -> (Subject, String) {
+    if w.people[i].mood < -0.2 {
+        (Subject::Role, "he isn't happy, and won't say why".into())
+    } else {
+        (Subject::Team, "nothing much: he's settled".into())
+    }
 }
 
 /// What is really on his mind, when something is: none when he's settled
@@ -1545,10 +1566,17 @@ pub(crate) fn worry_on(w: &World, i: usize, sheet: &Sheet) -> Option<(Topic, Str
 
 fn worry_old(w: &World, i: usize) -> Option<(Subject, String)> {
     let p = &w.people[i];
+    worry_old_on(w, i, p.stage == Stage::College && p.cal.lean > 0.25)
+}
+
+/// The old reads, with the portal on his mind or not (his lean, or your
+/// staff's read of it in [`concern_seen`]).
+fn worry_old_on(w: &World, i: usize, portal: bool) -> Option<(Subject, String)> {
+    let p = &w.people[i];
     if let Some(e) = super::life::open_event(w, p.player.id) {
         return Some((Subject::Life, e));
     }
-    if p.stage == Stage::College && p.cal.lean > 0.25 {
+    if portal {
         return Some((Subject::Future, "he's been thinking about the portal".into()));
     }
     if let Some(f) = friend_gone(w, p.player.id).and_then(|f| super::person(w, f)) {
@@ -1901,11 +1929,17 @@ fn set_stance(s: &mut Scene, st: Option<Stance>) {
 /// Whether he opens up to you today (topic 5): his trust and personality,
 /// a little more on what you both know is on his mind. One draw a talk.
 fn opens_up(w: &World, i: usize, scene: u32, shared: bool) -> bool {
+    let open = openness(w, i) + 0.15 * shared as u8 as f32;
+    (super::roll(w, 0xA5C ^ scene as u64, w.people[i].player.id as u64) as f32) < open
+}
+
+/// How open he is with you (topic 5): his trust and personality, before
+/// what you both know is on his mind. The chance he opens up in a talk,
+/// and how well your staff can read where he stands (`stay_seen`).
+pub(crate) fn openness(w: &World, i: usize) -> f32 {
     let p = &w.people[i];
-    let open = 0.15 + 0.7 * p.trust + 0.1 * p.player.personality.traits.z(Trait::Adaptability) as f32
+    0.15 + 0.7 * p.trust + 0.1 * p.player.personality.traits.z(Trait::Adaptability) as f32
         - 0.1 * p.player.personality.traits.z(Trait::Ego).max(0.0) as f32
-        + 0.15 * shared as u8 as f32;
-    (super::roll(w, 0xA5C ^ scene as u64, p.player.id as u64) as f32) < open
 }
 
 /// Your answers to his question, then the way out.
@@ -2549,17 +2583,69 @@ pub fn expect(w: &World, s: &Scene, code: u32) -> Option<(String, String, String
         Some(Move::Warn) => " If he breaks the rule again, you'll have to follow through.",
         _ => "",
     };
-    let sure = match e.q {
-        x if x >= 0.75 => "They're sure",
-        x if x >= 0.55 => "Fairly sure",
-        x if x >= 0.4 => "A guess",
-        _ => "A guess, and they don't know him well",
-    };
-    let who = e.adviser.map_or_else(
+    let sure = sure_words(e.q);
+    let who = adviser_words(w, e.adviser);
+    // In a stay-or-go talk, what it does to his staying (sanity check J1).
+    let stay = super::person(w, s.a as u32)
+        .and_then(|i| crate::world::stay_seen::forecast(w, s, i, code, &e))
+        .unwrap_or_default();
+    Some((format!("{what}{risk}{stay}"), sure.to_string(), who))
+}
+
+/// The man who reads him, as a forecast names him: "Coach (his job)", else
+/// your staff.
+pub fn adviser_words(w: &World, adviser: Option<usize>) -> String {
+    adviser.map_or_else(
         || "Your staff".to_string(),
         |c| format!("{} ({})", super::coach_link(w, c), super::facts::coach_role(w, c)),
-    );
-    Some((format!("{what}{risk}"), sure.to_string(), who))
+    )
+}
+
+/// What a move does to his lean, read only (sanity check J1: the staying
+/// line of a move's forecast): the factor `one_on_one_answer` puts on his
+/// lean today (a playing-time promise's pull at the meeting he asked for,
+/// else a talk that went well or badly), and what his day's read would see
+/// moved (his trust now, the mood the talk will leave him in, and a
+/// promise's role at the belief he would give it). An answer to his
+/// question moves only trust and mood, and its promise.
+pub(crate) fn lean_move(
+    w: &World,
+    s: &Scene,
+    i: usize,
+    code: u32,
+    e: &Expected,
+) -> (f64, crate::world::stay_read::What) {
+    let id = w.people[i].player.id;
+    let topic = Topic::of(s.b);
+    let answer = Answer::of(code);
+    let kind = match (answer, e.m) {
+        (Some(Answer::Promise), _) if s.c & JOB_QUESTION == 0 => {
+            topic.point().filter(|&k| k != PointKind::PromiseOpen).map(|k| tp::promise_kind(w, i, k))
+        }
+        (None, Some(Move::Promise)) => {
+            s.picks.iter().find(|p| p.code == code).map(|p| move_promise_kind(w, i, topic, p))
+        }
+        _ => None,
+    };
+    let belief = kind.map(|k| super::promise::belief_if(w, i, k));
+    let word = kind.and_then(crate::world::stay_read::promised_role).zip(belief);
+    let sum = e.dt + e.dm;
+    let direct = match (answer, kind, belief) {
+        (None, Some(k), Some(b)) if super::promise::playing_time(k) && asked_to_leave(w, id) => {
+            1.0 - super::promise::pull_if(w, i, k, b)
+        }
+        (None, _, _) if sum.abs() > 0.03 => {
+            if sum > 0.0 {
+                (1.0 - 1.2 * sum as f64).max(0.7)
+            } else {
+                (1.0 - 1.2 * sum as f64).min(1.3)
+            }
+        }
+        _ => 1.0,
+    };
+    let mood = s.f[1] + e.dm;
+    let mood = if mood.abs() < 0.005 { 0.0 } else { mood };
+    (direct, crate::world::stay_read::What { trust: e.dt, mood, word })
 }
 
 /// What your staff makes of a move (`expect`'s numbers): the move's own
@@ -2611,15 +2697,34 @@ pub(crate) fn expect_parts(w: &World, s: &Scene, code: u32) -> Option<Expected> 
             (Some(m), dt, dm)
         }
     };
-    // The man who reads him is the one at his position coach's seat today.
+    let (q, adviser) = staff_eye(w, i);
+    // Their error: steady for this move in this talk, bigger for a weak staff.
+    let err = super::roll_n(w, 0xE7EC ^ s.id as u64 ^ (code as u64) << 16, id as u64) as f32 * 0.09 * (1.0 - q);
+    Some(Expected { m, dt, dm, err, seen: dt + dm + err, q, adviser })
+}
+
+/// How well your staff knows him, 0.1 to 1, and the man who reads him: the
+/// one at his position coach's seat today. Their read is only as good as
+/// that man's feel for people, yours, and how long you've had the job
+/// (`expect`; `stay_seen`).
+pub(crate) fn staff_eye(w: &World, i: usize) -> (f32, Option<usize>) {
     let adviser = position_coach_now(w, i);
     let rel = adviser.map_or(9.0, |c| w.coaches[c].ability().relationships) as f32;
     let you = w.your_ability().map_or(10.0, |a| a.relationships) as f32;
     let known = w.folk.mine.since.map_or(0, |d| d.days_to(w.today)) as f32 / 180.0;
     let q = (0.45 * rel / 20.0 + 0.35 * you / 20.0 + 0.2 * known.min(1.0)).clamp(0.1, 1.0);
-    // Their error: steady for this move in this talk, bigger for a weak staff.
-    let err = super::roll_n(w, 0xE7EC ^ s.id as u64 ^ (code as u64) << 16, id as u64) as f32 * 0.09 * (1.0 - q);
-    Some(Expected { m, dt, dm, err, seen: dt + dm + err, q, adviser })
+    (q, adviser)
+}
+
+/// How sure your staff is of a read, from how well they know him (`expect`'s
+/// words).
+pub(crate) fn sure_words(q: f32) -> &'static str {
+    match q {
+        x if x >= 0.75 => "They're sure",
+        x if x >= 0.55 => "Fairly sure",
+        x if x >= 0.4 => "A guess",
+        _ => "A guess, and they don't know him well",
+    }
 }
 
 /// The man at his position coach's seat on your staff today. `college_staff`
@@ -4314,6 +4419,11 @@ pub(crate) fn finish_talk(w: &mut World, s: &mut Scene, id: u32) {
             "about where he started"
         }
     ));
+    // After a stay-or-go talk, your staff's read of where he stands now
+    // (sanity check J1).
+    if let Some(line) = super::person(w, id).and_then(|i| crate::world::stay_seen::after_talk(w, s, i)) {
+        s.outcome.push(line);
+    }
     s.end();
 }
 
@@ -5238,7 +5348,7 @@ fn staff_line_open(w: &mut World, s: &mut Scene) {
     }
     // A coordinator or head coach covering an empty seat speaks as himself.
     let speaker = cover_words(covering(w, pc)).0;
-    let (_, words) = concern(w, i);
+    let (_, words) = concern_seen(w, i, &crate::world::stay_seen::Seer::new(w));
     s.narrate(format!("{coach} catches you after practice about {}.", player_link(w, i)));
     s.them(speaker, format!("You asked me to tell you if he was slipping. He is. Best I can tell, {words}."), None);
     s.pick(400, "\"Send him to my office tomorrow.\"", "Ask", "warm", "A one-on-one on your calendar.");
@@ -5257,7 +5367,10 @@ fn staff_line_answer(w: &mut World, s: &mut Scene, code: u32) {
         if let Some(i) = super::person(w, id) {
             let mut sc = Scene::new(Kind::OneOnOne, w.today.add(1), format!("One-on-one with {}", w.people[i].name));
             sc.a = id as u64;
-            sc.b = worry_on(w, i, &claims::player(w, i)).map_or(concern(w, i).0 as u64, |x| x.0.code());
+            // The talk opens on what your staff told you is wrong
+            // (sanity check J1), never on his lean itself.
+            let seer = crate::world::stay_seen::Seer::new(w);
+            sc.b = worry_seen(w, i, &claims::player(w, i), &seer).map_or(unnamed(w, i).0 as u64, |x| x.0.code());
             sc.place = "Your office".into();
             sc.stops = false;
             scene::add(w, sc);

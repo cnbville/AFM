@@ -1872,13 +1872,22 @@ fn room(c: &Ctx) -> Value {
     let mood_words = talks::mood_words(mood);
     let mood_short = mood_words.split([':', ',']).next().unwrap_or(mood_words).trim().to_string();
     let unhappy: Vec<(usize, String)> = {
+        // Your staff's read of who might leave, built only when a man with
+        // no dated reason needs it (sanity check J1).
+        let seer = std::cell::OnceCell::new();
         let mut v: Vec<(f32, usize, String)> = roster
             .iter()
             .copied()
             .filter(|&k| w.people[k].mood < -0.25)
             .map(|k| {
                 let why = talks::reasons(w, w.people[k].player.id).into_iter().next().map(|x| x.1);
-                (w.people[k].mood, k, why.unwrap_or_else(|| talks::concern(w, k).1))
+                (
+                    w.people[k].mood,
+                    k,
+                    why.unwrap_or_else(|| {
+                        talks::concern_seen(w, k, seer.get_or_init(|| afm_engine::world::stay_seen::Seer::new(w))).1
+                    }),
+                )
             })
             .collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -2057,7 +2066,7 @@ pub fn know(w: &World, me: TeamRef) -> Vec<Value> {
             .into_iter()
             .next()
             .map(|x| x.1)
-            .unwrap_or_else(|| talks::concern(w, k).1);
+            .unwrap_or_else(|| talks::concern_seen(w, k, &afm_engine::world::stay_seen::Seer::new(w)).1);
         add(k, cap_first(&why), 2, &mut out);
     }
     for &k in &caps {

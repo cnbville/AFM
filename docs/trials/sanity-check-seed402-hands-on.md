@@ -1,6 +1,6 @@
 # Game sanity check, seed 402: a month played by hand (system improvements)
 
-2026-12-02. Report only. Nothing here is built. **Update, 2026-12-02:** Cain agreed to all 14 proposals ("agree on all, build propasal to start asap"). The lanes are in `sanity-check-seed402-hands-on-plan.md` (J1 to J14).
+2026-12-02. Report only. Nothing here is built. **Update, 2026-12-02:** Cain agreed to all 14 proposals ("agree on all, build propasal to start asap"). The lanes are in `sanity-check-seed402-hands-on-plan.md` (J1 to J14). **Part 2, 2026-12-03:** the big stretches played by hand (signing day, spring practice, a game week with a live game, the week after the first loss) are in `sanity-check-seed402-hands-on-part2.md`, with proposals numbered from 15.
 
 Cain asked for system improvements that lift the game to triple-A, found by playing and looking forward, not a bug list read back from memory. This is that pass.
 

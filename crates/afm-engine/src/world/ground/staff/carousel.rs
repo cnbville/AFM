@@ -655,6 +655,9 @@ fn settle_waver(w: &mut World, prog: usize, k: usize, d: Date) -> String {
     let follows = near.is_some() && crate::world::front_office::key(w, 0x3A7E_4001, x.id as u64) < FOLLOW;
     let age = w.people[i].row_age();
     let school = w.programs[prog].real_name.clone();
+    if follows {
+        w.kept.note_day(d, i);
+    }
     let p = &mut w.people[i];
     let line = if follows {
         let q = near.unwrap();
