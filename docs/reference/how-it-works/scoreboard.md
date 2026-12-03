@@ -64,6 +64,10 @@ Each row's door (`scoreboard::Door`) opens the screen where you act on it (`crat
 - `world/scoreboard.rs`: `KEEP_DAYS` (7 days past the review, proposed, not confirmed).
 - `world/folk/boss.rs`: `PACE_BAND` (1.0 win, the check-in's band), `meeting_days` (the goals meeting, the check-in and the review for each level).
 
+## The week names the goal it serves
+
+Ground's Monday letter ends with the goals the week serves, read off this board (`world/scoreboard.rs`, `Serves`, `serves_lines`; each week's `Serves` is set in `world/ground/week/beat.rs`). See ground.md, "The goal each week serves". Training's This week, the donor scenes and the letter's "Last week bought" don't name a goal yet (`GAPS.md`).
+
 ## Related pages
 
 - [people.md](people.md): your boss's meetings, trust and the review's answers.

@@ -8,6 +8,39 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.759 (3 Dec, shipped): home shows your first week as a path (sanity check H2) (PR #750), your staff's read of where a man stands on staying, in the talk and on the desk (sanity check J1) (PR #735), sanity check J6: my place in a race on the daily lists (PR #733), and 2 more
+**TLDR:** 5 changes ship together. Your first week at a new job is now a clear path on Home: every meeting at its hour and everything that waits on you, in the order it comes, whatever your Help setting. When a player asks to see you about leaving, your staff now tells you why he's looking, how set he is and what would keep him, before, during and after the talk. Plus 3 more below.
+- Home shows your first week as a path (sanity check H2) (PR #750): Your first week at a new job is now a clear path on Home: every meeting at its hour and everything that waits on you, in the order it comes, whatever your Help setting.
+- Home opens on your first seven days as a path, a day at a time, with each meeting's hour, place and a button to hold it. (PR #750)
+- Anything that needs your call sits under today, so nothing waits unseen. (PR #750)
+- With Help on Full, your No. 2's task for each day sits in the same path. (PR #750)
+- "People to know first" now leaves Home after your first week. (PR #750)
+- Setup no longer shows notes meant for the developers. (PR #750)
+- Your staff's read of where a man stands on staying, in the talk and on the desk (sanity check J1) (PR #735): When a player asks to see you about leaving, your staff now tells you why he's looking, how set he is and what would keep him, before, during and after the talk.
+- The talk card shows "On staying": how set he is, how sure your staff is, the reason he gave you and what would keep him. (PR #735)
+- Every move's forecast says what it would do to his staying. (PR #735)
+- The talk ends with your staff's read of where he stands now. (PR #735)
+- The transfer portal's roster tab uses the same read, and a weaker staff can misread a man. (PR #735)
+- Sanity check J6: my place in a race on the daily lists (PR #733): Your recruiting board and portal targets now show where you really stand in each race, which way it moved and who just passed you.
+- Each recruit and transfer you have offered shows your place among the schools after him, like "16th of 232", right on the list. (PR #733)
+- The place says which way it moved and when: "up 4 today", "down 2 yesterday". (PR #733)
+- A school that jumps past you into his top schools is named the day it happens. (PR #733)
+- The words for how he leans are the same on every list. (PR #733)
+- Click the place to open his file at the part that explains it. (PR #733)
+- Small text bugs: kickoff fair catch, short injuries, team short names, the ground report's wait (PR #739): Small text fixes on game day, recruiting reveals and the ground report: every line now says what really happened.
+- A kickoff fair catch names the man who caught it, and no longer reads as a return of 0 yards. (PR #739)
+- A short injury reads in days ("about 3 days"), never "about 0 weeks". (PR #739)
+- Hats, crests and charts use one short name per team ("HOW" for Howard, "SF" for San Francisco). (PR #739)
+- The ground report's page before your first report says whether your spring has started, is running or began before you took the job. (PR #739)
+- Pages that show they are loading (PR #738): Every page now shows that it is loading, and a page that can't open tells you why with a Try again button. A failed autosave says what went wrong and what to do.
+- A slow page shows its name and a moving bar straight away, with the time once it runs long, instead of the old page sitting still. (PR #738)
+- A page that fails says why in its own place, with Try again, Back and Report the bug, instead of a note over the page you left. (PR #738)
+- A failed autosave says why (a full disk, no permission, the system stopping it) and what to do, with Save now right beside it. (PR #738)
+- The same message no longer piles up when you press a button again, and at most four messages show at once. (PR #738)
+- The save message names your save as the Load page lists it, not the file's full location. (PR #738)
+- Look at: start a new career and open Home on your first day. (PR #750) the Transfer portal's "Your roster" tab when a window opens, then the talk with a player who asked to see you. (PR #735) the board's Full board and the portal's Your targets after a few days of recruiting. (PR #733)
+- Docs and tooling merged too, no game change: GAPS: what J5 (where a promise stands) closes and leaves (PR #752); Sanity check, seed 402: the big stretches played by hand (part 2) (PR #744); GAPS: what lane K2 (tabs and switches) leaves (PR #751); GAPS: a career that starts at night shows two dates (sanity check H2) (PR #756); GAPS: what sanity check J1 (the staff's read in the talk) leaves (PR #757).
+
 ## 0.2.754 (3 Dec, shipped): speed: the NIL medians worked out once per read (SP7) (PR #723), a leaver's file closes (sanity check J4) (PR #737), home finds linked people by id (speed lane SP2) (PR #727), and 6 more
 **TLDR:** 9 changes ship together. The Holiday dialog opens almost at once now, and talks and the NIL desk no longer stall while the game sums up every starter's pay bar. When a player leaves your team, his file there closes the same night. No old promises, suspensions, stories or meetings about him linger on your screens. Plus 7 more below.
 - Speed: the NIL medians worked out once per read (SP7) (PR #723): The Holiday dialog opens almost at once now, and talks and the NIL desk no longer stall while the game sums up every starter's pay bar.
