@@ -496,6 +496,7 @@ fn insiders_week(w: &mut World, d: Date) {
     // Each kid's race as he feels it (read only, on all cores).
     let races: Vec<(usize, Vec<(usize, f64)>)> = {
         let wr: &World = w;
+        let _paid = crate::world::recruiting::PaidScope::open(wr);
         kids.par_iter()
             .map(|&i| (i, crate::world::front_office::college::race_at(wr, i)))
             .filter(|(_, r)| r.len() >= 2)
