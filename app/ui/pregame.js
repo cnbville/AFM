@@ -787,7 +787,7 @@ async function stepBackground(st) {
   const body = `<style>${hover}</style><div class="pg-rd">
     <div class="pg-rd-top"><span>First job at</span>${stSwitch('aria-label="First job at"', RD_LEVELS, lv, (k) => `data-pg="rd-level" data-k="${k}"`)}</div>
     <section class="pg-rd-panel pg-rd-list"><div class="pg-rd-h big"><span>Eleven roads</span><small><i class="lk"></i>locked <i></i>pool <i class="gd"></i>your total</small></div>${rows}
-      <p class="pg-rd-foot">Bars share one scale, 0 to 300. Totals were 174 to 239 when the road was one pool; now ${mn} to ${mx}. Point at a rating to mark the roads that lock it.</p></section>
+      <p class="pg-rd-foot">Bars share one scale, 0 to 300: the eleven roads' totals run from ${mn} to ${mx}. Point at a rating to mark the roads that lock it.</p></section>
     <section class="pg-rd-mid">
       <div class="pg-rd-panel pg-rd-hero"><div class="pg-rd-hh"><div><small>Your road</small><h2>${esc(bg.name)}</h2><p>${esc(r.road || "")}</p></div><span>Like ${esc(r.like || "")}</span></div>
         <div class="pg-rd-eq"><div><small>Locked strengths</small><b class="gold">${x.locked}</b><span>${x.lock.size} ${x.lock.size === 1 ? "rating" : "ratings"}: ${sum}</span></div><i>+</i>
@@ -801,7 +801,7 @@ async function stepBackground(st) {
         <div><div class="pg-rd-gh"><span>The other 11 ratings</span><small>${nLock(RD_OTHER.map((kk) => x.keys.indexOf(kk)))} locked</small></div><div class="pg-rd-gb three">${other}${legend}</div></div></div>
     </section>
     <aside class="pg-rd-side">
-      <div class="pg-rd-panel"><div class="pg-rd-h"><span>Reputation</span><small>1 to 20 · <i class="them"></i>the other ten roads</small></div>${rep}<p class="pg-rd-foot">Starting values proposed, not confirmed.</p></div>
+      <div class="pg-rd-panel"><div class="pg-rd-h"><span>Reputation</span><small>1 to 20 · <i class="them"></i>the other ten roads</small></div>${rep}<p class="pg-rd-foot">Where your name and standing start. What you do from your first day moves both.</p></div>
       <div class="pg-rd-panel"><div class="pg-rd-h"><span>Also from the road</span></div>${also}</div>
       ${rdCompare(st, bg, x)}
     </aside></div>

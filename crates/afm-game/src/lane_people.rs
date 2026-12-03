@@ -20,6 +20,7 @@ use afm_engine::world::folk::rules::RuleKind;
 use afm_engine::world::folk::scene::{Kind, Scene, Who};
 use afm_engine::world::folk::talks::{self, Line, PromiseTo, Subject};
 use afm_engine::world::folk::{self as folk, Team, boss, facts, juniors, network, staffing, ties};
+use afm_engine::world::stay_seen::{self, Seer};
 use serde_json::{Value, json};
 
 use crate::views::date_text;
@@ -545,6 +546,9 @@ fn scene(w: &mut World, id: u32) -> Reply {
         });
     }
     if s.kind == Kind::OneOnOne {
+        // Where he stands on staying, in a stay-or-go talk: your staff's read,
+        // words only (sanity check J1).
+        v["stay"] = stay_seen::in_talk(w, &s).map_or(Value::Null, |x| stay_json(w, &x));
         v["subject"] = json!(talks::Topic::of(s.b).key());
         // His friend's leaving is a chip only while it weighs on him.
         v["subjects"] = json!(
@@ -590,6 +594,18 @@ fn scene(w: &mut World, id: u32) -> Reply {
         .next();
     v["next"] = next.unwrap_or(Value::Null);
     Ok(v)
+}
+
+/// Your staff's read of where he stands on staying (sanity check J1), for
+/// the talk page and the portal desk: words only, never his lean or bar.
+pub(crate) fn stay_json(w: &World, st: &stay_seen::Stay) -> Value {
+    json!({
+        "word": st.word, "tone": st.tone, "sure": st.sure,
+        "who": talks::adviser_words(w, st.adviser),
+        "asked": st.asked.map(date_text), "told": st.told,
+        "base": st.base.map(cap), "pushes": st.pushes.iter().map(|x| cap(x)).collect::<Vec<_>>(),
+        "holds": st.holds.iter().map(|x| cap(x)).collect::<Vec<_>>(), "keep": st.keep,
+    })
 }
 
 /// His face for a tell your read caught (dialogue D1): the drawn head's
@@ -818,7 +834,10 @@ fn player(w: &World, id: u32) -> Reply {
         .filter(|(_, x)| matches!(x.to, PromiseTo::Player(pid) if pid == id))
         .map(|(k, x)| promise_row(w, k, x).0)
         .collect();
-    let (_, worry) = talks::concern(w, i);
+    // Your staff's read of who might leave (sanity check J1): what they think
+    // is on his mind never reads his lean itself.
+    let seer = Seer::new(w);
+    let (_, worry) = talks::concern_seen(w, i, &seer);
     let trust = (Some(p.trust_in) == you).then_some(p.trust);
     // In his ear (screens topic 8): who he listens to, each with how sure
     // your staff is about it.
@@ -843,7 +862,8 @@ fn player(w: &World, id: u32) -> Reply {
             json!({ "who": "His agent", "what": "Talks to him about his next deal more than you do", "sure": "Sure" }),
         );
     }
-    if p.stage == afm_engine::world::Stage::College && p.cal.lean > 0.25 {
+    // Your staff's read for your own man, the whispers for anyone's.
+    if p.stage == afm_engine::world::Stage::College && (p.cal.whispered || seer.thinks_portal(w, i)) {
         ear.push(json!({ "who": "Outside voices", "what": "People around him are telling him to look at the portal", "sure": "Likely" }));
     }
     Ok(json!({
@@ -888,6 +908,7 @@ fn player(w: &World, id: u32) -> Reply {
 fn room(w: &World) -> Value {
     let Some(team) = Team::seat(w) else { return json!({ "none": true }) };
     let you = w.career.as_ref().map(|c| c.coach as u32);
+    let seer = Seer::new(w);
     let caps: Vec<u32> = folk::takeover::captains_of(w, team).iter().map(|&i| w.people[i].player.id).collect();
     let rows: Vec<Value> = team
         .roster(w)
@@ -906,7 +927,7 @@ fn room(w: &World) -> Value {
                 "mood": p.mood,
                 "moodWords": talks::mood_words(p.mood),
                 "trust": if Some(p.trust_in) == you { Some(p.trust) } else { None },
-                "why": why.unwrap_or_else(|| cap(&talks::concern(w, i).1)),
+                "why": why.unwrap_or_else(|| cap(&talks::concern_seen(w, i, &seer).1)),
                 "friends": friends,
                 "captain": caps.contains(&id),
                 "council": w.folk.rules.council.contains(&id),

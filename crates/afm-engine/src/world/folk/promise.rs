@@ -1360,7 +1360,30 @@ pub fn adds(w: &World, i: usize, kind: PromiseKind) -> f64 {
 /// chance).
 pub fn portal_pull(w: &World, i: usize, p: &Promise) -> f64 {
     let cond = if p.terms.cond != Cond::None { 0.85 } else { 1.0 };
-    (PULL_CAP * time_weight(&w.people[i]) * adds(w, i, p.kind) * p.belief as f64 * cond).clamp(0.0, PULL_CAP)
+    pull_of(w, i, p.kind, p.belief as f64, cond)
+}
+
+/// The portal meeting's pull of a plain promise not made yet, at this
+/// belief (sanity check J1: your staff's forecast, read only).
+pub fn pull_if(w: &World, i: usize, kind: PromiseKind, belief: f64) -> f64 {
+    pull_of(w, i, kind, belief, 1.0)
+}
+
+fn pull_of(w: &World, i: usize, kind: PromiseKind, belief: f64, cond: f64) -> f64 {
+    (PULL_CAP * time_weight(&w.people[i]) * adds(w, i, kind) * belief * cond).clamp(0.0, PULL_CAP)
+}
+
+/// His belief in a plain promise of this kind were you to make it now, as
+/// [`hear`] sets it (sanity check J1: your staff's forecast, read only).
+pub fn belief_if(w: &World, i: usize, kind: PromiseKind) -> f64 {
+    let t = Terms {
+        base: match kind {
+            PromiseKind::Touches => touches_now(w, i) as f32,
+            _ => share_now(w, i) as f32,
+        },
+        ..Terms::default()
+    };
+    belief_own(w, i, kind, &t, 0)
 }
 
 /// A playing-time promise: the kinds the portal meeting reads by what they

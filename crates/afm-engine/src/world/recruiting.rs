@@ -8010,6 +8010,19 @@ impl Why {
             Why::Told => "after his coaches told him he isn't in their plans",
         }
     }
+    /// The reason as he gives it to you in his talk (sanity check J1).
+    fn told(self) -> &'static str {
+        match self {
+            Why::PlayingTime => "He wants more snaps",
+            Why::SpringDepth => "He lost the spring depth chart battle",
+            Why::CoachingChange => "The coaching change",
+            Why::Steered => "He wants to choose for himself",
+            Why::MoveUp => "He wants to play a level up",
+            Why::Money => "A bigger NIL deal",
+            Why::Graduate => "He wants his last year somewhere else",
+            Why::Dismissed | Why::Cut | Why::ProgramDropped | Why::Told => "His own reasons",
+        }
+    }
     fn from_reason(r: &str) -> Why {
         match r {
             "coaching change" => Why::CoachingChange,
@@ -8154,6 +8167,23 @@ pub(crate) fn intent_told(w: &World, id: u32, today: Date) -> Option<&'static st
     w.portal_intents.iter().find(|t| t.is(id)).filter(|t| t.talk <= today).and_then(|_| intent_reason(w, id))
 }
 
+/// The reason he gave you, in words, once the day of his talk with you
+/// has come (sanity check J1: your staff's read, `stay_seen`).
+pub(crate) fn intent_words(w: &World, id: u32, today: Date) -> Option<&'static str> {
+    w.portal_intents.iter().find(|t| t.is(id)).filter(|t| t.talk <= today).map(|t| t.why.told())
+}
+
+/// Your player's wish to leave as your staff's read needs it (sanity check
+/// J1, read only): the day of his talk with you and the bar his lean must
+/// stay above on his day. The bar is his own: only the read's words show
+/// it, through your staff's eye.
+pub(crate) fn intent_of(w: &World, id: u32) -> Option<(Date, f64)> {
+    w.portal_intents.iter().find(|t| t.is(id)).map(|t| (t.talk, t.bar))
+}
+
+/// The lean event of a man who asked to leave and stayed after his talk.
+pub(crate) const STAYED: &str = "decided to stay after talking it over";
+
 /// Your program, when you are its head coach.
 fn talks_first(w: &World) -> Option<usize> {
     fo::program(w)
@@ -8232,7 +8262,7 @@ pub(crate) fn intents_day(w: &mut World) {
                 &format!("{link} entered the transfer portal."),
             );
         } else {
-            w.people[i].cal.lean_events.push((today, "decided to stay after talking it over", 1.0));
+            w.people[i].cal.lean_events.push((today, STAYED, 1.0));
             super::folk::post_mine(
                 w,
                 today,
