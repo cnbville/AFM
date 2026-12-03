@@ -127,8 +127,9 @@
 .st-tabs.sub > [aria-selected="true"]{background:var(--fill-3)}
 .st-tabs.sub small{font-weight:800}
 /* Switch: one of a few choices. Hairline segments, the pick on a fill
-   (Cain, 2026-10-21: "filters are segmented with hairline borders"). */
-.st-switch{display:inline-flex;flex-wrap:wrap;max-width:100%;box-sizing:border-box;vertical-align:middle;border:1px solid var(--hair);border-radius:10px;overflow:hidden}
+   (Cain, 2026-10-21: "filters are segmented with hairline borders"). As wide
+   as its choices, even in a column that stretches; .block fills the row. */
+.st-switch{display:inline-flex;flex-wrap:wrap;width:fit-content;max-width:100%;box-sizing:border-box;vertical-align:middle;border:1px solid var(--hair);border-radius:10px;overflow:hidden}
 .st-switch > button{display:inline-flex;align-items:center;justify-content:center;gap:5px;box-sizing:border-box;min-height:28px;margin:0;padding:4px 12px;border:0;border-radius:0;background:transparent;box-shadow:1px 0 0 var(--hair), 0 1px 0 var(--hair);color:var(--fg2);font:600 12.5px/1.2 var(--font-sans);letter-spacing:normal;text-transform:none;white-space:nowrap;cursor:pointer;position:relative;transition:background .15s,color .15s}
 .st-switch > button:hover{color:var(--fg)}
 .st-switch > button[aria-pressed="true"]{background:var(--fill-2);color:var(--fg)}
