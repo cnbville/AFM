@@ -4,6 +4,8 @@ Your staff's read in a stay-or-go talk (sanity check J1: the card, each move's l
 
 Decisions as story beats (sanity check J3: `world/storylines/decided.rs`) added over main 3df6389 and merged with main at 4b8c3de (J1) on 2026-12-03, before it merged.
 
+A private move opens the talk (sanity check J9: `world/storylines/private.rs`) added over main 8f6735f on 2026-12-03.
+
 Where a promise stands on your ledger (sanity check J5: `promise::standing`, the ledger in `lane_people.rs`) added over main 8c4ca28 on 2026-12-02 and merged with main at 3df6389 (J4) on 2026-12-03, before it merged.
 
 A leaver's file closes (sanity check J4: `world/folk/leaving.rs`) added over main 8c4ca28a on 2026-12-02, before it merged.
@@ -565,6 +567,16 @@ Cain agreed 2026-12-02 (`docs/trials/sanity-check-seed402-hands-on-plan.md`, J3)
 - **How loud** a public beat is comes from the story's own heat (`tell::post_beat`). When a story the public follows told your ruling, `carry_out` posts no second line of news. A story far from you (another team's, below 55 heat) keeps the fact without its words, as it keeps every fact (`storylines::beat`, detail follows distance), and still moves on.
 - **The next-step line reads the beats** (`view::next`, `decided::after`): a ruling on the man leading an off-field story keeps what comes next on its beat (`Next`): his return from a sit ("his return", the day after his last game out), else his case while one is open ("the charging decision", "his first court date", "his day in court", "the ruling on his appeal", "the arbitrator's ruling", each with its date), else the league's ruling at a club, else his next game. A story no one has decided on keeps its family's line. An off-field story you ruled on no longer waits on you (`view::needs_you`, `decided::settled`).
 - Tests: `tests/story_beats.rs`. Proposed, not confirmed: which rulings the public sees, the beats' words, a suspension ending a social media storm, which stories a signing reaches, and the staff look's watch rule.
+
+## A private move opens the talk (sanity check J9)
+
+Cain agreed 2026-12-02 (`docs/trials/sanity-check-seed402-hands-on-plan.md`, J9). The cause: a story's private move ("Sit down with {coach} and go over the tape.", "Talk to {player} before anyone else does.", "Call {recruit} tonight yourself.") was made in `storylines/moves.rs`, `make`: it wrote a beat, moved a trust and a mood by fixed sizes and returned one line, so a sit-down with a coordinator about his job was a confirm and a toast, and the scene engine that runs every other meeting was never used.
+
+- **Which answers are a talk** (`storylines/private.rs`, `with`): a private answer whose words name one person the game can seat across from you, the story's lead or rival: a player on your roster (a one-on-one, `talks::start_talk` on the story's own subject: `subject`), a coach on your staff who is not you (`office::sit::can_sit`; a sit-down, `office::sit::start`), or a recruit at a college seat (your call, `reach::call`, so the era's contact rule and "called him today" refuse it with their own words). A word that names both men ("Get the two of them in a room"), no one ("Call the leaders in"), a coach who is not yours, and every public word keep the old instant move.
+- **Opening it** (`view::choose_talk`, the story page's answer; `moves::answer`, the same answer picked in a story meeting): nothing is written yet. The scene opens on the meeting's own page (`storylines_move` returns `scene`; `people_answer` on a meeting returns `opens`), costs what that meeting costs (a one-on-one an hour of the week) and is a live talk when a key is usable, chips otherwise. The same answer again is the talk already open. The link is kept in `Storylines.talks` (saved) with his trust and mood when it opened.
+- **Telling the story** (`private::ended`, called by `scene::log_scene` for every scene that ends, so held, handed on and lapsed all reach it): the beat is a private one in your voice, dated that day, that says what you did and how it went. How it went is read off him: his trust in you plus his mood across the talk (a coach's trust in you, `Mine.trust`) at +0.02 or more is "well", -0.02 or less "badly", else "plain" (`WELL`, `BADLY`). Your record on the story moves by that (`Q_WELL` +0.18, `Q_PLAIN` +0.06, `Q_BADLY` -0.10) in place of the old fixed size, and the move's own trust and mood bump is skipped since the talk moved him (`moves::make_after`). A talk your staff held for you, or one that lapsed, leaves a private note and no move.
+- **He answers as himself**: it is the game's own one-on-one or sit-down, so his makeup, your bond and how you talk (coach voice) decide what he says and what moves in him.
+- Tests: `tests/private_talk.rs`. Proposed, not confirmed: the cut-offs and the three record sizes above, the beat's words, and a talk with two men or the leaders staying instant.
 
 ## Team rules (your team)
 

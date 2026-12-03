@@ -64,9 +64,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "storylines_move" => (|| {
             let id = num(args, "id")? as u32;
             let code = num(args, "code")? as u32;
-            let said = view::choose(w, id, code)?;
+            let c = view::choose_talk(w, id, code)?;
             let mut v = story_page(w, id)?;
-            v["said"] = json!(said);
+            v["said"] = json!(c.said);
+            // A private word with one person opens the talk (J9): the screen goes to it.
+            v["scene"] = json!(c.scene);
             Ok(v)
         })(),
         "storylines_meeting" => num(args, "id").and_then(|id| meeting(w, id as u32)),
@@ -661,7 +663,7 @@ fn story_page(w: &mut World, id: u32) -> Reply {
         "cast": cast,
         "voices": voices,
         "rule": rule,
-        "moves": choices.iter().map(|c| json!({ "code": c.code, "label": c.label, "name": c.name, "tone": c.tone, "hint": c.hint, "public": c.public, "chips": c.chips.iter().map(|x| json!({ "t": x.0, "tone": x.1 })).collect::<Vec<_>>() })).collect::<Vec<_>>(),
+        "moves": choices.iter().map(|c| json!({ "code": c.code, "label": c.label, "name": c.name, "tone": c.tone, "hint": c.hint, "public": c.public, "talk": c.talk, "chips": c.chips.iter().map(|x| json!({ "t": x.0, "tone": x.1 })).collect::<Vec<_>>() })).collect::<Vec<_>>(),
         "mine": s.you.is_some(),
         "following": view::following(w, s.id),
         "canFollow": s.public,

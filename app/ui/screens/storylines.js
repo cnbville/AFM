@@ -122,7 +122,7 @@ screens.storyline = async (a) => {
   const cast = x.cast.map((c) => `<div class="sl-cr"><span><b>${rich(c.name)}</b><small>${esc(c.role)}</small></span><span class="muted">${esc(c.side)}</span><span class="sl-mood t${c.tone}">${c.mood ? `<i></i>${esc(c.mood)}` : ""}</span></div>`).join("");
   const voices = x.voices.length ? x.voices.map((v) => `<div class="sl-vq"><span>${rich(v.quote)}</span><small>${esc(v.who)}</small></div>`).join("") : slEmpty("Nobody has said anything on the record yet.");
   const moves = x.moves.length
-    ? `<div class="sl-moves">${x.moves.map((m) => `<button class="sl-mv" data-act="slmove" data-id="${x.id}" data-code="${m.code}" data-label="${esc(m.label)}" data-public="${m.public ? 1 : 0}"><b>${esc(m.label)}</b><small>${esc(m.hint)}</small>${slChips(m.chips)}</button>`).join("")}</div>`
+    ? `<div class="sl-moves">${x.moves.map((m) => `<button class="sl-mv" data-act="slmove" data-id="${x.id}" data-code="${m.code}" data-label="${esc(m.label)}" data-public="${m.public ? 1 : 0}" data-talk="${esc(m.talk || "")}"><b>${esc(m.label)}</b><small>${esc(m.hint)}</small>${slChips(m.chips)}</button>`).join("")}</div>`
     : `<div class="sub small">${x.mine ? (x.open ? "Nothing for you to do here today." : "It's over.") : "It isn't yours to move: you can follow it."}</div>`;
   const links = x.links.length ? `<div class="sl-links">${x.links.map((l) => `<a class="sl-chip" data-go="storyline" data-id="${l.id}">${rich(plainText(l.q))}${l.open ? "" : " · ended"}</a>`).join("")}</div>` : '<div class="sub small">It stands on its own.</div>';
   const follow = x.canFollow ? `<button class="st-btn ${x.following ? "sl-on" : "glass"}" data-act="slfollow" data-id="${x.id}" data-on="${x.following ? 0 : 1}">${x.following ? "Following ✓" : "Follow"}</button>` : "";
@@ -193,8 +193,9 @@ async function slStop(id) {
     try {
       const r = await api("people_answer", { id: x.id, code: x.opts[pick].code });
       close();
-      toast(plainText((r.outcome || []).join(" ")) || "Said.");
       S.status = await api("status");
+      if (r.opens != null) { go("people_scene", { id: r.opens }); return; }
+      toast(plainText((r.outcome || []).join(" ")) || "Said.");
       render();
     } catch (e) { b.disabled = false; toast(e.message); }
   });
@@ -376,12 +377,14 @@ Object.assign(CORE_MORE, {
   },
   slmove: async (el) => {
     const pub = el.dataset.public === "1";
-    const ok = await sure(el.dataset.label, pub ? "Said on the record: the papers and everyone in the story hear it." : "In private: it stays inside the building, unless someone talks.", pub ? "Say it" : "Do it");
+    const talk = el.dataset.talk || "";
+    const ok = await sure(el.dataset.label, pub ? "Said on the record: the papers and everyone in the story hear it." : talk ? `This opens a talk with ${talk}. You hold it yourself, and the story hears how it went.` : "In private: it stays inside the building, unless someone talks.", pub ? "Say it" : talk ? "Open the talk" : "Do it");
     if (!ok) return;
     try {
       const r = await api("storylines_move", { id: Number(el.dataset.id), code: Number(el.dataset.code) });
-      toast(plainText((r.said || []).join(" ")));
       S.status = await api("status");
+      if (r.scene != null) { go("people_scene", { id: r.scene }); return; }
+      toast(plainText((r.said || []).join(" ")));
       refresh(el);
     } catch (e) { toast(e.message); }
   },

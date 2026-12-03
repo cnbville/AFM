@@ -48,6 +48,7 @@ pub mod decided;
 pub mod detect;
 pub mod effects;
 pub mod moves;
+pub mod private;
 pub mod tell;
 pub mod view;
 
@@ -487,6 +488,10 @@ pub struct Storylines {
     /// Your story meetings by story, and the press questions asked.
     pub(crate) met: Vec<(u32, Date)>,
     pub(crate) asked: Vec<(u32, Date)>,
+    /// The talks your private moves opened that are still waiting to be told
+    /// (sanity check J9, `private.rs`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub talks: Vec<private::Link>,
 }
 
 impl Storylines {
