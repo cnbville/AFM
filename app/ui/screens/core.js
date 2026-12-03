@@ -1822,7 +1822,11 @@ screens.home = async () => {
   const boss = x.boss;
   const bossCard = `<div class="boss">${face({ name: boss.name }, 44)}<div><b>${esc(boss.name)}</b><small>${esc(boss.role)}${boss.date ? " · " + esc(boss.date) : ""}</small>${boss.line ? `<p>"${esc(boss.line)}"</p>` : '<p class="muted">Nothing from him lately.</p>'}${boss.mail ? `<a class="link small" data-act="openmail" data-id="${boss.mail}">Read the letter</a>` : ""}</div></div>`;
   const mail = x.mail.length ? `<div class="mlist compact">${x.mail.map(mailRow).join("")}</div>` : '<div class="empty">Nothing in the inbox.</div>';
-  return `${car}<div class="pad home">
+  // Your first week as a path (sanity check H2, firstweek.js): on top while
+  // the week lasts, in place of the Needs you panel, whose rows it holds.
+  const fw = x.first_week && typeof fwPath === "function" ? `<div class="pad fw-pad">${fwPath(x.first_week)}</div>` : "";
+  const needs = fw ? "" : `<div class="panel"><h2>Needs you <small>${x.needs && x.needs.length ? `${x.needs.length} open · <a class="link" data-go="inbox" data-args='{"show":"need"}'>all of them</a>` : "what waits on your call"}</small></h2>${needsHtml(x.needs || [], 6)}</div>`;
+  return `${fw}${car}<div class="pad home">
     ${gotoLine([[S.status.unread ? `Inbox · ${S.status.unread} unread` : "Inbox", "inbox"], ["Calendar", "calendar"], ["Squad", "roster"], ["Standings", "standings"], ["History", "history"], ["News", "news"], ["My players", "myplayers"]])}
     <div class="home-grid">
       <div class="col">
@@ -1832,7 +1836,7 @@ screens.home = async () => {
         <div class="panel"><h2>Around football <small>what concerns you</small></h2>${x.around.length ? `<div class="feed">${x.around.map((e) => `<div class="feed-row"><span class="feed-when">${esc(e.date)}</span><span class="feed-kind">${esc(e.kind)}</span><span>${rich(e.text)}</span></div>`).join("")}</div>` : '<div class="empty">Quiet around the league.</div>'}</div>
       </div>
       <div class="col">
-        <div class="panel"><h2>Needs you <small>${x.needs && x.needs.length ? `${x.needs.length} open · <a class="link" data-go="inbox" data-args='{"show":"need"}'>all of them</a>` : "what waits on your call"}</small></h2>${needsHtml(x.needs || [], 6)}</div>
+        ${needs}
         <div class="panel"><h2>The next seven days</h2>${week}</div>
         <div class="panel"><h2>${esc(boss.role)}</h2>${bossCard}</div>
         <div class="panel"><h2>${esc(x.team.name)} in words</h2><div class="words">${x.words.map((w) => `<p>${rich(w)}</p>`).join("")}</div></div>
