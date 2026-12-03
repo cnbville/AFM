@@ -56,6 +56,7 @@ pub mod rules;
 pub mod scene;
 pub mod seen;
 pub mod staffing;
+pub mod standing;
 pub mod takeover;
 pub mod talk_points;
 pub mod talks;

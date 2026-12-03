@@ -1232,6 +1232,13 @@ pub fn reached(w: &World, a: &Ambition) -> [bool; 5] {
     let count = |f: &dyn Fn(&Yr) -> bool| seasons.iter().filter(|s| f(s)).count();
     let level = a.team.level();
     let playoff_wins = |s: &Yr| here.iter().filter(|g| g.season == s.year && g.playoff && g.won()).count();
+    // A winning (or even) year is one the season ended with: the line for
+    // the season under way counts its games so far, and 1-0 is not a
+    // winning year (sanity check J14). Counts that only go up (wins, a
+    // playoff game) read the season under way as they stand.
+    let closed = |s: &Yr| w.legacy.seasons.iter().any(|x| x.year == s.year && x.team == s.team);
+    let winning = |s: &Yr| closed(s) && s.wins > s.losses;
+    let even = |s: &Yr| closed(s) && s.wins >= s.losses;
     let mut r = [false; 5];
     match a.kind {
         Kind::WinItAll => match a.team {
@@ -1259,7 +1266,7 @@ pub fn reached(w: &World, a: &Ambition) -> [bool; 5] {
             }
             TeamKey::Nfl(_) => {
                 r = [
-                    any(&|s| s.wins > s.losses),
+                    any(&winning),
                     any(&|s| s.playoff > 0),
                     seasons.iter().any(|s| playoff_wins(s) > 0),
                     any(&|s| s.final_game),
@@ -1279,17 +1286,11 @@ pub fn reached(w: &World, a: &Ambition) -> [bool; 5] {
         Kind::Title => match a.team {
             TeamKey::Nfl(_) => {
                 let titles = count(&|s| s.title);
-                r = [
-                    any(&|s| s.wins > s.losses),
-                    any(&|s| s.place > 0 && s.place <= 2),
-                    titles >= 1,
-                    titles >= 2,
-                    titles >= 3,
-                ];
+                r = [any(&winning), any(&|s| s.place > 0 && s.place <= 2), titles >= 1, titles >= 2, titles >= 3];
             }
             TeamKey::Hs(_) => {
                 let titles = count(&|s| s.title);
-                r = [any(&|s| s.wins > s.losses), any(&|s| s.playoff > 0), titles >= 1, titles >= 2, titles >= 3];
+                r = [any(&winning), any(&|s| s.playoff > 0), titles >= 1, titles >= 2, titles >= 3];
             }
             _ => {
                 r = [
@@ -1337,8 +1338,8 @@ pub fn reached(w: &World, a: &Ambition) -> [bool; 5] {
             TeamKey::Hs(_) => {
                 r = [
                     any(&|s| s.wins >= 3),
-                    any(&|s| s.wins >= s.losses),
-                    any(&|s| s.wins > s.losses),
+                    any(&even),
+                    any(&winning),
                     any(&|s| s.playoff > 0),
                     seasons.iter().any(|s| playoff_wins(s) > 0),
                 ];
@@ -1347,7 +1348,7 @@ pub fn reached(w: &World, a: &Ambition) -> [bool; 5] {
                 let years: Vec<i32> = seasons.iter().filter(|s| s.playoff > 0).map(|s| s.year).collect();
                 r = [
                     any(&|s| s.wins >= 7),
-                    any(&|s| s.wins > s.losses),
+                    any(&winning),
                     !years.is_empty(),
                     seasons.iter().any(|s| playoff_wins(s) > 0),
                     years.windows(2).any(|x| x[1] == x[0] + 1),
@@ -1423,7 +1424,7 @@ pub fn reached(w: &World, a: &Ambition) -> [bool; 5] {
                 .map(|x| crate::world::storylines::team_key(x.0));
             let beat_rival = rival.is_some_and(|rt| here.iter().any(|g| g.opp == rt && g.won()));
             r = [
-                any(&|s| s.wins > s.losses),
+                any(&winning),
                 beat_rival,
                 any(&|s| if level == Level::College { s.post > 0 } else { s.playoff > 0 }),
                 any(&|s| s.title),
@@ -1435,6 +1436,74 @@ pub fn reached(w: &World, a: &Ambition) -> [bool; 5] {
         }
     }
     r
+}
+
+/// The boss goal an ambition's next step reads like, where one does: a
+/// season's record, a postseason, a title or the rival's game. The
+/// scoreboard lights the step with that goal's own reading
+/// (`folk::standing`), so the step and a boss's goal of the same words
+/// read alike (sanity check J14). None for a step no season decides (a
+/// count of players drafted, years at the job).
+pub fn step_goal(w: &World, a: &Ambition) -> Option<crate::world::folk::boss::GoalKind> {
+    use crate::world::folk::boss::GoalKind as G;
+    let k = a.next()?;
+    let team = crate::world::storylines::folk_team(a.team);
+    // The season's games: a winning year is one more than half. Before
+    // the schedule is out, the level's usual season.
+    let games = match crate::world::folk::facts::team_games(w, team).len() {
+        0 => match a.team {
+            TeamKey::Nfl(_) => 17,
+            TeamKey::Hs(_) => 10,
+            _ => 12,
+        },
+        n => n.min(u8::MAX as usize) as u8,
+    };
+    let winning = G::Wins(games / 2 + 1);
+    let even = G::Wins(games.div_ceil(2));
+    let nfl = matches!(a.team, TeamKey::Nfl(_));
+    let hs = matches!(a.team, TeamKey::Hs(_));
+    Some(match (a.kind, k) {
+        (Kind::WinItAll, 0) if nfl => winning,
+        (Kind::WinItAll, 1) if nfl => G::Postseason,
+        (Kind::WinItAll, 0) if hs => G::Postseason,
+        (Kind::Title, 0) if nfl || hs => winning,
+        (Kind::Title, 1) if hs => G::Postseason,
+        (Kind::Title, 2..) if nfl || hs => G::Title,
+        (Kind::Title, 0) => G::Postseason,
+        (Kind::Title, 1) if !nfl => G::Wins(9),
+        (Kind::Title, 3) => G::Title,
+        (Kind::Turnaround, 0) if hs => G::Wins(3),
+        (Kind::Turnaround, 1) if hs => even,
+        (Kind::Turnaround, 2) if hs => winning,
+        (Kind::Turnaround, 3) if hs => G::Postseason,
+        (Kind::Turnaround, 0) if nfl => G::Wins(7),
+        (Kind::Turnaround, 1) if nfl => winning,
+        (Kind::Turnaround, 2 | 4) if nfl => G::Postseason,
+        (Kind::Turnaround, 0) if !nfl && !hs => G::Wins(5),
+        (Kind::Turnaround, 1) if !nfl && !hs => G::Postseason,
+        (Kind::Turnaround, 2) if !nfl && !hs => G::Wins(8),
+        (Kind::Turnaround, 4) if !nfl && !hs => G::Wins(10),
+        (Kind::TenWins, _) => G::Wins(10),
+        (Kind::Home, 0) => winning,
+        (Kind::Home, 1) => G::BeatRival,
+        (Kind::Home, 2) => G::Postseason,
+        (Kind::Home, 3) => G::Title,
+        _ => return None,
+    })
+}
+
+/// Where an ambition's next step stands today: its season goal's reading
+/// (`step_goal`), or, for a step no season decides, on course with the
+/// count so far.
+pub fn standing(w: &World, a: &Ambition) -> crate::world::scoreboard::Reading {
+    let team = crate::world::storylines::folk_team(a.team);
+    match step_goal(w, a) {
+        Some(g) => crate::world::folk::standing::of(w, team, g, w.year),
+        None => {
+            let done = a.steps.iter().filter(|s| s.done.is_some()).count();
+            crate::world::scoreboard::Reading::on(format!("{done} of {} steps reached", a.steps.len()))
+        }
+    }
 }
 
 /// The rounds of a high school's state bracket in its class.
@@ -1676,6 +1745,8 @@ pub struct Other {
     pub status: String,
     /// The status reads badly (a losing record, a missed goal).
     pub warn: bool,
+    /// The family's: the year it ends (a child's graduation).
+    pub until: Option<i32>,
 }
 
 /// Your boss's, family's and fans' goals as they stand.
@@ -1701,7 +1772,7 @@ pub fn others(w: &World) -> Vec<Other> {
             Some(false) => ("missed".to_string(), true),
             None => (format!("set {}", crate::calendar::short_text(g.set_on)), false),
         };
-        out.push(Other { who: who.into(), text, status, warn });
+        out.push(Other { who: who.into(), text, status, warn, until: None });
     }
     // The family: a child finishing high school, or the household settling.
     if let Some(c) = w.career.as_ref() {
@@ -1715,6 +1786,7 @@ pub fn others(w: &World) -> Vec<Other> {
                 text: format!("Stay until {first} graduates in {}", b + 18),
                 status: if fits { "fits".into() } else { "strained".into() },
                 warn: !fits,
+                until: Some(b + 18),
             });
         } else if c.you.profile.status == "Married" {
             out.push(Other {
@@ -1722,6 +1794,7 @@ pub fn others(w: &World) -> Vec<Other> {
                 text: format!("Stay in {town}"),
                 status: if fits { "fits".into() } else { "strained".into() },
                 warn: !fits,
+                until: None,
             });
         }
     }
@@ -1737,7 +1810,7 @@ pub fn others(w: &World) -> Vec<Other> {
             None => ("first meeting ahead".into(), false),
         };
         let every = if wn > 0 && l == 0 { "again" } else { "every year" };
-        out.push(Other { who: "Fans".into(), text: format!("Beat {rname} {every}"), status, warn });
+        out.push(Other { who: "Fans".into(), text: format!("Beat {rname} {every}"), status, warn, until: None });
     }
     out
 }
@@ -1755,6 +1828,19 @@ pub fn town_of(w: &World, t: TeamKey) -> String {
 }
 
 /// The Rating banks an ambition can pay into, by kind (for the screens).
+/// A step in words: "the first title", "3 titles", "a winning year".
+pub fn step_words(a: &Ambition, k: usize) -> String {
+    let label = &a.steps[k].label;
+    let tail = a.title.split_once(' ').map(|x| x.1).unwrap_or("");
+    if label == "1" && !tail.is_empty() {
+        format!("the first {}", tail.strip_suffix('s').unwrap_or(tail))
+    } else if label.chars().all(|c| c.is_ascii_digit() || c == ',') && !tail.is_empty() {
+        format!("{label} {tail}")
+    } else {
+        label.clone()
+    }
+}
+
 pub fn into_words(a: &Ambition) -> String {
     a.into.name()
 }

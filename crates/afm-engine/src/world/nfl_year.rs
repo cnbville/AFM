@@ -2667,6 +2667,45 @@ fn stakes(w: &mut World, k: usize, d: Date) {
     }
 }
 
+/// The playoff field if the regular season ended today: each conference's
+/// teams in, best seed first, and each team's seed: division winners first,
+/// then wild cards, by record and the tie-breakers. Black Monday sets it
+/// (`black_monday`); the scoreboard reads the race with it on any day
+/// (`folk::standing`, sanity check J14).
+pub(crate) fn field(w: &World, s: &NflSeason) -> ([Vec<usize>; 2], Vec<Option<usize>>) {
+    let n = w.nfl.len();
+    let per_conf = (w.rules.nfl_playoff_teams / 2) as usize;
+    let mut alive: [Vec<usize>; 2] = [Vec::new(), Vec::new()];
+    let mut seed = vec![None; n];
+    for c in 0..2 {
+        let mut winners: Vec<usize> = (0..4)
+            .filter_map(|dv| {
+                let mut m: Vec<usize> = (0..n).filter(|&t| s.div[t] == c * 4 + dv).collect();
+                if has_results(s) {
+                    tie_order(s, &mut m, false);
+                    m.first().copied()
+                } else {
+                    m.into_iter().max_by(|&a, &b| record_key(s, a).total_cmp(&record_key(s, b)))
+                }
+            })
+            .collect();
+        let mut rest: Vec<usize> = (0..n).filter(|&t| s.conf[t] == c && !winners.contains(&t)).collect();
+        if has_results(s) {
+            tie_order(s, &mut winners, true);
+            tie_order(s, &mut rest, true);
+        } else {
+            winners.sort_by(|&a, &b| record_key(s, b).total_cmp(&record_key(s, a)));
+            rest.sort_by(|&a, &b| record_key(s, b).total_cmp(&record_key(s, a)));
+        }
+        let field: Vec<usize> = winners.into_iter().chain(rest).take(per_conf).collect();
+        for (k, &t) in field.iter().enumerate() {
+            seed[t] = Some(k + 1);
+        }
+        alive[c] = field;
+    }
+    (alive, seed)
+}
+
 /// Black Monday: the regular season's book, the playoff field, and the
 /// firings (topic 2). Hires wait until after the conference title games.
 fn black_monday(w: &mut World, d: Date) {
@@ -2736,35 +2775,7 @@ fn black_monday(w: &mut World, d: Date) {
         }
     }
     // The playoff field: division winners first, then wild cards, by record.
-    let per_conf = (w.rules.nfl_playoff_teams / 2) as usize;
-    let mut alive: [Vec<usize>; 2] = [Vec::new(), Vec::new()];
-    let mut seed = vec![None; n];
-    for c in 0..2 {
-        let mut winners: Vec<usize> = (0..4)
-            .filter_map(|dv| {
-                let mut m: Vec<usize> = (0..n).filter(|&t| s.div[t] == c * 4 + dv).collect();
-                if has_results(&s) {
-                    tie_order(&s, &mut m, false);
-                    m.first().copied()
-                } else {
-                    m.into_iter().max_by(|&a, &b| record_key(&s, a).total_cmp(&record_key(&s, b)))
-                }
-            })
-            .collect();
-        let mut rest: Vec<usize> = (0..n).filter(|&t| s.conf[t] == c && !winners.contains(&t)).collect();
-        if has_results(&s) {
-            tie_order(&s, &mut winners, true);
-            tie_order(&s, &mut rest, true);
-        } else {
-            winners.sort_by(|&a, &b| record_key(&s, b).total_cmp(&record_key(&s, a)));
-            rest.sort_by(|&a, &b| record_key(&s, b).total_cmp(&record_key(&s, a)));
-        }
-        let field: Vec<usize> = winners.into_iter().chain(rest).take(per_conf).collect();
-        for (k, &t) in field.iter().enumerate() {
-            seed[t] = Some(k + 1);
-        }
-        alive[c] = field;
-    }
+    let (alive, seed) = field(w, &s);
     let s = w.nfl_season.as_mut().unwrap();
     s.alive = alive;
     s.seed = seed;
