@@ -55,6 +55,7 @@ pub mod lane_logos;
 pub mod lane_money;
 pub mod lane_paths;
 pub mod lane_people;
+pub mod lane_portalday;
 pub mod lane_race;
 pub mod lane_ratings;
 pub mod lane_schedule;
@@ -554,6 +555,7 @@ impl Game {
                     lane_paths::call,
                     lane_film::call,
                     lane_signing::call,
+                    lane_portalday::call,
                     lane_handbook::call,
                     lane_groundzero::call,
                     lane_ground_people::call,

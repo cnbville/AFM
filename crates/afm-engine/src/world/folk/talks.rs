@@ -5452,8 +5452,9 @@ pub(crate) fn day(w: &mut World, d: Date) {
 /// One of your players asks to see you before he enters the portal: a
 /// one-on-one about his future on your calendar. What you say there moves
 /// his lean; he decides the day after (`recruiting::intents_day`).
-pub(crate) fn portal_ask(w: &mut World, i: usize, d: Date) {
+pub(crate) fn portal_ask(w: &mut World, i: usize, d: Date, hour: Option<u16>) {
     let mut s = Scene::new(Kind::OneOnOne, d, format!("{} wants to talk about his future", w.people[i].name));
+    s.minute = hour;
     s.a = w.people[i].player.id as u64;
     s.b = Subject::Future as u64;
     s.place = "Your office".into();

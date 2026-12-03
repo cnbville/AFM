@@ -269,6 +269,40 @@ pub fn college_cut(w: &World, a: &Value) -> Option<Said> {
     said(format!("Cut {}?", name(w, Some(id))), what, "", FINAL, "Cut him")
 }
 
+/// Seeing a man today asks only when his hour is another man's: that man's
+/// talk moves to a later day (the portal's opening day, J8).
+pub fn portal_day_see(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let how = afm_engine::world::portal_day::seeing(w, id).ok()?;
+    let other = how.bumps?;
+    let when = afm_engine::world::portal_day::talk_day(w, id)?;
+    said(
+        format!("See {} today?", name(w, Some(id))),
+        format!(
+            "He takes the {} hour. {}'s talk moves to {}.",
+            afm_engine::calendar::zone::clock(how.at),
+            name(w, Some(other)),
+            afm_engine::calendar::date_text(when)
+        ),
+        "Your six hours today are all held.",
+        "You can move either man back the same way.",
+        "See him today",
+    )
+}
+
+/// Letting a man go: no talk, and he decides tomorrow.
+pub fn portal_day_go(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let who = name(w, Some(id));
+    said(
+        format!("Let {who} go?"),
+        "You won't hold his talk. He decides tomorrow morning, and nothing you could have said will reach him.",
+        "He asked for your time and had none of it: a little of his trust.",
+        "It can't be taken back.",
+        "Let him go",
+    )
+}
+
 pub fn college_scholarship(w: &World, a: &Value) -> Option<Said> {
     let id = id(a)?;
     let what = walk_ons::scholarship_words(w, id).unwrap_or_else(|_| "He goes on scholarship today.".into());

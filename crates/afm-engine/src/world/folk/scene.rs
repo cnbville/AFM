@@ -817,6 +817,24 @@ pub fn hand(w: &mut World, id: u32) -> Result<Scene, String> {
     Ok(s)
 }
 
+/// Moves a meeting that waits to another day and hour, its calendar line
+/// with it (the portal's opening day, `portal_day`). Its letter keeps the
+/// day it was written for.
+pub(crate) fn reschedule(w: &mut World, id: u32, date: Date, minute: Option<u16>) {
+    let Some(k) = w.folk.scenes.iter().position(|s| s.id == id && !s.done) else { return };
+    let text = cal_text(&w.folk.scenes[k]);
+    let from = w.folk.scenes[k].date;
+    for (_, list) in w.calendar.events.range_mut(from..=from.add(1)) {
+        list.retain(|e| !(e.rule == CAL_RULE && e.text == text));
+    }
+    let s = &mut w.folk.scenes[k];
+    s.date = date;
+    s.minute = minute;
+    if s.stops {
+        super::post_mine(w, date, Loudness::Medium, true, CAL_RULE, &text);
+    }
+}
+
 /// Ends a scene you left open without handing it on: `end` writes what
 /// it came to, and what was said stands.
 pub(crate) fn leave(w: &mut World, id: u32, end: impl FnOnce(&mut World, &mut Scene)) {

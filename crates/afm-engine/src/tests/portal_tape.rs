@@ -216,6 +216,49 @@ fn a_staff_half_the_size_watches_half_the_tape() {
     assert!(half_read < full_read, "{half_read} read against {full_read}");
 }
 
+/// Lane J8: on a window's first day the tape comes in through the
+/// afternoon, a quarter of the day's hours at each of three steps and the
+/// last quarter at night, so the board fills as the day goes; the day's
+/// total is a day's.
+#[test]
+fn an_opening_days_tape_comes_in_through_the_afternoon() {
+    use crate::world::clock;
+    use crate::world::portal_day;
+    let run = |opening: bool| -> Vec<usize> {
+        let (mut w, mine, free, others) = world(6);
+        if opening {
+            let rule = clock::transfer_rule_of(&w, w.year);
+            w.today = clock::portal_windows(w.year, rule).into_iter().find(|x| x.2 == PortalWindow::Winter).unwrap().0;
+            assert!(portal_day::opening(&w, w.today).is_some());
+        }
+        let ks = kickers(&mut w, &free, &others, 100);
+        open(&mut w);
+        for &i in &ks {
+            enter(&mut w, i);
+        }
+        let today = w.today;
+        let read = |w: &World| ks.iter().filter(|&&i| staff_read(w, mine, i).is_some()).count();
+        let mut seen = vec![read(&w)];
+        if opening {
+            for t in portal_day::TAPE_STEPS {
+                portal_day::step(&mut w, today, t);
+                seen.push(read(&w));
+            }
+        }
+        portal_tape::day(&mut w, mine, today);
+        seen.push(read(&w));
+        seen
+    };
+    let ordinary = run(false);
+    let day = run(true);
+    assert_eq!(ordinary[0], 0);
+    assert_eq!(day[0], 0, "nothing is watched before the afternoon");
+    assert!(day[1] > 0, "the first afternoon step watched some: {day:?}");
+    assert!(day.windows(2).all(|x| x[0] < x[1]), "every step adds tape: {day:?}");
+    let (a, b) = (*day.last().unwrap(), *ordinary.last().unwrap());
+    assert!(a.abs_diff(b) <= 8, "the day's total is a day's ({a} against {b}): {day:?}");
+}
+
 #[test]
 fn the_staffs_portal_duty_goes_after_the_men_it_watched() {
     let (mut w, mine, free, others) = world(6);

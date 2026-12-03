@@ -6,6 +6,8 @@ Your place in a race on the daily lists and the files, its move and the school t
 
 Lane J11 (your staff watches the portal's tape: the portal memo's fits and your staff's portal duty from one board, `scouting/portal_tape.rs`, the needs map moved into the engine, `world/needs.rs`) built over main 18b9cd5 on 2026-12-03, before it merged.
 
+The portal's opening day (sanity check J8: `world/portal_day.rs`, `crates/afm-game/src/lane_portalday.rs`, `recruiting::ask_first`) added over main 2f491f4 on 2026-12-03, before it merged.
+
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`. "Recruiting" below is `world/recruiting.rs`.
 
 ## Quick answers
@@ -215,6 +217,23 @@ The room the screens design decided for signing day (`docs/design/screens.md`, t
 - **The class line**: the class in words, the places left (`counts::left_of`) and the class's rank nationally and in your conference (`lane_frontoffice::college::class_ranks`).
 - **A high school seat**: your seniors with offers still to sign (`World::seniors_signing`, the morning card's count), today's letters, and a call about each from Colleges calling, its call box open under him (`promote`).
 - **Not built yet:** announcements with their own hours (the engine signs everyone at one step), the class ranks moving by service through the day, and the 105-man roster math with the walk-ons.
+
+## The portal's opening day (lane J8 of the seed 402 sanity check, 2026-12-03)
+
+The first day of a transfer window is a live day for a college head coach, like signing day. The design is [portal-opening-day.md](../../design/portal-opening-day.md); sizes and hours agreed by Cain 2026-12-03.
+
+- **Which days** (`world/portal_day.rs`, `opening`): the winter window of the season just played and the spring window of the one before, in the eras with windows (`TransferRule::Windows` and `January`), the day `clock::office` opens them. Not the older rule books, not a coaching change's own window, not another seat. The later days of a window have no board (the daily memo and the meetings, as before).
+- **When the game stands** (`world/sections.rs`, `live_moments`): at the office hour, 10 AM Eastern (`portal_day::OPENS`), after the step that opens the window and books the talks, and at 7 PM on your clock (`portal_day::EVENING`). The stop opens the board (`views::stopped`, `studio`), unless a meeting rang at the same stop.
+- **Who is on it** (`portal_day::asked`): your men with a stay-or-go talk waiting (`recruiting::Intent`), best first by `portal_day::worth`: starter before rotation before backup by last season's place, then public stars. `ask_first` books the talks in that order too (it was the roster's order), earliest entry first.
+- **Six hours** (`portal_day::HOURS`): on an opening day the first six talks are today at 11 AM, noon, 2, 3, 4 and 5 PM on your clock (`Scene.minute`), the rest on the following days at six a day, as before. They ring at their hours like any meeting with one.
+- **A team still in the playoff** (`recruiting::portal_open`, `alive`; `release_held`): its men who mean to leave are held until its run ends (T3, the 2024-25 rule), so none of them asks to see you on the opening day and the board's first column is empty. Each asks on the day he is free, within five days of the last game, booked the ordinary way (six a day, no hours, `ask_first`). On the seed 12 test world the best known program, Michigan, plays a semifinal on 14 January, ten days after the window opens, so the screen tests (`crates/afm-game/tests/portal_day.rs`) coach a middling FBS program and check its season is over.
+- **See him today** (`portal_day::see_today`, `seeing`): his talk takes a free hour of today's six; with all six held it takes the hour of the man who means least to the team of those still to come, whose talk goes to the day this man's was booked for (`scene::reschedule` moves the meeting and its calendar line; `recruiting::intent_retime` moves the day he decides, never before the day he came out). The game asks first when it moves someone (`big::TABLE`, `portal_day_see`).
+- **Hand it**: the meeting's own hand-off (`people_hand`, `talks::hand`): his position coach has the talk.
+- **Let him go** (`portal_day::let_go`): no talk. The meeting ends with no word to his lean, he decides the next morning (`recruiting::intent_release`) and his trust drops 0.01. The game asks first (`portal_day_go`).
+- **The board** (`lane_portalday.rs`, `portal_day_board`; screen `app/ui/screens/portalday.js`): the men who asked with your staff's read from J1 (`stay_seen::Seer`), your six hours, the day's entrants at your positions of need with your staff's reads (J11's board, `portal_tape::board_on`) and your targets with who is after them (`portal_interest`, the portal desk's own words). From 7 PM it adds what the day came to.
+- **Tape through the day** (`portal_day::step`, `portal_tape::slice`): on an opening day your staff watches a quarter of the day's tape at 1 PM, 4 PM and 6 PM Eastern; the night's pass (`portal_tape::day`) keeps the last quarter. Other days it watches once, at night, as before. Only your seat's board and your staff's duty read it; the AI's choices don't.
+- **Holiday mode** doesn't stop at it (it is not a huge moment, `big_days`); the talks are handed to the position coaches at their hours.
+- **Not built:** the days after the first have no board; each man's letter stays in the inbox; rivals before a man enters (tampering) aren't modelled.
 
 ## Walk-ons
 

@@ -186,6 +186,9 @@ const NAV_SCREENS = [
   // Signing day's board (lane T5): the 7 AM stop on a signing day opens it,
   // and the film room's signing day links to it.
   { go: "signingday", page: true, label: "Signing day", find: true, seats: ["college", "hs"], also: ["Signing room", "Letters"] },
+  // The portal's opening day (lane J8): the office hour of a window's first
+  // day opens it, and the evening closes it.
+  { go: "portalday", page: true, label: "Portal opening day", find: true, seats: ["college"], also: ["Transfer window", "Portal day"] },
   // ---------- pages opened from a link or a button ----------
   { go: "start", page: true },
   { go: "setup", page: true },
