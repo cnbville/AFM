@@ -1,10 +1,38 @@
 <!doctype html>
 <html>
-<head><meta charset="utf-8"><link rel="stylesheet" href="../showtime.css"><title>Tabs</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap"><style>body{margin:0;background:var(--ground)}</style></head>
+<head><meta charset="utf-8"><link rel="stylesheet" href="../showtime.css"><title>Tabs</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap"><style>body{margin:0;background:var(--ground)}</style><script src="../showtime.js"></script></head>
 <body>
-<div class="st" style="padding:20px;display:grid;gap:16px">
-<div class="st-tabs" role="tablist"><button aria-selected="true">Home</button><button>Board</button><button>Mock draft</button><button>Teams</button></div>
-<div class="st-chips"><button aria-pressed="true">All</button><button>QB</button><button>EDGE</button><button>WR</button><button>OT</button><button>CB</button></div>
-</div>
+<div class="st" style="padding:20px;display:grid;gap:14px;justify-items:start" id="parts"></div>
+<script>
+// The page keeps what is picked and draws every row again on a click, as the
+// game's screens do: no row moves its mark by hand.
+const S = { tab: "board", sub: "Overall", view: "table", range: "Season", board: "me", plan: "redshirt", auto: true, fourth: false, challenge: true };
+const label = (t) => `<div class="st-label" style="margin-top:10px">${t}</div>`;
+const on = (v) => (v === "1" ? true : v === "0" ? false : v);
+function draw() {
+  document.getElementById("parts").innerHTML = [
+    label("Tabs: a page's sections"),
+    stTabs('class="large" aria-label="Draft room"', [["home", "Home"], ["board", "Board", { badge: 32 }], ["mock", "Mock draft"], ["teams", "Teams"], ["trades", "Trades", { off: true, tip: "Opens on draft night" }]], S.tab, { act: "tab" }),
+    stTabs('class="sub" aria-label="Board"', ["Overall", "Offense", "Defense", "Specialists"], S.sub, { act: "sub" }),
+    label("Switch: one of a few choices"),
+    stSwitch('aria-label="View"', [["table", "Table"], ["chart", "Chart"], ["cards", "Cards"]], S.view, { act: "view" }),
+    stSwitch('class="small" aria-label="Range"', ["Week", "Season", "Career"], S.range, { act: "range" }),
+    stSwitch('class="mine" aria-label="Whose board"', [["staff", "Staff's board"], ["me", "My board"]], S.board, { act: "board" }),
+    `<div style="width:340px">${stSwitch('class="stack" aria-label="His year"', [["lift", "Lift him into the rotation now"], ["redshirt", "Redshirt him and build him for next year"]], S.plan, { act: "plan" })}</div>`,
+    label("Toggle: one thing on or off"),
+    stToggle(`data-act="auto" data-v="${S.auto ? 0 : 1}"`, S.auto, "Run the depth chart for me"),
+    `<div style="width:340px;display:grid;gap:6px">${stToggle(`class="row" data-act="fourth" data-v="${S.fourth ? 0 : 1}"`, S.fourth, "Stop for every fourth down")}${stToggle(`class="row" data-act="challenge" data-v="${S.challenge ? 0 : 1}"`, S.challenge, "Stop for every challenge")}</div>`,
+    label("Chips: filters you can stack"),
+    '<div class="st-chips"><button type="button" aria-pressed="true">All</button><button type="button">QB <small>4</small></button><button type="button">EDGE</button><button type="button">WR</button><button type="button">OT</button><button type="button">CB</button></div>',
+  ].join("");
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-act]");
+  if (b) { S[b.dataset.act] = on(b.dataset.v); draw(); return; }
+  const chip = ev.target.closest(".st-chips button");
+  if (chip) chip.setAttribute("aria-pressed", String(chip.getAttribute("aria-pressed") !== "true"));
+});
+draw();
+</script>
 </body>
 </html>

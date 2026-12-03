@@ -68,10 +68,10 @@ function fcGoto(list) {
   return gotoLine(items.map(([s, t, a]) => [t, s, a]));
 }
 function fcTabs(key, tabs, cur) {
-  return `<div class="tabsline fc-tabs">${tabs.map(([k, t, n]) => `<button data-fc="tab" data-key="${key}" data-v="${k}" aria-selected="${cur === k}">${esc(t)}${n != null ? ` <small>${n}</small>` : ""}</button>`).join("")}</div>`;
+  return stTabs("", tabs.map(([k, t, n]) => [k, esc(t), { badge: n }]), cur, { fc: "tab", key });
 }
 function fcSeg(key, field, opts, cur) {
-  return `<div class="seg">${opts.map(([v, t, n]) => `<button data-fc="seg" data-key="${key}" data-f="${field}" data-v="${esc(v)}" aria-pressed="${String(cur) === String(v)}">${esc(t)}${n != null ? `<small>${n}</small>` : ""}</button>`).join("")}</div>`;
+  return stSwitch("", opts.map(([v, t, n]) => [v, esc(t), { badge: n }]), cur, { fc: "seg", key, f: field });
 }
 // The hero over every desk screen: your program's light, the subject's big
 // number behind the title, and a glass panel of the numbers that matter.
@@ -512,10 +512,10 @@ function fcPlan(x) {
         : `Your ${c.limit} scholarships leave room for ${c.room} ${est}.`}`;
   const duties = x.duties.list
     .map((d) => `<div class="fc-dutyrow"><div><b>${esc(d.name)}</b><small class="sub">${d.yours ? "You run it. Your staff steps in only when you hand it over." : esc(d.staff)} ${hoDutyLink(d.key)}</small></div>
-      <div class="seg"><button data-fc="duty" data-duty="${d.key}" data-owner="you" aria-pressed="${d.yours}">You</button><button data-fc="duty" data-duty="${d.key}" data-owner="staff" aria-pressed="${!d.yours}">Your staff</button></div></div>`)
+      ${stSwitch('aria-label="Who does it"', [["you", "You"], ["staff", "Your staff"]], d.yours ? "you" : "staff", (o) => `data-fc="duty" data-duty="${d.key}" data-owner="${o}"`)}</div>`)
     .join("");
   const fill = `<div class="fc-dutyrow"><div><b>Your coordinator fills the gaps</b><small class="sub">When your board leaves a spot open on a signing day, ${esc(x.duties.coordinator || "your coordinator")} offers the players your staff rates next. Each of his offers carries his reason.</small></div>
-    <div class="seg"><button data-fc="fill" data-on="1" aria-pressed="${x.duties.fill}">On</button><button data-fc="fill" data-on="0" aria-pressed="${!x.duties.fill}">Off</button></div></div>`;
+    ${stToggle(`data-fc="fill" data-on="${x.duties.fill ? 0 : 1}"`, x.duties.fill, x.duties.fill ? "On" : "Off")}</div>`;
   const dates = x.calendar.dates.map((d) => `<div class="item"><span class="when">${esc(d.date)}<br><small>${fcIn(d.in)}</small></span><span>${esc(d.text)}</span></div>`).join("");
   const homes = x.homes.length
     ? x.homes.map((h) => `<div class="item"><span class="when">${esc(h.date)}</span><span><span class="teamcell">${mark(h.opp, 20)}<span>vs ${teamLink(h.opp)}</span></span>${h.officials ? ` <small class="sub">· ${fcPlural(h.officials, "official visit")} set</small>` : ""}</span></div>`).join("")

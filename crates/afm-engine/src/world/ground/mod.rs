@@ -149,6 +149,14 @@ impl Ground {
         self.find(who, holder).ok().map(|i| &self.memories[i])
     }
 
+    /// Every memory of one person, in holder order (the list is kept
+    /// sorted by person, then holder).
+    pub fn about(&self, who: Who) -> &[Memory] {
+        let from = self.memories.partition_point(|m| m.who < who);
+        let to = from + self.memories[from..].partition_point(|m| m.who == who);
+        &self.memories[from..to]
+    }
+
     pub fn get_mut(&mut self, who: Who, holder: Holder) -> Option<&mut Memory> {
         self.find(who, holder).ok().map(move |i| &mut self.memories[i])
     }

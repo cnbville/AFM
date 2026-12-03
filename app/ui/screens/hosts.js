@@ -88,19 +88,21 @@ async function hostDraw(key, a) {
   const [html, sub] = hostLift(page);
   // A page that names itself keeps its name; one that doesn't takes the host's.
   if (S.title === t0 && p !== own) title(CRUMBS[key] || hostLabel(own), hostLabel(p));
-  const bar = tabRow(parts.map((q) => ({ name: hostLabel(q), on: q === p, data: { act: "hosttab", host: key, on: q.go } })), "host-tabs");
+  const bar = tabRow(parts.map((q) => ({ name: hostLabel(q), on: q === p, data: { act: "hosttab", host: key, on: q.go } })), "large");
   // Its Go to line keeps only the chips the row above doesn't show.
   const rest = gotoWithout(html, parts.map((q) => q.go));
   return `<div class="pad host-bar">${bar}${sub ? `<div class="host-sub">${sub}</div>` : ""}</div>${rest}`;
 }
 // The page's own tab row (pageTabs), out of its page and into the host's
-// bar: [the page without it, the row or ""].
+// bar as its second row, Showtime's pills (stTabs, class "sub"): [the page
+// without it, the row or ""].
 function hostLift(html) {
   const [open, shut] = PAGE_TABS;
   const at = html.indexOf(open);
   const end = at < 0 ? -1 : html.indexOf(shut, at);
   if (end < 0) return [html, ""];
-  return [html.slice(0, at) + html.slice(end + shut.length), html.slice(at + open.length, end)];
+  const row = html.slice(at + open.length, end).replace(/^(\s*<div class="st-tabs)(?![\w-])(?! sub\b)/, "$1 sub");
+  return [html.slice(0, at) + html.slice(end + shut.length), row];
 }
 function hostAlias(go, a) {
   const key = hostOf(go, a);

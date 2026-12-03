@@ -30,8 +30,7 @@
 .fc-pad { padding-top: 14px !important; }
 .fc-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; min-height: 40px; }
 .fc-bar .h1 { margin-top: 4px; }
-.fc-tabs { flex: 1; min-width: 320px; }
-.fc-tabs button small { color: var(--fg3); font-weight: 500; margin-left: 2px; }
+.fc-bar > .st-tabs { flex: 1; min-width: 320px; }
 .fc-bar .goto { margin-left: auto; padding-bottom: 8px; }
 .fc-note { margin-left: auto; font-size: 12.5px; }
 

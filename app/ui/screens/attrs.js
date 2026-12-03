@@ -221,7 +221,7 @@ async function attrTab(p) {
   const all = st.view === "all";
   const pos = a.pos;
 
-  const seg = `<div class="seg"><button data-act="attrview" data-v="play" aria-pressed="${!all}">In play at ${esc(pos)}<small>${inPlay.length}</small></button><button data-act="attrview" data-v="all" aria-pressed="${all}">All 67</button></div>`;
+  const seg = stSwitch('aria-label="Which attributes"', [["play", `In play at ${esc(pos)}`, { badge: inPlay.length }], ["all", "All 67"]], all ? "all" : "play", { act: "attrview" });
   const cmpBtn = `<button class="tbtn${st.with ? " on" : ""}" data-act="attrwith" data-id="${p.id}">${st.with ? `Compare with ${esc(st.with.name)} ×` : "Compare with…"}</button>`;
   const sw = st.with ? "" : `<button class="at-tgl" role="switch" aria-checked="${st.coach}" data-act="attrcoach" title="Show your ${staffWord}' read beside your own"><span class="sw${st.coach ? " on" : ""}"></span>${p.mine ? "Coaches" : "Scouts"}' read</button>`;
   const grad = [attrRgb(-0.75), attrRgb(-0.4), attrRgb(0)], grad2 = [attrRgb(0), attrRgb(1)];

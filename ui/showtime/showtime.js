@@ -1,4 +1,5 @@
-// Showtime's parts that need a script (ui/showtime/README.md, "Menu").
+// Showtime's parts that need a script (ui/showtime/README.md, "Menu" and
+// "Tabs and switches").
 // Load it before a page's own scripts. The game (app/ui) and the World Reader
 // (reader/ui) keep exact copies of this file; CI fails when a copy differs.
 //
@@ -452,3 +453,106 @@ function stMenuKey(ev) {
   // Typing in the search box goes on as typing; nothing else on the page hears it.
   if (m.search) ev.stopImmediatePropagation();
 }
+
+// ---------- tabs and switches ----------
+// Showtime's tabs and switches (ui/showtime/README.md, "Tabs and switches";
+// sanity check seed 402, K2). The screens had 161 rows of tabs and switches
+// under 27 class names, each drawn and dressed by its own screen. Every screen
+// now builds them here, so one helper decides their markup:
+//
+//   stTabs(attrs, items, value, each)    a page's sections: one row of tabs
+//   stSwitch(attrs, items, value, each)  one of a few choices
+//   stToggle(attrs, on, html)            one thing on or off
+//
+//   attrs  the row's own attributes, as written on a tag: `class="sub"`
+//          (the classes join the part's own), `aria-label="Unit"`. Escape
+//          what goes in them, as on any tag.
+//   items  the choices in order, each one of
+//            [value, html]           a choice; html is its words as markup:
+//                                    escape the game's text in it
+//            [value, html, how]      how: { badge, off, tip, attrs, href }:
+//                                    badge, a count after the words; off,
+//                                    shown but can't be picked; tip, its
+//                                    hover text; attrs, more attributes for
+//                                    its button; href, a tab that is a link
+//            a string or a number    its value and its words the same
+//   value  the value picked now, compared as text, or a test (v) => true.
+//   each   what every choice's button carries for the page's own click
+//          handler: an object of data attributes, { act: "set", k: "pace" }
+//          (each button gets those and data-v="its value"), or a function
+//          (value, i) => attributes as written on a tag.
+//
+// A tab is a <button role="tab"> with aria-selected; a switch's choice is a
+// <button> with aria-pressed; an on/off is one <button> with aria-pressed and
+// a knob. The arrow keys move along a row of tabs or a switch; Enter or Space
+// picks, as on any button.
+function stPartEach(each, v, i) {
+  if (typeof each === "function") return each(v, i) || "";
+  if (!each) return "";
+  const data = Object.entries(each).map(([k, x]) => ` data-${k}="${stMenuEsc(x)}"`).join("");
+  return `${data} data-v="${stMenuEsc(v)}"`.trim();
+}
+// The part's own class joined to the classes in attrs.
+function stPartAttrs(part, attrs) {
+  let cls = part;
+  const rest = String(attrs || "").replace(/\bclass="([^"]*)"/, (_, c) => {
+    if (c.trim()) cls += ` ${c.trim()}`;
+    return "";
+  });
+  return `class="${cls}"${rest.trim() ? ` ${rest.trim()}` : ""}`;
+}
+function stPartItems(items, value, each, one) {
+  const test = typeof value === "function" ? value : value == null ? () => false : (v) => String(v) === String(value);
+  let marked = false;
+  return (items || []).map((it, i) => {
+    const [v, html, how] = Array.isArray(it) ? it : [it, stMenuEsc(it)];
+    const o = how || {};
+    const on = !marked && test(v);
+    if (on) marked = true;
+    const attrs = [stPartEach(each, v, i), o.attrs || "", o.tip ? `title="${stMenuEsc(o.tip)}"` : ""].filter(Boolean).join(" ");
+    const words = `${html ?? stMenuEsc(v)}${o.badge != null && o.badge !== "" ? ` <small>${stMenuEsc(o.badge)}</small>` : ""}`;
+    return one(on, attrs, words, o);
+  }).join("");
+}
+
+// One row of tabs (see the top of this section). `class="sub"` is the second
+// row, a section's own tabs as pills under the first; `class="large"` the
+// row over a page (a sidebar entry's pages).
+function stTabs(attrs, items, value, each) {
+  const tabs = stPartItems(items, value, each, (on, a, words, o) => o.href != null
+    ? `<a role="tab" aria-selected="${on}" href="${stMenuEsc(o.href)}"${o.off ? ' aria-disabled="true"' : ""}${a ? ` ${a}` : ""}>${words}</a>`
+    : `<button type="button" role="tab" aria-selected="${on}"${o.off ? " disabled" : ""}${a ? ` ${a}` : ""}>${words}</button>`);
+  return `<div ${stPartAttrs("st-tabs", attrs)} role="tablist">${tabs}</div>`;
+}
+
+// One of a few choices: a switch (see the top of this section). `class="small"`
+// for a table or a toolbar.
+function stSwitch(attrs, items, value, each) {
+  const choices = stPartItems(items, value, each, (on, a, words, o) => `<button type="button" aria-pressed="${on}"${o.off ? " disabled" : ""}${a ? ` ${a}` : ""}>${words}</button>`);
+  return `<div ${stPartAttrs("st-switch", attrs)} role="group">${choices}</div>`;
+}
+
+// One thing on or off: a knob, with its words beside it. attrs carries what a
+// click does (a click always flips it: write the value it turns to). on is
+// its state now. `class="row"` is a full-width line in a list of them.
+function stToggle(attrs, on, html) {
+  return `<button type="button" ${stPartAttrs("st-toggle", attrs)} aria-pressed="${!!on}"><i aria-hidden="true"></i>${html ? `<span>${html}</span>` : ""}</button>`;
+}
+
+// The arrow keys move along a row of tabs or a switch (focus only; Enter or
+// Space picks). Home and End go to its ends.
+document.addEventListener("keydown", (ev) => {
+  const k = ev.key;
+  if (k !== "ArrowLeft" && k !== "ArrowRight" && k !== "Home" && k !== "End") return;
+  if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+  const at = ev.target;
+  const row = at && at.parentElement;
+  if (!row || !row.classList || !(row.classList.contains("st-tabs") || row.classList.contains("st-switch"))) return;
+  const all = [...row.children].filter((b) => !b.disabled && b.getAttribute("aria-disabled") !== "true");
+  const i = all.indexOf(at);
+  if (i < 0 || all.length < 2) return;
+  const next = k === "Home" ? 0 : k === "End" ? all.length - 1 : (i + (k === "ArrowRight" ? 1 : -1) + all.length) % all.length;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+  all[next].focus();
+});

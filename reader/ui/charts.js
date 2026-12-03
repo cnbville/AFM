@@ -54,7 +54,7 @@ function groupBar(b, id) {
   if (gi < 0) return "";
   const groups = [...new Set((b.rows || []).map((r) => r[gi]))];
   if (groups.length < 2) return "";
-  return `<div class="seg" role="group" aria-label="Group">${groups.map((g) => `<button type="button" class="${g === b.g ? "on" : ""}" aria-pressed="${g === b.g}" data-grp="${id}" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>`;
+  return stSwitch('aria-label="Group"', groups.map((g) => [g, esc(g)]), b.g, (g) => `data-grp="${id}" data-g="${esc(g)}"`);
 }
 
 const pctText = (v, unit) => (v == null || Number.isNaN(v) ? "–" : unit === "%" ? `${fmt(v)}%` : unit ? `${fmt(v)} ${unit}` : fmt(v));

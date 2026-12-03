@@ -132,6 +132,11 @@
     $(s) {
       return this.root.querySelector(s);
     }
+    // The side panel's tabs; a dot on Draw while a drawing tool is on.
+    sideTabs() {
+      const dot = `<i class="vw-dot"${this.tool ? "" : " hidden"}></i>`;
+      return stTabs('aria-label="Panel"', [["plays", "Plays"], ["cuts", "Cut-ups"], ["grades", "Grades"], ["draw", "Draw" + dot], ["view", "View"]], this.panel, (k) => `data-vw="panel" data-k="${k}"`);
+    }
 
     // ---------- the frame around the film
     build() {
@@ -144,9 +149,7 @@
       const side = this.inline
         ? ""
         : `<aside class="vw-side">
-            <div class="vw-side-tabs" role="tablist">${[["plays", "Plays"], ["cuts", "Cut-ups"], ["grades", "Grades"], ["draw", "Draw"], ["view", "View"]]
-              .map(([k, t]) => `<button role="tab" data-vw="panel" data-k="${k}" aria-selected="${this.panel === k}">${t}</button>`)
-              .join("")}</div>
+            ${this.sideTabs()}
             <div class="vw-side-body"></div>
           </aside>`;
       this.root.innerHTML = `<div class="vw ${this.inline ? "vw-inline" : ""} ${this.full ? "vw-full overlay" : ""}" tabindex="-1">
@@ -171,8 +174,8 @@
             </div>
             <div class="vw-scrub" role="slider" aria-label="Time in the snap" tabindex="0"><div class="vw-track"><div class="vw-fill"></div></div><div class="vw-mks"></div><div class="vw-knob"></div></div>
             <span class="vw-time st-tnum">0.0 s</span>
-            <div class="vw-speed" role="group" aria-label="Speed">${[0.25, 0.5, 1, 2].map((s) => `<button data-vw="speed" data-s="${s}" aria-pressed="${SET.speed === s}">${s === 0.25 ? "¼" : s === 0.5 ? "½" : s}×</button>`).join("")}</div>
-            <div class="vw-switch" role="group" aria-label="View"></div>
+            ${stSwitch('class="small vw-rate" aria-label="Speed"', [[0.25, "¼×"], [0.5, "½×"], [1, "1×"], [2, "2×"]], SET.speed, (s) => `data-vw="speed" data-s="${s}"`)}
+            <span class="vw-views"></span>
             ${this.inline ? "" : `<button class="vw-ib" data-vw="side" title="Show or hide the panel (P)" aria-label="Show or hide the panel" aria-pressed="${SET.side !== false}">${ico(IC.side)}</button>`}
             <button class="vw-ib" data-vw="full" title="${this.full ? "Leave full screen (Esc)" : "Full screen (F)"}" aria-label="Full screen">${ico(this.full ? IC.shrink : IC.full)}</button>
           </div>
@@ -537,19 +540,20 @@
         b.innerHTML = ico(this.playing || this.inter > 0 ? IC.pause : IC.play);
         b.setAttribute("aria-label", this.playing ? "Pause" : "Play");
       }
-      this.root.querySelectorAll('[data-vw="speed"]').forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.s) === SET.speed)));
-      const sw = this.$(".vw-switch");
+      const rate = this.$(".vw-rate");
+      if (rate) rate.outerHTML = stSwitch('class="small vw-rate" aria-label="Speed"', [[0.25, "¼×"], [0.5, "½×"], [1, "1×"], [2, "2×"]], SET.speed, (s) => `data-vw="speed" data-s="${s}"`);
+      const sw = this.$(".vw-views");
       if (sw) {
         const cams = this.kind === "3d"
           ? [["coaches", "End zone", "The coaches' end-zone copy, high behind the offense"], ["all22", "All-22", "High from the sideline, all 22 men"], ["broadcast", "Broadcast", "The TV angle, low and close"], ["free", "Free", "Drag to orbit, scroll to zoom"]]
           : [["all22", "All-22", "From above, all 22 men in view"], ["tight", "Tight", "Close on the ball"], ["endzone", "End zone", "Behind the offense, the play going up the screen"], ["free", "Free", "Drag to move, scroll to zoom"]];
         const cur = this.kind === "3d" ? SET.cam3d : SET.cam2d;
         sw.innerHTML =
-          (SET.three ? `<button data-vw="view" class="vw-vk" title="2D or 3D (V)" aria-pressed="${this.kind === "3d"}">${this.kind === "3d" ? "3D" : "2D"}</button>` : "") +
-          cams.map(([k, t, tip], i) => `<button data-vw="cam" data-k="${k}" title="${tip} (${i + 1})" aria-pressed="${cur === k && this.isolate == null}">${t}</button>`).join("");
+          (SET.three ? stSwitch('class="small" title="2D or 3D (V)" aria-label="2D or 3D"', [["2d", "2D"], ["3d", "3D"]], this.kind === "3d" ? "3d" : "2d", (k) => `data-vw="view" data-k="${k}"`) : "") +
+          stSwitch('class="small" aria-label="View"', cams.map(([k, t, tip], i) => [k, t, { tip: `${tip} (${i + 1})` }]), this.isolate == null ? cur : null, (k) => `data-vw="cam" data-k="${k}"`);
       }
-      const draw = this.$('.vw-side [data-k="draw"]');
-      if (draw) draw.classList.toggle("on", !!this.tool);
+      const dot = this.$(".vw-side .vw-dot");
+      if (dot) dot.hidden = !this.tool;
       this.el.classList.toggle("drawing", !!this.tool);
       this.hint();
     }
@@ -725,7 +729,8 @@
     drawPanel() {
       const body = this.$(".vw-side-body");
       if (!body) return;
-      this.root.querySelectorAll(".vw-side-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === this.panel)));
+      const tabs = this.$(".vw-side > .st-tabs");
+      if (tabs) tabs.outerHTML = this.sideTabs();
       const f = { plays: () => this.panelPlays(), cuts: () => this.panelCuts(), grades: () => this.panelGrades(), draw: () => this.panelDraw(), view: () => this.panelView() }[this.panel];
       const keep = this.panel === this._panelWas ? body.scrollTop : 0;
       body.innerHTML = f ? f() : "";
@@ -936,7 +941,7 @@
         case "speed": SET.speed = Number(d.s); saveSettings(); return this.syncBar();
         case "full": return this.setFull(!this.full);
         case "side": return this.toggleSide();
-        case "view": return this.toggleView();
+        case "view": return d.k === (this.kind === "3d" ? "3d" : "2d") ? undefined : this.toggleView();
         case "cam": return this.setCam(d.k);
         case "panel": this.panel = d.k; return this.drawPanel();
         case "row": {

@@ -1919,6 +1919,7 @@ fn run_visits(w: &mut World, j: usize, d: Date) {
         // same feel his signing day weighs), and a head coach's visit
         // shows the room.
         let lean = feel_word(w, i, j);
+        w.kept.note_day(d, i);
         let p = &mut w.people[i];
         p.cal.visits.push((j, d, kind.visit()));
         let age = p.row_age();
@@ -2272,6 +2273,7 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     t.why = why;
     // He hears it now: the offer is on his list, and an early one is remembered.
     let sign_year = rec::next_class(w);
+    w.kept.note_day(today, i);
     let p = &mut w.people[i];
     if !p.cal.offers.contains(&j) {
         p.cal.offers.push(j);

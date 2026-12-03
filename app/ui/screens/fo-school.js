@@ -112,7 +112,7 @@ screens.squads = async () => {
   const games = cur.games.map((g) => `<tr><td class="l">${esc(g.date)}</td><td class="l">${g.home ? "vs" : "at"} ${teamLink(g.opp)}</td><td>${g.score ? `<b class="${g.won ? "fs-in" : g.score[0] === g.score[1] ? "" : "fs-out"}">${g.won ? "W" : g.score[0] === g.score[1] ? "T" : "L"} ${g.score[0]}-${g.score[1]}</b>` : `<span class="muted">${esc(g.note || "")}</span>`}</td><td class="l wrap">${g.top.map((t) => `${playerLink(t.id, t.name)} <span class="sub">${esc(t.text)}</span>`).join(" · ")}</td></tr>`).join("");
   return `<div class="film"><div class="pad">
     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">${mark(x.school, 48)}<div style="flex:1;min-width:260px"><div class="h1">${esc(x.teams.length > 1 ? x.teams.map((t) => t.name).join(", ").replace(/, ([^,]*)$/, " and $1") : "Varsity")}</div><div class="sub">${esc(x.fields)}</div></div>
-      <div class="seg" title="Who sets the squads"><button data-fs="owner" data-v="you" aria-pressed="${yours}">You set them</button><button data-fs="owner" data-v="staff" aria-pressed="${!yours}">Your staff sets them</button></div></div>
+      ${stSwitch('title="Who sets the squads" aria-label="Who sets the squads"', [["you", "You set them"], ["staff", "Your staff sets them"]], yours ? "you" : "staff", { fs: "owner" })}</div>
     <p class="sub">${yours ? `Your staff's lists stand until you move someone${x.moves ? `: you have moved ${x.moves} player${x.moves === 1 ? "" : "s"}${x.set_on ? ", last on " + esc(x.set_on) : ""}` : ""}. A player you keep off varsity who would start there gets a JV starter's reps instead of a varsity starter's.` : esc(x.staff_does)} ${esc(x.rules)}</p>
     ${gotoFor("squads")}
     ${sugg}
@@ -289,14 +289,14 @@ screens.market = async () => {
       <div class="panel"><h2>What you'd take <small>where your agent puts your name</small></h2>
         ${job ? chk("listening", "Take calls about other jobs while I have one") : ""}
         <div class="fs-checks">${chk("college_head", "College head coach")}${chk("coordinator", "Coordinator")}${chk("position", "College position coach")}${chk("nfl", "NFL")}${chk("other", "Other leagues (CFL, UFL, arena)")}${chk("hs_head", "High school head coach")}</div>
-        <div class="fs-states"><span class="st-label">Colleges</span><div class="seg">${[[0, "Any division"], [1, "FCS and up"], [2, "FBS only"]].map(([v, t]) => `<button data-fs="floor" data-v="${v}" aria-pressed="${(i.college_floor || 0) === v}">${t}</button>`).join("")}</div></div>
+        <div class="fs-states"><span class="st-label">Colleges</span>${stSwitch('aria-label="Colleges"', [[0, "Any division"], [1, "FCS and up"], [2, "FBS only"]], i.college_floor || 0, { fs: "floor" })}</div>
         <div class="fs-states"><span class="st-label">Where</span>${chips || '<span class="sub">Anywhere</span>'}${addState}</div>
         <small class="sub">NFL and other-league jobs go anywhere.</small></div>
       ${fam ? `<div class="panel"><h2>Your family <small>${esc(fam.mood)}</small></h2><dl class="kv"><dt>Home</dt><dd>${esc(fam.home || "")}${fam.since ? ` since ${fam.since}` : ""}${fam.moves ? ` · moved ${fam.moves} time${fam.moves === 1 ? "" : "s"}` : ""}</dd>${fam.status === "Married" && fam.spouse ? `<dt>Married to</dt><dd>${esc(fam.spouse)}</dd>` : fam.status ? `<dt>Status</dt><dd>${esc(fam.status)}</dd>` : ""}${fam.children.length ? `<dt>Children</dt><dd>${fam.children.map((c) => `${esc(c.name)}, ${c.age} <span class="sub">(${esc(c.school.toLowerCase())})</span>`).join("; ")}</dd>` : ""}</dl></div>` : ""}
       <div class="panel"><h2>People who know you <small>a search calls them about you</small></h2><div class="items">${known || '<div class="empty">Nobody in the world\'s history yet: they come with every staff you join.</div>'}</div>${(x.known || []).length > 6 ? '<a class="link sub" data-go="you">Everyone who knows you, on your profile</a>' : ""}</div>
     </div>
     <div class="panel"><h2>Open jobs <small>${open.length} ${f.show === "all" ? "in all" : "of the kind you want"}${open.length > 250 ? ", the first 250 by standing" : ""}</small></h2>
-      <div class="filters"><div class="seg"><button data-fs="show" data-v="fits" aria-pressed="${f.show === "fits"}">What you'd take</button><button data-fs="show" data-v="all" aria-pressed="${f.show === "all"}">Every opening</button></div><input class="fs-q" id="fs-q" value="${esc(f.q)}" placeholder="Find a team or a job"></div>
+      <div class="filters">${stSwitch('aria-label="Show"', [["fits", "What you'd take"], ["all", "Every opening"]], f.show, { fs: "show" })}<input class="fs-q" id="fs-q" value="${esc(f.q)}" placeholder="Find a team or a job"></div>
       ${rows ? `<div class="tbl box"><table><thead><tr><th class="l">Team</th><th class="l">Job</th><th class="l">Pays</th><th class="l">Search</th><th class="l"></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${none}</div>`}
     </div>
     ${x.applied.length || x.log.length ? `<div class="grid2">
