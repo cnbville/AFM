@@ -19,11 +19,15 @@ use afm_engine::calendar::date_text;
 use afm_engine::world::World;
 use afm_engine::world::front_office::index_of;
 use afm_engine::world::legacy::{self as lg, ambitions, guys, hall, scheme, tree, view};
+use afm_engine::world::scoreboard::{self, Door, Light};
 use afm_engine::world::stories::TeamKey;
 use serde_json::{Value, json};
 
 use crate::views::{self, TeamRef};
 use crate::{Game, Reply};
+
+#[cfg(test)]
+mod scoreboard_tests;
 
 const COMMANDS: [&str; 11] = [
     "legacy_page",
@@ -147,23 +151,11 @@ fn pid(w: &World, id: u32) -> Value {
 
 /// A step in words: a bare count takes the ambition's own unit ("5" of
 /// "50 players drafted" reads "5 players drafted"; "1" is "the first").
-fn step_words(a: &ambitions::Ambition, k: usize) -> String {
-    let label = &a.steps[k].label;
-    let tail = a.title.split_once(' ').map(|x| x.1).unwrap_or("");
-    if label == "1" && !tail.is_empty() {
-        format!("the first {}", tail.strip_suffix('s').unwrap_or(tail))
-    } else if label.chars().all(|c| c.is_ascii_digit() || c == ',') && !tail.is_empty() {
-        format!("{label} {tail}")
-    } else {
-        label.clone()
-    }
-}
-
 fn ambition_row(a: &ambitions::Ambition) -> Value {
     let next = a.next().map(|k| {
         format!(
             "Next: {} · pays +{:.2} into {} and {:.2} reputation",
-            step_words(a, k),
+            ambitions::step_words(a, k),
             a.pay_of(k),
             ambitions::into_words(a),
             a.rep_of(k)
@@ -380,6 +372,7 @@ fn page(w: &World) -> Value {
         "guys": guys,
         "fiveT": five_t,
         "five": five,
+        "board": board_json(w),
         "log": w.legacy.log.iter().rev().take(8).map(|p| json!({
             "date": views::date_text(p.date),
             "sys": p.sys,
@@ -469,32 +462,137 @@ fn chases(w: &World) -> Value {
     })
 }
 
-/// The strip a chase's own screen shows: the asked codes, or your level's five.
-fn strip(w: &World, args: &Value) -> Value {
-    let want: Vec<String> = args
-        .get("codes")
-        .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
-        .unwrap_or_default();
-    let Some((_, five)) = view::five(w) else { return json!({ "rows": [], "ambitions": [] }) };
-    let rows: Vec<Value> = five
+// --- The scoreboard (sanity check J14) -----------------------------------------------------------
+
+/// A chase's own screen by name, for its door.
+fn chase_label(code: &str) -> &'static str {
+    match home_screen(code) {
+        "fo_cap" => "Cap sheet",
+        "depth" => "Depth chart",
+        "draftrecord" => "Draft record",
+        "fo_office" => "Front office",
+        "standings" => "Standings",
+        "recruit_board" => "Recruiting board",
+        "team" => "Your team",
+        "traditions" => "Traditions",
+        "nil_desk" => "NIL",
+        "schedule" => "Schedule",
+        "school" => "School office",
+        "history" => "History",
+        "hsside" => "Colleges calling",
+        "area" => "School and feeders",
+        _ => "Job market",
+    }
+}
+
+/// The screen where you act on a goal: (screen, its args, its name).
+fn door_of(d: Door) -> Option<(&'static str, Value, &'static str)> {
+    Some(match d {
+        Door::Schedule => ("schedule", json!({}), "Schedule"),
+        Door::Standings => ("standings", json!({}), "Standings"),
+        Door::RecruitBoard => ("recruit_board", json!({}), "Recruiting board"),
+        Door::StudyHall => ("training", json!({ "tab": "This week" }), "Study hall"),
+        Door::Rules => ("people", json!({ "tab": "Rules" }), "Team rules"),
+        Door::Squad => ("roster", json!({}), "Squad"),
+        Door::Tickets => ("money", json!({ "tab": "Gate" }), "The gate"),
+        Door::Ground => ("groundweek", json!({}), "The meeting"),
+        Door::Boss => ("people", json!({ "tab": "Boss" }), "Your boss"),
+        Door::School => ("school", json!({}), "School office"),
+        Door::Ambitions => ("legacy", json!({ "at": "ambitions" }), "Ambitions"),
+        Door::Chase(c) => (home_screen(c), json!({}), chase_label(c)),
+        Door::Nowhere => return None,
+    })
+}
+
+fn light_json(l: Light) -> Value {
+    json!({ "key": l.key(), "words": l.words() })
+}
+
+fn row_json(r: &scoreboard::Row) -> Value {
+    let door = door_of(r.door)
+        .map_or(Value::Null, |(screen, args, label)| json!({ "screen": screen, "args": args, "label": label }));
+    json!({
+        "group": r.group.key(),
+        "light": light_json(r.light),
+        "goal": r.goal,
+        "sub": r.sub,
+        "code": r.code,
+        "now": r.now,
+        "judged": r.judged,
+        "when": r.when,
+        "door": door,
+        "scale": r.scale.map(|x| json!({ "have": x.have, "mark": x.mark, "top": x.top, "low": x.low })),
+    })
+}
+
+/// The counts by light, in the board's order.
+fn counts_json(b: &scoreboard::Board) -> Value {
+    Value::Array(Light::ALL.iter().map(|&l| json!({ "key": l.key(), "words": l.words(), "n": b.count(l) })).collect())
+}
+
+fn next_json(w: &World, b: &scoreboard::Board) -> Value {
+    let Some(n) = &b.next else { return Value::Null };
+    let days = w.today.days_to(n.day);
+    json!({
+        "day": date_text(n.day),
+        "in": match days {
+            0 => "today".to_string(),
+            1 => "tomorrow".to_string(),
+            d => format!("in {d} days"),
+        },
+        "event": n.event,
+        "goals": n.goals,
+    })
+}
+
+/// The whole board for the Legacy screen: each group with its heading and
+/// rows, the counts by light and the next verdict.
+fn board_json(w: &World) -> Value {
+    let Some(b) = scoreboard::board(w) else { return Value::Null };
+    let groups: Vec<Value> = b
+        .heads
         .iter()
-        .filter(|c| want.is_empty() || want.iter().any(|x| x == c.code))
-        .map(|c| json!({ "code": c.code, "name": c.name, "word": c.word, "tone": c.tone, "line": c.line }))
-        .collect();
-    let ambitions: Vec<Value> = if want.is_empty() {
-        ambitions::mine(w)
-            .into_iter()
-            .map(|a| {
-                let next = a.next().map_or_else(|| "every step reached".to_string(), |k| step_words(a, k));
-                let done = a.steps.iter().filter(|s| s.done.is_some()).count();
-                json!({ "title": a.title, "next": next, "done": done, "of": a.steps.len(), "loud": a.loud })
+        .map(|h| {
+            json!({
+                "key": h.group.key(),
+                "title": h.title,
+                "sub": h.sub,
+                "word": h.word.as_ref().map(|(text, at)| json!({ "text": text, "at": at })),
+                "above": h.above,
+                "rows": b.rows.iter().filter(|r| r.group == h.group).map(row_json).collect::<Vec<_>>(),
             })
-            .collect()
-    } else {
-        Vec::new()
-    };
-    json!({ "rows": rows, "ambitions": ambitions, "picker": w.legacy.picker.is_some() })
+        })
+        .collect();
+    json!({
+        "total": b.rows.len(),
+        "counts": counts_json(&b),
+        "next": next_json(w, &b),
+        "groups": groups,
+    })
+}
+
+/// The scoreboard's strip on a screen where you act on goals (`screen`),
+/// or with no screen Home's card: what needs you (off course, at risk,
+/// still to be set), the next verdict and the counts.
+fn strip(w: &World, args: &Value) -> Value {
+    let Some(b) = scoreboard::board(w) else { return json!({ "rows": [], "total": 0 }) };
+    if let Some(screen) = args.get("screen").and_then(Value::as_str) {
+        let rows: Vec<Value> = b
+            .rows
+            .iter()
+            .filter(|r| door_of(r.door).is_some_and(|d| d.0 == screen && screen != "legacy"))
+            .map(row_json)
+            .collect();
+        return json!({ "rows": rows, "total": b.rows.len() });
+    }
+    let rows: Vec<Value> = b.rows.iter().filter(|r| r.light.needs_you()).map(row_json).collect();
+    json!({
+        "rows": rows,
+        "total": b.rows.len(),
+        "counts": counts_json(&b),
+        "next": next_json(w, &b),
+        "picker": w.legacy.picker.is_some(),
+    })
 }
 
 // --- The ambition picker (35) --------------------------------------------------------------------

@@ -365,7 +365,7 @@ async function lgOwn(kind, id, name) {
   const mine = !!cur && String(cur[0]).startsWith("own:");
   let got = null, drop = false;
   const { f, answer } = dialog(`<b>Change logo</b><small class="sub">${esc(name)}</small>
-    <div class="lgo-own"><span class="lgo-own-pic">${cur ? logoImg({ id: cur[0], dark: !!cur[4] }) : `<span class="lgo-own-none">${esc(initials(name))}</span>`}</span>
+    <div class="lgo-own"><span class="lgo-own-pic">${cur ? logoImg({ id: cur[0], dark: !!cur[4] }) : stEmpty("", esc(initials(name)))}</span>
       <div class="lgo-own-copy"><button type="button" class="st-btn small glass" data-lgown="pick">Choose a picture…</button><small class="lgo-own-file">${mine ? "Your logo" : cur ? "From a logo pack" : "No logo yet"}</small></div></div>
     <small class="sub">Kept with this save, beside your photos. A pack's logo for this team gives way to yours.</small>
     ${mine ? '<button type="button" class="st-btn small glass lgo-own-drop" data-lgown="drop">Remove your logo</button>' : ""}`, "Use this logo", () => (drop ? "drop" : got ? "use" : null));

@@ -28,9 +28,9 @@ const dkSel = (act, k, list, cur, store) => stMenu(`data-act="${act}" data-k="${
 // The data tables: names, teams and words read from the left, numbers
 // from the right (the app's tables right-align every cell).
 const DK_LEFT = new Set(["Number", "Player", "Group", "Opponent", "School", "State", "Committed", "Team", "Test", "Event", "Where", "Program", "Conference", "Club", "Move", "Why", "From", "To", "Role before", "Draft", "Went", "Outcome", "Best numbers", "How he turned out", "Line", "Coach", "Now", "Where they went", "Money in", "Money out", "Round", "Stars", "Season", "Date", "Tendency", "Contract", "Coach"]);
-function dkTable(heads, rows, keys = []) {
+function dkTable(heads, rows, keys = [], how = {}) {
   const left = heads.map((h, i) => i === 0 || DK_LEFT.has(String(h)));
-  return stTable('class="dk-tbl"', `<tr>${heads.map((h, i) => `<th class="${left[i] ? "l" : ""}"${tdH8(keys[i])}>${esc(h)}</th>`).join("")}</tr>`, rows.map((r) => `<tr>${r.map((v, i) => `<td class="${left[i] ? "l" : ""}">${v ?? ""}</td>`).join("")}</tr>`).join(""));
+  return stTable('class="dk-tbl"', `<tr>${heads.map((h, i) => `<th class="${left[i] ? "l" : ""}"${tdH8(keys[i])}>${esc(h)}</th>`).join("")}</tr>`, rows.map((r) => `<tr>${r.map((v, i) => `<td class="${left[i] ? "l" : ""}">${v ?? ""}</td>`).join("")}</tr>`).join(""), how);
 }
 const DK_POS = ["QB", "RB", "WR", "TE", "OT", "IOL", "EDGE", "DT", "LB", "CB", "S", "K", "P"];
 const dkLevel = () => ({ nfl: "nfl", other: "nfl", hs: "hs" }[seatLevel()] || "college");
@@ -86,7 +86,7 @@ screens.nextopp = async (a) => {
   const best = (x.players || []).length ? `<section class="panel dt-panel"><h2>Their best men by the numbers <small>two a group, by mean percentile</small></h2>
     ${dkTable(["Player", "Group", "Mean", "Best numbers"], x.players.flatMap((gp) => gp.rows.map((r) => [dkWho(r), esc(gp.group), `${dkOrd(r.mean)}`, (r.best || []).map((b) => `${dkH(b.key, b.label || "")} ${esc(String(b.value ?? ""))} <small class="muted">${dkOrd(b.pct)}</small>`).join(" · ")])))}</section>` : "";
   const tend = x.tendencies ? tdTendencies({ tendencies: x.tendencies, depth: x.depth, level: x.level }) : "";
-  const last = (x.last || []).length ? tdPanel("Their last games", dkTable(["Date", "Opponent", "Score"], x.last.map((r) => [esc(r.date || `week ${r.week}`), `${r.home ? "vs" : "at"} ${dkTeam(r.opp)}`, `<b class="${r.score[0] > r.score[1] ? "td-up" : "td-dn"}">${r.score[0] > r.score[1] ? "W" : r.score[0] < r.score[1] ? "L" : "T"} ${r.score[0]}-${r.score[1]}</b>`]))) : "";
+  const last = (x.last || []).length ? tdPanel("Their last games", dkTable(["Date", "Opponent", "Score"], x.last.map((r) => [esc(r.date || `week ${r.week}`), `${r.home ? "vs" : "at"} ${dkTeam(r.opp)}`, `<b class="${r.score[0] > r.score[1] ? "td-up" : "td-dn"}">${r.score[0] > r.score[1] ? "W" : r.score[0] < r.score[1] ? "L" : "T"} ${r.score[0]}-${r.score[1]}</b>`]), [], { pin: 2 })) : "";
   const goto = gotoLine([["Game day", "gameday"], ["Their team data", "teamdata", o.ref], ["Your numbers", "yournum"], ["Situations", "situations"]]);
   return `<div class="pad sl dt dk">${pageHead({ kicker: `Data · advance scouting${x.group ? " · " + esc(x.group) : ""}`, title: `${mark(o, 30)} ${esc(o.name)}`, sub: `${when}${when ? " · " : ""}their ${x.year} numbers beside yours`, goto })}
     ${x.error ? stEmpty("", esc(x.error)) : ""}${sides}${aiAskBox(x.ask, ["opponent"], "opp:" + o.name, { wrap: "panel", heading: "Their calls, in your words", sub: "the plays your staff has charted of their games", presets: [{ cmd: "ai_ask", args: { kind: "opponent" }, limit: 400 }] })}<div class="dk-grid">${tilt}${team}</div>${best}${tend ? `<h3 class="dt-h3">Their calls</h3>${tend}` : ""}${last}${dtSource(x.source)}</div>`;
@@ -118,12 +118,12 @@ screens.prospects = async (a) => {
     bar = dkPick(`${dkSel("prsel", "class", x.classes.map((c) => [c, `Class of ${c}`]), x.class)}${pos}<input class="ssel dk-state" data-act="prstate" placeholder="State, e.g. TX" value="${esc(K.state || "")}" maxlength="2">`);
     body = x.rows.length ? dkTable(["Rank", "Player", "Pos", "School", "State", "Stars", "Rating", "Pos rank", "State rank", "Offers", "Committed", "Games"],
       x.rows.map((r) => [r.rank.rank, linkTo("prospect", { id: r.id }, esc(r.name)), esc(r.pos), dkTeam(r.school), esc(r.state || ""), stars(r.rank.stars), esc(r.rank.rating), r.rank.pos_rank, r.rank.state_rank, r.offers, r.commit ? dkTeam(r.commit) : "", r.games]),
-      ["", "", "", "", "", "", "ClassScore", "", "", "", "", "Games"]) : stEmpty("", "The services haven't ranked this class yet.");
+      ["", "", "", "", "", "", "ClassScore", "", "", "", "", "Games"], { pin: 2, noun: ["recruit", "recruits"] }) : stEmpty("", "The services haven't ranked this class yet.");
   } else {
     bar = dkPick(pos);
     body = x.rows.length ? dkTable(["Public", "Ours", "Player", "Pos", "School", "Class", "Age on draft day", "Games", "Dominator", "Best", "Breakout age"],
       x.rows.map((r) => [r.public ?? "–", r.ours ?? "–", `${linkTo("prospect", { id: r.id }, esc(r.name))}${r.declared ? ' <span class="tag soft">Declared</span>' : ""}`, esc(r.pos), dkTeam(r.team), esc(r.class), esc(r.age), r.games, esc(r.dominator || "–"), esc(r.best || "–"), esc(r.breakout || "–")]),
-      ["PublicRank", "", "", "", "", "", "", "Games", "Dominator", "Dominator", "BreakoutAge"]) : stEmpty("", "No draft prospects on the public board yet.");
+      ["PublicRank", "", "", "", "", "", "", "Games", "Dominator", "Dominator", "BreakoutAge"], { pin: 3, noun: ["prospect", "prospects"] }) : stEmpty("", "No draft prospects on the public board yet.");
   }
   const goto = gotoLine([["Draft and recruiting", "draftdata"], ["Draft board", "draftboard"], ["Player analytics", "analytics"]]);
   return `<div class="pad sl dt dk">${pageHead({ kicker: "Data · prospects", title: "Prospects", sub: hs ? "A high school class in the services' order, with the numbers recruiting analysts keep." : `The ${x.draft} draft's prospects by the public board, with their production markers.`, goto })}${tabs("prtab", PR_TABS, tab)}${bar}<section class="panel dt-panel">${body}</section>
@@ -202,7 +202,7 @@ function prHs(x, read) {
   const ranks = x.ranks.length ? tdPanel("Stars over time", `<div class="dk-ranks">${x.ranks.map((r) => `<div><small>${esc(r.date)}</small>${stars(r.stars)}<b>${r.rank}</b><em>${esc(r.rating)}</em></div>`).join("")}</div>`) : "";
   const keys = (x.lines[0] && x.lines[0].cells.map((c) => c.label)) || [];
   const lines = x.lines.length ? tdPanel("Season lines", dkTable(["Season", "School", "Games", ...keys], x.lines.map((l) => [l.year, dkTeam(l.school), l.games, ...l.cells.map((c) => `<b>${dkN(c.value, Number.isInteger(c.value) ? 0 : 1)}</b> <small class="muted" title="state · class">${c.state_pct == null ? "" : dkOrd(c.state_pct)} · ${c.class_pct == null ? "" : dkOrd(c.class_pct)}</small>`)])) + `<p class="muted small">${dkH("StateClassPct", "Percentiles")}: among his position in his state that year, then among his class nationwide.</p>`) : "";
-  const games = x.games.length ? tdPanel("Game log", dkTable(["Date", "Opponent", "Result", "Line"], x.games.map((g) => [esc(g.date), `${esc(g.site)} ${dkTeam(g.opp)}`, `<b class="${g.won ? "td-up" : "td-dn"}">${g.won ? "W" : "L"} ${g.score[0]}-${g.score[1]}</b>`, g.played ? g.line.map((c) => `${esc(c[0])} ${esc(String(c[1]))}`).join(" · ") : '<span class="muted">did not play</span>']))) : "";
+  const games = x.games.length ? tdPanel("Game log", dkTable(["Date", "Opponent", "Result", "Line"], x.games.map((g) => [esc(g.date), `${esc(g.site)} ${dkTeam(g.opp)}`, `<b class="${g.won ? "td-up" : "td-dn"}">${g.won ? "W" : "L"} ${g.score[0]}-${g.score[1]}</b>`, g.played ? g.line.map((c) => `${esc(c[0])} ${esc(String(c[1]))}`).join(" · ") : '<span class="muted">did not play</span>']), [], { pin: 2 })) : "";
   const times = x.times.length ? tdPanel("Testing", dkTable(["Event", "Time", "Timed", "Where", "Date", "Weight", "Percentile at his spot"], x.times.map((t) => [dkH("CampTime", t.event), `<b>${esc(t.secs)}</b>`, esc(t.timed), esc(t.at), esc(t.date), t.lb ? `${t.lb} lb` : "", t.pct == null ? "–" : `${dkOrd(t.pct)} ${dkBar(t.pct)}`]))) : "";
   const offers = x.offers.length ? tdPanel("Offers", `<ul class="dt-plain">${x.offers.map((o) => `<li>${dkTeam(o.team)}<b>${esc(o.date || "")}</b></li>`).join("")}</ul>`) : "";
   const visits = x.visits.length ? tdPanel("Visits and contacts", `<ul class="dt-plain">${x.visits.map((v) => `<li>${dkTeam(v.team)}<b>${esc(v.kind)} · ${esc(v.date)}</b></li>`).join("")}</ul>`) : "";
@@ -282,7 +282,7 @@ function ddRecruit(x) {
     return tdPanel(`State pipelines, ${x.span[0] + 1}-${x.span[1]} classes`, dkTable(["State", "Signees", "Stayed home", "Where they went", "To you"], x.pipelines.map((r) => [esc(r.state), r.signees, dkP(r.stay), r.top.map((t) => `${dkTeam(t.team)} <small class="muted">${t.n}</small>`).join(" · "), r.yours ?? ""]), ["", "", "PipelineStay", "", ""]));
   }
   const members = (x.members || []).length ? tdPanel("Your class", dkTable(["Player", "Pos", "State", "Stars", "Rating"], x.members.map((m) => [dkWho(m.player), esc(m.pos || ""), esc(m.state || ""), stars(m.stars), m.rating == null ? "–" : dkN(m.rating, 4)]))) : "";
-  return `${tdPanel(`Class rankings, ${x.year}`, dkTable(["", "Program", "Conference", "Signees", "5★", "4★", "3★", "Avg rating", "Score", "Blue-chip share"], x.classes.slice(0, 100).map((r) => [r.rank, dkTeam(r.team), esc(r.conference || ""), r.signees, r.five, r.four, r.three, dkN(r.avg, 4), `<b>${dkN(r.score, 1)}</b>`, dkP(r.blue)]), ["", "", "", "", "", "", "", "", "ClassScore", "BlueChipShare"]))}${members}`;
+  return `${tdPanel(`Class rankings, ${x.year}`, dkTable(["", "Program", "Conference", "Signees", "5★", "4★", "3★", "Avg rating", "Score", "Blue-chip share"], x.classes.slice(0, 100).map((r) => [r.rank, dkTeam(r.team), esc(r.conference || ""), r.signees, r.five, r.four, r.three, dkN(r.avg, 4), `<b>${dkN(r.score, 1)}</b>`, dkP(r.blue)]), ["", "", "", "", "", "", "", "", "ClassScore", "BlueChipShare"], { pin: 2 }))}${members}`;
 }
 
 function ddPortal(x) {

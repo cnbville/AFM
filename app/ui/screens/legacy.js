@@ -8,8 +8,13 @@
  *   legacy_ambitions  What do you want here? (35): the ambitions that fit
  *                     you on taking a job, up to three, private or out loud.
  *   legacy_chases     Your level's five chases (36), each with its chart.
- *   Strips            each chase's own screen shows its line on top
- *                     ("lives on"), and Home shows your chases.
+ *   The scoreboard    (sanity check J14) every goal you are judged by, on
+ *                     top of Your legacy: your boss's, your class goals,
+ *                     your ambitions, your level's five, your family's and
+ *                     the fans', each with its light read on today's world.
+ *   Strips            each screen where you act on a goal shows its rows
+ *                     on top ("The scoreboard ›"), and Home shows what
+ *                     needs you.
  */
 
 I.laurel = '<path d="M12 21v-6"/><path d="M12 15c-3.5 0-6.5-2.6-7-7 2.6.2 4.6 1.3 5.8 3.2"/><path d="M12 15c3.5 0 6.5-2.6 7-7-2.6.2-4.6 1.3-5.8 3.2"/><path d="M12 12c-1.6-1.4-2.3-3.4-2-6 1.6.9 2.6 2.4 2.9 4.3"/><path d="M12 12c1.6-1.4 2.3-3.4 2-6-1.6.9-2.6 2.4-2.9 4.3"/><path d="M8.5 21h7"/>';
@@ -29,6 +34,88 @@ function lgLadder(steps, pays) {
   return `<div class="lgy-lad">${steps.map((s, i) => `<div class="${s.done ? "done" : ""}"><i></i><span>${esc(s.n)}</span>${pays ? `<b>${esc(pays[i])}</b>` : ""}</div>`).join("")}</div>`;
 }
 const lgOther = (o) => `<div class="lgy-ot"><span class="st-label">${esc(o.who)}</span><span>${esc(o.text)}</span><span class="${o.warn ? "lgy-bad" : "lgy-dim"}">${esc(o.status)}</span></div>`;
+
+// ---------- the scoreboard (J14) ----------
+// The seven lights, as the mock-up drew them: gold for on course and met,
+// orange for at risk, off course and missed, faint for what hasn't begun.
+const LG_LIGHT = {
+  on: '<circle cx="7" cy="7" r="5.6" fill="currentColor"/>',
+  risk: '<circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 2a5 5 0 0 0 0 10z" fill="currentColor"/>',
+  off: '<circle cx="7" cy="7" r="5.6" fill="currentColor"/><path class="lgy-ink" d="M4.3 7h5.4" stroke-width="1.8" stroke-linecap="round"/>',
+  met: '<rect x="1" y="1" width="12" height="12" rx="3.5" fill="currentColor"/><path class="lgy-ink" d="M4.2 7.2l1.9 1.9 3.8-4" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+  missed: '<rect x="1.6" y="1.6" width="10.8" height="10.8" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 5l4 4M9 5l-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  not: '<circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+  coming: '<circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.2 2"/>',
+};
+const LG_WORDS = { on: "On course", risk: "At risk", off: "Off course", met: "Met", missed: "Missed", not: "Not started", coming: "Coming" };
+const lgDot = (k) => `<svg class="lgy-lt" viewBox="0 0 14 14" aria-hidden="true">${LG_LIGHT[k] || LG_LIGHT.not}</svg>`;
+const lgLight = (l) => `<span class="lgy-lw lgy-k-${esc(l.key)}">${lgDot(l.key)}${esc(l.words)}</span>`;
+// Its number against its mark: a bar to the mark, or for a place or men
+// ruled out (fewer is better) the good zone and where it stands.
+function lgScale(s, k) {
+  if (!s || !(s.top > 0)) return "";
+  const pc = (v) => Math.max(0, Math.min(100, (v / s.top) * 100)).toFixed(1);
+  const bad = k === "off" || k === "risk" || k === "missed" ? " bad" : "";
+  if (s.low) return `<div class="lgy-sc"><i class="z" style="width:${pc(s.mark)}%"></i><i class="t" style="left:${pc(s.mark)}%"></i><i class="p${bad}" style="left:${pc(s.have)}%"></i></div>`;
+  return `<div class="lgy-sc"><i class="f${bad}" style="width:${pc(s.have)}%"></i><i class="t" style="left:${pc(s.mark)}%"></i></div>`;
+}
+const lgDoor = (d) => (d ? linkTo(d.screen, d.args, `${esc(d.label)} ${d.screen === "legacy" ? "↓" : "›"}`, "lgy-door") : '<span class="lgy-none">—</span>');
+const lgCode = (r) => (r.code ? `<span class="lgy-code">${esc(r.code)}</span> ` : "");
+function lgRow(r) {
+  const done = r.light.key === "met" || r.light.key === "missed" ? " done" : "";
+  return `<div class="lgy-sbr${done}">${lgLight(r.light)}<div class="lgy-sbg"><b>${lgCode(r)}${esc(r.goal)}</b><span>${esc(r.sub)}</span></div><div class="lgy-sbs">${esc(r.now)}${lgScale(r.scale, r.light.key)}</div><div class="lgy-sbw">${esc(r.judged)}${r.when ? `<span>${esc(r.when)}</span>` : ""}</div>${lgDoor(r.door)}</div>`;
+}
+function lgGroup(g) {
+  const word = g.word ? `<div class="lgy-qt">“${esc(g.word.text)}”</div><div class="lgy-src">${esc(g.word.at)}</div>` : "";
+  const above = g.above ? `<div class="lgy-src up">${esc(g.above)}</div>` : "";
+  const quote = word || above ? `<div class="lgy-quote">${word}${above}</div>` : "";
+  return `<div class="lgy-grp"><div><span class="st-label">${esc(g.title)}</span><div class="lgy-gsub">${esc(g.sub)}</div></div>${quote}</div>${g.rows.map(lgRow).join("")}`;
+}
+// The next verdict: "Signing day · Wed 3 Feb" and "In 8 days. It reads 2 goals: …".
+function lgNext(n) {
+  if (!n) return null;
+  const goals = n.goals.length === 1 ? `It reads one goal: ${n.goals[0]}.` : `It reads ${n.goals.length} goals: ${n.goals.join("; ")}.`;
+  return { head: `${n.event} · ${n.day}`, line: `${n.in[0].toUpperCase()}${n.in.slice(1)}. ${goals}` };
+}
+const LG_HOW = [
+  ["on", "Meets the mark today, with more than one result to spare."],
+  ["risk", "One result from flipping, either way: one win, one signature, one place, one man ruled out."],
+  ["off", "Short by more than one result."],
+  ["met", "Decided. The verdict ran, or nothing left can change it."],
+  ["missed", "Decided the other way. It stays on the board until the season ends."],
+  ["not", "Nothing to read yet: the season or the race hasn't begun."],
+  ["coming", "Not set yet. The row gives the day it will be."],
+];
+const LG_BY = [
+  ["Wins", "Against your boss's own pace, the one he uses at his midseason check-in."],
+  ["Class goals", "In your campaign's words: Done and Mostly are On course, Partly is At risk, Missed is Off course."],
+  ["Your five", "In their own words, on the same lights."],
+  ["Your bosses", "Their last words to you, with the day. Patience has no meter."],
+];
+function lgHow() {
+  return `<details class="lgy-how"><summary><span class="lgy-qm">?</span>How it reads</summary><div class="lgy-howb">
+    <p>Each light runs the goal's own verdict on today's world. On the day a goal is judged, its light is the verdict, so the two never disagree.</p>
+    ${LG_HOW.map(([k, t]) => `<div class="lgy-hw2">${lgLight({ key: k, words: LG_WORDS[k] })}<span>${esc(t)}</span></div>`).join("")}
+    <span class="st-label">Each goal, read its own way</span>
+    ${LG_BY.map(([k, t]) => `<div class="lgy-hw2"><b>${esc(k)}</b><span>${esc(t)}</span></div>`).join("")}
+  </div></details>`;
+}
+const lgCount = (x, k) => (x.counts.find((c) => c.key === k) || { n: 0 }).n;
+function lgBoard(b) {
+  if (!b) return "";
+  const tile = (k, v, label) => `<div class="lgy-sbt${v ? "" : " zero"}"><div class="n"><span class="lgy-k-${k}">${lgDot(k)}</span>${v}</div><div class="l">${esc(label)}</div></div>`;
+  const met = lgCount(b, "met"), missed = lgCount(b, "missed");
+  const decided = met + missed ? [met ? `${met} met` : "", missed ? `${missed} missed` : ""].filter(Boolean).join(" · ") : "Met or missed";
+  const nx = lgNext(b.next);
+  const next = nx ? `<div class="lgy-sbt next"><span class="st-label">Next verdict</span><div class="v">${esc(nx.head)}</div><div class="l">${esc(nx.line)}</div></div>` : "";
+  return `<section class="panel lgy-p lgy-sb" id="lgy-board">
+    <div class="lgy-sbh"><b>The scoreboard</b><small>what you're judged by, read today</small>${lgHow()}</div>
+    <div class="lgy-sbts">${tile("off", lgCount(b, "off"), "Off course")}${tile("risk", lgCount(b, "risk"), "At risk")}${tile("on", lgCount(b, "on"), "On course")}${tile("met", met + missed, decided)}${tile("not", lgCount(b, "not"), "Not started")}${tile("coming", lgCount(b, "coming"), "Coming")}${next}</div>
+    <div class="lgy-sbc"><span>Light</span><span>Goal</span><span>Where it stands</span><span>Judged</span><span class="r">Act on it</span></div>
+    ${b.groups.map(lgGroup).join("")}
+    <div class="lgy-sbl">${LG_HOW.map(([k]) => lgLight({ key: k, words: LG_WORDS[k] })).join("")}</div>
+  </section>`;
+}
 
 // ---------- Your legacy (34) ----------
 function lgTree(t) {
@@ -142,7 +229,7 @@ function lgFive(x) {
   return x.five.map((f) => `<div class="lgy-l5" data-go="legacy_chases" data-args='${esc(JSON.stringify({ code: f.code }))}' role="link" tabindex="0"><span class="lgy-code">${esc(f.code)}</span><span class="lgy-l5n"><b>${esc(f.name)}</b><small>${esc(f.line)}</small></span><span class="${lgTone(f.tone)} lgy-right"><b>${esc(f.word)}</b></span></div>`).join("");
 }
 
-screens.legacy = async () => {
+screens.legacy = async (a) => {
   const x = await api("legacy_page");
   title("Your legacy");
   if (!x.team) return `<div class="pad sl lg">${lgHead(x, "Your legacy")}${stEmpty("", esc(x.ctx))}</div>`;
@@ -152,12 +239,13 @@ screens.legacy = async () => {
   const pick = x.picker ? linkTo("legacy_ambitions", {}, "Pick your ambitions", "st-btn primary small") : "";
   const tally = [x.reached ? `${x.reached} reached` : "", x.closed ? `${x.closed} closed` : ""].filter(Boolean).join(", ");
   const act = `${pick}${linkTo("legacy_chases", {}, "Your chases", "st-btn glass small")}`;
+  if (a && a.at) setTimeout(() => { const el = document.getElementById("lgy-" + a.at); if (el) el.scrollIntoView({ block: "start" }); }, 30);
   return `<div class="pad sl lg">
     ${lgHead(x, "Your legacy", act)}${gotoFor("legacy")}
+    ${lgBoard(x.board)}
     <div class="lgy-grid">
-      <section class="panel lgy-p"><div class="lgy-ph"><b>Ambitions</b><span class="sub">${x.ambitions.length} of 3 of your own${tally ? " · " + esc(tally) : ""}</span></div>
+      <section class="panel lgy-p" id="lgy-ambitions"><div class="lgy-ph"><b>Ambitions</b><span class="sub">${x.ambitions.length} of 3 of your own${tally ? " · " + esc(tally) : ""}</span></div>
         ${ams}
-        <div class="lgy-others">${x.others.map(lgOther).join("")}</div>
       </section>
       <section class="panel lgy-p"><div class="lgy-ph"><b>Your coaching tree</b><span class="sub">who taught you, and who you grew</span></div>${lgTree(x.tree)}</section>
       <section class="panel lgy-p"><div class="lgy-ph"><b>Hall of Fame race</b>${x.hall ? `<span class="lgy-word">${esc(x.hall.word)}</span>` : ""}</div>${lgHall(x.hall)}</section>
@@ -306,47 +394,68 @@ screens.legacy_chases = async (a) => {
 };
 GOTO.legacy_chases = () => [["Your legacy", "legacy"], ["Career story", "story"], ["Season chapters", "chapters"]];
 
-// ---------- each chase on its own screen, and Home ----------
-const LG_HOMES = { fo_cap: ["L1"], depth: ["L2"], draftrecord: ["L3"], fo_office: ["L4"], standings: ["L5"], recruit_board: ["L6"], team: ["L7"], traditions: ["L8"], nil_desk: ["L9"], schedule: ["L10"], school: ["L11"], history: ["L12"], hsside: ["L13"], area: ["L14"], market: ["L15"] };
+// ---------- the scoreboard's strip on each screen, and Home ----------
+// Every screen a goal's door opens carries that goal's row on top, with
+// the way back to the board. Screens a later script defines (or defines
+// again) are wrapped once every script has run.
+const LG_STRIPS = ["schedule", "standings", "recruit_board", "training", "people", "roster", "money", "groundweek", "school", "fo_cap", "depth", "draftrecord", "fo_office", "team", "traditions", "nil_desk", "history", "hsside", "area", "market"];
+const lgWho = (r) => (r.code ? "Your chase" : { boss: "Your boss's goal", class: "A class goal", ambitions: "Your ambition", others: r.sub }[r.group] || "Your goal");
 function lgStrip(rows) {
-  return `<div class="sl lg lgy-strip">${rows.map((r) => `<div class="lgy-sr" data-go="legacy_chases" data-args='${esc(JSON.stringify({ code: r.code }))}' role="link" tabindex="0"><span class="lgy-code">${esc(r.code)}</span><b>${esc(r.name)}</b><span class="${lgTone(r.tone)}"><b>${esc(r.word)}</b></span><span class="lgy-dim">${esc(r.line)}</span><span class="lgy-go">Your chases ›</span></div>`).join("")}</div>`;
+  return `<div class="sl lg lgy-strip">${rows.map((r) => `<div class="lgy-sr">${lgLight(r.light)}<div class="lgy-sbg"><span class="lgy-who">${esc(lgWho(r))}</span><b>${lgCode(r)}${esc(r.goal)}</b></div><div class="lgy-sbs">${esc(r.now)}</div><div class="lgy-sbw">${esc(r.judged)}${r.when ? `<span>${esc(r.when)}</span>` : ""}</div>${linkTo("legacy", {}, "The scoreboard ›", "lgy-door")}</div>`).join("")}</div>`;
 }
 const lgInsert = (html, piece) => {
   const m = /<div class="pad[^"]*">/.exec(html);
   return m ? html.slice(0, m.index + m[0].length) + piece + html.slice(m.index + m[0].length) : piece + html;
 };
-for (const [scr, codes] of Object.entries(LG_HOMES)) {
+function lgWrapStrip(scr) {
   const base = screens[scr];
-  if (!base) continue;
-  screens[scr] = async (a) => {
+  if (!base || base.lgStrip) return;
+  const wrapped = async (a) => {
     const html = await base(a);
     // Another team's page shows its own: the strip is for your team's screens.
     if (a && a.kind && S.status && S.status.mine && S.status.mine.ref && (a.kind !== S.status.mine.ref.kind || Number(a.id) !== Number(S.status.mine.ref.id))) return html;
     if (typeof html !== "string") return html;
     let rows = [];
-    try { rows = (await api("legacy_strip", { codes })).rows; } catch (e) { return html; }
+    try { rows = (await api("legacy_strip", { screen: scr })).rows; } catch (e) { return html; }
     return rows.length ? lgInsert(html, lgStrip(rows)) : html;
   };
+  wrapped.lgStrip = true;
+  screens[scr] = wrapped;
 }
-{
+// Home: what needs you (off course, at risk, still to be set), the next
+// verdict and the counts, with the whole board a click away.
+function lgHomeCard(x) {
+  const nx = lgNext(x.next);
+  const next = nx ? `<div class="lgy-hnx"><span class="st-label">Next verdict</span><p><b>${esc(nx.head)}</b>. ${esc(nx.line)}</p></div>` : "";
+  const rows = x.rows.map((r) => `<div class="lgy-hr2">${lgLight(r.light)}<div class="lgy-sbg"><b>${lgCode(r)}${esc(r.goal)}</b><span>${esc(r.sub)} · ${esc(r.now)}</span></div><div class="lgy-hw">${esc(r.when || r.judged)}${r.door ? lgDoor(r.door) : ""}</div></div>`).join("");
+  const decided = lgCount(x, "met") + lgCount(x, "missed");
+  const foot = [lgCount(x, "on") ? `${lgCount(x, "on")} on course` : "", decided ? `${decided} decided` : "", lgCount(x, "not") ? `${lgCount(x, "not")} not started yet` : ""].filter(Boolean).join(" · ");
+  const empty = x.rows.length ? "" : '<div class="lgy-hok">Nothing off course or at risk today.</div>';
+  return `<div class="panel sl lg lgy-home"><div class="lgy-hh"><h2>The scoreboard <small>read today</small></h2>${linkTo("legacy", {}, `All ${x.total} ›`, "lgy-door")}</div>${next}${rows}${empty}<div class="lgy-hf2"><span>${esc(foot)}</span>${linkTo("legacy", {}, `All ${x.total} on Your legacy ›`, "lgy-door")}</div></div>`;
+}
+function lgWrapHome() {
   const base = screens.home;
-  screens.home = async (a) => {
+  if (!base || base.lgHome) return;
+  const wrapped = async (a) => {
     const html = await base(a);
     if (typeof html !== "string" || html.indexOf('class="home-grid"') < 0) return html;
     let x;
     try { x = await api("legacy_strip", {}); } catch (e) { return html; }
-    if (!x.rows.length && !x.ambitions.length) return html;
-    const ams = x.ambitions.length
-      ? x.ambitions.map((m) => `<div class="lgy-ha"><b>${esc(m.title)}</b><span class="lgy-dim">${m.done} of ${m.of} · next: ${esc(m.next)}</span></div>`).join("")
-      : `<span class="sub small">${x.picker ? linkTo("legacy_ambitions", {}, "Pick your ambitions for this job") : "No ambitions of your own right now."}</span>`;
-    const five = x.rows.map((r) => `<div class="lgy-hf" data-go="legacy_chases" data-args='${esc(JSON.stringify({ code: r.code }))}' role="link" tabindex="0"><span class="lgy-code">${esc(r.code)}</span><span>${esc(r.name)}</span><span class="${lgTone(r.tone)} lgy-right"><b>${esc(r.word)}</b></span></div>`).join("");
-    const panel = `<div class="panel sl lg lgy-home"><h2>Your chases <small>${linkTo("legacy", {}, "your legacy")}</small></h2>${ams}<div class="lgy-hfs">${five}</div></div>`;
+    if (!x.total) return html;
     const at = html.indexOf('<div class="col">', html.indexOf('<div class="col">') + 1);
     if (at < 0) return html;
     const after = at + '<div class="col">'.length;
-    return html.slice(0, after) + panel + html.slice(after);
+    return html.slice(0, after) + lgHomeCard(x) + html.slice(after);
   };
+  wrapped.lgHome = true;
+  screens.home = wrapped;
 }
+function lgWrapAll() {
+  for (const scr of LG_STRIPS) lgWrapStrip(scr);
+  lgWrapHome();
+}
+lgWrapAll();
+window.addEventListener("DOMContentLoaded", lgWrapAll);
 
 // ---------- clicks ----------
 Object.assign(CORE_MORE, {

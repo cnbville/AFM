@@ -189,7 +189,7 @@ async function ppRules() {
   const council = r.council.length ? `<div class="items">${r.council.map((c) => `<div class="item"><span class="when">Council</span><span>${rich(c.link)} <a class="link small" data-act="ppcouncil" data-id="${c.id}" data-off="1">Remove</a></span></div>`).join("")}</div>` : stEmpty("", "No council.", "Name players from the Room tab or in a one-on-one; the council can decide cases you hand it.");
   const out = r.out.length ? `<div class="items">${r.out.map((o) => `<div class="item"><span class="when">to ${esc(o.through)}</span><span>${rich(o.link)}: ${esc(o.why)}${o.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}</span></div>`).join("")}</div>` : stEmpty("", "Nobody is sitting.");
   const rulings = r.rulings.length
-    ? table("pp-rulings", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "rule", t: "Rule", l: true }, { k: "response", t: "What you did", l: true }, { k: "star", t: "Starter", f: (x) => (x.star ? "Yes" : "") }], r.rulings, { tools: false })
+    ? table("pp-rulings", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "rule", t: "Rule", l: true }, { k: "response", t: "What you did", l: true }, { k: "star", t: "Starter", f: (x) => (x.star ? "Yes" : "") }], r.rulings, { tools: false, pin: 2 })
     : stEmpty("", "No rulings yet.", "The room watches the first few closely: a star treated softer than a walk-on is noticed.");
   const t = r.trouble;
   const tw = t < 0.92 ? "Your book keeps trouble down" : t > 1.08 ? "A loose book: more trouble than usual" : "About the usual trouble";
@@ -250,7 +250,7 @@ async function ppLeague() {
     ? table("pp-lyears", [{ k: "year", t: "Year", l: true }, { k: "nflFines", t: "NFL fines" }, { k: "nflSuspensions", t: "Suspensions for hits" }, { k: "targeting", t: "Targeting ejections" }, { k: "hsEjections", t: "High school ejections" }], l.years, { tools: false })
     : stEmpty("", "No season on record yet.");
   const recent = l.recent.length
-    ? table("pp-lfines", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "level", t: "Level" }, { k: "what", t: "For", l: true, wrap: true }, { k: "amount", t: "Fine", f: (x) => esc(x.amount || "") }, { k: "games", t: "Games", f: (x) => (x.games ? x.games : "") }, { k: "appealed", t: "Appeal", l: true, f: (x) => (x.appealed ? (x.reduced ? "Reduced" : "Upheld") : "") }], l.recent, {})
+    ? table("pp-lfines", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "level", t: "Level" }, { k: "what", t: "For", l: true, wrap: true }, { k: "amount", t: "Fine", f: (x) => esc(x.amount || "") }, { k: "games", t: "Games", f: (x) => (x.games ? x.games : "") }, { k: "appealed", t: "Appeal", l: true, f: (x) => (x.appealed ? (x.reduced ? "Reduced" : "Upheld") : "") }], l.recent, { pin: 2 })
     : stEmpty("", "No fines or ejections yet.");
   const cases = l.cases.length
     ? table("pp-lcases", [{ k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "what", t: "Case", l: true, wrap: true }, { k: "opened", t: "Opened", l: true }, { k: "step", t: "Where it stands", l: true }, { k: "outcome", t: "Outcome", l: true, wrap: true, f: (x) => esc(x.outcome || "") }], l.cases, {})
