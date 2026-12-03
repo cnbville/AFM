@@ -109,15 +109,12 @@
 .pp-doc { display: grid; gap: 8px; padding: 16px 18px; border-radius: 18px; background: rgba(250, 246, 236, .06); box-shadow: inset 0 0 0 1px rgba(250, 246, 236, .1); }
 .pp-doc h3 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: rgba(244, 241, 234, .75); }
 .pp-doc p { margin: 0; }
-.pp-doc .tbl { background: transparent; max-height: 340px; overflow: auto; }
-.pp-doc .tbl table { color: #f4f1ea; }
-.pp-doc .tbl th { color: rgba(244, 241, 234, .55); background: rgba(12, 12, 16, .85); }
-.pp-doc .tbl td { border-color: rgba(255, 255, 255, .06); }
+.pp-doc st-table { --st-table-max: 340px; --st-table-fg: #f4f1ea; --st-table-label: rgba(244, 241, 234, .55); --st-table-head: rgba(12, 12, 16, .85); --st-table-pin: rgba(12, 12, 16, .85); --st-table-hair: rgba(255, 255, 255, .06); }
 /* A meeting's papers sit in the narrow middle column: every column shows,
    short ones narrow, the last (the word on each) gets the room. */
-.pp-doc .tbl td.wrap { min-width: 72px; }
-.pp-doc .tbl td.wrap:first-child { white-space: nowrap; }
-.pp-doc .tbl td.wrap:last-child { min-width: 170px; }
+.pp-doc td.wrap { min-width: 72px; }
+.pp-doc td.wrap:first-child { white-space: nowrap; }
+.pp-doc td.wrap:last-child { min-width: 170px; }
 
 /* How it ended. */
 .pp-end { display: grid; gap: 8px; padding: 18px 20px; border-radius: 20px; background: linear-gradient(160deg, color-mix(in oklab, var(--gold) 14%, transparent), rgba(255, 255, 255, .03)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gold) 30%, transparent); animation: pp-in .4s var(--ease) both; }

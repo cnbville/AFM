@@ -203,9 +203,9 @@ function lgReviewHtml() {
     return `${find}${r.status !== "none" ? `<button class="st-btn small ghost" data-lgact="skip" data-i="${i}">Skip</button>` : ""}`;
   };
   const body = shown.length
-    ? `<div class="tbl lgo-tbl"><table><thead><tr><th></th><th class="l">Picture</th><th class="l">Team</th><th class="l">Matched by</th><th></th></tr></thead><tbody>${shown
+    ? `${stTable('class="lgo-tbl"', `<tr><th></th><th class="l">Picture</th><th class="l">Team</th><th class="l">Matched by</th><th></th></tr>`, `${shown
         .map(([r, i]) => `<tr><td class="lgo-th"><img src="${R.urls[r.file] || ""}" alt="" loading="lazy" class="${R.dark[r.file] ? "lgo-d" : ""}"></td><td class="l lgo-file">${esc(r.file)}</td><td class="l">${team(r, i)}</td><td class="l lgo-how">${esc(r.how || "")}${r.variant ? " · another version" : ""}</td><td class="lgo-acts">${acts(r, i)}</td></tr>`)
-        .join("")}</tbody></table></div>${rows.length > shown.length ? `<button class="st-btn small" data-lgact="more">Show ${Math.min(200, rows.length - shown.length)} more of ${rows.length - shown.length}</button>` : ""}`
+        .join("")}`)}${rows.length > shown.length ? `<button class="st-btn small" data-lgact="more">Show ${Math.min(200, rows.length - shown.length)} more of ${rows.length - shown.length}</button>` : ""}`
     : `<div class="empty">Nothing here.</div>`;
   return `<div class="pad lgo">${pageHead({ kicker: "Settings · Logos · install", title: esc(R.name), sub: `${lgPlural(R.rows.length, "picture")} found. Nothing is kept until you press "Use these logos".${R.notes.length ? " " + esc(R.notes.join(". ")) + "." : ""}` })}
     <div class="lgo-sum"><div><span class="st-label">Teams</span><b>${teams.toLocaleString()}</b></div><div><span class="st-label">Unsure</span><b>${n("unsure")}</b></div><div><span class="st-label">No match</span><b>${n("none")}</b></div><div><span class="st-label">Spare</span><b>${n("spare")}</b><small>other pictures of a team that has one</small></div></div>
@@ -469,11 +469,11 @@ screens.logos_pack = async (a) => {
   const rows = x.rows.filter((r) => !q || `${r.file} ${r.team || ""}`.toLowerCase().includes(q));
   return `<div class="pad lgo">${pageHead({ kicker: "Settings · Logos", title: esc(x.name), sub: `Installed ${esc(x.installed)} · ${lgPlural(x.rows.length, "picture")}. Change a team here; the game uses it from the next screen.` })}
     <div class="filters"><div class="field"><label for="lgo-filter">Find</label><input id="lgo-filter" data-lgfilter value="${esc(f.q)}" placeholder="A team or a file"></div></div>
-    <div class="tbl lgo-tbl"><table><thead><tr><th></th><th class="l">Picture</th><th class="l">Team</th><th class="l">Years</th><th></th></tr></thead><tbody>${rows
+    ${stTable('class="lgo-tbl"', `<tr><th></th><th class="l">Picture</th><th class="l">Team</th><th class="l">Years</th><th></th></tr>`, `${rows
       .slice(0, 400)
       .map((r) => `<tr class="${r.key ? "" : "lgo-dropped"}"><td class="lgo-th">${logoImg({ id: r.id, dark: r.dark })}</td><td class="l lgo-file">${esc(r.file)}</td><td class="l">${r.key ? `<b>${esc(r.team)}</b> <small class="muted">${esc(r.level || "")}</small>` : '<span class="muted">Not used</span>'}</td><td class="l">${r.from || r.to ? `${r.from || "…"}-${r.to || "…"}` : '<span class="muted">Every year</span>'}</td>
         <td class="lgo-acts"><button class="st-btn small ghost" data-lgact="pchange" data-pack="${esc(x.pack)}" data-n="${r.n}" data-file="${esc(r.file)}">Change</button>${r.key ? `<button class="st-btn small ghost" data-lgact="pdrop" data-pack="${esc(x.pack)}" data-n="${r.n}">Don't use</button>` : ""}</td></tr>`)
-      .join("")}</tbody></table></div>${rows.length > 400 ? `<div class="sub">${rows.length - 400} more: narrow the list with Find.</div>` : ""}</div>`;
+      .join("")}`)}${rows.length > 400 ? `<div class="sub">${rows.length - 400} more: narrow the list with Find.</div>` : ""}</div>`;
 };
 document.addEventListener("change", (ev) => {
   const el = ev.target.closest("[data-lgfilter]");

@@ -1,5 +1,5 @@
-// Showtime's parts that need a script (ui/showtime/README.md, "Menu" and
-// "Tabs and switches").
+// Showtime's parts that need a script (ui/showtime/README.md, "Menu", "Tabs
+// and switches" and "Table").
 // Load it before a page's own scripts. The game (app/ui) and the World Reader
 // (reader/ui) keep exact copies of this file; CI fails when a copy differs.
 //
@@ -556,3 +556,469 @@ document.addEventListener("keydown", (ev) => {
   ev.stopImmediatePropagation();
   all[next].focus();
 });
+
+// ---------- the table ----------
+// Showtime's table, <st-table> (ui/showtime/README.md, "Table"; sanity check
+// seed 402, K3). The game had 151 tables, each drawn and dressed by its own
+// screen: the shared one scrolled sideways and took the names with it, 11
+// were wider than the window, and long lists ran 10,000 px down the page or
+// were cut without a word. Every screen builds one here:
+//
+//   stTable(attrs, head, body, how)
+//
+//   attrs  the table's own attributes, as written on a tag. Its classes join
+//          the part's: "plain" for a few rows of words in a card, "big" for a
+//          table whose rows come in as it scrolls, "dense" for heavy data.
+//          data-key names it: its hidden columns and its search are kept by
+//          that name (by its column names when it has none).
+//   head   the head's rows as markup, <tr><th>..</th></tr>. A first row of
+//          cells that span columns names their groups. "" for none.
+//   body   the body's rows as markup, <tr><td>..</td></tr>. A row with
+//          class="group" names the rows under it; class="sub" goes with the
+//          row above it (a second line of the same thing).
+//   how    { pin, text, foot, total, noun, find, cols, tools, end, empty,
+//          hidden }
+//            pin     the columns from the left that stay in view when the
+//                    table scrolls sideways: 1 (the name) unless said, 0 to 3
+//            text    a table of words: its cells sit left and their words
+//                    wrap, and a column of numbers says class="num"
+//            foot    the foot's rows as markup (a total)
+//            total   how many rows there are when the screen shows fewer:
+//                    the count says "400 of 15,307"
+//            noun    what a row is, [one, many]: ["player", "players"]
+//            find    the search over the rows, true or false; on by itself
+//                    past 15 rows
+//            cols    the column picker, true or false; on by itself from 8
+//                    columns. A right click on a column's name opens it too.
+//            tools   the screen's own controls, at the start of the bar
+//            end     the screen's own controls, at the end of the bar
+//            empty   markup for the body when it has no rows
+//            hidden  the columns hidden now, when the screen keeps them
+//                    itself (in a saved view): the table tells it with an
+//                    "st-columns" event, { key, hidden }. Otherwise the table
+//                    keeps them in this browser.
+//
+// A cell or a head reads numbers from the right and words from the left with
+// class="l" (in a plain table or a table of words, words sit left and
+// class="num" sits right).
+// More cell classes: "wrap" lets its words wrap, "div" draws a hairline
+// before it, "tick" is a narrow column of ticks, "sort2" marks a second sort.
+// A head that sorts carries data-sort and aria-sort; data-col names its
+// column for the picker. Row classes: "mine" (your own), "on" (the one
+// picked), "kbd" (the keyboard's). A screen colours a row with --st-row, a
+// cell with --st-cell, draws in a cell with --st-fill (an image), marks a
+// row's left edge with --st-mark and sets the table's colours with the
+// --st-table-* tokens (showtime.css). Its look is Showtime's.
+const ST_TABLE_FIND = 15;
+const ST_TABLE_COLS = 8;
+
+// The body's rows, less its group rows and its second lines.
+function stTableRows(body) {
+  let n = 0;
+  for (const m of String(body || "").matchAll(/<tr\b([^>]*)>/g)) {
+    const c = /\bclass\s*=\s*["']([^"']*)["']/.exec(m[1]);
+    if (!c || !/(^|\s)(group|sub|st-empty)(\s|$)/.test(c[1])) n++;
+  }
+  return n;
+}
+
+// The columns under the head's last row, spans counted.
+function stTableWidth(head) {
+  const rows = String(head || "").split(/<tr\b/);
+  let n = 0;
+  for (const m of (rows[rows.length - 1] || "").matchAll(/<t[hd]\b([^>]*)>/g)) {
+    const s = /\bcolspan\s*=\s*["']?(\d+)/.exec(m[1]);
+    n += s ? Number(s[1]) : 1;
+  }
+  return n;
+}
+
+// The markup of one table (see the top of this section).
+function stTable(attrs, head, body, how) {
+  const o = how || {};
+  const rows = stTableRows(body);
+  const cols = stTableWidth(head);
+  const find = o.find != null ? !!o.find : rows > ST_TABLE_FIND;
+  const pick = o.cols != null ? !!o.cols : cols >= ST_TABLE_COLS;
+  const count = find || (o.total != null && o.total > rows);
+  const pin = Math.max(0, Math.min(3, o.pin != null ? Number(o.pin) || 0 : 1));
+  let data = ` data-pin="${pin}"`;
+  if (o.total != null) data += ` data-total="${Number(o.total) || 0}"`;
+  if (o.noun) data += ` data-noun="${stMenuEsc([].concat(o.noun).join("|"))}"`;
+  if (o.hidden) data += ` data-hidden="${stMenuEsc(JSON.stringify(o.hidden))}"`;
+  const bar = o.tools || o.end || count || pick
+    ? `<div class="st-table-bar">${o.tools || ""}<span class="st-table-gap"></span>${count ? '<span class="st-table-count" aria-live="polite"></span>' : ""}${find ? '<input class="st-table-find" type="search" placeholder="Search" aria-label="Search the table" autocomplete="off" spellcheck="false">' : ""}${pick ? '<button type="button" class="st-table-pick" aria-haspopup="true" aria-expanded="false">Columns</button>' : ""}${o.end || ""}</div>`
+    : "";
+  const rowsHtml = rows || !o.empty ? String(body || "") : `<tr class="st-empty"><td colspan="${Math.max(1, cols)}">${o.empty}</td></tr>`;
+  return `<st-table ${stPartAttrs(o.text ? "st-table st-table-text" : "st-table", attrs)}${data}>${bar}<div class="st-table-box"><table>${head ? `<thead>${head}</thead>` : ""}<tbody>${rowsHtml}</tbody>${o.foot ? `<tfoot>${o.foot}</tfoot>` : ""}</table>${find ? '<p class="st-table-none" hidden>Nothing matches this search.</p>' : ""}</div></st-table>`;
+}
+
+// Kept while the page is open: each table's search by its name, and the
+// scroll of a table the page draws again in the same step (a tick, a filter).
+const stTableFinds = new Map();
+const stTableScrolls = new Map();
+
+class StTable extends HTMLElement {
+  connectedCallback() { stTableWire(this); }
+  disconnectedCallback() { stTableUnwire(this); }
+}
+customElements.define("st-table", StTable);
+
+function stTableWire(t) {
+  const box = t.querySelector(":scope > .st-table-box");
+  const table = box && box.querySelector(":scope > table");
+  if (!table) return;
+  t._box = box;
+  t._table = table;
+  t._key = t.dataset.key || stTableName(t);
+  stTableHide(t, stTableKept(t));
+  const find = t.querySelector(":scope > .st-table-bar > .st-table-find");
+  const q = stTableFinds.get(t._key);
+  if (find && q) find.value = q;
+  stTableFilter(t);
+  stTablePins(t);
+  const was = stTableScrolls.get(t._key);
+  if (was) {
+    box.scrollTop = was.top;
+    box.scrollLeft = was.left;
+  }
+  stTableScrolled(t);
+  if (!t._heard) {
+    t._heard = true;
+    box.addEventListener("scroll", () => stTableScrolled(t), { passive: true });
+  }
+  // Rows the page puts in later (a table whose rows come in as it scrolls)
+  // take the hidden columns and the search too.
+  t._watch = new MutationObserver(() => {
+    stTableHide(t, t._hidden || []);
+    stTableFilter(t);
+  });
+  for (const b of table.tBodies) t._watch.observe(b, { childList: true });
+  if (typeof ResizeObserver === "function") {
+    t._size = new ResizeObserver(() => stTablePins(t));
+    t._size.observe(table);
+  }
+}
+
+function stTableUnwire(t) {
+  if (t._watch) t._watch.disconnect();
+  if (t._size) t._size.disconnect();
+  if (stTablePickNow && stTablePickNow.t === t) stTablePickClose();
+  if (!t._box || !t._key) return;
+  // Only a table drawn again in the same step finds its place again.
+  stTableScrolls.set(t._key, { top: t._box.scrollTop, left: t._box.scrollLeft });
+  queueMicrotask(() => stTableScrolls.delete(t._key));
+}
+
+// A table with no data-key is named by its columns.
+function stTableName(t) {
+  return "cols:" + stTableColumns(t).map((c) => c.name).join("|").slice(0, 300);
+}
+
+// The columns hidden now: the screen's, or the ones this browser keeps.
+function stTableKept(t) {
+  try {
+    if (t.dataset.hidden != null) return JSON.parse(t.dataset.hidden) || [];
+    return JSON.parse(localStorage.getItem("st-table:" + t._key) || "[]") || [];
+  } catch (e) {
+    return [];
+  }
+}
+
+// The table's columns, from the head's last row: what the picker calls each
+// (with its group's name when the head has two rows), its key and where it
+// starts.
+function stTableColumns(t) {
+  const head = t._table && t._table.tHead;
+  if (!head || !head.rows.length) return [];
+  const row = head.rows[head.rows.length - 1];
+  const groups = [];
+  if (head.rows.length > 1) {
+    let at = 0;
+    for (const c of head.rows[0].cells) {
+      const span = Number(c.dataset.stSpan || c.colSpan) || 1;
+      const name = stTableWords(c);
+      for (let k = 0; k < span; k++) groups[at + k] = name;
+      at += span;
+    }
+  }
+  const out = [];
+  const seen = {};
+  let at = 0;
+  for (const c of row.cells) {
+    const span = Number(c.dataset.stSpan || c.colSpan) || 1;
+    const words = stTableWords(c) || c.title || c.getAttribute("aria-label") || "";
+    const name = groups[at] && words ? `${groups[at]} · ${words}` : words;
+    let key = c.dataset.col || name;
+    if (key) {
+      seen[key] = (seen[key] || 0) + 1;
+      if (seen[key] > 1) key += " " + seen[key];
+    }
+    out.push({ name, key, at, span });
+    at += span;
+  }
+  return out;
+}
+
+function stTableWords(c) {
+  return String(c.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+// Hides the columns named in hidden (never a pinned one): their cells go,
+// and a cell that spans them spans fewer.
+function stTableHide(t, hidden) {
+  const table = t._table;
+  if (!table) return;
+  t._hidden = (hidden || []).slice();
+  const pin = Number(t.dataset.pin || 0);
+  const off = new Set();
+  stTableColumns(t).forEach((c, i) => {
+    if (i >= pin && c.key && t._hidden.includes(c.key)) for (let k = 0; k < c.span; k++) off.add(c.at + k);
+  });
+  if (!off.size && !table.querySelector("[data-st-span], .st-off")) return;
+  for (const tr of table.rows) {
+    let at = 0;
+    for (const c of tr.cells) {
+      const span = Number(c.dataset.stSpan || c.colSpan) || 1;
+      let shown = 0;
+      for (let k = 0; k < span; k++) if (!off.has(at + k)) shown++;
+      c.classList.toggle("st-off", shown === 0);
+      if (span > 1) {
+        if (!c.dataset.stSpan) c.dataset.stSpan = span;
+        c.colSpan = Math.max(1, shown);
+      }
+      at += span;
+    }
+  }
+}
+
+// The search: a row stays when it has every word typed (in any order, any
+// case, accents or not); a group's name stays while a row under it does,
+// and a second line stays with its row.
+function stTableFilter(t) {
+  const table = t._table;
+  if (!table) return;
+  const input = t.querySelector(":scope > .st-table-bar > .st-table-find");
+  const words = input ? stMenuNorm(input.value).split(/\s+/).filter(Boolean) : [];
+  let all = 0;
+  let shown = 0;
+  for (const body of table.tBodies) {
+    let group = null;
+    let groupOn = false;
+    let rowOn = true;
+    const close = () => { if (group) group.classList.toggle("st-out", words.length > 0 && !groupOn); };
+    for (const tr of body.rows) {
+      const cls = tr.classList;
+      if (cls.contains("st-empty") || cls.contains("spacer")) continue;
+      if (cls.contains("group")) {
+        close();
+        group = tr;
+        groupOn = false;
+        continue;
+      }
+      if (cls.contains("sub")) {
+        cls.toggle("st-out", !rowOn);
+        continue;
+      }
+      all++;
+      rowOn = !words.length || stTableHas(tr, words);
+      cls.toggle("st-out", !rowOn);
+      if (rowOn) {
+        shown++;
+        groupOn = true;
+      }
+    }
+    close();
+  }
+  const none = t._box.querySelector(":scope > .st-table-none");
+  if (none) none.hidden = !(words.length && all && !shown);
+  const count = t.querySelector(":scope > .st-table-bar > .st-table-count");
+  if (count) count.textContent = stTableCountText(t, all, shown, words.length > 0);
+}
+
+function stTableHas(tr, words) {
+  if (tr._stText == null) {
+    let text = tr.textContent || "";
+    for (let n = tr.nextElementSibling; n && n.classList.contains("sub"); n = n.nextElementSibling) text += " " + n.textContent;
+    tr._stText = stMenuNorm(text);
+  }
+  return words.every((w) => tr._stText.includes(w));
+}
+
+// "24 rows", "6 of 24 rows"; for a list the screen cut, "400 of 15,307
+// players" and "6 of the 400 shown".
+function stTableCountText(t, all, shown, searching) {
+  const noun = (t.dataset.noun || "row|rows").split("|");
+  const word = (k) => (k === 1 ? noun[0] : noun[1] || noun[0]);
+  const n = (k) => Number(k).toLocaleString("en-US");
+  const total = t.dataset.total != null ? Number(t.dataset.total) : null;
+  const cut = total != null && total > all;
+  if (searching) return cut ? `${n(shown)} of the ${n(all)} shown` : `${n(shown)} of ${n(all)} ${word(all)}`;
+  return cut ? `${n(all)} of ${n(total)} ${word(total)}` : `${n(all)} ${word(all)}`;
+}
+
+// Where the second and third pinned columns start, and where a two-row
+// head's second row sticks.
+function stTablePins(t) {
+  const table = t._table;
+  if (!table) return;
+  const head = table.tHead;
+  if (head && head.rows.length > 1) t.style.setProperty("--st-head1", head.rows[0].offsetHeight + "px");
+  const pin = Number(t.dataset.pin || 0);
+  if (pin < 2) return;
+  const row = [...table.rows].find((r) => r.cells.length >= pin && ![...r.cells].some((c) => c.colSpan > 1 || c.dataset.stSpan));
+  if (!row) return;
+  const first = row.cells[0].offsetWidth;
+  t.style.setProperty("--st-pin1", first + "px");
+  if (pin > 2) t.style.setProperty("--st-pin2", first + row.cells[1].offsetWidth + "px");
+}
+
+// Scrolled sideways, the pinned columns take a solid fill; scrolled down,
+// the head does.
+function stTableScrolled(t) {
+  const b = t._box;
+  t.toggleAttribute("data-sx", b.scrollLeft > 0);
+  t.toggleAttribute("data-sy", b.scrollTop > 0);
+}
+
+// Hidden columns changed by the picker: the table keeps them (or tells the
+// screen that keeps them).
+function stTableSetHidden(t, hidden) {
+  stTableHide(t, hidden);
+  if (t.dataset.hidden != null) t.dataset.hidden = JSON.stringify(hidden);
+  else {
+    try {
+      if (hidden.length) localStorage.setItem("st-table:" + t._key, JSON.stringify(hidden));
+      else localStorage.removeItem("st-table:" + t._key);
+    } catch (e) { /* a browser that keeps nothing still hides them now */ }
+  }
+  stTablePins(t);
+  t.dispatchEvent(new CustomEvent("st-columns", { bubbles: true, detail: { key: t._key, hidden: hidden.slice() } }));
+}
+
+// ---------- the column picker ----------
+// One open at a time, drawn on <body> under its button (or where the right
+// click was), in the menu's look.
+let stTablePickNow = null;
+
+function stTablePickOpen(t, at) {
+  stTablePickClose();
+  const cols = stTableColumns(t);
+  const pin = Number(t.dataset.pin || 0);
+  const hidden = t._hidden || [];
+  const items = cols.map((c, i) => (c.key ? `<button type="button" class="st-menu-item" data-k="${stMenuEsc(c.key)}" aria-pressed="${!hidden.includes(c.key)}"${i < pin ? ' aria-disabled="true" title="Always shown"' : ""}>${stMenuEsc(c.name)}</button>` : "")).join("");
+  const list = document.createElement("div");
+  list.className = "st-menu-list st-table-cols";
+  list.setAttribute("role", "group");
+  list.setAttribute("aria-label", "Columns");
+  list.innerHTML = `<div class="st-menu-group">Columns</div><div class="st-menu-opts">${items}</div><button type="button" class="st-menu-item st-table-all"${hidden.length ? "" : " hidden"}>Show every column</button>`;
+  list.style.visibility = "hidden";
+  document.body.appendChild(list);
+  const button = at && at.nodeType === 1 ? at : null;
+  const p = { t, list, button };
+  stTablePickNow = p;
+  if (button) button.setAttribute("aria-expanded", "true");
+  stTablePickPlace(p, at);
+  list.style.visibility = "";
+  const own = (ev) => ev.stopPropagation();
+  for (const k of ["click", "pointerdown", "mousedown", "mouseup", "wheel", "keyup", "contextmenu"]) list.addEventListener(k, own);
+  list.addEventListener("click", (ev) => {
+    const b = ev.target.closest(".st-menu-item");
+    if (!b || b.getAttribute("aria-disabled") === "true") return;
+    const now = (t._hidden || []).slice();
+    let next;
+    if (b.classList.contains("st-table-all")) next = [];
+    else {
+      const k = b.dataset.k;
+      next = now.includes(k) ? now.filter((x) => x !== k) : [...now, k];
+    }
+    stTableSetHidden(t, next);
+    for (const it of list.querySelectorAll(".st-menu-item[data-k]")) it.setAttribute("aria-pressed", String(!next.includes(it.dataset.k)));
+    list.querySelector(".st-table-all").hidden = !next.length;
+  });
+  p.away = (ev) => { if (!list.contains(ev.target) && ev.target !== button) stTablePickClose(); };
+  p.key = (ev) => {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      stTablePickClose(true);
+    }
+  };
+  p.moved = (ev) => { if (!list.contains(ev.target)) stTablePickClose(); };
+  window.addEventListener("pointerdown", p.away, true);
+  window.addEventListener("keydown", p.key, true);
+  window.addEventListener("scroll", p.moved, true);
+  window.addEventListener("resize", stTablePickShut);
+  window.addEventListener("blur", stTablePickShut);
+  const first = list.querySelector(".st-menu-item:not([aria-disabled])");
+  if (first) first.focus({ preventScroll: true });
+}
+
+function stTablePickShut() { stTablePickClose(); }
+
+// Under its button, or at the right click; never off screen.
+function stTablePickPlace(p, at) {
+  const { list } = p;
+  const r = at && at.nodeType === 1 ? at.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y };
+  const edge = 8;
+  const room = Math.max(160, Math.min(480, window.innerHeight - r.bottom - 4 - edge));
+  list.style.maxHeight = room + "px";
+  list.style.top = Math.max(edge, Math.min(window.innerHeight - list.offsetHeight - edge, r.bottom + 4)) + "px";
+  list.style.left = Math.max(edge, Math.min(window.innerWidth - list.offsetWidth - edge, at && at.nodeType === 1 ? r.right - list.offsetWidth : r.left)) + "px";
+}
+
+function stTablePickClose(refocus) {
+  const p = stTablePickNow;
+  if (!p) return;
+  stTablePickNow = null;
+  window.removeEventListener("pointerdown", p.away, true);
+  window.removeEventListener("keydown", p.key, true);
+  window.removeEventListener("scroll", p.moved, true);
+  window.removeEventListener("resize", stTablePickShut);
+  window.removeEventListener("blur", stTablePickShut);
+  p.list.remove();
+  if (p.button) {
+    p.button.setAttribute("aria-expanded", "false");
+    if (refocus) p.button.focus({ preventScroll: true });
+  }
+}
+
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest && ev.target.closest(".st-table-pick");
+  if (!b) return;
+  const t = b.closest("st-table");
+  if (!t || !t._table) return;
+  ev.preventDefault();
+  if (stTablePickNow && stTablePickNow.t === t) stTablePickClose();
+  else stTablePickOpen(t, b);
+});
+
+// A right click on a column's name opens the picker there.
+document.addEventListener("contextmenu", (ev) => {
+  const th = ev.target.closest && ev.target.closest("st-table > .st-table-box > table > thead th");
+  if (!th) return;
+  const t = th.closest("st-table");
+  if (!t || !t._table || stTableColumns(t).length < 3) return;
+  ev.preventDefault();
+  stTablePickOpen(t, { x: ev.clientX, y: ev.clientY });
+});
+
+document.addEventListener("input", (ev) => {
+  const f = ev.target;
+  if (!f.classList || !f.classList.contains("st-table-find")) return;
+  const t = f.closest("st-table");
+  if (!t || !t._table) return;
+  if (f.value) stTableFinds.set(t._key, f.value);
+  else stTableFinds.delete(t._key);
+  stTableFilter(t);
+});
+
+// Escape in a search with words in it clears it.
+document.addEventListener("keydown", (ev) => {
+  const f = ev.target;
+  if (ev.key !== "Escape" || !f.classList || !f.classList.contains("st-table-find") || !f.value) return;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+  f.value = "";
+  f.dispatchEvent(new Event("input", { bubbles: true }));
+}, true);

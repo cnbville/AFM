@@ -712,9 +712,7 @@ screens.depth = async () => {
     <div class="h1">Depth chart</div><p class="sub">The order your team plays on game day, as the staff will dress it: a player listed at another spot shows where they would use him too, as small schools play their best athletes both ways. Where you set an order, the engine plays yours. Where a row names a spot (LT, MIKE, FS), the man in that row plays it. Players in grey after the line aren't in the game-day list.</p>
     ${stTabs('aria-label="Positions"', x.positions.map((p) => [p.pos, `${p.pos}${p.set_by_you ? " ●" : ""}`, p.controls === false ? { attrs: 'style="opacity:.5"', tip: `${boss}'s call` } : {}]), cur.pos, (v) => `data-act="dpos" data-p="${esc(v)}"`)}
     <div class="panel warm"><h2>${esc(cur.pos)} <small>${cur.starters} start · ${cur.set_by_you ? "your order" : !ctl ? `${esc(boss)}'s call: your job covers ${esc(seat.controls)}` : seat && !seat.head ? `the staff's order · you propose it, ${esc(boss)} has the last word` : "the staff's order"}</small></h2>
-    <div class="tbl"><table><thead><tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr></thead><tbody>
-    ${rows || `<tr><td class="l" colspan="7"><div class="empty">Nobody on the roster plays ${esc(cur.pos)}. On game day the staff gives the job to the best fit they have.</div></td></tr>`}
-    </tbody></table></div>
+    ${stTable('data-key="depth"', '<tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr>', rows, { pin: 2, empty: `<div class="empty">Nobody on the roster plays ${esc(cur.pos)}. On game day the staff gives the job to the best fit they have.</div>` })}
     <div style="display:flex;gap:10px">${cur.set_by_you ? '<button class="st-btn small glass" data-act="dreset">Give it back to the staff</button>' : ""}</div></div>
   </div></div>`;
 };
@@ -734,7 +732,7 @@ screens.schedule = async (a) => {
   const games = x.games.map((g) => `<tr><td class="l">${esc(g.week ? "Wk " + g.week : "")} ${esc(g.date || "")}</td><td class="l">${esc(g.at)} ${teamLink(g.opp)}${g.name ? ` <span class="st-pill gold">${esc(g.name)}</span>` : ""}${g.conf ? ' <span class="muted">conf</span>' : ""}</td><td class="l muted">${esc((g.why || []).join(", "))}</td><td class="l">${schedLine(g.line)}</td><td>${g.result ? `<b>${esc(g.result)}</b>` : '<span class="muted">' + esc(g.kick || "") + "</span>"}</td></tr>`).join("");
   const kept = x.box_scores.map((g) => `<div class="item"><span class="when">${esc(g.date)}</span><span><a class="link" data-go="game" data-index="${g.index}">${esc(g.away)} ${g.score[1]} at ${esc(g.home)} ${g.score[0]}</a></span></div>`).join("");
   return `<div class="film"><div class="pad"><div class="h1">${esc(x.team.name)} schedule</div>
-    <div class="tbl warm"><table><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th class="l">Why it matters</th><th class="l" title="Your side of the betting line, the total, and how the game went against it">Line</th><th>Result</th></tr></thead><tbody>${games || '<tr><td class="l" colspan="5"><div class="empty">The schedule comes out with the season.</div></td></tr>'}</tbody></table></div>
+    ${stTable('class="warm"', '<tr><th class="l">Date</th><th class="l">Opponent</th><th class="l">Why it matters</th><th class="l" title="Your side of the betting line, the total, and how the game went against it">Line</th><th>Result</th></tr>', games, { noun: ["game", "games"], empty: '<div class="empty">The schedule comes out with the season.</div>' })}
     ${kept ? `<div class="panel"><h2>Game pages <small>box score and every play</small></h2><div class="items">${kept}</div></div>` : ""}</div></div>`;
 };
 
@@ -757,28 +755,28 @@ screens.game = async (a) => {
       ${tbl(["Rushing", "Car", "Yds", "TD", "Long"], s.rushing.map((r) => [playerLink(r.id, r.name), r.car, r.yds, r.td, r.long]))}
       ${tbl(["Receiving", "Rec", "Tgt", "Yds", "TD"], s.receiving.map((r) => [playerLink(r.id, r.name), r.rec, r.tgt, r.yds, r.td]))}
       ${tbl(["Defense", "Tkl", "TFL", "Sk", "Int", "PD"], s.defense.map((r) => [playerLink(r.id, r.name), r.tkl, r.tfl, r.sk, r.int, r.pd]))}</div>`;
-    body = `<div class="panel warm"><div class="tbl"><table><thead><tr><th class="l">Team</th><th>${esc(w.name)}</th><th>${esc(h.name)}</th></tr></thead><tbody>
-      ${stat("Total yards", (t) => t.yards)}${stat("Passing", (t) => t.pass)}${stat("Rushing", (t) => t.rush)}${stat("First downs", (t) => t.first_downs)}${stat("Third downs", (t) => t.third)}${stat("Turnovers", (t) => t.turnovers)}${stat("Penalties", (t) => `${t.penalties}-${t.pen_yds}`)}${stat("Possession", (t) => t.top)}${stat("Plays", (t) => t.plays)}
-      </tbody></table></div></div><div class="grid2">${side(w)}${side(h)}</div>`;
+    body = `<div class="panel warm">${stTable("", `<tr><th class="l">Team</th><th>${esc(w.name)}</th><th>${esc(h.name)}</th></tr>`,
+      `${stat("Total yards", (t) => t.yards)}${stat("Passing", (t) => t.pass)}${stat("Rushing", (t) => t.rush)}${stat("First downs", (t) => t.first_downs)}${stat("Third downs", (t) => t.third)}${stat("Turnovers", (t) => t.turnovers)}${stat("Penalties", (t) => `${t.penalties}-${t.pen_yds}`)}${stat("Possession", (t) => t.top)}${stat("Plays", (t) => t.plays)}`)}</div><div class="grid2">${side(w)}${side(h)}</div>`;
   } else {
     let lastQ = 0;
-    body = `<div class="panel warm"><div class="tbl pbp"><table><thead><tr><th class="l">Q</th><th class="l">Clock</th><th class="l">Ball</th><th class="l">Down</th><th class="l">Play</th><th class="l">The call and why</th></tr></thead><tbody>${g.plays
+    body = `<div class="panel warm">${stTable('class="pbp" data-key="gamepbp"', '<tr><th class="l">Q</th><th class="l">Clock</th><th class="l">Ball</th><th class="l">Down</th><th class="l">Play</th><th class="l">The call and why</th></tr>', g.plays
       .map((p) => {
-        const sep = p.q !== lastQ ? `<tr class="grouprow"><td class="l" colspan="6">${p.q <= 4 ? "Quarter " + p.q : "Overtime"} · ${esc(w.name)} ${p.score[1]}, ${esc(h.name)} ${p.score[0]}</td></tr>` : "";
+        const sep = p.q !== lastQ ? `<tr class="group"><td colspan="6">${p.q <= 4 ? "Quarter " + p.q : "Overtime"} · ${esc(w.name)} ${p.score[1]}, ${esc(h.name)} ${p.score[0]}</td></tr>` : "";
         lastQ = p.q;
-        return `${sep}<tr><td class="l q">${p.q}</td><td class="l q">${esc(p.clock)}</td><td class="l q">${esc(p.off)}</td><td class="l q">${p.down ? `${p.down}&amp;${p.togo} ${esc(p.spot)}` : ""}</td><td class="l">${esc(p.text)}</td><td class="l why">${esc(p.call)}${p.why ? " · " + esc(p.why) : ""}</td></tr>`;
+        return `${sep}<tr><td class="l q">${p.q}</td><td class="l q">${esc(p.clock)}</td><td class="l q">${esc(p.off)}</td><td class="l q">${p.down ? `${p.down}&amp;${p.togo} ${esc(p.spot)}` : ""}</td><td class="l wrap">${esc(p.text)}</td><td class="l wrap why">${esc(p.call)}${p.why ? " · " + esc(p.why) : ""}</td></tr>`;
       })
-      .join("")}</tbody></table></div></div>`;
+      .join(""), { noun: ["play", "plays"] })}</div>`;
   }
   return `<div class="st-room" style="padding:30px 26px;border-radius:0 0 28px 28px"><i></i><i></i><i></i>
     <div class="st-label">${esc(g.date)}${g.overtime ? " · overtime" : ""}</div>
     <div class="score" style="margin-top:10px"><span class="side-name">${esc(w.name)}</span><span class="pts">${w.score}</span><span class="sub">at</span><span class="pts">${h.score}</span><span class="side-name">${esc(h.name)}</span></div>
-    <div class="tbl" style="max-width:520px;margin-top:14px"><table><thead><tr><th class="l"></th>${qs}<th>T</th></tr></thead><tbody><tr><td class="l">${esc(w.name)}</td>${line(1)}<td><b>${w.score}</b></td></tr><tr><td class="l">${esc(h.name)}</td>${line(0)}<td><b>${h.score}</b></td></tr></tbody></table></div></div>
+    ${stTable('style="max-width:520px;margin-top:14px"', `<tr><th class="l"></th>${qs}<th>T</th></tr>`, `<tr><td class="l">${esc(w.name)}</td>${line(1)}<td><b>${w.score}</b></td></tr><tr><td class="l">${esc(h.name)}</td>${line(0)}<td><b>${h.score}</b></td></tr>`)}</div>
     <div class="pad">${stTabs("", ["Box score", "Play by play"], tab.t, (t) => `data-act="gtab" data-t="${t}"`)}${body}</div>`;
 };
+// A box score's table: names on the left, numbers after them.
 function tbl(head, rows) {
   if (!rows.length) return "";
-  return `<div class="tbl"><table><thead><tr>${head.map((h, i) => `<th class="${i ? "" : "l"}">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i ? "" : "l"}">${i ? esc(num(c)) : c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return stTable("", `<tr>${head.map((h, i) => `<th class="${i ? "" : "l"}">${esc(h)}</th>`).join("")}</tr>`, rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i ? "" : "l"}">${i ? esc(num(c)) : c}</td>`).join("")}</tr>`).join(""));
 }
 
 screens.staff = async (a) => {
@@ -996,16 +994,20 @@ function keepAnchor(box, a) {
 }
 
 // A long table scrolls in its own box that ends at the window's bottom
-// edge, so its column names stay on top and a table wider than the window
-// shows its sideways scrollbar without scrolling the page first.
+// edge, so its column names and its names stay in view and a table wider
+// than the window shows its sideways scrollbar without scrolling the page
+// first. Every table on the screen (Showtime's --st-table-fit); a short one
+// never reaches it.
 function fitBoxes() {
   const v = $(".view");
   if (!v) return;
   const vr = v.getBoundingClientRect();
-  for (const b of document.querySelectorAll(".view .tbl.box, .view .tbl.pbp")) {
+  for (const t of document.querySelectorAll(".view st-table")) {
+    const b = t.querySelector(":scope > .st-table-box");
+    if (!b) continue;
     const top = b.getBoundingClientRect().top - vr.top + v.scrollTop;
     const h = top < v.clientHeight - 300 ? v.clientHeight - top - 20 : v.clientHeight - 40;
-    b.style.maxHeight = `${Math.max(260, Math.round(h))}px`;
+    t.style.setProperty("--st-table-fit", `${Math.max(260, Math.round(h))}px`);
   }
 }
 window.addEventListener("resize", fitBoxes);
@@ -1141,7 +1143,7 @@ function linkArgs(d) {
 document.addEventListener("click", async (ev) => {
   let el = ev.target.closest("[data-go],[data-act],[data-sort],[data-nav],input,st-menu,textarea,label");
   // A click anywhere on a table row opens its first link, as in FM.
-  if (!el) { const tr = ev.target.closest(".tbl tbody tr"); el = tr && !tr.classList.contains("grouprow") && tr.querySelector("[data-go]"); }
+  if (!el) { const tr = ev.target.closest("st-table tbody tr"); el = tr && !tr.classList.contains("group") && tr.querySelector("[data-go]"); }
   if (!el || !el.dataset || (!el.dataset.go && !el.dataset.act && !el.dataset.sort && !el.dataset.nav)) return;
   const d = el.dataset;
   if (d.nav) {

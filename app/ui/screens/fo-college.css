@@ -151,7 +151,7 @@
 .fc-ib { width: 24px; height: 24px; border-radius: 8px; border: 0; background: var(--fill-1); color: var(--fg2); font-size: 10px; display: inline-grid; place-items: center; padding: 0; }
 .fc-ib:hover { background: var(--fill-2); color: var(--fg); }
 .fc-ib.on { color: var(--gold); background: color-mix(in oklab, var(--gold) 16%, transparent); }
-.tbl td .st-btn.small { padding: 4px 10px; font-size: 12px; border-radius: 9px; }
+.st-table td .st-btn.small { padding: 4px 10px; font-size: 12px; border-radius: 9px; }
 .fc-search { border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 12.5px; width: 180px; outline: none; }
 .fc-search:focus { border-color: var(--edge); background: var(--fill-2); }
 

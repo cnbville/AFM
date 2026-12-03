@@ -606,7 +606,7 @@ function twGroups(x, days) {
   }).join("")}</ul>`;
 }
 function twBody(x) {
-  return `${twPh("Body targets by group", "from the dietitian and strength staff")}<table class="tw-small"><tr><th>Group</th><th>Now</th><th>Target</th><th></th></tr>${x.body.map((b) => `<tr><td>${esc(b.group)} <span class="muted">· ${b.count}</span></td><td>${esc(b.now)}</td><td class="muted">${esc(b.target)}</td><td class="${b.warn ? "amber" : "muted"}">${esc(b.status)}</td></tr>`).join("")}</table>
+  return `${twPh("Body targets by group", "from the dietitian and strength staff")}${stTable('class="tw-small plain"', `<tr><th>Group</th><th>Now</th><th>Target</th><th></th></tr>`, `${x.body.map((b) => `<tr><td>${esc(b.group)} <span class="muted">· ${b.count}</span></td><td>${esc(b.now)}</td><td class="muted">${esc(b.target)}</td><td class="${b.warn ? "amber" : "muted"}">${esc(b.status)}</td></tr>`).join("")}`, { text: true })}
     <div class="tw-mini">${trPlural(x.body.reduce((a, b) => a + b.planned, 0), "player")} ${x.body.reduce((a, b) => a + b.planned, 0) === 1 ? "has" : "have"} a body target you set; the rest grow into their frames.</div>`;
 }
 // The strength coach's numbers (TR5, T3).
@@ -633,7 +633,7 @@ function twNumbers(x) {
 function twWhere(x) {
   const w = x.where;
   const pl = (p) => `${playerLink(p.id, p.name, "Development")} <span class="muted">${esc(p.pos)}</span>`;
-  const box = (t, sub, rows, empty) => `<div class="panel tw-panel">${twPh(t, sub)}${rows.length ? `<table class="tw-small">${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i ? "muted" : ""}">${c}</td>`).join("")}</tr>`).join("")}</table>` : `<div class="tw-mini">${esc(empty)}</div>`}</div>`;
+  const box = (t, sub, rows, empty) => `<div class="panel tw-panel">${twPh(t, sub)}${rows.length ? `${stTable('class="tw-small plain"', "", rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i ? "muted" : ""}">${c}</td>`).join("")}</tr>`).join(""), { text: true })}` : `<div class="tw-mini">${esc(empty)}</div>`}</div>`;
   // Many at other sports (a high school's spring): one row a sport, as a
   // coach would say it ("24 on the baseball team").
   const sports = {};
@@ -1067,7 +1067,7 @@ function sheetTabHtml(x) {
   const list = sit.plays.map((p, i) => `<tr><td class="l">${i + 1}</td><td class="l"><b>${esc(trCap(p.name))}</b> <small class="muted">${esc(p.kind)} · ${esc(p.family)}</small></td><td class="l">${esc(p.personnel)} · ${esc(p.backfield)} · ${esc(p.set)}</td><td>${trInstall(p.install, p.words)}</td><td><button class="sc-mini" data-act="tr-sup" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button> <button class="sc-mini" data-act="tr-sdel" data-i="${i}">×</button></td></tr>`).join("");
   return `<div class="tr-sheet"><div class="tr-sits">${x.sheet.map((s) => `<button class="tr-sit" data-act="tr-sit" data-k="${s.k}" aria-pressed="${s.k === sit.k}"><b>${esc(s.name)}</b><small>${trPlural(s.plays.length, "play")}</small></button>`).join("")}</div>
     <div><div class="panel warm"><h2>${esc(sit.name)} <small>${sit.plays.length ? "your play caller reaches for these first, top to bottom" : "empty: your play caller calls his own"}</small></h2>
-      <div class="tbl"><table><thead><tr><th class="l">#</th><th class="l">Play</th><th class="l">Personnel · backfield · set</th><th>Install</th><th></th></tr></thead><tbody>${list || '<tr><td class="l" colspan="5"><div class="empty">No plays on the card for this situation.</div></td></tr>'}</tbody></table></div>
+      ${stTable("", `<tr><th class="l">#</th><th class="l">Play</th><th class="l">Personnel · backfield · set</th><th>Install</th><th></th></tr>`, `${list || '<tr><td class="l" colspan="5"><div class="empty">No plays on the card for this situation.</div></td></tr>'}`)}
       <div class="tr-addrow">${trSel("tr-add", x.personnels.map((p) => [p, p + " personnel"]), add.personnel, 'class="small" data-f="personnel"')}${trSel("tr-add", x.backfields.map((b) => [b, trCap(b)]), add.backfield, 'class="small" data-f="backfield"')}${trSel("tr-add", x.sets.map((s) => [s, trCap(s)]), add.set, 'class="small" data-f="set"')}${trSel("tr-add", [["pass", "Pass"], ["run", "Run"], ...(x.designs.length ? [["design", "Your design"]] : [])], add.kind, 'class="small" data-f="kind"')}${trSel("tr-add", playOpts, add.play, 'class="small" data-f="play"')}<button class="st-btn small primary" data-act="tr-sadd" ${sit.plays.length >= 12 ? "disabled" : ""}>Add to the card</button></div>
       <p class="sub">${trPlural(x.on_sheet, "play")} on the card. Plays from the playbook are known; reps on the card sharpen them. A play you drew stays off the card in games until your players know it about a third of the way.</p></div></div></div>`;
 }
@@ -1154,7 +1154,7 @@ screens.designer = async (a) => {
   return `<div class="film"><div class="pad tr-pad">${pageHead({ kicker: `${esc(trTier(x.tier))} · plays and tactics`, title: "Play designer", sub: "Draw a pass play from a formation and routes. It goes into your playbook, your players learn it in team periods, and your play caller can call it once it's on the card.", goto: trGoto([["Playbook", "plans", { tab: "Playbook" }], ["Call sheet", "plans", { tab: "Call sheet" }], ["Training", "training"]]) })}
     <div class="tr-des"><aside class="tr-dlist"><button class="st-btn small primary" data-act="tr-dnew">New play</button>${list || '<div class="empty">No plays yet.</div>'}</aside>
     <div class="tr-dboard"><div class="panel warm tr-dfield">${fieldSvg(g.geometry, { click: true, sel: des.role })}<p class="sub">Click a player to pick his row. Numbers are the quarterback's reads in order.</p></div>${issues}
-    <div class="panel warm"><h2>Routes and reads <small>a player with no route runs his job in the protection</small></h2><div class="tbl"><table><thead><tr><th class="l">Player</th><th class="l">Route</th><th class="l">Depth</th><th>Read</th></tr></thead><tbody>${roleRows}</tbody></table></div></div>${review}</div>
+    <div class="panel warm"><h2>Routes and reads <small>a player with no route runs his job in the protection</small></h2>${stTable("", `<tr><th class="l">Player</th><th class="l">Route</th><th class="l">Depth</th><th>Read</th></tr>`, roleRows)}</div>${review}</div>
     <div class="tr-dform"><div class="panel warm"><h2>The play</h2><div class="gd-form">
       <label>Name</label><input class="tr-text" data-act="tr-dname" value="${esc(d.name)}" maxlength="40">
       <label>Personnel</label>${sel("personnel", x.personnels.map((p) => [p.v, p.v + " personnel"]), d.personnel)}

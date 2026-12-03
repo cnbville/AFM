@@ -179,13 +179,13 @@ screens.load = async () => {
   };
   const rows = saves.map((x) => {
     const s = seatOf(x);
-    return `<tr data-pg="pick-save" data-path="${esc(x.path)}" class="${x.path === st.sel ? "sel" : ""}">
+    return `<tr data-pg="pick-save" data-path="${esc(x.path)}" class="${x.path === st.sel ? "on" : ""}">
       <td style="font-weight:600">${esc(x.name)}${x.meta && x.meta.sandbox ? ` <span class="pg-sandbox" title="Sandbox mode was used in this career, first on ${esc(dateWordsYear(x.meta.sandbox))}">Sandbox</span>` : x.meta && x.meta.no_fire ? ` <small class="pg-dim" title="The no-fire override was used in this career">· no-fire</small>` : ""}</td>
       <td>${s && s.team ? pgMark(s.team) + esc(s.team.name) : saveOut(x) ? "Out of work" : esc(x.meta && x.meta.career ? x.meta.career.split(", ").slice(1).join(", ") : "")}</td>
       <td>${esc(inGame(x))}</td>
-      <td class="n">${esc(s ? s.record : "")}</td>
+      <td class="num">${esc(s ? s.record : "")}</td>
       <td class="pg-dim">${esc(worldOf(x))}</td>
-      <td class="n pg-dim">${esc(savedText(x.modified))}</td></tr>`;
+      <td class="num pg-dim">${esc(savedText(x.modified))}</td></tr>`;
   }).join("");
   const s = cur && seatOf(cur);
   const side = cur
@@ -205,7 +205,7 @@ screens.load = async () => {
     : "";
   const body = `<div class="pg-body"><div class="pg-col"><div class="pg-panel">
       <div class="pg-ph"><span>Saves <small>· ${saves.length}</small></span><span class="pg-acts"><button class="pg-btn s" data-pg="open-save-file">Open a save file…</button>${isMac() ? '<button class="pg-btn s" data-pg="reveal-saves">Show in Finder</button>' : ""}</span></div>
-      ${saves.length ? `<div class="pg-tbl" data-keep="saves"><table><thead><tr><th>Career</th><th>Team</th><th>In the game</th><th class="n">Season</th><th>World</th><th class="n">Saved</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ${saves.length ? `${stTable('class="pg-tbl" data-key="saves"', `<tr><th>Career</th><th>Team</th><th>In the game</th><th class="num">Season</th><th>World</th><th class="num">Saved</th></tr>`, rows, { text: true })}`
         : `<div class="pg-empty">No saves yet. During a career, Save in the sidebar keeps it here (${esc(lib.home)}/saves).</div>`}
     </div></div>${side}</div>`;
   return pgPage({
@@ -325,18 +325,18 @@ async function stepWorld(st) {
     const base = jan ? worlds.find((o) => x.name === `${o.name}-jan${(worldYear(o) || 0) + 1}`) : null;
     const years = w ? `${yrs(w.history_years)}, ${w.first}-${w.last}` : m.history_years ? yrs(m.history_years) : "";
     const tag = jan ? ` <span class="pg-tag">${base ? "PLAYED ON" : "1 JAN"}</span>` : "";
-    return `<tr data-pg="pick-world" data-path="${esc(x.path)}" class="${x.path === st.world ? "sel" : ""}">
+    return `<tr data-pg="pick-world" data-path="${esc(x.path)}" class="${x.path === st.world ? "on" : ""}">
       <td><b>${esc(worldTitle(x))}</b> <span class="pg-dim">· seed ${esc(m.seed)}</span>${tag}</td><td>${esc(years)}</td><td>${esc(w ? w.starts : dateText(m.world_date))}</td>
       <td>${w ? champ(w.sb) : '<span class="pg-dim">read when it first opens</span>'}</td><td>${w ? champ(w.nc) : ""}</td>
-      <td class="n">${esc(size(x.mb))}</td><td class="n">${esc(builtText(m.written))}</td></tr>`;
+      <td class="num">${esc(size(x.mb))}</td><td class="num">${esc(builtText(m.written))}</td></tr>`;
   });
-  if (extra) rows.push(`<tr data-pg="pick-world" data-path="${esc(extra)}" class="${st.world === extra ? "sel" : ""}"><td><b>${esc(extra.split(/[\\/]/).pop())}</b> <span class="pg-dim">· open now</span></td><td colspan="6" class="pg-dim">A save with no career yet: a new career starts from it as it is.</td></tr>`);
-  if (test) rows.push(`<tr data-pg="pick-world" data-path="test" class="${st.world === "test" ? "sel" : ""}"><td><b>Test world</b> <span class="pg-dim">· small, not kept</span></td><td>2 years</td><td>${esc(S.status ? S.status.today : "")}</td><td class="pg-dim">-</td><td class="pg-dim">-</td><td class="n pg-dim">in memory</td><td class="n"></td></tr>`);
+  if (extra) rows.push(`<tr data-pg="pick-world" data-path="${esc(extra)}" class="${st.world === extra ? "on" : ""}"><td><b>${esc(extra.split(/[\\/]/).pop())}</b> <span class="pg-dim">· open now</span></td><td colspan="6" class="pg-dim">A save with no career yet: a new career starts from it as it is.</td></tr>`);
+  if (test) rows.push(`<tr data-pg="pick-world" data-path="test" class="${st.world === "test" ? "on" : ""}"><td><b>Test world</b> <span class="pg-dim">· small, not kept</span></td><td>2 years</td><td>${esc(S.status ? S.status.today : "")}</td><td class="pg-dim">-</td><td class="pg-dim">-</td><td class="num pg-dim">in memory</td><td class="num"></td></tr>`);
   // A newer build of a world you have shows too: downloading it replaces yours.
   const online = PG.online ? PG.online.worlds.filter((o) => !o.have && (o.newer || !worlds.some((x) => x.name === o.name))) : [];
   for (const o of online) {
     const what = o.newer ? "A newer build of a world in your library, made by the current game: downloading it replaces yours (your saves keep their own copy)" : "Ready-built on the worlds page: download it into your library";
-    rows.push(`<tr><td><b>${esc(o.title || o.name)}</b> <span class="pg-tag">${o.newer ? "NEWER BUILD" : "ONLINE"}</span></td><td colspan="4" class="pg-dim">${what}</td><td class="n">${esc(size(o.mb))}</td><td class="n"><button class="pg-btn s" data-pg="download" data-tag="${esc(o.tag)}">${o.newer ? "Update" : "Download"}</button></td></tr>`);
+    rows.push(`<tr><td><b>${esc(o.title || o.name)}</b> <span class="pg-tag">${o.newer ? "NEWER BUILD" : "ONLINE"}</span></td><td colspan="4" class="pg-dim">${what}</td><td class="num">${esc(size(o.mb))}</td><td class="num"><button class="pg-btn s" data-pg="download" data-tag="${esc(o.tag)}">${o.newer ? "Update" : "Download"}</button></td></tr>`);
   }
   const sel = worlds.find((x) => x.path === st.world);
   const wc = sel && sel.card && sel.card.world;
@@ -372,7 +372,7 @@ async function stepWorld(st) {
   const body = `<div class="pg-body"><div class="pg-col">
       <div class="pg-panel"><div class="pg-ph"><span>World library <small>· ${worlds.length} world${worlds.length === 1 ? "" : "s"}</small></span>
         <span class="pg-acts">${isMac() ? '<button class="pg-btn s" data-pg="import">Import a world folder…</button><button class="pg-btn s" data-pg="import" data-file="1">Import a world file…</button>' : '<button class="pg-btn s" data-pg="import">Import from a path…</button>'}<button class="pg-btn s" data-pg="build">Build a new world</button></span></div>
-        ${rows.length ? `<div class="pg-tbl" data-keep="worlds"><table><thead><tr><th>World</th><th>History</th><th>Stands on</th><th>Super Bowl champions</th><th>National champions</th><th class="n">Size</th><th class="n">Built</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`
+        ${rows.length ? `${stTable('class="pg-tbl" data-key="worlds"', `<tr><th>World</th><th>History</th><th>Stands on</th><th>Super Bowl champions</th><th>National champions</th><th class="num">Size</th><th class="num">Built</th></tr>`, `${rows.join("")}`, { text: true })}`
           : `<div class="pg-empty">Your library is empty. Download a ready-built world below, import a world folder, or build one.</div>`}
         ${progress}${offline}
       </div>
@@ -852,7 +852,7 @@ async function stepRatings(st) {
   const left = bg.pool - spent;
   let group = "", body = "";
   o.ratings.forEach((r, i) => {
-    if (r.group !== group) { group = r.group; body += `<tr class="g"><td colspan="5">${esc(group)}</td></tr>`; }
+    if (r.group !== group) { group = r.group; body += `<tr class="group"><td colspan="5">${esc(group)}</td></tr>`; }
     const v = st.ratings[i];
     const [drives, grows] = RATING_TEXT[r.key] || ["", ""];
     body += `<tr><td style="font-weight:600">${esc(r.name)}${st.floor[i] > 1 ? ` <span class="pg-tag" title="Locked at ${st.floor[i]}: it can't go lower">locked</span>` : ""}</td><td><span class="${vcls(v)}" id="pg-v${i}">${v}</span></td>
@@ -873,7 +873,7 @@ async function stepRatings(st) {
   const like = (PG.similar[key] ??= await api("similar", { background: bg.key, ratings: st.ratings }).catch(() => ({ coaches: [] })));
   const pageBody = `<div class="pg-body"><div class="pg-col"><div class="pg-panel">
       <div class="pg-ph"><span>${esc(bg.name)} <small>· locked strengths, and the pool where the road starts it</small></span><button class="pg-btn s" data-pg="rate-reset">Reset to the road's starts</button></div>
-      <div class="pg-tbl pg-ratings"><table><thead><tr><th>Rating</th><th>Value</th><th></th><th>What it drives</th><th>Grows by</th></tr></thead><tbody>${body}</tbody></table></div></div></div>
+      ${stTable('class="pg-tbl pg-ratings"', "<tr><th>Rating</th><th>Value</th><th></th><th>What it drives</th><th>Grows by</th></tr>", body, { text: true, find: false })}</div></div>
     <aside class="pg-aside">
       <div class="pg-panel"><div class="pg-ph"><span>Points</span><small>${bg.locked} locked + ${bg.pool - bg.locked} pool = ${bg.pool}</small></div><div class="pg-pad">
         <div style="display:flex;align-items:baseline;gap:10px"><span class="pg-big" style="color:${left === 0 ? "var(--pg-fg)" : left < 0 ? "#ff9c90" : "var(--pg-amber)"}">${left}</span><span style="font-size:13px;color:var(--pg-fg2)">points left</span></div>
@@ -1026,10 +1026,10 @@ function jobFilters(st, all) {
     <div class="pg-flt" data-keep="flt">${html}</div></nav>`;
 }
 const JOB_COLS = {
-  college: [["name", "Program"], ["record", "2025", "n"], ["prestige", "Prestige"], ["stadium", "Stadium", "n"], ["nil", "NIL budget", "n"], ["coach", "Head coach now"]],
-  nfl: [["name", "Club"], ["record", "2025", "n"], ["playoffs", "Playoffs"], ["titles", "Super Bowls", "n"], ["cap_room", "Cap room", "n"], ["coach", "Head coach now"]],
-  hs: [["name", "School"], ["record", "2025", "n"], ["prestige", "Prestige"], ["class", "Class"], ["enrollment", "Enrollment", "n"], ["coach", "Head coach now"]],
-  other: [["name", "Club"], ["league", "League"], ["record", "Last season", "n"], ["titles", "Titles", "n"], ["pay", "Head coach pay", "n"], ["coach", "Head coach now"]],
+  college: [["name", "Program"], ["record", "2025", "num"], ["prestige", "Prestige"], ["stadium", "Stadium", "num"], ["nil", "NIL budget", "num"], ["coach", "Head coach now"]],
+  nfl: [["name", "Club"], ["record", "2025", "num"], ["playoffs", "Playoffs"], ["titles", "Super Bowls", "num"], ["cap_room", "Cap room", "num"], ["coach", "Head coach now"]],
+  hs: [["name", "School"], ["record", "2025", "num"], ["prestige", "Prestige"], ["class", "Class"], ["enrollment", "Enrollment", "num"], ["coach", "Head coach now"]],
+  other: [["name", "Club"], ["league", "League"], ["record", "Last season", "num"], ["titles", "Titles", "num"], ["pay", "Head coach pay", "num"], ["coach", "Head coach now"]],
 };
 const winPct = (r) => { const m = String(r || "").match(/^(\d+)-(\d+)/); return m ? Number(m[1]) / Math.max(1, Number(m[1]) + Number(m[2])) : -1; };
 function jobSortValue(j, k) {
@@ -1041,17 +1041,17 @@ function jobSortValue(j, k) {
 function jobCell(j, k) {
   switch (k) {
     case "name": return `<td style="font-weight:600">${pgMark(j)}${esc(j.name)}</td>`;
-    case "record": return `<td class="n">${esc(j.record)}</td>`;
+    case "record": return `<td class="num">${esc(j.record)}</td>`;
     case "prestige": return `<td>${bar(j.prestige)}<span class="pg-dim">${esc(j.prestige_word)}</span></td>`;
-    case "stadium": return `<td class="n">${thousands(j.stadium)}</td>`;
-    case "nil": return `<td class="n">${j.nil ? money0(j.nil) : '<span class="pg-dim">-</span>'}</td>`;
+    case "stadium": return `<td class="num">${thousands(j.stadium)}</td>`;
+    case "nil": return `<td class="num">${j.nil ? money0(j.nil) : '<span class="pg-dim">-</span>'}</td>`;
     case "playoffs": return `<td class="pg-dim">${esc(j.playoffs || "Missed the playoffs")}</td>`;
-    case "titles": return `<td class="n">${j.titles || '<span class="pg-dim">-</span>'}</td>`;
-    case "cap_room": return `<td class="n">${money(j.cap_room)}</td>`;
+    case "titles": return `<td class="num">${j.titles || '<span class="pg-dim">-</span>'}</td>`;
+    case "cap_room": return `<td class="num">${money(j.cap_room)}</td>`;
     case "league": return `<td>${esc(j.league)}</td>`;
-    case "pay": return `<td class="n">${money0(j.pay)}</td>`;
+    case "pay": return `<td class="num">${money0(j.pay)}</td>`;
     case "class": return `<td>${esc(j.class)}</td>`;
-    case "enrollment": return `<td class="n">${thousands(j.enrollment)}</td>`;
+    case "enrollment": return `<td class="num">${thousands(j.enrollment)}</td>`;
     case "coach": return `<td class="pg-dim">${j.coach ? esc(j.coach.name) : "Open"}</td>`;
   }
   return "<td></td>";
@@ -1177,8 +1177,8 @@ async function stepJob(st) {
   const kind = assistant ? `staff${list.length === 1 ? "" : "s"}` : `head coaching job${list.length === 1 ? "" : "s"}`;
   const head = (k, t) => (assistant && k === "coach" ? "Head coach" : t);
   const table = `<div class="pg-panel pg-jobtable"><div class="pg-ph"><span>${what} <small>· ${list.length} ${kind} · sorted by ${esc(sortedBy)}${list.length > shown.length ? ` · showing the first ${shown.length}: narrow it with the filters or a search` : ""}</small></span></div>
-    ${shown.length ? `<div class="pg-tbl dense" data-keep="jobs"><table><thead><tr>${cols.map(([k, t, n]) => `<th class="${n || ""} ${st.sort.k === k ? "sorted" : ""}" data-pg="jsort" data-k="${k}">${head(k, t)}${st.sort.k === k ? (st.sort.desc ? " ▾" : " ▴") : ""}</th>`).join("")}</tr></thead>
-    <tbody>${shown.map((j) => `<tr data-pg="pick-job" data-kind="${j.ref.kind}" data-id="${j.ref.id}" class="${cur && cur.ref.id === j.ref.id ? "sel" : ""}">${cols.map(([k]) => jobCell(j, k)).join("")}</tr>`).join("")}</tbody></table></div>`
+    ${shown.length ? stTable('class="pg-tbl dense" data-key="jobs"', `<tr>${cols.map(([k, t, n]) => `<th class="${n || ""}" data-pg="jsort" data-k="${k}"${st.sort.k === k ? ` aria-sort="${st.sort.desc ? "descending" : "ascending"}"` : ""}>${head(k, t)}</th>`).join("")}</tr>`,
+      shown.map((j) => `<tr data-pg="pick-job" data-kind="${j.ref.kind}" data-id="${j.ref.id}" class="${cur && cur.ref.id === j.ref.id ? "on" : ""}">${cols.map(([k]) => jobCell(j, k)).join("")}</tr>`).join(""), { text: true, find: false })
       : `<div class="pg-empty">No job matches. Try a team, a town, a state or its code (Texas or TX).</div>`}</div>`;
   const role = assistant && cur ? cur.roles.find((r) => r.key === st.role) : null;
   const body = `${modesBar(st)}<div class="pg-jobs">${jobFilters(st, all)}${table}${assistant ? assistantFile(st, cur) : jobFile(st, cur)}</div>`;
@@ -1224,12 +1224,12 @@ async function stepGround(st) {
     ${stSwitch('class="block" aria-label="Level"', levels, lv, (k) => `data-pg="level" data-k="${k}"`)}
     <input class="pg-search" id="pg-q" value="${esc(st.q)}" placeholder="Find a town, school or state" aria-label="Find a team" autocomplete="off">
     <div class="pg-flt" data-keep="flt">${flt}</div></nav>`;
-  const cols = lv === "nfl" ? [["Club", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Market", (j) => `<td>${esc(j.city)}, ${esc(j.state)}</td>`], ["People", (j) => `<td class="n">${j.metro.toFixed(1)} m</td>`], ["First season", (j) => `<td class="n">${j.first}</td>`]]
-    : lv === "hs" ? [["School", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Splits the zone of", (j) => `<td>${esc(j.parent)}</td>`], ["Its students", (j) => `<td class="n">${thousands(j.enrollment)}</td>`], ["Young growth", (j) => `<td class="n">${j.growth}% a year</td>`]]
-    : [["School", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Starts at", (j) => `<td>${esc(DIV_NAMES[j.division] || j.division)}</td>`], ["Where", (j) => `<td>${esc(j.city)}, ${esc(j.state)}</td>`], ["Students", (j) => `<td class="n">${thousands(j.enrollment)}</td>`], ["", (j) => `<td class="pg-dim">${j.restart ? "Bringing it back" : "First team"}</td>`]];
+  const cols = lv === "nfl" ? [["Club", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Market", (j) => `<td>${esc(j.city)}, ${esc(j.state)}</td>`], ["People", (j) => `<td class="num">${j.metro.toFixed(1)} m</td>`], ["First season", (j) => `<td class="num">${j.first}</td>`]]
+    : lv === "hs" ? [["School", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Splits the zone of", (j) => `<td>${esc(j.parent)}</td>`], ["Its students", (j) => `<td class="num">${thousands(j.enrollment)}</td>`], ["Young growth", (j) => `<td class="num">${j.growth}% a year</td>`]]
+    : [["School", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Starts at", (j) => `<td>${esc(DIV_NAMES[j.division] || j.division)}</td>`], ["Where", (j) => `<td>${esc(j.city)}, ${esc(j.state)}</td>`], ["Students", (j) => `<td class="num">${thousands(j.enrollment)}</td>`], ["", (j) => `<td class="pg-dim">${j.restart ? "Bringing it back" : "First team"}</td>`]];
   const table = `<div class="pg-panel pg-jobtable"><div class="pg-ph"><span>${lv === "nfl" ? "Expansion markets" : lv === "hs" ? "Districts that could build" : "Colleges that could start football"} <small>· ${list.length}${list.length > shown.length ? ` · showing the first ${shown.length}` : ""}</small></span></div>
-    ${shown.length ? `<div class="pg-tbl dense" data-keep="jobs"><table><thead><tr>${cols.map(([t]) => `<th>${t}</th>`).join("")}</tr></thead>
-    <tbody>${shown.map((j) => `<tr data-pg="pick-job" data-kind="${j.ref.kind}" data-id="${j.ref.id}" class="${cur && cur.ref.id === j.ref.id ? "sel" : ""}">${cols.map(([, f]) => f(j)).join("")}</tr>`).join("")}</tbody></table></div>`
+    ${shown.length ? stTable('class="pg-tbl dense" data-key="jobs"', `<tr>${cols.map(([t]) => `<th>${t}</th>`).join("")}</tr>`,
+      shown.map((j) => `<tr data-pg="pick-job" data-kind="${j.ref.kind}" data-id="${j.ref.id}" class="${cur && cur.ref.id === j.ref.id ? "on" : ""}">${cols.map(([, f]) => f(j)).join("")}</tr>`).join(""), { text: true, find: false })
       : `<div class="pg-empty">Nothing matches. Try a town, a state or its code.</div>`}</div>`;
   const file = !cur ? `<aside class="pg-panel pg-jobfile"><div class="pg-empty">Pick a team to read its year ahead: what comes before the first game, and when.</div></aside>`
     : `<aside class="pg-panel pg-jobfile"><div class="pg-filehead"><div><b>${esc(cur.name)}</b><small>${esc(cur.line)}</small></div></div>

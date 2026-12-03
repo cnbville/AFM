@@ -30,7 +30,7 @@ const dkSel = (act, k, list, cur, store) => stMenu(`data-act="${act}" data-k="${
 const DK_LEFT = new Set(["Number", "Player", "Group", "Opponent", "School", "State", "Committed", "Team", "Test", "Event", "Where", "Program", "Conference", "Club", "Move", "Why", "From", "To", "Role before", "Draft", "Went", "Outcome", "Best numbers", "How he turned out", "Line", "Coach", "Now", "Where they went", "Money in", "Money out", "Round", "Stars", "Season", "Date", "Tendency", "Contract", "Coach"]);
 function dkTable(heads, rows, keys = []) {
   const left = heads.map((h, i) => i === 0 || DK_LEFT.has(String(h)));
-  return `<div class="tbl dk-tbl"><table><thead><tr>${heads.map((h, i) => `<th class="${left[i] ? "l" : ""}"${tdH8(keys[i])}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${left[i] ? "l" : ""}">${v ?? ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return stTable('class="dk-tbl"', `<tr>${heads.map((h, i) => `<th class="${left[i] ? "l" : ""}"${tdH8(keys[i])}>${esc(h)}</th>`).join("")}</tr>`, rows.map((r) => `<tr>${r.map((v, i) => `<td class="${left[i] ? "l" : ""}">${v ?? ""}</td>`).join("")}</tr>`).join(""));
 }
 const DK_POS = ["QB", "RB", "WR", "TE", "OT", "IOL", "EDGE", "DT", "LB", "CB", "S", "K", "P"];
 const dkLevel = () => ({ nfl: "nfl", other: "nfl", hs: "hs" }[seatLevel()] || "college");

@@ -76,22 +76,18 @@ st-menu.sch-older { margin-left: 4px; background: var(--raised); color: var(--fg
 
 /* ---------- tabs and the table ---------- */
 .sch-tabrow { margin-top: 22px; }
-.sch-tbl { margin-top: 12px; overflow-x: auto; background: var(--raised); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--hair); }
-.sch-tbl table { border-collapse: collapse; width: 100%; min-width: 1100px; }
-.sch-tbl table.narrow { min-width: 640px; }
-.sch-hs .sch-tbl table:not(.narrow) { min-width: 1040px; }
-.sch-tbl th { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--hair); font-size: 10px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; color: var(--sl-dim); white-space: nowrap; }
-.sch-tbl td { padding: 10px 12px 4px; vertical-align: top; border-top: 1px solid var(--hair); }
-.sch-tbl tr:first-child + tr td { border-top: 0; }
-.sch-tbl table.narrow td { padding-bottom: 10px; }
+/* The schedule: Showtime's table of words on the raised panel, wide enough
+   for a game's lines (it scrolls sideways under the date in a narrow window). */
+st-table.sch-tbl { margin-top: 12px; --st-table-fill: var(--raised); --st-table-ring: inset 0 0 0 1px var(--hair); --st-table-label: var(--sl-dim); --st-table-min: 1100px; --st-table-pad: 10px 12px 4px; --st-table-head-pad: 10px 12px; }
+st-table.sch-tbl.narrow { --st-table-min: 640px; --st-table-pad: 10px 12px; }
+.sch-hs st-table.sch-tbl:not(.narrow) { --st-table-min: 1040px; }
+.sch-tbl td { vertical-align: top; }
 .sch-g { cursor: pointer; }
-.sch-g:hover td, .sch-g:hover + .sch-subrow td { background: var(--sl-soft); }
-.sch-g.on td:first-child, .sch-subrow.on td:first-child { box-shadow: inset 2px 0 0 var(--sl-gold); }
-.sch-subrow td { border-top: 0; padding: 0 12px 10px; color: var(--sl-dim); font-size: 11.5px; }
-.sch-subgrid { display: flex; gap: 4px 22px; flex-wrap: wrap; }
+.sch-subrow td { color: var(--sl-dim); }
+.sch-subgrid { display: flex; gap: 4px 22px; flex-wrap: wrap; padding-bottom: 6px; font-size: 11.5px; }
 .sch-subgrid > span { white-space: nowrap; }
 .sch-subgrid .link { color: var(--sl-text2); }
-.sch-bye td { padding: 6px 12px; color: var(--sl-dim); font-size: 11.5px; background: repeating-linear-gradient(135deg, transparent 0 6px, var(--sl-soft) 6px 12px); }
+.sch-bye td { color: var(--sl-dim); --st-fill: repeating-linear-gradient(135deg, transparent 0 6px, var(--sl-soft) 6px 12px); }
 .sch-l1 { font-weight: 700; white-space: nowrap; }
 .sch-l2 { margin-top: 1px; color: var(--sl-dim); font-size: 11.5px; }
 .sch-l2 .link { color: var(--sl-text3); }

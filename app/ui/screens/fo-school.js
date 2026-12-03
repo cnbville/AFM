@@ -71,8 +71,8 @@ screens.school = async () => {
       <div class="panel"><h2>The booster club <small>${b.members} members · they pay for the gear, the meals, the buses and the projects on your wish list</small></h2>
         <div class="st-tiles"><div><b>${money(b.balance)}</b><small>in the bank</small></div><div><b>${money(raised)}</b><small>raised this year</small></div><div><b>${money(spent)}</b><small>spent this year</small></div></div>
         <div class="grid2"><div style="display:grid;gap:8px"><div class="st-label">Money in</div>${flow(b.raised, raised)}<div class="st-label" style="margin-top:8px">Money out</div>${flow(b.spent, spent)}</div>
-        <div style="display:grid;gap:8px"><div class="st-label">Your wish list <span class="sub" style="text-transform:none;letter-spacing:0;font-weight:500">· the club votes on the next one at the end of June, when the money is there</span></div><div class="tbl"><table><thead><tr><th class="l">#</th><th class="l">Project</th><th>Cost</th><th class="l"></th></tr></thead><tbody>${wish}</tbody></table></div></div></div>
-        ${ledger ? `<div class="st-label">The books</div><div class="tbl box"><table><thead><tr><th class="l">Date</th><th class="l">What</th><th>Amount</th></tr></thead><tbody>${ledger}</tbody></table></div>` : ""}
+        <div style="display:grid;gap:8px"><div class="st-label">Your wish list <span class="sub" style="text-transform:none;letter-spacing:0;font-weight:500">· the club votes on the next one at the end of June, when the money is there</span></div>${stTable("", `<tr><th class="l">#</th><th class="l">Project</th><th>Cost</th><th class="l"></th></tr>`, wish)}</div></div>
+        ${ledger ? `<div class="st-label">The books</div>${stTable("", `<tr><th class="l">Date</th><th class="l">What</th><th>Amount</th></tr>`, ledger)}` : ""}
       </div>
     </div>`;
 };
@@ -119,7 +119,7 @@ screens.squads = async () => {
     ${pageTabs(tabRow(x.teams.map((t) => ({ name: t.name, on: t.key === cur.key, badge: `${t.count}${t.record ? " · " + t.record : ""}`, data: { fs: "tab", t: t.key } }))))}
     ${yours && x.moves ? '<div><button class="st-btn small glass" data-fs="reset">Give every squad back to the staff\'s lists</button></div>' : ""}
     ${table("squad-" + cur.key, cols, cur.players, { groupBy: (r) => r.pos, empty: cur.key === "varsity" ? "Nobody on this team." : "Nobody on this team now: under 22 players can't dress, so they play a team up." })}
-    ${cur.key !== "varsity" ? `<div class="panel"><h2>${esc(cur.name)} games <small>Thursdays${cur.record ? " · " + cur.record : ""}</small></h2>${games ? `<div class="tbl"><table><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th>Score</th><th class="l">Best lines</th></tr></thead><tbody>${games}</tbody></table></div>` : '<div class="empty">The schedule follows the varsity\'s: each week\'s game is the Thursday before Friday night.</div>'}</div>` : ""}
+    ${cur.key !== "varsity" ? `<div class="panel"><h2>${esc(cur.name)} games <small>Thursdays${cur.record ? " · " + cur.record : ""}</small></h2>${games ? `${stTable("", `<tr><th class="l">Date</th><th class="l">Opponent</th><th>Score</th><th class="l">Best lines</th></tr>`, games)}` : '<div class="empty">The schedule follows the varsity\'s: each week\'s game is the Thursday before Friday night.</div>'}</div>` : ""}
   </div></div>`;
 };
 
@@ -242,8 +242,8 @@ screens.area = async () => {
           <dt>Mascot</dt><dd>The ${esc(x.mascot)}</dd><dt>The program</dt><dd>${esc(x.prestige)}</dd>
           <dt>Weight room and staff</dt><dd>${esc(x.resources)}</dd><dt>The area</dt><dd>${esc(x.money)}, ${esc(x.safety).toLowerCase()}</dd>
           <dt>Transfers in</dt><dd>${x.transfer > 0 ? `Sit ${Math.round(x.transfer * 100)}% of a varsity season without a family move` : "Eligible at once"}</dd></dl></div>
-        <div class="panel"><h2>Seasons <small>the school's own book</small></h2>${seasons ? `<div class="tbl box"><table><thead><tr><th class="l">Year</th><th>Record</th><th class="l">Head coach</th><th>Points</th><th class="l"></th></tr></thead><tbody>${seasons}</tbody></table></div>` : '<div class="empty">No seasons kept.</div>'}</div>
-        <div class="panel"><h2>Head coaches</h2>${coaches ? `<div class="tbl"><table><thead><tr><th class="l">Coach</th><th>Years</th><th>Record</th></tr></thead><tbody>${coaches}</tbody></table></div>` : '<div class="empty">No record.</div>'}</div>
+        <div class="panel"><h2>Seasons <small>the school's own book</small></h2>${seasons ? `${stTable("", `<tr><th class="l">Year</th><th>Record</th><th class="l">Head coach</th><th>Points</th><th class="l"></th></tr>`, seasons)}` : '<div class="empty">No seasons kept.</div>'}</div>
+        <div class="panel"><h2>Head coaches</h2>${coaches ? `${stTable("", `<tr><th class="l">Coach</th><th>Years</th><th>Record</th></tr>`, coaches)}` : '<div class="empty">No record.</div>'}</div>
       </div>
       <div style="display:grid;gap:18px;align-content:start">${x.feeders.length ? fsTownMap(x) : ""}
       <div class="panel"><h2>Where your players come from <small>${x.came_in} on the roster moved in or transferred</small></h2><div class="fs-feeders">${feeders}</div>
@@ -297,7 +297,7 @@ screens.market = async () => {
     </div>
     <div class="panel"><h2>Open jobs <small>${open.length} ${f.show === "all" ? "in all" : "of the kind you want"}${open.length > 250 ? ", the first 250 by standing" : ""}</small></h2>
       <div class="filters">${stSwitch('aria-label="Show"', [["fits", "What you'd take"], ["all", "Every opening"]], f.show, { fs: "show" })}<input class="fs-q" id="fs-q" value="${esc(f.q)}" placeholder="Find a team or a job"></div>
-      ${rows ? `<div class="tbl box"><table><thead><tr><th class="l">Team</th><th class="l">Job</th><th class="l">Pays</th><th class="l">Search</th><th class="l"></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${none}</div>`}
+      ${rows ? `${stTable("", `<tr><th class="l">Team</th><th class="l">Job</th><th class="l">Pays</th><th class="l">Search</th><th class="l"></th></tr>`, rows)}` : `<div class="empty">${none}</div>`}
     </div>
     ${x.applied.length || x.log.length ? `<div class="grid2">
       <div class="panel"><h2>Your market so far</h2><div class="items">${x.log.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${esc(l.text)}</span></div>`).join("") || '<div class="empty">Nothing yet.</div>'}</div></div>

@@ -97,7 +97,7 @@ b.so-rank { color: var(--fg); font-size: 18px; }
 .so-quotes { display: grid; gap: 6px; }
 .so-quotes p { margin: 0; padding-left: 12px; border-left: 2px solid var(--warm-hair); font-size: 13.5px; line-height: 1.5; color: var(--fg2); }
 .so-quotes p:first-child { color: var(--fg); }
-.so-report tr.so-off td { background: color-mix(in oklab, var(--live) 7%, transparent); }
+.so-report tr.so-off { --st-row: color-mix(in oklab, var(--live) 7%, transparent); }
 .panel .so-report { padding: 0; background: transparent; box-shadow: none; }
 
 /* ---------- annuals, lists ---------- */

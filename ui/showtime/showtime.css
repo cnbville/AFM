@@ -334,14 +334,85 @@ st-menu.quiet:hover,st-menu.quiet[aria-expanded="true"]{background:var(--fill-1)
 .st-scale .knob{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 4px 12px rgba(0,0,0,.5);transition:left .8s var(--ease)}
 .st-scale .ends{display:flex;justify-content:space-between;font-size:12px;color:var(--fg2)}
 
-/* ---------- table ---------- */
-.st-table{overflow-x:auto}
-.st-table table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
-.st-table th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);font-weight:700;text-align:right;padding:8px 10px;border-bottom:1px solid var(--hair);white-space:nowrap}
-.st-table td{padding:12px 10px;text-align:right;border-bottom:1px solid var(--hair);white-space:nowrap}
-.st-table th:first-child,.st-table td:first-child{text-align:left}
-.st-table tr.hi td{background:var(--fill-1)}
-.st-table.dense td{padding:7px 10px;font-size:13px}
+/* ---------- table: every list (<st-table>, built by stTable() in showtime.js) ---------- */
+/* Words on the left, numbers on the right in tabular figures, hairline rules,
+   quiet uppercase heads. The head and the pinned columns (the name) stay in
+   view as the box scrolls; scrolled, they take a solid fill. A screen sets the
+   colours with the tokens (--st-table-*), tints a row with --st-row, a cell
+   with --st-cell, draws in a cell with --st-fill and marks a row with --st-mark.
+   Every token is named here, unset (initial), so each rule below falls back
+   to Showtime's own look until a screen sets one. */
+:root{--st-table-fg:initial;--st-table-fg2:initial;--st-table-label:initial;--st-table-hair:initial;--st-table-zebra:initial;--st-table-hover:initial;--st-table-head:initial;--st-table-pin:initial;--st-table-fill:initial;--st-table-ring:initial;--st-table-mine:initial;--st-table-on:initial;--st-table-mark:initial;--st-table-size:initial;--st-table-pad:initial;--st-table-head-size:initial;--st-table-head-pad:initial;--st-table-max:initial;--st-table-min:initial;--st-table-fit:initial;--st-row:initial;--st-cell:initial;--st-fill:initial;--st-mark:initial}
+st-table{display:block;position:relative;min-width:0;max-width:100%}
+st-table[hidden]{display:none}
+.st-table-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 8px}
+.st-table-gap{flex:1 1 0;min-width:0}
+.st-table-count{color:var(--fg3);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st-table-find{box-sizing:border-box;width:190px;max-width:100%;height:26px;margin:0;padding:0 10px;border:0;border-radius:8px;background:var(--fill-1);box-shadow:inset 0 0 0 1px var(--hair);color:var(--fg);font:500 12.5px/1 var(--font-sans);outline:none}
+.st-table-find:focus{box-shadow:inset 0 0 0 1px var(--edge)}
+.st-table-find::placeholder{color:var(--fg3)}
+.st-table-pick{box-sizing:border-box;height:26px;margin:0;padding:0 10px;border:0;border-radius:8px;background:var(--fill-1);box-shadow:inset 0 0 0 1px var(--hair);color:var(--fg2);font:600 12px/1 var(--font-sans);white-space:nowrap;cursor:pointer}
+.st-table-pick:hover,.st-table-pick[aria-expanded="true"]{background:var(--fill-2);color:var(--fg)}
+.st-table-box{position:relative;overflow:auto;max-height:var(--st-table-max,var(--st-table-fit,none));border-radius:var(--radius-md);background:var(--st-table-fill,transparent);box-shadow:var(--st-table-ring,none);overscroll-behavior-x:contain}
+st-table.big > .st-table-box{height:var(--st-table-fit,70vh);min-height:360px}
+st-table.big td{height:34px;box-sizing:border-box;padding-top:0;padding-bottom:0}
+.st-table tbody tr.spacer td{height:auto;padding:0;border:0;background:none}
+.st-table-box > table{width:100%;min-width:var(--st-table-min,0);border-collapse:separate;border-spacing:0;color:var(--st-table-fg,var(--fg));font-size:var(--st-table-size,15px);font-variant-numeric:tabular-nums;line-height:1.35}
+.st-table th{position:sticky;top:0;z-index:2;padding:var(--st-table-head-pad,8px 10px);border-bottom:1px solid var(--st-table-hair,var(--hair));color:var(--st-table-label,var(--fg3));font-size:var(--st-table-head-size,11px);font-weight:700;letter-spacing:.1em;text-transform:uppercase;text-align:right;white-space:nowrap;vertical-align:bottom}
+.st-table thead tr:nth-child(2) th{top:var(--st-head1,0px)}
+.st-table thead tr:not(:last-child) th{padding-bottom:2px;border-bottom:0;color:var(--st-table-fg2,var(--fg2));font-size:10px;letter-spacing:.08em;text-align:left}
+.st-table th small{font-weight:500;letter-spacing:0;text-transform:none}
+.st-table th[data-sort]{cursor:pointer;user-select:none;-webkit-user-select:none}
+.st-table th[data-sort]:hover{color:var(--st-table-fg,var(--fg))}
+.st-table th[aria-sort="descending"]::after{content:" ▾";color:var(--st-table-fg,var(--fg))}
+.st-table th[aria-sort="ascending"]::after{content:" ▴";color:var(--st-table-fg,var(--fg))}
+.st-table th.sort2::after{content:" ²";color:var(--st-table-fg2,var(--fg2))}
+.st-table td{padding:var(--st-table-pad,12px 10px);border-bottom:1px solid var(--st-table-hair,var(--hair));text-align:right;white-space:nowrap;vertical-align:middle;background-image:var(--st-fill,none),linear-gradient(var(--st-cell,transparent),var(--st-cell,transparent)),linear-gradient(var(--st-row,transparent),var(--st-row,transparent))}
+.st-table tfoot td{border-bottom:0;border-top:1px solid var(--st-table-hair,var(--hair));font-weight:700}
+.st-table :is(th,td).l{text-align:left}
+.st-table :is(th,td).num{text-align:right;white-space:nowrap}
+.st-table :is(th,td).div{border-left:1px solid var(--st-table-hair,var(--hair))}
+.st-table td.wrap{white-space:normal;min-width:12em}
+.st-table-text :is(th,td){text-align:left}
+.st-table-text td{white-space:normal}
+.st-table :is(th,td).tick{width:28px;padding-left:8px;padding-right:0;text-align:center}
+.st-table td.tick input{accent-color:var(--accent)}
+.st-table tbody tr > :first-child{box-shadow:inset 3px 0 0 var(--st-mark,transparent)}
+:where(.st-table:not(.plain) tbody tr:nth-child(even of :not(.st-out, .group, .sub, .st-empty, .spacer))),:where(.st-table:not(.plain) tbody tr:nth-child(even of :not(.st-out, .group, .sub, .st-empty, .spacer)) + tr.sub){--st-row:var(--st-table-zebra,transparent)}
+:where(.st-table tbody tr:not(.group, .st-empty, .spacer):hover),:where(.st-table tbody tr:hover + tr.sub),:where(.st-table tbody tr:has(+ tr.sub:hover)){--st-row:var(--st-table-hover,var(--fill-1))}
+.st-table tbody tr:is(.mine, .hi){--st-row:var(--st-table-mine,color-mix(in srgb, var(--accent) 16%, transparent))}
+.st-table tbody tr.on{--st-row:var(--st-table-on,var(--fill-1));--st-mark:var(--st-table-mark,var(--accent))}
+.st-table tbody tr.kbd > *{box-shadow:inset 0 1px 0 var(--accent),inset 0 -1px 0 var(--accent)}
+.st-table tbody tr.kbd > :first-child{box-shadow:inset 3px 0 0 var(--st-mark,transparent),inset 0 1px 0 var(--accent),inset 0 -1px 0 var(--accent)}
+.st-table tbody tr.group td{padding-top:16px;color:var(--st-table-label,var(--fg3));font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;text-align:left;white-space:normal}
+.st-table tbody tr:has(+ tr.sub) td{border-bottom-color:transparent}
+.st-table tbody tr.sub td{padding-top:0;text-align:left;white-space:normal}
+.st-table tr.st-empty td{text-align:left;white-space:normal;color:var(--fg3)}
+.st-table .st-off,.st-table tr.st-out{display:none}
+.st-table-none{margin:0;padding:14px 12px;color:var(--fg3);font-size:13px}
+/* A few rows of words in a card or a sheet: no stripes, the head stays put, words wrap and read from the left. */
+.st-table.plain th{position:static;text-align:left}
+.st-table.plain td{text-align:left;white-space:normal;vertical-align:top}
+.st-table.plain tbody tr:last-child td{border-bottom:0}
+.st-table.plain :is(th,td).num{text-align:right;white-space:nowrap}
+.st-table.dense{--st-table-size:13px;--st-table-pad:7px 10px;--st-table-head-size:10.5px}
+/* The pinned columns: the first (the name) unless the table says otherwise. */
+st-table:not([data-pin="0"]) tr > :first-child:not([colspan]),st-table:is([data-pin="2"],[data-pin="3"]) tr:not(:has(> [colspan])) > :nth-child(2),st-table[data-pin="3"] tr:not(:has(> [colspan])) > :nth-child(3){position:sticky;left:0;z-index:1}
+st-table:is([data-pin="2"],[data-pin="3"]) tr:not(:has(> [colspan])) > :nth-child(2){left:var(--st-pin1,0px)}
+st-table[data-pin="3"] tr:not(:has(> [colspan])) > :nth-child(3){left:var(--st-pin2,0px)}
+st-table:not([data-pin="0"]) thead tr > :first-child:not([colspan]),st-table:is([data-pin="2"],[data-pin="3"]) thead tr:not(:has(> [colspan])) > :nth-child(2),st-table[data-pin="3"] thead tr:not(:has(> [colspan])) > :nth-child(3){z-index:3}
+st-table[data-pin="1"] tr > :first-child:not([colspan]),st-table[data-pin="2"] tr:not(:has(> [colspan])) > :nth-child(2),st-table[data-pin="3"] tr:not(:has(> [colspan])) > :nth-child(3){border-right:1px solid transparent}
+st-table[data-sx]:not([data-pin="0"]) tr > :first-child:not([colspan]),st-table[data-sx]:is([data-pin="2"],[data-pin="3"]) tr:not(:has(> [colspan])) > :nth-child(2),st-table[data-sx][data-pin="3"] tr:not(:has(> [colspan])) > :nth-child(3){background-color:var(--st-table-pin,var(--raised))}
+st-table[data-sx][data-pin="1"] tr > :first-child:not([colspan]),st-table[data-sx][data-pin="2"] tr:not(:has(> [colspan])) > :nth-child(2),st-table[data-sx][data-pin="3"] tr:not(:has(> [colspan])) > :nth-child(3){border-right-color:var(--st-table-hair,var(--hair))}
+st-table[data-sy] thead th{background-color:var(--st-table-head,var(--raised))}
+/* The column picker: the menu's list, each column a choice that turns on and off. */
+.st-table-cols{min-width:200px}
+.st-table-cols .st-menu-item{width:100%;margin:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.st-table-cols .st-menu-item:hover,.st-table-cols .st-menu-item:focus-visible{background:var(--fill-2);outline:none}
+.st-table-cols .st-menu-item[aria-pressed="true"]::before{content:"";position:absolute;left:11px;top:50%;width:9px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-70%) rotate(-45deg)}
+.st-table-cols .st-menu-item[aria-disabled="true"]{color:var(--fg3);cursor:default;background:none}
+.st-table-cols .st-table-all{margin-top:4px;padding-left:12px;color:var(--fg2);box-shadow:0 -1px 0 var(--hair)}
+.st-table-cols .st-table-all[hidden]{display:none}
 
 /* ---------- notification banner ---------- */
 .st-banner{display:flex;align-items:center;gap:12px;width:min(440px, 100%);padding:12px 14px;border:0;text-align:left;border-radius:24px;background:var(--chrome);color:var(--fg);backdrop-filter:blur(var(--blur-lg)) saturate(1.8);-webkit-backdrop-filter:blur(var(--blur-lg)) saturate(1.8);box-shadow:0 20px 50px rgba(0,0,0,.4), inset 0 0 0 1px var(--edge);animation:st-drop .6s var(--ease-pop) both}

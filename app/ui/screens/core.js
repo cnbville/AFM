@@ -28,9 +28,11 @@
  *                               returns to it, L4). tabRow(items) draws any
  *                               row; pageTabs(row) marks a page's own row,
  *                               which a host lifts into its bar (N3).
- *   table(key, cols, rows, opts) The sortable table (S8): click a column to
- *                               sort, shift-click for a second sort, the
- *                               Columns menu, saved views, the filter
+ *   table(key, cols, rows, opts) The sortable table (S8) on Showtime's
+ *                               table (stTable, K3: the pinned name, the
+ *                               column picker, the count and the search):
+ *                               click a column to sort, shift-click for a
+ *                               second sort, saved views, the filter
  *                               builder, chips ("On my list", "Has my
  *                               note"), compare up to five, CSV, arrow keys
  *                               and Enter. cols: {k, t, l (left), f (cell
@@ -38,7 +40,9 @@
  *                               default), stat (a leaderboard key: the cell
  *                               opens that leaderboard)}. opts: {sort,
  *                               groupBy, empty, groups, select(row) -> id
- *                               (compare), tools: false, mineChip}.
+ *                               (compare), tools: false, mineChip, noun,
+ *                               total (the rows the game has when it sent
+ *                               fewer)}.
  *   bigTable(cfg)               The engine-paged table for tens of thousands
  *                               of rows (leaders, the finder): it asks the
  *                               game for the rows it draws as you scroll.
@@ -249,54 +253,57 @@ function table(key, cols, rows, opts = {}) {
   TBL[key] = { cols, rows, opts };
   const s = keep("sort:" + key, { k: opts.sort || null, dir: -1 });
   const st = tableState(key, cols);
-  const shown = cols.filter((c) => !st.hidden.includes(c.k));
   const list = sortRows(applyFilters(rows, cols, st), cols, s);
-  const span = shown.length + (opts.select ? 1 : 0);
-  // A group spans the columns it names that are showing (hidden ones and
-  // all-hidden groups drop out, so the heads stay over their columns).
-  let at = 0;
+  const span = cols.length + (opts.select ? 1 : 0);
+  // Every column is drawn; the table hides the ones you hid (Showtime's
+  // column picker) and narrows a group over them.
   const groups = opts.groups
-    ? `<tr class="groups">${opts.select ? "<th></th>" : ""}${opts.groups.map((g) => {
-        const n = cols.slice(at, at + g.span).filter((c) => !st.hidden.includes(c.k)).length;
-        at += g.span;
-        return n ? `<th colspan="${n}" class="${g.div ? "div" : ""}">${esc(g.t)}${g.who ? ` <span>· ${esc(g.who)}</span>` : ""}</th>` : "";
-      }).join("")}</tr>`
+    ? `<tr>${opts.select ? "<th></th>" : ""}${opts.groups.map((g) => `<th colspan="${g.span}" class="${g.div ? "div" : ""}">${esc(g.t)}${g.who ? ` <small>· ${esc(g.who)}</small>` : ""}</th>`).join("")}</tr>`
     : "";
   const text = (c) => typeof cellValue(c, rows[0] || {}) === "string";
-  const arrow = (c) => (s.k === c.k ? ((text(c) ? s.dir > 0 : s.dir < 0) ? "sorted-desc" : "sorted-asc") : s.k2 === c.k ? "sorted-2" : "");
+  const sorted = (c) => (s.k === c.k ? ` aria-sort="${(text(c) ? s.dir > 0 : s.dir < 0) ? "descending" : "ascending"}"` : "");
   // A table with the move bar ticks every row it shows at once (the header's box).
   const ids = opts.movebar ? shownIds(list, opts) : [];
   const all = ids.length > 0 && ids.every((id) => st.picked.includes(id));
   const pick = opts.select
     ? opts.movebar
-      ? `<th class="pickcol" title="Tick every row shown, or untick them"><input type="checkbox" data-act="pickall" data-key="${esc(key)}" ${all ? "checked" : ""} aria-label="Tick every row shown"></th>`
-      : `<th class="pickcol" title="Pick up to five to compare"></th>`
+      ? `<th class="tick" title="Tick every row shown, or untick them"><input type="checkbox" data-act="pickall" data-key="${esc(key)}" ${all ? "checked" : ""} aria-label="Tick every row shown"></th>`
+      : `<th class="tick" title="Pick up to five to compare"></th>`
     : "";
   // A column that names a stat (h8) explains itself on hover (help.js).
-  const head = pick + shown.map((c) => `<th data-sort="${key}|${c.k}" class="${c.l ? "l" : ""} ${c.div ? "div" : ""} ${arrow(c)}" ${c.h8 ? `data-h8="${esc(c.h8)}"` : `title="${esc((c.tip || c.t) + " · click to sort, shift-click for a second sort")}"`}>${esc(c.t)}</th>`).join("");
+  const head = pick + cols.map((c) => `<th data-sort="${key}|${c.k}" data-col="${esc(c.k)}" class="${c.l ? "l" : ""} ${c.div ? "div" : ""} ${s.k !== c.k && s.k2 === c.k ? "sort2" : ""}"${sorted(c)} ${c.h8 ? `data-h8="${esc(c.h8)}"` : `title="${esc((c.tip || c.t) + " · click to sort, shift-click for a second sort")}"`}>${esc(c.t)}</th>`).join("");
   let body = "";
   let lastGroup = null;
   for (const r of list) {
     if (opts.groupBy && !s.k) {
       const g = opts.groupBy(r);
       if (g !== lastGroup) {
-        body += `<tr class="grouprow"><td class="l" colspan="${span}">${esc(g)}</td></tr>`;
+        body += `<tr class="group"><td colspan="${span}">${esc(g)}</td></tr>`;
         lastGroup = g;
       }
     }
     const pid = opts.select ? opts.select(r) : null;
-    const pickCell = opts.select ? `<td class="pickcol"><input type="checkbox" data-act="pick" data-key="${esc(key)}" data-id="${pid}" ${st.picked.includes(pid) ? "checked" : ""} aria-label="Pick to compare"></td>` : "";
+    const pickCell = opts.select ? `<td class="tick"><input type="checkbox" data-act="pick" data-key="${esc(key)}" data-id="${pid}" ${st.picked.includes(pid) ? "checked" : ""} aria-label="Pick to compare"></td>` : "";
     const chips = (r.listed ? '<i class="chipdot listed" title="On my list"></i>' : "") + (r.noted ? '<i class="chipdot noted" title="Has my note"></i>' : "");
-    body += `<tr class="${r.mine ? "mine" : ""} ${r.cls || ""}">${pickCell}${shown.map((c, i) => {
+    body += `<tr class="${r.mine ? "mine" : ""} ${r.cls || ""}">${pickCell}${cols.map((c, i) => {
       const inner = c.f ? c.f(r) : esc(num(r[c.k]));
       const stat = c.stat ? ` data-stat="${esc(c.stat)}"` : "";
       return `<td class="${c.l ? "l" : ""} ${c.div ? "div" : ""} ${c.wrap ? "wrap" : ""} ${c.stat ? "statcell" : ""}"${stat}>${inner}${i === 0 && chips ? " " + chips : ""}</td>`;
     }).join("")}</tr>`;
   }
-  if (!list.length) body = `<tr><td class="l" colspan="${span}"><div class="empty">${esc(rows.length ? "Nothing matches these filters." : opts.empty || "Nothing here yet.")}</div></td></tr>`;
-  const tools = opts.tools === false ? "" : tableTools(key, cols, st, rows, opts);
-  return `${tools}<div class="tbl warm box" data-table="${esc(key)}"><table><thead>${groups}<tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${pidOf ? moveBar(key, st.picked) : ""}`;
+  const empty = `<div class="empty">${esc(rows.length ? "Nothing matches these filters." : opts.empty || "Nothing here yet.")}</div>`;
+  const tools = opts.tools === false ? {} : tableTools(key, cols, st, rows, opts);
+  return `${stTable(`class="warm" data-key="${esc(key)}"`, `${groups}<tr>${head}</tr>`, body, {
+    pin: (opts.pin || 1) + (opts.select ? 1 : 0), hidden: st.hidden, empty, noun: opts.noun, total: opts.total,
+    cols: opts.tools === false ? undefined : true, tools: tools.start, end: tools.end,
+  })}${pidOf ? moveBar(key, st.picked) : ""}`;
 }
+// The columns you hide with Showtime's picker are this table's own: saved
+// views keep them and the CSV leaves them out.
+document.addEventListener("st-columns", (ev) => {
+  const T = TBL[ev.detail.key];
+  if (T) tableState(ev.detail.key, T.cols).hidden = ev.detail.hidden;
+});
 // The move bar under a table with ticked players (SC5): Compare and Add to
 // my players everywhere, the desk's own bulk moves (the cut to 53), and
 // the moves every ticked player shares.
@@ -371,7 +378,9 @@ async function moveBarAct(act, el) {
   }
   return false;
 }
-// The bar over a table: chips, filters, columns, saved views, compare, CSV.
+// The table's own controls on its bar: chips and filters at the start;
+// compare, saved views and CSV at the end (the columns, the count and the
+// search are Showtime's).
 function tableTools(key, cols, st, rows, opts) {
   const has = (k) => rows.some((r) => r[k]);
   const chip = (k, label) => `<button class="tchip" data-act="tchip" data-key="${esc(key)}" data-k="${k}" aria-pressed="${!!st.chips[k]}">${label}</button>`;
@@ -379,7 +388,10 @@ function tableTools(key, cols, st, rows, opts) {
   const filters = st.filters.map((f, i) => `<span class="tfilter">${esc(colName(cols.find((c) => c.k === f.k) || {}) || f.k)} ${esc(FILTER_OPS[f.op] || f.op)} <b>${esc(f.v)}</b><button data-act="tfdel" data-key="${esc(key)}" data-i="${i}" aria-label="Remove filter">×</button></span>`).join("");
   const views = (prefs.views && prefs.views[key]) || [];
   const compare = opts.movebar ? "" : opts.select && st.picked.length >= 2 ? `<button class="st-btn small primary" data-act="compare" data-key="${esc(key)}">Compare ${st.picked.length}</button>` : opts.select && st.picked.length ? `<span class="muted small">${st.picked.length} picked · up to five</span>` : "";
-  return `<div class="ttools">${chips}${filters}<button class="tbtn" data-act="tfilter" data-key="${esc(key)}">+ Filter</button><span class="tspace"></span>${compare}${views.length ? stMenu(`class="small" data-act="tview" data-key="${esc(key)}" aria-label="Saved views"`, [["", "Saved views"], ...views.map((v, i) => [i, v.name])], "") : ""}<button class="tbtn" data-act="tsave" data-key="${esc(key)}" title="Keep these columns, filters and sort as a view">Save view</button><button class="tbtn" data-act="tcols" data-key="${esc(key)}">Columns</button>${opts.csv !== false ? `<button class="tbtn" data-act="tcsv" data-key="${esc(key)}" title="Save the table as a CSV file">CSV</button>` : ""}</div>`;
+  return {
+    start: `${chips}${filters}<button class="tbtn" data-act="tfilter" data-key="${esc(key)}">+ Filter</button>`,
+    end: `${compare}${views.length ? stMenu(`class="small" data-act="tview" data-key="${esc(key)}" aria-label="Saved views"`, [["", "Saved views"], ...views.map((v, i) => [i, v.name])], "") : ""}<button class="tbtn" data-act="tsave" data-key="${esc(key)}" title="Keep these columns, filters and sort as a view">Save view</button>${opts.csv !== false ? `<button class="tbtn" data-act="tcsv" data-key="${esc(key)}" title="Save the table as a CSV file">CSV</button>` : ""}`,
+  };
 }
 
 function menuAt(el, html, onClick) {
@@ -421,22 +433,6 @@ async function tableAct(act, el) {
   switch (act) {
     case "tchip": st.chips[el.dataset.k] = !st.chips[el.dataset.k]; refresh(el); return true;
     case "tfdel": st.filters.splice(Number(el.dataset.i), 1); refresh(el); return true;
-    case "tcols": {
-      menuAt(el, `<div class="st-label">Columns</div><div class="mcols">${T.cols.map((c) => `<label class="mrow"${c.tip ? ` title="${esc(c.tip)}"` : ""}><input type="checkbox" data-k="${esc(c.k)}" ${st.hidden.includes(c.k) ? "" : "checked"}> ${esc(colName(c) || c.k)}</label>`).join("")}</div>`, (ev) => {
-        const cb = ev.target.closest("input[data-k]");
-        if (!cb) return;
-        const k = cb.dataset.k;
-        st.hidden = cb.checked ? st.hidden.filter((x) => x !== k) : [...st.hidden, k];
-        const box = document.querySelector(`[data-table="${key}"]`);
-        if (box) {
-          // The move bar sits after the box: the new table brings its own.
-          const bar = box.nextElementSibling;
-          if (bar && bar.classList.contains("movebar")) bar.remove();
-          box.outerHTML = table(key, T.cols, T.rows, { ...T.opts, tools: false });
-        }
-      });
-      return true;
-    }
     case "tfilter": {
       const fields = T.cols.filter((c) => colName(c)).map((c) => [c.k, colName(c), c.tip]);
       const m = menuAt(el, filterForm(["fk", "fop", "fv"], fields, [">=", "<=", "=", "has"]), (ev) => {
@@ -515,7 +511,7 @@ document.addEventListener("keydown", (ev) => {
   if (!["ArrowDown", "ArrowUp", "Enter"].includes(ev.key) || ev.metaKey || ev.altKey) return;
   if (ev.target.closest && ev.target.closest("input, textarea, st-menu, button")) return;
   if (document.querySelector(".letter-room, .find-room, .overlay, .st-moment.fixed")) return;
-  const rows = [...document.querySelectorAll(".view .tbl tbody tr:not(.grouprow):not(.spacer)")];
+  const rows = [...document.querySelectorAll(".view st-table tbody tr:not(.group):not(.sub):not(.spacer):not(.st-out):not(.st-empty)")];
   if (!rows.length) return;
   let i = rows.findIndex((r) => r.classList.contains("kbd"));
   if (ev.key === "Enter") {
@@ -532,19 +528,23 @@ document.addEventListener("keydown", (ev) => {
 });
 
 // ---------- the engine-paged table (S8, S9) ----------
-// cfg: {key, cmd, args, cols, sort, empty, onMeta}. The game sorts and
+// cfg: {key, cmd, args, cols, sort, empty, onMeta, picker (false: no
+// column picker), pin (the columns that stay in view, 1 by default)}. The game sorts and
 // filters; the page draws only the rows in view and asks for more as you
 // scroll.
 const BIG = {};
 function bigTable(cfg) {
   BIG[cfg.key] = { ...cfg, cache: new Map(), total: null, pending: new Set() };
   const s = keep("sort:" + cfg.key, { k: cfg.sort || null, dir: -1 });
-  const head = cfg.cols.map((c) => `<th ${c.nosort ? "" : `data-sort="${cfg.key}|${c.k}"`} class="${c.l ? "l" : ""} ${s.k === c.k ? (s.dir < 0 ? "sorted-desc" : "sorted-asc") : s.k2 === c.k ? "sorted-2" : ""}" ${c.h8 ? `data-h8="${esc(c.h8)}"` : `title="${esc(c.tip || c.t)}"`}>${esc(c.t)}</th>`).join("");
-  return `<div class="tbl warm box big" data-big="${esc(cfg.key)}"><table><thead><tr>${head}</tr></thead><tbody><tr><td class="l" colspan="${cfg.cols.length}"><div class="empty">Loading…</div></td></tr></tbody></table></div><div class="bigfoot muted small" data-bigfoot="${esc(cfg.key)}"></div>`;
+  const head = cfg.cols.map((c) => `<th ${c.nosort ? "" : `data-sort="${cfg.key}|${c.k}"`} data-col="${esc(c.k)}" class="${c.l ? "l" : ""} ${s.k !== c.k && s.k2 === c.k ? "sort2" : ""}"${s.k === c.k ? ` aria-sort="${s.dir < 0 ? "descending" : "ascending"}"` : ""} ${c.h8 ? `data-h8="${esc(c.h8)}"` : `title="${esc(c.tip || c.t)}"`}>${esc(c.t)}</th>`).join("");
+  // The game sorts and counts the rows (the line under the table): the
+  // table's own search would see only the rows in view.
+  return `${stTable(`class="warm big" data-big="${esc(cfg.key)}" data-key="big:${esc(cfg.key)}"`, `<tr>${head}</tr>`, `<tr class="st-empty"><td colspan="${cfg.cols.length}"><div class="empty">Loading…</div></td></tr>`, { find: false, cols: cfg.picker, pin: cfg.pin })}<div class="bigfoot muted small" data-bigfoot="${esc(cfg.key)}"></div>`;
 }
 async function bigFill(key) {
   const B = BIG[key];
-  const box = document.querySelector(`[data-big="${key}"]`);
+  const part = document.querySelector(`[data-big="${key}"]`);
+  const box = part && part.querySelector(".st-table-box");
   if (!B || !box) return;
   const rowH = 34, page = 100;
   const from = Math.max(0, Math.floor(box.scrollTop / rowH) - 20);
@@ -573,17 +573,18 @@ async function bigFill(key) {
     html += `<tr class="${r.mine ? "mine" : ""}" style="height:${rowH}px">${cols.map((c) => `<td class="${c.l ? "l" : ""} ${c.stat ? "statcell" : ""}"${c.stat ? ` data-stat="${esc(c.stat)}"` : ""}>${c.f ? c.f(r) : esc(num(r[c.k]))}${c.chips && chips ? " " + chips : ""}</td>`).join("")}</tr>`;
   }
   if (total > end) html += `<tr class="spacer" style="height:${(total - end) * rowH}px"><td colspan="${cols.length}"></td></tr>`;
-  box.querySelector("tbody").innerHTML = total ? html : `<tr><td class="l" colspan="${cols.length}"><div class="empty">${esc(B.empty || "Nothing matches.")}</div></td></tr>`;
+  box.querySelector("tbody").innerHTML = total ? html : `<tr class="st-empty"><td colspan="${cols.length}"><div class="empty">${esc(B.empty || "Nothing matches.")}</div></td></tr>`;
   const foot = document.querySelector(`[data-bigfoot="${key}"]`);
   if (foot) foot.textContent = total ? `${total.toLocaleString()} row${total === 1 ? "" : "s"} · the game sorts them all` : "";
 }
 function bigWire() {
-  for (const box of document.querySelectorAll("[data-big]")) {
-    if (box._wired) continue;
+  for (const part of document.querySelectorAll("[data-big]")) {
+    const box = part.querySelector(".st-table-box");
+    if (!box || box._wired) continue;
     box._wired = true;
     let t = 0;
-    box.addEventListener("scroll", () => { cancelAnimationFrame(t); t = requestAnimationFrame(() => bigFill(box.dataset.big)); }, { passive: true });
-    bigFill(box.dataset.big);
+    box.addEventListener("scroll", () => { cancelAnimationFrame(t); t = requestAnimationFrame(() => bigFill(part.dataset.big)); }, { passive: true });
+    bigFill(part.dataset.big);
   }
 }
 
@@ -1170,11 +1171,17 @@ function letterHead(m) {
       return `<div class="lh lh-memo" style="--c1:${c[0]}"><div class="memo-word">Memorandum</div><small>${esc(m.org)} · ${esc(m.org_line)}</small><div class="memo-grid"><span>To</span><b>${esc(m.to)}</b><span>From</span><b>${esc(m.from)}, ${esc(m.role)}</b><span>Date</span><b>${when}</b><span>Re</span><b>${esc(m.subject)}</b></div></div>`;
   }
 }
+// A table in a letter, on the paper's plain table: its first row names the
+// columns, and a row of one cell that starts "## " heads a section.
+function letterTable(t) {
+  const sec = (r) => r.length === 1 && String(r[0]).startsWith("## ");
+  const head = `<tr>${t[0].map((h) => `<th>${esc(h)}</th>`).join("")}</tr>`;
+  const body = t.slice(1).map((r) => (sec(r) ? `<tr class="group"><td colspan="${t[0].length}">${esc(String(r[0]).slice(3))}</td></tr>` : `<tr>${r.map((c) => `<td>${rich(c)}</td>`).join("")}</tr>`)).join("");
+  return stTable('class="lt-table plain"', head, body, { pin: 0, find: false });
+}
 function letterHtml(m) {
   const paper = m.head === "paper";
-  const tableHtml = m.table && m.table.length > 1
-    ? `<div class="lt-table"><table><thead><tr>${m.table[0].map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${m.table.slice(1).map((r) => (r.length === 1 && String(r[0]).startsWith("## ") ? `<tr class="tsec"><td colspan="${m.table[0].length}">${esc(String(r[0]).slice(3))}</td></tr>` : `<tr>${r.map((c) => `<td>${rich(c)}</td>`).join("")}</tr>`)).join("")}</tbody></table></div>`
-    : "";
+  const tableHtml = m.table && m.table.length > 1 ? letterTable(m.table) : "";
   const formal = !["email", "memo", "paper"].includes(m.head);
   const body = paper
     ? `<div class="clips">${m.body.map((l, i) => (i === 0 ? `<p class="clip-intro">${rich(l)}</p>` : `<article class="clip"><p>${rich(l)}</p></article>`)).join("")}</div>`
@@ -1535,7 +1542,7 @@ async function holiday() {
 // ---------- clicks this lane answers ----------
 async function coreAct(act, el, ev) {
   if (!act) return false;
-  if (["tchip", "tfdel", "tcols", "tfilter", "tsave", "tcsv", "pick", "pickall", "compare"].includes(act)) return tableAct(act, el);
+  if (["tchip", "tfdel", "tfilter", "tsave", "tcsv", "pick", "pickall", "compare"].includes(act)) return tableAct(act, el);
   if (["mbclear", "mblist", "mbplan", "mbmore"].includes(act)) return moveBarAct(act, el);
   if (CORE_MORE[act]) { CORE_MORE[act](el, ev); return true; }
   const d = el.dataset;
@@ -2262,11 +2269,11 @@ screens.compare = async (a) => {
   let body = row("Rating now", ps.map((p) => range(p.ovr, null, { p: p.id, k: "ovr" }))) + row("Your own read", ps.map((p) => yourRange(p.yours, undefined, { p: p.id, k: "ovr" }))) + row("Level rating", ps.map((p) => standing(p.level_rating, p.id))) + row("Size", ps.map((p) => `${esc(p.ht)}, ${p.wt} lb`)) + row("Age", ps.map((p) => p.age)) + row("Stars", ps.map((p) => stars(p.stars))) + (ps.some((p) => p.now) ? row("This season, so far", ps.map((p) => esc(p.now ? `${p.now_label.split(", so far")[0]}: ${p.now}` : ""))) : "") + row("Last season", ps.map((p) => esc(p.last ? `${p.last_label ? p.last_label.replace(" season", "") + ": " : ""}${p.last}` : "")));
   let g = null;
   for (const v of attrs.values()) {
-    if (v.g !== g) { body += `<tr class="grouprow"><td class="l" colspan="${ps.length + 1}">${esc(v.g)}</td></tr>`; g = v.g; }
+    if (v.g !== g) { body += `<tr class="group"><td colspan="${ps.length + 1}">${esc(v.g)}</td></tr>`; g = v.g; }
     const best = Math.max(...v.reads.map((r) => (r ? mid(r) : -1)));
     body += `<tr><td class="l">${esc(v.label)}</td>${ps.map((_, i) => `<td class="l ${v.reads[i] && mid(v.reads[i]) === best && best > 0 ? "best" : ""}">${range(v.reads[i], null, { p: ps[i].id, k: v.key })}</td>`).join("")}</tr>`;
   }
-  return `<div class="pad">${pageHead({ kicker: "Side by side · your staff's reads", title: "Compare" })}<div class="tbl warm box cmp"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
+  return `<div class="pad">${pageHead({ kicker: "Side by side · your staff's reads", title: "Compare" })}${stTable('class="warm cmp"', head, body, { noun: ["line", "lines"] })}</div>`;
 };
 
 // ---------- the coach page and your own (section 6 on screen) ----------
@@ -2465,7 +2472,7 @@ function tpTable(t) {
   const conf = !!x.conf;
   const pts = x.rows.some((r) => r.diff != null && r.diff !== 0);
   const rec = (r) => (r.t ? `${r.w}-${r.l}-${r.t}` : `${r.w}-${r.l}`);
-  return `<div class="panel"><h2>${t.ref.kind === "nfl" ? "Division" : t.ref.kind === "college" ? "Conference" : "Its group"} <small>${esc(x.name)}${x.year ? ` · ${x.year} final` : ""}</small></h2><div class="tbl warm box"><table><thead><tr><th class="l">Team</th>${conf ? '<th class="l">Conf</th>' : ""}<th class="l">Record</th>${pts ? '<th class="l">Points</th>' : ""}</tr></thead><tbody>${x.rows.map((r) => `<tr class="${r.this ? "tp-this" : ""} ${r.mine ? "tp-mine" : ""}"><td class="l">${teamChip(r.team, 18)}${r.champ ? ' <small class="muted">champions</small>' : ""}</td>${conf ? `<td class="l">${r.cw}-${r.cl}</td>` : ""}<td class="l">${rec(r)}</td>${pts ? `<td class="l">${r.diff > 0 ? "+" : r.diff < 0 ? "−" : ""}${Math.abs(r.diff || 0)}</td>` : ""}</tr>`).join("")}</tbody></table></div></div>`;
+  return `<div class="panel"><h2>${t.ref.kind === "nfl" ? "Division" : t.ref.kind === "college" ? "Conference" : "Its group"} <small>${esc(x.name)}${x.year ? ` · ${x.year} final` : ""}</small></h2>${stTable('class="warm"', `<tr><th class="l">Team</th>${conf ? '<th class="l">Conf</th>' : ""}<th class="l">Record</th>${pts ? '<th class="l">Points</th>' : ""}</tr>`, x.rows.map((r) => `<tr class="${r.this ? "tp-this" : ""} ${r.mine ? "tp-mine" : ""}"><td class="l">${teamChip(r.team, 18)}${r.champ ? ' <small class="muted">champions</small>' : ""}</td>${conf ? `<td class="l">${r.cw}-${r.cl}</td>` : ""}<td class="l">${rec(r)}</td>${pts ? `<td class="l">${r.diff > 0 ? "+" : r.diff < 0 ? "−" : ""}${Math.abs(r.diff || 0)}</td>` : ""}</tr>`).join(""), { noun: ["team", "teams"] })}</div>`;
 }
 
 // ---- the high school middle (Cain's mock-up, 2026-11-14) ----
@@ -2494,7 +2501,7 @@ function tpHsRest(t) {
   const h = t.hs;
   if (!h || !h.rest.length) return "";
   const rows = h.rest.map((p) => `<tr><td class="l">${playerLink(p.id, p.name)}</td><td class="l">${esc(p.pos)}</td><td class="l">${esc(p.class)}</td><td class="l"><span class="tp-rb"><i style="left:${Math.max(0, p.read[0])}%;width:${Math.max(2, p.read[1] - p.read[0])}%"></i></span>${TP_RANGE(p.read)}</td><td class="l${p.kind === "mine" ? " tp-gold-t" : ""}">${esc(p.stand)}</td></tr>`).join("");
-  return `<div class="panel"><h2>The rest of the roster <small>${h.rest.length} of ${Math.max(0, h.judged - h.prospects.length)} · the full list is on Squad</small></h2><div class="tbl warm box"><table><thead><tr><th class="l">Player</th><th class="l">Pos</th><th class="l">Class</th><th class="l">Read</th><th class="l">${h.college_seat ? "Where you stand" : "College interest"}</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  return `<div class="panel"><h2>The rest of the roster <small>${h.rest.length} of ${Math.max(0, h.judged - h.prospects.length)} · the full list is on Squad</small></h2>${stTable('class="warm"', `<tr><th class="l">Player</th><th class="l">Pos</th><th class="l">Class</th><th class="l">Read</th><th class="l">${h.college_seat ? "Where you stand" : "College interest"}</th></tr>`, rows, { noun: ["player", "players"] })}</div>`;
 }
 function tpHsTiles(t) {
   const h = t.hs;
@@ -2699,7 +2706,9 @@ screens.leaders = async (a) => {
     { k: "team", t: "Team", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : "") },
     ...x.columns.map((c) => ({ k: c.key, t: c.label, tip: c.long + " · click a number to rank by it", stat: c.key, h8: c.key, f: (r) => fmtCell(r.cells[c.key], c.fmt) })),
   ];
-  const html = bigTable({ key: "leaders", cmd: "leaders", args, cols, empty: "Nobody qualifies yet." });
+  // Its own Columns button asks the game for any stat it keeps, so the
+  // part's picker (which only hides the columns drawn) stays off.
+  const html = bigTable({ key: "leaders", cmd: "leaders", args, cols, picker: false, pin: 2, empty: "Nobody qualifies yet." });
   BIG.leaders.cache.set(0, x.rows);
   BIG.leaders.total = x.total;
   const sel = (k, list, cur, all) => stMenu(`data-act="lsel" data-k="${k}"`, [...(all ? [["", all]] : []), ...list], cur ?? "");

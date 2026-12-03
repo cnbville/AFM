@@ -150,16 +150,15 @@
 /* ---------- the draft board ---------- */
 .sc-boardgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 18px; align-items: start; }
 .sc-boardmain { min-width: 0; }
-.sc-boardtbl { max-height: calc(100vh - 300px); }
 .sc-boardtbl tbody tr[data-sc-sel] { cursor: pointer; }
-.sc-boardtbl tbody tr.sc-on td { background: color-mix(in oklab, var(--accent) 16%, transparent) !important; }
+.sc-boardtbl tbody tr.sc-on { --st-row: color-mix(in oklab, var(--accent) 16%, transparent); }
 .sc-rank { font-size: 18px; }
 .sc-gone td { opacity: .42; }
 .sc-gone .sc-rank { text-decoration: line-through; }
-.sc-dnd td:first-child { box-shadow: inset 3px 0 0 var(--live); }
-.sc-tierrow td { padding-top: 12px !important; font-size: 12px; color: var(--fg2); background: none !important; border-bottom: 1px solid var(--edge) !important; }
+.sc-dnd { --st-mark: var(--live); }
+.sc-tierrow { --st-mark: var(--tier); }
+.sc-tierrow td { color: var(--fg2); }
 .sc-tierrow b { margin-right: 8px; font-size: 13px; color: var(--fg); }
-.sc-tierrow td { box-shadow: inset 4px 0 0 var(--tier); }
 .sc-move-c { display: flex; gap: 3px; justify-content: flex-end; }
 .sc-mk { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-right: 2px; padding: 0 4px; border-radius: 5px; font-size: 10px; font-weight: 800; color: var(--fg2); background: var(--fill-2); }
 .sc-mk.pfa { color: var(--on-fg); background: var(--gold); }
@@ -224,8 +223,7 @@
 .sc-wcol h2 small { color: var(--fg3); font-size: 12px; font-weight: 500; }
 .sc-wcol-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .sc-wright { display: grid; gap: 14px; align-content: start; }
-.sc-wtbl { max-height: 62vh; }
-.sc-wtbl td, .sc-wtbl th { background: transparent !important; }
+st-table.sc-wtbl { --st-table-max: 62vh; --st-table-zebra: transparent; --st-table-fill: transparent; }
 .sc-feed { max-height: 62vh; overflow: auto; }
 .sc-feed li.sc-mine { box-shadow: inset 3px 0 0 var(--gold); }
 .sc-feedr { color: var(--fg3); font-size: 11px; }

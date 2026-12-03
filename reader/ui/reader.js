@@ -150,7 +150,7 @@ function tableHtml(b) {
   const cols = b.cols || [];
   const rows = b.rows || [];
   if (!rows.length) return `<p class="sub">${esc(b.empty || "No rows.")}</p>`;
-  const head = cols.map((c) => `<th class="${c.num ? "n" : ""}" data-h="${hv(c.h)}">${esc(c.label || c.name)}</th>`).join("");
+  const head = `<tr>${cols.map((c) => `<th class="${c.num ? "num" : ""}" data-h="${hv(c.h)}">${esc(c.label || c.name)}</th>`).join("")}</tr>`;
   const body = rows.map((r, i) => {
     const link = b.links && b.links[i];
     const h = b.hs && b.hs[i];
@@ -158,10 +158,10 @@ function tableHtml(b) {
     return `<tr class="${link ? "click" : ""}" ${link ? `data-go="${esc(link)}"` : ""} ${h ? `data-h="${hv(h)}"` : ""}>` + r.map((v, j) => {
       const c = cols[j] || {};
       const t = c.tone && v ? ` t-${c.tone}` : "";
-      return `<td class="${c.num ? "n" : ""}${t}"${c.minw ? ` style="min-width:${Number(c.minw)}px"` : ""}>${cellHtml(v, c)}</td>`;
+      return `<td class="${c.num ? "num" : ""}${t}"${c.minw ? ` style="min-width:${Number(c.minw)}px"` : ""}>${cellHtml(v, c)}</td>`;
     }).join("") + "</tr>";
   }).join("");
-  return `<div class="tbl"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  return stTable("", head, body, { text: true });
 }
 
 // A table paged from the book: sortable, filtered, every id a link.
@@ -171,8 +171,8 @@ function rowsHtml(b, id) {
   const hide = new Set(b.hide || []);
   const cols = f.cols.map((c, i) => ({ c, i })).filter((x) => !hide.has(x.c.name));
   const head = cols.map(({ c }) => {
-    const arrow = b.sort === c.name ? `<span class="arrow">${b.desc ? "↓" : "↑"}</span>` : "";
-    return `<th class="sort ${c.debug ? "dbgc" : ""}" data-sort="${esc(c.name)}" data-h="${hv(Object.assign({ what: c.label }, c.h || {}))}">${esc(c.label)}${c.debug ? ' <span class="mk dbg">debug</span>' : ""}${arrow}</th>`;
+    const sorted = b.sort === c.name ? ` aria-sort="${b.desc ? "descending" : "ascending"}"` : "";
+    return `<th class="${c.debug ? "dbgc" : ""}" data-sort="${esc(c.name)}"${sorted} data-h="${hv(Object.assign({ what: c.label }, c.h || {}))}">${esc(c.label)}${c.debug ? ' <span class="mk dbg">debug</span>' : ""}</th>`;
   }).join("");
   const idx = f.cols.findIndex((c) => c.name === "id");
   // A world log row keeps more than its columns: its whole record opens
@@ -187,13 +187,15 @@ function rowsHtml(b, id) {
       const v = r[i];
       const nm = f.names && f.names[c.name];
       const n = typeof v === "number" && !(nm && nm[String(v)] != null);
-      return `<td class="${n ? "n" : ""} ${c.debug ? "dbgc" : ""}">${cellHtml(v, c, nm)}</td>`;
+      return `<td class="${n ? "num" : ""} ${c.debug ? "dbgc" : ""}">${cellHtml(v, c, nm)}</td>`;
     }).join("") + (rec >= 0 ? `<td><a href="#/e/${esc(b.table || f.table)}/${r[rec]}">Record</a></td>` : "") + "</tr>";
   }).join("");
   const from = f.total ? f.offset + 1 : 0;
   const to = Math.min(f.offset + f.rows.length, f.total);
   const filt = f.filterable && f.filterable.length ? `Filters here: ${f.filterable.join(", ")}` : "No filter applies to this table";
-  return `<div class="tbl"><table><thead><tr>${head}${recHead}</tr></thead><tbody>${body || `<tr><td class="sub">No rows under these filters.</td></tr>`}</tbody></table></div>
+  // The book pages it 50 rows at a time, so its own pager counts and its
+  // filters search: the part's search would only see this page.
+  return `${stTable("", `<tr>${head}${recHead}</tr>`, body, { text: true, find: false, empty: "No rows under these filters." })}
     <div class="pager"><span class="sub">${fmt(from)}–${fmt(to)} of ${fmt(f.total)} · ${esc(filt)}</span>
     <span><button class="btn sm" type="button" data-page="${id}" data-off="${Math.max(0, f.offset - 50)}" ${f.offset ? "" : "disabled"}>Previous</button>
     <button class="btn sm" type="button" data-page="${id}" data-off="${f.offset + 50}" ${to < f.total ? "" : "disabled"}>Next</button>
@@ -238,12 +240,12 @@ function replayHtml(b, id) {
   // yardline_100: yards to the end zone the offense is going for.
   const pct = spot == null ? null : 9.09 + (100 - spot) * 0.8182;
   const now = cols.map((c, i) => `<div><span class="lbl">${esc(c.label)}</span><br><b class="num" style="font-size:18px">${esc(fmt(s[i]))}</b></div>`).join("");
-  const list = snaps.map((r, i) => `<tr class="click ${i === cur ? "cur" : ""}" data-snap="${id}:${i}">` + r.map((v) => `<td class="${typeof v === "number" ? "n" : ""}">${esc(fmt(v))}</td>`).join("") + "</tr>").join("");
+  const list = snaps.map((r, i) => `<tr class="click ${i === cur ? "on" : ""}" data-snap="${id}:${i}">` + r.map((v) => `<td class="${typeof v === "number" ? "num" : ""}">${esc(fmt(v))}</td>`).join("") + "</tr>").join("");
   return `<div class="row-form"><button class="btn sm" data-step="${id}:-1" type="button">Previous snap</button><button class="btn sm" data-step="${id}:1" type="button">Next snap</button>
     <button class="btn sm" data-auto="${id}" type="button">${b.auto ? "Pause" : "Play"}</button><span class="sub">Snap ${cur + 1} of ${snaps.length}</span></div>
     ${pct == null ? "" : `<div class="field-bar" aria-label="Ball on the ${spot}"><div class="ez" style="left:0"></div><div class="ez" style="right:0"></div><div class="los" style="left:${pct}%"></div><div class="ball" style="left:${pct}%"></div></div>`}
     <div class="snapnow">${now}</div>
-    <div class="tbl" style="max-height:420px;overflow:auto"><table><thead><tr>${cols.map((c) => `<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${list}</tbody></table></div>`;
+    ${stTable('class="snaplist"', `<tr>${cols.map((c) => `<th>${esc(c.label)}</th>`).join("")}</tr>`, list, { text: true, noun: ["snap", "snaps"] })}`;
 }
 
 function blockHtml(b, id) {

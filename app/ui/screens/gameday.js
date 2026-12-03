@@ -262,7 +262,7 @@
     if (!c) return "";
     const row = (t, x) => `<tr><td class="l">${t}</td><td>${x.snaps}</td><td>${x.snaps ? sign(x.epa) : "–"}</td><td>${x.snaps ? `${x.success.toFixed(0)}%` : "–"}</td></tr>`;
     return `<div class="panel warm"><h2>Your play calling this season <small>${c.games} game${c.games === 1 ? "" : "s"} with your own calls</small></h2>
-      <div class="tbl"><table><thead><tr><th class="l">Snaps called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr></thead><tbody>${row("You", c.yours)}${row("Your staff", c.staff)}</tbody></table></div>
+      ${stTable("", `<tr><th class="l">Snaps called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr>`, `${row("You", c.yours)}${row("Your staff", c.staff)}`)}
       <div class="sub">EPA counts for your team on both sides of the ball. A success is 40% of the distance on 1st down, 60% on 2nd and all of it on 3rd and 4th.</div></div>`;
   }
 
@@ -447,8 +447,8 @@
   function teamLine(st) {
     const t = st.totals;
     const r = (k, f) => `<tr><td class="l">${k}</td><td>${f(t[1])}</td><td>${f(t[0])}</td></tr>`;
-    return `<div class="tbl lv-totals"><table><thead><tr><th class="l"></th><th>${esc(initials(st.names[1]))}</th><th>${esc(initials(st.names[0]))}</th></tr></thead><tbody>
-      ${r("Yards", (x) => x.yards)}${r("Pass", (x) => x.pass)}${r("Rush", (x) => x.rush)}${r("1st downs", (x) => x.first_downs)}${r("3rd downs", (x) => x.third)}${r("Turnovers", (x) => x.turnovers)}${r("Sacks", (x) => x.sacks)}${r("Penalties", (x) => x.penalties)}${r("Possession", (x) => x.top)}</tbody></table></div>`;
+    return `${stTable('class="lv-totals"', `<tr><th class="l"></th><th>${esc(initials(st.names[1]))}</th><th>${esc(initials(st.names[0]))}</th></tr>`, `
+      ${r("Yards", (x) => x.yards)}${r("Pass", (x) => x.pass)}${r("Rush", (x) => x.rush)}${r("1st downs", (x) => x.first_downs)}${r("3rd downs", (x) => x.third)}${r("Turnovers", (x) => x.turnovers)}${r("Sacks", (x) => x.sacks)}${r("Penalties", (x) => x.penalties)}${r("Possession", (x) => x.top)}`)}`;
   }
 
   // ---------- the decision panel ----------
@@ -625,7 +625,7 @@
         <div class="grid2"><div class="panel warm"><h2>The plays that decided it <small>by the swing in your win chance</small></h2><ul class="lv-feed">${kp}</ul></div>
           <div style="display:grid;gap:18px;align-content:start">
             ${tonight}
-            <div class="panel warm"><h2>Your calls and your staff's <small>this game</small></h2><div class="tbl"><table><thead><tr><th class="l">Called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr></thead><tbody>${row("You", a.calls.yours)}${row("Your staff", a.calls.staff)}</tbody></table></div>${a.calls.off_sheet ? `<div class="sub">${a.calls.off_sheet} of your calls ${a.calls.off_sheet === 1 ? "was" : "were"} off the week's sheet.</div>` : ""}</div>
+            <div class="panel warm"><h2>Your calls and your staff's <small>this game</small></h2>${stTable("", `<tr><th class="l">Called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr>`, `${row("You", a.calls.yours)}${row("Your staff", a.calls.staff)}`)}${a.calls.off_sheet ? `<div class="sub">${a.calls.off_sheet} of your calls ${a.calls.off_sheet === 1 ? "was" : "were"} off the week's sheet.</div>` : ""}</div>
             <div class="panel warm"><h2>Game balls</h2>${balls || '<div class="empty">Nobody stood out.</div>'}</div>
             ${a.hurt.length ? `<div class="panel warm"><h2>The trainers <small>scans tomorrow</small></h2>${a.hurt.map((x) => `<div class="lv-hurt">${esc(x)}</div>`).join("")}</div>` : ""}
             <div class="panel warm"><h2>The officials</h2><div class="sub">${off.close ? `${off.close} close call${off.close === 1 ? "" : "s"}: ${off.wrong} wrong on the field, ${off.fixed} fixed by replay.` : "No close calls."}</div></div>
@@ -933,7 +933,7 @@
         <span class="gp-pts ${won(0) ? "won" : ""}">${h.score}</span><a class="gp-team ${won(0) ? "won" : ""}" ${teamGo(g.home)}><b>${esc(h.name)}</b>${mark(g.home, 60)}</a>
       </div>
       ${g.line && (g.line.words || g.line.crowd) ? `<div class="gp-line">${g.line.words ? `<span><span class="st-label">The line</span> ${esc(g.line.words)}${g.line.against ? ` · <b>${esc(g.line.against)}</b>` : ""}</span>` : ""}${g.line.crowd ? `<span><span class="st-label">Crowd</span> ${Number(g.line.crowd).toLocaleString()}</span>` : ""}</div>` : ""}
-      <div class="gp-under"><div class="tbl gp-qs"><table><thead><tr><th class="l"></th>${qs}<th>T</th></tr></thead><tbody><tr><td class="l">${esc(w.name)}</td>${qline(1)}<td><b>${w.score}</b></td></tr><tr><td class="l">${esc(h.name)}</td>${qline(0)}<td><b>${h.score}</b></td></tr></tbody></table></div>
+      <div class="gp-under">${stTable('class="gp-qs"', `<tr><th class="l"></th>${qs}<th>T</th></tr>`, `<tr><td class="l">${esc(w.name)}</td>${qline(1)}<td><b>${w.score}</b></td></tr><tr><td class="l">${esc(h.name)}</td>${qline(0)}<td><b>${h.score}</b></td></tr>`)}
         ${(window.gamePageOwnWp || []).includes(tab.t) ? "" : `<div class="gp-wpbox"><div class="st-label">${esc(g.mine != null ? sideTeam(g.mine).name : h.name)} win chance · the big swings marked</div>${wpChart(g.wp, mineHome, { h: 110, marks, halves: half })}</div>`}</div>
       ${g.stars.length ? `<div class="gp-stars"><span class="st-label">Game balls</span>${g.stars.slice(0, 4).map((s) => `<span>${playerLink(s.id, s.name)} <small>${esc(s.pos || "")} · ${esc(s.line)}</small></span>`).join("")}</div>` : ""}
     </div></div>`;
@@ -955,18 +955,18 @@
     let lastQ = null;
     return list
       .map((p) => {
-        const sep = opts.quarters && p.q !== lastQ ? `<tr class="grouprow"><td class="l" colspan="7">${p.q === "OT" ? "Overtime" : "Quarter " + p.q.slice(1)} · ${esc(g.sides[1].name)} ${p.score[1]}, ${esc(g.sides[0].name)} ${p.score[0]}</td></tr>` : "";
+        const sep = opts.quarters && p.q !== lastQ ? `<tr class="group"><td colspan="7">${p.q === "OT" ? "Overtime" : "Quarter " + p.q.slice(1)} · ${esc(g.sides[1].name)} ${p.score[1]}, ${esc(g.sides[0].name)} ${p.score[0]}</td></tr>` : "";
         lastQ = p.q;
         const you = yoursOn(p, g.mine);
         const ofs = p.officiating ? `<div class="gp-ref">${esc(p.officiating.note)}${p.officiating.reviewed ? (p.officiating.overturned ? " · overturned on review" : " · stood after review") : ""}</div>` : "";
         return `${sep}<tr id="gp-p${p.n}" class="${p.td ? "td" : ""} ${p.turnover ? "to" : ""}"><td class="l q"><a class="vw-pbp" data-vwgo="${p.n}" title="Watch this snap" aria-label="Watch this snap">▶</a>${esc(p.q)} ${esc(p.clock)}</td><td class="l q"><span class="gp-off" style="--c:${colorsOf(p.team === 0 ? g.home : g.away)[0]}"></span>${esc(initials(p.off))}</td><td class="l q">${esc(p.dd)}</td>
-          <td class="l gp-text">${linkNames(p.text, p.who)}${you ? ' <span class="lv-yours">Your call</span>' : ""}${ofs}</td>
-          <td class="l gp-why">${p.call ? `<b>${esc(p.call)}</b>` : ""}${p.defense ? `<span>vs ${esc(p.defense)}</span>` : ""}${p.look ? `<span>${esc(p.look)}</span>` : ""}${p.why ? `<em>${esc(p.why)}</em>` : ""}${you && p.staff_call ? `<span>Your staff's call: ${esc(p.staff_call)}</span>` : ""}</td>
+          <td class="l wrap gp-text">${linkNames(p.text, p.who)}${you ? ' <span class="lv-yours">Your call</span>' : ""}${ofs}</td>
+          <td class="l wrap gp-why">${p.call ? `<b>${esc(p.call)}</b>` : ""}${p.defense ? `<span>vs ${esc(p.defense)}</span>` : ""}${p.look ? `<span>${esc(p.look)}</span>` : ""}${p.why ? `<em>${esc(p.why)}</em>` : ""}${you && p.staff_call ? `<span>Your staff's call: ${esc(p.staff_call)}</span>` : ""}</td>
           <td class="${p.epa > 0 ? "up" : p.epa < 0 ? "down" : ""}">${p.kind === "Kickoff" || p.kind === "ExtraPoint" ? "" : sign(p.epa)}</td><td>${pct(p.wp_home + (p.swing || 0))}</td></tr>`;
       })
       .join("");
   }
-  const pbpHead = (g) => `<thead><tr><th class="l">Q</th><th class="l">Ball</th><th class="l">Down</th><th class="l">Play</th><th class="l">The calls and why</th><th title="Expected points added for the offense">EPA</th><th title="${esc(g.home.name)} win chance after the play">${esc(initials(g.home.name))} win</th></tr></thead>`;
+  const pbpHead = (g) => `<tr><th class="l">Q</th><th class="l">Ball</th><th class="l">Down</th><th class="l">Play</th><th class="l">The calls and why</th><th title="Expected points added for the offense">EPA</th><th title="${esc(g.home.name)} win chance after the play">${esc(initials(g.home.name))} win</th></tr>`;
 
   const gp = {
     "Key plays": (g) => {
@@ -980,7 +980,7 @@
             <span class="gp-kp-links"><a class="link gp-kp-go" data-vwgo="${p.n}" title="Watch this snap">Watch ›</a><a class="link gp-kp-go" data-act="gp-play" data-n="${p.n}" title="This snap in the play by play">Snap ›</a></span></div>`;
         })
         .join("");
-      const calls = g.calls ? `<div class="panel warm"><h2>Your calls and your staff's <small>EPA for your team, success by the 40/60/100 rule</small></h2><div class="tbl"><table><thead><tr><th class="l">Called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr></thead><tbody>${[["You", g.calls.yours], ["Your staff", g.calls.staff]].map(([t, x]) => `<tr><td class="l">${t}</td><td>${x.snaps}</td><td>${sign(x.epa)}</td><td>${x.success.toFixed(0)}%</td></tr>`).join("")}</tbody></table></div></div>` : "";
+      const calls = g.calls ? `<div class="panel warm"><h2>Your calls and your staff's <small>EPA for your team, success by the 40/60/100 rule</small></h2>${stTable("", `<tr><th class="l">Called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr>`, `${[["You", g.calls.yours], ["Your staff", g.calls.staff]].map(([t, x]) => `<tr><td class="l">${t}</td><td>${x.snaps}</td><td>${sign(x.epa)}</td><td>${x.success.toFixed(0)}%</td></tr>`).join("")}`)}</div>` : "";
       const stars = g.stars.map((s) => `<div class="lv-star ${s.side === g.mine ? "mine" : ""}">${playerLink(s.id, s.name)} <small>${esc(s.pos || "")} · ${esc(s.team)}</small><div class="sub">${esc(s.line)}</div></div>`).join("");
       return `<div class="grid2"><div class="panel warm"><h2>The plays that decided it <small>the biggest swings in win chance, scores and turnovers</small></h2>${rows || '<div class="empty">No play swung this one.</div>'}</div>
         <div style="display:grid;gap:18px;align-content:start">${calls}<div class="panel warm"><h2>Game balls</h2>${stars || '<div class="empty">Nobody stood out.</div>'}</div></div></div>`;
@@ -1007,9 +1007,9 @@
           <div>${linkNames(x.text + (x.try ? ` (${x.try})` : ""), x.who)}</div>${x.drive ? `<small class="muted">${esc(x.drive)}</small>` : ""}</div>
           <span class="gp-sum-s"><span class="${x.side === 1 ? "lead" : ""}">${x.score[1]}</span>–<span class="${x.side === 0 ? "lead" : ""}">${x.score[0]}</span></span></div>`)
         .join("");
-      return `<div class="grid2 gp-box-top"><div class="panel warm"><h2>Team stats</h2><div class="tbl"><table><thead><tr><th class="l"></th><th>${esc(w.name)}</th><th>${esc(h.name)}</th></tr></thead><tbody>
+      return `<div class="grid2 gp-box-top"><div class="panel warm"><h2>Team stats</h2>${stTable("", `<tr><th class="l"></th><th>${esc(w.name)}</th><th>${esc(h.name)}</th></tr>`, `
         ${stat("Total yards", (t) => t.yards)}${stat("Passing", (t) => t.pass)}${stat("Rushing", (t) => t.rush)}${stat("First downs", (t) => t.first_downs)}${stat("Third downs", (t) => t.third)}${stat("Fourth downs", (t) => t.fourth)}${stat("Sacks by", (t) => t.sacks)}${stat("Turnovers", (t) => t.turnovers)}${stat("Penalties", (t) => t.penalties)}${stat("Possession", (t) => t.top)}${stat("Plays", (t) => t.plays)}
-        </tbody></table></div></div>
+        `)}</div>
         <div class="panel warm"><h2>Scoring <small>${esc(w.name)} first</small></h2>${scores || '<div class="empty">No points in this game.</div>'}</div></div>
         <div class="grid2 even">${side(w, 1)}${side(h, 0)}</div>
         <div class="sub">Clean and pressured: completions and attempts with the pocket clean and under pressure. Sep: yards of separation at the catch point. Pres: pressures. Before contact: yards a carry before the first defender touched him.</div>`;
@@ -1026,16 +1026,16 @@
         .map((x) => `<tr><td class="l">${esc(x.q)} ${esc(x.clock)}</td><td class="l">${esc(x.team)}</td><td class="l"><b>${esc(x.did)}</b></td><td>${pct(x.kick)}</td><td>${pct(x.two)}</td><td class="l ${x.agreed === false ? "down" : ""}">${esc(x.verdict)}</td></tr>`)
         .join("");
       const five = window.nb8Five ? nb8Five(g.five, g.pgwe, A[1].name, A[0].name) : "";
-      return `<div class="panel warm"><h2>Team numbers <small>from every snap: success is 40% of the distance on 1st down, 60% on 2nd, all of it on 3rd and 4th</small></h2><div class="tbl"><table><thead><tr><th class="l"></th><th>${esc(A[1].name)}</th><th>${esc(A[0].name)}</th></tr></thead><tbody>
+      return `<div class="panel warm"><h2>Team numbers <small>from every snap: success is 40% of the distance on 1st down, 60% on 2nd, all of it on 3rd and 4th</small></h2>${stTable("", `<tr><th class="l"></th><th>${esc(A[1].name)}</th><th>${esc(A[0].name)}</th></tr>`, `
         ${r("Plays", (x) => x.plays)}${r("EPA a play", (x) => sign(x.epa_play))}${r("Total EPA", (x) => sign(x.epa, 1))}${r("Success rate", (x) => x.success.toFixed(0) + "%")}${r("Explosive plays", (x) => x.explosive, "Runs of 10+ and passes of 20+")}
         ${r("Run EPA a play", (x) => sign(x.run_epa))}${r("Dropback EPA a play", (x) => sign(x.pass_epa))}${r("Early-down pass rate", (x) => x.early_pass.toFixed(0) + "%")}${r("Red zone TDs / trips", (x) => x.rz)}${r("Pressure rate allowed", (x) => x.pressure.toFixed(0) + "%")}
         ${r("Average depth of target", (x) => one(x.adot))}${r("Yards after the catch", (x) => one(x.yac))}${r("Time to throw", (x) => x.ttt.toFixed(2) + " s")}${r("Completion rate", (x) => x.cmp.toFixed(0) + "%")}${r("Yards a carry", (x) => one(x.ypc))}${r("Yards before contact", (x) => one(x.before_contact))}${r("Average start (own yard line)", (x) => Math.round(x.start))}
-        </tbody></table></div></div>
-        ${halves.length ? `<div class="panel warm"><h2>By half</h2><div class="tbl"><table><thead><tr><th class="l"></th>${halves.map((x, i) => `<th>${i === 0 ? "1st" : i === 1 ? "2nd" : "OT"} · ${esc(initials(A[1].name))}</th><th>${esc(initials(A[0].name))}</th>`).join("")}</tr></thead><tbody>
-          ${hrow("EPA a play", (x) => sign(x.epa_play))}${hrow("Success rate", (x) => x.success.toFixed(0) + "%")}${hrow("Explosive plays", (x) => x.explosive)}${hrow("Pressure rate allowed", (x) => x.pressure.toFixed(0) + "%")}</tbody></table></div></div>` : ""}
+        `)}</div>
+        ${halves.length ? `<div class="panel warm"><h2>By half</h2>${stTable("", `<tr><th class="l"></th>${halves.map((x, i) => `<th>${i === 0 ? "1st" : i === 1 ? "2nd" : "OT"} · ${esc(initials(A[1].name))}</th><th>${esc(initials(A[0].name))}</th>`).join("")}</tr>`, `
+          ${hrow("EPA a play", (x) => sign(x.epa_play))}${hrow("Success rate", (x) => x.success.toFixed(0) + "%")}${hrow("Explosive plays", (x) => x.explosive)}${hrow("Pressure rate allowed", (x) => x.pressure.toFixed(0) + "%")}`)}</div>` : ""}
         ${five}
-        <div class="panel warm"><h2>Every 4th down against the model <small>the analysts' win chance of going, punting and kicking at the snap, fitted on every snap the engine plays</small></h2>${fourth ? `<div class="tbl"><table><thead><tr><th class="l">When</th><th class="l">Team</th><th class="l">Situation</th><th class="l">Did</th><th data-h8="WpGo">Go</th><th data-h8="WpPunt">Punt</th><th data-h8="WpKick">Kick</th><th class="l">The model</th></tr></thead><tbody>${fourth}</tbody></table></div>` : '<div class="empty">No 4th-down decisions in this game.</div>'}</div>
-        ${tries ? `<div class="panel warm"><h2>Every try after a touchdown <small>the win chance kicking and going for two</small></h2><div class="tbl"><table><thead><tr><th class="l">When</th><th class="l">Team</th><th class="l">Did</th><th>Kick</th><th>Two</th><th class="l">The model</th></tr></thead><tbody>${tries}</tbody></table></div></div>` : ""}`;
+        <div class="panel warm"><h2>Every 4th down against the model <small>the analysts' win chance of going, punting and kicking at the snap, fitted on every snap the engine plays</small></h2>${fourth ? `${stTable("", `<tr><th class="l">When</th><th class="l">Team</th><th class="l">Situation</th><th class="l">Did</th><th data-h8="WpGo">Go</th><th data-h8="WpPunt">Punt</th><th data-h8="WpKick">Kick</th><th class="l">The model</th></tr>`, fourth)}` : '<div class="empty">No 4th-down decisions in this game.</div>'}</div>
+        ${tries ? `<div class="panel warm"><h2>Every try after a touchdown <small>the win chance kicking and going for two</small></h2>${stTable("", `<tr><th class="l">When</th><th class="l">Team</th><th class="l">Did</th><th>Kick</th><th>Two</th><th class="l">The model</th></tr>`, tries)}</div>` : ""}`;
     },
     "Drive chart": (g) => {
       const bars = g.drives
@@ -1062,7 +1062,7 @@
       if (f.only === "scoring") list = list.filter((p) => p.td || p.kind === "FieldGoal");
       const seg = (k, opts) => stSwitch("", opts, f[k], { act: "gp-f", k });
       return `<div class="filters">${seg("team", [["all", "Both teams"], ["1", esc(g.away.name)], ["0", esc(g.home.name)]])}${seg("only", [["all", "Every snap"], ["key", "Key plays"], ["scoring", "Scores"], ...(g.mine != null ? [["yours", "Your calls"]] : [])])}${f.drive != null ? `<a class="link" data-act="gp-f" data-k="drive" data-v="">Drive ${f.drive + 1} only · show all ×</a>` : ""}</div>
-        <div class="panel warm"><div class="tbl pbp gp-pbp"><table>${pbpHead(g)}<tbody>${playRows(list, g, { quarters: f.drive == null })}</tbody></table></div></div>`;
+        <div class="panel warm">${stTable('class="pbp gp-pbp" data-key="gpplays"', pbpHead(g), playRows(list, g, { quarters: f.drive == null }), { noun: ["play", "plays"] })}</div>`;
     },
     Snaps: (g) => {
       const sn = g.snap_counts;
@@ -1110,9 +1110,9 @@
         .join("");
       return `<div class="gp-stack"><div class="panel warm"><h2>Flags <small>${flags.length} thrown · every one on the play-by-play</small></h2>
           <div class="gp-flags">${tally}</div>
-          ${frows ? `<div class="tbl"><table><thead><tr><th class="l">When</th><th class="l">Against</th><th class="l">Foul</th><th class="l">On</th><th>Yards</th><th class="l"></th></tr></thead><tbody>${frows}</tbody></table></div>` : '<div class="empty">A clean game: no flags.</div>'}</div>
+          ${frows ? `${stTable("", `<tr><th class="l">When</th><th class="l">Against</th><th class="l">Foul</th><th class="l">On</th><th>Yards</th><th class="l"></th></tr>`, frows)}` : '<div class="empty">A clean game: no flags.</div>'}</div>
         <div class="panel warm"><h2>Close calls <small>${o.close} · ${o.wrong} wrong on the field · ${o.fixed} fixed by replay</small></h2>
-          ${rows ? `<div class="tbl"><table><thead><tr><th class="l">When</th><th class="l">The call</th><th class="l">What happened</th><th class="l">On the field</th><th class="l">Review</th><th class="l">Result</th><th class="l">Against</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">No close calls: nothing in this game was a matter of inches or angles.</div>`}
+          ${rows ? `${stTable("", `<tr><th class="l">When</th><th class="l">The call</th><th class="l">What happened</th><th class="l">On the field</th><th class="l">Review</th><th class="l">Result</th><th class="l">Against</th></tr>`, rows)}` : `<div class="empty">No close calls: nothing in this game was a matter of inches or angles.</div>`}
           <div class="sub">A close call is a catch at the sideline, a ball across the goal line, a spot against the line to gain, a fumble or a trapped ball. ${g.level === "High school" ? "High school games have no replay." : g.level === "NFL" ? "Coaches challenge with a red flag; the booth reviews scoring plays, turnovers and the last two minutes of each half." : "The booth can review any play."}</div></div></div>`;
     },
   };
@@ -1156,7 +1156,7 @@
   }
   function quarterEpa(g) {
     const rows = g.epa_q.map((q, i) => `<tr><td class="l">${i < 4 ? "Q" + (i + 1) : "OT"}</td><td class="${q[1] > 0 ? "up" : "down"}">${sign(q[1], 1)}</td><td class="${q[0] > 0 ? "up" : "down"}">${sign(q[0], 1)}</td></tr>`).join("");
-    return `<div class="tbl"><table><thead><tr><th class="l"></th><th>${esc(g.away.name)}</th><th>${esc(g.home.name)}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return stTable("", `<tr><th class="l"></th><th>${esc(g.away.name)}</th><th>${esc(g.home.name)}</th></tr>`, rows);
   }
 
   // ---------- the game page's actions ----------

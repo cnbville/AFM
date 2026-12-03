@@ -80,7 +80,7 @@ function dtLeaders(x) {
   const chips = stSwitch('aria-label="Stat"', x.stats.map((n, i) => [i, esc(n), { attrs: `data-h8="${esc((x.stat_keys || [])[i] || "")}"` }]).filter((c) => !(x.level === "hs" && c[0] === 12)), (i) => L.stat === i, { act: "dtstat" });
   const cell = (e) => (e ? `<div class="dt-lead"><b class="dt-v">${esc(e.value)}</b> ${dtWho(e)} <small>${e.team ? teamA(e.team) : ""}${e.pos ? " · " + esc(e.pos) : ""}</small>${dtEra(e.era)}</div>` : "");
   const rows = L.rows.map((r) => `<tr><td>${r.year}</td><td class="l">${cell(r.first)}</td><td class="l">${cell(r.second)}</td></tr>`).join("");
-  return `${chips}<div class="tbl"><table><thead><tr><th>Season</th><th class="l"${L.h8 ? ` data-h8="${esc(L.h8)}"` : ""}>${esc(L.name)}: the leader</th><th class="l">Runner-up</th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">No seasons in the books yet.</td></tr>'}</tbody></table></div>`;
+  return `${chips}${stTable("", `<tr><th>Season</th><th class="l"${L.h8 ? ` data-h8="${esc(L.h8)}"` : ""}>${esc(L.name)}: the leader</th><th class="l">Runner-up</th></tr>`, `${rows || '<tr><td colspan="3" class="muted">No seasons in the books yet.</td></tr>'}`)}`;
 }
 
 function dtTeamBook(b, stats, K, level, keys = []) {
@@ -155,7 +155,8 @@ screens.analytics = async (a) => {
   };
   const body = x.rows.map((r) => `<tr class="${K.card === r.id ? "on" : ""}"><td>${r.rank}</td><td class="l">${dtWho(r)}</td><td class="l">${esc(r.pos)}</td><td class="l">${r.team ? teamChip(r.team, 16) : ""}</td><td>${r.games}</td><td>${r.vol}</td>${r.cells.map((v, i) => `<td class="dt-pc" style="--p:${r.pct[i] ?? 0}%" title="${r.pct[i] != null ? r.pct[i] + "th percentile" : ""}">${cellOf(r, i)}</td>`).join("")}<td><button class="tbtn" data-act="dacard" data-id="${r.id}">Card</button></td></tr>`).join("");
   const none = x.filtered && x.qualified ? "Nobody who qualifies matches the filter." : "Nobody qualifies yet. Lower the minimum to see more.";
-  const table = `<div class="tbl dt-at"><table><thead>${head}</thead><tbody>${body || `<tr><td colspan="${7 + x.columns.length}" class="muted">${none}</td></tr>`}</tbody></table></div>`;
+  // The game sends the best 150 of x.total: the count says so.
+  const table = stTable('class="dt-at"', head, body, { pin: 2, total: x.total, noun: ["player", "players"], empty: none });
   // The card reads the table's own season and division.
   const card = K.card != null ? await dtCard(K.card, x.level, x.year, x.division, x.state, x.group === "RET" ? "RET" : undefined, x.view) : "";
   const sub = x.filtered
@@ -368,7 +369,7 @@ playerTab("Data", {
 // A plain table of rows (cells already strings, the `html` columns as HTML).
 function pdtTable(heads, rows, html = []) {
   const cell = (v, i) => (v == null ? "" : html.includes(i) ? v : esc(String(v)));
-  return `<div class="tbl"><table><thead><tr>${heads.map((h, i) => `<th class="${i === 0 || html.includes(i) ? "l" : ""}">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i === 0 || html.includes(i) ? "l" : ""}">${cell(v, i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return stTable("", `<tr>${heads.map((h, i) => `<th class="${i === 0 || html.includes(i) ? "l" : ""}">${esc(h)}</th>`).join("")}</tr>`, rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i === 0 || html.includes(i) ? "l" : ""}">${cell(v, i)}</td>`).join("")}</tr>`).join(""));
 }
 
 // The throw map: depth rows (deep at the top) by thirds, shaded by EPA a throw.
@@ -432,7 +433,7 @@ const tdH8 = (k) => (k ? ` data-h8="${esc(k)}"` : "");
 const tdRank = (c, n) => (c && c.rank ? `<small class="dt-rk2 ${c.rank <= Math.max(1, Math.round(n / 10)) ? "top" : c.rank > n - Math.max(1, Math.round(n / 10)) ? "low" : ""}">${c.rank}</small>` : "");
 const tdArgs = (a) => (a && a.kind ? { kind: a.kind, id: Number(a.id) } : {});
 function tdTable(heads, rows, keys = []) {
-  return `<div class="tbl"><table><thead><tr>${heads.map((h, i) => `<th class="${i === 0 ? "l" : ""}"${tdH8(keys[i])}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i === 0 ? "l" : ""}">${v ?? ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return stTable("", `<tr>${heads.map((h, i) => `<th class="${i === 0 ? "l" : ""}"${tdH8(keys[i])}>${esc(h)}</th>`).join("")}</tr>`, rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i === 0 ? "l" : ""}">${v ?? ""}</td>`).join("")}</tr>`).join(""));
 }
 const tdPanel = (h, body, h8) => (body ? `<section class="panel dt-panel"><h2${tdH8(h8)}>${esc(h)}</h2>${body}</section>` : "");
 
@@ -603,7 +604,7 @@ screens.teamlead = async (a) => {
       { k: "value", t: st ? st.label : "", h8: x.stat, v: (r) => parseFloat(r.value), f: (r) => `<b>${esc(r.value)}</b>` },
       ...x.cols.map((c, i) => ({ k: "c" + i, t: c.label, h8: c.key, v: (r) => parseFloat(r.cells[i]), f: (r) => esc(r.cells[i] ?? "–") })),
     ];
-    body = x.rows.length ? table("teamlead", cols, x.rows.map((r) => ({ ...r, mine: r.team && r.team.mine })), { sort: null }) : '<div class="empty">No teams counted that season.</div>';
+    body = x.rows.length ? table("teamlead", cols, x.rows.map((r) => ({ ...r, mine: r.team && r.team.mine })), { sort: null, pin: 2 }) : '<div class="empty">No teams counted that season.</div>';
   } else if (view === "tiers") {
     body = tlTiers(x);
   } else {
@@ -636,7 +637,7 @@ function tlTiers(x) {
 function tlPower(x) {
   const p = x.power;
   if (!p || !p.rows.length) return '<div class="empty">No ratings yet.</div>';
-  if (p.closing) return table("tlpower", [{ k: "rank", t: "#" }, { k: "team", t: "Team", l: true, f: (r) => teamChip(r.team, 18), v: (r) => (r.team ? r.team.name : "") }, { k: "now", t: "Power", h8: "PowerRtg", v: (r) => r.now.v, f: (r) => `<b>${esc(r.now.overall)}</b>` }, { k: "off", t: "Off", h8: "PowerOff", v: (r) => parseFloat(r.now.off), f: (r) => esc(r.now.off) }, { k: "def", t: "Def", h8: "PowerDef", v: (r) => parseFloat(r.now.def), f: (r) => esc(r.now.def) }], p.rows, { sort: null }) + '<p class="muted small">Closing ratings: the season\'s scores alone.</p>';
+  if (p.closing) return table("tlpower", [{ k: "rank", t: "#" }, { k: "team", t: "Team", l: true, f: (r) => teamChip(r.team, 18), v: (r) => (r.team ? r.team.name : "") }, { k: "now", t: "Power", h8: "PowerRtg", v: (r) => r.now.v, f: (r) => `<b>${esc(r.now.overall)}</b>` }, { k: "off", t: "Off", h8: "PowerOff", v: (r) => parseFloat(r.now.off), f: (r) => esc(r.now.off) }, { k: "def", t: "Def", h8: "PowerDef", v: (r) => parseFloat(r.now.def), f: (r) => esc(r.now.def) }], p.rows, { sort: null, pin: 2 }) + '<p class="muted small">Closing ratings: the season\'s scores alone.</p>';
   const pc = (k) => (r) => parseFloat((r.odds || {})[k]);
   const odd = (k, t, h8) => ({ k, t, h8, v: pc(k), f: (r) => esc(r.odds ? r.odds[k] : "") });
   const cols = [
@@ -651,7 +652,7 @@ function tlPower(x) {
     ...(x.level === "college" ? [odd("bowl", "Bowl", "BowlOdds")] : []),
     ...(x.level !== "hs" ? [odd("league", x.level === "nfl" ? "Division" : "League", "LeagueOdds"), odd("playoff", "Playoff", "PlayoffOdds"), odd("bye", "Bye", "ByeOdds")] : [odd("winning", "Winning", "WinningOdds")]),
   ];
-  return table("tlpower", cols, p.rows.map((r) => ({ ...r, mine: r.team && r.team.mine })), { sort: null }) + `<p class="muted small">Ratings from scores, the schedule and home field (${esc(p.home)} points); early in a season the preseason projection counts as three games. The odds play the rest of the season out 2,000 times.</p>`;
+  return table("tlpower", cols, p.rows.map((r) => ({ ...r, mine: r.team && r.team.mine })), { sort: null, pin: 2 }) + `<p class="muted small">Ratings from scores, the schedule and home field (${esc(p.home)} points); early in a season the preseason projection counts as three games. The odds play the rest of the season out 2,000 times.</p>`;
 }
 
 Object.assign(CORE_MORE, {
