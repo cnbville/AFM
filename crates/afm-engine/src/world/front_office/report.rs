@@ -10,8 +10,8 @@
 //! away read the one list.
 //!
 //! Nothing here changes a result: it only watches. No money is named by the
-//! game (an NIL move links to the NIL desk). Sizes (the year the list is
-//! kept) are proposed, not confirmed.
+//! game (an NIL move links to the NIL desk). The sizes (the year the list is
+//! kept) were agreed by Cain on 2026-12-03.
 
 use super::{Duty, Owner};
 use crate::calendar::Date;
@@ -20,7 +20,7 @@ use crate::world::needs;
 use crate::world::scouting::readers;
 
 /// How long an act stays on the list: a season and a little over (the list
-/// is trimmed once a day; proposed, not confirmed).
+/// is trimmed once a day; agreed by Cain, 2026-12-03).
 pub const KEEP_DAYS: i32 = 400;
 
 /// The most acts kept, the oldest dropped first (a busy portal window can
