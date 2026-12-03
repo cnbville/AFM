@@ -42,8 +42,8 @@ pub const EVENING: &str = "Portal day: the evening";
 pub const LET_GO: &str = "You told him you wouldn't stand in his way. There was no talk.";
 
 /// The six hours a day has for the men who ask to see you, minutes after
-/// your local midnight: 11 AM, noon, 2, 3, 4 and 5 PM (proposed, not
-/// confirmed). The first is an hour after the office hour opens the window
+/// your local midnight: 11 AM, noon, 2, 3, 4 and 5 PM (agreed by Cain
+/// 2026-12-03). The first is an hour after the office hour opens the window
 /// anywhere in the country.
 pub const HOURS: [u16; 6] = [11 * 60, 12 * 60, 14 * 60, 15 * 60, 16 * 60, 17 * 60];
 
@@ -100,8 +100,8 @@ pub fn deciding_on(w: &World, d: Date) -> usize {
 
 /// The steps of a window's first day your staff's tape is watched in, three
 /// quarters of the day's hours: 1 PM, 4 PM and 6 PM Eastern. The night's
-/// own step keeps the last quarter (`portal_tape::day`). Proposed, not
-/// confirmed.
+/// own step keeps the last quarter (`portal_tape::day`). Agreed by Cain
+/// 2026-12-03.
 pub const TAPE_STEPS: [u16; 3] = [clock::hour::AFTERNOON, clock::hour::DEADLINE, clock::hour::AWARDS];
 /// What each of those steps watches, of a whole day's tape.
 pub const TAPE_SHARE: f64 = 0.25;
