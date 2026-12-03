@@ -1703,7 +1703,10 @@ pub fn knowers(w: &World) -> Vec<Knower> {
     match level {
         Level::College => {
             let roster = &w.programs[t].roster;
-            for (i, p) in w.people.iter().enumerate() {
+            // Only men who ever played here can know (`kept`, speed lane
+            // SP3): the same men in the same order as a walk of everyone.
+            for i in w.kept_rows(super::kept::Rows::Program(t)) {
+                let p = &w.people[i];
                 // The cheap test first: almost nobody was ever ours.
                 if !p.college_staff.iter().any(|s| s.1 == t) || roster.contains(&i) {
                     continue;
@@ -1736,7 +1739,9 @@ pub fn knowers(w: &World) -> Vec<Knower> {
         }
         Level::Nfl => {
             let roster = &w.clubs[t].roster;
-            for (i, p) in w.people.iter().enumerate() {
+            // Only men with a pro career (`kept`, speed lane SP3).
+            for i in w.kept_pros() {
+                let p = &w.people[i];
                 let Some(c) = p.pro.as_ref() else { continue };
                 if roster.contains(&i) || c.team == Some(t) {
                     continue;
