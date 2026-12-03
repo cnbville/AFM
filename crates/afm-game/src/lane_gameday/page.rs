@@ -1192,10 +1192,16 @@ pub fn after_game(w: &World, r: &GameResult, mine: usize, names: &Names, sides: 
         .collect();
     let won = s.score[mine] > s.score[1 - mine];
     let tied = s.score[0] == s.score[1];
-    let _ = w;
+    // What the rest of the day skips if you finish it now (lane T5 of the
+    // seed 402 sanity check): the postgame press conference, a meeting of
+    // tonight, a letter due today, each with what happens instead and what
+    // it costs, so "Finish the day" names nothing you haven't seen here.
+    let tonight: Vec<Value> =
+        afm_engine::world::decisions::tonight(w).iter().map(|d| crate::lane_core::needs::row(w, d)).collect();
     json!({
         "won": won,
         "tied": tied,
+        "tonight": tonight,
         "score": s.score,
         "calls": calls(s, mine),
         "key_plays": key_plays(s, names, sides, m, Some(mine), 6),

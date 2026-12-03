@@ -449,3 +449,42 @@ fn the_new_store_saves_and_an_old_file_loads_empty() {
     assert!(old.leads.is_empty() && old.news.is_empty() && old.finds.is_empty());
     println!("ground store: {} news, {} leads, {} bytes", w.ground.news.len(), w.ground.leads.len(), bytes.len());
 }
+
+/// SP6: a pass reads each program's standing with a person once. Three
+/// weeks played day by day, with offers to all three kids at one school
+/// each week, so every Monday asks his coach's standing three times: the
+/// kept read must equal a fresh one at every ask (`news::Standings::of`
+/// checks it bit for bit under test), and the three items go in the same
+/// order.
+#[test]
+fn a_pass_reads_a_coachs_standing_once_and_every_ask_matches() {
+    let (mut w, prog, h, kids) = world();
+    let who = coach(&w, h);
+    stand(&mut w, prog, who, 30.0);
+    let (a, b) = rivals(&w, prog);
+    stand(&mut w, a, who, 60.0);
+    stand(&mut w, b, who, 80.0);
+    let start = w.today;
+    for week in 1..=3 {
+        let day = start.add(7 * week - 2);
+        for &id in &kids {
+            let i = idx(&w, id);
+            w.people[i].cal.early_offers.push((if week % 2 == 0 { a } else { b }, day));
+        }
+    }
+    let end = start.add(22);
+    while w.today < end {
+        w.advance_day();
+    }
+    let offers: Vec<_> = w.ground.news.iter().filter(|n| matches!(n.what, What::Offer(_))).collect();
+    assert!(offers.len() >= 6, "offers made news on at least two Mondays: {}", offers.len());
+    for n in &offers {
+        let twin = offers.iter().find(|m| m.date == n.date && m.kid != n.kid).expect("a kid offered the same day");
+        // The day carries a little noise by kid, so the cut at the public's
+        // day can fall a place apart; the order up to it is the coach's.
+        let k = n.order.len().min(twin.order.len());
+        let progs = |x: &news::News| x.order[..k].iter().map(|h| (h.prog, h.level, h.why)).collect::<Vec<_>>();
+        assert_eq!(progs(n), progs(twin), "one coach, one order");
+        assert_eq!(n.you.level, twin.you.level);
+    }
+}

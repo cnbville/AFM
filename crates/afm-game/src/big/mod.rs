@@ -15,7 +15,9 @@
 //! a command that changes a roster, a staff, a contract or an offer
 //! without being in the table panics with its name, so a new move can't
 //! slip in without its confirm. Commands that play days or load a world
-//! (`TIME`) move everything and are left alone, and so is the talk card
+//! (`TIME`) move everything and are left alone (one still asks before it
+//! plays past something it would skip: `TIME_ASKS`, the live game's
+//! "Finish the day", lane T5), and so is the talk card
 //! that lands a move you already confirmed (`CONFIRMS`). A table command
 //! whose arguments ask nothing (a meeting's answer that isn't final) is
 //! held to its word: it may change none of the four.
@@ -141,6 +143,7 @@ pub const TABLE: &[Big] = &[
 pub const TIME: &[&str] = &[
     "continue",
     "day",
+    "finish_day",
     "holiday",
     "play_on",
     "build_world",
@@ -162,6 +165,18 @@ pub const TIME: &[&str] = &[
     "live_take",
     "live_staff",
 ];
+
+/// What a step of the clock asks before it plays: its words, or None when
+/// it skips nothing and plays at once.
+pub type TimeAsk = fn(&World, &Value) -> Option<Said>;
+
+/// The commands that play time and still ask first (lane T5 of the seed
+/// 402 sanity check): the live game's "Finish the day" names what the rest
+/// of the day skips (the postgame press conference, a meeting of tonight,
+/// a letter due today) and what each costs, before it plays. Each is in
+/// `TIME` too, so the watch leaves what the day moves alone. Its words
+/// are None when nothing lapses: it plays at once.
+pub const TIME_ASKS: &[(&str, TimeAsk)] = &[("finish_day", said::finish_day)];
 
 /// The confirms that land a move asked about on a card of their own (a
 /// talk's action or final answer, `live_talk`).
@@ -185,20 +200,32 @@ pub fn consequence(w: &World, cmd: &str, args: &Value) -> Option<(&'static Big, 
 }
 
 /// The gate before every command: a big command without `confirmed` is
-/// refused with its consequence, as JSON the screens read (`api()`).
+/// refused with its consequence, as JSON the screens read (`api()`), and
+/// so is a command that plays time past something it would skip
+/// (`TIME_ASKS`).
 pub fn gate(w: Option<&World>, cmd: &str, args: &Value) -> Option<String> {
     if confirmed(args) {
         return None;
     }
-    let (b, s) = consequence(w?, cmd, args)?;
+    let w = w?;
+    if let Some((c, ask)) = TIME_ASKS.iter().find(|(c, _)| *c == cmd) {
+        return ask(w, args).map(|s| asked(c, "time", &s));
+    }
+    let (b, s) = consequence(w, cmd, args)?;
     Some(refusal(b, &s))
 }
 
 /// The refusal: `{"confirm": {...}}`, the one dialog's words.
 pub fn refusal(b: &Big, s: &Said) -> String {
+    asked(b.cmd, b.kind.key(), s)
+}
+
+/// The one dialog's words for a command, with what it changes ("roster",
+/// "staff", "contract", "offer", or "time" for a step of the clock).
+fn asked(cmd: &str, kind: &str, s: &Said) -> String {
     json!({ "confirm": {
-        "cmd": b.cmd,
-        "kind": b.kind.key(),
+        "cmd": cmd,
+        "kind": kind,
         "title": s.title,
         "what": s.what,
         "cost": s.cost,
