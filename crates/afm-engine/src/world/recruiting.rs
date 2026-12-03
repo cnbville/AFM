@@ -10309,10 +10309,103 @@ pub(crate) fn level_starter(p: &Person) -> bool {
         && college_season(p)
 }
 
+/// Starters' median play by division and position: one bar per division
+/// and spot.
+pub(crate) type Medians = [[f64; POSITION_COUNT]; DIVISION_COUNT];
+
+thread_local! {
+    /// The medians kept while a [`NilKept`] holds the world: its address
+    /// (only to tell worlds apart, never read through) and the medians
+    /// once some read worked them out.
+    static KEPT: std::cell::Cell<Option<(usize, Option<Medians>)>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many reads took the kept medians (the tests).
+    pub(crate) static KEPT_READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Keeps the NIL medians (`nil_medians`) for as long as it holds the
+/// world, so a screen, a talk's fact sheet or a desk read that asks for
+/// them many times walks the people once (speed lane SP7, 2026-12-02;
+/// before, the Holiday dialog walked and sorted every person's play for
+/// each meeting it previewed: 95% of its 10.1 s on the full-size world).
+///
+/// Why a hold and not a value kept all day: the medians read every college
+/// man's stage, school, spot, role and last season, and the day's own
+/// steps change those (a signee enrolls, a transfer lands, a coach moves a
+/// man, the season ends overnight), so a value kept from the morning would
+/// read differently from a fresh one later that day. While a `NilKept`
+/// lives it borrows the world, so nothing can change it: every read in that
+/// time gets exactly the fresh value, and results stay the same bit for bit
+/// (`tests/nil.rs`, `kept_medians_are_fresh`). It belongs to its thread
+/// (another thread works them out itself), and an inner hold on the same
+/// world leaves the outer one's value in place.
+pub struct NilKept<'a> {
+    owner: bool,
+    _world: std::marker::PhantomData<&'a World>,
+    // Stays on the thread that made it: the value is that thread's.
+    _here: std::marker::PhantomData<*const ()>,
+}
+
+impl<'a> NilKept<'a> {
+    pub fn new(w: &'a World) -> NilKept<'a> {
+        let at = w as *const World as usize;
+        let owner = KEPT.with(|k| match k.get() {
+            Some((a, _)) if a == at => false,
+            // Another world held on this thread (a tool's two worlds):
+            // this one works its medians out on each read.
+            Some(_) => false,
+            None => {
+                k.set(Some((at, None)));
+                true
+            }
+        });
+        NilKept { owner, _world: std::marker::PhantomData, _here: std::marker::PhantomData }
+    }
+}
+
+impl Drop for NilKept<'_> {
+    fn drop(&mut self) {
+        if self.owner {
+            KEPT.with(|k| k.set(None));
+        }
+    }
+}
+
 /// Starters' median play by division and position, the bar a player's NIL
 /// is read against (NaN where a level has no starter there), on the men
-/// who started a season at their school (`level_starter`).
-pub(crate) fn nil_medians(w: &World) -> [[f64; POSITION_COUNT]; DIVISION_COUNT] {
+/// who started a season at their school (`level_starter`). Worked out once
+/// while a [`NilKept`] holds the world.
+pub(crate) fn nil_medians(w: &World) -> Medians {
+    let at = w as *const World as usize;
+    match KEPT.with(|k| k.get()) {
+        Some((a, Some(m))) if a == at => {
+            // Every test that reads a kept value checks it against a fresh
+            // walk, bit for bit (SP7's first proof).
+            #[cfg(test)]
+            {
+                let fresh = fresh_medians(w);
+                assert!(
+                    m.iter().flatten().zip(fresh.iter().flatten()).all(|(a, b)| a.to_bits() == b.to_bits()),
+                    "kept NIL medians differ from a fresh walk"
+                );
+                KEPT_READS.with(|c| c.set(c.get() + 1));
+            }
+            m
+        }
+        Some((a, None)) if a == at => {
+            let m = fresh_medians(w);
+            KEPT.with(|k| k.set(Some((at, Some(m)))));
+            m
+        }
+        _ => fresh_medians(w),
+    }
+}
+
+/// [`nil_medians`] worked out from the people: one walk over everyone.
+pub(crate) fn fresh_medians(w: &World) -> Medians {
     let mut v: [[Vec<f64>; POSITION_COUNT]; DIVISION_COUNT] = Default::default();
     for p in w.people.iter() {
         if level_starter(p)
