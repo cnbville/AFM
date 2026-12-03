@@ -413,34 +413,68 @@ impl Game {
                 let w = self.wm()?;
                 let (from, filed) = (w.now(), views::desk_ids(w));
                 let today = w.today;
+                let end = today.add(days);
                 // A meeting you picked to stop for brings you back the
-                // morning it is held (the holiday preview's stops).
+                // morning it is held (the holiday preview's stops); so does
+                // a huge date you switched on, yours or not (T3).
                 let stops: Vec<u32> = args
                     .get("stops")
                     .and_then(Value::as_array)
                     .map(|a| a.iter().filter_map(Value::as_u64).map(|x| x as u32).collect())
                     .unwrap_or_default();
-                let until = w
-                    .folk
-                    .scenes
-                    .iter()
-                    .filter(|s| !s.done && stops.contains(&s.id) && s.date > today)
-                    .map(|s| s.date)
-                    .min()
-                    .map_or(today.add(days), |d| d.min(today.add(days)));
+                let dates = |key: &str| -> Vec<afm_engine::calendar::Date> {
+                    args.get(key)
+                        .and_then(Value::as_array)
+                        .map(|a| {
+                            a.iter().filter_map(Value::as_i64).map(|x| afm_engine::calendar::Date(x as i32)).collect()
+                        })
+                        .unwrap_or_default()
+                };
+                let (stop_dates, pass_dates) = (dates("stop_dates"), dates("pass_dates"));
+                let mut cut: Option<(afm_engine::calendar::Date, String)> = None;
+                let mut consider = |d: afm_engine::calendar::Date, what: String| {
+                    if d > today && d <= end && cut.as_ref().is_none_or(|c| d < c.0) {
+                        cut = Some((d, what));
+                    }
+                };
+                for s in w.folk.scenes.iter().filter(|s| !s.done && stops.contains(&s.id)) {
+                    consider(s.date, format!("the meeting you picked, {}", afm_engine::world::folk::plain(&s.title)));
+                }
+                if !stop_dates.is_empty() {
+                    for b in
+                        afm_engine::world::big_days::ahead(w, end).into_iter().filter(|b| stop_dates.contains(&b.date))
+                    {
+                        consider(b.date, format!("a day you picked: {}", b.text));
+                    }
+                }
+                let until = cut.as_ref().map_or(end, |c| c.0);
+                let books = lane_core::holiday::Before::take(w);
                 // The inbox is filed at each new day on the way: an entrant
                 // who decides inside the stretch is gone from the world by
                 // its end, and his day's message is written from the day.
-                let back = w.holiday_to_with(until, &mut |w| lane_core::mail::after_days(w));
+                let back = w.holiday_plan(until, &pass_dates, &mut |w| lane_core::mail::after_days(w));
                 lane_core::after_days(w);
+                // The recap names what your staff took in your place, what
+                // ended without you and the big days that were not yours.
+                let rows = books.rows(w);
+                let now = w.now();
+                if let Some(c) = w.career.as_mut() {
+                    c.desk.add_also(books.from(), now, rows);
+                }
                 // The week's freed rosters and lists go back, as after a Continue.
                 memory::hand_back();
                 let mut r = views::stopped(w, from, &filed);
-                // What brought you back comes first: a decision of yours
-                // coming due, a huge moment, the war room.
-                if let Some(why) = r["why"].as_array_mut() {
-                    for (k, text) in back.why.into_iter().enumerate() {
-                        why.insert(k, json!({ "text": text, "loud": "Huge", "decision": false, "back": true }));
+                // What brought you back comes first, and every return names
+                // one: a decision of yours coming due, a huge moment of
+                // yours, the war room, the day you picked to stop for, or
+                // the length you asked for.
+                let mut why = back.why;
+                if why.is_empty() {
+                    why.push(lane_core::holiday::reason(days, cut.as_ref(), w.today));
+                }
+                if let Some(list) = r["why"].as_array_mut() {
+                    for (k, text) in why.into_iter().enumerate() {
+                        list.insert(k, json!({ "text": text, "loud": "Huge", "decision": false, "back": true }));
                     }
                 }
                 Ok(r)

@@ -1432,6 +1432,12 @@ function recapGo(r) {
 }
 const RECAP_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
 function recapRow(r) {
+  // A line with no moment to play (sanity check T3): what your staff took,
+  // what ended without you, another team's big day.
+  if (r.x !== undefined) {
+    const tok = { staff: "Staff", lapsed: "Lapsed", elsewhere: "Other" }[r.kind] || "";
+    return `<div class="rc-row also"><span class="rc-main"><span class="rc-tok">${esc(tok)}</span><span class="rc-who"><b>${rich(r.x)}</b></span><span class="rc-note">${esc(r.note || "")}</span><span class="rc-date">${esc(r.date)}</span></span></div>`;
+  }
   const tok = r.number || r.token;
   const go = recapGo(r);
   const who = `<span class="rc-tok">${esc(tok)}</span><span class="rc-who"><b>${esc(r.name)}</b><small>${esc(r.sub || r.kicker)}</small></span><span class="rc-note">${esc(r.verdict)}</span><span class="rc-date">${esc(r.date)}</span>`;
@@ -1460,7 +1466,7 @@ function showRecap(x) {
   sheet.setAttribute("aria-modal", "true");
   sheet.setAttribute("aria-label", "While you were away");
   sheet.innerHTML = `<span class="st-grab"></span>
-    <div class="rc-head"><span class="st-label">While you were away · ${esc(x.span)}</span><h3>${x.count === 1 ? "One big moment" : `${x.count} big moments`}</h3><small>${esc(counts)}</small></div>
+    <div class="rc-head"><span class="st-label">While you were away · ${esc(x.span)}</span><h3>${x.count === 1 ? "One thing" : `${x.count} things`} happened without you</h3><small>${esc(counts)}</small></div>
     <div class="rc-body">${recapGroups(x, false)}</div>
     <div class="st-actions"><button type="button" class="st-btn primary" data-act="recapclose">Close</button><a class="st-btn glass" data-go="you" data-args='{"tab":"Big moments"}'>All big moments</a></div>`;
   sheet._recap = x;
@@ -1486,18 +1492,23 @@ document.addEventListener("keydown", (ev) => {
 // ---------- holiday mode on screen ----------
 async function holiday() {
   const picked = new Set();
-  const { f: box } = dialog(`<b>Go on holiday</b><p class="sub">Your staff runs the team while you're away and makes every call for you, meetings and choices included. The game comes back early for a huge moment (the draft, the NFL's cutdown day and trade deadline, the playoffs and title games, or one of your own team's biggest games) and for a decision of yours that comes due on the way, such as a letter's answer-by day or the NIL payday with players who have no deal: you are back the morning it is due. What is due the day you leave is on the row under Continue.</p>
+  // Each huge date inside the holiday: yours start switched on, the rest
+  // off (sanity check T3). Kept across the lengths, by date.
+  const big = new Map();
+  const { f: box } = dialog(`<b>Go on holiday</b><p class="sub">Your staff runs the team while you're away and makes every call for you, meetings and choices included. The game comes back early for a huge moment of yours (your own team's playoff and title games and biggest games, and at your level the days that belong to you, like the NFL's draft, cutdown day and trade deadline) and for a decision of yours that comes due on the way, such as a letter's answer-by day or the NIL payday with players who have no deal: you are back the morning it is due. Other teams' and leagues' big days don't bring you back; they wait in the recap. Every huge date inside the holiday is listed below with a switch: turn one on to be back that morning, or off to let it pass. What is due the day you leave is on the row under Continue.</p>
     ${stSwitch('class="hol-span" aria-label="How long"', [[7, "A week"], [14, "Two weeks"], [30, "A month"], [90, "Three months"]], 7, (d) => `data-days="${d}"`)}
     <div class="ho-prev"></div>`, "Go on holiday", async (b) => {
     const pressed = b.querySelector('.hol-span [aria-pressed="true"]');
     const days = Number(pressed ? pressed.dataset.days : 7);
     const stops = [...picked];
+    const stop_dates = [...big.entries()].filter(([, v]) => v.on).map(([d]) => Number(d));
+    const pass_dates = [...big.entries()].filter(([, v]) => v.mine && !v.on).map(([d]) => Number(d));
     const room = document.createElement("div");
     room.className = "holiday-room";
-    room.innerHTML = `<div class="hol-sun"></div><div class="hol-copy"><div class="st-label">On holiday</div><div class="h1">Your staff has the keys</div><p class="sub">Back in ${days} days, or sooner for a huge moment${stops.length ? " or the meeting you picked" : ""}.</p><div class="st-bar"><i></i></div></div>`;
+    room.innerHTML = `<div class="hol-sun"></div><div class="hol-copy"><div class="st-label">On holiday</div><div class="h1">Your staff has the keys</div><p class="sub">Back in ${days} days, or sooner for a huge moment of yours${stops.length || stop_dates.length ? " or a day you picked" : ""}.</p><div class="st-bar"><i></i></div></div>`;
     document.body.appendChild(room);
     try {
-      const r = await api("holiday", { days, stops });
+      const r = await api("holiday", { days, stops, stop_dates, pass_dates });
       S.status = r.status;
       toast(`Back from holiday: ${r.days} day${r.days === 1 ? "" : "s"}, now ${r.today}.${r.why && r.why.length ? " " + r.why.map((w) => w.text).slice(0, 2).join(" · ") : ""}`);
       go("home", {}, { root: true });
@@ -1519,7 +1530,12 @@ async function holiday() {
       // A pick whose meeting no longer falls inside is dropped.
       const ids = new Set(p.rows.map((r) => r.id));
       [...picked].forEach((id) => { if (!ids.has(id)) picked.delete(id); });
-      prev.innerHTML = typeof hoHolidayHtml === "function" ? hoHolidayHtml(p, picked) : "";
+      // A huge date's switch starts on when it is yours; a date no longer
+      // inside the holiday is dropped.
+      const dates = new Set((p.big || []).map((b) => b.date));
+      [...big.keys()].forEach((d) => { if (!dates.has(d)) big.delete(d); });
+      (p.big || []).forEach((b) => { if (!big.has(b.date)) big.set(b.date, { mine: b.mine, on: b.mine }); });
+      prev.innerHTML = typeof hoHolidayHtml === "function" ? hoHolidayHtml(p, picked, big) : "";
     } catch (e) { if (mine === seq) prev.innerHTML = ""; }
   };
   box.addEventListener("click", (e) => {
@@ -1527,6 +1543,13 @@ async function holiday() {
     if (t) {
       box.querySelectorAll("[data-days]").forEach((x) => x.setAttribute("aria-pressed", String(x === t)));
       preview();
+      return;
+    }
+    const bg = e.target.closest("[data-big]");
+    if (bg) {
+      const d = Number(bg.dataset.big);
+      const v = big.get(d);
+      if (v) { v.on = !v.on; bg.setAttribute("aria-pressed", String(v.on)); }
       return;
     }
     const st = e.target.closest("[data-stop]");

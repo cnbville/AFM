@@ -14,6 +14,7 @@ pub mod desk;
 pub mod first_week;
 pub mod for_you;
 pub mod hero;
+pub mod holiday;
 pub mod links;
 pub mod mail;
 pub mod moves;

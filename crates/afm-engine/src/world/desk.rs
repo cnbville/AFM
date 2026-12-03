@@ -284,6 +284,30 @@ pub struct Recap {
     /// Handed to the screens once; it stays for Your career's Big moments
     /// until the next one.
     pub seen: bool,
+    /// What else the stretch holds that is no full-screen moment (sanity
+    /// check T3): other teams' and levels' big days, what your staff did
+    /// with what you left, what lapsed.
+    #[serde(default)]
+    pub also: Vec<Also>,
+}
+
+/// One line of a recap that has no moment to play: its group, its day and
+/// its words (with the names the screens link).
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Also {
+    /// `elsewhere` (a huge day that is not yours), `staff` (what the man
+    /// who took it did) or `lapsed` (what ended while you were away).
+    pub kind: String,
+    pub at: Moment,
+    pub text: String,
+    /// The names in `text` the screens link.
+    #[serde(default)]
+    pub refs: Vec<crate::calendar::Ref>,
+    pub program: Option<usize>,
+    pub nfl_team: Option<usize>,
+    /// The second line: what he did, or what it cost.
+    #[serde(default)]
+    pub note: String,
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -401,11 +425,29 @@ impl Desk {
                         r.reveals.extend(away);
                         r.to = now;
                     }
-                    None => self.recap = Some(Recap { from: left, to: now, reveals: away, seen: false }),
+                    None => {
+                        self.recap = Some(Recap { from: left, to: now, reveals: away, seen: false, also: Vec::new() })
+                    }
                 }
             }
         }
         self.stood = Some((now, next));
+    }
+
+    /// Adds lines to the recap of the stretch from `from` to `to` (sanity
+    /// check T3): the one waiting to be shown takes them, else they open
+    /// one. Nothing to add leaves the recap as it was.
+    pub fn add_also(&mut self, from: Moment, to: Moment, rows: Vec<Also>) {
+        if rows.is_empty() {
+            return;
+        }
+        match self.recap.as_mut().filter(|r| !r.seen) {
+            Some(r) => {
+                r.also.extend(rows);
+                r.to = to;
+            }
+            None => self.recap = Some(Recap { from, to, reveals: Vec::new(), seen: false, also: rows }),
+        }
     }
 
     /// The recap waiting to be handed to the screens, if any.

@@ -96,7 +96,7 @@ async function handOff(el, ev) {
 
 // ---------- the holiday preview ----------
 const HO_DOT = { man: "var(--good)", standard: "var(--gold)", skip: "var(--live)" };
-function hoHolidayHtml(p, picked) {
+function hoHolidayHtml(p, picked, big) {
   const by = { man: 0, standard: 0, skip: 0 };
   p.rows.forEach((r) => { by[r.tone] += 1; });
   const bits = [];
@@ -106,7 +106,21 @@ function hoHolidayHtml(p, picked) {
   const head = p.rows.length ? `${p.rows.length} meeting${p.rows.length === 1 ? "" : "s"} fall${p.rows.length === 1 ? "s" : ""} inside, until ${esc(p.untilText)}: ${bits.join(", ")}.` : `No meeting is set before ${esc(p.untilText)}.`;
   const rows = p.rows.map((r) => `<div class="ho-hrow"><span class="when">${esc(r.dateText)}</span><span class="ho-ttl"><i class="ho-dot" style="background:${HO_DOT[r.tone]}"></i>${rich(r.title)}</span><span class="ho-ln">${rich(r.line)}</span><button type="button" class="st-btn small glass" data-stop="${r.id}" aria-pressed="${picked.has(r.id)}" title="Come back the morning it is held">Stop for it</button></div>`).join("");
   const list = (t, xs) => (xs.length ? `<div class="ho-sm"><span class="st-label">${t}</span>${xs.map((x) => `<p>${rich(x)}</p>`).join("")}</div>` : "");
+  // Every huge date inside, with its switch (sanity check T3): yours on, the
+  // rest off.
+  const bigs = (p.big || []).map((b) => {
+    const v = big && big.get(b.date);
+    const on = v ? v.on : b.mine;
+    return `<div class="ho-hrow"><span class="when">${esc(b.dateText)}</span><span class="ho-ttl"><i class="ho-dot" style="background:${b.mine ? "var(--live)" : "var(--gold)"}"></i>${esc(b.text)}</span><span class="ho-ln">${b.mine ? "Yours: the holiday comes back that morning." : "Not yours: it goes in the recap."}</span><button type="button" class="st-btn small glass" data-big="${b.date}" aria-pressed="${on}" title="Come back the morning of this day">Stop for it</button></div>`;
+  }).join("");
+  const bigHead = (p.big || []).length ? `<p class="ho-hhead">${p.big.length} huge date${p.big.length === 1 ? "" : "s"} inside, until ${esc(p.untilText)}.</p>` : `<p class="ho-hhead">No huge date falls before ${esc(p.untilText)}.</p>`;
+  // Open decisions that fall due inside: which bring you back, which your
+  // staff takes and which lapse.
+  const HOW = { stops: "You are back that morning.", staff: "Your staff takes it.", lapses: "It lapses without you." };
+  const dec = (p.decisions || []).map((d) => `<div class="ho-hrow"><span class="when">${esc(d.by)}</span><span class="ho-ttl">${esc(d.what)}</span><span class="ho-ln"><b>${HOW[d.how]}</b> ${rich(d.if_not)}</span></div>`).join("");
+  const decHead = (p.decisions || []).length ? `<p class="ho-hhead">${p.decisions.length} open decision${p.decisions.length === 1 ? "" : "s"} fall${p.decisions.length === 1 ? "s" : ""} due inside.</p>` : "";
   return `<div class="ho-holiday"><p class="ho-hhead">${head}</p>${rows ? `<div class="ho-hrows">${rows}</div>` : ""}
+    ${bigHead}${bigs ? `<div class="ho-hrows">${bigs}</div>` : ""}${decHead}${dec ? `<div class="ho-hrows">${dec}</div>` : ""}
     <div class="ho-two">${list("What can't be known yet", p.unknown)}${list("Duties your staff holds", p.duties)}</div></div>`;
 }
 

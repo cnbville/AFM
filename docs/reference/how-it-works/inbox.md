@@ -1,6 +1,8 @@
 # The inbox: how it works today
 Next for you stands only where it stops, so the stops it plays through feed the recap (lane T2, over main 351043e on 2026-12-03, before it merged). The recap of what happened while you were away (sanity check T4, "The big moments", below) was built over main 0ca129b on 2026-12-03, before it merged. "Needs you" from the one list of what needs you (lane T1) over main 862d072 on 2026-12-01, before it merged. Checked over main 604b9cc on 2026-11-13 (the inbox lane: the portal's messages, the two-pane inbox and the college seat's other writers), before it merged. A job's mail filed under it when the job ends (sanity check Y1) over main 6390c74 on 2026-12-01, before it merged. Live talks lane 4 added one Monday memo ("Leads", below) over main 65b1d0a on 2026-11-13, before it merged. The big-moment reveals ("The big moments", below) were built over main 0957af5 on 2026-11-14, before they merged.
 
+A holiday's recap also holds lines that are no moment: what your staff took, what ended, other teams' big days (sanity check T3, 2026-12-03, before it merged; `Recap::also`, `lane_core/holiday.rs`).
+
 Paths are relative to `crates/afm-game/src/lane_core/` unless they start with `crates/`, `app/` or `docs/`. "The pen" is `mail.rs`, `Pen`: one writer per stretch of days, with your name, your team and the mails it has made.
 
 ## Quick answers

@@ -215,7 +215,7 @@ Decisions (Raichel: "yes and yes"):
 ## Topic 10. Time controls and handing work to staff (confirmed)
 
 - **Continue** moves the game forward, skips quiet days, and stops when something needs you. Replaced 2026-10-30 by the six-part day, built 2026-11-05: Continue stops at every section, six times a day, and at live moments (your kickoff and final whistle, each draft night, free agency's opening, the trade deadline, cutdown day, signing day's first hour, your meetings). Each stop shows a card of what came since the last one. Holiday mode passes the sections and comes back on the day you picked. Next for you, beside Continue (2026-12-03, sanity check T2), plays the sections through to the next thing that is yours (`day-sections.md`; `docs/reference/how-it-works/clock.md`).
-- **Holiday mode** (like FM) lets staff run everything until a date you pick. It always stops for the huge moments, like the draft.
+- **Holiday mode** (like FM) lets staff run everything until a date you pick. It stops for the huge moments that are yours, like the draft for an NFL coach or your own team's title game (sanity check T3, Cain 2026-12-01, replacing "always stops for the huge moments"): other teams' and levels' big days go in the recap, and the holiday dialog lists every huge date inside the span with a switch.
 - **Handing off tasks:** any task can go to a staff member (scouting to the scouting director, the cap to the cap manager, the game plan to a coordinator), with instructions like "never trade a first-round pick" or "ask me before cutting a starter".
 
 Decisions (Raichel: "yes yes"):
