@@ -257,8 +257,13 @@ impl<'a> Pen<'a> {
 
     /// Whether a letter stamped `minute` on `d` is on the desk at this stop.
     fn filed_at(&self, d: Date, minute: u16) -> bool {
-        let w = self.w;
-        w.has_come(w.seat_zone().to_eastern(afm_engine::calendar::Moment { date: d, minute }))
+        self.w.has_come(self.at(d, minute))
+    }
+
+    /// A letter's stamp on `d` (your local clock) as an Eastern moment: when
+    /// the big moment that comes with it happened (sanity check T4).
+    fn at(&self, d: Date, minute: u16) -> afm_engine::calendar::Moment {
+        self.w.seat_zone().to_eastern(afm_engine::calendar::Moment { date: d, minute })
     }
 
     fn colors(&self, m: &mut Mail, t: TeamRef) {
@@ -694,7 +699,9 @@ fn welcome(w: &World, me: TeamRef, mails: &mut Vec<Mail>, reveals: &mut Vec<Reve
     m.loud = 2;
     m.about = Some((ABOUT_TEAM, team_code(me)));
     mails.push(m);
-    reveals.push(moments::hire(w, me, d));
+    let mut hired = moments::hire(w, me, d);
+    hired.at = Some(w.now());
+    reveals.push(hired);
 }
 
 /// Writes the mail for the days `from..=to`.
@@ -1206,7 +1213,9 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                 // had no offer, so he has none), with his finalists' caps
                 // on the table.
                 if !walk && pen.filed_at(d, m.minute) {
-                    reveals.push(moments::commit(pen.w, pen.me, k, pi, d, false));
+                    let mut r = moments::commit(pen.w, pen.me, k, pi, d, false);
+                    r.at = Some(pen.at(d, m.minute));
+                    reveals.push(r);
                 }
                 pen.out.push(m);
             }
@@ -1240,7 +1249,9 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                 // A recruit on your board who chose another school: the
                 // quiet reveal, with the memo and never ahead of it.
                 if on_board.contains(&p.player.id) && pen.filed_at(d, m.minute) {
-                    reveals.push(moments::miss(pen.w, k, j, pi, d));
+                    let mut r = moments::miss(pen.w, k, j, pi, d);
+                    r.at = Some(pen.at(d, m.minute));
+                    reveals.push(r);
                 }
                 pen.out.push(m);
             }
@@ -1618,8 +1629,11 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
             }
             if let Some((d, k)) = best_sign {
                 // With the day's signing letter, never ahead of it.
-                if w.people[k].cal.signed.is_some_and(|_| pen.filed_at(d, pen.stamp(d, 17 * 60))) {
-                    reveals.push(moments::commit(pen.w, pen.me, k, 0, d, true));
+                let stamp = pen.stamp(d, 17 * 60);
+                if w.people[k].cal.signed.is_some_and(|_| pen.filed_at(d, stamp)) {
+                    let mut r = moments::commit(pen.w, pen.me, k, 0, d, true);
+                    r.at = Some(pen.at(d, stamp));
+                    reveals.push(r);
                 }
             }
         }
@@ -1911,6 +1925,8 @@ fn news_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                 ];
                 m.loud = 3;
                 let filed = pen.filed_at(d, m.minute);
+                // When the title was won: the story's moment, else the letter's.
+                let won = n.at.unwrap_or_else(|| pen.at(d, m.minute));
                 pen.out.push(m);
                 // The reveal is for the final (a national title), not for
                 // a conference's: that stays a line (Cain, 2026-11-14).
@@ -1929,6 +1945,7 @@ fn news_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                         about: Some((ABOUT_TEAM, team_code(pen.me))),
                         colors: views::team_colors(w, pen.me),
                         facts: vec![("Season".into(), rec)],
+                        at: Some(won),
                         ..Default::default()
                     });
                 }

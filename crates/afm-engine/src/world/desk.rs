@@ -8,7 +8,7 @@
 //! acts through the world's own fields (a player's mood and trust), and the
 //! game crate says in words what it did.
 
-use crate::calendar::Date;
+use crate::calendar::{Date, Moment};
 use crate::world::folk::Team;
 
 /// Whose desk it is (sanity check Y1): the job its new mail belongs to. A
@@ -263,6 +263,27 @@ pub struct Reveal {
     /// The other page it can open, with the label on its button.
     #[serde(default)]
     pub also: Option<(String, u8, u32)>,
+    /// When it happened, Eastern (sanity check T4): its letter's stamp, its
+    /// line's moment or the minute the job ended. None when only its day is
+    /// known (a record, a first start), and in a save from before.
+    #[serde(default)]
+    pub at: Option<Moment>,
+}
+
+/// What happened while you were away (sanity check T4): the big moments of
+/// a stretch the clock ran past the stop Continue would have made, from
+/// the stop you left to the one you came back to. They come together as
+/// one grouped recap, not one full-screen moment each.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Recap {
+    /// The stop you left and the stop you came back to (Eastern).
+    pub from: Moment,
+    pub to: Moment,
+    /// In the order they were made.
+    pub reveals: Vec<Reveal>,
+    /// Handed to the screens once; it stays for Your career's Big moments
+    /// until the next one.
+    pub seen: bool,
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -307,6 +328,14 @@ pub struct Desk {
     /// (what came while you were out of work stays yours).
     #[serde(default)]
     pub of_since: Option<Date>,
+    /// The stop you last stood on and the stop Continue would have made
+    /// after it, Eastern (sanity check T4): a clock that ran past that next
+    /// stop played the time between without you (`stand`).
+    #[serde(default)]
+    pub stood: Option<(Moment, Moment)>,
+    /// The last recap of what happened while you were away (T4).
+    #[serde(default)]
+    pub recap: Option<Recap>,
 }
 
 /// Days mail is kept (10d): it clears the morning it turns 31 days old.
@@ -346,6 +375,42 @@ impl Desk {
                 m.answer_by = None;
             }
         }
+    }
+
+    /// You stand at a stop (sanity check T4). `now` is the stop, `next` the
+    /// stop Continue would make after it and `section` the first minute of
+    /// the section this stop closes, all Eastern. When the clock came here
+    /// no further than the stop Continue would have made from the last one
+    /// (one section, or your game from kickoff to the final whistle), you
+    /// were there: every big moment made since plays full-screen. When it
+    /// ran past it (a holiday, Finish the day, a jump, a run through
+    /// sections), only the moments that happened in this stop's own section
+    /// still play; the rest go into one recap, and one whose hour isn't
+    /// known goes there too. A recap not yet handed to the screens takes
+    /// the next stretch's as well.
+    pub fn stand(&mut self, now: Moment, next: Moment, section: Moment) {
+        if let Some((left, then)) = self.stood
+            && now > then
+        {
+            let (away, here): (Vec<Reveal>, Vec<Reveal>) =
+                std::mem::take(&mut self.reveals).into_iter().partition(|r| r.at.is_none_or(|a| a < section));
+            self.reveals = here;
+            if !away.is_empty() {
+                match self.recap.as_mut().filter(|r| !r.seen) {
+                    Some(r) => {
+                        r.reveals.extend(away);
+                        r.to = now;
+                    }
+                    None => self.recap = Some(Recap { from: left, to: now, reveals: away, seen: false }),
+                }
+            }
+        }
+        self.stood = Some((now, next));
+    }
+
+    /// The recap waiting to be handed to the screens, if any.
+    pub fn fresh_recap(&self) -> Option<&Recap> {
+        self.recap.as_ref().filter(|r| !r.seen)
     }
 
     /// Whether a mail id is filed or was deleted.

@@ -303,6 +303,8 @@ pub(crate) fn ai_calls(w: &mut World, d: Date) {
     let mine = fc::visits_program(w);
     let sign_year = crate::world::recruiting::next_class(w);
     let world: &World = w;
+    // Every school's paid line read once for the pass (`recruiting::PaidScope`).
+    let paid = crate::world::recruiting::PaidScope::open(world);
     let made: Vec<(usize, Case)> = (0..w.people.len())
         .into_par_iter()
         .with_min_len(4096)
@@ -339,6 +341,7 @@ pub(crate) fn ai_calls(w: &mut World, d: Date) {
             out
         })
         .collect();
+    drop(paid);
     for (i, c) in made {
         case::case_mut(w, i, c.prog as usize).merge(&c);
     }

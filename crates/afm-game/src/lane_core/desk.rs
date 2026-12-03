@@ -3,7 +3,7 @@
 
 use afm_engine::calendar::Date;
 use afm_engine::calendar::date_text;
-use afm_engine::world::desk::{DeskNote, Head, Listed, Mail};
+use afm_engine::world::desk::{DeskNote, Head, Listed, Mail, Recap, Reveal};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -591,34 +591,138 @@ pub fn watch_mail(w: &mut World) {
     }
 }
 
+/// The page a reveal opens, as the screens link it.
+fn about_json(w: &World, about: Option<(u8, u32)>) -> Value {
+    about.map_or(Value::Null, |(k, id)| {
+        json!({ "kind": match k { 0 => "player", 1 => "coach", 2 => "team", _ => "game" }, "id": id,
+            "ref": if k == 2 { views::team_brief(w, mail::team_from(id))["ref"].clone() } else { Value::Null } })
+    })
+}
+
 /// One reveal as the screens draw it.
-fn reveal_json(w: &World, r: &afm_engine::world::desk::Reveal) -> Value {
+fn reveal_json(w: &World, r: &Reveal) -> Value {
     json!({
         "kind": r.kind, "kicker": r.kicker, "number": r.number, "name": r.name, "sub": r.sub,
         "verdict": r.verdict, "colors": r.colors, "date": views::date_text(r.date),
         "token": r.token, "quiet": r.quiet,
         "facts": r.facts, "cards": r.cards,
-        "hats": r.hats.iter().map(|(n, c)| json!({ "name": n, "colors": c })).collect::<Vec<_>>(),
+        "hats": r.hats.iter().map(|(n, c)| json!({ "name": n, "short": views::short_name(n, false), "colors": c })).collect::<Vec<_>>(),
         "chosen": r.chosen, "room": r.room, "bars": r.bars, "steps": r.steps,
         "also": r.also.as_ref().map(|(label, kind, id)| json!({ "label": label, "kind": kind, "id": id })),
-        "about": r.about.map(|(k, id)| json!({ "kind": match k { 0 => "player", 1 => "coach", 2 => "team", _ => "game" }, "id": id,
-            "ref": if k == 2 { views::team_brief(w, mail::team_from(id))["ref"].clone() } else { Value::Null } })),
+        "about": about_json(w, r.about),
     })
 }
 
 /// The most reveals kept for playing again.
 const KEEP_SHOWN: usize = 80;
 
-/// Reveals waiting to be shown, taken off the desk as they are handed over
-/// (and kept, so each can be played again).
+/// You stand at a stop (every clock move ends at one, `lane_core::after_days`):
+/// the big moments the clock ran past go into one recap (sanity check T4,
+/// `Desk::stand`), and the desk notes this stop and the one Continue would
+/// make after it.
+pub fn stand(w: &mut World) {
+    use afm_engine::calendar::{Moment, Zone, zone};
+    if w.career.is_none() {
+        return;
+    }
+    let now = w.now();
+    let (d, m) = w.next_stop();
+    let next = zone::moment(d, m);
+    // The section this stop closes: the one its last minute played was in
+    // (a stop at 10 PM closes 7 PM to 10 PM; the night's runs to 5 AM).
+    let z = w.seat_zone();
+    let last = z.local(now.add_minutes(-1));
+    let date = if last.minute < 5 * 60 { last.date.add(-1) } else { last.date };
+    let section = z.to_eastern(Moment::at(date, zone::SECTION_HOURS[Zone::section_of(last.minute)], 0));
+    if let Some(c) = w.career.as_mut() {
+        c.desk.stand(now, next, section);
+    }
+}
+
+/// The recap's groups (T4), in this order: your job, a title, the recruits
+/// who chose you, the ones who chose elsewhere, then the books. A kind not
+/// named here comes after them, under its own kicker.
+const RECAP_GROUPS: [(&str, &str); 9] = [
+    ("fired", "Your job ended"),
+    ("hire", "A new job"),
+    ("title", "Titles won"),
+    ("commit", "Committed to you"),
+    ("signing", "Signed with a college"),
+    ("miss", "Chose another school"),
+    ("record", "Records"),
+    ("hall", "Hall of Fame"),
+    ("first", "First NFL starts"),
+];
+
+/// "Tue 1 Dec to Thu 31 Dec", or "Tue 1 Dec, 8 AM to 7 PM" inside one day:
+/// a stretch on your local clock (the night belongs to the day before).
+fn span_text(w: &World, from: afm_engine::calendar::Moment, to: afm_engine::calendar::Moment) -> String {
+    use afm_engine::calendar::{clock, day_text};
+    let (a, b) = (w.local(from), w.local(to));
+    let day = |l: afm_engine::calendar::Moment| if l.minute < 5 * 60 { l.date.add(-1) } else { l.date };
+    if day(a) == day(b) {
+        format!("{}, {} to {}", day_text(day(a)), clock(a.minute), clock(b.minute))
+    } else {
+        format!("{} to {}", day_text(day(a)), day_text(day(b)))
+    }
+}
+
+/// A recap as the screens draw it: its stretch, and its moments grouped by
+/// kind, each row with its page and its place in the recap (`k`), so it can
+/// be played on its own.
+fn recap_json(w: &World, r: &Recap) -> Value {
+    let mut kinds: Vec<&str> = RECAP_GROUPS.iter().map(|g| g.0).collect();
+    for x in &r.reveals {
+        if !kinds.contains(&x.kind.as_str()) {
+            kinds.push(&x.kind);
+        }
+    }
+    let groups: Vec<Value> = kinds
+        .into_iter()
+        .filter_map(|kind| {
+            let mut rows: Vec<(usize, &Reveal)> =
+                r.reveals.iter().enumerate().filter(|(_, x)| x.kind == kind).collect();
+            let first = rows.first()?.1;
+            let title =
+                RECAP_GROUPS.iter().find(|g| g.0 == kind).map_or_else(|| first.kicker.clone(), |g| g.1.to_string());
+            rows.sort_by_key(|(k, x)| (x.date, *k));
+            let rows: Vec<Value> = rows
+                .into_iter()
+                .map(|(k, x)| {
+                    json!({
+                        "k": k, "kind": x.kind, "name": x.name, "kicker": x.kicker, "number": x.number,
+                        "token": x.token, "sub": x.sub, "verdict": x.verdict, "quiet": x.quiet,
+                        "date": afm_engine::calendar::short_text_from(x.date, w.today),
+                        "about": about_json(w, x.about),
+                    })
+                })
+                .collect();
+            Some(json!({ "kind": kind, "title": title, "rows": rows }))
+        })
+        .collect();
+    json!({ "span": span_text(w, r.from, r.to), "count": r.reveals.len(), "groups": groups })
+}
+
+/// The big moments waiting to be shown, taken off the desk as they are
+/// handed over: the ones of the stop you stand on, each to play
+/// full-screen (and kept, so each can be played again), and the recap of
+/// what happened while you were away when there is a new one (T4).
 pub fn take_reveals(w: &mut World) -> Value {
-    let Some(c) = w.career.as_mut() else { return json!([]) };
+    let Some(c) = w.career.as_mut() else { return json!({ "moments": [], "recap": null }) };
     let list = std::mem::take(&mut c.desk.reveals);
     c.desk.shown.extend(list.iter().cloned());
     let over = c.desk.shown.len().saturating_sub(KEEP_SHOWN);
     c.desk.shown.drain(..over);
+    let fresh = c.desk.recap.as_mut().filter(|r| !r.seen).map(|r| r.seen = true).is_some();
     let w = &*w;
-    json!(list.iter().map(|r| reveal_json(w, r)).collect::<Vec<_>>())
+    let recap = w.career.as_ref().and_then(|c| c.desk.recap.as_ref()).filter(|_| fresh).map(|r| recap_json(w, r));
+    json!({ "moments": list.iter().map(|r| reveal_json(w, r)).collect::<Vec<_>>(), "recap": recap })
+}
+
+/// The last recap of what happened while you were away (Your career's Big
+/// moments keeps it until the next one), or null.
+pub fn recap(w: &World) -> Value {
+    w.career.as_ref().and_then(|c| c.desk.recap.as_ref()).map_or(Value::Null, |r| recap_json(w, r))
 }
 
 /// The reveals already shown, newest first, with their place in the list.
@@ -630,10 +734,16 @@ pub fn reveal_list(w: &World) -> Value {
     })).collect::<Vec<_>>())
 }
 
-/// One shown reveal, to play again.
-pub fn reveal_again(w: &World, n: usize) -> Value {
-    let Some(r) = w.career.as_ref().and_then(|c| c.desk.shown.get(n)) else { return json!([]) };
-    json!([reveal_json(w, r)])
+/// One shown reveal, to play again (`n`, its place in the list), or one
+/// of the last recap's (`recap`, its place there).
+pub fn reveal_again(w: &World, n: Option<usize>, recap: Option<usize>) -> Value {
+    let Some(c) = w.career.as_ref() else { return json!([]) };
+    let r = match (n, recap) {
+        (_, Some(k)) => c.desk.recap.as_ref().and_then(|x| x.reveals.get(k)),
+        (Some(n), None) => c.desk.shown.get(n),
+        (None, None) => None,
+    };
+    r.map_or_else(|| json!([]), |r| json!([reveal_json(w, r)]))
 }
 
 /// Pinned under Continue (S10): mails waiting on an answer by a date.

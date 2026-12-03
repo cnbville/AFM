@@ -163,3 +163,27 @@ fn a_high_school_check_sits_the_rest_of_the_game() {
     let checks: Vec<_> = res.iter().flat_map(|r| r.checks.iter()).collect();
     assert!(checks.iter().all(|c| c.2.is_none()), "a high school removal comes back");
 }
+
+/// Time out on the game pages: a bruise of a few days reads in days, never
+/// "about 0 weeks", and a long one in whole weeks (sanity check, small
+/// bugs).
+#[test]
+fn time_out_reads_in_days_under_two_weeks() {
+    use crate::game::sim::{Injury, out_for};
+    let hurt = |weeks: f64| Injury {
+        side: 0,
+        p: 0,
+        id: 1,
+        kind: InjuryKind::Bruise,
+        weeks,
+        plays_on: false,
+        back: None,
+        cause: Cause::default(),
+    };
+    assert_eq!(out_for(hurt(0.05).days()), "1 day");
+    assert_eq!(out_for(hurt(0.4).days()), "3 days");
+    assert_eq!(out_for(hurt(1.5).days()), "11 days");
+    assert_eq!(out_for(hurt(2.0).days()), "2 weeks");
+    assert_eq!(out_for(hurt(6.3).days()), "6 weeks");
+    assert_eq!(out_for(0), "1 day");
+}

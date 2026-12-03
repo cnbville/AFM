@@ -9,337 +9,48 @@
 //! 2026-11-12): he is off every fall the map plans, and the map says the
 //! place he would have had if he had stayed, from the same reads and the
 //! same picking.
+//!
+//! The map itself is the engine's (`world::needs`, lane J11), so your
+//! staff's portal board reads the same spots; here are the screen's words.
 
-use std::collections::HashMap;
-
+use afm_engine::attributes::Attributes;
 use afm_engine::league::depth_slots;
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
+use afm_engine::world::needs::{self as map, Man, SPOTS, pick_starters, role_of, verdict};
 use afm_engine::world::norms::{Marks, Rated};
-use afm_engine::world::{Person, Stage, World};
+use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
-use super::{first_last, growth_table, level_name, marks, mid, my_team, ordinal, own_read};
+use super::{first_last, growth_table, level_name, marks, my_team, ordinal};
 use crate::Reply;
 use crate::reads::{self, Read};
 use crate::views::{self, TeamRef};
 
-/// The starting spots: key, position, words, and where each stands
-/// (yards: depth from the line, across from the middle).
-///
-/// The third-down back and the nickel corner are starters in their own
-/// role (Cain 2026-11-14): the back on passing downs, the nickel in the
-/// sub packages most snaps now see.
-const SPOTS: [(&str, Position, &str, f64, f64); 26] = {
-    use Position::*;
-    [
-        ("QB", QB, "Quarterback", -5.0, 0.0),
-        ("RB", RB, "Every-down back", -7.5, 0.0),
-        ("RB3", RB, "Third-down back", -6.5, -4.0),
-        ("X", WR, "Wide receiver (X)", 0.0, -21.0),
-        ("Z", WR, "Wide receiver (Z)", -1.0, 21.0),
-        ("SLOT", WR, "Slot receiver", -1.8, 13.0),
-        ("TE", TE, "Tight end", 0.0, 8.0),
-        ("LT", OT, "Left tackle", 0.0, -4.4),
-        ("LG", IOL, "Left guard", 0.0, -2.2),
-        ("C", IOL, "Center", 0.0, 0.0),
-        ("RG", IOL, "Right guard", 0.0, 2.2),
-        ("RT", OT, "Right tackle", 0.0, 4.4),
-        ("LE", EDGE, "Left end", 1.0, -5.5),
-        ("DT1", DT, "Defensive tackle", 1.0, -1.5),
-        ("DT2", DT, "Defensive tackle", 1.0, 1.5),
-        ("RE", EDGE, "Right end", 1.0, 5.5),
-        ("WILL", LB, "Weakside linebacker", 4.5, -5.0),
-        ("MIKE", LB, "Middle linebacker", 5.0, 0.0),
-        ("SAM", LB, "Strongside linebacker", 4.5, 5.0),
-        ("CB1", CB, "Cornerback", 6.0, -19.0),
-        ("CB2", CB, "Cornerback", 6.0, 19.0),
-        ("NICKEL", CB, "Nickel corner", 5.5, 12.0),
-        ("FS", S, "Free safety", 13.0, -6.0),
-        ("SS", S, "Strong safety", 10.0, 6.0),
-        ("K", K, "Kicker", -10.0, -12.0),
-        ("P", P, "Punter", -10.0, 12.0),
-    ]
-};
+pub(super) use afm_engine::world::needs::portal_entry;
 
-/// A man the map counts: his read carried to each of the three falls
-/// (None: gone by then), and why he goes.
-struct Man {
-    i: usize,
-    id: u32,
-    pos: Position,
-    vals: [Option<f64>; 3],
-    read: Read,
-    commit: bool,
-    gone: Option<(usize, String)>,
-    draft_risk: bool,
-    /// In the transfer portal: the map counts him as gone.
-    portal: Option<InPortal>,
-    /// How much better or worse your staff reads him at each spot than at
-    /// his position as a whole (`spot_fit`): the center's calls and snap,
-    /// the guard's anchor, the left tackle's feet, the free safety's range.
-    fit: [f64; SPOTS.len()],
-}
-
-/// The role section a spot belongs to in a position's card (Cain's
-/// approved design, 2026-11-14) and the short word the class plan names
-/// an open place by: "open 2 (guard 1, center 1)".
-fn role_of(key: &str) -> (&'static str, &'static str) {
-    match key {
-        "RB" => ("Every-down back", "every-down"),
-        "RB3" => ("Third-down back", "third-down"),
-        "X" | "Z" => ("X and Z", "X/Z"),
-        "SLOT" => ("Slot", "slot"),
-        "LT" => ("Left tackle", "left tackle"),
-        "RT" => ("Right tackle", "right tackle"),
-        "LG" | "RG" => ("Guards", "guard"),
-        "C" => ("Center", "center"),
-        "LE" => ("Left end", "left end"),
-        "RE" => ("Right end", "right end"),
-        "DT1" | "DT2" => ("Defensive tackles", "tackle"),
-        "MIKE" => ("Mike", "Mike"),
-        "WILL" => ("Will", "Will"),
-        "SAM" => ("Sam", "Sam"),
-        "CB1" | "CB2" => ("Outside", "outside"),
-        "NICKEL" => ("Nickel", "nickel"),
-        "FS" => ("Free safety", "free safety"),
-        "SS" => ("Strong safety", "strong safety"),
-        "QB" => ("Quarterback", "quarterback"),
-        "TE" => ("Tight end", "tight end"),
-        "K" => ("Kicker", "kicker"),
-        "P" => ("Punter", "punter"),
-        _ => ("", ""),
-    }
-}
-
-/// What the map's own roles ask where the engine has no job for them yet
-/// (receivers and backs have one job each in the engine): the X's release
-/// against press and the contested ball, the Z's speed and routes, the
-/// slot's quickness and catches in traffic, the every-down back's vision
-/// and power, the third-down back's protection and hands. A staff read
-/// only: it picks who the map puts where and never touches a game.
-/// Proposed, not confirmed (Cain 2026-11-14).
-fn map_lean(key: &str) -> &'static [(afm_engine::attributes::Attr, f64)] {
-    use afm_engine::attributes::Attr::*;
-    match key {
-        "X" => &[(Release, 0.3), (ContestedCatch, 0.25), (Strength, 0.15), (BallTracking, 0.15), (Jumping, 0.15)],
-        "Z" => &[(Speed, 0.35), (RouteRunning, 0.3), (Acceleration, 0.15), (Elusiveness, 0.1), (BallTracking, 0.1)],
-        "SLOT" => &[(Agility, 0.3), (Acceleration, 0.25), (RouteRunning, 0.2), (Catching, 0.15), (Toughness, 0.1)],
-        "RB" => &[(BallCarrierVision, 0.3), (LegDrive, 0.2), (Balance, 0.2), (BallSecurity, 0.15), (Stamina, 0.15)],
-        "RB3" => {
-            &[(PassBlocking, 0.35), (Catching, 0.25), (RouteRunning, 0.2), (PlayRecognition, 0.1), (Elusiveness, 0.1)]
-        }
-        _ => &[],
-    }
-}
-
-/// How much a map role's lean moves his read, as the engine's spots do
-/// (`spots::LEAN`, half the gap to the position's other roles).
-const MAP_LEAN: f64 = 0.35;
-
-/// The engine's depth-chart job behind each spot of the map, where the
-/// position has more than one (`spots::spot_rating`): a center is picked as
-/// a center and a guard as a guard, not the best interior lineman anywhere
-/// (Cain 2026-11-14).
-fn spot_job(key: &str) -> Option<afm_engine::spots::Spot> {
-    use afm_engine::spots::Spot;
-    Some(match key {
-        "LT" => Spot::LT,
-        "RT" => Spot::RT,
-        "LG" | "RG" => Spot::G,
-        "C" => Spot::C,
-        "WILL" => Spot::OLB,
-        "MIKE" => Spot::MLB,
-        "SAM" => Spot::SAM,
-        "FS" => Spot::FS,
-        "SS" => Spot::SS,
-        "CB1" | "CB2" => Spot::CB,
-        "NICKEL" => Spot::NB,
-        _ => return None,
-    })
-}
-
-/// A man's fit at each spot of the map from your staff's read of his
-/// attributes and his listed body: his rating at the spot's job less his
-/// position's overall, both on the read. Zero where the spot has no job of
-/// its own or the staff has no read of him.
-fn spot_fit(w: &World, i: usize, pos: Position) -> [f64; SPOTS.len()] {
-    let mut out = [0.0; SPOTS.len()];
-    let read = reads::attributes(w, i);
-    if read.iter().any(|(_, r)| mid(*r).is_none()) {
-        return out;
-    }
-    let mut a = afm_engine::attributes::Attributes::default();
-    for (attr, r) in &read {
-        a.set(*attr, mid(*r).unwrap_or(50.0));
-    }
-    let body = afm_engine::body::body_now(&w.people[i].player);
-    let base = afm_engine::positions::overall_for(pos, &a);
-    let lean = |key: &str| -> f64 {
-        let v: f64 = map_lean(key).iter().map(|&(x, wt)| wt * a.get(x)).sum();
-        // The X is the big receiver outside: height counts as at the corner.
-        if key == "X" { 0.9 * v + 0.1 * (50.0 + 6.0 * (body.height - 73.0)).clamp(1.0, 99.0) } else { v }
-    };
-    for (k, s) in SPOTS.iter().enumerate() {
-        if s.1 != pos {
-            continue;
-        }
-        if let Some(job) = spot_job(s.0) {
-            out[k] = afm_engine::spots::spot_rating(job, &a, body.weight, body.height) - base;
-        } else if !map_lean(s.0).is_empty() {
-            // Each other role of his position once (X and Z are two).
-            let mut others: Vec<&str> = SPOTS.iter().filter(|o| o.1 == pos && o.0 != s.0).map(|o| o.0).collect();
-            others.dedup_by_key(|o| role_of(o).0);
-            let other = others.iter().map(|o| lean(o)).sum::<f64>() / others.len().max(1) as f64;
-            out[k] = MAP_LEAN * (lean(s.0) - other) / 2.0;
-        }
-    }
-    out
-}
-
-/// A man in the transfer portal: the reads he would have carried had he
-/// stayed, why he would have gone anyway, the reason he gave, and whether
-/// he plays his team's playoff run out before he goes.
-struct InPortal {
-    stay: [Option<f64>; 3],
-    stay_gone: Option<(usize, String)>,
-    why: &'static str,
-    on_hold: bool,
-}
-
-/// A college player's portal entry and whether it is on hold: a playoff
-/// team's entrant has no day yet and plays the run out (`release_held`).
-/// Everyone else in the portal sits out the games left and is gone.
-/// `season_on`: this fall's season has started and the year hasn't turned.
-pub(super) fn portal_entry(w: &World, p: &Person, season_on: bool) -> Option<(&'static str, bool)> {
-    let e = p.cal.portal.filter(|_| p.stage == Stage::College)?;
-    Some((e.why, on_hold(e.held, e.entered.0, w.today.0, season_on)))
-}
-
-/// On hold for a playoff run: held, with no day yet (the engine's day for
-/// a hold is far off, as the portal screen reads it). A hold never
-/// outlives its season: once the year has turned he is in the portal like
-/// anyone else, whatever his entry still says.
-fn on_hold(held: bool, entered: i32, today: i32, season_on: bool) -> bool {
-    season_on && held && entered > today + 3650
-}
-
-/// Counts a man in the portal as gone: from now, or from next fall when he
-/// is on hold for the playoff run. Keeps what he would have been had he
-/// stayed. Once he is in the portal he is no draft risk to plan around.
-fn leave_through_portal(
-    vals: &mut [Option<f64>; 3],
-    gone: &mut Option<(usize, String)>,
-    draft_risk: &mut bool,
-    why: &'static str,
-    on_hold: bool,
-) -> InPortal {
-    let kept = InPortal { stay: *vals, stay_gone: gone.take(), why, on_hold };
-    let from = usize::from(on_hold);
-    for v in vals.iter_mut().skip(from) {
-        *v = None;
-    }
-    *draft_risk = false;
-    *gone = Some((
-        from,
-        if on_hold { "means to enter the transfer portal after the playoff run" } else { "is in the transfer portal" }
-            .to_string(),
-    ));
-    kept
-}
-
-/// Each spot's starter in each of the three falls: now by the depth order
-/// (yours, else your staff's), later by the carried reads. `val` is a
-/// man's read in a fall (None: he isn't there).
-fn pick_starters(
-    men: &[Man],
-    order: &[(Position, Vec<u32>)],
-    val: &dyn Fn(usize, usize) -> Option<f64>,
-) -> Vec<[Option<usize>; 3]> {
-    let mut starters: Vec<[Option<usize>; 3]> = vec![[None; 3]; SPOTS.len()];
-    let mut done: Vec<Position> = Vec::new();
-    for &(_, pos, _, _, _) in SPOTS.iter() {
-        if done.contains(&pos) {
-            continue;
-        }
-        done.push(pos);
-        let ks: Vec<usize> = (0..SPOTS.len()).filter(|&k| SPOTS[k].1 == pos).collect();
-        let at_pos: Vec<usize> = (0..men.len()).filter(|&j| men[j].pos == pos).collect();
-        #[allow(clippy::needless_range_loop)] // n is the fall, read from every man too
-        for n in 0..3 {
-            let here: Vec<(f64, usize)> = at_pos.iter().filter_map(|&j| val(j, n).map(|v| (v, j))).collect();
-            // Now, your depth order fills the spots in its own order (left
-            // guard, center, right guard), as the engine seats it.
-            if n == 0
-                && let Some((_, ids)) = order.iter().find(|x| x.0 == pos)
-            {
-                let mut used: Vec<usize> = Vec::new();
-                for &k in &ks {
-                    let mut cands: Vec<&(f64, usize)> = here.iter().filter(|c| !used.contains(&c.1)).collect();
-                    cands.sort_by(|a, b| (b.0 + men[b.1].fit[k]).total_cmp(&(a.0 + men[a.1].fit[k])));
-                    let by_order = ids.iter().find_map(|id| cands.iter().find(|c| men[c.1].id == *id).map(|c| c.1));
-                    if let Some(j) = by_order.or(cands.first().map(|c| c.1)) {
-                        used.push(j);
-                        starters[k][n] = Some(j);
-                    }
-                }
-                continue;
-            }
-            // Later falls (and a position with no order): the men who read
-            // best at the spots' own jobs together, so a center goes to
-            // center and a slot to the slot.
-            for (k, j) in best_fill(men, &ks, &here) {
-                starters[k][n] = Some(j);
-            }
-        }
-    }
-    starters
-}
-
-/// The men who fill a position's spots best together: the most read at
-/// the spots' own jobs in all, from the best eight at the position (every
-/// spot gets its own man; ties go to the spots' order). `here`: each man
-/// there that fall with his read.
-fn best_fill(men: &[Man], ks: &[usize], here: &[(f64, usize)]) -> Vec<(usize, usize)> {
-    let at = |j: usize, k: usize| here.iter().find(|c| c.1 == j).map_or(0.0, |c| c.0) + men[j].fit[k];
-    let mut pool: Vec<usize> = here.iter().map(|c| c.1).collect();
-    pool.sort_by(|&a, &b| {
-        let best = |j: usize| ks.iter().map(|&k| at(j, k)).fold(f64::MIN, f64::max);
-        best(b).total_cmp(&best(a))
-    });
-    pool.truncate(8);
-    let mut best: (f64, Vec<(usize, usize)>) = (f64::MIN, Vec::new());
-    fn walk(
-        ks: &[usize],
-        pool: &[usize],
-        at: &dyn Fn(usize, usize) -> f64,
-        taken: &mut Vec<(usize, usize)>,
-        sum: f64,
-        best: &mut (f64, Vec<(usize, usize)>),
-    ) {
-        let Some((&k, rest)) = ks.split_first() else {
-            if taken.len() > best.1.len() || (taken.len() == best.1.len() && sum > best.0 + 1e-9) {
-                *best = (sum, taken.clone());
-            }
-            return;
+/// The needs map as your screens draw it (`world::needs::map`): your
+/// staff's reads as every screen keeps them for the day, the kept growth
+/// table and the kept marks. The portal memo reads the same map.
+pub(crate) fn draw(w: &World, t: TeamRef) -> map::Map {
+    let table = growth_table(w);
+    let read = |i: usize| -> map::Read {
+        let overall = match reads::overall(w, i) {
+            Read::Range(lo, hi) => Some((lo, hi)),
+            Read::NotSeen => None,
         };
-        let mut any = false;
-        for &j in pool {
-            if taken.iter().any(|t| t.1 == j) {
-                continue;
+        let mut a = Attributes::default();
+        let mut all = true;
+        for (attr, r) in reads::attributes(w, i) {
+            match r.mid() {
+                Some(m) => a.set(attr, m),
+                None => all = false,
             }
-            any = true;
-            taken.push((k, j));
-            walk(rest, pool, at, taken, sum + at(j, k), best);
-            taken.pop();
         }
-        // Fewer men than spots: the spot is left empty.
-        if !any {
-            walk(rest, pool, at, taken, sum, best);
-        }
-    }
-    walk(ks, &pool, &at, &mut Vec::new(), 0.0, &mut best);
-    best.1
+        map::Read { overall, attrs: all.then_some(a) }
+    };
+    let marks_of = |pos: Position| marks(w, t, pos, Rated::Overall);
+    map::map(w, crate::counts::team(t), &map::Tools { read: &read, growth: &table, marks: &marks_of })
 }
 
 /// A man's place in a fall once the starters are picked.
@@ -418,22 +129,6 @@ fn place_words(pos: Position, pl: &Place) -> String {
     }
 }
 
-/// A verdict against the level's marks at a position.
-fn verdict(v: Option<f64>, m: Option<&Marks>) -> &'static str {
-    let (Some(v), Some(m)) = (v, m) else { return if v.is_none() { "Hole" } else { "Average" } };
-    if v >= (m.starter + m.elite) / 2.0 {
-        "Strength"
-    } else if v >= m.starter {
-        "Solid"
-    } else if v >= (m.backup + m.starter) / 2.0 {
-        "Average"
-    } else if v >= m.backup {
-        "Thin"
-    } else {
-        "Hole"
-    }
-}
-
 /// His class in a fall to come: "Jr", "RS So", "Sr"; a pro's age.
 pub(super) fn class_in(w: &World, i: usize, fall: i32) -> String {
     let p = &w.people[i];
@@ -454,151 +149,24 @@ pub(super) fn class_in(w: &World, i: usize, fall: i32) -> String {
 }
 
 /// Whether a recruit is in one of your classes, committed or signed and
-/// not yet on campus (`counts::in_class`, the classes every screen counts).
+/// not yet on campus (`world::needs::is_commit`).
 pub(super) fn is_commit(w: &World, i: usize) -> bool {
-    use afm_engine::world::counts;
-    let p = &w.people[i];
-    let Some(TeamRef::College(c)) = views::mine(w) else { return false };
-    matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
-        && counts::in_class(w, p, c, counts::arrives(w, p)).is_some_and(|x| x.0 != counts::InClass::Enrolled)
-}
-
-/// Carries a read forward by the median growth at his age and level
-/// (the engine's carry, the one the staff's roster calls read).
-fn carry(table: &HashMap<(u32, u8), [f64; 5]>, start: f64, age: u32, tiers: &[u8]) -> Vec<f64> {
-    afm_engine::world::growth::carry(table, start, age, tiers, afm_engine::world::growth::MID)
+    matches!(views::mine(w), Some(TeamRef::College(c)) if map::is_commit(w, c, i))
 }
 
 pub(crate) fn view(w: &World, args: &Value) -> Reply {
     let t = my_team(w)?;
-    let f0 = w.season_now();
-    let falls = [f0, f0 + 1, f0 + 2];
+    let mp = draw(w, t);
+    let falls = mp.falls;
+    let f0 = falls[0];
     let year = args.get("year").and_then(Value::as_u64).unwrap_or(0).min(2) as usize;
-    let table = growth_table(w);
-    // This fall's season has started (camp has opened) and the year hasn't
-    // turned: the next fall to start is the one after.
-    let season_on = w.today >= in_season_from(w, t);
-    let level_tier = match t {
-        TeamRef::HighSchool(_) => 0,
-        TeamRef::Nfl(_) => 2,
-        _ => 1,
-    };
-    // Seasons each player has left at this team's division (minor bug B9).
-    let division = match t {
-        TeamRef::College(j) => Some(w.programs[j].division),
-        _ => None,
-    };
-    // Who counts: your roster and, at a college, your commits.
-    let mut people: Vec<(usize, bool)> = views::roster_people(w, t).into_iter().map(|i| (i, false)).collect();
-    if let TeamRef::College(_) = t {
-        for (i, _) in
-            w.people.iter().enumerate().filter(|(_, p)| matches!(p.stage, Stage::HighSchool | Stage::PrepSchool))
-        {
-            if is_commit(w, i) && w.people[i].class_of <= f0 + 2 {
-                people.push((i, true));
-            }
-        }
-    }
-    let mut men: Vec<Man> = Vec::new();
-    for (i, commit) in people {
-        let p = &w.people[i];
-        let pos = p.player.position;
-        let read = if commit { reads::overall(w, i) } else { own_read(w, t, i) };
-        let Some(m0) = mid(read) else { continue };
-        let age = p.player.age;
-        // Each fall's level for his growth, and whether he plays then.
-        let mut tiers = [level_tier; 2];
-        let mut here = [true; 3];
-        let mut gone: Option<(usize, String)> = None;
-        let mut draft_risk = false;
-        match p.stage {
-            _ if commit => {
-                for (n, fall) in falls.iter().enumerate() {
-                    here[n] = p.class_of <= *fall;
-                }
-                for (n, tier) in tiers.iter_mut().enumerate() {
-                    *tier = if p.class_of <= falls[n] { 1 } else { 0 };
-                }
-            }
-            Stage::HighSchool | Stage::PrepSchool => {
-                for (n, fall) in falls.iter().enumerate() {
-                    here[n] = p.class_of > *fall;
-                }
-                if let Some(n) = here.iter().position(|h| !h) {
-                    gone = Some((n, format!("graduates in {}", p.class_of)));
-                }
-            }
-            Stage::College => {
-                let div = division.unwrap_or_else(|| afm_engine::world::eligibility::division_of(p, &w.programs));
-                let left = afm_engine::world::eligibility::seasons_left(p, div, f0) as i32;
-                for (n, h) in here.iter_mut().enumerate() {
-                    *h = left > n as i32;
-                }
-                if let Some(n) = here.iter().position(|h| !h) {
-                    gone = Some((n, format!("runs out of eligibility after {}", falls[n] - 1)));
-                }
-            }
-            _ => {
-                let through = p.pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(f0 - 1, |k| k.last_year());
-                for (n, fall) in falls.iter().enumerate() {
-                    here[n] = through >= *fall;
-                }
-                if let Some(n) = here.iter().position(|h| !h) {
-                    gone = Some((
-                        n,
-                        if through < f0 {
-                            "has no contract".to_string()
-                        } else {
-                            format!("is under contract only through {through}")
-                        },
-                    ));
-                }
-            }
-        }
-        let path = carry(&table, m0, age, &tiers);
-        let mut vals: [Option<f64>; 3] = [0, 1, 2].map(|n| here[n].then_some(path[n]));
-        // A college player among the level's best leaves early for the
-        // draft once three years out of high school.
-        if p.stage == Stage::College
-            && let Some(m) = marks(w, t, pos, Rated::Overall)
-        {
-            for n in 0..2 {
-                let season = falls[n];
-                if vals[n].is_some_and(|v| v >= m.elite) && vals[n + 1].is_some() && season >= p.class_of + 2 {
-                    for v in vals.iter_mut().skip(n + 1) {
-                        *v = None;
-                    }
-                    draft_risk = true;
-                    gone = Some((n + 1, format!("is likely to declare for the draft after {season}")));
-                    break;
-                }
-            }
-        }
-        // A man in the transfer portal is gone, whatever his eligibility
-        // says: the map plans without him and keeps what he would have been.
-        let portal = portal_entry(w, p, season_on)
-            .filter(|_| !commit)
-            .map(|(why, on_hold)| leave_through_portal(&mut vals, &mut gone, &mut draft_risk, why, on_hold));
-        let fit = spot_fit(w, i, pos);
-        men.push(Man { i, id: p.player.id, pos, vals, read, commit, gone, draft_risk, portal, fit });
-    }
-    // Starters each fall: now by the depth order (yours, else your
-    // staff's), later by the carried reads.
-    let order: Vec<(Position, Vec<u32>)> = {
-        let mut o = w.seat_game_depth().unwrap_or_default();
-        for (p, ids) in &w.seat_depth {
-            o.retain(|x| x.0 != *p);
-            o.push((*p, ids.clone()));
-        }
-        o
-    };
-    let starters = pick_starters(&men, &order, &|j, n| men[j].vals[n]);
-    let marks_at: HashMap<Position, Option<Marks>> =
-        SPOTS.iter().map(|s| (s.1, marks(w, t, s.1, Rated::Overall))).collect();
+    let men = &mp.men;
+    let order = &mp.order;
+    let starters = &mp.starters;
     let name_of = |j: usize| first_last(&w.people[men[j].i].name).1;
     let full_of = |j: usize| w.people[men[j].i].name.clone();
     // The next fall to start: this one until camp opens, then the next.
-    let coming = usize::from(season_on);
+    let coming = mp.coming;
     // Your players in the portal: the place each would have had if he
     // alone had stayed, from the same reads and the same picking. A spot
     // he would have started at says so (spot, fall, man).
@@ -607,21 +175,14 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
     for (j, man) in men.iter().enumerate() {
         let Some(ip) = &man.portal else { continue };
         let val = |m: usize, n: usize| if m == j { ip.stay[n] } else { men[m].vals[n] };
-        let with_him = pick_starters(&men, &order, &val);
-        // The map's marks, or his position's own where the map has no spot
-        // (the long snapper).
-        let off_map;
-        let m = match marks_at.get(&man.pos) {
-            Some(x) => x.as_ref(),
-            None => {
-                off_map = marks(w, t, man.pos, Rated::Overall);
-                off_map.as_ref()
-            }
-        };
+        let with_him = pick_starters(men, order, &val);
+        // His position's marks (the long snapper's too, though the map has
+        // no spot for him).
+        let m = mp.marks_at(man.pos);
         let mut first_start = None;
         let stayed: Vec<Value> = (0..3)
             .map(|n| {
-                let Some(pl) = place(&men, &with_him, j, n, &val) else { return Value::Null };
+                let Some(pl) = place(men, &with_him, j, n, &val) else { return Value::Null };
                 // The first fall still to start that he would have started in.
                 if first_start.is_none() && n >= coming {
                     first_start = pl.spot.map(|k| (k, n, j));
@@ -646,8 +207,8 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
     }
     let mut spots: Vec<Value> = Vec::new();
     for (k, &(key, pos, words, x, y)) in SPOTS.iter().enumerate() {
-        let m = marks_at.get(&pos).and_then(|x| x.as_ref());
-        let vals: Vec<Option<f64>> = (0..3).map(|n| starters[k][n].and_then(|j| men[j].vals[n])).collect();
+        let m = mp.marks_at(pos);
+        let vals: Vec<Option<f64>> = (0..3).map(|n| mp.val(k, n)).collect();
         let verdicts: Vec<&str> = vals.iter().map(|v| verdict(*v, m)).collect();
         let names: Vec<Value> = (0..3)
             .map(|n| {
@@ -724,7 +285,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
         }
         if weak_later {
             // A man at another position your staff reads as a fit here.
-            if let Some((who, lo, hi, from)) = best_move(w, t, &men, &starters, pos, m) {
+            if let Some((who, lo, hi, from)) = best_move(w, t, men, starters, pos, m) {
                 fix.push(format!("Move {who} from {from}: your staff reads him {lo}-{hi} here."));
             }
             fix.push(match t {
@@ -844,7 +405,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
             })
         })
         .collect();
-    let now_note = match (w.today >= in_season_from(w, t), views::next_game(w, t).is_some()) {
+    let now_note = match (mp.season_on, views::next_game(w, t).is_some()) {
         (false, _) => "now, before the fall",
         (true, true) => "now, in the season",
         (true, false) => "now, the season over",
@@ -865,30 +426,6 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
         "men": men_rows,
         "draft_note": "A draft risk is a player among the level's best a year from being eligible: the staff counts him gone.",
     }))
-}
-
-/// The positions the map calls weak when the next season's work starts (a
-/// Hole or Thin spot in the fall still to come): position name to the
-/// weakest spot there (in words) and its verdict. The inbox's portal-day
-/// message asks it which entrants "fit what we need".
-pub(crate) fn weak_positions(w: &World) -> HashMap<String, (String, &'static str)> {
-    let mut out: HashMap<String, (String, &'static str)> = HashMap::new();
-    let Ok(v) = view(w, &json!({})) else { return out };
-    let coming = v["coming"].as_u64().unwrap_or(0) as usize;
-    for s in v["spots"].as_array().into_iter().flatten() {
-        let verdict = match s["verdicts"][coming].as_str() {
-            Some("Hole") => "Hole",
-            Some("Thin") => "Thin",
-            _ => continue,
-        };
-        let pos = s["pos"].as_str().unwrap_or_default().to_string();
-        let full = s["full"].as_str().unwrap_or_default().to_lowercase();
-        let worse = out.get(&pos).is_none_or(|old| verdict == "Hole" && old.1 == "Thin");
-        if worse {
-            out.insert(pos, (full, verdict));
-        }
-    }
-    out
 }
 
 /// The best man at another position your staff reads as a fit at `pos`
@@ -916,7 +453,8 @@ fn best_move(
             let v = afm_engine::positions::overall_for(pos, &p.player.attributes);
             match reads::range(v, half + 1.0, reader, p.player.id, 300 + pos.index()) {
                 Read::Range(lo, hi)
-                    if (lo as f64 + hi as f64) / 2.0 >= m.backup.max(mid(x.read).unwrap_or(0.0) - 6.0) =>
+                    if (lo as f64 + hi as f64) / 2.0
+                        >= m.backup.max((x.read.0 as f64 + x.read.1 as f64) / 2.0 - 6.0) =>
                 {
                     Some(((lo as f64 + hi as f64) / 2.0, p.name.clone(), lo, hi, x.pos.name()))
                 }
@@ -932,32 +470,10 @@ fn stars(w: &World, i: usize) -> String {
     if s > 0 { format!("{s}-star") } else { "unrated".into() }
 }
 
-/// The day the season's work starts at your level (camp, report day, the
-/// school year).
-fn in_season_from(w: &World, t: TeamRef) -> afm_engine::calendar::Date {
-    match t {
-        TeamRef::Nfl(_) => w.dates.veterans_report,
-        TeamRef::HighSchool(_) => w.dates.hs_school_start,
-        _ => w.dates.fall_camp,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn marks_of(backup: f64, starter: f64, elite: f64) -> Marks {
-        Marks {
-            pool: afm_engine::world::norms::Pool::Nfl,
-            pos: Position::QB,
-            backup,
-            starter,
-            elite,
-            starters: vec![],
-            backups: 0,
-            teams: 0,
-        }
-    }
+    use afm_engine::world::needs::leave_through_portal;
 
     fn man(i: usize, pos: Position, vals: [Option<f64>; 3]) -> Man {
         Man {
@@ -965,12 +481,12 @@ mod tests {
             id: 100 + i as u32,
             pos,
             vals,
-            read: Read::Range(60, 70),
+            read: (60, 70),
             commit: false,
             gone: None,
             draft_risk: false,
             portal: None,
-            fit: [0.0; SPOTS.len()],
+            fit: [0.0; map::SPOT_COUNT],
         }
     }
 
@@ -978,7 +494,7 @@ mod tests {
         [Some(v), Some(v + 1.0), Some(v + 2.0)]
     }
 
-    /// Puts man `j` in the portal, as the view does.
+    /// Puts man `j` in the portal, as the map does.
     fn enters(men: &mut [Man], j: usize, on_hold: bool) {
         let m = &mut men[j];
         m.portal = Some(leave_through_portal(&mut m.vals, &mut m.gone, &mut m.draft_risk, "playing time", on_hold));
@@ -997,22 +513,14 @@ mod tests {
     }
 
     #[test]
-    fn a_man_in_the_portal_counts_as_gone() {
+    fn the_place_he_would_have_had_if_he_stayed() {
         use Position::*;
         // Two quarterbacks; the better one, a likely early entrant, enters the portal.
         let mut men = vec![man(0, QB, all(80.0)), man(1, QB, all(70.0)), man(2, RB, all(75.0))];
         men[0].draft_risk = true;
         men[0].vals[2] = None;
         men[0].gone = Some((2, "is likely to declare for the draft after 2027".into()));
-        let before = pick_starters(&men, &[], &|j, n| men[j].vals[n]);
-        assert_eq!(before[spot("QB")], [Some(0), Some(0), Some(1)]);
         enters(&mut men, 0, false);
-        assert_eq!(men[0].vals, [None; 3], "off every fall the map plans");
-        assert_eq!(men[0].gone, Some((0, "is in the transfer portal".to_string())));
-        assert!(!men[0].draft_risk, "in the portal, not a draft risk to plan around");
-        let after = pick_starters(&men, &[], &|j, n| men[j].vals[n]);
-        assert_eq!(after[spot("QB")], [Some(1); 3], "the next man starts every fall");
-        assert_eq!(after[spot("RB")], [Some(2); 3], "the other spots stand");
         // If he had stayed: the starter this fall and next, then off to the draft as before.
         for n in 0..2 {
             let pl = stayed(&men, &[], 0, n).unwrap();
@@ -1020,66 +528,15 @@ mod tests {
             assert_eq!(place_words(QB, &pl), "Starter at quarterback");
         }
         assert!(stayed(&men, &[], 0, 2).is_none(), "gone by then anyway");
-        let kept = men[0].portal.as_ref().unwrap();
-        assert_eq!(kept.stay_gone.as_ref().map(|g| g.0), Some(2));
-        assert_eq!(kept.why, "playing time");
     }
 
     #[test]
-    fn an_entrant_on_hold_plays_the_run_out() {
-        use Position::*;
-        let mut men = vec![man(0, QB, all(80.0)), man(1, QB, all(70.0))];
-        enters(&mut men, 0, true);
-        assert_eq!(men[0].vals, [Some(80.0), None, None]);
-        assert_eq!(men[0].gone.as_ref().map(|g| g.0), Some(1));
-        let st = pick_starters(&men, &[], &|j, n| men[j].vals[n]);
-        assert_eq!(st[spot("QB")], [Some(0), Some(1), Some(1)]);
-    }
-
-    /// Cain 2026-11-14: the center is picked as a center. Three guards read
-    /// a little better overall, but the fourth man reads best at center: he
-    /// takes the center spot in the falls the map plans, the guards the
-    /// guard spots. Now your depth order still decides.
-    #[test]
-    fn the_center_is_picked_as_a_center() {
-        use Position::*;
-        let mut men: Vec<Man> = (0..4).map(|i| man(i, IOL, all(if i == 3 { 68.0 } else { 70.0 - i as f64 }))).collect();
-        men[3].fit[spot("C")] = 4.0;
-        for m in men.iter_mut().take(3) {
-            m.fit[spot("C")] = -2.0;
-        }
-        let st = pick_starters(&men, &[], &|j, n| men[j].vals[n]);
-        let (c, lg, rg) = (&st[spot("C")], &st[spot("LG")], &st[spot("RG")]);
-        for n in 1..3 {
-            assert_eq!(c[n], Some(3), "the best read at center takes it");
-            let guards = [lg[n], rg[n]];
-            assert!(guards.iter().all(|g| g.is_some_and(|j| j < 3)), "guards at guard: {guards:?}");
-        }
-        let order = vec![(IOL, vec![100, 101, 102, 103])];
-        let now = pick_starters(&men, &order, &|j, n| men[j].vals[n]);
-        assert_eq!([now[spot("LG")][0], now[spot("C")][0], now[spot("RG")][0]], [Some(0), Some(1), Some(2)]);
-    }
-
-    #[test]
-    fn a_hold_never_outlives_its_season() {
-        let (today, far) = (10_000, i32::MAX / 2);
-        assert!(on_hold(true, far, today, true), "a playoff team's entrant, the run still on");
-        assert!(!on_hold(true, today + 3, today, true), "released: he has his day");
-        assert!(!on_hold(false, today + 3, today, true), "an entry dated inside the window");
-        assert!(!on_hold(true, far, today, false), "the year has turned: he is in the portal");
-    }
-
-    #[test]
-    fn the_depth_order_skips_a_man_in_the_portal() {
+    fn the_depth_order_places_a_man_in_the_portal() {
         use Position::*;
         // Your order starts the lesser back; he enters the portal.
         let mut men = vec![man(0, RB, all(60.0)), man(1, RB, all(72.0)), man(2, RB, all(66.0))];
         let order = vec![(RB, vec![100, 102, 101])];
-        let st = pick_starters(&men, &order, &|j, n| men[j].vals[n]);
-        assert_eq!(st[spot("RB")], [Some(0), Some(1), Some(1)], "now by your order, later by the reads");
         enters(&mut men, 0, false);
-        let st = pick_starters(&men, &order, &|j, n| men[j].vals[n]);
-        assert_eq!(st[spot("RB")], [Some(2), Some(1), Some(1)], "the next man in your order starts now");
         // Had he stayed he starts now by your order; next fall he is third by the reads.
         let now = stayed(&men, &order, 0, 0).unwrap();
         assert_eq!((now.spot, now.line, now.role), (Some(spot("RB")), 1, PlayingTime::Starter));
@@ -1123,16 +580,5 @@ mod tests {
         // No spot on the map for the long snapper: the depth chart's one starter.
         assert_eq!(role(LS, 65.0), (PlayingTime::Starter, 1, None, "Starter at long snapper".into()));
         assert_eq!(role(LS, 55.0), (PlayingTime::Rotation, 2, None, "Second long snapper".into()));
-    }
-
-    #[test]
-    fn verdicts_follow_the_marks() {
-        let m = marks_of(60.0, 70.0, 80.0);
-        assert_eq!(verdict(Some(77.0), Some(&m)), "Strength");
-        assert_eq!(verdict(Some(71.0), Some(&m)), "Solid");
-        assert_eq!(verdict(Some(66.0), Some(&m)), "Average");
-        assert_eq!(verdict(Some(61.0), Some(&m)), "Thin");
-        assert_eq!(verdict(Some(50.0), Some(&m)), "Hole");
-        assert_eq!(verdict(None, Some(&m)), "Hole");
     }
 }

@@ -3130,6 +3130,7 @@ impl<'a> Game<'a> {
         r.on_field = [kick_on.iter().map(|&i| kt.kick[i].id).collect(), ret_on.iter().map(|&i| kt.ret[i].id).collect()];
         r.kick_distance = kr.distance;
         r.touchback = kr.touchback;
+        r.fair_catch = kr.fair_catch;
         r.returner = kr.returner;
         r.return_yards = kr.return_yards;
         r.duration = kr.duration;
@@ -3216,6 +3217,18 @@ impl<'a> Game<'a> {
                 format!("The kickoff goes through the end zone: no single, the ball at the {:.0}.", self.x)
             } else if kr.touchback {
                 "Touchback.".to_string()
+            } else if kr.fair_catch {
+                // Inside the 25 it comes out to the 25, as a touchback does
+                // (college from 2018, the NFL in 2023).
+                let caught = goal() - from - kr.distance;
+                let by = kr.returner.map_or(String::new(), |id| format!(" by #{id}"));
+                if caught < 0.0 {
+                    format!("Fair catch{by} in the end zone: the ball goes to the {:.0}.", self.x)
+                } else if caught.max(1.0).round() == self.x.round() {
+                    format!("Fair catch{by} at the {:.0}.", self.x)
+                } else {
+                    format!("Fair catch{by} at the {:.0}: the ball goes to the {:.0}.", caught.max(1.0), self.x)
+                }
             } else if kr.out_of_bounds || kr.short {
                 // Booked as the kicking team's foul (EG5, item 28).
                 let kind = if kr.out_of_bounds { FoulKind::KickoffOutOfBounds } else { FoulKind::KickoffShort };

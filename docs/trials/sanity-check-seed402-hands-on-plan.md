@@ -81,6 +81,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Cause.** The daily lists' words come from the gap to the leader alone, in two copies of the same code. The man's file works out my place among the schools after him (`stand.rs`).
 - **Build.** One function for the words, in place of both copies. It adds my place and its direction ("16th of 232, up 4") wherever the file has that read, and marks the day a school passes me. The row opens the file's panel. The lane checks whether recruits have the same read as transfers and says so if they do not.
 - **Proof.** A test: the list and the file print the same place for the same man on the same day.
+- **Built** 2026-12-02: one `margin` for the words, your place on the board and the portal desk from the race the file reads, its move and the school that passed you from the day's close (`world/front_office/places.rs`, `lane_frontoffice/place.rs`; how it works in `docs/reference/how-it-works/recruiting.md`, "Your place in a race"). Recruits have the same read of the race as transfers (their top schools, the same race), so both get it; only transfers have "Where you stand" reason by reason.
 
 ### J7. Class places running short
 
@@ -116,6 +117,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** Trace how the duty evaluates an entrant and why that leaves no read. Then: on each day of a window your recruiting and personnel people (`world/departments.rs`) and position coaches watch entrants at the positions the needs map marks thin or a hole, best first by what is public, as many as their hours allow. Each look writes a normal read (`world/scouting/`), so the memo, the desk and the duty use one read. The memo says how many were watched and how many were not, by position.
 - **Realism.** Hours and accuracy come from the department's size and the watchers' ratings. Sizes are proposed, not confirmed until measured. The lane checks that AI staffs choose transfers on the same looks.
 - **Proof.** A test: with a hole at kicker and three kickers entering, the next memo lists the watched ones with reads; a staff half the size watches fewer. A measure on a small world: the share of entrants at positions of need that get a read in a window.
+- **Built** 2026-12-03 (`world/scouting/portal_tape.rs`, `world/needs.rs`, `tests/portal_tape.rs`; how it works in `docs/reference/how-it-works/scouting.md`, "The transfer portal's tape"). The trace: the duty chose by the market's read of each man's season (`recruiting.rs`, `suitors`), and the board's film reached an entrant only through a lean that never passes 1 (`dept::watch`), so it signed men nobody had watched; a watched man's report also came in 1 to 3 weeks late. The memo, the desk and the duty now read one board of your staff's reads. AI staffs still choose transfers by the market's read, with no tape (in `GAPS.md`). Measured on seed 417 (a 0.02-scale world, UMass, January): 45% of the entrants at its positions of need had a read in the file, 18% by the day after they entered; sizes proposed, not confirmed.
 
 ### J12. Intent on a hand-off
 

@@ -206,7 +206,8 @@ pub(super) fn view(w: &World, args: &Value) -> Reply {
         all += n;
         if n >= 10 {
             let (_, name) = opp_of(g, *side);
-            per_game.push(json!({ "o": abbr(name, *side == 1), "title": name, "v": pct(right as f64 / n as f64) }));
+            per_game
+                .push(json!({ "o": abbr(name, level, *side == 1), "title": name, "v": pct(right as f64 / n as f64) }));
         }
     }
     let gbase = if defense { 1.0 - base.iter().sum::<f64>() / 7.0 } else { guess_base(level) };
