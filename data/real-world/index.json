@@ -10,10 +10,10 @@
  },
  "counts": {
   "files": 69,
-  "figures": 694,
+  "figures": 695,
   "debug_lab_figures": 15,
   "in_code": 146,
-  "memory_notes": 320,
+  "memory_notes": 333,
   "memory_notes_checked": 11,
   "memory_checks_that_differ": 3,
   "figures_from_memory": 2,
@@ -90,7 +90,7 @@
     "T7",
     "T8"
    ],
-   "bytes": 10232
+   "bytes": 15278
   },
   "hs_states.csv": {
    "source": "MaxPreps 2026 state rankings, SI 2026 playoff guide, state association handbooks (URL per row)",
@@ -1334,11 +1334,19 @@
  },
  "unlisted_files": [
   "ab_real.json",
+  "blitz.json",
   "college_candidates.csv",
   "college_expected_points.csv",
+  "defenders.json",
+  "fbs_classes_real.csv",
+  "fbs_transfers_real.csv",
   "ncaa_contact_rules.csv",
+  "nfl_play_action_rate.csv",
   "nfl_top5_shares.csv",
-  "results_real.json"
+  "nfl_two_point_habit.csv",
+  "program_persistence.json",
+  "results_real.json",
+  "sequencing.json"
  ],
  "figures": [
   {
@@ -2255,6 +2263,13 @@
    "years": "2013-2026 (varies by key)",
    "status": "sourced",
    "value": "No official count of D2 football portal entrants found (NCAA reports D2 only for all sports: 15,487 entrants in 2024-25)."
+  },
+  {
+   "key": "rates.json:portal_entrants.fbs_cycles_2025_2026",
+   "file": "rates.json",
+   "years": "2013-2026 (varies by key)",
+   "status": "sourced",
+   "note": "The world's portal count has walk-ons in, so its like-for-like real figure is the all-players one: FBS in the 2025 cycle, Division I in 2026 (reader checks C40.fbs_entrants_2025 and C40.d1_entrants_2026). Read on 2026-12-02 once the cloud environment allowed www.espn.com and frontofficesports.com. Replaces fbs_cycles_2025_2026_reported (2026-12-01), which had every figure from search summaries and On3's 4,201 as the scholarship count; ESPN's page gives more than 3,400 for that."
   },
   {
    "key": "rates.json:juco_to_fbs_signees_per_year",
@@ -10792,187 +10807,187 @@
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 900,
+   "line": 904,
    "text": "r#\"the real figure we have (25-40 claims a year, from memory) counts only the claims after the final cutdown; the world counts every claim of the year\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 916,
+   "line": 920,
    "text": "real: Real::Memory(45.0, r#\"about 40-50% of UFAs re-sign (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 931,
+   "line": 935,
    "text": "real: Real::Memory(50.0, r#\"about half of fifth-year options are taken (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 965,
+   "line": 969,
    "text": "real: Real::Memory(17.5, r#\"about 10-25 a club a season since 2020 (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 980,
+   "line": 984,
    "text": "real: Real::Memory(12.5, r#\"10-15 futures deals a club a year (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 995,
+   "line": 999,
    "text": "real: Real::Memory(2.0, r#\"1-3 notable holdouts a year (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1066,
+   "line": 1070,
    "text": "real: Real::Memory(1.5, r#\"about 1-2 a year (one_day_contracts.csv, from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1081,
+   "line": 1085,
    "text": "real: Real::Memory(5.0, r#\"real GM tenures run a median of about 4-6 years (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1114,
+   "line": 1118,
    "text": "r#\"CAA, Athletes First, Klutch and a few others hold most first-rounders (from memory)\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1131,
+   "line": 1135,
    "text": "real: Real::Memory(80.0, r#\"most DPOYs are edge rushers, interior linemen and linebackers (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1180,
+   "line": 1184,
    "text": "real: Real::Memory(330.0, r#\"about 320-340 combine invites a year (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1197,
+   "line": 1201,
    "text": "r#\"about 50-130 underclassmen a year; recently 60-80 plus fourth-year juniors (from memory)\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1213,
+   "line": 1217,
    "text": "real: Real::Memory(10.0, r#\"8-12 area scouts a club (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1228,
+   "line": 1232,
    "text": "real: Real::Memory(10.0, r#\"good real mocks hit about 8-12 exact picks in round one (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1243,
+   "line": 1247,
    "text": "real: Real::Memory(550.0, r#\"about 500-600 undrafted signings a year including tryouts (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1281,
+   "line": 1285,
    "text": "real: Real::Memory(0.4, r#\"about one player every 2-3 years (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1296,
+   "line": 1300,
    "text": "real: Real::Memory(24.0, r#\"the CFL averages about 24 a team game (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1311,
+   "line": 1315,
    "text": "real: Real::Memory(45.0, r#\"30-60 NFL players arrested a year (USA Today database, from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1326,
+   "line": 1330,
    "text": "real: Real::Memory(300.0, r#\"hundreds of on-field fines a year (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1669,
+   "line": 1673,
    "text": "note: r#\"Average players at each position on a club's active roster now. Real (from memory, typical 53s): QB 2-3, RB 3-4, WR 5-7, TE 3, OL 8-9 (about 4 tackles and 4-5 interior), DL 6-9, LB 5-7, CB 5-6, S 4, one K, P and",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1766,
+   "line": 1770,
    "text": "note: r#\"The top ten careers in each stat from the world's NFL career book (every game a pro played in the world). Real all-time marks, from memory: passing 89,214 (Brady), passing TDs 649, rushing 18,355 (Emmitt Smith),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1841,
+   "line": 1845,
    "text": "note: r#\"The market's yearly read of the 32 clubs on opening day: the lowest, middle and highest club in cap use, dead money and carryover (shares of the cap), and whether the cash floor was paid. Real (from memory): med",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1868,
+   "line": 1872,
    "text": "note: r#\"Unrestricted free agents, re-signed with their club and signed with a new one each year. Real (from memory): about 550 UFAs a year, 40-50% re-signing.\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1973,
+   "line": 1977,
    "text": "note: r#\"Comp picks awarded each spring by round and kind (formula, supplemental seventh, diversity). Real (from memory): 32 a year plus a few diversity picks, at most four per club; recently about 6, 4, 6, 8 and 9 in ro",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1997,
+   "line": 2001,
    "text": "note: r#\"Each year's claims, practice squad poaching, squad players signed up, injury settlements and futures deals, with game-day elevations and IR weeks per club from the pro seasons. Real (from memory): 25-40 cutdown ",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2107,
+   "line": 2111,
    "text": "note: r#\"Each award's winners by position, all years on record. Real (from memory): MVP about 80% QBs since 1984; DPOY mostly edge rushers and interior linemen; rookies of the year mostly first-rounders.\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2169,
+   "line": 2173,
    "text": "note: r#\"Declarations and withdrawals, combine invites and all-star invites (and declines), by year, from the calendar's history. Real (from memory): 60-80 early entrants recently plus fourth-year juniors, a few withdraw",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2195,
+   "line": 2199,
    "text": "note: r#\"Scouts per club by role, with the department's average judging, potential eye, work and conviction (true values). Real (from memory): 8-12 area scouts and 2-4 national scouts a club.\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2270,
+   "line": 2274,
    "text": "note: r#\"Points per team game in every logged other-league game, and from each league's final tables. Real (from memory): CFL about 24, arena about 52, spring leagues about 20-21, the 1980s USFL about 23.\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2301,
+   "line": 2305,
    "text": "note: r#\"Each year's NFL fines and hit suspensions, college targeting ejections, high school ejections, and the market's off-field cases and suspensions. Real (from memory): 30-60 NFL players arrested a year (USA Today d",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2369,
+   "line": 2373,
    "text": "note: r#\"Staff deals by the coach's level and role now: count, median and top salary, and buyouts owed. Real (from memory): NFL coordinators $1-4M, FBS power coordinators $1-2.5M, high school stipends a few thousand.\"#,",
    "status": "from memory"
   },
@@ -11140,7 +11155,7 @@
   },
   {
    "file": "crates/afm-reader/src/defs_people.rs",
-   "line": 3036,
+   "line": 3077,
    "text": "note: r#\"Mean scholarship offers of this year's high school seniors by stars. Real: top-100 recruits about 20-40 offers (from memory, to source).\"#,",
    "status": "from memory"
   },
@@ -11296,7 +11311,7 @@
   },
   {
    "file": "crates/afm-tools/src/bin/world_trial.rs",
-   "line": 2054,
+   "line": 2122,
    "text": "/// (from memory, to verify: about 550 unrestricted free agents a year, 6-9",
    "status": "from memory",
    "checked_by": "nfl_history.json trades; nfl_careers.json compensatory_picks",
@@ -11304,56 +11319,62 @@
    "check": "trades: 40-102 a year 2002-2025 (86-96 since 2021); comp picks: 29-38 a year; free agents, tags, offer sheets, options and claims stay unsourced (OverTheCap, Spotrac)"
   },
   {
+   "file": "crates/afm-tools/src/bin/finance_check.rs",
+   "line": 61,
+   "text": "\"\\n== Coach pay by conference (real 2024 head coaches, USA Today, partly from memory: SEC 7.5, Big Ten 6.9, Big 12 5.0, ACC 5.0, American 2.3, Mountain West 1.6, Sun Belt 1.0, Conference USA 0.9, MAC 0.8 millions)\"",
+   "status": "from memory"
+  },
+  {
    "file": "crates/afm-tools/src/bin/carousel_check.rs",
-   "line": 518,
+   "line": 574,
    "text": "/// counted by name (from memory, as in `afm/race-check/released-worlds.md`).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 1383,
+   "line": 1423,
    "text": "// snapper (from memory, to verify): two of each at most, however well",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 1565,
+   "line": 1605,
    "text": "/// the last day (real recent drafts, from memory: round 1 about 6 minutes a",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 2293,
+   "line": 2404,
    "text": "/// participation counts over teams, from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 1990,
+   "line": 2071,
    "text": "// The real fields (from memory, to verify): Division III 16 teams",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2183,
+   "line": 2264,
    "text": "// The Stagg Bowl (from memory, to verify): Phenix City 1985-89,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2193,
+   "line": 2274,
    "text": "// The NAIA final (from memory, to verify): Rome, Georgia 2008-13,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2651,
+   "line": 2732,
    "text": "/// now and then and almost never to a defender (2000-2024, from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 3828,
+   "line": 3920,
    "text": "/// Clemson 2018, and a few dozen a year since (from memory, to verify).",
    "status": "from memory"
   },
@@ -11374,7 +11395,7 @@
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 1828,
+   "line": 1834,
    "text": "/// International games a season (the real counts to 2025, from memory, to",
    "status": "from memory",
    "checked_by": "nfl_history.json schedule_facts.games_abroad",
@@ -11383,19 +11404,19 @@
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 1957,
+   "line": 1963,
    "text": "// on the schedule as released (real cap, from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 2064,
+   "line": 2070,
    "text": "// 2020 (2022: 11 games on Dec 24, 3 on Dec 25; from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 2145,
+   "line": 2151,
    "text": "/// `schedule_facts`; earlier years from memory), three a year after 2025",
    "status": "from memory",
    "checked_by": "nfl_history.json schedule_facts.christmas_day",
@@ -11404,7 +11425,7 @@
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 2161,
+   "line": 2167,
    "text": "/// (weeks 13-17, 28 days ahead, two a season) flex too (from memory, to",
    "status": "from memory",
    "checked_by": null,
@@ -11428,13 +11449,19 @@
   },
   {
    "file": "crates/afm-engine/src/world/stories/nfl.rs",
-   "line": 141,
+   "line": 143,
    "text": "/// The bot that grades fourth downs in a season, by level (from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/finance/college.rs",
-   "line": 347,
+   "line": 306,
+   "text": "/// $3M: USA Today's NCAA finances and Knight-Newhouse, from memory;",
+   "status": "from memory"
+  },
+  {
+   "file": "crates/afm-engine/src/world/finance/college.rs",
+   "line": 373,
    "text": "/// contributions run about $4-8M (Knight-Newhouse, from memory). Proposed,",
    "status": "from memory"
   },
@@ -11470,7 +11497,7 @@
   },
   {
    "file": "crates/afm-engine/src/world/pro/market.rs",
-   "line": 1434,
+   "line": 1621,
    "text": "// franchise and a transition tag before (from memory, to check).",
    "status": "from memory"
   },
@@ -11488,7 +11515,7 @@
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 253,
+   "line": 260,
    "text": "/// week 8 from 2012, week 9 from 2024 (from memory, to verify).",
    "status": "from memory",
    "checked_by": "memory_checks.json trade_deadline",
@@ -11497,7 +11524,7 @@
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 262,
+   "line": 269,
    "text": "/// The negotiating window before free agency (2013 on, from memory): three",
    "status": "from memory",
    "checked_by": "memory_checks.json trade_deadline",
@@ -11506,55 +11533,55 @@
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 273,
+   "line": 280,
    "text": "/// The Pro Bowl of a season, from its Super Bowl `sb` (from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 282,
+   "line": 289,
    "text": "/// combine's workouts (medical checks only; from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 296,
+   "line": 303,
    "text": "/// from 2026 the second Wednesday of March. Days before 2012 from memory,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 342,
+   "line": 349,
    "text": "/// January (January 11, 2025 and January 10, 2026; from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 351,
+   "line": 358,
    "text": "/// The first College Football Playoff ranking (part D 32; from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 390,
+   "line": 397,
    "text": "/// The Senior Bowl of a season, from its Super Bowl `sb` (from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 397,
+   "line": 404,
    "text": "/// The first day of the two-day drafts before 1995 (from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 517,
+   "line": 524,
    "text": "// December (from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 810,
+   "line": 817,
    "text": "/// The NFL's dated steps by era (from memory, to verify): the trade",
    "status": "from memory"
   },
@@ -12121,8 +12148,14 @@
   },
   {
    "file": "docs/world-model.md",
-   "line": 717,
+   "line": 718,
    "text": "- **Group of 5 money (minor bug 150):** below the power conferences the annual fund carries the giving, not the seat donation, so a Group of 5 school's gifts are 2.6 times its collective's booster money and didn't halve ",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/world-model.md",
+   "line": 719,
+   "text": "- **A Group of 5 conference's name (realism audit item 10):** a school's sponsor and multimedia money and its ticket price rise with its conference's stature, the conference's per-school payout against the American's $7M",
    "status": "from memory"
   },
   {
@@ -12139,25 +12172,25 @@
   },
   {
    "file": "docs/game.md",
-   "line": 675,
+   "line": 714,
    "text": "- College kickoffs and networks are set 12 days ahead (the real 6- and 12-day picks), the first weeks from June 1; which game of a window goes to which network is by the game's draw (ranks, rivalry, the programs' standin",
    "status": "from memory"
   },
   {
    "file": "docs/game.md",
-   "line": 682,
+   "line": 721,
    "text": "- The stadium names of the FBS schools, the NFL's, the bowls' and the neutral sites' by their years, from memory.",
    "status": "from memory"
   },
   {
    "file": "docs/game.md",
-   "line": 1383,
+   "line": 1422,
    "text": "- Hall: the seniors' bar 16, the coach's case NFL wins / 10 + 5 a title with a bar of 20; contributors are not in the world. The Hall check counts players from 2010 against 6.3 (from memory) and coaches against 0.33.",
    "status": "from memory"
   },
   {
    "file": "docs/game.md",
-   "line": 1384,
+   "line": 1423,
    "text": "- Holdouts: the rookie-deal bar (push over 0.55, was from 2020) from 2011, when that CBA made a rookie-deal holdout's fines unwaivable (from memory).",
    "status": "from memory"
   },
@@ -12198,6 +12231,42 @@
    "status": "from memory"
   },
   {
+   "file": "docs/trials/realism-audit-seed321.md",
+   "line": 201,
+   "text": "- Real figures: `data/real-world/` (named with each number). Where I had no sourced figure it says \"from memory\".",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/trials/realism-audit-seed321.md",
+   "line": 238,
+   "text": "- World: an FBS program's strength correlates 0.90 with its own strength a year later, 0.79 ten years later and 0.76 twenty-five years later. Win share: 0.60 at one year (real 0.536), 0.37 at ten, 0.30 at twenty-five. Te",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/trials/realism-audit-seed321.md",
+   "line": 264,
+   "text": "- World: 38% of Heisman winners are quarterbacks (real 80%, from memory) and 24% of NFL MVPs (84%). 46% of Defensive Players of the Year come from the front seven (80%). 0.45 quarterbacks in the jersey top 10 (4).",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/trials/realism-audit-seed321.md",
+   "line": 278,
+   "text": "- World: 20.5 points a team game (real about 26, from memory; 15.5 at trial 10). Best sack season 82 (real about 40), best receiving season 1,601 yards (real about 2,500), most interceptions 9 (12).",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/trials/realism-audit-seed321.md",
+   "line": 290,
+   "text": "- World: MAC head coaches average $3.86M, Conference USA $3.73M, the Sun Belt $3.55M, the Mountain West $4.33M, the American $5.10M (real about $0.8M, $0.9M, $1.0M, $1.6M and $2.3M, USA Today's database from memory). The",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/trials/realism-audit-seed321.md",
+   "line": 308,
+   "text": "- World: the average GM has held his job 13.9 years (real 4 to 6, from memory).",
+   "status": "from memory"
+  },
+  {
    "file": "docs/trials/world-trial8.md",
    "line": 101,
    "text": "8. **Comp picks are still a third supplemental** (plain bug, fix 7 partly). 2021-2045: 12-27 formula picks a year (mean 19) and 5-20 supplemental (mean 13). Real: the formula gives nearly all 32 and supplemental picks fi",
@@ -12207,6 +12276,24 @@
    "file": "docs/trials/world-trial8.md",
    "line": 135,
    "text": "- Real counts marked \"from memory, to verify\" (the comp pick split, trades) need a source before tuning.",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/trials/sanity-check-seed402-all-findings.md",
+   "line": 7,
+   "text": "Everything the sanity check found is on this page, once. It found 15 things wrong in how the game runs, 20 causes in the screens and 31 small bugs. It found no system improvements: the seven it named were written from me",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/trials/sanity-check-seed402-all-findings.md",
+   "line": 18,
+   "text": "| IMPRESSION | Written from memory after the runs. Nobody looked for it at the time. A guess to test. |",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/trials/sanity-check-seed402-all-findings.md",
+   "line": 172,
+   "text": "The check found no system improvements by looking for them. After you asked, seven were written down from memory. All seven are IMPRESSION. Each one below shows what was logged under it, what nobody looked at, and what t",
    "status": "from memory"
   },
   {
@@ -12681,6 +12768,12 @@
    "file": "docs/trials/world-trial9.md",
    "line": 158,
    "text": "- Real counts marked \"from memory, to verify\" (draft-day trades, trades, elevations, first-year cash) need a source before tuning.",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/trials/sanity-check-seed402-hands-on.md",
+   "line": 5,
+   "text": "Cain asked for system improvements that lift the game to triple-A, found by playing and looking forward, not a bug list read back from memory. This is that pass.",
    "status": "from memory"
   }
  ],

@@ -580,6 +580,16 @@ pub(crate) fn subject_coach(w: &World, s: &Scene) -> Option<usize> {
     (one && s.a < w.coaches.len() as u64).then_some(s.a as usize)
 }
 
+/// The player a meeting is about, one of your men: a one-on-one, a
+/// parent's call, a rule break or an arrest, a second opinion, a star's
+/// ask. Closed when he leaves your team (sanity check J4,
+/// `leaving::close`).
+pub(crate) fn subject_player(s: &Scene) -> Option<u32> {
+    let one =
+        matches!(s.kind, Kind::OneOnOne | Kind::ParentCall | Kind::Discipline | Kind::SecondOpinion | Kind::StarPower);
+    (one && s.a <= u32::MAX as u64).then_some(s.a as u32)
+}
+
 /// Clears the calendar's "waiting on you" mark for a scene once it is held
 /// or handed, and the "still your call" lines an earlier talk about the
 /// same coach left: this meeting decided him.

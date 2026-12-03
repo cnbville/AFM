@@ -79,3 +79,34 @@ Mass moves (K1 to K4, O1-screens, O5) run one at a time. That is the main limit 
 ## Wave 1, My pick
 
 T1, V1, N1, K6. T1 is the keystone (Continue, Holiday, the pinned row, the inbox and Home all read it, so five later lanes wait on it). N1 is the sidebar, Cain's first complaint. V1 and K6 are small, touch nothing else, and fill the slots at once. The two trace lanes cost one world run each and no code: start them too only if Cain says yes to the run.
+
+## Status and start order (2026-12-02)
+
+Merged (14 of 28): N1 #696, N2 #700, N3+N4 #710, N5 #711, K1 #702, K6 #695, A1 #708, T1 #697, V1 #699, O1-engine #701, O2 #707, O3 #715, O4 #704, Y1 #706 and #714. Not started: the 14 below. Brief for each = its row in the lane table above + its item's pick in `sanity-check-seed402.md` ("Cain's answers", groups 1 to 8) + its cause in "Causes". Each brief adds: read `docs/reference/how-it-works/sidebar.md` and the merged lane's PR for the model it follows.
+
+Running beside them: speed lanes SP1 to SP7 (`speed-8gb-plan.md`) and hands-on J1, J4, J5, J6, J11, J14 mock-up (`sanity-check-seed402-hands-on-plan.md`).
+
+**Start now (no collision):**
+
+| Lane | Why it is clear | Keep out of |
+|---|---|---|
+| K2 | Screens and Showtime only; K1 and K6 merged | tables, empty states (K3, K4); `people.js` and the talk page lines J5 and J1 edit |
+| K5 | `app.js` `render` and `api()` error path; A1 and N1 merged, no running lane edits `app.js` | the confirm dialog A1 owns |
+| O1-screens | Date helper in the screens (engine half merged); different lines from K2 | `people.js`, the talk page (J5, J1) |
+| T5 | `folk/handoff.rs:280` and the signing day screen; T1 and A1 merged | `clock.rs` beyond adding its open-decisions item; `handoff.rs` `one_on_one` (J12 later) |
+| Small-bug lane (four of six) | "Returned 0 yards by #0", "about 0 weeks", hats reading "HOWA", "Your first spring" in September | the press conference mail (waits for T4) and the portal desk hover text (waits for J1 and J11) |
+
+**Wait:**
+
+| Lane | Waits on |
+|---|---|
+| T2 | SP3 (Lean Continue) merged: both change what Continue does and how it is measured |
+| T3 | T2 (same clock functions) and SP1 (#721, holiday command) merged |
+| T4 | SP3 (`lane_core/mail.rs`) merged. Then J2, J10 and J13 follow T4 and T6, as the hands-on plan says |
+| T6 | T4 (both edit mail and the inbox badge) |
+| K3 | K2 merged |
+| K4 | K3 merged |
+| H1 | K3 merged |
+| H2 | SP2 (#727, Home linker) merged; and it runs before J14's build (both edit Home) |
+| O5 | Last: every Rust lane that writes text (SP3 to SP7, T2 to T6, J lanes) merged; it touches the 411 `to_lowercase()` calls across the engine |
+| Small-bug lane, last two | T4 (press conference mail); J1 and J11 (portal desk) |

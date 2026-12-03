@@ -700,9 +700,15 @@ fn promise_row(
             json!({ "kept_by": "When your room names its captains, you name him one beside the men it votes. Off, you let the vote stand.", "off": p.terms.off })
         })
     });
+    // A man of yours in the portal is still yours until he lands: his
+    // promise stays open, marked (sanity check J4).
+    let portal = p.kept.is_none()
+        && matches!(p.to, PromiseTo::Player(id) if folk::person(w, id).is_some_and(|i| {
+            w.people[i].cal.portal.is_some() && Team::seat(w).is_some_and(|t| folk::leaving::on_books(w, i, t))
+        }));
     let mut v = json!({
         "index": k, "who": p.who, "what": p.words(), "made": date_text(p.made), "due": date_text(p.due),
-        "kept": p.kept, "quiet": p.quiet(), "public": p.public, "plan": plan,
+        "kept": p.kept, "quiet": p.quiet(), "public": p.public, "plan": plan, "portal": portal,
     });
     let state = if p.kept.is_none() {
         let s = folk::promise::standing(w, p);
@@ -949,8 +955,11 @@ fn rules(w: &World) -> Value {
         .iter()
         .filter(|x| x.1 >= w.today)
         .filter_map(|x| {
-            folk::person(w, x.0)
-                .map(|i| json!({ "link": folk::player_link(w, i), "through": date_text(x.1), "why": x.2 }))
+            // Your men only: a league's sit goes with a man who left
+            // (sanity check J4); one in the portal is still yours, marked.
+            folk::person(w, x.0).filter(|&i| folk::leaving::on_books(w, i, team)).map(|i| {
+                json!({ "link": folk::player_link(w, i), "through": date_text(x.1), "why": x.2, "portal": w.people[i].cal.portal.is_some() })
+            })
         })
         .collect();
     json!({

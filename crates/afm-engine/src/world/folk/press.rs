@@ -900,7 +900,7 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
                     .filter(|&d| d >= w.today)
                     .nth(1)
                     .unwrap_or(w.today.add(14));
-                w.folk.out.push((id, until, "suspended indefinitely".into()));
+                super::rules::sit(w, id, until, "suspended indefinitely".into(), Some(team));
                 w.folk.mine.hard = (w.folk.mine.hard + 0.1).min(1.0);
                 w.folk.mine.nudge(boss.key(), 0.03);
             }
