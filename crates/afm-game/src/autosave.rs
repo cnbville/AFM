@@ -418,6 +418,9 @@ fn ended(status: Option<i32>, said: &str, kept: bool) -> Phase {
 /// it couldn't, and leaves.
 #[cfg(unix)]
 fn child(write: impl FnOnce() -> std::io::Result<()>, mut tell: UnixStream) -> ! {
+    // The game's answer pipe is not this copy's to hold open: the host must
+    // see the game end even while a copy still writes (fresh load).
+    crate::host::close_answer_in_copy();
     // No sound: a message here could wait on a lock the game held.
     std::panic::set_hook(Box::new(|_| {}));
     // SAFETY: lowers this process's own priority.
