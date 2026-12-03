@@ -810,6 +810,9 @@ pub fn status(w: &World) -> Value {
         "for_you": crate::lane_core::for_you::next(w),
         "names": format!("{:?}", w.options.names),
         "unread": crate::lane_core::desk::unread(w),
+        // The inbox's quiet count beside the badge (sanity check T6): the
+        // badge counts what needs you, this the unread rest.
+        "quiet": crate::lane_core::desk::quiet(w),
         // The big moments to show: the stop's own, and one for a new recap
         // of what happened while you were away (sanity check T4).
         "reveals": w.career.as_ref().map_or(0, |c| c.desk.reveals.len() + usize::from(c.desk.fresh_recap().is_some())),

@@ -5,17 +5,27 @@
 //!
 //! A trip is a look in person or a call around a player (a practice, a
 //! game, a camp, a school call, a workout, a visit, a home visit, a call to
-//! his coaches); film from the office writes no letter. One letter for each
-//! scout a day, three players at most in it, the best first (proposed, not
-//! confirmed: letters from up to four people a day).
+//! his coaches); film from the office writes no letter. Up to four scouts
+//! a day, three players at most from each, the best first (proposed, not
+//! confirmed).
+//!
+//! Sanity check T6: a report that doesn't need you is a line of the
+//! department's weekly digest, the Monday after (`Desk::fold`); a find, a
+//! scout higher on a man than the room by `FIND_GAP` or more, keeps its own
+//! letter the day it lands (the gap is the one his gut call reads as
+//! "higher than the room", `lines::voice`; proposed, not confirmed).
 
 use super::Kind;
 use super::file::{self, Link, Speak};
 use super::lines::{self, Voice};
 use super::readers::{self, Staff};
 use crate::calendar::Date;
-use crate::world::desk::Head;
+use crate::world::desk::{self, Head};
 use crate::world::{Stage, World};
+
+/// How far above the room's read a scout must be for his report to be a
+/// find with its own letter (the gut call's "higher than the room").
+pub const FIND_GAP: f64 = 3.0;
 
 /// A trip writes a letter; film and measurements don't.
 fn trip(k: Kind) -> bool {
@@ -117,7 +127,7 @@ fn write(w: &mut World, staff: Staff, who: u32, players: &[(u32, Kind)]) {
     let mut ids: Vec<u32> = Vec::new();
     let mut name = String::new();
     let mut job = String::new();
-    let mut parts: Vec<(f64, String, u32)> = Vec::new();
+    let mut parts: Vec<(f64, String, u32, bool)> = Vec::new();
     for &(id, kind) in players {
         let Some(i) = super::place(w, id) else { continue };
         let (rds, looks, codes) = readers::evidence(w, staff, id);
@@ -176,26 +186,60 @@ fn write(w: &mut World, staff: Staff, who: u32, players: &[(u32, Kind)]) {
             talked(kind),
             file::sure_words(f.now.1),
         );
-        parts.push((centre, text, id));
+        parts.push((centre, text, id, centre - f.now.0 >= FIND_GAP));
     }
     if parts.is_empty() {
         return;
     }
     parts.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let n = parts.len().min(3);
+    parts.truncate(3);
+    let nfl = matches!(staff, Staff::Club(_));
+    let keys = if nfl { 1 << 7 } else { 1 << 2 };
+    let (finds, routine): (Vec<_>, Vec<_>) = parts.into_iter().partition(|p| p.3);
+    if !routine.is_empty() {
+        let lines: Vec<String> = routine.iter().map(|p| format!("{name}, {}: {}", day_name(w.today), p.1)).collect();
+        let ids: Vec<u32> = routine.iter().map(|p| p.2).collect();
+        let day = desk::digest_day(w.today);
+        let mut m = crate::world::storylines::credit::mail(
+            w,
+            &format!("l7digest{}", day.0),
+            Head::Memo,
+            "Scouting department".into(),
+            "Your staff".into(),
+            String::new(),
+        );
+        // One digest a week: its id names the week, not the day it opened.
+        m.id = 0x5701_D16E_0000_0000 ^ day.0 as u64;
+        m.date = day;
+        m.minute = desk::DIGEST_MINUTE;
+        m.org_line = "Scouting".into();
+        m.body = vec!["The week's reports from the road. Each one is in the player's file.".into()];
+        m.sign = "Scouting department".into();
+        m.keys = keys;
+        m.loud = 0;
+        if let Some(c) = w.career.as_mut() {
+            c.desk.fold(m, lines, &ids, |n| {
+                format!("From the road this week: {n} {}", crate::world::folk::noun(n, "trip"))
+            });
+        }
+    }
+    if finds.is_empty() {
+        return;
+    }
+    let parts = finds;
+    let n = parts.len();
     let first = name.split_whitespace().next().unwrap_or("").to_string();
     body.push(if n == 1 {
-        "Back from the trip. Here's what I've got.".into()
+        "Back from the trip, and I think I found one.".into()
     } else {
-        format!("Back from the road: {n} kids worth your time.")
+        format!("Back from the road: {n} kids I'm higher on than the room.")
     });
-    for (_, t, id) in parts.into_iter().take(3) {
+    for (_, t, id, _) in parts {
         body.push(t);
         ids.push(id);
     }
     body.push(format!("It's all in the file. {first}"));
-    let nfl = matches!(staff, Staff::Club(_));
-    let subject = if n == 1 { "From the road".to_string() } else { format!("From the road: {n} reports") };
+    let subject = if n == 1 { "From the road: a find".to_string() } else { format!("From the road: {n} finds") };
     let mut m = crate::world::storylines::credit::mail(
         w,
         &format!("l7letter{who}:{}", ids[0]),
@@ -206,9 +250,23 @@ fn write(w: &mut World, staff: Staff, who: u32, players: &[(u32, Kind)]) {
     );
     m.body = body;
     m.sign = name;
-    m.keys = if nfl { 1 << 7 } else { 1 << 2 };
+    m.keys = keys;
     m.about = Some((0, ids[0]));
     m.ids = ids;
     m.minute = 17 * 60 + (who % 90) as u16;
     crate::world::storylines::credit::send(w, m);
+}
+
+/// A day's name for a digest line.
+fn day_name(d: Date) -> &'static str {
+    use crate::calendar::Weekday;
+    match d.weekday() {
+        Weekday::Mon => "Monday",
+        Weekday::Tue => "Tuesday",
+        Weekday::Wed => "Wednesday",
+        Weekday::Thu => "Thursday",
+        Weekday::Fri => "Friday",
+        Weekday::Sat => "Saturday",
+        Weekday::Sun => "Sunday",
+    }
 }

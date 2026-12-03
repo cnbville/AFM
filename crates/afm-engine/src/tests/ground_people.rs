@@ -205,7 +205,13 @@ fn a_coach_who_moves_keeps_your_standing_and_his_successor_starts_known() {
     // What you built goes with him.
     assert_eq!(standing::points(&w, who, ph), 60.0);
     let mails = &w.career.as_ref().unwrap().desk.mails;
-    assert!(mails.iter().any(|m| m.subject.ends_with("moves on") && m.body[0].contains("goes with him")));
+    // A routine change is a line of the week's digest, the Monday after
+    // (sanity check T6), not a memo of its own.
+    let digest: Vec<_> = mails.iter().filter(|m| m.subject.starts_with("Your ground this week")).collect();
+    assert_eq!(digest.len(), 1, "one digest for the week");
+    assert_eq!(digest[0].date, crate::world::desk::digest_day(d.add(1)));
+    assert!(digest[0].body.iter().any(|l| l.contains("goes with him")));
+    assert!(digest[0].count >= 1 && !mails.iter().any(|m| m.subject.ends_with("moves on")));
     assert!(people::role(&w, who).contains(w.program_name(other)));
     // The new man heard about you from him.
     let new = hc(&w, h);

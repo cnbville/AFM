@@ -98,6 +98,9 @@ a { color: inherit; }
   font-size: 11px; font-style: normal; font-weight: 800; line-height: 18px; letter-spacing: 0; text-align: center; text-transform: none;
 }
 .side .sec .badge { margin-right: 6px; }
+/* The inbox's unread rest, quiet beside the count that needs you (sanity check T6). */
+.side .badge.quiet { background: transparent; color: var(--fg3); font-weight: 600; padding: 0 2px; }
+.side .badge.quiet + .badge { margin-left: 4px; }
 /* Save keeps its word; holiday, settings, bugs and the menu sit beside it as icons. */
 .side .foot { display: flex; gap: 2px; padding-top: 8px; border-top: 1px solid var(--hair); }
 .side .foot button.nav.save { flex: 1; min-width: 0; width: auto; white-space: nowrap; overflow: hidden; }
