@@ -710,7 +710,7 @@ screens.visits_desk = async () => {
   const homes = x.homes.length
     ? x.homes.map((h) => `<div class="item"><span class="when">${esc(h.date)}</span><span><span class="teamcell">${mark(h.opp, 20)}<span>vs ${teamLink(h.opp)}</span></span>${h.officials ? ` <small class="sub">· ${fcPlural(h.officials, "official visit")} set</small>` : ' <small class="sub">· no officials yet</small>'}</span></div>`).join("")
     : '<div class="empty">No home games left this season.</div>';
-  const rules = `<dl class="kv fc-rules"><dt>Official visits</dt><dd>Paid by you, 48 hours on campus. ${x.official_cap ? "Five per recruit and one per school" : "One per school, with no limit on how many a recruit takes (since July 1, 2023)"}; seniors from September 1${x.junior_officials ? ", juniors April 1 to June 30" : ""}. Never in a dead period.</dd>
+  const rules = `<dl class="kv fc-rules"><dt>Official visits</dt><dd>Paid by you, 48 hours on campus. ${x.official_cap ? "Five per recruit and one per school" : "One per school, with no limit on how many a recruit takes (since 1 July 2023)"}; seniors from 1 September${x.junior_officials ? ", juniors 1 April to 30 June" : ""}. Never in a dead period.</dd>
     <dt>Unofficial visits</dt><dd>Paid by the family, any number, outside dead periods.</dd>
     <dt>Home visits</dt><dd>The head coach in his family's living room: seniors only, in a contact period, once a cycle.</dd>
     <dt>Drop-ins</dt><dd>Watching him practise at his school in an evaluation period: no talking off campus.</dd></dl>`;
@@ -791,7 +791,7 @@ screens.portal_desk = async () => {
       { k: "role", t: "Last role", l: true, div: true, v: (r) => r.role || "", f: (r) => esc(r.role || "-") },
       { k: "read", t: "Read", tip: "Your staff's read from his tape", v: (r) => mid(r.read), f: (r) => range(r.read, null, { p: r.id, k: "ovr" }) },
       { k: "why", t: "Why he left", l: true, wrap: true, div: true },
-      { k: "days", t: "Decides", tip: "When he means to choose", f: (r) => `<span title="${esc(fcIn(r.days))}">${esc(String(r.decide || "").replace(/ \d{4}$/, ""))}</span>` },
+      { k: "days", t: "Decides", tip: "When he means to choose", f: (r) => `<span title="${esc(fcIn(r.days))}">${esc(r.decide || "")}</span>` },
       { k: "sits", t: "", l: true, v: (r) => (r.sits ? 1 : 0), f: (r) => (r.sits ? '<span class="st-pill gold" title="He would sit out a season with you">Sits a year</span>' : "") },
       { k: "offered", t: "Your offer", l: true, div: true, v: (r) => (r.offered ? 1 : 0), f: (r) => (r.committed ? '<span class="st-pill good">Told you yes</span>' : r.offered ? `<span class="fc-rowacts"><span class="st-pill good">Offered</span>${nilIn(r)}<button class="st-btn small primary" data-fc="poffer" data-id="${r.id}" data-fcsave hidden>Change</button><button class="st-btn small glass" data-fc="ppull" data-id="${r.id}">Pull</button></span>` : `<span class="fc-rowacts">${nilIn(r)}<button class="st-btn small primary" data-fc="poffer" data-id="${r.id}">Offer</button></span>`) },
     ];
@@ -870,9 +870,9 @@ screens.nil_desk = async () => {
   const b = x.budget;
   const aid = fcAidTiles(cap && cap.scholarships);
   if (!x.era) {
-    return `<div class="film">${fcHero({ label: `${teamLink(x.team)} · Money`, title: "NIL", line: "<span>Before July 1, 2021 a college player can't be paid for his name, image or likeness.</span>", panel: aid.length ? `<h2>Scholarships <small>${esc(cap.level_name || "")}</small></h2>${fcTiles(aid)}` : "" })}
+    return `<div class="film">${fcHero({ label: `${teamLink(x.team)} · Money`, title: "NIL", line: "<span>Before 1 July 2021 a college player can't be paid for his name, image or likeness.</span>", panel: aid.length ? `<h2>Scholarships <small>${esc(cap.level_name || "")}</small></h2>${fcTiles(aid)}` : "" })}
   <div class="pad fc-pad"><div class="fc-bar"><span></span>${fcGoto([["roster", "Squad"], ["portal_desk", "Transfer portal"], ["recruit_board", "Recruiting board"]])}</div>
-    <div class="panel"><div class="empty">The NCAA's amateur rules hold: scholarships, cost of attendance and nothing more. NIL opens on July 1, 2021.</div></div></div></div>`;
+    <div class="panel"><div class="empty">The NCAA's amateur rules hold: scholarships, cost of attendance and nothing more. NIL opens on 1 July 2021.</div></div></div></div>`;
   }
   // Every NIL dollar is yours (Cain, 2026-11-07): you set each player's
   // revenue share and, from July 2025, his collective deal too, which NIL Go
@@ -914,12 +914,12 @@ screens.nil_desk = async () => {
     { k: "left", t: "Yrs left" },
     { k: "role", t: "Role", l: true, v: (r) => r.role || "", f: (r) => esc(r.role || "-") },
     { k: "read", t: "Read", v: (r) => mid(r.read), f: (r) => range(r.read, null, { p: r.id, k: "ovr" }) },
-    { k: "now", t: "Paid last year", div: true, tip: "What his school and collective paid him last July 1, his own deals apart", f: (r) => (r.now ? money(r.now) : '<span class="muted">-</span>') },
+    { k: "now", t: "Paid last year", div: true, tip: "What his school and collective paid him last 1 July, his own deals apart", f: (r) => (r.now ? money(r.now) : '<span class="muted">-</span>') },
     { k: "brand", t: "His own deals", tip: "Brand and ad money he earns himself, apart from yours (a public estimate for the year)", v: (r) => r.brand || 0, f: (r) => (r.brand ? money(r.brand) : '<span class="muted">-</span>') },
     { k: "followers", t: "Followers", tip: "Social media followers, every platform", v: (r) => r.followers || 0, f: (r) => (r.followers ? fcFollow(r.followers) : '<span class="muted">-</span>') },
     { k: "camera", t: "On camera", l: true, hide: true, tip: "His position coach's word for how he comes across in front of a camera", f: (r) => `<span class="sub">${esc(r.camera || "")}</span>` },
     { k: "market", t: "Market price", tip: "What a rival would pay a year to take him, both pots: the best top bid from a school where he would start or rotate, never past yours. Blank where no rival would play him", v: (r) => r.market || 0, f: (r) => (r.market ? `<b>${money(r.market)}</b>` : '<span class="muted">-</span>') },
-    { k: "usual", t: "Roster split", div: true, tip: "The going rate: his share of your revenue share by role, play, stars and position, the split schools pay their rosters on July 1. A star's market price can be far above it. Only a guide", f: (r) => going(r.usual) },
+    { k: "usual", t: "Roster split", div: true, tip: "The going rate: his share of your revenue share by role, play, stars and position, the split schools pay their rosters on 1 July. A star's market price can be far above it. Only a guide", f: (r) => going(r.usual) },
     { k: "deal", t: two ? "Your share" : "Yours", v: (r) => r.deal || 0, f: (r) => box(r, "deal", r.deal) + setBtn(r) },
     ...(two
       ? [
@@ -1190,7 +1190,7 @@ document.addEventListener(
       case "woaward": fcDo("college_scholarship", { id }); break;
       case "wohold": fcDo("tryout_hold", {}); break;
       case "wokeep": fcDo("tryout_keep", { id }); break;
-      case "nilclear": if (await sure("Clear every deal?", "Every box on the roster goes to $0. A blank box pays nothing on July 1 until you set it.", "Clear them")) fcDo("nil_clear", {}); break;
+      case "nilclear": if (await sure("Clear every deal?", "Every box on the roster goes to $0. A blank box pays nothing on 1 July until you set it.", "Clear them")) fcDo("nil_clear", {}); break;
     }
   },
   true,

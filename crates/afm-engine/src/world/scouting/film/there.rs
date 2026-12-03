@@ -11,7 +11,7 @@
 //!   the drills and one-on-ones, offer on the spot; a high school coach
 //!   takes his team to a college's team camp, where his players get seen.
 //! - Signing day (SK38) and combine week (SK39) are rooms the game builds
-//!   from the day's signings and the week's numbers (`signings`, `combine`).
+//!   from the day's letters and the week's numbers (`letters`, `combine`).
 //!
 //! Times and sizes are Claude's, proposed, not confirmed.
 
@@ -648,18 +648,38 @@ pub fn team_camp(w: &mut World, program: usize) -> Result<String, String> {
 
 // --- Signing day (SK38) and combine week (SK39) -----------------------------------------------
 
-/// Today's signings for your room: (id, his name, school he signed with,
-/// yours, a flip from another commitment, his ceremony line).
-pub fn signings(w: &World) -> Vec<(u32, String, usize, bool, bool, String)> {
+/// One letter of signing day (SK38; lane T5 of the seed 402 sanity check):
+/// a recruit your room follows who signed today.
+#[derive(Clone, Debug)]
+pub struct Letter {
+    /// His index in `people`.
+    pub i: usize,
+    /// The school he signed with.
+    pub program: usize,
+    /// He signed with your program.
+    pub ours: bool,
+    /// He signed somewhere other than where he was committed.
+    pub flip: bool,
+    /// His ceremony, in a line.
+    pub line: String,
+}
+
+/// Today's letters for your room: every recruit who signed today with your
+/// program, or holding your offer, or on your recruiting board or your
+/// players list, or a player of your high school; yours first.
+pub fn letters(w: &World) -> Vec<Letter> {
     let d = w.today;
     let mine = match readers::seat_staff(w) {
         Some(Staff::Program(c)) => Some(c),
         _ => None,
     };
     let school = crate::world::scouting::hs::school(w);
-    let board: std::collections::HashSet<u32> = w.scouting.dept.my_players.iter().map(|f| f.id).collect();
+    let mut board: std::collections::HashSet<u32> = w.scouting.dept.my_players.iter().map(|f| f.id).collect();
+    if mine.is_some() {
+        board.extend(w.front_office.college.board.iter().map(|t| t.id));
+    }
     let mut out = Vec::new();
-    for p in &w.people {
+    for (i, p) in w.people.iter().enumerate() {
         let Some(s) = p.cal.signed.filter(|s| s.date == d) else { continue };
         let ours = Some(s.program) == mine;
         let of_school = school == Some(p.hs);
@@ -667,17 +687,24 @@ pub fn signings(w: &World) -> Vec<(u32, String, usize, bool, bool, String)> {
         if !(ours || of_school || offered || board.contains(&p.player.id)) {
             continue;
         }
-        let flip = s.flipped;
         let hats = key_uniform(0x4A75 ^ d.0 as u64, p.player.id as u64) < 0.6;
         let line = if hats {
             format!("At his school's ceremony {} reaches past the other hats on the table.", p.name)
         } else {
             format!("{} signs at his kitchen table with his family around him.", p.name)
         };
-        out.push((p.player.id, p.name.clone(), s.program, ours, flip, line));
+        out.push(Letter { i, program: s.program, ours, flip: s.flipped, line });
     }
-    out.sort_by_key(|x| (std::cmp::Reverse(x.3), x.0));
+    out.sort_by_key(|x| (std::cmp::Reverse(x.ours), w.people[x.i].player.id));
     out
+}
+
+/// When signing day's letters land: the office hour's compliance step (10
+/// AM Eastern), which files the whole day's signings at once
+/// (`recruiting::signing_stage`). Every letter shows that moment on your
+/// clock: none has an hour of its own (lane T5).
+pub fn letters_at(w: &World) -> crate::calendar::Moment {
+    crate::calendar::zone::moment(w.today, crate::world::clock::hour::OFFICE)
 }
 
 /// Is today a signing day (the early period's first day or February's)?

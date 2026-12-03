@@ -23,20 +23,26 @@ let apiBusy = 0;
 const BIG_NO = "\u2063";
 // The latest change to your own lists, for its toast's undo (lane A1).
 let apiUndo = null;
-async function api(cmd, args = {}) {
+// `opts.busy` puts up the busy box with those words while the game works,
+// and takes it down while its question is open (a step of the clock that
+// asks first, lane T5: "Finish the day"). The caller hides it after.
+async function api(cmd, args = {}, opts = {}) {
   apiBusy++;
   try {
     let r;
     try {
+      if (opts.busy) showBusy(opts.busy);
       r = await apiCall(cmd, args);
     } catch (e) {
       const ask = bigAsk(e);
       if (!ask) throw e;
       // The dialog waits on you, not on the game.
       apiBusy--;
+      if (opts.busy) hideBusy();
       let yes = false;
       try { yes = await bigSure(ask); } finally { apiBusy++; }
       if (!yes) throw new Error(BIG_NO);
+      if (opts.busy) showBusy(opts.busy);
       r = await apiCall(cmd, { ...args, confirmed: true });
     }
     // Your own lists: the screen's own toast carries the undo, or this one does.
@@ -528,7 +534,7 @@ function crumbHtml() {
 
 // ---------- screens ----------
 const screens = {};
-const CRUMBS = { home: "Home", inbox: "Inbox", news: "News", calendar: "Calendar", roster: "Squad", depth: "Depth chart", training: "Training", recruiting: "Recruiting", contracts: "Contracts", player: "Player", schedule: "Schedule", games: "Game pages", game: "Game", standings: "Standings", staff: "Staff", coach: "Coach", team: "Team", search: "Search", you: "Your profile", myplayers: "My players", leaders: "Leaderboards", history: "History", settings: "Settings", compare: "Compare", studio: "Live" };
+const CRUMBS = { home: "Home", inbox: "Inbox", news: "News", calendar: "Calendar", roster: "Squad", depth: "Depth chart", training: "Training", recruiting: "Recruiting", contracts: "Contracts", player: "Player", schedule: "Schedule", games: "Game pages", game: "Game", standings: "Standings", staff: "Staff", coach: "Coach", team: "Team", search: "Search", you: "Your profile", myplayers: "My players", leaders: "Leaderboards", history: "History", settings: "Settings", compare: "Compare", studio: "Live", signingday: "Signing day" };
 
 // ---------- your team's screens (section 8; Lanes 10, 11 and 2 deepen them) ----------
 const CLASSES = ["Fr", "So", "Jr", "Sr"];
@@ -866,18 +872,19 @@ window.addEventListener("resize", fitBoxes);
 // game's autosave.rs: a copy of the process writes the file, so nothing
 // here waits). The screen only asks every 30 seconds whether it is time and
 // shows one quiet line over the Save button: "Saving in the background",
-// then "Autosaved 14:32". It is never a box and never takes focus.
+// then "Autosaved 2:32 PM" (this computer's clock, in the game's hour form,
+// dates.js). It is never a box and never takes focus.
 const AUTO = { state: "idle", at: null, note: "", ticking: false, poll: 0 };
 function autosaveHtml() {
   if (AUTO.state === "saving") return '<i class="pulse"></i><span>Saving in the background</span>';
-  const t = AUTO.at ? AUTO.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  const t = AUTO.at ? clockOfTime(AUTO.at) : "";
   if (AUTO.state === "saved") return `<span>Autosaved ${esc(t)}</span>`;
   if (AUTO.state === "failed") return `<span class="bad" title="${esc(AUTO.note)}">Autosave failed ${esc(t)}: save by hand</span>`;
   return "";
 }
 function autosaveSee(r) {
   AUTO.state = r && r.state ? r.state : "idle";
-  if (r && r.age != null) AUTO.at = new Date(Date.now() - r.age * 1000);
+  if (r && r.age != null) AUTO.at = Date.now() - r.age * 1000;
   AUTO.note = (r && r.note) || "";
   const el = $("#autosave");
   if (el) el.innerHTML = autosaveHtml();
@@ -1207,7 +1214,7 @@ function sure(title, note, ok = "Go on") {
 function leaveCareer() {
   if (!(S.status && S.status.you)) return Promise.resolve(true);
   const since = S.savedOn ? (S.savedOn === S.status.today ? "You saved today." : `Your last save was on ${S.savedOn}; the days since then are lost.`) : "You haven't saved this career yet: all of it is lost.";
-  const auto = AUTO.state === "saved" && AUTO.at ? ` Your autosave from ${AUTO.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} stays on the Load page.` : "";
+  const auto = AUTO.state === "saved" && AUTO.at ? ` Your autosave from ${clockOfTime(AUTO.at)} stays on the Load page.` : "";
   return sure("Close the career you have open?", `${since}${auto} Save first from the sidebar if you want to keep it.`, "Close it");
 }
 

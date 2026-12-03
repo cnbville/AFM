@@ -1020,7 +1020,7 @@ fn started(w: &World) -> Value {
             let d = def(&t.key)?;
             let (ask, _) = task_text(w, me, &t.key);
             Some(json!({
-                "key": t.key, "day": date_text(t.day), "title": d.title, "text": ask,
+                "key": t.key, "day": afm_engine::calendar::day_text(t.day), "title": d.title, "text": ask,
                 "go": d.go, "button": d.button, "page": d.page, "done": t.done,
                 "today": t.day == today, "act": d.look.is_empty(),
             }))

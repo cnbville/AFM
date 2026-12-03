@@ -1,0 +1,35 @@
+/* Signing day's board (lane T5): a live studio in your colours, the war
+   room's vocabulary (st-room, glass columns, a NowCard, feeds). */
+.sg-room { min-height: 100%; }
+.sg-in { display: grid; gap: 16px; padding: 22px 26px 30px; }
+.sg-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 24px; flex-wrap: wrap; }
+.sg-h { margin: 4px 0 0; font-size: clamp(30px, 3.6vw, 50px); line-height: .95; }
+.sg-go { display: flex; gap: 8px; }
+.sg-now { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 20px 24px; border-radius: 26px; }
+.sg-now h1 { margin: 2px 0 4px; font-size: clamp(24px, 2.8vw, 38px); }
+.sg-now p { margin: 0; color: var(--fg2); font-size: 14px; max-width: 760px; }
+.sg-facts { display: flex; gap: 18px; }
+.sg-facts span { display: grid; justify-items: end; color: var(--fg2); font-size: 12px; }
+.sg-facts b { font-size: 30px; line-height: 1; font-stretch: 70%; font-weight: 900; color: var(--fg); font-variant-numeric: tabular-nums; }
+.sg-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.sg-col { display: grid; gap: 10px; align-content: start; padding: 14px 16px; border-radius: 22px; min-width: 0; }
+.sg-col h2 { margin: 0; font-size: 15px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sg-col h2 small { color: var(--fg3); font-size: 12px; font-weight: 500; text-align: right; }
+.sg-list, .sg-feed { max-height: 56vh; overflow: auto; }
+.sg-list li { grid-template-columns: 62px minmax(0, 1fr) auto; }
+.sg-feed li { grid-template-columns: 50px 62px minmax(0, 1fr) auto; }
+.sg-feed .n { font-size: 13px; }
+.sg-feed li.sg-ours { box-shadow: inset 3px 0 0 var(--good); }
+.sg-st .stars { font-size: 10px; letter-spacing: 0; }
+.sg-r { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.sg-r small { color: var(--fg2); font-size: 12px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-sec { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--hair); }
+.sg-dim { color: var(--fg3); font-size: 12px; }
+.sg-pad { padding: 6px 2px; }
+.sg-foot { padding-top: 6px; border-top: 1px solid var(--hair); }
+
+@media (max-width: 1200px) {
+  .sg-cols { grid-template-columns: 1fr; }
+  .sg-now { grid-template-columns: 1fr; }
+  .sg-facts span { justify-items: start; }
+}
