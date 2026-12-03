@@ -141,6 +141,22 @@ fn game_day_from_the_morning_to_the_game_page() {
     let w = g.world.as_ref().unwrap();
     let podium = w.folk.scenes.iter().filter(|s| s.title == "Postgame press conference");
     assert!(podium.clone().all(|s| s.done && s.handed.is_some()), "the night handed the podium on");
+    // Its memo from the communications office comes with the final whistle,
+    // a quarter hour before the podium, not with the morning's post twelve
+    // hours before kickoff (sanity check seed 402).
+    let mut memos = 0;
+    for s in podium {
+        let id = afm_engine::world::folk::letters::SCENE_LETTER ^ u64::from(s.id);
+        let m = w.career.as_ref().and_then(|c| c.desk.mails.iter().find(|m| m.id == id)).expect("the podium's memo");
+        let at = i64::from(s.date.days_to(m.date)) * 1440 + i64::from(m.minute);
+        assert_eq!(
+            at,
+            i64::from(s.minute.expect("the podium has its hour")) - 15,
+            "the memo comes at the final whistle"
+        );
+        memos += 1;
+    }
+    assert!(memos > 0, "the game day's podium wrote its memo");
     let k = day["game"]["index"].as_u64().expect("the day kept your game");
     let page = ok(&mut g, "game_page", json!({ "index": k }));
     let kept: Vec<i64> = page["sides"].as_array().unwrap().iter().map(|s| s["score"].as_i64().unwrap()).collect();

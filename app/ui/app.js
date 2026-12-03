@@ -58,7 +58,11 @@ async function api(cmd, args = {}, opts = {}) {
 async function apiCall(cmd, args) {
   if (window.__TAURI__ && window.__TAURI__.core) {
     // The Mac app rejects with the game's message as a plain string.
-    try { return await window.__TAURI__.core.invoke("call", { cmd, args }); } catch (e) { throw callError(e && e.message ? e.message : String(e), "game"); }
+    try { return await window.__TAURI__.core.invoke("call", { cmd, args }); } catch (e) {
+      const m = e && e.message ? e.message : String(e);
+      if (m.startsWith(GAME_STOPPED)) gameStopped(m);
+      throw callError(m, "game");
+    }
   }
   // The browser build: a server that stopped, or an answer that isn't the
   // game's, says so in words, not as the browser's "Failed to fetch".
@@ -71,6 +75,21 @@ async function apiCall(cmd, args) {
   }
   if (j.err !== undefined) throw callError(j.err, "game");
   return j.ok;
+}
+// The game ran in its own process and that process stopped on an error (the
+// app starts a fresh one, with no world open): the window stays up, says so
+// and goes to the start page, where your last save and your autosave wait on
+// the Load page (fresh load, `host.rs`). Said once for a burst of calls.
+const GAME_STOPPED = "The game stopped on an error.";
+let gameStoppedAt = 0;
+function gameStopped(m) {
+  if (Date.now() - gameStoppedAt < 3000) return;
+  gameStoppedAt = Date.now();
+  S.status = null;
+  S.back = []; S.fwd = [];
+  if (typeof PG !== "undefined") PG.loaded = null;
+  go("start", {}, { push: false, root: true });
+  toast(plain(m));
 }
 // A failed call says where it failed (sanity check seed 402, K5): `from`
 // "game" is the game's own answer, "link" the line to it. A screen's own

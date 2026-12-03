@@ -1819,3 +1819,13 @@ Every career writes the world log beside its save (`name.afmlog` next to `name.a
 - Storing ratings as 4-byte floats changes results per seed slightly (rounding), so a seed no longer rebuilds a pre-build world exactly. Accepted because the section 8 build changes the world anyway.
 - Season records keep 8-byte values (an exact-size list of 136-byte rows since the final build); making the values 4-byte would move results per seed, so it waits for a build that may move them.
 - Engine stats: a throwaway is no longer a target for any receiver, and a sack with no rusher on the quarterback (he went down to a tackle) goes to the tackler, so the box score's sacks match the play by play.
+
+## Fresh load: the game in its own process (speed lane SP8, 2026-12-03)
+
+Spec: `docs/design/fresh-load.md` (Cain agreed to the design and its four questions on 2026-12-02). How it works: `docs/reference/how-it-works/saves.md`, "Fresh load".
+
+- On the Mac the game runs in a second process, the app's own program started again with `--game` (`crates/afm-game/src/host.rs`). The app keeps the window, the updater and the Keychain. A load, an open, a play-on or a build that would free a held world first starts a fresh game and ends the old one, so the system drops the old world's memory at once instead of reading it back from swap to free it.
+- A load while a world downloads or builds, and a load with an update installed and waiting, run in the game as it is (Cain's questions 3 and 4).
+- A crash no longer says "restart AFM": the window stays up, says the game stopped, and goes to the start page, where your last save and your autosave wait on the Load page. The panic's words go to `logs/crash.log` in the game folder.
+- Nothing plays differently: the same commands give the same bytes through the host as straight to `Game` (`tests/fresh_load.rs`, `tests/fresh_load_world.rs`).
+- Measure: `AFM_FRESH_LOAD=1 afm_play` serves the browser build through the same path; the speed lanes' capped run (3 GB) reads a load against an open. Not measured in this build (see "Done when" in the spec: SP11 or the next iMac pass).

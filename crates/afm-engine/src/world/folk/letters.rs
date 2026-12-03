@@ -7,7 +7,7 @@
 use super::Team;
 use super::cast::{self, CastRef, Role};
 use super::scene::{Kind, Scene, Who};
-use crate::calendar::date_text;
+use crate::calendar::{Date, date_text};
 use crate::world::World;
 use crate::world::desk::{Head, Mail};
 
@@ -203,6 +203,7 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
     };
     body.push(format!("{open}."));
     let id = SCENE_LETTER ^ s.id as u64;
+    let (date, minute) = filed_at(w, s);
     let c = w.career.as_mut().expect("career");
     if c.desk.has(id) {
         return;
@@ -214,8 +215,8 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
     };
     c.desk.mails.push(Mail {
         id,
-        date: w.today,
-        minute: 7 * 60 + 20 + (s.id % 50) as u16,
+        date,
+        minute,
         head,
         org,
         org_line,
@@ -244,6 +245,26 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
         job: None,
     });
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));
+}
+
+/// When a scene's letter is filed, on your local clock: with the morning's
+/// post (7:20 to 8:09 AM, spread by the scene's number), except the postgame
+/// press conference's memo, which the communications office sends as the
+/// final whistle blows, a quarter hour before the podium. Written in the
+/// morning it sat on the desk twelve hours before kickoff (sanity check
+/// seed 402); a game that ends after midnight files it on the next day.
+fn filed_at(w: &World, s: &Scene) -> (Date, u16) {
+    let morning = (w.today, 7 * 60 + 20 + (s.id % 50) as u16);
+    if !super::press::postgame(s) {
+        return morning;
+    }
+    match w.seat_game_window(s.date) {
+        Some((_, whistle)) => {
+            let at = w.local(whistle);
+            (at.date, at.minute)
+        }
+        None => morning,
+    }
 }
 
 /// The takeover's first two weeks as the welcome letter's table: every
