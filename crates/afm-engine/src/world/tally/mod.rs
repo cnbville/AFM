@@ -313,7 +313,7 @@ impl World {
         }
         // Lane NB7: each team's closing rating and what its roster brought.
         let ratings = super::power::closing(&super::power::games_of_frames(&self.tallies.games.frames));
-        let talent = self.close_talent(season);
+        let talent = self.close_talent(season, None);
         for s in self.tallies.squads.seasons.values_mut() {
             if let Some(r) = ratings.get(&(s.level, s.team)) {
                 s.rating = vec![r.off as f32, r.def as f32, r.games as f32];
@@ -409,19 +409,21 @@ impl World {
     /// What each college and high school roster brought this season (lane
     /// NB7): at college the recruiting stars of the men who played, at high
     /// school its regular starters and the seniors among them. Only reads.
-    fn close_talent(&self, season: i32) -> std::collections::HashMap<(u8, u32), Vec<f32>> {
-        let by_id: std::collections::HashMap<u32, usize> =
-            self.people.iter().enumerate().map(|(k, p)| (p.player.id, k)).collect();
+    /// `only`: one level's rows alone (a page of one level; the high
+    /// schools' starters are most of the people list).
+    fn close_talent(&self, season: i32, only: Option<Level>) -> std::collections::HashMap<(u8, u32), Vec<f32>> {
+        let wanted = |l: Level| only.is_none_or(|o| o == l);
+        let find = self.person_finder();
         let mut out = std::collections::HashMap::new();
         // College: (sum of stars, men) all, offense, defense, and the
         // four and five star men, of those who took a snap on offense or
         // defense.
         let mut acc: std::collections::HashMap<u32, [f32; 7]> = std::collections::HashMap::new();
         for (_, p) in self.tallies.players.rows() {
-            if p.level != Level::College as u8 || p.snaps[0] + p.snaps[1] == 0 {
+            if !wanted(Level::College) || p.level != Level::College as u8 || p.snaps[0] + p.snaps[1] == 0 {
                 continue;
             }
-            let Some(&k) = by_id.get(&p.id) else { continue };
+            let Some(k) = find.at(self, p.id) else { continue };
             let stars = self.people[k].stars as f32;
             let e = acc.entry(p.team).or_default();
             e[0] += stars;
@@ -439,10 +441,10 @@ impl World {
             );
         }
         // High school: regular starters and the seniors among them.
-        for s in self.tallies.squads.seasons.values().filter(|s| s.level == Level::Hs as u8) {
+        for s in self.tallies.squads.seasons.values().filter(|s| wanted(Level::Hs) && s.level == Level::Hs as u8) {
             let mut v = [0f32; 4];
             for &(id, o, d) in &s.starters {
-                let senior = by_id.get(&id).is_some_and(|&k| self.people[k].class_of == season + 1);
+                let senior = find.at(self, id).is_some_and(|k| self.people[k].class_of == season + 1);
                 for (unit, starts) in [(0, o), (1, d)] {
                     if squads::regular(starts, s.games) {
                         v[unit] += 1.0;
@@ -457,13 +459,14 @@ impl World {
         out
     }
 
-    /// What each college and high school roster has brought so far in the
-    /// open season, read as the close reads it (lane NB11's coach pages).
-    pub fn tally_talent_now(&self) -> std::collections::HashMap<(u8, u32), Vec<f32>> {
+    /// What each roster at a level (college or high school) has brought so
+    /// far in the open season, read as the close reads it (lane NB11's
+    /// coach pages).
+    pub fn tally_talent_now(&self, level: Level) -> std::collections::HashMap<(u8, u32), Vec<f32>> {
         if !self.tallying() {
             return Default::default();
         }
-        self.close_talent(self.tallies.season)
+        self.close_talent(self.tallies.season, Some(level))
     }
 
     /// The seasons with tallies, oldest first (the open one last).
@@ -780,7 +783,10 @@ impl World {
     /// played is worked out from the world as it stands.
     pub fn tally_money(&self, level: Level, season: i32, team: u32) -> Option<money::Row> {
         if season == self.tallies.season {
-            return money::rows(self, season).into_iter().find(|r| r.0 == money::key(level, team)).map(|r| r.1);
+            return money::rows_at(self, season, Some(level))
+                .into_iter()
+                .find(|r| r.0 == money::key(level, team))
+                .map(|r| r.1);
         }
         let mut out = None;
         let _ = self.tally_get("money", season, &[money::key(level, team)], |_, r| out = file::decode(r));
@@ -790,7 +796,11 @@ impl World {
     /// Every team's money at a level in a season.
     pub fn tally_money_level(&self, level: Level, season: i32) -> Vec<money::Row> {
         if season == self.tallies.season {
-            return money::rows(self, season).into_iter().filter(|r| r.1.level == level as u8).map(|r| r.1).collect();
+            return money::rows_at(self, season, Some(level))
+                .into_iter()
+                .filter(|r| r.1.level == level as u8)
+                .map(|r| r.1)
+                .collect();
         }
         let mut out = Vec::new();
         let _ = self.tally_each("money", season, |k, r| {

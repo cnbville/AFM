@@ -56,6 +56,25 @@ fn the_desk_files_answers_and_clears_its_mail() {
     // Every page finds people by binary search on their id (`person_index`).
     let w = g.world.as_ref().unwrap();
     assert!(w.people.windows(2).all(|p| p[0].player.id < p[1].player.id), "people stay in id order");
+    // Speed lane SP4: the Data pages and the desks find a man by that
+    // binary search (`World::person_at`) or the sampled finder
+    // (`PersonFinder`), not a map of everyone; for every id the open
+    // tallies hold, and ids no one holds, both find the place the map found.
+    let by_id: std::collections::HashMap<u32, usize> =
+        w.people.iter().enumerate().map(|(k, p)| (p.player.id, k)).collect();
+    let mut ids: Vec<u32> = w.tallies.players.rows().iter().map(|(_, p)| p.id).collect();
+    for (_, s) in w.tallies.squads.rows() {
+        ids.extend(s.starters.iter().map(|x| x.0));
+    }
+    assert!(!ids.is_empty(), "the tallies hold men");
+    let last = w.people.last().map_or(0, |p| p.player.id);
+    ids.extend([0, 1, last, last + 1, u32::MAX]);
+    ids.extend(w.people.iter().step_by(97).flat_map(|p| [p.player.id, p.player.id + 1]));
+    let find = w.person_finder();
+    for id in ids {
+        assert_eq!(w.person_at(id), by_id.get(&id).copied(), "player {id}");
+        assert_eq!(find.at(w, id), by_id.get(&id).copied(), "player {id}, the finder");
+    }
     let mail = ok(&mut g, "mail", json!({}));
     let rows = mail["rows"].as_array().unwrap();
     assert!(rows.iter().any(|r| r["id"] == id.as_str()), "the saved welcome letter stays");
