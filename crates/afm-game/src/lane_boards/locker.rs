@@ -16,6 +16,7 @@ use afm_engine::world::charts::pair_chemistry;
 use afm_engine::world::folk::ties::Kind;
 use afm_engine::world::folk::{Team, life, rules, takeover, talks, ties};
 use afm_engine::world::people::Why;
+use afm_engine::world::stay_seen::Seer;
 use serde_json::{Value, json};
 
 use crate::Reply;
@@ -96,6 +97,9 @@ pub fn board(w: &World) -> Reply {
     let on: HashMap<u32, usize> = roster.iter().map(|&i| (w.people[i].player.id, i)).collect();
     let captains: HashSet<usize> = takeover::captains_of(w, team).into_iter().collect();
     let council = &w.folk.rules.council;
+    // Your staff's read of who might leave (sanity check J1): what they think
+    // is on a man's mind never reads his lean itself.
+    let seer = Seer::new(w);
     let starters = starters_of(w, &roster, &on);
     let starter: HashSet<usize> = starters.iter().flat_map(|(_, v)| v.iter().copied()).collect();
 
@@ -208,7 +212,7 @@ pub fn board(w: &World) -> Reply {
     // Snaps this season.
     let snaps = snap_shares(w);
     let nodes: Vec<Value> =
-        pick.iter().map(|&i| node(w, i, &on, &captains, &starter, &say, &friction, &snaps)).collect();
+        pick.iter().map(|&i| node(w, i, &on, &captains, &starter, &say, &friction, &snaps, &seer)).collect();
 
     // Chemistry: how well each unit's starters know each other (none kept
     // in another league).
@@ -246,7 +250,7 @@ pub fn board(w: &World) -> Reply {
     unhappy.sort_by(|&a, &b| w.people[a].mood.total_cmp(&w.people[b].mood));
     for &i in unhappy.iter().take(2) {
         let p = &w.people[i];
-        let (subject, words) = talks::concern(w, i);
+        let (subject, words) = talks::concern_seen(w, i, &seer);
         // Low without one thing he points to: say so, not "settled".
         let words =
             if words.starts_with("nothing much") { "down, with no one thing he points to".into() } else { words };
@@ -289,7 +293,7 @@ pub fn board(w: &World) -> Reply {
                 .into_iter()
                 .next()
                 .map(|x| cap(&x.1))
-                .unwrap_or_else(|| cap(&talks::concern(w, i).1));
+                .unwrap_or_else(|| cap(&talks::concern_seen(w, i, &seer).1));
             let sc = snaps_cell(w, i, &snaps);
             json!({
                 "id": id,
@@ -506,6 +510,7 @@ fn node(
     say: &HashMap<usize, u8>,
     friction: &[Friction],
     snaps: &Snaps,
+    seer: &Seer,
 ) -> Value {
     let p = &w.people[i];
     let id = p.player.id;
@@ -540,7 +545,7 @@ fn node(
         why.push((false, "Sitting out under your team rules".into()));
     }
     if p.mood <= -0.15 {
-        let c = talks::concern(w, i).1;
+        let c = talks::concern_seen(w, i, seer).1;
         if !c.starts_with("nothing much") {
             why.push((false, cap(&c)));
         }

@@ -142,6 +142,7 @@ mod scouting;
 mod split_build;
 mod stale_games;
 mod stay_read;
+mod stay_seen;
 mod stories;
 mod storylines;
 mod strength_split;
