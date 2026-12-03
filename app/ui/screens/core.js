@@ -1289,12 +1289,18 @@ document.addEventListener("keydown", (ev) => {
 // miss or a firing stays dark and quiet. Several in a row play one after
 // another; a click skips the hat table, Escape the reveal, "Skip all" the
 // queue. The text of each is the world's own (the server's Reveal).
+// The show is for the stop you stand on: what happened while you were
+// away (a holiday, a run past your next stop) comes after it as one
+// grouped recap (sanity check T4, showRecap below).
 const REVEALS = [];
-const BM = { timers: [], n: 0 };
+const BM = { timers: [], n: 0, recap: null };
 function bmClear() { BM.timers.forEach(clearTimeout); BM.timers = []; }
 async function showReveals(n) {
   if (!n) return;
-  try { REVEALS.push(...(await api("reveals"))); } catch (e) { return; }
+  let x;
+  try { x = await api("reveals"); } catch (e) { return; }
+  REVEALS.push(...x.moments);
+  if (x.recap) BM.recap = x.recap;
   if (!document.querySelector(".reveal-room")) { BM.n = 0; nextReveal(); }
 }
 // Cap lettering: initials of a long name, the first letters of a short one.
@@ -1347,7 +1353,7 @@ function nextReveal() {
   bmClear();
   document.querySelectorAll(".reveal-room").forEach((x) => x.remove());
   const r = REVEALS.shift();
-  if (!r) { BM.n = 0; return; }
+  if (!r) { BM.n = 0; recapPending(); return; }
   const room = document.createElement("div");
   room.className = "reveal-room";
   const calm = document.documentElement.classList.contains("calm");
@@ -1380,6 +1386,83 @@ document.addEventListener("keydown", (ev) => {
   const hats = document.querySelector(".reveal-room[data-hats]");
   if (hats && hats._show) { delete hats.dataset.hats; hats._show(); return; }
   nextReveal();
+});
+
+// ---------- what happened while you were away (sanity check T4) ----------
+// After a holiday, Finish the day or a run past your next stop, the big
+// moments of the stretch come as one sheet over the screen you are on,
+// grouped by kind (commits, misses and the rest), not one full-screen show
+// each ("1 of 75" after a holiday). Each row opens its own page; the play
+// button shows that one moment over the sheet. Your career's Big moments
+// keeps the last recap until the next one.
+const RECAP_ROWS = 6;
+function recapPending() {
+  if (!BM.recap) return;
+  const x = BM.recap;
+  BM.recap = null;
+  showRecap(x);
+}
+// The page a row opens: your next job for the one you lost, else the
+// player, the coach or the team it is about.
+function recapGo(r) {
+  const a = r.about;
+  if (r.kind === "fired") return ' data-go="market"';
+  if (!a) return "";
+  if (a.kind === "player" || a.kind === "coach") return ` data-go="${a.kind}" data-id="${a.id}"`;
+  if (a.kind === "team" && a.ref) return ` data-go="team" data-args='${esc(JSON.stringify(a.ref))}'`;
+  return "";
+}
+const RECAP_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+function recapRow(r) {
+  const tok = r.number || r.token;
+  const go = recapGo(r);
+  const who = `<span class="rc-tok">${esc(tok)}</span><span class="rc-who"><b>${esc(r.name)}</b><small>${esc(r.sub || r.kicker)}</small></span><span class="rc-note">${esc(r.verdict)}</span><span class="rc-date">${esc(r.date)}</span>`;
+  const main = go ? `<a class="rc-main"${go}>${who}</a>` : `<span class="rc-main">${who}</span>`;
+  return `<div class="rc-row${r.quiet ? " quiet" : ""}">${main}<button type="button" class="rc-play" data-act="revealagain" data-recap="${r.k}" aria-label="Play ${esc(r.name)}'s moment" title="Play the moment">${RECAP_PLAY}</button></div>`;
+}
+// The groups, each with its count; a long one shows its first rows and
+// opens the rest in place.
+function recapGroups(x, all) {
+  return x.groups.map((g) => {
+    const long = !all && g.rows.length > RECAP_ROWS;
+    const rows = (long ? g.rows.slice(0, RECAP_ROWS) : g.rows).map(recapRow).join("");
+    const more = long ? `<button type="button" class="link rc-more" data-act="recapmore" data-kind="${esc(g.kind)}">Show all ${g.rows.length}</button>` : "";
+    return `<section class="rc-group" data-kind="${esc(g.kind)}"><div class="rc-gh"><span class="st-label">${esc(g.title)}</span><b>${g.rows.length}</b></div><div class="rc-rows">${rows}</div>${more}</section>`;
+  }).join("");
+}
+function recapClose() {
+  document.querySelectorAll(".rc-scrim, .rc-sheet").forEach((x) => x.remove());
+}
+function showRecap(x) {
+  recapClose();
+  const counts = x.groups.map((g) => `${g.rows.length} ${g.title.charAt(0).toLowerCase()}${g.title.slice(1)}`).join(" · ");
+  const sheet = document.createElement("div");
+  sheet.className = "st-sheet rc-sheet";
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-label", "While you were away");
+  sheet.innerHTML = `<span class="st-grab"></span>
+    <div class="rc-head"><span class="st-label">While you were away · ${esc(x.span)}</span><h3>${x.count === 1 ? "One big moment" : `${x.count} big moments`}</h3><small>${esc(counts)}</small></div>
+    <div class="rc-body">${recapGroups(x, false)}</div>
+    <div class="st-actions"><button type="button" class="st-btn primary" data-act="recapclose">Close</button><a class="st-btn glass" data-go="you" data-args='{"tab":"Big moments"}'>All big moments</a></div>`;
+  sheet._recap = x;
+  const scrim = document.createElement("div");
+  scrim.className = "st-scrim rc-scrim";
+  scrim.dataset.act = "recapclose";
+  document.body.append(scrim, sheet);
+}
+// A row's page opens and the sheet goes (shift- and ⌘-click open it beside
+// or in its own window and leave the sheet up).
+document.addEventListener("click", (ev) => {
+  const sheet = document.querySelector(".rc-sheet");
+  const go = sheet && ev.target.closest && ev.target.closest("[data-go]");
+  if (go && sheet.contains(go) && !ev.shiftKey && !ev.metaKey && !ev.ctrlKey) recapClose();
+}, true);
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape" || ev.defaultPrevented || !document.querySelector(".rc-sheet")) return;
+  if (document.querySelector(".reveal-room")) return;
+  ev.preventDefault();
+  recapClose();
 });
 
 // ---------- holiday mode on screen ----------
@@ -1532,14 +1615,29 @@ async function coreAct(act, el, ev) {
     case "revealnext": nextReveal(); return true;
     case "revealskipall": REVEALS.length = 0; nextReveal(); return true;
     case "revealagain": {
-      try { REVEALS.push(...(await api("reveal_again", { n: Number(d.n) }))); } catch (e) { toast(e.message); return true; }
+      // A moment kept on Big moments (n), or one of the last recap's.
+      const which = d.recap != null ? { recap: Number(d.recap) } : { n: Number(d.n) };
+      try { REVEALS.push(...(await api("reveal_again", which))); } catch (e) { toast(e.message); return true; }
       BM.n = 0; nextReveal();
       return true;
     }
     case "revealopen": {
       el.closest(".reveal-room").remove();
       REVEALS.length = 0; bmClear(); BM.n = 0;
+      // Its page opens over the recap's sheet, which goes; a recap still to
+      // show comes up over the page.
+      recapClose();
       go(d.go2, d.args ? JSON.parse(d.args) : { id: Number(d.id) });
+      recapPending();
+      return true;
+    }
+    case "recapclose": recapClose(); return true;
+    case "recapmore": {
+      const g = el.closest(".rc-group");
+      const sheet = el.closest(".rc-sheet");
+      const grp = sheet && sheet._recap.groups.find((q) => q.kind === d.kind);
+      if (g && grp) g.querySelector(".rc-rows").innerHTML = grp.rows.map(recapRow).join("");
+      el.remove();
       return true;
     }
     case "besideclose": closeBeside(); return true;
@@ -2228,8 +2326,11 @@ screens.you = async (a) => {
   } else if (tab === "Coaching tree") {
     body = `<div class="panel"><h2>Coaches who learned under you</h2>${treeHtml(y.tree, "Nobody has come up under you yet. Assistants who work for you a few years join your tree when they move on.")}</div>`;
   } else if (tab === "Big moments") {
-    const list = await api("reveal_list");
-    body = list.length ? `<div class="panel"><h2>Big moments <small>play any of them again</small></h2><div class="bm-list">${list.map((m) => `<div class="bm-li"><span class="bm-lk">${esc(m.kicker)}</span><b>${esc(m.name)}</b><small>${esc(m.date)}</small><button type="button" class="st-btn small glass" data-act="revealagain" data-n="${m.n}">Replay</button></div>`).join("")}</div></div>` : '<div class="empty">Nothing yet. A recruit\'s commitment, a new job, a final won, a record that falls or a first start shows up here after it happens.</div>';
+    const [list, recap] = await Promise.all([api("reveal_list"), api("reveal_recap")]);
+    // The last recap of what happened while you were away (T4), whole.
+    const away = recap ? `<div class="panel rc-panel"><h2>While you were away <small>${esc(recap.span)} · each row opens its page</small></h2><div class="rc-body">${recapGroups(recap, true)}</div></div>` : "";
+    const played = list.length ? `<div class="panel"><h2>Big moments <small>play any of them again</small></h2><div class="bm-list">${list.map((m) => `<div class="bm-li"><span class="bm-lk">${esc(m.kicker)}</span><b>${esc(m.name)}</b><small>${esc(m.date)}</small><button type="button" class="st-btn small glass" data-act="revealagain" data-n="${m.n}">Replay</button></div>`).join("")}</div></div>` : "";
+    body = away || played ? away + played : '<div class="empty">Nothing yet. A recruit\'s commitment, a new job, a final won, a record that falls or a first start shows up here after it happens.</div>';
   } else if (tab === "Job market") {
     body = `${screens.market ? `<div class="sub" style="margin-bottom:12px">${linkTo("market", {}, "Open the job market", "st-btn small primary")} to apply, put your name in and answer offers.</div>` : ""}<div class="panel"><h2>Head jobs that opened <small>this year and last · your stock: ${esc(y.stock)}</small></h2>${y.market.length ? table("ymarket", [{ k: "team", t: "Job", l: true, f: (r) => teamChip(r.team, 18), v: (r) => r.team.name }, { k: "line", t: "Where", l: true }, { k: "prestige", t: "Program", l: true }, { k: "date", t: "Opened", l: true }, { k: "filled", t: "Filled by", l: true, f: (r) => (r.filled ? coachLink(r.filled.id, r.filled.name) : '<span class="tag due">Open</span>'), v: (r) => (r.filled ? r.filled.name : "") }], y.market, { tools: false }) : '<div class="empty">No head jobs have opened yet. Black Monday and the end of the college season move the carousel.</div>'}</div>`;
   } else {
