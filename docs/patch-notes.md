@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.744 (3 Dec, shipped): hand freed memory back after a holiday week and a save (SP1) (PR #721)
+**TLDR:** The game now gives memory back right after a holiday week or a save, so it stays lighter on smaller Macs.
+- After a holiday week the game releases the memory the week used straight away. (PR #721)
+- Saving does the same once the file is written. (PR #721)
+- Look at: the app's memory use after a holiday week in season. (PR #721)
+- Docs and tooling merged too, no game change: Speed fixes: the lane plan (SP1 to SP11) (PR #720); Fresh load (SP8): the design spec (PR #722); Sanity check, seed 402, hands-on: the build plan for the 14 agreed improvements (J1 to… (PR #724); Fresh load (SP8): Cain's yes recorded (PR #726); Hands-on build plan: Cain's two answers recorded (PR #728); Sanity check plan: status and start order (PR #729); and 1 more.
+
 ## 0.2.743 (2 Dec, shipped): needs board test: a man in the portal stays on the roster count (sanity check O4 follow-up) (PR #719)
 **TLDR:** Needs board test: a man in the portal stays on the roster count (sanity check O4 follow-up)
 - Docs and tooling merged too, no game change: GAPS: the race-mix world test is red on every nightly, a known FBS DB gap (PR #718).
