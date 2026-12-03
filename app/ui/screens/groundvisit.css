@@ -74,8 +74,6 @@
 .gv-ln { font-size: 17px; font-weight: 800; }
 .gv-ln a { color: inherit; cursor: pointer; text-decoration: none; }
 .gv-lh small { font-size: 12px; color: var(--fg2); }
-.gv-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-.gv-tabs .gd-chip { cursor: pointer; border: 0; color: var(--fg); font: inherit; font-size: 12px; font-weight: 600; }
 .gv-blanks { display: grid; gap: 4px; }
 .gv-blank { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 12px; background: var(--fill-1); }
 .gv-blank .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; box-shadow: inset 0 0 0 1px var(--hair); }

@@ -34,6 +34,14 @@
 .pp-mood { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pp-h3 { margin: 6px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg3); }
 
+/* The ledger (sanity check J5): each promise's state in the left column,
+   why, the test and its days under it; the closed ones fold. */
+.pp-word .small { line-height: 1.45; }
+.pp-closed { margin-top: 4px; }
+.pp-closed summary { cursor: pointer; padding: 6px 10px; font-size: 12.5px; color: var(--fg3); }
+.pp-closed summary:hover { color: var(--fg2); }
+.pp-closed summary small { margin-left: 4px; }
+
 /* Your rules: one card a rule, its strictness on the right. */
 .pp-rules { display: grid; gap: 8px; }
 .pp-rule { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 14px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); }
@@ -70,9 +78,8 @@
 .pp-sidehead { display: grid; gap: 10px; justify-items: start; }
 .pp-sidehead p { margin: 0; }
 .pp-sidehead .bigline { font-size: 18px; }
-.pp-sidetabs { width: 100%; border-color: rgba(255, 255, 255, .12); }
-.pp-sidetabs button { flex: 1; padding: 5px 6px; font-size: 11.5px; color: rgba(244, 241, 234, .7); border-right-color: rgba(255, 255, 255, .12); }
-.pp-sidetabs button[aria-pressed="true"] { background: rgba(255, 255, 255, .12); color: #fff; }
+/* The room is always dark: its tabs and switches keep the dark theme's colours. */
+.pp-room .st-tabs, .pp-room .st-switch { --fg: #fff; --fg2: rgba(244, 241, 234, .72); --fg3: rgba(244, 241, 234, .58); --fill-2: rgba(255, 255, 255, .14); --hair: rgba(255, 255, 255, .12); }
 .pp-sidebody { display: grid; gap: 10px; font-size: 13px; }
 .pp-sidebody p { margin: 0; line-height: 1.45; }
 .pp-side .items { gap: 0; }
@@ -135,9 +142,6 @@
 .pp-confirm { display: grid; gap: 12px; animation: pp-in .25s var(--ease) both; }
 .pp-quote { margin: 0; padding: 12px 14px; border-radius: 14px; font-size: 15px; line-height: 1.5; background: rgba(255, 255, 255, .06); box-shadow: inset 3px 0 0 var(--gold); }
 .pp-tones { display: grid; gap: 6px; }
-.pp-tones .seg { border-color: rgba(255, 255, 255, .14); }
-.pp-tones .seg button { flex: 1; color: rgba(244, 241, 234, .72); border-right-color: rgba(255, 255, 255, .14); }
-.pp-tones .seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); color: #fff; }
 .pp-read { display: grid; gap: 4px; padding: 11px 13px; border-radius: 14px; background: color-mix(in oklab, var(--gold) 9%, rgba(255, 255, 255, .03)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gold) 26%, transparent); }
 .pp-read p { margin: 0; font-size: 13.5px; line-height: 1.5; }
 .pp-movefoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .08); }

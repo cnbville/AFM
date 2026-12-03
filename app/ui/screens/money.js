@@ -242,7 +242,7 @@ screens.money_league = async (a) => {
   const x = await api("money_league", a.level ? { level: a.level } : {});
   const lvl = x.level;
   title("League money", lvl === "college" ? "College" : "NFL");
-  const sw = `<div class="tabsline">${[["nfl", "NFL"], ["college", "College"]].map(([k, t]) => `<button data-go="money_league" data-args='${esc(JSON.stringify({ level: k }))}' aria-selected="${lvl === k}">${t}</button>`).join("")}</div>`;
+  const sw = stTabs('aria-label="League"', [["nfl", "NFL"], ["college", "College"]], lvl, (k) => `data-go="money_league" data-args='${esc(JSON.stringify({ level: k }))}'`);
   let body;
   if (lvl === "college") {
     const cols = [

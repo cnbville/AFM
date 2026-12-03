@@ -1,0 +1,211 @@
+//! Short lists kept beside the people list (speed lane SP3, "lean
+//! Continue"): the few people a reader needs, so it doesn't walk all of
+//! `w.people` (1.17 million on the full-size world) after every Continue.
+//!
+//! Each list is built by one walk the first time it is read and kept up as
+//! the world changes, so a later read touches only the people on it. Every
+//! list is a superset: the reader still asks each man its own question, in
+//! the people list's order, so what it finds is what a walk of everyone
+//! found. Nothing here is saved, and nothing the world plays reads it to
+//! decide anything: a load, a new world or the year's cleanup (which moves
+//! people's places) starts the lists again.
+//!
+//! - `days`: who had an offer, a visit, a commitment, a signing or a portal
+//!   entry dated each day (the inbox's recruiting mail, `afm-game`'s
+//!   `people_mail`). Every writer of those dates notes the man and the day
+//!   (`Kept::note_day`).
+//! - `rows`: everyone a row of whose `college_staff` names one program
+//!   (the men who know your call words, `plans::knowers`) or one head
+//!   coach (the inbox's "your people"). Only the year's development step
+//!   writes such rows, and it starts these lists again.
+//! - `pros`: everyone with a pro career, for the same read at the NFL.
+//!   Every writer that gives a man already on the list one notes him
+//!   (`Kept::note_pro`).
+//!
+//! People added to the end of the list since a list was built are read
+//! once when the list is next read (`seen`), so a new man needs no note.
+
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
+use crate::calendar::Date;
+
+use super::World;
+use super::desk::KEEP_DAYS;
+
+/// Days kept before the oldest day the inbox writes about (its 30 days).
+const DAYS_MARGIN: i32 = 7;
+
+#[derive(Default)]
+struct Days {
+    by_day: BTreeMap<Date, Vec<u32>>,
+    /// People read so far (the list's length when last read).
+    seen: usize,
+}
+
+#[derive(Default)]
+struct Pros {
+    men: Vec<u32>,
+    seen: usize,
+}
+
+#[derive(Default)]
+pub struct Kept {
+    /// People by the day of a recruiting move (`None` until first read).
+    days: Option<Days>,
+    /// (whose rows, the men, people read so far), a few kept at once.
+    rows: Mutex<Vec<(Rows, Vec<u32>, usize)>>,
+    /// Everyone with a pro career.
+    pros: Mutex<Option<Pros>>,
+}
+
+/// Whose rows in `college_staff` a list holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rows {
+    /// A row at this program (index).
+    Program(usize),
+    /// A row under this head coach (index).
+    Head(usize),
+}
+
+impl Rows {
+    fn names(self, p: &super::Person) -> bool {
+        match self {
+            Rows::Program(t) => p.college_staff.iter().any(|s| s.1 == t),
+            Rows::Head(c) => p.college_staff.iter().any(|s| s.2 == Some(c)),
+        }
+    }
+}
+
+/// How many row lists are kept at once.
+const ROW_LISTS: usize = 4;
+
+/// A day a stretch can read: a portal entry on hold has none yet.
+fn dated(d: Date) -> bool {
+    d < super::recruiting::HELD
+}
+
+/// Every day of a recruiting move of person `p`.
+fn moves(p: &super::Person, mut add: impl FnMut(Date)) {
+    let c = &p.cal;
+    for &(_, d) in &c.early_offers {
+        add(d);
+    }
+    for &(_, d, _) in &c.visits {
+        add(d);
+    }
+    if let Some((_, d, _)) = c.commit {
+        add(d);
+    }
+    if let Some(s) = c.signed {
+        add(s.date);
+    }
+    if let Some(e) = c.portal {
+        add(e.entered);
+    }
+}
+
+impl Kept {
+    /// A recruiting move of person `i` dated `d` (an offer, a visit, a
+    /// commitment, a signing or a portal entry).
+    pub(crate) fn note_day(&mut self, d: Date, i: usize) {
+        if let Some(days) = self.days.as_mut()
+            && dated(d)
+        {
+            days.by_day.entry(d).or_default().push(i as u32);
+        }
+    }
+
+    /// Person `i`, already on the people list, was given a pro career.
+    pub(crate) fn note_pro(&mut self, i: usize) {
+        if let Some(v) = self.pros.get_mut().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            v.men.push(i as u32);
+        }
+    }
+}
+
+impl World {
+    /// Someone may have a new row in `college_staff`: the row lists start
+    /// again.
+    pub(crate) fn kept_rows_stale(&mut self) {
+        self.kept.rows.get_mut().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
+    /// The people list changed places (the year's cleanup): every list
+    /// starts again.
+    pub(crate) fn kept_reset(&mut self) {
+        self.kept = Kept::default();
+    }
+
+    /// The days list, built from one walk if it isn't yet, with the days
+    /// no stretch reads any more dropped. The inbox calls it before it
+    /// writes.
+    pub fn kept_days_ready(&mut self) {
+        let oldest = self.today.add(-(KEEP_DAYS + DAYS_MARGIN));
+        let days = self.kept.days.get_or_insert_with(Days::default);
+        days.by_day = days.by_day.split_off(&oldest);
+        let by_day = &mut days.by_day;
+        for (i, p) in self.people.iter().enumerate().skip(days.seen) {
+            moves(p, |d| {
+                if d >= oldest && dated(d) {
+                    by_day.entry(d).or_default().push(i as u32);
+                }
+            });
+        }
+        days.seen = self.people.len();
+    }
+
+    /// Everyone with a recruiting move dated from `from` to `to`, in the
+    /// people list's order; `None` when the list isn't ready
+    /// (`kept_days_ready`), and the reader walks everyone.
+    pub fn kept_days(&self, from: Date, to: Date) -> Option<Vec<usize>> {
+        let days = self.kept.days.as_ref()?;
+        if days.seen != self.people.len() {
+            return None;
+        }
+        if from > to {
+            return Some(Vec::new());
+        }
+        let mut out: Vec<usize> =
+            days.by_day.range(from..=to).flat_map(|(_, v)| v.iter().map(|&i| i as usize)).collect();
+        out.sort_unstable();
+        out.dedup();
+        Some(out)
+    }
+
+    /// Everyone with a row in `college_staff` that `key` names (at a
+    /// program, under a head coach), in the people list's order.
+    pub fn kept_rows(&self, key: Rows) -> Vec<usize> {
+        let mut g = self.kept.rows.lock().unwrap_or_else(|e| e.into_inner());
+        let n = self.people.len();
+        let k = match g.iter().position(|x| x.0 == key) {
+            Some(k) => {
+                let (_, men, seen) = &mut g[k];
+                men.extend((*seen..n).filter(|&i| key.names(&self.people[i])).map(|i| i as u32));
+                *seen = n;
+                k
+            }
+            None => {
+                if g.len() >= ROW_LISTS {
+                    g.remove(0);
+                }
+                let men = (0..n).filter(|&i| key.names(&self.people[i])).map(|i| i as u32).collect();
+                g.push((key, men, n));
+                g.len() - 1
+            }
+        };
+        g[k].1.iter().map(|&i| i as usize).collect()
+    }
+
+    /// Everyone with a pro career, in the people list's order.
+    pub fn kept_pros(&self) -> Vec<usize> {
+        let mut g = self.kept.pros.lock().unwrap_or_else(|e| e.into_inner());
+        let v = g.get_or_insert_with(Pros::default);
+        let n = self.people.len();
+        v.men.extend((v.seen..n).filter(|&i| self.people[i].pro.is_some()).map(|i| i as u32));
+        v.seen = n;
+        v.men.sort_unstable();
+        v.men.dedup();
+        v.men.iter().map(|&i| i as usize).collect()
+    }
+}

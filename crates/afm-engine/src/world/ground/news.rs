@@ -247,7 +247,27 @@ pub fn when(d: Date, from: Date) -> String {
 /// Every program's standing with a person (the higher of its program's
 /// and its best current man's own), and whether he holds a broken word
 /// against it; only programs at Known or better, and `always`.
-fn standings(w: &World, who: Who, always: usize) -> Vec<(usize, f32, bool)> {
+/// A program's place in a person's list: its staff's points and whether
+/// its holder is stopped from hearing.
+type Stand = (usize, f32, bool);
+
+/// Every program that knows a person (and `always`), each as a `Stand`.
+fn standings(w: &World, who: Who, always: usize, ix: &mut standing::TieIndex) -> Vec<Stand> {
+    let d = w.today;
+    let mut v = Vec::new();
+    for (p, (pts, holder)) in standing::staffs(w, who, ix).into_iter().enumerate() {
+        if pts >= Level::Known.floor() || p == always {
+            let stopped = w.ground.get(who, holder).is_some_and(|m| m.holding(d).is_some());
+            v.push((p, pts, stopped));
+        }
+    }
+    v
+}
+
+/// `standings` read program by program with `standing::staff`, as it was
+/// before SP6: the tests hold every read to it.
+#[cfg(test)]
+fn standings_by_program(w: &World, who: Who, always: usize) -> Vec<Stand> {
     let d = w.today;
     let mut v = Vec::new();
     for p in 0..w.programs.len() {
@@ -258,6 +278,29 @@ fn standings(w: &World, who: Who, always: usize) -> Vec<(usize, f32, bool)> {
         }
     }
     v
+}
+
+/// Every program's standing with the people who pass news on, read once a
+/// pass (SP6). One Monday's look asks it again for every kid the same coach
+/// or trainer tells about (at the spring weigh-in, every kid who grew), and
+/// one high school game for every big line; a pass only reads the world,
+/// so the first read is the one every later ask would make.
+#[derive(Default)]
+pub(crate) struct Standings {
+    memo: HashMap<(Who, usize), Vec<Stand>>,
+    ties: standing::TieIndex,
+}
+
+impl Standings {
+    fn of(&mut self, w: &World, who: Who, always: usize) -> &[Stand] {
+        let ties = &mut self.ties;
+        let v = self.memo.entry((who, always)).or_insert_with(|| standings(w, who, always, ties));
+        // Tests read it fresh, program by program, at every ask: the kept
+        // read must be the same, bit for bit.
+        #[cfg(test)]
+        assert_eq!(*v, standings_by_program(w, who, always), "a kept standing differs from a fresh one");
+        v
+    }
 }
 
 /// The order a piece of news goes in: the programs that hear before the
@@ -272,7 +315,7 @@ pub fn order(
     salt: u64,
     host: Option<usize>,
 ) -> Order {
-    lifted_order(w, what, source, school, date, salt, host, None)
+    lifted_order(w, &mut Standings::default(), what, source, school, date, salt, host, None)
 }
 
 /// The order with your program lifted to `lift` (a favor, GR60): you go
@@ -280,6 +323,7 @@ pub fn order(
 #[allow(clippy::too_many_arguments)]
 fn lifted_order(
     w: &World,
+    st: &mut Standings,
     what: What,
     source: Option<Who>,
     school: usize,
@@ -304,7 +348,7 @@ fn lifted_order(
     if let Some(who) = source {
         let loyal = people::makeup(w, who).loyal >= 0.5;
         let mut list: Vec<(usize, f32, Level, bool)> = Vec::new();
-        for (p, pts, stopped) in standings(w, who, you) {
+        for &(p, pts, stopped) in st.of(w, who, you) {
             if Some(p) == host {
                 continue;
             }
@@ -460,10 +504,29 @@ pub(crate) fn keep(w: &mut World, n: News) -> bool {
     true
 }
 
-/// A news item for your seat, made from its order.
+/// A news item for your seat, made from its order (the tests' way in).
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn make(
     w: &World,
+    kid: u32,
+    what: What,
+    line: String,
+    date: Date,
+    source: Option<Who>,
+    school: usize,
+    host: Option<usize>,
+    once: u64,
+) -> News {
+    make_in(w, &mut Standings::default(), kid, what, line, date, source, school, host, once)
+}
+
+/// A news item for your seat, made from its order inside a pass, with the
+/// pass's standings.
+#[allow(clippy::too_many_arguments)]
+fn make_in(
+    w: &World,
+    st: &mut Standings,
     kid: u32,
     what: What,
     line: String,
@@ -479,7 +542,7 @@ pub(crate) fn make(
         (Some(s), Some(you)) => super::favors::lifted(w, you, s, kid),
         _ => None,
     };
-    let o = lifted_order(w, what, source, school, date, k, host, lift);
+    let o = lifted_order(w, st, what, source, school, date, k, host, lift);
     let before = o.heard.len() as u16;
     let mut kept: Vec<Heard> = o.heard.iter().take(ORDER_KEPT).copied().collect();
     if o.place as usize > ORDER_KEPT {
@@ -607,6 +670,7 @@ pub(crate) fn week(w: &mut World, prog: usize, d: Date) {
     let season = w.dates.season;
     let region = region(w, prog);
     let mut lv = Levels::new(prog);
+    let mut st = Standings::default();
     let from = d.add(-7);
     let weigh_in = d >= Date::ymd(d.year(), 4, 1) && d < Date::ymd(d.year(), 4, 8);
     // The academic line through the senior year, October to May.
@@ -632,7 +696,7 @@ pub(crate) fn week(w: &mut World, prog: usize, d: Date) {
             && standing::level(w, prog, Who::Coach(o)) >= Level::Known
         {
             let line = format!("{} has a new head coach: {}.", w.school_name(hs), people::name(w, Who::Coach(n)));
-            out.push(make(w, id, What::NewCoach, line, d, Some(Who::Coach(n)), hs, None, n as u64));
+            out.push(make_in(w, &mut st, id, What::NewCoach, line, d, Some(Who::Coach(n)), hs, None, n as u64));
         }
         if !follows(w, i, &mut lv, &region) {
             continue;
@@ -661,13 +725,13 @@ pub(crate) fn week(w: &mut World, prog: usize, d: Date) {
                     let line = format!("{name} ran a laser {:.2} forty at {place}, at {} lb.", t.secs, t.lb);
                     let src = trainer(w, i).or(coach);
                     let what = What::Laser((t.secs * 100.0).round() as u16, host.map(|j| j as u32));
-                    out.push(make(w, id, what, line, t.date, src, hs, host, t.date.0 as u64));
+                    out.push(make_in(w, &mut st, id, what, line, t.date, src, hs, host, t.date.0 as u64));
                 }
                 (Run::M100, Timed::Fat, At::Meet | At::StateMeet) if t.secs <= FAST_100 => {
                     let meet = if t.at == At::StateMeet { "the state meet" } else { "a track meet" };
                     let line = format!("{name} ran a {:.2} 100 meters at {meet}.", t.secs);
                     let what = What::Track((t.secs * 100.0).round() as u16);
-                    out.push(make(w, id, what, line, t.date, None, hs, None, t.date.0 as u64));
+                    out.push(make_in(w, &mut st, id, what, line, t.date, None, hs, None, t.date.0 as u64));
                 }
                 _ => {}
             }
@@ -680,7 +744,7 @@ pub(crate) fn week(w: &mut World, prog: usize, d: Date) {
                 continue;
             }
             let line = format!("{} offered {name}.", w.program_name(j));
-            out.push(make(w, id, What::Offer(j as u32), line, od, coach, hs, None, j as u64));
+            out.push(make_in(w, &mut st, id, What::Offer(j as u32), line, od, coach, hs, None, j as u64));
         }
         // A kid who moved in: his last season was at another school.
         if let Some(l) = p.hs_lines.last()
@@ -688,7 +752,7 @@ pub(crate) fn week(w: &mut World, prog: usize, d: Date) {
             && l.year as i32 >= season - 1
         {
             let line = format!("{name} moved in from {}.", w.school_name(l.school as usize));
-            out.push(make(w, id, What::MovedIn(l.school), line, d, coach, hs, None, l.school as u64));
+            out.push(make_in(w, &mut st, id, What::MovedIn(l.school), line, d, coach, hs, None, l.school as u64));
         }
         // The spring weigh-in.
         if weigh_in {
@@ -704,7 +768,7 @@ pub(crate) fn week(w: &mut World, prog: usize, d: Date) {
                     now.weight.round()
                 );
                 let what = What::Grew((grew * 10.0).round() as u16);
-                out.push(make(w, id, what, line, d, coach, hs, None, d.year() as u64));
+                out.push(make_in(w, &mut st, id, what, line, d, coach, hs, None, d.year() as u64));
             }
         }
         // The academic line, for seniors from October.
@@ -715,7 +779,7 @@ pub(crate) fn week(w: &mut World, prog: usize, d: Date) {
             if tier == crate::world::recruiting::Eligibility::Qualifier {
                 if was_not {
                     let line = format!("{name}'s new test score puts him over the academic line.");
-                    out.push(make(w, id, What::Qualified, line, d, coach, hs, None, 0));
+                    out.push(make_in(w, &mut st, id, What::Qualified, line, d, coach, hs, None, 0));
                 }
             } else {
                 notq.push(id);
@@ -724,7 +788,7 @@ pub(crate) fn week(w: &mut World, prog: usize, d: Date) {
         // First-team all-state (the paper).
         if december && p.cal.all_state >= 2 {
             let line = format!("{name} made first-team all-state.");
-            out.push(make(w, id, What::AllState, line, d, None, hs, None, season as u64));
+            out.push(make_in(w, &mut st, id, What::AllState, line, d, None, hs, None, season as u64));
         }
     }
     for n in out {
@@ -785,6 +849,7 @@ pub(crate) fn on_hs_game(
     let season = w.dates.season;
     let region = region(w, prog);
     let mut lv = Levels::new(prog);
+    let mut st = Standings::default();
     let mut out = Vec::new();
     for side in 0..2 {
         for (i, s, _) in &lines[side] {
@@ -800,7 +865,7 @@ pub(crate) fn on_hs_game(
             let other = w.school_name(schools[1 - side]);
             let line = format!("{} {what} against {other}.", p.name);
             let coach = people::head_coach_of(w, p.hs);
-            out.push(make(w, p.player.id, What::BigGame, line, d, coach, p.hs, None, d.0 as u64));
+            out.push(make_in(w, &mut st, p.player.id, What::BigGame, line, d, coach, p.hs, None, d.0 as u64));
         }
     }
     for n in out {

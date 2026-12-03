@@ -205,7 +205,7 @@ async function rrQuality() {
   const k = keep("rrq", { dept: null, who: null });
   const dept = x.depts.find((d) => d.name === k.dept) || x.depts[0];
   if (!dept.rows.some((r) => r.who === k.who)) k.who = dept.rows.length ? dept.rows[0].who : null;
-  const seg = `<div class="seg rr-depts">${x.depts.map((d) => `<button data-act="rrdept" data-v="${esc(d.name)}" aria-pressed="${d === dept}">${esc(d.name)}${d.rows.length ? ` <small>${d.rows.length}</small>` : ""}</button>`).join("")}</div>`;
+  const seg = stSwitch('aria-label="Department"', x.depts.map((d) => [d.name, esc(d.name), { badge: d.rows.length || null }]), (n) => n === dept.name, { act: "rrdept" });
   const rows = dept.rows.length ? dept.rows.map((r) => rrRow(r, r.who === k.who)).join("") : `<div class="empty">${esc(dept.empty)}</div>`;
   let side = `<div class="empty">${esc(dept.empty)}</div>`;
   if (k.who) {
@@ -268,7 +268,7 @@ function rrRatingsHtml(x) {
   const k = keep("rrstep:" + x.who, { i: null, pick: null });
   const n = x.steps.length;
   const step = k.i == null || k.i >= n ? n - 1 : k.i;
-  const stepper = `<div class="seg rr-steps">${x.steps.map((s, i) => `<button data-act="rrstep" data-who="${x.who}" data-i="${i}" aria-pressed="${i === step}">${esc(s)}</button>`).join("")}</div>`;
+  const stepper = stSwitch('aria-label="Step"', x.steps.map((s, i) => [i, esc(s)]), step, (i) => `data-act="rrstep" data-who="${x.who}" data-i="${i}"`);
   const groups = [];
   for (const f of x.facets) {
     let g = groups.find((y) => y.name === f.group);
