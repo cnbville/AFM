@@ -202,7 +202,7 @@ GOTO.media = () => [["News", "news"], ["Media mail", "inbox", { key: "Media" }],
 
 function soReport(r, open) {
   const calls = r.calls.length
-    ? `<div class="tbl warm box"><table><thead><tr><th>Q</th><th>Clock</th><th class="l">Situation</th><th>Score</th><th class="l">You</th><th class="l">${esc(r.bot)}</th><th title="Win chance given up, in points">Cost</th><th class="l">What happened</th></tr></thead><tbody>${r.calls.map((c) => `<tr class="${c.agree ? "" : "so-off"}"><td>${c.q}</td><td>${esc(c.clock)}</td><td class="l">${esc(c.sit)}</td><td>${c.lead > 0 ? "+" + c.lead : c.lead}</td><td class="l">${esc(c.chose)}</td><td class="l">${c.agree ? '<span class="tag gold">Agreed</span>' : esc(c.bot)}</td><td>${c.cost ? c.cost.toFixed(1) : c.edge ? `<span class="muted">+${c.edge.toFixed(1)}</span>` : "-"}</td><td class="l">${esc(c.result)}</td></tr>`).join("")}</tbody></table></div>`
+    ? `${stTable('class="warm"', `<tr><th>Q</th><th>Clock</th><th class="l">Situation</th><th>Score</th><th class="l">You</th><th class="l">${esc(r.bot)}</th><th title="Win chance given up, in points">Cost</th><th class="l">What happened</th></tr>`, `${r.calls.map((c) => `<tr class="${c.agree ? "" : "so-off"}"><td>${c.q}</td><td>${esc(c.clock)}</td><td class="l">${esc(c.sit)}</td><td>${c.lead > 0 ? "+" + c.lead : c.lead}</td><td class="l">${esc(c.chose)}</td><td class="l">${c.agree ? '<span class="tag gold">Agreed</span>' : esc(c.bot)}</td><td>${c.cost ? c.cost.toFixed(1) : c.edge ? `<span class="muted">+${c.edge.toFixed(1)}</span>` : "-"}</td><td class="l">${esc(c.result)}</td></tr>`).join("")}`)}`
     : '<p class="muted small">No fourth-down decision in this one.</p>';
   const tone = r.tone === "Harsh" ? "due" : r.tone === "Praise" ? "gold" : "soft";
   return `<article class="so-report ${open ? "open" : ""}">
@@ -288,7 +288,7 @@ function soRatings(b) {
 
 function soFantasy(b) {
   const groups = b.groups.map((g) => soPanel(g.pos, g.rows.length
-    ? `<div class="tbl warm box"><table><thead><tr><th>#</th><th class="l">Player</th><th>Pts</th><th>G</th><th>Per</th><th>Last</th></tr></thead><tbody>${g.rows.map((r) => `<tr class="${r.who.mine ? "mine" : ""}"><td>${r.rank}</td><td class="l">${soWho(r.who)}${r.who.team ? ` <small class="muted">${esc(r.who.team.name)}</small>` : ""}</td><td><b>${r.pts}</b></td><td>${r.games}</td><td>${r.per}</td><td>${r.last}</td></tr>`).join("")}</tbody></table></div>`
+    ? `${stTable('class="warm"', `<tr><th>#</th><th class="l">Player</th><th>Pts</th><th>G</th><th>Per</th><th>Last</th></tr>`, `${g.rows.map((r) => `<tr class="${r.who.mine ? "mine" : ""}"><td>${r.rank}</td><td class="l">${soWho(r.who)}${r.who.team ? ` <small class="muted">${esc(r.who.team.name)}</small>` : ""}</td><td><b>${r.pts}</b></td><td>${r.games}</td><td>${r.per}</td><td>${r.last}</td></tr>`).join("")}`, { pin: 2 })}`
     : soEmpty("No games yet."))).join("");
   const past = b.past.length ? `<div class="items">${b.past.map((p) => `<div class="item"><span class="when">${p.year} · ${esc(p.pos)}</span><span>${soWho(p.who)} <small class="muted">${p.pts} pts</small></span></div>`).join("")}</div>` : soEmpty("The first season's leaders land here.");
   return `<p class="muted">${esc(b.scoring)}</p><div class="so-fantasy">${groups}</div>${soPanel("Past winners", past)}`;

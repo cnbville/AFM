@@ -204,7 +204,7 @@ function cvCenter(s, lead, T, key, box) {
   if (!s.lines.length) bits.push(`<p class="cv-narr cv-quiet">${esc(s.done ? (s.handed ? "You weren't on the line." : "Nothing was said.") : "It's quiet. You speak first.")}</p>`);
   const b = aiState.boxes[key];
   const confirm = cvConfirm(s, T, b);
-  const docs = (s.docs || []).map((d) => `<section class="cv-doc"><div class="cv-h">${esc(d.title)}</div>${d.note ? `<p class="cv-small">${cvT(d.note)}</p>` : ""}<table><thead><tr>${d.cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${d.rows.map((r) => `<tr>${r.cells.map((c) => `<td>${cvT(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></section>`).join("");
+  const docs = (s.docs || []).map((d) => `<section class="cv-doc"><div class="cv-h">${esc(d.title)}</div>${d.note ? `<p class="cv-small">${cvT(d.note)}</p>` : ""}${stTable('class="plain"', `<tr>${d.cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`, d.rows.map((r) => `<tr>${r.cells.map((c) => `<td>${cvT(c)}</td>`).join("")}</tr>`).join(""), { pin: 0, find: false })}</section>`).join("");
   const ended = s.done
     ? `<section class="cv-end"><div class="cv-h">${s.handed ? `Handed to ${esc(s.handed)}` : "How it went"}</div>${(s.outcome.length ? s.outcome_rich || s.outcome : ["It's done."]).map((o) => `<p>${cvT(o)}</p>`).join("")}<div class="cv-acts">${s.next ? `<button type="button" class="st-btn small primary" data-act="ppopen" data-id="${s.next.id}">Next: ${esc(plainText(s.next.title))}</button>` : ""}<button type="button" class="st-btn small glass" data-nav="people">Back to People</button></div></section>`
     : "";
@@ -380,10 +380,10 @@ function cvPromises(x) {
 // The deal on the table (board 3): his counter beside your offer, row by row,
 // built by the game from what you said; the cap chart; what sending it does.
 function cvDeal(x) {
-  const rows = (x.rows || []).map((r) => `<tr class="${r.hot ? "hot" : ""}"><td>${esc(r.l)}</td><td>${esc(r.a ?? "")}</td><td>${esc(r.b ?? "")}</td></tr>`).join("");
+  const rows = (x.rows || []).map((r) => `<tr class="${r.hot ? "hot" : ""}"><td class="l">${esc(r.l)}</td><td>${esc(r.a ?? "")}</td><td>${esc(r.b ?? "")}</td></tr>`).join("");
   const send = x.send ? `<div class="cv-confirm"><p>${cvT(x.send.text)}</p><div class="cv-acts">${x.send.change ? `<button type="button" class="st-btn small glass" data-act="cvidea" data-key="${esc(x.key || "")}" data-text="${esc(x.send.change)}">Change it</button>` : ""}<button type="button" class="st-btn small primary" data-act="cvdo" data-cmd="${esc(x.send.cmd)}" data-args='${esc(JSON.stringify(x.send.args || {}))}'>${esc(x.send.button || "Send the offer")}</button></div></div>` : "";
   return `<div class="cv-sec cv-deal"><div class="cv-h cv-dealh"><b>${esc(x.title || "The deal on the table")}</b><span>${esc(x.note || "Built from your words")}</span></div>
-    <table class="cv-dt"><thead><tr><th></th><th>${esc(x.cols ? x.cols[0] : "Your offer")}</th><th>${esc(x.cols ? x.cols[1] : "His counter")}</th></tr></thead><tbody>${rows}</tbody></table>
+    ${stTable('class="cv-dt"', `<tr><th class="l"></th><th>${esc(x.cols ? x.cols[0] : "Your offer")}</th><th>${esc(x.cols ? x.cols[1] : "His counter")}</th></tr>`, rows)}
     ${x.text ? `<p class="cv-small">${cvT(x.text)}</p>` : ""}${x.chart ? cvChart(x.chart) : ""}${send}</div>`;
 }
 

@@ -57,7 +57,7 @@ function tkUnits(units, title, note, afterNow) {
   }).join("");
   return `<section class="tk-panel"><div class="tk-ph"><b>${title}</b><span>${note}</span></div>
     <p class="tk-note">Likely, not certain: your staff's read, from each player's temper, composure, ego and years.</p>
-    <table class="tk-units"><thead><tr><th>Unit</th><th>Likely response</th><th>Composure</th><th>Focus</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+    ${stTable('class="tk-units plain"', `<tr><th>Unit</th><th>Likely response</th><th>Composure</th><th>Focus</th></tr>`, rows, { text: true })}</section>`;
 }
 
 function tkKey(key, title) {
@@ -100,7 +100,7 @@ function tkChoose(x) {
       <p class="tk-line-q">${x.pick.move === "nothing" ? "You say nothing. They get dressed and go." : `“${esc(x.line)}”`}</p></div>
     ${tkStaff(x)}
     ${aiSayBox(x, "talk:" + x.moment, { echo: true, preset: { cmd: "talk_typed", args: {}, limit: 400 }, words: { ph: "Type what you'd say to the room. The picks above still work.", foot: "The picks above still work." } })}
-    ${others ? `<div class="tk-sub"><div class="tk-ph"><b>Other tones, roughly</b><span>same move and subject</span></div><table class="tk-others"><tbody>${others}</tbody></table></div>` : ""}
+    ${others ? `<div class="tk-sub"><div class="tk-ph"><b>Other tones, roughly</b><span>same move and subject</span></div>${stTable('class="tk-others plain"', "", others, { text: true })}</div>` : ""}
     <div class="tk-actions"><button class="st-btn primary" data-act="tk-say">Say it</button>
       ${cap && x.pick.move !== "captain" ? `<button class="st-btn glass" data-act="tk-captain" data-id="${cap.id}">Hand it to ${esc(cap.name.split(" ").slice(-1)[0])}</button>` : ""}
       <button class="st-btn glass" data-act="tk-nothing">Say nothing</button>
@@ -116,14 +116,14 @@ function tkLeft(x) {
       <p class="tk-dim">${playerLink(q.id, q.name)}, ${esc(q.pos)}${q.class ? ", " + esc(q.class) : ""}, about our ${esc(q.unit.toLowerCase())}. Pinned up in your weight room.</p></section>` : "";
   const wk = x.week;
   const worn = (wk.worn || []).map((t) => `${esc(t.tone)} ${t.worn >= 0.6 ? "worn" : "used"}`).join(", ");
-  const hurt = (x.hurt || []).map((p) => `<tr><td>${playerLink(p.id, p.name)} <small>${esc(p.pos)}</small></td><td class="tk-dim">${p.room ? "Out · the room plays for him" : "Out"}</td></tr>`).join("");
+  const hurt = (x.hurt || []).map((p) => `<tr><td>${playerLink(p.id, p.name)} <small>${esc(p.pos)}</small></td><td class="tk-dim num">${p.room ? "Out · the room plays for him" : "Out"}</td></tr>`).join("");
   return `<div class="tk-col"><section class="tk-panel">
       <div class="tk-sub"><div class="tk-ph"><b>The stakes</b><span>${x.stakes.level >= 0.6 ? "big" : x.stakes.level >= 0.4 ? "more than most" : "a regular week"}</span></div>
         <ul class="tk-why">${(x.stakes.why || []).map((w) => `<li>${esc(w)}</li>`).join("") || "<li>No more than any other week.</li>"}</ul></div>
       ${rival}
       <div class="tk-sub"><div class="tk-ph"><b>This week</b></div><div class="tk-kv"><span>Last week</span><span>${esc(wk.last)}</span><span>Practice</span><span>${esc(wk.practice)}</span>
         <span>Your talks</span><span>${worn ? `Lately: ${worn}.` : "Fresh: no tone worn."}${wk.handed ? ` Handed to a captain ${wk.handed} of the last 4.` : ""}</span></div></div>
-      <div class="tk-sub"><div class="tk-ph"><b>Who is hurt</b><span>starters</span></div>${hurt ? `<table class="tk-hurt"><tbody>${hurt}</tbody></table>` : '<p class="tk-dim">Every starter dresses.</p>'}</div>
+      <div class="tk-sub"><div class="tk-ph"><b>Who is hurt</b><span>starters</span></div>${hurt ? `${stTable('class="tk-hurt plain"', "", hurt, { text: true })}` : '<p class="tk-dim">Every starter dresses.</p>'}</div>
     </section></div>`;
 }
 

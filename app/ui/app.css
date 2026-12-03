@@ -33,6 +33,17 @@
   --warm-glass: rgba(28, 22, 18, 0.82);
   --warm-hair: rgba(255, 214, 170, 0.09);
   --warm-zebra: rgba(255, 220, 180, 0.025);
+  /* Showtime's table in the game: the dense table of screens topic 3 on the
+     warm room's hairlines and faint zebra rows. The head and the pinned name
+     take the warm fill when the table scrolls under them. */
+  --st-table-size: 13px;
+  --st-table-pad: 7px 10px;
+  --st-table-head-size: 10.5px;
+  --st-table-head-pad: 9px 10px;
+  --st-table-hair: var(--warm-hair);
+  --st-table-zebra: var(--warm-zebra);
+  --st-table-head: color-mix(in oklab, var(--raised) 92%, #2a1a10);
+  --st-table-pin: color-mix(in oklab, var(--raised) 92%, #2a1a10);
 }
 :root[data-theme="light"] {
   --warm-glass: rgba(255, 251, 246, 0.92);
@@ -142,7 +153,9 @@ a { color: inherit; }
 .panel { background: var(--raised); border-radius: 22px; padding: 16px 18px; display: grid; gap: 12px; box-shadow: inset 0 0 0 1px var(--hair); min-width: 0; }
 .panel > h2 { font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .panel > h2 small { color: var(--fg3); font-size: 12px; font-weight: 500; }
-.warm { background: var(--warm-glass); box-shadow: inset 0 0 0 1px var(--warm-hair), var(--shadow-card); }
+.warm:not(st-table) { background: var(--warm-glass); box-shadow: inset 0 0 0 1px var(--warm-hair), var(--shadow-card); }
+/* A table on the warm glass: the box under its rows, not its bar. */
+st-table.warm { --st-table-fill: var(--warm-glass); --st-table-ring: inset 0 0 0 1px var(--warm-hair), var(--shadow-card); }
 .empty { color: var(--fg3); padding: 18px 4px; }
 
 /* ---------- the warm film room behind data screens ---------- */
@@ -170,28 +183,14 @@ a { color: inherit; }
    backdrop filter nested in the first as a white slab under light text. */
 .st-glass :is(.st-btn.glass, .st-icon-btn) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-/* ---------- the dense table (screens topic 3) ---------- */
-.tbl { overflow: auto; border-radius: 18px; }
-.tbl table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 13px; }
-.tbl thead th {
-  position: sticky; top: 0; z-index: 1; background: color-mix(in oklab, var(--raised) 92%, #2a1a10);
-  font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg3); font-weight: 700;
-  padding: 9px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--warm-hair); cursor: pointer; user-select: none;
-}
-.tbl thead tr.groups th { cursor: default; font-size: 10px; letter-spacing: 0.08em; color: var(--fg2); text-align: left; border-bottom: 0; padding-bottom: 2px; }
-.tbl thead tr.groups th span { color: var(--fg3); font-weight: 500; text-transform: none; letter-spacing: 0; }
-.tbl thead th.l, .tbl td.l { text-align: left; }
-.tbl thead th.div, .tbl td.div { border-left: 1px solid var(--warm-hair); }
-.tbl thead th[data-sort]::after { content: ""; }
-.tbl thead th.sorted-desc::after { content: " ▾"; color: var(--fg); }
-.tbl thead th.sorted-asc::after { content: " ▴"; color: var(--fg); }
-.tbl td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--warm-hair); white-space: nowrap; }
-.tbl tbody tr:nth-child(even) td { background: var(--warm-zebra); }
-.tbl tbody tr:hover td { background: var(--fill-1); }
-.tbl tbody tr.grouprow td { background: transparent; color: var(--fg3); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; padding-top: 16px; }
-.tbl td .name { font-weight: 700; color: var(--fg); }
-.tbl td .muted { color: var(--fg3); }
-.tbl tr.deep td { opacity: 0.55; }
+/* ---------- the tables (Showtime's <st-table>, screens topic 3) ---------- */
+/* Every table is Showtime's part (sanity check seed 402, K3): its look is
+   there. The game adds a hand over a row that opens something, bold names
+   and faded rows past the starters. */
+.st-table tbody tr:has([data-go]) { cursor: pointer; }
+.st-table td .name { font-weight: 700; color: var(--fg); }
+.st-table td .muted { color: var(--fg3); }
+.st-table tr.deep td { opacity: 0.55; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--fg3); }
 .dot.bad { background: var(--live); }
 .dot.good { background: var(--good); }
@@ -313,15 +312,7 @@ tr.l7-best td b { color: var(--gold, #c9a227); }
 .score { display: flex; align-items: center; gap: 26px; }
 .score .side-name { font-size: 22px; font-weight: 800; font-stretch: 115%; }
 .score .pts { font-size: 64px; font-stretch: 68%; font-weight: 900; line-height: .85; font-variant-numeric: tabular-nums; }
-.pbp td { white-space: normal; text-align: left; }
-/* The play by play scrolls in its own box, so its column names stay on top. */
-.tbl.pbp { max-height: calc(100vh - var(--topbar) - 120px); }
-/* So do the long tables: their column names stay on top, and a table wider
-   than the window shows its sideways scrollbar in view. */
-.tbl.box { max-height: calc(100vh - var(--topbar) - 150px); }
-/* Long lists in a cell wrap instead of pushing the table off the panel. */
-.tbl td.wrap { white-space: normal; min-width: 200px; }
-.pbp td.why { color: var(--fg3); font-size: 12px; }
+.pbp td.why { color: var(--fg3); }
 .q { color: var(--fg3); }
 
 /* ---------- busy overlay and toasts ---------- */
@@ -339,16 +330,13 @@ tr.l7-best td b { color: var(--gold, #c9a227); }
 .pool .overmsg { color: var(--live); font-weight: 600; }
 
 @media (max-width: 1100px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
-.tbl tbody tr:has([data-go]) { cursor: pointer; }
-.pbp td.q { white-space: nowrap; }
 .items .item.story { grid-template-columns: 1fr; }
 .items .item.cal { grid-template-columns: 110px minmax(0, 1fr) auto; align-items: center; }
 .item.cal .st-chip { font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--hair); color: var(--fg2); white-space: nowrap; }
 .item.cal .st-chip.game { background: var(--accent); border-color: transparent; color: #fff; }
 .item.cal .st-chip.huge { border-color: var(--live); color: var(--fg); }
 .teamcell { display: inline-flex; align-items: center; gap: 10px; }
-.tbl tr.mine td { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.tbl st-menu.focus { max-width: 260px; }
+.st-table st-menu.focus { max-width: 260px; }
 
 /* The app's own update, bottom right. */
 .updatebar { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: grid; gap: 6px; max-width: 340px; padding: 14px 16px; border-radius: 18px; background: var(--raised); box-shadow: var(--shadow-sheet); font-size: 13px; }

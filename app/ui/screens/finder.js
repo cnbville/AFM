@@ -61,9 +61,9 @@ screens.fo_finder = async (a = {}) => {
 
 async function tfPicker(msg) {
   const x = await api("fo_trades");
-  const rows = x.roster.slice().sort((a, b) => b.points - a.points).map((r) => `<tr><td>${playerLink(r.id, r.name)}</td><td>${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td class="r">${foM(r.hit)}</td><td class="r">${r.points}</td><td>${tfBtn("pick", "Shop him", { id: r.id }, "primary")}</td></tr>`).join("");
+  const rows = x.roster.slice().sort((a, b) => b.points - a.points).map((r) => `<tr><td>${playerLink(r.id, r.name)}</td><td>${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td class="num">${foM(r.hit)}</td><td class="num">${r.points}</td><td>${tfBtn("pick", "Shop him", { id: r.id }, "primary")}</td></tr>`).join("");
   return `<div class="film"><div class="pad fo p3">${foHead(x.team, "Trade finder", "Pick the player you want to shop.")}
-    <div class="panel"><h2>Your players <small>${esc(msg)}</small></h2><table class="p3-t"><thead><tr><th>Player</th><th>Pos</th><th>Age</th><th>Rating</th><th class="r">Cap hit</th><th class="r">Worth to you</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div></div>`;
+    <div class="panel"><h2>Your players <small>${esc(msg)}</small></h2>${stTable('class="p3-t"', `<tr><th>Player</th><th>Pos</th><th>Age</th><th>Rating</th><th class="num">Cap hit</th><th class="num">Worth to you</th><th></th></tr>`, rows, { text: true })}</div></div></div>`;
 }
 
 const tfAct = (left, note, right) => `<div class="p3-act">${left}<span class="grow">${note || ""}</span>${right}</div>`;
@@ -78,7 +78,7 @@ function tfShop(x, st) {
     const pass = r.pass ? `<small>${esc(r.pass)}</small>` : "";
     const band = r.pass === "Won't buy" ? "" : `<div class="p3-bar band" style="margin:2px 0 8px"><i class="f ${r.pass ? "dim" : ""}" style="left:${(100 * r.low) / max}%;width:${Math.max(2, (100 * (r.high - r.low)) / max)}%"></i>${x.ask_points ? `<i class="t" style="left:${(100 * x.ask_points) / max}%"></i>` : ""}</div>`;
     return `<tr class="${r.pass ? "dim" : ""}"><td>${st.open ? `<span class="p3-cb ${on ? "on" : ""} dis"></span>` : `<span class="p3-cb ${on ? "on" : ""} ${r.pass ? "dis" : ""}" data-act="tf" data-tf="club" data-club="${r.club}" style="cursor:pointer"></span>`}</td>
-      <td>${tfClub(r.team, "GM " + r.gm)}</td><td>${esc(r.mode)}${r.record ? `<small>${esc(r.record)} · playoff odds ${r.race}%</small>` : `<small>playoff odds ${r.race}%</small>`}</td><td>${esc(r.need)}</td><td class="r">${foM(r.room)}</td>
+      <td>${tfClub(r.team, "GM " + r.gm)}</td><td>${esc(r.mode)}${r.record ? `<small>${esc(r.record)} · playoff odds ${r.race}%</small>` : `<small>playoff odds ${r.race}%</small>`}</td><td>${esc(r.need)}</td><td class="num">${foM(r.room)}</td>
       <td>${r.fits ? "Yes" : '<span class="p3-tag gold">No room</span>'}</td>
       <td style="min-width:240px">${band}<b>${r.pass === "Won't buy" ? "Won't buy" : `${r.low} to ${r.high} pts`}</b>${pass}</td></tr>`;
   }).join("");
@@ -108,7 +108,7 @@ function tfShop(x, st) {
         ${levNote}
       </div></div>`;
   const market = `<div class="panel"><h2>The market for him <small>your pro scouts' read of each club${st.open ? "" : "; tick the clubs you call"}</small></h2>
-      <table class="p3-t"><thead><tr><th></th><th>Club</th><th>Their season</th><th>Need at ${esc(x.player.pos)}</th><th class="r">Cap room</th><th>Fits his cap</th><th>What he'd fetch <span style="text-transform:none;letter-spacing:0;font-weight:500">· <span style="color:var(--gold)">| your ask</span> · on your chart</span></th></tr></thead><tbody>${rows}</tbody></table>
+      ${stTable('class="p3-t"', `<tr><th></th><th>Club</th><th>Their season</th><th>Need at ${esc(x.player.pos)}</th><th class="num">Cap room</th><th>Fits his cap</th><th>What he'd fetch <span style="text-transform:none;letter-spacing:0;font-weight:500">· <span style="color:var(--gold)">| your ask</span> · on your chart</span></th></tr>`, rows, { text: true })}
       <div class="body t3" style="border-top:1px solid var(--hair)">What he'd fetch is your staff's read of where each club's offers land. Its top price stays hidden, as it does in real life. A club in the race near the deadline pays by its playoff odds.</div></div>`;
   const note = `${st.open ? "Open shop" : `Quiet shop · ${reach} club${reach === 1 ? "" : "s"}`} · ${{ best: "best offers", second: "asking a second", first: "asking a first", starter: "asking a starter back and a pick" }[st.ask]}${st.paydown ? ` · paying ${st.paydown === 0.5 ? "half" : "a quarter"} down` : ""}`;
   const act = live
@@ -143,7 +143,7 @@ function tfOffers(x, st) {
       <div><span class="lb">How he's taking it</span><b>${x.mood.knows ? (x.mood.trust >= 60 ? "Fine" : x.mood.trust >= 35 ? "Unsettled" : "Angry") : "Unaware"}</b><span class="t3">${esc(x.mood.words)}</span></div>
     </div></div>
     <div class="panel"><h2>Offers for ${esc(x.player.name)} <small>best first, on your chart · the tick is his worth to you</small></h2>
-      <table class="p3-t"><thead><tr><th></th><th>Club</th><th>Offer</th><th>Against his worth</th><th>Expires</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="6"><div class="empty">No offers yet. Clubs answer in a day or two.</div></td></tr>`}${others}</tbody></table></div>
+      ${stTable('class="p3-t"', `<tr><th></th><th>Club</th><th>Offer</th><th>Against his worth</th><th>Expires</th><th></th></tr>`, `${rows || `<tr><td colspan="6"><div class="empty">No offers yet. Clubs answer in a day or two.</div></td></tr>`}${others}`, { text: true })}</div>
     <div class="panel"><h2>The talks <small>day by day</small></h2><div class="p3-log">${log}</div></div>
     ${tfAct(s.closed ? "" : tfBtn("close", "Close the shop"), "Accepting starts the closing: owners, his new deal, the physical", best ? tfBtn("talk", "Counter the best offer", { club: best.club }, "primary") : "")}`;
 }
@@ -155,7 +155,7 @@ function tfTalks(x, st) {
   const bid = s.bids.find((b) => b.club === t.club);
   const give = x.player.points, get = bid && bid.package ? bid.package.worth : 0;
   const key = (p) => `${p.year}:${p.round}:${p.orig}:${p.comp ? 1 : 0}`;
-  const picks = t.picks.map((p) => { const on = st.picks.includes(key(p)); return `<tr class="${on ? "on" : ""}" data-act="tf" data-tf="tpick" data-k="${key(p)}" style="cursor:pointer"><td style="width:34px"><span class="p3-cb ${on ? "on" : ""}"></span></td><td>${tfPick(p)}</td><td>${p.orig === t.club && !p.comp ? "their own" : p.comp ? "compensatory" : "from the " + esc(p.from.name)}</td><td class="r">${p.points}</td></tr>`; }).join("");
+  const picks = t.picks.map((p) => { const on = st.picks.includes(key(p)); return `<tr class="${on ? "on" : ""}" data-act="tf" data-tf="tpick" data-k="${key(p)}" style="cursor:pointer"><td style="width:34px"><span class="p3-cb ${on ? "on" : ""}"></span></td><td>${tfPick(p)}</td><td>${p.orig === t.club && !p.comp ? "their own" : p.comp ? "compensatory" : "from the " + esc(p.from.name)}</td><td class="num">${p.points}</td></tr>`; }).join("");
   const asked = t.picks.filter((p) => st.picks.includes(key(p))).reduce((a, p) => a + p.points, 0);
   const th = t.lines.map((l) => `<div class="${l.you ? "me" : ""}"><span class="who">${l.you ? "You" : esc(t.gm)}</span><span class="txt">${esc(l.text)}</span></div>`).join("") || `<div><span class="who">${esc(t.gm)}</span><span class="txt">${bid && bid.package ? esc("We'd give " + bid.package.text + ".") : ""}</span></div>`;
   const rivals = t.rivals.filter((r) => r.true || r.believe > 0).slice(0, 4).map((r) => {
@@ -171,7 +171,7 @@ function tfTalks(x, st) {
         <div class="panel"><h2><span class="p3-club">${mark(t.team, 22)} Talks with ${teamLink(t.team)}</span> <small>GM ${esc(t.gm)}</small></h2>
           <div class="p3-cells" style="border-bottom:1px solid var(--hair)"><div><span class="lb">You give</span><b>${give} pts</b><span class="t3">${esc(x.player.name)}</span></div><div><span class="lb">You get</span><b>${get} pts</b><span class="t3">${bid && bid.package ? esc(bid.package.text) : "-"}</span></div><div><span class="lb">${get >= give ? "Over" : "Short"}</span><b style="color:var(--gold)">${Math.abs(give - get)} pts</b><span class="t3">on your chart</span></div></div>
           <div class="body" style="padding-bottom:6px"><span class="lb">Their picks · tick what you ask for</span></div>
-          <table class="p3-t"><thead><tr><th></th><th>Pick</th><th>Slot</th><th class="r">Points</th></tr></thead><tbody>${picks}</tbody></table>
+          ${stTable('class="p3-t"', `<tr><th></th><th>Pick</th><th>Slot</th><th class="num">Points</th></tr>`, picks, { text: true })}
           <div class="body" style="border-top:1px solid var(--hair)"><div style="display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center"><span class="lb">Their patience</span><div style="display:flex;gap:14px;align-items:center">${tfSeg(Math.round((bid ? bid.patience : 0) / 10), 10)}<span class="t3">your staff's read; every counter can end the talks</span></div></div>${others ? `<div class="t3">Other offers: ${others}</div>` : ""}</div></div>
       </div>
       <div style="display:grid;gap:18px">
@@ -216,17 +216,17 @@ function tfDraft(x, st) {
   if (!d) return `<div class="panel"><div class="body"><div class="empty">The finder works in the war room on draft night. The draft isn't live.</div></div></div>`;
   const rail = d.strip.map((r) => `<div class="${r.now ? "now" : ""} ${r.mine ? "you" : ""}"><span class="lbl">${r.now ? "On the clock" : r.mine ? "You" : "&nbsp;"}</span><b>${r.pick}</b>${mark(r.team, 24)}<span>${esc(r.team.name.split(" ").pop())}</span></div>`).join("");
   const offers = d.offers.map((o, k) => `<tr class="${k === 0 ? "on" : ""}"><td>${tfClub(o.from)}</td><td>${o.gets.map(esc).join(" + ")}</td><td>${o.after ? `they want ${playerLink(o.after.id, o.after.name)}` : ""}</td><td><div class="p3-row-act">${tfBtn("daccept", "Accept", { k }, "primary")}</div></td></tr>`).join("");
-  const nights = d.nights.map((n, k) => `<tr class="${k === 0 ? "on" : ""}"><td>${tfClub(n.team)}</td><td>${n.slots.map((s) => `pick ${s}`).join(" + ")}</td><td class="r">${n.worth}</td><td><div class="p3-row-act">${tfBtn("night", "Accept", { club: n.club }, "primary")}</div></td></tr>`).join("");
+  const nights = d.nights.map((n, k) => `<tr class="${k === 0 ? "on" : ""}"><td>${tfClub(n.team)}</td><td>${n.slots.map((s) => `pick ${s}`).join(" + ")}</td><td class="num">${n.worth}</td><td><div class="p3-row-act">${tfBtn("night", "Accept", { club: n.club }, "primary")}</div></td></tr>`).join("");
   const q = d.quotes[0];
   return `<div class="p3-sumbar"><div class="p3-cells">
       <div><span class="lb">On the clock</span><b>Pick ${d.pick}</b><span class="t3">${d.on_clock ? "you're on the clock" : d.my_next ? `you pick at ${d.my_next}` : "no more picks tonight"}</span></div>
       <div><span class="lb">Your pick</span><b>${d.my_next ? `Pick ${d.my_next}` : "-"}</b><span class="t3">round ${d.round ?? "-"}</span></div>
       <div><span class="lb">Player in play</span><b>${esc(x.player.name)} · ${esc(x.player.pos)} · ${x.player.age}</b><span class="t3">${x.player.points} pts to you</span></div>
     </div><div class="p3-rail">${rail}</div></div>
-    ${d.on_clock ? `<div class="panel"><h2>Shopping your pick <small>every call holds only while the clock runs</small></h2><table class="p3-t"><thead><tr><th>Club</th><th>They give</th><th></th><th></th></tr></thead><tbody>${offers || `<tr><td colspan="4"><div class="empty">No calls for this pick.</div></td></tr>`}</tbody></table></div>` : ""}
+    ${d.on_clock ? `<div class="panel"><h2>Shopping your pick <small>every call holds only while the clock runs</small></h2>${stTable('class="p3-t"', `<tr><th>Club</th><th>They give</th><th></th><th></th></tr>`, `${offers || `<tr><td colspan="4"><div class="empty">No calls for this pick.</div></td></tr>`}`, { text: true })}</div>` : ""}
     <div class="p3-grid p3-g11">
-      <div class="panel"><h2>Shop a player tonight <small>for picks in this draft</small></h2><table class="p3-t"><thead><tr><th>Club</th><th>They give</th><th class="r">On your chart</th><th></th></tr></thead><tbody>${nights || `<tr><td colspan="4"><div class="empty">No club gives tonight's picks for ${esc(x.player.name)}.</div></td></tr>`}</tbody></table></div>
-      <div class="panel"><h2>Moving up</h2>${d.quotes.length ? `<table class="p3-t"><tbody>${d.quotes.map((q) => `<tr><td><b>Pick ${q.pick}</b><small>${teamLink(q.from)}</small></td><td>for ${q.gets.map(esc).join(" + ")}</td><td>${tfBtn("up", "Move up", { slot: q.slot })}</td></tr>`).join("")}</tbody></table>` : '<div class="body"><span class="t3">Nobody between here and your pick will move down for what you have.</span></div>'}</div>
+      <div class="panel"><h2>Shop a player tonight <small>for picks in this draft</small></h2>${stTable('class="p3-t"', `<tr><th>Club</th><th>They give</th><th class="num">On your chart</th><th></th></tr>`, `${nights || `<tr><td colspan="4"><div class="empty">No club gives tonight's picks for ${esc(x.player.name)}.</div></td></tr>`}`, { text: true })}</div>
+      <div class="panel"><h2>Moving up</h2>${d.quotes.length ? `${stTable('class="p3-t"', "", `${d.quotes.map((q) => `<tr><td><b>Pick ${q.pick}</b><small>${teamLink(q.from)}</small></td><td>for ${q.gets.map(esc).join(" + ")}</td><td>${tfBtn("up", "Move up", { slot: q.slot })}</td></tr>`).join("")}`, { text: true })}` : '<div class="body"><span class="t3">Nobody between here and your pick will move down for what you have.</span></div>'}</div>
     </div>
     ${tfAct(q ? tfBtn("up", `Move up to ${q.pick}`, { slot: q.slot }) : "", "Clubs answer within minutes tonight", '<a class="st-btn small glass" data-go="warroom">Back to the war room</a>')}`;
 }
@@ -250,14 +250,14 @@ function tfMove(x, st) {
     const dp = Math.min(100, (100 * o.dead) / hit), sp = Math.max(0, Math.min(100 - dp, (100 * o.saved) / hit));
     return `<tr class="${on ? "on" : ""}" data-act="tf" data-tf="dump" data-club="${o.club}" style="cursor:pointer"><td style="width:34px"><span class="p3-rad" style="display:block;${on ? "box-shadow:inset 0 0 0 5px var(--fg)" : ""}"></span></td>
       <td>${tfClub(o.team)}</td><td>${what(o)}<div class="t3" style="margin-top:6px">${o.cost > 0 ? `${o.cost} pts on your chart` : "costs you no picks"}</div></td>
-      <td class="r">${foM(o.dead)}</td><td class="r">${foM(o.saved)}</td>
+      <td class="num">${foM(o.dead)}</td><td class="num">${foM(o.saved)}</td>
       <td style="min-width:170px"><div class="p3-bar tall"><i class="f hatch" style="width:${dp}%"></i><i class="f" style="left:${dp}%;width:${sp}%"></i></div><div class="t3" style="margin-top:6px">${o.back ? "Their deal comes back to you" : `of his ${foM(x.player.hit)}`}</div></td></tr>`;
   }).join("");
   const sel = opts.find((o) => o.club === st.dump);
   const rel = m.release;
   return `${m.worth < 0 ? `<div class="p3-note"><b>Nobody takes his deal as it is.</b> Every club's read has him worth less than his pay (${m.worth} pts to you). To move him you pay with a pick, take a worse deal back or pay part of his salary down.</div>` : `<div class="p3-note"><b>His deal still has value</b> (${m.worth} pts to you). Shop him for offers instead; these are the prices to move him for nothing back.</div>`}
     <div class="panel"><h2>What it costs, club by club <small>cheapest first · hatched is your dead money, solid is cap saved this year</small></h2>
-      <table class="p3-t"><thead><tr><th></th><th>Club</th><th>What it takes</th><th class="r">Your dead money</th><th class="r">Cap saved</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="6"><div class="empty">No club takes him on any terms.</div></td></tr>`}</tbody></table>
+      ${stTable('class="p3-t"', `<tr><th></th><th>Club</th><th>What it takes</th><th class="num">Your dead money</th><th class="num">Cap saved</th><th></th></tr>`, `${rows || `<tr><td colspan="6"><div class="empty">No club takes him on any terms.</div></td></tr>`}`, { text: true })}
       ${rel ? `<div class="body" style="border-top:1px solid var(--hair)"><span class="t2"><b style="color:var(--fg)">Or release him.</b> No pick leaves: ${foM(rel.dead)} lands on your cap now${rel.later ? ` and ${foM(rel.later)} next year` : ""}, saving ${foM(rel.saved)} this year.</span><span class="t3">Real example: in 2017 Houston gave Cleveland a second-round pick to take Brock Osweiler's contract.</span></div>` : ""}</div>
     ${tfAct(`<a class="st-btn small glass" data-go="fo_cap">Open the cap sheet</a>`, sel ? `${esc(sel.team.name)} · ${sel.cost > 0 ? sel.cost + " pts" : "no picks"}` : "", tfBtn("dumpgo", "Make this offer", {}, "primary", !sel || !x.open))}`;
 }

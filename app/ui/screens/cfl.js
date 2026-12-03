@@ -14,7 +14,7 @@ const cfBtn = (act, data, html, cls = "") => `<button class="st-btn small ${cls 
 const cfWho = (r) => `${scName(r.id, r.name)}<small class="cf-sub">${esc(r.pos)} · ${esc(r.from)}${r.note ? ` · ${esc(r.note)}` : ""}</small>`;
 const cfDash = '<span class="muted">-</span>';
 const cfPanel = (h, side, body, cls = "") => `<section class="cf-panel ${cls}"><h2>${esc(h)}${side ? ` <small>${side}</small>` : ""}</h2>${body}</section>`;
-const cfTable = (head, rows, empty) => (rows.length ? `<div class="cf-scroll"><table class="tbl cf-tbl"><thead><tr>${head.map(([t, l]) => `<th class="${l ? "l" : "num"}">${esc(t)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : `<div class="empty">${esc(empty)}</div>`);
+const cfTable = (head, rows, empty) => (rows.length ? `${stTable('class="cf-tbl"', `<tr>${head.map(([t, l]) => `<th class="${l ? "l" : "num"}">${esc(t)}</th>`).join("")}</tr>`, `${rows.join("")}`)}` : `<div class="empty">${esc(empty)}</div>`);
 
 screens.cfldraft = async (a) => {
   const x = await api("cfl_draft");

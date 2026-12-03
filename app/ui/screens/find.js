@@ -350,16 +350,17 @@ function frTable(x, st, views) {
   const cols = v.cols(x);
   const head = cols.map((c) => {
     const on = c.k && x.sort === c.k;
-    const arrow = on ? (x.dir === -1 ? " ▼" : " ▲") : "";
-    const cl = `${c.r ? "r" : ""}${c.hw ? " hw" : ""}`;
-    return c.k ? `<th class="${cl}${on ? " on" : ""}"><button class="fr-th" data-act="fr-sort" data-k="${esc(c.k)}" title="${c.tip ? `${esc(c.tip)} ` : ""}Sort by ${esc(c.t)}">${esc(c.t)}${arrow}</button></th>` : `<th class="${cl}">${esc(c.t)}</th>`;
+    const cl = `${c.r ? "num" : ""}${c.hw ? " hw" : ""}`;
+    return c.k ? `<th class="${cl}"${on ? ` aria-sort="${x.dir === -1 ? "descending" : "ascending"}"` : ""}><button class="fr-th" data-act="fr-sort" data-k="${esc(c.k)}" title="${c.tip ? `${esc(c.tip)} ` : ""}Sort by ${esc(c.t)}">${esc(c.t)}</button></th>` : `<th class="${cl}">${esc(c.t)}</th>`;
   }).join("");
   const picked = new Set(st.picked);
-  const body = x.rows.map((r) => `<tr class="${picked.has(r.id) ? "on" : ""}"><td class="fr-tick"><input type="checkbox" data-act="fr-tick" data-id="${r.id}" ${picked.has(r.id) ? "checked" : ""} aria-label="Pick ${esc(r.name)} to compare"></td>${cols.map((c) => `<td class="${c.r ? "r" : ""}${c.wrap ? " wrap" : ""}">${c.f(r)}</td>`).join("")}</tr>`).join("");
+  const body = x.rows.map((r) => `<tr class="${picked.has(r.id) ? "on" : ""}"><td class="tick"><input type="checkbox" data-act="fr-tick" data-id="${r.id}" ${picked.has(r.id) ? "checked" : ""} aria-label="Pick ${esc(r.name)} to compare"></td>${cols.map((c) => `<td class="${c.r ? "num" : ""}${c.wrap ? " wrap" : ""}">${c.f(r)}</td>`).join("")}</tr>`).join("");
   const from = x.page * 50 + 1, to = x.page * 50 + x.rows.length;
   const pager = `<div class="fr-more"><span>${x.rows.length ? `${frN(from)}-${frN(to)} of ${esc(x.count_text)}` : "Nobody matches"} · 50 a page</span><span>${x.page > 0 ? '<button class="fr-chipbtn" data-act="fr-page" data-d="-1">Previous 50</button>' : ""}${x.page + 1 < x.pages ? `<button class="fr-chipbtn" data-act="fr-page" data-d="1">Next 50</button>` : ""}</span></div>`;
-  const empty = `<tr><td colspan="${cols.length + 1}"><div class="fr-empty">Nobody matches. ${x.unseen && !x.unseen_on ? `${frPlural(x.unseen, "kid")} your staff hasn't seen would: switch "Not seen" to Include, or ` : ""}take a filter off.</div></td></tr>`;
-  return `<div class="fr-tbl"><table><thead><tr><th class="fr-tick"></th>${head}</tr></thead><tbody>${body || empty}</tbody></table>${pager}</div>`;
+  const empty = `<div class="fr-empty">Nobody matches. ${x.unseen && !x.unseen_on ? `${frPlural(x.unseen, "kid")} your staff hasn't seen would: switch "Not seen" to Include, or ` : ""}take a filter off.</div>`;
+  // The game pages the rows (50 at a time) and sorts them, and the room picks
+  // its columns by view: the table's own search and picker stay off.
+  return `${stTable('class="fr-tbl"', `<tr><th class="tick"></th>${head}</tr>`, body, { text: true, pin: 2, find: false, cols: false, empty })}${pager}`;
 }
 function frChart(x, st) {
   const c = x.chart;
@@ -514,11 +515,11 @@ screens.colleges_calling = async (a = {}) => {
       <button class="fr-btn fr-main" data-act="sc-promotego" data-id="${pick.id}">Make the call</button><button class="fr-btn" data-act="sc-promote" data-id="">Cancel</button></div></div>`
     : "";
   // The call box opens under the row you called from, so it stays in view.
-  const callRow = (p) => (callBox && p.id === hs.pid ? `<tr class="fr-callrow"><td colspan="9">${callBox}</td></tr>` : "");
+  const callRow = (p) => (callBox && p.id === hs.pid ? `<tr class="sub fr-callrow"><td colspan="9">${callBox}</td></tr>` : "");
   const players = x.players.length
-    ? `<div class="fr-tbl"><table><thead><tr><th>Player</th><th>Pos</th><th>Class</th><th>By service <small class="fr-mute">${esc(x.services.map((s) => s.name).join(" · "))}</small></th><th>Composite</th><th class="r">Offers</th><th>Interest</th><th>Your read</th><th></th></tr></thead><tbody>
-      ${x.players.map((p) => `<tr class="${hs.pid === p.id ? "on" : ""}"><td>${playerLink(p.id, p.name)}</td><td>${esc(p.pos)}</td><td>${esc(p.cls)}<div class="fr-l2">class of ${p.class_of}</div></td><td>${by(p)}</td><td>${p.comp ? `${frStars(p.stars)} <span class="fr-l2 fr-num">${esc(p.comp.replace(/^0/, ""))}</span>` : frStars(p.stars)}</td><td class="r">${frOffers(p)}</td><td>${p.signed ? `${p.walk_on ? "Walk-on" : "Signed"}: ${teamLink(p.signed)}` : p.committed ? `${p.walk_on ? "Walk-on commit" : "Committed"}: ${teamLink(p.committed)}` : heat(p.heat)}${p.offers ? `<div class="fr-l2">${linkTo("recruit_race", { id: p.id }, "The race")}</div>` : ""}</td><td>${p.read && p.read.now ? range(p.read.now, null, { p: p.id, k: "ovr" }) : frMute("Not seen")}</td><td>${p.signed ? "" : `<button class="fr-btn" data-act="sc-promote" data-id="${p.id}" data-name="${esc(p.name)}">Call a college</button>`}</td></tr>${callRow(p)}`).join("")}
-      </tbody></table></div>`
+    ? `${stTable('class="fr-tbl"', `<tr><th>Player</th><th>Pos</th><th>Class</th><th>By service <small class="fr-mute">${esc(x.services.map((s) => s.name).join(" · "))}</small></th><th>Composite</th><th class="num">Offers</th><th>Interest</th><th>Your read</th><th></th></tr>`, `
+      ${x.players.map((p) => `<tr class="${hs.pid === p.id ? "on" : ""}"><td>${playerLink(p.id, p.name)}</td><td>${esc(p.pos)}</td><td>${esc(p.cls)}<div class="fr-l2">class of ${p.class_of}</div></td><td>${by(p)}</td><td>${p.comp ? `${frStars(p.stars)} <span class="fr-l2 fr-num">${esc(p.comp.replace(/^0/, ""))}</span>` : frStars(p.stars)}</td><td class="num">${frOffers(p)}</td><td>${p.signed ? `${p.walk_on ? "Walk-on" : "Signed"}: ${teamLink(p.signed)}` : p.committed ? `${p.walk_on ? "Walk-on commit" : "Committed"}: ${teamLink(p.committed)}` : heat(p.heat)}${p.offers ? `<div class="fr-l2">${linkTo("recruit_race", { id: p.id }, "The race")}</div>` : ""}</td><td>${p.read && p.read.now ? range(p.read.now, null, { p: p.id, k: "ovr" }) : frMute("Not seen")}</td><td>${p.signed ? "" : `<button class="fr-btn" data-act="sc-promote" data-id="${p.id}" data-name="${esc(p.name)}">Call a college</button>`}</td></tr>${callRow(p)}`).join("")}
+      `, { text: true })}`
     : '<div class="fr-panel fr-empty">No players on your roster.</div>';
   const kids = [...new Map(x.lines.flatMap((l) => l.about).map((p) => [p.id, p])).values()];
   const lines = x.lines.filter((l) => (k.level === "all" || (k.level === "small" ? !["FBS", "FCS"].includes(l.level) : l.level.toLowerCase() === k.level)) && (k.stage === "all" || l.stage_key === k.stage) && (!k.kid || l.about.some((p) => String(p.id) === String(k.kid))));
@@ -527,9 +528,9 @@ screens.colleges_calling = async (a = {}) => {
     <div class="fr-panel fr-builder"><div class="fr-row">${frSeg("fr-hsf", [["all", "Every level"], ["fbs", "FBS"], ["fcs", "FCS"], ["small", "D2 and below"]], k.level, "Level").replace(/data-act="fr-hsf"/g, 'data-act="fr-hsf" data-f="level"')}
       ${frSeg("fr-hsf", [["all", "Any stage"], ["offer", "Offers"], ["visit", "Visits"], ["camp", "Camp invites"], ["interest", "Interest"], ["commit", "Committed or signed"]], k.stage, "Stage").replace(/data-act="fr-hsf"/g, 'data-act="fr-hsf" data-f="stage"')}
       ${stMenu('data-act="fr-hskid" aria-label="Player"', [["", "Every player"], ...kids.map((p) => [p.id, p.name])], k.kid ?? "")}</div></div>
-    ${view === "map" ? frHsMap(x, lines) : `<div class="fr-tbl"><table><thead><tr><th>College</th><th>Level</th><th>Who calls</th><th>About</th><th>Stage</th><th>Last contact</th><th>What they want</th><th>How they take your word</th></tr></thead><tbody>
+    ${view === "map" ? frHsMap(x, lines) : `${stTable('class="fr-tbl"', `<tr><th>College</th><th>Level</th><th>Who calls</th><th>About</th><th>Stage</th><th>Last contact</th><th>What they want</th><th>How they take your word</th></tr>`, `
     ${lines.map((l) => `<tr><td>${frTeam(l.team)}</td><td>${esc(l.level)}<div class="fr-l2">${esc(l.conf)}</div></td><td>${l.caller.id != null ? coachLink(l.caller.id, l.caller.name) : esc(l.caller.name)}<div class="fr-l2">${esc(l.caller.role)}</div></td><td class="wrap">${l.about.map((p) => playerLink(p.id, p.name)).join(", ")}</td><td>${/^(Offer|Committed|Signed)/.test(l.stage) ? `<b>${esc(l.stage)}</b>` : esc(l.stage)}</td><td class="fr-num">${esc(l.last)}</td><td class="wrap">${esc(l.want)}</td><td>${l.credit_word === "Low" ? '<span class="fr-amber">Low</span>' : esc(l.credit_word)}</td></tr>`).join("") || `<tr><td colspan="8"><div class="fr-empty">${x.lines.length ? "No college matches these filters." : "No college has called about your players yet."}</div></td></tr>`}
-    </tbody></table></div>`}`;
+    `, { text: true })}`}`;
   const yourCalls = `<div class="fr-panel"><div class="fr-ph"><span class="fr-k">Your calls</span><span class="fr-mute">${x.calls.length}</span></div>${x.calls.length ? `<ul class="fr-list">${x.calls.map((c) => `<li><span>${esc(c.date)} · ${playerLink(c.player.id, c.player.name)} to ${c.to ? teamLink(c.to) : "every staff in your area"}: “${esc(c.said)}”</span><span>${c.settled ? (/right/.test(c.settled) ? esc(c.settled) : `<span class="fr-amber">${esc(c.settled)}</span>`) : "settled in two seasons"}</span></li>`).join("")}</ul>` : '<div class="fr-empty">You haven\'t called anyone yet.</div>'}</div>`;
   const s = x.sums;
   const cells = [
@@ -551,17 +552,17 @@ screens.find_offers = async (a) => {
   const x = await api("find_offers", { id: a.id });
   S.title = `${x.name}'s offers`;
   return `<div class="fr pad"><div class="fr-k">${esc(x.pos)} · ${esc(x.cls)}</div><h2 class="fr-h2">${playerLink(x.id, x.name)} <small class="fr-mute">${frPlural(x.count, "offer")}</small></h2>
-    <div class="fr-tbl"><table><thead><tr><th>School</th><th>Level</th><th>Offered</th><th></th></tr></thead><tbody>
+    ${stTable('class="fr-tbl"', `<tr><th>School</th><th>Level</th><th>Offered</th><th></th></tr>`, `
     ${x.offers.map((o) => `<tr class="${o.yours ? "on" : ""}"><td>${frTeam(o.team)}</td><td>${esc(o.level)}<div class="fr-l2">${esc(o.conf)}</div></td><td>${o.date ? esc(o.date) : frMute("—")}</td><td>${o.committed ? frWord("Committed", "hi") : o.yours ? frWord("Yours") : ""}${o.listed ? ` ${frWord("On his list")}` : ""}</td></tr>`).join("") || '<tr><td colspan="4"><div class="fr-empty">No offers.</div></td></tr>'}
-    </tbody></table></div><p class="fr-mini">${esc(x.note)}</p></div>`;
+    `, { text: true })}<p class="fr-mini">${esc(x.note)}</p></div>`;
 };
 screens.find_insider = async (a) => {
   const x = await api("find_insider", a.desk != null ? { desk: a.desk } : { id: a.id });
   S.title = x.name ? `${x.name}, ${x.desk}` : "Insider picks";
-  const rows = (x.picks || []).map((p) => `<tr><td>${p.player ? playerLink(p.player.id, p.player.name) : ""}<div class="fr-l2">${p.player ? `${esc(p.player.pos)} · class of ${p.player.cls}` : ""}</div></td><td>${teamLink(p.team)}</td><td class="r fr-num">${p.conf}%</td><td>${esc(p.date)}</td></tr>`).join("");
+  const rows = (x.picks || []).map((p) => `<tr><td>${p.player ? playerLink(p.player.id, p.player.name) : ""}<div class="fr-l2">${p.player ? `${esc(p.player.pos)} · class of ${p.player.cls}` : ""}</div></td><td>${teamLink(p.team)}</td><td class="num fr-num">${p.conf}%</td><td>${esc(p.date)}</td></tr>`).join("");
   const rec = x.last ? `<div class="fr-cells"><div><span class="fr-k">Last year</span><span class="fr-v">${x.last[1]} of ${x.last[0]} right</span></div><div><span class="fr-k">This year</span><span class="fr-v">${x.this[1]} of ${x.this[0]} right</span></div></div>` : "";
   return `<div class="fr pad"><h2 class="fr-h2">${esc(x.name || "Insider picks")}</h2>${rec}
-    <div class="fr-tbl"><table><thead><tr><th>Recruit</th><th>Pick</th><th class="r">Sure</th><th>Logged</th></tr></thead><tbody>${rows || '<tr><td colspan="4"><div class="fr-empty">No open picks.</div></td></tr>'}</tbody></table></div>${x.note ? `<p class="fr-mini">${esc(x.note)}</p>` : ""}</div>`;
+    ${stTable('class="fr-tbl"', `<tr><th>Recruit</th><th>Pick</th><th class="num">Sure</th><th>Logged</th></tr>`, `${rows || '<tr><td colspan="4"><div class="fr-empty">No open picks.</div></td></tr>'}`, { text: true })}${x.note ? `<p class="fr-mini">${esc(x.note)}</p>` : ""}</div>`;
 };
 
 // ---------- clicks and changes (data-act "fr-...") ----------

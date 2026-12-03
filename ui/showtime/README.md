@@ -123,6 +123,25 @@ A screen decides a part's colours (`--st-tab-mark`, `--st-mine`, or the theme's 
 
 CI fails on a tab's role or `aria-selected` written by hand on the screens, a retired class name (`seg`, `tabsline` and the rest) in a class attribute, a class list call, a selector or a style rule, and a screen's style rule for one of the parts that sets more than its colours and its place (`.github/scripts/tabs_switches.py`).
 
+## Table
+
+Every list on the screens is `<st-table>`, built by `stTable()` in `showtime.js`. The game had 151 tables in 34 files, each drawn and dressed by its own screen under its own class names (the shared `tbl` and 30 more): the shared one scrolled sideways and took the names with it, 11 were wider than the window at 1,440, long lists ran 10,000 px down the page or were cut without a word, and a fix to one reached one table only (sanity check seed 402, K3). Build a table with the helper, never by hand:
+
+```js
+stTable('class="dense" data-key="roster"', `<tr><th class="l">Name</th><th>Age</th><th>Ovr</th></tr>`, rows, { noun: ["player", "players"] })
+```
+
+- `attrs`: the table's own attributes, as written on a tag. Its classes join the part's: `plain` for a few rows of words in a card, `dense` for heavy data, `big` for a table whose rows come in as it scrolls. `data-key` names it: its hidden columns and its search are kept by that name (by its column names when it has none).
+- `head`: the head's rows as markup, `<tr><th>..</th></tr>`. A first row of cells that span columns names their groups. `""` for none.
+- `body`: the rows as markup, `<tr><td>..</td></tr>`. A row with `class="group"` names the rows under it; `class="sub"` is a second line of the row above.
+- `how`: `pin`, the columns from the left that stay in view when the table scrolls sideways (1, the name, unless said; 0 to 3); `text`, a table of words (its cells sit left and wrap, and a column of numbers says `num`); `foot`, the foot's rows (a total); `total` and `noun`, so the count says "400 of 15,307 players" when the screen shows fewer; `find`, the search (on by itself past 15 rows); `cols`, the column picker (on by itself from 8 columns; a right click on a column's name opens it too); `tools` and `end`, the screen's own controls at the start and the end of the table's bar; `empty`, what an empty table says; `hidden`, the hidden columns when the screen keeps them itself (in a saved view), told back with an `st-columns` event.
+
+The head stays at the top and the pinned columns at the left as the box scrolls, and take a solid fill once it has. Numbers read from the right in tabular figures and words from the left with `class="l"`. Cells: `num`, `l`, `wrap` (its words wrap), `div` (a hairline before it), `tick` (a narrow column of ticks), `sort2` (a second sort). A head that sorts carries `data-sort` and `aria-sort`, and the screen sorts. Rows: `mine` (your own), `on` (the one picked), `kbd` (the keyboard's), `hi`. The search reads every row, keeps a group's name while a row under it matches, and Escape clears it. A table drawn again in the same step (a tick, a sort, a page) keeps its scroll.
+
+A screen decides a table's colours with the tokens (`--st-table-fg`, `--st-table-fg2`, `--st-table-label`, `--st-table-hair`, `--st-table-zebra`, `--st-table-hover`, `--st-table-head`, `--st-table-pin`, `--st-table-fill`, `--st-table-ring`, `--st-table-mine`, `--st-table-on`, `--st-table-mark`) and sizes (`--st-table-size`, `--st-table-pad`, `--st-table-head-size`, `--st-table-head-pad`, `--st-table-max` for the box's height, `--st-table-min` for the table's width), a row's tint (`--st-row`), a cell's (`--st-cell`), a drawing in a cell (`--st-fill`, an image such as a bar) and a mark at a row's left edge (`--st-mark`). It also sets a cell's colour and weight, how its words wrap and sit, the cursor, a column's width and where the table sits. Its look is Showtime's. Every token is named in `showtime.css`, unset, so the part falls back to its own look until a screen sets one. The game fits every table's box to the window (`--st-table-fit`, `fitBoxes` in `app.js`), so a long list keeps its head in view. The World Reader loads no Showtime styles, so `reader/ui/reader.css` draws the part in the Reader's colours.
+
+CI fails on a table's tags (`<table>`, `<thead>`, `<tbody>`, `<tfoot>`, `<caption>`, `<colgroup>`) or a script that makes a table's parts, an `<st-table>` written by hand, a retired class name (`tbl`, `grouprow`, `tsec`, `pickcol`, `sorted-2`, `sorted-asc`, `sorted-desc`) in a class attribute, a class list call, a selector or a style rule, and a screen's style rule for the table or its cells that sets more than its colours and its place (`.github/scripts/one_table.py`).
+
 ## Using it in other apps
 
 The pieces map onto any app that has a star item and a live moment.
@@ -139,7 +158,7 @@ The pieces map onto any app that has a star item and a live moment.
 | Trait bars | Taste profile bars | Usage or health bars |
 | The pick reveal | "Dinner is ready" | "Release shipped" |
 
-For heavy programs: use `.st-table.dense`, `fill-1` rows and the light theme if people stare at it all day. Keep the hero small and the room off on data screens; save them for the overview.
+For heavy programs: use a `dense` table, `fill-1` rows and the light theme if people stare at it all day. Keep the hero small and the room off on data screens; save them for the overview.
 
 ## Drop it in
 

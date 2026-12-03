@@ -148,6 +148,16 @@ jobs:
         run: |
           python3 .github/scripts/test_tabs_switches.py
           python3 .github/scripts/tabs_switches.py
+      # Every table on the screens is Showtime's <st-table>, built by
+      # stTable() with its pinned name column, column picker, count and
+      # search: no table's tags, no hand-made part and no retired class name
+      # (tbl, grouprow, ...) come back on any screen, and no screen dresses
+      # the table beyond its colours and its place (sanity check seed 402,
+      # K3: 151 tables in 34 files, each drawn by its own screen).
+      - name: Every table is Showtime's
+        run: |
+          python3 .github/scripts/test_one_table.py
+          python3 .github/scripts/one_table.py
       # Every date on the screens comes from app/ui/dates.js, in the game's
       # one family of forms: no browser date words, no Date of a screen's
       # own, no month tables, no cutting the game's date text, nothing month

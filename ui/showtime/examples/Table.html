@@ -1,12 +1,56 @@
 <!doctype html>
 <html>
-<head><meta charset="utf-8"><link rel="stylesheet" href="../showtime.css"><title>Table</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap"><style>body{margin:0;background:var(--ground)}</style></head>
+<head><meta charset="utf-8"><link rel="stylesheet" href="../showtime.css"><title>Table</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap"><style>body{margin:0;background:var(--ground)}</style><script src="../showtime.js"></script></head>
 <body>
-<div class="st" style="padding:20px;display:grid;gap:16px">
-<div class="st-table"><table>
- <thead><tr><th>Season</th><th>G</th><th>Tkl</th><th>TFL</th><th>Sacks</th></tr></thead>
- <tbody><tr><td>2024</td><td>16</td><td>39</td><td>17.0</td><td>9.5</td></tr><tr class="hi"><td>2025</td><td>14</td><td>45</td><td>19.5</td><td>14.5</td></tr><tr><td>Career</td><td>30</td><td>84</td><td>36.5</td><td>24.0</td></tr></tbody>
-</table></div>
-</div>
+<div class="st" style="padding:20px;display:grid;gap:14px;max-width:760px" id="parts"></div>
+<script>
+// A board of 20 prospects: the rank and the name pinned, a search and a count
+// (past 15 rows), a column picker (8 columns or more), a row a round naming
+// the rows under it and your own man marked. Then a season's lines in a dense
+// table with a total.
+const BOARD = [
+  ["Cade Holloway", "QB", "Ohio State", "6-4", 221, "4.71", "Senior", 94.1],
+  ["Marcus Bellamy", "EDGE", "Georgia", "6-5", 262, "4.58", "Junior", 93.6],
+  ["Theo Raines", "OT", "Michigan", "6-6", 318, "5.08", "Senior", 92.8],
+  ["Isaiah Crowder", "WR", "LSU", "6-1", 196, "4.38", "Junior", 92.2],
+  ["Devon Ashby", "CB", "Alabama", "6-0", 189, "4.41", "Junior", 91.7],
+  ["Rashad Mercer", "DT", "Clemson", "6-3", 304, "4.92", "Senior", 90.9],
+  ["Jalen Whitfield", "LB", "Texas", "6-2", 238, "4.55", "Senior", 90.4],
+  ["Nolan Pierce", "S", "Oregon", "6-1", 205, "4.47", "Junior", 89.8],
+  ["Andre Calloway", "RB", "Florida State", "5-11", 214, "4.44", "Junior", 89.1],
+  ["Grant Ellison", "IOL", "Iowa", "6-4", 312, "5.12", "Senior", 88.7],
+  ["Tyrese Vaughn", "WR", "USC", "6-3", 207, "4.46", "Senior", 88.2],
+  ["Caleb Durant", "TE", "Notre Dame", "6-5", 251, "4.68", "Senior", 87.6],
+  ["Malik Odom", "CB", "Penn State", "5-11", 184, "4.39", "Junior", 87.1],
+  ["Elijah Stroud", "EDGE", "Miami", "6-4", 255, "4.63", "Senior", 86.5],
+  ["Brennan Hale", "OT", "Wisconsin", "6-7", 322, "5.15", "Senior", 85.9],
+  ["Xavier Lott", "LB", "Tennessee", "6-1", 231, "4.52", "Junior", 85.3],
+  ["Quentin Rhodes", "S", "Ole Miss", "6-0", 201, "4.49", "Senior", 84.8],
+  ["Darius Fenwick", "DT", "Auburn", "6-2", 298, "4.97", "Junior", 84.2],
+  ["Corey Maddox", "QB", "Utah", "6-3", 216, "4.79", "Senior", 83.7],
+  ["Simeon Platt", "RB", "Kansas State", "5-10", 207, "4.48", "Senior", 83.1],
+];
+const MINE = 6;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const label = (t) => `<div class="st-label" style="margin-top:10px">${t}</div>`;
+
+const head = '<tr><th>Rk</th><th class="l">Name</th><th class="l">Pos</th><th class="l">School</th><th>Ht</th><th>Wt</th><th>40</th><th class="l">Class</th><th data-sort="grade" aria-sort="descending">Grade</th></tr>';
+const rows = BOARD.map((p, i) => {
+  const round = i === 0 ? '<tr class="group"><td colspan="9">Round 1</td></tr>' : i === 10 ? '<tr class="group"><td colspan="9">Round 2</td></tr>' : "";
+  return `${round}<tr class="${i === MINE ? "mine" : ""}"><td>${i + 1}</td><td class="l"><b>${esc(p[0])}</b></td><td class="l">${p[1]}</td><td class="l">${esc(p[2])}</td><td>${p[3]}</td><td>${p[4]}</td><td>${p[5]}</td><td class="l">${p[6]}</td><td>${p[7].toFixed(1)}</td></tr>`;
+}).join("");
+
+const lines = [["Week 1", "at Rice", 6, 1, 0.5, 1.0], ["Week 2", "Baylor", 8, 2, 1.0, 0.5], ["Week 3", "at TCU", 5, 0, 0, 0], ["Week 4", "Houston", 9, 3, 2.0, 1.5]];
+const lineHead = '<tr><th class="l">Game</th><th class="l">Opponent</th><th>Tkl</th><th>TFL</th><th>Sacks</th><th>PD</th></tr>';
+const lineRows = lines.map((r) => `<tr><td class="l">${r[0]}</td><td class="l">${esc(r[1])}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4].toFixed(1)}</td><td>${r[5].toFixed(1)}</td></tr>`).join("");
+const foot = '<tr><td class="l">Season</td><td></td><td>28</td><td>6</td><td>3.5</td><td>3.0</td></tr>';
+
+document.getElementById("parts").innerHTML = [
+  label("A board: pinned rank and name, search, count, column picker"),
+  stTable('data-key="example-board"', head, rows, { pin: 2, noun: ["prospect", "prospects"] }),
+  label("A dense table with a total"),
+  stTable('class="dense"', lineHead, lineRows, { foot }),
+].join("");
+</script>
 </body>
 </html>

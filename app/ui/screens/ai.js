@@ -174,7 +174,7 @@ function aiYours(placeKey) {
 // A table in an answer (a search the page could not run itself).
 function aiTableHtml(t) {
   if (!t || !t.columns || !t.rows) return "";
-  return `<div class="ai-table"><table class="ai-dtab"><thead><tr>${t.columns.map((c, i) => `<th class="${i > 2 ? "r" : "l"}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i > 2 ? "r" : "l"}">${rich(String(c))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return stTable('class="ai-dtab"', `<tr>${t.columns.map((c, i) => `<th class="${i > 2 ? "" : "l"}">${esc(c)}</th>`).join("")}</tr>`, t.rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i > 2 ? "" : "l"}">${rich(String(c))}</td>`).join("")}</tr>`).join(""));
 }
 // An answer in words: a scout's, a source's. A report keeps its headings
 // ("## Who he is" lines) and its paragraphs.

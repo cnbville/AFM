@@ -44,13 +44,8 @@
 .hn-on { color: var(--sl-gold); font-weight: 600; }
 .hn-amber { color: var(--hn-amber); font-weight: 600; }
 
-.hn-tbl { max-height: 62vh; overflow: auto; }
-.hn-tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.hn-tbl th { position: sticky; top: 0; z-index: 1; background: var(--hn-panel); text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--sl-faint); padding: 6px 8px; box-shadow: inset 0 -1px 0 var(--hair); white-space: nowrap; }
-.hn-tbl td { padding: 6px 8px; box-shadow: inset 0 -1px 0 var(--sl-row); white-space: nowrap; }
-.hn-tbl td.hn-why { white-space: normal; min-width: 180px; font-size: 12.5px; color: var(--sl-dim); }
-.hn-tbl tr:hover td { background: var(--hn-hover); }
-.hn-tbl .n { text-align: right; }
+st-table.hn-tbl { --st-table-max: 62vh; --st-table-head: var(--hn-panel); --st-table-pin: var(--hn-panel); --st-table-hover: var(--hn-hover); --st-table-hair: var(--sl-row); }
+.hn-tbl td.hn-why { min-width: 180px; color: var(--sl-dim); }
 .hn-marks { display: flex; gap: 4px; flex-wrap: wrap; }
 .hn-marks a { cursor: pointer; }
 

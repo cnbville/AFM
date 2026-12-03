@@ -124,27 +124,28 @@
 .fr .fr-rbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fr .fr-sortnote { color: var(--fr-fg2); font-size: 12.5px; display: inline-flex; align-items: center; gap: 8px; }
 .fr .fr-sortnote b { color: var(--fr-fg); font-weight: 600; }
-.fr .fr-tbl { background: var(--fr-raised); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--fr-hair); overflow: auto; max-width: 100%; }
-.fr .fr-tbl table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.fr .fr-tbl th { position: sticky; top: 0; z-index: 1; background: var(--fr-raised); text-align: left; font-size: 11.5px; font-weight: 600; color: var(--fr-fg3); padding: 9px 8px 8px; border-bottom: 1px solid var(--fr-edge); white-space: nowrap; vertical-align: bottom; }
+/* The room's tables: Showtime's table of words on the room's raised panel,
+   each cell on one line unless it wraps. The pick in hand is gold. */
+.fr st-table.fr-tbl {
+  --st-table-fill: var(--fr-raised); --st-table-ring: inset 0 0 0 1px var(--fr-hair);
+  --st-table-head: var(--fr-raised); --st-table-pin: var(--fr-raised);
+  --st-table-fg: var(--fr-fg); --st-table-fg2: var(--fr-fg2); --st-table-label: var(--fr-fg3);
+  --st-table-hair: var(--fr-hair); --st-table-zebra: transparent; --st-table-hover: var(--fr-hover);
+  --st-table-on: var(--fr-goldbg); --st-table-mark: var(--fr-gold);
+  --st-table-size: 12.5px; --st-table-pad: 7px 8px; --st-table-head-pad: 9px 8px 8px;
+}
+.fr .fr-tbl td:not(.wrap) { white-space: nowrap; }
+.fr .fr-tbl td { vertical-align: top; }
 .fr .fr-tbl th small { font-weight: 400; }
-.fr .fr-tbl th.on { color: var(--fr-fg); }
+.fr .fr-tbl th[aria-sort] { color: var(--fr-fg); }
 .fr .fr-th { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
 .fr .fr-th:hover { color: var(--fr-fg); }
-.fr .fr-tbl th.hw, .fr .fr-tbl th.hw .fr-th { white-space: normal; text-align: left; }
+.fr .fr-tbl th.hw, .fr .fr-tbl th.hw .fr-th { white-space: normal; }
 .fr .fr-tbl th.hw { min-width: 64px; }
 .fr .fr-tbl .fr-at { white-space: normal; max-width: 190px; }
 .fr .fr-tbl .rg { grid-template-columns: 52px 42px; gap: 6px; }
-.fr .fr-tbl td { padding: 7px 8px; border-bottom: 1px solid var(--fr-hair); vertical-align: top; white-space: nowrap; }
-.fr .fr-tbl tbody tr:last-child td { border-bottom: 0; }
-.fr .fr-tbl td.wrap { white-space: normal; min-width: 130px; max-width: 260px; }
-.fr .fr-tbl .r { text-align: right; }
-.fr .fr-tbl th.r .fr-th { text-align: right; }
-.fr .fr-tbl tbody tr:hover td { background: var(--fr-hover); }
-.fr .fr-tbl tbody tr.on td { background: var(--fr-goldbg); }
-.fr .fr-tbl tbody tr.on td:first-child { box-shadow: inset 2px 0 0 var(--fr-gold); }
-.fr .fr-tick { width: 26px; padding-right: 0 !important; }
-.fr .fr-tick input { accent-color: var(--fr-gold); margin: 2px 0 0; cursor: pointer; }
+.fr .fr-tbl td.wrap { min-width: 130px; max-width: 260px; }
+.fr .fr-tbl td.tick input { accent-color: var(--fr-gold); margin: 2px 0 0; cursor: pointer; }
 .fr .fr-who { font-weight: 600; white-space: nowrap; }
 .fr .fr-team small { display: block; color: var(--fr-fg3); font-size: 11.5px; }
 .fr .fr-stars { color: var(--fr-fg); letter-spacing: 1px; font-size: 12px; white-space: nowrap; }
@@ -193,7 +194,8 @@
 .fr .fr-sect h2 { font-size: 16px; font-weight: 700; margin: 0; }
 .fr .fr-call { box-shadow: inset 0 0 0 1px var(--fr-edge); }
 /* The call box sits under its player's row, tied to it by the row's colour. */
-.fr .fr-tbl tbody tr.fr-callrow td, .fr .fr-tbl tbody tr.fr-callrow:hover td { white-space: normal; padding: 2px 8px 12px; background: var(--fr-goldbg); box-shadow: inset 2px 0 0 var(--fr-gold); }
+.fr .fr-tbl tbody tr.fr-callrow { --st-row: var(--fr-goldbg); --st-mark: var(--fr-gold); }
+.fr .fr-tbl tbody tr.fr-callrow td { white-space: normal; }
 
 @media (max-width: 1180px) {
   .fr .fr-head { grid-template-columns: minmax(0, 1fr); }

@@ -10,13 +10,12 @@
 .beside-body .sx-two { grid-template-columns: minmax(0, 1fr); }
 
 /* A team's number over the level's, tinted against it. */
-.sx-tbl td.sx-cell { line-height: 1.15; }
-.sx-tbl td.sx-cell b { display: block; font-weight: 600; }
-.sx-tbl td.sx-cell small { display: block; font-size: 10.5px; color: var(--sl-text3); }
+.sx-tbl td.sx-cell b { display: block; font-weight: 600; line-height: 1.15; }
+.sx-tbl td.sx-cell small { display: block; font-size: 10.5px; line-height: 1.15; color: var(--sl-text3); }
 .sx-tbl td.sx-cell.up b { color: var(--sl-good); }
 .sx-tbl td.sx-cell.down b { color: var(--sl-bad); }
-.sx tr.sx-off td { background: rgba(240, 163, 94, .06); }
-.sx tr.sx-mine td { background: var(--sl-chip); }
+.sx tr.sx-off { --st-row: rgba(240, 163, 94, .06); }
+.sx tr.sx-mine { --st-row: var(--sl-chip); }
 .sx tr.sx-med td { color: var(--sl-text3); font-style: italic; }
 .sx td.up { color: var(--sl-good); }
 .sx td.down { color: var(--sl-bad); }
@@ -42,12 +41,12 @@
 .sx-gc.kick b { color: var(--sl-gold); }
 
 /* Concepts against coverages: each cell shaded against the grid's mean. */
-.sx-cctbl td.sx-cc { position: relative; line-height: 1.1; background: linear-gradient(color-mix(in srgb, var(--sl-good) var(--g, 0%), transparent), color-mix(in srgb, var(--sl-good) var(--g, 0%), transparent)), linear-gradient(color-mix(in srgb, var(--sl-bad) var(--b, 0%), transparent), color-mix(in srgb, var(--sl-bad) var(--b, 0%), transparent)); }
-.sx-cctbl td.sx-cc b { display: block; font-weight: 600; }
-.sx-cctbl td.sx-cc small { display: block; font-size: 10px; color: var(--sl-text3); }
+.sx-cctbl td.sx-cc { --st-fill: linear-gradient(color-mix(in srgb, var(--sl-good) var(--g, 0%), transparent), color-mix(in srgb, var(--sl-good) var(--g, 0%), transparent)), linear-gradient(color-mix(in srgb, var(--sl-bad) var(--b, 0%), transparent), color-mix(in srgb, var(--sl-bad) var(--b, 0%), transparent)); }
+.sx-cctbl td.sx-cc b { display: block; font-weight: 600; line-height: 1.1; }
+.sx-cctbl td.sx-cc small { display: block; font-size: 10px; line-height: 1.1; color: var(--sl-text3); }
 .sx-cctbl td.sx-cc.thin { opacity: .45; }
 .sx-cctbl td.sx-cc.none { color: var(--sl-text3); }
-.sx-cctbl tr.sx-seen td { color: var(--sl-text3); font-size: 11px; }
+.sx-cctbl tr.sx-seen td { color: var(--sl-text3); }
 
 /* Any game's page. */
 .sx-hero { display: grid; gap: 10px; padding: 18px 20px; border-radius: 14px; background: var(--sl-chip); margin: 8px 0 12px; }
@@ -59,4 +58,3 @@
 .sx-wpc { width: 100%; height: 120px; display: block; }
 .sx-wpc .mid { stroke: var(--sl-line); stroke-width: 1; stroke-dasharray: 4 4; }
 .sx-wpc .ln { fill: none; stroke: var(--sl-warm); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.sx-pg td { border-top: 1px solid var(--sl-line); }

@@ -66,13 +66,11 @@ img.lgo-in.lgo-d { background: #ece9e2; border-radius: 50%; padding: 2px; }
 .lgo-sum b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
 .lgo-sum small { color: var(--fg3); font-size: 12px; }
 .lgo-tabrow { margin-bottom: 12px; }
-.lgo .lgo-tbl td, .lgo .lgo-tbl th { text-align: left; white-space: normal; vertical-align: middle; }
 .lgo .lgo-tbl td.lgo-th { width: 52px; }
 .lgo-th img { width: 36px; height: 36px; object-fit: contain; display: block; }
 .lgo-th img.lgo-d { background: #ece9e2; border-radius: 50%; padding: 4px; }
-.lgo .lgo-tbl td.lgo-file { color: var(--fg2); font-size: 12.5px; word-break: break-all; max-width: 340px; }
-.lgo .lgo-tbl td.lgo-how { color: var(--fg3); font-size: 12.5px; }
-.lgo .lgo-tbl td.lgo-acts { white-space: nowrap; text-align: right; }
+.lgo .lgo-tbl td.lgo-file { color: var(--fg2); white-space: normal; word-break: break-all; max-width: 340px; }
+.lgo .lgo-tbl td.lgo-how { color: var(--fg3); white-space: normal; }
 .lgo-acts .st-btn + .st-btn { margin-left: 6px; }
 .lgo-dropped td { opacity: .55; }
 .lgo-opts { display: flex; flex-wrap: wrap; gap: 6px; }

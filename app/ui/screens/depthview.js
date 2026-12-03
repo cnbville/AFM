@@ -294,16 +294,16 @@ function dvCard(g) {
     const n = start(m);
     const place = headed ? "" : n >= 0 ? spotName(m.spots[n]) : m.pos;
     const small = [place, m.commit ? "" : m.classes[Math.max(0, n)] || m.classes[0], tag(m)].filter(Boolean).join(" · ");
-    return `<tr class="dv-r${m.portal ? " gone" : ""}"><td class="dv-who">${playerLink(m.id, who(m))}<small>${small}</small></td>${[0, 1, 2].map((i) => cell(m, i)).join("")}<td class="dv-go">${goes(m)}</td></tr>`;
+    return `<tr class="dv-r${m.portal ? " gone" : ""}"><td class="l dv-who">${playerLink(m.id, who(m))}<small>${small}</small></td>${[0, 1, 2].map((i) => cell(m, i)).join("")}<td class="l dv-go">${goes(m)}</td></tr>`;
   };
   const holes = w.spots.map((s) => ({ s, at: [0, 1, 2].filter((n) => s.names[n] === null) })).filter((h) => h.at.length);
-  const holeHtml = (h) => `<tr class="dv-r"><td class="dv-who low">Nobody <small>${esc(spotName(h.s.key))} in ${h.at.map(yy).join(", ")}</small></td>${[0, 1, 2].map((n) => `<td class="dv-v low">${h.at.includes(n) ? "hole" : ""}</td>`).join("")}<td></td></tr>`;
+  const holeHtml = (h) => `<tr class="dv-r"><td class="l dv-who low">Nobody <small>${esc(spotName(h.s.key))} in ${h.at.map(yy).join(", ")}</small></td>${[0, 1, 2].map((n) => `<td class="dv-v low">${h.at.includes(n) ? "hole" : ""}</td>`).join("")}<td></td></tr>`;
   const body = headed
     ? roles.map((r) => {
         const mine = rows.filter((m) => sectionOf(m) === r.role);
         const hs = holes.filter((h) => h.s.role === r.role);
         if (!mine.length && !hs.length) return "";
-        return `<tr class="dv-sec"><td colspan="5"><span class="dv-k">${esc(r.role)}</span></td></tr>${mine.map(rowHtml).join("")}${hs.map(holeHtml).join("")}`;
+        return `<tr class="group dv-sec"><td colspan="5"><span class="dv-k">${esc(r.role)}</span></td></tr>${mine.map(rowHtml).join("")}${hs.map(holeHtml).join("")}`;
       }).join("") + rows.filter((m) => !roles.some((r) => r.role === sectionOf(m))).map(rowHtml).join("")
     : rows.map(rowHtml).join("") + holes.map(holeHtml).join("");
   // Why it reads weak: each weak spot's first weak fall, in the map's own names.
@@ -332,7 +332,7 @@ function dvCard(g) {
   const pp = DV.portalPage;
   if (S.route.screen === "portal_desk" && pp && pp.div === "ALL" && pp.pos === dvToPage("portal", { g, p: null, raw: null })) foot.push(`Entrants at ${g}: <b>${pp.shown}</b> · see them in the Entrants tab`);
   return `<div class="dv-card"><div class="dv-ch"><b>${esc(g)} · ${men.length} ${men.length === 1 ? "player" : "players"}</b><span class="${w.low ? "low" : ""}">${esc(w.text)}</span></div>
-    <table class="dv-t"><thead><tr><th>Depth by fall · bold starts</th>${[0, 1, 2].map((n) => `<th>${yy(n)}</th>`).join("")}<th>If he goes</th></tr></thead><tbody>${body}</tbody></table>
+    ${stTable('class="dv-t"', `<tr><th class="l">Depth by fall · bold starts</th>${[0, 1, 2].map((n) => `<th>${yy(n)}</th>`).join("")}<th class="l">If he goes</th></tr>`, body, { find: false })}
     ${more > 0 ? `<div class="dv-more">+ ${more} more behind them</div>` : ""}${whyHtml}
     <div class="dv-foot">${foot.map((f) => `<span>${f}</span>`).join("")}</div></div>`;
 }
