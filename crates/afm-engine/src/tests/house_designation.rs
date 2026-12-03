@@ -123,6 +123,8 @@ fn the_flag_is_kept_in_files_and_old_files_keep_their_rule() {
     w.people[kids[0]].designated = false;
     w.people[kids[2]].class_of = ncaa::HOUSE_START + 1;
     w.house_designated = false;
+    w.year = ncaa::HOUSE_START + 1;
+    w.prev_dates = None;
     assert!(recruiting::next_class(&w) >= ncaa::HOUSE_START);
     let kept = |w: &World| w.people.iter().filter(|p| p.later.stored().is_some()).count();
     let before = kept(&w);
