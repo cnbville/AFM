@@ -1433,7 +1433,7 @@ fn proposal_answer(w: &mut World, s: &mut Scene, code: u32) {
             let until = s.team.map_or(w.today.add(7), |t| {
                 facts::team_games(w, t).iter().map(|g| g.0).find(|&d| d >= w.today).unwrap_or(w.today.add(7))
             });
-            w.folk.out.push((id, until, "rested by the trainer".into()));
+            super::rules::sit(w, id, until, "rested by the trainer".into(), s.team);
             s.outcome.push("He sits this week.".into());
         }
         _ => {

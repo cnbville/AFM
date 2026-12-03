@@ -705,6 +705,7 @@ fn practice(w: &World) -> Reply {
             }));
             v["kick"] = json!(kick.map(week::clock_text));
             v["date"] = json!(date_text(date));
+            v["short"] = json!(afm_engine::calendar::short_text(date));
             v["weekday"] = json!(Weekday::ALL[k].name());
             v["today"] = json!(date == w.today);
             v["past"] = json!(date < w.today);

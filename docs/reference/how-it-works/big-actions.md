@@ -1,6 +1,6 @@
 # Big actions: how it works today
 
-Checked against main at c648c3c on 2026-12-01 (lane A1 of the seed 402 sanity check, confirm every big action first).
+Checked against main at c648c3c on 2026-12-01 (lane A1 of the seed 402 sanity check, confirm every big action first). "Finish the day" asking first (lane T5, `big::TIME_ASKS`) checked over main 9b1f810 on 2026-12-02, before it merged.
 
 ## Quick answers
 
@@ -16,6 +16,7 @@ Checked against main at c648c3c on 2026-12-01 (lane A1 of the seed 402 sanity ch
 - What about a move I ask for in a live talk? The talk's own card is its one confirm, and it now carries the same words as the dialog (`crates/afm-game/src/live_talk/persona/actions.rs`, `check`). The card's steps run through `Game::run`, after your yes.
 - What about ticking many recruits? Offers and pulls go in one call with one question (`recruit_offer_many`, `recruit_pull_many`); taking them off the board is one call with one undo (`recruit_remove_many`) (`app/ui/screens/core.js`, `moveBarAct`).
 - How does the game know a new command is a move? The watch: in debug builds and every test, each command not in the table and not a day played is checked against fingerprints of every roster, staff, contract and offer, and a command that changed one panics with its name and "give it a row in big::TABLE" (`big::before`, `big::after`, `big/print.rs`). The app turns it off; `AFM_WATCH_BIG=1` turns it on anywhere, `0` off (`big::watching`).
+- Does playing time ever ask? One command does: the live game's "Finish the day" (`finish_day`) plays the rest of the day to tomorrow's first stop, and when anything lapses on the way (the postgame press conference, a meeting of tonight, a letter or a calendar call due today) it asks first, naming each with what happens instead and what it costs (`big::TIME_ASKS`, `big/said.rs`, `finish_day`, from `world/decisions.rs`, `tonight`; the dialog's `kind` is "time"). With nothing to skip it plays at once. The tools' `day` never asks. `api()` takes a `busy` option that drops the busy box while the question is open and puts it back after your yes (`app/ui/app.js`).
 - What does the watch leave alone? Commands that play days, build, open or load a world, start a career, run the draft's clock or play a game (`big::TIME`), the talk card that lands a move you already confirmed (`big::CONFIRMS`, `talk_confirm`), a typed line's final reading landed from its own card (`people_say` with the reading you picked, `big::final_reading`), and a table command that asked first. A table command whose arguments ask nothing (a trade call turned down, a meeting's answer that isn't final) is watched like any other, so it can't make a move without its question (`big::before`).
 
 ## The table
@@ -53,7 +54,7 @@ What is not in the table, and why: plans that wait for a date or a deadline (a c
 
 ## Where the knobs are
 
-- `big::TABLE`, `big::TIME`, `big::CONFIRMS` (`crates/afm-game/src/big/mod.rs`).
+- `big::TABLE`, `big::TIME`, `big::TIME_ASKS`, `big::CONFIRMS` (`crates/afm-game/src/big/mod.rs`).
 - The words: `crates/afm-game/src/big/said.rs` (proposed, not confirmed).
 - What the watch reads: `crates/afm-game/src/big/print.rs`.
 - Which lists undo: `crates/afm-game/src/big/undo.rs`, `stash`.

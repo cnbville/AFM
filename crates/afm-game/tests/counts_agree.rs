@@ -141,6 +141,16 @@ fn agree(g: &mut Game) -> Truth {
     let by_state: usize = map["states"].as_array().unwrap().iter().map(|s| n(&s["commits"])).sum();
     assert_eq!(by_state, aid, "{when}: the map's class by state");
 
+    // Signing day's board reads the same class on any day: its rows are the
+    // class's men and its targets still out are the class's offers out.
+    let sd = ok(g, "signing_board", json!({}));
+    assert_eq!(sd["year"].as_i64(), Some(i64::from(t.sign)), "{when}: signing day's class");
+    assert_eq!(sd["class"]["words"], json!(cls.words()), "{when}: signing day's class");
+    assert_eq!(sd["left"], json!(t.left.words()), "{when}: signing day's places left");
+    let rows = |k: &str| sd[k].as_array().map_or(0, Vec::len);
+    assert_eq!(rows("due") + rows("signed") + n(&sd["walk_ons"]), cls.total(), "{when}: signing day's class rows");
+    assert_eq!(rows("out"), cls.offers_out(), "{when}: signing day's targets still out");
+
     let page = ok(g, "team_page", json!({}));
     let books = &page["books"];
     assert_eq!(books["sign_year"].as_i64(), Some(i64::from(t.sign)), "{when}");

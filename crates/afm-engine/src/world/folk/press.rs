@@ -900,7 +900,7 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
                     .filter(|&d| d >= w.today)
                     .nth(1)
                     .unwrap_or(w.today.add(14));
-                w.folk.out.push((id, until, "suspended indefinitely".into()));
+                super::rules::sit(w, id, until, "suspended indefinitely".into(), Some(team));
                 w.folk.mine.hard = (w.folk.mine.hard + 0.1).min(1.0);
                 w.folk.mine.nudge(boss.key(), 0.03);
             }
@@ -979,6 +979,17 @@ fn wrap(w: &mut World, s: &mut Scene, team: Team) {
     s.end();
 }
 
+/// The postgame press conference (`day`, `c` 2): held at the podium a
+/// quarter hour after your final whistle, that night or not at all. It
+/// waits for you without stopping the clock, and the clock's sweeps hand
+/// it to the communications office once its night is over, as they hand a
+/// meeting (`scene::on_its_day`; lane T5 of the seed 402 sanity check:
+/// before, it waited a week like a call, so "Finish the day" skipped it
+/// with nothing on screen and its cost landed a week later).
+pub(crate) fn postgame(s: &Scene) -> bool {
+    s.kind == Kind::Press && s.c == 2
+}
+
 /// Skipped: the communications office reads a statement. The NFL fines a
 /// head coach who skips his media obligations (proposed, not confirmed:
 /// $25,000 for a first offense, as the league fined coaches in the 2010s);
@@ -1024,12 +1035,18 @@ fn press_day(w: &World, team: Team) -> Weekday {
 /// A press scene's hour, local (proposed, not confirmed): the weekly one at
 /// the program's own hour (11 AM, noon or 1 PM), the NFL's at noon, the
 /// local paper's call after practice (6:45 PM), the postgame podium a
-/// quarter hour after the final whistle.
+/// quarter hour after the final whistle. The podium's is counted from the
+/// game day's own midnight, so one after midnight (a late kickoff out
+/// West) stays after its game: 2:15 AM the next morning is minute 1,575
+/// (lane T5; before, it read as 2:15 AM of the game's own morning, and
+/// the night's sweep handed it on before the game was over).
 pub(super) fn press_hour(w: &World, s: &Scene) -> Option<u16> {
     let team = s.team?;
     if s.c == 2 {
         let (_, whistle) = w.seat_game_window(s.date)?;
-        return Some(w.local(whistle.add_minutes(15)).minute);
+        let at = w.local(whistle.add_minutes(15));
+        let from = crate::calendar::Moment::at(s.date, 0, 0);
+        return u16::try_from(crate::calendar::zone::minutes_between(from, at)).ok();
     }
     Some(match team {
         Team::High(_) => 18 * 60 + 45,

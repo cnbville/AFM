@@ -77,6 +77,12 @@ fn every_seat_starts_and_the_school_desk_runs() {
     let st = ok(&mut g, "start_career_seat", with(base.clone(), json!({ "start": "free", "level": "hs" })));
     assert!(st["mine"].is_null(), "{st}");
     assert_eq!(st["seat"]["out_of_work"], true);
+    // The save's card says so (sanity check Y3): no team, "Out of work" and
+    // the day in the game's form, never the file's ISO day.
+    let card = ok(&mut g, "card", json!({}));
+    assert!(card["seat"]["team"].is_null(), "{card}");
+    assert_eq!(card["seat"]["role"], "Out of work", "{card}");
+    assert!(card["seat"]["date"].as_str().is_some_and(|d| !d.is_empty() && !d.contains('-')), "{card}");
     let m = ok(&mut g, "market", json!({}));
     assert_eq!(m["interest"]["hs_head"], true);
     assert_eq!(m["interest"]["college_head"], false);

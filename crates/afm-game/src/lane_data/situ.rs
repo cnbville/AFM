@@ -148,7 +148,7 @@ fn head(w: &World, sc: &Scope) -> serde_json::Map<String, Value> {
     m.insert("mine".into(), json!(sc.team.is_some() && sc.team == sc.mine));
     m.insert("charting".into(), sc.ch.as_ref().map_or(Value::Null, super::charting_json));
     if let Some(d) = sc.since {
-        m.insert("charted_to".into(), json!(afm_engine::calendar::Date(d).to_string()));
+        m.insert("charted_to".into(), json!(afm_engine::calendar::short_text_year(afm_engine::calendar::Date(d))));
     }
     m.insert("source".into(), json!(source_line(sc)));
     m
@@ -554,7 +554,7 @@ fn fourth_json(w: &World, sc: &Scope, seat: &HashMap<(i32, u32), usize>, f: &cal
     let j = f.weigh().map(|x| calls::judge(&x, f.did));
     let at = ["vs", "at", "vs"][f.at.min(2) as usize];
     json!({
-        "date": afm_engine::calendar::Date(f.date).to_string(),
+        "date": afm_engine::calendar::short_text_year(afm_engine::calendar::Date(f.date)),
         "opp": super::team_json(w, sc.tier, f.opp as usize),
         "at": at,
         "link": game_link(sc, seat, f.date, f.opp, f.game),
@@ -577,7 +577,7 @@ fn fourth_json(w: &World, sc: &Scope, seat: &HashMap<(i32, u32), usize>, f: &cal
 fn try_json(w: &World, sc: &Scope, seat: &HashMap<(i32, u32), usize>, t: &calls::Try) -> Value {
     let j = t.judge();
     json!({
-        "date": afm_engine::calendar::Date(t.date).to_string(),
+        "date": afm_engine::calendar::short_text_year(afm_engine::calendar::Date(t.date)),
         "opp": super::team_json(w, sc.tier, t.opp as usize),
         "at": (["vs", "at", "vs"][t.at.min(2) as usize]),
         "link": game_link(sc, seat, t.date, t.opp, t.game),
@@ -809,7 +809,7 @@ pub fn decisions(w: &World, args: &Value) -> Value {
                 c.chals
                     .iter()
                     .map(|x| json!({
-                        "date": afm_engine::calendar::Date(x.date).to_string(),
+                        "date": afm_engine::calendar::short_text_year(afm_engine::calendar::Date(x.date)),
                         "opp": super::team_json(w, sc.tier, x.opp as usize),
                         "link": game_link(&sc, &seat, x.date, x.opp, x.game),
                         "clock": clock_text(x.q, x.clock),
@@ -1137,7 +1137,7 @@ pub fn concepts(w: &World, args: &Value) -> Value {
             "next".into(),
             json!({
                 "team": super::team_json(w, sc.tier, n.opp),
-                "date": n.date.to_string(),
+                "date": crate::views::date_text(n.date),
                 "rows": rows.into_iter().map(|r| r.2).collect::<Vec<_>>(),
             }),
         );

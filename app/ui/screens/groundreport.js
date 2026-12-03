@@ -19,7 +19,6 @@ CRUMBS.groundreport = "Ground report";
 
 const GRP = { faces: [] };
 const grCap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-const grDate = (iso, opt) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", opt) : "");
 const grIni = (name, size = 36, tone = "", txt = "") => `<span class="gr-ini ${tone}" style="--s:${size}px">${esc(txt || (name || "?").split(/[\s,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase())}</span>`;
 
 // The verdict's mark: a check for met, a ring part-filled for mostly and
@@ -44,7 +43,7 @@ screens.groundreport = async (args) => {
     title("Ground report", "Written at the verdict");
     return `<div class="pad sl gr"><div class="gr-top"><div><h1>The ground report</h1><small>Not written yet</small></div></div>
       <section class="gr-pb gr-wait"><div class="gr-lab">Your first spring · still going</div>
-        <p class="gr-q">The report comes at the verdict, on ${esc(grDate(x.verdict, { weekday: "long", month: "long", day: "numeric" }))}.</p>
+        <p class="gr-q">The report comes at the verdict, on ${esc(dateWords(x.verdict))}.</p>
         <p class="gr-empty">It reads your goals as verdicts, the kids you found, where your ground moved from February to August, who outworked whom and what you missed. Until then the week, the map and the leads are where the spring is played.</p>
         <div class="gr-two"><button class="st-btn glass" data-go="groundweek">The meeting</button><button class="st-btn glass" data-go="ground">The map</button></div></section></div>`;
   }
@@ -60,7 +59,7 @@ screens.groundreport = async (args) => {
   const years = x.years.length > 1
     ? `<label class="gr-pick"><span>Spring</span>${stMenu('data-act="grspring"', x.years.map((y) => [y.year, y.title]), (v) => v === x.year)}</label>`
     : "";
-  const top = `<div class="gr-top"><div><h1>${esc(grDate(x.date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }))}</h1><small>The ground report · the week before your first game</small></div><div class="gr-sp"></div>
+  const top = `<div class="gr-top"><div><h1>${esc(dateText(x.date))}</h1><small>The ground report · the week before your first game</small></div><div class="gr-sp"></div>
     <div class="gr-stat"><span>Your goals</span><b>${esc(tally)}</b></div>
     <div class="gr-stat"><span>Finds this year</span><b>${x.finds.length ? `${x.finds.length}${blooming ? `, and ${blooming} blooming` : ""}` : "None"}</b></div>
     <div class="gr-stat"><span>Misses</span><b class="${missCount ? "amb" : ""}">${missCount}</b></div>${years}
@@ -77,7 +76,7 @@ screens.groundreport = async (args) => {
     const cls = v === "Done" ? "met" : v === "Missed" ? "miss" : "most";
     return `<div class="gr-gt ${cls}"><span class="gr-lab">${esc(grSlot(g))}${g.bold ? " · bold" : ""}</span><div class="gr-rg">${grMark(v)}<span class="gr-w">${esc(g.dropped ? "Dropped" : grWord(v))}</span></div><b class="gr-gw">${esc(g.words)}</b><p>${esc(g.why)}</p></div>`;
   }).join("");
-  const hero = `<section class="gr-pb gr-hero"><div class="gr-title"><div class="gr-lab">The ground report · ${esc(grDate(x.from, { month: "long", day: "numeric" }))} to ${esc(grDate(x.date, { month: "long", day: "numeric" }))}</div><div class="gr-t">${big}</div>${tail}<div class="gr-dim">${esc(sum)}</div></div><div class="gr-tiles">${tiles || '<div class="gr-empty">No goals were set this spring.</div>'}</div></section>`;
+  const hero = `<section class="gr-pb gr-hero"><div class="gr-title"><div class="gr-lab">The ground report · ${esc(shortText(x.from))} to ${esc(shortText(x.date))}</div><div class="gr-t">${big}</div>${tail}<div class="gr-dim">${esc(sum)}</div></div><div class="gr-tiles">${tiles || '<div class="gr-empty">No goals were set this spring.</div>'}</div></section>`;
 
   // ---- the finds ----
   const stepWords = ["World catches up", "He plays", "A name"];

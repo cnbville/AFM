@@ -46,7 +46,7 @@ function cbStrip(x) {
 // CAL2-CAL5: the month, a week column and the days.
 function cbMonth(x) {
   const C = keep("calmonth", {});
-  const dows = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<span>${d}</span>`).join("");
+  const dows = weekHeads().map((d) => `<span>${d}</span>`).join("");
   let cells = "";
   x.weeks.forEach((w, i) => {
     // Another league's club runs its own staff's plan: no training screen.
@@ -75,8 +75,7 @@ function cbList(x) {
   const C = keep("calmonth", {});
   const days = x.days.filter((d) => d.in_month && d.lines.length);
   const rows = days.map((d) => {
-    const dt = new Date(d.iso + "T12:00:00");
-    const wd = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][dt.getDay()];
+    const wd = weekdayShort(d.iso).toUpperCase();
     const picked = C.day ? C.day === d.iso : x.day.iso === d.iso;
     return `<button class="cb-lrow ${d.past ? "past" : ""} ${picked ? "pick" : ""} ${d.today ? "today" : ""}" data-act="cbday" data-iso="${d.iso}"><span class="cb-ld"><b>${d.day}</b><small>${wd}</small></span><span class="cb-lls">${d.lines.map((l) => `<span class="cb-ln ${l.k}">${CB_GLYPH(l.k)}<span>${esc(l.t)}</span></span>`).join("")}</span>${d.res ? `<em class="cb-lres ${d.rk ? d.rk.toLowerCase() : "ha"}">${esc(d.res)}</em>` : "<span></span>"}</button>`;
   }).join("");

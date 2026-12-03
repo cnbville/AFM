@@ -186,6 +186,24 @@ pub fn if_not(w: &World, s: &Scene) -> String {
     }
 }
 
+/// What leaving a meeting to its sweep costs you when the cost is fixed:
+/// one sentence a bar of its standard or skip ("Each beat writer's trust
+/// drops."), for the open-decisions list and the confirm that names what a
+/// step skips (lane T5). Empty for the meetings a man on your staff takes,
+/// whose result his rating sizes (`if_not` names him). Cheap: no
+/// projection is run.
+pub fn costs(w: &World, s: &Scene) -> Vec<String> {
+    match s.kind {
+        Kind::OneOnOne | Kind::FlightRisks => Vec::new(),
+        k if k.is_pitch() => Vec::new(),
+        _ => fixed(w, s)
+            .bars
+            .iter()
+            .map(|(name, d)| format!("{name} {}.", if *d < 0.0 { "drops" } else { "rises" }))
+            .collect(),
+    }
+}
+
 /// "Hand to wide receivers coach Davis" as "Wide receivers coach Davis
 /// holds it for you."
 fn taker(label: &str) -> String {
@@ -976,8 +994,9 @@ fn one_line(w: &World, s: &Scene) -> (Tone, String) {
 /// What a holiday to `until` would do to the meetings already set: the
 /// ones that fall inside, each with its line, what can't be known yet and
 /// the duties your staff holds. The holiday hands every meeting dated
-/// before the day it comes back (`scene::day`), a call that waits a week
-/// lapses.
+/// before the day it comes back, and the postgame press conference of a
+/// game inside it (`scene::day`, `scene::on_its_day`); a call that waits a
+/// week lapses.
 pub fn holiday(w: &World, until: Date) -> HolidayPreview {
     // Each meeting's line reads his money: one walk for the NIL medians
     // for the whole preview, not one a meeting (SP7).
@@ -987,7 +1006,7 @@ pub fn holiday(w: &World, until: Date) -> HolidayPreview {
         .scenes
         .iter()
         .filter(|s| !s.done)
-        .filter(|s| if s.stops { s.date < until } else { s.date.add(7) < until })
+        .filter(|s| if super::scene::on_its_day(s) { s.date < until } else { s.date.add(7) < until })
         .map(|s| {
             let (tone, line) = one_line(w, s);
             HolidayRow { id: s.id, date: s.date.0, title: super::plain(&s.title), tone, line }
