@@ -360,16 +360,16 @@ playerTab("Data", {
     const runs = d.runs ? pdtRuns(d.runs) : "";
     const prs = (d.pressure || []).some((s) => s.prs) ? pdtPressure(d.pressure) : "";
     const splits = (d.splits || []).map((t) => panel(`Splits · ${t.title}`, pdtTable(["Split", ...t.heads], t.rows.map((r) => [r.split, ...r.cells])))).join("");
-    const log = d.log && d.log.rows.length ? pdtTable(["Date", "Opponent", "Result", ...d.log.heads], d.log.rows.map((g) => [g.date, `${g.at ? g.at + " " : ""}${g.opp ? teamA(g.opp) : "?"}${g.kind && g.kind !== "regular" ? ` <span class="tag soft">${esc(g.kind)}</span>` : ""}`, g.result, ...g.cells]), [1]) : "";
+    const log = d.log && d.log.rows.length ? pdtTable(["Date", "Opponent", "Result", ...d.log.heads], d.log.rows.map((g) => [g.date, `${g.at ? g.at + " " : ""}${g.opp ? teamA(g.opp) : "?"}${g.kind && g.kind !== "regular" ? ` <span class="tag soft">${esc(g.kind)}</span>` : ""}`, g.result, ...g.cells]), [1], { pin: 2 }) : "";
     const ch = d.charting ? `<p class="dt-src">${esc(d.charting.kind[0].toUpperCase() + d.charting.kind.slice(1))}${d.charting.days > 1 ? `, ${d.charting.days} days behind` : ""}.</p>` : `<p class="dt-src">Box scores only at this level: no third party charts it snap by snap, so the charted maps don't show.</p>`;
     return `<div class="dt pdt">${bar}<div class="pdt-grid">${panel("Facet grades", facets, "GrPass")}${panel("Where he lined up", align)}${panel(`Throw map · as the ${d.throws ? d.throws.role : ""}`, throws)}${panel("Run paths", runs)}${panel("Route map", routes)}${panel("Pressure map", prs)}</div>${splits}${panel("Game by game", log)}${ch}</div>`;
   },
 });
 
 // A plain table of rows (cells already strings, the `html` columns as HTML).
-function pdtTable(heads, rows, html = []) {
+function pdtTable(heads, rows, html = [], how = {}) {
   const cell = (v, i) => (v == null ? "" : html.includes(i) ? v : esc(String(v)));
-  return stTable("", `<tr>${heads.map((h, i) => `<th class="${i === 0 || html.includes(i) ? "l" : ""}">${esc(h)}</th>`).join("")}</tr>`, rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i === 0 || html.includes(i) ? "l" : ""}">${cell(v, i)}</td>`).join("")}</tr>`).join(""));
+  return stTable("", `<tr>${heads.map((h, i) => `<th class="${i === 0 || html.includes(i) ? "l" : ""}">${esc(h)}</th>`).join("")}</tr>`, rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i === 0 || html.includes(i) ? "l" : ""}">${cell(v, i)}</td>`).join("")}</tr>`).join(""), how);
 }
 
 // The throw map: depth rows (deep at the top) by thirds, shaded by EPA a throw.
@@ -432,8 +432,8 @@ const TD_TABS = ["Analytics", "Tendencies", "Games", "Roster", "Power"];
 const tdH8 = (k) => (k ? ` data-h8="${esc(k)}"` : "");
 const tdRank = (c, n) => (c && c.rank ? `<small class="dt-rk2 ${c.rank <= Math.max(1, Math.round(n / 10)) ? "top" : c.rank > n - Math.max(1, Math.round(n / 10)) ? "low" : ""}">${c.rank}</small>` : "");
 const tdArgs = (a) => (a && a.kind ? { kind: a.kind, id: Number(a.id) } : {});
-function tdTable(heads, rows, keys = []) {
-  return stTable("", `<tr>${heads.map((h, i) => `<th class="${i === 0 ? "l" : ""}"${tdH8(keys[i])}>${esc(h)}</th>`).join("")}</tr>`, rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i === 0 ? "l" : ""}">${v ?? ""}</td>`).join("")}</tr>`).join(""));
+function tdTable(heads, rows, keys = [], how = {}) {
+  return stTable("", `<tr>${heads.map((h, i) => `<th class="${i === 0 ? "l" : ""}"${tdH8(keys[i])}>${esc(h)}</th>`).join("")}</tr>`, rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i === 0 ? "l" : ""}">${v ?? ""}</td>`).join("")}</tr>`).join(""), how);
 }
 const tdPanel = (h, body, h8) => (body ? `<section class="panel dt-panel"><h2${tdH8(h8)}>${esc(h)}</h2>${body}</section>` : "");
 
@@ -547,7 +547,7 @@ function tdPower(x) {
   const o = p.odds;
   const odds = o ? `<ul class="dt-plain"><li><span data-h8="ExpWins" tabindex="0">Expected wins</span><b>${esc(o.wins)}-${esc(o.losses)}</b></li>${x.level === "college" ? `<li><span data-h8="BowlOdds" tabindex="0">Bowl eligible</span><b>${esc(o.bowl)}</b></li>` : ""}${x.level !== "hs" ? `<li><span data-h8="LeagueOdds" tabindex="0">Wins its ${x.level === "nfl" ? "division" : "conference"}</span><b>${esc(o.league)}</b></li><li><span data-h8="PlayoffOdds" tabindex="0">Playoff</span><b>${esc(o.playoff)}</b></li><li><span data-h8="ByeOdds" tabindex="0">First-round bye</span><b>${esc(o.bye)}</b></li>` : `<li><span data-h8="WinningOdds" tabindex="0">Winning record</span><b>${esc(o.winning)}</b></li>`}</ul>` : "";
   const now = `<p class="bigline"><b>${esc(p.now.overall)}</b> · ${p.rank[0]} of ${p.rank[1]} · from ${p.games} game${p.games === 1 ? "" : "s"}</p><ul class="dt-plain"><li><span data-h8="PowerOff" tabindex="0">Offense</span><b>${esc(p.now.off)}</b></li><li><span data-h8="PowerDef" tabindex="0">Defense</span><b>${esc(p.now.def)}</b></li>${p.preseason ? `<li><span data-h8="Projection" tabindex="0">Preseason projection</span><b>${esc(p.preseason.overall)}</b></li>` : ""}<li><span>Home field</span><b>${esc(p.home)} points</b></li></ul>`;
-  const coming = p.coming.length ? tdTable(["Date", "Opponent", "Margin", "Win chance"], p.coming.map((g) => [esc(g.date), `${g.home ? "" : g.neutral ? "vs " : "at "}${g.opp ? teamA(g.opp) : "?"}`, esc(g.margin), `<b>${esc(g.chance)}</b>`]), ["", "", "", "WinChance"]) : `<div class="empty">No games left to play.</div>`;
+  const coming = p.coming.length ? tdTable(["Date", "Opponent", "Margin", "Win chance"], p.coming.map((g) => [esc(g.date), `${g.home ? "" : g.neutral ? "vs " : "at "}${g.opp ? teamA(g.opp) : "?"}`, esc(g.margin), `<b>${esc(g.chance)}</b>`]), ["", "", "", "WinChance"], { pin: 2 }) : `<div class="empty">No games left to play.</div>`;
   return `<div class="td-grid">${tdPanel("Power rating", now, "PowerRtg")}${tdPanel("Odds", odds, "ExpWins")}</div>${tdPanel("Coming games", coming, "WinChance")}<p class="muted small">Ratings from scores alone, the schedule and home field taken out; results land within ${esc(p.sigma)} points of the ratings about two times in three.</p>`;
 }
 

@@ -191,7 +191,7 @@ function schTable(x) {
   }).join("");
   const head = `<tr><th>Date, kickoff, TV</th><th>Opponent</th><th>Where, weather</th>${hs ? "" : `<th title="Your side of the closing line, the total, and how the game went against it">Line</th>`}<th>Crowd</th><th>Result</th><th>Record</th></tr>`;
   const note = x.dates_hidden ? `<div class="sch-note">The league releases the dates on ${esc(x.release)}. Until then the season is its opponents, home and away.</div>` : x.level === "college" ? `<div class="sch-note">Ranks are ${esc(x.rank_label || "AP")} at kickoff. Kickoffs and networks are set 6 to 12 days ahead, the first weeks in the summer.</div>` : x.level === "hs" ? `<div class="sch-note">Ranks are the state media poll in ${esc(x.rank_label || "the class")} at kickoff.</div>` : "";
-  return `${stTable('class="sch-tbl"', head, rows, { text: true, noun: ["game", "games"] })}${note}`;
+  return `${stTable('class="sch-tbl"', head, rows, { text: true, pin: 2, noun: ["game", "games"] })}${note}`;
 }
 
 function schJv(x) {
@@ -199,7 +199,7 @@ function schJv(x) {
     const res = r.result;
     return `<tr><td><div class="sch-l1">${esc(r.date)}</div><div class="sch-l2">${esc(r.kick)} · the night before the varsity</div></td><td><span class="sch-tag">${esc(r.squad)}</span></td><td><div class="sch-l1">${esc(r.at)} ${teamA(r.opp)}</div>${r.note ? `<div class="sch-l2">${esc(r.note)}</div>` : ""}</td><td>${res ? `<span class="sch-res ${res.wl === "W" ? "w" : ""}"><span class="sch-wl">${esc(res.wl)}</span>${res.us}-${res.them}</span>` : `<span class="sch-dim">${r.note ? "No game" : "To play"}</span>`}</td></tr>`;
   }).join("");
-  return `${rows ? `${stTable('class="sch-tbl narrow"', `<tr><th>Date</th><th>Team</th><th>Opponent</th><th>Result</th></tr>`, rows, { text: true })}` : '<div class="sch-panel sch-empty">No JV or freshman games this season.</div>'}
+  return `${rows ? `${stTable('class="sch-tbl narrow"', `<tr><th>Date</th><th>Team</th><th>Opponent</th><th>Result</th></tr>`, rows, { text: true, pin: 3 })}` : '<div class="sch-panel sch-empty">No JV or freshman games this season.</div>'}
     <div class="sch-note">JV and freshmen play Thursday against Friday's opponent, at the other school's field. Moving a player up or down shows here first (${linkTo("school", {}, "Your school")}).</div>`;
 }
 
@@ -214,7 +214,7 @@ function schOther(x, a, pk) {
   const games = x.games.map((g) => `<tr><td>${esc(g.week ? "Wk " + g.week : "")} ${esc(g.date || "")}</td><td>${esc(g.at)} ${teamA(g.opp)}${g.name ? ` <span class="sch-tag gold">${esc(g.name)}</span>` : ""}</td><td>${g.result ? `<b>${esc(g.result)}</b>` : '<span class="sch-dim">To play</span>'}</td></tr>`).join("");
   const kept = (x.box_scores || []).map((g) => `<li><span><a class="link" data-go="game" data-index="${g.index}">${esc(g.away)} ${g.score[1]} at ${esc(g.home)} ${g.score[0]}</a></span><span>${esc(g.date)}</span></li>`).join("");
   return `<div class="pad sl sch" data-pk="${pk}"><header class="sch-head"><div class="sch-head-copy"><h1 class="sch-h1">${teamA(x.team)} schedule</h1></div></header>
-    ${stTable('class="sch-tbl narrow"', "<tr><th>Date</th><th>Opponent</th><th>Result</th></tr>", games, { text: true, empty: '<div class="empty">The schedule comes out with the season.</div>' })}
+    ${stTable('class="sch-tbl narrow"', "<tr><th>Date</th><th>Opponent</th><th>Result</th></tr>", games, { text: true, pin: 2, empty: '<div class="empty">The schedule comes out with the season.</div>' })}
     ${kept ? `<div class="sch-fut"><div class="sch-panel"><h3>Game pages</h3><ul>${kept}</ul></div></div>` : ""}
     <div class="sch-foot">${gotoFor("schedule", a, x)}</div></div>`;
 }

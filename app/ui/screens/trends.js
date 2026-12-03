@@ -389,7 +389,7 @@ function sfTable(x, find) {
   else if (find === "games") cols = [{ k: "date", t: "Date", l: true, v: (r) => (r.extra ? r.extra.date : ""), f: (r) => (r.extra ? esc(shortTextYear(r.extra.date)) : "") }, who, pos, team, { k: "opp", t: "Opponent", l: true, v: (r) => (r.extra && r.extra.opp ? r.extra.opp.name : ""), f: (r) => (r.extra ? `${r.extra.at ? r.extra.at + " " : ""}${r.extra.opp ? teamA(r.extra.opp) : "?"}` : "") }, { k: "res", t: "Result", l: true, v: (r) => (r.extra ? r.extra.result : "") }, ...vcols];
   else if (find === "streaks") cols = [who, pos, team, { k: "len", t: "Games", tip: "Games in a row that met every condition" }, { k: "from", t: "From", l: true, f: (r) => esc(shortTextYear(r.from)) }, { k: "to", t: "To", l: true, f: (r) => `${esc(shortTextYear(r.to))}${r.running ? ' <span class="tag soft" title="Still going">running</span>' : ""}` }, { k: "seasons", t: "Seasons", l: true }];
   else cols = [{ k: "year", t: "Year", l: true }, who, pos, team, { k: "class", t: "Class", l: true }, { k: "age", t: "Age" }, { k: "games", t: "G", h8: "Games" }, ...vcols];
-  return table("finder:" + find, cols, x.rows.map((r, i) => ({ ...r, _i: i })), { sort: null });
+  return table("finder:" + find, cols, x.rows.map((r, i) => ({ ...r, _i: i })), { sort: null, pin: find === "careers" || find === "streaks" ? 1 : 2 });
 }
 
 // Saved searches: kept in this app's settings, each with the matches seen
