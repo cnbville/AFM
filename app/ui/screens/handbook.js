@@ -216,7 +216,7 @@ function hb8Card(c) {
     const act = t.done
       ? `<span class="hb8-tdone">Done · <a class="link" data-act="hb8task" data-key="${esc(t.key)}" data-done="0">undo</a></span>`
       : `<span class="hb8-tbtn"><button class="st-btn ${t.today ? "primary" : "glass"} small" data-go="${esc(t.go)}">${esc(t.button)}</button>${t.act ? `<a class="link hb8-mark" data-act="hb8task" data-key="${esc(t.key)}" data-done="1">mark done</a>` : ""}</span>`;
-    return `<div class="hb8-task ${t.done ? "done" : ""} ${t.today ? "today" : ""}">${mark}<span class="hb8-tday">${esc(t.day.replace(/ \d{4}$/, ""))}</span><div class="hb8-tt"><b>${esc(t.title)}${t.today && !t.done ? '<small class="hb8-today">Today</small>' : ""}</b><span>${esc(t.text)}</span></div>${act}</div>`;
+    return `<div class="hb8-task ${t.done ? "done" : ""} ${t.today ? "today" : ""}">${mark}<span class="hb8-tday">${esc(t.day)}</span><div class="hb8-tt"><b>${esc(t.title)}${t.today && !t.done ? '<small class="hb8-today">Today</small>' : ""}</b><span>${esc(t.text)}</span></div>${act}</div>`;
   }).join("");
   return `<section class="sl hb8 hb8-card" aria-label="Getting started">
     <div class="hb8-ch"><div><div class="st-label">${esc(c.label || "Getting started · your first week")}</div><h2>${esc(c.title)}</h2><p>${esc(c.from)}</p></div>

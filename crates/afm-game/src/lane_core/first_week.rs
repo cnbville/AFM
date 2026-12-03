@@ -97,9 +97,13 @@ fn meeting_row(w: &World, s: &Scene, open: Option<&Decision>) -> Value {
         _ if s.date <= w.today => ("open", open.map_or("Today", |d| d.kind).to_string()),
         _ => ("ahead", if s.kind == Kind::Story { "A story you decide" } else { "A meeting" }.to_string()),
     };
+    // A rule broken or a second opinion is a call to rule on; anything
+    // else waiting today (a meeting before its hour, the postgame press
+    // conference) opens its page.
+    let ruling = matches!(s.kind, Kind::Discipline | Kind::SecondOpinion);
     let button = match state {
         "waits" => "Hold it",
-        "open" if !s.stops => "Rule on it",
+        "open" if ruling => "Rule on it",
         "open" => "Open it",
         "ahead" => "On the calendar",
         _ => "How it went",

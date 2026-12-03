@@ -8,6 +8,10 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.743 (2 Dec, shipped): needs board test: a man in the portal stays on the roster count (sanity check O4 follow-up) (PR #719)
+**TLDR:** Needs board test: a man in the portal stays on the roster count (sanity check O4 follow-up)
+- Docs and tooling merged too, no game change: GAPS: the race-mix world test is red on every nightly, a known FBS DB gap (PR #718).
+
 ## 0.2.742 (2 Dec, shipped): every big action asks first and says what it costs (sanity check lane A1) (PR #708)
 **TLDR:** Every big move now asks first and tells you exactly what it costs, and taking someone off your own lists can be undone from the toast.
 - Cuts, releases, tags, tenders, trades, signings, hires, raises, offers made or pulled and visits called off all ask before they happen. (PR #708)

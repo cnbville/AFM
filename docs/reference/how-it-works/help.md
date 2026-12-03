@@ -1,7 +1,7 @@
 # The Handbook and help: how it works today
 Checked against main at e581227 (with update 3 lanes 1, 6, 7, 9 and 16) on 2026-11-01.
  The minor bugs hotfix batch 6 (minor bugs 185-240, the tutorial catalogue's B items) checked over main 1a99583 on 2026-11-03.
- Your first week on Home (sanity check seed 402, H2) checked over main b814aca on 2026-12-03, before it merged.
+ Your first week on Home (sanity check seed 402, H2) checked over main b831498 on 2026-12-03, before it merged.
 The Handbook explains the game's systems in its own pages, with live examples from your save. The Help setting decides how much the game guides you: the guided first week, the first-time notes and the warnings.
 
 ## Quick answers

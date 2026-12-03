@@ -138,6 +138,15 @@ jobs:
         run: |
           python3 .github/scripts/test_no_select.py
           python3 .github/scripts/no_select.py
+      # Every date on the screens comes from app/ui/dates.js, in the game's
+      # one family of forms: no browser date words, no Date of a screen's
+      # own, no month tables, no cutting the game's date text, nothing month
+      # first (sanity check seed 402, O1: 29 helpers, six formats on screen
+      # and "Invalid Date" on the Ground report).
+      - name: Every date comes from the one helper
+        run: |
+          python3 .github/scripts/test_one_date_helper.py
+          python3 .github/scripts/one_date_helper.py
       # Our marks for a value nobody has agreed yet ("proposed, not
       # confirmed", "Claude's pick", "Cain's to change") stay in comments and
       # the docs: none in a screen's text or in a string the game's Rust can

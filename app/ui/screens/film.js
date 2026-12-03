@@ -14,7 +14,7 @@
  *             view), the call, the run-back, your mark, the room's talk,
  *             your read narrowing beside your staff's, the grade sheet.
  *   verdict   your answer and the report saved to his file.
- *   there     a visit's hours in drawn places, your camp, the signing room,
+ *   there     a visit's hours in drawn places, your camp, signing day's board,
  *             combine week.
  * Only reads show: ranges, words and counts.
  */
@@ -52,7 +52,6 @@ let frAngle = "end";
 screens.film = async (a = {}) => {
   if (a.visit) return frVisit();
   if (a.camp) return frCamp();
-  if (a.sign) return frSigning();
   if (a.combine) return frCombine();
   if (a.report != null) return frReport(await api("film_report", a.report === "last" ? {} : { k: Number(a.report) }));
   const s = await api("film_session");
@@ -100,7 +99,7 @@ function frHome(x) {
   }
   if (x.visit_open) today.push(`<div class="fm-item"><div><b>Your visit is under way</b></div><button class="st-btn small primary" data-go="film" data-args='{"visit":1}'>Back to it</button></div>`);
   if (x.camp_day) today.push(`<div class="fm-item"><div><b>Your one-day camp is today</b><small>Coach a group yourself; offer on the spot.</small></div><button class="st-btn small primary" data-go="film" data-args='{"camp":1}'>Run your camp</button></div>`);
-  if (x.signing_day) today.push(`<div class="fm-item"><div><b>Signing day</b><small>${x.seat === "hs" ? "Your players sign in your gym." : "The papers come in all day."}</small></div><button class="st-btn small primary" data-go="film" data-args='{"sign":1}'>${x.seat === "hs" ? "The ceremony" : "The signing room"}</button></div>`);
+  if (x.signing_day) today.push(`<div class="fm-item"><div><b>Signing day</b><small>${x.seat === "hs" ? "Your players sign in your gym." : "The letters land at the office hour."}</small></div><button class="st-btn small primary" data-go="signingday">Signing day's board</button></div>`);
   if (x.combine != null) today.push(`<div class="fm-item"><div><b>Combine week</b><small>${x.combine ? "Today's workout group is on the field." : "Interviews and medicals; the workouts start Thursday."}</small></div><button class="st-btn small primary" data-go="film" data-args='{"combine":1}'>Combine week</button></div>`);
   if (x.team_camp && x.team_camp.length) today.push(`<div class="fm-item"><div><b>Take your team to a college's team camp</b><small>Your boys get seen by that staff.</small></div><div class="fm-seg">${stMenu('data-fr="tcamp" aria-label="Which camp"', x.team_camp.map((c) => [c.program, c.name]))}${frBtn("frtcamp", {}, "Go", "primary")}</div></div>`);
   if (x.open) today.unshift(`<div class="fm-item"><div><b>Your cut-up of ${esc(x.open.name)}</b><small>Snap ${x.open.at + 1} of ${x.open.n}</small></div><button class="st-btn small primary" data-go="film">Back to the tape</button></div>`);
@@ -449,13 +448,6 @@ async function frCamp() {
       ${frCard("The campers", campers)}
       <div class="fm-seg">${frBtn("frcampclose", {}, "Close camp")}</div>
     </div></div></div>`;
-}
-
-async function frSigning() {
-  const x = await api("signing_room");
-  title(x.seat_hs ? "Signing ceremony" : "Signing room");
-  const rows = x.rows.length ? x.rows.map((r) => `<div class="fm-sign ${r.ours ? "ours" : ""}"><span class="fm-time">${esc(r.time)}</span><div><b>${frWho(r.id, r.name)}</b> <span class="fm-dim">signs with</span> <b>${esc(r.school)}</b>${r.flip ? ' <span class="fm-amber">a flip</span>' : ""}${r.ours ? ' <span class="fm-gold">The papers are in</span>' : ""}<small class="fm-dim">${esc(r.line)}</small></div></div>`).join("") : `<p class="fm-dim">${x.today ? "No one you follow signs today." : "Signing days are the early period in December and the first Wednesday in February."}</p>`;
-  return `<div class="pad sl fm"><header class="fm-head"><div><div class="st-label">Film room · signing day</div><h1 class="fm-h1">${x.seat_hs ? "Your gym" : "The signing room"}</h1><p class="fm-sub">${x.seat_hs ? "Your players at the table, the hats in front of them." : "Your staff work the phones; the papers come in through the day."}</p></div></header>${frCard("Through the day", rows)}</div>`;
 }
 
 async function frCombine() {

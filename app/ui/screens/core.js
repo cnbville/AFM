@@ -1774,7 +1774,7 @@ function mailRow(m) {
 // what happens if you leave it, and by when; each opens its decision.
 function needsHtml(list, n) {
   if (!list.length) return '<div class="empty">Nothing waits on your call.</div>';
-  return `<div class="needs">${list.slice(0, n).map((p) => `<button class="need-row" ${needOpen(p)}><span class="need-copy"><small>${esc(p.kind)}</small><b>${esc(p.text)}</b><em>${esc(p.if_not)}</em></span><span class="need-when ${p.holds || p.in === 0 ? "now" : ""}">${esc(needWhen(p))}</span></button>`).join("")}</div>`;
+  return `<div class="needs">${list.slice(0, n).map((p) => `<button class="need-row" ${needOpen(p)}><span class="need-copy"><small>${esc(p.kind)}</small><b>${esc(p.text)}</b><em>${esc(p.if_not)}${p.cost ? " " + esc(p.cost) : ""}</em></span><span class="need-when ${p.holds || p.in === 0 ? "now" : ""}">${esc(needWhen(p))}</span></button>`).join("")}</div>`;
 }
 // What a hero slide's button opens, in words.
 const SLIDE_GO = { game: "Game page", games: "Game pages", schedule: "Schedule", player: "Player page", team: "Team page", coach: "Coach page", standings: "Standings", inbox: "Read it", news: "News", calendar: "Calendar", roster: "Squad", recruiting: "Recruiting", history: "History", leaders: "Leaderboards" };
@@ -2220,8 +2220,8 @@ screens.you = async (a) => {
   if (tab === "Overview") {
     const from = [p.hometown, y.home_state].filter(Boolean).join(", ");
     const school = [p.alma_mater, p.college_years].filter(Boolean).join(", ") + (p.degree ? ` (${p.degree})` : "");
-    const yr = Number(String(S.status && S.status.today).slice(-4));
-    const kids = (p.children || []).map(([n, b]) => `${n}, ${Math.max(0, yr - b)}`).join("; ");
+    // Each child's age comes from the game, as on the family page.
+    const kids = ((y.family && y.family.children) || []).map((k) => `${k.name}, ${k.age}`).join("; ");
     const family = [p.status, p.status === "Married" && p.spouse ? `to ${p.spouse}` : ""].filter(Boolean).join(" ") + (kids ? `; children: ${kids}` : "");
     body = `<div class="grid2"><div class="panel"><h2>You</h2><div class="kv"><dt>Age</dt><dd>${y.age}</dd>${y.road ? `<dt>Came up as</dt><dd>${esc(y.road)}</dd>` : ""}<dt>Reputation</dt><dd>${esc(y.reputation)}${y.stock && y.stock !== y.reputation ? ` · <span class="muted">${esc(y.stock)}</span>` : ""}</dd><dt>Record</dt><dd>${y.record === "0-0" && !(S.status && S.status.seat && S.status.seat.head) ? '<span class="sub">No games as a head coach yet</span>' : esc(y.record)}</dd><dt>Titles</dt><dd>${y.titles}</dd>${x && x.calls ? `<dt>Calls the plays</dt><dd>${esc(x.calls)}</dd>` : ""}${from ? `<dt>From</dt><dd>${esc(from)}${p.high_school ? ` · ${esc(p.high_school)}` : ""}</dd>` : ""}${school.trim() ? `<dt>College</dt><dd>${esc(school)}</dd>` : ""}${family.trim() ? `<dt>Family</dt><dd>${esc(family)}</dd>` : ""}${y.mentor ? `<dt>Learned under</dt><dd>${coachLink(y.mentor.id, y.mentor.name)}${y.mentor.job ? ` <small class="muted">${esc(y.mentor.job.role)}, ${esc(y.mentor.job.name)}</small>` : ""}</dd>` : ""}</div></div>
       <div class="panel"><h2>Teaching <small>your own ratings, 1-20; nobody else sees them</small></h2>${y.teaching.map((t) => row(cap(t.group), t.value)).join("")}</div></div>
@@ -2482,7 +2482,7 @@ screens.calendar = async (a) => {
   if (a.day) { C.day = a.day; C.month = null; }
   const x = await api("calendar_month", C.day ? { day: C.day } : C.month ? { month: C.month } : {});
   title("Calendar", x.title);
-  const head = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<div class="cal-dh">${d}</div>`).join("");
+  const head = weekHeads().map((d) => `<div class="cal-dh">${d}</div>`).join("");
   const cell = (d) => {
     const g = d.game;
     const res = g && g.score ? (g.score[0] > g.score[1] ? "W" : g.score[0] < g.score[1] ? "L" : "T") : "";
@@ -2696,8 +2696,8 @@ function sandboxPanel(sb, nf, row) {
   const list = spared.slice(0, 12).map((x) => `<div class="setrow"><div><b>${esc(x.date)}</b><small>${esc(x.at)}: ${esc(x.why)}</small></div></div>`).join("");
   const more = spared.length > 12 ? `<small class="muted">and ${spared.length - 12} more</small>` : "";
   const kept = spared.length ? `<h3 class="st-label sb-group">Times no-fire kept you in a job (${spared.length})</h3>${list}${more}` : "";
-  const max = (() => { const d = new Date(sb.today + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + sb.jump_max); return d.toISOString().slice(0, 10); })();
-  const min = (() => { const d = new Date(sb.today + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
+  const max = isoAdd(sb.today, sb.jump_max);
+  const min = isoAdd(sb.today, 1);
   const jump = row("Jump to a date", "Every day plays as Continue plays it, with no stop for huge moments: your staff makes every call you leave, a live draft included. Up to two years at a time.", `<div class="sb-jump"><input type="date" class="ssel" min="${min}" max="${max}" value="${min}" aria-label="Day to jump to"${sb.on ? "" : " disabled"}><button class="st-btn small ${sb.on ? "primary" : "glass"}" data-act="sbjump"${sb.on ? "" : " disabled"}>Jump</button></div>`);
   return `<div class="panel sandbox${sb.on ? " on" : ""}"><h2><span class="sb-title">Sandbox mode${sb.on ? ' <span class="st-pill gold">On</span>' : ""}</span> <small>for testing</small></h2>
     ${row("Sandbox mode", `Lifts your own limits so you can test without them. Only yours: the AI programs, the AI clubs and the rest of the world play by the real rules.${mark}`, onOff("sandbox", sb.on))}
