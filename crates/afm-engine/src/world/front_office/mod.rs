@@ -23,6 +23,7 @@ pub mod portal;
 pub mod preview;
 pub mod race;
 pub mod redshirt;
+pub mod report;
 pub mod reserve;
 pub mod roster;
 pub mod school;
@@ -228,6 +229,8 @@ pub struct FrontOffice {
     pub race: race::RaceLog,
     /// The offer chain at your college (SK25-SK31).
     pub chain: chain::Chain,
+    /// What your staff did in your name, with its reasons (sanity check J10).
+    pub report: report::Report,
 }
 
 impl Default for FrontOffice {
@@ -244,6 +247,7 @@ impl Default for FrontOffice {
             log: Vec::new(),
             race: Default::default(),
             chain: Default::default(),
+            report: Default::default(),
         }
     }
 }
@@ -416,6 +420,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if w.career.is_none() {
         return;
     }
+    report::trim(w, d);
     nfl::day(w, d);
     finder::day(w, d);
     deals::day(w, d);

@@ -917,6 +917,34 @@ pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], final_da
                 }
             }
         }
+        for &id in coordinator {
+            let Some(&i) = at.get(&id) else { continue };
+            let new = w
+                .front_office
+                .college
+                .board
+                .iter()
+                .any(|t| t.id == id && t.offered == Some(today) && t.by == Source::Coordinator);
+            if !new {
+                continue;
+            }
+            let (name, pos) = (w.people[i].name.clone(), w.people[i].player.position);
+            let why = format!(
+                "{}: {} had {} open in the class and your board didn't cover it",
+                super::report::read_words(w, i),
+                pos.name(),
+                count(outlook.need[pos.index()], "spot")
+            );
+            super::report::program_standing(
+                w,
+                j,
+                Duty::Board,
+                Some(i),
+                format!("Offered {name} a scholarship"),
+                why,
+                super::report::Door::to("recruit_board", "Pull the offer, or turn his fill switch off"),
+            );
+        }
         if added > 0 {
             let who = coordinator_name(w, j);
             tell(

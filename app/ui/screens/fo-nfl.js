@@ -24,6 +24,14 @@ GOTO.fo_trades = () => {
   return [["Trade finder", "fo_finder"], ["Front office", "fo_office"], ["Cap sheet", "fo_cap"], tr.team != null ? ["Their club", "team", { kind: "nfl", id: tr.team }] : null, ["Squad", "roster"]];
 };
 GOTO.fo_moves = () => [["Front office", "fo_office"], ["Depth chart", "depth"], ["Squad", "roster"], ["Cap sheet", "fo_cap"]];
+// What your staff did in your name (sanity check J10): the list the morning
+// letter reads, newest first, each move with its reason and the door to the
+// screen where you can still act. Drawn under "Who runs what" at every seat.
+function foActs(acts) {
+  const rows = (acts || []).map((a) => `<div class="item"><span class="when">${esc(a.date)}<br><small>${esc(a.duty)}</small></span><span>${a.id ? `<a class="link" data-go="player" data-id="${a.id}">${esc(a.what)}</a>` : esc(a.what)}<br><small class="sub">${esc(a.why)}${a.screen ? ` · <a class="link" data-go="${esc(a.screen)}">${esc(a.door)}</a>` : ""}</small></span></div>`).join("");
+  return `<div class="panel"><h2>What your staff did lately <small>every move in your name, with its reason</small></h2><div class="items fo-log">${rows || '<div class="empty">Nothing yet. When your staff acts on a duty you handed over, it is written here and in your morning letter.</div>'}</div></div>`;
+}
+
 function foHead(team, title, sub, extra = "") {
   if (team) setColors(team.colors);
   return `<div class="fo-head">${team ? mark(team, 48) : ""}<div><div class="st-label">${team ? esc(team.name) : ""}</div><div class="h1">${esc(title)}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>${extra}</div>${gotoFor(S.route.screen, S.route.args)}`;
@@ -72,8 +80,11 @@ screens.fo_office = async () => {
     </div>
     ${alerts.length ? `<div class="fo-alerts">${alerts.map(([t, s, g]) => `<button class="st-banner" data-go="${g}"><span class="st-mark" style="background:var(--gold);color:#000">!</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span></button>`).join("")}</div>` : ""}
     <div class="grid2">
-      <div class="panel"><h2>Who handles what <small title="Your own rating: it reads agents' claims and sets how far you can push">${linkTo("you", {}, `Your negotiating ${x.gm ? x.gm.negotiating : "-"}/20`)}</small></h2>
-        ${stTable("", `<tr><th class="l">Duty</th><th class="l">What your staff does with it</th><th>Decides</th></tr>`, duties)}</div>
+      <div style="display:grid;gap:18px">
+        <div class="panel"><h2>Who handles what <small title="Your own rating: it reads agents' claims and sets how far you can push">${linkTo("you", {}, `Your negotiating ${x.gm ? x.gm.negotiating : "-"}/20`)}</small></h2>
+          ${stTable("", `<tr><th class="l">Duty</th><th class="l">What your staff does with it</th><th>Decides</th></tr>`, duties)}</div>
+        ${foActs(x.report)}
+      </div>
       <div style="display:grid;gap:18px">
         <div class="panel"><h2>The league year ahead</h2><div class="items">${ahead}</div></div>
         <div class="panel"><h2>Your moves</h2><div class="items fo-log">${log}</div></div>

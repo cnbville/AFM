@@ -992,7 +992,12 @@ fn duties(w: &World, j: usize) -> Value {
             })
         })
         .collect();
-    json!({ "list": list, "fill": w.front_office.fill_board, "coordinator": who.trim_start_matches("Your recruiting coordinator, ").trim_end_matches(',') })
+    json!({
+        "list": list,
+        "fill": w.front_office.fill_board,
+        "coordinator": who.trim_start_matches("Your recruiting coordinator, ").trim_end_matches(','),
+        "report": super::report_json(w),
+    })
 }
 
 fn calendar(w: &World) -> Value {

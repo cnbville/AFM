@@ -526,6 +526,7 @@ function fcPlan(x) {
         ${stTable('class="warm"', `<tr><th class="l">Pos</th><th title="Scholarship recruits your staff would chase at the spot; the class itself takes only its places">Chase</th><th title="Committed on scholarship, not signed">Committed</th><th title="Signed on scholarship, on campus early or not">Signed</th><th title="Walk-ons in the class at the spot, outside its scholarship places">Walk-ons</th><th title="Offers out, not yet answered">Offers</th><th title="Places left at the spot, your staff's estimate">Open</th></tr>`, rows)}
         <p class="sub">${esc(limit)} ${esc(c.count.words)}. The class can take ${fcPlural(c.left.n, "more commitment")}${c.left.n ? "" : ": new yeses wait for a place, and your staff takes none before"} (your staff's estimate: it moves as men decide to leave).</p></div>
       <div class="panel"><h2>Who runs what <small>hand any of it to your staff, take it back any day</small></h2>${duties}${fill}</div>
+      ${foActs(x.duties.report)}
     </div>
     <div style="display:grid;gap:18px">
       <div class="panel"><h2>The recruiting calendar <small>${esc(x.calendar.today)} · ${esc(x.calendar.period)}</small></h2><div class="items">${dates || '<div class="empty">Nothing ahead this year.</div>'}</div></div>

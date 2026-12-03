@@ -421,6 +421,7 @@ fn squads(w: &World) -> Result<Value, String> {
         "fields": fields_line,
         "owner": if owner == Owner::You { "you" } else { "staff" },
         "staff_does": Duty::Squads.staff_does(),
+        "report": super::report_json(w),
         "set_on": d.set_on.map(date_text),
         "moves": d.moves.len(),
         "teams": teams,

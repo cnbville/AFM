@@ -45,6 +45,7 @@ mod moments;
 mod nil;
 mod polls;
 mod portal;
+mod report;
 mod selection;
 mod signing;
 mod trail;
@@ -1045,6 +1046,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         nil::answers(&mut pen, from, to);
     }
 
+    report::morning(&mut pen, from, to);
     people_mail(&mut pen, from, to, reveals);
     games_mail(&mut pen, from, to);
     lineup_mail(&mut pen, from, to);

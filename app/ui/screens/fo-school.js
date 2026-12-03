@@ -116,6 +116,7 @@ screens.squads = async () => {
     <p class="sub">${yours ? `Your staff's lists stand until you move someone${x.moves ? `: you have moved ${x.moves} player${x.moves === 1 ? "" : "s"}${x.set_on ? ", last on " + esc(x.set_on) : ""}` : ""}. A player you keep off varsity who would start there gets a JV starter's reps instead of a varsity starter's.` : esc(x.staff_does)} ${esc(x.rules)}</p>
     ${gotoFor("squads")}
     ${sugg}
+    ${yours && !x.report.length ? "" : foActs(x.report)}
     ${pageTabs(tabRow(x.teams.map((t) => ({ name: t.name, on: t.key === cur.key, badge: `${t.count}${t.record ? " · " + t.record : ""}`, data: { fs: "tab", t: t.key } }))))}
     ${yours && x.moves ? '<div><button class="st-btn small glass" data-fs="reset">Give every squad back to the staff\'s lists</button></div>' : ""}
     ${table("squad-" + cur.key, cols, cur.players, { groupBy: (r) => r.pos, empty: cur.key === "varsity" ? "Nobody on this team." : "Nobody on this team now: under 22 players can't dress, so they play a team up." })}
