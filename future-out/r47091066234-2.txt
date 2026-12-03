@@ -1,0 +1,80 @@
+######## ROUND 2 11:36
+
+=== TIERS TR2: incoming Power 4 transfers from the whole classes 2030-2032, high school stars, true tier, by portal year
+
+>>> WITH p AS (SELECT _row r, player__id id, class_of cls, player__position pos, MIN(stars,5) st, x_potential pot, json_extract(path,'$[0]') first FROM people WHERE class_of BETWEEN 2030 AND 2032 AND player__position NOT IN ('K','P','LS')), c AS (SELECT cls,pos,SUM(st=5) n5,SUM(st>=4) n4,SUM(st>=3) n3,SUM(st>=2) n2 FROM p GROUP BY cls,pos), rk AS (SELECT p.*, ROW_NUMBER() OVER (PARTITION BY cls,pos ORDER BY COALESCE(pot,-1) DESC) k FROM p), t AS (SELECT rk.*, CASE WHEN k<=n5 THEN 5 WHEN k<=n4 THEN 4 WHEN k<=n3 THEN 3 WHEN k<=n2 THEN 2 ELSE 0 END tt FROM rk JOIN c USING(cls,pos)), mv AS (SELECT id, year, to_program, from_program FROM recruiting_log__portal WHERE fell_through=0 AND returned=0) SELECT mv.year, t.st, COUNT(*) n, SUM(tt=5) t5, SUM(tt=4) t4, SUM(tt=3) t3, SUM(tt=2) t2, SUM(tt=0) t0 FROM mv JOIN t ON t.id=mv.id WHERE mv.to_program IN (SELECT id FROM programs WHERE division='FBS' AND (conference IN ('ACC','Big 12','Big Ten','SEC') OR real_name='Notre Dame')) GROUP BY mv.year, t.st ORDER BY mv.year, t.st DESC
+year | st | n | t5 | t4 | t3 | t2 | t0
+2030 | 5 | 11 | 9 | 2 | 0 | 0 | 0
+2030 | 4 | 9 | 1 | 4 | 3 | 0 | 1
+2030 | 3 | 30 | 2 | 9 | 13 | 4 | 2
+2030 | 2 | 8 | 0 | 1 | 5 | 2 | 0
+2030 | 0 | 1 | 0 | 0 | 0 | 1 | 0
+2031 | 5 | 10 | 7 | 3 | 0 | 0 | 0
+2031 | 4 | 20 | 4 | 7 | 8 | 1 | 0
+2031 | 3 | 68 | 1 | 17 | 40 | 8 | 2
+2031 | 2 | 32 | 0 | 7 | 18 | 6 | 1
+2031 | 0 | 12 | 0 | 1 | 4 | 4 | 3
+2032 | 5 | 9 | 5 | 4 | 0 | 0 | 0
+2032 | 4 | 34 | 5 | 11 | 15 | 2 | 1
+2032 | 3 | 133 | 2 | 29 | 85 | 11 | 6
+2032 | 2 | 87 | 0 | 6 | 42 | 22 | 17
+2032 | 0 | 42 | 0 | 2 | 18 | 12 | 10
+2033 | 5 | 9 | 4 | 4 | 1 | 0 | 0
+2033 | 4 | 34 | 1 | 10 | 17 | 3 | 3
+2033 | 3 | 223 | 4 | 38 | 134 | 29 | 18
+2033 | 2 | 128 | 1 | 9 | 63 | 34 | 21
+2033 | 0 | 141 | 0 | 5 | 74 | 36 | 26
+2034 | 5 | 5 | 0 | 2 | 3 | 0 | 0
+2034 | 4 | 27 | 0 | 10 | 14 | 2 | 1
+2034 | 3 | 163 | 0 | 22 | 99 | 27 | 15
+2034 | 2 | 101 | 0 | 5 | 58 | 22 | 16
+2034 | 0 | 90 | 0 | 4 | 54 | 19 | 13
+2035 | 4 | 1 | 0 | 1 | 0 | 0 | 0
+2035 | 3 | 20 | 0 | 2 | 10 | 6 | 2
+2035 | 2 | 23 | 0 | 3 | 12 | 4 | 4
+2035 | 0 | 10 | 0 | 1 | 5 | 3 | 1
+
+=== START TR2: those transfers, ever a Power 4 starter at the new school (FBS seasons after the move, to the next move or 2035), by portal year
+
+>>> WITH mv AS (SELECT id, year, to_program, from_program FROM recruiting_log__portal WHERE fell_through=0 AND returned=0), tr AS (SELECT m.id, m.year y, (SELECT MIN(m2.year) FROM recruiting_log__portal m2 WHERE m2.id=m.id AND m2.year>m.year AND m2.fell_through=0 AND m2.returned=0) nx FROM mv m WHERE m.to_program IN (SELECT id FROM programs WHERE division='FBS' AND (conference IN ('ACC','Big 12','Big Ten','SEC') OR real_name='Notre Dame'))), h AS (SELECT tr.id, tr.y, MIN(p.stars,5) st, MAX(hh.playing_time='Starter' AND hh.level='FBS' AND p.class_of-4+hh._i > tr.y AND p.class_of-4+hh._i <= COALESCE(tr.nx, 2035)) started, SUM(hh.level='FBS' AND p.class_of-4+hh._i > tr.y AND p.class_of-4+hh._i <= COALESCE(tr.nx, 2035)) seasons, MAX(hh.playing_time='Starter' AND hh.level='FBS' AND p.class_of-4+hh._i = tr.y+1) started_first FROM tr JOIN people p ON p.player__id=tr.id JOIN people__player__history hh ON hh._parent=p._row WHERE p.class_of BETWEEN 2030 AND 2032 GROUP BY tr.id, tr.y) SELECT y, st, COUNT(*) n, SUM(started) started, SUM(started_first) started_first, SUM(seasons) seasons FROM h GROUP BY y, st ORDER BY y, st DESC
+y | st | n | started | started_first | seasons
+2030 | 5 | 11 | 10 | 8 | 34
+2030 | 4 | 9 | 8 | 5 | 26
+2030 | 3 | 32 | 24 | 14 | 109
+2030 | 2 | 9 | 6 | 3 | 27
+2030 | 0 | 2 | 2 | 0 | 8
+2031 | 5 | 10 | 9 | 7 | 27
+2031 | 4 | 20 | 17 | 12 | 53
+2031 | 3 | 75 | 57 | 28 | 216
+2031 | 2 | 34 | 27 | 17 | 97
+2031 | 0 | 14 | 9 | 5 | 38
+2032 | 5 | 9 | 8 | 5 | 21
+2032 | 4 | 34 | 26 | 23 | 86
+2032 | 3 | 143 | 96 | 60 | 323
+2032 | 2 | 100 | 56 | 36 | 211
+2032 | 0 | 50 | 30 | 20 | 100
+2033 | 5 | 9 | 6 | 6 | 12
+2033 | 4 | 34 | 23 | 18 | 51
+2033 | 3 | 247 | 157 | 125 | 386
+2033 | 2 | 142 | 70 | 54 | 214
+2033 | 0 | 158 | 82 | 73 | 207
+2034 | 5 | 5 | 1 | 1 | 5
+2034 | 4 | 27 | 14 | 14 | 27
+2034 | 3 | 183 | 79 | 79 | 178
+2034 | 2 | 111 | 45 | 45 | 108
+2034 | 0 | 107 | 41 | 41 | 104
+2035 | 4 | 1 | 0 | 0 | 0
+2035 | 3 | 22 | 0 | 0 | 0
+2035 | 2 | 26 | 0 | 0 | 0
+2035 | 0 | 11 | 0 | 0 | 0
+
+=== START HS2: the classes 2030-2032 high school signees, started in their first two seasons there, and where the movers went
+
+>>> WITH s AS (SELECT _row r, player__id id, class_of cls, MIN(stars,5) st, json_extract(path,'$[0]') first, json_extract(path,'$[1]') second, json_array_length(path) np, stage FROM people WHERE class_of BETWEEN 2030 AND 2032 AND json_extract(path,'$[0]') IN (SELECT id FROM programs WHERE division='FBS' AND (conference IN ('ACC','Big 12','Big Ten','SEC') OR real_name='Notre Dame'))) SELECT st, COUNT(*) n, SUM(np>1) moved, SUM(np>1 AND second IN (SELECT id FROM programs WHERE division='FBS' AND (conference IN ('ACC','Big 12','Big Ten','SEC') OR real_name='Notre Dame'))) moved_to_p4, SUM(np>1 AND second IN (SELECT id FROM programs WHERE division='FBS') AND second NOT IN (SELECT id FROM programs WHERE division='FBS' AND (conference IN ('ACC','Big 12','Big Ten','SEC') OR real_name='Notre Dame'))) moved_to_g5, SUM(np>1 AND second NOT IN (SELECT id FROM programs WHERE division='FBS')) moved_down, SUM(pp.pro__draft IS NOT NULL) drafted FROM s JOIN people pp ON pp._row=s.r GROUP BY st ORDER BY st DESC
+st | n | moved | moved_to_p4 | moved_to_g5 | moved_down | drafted
+5 | 135 | 54 | 37 | 7 | 10 | 48
+4 | 491 | 229 | 82 | 46 | 101 | 52
+3 | 2958 | 1450 | 424 | 263 | 763 | 131
+2 | 1578 | 823 | 120 | 152 | 551 | 27
+0 | 17 | 10 | 1 | 1 | 8 | 0
+######## END ROUND 2
