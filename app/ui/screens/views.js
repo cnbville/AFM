@@ -422,10 +422,9 @@ function monogram(name, level) {
 // college and high school from late August, the CFL from June and the
 // spring leagues from February.
 function seasonWear(ix) {
-  const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const parts = String(ix.date || "").split(" ");
-  const month = M.indexOf(parts[2]) + 1, day = Number(parts[1]) || 1;
-  if (!month) return 0.3;
+  const p = isoParts(ix.iso);
+  if (!p) return 0.3;
+  const month = p.m, day = p.d;
   const other = ix.teams && ix.teams[0] && ix.teams[0].ref && ix.teams[0].ref.kind === "other";
   const [sm, sd] = other ? (month >= 6 && month <= 11 ? [6, 10] : [2, 15]) : ix.level === "nfl" ? [9, 5] : [8, 25];
   const days = (((month - sm + 12) % 12) * 30.4 + (day - sd) + 365) % 365;

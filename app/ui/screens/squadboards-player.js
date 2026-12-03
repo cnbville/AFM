@@ -240,11 +240,12 @@ async function sbBodyTab(p) {
     // Every point carries its weight; the dates under at most six of them.
     const every = Math.ceil(ws.length / 6);
     const named = (i) => i === 0 || i === ws.length - 1 || i === nowAt || (i % every === 0 && ws.length - 1 - i >= every / 2 && Math.abs(i - nowAt) >= every / 2);
-    const day = (s) => String(s || "").replace(/^[A-Z][a-z]{2} \d{1,2} /, "");
+    // Under a point, its month ("Mar 2026") or its own words ("Today").
+    const day = (w) => w.tick || w.label;
     const pts = (a, b) => ws.slice(a, b).map((w, k) => `${X(a + k).toFixed(1)},${Y(w.wt).toFixed(1)}`).join(" ");
     const past = `<polyline points="${pts(0, nowAt + 1)}" class="sb-al"/>`;
     const ahead = fut.length ? `<polyline points="${pts(nowAt, ws.length)}" class="sb-al sb-ahead"/>` : "";
-    return `<svg class="sb-wl" viewBox="0 0 ${W} ${H}" role="img" aria-label="His weight over time">${past}${ahead}${ws.map((w, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(w.wt).toFixed(1)}" r="4" class="sb-ad${w.ahead ? " sb-ring" : ""}"><title>${esc(w.label)}: ${w.wt} lb (${esc(w.source || "")})</title></circle>${named(i) ? `<text x="${X(i).toFixed(1)}" y="${(Y(w.wt) - 10).toFixed(1)}" class="sb-wlv">${w.wt}</text><text x="${X(i).toFixed(1)}" y="${H - 10}" class="sb-wlt">${esc(day(w.label))}</text>` : ""}`).join("")}</svg>`;
+    return `<svg class="sb-wl" viewBox="0 0 ${W} ${H}" role="img" aria-label="His weight over time">${past}${ahead}${ws.map((w, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(w.wt).toFixed(1)}" r="4" class="sb-ad${w.ahead ? " sb-ring" : ""}"><title>${esc(w.label)}: ${w.wt} lb (${esc(w.source || "")})</title></circle>${named(i) ? `<text x="${X(i).toFixed(1)}" y="${(Y(w.wt) - 10).toFixed(1)}" class="sb-wlv">${w.wt}</text><text x="${X(i).toFixed(1)}" y="${H - 10}" class="sb-wlt">${esc(day(w))}</text>` : ""}`).join("")}</svg>`;
   })() : '<p class="sb-dim">Your staff keeps his weight from each testing day and each season\'s end.</p>';
   // His testing days at your team, newest first: the team's records from
   // the staff before yours, then your own.

@@ -194,13 +194,14 @@ fn world_part(w: &World) -> Value {
 
 /// Your team on a save's card.
 fn seat_part(w: &World) -> Value {
-    let (Some(c), Some(t)) = (w.career.as_ref(), views::mine(w)) else { return Value::Null };
+    let Some(c) = w.career.as_ref() else { return Value::Null };
     let coach = w.coaches.get(c.coach);
-    let (record, note) = views::season_record(w, t);
     let next = views::calendar(w)["items"]
         .as_array()
         .and_then(|a| a.first())
         .map(|x| format!("{}, {}", x["text"].as_str().unwrap_or(""), x["date"].as_str().unwrap_or("")));
+    let Some(t) = views::mine(w) else { return out_of_work(w, c, coach, next) };
+    let (record, note) = views::season_record(w, t);
     json!({
         "team": views::team_brief(w, t),
         // An assistant's card names his job (lane 10).
@@ -213,6 +214,42 @@ fn seat_part(w: &World) -> Value {
         },
         "line": views::team_line(w, t),
         "record": if note == "this season" { record } else { format!("{record} {note}") },
+        "next": next,
+        "coach": format!("{}, {}", c.you.name, coach.map_or(c.you.age_on(w.today), |k| k.age_on(w.today))),
+        "date": views::date_text(w.today),
+        "road": c.you.road,
+    })
+}
+
+/// An out-of-work career's card (sanity check seed 402, Y3): no team, so
+/// the Load list and the opening page say "Out of work" with your last job
+/// and the last season you coached, and the day in the game's form. It had
+/// no card at all, so the Load list showed the file's ISO day, "2029-02-10",
+/// with the team and the season blank.
+fn out_of_work(
+    w: &World,
+    c: &afm_engine::world::seat::Career,
+    coach: Option<&afm_engine::world::coach::Coach>,
+    next: Option<String>,
+) -> Value {
+    let last = coach.and_then(|k| k.history.last());
+    let line = last.map_or_else(
+        || "No job in your career yet".to_string(),
+        |s| {
+            let years = if s.to > s.from { format!("{} to {}", s.from, s.to) } else { s.from.to_string() };
+            let rec = if s.wins + s.losses > 0 { format!(", {}-{}", s.wins, s.losses) } else { String::new() };
+            format!(
+                "Last job: {} at {}, {years}{rec}",
+                afm_engine::world::front_office::market::role_title(s.role),
+                views::employer_name(w, s.employer)
+            )
+        },
+    );
+    json!({
+        "team": Value::Null,
+        "role": "Out of work",
+        "line": line,
+        "record": last.map_or(String::new(), |s| format!("Last coached {}", s.to)),
         "next": next,
         "coach": format!("{}, {}", c.you.name, coach.map_or(c.you.age_on(w.today), |k| k.age_on(w.today))),
         "date": views::date_text(w.today),

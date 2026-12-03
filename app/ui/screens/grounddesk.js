@@ -19,7 +19,6 @@ CRUMBS.grounddesk = "Your desk";
 
 const GK = { faces: [], said: "" };
 const gkCap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-const gkDate = (iso, opt) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", opt) : "");
 const gkIni = (name, size = 30, tone = "") => `<span class="gk-ini ${tone}" style="--s:${size}px">${esc((name || "?").split(/[\s,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase())}</span>`;
 function gkFace(f, name, size) {
   if (!f) return gkIni(name, size);
@@ -46,7 +45,7 @@ screens.grounddesk = async () => {
   const said = GK.said ? `<div class="gk-said"><b>${esc(GK.said)}</b></div>` : "";
   GK.said = "";
 
-  const top = `<div class="gk-top"><div><h1>${esc(gkDate(x.today, { weekday: "long", month: "long", day: "numeric", year: "numeric" }))}</h1><small>Your seat: ${esc(x.group ? `${x.group} coach` : "assistant")} under ${esc(x.boss)}${x.areas.length ? ` · ${esc(x.areas.join(" and "))}` : ""}</small></div><div class="gk-sp"></div>
+  const top = `<div class="gk-top"><div><h1>${esc(dateText(x.today))}</h1><small>Your seat: ${esc(x.group ? `${x.group} coach` : "assistant")} under ${esc(x.boss)}${x.areas.length ? ` · ${esc(x.areas.join(" and "))}` : ""}</small></div><div class="gk-sp"></div>
     <div class="gk-stat"><span>Your list</span><b>${2 - x.left_this_week} of 2 this week</b></div>
     <div class="gk-stat"><span>His trust in your eye</span><b>${esc(gkCap(x.trust))}</b></div>
     <div class="gk-stat"><span>Road days</span><b>${x.plan ? (x.plan.days ? `${x.plan.days} this week` : "None, a quiet week") : "No plan yet"}</b></div>
@@ -62,7 +61,7 @@ screens.grounddesk = async () => {
       ? `<div class="gk-acts"><button class="st-btn primary" data-act="gkback" data-id="${p.id}">Push back in his office</button><button class="st-btn glass" data-act="gkride" data-id="${p.id}">Let it ride</button></div>`
       : "";
     const head = p.verdict === "wait" || p.verdict === "signed" ? (p.reason ? gkCap(p.reason.replace(/\.$/, "")) : vw) : vw;
-    const answer = `<div class="gk-ans ${vc}"><div class="gk-live">Coach ${esc(boss)} · ${esc(gkDate(p.date, { month: "short", day: "numeric" }))}</div><b>${esc(head)}</b>${p.verdict === "waiting" ? "<p>He decides when the film is in.</p>" : head !== vw || what ? `<p>${head !== vw ? esc(vw) : ""} ${esc(what)}</p>` : ""}${act}</div>`;
+    const answer = `<div class="gk-ans ${vc}"><div class="gk-live">Coach ${esc(boss)} · ${esc(shortText(p.date))}</div><b>${esc(head)}</b>${p.verdict === "waiting" ? "<p>He decides when the film is in.</p>" : head !== vw || what ? `<p>${head !== vw ? esc(vw) : ""} ${esc(what)}</p>` : ""}${act}</div>`;
     return `<div class="gk-push"><div class="gk-kid"><div class="gk-kh">${gkIni(p.name, 52, "sq")}<div><b>${esc(p.name)}</b>${p.find ? ' <span class="gk-chip gold">Your find</span>' : ""}<small>${esc(p.pos)} · ${esc(p.school)} · ${p.stars ? `${p.stars}-star` : "Unrated"}</small></div></div>
       <p class="gk-case"><b>Your case:</b> “${esc(p.case)}”</p>${p.film_word ? `<p class="gk-case gk-film"><b>The film:</b> “${esc(p.film_word)}”${p.film ? ` <small class="gk-dim">${esc(p.film)}</small>` : ""}</p>` : p.film ? `<p class="gk-case gk-film gk-dim">${esc(p.film)} is watching the film.</p>` : ""}</div>${answer}</div>`;
   }).join("") : '<p class="gk-empty">You haven\'t brought him a kid yet. Take one from your leads, in your area or your group, and say why he should be offered.</p>';
@@ -72,13 +71,13 @@ screens.grounddesk = async () => {
 
   // ---- his Monday plan ----
   const plan = x.plan
-    ? `<section class="gk-pb"><div class="gk-row"><h2>His Monday plan for you</h2><span class="gk-dim sm">${esc(gkDate(x.plan.date, { month: "short", day: "numeric" }))}</span></div>
+    ? `<section class="gk-pb"><div class="gk-row"><h2>His Monday plan for you</h2><span class="gk-dim sm">${esc(shortText(x.plan.date))}</span></div>
         <div class="gk-pl"><b>${x.plan.days ? `${x.plan.days} road day${x.plan.days === 1 ? "" : "s"}` : "No road days this week"}</b><span>${esc(x.plan.area ? `In ${x.plan.area}.` : "")} ${x.plan.days ? "You plan your own route inside his days." : "A quiet week: campus and the phone."}</span></div>
         <button class="st-btn glass" data-go="groundweek">Plan your route</button></section>`
     : `<section class="gk-pb"><h2>His Monday plan for you</h2><p class="gk-empty">He hasn't given you a plan yet. It comes with his Monday meeting.</p></section>`;
 
   // ---- his memory of you ----
-  const mem = x.memory.length ? x.memory.slice(0, 5).map((m) => `<div class="gk-m${m.good ? "" : " bad"}"><span>${esc(gkDate(m.date, { month: "short", day: "numeric" }))}</span><p>“${esc(m.words)}”</p></div>`).join("") : '<p class="gk-empty">He has not formed a view of you yet. One call he judges and he will.</p>';
+  const mem = x.memory.length ? x.memory.slice(0, 5).map((m) => `<div class="gk-m${m.good ? "" : " bad"}"><span>${esc(shortText(m.date))}</span><p>“${esc(m.words)}”</p></div>`).join("") : '<p class="gk-empty">He has not formed a view of you yet. One call he judges and he will.</p>';
   const rec = x.pushes.filter((p) => p.verdict === "signed").length;
   const args = x.pushes.filter((p) => p.pushed_back != null).length;
   const you = `<section class="gk-pb gk-boss"><div class="gk-bh">${gkFace(x.face, x.boss, 52)}<div><span class="gk-lab">Your head coach</span><b>${esc(x.boss)}</b><small>${esc(gkCap(x.trust))}. He knows you: ${esc(x.memory_level)}.</small></div></div>
