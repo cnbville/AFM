@@ -333,6 +333,10 @@ pub struct CollegeDesk {
     /// read today's race against it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub places: Vec<super::places::Place>,
+    /// What moved the class's places, day by day, and the yes that waits
+    /// for one (lane J7, `class_places::close_day`).
+    #[serde(skip_serializing_if = "super::class_places::Book::is_empty")]
+    pub class_places: super::class_places::Book,
 }
 
 /// How long a new head coach's fresh start lasts, the day he takes over
@@ -3999,6 +4003,16 @@ pub struct ClassOutlook {
     pub limit: usize,
     pub signees: usize,
     pub whole_roster: bool,
+    /// What `room` and `slots` are made of (sanity check J7, `class_places`):
+    /// the men on the roster expected back (a sum of chances), the signees
+    /// and signed transfers taking a place, the specialists' walk-on places
+    /// the plan keeps under the limit, and the yearly signing cap left.
+    /// `room` is the limit less `back` and `signed_places` rounded, and
+    /// `slots` is `room` less `held`, held to `cap_left`.
+    pub back: f64,
+    pub signed_places: usize,
+    pub held: usize,
+    pub cap_left: usize,
 }
 
 pub fn outlook(w: &World, j: usize) -> ClassOutlook {

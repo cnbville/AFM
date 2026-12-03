@@ -43,6 +43,7 @@ mod compliance;
 mod honors;
 mod moments;
 mod nil;
+mod places;
 mod polls;
 mod portal;
 mod report;
@@ -1043,6 +1044,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
             portal::landings_message(&mut pen, pi, d, to, lines, &mut seen);
         }
         portal::window_close(&mut pen, from, to);
+        places::letters(&mut pen, from, to);
         nil::answers(&mut pen, from, to);
     }
 

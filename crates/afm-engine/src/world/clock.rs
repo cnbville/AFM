@@ -910,6 +910,8 @@ fn late(w: &mut World, d: Date) {
     // Lane J6: where you stand in each race you are in as the day closes,
     // after the evening's recruiting and the night's portal decisions.
     timed("places", || super::front_office::places::close_day(w, d));
+    // Lane J7: what moved the class's places as the day closes.
+    timed("class places", || super::front_office::class_places::close_day(w, d));
 }
 
 /// The regular portal windows of `season`'s offseason under its rule (the
