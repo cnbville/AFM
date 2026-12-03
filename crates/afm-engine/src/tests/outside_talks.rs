@@ -409,8 +409,8 @@ fn he_answers_a_good_year_and_a_bad_one_differently() {
     }
 }
 
-/// A college seat world after an 8-4 year with the season's goals set and
-/// the review open.
+/// A college seat world after an 8-4 year and a bowl, with the season's
+/// goals set and the review open.
 fn review_with(goals: &[GoalKind]) -> (World, u32, Scene, Team) {
     let mut w = seat("college");
     let team = Team::seat(&w).expect("your team");
@@ -430,6 +430,10 @@ fn review_with(goals: &[GoalKind]) -> (World, u32, Scene, Team) {
         division: None,
         points: [0, 0],
     });
+    // Picked for a bowl: a college's postseason goal is the bowl itself.
+    if let Some(cs) = w.college.as_mut().filter(|c| c.year == year) {
+        cs.bowl_teams.insert(p);
+    }
     w.folk.goals.clear();
     for kind in goals {
         w.folk.goals.push(Goal { kind: *kind, season: year, deal: 0, met: None, set_on: today, talk: false });

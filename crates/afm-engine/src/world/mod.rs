@@ -84,6 +84,7 @@ pub(crate) mod recruiting;
 pub mod road_marks;
 pub mod sandbox;
 pub mod schedule;
+pub mod scoreboard;
 pub mod scouting;
 pub(crate) mod season;
 pub mod season_page;

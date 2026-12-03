@@ -138,6 +138,7 @@ mod rule_books;
 mod sandbox;
 mod save;
 mod schedule;
+mod scoreboard;
 mod scouting;
 mod split_build;
 mod stale_games;

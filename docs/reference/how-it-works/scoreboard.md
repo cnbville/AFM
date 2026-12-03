@@ -1,0 +1,71 @@
+# The scoreboard: how it works today
+
+Checked over main 2fee447 on 2026-12-03, before it merged (sanity check J14, "One scoreboard for the job").
+
+Every goal you are judged by in one place: your boss's goals, your class goals, your ambitions, your level's five chases, and your family's and the fans'. The whole board is on top of Your legacy; Home shows only what needs you; each screen where you act on a goal shows that goal's row on top. Each goal has a light, its number against its mark, the day it is judged and a door to the screen where you act on it.
+
+Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`.
+
+## Quick answers
+
+- Can the scoreboard and my boss's review disagree? No. The review's verdict on each goal is that goal's reading on the review day (`world/folk/boss.rs`, `judge`, `goal_met`, which is `world/folk/standing.rs`, `of`), and the board shows the same reading (`world/scoreboard.rs`, `board`). From the review day on, the reading is final.
+- What are the lights? On course, At risk, Off course, Met, Missed, Not started and Coming (`world/scoreboard.rs`, `Light`, `Reading::light`).
+- What is "At risk"? One result from flipping, either way: one win, one signature, one place, one man ruled out, a tenth of the seats (`Reading::close`, set by each goal kind in `world/folk/standing.rs`).
+- How is a wins goal read before it is decided? By the pace your boss uses at his midseason check-in: the wins the record is on course for against his bar, Ahead is On course, On (within a win) is At risk, Behind is Off course (`world/folk/boss.rs`, `pace_to`; `world/folk/standing.rs`, `set_pace`).
+- When is a wins goal met? The day of the last win it needed: wins don't come off (`standing.rs`, `wins`, `nth_win`).
+- What does "go to a bowl" read? The bowl itself: picked on selection day is met, left out or banned is missed; before then six wins make you eligible (`standing.rs`, `postseason`, `BOWL_WINS`). Before J14 it read six wins.
+- What does "make the playoffs" read in the NFL? The field: the seed Black Monday books (`NflSeason::seed`), and while the season runs the field as it would be seeded today (`world/nfl_year.rs`, `field`; `standing.rs`, `nfl_race`).
+- What does "win the conference" read? College: the conference title (an independent has none to win and gets no such goal, `boss::draft_goals`); NFL: the division, a top-four seed; high school: the district (`standing.rs`, `title`).
+- What does "beat the rival" read? This season's game with him: won is met, lost is missed. A season with no game with him is met (proposed, not confirmed). Last season's game doesn't count (`standing.rs`, `rival`). Before J14 it read the boosters' running want.
+- What does "fill the stadium" read? The home crowds against the seats over the season's home games: 90% or more is met (`FULL_SHARE` = 0.9, proposed, not confirmed). Before J14 it read the record. Only colleges and NFL clubs get the goal, since only their gates are kept (`boss::draft_goals`).
+- Does my boss's patience show? No. His last word to you shows, with where and when he said it: the last line he said to you in a meeting you held or his last letter, whichever is newer (`scoreboard.rs`, `last_word`). Above a college AD, the president's; above a principal, the superintendent's (`above`).
+- What happens to a review I skip? He judges the season anyway, the same way, and his trust moves once for it; skipping costs its own 0.06 on top (`boss.rs`, `hand`, `judge`).
+- Which season does the NFL review judge? The one just played: the review is in January, two days after Black Monday, still inside that football year (`boss.rs`, `day`, `meeting_days`). Before J14 it judged the season before.
+- How long does a judged goal stay on the board? Seven days past the review (`KEEP_DAYS`, proposed, not confirmed).
+- What does Home's card show? Only rows Off course, At risk and Coming, the next verdict, and the counts of the rest (`crates/afm-game/src/lane_legacy.rs`, `strip`; `app/ui/screens/legacy.js`, `lgHomeCard`).
+
+## The one reading of a boss's goal
+
+`world/folk/standing.rs`, `of(w, team, kind, season)` gives a `Reading`: `pass` (the verdict if it ran today), `decided` (nothing left can change it), `heading` (on course while open), `close` (one result from flipping), `started` (there is something to read), `now` (where it stands in words), `on` (the day it was decided early) and `scale` (its number against its mark). On and after the review day (`review_day`, the third of `boss::meeting_days`) every reading is decided. A season still to come reads Not started for the field goals.
+
+- Wins: the season's book once written, else the games so far (`record`); met the day of the last win needed; open, by the pace (`pace_to`).
+- Postseason: college as above; NFL as above; high school: your school is in its state's bracket once the bracket is out (`desk.in_playoffs`), and before the field the pace to a winning record (proposed, not confirmed); another league's season row.
+- Title: college, once a mate has the title it is decided; before, the race to the title game, the top two of the table by conference record (proposed, not confirmed), the second-best other team the line, within a game at risk. NFL: your division's lead today, within a game at risk (`nfl_race`). High school: leading the district (`hs_year::district_champion`), decided once the regular season is over.
+- Rival: this season's game, the regular-season meeting before a postseason rematch.
+- Recruiting: after signing day the class's place in the conference (`boss::class_rank`); before, the class as it stands today, commitments and signatures (`ground::campaign::goals::class_scores`), at risk at the mark or one place below it.
+- Clean: no case opened against a man on the roster from the day after last season's review to this one's (`window`); a case can't be taken back, so the first one decides it missed.
+- Grades: two men ruled out at most (`GRADES_MOST`), at risk at two or three.
+- Develop: always met, as the review has always judged it (`GAPS.md`).
+- Crowds: home attendance against `FULL_SHARE` of the seats, at risk when one more home game a tenth of the seats above or below the mark would flip it.
+- A season term you bargained (`GoalKind::Measure`): the term's own verdict (`folk::terms::met`), heading by the record where it is about wins, a postseason or a title (`measure`).
+- A high school principal's goals on the school desk read the same reading (`world/front_office/school.rs`, `principal_goal_now`).
+
+## The board
+
+`world/scoreboard.rs`, `board(w)` builds `Board { heads, rows, next }` for your seat, in five groups:
+
+- Your boss (`boss_group`): his goals for the season (the class goal of the campaign is with the class goals), each through `standing::of`, a stored verdict kept once judged. The heading names him, the season and the day the goals were set, his last word and the one above him. A goal decided before his review reads "Met Sat 16 Oct" with "on his review in January". With no goals set, one Coming row names the goals meeting's day. A high school also shows the athletic director's and the booster club's goals (`school_rows`, `school::goal_now`).
+- The class goals (`class_group`, college seat with a campaign): each held goal's Monday reading in the campaign's words: Done and Mostly are On course, Partly At risk, Missed Off course; settled, Mostly or better is Met. Judged when its class signs (early signing, then signing day). Before February a Coming row names the AD's talk and the February meeting.
+- Your ambitions (`ambition_group`): each next step read like the season goal of the same words (`legacy/ambitions.rs`, `step_goal`, `standing`); a step no season decides (players drafted, years) reads On course with its count. A winning or even year counts only on a closed season (`ambitions::reached`).
+- Your five chases (`chase_group`): each chase's light from its own word (`legacy/view.rs`, `Chase::light`), its line, and when it is judged (`chase_when`).
+- Your family and the fans (`others_group`): the family's year to stay (its graduation year) and the fans' rival game, read as the rival goal is.
+
+The next verdict is the nearest day an open goal is judged, with the goals it reads (`next_verdict`). The days come from the calendar: the review, signing day, selection day, Black Monday, the title games, the rival's game.
+
+## Doors and strips
+
+Each row's door (`scoreboard::Door`) opens the screen where you act on it (`crates/afm-game/src/lane_legacy.rs`, `door_of`): wins and the rival the Schedule, a postseason or title the Standings, a class the Recruiting board, grades Training's This week (study hall), trouble People's Rules, crowds Finances' Gate, the goals meeting People's Boss, the class goals' meeting The meeting, a school's own goals the School office, an ambition Your legacy's Ambitions, a chase its own screen.
+
+`legacy_page` carries the board as `board` (`board_json`). `legacy_strip { screen }` gives the rows whose door opens that screen, shown on top of it with "The scoreboard ›" (`app/ui/screens/legacy.js`, `LG_STRIPS`, `lgStrip`); `legacy_strip {}` gives Home's card.
+
+## Where the knobs are
+
+- `world/folk/standing.rs`: `FULL_SHARE` (0.9 of the seats, proposed, not confirmed), `BOWL_WINS` (6, the bowl line), `GRADES_MOST` (2 men ruled out).
+- `world/scoreboard.rs`: `KEEP_DAYS` (7 days past the review, proposed, not confirmed).
+- `world/folk/boss.rs`: `PACE_BAND` (1.0 win, the check-in's band), `meeting_days` (the goals meeting, the check-in and the review for each level).
+
+## Related pages
+
+- [people.md](people.md): your boss's meetings, trust and the review's answers.
+- [ground.md](ground.md): the campaign behind the class goals.
+- [recruiting.md](recruiting.md): class rankings and signing days.

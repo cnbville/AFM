@@ -8,6 +8,7 @@ use crate::calendar::date_text;
 use crate::world::World;
 use crate::world::coach::{Employer, Group};
 use crate::world::news::count;
+use crate::world::scoreboard::Light;
 use crate::world::stories::TeamKey;
 
 /// One chase as its panel shows it.
@@ -26,6 +27,9 @@ pub struct Chase {
     pub vis: Vis,
     /// (label, words, tone).
     pub kv: Vec<(String, String, u8)>,
+    /// Its light on the scoreboard (sanity check J14), from its own words:
+    /// one result from its next word is at risk.
+    pub light: Light,
 }
 
 /// A chase's chart.
@@ -103,6 +107,35 @@ fn kv(k: &str, v: String, tone: u8) -> (String, String, u8) {
     (k.to_string(), v, tone)
 }
 
+/// A chase's tone as a light: good on course, plain at risk, bad off.
+fn tone_light(tone: u8) -> Light {
+    match tone {
+        0 => Light::On,
+        1 => Light::Risk,
+        _ => Light::Off,
+    }
+}
+
+/// Fencing's light: fenced with a commitment to spare is on course; one
+/// decommitment from losing the fence, contested, or one signature from
+/// leaving the raided mark is at risk.
+fn fence_light(f: Option<&super::college::Fence>) -> Light {
+    let Some(f) = f else { return Light::NotStarted };
+    let (ours, decided) = (f.ours as f32, (f.ours + f.gone) as f32);
+    let open = f.open() > 0;
+    if decided == 0.0 {
+        return if open { Light::Risk } else { Light::NotStarted };
+    }
+    let share = ours / decided;
+    if share >= 0.5 {
+        if (ours - 1.0) / decided >= 0.5 { Light::On } else { Light::Risk }
+    } else if share >= 0.25 || (open && (ours + 1.0) / (decided + 1.0) >= 0.25) {
+        Light::Risk
+    } else {
+        Light::Off
+    }
+}
+
 fn short(w: &World, t: TeamKey) -> String {
     crate::world::stories::short_name(w, t)
 }
@@ -139,6 +172,11 @@ fn l1(w: &World, t: usize) -> Chase {
     let now = win.room.first().map_or(0.0, |x| x.1);
     Chase {
         code: "L1",
+        light: match win.open {
+            3.. => Light::On,
+            2 => Light::Risk,
+            _ => Light::Off,
+        },
         name: "The window".into(),
         word: word.into(),
         tone,
@@ -204,6 +242,11 @@ fn l2(w: &World, t: usize) -> Chase {
     };
     Chase {
         code: "L2",
+        light: match now {
+            Some((rank, _)) if found && rank <= 11 => Light::On,
+            Some((rank, _)) if rank <= 13 => Light::Risk,
+            _ => Light::Off,
+        },
         name: "Quarterback search".into(),
         line: if found { format!("Found: {how}.") } else { format!("{word}. {next}.") },
         word,
@@ -320,6 +363,7 @@ fn l3(w: &World, t: usize) -> Chase {
     );
     Chase {
         code: "L3",
+        light: if last.is_none() { Light::NotStarted } else { tone_light(tone) },
         name: "Draft classes".into(),
         line: match last {
             Some(c) => format!(
@@ -396,6 +440,7 @@ fn l4(w: &World, t: usize) -> Chase {
     };
     Chase {
         code: "L4",
+        light: tone_light(tone),
         name: "The owner's leash".into(),
         word: words.into(),
         tone,
@@ -457,6 +502,7 @@ fn l5(w: &World, t: usize) -> Chase {
     );
     Chase {
         code: "L5",
+        light: if sb >= 2 || dv >= 2 || po >= 1 { Light::On } else { Light::NotStarted },
         name: "Beating parity".into(),
         line: format!("{} running; {} running.", count(po, "playoff year"), count(dv, "division title")),
         word,
@@ -524,6 +570,7 @@ fn l6(w: &World, p: usize) -> Chase {
     let clinic = w.legacy.scheme.clinic_coaches.len();
     Chase {
         code: "L6",
+        light: fence_light(now),
         name: format!("Fencing {state_name}"),
         line: format!(
             "{ours} of the state's top {top} with you in the {class} class{}.",
@@ -582,6 +629,7 @@ fn l7(w: &World, p: usize) -> Chase {
             };
             Chase {
                 code: "L7",
+                light: if invited.is_some() { Light::Met } else { Light::On },
                 name: "Conference climb".into(),
                 line: format!("{} of {} in the {} by brand.", ordinal(b.rank), b.members, b.target),
                 word: word.into(),
@@ -618,6 +666,7 @@ fn l7(w: &World, p: usize) -> Chase {
                 let low = b.rank * 4 > b.members * 3;
                 Chase {
                     code: "L7",
+                    light: if low { Light::Off } else { Light::On },
                     name: "Conference climb".into(),
                     word: if low { "Slipping" } else { "Settled" }.into(),
                     tone: if low { 2 } else { 1 },
@@ -644,6 +693,7 @@ fn l7(w: &World, p: usize) -> Chase {
             }
             None => Chase {
                 code: "L7",
+                light: Light::NotStarted,
                 name: "Conference climb".into(),
                 word: "Independent".into(),
                 tone: 1,
@@ -746,6 +796,7 @@ fn l8(w: &World, p: usize) -> Chase {
         );
     Chase {
         code: "L8",
+        light: if holds || mine.is_some_and(|k| k < 3) { Light::On } else { Light::NotStarted },
         name: format!("{name}?"),
         line: format!(
             "{my_n} {group} drafted in ten years{}.",
@@ -851,6 +902,11 @@ fn l9(w: &World, p: usize) -> Chase {
     };
     Chase {
         code: "L9",
+        light: match word {
+            "Strings" => Light::Off,
+            "None yet" => Light::NotStarted,
+            _ => Light::On,
+        },
         name: "Your collective".into(),
         line: format!(
             "{} this year{}.",
@@ -897,6 +953,12 @@ fn l10(w: &World, p: usize) -> Chase {
     };
     Chase {
         code: "L10",
+        light: match last {
+            Some(k) if k <= 10 => Light::On,
+            Some(k) if k <= 14 => Light::Risk,
+            Some(_) => Light::Off,
+            None => Light::NotStarted,
+        },
         name: "Playoff résumé".into(),
         line: {
             let body = match last {
@@ -999,6 +1061,7 @@ fn l11(w: &World, h: usize) -> Chase {
         w.front_office.school.boosters.ledger.iter().rev().find(|x| x.1 == "The town's year-end giving").map(|x| x.2);
     Chase {
         code: "L11",
+        light: tone_light(tone),
         name: "Your town".into(),
         line: format!("Support {:.0} of 100: {}. {next}.", s, word.to_lowercase()),
         word: word.into(),
@@ -1103,6 +1166,7 @@ fn l12(w: &World, h: usize) -> Chase {
     }
     Chase {
         code: "L12",
+        light: if r.titles > 0 || r.playoffs_row >= 3 { Light::On } else { Light::NotStarted },
         name: "State title run".into(),
         line,
         word,
@@ -1157,6 +1221,7 @@ fn l13(w: &World, h: usize) -> Chase {
     let last_fbs = super::hs::last_fbs_signee(w, h);
     Chase {
         code: "L13",
+        light: if word == "Unknown" { Light::NotStarted } else { Light::On },
         name: "Sending kids up".into(),
         line: format!("{}, {d1} to Division I; {this} so far in the {class} class.", count(all, "signee")),
         word: word.into(),
@@ -1217,6 +1282,7 @@ fn l14(w: &World, _h: usize) -> Chase {
         f.iter().filter(|x| x.playbook || x.clinic || x.assistant || x.equipment).map(|x| x.name.clone()).collect();
     Chase {
         code: "L14",
+        light: if word == "Not yet" { Light::NotStarted } else { Light::On },
         name: "Your feeders".into(),
         line: format!("{adopted} of {} feeder teams run your system.", f.len()),
         word: word.into(),
@@ -1322,6 +1388,7 @@ fn l15(w: &World, h: usize) -> Chase {
     };
     Chase {
         code: "L15",
+        light: if word == "Closed" { Light::NotStarted } else { Light::On },
         name: "The jump".into(),
         line: if offers.is_empty() {
             format!("{}, {}; no college offer yet.", count(talks, "clinic talk"), count(camps, "camp job"))
