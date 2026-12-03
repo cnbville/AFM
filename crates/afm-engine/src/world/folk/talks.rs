@@ -448,6 +448,15 @@ pub fn promise(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8) {
     {
         w.folk.promises.remove(k);
     }
+    // The stories he is in hear it, on your copy (sanity check J3).
+    let who = match to {
+        PromiseTo::Player(id) => Some(crate::world::storylines::Who::Player(id)),
+        PromiseTo::Coach(c) => Some(crate::world::storylines::Who::Coach(c as u32)),
+        PromiseTo::Cast(..) => None,
+    };
+    if let Some(who) = who {
+        crate::world::storylines::decided::promised(w, who, &kind.words());
+    }
     // He hears it (the promises design, section 4): his belief now, and a
     // named teammate or a second man promised the same spot may find out.
     if let PromiseTo::Player(_) = to {

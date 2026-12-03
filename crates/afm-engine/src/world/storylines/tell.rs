@@ -71,7 +71,7 @@ fn name_of(w: &World, who: Who) -> Option<Name> {
 }
 
 /// Position words for lines ("quarterback").
-fn pos_word(p: &str) -> &'static str {
+pub(crate) fn pos_word(p: &str) -> &'static str {
     match p {
         "QB" => "quarterback",
         "RB" => "running back",
@@ -525,6 +525,11 @@ fn lower_first(s: &str) -> String {
 }
 
 /// How loud a beat is on the calendar; None keeps it off the feed.
+/// Whether a beat of this kind in this story reaches the calendar.
+pub(crate) fn loud(s: &Story, what: BeatKind) -> bool {
+    loudness(s, what).is_some()
+}
+
 fn loudness(s: &Story, what: BeatKind) -> Option<Loudness> {
     let key = matches!(what, BeatKind::Peak | BeatKind::Resolve | BeatKind::Spark);
     if s.you.is_some() {

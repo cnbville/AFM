@@ -191,10 +191,17 @@ pub fn heat_week_ago(s: &Story) -> u8 {
     if n == 0 { 0 } else { s.weeks[n - 1] }
 }
 
-/// What forces it next, in words, and the date when there is one.
-pub fn next(w: &World, s: &Story) -> (&'static str, Option<Date>) {
+/// What forces it next, in words, and the date when there is one. Once
+/// someone's team has decided on him, the decision's beat says what comes
+/// after it (`decided::after`, sanity check J3); until then, the family's
+/// own line.
+pub fn next(w: &World, s: &Story) -> (String, Option<Date>) {
     if !s.phase.open() {
-        return ("", None);
+        return (String::new(), None);
+    }
+    // A decision on him moved it on: what comes after it (J3).
+    if let Some(after) = super::decided::after(w, s) {
+        return after;
     }
     let she = super::tell::lead_pro(w, s).she;
     let what = match s.family() {
@@ -215,16 +222,20 @@ pub fn next(w: &World, s: &Story) -> (&'static str, Option<Date>) {
         Family::Ending => "the last one",
         Family::You => "the answer",
     };
-    (what, s.due.filter(|&d| d >= w.today))
+    (what.to_string(), s.due.filter(|&d| d >= w.today))
 }
 
 /// Whether a story waits on you: a meeting about it is open, or it is
-/// yours to decide and running hot.
+/// yours to decide and running hot (an off-field story you ruled on no
+/// longer is, J3).
 pub fn needs_you(w: &World, s: &Story) -> bool {
     use crate::world::folk::scene::Kind;
     s.phase.open()
         && (w.folk.scenes.iter().any(|x| x.kind == Kind::Story && !x.done && x.a == s.id as u64)
-            || (matches!(s.you, Some(Part::Decider | Part::Lead)) && s.heat >= 55.0 && s.phase == Phase::Peak))
+            || (matches!(s.you, Some(Part::Decider | Part::Lead))
+                && s.heat >= 55.0
+                && s.phase == Phase::Peak
+                && !super::decided::settled(s)))
 }
 
 /// Your stories, hottest first: the open ones you are in.
