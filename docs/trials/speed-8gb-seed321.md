@@ -91,7 +91,9 @@ Own time from `perf`:
 4. **A load frees the old world first, and freeing walks every person.** On a squeezed Mac the old world comes back from swap only to be thrown away. Held to 3 GB, a load brought back 5.46 GB against 1.79 GB for an open.
 5. **Holidays and saves don't hand freed memory back.** Continue, open and load do (`memory::hand_back`). After a season holiday week 0.8 GB stays held until the next Continue (6.25 to 5.47 GB).
 
-## Proposals (proposed, not confirmed)
+## Proposals (agreed 2026-12-02)
+
+Cain: "agreed on all", read as yes to the picks below: 1 to 9 and 11 yes, 10 no for now. The lanes and their briefs are in `speed-8gb-plan.md`. The sizes and gains are estimates until each lane measures them.
 
 One aspect each. Items 1 to 7 change no result: screens and memory only, or the same sums done once, proved by playing the same weeks before and after and comparing the saved worlds.
 

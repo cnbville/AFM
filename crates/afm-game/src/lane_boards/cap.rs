@@ -272,6 +272,8 @@ fn nfl(w: &World, t: usize, args: &Value) -> Reply {
 }
 
 fn college(w: &World, j: usize) -> Reply {
+    // One walk for the NIL medians for the whole board (SP7).
+    let _kept = afm_engine::world::NilKept::new(w);
     let prog = &w.programs[j];
     let season = w.college_year().unwrap_or(w.year);
     let money_year = desk::deals_year(w);

@@ -1302,3 +1302,74 @@ fn a_recruits_stars_read_at_the_schools_level() {
     assert!((star_at(&w, 1, 3) - star_bid(4)).abs() < 1e-12, "a Group of 5 three-star as its own four-star");
     assert!((star_at(&w, 1, 5) - star_bid(5)).abs() < 1e-12, "never past a five-star");
 }
+
+/// Speed lane SP7: the NIL medians are worked out once while a hold
+/// (`rec::NilKept`) borrows the world, and every read in that time is
+/// exactly a fresh walk's value (each kept read in a test checks it, bit
+/// for bit, inside `rec::nil_medians`). Played day by day with the
+/// screens, the talk facts and the desk reads that hold them, and with the
+/// medians moved between holds, a new hold reads the new ones.
+#[test]
+fn kept_medians_are_fresh() {
+    use crate::player::{Level, PlayingTime as R};
+    use crate::world::folk::Team;
+    let bits = |m: &rec::Medians| m.iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let mut w = seat("college");
+    let j = crate::world::front_office::program(&w).expect("a college seat");
+    // Starters with a college season on file, so the medians have bars.
+    for (k, p) in w.people.iter_mut().filter(|p| p.stage == Stage::Pro).take(40).enumerate() {
+        let play = 50.0 + (k % 9) as f64 * 3.0;
+        p.stage = Stage::College;
+        p.pro = None;
+        p.college = Some(j);
+        p.college_seasons = 1;
+        p.last_role = Some(R::Starter);
+        p.player.history = vec![season_row(Level::FBS, R::Starter, play)];
+        p.last_performance = Some(play).into();
+    }
+    w.rebuild_rosters();
+    let first = bits(&rec::fresh_medians(&w));
+    assert!(first.iter().any(|&b| !f64::from_bits(b).is_nan()), "the planted starters set bars");
+    // Another world on the same thread reads its own medians while this
+    // one is held.
+    let other = seat("college");
+    {
+        let _kept = rec::NilKept::new(&w);
+        assert_eq!(bits(&rec::nil_medians(&other)), bits(&rec::fresh_medians(&other)));
+        assert_eq!(bits(&rec::nil_medians(&w)), first);
+    }
+    let reads = || rec::KEPT_READS.with(|c| c.get());
+    let end = w.today.add(21);
+    while w.today < end {
+        let before = reads();
+        let last = {
+            // What the Holiday dialog, a talk's fact sheets and the desk read.
+            let _kept = rec::NilKept::new(&w);
+            let held = bits(&rec::nil_medians(&w));
+            assert_eq!(held, bits(&rec::fresh_medians(&w)));
+            let _ = crate::world::folk::handoff::holiday(&w, w.today.add(7));
+            let _ = crate::world::folk::claims::roster(&w, Team::College(j));
+            let _ = budget(&w, j);
+            let _ = usual_deals(&w, j);
+            let _ = collective_deals(&w, j);
+            let _ = crate::world::front_office::college::next_year_pay(&w, j);
+            assert_eq!(bits(&rec::nil_medians(&w)), held, "one value while held");
+            held
+        };
+        assert!(reads() > before + 2, "the reads took the kept medians");
+        // Outside a hold every read walks the people again.
+        let before = reads();
+        let _ = rec::nil_medians(&w);
+        assert_eq!(reads(), before);
+        // The starters' seasons move the medians between two holds.
+        for p in w.people.iter_mut().filter(|p| rec::level_starter(p) && p.college == Some(j)) {
+            p.last_performance = p.last_performance.get().map(|x| x + 1.0).into();
+        }
+        let kept = rec::NilKept::new(&w);
+        let moved = bits(&rec::nil_medians(&w));
+        assert_eq!(moved, bits(&rec::fresh_medians(&w)));
+        assert_ne!(moved, last, "a new hold reads the new medians");
+        drop(kept);
+        w.advance_day();
+    }
+}

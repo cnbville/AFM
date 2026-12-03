@@ -99,11 +99,21 @@ pub(crate) struct Reader<'a> {
     games: OnceCell<(Team, Games)>,
     rates: OnceCell<HashMap<u32, f64>>,
     joined: OnceCell<(usize, Joined)>,
+    // The NIL medians worked out once for the whole sheet (SP7): the
+    // going rates and the money points read them many times.
+    _kept: crate::world::NilKept<'a>,
 }
 
 impl<'a> Reader<'a> {
     pub fn new(w: &'a World) -> Reader<'a> {
-        Reader { w, today: w.today, games: OnceCell::new(), rates: OnceCell::new(), joined: OnceCell::new() }
+        Reader {
+            w,
+            today: w.today,
+            games: OnceCell::new(),
+            rates: OnceCell::new(),
+            joined: OnceCell::new(),
+            _kept: crate::world::NilKept::new(w),
+        }
     }
 
     /// A person's name by his id.

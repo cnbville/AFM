@@ -1,0 +1,178 @@
+# Sanity check seed 402, a month by hand: the build plan for the 14 (2026-12-02)
+
+Source: "Proposals for Cain" in `sanity-check-seed402-hands-on.md`. Cain agreed to all 14 on 2026-12-02 ("agree on all, build propasal to start asap"). This file cuts them into lanes, says where each one starts in the code, what has to come first and what can run side by side. Planning only: nothing here is built, and passing a lane to a build thread is the coordinator's job with Cain's message attached.
+
+Rules that shape the cut (project instructions): one item per thread, a written brief with a fixed scope, the root cause in one or two sentences before any code, stop after two failed attempts, one final reply. Each lane updates its `docs/reference/how-it-works/` page and `GAPS.md` in its own PR and carries a patch note. Every outcome comes from attributes and relationships, the AI's coaches run on the same functions, and hidden numbers (a man's lean, his bar, true ratings) reach the screen only as your staff's words and ranges.
+
+Code pointers were read on main `4af710c`. A lane checks them again before it builds.
+
+## What moved on main since the month was played
+
+The month was played on `6390c74`. Three merged lanes change where these builds start:
+
+- **T1** (`world/decisions.rs`, PR 697): one list of what needs you, read by Continue, holiday mode, the pinned row, the inbox and Home. A warning that asks for a decision goes on that list (J7), not on a path of its own.
+- **O4** (`world/counts.rs`, PR 704): the class's places have one function (`places_left` over `recruiting::class_outlook`), and your staff stops taking commitments past the class. J7 reads it. O4 also left the gap J7 closes (`GAPS.md`, "Nothing tells you when a recruit's yes waits for a place in your class").
+- **A1** (PR 708): every big action asks first and says what it costs. J9 and J12 use that one dialog.
+
+Not merged yet, and named below where a lane waits on them: **T5** (the signing day stop opens a board), **T3** (holiday's huge moments), **T4** (one recap after time away), **T6** (one digest per desk), and the routine-meetings button (baseline item 26).
+
+## The lanes
+
+One lane per agreed item, under Cain's name for it. Size is a guess from past lanes: S small, M medium, L large.
+
+| Lane | Item | Scope in one line | Starts at | Needs | Don't run with | Size |
+|---|---|---|---|---|---|---|
+| **J1** | The staff's read in the talk | A stay-or-go talk shows why he is looking and how set he is, before, during and after | `recruiting.rs` (`Intent`, `intent_told`, `lean_on`), `folk/talks.rs` (`finish_talk`), the portal desk's read in `lane_frontoffice/college.rs`, the talk page | none | J12 | M |
+| **J2** | What might have kept him | The leavers' memo gives every man a line and says what might have kept him | `lane_core/mail.rs` (the "Portal: N of ours enter" memo, `.take(3)`), `lane_help.rs` (`portal_why`), `lane_frontoffice/stand.rs` as the model | J1 | T4, T6, J10, J13 (`mail.rs`) | S |
+| **J3** | My decisions as story beats | A ruling, a signing or a cut writes a beat in the story it touches and moves its next step | `world/storylines/` (`mod.rs` `fact`, `open_id`, `BeatKind`; `view.rs` the next-step line), the places where you decide | J4 | J4, J9 | M |
+| **J4** | A leaver's file closes | The day a man's time at a program ends, everything open about him there closes | the landing of a transfer in `recruiting.rs`, `folk/talks.rs` (`lapsed`, `check_promises`), discipline in force, `storylines`, `decisions.rs` | none | J3, J9 | M |
+| **J5** | Where a promise stands | The ledger shows the state the engine already keeps, and every open promise | `folk/promise.rs` (`State`), `lane_people.rs` (the promises list, `.take(12)`), `app/ui/screens/people.js` | none | none | S |
+| **J6** | My place in a race | The daily lists show my place and its direction, from the same read as the man's file | `lane_frontoffice/college.rs` (the same words in two places, "Behind {other}, for now"), `lane_frontoffice/stand.rs` | none | J7 (same file) | S |
+| **J7** | Class places running short | A ledger of what moved the class's places, and a warning the day they run short | `world/counts.rs` (`places_left`, `left_of`), `recruiting.rs` (`class_outlook`), `world/decisions.rs`, the board | none | J6 (same file) | M |
+| **J8** | Portal opening day | The day a window opens is a live day on a board, like signing day | `docs/design/screens.md` (the big moments), lane T5's board, `recruiting.rs` (`ask_first`) | T5, J1, J11 | T3, T5 (the clock), J10 | L |
+| **J9** | A private move opens the talk | A private move that is a word with a person runs as a talk with him | `storylines/moves.rs` (`make`, `open`, `answer`), `folk/scene.rs` | J3 | J3, J4 | M |
+| **J10** | A morning report from my staff | One record of what your staff did in your name, with reasons, and a letter from it | `front_office/mod.rs` (`Duty`) and every place a duty acts, a small store at your seat, `lane_core/mail.rs` | J11 | T4, T6, J2, J13 (`mail.rs`) | L |
+| **J11** | Staff watches the portal's tape | On a window's days your staff watches entrants at positions you need, so the reads exist | `lane_core/mail/portal.rs` (`day_messages`), `world/scouting/` (your staff's looks), `world/departments.rs`, the portal duty in `front_office/college.rs` | none | J10 (same duty code) | M |
+| **J12** | Intent on a hand-off | A handed meeting carries what you want from it: keep him, let him go, or find out what he wants | `folk/handoff.rs` (`one_on_one`: "asks him to stay"), `folk/talks.rs` (`hand`), the hand-off sheet in `people.js` | J1, the routine-meetings lane | J1, the routine-meetings lane | M |
+| **J13** | "Leave it to..." does the work | Three mail answers worded as a hand-off become real hand-offs | `lane_core/mail.rs` (the draft-day memo and the morale memo), `lane_core/mail/trainer.rs`, all three wired to `act::ACK` | J10 | T4, T6, J2, J10 (`mail.rs`) | S |
+| **J14** | One scoreboard for the job | The boss's goals, your ambitions and the five chases in one place, each with a light and its number | `w.folk.goals`, `docs/design/ground/goals.md`, `lane_legacy.rs` (`ambition_row`, `chases`), Home | Cain's yes to one mock-up | H2 (Home) | L |
+
+## Each lane: the cause, the build, the proof
+
+### J1. The staff's read in the talk
+
+- **Cause.** The game holds the answer in three places: the man's intent (`recruiting::Intent`: his reason and the bar his lean must stay above), his lean with its dated factors (`cal.lean_events`), and the portal desk's read of him ("mood about staying", "what your staff hears", what keeps him). The talk page reads none of them. Its card shows mood and trust, each move's forecast is about mood, and the closing line is about mood (`talks::finish_talk`).
+- **Build.** One read-only function for "where he stands on staying": the reason he gave (`intent_told`, known from the day of the talk, as today), how set he is in words, what would keep him (the largest factors in his lean that are yours to change), what your staff hears. The desk and the talk page both call it. The card shows it during a stay-or-go talk. Each move's forecast adds its effect on staying in words, as the hand-off sheet already does ("his lean to leave eases by 8 to 20 in 100, by your read"). The closing line adds your staff's read after the talk.
+- **Realism.** It is your staff's read, in words and ranges. The lean and the bar stay hidden. If the desk's read is exact today, the lane says so and proposes how a staff's eye should blur it before it builds anything.
+- **Proof.** A test on a seat: the reason shows on the card on the talk's day and not before; the words move after a move that changes his lean; no hidden number is in the page's data.
+
+### J2. What might have kept him
+
+- **Cause.** The memo prints one word a man (`cal.portal.why`) and a detail line for the first three only. The dated factors of his lean, which say what pushed him and what was yours to change, are not read.
+- **Build.** Every man in the memo gets his line. Each line adds what might have kept him, from J1's function as it stood on the day he decided. Where nothing of yours would have changed it (a graduate, a move up), the line says so. The same line stays on the man's page.
+- **Realism.** Words only. No figure for money: the game never names money for you (Cain, 2026-11-08).
+- **Proof.** A test: two leavers with different top factors print different lines; the fourth man in a memo has a line.
+
+### J3. My decisions as story beats
+
+- **Cause.** A story moves on what its detectors notice in the world and on the moves you make on its own page (`storylines::moves::make`). A decision made on another screen never reaches the story about that man, so its next step stays its family's fixed line (`view.rs`: "the decision on his status").
+- **Build.** At each place where you decide on a person or group that has an open story (`storylines::open_id`), write a dated beat with what you decided and move the story on: rulings (suspension, dismissal, reinstatement), roster moves (a cut, a signing at the story's position), promises, staff moves. The next-step line reads the beats. The lane lists every such place before it builds. Read first: the Claude Doc "The storyline engine" (the design named in `storylines/mod.rs`).
+- **Realism.** An AI coach's decisions reach his team's stories through the same function. How loud a beat is comes from the story's own heat.
+- **Proof.** A test: suspend a man with an open off-field story; the story holds a beat dated today that names the ruling, and its next step is no longer "the decision on his status".
+
+### J4. A leaver's file closes
+
+- **Cause.** There is no one point where a man's time at a program ends. Each store closes on its own clock or never: a promise of his place lapses on its due day (`talks::lapsed`), and his suspension and his story stay open (24 Jan: all three on my screens for a man enrolled at Cincinnati).
+- **Build.** One function, called on every exit (a transfer lands, a dismissal, a cut, graduation, the draft, retirement), for every program. It closes what is keyed to him there: promises, discipline in force, open stories (a closing beat), meetings that wait on him, hand-offs, plan settings that keep a promise. The lane first lists every store keyed by a player and says for each: closes, moves with him, or stays as history. A man in the portal has not left: his rows are marked, and they close when he lands. A save from before the change cleans up on load.
+- **Also touches** (the bug process's list): people, promises, team rules, stories, the needs list, the depth chart, practice plans, NIL, saves.
+- **Proof.** A test: a suspended man with a promise and a story lands elsewhere; no open promise, no suspension row, the story closed with a beat, nothing about him on the needs list. The same test for an AI program.
+- **Built** 2026-12-02 (`world/folk/leaving.rs`, `tests/leaver.rs`; the store list and how it works in `docs/reference/how-it-works/people.md`, "A leaver's file closes"). Pick 6 built as proposed: a man in the portal is still yours until he lands.
+
+### J5. Where a promise stands
+
+- **Cause.** The engine keeps each open promise's state (`promise::State`: waiting, on track, behind, owed, missed, paused). The ledger's row carries only open, kept, broken or closed, and the list stops at the newest twelve without saying so.
+- **Build.** The row carries the state, the test it is judged by (`usage::kept_by` exists for usage promises) and the day it is judged next. Every open promise is listed; closed ones fold. A promise behind or owed sorts first.
+- **Proof.** A screen test: a promise that is behind reads "Behind" with its reason; fourteen open promises all show.
+
+### J6. My place in a race
+
+- **Cause.** The daily lists' words come from the gap to the leader alone, in two copies of the same code. The man's file works out my place among the schools after him (`stand.rs`).
+- **Build.** One function for the words, in place of both copies. It adds my place and its direction ("16th of 232, up 4") wherever the file has that read, and marks the day a school passes me. The row opens the file's panel. The lane checks whether recruits have the same read as transfers and says so if they do not.
+- **Proof.** A test: the list and the file print the same place for the same man on the same day.
+
+### J7. Class places running short
+
+- **Cause.** The board prints your staff's estimate of the class's places, worked out fresh each day with no memory of yesterday. On 20 January it was 18, on the 24th it was 0 with 14 offers out, and six of the 18 could be explained from the screens.
+- **Build.** Trace first: which parts of `class_outlook` moved on those days, in the save (`afm/sanity-check-402/hands-on/save/`). If a part is wrong, fix it at its cause. Then: the outlook returns its parts with names (transfers signed, commitments, men expected to leave who stayed); a dated line each day a part moves (a small saved store); the board shows those lines under the number; a letter from the recruiting office the day the class can no longer take every yes you are waiting on, with what took the places and what you can do; an entry on the needs list (`world/decisions.rs`) while a man's yes waits for a place, naming him.
+- **Realism.** It stays an estimate by your staff and says so.
+- **Proof.** A test: a signed transfer lowers the places by one and writes a line that names him; the letter comes once, not daily; the lines survive save and load. Closes the `GAPS.md` entry on a yes that waits for a place.
+
+### J8. Portal opening day
+
+- **Cause.** Big days are built one by one (`docs/design/screens.md`, the big moments). The portal's opening day is not on that list, so it arrives as mail: 36 letters in 49 minutes and six meetings (4 Jan).
+- **Build.** A one-page design for Cain's yes first (confirmed 2026-12-02), then the build on lane T5's board. Proposed: the morning shows my men who asked to go, ranked by what they mean to the team, each with J1's read and three choices (see him today, hand it, let him go). Through the day's six sections the entrants at my positions of need come in with my staff's fits (J11) and the rivals' moves on my men and my targets. The evening closes the day: who I saw, who entered, what tomorrow needs. One live day per window (confirmed 2026-12-02); the later days keep the daily memo.
+- **Realism.** The windows come from each era's rule book (`calendar/rules.rs`). My hours are real: I cannot see 36 men in a day (the six talks a day in `ask_first` are "proposed, not confirmed"), so who I see first is the decision. AI coaches run the same day through the same functions.
+- **Proof.** A screen test of the board on a seat with intents; holiday mode treats the day by T3's rules.
+
+### J9. A private move opens the talk
+
+- **Cause.** A story's private move is made in `storylines::moves::make`: it writes a beat and returns lines, and the screen shows a confirm and a toast (19 Jan, a sit-down with my coordinator about his job). The scene engine that runs every other meeting is not used for it.
+- **Build.** A private move that is a word with a person opens a one-on-one with him on the story's subject. It runs on the game's own moves without a key and as a live talk with one. The beat is written from how the talk went. Moves that are not a conversation stay instant (J3 covers them).
+- **Realism.** He answers as himself: his makeup, your relationship, how you talk (coach voice).
+- **Proof.** A test: the private move on a staff story makes a scene with that coach; ending it writes the beat with the talk's result.
+
+### J10. A morning report from my staff
+
+- **Cause.** A duty left to your staff (`front_office::Duty`: the board, visits, the portal, NIL; in the NFL contracts to waivers) acts inside the daily step and leaves no record of what it did or why. My staff signed four transfers in six days, and each reached me as a line under other schools' news. Handed meetings do report ("Lately: what came of it"), so the pattern exists for meetings only.
+- **Build.** A small saved store at your seat: who did what in your name, about whom, his reason in a sentence, and what you can still do about it. It is written at every place a duty acts, at every level, and where a handed meeting or a "Leave it to" answer is carried out (J13). A letter from your chief of staff on mornings with something to report, grouped by duty, every line with a door. The "Who runs what" block opens the same list. Lane T4's recap reads the same store for days away.
+- **Realism.** The reason is the staff member's own read of the man, as a range, so you can judge his eye. No money named by the game: an NIL move links to the NIL desk.
+- **Proof.** A test: with the portal at your staff, a signing writes one act with its reason and shows in the next morning's letter; no letter on a day with no acts; the store survives save and load and is trimmed after a season.
+
+### J11. Staff watches the portal's tape
+
+- **Cause.** The daily memo names a man under "Fits what we need" only when your staff's read of him exists (`day_messages`). A read exists only for a man someone watched, and on a window's days nobody on your staff watches entrants unless you do: 17 memos, 5,418 entrants, one name. The staff's own portal duty signed four men in the same weeks, so an evaluation happens that leaves no read on your file.
+- **Build.** Trace how the duty evaluates an entrant and why that leaves no read. Then: on each day of a window your recruiting and personnel people (`world/departments.rs`) and position coaches watch entrants at the positions the needs map marks thin or a hole, best first by what is public, as many as their hours allow. Each look writes a normal read (`world/scouting/`), so the memo, the desk and the duty use one read. The memo says how many were watched and how many were not, by position.
+- **Realism.** Hours and accuracy come from the department's size and the watchers' ratings. Sizes are proposed, not confirmed until measured. The lane checks that AI staffs choose transfers on the same looks.
+- **Proof.** A test: with a hole at kicker and three kickers entering, the next memo lists the watched ones with reads; a staff half the size watches fewer. A measure on a small world: the share of entrants at positions of need that get a read in a window.
+
+### J12. Intent on a hand-off
+
+- **Cause.** A handed stay-or-go talk has one built-in aim: "{coach} asks him to stay" (`handoff::one_on_one`, `talks::hand`). The hand-off has no place for what you want from it. All 7 men I handed off left.
+- **Build.** The hand-off sheet offers the aims that are real for that kind of meeting. For a stay-or-go talk: keep him, let him go, or find out what he wants. Each aim has its own projection and its own line in "Lately: what came of it". "Find out" comes back with J1's read. Other kinds get aims only where there is a real choice. The routine-meetings button uses the same aims as standing orders.
+- **Realism.** The result comes from the coach's Relationships rating and his bond with the man, as today. The aim only picks which of his moves he makes.
+- **Proof.** A test: the same handed talk with "let him go" leaves his lean alone and says so; "find out" returns his reason.
+
+### J13. "Leave it to..." does the work
+
+- **Cause.** Three mail answers are worded as a hand-off and wired to the act that does nothing (`act::ACK`): "Leave it to the staff" on the draft-day memo, "Leave it to the position coaches" on the morale memo, "Leave it to the trainers" on the injury memo. A fourth, "Leave it to the recruiting staff" on a commitment letter, is honest: the staff's welcome has already gone out.
+- **Build.** Each of the three becomes a real hand-off through the engine that runs a handed meeting: the man's position coach sits down with him, calls him, or checks in with the head trainer. The answer says who does it and what it tends to do, the result lands by that coach's rating and bond, and it is written to J10's store. The lane lists every answer wired to `act::ACK` and rewords any that names people and does nothing.
+- **Realism.** A position coach's word lands differently from yours: better with a man close to him, worse with a man who wanted to hear it from the head coach.
+- **Proof.** A test: the morale memo's hand-off moves each named man's mood by his position coach's size, not yours, and writes a line for the morning report.
+
+### J14. One scoreboard for the job
+
+- **Cause.** What I am judged by sits in four places, and none shows a standing: the boss's goals (`w.folk.goals`; the AD's goals come the day after signing day and are judged in late August), the boss's and the president's patience, my ambitions (a next step, no standing) and the five chases (`lane_legacy.rs`). Each is judged by a function that runs on its verdict day. Nothing runs it early.
+- **Build.** One mock-up for Cain's yes first (confirmed 2026-12-02). Proposed: one panel on Home and at the top of the Legacy screen, no new sidebar row. Each goal has a light (on course, at risk, off course, decided), its number against its mark, the day it is judged and a door to the screen where I can act on it. The light comes from running the goal's own verdict function on today's world, so the scoreboard and the verdict cannot disagree.
+- **Realism.** Goals with public numbers show exactly. A boss's patience shows as his last word to you, never as a hidden meter.
+- **Proof.** A test for each kind of goal: the standing on the verdict day equals the verdict. A screen test.
+- **Mock-up (2026-12-02).** https://claude.ai/artifact/XA9T9cXSfsyj7k2rQuuVQh, sources in the project folder at `afm/sanity-check-402/j14-mockup/`. January as the save stands (Tue 26 Jan 2027, 15 goals: the AD's four for 2027, his class goals due 4 February, three ambitions, the five, the family's and the fans'), the Recruiting board's strip, the help card and a made-up November. Decided under Cain's proxy on the night of 2026-12-02 (yes to all six of its picks; his to change in the morning): the board as drawn; Home shows only what is off course, at risk or coming; at risk means one result from flipping, either way; each goal's own screen carries its strip; "fill the stadium" is judged by home attendance, met at 90% of capacity across the home games; the week naming the goal it serves (report 7.2) gets its own lane after J14. Writing the standings found three verdicts that don't judge their own words (`GAPS.md`, "Three boss goals don't judge their own words"); the build fixes them where it writes each goal kind's standing.
+
+## Order
+
+- J1 → J2, J12, J8.
+- J4 → J3 → J9.
+- J11 → J10 → J13.
+- T5 → J8. The routine-meetings lane and J12 run one after the other.
+- J6 and J7 share one file: J6 first (it is small), then J7.
+- J14 → the week names the goal it serves (report 7.2), its own small lane (the mock-up's pick 6).
+
+## Waves
+
+Rolling, as in the fix plan: start the next lane the hour its "Needs" is merged and its "Don't run with" is not running.
+
+| Wave | Lanes | Why they fit together | What Cain sees in play when it lands |
+|---|---|---|---|
+| 1 | **J1**, **J4**, **J5**, **J6**, **J11**, and J14's mock-up | The talk page, the exit function, the ledger, the race words and the scouting side share no functions | A stay-or-go talk says why he is looking and how set he is. A man who left is gone from every list. The ledger says "behind" and "owed". The daily list says "16th of 232". The portal memo's "Fits what we need" fills. |
+| 2 | **J2**, **J3**, **J7**, **J10**, **J12** | Each waits on one lane of wave 1. J2 and J10 both edit `mail.rs` in different places: watch them, and J10 goes a wave later if they clash | The leavers' memo says what might have kept each man. A ruling moves the story. The board explains every place the class lost. A morning letter says what my staff did and why. A hand-off carries my aim. |
+| 3 | **J9**, **J13**, **J14**, **J8** | J9 after J3, J13 after J10, J14 after its mock-up, J8 after T5, J1 and J11 | A private move is a talk. "Leave it to the position coaches" sends them. One scoreboard for the job. The portal's opening day is a day I play. |
+
+Fourteen lanes, one thread each: four small, six medium, four large. No lane needs a world run beyond a small test world (J11's measure).
+
+## Picks taken for Cain in this plan
+
+Confirmed by Cain on 2026-12-02 ("yes" to both questions put to him in the thread):
+
+1. **J8, one live day per window.** The opening day is live. The later days keep the daily memo.
+2. **J8 and J14 start with one page for his yes** (a design note for J8, a mock-up for J14). The other twelve build straight from this plan.
+
+Proposed, not confirmed (his to change):
+
+3. **J14 has no new sidebar row.** It sits on Home and at the top of Legacy. Decided under Cain's proxy on the night of 2026-12-02, with the mock-up's picks.
+4. **J10 is one letter a morning**, only when something was done, not one per duty.
+5. **J7's warning comes once**, on the day the class can no longer take every yes you are waiting on, and again only when it gets worse.
+6. **J4 treats a man in the portal as still yours** until he lands, as the roster count does (PR 719).
+7. **J13 leaves "Leave it to the recruiting staff" as it is**, since it is true.
+
+## Gaps noticed
+
+None new. The three things already agreed and not in the game as played (people coming to you, letters with doors, signing day hour by hour) are in `GAPS.md` and the fix plan, and are not lanes here.
