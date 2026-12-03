@@ -371,6 +371,12 @@ pub struct Later {
     pub academic_redshirt: bool,
     /// On the roster without a scholarship (fix list 1.6: specialist walk-ons).
     pub walk_on: bool,
+    /// One of the House settlement's designated student-athletes: a walk-on
+    /// his school would have had to cut to reach the 105 limit, named on
+    /// the day it planned its first class under the limit
+    /// (`counts::designate`). While he pays his own way he takes no place
+    /// under the limit, at any school, for the rest of his eligibility.
+    pub designated: bool,
     /// His role before he transferred, until his first season at the new school is logged.
     pub(crate) transfer_from: Option<PlayingTime>,
     /// His college coaches each season: (year, program, head coach, position coach).
@@ -1018,6 +1024,11 @@ pub struct World {
     pub played: u16,
     pub dates: crate::calendar::YearDates,
     pub(crate) prev_dates: Option<crate::calendar::YearDates>,
+    /// The House settlement's walk-ons are designated (`counts::designate`,
+    /// February 2024). A file from before the stored flag reads false and
+    /// keeps its old rule on load (`counts::designations_after_load`).
+    #[serde(default)]
+    pub(crate) house_designated: bool,
     /// Every system's events, with their loudness (T8).
     pub calendar: crate::calendar::Calendar,
     /// The 12 agreed off-field changes as they happen (T11).
@@ -1782,6 +1793,7 @@ impl World {
             rules: changes.rules(year),
             dates,
             prev_dates: None,
+            house_designated: false,
             calendar: crate::calendar::Calendar::default(),
             changes,
             college: None,

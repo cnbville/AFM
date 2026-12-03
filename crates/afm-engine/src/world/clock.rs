@@ -1063,6 +1063,11 @@ fn signing_day_and_book(w: &mut World, season: i32) {
     // The entrants still shopping see the rosters as the book left them.
     recruiting::refresh_market(w);
     w.year = keep;
+    // The first class under the House limit is planned from tomorrow: each
+    // program names its designated walk-ons today.
+    if season + 2 == super::ncaa::HOUSE_START {
+        super::counts::designate(w);
+    }
 }
 
 /// The states whose high school players may earn NIL money from this
