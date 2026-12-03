@@ -17,7 +17,7 @@
 .ev-top { min-width: 128px; max-width: 220px; padding: 10px 14px; border-radius: 14px; background: var(--ev-panel); box-shadow: inset 0 0 0 1px var(--hair); display: flex; flex-direction: column; gap: 2px; }
 .ev-top b { font-size: 24px; font-weight: 800; line-height: 1.1; }
 .ev-top small { color: var(--sl-dim); font-size: 11.5px; line-height: 1.3; }
-.ev-tabs { margin: 0 0 14px; }
+.ev-tabrow { margin: 0 0 14px; }
 .ev-foot { margin-top: 18px; }
 
 /* ---------- panels ---------- */
@@ -70,8 +70,7 @@ td.ev-dim, span.ev-dim { margin: 0; }
 .ev-btn.on { background: var(--sl-gold-bg); color: var(--sl-gold); box-shadow: inset 0 0 0 1px var(--sl-gold-ring); }
 .ev-btn.pri { background: var(--fg); color: var(--on-fg); }
 .ev-btn:focus-visible { outline: 1px solid var(--sl-gold-ring); outline-offset: 2px; }
-.ev-seg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-.ev-card > .ev-seg { margin: 6px 0 8px; }
+.ev-card > .st-switch { margin: 6px 0 8px; }
 .ev-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 .ev-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 .ev-form input[type="number"], .ev-topics input { height: 30px; border-radius: 9px; border: 1px solid var(--hair); background: var(--sl-soft); color: var(--fg); font: inherit; font-size: 12.5px; padding: 0 8px; }

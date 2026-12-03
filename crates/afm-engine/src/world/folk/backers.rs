@@ -159,10 +159,24 @@ pub(crate) fn kept(w: &World, to: PromiseTo, made: Date, want: Want) -> bool {
 /// No case opened against your players since a day (an arrest you ruled on
 /// counts even after he left).
 fn clean_since(w: &World, team: Team, since: Date) -> bool {
+    first_case(w, team, since).is_none()
+}
+
+/// The first case that breaks a clean program since a day: one opened
+/// against a player on your roster, or an arrest you ruled on (which
+/// counts even after he left). His player id, the day it opened and what
+/// it is. Your ledger shows it where the promise stands (sanity check J5).
+pub(crate) fn first_case(w: &World, team: Team, since: Date) -> Option<(u32, Date, String)> {
     let ids: Vec<u32> = team.roster(w).iter().map(|&i| w.people[i].player.id).collect();
     let c = &w.folk.courts;
-    !c.open.iter().chain(c.closed.iter()).any(|c| c.opened >= since && ids.contains(&c.id))
-        && !w.folk.rules.arrests.iter().any(|r| r.case >= since)
+    let cases = c
+        .open
+        .iter()
+        .chain(c.closed.iter())
+        .filter(|c| c.opened >= since && ids.contains(&c.id))
+        .map(|c| (c.id, c.opened, c.what.clone()));
+    let ruled = w.folk.rules.arrests.iter().filter(|r| r.case >= since).map(|r| (r.id, r.case, r.charge.clone()));
+    cases.chain(ruled).min_by_key(|x| x.1)
 }
 
 /// The local kid a booster means: the best man on your roster from your

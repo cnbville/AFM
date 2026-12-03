@@ -6,9 +6,9 @@ To check particular pages (the normal case), start from `page-pass.md`: it has t
 
 ## Setup (once per seat, about 20 minutes cold)
 
-1. Build the game (the test profile; the dev profile is killed for memory): `cargo build --profile test -p afm-game --bin afm_play`. The first build takes about 12 minutes, `app/ui` is read from disk, so a screen edit needs no rebuild.
+1. Build the game. On a cloud thread's box the dev and the plain test profile are killed for memory (2026-12-02), so build the engine at opt-level 1 on one job: `CARGO_INCREMENTAL=0 CARGO_PROFILE_TEST_OPT_LEVEL=1 CARGO_PROFILE_TEST_CODEGEN_UNITS=256 CARGO_PROFILE_TEST_LTO=off CARGO_PROFILE_TEST_DEBUG=0 cargo build --profile test -p afm-game --bin afm_play -j 1`. The first build takes about 22 minutes. `app/ui` is read from disk, so a screen edit needs no rebuild.
 2. Serve it: `AFM_AI_FAKE=1 AFM_HOME=/tmp/ux ./target/debug/afm_play 7700 app/ui /tmp/ux`.
-3. Build a small world (about 5 minutes; holds the game's lock, so wait): `node docs/reference/ux-pass/crawl.js setup --seat=hs --build`.
+3. Build a small world (about 15 minutes on that build; holds the game's lock, so wait): `node docs/reference/ux-pass/crawl.js setup --seat=hs --build`.
 4. A world holds one career. For another seat, run `setup` again with `--build` (it replaces the world): `--seat=hs|college|nfl|nflhead`.
 
 ## Run

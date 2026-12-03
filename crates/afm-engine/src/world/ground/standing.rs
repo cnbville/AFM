@@ -29,6 +29,7 @@ use crate::world::coach::{Employer, Role};
 use crate::world::desk::{Head, Mail};
 use crate::world::scouting::{Kind, readers};
 use crate::world::{Stage, World};
+use std::collections::HashMap;
 
 /// The four levels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
@@ -178,10 +179,17 @@ pub fn derived(w: &World, who: Who, holder: Holder) -> f32 {
 /// GR63). Your coaching tree and your old players are stored when your job
 /// starts (`seed`).
 fn coach_part(w: &World, c: u32, k: u32) -> f32 {
+    coach_part_by(w, c, k, |h| w.coaches.get(k as usize).and_then(|man| man.ties.get(&h).copied()))
+}
+
+/// `coach_part` with the staff man's tie to a school read by `tie`.
+fn coach_part_by(w: &World, c: u32, k: u32, tie: impl FnOnce(usize) -> Option<f64>) -> f32 {
     let mut v: f32 = 0.0;
-    let Some(man) = w.coaches.get(k as usize) else { return 0.0 };
+    if w.coaches.get(k as usize).is_none() {
+        return 0.0;
+    }
     if let Some((h, Role::HeadCoach)) = people::coach_school(w, c as usize) {
-        v = v.max(man.ties.get(&h).map_or(0.0, |&t| TIE_POINTS * t.clamp(0.0, 1.0) as f32));
+        v = v.max(tie(h).map_or(0.0, |t| TIE_POINTS * t.clamp(0.0, 1.0) as f32));
     }
     let you = w.career.as_ref().map(|x| x.coach as u32);
     if Some(k) == you && people::kind(w, Who::Coach(c)) == people::Kind::College {
@@ -225,6 +233,75 @@ pub fn staff(w: &World, prog: usize, who: Who) -> (f32, Holder) {
         .into_iter()
         .map(|h| (points(w, who, h), h))
         .fold((0.0, Holder::Program(prog as u32)), |a, b| if b.0 > a.0 { b } else { a })
+}
+
+/// Every program's staff standing with one person, as `staff` reads it
+/// program by program, in one sweep (SP6). Ground news asks it for every
+/// kid a coach or trainer tells about, and read program by program each ask
+/// looked up every staff man's ties and searched the whole memory list for
+/// every holder: here his memories and the AI's worked ties with him are
+/// gathered once, and the staff men's ties to his school come from the
+/// pass's index.
+pub(crate) fn staffs(w: &World, who: Who, ix: &mut TieIndex) -> Vec<(f32, Holder)> {
+    let mems = w.ground.about(who);
+    let worked: HashMap<Holder, f32> = match who {
+        Who::Coach(c) => w.ground.ai.with(c).map(|(h, t)| (h, t.points)).collect(),
+        _ => HashMap::new(),
+    };
+    let ties = match who {
+        Who::Coach(c) => match people::coach_school(w, c as usize) {
+            Some((h, Role::HeadCoach)) => ix.school(w, h),
+            _ => None,
+        },
+        _ => None,
+    };
+    let points = |h: Holder| -> f32 {
+        if let Ok(i) = mems.binary_search_by(|m| m.holder.cmp(&h)) {
+            return mems[i].points;
+        }
+        let d = match (who, h) {
+            (Who::Coach(c), Holder::Coach(k)) => coach_part_by(w, c, k, |_| ties.and_then(|m| m.get(&k).copied())),
+            _ => derived(w, who, h),
+        };
+        worked.get(&h).map_or(d, |t| t.max(d))
+    };
+    (0..w.programs.len())
+        .map(|p| {
+            holders(w, p)
+                .into_iter()
+                .map(|h| (points(h), h))
+                .fold((0.0, Holder::Program(p as u32)), |a, b| if b.0 > a.0 { b } else { a })
+        })
+        .collect()
+}
+
+/// The program staffs' men's recruiting ties by school, gathered on the
+/// first ask of a pass that reads many people's standing (SP6). Every man
+/// who holds a program's ground is in it with all his ties, so a man
+/// missing at a school has no tie there.
+#[derive(Default)]
+pub(crate) struct TieIndex {
+    by_school: Option<HashMap<usize, HashMap<u32, f64>>>,
+}
+
+impl TieIndex {
+    fn school(&mut self, w: &World, h: usize) -> Option<&HashMap<u32, f64>> {
+        self.by_school
+            .get_or_insert_with(|| {
+                let mut by: HashMap<usize, HashMap<u32, f64>> = HashMap::new();
+                for p in 0..w.programs.len() {
+                    for holder in holders(w, p) {
+                        let Holder::Coach(k) = holder else { continue };
+                        let Some(man) = w.coaches.get(k as usize) else { continue };
+                        for (&s, &t) in &man.ties {
+                            by.entry(s).or_default().insert(k, t);
+                        }
+                    }
+                }
+                by
+            })
+            .get(&h)
+    }
 }
 
 pub fn level(w: &World, prog: usize, who: Who) -> Level {

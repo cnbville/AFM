@@ -80,11 +80,11 @@ function frHome(x) {
   title("Film room");
   if (!x.seat) return `<div class="pad"><p class="sub">Start a career first.</p></div>`;
   const why = x.prep ? `${frH(x.prep)} game prep, ${frH(x.recruit)} for ${x.seat === "nfl" ? "prospects" : "recruits"} at normal hours` : `${frH(x.recruit)} at normal hours`;
-  const works = x.works.map((o) => frBtn("frwork", { level: o.key }, `${esc(o.label)} <small>${o.hours}${o.key === "junkie" ? "+" : ""} h</small>`, o.key === x.work ? "on" : "glass")).join("");
-  const ethic = [6, 9, 12, 15, 18].map((v) => frBtn("frethic", { v }, `${v}`, Math.round(x.ethic) === v ? "on" : "glass")).join("");
+  const works = stSwitch('aria-label="How hard you work this week"', x.works.map((o) => [o.key, esc(o.label), { badge: `${o.hours}${o.key === "junkie" ? "+" : ""} h` }]), x.work, (v) => `data-act="frwork" data-level="${esc(v)}"`);
+  const ethic = stSwitch('aria-label="Your work ethic"', [6, 9, 12, 15, 18], (v) => Math.round(x.ethic) === v, (v) => `data-act="frethic" data-v="${v}"`);
   const week = frCard("Your week", `
-    <div class="fm-row"><span class="fm-q">How hard you work this week</span><div class="fm-seg">${works}</div></div>
-    <div class="fm-row"><span class="fm-q">Your work ethic, from your coach profile${x.ethic_set ? "" : " (set it once; it moves with how you really work)"}</span><div class="fm-seg">${ethic}<span class="fm-dim">now ${x.ethic.toFixed(1)}</span></div></div>
+    <div class="fm-row"><span class="fm-q">How hard you work this week</span><div class="fm-acts">${works}</div></div>
+    <div class="fm-row"><span class="fm-q">Your work ethic, from your coach profile${x.ethic_set ? "" : " (set it once; it moves with how you really work)"}</span><div class="fm-acts">${ethic}<span class="fm-dim">now ${x.ethic.toFixed(1)}</span></div></div>
     ${x.rested ? `<p class="fm-warn">You're home resting until ${esc(x.rest_until)}: no film.</p>` : ""}
     <div class="fm-cells">
       ${frCell("Film this week", `${frH(x.used)} of ${frH(x.budget)}`, why)}
@@ -101,19 +101,19 @@ function frHome(x) {
   if (x.camp_day) today.push(`<div class="fm-item"><div><b>Your one-day camp is today</b><small>Coach a group yourself; offer on the spot.</small></div><button class="st-btn small primary" data-go="film" data-args='{"camp":1}'>Run your camp</button></div>`);
   if (x.signing_day) today.push(`<div class="fm-item"><div><b>Signing day</b><small>${x.seat === "hs" ? "Your players sign in your gym." : "The letters land at the office hour."}</small></div><button class="st-btn small primary" data-go="signingday">Signing day's board</button></div>`);
   if (x.combine != null) today.push(`<div class="fm-item"><div><b>Combine week</b><small>${x.combine ? "Today's workout group is on the field." : "Interviews and medicals; the workouts start Thursday."}</small></div><button class="st-btn small primary" data-go="film" data-args='{"combine":1}'>Combine week</button></div>`);
-  if (x.team_camp && x.team_camp.length) today.push(`<div class="fm-item"><div><b>Take your team to a college's team camp</b><small>Your boys get seen by that staff.</small></div><div class="fm-seg">${stMenu('data-fr="tcamp" aria-label="Which camp"', x.team_camp.map((c) => [c.program, c.name]))}${frBtn("frtcamp", {}, "Go", "primary")}</div></div>`);
+  if (x.team_camp && x.team_camp.length) today.push(`<div class="fm-item"><div><b>Take your team to a college's team camp</b><small>Your boys get seen by that staff.</small></div><div class="fm-acts">${stMenu('data-fr="tcamp" aria-label="Which camp"', x.team_camp.map((c) => [c.program, c.name]))}${frBtn("frtcamp", {}, "Go", "primary")}</div></div>`);
   if (x.open) today.unshift(`<div class="fm-item"><div><b>Your cut-up of ${esc(x.open.name)}</b><small>Snap ${x.open.at + 1} of ${x.open.n}</small></div><button class="st-btn small primary" data-go="film">Back to the tape</button></div>`);
   const todayCard = today.length ? frCard("Today", `<div class="fm-items">${today.join("")}</div>`) : "";
   const q = x.queue.length ? x.queue.map((qi, n) => {
     const st = qi.state;
     const acts = st === 0
-      ? `<div class="fm-seg"><button class="st-btn small primary" data-go="film" data-id="${qi.id}" data-args='{"cut":"${esc(qi.cut || "")}"}'>Open</button>${frBtn("frskip", { k: qi.k }, "Skip it")}${frBtn("frqmove", { k: qi.k, up: 1 }, "Up")}${frBtn("frqmove", { k: qi.k, up: 0 }, "Down")}</div>`
+      ? `<div class="fm-acts"><button class="st-btn small primary" data-go="film" data-id="${qi.id}" data-args='{"cut":"${esc(qi.cut || "")}"}'>Open</button>${frBtn("frskip", { k: qi.k }, "Skip it")}${frBtn("frqmove", { k: qi.k, up: 1 }, "Up")}${frBtn("frqmove", { k: qi.k, up: 0 }, "Down")}</div>`
       : `<small class="${st === 2 ? "fm-amber" : "fm-dim"}">${st === 1 ? "Watched." : st === 2 ? `Skipped. ${esc(qi.from.split(" ").pop())} sees that you skipped it.` : "Ran past its date."}</small>`;
     return `<div class="fm-q-row ${st ? "done" : ""}"><div class="fm-q-top"><b>${frWho(qi.id, qi.name)}</b><span class="fm-chips"><span class="st-pill">${esc(qi.cut_words)}</span><span class="st-pill">By ${esc(qi.by)}</span></span></div>
       <small class="fm-dim">${esc(qi.meta)}</small><div class="fm-say">${esc(qi.from)}, ${esc(qi.job)}: “${esc(qi.why)}”</div>${acts}</div>`;
   }).join("") : `<p class="fm-dim">${x.seat === "hs" ? "A high school coach cuts his own tape: open any of your players from the squad or his file." : "Nothing sent this week. Your staff send cut-ups on Mondays."}</p>`;
   const queue = frCard(`Your film queue <span class="fm-r">Sent by your staff</span>`, q);
-  const opp = x.opp.length ? frCard("Your next opponent's tape", `<div class="fm-items">${x.opp.map((t) => `<div class="fm-item"><div><b>${esc(t.label)}</b><small>${esc(t.date_text)} · ${esc(t.score)}${t.studied ? " · studied" : ""}</small></div><div class="fm-seg">${frBtn("fropp", { date: t.date, home: t.home, away: t.away, mode: "full" }, "Watch with your coordinator", t.studied ? "glass" : "primary")}${frBtn("fropp", { date: t.date, home: t.home, away: t.away, mode: "quick" }, "Watch it quick")}</div></div>`).join("")}</div><p class="fm-dim">What you catch goes into the game plan as its hints, with their counts. Each tape is a small sample.</p>`) : "";
+  const opp = x.opp.length ? frCard("Your next opponent's tape", `<div class="fm-items">${x.opp.map((t) => `<div class="fm-item"><div><b>${esc(t.label)}</b><small>${esc(t.date_text)} · ${esc(t.score)}${t.studied ? " · studied" : ""}</small></div><div class="fm-acts">${frBtn("fropp", { date: t.date, home: t.home, away: t.away, mode: "full" }, "Watch with your coordinator", t.studied ? "glass" : "primary")}${frBtn("fropp", { date: t.date, home: t.home, away: t.away, mode: "quick" }, "Watch it quick")}</div></div>`).join("")}</div><p class="fm-dim">What you catch goes into the game plan as its hints, with their counts. Each tape is a small sample.</p>`) : "";
   const reps = x.reports.length ? `<table class="tbl fm-tbl"><thead><tr><th>Player</th><th>Date</th><th>The question</th><th>Verdict</th><th class="num">Calls</th><th class="num">Caught</th><th></th></tr></thead><tbody>${x.reports.map((r) => `<tr><td>${frWho(r.id, r.name)}</td><td class="fm-dim">${esc(r.date)}</td><td>${esc(r.ask || (r.mode === "quick" ? "Watched quick" : "—"))}</td><td>${r.verdict ? esc(r.verdict) : '<span class="fm-dim">—</span>'}${r.settled != null ? ` <span class="${r.settled ? "fm-gold" : "fm-amber"}">${r.settled ? "held up" : "missed"}</span>` : ""}</td><td class="num">${r.calls[1] ? `${r.calls[0]} of ${r.calls[1]}` : "—"}</td><td class="num">${r.caught}</td><td><a class="link" data-go="film" data-args='{"report":${r.k}}'>${r.stills ? "The look-back" : "Report"}</a></td></tr>`).join("")}</tbody></table>` : `<p class="fm-dim">Each session becomes your report in his file.</p>`;
   const year = frCard("Your film year", `<div class="fm-year"><b>${Math.round(x.year_hours)}</b><small>hours of film this year</small></div>
     <div class="st-label fm-mt">Your eye by position · hours watched</div>
@@ -141,9 +141,9 @@ function frBrief(b) {
   // ratings best (minor bug 322).
   if (!pickQ.cut || !b.cuts.some((c) => c.key === pickQ.cut)) pickQ.cut = frBestCut(b.cuts);
   const q = b.questions.find((x) => x.key === pickQ.q) || b.questions[0];
-  const qs = b.questions.map((x) => `<button class="st-btn small ${x.key === (q && q.key) ? "on" : "glass"}" data-act="frpickq" data-id="${b.id}" data-q="${esc(x.key)}" title="${esc((x.rates || []).join(", "))}">${esc(x.text)}</button>`).join("");
+  const qs = stSwitch('class="stack" aria-label="The question"', b.questions.map((x) => [x.key, esc(x.text), { tip: (x.rates || []).join(", ") }]), q && q.key, (v) => `data-act="frpickq" data-id="${b.id}" data-q="${esc(v)}"`);
   const cut = b.cuts.find((c) => c.key === pickQ.cut) || b.cuts[0];
-  const cuts = b.cuts.map((c) => `<button class="st-btn small ${c.key === cut.key ? "on" : "glass"}" data-act="frpickcut" data-id="${b.id}" data-cut="${c.key}"${c.ask ? ` data-ask="${esc(c.ask)}"` : ""}>${esc(c.label)}<small>${c.snaps}</small></button>`).join("");
+  const cuts = stSwitch('aria-label="The cut-up"', b.cuts.map((c) => [c.key, esc(c.label), { badge: c.snaps, attrs: c.ask ? `data-ask="${esc(c.ask)}"` : "" }]), cut.key, (v) => `data-act="frpickcut" data-id="${b.id}" data-cut="${esc(v)}"`);
   // What the cut-up holds now: its snaps, how many are new to you, the
   // games, and how many show each rating the question reads.
   const n = cut.snaps || 0;
@@ -165,10 +165,10 @@ function frBrief(b) {
     <header class="fm-head"><div><div class="st-label">Film room · his tape</div><h1 class="fm-h1">${esc(b.name)}</h1><p class="fm-sub">${esc(b.meta)}</p></div>
       <div class="fm-tops"><div class="fm-top"><span class="st-label">Film time left this week</span><b>${frH(b.left)}</b>${frBar(b.budget ? (b.left / b.budget) * 100 : 0)}<small>of ${frH(b.budget)}</small></div></div></header>
     <div class="fm-cols"><div class="fm-main">
-      ${frCard("The question to settle", `<div class="fm-big">${esc(q ? q.text : "What does his tape say?")}</div><p class="fm-dim">${esc(q ? q.why : "")}</p>${rates}<div class="fm-seg wrap">${qs}</div>`)}
-      ${frCard(n ? `The cut-up · about ${full} min` : "The cut-up", `<div class="fm-seg wrap">${cuts}</div>${holds}
+      ${frCard("The question to settle", `<div class="fm-big">${esc(q ? q.text : "What does his tape say?")}</div><p class="fm-dim">${esc(q ? q.why : "")}</p>${rates}${qs}`)}
+      ${frCard(n ? `The cut-up · about ${full} min` : "The cut-up", `${cuts}${holds}
         <p class="fm-dim">Played on the engine from his real team against real opponents. Each snap is three stills: the snap, the moment that decides it, the end. ${b.ours ? "A watch again plays only snaps you haven't seen." : "Each game of his is one look of him, so a game you haven't watched tells you more than more of one you have: a watch again plays snaps you haven't seen, from his next games once you have watched these."}${b.full_through ? ` The full tape plays straight through with your coach in the room: ${Math.round(b.snap_min * 60)} seconds a snap, a half-seen moment run back while your hours last (${Math.round(b.runback_min * 60)} seconds each), and the report lands in his file on the same click. The quick watch plays the same snaps once at game speed (${Math.round((b.quick_snap_min || 1 / 3) * 60)} seconds each): a first look only, with no coach.` : ""}</p>
-        <div class="fm-seg">${n ? `${frBtn("fropen", { id: b.id, mode: "full" }, b.full_through ? `▶ Watch the full tape · about ${full} min` : "Watch it snap by snap", "primary")}${frBtn("fropen", { id: b.id, mode: "quick" }, `Watch it quick · about ${quick} min`)}` : ""}<button class="st-btn small glass" data-go="film">Back to the queue</button></div>`)}
+        <div class="fm-acts">${n ? `${frBtn("fropen", { id: b.id, mode: "full" }, b.full_through ? `▶ Watch the full tape · about ${full} min` : "Watch it snap by snap", "primary")}${frBtn("fropen", { id: b.id, mode: "quick" }, `Watch it quick · about ${quick} min`)}` : ""}<button class="st-btn small glass" data-go="film">Back to the queue</button></div>`)}
     </div><div class="fm-side">${frReads(b.reads, null)}</div></div></div>`;
 }
 
@@ -320,9 +320,9 @@ function frSession(s) {
   const stills = frStills(sn, `${s.name}:${s.cut}:${s.at}:${s.step}`);
   let action = "";
   if (s.step === 0) {
-    action = `<div class="fm-seg">${frBtn("frplay", {}, `▶ Play the snap${s.mode === "full" ? ` · ${Math.round(s.snap_min * 60)} s` : ""}`, "primary")}<span class="fm-dim">${s.mode === "live" ? "From the stands: no replays tonight." : "The tape stops before the moment on about one snap in three."}</span></div>`;
+    action = `<div class="fm-acts">${frBtn("frplay", {}, `▶ Play the snap${s.mode === "full" ? ` · ${Math.round(s.snap_min * 60)} s` : ""}`, "primary")}<span class="fm-dim">${s.mode === "live" ? "From the stands: no replays tonight." : "The tape stops before the moment on about one snap in three."}</span></div>`;
   } else if (s.step === 1 && sn.call) {
-    action = `<div class="fm-call"><div class="st-label">The tape stops. Call it.</div><div class="fm-big">${esc(sn.call.q)}</div><div class="fm-seg wrap">${sn.call.opts.map((o, k) => frBtn("frcall", { pick: k }, esc(o))).join("")}</div></div>`;
+    action = `<div class="fm-call"><div class="st-label">The tape stops. Call it.</div><div class="fm-big">${esc(sn.call.q)}</div><div class="fm-acts">${sn.call.opts.map((o, k) => frBtn("frcall", { pick: k }, esc(o))).join("")}</div></div>`;
   } else if (s.step === 2) {
     const parts = [];
     if (sn.call_result) parts.push(`<div class="fm-result ${sn.call_result.right ? "right" : "wrong"}">${esc(sn.call_result.text)}</div>`);
@@ -330,15 +330,15 @@ function frSession(s) {
     parts.push(`<div class="fm-tile"><div class="st-label">Charted</div>${esc(sn.chart)}</div>`);
     if (sn.caught.length) parts.push(`<div class="fm-tile gold"><div class="st-label">Your eye caught</div>${sn.caught.map((c) => `<div>${esc(c)}</div>`).join("")}</div>`);
     if (sn.after) parts.push(`<p class="fm-cap"><b>After the whistle.</b> ${esc(sn.after)}</p>`);
-    if (sn.half) parts.push(`<div class="fm-half"><i>${esc(sn.half)}</i><div class="fm-seg">${frBtn("frrunback", {}, `Run it back · ${Math.round(s.runback_min * 60)} s`)}${frBtn("frmoveon", {}, "Move on")}</div></div>`);
+    if (sn.half) parts.push(`<div class="fm-half"><i>${esc(sn.half)}</i><div class="fm-acts">${frBtn("frrunback", {}, `Run it back · ${Math.round(s.runback_min * 60)} s`)}${frBtn("frmoveon", {}, "Move on")}</div></div>`);
     if (sn.replayed) parts.push(`<div class="fm-tile gold"><div class="st-label">Caught on the replay</div>${esc(sn.replayed)}</div>`);
     if (sn.moved) parts.push(`<p class="fm-dim">You moved on. Whatever it was, you didn't see it.</p>`);
     if (sn.tired && sn.slipped) parts.push(`<p class="fm-amber">Tired eyes: ${frH(s.today)} of film today. Something on this snap may have slipped by.</p>`);
-    parts.push(`<div class="st-label">Your mark</div><div class="fm-seg wrap">${s.tags.map((t, k) => frBtn("frmark", { tag: k }, esc(t), sn.mark === k ? "on" : "glass")).join("")}</div>`);
-    parts.push(`<div class="fm-seg">${frBtn("frnext", {}, s.at + 1 < s.n ? "Next snap" : "Your verdict", "primary")}</div>`);
+    parts.push(`<div class="st-label">Your mark</div>${stSwitch('aria-label="Your mark"', s.tags.map((t, k) => [k, esc(t)]), sn.mark, (k) => `data-act="frmark" data-tag="${k}"`)}`);
+    parts.push(`<div class="fm-acts">${frBtn("frnext", {}, s.at + 1 < s.n ? "Next snap" : "Your verdict", "primary")}</div>`);
     action = parts.join("");
   } else if (s.step === 3) {
-    action = `<div class="fm-call"><div class="st-label">Your verdict</div><div class="fm-big">${esc(s.ask ? s.ask.text : "")}</div><div class="fm-seg">${["Yes", "No", "Not sure"].map((t, k) => frBtn("frverdict", { answer: k }, t, k === 0 ? "primary" : "glass")).join("")}</div></div>`;
+    action = `<div class="fm-call"><div class="st-label">Your verdict</div><div class="fm-big">${esc(s.ask ? s.ask.text : "")}</div><div class="fm-acts">${["Yes", "No", "Not sure"].map((t, k) => frBtn("frverdict", { answer: k }, t, k === 0 ? "primary" : "glass")).join("")}</div></div>`;
   }
   const sheet = s.sheet.length ? `<table class="tbl fm-tbl"><thead><tr><th>#</th><th>Game</th><th>Down</th><th>His job</th><th>Result</th><th>You</th>${s.coach ? `<th>${esc(s.coach.name.split(" ").pop())}</th>` : ""}</tr></thead><tbody>${s.sheet.map((r) => `<tr><td>${r.no}</td><td class="fm-dim">${esc(r.game)}</td><td>${esc(r.sit)}</td><td>${esc(r.job)}</td><td>${esc(r.result)}</td><td class="${r.you === "Plus" ? "fm-gold" : r.you === "Minus" ? "fm-amber" : ""}">${esc(r.you || "")}</td>${s.coach ? `<td class="fm-dim">${r.his ? `${r.his} noted` : ""}</td>` : ""}</tr>`).join("")}</tbody></table>` : `<p class="fm-dim">Fills in as you watch.</p>`;
   const room = s.coach || s.analyst ? frCard("In the room", `<p class="fm-dim">${[s.coach ? `${esc(s.coach.name)}, ${esc(s.coach.job.toLowerCase())}` : "", s.analyst ? `${esc(s.analyst)}, your analyst` : ""].filter(Boolean).join(" · ")}</p>${s.talk.length ? s.talk.map((t) => `<div class="fm-talk"><small>Snap ${t.snap}</small> ${esc(t.text)}</div>`).join("") : '<p class="fm-dim">Quiet so far.</p>'}${s.numbers ? `<div class="fm-tile"><div class="st-label">The analyst's numbers</div>${esc(s.numbers)}</div>` : ""}`) : "";
@@ -350,10 +350,10 @@ function frSession(s) {
     <div class="fm-cols"><div class="fm-main">
       <section class="fm-card fm-tape">
         <div class="fm-tape-top"><div><div class="st-label">${esc(s.cut)} · snap ${s.at + 1} of ${s.n}${s.mode === "live" ? " · from the stands" : ""}</div><b class="fm-sit">${name} · ${esc(sn.game)} · ${esc(sn.sit)}</b>${sn.job ? `<small class="fm-dim">His job: ${esc(sn.job)}</small>` : ""}</div>
-          <div class="fm-tape-r"><div class="fm-pips">${pips}</div><div class="fm-seg">${frBtn("frangle", { a: "end" }, "End zone", frAngle !== "side" ? "on" : "glass")}${frBtn("frangle", { a: "side" }, "Sideline", frAngle === "side" ? "on" : "glass")}</div></div></div>
+          <div class="fm-tape-r"><div class="fm-pips">${pips}</div>${stSwitch('class="small" aria-label="Camera"', [["end", "End zone"], ["side", "Sideline"]], frAngle === "side" ? "side" : "end", (a) => `data-act="frangle" data-a="${a}"`)}</div></div>
         ${stills}
         <div class="fm-act">${action}</div>
-        <div class="fm-seg end">${frBtn("frclose", {}, "Leave the film room")}<span class="fm-dim">What you watched still counts.</span></div>
+        <div class="fm-acts end">${frBtn("frclose", {}, "Leave the film room")}<span class="fm-dim">What you watched still counts.</span></div>
       </section>
       ${frCard("Your grade sheet", sheet)}
     </div><div class="fm-side">${frReads(s.reads, s.speed)}${room}${hints}</div></div></div>`;
@@ -380,7 +380,7 @@ function frReport(x) {
     ${r.notes && r.notes.length ? frCard("What your eye caught", fmTraits(r)) : r.caught.length ? frCard("What your eye caught", r.caught.map((c) => `<div class="fm-tile">${esc(c)}</div>`).join("")) : ""}
     ${r.hints.length ? frCard("Into the game plan", `<p class="fm-dim">${r.hints.length} hint${r.hints.length === 1 ? "" : "s"} went into your plan. See game day.</p>`) : ""}
     ${kept}
-    <div class="fm-seg">${r.id != null ? `${frBtn("fragain", { id: r.id, cut: r.cut, ask: r.ask_key || "", mode: frMode(r.mode) }, frMode(r.mode) === "quick" ? `▶ Watch again quick${r.mode === "quick" ? ` · ${r.minutes} min` : ""}` : "▶ Watch again", "primary")}<button class="st-btn small glass" data-go="film" data-id="${r.id}">Other cut-ups</button>` : ""}<button class="st-btn small glass" data-go="film">Back to the film room</button>${r.id != null ? `<button class="st-btn small glass" data-go="scout" data-id="${r.id}">His file</button>` : ""}</div></div>`;
+    <div class="fm-acts">${r.id != null ? `${frBtn("fragain", { id: r.id, cut: r.cut, ask: r.ask_key || "", mode: frMode(r.mode) }, frMode(r.mode) === "quick" ? `▶ Watch again quick${r.mode === "quick" ? ` · ${r.minutes} min` : ""}` : "▶ Watch again", "primary")}<button class="st-btn small glass" data-go="film" data-id="${r.id}">Other cut-ups</button>` : ""}<button class="st-btn small glass" data-go="film">Back to the film room</button>${r.id != null ? `<button class="st-btn small glass" data-go="scout" data-id="${r.id}">His file</button>` : ""}</div></div>`;
 }
 
 // What the tape gave you (minor bug 322): each of your ratings of him the
@@ -426,7 +426,7 @@ async function frVisit() {
       <div class="fm-tops"><div class="fm-top"><span class="st-label">Time left</span><b>${Math.floor(v.left / 60)} h ${v.left % 60 ? `${v.left % 60} min` : ""}</b>${frBar((v.left / 240) * 100)}</div></div></header>
     <div class="fm-cols"><div class="fm-main">
       <section class="fm-card fm-scene"><div class="st-label">${esc(pl.name)}</div><svg viewBox="0 0 100 100" preserveAspectRatio="none" class="fm-place">${pl.svg}</svg></section>
-      ${frCard("How you spend the hours", `<div class="fm-seg wrap">${opts}</div>${v.open ? `<div class="fm-seg">${frBtn("frleave", {}, "Leave")}</div>` : ""}`)}
+      ${frCard("How you spend the hours", `<div class="fm-acts">${opts}</div>${v.open ? `<div class="fm-acts">${frBtn("frleave", {}, "Leave")}</div>` : ""}`)}
       ${frCard("Your notes", notes)}
     </div><div class="fm-side">${frCard("Who else is here", v.watchers.length ? v.watchers.map((w) => `<div class="fm-tile">${esc(w)}</div>`).join("") : '<p class="fm-dim">Nobody else from a staff or club today.</p>')}</div></div></div>`;
 }
@@ -437,16 +437,16 @@ async function frCamp() {
   if (!c.open) {
     return `<div class="pad sl fm"><header class="fm-head"><div><div class="st-label">Film room · camp</div><h1 class="fm-h1">Your one-day camp</h1><p class="fm-sub">${c.camp_day ? "The campers are checking in." : "Your camps are the second and third Saturdays in June."}</p></div></header>${c.camp_day ? frCard("Open the gates", frBtn("frcampopen", {}, "Start camp", "primary")) : ""}</div>`;
   }
-  const groups = c.groups.map((g, k) => frBtn("frcampcoach", { g: k }, esc(g), c.group === k ? "on" : "glass")).join("");
+  const groups = stSwitch('aria-label="Your group"', c.groups.map((g, k) => [k, esc(g)]), c.group, (k) => `data-act="frcampcoach" data-g="${k}"`);
   const campers = `<table class="tbl fm-tbl"><thead><tr><th>Camper</th><th>School</th><th></th></tr></thead><tbody>${c.campers.map((p) => `<tr><td>${frWho(p.id, p.name)} <span class="fm-dim">${esc(p.pos)}</span></td><td class="fm-dim">${esc(p.meta)}</td><td>${p.offered || c.offered.includes(p.id) ? '<span class="fm-gold">Offered</span>' : frBtn("frcampoffer", { id: p.id }, "Offer on the spot")}</td></tr>`).join("")}</tbody></table>`;
   return `<div class="pad sl fm">
     <header class="fm-head"><div><div class="st-label">Film room · camp</div><h1 class="fm-h1">Your one-day camp</h1><p class="fm-sub">${c.campers.length} of your board's recruits came. Coach a group yourself and see them up close.</p></div></header>
     <div class="fm-cols"><div class="fm-main">
-      ${frCard("Coach a group yourself", `<div class="fm-seg wrap">${groups}</div>${c.group == null ? '<p class="fm-dim">One group a day: the rest you see from a distance.</p>' : ""}`)}
+      ${frCard("Coach a group yourself", `${groups}${c.group == null ? '<p class="fm-dim">One group a day: the rest you see from a distance.</p>' : ""}`)}
       ${c.standouts.length ? frCard("Who stood out", c.standouts.map((s) => `<div class="fm-tile gold"><b>${frWho(s.id, s.name)}</b> ${esc(s.line)}</div>`).join("")) : ""}
       ${c.one_on_ones.length ? frCard("One-on-ones", c.one_on_ones.map((o) => `<div class="fm-tile">${esc(o.line)}</div>`).join("")) : ""}
       ${frCard("The campers", campers)}
-      <div class="fm-seg">${frBtn("frcampclose", {}, "Close camp")}</div>
+      <div class="fm-acts">${frBtn("frcampclose", {}, "Close camp")}</div>
     </div></div></div>`;
 }
 
@@ -456,7 +456,7 @@ async function frCombine() {
   if (!x.on) return `<div class="pad sl fm">${frCard("Combine week", '<p class="fm-dim">The combine is in late February and early March.</p>')}</div>`;
   const days = ["Arrivals, medicals and interviews", "Defensive line and linebackers", "Defensive backs and tight ends", "Quarterbacks, receivers and running backs", "Offensive line and specialists"];
   const rows = x.rows.length ? `<table class="tbl fm-tbl"><thead><tr><th>Player</th><th class="num">Public</th><th class="num">Your board</th><th class="num">40</th><th class="num">Vert</th><th class="num">Broad</th><th class="num">Bench</th><th class="num">3-cone</th><th class="num">Shuttle</th></tr></thead><tbody>${x.rows.map((r) => `<tr><td>${frWho(r.id, r.name)} <span class="fm-dim">${esc(r.pos)}</span></td><td class="num">${r.public}</td><td class="num">${r.ours || "—"}</td><td class="num">${r.forty.toFixed(2)}</td><td class="num">${r.vertical}</td><td class="num">${r.broad}</td><td class="num">${r.bench}</td><td class="num">${r.cone.toFixed(2)}</td><td class="num">${r.shuttle.toFixed(2)}</td></tr>`).join("")}</tbody></table>` : '<p class="fm-dim">No workouts on the field today: your interview slots and the medical rechecks fill the day (Evaluation, the interview room).</p>';
-  return `<div class="pad sl fm"><header class="fm-head"><div><div class="st-label">Film room · combine week</div><h1 class="fm-h1">${esc(days[x.day] || "Combine week")}</h1><p class="fm-sub">The numbers land group by group; your board moves as they do.</p></div></header>${frCard("On the field today", rows)}<div class="fm-seg"><button class="st-btn small glass" data-go="draftboard">Your draft board</button><button class="st-btn small glass" data-go="evaluate">The interview room</button></div></div>`;
+  return `<div class="pad sl fm"><header class="fm-head"><div><div class="st-label">Film room · combine week</div><h1 class="fm-h1">${esc(days[x.day] || "Combine week")}</h1><p class="fm-sub">The numbers land group by group; your board moves as they do.</p></div></header>${frCard("On the field today", rows)}<div class="fm-acts"><button class="st-btn small glass" data-go="draftboard">Your draft board</button><button class="st-btn small glass" data-go="evaluate">The interview room</button></div></div>`;
 }
 
 // ---------- the moves ----------

@@ -75,7 +75,7 @@ st-menu.sch-older { margin-left: 4px; background: var(--raised); color: var(--fg
 .sch-note { margin-top: 10px; max-width: 900px; color: var(--sl-dim); font-size: 11.5px; line-height: 1.45; }
 
 /* ---------- tabs and the table ---------- */
-.sch-tabs { margin-top: 22px; }
+.sch-tabrow { margin-top: 22px; }
 .sch-tbl { margin-top: 12px; overflow-x: auto; background: var(--raised); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--hair); }
 .sch-tbl table { border-collapse: collapse; width: 100%; min-width: 1100px; }
 .sch-tbl table.narrow { min-width: 640px; }

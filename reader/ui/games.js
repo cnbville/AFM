@@ -17,7 +17,7 @@ function namesIn(s, names) {
 }
 
 function segHtml(id, key, opts, cur) {
-  return `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" class="${v === cur ? "on" : ""}" aria-pressed="${v === cur}" data-gseg="${id}" data-k="${key}" data-v="${esc(v)}">${esc(l)}</button>`).join("")}</div>`;
+  return stSwitch("", opts.map(([v, l]) => [v, esc(l)]), cur, (v) => `data-gseg="${id}" data-k="${key}" data-v="${esc(v)}"`);
 }
 
 function headHtml(b, extra) {
