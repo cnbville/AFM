@@ -69,8 +69,6 @@
 /* A rule's read under each name on the Overview, and the empty board. */
 .qf-hit { display: inline-block; margin-right: 8px; padding: 1px 6px; border-radius: 5px; background: var(--sb-gold-bg, rgba(241, 190, 72, .12)); color: var(--sb-text2, var(--fg2)); font-weight: 600; }
 .qf-hit b { color: var(--sb-gold, #f1be48); font-variant-numeric: tabular-nums; }
-.qf-none { padding: 28px 12px; text-align: center; font-size: 13px; color: var(--fg3); }
-.qf-none b { color: var(--fg2); font-weight: 600; }
 
 @media (max-width: 760px) {
   .qf-find { flex-basis: 100%; }

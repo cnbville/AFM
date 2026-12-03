@@ -94,7 +94,7 @@ st-table.pg-tbl {
 .pg-tbl tr.on td { color: #fff; }
 .pg-tbl tr.group { --st-row: var(--pg-bar); }
 .pg-tbl td .pg-dim, .pg-dim { color: var(--pg-fg3); }
-.pg-empty { padding: 18px 16px; color: var(--pg-fg3); font-size: 13px; line-height: 1.5; }
+.pg-main .st-none { --st-none-fg: var(--pg-fg2); --st-none-fg2: var(--pg-fg3); }
 .pg-mk { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; font-size: 9px; font-weight: 900; font-stretch: 85%; margin-right: 8px; vertical-align: middle; color: #fff; }
 .pg-mk.big { width: 40px; height: 40px; font-size: 13px; margin: 0; border-radius: 7px; }
 .pg-tag { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--pg-fg3); border: 1px solid #333943; border-radius: 4px; padding: 1px 5px; margin-left: 8px; }

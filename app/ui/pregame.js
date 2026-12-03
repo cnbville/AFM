@@ -206,7 +206,7 @@ screens.load = async () => {
   const body = `<div class="pg-body"><div class="pg-col"><div class="pg-panel">
       <div class="pg-ph"><span>Saves <small>· ${saves.length}</small></span><span class="pg-acts"><button class="pg-btn s" data-pg="open-save-file">Open a save file…</button>${isMac() ? '<button class="pg-btn s" data-pg="reveal-saves">Show in Finder</button>' : ""}</span></div>
       ${saves.length ? `${stTable('class="pg-tbl" data-key="saves"', `<tr><th>Career</th><th>Team</th><th>In the game</th><th class="num">Season</th><th>World</th><th class="num">Saved</th></tr>`, rows, { text: true })}`
-        : `<div class="pg-empty">No saves yet. During a career, Save in the sidebar keeps it here (${esc(lib.home)}/saves).</div>`}
+        : stEmpty("", `No saves yet. During a career, Save in the sidebar keeps it here (${esc(lib.home)}/saves).`)}
     </div></div>${side}</div>`;
   return pgPage({
     right: "Your saves",
@@ -341,11 +341,11 @@ async function stepWorld(st) {
   const sel = worlds.find((x) => x.path === st.world);
   const wc = sel && sel.card && sel.card.world;
   const story = st.world === "test"
-    ? `<div class="pg-empty">A small test world for trying the game: two years of history at a fraction of the size. It isn't kept in the library.</div>`
+    ? stEmpty("", "A small test world for trying the game: two years of history at a fraction of the size.", "It isn't kept in the library.")
     : wc ? `<div class="pg-story">${wc.story.map(([k, v]) => `<div><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join("")}</div>`
-    : sel ? `<div class="pg-empty">This world's story is read the first time it opens, and kept from then on.</div>` : "";
+    : sel ? stEmpty("", "This world's story is read the first time it opens, and kept from then on.") : "";
   const progress = job ? buildPanel(job) : "";
-  const offline = !PG.online && PG.offline ? `<div class="pg-empty" title="${esc(PG.offline)}">The worlds to download can't be listed right now, so only the worlds on this computer show.</div>` : "";
+  const offline = !PG.online && PG.offline ? stEmpty(`title="${esc(PG.offline)}"`, "The worlds to download can't be listed right now, so only the worlds on this computer show.") : "";
   const names = wc ? wc.names : st.world === "test" && S.status && S.status.names ? String(S.status.names).toLowerCase() : "real";
   // When you start (the Jan 1 start): Jan 1, the day before the January
   // portal, or the morning after the Super Bowl.
@@ -373,7 +373,7 @@ async function stepWorld(st) {
       <div class="pg-panel"><div class="pg-ph"><span>World library <small>· ${worlds.length} world${worlds.length === 1 ? "" : "s"}</small></span>
         <span class="pg-acts">${isMac() ? '<button class="pg-btn s" data-pg="import">Import a world folder…</button><button class="pg-btn s" data-pg="import" data-file="1">Import a world file…</button>' : '<button class="pg-btn s" data-pg="import">Import from a path…</button>'}<button class="pg-btn s" data-pg="build">Build a new world</button></span></div>
         ${rows.length ? `${stTable('class="pg-tbl" data-key="worlds"', `<tr><th>World</th><th>History</th><th>Stands on</th><th>Super Bowl champions</th><th>National champions</th><th class="num">Size</th><th class="num">Built</th></tr>`, `${rows.join("")}`, { text: true })}`
-          : `<div class="pg-empty">Your library is empty. Download a ready-built world below, import a world folder, or build one.</div>`}
+          : stEmpty("", "Your library is empty.", "Download a ready-built world below, import a world folder, or build one.")}
         ${progress}${offline}
       </div>
       ${startPanel}
@@ -485,7 +485,7 @@ async function knownHtml(st, n) {
   const key = JSON.stringify(args);
   if (!PG.known || PG.known.key !== key) PG.known = { key, data: await api("people_you_know", args).catch(() => null) };
   const x = PG.known.data;
-  if (!x) return `<div class="pg-ph"><span>People who know you</span></div><div class="pg-empty">The world can't be read right now.</div>`;
+  if (!x) return `<div class="pg-ph"><span>People who know you</span></div>${stEmpty("", "The world can't be read right now.")}`;
   const f = x.found;
   const where = [
     f.high_school ? `<span>High school</span><span>${esc(f.high_school.name)}, ${esc(f.high_school.years)}</span>`
@@ -495,10 +495,10 @@ async function knownHtml(st, n) {
     st.stops.length ? `<span>Stops</span><span>${st.stops.filter((s) => s.id != null).length} of ${st.stops.length} found</span>` : "",
   ].join("");
   const rows = x.known.slice(0, n).map((k) => `<div class="pg-known"><div><b>${esc(k.name)}</b><span class="pg-tag">${esc(k.close)}</span></div><small>${esc(k.how)}, ${esc(k.years)}</small><small class="pg-dim">Now: ${esc(k.now)}</small></div>`).join("");
-  const more = x.count > n ? `<div class="pg-empty" style="padding-top:8px">And ${x.count - n} more.</div>` : "";
+  const more = x.count > n ? stEmpty('style="padding-top:8px"', `And ${x.count - n} more.`) : "";
   return `<div class="pg-ph"><span>People who know you</span><small>${x.count ? `${x.count} in the world` : "nobody yet"}</small></div>
     ${where ? `<div class="pg-kv">${where}</div>` : ""}
-    ${rows ? `<div class="pg-knownlist">${rows}</div>${more}` : `<div class="pg-empty">Name your high school and college as the world knows them, and your last stops on the Background step: the coaches who were there then know you, and a search calls them about you.</div>`}`;
+    ${rows ? `<div class="pg-knownlist">${rows}</div>${more}` : stEmpty("", "Name your high school and college as the world knows them, and your last stops on the Background step: the coaches who were there then know you, and a search calls them about you.")}`;
 }
 async function refreshKnown() {
   const el = $("#pg-known");
@@ -656,7 +656,7 @@ async function stopsPanel(st) {
   }).join("");
   const lists_html = Object.entries(lists).map(([k, l]) => `<datalist id="pg-stop-${k}">${datalistOptions(l.map((j) => j.name))}</datalist>`).join("");
   return `<div class="pg-panel"><div class="pg-ph"><span>Where you've been</span><small>your last stops before this job, newest first · optional</small></div>
-    ${rows ? `<div class="pg-stops"><div class="pg-stop h"><span>Level</span><span>Team</span><span>Job</span><span>From</span><span>To</span><span></span></div>${rows}</div>` : `<div class="pg-empty">No stops: the world knows you from your road, your high school and your college. Add the staffs you were on${bg.ex_pro ? " and the NFL clubs you played for" : ""}, and the coaches who were there with you know you.</div>`}
+    ${rows ? `<div class="pg-stops"><div class="pg-stop h"><span>Level</span><span>Team</span><span>Job</span><span>From</span><span>To</span><span></span></div>${rows}</div>` : stEmpty("", `No stops: the world knows you from your road, your high school and your college. Add the staffs you were on${bg.ex_pro ? " and the NFL clubs you played for" : ""}, and the coaches who were there with you know you.`)}
     <div class="pg-acts-row" style="padding-top:12px"><button class="pg-btn s" data-pg="stop-add" ${st.stops.length >= MAX_STOPS ? "disabled" : ""}>Add a stop</button>${st.stops.some((s) => s.name.trim() && s.id == null) ? '<span class="pg-note" style="align-self:center;color:var(--pg-amber)">A team not in the world is left out: pick one from the list.</span>' : ""}</div>${lists_html}</div>`;
 }
 // Step 3: your road (update 3, lane 2, coaching C3-C7, board 40). Each road
@@ -1057,7 +1057,7 @@ function jobCell(j, k) {
   return "<td></td>";
 }
 function jobFile(st, j) {
-  if (!j) return `<aside class="pg-panel pg-jobfile"><div class="pg-empty">Pick a job to read its file: last season, the coach you'd replace, your boss and what he expects.</div></aside>`;
+  if (!j) return `<aside class="pg-panel pg-jobfile">${stEmpty("", "Pick a job to read its file: last season, the coach you'd replace, your boss and what he expects.")}</aside>`;
   const c = j.coach;
   const replace = c ? `${c.name}, ${c.record} in ${c.seasons} season${c.seasons === 1 ? "" : "s"}. He goes to the coaching market.` : "Nobody: the job is open.";
   let kv = `<span>2025</span><span>${esc(j.record)}${j.playoffs ? " · " + esc(j.playoffs) : ""}</span>`;
@@ -1103,7 +1103,7 @@ function modesBar(st) {
 }
 // The assistant's file: the staff's jobs, who holds each, and your boss.
 function assistantFile(st, j) {
-  if (!j) return `<aside class="pg-panel pg-jobfile"><div class="pg-empty">Pick a staff to read its jobs: who holds each now, and the head coach you would work for.</div></aside>`;
+  if (!j) return `<aside class="pg-panel pg-jobfile">${stEmpty("", "Pick a staff to read its jobs: who holds each now, and the head coach you would work for.")}</aside>`;
   const c = j.coach;
   const cur = j.roles.find((r) => r.key === st.role);
   const ctl = !cur ? "" : cur.key === "oc" ? "the offense" : cur.key === "dc" ? "the defense" : cur.title.replace(/ coach$/, "").replace(/ coordinator$/, "").toLowerCase();
@@ -1179,7 +1179,7 @@ async function stepJob(st) {
   const table = `<div class="pg-panel pg-jobtable"><div class="pg-ph"><span>${what} <small>· ${list.length} ${kind} · sorted by ${esc(sortedBy)}${list.length > shown.length ? ` · showing the first ${shown.length}: narrow it with the filters or a search` : ""}</small></span></div>
     ${shown.length ? stTable('class="pg-tbl dense" data-key="jobs"', `<tr>${cols.map(([k, t, n]) => `<th class="${n || ""}" data-pg="jsort" data-k="${k}"${st.sort.k === k ? ` aria-sort="${st.sort.desc ? "descending" : "ascending"}"` : ""}>${head(k, t)}</th>`).join("")}</tr>`,
       shown.map((j) => `<tr data-pg="pick-job" data-kind="${j.ref.kind}" data-id="${j.ref.id}" class="${cur && cur.ref.id === j.ref.id ? "on" : ""}">${cols.map(([k]) => jobCell(j, k)).join("")}</tr>`).join(""), { text: true, find: false })
-      : `<div class="pg-empty">No job matches. Try a team, a town, a state or its code (Texas or TX).</div>`}</div>`;
+      : stEmpty("", "No job matches.", "Try a team, a town, a state or its code (Texas or TX).")}</div>`;
   const role = assistant && cur ? cur.roles.find((r) => r.key === st.role) : null;
   const body = `${modesBar(st)}<div class="pg-jobs">${jobFilters(st, all)}${table}${assistant ? assistantFile(st, cur) : jobFile(st, cur)}</div>`;
   return setupPage(st, {
@@ -1230,8 +1230,8 @@ async function stepGround(st) {
   const table = `<div class="pg-panel pg-jobtable"><div class="pg-ph"><span>${lv === "nfl" ? "Expansion markets" : lv === "hs" ? "Districts that could build" : "Colleges that could start football"} <small>· ${list.length}${list.length > shown.length ? ` · showing the first ${shown.length}` : ""}</small></span></div>
     ${shown.length ? stTable('class="pg-tbl dense" data-key="jobs"', `<tr>${cols.map(([t]) => `<th>${t}</th>`).join("")}</tr>`,
       shown.map((j) => `<tr data-pg="pick-job" data-kind="${j.ref.kind}" data-id="${j.ref.id}" class="${cur && cur.ref.id === j.ref.id ? "on" : ""}">${cols.map(([, f]) => f(j)).join("")}</tr>`).join(""), { text: true, find: false })
-      : `<div class="pg-empty">Nothing matches. Try a town, a state or its code.</div>`}</div>`;
-  const file = !cur ? `<aside class="pg-panel pg-jobfile"><div class="pg-empty">Pick a team to read its year ahead: what comes before the first game, and when.</div></aside>`
+      : stEmpty("", "Nothing matches.", "Try a town, a state or its code.")}</div>`;
+  const file = !cur ? `<aside class="pg-panel pg-jobfile">${stEmpty("", "Pick a team to read its year ahead: what comes before the first game, and when.")}</aside>`
     : `<aside class="pg-panel pg-jobfile"><div class="pg-filehead"><div><b>${esc(cur.name)}</b><small>${esc(cur.line)}</small></div></div>
       <div class="pg-kv">${lv === "nfl" ? `<span>Market</span><span>${esc(cur.city)}, ${esc(cur.state)} · ${cur.metro.toFixed(1)} million people</span><span>Your boss</span><span>A new owner who paid the fee: he gives his club time. You are head coach and GM.</span><span>The roster</span><span>Nobody yet. The expansion draft, free agency and the draft build it.</span>`
         : lv === "hs" ? `<span>Zone</span><span>About ${Math.round(cur.enrollment / cur.parent_enrollment * 100)}% of ${esc(cur.parent)}'s (${thousands(cur.parent_enrollment)} students)</span><span>Your boss</span><span>A new principal and the district's board.</span><span>The roster</span><span>The zone's freshmen and sophomores; the juniors who choose you; no seniors.</span>`

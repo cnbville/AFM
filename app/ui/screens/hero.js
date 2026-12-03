@@ -415,7 +415,7 @@ window.addEventListener("resize", () => {
 
 // People to know first (the frame under the hero).
 function heroKnow(list, colors) {
-  if (!list || !list.length) return '<div class="empty">Nobody stands out yet.</div>';
+  if (!list || !list.length) return stEmpty("", "Nobody stands out yet.");
   return `<div class="hr-know">${list.map((k) => `<div class="hr-kn ${k.tone === 2 ? "amber" : k.tone === 1 ? "hurt" : ""}">${hface(k, "hr-kf", colors[0])}<span>${playerLink(k.id, k.name)} <small>${esc(k.pos)}</small></span><span class="hr-kw">${esc(k.why)}</span></div>`).join("")}</div>`;
 }
 

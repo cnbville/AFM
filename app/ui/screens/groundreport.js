@@ -37,14 +37,14 @@ screens.groundreport = async (args) => {
   let x;
   try { x = await api("ground_report", args && args.year ? { year: args.year } : {}); } catch (e) {
     title("Ground report", "");
-    return `<div class="pad sl gr"><section class="gr-pb"><div class="gr-lab">Ground report</div><p class="gr-empty">${esc(e.message || String(e))}</p></section></div>`;
+    return `<div class="pad sl gr"><section class="gr-pb"><div class="gr-lab">Ground report</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
   }
   if (!x.ready) {
     title("Ground report", "Written at the verdict");
     return `<div class="pad sl gr"><div class="gr-top"><div><h1>The ground report</h1><small>Not written yet</small></div></div>
       <section class="gr-pb gr-wait"><div class="gr-lab">${esc(x.head)}</div>
         <p class="gr-q">${esc(x.line)}</p>
-        <p class="gr-empty">It reads your goals as verdicts, the kids you found, where your ground moved from February to August, who outworked whom and what you missed. Until then the week, the map and the leads are where the spring is played.</p>
+        ${stEmpty("", "It reads your goals as verdicts, the kids you found, where your ground moved from February to August, who outworked whom and what you missed.", "Until then the week, the map and the leads are where the spring is played.")}
         <div class="gr-two"><button class="st-btn glass" data-go="groundweek">The meeting</button><button class="st-btn glass" data-go="ground">The map</button></div></section></div>`;
   }
   title("Ground report", x.title);
@@ -76,7 +76,7 @@ screens.groundreport = async (args) => {
     const cls = v === "Done" ? "met" : v === "Missed" ? "miss" : "most";
     return `<div class="gr-gt ${cls}"><span class="gr-lab">${esc(grSlot(g))}${g.bold ? " · bold" : ""}</span><div class="gr-rg">${grMark(v)}<span class="gr-w">${esc(g.dropped ? "Dropped" : grWord(v))}</span></div><b class="gr-gw">${esc(g.words)}</b><p>${esc(g.why)}</p></div>`;
   }).join("");
-  const hero = `<section class="gr-pb gr-hero"><div class="gr-title"><div class="gr-lab">The ground report · ${esc(shortText(x.from))} to ${esc(shortText(x.date))}</div><div class="gr-t">${big}</div>${tail}<div class="gr-dim">${esc(sum)}</div></div><div class="gr-tiles">${tiles || '<div class="gr-empty">No goals were set this spring.</div>'}</div></section>`;
+  const hero = `<section class="gr-pb gr-hero"><div class="gr-title"><div class="gr-lab">The ground report · ${esc(shortText(x.from))} to ${esc(shortText(x.date))}</div><div class="gr-t">${big}</div>${tail}<div class="gr-dim">${esc(sum)}</div></div><div class="gr-tiles">${tiles || stEmpty("", "No goals were set this spring.")}</div></section>`;
 
   // ---- the finds ----
   const stepWords = ["World catches up", "He plays", "A name"];
@@ -88,7 +88,7 @@ screens.groundreport = async (args) => {
     const blooms = f.blooms.length ? ` ${f.blooms[f.blooms.length - 1]}` : f.stars_now > f.stars_then ? ` A ${f.stars_now}-star now.` : "";
     const steps = `<div class="gr-stp">${[0, 1, 2].map((i) => `<i class="${f.steps > i ? "on" : ""}"></i>`).join("")}</div>${hot ? `<div class="gr-stl">${stepWords.map((s) => `<span>${s}</span>`).join("")}</div>` : ""}`;
     return `<div class="gr-fp${hot ? " hot" : ""}"><div class="gr-ph" data-grface="${f.kid}">${grIni(f.name, 96, "sq")}</div><div><div class="gr-fn"><b>${esc(f.name)}</b>${pill}<span class="gr-pill ${state[1]}">${state[0]}</span></div><small class="gr-dim">${esc(f.pos)}</small><p>${then} ${esc(grCap(f.state))}.${esc(blooms)}</p>${steps}</div></div>`;
-  }).join("") : '<div class="gr-empty">You made no finds this spring. A find is a kid the world rated low and your man offered first.</div>';
+  }).join("") : stEmpty("", "You made no finds this spring.", "A find is a kid the world rated low and your man offered first.");
   const men = x.men.length ? `<div class="gr-men"><div class="gr-lab">Who found them</div>${x.men.map((p) => `<div class="gr-man">${grIni(p.name, 26)}<span>${esc(p.name)}</span><b>${p.finds} find${p.finds === 1 ? "" : "s"}${p.blooms ? `, ${p.blooms} bloom${p.blooms === 1 ? "" : "s"}` : ""}${p.big ? `, ${p.big} big` : ""}</b></div>`).join("")}</div>` : "";
   const findsBox = `<section class="gr-pb gr-finds"><div class="gr-row"><div class="gr-lab">Finds</div><span class="gr-dim sm">made, signed and blooming</span></div>${finds}${men}</section>`;
 
@@ -104,7 +104,7 @@ screens.groundreport = async (args) => {
     const hl = head && a.area === head.area ? " hl" : "";
     const none = a.aug === "Stranger" && a.feb === "Stranger" && a.pts < 2;
     return `<div class="${hl.trim()}"><span class="${none ? "gr-dim" : ""}">${a.lost ? '<b class="amb">' : "<b>"}${esc(a.name)}</b></span><div class="gr-tr">${[25, 50, 75].map((g) => `<i class="gr-gl" style="left:${g}%"></i>`).join("")}${hi - lo > 0.5 ? `<span class="gr-seg${a.lost ? " down" : ""}" style="left:${pos(lo)};width:${(Math.min(100, hi) - lo).toFixed(1)}%"></span>` : ""}<span class="gr-a" style="left:${pos(a.feb_pts)}"></span><span class="gr-b${a.lost ? " down" : ""}" style="left:${pos(a.pts)}"></span></div><span class="gr-v">${a.feb === a.aug ? esc(a.aug) : `${esc(a.feb)} &rarr; <b class="${a.lost ? "amb" : ""}">${esc(a.aug)}</b>`}</span></div>`;
-  }).join("") : '<div class="gr-empty">Your ground was not read at the February meeting, so there is nothing to set it against.</div>';
+  }).join("") : stEmpty("", "Your ground was not read at the February meeting, so there is nothing to set it against.");
   const ground = `<section class="gr-pb gr-ground"><div class="gr-lab">Your ground, February to August</div>${headBox}
     <div class="gr-db" role="img" aria-label="Your standing by area, February and August"><div><span></span><div class="gr-ax"><span>Stranger</span><span>Known</span><span>Trusted</span><span>Home</span></div><span></span></div>${dumb}</div>
     <div class="gr-key"><span><i class="o"></i>February</span><span><i class="f"></i>August</span><span><i class="a"></i>Lost ground</span></div></section>`;
@@ -119,18 +119,18 @@ screens.groundreport = async (args) => {
       ? `Your staff was in ${o.yours} time${o.yours === 1 ? "" : "s"}. ${esc(r.name)}'s name was on ${r.n} of the sheets.`
       : `Your staff was in ${o.yours} time${o.yours === 1 ? "" : "s"}. Nobody else's name was on the sheets.`;
     return `<div class="gr-vs ${lead}"><div class="gr-vh"><b>${esc(o.name)}</b>${chip}</div><div class="gr-vr">${grIni("You", 32, "", "YOU")}<b>${o.yours}</b><div class="gr-split"><i style="flex:${o.yours};background:var(--gr-ivory)"></i><i style="flex:${r ? r.n : 0};background:var(--gr-rival)"></i></div><b>${r ? r.n : 0}</b>${r ? grIni(r.name, 32, "rv") : grIni("?", 32)}</div><p>${text}</p></div>`;
-  }).join("") : '<div class="gr-empty">No sign-in sheet in your areas carried a name from your staff or a rival this spring.</div>';
+  }).join("") : stEmpty("", "No sign-in sheet in your areas carried a name from your staff or a rival this spring.");
   const outBox = `<section class="gr-pb gr-out"><div class="gr-row"><div class="gr-lab">Who outworked whom</div><span class="gr-dim sm">in signs, never their numbers</span></div>${vs}</section>`;
 
   // ---- the miss, the setback, the words ----
   const mp = x.miss_parts;
   const missBox = mp
     ? `<section class="gr-miss"><div class="gr-fog"><span>MISS</span></div><div class="gr-mb"><div class="gr-lab amb">The miss · and the fix</div><b class="amb">${esc(mp.head)}</b><p>${esc(mp.body)}</p><div class="gr-ctr"><span>The fix: a man where nobody of yours goes.</span><button class="st-btn glass" data-go="ground">Open the map</button></div></div></section>`
-    : `<section class="gr-pb gr-miss none"><div class="gr-lab">The miss</div><p class="gr-empty">Nothing that got away from your own ground this spring.</p></section>`;
+    : `<section class="gr-pb gr-miss none"><div class="gr-lab">The miss</div>${stEmpty("", "Nothing that got away from your own ground this spring.")}</section>`;
   const sp = x.setback_parts;
   const setBox = sp
     ? `<section class="gr-pb gr-set"><div class="gr-lab">A setback</div><b>${esc(sp.head)}</b><p>${esc(sp.body)}</p></section>`
-    : `<section class="gr-pb gr-set"><div class="gr-lab">A setback</div><p class="gr-empty">No find of yours was oversold this spring.</p></section>`;
+    : `<section class="gr-pb gr-set"><div class="gr-lab">A setback</div>${stEmpty("", "No find of yours was oversold this spring.")}</section>`;
   const ad = x.ad_parts, pp = x.paper_parts;
   const words = `<section class="gr-pb gr-words"><div class="gr-wd">${grIni(ad.who || "AD", 34, "nv")}<div><div class="gr-lab">${esc(ad.who ? `${ad.who}, your AD` : "Your AD's word")}</div><p class="gr-q">${esc(ad.line)}</p>${ad.after ? `<small class="gr-dim">${esc(ad.after)}</small>` : ""}</div></div>
     ${pp.line ? `<div class="gr-wd">${grIni("PR", 34, "tn")}<div><div class="gr-lab">The paper</div><p class="gr-q dim">${esc(pp.line)}</p></div></div>` : ""}</section>`;

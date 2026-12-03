@@ -322,7 +322,7 @@ function sbByPosPlan(x) {
     ${stTabs('aria-label="Positions"', SB_POS_ALL.map((p) => [p, p + (x.set.includes(p) ? " ●" : "")]), x.pos, (p) => `data-act="dpos" data-p="${p}"`)}
     <div class="panel warm"><h2>${esc(x.pos)} <small>${x.starters} start · fall ${x.fall} · ${x.yours ? "your plan" : "follows your chart"}${ctl ? "" : " · the head coach's call"}</small></h2>
     ${stTable("", `<tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class in ${x.fall}</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr>`, `
-    ${rows || `<tr><td class="l" colspan="7"><div class="empty">Nobody at ${esc(x.pos)} is with you in fall ${x.fall} yet: a place to recruit.</div></td></tr>`}
+    ${rows || `<tr><td class="l" colspan="7">${stEmpty("", `Nobody at ${esc(x.pos)} is with you in fall ${x.fall} yet: a place to recruit.`)}</td></tr>`}
     `)}${gone}
     <div style="display:flex;gap:10px">${x.yours && ctl ? '<button class="st-btn small glass" data-act="sbpreset">Reset this year to my chart</button>' : ""}</div></div>`;
 }
@@ -428,7 +428,7 @@ function sbDepthPage(x, cur) {
   const stage = `<div class="sb-stage" data-form="${esc(x.form)}" data-plan="${x.plan ? x.plan.offset : 0}" role="group" aria-label="${esc(x.form_label)} on the field">${sbField(x.level, LOS, YD, def ? null : LOS - 10 * YD)}${plates}</div>`;
   return `<div class="film sb"><div class="pad sb-pad">${head}${sbDcTabs(cur, x)}
     <div class="sb-dc sb-dc-needs"><div class="sb-dc-main"><div class="sb-next">${next}${last}${actions ? `<span class="sb-act">${actions}</span>` : ""}</div>${stage}${sbClassRow(x)}${x.plan ? "" : hpDcFoot(x) + sbUnits(x.units, cf)}</div>
-    <aside class="sb-side">${s ? sbSpotPanel(x, s, sel) : '<div class="sb-empty">No spots on this formation.</div>'}</aside></div></div></div>`;
+    <aside class="sb-side">${s ? sbSpotPanel(x, s, sel) : stEmpty("", "No spots on this formation.")}</aside></div></div></div>`;
 }
 function sbSpotPanel(x, s, k) {
   const p = s.picks[0];

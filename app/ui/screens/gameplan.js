@@ -77,7 +77,7 @@ screens.plans = async (a) => {
     title("Plans");
     const team = S.status.mine || null;
     const goto = gotoLine([["Ground zero", "groundzero"], ["Staff", "people_staff"]]);
-    return `<div class="film"><div class="pad dp">${dpHead(team, team ? esc(team.name) : "", "Plans", "", "")}${goto}<div class="gz-empty">${esc(e.message || String(e))} Ground zero says when your players come.</div></div></div>`;
+    return `<div class="film"><div class="pad dp">${dpHead(team, team ? esc(team.name) : "", "Plans", "", "")}${goto}${stEmpty("", `${esc(e.message || String(e))} Ground zero says when your players come.`)}</div></div>`;
   } finally {
     DP.reuse = false;
   }
@@ -165,7 +165,7 @@ function dpIdDetail(x, r) {
   const games = r.games || [];
   let chart;
   if (r.kind === "options" && r.key === "system") chart = `<div class="dp-foot">${esc(dpCap(r.measure))}.</div>`;
-  else if (!games.length) chart = `<div class="empty">No games ${esc(x.season)} yet: the bars fill in game by game.</div>`;
+  else if (!games.length) chart = stEmpty("", `No games ${esc(x.season)} yet: the bars fill in game by game.`);
   else {
     const lines = [];
     const tgt = r.kind === "track" ? (e.set ? e.to : null) : typeof r.target === "number" ? r.target : null;
@@ -249,7 +249,7 @@ async function dpRulesTab(segHtml) {
   const sides = x.words.map((s) => `<div class="dp-card"><span class="dp-lbl">${esc(s.name)}'s call names</span><b class="num">since ${esc(s.since)}</b><small>${s.changed ? `changed ${esc(s.changed)}${s.fresh ? ": your players learn them this week" : ""}` : `${dpPlural(s.knowers, "man", "men")} who left know them`}${s.leak != null ? ` · ${s.leak > 0 ? `your next opponent reads about ${s.leak}% of calls` : "your next opponent reads none"}` : ""}</small></div>`).join("");
   const holders = x.holders.length
     ? x.holders.map((h) => `<div class="dp-holder${h.when ? " warn" : ""}"><span><b>${rich(h.name)} <small>· ${esc(h.what)}</small></b><span>${h.side ? "Defense" : "Offense"}'s words · now ${rich(h.now)}</span>${h.when ? `<span class="warn">You play them ${esc(h.when)}</span>` : ""}</span><span><b>${h.share}%</b><small>of calls</small></span></div>`).join("")
-    : '<div class="empty">Nobody who left your staff or roster knows the words you use now.</div>';
+    : stEmpty("", "Nobody who left your staff or roster knows the words you use now.");
   const change = x.head
     ? `<div class="dp-card"><b>New call names</b><span>New words cost a little: about one extra bust in 70 snaps for the side that changed, the week they go in. Everyone who left with the old words stops reading your calls.</span><div class="dp-btns">${x.words.map((s) => s.fresh ? `<button class="st-btn small glass" data-act="dpwords" data-side="${s.side}" data-undo="1">Undo the ${esc(s.name.toLowerCase())}'s change</button>` : `<button class="st-btn small" data-act="dpwords" data-side="${s.side}">New ${esc(s.name.toLowerCase())} words</button>`).join("")}</div></div>`
     : "";
@@ -266,8 +266,8 @@ async function dpScoutTab() {
   const seg = dpSeg("dpkeep", [["offense", "Our offense"], ["defense", "Our defense"]], k.side, { key: "dpscout", f: "side" });
   const downs = x.downs.map((d) => `<div class="dp-drow"><span><b>${esc(d.label)}</b><small>${dpPlural(d.n, def ? "throw" : "snap")}</small></span><span><span class="dp-bar"><i class="${d.flag ? "bad" : ""}" style="width:${dpNum(d.v)}%"></i><u style="left:${dpNum(d.avg)}%" title="The ${esc(lvl)} usual: ${d.avg}%"></u></span><small class="n${d.flag ? " bad" : ""}">${esc(d.note)}</small></span><b class="${d.flag ? "bad" : ""}">${d.v != null ? d.v + "%" : "–"}</b></div>`).join("");
   const g = x.guess;
-  const guess = g.games.length ? dpBars(g.games, [{ v: g.line, label: `${lvl} ${g.line}%`, own: true }], { hi: (v) => v > g.line + 5 }) : `<div class="empty">No game with ten snaps yet ${esc(x.season)}.</div>`;
-  const tables = x.tables.map((t) => `<div><div class="dp-sec"><b>${esc(t.title)}</b></div><div class="dp-trow th">${t.cols.map((c) => `<span>${esc(c)}</span>`).join("")}</div>${t.rows.length ? t.rows.map((r) => `<div class="dp-trow">${r.cells.map((c, i) => `<span${r.flag && i >= 2 ? ' class="flag"' : ""}>${esc(c)}</span>`).join("")}</div>`).join("") : '<div class="empty">No snaps yet.</div>'}${t.note ? `<div class="dp-foot" style="padding-top:6px">${esc(t.note)}</div>` : ""}</div>`).join("");
+  const guess = g.games.length ? dpBars(g.games, [{ v: g.line, label: `${lvl} ${g.line}%`, own: true }], { hi: (v) => v > g.line + 5 }) : stEmpty("", `No game with ten snaps yet ${esc(x.season)}.`);
+  const tables = x.tables.map((t) => `<div><div class="dp-sec"><b>${esc(t.title)}</b></div><div class="dp-trow th">${t.cols.map((c) => `<span>${esc(c)}</span>`).join("")}</div>${t.rows.length ? t.rows.map((r) => `<div class="dp-trow">${r.cells.map((c, i) => `<span${r.flag && i >= 2 ? ' class="flag"' : ""}>${esc(c)}</span>`).join("")}</div>`).join("") : stEmpty("", "No snaps yet.")}${t.note ? `<div class="dp-foot" style="padding-top:6px">${esc(t.note)}</div>` : ""}</div>`).join("");
   const left = `<div class="panel"><div class="dp-ph"><span><span class="dp-pt">How we look on film</span><span class="dp-ps">${dpPlural(x.games, "game")}, ${dpPlural(x.snaps, "snap")} · ${esc(x.season)}</span></span>${seg}</div>
     <div class="dp-cols"><div><div class="dp-sec"><b>${def ? "Man coverage by down" : "Runs by down"}</b><small>│ the ${esc(lvl)} usual</small></div>${downs}</div>
     <div style="display:flex;flex-direction:column;gap:16px">${tables}</div></div>
@@ -276,7 +276,7 @@ async function dpScoutTab() {
   const tsel = Math.min(Number(DP.sel.tell) || 0, Math.max(0, x.tells.length - 1));
   const tells = x.tells.length
     ? x.tells.map((t, i) => `<button class="dp-tell ${i === tsel ? "on" : ""}" data-act="dpsel" data-k="tell" data-v="${i}"><span><b>${esc(t.name)}</b><small>${esc(t.what)}</small><small class="f">${t.seen != null ? `seen in ${t.seen} of ${dpPlural(t.of, "game")}` : `over ${dpPlural(t.of, "game")}`}</small></span><span><b class="${t.strength}">${t.share}%</b><small class="${t.strength}">${esc(t.strength)}</small></span></button>`).join("")
-    : `<div class="empty">No tell a ${def ? "play caller" : "defense"} could trust yet: nothing passes ${esc(x.edge)}.</div>`;
+    : stEmpty("", `No tell a ${def ? "play caller" : "defense"} could trust yet: nothing passes ${esc(x.edge)}.`);
   const t = x.tells[tsel];
   let card = "";
   if (t) {
@@ -390,16 +390,16 @@ async function dpInstallsTab() {
   const opp = x.opp ? rich(x.opp) : "";
   const left = `<div class="panel"><div class="dp-ph"><span><span class="dp-pt">Who knows the plan</span><span class="dp-ps">${!x.has_game ? "no game ahead: the plan goes in the week of each game" : x.week ? `the ${opp} plan, from walkthroughs, reps and film` : `the ${opp} plan goes in the week of the game`}</span></span>${seg}</div>
     <div class="dp-irow th"><span>Player</span><span>${x.week ? "Grasp from 40% · now → by game day" : "Grasp from 40% · now"} · │ game ready ${x.ready}%</span><span class="r">New</span><span class="r">Film h</span><span class="r">Busts</span></div>
-    ${rows || '<div class="empty">Nobody in this unit\'s two-deep yet.</div>'}
+    ${rows || stEmpty("", "Nobody in this unit's two-deep yet.")}
     <div class="dp-opt"><span>${!x.rows.length ? "" : x.week ? `The unit is at ${x.total.now}% now and ${x.total.friday}% by game day: ${x.total.busts} ${x.total.busts === 1 ? "bust" : "busts"} a game expected, ${esc(x.total.words)} (${x.total.ready_busts}).` : `The unit knows ${x.total.now}% of the sheet now. The week of the game puts in the rest.`}</span><small>${esc(x.film_hours)} h of film a man · ${esc(x.load)}</small></div></div>`;
   const fams = x.families.length
     ? x.families.map((f) => `<div class="dp-item"><span><b>${esc(dpCap(f.name))}</b><small>${dpPlural(f.calls, "call")} on the sheet${f.new ? " · still being learned" : ""}</small></span><span><span class="dp-gv">${x.week ? `<span>${f.now} →</span> <b class="${f.friday < x.ready ? "bad" : ""}">${f.friday}</b>` : `<b>${f.now}</b>`}</span><span class="dp-gb ${x.week && f.friday < x.ready ? "low" : ""}" style="width:96px;flex:none"><i class="f" style="width:${dpG(f.friday)}%"></i><i class="n" style="width:${dpG(f.now)}%"></i><u style="left:${dpG(x.ready)}%"></u></span></span></div>`).join("")
-    : `<div class="empty">${x.sheet ? "Nothing new for this unit on this week's sheet." : "No sheet drafted yet: the families go in once your coordinators draft it."}</div>`;
+    : stEmpty("", x.sheet ? "Nothing new for this unit on this week's sheet." : "No sheet drafted yet: the families go in once your coordinators draft it.");
   const H = 110;
   const hh = (v) => Math.round((Math.max(0, dpNum(v) - 40) / 60) * H);
   const week = x.chart.length
     ? `<div class="dp-week"><span class="rl" style="top:${140 - hh(x.ready)}px"></span><span class="rt" style="top:${Math.max(0, 140 - hh(x.ready) - 14)}px">game ready</span><div class="cols">${x.chart.map((c, i) => `<div><b class="${c.proj ? "p" : ""}">${c.v}</b><i class="${c.proj ? "p" : ""}${!c.proj && (i === x.chart.length - 1 || x.chart[i + 1].proj) ? " now" : ""}" style="height:${Math.max(2, hh(c.v))}px"></i></div>`).join("")}</div></div><div class="dp-weekx">${x.chart.map((c, i) => `<span class="${!c.proj && (i === x.chart.length - 1 || x.chart[i + 1].proj) ? "now" : ""}">${esc(c.d)}</span>`).join("")}</div>`
-    : `<div class="empty">${x.has_game && !x.week ? "The chart fills in the week of the game." : "The week's chart fills in from Monday."}</div>`;
+    : stEmpty("", x.has_game && !x.week ? "The chart fills in the week of the game." : "The week's chart fills in from Monday.");
   let card = "";
   if (sel) {
     const opt = (xk, label, on, note) => `<div class="dp-opt"><span>${label}</span><span class="dp-btns" style="align-items:center"><small>${note}</small>${stToggle(`data-act="dpextra" data-id="${sel.id}" data-x="${xk}" data-on="${on ? 0 : 1}"${x.week ? "" : " disabled"} aria-label="${esc(label)}"`, on)}</span></div>`;
@@ -467,12 +467,12 @@ async function dpPackagesPage(a) {
   const when = pkg.share != null ? `On ${pkg.share}% of ${pkg.group === "Defense" ? "the snaps your defense played" : "your offense's snaps"} this season.` : "Not enough snaps this season to count yet (30 or more).";
   const left = `<div class="panel"><div class="dp-ph"><span><span class="dp-pt">Packages</span><span class="dp-ps">who plays in each, three deep</span></span></div>
     <div class="dp-pkw"><div style="display:flex;flex-direction:column;gap:2px">${groups}</div><div style="min-width:0"><div class="dp-sec"><b>${esc(x.label)}</b><small>${esc(when)}</small></div>
-    <div class="dp-drw th"><span>Spot</span><span>1st · <a class="link" data-act="tab" data-key="trboard" data-t="${esc(x.label)}">set on its board</a></span><span>2nd</span><span>3rd</span></div>${spots || '<div class="empty">No spots on this package.</div>'}
+    <div class="dp-drw th"><span>Spot</span><span>1st · <a class="link" data-act="tab" data-key="trboard" data-t="${esc(x.label)}">set on its board</a></span><span>2nd</span><span>3rd</span></div>${spots || stEmpty("", "No spots on this package.")}
     <div class="dp-foot" style="padding-top:10px">The 1st string is the package's board. Behind it, a spot you leave goes to your position coach's next man; a thin spot is one whose 2nd string is out or missing.</div></div></div></div>`;
   const series = Array.from({ length: x.series }, (_, i) => `<span>${i + 1}</span>`).join("");
   const line = x.line.length
     ? x.line.map((p) => `<div class="dp-rg"><span><b>${playerLink(p.id, p.name)}</b><small class="dp-rot">${esc(p.pos)} · ${esc(p.string)} · ${stMenu(`data-dpch="dprot" data-id="${p.id}"${dis}`, DP_ROLES, (v) => v === p.role)}</small></span>${p.cells.map((c) => `<i class="${c}"></i>`).join("")}<b>${p.snaps}</b></div>`).join("")
-    : '<div class="empty">No defensive linemen on the depth chart.</div>';
+    : stEmpty("", "No defensive linemen on the depth chart.");
   const rules = ["Whole series", "Every other", "Rush downs", "Staff's call"].map((t, i) => `<div class="dp-kv2"><span>${t}</span><span>${esc(x.rules[i] || "")}</span></div>`).join("");
   const right = `<div class="panel"><div class="dp-ph"><span><span class="dp-pt">Line rotation</span><span class="dp-ps">by series, a normal game</span></span></div>
     <div class="dp-key"><span><i class="whole"></i>whole series</span><span><i class="staff"></i>the staff's spell</span><span><i class="rush"></i>rush downs only</span></div>
@@ -573,14 +573,14 @@ window.dpLikeUs = async (h) => {
   const seg = dpSeg("dpkeep", [["offense", "Their defense"], ["defense", "Their offense"]], k.side, { key: "dplike", f: "side" });
   const head = `<div class="dp-ph"><span><span class="dp-pt">Teams like us</span><span class="dp-ps">${def ? "their offense against defenses like ours" : "their defense against offenses like ours"} · ${dpPlural(x.tapes, "tape")}, ${x.like_n ? `${x.like_n} at 55% like us or more` : "none yet at 55% like us"}</span></span>${seg}</div>`;
   if (!x.ours || !x.games.length) {
-    return `<div class="dp" style="margin-top:16px"><div class="panel">${head}<div class="empty">${!x.ours ? "Your own film is too thin yet to say which teams play like you: it fills in after your first games." : `No film of ${esc(x.opp_name)} yet this season.`}</div></div></div>`;
+    return `<div class="dp" style="margin-top:16px"><div class="panel">${head}${stEmpty("", `${!x.ours ? "Your own film is too thin yet to say which teams play like you: it fills in after your first games." : `No film of ${esc(x.opp_name)} yet this season.`}`)}</div></div>`;
   }
   const games = x.games.map((g) => `<div class="dp-gm" style="${g.like ? "box-shadow:inset 0 0 0 1px var(--dp-gold-ring)" : ""}"><span><b>${rich(g.vs)}</b><i class="${g.won ? "" : "lost"}">${g.won ? "W" : "L"} ${esc(g.score)}</i></span><small>${esc(g.date)} · ${g.ypp} a play${g.man != null ? ` · ${g.man}% man` : ""}${g.rush != null ? ` · ${g.rush}% 5+` : ""}</small><span class="sim"><u><i style="width:${dpNum(g.sim)}%"></i></u><small>${g.sim}% like us</small></span></div>`).join("");
   const pos = (s) => { const v = parseFloat(s); return String(s).endsWith("%") ? Math.max(0, Math.min(100, v)) : Math.max(0, Math.min(100, (v / 12) * 100)); };
   const cmp = x.rows.length
     ? `<div class="dp-cmp th"><span>What they do</span><b>Usual</b><span></span><b>Like us</b></div>${x.rows.map((c) => { const a = pos(c.usual), b = pos(c.like); return `<div class="dp-cmp"><span>${esc(c.k)}<small>${esc(c.unit)}</small></span><b>${esc(c.usual)}</b><span class="tk"><u></u><s class="${c.big ? "big" : ""}" style="left:${Math.min(a, b)}%;width:${Math.abs(b - a)}%"></s><i class="a" style="left:${a}%"></i><i class="b ${c.big ? "big" : ""}" style="left:${b}%"></i></span><b class="${c.big ? "big" : ""}">${esc(c.like)}</b></div>`; }).join("")}`
-    : `<div class="empty">Not enough snaps in the games like us to compare yet.</div>`;
-  const worked = x.worked.length ? x.worked.map((w) => `<div class="dp-wl"><span>${esc(dpCap(w.name))}<small>${esc(w.look)} · ${dpPlural(w.n, "snap")}${w.on_sheet ? " · on your sheet" : ""}</small></span><b>${w.ypp} yds</b></div>`).join("") : '<div class="empty">Nothing stood out yet.</div>';
+    : stEmpty("", "Not enough snaps in the games like us to compare yet.");
+  const worked = x.worked.length ? x.worked.map((w) => `<div class="dp-wl"><span>${esc(dpCap(w.name))}<small>${esc(w.look)} · ${dpPlural(w.n, "snap")}${w.on_sheet ? " · on your sheet" : ""}</small></span><b>${w.ypp} yds</b></div>`).join("") : stEmpty("", "Nothing stood out yet.");
   const sug = x.suggest ? `<div class="dp-card"><span class="dp-lbl">${!x.by || /^you$/i.test(plainText(x.by).trim()) ? "Your staff" : rich(x.by)} suggests</span><span>${esc(dpCap(x.suggest.text))}</span>${x.head ? `<div class="dp-btns"><button class="st-btn small primary" data-act="dplike" data-name="${esc(x.suggest.name)}" data-look="${esc(x.suggest.look)}">Put it on the sheet</button></div>` : ""}</div>` : "";
   const half = x.half.length ? `<div><span class="dp-lbl">After halftime in those games</span>${x.half.map((t) => `<div class="dp-foot" style="padding-top:4px">${esc(t)}</div>`).join("")}</div>` : "";
   return `<div class="dp" style="margin-top:16px"><div class="panel">${head}<div class="dp-gms">${games}</div><div class="dp-cols"><div>${cmp}</div><div><div class="dp-sec"><b>${def ? "What held them" : "What worked for teams like us"}</b><small>yards a play</small></div>${worked}${sug}${half}</div></div></div></div>`;
@@ -624,7 +624,7 @@ async function dpFitRecruits() {
   const rows = x.rows.slice(0, 20).map((r) => `<div class="dp-rrow"><span>${playerLink(r.id, r.name)}<small>${esc(r.class)}${r.interest ? ` · ${esc(r.interest)}` : ""}</small></span>${range(r.read, null, { p: r.id, k: "ovr" })}${range(r.man, "press-man")}${range(r.zone, "zone")}<span><span class="dp-tag ${x.guideline && ((x.manish && /man/i.test(r.tag)) || (!x.manish && /zone/i.test(r.tag))) ? "gold" : ""}">${esc(r.tag)}</span></span><span>#${r.fit_rank}<small class="muted"> · talent #${r.talent_rank}</small></span></div>`).join("");
   const where = x.kind === "draft" ? "the draft board" : "your recruiting board";
   return `<div class="dp dp-fitp"><div class="panel"><div class="dp-ph"><span><span class="dp-pt small">Fit with how we play</span><span class="dp-ps">${x.guideline ? `your coverage guideline: ${esc(x.guideline)} · ${where} in its order` : esc(x.why)}</span></span>${seg}</div>
-    ${rows ? `<div class="dp-rrow th"><span>Player</span><span>Overall</span><span>Press-man</span><span>Zone</span><span>Best in</span><span>Order</span></div>${rows}` : `<div class="empty">No ${k.pos === "S" ? "safeties" : "corners"} on ${where} yet.</div>`}
+    ${rows ? `<div class="dp-rrow th"><span>Player</span><span>Overall</span><span>Press-man</span><span>Zone</span><span>Best in</span><span>Order</span></div>${rows}` : stEmpty("", `No ${k.pos === "S" ? "safeties" : "corners"} on ${where} yet.`)}
     <div class="dp-foot">${esc(x.why)} "Order" is the board with your guideline's weight; "talent" the order on ability alone.</div></div></div>`;
 }
 for (const name of ["recruit_board", "draftboard"]) {

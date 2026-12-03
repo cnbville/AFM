@@ -238,7 +238,7 @@ MOVEBAR_EXTRA.fcboard = (ids) => {
 // after their coordinator's film; nothing goes out until you sign. With
 // the board handed to your staff, its offers and pulls wait here too.
 function l7Word(ch) {
-  if (!ch) return '<div class="empty">Your staff has nothing for you yet.</div>';
+  if (!ch) return stEmpty("", "Your staff has nothing for you yet.");
   const who = (r) => `${coachLink(r.coach.id, r.coach.name)}${r.film ? ` <small class="sub">· film: ${coachLink(r.film.id, r.film.name)}</small>` : ""}`;
   const wait = ch.waiting.length
     ? table("l7w", [
@@ -252,7 +252,7 @@ function l7Word(ch) {
         { k: "why", t: "His word", l: true, wrap: true, f: (r) => `<small>${esc(r.why)}</small>` },
         { k: "act", t: "", l: true, f: (r) => `<span class="fc-rowacts"><button class="st-btn small primary" data-fc="l7sign" data-id="${r.id}">${r.pull ? "Pull it" : "Offer"}</button><button class="st-btn small glass" data-fc="l7decline" data-id="${r.id}">Decline</button></span>` },
       ], ch.waiting, { sort: null })
-    : `<div class="empty">Nothing waits for your word. Your position coaches bring their recruits on Mondays.</div>`;
+    : stEmpty("", "Nothing waits for your word.", "Your position coaches bring their recruits on Mondays.");
   const done = ch.answered.length
     ? `<div class="panel"><h2>Answered <small>the last season of your word</small></h2><div class="items">${ch.answered.slice(0, 14).map((r) => `<div class="item"><span class="when">${esc(r.answered || r.date)}</span><span>${playerLink(r.id, r.name)} <small class="sub">${esc(r.pos)}</small> · ${coachLink(r.coach.id, r.coach.name)} ${r.pull ? "wanted the offer back" : "wanted him"} · <b>${esc({ Signed: "you signed it", Declined: "you overruled him", Lapsed: "he went elsewhere first" }[r.answer] || r.answer)}</b></span></div>`).join("")}</div></div>`
     : "";
@@ -261,7 +261,7 @@ function l7Word(ch) {
     ${wait}</div>${done}`;
 }
 function l7Passed(ch) {
-  if (!ch || !ch.passed.length) return '<div class="empty">Your staff hasn\'t passed on anyone the services rate.</div>';
+  if (!ch || !ch.passed.length) return stEmpty("", "Your staff hasn't passed on anyone the services rate.");
   return `<div class="panel"><h2>Passed on <small>the recruits your staff passed on, with who, when and why${ch.flags ? ` · ${ch.flags} flagged where the public and your staff disagree most` : ""}</small></h2>
     ${table("l7p", [
       { k: "name", t: "Recruit", l: true, f: (r) => `${playerLink(r.id, r.name)} <small class="sub">${esc(r.pos)} · ${esc(r.cls)}</small>${r.flag ? ' <span class="st-pill warn" title="The services rate him far above your staff">Public and staff disagree</span>' : ""}${r.back ? ' <span class="st-pill">Back on your board</span>' : ""}` },
@@ -296,7 +296,7 @@ async function fcTargets(x, k) {
   const shelf = list.slice(0, 12);
   if (!shelf.length) {
     const signed = x.rows.filter((r) => r.standing === "signed").length;
-    return `<div class="panel"><div class="empty">${signed ? `Every name on your board has decided: ${fcPlural(signed, "recruit")} signed with you. ` : "Your board is empty. "}${fcLink("recruit_find", "Find recruits")} in your footprint and add them, or let your coordinator build it.</div></div>`;
+    return `<div class="panel">${stEmpty("", signed ? `Every name on your board has decided: ${fcPlural(signed, "recruit")} signed with you.` : "Your board is empty.", "Find recruits in your footprint and add them, or let your coordinator build it.", { label: "Find recruits", screen: "recruit_find" })}</div>`;
   }
   if (!k.sel || !x.rows.some((r) => r.id === k.sel)) k.sel = shelf[0].id;
   const posters = shelf
@@ -341,7 +341,7 @@ function fcFile(f, ctx, compact) {
     ? f.schools
         .map((s) => `<div class="fc-school ${s.yours ? "yours" : ""}"><span class="fc-n">${s.n}</span>${mark(s.team, 28)}<span><b>${teamLink(s.team)}</b><small>${esc(s.status)}</small></span>${s.pill ? `<span class="st-pill ${s.pill === "Leads" ? "good" : "gold"}">${esc(s.pill)}</span>` : ""}</div>`)
         .join("")
-    : '<div class="empty">No offers yet. The first one is remembered.</div>';
+    : stEmpty("", "No offers yet.", "The first one is remembered.");
   const read = `<div class="fc-read"><div><span class="l7-pair">${range(f.read, null, { p: f.id, k: "ovr" })}${yourRange(f.yours, undefined, { p: f.id, k: "ovr" })}</span></div><div><b>${fcPot(f.pot)}</b>${f.pot ? `<small class="sub">How sure: ${esc(words(f.pot.sure))}</small>` : ""}</div></div>
     ${f.pot && f.pot.hints && f.pot.hints.length ? `<div class="fc-hints">${f.pot.hints.map((h) => `<span class="st-fact">${esc(fcCap(h))}</span>`).join("")}</div>` : ""}
     <small class="sub">Read by ${esc(f.reader)}${f.reader_role ? `, your ${esc(f.reader_role)}` : ""}.${f.on_board ? "" : " Add him to your board and the read narrows as your staff works him."}</small>`;
@@ -377,7 +377,7 @@ function fcFile(f, ctx, compact) {
   if (compact) {
     return `<section class="fc-file warm">${left}${mid}${right}</section>`;
   }
-  return `<section class="fc-file warm">${left}${mid}${right}</section>${plPanel(f.pulls, { wrap: true })}<div class="grid3">${family}${history || '<div class="panel"><h2>Visits and contacts</h2><div class="empty">He hasn\'t been on your campus yet.</div></div>'}${early || '<div class="panel"><h2>His offers in order</h2><div class="empty">No offers yet.</div></div>'}</div>`;
+  return `<section class="fc-file warm">${left}${mid}${right}</section>${plPanel(f.pulls, { wrap: true })}<div class="grid3">${family}${history || ('<div class="panel"><h2>Visits and contacts</h2>' + stEmpty("", "He hasn't been on your campus yet.") + '</div>')}${early || ('<div class="panel"><h2>His offers in order</h2>' + stEmpty("", "No offers yet.") + '</div>')}</div>`;
 }
 
 // Your own film session on him (bug 82): today, on your own film hours;
@@ -519,7 +519,7 @@ function fcPlan(x) {
   const dates = x.calendar.dates.map((d) => `<div class="item"><span class="when">${esc(d.date)}<br><small>${fcIn(d.in)}</small></span><span>${esc(d.text)}</span></div>`).join("");
   const homes = x.homes.length
     ? x.homes.map((h) => `<div class="item"><span class="when">${esc(h.date)}</span><span><span class="teamcell">${mark(h.opp, 20)}<span>vs ${teamLink(h.opp)}</span></span>${h.officials ? ` <small class="sub">· ${fcPlural(h.officials, "official visit")} set</small>` : ""}</span></div>`).join("")
-    : '<div class="empty">No home games left this season.</div>';
+    : stEmpty("", "No home games left this season.");
   return `<div class="grid2">
     <div style="display:grid;gap:18px">
       <div class="panel"><h2>Class of ${c.year} by position <small>your staff's plan: how many it would chase at each spot, on scholarship</small></h2>
@@ -528,7 +528,7 @@ function fcPlan(x) {
       <div class="panel"><h2>Who runs what <small>hand any of it to your staff, take it back any day</small></h2>${duties}${fill}</div>
     </div>
     <div style="display:grid;gap:18px">
-      <div class="panel"><h2>The recruiting calendar <small>${esc(x.calendar.today)} · ${esc(x.calendar.period)}</small></h2><div class="items">${dates || '<div class="empty">Nothing ahead this year.</div>'}</div></div>
+      <div class="panel"><h2>The recruiting calendar <small>${esc(x.calendar.today)} · ${esc(x.calendar.period)}</small></h2><div class="items">${dates || stEmpty("", "Nothing ahead this year.")}</div></div>
       <div class="panel"><h2>Home weekends <small>official visits in the fall come on these</small></h2><div class="items">${homes}</div></div>
     </div></div>`;
 }
@@ -611,7 +611,7 @@ screens.portal_file = async (a) => {
   const [c1, c2] = f.colors || ["#444", "#222"];
   const schools = f.schools.length
     ? f.schools.map((s) => `<div class="fc-school ${s.yours ? "yours" : ""}"><span class="fc-n">${s.n}</span>${mark(s.team, 28)}<span><b>${teamLink(s.team)}</b><small>${esc(s.status)}</small></span>${s.pill ? `<span class="st-pill good">${esc(s.pill)}</span>` : ""}</div>`).join("")
-    : `<div class="empty">${f.shopping ? "Nobody has a place for him yet." : "He isn't shopping."}</div>`;
+    : stEmpty("", f.shopping ? "Nobody has a place for him yet." : "He isn't shopping.");
   const read = `<div class="fc-read"><div><span class="l7-pair">${range(f.read, null, { p: f.id, k: "ovr" })}${yourRange(f.yours, undefined, { p: f.id, k: "ovr" })}</span></div><div><b>${fcPot(f.pot)}</b>${f.pot ? `<small class="sub">How sure: ${esc(words(f.pot.sure))}</small>` : ""}</div></div>
     <small class="sub">Read by ${esc(f.reader)}${f.reader_role ? `, your ${esc(f.reader_role)}` : ""}, from his college tape.</small>`;
   const next = (f.visits || []).find((v) => v.state === "Set");
@@ -633,10 +633,10 @@ screens.portal_file = async (a) => {
   const right = `<div class="fc-right">${fcPortalMoves(f)}${fcPortalVisits(f)}</div>`;
   const talks = f.talks.length
     ? `<div class="items">${f.talks.map((t) => `<div class="item"><span class="when">${esc(t.date)}</span><span><b>${esc(t.place)}</b> · sold ${esc(t.pitch.toLowerCase())}<br><small class="sub">${esc(t.how)}</small></span></div>`).join("")}</div>`
-    : '<div class="empty">You haven\'t talked to him yet. Every staff with a place for him has called.</div>';
+    : stEmpty("", "You haven't talked to him yet.", "Every staff with a place for him has called.");
   const visits = f.visits.length
     ? `<div class="items">${f.visits.map((v) => `<div class="item"><span class="when">${esc(v.date)}</span><span><b>${esc(v.kind)}</b> · ${esc(v.state)}${v.note ? `<br><small class="sub">${esc(v.note)}</small>` : ""}</span></div>`).join("")}</div>`
-    : '<div class="empty">He hasn\'t been on your campus.</div>';
+    : stEmpty("", "He hasn't been on your campus.");
   const go = fcGoto([["portal_desk", "Transfer portal"], ["player", "His player page", { id: f.id }], ["nil_desk", "NIL"], ["depth", "Depth chart"]]);
   fcScrollTo(a, "fc-stand", "fc-race");
   return `<div class="film"><div class="pad fc-pad">
@@ -655,7 +655,7 @@ screens.portal_file = async (a) => {
 // visit, one of his open dates on the NCAA calendar (the same moves as his
 // file's Plan a visit).
 async function fcInvite(x) {
-  if (!x.targets.length) return `<div class="panel"><h2>Invite a recruit</h2><div class="empty">Nobody on your board to invite: ${fcLink("recruit_board", "add recruits to your board")}.</div></div>`;
+  if (!x.targets.length) return `<div class="panel"><h2>Invite a recruit</h2>${stEmpty("", "Nobody on your board to invite.", "", { label: "Add recruits to your board", screen: "recruit_find" })}</div>`;
   const k = keep("fcvinv", { id: null, kind: null });
   if (!x.targets.some((t) => t.id === k.id)) k.id = x.targets[0].id;
   let o;
@@ -693,7 +693,7 @@ screens.visits_desk = async () => {
         { k: "note", t: "His answer", l: true, wrap: true },
         { k: "act", t: "", l: true, f: (r) => `<button class="st-btn small glass" data-fc="vcancel" data-id="${r.id}" data-kind="${r.key}">Call off</button>` },
       ], x.ahead, { empty: "Nothing set." })
-    : `<div class="panel"><div class="empty">No visits set. Invite a recruit above, or from his file on ${fcLink("recruit_board", "your board")}.</div></div>`;
+    : `<div class="panel">${stEmpty("", "No visits set.", "Invite a recruit above, or from his file on your board.", { label: "Open your board", screen: "recruit_board" })}</div>`;
   const past = table("fcvpast", [
     { k: "d", t: "Date", l: true, f: (r) => esc(r.date) },
     { k: "kind", t: "Visit", l: true },
@@ -709,7 +709,7 @@ screens.visits_desk = async () => {
     <div class="fc-legend">${legend.map(([k, t]) => `<span><i class="p-${k}"></i>${t}</span>`).join("")}</div>`;
   const homes = x.homes.length
     ? x.homes.map((h) => `<div class="item"><span class="when">${esc(h.date)}</span><span><span class="teamcell">${mark(h.opp, 20)}<span>vs ${teamLink(h.opp)}</span></span>${h.officials ? ` <small class="sub">· ${fcPlural(h.officials, "official visit")} set</small>` : ' <small class="sub">· no officials yet</small>'}</span></div>`).join("")
-    : '<div class="empty">No home games left this season.</div>';
+    : stEmpty("", "No home games left this season.");
   const rules = `<dl class="kv fc-rules"><dt>Official visits</dt><dd>Paid by you, 48 hours on campus. ${x.official_cap ? "Five per recruit and one per school" : "One per school, with no limit on how many a recruit takes (since 1 July 2023)"}; seniors from 1 September${x.junior_officials ? ", juniors 1 April to 30 June" : ""}. Never in a dead period.</dd>
     <dt>Unofficial visits</dt><dd>Paid by the family, any number, outside dead periods.</dd>
     <dt>Home visits</dt><dd>The head coach in his family's living room: seniors only, in a contact period, once a cycle.</dd>
@@ -872,7 +872,7 @@ screens.nil_desk = async () => {
   if (!x.era) {
     return `<div class="film">${fcHero({ label: `${teamLink(x.team)} · Money`, title: "NIL", line: "<span>Before 1 July 2021 a college player can't be paid for his name, image or likeness.</span>", panel: aid.length ? `<h2>Scholarships <small>${esc(cap.level_name || "")}</small></h2>${fcTiles(aid)}` : "" })}
   <div class="pad fc-pad"><div class="fc-bar"><span></span>${fcGoto([["roster", "Squad"], ["portal_desk", "Transfer portal"], ["recruit_board", "Recruiting board"]])}</div>
-    <div class="panel"><div class="empty">The NCAA's amateur rules hold: scholarships, cost of attendance and nothing more. NIL opens on 1 July 2021.</div></div></div></div>`;
+    <div class="panel">${stEmpty("", "The NCAA's amateur rules hold: scholarships, cost of attendance and nothing more.", "NIL opens on 1 July 2021.")}</div></div></div>`;
   }
   // Every NIL dollar is yours (Cain, 2026-11-07): you set each player's
   // revenue share and, from July 2025, his collective deal too, which NIL Go
@@ -944,13 +944,13 @@ screens.nil_desk = async () => {
   const parts = (p) => (two && p.coll ? ` <small class="sub">${money(p.school || 0)} + ${money(p.coll)} collective</small>` : "");
   const promised = x.promised.length
     ? x.promised.map((p) => `<div class="item"><span class="when">${money(p.nil)}</span><span>${playerLink(p.id, p.name, "Recruiting")} <small class="sub">· ${esc(p.pos)} · ${p.stars ? p.stars + "★" : "unrated"}${p.standing === "committed" ? " · committed" : p.standing === "signed" ? " · signed" : ""}</small>${parts(p)}</span></div>`).join("")
-    : '<div class="empty">No promises to recruits. Set one in a recruit\'s file.</div>';
+    : stEmpty("", "No promises to recruits.", "Set one in a recruit's file.", { label: "Open your board", screen: "recruit_board" });
   const portal = x.portal.length
     ? x.portal.map((p) => `<div class="item"><span class="when">${money(p.nil)}</span><span>${playerLink(p.id, p.name, "Recruiting")} <small class="sub">· ${esc(p.pos)} from ${teamLink(p.from)}</small>${parts(p)}</span></div>`).join("")
-    : '<div class="empty">No portal offers carry money.</div>';
+    : stEmpty("", "No portal offers carry money.");
   const hist = x.history.length
     ? `${stTable('class="warm"', `<tr><th class="l">Season</th><th>NIL budget</th><th>From boosters</th></tr>`, `${x.history.map((h) => `<tr><td class="l">${h.season}</td><td>${m(h.budget)}</td><td>${m(h.boosters)}</td></tr>`).join("")}`)}`
-    : '<div class="empty">No seasons yet.</div>';
+    : stEmpty("", "No seasons yet.");
   const cards = two
     ? `<div class="fc-nilcards"><div class="fc-nilcard"><b>Revenue share · you set it</b><span>The school pays it, under the House cap. Your number is his number.</span></div>
       <div class="fc-nilcard"><b>Collective deal · you set it</b><span>The boosters pay it. NIL Go reviews every deal and holds back whatever is past the range for a player like him.</span></div>
@@ -1001,7 +1001,7 @@ screens.walkons_desk = async () => {
   ];
   const mine = x.rows.length
     ? table("fcwo", cols, x.rows, { sort: "role", groupBy: null })
-    : `<div class="panel"><div class="empty">No walk-ons on the roster.${t.can ? " The open tryout below is the way to add one." : ""}</div></div>`;
+    : `<div class="panel">${stEmpty("", `No walk-ons on the roster.${t.can ? " The open tryout below is the way to add one." : ""}`)}</div>`;
   const came = t.came.length
     ? table("fcwot", [
         { k: "name", t: "Student", l: true, f: (r) => playerLink(r.id, r.name, "Recruiting") },
@@ -1016,10 +1016,10 @@ screens.walkons_desk = async () => {
       ], t.came, { sort: "grade", groupBy: null })
     : "";
   const tryout = t.held
-    ? `<div class="panel"><h2>The open tryout <small>held ${esc(t.held)} · ${fcPlural(t.came.length, "student")} came</small></h2><p class="sub">Keep any you want as walk-ons: no aid, a place on the squad, and the chance to earn a scholarship later. Each one kept takes a roster place.</p>${came || '<div class="empty">Nobody came out.</div>'}</div>`
+    ? `<div class="panel"><h2>The open tryout <small>held ${esc(t.held)} · ${fcPlural(t.came.length, "student")} came</small></h2><p class="sub">Keep any you want as walk-ons: no aid, a place on the squad, and the chance to earn a scholarship later. Each one kept takes a roster place.</p>${came || stEmpty("", "Nobody came out.")}</div>`
     : `<div class="panel"><h2>The open tryout <small>${esc(t.from)} to ${esc(t.to)}</small></h2>
       <p class="sub">Once a season, students already on campus try out for your staff: a forty, the drills, a day's look. Up to ${t.looks} come out. Your position coaches read them; nobody has a file.</p>
-      ${t.can ? '<div class="fc-acts"><button class="st-btn small primary" data-fc="wohold">Hold the tryout</button></div>' : `<div class="empty">${esc(t.why || "")}</div>`}</div>`;
+      ${t.can ? '<div class="fc-acts"><button class="st-btn small primary" data-fc="wohold">Hold the tryout</button></div>' : stEmpty("", esc(t.why || ""))}</div>`;
   return `<div class="film">${fcHero({ label: `${teamLink(x.team)} · Roster`, title: "Walk-ons", line: "<span>Scholarships for the walk-ons who earn one, and the open tryout</span>", panel })}
   <div class="pad fc-pad">
     <div class="fc-bar"><div class="st-label">Your walk-ons</div>${fcGoto([["roster", "Squad"], ["depth", "Depth chart"], ["nil_desk", "NIL"], ["recruit_find", "Find recruits"]])}</div>

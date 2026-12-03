@@ -712,7 +712,7 @@ screens.depth = async () => {
     <div class="h1">Depth chart</div><p class="sub">The order your team plays on game day, as the staff will dress it: a player listed at another spot shows where they would use him too, as small schools play their best athletes both ways. Where you set an order, the engine plays yours. Where a row names a spot (LT, MIKE, FS), the man in that row plays it. Players in grey after the line aren't in the game-day list.</p>
     ${stTabs('aria-label="Positions"', x.positions.map((p) => [p.pos, `${p.pos}${p.set_by_you ? " ●" : ""}`, p.controls === false ? { attrs: 'style="opacity:.5"', tip: `${boss}'s call` } : {}]), cur.pos, (v) => `data-act="dpos" data-p="${esc(v)}"`)}
     <div class="panel warm"><h2>${esc(cur.pos)} <small>${cur.starters} start · ${cur.set_by_you ? "your order" : !ctl ? `${esc(boss)}'s call: your job covers ${esc(seat.controls)}` : seat && !seat.head ? `the staff's order · you propose it, ${esc(boss)} has the last word` : "the staff's order"}</small></h2>
-    ${stTable('data-key="depth"', '<tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr>', rows, { pin: 2, empty: `<div class="empty">Nobody on the roster plays ${esc(cur.pos)}. On game day the staff gives the job to the best fit they have.</div>` })}
+    ${stTable('data-key="depth"', '<tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr>', rows, { pin: 2, empty: stEmpty("", `Nobody on the roster plays ${esc(cur.pos)}. On game day the staff gives the job to the best fit they have.`) })}
     <div style="display:flex;gap:10px">${cur.set_by_you ? '<button class="st-btn small glass" data-act="dreset">Give it back to the staff</button>' : ""}</div></div>
   </div></div>`;
 };
@@ -732,13 +732,13 @@ screens.schedule = async (a) => {
   const games = x.games.map((g) => `<tr><td class="l">${esc(g.week ? "Wk " + g.week : "")} ${esc(g.date || "")}</td><td class="l">${esc(g.at)} ${teamLink(g.opp)}${g.name ? ` <span class="st-pill gold">${esc(g.name)}</span>` : ""}${g.conf ? ' <span class="muted">conf</span>' : ""}</td><td class="l muted">${esc((g.why || []).join(", "))}</td><td class="l">${schedLine(g.line)}</td><td>${g.result ? `<b>${esc(g.result)}</b>` : '<span class="muted">' + esc(g.kick || "") + "</span>"}</td></tr>`).join("");
   const kept = x.box_scores.map((g) => `<div class="item"><span class="when">${esc(g.date)}</span><span><a class="link" data-go="game" data-index="${g.index}">${esc(g.away)} ${g.score[1]} at ${esc(g.home)} ${g.score[0]}</a></span></div>`).join("");
   return `<div class="film"><div class="pad"><div class="h1">${esc(x.team.name)} schedule</div>
-    ${stTable('class="warm"', '<tr><th class="l">Date</th><th class="l">Opponent</th><th class="l">Why it matters</th><th class="l" title="Your side of the betting line, the total, and how the game went against it">Line</th><th>Result</th></tr>', games, { noun: ["game", "games"], empty: '<div class="empty">The schedule comes out with the season.</div>' })}
+    ${stTable('class="warm"', '<tr><th class="l">Date</th><th class="l">Opponent</th><th class="l">Why it matters</th><th class="l" title="Your side of the betting line, the total, and how the game went against it">Line</th><th>Result</th></tr>', games, { noun: ["game", "games"], empty: stEmpty("", "The schedule comes out with the season.") })}
     ${kept ? `<div class="panel"><h2>Game pages <small>box score and every play</small></h2><div class="items">${kept}</div></div>` : ""}</div></div>`;
 };
 
 screens.games = async () => {
   const x = await api("games");
-  return `<div class="pad"><div class="h1">Game pages</div><div class="panel"><div class="items">${x.games.map((g) => `<div class="item"><span class="when">${esc(g.date)}</span><span><a class="link" data-go="game" data-index="${g.index}">${esc(g.away)} ${g.score[1]} at ${esc(g.home)} ${g.score[0]}</a></span></div>`).join("") || '<div class="empty">Your games show here once the season starts.</div>'}</div></div></div>`;
+  return `<div class="pad"><div class="h1">Game pages</div><div class="panel"><div class="items">${x.games.map((g) => `<div class="item"><span class="when">${esc(g.date)}</span><span><a class="link" data-go="game" data-index="${g.index}">${esc(g.away)} ${g.score[1]} at ${esc(g.home)} ${g.score[0]}</a></span></div>`).join("") || stEmpty("", "Your games show here once the season starts.", "", { label: "See the schedule", screen: "schedule" })}</div></div></div>`;
 };
 
 screens.game = async (a) => {

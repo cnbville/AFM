@@ -38,7 +38,7 @@ const dkLevel = () => ({ nfl: "nfl", other: "nfl", hs: "hs" }[seatLevel()] || "c
 // ---------- Your numbers (item 41, board 45) ----------
 screens.yournum = async () => {
   const x = await api("your_numbers", {});
-  if (x.error) return `<div class="pad sl dt">${pageHead({ kicker: "Data", title: "Your numbers" })}<div class="empty">${esc(x.error)}</div></div>`;
+  if (x.error) return `<div class="pad sl dt">${pageHead({ kicker: "Data", title: "Your numbers" })}${stEmpty("", esc(x.error))}</div>`;
   title("Your numbers", `${x.team.name} · ${x.year}`);
   setColors(x.team.colors);
   const five = (vals) => `<span class="dk-five">${vals.map((v) => `<i class="${dkTone(v)}" style="height:${v == null ? 2 : Math.max(4, v)}%" title="${v == null ? "no season" : dkOrd(v) + " percentile"}"></i>`).join("")}</span>`;
@@ -71,7 +71,7 @@ GOTO.yournum = () => [["Next opponent", "nextopp"], ["Situations", "situations"]
 screens.nextopp = async (a) => {
   const args = a && a.kind ? { kind: a.kind, id: Number(a.id) } : {};
   const x = await api("next_opponent", args);
-  if (x.error && !x.opp) return `<div class="pad sl dt">${pageHead({ kicker: "Data", title: "Next opponent" })}<div class="empty">${esc(x.error)}</div></div>`;
+  if (x.error && !x.opp) return `<div class="pad sl dt">${pageHead({ kicker: "Data", title: "Next opponent" })}${stEmpty("", esc(x.error))}</div>`;
   const o = x.opp;
   title("Next opponent", o.name);
   setColors(o.colors);
@@ -89,7 +89,7 @@ screens.nextopp = async (a) => {
   const last = (x.last || []).length ? tdPanel("Their last games", dkTable(["Date", "Opponent", "Score"], x.last.map((r) => [esc(r.date || `week ${r.week}`), `${r.home ? "vs" : "at"} ${dkTeam(r.opp)}`, `<b class="${r.score[0] > r.score[1] ? "td-up" : "td-dn"}">${r.score[0] > r.score[1] ? "W" : r.score[0] < r.score[1] ? "L" : "T"} ${r.score[0]}-${r.score[1]}</b>`]))) : "";
   const goto = gotoLine([["Game day", "gameday"], ["Their team data", "teamdata", o.ref], ["Your numbers", "yournum"], ["Situations", "situations"]]);
   return `<div class="pad sl dt dk">${pageHead({ kicker: `Data · advance scouting${x.group ? " · " + esc(x.group) : ""}`, title: `${mark(o, 30)} ${esc(o.name)}`, sub: `${when}${when ? " · " : ""}their ${x.year} numbers beside yours`, goto })}
-    ${x.error ? `<div class="empty">${esc(x.error)}</div>` : ""}${sides}${aiAskBox(x.ask, ["opponent"], "opp:" + o.name, { wrap: "panel", heading: "Their calls, in your words", sub: "the plays your staff has charted of their games", presets: [{ cmd: "ai_ask", args: { kind: "opponent" }, limit: 400 }] })}<div class="dk-grid">${tilt}${team}</div>${best}${tend ? `<h3 class="dt-h3">Their calls</h3>${tend}` : ""}${last}${dtSource(x.source)}</div>`;
+    ${x.error ? stEmpty("", esc(x.error)) : ""}${sides}${aiAskBox(x.ask, ["opponent"], "opp:" + o.name, { wrap: "panel", heading: "Their calls, in your words", sub: "the plays your staff has charted of their games", presets: [{ cmd: "ai_ask", args: { kind: "opponent" }, limit: 400 }] })}<div class="dk-grid">${tilt}${team}</div>${best}${tend ? `<h3 class="dt-h3">Their calls</h3>${tend}` : ""}${last}${dtSource(x.source)}</div>`;
 };
 GOTO.nextopp = () => [["Game day", "gameday"], ["Your numbers", "yournum"]];
 // The game day hub links its opponent's numbers (section 9's advance scouting).
@@ -118,12 +118,12 @@ screens.prospects = async (a) => {
     bar = dkPick(`${dkSel("prsel", "class", x.classes.map((c) => [c, `Class of ${c}`]), x.class)}${pos}<input class="ssel dk-state" data-act="prstate" placeholder="State, e.g. TX" value="${esc(K.state || "")}" maxlength="2">`);
     body = x.rows.length ? dkTable(["Rank", "Player", "Pos", "School", "State", "Stars", "Rating", "Pos rank", "State rank", "Offers", "Committed", "Games"],
       x.rows.map((r) => [r.rank.rank, linkTo("prospect", { id: r.id }, esc(r.name)), esc(r.pos), dkTeam(r.school), esc(r.state || ""), stars(r.rank.stars), esc(r.rank.rating), r.rank.pos_rank, r.rank.state_rank, r.offers, r.commit ? dkTeam(r.commit) : "", r.games]),
-      ["", "", "", "", "", "", "ClassScore", "", "", "", "", "Games"]) : `<div class="empty">The services haven't ranked this class yet.</div>`;
+      ["", "", "", "", "", "", "ClassScore", "", "", "", "", "Games"]) : stEmpty("", "The services haven't ranked this class yet.");
   } else {
     bar = dkPick(pos);
     body = x.rows.length ? dkTable(["Public", "Ours", "Player", "Pos", "School", "Class", "Age on draft day", "Games", "Dominator", "Best", "Breakout age"],
       x.rows.map((r) => [r.public ?? "–", r.ours ?? "–", `${linkTo("prospect", { id: r.id }, esc(r.name))}${r.declared ? ' <span class="tag soft">Declared</span>' : ""}`, esc(r.pos), dkTeam(r.team), esc(r.class), esc(r.age), r.games, esc(r.dominator || "–"), esc(r.best || "–"), esc(r.breakout || "–")]),
-      ["PublicRank", "", "", "", "", "", "", "Games", "Dominator", "Dominator", "BreakoutAge"]) : `<div class="empty">No draft prospects on the public board yet.</div>`;
+      ["PublicRank", "", "", "", "", "", "", "Games", "Dominator", "Dominator", "BreakoutAge"]) : stEmpty("", "No draft prospects on the public board yet.");
   }
   const goto = gotoLine([["Draft and recruiting", "draftdata"], ["Draft board", "draftboard"], ["Player analytics", "analytics"]]);
   return `<div class="pad sl dt dk">${pageHead({ kicker: "Data · prospects", title: "Prospects", sub: hs ? "A high school class in the services' order, with the numbers recruiting analysts keep." : `The ${x.draft} draft's prospects by the public board, with their production markers.`, goto })}${tabs("prtab", PR_TABS, tab)}${bar}<section class="panel dt-panel">${body}</section>
@@ -140,7 +140,7 @@ document.addEventListener("change", (ev) => {
 
 screens.prospect = async (a) => {
   const x = await api("prospect_card", { id: Number(a.id) });
-  if (x.error) return `<div class="pad"><div class="empty">${esc(x.error)}</div></div>`;
+  if (x.error) return `<div class="pad">${stEmpty("", esc(x.error))}</div>`;
   title(x.name, `${x.pos} · ${x.class}`);
   if (x.team && x.team.colors) setColors(x.team.colors);
   const read = x.read && x.read.now ? `<div><small data-h8="StaffRange">Your staff's read</small><b>${rnum(x.read.now[0])}–${rnum(x.read.now[1])}</b><small>${esc(x.read.role || "")}${x.read.looks ? ` · ${x.read.looks} looks` : ""}</small></div>` : `<div><small data-h8="StaffRange">Your staff's read</small><b>–</b><small>${esc((x.read && x.read.role) || "Not seen")}</small></div>`;
@@ -219,7 +219,7 @@ screens.draftdata = async (a) => {
   let x, body, bar = "";
   if (tab === "Draft") {
     x = await api("draft_data", { tab: K.dtab || "rounds", from: K.from ? Number(K.from) : undefined, to: K.to ? Number(K.to) : undefined });
-    if (x.empty) body = `<div class="empty">${esc(x.empty)}</div>`;
+    if (x.empty) body = stEmpty("", esc(x.empty));
     else {
       bar = dkPick(dtSeg("dddtab", DD_DRAFT, x.tab));
       body = ddDraft(x);
@@ -227,11 +227,11 @@ screens.draftdata = async (a) => {
   } else if (tab === "Recruiting") {
     x = await api("recruit_data", { tab: K.rtab || "classes", division: K.division || undefined, year: K.year ? Number(K.year) : undefined });
     bar = dkPick(`${dtSeg("ddrtab", DD_REC, x.tab)}${dkSel("dksel", "division", (x.divisions || []).map((d) => [d, d]), x.division, "draftdata")}${(x.years || []).length ? dkSel("dksel", "year", x.years.slice().reverse().map((y) => [y, `${y} class`]), x.year, "draftdata") : ""}`);
-    body = x.empty ? `<div class="empty">${esc(x.empty)}</div>` : ddRecruit(x);
+    body = x.empty ? stEmpty("", esc(x.empty)) : ddRecruit(x);
   } else {
     x = await api("portal_data", { division: K.division || undefined, year: K.pyear ? Number(K.pyear) : undefined });
     bar = dkPick(dkSel("dksel", "division", (x.divisions || []).map((d) => [d, d]), x.division, "draftdata"));
-    body = x.empty ? `<div class="empty">${esc(x.empty)}</div>` : ddPortal(x);
+    body = x.empty ? stEmpty("", esc(x.empty)) : ddPortal(x);
   }
   title("Draft and recruiting", tab);
   const goto = gotoLine([["Prospects", "prospects"], ["Coaches", "coachdata"], ["Draft board", "draftboard"]]);
@@ -258,7 +258,7 @@ function ddDraft(x) {
   const rows = x.rows.map((r) => [label(r), r.picks, dkP(r.hit), dkP(r.four), dkP(r.pro_bowl), dkN(r.games, 0), dkN(r.starts, 1), `<b class="${(r.over_pick || 0) > 0.005 ? "td-up" : (r.over_pick || 0) < -0.005 ? "td-dn" : ""}">${dkN(r.over_pick, 2)}</b>`]);
   const real = x.tab === "rounds" ? tdPanel("The real NFL, 1980-2015 drafts", dkTable(["Round", "4+ seasons", "Pro Bowl", "Games", "Seasons started"], x.rows.filter((r) => r.real).map((r) => [`Round ${r.label}`, dkP(r.real.four), dkP(r.real.pro_bowl), dkN(r.real.games, 0), dkN(r.real.seasons_started, 1)]))) : "";
   const yours = x.yours ? tdPanel(`${x.mine ? esc(x.mine.name) : "Your club"} by round`, dkTable(["Round", "Picks", "Hit rate", "Starts a pick", "Value over slot a pick"], x.yours.map((r) => [`Round ${r.label}`, r.picks, dkP(r.hit), dkN(r.starts, 1), dkN(r.over_pick, 2)]))) : "";
-  const pk = (list) => !list.length ? `<div class="empty">None yet: a class needs ${x.mature} seasons behind it.</div>` : dkTable(["Player", "Draft", "Pos", "Club", "School", "Games", "Starts", "Pro Bowls", "Over slot"], list.map((p) => [dkWho(p.player), `${p.year} · ${p.round}-${p.pick}`, esc(p.pos || ""), dkTeam(p.club), dkTeam(p.school), p.games, p.starts, p.pro_bowls, dkN(p.over, 1)]));
+  const pk = (list) => !list.length ? stEmpty("", `None yet: a class needs ${x.mature} seasons behind it.`) : dkTable(["Player", "Draft", "Pos", "Club", "School", "Games", "Starts", "Pro Bowls", "Over slot"], list.map((p) => [dkWho(p.player), `${p.year} · ${p.round}-${p.pick}`, esc(p.pos || ""), dkTeam(p.club), dkTeam(p.school), p.games, p.starts, p.pro_bowls, dkN(p.over, 1)]));
   const B = x.board;
   const board = B ? tdPanel("Your board against the draft", `<p class="muted small">${dkH("BoardRecord", "Board record")}: yours ${B.ours == null ? "–" : dkN(B.ours, 2)}, the public's ${B.public == null ? "–" : dkN(B.public, 2)}, over ${B.judged} graded players.</p>${(B.above || []).length ? dkTable(["Player", "Draft", "Pos", "Your rank", "Went", "Outcome"], B.above.map((r) => [dkWho(r.player), r.year, esc(r.pos), r.ours, r.pick ?? "–", r.outcome ?? "–"])) : ""}`) : "";
   const slots = tdPanel("Starts a season by pick", dkTable(["Picks", "Starts a season"], x.slots.map((s) => [esc(s.label), dkN(s.rate, 2)])));
@@ -311,7 +311,7 @@ screens.coachdata = async (a) => {
   ]);
   const head = ["Coach", "Team", "Since", "This season", "3 seasons", "Career", "Talent rank", "Unit rank", "Over talent", "Tendency", "Pay", "Through", "By season"];
   const keys = ["", "", "", "CoachPct", "CoachPct", "CoachPct", "TalentRank", "", "OverTalent", "", "", "", ""];
-  const body = rows.length ? dkTable(head, rows, keys) : `<div class="empty">${esc(x.note || "No unit seasons counted yet.")}</div>`;
+  const body = rows.length ? dkTable(head, rows, keys) : stEmpty("", esc(x.note || "No unit seasons counted yet."));
   const goto = gotoLine([["Draft and recruiting", "draftdata"], ["Situations", "situations", { tab: "4th downs and 2-point" }], ["Staff", "staff"]]);
   return `<div class="pad sl dt dk">${pageHead({ kicker: `Data · judging coaches · ${esc(x.group || "")}`, title: "Coaches", sub: `${esc(x.role_name || "")}s ranked by ${esc(x.measure || "")}, as a percentile at the level, through ${x.year ?? ""}.`, goto })}${bar}<section class="panel dt-panel">${body}</section>
     ${dtSource(`Units by season from the people tally; talent is ${x.talent_word || "not kept at this level"}; pay where a contract is public.`)}</div>`;
@@ -325,13 +325,13 @@ screens.moneydata = async (a) => {
   const args = { year: K.year ? Number(K.year) : undefined };
   if (K.kind && K.id != null) Object.assign(args, { kind: K.kind, id: K.id });
   const x = await api("money_data", args);
-  if (x.error && !x.team) return `<div class="pad"><div class="empty">${esc(x.error)}</div></div>`;
+  if (x.error && !x.team) return `<div class="pad">${stEmpty("", esc(x.error))}</div>`;
   title("Money", `${x.team.name} · ${x.year}`);
   setColors(x.team.colors);
   const years = (x.years || []).length ? dkSel("dksel", "year", x.years.map((y) => [y, String(y)]), x.year, "moneydata") : "";
   const bar = dkPick(`${years}${K.kind ? `<button class="st-btn glass" data-act="mdlevel" data-v="mine">Back to your team</button>` : ""}`);
   let body = "";
-  if (x.error) body = `<div class="empty">${esc(x.error)}</div>`;
+  if (x.error) body = stEmpty("", esc(x.error));
   else if (x.level === "hs") body = mdHs(x);
   else body = mdTeam(x);
   const goto = gotoLine([["Contracts", "contracts"], ["Team data", "teamdata", x.team.ref], ["Your numbers", "yournum"]]);
