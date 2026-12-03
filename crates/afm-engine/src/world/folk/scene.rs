@@ -114,6 +114,35 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// A meeting a head coach's staff takes as a matter of course, the
+    /// kind Continue's "Hand today's routine meetings to my staff" hands on
+    /// (the seed 402 sanity check, item 26, agreed by Cain 2026-12-01): the
+    /// recruiting phone work a program's recruiters make and return (a
+    /// call or message to a recruit, his family's call, a call to a
+    /// transfer), a parent's call, the commits' calls at a takeover and the
+    /// takeover's briefings that leave you notes. Anything with your boss,
+    /// the press, a player's own talk, a ruling, a hire or a deal, and the
+    /// head coach's own sit-downs (a home visit, an official visit's case,
+    /// a transfer's visit), stays yours. Which kinds: Claude's pick,
+    /// proposed, not confirmed.
+    pub fn routine(self) -> bool {
+        matches!(
+            self,
+            Kind::RecruitCall
+                | Kind::RecruitMessage
+                | Kind::FamilyCall
+                | Kind::PortalCall
+                | Kind::ParentCall
+                | Kind::Recruiting
+                | Kind::StaffReport
+                | Kind::Academic
+                | Kind::Trainer
+                | Kind::Tour
+                | Kind::Plan
+                | Kind::HireReaction
+        )
+    }
+
     /// A recruit or transfer conversation on the fact sheet (`pitch`).
     pub fn is_pitch(self) -> bool {
         matches!(
@@ -863,6 +892,18 @@ pub fn waiting(w: &World) -> Vec<&Scene> {
             _ => true,
         })
         .collect();
+    v.sort_by_key(|s| s.id);
+    v
+}
+
+/// Today's routine meetings (`Kind::routine`): every one that stops you,
+/// dated today or left from before, that you have neither held nor handed
+/// on, the ones whose hour is still ahead today too, in the order they
+/// came. Continue's "Hand today's routine meetings to my staff" hands
+/// them all on at once; a call made later today still rings.
+pub fn routine_today(w: &World) -> Vec<&Scene> {
+    let mut v: Vec<&Scene> =
+        w.folk.scenes.iter().filter(|s| !s.done && s.stops && s.date <= w.today && s.kind.routine()).collect();
     v.sort_by_key(|s| s.id);
     v
 }
