@@ -42,7 +42,12 @@ fn a_commitment_pop_up_and_its_letter_arrive_at_the_same_stop() {
             .expect("a high school recruit");
         p.stars = 4;
         p.cal.commit = Some((pi, today, false));
-        (p.name.clone(), p.player.id)
+        let him = (p.name.clone(), p.player.id);
+        // A move written by hand is on none of the kept lists the inbox
+        // reads (`world::kept`; the world's own writers note theirs): the
+        // lists start again, as a load starts them.
+        w.kept = Default::default();
+        him
     };
     ok(&mut g, "continue", json!({ "staff": true }));
     {

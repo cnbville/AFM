@@ -69,6 +69,10 @@ fn the_big_moments_carry_their_facts_and_play_again() {
         w.people[a].cal.commit = Some((pi, today, false));
         w.people[b].stars = 2;
         w.people[b].cal.commit = Some((pi, today, true));
+        // Moves written by hand are on none of the kept lists the inbox
+        // reads (`world::kept`; the world's own writers note theirs): the
+        // lists start again, as a load starts them.
+        w.kept = Default::default();
         (w.people[a].name.clone(), w.people[b].name.clone())
     };
     ok(&mut g, "continue", json!({ "staff": true }));
@@ -105,7 +109,9 @@ fn the_big_moments_carry_their_facts_and_play_again() {
         p.stars = 4;
         p.cal.offers = others;
         p.cal.commit = Some((pi, today, false));
-        p.name.clone()
+        let name = p.name.clone();
+        w.kept = Default::default();
+        name
     };
     ok(&mut g, "day", json!({}));
     assert!(ok(&mut g, "status", json!({}))["reveals"].as_u64().unwrap() >= 1, "a new recap counts as one to show");
