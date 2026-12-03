@@ -1090,9 +1090,12 @@ pub(crate) fn fence_pull(w: &World, p: &crate::world::Person, j: usize) -> f64 {
     }
 }
 
+/// Your team and its games (`facts::team_games`).
+type Covered = (Team, Vec<(Date, Team, bool)>);
+
 /// Your team and its games when the press follows it on day `d`: in
 /// season, from two weeks into the job (the NFL's from training camp).
-fn covered(w: &World, d: Date) -> Option<(Team, Vec<(Date, Team, bool)>)> {
+fn covered(w: &World, d: Date) -> Option<Covered> {
     let team = Team::seat(w)?;
     let since = w.folk.mine.since?;
     if since.days_to(d) < 14 {
