@@ -209,6 +209,7 @@ pub(crate) fn high_school_transfers(w: &mut World) {
             ""
         };
         p.note(format!("At {age} he transferred from {from_name} to {kind}{to_name}{why}{sit}."));
+        w.note_talent(i);
     }
     // Boarding away from home costs homesick kids (topic 4): one who wants
     // to be near home may go back after a year (proposed, not confirmed: up
@@ -245,6 +246,7 @@ pub(crate) fn high_school_transfers(w: &mut World) {
         p.sit_out = 0.0;
         let age = p.player.age;
         p.note(format!("Homesick at {age}, he left {from_name} and came home to play for {to_name}."));
+        w.note_talent(i);
     }
     // Crowded powerhouse depth charts push some kids out again for playing time.
     // The backups at powerhouses found on all cores, in person order; the
@@ -288,6 +290,7 @@ pub(crate) fn high_school_transfers(w: &mut World) {
         p.hs = t;
         let age = p.player.age;
         p.note(format!("At {age}, buried on {from_name}'s depth chart, he transferred to {to_name} to play."));
+        w.note_talent(i);
     }
     // Reclassifying: a few repeat a year or finish early to time their
     // college entry. Each on his own stream, so on all cores.
@@ -305,6 +308,8 @@ pub(crate) fn high_school_transfers(w: &mut World) {
             p.note("Reclassified to repeat a year of high school.");
         }
     });
+    // Schools and classes moved above: the talent rows read them again.
+    w.kept_talents_stale();
     let _ = year;
 }
 
@@ -470,6 +475,7 @@ pub(crate) fn boarding_freshmen(w: &mut World) {
         p.sit_out = 0.0;
         let age = p.player.age;
         p.note(format!("At {age} he left home to board at {to_name}."));
+        w.note_talent(i);
     }
 }
 
@@ -5426,6 +5432,7 @@ pub(crate) fn rate_underclass(w: &mut World, class_of: i32, d: Date, reach: [f64
         .collect();
     for &i in &members {
         w.people[i].stars = 0;
+        w.note_talent(i);
     }
     for &(i, read, _) in &scored {
         w.people[i].cal.service_read = Some(read).into();
@@ -5442,6 +5449,7 @@ pub(crate) fn rate_underclass(w: &mut World, class_of: i32, d: Date, reach: [f64
     let floor: Vec<u8> = order.iter().map(|x| floors.get(&x.0).copied().unwrap_or(0)).collect();
     for (x, stars) in order.iter().zip(service_stars_floored(&specialist, &floor, &quotas)) {
         w.people[x.0].stars = stars;
+        w.note_talent(x.0);
     }
     underclass_camps(w, &members, seed, reach[0]);
 }
@@ -5475,6 +5483,7 @@ fn underclass_camps(w: &mut World, members: &[usize], seed: u64, short: f64) {
         if p.player.position.is_specialist() {
             p.stars = 0;
             p.camp_stars = 0;
+            w.note_talent(i);
         }
     }
     let scale = w.options.scale * short;
@@ -5754,6 +5763,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         let floor: Vec<u8> = by_star.iter().map(|&k| floors.get(&pool[k].person).copied().unwrap_or(0)).collect();
         for (&k, stars) in by_star.iter().zip(service_stars_floored(&specialist, &floor, &quotas)) {
             w.people[pool[k].person].stars = stars;
+            w.note_talent(pool[k].person);
         }
         // Kickers, punters and long snappers get their own stars from the
         // camps (fix list 1.5); the camps find the snappers once a class,

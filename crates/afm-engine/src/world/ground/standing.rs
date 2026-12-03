@@ -1504,14 +1504,20 @@ const STAR: [f32; 6] = [0.2, 0.3, 1.0, 3.0, 8.0, 20.0];
 
 /// The talent each high school controls (GR27): its recruits by stars
 /// over the last four classes, plus one so every school counts a little.
+/// The people are read from their kept rows (`World::kept_talents`), in
+/// the people list's order, so each school adds the same weights in the
+/// same order as a walk of everyone.
 pub fn talents(w: &World) -> Vec<f32> {
     let mut t = vec![1.0f32; w.high_schools.len()];
     let first = w.year - 3;
-    for q in &w.people {
-        if q.class_of >= first && q.class_of <= w.year && q.hs < t.len() {
-            t[q.hs] += STAR[(q.stars as usize).min(5)];
+    w.kept_talents(|rows| {
+        for q in rows {
+            let hs = q.hs as usize;
+            if q.class_of >= first && q.class_of <= w.year && hs < t.len() {
+                t[hs] += STAR[(q.stars as usize).min(5)];
+            }
         }
-    }
+    });
     for a in w.alumni.iter().rev().take_while(|a| a.class_of >= first - 4) {
         if a.class_of >= first && a.class_of <= w.year && a.high_school < t.len() {
             t[a.high_school] += STAR[(a.stars as usize).min(5)];

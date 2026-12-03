@@ -476,3 +476,37 @@ fn the_world_plays_the_same_with_the_ground() {
         rmp_serde::to_vec_named(&on.ground).unwrap().len()
     );
 }
+
+/// Speed lane SP4b: the talent each school controls, read from the kept
+/// rows, is bit for bit what a walk of every person gives, every day of a
+/// year that moves high schoolers between schools, rates classes, signs
+/// them, reclassifies some and cleans up the list.
+#[test]
+fn the_kept_talent_rows_match_a_walk_of_everyone() {
+    const STAR: [f32; 6] = [0.2, 0.3, 1.0, 3.0, 8.0, 20.0];
+    fn walk(w: &World) -> Vec<u32> {
+        let mut t = vec![1.0f32; w.high_schools.len()];
+        let first = w.year - 3;
+        for q in &w.people {
+            if q.class_of >= first && q.class_of <= w.year && q.hs < t.len() {
+                t[q.hs] += STAR[(q.stars as usize).min(5)];
+            }
+        }
+        for a in w.alumni.iter().rev().take_while(|a| a.class_of >= first - 4) {
+            if a.class_of >= first && a.class_of <= w.year && a.high_school < t.len() {
+                t[a.high_school] += STAR[(a.stars as usize).min(5)];
+            }
+        }
+        t.iter().map(|x| x.to_bits()).collect()
+    }
+    let bits = |w: &World| standing::talents(w).iter().map(|x| x.to_bits()).collect::<Vec<u32>>();
+    let (mut w, _, _, _) = world();
+    let end = w.today.add(380);
+    let mut days = 0;
+    while w.today < end {
+        assert_eq!(bits(&w), walk(&w), "{}", date_text(w.today));
+        w.advance_day();
+        days += 1;
+    }
+    assert!(days > 360);
+}
