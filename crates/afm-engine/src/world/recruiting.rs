@@ -7638,6 +7638,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 }
                 // He signs today (`cal.signed` below): the inbox's list.
                 w.kept.note_day(today, i);
+                w.kept.note_signed(i, j);
                 let p = &mut w.people[i];
                 if let Some((t, amount)) = yours {
                     p.cal.nil_deal = Some(super::nil_bid::NilDeal {
