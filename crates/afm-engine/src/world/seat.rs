@@ -1313,6 +1313,7 @@ impl World {
             spared: Vec::new(),
             sandbox: Default::default(),
             kept_attrs: Vec::new(),
+            left: Vec::new(),
         });
         let home = employer.and_then(|e| super::front_office::market::state_of(self, e));
         if let Some(c) = self.career.as_mut() {
@@ -1476,6 +1477,11 @@ pub struct Career {
     /// Last in the struct, defaulted: a save from before loads empty.
     #[serde(default)]
     pub kept_attrs: Vec<KeptAttrsOf>,
+    /// What might have kept each man of yours who left by the portal, as
+    /// your staff read it the day he decided (sanity check J2), oldest
+    /// first. History: it stays when he lands, and when you move on.
+    #[serde(default)]
+    pub left: Vec<super::stay_seen::Left>,
 }
 
 /// One player's kept attribute middles, oldest season first.

@@ -168,13 +168,28 @@ pub struct Seer {
     mine: Option<usize>,
     div: Option<Division>,
     ctx: OnceCell<Arc<Ctx>>,
+    /// He is deciding today (J2): read him though his portal row may be
+    /// set already (a man held through a playoff run).
+    leaving: bool,
 }
 
 impl Seer {
     /// Reads nobody when you are not a college head coach.
     pub fn new(w: &World) -> Seer {
         let mine = super::front_office::program(w);
-        Seer { mine, div: mine.map(|j| w.programs[j].division), ctx: OnceCell::new() }
+        Seer { mine, div: mine.map(|j| w.programs[j].division), ctx: OnceCell::new(), leaving: false }
+    }
+
+    /// Your staff's read of a man of yours on the day he decides (sanity
+    /// check J2), on the day's read context his own read uses when there is
+    /// one (`recruiting::intents_day`), so the world's step never reads a
+    /// kept one.
+    pub(crate) fn leaving(w: &World, ctx: Option<Arc<Ctx>>) -> Seer {
+        let s = Seer { leaving: true, ..Seer::new(w) };
+        if let Some(ctx) = ctx {
+            let _ = s.ctx.set(ctx);
+        }
+        s
     }
 
     /// The day's read context for your division.
@@ -228,7 +243,11 @@ impl Seer {
     /// of the read needs.
     fn how_set(&self, w: &World, i: usize, mood: f32, now: bool) -> Option<Set> {
         let p = w.people.get(i)?;
-        if p.stage != Stage::College || p.college.is_none() || p.college != self.mine || p.cal.portal.is_some() {
+        if p.stage != Stage::College
+            || p.college.is_none()
+            || p.college != self.mine
+            || (p.cal.portal.is_some() && !self.leaving)
+        {
             return None;
         }
         let id = p.player.id;
@@ -466,4 +485,119 @@ pub(crate) fn forecast(w: &World, s: &Scene, i: usize, code: u32, e: &talks::Exp
     } else {
         " On staying: it may not move his lean to leave at all.".to_string()
     })
+}
+
+/// How a man of yours came to leave, for what might have kept him (sanity
+/// check J2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Gone {
+    /// He chose to go: your staff's read says what might have kept him.
+    Chose,
+    /// A graduate's last year somewhere else.
+    LastYear,
+    /// A move up a level after standing out below.
+    LevelUp,
+    /// The program sent him on: dismissed, cut or told he had no future.
+    Sent,
+    /// His school dropped football.
+    Dropped,
+}
+
+/// What might have kept a man of yours who left, as your staff read it on
+/// the day he decided (sanity check J2), kept at your seat for good: the
+/// portal memo, the news of his entry and his page read it, nothing in the
+/// world does. Words only, as codes into [`SET_WORDS`] and [`RISK_WORDS`]
+/// (one list) and [`KEEPS`].
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Left {
+    pub id: u32,
+    pub program: usize,
+    /// The day he decided.
+    pub date: Date,
+    pub gone: Gone,
+    /// How set your staff read him that day.
+    pub word: Option<u8>,
+    /// What would have kept him, the biggest first.
+    pub keep: Vec<u8>,
+}
+
+/// The levers, in [`Left::keep`]'s codes.
+pub const KEEPS: [&str; 4] = [ROLE, TRUST, MOOD, MONEY];
+
+impl Left {
+    /// The record for a man of yours deciding today, from your staff's read
+    /// of him (a man who chose to go) or how he came to leave.
+    pub(crate) fn new(w: &World, i: usize, program: usize, gone: Gone, read: Option<&Stay>) -> Left {
+        let read = read.filter(|_| gone == Gone::Chose);
+        let word = read.and_then(|r| SET_WORDS.iter().chain(RISK_WORDS.iter()).position(|x| *x == r.word));
+        let keep = read.map_or_else(Vec::new, |r| {
+            r.keep.iter().filter_map(|k| KEEPS.iter().position(|x| x == k)).map(|k| k as u8).collect()
+        });
+        Left { id: w.people[i].player.id, program, date: w.today, gone, word: word.map(|k| k as u8), keep }
+    }
+
+    /// Your staff's words for how set he was the day he decided.
+    pub fn word(&self) -> Option<&'static str> {
+        self.word.and_then(|k| SET_WORDS.iter().chain(RISK_WORDS.iter()).nth(k as usize).copied())
+    }
+
+    /// What might have kept him, in a few words: "A word on his role next
+    /// fall, or earning his trust", or why nothing of yours would have.
+    pub fn kept(&self) -> String {
+        match self.gone {
+            Gone::Chose if self.keep.is_empty() => "Nothing of yours, as your staff read it".into(),
+            Gone::Chose => {
+                let v: Vec<&str> = self.keep.iter().filter_map(|&k| KEEPS.get(k as usize).copied()).collect();
+                let mut s = v.join(", or ").to_lowercase();
+                if let Some(f) = s.get(..1) {
+                    s = f.to_uppercase() + &s[1..];
+                }
+                s
+            }
+            Gone::LastYear => "Nothing of yours: he wanted his last year somewhere else".into(),
+            Gone::LevelUp => "Nothing of yours: he wanted to play a level up".into(),
+            Gone::Sent => "Nothing to keep: the program sent him on".into(),
+            Gone::Dropped => "Nothing of yours: his school dropped football".into(),
+        }
+    }
+
+    /// The whole line: your staff's read that day and what might have kept
+    /// him.
+    pub fn line(&self) -> String {
+        let kept = self.kept();
+        match (self.gone, self.word()) {
+            (Gone::Chose, Some(word)) => format!(
+                "Your staff's read the day he decided: {}. What might have kept him: {}{}.",
+                word.to_lowercase(),
+                kept.get(..1).map_or_else(String::new, str::to_lowercase),
+                kept.get(1..).unwrap_or("")
+            ),
+            (Gone::Chose, None) => format!("What might have kept him: {}.", kept.to_lowercase()),
+            _ => format!("{kept}."),
+        }
+    }
+}
+
+/// Keeps what might have kept a man of yours who is entering the portal
+/// today (J2): `read` is your staff's read before his own day's read ran
+/// (a man who asked to see you), else it is read now. Nothing for another
+/// program's man.
+pub(crate) fn note_left(w: &mut World, i: usize, program: usize, gone: Gone, read: Option<Stay>) {
+    if super::front_office::program(w) != Some(program) || w.career.is_none() {
+        return;
+    }
+    let read = match (gone, read) {
+        (Gone::Chose, None) => Seer::leaving(w, None).read(w, i),
+        (_, r) => r,
+    };
+    let left = Left::new(w, i, program, gone, read.as_ref());
+    if let Some(c) = w.career.as_mut() {
+        c.left.push(left);
+    }
+}
+
+/// What your staff read of a man of yours who left `program`, from the last
+/// time he decided to go on or before `on`.
+pub fn left_of(w: &World, id: u32, program: usize, on: Date) -> Option<&Left> {
+    w.career.as_ref()?.left.iter().rev().find(|l| l.id == id && l.program == program && l.date <= on)
 }

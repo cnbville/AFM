@@ -209,6 +209,7 @@ pub(crate) fn high_school_transfers(w: &mut World) {
             ""
         };
         p.note(format!("At {age} he transferred from {from_name} to {kind}{to_name}{why}{sit}."));
+        w.note_talent(i);
     }
     // Boarding away from home costs homesick kids (topic 4): one who wants
     // to be near home may go back after a year (proposed, not confirmed: up
@@ -245,6 +246,7 @@ pub(crate) fn high_school_transfers(w: &mut World) {
         p.sit_out = 0.0;
         let age = p.player.age;
         p.note(format!("Homesick at {age}, he left {from_name} and came home to play for {to_name}."));
+        w.note_talent(i);
     }
     // Crowded powerhouse depth charts push some kids out again for playing time.
     // The backups at powerhouses found on all cores, in person order; the
@@ -288,6 +290,7 @@ pub(crate) fn high_school_transfers(w: &mut World) {
         p.hs = t;
         let age = p.player.age;
         p.note(format!("At {age}, buried on {from_name}'s depth chart, he transferred to {to_name} to play."));
+        w.note_talent(i);
     }
     // Reclassifying: a few repeat a year or finish early to time their
     // college entry. Each on his own stream, so on all cores.
@@ -305,6 +308,8 @@ pub(crate) fn high_school_transfers(w: &mut World) {
             p.note("Reclassified to repeat a year of high school.");
         }
     });
+    // Schools and classes moved above: the talent rows read them again.
+    w.kept_talents_stale();
     let _ = year;
 }
 
@@ -470,6 +475,7 @@ pub(crate) fn boarding_freshmen(w: &mut World) {
         p.sit_out = 0.0;
         let age = p.player.age;
         p.note(format!("At {age} he left home to board at {to_name}."));
+        w.note_talent(i);
     }
 }
 
@@ -5441,6 +5447,7 @@ pub(crate) fn rate_underclass(w: &mut World, class_of: i32, d: Date, reach: [f64
         .collect();
     for &i in &members {
         w.people[i].stars = 0;
+        w.note_talent(i);
     }
     for &(i, read, _) in &scored {
         w.people[i].cal.service_read = Some(read).into();
@@ -5457,6 +5464,7 @@ pub(crate) fn rate_underclass(w: &mut World, class_of: i32, d: Date, reach: [f64
     let floor: Vec<u8> = order.iter().map(|x| floors.get(&x.0).copied().unwrap_or(0)).collect();
     for (x, stars) in order.iter().zip(service_stars_floored(&specialist, &floor, &quotas)) {
         w.people[x.0].stars = stars;
+        w.note_talent(x.0);
     }
     underclass_camps(w, &members, seed, reach[0]);
 }
@@ -5490,6 +5498,7 @@ fn underclass_camps(w: &mut World, members: &[usize], seed: u64, short: f64) {
         if p.player.position.is_specialist() {
             p.stars = 0;
             p.camp_stars = 0;
+            w.note_talent(i);
         }
     }
     let scale = w.options.scale * short;
@@ -5769,6 +5778,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         let floor: Vec<u8> = by_star.iter().map(|&k| floors.get(&pool[k].person).copied().unwrap_or(0)).collect();
         for (&k, stars) in by_star.iter().zip(service_stars_floored(&specialist, &floor, &quotas)) {
             w.people[pool[k].person].stars = stars;
+            w.note_talent(pool[k].person);
         }
         // Kickers, punters and long snappers get their own stars from the
         // camps (fix list 1.5); the camps find the snappers once a class,
@@ -8091,6 +8101,17 @@ impl Why {
             Why::Told => "not in the plans",
         }
     }
+    /// How he came to leave, for what might have kept him (J2).
+    fn gone(self) -> super::stay_seen::Gone {
+        use super::stay_seen::Gone;
+        match self {
+            Why::Graduate => Gone::LastYear,
+            Why::MoveUp => Gone::LevelUp,
+            Why::Dismissed | Why::Cut | Why::Told => Gone::Sent,
+            Why::ProgramDropped => Gone::Dropped,
+            Why::PlayingTime | Why::CoachingChange | Why::Steered | Why::Money | Why::SpringDepth => Gone::Chose,
+        }
+    }
     fn phrase(self) -> &'static str {
         match self {
             Why::PlayingTime => "short of snaps",
@@ -8365,12 +8386,28 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
 /// or staying.
 pub(crate) fn intents_day(w: &mut World) {
     let today = w.today;
+    // He reads his situation again on his day, after his talk with you
+    // (playtest bug 15): what you said, trust in you, his mood now.
+    let ctx = w
+        .portal_intents
+        .iter()
+        .any(|t| t.enters <= today)
+        .then(|| std::sync::Arc::new(super::stay_read::Ctx::new(w, super::staff::cycle_year(w))));
+    // Your staff's read of each before he decides (J2), on the same
+    // context, while his wish to leave is still on file: what might have
+    // kept him if he goes.
+    let mut reads: Vec<(u32, super::stay_seen::Stay)> = Vec::new();
+    if let Some(ctx) = ctx.as_ref() {
+        let seer = super::stay_seen::Seer::leaving(w, Some(ctx.clone()));
+        for t in w.portal_intents.iter().filter(|t| t.enters <= today) {
+            if let Some(st) = super::folk::person(w, t.id).and_then(|i| seer.read(w, i)) {
+                reads.push((t.id, st));
+            }
+        }
+    }
     let (due, rest): (Vec<Intent>, Vec<Intent>) =
         std::mem::take(&mut w.portal_intents).into_iter().partition(|t| t.enters <= today);
     w.portal_intents = rest;
-    // He reads his situation again on his day, after his talk with you
-    // (playtest bug 15): what you said, trust in you, his mood now.
-    let ctx = (!due.is_empty()).then(|| super::stay_read::Ctx::new(w, super::staff::cycle_year(w)));
     for t in due {
         let Some(i) = super::folk::person(w, t.id) else { continue };
         let p = &w.people[i];
@@ -8383,7 +8420,8 @@ pub(crate) fn intents_day(w: &mut World) {
         let p = &w.people[i];
         let link = super::folk::player_link(w, i);
         if p.cal.lean > t.bar {
-            if let Some(e) = enter_portal(w, i, t.program, today, today.add(t.decide_in), t.why) {
+            let read = reads.iter().position(|x| x.0 == t.id).map(|k| reads.swap_remove(k).1);
+            if let Some(e) = enter_portal(w, i, t.program, today, today.add(t.decide_in), t.why, read) {
                 w.calendar.post(e);
             }
             w.portal_pending.push(i);
@@ -8418,8 +8456,19 @@ pub(crate) fn intents_day(w: &mut World) {
 }
 
 /// A player's portal entry is set (T3): his NIL deal ends, and a starter's
-/// or blue-chip's entry is news on his day.
-fn enter_portal(w: &mut World, i: usize, c: usize, entered: Date, decide_by: Date, why: Why) -> Option<Event> {
+/// or blue-chip's entry is news on his day. For a man of yours, your
+/// staff's read of what might have kept him is kept (J2): `read` when it
+/// was taken before his own day's read, else read now.
+fn enter_portal(
+    w: &mut World,
+    i: usize,
+    c: usize,
+    entered: Date,
+    decide_by: Date,
+    why: Why,
+    read: Option<super::stay_seen::Stay>,
+) -> Option<Event> {
+    super::stay_seen::note_left(w, i, c, why.gone(), read);
     if w.logging() {
         let p = &w.people[i];
         w.log_why(super::wlog::Why::PortalEntry {
@@ -8524,7 +8573,7 @@ fn release_held(w: &mut World, market: &mut PortalMarket) {
             ask.push((h.person, entered, h.decide_in, h.why, bar));
             continue;
         }
-        if let Some(e) = enter_portal(w, h.person, h.program, entered, entered.add(h.decide_in), h.why) {
+        if let Some(e) = enter_portal(w, h.person, h.program, entered, entered.add(h.decide_in), h.why, None) {
             w.calendar.post(e);
         }
         if let Some(e) = w.people[h.person].cal.portal.as_mut() {
@@ -8543,10 +8592,17 @@ fn release_held(w: &mut World, market: &mut PortalMarket) {
 /// proposed, not confirmed): before the portal a transfer needed his
 /// school's release and sat a year, so about half as many moved; the first
 /// portal years about four in five. The one-time free transfer and NIL
-/// (2021) set the 2022 flow (NCAA: 2,918 FBS entrants); revenue sharing and
-/// roster limits grew it to about 4,200 (2024-25). From the 2025 season
-/// the single January window takes the players who would have waited for
-/// spring.
+/// (2021) set the 2022 flow (NCAA: 2,918 FBS entrants). Revenue sharing,
+/// NIL and unlimited transfers took it to more than 4,900 FBS players in
+/// the 2025 cycle (ESPN, all players), about 1.68 times 2022. The world's
+/// count does not follow this factor one for one: cuts and dismissals do
+/// not grow with it and the spring window draws from the players the
+/// winter window left. So the 2023 and 2024 factors are sized on a world
+/// against the counts (audit item 20, seed 433, 2026-12-03: 1.45 gave
+/// FBS 3,434, 2.35 gives 5,271); 2023 sits between in the old proportion.
+/// From the 2025 season the single January window takes the players who
+/// would have waited for spring (× 1.3), under the House limit's flow
+/// (1.83: FBS nearly 4,000 in January 2026, On3, reported; the world 4,132).
 fn era_factor(label: i32, rule: crate::calendar::rules::TransferRule) -> f64 {
     use crate::calendar::rules::TransferRule;
     match rule {
@@ -8554,11 +8610,114 @@ fn era_factor(label: i32, rule: crate::calendar::rules::TransferRule) -> f64 {
         TransferRule::OpenPortal if label < 2020 => 0.8,
         TransferRule::OpenPortal if label < 2021 => 0.9,
         _ if label <= 2022 => 1.0,
-        _ if label == 2023 => 1.2,
-        TransferRule::January => 1.45 * 1.3,
-        _ => 1.45,
+        _ if label == 2023 => 1.6,
+        TransferRule::January => 1.83 * 1.3,
+        _ => 2.35,
     }
 }
+
+/// The last portal cycles' landings by the level a man left (audit item
+/// 20's FCS lane, agreed by Cain 2026-12-03): for each cycle (its label,
+/// the season just played), by origin division, the entrants who decided
+/// and those of them who landed at a Division I school. Kept in every
+/// year, spin-up included, unlike the trial log (`RecruitingLog::portal`).
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct PortalLandings {
+    /// (label, [decided, landed in Division I] by origin division), the
+    /// last two cycles.
+    pub cycles: Vec<(i32, [[u32; 2]; DIVISION_COUNT])>,
+}
+
+fn division_one(d: Division) -> bool {
+    matches!(d, Division::FBS | Division::FCS)
+}
+
+/// One portal decision into the landings tally.
+fn count_landing(w: &mut World, label: i32, from: Division, to: Option<Division>) {
+    let cycles = &mut w.portal_landings.cycles;
+    let k = match cycles.iter().position(|c| c.0 == label) {
+        Some(k) => k,
+        None => {
+            cycles.push((label, [[0; 2]; DIVISION_COUNT]));
+            cycles.sort_by_key(|c| c.0);
+            if cycles.len() > 2 {
+                cycles.remove(0);
+            }
+            match cycles.iter().position(|c| c.0 == label) {
+                Some(k) => k,
+                None => return,
+            }
+        }
+    };
+    let row = &mut cycles[k].1[from as usize];
+    row[0] += 1;
+    row[1] += to.is_some_and(division_one) as u32;
+}
+
+#[cfg(test)]
+pub(crate) fn count_landing_for_test(w: &mut World, label: i32, from: Division, to: Option<Division>) {
+    count_landing(w, label, from, to);
+}
+
+/// How much the landing odds weigh in the lean: his lean × (his level's
+/// odds over FBS's) to this power. Sized on real counts, not the world:
+/// FCS players enter at about 0.8 of FBS's rate per roster place (NCAA
+/// 2022: 0.85; ESPN, the 2025 cycle: 0.76) where 0.46 as many of its
+/// leavers land on a Division I roster (ESPN's rosters, 2025 to 2026), and
+/// ln 0.8 / ln 0.46 = 0.29. The world lands FCS entrants in Division I at
+/// 0.36 to 0.45 of FBS's (seed 453 history, 2012-2019), near real's 0.46
+/// (proposed, not confirmed).
+pub(crate) const LANDING_WEIGHT: f64 = 0.3;
+
+/// The fewest decided entrants at a level for its landing odds to be read.
+const LANDING_MIN: u32 = 30;
+
+/// Where a Division I player can go if he leaves (audit item 20's FCS
+/// lane, agreed by Cain 2026-12-03): his level's odds of landing at a
+/// Division I school in the last cycle, read against FBS's. The entry
+/// rates are sized on FBS players, so their landing odds are already in
+/// them; an FCS player has only lateral moves and the step up inside
+/// Division I, where an FBS backup also has FCS a step down with aid, so
+/// fewer FCS players who leave land in Division I (NCAA 2020-21: 36% of
+/// FCS entrants enrolled at a new school against 54% of FBS entrants;
+/// ESPN's rosters 2025 to 2026: 22% of FCS leavers on another listed
+/// roster against 48% of FBS leavers) and fewer leave, though not in the
+/// same proportion: a man who enters counts on being one who lands, and a
+/// step down still plays. So the odds weigh in at [`LANDING_WEIGHT`].
+/// Read from the tally, or from the trial log for a file saved before
+/// it. None when a level's cycle is too small to read; FBS reads 1.
+pub(crate) fn landing_read(w: &World, label: i32) -> [Option<f64>; DIVISION_COUNT] {
+    let mut by = [[0u32; 2]; DIVISION_COUNT];
+    if let Some(c) = w.portal_landings.cycles.iter().find(|c| c.0 == label) {
+        by = c.1;
+    } else {
+        for r in w.recruiting_log.portal.iter().filter(|r| r.year == label) {
+            let row = &mut by[r.from as usize];
+            row[0] += 1;
+            row[1] += (!r.returned && r.to.is_some_and(division_one)) as u32;
+        }
+    }
+    let odds = |d: Division| {
+        let [n, l] = by[d as usize];
+        (n >= LANDING_MIN && l > 0).then(|| l as f64 / n as f64)
+    };
+    let mut out = [None; DIVISION_COUNT];
+    if let Some(top) = odds(Division::FBS) {
+        out[Division::FBS as usize] = Some(1.0);
+        out[Division::FCS as usize] = odds(Division::FCS).map(|o| (o / top).powf(LANDING_WEIGHT));
+    }
+    out
+}
+
+/// A steered kid's lean after his first year (audit item 20's FCS lane,
+/// agreed by Cain 2026-12-03): his family's school, not his, pushes his
+/// lean this much, so he reads his whole situation and his level's
+/// landing odds like anyone else, in place of a flat 45% times the era,
+/// which sent every steered kid at the 2024 era. A typical backup's lean
+/// (0.18) becomes the old 45% (proposed, not confirmed).
+pub(crate) const STEERED_PUSH: f64 = 2.5;
+pub(crate) const STEERED_LEAN: &str = "at a school his family chose for him";
+const STEERED_STAYS: &str = "decided to stay at the school chosen for him";
 
 /// How close a player must be to a head coach to follow him to his new
 /// college head job: about a player he recruited with a season under him,
@@ -8948,14 +9107,10 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
                 continue;
             }
         }
-        // A kid steered to the wrong school decides once, after his first year, whether to leave.
-        if p.steered && p.player.age >= 18 {
-            if u < 0.45 * era {
-                entrants.push((i, Why::Steered));
-                continue;
-            }
-            steered_stays.push(i);
-        }
+        // A kid steered to the wrong school decides once, after his first
+        // year, whether to leave: on his lean, which his family's choice
+        // pushed at fall camp (`STEERED_PUSH`).
+        let steered = p.steered && p.player.age >= 18;
         // The lean built over the season (T3).
         // A coaching-change window after this cycle's winter window (your
         // February takeover, a head coach who left after it) draws only from
@@ -8965,6 +9120,8 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         if told.contains(&i) {
             if super::folk::roster_call::told_goes(seed, p.player.id) {
                 entrants.push((i, Why::Told));
+            } else if steered {
+                steered_stays.push(i);
             }
             continue;
         }
@@ -8984,9 +9141,21 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         };
         if go {
             let changed = p.cal.lean_events.iter().any(|e| e.1 == super::college::COACH_GONE);
-            entrants.push((i, if changed { Why::CoachingChange } else { Why::PlayingTime }));
+            entrants.push((
+                i,
+                if steered {
+                    Why::Steered
+                } else if changed {
+                    Why::CoachingChange
+                } else {
+                    Why::PlayingTime
+                },
+            ));
             bars.insert(i, bar);
             continue;
+        }
+        if steered {
+            steered_stays.push(i);
         }
         // A greedy starter at a poor program can be bought away.
         if p.last_role == Some(PlayingTime::Starter)
@@ -9029,8 +9198,18 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             }
         }
     }
+    // A steered kid who stayed has decided: his family's push comes out
+    // of his lean for the rest of the cycle.
+    let entered: std::collections::HashSet<usize> = entrants.iter().map(|e| e.0).collect();
     for i in steered_stays {
-        w.people[i].steered = false;
+        if entered.contains(&i) {
+            continue;
+        }
+        let p = &mut w.people[i];
+        p.steered = false;
+        if p.cal.lean_events.iter().any(|e| e.1 == STEERED_LEAN) {
+            super::college::lean_push(p, today, STEERED_STAYS, 1.0 / STEERED_PUSH);
+        }
     }
     // The AI's schools sell head starts on their stars moving up (C15).
     if which == PortalWindow::Winter {
@@ -9139,7 +9318,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         }
         cs_out.push(id as u32);
         *by_day.entry(entered_on).or_default() += 1;
-        events.extend(enter_portal(w, i, c, entered_on, entered_on.add(decide_in), why));
+        events.extend(enter_portal(w, i, c, entered_on, entered_on.add(decide_in), why, None));
     }
     for e in events {
         w.calendar.post(e);
@@ -10032,6 +10211,8 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         let id = w.people[i].player.id;
         let today = w.today;
         let record = |w: &mut World, to: Option<usize>, fell_through: bool, returned: bool| {
+            let landed = if returned { None } else { to.map(|j| w.programs[j].division) };
+            count_landing(w, label, from, landed);
             if w.recording {
                 w.recruiting_log.portal.push(super::PortalRecord {
                     year: label,

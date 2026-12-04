@@ -242,6 +242,7 @@ pub(crate) fn class_day(w: &mut World) -> bool {
                 let p = &mut w.people[i];
                 p.hs = new;
                 p.note(format!("{year}: zoned to the new {name}; moved from {old}"));
+                w.note_talent(i);
             } else if chance > 0.0 {
                 stayed += 1;
                 w.people[i].note(format!("{year}: zoned to the new {name}; chose to stay at {old}"));

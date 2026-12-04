@@ -53,6 +53,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess from past la
 - **Build.** Every man in the memo gets his line. Each line adds what might have kept him, from J1's function as it stood on the day he decided. Where nothing of yours would have changed it (a graduate, a move up), the line says so. The same line stays on the man's page.
 - **Realism.** Words only. No figure for money: the game never names money for you (Cain, 2026-11-08).
 - **Proof.** A test: two leavers with different top factors print different lines; the fourth man in a memo has a line.
+- **Built** 2026-12-04 (`world/stay_seen.rs`, `Left`, `note_left`, `left_of`, kept at your seat in `Career.left`; the memo in `lane_core/mail.rs`, the news line in `lane_help::news_why`, his page's "When he left you"; tests `tests/stay_seen.rs` and `lane_core/left_tests.rs`; how it works in `docs/reference/how-it-works/recruiting.md`, "What might have kept him"). The read is taken the day he decides: for a man who asked to see you, before his own day's read runs and on its context, so it is the read his decision stood on. Under Cain's night proxy, proposed, not confirmed: the words ("Your staff's read the day he decided: ... What might have kept him: ..."), that a graduate, a move up, a man the program sent on and a school that dropped football read as nothing of yours, and that the record stays for good as history.
 
 ### J3. My decisions as story beats
 

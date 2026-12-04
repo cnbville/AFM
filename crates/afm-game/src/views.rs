@@ -2833,7 +2833,21 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
         "offers": offers,
         "notes": notes,
         "stories": p.notes.iter().rev().take(20).collect::<Vec<_>>(),
+        "left": left_lines(w, id),
     }))
+}
+
+/// Each time he left a program of yours by the portal, newest first: the
+/// day he decided, the school, and what might have kept him as your staff
+/// read it that day (sanity check J2).
+fn left_lines(w: &World, id: u32) -> Vec<String> {
+    let Some(c) = w.career.as_ref() else { return Vec::new() };
+    c.left
+        .iter()
+        .rev()
+        .filter(|l| l.id == id)
+        .map(|l| format!("{}, left {}. {}", date_text(l.date), w.program_name(l.program), l.line()))
+        .collect()
 }
 
 /// A high schooler's NIL line (NIL update N3): what his deals bring a year,
