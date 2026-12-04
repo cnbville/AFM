@@ -31,15 +31,25 @@ fn a_morning_letter_tells_what_your_staff_did_and_only_then() {
     let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
     let job = jobs["jobs"][0]["ref"].clone();
     ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
+    // Every duty stays yours and the coordinator adds no targets of his
+    // own: a staff given the portal really lands the men still in it in
+    // February, so the only act on the list is the one this test writes.
+    {
+        let fo = &mut g.world.as_mut().unwrap().front_office;
+        for d in Duty::ALL {
+            fo.set_owner(d, Owner::You);
+        }
+        fo.fill_board = false;
+    }
 
     // A quiet stretch: nothing done, no letter.
     ok(&mut g, "holiday", json!({ "days": 2 }));
     assert!(letters(&mut g).is_empty(), "a day with no acts has no letter");
 
-    // Your staff signs a man in your name, with its reason.
+    // Your staff signs a man in your name, with its reason (written
+    // straight to the list, as `front_office::report` writes it).
     let (id, name) = {
         let w = g.world.as_mut().unwrap();
-        w.front_office.set_owner(Duty::Portal, Owner::Staff);
         let p = w.people.iter().find(|p| p.stage == Stage::College).unwrap();
         let (id, name) = (p.player.id, p.name.clone());
         let date = w.today;
