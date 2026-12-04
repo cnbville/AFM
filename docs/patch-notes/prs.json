@@ -4742,5 +4742,20 @@
   "players": true,
   "title": "Gaps noticed in the J8 lane (docs only)",
   "tldr": "The gaps noticed in sanity check J8 (the portal's opening day, #784), kept out of the code PR so it didn't conflict with other lanes' lines."
+ },
+ "788": {
+  "auto": false,
+  "bullets": [
+   "Keeping him has his coach ask him to stay, as before.",
+   "Letting him go has the coach tell him the staff won't stand in his way, and nothing is said to change his mind.",
+   "Finding out brings back the reason he gave and your staff's read of how set he is and what would keep him.",
+   "Each choice shows what it will do before you pick it, and what came of it shows in your People agenda.",
+   "Your pick can become your standing order for meetings handed on without the sheet, such as on holiday."
+  ],
+  "h": "7b8a58924541",
+  "look": "People, the hand-off sheet on a \"wants to talk about his future\" meeting.",
+  "players": true,
+  "title": "A handed stay-or-go talk carries what you want from it (sanity check J12)",
+  "tldr": "When you hand a player's stay-or-go meeting to your staff, you now choose what you want from it: keep him, let him go, or find out what he wants."
  }
 }
