@@ -1293,6 +1293,75 @@ fn up_words(w: &World, who: Who, lv: Level) -> String {
 
 /// A letter or memo to your inbox at the person's hour.
 pub(crate) fn post(w: &mut World, who: Who, d: Date, head: Head, subject: String, body: Vec<String>, loud: u8) {
+    let Some(m) = letter(w, who, d, head, subject, body, loud) else { return };
+    let Some(c) = w.career.as_mut() else { return };
+    if c.desk.has(m.id) {
+        return;
+    }
+    c.desk.mails.push(m);
+    c.desk.mails.sort_by_key(|m| (m.date, m.minute));
+}
+
+/// A routine change on your ground (a man who moved on, a new head coach
+/// or counselor): one line of the recruiting office's weekly digest, the
+/// Monday after, not a memo of its own (sanity check T6). Who it is about
+/// stays linked on his own page; the line says what changed.
+pub(crate) fn post_routine(w: &mut World, d: Date, line: String) {
+    let day = crate::world::desk::digest_day(d);
+    let you = crate::world::folk::scene::your_name(w);
+    let id = key(&[0x6A0E, day.0 as u64]);
+    let Some(c) = w.career.as_mut() else { return };
+    let blank = Mail {
+        id,
+        date: day,
+        minute: crate::world::desk::DIGEST_MINUTE,
+        head: Head::Memo,
+        org: String::new(),
+        org_line: "Recruiting".to_string(),
+        from: "Recruiting office".to_string(),
+        role: "Your staff".to_string(),
+        to: format!("{you}, Head Coach"),
+        subject: String::new(),
+        body: vec!["Coach, the week's changes among the people on your ground:".to_string()],
+        table: Vec::new(),
+        attach: Vec::new(),
+        sign: "Recruiting office".to_string(),
+        keys: (1 << 2) | (1 << 9),
+        about: None,
+        answers: Vec::new(),
+        answered: None,
+        answer_by: None,
+        read: false,
+        saved: false,
+        loud: 0,
+        ids: Vec::new(),
+        org_team: None,
+        why: Vec::new(),
+        count: 0,
+        leads: 0,
+        if_not: String::new(),
+        job: None,
+    };
+    c.desk.fold(blank, vec![line], &[], |n| {
+        format!("Your ground this week: {n} {}", crate::world::folk::noun(n as usize, "change"))
+    });
+}
+
+/// A man on your ground calls about a kid you didn't have (lane G4): one
+/// call a man a day, naming every kid he rang about, not a letter a kid
+/// (sanity check T6: a spring week brought 300 such letters from a few
+/// men). `kid` is the kid's player id; `body` the man's words about him.
+pub(crate) fn post_call_about(w: &mut World, who: Who, d: Date, kid: u32, name: &str, body: Vec<String>) {
+    let Some(mut m) = letter(w, who, d, Head::Email, String::new(), Vec::new(), 1) else { return };
+    m.id = key(&[0x6A0F, d.0 as u64, who_key(who)]);
+    let name = name.to_string();
+    let Some(c) = w.career.as_mut() else { return };
+    c.desk.fold(m, body, &[kid], |n| if n == 1 { format!("About {name}") } else { format!("About {n} kids") });
+}
+
+/// The letter `post` files, or none when you have no desk.
+fn letter(w: &World, who: Who, d: Date, head: Head, subject: String, body: Vec<String>, loud: u8) -> Option<Mail> {
+    w.career.as_ref()?;
     let mk = people::makeup(w, who);
     let from = people::name(w, who);
     let role = people::role(w, who);
@@ -1311,11 +1380,7 @@ pub(crate) fn post(w: &mut World, who: Who, d: Date, head: Head, subject: String
     };
     let text: Vec<u64> = subject.bytes().map(u64::from).collect();
     let id = key(&[0x6A0D, d.0 as u64, who_key(who), key(&text)]);
-    let Some(c) = w.career.as_mut() else { return };
-    if c.desk.has(id) {
-        return;
-    }
-    c.desk.mails.push(Mail {
+    Some(Mail {
         id,
         date: d,
         minute: mk.hour,
@@ -1345,8 +1410,7 @@ pub(crate) fn post(w: &mut World, who: Who, d: Date, head: Head, subject: String
         leads: 0,
         if_not: String::new(),
         job: None,
-    });
-    c.desk.mails.sort_by_key(|m| (m.date, m.minute));
+    })
 }
 
 /// A staff memo about a person (lane G4: an oversold kid), at his hour.

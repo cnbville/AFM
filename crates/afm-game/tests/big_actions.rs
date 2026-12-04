@@ -174,7 +174,12 @@ fn the_watch_names_a_move_made_without_asking() {
     w.programs[j].roster.push(gone);
 
     let was = big::print::of(w);
-    let c = w.programs[j].oc.unwrap();
+    // Any coach the program employs: a coordinator who left in the winter
+    // carousel is a vacancy until it is filled, so the offensive coordinator
+    // may be missing on the day the career starts.
+    let p = &w.programs[j];
+    let c =
+        p.oc.or(p.dc).or_else(|| p.position_coaches.iter().flatten().next().copied()).expect("a coach on the staff");
     let job = w.coaches[c].job.take();
     assert_eq!(was.changed(&big::print::of(w)), Some(big::Kind::Staff));
     w.coaches[c].job = job;

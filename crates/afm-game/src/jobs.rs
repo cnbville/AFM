@@ -625,6 +625,46 @@ fn sends_parts(agent: &ureq::Agent, url: &str) -> bool {
     agent.get(url).set("User-Agent", "AFM").set("Range", "bytes=0-0").call().is_ok_and(|r| r.status() == 206)
 }
 
+/// Pieces of the Mac app's update (about 115 MB): a quarter of a world's, so
+/// the file is cut into about fourteen and all eight lines stay busy.
+const UPDATE_PIECE: u64 = 8 << 20;
+
+/// The whole size of `url`, from the server's answer to a part of it
+/// (`Content-Range: bytes 0-0/<size>`), when it sends parts.
+fn part_total(agent: &ureq::Agent, url: &str) -> Option<u64> {
+    let r = agent.get(url).set("User-Agent", "AFM").set("Range", "bytes=0-0").call().ok()?;
+    if r.status() != 206 {
+        return None;
+    }
+    r.header("Content-Range")?.rsplit_once('/')?.1.trim().parse().ok()
+}
+
+/// Downloads the Mac app's update at `url` (`install_update` and
+/// `install_version` in app/src-tauri) the way a world comes down: in pieces
+/// over `LINES` connections. The updater's own download is one connection,
+/// which runs far below a fast home line (2026-12-03: about 1 MB a second, two
+/// minutes for 113 MB, on Cain's 700 Mbit line). `got` hears the bytes so far
+/// and the whole size (0 when the server won't say). The bytes are not
+/// checked here: the updater checks the signature before it installs them.
+pub fn fetch_update(url: &str, got: &mut dyn FnMut(u64, u64)) -> Result<Vec<u8>, String> {
+    fetch_one(url, UPDATE_PIECE, got)
+}
+
+/// One file into memory, in pieces of `piece` bytes when the server sends
+/// parts, else whole; it passes through a folder of its own in the temp folder.
+fn fetch_one(url: &str, piece: u64, got: &mut dyn FnMut(u64, u64)) -> Result<Vec<u8>, String> {
+    static NTH: AtomicUsize = AtomicUsize::new(0);
+    let size = part_total(&file_agent(), url).unwrap_or(0);
+    let nth = NTH.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("afm-update-{}-{nth}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let files = [("update".to_string(), size, url.to_string())];
+    let r = fetch_files(&files, &dir, piece, &|| false, &mut |n| got(n, size))
+        .and_then(|()| std::fs::read(dir.join(&files[0].0)).map_err(|e| e.to_string()));
+    let _ = std::fs::remove_dir_all(&dir);
+    r
+}
+
 /// Downloads `files` (name, size, url) into `dir`: in pieces over `LINES`
 /// connections when the server sends parts and every size is known, else one
 /// file after another on one connection. `got` hears the bytes so far (about
@@ -739,7 +779,7 @@ fn fetch_range(
         .call()
         .map_err(|e| e.to_string())?;
     if r.status() != 206 {
-        return Err(format!("the worlds page answered {} to a part", r.status()));
+        return Err(format!("the download page answered {} to a part", r.status()));
     }
     let mut from = r.into_reader();
     let mut out = std::fs::OpenOptions::new().write(true).open(path).map_err(|e| e.to_string())?;
@@ -788,8 +828,8 @@ fn fetch_in_turn(
     let (mut sum, mut buf) = (0u64, vec![0u8; 1 << 20]);
     for ((_, _, url), path) in files.iter().zip(paths) {
         let r = agent.get(url).set("User-Agent", "AFM").call().map_err(|e| match e {
-            ureq::Error::Status(code, _) => format!("The worlds page answered {code}."),
-            ureq::Error::Transport(t) => format!("Could not reach the worlds page ({t})."),
+            ureq::Error::Status(code, _) => format!("The download page answered {code}."),
+            ureq::Error::Transport(t) => format!("Could not reach the download page ({t})."),
         })?;
         let mut from = r.into_reader();
         let mut out = std::fs::File::create(path).map_err(|e| e.to_string())?;
@@ -851,7 +891,7 @@ pub fn download(shared: &Shared, worlds: &Path, tag: &str) -> Result<(), String>
 
 #[cfg(test)]
 mod tests {
-    use super::{Piece, fetch_files, newer_build, newest_first, pieces};
+    use super::{Piece, fetch_files, fetch_one, newer_build, newest_first, pieces};
     use serde_json::json;
     use std::collections::HashSet;
     use std::sync::{Arc, Mutex};
@@ -890,7 +930,9 @@ mod tests {
                         }
                         part.truncate(part.len() / 2);
                     }
-                    let _ = req.respond(tiny_http::Response::from_data(part).with_status_code(206));
+                    let range = format!("bytes {a}-{}/{}", a + part.len().max(1) - 1, body.len());
+                    let header = tiny_http::Header::from_bytes(&b"Content-Range"[..], range.as_bytes()).unwrap();
+                    let _ = req.respond(tiny_http::Response::from_data(part).with_status_code(206).with_header(header));
                 });
             }
         });
@@ -930,6 +972,21 @@ mod tests {
     #[test]
     fn a_download_without_parts_comes_whole() {
         fetch_back("whole", false);
+    }
+
+    /// The app's update: one file into memory, its size from the part's
+    /// answer, pieces mended as a world's are; whole when the server won't
+    /// send parts (its size then unknown).
+    #[test]
+    fn an_update_comes_in_pieces_or_whole() {
+        for parts in [true, false] {
+            let body = bytes(5, 12_345);
+            let url = serve(vec![body.clone()], parts, 1_000);
+            let mut last = (0, 0);
+            let back = fetch_one(&format!("{url}/0"), 1_000, &mut |n, of| last = (n, of)).unwrap();
+            assert_eq!(back, body, "parts {parts}");
+            assert_eq!(last, (12_345, if parts { 12_345 } else { 0 }), "parts {parts}");
+        }
     }
 
     #[test]

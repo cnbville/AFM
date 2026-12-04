@@ -181,6 +181,7 @@ pub fn list(w: &World, args: &Value) -> Value {
         "decisions": beside,
         "total": mails.len(),
         "unread": unread(w),
+        "quiet": quiet(w),
         "need": super::needs::count(w),
         "saved": mails.iter().filter(|m| m.saved).count(),
         "keywords": KEYWORDS.iter().zip(counts).map(|(k, n)| json!({ "name": k, "count": n })).collect::<Vec<_>>(),
@@ -264,6 +265,8 @@ pub fn open(w: &mut World, id: u64) -> Result<Value, String> {
         "clears_in": clears_in(today, &m),
         "notes": notes,
         "unread": unread(w),
+        "quiet": quiet(w),
+        "need": super::needs::count(w),
     }))
 }
 
@@ -293,7 +296,7 @@ pub fn set(w: &mut World, args: &Value) -> Result<Value, String> {
         c.desk.gone.extend(gone);
     }
     c.desk.clear_old(today);
-    Ok(json!({ "unread": unread(w) }))
+    Ok(json!({ "unread": unread(w), "quiet": quiet(w), "need": super::needs::count(w) }))
 }
 
 // ---- Notes (10g) ----
@@ -774,6 +777,13 @@ pub fn reveal_again(w: &World, n: Option<usize>, recap: Option<usize>) -> Value 
 /// Pinned under Continue (S10): mails waiting on an answer by a date.
 pub fn unread(w: &World) -> usize {
     w.career.as_ref().map_or(0, |c| c.desk.mails.iter().filter(|m| !m.read && shown(w, m)).count())
+}
+
+/// The unread mail that doesn't need you (sanity check T6): the inbox's
+/// badge counts what needs you (the open-decisions list, `needs::count`)
+/// and this counts quietly beside it.
+pub fn quiet(w: &World) -> usize {
+    w.career.as_ref().map_or(0, |c| c.desk.mails.iter().filter(|m| !m.read && shown(w, m) && !needs_you(w, m)).count())
 }
 
 /// Whether a letter's stamp has come on the clock (the six-part day: mail

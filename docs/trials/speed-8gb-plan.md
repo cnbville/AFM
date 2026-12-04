@@ -53,6 +53,8 @@ SP1 to SP7 and SP8's design start at once. They touch different code; SP5 and SP
 - Cause: each of the five reads 1.8 to 2.1 GB a visit, the size of the people list. Not traced one by one.
 - Fix: per screen, find the pass and read only what it shows (ids, rosters, kept lists). Leave `nil_medians` to SP7.
 - Done when: each reads a small part of that (aim: under 0.2 GB a visit) and shows the same as before.
+- Built 2026-12-02 (PR #745): Trends and Coaches. Not lean yet: Rivals, the cap board and the NIL desk, each needing a kept list.
+- The cap board's signees: agreed by Cain 2026-12-03 ("agree"), built 2026-12-04 (PR #797): each program keeps the men who signed there (`World::kept_signees`, `world/kept.rs`), so `counts::places_next` no longer walks everyone. On the full-size world (Louisville, career seed 7, second visit) the cap board went from 2.31 to 1.86 GB on 1 January and 1.94 to 1.47 GB on 12 February, the Squad's needs from 2.31 to 1.87 GB; every screen answer and the store fingerprints the same before and after. Not under 0.2 GB yet: what is left is the NIL medians (`recruiting::nil_medians` through `usual_deals`, a walk of everyone each visit), its own item.
 
 ### SP5, recruiting once a day (item 5)
 - Cause: `pays_recruit` works out a program's `RosterRead`, `told_ids`, `class_plan`, `share_bars` and `PaidLine` again for every recruit it weighs, and `recruit_bid` and `usual_nil_parts` call it for every rival offer. The all-programs read just above it already builds every program's line once. In the January to September run, `class_plan`, `leaving`, `share_standing` and `ahead_of_recruit` were 26% of all the time.

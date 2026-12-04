@@ -29,6 +29,11 @@
 //!   every writer of `hs` or `stars` on a man already read notes him
 //!   (`World::note_talent`), and a writer of many (`class_of`'s
 //!   reclassifying) starts it again (`World::kept_talents_stale`).
+//! - `signees`: everyone who signed with each program (the cap board's
+//!   next fall, `counts::places_next`). Every writer of `cal.signed` notes
+//!   the man and the program (`Kept::note_signed`); a man who enrolls,
+//!   asks out or signs again stays on the old list, and the reader asks
+//!   him again.
 //!
 //! People added to the end of the list since a list was built are read
 //! once when the list is next read (`seen`), so a new man needs no note.
@@ -75,6 +80,13 @@ impl TalentRow {
 }
 
 #[derive(Default)]
+struct Signees {
+    /// By program: everyone noted as signing there, in the order noted.
+    by_program: Vec<Vec<u32>>,
+    seen: usize,
+}
+
+#[derive(Default)]
 pub struct Kept {
     /// People by the day of a recruiting move (`None` until first read).
     days: Option<Days>,
@@ -85,6 +97,8 @@ pub struct Kept {
     /// Each person's talent row, one a person in the list's order, for
     /// the people read so far (`None` until first read).
     talents: Mutex<Option<Vec<TalentRow>>>,
+    /// Everyone who signed with each program.
+    signees: Mutex<Option<Signees>>,
 }
 
 /// Whose rows in `college_staff` a list holds.
@@ -150,6 +164,16 @@ impl Kept {
             && let Some(r) = rows.get_mut(i)
         {
             *r = TalentRow::of(p);
+        }
+    }
+
+    /// Person `i` signed with program `j` (`cal.signed`).
+    pub(crate) fn note_signed(&mut self, i: usize, j: usize) {
+        if let Some(v) = self.signees.get_mut().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            if v.by_program.len() <= j {
+                v.by_program.resize_with(j + 1, Vec::new);
+            }
+            v.by_program[j].push(i as u32);
         }
     }
 
@@ -269,5 +293,27 @@ impl World {
             rows.extend(self.people[rows.len()..].iter().map(TalentRow::of));
         }
         read(&rows[..n.min(rows.len())])
+    }
+
+    /// Everyone whose signing names program `j` (`cal.signed`), in the
+    /// people list's order; it may hold men whose signing is gone or
+    /// changed, so the reader asks each man again.
+    pub fn kept_signees(&self, j: usize) -> Vec<usize> {
+        let mut g = self.kept.signees.lock().unwrap_or_else(|e| e.into_inner());
+        let v = g.get_or_insert_with(Signees::default);
+        let n = self.people.len();
+        for (i, p) in self.people.iter().enumerate().skip(v.seen) {
+            if let Some(s) = p.cal.signed {
+                if v.by_program.len() <= s.program {
+                    v.by_program.resize_with(s.program + 1, Vec::new);
+                }
+                v.by_program[s.program].push(i as u32);
+            }
+        }
+        v.seen = n;
+        let Some(men) = v.by_program.get_mut(j) else { return Vec::new() };
+        men.sort_unstable();
+        men.dedup();
+        men.iter().map(|&i| i as usize).collect()
     }
 }

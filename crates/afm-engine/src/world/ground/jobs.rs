@@ -10,14 +10,15 @@
 //! Stranger, or Known if he sat in on your visits there or the man before
 //! him told him about you (Trusted or better with your staff). A school's
 //! counselor retires or moves on at the end of a tenure (`people::counselor`):
-//! the new one starts the same way.
+//! the new one starts the same way. Each change is a line of the recruiting
+//! office's weekly digest, not a memo of its own (sanity check T6,
+//! `standing::post_routine`).
 
 use super::Holder;
 use super::people::{self, COLLEGE, HS_STAFF, Who};
 use super::standing::{self, Level};
 use crate::calendar::Date;
 use crate::world::World;
-use crate::world::desk::Head;
 
 /// How long a head coaching job may stay open before the successor rule
 /// lapses (the build's pick, proposed, not confirmed).
@@ -91,7 +92,7 @@ fn moved(w: &mut World, prog: usize, who: Who, was: u32, now: u32, d: Date) {
         Some(to) => format!("{name} has left {from} for {to}. What you built with him goes with him."),
         None => format!("{name} is out at {from}. What you built with him stays with the man."),
     };
-    standing::post(w, who, d, Head::Memo, format!("{name} moves on"), vec![text], 1);
+    standing::post_routine(w, d, text);
     // The memory remembers the move.
     let a = w.ground.memories.partition_point(|m| m.who < who);
     let words = format!("followed him from {from}");
@@ -154,7 +155,7 @@ fn successors(w: &mut World, prog: usize, d: Date) {
                 "The man before him told him about you."
             };
             let text = format!("{name} is the new head coach at {school}. {how}");
-            standing::post(w, new, d, Head::Memo, format!("New coach at {school}"), vec![text], 1);
+            standing::post_routine(w, d, text);
             w.ground.set_told(new, lv as u8);
         }
     }
@@ -185,6 +186,6 @@ fn counselor_changed(w: &mut World, prog: usize, h: u32, d: Date) {
         let school = w.school_name(h as usize).to_string();
         let name = people::name(w, who);
         let text = format!("{school} has a new counselor, {name}. You start over with the new one.");
-        standing::post(w, who, d, Head::Memo, format!("New counselor at {school}"), vec![text], 1);
+        standing::post_routine(w, d, text);
     }
 }
