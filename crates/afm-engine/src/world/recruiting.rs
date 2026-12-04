@@ -8074,6 +8074,17 @@ impl Why {
             Why::Told => "not in the plans",
         }
     }
+    /// How he came to leave, for what might have kept him (J2).
+    fn gone(self) -> super::stay_seen::Gone {
+        use super::stay_seen::Gone;
+        match self {
+            Why::Graduate => Gone::LastYear,
+            Why::MoveUp => Gone::LevelUp,
+            Why::Dismissed | Why::Cut | Why::Told => Gone::Sent,
+            Why::ProgramDropped => Gone::Dropped,
+            Why::PlayingTime | Why::CoachingChange | Why::Steered | Why::Money | Why::SpringDepth => Gone::Chose,
+        }
+    }
     fn phrase(self) -> &'static str {
         match self {
             Why::PlayingTime => "short of snaps",
@@ -8348,12 +8359,28 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
 /// or staying.
 pub(crate) fn intents_day(w: &mut World) {
     let today = w.today;
+    // He reads his situation again on his day, after his talk with you
+    // (playtest bug 15): what you said, trust in you, his mood now.
+    let ctx = w
+        .portal_intents
+        .iter()
+        .any(|t| t.enters <= today)
+        .then(|| std::sync::Arc::new(super::stay_read::Ctx::new(w, super::staff::cycle_year(w))));
+    // Your staff's read of each before he decides (J2), on the same
+    // context, while his wish to leave is still on file: what might have
+    // kept him if he goes.
+    let mut reads: Vec<(u32, super::stay_seen::Stay)> = Vec::new();
+    if let Some(ctx) = ctx.as_ref() {
+        let seer = super::stay_seen::Seer::leaving(w, Some(ctx.clone()));
+        for t in w.portal_intents.iter().filter(|t| t.enters <= today) {
+            if let Some(st) = super::folk::person(w, t.id).and_then(|i| seer.read(w, i)) {
+                reads.push((t.id, st));
+            }
+        }
+    }
     let (due, rest): (Vec<Intent>, Vec<Intent>) =
         std::mem::take(&mut w.portal_intents).into_iter().partition(|t| t.enters <= today);
     w.portal_intents = rest;
-    // He reads his situation again on his day, after his talk with you
-    // (playtest bug 15): what you said, trust in you, his mood now.
-    let ctx = (!due.is_empty()).then(|| super::stay_read::Ctx::new(w, super::staff::cycle_year(w)));
     for t in due {
         let Some(i) = super::folk::person(w, t.id) else { continue };
         let p = &w.people[i];
@@ -8366,7 +8393,8 @@ pub(crate) fn intents_day(w: &mut World) {
         let p = &w.people[i];
         let link = super::folk::player_link(w, i);
         if p.cal.lean > t.bar {
-            if let Some(e) = enter_portal(w, i, t.program, today, today.add(t.decide_in), t.why) {
+            let read = reads.iter().position(|x| x.0 == t.id).map(|k| reads.swap_remove(k).1);
+            if let Some(e) = enter_portal(w, i, t.program, today, today.add(t.decide_in), t.why, read) {
                 w.calendar.post(e);
             }
             w.portal_pending.push(i);
@@ -8401,8 +8429,19 @@ pub(crate) fn intents_day(w: &mut World) {
 }
 
 /// A player's portal entry is set (T3): his NIL deal ends, and a starter's
-/// or blue-chip's entry is news on his day.
-fn enter_portal(w: &mut World, i: usize, c: usize, entered: Date, decide_by: Date, why: Why) -> Option<Event> {
+/// or blue-chip's entry is news on his day. For a man of yours, your
+/// staff's read of what might have kept him is kept (J2): `read` when it
+/// was taken before his own day's read, else read now.
+fn enter_portal(
+    w: &mut World,
+    i: usize,
+    c: usize,
+    entered: Date,
+    decide_by: Date,
+    why: Why,
+    read: Option<super::stay_seen::Stay>,
+) -> Option<Event> {
+    super::stay_seen::note_left(w, i, c, why.gone(), read);
     if w.logging() {
         let p = &w.people[i];
         w.log_why(super::wlog::Why::PortalEntry {
@@ -8507,7 +8546,7 @@ fn release_held(w: &mut World, market: &mut PortalMarket) {
             ask.push((h.person, entered, h.decide_in, h.why, bar));
             continue;
         }
-        if let Some(e) = enter_portal(w, h.person, h.program, entered, entered.add(h.decide_in), h.why) {
+        if let Some(e) = enter_portal(w, h.person, h.program, entered, entered.add(h.decide_in), h.why, None) {
             w.calendar.post(e);
         }
         if let Some(e) = w.people[h.person].cal.portal.as_mut() {
@@ -9122,7 +9161,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         }
         cs_out.push(id as u32);
         *by_day.entry(entered_on).or_default() += 1;
-        events.extend(enter_portal(w, i, c, entered_on, entered_on.add(decide_in), why));
+        events.extend(enter_portal(w, i, c, entered_on, entered_on.add(decide_in), why, None));
     }
     for e in events {
         w.calendar.post(e);

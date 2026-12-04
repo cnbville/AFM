@@ -207,3 +207,63 @@ fn the_projection_is_the_lean_his_own_day_would_write() {
     stay_read::read_one(&mut w, &full, i);
     assert!((w.people[i].cal.lean - proj).abs() <= 1e-12 * proj.max(1.0), "{} vs {proj}", w.people[i].cal.lean);
 }
+
+/// What might have kept each leaver (sanity check J2): a man of yours who
+/// decides to go keeps your staff's read of that day, and two men pushed out
+/// by different things keep different lines.
+#[test]
+fn a_leaver_keeps_what_might_have_kept_him_as_read_the_day_he_decided() {
+    let (mut w, room) = asked(2);
+    let (a, b) = (room[0], room[1]);
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    let head = w.programs[p].head_coach.unwrap() as u32;
+    // One doubts you; the other is miserable where he is.
+    w.people[a].trust_in = head;
+    w.people[a].trust = 0.15;
+    w.people[a].mood = 0.0;
+    w.people[b].trust_in = u32::MAX;
+    w.people[b].mood = -0.9;
+    let ids = [w.people[a].player.id, w.people[b].player.id];
+    // Each decides on his day, after his talk with you.
+    let start = w.today;
+    for d in 1..=40 {
+        w.today = start.add(d);
+        recruiting::intents_day(&mut w);
+    }
+    let day = w.today;
+    for (k, &i) in [a, b].iter().enumerate() {
+        let entered = w.people[i].cal.portal.expect("far over his bar, he goes").entered;
+        let l = stay_seen::left_of(&w, ids[k], p, day).expect("his read is kept");
+        assert_eq!((l.date, l.gone, l.program), (entered, stay_seen::Gone::Chose, p));
+        assert!(SET_WORDS.contains(&l.word().unwrap()), "he asked to see you: {:?}", l.word());
+        assert!(!l.keep.is_empty(), "your staff names what might have kept him: {}", l.line());
+    }
+    let la = stay_seen::left_of(&w, ids[0], p, day).unwrap();
+    let lb = stay_seen::left_of(&w, ids[1], p, day).unwrap();
+    assert!(la.kept().contains("trust") && !la.kept().contains("mood"), "{}", la.line());
+    assert!(lb.kept().contains("mood") && !lb.kept().contains("trust"), "{}", lb.line());
+    assert_ne!(la.line(), lb.line());
+    assert!(la.line().starts_with("Your staff's read the day he decided: "), "{}", la.line());
+    // Words only: no number in the line.
+    assert!(!la.line().chars().any(|c| c.is_ascii_digit()), "{}", la.line());
+    // It stays when he lands somewhere else and his portal row closes.
+    w.people[a].cal.portal = None;
+    w.people[a].college = None;
+    assert!(stay_seen::left_of(&w, ids[0], p, w.today.add(30)).is_some());
+}
+
+/// Where nothing of yours would have changed it, the line says so.
+#[test]
+fn a_graduate_or_a_man_sent_on_reads_nothing_of_yours() {
+    use stay_seen::{Gone, Left};
+    let at = |gone| Left { id: 1, program: 0, date: crate::calendar::Date(0), gone, word: None, keep: vec![] };
+    assert_eq!(at(Gone::LastYear).line(), "Nothing of yours: he wanted his last year somewhere else.");
+    assert_eq!(at(Gone::LevelUp).line(), "Nothing of yours: he wanted to play a level up.");
+    assert_eq!(at(Gone::Sent).line(), "Nothing to keep: the program sent him on.");
+    assert_eq!(at(Gone::Chose).line(), "What might have kept him: nothing of yours, as your staff read it.");
+    let l = Left { word: Some(1), keep: vec![0, 2], ..at(Gone::Chose) };
+    assert_eq!(
+        l.line(),
+        "Your staff's read the day he decided: leaning out. What might have kept him: a word on his role next fall, or lifting his mood."
+    );
+}
