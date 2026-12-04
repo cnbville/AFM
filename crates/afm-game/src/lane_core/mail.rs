@@ -110,6 +110,26 @@ pub mod act {
     /// Gives your order at the positions in the target's bits back to the
     /// staff (H5).
     pub const DEPTH_BACK: u8 = 8;
+    /// "Leave it to the position coaches" on the morale memo (J13): each
+    /// named man's coach sits down with him (`folk::leave_it`).
+    pub const LEAVE_SIT: u8 = 10;
+    /// "Leave it to the staff" on the draft-day memo: each named man's
+    /// coach calls him.
+    pub const LEAVE_CALL: u8 = 11;
+    /// "Leave it to the trainers" on the trainers' memo: each named man's
+    /// coach checks on him with the head trainer.
+    pub const LEAVE_HURT: u8 = 12;
+}
+
+/// What leaving a word to the staff does, in an answer's words (J13): who
+/// does it and what it tends to do. Away from college it is his
+/// coordinator, since an NFL club's or a high school's position coaches
+/// aren't kept (`folk::leave_it::room_coach`).
+pub(crate) fn leave_words(me: TeamRef, does: &str) -> String {
+    let who = if matches!(me, TeamRef::College(_)) { "His position coach" } else { "His coordinator" };
+    format!(
+        "{who} {does} each of them. It lands by the coach's way with people and how close they are; a man closer to you than to him wanted it from you. Your staff's morning report has each one."
+    )
 }
 
 /// What a mail is about, for `Mail::about` (the page opened beside it).
@@ -984,7 +1004,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
                         act::CHEER_ALL,
                         0,
                     ),
-                    answer("Leave it to the staff", "Nothing more is sent.", act::ACK, 0),
+                    answer("Leave it to the staff", &leave_words(me, "calls"), act::LEAVE_CALL, 0),
                 ];
             }
             m.ids = ids;
@@ -1847,7 +1867,7 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
             b.answers = vec![
                 answer(
                     "Go see him this week",
-                    "You meet him. It is logged; his patience rides on results, not on the meeting.",
+                    "You go to his office. His patience rides on results, not on the meeting.",
                     act::ACK,
                     0,
                 ),
@@ -2047,7 +2067,7 @@ fn morale(pen: &mut Pen, d: Date) {
             act::CALL_ALL,
             0,
         ),
-        answer("Leave it to the position coaches", "Nothing more is done.", act::ACK, 0),
+        answer("Leave it to the position coaches", &leave_words(pen.me, "sits down this week with"), act::LEAVE_SIT, 0),
     ];
     m.loud = 1;
     pen.out.push(m);
@@ -2376,6 +2396,7 @@ fn injuries(pen: &mut Pen, d: Date) {
 
 /// Picks an answer (10i) and does what it says.
 pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
+    use afm_engine::world::folk::leave_it::{self, Leave};
     let today = w.today;
     let (a, ids) = {
         let c = w.career.as_ref().ok_or("No career.")?;
@@ -2418,6 +2439,15 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
                 contacts.push((0, p, "Call"));
             }
         }
+        act::LEAVE_SIT => {
+            leave_it::carry(w, &ids, Leave::SitDown);
+        }
+        act::LEAVE_CALL => {
+            leave_it::carry(w, &ids, Leave::DraftCall);
+        }
+        act::LEAVE_HURT => {
+            leave_it::carry(w, &ids, Leave::Injury);
+        }
         act::LIST_ALL => list = ids.clone(),
         act::LIST_ONE => list = vec![a.target],
         act::LIST_FIRST => list = ids.iter().take(a.target as usize).copied().collect(),
@@ -2449,3 +2479,7 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
 #[cfg(test)]
 #[path = "left_tests.rs"]
 mod left_tests;
+
+#[cfg(test)]
+#[path = "leave_tests.rs"]
+mod leave_tests;

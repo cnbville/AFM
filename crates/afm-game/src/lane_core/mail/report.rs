@@ -12,7 +12,7 @@ use afm_engine::world::front_office::report::Act;
 
 use super::super::links;
 use super::super::people::Job;
-use super::{MONEY, PLAYERS, PORTAL, Pen, RECRUITING, STAFF};
+use super::{MONEY, PEOPLE, PLAYERS, PORTAL, Pen, RECRUITING, STAFF};
 use crate::views::TeamRef;
 
 /// Where "Who runs what" is, by seat.
@@ -31,6 +31,7 @@ fn keys(d: Duty) -> u16 {
         Duty::Board | Duty::Visits => RECRUITING,
         Duty::Nil => MONEY,
         Duty::Squads | Duty::InjuredReserve => PLAYERS,
+        Duty::Players => PEOPLE | PLAYERS,
         _ => MONEY | PLAYERS,
     }
 }
@@ -65,7 +66,8 @@ pub(super) fn morning(pen: &mut Pen, from: Date, to: Date) {
         if acts.is_empty() {
             continue;
         }
-        acts.sort_by_key(|a| Duty::ALL.iter().position(|x| *x == a.duty));
+        // The words you left to your staff (J13), in no standing duty, last.
+        acts.sort_by_key(|a| Duty::ALL.iter().position(|x| *x == a.duty).unwrap_or(Duty::ALL.len()));
         let n = acts.len();
         let subject = match n {
             1 => "Your staff, yesterday: 1 move".to_string(),

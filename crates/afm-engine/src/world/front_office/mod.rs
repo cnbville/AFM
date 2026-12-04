@@ -72,6 +72,11 @@ pub enum Duty {
     Squads,
     /// NFL: injured reserve, on and off (minor bug 73).
     InjuredReserve,
+    /// Not a standing duty: a word with your players you left to your staff
+    /// from a letter ("Leave it to the position coaches", hands-on J13).
+    /// It is in no `ALL` list, has no owner and no row in "Who runs what";
+    /// it only names those lines in the morning report.
+    Players,
 }
 
 impl Duty {
@@ -108,6 +113,7 @@ impl Duty {
             Duty::Nil => "NIL",
             Duty::Squads => "Squads",
             Duty::InjuredReserve => "Injured reserve",
+            Duty::Players => "Your players",
         }
     }
 
@@ -127,6 +133,7 @@ impl Duty {
             Duty::Nil => "nil",
             Duty::Squads => "squads",
             Duty::InjuredReserve => "injured_reserve",
+            Duty::Players => "players",
         }
     }
 
@@ -184,6 +191,7 @@ impl Duty {
             Duty::InjuredReserve => {
                 "Your medical staff puts a player out past the list's minimum on injured reserve and brings him back healed while returns last."
             }
+            Duty::Players => "Your position coaches carry a word with a player that you left to them from a letter.",
         }
     }
 }

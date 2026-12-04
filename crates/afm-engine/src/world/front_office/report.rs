@@ -150,6 +150,15 @@ pub(crate) fn school(w: &mut World, d: Duty, who: Option<usize>, what: String, w
     }
 }
 
+/// A word you left to your staff from a letter ("Leave it to the position
+/// coaches", hands-on J13): written whenever you have a seat, since the
+/// answer was yours that day, not a standing duty.
+pub(crate) fn players(w: &mut World, i: usize, what: String, why: String, door: Door) {
+    if w.career.is_some() {
+        write(w, Duty::Players, Some(i), what, why, door);
+    }
+}
+
 /// Drops what is past its keep (once a day, from the front office's day).
 pub(crate) fn trim(w: &mut World, today: Date) {
     let cut = today.add(-KEEP_DAYS);
