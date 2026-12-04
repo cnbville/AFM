@@ -1213,6 +1213,9 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                 if advisory >= 5.0 && key_uniform(seed ^ 0xAE, p.player.id as u64) < 0.3 {
                     let p = &mut w.people[i];
                     p.stage = Stage::College;
+                    if let Some(c) = p.college {
+                        w.kept.note_college(i, c);
+                    }
                     // He is back for next season: no second declaration this winter.
                     p.cal.declare_plan = Some(false);
                     // He has eligibility left again: no all-star game this winter.
@@ -2614,6 +2617,7 @@ pub(crate) fn camp_walk_ons(w: &mut World) {
         p.walk_on = true;
         let age = p.row_age();
         p.note(format!("Made the team at {name} at an open tryout at {age}, a student nobody had recruited."));
+        w.kept.note_college(i, j);
         w.log.tryouts += 1;
     }
     w.rebuild_rosters();
@@ -7968,6 +7972,7 @@ pub(crate) fn enroll(w: &mut World, early: bool) {
         }
         p.stage = Stage::College;
         p.college = Some(s.program);
+        w.kept.note_college(i, s.program);
         p.path.push(s.program);
         p.on_notice = false;
         p.cal.signed = None;
@@ -10275,6 +10280,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         let p = &mut w.people[i];
         p.pending_dip = Some(World::adjustment(p, step));
         p.college = Some(j);
+        w.kept.note_college(i, j);
         p.path.push(j);
         p.transfers += 1;
         p.steered = false;
@@ -10534,9 +10540,10 @@ pub(crate) type Medians = [[f64; POSITION_COUNT]; DIVISION_COUNT];
 
 thread_local! {
     /// The medians kept while a [`NilKept`] holds the world: its address
-    /// (only to tell worlds apart, never read through) and the medians
-    /// once some read worked them out.
-    static KEPT: std::cell::Cell<Option<(usize, Option<Medians>)>> = const { std::cell::Cell::new(None) };
+    /// (only to tell worlds apart, never read through), whether a screen
+    /// holds it ([`NilKept::screen`]: the college players are read from
+    /// the kept lists) and the medians once some read worked them out.
+    static KEPT: std::cell::Cell<Option<(usize, bool, Option<Medians>)>> = const { std::cell::Cell::new(None) };
 }
 
 #[cfg(test)]
@@ -10570,14 +10577,27 @@ pub struct NilKept<'a> {
 
 impl<'a> NilKept<'a> {
     pub fn new(w: &'a World) -> NilKept<'a> {
+        Self::hold(w, false)
+    }
+
+    /// A screen's hold (the desks, the cap board): while it holds the
+    /// world, the NIL medians, the bid lifts and the college market read
+    /// each program's college players from the kept lists
+    /// (`World::kept_college`) instead of walking everyone, and find the
+    /// same men in the same order. The world's own reads never take it.
+    pub fn screen(w: &'a World) -> NilKept<'a> {
+        Self::hold(w, true)
+    }
+
+    fn hold(w: &'a World, screen: bool) -> NilKept<'a> {
         let at = w as *const World as usize;
         let owner = KEPT.with(|k| match k.get() {
-            Some((a, _)) if a == at => false,
+            Some((a, ..)) if a == at => false,
             // Another world held on this thread (a tool's two worlds):
             // this one works its medians out on each read.
             Some(_) => false,
             None => {
-                k.set(Some((at, None)));
+                k.set(Some((at, screen, None)));
                 true
             }
         });
@@ -10593,6 +10613,41 @@ impl Drop for NilKept<'_> {
     }
 }
 
+/// Whether a screen holds `w` on this thread ([`NilKept::screen`]): its
+/// reads take the college players from the kept lists.
+pub(crate) fn screen_read(w: &World) -> bool {
+    let at = w as *const World as usize;
+    KEPT.with(|k| matches!(k.get(), Some((a, true, _)) if a == at))
+}
+
+/// Everyone at the college stage at one of `programs`, in the people
+/// list's order: from the kept lists under a screen's hold, else a walk of
+/// everyone. The same men either way.
+pub(crate) fn college_men(w: &World, programs: &[usize]) -> Vec<usize> {
+    if screen_read(w) {
+        let kept = w.kept_college(programs);
+        #[cfg(test)]
+        assert_eq!(kept, walked_college(w, programs), "the kept college lists hold everyone a walk finds");
+        kept
+    } else {
+        walked_college(w, programs)
+    }
+}
+
+/// [`college_men`] by a walk of everyone.
+fn walked_college(w: &World, programs: &[usize]) -> Vec<usize> {
+    let mut on = vec![false; w.programs.len()];
+    for &j in programs {
+        on[j] = true;
+    }
+    (0..w.people.len())
+        .filter(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::College && p.college.is_some_and(|j| on.get(j).copied().unwrap_or(false))
+        })
+        .collect()
+}
+
 /// Starters' median play by division and position, the bar a player's NIL
 /// is read against (NaN where a level has no starter there), on the men
 /// who started a season at their school (`level_starter`). Worked out once
@@ -10600,7 +10655,7 @@ impl Drop for NilKept<'_> {
 pub(crate) fn nil_medians(w: &World) -> Medians {
     let at = w as *const World as usize;
     match KEPT.with(|k| k.get()) {
-        Some((a, Some(m))) if a == at => {
+        Some((a, _, Some(m))) if a == at => {
             // Every test that reads a kept value checks it against a fresh
             // walk, bit for bit (SP7's first proof).
             #[cfg(test)]
@@ -10614,19 +10669,40 @@ pub(crate) fn nil_medians(w: &World) -> Medians {
             }
             m
         }
-        Some((a, None)) if a == at => {
-            let m = fresh_medians(w);
-            KEPT.with(|k| k.set(Some((at, Some(m)))));
+        Some((a, screen, None)) if a == at => {
+            let m = if screen { screen_medians(w) } else { fresh_medians(w) };
+            KEPT.with(|k| k.set(Some((at, screen, Some(m)))));
             m
         }
         _ => fresh_medians(w),
     }
 }
 
+/// [`nil_medians`] from every program's kept college players (a screen's
+/// read): the men a walk finds, in its order.
+fn screen_medians(w: &World) -> Medians {
+    let all: Vec<usize> = (0..w.programs.len()).collect();
+    let m = medians_of(w, college_men(w, &all).into_iter().map(|i| &w.people[i]));
+    #[cfg(test)]
+    {
+        let fresh = fresh_medians(w);
+        assert!(
+            m.iter().flatten().zip(fresh.iter().flatten()).all(|(a, b)| a.to_bits() == b.to_bits()),
+            "a screen's NIL medians differ from a fresh walk"
+        );
+    }
+    m
+}
+
 /// [`nil_medians`] worked out from the people: one walk over everyone.
 pub(crate) fn fresh_medians(w: &World) -> Medians {
+    medians_of(w, w.people.iter())
+}
+
+/// [`nil_medians`] from `men` (everyone, or everyone at the college stage).
+fn medians_of<'a>(w: &World, men: impl Iterator<Item = &'a Person>) -> Medians {
     let mut v: [[Vec<f64>; POSITION_COUNT]; DIVISION_COUNT] = Default::default();
-    for p in w.people.iter() {
+    for p in men {
         if level_starter(p)
             && let (Some(c), Some(perf)) = (p.college, p.last_performance.get())
         {
@@ -10654,9 +10730,29 @@ pub(crate) fn fresh_medians(w: &World) -> Medians {
 /// as a star (2026-11-17, Cain "yes" to 2a). FCS and below read their own
 /// division as it is (no lift).
 pub(crate) fn bid_lifts(w: &World) -> super::nil_bid::Lifts {
+    if !screen_read(w) {
+        return lifts_of(w, w.people.iter());
+    }
+    // A screen's read: only the FBS programs' college players, the men
+    // the walk's test takes, in its order.
+    let fbs: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS).collect();
+    let lifts = lifts_of(w, college_men(w, &fbs).into_iter().map(|i| &w.people[i]));
+    #[cfg(test)]
+    {
+        let fresh = lifts_of(w, w.people.iter());
+        assert!(
+            lifts.iter().flatten().zip(fresh.iter().flatten()).all(|(a, b)| a.to_bits() == b.to_bits()),
+            "a screen's bid lifts differ from a fresh walk"
+        );
+    }
+    lifts
+}
+
+/// [`bid_lifts`] from `men` (everyone, or the FBS programs' college players).
+fn lifts_of<'a>(w: &World, men: impl Iterator<Item = &'a Person>) -> super::nil_bid::Lifts {
     let mut level: [[Vec<f64>; POSITION_COUNT]; 2] = Default::default();
     let mut fbs: [Vec<f64>; POSITION_COUNT] = Default::default();
-    for p in w.people.iter() {
+    for p in men {
         if level_starter(p)
             && let (Some(c), Some(perf)) = (p.college, p.last_performance.get())
             && w.programs[c].division == Division::FBS

@@ -666,23 +666,48 @@ pub type Lifts = [[f64; POSITION_COUNT]; 4];
 impl Market {
     pub(crate) fn new(w: &World) -> Market {
         let pn = w.programs.len();
-        let mut depth: Vec<[Vec<f64>; POSITION_COUNT]> = vec![Default::default(); pn];
-        for p in w.people.iter().filter(|p| p.stage == Stage::College) {
-            if let (Some(j), Some(x)) = (p.college, season_read(w, p)) {
-                depth[j][p.player.position.index()].push(x);
-            }
-        }
-        for d in depth.iter_mut() {
-            for v in d.iter_mut() {
-                v.sort_by(|a, b| b.total_cmp(a));
-            }
-        }
         let rivals: Vec<usize> = (0..pn)
             .filter(|&k| {
                 let p = &w.programs[k];
                 matches!(p.division, Division::FBS | Division::FCS) && p.collective.budget > 0.0
             })
             .collect();
+        // Only a rival's depth is read (`bid_read`): a screen reads only
+        // the rivals' college players from the kept lists, the world walks
+        // everyone (`recruiting::college_men`).
+        let mut depth: Vec<[Vec<f64>; POSITION_COUNT]> = vec![Default::default(); pn];
+        let screen = super::recruiting::screen_read(w);
+        let fill = |depth: &mut Vec<[Vec<f64>; POSITION_COUNT]>, men: &mut dyn Iterator<Item = &Person>| {
+            for p in men.filter(|p| p.stage == Stage::College) {
+                if let (Some(j), Some(x)) = (p.college, season_read(w, p)) {
+                    depth[j][p.player.position.index()].push(x);
+                }
+            }
+            for d in depth.iter_mut() {
+                for v in d.iter_mut() {
+                    v.sort_by(|a, b| b.total_cmp(a));
+                }
+            }
+        };
+        if screen {
+            let men = super::recruiting::college_men(w, &rivals);
+            fill(&mut depth, &mut men.into_iter().map(|i| &w.people[i]));
+            #[cfg(test)]
+            {
+                let mut all: Vec<[Vec<f64>; POSITION_COUNT]> = vec![Default::default(); pn];
+                fill(&mut all, &mut w.people.iter());
+                for &r in &rivals {
+                    for (a, b) in depth[r].iter().zip(&all[r]) {
+                        assert!(
+                            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits()),
+                            "a screen's market depth differs from a fresh walk"
+                        );
+                    }
+                }
+            }
+        } else {
+            fill(&mut depth, &mut w.people.iter());
+        }
         Market { depth, rivals, medians: super::recruiting::nil_medians(w), lifts: super::recruiting::bid_lifts(w) }
     }
 
