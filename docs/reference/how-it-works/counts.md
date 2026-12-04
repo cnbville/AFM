@@ -1,6 +1,6 @@
 # Counts: how it works today
 
-Checked against main at 14ea887 on 2026-12-03 (sanity check O4, "Make every count agree", and hands-on lane J7, "Class places running short").
+Checked against main at 25f9f6d on 2026-12-03 (sanity check O4, "Make every count agree", hands-on lane J7, "Class places running short", and the kept signees for the cap board).
 
 Every number a screen shows of a roster, of the places a roster takes under its limit, of a recruiting class or of the class's places left comes from one function in `world/counts.rs`, and the game logic that counts the same thing reads the same function. Each count carries its own words, so two numbers side by side say what each counts. The screens get a count through `crates/afm-game/src/counts.rs` as `{ n, label, words, ... }`: `n` the number, `label` what it counts without the number, `words` the two together with the parts.
 
@@ -32,7 +32,7 @@ Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` 
 
 - `takes_a_place(p, whole_roster, season)`: the rule above, in one place. `signee_takes_a_place` is its rule for a signee not yet enrolled, `returns_to_a_place` its rule for a man on the books next fall, `signee_place` the school a signee counts at (a junior college mover is still on his old roster and counts only at his new school).
 - `places_used(w, j, season)`: the places taken (`used`), the men on aid (`aid`) and every college player on the roster (`men`, a declared man out), with the season's limit (`ncaa::roster_limits`) and whether it is the House era's whole-roster limit (`ncaa::whole_roster_limit`). `open` and `over` are the room left and the men over.
-- `places_next(w, j, season)`: the same for next fall (`next_fall`: next year once fall camp has passed, else this year), from who returns and the signees.
+- `places_next(w, j, season)`: the same for next fall (`next_fall`: next year once fall camp has passed, else this year), from who returns and the signees. The signees come from the program's kept list of men who signed there (`World::kept_signees`, `world/kept.rs`), each asked again (`signee_place`), not from a walk of everyone (speed lane SP4's leftover: the cap board read 2.3 GB a visit).
 - The words: "99 of 105 roster places used in 2026", "88 of 105 roster places taken for 2027"; before the House era "places under the scholarship limit" (`Places::label`, `words`).
 
 ## Classes

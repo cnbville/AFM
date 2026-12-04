@@ -311,7 +311,9 @@ pub fn places_next(w: &World, j: usize, season: i32) -> Places {
     let whole = ncaa::whole_roster_limit(prog, season);
     let back =
         prog.roster.iter().filter(|&&i| returns_to_a_place(&w.people[i], j, prog.division, whole, season)).count();
-    let signed = w.people.iter().filter(|p| signee_place(w, p, season) == Some(j)).count();
+    // The men who signed there (`kept_signees`), each asked again, not
+    // everyone (speed lane SP4's leftover: 1.8 GB a cap board visit).
+    let signed = w.kept_signees(j).into_iter().filter(|&i| signee_place(w, &w.people[i], season) == Some(j)).count();
     Places {
         season,
         of: PlacesFor::NextFall,
