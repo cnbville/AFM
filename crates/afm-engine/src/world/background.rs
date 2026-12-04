@@ -146,7 +146,16 @@ pub struct BackgroundSeed {
     pub area_safety: f64,
     /// His high school's resources, 0-1.
     pub school_resources: f64,
+    /// His learning aptitude as a z-score (`Traits::aptitude_z`; 0 for
+    /// an average one).
+    #[serde(default)]
+    pub aptitude: f64,
 }
+
+/// GPA points a standard deviation of learning aptitude adds at 14.
+pub const GPA_APTITUDE: f64 = 0.21;
+/// The rest of his grades' luck at 14 (0.44 before aptitude).
+pub const GPA_LUCK: f64 = 0.39;
 
 pub fn generate_background(seed: BackgroundSeed, rng: &mut Rng) -> (Background, FamilyStructure) {
     let money = clamp(seed.area_money + rng.normal(0.0, 0.18), 0.0, 1.0);
@@ -167,8 +176,18 @@ pub fn generate_background(seed: BackgroundSeed, rng: &mut Rng) -> (Background, 
         FamilyStructure::Foster => 0.35,
     };
     let home_stability = clamp(base_stability + 0.1 * (money - 0.5) + rng.normal(0.0, 0.18), 0.0, 1.0);
+    // His grades carry part of his learning aptitude (Cain, 2026-12-04):
+    // 0.21 a standard deviation of aptitude, with the luck cut from 0.44 to
+    // 0.39 so the spread of grades stays where it was. That is a
+    // correlation of about 0.45, near the observed one between
+    // intelligence and school grades (Roth et al. 2015, 0.44 before
+    // corrections), so a bright boy at a poor school from an unsteady
+    // home can carry a 2.8 (proposed, not confirmed).
     let gpa = clamp(
-        3.05 + 0.5 * (home_stability - 0.5) + 0.35 * (seed.school_resources - 0.5) + rng.normal(0.0, 0.44),
+        3.05 + 0.5 * (home_stability - 0.5)
+            + 0.35 * (seed.school_resources - 0.5)
+            + GPA_APTITUDE * seed.aptitude
+            + rng.normal(0.0, GPA_LUCK),
         0.8,
         4.0,
     );

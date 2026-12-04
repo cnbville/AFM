@@ -411,6 +411,29 @@ pub(crate) struct GrowthCtx {
     /// slower.
     pub project: Option<Attr>,
     pub cost_mask: u128,
+    /// His learning aptitude's lean, -1 to 1 (`aptitude_lean`).
+    pub aptitude: f64,
+}
+
+/// The reads a player learns from teaching and film, which his learning
+/// aptitude speeds or slows (Cain, 2026-12-04).
+pub const LEARNED: [Attr; 5] =
+    [Attr::FootballIq, Attr::PlayRecognition, Attr::Anticipation, Attr::Decisions, Attr::Communication];
+
+/// How much faster the learned reads grow toward their ceilings at
+/// aptitude 20, and slower at 1 (Cain, 2026-12-04: "up to about 10% either
+/// way"). The ceiling itself never moves for it.
+pub const APTITUDE_LEARN: f64 = 0.10;
+
+/// His aptitude (1-20, 0 not drawn) as a lean from -1 to 1: 10 is 0.
+pub fn aptitude_lean(aptitude: u8) -> f64 {
+    if aptitude == 0 { 0.0 } else { clamp((aptitude as f64 - 10.0) / 10.0, -1.0, 1.0) }
+}
+
+/// What his aptitude does to a skill's growth rate: `1 + 0.10 * lean` for
+/// the five learned reads, 1 for everything else.
+pub fn aptitude_mult(key: Attr, lean: f64) -> f64 {
+    if LEARNED.contains(&key) { 1.0 + APTITUDE_LEARN * lean } else { 1.0 }
 }
 
 impl GrowthCtx {
@@ -471,6 +494,7 @@ impl GrowthCtx {
                 * hs_lag
                 * self.morale_mult
                 * if profile.group == AttributeGroup::Physical { self.physical_mult } else { 1.0 }
+                * aptitude_mult(key, self.aptitude)
                 * project_cost,
             0.0,
             0.5,
@@ -1493,6 +1517,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         form_tested,
         project: player.prog.project(),
         cost_mask: player.prog.project().map_or(0, |a| crate::progression::cost_mask(position, a)),
+        aptitude: aptitude_lean(personality.traits.aptitude),
     };
     // Speed and burst come with the body (S4): what his growing body has
     // reached by the end of the year, he has.

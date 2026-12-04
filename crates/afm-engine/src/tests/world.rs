@@ -222,7 +222,7 @@ fn background_marks_are_noteworthy_not_driving() {
     for k in 0..4000 {
         let resources = if k % 2 == 0 { 0.1 } else { 0.9 };
         let money = if k % 2 == 0 { 0.15 } else { 0.85 };
-        let seed = BackgroundSeed { area_money: money, area_safety: money, school_resources: resources };
+        let seed = BackgroundSeed { area_money: money, area_safety: money, school_resources: resources, aptitude: 0.0 };
         let mut p = generate_prospect(&mut rng, ProspectOptions { talent_z: Some(1.5), ..Default::default() });
         let before = p.potential();
         let (mut bg, structure) = generate_background(seed, &mut rng);

@@ -2001,7 +2001,8 @@ impl World {
     }
 
     /// What a world file from before the final build lacks (lane 1): birth
-    /// dates (A1), Aura (F15), followers and brand money. Every value is
+    /// dates (A1), Aura (F15), followers and brand money, and learning
+    /// aptitude (2026-12-04). Every value is
     /// keyed by the world's seed and the person's id, so the same file
     /// always fills the same way. Old files get no held-back boys (A2): a
     /// birthday inside each person's own class keeps every grade as it was.
@@ -2022,6 +2023,11 @@ impl World {
                     t.leadership.max(1),
                 );
                 fresh = true;
+            }
+            // Learning aptitude (Cain, 2026-12-04): an older file's people
+            // get theirs here; the grades they already have stay.
+            if t.aptitude == 0 {
+                t.aptitude = crate::player::Traits::draw_aptitude(super::born_key(seed, p.player.id) ^ 0xA971);
             }
         }
         for a in self.alumni.iter_mut().filter(|a| a.born == born::UNKNOWN) {
