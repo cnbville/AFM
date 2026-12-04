@@ -29,6 +29,13 @@
 //!   every writer of `hs` or `stars` on a man already read notes him
 //!   (`World::note_talent`), and a writer of many (`class_of`'s
 //!   reclassifying) starts it again (`World::kept_talents_stale`).
+//! - `college`: each program's college players (stage `College` there),
+//!   for the NIL desk's market and medians (`nil_bid::Market`,
+//!   `recruiting::nil_medians` under a screen's `NilKept::screen`). Every
+//!   writer that puts a man already on the people list at a college (he
+//!   enrolls, transfers in, walks on, comes back from the draft) notes him
+//!   (`Kept::note_college`). A man who leaves stays on his old program's
+//!   list, and the reader asks him again.
 //! - `signees`: everyone who signed with each program (the cap board's
 //!   next fall, `counts::places_next`). Every writer of `cal.signed` notes
 //!   the man and the program (`Kept::note_signed`); a man who enrolls,
@@ -80,6 +87,14 @@ impl TalentRow {
 }
 
 #[derive(Default)]
+struct College {
+    /// By program: everyone at the college stage there since the list was
+    /// built, and maybe some who left.
+    by_program: Vec<Vec<u32>>,
+    seen: usize,
+}
+
+#[derive(Default)]
 struct Signees {
     /// By program: everyone noted as signing there, in the order noted.
     by_program: Vec<Vec<u32>>,
@@ -97,6 +112,8 @@ pub struct Kept {
     /// Each person's talent row, one a person in the list's order, for
     /// the people read so far (`None` until first read).
     talents: Mutex<Option<Vec<TalentRow>>>,
+    /// Each program's college players.
+    college: Mutex<Option<College>>,
     /// Everyone who signed with each program.
     signees: Mutex<Option<Signees>>,
 }
@@ -164,6 +181,20 @@ impl Kept {
             && let Some(r) = rows.get_mut(i)
         {
             *r = TalentRow::of(p);
+        }
+    }
+
+    /// Person `i`, already on the people list, is now a college player at
+    /// program `j` (stage `College` there).
+    pub(crate) fn note_college(&mut self, i: usize, j: usize) {
+        if let Some(c) = self.college.get_mut().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            if c.by_program.len() <= j {
+                c.by_program.resize_with(j + 1, Vec::new);
+            }
+            let v = &mut c.by_program[j];
+            if !v.contains(&(i as u32)) {
+                v.push(i as u32);
+            }
         }
     }
 
@@ -293,6 +324,46 @@ impl World {
             rows.extend(self.people[rows.len()..].iter().map(TalentRow::of));
         }
         read(&rows[..n.min(rows.len())])
+    }
+
+    /// Everyone at the college stage at one of `programs` (a college
+    /// player there, cut or not), in the people list's order: what a walk
+    /// of everyone asking `stage == College && college == Some(j)` finds,
+    /// reading only the men on those programs' lists.
+    pub fn kept_college(&self, programs: &[usize]) -> Vec<usize> {
+        let mut g = self.kept.college.lock().unwrap_or_else(|e| e.into_inner());
+        let c = g.get_or_insert_with(College::default);
+        let n = self.people.len();
+        let room = self.programs.len();
+        if c.by_program.len() < room {
+            c.by_program.resize_with(room, Vec::new);
+        }
+        for i in c.seen..n {
+            let p = &self.people[i];
+            if p.stage == super::Stage::College
+                && let Some(j) = p.college
+            {
+                if c.by_program.len() <= j {
+                    c.by_program.resize_with(j + 1, Vec::new);
+                }
+                c.by_program[j].push(i as u32);
+            }
+        }
+        c.seen = n;
+        let mut out: Vec<usize> = Vec::new();
+        for &j in programs {
+            let Some(v) = c.by_program.get_mut(j) else { continue };
+            // Drop the men who left (read here anyway), so a list holds
+            // about one roster.
+            v.retain(|&i| {
+                let p = &self.people[i as usize];
+                p.stage == super::Stage::College && p.college == Some(j)
+            });
+            out.extend(v.iter().map(|&i| i as usize));
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
     }
 
     /// Everyone whose signing names program `j` (`cal.signed`), in the
