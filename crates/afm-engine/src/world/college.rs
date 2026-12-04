@@ -4019,6 +4019,12 @@ pub(crate) fn lean_push(p: &mut super::Person, date: Date, why: &'static str, fa
     p.cal.lean_events.push((date, why, factor));
 }
 
+/// His level's landing odds at fall camp (audit item 20's FCS lane):
+/// fewer of last year's entrants from his level found a Division I school
+/// than FBS's did, or as many or more.
+pub(crate) const FEW_LAND: &str = "few who leave his level land in Division I";
+pub(crate) const MANY_LAND: &str = "players who leave his level land in Division I";
+
 /// The lean event a head coach's departure leaves on his players.
 pub(crate) const COACH_GONE: &str = "his head coach is gone";
 
@@ -4106,6 +4112,10 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
                         .collect()
                 })
                 .collect();
+            // Where a Division I player can go if he leaves: his level's
+            // landing odds in the last cycle, against FBS's (audit item 20's
+            // FCS lane).
+            let land = super::recruiting::landing_read(w, year - 1);
             let programs = &w.programs;
             w.people.par_iter_mut().for_each(|p| {
                 if p.stage != Stage::College {
@@ -4174,6 +4184,14 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
                 let miles = geo::miles(p.home_state, programs[c].state);
                 if miles > 900.0 && p.family.own_wants.close_to_home > 0.25 {
                     lean_push(p, date, "homesick, far from home", 1.12);
+                }
+                if div != Division::FBS
+                    && let Some(k) = land[div as usize]
+                {
+                    lean_push(p, date, if k < 1.0 { FEW_LAND } else { MANY_LAND }, k);
+                }
+                if p.steered {
+                    lean_push(p, date, super::recruiting::STEERED_LEAN, super::recruiting::STEERED_PUSH);
                 }
             });
             // A signee you held to his signing after his coach left (Jan 1
