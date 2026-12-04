@@ -179,9 +179,10 @@ pub(crate) fn takes_a_place(p: &Person, whole_roster: bool, season: i32) -> bool
     }
     if whole_roster {
         // The House settlement's designated student-athletes (real): a
-        // walk-on on a roster in 2024-25, or promised a place in the 2025
-        // class, never counts against the limit at any school.
-        !(p.walk_on && p.class_of <= ncaa::HOUSE_START)
+        // walk-on his school would have had to cut to reach the limit
+        // (`designate`) never counts against it at any school while he
+        // pays his own way.
+        !(p.walk_on && p.designated)
     } else {
         !p.walk_on || p.player.position.is_specialist()
     }
@@ -194,9 +195,100 @@ pub(crate) fn takes_a_place(p: &Person, whole_roster: bool, season: i32) -> bool
 pub(crate) fn signee_takes_a_place(p: &Person, signed_walk_on: bool, whole_roster: bool) -> bool {
     match (whole_roster, signed_walk_on) {
         (_, false) => true,
-        (true, true) => p.class_of > ncaa::HOUSE_START,
+        (true, true) => !p.designated,
         (false, true) => p.player.position.is_specialist(),
     }
+}
+
+/// The House settlement's designated student-athletes (real): the athletes
+/// on a 2024-25 roster, or promised a place in the 2025 class, whom a
+/// school would have had to cut to reach the 105 limit never count against
+/// it, at any school, for the rest of their eligibility. Each program under
+/// the limit in 2025 names them on the day it starts planning its first
+/// class under it (the day after the 2024 signing day): as many walk-ons as
+/// its 2024-25 roster runs over the limit, the best first, among the
+/// walk-ons with a 2025 season ahead of them and its walk-on signees. The
+/// rest of its walk-ons count, so its class fills what is left, and a
+/// roster runs over 105 only by the men it named (audit item 20, the FCS
+/// lane: every walk-on exempt put FBS rosters at 133.9 and FCS at 120.9 at
+/// the 2025 camp, against ESPN's 115.1 and 106.8).
+pub(crate) fn designate(w: &mut World) {
+    let first = ncaa::HOUSE_START;
+    // Next fall's roster (2024-25) as the day reads it: the men coming
+    // back and the signees not yet enrolled.
+    let mut signees: Vec<Vec<usize>> = vec![Vec::new(); w.programs.len()];
+    for (i, p) in w.people.iter().enumerate() {
+        if let Some(s) = p.cal.signed
+            && p.college != Some(s.program)
+            && s.program < signees.len()
+        {
+            signees[s.program].push(i);
+        }
+    }
+    let mut named = Vec::new();
+    for (j, prog) in w.programs.iter().enumerate() {
+        if !ncaa::whole_roster_limit(prog, first) || !prog.plays(first - 1) {
+            continue;
+        }
+        let limit = ncaa::roster_limits(prog, first).0;
+        let back: Vec<usize> = prog
+            .roster
+            .iter()
+            .copied()
+            .filter(|&i| {
+                let p = &w.people[i];
+                p.stage == Stage::College
+                    && p.college == Some(j)
+                    && p.cut_here().is_none()
+                    && p.cal.portal.is_none()
+                    && p.cal.declare_plan != Some(true)
+                    && p.cal.signed.is_none_or(|s| s.program == j)
+                    && !super::college::no_season_left(p, prog.division, first - 2)
+            })
+            .collect();
+        let over = (back.len() + signees[j].len()).saturating_sub(limit);
+        if over == 0 {
+            continue;
+        }
+        // The walk-ons the cut would reach: those still here in 2025.
+        let mut pool: Vec<(f64, u32, usize)> = back
+            .iter()
+            .copied()
+            .filter(|&i| w.people[i].walk_on && season_in(&w.people[i], prog.division, first))
+            .chain(signees[j].iter().copied().filter(|&i| w.people[i].cal.signed.is_some_and(|s| s.walk_on)))
+            .map(|i| (w.people[i].player.overall(), w.people[i].player.id, i))
+            .collect();
+        pool.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        named.extend(pool.into_iter().take(over).map(|x| x.2));
+    }
+    for i in named {
+        w.people[i].designated = true;
+    }
+    w.house_designated = true;
+}
+
+/// Whether a college man still has a season to play in `season`, counting
+/// the one before it as played.
+fn season_in(p: &Person, division: super::Division, season: i32) -> bool {
+    let used = p.college_seasons + p.cal.count_pending as u32 + 1;
+    used < super::eligibility::seasons_allowed(season, division) && season <= super::eligibility::clock_last(p)
+}
+
+/// A world written before the stored flag (`Person::designated`) that has
+/// passed the designation day keeps its old rule: every walk-on on a
+/// 2024-25 roster or in the 2025 class stays outside the limit, so a save
+/// plays on as it was saved. A world from before that day names its own
+/// on the day.
+pub(crate) fn designations_after_load(w: &mut World) {
+    if w.house_designated || super::recruiting::next_class(w) < ncaa::HOUSE_START {
+        return;
+    }
+    for p in w.people.iter_mut() {
+        if p.later.stored().is_some_and(|l| l.walk_on) && p.class_of <= ncaa::HOUSE_START {
+            p.designated = true;
+        }
+    }
+    w.house_designated = true;
 }
 
 /// Whether a man on program `j`'s books takes a place there next fall
