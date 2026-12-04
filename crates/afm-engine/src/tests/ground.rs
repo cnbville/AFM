@@ -476,3 +476,75 @@ fn the_world_plays_the_same_with_the_ground() {
         rmp_serde::to_vec_named(&on.ground).unwrap().len()
     );
 }
+
+/// Speed lane SP4b: the talent each school controls, read from the kept
+/// rows, is bit for bit what a walk of every person gives, every day of a
+/// year that moves high schoolers between schools, rates classes, signs
+/// them, reclassifies some and cleans up the list.
+#[test]
+fn the_kept_talent_rows_match_a_walk_of_everyone() {
+    const STAR: [f32; 6] = [0.2, 0.3, 1.0, 3.0, 8.0, 20.0];
+    fn walk(w: &World) -> Vec<u32> {
+        let mut t = vec![1.0f32; w.high_schools.len()];
+        let first = w.year - 3;
+        for q in &w.people {
+            if q.class_of >= first && q.class_of <= w.year && q.hs < t.len() {
+                t[q.hs] += STAR[(q.stars as usize).min(5)];
+            }
+        }
+        for a in w.alumni.iter().rev().take_while(|a| a.class_of >= first - 4) {
+            if a.class_of >= first && a.class_of <= w.year && a.high_school < t.len() {
+                t[a.high_school] += STAR[(a.stars as usize).min(5)];
+            }
+        }
+        t.iter().map(|x| x.to_bits()).collect()
+    }
+    let bits = |w: &World| standing::talents(w).iter().map(|x| x.to_bits()).collect::<Vec<u32>>();
+    let (mut w, _, _, _) = world();
+    let end = w.today.add(380);
+    let mut days = 0;
+    while w.today < end {
+        assert_eq!(bits(&w), walk(&w), "{}", date_text(w.today));
+        assert!(talent_rows_hold(&w), "a kept talent row is stale on {}", date_text(w.today));
+        w.advance_day();
+        days += 1;
+    }
+    assert!(days > 360);
+}
+
+/// Every kept talent row is the man's own, in the people list's order.
+fn talent_rows_hold(w: &World) -> bool {
+    w.kept_talents(|rows| {
+        rows.len() == w.people.len()
+            && rows.iter().zip(&w.people).all(|(r, p)| *r == crate::world::kept::TalentRow::of(p))
+    })
+}
+
+/// Speed lane SP4b: the writers of a high schooler's school or stars keep
+/// his talent row with him. The tiny world's year above moves nobody
+/// already on the list, so each writer is called here on its own.
+#[test]
+fn every_writer_of_a_school_or_stars_keeps_the_talent_rows() {
+    let (mut w, _, _, _) = world();
+    for age in [14, 15, 16, 17] {
+        w.add_class_aged(age);
+    }
+    assert!(talent_rows_hold(&w), "the rows read everyone once");
+    let stars = |w: &World| w.people.iter().map(|p| p.stars).collect::<Vec<u8>>();
+    let hs = |w: &World| w.people.iter().map(|p| p.hs).collect::<Vec<usize>>();
+    // An underclass rated (the services' stars and the kicking camps).
+    let class =
+        w.people.iter().filter(|p| p.stage == crate::world::Stage::HighSchool).map(|p| p.class_of).max().unwrap();
+    let (before, d) = (stars(&w), w.today);
+    crate::world::recruiting::rate_underclass(&mut w, class, d, [1.0; 4]);
+    assert_ne!(stars(&w), before, "the class was rated");
+    assert!(talent_rows_hold(&w), "rated");
+    // The boarding academies take their freshmen.
+    let before = hs(&w);
+    crate::world::recruiting::boarding_freshmen(&mut w);
+    println!("boarders: {}", hs(&w).iter().zip(&before).filter(|(a, b)| a != b).count());
+    assert!(talent_rows_hold(&w), "boarded");
+    // The summer's transfers and reclassifying.
+    crate::world::recruiting::high_school_transfers(&mut w);
+    assert!(talent_rows_hold(&w), "transferred");
+}

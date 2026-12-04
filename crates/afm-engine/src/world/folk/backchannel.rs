@@ -1181,6 +1181,7 @@ fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
         p.hs = h;
         let age = p.player.age;
         p.note(format!("At {age}, steered by his trainer, he transferred from {from_name} to {to_name}."));
+        w.note_talent(i);
     }
     w.rebuild_rosters();
     super::talks::promise(w, super::talks::PromiseTo::Player(id), super::talks::PromiseKind::Start, 0);

@@ -21,6 +21,14 @@
 //! - `pros`: everyone with a pro career, for the same read at the NFL.
 //!   Every writer that gives a man already on the list one notes him
 //!   (`Kept::note_pro`).
+//! - `talents`: each person's high school, class and stars, in the people
+//!   list's order, so the talent each school controls (Ground's GR27,
+//!   `standing::talents`: Rivals, the map, the campaign) adds the same
+//!   weights in the same order without reading every person (speed lane
+//!   SP4b). Unlike the lists above it holds the values, not who to ask, so
+//!   every writer of `hs` or `stars` on a man already read notes him
+//!   (`World::note_talent`), and a writer of many (`class_of`'s
+//!   reclassifying) starts it again (`World::kept_talents_stale`).
 //! - `college`: each program's college players (stage `College` there),
 //!   for the NIL desk's market and medians (`nil_bid::Market`,
 //!   `recruiting::nil_medians` under a screen's `NilKept::screen`). Every
@@ -61,6 +69,23 @@ struct Pros {
     seen: usize,
 }
 
+/// One person's part of the talent his school controls: his high school,
+/// his class and the services' stars, as `standing::talents` reads them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TalentRow {
+    /// His high school (`Person::hs`), `u32::MAX` past the u32 range so it
+    /// still reads as no school.
+    pub hs: u32,
+    pub class_of: i32,
+    pub stars: u8,
+}
+
+impl TalentRow {
+    pub(crate) fn of(p: &super::Person) -> Self {
+        TalentRow { hs: u32::try_from(p.hs).unwrap_or(u32::MAX), class_of: p.class_of, stars: p.stars }
+    }
+}
+
 #[derive(Default)]
 struct College {
     /// By program: everyone at the college stage there since the list was
@@ -84,6 +109,9 @@ pub struct Kept {
     rows: Mutex<Vec<(Rows, Vec<u32>, usize)>>,
     /// Everyone with a pro career.
     pros: Mutex<Option<Pros>>,
+    /// Each person's talent row, one a person in the list's order, for
+    /// the people read so far (`None` until first read).
+    talents: Mutex<Option<Vec<TalentRow>>>,
     /// Each program's college players.
     college: Mutex<Option<College>>,
     /// Everyone who signed with each program.
@@ -147,6 +175,15 @@ impl Kept {
         }
     }
 
+    /// Person `i`'s high school, class or stars changed (`p` is him).
+    pub(crate) fn note_talent(&mut self, i: usize, p: &super::Person) {
+        if let Some(rows) = self.talents.get_mut().unwrap_or_else(|e| e.into_inner()).as_mut()
+            && let Some(r) = rows.get_mut(i)
+        {
+            *r = TalentRow::of(p);
+        }
+    }
+
     /// Person `i`, already on the people list, is now a college player at
     /// program `j` (stage `College` there).
     pub(crate) fn note_college(&mut self, i: usize, j: usize) {
@@ -184,6 +221,18 @@ impl World {
     /// again.
     pub(crate) fn kept_rows_stale(&mut self) {
         self.kept.rows.get_mut().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
+    /// Person `i`'s high school, class or stars changed: his talent row
+    /// follows.
+    pub(crate) fn note_talent(&mut self, i: usize) {
+        self.kept.note_talent(i, &self.people[i]);
+    }
+
+    /// Many people's classes may have changed (reclassifying): the talent
+    /// rows start again.
+    pub(crate) fn kept_talents_stale(&mut self) {
+        *self.kept.talents.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     /// The people list changed places (the year's cleanup): every list
@@ -262,6 +311,19 @@ impl World {
         v.men.sort_unstable();
         v.men.dedup();
         v.men.iter().map(|&i| i as usize).collect()
+    }
+
+    /// Every person's talent row in the people list's order, built from
+    /// one walk the first time and read on for people added since; `read`
+    /// gets them while the list is held.
+    pub fn kept_talents<R>(&self, read: impl FnOnce(&[TalentRow]) -> R) -> R {
+        let mut g = self.kept.talents.lock().unwrap_or_else(|e| e.into_inner());
+        let rows = g.get_or_insert_with(Vec::new);
+        let n = self.people.len();
+        if rows.len() < n {
+            rows.extend(self.people[rows.len()..].iter().map(TalentRow::of));
+        }
+        read(&rows[..n.min(rows.len())])
     }
 
     /// Everyone at the college stage at one of `programs` (a college

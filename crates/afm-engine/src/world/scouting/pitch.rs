@@ -179,6 +179,7 @@ fn moves(w: &mut World, h: usize, d: Date) {
         let age = p.player.age;
         p.note(format!("At {age} he transferred from {from_name} to {to_name}."));
         let name = p.name.clone();
+        w.note_talent(i);
         lines.push(format!("{name} transferred in from {from_name}."));
         w.scouting.pitches.list[k].moved = true;
         landed += 1;
