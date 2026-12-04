@@ -4954,5 +4954,27 @@
   "players": true,
   "title": "\"Leave it to...\" does the work (hands-on J13)",
   "tldr": "Leaving a word to your staff from a letter now really happens: your position coaches sit down with, call or check on each man, and how it lands depends on the coach and how close he is to the player."
+ },
+ "806": {
+  "auto": false,
+  "bullets": [],
+  "h": "afa07a7e841f",
+  "look": "",
+  "players": false,
+  "title": "Development reference: GPA and each rating's growth speed",
+  "tldr": ""
+ },
+ "807": {
+  "auto": false,
+  "bullets": [
+   "Every player now has a hidden knack for learning, set when he is young.",
+   "It speeds or slows how fast his football smarts grow, by up to about a tenth, but never changes how high he can go.",
+   "Grades and test scores now partly reflect it, so a strong student is a little more likely to be a quick learner, though a bright kid at a struggling school can still carry modest grades."
+  ],
+  "h": "bdfd170f5553",
+  "look": "a recruit's grades beside how fast his reads grow over his first college years.",
+  "players": true,
+  "title": "Hidden learning aptitude: in grades, speeds the learned reads",
+  "tldr": "Some players simply learn the game faster. A bright kid picks up reads and recognition quicker than his teammates, and his report card often gives a hint."
  }
 }

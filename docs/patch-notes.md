@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.795 (4 Dec, shipped): hidden learning aptitude: in grades, speeds the learned reads (PR #807)
+**TLDR:** Some players simply learn the game faster. A bright kid picks up reads and recognition quicker than his teammates, and his report card often gives a hint.
+- Every player now has a hidden knack for learning, set when he is young. (PR #807)
+- It speeds or slows how fast his football smarts grow, by up to about a tenth, but never changes how high he can go. (PR #807)
+- Grades and test scores now partly reflect it, so a strong student is a little more likely to be a quick learner, though a bright kid at a struggling school can still carry modest grades. (PR #807)
+- Look at: a recruit's grades beside how fast his reads grow over his first college years. (PR #807)
+- Docs and tooling merged too, no game change: Development reference: GPA and each rating's growth speed (PR #806).
+
 ## 0.2.794 (4 Dec, shipped): morning report test: the only act on the list is its own (PR #803), "Leave it to..." does the work (hands-on J13) (PR #805)
 **TLDR:** 2 changes ship together. Morning report test: the only act on the list is its own Leaving a word to your staff from a letter now really happens: your position coaches sit down with, call or check on each man, and how it lands depends on the coach and how close he is to the player.
 - Morning report test: the only act on the list is its own (PR #803): no summary in the PR

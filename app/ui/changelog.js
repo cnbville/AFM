@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.795", date: "4 Dec", title: "Hidden learning aptitude: in grades, speeds the learned reads",
+    notes: [
+      "Some players simply learn the game faster. A bright kid picks up reads and recognition quicker than his teammates, and his report card often gives a hint.",
+      "Every player now has a hidden knack for learning, set when he is young.",
+      "It speeds or slows how fast his football smarts grow, by up to about a tenth, but never changes how high he can go.",
+      "Grades and test scores now partly reflect it, so a strong student is a little more likely to be a quick learner, though a bright kid at a struggling school can still carry modest grades.",
+    ],
+  },
+  {
     v: "0.2.794", date: "4 Dec", title: "\"Leave it to...\" does the work (hands-on J13)",
     notes: [
       "Leaving a word to your staff from a letter now really happens: your position coaches sit down with, call or check on each man, and how it lands depends on the coach and how close he is to the player.",
