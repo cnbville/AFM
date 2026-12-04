@@ -19,6 +19,10 @@ fn none<T>(v: &&Option<T>) -> bool {
 fn empty<T>(v: &&Vec<T>) -> bool {
     v.is_empty()
 }
+/// Written only when it is true.
+fn not(v: &&bool) -> bool {
+    !**v
+}
 
 pub(crate) mod file {
     use super::super::*;
@@ -71,6 +75,10 @@ pub(crate) mod file {
         pub(crate) gpa_at_signing: Option<f64>,
         pub(crate) academic_redshirt: bool,
         pub(crate) walk_on: bool,
+        /// A file from before the designation reads false
+        /// (`counts::designations_after_load` keeps its old rule).
+        #[serde(default)]
+        pub(crate) designated: bool,
         pub(crate) transfer_from: Option<PlayingTime>,
         pub(crate) college_staff: Vec<(i32, usize, Option<usize>, Option<usize>)>,
         pub(crate) incident: bool,
@@ -204,6 +212,8 @@ pub(crate) mod view {
         pub(crate) gpa_at_signing: &'a Option<f64>,
         pub(crate) academic_redshirt: &'a bool,
         pub(crate) walk_on: &'a bool,
+        #[serde(skip_serializing_if = "super::not")]
+        pub(crate) designated: &'a bool,
         pub(crate) transfer_from: &'a Option<PlayingTime>,
         pub(crate) college_staff: &'a Vec<(i32, usize, Option<usize>, Option<usize>)>,
         pub(crate) incident: &'a bool,
@@ -319,6 +329,7 @@ impl From<file::Person> for Person {
             gpa_at_signing,
             academic_redshirt,
             walk_on,
+            designated,
             transfer_from,
             college_staff,
             incident,
@@ -388,6 +399,7 @@ impl From<file::Person> for Person {
                 gpa_at_signing,
                 academic_redshirt,
                 walk_on,
+                designated,
                 transfer_from,
                 college_staff,
                 roads,
@@ -454,6 +466,7 @@ impl Person {
             gpa_at_signing,
             academic_redshirt,
             walk_on,
+            designated,
             transfer_from,
             college_staff,
             roads,
@@ -498,6 +511,7 @@ impl Person {
             gpa_at_signing,
             academic_redshirt,
             walk_on,
+            designated,
             transfer_from,
             college_staff,
             incident,

@@ -2529,11 +2529,20 @@ pub(crate) fn camp_walk_ons(w: &mut World) {
         // one only when no snapper on the roster has it.
         let snap = |i: usize| w.people[i].player.position == Position::LS;
         let mut snapper_on_aid = prog.roster.iter().any(|&i| college(&i) && !w.people[i].walk_on && snap(i));
+        // Under the House limit a designated walk-on takes a place once he
+        // is on aid (`counts::takes_a_place`): a staff gives him one only
+        // into an open place, never one it would have to cut a man for.
+        let whole = super::ncaa::whole_roster_limit(prog, season);
+        let mut open = if whole { super::counts::places_used(w, j, season).open() } else { usize::MAX };
         let mut given = 0;
         let mut earned = Vec::new();
         for &(_, i) in &cands {
             if given == free {
                 break;
+            }
+            let takes = whole && w.people[i].designated;
+            if takes && open == 0 {
+                continue;
             }
             if snap(i) {
                 if snapper_on_aid {
@@ -2541,11 +2550,13 @@ pub(crate) fn camp_walk_ons(w: &mut World) {
                 }
                 snapper_on_aid = true;
             }
+            if takes {
+                open -= 1;
+            }
             earned.push(i);
             given += 1;
         }
         if Some(j) == mine {
-            let whole = super::ncaa::whole_roster_limit(prog, season);
             word = Some((j, earned, if whole { usize::MAX } else { free }));
         } else {
             awards.extend(earned.into_iter().map(|i| (j, i)));

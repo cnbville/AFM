@@ -58,6 +58,7 @@ mod hand_aim;
 mod handoff;
 mod hiring;
 mod hot_seat;
+mod house_designation;
 mod hs_playoffs;
 mod hunt;
 mod jan1;

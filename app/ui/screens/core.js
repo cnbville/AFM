@@ -1250,7 +1250,7 @@ async function showLetter(id, list) {
       sel.classList.toggle("saved", !!m.saved);
       sel.querySelector(".mstar")?.classList.toggle("on", !!m.saved);
     }
-    if (S.status) { S.status.unread = m.unread; badge(); }
+    mailCounts(m);
     return;
   }
   let room = document.querySelector(".letter-room");
@@ -1277,7 +1277,7 @@ async function showLetter(id, list) {
     document.documentElement.classList.add("reading");
   }
   if (!same) room.querySelector(".lt-stage").scrollTop = 0;
-  if (S.status) { S.status.unread = m.unread; badge(); }
+  mailCounts(m);
   const row = document.querySelector(`.mrow[data-id="${id}"]`);
   if (row) row.classList.remove("unread");
 }
@@ -1286,11 +1286,21 @@ function closeLetter() {
   document.documentElement.classList.remove("reading");
   if (S.route.screen === "inbox") refresh();
 }
+// The inbox line's counts (sanity check T6): the badge counts what needs
+// you, the unread rest counts quietly beside it.
 function badge() {
-  const b = document.querySelector('.nav[data-nav="inbox"] .badge');
-  const n = (S.status && S.status.unread) || 0;
-  if (b) { if (n) b.textContent = n > 99 ? "99+" : n; else b.remove(); }
-  else if (n) { const nav = document.querySelector('.nav[data-nav="inbox"]'); if (nav) nav.insertAdjacentHTML("beforeend", `<em class="badge">${n}</em>`); }
+  const nav = document.querySelector('.nav[data-nav="inbox"]');
+  if (!nav) return;
+  nav.querySelectorAll(".badge").forEach((b) => b.remove());
+  nav.insertAdjacentHTML("beforeend", navCountsHtml("inbox"));
+}
+// A mail command's answer carries the inbox's counts.
+function mailCounts(r) {
+  if (!S.status || !r) return;
+  S.status.unread = r.unread;
+  if (r.quiet != null) S.status.quiet = r.quiet;
+  if (r.need != null) S.status.needs = r.need;
+  badge();
 }
 document.addEventListener("keydown", (ev) => {
   if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -1599,7 +1609,7 @@ async function coreAct(act, el, ev) {
     case "mshow": keep("mail", {}).show = d.v; refresh(el); return true;
     case "mchip": keep("mail", {}).key = d.v; refresh(el); return true;
     case "msaved": { const m = keep("mail", {}); m.saved = !m.saved; refresh(el); return true; }
-    case "mallread": await api("mail_set", { all: true, read: true }); S.status.unread = 0; refresh(el); return true;
+    case "mallread": mailCounts(await api("mail_set", { all: true, read: true })); refresh(el); return true;
     case "mrow": showLetter(d.id, [...document.querySelectorAll(".mrow[data-id]")].map((r) => r.dataset.id)); return true;
     case "mstar": {
       ev.stopPropagation();
@@ -1620,7 +1630,7 @@ async function coreAct(act, el, ev) {
     case "letterunread": {
       const m = MAIL.cur;
       const r = await api("mail_set", { id: m.id, read: false });
-      S.status.unread = r.unread; badge();
+      mailCounts(r);
       // Beside the list the row turns bold where it stands; the overlay closes.
       if (ibPane()) { document.querySelector(`.mrow[data-id="${m.id}"]`)?.classList.add("unread"); toast("Marked unread."); } else closeLetter();
       return true;
@@ -1628,8 +1638,7 @@ async function coreAct(act, el, ev) {
     case "letterdel": {
       const m = MAIL.cur;
       const r = await api("mail_set", { id: m.id, delete: true });
-      S.status.unread = r.unread;
-      badge();
+      mailCounts(r);
       MAIL.list = MAIL.list.filter((x) => x !== m.id);
       document.querySelector(`.mrow[data-id="${m.id}"]`)?.remove();
       if (MAIL.list.length) showLetter(MAIL.list[Math.min(MAIL.at, MAIL.list.length - 1)]); else closeLetter();
@@ -1967,12 +1976,12 @@ screens.home = async () => {
   const fw = x.first_week && typeof fwPath === "function" ? `<div class="pad fw-pad">${fwPath(x.first_week)}</div>` : "";
   const needs = fw ? "" : `<div class="panel"><h2>Needs you <small>${x.needs && x.needs.length ? `${x.needs.length} open · <a class="link" data-go="inbox" data-args='{"show":"need"}'>all of them</a>` : "what waits on your call"}</small></h2>${needsHtml(x.needs || [], 6)}</div>`;
   return `${fw}${car}<div class="pad home">
-    ${gotoLine([[S.status.unread ? `Inbox · ${S.status.unread} unread` : "Inbox", "inbox"], ["Calendar", "calendar"], ["Squad", "roster"], ["Standings", "standings"], ["History", "history"], ["News", "news"], ["My players", "myplayers"]])}
+    ${gotoLine([[S.status.needs ? `Inbox · ${S.status.needs} need you` : "Inbox", "inbox"], ["Calendar", "calendar"], ["Squad", "roster"], ["Standings", "standings"], ["History", "history"], ["News", "news"], ["My players", "myplayers"]])}
     <div class="home-grid">
       <div class="col">
         ${typeof heroKnow === "function" && x.know ? `<div class="panel"><h2>People to know first <small><a class="link" data-go="people" data-args='{"tab":"Room"}'>the room</a></small></h2>${heroKnow(x.know, x.team.colors)}</div>` : ""}
         <div class="panel"><h2>Storylines <small>your team, your rivals, your people</small></h2>${stories}</div>
-        <div class="panel"><h2>Inbox <small>${S.status.unread || 0} unread · <a class="link" data-nav="inbox">open the inbox</a></small></h2>${mail}</div>
+        <div class="panel"><h2>Inbox <small>${S.status.needs || 0} need you · ${S.status.quiet || 0} other unread · <a class="link" data-nav="inbox">open the inbox</a></small></h2>${mail}</div>
         <div class="panel"><h2>Around football <small>what concerns you</small></h2>${x.around.length ? `<div class="feed">${x.around.map((e) => `<div class="feed-row"><span class="feed-when">${esc(e.date)}</span><span class="feed-kind">${esc(e.kind)}</span><span>${rich(e.text)}</span></div>`).join("")}</div>` : stEmpty("", "Quiet around the league.")}</div>
       </div>
       <div class="col">
@@ -2007,7 +2016,7 @@ screens.inbox = async (a) => {
   if (a.key) { M.key = a.key; delete a.key; }
   if (a.show) { M.show = a.show; M.key = ""; M.q = ""; M.saved = false; delete a.show; }
   const x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved });
-  if (S.status) S.status.unread = x.unread;
+  mailCounts(x);
   title("Inbox");
   let day = null;
   // "Needs you" holds what has no letter of its own too (a meeting, a
@@ -2022,7 +2031,7 @@ screens.inbox = async (a) => {
   const chips = [["", "All", x.total], ...x.keywords.filter((k) => k.count > 0 || k.name === M.key).map((k) => [k.name, k.name, k.count])].map(([v, t, n]) => `<button class="chip" data-act="mchip" data-v="${esc(v)}" aria-pressed="${M.key === v}">${esc(t)}<small>${n}</small></button>`).join("");
   const none = M.q || M.key || M.saved || M.show !== "all" ? "No mail matches." : "No mail yet. It arrives each morning as the days play.";
   return `<div class="pad inbox ib">
-    <header class="phead"><div class="phead-copy"><div class="st-label">${x.unread} unread · ${x.need} need you · kept 30 days</div><div class="h1">Inbox</div></div><div class="phead-act"><div class="msearch">${icon("search")}<input id="mq" value="${esc(M.q)}" placeholder="Search subject, sender and letters" autocomplete="off"></div></div></header>
+    <header class="phead"><div class="phead-copy"><div class="st-label">${x.need} need you · ${x.quiet} other unread · kept 30 days</div><div class="h1">Inbox</div></div><div class="phead-act"><div class="msearch">${icon("search")}<input id="mq" value="${esc(M.q)}" placeholder="Search subject, sender and letters" autocomplete="off"></div></div></header>
     <div class="mbar">${seg}<span class="tspace"></span><button class="tbtn ${M.saved ? "on" : ""}" data-act="msaved">${icon("star")} Saved mails <small>${x.saved}</small></button>${x.asking ? `<button class="tbtn" data-go="asking" title="Calls and texts that come to you">${icon("note")} Asking for you <small>${x.asking}</small></button>` : ""}<button class="tbtn" data-act="notes">${icon("note")} Notes <small>${x.notes}</small></button><button class="tbtn" data-act="mallread">Mark all read</button></div>
     <div class="ib-chips">${chips}</div>
     <div class="ib-panes"><div class="mlist ib-list" data-keep="iblist">${rows || stEmpty("", none)}</div><div class="ib-read">${stEmpty("", "Pick a message", `${x.need ? `${x.need} wait${x.need === 1 ? "s" : ""} on you.` : "Nothing waits on you."} Arrow keys move between messages.`)}</div></div></div>`;

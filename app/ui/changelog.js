@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.781", date: "4 Dec", title: "A handed stay-or-go talk carries what you want from it (sanity check J12)",
+    notes: [
+      "When you hand a player's stay-or-go meeting to your staff, you now choose what you want from it: keep him, let him go, or find out what he wants.",
+      "Keeping him has his coach ask him to stay, as before.",
+      "Letting him go has the coach tell him the staff won't stand in his way, and nothing is said to change his mind.",
+      "Finding out brings back the reason he gave and your staff's read of how set he is and what would keep him.",
+      "Each choice shows what it will do before you pick it, and what came of it shows in your People agenda.",
+      "Your pick can become your standing order for meetings handed on without the sheet, such as on holiday.",
+    ],
+  },
+  {
     v: "0.2.780", date: "3 Dec", title: "Hand today's routine meetings to your staff from Continue",
     notes: [
       "A morning full of calls no longer means opening each one: Continue can hand today's routine meetings to your staff in one press, and leaves what's yours waiting.",

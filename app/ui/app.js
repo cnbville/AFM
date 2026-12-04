@@ -1469,23 +1469,28 @@ async function checkUpdate(manual) {
   // already installed: leave that alone, only a different version goes on top.
   if (up.version === pendingVer) return "pending";
   updating = true;
-  let got = 0, total = 0;
   updateBar(`<b>Updating AFM to version ${esc(up.version)}…</b><small id="upmb"></small>`);
+  // The app downloads it in pieces over eight connections (`install_update`
+  // in app/src-tauri), not the updater's own one-connection download, which
+  // took two minutes on a 700 Mbit line; it checks the signature, then installs.
+  const stop = await T.event.listen("update-progress", (ev) => {
+    const { got, total } = ev.payload || {};
+    const el = $("#upmb");
+    if (el && total) el.textContent = `${Math.round(got / 1e6)} of ${Math.round(total / 1e6)} MB`;
+  }).catch(() => () => {});
+  let ver;
   try {
-    await up.downloadAndInstall((ev) => {
-      if (ev.event === "Started") total = ev.data.contentLength || 0;
-      if (ev.event === "Progress") got += ev.data.chunkLength || 0;
-      const el = $("#upmb");
-      if (el && total) el.textContent = `${Math.round(got / 1e6)} of ${Math.round(total / 1e6)} MB`;
-    });
+    ver = await T.core.invoke("install_update");
   } catch (e) {
     updating = false;
     if (pendingVer) { await showPending(); return; }
-    updateBar(`<b>The update didn't install.</b><small>${esc(e.message || e)}. AFM tries again next time it starts.</small><button class="st-btn small glass" data-act="updclose">Close</button>`);
+    updateBar(`<b>The update didn't install.</b><small>${esc(e && e.message ? e.message : String(e))}. AFM tries again next time it starts.</small><button class="st-btn small glass" data-act="updclose">Close</button>`);
     return;
+  } finally {
+    stop();
   }
   updating = false;
-  pendingVer = up.version;
+  pendingVer = ver || up.version;
   // A career open, or a world being built or downloaded: never cut off.
   if (!(await updateBusy()).busy) return T.process.relaunch();
   await showPending();

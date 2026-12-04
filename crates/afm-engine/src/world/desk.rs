@@ -365,6 +365,15 @@ pub struct Desk {
 /// Days mail is kept (10d): it clears the morning it turns 31 days old.
 pub const KEEP_DAYS: i32 = 30;
 
+/// The day a routine report of `d` reaches you in its desk's weekly digest
+/// (sanity check T6): the Monday after, as the recruiting desk's digest.
+pub fn digest_day(d: Date) -> Date {
+    d.add(1).on_or_after(crate::calendar::Weekday::Mon)
+}
+
+/// When a weekly digest is stamped: 8 AM on its Monday.
+pub const DIGEST_MINUTE: u16 = 8 * 60;
+
 impl Desk {
     /// Clears mail older than 30 days (saved mail stays) and forgets old
     /// deletions.
@@ -462,6 +471,37 @@ impl Desk {
 
     pub fn unread(&self) -> usize {
         self.mails.iter().filter(|m| !m.read).count()
+    }
+
+    /// Files a routine report as one entry of its desk's weekly digest
+    /// (sanity check T6): reports that don't need you come as one mail a
+    /// desk and week, on the Monday after at 8 AM, as the recruiting desk's
+    /// digest does. `blank` is the digest as it opens (its id names the
+    /// desk and the week, see `digest_day`; its body the opening line);
+    /// `lines` and `ids` are this report's, and `subject` words the digest
+    /// by how many reports it holds. A digest you deleted takes no more.
+    pub fn fold(&mut self, blank: Mail, lines: Vec<String>, ids: &[u32], subject: impl Fn(u32) -> String) {
+        if self.gone.iter().any(|g| g.0 == blank.id) {
+            return;
+        }
+        let id = blank.id;
+        if !self.mails.iter().any(|m| m.id == id) {
+            self.mails.push(blank);
+            self.mails.sort_by_key(|m| (m.date, m.minute));
+        }
+        let Some(m) = self.mails.iter_mut().find(|m| m.id == id) else { return };
+        m.body.extend(lines);
+        for &i in ids {
+            if !m.ids.contains(&i) {
+                m.ids.push(i);
+            }
+        }
+        if m.about.is_none() {
+            m.about = ids.first().map(|&i| (0, i));
+        }
+        m.count += 1;
+        m.subject = subject(m.count);
+        m.read = false;
     }
 
     pub fn is_listed(&self, id: u32) -> bool {
