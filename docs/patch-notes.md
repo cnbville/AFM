@@ -8,6 +8,32 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.792 (4 Dec, shipped): keep each program's signees for the cap board (speed lane SP4 leftover) (PR #797), keep each program's college players for the NIL desk (speed lane SP4 leftover) (PR #796), FCS portal landing odds and the steered lean (audit item 20) (PR #799), and 2 more
+**TLDR:** 5 changes ship together. The cap board and the Squad's needs page open faster and use less memory. The NIL desk opens three times faster and reads a quarter of the memory it did. Plus 3 more below.
+- Keep each program's signees for the cap board (speed lane SP4 leftover) (PR #797): The cap board and the Squad's needs page open faster and use less memory.
+- Counting next fall's signees no longer reads through the whole world. (PR #797)
+- On a Mac short of memory, these pages push less of the game out to disk. (PR #797)
+- Keep each program's college players for the NIL desk (speed lane SP4 leftover) (PR #796): The NIL desk opens three times faster and reads a quarter of the memory it did.
+- The desk's market prices and the NIL bars now read only the college players, not the whole world. (PR #796)
+- On a Mac short of memory, opening the NIL desk no longer pushes the rest of the game out to disk. (PR #796)
+- Every number on the desk stays exactly as it was. (PR #796)
+- FCS portal landing odds and the steered lean (audit item 20) (PR #799): FCS players now weigh how hard it is to find a Division I school before they enter the transfer portal, so FCS rosters lose players at a realistic pace.
+- An FCS player leans toward the portal less, by how few FCS players who left last year found a Division I school. (PR #799)
+- A player whose family chose his school decides after his first year on his whole situation, not a coin flip. (PR #799)
+- The reasons behind a player's lean show the new "few who leave his level land in Division I" and "at a school his family chose for him" lines. (PR #799)
+- Portal sizes by level follow the real counts more closely. (PR #799)
+- What might have kept each leaver (hands-on J2) (PR #798): When your players enter the portal, your staff now tells you what might have kept each one, as they read him the day he decided.
+- The "of ours enter" memo has a line for every player, not just the first three. (PR #798)
+- Each line says how set your staff read him and what might have kept him, in words. (PR #798)
+- Graduates, moves up a level and players the program sent on say nothing of yours would have changed it. (PR #798)
+- The same line stays on the player's page under "When he left you". (PR #798)
+- Rivals reads a kept talent row a person, not every person (speed lane SP4) (PR #801): Rivals on your ground opens faster and uses far less memory.
+- Rivals and a rival recruiter's page no longer read through every person in the world. (PR #801)
+- The Ground map and your staff's ground pages share the same faster read. (PR #801)
+- On a Mac short of memory, Rivals no longer pushes the rest of the game out to disk. (PR #801)
+- Look at: the cap board and Squad needs at a college job. (PR #797) the NIL desk at a college job. (PR #796) an FCS program's portal entrants after its first winter window. (PR #799)
+- Docs and tooling merged too, no game change: Speed plan: the cap board's kept signees built (PR #800); Speed plan and GAPS: the NIL desk's college players (SP4) (PR #802).
+
 ## 0.2.787 (4 Dec, shipped): house-year walk-on designation: only a program's excess over the limit (audit item 20) (PR #795)
 **TLDR:** College rosters in the first House years now look like the real ones: schools keep only the walk-ons they would otherwise have had to cut outside the 105 limit.
 - In 2025 each school under the House limit names its designated walk-ons, as many as its roster ran over 105, the best first. (PR #795)

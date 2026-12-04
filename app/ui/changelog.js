@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.792", date: "4 Dec", title: "Rivals reads a kept talent row a person, not every person (speed lane SP4) and 4 more",
+    notes: [
+      "The cap board and the Squad's needs page open faster and use less memory.",
+      "Counting next fall's signees no longer reads through the whole world.",
+      "On a Mac short of memory, these pages push less of the game out to disk.",
+      "The NIL desk opens three times faster and reads a quarter of the memory it did.",
+      "The desk's market prices and the NIL bars now read only the college players, not the whole world.",
+      "On a Mac short of memory, opening the NIL desk no longer pushes the rest of the game out to disk.",
+    ],
+  },
+  {
     v: "0.2.787", date: "4 Dec", title: "House-year walk-on designation: only a program's excess over the limit (audit item 20)",
     notes: [
       "College rosters in the first House years now look like the real ones: schools keep only the walk-ons they would otherwise have had to cut outside the 105 limit.",
