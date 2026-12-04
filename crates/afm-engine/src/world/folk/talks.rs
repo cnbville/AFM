@@ -1261,6 +1261,9 @@ pub enum Reason {
     /// A coach he was close to left for another job or was let go (coach
     /// and player bonds, section 8).
     CoachLeft,
+    /// A word you left to his coach: a handed talk, or "Leave it to the
+    /// position coaches" from a letter (hands-on J13).
+    StaffWord,
     // Live talks (the core declares them; the lanes that use them fill the
     // sizes). Their codes sit apart from the list above, so a reason a chips
     // lane adds there never takes one of their numbers in a save.
@@ -1292,6 +1295,7 @@ impl Reason {
             14 => Reason::ArrestShame,
             15 => Reason::ArrestAnger,
             16 => Reason::CoachLeft,
+            17 => Reason::StaffWord,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
             42 => Reason::RecruitLie,
@@ -1323,6 +1327,8 @@ impl Reason {
             (Reason::ArrestShame, _) => "ashamed of his arrest",
             (Reason::ArrestAnger, _) => "angry about his arrest",
             (Reason::CoachLeft, _) => "a coach he was close to is gone",
+            (Reason::StaffWord, true) => "a word from his coach",
+            (Reason::StaffWord, false) => "wanted to hear it from you, not his coach",
             (Reason::LieSeen, _) => "found out something you told him wasn't true",
             (Reason::HardballHeard, _) => "heard what you said about him in his contract talks",
             (Reason::RecruitLie, _) => "what you told him when you recruited him wasn't true",
@@ -5118,9 +5124,9 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
                 by = cover_words(covering(w, position_coach_now(w, i))).1;
                 super::bonds::staff_talk(w, id, position_coach_now(w, i));
                 let rel = position_coach_rel(w, i);
-                let d = 0.02 * (rel - 9.0) as f32 / 5.0;
+                let d = hand_step(rel);
                 w.people[i].trust = (w.people[i].trust + d * 0.5).clamp(0.0, 1.0);
-                mood_event(w, id, Reason::Talk, d);
+                mood_event(w, id, Reason::StaffWord, d);
                 // He came to say he's leaving: the coach does what you
                 // wanted from it (sanity check J12). Only keeping him asks
                 // him to stay; letting him go and finding out leave his
@@ -5189,7 +5195,7 @@ pub(crate) struct HandOne {
 
 /// The size `hand` moves a talk's mood by for a Relationships rating (and
 /// half of it for trust): 0.004 a point over 9.
-fn hand_step(rel: f64) -> f32 {
+pub(crate) fn hand_step(rel: f64) -> f32 {
     0.02 * (rel - 9.0) as f32 / 5.0
 }
 

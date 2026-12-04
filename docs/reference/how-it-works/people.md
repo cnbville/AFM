@@ -1,5 +1,7 @@
 # People: how it works today
 
+"Leave it to..." does the work (sanity check J13: `world/folk/leave_it.rs`, `lane_core/mail.rs`, `pick`) added over main 1a40df9 on 2026-12-04.
+
 Your staff's morning report (sanity check J10: `world/front_office/report.rs`, `lane_core/mail/report.rs`) added over main 14ea887 on 2026-12-03.
 
 Your boss's season judged by one reading per goal (sanity check J14: `boss::judge`, `goal_met` through `world/folk/standing.rs`; the review you skip judged too; the NFL review's season) added over main c6ccd41 on 2026-12-03, before it merged. Your staff's read in a stay-or-go talk (sanity check J1: the card, each move's line on staying and the closing read, `world/stay_seen.rs`; `talks::concern_seen`) added over main 3df6389 on 2026-12-03, before it merged.
@@ -788,6 +790,17 @@ A duty handed to your staff (`front_office::Duty`, `Owner::Staff`) acts through 
 - **The letter.** `mail/report.rs`, called from `compose` for every seat: one memo a morning from your chief of staff, only when something was done the day before, the table grouped by duty (Duty, Done with the man linked, Why, Your move: `[[s:screen|what you can do]]`). The letter dated day `d` tells what happened on `d - 1`.
 - **Where else it shows.** "Who runs what" at every seat carries the same list (`lane_frontoffice::report_json`, `foActs` in `fo-nfl.js`: the NFL front office, the college recruiting board, the high school squads). `Report::between(from, to)` is the list for days away (lane T4's recap reads it).
 - **Kept.** 400 days and 600 acts, trimmed each day from `front_office::day` (`KEEP_DAYS`, `KEEP_ACTS`; Cain agreed to the 400 days and 600 acts, the 40 lines shown, the official and home visits only, the board's recommendations left out and the cutdown, IR and practice squad coverage as built, 2026-12-03). It saves with the front office, and a save from before loads empty.
+
+## "Leave it to..." from a letter (sanity check J13)
+
+Three letters offer to leave a word with your players to your staff. Before J13 each was wired to the answer that only files the reply (`act::ACK`). Now each is a real hand-off (`world/folk/leave_it.rs`, `carry`), on the handed one-on-one's own size.
+
+- **Which letters.** The Monday morale memo's "Leave it to the position coaches" (`act::LEAVE_SIT`: his coach sits down with him that week), the draft-day memo's "Leave it to the staff" (`LEAVE_CALL`: his coach calls him that night) and the trainers' memo's "Leave it to the trainers" (`LEAVE_HURT`: his coach checks with the head trainer and looks in on him). Every man the letter names gets one.
+- **Who does it** (`room_coach`): at a college seat his position coach, or the coordinator or head coach covering an empty seat (`talks::position_coach_now`); at an NFL club or a high school his coordinator on his side of the ball, else the head coach, since neither keeps position coaches. Never you. With nobody over his room nothing moves and the report says so. The answer names who ("His position coach", or "His coordinator" away from college).
+- **What it does** (`size`): his mood moves by the handed talk's step for the coach's Relationships (`talks::hand_step`, 0.004 a point over 9), plus 0.04 × his closeness to the coach (`CLOSE_LIFT`), less 0.03 × his closeness to you (`WANTED_YOU`): a man closer to you wanted it from you. His trust in you moves by half the step, as a handed talk's does. It counts as a week of contact for his bond with the coach (`bonds::staff_talk`). The why on his mood is "a word from his coach", or "wanted to hear it from you, not his coach" (`Reason::StaffWord`); a handed one-on-one's coach part now carries the same why. The two bond sizes are proposed, not confirmed.
+- **What you see.** Each one is a line in your staff's morning report under "Your players" (`report::players`, `Duty::Players`, a duty with no owner and no row in "Who runs what"): the coach and his title, what he did, the reason (which letter, how close they are, whether he wanted you, what it did in words) and a door to People ("Talk to him yourself"; none for a man drafted out of your college program).
+- **The other answers that do nothing.** Every other answer wired to `act::ACK` says so in its words ("Nothing is sent", "Nothing changes", "Your order stands", "The staff's welcome stands; nothing more is sent" on a commitment, where the staff's welcome has truly gone out). "Go see him this week" on the boss's losing-streak letter said the meeting was logged; nothing was, and it now says "You go to his office. His patience rides on results, not on the meeting." (`GAPS.md`).
+- **Tests.** `tests/leave_it.rs` (engine: each man's mood moves by his own coach's size, more when close to him, less when closer to you, and each is reported) and `lane_core/leave_tests.rs` (the morale memo's answer is wired to the hand-off, writes a line each and logs no call of yours).
 
 ## Where the knobs are
 

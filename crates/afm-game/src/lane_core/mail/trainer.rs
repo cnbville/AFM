@@ -156,7 +156,12 @@ pub(super) fn report(pen: &mut Pen, d: Date, game: Option<Date>) {
                 act::CALL_ALL,
                 0,
             ),
-            answer("Leave it to the trainers", "Nothing more is done.", act::ACK, 0),
+            answer(
+                "Leave it to the trainers",
+                &super::leave_words(pen.me, "checks with the head trainer and looks in on"),
+                act::LEAVE_HURT,
+                0,
+            ),
         ];
     }
     pen.out.push(m);
