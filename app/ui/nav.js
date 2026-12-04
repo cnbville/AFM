@@ -48,7 +48,7 @@ const NAV_WHEN = {
 };
 
 // Every screen, one row a line, in sidebar order. A row is one of:
-//   a line    {go, label, icon, sec, seats?, out?, when?, badge?, also?}:
+//   a line    {go, label, icon, sec, seats?, out?, when?, badge?, quiet?, also?}:
 //             in the sidebar under its section. `seats` lists the seats
 //             with a team that see it: "college", "nfl", "hs" and "other"
 //             (a club in another league); every one of them when left out.
@@ -69,7 +69,7 @@ const NAV_SCREENS = [
   // Out of work your Home is the job market (screens.home), so it says so.
   { go: "home", label: { out: "Job market", _: "Home" }, icon: { out: "market", _: "home" }, sec: "daily", out: true, also: { out: ["Home", "Jobs"] } },
   { go: "grounddesk", label: "Your desk", icon: "gddesk", sec: "daily", seats: ["college"], when: "assistant" },
-  { go: "inbox", label: "Inbox", icon: "inbox", sec: "daily", out: true, badge: () => (S.status && S.status.unread) || 0, also: ["Mail"] },
+  { go: "inbox", label: "Inbox", icon: "inbox", sec: "daily", out: true, badge: () => (S.status && S.status.needs) || 0, quiet: () => (S.status && S.status.quiet) || 0, also: ["Mail"] },
   { go: "storylines", label: "This week", icon: "flame", sec: "daily", out: true, badge: () => (S.status && S.status.stories_need) || 0, also: ["Storylines", "Stories"] },
   { go: "calendar", label: "Calendar", icon: "cal", sec: "daily", out: true },
   { go: "groundzero", label: "Ground zero", icon: "build", sec: "daily", when: "ground" },
@@ -291,12 +291,24 @@ const navBadge = (n) => (n.badge ? n.badge() || 0 : 0);
 function navBadgeHtml(b) {
   return b ? `<em class="badge">${typeof b === "number" && b > 99 ? "99+" : esc(b)}</em>` : "";
 }
+// The quiet count beside a line's badge (the inbox's unread mail that
+// doesn't need you, sanity check T6): muted, before the badge.
+function navQuietHtml(n) {
+  const q = n.quiet ? n.quiet() || 0 : 0;
+  return q ? `<em class="badge quiet" title="${q} unread, nothing that needs you">${q > 99 ? "99+" : q}</em>` : "";
+}
+// A line's counts as drawn at its end, by its screen (the inbox redraws
+// its own after a letter is read, core.js `badge`).
+function navCountsHtml(go) {
+  const n = NAV_SCREENS.find((x) => x.go === go);
+  return n ? navQuietHtml(n) + navBadgeHtml(navBadge(n)) : "";
+}
 // The sidebar's list (frame() in app.js draws it inside <nav class="navs">).
 function navHtml() {
   const vis = navVisible();
   const here = navHere(vis);
   if (here !== NAV_OPEN.here) { NAV_OPEN.here = here; NAV_OPEN.fold = null; }
-  const line = (n) => `<button class="nav" data-nav="${n.go}" aria-current="${S.route.screen === n.go}">${icon(navBySeat(n.icon))}<span>${esc(navLabel(n))}</span>${navBadgeHtml(navBadge(n))}</button>`;
+  const line = (n) => `<button class="nav" data-nav="${n.go}" aria-current="${S.route.screen === n.go}">${icon(navBySeat(n.icon))}<span>${esc(navLabel(n))}</span>${navQuietHtml(n)}${navBadgeHtml(navBadge(n))}</button>`;
   return vis.map((g) => {
     if (g.key === "daily") return `<div class="navgrp" data-sec="daily">${g.items.map(line).join("")}</div>`;
     const open = (g.key === here && NAV_OPEN.fold !== here) || g.key === NAV_OPEN.peek;
