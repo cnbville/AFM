@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.794", date: "4 Dec", title: "\"Leave it to...\" does the work (hands-on J13)",
+    notes: [
+      "Leaving a word to your staff from a letter now really happens: your position coaches sit down with, call or check on each man, and how it lands depends on the coach and how close he is to the player.",
+      "\"Leave it to the position coaches\" on the morale memo sends each man's coach to sit down with him.",
+      "\"Leave it to the staff\" on draft day has each man's coach call him; \"Leave it to the trainers\" has his coach check on him with the head trainer.",
+      "A coach with a good way with people, or one close to the player, lands it better; a player closer to you wanted to hear it from you.",
+      "Each hand-off shows the next morning in your staff's report, with the reason.",
+    ],
+  },
+  {
     v: "0.2.792", date: "4 Dec", title: "Rivals reads a kept talent row a person, not every person (speed lane SP4) and 4 more",
     notes: [
       "The cap board and the Squad's needs page open faster and use less memory.",

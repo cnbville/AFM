@@ -8,6 +8,17 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.794 (4 Dec, shipped): morning report test: the only act on the list is its own (PR #803), "Leave it to..." does the work (hands-on J13) (PR #805)
+**TLDR:** 2 changes ship together. Morning report test: the only act on the list is its own Leaving a word to your staff from a letter now really happens: your position coaches sit down with, call or check on each man, and how it lands depends on the coach and how close he is to the player.
+- Morning report test: the only act on the list is its own (PR #803): no summary in the PR
+- "Leave it to..." does the work (hands-on J13) (PR #805): Leaving a word to your staff from a letter now really happens: your position coaches sit down with, call or check on each man, and how it lands depends on the coach and how close he is to the player.
+- "Leave it to the position coaches" on the morale memo sends each man's coach to sit down with him. (PR #805)
+- "Leave it to the staff" on draft day has each man's coach call him; "Leave it to the trainers" has his coach check on him with the head trainer. (PR #805)
+- A coach with a good way with people, or one close to the player, lands it better; a player closer to you wanted to hear it from you. (PR #805)
+- Each hand-off shows the next morning in your staff's report, with the reason. (PR #805)
+- Look at: the Monday morale memo, then the next morning's report from your chief of staff. (PR #805)
+- Docs and tooling merged too, no game change: Speed plan: Rivals' kept talent rows built (PR #804).
+
 ## 0.2.792 (4 Dec, shipped): keep each program's signees for the cap board (speed lane SP4 leftover) (PR #797), keep each program's college players for the NIL desk (speed lane SP4 leftover) (PR #796), FCS portal landing odds and the steered lean (audit item 20) (PR #799), and 2 more
 **TLDR:** 5 changes ship together. The cap board and the Squad's needs page open faster and use less memory. The NIL desk opens three times faster and reads a quarter of the memory it did. Plus 3 more below.
 - Keep each program's signees for the cap board (speed lane SP4 leftover) (PR #797): The cap board and the Squad's needs page open faster and use less memory.
