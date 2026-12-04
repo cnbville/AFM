@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.786 (4 Dec, shipped): routine reports as one weekly digest; the Inbox badge counts what needs you (sanity check T6) (PR #790)
+**TLDR:** Your inbox is calmer: routine scouting reports and staff changes on your recruiting ground now arrive as one weekly summary, and the Inbox count shows only what needs you.
+- Each scout's trip report is now a line in one weekly "From the road" summary; a scout who thinks he found someone still writes you right away. (PR #790)
+- Coaches and counselors who change jobs on your recruiting ground come as one weekly summary. (PR #790)
+- A high school coach who calls about several kids in a day now makes one call, not one per kid. (PR #790)
+- The Inbox badge counts what needs your answer; other unread mail shows as a quiet number beside it. (PR #790)
+- Look at: the Inbox badge and Monday's "From the road this week". (PR #790)
+
 ## 0.2.785 (4 Dec, shipped): the postgame podium is set at the game day's dawn, before any kickoff (PR #792), the app update comes in pieces over eight connections (PR #794), four world checks that sat on their draw after the leaver's file closed (J4) (PR #789)
 **TLDR:** 3 changes ship together. After a noon game, the postgame press conference now waits for you at the final whistle, like it does after a later kickoff. AFM's updates now download several times faster on a fast connection. Plus 1 more below.
 - The postgame podium is set at the game day's dawn, before any kickoff (PR #792): After a noon game, the postgame press conference now waits for you at the final whistle, like it does after a later kickoff.

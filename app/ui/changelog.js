@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.786", date: "4 Dec", title: "Routine reports as one weekly digest; the Inbox badge counts what needs you (sanity check T6)",
+    notes: [
+      "Your inbox is calmer: routine scouting reports and staff changes on your recruiting ground now arrive as one weekly summary, and the Inbox count shows only what needs you.",
+      "Each scout's trip report is now a line in one weekly \"From the road\" summary; a scout who thinks he found someone still writes you right away.",
+      "Coaches and counselors who change jobs on your recruiting ground come as one weekly summary.",
+      "A high school coach who calls about several kids in a day now makes one call, not one per kid.",
+      "The Inbox badge counts what needs your answer; other unread mail shows as a quiet number beside it.",
+    ],
+  },
+  {
     v: "0.2.785", date: "4 Dec", title: "The app update comes in pieces over eight connections and 1 more",
     notes: [
       "After a noon game, the postgame press conference now waits for you at the final whistle, like it does after a later kickoff.",
