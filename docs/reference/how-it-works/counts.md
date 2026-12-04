@@ -4,8 +4,6 @@ Checked against main at 14ea887 on 2026-12-03 (sanity check O4, "Make every coun
 
 Built over main at 25f9f6d on 2026-12-04: the kept signees for the cap board (`places_next` reads each program's kept list, `World::kept_signees`).
 
-Built over main at 25f9f6d on 2026-12-04: the kept signees for the cap board (`places_next` reads each program's kept list, `World::kept_signees`).
-
 Every number a screen shows of a roster, of the places a roster takes under its limit, of a recruiting class or of the class's places left comes from one function in `world/counts.rs`, and the game logic that counts the same thing reads the same function. Each count carries its own words, so two numbers side by side say what each counts. The screens get a count through `crates/afm-game/src/counts.rs` as `{ n, label, words, ... }`: `n` the number, `label` what it counts without the number, `words` the two together with the parts.
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`.
