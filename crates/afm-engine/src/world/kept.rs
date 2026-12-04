@@ -69,7 +69,7 @@ pub struct TalentRow {
 }
 
 impl TalentRow {
-    fn of(p: &super::Person) -> Self {
+    pub(crate) fn of(p: &super::Person) -> Self {
         TalentRow { hs: u32::try_from(p.hs).unwrap_or(u32::MAX), class_of: p.class_of, stars: p.stars }
     }
 }

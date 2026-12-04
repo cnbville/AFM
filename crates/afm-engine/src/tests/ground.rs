@@ -505,8 +505,46 @@ fn the_kept_talent_rows_match_a_walk_of_everyone() {
     let mut days = 0;
     while w.today < end {
         assert_eq!(bits(&w), walk(&w), "{}", date_text(w.today));
+        assert!(talent_rows_hold(&w), "a kept talent row is stale on {}", date_text(w.today));
         w.advance_day();
         days += 1;
     }
     assert!(days > 360);
+}
+
+/// Every kept talent row is the man's own, in the people list's order.
+fn talent_rows_hold(w: &World) -> bool {
+    w.kept_talents(|rows| {
+        rows.len() == w.people.len()
+            && rows.iter().zip(&w.people).all(|(r, p)| *r == crate::world::kept::TalentRow::of(p))
+    })
+}
+
+/// Speed lane SP4b: the writers of a high schooler's school or stars keep
+/// his talent row with him. The tiny world's year above moves nobody
+/// already on the list, so each writer is called here on its own.
+#[test]
+fn every_writer_of_a_school_or_stars_keeps_the_talent_rows() {
+    let (mut w, _, _, _) = world();
+    for age in [14, 15, 16, 17] {
+        w.add_class_aged(age);
+    }
+    assert!(talent_rows_hold(&w), "the rows read everyone once");
+    let stars = |w: &World| w.people.iter().map(|p| p.stars).collect::<Vec<u8>>();
+    let hs = |w: &World| w.people.iter().map(|p| p.hs).collect::<Vec<usize>>();
+    // An underclass rated (the services' stars and the kicking camps).
+    let class =
+        w.people.iter().filter(|p| p.stage == crate::world::Stage::HighSchool).map(|p| p.class_of).max().unwrap();
+    let (before, d) = (stars(&w), w.today);
+    crate::world::recruiting::rate_underclass(&mut w, class, d, [1.0; 4]);
+    assert_ne!(stars(&w), before, "the class was rated");
+    assert!(talent_rows_hold(&w), "rated");
+    // The boarding academies take their freshmen.
+    let before = hs(&w);
+    crate::world::recruiting::boarding_freshmen(&mut w);
+    println!("boarders: {}", hs(&w).iter().zip(&before).filter(|(a, b)| a != b).count());
+    assert!(talent_rows_hold(&w), "boarded");
+    // The summer's transfers and reclassifying.
+    crate::world::recruiting::high_school_transfers(&mut w);
+    assert!(talent_rows_hold(&w), "transferred");
 }
