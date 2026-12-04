@@ -71,3 +71,29 @@ Real FCS players leave less, from ESPN's own rosters (2025 to 2026, players not 
 - Nothing merged: PR #771 (the era) still lands FBS and still puts FCS 49% over in the 2025 cycle (4,773 against more than 3,200), so it stays a draft.
 - No fix was built for either cause: cause 1 is not the cause, the House-year exemption is a design change (a saved flag), and cause 2 needs a choice between landing odds in the lean and a sized steered path. One traced world (about 90 minutes at scale 0.25, 6 years) is the cost of each measure.
 - Next lane, proposed, not confirmed: (1) landing odds by level in the entry lean, read from the last cycle's landings by origin, with the steered path read as a lean and not as the era times a flat 45%; (2) designated walk-ons only up to a program's excess over the limit. Measure both on one world: FCS 2022 near 2,085, the 2025 cycle a little over 3,200, Division I in January 2026 over 6,700, FBS unchanged, FCS squads near 106 from 2025.
+
+## The FCS lane, built (2026-12-04, thread "Build FCS portal landing odds")
+
+Cain agreed to the lane on 2026-12-03 ("agree"). Built in PR #799, which carries #771's era step, so both land together. The walk-on rule went in its own lane (PR #795).
+
+**What changed.** Every portal decision is tallied by the level a man left (`recruiting::PortalLandings`, kept in the spin-up too). At fall camp an FCS player's lean is multiplied by his level's landing odds: the share of last cycle's FCS entrants who landed at a Division I school over FBS's share, to the power 0.3 (`landing_read`, `LANDING_WEIGHT`). The weight is sized on real counts, not on the world: FCS enters at about 0.8 of FBS's rate per roster place where 0.46 as many of its leavers land on a Division I roster, and ln 0.8 / ln 0.46 = 0.29. The first run read the odds at full weight and put FCS at about 0.41 of FBS, far under real, so the weight was added before the measured runs. A steered kid's one decision after year one runs on his lean, pushed × 2.5 at fall camp (`STEERED_PUSH`), not 45% times the era. Sizes proposed, not confirmed.
+
+**What the world lands on its own.** Seed 453's history: FCS entrants land in Division I at 0.36 to 0.45 of FBS's rate (2012 to 2019), near real's 0.46 (ESPN rosters 2025 to 2026). So the landing side was already real; only the entry side ignored it.
+
+**Measured** (seed 453, 0.25 scale, 6 history years; traces in the project folder at `afm/item20-portal/`, `trace-seed453-landing*.err`). Entrants a cycle, label as the world counts it:
+
+| | before the walk-on rule | with it (main) | real |
+|---|---|---|---|
+| FBS 2022 | 2,646 | 2,646 | 2,918 |
+| FCS 2022 | 1,801 | 1,801 | 2,085 |
+| FBS 2024 (2025 cycle) | 4,934 | 5,058 | more than 4,900 |
+| FCS 2024 (2025 cycle) | 3,402 | 3,341 | more than 3,200 |
+| FBS 2025 (January 2026) | 3,867 | 3,576 | nearly 4,000 (reported) |
+| FCS 2025 | 2,740 | 2,323 | |
+| Division I January 2026 | 6,607 | 5,899 | more than 6,700 |
+
+- FCS's rate per player against FBS's: 0.80 in 2022 (real 0.85), 0.84 in 2024 (real 0.76), 0.70 in 2025. Before the lane it was 1.0 to 1.09.
+- FCS steered entrants in 2024: 127 (seed 442 before: 475).
+- Before the lane, seed 442: FCS 2,436 (2022) and 4,773 (2024).
+
+**What is left** (in `GAPS.md`): the January 2026 window is 12% under real since the walk-on rule shrank its pool, so the January era factor wants resizing on a world with the rule (its own item); 2022 runs 9% to 14% under at both levels; levels below Division I don't read landing odds.
