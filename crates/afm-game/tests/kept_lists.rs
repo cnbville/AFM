@@ -2,14 +2,17 @@
 //! who know your call words read short kept lists (`world::kept`) instead
 //! of walking everyone. Each list must hold everyone a walk of everyone
 //! would find, at every stop over a played stretch, so what they write and
-//! what the game plays stay the same to the bit.
+//! what the game plays stay the same to the bit. The cap board's next fall
+//! reads each program's signees the same way (`kept_signees`), and the NIL
+//! desk's market and medians each program's college players
+//! (`kept_college`).
 
 mod common;
 
 use afm_engine::calendar::Date;
-use afm_engine::world::World;
 use afm_engine::world::desk::KEEP_DAYS;
 use afm_engine::world::kept::Rows;
+use afm_engine::world::{Stage, World};
 use afm_game::Game;
 use afm_game::views::{self, TeamRef};
 use serde_json::{Value, json};
@@ -36,7 +39,7 @@ fn walked(w: &World, from: Date, to: Date) -> Vec<usize> {
         .collect()
 }
 
-fn check(w: &World, pi: usize, moves: &mut usize) {
+fn check(w: &World, pi: usize, moves: &mut usize, signees: &mut usize) {
     let today = w.today;
     // The inbox reads at most its 30 days back; the list keeps every day
     // ahead too (visits are set before they come).
@@ -60,6 +63,40 @@ fn check(w: &World, pi: usize, moves: &mut usize) {
     let lost = (0..w.people.len()).filter(|&i| w.people[i].pro.is_some() && pros.binary_search(&i).is_err()).count();
     assert_eq!(lost, 0, "{}: everyone with a pro career", today.0);
     assert!(pros.windows(2).all(|x| x[0] < x[1]));
+    // Each program's college players: every man at the college stage
+    // there, cut or not, in the list's order, one program at a time and
+    // all at once.
+    let n = w.programs.len();
+    let mut by: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, p) in w.people.iter().enumerate() {
+        if p.stage == Stage::College
+            && let Some(j) = p.college
+        {
+            by[j].push(i);
+        }
+    }
+    for (j, men) in by.iter().enumerate() {
+        assert_eq!(&w.kept_college(&[j]), men, "{}: program {j}'s college players", today.0);
+    }
+    let all: Vec<usize> = (0..n).collect();
+    let mut every: Vec<usize> = by.concat();
+    every.sort_unstable();
+    assert_eq!(w.kept_college(&all), every, "{}: every college player", today.0);
+    // Everyone signed with a program is on its signees list (the cap
+    // board's next fall, `counts::places_next`), in the list's order.
+    let mut signed: Vec<Vec<usize>> = vec![Vec::new(); w.programs.len()];
+    for (i, p) in w.people.iter().enumerate() {
+        if let Some(s) = p.cal.signed {
+            signed[s.program].push(i);
+        }
+    }
+    for (j, men) in signed.iter().enumerate() {
+        let kept = w.kept_signees(j);
+        assert!(kept.windows(2).all(|x| x[0] < x[1]), "{}: program {j}'s signees in order", today.0);
+        let missing = men.iter().filter(|k| kept.binary_search(k).is_err()).count();
+        assert_eq!(missing, 0, "{}: program {j}'s signees", today.0);
+        *signees += men.len();
+    }
 }
 
 #[test]
@@ -75,6 +112,7 @@ fn the_kept_lists_hold_everyone_a_walk_finds() {
         _ => panic!("a college seat"),
     };
     let mut moves = 0usize;
+    let mut signees = 0usize;
     let mut stops = 0usize;
     let start = g.world.as_ref().unwrap().today;
     // Day by day through the winter (the portal, signing day, junior days),
@@ -88,9 +126,10 @@ fn the_kept_lists_hold_everyone_a_walk_finds() {
         let step = if days < 60 { 1 } else { 7 };
         ok(&mut g, "holiday", json!({ "days": step }));
         let w = g.world.as_ref().unwrap();
-        check(w, pi, &mut moves);
+        check(w, pi, &mut moves, &mut signees);
         stops += 1;
     }
     assert!(stops > 80 && moves > 1000, "the stretch saw recruiting ({stops} stops, {moves} moves)");
+    assert!(signees > 1000, "the stretch saw signings ({signees} signees counted)");
     let _ = std::fs::remove_dir_all(dir);
 }

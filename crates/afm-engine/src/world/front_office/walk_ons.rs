@@ -304,6 +304,7 @@ pub fn keep(w: &mut World, id: u32) -> Result<String, String> {
         let p = &mut w.people[i];
         p.stage = Stage::College;
         p.college = Some(j);
+        w.kept.note_college(i, j);
         p.path.push(j);
         p.walk_on = true;
         p.cal.late = false;

@@ -297,6 +297,7 @@ pub(crate) fn summer_roads(w: &mut super::World) {
         match a.program.map(|c| c as usize).filter(|&c| w.programs[c].plays(year)) {
             Some(c) => {
                 w.kept.note_day(today, i);
+                w.kept.note_signed(i, c);
                 p.cal.signed = Some(super::Signed {
                     program: c,
                     walk_on: p.walk_on,
@@ -346,6 +347,7 @@ pub(crate) fn summer_roads(w: &mut super::World) {
             Some((_, j)) => {
                 p.stage = Stage::College;
                 p.college = Some(j);
+                w.kept.note_college(i, j);
                 p.path.push(j);
                 p.walk_on = true;
                 p.note(format!(
