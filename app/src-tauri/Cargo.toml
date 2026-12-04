@@ -15,7 +15,9 @@ tauri-build = { version = "2", features = [] }
 afm-game = { path = "../../crates/afm-game" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
-tauri-plugin-updater = "2"
+# 2.14 or later: `Update::install` checks the signature itself (main.rs,
+# `fetch_install`, downloads the update in pieces and hands it over).
+tauri-plugin-updater = "2.14"
 tauri-plugin-process = "2"
 serde_json = "1"
 
