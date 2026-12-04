@@ -37,7 +37,9 @@ fn fcs_reads_its_division_one_landings_against_fbs() {
     let r = landing_read(&w, 2030);
     assert_eq!(r[Division::FBS as usize], Some(1.0));
     let k = r[Division::FCS as usize].unwrap();
-    assert!((k - 0.5).abs() < 1e-9, "FCS 30% against FBS 60%: {k}");
+    let want = 0.5f64.powf(crate::world::recruiting::LANDING_WEIGHT);
+    assert!((k - want).abs() < 1e-9, "FCS 30% against FBS 60%: {k}");
+    assert!(k < 1.0 && k > 0.5, "fewer land, so fewer leave, but not in the same proportion: {k}");
     // No read for a level below Division I, or a cycle with no tally.
     assert_eq!(r[Division::D2 as usize], None);
     assert_eq!(landing_read(&w, 2029)[Division::FCS as usize], None);

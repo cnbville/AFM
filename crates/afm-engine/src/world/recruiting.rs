@@ -8604,6 +8604,16 @@ pub(crate) fn count_landing_for_test(w: &mut World, label: i32, from: Division, 
     count_landing(w, label, from, to);
 }
 
+/// How much the landing odds weigh in the lean: his lean × (his level's
+/// odds over FBS's) to this power. Sized on real counts, not the world:
+/// FCS players enter at about 0.8 of FBS's rate per roster place (NCAA
+/// 2022: 0.85; ESPN, the 2025 cycle: 0.76) where 0.46 as many of its
+/// leavers land on a Division I roster (ESPN's rosters, 2025 to 2026), and
+/// ln 0.8 / ln 0.46 = 0.29. The world lands FCS entrants in Division I at
+/// 0.36 to 0.45 of FBS's (seed 453 history, 2012-2019), near real's 0.46
+/// (proposed, not confirmed).
+pub(crate) const LANDING_WEIGHT: f64 = 0.3;
+
 /// The fewest decided entrants at a level for its landing odds to be read.
 const LANDING_MIN: u32 = 30;
 
@@ -8616,9 +8626,11 @@ const LANDING_MIN: u32 = 30;
 /// fewer FCS players who leave land in Division I (NCAA 2020-21: 36% of
 /// FCS entrants enrolled at a new school against 54% of FBS entrants;
 /// ESPN's rosters 2025 to 2026: 22% of FCS leavers on another listed
-/// roster against 48% of FBS leavers) and fewer leave. Read from the
-/// tally, or from the trial log for a file saved before it. None when a
-/// level's cycle is too small to read; FBS reads 1.
+/// roster against 48% of FBS leavers) and fewer leave, though not in the
+/// same proportion: a man who enters counts on being one who lands, and a
+/// step down still plays. So the odds weigh in at [`LANDING_WEIGHT`].
+/// Read from the tally, or from the trial log for a file saved before
+/// it. None when a level's cycle is too small to read; FBS reads 1.
 pub(crate) fn landing_read(w: &World, label: i32) -> [Option<f64>; DIVISION_COUNT] {
     let mut by = [[0u32; 2]; DIVISION_COUNT];
     if let Some(c) = w.portal_landings.cycles.iter().find(|c| c.0 == label) {
@@ -8637,7 +8649,7 @@ pub(crate) fn landing_read(w: &World, label: i32) -> [Option<f64>; DIVISION_COUN
     let mut out = [None; DIVISION_COUNT];
     if let Some(top) = odds(Division::FBS) {
         out[Division::FBS as usize] = Some(1.0);
-        out[Division::FCS as usize] = odds(Division::FCS).map(|o| o / top);
+        out[Division::FCS as usize] = odds(Division::FCS).map(|o| (o / top).powf(LANDING_WEIGHT));
     }
     out
 }
