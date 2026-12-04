@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.785", date: "4 Dec", title: "The app update comes in pieces over eight connections and 1 more",
+    notes: [
+      "After a noon game, the postgame press conference now waits for you at the final whistle, like it does after a later kickoff.",
+      "The final whistle's screen lists the postgame press conference for early kickoffs too.",
+      "\"Finish the day\" names the press conference before it skips it, whatever time the game kicked off.",
+      "The press conference is on the day's list from game morning.",
+      "AFM's updates now download several times faster on a fast connection.",
+      "A new version comes down over eight connections at once instead of one.",
+    ],
+  },
+  {
     v: "0.2.781", date: "4 Dec", title: "A handed stay-or-go talk carries what you want from it (sanity check J12)",
     notes: [
       "When you hand a player's stay-or-go meeting to your staff, you now choose what you want from it: keep him, let him go, or find out what he wants.",
