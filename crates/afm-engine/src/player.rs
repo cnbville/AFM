@@ -72,6 +72,16 @@ pub struct Traits {
     /// (`world::fame`). Not in `Trait::ALL`, so no trait list shows it.
     #[serde(default)]
     pub aura: u8,
+    /// Learning aptitude (Cain, 2026-12-04): how quickly he takes in what
+    /// he is taught. Hidden, set at 14 and fixed for life; not in
+    /// `Trait::ALL`, so no trait list shows it. His grades and test scores
+    /// carry some of it (`world::background::generate_background`,
+    /// `hs_year::test_day`), and it speeds or slows the growth of the five
+    /// learned reads toward their ceilings, never the ceilings
+    /// (`development::aptitude_mult`). 0 in an older file until it is
+    /// filled on load.
+    #[serde(default)]
+    pub aptitude: u8,
 }
 
 /// One of the traits, as a number for the code that reads them.
@@ -169,7 +179,21 @@ impl Traits {
             professionalism: mix(&[(0.35, we)], 7),
             adaptability: mix(&[(0.2, co)], 8),
             aura: Traits::draw_aura(key, ego, leadership),
+            aptitude: Traits::draw_aptitude(key),
         }
+    }
+
+    /// Learning aptitude at 14 (Cain, 2026-12-04), keyed like the rest
+    /// (salt 10) so no other draw moves: his own, tied to no other trait,
+    /// his home or his school (proposed, not confirmed). The home and the
+    /// school show in his grades instead.
+    pub fn draw_aptitude(key: u64) -> u8 {
+        clamp(round_half_up(10.0 + 3.5 * keyed_normal(key, 10)), 1.0, 20.0) as u8
+    }
+
+    /// His aptitude as a z-score (sd 1; 0 when not drawn).
+    pub fn aptitude_z(&self) -> f64 {
+        if self.aptitude == 0 { 0.0 } else { (self.aptitude as f64 - 10.0) / 3.5 }
     }
 
     /// Aura at 14 (F15), keyed like the rest (salt 9): a small link to ego

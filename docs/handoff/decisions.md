@@ -504,6 +504,16 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Measured** (seed 391, scale 0.02, 20 seasons played on, `seat_check`): 30 head coaches fired in season, 1.5 a season (real 2.1); 3 in a first season (0-7, 3-11, 1-10), 2 in a second, 25 later. The same Mondays replayed 200 times give 2.0 a season and 2.5% / 5.0% / 7.6% of first-, second- and later-season coaches (real 2.7 / 7.0 / 7.7). Every firing came from a seat public for a week or more (median 28 days). The first sizing (0.06 a Monday, 12 / 12 / 1.5 games) played 3.2 a season, so pick 2 and pick 4 were sized a second time. Still off: too few firings after four or five games (10%, real 25%) and too few second-year coaches in the played world (2 of 30).
 - How it works: `docs/reference/how-it-works/staff-and-coaches.md`, "Firings during the season".
 
+## 37. Hidden learning aptitude (thread "Build hidden learning aptitude", 2026-12-04)
+
+- **Asked:** from the development reference's gap (PR #806): a player's GPA had no link to how fast he learns the game, and nothing else stood for book smarts.
+- **Agreed (Cain, 2026-12-04: "agree"):**
+  1. Every player gets a hidden learning aptitude, set at 14 and fixed for life. His GPA and test score partly reflect it, with noise: a bright boy at a struggling school can carry a 2.8.
+  2. It speeds the growth of Football IQ, Play Recognition, Anticipation, Decisions and Communication toward their ceilings by up to about 10% either way. It never raises a ceiling: two freshmen at 50 with a ceiling of 75 might reach 62 and 60 by their junior year, and both can still reach 75.
+- **Built 2026-12-04** (`player.rs`, `Traits::aptitude`, `draw_aptitude`; `development.rs`, `aptitude_lean`, `aptitude_mult`, `LEARNED`; `world/background.rs`, `GPA_APTITUDE`; `world/hs_year.rs`, `TEST_APTITUDE`). Results per seed change. Measured (`tests::aptitude`): 400 college freshmen through three FBS years gained +8.19 a read at aptitude 1, +8.82 at 10, +9.45 at 20, with the same ceilings; GPA at 14 reads aptitude at 0.45 with mean 3.10 and sd 0.45. No world run.
+- **Proposed, not confirmed** (the sizes): aptitude 1-20, 10 + 3.5 z, tied to no other trait, home or school; the growth lean (aptitude - 10) / 10, so 20 is +10% and 1 is -9%; GPA 0.21 a standard deviation of aptitude with its luck cut from 0.44 to 0.39, so grades read aptitude at about 0.45 (Roth et al. 2015: 0.44 observed) and keep their spread; SAT 40 points a standard deviation beyond the grades with a sitting's luck cut from 90 to 60 (the spread of scores about 3% wider). An older file's people get an aptitude on load; their grades stay as they were.
+- How it works: `docs/reference/how-it-works/development.md`, "Does his GPA speed his learning?".
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

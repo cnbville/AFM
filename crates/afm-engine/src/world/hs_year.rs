@@ -2445,11 +2445,20 @@ fn all_state(w: &mut World, s: usize, d: Date) {
     }
 }
 
+/// SAT points a standard deviation of learning aptitude adds beyond what
+/// his grades already carry (Cain, 2026-12-04; proposed, not confirmed).
+const TEST_APTITUDE: f64 = 40.0;
+/// A sitting's own luck (90 before aptitude; cut so the spread of scores
+/// grows only about 3%).
+const TEST_LUCK: f64 = 60.0;
+
 /// A test Saturday (A30): juniors and seniors take the SAT or ACT (on the
 /// SAT scale), best score kept. Most take it in the spring of junior year
-/// and retake in the fall; scores follow grades and work habits (proposed,
-/// not confirmed: mean 1050 at a 2.9 GPA, 300 points per GPA point, 90 a
-/// sitting).
+/// and retake in the fall; scores follow grades, work habits and his
+/// learning aptitude (proposed, not confirmed: mean 1050 at a 2.9 GPA, 300
+/// points per GPA point, 40 a standard deviation of aptitude beyond his
+/// grades, 60 a sitting). With the aptitude in his grades, a score reads
+/// his aptitude at about 0.55, his grades a little more.
 fn test_day(w: &mut World, d: Date) {
     let (y, m, _) = d.parts();
     let seed = w.options.seed as u64 ^ (d.0 as u64) << 16 ^ 0x5341;
@@ -2477,7 +2486,8 @@ fn test_day(w: &mut World, d: Date) {
         let raw = 1050.0
             + 300.0 * (p.bg.gpa - 2.9)
             + 20.0 * (p.player.personality.work_ethic - 10.0)
-            + 90.0 * key_normal(seed ^ 1, id);
+            + TEST_APTITUDE * p.player.personality.traits.aptitude_z()
+            + TEST_LUCK * key_normal(seed ^ 1, id);
         let score = (clamp(raw, 400.0, 1600.0) / 10.0).round() as u32 * 10;
         p.cal.test_score = Some(p.cal.test_score.map_or(score, |s| s.max(score)));
         taken += 1;

@@ -738,6 +738,7 @@ fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed: u32) -> Pe
             area_money: school.area_money,
             area_safety: school.area_safety,
             school_resources: school.resources,
+            aptitude: player.personality.traits.aptitude_z(),
         },
         &mut rng,
     );
