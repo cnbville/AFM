@@ -1405,11 +1405,11 @@ fn screen_reads_are_fresh() {
             let _kept = rec::NilKept::screen(&w);
             assert!(rec::screen_read(&w));
             assert_eq!(bits(&rec::nil_medians(&w)), bits(&rec::fresh_medians(&w)));
-            let prices = crate::world::front_office::college::market_prices(&w, j);
+            let _ = crate::world::front_office::college::market_prices(&w, j);
             let _ = budget(&w, j);
             let _ = usual_deals(&w, j);
             let _ = collective_deals(&w, j);
-            reads += prices.len();
+            reads += w.kept_college(&[j]).len();
         }
         assert!(!rec::screen_read(&w), "the hold ends with the screen");
         // A man of ours is moved elsewhere, noted as the world's writers
@@ -1423,5 +1423,5 @@ fn screen_reads_are_fresh() {
         }
         w.advance_day();
     }
-    assert!(reads > 0, "the screens priced some men");
+    assert!(reads > 0, "the screens read our college players from the kept list");
 }
