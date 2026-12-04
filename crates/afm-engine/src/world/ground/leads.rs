@@ -933,7 +933,7 @@ pub(crate) fn from_news(w: &mut World, prog: usize, n: &News) {
     {
         let name = w.people[i].name.clone();
         let body = vec![said, news::order_words(w, n)];
-        standing::post_call(w, who, n.you.day, format!("About {name}"), body, 1);
+        standing::post_call_about(w, who, n.you.day, n.kid, &name, body);
     }
 }
 

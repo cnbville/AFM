@@ -1,7 +1,8 @@
 //! What happened while you were away (sanity check seed 402, T4): the big
 //! moments of a stretch the clock ran past your next stop come in one
 //! recap, not one full-screen show each ("1 of 75" after a holiday). Only
-//! the desk is used, no world, so the quick check runs it.
+//! the desk is used, no world, so the quick check runs it. The routine
+//! reports' weekly digest (sanity check T6) is tested here too.
 
 use crate::calendar::{Date, Moment};
 use crate::world::desk::{Desk, Reveal};
@@ -121,4 +122,72 @@ fn also_lines_open_or_join_a_recap() {
     d.add_also(at(20, 5), at(25, 5), vec![line("A title game.")]);
     let r = d.recap.as_ref().unwrap();
     assert_eq!((r.from, r.also.len(), r.seen), (at(20, 5), 1, false), "a shown one is left; the new stretch is new");
+}
+
+/// A blank digest for the week that ends on `monday` (sanity check T6).
+fn digest(monday: Date) -> crate::world::desk::Mail {
+    use crate::world::desk::{DIGEST_MINUTE, Head, Mail};
+    Mail {
+        id: 77 + monday.0 as u64,
+        date: monday,
+        minute: DIGEST_MINUTE,
+        head: Head::Memo,
+        org: String::new(),
+        org_line: "Scouting".into(),
+        from: "Scouting department".into(),
+        role: "Your staff".into(),
+        to: "Coach".into(),
+        subject: String::new(),
+        body: vec!["The week's reports.".into()],
+        table: Vec::new(),
+        attach: Vec::new(),
+        sign: String::new(),
+        keys: 1 << 2,
+        about: None,
+        answers: Vec::new(),
+        answered: None,
+        answer_by: None,
+        read: false,
+        saved: false,
+        loud: 0,
+        ids: Vec::new(),
+        org_team: None,
+        why: Vec::new(),
+        count: 0,
+        leads: 0,
+        if_not: String::new(),
+        job: None,
+    }
+}
+
+#[test]
+fn routine_reports_fold_into_one_digest_a_desk_and_week() {
+    use crate::world::desk::digest_day;
+    let mut d = Desk::default();
+    // A Tuesday's and a Saturday's report reach you the Monday after; a
+    // Monday's waits for the next Monday, as the recruiting digest does.
+    let tue = Date::ymd(2026, 12, 1);
+    let mon = digest_day(tue);
+    assert_eq!(mon, Date::ymd(2026, 12, 7));
+    assert_eq!(digest_day(Date::ymd(2026, 12, 5)), mon);
+    assert_eq!(digest_day(mon), Date::ymd(2026, 12, 14));
+    let words = |n: u32| format!("From the road this week: {n} trips");
+    d.fold(digest(mon), vec!["Tuesday: a look at one.".into()], &[11, 12], words);
+    d.fold(digest(mon), vec!["Saturday: a look at another.".into()], &[12, 13], words);
+    assert_eq!(d.mails.len(), 1, "one mail for the desk's week");
+    let m = &d.mails[0];
+    assert_eq!((m.count, m.date, m.minute), (2, mon, 8 * 60));
+    assert_eq!(m.subject, "From the road this week: 2 trips");
+    assert_eq!(m.body.len(), 3, "the opening line and one line a report");
+    assert_eq!(m.ids, [11, 12, 13]);
+    assert_eq!(m.about, Some((0, 11)));
+    // The next week opens its own digest.
+    d.fold(digest(digest_day(mon)), vec!["Monday: one more.".into()], &[], words);
+    assert_eq!(d.mails.len(), 2);
+    // A digest you deleted takes no more.
+    let gone = d.mails[1].id;
+    d.mails.retain(|m| m.id != gone);
+    d.gone.push((gone, digest_day(mon)));
+    d.fold(digest(digest_day(mon)), vec!["Tuesday: and another.".into()], &[], words);
+    assert_eq!(d.mails.len(), 1);
 }

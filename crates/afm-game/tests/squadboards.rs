@@ -428,7 +428,40 @@ fn line_spots(g: &mut Game) {
         ok(g, "board_set", json!({ "board": "defense", "ids": ids, "positions": ["S"] }));
         let now = seats(g);
         assert_eq!(now.at("FS", 0), Some(nickel), "the nickel plays free safety");
-        assert!(now.at("NICKEL", 0).is_some_and(|x| x != nickel && x != fs), "another corner plays nickel");
+        // Another man takes the nickel job. A corner does when the team has
+        // one to spare (two outside, the nickel and a fourth dressed); a team
+        // down to three dressed corners has no corner to give it, and its
+        // staff fills the job as it can (a safety, as in the real game), so
+        // only that the nickel is not still in it is asked there.
+        let (corners, who) = {
+            let w = g.world.as_ref().unwrap();
+            let (team, _) = w.seat_game_team().expect("a team that can dress");
+            let name = |id: Option<u32>| {
+                id.and_then(|id| team.players.iter().find(|p| p.id == id))
+                    .map_or("nobody".to_string(), |p| format!("{} {:?}", p.id, p.position))
+            };
+            let corners = team.players.iter().filter(|p| p.position == afm_engine::positions::Position::CB).count();
+            (
+                corners,
+                format!(
+                    "nickel {}, free safety {}, now nickel {}",
+                    name(Some(nickel)),
+                    name(Some(fs)),
+                    name(now.at("NICKEL", 0))
+                ),
+            )
+        };
+        if corners >= 4 {
+            assert!(
+                now.at("NICKEL", 0).is_some_and(|x| x != nickel && x != fs),
+                "another corner plays nickel ({corners} corners dressed: {who})"
+            );
+        } else {
+            assert!(
+                now.at("NICKEL", 0).is_none_or(|x| x != nickel),
+                "he left the nickel job ({corners} corners dressed: {who})"
+            );
+        }
         let (mut a, mut b) = ([now.at("CB", 0), now.at("CB", 1)], [before.at("CB", 0), before.at("CB", 1)]);
         a.sort();
         b.sort();
