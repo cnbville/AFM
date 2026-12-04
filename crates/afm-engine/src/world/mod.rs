@@ -998,6 +998,12 @@ pub struct World {
     /// players cleared last July, by money level.
     #[serde(default)]
     pub nil_book: nil_bid::NilBook,
+    /// The last portal cycles' landings by the level a man left, which a
+    /// Division I player reads at fall camp (audit item 20's FCS lane):
+    /// `recruiting::landing_read`. A file saved before it reads the trial
+    /// log instead.
+    #[serde(default)]
+    pub(crate) portal_landings: recruiting::PortalLandings,
     /// The version of the pros' roles (`pro::role::PRO_ROLE_REV`): a file
     /// saved before code oddity 29's fix reads 0 and has every pro's role
     /// written from his seasons when it loads.
@@ -1781,6 +1787,7 @@ impl World {
             mix_rev: MIX_REV,
             nil_rev: nil_bid::NIL_REV,
             nil_book: Default::default(),
+            portal_landings: Default::default(),
             pro_role_rev: pro::role::PRO_ROLE_REV,
             system_norms: Default::default(),
             recruiting_log: RecruitingLog::default(),

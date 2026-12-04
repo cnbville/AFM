@@ -1320,7 +1320,13 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                     "{}, the compliance office has entered these names in the transfer portal today:",
                     pen.dear
                 )];
-                m.table = vec![vec!["Player".into(), "Pos".into(), "Class".into(), "Why, as we hear it".into()]];
+                m.table = vec![vec![
+                    "Player".into(),
+                    "Pos".into(),
+                    "Class".into(),
+                    "Why, as we hear it".into(),
+                    "What might have kept him".into(),
+                ]];
                 for &k in &ks {
                     let p = &w.people[k];
                     m.table.push(vec![
@@ -1328,19 +1334,29 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                         p.player.position.name().into(),
                         views::class_text(w, p),
                         p.cal.portal.map(|e| e.why.to_string()).unwrap_or_default(),
+                        lane_help::left_of(w, k, pi, d).map(|l| l.kept()).unwrap_or_default(),
                     ]);
                 }
                 m.body.push("Other staffs can contact them from today. Their scholarships are ours to fill.".into());
+                // Every man gets his line, with what might have kept him as
+                // your staff read it the day he decided (J2).
                 m.why = if let [k] = ks[..] {
                     let said = w.people[k].cal.portal.map(|e| e.why.to_string()).unwrap_or_default();
-                    lane_help::portal_why(w, k, &said)
+                    let mut v = lane_help::portal_why(w, k, &said);
+                    v.extend(lane_help::left_of(w, k, pi, d).map(|l| l.line()));
+                    v
                 } else {
                     ks.iter()
-                        .take(3)
                         .map(|&k| {
                             let p = &w.people[k];
-                            let why = lane_help::portal_why(w, k, "");
-                            format!("{}: {}", links::player(p.player.id, &p.name), why.join("; ").to_lowercase())
+                            let why = lane_help::portal_why(w, k, "").join("; ").to_lowercase();
+                            let kept = lane_help::left_of(w, k, pi, d).map(|l| l.line());
+                            let line = match (why.is_empty(), kept) {
+                                (false, Some(kept)) => format!("{why}. {kept}"),
+                                (true, Some(kept)) => kept,
+                                (_, None) => why,
+                            };
+                            format!("{}: {line}", links::player(p.player.id, &p.name))
                         })
                         .collect()
                 };
@@ -2429,3 +2445,7 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "left_tests.rs"]
+mod left_tests;

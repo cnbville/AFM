@@ -1218,9 +1218,19 @@ pub(crate) fn news_why(w: &World, me: TeamRef, d: Date, id: u32) -> Option<Vec<S
         };
     }
     match (me, &p.cal.portal) {
-        (TeamRef::College(pi), Some(e)) if p.college == Some(pi) && fresh(e.entered) => Some(portal_why(w, i, e.why)),
+        (TeamRef::College(pi), Some(e)) if p.college == Some(pi) && fresh(e.entered) => {
+            let mut v = portal_why(w, i, e.why);
+            v.extend(left_of(w, i, pi, e.entered).map(|l| l.line()));
+            Some(v)
+        }
         _ => None,
     }
+}
+
+/// What your staff read might have kept player `i`, who left program `pi`
+/// by the portal on or after his decision on `on` (sanity check J2).
+pub(crate) fn left_of(w: &World, i: usize, pi: usize, on: Date) -> Option<&afm_engine::world::stay_seen::Left> {
+    afm_engine::world::stay_seen::left_of(w, w.people[i].player.id, pi, on)
 }
 
 /// Why one of your players entered the portal: what he told the staff, his
