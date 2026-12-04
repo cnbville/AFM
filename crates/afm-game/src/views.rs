@@ -1098,7 +1098,14 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
         // 402 sanity check). A meeting that rang on the way opens first; the
         // board waits in the film room and the search.
         let signing = live.as_ref().is_some_and(|l| l.what == afm_engine::world::sections::SIGNING_OPENS);
-        (signing && meeting.is_none()).then(|| json!({ "screen": "signingday" }))
+        // A window's first day opens its board at the office hour and again
+        // at the evening (sanity check J8).
+        let portal = live.as_ref().is_some_and(|l| {
+            l.what == afm_engine::world::portal_day::OPENS || l.what == afm_engine::world::portal_day::EVENING
+        });
+        (signing && meeting.is_none())
+            .then(|| json!({ "screen": "signingday" }))
+            .or_else(|| (portal && meeting.is_none()).then(|| json!({ "screen": "portalday" })))
     };
     let story = w
         .folk

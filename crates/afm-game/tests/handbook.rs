@@ -98,7 +98,11 @@ fn home_shows_your_first_week_as_a_path() {
         assert!(p.is_object(), "{help}: no first week on day one: {home}");
         assert_eq!((p["day"].as_i64(), p["of"].as_i64()), (Some(1), Some(7)), "{help}: {p}");
         assert_eq!(p["days"][0]["today"], true, "{help}: today first: {p}");
-        assert!(home["know"].is_array(), "{help}: People to know first in the first week");
+        assert!(
+            home["know"].as_array().is_some_and(|k| k.len() <= 3),
+            "{help}: People to know first, three at most: {}",
+            home["know"]
+        );
         let rows: Vec<Value> =
             p["days"].as_array().unwrap().iter().flat_map(|d| d["rows"].as_array().unwrap().clone()).collect();
 

@@ -406,6 +406,33 @@ pub(crate) fn after_talk(w: &World, s: &Scene, i: usize) -> Option<String> {
     Some(format!("Your staff's read now: {} ({}).", st.word.to_lowercase(), st.sure.to_lowercase()))
 }
 
+/// What his coach brings back from a handed stay-or-go talk you wanted to
+/// find out from (sanity check J12, `folk::aim`): the reason he gave, your
+/// staff's read of how set he is now that he has sat down, and what would
+/// keep him. The reason is his own and exact; the rest is your staff's
+/// read, words only.
+pub(crate) fn found_out(w: &World, i: usize) -> Vec<String> {
+    let id = w.people[i].player.id;
+    let mut out = Vec::new();
+    // He told the coach today, whatever day his talk with you was set for.
+    let on = super::recruiting::intent_of(w, id).map_or(w.today, |x| x.0.max(w.today));
+    if let Some(why) = super::recruiting::intent_words(w, id, on) {
+        let mut c = why.chars();
+        let why = c.next().map_or_else(String::new, |f| f.to_lowercase().collect::<String>() + c.as_str());
+        out.push(format!("The reason he gave: {why}."));
+    }
+    if let Some(st) = Seer::new(w).read_in(w, i, 0.0, true) {
+        out.push(format!("Your staff's read now: {} ({}).", st.word.to_lowercase(), st.sure.to_lowercase()));
+        out.push(if st.keep.is_empty() {
+            "What would keep him: nothing of yours, as they read it.".to_string()
+        } else {
+            let keep: Vec<String> = st.keep.iter().map(|k| k.to_lowercase()).collect();
+            format!("What would keep him: {}.", keep.join(", "))
+        });
+    }
+    out
+}
+
 /// What a move does to his staying, as your staff reads it, for the move's
 /// forecast in a stay-or-go talk: a range in 100 of his lean to leave,
 /// steady for this move in this talk and as wide as their eye is poor.

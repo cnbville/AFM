@@ -142,6 +142,63 @@ fn every_waiting_meeting_is_on_one_list() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The seed 402 sanity check, item 26 (agreed by Cain 2026-12-01; the
+/// hands-on pass: 13 recruits' calls in a game week, each with its own
+/// sheet and confirm): Continue offers "Hand today's routine meetings to my
+/// staff". Today's routine meetings come with a line on what each man will
+/// do, the ones later today too; the button hands them all on and leaves
+/// what is yours waiting.
+#[test]
+fn todays_routine_meetings_go_to_the_staff_in_one_press() {
+    let (mut g, dir) = college_career("routine");
+    let (mine, routine, now) = {
+        let w = g.world.as_mut().unwrap();
+        let mut add = |kind: Kind, title: &str, minute: u16| {
+            let mut s = Scene::new(kind, w.today, title);
+            s.minute = Some(minute);
+            scene::add(w, s)
+        };
+        let mine = add(Kind::TeamMeeting, "A meeting that is yours", 0);
+        // Two briefings that wait now and one set for late tonight.
+        let routine = vec![
+            add(Kind::Tour, "A tour that waits", 0),
+            add(Kind::Plan, "A plan that waits", 0),
+            add(Kind::Academic, "A report late tonight", 23 * 60 + 59),
+        ];
+        (mine, routine, w.now())
+    };
+    let r = ok(&mut g, "continue", json!({}));
+    let b = &r["blocked"];
+    let rows = b["routine"].as_array().expect("Continue lists today's routine meetings").clone();
+    for id in &routine {
+        let row = rows.iter().find(|m| m["id"] == json!(id)).expect("each routine meeting is named");
+        assert_eq!(row["routine"], json!(true));
+        assert!(!row["if_not"].as_str().unwrap_or("").is_empty(), "each says what its man will do");
+    }
+    assert!(rows.iter().all(|m| m["id"] != json!(mine)), "a meeting that is yours is not routine");
+    let list = b["list"].as_array().unwrap();
+    let yours = list.iter().find(|m| m["id"] == json!(mine)).expect("yours waits on the list");
+    assert_eq!(yours["routine"], json!(false));
+
+    // The button: the routine ones go, yours still holds the clock.
+    let r = ok(&mut g, "continue", json!({ "staff": "routine" }));
+    assert_eq!(r["blocked"]["meeting"], json!(mine), "what is yours still waits");
+    assert!(r["blocked"]["routine"].as_array().unwrap().is_empty(), "no routine meeting is left today");
+    {
+        let w = g.world.as_ref().unwrap();
+        assert_eq!(w.now(), now, "the clock waits for yours");
+        for id in &routine {
+            let s = w.folk.scenes.iter().find(|s| s.id == *id).unwrap();
+            assert!(s.done && s.handed.is_some(), "{} was handed to the staff", s.title);
+        }
+    }
+    ok(&mut g, "people_hand", json!({ "id": mine }));
+    let r = ok(&mut g, "continue", json!({ "staff": "routine" }));
+    assert!(r.get("blocked").is_none(), "nothing waits now");
+    assert!(g.world.as_ref().unwrap().now() > now, "the clock moved on");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A letter's day to answer by (T1): open until its day, then not (the
 /// lesson letter stayed "Needs you" a week after its day); and a holiday
 /// never runs past it: it comes back on its day and names it.

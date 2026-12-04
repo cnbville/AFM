@@ -64,7 +64,6 @@ async fn call(engine: tauri::State<'_, Engine>, cmd: String, args: Value) -> Res
 /// asked about any career or download in progress.
 #[tauri::command]
 async fn install_version(app: tauri::AppHandle, build: u32) -> Result<String, String> {
-    use tauri::Emitter;
     use tauri_plugin_updater::UpdaterExt;
     let url: tauri::Url =
         format!("{RELEASES}/app-{build}/downgrade.json").parse().map_err(|e| format!("Not a build to install: {e}"))?;
@@ -80,18 +79,52 @@ async fn install_version(app: tauri::AppHandle, build: u32) -> Result<String, St
         .await
         .map_err(|e| format!("Could not reach build {build}: {e}"))?
         .ok_or_else(|| format!("This already is build {build}."))?;
-    let (mut got, tell) = (0u64, app.clone());
-    update
-        .download_and_install(
-            move |chunk, total| {
-                got += chunk as u64;
-                let _ = tell.emit("version-progress", json!({ "got": got, "total": total }));
-            },
-            || {},
-        )
+    fetch_install(&app, &update, "version-progress")
         .await
         .map_err(|e| format!("Build {build} did not install: {e}"))?;
     Ok(update.version.clone())
+}
+
+/// Installs the newest build from the public downloads page (`plugins.updater`
+/// in tauri.conf.json), the one app.js `checkUpdate` found. Progress goes to
+/// the page as `update-progress` events. Answers the version installed, which
+/// is the newest at this moment even if a newer one came out since the page
+/// looked.
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle) -> Result<String, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let update = app
+        .updater()
+        .map_err(|e| e.to_string())?
+        .check()
+        .await
+        .map_err(|e| format!("The downloads page can't be reached ({e})"))?
+        .ok_or("This is already the newest version")?;
+    fetch_install(&app, &update, "update-progress").await?;
+    Ok(update.version.clone())
+}
+
+/// Downloads a signed update in pieces over eight connections (the game's
+/// `jobs::fetch_update`, the way worlds come down), not the updater's own
+/// download, which is one connection and runs at about 1 MB a second from
+/// GitHub on a fast home line. The updater's `install` checks the signature
+/// against the key built into this app before it touches anything, as its
+/// own download does.
+async fn fetch_install(
+    app: &tauri::AppHandle,
+    update: &tauri_plugin_updater::Update,
+    event: &'static str,
+) -> Result<(), String> {
+    use tauri::Emitter;
+    let (url, tell) = (update.download_url.to_string(), app.clone());
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        afm_game::jobs::fetch_update(&url, &mut |got, total| {
+            let _ = tell.emit(event, json!({ "got": got, "total": total }));
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    update.install(bytes).map_err(|e| e.to_string())
 }
 
 /// The live talks key follows the Keychain (live talks lane 1): a key pasted
@@ -157,11 +190,12 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         // Updates itself from the public downloads page (`plugins.updater` in
-        // tauri.conf.json; the screens check at start, app.js `checkUpdate`).
+        // tauri.conf.json; the screens check at start, app.js `checkUpdate`,
+        // and install through `install_update`).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(Engine(Arc::new(Mutex::new(host))))
-        .invoke_handler(tauri::generate_handler![call, install_version])
+        .invoke_handler(tauri::generate_handler![call, install_version, install_update])
         .run(tauri::generate_context!())
         .expect("AFM could not start");
 }
