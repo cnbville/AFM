@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.787 (4 Dec, shipped): house-year walk-on designation: only a program's excess over the limit (audit item 20) (PR #795)
+**TLDR:** College rosters in the first House years now look like the real ones: schools keep only the walk-ons they would otherwise have had to cut outside the 105 limit.
+- In 2025 each school under the House limit names its designated walk-ons, as many as its roster ran over 105, the best first. (PR #795)
+- Every other walk-on counts against the 105, so FCS squads sit near real size and FBS squads no longer swell past 130. (PR #795)
+- A designated walk-on stays outside the limit at any school while he pays his own way. (PR #795)
+- Saves from before keep their rosters as they were. (PR #795)
+- Look at: your roster's places line on the Squad page in a new career. (PR #795)
+
 ## 0.2.786 (4 Dec, shipped): routine reports as one weekly digest; the Inbox badge counts what needs you (sanity check T6) (PR #790)
 **TLDR:** Your inbox is calmer: routine scouting reports and staff changes on your recruiting ground now arrive as one weekly summary, and the Inbox count shows only what needs you.
 - Each scout's trip report is now a line in one weekly "From the road" summary; a scout who thinks he found someone still writes you right away. (PR #790)

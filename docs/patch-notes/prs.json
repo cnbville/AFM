@@ -4824,5 +4824,19 @@
   "players": true,
   "title": "The app update comes in pieces over eight connections",
   "tldr": "AFM's updates now download several times faster on a fast connection."
+ },
+ "795": {
+  "auto": false,
+  "bullets": [
+   "In 2025 each school under the House limit names its designated walk-ons, as many as its roster ran over 105, the best first.",
+   "Every other walk-on counts against the 105, so FCS squads sit near real size and FBS squads no longer swell past 130.",
+   "A designated walk-on stays outside the limit at any school while he pays his own way.",
+   "Saves from before keep their rosters as they were."
+  ],
+  "h": "67e3d38222bf",
+  "look": "your roster's places line on the Squad page in a new career.",
+  "players": true,
+  "title": "House-year walk-on designation: only a program's excess over the limit (audit item 20)",
+  "tldr": "College rosters in the first House years now look like the real ones: schools keep only the walk-ons they would otherwise have had to cut outside the 105 limit."
  }
 }

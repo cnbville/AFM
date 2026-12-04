@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.787", date: "4 Dec", title: "House-year walk-on designation: only a program's excess over the limit (audit item 20)",
+    notes: [
+      "College rosters in the first House years now look like the real ones: schools keep only the walk-ons they would otherwise have had to cut outside the 105 limit.",
+      "In 2025 each school under the House limit names its designated walk-ons, as many as its roster ran over 105, the best first.",
+      "Every other walk-on counts against the 105, so FCS squads sit near real size and FBS squads no longer swell past 130.",
+      "A designated walk-on stays outside the limit at any school while he pays his own way.",
+      "Saves from before keep their rosters as they were.",
+    ],
+  },
+  {
     v: "0.2.786", date: "4 Dec", title: "Routine reports as one weekly digest; the Inbox badge counts what needs you (sanity check T6)",
     notes: [
       "Your inbox is calmer: routine scouting reports and staff changes on your recruiting ground now arrive as one weekly summary, and the Inbox count shows only what needs you.",
