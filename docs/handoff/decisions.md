@@ -519,7 +519,8 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Asked (Cain, 2026-12-05):** "this is about making me, the HC feel like a human. Meeting my future wife, going on dates. Have it gently influence how i coach, behind every great person is a good partner type of intention." Spec: `docs/design/coach-life.md`.
 - **Agreed:** the problem ("i agree on principle"), the three deeper layers ("agree": you aren't a person in the game, home and the program aren't separate, no people of your own outside the job), and the design with all five answers ("agree on all"): dates as live talks with a written fallback; your evenings as one pool; home moves your stress and energy, and through them film and road tiredness and health scares, but not how you come across in talks your staff gives; her evening with a recruit's family counts on the visit; AI coaches keep drawn families with only world-changing parts on the same rules.
 - **Never:** touching your coach's ratings (Cain designs those himself).
-- **Proposed, not confirmed:** every size, the lanes CL1-CL7 and CS1, and the You page's look (Claude's pick). Not built.
+- **Lanes agreed** (Cain, 2026-12-05: "agreed, start building when it's the right time"): CL1-CL7 and CS1, each in its own thread.
+- **Proposed, not confirmed:** every size and the You page's look (Claude's pick). Not built.
 
 ## Superseded decisions
 

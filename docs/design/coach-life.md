@@ -2,7 +2,7 @@
 
 Design, 2026-12-05, thread "Design a personal player HUD". Cain started it asking for a personal, Sims-like layer: "I'm missing a personal HUD, an informal HUD. Something that borders "Sims" type of behaviour, something that adds an personal Layer." Then: "so to be clear, this is about making me, the HC feel like a human. Meeting my future wife, going on dates. Have it gently influence how i coach, behind every great person is a good partner type of intention."
 
-Cain agreed to the problem ("i agree on principle, feeling liek there is one more layer we could take"), then to the three deeper layers ("agree"), then to the proposal and all five questions ("agree on all"), all on 2026-12-05. Every size is open: proposed, not confirmed, until a build measures it. Not built.
+Cain agreed to the problem ("i agree on principle, feeling liek there is one more layer we could take"), then to the three deeper layers ("agree"), then to the proposal and all five questions ("agree on all"), then to the lanes ("agreed, start building when it's the right time"), all on 2026-12-05. Every size is open: proposed, not confirmed, until a build measures it. Not built.
 
 This design never touches your coach's ratings. Cain is designing those himself (`docs/design/coach-ratings-earned.md` is the old attempt). Home reaches work only through your stress, your energy and your time.
 
@@ -86,9 +86,9 @@ Why it happened: the people design (2026-10-19, topic 13, "Your own life") plann
 - **The coach's day** (thread "Make the coach's day feel like mentoring", 2026-12-05) owns the day's flow and its stops. The evening pool (answer 2) has to sit inside that day. Whichever builds second fits to the first.
 - **Your coach's ratings** (Cain's own design) stay untouched.
 
-## Lanes (proposed, not confirmed)
+## Lanes (agreed)
 
-Each lane in its own thread.
+Cain, 2026-12-05: "agreed, start building when it's the right time". Each lane in its own thread, started by the coordinator. CL1 fits the evening pool to the coach's day if that thread has built first.
 - **CL1 You:** the three readings, the weekly health roll for you, the evening pool.
 - **CL2 Your people:** your partner (or none), children, parents, an old teammate and a friend, stored on your seat.
 - **CL3 Meeting someone:** people in your town, the ways you meet, dating as live talks.
