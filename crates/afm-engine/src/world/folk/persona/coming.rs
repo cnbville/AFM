@@ -1,10 +1,12 @@
 //! People coming to you (lane N1, sections 1 and 6, question 12): who
 //! wants a word today and why, read from the world. A player wants to talk
 //! snaps, a pro asks out, a family crisis, a parent about playing time, an
-//! agent with another club's deadline, a recruit with a rival's offer. The
-//! urgent ones stop Continue (the game's side, lane N4 and the screens);
-//! the rest wait in the inbox. Ignored, he remembers (`Treated::Ignored`)
-//! and it costs a little: a player's mood, anyone's trust.
+//! agent with another club's deadline, a recruit with a rival's offer (once
+//! his recruiting is open, urgent when his decision is near and the race
+//! close, as his family's calls: `reach::urgent`). The urgent ones stop
+//! Continue (the game's side, lane N4 and the screens); the rest wait in
+//! the inbox. Ignored, he remembers (`Treated::Ignored`) and it costs a
+//! little: a player's mood, anyone's trust.
 //!
 //! Reading changes nothing. Every size here is Claude's (proposed, not
 //! confirmed).
@@ -15,6 +17,7 @@ use super::memory::Treated;
 use crate::world::World;
 use crate::world::folk::Team;
 use crate::world::folk::claims::{self, Kind as Pk};
+use crate::world::folk::reach;
 
 /// Why he comes to you.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,12 +140,16 @@ pub fn comes(w: &World) -> Vec<Approach> {
             });
         }
     }
-    // Recruits with a rival's offer they like more than yours.
+    // Recruits with a rival's offer they like more than yours: once his
+    // recruiting is open (June 15 after his sophomore year), urgent when
+    // his decision is near and the race is close, as his family's calls
+    // (`reach::calls_open`, `reach::urgent`; Cain, 2026-12-05).
     if let Team::College(prog) = team {
-        for p in &w.people {
+        for (i, p) in w.people.iter().enumerate() {
             if !matches!(p.stage, crate::world::Stage::HighSchool)
                 || !p.cal.offers.contains(&prog)
                 || p.cal.commit.is_some()
+                || !reach::calls_open(p.class_of, w.today)
             {
                 continue;
             }
@@ -160,11 +167,17 @@ pub fn comes(w: &World) -> Vec<Approach> {
             // He calls when a rival's case is clearly ahead and he still
             // wants you in it.
             if best > mine + 0.03 && mine > 0.0 {
+                let urgent = reach::urgent(w, i, prog);
+                let soon = if urgent { ", and he's close to a decision" } else { "" };
                 out.push(Approach {
                     who: Them::Player(p.player.id),
                     why: Come::RivalOffer,
-                    urgent: false,
-                    words: format!("{} says {} is pushing hard. Can you match it?", p.name, w.program_name(rival)),
+                    urgent,
+                    words: format!(
+                        "{} says {} is pushing hard{soon}. Can you match it?",
+                        p.name,
+                        w.program_name(rival)
+                    ),
                 });
             }
         }
