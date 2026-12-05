@@ -25,6 +25,15 @@ The test follows one gem from start to finish, at all three seats, then the unit
 12. What only measuring can answer, with costs
 13. Proposals (held until Cain agrees the problems)
 
+## The root cause (added 2026-12-05 after Cain: "you're being symptomathic, i used blocking receivers as an example")
+
+Every finding below is one gap showing in a different place.
+
+- **The world has one measure of a player's worth: his position overall** (**code**). It is a fixed weighted mean of his ratings, its weights hand-set from real scouts' grading sheets ("proposed, not confirmed", `positions.rs`, `POSITION_PROFILES`), never derived from the engine. It is read 206 times in 61 files under `world/` and `career.rs`: talent at creation (`talent_from_z` sets his overall), potential (the overall of his ceilings), stars, AI college evals, NFL boards, free agency, revenue share, roles, transfers. The engine's measured fit is a bolt-on read in 5 files, small and one man at a time.
+- **The engine decides games another way** (**code**): specific skills against specific opponents, in specific jobs, beside specific teammates. Nothing joins the two.
+- **What follows**: a gem can only be a hidden high overall; every evaluator uses the same yardstick (and college staffs the same upside read), so they differ by noise, not by belief, and there is no market to beat and no identity to learn from; worth is per man and context-free, so unit identity can't exist; credit is judged by the overall, so nobody earns a name for seeing or developing what others missed; and where the engine pays nothing for a real skill, building around it is punished, with no skill-by-skill check of the engine against real football.
+- **Direction (a design, Cain's to decide; proposed, not confirmed)**: one model of what wins, measured from the engine by job, scheme and teammates and re-measured whenever the engine changes; every evaluator reads it through its own beliefs, eye and scheme; the services and the public keep the plain overall as the consensus you beat; being right wins games and earns a reputation.
+
 ## The short version
 
 - **The cold-night loop is built, and it is mostly skill.** Ground (standing, news in order, leads, finds and blooms, the misses report), your own potential read, film finds, the quiet hunt with its heat, the walk-on paths and a search that can filter any read.
