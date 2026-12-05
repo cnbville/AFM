@@ -514,6 +514,14 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Proposed, not confirmed** (the sizes): aptitude 1-20, 10 + 3.5 z, tied to no other trait, home or school; the growth lean (aptitude - 10) / 10, so 20 is +10% and 1 is -9%; GPA 0.21 a standard deviation of aptitude with its luck cut from 0.44 to 0.39, so grades read aptitude at about 0.45 (Roth et al. 2015: 0.44 observed) and keep their spread; SAT 40 points a standard deviation beyond the grades with a sitting's luck cut from 90 to 60 (the spread of scores about 3% wider). An older file's people get an aptitude on load; their grades stay as they were.
 - How it works: `docs/reference/how-it-works/development.md`, "Does his GPA speed his learning?".
 
+## 38. Your coach's life (thread "Design a personal player HUD", 2026-12-05)
+
+- **Asked (Cain, 2026-12-05):** "this is about making me, the HC feel like a human. Meeting my future wife, going on dates. Have it gently influence how i coach, behind every great person is a good partner type of intention." Spec: `docs/design/coach-life.md`.
+- **Agreed:** the problem ("i agree on principle"), the three deeper layers ("agree": you aren't a person in the game, home and the program aren't separate, no people of your own outside the job), and the design with all five answers ("agree on all"): dates as live talks with a written fallback; your evenings as one pool; home moves your stress and energy, and through them film and road tiredness and health scares, but not how you come across in talks your staff gives; her evening with a recruit's family counts on the visit; AI coaches keep drawn families with only world-changing parts on the same rules.
+- **Never:** touching your coach's ratings (Cain designs those himself).
+- **Lanes agreed** (Cain, 2026-12-05: "agreed, start building when it's the right time"): CL1-CL7 and CS1, each in its own thread.
+- **Proposed, not confirmed:** every size and the You page's look (Claude's pick). Not built.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

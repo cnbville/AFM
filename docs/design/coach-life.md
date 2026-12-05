@@ -1,0 +1,103 @@
+# Your coach's life
+
+Design, 2026-12-05, thread "Design a personal player HUD". Cain started it asking for a personal, Sims-like layer: "I'm missing a personal HUD, an informal HUD. Something that borders "Sims" type of behaviour, something that adds an personal Layer." Then: "so to be clear, this is about making me, the HC feel like a human. Meeting my future wife, going on dates. Have it gently influence how i coach, behind every great person is a good partner type of intention."
+
+Cain agreed to the problem ("i agree on principle, feeling liek there is one more layer we could take"), then to the three deeper layers ("agree"), then to the proposal and all five questions ("agree on all"), then to the lanes ("agreed, start building when it's the right time"), all on 2026-12-05. Every size is open: proposed, not confirmed, until a build measures it. Not built.
+
+This design never touches your coach's ratings. Cain is designing those himself (`docs/design/coach-ratings-earned.md` is the old attempt). Home reaches work only through your stress, your energy and your time.
+
+## What it does in the game
+
+You're 34, single, and just took the defensive coordinator job at Iowa State. In August a staff wife has you over for dinner and you meet Megan, a nurse in Ames. You ask her out. Each date costs an evening, and in season you don't have many. Some weeks you cancel, and she notices. By the next June you're engaged, and you marry in the offseason, the way coaches do. Two years later she's at the home opener with your daughter. After a 31-3 loss you get home, she's waited up, and the next morning you start the week with less stress than you came home with. Then you take a head job in Texas. Her career, her friends in Ames and your daughter's school all weigh on that move, and you hear it from her in her own words.
+
+## The problem (agreed)
+
+What the game had on 2026-12-05:
+- **Your profile** is filled in once at setup and never changes: married or single, a spouse's name, children's names and birth years, hometown, roots, how you grew up (`world/seat.rs`, `Profile`).
+- **The household** is one hidden mood, 0 to 1. A move costs it and years in one place bring it back. It writes a few notes a year (a child starts kindergarten or high school, a child graduates, and in November an unhappy spouse "wants to talk about how long you'll stay"), and each job offer says what the family thinks (`world/front_office/market.rs`, `FamilyLife`, `family_mood_words`). The scoreboard keeps the family's year to stay (`docs/reference/how-it-works/scoreboard.md`).
+- **Players hear about your family** when you open up in a personal talk (`world/folk/persona/home.rs`, `your_life`, `common`).
+
+What was missing:
+1. Nothing changes. A single coach stays single for his career, and a spouse is only a name and a mood number.
+2. Work never reaches home. A 90-hour week in November costs the family nothing.
+3. Home never reaches work. The household mood counts only when you weigh a job offer.
+4. You aren't a person day to day. AI head coaches and coordinators have health scares and burnout, but the weekly roll skips you (`world/folk/life.rs`, `coaches_week`).
+5. Nowhere to see yourself as a person.
+
+The deeper layers (agreed):
+1. **You aren't a person in the game, only a professional.** Players have mood, stability, traits, life events and ties. You have ratings and a reputation. The people design says "You have no hidden traits: you make the choices" (`docs/design/people.md`, topic 15), so nothing in you can feel a partner, a date or a hard week. This is the root.
+2. **Home and the program aren't separate in real coaching.** Coaches' spouses host team dinners, sit with recruits' mothers on official visits and run the staff spouses' circle, and a coach's son ends up on his roster. In AFM your family never touches the program.
+3. **You have no people of your own outside the job.** No parents, old friends or old teammates. Your whole network is professional (contacts, favours, bosses).
+
+Why it happened: the people design (2026-10-19, topic 13, "Your own life") planned the same life for you as for every coach: a family, events you decide on, health and burnout from your hours. Only the part about moving for a job got built, inside the job market. The profile was built for other systems to read facts from, not as a life that keeps going.
+
+## How real coaches live
+
+- **The hours.** Staffs work 80 to 100 hours a week in season, and some sleep in the building (Joe Gibbs, Dick Vermeil). Home time is what's left.
+- **Health.** Urban Meyer stepped away from Florida after chest pains in December 2009. John Fox (heart surgery) and Gary Kubiak (a mini-stroke at halftime) missed weeks in 2013 while interims coached (`docs/design/people.md`, topic 13).
+- **Family rules.** When Meyer came back to coaching at Ohio State, his daughter wrote him a contract of family rules, and he signed it.
+- **The family in the program.** Official visits often include dinner at the head coach's house, and the coach's spouse spends the evening with the recruit's parents. Players who can't get home for Thanksgiving eat at the coach's house. NFL clubs have spouses' groups that do charity work.
+- **Sons on the roster.** High school coaches' sons playing quarterback for their fathers is a common story. Coaching families run through generations (the Bowdens, the Harbaughs), and Iowa wrote targets into Brian Ferentz's contract on his father's staff.
+- **Moves.** A child's last years of high school and a spouse's career make coaches turn jobs down or wait. This is built (`market.rs`, the offer's family words).
+
+## The design (agreed)
+
+1. **You get a state.** Three readings of you:
+   - stress, from the job, losing and the hot seat;
+   - energy, from the hours you work against the rest you get;
+   - home, how things are with the people you live with.
+
+   The weekly health roll runs for you too, on topic 13's rules: a few days off, weeks of leave with an interim, your doctor and family pushing you to step down. Your health never ends your career, and only you end it (Cain, 2026-10-19: "imaging spending months on a save and it gets ripped from you").
+2. **Your partner is a full person.** She (or he) has a name, a makeup, a job, friends and wants of her own (time with you, staying put, her career), and remembers you. She runs on the same people engine as players and staff (`world/folk/persona/`). She reads you from what you do, not from a number.
+3. **Meeting someone is real.** It happens the ways coaches meet people: through staff spouses, the town, church, or friends from home. People in your town are drawn for this. Dating takes evenings from your week, and it grows or fades with the time you give and how you treat her.
+4. **Life goes on.** Engagement, an offseason wedding, children, anniversaries, and your parents and hers growing older. Breakups and divorces happen at real rates, driven by how home is going. None of it ever ends your career.
+5. **Home gently reaches work.** A good home takes stress off faster and gives energy back. A strained one does the opposite. Never your ratings.
+6. **Your family is part of the program.** Official-visit dinners at your house, Thanksgiving for players who can't go home, the staff spouses' circle that helps a new family settle and hears things. Your son can end up on your roster, with the room's view of fairness (already decided in topic 13).
+7. **Your own people.** Your parents, an old teammate and a friend from home, drawn from your profile (hometown, high school, alma mater, how you grew up). They knew you before you were Coach, and they call.
+8. **All three seats.**
+   - High school: a small town where everyone knows your family, and your kid may be your quarterback.
+   - College: recruiting dinners, and a move every few years.
+   - NFL: 90-hour weeks, nights at the facility, and the club's spouses' group doing charity work.
+9. **The look** (Claude's pick, Cain's to change). A "You" page in the Press Box style: your three readings as bars (you know yourself), your partner and children as cards in words (you read them, you don't see their numbers), the next date or anniversary, and your life as a timeline. A small strip on Home shows your energy and your next night at home.
+
+## The five answers (Cain, 2026-12-05: "agree on all")
+
+1. **Dates as talks.** Dates and nights at home play as live talks with her, typed in your own words the way player talks are, falling back to written choices when there's no AI key.
+2. **Home time.** Your evenings are one pool. Every night at the office or on the road is a night not at home, and your staff can take work off you to free nights.
+3. **How far home reaches.** Home moves your stress and energy, and through them:
+   - (a) your tiredness on film and road weeks (built for scouting: `docs/reference/how-it-works/scouting.md`, tiredness and wear): yes;
+   - (b) stress building toward a health scare and leave (topic 13): yes;
+   - (c) how hot you come across in the talks your staff gives for you: no. Your own words stay yours.
+4. **Recruiting dinners.** Her evening with a recruit's family counts on the visit's result, by her makeup and how home is going.
+5. **AI coaches.** They keep drawn families (`world/folk/life.rs`, `family`). Only the parts that change the world (family pulling on job moves, stress, health) run for them on the same rules. No stored partners, to save memory on an 8 GB Mac.
+
+## What it builds on
+
+- `world/seat.rs`, `Profile`: your setup facts, the start of your life.
+- `world/front_office/market.rs`, `FamilyLife`: the household mood and log, the yearly notes and the offer's family words. The household mood becomes the home reading's base.
+- `world/folk/life.rs`, `coaches_week`, `family`: AI coaches' health and drawn families.
+- `world/folk/persona/`: people played as themselves (makeup, knowing, telling, wanting, memory), and `home.rs` for personal talk's layers.
+- `world/folk/persona/manner.rs`: how people read your manner from your lines.
+- The scouting tiredness and wear (`world/scouting/` session time).
+- The scoreboard's family goals.
+
+## Overlaps
+
+- **The coach's day** (thread "Make the coach's day feel like mentoring", 2026-12-05) owns the day's flow and its stops. The evening pool (answer 2) has to sit inside that day. Whichever builds second fits to the first.
+- **Your coach's ratings** (Cain's own design) stay untouched.
+
+## Lanes (agreed)
+
+Cain, 2026-12-05: "agreed, start building when it's the right time". Each lane in its own thread, started by the coordinator. CL1 fits the evening pool to the coach's day if that thread has built first.
+- **CL1 You:** the three readings, the weekly health roll for you, the evening pool.
+- **CL2 Your people:** your partner (or none), children, parents, an old teammate and a friend, stored on your seat.
+- **CL3 Meeting someone:** people in your town, the ways you meet, dating as live talks.
+- **CL4 Life events:** engagement, wedding, children, anniversaries, parents aging, breakups and divorces.
+- **CL5 Home reaches work:** stress and energy into film and road tiredness, and toward health scares and leave.
+- **CL6 The family in the program:** official-visit dinners, Thanksgiving, the spouses' circle, your son on the roster.
+- **CL7 AI coaches:** the same stress and health rules, and family pulls on their moves, with drawn families.
+- **CS1 The You page** and the Home strip.
+
+## Sizes (proposed, not confirmed)
+
+None are set. The rates for meeting, marriage, children, divorce and health come from real data by age where it exists, and every other size is measured on a small world before it is shown to Cain.
