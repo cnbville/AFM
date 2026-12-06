@@ -240,6 +240,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess: S small, M 
 
 #### J17. A mark on a recruit who cannot sign as things stand
 
+- **Built** 2026-12-06 (thread "Mark recruits who can't sign yet"): the pill reads "Can't sign yet" with your staff's reason (`front_office::college::short_of_line`); the visit, promise and own-time asks are `big::HEEDS`. How it works: `docs/reference/how-it-works/recruiting.md`, "What does Can't sign yet mean?".
 - **The cause** (report 2.2; code read). The signing stage skips an offer to a man the NCAA would not qualify (`run_signing_stage`). The game says so once, in the toast when you make the offer yourself, and in one line among his file's details ("1.98 core GPA · Not qualified yet"). A man your coordinator offered never shows it where you act on him.
 - **The build.** A pill with its reason, in the look of "Past the class", on the board's row, the file's head, Find, the signing day board and the reveal, and one line in the dialog before an offer, a visit, a promise or your own time goes to him. The words are your staff's and name what he needs, as his file shows it. The pill goes the day he qualifies.
 - **The proof.** A screen test for each place the pill shows, and one that it clears when his grades clear.

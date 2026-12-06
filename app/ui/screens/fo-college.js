@@ -141,17 +141,25 @@ function fcStanding(r) {
     gone: '<span class="st-pill">Off the market</span>',
   }[r.standing] || "";
 }
+// A recruit under the academic line today (lane J17): he can't sign with
+// you as things stand. The pill carries your staff's reason, which names
+// what he needs; it goes the day he qualifies. The board, his file, Find,
+// signing day and the reveal all draw this one.
+function fcCantSign(why) {
+  return why ? `<span class="st-pill gold" title="${esc(why)}">Can't sign yet</span>` : "";
+}
 // Your offer's state on the board: when it went out and whether the class
 // has room to take his yes (commitments first, then your order).
 function fcOfferCell(r) {
   if (r.standing === "signed" || r.standing === "enrolled") return '<span class="muted">Signed</span>';
+  const line = r.cant_sign ? ` ${fcCantSign(r.cant_sign)}` : "";
   if (r.offered) {
     const who = r.by && r.by !== "You" ? ` <small class="sub" title="${esc(r.why || "")}">· ${esc(r.by)}</small>` : "";
     const room = r.committable === false ? ' <span class="st-pill gold" title="Your commitments and the offers above him on your board fill the class\'s places, in the class or at his position: his yes waits until a place opens, and your staff won\'t take it before.">Past the class</span>' : "";
-    return `<span>Offered ${esc(r.offered_on || "")}</span>${who}${room}`;
+    return `<span>Offered ${esc(r.offered_on || "")}</span>${who}${room}${line}`;
   }
-  if (r.pulled) return `<span class="muted">Pulled ${esc(r.pulled)}</span>`;
-  return '<span class="muted">No offer</span>';
+  if (r.pulled) return `<span class="muted">Pulled ${esc(r.pulled)}</span>${line}`;
+  return `<span class="muted">No offer</span>${line}`;
 }
 
 // ---------- the recruiting board ----------
@@ -327,7 +335,7 @@ async function fcTargets(x, k) {
           <span class="st-outline fc-hsmark" aria-hidden="true">${esc(initials(r.hs ? r.hs.name : "") || r.pos)}</span>
           ${r.priority ? '<span class="fc-yourtime" title="You give him your own time">●</span>' : ""}
           <span class="st-poster-cap"><b>${esc(r.name)}</b><small>${esc(r.hs ? r.hs.name : "")}</small><small>${esc(r.town)}${r.class_of !== year ? ` · ${r.class_of}` : ""}</small>
-          <small class="fc-cap-int ${fcTone(r.tone)}">${esc(r.interest)}</small><small class="fc-cap-stars">${r.stars ? "★".repeat(r.stars) + " public" : "Unranked"}</small></span>
+          <small class="fc-cap-int ${fcTone(r.tone)}">${esc(r.interest)}</small><small class="fc-cap-stars">${r.stars ? "★".repeat(r.stars) + " public" : "Unranked"}</small>${fcCantSign(r.cant_sign)}</span>
         </button></div>`;
     })
     .join("");
@@ -382,7 +390,7 @@ function fcFile(f, ctx, compact) {
         <div class="st-label">${esc(f.rank)}</div>
         <h2>${playerLink(f.id, f.name, "Recruiting")}</h2>
         <div><b>${fcSchool(f)}</b><div class="fc-town">${esc(f.town)} · ${f.juco ? "Junior college" : `Class of ${f.class_of}`} · ${esc(f.cls)}</div></div>
-        <div class="fc-pills"><span class="st-pill">${esc(f.pos)}</span><span class="st-pill">${f.stars ? `${f.stars}★ public` : "Unranked"}</span>${f.priority ? '<span class="st-pill gold">Your own time</span>' : ""}${fcStanding(f)}</div>
+        <div class="fc-pills"><span class="st-pill">${esc(f.pos)}</span><span class="st-pill">${f.stars ? `${f.stars}★ public` : "Unranked"}</span>${f.priority ? '<span class="st-pill gold">Your own time</span>' : ""}${fcStanding(f)}${fcCantSign(f.cant_sign)}</div>
         <dl class="fc-idkv"><dt>Decides</dt><dd>${esc(f.decides)}</dd><dt>Transcript</dt><dd>${esc(f.gpa)} core GPA · ${esc(f.qualifies)}</dd><dt>From campus</dt><dd>${Math.round(f.miles)} miles</dd>${f.camera ? `<dt>On camera</dt><dd>${esc(f.camera)}${f.followers ? ` · ${fcFollow(f.followers)} followers` : ""}</dd>` : ""}</dl>
         <div class="fc-meas"><b class="st-cond">${esc(f.ht)}</b><span>Height</span><b class="st-cond">${esc(f.wt)}</b><span>Weight, lbs</span><b class="st-cond">${f.offers}</b><span>${f.offers === 1 ? "Offer" : "Offers"}</span></div>
       </div></div>`;

@@ -263,6 +263,11 @@ pub struct Reveal {
     /// The other page it can open, with the label on its button.
     #[serde(default)]
     pub also: Option<(String, u8, u32)>,
+    /// A pill beside the verdict: its words and your staff's reason (a
+    /// recruit who commits to you and can't sign as things stand,
+    /// hands-on lane J17).
+    #[serde(default)]
+    pub flag: Option<(String, String)>,
     /// When it happened, Eastern (sanity check T4): its letter's stamp, its
     /// line's moment or the minute the job ended. None when only its day is
     /// known (a record, a first start), and in a save from before.

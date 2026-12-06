@@ -69,6 +69,23 @@ fn a_step_that_asks_plays_time() {
     }
 }
 
+/// A command that asks only when your staff have a word (lane J17) is no
+/// big move and plays no time, a lane answers it, and without a world
+/// nothing is asked.
+#[test]
+fn a_heed_is_neither_big_nor_time() {
+    let src = sources();
+    for (cmd, _) in HEEDS {
+        assert!(of(cmd).is_none() && !TIME.contains(cmd), "{cmd} asks as a heed and as something else");
+        let arms = [format!("\"{cmd}\" =>"), format!("\"{cmd}\" |"), format!("| \"{cmd}\"")];
+        assert!(
+            src.iter().any(|(_, text)| text.lines().any(|l| arms.iter().any(|a| l.contains(a.as_str())))),
+            "{cmd} asks but no lane answers it"
+        );
+        assert!(gate(None, cmd, &json!({})).is_none());
+    }
+}
+
 /// The refusal is the one dialog's words, as JSON `api()` reads.
 #[test]
 fn the_refusal_carries_its_consequence() {
