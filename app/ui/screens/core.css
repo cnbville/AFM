@@ -752,6 +752,24 @@ html.calm.reading .frame { transform: none; }
 .tp-pc .st-pill.gold { color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: none; }
 @media (max-width: 1100px) { .tp-cards, .tp-gms { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* Yours this week (J23): Home's row of the week's levers, still yours
+   first, the used ones dimmed. */
+.yw-panel { margin-bottom: 18px; }
+.yw-panel h2 { justify-content: flex-start; }
+.yw-count { margin-left: auto; color: var(--fg2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.yw-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.yw { flex: 1 1 170px; box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); }
+.yw.used { opacity: .55; background: none; }
+.yw-top { display: flex; align-items: center; gap: 8px; }
+.yw-top b { font-size: 13px; }
+.yw-more { margin-left: auto; }
+.yw-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); flex: none; }
+.yw-done { color: var(--good); font-size: 12px; font-weight: 650; }
+.yw-state { font-size: 12.5px; font-weight: 650; color: var(--fg); }
+.yw-why { font-size: 12px; color: var(--fg2); line-height: 1.4; }
+.yw-door { margin-top: auto; font-size: 12.5px; font-weight: 650; }
+.yw-clear { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--fill-1); }
+.yw-foot { margin-top: 10px; color: var(--fg2); font-size: 12px; }
 /* What needs you (the open-decisions list, lane T1): Home's panel, the
    inbox's rows with no letter, Continue's waiting meetings. */
 .needs { display: grid; gap: 6px; }

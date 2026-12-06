@@ -1926,6 +1926,40 @@ function needsHtml(list, n) {
 }
 // What a hero slide's button opens, in words.
 const SLIDE_GO = { game: "Game page", games: "Game pages", schedule: "Schedule", player: "Player page", team: "Team page", coach: "Coach page", standings: "Standings", inbox: "Read it", news: "News", calendar: "Calendar", roster: "Squad", recruiting: "Recruiting", history: "History", leaders: "Leaderboards" };
+// Yours this week (sanity check J23): what is yours to do this week and
+// not yet done, each with its door, still yours first. The ⋯ hands one to
+// your staff for the week or leaves it to them for the season. Nothing on
+// it stops Continue, and it is not the list of what needs you.
+const YW_DOOR = {
+  talk: ["Talk to the team", 'data-act="ppteamtalk"'],
+  film: ["Film room", `data-go="gameday" data-args='{"tab":"Film room"}'`],
+  plan: ["The plan", `data-go="gameday" data-args='{"tab":"Game plan"}'`],
+  rules: ["Game rules", `data-go="plans" data-args='{"tab":"Identity","seg":"rules"}'`],
+  wet: ["Wet sheet", 'data-act="ywwet"'],
+};
+function leversHtml(x) {
+  const tile = (l) => {
+    const [label, open] = YW_DOOR[l.k] || ["Open it", ""];
+    const mark = l.used ? `<span class="yw-done">✓ ${l.handed ? "Your staff's" : "Used"}</span>` : '<span class="yw-dot" aria-hidden="true"></span>';
+    return `<div class="yw ${l.used ? "used" : ""}"><div class="yw-top">${mark}<b>${esc(l.name)}</b><button class="rowmore yw-more" data-act="ywmore" data-k="${esc(l.k)}" data-name="${esc(l.name)}" data-handed="${l.handed ? 1 : 0}" title="More for ${esc(l.name)}" aria-label="More for ${esc(l.name)}">⋯</button></div><div class="yw-state">${esc(l.state)}</div><div class="yw-why">${esc(l.why)}</div><a class="link yw-door" ${open}>${esc(label)} ›</a></div>`;
+  };
+  const tiles = x.levers.length && x.levers.every((l) => l.used)
+    ? '<div class="yw-clear"><span class="yw-done">✓</span><span>Nothing of yours is left unused this week.</span></div>'
+    : x.levers.map(tile).join("");
+  const season = x.season.length
+    ? `${x.season.length} left to your staff for the season: ${x.season.map((l) => `${esc(l.name.replace(/^The /, "the "))}. <a class="link" data-act="ywrow" data-k="${esc(l.k)}">Put it back ›</a>`).join(" ")}`
+    : "";
+  const foot = [x.opens ? esc(x.opens) : "", season].filter(Boolean).join(" ");
+  const empty = !x.levers.length ? `<div class="yw-clear"><span class="yw-done">✓</span><span>Nothing of yours is on the row this week.</span></div>` : "";
+  return `<section class="panel yw-panel" aria-label="Yours this week"><h2>Yours this week <small>${esc(x.sub)}</small><span class="yw-count">${esc(x.count)}</span></h2><div class="yw-row">${tiles}${empty}</div>${foot ? `<div class="yw-foot">${foot}</div>` : ""}</section>`;
+}
+async function leverSet(k, to, said) {
+  try {
+    await api("lever_set", { k, to });
+    if (said) toast(said);
+    refresh();
+  } catch (e) { toast(e.message || String(e)); }
+}
 screens.home = async () => {
   const x = await api("dashboard");
   S.status = x.status;
@@ -1977,6 +2011,7 @@ screens.home = async () => {
   const needs = fw ? "" : `<div class="panel"><h2>Needs you <small>${x.needs && x.needs.length ? `${x.needs.length} open · <a class="link" data-go="inbox" data-args='{"show":"need"}'>all of them</a>` : "what waits on your call"}</small></h2>${needsHtml(x.needs || [], 6)}</div>`;
   return `${fw}${car}<div class="pad home">
     ${gotoLine([[S.status.needs ? `Inbox · ${S.status.needs} need you` : "Inbox", "inbox"], ["Calendar", "calendar"], ["Squad", "roster"], ["Standings", "standings"], ["History", "history"], ["News", "news"], ["My players", "myplayers"]])}
+    ${x.levers ? leversHtml(x.levers) : ""}
     <div class="home-grid">
       <div class="col">
         ${typeof heroKnow === "function" && x.know ? `<div class="panel"><h2>People to know first <small><a class="link" data-go="people" data-args='{"tab":"Room"}'>the room</a></small></h2>${heroKnow(x.know, x.team.colors)}</div>` : ""}
@@ -2881,6 +2916,27 @@ if (!screens.studio) screens.studio = async (a) => liveRoom({ kicker: a.kicker |
 
 // The actions the screens above add.
 const CORE_MORE = {
+  // Yours this week (J23): the ⋯ on a lever, the wet sheet's door and
+  // putting a lever back on the row.
+  ywmore: (el) => {
+    const d = el.dataset, r = el.getBoundingClientRect();
+    const [label] = YW_DOOR[d.k] || ["Open it"];
+    const talk = d.k === "talk";
+    const items = [
+      { label: `Open: ${label}`, run: () => { const a = el.closest(".yw")?.querySelector(".yw-door"); if (a) a.click(); } },
+      d.handed === "1"
+        ? { label: talk ? "Put it back on this week's row" : "Take it back this week", run: () => leverSet(d.k, "back") }
+        : { label: talk ? "Not this week" : "Hand it to my staff this week", run: () => leverSet(d.k, "week", `${d.name}: left to your staff this week.`) },
+      { label: talk ? "Leave it off the row this season" : "Leave it to my staff this season", run: () => leverSet(d.k, "season", `${d.name}: off the row until next season. Your staff keeps doing it.`) },
+    ];
+    ctxMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + 4 }, items);
+  },
+  ywrow: (el) => leverSet(el.dataset.k, "row", "Back on the row."),
+  ywwet: () => {
+    const k = keep("dpsheet", { side: "offense", wet: false });
+    k.wet = true;
+    go("plans", { tab: "Call sheet" });
+  },
   // The on/off switches (onOff, stToggle): data-v is what a click turns them to.
   sandbox: async (el) => {
     const on = el.dataset.v === "1";

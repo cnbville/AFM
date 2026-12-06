@@ -95,6 +95,10 @@ pub(super) fn view(w: &mut World, a: &Value) -> Reply {
             "why": "No game ahead on your schedule: your coordinators draft the sheet on plan day, the week of each game.",
         }));
     }
+    if wet {
+        // The wet sheet opened: its lever on Home goes (J23).
+        crate::lane_core::levers::opened(w, crate::lane_core::levers::WET_SHEET);
+    }
     let w: &World = w;
     let d = w.plans.draft.as_ref().ok_or("No draft.")?;
     let list = if side == 0 { &d.off } else { &d.def };
