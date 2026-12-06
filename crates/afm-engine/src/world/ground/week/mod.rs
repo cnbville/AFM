@@ -58,6 +58,10 @@ pub struct Road {
     /// a position group's kids, the cross-checks, your ask.
     #[serde(default)]
     pub focus: Vec<u32>,
+    /// Kids off the board he goes to see at those schools (player ids): a
+    /// projection assignment's list (national recruiting NR14).
+    #[serde(default)]
+    pub kids: Vec<u32>,
 }
 
 /// A call on your list this week (GR53).

@@ -22,6 +22,7 @@ pub mod dept;
 pub mod file;
 pub mod film;
 pub mod footage;
+pub mod grades;
 pub mod hs;
 pub mod letters;
 pub mod lines;
@@ -37,6 +38,7 @@ pub mod pro;
 pub mod public;
 pub mod readers;
 pub mod services;
+pub mod signs;
 pub mod social;
 pub mod stake;
 pub mod supp;
@@ -406,6 +408,10 @@ pub struct Scouting {
     /// The film room and the days you were there (update 3, lane 9).
     #[serde(default)]
     pub film: film::FilmRoom,
+    /// The desks' draft grades and the look-backs at draft and recruiting
+    /// classes (lane DL10).
+    #[serde(default)]
+    pub grades: grades::Grades,
 }
 
 /// The daily scouting work (called from the clock each day, after the
@@ -458,6 +464,9 @@ pub(crate) fn after_load(w: &mut crate::world::World) {
 /// for the look-back, the season's pre-draft store cleared.
 pub(crate) fn after_draft(w: &mut crate::world::World, board: &[(usize, u32)], tried: &HashMap<usize, Vec<usize>>) {
     public::score_mocks(w, board);
+    // The desks' grades of every club's class, and the classes from three
+    // drafts and four signing days ago looked at again (lane DL10).
+    grades::after_draft(w);
     // The draft side's settling (lane N5e): what each club's word came to,
     // and the men who thought you'd take them.
     crate::world::folk::persona::draft::after_draft(w);

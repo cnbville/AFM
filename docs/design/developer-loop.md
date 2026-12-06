@@ -107,6 +107,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **Who opens a rise story:** every starter, ranked by the season grade the world already keeps for honors (`recruiting.rs`, `honors`, `last_performance`; the pros' grades the same way), among starters at his spot. The five stats stay as the lines that fit (`storylines/detect/weekly.rs`).
 - **What the line names:** where he came from. His stars, his offers, the program that believed first, the round he went in.
 - **Your find:** when the story is about one, it names you.
+- **Built** 2026-12-06 (`world/storylines/detect/rises.rs`; how it works in `docs/reference/how-it-works/people.md`, "Rise stories for every position"). The read is the honors voters' stats-and-film read against the ten best at his spot, at college the position awards' (`college::award_stats`), since `last_performance` is drawn at fall camp and reads no game. Bands proposed, not confirmed.
 
 ### DL9: credit that lands
 
@@ -117,6 +118,8 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **Your own job market and reputation as a coach** belong to Cain's new coach design (his rule: nothing built on the current coach system). DL9 hands it the finder record as an input.
 
 ### DL10: draft grades and looking back
+
+Built 2026-12-06 (`world/scouting/grades.rs`; how it works in `docs/reference/how-it-works/draft.md`, "Draft grades and looking back", and `recruiting.md`, "Four years on"). Choices taken in the build, proposed, not confirmed: the re-grade comes the day after the draft three years on, one verdict for the league (what the men did is the same for every desk) with each desk's weekend letter checked against it; the class re-rank comes the day after the draft four years on, once for the services together; the sizes in the code's knobs.
 
 - **The day after:** each public draft desk (`scouting/public.rs`) grades every club's class against its own board.
 - **Three years on:** it grades the class again on what the men became (the look-back's own outcome rank, `scouting/lookback.rs`), with a "steals" line. That is news, and a line for your club.

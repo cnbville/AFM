@@ -16,7 +16,7 @@
 #   {lead_pos} {rival} {rival_last} {rival_first} {rival_pos} {coach} {coach_last} {boss}
 #   {boss_title} {record} {weeks} {nth_week} {since} {question} {writer} {outlet} {season}
 #   {year} {word} and the kind's own: {money} {through} {made} {tried} {stat} {mark}
-#   {record_mark} {to_go} {scope} {rank} {last_record} {since_year} {years} {stars_was}
+#   {record_mark} {to_go} {scope} {spot_rank} {passed} {last_record} {since_year} {years} {stars_was}
 #   {stars_now} {gone} {starters} {games} {unit} {rank_of} {count} {milestone} {trophy}
 #   {conf} {holder} {pos} {award}.
 # The lead's own words: {he} {him} {his} {He} {His} {himself} {man} (your coach is
@@ -2045,7 +2045,7 @@ The walk-on
 Remembered as the year the walk-on {lead_last} became a star.
 
 [sl.breakout.spark]
-{lead} is No. {rank} in the country in {stat}. A year ago he barely played. {question}
+{lead} is {spot_rank}. A year ago he was not starting. {question}
 {lead} has broken out.
 [sl.breakout.report]
 Scouts have started asking about {lead_last}. {writer} of {outlet} counted three at practice this week.
@@ -2121,7 +2121,8 @@ Remembered as the year the scouts came to {team} for {lead_last}.
 [sl.late_round_gem.spark]
 {lead} was a late pick, and he is playing like a first-rounder. {question}
 [sl.late_round_gem.report]
-{lead_last} is No. {rank} in {stat}. Twenty teams passed on him at least five times each.
+{lead_last} is {spot_rank}. {passed}
+{lead_last} is {spot_rank}, and the clubs that passed on him have noticed.
 [sl.late_round_gem.end.star]
 {lead} is a star. The late pick is the steal of his draft.
 [sl.late_round_gem.end.faded]
@@ -2145,7 +2146,7 @@ Both ways
 Remembered as the season {lead_last} played both ways.
 
 [sl.freshman_star.spark]
-{lead} is a freshman and already No. {rank} in the country in {stat}. {question}
+{lead} is a freshman and already {spot_rank}. {question}
 {lead} is a freshman, and he is already a star.
 [sl.freshman_star.report]
 {lead_last} has been on campus less than a year. Opposing coaches already game-plan for him.

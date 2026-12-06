@@ -283,11 +283,18 @@ fn numbers(w: &World, s: &Story, mut f: Fill) -> Fill {
                     .set("scope", super::detect::weekly::record_scope(n[2]));
             }
         }
+        // A rise names his place at his spot (developer loop DL8), and a
+        // late pick how many times every club passed on him.
         K::Breakout | K::FreshmanStar | K::WalkOnStar | K::LateRoundGem if n[1] > 0 && n[1] < 99 => {
-            const STATS: [&str; 5] = ["passing yards", "rushing yards", "receiving yards", "sacks", "interceptions"];
-            f = f.set("rank", n[1].to_string());
-            if let Some(st) = STATS.get(n[2].max(0) as usize) {
-                f = f.set("stat", *st);
+            if let Some(pos) = super::detect::rises::story_pos(s) {
+                let pro = s.team.is_some_and(|t| matches!(t.level(), Level::Nfl | Level::Other));
+                f = f.set("spot_rank", super::detect::rises::spot_rank(pos, n[1], pro));
+            }
+            if kind == K::LateRoundGem
+                && let Some(i) = s.lead_player().and_then(|id| super::pi(w, id))
+                && let Some(p) = super::detect::rises::passed_on(w, i)
+            {
+                f = f.set("passed", p);
             }
         }
         K::Turnaround if n[2] + n[3] > 0 => f = f.set("last_record", format!("{}-{}", n[2], n[3])),

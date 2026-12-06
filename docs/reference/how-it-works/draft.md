@@ -1,6 +1,6 @@
 # The NFL draft: how it works today
 
-Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (next update lane 11) on 2026-10-30, L12's league fixes (minor bugs 97, 134) on dd2ece1 on 2026-10-30, and the pick times (minor bug 159) on 2026-10-31. The six-part day (player immersion I1) checked on 2026-11-05, before it merged to main. Early entry (the early entrants lane) checked on 2026-11-14. The CFL's scouts and drafts (SK77) checked over main 24d6db0 on 2026-11-15, before it merged. Live talks lane N5e (a leak told to one GM, your staff's smoke read, the rush's word of you) checked over main 149d810 on 2026-11-15, before it merged. Scheme fit on every board checked over main fe1a33e on 2026-11-15, before it merged. Role grading and the club's own candidates checked over main fe1a33e on 2026-11-15, before it merged. The one franchise chance (realism audit item 4) checked over main bbd4a30 on 2026-11-25, before it merged.
+Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (next update lane 11) on 2026-10-30, L12's league fixes (minor bugs 97, 134) on dd2ece1 on 2026-10-30, and the pick times (minor bug 159) on 2026-10-31. The six-part day (player immersion I1) checked on 2026-11-05, before it merged to main. Early entry (the early entrants lane) checked on 2026-11-14. The CFL's scouts and drafts (SK77) checked over main 24d6db0 on 2026-11-15, before it merged. Live talks lane N5e (a leak told to one GM, your staff's smoke read, the rush's word of you) checked over main 149d810 on 2026-11-15, before it merged. Scheme fit on every board checked over main fe1a33e on 2026-11-15, before it merged. Role grading and the club's own candidates checked over main fe1a33e on 2026-11-15, before it merged. The one franchise chance (realism audit item 4) checked over main bbd4a30 on 2026-11-25, before it merged. The desks' draft grades and the look back three years on (developer's loop lane DL10) built over main 421159c on 2026-12-06, before it merged.
 
 ## Quick answers
 
@@ -198,6 +198,18 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 - What it took to go in rounds 1-2 and 3-4 is kept as overall bars for staffs to read their underclassmen against (`recruiting.rs`, `draft_end`, `w.draft_bars`).
 - A public top-32 player who slides 40+ picks gets a note (`scouts.rs`, `note_slide`).
 - Mocks are scored, your class kept for the look-back, files cleared and scouting departments turned over (`world/scouting/mod.rs`, `after_draft`; `scouts.rs`, `after_rush`).
+- The desks grade every club's class, and the draft from three years ago is graded again (`world/scouting/grades.rs`, `after_draft`; next section).
+
+## Draft grades and looking back (lane DL10)
+
+- **When:** the day after the draft's last day each working draft analyst desk grades every club's class; at the same moment the draft from three years before is graded again (`world/scouting/grades.rs`, `after_draft`, `weekend`, `regrade`). Both are news; a seat's club gets its own line (`weekend_news`, `regrade_news`).
+- **The weekend grade reads:** the desk's own grade of each drafted man (`public::desk_grade_with`: the public grade, its lasting lean, the week's noise, its bias and the tape), ranked among the men drafted. His place on the desk's board is the pick slot of that rank. A class scores its men's points at those places on the classic pick chart (`pro::trades::chart`, `CLASSIC`) minus the points of the picks spent, plus half of how far its points sit from the league's average (the talent it adds) (`class_scores`, `TALENT` 0.5). A man a desk never graded sits at his own pick.
+- **It does not read:** need, scheme fit or hidden ratings.
+- **Letters:** scores are curved across the league: the middle class gets a B, one step (a third of a letter) for each 0.55 of a spread, never below a D, plus each desk's lasting generosity of up to about 0.4 of a step (`letters`, `WEEKEND_MID` 4, `WEEKEND_STEP` 0.55, `WEEKEND_FLOOR` 10, `DESK_TILT`). The desks' letters averaged give the class's weekend letter; their scores summed give its place.
+- **Three years on:** each drafted man's points from his first three NFL seasons: a start 1, a game off the bench 0.25, a Pro Bowl 6, a second-team All-Pro 6 more, a first-team 12 (`pro_worth`). The men are ranked by them (a redraft; ties share their places), each place read as the pick slot of that rank, and the classes scored the same way as on the weekend. Letters curve around a B- with a step for each 0.4 of a spread, A+ to F (`LATER_MID` 5, `LATER_STEP` 0.4). The news names the best class with its weekend letter and the three steals (the men the redraft moves furthest up the chart who played).
+- **The desks' record:** each desk's weekend letter held if it is within a letter (three steps) of the re-grade; kept on the desk as `grade_record` (classes re-graded, held) and shown on the public boards and Find's desks list.
+- **Men who leave football** are dropped from the people list each February, so each class keeps its men's points so far and refreshes them on the year-end book, just before (`refresh`, called from `world/clock.rs`, `signing_day_and_book`).
+- **Kept:** twelve drafts (`KEEP`). The screens: Data, Draft and recruiting, Draft, the Grades tab (`crates/afm-game/src/lane_data/class_grades.rs`, `draft_grades`).
 
 ## Lane 7's draft fixes (update 3, F2-F4, F19-F23, bug 28)
 
@@ -220,6 +232,7 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 - `afm-game/src/lane_draftroom/sim.rs`: `RUNS` 400, `PLAYER_SD` 2.0, `CLUB_SD` 2.2; `room.rs`: `CARDS` 40, `WATCH` 15, `verdict_need`.
 - `world/scouting/pro.rs`: minicamp 12 per club, grade 46, sign odds.
 - `level_rating.rs`: `PositionAligner::for_draft` specialist caps.
+- `world/scouting/grades.rs`: `WEEKEND_MID`, `WEEKEND_STEP`, `WEEKEND_FLOOR`, `LATER_MID`, `LATER_STEP`, `DESK_TILT`, `TALENT`, `HELD`, `KEEP`, the points in `pro_worth` and `college_worth`, `ROUND_POINTS` (all proposed, not confirmed).
 
 ## Related pages
 

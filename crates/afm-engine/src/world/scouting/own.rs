@@ -871,6 +871,77 @@ pub fn watch_film(w: &mut World, id: u32) -> Result<String, String> {
     Ok(format!("{text} {:.1} film hours left this week.", film_left(w)))
 }
 
+/// A quick look at each of the players ticked in Find recruits (national
+/// recruiting NR14), in the order given, from your own film hours: one
+/// quick cut-up each (`watch_film`), until the week's hours run out. A
+/// player you watched today, or with no snaps on his tape, is passed over.
+pub fn quick_looks(w: &mut World, ids: &[u32]) -> Result<String, String> {
+    readers::seat_staff(w).ok_or("Start a career first.")?;
+    let you = me(w).ok_or("Start a career first.")?;
+    let mut watched: Vec<String> = Vec::new();
+    let mut passed: Vec<String> = Vec::new();
+    let mut stopped: Option<(String, usize)> = None;
+    for (k, &id) in ids.iter().enumerate() {
+        let Some(i) = super::place(w, id) else { continue };
+        let name = w.people[i].name.clone();
+        let Ok((kind, _, _)) = film_cost(w, id) else {
+            passed.push(name);
+            continue;
+        };
+        let today = w
+            .scouting
+            .dept
+            .looks
+            .get(&id)
+            .is_some_and(|v| v.iter().any(|l| l.who == you && l.date == w.today && l.kind == kind));
+        if today {
+            passed.push(name);
+            continue;
+        }
+        match watch_film(w, id) {
+            Ok(_) => watched.push(name),
+            Err(why) => match super::film::time::can_watch(w, super::film::session::Mode::Quick)
+                .err()
+                .or_else(|| w.scouting.film.open.is_some().then(|| why.clone()))
+            {
+                Some(stop) => {
+                    stopped = Some((stop, ids.len() - k));
+                    break;
+                }
+                None => passed.push(name),
+            },
+        }
+    }
+    if watched.is_empty() {
+        return Err(match stopped {
+            Some((why, _)) => why,
+            None => "None of them has a cut-up to watch today.".into(),
+        });
+    }
+    let mut text = format!(
+        "You watched {}: {}. {:.1} film hours left this week.",
+        if watched.len() == 1 { "one quick cut-up".to_string() } else { format!("{} quick cut-ups", watched.len()) },
+        list_words(&watched),
+        film_left(w)
+    );
+    if let Some((why, left)) = stopped {
+        text.push_str(&format!(" {left} not watched: {why}"));
+    }
+    if !passed.is_empty() {
+        text.push_str(&format!(" Passed over (watched today or no snaps to watch): {}.", list_words(&passed)));
+    }
+    Ok(text)
+}
+
+/// Names in a list: "A", "A and B", "A, B and C".
+fn list_words(v: &[String]) -> String {
+    match v.len() {
+        0 => String::new(),
+        1 => v[0].clone(),
+        n => format!("{} and {}", v[..n - 1].join(", "), v[n - 1]),
+    }
+}
+
 /// The day's trips: the look goes in the file under the name of who went,
 /// by his own eye. A head coach or GM turning up is news (SK13): the press
 /// and agents report it, so the interest leaks; a man sent in your place

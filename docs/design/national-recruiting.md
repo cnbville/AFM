@@ -138,6 +138,7 @@ Each stage of the loop has its own national channels:
 - **Send to film from the search:** tick rows in Find and send them to your personnel's film study. They work that list first on Mondays (`dept.rs`, `college_day`). Or "Quick look" each from your own hours (`own.rs`, `watch_film`). Either way his file gets a film look, so "Could play", Frame and Room to grow fill in.
 - **Assignments take what to look for:** best now (today's order) or projection. Projection ranks by your staff's ceiling read where it has one, else NR13's signs, never stars or footprint (`dept.rs`, `recruits_where`).
 - **Example:** "Reed, Ohio, projection": on Thursday he's at a two-star 6-5 junior's practice, not the four-star's.
+- **Built 2026-12-06** (thread "Send recruits to film from search"). Until NR13 lands, the signs are the ones the world already keeps: young for his class, his listed frame against his spot, another sport, a parent who played (`scouting/signs.rs`); NR13 adds "grew since last year" there. Quick looks work at the NFL too; sending to the staff's film list is the college's. How it works: `docs/reference/how-it-works/scouting.md`, the college seat's Mondays and assignments. Sizes proposed, not confirmed.
 
 ### NR15: every staff on the same channels
 

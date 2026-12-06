@@ -19,6 +19,7 @@
 
 pub mod daily;
 pub mod games;
+pub mod rises;
 pub mod weekly;
 
 use std::collections::BTreeMap;
