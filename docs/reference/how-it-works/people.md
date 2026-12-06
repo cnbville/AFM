@@ -24,7 +24,7 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
 
 ## Quick answers
 
-- What personality does a player have? 4 core traits (work ethic, coachability, competitiveness, love of the game, 1-20), 8 hidden traits (ambition, loyalty, greed, temper, ego, leadership, professionalism, adaptability, 1-20), Aura (1-20) and learning aptitude (1-20, hidden, set at 14 and fixed; it speeds the five learned reads' growth and shows partly in his grades: [development.md](development.md)) (`player.rs`, `Personality`, `Traits`).
+- What personality does a player have? 4 core traits (work ethic, coachability, competitiveness, love of the game, 1-20), 8 hidden traits (ambition, loyalty, greed, temper, ego, leadership, professionalism, adaptability, 1-20), Aura (1-20) and learning aptitude (1-20, hidden, set at 14 and fixed; it speeds the logic reads' growth (Football IQ, Communication, Decisions at half), never Play Recognition or Anticipation and shows partly in his grades: [development.md](development.md)) (`player.rs`, `Personality`, `Traits`).
 - Do traits change? Yes. From 18 to 32, professionalism +1 and temper -1 each come with a yearly chance of 8-20% (his own pace). A Pro Bowl or All-Pro season gives a 40% chance of +1 ego (`world/people.rs`, `year_book`).
 - When is mood set? Rebuilt at college fall camp, high school camp and NFL camp. Between reads, dated events (talks, life, the media) push it (`world/people.rs`, `college_camp_mood`, `hs_camp_mood`, `pro_mood`; `world/folk/talks.rs`, `mood_event`).
 - How much does mood move development? Morale = mood + 0.5 x room mood, clamped ±1.5. Growth is multiplied by 1 + 0.10 x morale, so ±15% at the extremes (`world/people.rs`, `morale`; `development.rs`, `morale_mult`).
