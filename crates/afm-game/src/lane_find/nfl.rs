@@ -373,6 +373,7 @@ pub fn find(w: &World, t: usize, args: &Value) -> Reply {
         "compare": compare,
         "desks": desks_of(w),
         "saved": super::saved::list(w, "nfl"),
+        "film": super::film_state(w),
         "spec": spec.json(),
     }))
 }

@@ -225,7 +225,7 @@ pub fn find(w: &World, j: usize, args: &Value) -> Reply {
     let sign = desk::next_class(w);
     let update = update_words(&f);
     let since = ctx.ranks.prev_date.or(ctx.ranks.date).map(short_text);
-    Ok(json!({
+    let mut v = json!({
         "seat": "college",
         "team": views::team_brief(w, team),
         "class": f.class,
@@ -268,7 +268,10 @@ pub fn find(w: &World, j: usize, args: &Value) -> Reply {
         "next_update": short_text(services::next_update(w.today).0),
         "next_update_word": services::next_update(w.today).1,
         "spec": spec.json(),
-    }))
+    });
+    // Your film list and hours (NR14).
+    v["film"] = super::film_state(w);
+    Ok(v)
 }
 
 /// The active services by name (F4), in the order of the stars columns.
@@ -460,6 +463,7 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
     let verified = fields::verified(ctx, i).map(|k| k.name());
     let mut v = json!({
         "id": id,
+        "film_list": w.scouting.dept.film_list.iter().any(|x| x.0 == id),
         "name": p.name,
         "pos": p.player.position.name(),
         "spec": p.player.position.is_specialist(),

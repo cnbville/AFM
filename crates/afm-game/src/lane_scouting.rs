@@ -1099,12 +1099,22 @@ pub fn department(w: &World) -> Value {
     let people: Vec<Value> = staff_people(w, staff)
         .into_iter()
         .map(|(code, name, job, extra)| {
-            let assignment = d.assignments.iter().find(|a| a.who == code).map(|a| target_words(w, a.target));
+            let mine = d.assignments.iter().find(|a| a.who == code);
+            let assignment = mine.map(|a| target_words(w, a.target));
+            // A state or a group at a college looks for the best now or
+            // projection (NR14).
+            let look = mine
+                .filter(|a| {
+                    matches!(staff, readers::Staff::Program(_))
+                        && matches!(a.target, dept::Target::Region(_) | dept::Target::Group(_))
+                })
+                .map(|a| if a.look == dept::Look::Projection { "projection" } else { "now" });
             let (held, high, low) = lookback::record_of(&w.scouting.records, code);
             json!({
                 "code": code, "name": name, "job": job, "extra": extra,
                 "looks": by_who.get(&code).copied().unwrap_or(0),
                 "assignment": assignment,
+                "look": look,
                 "record": { "held": held, "high": high, "low": low },
             })
         })
@@ -1241,6 +1251,13 @@ fn assign_targets(w: &World, staff: readers::Staff) -> Vec<Value> {
 fn assign(w: &mut World, args: &Value) -> Result<(), String> {
     let who = args.get("who").and_then(Value::as_u64).ok_or("Missing who.")? as u32;
     let key = args.get("target").and_then(Value::as_str).unwrap_or("");
+    // What a state or a group assignment looks for at a college (NR14).
+    let look = match args.get("look").and_then(Value::as_str) {
+        Some("projection") if matches!(readers::seat_staff(w), Some(readers::Staff::Program(_))) => {
+            dept::Look::Projection
+        }
+        _ => dept::Look::Now,
+    };
     let d = w.today;
     w.scouting.dept.assignments.retain(|a| a.who != who);
     let target = if key.is_empty() || key == "none" {
@@ -1256,7 +1273,7 @@ fn assign(w: &mut World, args: &Value) -> Result<(), String> {
     } else {
         return Err("Unknown assignment.".into());
     };
-    w.scouting.dept.assignments.push(dept::Assignment { who, target, since: d });
+    w.scouting.dept.assignments.push(dept::Assignment { who, target, since: d, look });
     Ok(())
 }
 

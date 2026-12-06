@@ -179,6 +179,7 @@ fn a_school_visit_goes_stop_by_stop_and_the_road_knows_it() {
         why: "Your ask".into(),
         yours: true,
         focus: vec![h as u32],
+        kids: Vec::new(),
     });
     let slot = Slot {
         date: d,
