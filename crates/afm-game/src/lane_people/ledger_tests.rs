@@ -218,6 +218,7 @@ fn a_clean_program_reads_behind_on_the_first_arrest_since() {
         date: case,
         star: false,
         court: false,
+        held: 0,
     });
     w.today = today.add(4);
     let a = ok(&mut g, "people_agenda", json!({}));

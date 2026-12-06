@@ -395,3 +395,26 @@ fn measure_the_portal_tape_through_january() {
     }
     assert!(signed.iter().all(|s| s.1), "every man your staff signs it watched first");
 }
+
+/// Developer's loop DL7: the portal's tape goes best first by your staff's
+/// own read where its file has a written report on a man (from his
+/// recruitment, an earlier tape), else by the public's.
+#[test]
+fn the_tape_goes_by_your_staffs_read_where_it_has_one() {
+    let mut w = seat("college");
+    let mine = w.seat.and_then(|s| s.program).unwrap();
+    let i = (0..w.people.len())
+        .find(|&i| !w.scouting.dept.looks.contains_key(&w.people[i].player.id))
+        .expect("a man nobody of yours has looked at");
+    let id = w.people[i].player.id;
+    assert_eq!(
+        portal_tape::order_read(&w, mine, i),
+        crate::world::scouting::file::public_read(&w, i),
+        "no report: the public's read"
+    );
+    let man = w.programs[mine].head_coach.unwrap();
+    let today = w.today;
+    crate::world::scouting::dept::add(&mut w, id, COACH + man as u32, Kind::CollegeFilm, today.add(-40));
+    let (_, _, f) = crate::world::scouting::readers::read(&w, Staff::Program(mine), id).expect("his report is written");
+    assert_eq!(portal_tape::order_read(&w, mine, i), f.now, "your staff's own read");
+}
