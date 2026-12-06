@@ -17,12 +17,13 @@ use afm_engine::world::{World, WorldOptions, counts};
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 /// The morning's read: each FBS program's (aid committed, places left,
-/// plan places), and every commitment of the class (person, program, walk-on).
+/// plan places), and every commitment of the class (player id, program,
+/// walk-on): ids, since the world's people move overnight.
 struct Morning {
     day: Date,
     year: i32,
     programs: Vec<(usize, usize, usize, usize)>,
-    commits: Vec<(usize, usize, bool)>,
+    commits: Vec<(u32, usize, bool)>,
 }
 
 fn fbs(w: &World) -> Vec<usize> {
@@ -45,7 +46,7 @@ fn morning(w: &World) -> Morning {
         .iter()
         .enumerate()
         .filter(|(_, p)| p.cal.signed.is_none())
-        .filter_map(|(i, p)| p.cal.commit.map(|c| (i, c.0, c.2)))
+        .filter_map(|(_, p)| p.cal.commit.map(|c| (p.player.id, c.0, c.2)))
         .filter(|&(_, j, _)| w.programs[j].division == Division::FBS)
         .collect();
     Morning { day: w.today, year, programs, commits }
@@ -65,7 +66,10 @@ fn after(w: &World, m: &Morning) {
     let over_at: std::collections::HashSet<usize> = over.iter().map(|p| p.0).collect();
     let (mut kept, mut lost_over, mut lost_room, mut open) = (0, 0, 0, 0);
     let mut walk = [0usize; 3];
-    for &(i, j, walk_on) in &m.commits {
+    let at: std::collections::HashMap<u32, usize> =
+        w.people.iter().enumerate().map(|(i, p)| (p.player.id, i)).collect();
+    for &(id, j, walk_on) in &m.commits {
+        let Some(&i) = at.get(&id) else { continue };
         let p = &w.people[i];
         let k = match p.cal.signed {
             Some(s) if s.program == j => 0,

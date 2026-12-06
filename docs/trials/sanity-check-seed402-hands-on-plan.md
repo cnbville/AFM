@@ -238,6 +238,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess: S small, M 
   - **The roster chip, "5 to spare"**: next fall's roster against the limit (`counts::places_next`), the men expected back and the signees; not the class's places.
   - **The news, "6 places left"**: not found in today's code by its words; the played build (`762dd6b`) predates T5 and J7's counts.
   - The men without a place on signing day, and the "flipped" line for them, are lane J16.
+  - **The measure** (Cain's yes, 2026-12-06; `sign_check 0.05 3 401` on main `dd30b10` and on the lane; the two histories part from the first fall week, so every program's class differs and only the totals compare). December's morning: 13 FBS classes over their places by 15 on main, 5 by 6 with J15; 75 and 82 scholarship commitments signed elsewhere (13 and 9 from a class over its places); 3,422 and 3,375 signees, median 26 in both. February's morning: 98 and 104 classes over by 351 and 350; 333 of 421 and 337 of 452 commitments signed elsewhere, nearly all from a class over its places; 3,556 and 3,634 signees for the class. So J15 leaves the size of the classes where it was. The February loss is the same on both builds, and it is not the read: the January portal fills the places the commitments held (`GAPS.md`, "The January portal fills places a school's own commitments hold").
 
 #### J16. A class over its places is mine to settle
 
