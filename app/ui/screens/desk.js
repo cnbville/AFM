@@ -27,7 +27,7 @@ const dkPick = (r) => `<div class="tbar">${r}<span class="tspace"></span></div>`
 const dkSel = (act, k, list, cur, store) => stMenu(`data-act="${act}" data-k="${k}"${store ? ` data-store="${store}"` : ""}`, list, cur ?? "");
 // The data tables: names, teams and words read from the left, numbers
 // from the right (the app's tables right-align every cell).
-const DK_LEFT = new Set(["Number", "Player", "Group", "Opponent", "School", "State", "Committed", "Team", "Test", "Event", "Where", "Program", "Conference", "Club", "Move", "Why", "From", "To", "Role before", "Draft", "Went", "Outcome", "Best numbers", "How he turned out", "Line", "Coach", "Now", "Where they went", "Money in", "Money out", "Round", "Stars", "Season", "Date", "Tendency", "Contract", "Coach"]);
+const DK_LEFT = new Set(["Number", "Player", "Group", "Opponent", "School", "State", "Committed", "Team", "Test", "Event", "Where", "Program", "Conference", "Club", "Move", "Why", "From", "To", "Role before", "Draft", "Went", "Outcome", "Best numbers", "How he turned out", "Line", "Coach", "Now", "Where they went", "Money in", "Money out", "Round", "Stars", "Season", "Date", "Tendency", "Contract", "Coach", "First pick", "Best pick by the redraft", "Best of the class", "Best class now", "Lowest weekend grade"]);
 function dkTable(heads, rows, keys = [], how = {}) {
   const left = heads.map((h, i) => i === 0 || DK_LEFT.has(String(h)));
   return stTable('class="dk-tbl"', `<tr>${heads.map((h, i) => `<th class="${left[i] ? "l" : ""}"${tdH8(keys[i])}>${esc(h)}</th>`).join("")}</tr>`, rows.map((r) => `<tr>${r.map((v, i) => `<td class="${left[i] ? "l" : ""}">${v ?? ""}</td>`).join("")}</tr>`).join(""), how);
@@ -211,23 +211,26 @@ function prHs(x, read) {
 
 // ---------- Draft, recruiting and the portal (items 36-38, boards 48 and 57) ----------
 const DD_TABS = ["Draft", "Recruiting", "Portal"];
-const DD_DRAFT = [["rounds", "By round"], ["positions", "By position"], ["conferences", "By conference"], ["schools", "By school"], ["clubs", "By club"]];
-const DD_REC = [["classes", "Class rankings"], ["stars", "Stars and outcomes"], ["develop", "Who develops"], ["pipelines", "State pipelines"]];
+const DD_DRAFT = [["rounds", "By round"], ["positions", "By position"], ["conferences", "By conference"], ["schools", "By school"], ["clubs", "By club"], ["grades", "Grades"]];
+const DD_REC = [["classes", "Class rankings"], ["stars", "Stars and outcomes"], ["develop", "Who develops"], ["pipelines", "State pipelines"], ["regrade", "Four years on"]];
 screens.draftdata = async (a) => {
   const K = keep("draftdata", {});
   const tab = tabOf("ddtab", DD_TABS, a);
   let x, body, bar = "";
   if (tab === "Draft") {
-    x = await api("draft_data", { tab: K.dtab || "rounds", from: K.from ? Number(K.from) : undefined, to: K.to ? Number(K.to) : undefined });
-    if (x.empty) body = stEmpty("", esc(x.empty));
+    x = await api("draft_data", { tab: K.dtab || "rounds", from: K.from ? Number(K.from) : undefined, to: K.to ? Number(K.to) : undefined, year: K.gyear ? Number(K.gyear) : undefined });
+    if (x.tab === "grades") {
+      bar = dkPick(`${dtSeg("dddtab", DD_DRAFT, x.tab)}${(x.years || []).length ? dkSel("dksel", "gyear", x.years.slice().reverse().map((y) => [y, `${y} draft`]), x.year, "draftdata") : ""}`);
+      body = ddGrades(x);
+    } else if (x.empty) body = stEmpty("", esc(x.empty));
     else {
       bar = dkPick(dtSeg("dddtab", DD_DRAFT, x.tab));
       body = ddDraft(x);
     }
   } else if (tab === "Recruiting") {
     x = await api("recruit_data", { tab: K.rtab || "classes", division: K.division || undefined, year: K.year ? Number(K.year) : undefined });
-    bar = dkPick(`${dtSeg("ddrtab", DD_REC, x.tab)}${dkSel("dksel", "division", (x.divisions || []).map((d) => [d, d]), x.division, "draftdata")}${(x.years || []).length ? dkSel("dksel", "year", x.years.slice().reverse().map((y) => [y, `${y} class`]), x.year, "draftdata") : ""}`);
-    body = x.empty ? stEmpty("", esc(x.empty)) : ddRecruit(x);
+    bar = dkPick(`${dtSeg("ddrtab", DD_REC, x.tab)}${x.tab === "regrade" ? "" : dkSel("dksel", "division", (x.divisions || []).map((d) => [d, d]), x.division, "draftdata")}${(x.years || []).length ? dkSel("dksel", "year", x.years.slice().reverse().map((y) => [y, `${y} class`]), x.year, "draftdata") : ""}`);
+    body = x.empty ? stEmpty("", esc(x.empty)) : x.tab === "regrade" ? ddRegrade(x) : ddRecruit(x);
   } else {
     x = await api("portal_data", { division: K.division || undefined, year: K.pyear ? Number(K.pyear) : undefined });
     bar = dkPick(dkSel("dksel", "division", (x.divisions || []).map((d) => [d, d]), x.division, "draftdata"));
@@ -264,6 +267,38 @@ function ddDraft(x) {
   const slots = tdPanel("Starts a season by pick", dkTable(["Picks", "Starts a season"], x.slots.map((s) => [esc(s.label), dkN(s.rate, 2)])));
   return `${tdPanel(`Drafts ${x.from}-${x.to}`, dkTable(head, rows, keys) + `<p class="muted small">Counted through ${x.through}. A hit started ${x.hit_starts} games or more, for drafts ${x.mature} years old or more; Pro Bowls and games for drafts ${x.long} years old or more.</p>`)}
     <div class="dk-grid">${real}${yours}${slots}</div>${board}<div class="dk-grid">${tdPanel("Steals", pk(x.steals))}${tdPanel("Busts", pk(x.busts))}</div>`;
+}
+
+// The desks' grades the day after a draft, and the re-grade three years on (lane DL10).
+function ddGrades(x) {
+  const recs = (x.desks || []).length ? tdPanel("The desks' grades, checked", `<ul class="dt-plain">${x.desks.map((d) => `<li><span>${esc(d.name)}</span><b>${d.graded ? `${d.held} of ${d.graded} weekend grades within a letter of the re-grade (${Math.round((100 * d.held) / d.graded)}%)` : "no class re-graded yet"}</b></li>`).join("")}</ul>`) : "";
+  const looks = (x.regraded || []).length ? tdPanel("Looking back", dkTable(["Draft", "Best class now", "Then", "Now", "Lowest weekend grade", "Then", "Now", "Place now"], x.regraded.map((r) => [r.year, dkTeam(r.best), esc(r.best_then || "–"), `<b>${esc(r.best_now || "–")}</b>`, dkTeam(r.lowest_then), esc(r.lowest_then_letter || "–"), `<b>${esc(r.lowest_then_now || "–")}</b>`, dkOrd(r.lowest_then_rank)]), ["", "", "DraftGrade", "Regrade", "", "DraftGrade", "Regrade", ""])) : "";
+  if (x.empty) return `${stEmpty("", esc(x.empty))}<div class="dk-grid">${looks}${recs}</div>`;
+  const cols = x.desk_names || [];
+  const later = x.regraded_year;
+  const head = ["Club", "Picks", "First pick", ...cols.map((d) => d.name), "Desks", "Place"].concat(later ? ["Three years on", "Place now", "Best pick by the redraft"] : []);
+  const keys = ["", "", "", ...cols.map(() => "DraftGrade"), "DraftGrade", ""].concat(later ? ["Regrade", "", "Redraft"] : []);
+  const rows = x.clubs.map((c) => {
+    const by = {};
+    (c.desks || []).forEach((d) => { by[d.k] = d.letter; });
+    const name = c.yours ? `<b>${dkTeam(c.club)}</b>` : dkTeam(c.club);
+    const first = c.first ? `${dkWho(c.first.player)} <small class="muted">${c.first.pick}</small>` : "–";
+    const row = [name, c.picks, first, ...cols.map((d) => esc(by[d.k] || "–")), `<b>${esc(c.weekend || "–")}</b>`, dkOrd(c.weekend_rank)];
+    if (later) row.push(`<b>${esc(c.later || "–")}</b>`, dkOrd(c.later_rank), c.best ? `${dkWho(c.best.player)} <small class="muted">pick ${c.best.pick}, now ${dkOrd(c.best.redraft)}</small>` : "–");
+    return row;
+  });
+  const note = later ? `Graded the day after the ${x.year} draft, and again three years on by what the men did in the NFL.` : `Graded the day after the ${x.year} draft. The desks look again after the ${x.due} draft, by what the men did.`;
+  const steals = later && (x.steals || []).length ? tdPanel("The steals", dkTable(["Player", "Club", "Pick", "Redraft", "Places up"], x.steals.map((p) => [dkWho(p.player), dkTeam(p.club), p.pick, dkOrd(p.redraft), `<b class="td-up">${p.up}</b>`]), ["", "", "", "Redraft", ""])) : "";
+  return `${tdPanel(`${x.year} draft classes`, dkTable(head, rows, keys, { pin: 1 }) + `<p class="muted small">${note}</p>`)}${steals}<div class="dk-grid">${looks}${recs}</div>`;
+}
+
+// A recruiting class four years on, re-ranked by the services (lane DL10).
+function ddRegrade(x) {
+  const rows = x.programs.slice(0, 100).map((p) => [p.now ?? "–", p.yours ? `<b>${dkTeam(p.team)}</b>` : dkTeam(p.team), p.signees, p.blue, dkOrd(p.then), p.move == null ? "–" : `<b class="${p.move > 0 ? "td-up" : p.move < 0 ? "td-dn" : ""}">${p.move > 0 ? "+" : ""}${p.move}</b>`, p.best ? `${dkWho(p.best.player)} <small class="muted">${stars(p.best.stars) || "Unrated"}</small>` : "–"]);
+  const finds = (x.finds || []).length ? tdPanel("The finds", dkTable(["Player", "Stars", "Program"], x.finds.map((f) => [dkWho(f.player), stars(f.stars) || "Unrated", dkTeam(f.team)]))) : "";
+  const mine = x.programs.find((p) => p.yours);
+  const y = mine ? `<p class="muted small">Your class: ${dkOrd(mine.now)} four years on, ${dkOrd(mine.then)} on signing day.</p>` : "";
+  return `${tdPanel(`The ${x.year} class, four years on`, dkTable(["", "Program", "Signees", "4★ and 5★", "Signing day", "Move", "Best of the class"], rows, ["ClassRerank", "", "", "", "", "", ""], { pin: 2 }) + `<p class="muted small">FBS classes re-ranked by what their signees became: college snaps, honors and the draft.</p>` + y)}${finds}`;
 }
 
 function ddRecruit(x) {

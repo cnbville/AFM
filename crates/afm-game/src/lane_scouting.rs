@@ -1306,6 +1306,7 @@ pub fn public_boards(w: &World) -> Value {
                 "kind": if d.kind == public::DeskKind::Service { "Recruiting service" } else { "Draft analyst" },
                 "lean": d.lean.words(),
                 "record": { "drafts": d.record.0, "exact": d.record.1, "within3": d.record.2 },
+                "grades": { "classes": d.grade_record.0, "held": d.grade_record.1 },
                 "since": d.from,
                 "board": board,
                 "mock": mock,
