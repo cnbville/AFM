@@ -886,6 +886,32 @@ pub(crate) fn reschedule(w: &mut World, id: u32, date: Date, minute: Option<u16>
     }
 }
 
+/// Sets how loud a meeting's calendar line is (an arrest of a starter is a
+/// huge moment of yours, hands-on J19, so a holiday comes back for it).
+pub(crate) fn loud(w: &mut World, id: u32, loud: Loudness) {
+    let Some(s) = w.folk.scenes.iter().find(|s| s.id == id && s.stops) else { return };
+    let (text, date) = (cal_text(s), s.date);
+    if let Some(list) = w.calendar.events.get_mut(&date) {
+        for e in list.iter_mut().filter(|e| e.rule == CAL_RULE && e.text == text) {
+            e.loud = loud;
+        }
+    }
+}
+
+/// What the clock's sweeps do with a meeting you didn't hold: hand it to
+/// your staff, or, for an arrest, hold the man for your ruling (J19). An
+/// arrest already held waits for you.
+fn sweep(w: &mut World, id: u32) {
+    let Some(s) = w.folk.scenes.iter().find(|s| s.id == id) else { return };
+    if super::arrests::interim(s) {
+        if !super::arrests::is_held(w, s) {
+            super::arrests::hold(w, id);
+        }
+        return;
+    }
+    let _ = hand(w, id);
+}
+
 /// Ends a scene you left open without handing it on: `end` writes what
 /// it came to, and what was said stands.
 pub(crate) fn leave(w: &mut World, id: u32, end: impl FnOnce(&mut World, &mut Scene)) {
@@ -1004,7 +1030,7 @@ pub(crate) fn overnight(w: &mut World, d: Date) {
         .map(|s| s.id)
         .collect();
     for id in late {
-        let _ = hand(w, id);
+        sweep(w, id);
     }
 }
 
@@ -1036,7 +1062,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         .map(|s| s.id)
         .collect();
     for id in late {
-        let _ = hand(w, id);
+        sweep(w, id);
     }
 }
 

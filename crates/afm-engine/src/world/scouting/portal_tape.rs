@@ -11,8 +11,9 @@
 //! Now, on each window day and in the week after anyone enters, your
 //! personnel staff and your position coaches watch the entrants at the
 //! positions the needs map calls thin or a hole in the fall still to come,
-//! the best first by what the public reads of them, as many as their hours
-//! allow. Each look is portal tape in his file (`Kind::PortalFilm`), read
+//! the best first by your staff's own read where its file has one, else by
+//! what the public reads of them (developer's loop DL7), as many as their
+//! hours allow. Each look is portal tape in his file (`Kind::PortalFilm`), read
 //! the day it is watched (`file::Reader::lag`), so the portal memo, the
 //! desk and the staff's portal duty read one file. A staffer's hours
 //! follow his work rating and the analysts who cut the tape
@@ -45,10 +46,10 @@ pub const PERSONNEL_TAPES: f64 = 12.0;
 /// confirmed).
 pub const COACH_TAPES: f64 = 4.0;
 
-/// How far below the bar the public's read may put a man and still be
-/// worth a tape, in the read's own sd: the staff passes over the men the
-/// public already rates well below a backup there (proposed, not
-/// confirmed).
+/// How far below the bar the read the tape goes by (`order_read`) may put
+/// a man and still be worth a tape, in the read's own sd: the staff passes
+/// over the men it (or, with no read of its own, the public) already rates
+/// well below a backup there (proposed, not confirmed).
 pub const PASS_SD: f64 = 2.0;
 
 /// A man's hours by his work rating (1-20): about half at 1, one and a
@@ -72,7 +73,8 @@ pub struct Entrant {
     /// Your staff's read of his overall (None: nobody of yours has watched
     /// him yet).
     pub read: Option<(u8, u8)>,
-    /// The public's read puts him close enough to the bar to watch.
+    /// The read the tape goes by (your staff's, else the public's) puts him
+    /// close enough to the bar to watch.
     pub worth: bool,
     /// Your staff's read calls him a fit.
     pub fit: bool,
@@ -99,7 +101,8 @@ pub struct Need {
 }
 
 /// Your staff's portal board: the positions of need and every entrant
-/// there who could play for you, best first by the public's read.
+/// there who could play for you, best first by your staff's read where it
+/// has one, else the public's.
 pub struct Board {
     pub needs: Vec<(Position, usize, &'static str)>,
     pub entrants: Vec<Entrant>,
@@ -133,11 +136,23 @@ impl Board {
     }
 }
 
+/// The read the tape is ordered by (developer's loop DL7): your staff's own
+/// read of his overall where its file has a written report on him (from
+/// his recruitment, an earlier tape, a look), else the public's. Centre
+/// and sd.
+pub(crate) fn order_read(w: &World, prog: usize, i: usize) -> (f64, f64) {
+    match readers::read(w, Staff::Program(prog), w.people[i].player.id) {
+        Some((_, _, f)) => f.now,
+        None => file::public_read(w, i),
+    }
+}
+
 /// The entrants at the map's positions of need who could play for program
 /// `prog`: in the portal today and not on hold, from another school, with a
 /// season to play at its division, and (below Division I) inside the region
-/// its staff works (`recruiting::in_reach`). Each with his public read's
-/// centre and whether it is worth a tape; best first.
+/// its staff works (`recruiting::in_reach`). Each with the centre of the
+/// read the tape goes by (`order_read`: your staff's where it has one, else
+/// the public's) and whether that read makes him worth a tape; best first.
 fn entrants(w: &World, prog: usize, map: &Map) -> Vec<(usize, Position, f64, bool)> {
     let weak = map.weak();
     if weak.is_empty() {
@@ -158,7 +173,7 @@ fn entrants(w: &World, prog: usize, map: &Map) -> Vec<(usize, Position, f64, boo
         {
             continue;
         }
-        let (centre, sd) = file::public_read(w, i);
+        let (centre, sd) = order_read(w, prog, i);
         let worth = bar(map, pos).is_none_or(|b| centre + PASS_SD * sd >= b);
         v.push((i, pos, centre, worth));
     }

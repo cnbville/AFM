@@ -74,6 +74,10 @@ pub struct Decision {
 /// holiday comes back for it and the desk has time).
 pub const NIL_AHEAD: i32 = 30;
 
+/// The kind of an arrest your staff holds the man for while your ruling
+/// waits (hands-on J19): the first of your open decisions.
+pub const RULING_WAITS: &str = "A ruling waits for you";
+
 /// How far back a calendar line with no day of its own stays open: the
 /// pinned row's two weeks.
 const POSTED_BACK: i32 = 14;
@@ -81,8 +85,9 @@ const POSTED_BACK: i32 = 14;
 /// How far back a calendar line with a day of its own is looked for.
 const DUE_BACK: i32 = 60;
 
-/// Every open decision at your seat: the meetings that hold Continue
-/// first, then by the moment each lapses (soonest first), then the ones
+/// Every open decision at your seat: an arrest ruling your staff holds the
+/// man for first (J19), then the meetings that hold Continue, then by the
+/// moment each lapses (soonest first), then the ones
 /// with no day, newest first. Empty without a career.
 pub fn open(w: &World) -> Vec<Decision> {
     if w.career.is_none() {
@@ -97,7 +102,8 @@ pub fn open(w: &World) -> Vec<Decision> {
     nil_payday(w, &mut v);
     class_places(w, &mut v);
     v.sort_by(|a, b| {
-        b.holds.cmp(&a.holds).then_with(|| match (a.by, b.by) {
+        let held = |d: &Decision| d.kind == RULING_WAITS;
+        held(b).cmp(&held(a)).then_with(|| b.holds.cmp(&a.holds)).then_with(|| match (a.by, b.by) {
             (Some(x), Some(y)) => x.cmp(&y),
             (Some(_), None) => std::cmp::Ordering::Less,
             (None, Some(_)) => std::cmp::Ordering::Greater,
@@ -209,6 +215,22 @@ fn meetings(w: &World, v: &mut Vec<Decision>) {
         // One that stops the clock holds it once its hour has come; before
         // that it is on the list with its hour.
         let holds = waiting.contains(&s.id);
+        // An arrest your staff holds the man for while you were away: it
+        // waits for you and nothing lapses (J19).
+        if super::folk::arrests::is_held(w, s) {
+            v.push(Decision {
+                source: Source::Meeting(s.id),
+                kind: RULING_WAITS,
+                what: super::folk::plain(&s.title),
+                since: s.date,
+                by: None,
+                if_not: "Your staff keeps him out of games until you rule.".to_string(),
+                cost: String::new(),
+                holds,
+                costs: false,
+            });
+            continue;
+        }
         // One held at its hour or not at all lapses at the sweep after its
         // hour (the postgame press conference too, the night of the game).
         let by = if scene::on_its_day(s) {

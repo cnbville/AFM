@@ -542,6 +542,20 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
         "line": fields::stat_line(ctx, i),
         "sport": sport,
         "frame": fields::frame_read(ctx, i).map(|r| json!({ "room": r, "word": fields::FRAME[fields::frame_word(r)] })),
+        // Signs of growth (NR13): his roster listing a year ago, what he
+        // grew since against a boy his age, a parent who played, the signs.
+        "grew": fields::growth(ctx, i).map(|g| json!({
+            "season": g.ago.season,
+            "ht_ago": afm_engine::body::height_text(g.ago.ht),
+            "wt_ago": g.ago.wt,
+            "inches": g.inches,
+            "pounds": g.pounds,
+            "typical": (g.typical * 10.0).round() / 10.0,
+            "past": g.past() >= afm_engine::world::scouting::signs::GREW_PAST,
+        })),
+        "parent": fields::PARENT[fields::parent(p)],
+        "signs": afm_engine::world::scouting::signs::words(w, i),
+        "signs_pts": fields::signs_points(ctx, i),
         "insider": ins,
         "kind_text": if p.stage == Stage::College { "College" } else { "High school" },
     });
