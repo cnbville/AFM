@@ -181,6 +181,17 @@ pub type TimeAsk = fn(&World, &Value) -> Option<Said>;
 /// are None when nothing lapses: it plays at once.
 pub const TIME_ASKS: &[(&str, TimeAsk)] = &[("finish_day", said::finish_day)];
 
+/// The commands that ask first only when your staff have a word on the
+/// man (hands-on lane J17): a visit, an NIL promise or your own time on a
+/// recruit who can't sign with you as things stand. They move nothing the
+/// watch reads, so it watches them as before; with nothing to say they
+/// play at once.
+pub const HEEDS: &[(&str, TimeAsk)] = &[
+    ("visit_set", said::visit_set),
+    ("recruit_promise", said::recruit_promise),
+    ("recruit_priority", said::recruit_priority),
+];
+
 /// The confirms that land a move asked about on a card of their own (a
 /// talk's action or final answer, `live_talk`).
 pub const CONFIRMS: &[&str] = &["talk_confirm"];
@@ -205,7 +216,7 @@ pub fn consequence(w: &World, cmd: &str, args: &Value) -> Option<(&'static Big, 
 /// The gate before every command: a big command without `confirmed` is
 /// refused with its consequence, as JSON the screens read (`api()`), and
 /// so is a command that plays time past something it would skip
-/// (`TIME_ASKS`).
+/// (`TIME_ASKS`) and one your staff have a word on first (`HEEDS`).
 pub fn gate(w: Option<&World>, cmd: &str, args: &Value) -> Option<String> {
     if confirmed(args) {
         return None;
@@ -213,6 +224,9 @@ pub fn gate(w: Option<&World>, cmd: &str, args: &Value) -> Option<String> {
     let w = w?;
     if let Some((c, ask)) = TIME_ASKS.iter().find(|(c, _)| *c == cmd) {
         return ask(w, args).map(|s| asked(c, "time", &s));
+    }
+    if let Some((c, ask)) = HEEDS.iter().find(|(c, _)| *c == cmd) {
+        return ask(w, args).map(|s| asked(c, "heed", &s));
     }
     let (b, s) = consequence(w, cmd, args)?;
     Some(refusal(b, &s))

@@ -2704,9 +2704,11 @@ impl RosterRead {
         }
     }
 
-    /// The read for a class signing in `sign_year` at a signing stage (the
-    /// signing days' own reads).
-    fn new(w: &World, stage: SignStage, sign_year: i32) -> Self {
+    /// The read with everything settled: the season before the class's
+    /// fall in everyone's count, the early-entry deadline passed and the
+    /// winter window behind. The era's flow is the winter window's after the
+    /// season before the class's fall (`era_factor`).
+    fn settled(w: &World, sign_year: i32) -> Self {
         let label = sign_year - 1;
         // December's read expected the yearly base rate, while the world
         // draws it times the era's flow (1.2 in 2023, then 1.45, and 1.9
@@ -2714,17 +2716,7 @@ impl RosterRead {
         // FBS leavers a roster where 28 entered, so the rest of the class
         // waited for February (minor bug 384's lane).
         let portal_era = era_factor(label, w.changes.rules(label).transfer);
-        let played = match stage {
-            SignStage::Summer(_) => Played::Ahead,
-            SignStage::Early => Played::Pending,
-            _ => Played::Settled,
-        };
-        RosterRead {
-            portal_era,
-            played,
-            draft_settled: matches!(stage, SignStage::Final | SignStage::Late(_)),
-            window_ahead: matches!(stage, SignStage::Summer(_) | SignStage::Early),
-        }
+        RosterRead { portal_era, played: Played::Settled, draft_settled: true, window_ahead: false }
     }
 
     /// The read on today's date (your desk's class plan, minor bug 424):
@@ -2738,10 +2730,16 @@ impl RosterRead {
     /// FBS roster read as taken that would be open by spring. A February
     /// read for the class after (the world's year rolls after the Super
     /// Bowl) read the season still to play as played, the same way.
+    ///
+    /// It is the one read of the roster for a class: the board, your
+    /// staff's commitments and every program's signing stage take their
+    /// places from it (sanity check J15: the stages had a read of their own,
+    /// named by the stage, so a commitment the board had a place for could
+    /// fall through on the day).
     fn today(w: &World, sign_year: i32) -> Self {
         // The class signing this calendar year after the world's year has
         // rolled: its signing days are under way, everything settled.
-        let mut read = RosterRead::new(w, SignStage::Final, sign_year);
+        let mut read = RosterRead::settled(w, sign_year);
         if sign_year == w.year {
             return read;
         }
@@ -5521,6 +5519,73 @@ fn underclass_camps(w: &mut World, members: &[usize], seed: u64, short: f64) {
     }
 }
 
+/// What a signing stage starts from: the read of the roster, the men your
+/// staff told they aren't in the plans, each program's signees from earlier
+/// periods (people indices) and its class plan.
+struct StagePlans {
+    read: RosterRead,
+    told: Vec<u32>,
+    signed_by: Vec<Vec<usize>>,
+    plans: Vec<ClassPlan>,
+}
+
+/// Every program's class plan for the class signing in `sign_year`, as a
+/// signing stage takes it (sanity check J15): on the same read of the
+/// roster as the board and your staff's commitments (`RosterRead::today`,
+/// `class_outlook`), for your program and every AI one, so the places the
+/// board shows the morning of a signing day are the places the day fills.
+fn stage_plans(w: &World, sign_year: i32) -> StagePlans {
+    let read = RosterRead::today(w, sign_year);
+    let told = super::folk::roster_call::told_ids(w);
+    let mut signed_by: Vec<Vec<usize>> = vec![Vec::new(); w.programs.len()];
+    // Found on all cores, then listed in person order (world speed lane).
+    let signees: Vec<(usize, usize)> = w
+        .people
+        .par_iter()
+        .enumerate()
+        .with_min_len(4096)
+        .filter_map(|(i, p)| signed_ahead(p).map(|s| (s.program, i)))
+        .collect();
+    for (j, i) in signees {
+        signed_by[j].push(i);
+    }
+    let (seed, bars) = (w.options.seed as u64, w.draft_bars);
+    let plans = w
+        .programs
+        .par_iter()
+        .zip(signed_by.par_iter())
+        .map(|(prog, signed)| class_plan(prog, &w.people, signed, sign_year, seed, bars, read, &told))
+        .collect();
+    StagePlans { read, told, signed_by, plans }
+}
+
+/// A stage's places and the board's on its morning, for every FBS program
+/// (the J15 test): (day, program, the stage's [places, room, places at each
+/// position], the board's). Kept only while a test turns it on.
+#[cfg(test)]
+type PlacesPair = (Date, usize, (usize, usize, [usize; POSITION_COUNT]), (usize, usize, [usize; POSITION_COUNT]));
+
+#[cfg(test)]
+thread_local! {
+    static STAGE_PLACES: std::cell::RefCell<Option<Vec<PlacesPair>>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn record_stage_places(w: &World, sign_year: i32, plans: &[ClassPlan]) {
+    // The board shows the class signing next: a late day's class is past it.
+    if !STAGE_PLACES.with(|v| v.borrow().is_some()) || next_class(w) != sign_year {
+        return;
+    }
+    for (j, prog) in w.programs.iter().enumerate() {
+        if prog.division != Division::FBS {
+            continue;
+        }
+        let o = class_outlook(w, j);
+        let pair = (w.today, j, (plans[j].slots, plans[j].room, plans[j].scholarship), (o.slots, o.room, o.need));
+        STAGE_PLACES.with(|v| v.borrow_mut().as_mut().map(|v| v.push(pair)));
+    }
+}
+
 fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let norms = w.system_norms;
     let year = season;
@@ -5986,31 +6051,15 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // states its men work (the services' lists it reads).
     let gindex = super::ground::ai::index(w);
     let works: Vec<[bool; 51]> = (0..programs.len()).map(|j| super::ground::ai::work_states(w, j)).collect();
-    // Each staff's class plan per position (fix list 1.1, 1.2, 1.6).
-    let habit_seed = w.options.seed as u64;
     let bars = w.draft_bars;
     let seat_prog = super::scouting::readers::seat_staff(w)
         .and_then(|s| if let super::scouting::readers::Staff::Program(p) = s { Some(p) } else { None });
     let own_mins = w.scouting.own.minimums.clone();
-    let read = RosterRead::new(w, stage, sign_year);
-    let told = super::folk::roster_call::told_ids(w);
-    let mut signed_by: Vec<Vec<usize>> = vec![Vec::new(); programs.len()];
-    // Found on all cores, then listed in person order (world speed lane).
-    let signees: Vec<(usize, usize)> = w
-        .people
-        .par_iter()
-        .enumerate()
-        .with_min_len(4096)
-        .filter_map(|(i, p)| signed_ahead(p).map(|s| (s.program, i)))
-        .collect();
-    for (j, i) in signees {
-        signed_by[j].push(i);
-    }
-    let mut plans: Vec<ClassPlan> = programs
-        .par_iter()
-        .zip(signed_by.par_iter())
-        .map(|(prog, signed)| class_plan(prog, &w.people, signed, sign_year, habit_seed, bars, read, &told))
-        .collect();
+    // Each staff's class plan per position (fix list 1.1, 1.2, 1.6), on
+    // the board's read of the roster (J15).
+    let StagePlans { read, told, signed_by, mut plans } = stage_plans(w, sign_year);
+    #[cfg(test)]
+    record_stage_places(w, sign_year, &plans);
     // A board per position (fix list 1.1): each staff ranks the recruits it
     // sees against the others at the same spot. Kickers, punters and long
     // snappers are ranked on what the camps measure (fix list 1.4).
@@ -12726,6 +12775,35 @@ pub(crate) fn class_outlook(w: &World, j: usize) -> ClassOutlook {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Sanity check J15: on the morning of each signing stage (the summer
+    /// and fall weeks, December's early period and February's signing day)
+    /// every FBS program's places in the stage are the board's, on a small
+    /// world played through a year: the stage takes its class plan on the
+    /// board's read of the roster.
+    #[test]
+    fn signing_stages_count_the_boards_places() {
+        STAGE_PLACES.with(|v| *v.borrow_mut() = Some(Vec::new()));
+        let w = World::new(super::super::WorldOptions {
+            seed: 401,
+            scale: 0.004,
+            history_years: 1,
+            engine_from: Some(2100),
+            ..Default::default()
+        });
+        let rows = STAGE_PLACES.with(|v| v.borrow_mut().take()).unwrap();
+        let fbs = w.programs.iter().filter(|p| p.division == Division::FBS).count();
+        assert!(fbs > 100, "{fbs} FBS programs");
+        let days: std::collections::BTreeSet<Date> = rows.iter().map(|r| r.0).collect();
+        let on = |m: u32| days.iter().any(|d| d.month() == m);
+        assert!(on(6) && on(10) && on(12) && on(2), "summer, fall, December and February stages: {days:?}");
+        let mut open = 0;
+        for (day, j, stage, board) in &rows {
+            assert_eq!(stage, board, "{day:?}, {}: the stage's places and the board's", w.programs[*j].real_name);
+            open += stage.0;
+        }
+        assert!(open > 0, "the classes have places");
+    }
 
     /// Minor bug 424: your class plan reads today's date. On a January 1
     /// start the season just played is not settled until January 2, the

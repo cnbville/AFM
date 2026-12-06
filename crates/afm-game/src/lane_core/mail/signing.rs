@@ -7,8 +7,9 @@
 //! program's class score (`Program::class_scores`).
 
 use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness};
+use afm_engine::world::counts;
 use afm_engine::world::data::Division;
-use afm_engine::world::front_office::college::{self as desk, Standing};
+use afm_engine::world::front_office::college as desk;
 use afm_engine::world::{Stage, World};
 
 use super::super::people::Job;
@@ -76,19 +77,17 @@ fn rank(w: &World, pi: usize, year: i32) -> Option<(usize, usize)> {
     Some((better + 1, of))
 }
 
-/// A college class's places: committed or signed to us, and the places there are.
+/// A college class's places on scholarship: committed or signed to us, and
+/// the places there are, both on the board's count (sanity check J15): the
+/// class plan's places (`counts::places_left`, already less the men signed
+/// in earlier periods) and the class's scholarship men (`counts::class`). A
+/// walk-on's commitment takes no scholarship place, so it is not in either
+/// number; the letter used to count it beside the scholarship places ("19 of
+/// the 16 places" the morning the board said "1 place left").
 fn college_class(w: &World, pi: usize, year: i32) -> (usize, Option<usize>) {
-    let (mut filled, mut signed) = (0usize, 0usize);
-    for p in w.people.iter().filter(|p| p.class_of == year) {
-        match desk::standing(p, pi) {
-            Standing::CommittedHere => filled += 1,
-            Standing::SignedHere => {
-                filled += 1;
-                signed += 1;
-            }
-            _ => {}
-        }
-    }
+    let c = counts::class(w, pi, year);
+    let signed: usize = c.aid.iter().map(|x| x[1]).sum();
+    let filled = c.aid_committed() + signed;
     let o = desk::outlook(w, pi);
     // The plan's slots are what is left after the signees.
     (filled, (o.sign_year == year).then_some(o.slots + signed))
@@ -124,8 +123,10 @@ pub(super) fn notice(pen: &mut Pen, d: Date, day: Day, ranked: Option<&str>) {
         TeamRef::College(pi) => {
             let (n, slots) = college_class(w, pi, year);
             body.push(match slots {
-                Some(s) => format!("{n} of the {s} places in the class of {year} are committed or signed to us."),
-                None => format!("{n} recruits in the class of {year} are committed or signed to us."),
+                Some(s) => format!(
+                    "{n} of the {s} scholarship places in the class of {year} are committed or signed to us, your staff's estimate."
+                ),
+                None => format!("{n} recruits in the class of {year} are committed or signed to us on scholarship."),
             });
             // December's score is overwritten in February: the early notice
             // keeps it only while its day is fresh.

@@ -82,9 +82,66 @@ pub fn recruit_offer(w: &World, a: &Value) -> Option<Said> {
     said(
         format!("Offer {} a scholarship?", name(w, id(a))),
         "The offer goes out today. He and his family hear it, and so do the schools after him.",
-        "",
+        short(w, id(a)).unwrap_or_default(),
         "You can pull it later, but a pulled offer costs you with him and his high school coach.",
         "Offer him",
+    )
+}
+
+/// Your staff's word on a recruit who can't sign with you as things stand
+/// (hands-on lane J17), or None.
+fn short(w: &World, id: Option<u32>) -> Option<String> {
+    let i = id.and_then(|id| folk::person(w, id))?;
+    crate::lane_frontoffice::college::cant_sign(w, i)
+}
+
+/// What you give a recruit who can't sign with you as things stand: your
+/// staff say so first, and nothing is asked for anyone else (hands-on lane
+/// J17). `title` is the question, `what` what happens.
+fn heed(w: &World, id: Option<u32>, title: String, what: &str, ok: &str) -> Option<Said> {
+    let why = short(w, id)?;
+    said(title, what, why, "You can change it later.", ok)
+}
+
+/// A visit set for a recruit under the academic line.
+pub fn visit_set(w: &World, a: &Value) -> Option<Said> {
+    let (k, _) = visit_words(a, None);
+    heed(
+        w,
+        id(a),
+        format!("Set {}'s {k}?", name(w, id(a))),
+        "He and his family come on the date you picked, and your staff's time goes with it.",
+        "Set it",
+    )
+}
+
+/// An NIL promise to a recruit under the academic line (a promise cleared
+/// asks nothing).
+pub fn recruit_promise(w: &World, a: &Value) -> Option<Said> {
+    if a.get("nil").is_none_or(Value::is_null) && a.get("coll").is_none_or(Value::is_null) {
+        return None;
+    }
+    heed(
+        w,
+        id(a),
+        format!("Promise {} NIL money?", name(w, id(a))),
+        "He and his family weigh your number from today.",
+        "Promise it",
+    )
+}
+
+/// Your own time on a recruit under the academic line (taking it back asks
+/// nothing).
+pub fn recruit_priority(w: &World, a: &Value) -> Option<Said> {
+    if !a.get("on").and_then(Value::as_bool).unwrap_or(true) {
+        return None;
+    }
+    heed(
+        w,
+        id(a),
+        format!("Give {} your own time?", name(w, id(a))),
+        "You recruit him yourself from today, and that time comes out of your week.",
+        "Give it",
     )
 }
 
@@ -93,10 +150,24 @@ pub fn recruit_offer_many(w: &World, a: &Value) -> Option<Said> {
     if n == 1 {
         return recruit_offer(w, &serde_json::json!({ "id": ids(a)[0] }));
     }
+    // Those of them your staff say can't sign as things stand (lane J17).
+    let under: Vec<String> =
+        ids(a).into_iter().filter(|&id| short(w, Some(id)).is_some()).map(|id| name(w, Some(id))).collect();
+    let cost = match under.len() {
+        0 => String::new(),
+        1 => format!(
+            "Your staff: {} is under the NCAA's academic line today. As things stand he can't sign with you.",
+            under[0]
+        ),
+        k => format!(
+            "Your staff: {k} of them are under the NCAA's academic line today ({}). As things stand they can't sign with you.",
+            under.join(", ")
+        ),
+    };
     said(
         format!("Offer {} a scholarship?", noun(n, "recruit", "recruits")),
         "Each offer goes out today. The recruits and their families hear it, and so do the schools after them.",
-        "",
+        cost,
         "You can pull them later, but a pulled offer costs you with him and his high school coach.",
         "Offer them",
     )
@@ -179,7 +250,7 @@ pub fn chain_sign(w: &World, a: &Value) -> Option<Said> {
                 "{} recommended him. The offer goes out today, and he and his family hear it.",
                 coach(w, Some(r.coach as u64))
             ),
-            "",
+            short(w, Some(id)).unwrap_or_default(),
             "You can pull it later, but a pulled offer costs you with him and his high school coach.",
             "Offer him",
         )

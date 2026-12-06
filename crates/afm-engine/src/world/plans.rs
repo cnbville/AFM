@@ -1046,7 +1046,11 @@ pub fn draft_with(w: &World, team: &GameTeam, next: &Next, notes: [&[u8]; 2], ro
         designs,
         players: rules.code.players,
     };
-    let (off, def) = draft_sides(team, &inp, notes);
+    let (mut off, mut def) = draft_sides(team, &inp, notes);
+    // Your sheet opens with its script in any weather (lane J20); AI
+    // staffs' kickoff cards keep the draft as it is (`kickoff_card`).
+    wet_script(&mut off);
+    wet_script(&mut def);
     let (oc, dc) = callers(w);
     Draft {
         game: next.date,
@@ -1555,11 +1559,16 @@ pub fn callers(w: &World) -> (Option<usize>, Option<usize>) {
 fn sync(w: &mut World) {
     let Some(d) = w.plans.draft.as_ref() else { return };
     let mut sheet: Vec<(u8, Vec<SheetPlay>)> = Vec::new();
-    for e in d.off.iter().filter(|e| e.marks & WET == 0) {
+    // The dry version, then any play that is only on the wet one: the
+    // week practises the whole card (lane J20).
+    let dry = |e: &&Entry| e.marks & WET == 0;
+    let wet_only = |e: &&Entry| e.marks & WET != 0 && !d.off.iter().any(|x| x.marks & WET == 0 && x.play == e.play);
+    for e in d.off.iter().filter(dry).chain(d.off.iter().filter(wet_only)) {
         let Play::Off(p) = e.play else { continue };
         let (k, _) = sheet::split(e.k);
         match sheet.iter_mut().find(|x| x.0 == k) {
-            Some(x) => x.1.push(p),
+            Some(x) if e.marks & WET == 0 || !x.1.contains(&p) => x.1.push(p),
+            Some(_) => {}
             None => sheet.push((k, vec![p])),
         }
     }
@@ -1642,8 +1651,13 @@ pub fn review(w: &mut World, side: usize, part: Option<usize>, approve: bool, no
 }
 
 /// Your edit of one line: keep it, move it up, cut it (a proposed cut is
-/// replaced by the coordinator's next play for the box), or add a play.
-pub fn edit(w: &mut World, side: usize, i: usize, act: &str, add: Option<Play>) -> Result<(), String> {
+/// replaced by the coordinator's next play for the box), add a play, or
+/// put the line on the other version of the sheet too (`other_on`) or
+/// take it off the other one (`other_off`). With `both` a keep, move or
+/// cut holds on the dry and the wet version alike, and an added play goes
+/// on both (lane J20); without it the change is for the version you are
+/// on.
+pub fn edit(w: &mut World, side: usize, i: usize, act: &str, add: Option<Play>, both: bool) -> Result<(), String> {
     if !ensure_draft(w) {
         return Err("No game ahead to plan for.".into());
     }
@@ -1653,33 +1667,143 @@ pub fn edit(w: &mut World, side: usize, i: usize, act: &str, add: Option<Play>) 
         let play = add.ok_or("Pick a play.")?;
         let k = list.get(i).map_or(sheet::FIRST, |e| e.k);
         let wet = list.get(i).map_or(0, |e| e.marks & WET);
-        return add_to_box(w, side, k, wet, play);
+        return add_to_box(w, side, k, wet, play, both);
     }
     let list = if side == 0 { &mut d.off } else { &mut d.def };
-    {
-        let e = list.get(i).ok_or("No such play.")?.clone();
-        let part = part_of(e.k);
-        match act {
-            "up" => {
-                let prev = (0..i).rev().find(|&j| list[j].k == e.k && (list[j].marks & WET) == (e.marks & WET));
-                let Some(j) = prev else { return Ok(()) };
-                list.swap(i, j);
-            }
-            "cut" => {
-                list.remove(i);
-            }
-            "keep" => {
-                list[i].marks &= !CUT;
-            }
-            _ => return Err("Keep, move up, cut or add.".into()),
-        }
-        let n = &mut d.edits[side.min(1)][part];
-        *n = n.saturating_add(1);
-        d.status[side.min(1)][part] = 2;
-    }
+    let part = part_of(list.get(i).ok_or("No such play.")?.k);
+    edit_line(list, i, act, both)?;
+    let n = &mut d.edits[side.min(1)][part];
+    *n = n.saturating_add(1);
+    d.status[side.min(1)][part] = 2;
     sync(w);
     w.refresh_seat_team();
     Ok(())
+}
+
+/// Which of a box's lines with the same play this one is, on its version
+/// (a script can call a play twice).
+fn nth(list: &[Entry], i: usize) -> usize {
+    let e = &list[i];
+    list[..i].iter().filter(|x| x.k == e.k && x.play == e.play && x.marks & WET == e.marks & WET).count()
+}
+
+/// The same line on the other version of the sheet: the same box, hash
+/// and play, the first with the first, the second with the second.
+pub fn twin(list: &[Entry], i: usize) -> Option<usize> {
+    let e = list.get(i)?;
+    let n = nth(list, i);
+    (0..list.len())
+        .filter(|&j| list[j].k == e.k && list[j].play == e.play && list[j].marks & WET != e.marks & WET)
+        .nth(n)
+}
+
+/// One edit on a sheet's lines (`edit` without the world): see `edit`.
+pub fn edit_line(list: &mut Vec<Entry>, i: usize, act: &str, both: bool) -> Result<(), String> {
+    let e = list.get(i).ok_or("No such play.")?.clone();
+    let tw = twin(list, i);
+    match act {
+        "up" => {
+            let prev = (0..i).rev().find(|&j| list[j].k == e.k && (list[j].marks & WET) == (e.marks & WET));
+            let Some(j) = prev else { return Ok(()) };
+            list.swap(i, j);
+            if both {
+                follow(list, e.k, e.marks & WET);
+            }
+        }
+        "cut" => {
+            let mut gone = vec![i];
+            if both && let Some(t) = tw {
+                gone.push(t);
+            }
+            gone.sort_unstable();
+            for g in gone.into_iter().rev() {
+                list.remove(g);
+            }
+        }
+        "keep" => {
+            list[i].marks &= !CUT;
+            if both && let Some(t) = tw {
+                list[t].marks &= !CUT;
+            }
+        }
+        "other_on" => {
+            if tw.is_none() {
+                let other = (e.marks & WET) ^ WET;
+                if list.iter().filter(|x| x.k == e.k && x.marks & WET == other).count() >= BOX_MAX {
+                    return Err("Thirty plays a box at most: a call sheet is one card.".into());
+                }
+                let (k, here) = (e.k, e.marks & WET);
+                let mut x = e;
+                x.marks = (x.marks & !WET) | other;
+                list.push(x);
+                follow(list, k, here);
+            }
+        }
+        "other_off" => {
+            if let Some(t) = tw {
+                list.remove(t);
+            }
+        }
+        _ => return Err("Keep, move up, cut or add.".into()),
+    }
+    Ok(())
+}
+
+/// The other version's box takes this version's order for the plays both
+/// have (`wet` this version's bit); its other plays keep their places.
+fn follow(list: &mut [Entry], k: u8, wet: u8) {
+    let order: Vec<(Play, usize)> = (0..list.len())
+        .filter(|&j| list[j].k == k && list[j].marks & WET == wet)
+        .map(|j| (list[j].play, nth(list, j)))
+        .collect();
+    let rank = |p: Play, n: usize| order.iter().position(|q| *q == (p, n));
+    let ranked: Vec<(usize, usize)> = (0..list.len())
+        .filter(|&j| list[j].k == k && list[j].marks & WET != wet)
+        .filter_map(|j| rank(list[j].play, nth(list, j)).map(|r| (j, r)))
+        .collect();
+    let slots: Vec<usize> = ranked.iter().map(|x| x.0).collect();
+    let mut lines: Vec<(usize, Entry)> = ranked.iter().map(|&(j, r)| (r, list[j].clone())).collect();
+    lines.sort_by_key(|x| x.0);
+    for (j, (_, x)) in slots.into_iter().zip(lines) {
+        list[j] = x;
+    }
+}
+
+/// Your coordinator's wet version opens with the dry version's script in
+/// its order (lane J20): each play he would not call in the weather, one
+/// that is nowhere on his own wet calls, carries his cut mark and says
+/// why. A side whose wet version already has a script keeps it.
+pub fn wet_script(list: &mut Vec<Entry>) {
+    if list.iter().any(|e| e.k == sheet::SCRIPT && e.marks & WET != 0) {
+        return;
+    }
+    let his_wet: Vec<Play> =
+        list.iter().filter(|e| e.marks & WET != 0 && e.marks & YOURS == 0).map(|e| e.play).collect();
+    let calls_it = |p: &Play| {
+        his_wet.iter().any(|q| match (p, q) {
+            (Play::Off(a), Play::Off(b)) => a.play == b.play,
+            (Play::Def(c, _), Play::Def(d, _)) => c == d,
+            _ => false,
+        })
+    };
+    let script: Vec<Entry> = list
+        .iter()
+        .filter(|e| e.k == sheet::SCRIPT && e.marks & WET == 0)
+        .map(|e| {
+            let mut x = e.clone();
+            x.marks |= WET;
+            if !calls_it(&x.play) {
+                x.marks |= CUT;
+                x.why = match x.play {
+                    Play::Off(p) if is_run(&p) => "not a run he calls in the weather".into(),
+                    Play::Off(_) => "not a throw he trusts with a wet ball".into(),
+                    Play::Def(..) => "in the weather he plays a safety down: not a call he'd make".into(),
+                };
+            }
+            x
+        })
+        .collect();
+    list.extend(script);
 }
 
 /// A design deleted from the play designer: it leaves the drafted sheet,
@@ -1699,23 +1823,38 @@ pub fn design_removed(w: &mut World, k: u16) {
 }
 
 /// Your play added to a box (`k` with its hash: 0 either hash; `wet` the
-/// bad-weather sheet's bit).
-pub fn add_to_box(w: &mut World, side: usize, k: u8, wet: u8, play: Play) -> Result<(), String> {
+/// bad-weather sheet's bit; `both` on the other version too, lane J20).
+pub fn add_to_box(w: &mut World, side: usize, k: u8, wet: u8, play: Play, both: bool) -> Result<(), String> {
     if !ensure_draft(w) {
         return Err("No game ahead to plan for.".into());
     }
     let d = w.plans.draft.as_mut().ok_or("No draft.")?;
     let list = if side == 0 { &mut d.off } else { &mut d.def };
-    let count = list.iter().filter(|e| e.k == k && e.marks & WET == wet).count();
-    if count >= BOX_MAX {
-        return Err("Thirty plays a box at most: a call sheet is one card.".into());
-    }
-    list.push(Entry { k, play, why: "your call".into(), tests: String::new(), marks: YOURS | wet });
+    add_line(list, k, wet, play, both)?;
     let n = &mut d.edits[side.min(1)][part_of(k)];
     *n = n.saturating_add(1);
     d.status[side.min(1)][part_of(k)] = 2;
     sync(w);
     w.refresh_seat_team();
+    Ok(())
+}
+
+/// Your play on a box's lines (`add_to_box` without the world). On both
+/// versions it goes where the other version's box has room and the play
+/// isn't there yet.
+pub fn add_line(list: &mut Vec<Entry>, k: u8, wet: u8, play: Play, both: bool) -> Result<(), String> {
+    let count = |list: &[Entry], wet: u8| list.iter().filter(|e| e.k == k && e.marks & WET == wet).count();
+    if count(list, wet) >= BOX_MAX {
+        return Err("Thirty plays a box at most: a call sheet is one card.".into());
+    }
+    list.push(Entry { k, play, why: "your call".into(), tests: String::new(), marks: YOURS | wet });
+    let other = wet ^ WET;
+    if both
+        && count(list, other) < BOX_MAX
+        && !list.iter().any(|e| e.k == k && e.play == play && e.marks & WET == other)
+    {
+        list.push(Entry { k, play, why: "your call".into(), tests: String::new(), marks: YOURS | other });
+    }
     Ok(())
 }
 
