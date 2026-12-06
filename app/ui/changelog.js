@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.796", date: "6 Dec", title: "Family calls: class limit, news since you arrived, urgency",
+    notes: [
+      "Recruits' families now call when it matters. Your first morning in a new job is no longer a pile of calls about old news, and only a call that can't wait stops the clock.",
+      "Only juniors' and seniors' families call until June 15 after his sophomore year.",
+      "What happened before you took the job is what you were briefed on, so families don't call about it.",
+      "A call stops the clock only when the recruit decides within three weeks and another school is close to you. The memo says why.",
+      "Any other call waits in your inbox as a memo to call back this week. Leave it a week and your staff calls them back.",
+    ],
+  },
+  {
     v: "0.2.795", date: "4 Dec", title: "Hidden learning aptitude: in grades, speeds the learned reads",
     notes: [
       "Some players simply learn the game faster. A bright kid picks up reads and recognition quicker than his teammates, and his report card often gives a hint.",

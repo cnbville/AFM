@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.796 (6 Dec, shipped): family calls: class limit, news since you arrived, urgency (PR #815)
+**TLDR:** Recruits' families now call when it matters. Your first morning in a new job is no longer a pile of calls about old news, and only a call that can't wait stops the clock.
+- Only juniors' and seniors' families call until June 15 after his sophomore year. (PR #815)
+- What happened before you took the job is what you were briefed on, so families don't call about it. (PR #815)
+- A call stops the clock only when the recruit decides within three weeks and another school is close to you. The memo says why. (PR #815)
+- Any other call waits in your inbox as a memo to call back this week. Leave it a week and your staff calls them back. (PR #815)
+- Look at: start a new college save and press Continue through the first weeks. (PR #815)
+- Docs and tooling merged too, no game change: Gap test: the scouting eye and unit identity (PR #808); Gap test round 2: the gem's whole path and unit identity (PR #809); Gap test: the root cause under the findings (PR #810); Value model step 1: design draft (PR #811); Gap test round 3: the developer's loop as you live it (PR #812); Design: your coach's life (PR #813); and 1 more.
+
 ## 0.2.795 (4 Dec, shipped): hidden learning aptitude: in grades, speeds the learned reads (PR #807)
 **TLDR:** Some players simply learn the game faster. A bright kid picks up reads and recognition quicker than his teammates, and his report card often gives a hint.
 - Every player now has a hidden knack for learning, set when he is young. (PR #807)
