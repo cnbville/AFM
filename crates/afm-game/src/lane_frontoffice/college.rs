@@ -1486,6 +1486,9 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
     v["answer"] = desk::reaction(w, p.player.id, desk::MoneyKind::Promise).map_or(Value::Null, answer_json);
     v["budget"] = budget_json(w, j);
     v["high_school"] = json!(w.school_name(p.hs));
+    // The clock on the choice (DL5): for any kid you are ahead on, found on
+    // Ground or not.
+    v["clock"] = crate::lane_leads::clock_json(w, id);
     // Your own film session (bug 82): its hours, or why not today.
     v["film_now"] = afm_engine::world::scouting::own::film_cost(w, p.player.id).ok().map_or(Value::Null, |(_, h, _)| {
         json!({ "hours": h, "left": afm_engine::world::scouting::own::film_left(w), "blocked": afm_engine::world::scouting::own::film_blocked(w, p.player.id) })
