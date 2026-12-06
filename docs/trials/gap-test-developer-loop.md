@@ -203,4 +203,4 @@ AI staffs read upside only through the services; they judge a kid only at his sc
 
 ## Proposals
 
-Held until Cain agrees this is the right problem list (his rule, 2026-12-01: the problems first).
+Cain agreed to the problem list on 2026-12-06. The proposal is `docs/design/developer-loop.md`.
