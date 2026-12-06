@@ -341,7 +341,10 @@ screens.scouting = async () => {
       // His assignment shows by its words; one no longer on the list stays as it is.
       const on = d.assign_targets.find((t) => t.words === p.assignment);
       const items = [["none", "No assignment: his own judgment"], ...d.assign_targets.map((t) => [t.key, t.words]), ...(p.assignment && !on ? [p.assignment] : [])];
-      return stMenu(`class="small" data-act="sc-assign" data-who="${p.code}"`, items, on ? on.key : p.assignment || "none");
+      const menu = stMenu(`class="small" data-act="sc-assign" data-who="${p.code}" data-look="${p.look || "now"}"`, items, on ? on.key : p.assignment || "none");
+      // A state or a group at a college: what to look for (NR14).
+      const look = p.look && on ? stMenu(`class="small" data-act="sc-look" data-who="${p.code}" data-target="${on.key}" title="Best now: the board's order, offers and stars first. Projection: the kids your staff reads as growing past your level's bar, then the unread kids with the most signs of growth (young for his class, long for his spot, another sport, a parent who played), never stars or footprint."`, [["now", "Best now"], ["projection", "Projection"]], p.look) : "";
+      return look ? `<div class="sc-assignlook">${menu}${look}</div>` : menu;
     };
     const track = "Track record: the players he graded for you, checked three years on against how they turned out. Right means he had the player close to where he ended up in his class (12 places at the top of a 300-man draft board, a third of his rank further down, the same share of a recruiting class). Too high or too low is a miss. A typical scout is right on about 4 in 10; ranking them at random gets 3 in 10.";
     const rec = (r) => {
@@ -957,7 +960,8 @@ document.addEventListener("change", async (ev) => {
   const d = el.dataset || {};
   if (!d.act || !d.act.startsWith("sc-")) return;
   switch (d.act) {
-    case "sc-assign": if (await scDo("scout_assign", { who: Number(d.who), target: el.value }, "Assignment set.")) scRedraw(); break;
+    case "sc-assign": if (await scDo("scout_assign", { who: Number(d.who), target: el.value, look: d.look }, "Assignment set.")) scRedraw(); break;
+    case "sc-look": if (await scDo("scout_assign", { who: Number(d.who), target: d.target, look: el.value }, el.value === "projection" ? "He looks for projection." : "He looks for the best now.")) scRedraw(); break;
     case "sc-tier": if (await scDo("board_move", { id: Number(d.id), tier: Number(el.value) }, `Moved to tier ${el.value}.`)) scRedraw(); break;
     case "sc-supp": await scDo("supp_bid", { id: Number(d.id), round: Number(el.value) }, Number(el.value) ? `Bid in: round ${el.value}.` : "Bid taken back."); break;
     case "sc-proclub": keep("sc-pro", { club: null }).club = el.value === "" ? null : Number(el.value); render(); break;
