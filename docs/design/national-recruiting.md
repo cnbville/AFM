@@ -131,6 +131,7 @@ Each stage of the loop has its own national channels:
   - a parent who played college or pro football (the stored bloodline, `world/background.rs`);
   - the ones already there: young for his class, other sports and their marks, listed size, recorded times.
 - **A saved search keeps watching** (built: `lane_find/saved.rs`), so a kid who grows three inches comes to you.
+- **Built 2026-12-06** (how it works: `docs/reference/how-it-works/recruiting.md`, "Signs of growth in Find recruits"). Each high school season's line keeps his roster listing at no memory cost; "a year ago" is the newest roster at least half a year old; growth also reads against the median boy his age; growth past his age adds half a point an inch (up to 1.5, proposed, not confirmed) to NR14's one signs score, which Find shows as "Signs of growth (points)" and a projection assignment ranks by. A new column view, "Signs of growth", shows them. A world from before the lane reads its old seasons' listings from each kid's own growth curve.
 
 ### NR14: your staff's national film
 
@@ -166,3 +167,4 @@ One lane a fresh thread; lanes with no arrow between them run at once. The waves
 ## Cain's answers
 
 - 2026-12-06, 17:04 UTC: "agreed" to this proposal at its depth. NR13 and NR14 go ahead with the developer's loop's wave 1 (decisions section 42). Sizes stay proposed, not confirmed.
+- NR13 built 2026-12-06 (above).
