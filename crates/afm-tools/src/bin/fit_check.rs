@@ -10,6 +10,8 @@
 //!   fit_check read <run folder>
 //!   fit_check repeat <label=folder> <label=folder> ...
 //!   fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out]
+//!   fit_check worth <fbs|nfl|hs|fcs> [games] [seed] [out]
+//!   fit_check worth-cost <worth folder> ...
 //!   fit_check world [scale] [history_years] [seed]
 //!
 //! `run` plays the arms into a folder (default `fit-out/<level>-<seed>`; an
@@ -34,6 +36,14 @@
 //! `crates/afm-engine/data/`. `world` (lane SF11) builds a small world on
 //! the stand-in games (defaults scale 0.25, 6 years, seed 301) and prints how
 //! its FBS programs install and recruit by fit (`afm_tools::fit::world`).
+//!
+//! `worth` (value model lane VM0, `docs/design/value-model.md`) moves every
+//! input of every watched man in every game, each game with its flipped
+//! twin, and reads each input's worth, its bend, every same-side pair and
+//! each job's worth above the next man up (`afm_tools::fit::worth`):
+//! defaults 200,000 games on seed 151 at FBS (161 at the NFL) into
+//! `fit-out/worth-<level>-<seed>`. `worth-cost` reads the levels' pilot
+//! folders and writes `worth-cost.md`, the full tables' cost.
 //!
 //! AFM_AB_WORLD: a world file whose 32 NFL clubs replace the synthetic league
 //! (NFL only, like `ab_check`); team 0 is still set to the typical team.
@@ -62,7 +72,8 @@ fn usage() -> ! {
     eprintln!(
         "usage:\n  fit_check list [fbs|nfl|hs|fcs] [arms]\n  fit_check run <fbs|nfl|hs|fcs> [games] [seed] [out] [arms]\n  \
          fit_check read <run folder>\n  fit_check repeat <label=folder> <label=folder> ...\n  \
-         fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out]\n  fit_check world [scale] [history_years] [seed]"
+         fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
+         fit_check worth <fbs|nfl|hs|fcs> [games] [seed] [out]\n  fit_check worth-cost <folder> ...\n  fit_check world [scale] [history_years] [seed]"
     );
     std::process::exit(2)
 }
@@ -122,6 +133,28 @@ fn main() {
             let out: PathBuf =
                 args.get(5).map(PathBuf::from).unwrap_or_else(|| format!("fit-out/values-{}-{seed}", args[2]).into());
             if let Err(e) = fit::values::run(level, games, seed, &out) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        Some("worth") => {
+            let Some(level) = args.get(2).and_then(|s| level_of(s)) else { usage() };
+            let nfl = level == Level::NFL;
+            let games: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(200_000);
+            let seed: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(if nfl { 161 } else { 151 });
+            let out: PathBuf =
+                args.get(5).map(PathBuf::from).unwrap_or_else(|| format!("fit-out/worth-{}-{seed}", args[2]).into());
+            if let Err(e) = fit::worth::run(level, games, seed, &out) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        Some("worth-cost") => {
+            let dirs: Vec<PathBuf> = args[2..].iter().map(PathBuf::from).collect();
+            if dirs.is_empty() {
+                usage();
+            }
+            if let Err(e) = fit::worth::cost(&dirs, Path::new("worth-cost.md")) {
                 eprintln!("{e}");
                 std::process::exit(1);
             }

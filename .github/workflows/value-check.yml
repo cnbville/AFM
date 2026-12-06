@@ -1,0 +1,111 @@
+name: Value check
+# The value model's pilot (lane VM0, docs/design/value-model.md): every input
+# of every watched man moved in every game, each game with its flipped twin
+# (`fit_check worth`). One machine plays the FBS run (200,000 games by
+# default, about an hour with the build); another plays a short run at each
+# other level, to size their noise and speed. A last job writes what the
+# full tables (lane VM1) would cost. The reports are in the run's summary
+# and its artifacts. Runs on a push that changes this file, or by hand.
+on:
+  push:
+    paths:
+      - .github/workflows/value-check.yml
+  workflow_dispatch:
+    inputs:
+      games:
+        description: "FBS games (even)"
+        default: "200000"
+      seed:
+        description: "Seed"
+        default: "151"
+      short:
+        description: "Games at each other level (even)"
+        default: "16000"
+env:
+  GAMES: ${{ inputs.games || '200000' }}
+  SEED: ${{ inputs.seed || '151' }}
+  SHORT: ${{ inputs.short || '16000' }}
+jobs:
+  fbs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compile the tool
+        run: cargo build --release --bin fit_check
+      - name: Play and read FBS
+        env:
+          AFM_COMMIT: ${{ github.sha }}
+        run: |
+          target/release/fit_check worth fbs "$GAMES" "$SEED" out/worth-fbs 2>&1 | tee worth-fbs.log
+          cat out/worth-fbs/report.md >> "$GITHUB_STEP_SUMMARY"
+          rm -f out/worth-fbs/rows.f32
+          mkdir -p res && cp -r out/worth-fbs res/ && cp target/release/fit_check res/
+      - name: Print the tables
+        if: ${{ !cancelled() }}
+        run: |
+          cd res/worth-fbs
+          for f in report.md men.csv summary.json; do echo "=== $f"; cat "$f"; done
+          echo "=== pairs.csv (first 400)"; head -400 pairs.csv
+          echo "=== inputs.csv"; cat inputs.csv
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: worth-fbs
+          path: |
+            res/
+            worth-fbs.log
+          retention-days: 30
+  levels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compile the tool
+        run: cargo build --release --bin fit_check
+      - name: Play and read NFL, FCS and high school
+        env:
+          AFM_COMMIT: ${{ github.sha }}
+        run: |
+          for l in nfl fcs hs; do
+            target/release/fit_check worth "$l" "$SHORT" "$SEED" "out/worth-$l" 2>&1 | tee "worth-$l.log" || echo "$l failed"
+            rm -f "out/worth-$l/rows.f32"
+            mkdir -p res && cp -r "out/worth-$l" res/ || true
+            if [ -f "out/worth-$l/report.md" ]; then cat "out/worth-$l/report.md" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+          for l in nfl fcs hs; do echo "=== $l summary"; cat "out/worth-$l/summary.json" || true; done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: worth-levels
+          path: |
+            res/
+            worth-*.log
+          retention-days: 30
+  cost:
+    needs: [fbs, levels]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - name: The full tables' cost
+        run: |
+          chmod +x art/worth-fbs/res/fit_check
+          dirs=$(ls -d art/worth-fbs/res/worth-fbs art/worth-levels/res/worth-* 2>/dev/null | while read d; do [ -f "$d/summary.json" ] && echo "$d"; done)
+          art/worth-fbs/res/fit_check worth-cost $dirs
+          cat worth-cost.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worth-cost
+          path: worth-cost.md
+          retention-days: 30
