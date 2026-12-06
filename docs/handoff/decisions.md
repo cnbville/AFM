@@ -529,6 +529,15 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Kept:** the six stops and Next for you. The personal HUD is its own design (Cain, 2026-12-05: "no seperate from that").
 - **Proposed, not confirmed:** every size, the places by seat and hour, the screen calls (the stop card shows who's around; Next for you stops only for a close man's hard moment) and lanes CD1-CD3. Not built.
 
+## 40. Talks that weigh what you say (thread "Find the root problem in recruit talks", 2026-12-06)
+
+- **Asked (Cain, 2026-12-06):** "this talk is showing me a root problem i can't put my finger on" (a family call with Andreas Jones, an unranked recruit). Spec: `docs/design/talk-arguments.md`.
+- **Agreed:** the problem ("yeah that feels like the rootcause": people answer the label the game puts on a line, not what it says) and all eight items ("1. Yes" to "8. yes"): the ear reads what a line argues for, every claim is checked against what he knows, a true argument counts at the size the facts support, a jab costs trust beside the argument, the voice gets the verdict and its reason, everyone who speaks is played as themselves, cards carry real standing, honesty that costs you builds a recruit's trust.
+- **Builds on:** a claim is checked against the world (v3, 5.1), your words land on his real things inside today's caps (section 22), the landing read (2026-11-17), no line beats the best chip (lane 9) and true points take a man to his market (`docs/design/negotiation-arguments.md`).
+- **Fixed along the way, no question:** every family call says why, "Heard as" shows a recruit's promise, "unranked" is read as his ranking, one name for one speaker.
+- **Elsewhere:** a conditional promise ("if you play well in camp, you'll get a chance") is the custom promises design's.
+- **Proposed, not confirmed:** every size and lanes WA1-WA5. Not built.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
