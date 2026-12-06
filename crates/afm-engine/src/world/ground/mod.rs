@@ -107,6 +107,12 @@ pub struct Ground {
     /// The day's class values for the coach's read (not saved).
     #[serde(skip)]
     pub(crate) classes: leads::Classes,
+    /// What your eye and your men's caught about kids in person (lane DL2,
+    /// `scenes::eye`), newest last. The program's.
+    pub noticed: Vec<scenes::eye::Noticed>,
+    /// The day's marks your eye reads a kid against (not saved).
+    #[serde(skip)]
+    pub(crate) marks: scenes::eye::Marks,
     /// Word on its way to a man's ties and his area (GR62), by the day it
     /// lands. The program's (each carries it).
     pub(crate) travel: Vec<word::Travel>,
@@ -263,6 +269,8 @@ pub(crate) fn close(w: &mut crate::world::World) {
     g.notq.clear();
     g.heads.clear();
     g.classes = Default::default();
+    g.noticed.clear();
+    g.marks = Default::default();
     g.travel.clear();
     g.ups.clear();
     g.week = Default::default();

@@ -2,8 +2,7 @@
 //! limit calls to coaches; GR53: yours counts by your name) and the night
 //! calls from the road (GR13, GR14).
 
-use super::{LEAVE, State, put_state, state};
-use crate::attributes::Attr;
+use super::{LEAVE, State, eye, put_state, state};
 use crate::calendar::Date;
 use crate::world::World;
 use crate::world::folk::scene::{Scene, Who as SWho};
@@ -390,7 +389,7 @@ pub(super) fn answer_night(w: &mut World, _prog: usize, s: &mut Scene, code: u32
         }
         SAW => {
             st.stops.push(("saw".into(), String::new()));
-            let line = his_eye(w, man, &st.kids, d);
+            let line = his_eye(w, s, man, &st.kids, d);
             s.them(&mname, line, None);
         }
         _ => {
@@ -437,29 +436,28 @@ fn send_back(w: &mut World, man: usize, d: Date) -> String {
     "There's no day left this week the rules give me.".into()
 }
 
-/// What your man saw of the kids himself, on his own eye: the one thing
-/// that stood out, if it did.
-fn his_eye(w: &World, man: usize, kids: &[u32], d: Date) -> String {
+/// What your man saw of the kids himself, on his own eye: the one thing he
+/// rates highest of what his day showed him (the weight room, and practice
+/// when it's on), if it stood out and he caught it (lane DL2, `eye`).
+fn his_eye(w: &mut World, s: &Scene, man: usize, kids: &[u32], d: Date) -> String {
+    if man >= w.coaches.len() {
+        return "Nothing more than I told you.".into();
+    }
     let eye = super::man_eye(w, man);
+    let who = crate::world::folk::voice::Speaker::coach(w, man);
+    let practice = eye::night_shows(w).len() > eye::Place::WeightRoom.shows().len();
     let mut v = Vec::new();
     for &id in kids.iter().take(2) {
         let Some(i) = crate::world::scouting::place(w, id) else { continue };
-        let p = &w.people[i];
-        let last = super::last(&p.name);
-        let a = [Attr::Speed, Attr::Strength, Attr::Agility]
-            .into_iter()
-            .max_by(|x, y| p.player.attributes.get(*x).total_cmp(&p.player.attributes.get(*y)))
-            .unwrap_or(Attr::Speed);
-        let subtle = crate::world::scouting::film::words::subtle(a);
-        if super::notice(w, eye, subtle, 0.0, &[0x41E7, id as u64, man as u64, d.0 as u64]) {
-            let mark = crate::world::scouting::film::words::level_mark(p.stage);
-            let cue = crate::world::scouting::film::words::cue(
-                a,
-                crate::world::scouting::film::words::band(p.player.attributes.get(a), mark),
-            );
-            v.push(format!("{last}: {cue}"));
-        } else {
-            v.push(format!("{last}: only saw him in the weight room. Hard to say yet."));
+        let last = super::last(&w.people[i].name);
+        match eye::look(w, i, eye::Place::NightCall, eye, 0.0, &[0x41E7, id as u64, man as u64, d.0 as u64]) {
+            Some(c) => {
+                let line = eye::say(w, s, i, &c, &last, &who);
+                eye::keep(w, i, eye::Place::NightCall, &c, Some(man as u32), &line);
+                v.push(line);
+            }
+            None if practice => v.push(format!("{last}: saw him at practice, but nothing jumped out yet.")),
+            None => v.push(format!("{last}: only saw him in the weight room. Hard to say yet.")),
         }
     }
     if v.is_empty() { "Nothing more than I told you.".into() } else { v.join(" ") }
