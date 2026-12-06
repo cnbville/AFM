@@ -152,4 +152,4 @@ One lane a fresh thread; lanes with no arrow between them run at once.
 
 ## Cain's answers
 
-None yet.
+- 2026-12-06: the 12 problems agreed ("i like it, build a propasal to implement it asap"). Wave 1 goes ahead as listed (decisions section 42). Sizes stay proposed, not confirmed.

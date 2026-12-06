@@ -549,6 +549,15 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Builds on:** P1's belief and costs, the usage and season terms, P2's AI promises, where a promise stands (J5) and staff urgency's portal total. Talks that weigh what you say (40) owns arguments and this design owns promises; its ear lane PW2 comes after WA1.
 - **Proposed, not confirmed:** every size (how savvy a man is about what's likely, blame by who controls the fact, a good reason's 0.8 at most) and lanes PW1-PW5. Not built.
 
+## 42. The developer's loop and national recruiting (thread "Gap test: rewarding the developer mindset", 2026-12-06)
+
+- **Asked (Cain):** "it's pivotal that mindset rewards you in recruiting": hidden gems, seeing what no one else sees, paying early, building a unit. Gap test: `docs/trials/gap-test-developer-loop.md`.
+- **Agreed (Cain, 2026-12-06):** the 12 problems ("i like it, build a propasal to implement it asap"); problem 13, out of state ("i don't want it to only show up during ground it needs a place in manual scouting searching too otherwise i'm at a severe dissavantage for out of state"; "It needs to be equally detailed and exhaustive"); then the national proposal at its depth ("agreed", 17:04 UTC).
+- **Specs:** `docs/design/developer-loop.md` (DL1-DL12) and `docs/design/national-recruiting.md` (NR1-NR15, replacing DL13 and DL14).
+- **Order:** wave 1 now, each lane in its own thread: DL11, DL5, DL8, DL10, DL2, DL7, NR13, NR14 (read as his go: "build ... asap", then "agreed" to the depth and to the desk lanes starting with wave 1). Later waves as each spec's lane table says; the world measure (DL6, NR15) needs his yes on its cost.
+- **Elsewhere:** what a player is worth is the value model's (`docs/design/value-model.md`); credit for your own coaching career is the new coach design's.
+- **Proposed, not confirmed:** every size. Not built.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
