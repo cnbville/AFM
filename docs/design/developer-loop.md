@@ -1,0 +1,150 @@
+# The developer's loop: finding, racing for and getting credit for the kid nobody else sees
+
+Proposal, 2026-12-06. Thread "Gap test: rewarding the developer mindset". Cain agreed to the problem list on 2026-12-06 ("i like it, build a propasal to implement it asap"). The problems are in `docs/trials/gap-test-developer-loop.md` (problems 1-12).
+
+Everything here is the realistic default, and the sizes are proposed, not confirmed, until each lane measures them. The only open choice is the go and the order (end of this doc).
+
+## The goal in one line
+
+The under-grown kid gets the same full loop the under-seen kid has today:
+
+- people tell you about him;
+- your eye catches the one thing;
+- a rival with a sharp eye can beat you to him;
+- a clock tells you how long you have;
+- your staff works your way when you hand them the week;
+- the world tells the story when you were right, and the credit lands somewhere.
+
+## What it does in the game
+
+| Lane | Problem | What you'll see |
+|---|---|---|
+| DL1 People name the projection | 1 | A Home coach calls about his raw 6-5 junior: "Plays like he's 14, but he grew two inches this year and his dad's 6-7." NFL area scouts note the raw senior too. |
+| DL2 You notice what's there | 2 | At practice: "Moore lost every rep in one-on-ones, asked his coach what he did wrong after each one, and won the last three." |
+| DL3 The high school coach says what he sees | 3 | Your promo: "Can play for you, as a safety. He learns faster than anyone I've coached." Colleges that trust you read him there. |
+| DL4 Friday nights in the fall | 4 | September to November, Ground's scenes go on: the Thursday practice, then the Friday game from the sideline, with the kid on the other team who catches your eye. |
+| DL5 The clock on the choice | 5 | The lead card: "He runs at the Atlanta showcase on the 14th. If he runs what you think, every staff has his time by the 16th. Georgia State is Trusted with his coach." |
+| DL6 Rivals who project | 6 | A Group of 5 staff with a sharp eye offers your raw junior three weeks before you, and the rivals page shows the man who found him. |
+| DL7 Your staff works your way | 7 | Hand them the week: your men drive to the raw kids your staff's read likes, and a night call stops your evening for a two-star your man calls special. |
+| DL8 Stories for every position | 8 | "Ochoa, a fifth-round guard, has graded as the league's best guard for eight weeks. Twenty clubs passed on him five times." His stars and who believed first are in the line. |
+| DL9 Credit that lands | 9 | Your pitch: "Four of our six NFL linemen were two-stars nobody else offered." Coaches in your areas hear it and call you first about their raw kids. |
+| DL10 Draft grades and looking back | 10 | The day after the draft, the desks grade every club's class. Three years on they grade it again: "The class that got a C is the league's best." |
+| DL11 The tape shows what the engine reads | 11 | A receiver's run snaps on tape narrow his Run Blocking, the rating his block uses. |
+| DL12 Show the unlock | 12 | "Our receivers sprang 9 of Gibbs's 14 runs of 20 yards or more." "Hutchinson drew a double on 31% of his rushes; McNeil had 7 sacks against single blocks." |
+
+## Each lane
+
+### DL1: people name the projection
+
+- **Who's on a list:** each teller (his coach, his trainer, a 7v7 man, a tipper) reads a kid two ways: his film today, as now, and what he'll be. That second read is his ceiling plus a miss sized by the teller's own eye, the same miss his film read has (`leads.rs`, `coach_list`: 1.5 + 0.45 × (20 − eye)).
+- **The cut:** a kid goes on the list when either read clears your level's bar.
+- **The claim:** a projection claim says why, from what is true of him: still growing, his frame, a late start, another sport, a better spot.
+- **His agenda** pushes the projection up the way it pushes size and speed today (a family 0.9, a high school coach 0.6).
+- **His record:** the teller's word settles three years on, as finds do. Overselling a raw kid costs him with you.
+- **At the NFL**, an area scout notes an unlisted senior when his own read of the man at 24 reaches the list's median, as well as his read today (`pro/scouts.rs`, `fall`).
+- Every Ground channel that ranks by `leads::worth` (the weight room, camp stations, open practice) reads the same two-way value.
+
+### DL2: you notice what's there
+
+- **What each place can show:**
+  - the weight room: strength, lower body, work ethic, how the others follow him;
+  - practice: motor, blocking, hands, toughness, taking coaching;
+  - camp stations: agility, footwork, hands;
+  - one-on-ones: hand use, press, release, routes;
+  - coaching a group yourself: how fast he fixes a coaching point;
+  - your man's night call: what that man rates highest.
+- **Which one you catch:** the trait where the kid stands out most against his class, among those the place can show.
+- **Whether you catch it:** the built notice roll (`scenes/mod.rs`, `notice`) with that trait's subtlety, so a mental trait is harder to catch than a body one.
+- **The line:** each trait gets its own lines in the line bank, never one fixed sentence.
+- **Coaching a group** reads the hidden knack and learning aptitude through your eye. This answers round 2's "a recruit's knack and aptitude can't be scouted".
+
+### DL3: the high school coach says what he sees
+
+- **What a promo carries:** a position ("as a safety") and up to one hint from your own file (frame, still growing, learns fast, works).
+- **What a college does with it:** a staff that trusts you reads him at that position, with your hint weighted by your credibility (`scouting/hs.rs`, `credibility`). This needs DL6's projected position.
+- **How it settles:** two seasons on, as now, plus whether he played the position you named.
+
+### DL4: Friday nights in the fall
+
+- **When:** Ground's scenes run September to November inside the fall evaluation period, on the seat's real road rules (`ground/week/road.rs`; `own.rs`, `trip_day` already holds the head coach's limits).
+- **The Thursday practice:** a scene.
+- **The Friday game:** a scene on the sideline:
+  - pregame with his coach;
+  - the game from the stands (the built trip's look);
+  - who else is watching;
+  - a kid on either team your eye catches (DL2);
+  - the handshake after.
+- **The map:** shows Friday nights' scores and breakout pings (GR5, agreed in Ground's design).
+- **Time:** a fall week's hours are tight already (`film/time.rs`), so at a head coach's seat the scenes go mostly to your men, and you hear the night calls.
+
+### DL5: the clock on the choice
+
+- **What each choice's risk says:** it reads the world instead of a fixed sentence:
+  - his next public event (a showcase he's entered, a college camp, his season's first game);
+  - the services' next update (`scouting/services.rs`, `update_days`);
+  - how long that news takes to go public (`news.rs`, `public_lag`);
+  - who has heard (`who_else`) and who is Known or better with his coach.
+- **A memo:** when a lead you value has under 10 days on its clock, your coordinator writes.
+- **The look:** Claude's pick, Cain's to change.
+
+### DL6: rivals who project
+
+- **The eye:** an AI college staff reads a recruit's ceiling with its own eye: the position coach's potential read, on the same formula as your file. Today it gets the services' projection.
+- **The position:** it projects his best college spot, as pro scouts do (`athlete::better_position`), and evaluates him there too.
+- **The edge:** a sharp staff finds a gem first and a dull one misses. Your edge becomes your eye against theirs.
+- These are round 2's proposals 3 and 4, and the race half of problem 6.
+- **Coordination:** it changes how the whole world recruits, so it's measured on a world before it merges (cost on the lane's brief, Cain's yes first), and it lines up with the value model's step 2 (`docs/design/value-model.md`).
+
+### DL7: your staff works your way
+
+- **Road days:** the week's plan weighs a board recruit by your staff's own read of what he'll be against your level's bar, with stars as the sign of who else will want him. Today stars alone set it (`ground/week/plan.rs`).
+- **The night call:** a call matters when your man's eye caught something on a kid your staff reads above your bar, whatever his stars (`week/phone.rs`, `matters`).
+- **The portal's tape:** goes best first by your staff's read where it has one, else the public's (`scouting/portal_tape.rs`).
+
+### DL8: stories for every position
+
+- **Who opens a rise story:** every starter, ranked by the season grade the world already keeps for honors (`recruiting.rs`, `honors`, `last_performance`; the pros' grades the same way), among starters at his spot. The five stats stay as the lines that fit (`storylines/detect/weekly.rs`).
+- **What the line names:** where he came from. His stars, his offers, the program that believed first, the round he went in.
+- **Your find:** when the story is about one, it names you.
+
+### DL9: credit that lands
+
+- **The alumni index** keeps each pick's stars and the program that offered him first (`folk/claims/alumni.rs`). That gives a pitch fact: "N of our M picks at your position were three stars or fewer".
+- **Word travels:** your blooms reach the coaches in your areas by the built word (`ground/word.rs`). A Known or better coach weighs calling you first on a raw kid by your finder record.
+- **The program's name:** a developer record by position (picks and starters from three stars or fewer). Recruits read it in the development part of a school's appeal. This is round 2's "developer reputation".
+- **The press** writes the program that keeps finding them.
+- **Your own job market and reputation as a coach** belong to Cain's new coach design (his rule: nothing built on the current coach system). DL9 hands it the finder record as an input.
+
+### DL10: draft grades and looking back
+
+- **The day after:** each public draft desk (`scouting/public.rs`) grades every club's class against its own board.
+- **Three years on:** it grades the class again on what the men became (the look-back's own outcome rank, `scouting/lookback.rs`), with a "steals" line. That is news, and a line for your club.
+- **College:** each service re-ranks a recruiting class four years on, by what it became.
+
+### DL11: the tape shows what the engine reads
+
+- **The audit:** each kind of snap's cue list (`film/tape.rs`, `cues_of`) against the ratings the engine reads on that snap, for every position. Fix every mismatch; the receiver's run block shows Run Blocking.
+- **The test:** a test fails when a role's engine reads aren't on its cue list.
+
+### DL12: show the unlock
+
+- **The play log keeps:** on each run of 10 yards or more, the blocker who sprang it (the one whose man was nearest the lane at the moment); on each dropback, each rusher's double or chip.
+- **Season lines:** sprung runs and doubles drawn.
+- **On the screens:** the Data tab and the room show them. Pairs come from the play log: "McNeil's sacks against single blocks while Hutchinson was doubled."
+- **Stories:** DL8 can tell a unit's story from them.
+- **What it doesn't decide:** whether the engine pays for a unit is the value model's question; this lane only shows what happens on the field.
+
+## Lanes and order
+
+One lane a fresh thread; lanes with no arrow between them run at once.
+
+| Wave | Lanes | Why then |
+|---|---|---|
+| 1 (now) | DL11, DL5, DL8, DL10, DL2, DL7 | Each stands alone, small to medium, and none changes how the AI recruits. |
+| 2 | DL1, DL9, DL12 | DL1 and DL9 read Ground and the alumni index from wave 1. DL12 adds play-log fields (saves). |
+| 3 | DL6, then DL3 | DL6 changes the world's recruiting and needs a world measure (Cain's yes on its cost). DL3 needs DL6's projected position. |
+| 4 | DL4 | Ground's fall: the biggest lane; it reads DL2's notices. |
+
+## Cain's answers
+
+None yet.
