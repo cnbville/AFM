@@ -386,37 +386,61 @@ fn watched_looks_count_toward_his_habits() {
 #[test]
 fn signs_of_growth_read_with_no_file() {
     use afm_engine::world::background::Bloodline;
+    use afm_engine::world::hs_year::{HS_STAT_COUNT, HsLine};
     use afm_engine::world::scouting::file;
 
     let (mut g, dir) = college_world("signs");
     let w = g.world.as_ref().unwrap();
     let Some(TeamRef::College(j)) = views::mine(w) else { panic!("a college seat") };
     let today = w.today;
-    // A high schooler with no file and a season at least half a year old.
+    // The world's own lines keep the listing their season filed (a world
+    // with high school seasons on the engine has some).
+    for p in w.people.iter().filter(|p| p.stage == Stage::HighSchool) {
+        assert!(p.hs_lines.iter().all(|l| file::unpack_listing(l.listed).is_some()), "a line built keeps its listing");
+    }
+    // A high schooler with no file.
     let i = (0..w.people.len())
         .find(|&i| {
             let p = &w.people[i];
-            p.stage == Stage::HighSchool
-                && !staff::has_file(w, Staff::Program(j), p.player.id)
-                && file::listed_year_ago(p, today).is_some()
+            p.stage == Stage::HighSchool && !staff::has_file(w, Staff::Program(j), p.player.id)
         })
-        .expect("an unseen high schooler with a roster a year old");
+        .expect("an unseen high schooler");
+    let (ht, wt) = file::listed(&w.people[i].player);
+    // His roster two seasons back, two inches shorter and 15 lb lighter,
+    // and last season's: the one two back is the newest at least half a
+    // year old on 1 January.
+    let line = |year: i32, listed: u16| HsLine {
+        year: year as i16,
+        school: w.people[i].hs as u32,
+        pos: w.people[i].player.position,
+        games: 10,
+        s: [0; HS_STAT_COUNT],
+        listed,
+    };
+    let lines = vec![
+        line(today.year() - 2, file::pack_listing(ht - 2.0, wt - 15.0)),
+        line(today.year() - 1, file::pack_listing(ht, wt)),
+    ];
+    let w = g.world.as_mut().unwrap();
+    w.people[i].hs_lines = lines;
+    let w = g.world.as_ref().unwrap();
+    assert!(today.month() <= 5, "the test world starts in winter or spring: {today:?}");
+    let ago = file::listed_year_ago(&w.people[i], today).expect("a roster a year old");
+    assert_eq!((ago.season, ago.ht, ago.wt), (today.year() - 2, ht - 2.0, wt - 15.0));
     let catalog = fields::catalog(Seat::College(j), w);
     let ctx = Ctx::new(w, Seat::College(j), Staff::Program(j), Sure::Any, false);
-    let ago = file::listed_year_ago(&w.people[i], today).unwrap();
-    let (ht, wt) = file::listed(&w.people[i].player);
     for k in ["signs", "grew_in", "beyond", "grew_lb", "ht_ago", "wt_ago", "parent"] {
         let f = fields::field_of(&catalog, k).expect("in the catalog");
         assert!(!f.staff, "{k} is public");
         assert!(matches!(fields::value(&ctx, i, k), Val::N(_)), "{k} reads with no file");
     }
-    assert_eq!(fields::value(&ctx, i, "ht_ago"), Val::N(ago.ht));
-    assert_eq!(fields::value(&ctx, i, "grew_in"), Val::N(ht - ago.ht));
-    assert_eq!(fields::value(&ctx, i, "grew_lb"), Val::N(wt - ago.wt));
-    assert!(ago.ht <= ht + 1.0, "a year ago he was not taller");
-    // The world's own lines keep the listing their season filed.
-    let lines = &w.people[i].hs_lines;
-    assert!(lines.iter().all(|l| file::unpack_listing(l.listed).is_some()), "every line built keeps its listing");
+    assert_eq!(fields::value(&ctx, i, "ht_ago"), Val::N(ht - 2.0));
+    assert_eq!(fields::value(&ctx, i, "grew_in"), Val::N(2.0));
+    assert_eq!(fields::value(&ctx, i, "grew_lb"), Val::N(15.0));
+    let g2 = fields::growth(&ctx, i).unwrap();
+    assert!(g2.typical > 0.0 && g2.typical < 4.0, "a boy his age grows a little: {}", g2.typical);
+    let past = 2.0 - g2.typical >= fields::GREW_PAST;
+    assert_eq!(fields::signs(&ctx, i).iter().any(|s| s.starts_with("Grew 2 in")), past);
     // The signs count is the signs listed.
     assert_eq!(fields::value(&ctx, i, "signs"), Val::N(fields::signs(&ctx, i).len() as f64));
     // A father who played reads as one, and is a sign.
@@ -426,14 +450,13 @@ fn signs_of_growth_read_with_no_file() {
     let word = if w.people[k].family().bloodline == Bloodline::NflPlayer { 2.0 } else { 1.0 };
     assert_eq!(fields::value(&ctx, k, "parent"), Val::N(word));
     assert!(fields::signs(&ctx, k).iter().any(|s| s.starts_with("Father played")));
-    // A line from before NR13 reads his own curve at that season.
+    // A line from before NR13 reads his own curve at that season: shorter
+    // than today, never taller.
     let w = g.world.as_mut().unwrap();
-    for l in w.people[i].hs_lines.iter_mut() {
-        l.listed = 0;
-    }
+    w.people[i].hs_lines[0].listed = 0;
     let w = g.world.as_ref().unwrap();
-    let old = file::listed_year_ago(&w.people[i], today).unwrap();
-    assert_eq!(old.season, ago.season);
-    assert!((old.ht - ago.ht).abs() <= 1.0, "his curve gives about the listing the line kept");
+    let curve = file::listed_year_ago(&w.people[i], today).unwrap();
+    assert_eq!(curve.season, ago.season);
+    assert!(curve.ht <= ht && curve.ht >= ht - 6.0, "his own curve: {} against {ht} now", curve.ht);
     let _ = std::fs::remove_dir_all(dir);
 }
