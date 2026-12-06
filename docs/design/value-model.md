@@ -48,7 +48,14 @@ Worth measured along each input's range, from the level's replacement to its bes
 
 ### 4. Teammates
 
-Every man is moved at once in every game (as SF11 does), so how two moves work together comes out of the same games. Proposed: pairs on the same side whose work shares a play (the blockers and the carrier, the rushers together, the rush and the coverage, the passer and each receiver), kept only past 2.5 of their noise as SF11's weights are. A pilot on FBS sizes the noise and the games needed before the full run. Question to come: how wide the pair list goes against its cost.
+Every man is moved at once in every game (as SF11 does), so how two moves work together comes out of the same games.
+
+- Every pair on the same side, not only the pairs football points to (the blockers and the carrier, the rushers together, the rush and the coverage, the passer and each receiver), so a pairing nobody thought of can still show up. That is two men's inputs and one man's own two inputs (a tall receiver's height with his ball skills). On SF11's 316 watched skills it was about 22,800 pairs between men; on topic 2's full list (about 90 inputs for each of the 12 jobs a side, before flaws and tools and Links) it is more than a million.
+- The room's shape too: a group's skill read as a group for the man it serves (the receivers' blocking for the back, the line's pass blocking for the passer).
+- Read from each game and its flipped twin added together. SF11's difference cancels pairs and curves exactly, so the slopes stay as they are, and a pair comes from the twins' sum against the product of its two moves.
+- At SF11's bar (2.5 of its noise) about 1 pair in 80 looks real by luck, so the bar rises with the number of pairs tested to keep those few, and every pair that passes gets a second test of its own on new games (both moved, each alone, neither). It counts only if it holds.
+- A pilot on FBS sizes the noise, the games, the bar and the second tests before the full run. Its cost is asked first.
+- **Agreed** (Cain, 2026-12-06): "agreed": every pair, not only the linked ones (my pick).
 
 ### 5. Levels and schemes
 
@@ -63,7 +70,10 @@ Each input's worth by position against real evidence (the real slopes in `ab_rea
 
 ### 7. Measured again with the engine
 
-Every table carries the engine commit it was measured on. A workflow reruns them when an engine lane moves results, as `call_values` is rerun today. Question to come: run on every engine lane, or in batches.
+Every table carries the engine commit it was measured on. Today nothing measures a table again on its own: the world's fit table is from 2026-11-21, and about ten lanes since have changed play (EG6, EG7 and the realism audit's items 1 and 3), so the world still prices men by that day's engine (`GAPS.md`, "Tables measured before the even run block and the block's bend").
+
+- Proposed: a nightly run measures every table again when the engine changed that day and lands them on green for the next app build, as Full tests run nightly. A lane meant to make a skill pay (topic 6) measures that skill itself before it merges.
+- Asked 2026-12-06: after every engine change, or once a night.
 
 ### 8. Nobody in the world sees it
 
@@ -81,3 +91,4 @@ No world reads it yet (step 2 on), no screens, no change to any game.
 
 - **Topic 1, 2026-12-06:** agreed: worth in team points a game above replacement, both "to anyone" and "to your team", on the condition that every valuable attribute is taken into account. Before agreeing he asked how an okay starter differs from an elite one (the size above replacement: about +1 against +4 and up, as WAR reads), how it scales for good and bad teams (the two numbers), and to see it on the real screens: the mock-ups are on the canvas https://claude.ai/artifact/Xd26f5DoPLX7Hz1hnjfWV8 and the real Attributes tab with worth drawn in is in the project folder at `afm/value-model/` (Louisville save, today's measured slopes, a guessed replacement mark). That screen showed the root: today's strip calls a corner's Communication his best skill, and the engine pays it nothing at his job.
 - **Topic 6, 2026-12-06:** "fix the engine": when a skill real football values pays about nothing in the engine, it gets an engine fix in its own lane, and the value table keeps showing what the engine pays, never a borrowed real-world number (my pick, his answer).
+- **Topic 4, 2026-12-06:** "agreed": every pair on the same side is tested, not only the pairs football links, and a pair that looks real gets a second test before it counts (my pick, his answer). Before agreeing he asked for a plainer explanation ("Can you give me a more normal explaination"), what finding the pairs would bring, and how he would see them in the game. The mock-ups on the real screens are in the project folder at `afm/value-model/`: `pairs-depth-defense.png` (lines between men who make each other better; a man alone against with his unit), `pairs-depth-offense.png` (who holds a man back) and `pairs-board-roster-fit.png` (a recruit's worth to a typical team against his worth to you, and who helps or holds him back). Their numbers are made up; the stories come from the Louisville save's real ratings. The screens themselves are step 6's, not decided here. The count he was shown (about 23,000) was SF11's skills only; topic 2's full list makes it more than a million, told to him the same day.
