@@ -104,6 +104,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **The night call:** a call matters when your man's eye caught something on a kid your staff reads above your bar, whatever his stars (`week/phone.rs`, `matters`).
 - **The portal's tape:** goes best first by your staff's read where it has one, else the public's (`scouting/portal_tape.rs`).
 - **Assignments:** best now or projection, in `docs/design/national-recruiting.md`, NR14.
+- **Built** 2026-12-06 (`ground/week/road.rs`, `kid_weight`, `PROJ_STEP`, `PROJ_RANGE`; `week/phone.rs`, `special`, `tonight_ceiling`; `scouting/portal_tape.rs`, `order_read`; how it works in `docs/reference/how-it-works/ground.md`, "The plan", and `scouting.md`, the portal's tape). Sizes proposed, not confirmed. Not measured on a world (no world run in the brief). The coaches' calls name the best kid by the same weight; assignments are NR14's projection look.
 
 ### DL8: stories for every position
 
