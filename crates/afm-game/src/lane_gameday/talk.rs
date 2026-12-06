@@ -7,6 +7,7 @@
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::game::GameTeam;
 use afm_engine::game::live::{Ask, Input, WordOffer};
+use afm_engine::game::stats::{PlayRecord, PlayType};
 use afm_engine::game::talk::{self, Ctx, Landing, Mind, Moment, Move, Pick, Record, Subject, Tilt, Tone, Unit, Why};
 use afm_engine::player::Trait;
 use afm_engine::world::World;
@@ -946,7 +947,7 @@ pub(super) fn word_input(a: &Value) -> Result<Input, String> {
 
 /// The players waiting for a word, for the live screen: the mistake, the
 /// word your staff would give and how each word you could give would land.
-pub(super) fn words_json(w: &World, offers: &[WordOffer], names: &Names) -> Vec<Value> {
+pub(super) fn words_json(w: &World, offers: &[WordOffer], plays: &[PlayRecord], names: &Names) -> Vec<Value> {
     let Some(l) = w.live.as_ref() else { return Vec::new() };
     let mine = l.game.ctl.team;
     let team = if mine == 0 { &l.game.home } else { &l.game.away };
@@ -995,9 +996,35 @@ pub(super) fn words_json(w: &World, offers: &[WordOffer], names: &Names) -> Vec<
                     })
                 })
                 .collect();
+            // What the word is for (lane J24): the mistake's play, or a
+            // pattern's three small ones, each with its time and down.
+            let at = |n: u32| {
+                plays.iter().rev().find(|r| r.n == n).map_or(String::new(), |r| {
+                    let dd = if matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint) {
+                        String::new()
+                    } else {
+                        format!(", {}", super::down_text(r.down, r.togo, r.yardline_100))
+                    };
+                    format!("{} {}{dd}", super::quarter_text(r.quarter, r.quarter > 4), super::clock_text(r.clock))
+                })
+            };
+            let counts: Vec<Value> = if o.slips.is_empty() {
+                vec![json!({ "what": o.mistake.words(), "at": at(o.play) })]
+            } else {
+                o.slips.iter().map(|&(s, n)| json!({ "what": s.words(), "at": at(n) })).collect()
+            };
+            let others: Vec<Value> = o
+                .others
+                .iter()
+                .map(|id| {
+                    let (nm, _) = names.get(id).cloned().unwrap_or((format!("No. {id}"), String::new()));
+                    json!({ "id": id, "name": nm })
+                })
+                .collect();
             Some(json!({
                 "id": o.id, "name": name, "pos": pos, "tag": tag_line(p, cx.level),
                 "mistake": o.mistake.words(), "play": o.play, "options": opts,
+                "counts": counts, "others": others,
             }))
         })
         .collect()
