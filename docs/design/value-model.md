@@ -35,7 +35,8 @@ Each topic is brought to Cain on its own, problem first, with one question and a
 
 - Counted in team points a game while he is on the field (scored plus kept off the board), never his own stats. So a man's pull on the defense counts as his: an edge who draws the double team is paid for the sacks his partner gets because of it.
 - Proposed: worth counted above replacement at his job, as real front offices and WAR do. Replacement is the level's typical second man at his job (college: the typical backup there; the NFL: the typical man just past the 53). The table also keeps worth against the typical starter, so step 4 can read a roster's own backup.
-- **Question 1 (open):** above replacement, or above the typical starter as fit is today?
+- Kept two ways: worth "to anyone" (over the level-wide replacement: the market's number, the same for every team) and worth "to your team" (over his own team's next man up, read in step 4). A deep team values a man less than a thin one, as in real life.
+- **Agreed** (Cain, 2026-12-06): "agree, but make sure every valuable attribute is taken into account". So topic 2 covers every input, and topic 6 makes sure a skill real football values is not left at zero.
 
 ### 2. Every input the engine reads
 
@@ -75,4 +76,4 @@ No world reads it yet (step 2 on), no screens, no change to any game.
 
 ## Cain's answers
 
-None yet.
+- **Topic 1, 2026-12-06:** agreed: worth in team points a game above replacement, both "to anyone" and "to your team", on the condition that every valuable attribute is taken into account. Before agreeing he asked how an okay starter differs from an elite one (the size above replacement: about +1 against +4 and up, as WAR reads), how it scales for good and bad teams (the two numbers), and to see it on the real screens: the mock-ups are on the canvas https://claude.ai/artifact/Xd26f5DoPLX7Hz1hnjfWV8 and the real Attributes tab with worth drawn in is in the project folder at `afm/value-model/` (Louisville save, today's measured slopes, a guessed replacement mark). That screen showed the root: today's strip calls a corner's Communication his best skill, and the engine pays it nothing at his job.
