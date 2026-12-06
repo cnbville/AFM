@@ -15,12 +15,13 @@
 //!   misses, your men's records and your name as a finder.
 
 use afm_engine::calendar::Date;
-use afm_engine::calendar::iso;
+use afm_engine::calendar::{iso, short_text};
 use afm_engine::world::ground::finds::{self, Find};
 use afm_engine::world::ground::leads::{self, Blank, Closed, End, Lead};
 use afm_engine::world::ground::news::{self, News};
 use afm_engine::world::ground::people::{self, Who};
 use afm_engine::world::ground::standing::{self, Level};
+use afm_engine::world::ground::window;
 use afm_engine::world::scouting::{self as sc, readers, services};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -234,6 +235,8 @@ fn news_json(w: &World, n: &News) -> Value {
 fn word(w: &World, i: usize, open: &[Blank]) -> Value {
     let p = &w.people[i];
     let Some(prog) = your_program(w) else { return Value::Null };
+    // The clock on the choice (DL5): the risks read his calendar.
+    let clock = window::read(w, p.player.id);
     let line = if w.programs[prog].division == afm_engine::world::data::Division::FBS { 3 } else { 2 };
     let others: usize = {
         let mut v: Vec<usize> = p.cal.offers.iter().chain(p.cal.early_offers.iter().map(|x| &x.0)).copied().collect();
@@ -261,7 +264,7 @@ fn word(w: &World, i: usize, open: &[Blank]) -> Value {
         options.push(json!({
             "key": "wait",
             "label": "Wait for his junior tape",
-            "risk": "Another staff may offer first, and he'd be their find.",
+            "risk": clock.as_ref().map_or_else(|| "Another staff may offer first, and he'd be their find.".to_string(), |c| wait_risk(w, i, c)),
         }));
     }
     if let Some(b) = open.first() {
@@ -270,7 +273,14 @@ fn word(w: &World, i: usize, open: &[Blank]) -> Value {
             "key": "fill",
             "blank": b.key(),
             "label": format!("Fill {} first", b.name().to_lowercase()),
-            "risk": format!("{what} ({time}). The services may rate him before it fills."),
+            "risk": match clock.as_ref().and_then(|c| c.next().map(|e| (e.public, c.days().unwrap_or(0)))) {
+                Some((by, days)) => format!(
+                    "{what} ({time}). Every staff can see him by {} ({}).",
+                    short_text(by),
+                    days_words(days)
+                ),
+                None => format!("{what} ({time}). The services may rate him before it fills."),
+            },
         }));
     }
     let steps = [
@@ -297,6 +307,75 @@ fn word(w: &World, i: usize, open: &[Blank]) -> Value {
                 String::new()
             },
         })).collect::<Vec<_>>(),
+    })
+}
+
+/// "today", "1 day", "9 days".
+fn days_words(n: i32) -> String {
+    match n {
+        ..=0 => "today".into(),
+        1 => "1 day".into(),
+        n => format!("{n} days"),
+    }
+}
+
+/// Waiting for his junior tape, against his calendar: how many public dates
+/// and services updates come first, and the first of them.
+fn wait_risk(w: &World, i: usize, c: &window::Clock) -> String {
+    let Some(tape) = window::junior_tape(w, i) else {
+        return "Another staff may offer first, and he'd be their find.".into();
+    };
+    let (dates, updates) = window::before(c, tape);
+    let ups = match updates {
+        0 => "no services update".to_string(),
+        1 => "one services update".to_string(),
+        n => format!("{n} services updates"),
+    };
+    match c.next().filter(|e| e.public < tape) {
+        Some(e) => format!(
+            "His junior tape is in by {}. Before it: {} public {} and {ups}, the first {} on {}.",
+            short_text(tape),
+            dates,
+            if dates == 1 { "date" } else { "dates" },
+            window::place(w, e),
+            short_text(e.date)
+        ),
+        None => format!("His junior tape is in by {}. Nothing public comes first, and {ups}.", short_text(tape)),
+    }
+}
+
+/// The clock on the choice (DL5) for any kid you are ahead on: his public
+/// dates, the day every staff has each, the services' next update, who is
+/// close to his coach and who has heard. Null when you aren't ahead on him.
+pub(crate) fn clock_json(w: &World, id: u32) -> Value {
+    let Some(c) = window::read(w, id) else { return Value::Null };
+    json!({
+        "days": c.days(),
+        "days_words": c.days().map(days_words),
+        "line": window::line(w, &c),
+        "coach": window::coach_line(w, &c),
+        "events": c.events.iter().take(4).map(|e| json!({
+            "kind": e.kind.key(),
+            "timed": e.kind.timed(),
+            "place": window::place(w, e),
+            "date": date_text(e.date),
+            "iso": iso(e.date),
+            "public": short_text(e.public),
+            "public_iso": iso(e.public),
+            "days": c.today.days_to(e.public),
+            "host": e.host.map(|j| w.program_name(j)),
+        })).collect::<Vec<_>>(),
+        "more": c.events.len().saturating_sub(4),
+        "services": { "date": short_text(c.services.0), "iso": iso(c.services.0), "season": c.services.1 },
+        "close": c.close.iter().map(|x| json!({
+            "program": w.program_name(x.prog),
+            "id": x.prog,
+            "level": level_name(x.level as u8),
+            "days": x.days,
+        })).collect::<Vec<_>>(),
+        "you": level_name(c.you as u8),
+        "heard": c.heard,
+        "track": c.track.map(short_text),
     })
 }
 
@@ -508,6 +587,7 @@ fn card(w: &World, id: u32) -> Result<Value, String> {
         })).collect::<Vec<_>>(),
         "find": w.ground.finds.iter().find(|f| f.kid == id).map(|f| find_json(w, f)),
         "word": if matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) { word(w, i, &open) } else { Value::Null },
+        "clock": clock_json(w, id),
     }))
 }
 
@@ -598,6 +678,14 @@ mod tests {
             assert_eq!(c["blanks"].as_array().unwrap().len(), 5);
             // What board 4b draws: the services' next update, the race's marks, your days.
             assert!(c["services"]["next"]["date"].is_string());
+            // The clock on the choice (DL5): on a kid you are ahead on, a line
+            // and dates in order.
+            if !c["clock"].is_null() {
+                assert!(c["clock"]["line"].as_str().is_some_and(|s| !s.is_empty()), "{}", c["clock"]);
+                let isos: Vec<&str> =
+                    c["clock"]["events"].as_array().unwrap().iter().filter_map(|e| e["public_iso"].as_str()).collect();
+                assert!(isos.windows(2).all(|p| p[0] <= p[1]), "{}", c["clock"]);
+            }
             assert!(c["race"]["you"].as_array().is_some_and(|y| !y.is_empty()), "you heard on a day");
             assert!(c["race"]["rivals"].is_array() && c["today"].is_string());
         }

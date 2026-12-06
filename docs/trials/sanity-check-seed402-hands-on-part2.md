@@ -1,6 +1,6 @@
 # Game sanity check, seed 402: the big stretches played by hand (part 2, system improvements)
 
-2026-12-03. Report only. Nothing here is built. Part 1 is `sanity-check-seed402-hands-on.md` (January by hand, 14 proposals, all agreed, lanes J1 to J14). This part numbers its proposals from 15, so answers by number never collide.
+2026-12-03. Report only. Nothing here is built. Part 1 is `sanity-check-seed402-hands-on.md` (January by hand, 14 proposals, all agreed, lanes J1 to J14). This part numbers its proposals from 15, so answers by number never collide. Cain agreed to all ten on 2026-12-06 ("agree onall"); they are lanes J15 to J24 in `sanity-check-seed402-hands-on-plan.md`, "Part 2".
 
 Cain chose "Big stretches only, one thread": signing day, the first week of spring practice, one game week with a live game, and the week after the first loss. The staff carries everything between.
 
@@ -206,6 +206,8 @@ Not asked again. Each needs a place in the build order, not a decision.
 ## Proposals for Cain
 
 Each is one build and one aspect. Numbered from 15. Each was checked against the decisions, the designs, the reference pages, `GAPS.md` and the code before it was written.
+
+**Cain's answer, 2026-12-06: "agree onall".** All ten are agreed as written, each with its pick (`docs/handoff/decisions.md`, section 43). The build plan is `sanity-check-seed402-hands-on-plan.md`, "Part 2": one lane per proposal, J15 to J24. Nothing is built yet.
 
 15. **One count for signing day.** Signing day counts my class's places on another read of the roster than my board does. Run B, signing day, 7 AM: the board said "1 place left", the day's letter "19 of the 16 places". In run A all four commitments fell through; with room made in run B three of the same four signed. This is the open question lane O4 left (`GAPS.md`). It changes my signings and the AI's. **My pick: yes, one read for both, the board's.**
 16. **A class over its places is mine to settle.** When the room shrinks under commitments I already hold, nothing names the men without a place, and on signing day they go as "flipped". On 1 Feb the room went from 8 to none overnight with five commitments held, and no letter came. The proposal: the day it happens the commitments without a place are named, and they stay on the list of what needs me until I make room or tell a man there is no place. Left alone, my recruiting coordinator tells the last men on my board, and the news says so in those words. **My pick: yes.**

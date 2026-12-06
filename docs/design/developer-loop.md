@@ -88,6 +88,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
   - who has heard (`who_else`) and who is Known or better with his coach.
 - **A memo:** when a lead you value has under 10 days on its clock, your coordinator writes.
 - **The look:** Claude's pick, Cain's to change.
+- **Built 2026-12-06** (`world/ground/window.rs`; how it works in `docs/reference/how-it-works/ground.md`, "Lane DL5"). On the lead card and the recruit file, for any kid you are ahead on, on Ground or not (`docs/design/national-recruiting.md`). The build's picks, proposed, not confirmed: who counts as a kid you value for the memo (a lead whose teller said he can play for you, a lead you worked, a board recruit you haven't offered), his calendar read a year ahead, three staffs named as close to his coach, Friday nights in season shown but never a memo, track meets on the card only.
 
 ### DL6: rivals who project
 

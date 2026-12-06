@@ -228,7 +228,7 @@ const glFillWord = (b) => ({ size: "Measure him", speed: "Time him", tape: "Get 
 
 // ---- the right column: the race and your word ----
 function glRight(x) {
-  return `<div class="gl-col c">${glShut(x)}${glRace(x)}${glWordBox(x)}${glBloom(x)}</div>`;
+  return `<div class="gl-col c">${glShut(x)}${glRace(x)}${glClock(x)}${glWordBox(x)}${glBloom(x)}</div>`;
 }
 
 function glRace(x) {
@@ -287,6 +287,22 @@ function glRace(x) {
   const note = sv.rated ? `The services have him at ${sv.stars} ${sv.stars === 1 ? "star" : "stars"}, so everybody can see him now.` : R.rivals.length ? "Only what you can see: who heard when, and who has offered." : "No other staff shows on him yet. That can change any day.";
   return `<section class="gl-pb"><div class="gl-row"><div class="gl-lab">The race · who heard, and when</div><span class="gl-dim sm">in signs</span></div>
     <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(aria)}">${svg}</svg><small class="gl-dim">${esc(note)}</small></section>`;
+}
+
+// The clock on the choice (DL5): his public dates from the world's own
+// calendar, the day every staff has each, and who is close to his coach.
+function glClock(x) {
+  const c = x.clock;
+  if (!c) return "";
+  const soon = c.days != null && c.days <= 10;
+  const head = c.days == null ? "Nothing on his calendar" : c.days <= 0 ? "Out today" : `${c.days_words} left`;
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const rows = c.events.map((e) => `<li><b>${esc(shortText(e.iso))}</b> ${esc(cap(e.place))}${e.host ? ` · ${esc(e.host)} has his time that day` : ""} · every staff by ${esc(e.public)}</li>`).join("");
+  const track = c.track ? `<small class="gl-dim">He runs track: his next meet is ${esc(c.track)}, and a fast 100 is in the paper the same day.</small>` : "";
+  const heard = c.heard ? `<small class="gl-dim">${c.heard} ${c.heard === 1 ? "staff is" : "staffs are"} on him already.</small>` : "";
+  return `<section class="gl-pb"><div class="gl-row"><div class="gl-lab">The clock · before every staff sees him</div><span class="gl-dim sm">${esc(head)}</span></div>
+    <p class="${soon ? "gl-warn" : "gl-q"}">${esc(c.line)}</p>${c.coach ? `<p class="gl-note">${esc(c.coach)}</p>` : ""}
+    ${rows ? `<ul class="gl-bl">${rows}</ul>` : ""}${heard}${track}</section>`;
 }
 
 function glWordBox(x) {

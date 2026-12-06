@@ -300,21 +300,30 @@ fn runners(w: &mut World, y: i32) {
     if w.times.runners.0 == y && !w.times.runners.1.is_empty() {
         return;
     }
-    let seed = w.options.seed as u64 ^ 0x7AC0_0000 ^ (y as u64) << 8;
-    let list: Vec<usize> = w
-        .people
-        .iter()
-        .enumerate()
-        .filter(|(_, p)| p.stage == Stage::HighSchool && key_uniform(seed, p.player.id as u64) < runs_track(p))
-        .map(|(i, _)| i)
-        .collect();
+    let list: Vec<usize> =
+        w.people.iter().enumerate().filter(|(_, p)| runs_track_in(w, p, y)).map(|(i, _)| i).collect();
     w.times.runners = (y, list);
+}
+
+/// Whether he is one of a spring's track runners (the draw `runners` makes).
+pub(crate) fn runs_track_in(w: &World, p: &Person, y: i32) -> bool {
+    let seed = w.options.seed as u64 ^ 0x7AC0_0000 ^ (y as u64) << 8;
+    p.stage == Stage::HighSchool && key_uniform(seed, p.player.id as u64) < runs_track(p)
+}
+
+/// Whether a runner runs at a Saturday's meet (`meet`'s draw).
+pub(crate) fn runs_meet(w: &World, id: u32, d: Date) -> bool {
+    key_uniform(meet_key(w, d) ^ 1, id as u64) < 0.7
+}
+
+fn meet_key(w: &World, d: Date) -> u64 {
+    w.options.seed as u64 ^ 0x7AC0_0000 ^ (d.year() as u64) << 8 ^ (d.0 as u64) << 20
 }
 
 fn meet(w: &mut World, d: Date) {
     let y = d.year();
     runners(w, y);
-    let key = w.options.seed as u64 ^ 0x7AC0_0000 ^ (y as u64) << 8 ^ (d.0 as u64) << 20;
+    let key = meet_key(w, d);
     let runners = std::mem::take(&mut w.times.runners.1);
     for &i in &runners {
         let p = &w.people[i];
@@ -323,7 +332,7 @@ fn meet(w: &mut World, d: Date) {
         }
         let id = p.player.id as u64;
         // He runs most Saturdays; a meet has the electric timing three times in four.
-        if key_uniform(key ^ 1, id) >= 0.7 {
+        if !runs_meet(w, p.player.id, d) {
             continue;
         }
         let hs = p.hs as u64;
@@ -432,36 +441,63 @@ fn your_board(w: &World) -> Vec<usize> {
 /// offers or a fast track time, within about 500 miles, whose families can
 /// make the trip.
 fn regional(w: &mut World, d: Date, host: &str) {
-    let y = d.year();
     let Some(hs) = w.states.iter().position(|s| s.code == host) else { return };
-    let key = w.options.seed as u64 ^ 0x5E61_0000 ^ (d.0 as u64) << 20;
+    let key = regional_key(w, d);
     let mine = your_board(w);
     // Read on all cores, in person order (world speed lane).
     use rayon::prelude::*;
     let goes: Vec<usize> = (0..w.people.len())
         .into_par_iter()
         .with_min_len(4096)
-        .filter(|&i| {
-            let p = &w.people[i];
-            let Some(age) = camp_age(p, y) else { return false };
-            if super::geo::miles(hs, p.home_state) > 500.0 {
-                return false;
-            }
-            let fast = best_100(w, p.player.id, y).is_some_and(|t| t <= 11.0);
-            let invited = p.stars >= 2 || !p.cal.offers.is_empty() || !p.cal.early_offers.is_empty() || fast;
-            invited && key_uniform(key, p.player.id as u64) < 0.45 * age * (0.3 + 0.7 * p.bg.money)
-        })
+        .filter(|&i| regional_goes(w, &w.people[i], d, hs))
         .collect();
     for i in goes {
         test(w, i, At::Regional, d, key ^ 1, &mine);
     }
 }
 
+fn regional_key(w: &World, d: Date) -> u64 {
+    w.options.seed as u64 ^ 0x5E61_0000 ^ (d.0 as u64) << 20
+}
+
+/// Whether he goes to the regional showcase held on a day in a state (by
+/// index): `regional`'s own rule, so the clock on the choice (DL5) reads
+/// the day before it comes as the world will play it.
+pub(crate) fn regional_goes(w: &World, p: &Person, d: Date, host: usize) -> bool {
+    let y = d.year();
+    let Some(age) = camp_age(p, y) else { return false };
+    if super::geo::miles(host, p.home_state) > 500.0 {
+        return false;
+    }
+    let fast = best_100(w, p.player.id, y).is_some_and(|t| t <= 11.0);
+    let invited = p.stars >= 2 || !p.cal.offers.is_empty() || !p.cal.early_offers.is_empty() || fast;
+    invited && key_uniform(regional_key(w, d), p.player.id as u64) < 0.45 * age * (0.3 + 0.7 * p.bg.money)
+}
+
 /// The national finals (S6d): the next class's best 150 on the services'
 /// read and its 40 fastest timed kids are invited.
 fn national(w: &mut World, d: Date) {
-    let y = d.year();
-    let key = w.options.seed as u64 ^ 0x0FE2_0000 ^ (d.0 as u64) << 20;
+    let invited = national_invited(w, d.year());
+    let mine = your_board(w);
+    for (i, odds) in invited {
+        if national_goes(w, w.people[i].player.id, d, odds) {
+            test(w, i, At::National, d, national_key(w, d) ^ 1, &mine);
+        }
+    }
+}
+
+fn national_key(w: &World, d: Date) -> u64 {
+    w.options.seed as u64 ^ 0x0FE2_0000 ^ (d.0 as u64) << 20
+}
+
+/// Whether an invited kid makes the national finals on a day.
+pub(crate) fn national_goes(w: &World, id: u32, d: Date, odds: f64) -> bool {
+    key_uniform(national_key(w, d), id as u64) < odds
+}
+
+/// The national finals' invitations for a year, as they stand today: each
+/// kid (people index, in order) with his odds of going.
+pub(crate) fn national_invited(w: &World, y: i32) -> Vec<(usize, f64)> {
     // Each kid read on all cores, then listed in person order (world
     // speed lane).
     use rayon::prelude::*;
@@ -497,12 +533,7 @@ fn national(w: &mut World, d: Date) {
     invited.extend(fast.iter().take(40).map(|x| (x.1, 0.6)));
     invited.sort_by_key(|x| x.0);
     invited.dedup_by_key(|x| x.0);
-    let mine = your_board(w);
-    for (i, odds) in invited {
-        if key_uniform(key, w.people[i].player.id as u64) < odds {
-            test(w, i, At::National, d, key ^ 1, &mine);
-        }
-    }
+    invited
 }
 
 /// How many June camps a kid goes to, on average (S6d; proposed, not
@@ -520,15 +551,11 @@ fn camps_wanted(p: &Person, age: f64) -> f64 {
 /// takes a family that can afford the trip. Your own camps are your staff's
 /// (`scouting::dept`), so they are left out here.
 fn camps(w: &mut World, d: Date) {
-    let y = d.year();
-    let key = w.options.seed as u64 ^ 0xCA3B_0000 ^ (d.0 as u64) << 20;
-    let yours = match super::scouting::readers::seat_staff(w) {
-        Some(super::scouting::readers::Staff::Program(p)) => Some(p),
-        _ => None,
-    };
+    let key = camp_key(w, d);
+    let yours = camp_yours(w);
     let mut in_state: Vec<Vec<usize>> = vec![Vec::new(); w.states.len()];
     for (j, g) in w.programs.iter().enumerate() {
-        if matches!(g.division, super::data::Division::FBS | super::data::Division::FCS) && Some(j) != yours {
+        if camp_host_ok(g) && Some(j) != yours {
             in_state[g.state].push(j);
         }
     }
@@ -540,38 +567,59 @@ fn camps(w: &mut World, d: Date) {
         .par_iter()
         .enumerate()
         .with_min_len(4096)
-        .filter_map(|(i, p)| {
-            let age = camp_age(p, y)?;
-            let id = p.player.id as u64;
-            if key_uniform(key, id) >= camps_wanted(p, age) / 30.0 {
-                return None;
-            }
-            let offers: Vec<usize> = p
-                .cal
-                .offers
-                .iter()
-                .copied()
-                .chain(p.cal.early_offers.iter().map(|o| o.0))
-                .filter(|&j| Some(j) != yours)
-                .collect();
-            let host = if !offers.is_empty() && key_uniform(key ^ 1, id) < 0.6 {
-                offers[(key_uniform(key ^ 2, id) * offers.len() as f64) as usize % offers.len()]
-            } else {
-                let list = &in_state[p.home_state];
-                if list.is_empty() {
-                    return None;
-                }
-                list[(key_uniform(key ^ 3, id) * list.len() as f64) as usize % list.len()]
-            };
-            if super::geo::miles(w.programs[host].state, p.home_state) > 400.0 && p.bg.money < 0.5 {
-                return None;
-            }
-            Some((i, host))
-        })
+        .filter_map(|(i, p)| camp_host(w, p, d, yours, &in_state[p.home_state]).map(|h| (i, h)))
         .collect();
     for (i, host) in goes {
         test(w, i, At::Camp(host as u16), d, key ^ 4, &[]);
     }
+}
+
+fn camp_key(w: &World, d: Date) -> u64 {
+    w.options.seed as u64 ^ 0xCA3B_0000 ^ (d.0 as u64) << 20
+}
+
+/// Your program, whose own camp is your staff's (left out of `camps`).
+pub(crate) fn camp_yours(w: &World) -> Option<usize> {
+    match super::scouting::readers::seat_staff(w) {
+        Some(super::scouting::readers::Staff::Program(p)) => Some(p),
+        _ => None,
+    }
+}
+
+/// A program that holds June camps the kids go to (FBS and FCS).
+pub(crate) fn camp_host_ok(g: &super::Program) -> bool {
+    matches!(g.division, super::data::Division::FBS | super::data::Division::FCS)
+}
+
+/// The camp a kid goes to on a June day, if any: `camps`' own rule, given
+/// the camp programs in his home state (yours left out).
+pub(crate) fn camp_host(w: &World, p: &Person, d: Date, yours: Option<usize>, in_state: &[usize]) -> Option<usize> {
+    let key = camp_key(w, d);
+    let age = camp_age(p, d.year())?;
+    let id = p.player.id as u64;
+    if key_uniform(key, id) >= camps_wanted(p, age) / 30.0 {
+        return None;
+    }
+    let offers: Vec<usize> = p
+        .cal
+        .offers
+        .iter()
+        .copied()
+        .chain(p.cal.early_offers.iter().map(|o| o.0))
+        .filter(|&j| Some(j) != yours)
+        .collect();
+    let host = if !offers.is_empty() && key_uniform(key ^ 1, id) < 0.6 {
+        offers[(key_uniform(key ^ 2, id) * offers.len() as f64) as usize % offers.len()]
+    } else {
+        if in_state.is_empty() {
+            return None;
+        }
+        in_state[(key_uniform(key ^ 3, id) * in_state.len() as f64) as usize % in_state.len()]
+    };
+    if super::geo::miles(w.programs[host].state, p.home_state) > 400.0 && p.bg.money < 0.5 {
+        return None;
+    }
+    Some(host)
 }
 
 /// Your camp's laser times (minor bug 23: stored the day he runs them).
