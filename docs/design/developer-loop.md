@@ -46,6 +46,8 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 
 ### DL2: you notice what's there
 
+**Built 2026-12-06** (`world/ground/scenes/eye.rs`; how it works in `docs/reference/how-it-works/ground.md`, "Lane DL2"). The build's own picks, proposed, not confirmed: a thing shows only 0.85 spreads above his class at his position; a group read shows a spread or more either way, with a miss of 1.5 − 0.05 × eye; the subtleties of work ethic and following (0.45) and of taking coaching, aptitude and a knack (0.7); the night call's practice set from April, May and the fall; the one-on-one pit as its own stop at your camp.
+
 - **What each place can show:**
   - the weight room: strength, lower body, work ethic, how the others follow him;
   - practice: motor, blocking, hands, toughness, taking coaching;
@@ -86,6 +88,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
   - who has heard (`who_else`) and who is Known or better with his coach.
 - **A memo:** when a lead you value has under 10 days on its clock, your coordinator writes.
 - **The look:** Claude's pick, Cain's to change.
+- **Built 2026-12-06** (`world/ground/window.rs`; how it works in `docs/reference/how-it-works/ground.md`, "Lane DL5"). On the lead card and the recruit file, for any kid you are ahead on, on Ground or not (`docs/design/national-recruiting.md`). The build's picks, proposed, not confirmed: who counts as a kid you value for the memo (a lead whose teller said he can play for you, a lead you worked, a board recruit you haven't offered), his calendar read a year ahead, three staffs named as close to his coach, Friday nights in season shown but never a memo, track meets on the card only.
 
 ### DL6: rivals who project
 
@@ -101,6 +104,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **The night call:** a call matters when your man's eye caught something on a kid your staff reads above your bar, whatever his stars (`week/phone.rs`, `matters`).
 - **The portal's tape:** goes best first by your staff's read where it has one, else the public's (`scouting/portal_tape.rs`).
 - **Assignments:** best now or projection, in `docs/design/national-recruiting.md`, NR14.
+- **Built** 2026-12-06 (`ground/week/road.rs`, `kid_weight`, `PROJ_STEP`, `PROJ_RANGE`; `week/phone.rs`, `special`, `tonight_ceiling`; `scouting/portal_tape.rs`, `order_read`; how it works in `docs/reference/how-it-works/ground.md`, "The plan", and `scouting.md`, the portal's tape). Sizes proposed, not confirmed. Not measured on a world (no world run in the brief). The coaches' calls name the best kid by the same weight; assignments are NR14's projection look.
 
 ### DL8: stories for every position
 

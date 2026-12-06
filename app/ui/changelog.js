@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.797", date: "6 Dec", title: "Learning aptitude: logic apart from instinct, GPA at about 0.5",
+    notes: [
+      "Book smarts and football instincts are now separate: a player with poor grades but a feel for the game reads the field just as fast as a straight-A student.",
+      "A quick learner picks up the scheme, the calls and communication faster; his decisions get a smaller boost.",
+      "Reading plays and anticipating them comes from instinct and reps, never from grades.",
+      "A hard worker with poor grades still out-develops a bright player who coasts.",
+      "Grades track how fast a kid learns a bit more closely, but home and school still matter.",
+    ],
+  },
+  {
     v: "0.2.796", date: "6 Dec", title: "Family calls: class limit, news since you arrived, urgency",
     notes: [
       "Recruits' families now call when it matters. Your first morning in a new job is no longer a pile of calls about old news, and only a call that can't wait stops the clock.",

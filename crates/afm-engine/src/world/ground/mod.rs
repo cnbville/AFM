@@ -52,6 +52,7 @@ pub mod staff;
 pub mod standing;
 pub mod stores;
 pub mod week;
+pub mod window;
 pub mod word;
 
 pub use memory::{Memory, Moment};
@@ -107,6 +108,12 @@ pub struct Ground {
     /// The day's class values for the coach's read (not saved).
     #[serde(skip)]
     pub(crate) classes: leads::Classes,
+    /// What your eye and your men's caught about kids in person (lane DL2,
+    /// `scenes::eye`), newest last. The program's.
+    pub noticed: Vec<scenes::eye::Noticed>,
+    /// The day's marks your eye reads a kid against (not saved).
+    #[serde(skip)]
+    pub(crate) marks: scenes::eye::Marks,
     /// Word on its way to a man's ties and his area (GR62), by the day it
     /// lands. The program's (each carries it).
     pub(crate) travel: Vec<word::Travel>,
@@ -135,6 +142,10 @@ pub struct Ground {
     /// Lane G9: your side of the race (signs, wavering commits, claims).
     /// The program's.
     pub race: race::Race,
+    /// The clock on the choice (DL5): the kids your coordinator wrote you
+    /// about, each with the day his date goes public (one memo a date).
+    /// The program's.
+    pub(crate) clocks: Vec<(u32, Date)>,
     /// Test switch: the seat's ground stands still (the same-world check).
     #[serde(skip)]
     pub(crate) off: bool,
@@ -263,6 +274,8 @@ pub(crate) fn close(w: &mut crate::world::World) {
     g.notq.clear();
     g.heads.clear();
     g.classes = Default::default();
+    g.noticed.clear();
+    g.marks = Default::default();
     g.travel.clear();
     g.ups.clear();
     g.week = Default::default();
@@ -272,6 +285,7 @@ pub(crate) fn close(w: &mut crate::world::World) {
     g.scenes = Default::default();
     g.staff = Default::default();
     g.race = Default::default();
+    g.clocks.clear();
 }
 
 /// A file from before lane G7: the high school coach's credit with each

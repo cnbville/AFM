@@ -309,12 +309,6 @@ pub(crate) fn watch(w: &mut World, id: u32, attrs: &[Attr], salt: u64) -> Vec<St
     let Some(i) = super::super::place(w, id) else { return Vec::new() };
     let e = your_eye(w);
     let d = w.today;
-    let sd = (3.0 * file::sharp(e)) as f32;
-    // What one day shows of him is that day (minor bug 338), the same in
-    // every catch of it: in person as on tape.
-    let form = super::GAME_SD * file::sharp(e);
-    let day = super::game_key("there", d.0);
-    let steady = super::session::lasting_eye(w, w.people[i].player.position);
     let mut lines = Vec::new();
     let mark = words::level_mark(w.people[i].stage);
     for (k, &a) in attrs.iter().enumerate() {
@@ -323,27 +317,50 @@ pub(crate) fn watch(w: &mut World, id: u32, attrs: &[Attr], salt: u64) -> Vec<St
         if u >= p_see {
             continue;
         }
-        let truth = w.people[i].player.attributes.get(a);
-        let noise = key_normal(w.options.seed as u64 ^ salt ^ 0x5EE ^ (d.0 as u64) << 24, id as u64 ^ (k as u64) << 40);
-        // Your eye's lasting misjudgment of him rides along (minor bugs 320
-        // and 352), the same as on tape: your eye at rest on his position.
-        let lean = super::lean_sd(steady, a);
-        let looked = form * key_normal(w.options.seed as u64 ^ 0x6A3E ^ day, id as u64 ^ (a.index() as u64) << 50);
-        w.scouting.film.catches.push(Catch {
-            id,
-            attr: a.index() as u8,
-            v: (truth + noise * sd as f64 + lean * super::eye_lean(w, id, a) + looked) as f32,
-            sd,
-            date: d,
-            by: 0,
-            key: 0,
-            lean: lean as f32,
-            game: day,
-            form: form as f32,
-        });
-        lines.push(words::cue(a, words::band(truth, mark)).to_string());
+        catch_one(w, i, a, k, salt);
+        lines.push(words::cue(a, words::band(w.people[i].player.attributes.get(a), mark)).to_string());
     }
     lines
+}
+
+/// A catch for one attribute your eye has already caught in person (lane
+/// DL2: the scene rolled it), on the same read a watch writes.
+pub(crate) fn caught(w: &mut World, id: u32, a: Attr, salt: u64) {
+    if let Some(i) = super::super::place(w, id) {
+        catch_one(w, i, a, 0, salt);
+    }
+}
+
+/// One catch in your file: the truth, your eye's spread, your lasting lean
+/// on him and the day's form.
+fn catch_one(w: &mut World, i: usize, a: Attr, k: usize, salt: u64) {
+    let id = w.people[i].player.id;
+    let e = your_eye(w);
+    let d = w.today;
+    let sd = (3.0 * file::sharp(e)) as f32;
+    // What one day shows of him is that day (minor bug 338), the same in
+    // every catch of it: in person as on tape.
+    let form = super::GAME_SD * file::sharp(e);
+    let day = super::game_key("there", d.0);
+    let steady = super::session::lasting_eye(w, w.people[i].player.position);
+    let truth = w.people[i].player.attributes.get(a);
+    let noise = key_normal(w.options.seed as u64 ^ salt ^ 0x5EE ^ (d.0 as u64) << 24, id as u64 ^ (k as u64) << 40);
+    // Your eye's lasting misjudgment of him rides along (minor bugs 320
+    // and 352), the same as on tape: your eye at rest on his position.
+    let lean = super::lean_sd(steady, a);
+    let looked = form * key_normal(w.options.seed as u64 ^ 0x6A3E ^ day, id as u64 ^ (a.index() as u64) << 50);
+    w.scouting.film.catches.push(Catch {
+        id,
+        attr: a.index() as u8,
+        v: (truth + noise * sd as f64 + lean * super::eye_lean(w, id, a) + looked) as f32,
+        sd,
+        date: d,
+        by: 0,
+        key: 0,
+        lean: lean as f32,
+        game: day,
+        form: form as f32,
+    });
 }
 
 /// What a choice shows (SK33).

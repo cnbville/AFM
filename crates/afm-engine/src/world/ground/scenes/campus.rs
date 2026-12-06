@@ -8,8 +8,7 @@
 //! coaches in the suite, and the call the night a kid decides.
 
 use super::Kind;
-use super::{LEAVE, State, put_doc, put_state, state};
-use crate::attributes::Attr;
+use super::{LEAVE, State, eye, put_doc, put_state, state};
 use crate::calendar::Date;
 use crate::world::folk::scene::{Scene, Who as SWho};
 use crate::world::folk::{self as folk, Team};
@@ -504,6 +503,7 @@ pub(super) fn hand(w: &mut World, prog: usize, s: &mut Scene, k: Kind) {
 const STATIONS: u32 = 1;
 const COACH: u32 = 2;
 const BROUGHT: u32 = 3;
+const PIT: u32 = 4;
 
 pub(super) fn setup_camp(w: &mut World, prog: usize, s: &mut Scene) -> bool {
     let d = s.date;
@@ -558,8 +558,11 @@ fn camp_picks(w: &World, s: &mut Scene, st: &State) {
     if !done("stations") {
         s.pick(STATIONS, "Walk the stations", "Watch", "", "The walk-up nobody listed, if your eye catches him");
     }
+    if !done("pit") {
+        s.pick(PIT, "Stand at the one-on-one pit", "Watch", "", "Hands, press, releases and routes, rep by rep");
+    }
     if !done("coach") {
-        s.pick(COACH, "Coach a group yourself", "Coach", "", "Up close: who stands out, the one-on-ones");
+        s.pick(COACH, "Coach a group yourself", "Coach", "", "Up close: who stands out, who fixes a point fast");
     }
     if !done("brought") && brought(w, st).is_some_and(|x| x.0.is_some()) {
         s.pick(
@@ -597,9 +600,15 @@ pub(super) fn answer_camp(w: &mut World, prog: usize, s: &mut Scene, code: u32) 
     match code {
         STATIONS => {
             let (eye, tired) = super::your_eye(w);
-            let line = stations(w, prog, &mut st, me, eye, tired, d);
+            let line = stations(w, prog, s, &mut st, me, eye, tired);
             s.narrate(line.clone());
             st.stops.push(("stations".into(), line));
+        }
+        PIT => {
+            let (eye, tired) = super::your_eye(w);
+            let line = pit(w, prog, s, &mut st, me, eye, tired);
+            s.narrate(line.clone());
+            st.stops.push(("pit".into(), line));
         }
         COACH => {
             let group = st
@@ -618,6 +627,10 @@ pub(super) fn answer_camp(w: &mut World, prog: usize, s: &mut Scene, code: u32) 
                 .map(|c| c.standouts.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(" "))
                 .unwrap_or_default();
             s.narrate(format!("{line} {stand}").trim().to_string());
+            let (eye, tired) = super::your_eye(w);
+            if let Some(read) = group_reads(w, s, &mut st, me, eye, tired) {
+                s.narrate(read);
+            }
             st.stops.push(("coach".into(), line));
         }
         BROUGHT => {
@@ -647,9 +660,10 @@ pub(super) fn answer_camp(w: &mut World, prog: usize, s: &mut Scene, code: u32) 
 }
 
 /// The stations: a camper nobody has, worth noticing, if your eye catches
-/// him (his speed at the lasers, how he moves), the way a film catch is
-/// rolled. He becomes a lead you found yourself.
-fn stations(w: &mut World, prog: usize, st: &mut State, me: Option<usize>, eye: f64, tired: f64, d: Date) -> String {
+/// him: the thing he stands out at most here (agility, footwork, hands),
+/// rolled on how hard it is to see (lane DL2, `eye`). He becomes a lead
+/// you found yourself.
+fn stations(w: &mut World, prog: usize, s: &Scene, st: &mut State, me: Option<usize>, eye: f64, tired: f64) -> String {
     let mut cand: Vec<(f64, usize)> = Vec::new();
     for &id in &st.ids {
         let Some(i) = folk::person(w, id) else { continue };
@@ -661,30 +675,78 @@ fn stations(w: &mut World, prog: usize, st: &mut State, me: Option<usize>, eye: 
         }
     }
     cand.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    let subtle = crate::world::scouting::film::words::subtle(Attr::Agility);
-    let mut seen = Vec::new();
-    for (_, i) in cand.into_iter().take(8) {
-        let id = w.people[i].player.id;
-        if !super::notice(w, eye, subtle, tired, &[0xCA5E, id as u64, d.0 as u64]) {
-            continue;
-        }
-        let name = w.people[i].name.clone();
-        let what = format!("{name} moves like nobody else in his group at the bag drills.");
-        crate::world::scouting::film::there::watch(w, id, &[Attr::Agility, Attr::Acceleration, Attr::Speed], 0xCA5F);
-        if leads::seen(w, me.map(|c| c as u32), id, d, format!("You saw him yourself at your camp: {what}")) {
-            st.leads.push(id);
-        }
-        st.kids.push(id);
-        seen.push(what);
-        if seen.len() == 3 {
-            break;
+    let kids: Vec<usize> = cand.into_iter().take(8).map(|x| x.1).collect();
+    let by = eye::Looker { man: me.map(|c| c as u32), yours: true, eye, tired };
+    let seen = eye::scan(w, s, eye::Place::Stations, &kids, by, Some("at your camp"), 0xCA5E, 3);
+    for (id, _, new) in &seen {
+        st.kids.push(*id);
+        if *new {
+            st.leads.push(*id);
         }
     }
     if seen.is_empty() {
         "You walk the stations. Good work everywhere, nobody you'd stop the drill for.".into()
     } else {
-        seen.join(" ")
+        seen.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(" ")
     }
+}
+
+/// The one-on-one pit (lane DL2): hand use, press, release and routes on
+/// every camper you haven't offered, the best film first. A kid nobody of
+/// yours has becomes a lead you found yourself.
+fn pit(w: &mut World, prog: usize, s: &Scene, st: &mut State, me: Option<usize>, eye: f64, tired: f64) -> String {
+    let mut cand: Vec<(f64, usize)> = Vec::new();
+    for &id in &st.ids {
+        let Some(i) = folk::person(w, id) else { continue };
+        if w.people[i].cal.offers.contains(&prog) {
+            continue;
+        }
+        let pct = leads::worth(w, prog, i).unwrap_or(0.0);
+        cand.push((pct, i));
+    }
+    cand.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let kids: Vec<usize> = cand.into_iter().take(12).map(|x| x.1).collect();
+    let by = eye::Looker { man: me.map(|c| c as u32), yours: true, eye, tired };
+    let seen = eye::scan(w, s, eye::Place::OneOnOnes, &kids, by, Some("in your camp's one-on-ones"), 0x1A1A, 3);
+    for (id, _, new) in &seen {
+        if !st.kids.contains(id) {
+            st.kids.push(*id);
+        }
+        if *new {
+            st.leads.push(*id);
+        }
+    }
+    if seen.is_empty() {
+        "You stand at the pit for a period. Reps won and lost, nothing you'd write down.".into()
+    } else {
+        seen.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(" ")
+    }
+}
+
+/// Coaching a group yourself (lane DL2): how fast each camper in it fixes
+/// a coaching point and his feel for the group's technique, read through
+/// your eye, high or low.
+fn group_reads(w: &mut World, s: &Scene, st: &mut State, me: Option<usize>, eye: f64, tired: f64) -> Option<String> {
+    let c = w.scouting.film.there.camp.as_ref()?;
+    let g = crate::world::coach::Group::ALL.get(c.group? as usize).copied()?;
+    let mut kids: Vec<usize> = c
+        .campers
+        .iter()
+        .filter_map(|&id| folk::person(w, id))
+        .filter(|&i| crate::world::coach::Group::of(w.people[i].player.position) == g)
+        .collect();
+    kids.sort_unstable();
+    let by = eye::Looker { man: me.map(|c| c as u32), yours: true, eye, tired };
+    let seen = eye::scan(w, s, eye::Place::Group, &kids, by, Some("coaching his group at your camp"), 0x6C0A, 3);
+    for (id, _, new) in &seen {
+        if !st.kids.contains(id) {
+            st.kids.push(*id);
+        }
+        if *new {
+            st.leads.push(*id);
+        }
+    }
+    (!seen.is_empty()).then(|| seen.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(" "))
 }
 
 fn camp_finish(w: &mut World, s: &mut Scene, st: &mut State) {

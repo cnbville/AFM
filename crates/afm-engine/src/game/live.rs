@@ -407,8 +407,9 @@ pub struct Pending {
     pub talked: Option<super::talk::Pick>,
 }
 
-/// A player waiting for a word (dialogue D6).
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+/// A player waiting for a word (dialogue D6). At most one comes to you at a
+/// stoppage, the costliest (lane J24); his position coach has the others.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct WordOffer {
     pub id: u32,
     pub mistake: super::talk::Mistake,
@@ -416,6 +417,13 @@ pub struct WordOffer {
     pub play: u32,
     /// The word your staff would give him.
     pub staff: super::talk::Pick,
+    /// For a pattern word, the small mistakes it counts and their plays.
+    #[serde(default)]
+    pub slips: Vec<(super::talk::Slip, u32)>,
+    /// The others waiting at this stoppage, whose position coaches have
+    /// the word before the snap.
+    #[serde(default)]
+    pub others: Vec<u32>,
 }
 
 /// The game's link to you. Kept in the save with the game: your settings
@@ -456,7 +464,8 @@ pub struct StopCtx {
     pub goal_to_go: bool,
     /// Your team trails.
     pub trailing: bool,
-    /// One of your players is waiting for a word (dialogue D6).
+    /// The one word at this stoppage that comes to you is waiting
+    /// (dialogue D6, lane J24).
     pub word: bool,
 }
 
