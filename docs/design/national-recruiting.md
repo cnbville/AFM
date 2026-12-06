@@ -165,4 +165,5 @@ One lane a fresh thread; lanes with no arrow between them run at once. The waves
 
 ## Cain's answers
 
-- 2026-12-06: "agreed" to the proposal and its lanes. NR13 built the same day.
+- 2026-12-06, 17:04 UTC: "agreed" to this proposal at its depth. NR13 and NR14 go ahead with the developer's loop's wave 1 (decisions section 42). Sizes stay proposed, not confirmed.
+- NR13 built 2026-12-06 (above).
