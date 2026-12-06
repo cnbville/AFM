@@ -1,5 +1,7 @@
 # Sanity check seed 402, a month by hand: the build plan for the 14 (2026-12-02)
 
+Part 2 is at the end of this file: the ten proposals from the big stretches played by hand (15 to 24, lanes J15 to J24), agreed by Cain on 2026-12-06.
+
 Source: "Proposals for Cain" in `sanity-check-seed402-hands-on.md`. Cain agreed to all 14 on 2026-12-02 ("agree on all, build propasal to start asap"). This file cuts them into lanes, says where each one starts in the code, what has to come first and what can run side by side. Planning only: nothing here is built, and passing a lane to a build thread is the coordinator's job with Cain's message attached.
 
 Rules that shape the cut (project instructions): one item per thread, a written brief with a fixed scope, the root cause in one or two sentences before any code, stop after two failed attempts, one final reply. Each lane updates its `docs/reference/how-it-works/` page and `GAPS.md` in its own PR and carries a patch note. Every outcome comes from attributes and relationships, the AI's coaches run on the same functions, and hidden numbers (a man's lean, his bar, true ratings) reach the screen only as your staff's words and ranges.
@@ -186,3 +188,144 @@ Proposed, not confirmed (his to change):
 ## Gaps noticed
 
 None new. The three things already agreed and not in the game as played (people coming to you, letters with doors, signing day hour by hour) are in `GAPS.md` and the fix plan, and are not lanes here.
+
+## Part 2: the big stretches, lanes J15 to J24 (2026-12-06)
+
+Source: "Proposals for Cain" in `sanity-check-seed402-hands-on-part2.md`, numbered 15 to 24. Cain agreed to all ten on 2026-12-06 ("agree onall"). This part cuts them into lanes the same way as the 14 above, under the same rules. A lane carries its proposal's number: proposal 15 is lane J15. Planning only: nothing here is built, and passing a lane to a build thread is the coordinator's job with Cain's message attached.
+
+Code pointers were read on main `2abcd73`. A lane checks them again before it builds.
+
+### What moved on main since the stretches were played
+
+The stretches were played on `762dd6b`. All fourteen lanes above have merged since, and so have T2 to T6. These change where the ten builds start:
+
+- **J7** (PR 781) built a ledger of what moved the class's places and a warning the day they run short. J16 reads what that warning does once the class is over, and starts there.
+- **T5** (the signing day board, `lane_signing.rs`, `app/ui/screens/signingday.js`). What J15, J16 and J17 change shows there too.
+- **T3 and T4** (PRs 774 and 755): holiday stops for your huge moments only, and what happened while you were away comes as one recap. J18 and J19 read both.
+- **J10** (PR 778): one record of what your staff did in your name. J16, J18 and J19 write to it.
+- **J3** (PR 749): your rulings are beats in the stories they touch. J19's ruling goes the same way.
+- **T2** (`lane_core/for_you.rs`, PR 769): "Next for you". J23 sits beside it and must not repeat it.
+
+### The lanes
+
+One lane per agreed item, under Cain's name for it. Size is a guess: S small, M medium, L large.
+
+| Lane | Item | Scope in one line | Starts at | Needs | Don't run with | Size |
+|---|---|---|---|---|---|---|
+| **J15** | One count for signing day | The signing stage counts the class's places on the same read of the roster as the board, for you and for every AI program | `recruiting.rs` (`run_signing_stage` with `RosterRead::new(w, stage, sign_year)`, against `class_outlook` with `RosterRead::today`), `world/counts.rs` (`places_left`, `left_of`) | Cain's yes to the measure's cost | J16 | M |
+| **J16** | A class over its places is mine to settle | The day the class goes over, the commitments without a place are named and stay on the list of what needs you until you settle it; left alone, your recruiting coordinator tells the last men on your board and the news says so | J7's warning (PR 781), `world/counts.rs` (`left_of`: the count is cut off at zero), `world/decisions.rs` (`Source::ClassPlace`, the item for a yes that waits for a place: the model), `front_office/college.rs` (the "flipped and signed with" line, `after_stage`), `lane_signing.rs` | J15 | J15, J17 (the board) | M |
+| **J17** | A mark on a recruit who cannot sign as things stand | A pill with its reason wherever you act on a recruit the NCAA would not qualify today | `front_office/college.rs` (`Eligibility::NonQualifier`, "Not qualified yet"), `app/ui/screens/fo-college.js` (the "Past the class" pill, `committable`), the dialog before an offer, a visit, a promise or a call (A1), the reveal | none | J16 (the board) | S |
+| **J18** | The spring install comes to me first | A staff meeting before spring practice opens: what each coordinator would install and why, what your own choice costs, and its date on the list of what needs you | `world/clock.rs` (the call of `systems::spring_install`), `world/systems.rs` (`spring_install`, `nfl_install`), `folk/dialogue.rs` (`staff_meeting_day`, the model), `world/decisions.rs` | none | none | M |
+| **J19** | A discipline ruling made while I am away is interim | While you are away your staff holds an arrested man out, and the ruling is your first open decision when you are back | `folk/arrests.rs` (`staff_arrest`, `rule` with `staff`, `due`), `world/decisions.rs`, T3's huge moments, J10's record | none | none | M |
+| **J20** | What I change on the call sheet holds in any weather | Your additions, cuts and order carry into the dry and the wet version unless you take them off one | `world/plans.rs` (`add_to_box`, the `YOURS`, `CUT` and `WET` marks, the draft's wet entries), `game/sheet.rs` (`off_call`, `def_call`), `app/ui/screens/gameplan.js` (the Dry and Wet switch) | none | J21 (`plans.rs`) | S |
+| **J21** | My plan changes come back after the game | After the game each change you made to the week's plan or sheet gets a line: how often it came up, what it did, and your coordinator's view where you overruled him | `world/plans.rs` (the `YOURS` and `CUT` marks, the if-thens, the instructions, the game rules), the play log, `app/ui/screens/gameday.js` ("Your calls and your staff's") | J20 | J20 (`plans.rs`), J22 (`gameday.js`) | M |
+| **J22** | The morning after a game is one page | The first stop after a game opens one page with what the game left behind, each part with its door | `app/ui/screens/gameplan.js` ("Keys to the game", "checked after the final whistle"), `lane_stories.rs` ("Your fourth downs as the bots read them"), `gameday.js` (the final screen and the game page), `people.js` (the team talk's button), the trainers' table | Cain's yes to one mock-up, J21 | J21 (`gameday.js`) | L |
+| **J23** | This week's unused levers, on Home | One row on Home with what is yours to do this week and not yet done, each with its door; it stops nothing | Home's page and rows (`app/ui/app.js`; the game side in `views.rs` and `lane_core/for_you.rs`), the team talk, the film hours, the plan's parts and game rules, the wet sheet | Cain's yes to one mock-up | other lanes on Home | M |
+| **J24** | Sideline words never stack | At most one word per stoppage comes to you, the costliest; his position coach says the others and the feed shows what he said | `game/flow.rs` (`scan_mistakes`, `word_due`), `game/talk.rs` (`Mistake`), the word's card in `app/ui/screens/talk.js` | none | engine lanes in `game/flow.rs` | S |
+
+### Each lane: the cause, the build, the proof
+
+#### J15. One count for signing day
+
+- **The cause** (traced in lane O4, seen in play, report 2.1). The board and your staff's commitments read the class plan on today's roster (`class_outlook`, `RosterRead::today`). The signing stage matches the class against a plan on its own read (`run_signing_stage`, `RosterRead::new(w, stage, sign_year)`). Where the two differ on who leaves, a commitment the board had a place for falls through. In run B the board said "1 place left" and the day's letter "19 of the 16 places" on the same morning.
+- **The build.** One read for both, the board's, as Cain picked. The signing stage takes the class's places from the same function as the board, for every program, yours and the AI's. The lane also lists the other numbers seen that morning (the roster chip, the class plan's room, the news line, the day's letter; report 2.1) and says for each what it counts. Making those one is in this lane only where it is the same read.
+- **The proof.** A test that the board's places and the signing stage's are the same number on the morning of each signing day, for every FBS program of a small world. A measure on that world before and after: signees by program and class, classes over their places, commitments that fall through at signing. It changes the AI's signings, so the lane says the run's cost first and waits for Cain's yes. `GAPS.md`'s entry "The signing stage reads its class plan on another roster read than the board's" goes when this is built.
+
+#### J16. A class over its places is mine to settle
+
+- **The cause** (seen in play, report 2.1; code read). The count of places is cut off at zero (`world/counts.rs`, `left_of`), so no screen shows that the class is over or which commitment has no place. The room is a sum of each man's chance to be back, and it moves overnight: 8 to spare to none on 1 Feb, with five commitments held. On signing day a man without a place signs elsewhere and the news says he "flipped" (`front_office/college.rs`), the same words as for a man who chose another school.
+- **The build.** The day the class goes over, the commitments without a place are named, in one item on the list of what needs you (`world/decisions.rs`, beside `Source::ClassPlace`, which holds a yes that waits for a place). It stays until you make room or tell a man there is no place. Telling him is a talk with him and his family, and it counts with them and with his high school coach through the built stores. Left alone to signing day, your recruiting coordinator tells the last men on your board, the morning report (J10) says so, and the news says the school had no place for him. AI programs run on the same rule, and the world's news uses the same words for them.
+- **The proof.** A career test: a class one over opens the item with the right man named; making room closes it; left alone, the coordinator's act is in the morning report and no news line calls it a flip. A count on J15's small world of signing-day lines by cause: chose another school, or no place.
+- Real life has more ways to settle it (a grayshirt, a walk-on place). Where the game has one built, it is an answer on the item. Where not, the lane adds it to `GAPS.md`.
+
+#### J17. A mark on a recruit who cannot sign as things stand
+
+- **The cause** (report 2.2; code read). The signing stage skips an offer to a man the NCAA would not qualify (`run_signing_stage`). The game says so once, in the toast when you make the offer yourself, and in one line among his file's details ("1.98 core GPA · Not qualified yet"). A man your coordinator offered never shows it where you act on him.
+- **The build.** A pill with its reason, in the look of "Past the class", on the board's row, the file's head, Find, the signing day board and the reveal, and one line in the dialog before an offer, a visit, a promise or your own time goes to him. The words are your staff's and name what he needs, as his file shows it. The pill goes the day he qualifies.
+- **The proof.** A screen test for each place the pill shows, and one that it clears when his grades clear.
+- Not in this lane: a real recruit under the line signs and has until he enrolls to qualify (`GAPS.md`). It is real life, so it needs no question, only its own lane. If it is built first, the pill names the risk instead. Either order works.
+
+#### J18. The spring install comes to me first
+
+- **The cause** (report 2.3; code read). The install runs once, on the morning spring practice opens (`world/clock.rs` calls `systems::spring_install`), from your guidelines as they stand. With none set, your staff's choice goes in. No meeting, letter or date names that morning, and a change after it counts next spring. The only staff meeting in the game is the one after a game.
+- **The build.** A staff meeting before spring practice opens, in the form of the built one (`folk/dialogue.rs`, `staff_meeting_day`): each coordinator says what he would install and why, from the game's own read of your men by job (`world/systems.rs`, as your staff's words and ranges), and what your own choice would cost in fit and in what your staff and players know. Your answer sets the guideline the install reads. The meeting's date is on the list of what needs you and among holiday's huge dates. Handed to your staff or left alone, the install runs as today and the morning report says what went in and why. The same meeting comes at every seat before its own install (the NFL's is `nfl_install`; the lane reads where high school's runs). AI head coaches choose by the same function as today.
+- **The proof.** A career test: the meeting opens before the first spring practice, each answer installs what it says, and Identity shows the same system and the same cost before and after. No world measure: the AI's installs do not change.
+
+#### J19. A discipline ruling made while I am away is interim
+
+- **The cause** (report 4.5; code read). While you are away an arrest is handed to your staff, and they rule by their own standard: indefinitely for violence, else the charge's game (`folk/arrests.rs`, `staff_arrest`, `rule` with `staff`). The game's own measure for the charge in play was two games (`due`). A ruling cannot be taken back, and the only "Reinstate him" picks are in the court-day scene.
+- **The build.** While you are away your staff holds the man out of practice and games and rules nothing. A matter you hand to your staff yourself is still theirs to rule, as today. The ruling is your first open decision when you are back, with your staff's recommendation and the usual measure for the charge in their words. The hold and your ruling are beats in his story (J3) and lines in the morning report (J10). AI programs' rulings do not change.
+- **The proof.** A career test: an arrest during a holiday leaves the man held with no ruling; the return opens the decision first; the ruling you make is the one in force.
+- **Built** 2026-12-06 (`world/folk/arrests.rs`, `hold`, `held_since`, `usual`; `world/folk/scene.rs`, `sweep`, `loud`; `world/decisions.rs`, `RULING_WAITS`; `rules::carry_out` with `Over::Arrest::held`; `storylines::decided::held`; four tests in `tests/discipline.rs`; how it works in `docs/reference/how-it-works/people.md`, "A ruling while you are away is interim"). Away means any sweep of the clock past an arrest meeting you did not hold or hand on (a holiday, a day finished from the live game, a jump). The court day comes into it too: a case settled while he is still held closes the arrest meeting and counts the hold as time out. The hold keeps him out of games only, as a suspension does; neither reaches the practice week (`GAPS.md`). Picks proposed, not confirmed: a starter is last season's starter, sits and suspensions count the held games as served, a lighter ruling is weighed as at least the games he sat, the hold's words.
+- Beside this lane, not in it: a suspension you made indefinite yourself has no way back before the court day, though the pick's own hint promises one (`GAPS.md`, high). It is real life and sits in the same file. It is its own item unless it turns out to be a small fix inside this lane's code.
+
+#### J20. What I change on the call sheet holds in any weather
+
+- **The cause** (report 1.3; code read). A play you add goes on the version on screen only (`world/plans.rs`, `add_to_box`, the `WET` mark). The wet version is a copy of your coordinator's calls in the downs and red zone boxes, with no opening script. In rain, snow or wind of 15 mph or more both callers read the wet version (`game/sheet.rs`, `off_call`, `def_call`). So your script is not read, and a call of yours that is only on the dry version plays as barely practised (0.35 more plan load; `game/flow.rs`, `run_scrimmage_call`).
+- **The build.** Your additions, cuts and order apply to both versions, with a switch on each of them for a change you want on one sheet only. The wet version gets an opening script: yours when you set one, with your coordinator's cut mark on a play he would not call in the wet. AI staffs' drafts do not change.
+- **The proof.** Unit tests: an addition on the dry version is on the wet one with your mark; a cut on one is a cut on both; a game in rain opens with your script; your added play carries no extra plan load. `engine_hash` shows AI games play the same.
+- Not in this lane: the forecast in the plan, which would tell you which version is up. It is designed and not built (`docs/design/plays-and-tactics.md`, topic 5).
+
+#### J21. My plan changes come back after the game
+
+- **The cause** (report 1.2). The plan keeps your marks (`world/plans.rs`, `YOURS`, your coordinator's `CUT`), your if-thens, your instructions and your game rules, and the play log has every call. Nothing joins them after the game. Of five changes that week one came back by name, an if-then in the live feed. The keys check covers your staff's four keys only.
+- **The build.** After the game each change you made to the week's plan or sheet gets one line from the play log: how often it came up and what it did, in the numbers the game page already uses, and your coordinator's view in his own words where you overruled him. A change that never came up says so. The lines sit on the game page beside "Your calls and your staff's", and on J22's page once it is in. Nothing in the world changes.
+- **The proof.** A game test with a play kept against a cut mark, an added play, an if-then and an instruction, each line checked against the play log.
+
+#### J22. The morning after a game is one page
+
+- **The cause** (report 6.2). What a game leaves behind is on four screens and nothing points to them: the keys check under the next opponent's plan (`gameplan.js`), your fourth downs on Media (`lane_stories.rs`), the team talk behind a button on People, your calls against your staff's on the game page. "Finish the day" went from Saturday evening to Monday.
+- **The build.** The first stop after a game is the morning after, and it opens one page: the keys check, your calls against your staff's, J21's lines, your fourth downs, the trainers, and the door to the team talk. Every part is the built view with a door to its full screen. Full screens stay full. The page leaves room for the two designed parts that are not built: the postgame talk and the next day's position grades (`docs/design/game-day.md`, topic 11).
+- **The proof.** A screen test after a win and after a loss, at each seat, and after a game your staff ran.
+- Starts with one mock-up for Cain's yes, as J14 did.
+- **Mock-up (2026-12-06).** https://claude.ai/artifact/N44zLPCSfWqLPj9KPdrUbs, sources in the project folder at `afm/sanity-check-402/j22-j23-mockup/`. The morning after the UConn win you called (Sun 29 Aug 2027) and after the Michigan State loss your staff ran (Sun 12 Sep 2027, numbers read from the save), with J23's row on Home and its states through the week. Cain agreed to the mock-up and its six picks on 2026-12-06 ("agreed"): 1. **When it opens.** Finishing game day stops at 8 AM the next morning, once the trainers' list is in (Sunday in college, Saturday in high school, Monday in the NFL), not on Monday. 2. **Where it lives.** The first tab on Game day until the next kickoff; Home's "Last game" panel links to it; no new sidebar row. 3. **Still open from the game.** The press conference and the postgame notes show on the page too, and stay in the inbox. 4. **Where J23's row sits.** Full width on Home, under the Go to buttons, above the cards. 5. **Film.** It shows only while there is tape not yet studied. 6. **Bye weeks.** The row shows only what exists that week (the team talk); the plan, game rules and the wet sheet come back on plan day. The made-up values (dashed gold underline) are only there to show the shape; the build reads the game.
+
+#### J23. This week's unused levers, on Home
+
+- **The cause** (report 6.2). Some levers are yours every week, and nothing says when one is untouched: the team talk (found in the third week), the four-minute rule at the bottom of the plan's third column, the wet sheet. Home shows what needs you (T1) and what comes next (T2). Neither lists what you could still do.
+- **The build.** One row on Home: what is yours to do this week and not yet done, each with its door. The report's five: the team talk, film hours left, plan parts not yet looked at, game rules still on "Staff", a wet sheet never opened. It is not the list of what needs you: nothing on it stops Continue.
+- **The proof.** A screen test: each lever shows while unused and goes when used or handed to your staff.
+- Starts with one mock-up for Cain's yes. It can share J22's canvas.
+
+#### J24. Sideline words never stack
+
+- **The cause** (report 3.6; code read). A word is due after a costly mistake, or once for each player at his third small one (`game/flow.rs`, `scan_mistakes`, `word_due`). Nothing limits how many come at one stoppage: eight in one game, three before one snap with 2:34 left. The card does not name the mistakes.
+- **The build.** At most one word per stoppage comes to you: the one for the costliest mistake. His position coach says the others, and the feed shows what he said. The lane reads what a word does today in a game your staff runs, and the position coach's word works that way. In the same code, the card names the mistakes it counts. Simmed games and AI games do not change.
+- **The proof.** A live game test with three words due at one stoppage: one card and two feed lines. `engine_hash` on simmed games.
+
+### Order
+
+- J15 before J16.
+- J16 and J17 both change the board: one after the other, J17 first since it is small and needs nothing.
+- J20 before J21 (both in `plans.rs`).
+- J21 before J22 (both in `gameday.js`, and J22 waits for its mock-up anyway).
+- J22 and J23 each wait for Cain's yes to a mock-up. One mock-up thread can draw both.
+
+### Waves
+
+Rolling, as above: start a lane the hour its "Needs" is merged and its "Don't run with" is not running.
+
+| Wave | Lanes | Why they fit together | What Cain sees in play when it lands |
+|---|---|---|---|
+| 1 | **J15**, **J17**, **J18**, **J19**, **J20**, **J24**, and the mock-up for J22 and J23 | The signing stage, the recruit's pill, the install, the arrest ruling, the call sheet and the live game's stops share no functions | Signing day and the board count the same places. A recruit who cannot sign says so wherever I act on him. A staff meeting asks me what to install before spring practice. A man arrested while I am away waits for my ruling. My script is called in the rain. One word per stoppage. |
+| 2 | **J16**, **J21** | J16 after J15 and J17, J21 after J20 | The men my class has no place for are named, and it is mine to settle. Each change I made to the plan comes back after the game. |
+| 3 | **J22**, **J23** | Each after its mock-up; J22 after J21 | The morning after a game is one page. Home says what I have not used this week. |
+
+Ten lanes, one thread each, and one mock-up thread: three small, six medium, one large. Only J15 needs a world run, on a small test world.
+
+### Picks taken for Cain in this part
+
+The ten proposals are agreed as written. Everything below is proposed, not confirmed (his to change):
+
+1. **J22 and J23 start with one mock-up for his yes**, as J14 did. The other eight build straight from this plan.
+2. **J15's measure runs on a small test world.** The lane says its cost and waits for his yes.
+3. **J16 names the last of your commitments on your board** as the men without a place.
+4. **J18's meeting comes seven days before spring practice opens**, at every seat before its own install.
+5. **J19: an arrest of a starter is among holiday's huge moments.** Games a man misses while held count toward the ruling.
+6. **J21 counts these changes:** a play added, a play kept against a cut mark, a play you cut, the script's order, an if-then, a player instruction, a game rule.
+7. **J23 shows the report's five levers**, and one you leave to your staff on purpose can be hidden for the season.
+8. **J24: the costliest mistake is the one whose play lost the most**, as the game page counts a play's worth.
+
+### Not lanes here
+
+Already designed or agreed, and missing in the game as played (the report's own list): what a practice gives back, game morning, the forecast in the plan, halftime changes, the postgame talk and the next day's grades. Each needs a place in the build order, not a decision. The report's gaps are in `GAPS.md` under "the big stretches by hand".

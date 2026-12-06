@@ -86,6 +86,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
   - who has heard (`who_else`) and who is Known or better with his coach.
 - **A memo:** when a lead you value has under 10 days on its clock, your coordinator writes.
 - **The look:** Claude's pick, Cain's to change.
+- **Built 2026-12-06** (`world/ground/window.rs`; how it works in `docs/reference/how-it-works/ground.md`, "Lane DL5"). On the lead card and the recruit file, for any kid you are ahead on, on Ground or not (`docs/design/national-recruiting.md`). The build's picks, proposed, not confirmed: who counts as a kid you value for the memo (a lead whose teller said he can play for you, a lead you worked, a board recruit you haven't offered), his calendar read a year ahead, three staffs named as close to his coach, Friday nights in season shown but never a memo, track meets on the card only.
 
 ### DL6: rivals who project
 
@@ -101,12 +102,14 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **The night call:** a call matters when your man's eye caught something on a kid your staff reads above your bar, whatever his stars (`week/phone.rs`, `matters`).
 - **The portal's tape:** goes best first by your staff's read where it has one, else the public's (`scouting/portal_tape.rs`).
 - **Assignments:** best now or projection, in `docs/design/national-recruiting.md`, NR14.
+- **Built** 2026-12-06 (`ground/week/road.rs`, `kid_weight`, `PROJ_STEP`, `PROJ_RANGE`; `week/phone.rs`, `special`, `tonight_ceiling`; `scouting/portal_tape.rs`, `order_read`; how it works in `docs/reference/how-it-works/ground.md`, "The plan", and `scouting.md`, the portal's tape). Sizes proposed, not confirmed. Not measured on a world (no world run in the brief). The coaches' calls name the best kid by the same weight; assignments are NR14's projection look.
 
 ### DL8: stories for every position
 
 - **Who opens a rise story:** every starter, ranked by the season grade the world already keeps for honors (`recruiting.rs`, `honors`, `last_performance`; the pros' grades the same way), among starters at his spot. The five stats stay as the lines that fit (`storylines/detect/weekly.rs`).
 - **What the line names:** where he came from. His stars, his offers, the program that believed first, the round he went in.
 - **Your find:** when the story is about one, it names you.
+- **Built** 2026-12-06 (`world/storylines/detect/rises.rs`; how it works in `docs/reference/how-it-works/people.md`, "Rise stories for every position"). The read is the honors voters' stats-and-film read against the ten best at his spot, at college the position awards' (`college::award_stats`), since `last_performance` is drawn at fall camp and reads no game. Bands proposed, not confirmed.
 
 ### DL9: credit that lands
 
@@ -117,6 +120,8 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **Your own job market and reputation as a coach** belong to Cain's new coach design (his rule: nothing built on the current coach system). DL9 hands it the finder record as an input.
 
 ### DL10: draft grades and looking back
+
+Built 2026-12-06 (`world/scouting/grades.rs`; how it works in `docs/reference/how-it-works/draft.md`, "Draft grades and looking back", and `recruiting.md`, "Four years on"). Choices taken in the build, proposed, not confirmed: the re-grade comes the day after the draft three years on, one verdict for the league (what the men did is the same for every desk) with each desk's weekend letter checked against it; the class re-rank comes the day after the draft four years on, once for the services together; the sizes in the code's knobs.
 
 - **The day after:** each public draft desk (`scouting/public.rs`) grades every club's class against its own board.
 - **Three years on:** it grades the class again on what the men became (the look-back's own outcome rank, `scouting/lookback.rs`), with a "steals" line. That is news, and a line for your club.
@@ -153,4 +158,4 @@ One lane a fresh thread; lanes with no arrow between them run at once.
 
 ## Cain's answers
 
-None yet.
+- 2026-12-06: the 12 problems agreed ("i like it, build a propasal to implement it asap"). Wave 1 goes ahead as listed (decisions section 42). Sizes stay proposed, not confirmed.

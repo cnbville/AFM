@@ -121,7 +121,7 @@ fn an_indefinite_suspension_after_an_arrest_waits_on_the_courts() {
         outcome: None,
     });
     let sid = story(&mut w, team, K::Arrest, Who::Player(who), None, 2);
-    rule(&mut w, team, i, Over::Arrest { charge: charge.into(), case: d, court: false }, Response::Indefinite);
+    rule(&mut w, team, i, Over::Arrest { charge: charge.into(), case: d, court: false, held: 0 }, Response::Indefinite);
     let beats = today(&w, sid);
     assert!(
         beats.iter().any(|b| b.text.contains("indefinitely") && b.text.contains("following his arrest")),

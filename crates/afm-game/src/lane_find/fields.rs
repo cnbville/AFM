@@ -23,7 +23,7 @@ use afm_engine::world::front_office::college as desk;
 use afm_engine::world::hs_year::{HsLine, HsStat};
 use afm_engine::world::records::Stat;
 use afm_engine::world::scouting::readers::{self, Staff};
-use afm_engine::world::scouting::{Kind, file, services};
+use afm_engine::world::scouting::{Kind, file, services, signs};
 use afm_engine::world::{Person, Stage, Visit, World, geo, key_normal, key_uniform};
 use serde_json::{Value, json};
 
@@ -362,6 +362,8 @@ pub const MEDICAL: [&str; 4] = ["Failed", "Major concern", "Minor concern", "Cle
 pub const FRAME: [&str; 4] = ["Filled out", "Some room", "Room to grow", "Lots of room"];
 pub const REGIONS: [&str; 4] = ["Northeast", "Midwest", "South", "West"];
 pub const SPORTS: [&str; 5] = ["None", "Baseball", "Basketball", "Wrestling", "Track"];
+/// A parent who played (NR13), from his stored bloodline.
+pub const PARENT: [&str; 3] = ["No", "College", "NFL"];
 pub const DECIDER: [&str; 4] = ["He decides", "His parents", "His grandparents", "A trainer around him"];
 pub const VS: [&str; 3] = ["You're lower", "Level", "You're higher"];
 pub const FIT: [&str; 3] = ["Poor fit", "Fits", "Good fit"];
@@ -523,6 +525,25 @@ pub fn catalog(seat: Seat, w: &World) -> Vec<Group> {
                 Field::new("shot", "Shot put (ft)", FKind::Num).dp(1),
                 Field::new("hoops", "Basketball points a game", FKind::Num).dp(1),
                 Field::new("wrestle", "Wrestling wins", FKind::Num),
+            ],
+        });
+    }
+    if college {
+        // The signs real staffs see on a profile with no file of their own
+        // (national recruiting NR13): a year's growth on his rosters, a
+        // parent who played, and the signs' points NR14's projection
+        // assignments rank by.
+        g.push(Group {
+            name: "Signs of growth",
+            id: "NR13",
+            fields: vec![
+                Field::new("signs", "Signs of growth (points)", FKind::Num).dp(1),
+                Field::new("grew_in", "Grown in a year (in)", FKind::Num),
+                Field::new("beyond", "Grown past a boy his age (in)", FKind::Num).dp(1),
+                Field::new("grew_lb", "Gained in a year (lb)", FKind::Num),
+                Field::new("ht_ago", "Height listed a year ago (in)", FKind::Num),
+                Field::new("wt_ago", "Weight listed a year ago", FKind::Num),
+                Field::new("parent", "A parent who played", FKind::Word).opts(&PARENT),
             ],
         });
     }
@@ -868,6 +889,13 @@ pub fn value(ctx: &Ctx, i: usize, k: &str) -> Val {
                 .filter(|h| h.level.is_college() && h.playing_time == afm_engine::player::PlayingTime::Starter)
                 .count() as f64,
         ),
+        "signs" => signs_points(ctx, i).map_or(Val::None, Val::N),
+        "grew_in" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.inches)),
+        "beyond" => growth(ctx, i).map_or(Val::None, |g| Val::N((g.past() * 10.0).round() / 10.0)),
+        "grew_lb" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.pounds)),
+        "ht_ago" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.ago.ht)),
+        "wt_ago" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.ago.wt)),
+        "parent" => Val::N(parent(p) as f64),
         "room" => frame_read(ctx, i).map_or(Val::Unseen, Val::N),
         "frame" => frame_read(ctx, i).map_or(Val::Unseen, |r| Val::N(frame_word(r) as f64)),
         "missed" => Val::N(p.player.history.iter().map(|h| h.games_missed as f64).sum()),
@@ -1394,6 +1422,31 @@ fn age_at_draft(ctx: &Ctx, i: usize) -> f64 {
 fn early_entrant(ctx: &Ctx, i: usize) -> bool {
     let p = ctx.p(i);
     p.stage == Stage::Declared && p.college_seasons < 4 && !p.cal.graduated
+}
+
+// --- Signs of growth (national recruiting NR13) ---------------------------------------------
+
+/// His growth since his roster listing about a year ago (NR13): public,
+/// read off two listings, so no file is needed (`scouting::signs::growth`).
+pub fn growth(ctx: &Ctx, i: usize) -> Option<signs::Growth> {
+    signs::growth(ctx.w, i)
+}
+
+/// A parent who played (NR13): 0 no, 1 college, 2 the NFL.
+pub fn parent(p: &Person) -> usize {
+    use afm_engine::world::background::Bloodline;
+    match p.family().bloodline {
+        Bloodline::None => 0,
+        Bloodline::CollegePlayer => 1,
+        Bloodline::NflPlayer => 2,
+    }
+}
+
+/// His public signs of growth in points (NR13 and NR14, the one score a
+/// projection assignment ranks by, `scouting::signs::projection`), to a
+/// tenth.
+pub fn signs_points(ctx: &Ctx, i: usize) -> Option<f64> {
+    signs::projection(ctx.w, i).map(|x| (x * 10.0).round() / 10.0)
 }
 
 // --- Frame (FS17) ---------------------------------------------------------------------------

@@ -193,6 +193,12 @@ fn conference_at(w: &World, prog: u32, year: i32) -> String {
 }
 
 pub fn draft_data(w: &World, args: &Value) -> Value {
+    // The desks' grades and the re-grade three years on (lane DL10).
+    if args.get("tab").and_then(Value::as_str) == Some("grades") {
+        let mut v = super::class_grades::draft_grades(w, args);
+        v["tab"] = json!("grades");
+        return v;
+    }
     let c = w.tally_classes();
     let thru = through(w);
     let mut years: Vec<i32> = c.picks.iter().map(|p| p.year).collect();
@@ -386,6 +392,13 @@ fn signed_ratings(w: &World) -> HashMap<u32, f64> {
 }
 
 pub fn recruit_data(w: &World, args: &Value) -> Value {
+    // The services' look back at a class four years on (lane DL10).
+    if args.get("tab").and_then(Value::as_str) == Some("regrade") {
+        let mut v = super::class_grades::class_regrade(w, args);
+        v["tab"] = json!("regrade");
+        v["division"] = json!(Division::FBS.name());
+        return v;
+    }
     let c = w.tally_classes();
     let thru = through(w);
     let division = division_arg(w, args);

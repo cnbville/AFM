@@ -38,6 +38,32 @@ pub struct Assignment {
     pub who: u32,
     pub target: Target,
     pub since: Date,
+    /// What to look for on a state or a position group at a college
+    /// (national recruiting NR14): the best now, or projection.
+    #[serde(default)]
+    pub look: Look,
+}
+
+/// What a college assignment to a state or a group looks for (NR14).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Look {
+    /// The best now: offers and visits first, then stars and how near (the
+    /// board's order).
+    #[default]
+    Now,
+    /// Projection: the kids your staff reads as growing past your level's
+    /// bar, then the unread kids with the most public signs of growth
+    /// (`signs`), never stars or footprint.
+    Projection,
+}
+
+impl Look {
+    pub fn words(self) -> &'static str {
+        match self {
+            Look::Now => "Best now",
+            Look::Projection => "Projection",
+        }
+    }
 }
 
 /// A standing instruction to your director or coordinator (calendar topic
@@ -105,6 +131,11 @@ pub struct Dept {
     /// call fits, which its portal duty goes after (`portal_tape`).
     #[serde(default)]
     pub portal: PortalBoard,
+    /// The tapes you sent to your personnel staff's film study from Find
+    /// recruits (national recruiting NR14): player id and the day you sent
+    /// him, oldest first. Worked first on Mondays (`sent_film`).
+    #[serde(default)]
+    pub film_list: Vec<(u32, Date)>,
 }
 
 /// Your staff's portal board (lane J11): the program it is for, the day it
@@ -754,7 +785,10 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
                 .filter(|a| (PERSONNEL..PERSONNEL + staff.len() as u32).contains(&a.who))
                 .map(|a| a.who)
                 .collect();
-            film_slice(w, prog, d, &board, staff.len(), hudl, &away);
+            // The tapes you sent from Find recruits first (NR14), out of
+            // the free staffers' shares of the board.
+            let used = sent_film(w, prog, d, &board, staff.len(), hudl, &away);
+            film_slice(w, prog, d, &board, staff.len(), hudl, &away, &used);
             assigned_film(w, prog, d, &board, staff.len(), hudl);
         }
         if wd == Weekday::Tue && matches!(period, Period::Contact | Period::Evaluation | Period::Quiet) {
@@ -845,17 +879,153 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
     }
 }
 
+/// Each staffer's share of a Monday's film: a quarter of the board, split
+/// among the `n` staffers.
+fn film_share(board: usize, n: usize) -> usize {
+    ((board / 4).max(1)).div_ceil(n.max(1)).max(1)
+}
+
+/// How many tapes your personnel staff gets through on a Monday from your
+/// film list (NR14): each free staffer's share of the board.
+pub fn film_per_monday(w: &World, prog: usize) -> usize {
+    let n = readers::personnel(w, prog).len();
+    if n == 0 {
+        return 0;
+    }
+    let away =
+        w.scouting.dept.assignments.iter().filter(|a| (PERSONNEL..PERSONNEL + n as u32).contains(&a.who)).count();
+    film_share(watch(w, prog).len(), n) * n.saturating_sub(away)
+}
+
+/// The most tapes your film list holds.
+pub const FILM_LIST_MAX: usize = 150;
+
+/// Sends players from Find recruits to your personnel staff's film study
+/// (NR14): they go on the film list, which the staff works first on
+/// Mondays. Recruits, junior college players and portal entrants: a man
+/// with no tape your staff can get, or already on the list, is left off.
+pub fn send_to_film(w: &mut World, ids: &[u32]) -> Result<String, String> {
+    let Some(Staff::Program(prog)) = readers::seat_staff(w) else {
+        return Err("Only a college staff studies recruits' film.".into());
+    };
+    if readers::personnel(w, prog).is_empty() {
+        return Err("You have no personnel staff to study film: watch them yourself.".into());
+    }
+    let d = w.today;
+    let (mut sent, mut there, mut none) = (0usize, 0usize, 0usize);
+    for &id in ids {
+        let Some(i) = super::place(w, id) else { continue };
+        let q = &w.people[i];
+        let filmable = matches!(q.stage, Stage::HighSchool | Stage::PrepSchool)
+            || (q.stage == Stage::College && q.college != Some(prog));
+        if !filmable || super::own::film_cost(w, id).is_err() {
+            none += 1;
+            continue;
+        }
+        if w.scouting.dept.film_list.iter().any(|x| x.0 == id) {
+            there += 1;
+            continue;
+        }
+        if w.scouting.dept.film_list.len() >= FILM_LIST_MAX {
+            break;
+        }
+        w.scouting.dept.film_list.push((id, d));
+        sent += 1;
+    }
+    let list = w.scouting.dept.film_list.len();
+    if sent == 0 {
+        return Err(if there > 0 {
+            "They're on your film list already.".into()
+        } else if list >= FILM_LIST_MAX {
+            format!("Your film list is full ({FILM_LIST_MAX}): let your staff get through it first.")
+        } else {
+            "None of them has tape your staff can get.".into()
+        });
+    }
+    let per = film_per_monday(w, prog).max(1);
+    let mondays = list.div_ceil(per);
+    let mut text = format!(
+        "{sent} sent to your personnel staff's film study. {list} on the list; they work it first on Mondays, about {per} a Monday, so {}.",
+        if mondays <= 1 {
+            "all of it on the next Monday".to_string()
+        } else {
+            format!("about {mondays} Mondays for the whole list")
+        }
+    );
+    if there > 0 {
+        text.push_str(&format!(" {there} already on it."));
+    }
+    if none > 0 {
+        text.push_str(&format!(" {none} with no tape to get."));
+    }
+    Ok(text)
+}
+
+/// Monday's film study from your film list (NR14), oldest first: each
+/// free staffer takes up to his share of the board, and what he takes from
+/// the list he leaves undone on the board (`film_slice`). A man who has
+/// gone from the world, or signed with you, comes off the list. Returns
+/// the tapes each staffer did.
+fn sent_film(w: &mut World, prog: usize, d: Date, board: &[usize], n: usize, hudl: bool, away: &[u32]) -> Vec<usize> {
+    let mut used = vec![0usize; n];
+    if w.scouting.dept.film_list.is_empty() || n == 0 {
+        return used;
+    }
+    let share = film_share(board.len(), n);
+    let free: Vec<usize> = (0..n).filter(|&k| !away.contains(&(PERSONNEL + k as u32))).collect();
+    let mut done: Vec<u32> = Vec::new();
+    let mut turn = 0usize;
+    for (id, _) in w.scouting.dept.film_list.clone() {
+        let Some(i) = super::place(w, id) else {
+            done.push(id);
+            continue;
+        };
+        let q = &w.people[i];
+        if !(matches!(q.stage, Stage::HighSchool | Stage::PrepSchool) || q.stage == Stage::College)
+            || q.college == Some(prog)
+        {
+            done.push(id);
+            continue;
+        }
+        let Some(k) = (0..free.len()).map(|x| free[(turn + x) % free.len()]).find(|&k| used[k] < share) else {
+            break;
+        };
+        turn += 1;
+        film_look(w, prog, d, i, PERSONNEL + k as u32, hudl);
+        used[k] += 1;
+        done.push(id);
+    }
+    w.scouting.dept.film_list.retain(|x| !done.contains(&x.0));
+    used
+}
+
 /// One Monday's film study by the personnel staff: a quarter of the board
-/// each week, shared out among the `n` staffers.
-fn film_slice(w: &mut World, prog: usize, d: Date, board: &[usize], n: usize, hudl: bool, away: &[u32]) {
+/// each week, shared out among the `n` staffers, less what each did from
+/// your film list (`used`).
+#[allow(clippy::too_many_arguments)]
+fn film_slice(
+    w: &mut World,
+    prog: usize,
+    d: Date,
+    board: &[usize],
+    n: usize,
+    hudl: bool,
+    away: &[u32],
+    used: &[usize],
+) {
     let slice = (board.len() / 4).max(1);
     let k = (d.0 / 7) as usize % 4;
+    let mut left = vec![film_share(board.len(), n); n];
+    for (k, u) in used.iter().enumerate() {
+        left[k] = left[k].saturating_sub(*u);
+    }
     for (j, &i) in board.iter().enumerate().skip(k * slice).take(slice) {
         let who = PERSONNEL + (j % n) as u32;
         // A staffer on one of your assignments leaves his share undone.
-        if away.contains(&who) {
+        if away.contains(&who) || left[j % n] == 0 {
             continue;
         }
+        left[j % n] -= 1;
         film_look(w, prog, d, i, who, hudl);
     }
 }
@@ -878,7 +1048,7 @@ fn film_look(w: &mut World, prog: usize, d: Date, i: usize, who: u32, hudl: bool
 /// position group's, the best first and on from where he left off; or, on
 /// cross-checks, the top of the board someone else has seen and he hasn't.
 fn assigned_film(w: &mut World, prog: usize, d: Date, board: &[usize], n: usize, hudl: bool) {
-    let share = ((board.len() / 4).max(1)).div_ceil(n.max(1)).max(1);
+    let share = film_share(board.len(), n);
     for a in w.scouting.dept.assignments.clone() {
         if !(PERSONNEL..PERSONNEL + n as u32).contains(&a.who) {
             continue;
@@ -886,9 +1056,9 @@ fn assigned_film(w: &mut World, prog: usize, d: Date, board: &[usize], n: usize,
         let week = ((d.0 - a.since.0).max(0) / 7) as usize;
         let list: Vec<usize> = match a.target {
             Target::Player(id) => super::place(w, id).into_iter().collect(),
-            Target::Region(st) => recruits_where(w, prog, |q| q.home_state as u8 == st),
+            Target::Region(st) => recruits_where(w, prog, a.look, |q| q.home_state as u8 == st),
             Target::Group(g) => {
-                recruits_where(w, prog, |q| crate::world::coach::Group::of(q.player.position) as u8 == g)
+                recruits_where(w, prog, a.look, |q| crate::world::coach::Group::of(q.player.position) as u8 == g)
             }
             Target::CrossCheck => cross_check_list(w, board, a.who, None),
         };
@@ -904,12 +1074,22 @@ fn assigned_film(w: &mut World, prog: usize, d: Date, board: &[usize], n: usize,
     }
 }
 
-/// The recruits of the next two classes who pass `f`, ranked as the board
-/// ranks them (yours first, then stars and how near), beyond the board's
+/// The recruits of the next two classes who pass `f`, beyond the board's
 /// cut: an assignment is how a staff finds the kids its board misses.
-fn recruits_where(w: &World, prog: usize, f: impl Fn(&crate::world::Person) -> bool) -> Vec<usize> {
+/// Best now ranks them as the board does (yours first, then stars and how
+/// near). Projection (NR14) ranks the kids your staff reads past your
+/// level's bar first, by that ceiling read; then the kids it has no read
+/// on, by their public signs of growth (`signs`); then the kids it reads
+/// short of the bar. Stars and footprint never count.
+pub(crate) fn recruits_where(
+    w: &World,
+    prog: usize,
+    look: Look,
+    f: impl Fn(&crate::world::Person) -> bool,
+) -> Vec<usize> {
     let p = &w.programs[prog];
     let season = w.dates.season;
+    let bar = crate::world::ground::campaign::goals::starter_bar(w, prog);
     let mut scored: Vec<(f64, usize)> = w
         .people
         .iter()
@@ -921,17 +1101,41 @@ fn recruits_where(w: &World, prog: usize, f: impl Fn(&crate::world::Person) -> b
                 && q.player.age >= 15
                 && f(q)
         })
-        .map(|(i, q)| {
-            let ours = q.cal.offers.contains(&prog)
-                || q.cal.visits.iter().any(|v| v.0 == prog)
-                || q.cal.commit.is_some_and(|c| c.0 == prog);
-            let near = p.footprint[q.home_state.min(50)] + 0.5 * p.pipeline[q.home_state.min(50)];
-            (if ours { 100.0 } else { 0.0 } + q.stars as f64 * 2.0 + near * 3.0, i)
+        .map(|(i, q)| match look {
+            Look::Now => {
+                let ours = q.cal.offers.contains(&prog)
+                    || q.cal.visits.iter().any(|v| v.0 == prog)
+                    || q.cal.commit.is_some_and(|c| c.0 == prog);
+                let near = p.footprint[q.home_state.min(50)] + 0.5 * p.pipeline[q.home_state.min(50)];
+                (if ours { 100.0 } else { 0.0 } + q.stars as f64 * 2.0 + near * 3.0, i)
+            }
+            Look::Projection => (projection_score(w, prog, i, bar), i),
         })
         .collect();
     scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     scored.truncate(400);
     scored.into_iter().map(|x| x.1).collect()
+}
+
+/// A recruit's place on a projection list (NR14): 2,000 plus his ceiling
+/// read when your staff reads him past `bar`, 1,000 plus his signs when it
+/// has no read, his ceiling read alone when it reads him short.
+fn projection_score(w: &World, prog: usize, i: usize, bar: f64) -> f64 {
+    let id = w.people[i].player.id;
+    let read = w
+        .scouting
+        .dept
+        .looks
+        .get(&id)
+        .filter(|v| !v.is_empty())
+        .and_then(|_| readers::read(w, Staff::Program(prog), id))
+        .map(|(_, _, f)| f.ceiling.0)
+        .filter(|&c| c > 0.0);
+    match read {
+        Some(c) if c >= bar => 2000.0 + c,
+        Some(c) => c,
+        None => 1000.0 + super::signs::projection(w, i).unwrap_or(0.0),
+    }
 }
 
 /// The top of the board seen by someone else of yours and not by `who`:
@@ -996,7 +1200,7 @@ pub(crate) fn inherit(w: &mut World) {
     if n > 0 {
         let mut d = since.add(-1).on_or_before(Weekday::Mon);
         for _ in 0..8 {
-            film_slice(w, prog, d, &board, n, d.year() >= 2008, &[]);
+            film_slice(w, prog, d, &board, n, d.year() >= 2008, &[], &[]);
             d = d.add(-7);
         }
     }

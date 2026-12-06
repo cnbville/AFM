@@ -30,7 +30,7 @@ function frRead(r, id) {
   return range(r || null, null, r ? { p: id, k: "ovr" } : null);
 }
 function frName(r) {
-  return `<div class="fr-who">${playerLink(r.id, r.name)}${r.new ? ' <span class="fr-new" title="Ranked for the first time at the latest update">New</span>' : ""}</div>`;
+  return `<div class="fr-who">${playerLink(r.id, r.name)}${r.new ? ' <span class="fr-new" title="Ranked for the first time at the latest update">New</span>' : ""}${r.film_list ? ' <span class="fr-new" title="On your film list: your personnel staff study his tape on a Monday">Film</span>' : ""}</div>`;
 }
 function frTeam(t, sub) {
   if (!t) return frMute("—");
@@ -137,6 +137,19 @@ const FR_COLLEGE = {
     { t: "Vertical", k: "tvj", r: true, f: (r) => frTest(r.tests, "tvj") },
     { t: "Frame", k: "room", f: (r) => (r.frame ? `${esc(r.frame.word)}<div class="fr-l2">${r.frame.room > 0 ? `about ${r.frame.room} lb to add` : "carries his weight"}</div>` : frMute("Not seen")) },
     { t: "Other sports", k: "sport", f: (r) => (r.sport ? esc(r.sport) : frMute("None")), wrap: true },
+  ] },
+  // Signs of growth (national recruiting NR13): what a profile shows with
+  // no file of your own. His roster listing a year ago against today's,
+  // the growth against a boy his age, a parent who played and the signs.
+  growth: { label: "Signs of growth", cols: () => [
+    { t: "Recruit", k: "name", f: (r) => `${frName(r)}<div class="fr-l2 fr-at">${r.school ? `${teamLink(r.school)} · ` : ""}${esc(r.state || "")}</div>` },
+    { t: "Pos", f: (r) => `${esc(r.pos)}<div class="fr-l2">${esc(r.cls)}</div>` },
+    { t: "Now", k: "ht", r: true, f: (r) => `<span class="fr-num">${esc(r.ht)}</span><div class="fr-l2 fr-num">${esc(r.wt)} lb</div>` },
+    { t: "A year ago", k: "ht_ago", r: true, tip: "His school's roster listing from the season nearest a year ago.", f: (r) => (r.grew ? `<span class="fr-num">${esc(r.grew.ht_ago)}</span><div class="fr-l2 fr-num">${esc(r.grew.wt_ago)} lb · ${r.grew.season} roster</div>` : frMute("No roster")) },
+    { t: "Grown", k: "grew_in", r: true, tip: "Since that listing, against what the median boy his age grows over the same months.", f: (r) => (r.grew ? `<span class="fr-num">${r.grew.inches > 0 ? "+" : ""}${r.grew.inches} in</span>${r.grew.past ? ` ${frWord("Past his age", "hi")}` : ""}<div class="fr-l2 fr-num">${r.grew.pounds > 0 ? "+" : ""}${r.grew.pounds} lb · a boy his age ${r.grew.typical} in</div>` : frMute("—")) },
+    { t: "A parent who played", k: "parent", f: (r) => (r.parent !== "No" ? esc(r.parent === "NFL" ? "NFL" : "College") : frMute("No")) },
+    { t: "Signs", k: "signs", wrap: true, tip: "His public signs of growth in points, the order a projection assignment works in: young for his class, long for his spot, still light, another sport, a parent who played, grown past his age.", f: (r) => (r.signs_pts != null && r.signs_pts > 0 ? `<b class="fr-num">${r.signs_pts.toFixed(1)}</b><div class="fr-l2 fr-wrap">${esc(r.signs.map((w, k) => (k ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" · ") || "")}</div>` : frMute("None")) },
+    { t: "Could play", k: "proj", f: (r) => (r.proj ? `${esc(r.proj)}<div class="fr-l2">${esc(r.sure || "")}</div>` : frMute("Not seen")) },
   ] },
   production: { label: "Production", cols: () => [
     { t: "Recruit", k: "name", f: frName },
@@ -354,13 +367,30 @@ function frTable(x, st, views) {
     return c.k ? `<th class="${cl}"${on ? ` aria-sort="${x.dir === -1 ? "descending" : "ascending"}"` : ""}><button class="fr-th" data-act="fr-sort" data-k="${esc(c.k)}" title="${c.tip ? `${esc(c.tip)} ` : ""}Sort by ${esc(c.t)}">${esc(c.t)}</button></th>` : `<th class="${cl}">${esc(c.t)}</th>`;
   }).join("");
   const picked = new Set(st.picked);
-  const body = x.rows.map((r) => `<tr class="${picked.has(r.id) ? "on" : ""}"><td class="tick"><input type="checkbox" data-act="fr-tick" data-id="${r.id}" ${picked.has(r.id) ? "checked" : ""} aria-label="Pick ${esc(r.name)} to compare"></td>${cols.map((c) => `<td class="${c.r ? "num" : ""}${c.wrap ? " wrap" : ""}">${c.f(r)}</td>`).join("")}</tr>`).join("");
+  const all = x.rows.length > 0 && x.rows.every((r) => picked.has(r.id));
+  const body = x.rows.map((r) => `<tr class="${picked.has(r.id) ? "on" : ""}"><td class="tick"><input type="checkbox" data-act="fr-tick" data-id="${r.id}" ${picked.has(r.id) ? "checked" : ""} aria-label="Tick ${esc(r.name)}"></td>${cols.map((c) => `<td class="${c.r ? "num" : ""}${c.wrap ? " wrap" : ""}">${c.f(r)}</td>`).join("")}</tr>`).join("");
   const from = x.page * 50 + 1, to = x.page * 50 + x.rows.length;
   const pager = `<div class="fr-more"><span>${x.rows.length ? `${frN(from)}-${frN(to)} of ${esc(x.count_text)}` : "Nobody matches"} · 50 a page</span><span>${x.page > 0 ? '<button class="fr-chipbtn" data-act="fr-page" data-d="-1">Previous 50</button>' : ""}${x.page + 1 < x.pages ? `<button class="fr-chipbtn" data-act="fr-page" data-d="1">Next 50</button>` : ""}</span></div>`;
   const empty = stEmpty("", `Nobody matches. ${x.unseen && !x.unseen_on ? `${frPlural(x.unseen, "kid")} your staff hasn't seen would: switch "Not seen" to Include, or ` : ""}take a filter off.`);
   // The game pages the rows (50 at a time) and sorts them, and the room picks
   // its columns by view: the table's own search and picker stay off.
-  return `${stTable('class="fr-tbl"', `<tr><th class="tick"></th>${head}</tr>`, body, { text: true, pin: 2, find: false, cols: false, empty })}${pager}`;
+  const tickAll = x.rows.length ? `<input type="checkbox" data-act="fr-tickall" ${all ? "checked" : ""} aria-label="Tick every player on this page">` : "";
+  return `${stTable('class="fr-tbl"', `<tr><th class="tick">${tickAll}</th>${head}</tr>`, body, { text: true, pin: 2, find: false, cols: false, empty })}${pager}`;
+}
+// The ticked players' film (NR14): to your personnel staff's film study
+// (a college), or a quick look at each from your own hours.
+function frFilmBar(x, st) {
+  const n = st.picked.length;
+  const f = x.film || {};
+  const college = x.seat === "college";
+  const on = college ? (f.list || []).length : 0;
+  if (!n && !on) return "";
+  const per = f.per_monday ? `about ${f.per_monday} a Monday` : "";
+  const send = college ? `<button class="fr-chipbtn" data-act="fr-film" title="Your personnel staff work the film list first on Mondays${per ? `, ${per}` : ""}, out of their share of the board. Each tape is a film look in his file.">Send ${n} to film study</button>` : "";
+  const quick = `<button class="fr-chipbtn" data-act="fr-quick" title="A 20-minute cut-up of each, from your own film hours, in the order you ticked them, until the hours run out">Quick look at ${n} yourself</button>`;
+  const list = on ? `<span class="fr-mute">${frPlural(on, "tape")} on your film list${per ? ` · ${per}` : ""}</span>` : "";
+  const hours = n && f.hours_week != null ? `<span class="fr-mute">${f.hours_left} of ${f.hours_week} film hours left this week</span>` : "";
+  return `<div class="fr-rbar">${n ? `<span class="fr-k">${frPlural(n, "player")} ticked</span>${send}${quick}<button class="fr-chipbtn" data-act="fr-untick">Clear ticks</button>` : ""}<span class="fr-push"></span>${list}${hours}</div>`;
 }
 function frChart(x, st) {
   const c = x.chart;
@@ -390,20 +420,20 @@ function frChart(x, st) {
 }
 function frCompare(x) {
   const c = x.compare;
-  if (!c.players || c.players.length < 2) return stEmpty('class="fr-panel"', "Tick two to five players in the table to compare them side by side.");
+  if (!c.players || c.players.length < 2) return stEmpty('class="fr-panel"', "Tick two or more players in the table to compare them side by side: Compare shows the last five you ticked.");
   return `<div class="fr-cmp">${c.players.map((p, i) => `<div class="fr-panel"><h3>${playerLink(p.id, p.name)}</h3><div class="fr-l2">${esc(p.pos)} · ${p.team ? teamLink(p.team) : ""} · ${esc(p.cls || "")}</div>
     ${c.rows.map((r) => `<div class="fr-cmprow"><span>${esc(r.label)}</span><span class="${r.best === i ? "best" : ""}${r.unseen[i] ? " fr-mute" : ""}">${esc(r.vals[i])}</span></div>`).join("")}
     <button class="fr-btn" data-act="fr-tick" data-id="${p.id}">Take out</button></div>`).join("")}</div>
     <div class="fr-mini">The best value on each line is gold. Your staff's reads show "Not seen" where nobody has looked.</div>`;
 }
 function frResults(x, st, views) {
-  const n = st.picked.length;
+  const n = Math.min(st.picked.length, 5);
   const bar = `<div class="fr-rbar">${frSeg("fr-view", [["table", "Table"], ["chart", "Chart"], ["compare", `Compare${n ? " " + n : ""}`]], st.view, "View")}
     ${st.view === "table" ? frSeg("fr-cols", Object.entries(views).map(([k, v]) => [k, v.label]), st.cols, "Columns") : ""}
     <span class="fr-push"></span><span class="fr-sortnote">Sorted by <b>${esc(x.sort_label)}</b>, ${x.dir === -1 ? "worst first" : "best first"} <button class="fr-chipbtn" data-act="fr-flip">Flip</button></span>
     <button class="fr-chipbtn" data-act="fr-csv" title="This page as a CSV file">CSV</button></div>`;
   const body = st.view === "chart" ? frChart(x, st) : st.view === "compare" ? frCompare(x) : frTable(x, st, views);
-  return bar + body;
+  return bar + frFilmBar(x, st) + body;
 }
 function frFindHead(x, seat, kicker, title, sub, dist, cells, note) {
   const max = Math.max(1, ...dist.map((d) => d[1]));
@@ -420,7 +450,7 @@ function frFindHead(x, seat, kicker, title, sub, dist, cells, note) {
 
 // The args a search sends.
 function frArgs(st, extra) {
-  const a = { class: st.cls, level: st.level, pos: st.pos, q: st.q, sure: st.sure, unseen: st.unseen, page: st.page, compare: st.picked, picked: st.picked };
+  const a = { class: st.cls, level: st.level, pos: st.pos, q: st.q, sure: st.sure, unseen: st.unseen, page: st.page, compare: st.picked.slice(-5), picked: st.picked };
   if (st.filters) a.filters = st.filters;
   if (st.sort) a.sort = st.sort;
   if (st.dir === -1) a.dir = -1;
@@ -480,7 +510,7 @@ screens.find_prospects = async () => {
     ? "Testing shows the combine's numbers, or his pro day's once it is done; school numbers are marked self."
     : `Combine numbers arrive ${esc(x.combine.join("-"))} and pro days run through April; until then testing shows school numbers, marked self.`;
   const head = frFindHead(x, "nfl", `${teamLink(x.team)} · Scouting`, "Find prospects", sub, x.dist, cells, note);
-  const foot = `<div class="fr-foot"><div class="fr-panel"><div class="fr-ph"><span class="fr-k">The desks' records</span></div><ul class="fr-list">${x.desks.map((d) => `<li><span>${esc(d.name)}</span><span>${d.top100 ? `top 100: ${d.top100.pct} of 100 went in the first 100 picks a year, ${esc(d.top100.years)}` : "no draft scored yet"}${d.mocks ? ` · mocks ${d.mocks.exact} exact, ${d.mocks.near} within three in ${d.mocks.drafts}` : ""}</span></li>`).join("")}<li><span>Consensus</span><span>the desks' weekly top 50, then their grades</span></li></ul></div>
+  const foot = `<div class="fr-foot"><div class="fr-panel"><div class="fr-ph"><span class="fr-k">The desks' records</span></div><ul class="fr-list">${x.desks.map((d) => `<li><span>${esc(d.name)}</span><span>${d.top100 ? `top 100: ${d.top100.pct} of 100 went in the first 100 picks a year, ${esc(d.top100.years)}` : "no draft scored yet"}${d.mocks ? ` · mocks ${d.mocks.exact} exact, ${d.mocks.near} within three in ${d.mocks.drafts}` : ""}${d.grades ? ` · draft grades ${d.grades.held} of ${d.grades.classes} held up` : ""}</span></li>`).join("")}<li><span>Consensus</span><span>the desks' weekly top 50, then their grades</span></li></ul></div>
     <div class="fr-panel"><div class="fr-ph"><span class="fr-k">Your board</span></div><p class="fr-mute">Your board's order and grades come from your scouts' files; ${linkTo("draftboard", {}, "the draft board")} sets them. "You vs the desks" marks a prospect at least 12 places (or a third of your rank) from the consensus.</p></div>
     <div class="fr-panel"><div class="fr-ph"><span class="fr-k">The year</span></div><ul class="fr-list"><li><span>Senior Bowl</span><span>${esc(x.senior_bowl)}</span></li><li><span>The combine</span><span>${esc(x.combine.join("-"))}</span></li><li><span>The draft</span><span>${esc(x.draft_date)}</span></li></ul></div></div>`;
   return `<div class="pad fr">${head}${gotoFor("find_prospects")}${aiAskBox(x.ask, ["find"], "find:nfl", { wrap: "panel", query: aiQueryFind, presets: [{ cmd: "ai_ask", args: { kind: "find" }, limit: 400 }] })}${frBuilder(x, st, "nfl")}${frResults(x, st, FR_NFL)}${foot}</div>`;
@@ -567,6 +597,8 @@ screens.find_insider = async (a) => {
 
 // ---------- clicks and changes (data-act "fr-...") ----------
 const FR = { last: null };
+// The most players ticked at once: a page (compare reads the last five).
+const FR_TICKS = 50;
 function frState() {
   const scr = S.route.screen;
   return scr === "find_prospects" ? frSeat("nfl") : frSeat("college");
@@ -642,7 +674,24 @@ document.addEventListener("click", async (ev) => {
     case "fr-rm": frGo((st) => { const list = frFilters(st); list.splice(Number(d.i), 1); if (list[0]) list[0].or = false; st.filters = list; st.page = 0; }); break;
     case "fr-andor": frGo((st) => { const list = frFilters(st); const i = Number(d.i); if (list[i]) list[i].or = !list[i].or; st.filters = list; st.page = 0; }); break;
     case "fr-reset": frGo((st) => { st.filters = null; st.sort = null; st.dir = 1; st.page = 0; }); break;
-    case "fr-tick": frGo((st) => { const id = Number(d.id); st.picked = st.picked.includes(id) ? st.picked.filter((x) => x !== id) : st.picked.concat(id).slice(-5); }); break;
+    case "fr-tick": frGo((st) => { const id = Number(d.id); st.picked = st.picked.includes(id) ? st.picked.filter((x) => x !== id) : st.picked.concat(id).slice(-FR_TICKS); }); break;
+    case "fr-tickall": frGo((st) => {
+      const ids = ((FR.last && FR.last.x.rows) || []).map((r) => r.id);
+      const all = ids.length && ids.every((id) => st.picked.includes(id));
+      st.picked = all ? st.picked.filter((id) => !ids.includes(id)) : st.picked.concat(ids.filter((id) => !st.picked.includes(id))).slice(-FR_TICKS);
+    }); break;
+    case "fr-untick": frGo((st) => { st.picked = []; }); break;
+    case "fr-film": case "fr-quick": {
+      const st = frState();
+      if (!st.picked.length) break;
+      try {
+        const r = await api(d.act === "fr-film" ? "find_film" : "find_quick", { ids: st.picked });
+        toast(r.said);
+        st.picked = [];
+        render($(".view").scrollTop);
+      } catch (e) { toast(e.message); }
+      break;
+    }
     case "fr-offers": openBeside("find_offers", { id: Number(d.id) }); break;
     case "fr-insider": openBeside("find_insider", { desk: Number(d.desk) }); break;
     case "fr-csv": frCsv(); break;
