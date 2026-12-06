@@ -137,6 +137,17 @@ fn program(w: &World) -> Result<usize, String> {
     }
 }
 
+/// Your staff's word on a recruit who can't sign with your program as
+/// things stand (hands-on lane J17, `desk::short_of_line`): the reason under
+/// the "Can't sign yet" pill and the line in the dialog before you spend an
+/// offer, a visit, a promise or your own time on him. None at another seat.
+pub(crate) fn cant_sign(w: &World, i: usize) -> Option<String> {
+    match views::mine(w) {
+        Some(TeamRef::College(j)) => desk::short_of_line(w, j, i),
+        _ => None,
+    }
+}
+
 fn id_arg(args: &Value) -> Result<u32, String> {
     args.get("id").and_then(Value::as_u64).map(|v| v as u32).ok_or_else(|| "Missing id.".into())
 }
@@ -835,6 +846,8 @@ fn recruit_row(
         "nil": t.and_then(|t| t.nil),
         "usual": usual,
         "qualifies": desk::qualifies(w, j, i),
+        // Under the academic line today (lane J17): the pill's reason.
+        "cant_sign": desk::short_of_line(w, j, i),
         "committable": committable,
         "place": place.map(|k| k + 1),
         "next": next.map(|n| json!({ "date": day_text(n.0), "what": n.1 })),

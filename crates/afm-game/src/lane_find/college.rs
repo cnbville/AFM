@@ -523,6 +523,13 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
         "bond": fields::bond(ctx, i),
         "gpa": format!("{:.1}", fields::gpa_shown(ctx, i)),
         "transcript": read.is_some_and(|r| r.transcript),
+        // Under the academic line for your program today (lane J17): known
+        // once your academic staff has his transcript, or once he is on
+        // your board and his file reads it.
+        "cant_sign": ctx
+            .program()
+            .filter(|_| read.is_some_and(|r| r.transcript) || ctx.board.contains(&id))
+            .and_then(|j| desk::short_of_line(w, j, i)),
         "test": p.cal.test_score,
         "risk": read.map(|_| fields::RISK[fields::risk(ctx, i)]),
         "core": match fields::core_behind(ctx, i) {

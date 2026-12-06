@@ -30,7 +30,7 @@ function frRead(r, id) {
   return range(r || null, null, r ? { p: id, k: "ovr" } : null);
 }
 function frName(r) {
-  return `<div class="fr-who">${playerLink(r.id, r.name)}${r.new ? ' <span class="fr-new" title="Ranked for the first time at the latest update">New</span>' : ""}${r.film_list ? ' <span class="fr-new" title="On your film list: your personnel staff study his tape on a Monday">Film</span>' : ""}</div>`;
+  return `<div class="fr-who">${playerLink(r.id, r.name)}${r.new ? ' <span class="fr-new" title="Ranked for the first time at the latest update">New</span>' : ""}${r.film_list ? ' <span class="fr-new" title="On your film list: your personnel staff study his tape on a Monday">Film</span>' : ""}${r.cant_sign ? ` ${fcCantSign(r.cant_sign)}` : ""}</div>`;
 }
 function frTeam(t, sub) {
   if (!t) return frMute("—");

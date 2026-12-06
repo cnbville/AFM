@@ -128,6 +128,14 @@ pub(super) fn commit(w: &World, me: TeamRef, k: usize, mine: usize, d: Date, hs:
         room: if hs { views::team_name(w, me) } else { w.school_name(p.hs).to_string() },
         cards: if why.is_empty() { Vec::new() } else { vec![("Why he chose it".into(), why)] },
         facts: vec![("Class of".into(), p.class_of.to_string())],
+        // He said yes, and the academic line still stands between him and
+        // his letter (lane J17).
+        flag: if hs {
+            None
+        } else {
+            afm_engine::world::front_office::college::short_of_line(w, prog, k)
+                .map(|why| (afm_engine::world::front_office::college::CANT_SIGN.to_string(), why))
+        },
         ..Default::default()
     }
 }

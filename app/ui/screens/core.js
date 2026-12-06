@@ -1361,6 +1361,9 @@ function bmHatTable(r) {
 function bmReveal(r) {
   const num = r.number ? `<span class="st-outline bm-num${r.number.length > 4 ? " long" : ""}" aria-hidden="true">${esc(r.number)}</span>` : "";
   const verdict = r.token || r.verdict ? `<div class="st-verdict">${r.token ? `<b>${esc(r.token)}</b>` : ""}<span>${esc(r.verdict)}</span></div>` : "";
+  // A pill with your staff's reason beside the verdict: a man who said yes
+  // and can't sign as things stand (lane J17).
+  const flag = r.flag ? `<div class="bm-flag"><span class="st-pill gold">${esc(r.flag[0])}</span><small>${esc(r.flag[1])}</small></div>` : "";
   const bars = r.bars && r.bars.length ? `<div class="bm-bars">${r.bars.map((b, i) => `<div class="bm-bar${i === r.bars.length - 1 ? " new" : ""}"><span>${esc(b[0])}</span><i style="width:${Math.round(b[2] * 100)}%"></i><b>${esc(b[1])}</b></div>`).join("")}</div>` : "";
   const cards = r.cards && r.cards.length ? `<div class="bm-cards">${r.cards.map((cd, i) => `<div class="bm-card" style="animation-delay:${1.3 + i * 0.15}s"><small>${esc(cd[0])}</small>${cd[1].map((l) => `<p>${esc(l)}</p>`).join("")}</div>`).join("")}</div>` : "";
   const steps = r.steps && r.steps.length ? `<div class="bm-steps" style="--n:${r.steps.length}">${r.steps.map((st, i) => `<div${i === r.steps.length - 1 ? ' class="now"' : ""}><i></i><b>${esc(st[0])}</b>${esc(st[1])}</div>`).join("")}</div>` : "";
@@ -1375,7 +1378,7 @@ function bmReveal(r) {
   if (r.also) acts += goB(r.also.label, "history", {});
   const more = REVEALS.length;
   const done = `<button class="st-btn primary" type="button" data-act="revealnext">${more ? "Next" : r.kind === "commit" || r.kind === "signing" || r.kind === "miss" ? "Back to the board" : "Continue"}</button>`;
-  return `<div class="st-reveal bm-reveal"><span class="st-kicker">${esc(r.kicker)}</span>${num}${r.sub ? `<span class="st-reveal-sub">${esc(r.sub)}</span>` : ""}<h2 class="bm-name${r.name.length > 22 ? " long" : ""}">${esc(r.name)}</h2>${bars}${verdict}${steps}${cards}${facts}<div class="bm-acts">${done}${acts}</div><small class="bm-date">${esc(r.date)}</small></div>`;
+  return `<div class="st-reveal bm-reveal"><span class="st-kicker">${esc(r.kicker)}</span>${num}${r.sub ? `<span class="st-reveal-sub">${esc(r.sub)}</span>` : ""}<h2 class="bm-name${r.name.length > 22 ? " long" : ""}">${esc(r.name)}</h2>${bars}${verdict}${flag}${steps}${cards}${facts}<div class="bm-acts">${done}${acts}</div><small class="bm-date">${esc(r.date)}</small></div>`;
 }
 function nextReveal() {
   bmClear();
