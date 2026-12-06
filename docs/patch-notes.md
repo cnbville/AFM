@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.797 (6 Dec, shipped): learning aptitude: logic apart from instinct, GPA at about 0.5 (PR #820)
+**TLDR:** Book smarts and football instincts are now separate: a player with poor grades but a feel for the game reads the field just as fast as a straight-A student.
+- A quick learner picks up the scheme, the calls and communication faster; his decisions get a smaller boost. (PR #820)
+- Reading plays and anticipating them comes from instinct and reps, never from grades. (PR #820)
+- A hard worker with poor grades still out-develops a bright player who coasts. (PR #820)
+- Grades track how fast a kid learns a bit more closely, but home and school still matter. (PR #820)
+- Look at: a low-GPA recruit with good football instincts on his Development tab. (PR #820)
+- Docs and tooling merged too, no game change: GAPS: family calls after PR 815 (PR #816); Design: the coach's day as a building (PR #817); Developer's loop: the proposal (lanes DL1-DL12) (PR #818); Design: talks that weigh what you say (agreed) (PR #819); Design: promises in your own words (agreed) (PR #821); Developer's loop: the raw kid out of state (DL13, DL14) (PR #822); and 2 more.
+
 ## 0.2.796 (6 Dec, shipped): family calls: class limit, news since you arrived, urgency (PR #815)
 **TLDR:** Recruits' families now call when it matters. Your first morning in a new job is no longer a pile of calls about old news, and only a call that can't wait stops the clock.
 - Only juniors' and seniors' families call until June 15 after his sophomore year. (PR #815)

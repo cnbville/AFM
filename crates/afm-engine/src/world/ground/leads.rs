@@ -1068,6 +1068,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     news::deliver(w, prog, d);
     ends(w, prog, d);
     super::finds::day(w, prog, d);
+    super::window::day(w, prog, d);
 }
 
 /// What ended a kid's lead today, if anything did: he signed, left high

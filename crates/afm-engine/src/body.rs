@@ -302,6 +302,16 @@ fn height_left(age: f64) -> f64 {
     HEIGHT_LEFT[k] + (HEIGHT_LEFT[k + 1] - HEIGHT_LEFT[k]) * (x - k as f64)
 }
 
+/// A grown man's height on the CDC chart the curve reads (in).
+pub const GROWN_MEDIAN: f64 = 69.6;
+
+/// How many inches the median boy grows between two ages (the CDC curve
+/// above): about 2.2 from 14 to 15, 1.5 from 15 to 16, 1.0 from 16 to 17
+/// and 0.25 from 17 to 18. NR13 reads a kid's growth against it.
+pub fn typical_growth(from: f64, to: f64) -> f64 {
+    GROWN_MEDIAN * (height_left(from) - height_left(to))
+}
+
 /// The share of his grown height a boy has at an age for a bloom (the
 /// median boy's curve, moved by his bloom's timing; 1 once grown).
 pub fn height_share(age: f64, bloom: f64) -> f64 {
@@ -311,9 +321,21 @@ pub fn height_share(age: f64, bloom: f64) -> f64 {
 /// His body now: boys grow through high school, late bloomers later, and
 /// fill out by position group into their early twenties (A12, A13).
 pub fn body_now(p: &Player) -> Body {
-    let a = p.body;
     // By the date (A16): his whole-year age and the part of a year since.
-    let age = p.age as f64 + f64::from(p.grow);
+    body_at(p, age_now(p))
+}
+
+/// His age today in years: the whole years and the part of a year since
+/// (A16).
+pub fn age_now(p: &Player) -> f64 {
+    p.age as f64 + f64::from(p.grow)
+}
+
+/// His body at an age on today's grown size and fill (national recruiting
+/// NR13 reads a past season's roster listing from it for a file from
+/// before the listings were kept).
+pub fn body_at(p: &Player, age: f64) -> Body {
+    let a = p.body;
     // Height on the median boy's curve, his bloom moving its timing (A15).
     let left = height_left(age - 0.6 * p.bloom);
     let grown = 1.0 - left / HEIGHT_LEFT[0];

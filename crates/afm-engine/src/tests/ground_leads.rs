@@ -11,7 +11,7 @@ use crate::world::scouting::{Kind, readers};
 
 /// The tiny college seat, with no day-one ground anywhere, a school with a
 /// head coach, and three college players sent back to it as recruits.
-fn world() -> (World, usize, usize, Vec<u32>) {
+pub(super) fn world() -> (World, usize, usize, Vec<u32>) {
     let mut w = super::legacy::seat("college");
     let prog = w.seat.and_then(|s| s.program).unwrap();
     for p in &mut w.programs {

@@ -1380,9 +1380,77 @@ pub fn tests(p: &crate::player::Player, kind: Kind, year: i32) -> crate::body::C
 /// What a school lists him at: high school and college listings run tall
 /// and heavy (a real habit), about an inch and a few pounds.
 pub fn listed(p: &crate::player::Player) -> (f64, f64) {
-    let b = crate::body::body_now(p);
-    let up = crate::world::season::key_uniform(0x1157, p.id as u64);
+    listing(&crate::body::body_now(p), p.id)
+}
+
+/// His listing on a body (`listed`'s habit: to the inch and the pound,
+/// his own lean up).
+fn listing(b: &crate::body::Body, id: u32) -> (f64, f64) {
+    let up = crate::world::season::key_uniform(0x1157, id as u64);
     ((b.height + 0.25 + up).round(), (b.weight + 3.0 + 6.0 * up).round())
+}
+
+/// A season's roster listing in two bytes (national recruiting NR13, kept
+/// on his season line, `HsLine::listed`): inches past 50 in the top six
+/// bits, pounds in the low ten. 0 is none (a line from before NR13).
+pub fn pack_listing(ht: f64, wt: f64) -> u16 {
+    let h = (ht.round() - 50.0).clamp(1.0, 63.0) as u16;
+    let w = wt.round().clamp(1.0, 1023.0) as u16;
+    h << 10 | w
+}
+
+/// A packed listing's height and weight (None for 0).
+pub fn unpack_listing(v: u16) -> Option<(f64, f64)> {
+    (v != 0).then(|| (f64::from(v >> 10) + 50.0, f64::from(v & 0x3FF)))
+}
+
+/// The day a high school season's roster listing reads as (NR13): the
+/// listing is taken when his state's season ends with its finals, which
+/// fall from mid-November to mid-December, so 1 December of the season.
+pub fn listing_day(season: i32) -> Date {
+    Date::ymd(season, 12, 1)
+}
+
+/// How old a listing must be to read as "a year ago" (NR13): rosters come
+/// once a season, so the newest one at least half a year old is the one
+/// nearest a year ago (6 to 18 months back).
+pub const YEAR_AGO_DAYS: i32 = 183;
+
+/// His roster listing from about a year ago (NR13): the season, height,
+/// weight and the day it reads as. None when he has no high school season
+/// that old (a kid who didn't play then has no roster listing).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct YearAgo {
+    pub season: i32,
+    pub ht: f64,
+    pub wt: f64,
+    pub day: Date,
+}
+
+/// The newest season line at least `YEAR_AGO_DAYS` old: its index.
+pub fn year_ago_line(seasons: &[i32], today: Date) -> Option<usize> {
+    seasons
+        .iter()
+        .enumerate()
+        .filter(|&(_, &y)| listing_day(y).0 + YEAR_AGO_DAYS <= today.0)
+        .max_by_key(|&(k, &y)| (y, k))
+        .map(|(k, _)| k)
+}
+
+/// His listing about a year ago (NR13). A line from a file made before the
+/// listings were kept reads his body on his own curve at that season's
+/// day (his grown size and fill as they are today, so weight-room pounds
+/// added since read as if he had them then).
+pub fn listed_year_ago(p: &crate::world::Person, today: Date) -> Option<YearAgo> {
+    let years: Vec<i32> = p.hs_lines.iter().map(|l| l.year as i32).collect();
+    let l = &p.hs_lines[year_ago_line(&years, today)?];
+    let season = l.year as i32;
+    let day = listing_day(season);
+    let (ht, wt) = unpack_listing(l.listed).unwrap_or_else(|| {
+        let age = crate::body::age_now(&p.player) - (today.0 - day.0) as f64 / 365.25;
+        listing(&crate::body::body_at(&p.player, age), p.player.id)
+    });
+    Some(YearAgo { season, ht, wt, day })
 }
 
 /// A trait read in words, with how sure.
