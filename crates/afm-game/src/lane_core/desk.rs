@@ -613,6 +613,8 @@ fn reveal_json(w: &World, r: &Reveal) -> Value {
         "chosen": r.chosen, "room": r.room, "bars": r.bars, "steps": r.steps,
         "also": r.also.as_ref().map(|(label, kind, id)| json!({ "label": label, "kind": kind, "id": id })),
         "about": about_json(w, r.about),
+        // A pill and its reason beside the verdict (lane J17).
+        "flag": r.flag,
     })
 }
 
@@ -695,6 +697,7 @@ fn recap_json(w: &World, r: &Recap) -> Value {
                     json!({
                         "k": k, "kind": x.kind, "name": x.name, "kicker": x.kicker, "number": x.number,
                         "token": x.token, "sub": x.sub, "verdict": x.verdict, "quiet": x.quiet,
+                        "flag": x.flag,
                         "date": afm_engine::calendar::short_text_from(x.date, w.today),
                         "about": about_json(w, x.about),
                     })

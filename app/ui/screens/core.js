@@ -1453,7 +1453,7 @@ function recapRow(r) {
   }
   const tok = r.number || r.token;
   const go = recapGo(r);
-  const who = `<span class="rc-tok">${esc(tok)}</span><span class="rc-who"><b>${esc(r.name)}</b><small>${esc(r.sub || r.kicker)}</small></span><span class="rc-note">${esc(r.verdict)}</span><span class="rc-date">${esc(r.date)}</span>`;
+  const who = `<span class="rc-tok">${esc(tok)}</span><span class="rc-who"><b>${esc(r.name)}</b><small>${esc(r.sub || r.kicker)}</small></span><span class="rc-note">${esc(r.verdict)}${r.flag ? ` <span class="st-pill gold" title="${esc(r.flag[1])}">${esc(r.flag[0])}</span>` : ""}</span><span class="rc-date">${esc(r.date)}</span>`;
   const main = go ? `<a class="rc-main"${go}>${who}</a>` : `<span class="rc-main">${who}</span>`;
   return `<div class="rc-row${r.quiet ? " quiet" : ""}">${main}<button type="button" class="rc-play" data-act="revealagain" data-recap="${r.k}" aria-label="Play ${esc(r.name)}'s moment" title="Play the moment">${RECAP_PLAY}</button></div>`;
 }
