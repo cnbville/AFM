@@ -141,7 +141,7 @@ fn coached_at(w: &World, c: usize, t: TeamKey) -> bool {
 
 /// A player's season line at his level, for the rises and the chases:
 /// passing, rushing and receiving yards, sacks and interceptions.
-fn season_nums(w: &World, i: usize) -> Option<[f64; 5]> {
+pub(crate) fn season_nums(w: &World, i: usize) -> Option<[f64; 5]> {
     let p = &w.people[i];
     let id = p.player.id;
     match p.stage {
@@ -159,16 +159,6 @@ fn season_nums(w: &World, i: usize) -> Option<[f64; 5]> {
 fn nfl_line(w: &World, i: usize) -> Option<&crate::game::stats::StatLine> {
     let year = w.year;
     w.people[i].pro.as_ref()?.seasons.iter().rev().find(|s| s.year == year).map(|s| &s.stats)
-}
-
-const NUM_NAMES: [&str; 5] = ["passing yards", "rushing yards", "receiving yards", "sacks", "interceptions"];
-
-/// A season count in words: "1 interception", "1,204 passing yards".
-fn num_text(v: f64, k: usize) -> String {
-    let n = v.round() as u32;
-    let name = NUM_NAMES[k];
-    let name = if n == 1 { name.strip_suffix('s').unwrap_or(name) } else { name };
-    format!("{} {name}", crate::world::folk::facts::thousands(n))
 }
 
 /// The NFL stats the record book keeps (`pro::honors`).
@@ -776,7 +766,8 @@ fn season_looks(w: &mut World, d: Date, teams: &[TeamKey]) {
         milestone(w, t);
     }
     if col {
-        college_rises(w);
+        super::rises::college(w);
+        two_way(w);
         school_records(w);
         heisman(w, d);
         conference_races(w, d);
@@ -786,7 +777,7 @@ fn season_looks(w: &mut World, d: Date, teams: &[TeamKey]) {
     if nfl {
         let wk = w.dates.nfl_weeks.iter().filter(|&&x| x <= d).count();
         if wk >= 6 {
-            nfl_rises(w);
+            super::rises::nfl(w);
         }
         if wk >= 8 {
             nfl_records(w);
@@ -1070,94 +1061,31 @@ fn milestone(w: &mut World, t: TeamKey) {
     tell(w, s);
 }
 
-/// The college season's rises: breakouts, freshmen, walk-ons, two-way
-/// players, read against every FBS line.
-fn college_rises(w: &mut World) {
+/// Two-way players: real snaps on offense and defense.
+fn two_way(w: &mut World) {
     let Some(c) = w.college.as_ref() else { return };
     if c.results.iter().map(|r| r.games()).max().unwrap_or(0) < 4 {
         return;
     }
-    // National ranks in each stat, FBS only.
-    let mut cols: [Vec<(f64, u32)>; 5] = Default::default();
-    for (&id, l) in &c.lines {
-        if w.programs.get(l.program).is_none_or(|p| p.division != Division::FBS) {
-            continue;
-        }
-        for (k, v) in [l.pass_yds, l.rush_yds, l.rec_yds, l.sacks, l.ints as f64].into_iter().enumerate() {
-            if v > 0.0 {
-                cols[k].push((v, id));
-            }
-        }
-    }
-    for col in cols.iter_mut() {
-        col.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        col.truncate(60);
-    }
-    let rank = |id: u32| -> Option<(usize, usize)> {
-        cols.iter().enumerate().filter_map(|(k, col)| col.iter().position(|x| x.1 == id).map(|r| (r, k))).min()
-    };
-    let mut ids: Vec<u32> = cols.iter().flat_map(|c| c.iter().map(|x| x.1)).collect();
-    ids.sort_unstable();
-    ids.dedup();
     // In id order: a hash map's order differs between a world and its save.
     let mut snaps: Vec<(u32, (u32, u32))> = c.snaps.iter().map(|(&id, &x)| (id, x)).collect();
     snaps.sort_unstable_by_key(|x| x.0);
-    let mut opens: Vec<(K, usize, usize, usize)> = Vec::new();
-    for id in ids {
-        let Some(i) = pi(w, id) else { continue };
-        let Some((r, k)) = rank(id) else { continue };
-        let p = &w.people[i];
-        if p.stage != Stage::College || !team_of(w, i).is_some_and(|t| on(w, t)) {
-            continue;
-        }
-        let was_starter = p.player.history.iter().rev().nth(1).is_some_and(|h| h.playing_time == PlayingTime::Starter);
-        // A walk-on's rise is told as the walk-on star's, not also as a
-        // breakout or a freshman star.
-        if r < 15 && !was_starter && p.college_seasons >= 1 && !p.walk_on {
-            opens.push((K::Breakout, i, r, k));
-        }
-        if r < 40 && p.college_seasons == 0 && !p.walk_on {
-            opens.push((K::FreshmanStar, i, r, k));
-        }
-        if r < 60 && p.walk_on {
-            opens.push((K::WalkOnStar, i, r, k));
-        }
-    }
-    // Both ways: real snaps on offense and defense.
+    let mut opens = Vec::new();
     for &(id, (off, def)) in &snaps {
         if off >= 150
             && def >= 150
             && let Some(i) = pi(w, id)
             && team_of(w, i).is_some_and(|t| on(w, t))
         {
-            opens.push((K::TwoWay, i, 0, 0));
+            opens.push(i);
         }
     }
-    // Update the ranks of open rises.
-    for (id, _) in open_of(w, K::Breakout).into_iter().chain(open_of(w, K::FreshmanStar)) {
-        let Some(lead) = w.storylines.get(id).and_then(|s| s.lead_player()) else { continue };
-        let r = rank(lead).map_or(99, |x| x.0 as i32);
-        if let Some(k) = w.storylines.idx(id) {
-            w.storylines.open[k].nums[1] = r + 1;
-        }
-    }
-    for (kind, i, r, k) in opens {
-        // One rise a season: an ended one doesn't come back the same year.
+    for i in opens {
         let subject = s_player(pid(w, i));
-        if ran(w, kind, subject, None) && open_id(w, kind, subject).is_none() {
+        if ran(w, K::TwoWay, subject, None) && open_id(w, K::TwoWay, subject).is_none() {
             continue;
         }
-        let mut s = player_spot(w, kind, i).nums([0, r as i32 + 1, k as i32, 0]).public();
-        if kind != K::TwoWay {
-            let v = season_nums(w, i).map_or(0.0, |n| n[k]);
-            s = s.fact(
-                format!("{} has {} this season, No. {} in the country.", pname(w, i), num_text(v, k), r + 1),
-                3.0,
-            );
-        }
-        if kind == K::WalkOnStar {
-            s = s.due(Date::ymd(w.year + 1, 8, 10));
-        }
+        let s = player_spot(w, K::TwoWay, i).public();
         tell(w, s);
     }
 }
@@ -1336,49 +1264,6 @@ fn drought(w: &mut World, d: Date, level: Level) {
     }
     for (t, since) in cands {
         let s = team_spot(w, K::Drought, t, s_season(t, year)).nums([since, 0, 0, 0]).public();
-        tell(w, s);
-    }
-}
-
-/// NFL rises: breakouts and late-round gems, from the season's lines.
-fn nfl_rises(w: &mut World) {
-    let year = w.year;
-    let mut cols: [Vec<(f64, usize)>; 5] = Default::default();
-    for club in &w.clubs {
-        for &i in &club.roster {
-            if let Some(n) = season_nums(w, i) {
-                for (k, v) in n.into_iter().enumerate() {
-                    if v > 0.0 {
-                        cols[k].push((v, i));
-                    }
-                }
-            }
-        }
-    }
-    for col in cols.iter_mut() {
-        col.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        col.truncate(15);
-    }
-    let mut opens: Vec<(K, usize, usize, usize)> = Vec::new();
-    for (k, col) in cols.iter().enumerate() {
-        for (r, &(_, i)) in col.iter().enumerate() {
-            let Some(c) = w.people[i].pro.as_ref() else { continue };
-            let last = c.seasons.iter().rev().find(|s| s.year == year - 1);
-            // A late pick's rise is told as the gem, not twice.
-            let late = c.draft.is_none_or(|x| x.1 >= 5);
-            if late && year - c.first_year <= 2 {
-                opens.push((K::LateRoundGem, i, r, k));
-            } else if r < 10 && last.is_none_or(|s| s.starts == 0) {
-                opens.push((K::Breakout, i, r, k));
-            }
-        }
-    }
-    for (kind, i, r, k) in opens {
-        let v = season_nums(w, i).map_or(0.0, |n| n[k]);
-        let s = player_spot(w, kind, i)
-            .nums([0, r as i32 + 1, k as i32, 0])
-            .fact(format!("{} has {} this season, No. {} in the league.", pname(w, i), num_text(v, k), r + 1), 3.0)
-            .public();
         tell(w, s);
     }
 }
@@ -2032,14 +1917,14 @@ fn season_ending(w: &World, s: &crate::world::storylines::Story) -> Option<&'sta
         K::TitleDefense => "dethroned",
         K::Dynasty => "ended",
         K::Breakout => {
-            if s.nums[1] > 0 && s.nums[1] <= 30 {
+            if super::rises::held(w, s, K::Breakout) {
                 "for_real"
             } else {
                 "cooled"
             }
         }
         K::FreshmanStar => {
-            if s.nums[1] > 0 && s.nums[1] <= 40 {
+            if super::rises::held(w, s, K::FreshmanStar) {
                 "star"
             } else {
                 "cooled"
