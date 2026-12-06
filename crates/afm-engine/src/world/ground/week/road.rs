@@ -378,7 +378,17 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
         }
         let mut lines: Vec<Visited> = Vec::new();
         for h in schools {
-            lines.push(visit(w, prog, man, h, by_school.get(&h).map(|v| v.as_slice()).unwrap_or(&[]), d));
+            // The board's kids there, and a projection assignment's (NR14).
+            let mut kids: Vec<usize> = by_school.get(&h).cloned().unwrap_or_default();
+            for &id in &r.kids {
+                if let Some(i) = crate::world::scouting::place(w, id)
+                    && w.people[i].hs == h
+                    && !kids.contains(&i)
+                {
+                    kids.push(i);
+                }
+            }
+            lines.push(visit(w, prog, man, h, &kids, d));
         }
         if w.programs[prog].head_coach == Some(man) {
             w.ground.week.book(d, &format!("On the road: {}", areas::area(r.area).name), 10.0, false);

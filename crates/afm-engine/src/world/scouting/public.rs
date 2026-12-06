@@ -73,6 +73,10 @@ pub struct Desk {
     /// final top 100 went in the first 100 picks).
     #[serde(default)]
     pub board_hits: Vec<(i32, u8)>,
+    /// Its draft-weekend grades checked three years on (lane DL10):
+    /// (classes re-graded, graded within a letter of the re-grade).
+    #[serde(default)]
+    pub grade_record: (u16, u16),
 }
 
 impl Desk {
@@ -126,6 +130,7 @@ pub(crate) fn staff_desks(w: &mut World) {
             key: rng.next_u32() as u64 | 0x5E00_0000_0000,
             record: (0, 0, 0),
             board_hits: Vec::new(),
+            grade_record: (0, 0),
         });
     }
     let analysts: [(&str, i32, Option<i32>, Lean, i32); 4] = [
@@ -148,6 +153,7 @@ pub(crate) fn staff_desks(w: &mut World) {
             key: rng.next_u32() as u64 | 0xA1_0000_0000,
             record: (0, 0, 0),
             board_hits: Vec::new(),
+            grade_record: (0, 0),
         });
     }
     w.scouting.desks = desks;
@@ -170,7 +176,7 @@ pub fn desk_grade(w: &World, desk: &Desk, i: usize, week: i32) -> Option<f64> {
 /// `desk_grade` with his tape already read (`footage::footage`). The tape
 /// is read on the calling thread: its units' cache is the thread's own
 /// (world speed lane).
-fn desk_grade_with(w: &World, desk: &Desk, i: usize, week: i32, f: &super::footage::Footage) -> Option<f64> {
+pub(super) fn desk_grade_with(w: &World, desk: &Desk, i: usize, week: i32, f: &super::footage::Footage) -> Option<f64> {
     let p = &w.people[i];
     let r = p.cal.draft_read?;
     let id = p.player.id as u64;
@@ -238,7 +244,7 @@ pub fn big_board(w: &World, desk: &Desk, pool: &[usize], week: i32) -> Vec<u32> 
 
 /// The pool's tapes, read on the calling thread, for the boards and mocks:
 /// only a prospect with a read is graded, so only his tape is read.
-fn tapes(w: &World, pool: &[usize]) -> Vec<(usize, super::footage::Footage)> {
+pub(super) fn tapes(w: &World, pool: &[usize]) -> Vec<(usize, super::footage::Footage)> {
     pool.iter()
         .filter(|&&i| w.people[i].cal.draft_read.is_some())
         .map(|&i| (i, super::footage::footage(w, i)))

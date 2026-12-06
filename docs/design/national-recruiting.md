@@ -137,6 +137,7 @@ Each stage of the loop has its own national channels:
 - **Send to film from the search:** tick rows in Find and send them to your personnel's film study. They work that list first on Mondays (`dept.rs`, `college_day`). Or "Quick look" each from your own hours (`own.rs`, `watch_film`). Either way his file gets a film look, so "Could play", Frame and Room to grow fill in.
 - **Assignments take what to look for:** best now (today's order) or projection. Projection ranks by your staff's ceiling read where it has one, else NR13's signs, never stars or footprint (`dept.rs`, `recruits_where`).
 - **Example:** "Reed, Ohio, projection": on Thursday he's at a two-star 6-5 junior's practice, not the four-star's.
+- **Built 2026-12-06** (thread "Send recruits to film from search"). Until NR13 lands, the signs are the ones the world already keeps: young for his class, his listed frame against his spot, another sport, a parent who played (`scouting/signs.rs`); NR13 adds "grew since last year" there. Quick looks work at the NFL too; sending to the staff's film list is the college's. How it works: `docs/reference/how-it-works/scouting.md`, the college seat's Mondays and assignments. Sizes proposed, not confirmed.
 
 ### NR15: every staff on the same channels
 
@@ -147,7 +148,7 @@ Each stage of the loop has its own national channels:
 
 These lanes already exist in `docs/design/developer-loop.md`. They now read every kid wherever he is:
 
-- **DL5, the clock:** on any kid you are ahead on, on his recruit file and the lead card. It names who is Home with his coach: "Ole Miss is Home with his coach. You're a Stranger. His camp is the 14th."
+- **DL5, the clock:** on any kid you are ahead on, on his recruit file and the lead card. It names who is Home with his coach: "Ole Miss is Home with his coach. You're a Stranger. His camp is the 14th." Built 2026-12-06 (`world/ground/window.rs`): a kid known by a look in your file or a place on your board counts as well as a Ground lead.
 - **DL6, rivals who project:** a far rival's men can find him too, through the same channels.
 - **DL9, credit:** a bloom far from home reaches that area's coaches by word, and your tree. Your finder record shows where your finds came from.
 

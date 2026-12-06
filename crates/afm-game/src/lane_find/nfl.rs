@@ -373,6 +373,7 @@ pub fn find(w: &World, t: usize, args: &Value) -> Reply {
         "compare": compare,
         "desks": desks_of(w),
         "saved": super::saved::list(w, "nfl"),
+        "film": super::film_state(w),
         "spec": spec.json(),
     }))
 }
@@ -397,7 +398,10 @@ fn desks_of(w: &World) -> Vec<Value> {
             });
             let mocks =
                 (d.record.0 > 0).then(|| json!({ "drafts": d.record.0, "exact": d.record.1, "near": d.record.2 }));
-            json!({ "k": k, "name": d.outlet, "top100": top100, "mocks": mocks })
+            // Its draft-weekend grades checked three years on (lane DL10).
+            let grades =
+                (d.grade_record.0 > 0).then(|| json!({ "classes": d.grade_record.0, "held": d.grade_record.1 }));
+            json!({ "k": k, "name": d.outlet, "top100": top100, "mocks": mocks, "grades": grades })
         })
         .collect()
 }

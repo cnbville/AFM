@@ -86,6 +86,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
   - who has heard (`who_else`) and who is Known or better with his coach.
 - **A memo:** when a lead you value has under 10 days on its clock, your coordinator writes.
 - **The look:** Claude's pick, Cain's to change.
+- **Built 2026-12-06** (`world/ground/window.rs`; how it works in `docs/reference/how-it-works/ground.md`, "Lane DL5"). On the lead card and the recruit file, for any kid you are ahead on, on Ground or not (`docs/design/national-recruiting.md`). The build's picks, proposed, not confirmed: who counts as a kid you value for the memo (a lead whose teller said he can play for you, a lead you worked, a board recruit you haven't offered), his calendar read a year ahead, three staffs named as close to his coach, Friday nights in season shown but never a memo, track meets on the card only.
 
 ### DL6: rivals who project
 
@@ -119,6 +120,8 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **Your own job market and reputation as a coach** belong to Cain's new coach design (his rule: nothing built on the current coach system). DL9 hands it the finder record as an input.
 
 ### DL10: draft grades and looking back
+
+Built 2026-12-06 (`world/scouting/grades.rs`; how it works in `docs/reference/how-it-works/draft.md`, "Draft grades and looking back", and `recruiting.md`, "Four years on"). Choices taken in the build, proposed, not confirmed: the re-grade comes the day after the draft three years on, one verdict for the league (what the men did is the same for every desk) with each desk's weekend letter checked against it; the class re-rank comes the day after the draft four years on, once for the services together; the sizes in the code's knobs.
 
 - **The day after:** each public draft desk (`scouting/public.rs`) grades every club's class against its own board.
 - **Three years on:** it grades the class again on what the men became (the look-back's own outcome rank, `scouting/lookback.rs`), with a "steals" line. That is news, and a line for your club.

@@ -68,7 +68,8 @@
 //! - `draft_data`, `recruit_data` and `portal_data` (`tab`, `level`,
 //!   `division` and each page's own): draft outcomes and hit rates, class
 //!   rankings and who develops, and the transfer portal by program
-//!   (items 36-38; `drafts.rs`);
+//!   (items 36-38; `drafts.rs`); their `grades` and `regrade` tabs are the
+//!   desks' draft grades and the look-backs (lane DL10; `class_grades.rs`);
 //! - `coach_data` (`level`, `role`, `window`): coordinators and head
 //!   coaches ranked by their units (item 39; `coaches.rs`);
 //! - `money_data` (`kind`, `id`, `year`): the cap, NIL and the revenue
@@ -85,6 +86,7 @@ mod books;
 pub(crate) use books::title_case;
 mod careers;
 mod champs;
+mod class_grades;
 mod coaches;
 mod compare;
 mod deep;
