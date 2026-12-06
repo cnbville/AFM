@@ -6,6 +6,7 @@
 mod common;
 
 use afm_engine::world::Stage;
+use afm_engine::world::front_office::college as fc;
 use afm_game::Game;
 use afm_game::views::{self, TeamRef};
 use serde_json::{Value, json};
@@ -54,16 +55,16 @@ fn the_big_moments_carry_their_facts_and_play_again() {
         let Some(TeamRef::College(pi)) = views::mine(w) else { panic!("a college seat") };
         let today = w.today;
         let others: Vec<usize> = (0..w.programs.len()).filter(|&i| i != pi).take(3).collect();
-        let ids: Vec<usize> = w
-            .people
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| p.stage == Stage::HighSchool && p.cal.commit.is_none() && p.cal.signed.is_none())
-            .map(|(k, _)| k)
-            .take(2)
-            .collect();
-        assert_eq!(ids.len(), 2, "two high school recruits");
-        let (a, b) = (ids[0], ids[1]);
+        let free = |k: usize| {
+            let p = &w.people[k];
+            p.stage == Stage::HighSchool && p.cal.commit.is_none() && p.cal.signed.is_none()
+        };
+        // The star is under the academic line (lane J17): his reveal says
+        // he can't sign as things stand.
+        let a = (0..w.people.len())
+            .find(|&k| free(k) && fc::short_of_line(w, pi, k).is_some())
+            .expect("a high school recruit under the academic line");
+        let b = (0..w.people.len()).find(|&k| k != a && free(k)).expect("a second high school recruit");
         w.people[a].stars = 4;
         w.people[a].cal.offers = others;
         w.people[a].cal.commit = Some((pi, today, false));
@@ -87,6 +88,8 @@ fn the_big_moments_carry_their_facts_and_play_again() {
     assert!(r["verdict"].as_str().unwrap().contains("over 3 other offers"), "{r}");
     assert!(!r["token"].as_str().unwrap().is_empty(), "his position is the token: {r}");
     assert!(!list.iter().any(|r| r["name"] == walk.as_str()), "a walk-on had no offer, so no reveal: {got}");
+    assert_eq!(r["flag"][0], "Can't sign yet", "the academic line is on his reveal: {r}");
+    assert!(r["flag"][1].as_str().unwrap().contains("can't sign with you"), "{r}");
 
     // Away for the rest of the day (sanity check T4): a recruit who commits
     // today comes in the recap of what happened while you were away, not

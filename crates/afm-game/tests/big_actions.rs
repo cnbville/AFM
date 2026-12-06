@@ -152,6 +152,99 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A recruit who can't sign as things stand (hands-on lane J17): the pill's
+/// reason is on the board's row, his file, Find and the signing day board,
+/// it is the line in the dialog before an offer, and a visit, a promise or
+/// your own time on him asks first with it. A recruit who qualifies asks
+/// nothing for those.
+#[test]
+fn a_recruit_who_cant_sign_says_so_wherever_you_act_on_him() {
+    let dir = std::env::temp_dir().join(format!("afm-big-cant-sign-{}", std::process::id()));
+    let mut g = Game::new(dir.clone());
+    world(&mut g);
+    let job = ok(&mut g, "jobs", json!({ "level": "college" }))["jobs"][0]["ref"].clone();
+    ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
+    let (under, fine, why, class_of) = {
+        let w = g.world.as_ref().unwrap();
+        let Some(afm_game::views::TeamRef::College(j)) = afm_game::views::mine(w) else { panic!("a college seat") };
+        let next = fc::next_class(w);
+        let free = |k: usize| {
+            let p = &w.people[k];
+            p.class_of == next
+                && p.stage == afm_engine::world::Stage::HighSchool
+                && fc::recruitable(w, k).is_ok()
+                && p.cal.commit.is_none()
+                && !w.front_office.college.board.iter().any(|t| t.id == p.player.id)
+        };
+        let u =
+            (0..w.people.len()).find(|&k| free(k) && fc::short_of_line(w, j, k).is_some()).expect("one under the line");
+        let f =
+            (0..w.people.len()).find(|&k| free(k) && fc::short_of_line(w, j, k).is_none()).expect("one who qualifies");
+        (w.people[u].player.id, w.people[f].player.id, fc::short_of_line(w, j, u).unwrap(), next)
+    };
+    assert!(why.starts_with("Your staff:") && why.contains("can't sign with you"), "{why}");
+    ok(&mut g, "recruit_add", json!({ "id": under }));
+    ok(&mut g, "recruit_add", json!({ "id": fine }));
+
+    // The board's row and his file carry the reason; the other man's none.
+    let board = ok(&mut g, "recruit_board", json!({}));
+    let row = |id: u32| board["rows"].as_array().unwrap().iter().find(|r| r["id"] == json!(id)).unwrap().clone();
+    assert_eq!(row(under)["cant_sign"], json!(why));
+    assert!(row(fine)["cant_sign"].is_null());
+    assert_eq!(ok(&mut g, "recruit_file", json!({ "id": under }))["cant_sign"], json!(why));
+    assert!(ok(&mut g, "recruit_file", json!({ "id": fine }))["cant_sign"].is_null());
+    // Find: on your board his file reads it, so the search does too.
+    let name = {
+        let w = g.world.as_ref().unwrap();
+        w.people[afm_engine::world::folk::person(w, under).unwrap()].name.clone()
+    };
+    let found = ok(&mut g, "find_recruits", json!({ "q": name, "filters": [], "class": class_of }));
+    let hit = found["rows"].as_array().unwrap().iter().find(|r| r["id"] == json!(under)).cloned();
+    assert_eq!(hit.expect("Find finds him by name")["cant_sign"], json!(why));
+
+    // The dialog before an offer says it; the other man's says nothing of it.
+    let c = asked(&mut g, "recruit_offer", json!({ "id": under }));
+    assert_eq!(c["cost"], json!(why), "{c}");
+    let c = asked(&mut g, "recruit_offer", json!({ "id": fine }));
+    assert_eq!(c["cost"], json!(""), "{c}");
+    let c = asked(&mut g, "recruit_offer_many", json!({ "ids": [under, fine] }));
+    assert!(c["cost"].as_str().unwrap().contains(&name), "{c}");
+    ok(&mut g, "recruit_offer", json!({ "id": under, "confirmed": true }));
+
+    // A visit, a promise and your own time ask first, with his reason.
+    for (cmd, args) in [
+        ("visit_set", json!({ "id": under, "kind": "official", "date": 0 })),
+        ("recruit_promise", json!({ "id": under, "nil": 10000.0 })),
+        ("recruit_priority", json!({ "id": under, "on": true })),
+    ] {
+        let c = asked(&mut g, cmd, args);
+        assert_eq!(c["cost"], json!(why), "{cmd}: {c}");
+        assert_eq!(c["kind"], json!("heed"), "{cmd}: {c}");
+    }
+    // Taking your time back or clearing a promise asks nothing, nor does
+    // your time on a man who qualifies.
+    for (cmd, args) in [
+        ("recruit_priority", json!({ "id": under, "on": false })),
+        ("recruit_promise", json!({ "id": under })),
+        ("recruit_priority", json!({ "id": fine, "on": true })),
+        ("visit_set", json!({ "id": fine, "kind": "official", "date": 0 })),
+    ] {
+        if let Err(e) = g.call(cmd, &args) {
+            assert!(!e.contains("\"confirm\""), "{cmd} asked: {e}");
+        }
+    }
+
+    // Signing day's board: he holds your offer, or your commitment.
+    let sd = ok(&mut g, "signing_board", json!({}));
+    let on_day = ["due", "out"]
+        .iter()
+        .flat_map(|k| sd[*k].as_array().cloned().unwrap_or_default())
+        .find(|r| r["id"] == json!(under))
+        .expect("he is on signing day's board");
+    assert_eq!(on_day["cant_sign"], json!(why));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The watch: a change to any of the four parts is seen, and a command
 /// that made it without a row in the table is stopped by name.
 #[test]

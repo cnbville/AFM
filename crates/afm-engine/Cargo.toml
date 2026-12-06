@@ -9,6 +9,9 @@ publish.workspace = true
 # Debug and trial tooling only: exposes true potential and hidden ceilings.
 # The game itself must never enable this.
 debug = []
+# The tape check only (`tape_check`): logs which ratings the engine reads
+# on each snap (`game::reads`). Results don't change with it.
+engine-reads = []
 
 [dependencies]
 rayon = "1.12"

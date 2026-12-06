@@ -16,3 +16,12 @@ mimalloc = "0.1.52"
 rayon = "1.12"
 rmp-serde = "1"
 zstd = "0.13"
+
+[features]
+# The tape check (`tape_check`): the engine logs which ratings it reads on
+# each snap. Off everywhere else.
+engine-reads = ["afm-engine/engine-reads"]
+
+[[bin]]
+name = "tape_check"
+required-features = ["engine-reads"]

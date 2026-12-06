@@ -35,3 +35,167 @@ Coach {you}. Good timing. I've been meaning to call you. ~ level=trusted
 Hey. You're going to want to hear this one. ~ level=trusted
 There you are. I've got something, and you're the first call. ~ level=home
 Coach {you}. I was just about to pick up the phone. ~ level=home
+
+# What your eye catches in person (the developer's loop, lane DL2,
+# `world/ground/scenes/eye.rs`): one part a thing, said by you as you see it
+# or by your man on his night call. Each says what stands out about him
+# against his class, true to the thing caught; the `_low` parts are a
+# coaching read that came out low.
+#
+# Facts: name (his full name in a scene, his last name on a night call),
+# class (senior, junior...), what (his group's technique: blocking,
+# coverage, routes, rushing, passing mechanics, tackling).
+
+@key ground.eye.strength
+{name} is moving more weight than the seniors around him.
+{name} racks the bar like it's empty and adds another plate.
+{name}'s spotter never touches the bar. Not once, all set long.
+{name} is squatting what the linemen squat, and he isn't a lineman.
+The strength coach points at {name} and just shakes his head: the strongest {class} in the building.
+{name} finishes his set, then helps load the next one. The weight never slowed him down.
+{name} is pressing the dumbbells nobody else in his group will pick up.
+
+@key ground.eye.lower_body
+{name}'s sled work is the best in the room: low, every step drives.
+{name} hits the box jumps from a dead stop and lands soft. Real power in his hips.
+{name} squats deep and comes out of the hole fast. That's where the push comes from.
+{name}'s legs are already a college player's. Thick through the hips, explodes off the floor.
+On the hang cleans {name} gets under the bar faster than anybody here.
+{name} pushes the prowler the length of the turf and asks for another plate.
+
+@key ground.eye.work_ethic
+{name} was here before the coaches and he's still here, finishing a set nobody assigned him.
+{name} writes every lift down in his own notebook. Nobody told him to.
+Everybody else is on the bench talking. {name} is on his third set, alone.
+The strength coach says {name} hasn't missed a morning lift since he was a freshman.
+{name} wipes down the rack, reloads it and starts again. Nobody's watching him but you.
+{name} is the one doing the extra conditioning at the end, while the rest head for the locker room.
+{name} asks the strength coach what's next before the last rep is done.
+
+@key ground.eye.following
+When {name} moves to the next station, the rest of the room moves with him.
+{name} barks once and the whole group gets back on the clock.
+The younger kids watch what {name} does and do it too.
+{name} pulls a sophomore off his phone and onto the bar, and the kid goes.
+Nobody calls the group up. {name} does, and they come.
+The room gets quieter when {name} walks in. They're waiting on him.
+
+@key ground.eye.motor
+{name} is chasing the play forty yards downfield after it was over.
+{name} never stops his feet. Whistle, then he stops.
+Team period, fifth rep in a row for {name}, and he's still running to the ball.
+{name} gets knocked down, gets up and is in on the tackle anyway.
+On the backside of the play {name} is the only one still running.
+Late in practice everybody's tired. {name} plays like it's the first rep.
+
+@key ground.eye.blocking
+{name} finds a man on every snap and stays on him through the whistle.
+{name} gets his hands inside and walks the defender back five yards.
+On the outside runs {name} is the one springing it, locked on his man.
+{name} pulls, finds the linebacker in the hole and knocks him off his spot.
+{name} blocks like he likes it. Most kids his age don't.
+{name} cracks down on the end and the run goes right behind him.
+
+@key ground.eye.hands
+{name} catches everything away from his body. Never lets it get to his pads.
+Ball after ball, {name} plucks it and tucks it. Not one hits the ground.
+{name} snatches a low throw off his shoetops like it was chest high.
+The quarterback throws {name} some bad ones. He catches them anyway.
+{name} has soft, quiet hands. The ball just disappears.
+{name} goes one-handed on a ball behind him and holds it through the hit.
+
+@key ground.eye.toughness
+{name} takes a shot to the ribs, stays on his feet and lines up again.
+{name} is limping on a bad ankle and won't come out of the drill.
+In the inside run period {name} sticks his face in every time.
+{name} gets his helmet knocked crooked, fixes it and asks for the next rep.
+Nobody wants the big kid in the tackling drill. {name} asks for him.
+{name} plays through a jammed finger, taped up, and never says a word about it.
+
+@key ground.eye.coaching
+His coach corrects {name}'s stance once. {name} never makes the mistake again all practice.
+{name} is the one standing next to his position coach between reps, asking questions.
+{name} gets chewed out in the team period, nods, and does it right the next snap.
+{name} watches the coach demonstrate, then walks through it himself before his turn.
+After a bad rep {name} jogs straight to his coach: what did I do wrong.
+{name} takes the hard coaching without a face. Just yes sir, and fixes it.
+
+@key ground.eye.agility
+{name} moves like nobody else in his group at the bag drills.
+In the cone drill {name} drops his hips and comes out of the turn without losing a step.
+{name}'s feet are quiet and quick through the ladder. Never touches a rung.
+{name} changes direction like it costs him nothing.
+On the shuttle {name} plants and goes before the others have stopped.
+{name} weaves the bags at full speed and keeps his eyes up the whole way.
+
+@key ground.eye.footwork
+{name}'s feet are right on every rep: short steps, balanced, never crossed.
+{name}'s drop is clean every time, the same depth, the same timing.
+In the kick-step drill {name} stays square and never overextends.
+{name} backpedals low and flips his hips without a false step.
+{name}'s feet never stop working in his set. Balanced the whole way.
+{name} has a quarterback's feet already: on time, under him, set to throw.
+
+@key ground.eye.hand_use
+{name} wins with his hands: inside, first, and he keeps them there.
+{name} swipes, rips and is gone. His hands are the fastest in the pit.
+{name} lands his punch before the other kid gets his hands up.
+Every rep {name} resets his hands and wins again. That's coached, or it's natural.
+{name} keeps his hands tight and his elbows in. The rusher never gets his chest.
+{name} uses a club-swim nobody taught him, and it works every time.
+
+@key ground.eye.press
+{name} gets his hands on the receiver at the line and rides him to the sideline.
+{name} is patient at the line, then lands the jam. The route is dead.
+{name} mirrors the release and never opens his hips early.
+The receivers in {name}'s line all try to get to the other line.
+{name} punches, steps and squeezes the receiver to the boundary every rep.
+{name} wins at the line and is in the receiver's hip pocket the whole way.
+
+@key ground.eye.release
+{name} beats the press clean: a hard jab, a swipe, and he's gone.
+Nobody gets a hand on {name} at the line. His feet are too quick.
+{name} has three releases and uses all of them in one period.
+{name} sells inside, takes outside and is past the corner before he turns.
+The corners lunge at {name} and catch nothing but air.
+{name} gets off the line like it isn't there.
+
+@key ground.eye.routes
+{name} runs every route at the same speed until the break. You can't tell what's coming.
+{name} sinks at the top of the curl and comes back to the ball. Textbook.
+{name}'s break on the out is sharp. The corner is still running upfield.
+{name} sets up the double move with his eyes. The DB bites every time.
+{name} snaps off the comeback and has three yards of room.
+{name} runs a route tree most college kids couldn't.
+
+@key ground.eye.learns
+{name} lost every rep at first, asked his coach what he did wrong after each one, and won the last three.
+You show {name} the hand placement once. Next rep, it's there.
+{name} got beat the same way twice, then never again all day.
+You give {name} one coaching point and he fixes it on the next rep. The others need five.
+By the end of the period {name} is doing the drill better than the kid who demonstrated it.
+{name} watches the rep before his and does the correction before you say it.
+
+@key ground.eye.learns_low
+You tell {name} the same thing four times. The fifth rep looks like the first.
+{name} nods at every point and then does it his own way.
+{name} gets beat the same way all period. He doesn't see why.
+{name} works hard, but the coaching point never makes it from his head to his feet.
+{name} needs every point walked through. He'll be a long project.
+By the last rep {name} is still making the first rep's mistake.
+
+@key ground.eye.knack
+{name} has a feel for {what} you can't coach. It just looks right on him.
+Nobody has taught {name} much {what} yet, and he's already doing it right.
+{name} picks up the {what} drill like he's been doing it for years.
+The {what} comes easy to {name}. Give him a real coach and watch.
+{name} does things in the {what} drill you've only seen from older kids.
+{name} figures out the {what} on his own, rep by rep. That's a gift.
+
+@key ground.eye.knack_low
+{name} works at the {what}, but it fights him on every rep.
+The {what} doesn't come naturally to {name}. Everything is mechanical.
+{name} tries hard in the {what} drill and still looks lost.
+The {what} isn't there for {name} yet. It may never come easy.
+{name} has the body for it. The {what} just doesn't click.
+{name} thinks his way through the {what}, a beat behind every time.
