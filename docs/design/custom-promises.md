@@ -1,0 +1,218 @@
+# Promises in your own words
+
+Design thread "Design free-form custom promises", 2026-12-05/06. Agreed by Cain on 2026-12-06. Not built. Every size and pick that Cain didn't answer by name is marked proposed, not confirmed. The working proposal is in the project folder at `afm/custom-promises/proposal.md`.
+
+## 1. Cain's words
+
+- The ask (2026-12-05, 20:54 UTC): "Instead of adding promises, is there a way we build a tool that can convert and maintain custom promises without forcing it into a already excisitng generalisation".
+- On question 3, vague words (2026-12-06, 13:44 UTC): "Not just a little, it makes sense, if i promise a mom i'll take care of her son then cut the reveneu that defines me as a man negativelly, BUUUT it depedns on the reasoing, if i do it because her son has not been behaving/putting in the effort or show progress it's somewhat justified in her eyes even if the son doesn't agree ? does that make sense ?"
+- After more examples for question 1 and a plainer question 2 (2026-12-06, 14:30 UTC): "agreed".
+
+So all three are agreed: (1) every promise is built from facts the world keeps, so a new promise needs at most a new fact, never a new kind; (2) the built promises move onto it, one machine for every promise; (3) vague words are a promise of care, broken at full cost with no reason, and a reason counts person by person (section 9).
+
+## 2. The problem
+
+- You can only promise what the game has a kind for. The ear has 13 (`afm-game/src/live_talk/say/mod.rs`, `PROMISE_KINDS`: start, role, touches, ahead of, position, place, contract, stay, early chance, no redshirt, usage, draft, captain), plus the 35 usage measures. Anything else is squeezed into the nearest kind or dropped to a talking point (agreed item 9, 2026-11-14).
+- Squeezed, it goes wrong. "I'll make sure Christian Shipman Jr. comes for a visit in July so he can work with you" came back as an official visit invite (GAPS, 2026-11-18). A money promise to a college player is "a contract talk", judged on a pro contract he can never have, so it always breaks 150 days on (GAPS, 2026-12-02; `talks::kept`, `PromiseKind::Contract`).
+- Dropped, it's lost: "Coach Smith is your OC all four years", "we won't take another quarterback in this class", "redshirt this year, start next year" are never held, believed, judged or remembered.
+- The cause: each promise is a hand-built kind with its own judge, due day, words, belief, ledger test and lines. `PromiseKind::` is on 323 lines in 56 files, so each new promise has needed its own build (usage, the draft, help, captain, your word on his work), and the long tail of real promises never gets one.
+
+## 3. What it does
+
+Any promise you make, typed in a talk or built on a card, becomes parts the world checks against facts it already keeps. The person believes it as much as he would, judges it by what he can see, comes to you when it slips, and reacts when you keep or break it, with the costs today's promises have.
+
+| Seat | You say | The game checks |
+|---|---|---|
+| HS | To a sophomore: "You'll start at quarterback, and you'll have a Division I offer by signing day." | His starts at quarterback over the season's games; Division I offers by signing day (colleges decide, so the blame is shared) |
+| HS | To a sophomore: "You'll play both ways this year." | His snaps on offense and on defense, game by game |
+| HS | To a college coach: "He'll qualify academically." | His grades and eligibility when he signs |
+| HS | To his mother: "He'll graduate on time." | His graduation by the end of his senior year |
+| College | To a recruit: "Coach Smith is your OC all four years." | Smith in that job every day through the end of his last season |
+| College | To a receiver: "Coach Davis stays as your position coach." | Davis in that job every day through next season |
+| College | To a linebacker: "We're going to a 4-3 and you're our Mike." | The front you run next season, then his spot in games |
+| College | To a recruit: "Redshirt this year, start next year." | Four games or fewer this season (the 2018 rule), then a start over next season's games |
+| College | To a starter: "Your revenue share doubles next year." | What your school pays him next season against this one, on the NIL desk's numbers |
+| College | To a quarterback: "We won't sign another quarterback in this class." | Your quarterback signings, high school and transfers, until the class closes |
+| College | To a starter: "We won't take a transfer at your spot this winter." | Your portal signings at his position in the winter window |
+| College | To a recruit: "You'll get first-team reps all spring." | His practice group every week of spring ball |
+| College | To a booster: "Your son gets a walk-on spot." | His roster spot at fall camp |
+| NFL | To your quarterback: "We won't take a quarterback in the first round." | Your club's first-round pick at quarterback this year |
+| NFL | To a free agent: "We won't sign a veteran at your spot." | Your signings at his position this league year |
+| NFL | To a veteran: "If we're out of it at the deadline, we'll trade you to a contender." | A condition on your record at the deadline, then a trade to a team over .500 by it |
+| NFL | To a veteran: "If we don't extend you, we'll cut you before free agency." | A release by that date if no extension came |
+| NFL | To a veteran: "We'll extend you before camp." | A real offer at his market value by camp, signed or not; if he turns down a fair offer, you're off the hook |
+| NFL | To a rookie: "You make the 53." | The roster at the final cutdown |
+| Staff | To your DC: "You'll be head coach when I leave." | Who the school hires after you (the AD decides, so the blame is shared) |
+
+Real anchors: about half of FBS offensive coordinator jobs changed hands in 2023-24, and 63 did in 2022-23 (FootballScoop, On3), so a sharp family won't fully buy "Coach Smith stays four years". In 2015 Roquan Smith reopened his recruitment when UCLA's defensive coordinator left for the Falcons. Kirk Cousins said he felt misled when Atlanta took Michael Penix Jr. eighth in 2024, a month after signing him.
+
+AI staffs do the same (P2's rule, agreed 2026-11-13: AI staffs make and keep promises by the same rules). A rival can sell a recruit on his coordinator staying, lose the coordinator in December, and then lose the kid to the portal.
+
+## 4. One shape for every promise
+
+A promise is one or more parts. Each part says:
+
+- **About**: him, a named person (a teammate, a coach, his brother), your team, your class, you.
+- **What**: a fact from the catalogue (section 5).
+- **The mark**: is, isn't, at least, at most, one of.
+- **When it's judged**: on a day or an event (the opener, signing day, the draft's last night, the captains' vote); every day through a window (it breaks the day it turns false); over games (3 of every 4 he's healthy for, P1's rule); by a day (true once by then); on the season's record (N2's season terms).
+- **His side**: anything in the catalogue about him (grades, weight, conduct, practice, a stat line, "you commit by Friday"), as P1's conditions are now. A conditional promise ("if you play well in camp, you'll get a chance", sent here by the talk arguments design, section 6) is his side plus a part. Exploding offers (GAPS, its own lane) can use his side too.
+- **What pauses or ends it**: his injury pauses a playing-time part (as now); he leaves on his own and it lapses (as now); the person it's about dies or retires for his health and it lapses.
+- **In writing** and **said in public** (as now).
+- **Your own words**, kept beside it (about 200 characters), so his memory, his lines and your ledger can quote you ("You said: ...").
+
+The plain words on the card and the ledger come from the parts ("Jim Smith is your offensive coordinator every day through the 2029 season."), so nothing is forced into a kind's wording. A plan of several parts is one promise. Each part is judged on its own day, and a broken part costs by its weight.
+
+## 5. The catalogue of facts
+
+One entry per fact the world keeps. Each entry says:
+
+- how to read it on a day;
+- who it can be about, and at which levels and seats;
+- **who sees it**: anyone (staff moves, signings, the draft), him (his pay, his practice group, his snaps), the room (captains), your staff only (the depth chart, the draft board), nobody. A promise is judged only on what he can see, as P1 does for the chart (Cain, 2026-11-13: no player sees the depth chart);
+- **who controls it**: you (your chart, your signings, your NIL desk, firing a coach), shared (a coach can leave, a donor can stall, colleges decide offers), outside (a rule change);
+- **which of his wants it touches** (N1's wants: role, money, security, development, academics, scheme, family, place, draft, career) and how much;
+- **how likely it is**, from the world's own history and today's state (section 7);
+- **what keeps it**: a plan setting (as usage promises have), or the screen action that would break it, whose confirm card names the promise ("Firing Jim Smith breaks your word to Tate, Brooks and Jones");
+- its words.
+
+A new promise needs, at most, a new entry, and every entry serves every promise and every person after it.
+
+What the world keeps today, from a check of the code (each entry confirmed in the build):
+
+| Fact | Kept today | Where |
+|---|---|---|
+| His snaps, starts, touches, spot, package, downs, special teams, freedom at the line, run family | Yes | the 35 usage measures (`usage.rs`) |
+| His season line, honors, the team's wins, playoffs, title and rank | Yes | season terms (`terms.rs`) |
+| His practice group | Yes | `seen.rs` |
+| His position | Yes | `PromiseKind::Position` |
+| Captains | Yes | `PromiseKind::Captain` |
+| Your job | Yes | `PromiseKind::Stay` |
+| The draft: who took whom, in which round | Yes | `PromiseKind::Draft` |
+| Your club's new starters by position | Yes | `PromiseKind::Help` |
+| His individual work (projects, focus) | Yes | `PromiseKind::Work` |
+| A college's coordinators and position coaches | Yes | `Program.oc`, `dc`, `position_coaches` |
+| An NFL club's head coach and coordinators | Yes | NFL clubs keep HC, OC, DC |
+| The systems a team runs (offense, front, coverage) | Yes | `world/systems.rs`, `Installed` |
+| Redshirt, games a season, early enrollment, his eligibility clock | Yes | `redshirt_used`, `roads` |
+| NIL and revenue share paid to him | Yes | `nil_income`, the NIL desk |
+| Grades, academic eligibility, graduation | Yes | `gpa`, `cal.graduated` |
+| Walk-on, scholarship, a protected roster spot (House) | Yes | `walk_on`, `designated` |
+| Offers to a recruit (his brother too), signings by position | Yes | recruiting |
+| Rooms and their levels | Yes | Capital, `Program.campus` |
+| Arrests, cases, rulings, team rules broken | Yes | courts, team rules |
+| Injuries, days out, playing hurt | Yes | injuries, EG1 |
+| Contracts, tags, extensions, trades, releases, the 53 | Yes | section 5 (the NFL) |
+| Time away, your talks and contacts with him | Yes | `life::grant_leave`, the talk calendar |
+| Jersey numbers | No (only retired numbers, in stories) | missing |
+| NFL position coaches | No (not kept as people; GAPS already) | missing |
+| A tutor assigned to him | No (words only) | missing |
+| His major as a choice he keeps | No (drawn for talks) | missing |
+| A second sport | No | missing |
+| An alum coming to work with him | No | missing |
+
+## 6. Reading your words, the card and the builder
+
+**With a key**, the ear already reads every promise (lane 9, v3's promise act). Its schema gets the shape: the fact as a catalogue key from its fixed, cached rules (as the usage reader gets `MEASURES`), the mark and number, the window, his side, in writing. No extra call: the rules grow by the catalogue and stay cached. The game checks the reading (the fact fits him and your seat, the dates make sense) and builds the promise. The ear decides nothing else (as now). A vague mark ("a lot of carries", "soon", "a chance") is read to a number, and a big ego hears it bigger (P1's ego reading), so the card shows what he heard. The talk arguments design reads a line's arguments and its promise apart (its section 7); this design owns the promise.
+
+A line that names nothing the catalogue keeps comes back as "no fact" with a short label ("his jersey number"). Section 10 says what happens then.
+
+**The confirm card.** A promise binds you, so it asks first (as now). It shows the promise in plain words, what it's judged on and when, whether he can see it, your staff's read of how he takes it (in words, never a number) and what breaking it would cost, in words. "Change it" opens the builder filled in.
+
+**The builder** makes the same promise by hand: pick a fact (only the ones that fit him at your seat today), the mark, the window, his side, in writing. It fixes a misread, and it's how you make a custom promise with no key. Any promise can also go into a deal as a give (N3's `meets` reads it).
+
+## 7. Belief and how much he cares
+
+P1's formula stays: (0.25 + 0.45 x trust + 0.30 x record) x likely x past x ear x shape. Two parts read the catalogue.
+
+- **Likely, as he reads it.** Each fact's own odds, from the world's own history and today's state: a coordinator staying a year (the world's own rate for his job and level, lower when he's hot, `staff::hotness`, and when you're on the hot seat); a system staying (its installer staying); a signing you control (high, unless a man at his spot has already committed in public); money you control (your room under the cap); graduation (his grades); a room by a date (the drive's stage); the draft (his projection, as built). He doesn't read the true odds: a pro or a man with an agent reads close to them, and a 17-year-old without a sharp parent mostly takes your word. Proposed, not confirmed: likely as he reads it = 0.85 + savvy x (true odds - 0.85), savvy 0.3 for a high school kid on his own, 0.6 with a sharp parent or trainer or for your own player from his third year, 0.9 for a pro or a man with an agent.
+- **How much he cares** (the pull and the cost), from his wants as N3's `meets` does now. A coach staying reads his bond with that coach (closeness, coach bonds) and whether it's his position coach or coordinator. A system staying reads his fit in it (SF11's `fit_at`). Money reads his money want. A signing at his spot reads his role.
+- **Rivals' words.** A recruit weighs your promise against rivals' promises on the same fact (P2's case), and a sharp one asks you to match ("Alabama says their OC is staying").
+- **Two promises that can't both be kept** (the start promised to two quarterbacks; a coordinator staying while his replacement is promised the job): P1's rule made general. When either man finds out (friends, a leak), both beliefs halve and your room name drops.
+
+## 8. Judging, blame and what he does
+
+Each Monday every open promise reads its state (on track, behind, owed, missed, paused, waiting; P1). A part judged every day through a window is read every morning. Your ledger shows any promise with where it stands and why (J5's `standing`). Kept and broken cost what P1's do (`settle`), times how much he cares, and by blame (proposed, not confirmed):
+
+- in your control: the full cost;
+- shared: 0.6 of it;
+- outside: 0.3;
+- you told him straight before it broke (P1's "the real reason"): half.
+
+A promise already broken when you said it (your OC had already taken the Falcons job) is a lie, judged the day he sees it at a lie's cost (the truth check typed promises use now). An AI coach who knows his coordinator is leaving can still promise he stays if he isn't careful, and found out, it costs the same.
+
+Everything P1 does today works on any promise: he asks to see you when it's behind or owed, his portal lean takes the pull, his friends and the room hear it, your three names move (room, trail, agents), and rivals' recruiters hold your broken word against you through your trail name. The voice and "You and the coach" (`between.rs`) list every promise with where it stands, as Cain's rule for talks asks.
+
+He also asks for promises (N1's wants): a man whose top want a fact can meet, and who doubts it, asks ("Is Coach Smith staying?"). P1's follow-ups ("by when?", "in writing?", "what do I have to do?") and your answers (take it back, a later date, a condition, the real reason, in writing) work on any promise.
+
+## 9. Reasons: a broken promise judged person by person (agreed, question 3)
+
+Cain's rule, read into the design (the rule is his; the sizes are proposed, not confirmed):
+
+1. **Vague words are a promise of care.** "We'll take care of him" makes no part to check and pulls no more than a pitch, but going plainly against it later with no reason costs what breaking any promise costs (P1's `settle`). This replaces agreed item 9 (2026-11-14) for vague words: they are no longer a talking point that never costs.
+2. **Whoever heard it judges it.** Words to his mother are her promise too. She judges it herself, from her own memory of you (parents and guardians already have a steady key, drawn traits and trust in `folk.mine`, the talk arguments design, section 7; a recruit's family has its standing in Ground's stores, `ground::stores::family_trust`). He judges it himself.
+3. **A reason is something he did before your act**: conduct (cases, rulings, team rules broken, suspensions), effort (your staff's flag on his effort, missed workouts), progress (no growth, behind your staff's marks for his level, the roster calls' read), grades (ineligibility).
+4. **Each person weighs the reason by what they can see.** Public facts (an arrest, a suspension) everyone sees. What happens in practice the room sees. Your staff's reads only you see, unless you tell the person, before or after the act (P1's "the real reason", made general). His mother also hears his side, which plays his part down as far as he's honest.
+5. **And by who they are.** He weighs his own fault the way he takes his trouble today (owns it, plays it down, denies it, defiant: `talk_points::stance`), so a man with a big ego rarely agrees. A teammate who saw him coast thinks it's fair.
+6. **A good reason shrinks the cost, but never to nothing for the one you promised** ("somewhat justified"). Proposed, not confirmed: the cost x (1 - 0.8 x how justified it looks to that person).
+7. **It covers every promise, not only vague words.** Every promise carries an unwritten "as long as you do your part". Benching your promised starter after a suspension is fair; benching him because you like the transfer better isn't. P1's written conditions already release you; this adds the unwritten ones. One piece already works this way: an NFL release for his own conduct closes a promise of his place quietly (`talks::let_go`).
+8. **The trail hears the story the way it's told.** Your name with recruits' families moves by how justified it looked to the family telling it.
+
+Example: you told Marcus's mother "we'll take care of him." In his second year you cut his revenue share.
+
+| Why you cut it | Marcus | His mother | The team |
+|---|---|---|---|
+| No reason | A broken promise | A broken promise, and other families hear it | "Coach doesn't keep his word" |
+| He broke team rules twice and skipped workouts | Blames you anyway (big ego) | Mostly fair, if it was public or you told her | Saw it, shrugs |
+| He just hasn't gotten better | Doesn't believe it | Fair only if you showed her | Sees some of it in practice |
+
+## 10. What it can't check
+
+- **Real, but the world doesn't keep it** ("you'll wear #1", "you can play baseball in the spring", "an alum will come work with you in July"): no promise, a talking point, as agreed item 9 says. "Heard as" names what's missing ("the game doesn't keep jersey numbers"). The game counts each one in a list of missing facts kept with your save, so the facts people promise most can be added later, each in its own small lane.
+- **He can't see it** ("you're second on our board"): judged only on what he can see (the draft itself), as P1 judges the chart.
+- **Vague words**: section 9.
+
+## 11. One machine for every promise (agreed, question 2)
+
+Each built kind becomes a catalogue entry with its own judge kept as the fact's reader: a start, a role, his place, a transfer's and a recruit's promises, the draft, help, captain, work, usage terms, season terms, a booster's wants, a raise. A test plays a small world's built promises through both paths and checks every judged promise matches. After that, new promises never add a kind, and a change (such as section 9's reasons) is built once for every promise.
+
+The college money promise is the one that changes: it becomes "what the school pays him next season", so it can be kept.
+
+## 12. AI staffs, levels, eras, lines, saves
+
+- **AI staffs**: P2's rules on the same catalogue. An AI head coach sells what the recruit wants most, the strongest promise his read puts at 0.7 or more (or a stretch if he isn't careful), judged on the same facts with the same costs, reasons and the same burned rule.
+- **Levels and eras**: what can be put in writing follows the level's rules: a revenue-share contract term at college from July 2025 (schools pay players under contracts that can carry buyouts), a contract clause in the NFL (incentives, no-trade), a stronger word anywhere else. In writing at college, a money term is paid by the NIL desk on its date. A promise the era's rules forbid (pay from the school before July 2025, money for a recruit before NIL in July 2021, a job for his parent, an NFL club promising another club's player before the negotiating window) is still a promise to him; the card says it's against the rules. The layer that could find it isn't built (GAPS).
+- **Lines with no key**: with a key the voice speaks from the promise's words and standing. With no key, new bank parts by family (role, staff, scheme, money, academics, roster, future, health, family, place) and moment (heard, asks, slipping, kept, broken, the real reason, a reason he doesn't accept), with the promise's words as a fact (`{promise}`): about 70 parts in one line bank run. Recruiting lines follow the bank's rules as they do now.
+- **Saves and memory**: a part is a few dozen bytes, your words up to about 200. Catalogue keys are stable codes (as `Topic::code` keeps talk points), so a reordered catalogue keeps old saves, and a save from before keeps its promises.
+- **Cost**: no extra AI call. The ear's rules grow by the catalogue and stay cached.
+
+## 13. How it's measured
+
+- **The same results.** Lane PW3's test: every built promise judged the same through both paths on a small world.
+- **The world.** `promise_check` on a small world: AI staffs' promises by kind of fact, how often each is kept against the world's own rates (a coordinator-stays promise kept about as often as the world's coordinators stay), and the portal total kept at real, as staff urgency kept it.
+- **The ear.** Cain's own lines join the ear audit's check lines (the Shipman visit, the kicker's field goal line, "if you play well in camp, you'll get a chance"), each read to the right parts or to "no fact".
+- **Reasons.** Unit tests: the same cut with no reason, with public trouble, with trouble only your staff saw (told and not told), each judged by him, his mother and the room.
+
+## 14. Lanes
+
+Each lane in its own thread. Proposed, not confirmed: the split and the order.
+
+| Lane | Scope | After |
+|---|---|---|
+| PW1 | The shape, the catalogue over the facts kept today, the judge, the ledger rows, the builder, the confirm card, the warnings on screen actions, section 9's reasons | First |
+| PW2 | The ear reads any promise into the shape; "no fact" answers and the missing facts list | PW1, and talk arguments WA1 (both change the ear's reading) |
+| PW3 | The built kinds become entries, with the matching test; the college money promise fixed | PW1 |
+| PW4 | AI staffs and people asking for promises on the catalogue; `promise_check` | PW3 |
+| PW5 | The bank parts for no-key play | PW2 |
+
+## 15. Proposed, not confirmed
+
+Every size above: savvy (0.3, 0.6, 0.9) and the 0.85 base in likely as he reads it; blame (shared 0.6, outside 0.3, told straight half); a good reason's 0.8 at most; your words kept to about 200 characters; about 70 bank parts; the lanes' split and order. The catalogue's first entries are the facts kept today (section 5); each missing fact is its own small lane when wanted.
+
+## 16. Sources
+
+- On3, every FBS coordinator change in 2022-23 (63 offensive, 42 defensive): https://www.on3.com/news/coaching-carousel-complete-list-fbs-coordinator-changes-2022-23
+- FootballScoop, FBS offensive coordinator tracker 2023-24 (about half the jobs): https://www.footballscoop.com/fbs-offensive-coordinator-tracker-2023-24
+- Roquan Smith and UCLA, 2015: https://m.washingtontimes.com/news/2015/feb/11/snyder-truth-advertising-needed-when-it-comes-coll/ and https://www.ajc.com/2015/02/06/the-dark-side-of-recruiting-right-after-signing-day/
+- Revenue-share contracts and buyouts from July 2025: https://frontofficesports.com/how-college-athlete-buyouts-could-work-in-the-revenue-sharing-era/
+- Cousins and Penix, 2024: https://www.si.com/nfl/kirk-cousins-michael-penix-comments and https://sports.yahoo.com/kirk-cousins-reportedly-given-no-022612085.html

@@ -538,6 +538,17 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Elsewhere:** a conditional promise ("if you play well in camp, you'll get a chance") is the custom promises design's.
 - **Proposed, not confirmed:** every size and lanes WA1-WA5. Not built.
 
+## 41. Promises in your own words (thread "Design free-form custom promises", 2026-12-05/06)
+
+- **Asked (Cain, 2026-12-05):** "Instead of adding promises, is there a way we build a tool that can convert and maintain custom promises without forcing it into a already excisitng generalisation". Spec: `docs/design/custom-promises.md`.
+- **Agreed (Cain, 2026-12-06):** question 3 at 13:44 UTC ("Not just a little ... BUUUT it depedns on the reasoing"), then all three at 14:30 UTC ("agreed", after more examples for 1 and a plainer 2):
+  1. Every promise is built from facts the world keeps: a few parts (what it's about, the fact, the mark, when it's judged, his side, what pauses it, in writing, public, your own words) over one catalogue of facts. A new promise needs at most a new fact, never a new kind.
+  2. One machine for every promise: the built kinds become catalogue entries, proven by a test that judges every built promise the same both ways, so a change is built once for all. The college money promise becomes what the school pays him next season, so it can be kept.
+  3. Vague words ("we'll take care of him") are a promise of care: going plainly against them with no reason costs what a broken promise costs. A reason counts person by person: he, his family, the room and the trail each weigh it by what they can see and who they are, so a cut for his behavior, effort or no progress is "somewhat justified in her eyes even if the son doesn't agree". An unwritten "as long as you do your part" rides on every promise.
+- **Changes:** live talks' agreed item 9 (2026-11-14, `docs/design/live-talks-persona.md`): only a promise on a fact the world doesn't keep stays a talking point, counted on a list of missing facts; vague words now cost when you go against them.
+- **Builds on:** P1's belief and costs, the usage and season terms, P2's AI promises, where a promise stands (J5) and staff urgency's portal total. Talks that weigh what you say (40) owns arguments and this design owns promises; its ear lane PW2 comes after WA1.
+- **Proposed, not confirmed:** every size (how savvy a man is about what's likely, blame by who controls the fact, a good reason's 0.8 at most) and lanes PW1-PW5. Not built.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
