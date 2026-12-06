@@ -918,11 +918,12 @@ fn apply(w: &mut World, s: &mut Scene, id: u32, kind: RuleKind, resp: Response, 
 
 /// What a ruling answers: a team rule he broke (with his earlier breaks),
 /// or an arrest, on the night it opened or on its court day (talk facts
-/// lane L8).
+/// lane L8). `held`: the games he sat while your staff held him out for
+/// your ruling (hands-on J19); they count toward it.
 #[derive(Clone, Debug)]
 pub(crate) enum Over {
     Rule(RuleKind, u8),
-    Arrest { charge: String, case: Date, court: bool },
+    Arrest { charge: String, case: Date, court: bool, held: u8 },
 }
 
 /// What a break of a team rule calls for, on the 0-6 severity scale: the
@@ -954,7 +955,17 @@ pub(crate) fn carry_out(
     let level = team.map_or(Level::College, |t| t.level());
     let star = is_star(w, i);
     let name = w.people[i].name.clone();
-    let sev = resp.severity() as i32;
+    // The games he sat while held for your ruling count toward it (J19): a
+    // lighter ruling still weighs what he has already missed.
+    let held = match over {
+        Over::Arrest { held, .. } => *held,
+        Over::Rule(..) => 0,
+    };
+    let sev = if held > 0 && resp != Response::Dismiss && resp != Response::Indefinite {
+        (resp.severity() as i32).max(super::arrests::games_sev(held as i32))
+    } else {
+        resp.severity() as i32
+    };
     // Fair: severity near what the offense and his record call for.
     let gap = sev - his_due;
     let room_gap = sev - due;
@@ -1069,25 +1080,35 @@ pub(crate) fn carry_out(
                 Response::Suspend(n) => n,
                 _ => 1,
             };
-            if level == Level::Nfl {
+            // What is left once the games he sat while held come off (J19).
+            let left = n.saturating_sub(held);
+            if left == 0 {
+                if held > 0 {
+                    extra = format!(
+                        " (served: he sat {} while held for your ruling)",
+                        crate::world::news::count(held, "game")
+                    );
+                }
+            } else if level == Level::Nfl {
                 if let Some(t) = team
                     && w.people[i].pro.is_some()
                 {
                     // Over the four-week cap the player grieves (Article 42).
-                    club_sit(w, i, t, n.min(4) as u32);
-                    until = Some(after_games(w, t, n.min(4)));
+                    let left = left.min(4);
+                    club_sit(w, i, t, left as u32);
+                    until = Some(after_games(w, t, left));
                     if n > 4 {
                         super::courts::grievance(w, id, n as u32);
                         extra = " (he filed a grievance with the union)".into();
                     }
                 }
             } else if let Some(t) = team {
-                let back = after_games(w, t, n);
+                let back = after_games(w, t, left);
                 until = Some(back);
                 w.folk.out.retain(|x| x.0 != id);
                 sit(w, id, back, format!("{} for {reason}", resp.words(level)), Some(t));
             }
-            talks::mood_event(w, id, Reason::Benched, -0.06 * n as f32);
+            talks::mood_event(w, id, Reason::Benched, -0.06 * left as f32);
         }
         Response::Indefinite => {
             // Out until you reinstate him, or the court day ends it
@@ -1128,7 +1149,7 @@ pub(crate) fn carry_out(
                 w.folk.rules.rulings.remove(0);
             }
         }
-        Over::Arrest { charge, case, court } => {
+        Over::Arrest { charge, case, court, held } => {
             w.folk.rules.arrests.push(super::arrests::ArrestRuling {
                 id,
                 case: *case,
@@ -1137,6 +1158,7 @@ pub(crate) fn carry_out(
                 date: w.today,
                 star,
                 court: *court,
+                held: *held,
             });
             if w.folk.rules.arrests.len() > 120 {
                 w.folk.rules.arrests.remove(0);

@@ -196,13 +196,22 @@ function tkHalfBlock(st) {
   return `<div><div class="st-label">The halftime talk</div><div class="lv-row"><button class="st-btn glass" data-go="talk">Talk to the room</button><span class="tk-dim">Or start the half and your staff reads the room for you.</span></div></div>`;
 }
 
+// What the word is for (lane J24): the mistake and its play, or the three
+// small ones a pattern counts; and the others waiting, whose position
+// coaches have the word (one word comes to you at a stoppage).
+function tkWordFor(w) {
+  const counts = (w.counts || []).map((c) => `${esc(c.what)}${c.at ? ` <span class="tk-dim">(${esc(c.at)})</span>` : ""}`);
+  const others = (w.others || []).map((o) => playerLink(o.id, o.name));
+  return `${counts.length ? `<p class="tk-note">For: ${counts.join(" · ")}</p>` : ""}${others.length ? `<p class="tk-dim">Also waiting: ${others.join(", ")}. Their position coaches have the word; the game's feed shows what they said.</p>` : ""}`;
+}
+
 // The sideline card: a player waiting for a word (gameday.js decision).
 function tkWordCard(st) {
   const w = (st.words || [])[0];
   if (!w) return "";
   const opts = w.options.map((o, i) => `<button class="tk-word ${o.staff ? "staff" : ""}" data-act="tk-word" data-id="${w.id}" data-i="${i}"><b>${esc(o.label)}</b><span>“${esc(o.line)}”</span><small class="${/rattle/.test(o.read) ? "tk-warn" : ""}">${esc(o.read)}${o.staff ? " · your position coach's word" : ""}</small></button>`).join("");
   return `<details class="tk-card" open><summary><span class="st-label">A word on the sideline</span> ${playerLink(w.id, w.name)} <small>${esc(w.pos)} · ${esc(w.mistake)}</small></summary>
-    <p class="tk-dim">${esc(w.tag)}. He's coming off now. Say nothing and his position coach has the word before the next snap.</p><div class="tk-words">${opts}</div>
+    <p class="tk-dim">${esc(w.tag)}. He's coming off now. Say nothing and his position coach has the word before the next snap.</p>${tkWordFor(w)}<div class="tk-words">${opts}</div>
     ${typeof aiSayBox === "function" ? aiSayBox(w, "word:" + w.id, { echo: true, preset: { cmd: "word_typed", args: { id: w.id }, limit: 400 }, words: { ph: "Type what you'd say to him. The words above still work." } }) : ""}</details>`;
 }
 

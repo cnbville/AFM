@@ -89,6 +89,21 @@ impl Move {
             Move::Nothing => "Say nothing",
         }
     }
+    /// What a coach did with a one-on-one word, for the feed (lane J24).
+    pub fn did(self) -> &'static str {
+        match self {
+            Move::Ask => "asked him what happened",
+            Move::Straight => "told him straight",
+            Move::Praise => "picked him up",
+            Move::Challenge => "challenged him",
+            Move::Criticize => "got on him",
+            Move::Promise => "made him a promise",
+            Move::Warn => "warned him",
+            Move::Listen => "heard him out",
+            Move::Captain => "handed him to a captain",
+            Move::Nothing => "let him be",
+        }
+    }
     pub fn from_key(k: &str) -> Option<Move> {
         Move::ALL.into_iter().chain([Move::Nothing]).find(|m| m.key() == k)
     }
@@ -128,6 +143,15 @@ impl Tone {
             Tone::Warm => "Warm",
             Tone::Firm => "Firm",
             Tone::Fiery => "Fiery",
+        }
+    }
+    /// How it was said, for the feed (lane J24).
+    pub fn how(self) -> &'static str {
+        match self {
+            Tone::Calm => "calmly",
+            Tone::Warm => "warmly",
+            Tone::Firm => "firmly",
+            Tone::Fiery => "with some fire",
         }
     }
     pub fn from_key(k: &str) -> Option<Tone> {
@@ -537,6 +561,17 @@ impl Mistake {
             Mistake::Pattern => "his third small mistake today",
         }
     }
+    /// What he came off after, for the feed (lane J24).
+    pub fn after(self) -> &'static str {
+        match self {
+            Mistake::Interception => "his interception",
+            Mistake::Fumble => "his lost fumble",
+            Mistake::ExtendedDrive => "the flag that kept their drive alive",
+            Mistake::KilledDrive => "the flag that killed our drive",
+            Mistake::BlownScore => "his blown assignment on their score",
+            Mistake::Pattern => "his third small mistake today",
+        }
+    }
     pub fn key(self) -> &'static str {
         match self {
             Mistake::Interception => "interception",
@@ -545,6 +580,27 @@ impl Mistake {
             Mistake::KilledDrive => "killed",
             Mistake::BlownScore => "blown",
             Mistake::Pattern => "pattern",
+        }
+    }
+}
+
+/// One of the small mistakes a pattern word counts (lane J24: the card names
+/// them): a drop, a missed tackle, a bust or a flag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Slip {
+    Drop,
+    MissedTackle,
+    Bust,
+    Flag(crate::game::sim::FoulKind),
+}
+
+impl Slip {
+    pub fn words(self) -> String {
+        match self {
+            Slip::Drop => "a drop".into(),
+            Slip::MissedTackle => "a missed tackle".into(),
+            Slip::Bust => "a blown assignment".into(),
+            Slip::Flag(k) => k.name().to_string(),
         }
     }
 }

@@ -194,3 +194,78 @@ fn the_toss_winner_chooses_and_high_school_has_no_replay() {
     assert!(live::Replay::of(Level::NFL, 2024).assist);
     assert!(live::Replay::of(Level::FBS, 2020).booth_all);
 }
+
+/// Sideline words never stack (lane J24): at a stoppage one word comes to
+/// you, the costliest by the play's expected points; the others' position
+/// coaches have theirs before the snap, and the feed shows what they said.
+#[test]
+fn one_sideline_word_comes_to_you_at_a_stoppage() {
+    use crate::game::live::Situations;
+    let level = Level::FBS;
+    let only_words = Situations {
+        third_down: false,
+        fourth_down: false,
+        red_zone: false,
+        goal_line: false,
+        two_minute: false,
+        decisions: true,
+    };
+    let seed = J24_SEED;
+    {
+        let (home, away) = teams(level, seed);
+        let setup = GameSetup::new(&home, &away, level, seed as u64);
+        for team in 0..2 {
+            let settings = Settings { stop: StopMode::Situations, situations: only_words, ..Settings::default() };
+            let mut live = LiveGame::new(home.clone(), away.clone(), Params::of(&setup), team, settings);
+            let mut step = live.run();
+            let mut guard = 0;
+            let mut stack: Option<(u32, Vec<u32>, u32)> = None;
+            let mut after_word = false;
+            while let Some(p) = step.pending.clone() {
+                guard += 1;
+                assert!(guard < 400, "the game never ends");
+                assert!(p.words.len() <= 1, "one word at a stoppage, not {}", p.words.len());
+                if after_word {
+                    // The same snap asks again only if it stops for
+                    // something else, and never with another word.
+                    after_word = false;
+                    if p.view.plays == stack.as_ref().unwrap().2 {
+                        assert!(p.words.is_empty(), "another word at the same stoppage");
+                    }
+                }
+                let input = match p.words.first() {
+                    Some(w) if stack.is_none() && w.others.len() >= 2 => {
+                        stack = Some((w.id, w.others.clone(), p.view.plays));
+                        after_word = true;
+                        Input::Word { id: w.id, pick: w.staff }
+                    }
+                    _ => Input::Staff,
+                };
+                step = live.answer(input);
+            }
+            if let Some((id, others, _)) = stack {
+                let r = &step.result;
+                let yours: Vec<_> = r.talks.words.iter().filter(|n| n.yours).collect();
+                assert!(yours.iter().any(|n| n.id == id), "your word was given");
+                for o in &others {
+                    assert!(
+                        r.talks.words.iter().any(|n| n.id == *o && !n.yours),
+                        "his position coach had the word with #{o}"
+                    );
+                    let tag = format!("#{o} came off after");
+                    assert!(
+                        r.log.iter().any(|l| l.2.starts_with(&tag) && l.2.contains("His position coach")),
+                        "the feed shows what was said to #{o}"
+                    );
+                }
+                assert!(!r.log.iter().any(|l| l.2.starts_with(&format!("#{id} came off after"))));
+                return;
+            }
+        }
+    }
+    panic!("no stoppage with three words waiting at seed {seed}");
+}
+
+/// A seed whose game has three of your players waiting for a word at one
+/// stoppage (found by searching seeds 500 on, 2026-12-06).
+const J24_SEED: u32 = 502;

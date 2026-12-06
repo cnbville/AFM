@@ -165,6 +165,12 @@ fn others(w: &World, i: usize, prog: usize) -> Vec<usize> {
     v
 }
 
+/// Whether the world rates him low at your level today (the find rule):
+/// at or under the star line with no more than five other offers.
+pub fn under_line(w: &World, prog: usize, i: usize) -> bool {
+    w.people[i].stars <= low(w, prog) && others(w, i, prog).len() <= LOW_OFFERS
+}
+
 /// Your offer went out (`front_office::college::offer_at`): he's your find
 /// if the world still rates him low.
 pub(crate) fn on_offer(w: &mut World, prog: usize, id: u32, d: Date) {
