@@ -464,7 +464,7 @@ Cain's idea, made general. A term is a measure, a number from your words, a scop
 - **Belief:** a number past what he thinks is real at his level is believed less by a sharp kid and more by a big ego (agreed item 8, through P1's likely and shape parts). For a kicker, what's real is his range from his Kick Power. Ego stretches it and Football IQ tightens it.
 - **Recruits** get the same terms, checked from his first games once he signs.
 - **High school** keeps box scores, not snaps (`world-log.md`), so high school terms are per-game counts: carries, targets, attempts, kicks and returns. New: `usage.rs` judges plays only, so a high school game says nothing today. N2 builds the box score judge.
-- **Off the list** stays a talking point, and "Heard as" says the game can't hold you to it (agreed item 9).
+- **Off the list** stays a talking point, and "Heard as" says the game can't hold you to it (agreed item 9). Changed 2026-12-06 by `docs/design/custom-promises.md`: anything with a fact the world keeps behind it is a promise, vague words are a promise of care, and only a fact the world doesn't keep stays a talking point, counted on a list of missing facts.
 
 #### What every position can be promised
 
