@@ -119,6 +119,8 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 
 ### DL10: draft grades and looking back
 
+Built 2026-12-06 (`world/scouting/grades.rs`; how it works in `docs/reference/how-it-works/draft.md`, "Draft grades and looking back", and `recruiting.md`, "Four years on"). Choices taken in the build, proposed, not confirmed: the re-grade comes the day after the draft three years on, one verdict for the league (what the men did is the same for every desk) with each desk's weekend letter checked against it; the class re-rank comes the day after the draft four years on, once for the services together; the sizes in the code's knobs.
+
 - **The day after:** each public draft desk (`scouting/public.rs`) grades every club's class against its own board.
 - **Three years on:** it grades the class again on what the men became (the look-back's own outcome rank, `scouting/lookback.rs`), with a "steals" line. That is news, and a line for your club.
 - **College:** each service re-ranks a recruiting class four years on, by what it became.
