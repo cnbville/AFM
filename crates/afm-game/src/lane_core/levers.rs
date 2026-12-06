@@ -379,8 +379,8 @@ mod tests {
         m.open(PLAN, game, today);
         m.open(PLAN, game, today);
         assert_eq!(m.opened.len(), 1);
-        // A month on, the old marks are gone.
-        m.open(PLAN, game.add(35), today.add(35));
-        assert_eq!(m.opened, vec![(PLAN, game.add(35))]);
+        // Six weeks on, the old marks are gone.
+        m.open(PLAN, game.add(42), today.add(42));
+        assert_eq!(m.opened, vec![(PLAN, game.add(42))]);
     }
 }
