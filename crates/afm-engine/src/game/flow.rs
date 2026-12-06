@@ -3111,6 +3111,13 @@ impl<'a> Game<'a> {
         let mut rules = self.s.rules;
         rules.kickoff_from = from;
         let along = self.wind_along(team);
+        #[cfg(any(test, feature = "engine-reads"))]
+        {
+            super::reads::begin();
+            super::reads::snap();
+        }
+        #[cfg(any(test, feature = "engine-reads"))]
+        let rng0 = self.rng.clone();
         let mut kr = kicking::kickoff(
             &kt,
             &rules,
@@ -3122,10 +3129,30 @@ impl<'a> Game<'a> {
             self.recording(),
             &mut self.rng,
         );
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::probe(
+            &mut || {
+                let k = kicking::kickoff(
+                    &kt,
+                    &rules,
+                    &self.s.cond,
+                    &self.crew,
+                    along,
+                    onside,
+                    1.0,
+                    false,
+                    &mut rng0.clone(),
+                );
+                format!("{k:?}")
+            },
+            &|id, a| kt.kick.iter().chain(kt.ret.iter()).find(|p| p.id == id).map(|p| p.attrs.get(a)),
+        );
         // The return's tracking, for the views (the returning team is side 0).
         if let Some(f) = &kr.frames {
             self.res.frames.push((r.n, f.clone()));
         }
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::end(r.n);
         r.kicker = Some(kt.kick[kick_on[0]].id);
         r.on_field = [kick_on.iter().map(|&i| kt.kick[i].id).collect(), ret_on.iter().map(|&i| kt.ret[i].id).collect()];
         r.kick_distance = kr.distance;
@@ -4853,6 +4880,13 @@ impl<'a> Game<'a> {
             surprise: false,
         };
         let along = self.wind_along(o);
+        #[cfg(any(test, feature = "engine-reads"))]
+        {
+            super::reads::begin();
+            super::reads::snap();
+        }
+        #[cfg(any(test, feature = "engine-reads"))]
+        let rng0 = self.rng.clone();
         let mut kr = kicking::punt(
             &kt,
             self.x,
@@ -4864,9 +4898,29 @@ impl<'a> Game<'a> {
             self.recording(),
             &mut self.rng,
         );
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::probe(
+            &mut || {
+                let k = kicking::punt(
+                    &kt,
+                    self.x,
+                    &self.s.rules,
+                    &self.s.cond,
+                    &self.crew,
+                    along,
+                    1.0,
+                    false,
+                    &mut rng0.clone(),
+                );
+                format!("{k:?}")
+            },
+            &|id, a| kt.kick.iter().chain(kt.ret.iter()).find(|p| p.id == id).map(|p| p.attrs.get(a)),
+        );
         if let Some(f) = &kr.frames {
             self.res.frames.push((r.n, f.clone()));
         }
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::end(r.n);
         r.kicker = Some(kt.kick[p].id);
         r.on_field = [kick_on.iter().map(|&i| kt.kick[i].id).collect(), ret_on.iter().map(|&i| kt.ret[i].id).collect()];
         // A blocked punt is a live ball (engine gaps item 12; minor bug 408).
@@ -6192,7 +6246,21 @@ impl<'a> Game<'a> {
                 }
             },
         };
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::begin();
+        #[cfg(any(test, feature = "engine-reads"))]
+        let rng0 = self.rng.clone();
         let res = scrimmage::run_snap(&snap, &mut self.rng);
+        // Which of each man's ratings changed the snap (`reads::probe`).
+        #[cfg(any(test, feature = "engine-reads"))]
+        if super::reads::probing() {
+            let mut quiet = snap.clone();
+            quiet.record = false;
+            let teams = snap.teams;
+            super::reads::probe(&mut || format!("{:?}", scrimmage::run_snap(&quiet, &mut rng0.clone())), &|id, a| {
+                teams.iter().find_map(|t| t.iter().find(|p| p.id == id)).map(|p| p.attrs.get(a))
+            });
+        }
         // The officials' ruling, and a review (topic 6).
         let mut res =
             if matches!(call.kind, PlayKind::Kneel | PlayKind::Spike) { res } else { self.officiate(res, &mut r) };
@@ -6251,7 +6319,10 @@ impl<'a> Game<'a> {
         if let Some(f) = res.frames.clone() {
             self.res.frames.push((r.n, f));
         }
-        self.resolve(r, res, &label, call, dcall)
+        let r = self.resolve(r, res, &label, call, dcall);
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::end(r.n);
+        r
     }
 
     fn no_play(&mut self, mut r: PlayRecord, f: Foul) -> PlayRecord {

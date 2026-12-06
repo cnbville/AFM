@@ -126,6 +126,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 
 - **The audit:** each kind of snap's cue list (`film/tape.rs`, `cues_of`) against the ratings the engine reads on that snap, for every position. Fix every mismatch; the receiver's run block shows Run Blocking.
 - **The test:** a test fails when a role's engine reads aren't on its cue list.
+- **Built** 2026-12-06: the engine's reads recorded and probed per man per snap (`game/reads.rs`), every job's list rebuilt from them (`film/tape.rs`, `cues_of`), `tape_check` and `tests::tape_cues` at zero mismatches on NFL, FBS and high school test leagues. Sizes proposed, not confirmed. A lineman's footwork and leg drive and the long snapper's composure are read by no engine block or snap, so they left the tape and the film questions (`GAPS.md`); how it works in `docs/reference/how-it-works/scouting.md`, "What a snap shows".
 
 ### DL12: show the unlock
 

@@ -378,6 +378,7 @@ impl Agent {
 
     /// How far bodies around him push him off his line: a player who moves
     /// well through traffic slides past them (proposed, not confirmed).
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     #[inline]
     pub fn traffic(&self) -> f64 {
         clamp(1.0 - 0.008 * (self.a(Attr::Traffic) - 60.0), 0.55, 1.35)
@@ -616,14 +617,23 @@ impl Agent {
     }
 
     #[inline]
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     pub fn a(&self, a: Attr) -> f64 {
-        self.r[a.index()]
+        let v = self.r[a.index()];
+        // The tape check's log of what the engine reads (`reads`).
+        #[cfg(any(test, feature = "engine-reads"))]
+        let v = {
+            super::reads::note(self.id, a);
+            v + super::reads::nudged(self.id, a)
+        };
+        v
     }
     /// Strength where the whole body works (physical study item 4b): the
     /// upper and lower body's mean.
     #[inline]
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     pub fn whole(&self) -> f64 {
-        0.5 * (self.r[Attr::Strength.index()] + self.r[Attr::LowerBody.index()])
+        0.5 * (self.a(Attr::Strength) + self.a(Attr::LowerBody))
     }
     #[inline]
     pub fn up(&self, t: f64) -> bool {

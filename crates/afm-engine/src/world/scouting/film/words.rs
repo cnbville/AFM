@@ -44,6 +44,11 @@ pub fn cut_ask(pos: Position, cut: super::tape::Cut) -> Option<&'static str> {
 }
 
 /// The questions a position's tape can answer, the first the usual one.
+/// Each asks about ratings the engine reads on his snaps, so the tape can
+/// show them (developer's loop lane DL11): a lineman's run game is his run
+/// blocking and his lower body, not his leg drive, and his stunts and a
+/// back's blitz pickup are his football IQ, because the engine's blocks read
+/// those (`GAPS.md`, the lineman's dead ratings).
 pub fn asks(pos: Position) -> &'static [Ask] {
     use Attr::*;
     use Position::*;
@@ -72,7 +77,7 @@ pub fn asks(pos: Position) -> &'static [Ask] {
                     "Does he see the hole and make the first man miss?",
                     &[BallCarrierVision, Elusiveness],
                 ),
-                ask("rb_protect", "Can he pick up the blitz?", &[PassBlocking, PlayRecognition]),
+                ask("rb_protect", "Can he pick up the blitz?", &[PassBlocking, FootballIq]),
                 ask("rb_hands", "Is he a threat out of the backfield?", &[Catching, RouteRunning]),
                 ask("rb_ball", "Does he protect the ball in traffic?", &[BallSecurity, LegDrive]),
             ];
@@ -97,9 +102,9 @@ pub fn asks(pos: Position) -> &'static [Ask] {
         }
         OT => {
             const A: &[Ask] = &[
-                ask("ot_speed", "Can he hold up against speed off the edge?", &[PassBlocking, Footwork, Agility]),
+                ask("ot_speed", "Can he hold up against speed off the edge?", &[PassBlocking, Agility]),
                 ask("ot_power", "Can he anchor against power?", &[Anchor, Strength]),
-                ask("ot_run", "Does he move people in the run game?", &[RunBlocking, LegDrive]),
+                ask("ot_run", "Does he move people in the run game?", &[RunBlocking, LowerBody]),
                 ask("ot_hands", "Is his hand work clean?", &[HandUse, Discipline]),
             ];
             A
@@ -107,8 +112,8 @@ pub fn asks(pos: Position) -> &'static [Ask] {
         IOL => {
             const A: &[Ask] = &[
                 ask("iol_power", "Can he anchor against power?", &[Anchor, Strength]),
-                ask("iol_run", "Does he move people in the run game?", &[RunBlocking, LegDrive]),
-                ask("iol_pass", "Does he pass off stunts and twists?", &[PassBlocking, PlayRecognition]),
+                ask("iol_run", "Does he move people in the run game?", &[RunBlocking, LowerBody]),
+                ask("iol_pass", "Does he pass off stunts and twists?", &[PassBlocking, FootballIq]),
                 ask("iol_hands", "Is his hand work clean?", &[HandUse, Discipline]),
             ];
             A
@@ -169,7 +174,7 @@ pub fn asks(pos: Position) -> &'static [Ask] {
             A
         }
         LS => {
-            const A: &[Ask] = &[ask("ls_snap", "Are his snaps on the money every time?", &[LongSnapping, Composure])];
+            const A: &[Ask] = &[ask("ls_snap", "Are his snaps on the money every time?", &[LongSnapping])];
             A
         }
     }
