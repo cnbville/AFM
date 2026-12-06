@@ -478,7 +478,7 @@ pub(crate) fn installed(w: &mut World, old: Installed, new: Installed, called: b
     let guide = match w.seat_team() {
         Some((Level::College, p)) => crate::world::guide::program_guidelines(w, &w.programs[p]),
         Some((Level::Nfl, t)) => crate::world::guide::club_guidelines(w, t),
-        _ => w.plans.guide.clone(),
+        _ => w.plans.guide,
     };
     let what = format!(
         "Your staff {} the {}, the {} and {} as the base coverage for the season",
