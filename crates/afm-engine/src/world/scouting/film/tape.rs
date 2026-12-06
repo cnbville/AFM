@@ -660,12 +660,9 @@ fn read_snap(
 ) -> Snap {
     let off = r.offense == side;
     let pos = p.player.position;
-    let role = role_of(r, me, off, pos);
+    let job = job_on(r, fr, mi, me, side, pos_of, pos, vmax);
+    let (role, m, key, speed) = (job.role, job.m, job.key, job.speed);
     let grade = grade_of(r, me, role);
-    let m = moment(fr, role);
-    // The man he faced: whom he blocked or was blocked by at the moment,
-    // the man he covered or who covered him, else the nearest of theirs.
-    let key = facing(r, fr, mi, m, me, role, side, pos_of);
     let (los_x, dir, goal) = frame_of(r, fr, pos_of);
     let reach = |k: usize| -> f64 {
         let f = &fr[k.min(fr.len() - 1)];
@@ -767,16 +764,6 @@ fn read_snap(
     for (st, b) in [&mut s0, &mut s1, &mut s2].into_iter().zip(boards) {
         st.board = Some(b);
     }
-    // His top speed on the snap.
-    let mut speed = 0.0f32;
-    for w2 in fr.windows(2) {
-        let (a, b) = (&w2[0].players[mi], &w2[1].players[mi]);
-        let dt = (w2[1].t - w2[0].t).max(0.05) as f32;
-        let v = ((b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt() / dt;
-        if v < 13.0 {
-            speed = speed.max(v);
-        }
-    }
     let salt = key_uniform(me as u64 ^ 0xAF7E, r.n as u64 ^ (game as u64) << 16);
     let went_well = grade > 0;
     let after = words::after(&p.player, went_well, salt).map(|s| {
@@ -800,24 +787,7 @@ fn read_snap(
         _ => r.blitz || r.pressured,
     };
     let others: Vec<u32> = fr[0].players.iter().map(|x| x.0).filter(|&x| x != me).collect();
-    // Moving when the ball left his hand: a throw on the run.
-    let moving = role == Role::Passer
-        && release.filter(|&k| k > 0).is_some_and(|k| {
-            let (a, b) = (&fr[k - 1].players[mi], &fr[k].players[mi]);
-            let dt = (fr[k].t - fr[k - 1].t).max(0.05) as f32;
-            ((b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt() / dt > 3.0
-        });
-    // Flat out: within a tenth of his top speed, where his speed shows.
-    let flat_out = vmax > 0.0 && speed >= 0.9 * vmax;
-    // His block on a man at the second level (a linebacker or a defensive
-    // back): getting hands on a man in space, its own skill in the engine
-    // (`game::sim`, `lands_block`).
-    let in_space = role == Role::RunBlock
-        && key
-            .and_then(|ki| fr[0].players.get(ki))
-            .and_then(|x| pos_of(x.0))
-            .is_some_and(|x| matches!(x.1, Position::LB | Position::CB | Position::S));
-    let cues = cues_of(&p.player, role, r, mark, moving, flat_out, in_space);
+    let cues = job.cues.iter().map(|&a| (a, words::band(p.player.attributes.get(a), mark) as u8)).collect();
     Snap {
         game,
         n: r.n,
@@ -972,9 +942,14 @@ impl Snap {
     }
 }
 
-fn role_of(r: &PlayRecord, me: u32, off: bool, pos: Position) -> Role {
-    let in_blocks_b = r.blocks.iter().any(|b| b.0 == me);
-    let in_blocks_d = r.blocks.iter().any(|b| b.1 == me);
+/// What his job was on a snap. Who blocked and who took on a block comes
+/// from the play's record and from his frames (developer's loop lane DL11):
+/// the record keeps a block only when it ends in a shed or at the whistle,
+/// so a receiver's stalk block the carrier ran past was never on it, and his
+/// blocking snaps read as snaps away from the ball.
+fn role_of(r: &PlayRecord, me: u32, off: bool, pos: Position, held: Held) -> Role {
+    let in_blocks_b = r.blocks.iter().any(|b| b.0 == me) || held.blocked;
+    let in_blocks_d = r.blocks.iter().any(|b| b.1 == me) || held.took;
     match r.kind {
         PlayType::Pass | PlayType::Sack | PlayType::Scramble | PlayType::TwoPoint if off => {
             if r.passer == Some(me) || (r.kind == PlayType::Sack && pos == Position::QB) {
@@ -983,23 +958,45 @@ fn role_of(r: &PlayRecord, me: u32, off: bool, pos: Position) -> Role {
                 Role::Target
             } else if r.carrier == Some(me) {
                 Role::Carrier
-            } else if in_blocks_b || matches!(pos, Position::OT | Position::IOL) {
+            } else if matches!(pos, Position::OT | Position::IOL) {
                 Role::PassPro
+            } else if in_blocks_b {
+                // A receiver's block on a pass play is a block in space on a
+                // screen or after the catch, a run block; a back's or a tight
+                // end's is pass protection unless the record says otherwise.
+                let pass_block = r.blocks.iter().any(|b| b.0 == me && b.2);
+                let run_block = r.blocks.iter().any(|b| b.0 == me && !b.2);
+                if run_block || (pos == Position::WR && !pass_block) { Role::RunBlock } else { Role::PassPro }
             } else {
                 Role::Route
             }
         }
         PlayType::Pass | PlayType::Sack | PlayType::Scramble | PlayType::TwoPoint => {
-            if r.defender == Some(me) || r.pbu == Some(me) || r.interceptor == Some(me) {
-                Role::Cover
-            } else if r.sackers.contains(&me)
+            // A rusher the target ran by (a screen, a check-down) is still a
+            // rusher: the credit as the nearest man is not his job. Who
+            // rushed is on the record (`PlayRecord::rushed`); a man a pass
+            // block took joined the rush late. A defensive back a receiver
+            // blocked on a screen did not rush: he took on a block in the
+            // open field, as against a run.
+            let k = r.on_field[1].iter().position(|&x| x == me).filter(|&k| k < 16);
+            let rushed = k.is_some_and(|k| (r.rushed >> k) & 1 == 1)
+                || r.sackers.contains(&me)
                 || r.pressures.contains(&me)
                 || r.hits.contains(&me)
                 || r.rush_wins.iter().any(|x| x.0 == me)
-                || in_blocks_d
-                || matches!(pos, Position::EDGE | Position::DT)
-            {
+                || r.rush_moves.iter().any(|x| x.0 == me)
+                || r.blocks.iter().any(|b| b.1 == me && b.2)
+                // Plays kept before `rushed`: the front rushed.
+                || (r.rushed == 0 && matches!(pos, Position::EDGE | Position::DT));
+            let made_play = r.pbu == Some(me) || r.interceptor == Some(me);
+            // A rusher who bats the ball at the line made his play as a
+            // rusher.
+            if (made_play || r.defender == Some(me)) && !rushed {
+                Role::Cover
+            } else if rushed {
                 Role::Rusher
+            } else if in_blocks_d {
+                Role::RunStop
             } else {
                 Role::Zone
             }
@@ -1029,13 +1026,22 @@ fn role_of(r: &PlayRecord, me: u32, off: bool, pos: Position) -> Role {
                 Role::Kick
             } else if r.returner == Some(me) {
                 Role::Carrier
-            } else if r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me) {
+            } else if r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me) || held.took {
                 Role::Coverage
+            } else if held.blocked {
+                Role::RunBlock
             } else {
                 Role::Away
             }
         }
     }
+}
+
+/// Whether his frames show him blocking a man or taking on a block.
+#[derive(Clone, Copy, Debug, Default)]
+struct Held {
+    blocked: bool,
+    took: bool,
 }
 
 fn grade_of(r: &PlayRecord, me: u32, role: Role) -> i8 {
@@ -1129,6 +1135,153 @@ fn grade_of(r: &PlayRecord, me: u32, role: Role) -> i8 {
 }
 
 /// The frame that decides the snap.
+/// His job on a snap as the tape reads it: the job, the moment that
+/// decides it, the man he faced, his top speed and the ratings the snap
+/// shows of him (`cues_of`).
+pub(crate) struct Job {
+    pub role: Role,
+    pub m: usize,
+    pub key: Option<usize>,
+    pub speed: f32,
+    pub cues: Vec<Attr>,
+}
+
+/// His job on a snap (`Job`), from the play's record and its tracking; `mi`
+/// is his place in the frames and `vmax` his top speed in the engine.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn job_on(
+    r: &PlayRecord,
+    fr: &[Frame],
+    mi: usize,
+    me: u32,
+    side: usize,
+    pos_of: &dyn Fn(u32) -> Option<(usize, Position)>,
+    pos: Position,
+    vmax: f32,
+) -> Job {
+    let held = Held {
+        blocked: fr.iter().any(|f| f.poses.get(mi).is_some_and(|p| p.act == Act::Block)),
+        took: fr.iter().any(|f| f.poses.get(mi).is_some_and(|p| p.act == Act::Engaged)),
+    };
+    let role = role_of(r, me, r.offense == side, pos, held);
+    let m = moment(fr, role);
+    // The man he faced: whom he blocked or was blocked by at the moment,
+    // the man he covered or who covered him, else the nearest of theirs.
+    let key = facing(r, fr, mi, m, me, role, side, pos_of);
+    // His top speed on the snap.
+    let mut speed = 0.0f32;
+    for w2 in fr.windows(2) {
+        let (a, b) = (&w2[0].players[mi], &w2[1].players[mi]);
+        let dt = (w2[1].t - w2[0].t).max(0.05) as f32;
+        let v = ((b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt() / dt;
+        if v < 13.0 {
+            speed = speed.max(v);
+        }
+    }
+    // Moving when the ball left his hand: a throw on the run.
+    let release = fr.iter().position(|f| f.ball_mode == BallMode::Air);
+    let moving = role == Role::Passer
+        && release.filter(|&k| k > 0).is_some_and(|k| {
+            let (a, b) = (&fr[k - 1].players[mi], &fr[k].players[mi]);
+            let dt = (fr[k].t - fr[k - 1].t).max(0.05) as f32;
+            ((b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt() / dt > 3.0
+        });
+    // Flat out: within a tenth of his top speed, where his speed shows.
+    let flat_out = vmax > 0.0 && speed >= 0.9 * vmax;
+    // His block on a man at the second level (a linebacker or a defensive
+    // back): getting hands on a man in space, its own skill in the engine
+    // (`game::sim`, `lands_block`).
+    let in_space = role == Role::RunBlock
+        && key
+            .and_then(|ki| fr[0].players.get(ki))
+            .and_then(|x| pos_of(x.0))
+            .is_some_and(|x| matches!(x.1, Position::LB | Position::CB | Position::S));
+    let (los, _, _) = frame_of(r, fr, pos_of);
+    let depth = fr[0].players.get(mi).map_or(0.0, |x| (x.1 as f64 - los).abs() as f32);
+    let at_line = depth < 2.0;
+    // Two of theirs blocking within reach of him at once.
+    let doubled = fr.iter().any(|f| {
+        let Some(&(_, mx, my)) = f.players.get(mi) else { return false };
+        f.players
+            .iter()
+            .zip(&f.poses)
+            .filter(|((id, x, y), p)| {
+                p.act == Act::Block
+                    && pos_of(*id).is_some_and(|o| o.0 != side)
+                    && (x - mx).powi(2) + (y - my).powi(2) < 1.6 * 1.6
+            })
+            .count()
+            >= 2
+    });
+    // The gunners are the punt team's two men nearest the catch when the
+    // ball comes down; a jammer is on one of them.
+    let paired = r.kind == PlayType::Punt && r.returner != Some(me) && {
+        let f = &fr[0];
+        let catch = f.players.iter().find(|x| r.returner == Some(x.0)).map(|x| (x.1, x.2));
+        let d2 = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2);
+        let mut cover: Vec<(f32, usize)> = f
+            .players
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| pos_of(x.0).is_some_and(|o| o.0 == r.offense))
+            .filter_map(|(k, x)| catch.map(|c| (d2(c, (x.1, x.2)), k)))
+            .collect();
+        cover.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let gunners: Vec<usize> = cover.iter().take(2).map(|x| x.1).collect();
+        if r.offense == side {
+            gunners.contains(&mi)
+        } else {
+            gunners
+                .iter()
+                .any(|&g| d2((f.players[g].1, f.players[g].2), (f.players[mi].1, f.players[mi].2)) < 2.5 * 2.5)
+        }
+    };
+    let behind = match release {
+        Some(k) if role == Role::Passer => fr[k].players.get(mi).map_or(0.0, |x| (x.1 as f64 - los).abs() as f32),
+        _ => 0.0,
+    };
+    // The ball carrier after the snap (a back, a receiver after the catch,
+    // a returner, the quarterback on his own run) and his way along the
+    // field, from his first and last frames with the ball.
+    let runner = |id: u32| r.carrier == Some(id) || r.returner == Some(id) || (r.complete && r.target == Some(id));
+    let held_by: Vec<(usize, usize)> = fr
+        .iter()
+        .enumerate()
+        .filter_map(|(k, f)| {
+            Some(f.holder as usize)
+                .filter(|&h| h < f.players.len() && h != mi && runner(f.players[h].0))
+                .map(|h| (k, h))
+        })
+        .collect();
+    let trailing = match (held_by.first(), held_by.last()) {
+        (Some(&(k0, h0)), Some(&(k1, h1))) if k1 > k0 => {
+            let way = (fr[k1].players[h1].1 - fr[k0].players[h0].1).signum();
+            held_by.iter().any(|&(k, h)| {
+                let (c, me) = (fr[k].players[h], fr[k].players[mi]);
+                let past = (c.1 - me.1) * way;
+                let dist = ((c.1 - me.1).powi(2) + (c.2 - me.2).powi(2)).sqrt();
+                let on_block = fr[k].poses.get(mi).is_some_and(|p| p.act == Act::Engaged);
+                (past > 4.0 && dist > 8.0) || (on_block && past > 1.5)
+            })
+        }
+        _ => false,
+    };
+    let ctx = Ctx {
+        moving,
+        flat_out,
+        in_space,
+        engaged: held.blocked || held.took,
+        at_line,
+        trailing,
+        depth,
+        doubled,
+        behind,
+        paired,
+    };
+    let cues = cues_of(me, pos, role, r, ctx);
+    Job { role, m, key, speed, cues }
+}
+
 fn moment(fr: &[Frame], role: Role) -> usize {
     let n = fr.len();
     let release = fr.iter().position(|f| f.ball_mode == BallMode::Air);
@@ -1459,64 +1612,119 @@ fn caption_end(r: &PlayRecord, role: Role, me: u32) -> String {
     format!("{}.", result_words(r, role, me))
 }
 
-/// What the tape shows of him on a snap, by his job (SK43): every skill the
-/// play tests, the main one first, and the effort when the ball goes away
-/// (minor bug 317: a snap showed three at most, so 15 of the film
-/// questions' own ratings were on no snap at all, composure on a pressured
-/// dropback among them, and a sack or a scramble read his short accuracy).
-/// Whether your eye catches each is the session's part.
-fn cues_of(
-    p: &crate::player::Player,
-    role: Role,
-    r: &PlayRecord,
-    mark: f64,
+/// What the snap's frames say about him beyond his job (`cues_of`).
+#[derive(Clone, Copy, Debug, Default)]
+struct Ctx {
+    /// A passer moving when the ball left his hand.
     moving: bool,
+    /// Within a tenth of his top speed at some point.
     flat_out: bool,
+    /// His block on a linebacker or a defensive back.
     in_space: bool,
-) -> Vec<(Attr, u8)> {
+    /// He blocked a man or took on a block.
+    engaged: bool,
+    /// Lined up within two yards of the line (a corner's press).
+    at_line: bool,
+    /// The ball carrier got past him: by 4 yards with 8 between them, or
+    /// by a yard and a half while he was on a block (`game::sim`, where his
+    /// Motor decides whether he keeps chasing or gets off the block).
+    trailing: bool,
+    /// Yards off the line at the snap.
+    depth: f32,
+    /// Two blockers on him at once (`game::sim`, `anchor`).
+    doubled: bool,
+    /// How far behind the line the passer let the ball go: the engine
+    /// places a throw by its length from him (`scrimmage::throw`).
+    behind: f32,
+    /// On a punt, a man on one of theirs when the ball comes down: a
+    /// gunner and the jammer on him (`kicking::punt`).
+    paired: bool,
+}
+
+/// What the tape shows of him on a snap, by his job (SK43): every skill the
+/// play tests, the main one first (minor bug 317: a snap showed three at
+/// most, so 15 of the film questions' own ratings were on no snap at all).
+/// Whether your eye catches each is the session's part.
+///
+/// Each list is the ratings the match engine reads for that job and that
+/// change the play when they move (developer's loop lane DL11, measured with
+/// `tape_check` and held by `tests::tape_cues`): a block reads his
+/// technique, his lower body, hands, balance and strength and his feet; a
+/// rush his moves and his get-off and read of the snap; a catch his
+/// tracking of the ball. Layers over every man's every snap stay off it,
+/// each for its reason (`cue_check::LAYERS`): his speed shows only when he
+/// runs flat out, and his nerve under stress, his focus through the noise,
+/// whether he follows his coach's word, his fight, his edge on contact and
+/// the bodies around him touch every snap without being what it is about.
+/// A rating the job doesn't read is not on it: an offensive lineman's
+/// footwork and leg drive, which the engine's blocks never read
+/// (`GAPS.md`), and a receiver's effort away from the ball.
+fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<Attr> {
     use Attr::*;
-    let pos = p.position;
     let kick_play = matches!(r.kind, PlayType::Punt | PlayType::Kickoff | PlayType::FieldGoal | PlayType::ExtraPoint);
     let offense =
         matches!(pos, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL);
+    let tackle_try = r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me);
+    // Every block, run or pass, either side of it: the fit and the fight
+    // read his lower body, hands, balance and strength (`game::sim`,
+    // `block_base`, `shed_power`), and his feet getting there and staying on
+    // the man.
+    let body = [LowerBody, HandUse, Balance, Strength, Agility, Acceleration];
     let mut list: Vec<Attr> = match role {
         // Down before he could throw: how he felt it, what he tried.
-        Role::Passer if r.kind == PlayType::Sack => vec![PocketPresence, Composure, Decisions, Agility],
+        Role::Passer if r.kind == PlayType::Sack => {
+            vec![PocketPresence, Composure, Decisions, Agility, Acceleration, Traffic, EyeManipulation]
+        }
         // He took off: when he left, and what his legs did with it.
         Role::Passer if r.kind == PlayType::Scramble => {
-            vec![PocketPresence, Decisions, Speed, Elusiveness, Agility, BallSecurity]
+            vec![PocketPresence, Decisions, Speed, Elusiveness, Agility, Acceleration, BallSecurity, Traffic, LowerBody]
         }
         Role::Passer if r.throw_away => {
-            let mut v = vec![Decisions, PocketPresence];
-            if moving {
+            let mut v = vec![Decisions, PocketPresence, Agility, Acceleration, Traffic];
+            if c.moving {
                 v.push(ThrowOnMove);
             }
             v
         }
         Role::Passer => {
-            let acc = if r.air_yards >= 20.0 {
-                DeepAccuracy
-            } else if r.air_yards >= 10.0 {
-                MediumAccuracy
-            } else {
-                ShortAccuracy
-            };
             let mut v = Vec::new();
             if r.pressured {
                 v.extend([PocketPresence, Composure]);
             }
-            if moving {
+            if c.moving {
                 v.extend([ThrowOnMove, Agility]);
             }
-            v.extend([Decisions, acc, Anticipation, PlayRecognition, Footwork, QuickRelease]);
-            // The arm on the deep ball and the out to the far side; the
-            // ball's flight and his eyes on the safety past the linebackers.
-            if r.air_yards >= 15.0 {
-                v.push(ArmStrength);
+            v.extend([Decisions]);
+            // His placement on the throw he made, blended by its length
+            // from where he let it go as the engine blends it
+            // (`scrimmage::pass_accuracy`): short to 5 yards, medium from
+            // 15, deep from 25.
+            let air = r.air_yards + c.behind as f64;
+            if air < 15.0 {
+                v.push(ShortAccuracy);
             }
-            if r.air_yards >= 10.0 {
-                v.extend([Touch, EyeManipulation]);
+            if air > 5.0 && air < 25.0 {
+                v.push(MediumAccuracy);
             }
+            if air > 15.0 {
+                v.push(DeepAccuracy);
+            }
+            // The ball's speed into the window and its flight on every throw
+            // (`window`, `catch_point`), his eyes moving the deep man on every
+            // dropback, his drop and his feet in the pocket, the bodies
+            // around him.
+            v.extend([
+                Agility,
+                Acceleration,
+                Anticipation,
+                PlayRecognition,
+                Footwork,
+                QuickRelease,
+                ArmStrength,
+                Touch,
+                EyeManipulation,
+                Traffic,
+            ]);
             if r.play_action {
                 v.push(BallHandling);
             }
@@ -1534,41 +1742,87 @@ fn cues_of(
             } else {
                 vec![RouteRunning, Catching, Agility]
             };
-            v.extend([Release, Concentration]);
-            if r.complete && r.yac >= 5.0 {
-                v.extend([Elusiveness, BallCarrierVision]);
+            // Finding the ball in the air (`ball_react`) on every throw, his
+            // route's cuts and burst, his read of the coverage, the bodies he
+            // works through.
+            v.extend([BallTracking, Agility, Acceleration, FootballIq, Traffic, Concentration]);
+            if pos != Position::RB {
+                v.push(Release);
+            }
+            if r.complete {
+                v.extend([Elusiveness, BallCarrierVision, LowerBody, Balance]);
             }
             v
         }
-        Role::Route => vec![RouteRunning, Release, Motor],
+        Role::Route => {
+            let mut v = vec![RouteRunning, Agility, Acceleration, FootballIq, Traffic];
+            if pos != Position::RB {
+                v.insert(1, Release);
+            }
+            v
+        }
         // A fair catch shows only the catch.
         Role::Carrier if kick_play && r.fair_catch => vec![BallTracking, BallSecurity],
         Role::Carrier if kick_play => {
-            let mut v = vec![BallCarrierVision, Elusiveness, Speed, BallSecurity];
+            let mut v =
+                vec![BallCarrierVision, Elusiveness, Speed, BallSecurity, Acceleration, Agility, LowerBody, Balance];
             if r.kind == PlayType::Punt {
                 v.push(BallTracking);
             }
             v
         }
         Role::Carrier => {
-            let mut v = vec![BallCarrierVision, Elusiveness, LegDrive, BallSecurity, Balance];
+            let mut v =
+                vec![BallCarrierVision, Elusiveness, LegDrive, BallSecurity, Balance, LowerBody, Agility, Acceleration];
+            // A back runs through his own blockers' bodies; a quarterback's
+            // run seldom does.
+            if pos != Position::QB {
+                v.push(Traffic);
+            }
             if r.yards >= 10.0 {
-                v.extend([Speed, Acceleration]);
+                v.push(Speed);
             }
             v
         }
-        Role::PassPro => match pos {
-            Position::RB => vec![PassBlocking, PlayRecognition, Physicality],
-            Position::TE | Position::WR => vec![PassBlocking, HandUse, Footwork],
-            _ => vec![PassBlocking, Footwork, HandUse, Anchor, Strength, Agility, PlayRecognition, Discipline],
-        },
-        Role::RunBlock => match pos {
-            Position::WR => vec![BlockingInSpace, Motor, Physicality],
-            Position::RB if in_space => vec![RunBlocking, BlockingInSpace, Physicality],
-            Position::RB => vec![RunBlocking, Physicality],
-            _ if in_space => vec![RunBlocking, BlockingInSpace, HandUse, Strength, Physicality, Discipline],
-            _ => vec![RunBlocking, LegDrive, HandUse, Strength, Physicality, Discipline],
-        },
+        // Pass protection: the set and the punch, the anchor, his feet and
+        // bend to mirror the edge, the stunt or blitz he must see
+        // (`game::sim`, `block_base`; `scrimmage`, `hot_men`, `KNOW_HOT`).
+        Role::PassPro => {
+            let mut v =
+                vec![PassBlocking, HandUse, Anchor, Strength, LowerBody, Balance, Agility, Acceleration, Flexibility];
+            v.extend([FootballIq, Traffic]);
+            // A back or a tight end a man defender is on: his route running
+            // sets how close the man stays (`man_lag`).
+            if matches!(pos, Position::RB | Position::TE | Position::WR) && r.coverage_man {
+                v.push(RouteRunning);
+            }
+            v
+        }
+        // The run block: his technique, the body and feet, the bodies in
+        // the hole; at a man in space, getting hands on him at all
+        // (`lands_block`).
+        Role::RunBlock => {
+            let mut v = vec![RunBlocking];
+            if c.in_space {
+                v.push(BlockingInSpace);
+            }
+            v.extend(body);
+            if !kick_play {
+                v.push(Traffic);
+            }
+            // Against man coverage the defender lined up on a receiver or a
+            // tight end trails him by his route running (`man_lag`) until
+            // the block.
+            if matches!(pos, Position::WR | Position::TE) && !kick_play && r.coverage_man {
+                v.push(RouteRunning);
+            }
+            // A jammer on a punt: his press against the gunner
+            // (`kicking::punt`).
+            if c.paired {
+                v.push(Press);
+            }
+            v
+        }
         Role::Rusher => {
             // The moves he tried, his counter too, each with what the
             // engine's rush reads for it (`game::sim`, `rush_power`): the
@@ -1577,14 +1831,14 @@ fn cues_of(
             // his finesse, agility, hands and shed. A tape from before the
             // moves were kept shows the move he won with.
             use crate::game::sim::Move;
-            let mut moves: Vec<Move> = r.rush_moves.iter().filter(|x| x.0 == p.id).map(|x| x.1).collect();
+            let mut moves: Vec<Move> = r.rush_moves.iter().filter(|x| x.0 == me).map(|x| x.1).collect();
             if moves.is_empty() {
-                moves.extend(r.rush_wins.iter().find(|x| x.0 == p.id).map(|x| x.1));
+                moves.extend(r.rush_wins.iter().find(|x| x.0 == me).map(|x| x.1));
             }
-            let mut v = match pos {
-                Position::LB | Position::S | Position::CB => vec![Blitzing, Acceleration, Anticipation],
-                _ => Vec::new(),
-            };
+            let db_or_lb = matches!(pos, Position::LB | Position::S | Position::CB);
+            // A blitzer's start reads his timing of the snap, his Blitzing
+            // (`engage`'s snap read), not his anticipation.
+            let mut v = if db_or_lb { vec![Blitzing, Acceleration] } else { Vec::new() };
             for m in moves {
                 v.extend(match m {
                     Move::Speed => &[FinesseRush, Speed, Acceleration, Flexibility, HandUse][..],
@@ -1596,25 +1850,78 @@ fn cues_of(
                 // No move on the record (a stunt, a free run): his get-off.
                 v.extend([Acceleration, if pos == Position::DT { PowerRush } else { FinesseRush }]);
             }
-            v.push(Motor);
+            // Every rush: his get-off on the snap and his read of it
+            // (`engage`), his feet and base in the fight, the shed, and his
+            // reach to finish at the passer (`sack_check`).
+            if !db_or_lb {
+                v.push(Anticipation);
+            }
+            // His plan picks the move by his finesse and his power on every
+            // rush (`rush_power`).
+            v.extend([PlayRecognition, Agility, Acceleration, LowerBody, Balance, HandUse, BlockShedding]);
+            v.extend([FinesseRush, PowerRush, Pursuit]);
+            if db_or_lb {
+                // A blitzer a back picks up plays off him with his body, and
+                // he still sees the throw and breaks on it as the zone man
+                // he would have been (`ball_cover`).
+                v.extend([Strength, Traffic, FootballIq, ZoneCoverage]);
+            }
+            // A lineman doubled holds his ground (`anchor`); a defensive
+            // back's bend off the edge (`bend_reach`).
+            if c.doubled && matches!(pos, Position::EDGE | Position::DT) {
+                v.push(Anchor);
+            }
+            if matches!(pos, Position::S | Position::CB) {
+                v.push(Flexibility);
+            }
+            // A stalled rush: he goes to his counter or gives up on it.
+            if r.rush_moves.iter().filter(|x| x.0 == me).count() >= 2 || c.trailing {
+                v.push(Motor);
+            }
             v
         }
-        Role::RunStop => match pos {
-            Position::LB => vec![PlayRecognition, Traffic, Tackling, Pursuit, BlockShedding, Discipline],
-            Position::CB | Position::S => vec![Tackling, Pursuit, PlayRecognition, Physicality],
-            _ => {
-                let mut v = vec![BlockShedding, Strength, Tackling, HandUse, Anchor, Discipline];
-                // The run got past him, or he ran it down: his chase.
-                if r.yards >= 4.0 || flat_out {
-                    v.push(Pursuit);
-                }
-                v
+        Role::RunStop => {
+            // Taking on the block: his read of the snap and the play, the
+            // shed and its moves, the body and feet (`engage`,
+            // `shed_power`); the chase and the tackle when he gets there.
+            let db = matches!(pos, Position::CB | Position::S);
+            let mut v = match pos {
+                Position::LB => vec![PlayRecognition, Traffic, Pursuit, BlockShedding],
+                Position::CB | Position::S => vec![Pursuit, PlayRecognition, Acceleration, Agility, Traffic],
+                _ => vec![BlockShedding, Strength, HandUse, Anchor],
+            };
+            // On a block: the stack and shed (`shed_power`) and its moves.
+            if !db || c.engaged {
+                v.extend([Anticipation, PlayRecognition, BlockShedding, Anchor, FinesseRush, PowerRush]);
+                v.extend(body);
             }
-        },
+            if tackle_try {
+                v.extend([Tackling, LowerBody]);
+            }
+            // A man in man coverage carries his receiver until he reads run.
+            if man_on(pos, r, c) {
+                v.extend([ManCoverage, Flexibility]);
+            }
+            if c.trailing {
+                v.push(Motor);
+            }
+            // The run got past him, or he ran it down: his chase.
+            if r.yards >= 4.0 || c.flat_out {
+                v.push(Pursuit);
+            }
+            // His gap on a run that fakes one way and goes the other
+            // (`scrimmage`, the misdirection's bite).
+            if misdirection(r) {
+                v.push(Discipline);
+            }
+            v
+        }
         Role::Cover => {
             let mut v = if r.coverage_man {
-                if pos == Position::CB {
+                if pos == Position::CB && c.at_line {
                     vec![Press, ManCoverage, Speed, Agility, Flexibility]
+                } else if pos == Position::CB {
+                    vec![ManCoverage, Speed, Agility, Flexibility]
                 } else {
                     vec![ManCoverage, Agility, Speed, Flexibility]
                 }
@@ -1627,33 +1934,51 @@ fn cues_of(
                 if r.air_yards >= 15.0 {
                     v.push(Speed);
                 }
-                if r.pbu == Some(p.id) || r.interceptor == Some(p.id) || r.tackled_by().contains(&p.id) {
+                if r.pbu == Some(me) || r.interceptor == Some(me) || r.tackled_by().contains(&me) {
                     v.extend([Acceleration, Agility]);
                 }
                 v
             };
+            // His break on the throw and his read of the route (`ball_cover`,
+            // `route_ahead`), the bodies between him and the ball.
+            v.extend([Acceleration, Agility, Anticipation, FootballIq, Traffic]);
             // At the catch point: the ball in the air between two men.
-            if r.pbu == Some(p.id) || r.interceptor == Some(p.id) || r.separation < 1.0 {
+            if r.pbu == Some(me) || r.interceptor == Some(me) || r.separation < 0.7 {
                 v.push(ContestedCatch);
             }
-            if r.tackled_by().contains(&p.id) {
-                v.push(Tackling);
+            if r.tackled_by().contains(&me) {
+                v.extend([Tackling, LowerBody]);
+            }
+            // After the catch: his chase.
+            if r.complete || r.tackled_by().contains(&me) {
+                v.push(Pursuit);
+            }
+            if c.trailing {
+                v.push(Motor);
             }
             v
         }
         Role::Zone => {
             // In man away from the ball he still mirrors his man.
-            if r.coverage_man {
-                if pos == Position::CB {
-                    vec![ManCoverage, Press, Agility, Motor]
-                } else {
-                    vec![ManCoverage, Agility, Motor]
+            let mut v = if man_on(pos, r, c) {
+                let mut v = vec![ManCoverage, Agility, Flexibility];
+                if pos == Position::CB && c.at_line {
+                    v.push(Press);
                 }
-            } else if pos == Position::S {
-                vec![ZoneCoverage, PlayRecognition, Speed, Disguise, Motor]
+                v
             } else {
-                vec![ZoneCoverage, PlayRecognition, Motor]
+                vec![ZoneCoverage, PlayRecognition]
+            };
+            // His feet and his read of the routes and the passer, and the
+            // rally to the catch.
+            v.extend([Agility, Acceleration, Anticipation, FootballIq, Traffic, Pursuit]);
+            if tackle_try {
+                v.extend([Tackling, LowerBody]);
             }
+            if c.trailing {
+                v.push(Motor);
+            }
+            v
         }
         Role::Kick => match r.kind {
             PlayType::Punt => vec![PuntPower, PuntPlacement, GetOff],
@@ -1661,23 +1986,77 @@ fn cues_of(
                 vec![KickPower, LongKickAccuracy, Composure, KickTrajectory]
             }
             PlayType::FieldGoal | PlayType::ExtraPoint => vec![ShortKickAccuracy, Composure, KickTrajectory],
-            PlayType::Kickoff => vec![KickPower, KickoffTechnique],
+            // He covers his own kickoff.
+            PlayType::Kickoff => vec![KickPower, KickoffTechnique, Agility],
             _ => vec![KickPower],
         },
-        Role::Coverage => vec![Tackling, Pursuit, Speed],
+        // On the kick: the chase, the blocks he takes on, the tackle.
+        Role::Coverage => {
+            let mut v = vec![Speed, Acceleration, Agility, PlayRecognition];
+            // His angle to the returner, when he got to chase him.
+            if tackle_try || c.trailing {
+                v.push(Pursuit);
+            }
+            // A gunner on a punt: his release from the jammer.
+            if c.paired {
+                v.extend([Release, Strength]);
+            }
+            if tackle_try {
+                v.extend([Tackling, LowerBody]);
+            }
+            // A block he took on: his start, the stack and shed and its moves.
+            if c.engaged {
+                v.extend([Anticipation, BlockShedding, Anchor, FinesseRush, PowerRush]);
+                v.extend(body);
+            }
+            if c.trailing {
+                v.push(Motor);
+            }
+            v
+        }
         // The long snapper's job is the snap.
-        Role::Away if pos == Position::LS && kick_play => vec![LongSnapping, Composure],
-        // A handoff: the exchange and the fake.
-        Role::Away if pos == Position::QB && r.kind == PlayType::Run => vec![BallHandling, Motor],
-        Role::Away if offense => vec![Motor],
-        Role::Away => vec![Motor, Pursuit],
+        Role::Away if pos == Position::LS && kick_play => vec![LongSnapping],
+        // A handoff: the exchange and the fake, his feet at the mesh.
+        Role::Away if pos == Position::QB && r.kind == PlayType::Run => vec![BallHandling, Agility, Acceleration],
+        // A receiver away from a run takes the man on him with him: his
+        // feet, and against man his route running (`man_lag`).
+        Role::Away if offense && !kick_play && matches!(pos, Position::WR | Position::TE | Position::RB) => {
+            let mut v = vec![Acceleration, Agility];
+            if r.coverage_man {
+                v.push(RouteRunning);
+            }
+            v
+        }
+        Role::Away if offense => vec![],
+        // A defender away from the ball: a back's read of the run and his
+        // run to it, still on his man in man coverage; anyone's chase from
+        // behind.
+        Role::Away => {
+            let mut v = if matches!(pos, Position::CB | Position::S) && !kick_play {
+                let mut v = vec![PlayRecognition, Pursuit, Acceleration, Agility];
+                if man_on(pos, r, c) {
+                    v.extend([ManCoverage, Flexibility]);
+                }
+                v
+            } else {
+                Vec::new()
+            };
+            if c.trailing {
+                v.extend([Pursuit, Motor]);
+            }
+            v
+        }
     };
     if pos == Position::LS && kick_play && role == Role::Coverage {
-        list.splice(0..0, [LongSnapping, Composure]);
+        list.insert(0, LongSnapping);
     }
     // Running flat out, his speed shows whatever his job.
-    if flat_out && role != Role::Kick {
+    if c.flat_out && role != Role::Kick {
         list.push(Speed);
+    }
+    // A flag on him shows his discipline.
+    if r.penalties.iter().any(|f| f.2 == me) {
+        list.push(Discipline);
     }
     let mut seen = 0u128;
     list.retain(|a| {
@@ -1686,7 +2065,25 @@ fn cues_of(
         seen |= bit;
         new
     });
-    list.into_iter().map(|a| (a, words::band(p.attributes.get(a), mark) as u8)).collect()
+    list
+}
+
+/// Whether he had a man in the call's man coverage: corners and
+/// linebackers do, a safety unless he lined up deep as the free man
+/// (`scrimmage::assign_defense`).
+fn man_on(pos: Position, r: &PlayRecord, c: Ctx) -> bool {
+    r.coverage_man
+        && match pos {
+            Position::CB | Position::LB => true,
+            Position::S => c.depth < 9.0,
+            _ => false,
+        }
+}
+
+/// A run that shows one way and goes the other (`scrimmage`,
+/// `misdirection`): a defender's gap discipline is what it tests.
+fn misdirection(r: &PlayRecord) -> bool {
+    r.kind == PlayType::Run && ["counter", "trap", "buck sweep", "jet sweep"].iter().any(|k| r.call.contains(k))
 }
 
 /// The call before the moment (SK48), with what really happened.

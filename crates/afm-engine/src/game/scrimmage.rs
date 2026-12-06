@@ -125,6 +125,7 @@ pub fn orole_label(r: ORole) -> &'static str {
 }
 
 /// Everything a snap needs.
+#[cfg_attr(any(test, feature = "engine-reads"), derive(Clone))]
 pub struct Snap<'a> {
     pub teams: [&'a [GamePlayer]; 2],
     pub offense: &'a [(ORole, usize)],
@@ -1460,6 +1461,10 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     let mut throw_start: Option<f64> = None;
     let mut catch_x = los;
     let mut thrown_from = los;
+    // The ball is snapped: the rest is the play (`reads`, developer's loop
+    // lane DL11).
+    #[cfg(any(test, feature = "engine-reads"))]
+    super::reads::snap();
     sim.record_frame();
     while sim.t < max_t && !sim.dead {
         sim.t += DT;
@@ -2804,7 +2809,7 @@ pub(crate) fn hit_read(p: &GamePlayer, typ: &dyn Fn(Attr) -> f64, typ_weight: f6
         (g(Attr::Tackling) + 0.5 * (g(Attr::Strength) + g(Attr::LowerBody)) + g(Attr::PlayRecognition)) / 3.0
             - (g(Attr::Speed) + g(Attr::ZoneCoverage) + g(Attr::ManCoverage)) / 3.0
     };
-    (p.weight - typ_weight) / 10.0 + (gap(&|a| p.attrs.get(a)) - gap(typ)) / 20.0
+    (p.weight - typ_weight) / 10.0 + (gap(&|a| p.a(a)) - gap(typ)) / 20.0
 }
 
 /// A draw in 0-1 for one defender's alignment on this snap, with no random
@@ -7377,6 +7382,9 @@ pub(crate) fn receiving_edge(level: crate::player::Level, p: &GamePlayer) -> f64
 
 /// `receiving_edge` for the man on the field.
 fn receiving_read(sim: &Sim, r: usize) -> f64 {
+    // The passer's look at him, not his play (`reads`).
+    #[cfg(any(test, feature = "engine-reads"))]
+    let _look = super::reads::look();
     receiving_edge(sim.level, sim.player(r))
 }
 

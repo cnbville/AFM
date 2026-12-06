@@ -20,6 +20,8 @@ pub mod kicking;
 pub mod live;
 pub mod playbook;
 pub mod pose;
+#[cfg(any(test, feature = "engine-reads"))]
+pub mod reads;
 pub mod replay;
 pub mod roster;
 pub mod roster_fit;

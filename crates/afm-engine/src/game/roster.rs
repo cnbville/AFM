@@ -200,14 +200,23 @@ impl GamePlayer {
     }
 
     #[inline]
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     pub fn a(&self, a: Attr) -> f64 {
-        self.attrs.get(a)
+        let v = self.attrs.get(a);
+        // The tape check's log of what the engine reads (`reads`).
+        #[cfg(any(test, feature = "engine-reads"))]
+        let v = {
+            super::reads::note(self.id, a);
+            v + super::reads::nudged(self.id, a)
+        };
+        v
     }
 
     /// Strength where the whole body works (physical study item 4b).
     #[inline]
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     pub fn whole(&self) -> f64 {
-        0.5 * (self.attrs.get(Attr::Strength) + self.attrs.get(Attr::LowerBody))
+        0.5 * (self.a(Attr::Strength) + self.a(Attr::LowerBody))
     }
 
     pub fn overall_at(&self, pos: Position) -> f64 {
@@ -224,12 +233,14 @@ impl GamePlayer {
 
     /// An attribute on the 1-20 scale the engine's hidden traits used
     /// (five rating points a step).
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     #[inline]
     pub fn on20(&self, a: Attr) -> f64 {
         clamp(self.a(a) / 5.0, 1.0, 20.0)
     }
 
     /// His real 40 time from speed, burst and weight (same fit as the combine).
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     pub fn forty(&self) -> f64 {
         5.56 - 0.0124 * (0.75 * self.a(Attr::Speed) + 0.25 * self.a(Attr::Acceleration))
             + crate::body::forty_weight(self.weight)
@@ -277,12 +288,14 @@ impl GamePlayer {
     /// A trait-like rating (discipline, toughness, motor, composure,
     /// concentration) on the 1-20 scale, read against his level: 10 is the
     /// level's typical player, as the old hidden traits were.
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     #[inline]
     pub fn trait20(&self, a: Attr, level: Level) -> f64 {
         clamp(10.0 + (self.a(a) - trait_norm(level, a)) / TRAIT_STEP, 1.0, 20.0)
     }
 
     /// Composure, 1-20, against his level.
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     pub fn composure(&self, level: Level) -> f64 {
         self.trait20(Attr::Composure, level)
     }
@@ -291,6 +304,7 @@ impl GamePlayer {
     /// his own number, slipping back toward a coached-down habit under
     /// stress, plus the game situation on gambles (as `Sim::tend`).
     /// Instructions are checked where they apply.
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     pub fn tend_now(&self, t: crate::tendencies::Tend, gamble: f64, stakes: f64, energy: f64, level: Level) -> f64 {
         let base = self.tend.get(t);
         let was = self.tend.was[t.index()] as f64;
@@ -300,6 +314,7 @@ impl GamePlayer {
     }
 
     /// Does he follow his orders on this play? A draw only when he has one.
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     pub fn follows(&self, strictness: f64, level: Level, rng: &mut crate::rng::Rng) -> bool {
         rng.chance(crate::tendencies::obey_chance(
             self.trait20(Attr::Discipline, level),
@@ -312,6 +327,7 @@ impl GamePlayer {
     /// The trust `tendencies::obey_chance` reads: his trust, and his bond
     /// with his head coach adding 0.08 x closeness to the chance (coach
     /// and player bonds, section 7: the trust part weighs 0.12).
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     pub fn obey_trust(&self) -> f64 {
         self.trust + 0.08 / 0.12 * self.bond as f64
     }

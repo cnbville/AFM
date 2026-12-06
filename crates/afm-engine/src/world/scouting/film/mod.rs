@@ -13,6 +13,8 @@
 //!
 //! Every number no source gives is Claude's, proposed, not confirmed.
 
+#[cfg(any(test, feature = "engine-reads"))]
+pub mod cue_check;
 pub mod finds;
 pub mod opp;
 pub mod queue;
