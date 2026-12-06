@@ -7,8 +7,7 @@
 //! you stand with him when you leave. Four hours, like any visit in person
 //! (`scouting::film::there`, `VISIT_MIN`).
 
-use super::{LEAVE, State, put_doc, put_state, state};
-use crate::attributes::Attr;
+use super::{LEAVE, State, eye, put_doc, put_state, state};
 use crate::calendar::Date;
 use crate::calendar::date_text;
 use crate::world::World;
@@ -191,7 +190,7 @@ pub(super) fn answer(w: &mut World, prog: usize, s: &mut Scene, code: u32) {
         c if c == WEIGHT.0 => {
             st.minutes = st.minutes.saturating_sub(WEIGHT.2);
             let (eye, tired) = super::your_eye(w);
-            let line = weight_room(w, prog, s, &mut st, me, eye, tired, d);
+            let line = weight_room(w, prog, s, &mut st, me, eye, tired);
             s.narrate(line.clone());
             st.stops.push((WEIGHT.1.into(), line));
             stops(w, s, &st);
@@ -205,7 +204,8 @@ pub(super) fn answer(w: &mut World, prog: usize, s: &mut Scene, code: u32) {
         }
         c if c == PRACTICE.0 => {
             st.minutes = st.minutes.saturating_sub(PRACTICE.2);
-            let line = practice(w, prog, &mut st, me, d);
+            let (eye, tired) = super::your_eye(w);
+            let line = practice(w, prog, s, &mut st, me, eye, tired, d);
             s.narrate(line.clone());
             st.stops.push((PRACTICE.1.into(), line));
             stops(w, s, &st);
@@ -459,21 +459,40 @@ fn coach_list(
 }
 
 /// The weight room: a kid nobody has (not your lead, not your offer) who
-/// is worth noticing, if your eye catches him (GR52). Each is rolled the
-/// way a film catch is: a plain thing for the eye (how strong he is, how
-/// he's built), less for a tired week.
+/// is worth noticing, if your eye catches him (GR52): the thing he stands
+/// out at most here (strength, lower body, work ethic, how the others
+/// follow him), rolled on how hard it is to see (lane DL2, `eye`).
 #[allow(clippy::too_many_arguments)]
 fn weight_room(
     w: &mut World,
     prog: usize,
-    _s: &mut Scene,
+    s: &mut Scene,
     st: &mut State,
     me: Option<usize>,
     eye: f64,
     tired: f64,
-    d: Date,
 ) -> String {
     let Some(h) = st.school.map(|h| h as usize) else { return String::new() };
+    let cand = unseen(w, prog, h);
+    let by = eye::Looker { man: me.map(|c| c as u32), yours: true, eye, tired };
+    let seen = eye::scan(w, s, eye::Place::WeightRoom, &cand, by, Some("in the weight room"), 0x6E1A, 2);
+    for (id, _, new) in &seen {
+        st.kids.push(*id);
+        if *new {
+            st.leads.push(*id);
+        }
+    }
+    if seen.is_empty() {
+        "The weight room is loud and full. Nobody jumps out at you today.".into()
+    } else {
+        seen.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(" ")
+    }
+}
+
+/// The kids at a school worth a look that nobody of yours has (not your
+/// lead, not your offer), the best film first, six of them: who your eye
+/// can pick out in a room.
+fn unseen(w: &mut World, prog: usize, h: usize) -> Vec<usize> {
     let season = w.dates.season;
     let roster: Vec<usize> = w.high_schools.get(h).map(|s| s.roster.clone()).unwrap_or_default();
     let mut cand: Vec<(f64, usize)> = Vec::new();
@@ -491,35 +510,7 @@ fn weight_room(
     }
     cand.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     cand.truncate(LOOK_AT);
-    let subtle = crate::world::scouting::film::words::subtle(Attr::Strength);
-    let mut seen: Vec<String> = Vec::new();
-    for (_, i) in cand {
-        let id = w.people[i].player.id;
-        if !super::notice(w, eye, subtle, tired, &[0x6E1A, id as u64, d.0 as u64]) {
-            continue;
-        }
-        let b = crate::body::body_now(&w.people[i].player);
-        let (name, class) = (w.people[i].name.clone(), leads::class_name(w, w.people[i].class_of));
-        let what = format!(
-            "{name}, a {class}, {}, {} lb, is moving more weight than the seniors around him.",
-            crate::body::height_text(b.height.round()),
-            b.weight.round()
-        );
-        crate::world::scouting::film::there::watch(w, id, &[Attr::Strength, Attr::LowerBody], 0x6E1B);
-        if leads::seen(w, me.map(|c| c as u32), id, d, format!("You saw him yourself in the weight room: {what}")) {
-            st.leads.push(id);
-        }
-        st.kids.push(id);
-        seen.push(what);
-        if seen.len() == 2 {
-            break;
-        }
-    }
-    if seen.is_empty() {
-        "The weight room is loud and full. Nobody jumps out at you today.".into()
-    } else {
-        seen.join(" ")
-    }
+    cand.into_iter().map(|x| x.1).collect()
 }
 
 /// The counselor: the transcripts of your board's kids here (a call look
@@ -569,15 +560,27 @@ fn grade_words(gpa: f64) -> &'static str {
 }
 
 /// Practice: a live look at each of your board's kids here (the built
-/// evaluation look, which brings his coach's time and list too).
-fn practice(w: &mut World, prog: usize, st: &mut State, me: Option<usize>, d: Date) -> String {
+/// evaluation look, which brings his coach's time and list too), and your
+/// eye on the field (lane DL2): motor, blocking, hands, toughness and who
+/// takes coaching, on your board's kids and on the ones nobody has.
+#[allow(clippy::too_many_arguments)]
+fn practice(
+    w: &mut World,
+    prog: usize,
+    s: &mut Scene,
+    st: &mut State,
+    me: Option<usize>,
+    eye: f64,
+    tired: f64,
+    d: Date,
+) -> String {
     let Some(h) = st.school.map(|h| h as usize) else { return String::new() };
     let Some(me) = me else { return String::new() };
     let board = dept::watch(w, prog);
     let kids: Vec<usize> = board.into_iter().filter(|&i| w.people[i].hs == h).collect();
     let before = st.who.map(|c| standing::level(w, prog, c));
     let mut names = Vec::new();
-    for i in kids {
+    for &i in &kids {
         let id = w.people[i].player.id;
         if dept::add(w, id, COACH + me as u32, Look::Practice, d) {
             w.scouting.dept.days_log.push((d, COACH + me as u32, id));
@@ -590,10 +593,29 @@ fn practice(w: &mut World, prog: usize, st: &mut State, me: Option<usize>, d: Da
     if let (Some(c), Some(b)) = (st.who, before) {
         super::moved(st, c, b, standing::level(w, prog, c));
     }
-    if names.is_empty() {
-        "Practice runs crisp. Nobody on your board is out there, but you see how he coaches.".into()
+    let by = eye::Looker { man: Some(me as u32), yours: true, eye, tired };
+    let mut caught = eye::scan(w, s, eye::Place::Practice, &kids, by, None, 0x9AC7, 2);
+    let rest = unseen(w, prog, h);
+    let left = 2usize.saturating_sub(caught.len()).max(1);
+    let new = eye::scan(w, s, eye::Place::Practice, &rest, by, Some("at practice"), 0x9AC8, left);
+    for (id, _, n) in &new {
+        if !st.kids.contains(id) {
+            st.kids.push(*id);
+        }
+        if *n {
+            st.leads.push(*id);
+        }
+    }
+    caught.extend(new);
+    let watched = if names.is_empty() {
+        "Practice runs crisp. Nobody on your board is out there, but you see how he coaches.".to_string()
     } else {
         format!("You watch {} through the team period.", road::names(w, &st.kids.clone()))
+    };
+    if caught.is_empty() {
+        watched
+    } else {
+        format!("{watched} {}", caught.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(" "))
     }
 }
 
@@ -690,8 +712,9 @@ pub(super) fn hand(w: &mut World, prog: usize, s: &mut Scene) {
         s.outcome = vec!["The visit fell through.".into()];
         return;
     }
+    let eye = me.map_or(10.0, |c| super::man_eye(w, c));
     if practice_now(w) {
-        let line = practice(w, prog, &mut st, me, d);
+        let line = practice(w, prog, s, &mut st, me, eye, 0.0, d);
         st.stops.push((PRACTICE.1.into(), line));
     }
     if let Some(c) = st.who {
@@ -701,8 +724,7 @@ pub(super) fn hand(w: &mut World, prog: usize, s: &mut Scene) {
         st.stops.push(("ask".into(), line));
         s.docs.extend(scratch.docs.into_iter().filter(|x| !super::is_state(x)));
     }
-    let eye = me.map_or(10.0, |c| super::man_eye(w, c));
-    let line = weight_room(w, prog, s, &mut st, me, eye, 0.0, d);
+    let line = weight_room(w, prog, s, &mut st, me, eye, 0.0);
     st.stops.push((WEIGHT.1.into(), line));
     let h = st.school.unwrap_or(0) as usize;
     if let Some(c) = st.who {

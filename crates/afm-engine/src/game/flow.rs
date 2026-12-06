@@ -519,6 +519,9 @@ struct Side<'a> {
     /// and the words each player has had.
     small: Vec<u8>,
     worded: Vec<u8>,
+    /// Each player's small mistakes today with their plays, for the card
+    /// that names what a pattern word counts (lane J24).
+    slips: Vec<Vec<(super::talk::Slip, u32)>>,
 }
 
 /// Blitz rate added per 10 lb of named linebacker and of named corner
@@ -694,6 +697,7 @@ impl<'a> Side<'a> {
             pulse: vec![super::talk::Pulse::default(); n],
             small: vec![0; n],
             worded: vec![0; n],
+            slips: vec![Vec::new(); n],
             limit: team
                 .players
                 .iter()
@@ -1650,6 +1654,9 @@ struct Game<'a> {
     due: Vec<super::talk::WordDue>,
     scanned: usize,
     drive_fouls: Vec<(usize, u32)>,
+    /// The one word that comes to you at this stoppage, the costliest
+    /// (lane J24): its player's id, chosen when the plays are read.
+    word_pick: Option<u32>,
 }
 
 /// Play a game.
@@ -1879,6 +1886,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         due: Vec::new(),
         scanned: 0,
         drive_fouls: Vec::new(),
+        word_pick: None,
     };
     if let Some(c) = g.ctl.as_mut() {
         c.asked = 0;
@@ -3111,6 +3119,13 @@ impl<'a> Game<'a> {
         let mut rules = self.s.rules;
         rules.kickoff_from = from;
         let along = self.wind_along(team);
+        #[cfg(any(test, feature = "engine-reads"))]
+        {
+            super::reads::begin();
+            super::reads::snap();
+        }
+        #[cfg(any(test, feature = "engine-reads"))]
+        let rng0 = self.rng.clone();
         let mut kr = kicking::kickoff(
             &kt,
             &rules,
@@ -3122,10 +3137,30 @@ impl<'a> Game<'a> {
             self.recording(),
             &mut self.rng,
         );
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::probe(
+            &mut || {
+                let k = kicking::kickoff(
+                    &kt,
+                    &rules,
+                    &self.s.cond,
+                    &self.crew,
+                    along,
+                    onside,
+                    1.0,
+                    false,
+                    &mut rng0.clone(),
+                );
+                format!("{k:?}")
+            },
+            &|id, a| kt.kick.iter().chain(kt.ret.iter()).find(|p| p.id == id).map(|p| p.attrs.get(a)),
+        );
         // The return's tracking, for the views (the returning team is side 0).
         if let Some(f) = &kr.frames {
             self.res.frames.push((r.n, f.clone()));
         }
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::end(r.n);
         r.kicker = Some(kt.kick[kick_on[0]].id);
         r.on_field = [kick_on.iter().map(|&i| kt.kick[i].id).collect(), ret_on.iter().map(|&i| kt.ret[i].id).collect()];
         r.kick_distance = kr.distance;
@@ -3778,6 +3813,7 @@ impl<'a> Game<'a> {
         // The plays since the last snap, read for mistakes that call for a
         // word on the sideline (dialogue D6).
         self.scan_mistakes();
+        self.pick_your_word();
         // The fourth-down play in place of an onside kick (X7) is this snap only.
         let must_go = std::mem::take(&mut self.must_go);
         self.mark = (false, false, false, String::new());
@@ -4853,6 +4889,13 @@ impl<'a> Game<'a> {
             surprise: false,
         };
         let along = self.wind_along(o);
+        #[cfg(any(test, feature = "engine-reads"))]
+        {
+            super::reads::begin();
+            super::reads::snap();
+        }
+        #[cfg(any(test, feature = "engine-reads"))]
+        let rng0 = self.rng.clone();
         let mut kr = kicking::punt(
             &kt,
             self.x,
@@ -4864,9 +4907,29 @@ impl<'a> Game<'a> {
             self.recording(),
             &mut self.rng,
         );
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::probe(
+            &mut || {
+                let k = kicking::punt(
+                    &kt,
+                    self.x,
+                    &self.s.rules,
+                    &self.s.cond,
+                    &self.crew,
+                    along,
+                    1.0,
+                    false,
+                    &mut rng0.clone(),
+                );
+                format!("{k:?}")
+            },
+            &|id, a| kt.kick.iter().chain(kt.ret.iter()).find(|p| p.id == id).map(|p| p.attrs.get(a)),
+        );
         if let Some(f) = &kr.frames {
             self.res.frames.push((r.n, f.clone()));
         }
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::end(r.n);
         r.kicker = Some(kt.kick[p].id);
         r.on_field = [kick_on.iter().map(|&i| kt.kick[i].id).collect(), ret_on.iter().map(|&i| kt.ret[i].id).collect()];
         // A blocked punt is a live ball (engine gaps item 12; minor bug 408).
@@ -6192,7 +6255,21 @@ impl<'a> Game<'a> {
                 }
             },
         };
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::begin();
+        #[cfg(any(test, feature = "engine-reads"))]
+        let rng0 = self.rng.clone();
         let res = scrimmage::run_snap(&snap, &mut self.rng);
+        // Which of each man's ratings changed the snap (`reads::probe`).
+        #[cfg(any(test, feature = "engine-reads"))]
+        if super::reads::probing() {
+            let mut quiet = snap.clone();
+            quiet.record = false;
+            let teams = snap.teams;
+            super::reads::probe(&mut || format!("{:?}", scrimmage::run_snap(&quiet, &mut rng0.clone())), &|id, a| {
+                teams.iter().find_map(|t| t.iter().find(|p| p.id == id)).map(|p| p.attrs.get(a))
+            });
+        }
         // The officials' ruling, and a review (topic 6).
         let mut res =
             if matches!(call.kind, PlayKind::Kneel | PlayKind::Spike) { res } else { self.officiate(res, &mut r) };
@@ -6251,7 +6328,10 @@ impl<'a> Game<'a> {
         if let Some(f) = res.frames.clone() {
             self.res.frames.push((r.n, f));
         }
-        self.resolve(r, res, &label, call, dcall)
+        let r = self.resolve(r, res, &label, call, dcall);
+        #[cfg(any(test, feature = "engine-reads"))]
+        super::reads::end(r.n);
+        r
     }
 
     fn no_play(&mut self, mut r: PlayRecord, f: Foul) -> PlayRecord {
@@ -7721,7 +7801,7 @@ impl<'a> Game<'a> {
             quarter: self.quarter,
             goal_to_go: yl <= 10.0 && self.togo >= yl - 0.01,
             trailing: self.ctl_team() < 2 && self.diff(self.ctl_team()) < 0,
-            word: self.ctl_team() < 2 && self.words_ready(self.ctl_team()).next().is_some(),
+            word: self.your_word_due().is_some(),
         }
     }
 
@@ -7816,14 +7896,17 @@ impl<'a> Game<'a> {
             talked: None,
         };
         let k = self.ctl_team();
-        if k < 2 && matches!(ask, Ask::Snap | Ask::Defense) {
-            let ready: Vec<super::talk::WordDue> = self.words_ready(k).copied().collect();
-            for w in ready {
-                if let Some(i) = self.sides[k].team.players.iter().position(|p| p.id == w.id) {
-                    let staff = self.staff_word(k, i, w.mistake, w.play);
-                    p.words.push(live::WordOffer { id: w.id, mistake: w.mistake, play: w.play, staff });
-                }
-            }
+        // One word comes to you at a stoppage, the costliest (lane J24);
+        // the others' position coaches have theirs before the snap.
+        if matches!(ask, Ask::Snap | Ask::Defense)
+            && let Some(w) = self.your_word_due()
+            && let Some(i) = self.sides[k].team.players.iter().position(|p| p.id == w.id)
+        {
+            let staff = self.staff_word(k, i, w.mistake, w.play);
+            let slips =
+                if w.mistake == super::talk::Mistake::Pattern { self.sides[k].slips[i].clone() } else { Vec::new() };
+            let others = self.words_ready(k).filter(|o| o.id != w.id).map(|o| o.id).collect();
+            p.words.push(live::WordOffer { id: w.id, mistake: w.mistake, play: w.play, staff, slips, others });
         }
         let o = self.poss;
         if ask == Ask::Snap {
@@ -8781,6 +8864,7 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         due: Vec::new(),
         scanned: 0,
         drive_fouls: Vec::new(),
+        word_pick: None,
     };
     g.stats.quarters.push([0, 0]);
     g
@@ -9246,6 +9330,25 @@ impl<'a> Game<'a> {
             *e = (*e + 0.5 * l.lift as f64).max(-3.0);
         }
         self.sides[k].worded[i] = self.sides[k].worded[i].saturating_add(1);
+        // Your position coach's word in your live game shows in the feed
+        // (lane J24): what he said, and how it seemed to sit.
+        if !yours && k == self.ctl_team() {
+            let sat = if l.lift > 0.15 {
+                " It seemed to settle him."
+            } else if l.lift < -0.15 {
+                " It didn't sit well with him."
+            } else {
+                ""
+            };
+            let line = format!(
+                "#{} came off after {}. His position coach {}, {}.{sat}",
+                w.id,
+                w.mistake.after(),
+                pick.mv.did(),
+                pick.tone.how()
+            );
+            self.log(k, line);
+        }
         let trust = if yours { super::talk::word_trust(&l, &pick) } else { 0.0 };
         self.res.talks.words.push(super::talk::WordNote {
             side: k as u8,
@@ -9329,7 +9432,7 @@ impl<'a> Game<'a> {
             (0..2).find_map(|t| sides[t].team.players.iter().position(|p| p.id == id).map(|i| (t, i)))
         };
         let mut costly: Vec<(u32, M, u32)> = Vec::new();
-        let mut small: Vec<u32> = Vec::new();
+        let mut small: Vec<(u32, super::talk::Slip, u32)> = Vec::new();
         let mut fouls = std::mem::take(&mut self.drive_fouls);
         for r in &self.stats.plays[from..to] {
             let off = r.offense;
@@ -9354,10 +9457,12 @@ impl<'a> Game<'a> {
                 }
                 if team == off {
                     match kind {
-                        F::FalseStart | F::DelayOfGame | F::IllegalFormation => small.push(id),
+                        F::FalseStart | F::DelayOfGame | F::IllegalFormation => {
+                            small.push((id, super::talk::Slip::Flag(kind), r.n))
+                        }
                         _ => {
                             fouls.push((team, id));
-                            small.push(id);
+                            small.push((id, super::talk::Slip::Flag(kind), r.n));
                         }
                     }
                 } else {
@@ -9365,7 +9470,7 @@ impl<'a> Game<'a> {
                     if personal || (r.down >= 3 && yards + 0.01 >= r.togo) {
                         costly.push((id, M::ExtendedDrive, r.n));
                     } else {
-                        small.push(id);
+                        small.push((id, super::talk::Slip::Flag(kind), r.n));
                     }
                 }
             }
@@ -9374,16 +9479,16 @@ impl<'a> Game<'a> {
                 if (!on_off && r.touchdown && !r.nullified) || (on_off && r.defense_td) {
                     costly.push((b, M::BlownScore, r.n));
                 } else {
-                    small.push(b);
+                    small.push((b, super::talk::Slip::Bust, r.n));
                 }
             }
             if r.drop
                 && let Some(t) = r.target
             {
-                small.push(t);
+                small.push((t, super::talk::Slip::Drop, r.n));
             }
             for &(tk, _) in &r.missed_tackles {
-                small.push(tk);
+                small.push((tk, super::talk::Slip::MissedTackle, r.n));
             }
             // The drive ends without points: its last offensive foul killed it.
             let scrimmage = matches!(r.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble);
@@ -9403,8 +9508,12 @@ impl<'a> Game<'a> {
         for (id, m, play) in costly {
             self.word_due(team_of(&self.sides, id), m, play);
         }
-        for id in small {
+        for (id, slip, n) in small {
             if let Some((t, i)) = team_of(&self.sides, id) {
+                // Kept for the card (lane J24): the pattern's first three.
+                if self.sides[t].slips[i].len() < 3 {
+                    self.sides[t].slips[i].push((slip, n));
+                }
                 let s = &mut self.sides[t].small[i];
                 *s = s.saturating_add(1);
                 if *s == 3 {
@@ -9413,6 +9522,53 @@ impl<'a> Game<'a> {
                 }
             }
         }
+    }
+
+    /// The one word at this stoppage that comes to you (lane J24), while it
+    /// is still waiting: the costliest of your players' words ready when
+    /// the plays were read.
+    fn your_word_due(&self) -> Option<super::talk::WordDue> {
+        let k = self.ctl_team();
+        let id = self.word_pick?;
+        self.words_ready(k).find(|w| w.id == id).copied()
+    }
+
+    /// Pick the word that comes to you at this stoppage: the one whose
+    /// play lost your team the most, as the game page counts a play's
+    /// worth (expected points; a pattern word's play is his third small
+    /// mistake). The first waiting wins a tie.
+    fn pick_your_word(&mut self) {
+        let k = self.ctl_team();
+        self.word_pick = None;
+        if k > 1 {
+            return;
+        }
+        let lost = |w: &super::talk::WordDue| -> f64 {
+            let play = match w.mistake {
+                super::talk::Mistake::Pattern => self.sides[k]
+                    .team
+                    .players
+                    .iter()
+                    .position(|p| p.id == w.id)
+                    .and_then(|i| self.sides[k].slips[i].last().map(|s| s.1))
+                    .unwrap_or(w.play),
+                _ => w.play,
+            };
+            self.stats.plays.iter().rev().find(|r| r.n == play).map_or(
+                0.0,
+                |r| {
+                    if r.offense == k { -r.epa } else { r.epa }
+                },
+            )
+        };
+        let mut best: Option<(u32, f64)> = None;
+        for w in self.words_ready(k) {
+            let l = lost(w);
+            if best.is_none_or(|b| l > b.1) {
+                best = Some((w.id, l));
+            }
+        }
+        self.word_pick = best.map(|b| b.0);
     }
 
     fn word_due(&mut self, at: Option<(usize, usize)>, mistake: super::talk::Mistake, play: u32) {

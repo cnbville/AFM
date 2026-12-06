@@ -208,6 +208,14 @@ function glMid(x) {
     const nm = l.from ? l.from.name : l.tipper;
     voices.push(`<div class="gl-vc">${glIni(nm, 34)}<div><b>${esc(nm)} told you</b>${l.claim ? `<span class="gl-tag sm">${esc(l.claim)}</span>` : ""}<p>${esc(glQuote(l.said))}</p><small>${l.from ? `You're ${esc(l.from.level)} with him. ${esc(l.from.why || "")}` : "A tip, not a person on your ground."}</small></div></div>`);
   }
+  // What you (or your men) caught about him in person: the newest first.
+  const nt = x.noticed || [];
+  if (nt.length) {
+    const n0 = nt[0];
+    const by = n0.by || "You";
+    const more = nt.slice(1, 3).map((n) => `${esc(n.by || "You")}, ${esc(n.where)}: ${esc(n.read)} (${esc(n.what)})`).join(". ");
+    voices.push(`<div class="gl-vc">${glIni(by, 34)}<div><b>${n0.by ? `${esc(n0.by)} saw it` : "You saw it yourself"}</b><span class="gl-tag sm">${esc(n0.read)}</span><p>${esc(n0.line)}</p><small>${esc(n0.where.replace(/^./, (c) => c.toUpperCase()))}, ${esc(shortText(n0.iso))}.${more ? ` ${more}.` : ""}</small></div></div>`);
+  }
   const tape = bl.find((b) => b.key === "tape" && b.filled) || bl.find((b) => b.key === "live" && b.filled);
   const who = tape ? tape.filled.by : l && l.man ? l.man.name : "Your staff";
   const pot = k.potential && (k.potential.staff || k.potential.mine || k.potential);
