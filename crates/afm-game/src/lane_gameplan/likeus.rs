@@ -358,13 +358,13 @@ fn sheet_play_of(name: &str, look: &str) -> Option<SheetPlay> {
 }
 
 /// Your coordinator's suggestion taken: the play goes on the first-down
-/// list, from either hash.
+/// list, from either hash, dry and wet (lane J20).
 pub(super) fn add(w: &mut World, a: &Value) -> Result<(), String> {
     head(w)?;
     let name = a.get("name").and_then(Value::as_str).ok_or("Missing play.")?;
     let look = a.get("look").and_then(Value::as_str).unwrap_or("11 gun doubles");
     let p = sheet_play_of(name, look).ok_or("That play isn't in your playbook.")?;
-    plans::add_to_box(w, 0, sheet::key(sheet::FIRST, 0), 0, Play::Off(p))
+    plans::add_to_box(w, 0, sheet::key(sheet::FIRST, 0), 0, Play::Off(p), true)
 }
 
 #[cfg(test)]
