@@ -1,6 +1,6 @@
 # The value model, step 1: measure what wins
 
-Design in progress with Cain, started 2026-12-05 (thread "Design how the world values players"). Every pick below is **proposed, not confirmed** until Cain answers its topic. All eight topics are settled; the build plan is proposed, not confirmed. Step 1 changes no game result and nothing in the world: it builds tables and a check.
+Design in progress with Cain, started 2026-12-05 (thread "Design how the world values players"). Every pick below is **proposed, not confirmed** until Cain answers its topic. All eight topics are settled. Cain agreed to the pilot, lane VM0, on 2026-12-06 ("agreed"); it is built and run ("VM0, the pilot: what it found" below). VM1 to VM3 wait for his yes on VM1's cost. Step 1 changes no game result and nothing in the world: it builds tables and a check.
 
 ## Why
 
@@ -89,6 +89,45 @@ All eight topics are settled: 1, 4, 6 and 7 by Cain, while 2, 3, 5 and 8 needed 
 | VM1, the tables | The full measure at each level (high school, FCS, FBS, NFL) and in every system, at the pilot's sizes. At the NFL, replacement is the typical man just past the 53. Every pair that passes gets its second test on new games (both moved, each alone, neither), and the room's shapes are read. The tables go in `crates/afm-engine/data/` with the engine commit on each, plus a plain report for debug and trial tools only (topic 8). | VM0, and its cost asked |
 | VM2, the engine against real | Each input's worth by position is set against real evidence (`data/real-world/ab_real.json`, positional value from the real draft and contracts, play charting). Every skill real football pays and the engine doesn't goes to `GAPS.md` as its own engine lane (topic 6). | VM1 |
 | VM3, measured again | A nightly workflow, like Full tests. When the engine changed that day, it measures every table again and lands them on green for the next app build (topic 7). | VM1 |
+
+### VM0, the pilot: what it found (2026-12-06)
+
+Built as `fit_check worth` (`crates/afm-tools/src/fit/worth.rs`) with its workflow `value-check.yml`, and run on main `d0b7959` plus the tool: 200,000 FBS games on seed 151 on GitHub (35 minutes of games on 4 cores, 70 with the build), and 16,000 games at the NFL, FCS and high school to size their noise and speed. Every one of the 24 watched men had all 2,637 inputs moved in every game: the 67 ratings, height, weight and arms, the 15 tendencies, chemistry, consistency, temperament and recovery, the 12 Dynamic Links and every flaw and tool his position can carry. A game player carries no hand size, so the engine never reads hands (`GAPS.md`); the forty's pieces are his Speed, Acceleration, Agility and Flexibility, so the ratings price them. The raw tables are in the project folder at `afm/value-model/vm0/`.
+
+**Noise.** How far a reading can be off by luck (one noise), in points a game, at 200,000 FBS games:
+
+| Input | A typical move | Noise |
+| --- | --- | --- |
+| A rating | 10 points | 0.019 |
+| Height, weight, arms | an inch, 10 pounds | 0.021 |
+| A tendency, a hidden trait | 4 steps | 0.026 |
+| Chemistry | a fifth of its range | 0.031 |
+| A flaw or tool | on against off | 0.073 |
+| A Dynamic Link | on against off | 0.099 |
+| A job's typical starter above the next man up | | 0.08 to 0.16 (the fullback 0.24, on the field least) |
+
+182 inputs pay past 4 of their noise (luck alone would give none): 164 ratings, 9 tendencies, 7 body numbers, the quarterback's consistency and one Link (a back's Battering Ram, +1.0 points a game). No flaw or tool and no chemistry pays past its noise. A flaw or tool is worth up to 5 points of its owner rating in its own situation, a few hundredths of a point a game, so one by one they are too small for this measure at any size.
+
+**What a typical starter is worth above the next man up** (FBS, points a game): QB +3.8, Will +2.0, the corners +1.6 to +1.7, Mike +1.6, strong safety +1.3, slot +1.0, free safety +1.0, the other receivers, tight end, back, line and edges +0.6 to +0.9, Sam +0.5, fullback +0.2. The next man up is the typical man past the position's watched jobs on the level's depth charts (the second quarterback, as `synthetic::typical_at` depth 1, then the fourth receiver, the sixth offensive lineman, the fourth linebacker and corner), from the 64 teams the level's typical men come from.
+
+**Bends.** Of 2,160 inputs read along a range, 12 bend past 3 of their noise (luck alone gives 6) and none past 4. Inside the moves (a rating 20 points either way of the typical starter) the engine pays almost every input in a straight line. At 20 points out a bend would need to be worth about 0.2 points a game to show.
+
+**Pairs.** 1,737,196 same-side pairs were tested. At every bar the count matches luck alone: 4,692 past 3 of their noise (luck 4,690), 121 past 4 (110), 17 past 4.5 (12), 1 past 5 (1). The one past the bar is an edge's tendency to bounce with the other edge's short kicking accuracy: luck. So no two inputs on a side work together in this engine by more than about 0.09 points a game for two 10-point moves. The nearest real-looking one is the quarterback's arm with his deep accuracy (4.9 noises). The bar that leaves about one lucky pass among 1.7 million pairs is 5 noises; at 200,000 games that is 0.09 points a game for two 10-point rating moves, and it shrinks with the square root of the games.
+
+**Games a table needs** (proposed, not confirmed: every job's worth above the next man up to ±0.1 points a game, a rating's 10-point move to ±0.02). The job's worth decides it; the fullback is the hardest.
+
+| Level | Seconds a game on 4 cores | Games, every job to ±0.1 | Games, a rating's 10 points to ±0.02 |
+| --- | --- | --- | --- |
+| FBS | 0.0104 | 1,180,000 | 185,000 |
+| FCS | 0.0104 | 960,000 | 214,000 |
+| NFL | 0.0099 | 950,000 | 176,000 |
+| High school | 0.0081 | 610,000 | 167,000 |
+
+A system's own table sees only its own games (a fifth of them for each offense), so a full table for every system needs five times as many. Pooling the systems as SF11 does (they share one worth unless they differ past their noise) needs no more.
+
+**VM1's cost** (asked of Cain): the four levels at the sizes above, with the systems pooled, are about 3.7 million games, about 10 hours of one 4-core machine; the pairs come from the same games, their bar falls to about 0.04 points a game for two 10-point moves, and a second test costs minutes a pair. Every system's own full table instead is about 51 machine-hours. GitHub's machines are free for this repository and run side by side, so either runs as shards on several machines (about 2 hours, or about 3 for every system's own table); VM1 builds that sharding (each machine keeps its sums, one job adds them).
+
+**Flaws and tools** (proposed, not confirmed): price each through its owner rating's worth at the job and how often its own situation comes up, since one by one they sit under any measure's noise.
 
 ### Cost
 
