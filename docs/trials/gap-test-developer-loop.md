@@ -173,6 +173,18 @@ When a unit's identity pays off (receivers who spring the back, a gap tackle who
 
 Whether the engine pays for it at all is the valuation thread's question (round 2's measuring items). Showing it is this one's.
 
+### 13. Out of state, your own search can only find kids by stars (high; logged, raised by Cain 2026-12-06)
+
+Cain: "i don't want it to only show up during ground it needs a place in manual scouting searching too otherwise i'm at a severe dissavantage for out of state".
+
+Ground's people only exist where your staff works, so outside your areas the search screens and your assignments are all you have. Both lean on stars:
+
+- **Find recruits** reads your staff's files and public values only (`lane_find/fields.rs`, `value`). "Could play", Frame and Room to grow need a file, so a kid nobody of yours has looked at reads "Not seen" on every projection field. The public fields that hint at projection are few: young for his class, listed height and weight, other sports. Nothing shows how much he grew since last year or a parent who played, though the world stores bloodlines (`world/background.rs`).
+- **Assignments** on a state or a position group rank by 2 x stars + 3 x your footprint and pipeline there (`scouting/dept.rs`, `recruits_where`). Out of state the footprint is near 0, so a coach or staffer sent to Ohio works its three- and four-stars first, and a raw two-star is never reached.
+- **The board** is offers, visits, commits, Ground leads and three-stars and up (`dept.rs`, `watch`), so no Monday film or evaluation day reaches him either.
+- **Your camp** draws board recruits within 400 miles only (`times::your_camp`).
+- **What works anywhere:** the film room on any kid, your own potential read from your first look, a coach sent to one named player, and a find counts wherever you found him (`ground/finds.rs`, `on_offer`). But you need his name first, and nothing out of state gives it to you except stars or luck (a kid off another kid's tape).
+
 ## Every position group: where the developer's gem gets stuck
 
 The classic real-world bet for each group, and the first step of the loop that drops it. All logged, from the problems above.
@@ -203,4 +215,4 @@ AI staffs read upside only through the services; they judge a kid only at his sc
 
 ## Proposals
 
-Cain agreed to the problem list on 2026-12-06. The proposal is `docs/design/developer-loop.md`.
+Cain agreed to the problem list on 2026-12-06. The proposal is `docs/design/developer-loop.md`. Problem 13 came from Cain the same day; its lanes are DL13 and DL14 and a part of DL7.
