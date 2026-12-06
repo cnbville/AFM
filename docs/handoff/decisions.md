@@ -559,6 +559,24 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Elsewhere:** what a player is worth is the value model's (`docs/design/value-model.md`); credit for your own coaching career is the new coach design's.
 - **Proposed, not confirmed:** every size. Not built.
 
+## 43. The big stretches by hand: ten system improvements (thread "Play big stretches of the season by hand", 2026-12-03 to 06)
+
+- **Asked (Cain, 2026-12-02):** "Big stretches only, one thread": the Louisville career played by hand through signing day, the first week of spring practice, a game week with the opener called live and the week after the first loss. System improvements only, numbered on from the first part's 14. Report: `docs/trials/sanity-check-seed402-hands-on-part2.md`.
+- **Agreed (Cain, 2026-12-06, "agree onall"):** all ten proposals, each as written in the report with its pick:
+  - **15. One count for signing day.** The signing stage and the board count the class's places on one read of the roster, the board's. It changes your signings and the AI's.
+  - **16. A class over its places is mine to settle.** The day the class goes over, the commitments without a place are named and stay on the list of what needs you until you make room or tell a man. Left alone, your recruiting coordinator tells the last men on your board and the news says so.
+  - **17. A mark on a recruit who cannot sign as things stand.** A pill like "Past the class", with its reason, on every screen where you act on him.
+  - **18. The spring install comes to me first.** A staff meeting before spring practice opens: what each coordinator would install and why, what your own choice costs, and its date on the list of what needs you.
+  - **19. A discipline ruling made while I am away is interim.** While you are away your staff holds an arrested man out, and the ruling is your first open decision when you are back.
+  - **20. What I change on the call sheet holds in any weather.** Your additions, cuts and order carry into the dry and the wet version unless you take them off one.
+  - **21. My plan changes come back after the game.** Each change you made to the week's plan or sheet gets a line after the game: how often it came up, what it did, and your coordinator's view where you overruled him.
+  - **22. The morning after a game is one page.** The first stop after a game opens one page with the keys check, the fourth-down table, your calls against your staff's, the trainers and the door to the team talk, each with its door.
+  - **23. This week's unused levers, on Home.** One row with what is yours to do this week and not yet done, each with its door. Nothing on it stops Continue.
+  - **24. Sideline words never stack.** At most one word per stoppage comes to you, the costliest. His position coach says the others and the feed shows what he said.
+- **Plan:** one lane per proposal, J15 to J24, in `docs/trials/sanity-check-seed402-hands-on-plan.md`, "Part 2". The first part's 14 (lanes J1 to J14, agreed 2026-12-02, all built) are in the same file.
+- **Not asked:** what is already designed or agreed and was missing in the game as played (what a practice gives back, game morning, the forecast in the plan, halftime changes, the postgame talk and the next day's grades), and the report's gaps (`GAPS.md`).
+- **Proposed, not confirmed:** the lane cut, the order, every size and the eight picks at the end of the plan's part 2. Not built.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
