@@ -78,6 +78,13 @@ impl Medium {
     }
 }
 
+/// June 15 after his sophomore year: the day the 2023 model opens calls
+/// and messages, and the day his family starts calling you about his
+/// recruiting in any era (`world::folk::reach::calls_open`).
+pub fn after_sophomore_year(class_of: i32) -> Date {
+    Date::ymd(class_of - 2, 6, 15)
+}
+
 /// The Sunday on or before a day.
 fn sunday_of(d: Date) -> Date {
     let back = match d.weekday() {
@@ -123,7 +130,7 @@ pub fn call_rule(
         return if open { Ok(CallLimit::Open) } else { weekly() };
     }
     if d >= model_2023() {
-        let opens = Date::ymd(class_of - 2, 6, 15);
+        let opens = after_sophomore_year(class_of);
         return if d >= opens {
             Ok(CallLimit::Open)
         } else {
@@ -166,7 +173,7 @@ pub fn message_rule(d: Date, class_of: i32, high_school: bool) -> Result<Medium,
         return Ok(medium);
     }
     let (opens, words) = if d >= model_2023() {
-        (Date::ymd(class_of - 2, 6, 15), "15 June after his sophomore year")
+        (after_sophomore_year(class_of), "15 June after his sophomore year")
     } else {
         (Date::ymd(class_of - 2, 9, 1), "1 September of his junior year")
     };

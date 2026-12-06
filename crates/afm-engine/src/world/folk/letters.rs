@@ -189,11 +189,19 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
             let keys = if s.title.ends_with("wants to talk about his future") { PLAYERS | PORTAL } else { PLAYERS };
             (Head::Memo, n, t, s.title.clone(), vec![format!("{} asked for time with you{when}.", plink.clone().unwrap_or_else(|| "A player".into()))], keys)
         }
-        // A recruit's family called (talk facts L6): a message to call back.
+        // A recruit's family called (talk facts L6): a message to call back,
+        // today when his decision is near and close (the call stops
+        // Continue), else within the week (`reach::urgent`).
         Kind::FamilyCall => {
             let (n, t) = ops();
             let about = plink.clone().unwrap_or_else(|| "a recruit".into());
-            (Head::Memo, n, t, s.title.clone(), vec![format!("{} called about {about} and would like to hear from you today.", s.place.trim_start_matches("A call from "))], RECRUITING)
+            let caller = s.place.trim_start_matches("A call from ");
+            let body = if s.stops {
+                format!("{caller} called about {about}. He's close to a decision and it's tight, so they want to hear from you today.")
+            } else {
+                format!("{caller} called about {about} and would like a call back this week.")
+            };
+            (Head::Memo, n, t, s.title.clone(), vec![body], RECRUITING)
         }
         Kind::Parents => {
             let (n, t) = ops();

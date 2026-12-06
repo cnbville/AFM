@@ -17,7 +17,12 @@
 //!   his position coach or your head coach gone, a commitment, signee or
 //!   transfer at his spot, your job in the news, another offer from a school
 //!   ahead of you. One or two exchanges, their question first. No change,
-//!   no call.
+//!   no call. They call once his recruiting is open, from June 15 after his
+//!   sophomore year (`calls_open`), and only about what happened since you
+//!   took the job (`talked_through`). A call is urgent when his decision is
+//!   near and the race between you and another school is close (`urgent`):
+//!   that one stops Continue, the rest wait in your inbox as a memo to call
+//!   back within the week (Cain, 2026-12-05).
 //! - **At the end of his official visit** you sit down with him and whoever
 //!   decides, in your office: a sit-down like the living room.
 //!
@@ -35,6 +40,7 @@ use super::scene::{self, Kind, Scene, Who};
 use crate::calendar::contact::{self, CallLimit, Medium};
 use crate::calendar::{Date, Weekday};
 use crate::world::front_office::college as fc;
+use crate::world::scouting::services;
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
 
@@ -44,6 +50,9 @@ pub const FAMILY_CARE: f32 = 1.0;
 /// At most one call from his family in this many days. Proposed, not
 /// confirmed.
 pub const FAMILY_GAP: i32 = 21;
+/// A family's call is urgent when his decision is this many days away or
+/// less, and the race is close (`urgent`). Proposed, not confirmed.
+pub const URGENT_DAYS: i32 = 21;
 /// How often in a week an AI staff's position coach has a real talk with a
 /// recruit it offered, when the rules allow a call. Proposed, not
 /// confirmed: staffs call their targets every week, and only the best
@@ -197,20 +206,75 @@ fn touches(k: Point, care: &[f32; 7]) -> Option<Group> {
     }
 }
 
+/// Whether his family calls you about his recruiting on day `d`: from
+/// June 15 after his sophomore year, the day the NCAA's 2023 model opens
+/// calls both ways (`contact::after_sophomore_year`). Until then only
+/// juniors' and seniors' families call (Cain, 2026-12-05). A prep school
+/// player is long past it.
+pub fn calls_open(class_of: i32, d: Date) -> bool {
+    d >= contact::after_sophomore_year(class_of)
+}
+
+/// Whether an event on his sheet is talked through for his family's
+/// calls: you or your staff took their call about it (`Talked`), or it
+/// happened before you took this job (`job::this_job`). On a new save the
+/// winter's news, the December signees, your own hiring and the offers,
+/// is what you were briefed on when you arrived, not a reason for every
+/// family to call on your first morning (Cain, 2026-12-05). A point with
+/// no day (your job on the hot seat) is today's.
+pub(crate) fn talked_through(w: &World, who: u32, pt: &claims::Point) -> bool {
+    w.folk.talked.remembers(w.today, who, pt) || pt.day.is_some_and(|d| !super::job::this_job(w, d))
+}
+
+/// The day his decision comes, as his family knows it: his own day while
+/// he is open (`services::decision_day`; once it has passed he decides any
+/// day now, so today), and once he has given his word, the signing day
+/// ahead (the early period's, else February's). None while he has no plan
+/// or every signing day of his class is behind him.
+fn decision_ahead(w: &World, i: usize) -> Option<Date> {
+    let p = &w.people[i];
+    let today = w.today;
+    if p.cal.commit.is_some() {
+        let season = p.class_of - 1;
+        let february = Date::nth_weekday(season + 1, 2, Weekday::Wed, 1);
+        return crate::calendar::anchors::early_signing(season).into_iter().chain([february]).find(|&d| d >= today);
+    }
+    services::decision_day(w, i).map(|d| d.max(today))
+}
+
+/// Whether a call about him is urgent (Cain, 2026-12-05): his decision is
+/// `URGENT_DAYS` away or less, and the race between you and the best other
+/// school after him (the one ahead of you, or the next one behind when you
+/// lead) is inside his own bar (`fc::hs_bar`: how far a school must lead
+/// before he commits to it on the spot), so either of you could have him
+/// the day he decides. Far from his day, ahead or behind by more than his
+/// bar, or with nobody else after him, it can wait. It reads his plan as
+/// his family knows it; your screens never show the day. Sizes proposed,
+/// not confirmed.
+pub fn urgent(w: &World, i: usize, j: usize) -> bool {
+    let Some(day) = decision_ahead(w, i) else { return false };
+    if w.today.days_to(day) > URGENT_DAYS {
+        return false;
+    }
+    let race = fc::race_at(w, i);
+    let Some(mine) = race.iter().find(|r| r.0 == j).map(|r| r.1) else { return false };
+    let Some(best) = race.iter().find(|r| r.0 != j).map(|r| r.1) else { return false };
+    (mine - best).abs() <= fc::hs_bar(w, i)
+}
+
 /// The event his family would call about today, with the group it
 /// touches: the freshest on his sheet they haven't talked through with you.
 pub(crate) fn family_reason(w: &World, i: usize, j: usize) -> Option<(Point, Group)> {
     let p = &w.people[i];
     let care = claims::group_cares(p, Ear::Decider);
     let sheet = claims::recruit(w, i, j, Ear::Decider);
-    let today = w.today;
     let race = fc::race_at(w, i);
     let mine = race.iter().position(|r| r.0 == j);
     sheet
         .points
         .iter()
         .filter(|pt| pt.known && pt.kind.family() == Family::Event)
-        .filter(|pt| !w.folk.talked.remembers(today, p.player.id, pt))
+        .filter(|pt| !talked_through(w, p.player.id, pt))
         .filter(|pt| pt.kind != Point::CoachLeft || pt.get("coach").is_some())
         .filter(|pt| {
             // Another offer matters from a school ahead of you on his list.
@@ -226,7 +290,9 @@ pub(crate) fn family_reason(w: &World, i: usize, j: usize) -> Option<(Point, Gro
 
 /// Each day at your desk: the promises of recruits who signed with you
 /// (`pledge::log_signed`), and the families who call (a seventh of your
-/// board each day, so each recruit is looked at once a week).
+/// board each day, so each recruit is looked at once a week). An urgent
+/// call stops Continue; any other is a memo that waits a week for you to
+/// call back, then goes to your staff (`scene::day`).
 pub(crate) fn day(w: &mut World, j: usize, d: Date) {
     super::pledge::log_signed(w, j);
     let ids: Vec<u32> = w
@@ -241,7 +307,10 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
     for id in ids {
         let Some(i) = super::person(w, id) else { continue };
         let p = &w.people[i];
-        if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || p.cal.signed.is_some() {
+        if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
+            || p.cal.signed.is_some()
+            || !calls_open(p.class_of, d)
+        {
             continue;
         }
         let gap =
@@ -250,13 +319,16 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
             continue;
         }
         let Some((ev, g)) = family_reason(w, i, j) else { continue };
+        let pressing = urgent(w, i, j);
         log(w, id, FAMILY);
         let name = w.people[i].name.clone();
         let who = super::dialogue::decider_words(&w.people[i]).to_string();
         let first = first_of(&name).to_string();
         let caller =
             if who == "He decides himself" { name.clone() } else { who.replacen("His ", &format!("{first}'s "), 1) };
-        let mut s = Scene::new(Kind::FamilyCall, d, format!("{caller} calls"));
+        let title = if pressing { format!("{caller} calls") } else { format!("{caller} called") };
+        let mut s = Scene::new(Kind::FamilyCall, d, title);
+        s.stops = pressing;
         s.place = format!("A call from {caller}");
         s.a = id as u64;
         s.b = j as u64;

@@ -2135,6 +2135,16 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         s.outcome.push("Your case stands. Nobody made more of it for you.".into());
         return finish(w, s, &t, s.f[0], st.made);
     }
+    // His family's call your staff returns (a memo left a week, or one you
+    // handed on): what they called about is talked through, as when you
+    // take it yourself (`family_opens`), so they don't call about it again.
+    if let Some((ev, _)) = reach::family_about(s) {
+        let sheet = claims::recruit(w, t.i, t.j, t.ear);
+        if let Some(pt) = sheet.get(ev) {
+            let today = w.today;
+            w.folk.talked.note_in(today, s.id, t.id, pt, false, "family");
+        }
+    }
     let c = dialogue::caller(w, t.i, t.j);
     let back = backing(w, &t);
     let one = case::one_step(w, t.i, t.j, c, t.ear, back, t.limit() as usize, t.scale(), s.id as u64 ^ 0x7070);

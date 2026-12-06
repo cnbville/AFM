@@ -1,22 +1,26 @@
 //! The recruit's other talks (talk facts lane L6; `world::folk::{reach,
 //! pledge}`, `calendar::contact`): a call is three exchanges at half a
 //! sit-down and a message one at a quarter, on the era's rules; his
-//! family calls when something they weigh changes, and opens on it; the
-//! official visit ends in your office; a promise to a recruit pulls by how
-//! far they believe it and is judged on what he sees once he's yours; and
-//! AI staffs' calls and official-visit sit-downs fill their cases in one
-//! step under the one cap.
+//! family calls when something they weigh changes, and opens on it, once
+//! his recruiting is open and only about what happened since you took the
+//! job; an urgent call (his decision near, the race close) stops Continue
+//! and any other waits a week as a memo; the official visit ends in your
+//! office; a promise to a recruit pulls by how far they believe it and is
+//! judged on what he sees once he's yours; and AI staffs' calls and
+//! official-visit sit-downs fill their cases in one step under the one
+//! cap.
 
 use super::legacy::seat;
 use crate::calendar::{Date, Weekday};
 use crate::world::data::Division;
 use crate::world::folk::case::{self, CASE_TOP, MESSAGE, PHONE};
 use crate::world::folk::claims::{self, Ear, Group, Kind, Tier};
+use crate::world::folk::persona::coming::{self, Come};
 use crate::world::folk::scene::{self, Kind as Scenes, Scene};
 use crate::world::folk::talks::{self, PromiseKind, PromiseTo};
 use crate::world::folk::{pledge, reach};
 use crate::world::front_office::college as fc;
-use crate::world::{Signed, Stage, World, recruiting};
+use crate::world::{CommitTiming, Signed, Stage, World, recruiting};
 
 const POINT: std::ops::Range<u32> = 7100..7300;
 const GROUP: std::ops::Range<u32> = 7500..7507;
@@ -34,6 +38,65 @@ fn class(n: usize) -> (World, usize, Vec<usize>) {
         w.people[i].class_of = next;
     }
     (w, mine, kids)
+}
+
+/// A recruit holding your offer whose family weighs playing time, and
+/// another recruit at his spot (a commitment of his to you is what the
+/// family calls about). His decision is the fall's last wave, far off, so
+/// a call about him can wait (`reach::urgent`).
+fn weighs_time(w: &mut World, kids: &[usize]) -> (usize, usize) {
+    let i = *kids
+        .iter()
+        .find(|&&i| {
+            let id = w.people[i].player.id;
+            !w.front_office.college.board.iter().any(|t| t.id == id)
+                && claims::group_cares(&w.people[i], Ear::Decider)[Group::PlayingTime as usize]
+                    >= reach::FAMILY_CARE + 0.1
+        })
+        .expect("a family that weighs playing time");
+    let id = w.people[i].player.id;
+    fc::add(w, id).unwrap();
+    fc::offer(w, id).unwrap();
+    w.people[i].cal.commit_timing = Some(CommitTiming::Summer(4));
+    let pos = w.people[i].player.position;
+    let other = *kids.iter().find(|&&k| k != i && w.people[k].player.position == pos).expect("another at his spot");
+    (i, other)
+}
+
+/// Makes a call about him urgent: he is still looking after his class's
+/// February signing day, so he decides any day now, and the one other
+/// school after him is the one nearest yours in his race, inside his bar.
+/// `with` sets each school's part before the race is read.
+fn pressing(w: &mut World, i: usize, mine: usize, with: impl Fn(&mut World, usize)) {
+    let next = recruiting::next_class(w);
+    let p = &mut w.people[i];
+    p.class_of = next - 1;
+    p.cal.late = true;
+    p.cal.commit_timing = Some(CommitTiming::Late);
+    let others: Vec<usize> = (0..w.programs.len())
+        .filter(|&k| k != mine && matches!(w.programs[k].division, Division::FBS | Division::FCS))
+        .collect();
+    let only = |w: &mut World, k: usize| {
+        let offers = &mut w.people[i].cal.offers;
+        offers.retain(|&x| x == mine);
+        offers.push(k);
+        w.people[i].cal.cases.retain(|c| c.prog as usize == mine);
+        with(w, k);
+    };
+    let mut nearest: Option<(f64, usize)> = None;
+    for k in others {
+        only(w, k);
+        let race = fc::race_at(w, i);
+        let at = |j: usize| race.iter().find(|r| r.0 == j).map(|r| r.1);
+        if let (Some(a), Some(b)) = (at(mine), at(k))
+            && nearest.is_none_or(|n| (a - b).abs() < n.0)
+        {
+            nearest = Some(((a - b).abs(), k));
+        }
+    }
+    let (_, k) = nearest.expect("another school after him");
+    only(w, k);
+    assert!(reach::urgent(w, i, mine), "his decision is today and the race is inside his bar");
 }
 
 /// Plays a talk to its end: the first point on the table each exchange,
@@ -115,19 +178,10 @@ fn a_message_is_one_exchange_at_a_quarter() {
 #[test]
 fn his_family_calls_about_a_commitment_at_his_spot_and_opens_on_it() {
     let (mut w, mine, kids) = class(400);
-    // A recruit holding your offer whose family weighs playing time.
-    let i = *kids
-        .iter()
-        .find(|&&i| {
-            claims::group_cares(&w.people[i], Ear::Decider)[Group::PlayingTime as usize] >= reach::FAMILY_CARE + 0.1
-        })
-        .expect("a family that weighs playing time");
+    // A recruit holding your offer whose family weighs playing time, and
+    // another at his spot who commits to you today.
+    let (i, other) = weighs_time(&mut w, &kids);
     let id = w.people[i].player.id;
-    fc::add(&mut w, id).unwrap();
-    fc::offer(&mut w, id).unwrap();
-    // Another recruit at his spot commits to you today.
-    let pos = w.people[i].player.position;
-    let other = *kids.iter().find(|&&k| k != i && w.people[k].player.position == pos).expect("another at his spot");
     let today = w.today;
     w.people[other].cal.commit = Some((mine, today, false));
     let (ev, g) = reach::family_reason(&w, i, mine).expect("the family has something to call about");
@@ -157,17 +211,9 @@ fn his_family_calls_about_a_commitment_at_his_spot_and_opens_on_it() {
 #[test]
 fn a_family_call_made_at_the_office_hour_waits_for_you() {
     let (mut w, mine, kids) = class(400);
-    let i = *kids
-        .iter()
-        .find(|&&i| {
-            claims::group_cares(&w.people[i], Ear::Decider)[Group::PlayingTime as usize] >= reach::FAMILY_CARE + 0.1
-        })
-        .expect("a family that weighs playing time");
+    let (i, other) = weighs_time(&mut w, &kids);
     let id = w.people[i].player.id;
-    fc::add(&mut w, id).unwrap();
-    fc::offer(&mut w, id).unwrap();
-    let pos = w.people[i].player.position;
-    let other = *kids.iter().find(|&&k| k != i && w.people[k].player.position == pos).expect("another at his spot");
+    pressing(&mut w, i, mine, |_, _| ());
     let today = w.today;
     w.people[other].cal.commit = Some((mine, today, false));
     let mut sid = None;
@@ -186,6 +232,7 @@ fn a_family_call_made_at_the_office_hour_waits_for_you() {
     let sid = sid.expect("they call");
     let s = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
     assert!(!s.done && s.handed.is_none(), "the call waits for you the day it comes");
+    assert!(s.stops, "his decision is near and the race close: it is urgent");
     assert!(scene::waiting(&w).iter().any(|s| s.id == sid), "Continue stops for it");
     // Left alone through the next morning's office hour, your staff takes it.
     let next = w.today.add(1);
@@ -202,17 +249,13 @@ fn a_family_call_made_at_the_office_hour_waits_for_you() {
 #[test]
 fn continue_stops_when_his_family_calls() {
     let (mut w, mine, kids) = class(400);
-    let i = *kids
-        .iter()
-        .find(|&&i| {
-            claims::group_cares(&w.people[i], Ear::Decider)[Group::PlayingTime as usize] >= reach::FAMILY_CARE + 0.1
-        })
-        .expect("a family that weighs playing time");
+    // Your desk is set up the day you take the job, as the game does
+    // before any action: set up later, it would start over without a
+    // recruit from a class that has signed.
+    fc::ready(&mut w);
+    let (i, other) = weighs_time(&mut w, &kids);
     let id = w.people[i].player.id;
-    fc::add(&mut w, id).unwrap();
-    fc::offer(&mut w, id).unwrap();
-    let pos = w.people[i].player.position;
-    let other = *kids.iter().find(|&&k| k != i && w.people[k].player.position == pos).expect("another at his spot");
+    pressing(&mut w, i, mine, |_, _| ());
     let call =
         |w: &World| w.folk.scenes.iter().find(|s| s.kind == Scenes::FamilyCall && s.a == id as u64).map(|s| s.id);
     let mut sid = None;
@@ -236,6 +279,143 @@ fn continue_stops_when_his_family_calls() {
     assert!(scene::waiting(&w).iter().any(|s| s.id == sid), "it rings now: Continue stops for it");
     assert_eq!(Some(w.now()), s.born, "the clock stands where it rang");
     assert_eq!(scene::rings(&w, s), w.now());
+}
+
+/// A call that isn't urgent is a memo (Cain, 2026-12-05): it doesn't stop
+/// Continue, the memo asks for a call back this week, and a week on your
+/// staff calls them back, after which they don't call about it again. The
+/// same family with his decision today and the race close: the call stops
+/// Continue, and the memo says why.
+#[test]
+fn a_family_call_waits_as_a_memo_unless_his_decision_is_near_and_close() {
+    for urgent in [false, true] {
+        let (mut w, mine, kids) = class(400);
+        let (i, other) = weighs_time(&mut w, &kids);
+        let id = w.people[i].player.id;
+        if urgent {
+            pressing(&mut w, i, mine, |_, _| ());
+        } else {
+            assert!(!reach::urgent(&w, i, mine), "his decision is months off");
+        }
+        let today = w.today;
+        w.people[other].cal.commit = Some((mine, today, false));
+        let mut sid = None;
+        for _ in 0..7 {
+            let d = w.today;
+            reach::day(&mut w, mine, d);
+            sid = w.folk.scenes.iter().find(|s| s.kind == Scenes::FamilyCall && s.a == id as u64).map(|s| s.id);
+            if sid.is_some() {
+                break;
+            }
+            w.today = w.today.add(1);
+        }
+        let sid = sid.expect("they call");
+        let s = w.folk.scenes.iter().find(|s| s.id == sid).unwrap().clone();
+        let letter = crate::world::folk::letters::SCENE_LETTER ^ sid as u64;
+        let mail = w.career.as_ref().unwrap().desk.mails.iter().find(|m| m.id == letter).expect("a memo");
+        let body = mail.body.join(" ");
+        if urgent {
+            assert!(s.stops && s.title.ends_with("calls"), "urgent: {}", s.title);
+            assert!(scene::waiting(&w).iter().any(|x| x.id == sid), "Continue stops for it");
+            assert!(body.contains("hear from you today"), "{body}");
+            continue;
+        }
+        assert!(!s.stops && !s.done, "a memo: it waits without stopping");
+        assert!(!scene::waiting(&w).iter().any(|x| x.id == sid), "Continue plays on");
+        assert!(s.title.ends_with("called"), "{}", s.title);
+        assert!(body.contains("call back this week"), "{body}");
+        // Six days on it still waits; on the seventh your staff calls back.
+        w.today = s.date.add(6);
+        scene::day(&mut w, s.date.add(6));
+        assert!(!w.folk.scenes.iter().find(|x| x.id == sid).unwrap().done, "it waits the week");
+        w.today = s.date.add(7);
+        scene::day(&mut w, s.date.add(7));
+        let x = w.folk.scenes.iter().find(|x| x.id == sid).unwrap();
+        assert!(x.done && x.handed.is_some(), "a week on, your staff calls them back");
+        // What they called about is talked through: no second call about it.
+        assert!(reach::family_reason(&w, i, mine).is_none_or(|x| x.0 != Kind::CommitAtSpot));
+    }
+}
+
+/// Only juniors' and seniors' families call until June 15 after his
+/// sophomore year (Cain, 2026-12-05), the day the 2023 model opens calls.
+#[test]
+fn a_sophomores_family_waits_for_june_15_after_his_sophomore_year() {
+    let (mut w, mine, kids) = class(400);
+    let (i, other) = weighs_time(&mut w, &kids);
+    let id = w.people[i].player.id;
+    // A sophomore: his class finishes high school two years after the
+    // class signing next.
+    let sophomores = recruiting::next_class(&w) + 1;
+    w.people[i].class_of = sophomores;
+    let opens = crate::calendar::contact::after_sophomore_year(sophomores);
+    assert!(w.today < opens);
+    assert!(!reach::calls_open(sophomores, opens.add(-1)) && reach::calls_open(sophomores, opens));
+    assert!(reach::calls_open(sophomores - 1, w.today), "a junior's family calls now");
+    let today = w.today;
+    w.people[other].cal.commit = Some((mine, today, false));
+    assert!(reach::family_reason(&w, i, mine).is_some(), "they have something to call about");
+    for _ in 0..7 {
+        let d = w.today;
+        reach::day(&mut w, mine, d);
+        w.today = w.today.add(1);
+    }
+    assert!(
+        !w.folk.scenes.iter().any(|s| s.kind == Scenes::FamilyCall && s.a == id as u64),
+        "a sophomore's family doesn't call yet"
+    );
+}
+
+/// On a new save (or a new job) what happened before you took the job is
+/// what you were briefed on: no family calls about it (Cain, 2026-12-05).
+#[test]
+fn news_from_before_you_took_the_job_is_talked_through() {
+    let (mut w, mine, kids) = class(400);
+    let (i, other) = weighs_time(&mut w, &kids);
+    let since = w.folk.mine.since.expect("the job's first day");
+    assert_eq!(since, w.career.as_ref().unwrap().started);
+    // The commitment at his spot came the day before you arrived.
+    w.people[other].cal.commit = Some((mine, since.add(-1), false));
+    let sheet = claims::recruit(&w, i, mine, Ear::Decider);
+    let pt = sheet.get(Kind::CommitAtSpot).expect("it is on his sheet");
+    assert!(reach::talked_through(&w, w.people[i].player.id, pt));
+    assert!(reach::family_reason(&w, i, mine).is_none_or(|x| x.0 != Kind::CommitAtSpot));
+    // The same commitment on your first day is news.
+    w.people[other].cal.commit = Some((mine, since, false));
+    assert_eq!(reach::family_reason(&w, i, mine).map(|x| x.0), Some(Kind::CommitAtSpot));
+}
+
+/// The Inbox's list of recruits with a rival's offer (`coming::comes`)
+/// reads the same class limit and urgency as his family's calls.
+#[test]
+fn a_rival_offer_in_your_inbox_follows_the_class_limit_and_the_urgency() {
+    let rival_offer = |w: &World, id: u32| {
+        coming::comes(w)
+            .into_iter()
+            .find(|a| a.why == Come::RivalOffer && a.who == crate::world::folk::persona::Them::Player(id))
+    };
+    let (mut w, mine, kids) = class(400);
+    let (i, _) = weighs_time(&mut w, &kids);
+    let id = w.people[i].player.id;
+    // A rival's case clearly ahead of yours (0.035 to 0.002): he asks if
+    // you can match it.
+    pressing(&mut w, i, mine, |w, k| {
+        let c = case::case_mut(w, i, mine);
+        (c.groups[0], c.made) = (0.002, 1);
+        let c = case::case_mut(w, i, k);
+        (c.groups[0], c.groups[1], c.made) = (0.02, 0.015, 3);
+    });
+    let a = rival_offer(&w, id).expect("he comes to you about the rival");
+    assert!(a.urgent, "his decision is today and the race is close: {}", a.words);
+    // Months from his decision it waits in the list.
+    w.people[i].class_of += 1;
+    w.people[i].cal.late = false;
+    w.people[i].cal.commit_timing = Some(CommitTiming::Summer(4));
+    let a = rival_offer(&w, id).expect("he still asks");
+    assert!(!a.urgent, "{}", a.words);
+    // A sophomore before June 15 after his sophomore year isn't on it.
+    w.people[i].class_of = recruiting::next_class(&w) + 1;
+    assert!(rival_offer(&w, id).is_none());
 }
 
 #[test]
