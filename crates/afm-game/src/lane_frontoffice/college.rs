@@ -846,8 +846,6 @@ fn recruit_row(
         "nil": t.and_then(|t| t.nil),
         "usual": usual,
         "qualifies": desk::qualifies(w, j, i),
-        // Under the academic line today (lane J17): the pill's reason.
-        "cant_sign": desk::short_of_line(w, j, i),
         "committable": committable,
         "place": place.map(|k| k + 1),
         "next": next.map(|n| json!({ "date": day_text(n.0), "what": n.1 })),
@@ -857,6 +855,8 @@ fn recruit_row(
     // The old staff's offer, and whether pulling it now costs nothing (your
     // fresh start at a new job).
     v["inherited"] = json!(t.is_some_and(|t| t.by == Source::Inherited));
+    // Under the academic line today (lane J17): the pill's reason.
+    v["cant_sign"] = json!(desk::short_of_line(w, j, i));
     // Your collective deal beside your revenue share (two pots, B18).
     v["nil_coll"] = json!(t.and_then(|t| t.nil_coll));
     v["years"] = json!(t.map_or(0, |t| t.years));
