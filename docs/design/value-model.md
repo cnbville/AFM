@@ -56,7 +56,10 @@ One table per level (high school, FCS, FBS, NFL), every system as today. No ques
 
 ### 6. The engine against real football, skill by skill
 
-Each input's worth by position against real evidence (the real slopes in `ab_real.json`, positional value from the real draft and contracts, play-level charting). Proposed: the engine is the world's truth, so a skill real football pays and the engine doesn't is an engine gap for `GAPS.md` and its own lane, never patched in the table. Question to come: confirm that rule.
+Each input's worth by position against real evidence (the real slopes in `ab_real.json`, positional value from the real draft and contracts, play-level charting). The engine is the world's truth, so a skill real football pays and the engine doesn't is an engine gap for `GAPS.md` and its own engine lane, never patched in the table. The value table always shows what the engine pays.
+
+- Known today from the fit table (2026-11-21, before the pass rush, tackle and quarterback-run lanes, so some may pay now): about nothing for an offensive lineman's Strength (and a tackle's Anchor), a tight end's Catching, a corner's Press, Ball Tracking and Communication, an edge's Power Rush and a receiver's Release. Height, arms, hands, tendencies, flaws and tools and Dynamic Links were never priced.
+- **Agreed** (Cain, 2026-12-06): "fix the engine". Not a borrowed real-world number.
 
 ### 7. Measured again with the engine
 
@@ -77,3 +80,4 @@ No world reads it yet (step 2 on), no screens, no change to any game.
 ## Cain's answers
 
 - **Topic 1, 2026-12-06:** agreed: worth in team points a game above replacement, both "to anyone" and "to your team", on the condition that every valuable attribute is taken into account. Before agreeing he asked how an okay starter differs from an elite one (the size above replacement: about +1 against +4 and up, as WAR reads), how it scales for good and bad teams (the two numbers), and to see it on the real screens: the mock-ups are on the canvas https://claude.ai/artifact/Xd26f5DoPLX7Hz1hnjfWV8 and the real Attributes tab with worth drawn in is in the project folder at `afm/value-model/` (Louisville save, today's measured slopes, a guessed replacement mark). That screen showed the root: today's strip calls a corner's Communication his best skill, and the engine pays it nothing at his job.
+- **Topic 6, 2026-12-06:** "fix the engine": when a skill real football values pays about nothing in the engine, it gets an engine fix in its own lane, and the value table keeps showing what the engine pays, never a borrowed real-world number (my pick, his answer).
