@@ -343,12 +343,17 @@ async function dpSheetTab() {
   const psel = DP.sel.part != null ? Number(DP.sel.part) : null;
   const parts = x.parts.map((p) => `<button class="dp-prt" data-act="dpsel" data-k="part" data-v="${p.i}" style="${psel === p.i ? "background:var(--dp-sel);box-shadow:inset 2px 0 0 var(--dp-gold)" : ""}"><span>${esc(p.name)}</span><span>${p.n}</span><span class="${p.state === "Approved" ? "ok" : p.state.startsWith("You edited") ? "ed" : ""}">${esc(p.state)}</span></button>`).join("");
   const play = dpAllPlays(x).find((p) => p.i === DP.sel.play);
+  // A change holds on the dry and the wet sheet unless you keep it to the
+  // one on screen.
+  const here = k.wet ? "wet" : "dry";
+  const there = k.wet ? "dry" : "wet";
+  const scope = x.head ? `<div class="dp-sec"><span class="dp-lbl">Your changes go on</span>${dpSeg("dpscope", [["false", "Both sheets"], ["true", `The ${here} sheet only`]], String(!!k.only), {}, "small")}</div>` : "";
   let card;
   if (play) {
     const marks = [play.fav && "the quarterback's favourite", play.breaker && "breaks a tendency", play.cut && "your coordinator would cut it", play.yours && "yours", play.wet && "for wet weather"].filter(Boolean).join(" · ");
     const hash = play.hash === 1 ? "left hash" : play.hash === 2 ? "right hash" : "either hash";
-    card = `<div class="dp-card"><span class="dp-lbl">${esc(dpBoxOf(x, play.i))} · ${hash}</span><b>${esc(dpCap(play.name))}</b>${marks ? `<small class="${play.cut ? "bad" : "gold"}">${esc(marks)}</small>` : ""}<small>${esc(play.look)}</small><span class="dp-lbl">Why ${play.yours ? "it's there" : !x.by ? "your coordinator has it" : plainText(x.by) === "you" ? "you have it" : `${esc(plainText(x.by))} has it`}</span><span>${esc(play.why || "your call")}</span>${play.tests ? `<div class="dp-kv2"><span>Tests</span><span>${esc(play.tests)}</span></div>` : ""}
-      ${x.head ? `<div class="dp-btns">${play.cut ? `<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="keep">Keep it</button>` : ""}<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="up">Move up</button><button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="cut">Cut it</button></div>` : ""}</div>`;
+    card = `<div class="dp-card"><span class="dp-lbl">${esc(dpBoxOf(x, play.i))} · ${hash}</span><b>${esc(dpCap(play.name))}</b>${marks ? `<small class="${play.cut ? "bad" : "gold"}">${esc(marks)}</small>` : ""}<small>${esc(play.look)}</small><small>${play.twin ? "On the dry and the wet sheet" : `Only on the ${here} sheet`}</small><span class="dp-lbl">Why ${play.yours ? "it's there" : !x.by ? "your coordinator has it" : plainText(x.by) === "you" ? "you have it" : `${esc(plainText(x.by))} has it`}</span><span>${esc(play.why || "your call")}</span>${play.tests ? `<div class="dp-kv2"><span>Tests</span><span>${esc(play.tests)}</span></div>` : ""}
+      ${x.head ? `<div class="dp-btns">${play.cut ? `<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="keep">Keep it</button>` : ""}<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="up">Move up</button><button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="cut">Cut it</button>${play.twin ? `<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="other_off">Take it off the ${there} sheet</button>` : `<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="other_on">Put it on the ${there} sheet too</button>`}</div>` : ""}</div>`;
   } else {
     const favs = !def && x.favourites.length ? `<span class="dp-lbl">The quarterback's favourites</span>${x.favourites.slice(0, 4).map((f) => `<div class="dp-opt"><span>★ ${esc(dpCap(f.name))}</span><small>${dpPlural(f.n, "throw")} · ${f.epa >= 0 ? "+" : ""}${f.epa} EPA a throw</small></div>`).join("")}` : "";
     card = `<div class="dp-card"><span class="dp-lbl">Drafted ${esc(x.drafted)}${x.round ? ` · redraft ${x.round}` : ""}</span><b>${def ? "The defense's card" : "The offense's card"}</b><span>${by} drafted it from the film and your identity. Pick a play to see why it's there; your play callers call from the card on about ${x.stick}% of the snaps where a card play fits.${x.early ? ` An early look: it is drafted again on plan day, ${esc(x.plan_day)}, from the latest film, unless you approve, edit or send it back before then.` : ""}</span>${favs}</div>`;
@@ -375,7 +380,7 @@ async function dpSheetTab() {
   const review = x.head
     ? `<div class="dp-card"><span class="dp-lbl">Your note if you send it back${part ? ` · ${esc(part.name)}` : " · the whole sheet"}</span><div class="dp-notes">${notes}</div><div class="dp-btns"><button class="st-btn small primary" data-act="dpapprove"${part ? ` data-part="${part.i}"` : ""}>${part ? "Approve this part" : "Approve the whole sheet"}</button><button class="st-btn small glass" data-act="dpsendback"${part ? ` data-part="${part.i}"` : ""}${notesSel.length ? "" : " disabled"}>Send it back</button>${part ? `<button class="st-btn small glass" data-act="dpsel" data-k="part" data-v="">The whole sheet</button>` : ""}</div></div>`
     : `<div class="dp-foot">The head coach approves the sheet. You coach your room to it.</div>`;
-  const right = `<div class="panel"><div><div class="dp-sec"><span class="dp-lbl">The draft, part by part</span><small>${doneN} of ${x.parts.length} approved</small></div>${parts}</div>${card}${add}${review}</div>`;
+  const right = `<div class="panel"><div><div class="dp-sec"><span class="dp-lbl">The draft, part by part</span><small>${doneN} of ${x.parts.length} approved</small></div>${parts}</div>${scope}${card}${add}${review}</div>`;
   return { body: `<div class="dp-cols">${left}${right}</div>`, kick: `drafted by ${x.by ? plainText(x.by) : "your coordinator"}` };
 }
 
@@ -765,7 +770,14 @@ Object.assign(CORE_MORE, {
       const above = me ? box.plays.filter((p) => p.i < i && (p.hash || 0) === (me.hash || 0) && !!p.wet === !!me.wet) : [];
       if (above.length) DP.sel.play = Math.max(...above.map((p) => p.i));
     }
-    dpDo("dp_sheet_edit", { side: k.side, i: Number(el.dataset.i), act }, el, act === "cut" ? "Cut from the sheet." : act === "keep" ? "It stays on the sheet." : "");
+    const both = !k.only && act !== "other_on" && act !== "other_off";
+    const where = both ? " Both sheets." : "";
+    const said = { cut: "Cut from the sheet." + where, keep: "It stays on the sheet." + where, other_on: "On both sheets now.", other_off: "Taken off the other sheet." }[act] || "";
+    dpDo("dp_sheet_edit", { side: k.side, i: Number(el.dataset.i), act, only: !!k.only }, el, said);
+  },
+  dpscope: (el) => {
+    keep("dpsheet", {}).only = el.dataset.v === "true";
+    dpLocal(el);
   },
   dpnote: (el) => {
     const k = keep("dpsheet", { side: "offense", wet: false });
@@ -804,7 +816,7 @@ Object.assign(CORE_MORE, {
       const a = keep("dpadd", { personnel: "11", backfield: "shotgun", set: "doubles", kind: "pass", k: 0 });
       play = { kind: a.kind, k: Number(a.k), personnel: a.personnel, backfield: a.backfield, set: a.set };
     }
-    dpDo("dp_sheet_edit", { side: k.side, i, act: "add", play }, el, "Added to the sheet.");
+    dpDo("dp_sheet_edit", { side: k.side, i, act: "add", play, only: !!k.only }, el, k.only ? "Added to this sheet." : "Added to both sheets.");
   },
   dpextra: (el) => {
     const d = el.dataset;

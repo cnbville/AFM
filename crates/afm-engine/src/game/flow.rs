@@ -5801,7 +5801,8 @@ impl<'a> Game<'a> {
             if let Some(mut c) = yours {
                 let sheet = self.off_options(&sit, &ctx, &call);
                 let on_sheet = (call.kind == c.kind && call.formation.personnel == c.formation.personnel)
-                    || sheet.iter().any(|x| x.kind == c.kind && x.formation.personnel == c.formation.personnel);
+                    || sheet.iter().any(|x| x.kind == c.kind && x.formation.personnel == c.formation.personnel)
+                    || self.sides[o].card.practised(c.kind, c.formation.personnel);
                 self.mark.0 = true;
                 self.mark.2 = !on_sheet;
                 self.mark.3 = call.describe();
@@ -5880,7 +5881,8 @@ impl<'a> Game<'a> {
             if let Some(Input::Call { defense: Some(dc), .. }) = dinput {
                 let sheet = self.def_options(&sit, &call, &dcall, qb_watch);
                 let on_sheet = (dcall.coverage == dc.coverage && dcall.pressure == dc.pressure)
-                    || sheet.iter().any(|x| x.coverage == dc.coverage && x.pressure == dc.pressure);
+                    || sheet.iter().any(|x| x.coverage == dc.coverage && x.pressure == dc.pressure)
+                    || self.sides[1 - o].card.dpractised(dc.coverage, dc.pressure);
                 self.mark.1 = true;
                 self.mark.2 |= !on_sheet;
                 self.mark.3 = dcall.describe();

@@ -180,6 +180,7 @@ mod usage;
 mod usage_terms;
 mod views;
 mod waivers;
+mod wet_sheet;
 mod win_chance;
 mod world;
 mod world_log;
