@@ -159,6 +159,15 @@ pub(crate) fn players(w: &mut World, i: usize, what: String, why: String, door: 
     }
 }
 
+/// What your staff installed for the season when your answers at the
+/// install meeting didn't cover it (hands-on J18): written whenever you
+/// hold a head coach's seat, since the install is no standing duty.
+pub(crate) fn install(w: &mut World, what: String, why: String, door: Door) {
+    if w.career.is_some() && w.seat_head() {
+        write(w, Duty::Install, None, what, why, door);
+    }
+}
+
 /// Drops what is past its keep (once a day, from the front office's day).
 pub(crate) fn trim(w: &mut World, today: Date) {
     let cut = today.add(-KEEP_DAYS);

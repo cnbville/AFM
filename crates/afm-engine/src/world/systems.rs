@@ -87,7 +87,7 @@ impl Installed {
         SHELLS[self.shell]
     }
     /// The slot in a fit array for each kind.
-    fn slot(&self, kind: Kind) -> usize {
+    pub(crate) fn slot(&self, kind: Kind) -> usize {
         match kind {
             Kind::Offense => self.off,
             Kind::Front => 5 + self.front,
@@ -770,7 +770,10 @@ fn apply_spots(w: &mut World, moves: Vec<(usize, crate::spots::Spot)>) {
 
 pub(crate) fn spring_install(w: &mut World) {
     w.system_norms = system_norms(w);
-    let seed = w.options.seed as u64 ^ ((w.year as u64) << 20);
+    let seed = install_seed(w);
+    // Your answers at the install meeting (hands-on J18), for this day's
+    // install at your program.
+    let call = super::folk::install_meet::call_for(w, crate::calendar::Level::College);
     let mut plans = Vec::new();
     for prog in &w.programs {
         if !prog.plays(w.year) {
@@ -782,47 +785,22 @@ pub(crate) fn spring_install(w: &mut World) {
         // The head coach's guidelines (update 2, G2) weigh in: a firm one
         // all but decides the system, a lean tips a close call.
         let guide = super::guide::program_guidelines(w, prog);
+        let mine = call.filter(|_| w.seat_program(prog.id));
         // A year on: last spring's new playbook is known by now.
         let mut known: [f64; 2] = [1.0, 1.0];
         for (kind, caller) in [(Kind::Offense, prog.oc), (Kind::Front, prog.dc), (Kind::Shell, prog.dc)]
             .map(|(k, c)| (k, c.or(prog.head_coach)))
         {
             let Some(c) = caller else { continue };
-            let coach = &w.coaches[c];
-            let scheme = coach.ability().scheme;
-            let r = kind.range();
-            let cur = inst.slot(kind) - r.start;
-            let read_sd = 0.8 * (20.0 - scheme) / 10.0;
-            let est = |i: usize| {
-                let slot = r.start + i;
-                // Running a system he knows less well costs him on Saturdays.
-                value[slot] - 2.0 * (1.0 - coach.systems.know[slot])
-                    + read_sd * key_normal(seed ^ (prog.id as u64) << 4, (c as u64) << 8 | slot as u64)
-                    + super::guide::install_bonus(&guide, kind, i)
-            };
-            // What he knows well enough to run, and what the head coach
-            // asks for (he runs it as well as he knows it).
-            let options: Vec<usize> = (0..r.len())
-                .filter(|&i| coach.systems.know[r.start + i] >= 0.5 || super::guide::install_wanted(&guide, kind, i))
-                .collect();
-            let best = options.iter().copied().max_by(|&a, &b| est(a).total_cmp(&est(b)));
-            let Some(best) = best else { continue };
-            let new_caller = inst.by[kind as usize] != Some(c);
-            let cost = |i: usize| 1.5 * (1.0 - overlap(kind, cur, i));
-            let pick = if inst.by[kind as usize].is_none() {
-                best
-            } else if new_caller {
-                // A new coordinator brings what he wants to run, the
-                // learning cost weighed in.
-                options
-                    .iter()
-                    .copied()
-                    .max_by(|&a, &b| (est(a) - cost(a)).total_cmp(&(est(b) - cost(b))))
-                    .unwrap_or(cur)
-            } else if best != cur && est(best) - cost(best) > est(cur) + 1.0 {
-                best
-            } else {
-                cur
+            let cur = inst.slot(kind) - kind.range().start;
+            // What you said at the meeting goes in as you said it; else the
+            // caller weighs it.
+            let pick = match mine.and_then(|m| m[kind as usize]) {
+                Some(i) => i,
+                None => match weigh(w, prog, &inst, kind, c, &value, &guide, seed) {
+                    Some(x) => x.pick,
+                    None => continue,
+                },
             };
             let side = if kind == Kind::Offense { 0 } else { 1 };
             if inst.by[kind as usize].is_some() && pick != cur {
@@ -851,8 +829,132 @@ pub(crate) fn spring_install(w: &mut World) {
             }
         }
         w.programs[p].installed = inst;
+        if w.seat_program(p) {
+            super::folk::install_meet::installed(w, old, inst, call.is_some());
+        }
     }
     w.log.fbs_systems = mix;
+}
+
+/// The spring install's seed for the year (the coordinators' read noise).
+pub(crate) fn install_seed(w: &World) -> u64 {
+    w.options.seed as u64 ^ ((w.year as u64) << 20)
+}
+
+/// What one play caller makes of one kind of system for a program this
+/// spring (S3-S5): every system he could put in with his read of it, and
+/// what he would put in.
+#[derive(Clone, Debug)]
+pub(crate) struct Weighed {
+    /// What he would put in (a slot within the kind).
+    pub pick: usize,
+    /// What he runs now (a slot within the kind).
+    pub cur: usize,
+    /// Each system he could put in (a slot within the kind) with his read
+    /// of its worth to these men, in points a game, before his knowledge
+    /// and the learning are weighed in.
+    pub read: Vec<(usize, f64)>,
+    /// How far off his read can be, in points a game (one spread of it).
+    pub read_sd: f64,
+}
+
+/// One play caller's weighing of one kind (`spring_install`): he reads
+/// each system's fit for the roster as well as his scheme sense lets him
+/// (S4), less what he knows of it, plus what the head coach's guidelines
+/// add. A new caller installs what he likes best with the learning cost
+/// weighed in; a caller who stays switches only for a clear gain (more
+/// than a point a game after the learning cost). None when he knows no
+/// system of the kind well enough to run and nothing is asked for.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn weigh(
+    w: &World,
+    prog: &super::program::Program,
+    inst: &Installed,
+    kind: Kind,
+    c: usize,
+    value: &[f64; 11],
+    guide: &crate::game::guide::Guidelines,
+    seed: u64,
+) -> Option<Weighed> {
+    let coach = &w.coaches[c];
+    let scheme = coach.ability().scheme;
+    let r = kind.range();
+    let cur = inst.slot(kind) - r.start;
+    let read_sd = 0.8 * (20.0 - scheme) / 10.0;
+    let read = |i: usize| {
+        let slot = r.start + i;
+        value[slot] + read_sd * key_normal(seed ^ (prog.id as u64) << 4, (c as u64) << 8 | slot as u64)
+    };
+    let est = |i: usize| {
+        let slot = r.start + i;
+        // Running a system he knows less well costs him on Saturdays.
+        read(i) - 2.0 * (1.0 - coach.systems.know[slot]) + super::guide::install_bonus(guide, kind, i)
+    };
+    // What he knows well enough to run, and what the head coach asks for
+    // (he runs it as well as he knows it).
+    let options: Vec<usize> = (0..r.len())
+        .filter(|&i| coach.systems.know[r.start + i] >= 0.5 || super::guide::install_wanted(guide, kind, i))
+        .collect();
+    let best = options.iter().copied().max_by(|&a, &b| est(a).total_cmp(&est(b)))?;
+    let new_caller = inst.by[kind as usize] != Some(c);
+    let cost = |i: usize| 1.5 * (1.0 - overlap(kind, cur, i));
+    let pick = if inst.by[kind as usize].is_none() {
+        best
+    } else if new_caller {
+        // A new coordinator brings what he wants to run, the learning cost
+        // weighed in.
+        options.iter().copied().max_by(|&a, &b| (est(a) - cost(a)).total_cmp(&(est(b) - cost(b)))).unwrap_or(cur)
+    } else if best != cur && est(best) - cost(best) > est(cur) + 1.0 {
+        best
+    } else {
+        cur
+    };
+    Some(Weighed { pick, cur, read: (0..r.len()).map(|i| (i, read(i))).collect(), read_sd })
+}
+
+/// A staff's install with your answers at the install meeting put in
+/// (hands-on J18): each kind you decided goes in as you said, by its
+/// caller, and each side's playbook is known as far as the new systems
+/// share the old ones (S5); a kind you left stands as the staff set it.
+pub(crate) fn with_call(
+    old: Installed,
+    mut new: Installed,
+    pick: [Option<usize>; 3],
+    callers: [Option<usize>; 3],
+) -> Installed {
+    for kind in [Kind::Offense, Kind::Front, Kind::Shell] {
+        let Some(i) = pick[kind as usize] else { continue };
+        match kind {
+            Kind::Offense => new.off = i,
+            Kind::Front => new.front = i,
+            Kind::Shell => new.shell = i,
+        }
+        if let Some(c) = callers[kind as usize] {
+            new.by[kind as usize] = Some(c);
+        }
+    }
+    let at = new;
+    let known = |kind: Kind| {
+        let r = kind.range();
+        if old.by[kind as usize].is_some() {
+            overlap(kind, old.slot(kind) - r.start, at.slot(kind) - r.start)
+        } else {
+            1.0
+        }
+    };
+    if pick[0].is_some() {
+        new.off_known = known(Kind::Offense);
+    }
+    if pick[1].is_some() || pick[2].is_some() {
+        new.def_known = known(Kind::Front).min(known(Kind::Shell));
+    }
+    new
+}
+
+/// What each system would be worth to a program's roster this spring, in
+/// points a game (`roster_value`), for the install meeting.
+pub(crate) fn program_value(w: &World, prog: &super::program::Program) -> [f64; 11] {
+    if prog.roster.len() >= 30 { roster_value(w, prog) } else { [0.0; 11] }
 }
 
 /// An NFL staff's systems for the year (section 5): each coordinator runs
