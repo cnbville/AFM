@@ -522,6 +522,13 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Lanes agreed** (Cain, 2026-12-05: "agreed, start building when it's the right time"): CL1-CL7 and CS1, each in its own thread.
 - **Proposed, not confirmed:** every size and the You page's look (Claude's pick). Not built.
 
+## 39. The coach's day as a building (thread "Make the coach's day feel like mentoring", 2026-12-05/06)
+
+- **Asked (Cain, 2026-12-05):** "i'm not feeling the immersion, the immersion that would trigger me to have a informal talk with the player to see how he's doing long term. Right now i only feel prompted to do that whenever i want something out of the player or situation". Spec: `docs/design/coach-day.md`.
+- **Agreed:** the problem ("agree", 2026-12-05: the day is a clock, players come only with problems, quiet trouble is hidden, talks are priced like deals, the bond's payoff is unseen) and all eight items ("agreed", 2026-12-06): where you are, moments from what's true, who notices, free but placed, what it builds, your word on class, they drop by, walked past.
+- **Kept:** the six stops and Next for you. The personal HUD is its own design (Cain, 2026-12-05: "no seperate from that").
+- **Proposed, not confirmed:** every size, the places by seat and hour, the screen calls (the stop card shows who's around; Next for you stops only for a close man's hard moment) and lanes CD1-CD3. Not built.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
