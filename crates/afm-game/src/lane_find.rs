@@ -43,8 +43,10 @@ use query::fmt_num;
 
 pub use saved::after_days;
 
-const COMMANDS: [&str; 8] = [
+const COMMANDS: [&str; 10] = [
     "find_recruits",
+    "find_film",
+    "find_quick",
     "find_prospects",
     "colleges_calling",
     "find_offers",
@@ -71,6 +73,16 @@ fn run(game: &mut Game, cmd: &str, args: &Value) -> Reply {
     match cmd {
         "find_save" => return saved::save(w, args),
         "find_forget" => return saved::forget(w, args),
+        // The ticked rows to your personnel staff's film study, or a quick
+        // look at each from your own hours (national recruiting NR14).
+        "find_film" => {
+            let said = afm_engine::world::scouting::dept::send_to_film(w, &ticked(args))?;
+            return Ok(json!({ "said": said, "film": film_state(w) }));
+        }
+        "find_quick" => {
+            let said = afm_engine::world::scouting::own::quick_looks(w, &ticked(args))?;
+            return Ok(json!({ "said": said, "film": film_state(w) }));
+        }
         "find_recruits" => {
             desk::ready(w);
         }
@@ -89,6 +101,30 @@ fn run(game: &mut Game, cmd: &str, args: &Value) -> Reply {
         "recruit_race" => race::page(w, args),
         _ => insider(w, args),
     }
+}
+
+/// The players a film action names, in the order ticked (at most a page).
+fn ticked(args: &Value) -> Vec<u32> {
+    args.get("ids")
+        .and_then(Value::as_array)
+        .map_or(Vec::new(), |a| a.iter().filter_map(Value::as_u64).map(|x| x as u32).take(PAGE).collect())
+}
+
+/// Your film list and your own film hours, for the bar over the results
+/// (NR14): who is on the list, how many a Monday, your hours left.
+pub fn film_state(w: &World) -> Value {
+    use afm_engine::world::scouting::{dept, own, readers};
+    let list: Vec<u32> = w.scouting.dept.film_list.iter().map(|x| x.0).collect();
+    let per = match readers::seat_staff(w) {
+        Some(readers::Staff::Program(j)) => Some(dept::film_per_monday(w, j)),
+        _ => None,
+    };
+    json!({
+        "list": list,
+        "per_monday": per,
+        "hours_left": (own::film_left(w) * 10.0).round() / 10.0,
+        "hours_week": (own::film_budget(w) * 10.0).round() / 10.0,
+    })
 }
 
 fn college_seat(w: &World) -> Result<usize, String> {

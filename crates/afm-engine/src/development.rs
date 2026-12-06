@@ -416,11 +416,19 @@ pub(crate) struct GrowthCtx {
 }
 
 /// The reads a player learns from teaching and film, which his learning
-/// aptitude speeds or slows (Cain, 2026-12-04).
-pub const LEARNED: [Attr; 5] =
-    [Attr::FootballIq, Attr::PlayRecognition, Attr::Anticipation, Attr::Decisions, Attr::Communication];
+/// aptitude speeds or slows (Cain, 2026-12-04), each with its share of the
+/// lean. Logic, not instinct (Cain, 2026-12-06: "there is a difference in
+/// logic and instinct ... don't rule out bad GPAs with good instincts"):
+/// Football IQ (the scheme, the rules, the why) and Communication (the
+/// calls and checks he learns and passes on) take all of it, Decisions
+/// half, since a choice under pressure is part reasoning and part feel.
+/// Play Recognition and Anticipation take none: they come from his
+/// instinct leanings (`athlete.rs`) and his snaps, so a poor student with
+/// a feel for the game reads the field as fast as a bright one (the split
+/// is proposed, not confirmed).
+pub const LEARNED: [(Attr, f64); 3] = [(Attr::FootballIq, 1.0), (Attr::Communication, 1.0), (Attr::Decisions, 0.5)];
 
-/// How much faster the learned reads grow toward their ceilings at
+/// How much faster a read with a full share grows toward its ceiling at
 /// aptitude 20, and slower at 1 (Cain, 2026-12-04: "up to about 10% either
 /// way"). The ceiling itself never moves for it.
 pub const APTITUDE_LEARN: f64 = 0.10;
@@ -430,10 +438,15 @@ pub fn aptitude_lean(aptitude: u8) -> f64 {
     if aptitude == 0 { 0.0 } else { clamp((aptitude as f64 - 10.0) / 10.0, -1.0, 1.0) }
 }
 
-/// What his aptitude does to a skill's growth rate: `1 + 0.10 * lean` for
-/// the five learned reads, 1 for everything else.
+/// A skill's share of his aptitude's lean (`LEARNED`), 0 for the rest.
+pub fn aptitude_share(key: Attr) -> f64 {
+    LEARNED.iter().find(|(a, _)| *a == key).map_or(0.0, |&(_, share)| share)
+}
+
+/// What his aptitude does to a skill's growth rate:
+/// `1 + 0.10 * share * lean`, so 1 for every skill outside `LEARNED`.
 pub fn aptitude_mult(key: Attr, lean: f64) -> f64 {
-    if LEARNED.contains(&key) { 1.0 + APTITUDE_LEARN * lean } else { 1.0 }
+    1.0 + APTITUDE_LEARN * aptitude_share(key) * lean
 }
 
 impl GrowthCtx {

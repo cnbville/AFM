@@ -10,6 +10,8 @@ Decisions as story beats (sanity check J3: `world/storylines/decided.rs`) added 
 
 A private move opens the talk (sanity check J9: `world/storylines/private.rs`) added over main 8f6735f on 2026-12-03.
 
+Rise stories for every position (developer loop DL8: `world/storylines/detect/rises.rs`) added over main 421159c on 2026-12-06, before it merged.
+
 Where a promise stands on your ledger (sanity check J5: `promise::standing`, the ledger in `lane_people.rs`) added over main 8c4ca28 on 2026-12-02 and merged with main at 3df6389 (J4) on 2026-12-03, before it merged.
 
 A leaver's file closes (sanity check J4: `world/folk/leaving.rs`) added over main 8c4ca28a on 2026-12-02, before it merged.
@@ -24,7 +26,7 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
 
 ## Quick answers
 
-- What personality does a player have? 4 core traits (work ethic, coachability, competitiveness, love of the game, 1-20), 8 hidden traits (ambition, loyalty, greed, temper, ego, leadership, professionalism, adaptability, 1-20), Aura (1-20) and learning aptitude (1-20, hidden, set at 14 and fixed; it speeds the five learned reads' growth and shows partly in his grades: [development.md](development.md)) (`player.rs`, `Personality`, `Traits`).
+- What personality does a player have? 4 core traits (work ethic, coachability, competitiveness, love of the game, 1-20), 8 hidden traits (ambition, loyalty, greed, temper, ego, leadership, professionalism, adaptability, 1-20), Aura (1-20) and learning aptitude (1-20, hidden, set at 14 and fixed; it speeds the logic reads' growth (Football IQ, Communication, Decisions at half), never Play Recognition or Anticipation and shows partly in his grades: [development.md](development.md)) (`player.rs`, `Personality`, `Traits`).
 - Do traits change? Yes. From 18 to 32, professionalism +1 and temper -1 each come with a yearly chance of 8-20% (his own pace). A Pro Bowl or All-Pro season gives a 40% chance of +1 ego (`world/people.rs`, `year_book`).
 - When is mood set? Rebuilt at college fall camp, high school camp and NFL camp. Between reads, dated events (talks, life, the media) push it (`world/people.rs`, `college_camp_mood`, `hs_camp_mood`, `pro_mood`; `world/folk/talks.rs`, `mood_event`).
 - How much does mood move development? Morale = mood + 0.5 x room mood, clamped ±1.5. Growth is multiplied by 1 + 0.10 x morale, so ±15% at the extremes (`world/people.rs`, `morale`; `development.rs`, `morale_mult`).
@@ -582,6 +584,20 @@ Cain agreed 2026-12-02 (`docs/trials/sanity-check-seed402-hands-on-plan.md`, J9)
 - **He answers as himself**: it is the game's own one-on-one or sit-down, so his makeup, your bond and how you talk (coach voice) decide what he says and what moves in him.
 - Tests: `tests/private_talk.rs`. Proposed, not confirmed: the cut-offs and the three record sizes above, the beat's words, and a talk with two men or the leaders staying instant.
 
+## Rise stories for every position (developer loop DL8)
+
+Cain agreed 2026-12-06 (`docs/design/developer-loop.md`, DL8; decisions section 42). The cause: a rise story (a breakout, a freshman star, a walk-on star, a late-round gem) opened only when a man was among his level's best in one of five box-score stats (passing, rushing and receiving yards, sacks, interceptions), so a guard, a tackle, a tight end who blocks or a corner nobody throws at could never have one, and the story said nothing about where he came from.
+
+- **Who is read** (`storylines/detect/rises.rs`, `college_reads`, `nfl_reads`): every starter four games in (started at least half the games he played), at FBS on the college line and in the NFL on the engine's graded line. College punters and every long snapper have no read (the college line keeps no punting); a pro season on the stand-in has no grades and tells no rise.
+- **His read** (`ranked`): the honors voters' read, his stats and his film each against the mean of the ten best at his position, weighted by his spot: at college `college::award_stats` and `award_film_weight` (all film for linemen, half for defenders, none for passers, runners, receivers and kickers), in the NFL `pro::honors::stats_value` and `film_weight` (the skill spots 0.2 film). He is ranked among the starters at his own spot, ties by id.
+- **Who opens a story** (`college`, `nfl`): a band of places per starting slot a team (`league::depth_slots`), so a spot with three starters a team has three times the places. College: a breakout (not a starter last year, a second-year man or older) in the top 5 a slot, a freshman star in the top 12, a walk-on star in the top 20 (a walk-on's rise is told only as his). NFL: a late-round gem (round 5 or later, or undrafted, in his first three seasons) in the top 6 a slot, a breakout (no starts last season) in the top 4. One rise a season: an ended one doesn't come back the same year.
+- **The week's line** (`week_line`): his own stat where it is among the level's best (the old list: 60 in FBS, 15 in the NFL; a passer's yards, a back's rushing, a receiver's or tight end's receiving, a rusher's or linebacker's sacks, a defensive back's interceptions), with his grade at his spot; else his grade alone ("has graded as the best guard in the league for eight weeks running", `spot_rank`). Each week updates his place and the weeks he has held the top (`update`; the story's numbers: place, 100 + position, weeks at the top).
+- **Where he came from** (`came_from`, on the day it opens): his stars and offers out of high school and the program that believed first: his earliest dated early offer, or your find's offer when you came with no other offer on the table, or his only offer (`first_believer`; the world keeps no order among the offers of one recruiting stage, so it names none then). A walk-on "walked on". A pro's line opens with his round and pick out of his last school and how often every club passed on him (`passed_on`: the clubs in his draft year).
+- **Your find** (`your_find`): when the man is one of your finds (`ground.finds`, kept even when he signed elsewhere), the line names you, your program, the month you offered, his stars and his other offers then, and the man who heard first.
+- **How it ends** (`weekly.rs`, `season_ending`, through `held`): a breakout is for real when he ends within twice his opening band, a freshman a star within his band. Stories opened on a stat before this lane keep the old ranks (30 and 40).
+- **Lines**: `{spot_rank}` ("the No. 4 guard in the country") and `{passed}` for a late-round gem (`storylines/tell.rs`, `numbers`; `data/lines/stories/storylines.txt`).
+- Tests: `tests/storylines.rs`, `a_late_round_guard_rises_on_his_grade_and_his_story_names_where_he_came_from`, `every_spot_is_read_against_its_own_best`. Proposed, not confirmed: every band above, the four-game start, the half-the-games starter rule and the line's words.
+
 ## Team rules (your team)
 
 - **Rules**: curfew, on time, class, study hall, weight, dress, phones, social media, drug tests, conduct, each with a strictness. Standard book: curfew/on time/weight/conduct/phones at 2. College and high school add class 2 and study hall 1; the NFL adds dress 1 (`world/folk/rules.rs`, `RuleKind`, `standard`).
@@ -813,6 +829,7 @@ Three letters offer to leave a word with your players to your staff. Before J13 
 - `world/folk/ties.rs`: closeness (0.04, 0.025, 0.35), the friend cap of 6, strengths 38/55/50/90, +12, fade 0.67, drop at 15.
 - `world/folk/life.rs`: `chance` rates, `Event::mood`, coach health risk.
 - `world/folk/rules.rs`: `risk` terms, weekly bases, `see`, `nfl_fine`, `trouble_factor`, hit-fine odds 0.0055.
+- `world/storylines/detect/rises.rs`: `COLLEGE_BREAKOUT` 5, `COLLEGE_FRESHMAN` 12, `COLLEGE_WALK_ON` 20, `NFL_BREAKOUT` 4, `NFL_GEM` 6 places a starting slot, `HOLD` 2, `MIN_GAMES` 4.
 - `world/folk/voice.rs`: `REST_DAYS` 365, pick weight 1 + 0.8 per need.
 - `world/folk/claims/kinds.rs`: the fact sheet's windows, and each kind's size in the catalogue: `GAME_DAYS` 7, `FORTNIGHT_DAYS` 14, `TEST_DAYS` 21, `JOB_DAYS` 28, `NEWS_DAYS` 30, `AHEAD_DAYS` 60, `BROKEN_DAYS` 120.
 - `world/folk/claims/sheet.rs`: `FRESH_FLOOR` 0.4, `TALKED_FADE` 0.5, `NEAR_TOP` 0.1, `ON_MIND` 1.3, `TRUE_FACT` 1.0, `PLAIN` 0.7, `AGAINST_LEAST` 0.03, `AGAINST_MOST` 0.06.

@@ -430,3 +430,110 @@ fn a_coach_set_up_as_she_is_she_in_the_worlds_words() {
     let sp = voice::Speaker::coach(&w, you);
     assert!(sp.tags.contains(&"she"));
 }
+
+/// Developer loop DL8: a guard opens a rise story on his grade alone, and
+/// the story names where he came from (his round, how often every club
+/// passed on him, his stars, who offered first) and you when he is your
+/// find.
+#[test]
+fn a_late_round_guard_rises_on_his_grade_and_his_story_names_where_he_came_from() {
+    use crate::world::ground::finds::Find;
+    use crate::world::storylines::detect::rises;
+    let (mut w, t) = nfl_world();
+    let year = w.year;
+    // Every interior lineman on a roster starts six games: an ordinary
+    // grade for all, the best in the league for one.
+    let guards: Vec<usize> = (0..w.clubs.len())
+        .flat_map(|c| w.clubs[c].roster.clone())
+        .filter(|&i| w.people[i].player.position == Position::IOL && w.people[i].pro.is_some())
+        .collect();
+    assert!(guards.len() > 20, "the test world has its guards");
+    let star = *w.clubs[t]
+        .roster
+        .iter()
+        .find(|&&i| w.people[i].player.position == Position::IOL && w.people[i].pro.is_some())
+        .expect("your club has a guard");
+    for &i in &guards {
+        let s = w.people[i].pro.as_mut().unwrap().season_mut(year);
+        (s.games, s.starts, s.stats.graded) = (6, 6, 360);
+        s.stats.grade_sum = if i == star { 60.0 } else { 5.0 + (i % 7) as f64 };
+    }
+    let prog = (0..w.programs.len()).find(|&j| !w.programs[j].name(w.options.names).is_empty()).unwrap();
+    let you = w.career.as_ref().unwrap().coach;
+    let id = {
+        let p = &mut w.people[star];
+        let c = p.pro.as_mut().unwrap();
+        c.draft = Some((year - 1, 5, 151, t));
+        c.first_year = year - 1;
+        p.stars = 2;
+        p.walk_on = false;
+        p.cal.offers = vec![prog];
+        p.cal.early_offers = Vec::new();
+        p.player.id
+    };
+    let date = crate::calendar::Date::ymd(year - 6, 9, 1);
+    w.ground.finds.push(Find {
+        kid: id,
+        name: w.people[star].name.clone(),
+        pos: Position::IOL,
+        school: 0,
+        class_of: year - 5,
+        prog: prog as u32,
+        date,
+        stars: 2,
+        offers: 0,
+        top: 0,
+        pay: 1.0,
+        teller: None,
+        tipper: None,
+        man: None,
+        you: you as u32,
+        steps: 0,
+        blooms: Vec::new(),
+        lost: None,
+        setback: None,
+    });
+    let reads = rises::nfl_reads(&w);
+    let me = reads.iter().find(|r| r.i == star).expect("a starter has a read");
+    assert_eq!(me.rank, 1, "the best grade at his spot ranks first among guards");
+    rises::nfl(&mut w);
+    let s = w
+        .storylines
+        .open
+        .iter()
+        .find(|s| s.kind == K::LateRoundGem.id() && s.lead_player() == Some(id))
+        .expect("a fifth-round guard graded best in the league opens a late-round gem")
+        .clone();
+    let text: Vec<&str> = s.beats.iter().map(|b| b.text.as_str()).collect();
+    let all = text.join(" ");
+    assert!(all.contains("graded as the best guard in the league"), "{all}");
+    assert!(all.contains("in the fifth round, No. 151 overall"), "{all}");
+    assert!(all.contains("Every club passed on him at least four times."), "{all}");
+    assert!(all.contains("a two-star recruit") && all.contains("was his only offer"), "{all}");
+    assert!(all.contains("Test Coach offered him at") && all.contains("before anyone else had"), "{all}");
+    let f = crate::world::storylines::tell::fill(&w, &s);
+    assert_eq!(f.get("spot_rank"), Some("the best guard in the league"));
+    assert_eq!(f.get("passed"), Some("Every club passed on him at least four times."));
+    // A second week at the top counts the weeks he has held it.
+    rises::nfl(&mut w);
+    let s = w.storylines.get(w.storylines.find_id(K::LateRoundGem, id as u64).unwrap()).unwrap();
+    assert_eq!(s.nums[3], 2, "two weeks as the league's best guard");
+    assert!(s.beats.iter().any(|b| b.text.contains("for two weeks running")));
+}
+
+/// Developer loop DL8: the read weighs a blocker on film alone, a passer
+/// on his stats, each against the ten best at his own spot.
+#[test]
+fn every_spot_is_read_against_its_own_best() {
+    use crate::world::storylines::detect::rises;
+    // (index, id, position, stats, film, film weight)
+    let mut cands = Vec::new();
+    for k in 0..12u32 {
+        cands.push((k as usize, k, Position::IOL, 0.0, 10.0 + k as f64, 1.0));
+        cands.push((100 + k as usize, 100 + k, Position::QB, 50.0 + 10.0 * k as f64, 99.0 - k as f64, 0.0));
+    }
+    let reads = rises::ranked(cands);
+    let rank = |id: u32| reads.iter().find(|r| r.id == id).unwrap().rank;
+    assert_eq!((rank(11), rank(0)), (1, 12), "the guard with the best film is first among guards");
+    assert_eq!((rank(111), rank(100)), (1, 12), "the passer with the best stats is first among passers");
+}

@@ -283,7 +283,7 @@ fn week_view(w: &mut World) -> Reply {
         .dept
         .assignments
         .iter()
-        .map(|a| json!({ "who": a.who, "target": format!("{:?}", a.target), "since": iso(a.since) }))
+        .map(|a| json!({ "who": a.who, "target": format!("{:?}", a.target), "look": a.look.words(), "since": iso(a.since) }))
         .collect();
     use afm_engine::world::scouting::film::time;
     let (clat, clon) = areas::campus(w, prog);

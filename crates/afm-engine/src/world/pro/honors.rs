@@ -171,7 +171,7 @@ pub(crate) fn stats_value(l: &StatLine, pos: Position) -> f64 {
 /// How much of a vote rests on film: all of it for blockers, half for
 /// defenders, a little for the skill players (the college awards' split,
 /// with NFL voters watching more tape).
-fn film_weight(pos: Position) -> f64 {
+pub(crate) fn film_weight(pos: Position) -> f64 {
     use Position::*;
     match pos {
         QB | RB | WR | TE => 0.2,

@@ -4443,6 +4443,9 @@ pub(crate) fn release_signee(w: &mut World, i: usize, school: &str) {
 /// most (a recruit's points fall off down the class), the top three named.
 pub(crate) fn class_rankings_news(w: &mut World, sign_year: i32, label: &str) {
     let mut by_prog: std::collections::HashMap<usize, Vec<f64>> = std::collections::HashMap::new();
+    // Each class's men, kept for the services' look back four years on
+    // (lane DL10).
+    let mut men: std::collections::HashMap<usize, Vec<(u32, u8)>> = std::collections::HashMap::new();
     for p in w.people.iter() {
         // Signed, or already on campus as a January enrollee.
         let (program, walk_on) = match (p.cal.signed, p.college) {
@@ -4462,6 +4465,7 @@ pub(crate) fn class_rankings_news(w: &mut World, sign_year: i32, label: &str) {
             _ => 70.0,
         };
         by_prog.entry(program).or_default().push(rating);
+        men.entry(program).or_default().push((p.player.id, p.stars));
     }
     let mut scores: Vec<(f64, usize, [u32; 3])> = by_prog
         .into_iter()
@@ -4487,6 +4491,9 @@ pub(crate) fn class_rankings_news(w: &mut World, sign_year: i32, label: &str) {
     // divisions have rankings of their own, which nobody headlines (trial 7
     // finding 13).
     scores.retain(|s| w.programs[s.1].division == Division::FBS);
+    let kept: Vec<(usize, Vec<(u32, u8)>)> =
+        scores.iter().map(|s| (s.1, men.remove(&s.1).unwrap_or_default())).collect();
+    super::scouting::grades::signing(w, sign_year, &kept);
     if scores.len() < 3 {
         return;
     }
