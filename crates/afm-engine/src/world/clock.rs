@@ -1058,6 +1058,8 @@ fn signing_day_and_book(w: &mut World, season: i32) {
     super::fame::year_book(w);
     // The world log's yearly rows and exits, before leavers are dropped.
     super::wlog::book(w, season);
+    // The graded classes keep what their leavers did (lane DL10).
+    super::scouting::grades::refresh(w);
     w.compact();
     w.rebuild_rosters();
     // The entrants still shopping see the rosters as the book left them.

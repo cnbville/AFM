@@ -263,3 +263,6 @@ st-table.sc-wtbl { --st-table-max: 62vh; --st-table-zebra: transparent; --st-tab
   .sc-hero-card { position: static; width: auto; margin: 0 26px 18px; }
   .sc-side, .sc-sticky { position: static; max-height: none; }
 }
+
+/* An assignment and what it looks for, side by side (NR14). */
+.sc-assignlook { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
