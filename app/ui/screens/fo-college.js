@@ -349,6 +349,16 @@ function fcBarMeter(b) {
   return `<div class="fc-barm" title="Your staff's read of how far your offer is from what he needs to commit now. Clear it and he says yes on the spot."><div class="st-meter thin"><span>What he needs</span><span class="t"><i style="width:${Math.round(b.m * 100)}%"></i></span><b></b></div><small class="sub">${fcDot(fcTone(b.tone))}${esc(b.words)}</small></div>`;
 }
 
+// The clock on the choice (DL5): on a kid you are ahead on, his next
+// public dates from the world's calendar and who is close to his coach.
+function fcClock(c) {
+  if (!c) return "";
+  const head = c.days == null ? "Nothing on his calendar" : c.days <= 0 ? "Out today" : `${c.days_words} before every staff sees him`;
+  const dates = c.events.map((e) => `<span class="st-fact">${esc(shortText(e.iso))} · ${esc(e.place)}</span>`).join("");
+  return `<div class="fc-block"><div class="fc-h"><span class="st-label">The clock</span><small class="sub">${esc(head)}</small></div>
+    <p class="sub">${esc(c.line)}${c.coach ? ` ${esc(c.coach)}` : ""}</p>${dates ? `<div class="fc-hints">${dates}</div>` : ""}</div>`;
+}
+
 function fcAnswer(a) {
   if (!a) return "";
   return `<div class="fc-answer"><span class="st-pill ${FC_MOOD_TONE[a.mood] || ""}">${esc(a.word)}</span><span>${esc(a.text)}</span><small>${esc(a.date)}</small></div>`;
@@ -380,6 +390,7 @@ function fcFile(f, ctx, compact) {
       <div class="fc-block"><div class="fc-h"><span class="st-label">Your staff's read</span>${compact ? fcLink("recruit_file", "Open his full file", { id: f.id }) : playerLink(f.id, "His player page")}</div>${read}</div>
       <div class="fc-block" id="fc-race"><div class="fc-h"><span class="st-label">His interest in ${esc(ctx.team.name)}</span>${fcLink("recruit_race", "The race, month by month", { id: f.id })}</div>
         <div class="fc-interest ${fcTone(f.tone)}">${fcDot(fcTone(f.tone))}<b>${esc(f.interest)}</b></div>${fcRace(f.race)}<p class="sub">${esc(f.reason)}</p>${fcBarMeter(f.bar)}</div>
+      ${fcClock(f.clock)}
       <div class="fc-block"><div class="fc-h"><span class="st-label">His top schools</span><small class="sub">${f.schools_n > 1 ? `${f.schools_n} schools after him · ` : ""}as your staff hears it</small></div><div class="fc-schools">${schools}</div></div>
       <div class="fc-next"><span class="st-label">Next contact</span><span>${nextLine}</span></div>
     </div>`;
@@ -647,6 +658,7 @@ screens.portal_file = async (a) => {
   const mid = `<div class="fc-mid">
       <div class="fc-block"><div class="fc-h"><span class="st-label">Your staff's read</span>${playerLink(f.id, "His player page")}</div>${read}</div>
       ${f.interest ? `<div class="fc-block" id="fc-race"><div class="fc-h"><span class="st-label">His interest in your program</span></div><div class="fc-interest ${fcTone(f.tone)}">${fcDot(fcTone(f.tone))}<b>${esc(f.interest)}</b></div>${fcRace(f.race)}<p class="sub">${esc(f.reason)}</p>${fcBarMeter(f.bar)}</div>` : ""}
+      ${fcClock(f.clock)}
       <div class="fc-block"><div class="fc-h"><span class="st-label">His top schools</span><small class="sub">${f.schools_n > 1 ? `${f.schools_n} schools after him · ` : ""}as your staff hears it</small></div><div class="fc-schools">${schools}</div></div>
       <div class="fc-next"><span class="st-label">Next contact</span><span>${next ? `<b>${esc(next.date)}</b> · ${esc(next.kind)}` : f.shopping ? "Nothing set: a call is open any day" : "Nothing set"}</span></div>
     </div>`;

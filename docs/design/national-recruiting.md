@@ -147,7 +147,7 @@ Each stage of the loop has its own national channels:
 
 These lanes already exist in `docs/design/developer-loop.md`. They now read every kid wherever he is:
 
-- **DL5, the clock:** on any kid you are ahead on, on his recruit file and the lead card. It names who is Home with his coach: "Ole Miss is Home with his coach. You're a Stranger. His camp is the 14th."
+- **DL5, the clock:** on any kid you are ahead on, on his recruit file and the lead card. It names who is Home with his coach: "Ole Miss is Home with his coach. You're a Stranger. His camp is the 14th." Built 2026-12-06 (`world/ground/window.rs`): a kid known by a look in your file or a place on your board counts as well as a Ground lead.
 - **DL6, rivals who project:** a far rival's men can find him too, through the same channels.
 - **DL9, credit:** a bloom far from home reaches that area's coaches by word, and your tree. Your finder record shows where your finds came from.
 
