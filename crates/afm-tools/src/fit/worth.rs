@@ -212,7 +212,15 @@ impl Draw {
 /// and every input of every watched man moved. Returns the team and every
 /// column's move (a switch is +0.5 in the twin that has it on, -0.5 in the
 /// one that has it off, 0 when left alone).
-pub fn moved_team(base: &[Squad], b: &Base, lay: &Layout, level: Level, seed: u32, k: usize, sign: f64) -> (GameTeam, Vec<f32>) {
+pub fn moved_team(
+    base: &[Squad],
+    b: &Base,
+    lay: &Layout,
+    level: Level,
+    seed: u32,
+    k: usize,
+    sign: f64,
+) -> (GameTeam, Vec<f32>) {
     let mut t = b.team.clone();
     let (o, f, s) = systems_of(k);
     t.staff.off_scheme = OFFENSES[o];
@@ -382,7 +390,15 @@ pub fn replacement(level: Level, lay: &Layout) -> Vec<Repl> {
 // ------------------------------------------------------------------ playing
 
 /// Plays the games into `out/rows.f32` (kept if there), in blocks, in order.
-fn play_all(base: &[Squad], b: &Base, lay: &Layout, level: Level, games: usize, seed: u32, out: &Path) -> Result<f64, String> {
+fn play_all(
+    base: &[Squad],
+    b: &Base,
+    lay: &Layout,
+    level: Level,
+    games: usize,
+    seed: u32,
+    out: &Path,
+) -> Result<f64, String> {
     let path = out.join("rows.f32");
     let tmp = out.join("rows.f32.part");
     let f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
@@ -568,6 +584,9 @@ impl Even {
     }
 }
 
+/// A pair of columns, its lean and its noise.
+type Pair = (usize, usize, f64, f64);
+
 /// One side's reading.
 struct SideRead {
     /// Pooled over every system.
@@ -577,7 +596,7 @@ struct SideRead {
     /// The bend of each column and its noise (a switch reads none).
     curve: Vec<(f64, f64)>,
     /// Every pair above `PAIR_LIST` of its noise: (a, b, lean, noise).
-    pairs: Vec<(usize, usize, f64, f64)>,
+    pairs: Vec<Pair>,
     /// How many pairs past each bar in `BARS`, and how many were tested.
     past: Vec<usize>,
     tested: usize,
@@ -612,7 +631,8 @@ fn erfc(x: f64) -> f64 {
                     + t * (0.096_784_18
                         + t * (-0.186_288_06
                             + t * (0.278_868_07
-                                + t * (-1.135_203_98 + t * (1.488_515_87 + t * (-0.822_152_23 + t * 0.170_872_77)))))))))
+                                + t * (-1.135_203_98
+                                    + t * (1.488_515_87 + t * (-0.822_152_23 + t * 0.170_872_77)))))))))
             .exp();
     if x >= 0.0 { r } else { 2.0 - r }
 }
@@ -1015,11 +1035,15 @@ fn write_all(
     // The pairs past `PAIR_LIST` of their noise.
     let name_of = |offense: bool, c: usize| -> String {
         let base = if offense { 0 } else { lay.off };
-        let m = lay.men.iter().find(|m| m.offense == offense && c + base >= m.at && c + base < m.at + m.inputs.len()).unwrap();
+        let m = lay
+            .men
+            .iter()
+            .find(|m| m.offense == offense && c + base >= m.at && c + base < m.at + m.inputs.len())
+            .unwrap();
         format!("{} {}", m.role, m.inputs[c + base - m.at].name())
     };
     let mut pairs = vec!["side,first,second,lean,noise,times_noise".to_string()];
-    let mut both: Vec<(bool, &(usize, usize, f64, f64))> =
+    let mut both: Vec<(bool, &Pair)> =
         off.pairs.iter().map(|x| (true, x)).chain(def.pairs.iter().map(|x| (false, x))).collect();
     both.sort_by(|a, b| (b.1.2 / b.1.3).abs().total_cmp(&(a.1.2 / a.1.3).abs()));
     for (o, (a, c, lean, se)) in &both {
@@ -1037,7 +1061,7 @@ fn write_all(
     // The summary the cost read uses.
     let tested = off.tested + def.tested;
     let bar = bar_for(tested);
-    let passed: Vec<&(bool, &(usize, usize, f64, f64))> = both.iter().filter(|x| (x.1.2 / x.1.3).abs() >= bar).collect();
+    let passed: Vec<&(bool, &Pair)> = both.iter().filter(|x| (x.1.2 / x.1.3).abs() >= bar).collect();
     let median = |v: &mut Vec<f64>| {
         v.sort_by(|a, b| a.total_cmp(b));
         if v.is_empty() { 0.0 } else { v[v.len() / 2] }
@@ -1083,7 +1107,8 @@ fn write_all(
             })).collect::<Vec<_>>(),
         },
     });
-    std::fs::write(out.join("summary.json"), serde_json::to_string_pretty(&summary).unwrap()).map_err(|e| e.to_string())?;
+    std::fs::write(out.join("summary.json"), serde_json::to_string_pretty(&summary).unwrap())
+        .map_err(|e| e.to_string())?;
     std::fs::write(out.join("report.md"), level_report(&summary)).map_err(|e| e.to_string())?;
     eprintln!("wrote {}", out.display());
     Ok(())
@@ -1093,7 +1118,8 @@ fn write_all(
 /// is its whole on against off).
 fn move_size(lay: &Layout, offense: bool, c: usize) -> f64 {
     let base = if offense { 0 } else { lay.off };
-    let m = lay.men.iter().find(|m| m.offense == offense && c + base >= m.at && c + base < m.at + m.inputs.len()).unwrap();
+    let m =
+        lay.men.iter().find(|m| m.offense == offense && c + base >= m.at && c + base < m.at + m.inputs.len()).unwrap();
     match m.inputs[c + base - m.at] {
         Input::Rating(_) => RATING,
         Input::Height => HEIGHT,
@@ -1167,7 +1193,10 @@ fn level_report(s: &Value) -> String {
     );
     let p = &s["pairs"];
     let tested = p["tested"].as_f64().unwrap();
-    o += &format!("## Pairs\n\n{} pairs tested on the same side.\n\n| Past this many noises | Pairs | Luck alone |\n| --- | --- | --- |\n", tested);
+    o += &format!(
+        "## Pairs\n\n{} pairs tested on the same side.\n\n| Past this many noises | Pairs | Luck alone |\n| --- | --- | --- |\n",
+        tested
+    );
     for (k, bar) in BARS.iter().enumerate() {
         o += &format!("| {bar} | {} | {:.1} |\n", p["past"][k], tested * luck(*bar));
     }
@@ -1222,8 +1251,10 @@ pub fn cost(dirs: &[std::path::PathBuf], out: &Path) -> Result<(), String> {
             continue;
         }
         let rho = (s["rho"][0].as_f64().unwrap() + s["rho"][1].as_f64().unwrap()) / 2.0;
-        let sd = (s["sd_sum"][0].as_f64().unwrap() + s["sd_sum"][1].as_f64().unwrap()) / 2.0 * (2.0 / (1.0 + rho)).sqrt();
-        let per = s["play_seconds"].as_f64().unwrap_or(0.0) * s["threads"].as_f64().unwrap_or(4.0) / 4.0
+        let sd =
+            (s["sd_sum"][0].as_f64().unwrap() + s["sd_sum"][1].as_f64().unwrap()) / 2.0 * (2.0 / (1.0 + rho)).sqrt();
+        let per = s["play_seconds"].as_f64().unwrap_or(0.0) * s["threads"].as_f64().unwrap_or(4.0)
+            / 4.0
             / s["games"].as_f64().unwrap();
         let mut g = 0.0;
         for p in list {
