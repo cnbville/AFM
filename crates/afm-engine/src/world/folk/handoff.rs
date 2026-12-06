@@ -455,6 +455,15 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
         .gives(&["Taking all of it or none."])
         .gets(&["All, none or half of his change, your way."])
         .hold("Your call", "The plan moves exactly as far as you say."),
+        Kind::InstallMeeting => Fixed::new(
+            Tone::Standard,
+            "Let the coordinators decide",
+            "They put in what they read best",
+            "Your coordinators install what they read best for these men, with your guidelines as they stand.",
+        )
+        .gives(&["Your say on what the team plays all season."])
+        .gets(&["The offense, the front and the coverage, your way."])
+        .hold("Your call", "What goes in stays in until the next install."),
         Kind::CombineTalk => Fixed::new(
             Tone::Standard,
             "End it here",

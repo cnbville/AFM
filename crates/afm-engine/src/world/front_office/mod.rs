@@ -77,6 +77,10 @@ pub enum Duty {
     /// It is in no `ALL` list, has no owner and no row in "Who runs what";
     /// it only names those lines in the morning report.
     Players,
+    /// Not a standing duty: the season's install, when your answers at the
+    /// install meeting didn't cover it (hands-on J18). Like `Players`, it is
+    /// in no `ALL` list and only names those lines in the morning report.
+    Install,
 }
 
 impl Duty {
@@ -114,6 +118,7 @@ impl Duty {
             Duty::Squads => "Squads",
             Duty::InjuredReserve => "Injured reserve",
             Duty::Players => "Your players",
+            Duty::Install => "The install",
         }
     }
 
@@ -134,6 +139,7 @@ impl Duty {
             Duty::Squads => "squads",
             Duty::InjuredReserve => "injured_reserve",
             Duty::Players => "players",
+            Duty::Install => "install",
         }
     }
 
@@ -192,6 +198,9 @@ impl Duty {
                 "Your medical staff puts a player out past the list's minimum on injured reserve and brings him back healed while returns last."
             }
             Duty::Players => "Your position coaches carry a word with a player that you left to them from a letter.",
+            Duty::Install => {
+                "Your coordinators put in the season's systems when you leave the install meeting to them."
+            }
         }
     }
 }

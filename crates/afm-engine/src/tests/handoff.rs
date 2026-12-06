@@ -158,6 +158,7 @@ fn every_kind_names_its_button_and_shows_what_it_costs() {
         Kind::CollegeCall,
         Kind::JobInterview,
         Kind::StaffMeeting,
+        Kind::InstallMeeting,
         Kind::CombineTalk,
         Kind::SigneeRelease,
         Kind::Council,

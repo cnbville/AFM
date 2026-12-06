@@ -111,6 +111,10 @@ pub enum Kind {
     /// donors, the call on a named donor's name; its kind is `Scene.b`
     /// (`capital::scenes::Kind`).
     Capital,
+    /// The meeting before the season's install (hands-on J18): each
+    /// coordinator's case for what goes in, and your answers
+    /// (`install_meet`); `a` is the install day.
+    InstallMeeting,
 }
 
 impl Kind {
@@ -217,6 +221,7 @@ impl Kind {
             Kind::Reference => "A reference call",
             Kind::Ground => "Ground",
             Kind::Capital => "Donors",
+            Kind::InstallMeeting => "The install meeting",
         }
     }
 }
@@ -572,7 +577,10 @@ pub fn add(w: &mut World, mut s: Scene) -> u32 {
     let id = s.id;
     if s.stops {
         let text = cal_text(&s);
-        super::post_mine(w, s.date, Loudness::Medium, true, CAL_RULE, &text);
+        // The install meeting is one of your huge dates: a holiday comes
+        // back for it (hands-on J18).
+        let loud = if s.kind == Kind::InstallMeeting { Loudness::Huge } else { Loudness::Medium };
+        super::post_mine(w, s.date, loud, true, CAL_RULE, &text);
     }
     super::letters::for_scene(w, &s);
     w.folk.scenes.push(s);
@@ -1074,7 +1082,7 @@ fn log_scene(w: &mut World, s: &Scene) {
         | Kind::OfficialTalk
         | Kind::DraftTalk => "recruiting",
         Kind::JobInterview => "network",
-        Kind::StaffMeeting | Kind::Sitdown | Kind::Reference => "staff",
+        Kind::StaffMeeting | Kind::Sitdown | Kind::Reference | Kind::InstallMeeting => "staff",
         Kind::Ground => "recruiting",
         Kind::Capital => "boosters",
         _ => "place",
@@ -1116,6 +1124,7 @@ fn dispatch_open(w: &mut World, s: &mut Scene) {
         Kind::Sitdown | Kind::Reference => super::persona::office::open(w, s),
         Kind::Ground => crate::world::ground::scenes::open(w, s),
         Kind::Capital => crate::world::capital::scenes::open(w, s),
+        Kind::InstallMeeting => super::install_meet::open(w, s),
         _ => super::takeover::open(w, s),
     }
 }
@@ -1154,6 +1163,7 @@ fn dispatch_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         Kind::Sitdown | Kind::Reference => super::persona::office::answer(w, s, code, picked),
         Kind::Ground => crate::world::ground::scenes::answer(w, s, code),
         Kind::Capital => crate::world::capital::scenes::answer(w, s, code),
+        Kind::InstallMeeting => super::install_meet::answer(w, s, code, picked),
         _ => super::takeover::answer(w, s, code, picked),
     }
 }
@@ -1187,6 +1197,7 @@ fn dispatch_hand(w: &mut World, s: &mut Scene) {
         Kind::Sitdown | Kind::Reference => super::persona::office::hand(w, s),
         Kind::Ground => crate::world::ground::scenes::hand(w, s),
         Kind::Capital => crate::world::capital::scenes::hand(w, s),
+        Kind::InstallMeeting => super::install_meet::hand(w, s),
         _ => super::takeover::hand(w, s),
     }
 }

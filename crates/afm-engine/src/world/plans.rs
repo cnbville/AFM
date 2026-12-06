@@ -33,6 +33,11 @@ pub struct SeatPlans {
     /// Your high school's systems as this season's summer camp installed
     /// them (G2, S5): the season and the install.
     pub hs_install: Option<(i32, super::systems::Installed)>,
+    /// The install day the install meeting was set for (hands-on J18), so
+    /// it is set once.
+    pub install_meet: Option<Date>,
+    /// What you said at the install meeting, until the install reads it.
+    pub install_call: Option<super::folk::install_meet::Call>,
     /// Your identity: the head coach's guidelines (G1).
     pub guide: Guidelines,
     /// When you last changed it.
