@@ -387,7 +387,7 @@ fn watched_looks_count_toward_his_habits() {
 fn signs_of_growth_read_with_no_file() {
     use afm_engine::world::background::Bloodline;
     use afm_engine::world::hs_year::{HS_STAT_COUNT, HsLine};
-    use afm_engine::world::scouting::file;
+    use afm_engine::world::scouting::{file, signs};
 
     let (mut g, dir) = college_world("signs");
     let w = g.world.as_ref().unwrap();
@@ -439,17 +439,28 @@ fn signs_of_growth_read_with_no_file() {
     assert_eq!(fields::value(&ctx, i, "grew_lb"), Val::N(15.0));
     let g2 = fields::growth(&ctx, i).unwrap();
     assert!(g2.typical > 0.0 && g2.typical < 4.0, "a boy his age grows a little: {}", g2.typical);
-    let past = 2.0 - g2.typical >= fields::GREW_PAST;
-    assert_eq!(fields::signs(&ctx, i).iter().any(|s| s.starts_with("Grew 2 in")), past);
-    // The signs count is the signs listed.
-    assert_eq!(fields::value(&ctx, i, "signs"), Val::N(fields::signs(&ctx, i).len() as f64));
+    let past = g2.past() >= signs::GREW_PAST;
+    assert_eq!(signs::words(w, i).iter().any(|s| s.starts_with("grew 2 in")), past);
+    // The signs field is the one score a projection assignment ranks by.
+    assert_eq!(fields::value(&ctx, i, "signs"), Val::N(fields::signs_points(&ctx, i).unwrap()));
+    // Grown past his age adds to it: half a point an inch.
+    let mut flat = w.people[i].hs_lines.clone();
+    flat[0].listed = file::pack_listing(ht, wt);
+    let with = signs::projection(w, i).unwrap();
+    let w = g.world.as_mut().unwrap();
+    std::mem::swap(&mut w.people[i].hs_lines, &mut flat);
+    let without = signs::projection(w, i).unwrap();
+    std::mem::swap(&mut w.people[i].hs_lines, &mut flat);
+    let w = g.world.as_ref().unwrap();
+    let ctx = Ctx::new(w, Seat::College(j), Staff::Program(j), Sure::Any, false);
+    assert!((with - without - (0.5 * g2.past()).clamp(0.0, 1.5)).abs() < 1e-9, "{with} against {without}");
     // A father who played reads as one, and is a sign.
     let k = (0..w.people.len())
         .find(|&k| w.people[k].stage == Stage::HighSchool && w.people[k].family().bloodline != Bloodline::None)
         .expect("a high schooler whose father played");
     let word = if w.people[k].family().bloodline == Bloodline::NflPlayer { 2.0 } else { 1.0 };
     assert_eq!(fields::value(&ctx, k, "parent"), Val::N(word));
-    assert!(fields::signs(&ctx, k).iter().any(|s| s.starts_with("Father played")));
+    assert!(signs::words(w, k).iter().any(|s| s.starts_with("father played")));
     // A line from before NR13 reads his own curve at that season: shorter
     // than today, never taller.
     let w = g.world.as_mut().unwrap();

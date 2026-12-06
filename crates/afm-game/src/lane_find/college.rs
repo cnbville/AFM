@@ -551,10 +551,11 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
             "inches": g.inches,
             "pounds": g.pounds,
             "typical": (g.typical * 10.0).round() / 10.0,
-            "past": g.inches - g.typical >= fields::GREW_PAST,
+            "past": g.past() >= afm_engine::world::scouting::signs::GREW_PAST,
         })),
         "parent": fields::PARENT[fields::parent(p)],
-        "signs": fields::signs(ctx, i),
+        "signs": afm_engine::world::scouting::signs::words(w, i),
+        "signs_pts": fields::signs_points(ctx, i),
         "insider": ins,
         "kind_text": if p.stage == Stage::College { "College" } else { "High school" },
     });

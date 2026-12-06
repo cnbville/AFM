@@ -23,7 +23,7 @@ use afm_engine::world::front_office::college as desk;
 use afm_engine::world::hs_year::{HsLine, HsStat};
 use afm_engine::world::records::Stat;
 use afm_engine::world::scouting::readers::{self, Staff};
-use afm_engine::world::scouting::{Kind, file, services};
+use afm_engine::world::scouting::{Kind, file, services, signs};
 use afm_engine::world::{Person, Stage, Visit, World, geo, key_normal, key_uniform};
 use serde_json::{Value, json};
 
@@ -531,12 +531,13 @@ pub fn catalog(seat: Seat, w: &World) -> Vec<Group> {
     if college {
         // The signs real staffs see on a profile with no file of their own
         // (national recruiting NR13): a year's growth on his rosters, a
-        // parent who played, and the count of every sign.
+        // parent who played, and the signs' points NR14's projection
+        // assignments rank by.
         g.push(Group {
             name: "Signs of growth",
             id: "NR13",
             fields: vec![
-                Field::new("signs", "Signs of growth (0-4)", FKind::Num),
+                Field::new("signs", "Signs of growth (points)", FKind::Num).dp(1),
                 Field::new("grew_in", "Grown in a year (in)", FKind::Num),
                 Field::new("beyond", "Grown past a boy his age (in)", FKind::Num).dp(1),
                 Field::new("grew_lb", "Gained in a year (lb)", FKind::Num),
@@ -888,9 +889,9 @@ pub fn value(ctx: &Ctx, i: usize, k: &str) -> Val {
                 .filter(|h| h.level.is_college() && h.playing_time == afm_engine::player::PlayingTime::Starter)
                 .count() as f64,
         ),
-        "signs" => Val::N(signs(ctx, i).len() as f64),
+        "signs" => signs_points(ctx, i).map_or(Val::None, Val::N),
         "grew_in" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.inches)),
-        "beyond" => growth(ctx, i).map_or(Val::None, |g| Val::N(((g.inches - g.typical) * 10.0).round() / 10.0)),
+        "beyond" => growth(ctx, i).map_or(Val::None, |g| Val::N((g.past() * 10.0).round() / 10.0)),
         "grew_lb" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.pounds)),
         "ht_ago" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.ago.ht)),
         "wt_ago" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.ago.wt)),
@@ -1425,36 +1426,10 @@ fn early_entrant(ctx: &Ctx, i: usize) -> bool {
 
 // --- Signs of growth (national recruiting NR13) ---------------------------------------------
 
-/// How far past the median boy his age a kid must have grown in the year
-/// for it to count as a sign (proposed, not confirmed): an inch, since a
-/// listing is to the inch.
-pub const GREW_PAST: f64 = 1.0;
-
-/// His year on the rosters (NR13): his listing about a year ago against
-/// today's, and what the median boy grows between the same two ages.
-pub struct Growth {
-    pub ago: file::YearAgo,
-    /// Inches and pounds since, on the listings.
-    pub inches: f64,
-    pub pounds: f64,
-    /// What the median boy grows over the same months (CDC curve).
-    pub typical: f64,
-}
-
-/// His growth since his roster listing about a year ago: public, read off
-/// two listings (his school's roster then, his listing now), so no file
-/// is needed. None without a high school season that old.
-pub fn growth(ctx: &Ctx, i: usize) -> Option<Growth> {
-    let p = ctx.p(i);
-    if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
-        return None;
-    }
-    let today = ctx.w.today;
-    let ago = file::listed_year_ago(p, today)?;
-    let (ht, wt) = file::listed(&p.player);
-    let now = afm_engine::body::age_now(&p.player);
-    let then = now - (today.0 - ago.day.0) as f64 / 365.25;
-    Some(Growth { inches: ht - ago.ht, pounds: wt - ago.wt, typical: afm_engine::body::typical_growth(then, now), ago })
+/// His growth since his roster listing about a year ago (NR13): public,
+/// read off two listings, so no file is needed (`scouting::signs::growth`).
+pub fn growth(ctx: &Ctx, i: usize) -> Option<signs::Growth> {
+    signs::growth(ctx.w, i)
 }
 
 /// A parent who played (NR13): 0 no, 1 college, 2 the NFL.
@@ -1467,43 +1442,11 @@ pub fn parent(p: &Person) -> usize {
     }
 }
 
-/// The signs of growth a profile shows (NR13), each in a line: grown past
-/// a boy his age in the year, a parent who played, young for his class,
-/// another sport. Their count is the "Signs of growth" field.
-pub fn signs(ctx: &Ctx, i: usize) -> Vec<String> {
-    let p = ctx.p(i);
-    let mut v = Vec::new();
-    if let Some(g) = growth(ctx, i).filter(|g| g.inches - g.typical >= GREW_PAST) {
-        v.push(format!("Grew {} in a year; a boy his age grows about {:.1}", inches_text(g.inches), g.typical));
-    }
-    match parent(p) {
-        2 => v.push("Father played in the NFL".into()),
-        1 => v.push("Father played in college".into()),
-        _ => {}
-    }
-    if matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
-        && let Some(a) = age_for_class(p).filter(|&a| a < 17.25)
-    {
-        v.push(format!("Young for his class ({a:.1})"));
-    }
-    match value(ctx, i, "sport") {
-        Val::N(x) if x > 0.0 => v.push(
-            match x as usize {
-                1 => "Plays baseball",
-                2 => "Plays basketball",
-                3 => "Wrestles",
-                _ => "Runs track",
-            }
-            .into(),
-        ),
-        _ => {}
-    }
-    v
-}
-
-/// Whole inches in words ("3 in", "1 in").
-pub fn inches_text(n: f64) -> String {
-    format!("{} in", n.round() as i64)
+/// His public signs of growth in points (NR13 and NR14, the one score a
+/// projection assignment ranks by, `scouting::signs::projection`), to a
+/// tenth.
+pub fn signs_points(ctx: &Ctx, i: usize) -> Option<f64> {
+    signs::projection(ctx.w, i).map(|x| (x * 10.0).round() / 10.0)
 }
 
 // --- Frame (FS17) ---------------------------------------------------------------------------

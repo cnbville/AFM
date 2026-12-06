@@ -148,7 +148,7 @@ const FR_COLLEGE = {
     { t: "A year ago", k: "ht_ago", r: true, tip: "His school's roster listing from the season nearest a year ago.", f: (r) => (r.grew ? `<span class="fr-num">${esc(r.grew.ht_ago)}</span><div class="fr-l2 fr-num">${esc(r.grew.wt_ago)} lb · ${r.grew.season} roster</div>` : frMute("No roster")) },
     { t: "Grown", k: "grew_in", r: true, tip: "Since that listing, against what the median boy his age grows over the same months.", f: (r) => (r.grew ? `<span class="fr-num">${r.grew.inches > 0 ? "+" : ""}${r.grew.inches} in</span>${r.grew.past ? ` ${frWord("Past his age", "hi")}` : ""}<div class="fr-l2 fr-num">${r.grew.pounds > 0 ? "+" : ""}${r.grew.pounds} lb · a boy his age ${r.grew.typical} in</div>` : frMute("—")) },
     { t: "A parent who played", k: "parent", f: (r) => (r.parent !== "No" ? esc(r.parent === "NFL" ? "NFL" : "College") : frMute("No")) },
-    { t: "Signs", k: "signs", wrap: true, f: (r) => (r.signs.length ? `<b class="fr-num">${r.signs.length}</b><div class="fr-l2 fr-wrap">${esc(r.signs.join(" · "))}</div>` : frMute("None")) },
+    { t: "Signs", k: "signs", wrap: true, tip: "His public signs of growth in points, the order a projection assignment works in: young for his class, long for his spot, still light, another sport, a parent who played, grown past his age.", f: (r) => (r.signs_pts != null && r.signs_pts > 0 ? `<b class="fr-num">${r.signs_pts.toFixed(1)}</b><div class="fr-l2 fr-wrap">${esc(r.signs.map((w, k) => (k ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" · ") || "")}</div>` : frMute("None")) },
     { t: "Could play", k: "proj", f: (r) => (r.proj ? `${esc(r.proj)}<div class="fr-l2">${esc(r.sure || "")}</div>` : frMute("Not seen")) },
   ] },
   production: { label: "Production", cols: () => [
