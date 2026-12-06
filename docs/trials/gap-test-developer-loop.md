@@ -215,4 +215,4 @@ AI staffs read upside only through the services; they judge a kid only at his sc
 
 ## Proposals
 
-Cain agreed to the problem list on 2026-12-06. The proposal is `docs/design/developer-loop.md`. Problem 13 came from Cain the same day; its lanes are DL13 and DL14 and a part of DL7.
+Cain agreed to the problem list on 2026-12-06. The proposal is `docs/design/developer-loop.md`. Problem 13 came from Cain the same day; its proposal is `docs/design/national-recruiting.md` (lanes NR1-NR15), with the full list of footprint and distance gates.

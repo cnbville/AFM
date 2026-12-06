@@ -1,0 +1,167 @@
+# National recruiting: the developer's loop beyond your state
+
+Proposal, 2026-12-06. Thread "Gap test: rewarding the developer mindset". It replaces the developer's loop's DL13 and DL14 (`docs/design/developer-loop.md`), which Cain found too thin:
+
+- "i don't want it to only show up during ground it needs a place in manual scouting searching too otherwise i'm at a severe dissavantage for out of state"
+- "feels too limited, like we're promoting 90% in state and only 10% out of state. It needs to be equally detailed and exhaustive"
+
+Everything here is the realistic default. Sizes are proposed, not confirmed, until each lane measures them. Each lane is one aspect with its own yes or no.
+
+## The goal in one line
+
+A staff that wants the raw 6-5 kid in Ohio, Houston or the Central Valley has as many ways to hear about him, see him, race for him and get credit for him as it has at home. It still costs more than at home: flights, time and a weaker name, as in real life.
+
+## What happens today (logged)
+
+Ground's mechanics are national. Any man can work any of the 208 areas, and a flight is priced (`ground/areas.rs`, `trip`; `ground/staff/beats.rs`, `set_areas`). But almost everything that starts a relationship or brings you a name reads your footprint or a distance cap. So the game copies your footprint forward, and growing it means grinding from zero by hand.
+
+| What | Where it stops | Code |
+|---|---|---|
+| The coordinator's map plan | An area's worth is its talent × (your footprint there + 0.6 at home) × 0.25 if it's a flight. A talent-rich state where you have no footprint is worth about nothing, so no man is ever proposed there. | `ground/staff/beats.rs`, `worth` |
+| Day-one standing | Pipelines, footprint and your men's own ties. Near 0 out of state. | `ground/standing.rs`, `derived` |
+| Whose news you keep | Your men's areas, else your state, footprint 0.3+ and 400 miles. | `ground/news.rs`, `region` |
+| Your clinic | Coaches within 400 miles. | `ground/scenes/coaches.rs`, `CLINIC_MILES` |
+| The state convention | Your state's coaches only. | `ground/scenes/coaches.rs` |
+| Spring game suite | Coaches within 400 miles. | `ground/scenes/campus.rs` |
+| Your camp | Board recruits within 400 miles. | `times::your_camp` |
+| Regional showcases | Rated kids, kids with offers or a fast track time. An unrated raw kid can't get in. | `times.rs`, `regional` |
+| Find recruits | Projection fields read "Not seen" without a file. No public sign of growth. | `lane_find/fields.rs`, `value` |
+| Assignments to a state or a group | Ranked by 2 × stars + 3 × footprint. | `scouting/dept.rs`, `recruits_where` |
+| The board | Offers, visits, commits, Ground leads, three-stars and up. | `scouting/dept.rs`, `watch` |
+
+The people kinds a national staff leans on already exist (junior college and prep coaches, trainers, 7v7 directors, families; `ground/people.rs`, `Kind`). But you meet them only in the areas your men work.
+
+**The AI side (logged, cause not proven):** the top 10 programs sign 45% of their class out of state (real about 55%) (`docs/reference/how-it-works/ground.md`, the class-strength line). Lane NR15 measures whether the same cause is behind it.
+
+## How real staffs recruit away from home
+
+Each stage of the loop has its own national channels:
+
+| Stage | At home (Ground, built) | Away from home (this proposal) |
+|---|---|---|
+| Who covers it | Your men's areas, day one from your pipelines | NR1 the map by talent, NR2 the national power schools |
+| Who tells you | Head coaches, counselors, trainers, families you know | NR3 your tree, NR4 junior college and prep coaches, NR5 your players from away, NR6 7v7 directors and trainers |
+| Who comes to you | Camp, junior days, clinic within 400 miles | NR7 the kids who reach out, NR8 the national convention and clinics, NR9 your camp by your name |
+| Where you see him | School visits, Friday nights, evaluation days | NR10 satellite camps, NR11 the open combine circuit, NR12 track meets and basketball circuits |
+| Your desk | The film room, Find recruits | NR13 signs of growth in Find, NR14 your staff's national film |
+| The race, the clock, credit | DL5, DL6, DL9 | The same lanes, read wherever the kid is (below) |
+| The AI | Ground's G9 | NR15 the same channels for every staff, measured |
+
+## Each lane
+
+### NR1: the map reads talent, not footprint
+
+- **The coordinator's plan** weighs an area by its talent at the positions your class needs × your pull there. Your pull is what a kid from there weighs: your name at his level, the distance in his own closeness curve, and your pipelines. Flights cost what they cost. Footprint stops being a gate and becomes one part of your pull (`beats.rs`, `worth`).
+- **The metro trip:** in an evaluation period, a man flies to a dense metro and works 4-6 schools a day for 2-3 days. The built schools-a-day already reads density; the plan now proposes the trip.
+- **Whose news you keep** follows every area a man worked this year and every place you have a find, not only your state (`news.rs`, `region`).
+- **Example:** "Hudson: Houston, three days in May. 22 of last year's FBS signees came from there; we're Known with two head coaches."
+
+### NR2: the national power schools
+
+- **Real:** IMG, Mater Dei, St. John Bosco, St. Thomas Aquinas and the like have kids from many states. Every top program's men go through there.
+- **In the game:** the world's national schools (already in the hunt, `world/hunt/ai.rs`, `schools`) are a node on everyone's map. Standing there is crowded: many staffs are Known, and the head coach's attention is split.
+- **What it pays:** word from there travels to the home areas of its kids, not only its own area. So a find there opens doors in three states.
+- **Example:** "Bosco's coach is Known with 31 programs. You're one of them since the junior day."
+
+### NR3: your tree, nationally
+
+- **Real:** your old players and assistants coach high school and junior college all over the country. They call their old coach first.
+- **In the game:** day one already gives them points (`derived`: 30 for a former player, 40 for a man who coached him). Now they call: a tree man with a raw kid calls you as a Known or better coach would, wherever he is, and DL1's projection naming applies to him.
+- **Grows by itself:** every player you coach who becomes a coach adds a node. A long career builds a national web.
+- **Example:** "Marcus Bell, your linebacker in 2029, now coaches in Toledo: 'Coach, I've got a 6-6 sophomore who doesn't know how good he can be.'"
+
+### NR4: junior college and prep school coaches
+
+- **Real:** the Kansas, Mississippi and California junior colleges, and post-grad prep schools, hold kids from every state: late bloomers, academic cases, the kid who grew a year late. That is the developer's gem's second chance.
+- **In the game:** these coaches (`Kind::Juco`, `Kind::Prep`) are tellers whose kids come from everywhere. Their agenda is "homes for his kids moving up" (`people.rs`), so a staff that takes his raw kids and develops them gets his calls first.
+- **Example:** "Hutchinson's coach: 'A 6-4 kid from Detroit, 210 last year, 245 now. Grades sent him here. Nobody's on him yet.'"
+
+### NR5: your players from away
+
+- **Real:** an out-of-state player tells you about his old teammates, his 7v7 teammates, his cousin.
+- **In the game:** each of your players is a person with his own ties back home (built for families and cousins, `ground/people.rs`). He becomes a teller for his home school and his 7v7 team. His word weighs by his bond with you and how he's doing with you.
+- **Example:** "Your freshman from Tulsa: 'My old school has a sophomore corner, all arms. Nobody's seen him because he's on JV.'"
+
+### NR6: 7v7 directors and trainers on the national circuit
+
+- **Real:** NCAA rules keep college coaches away from non-scholastic 7v7 events (checked against each era's rules in the lane). The directors send tape and call instead. Trainers' clients span states.
+- **In the game:** the directors and trainers (`Kind::SevenOnSeven`, `Kind::Trainer`) send their teams' tape and names to the staffs they know. Their agenda is "offers for his players" (`people.rs`), so they push their best-now kids first. A director you trust tells you about the raw one too.
+- **Example:** "The Florida Fire director sends you 14 names. Your recruiting staff flags one: a receiver who has grown 3 inches since last spring."
+
+### NR7: the kids who reach out to you
+
+- **Real:** every staff gets thousands of questionnaires, emailed Hudl links and social messages from kids nationwide. The recruiting staff sorts them, and a good sorter finds gems.
+- **In the game:** each week, kids who want your school send their tape, more of them the bigger your name, by era (online film from 2008 as the film rules read; social messages from about 2012, proposed, not confirmed). Your recruiting staff (`world/departments.rs`) sorts them by its eye and your instruction (best now or projection). The ones that pass land on your desk with a film look attached.
+- **Example:** "Monday: 212 kids reached out. Your director flagged 3. One is a 6-6 Kansas junior with basketball tape and a 4.7 laser time."
+
+### NR8: the national convention and clinics
+
+- **Real:** the AFCA convention in January draws coaches from every state, and staffs speak at clinics far from home.
+- **In the game:** January's convention gives you an hour in the hallway with coaches from every state, the ones who know you or your tree first. You can speak at an out-of-state clinic in the spring and meet that state's coaches. Your own clinic draws by your name, not 400 miles (`coaches.rs`, `CLINIC_MILES`).
+- **Example:** "At the convention, three Ohio head coaches stop you after your talk on your developmental lifting program."
+
+### NR9: your camp by your name
+
+- **Real:** a big program's camp draws kids from 30 states; families pay to fly in.
+- **In the game:** your camp's draw reads your name, the kid's family money and his distance, open to any kid who signs up, not only your board within 400 miles (`times::your_camp`). Each camper is measured and timed that day.
+- **Example:** "June 14: 1,140 campers from 23 states. A 6-5 junior from Indiana with no offers ran a 4.6."
+
+### NR10: satellite camps
+
+- **Real:** staffs work camps in other states, at other schools' camps. The NCAA's April 2016 ban was rescinded weeks later, and conference rules have changed over the years (checked by the lane).
+- **In the game:** in June you can send a man to work a camp in another state, or co-host one with a partner school. Any kid in range can come, and each is measured and timed.
+- **Example:** "A satellite camp in Atlanta with a Division II partner: 400 kids measured. Two of them are on nobody's board."
+
+### NR11: the open combine circuit
+
+- **Real:** regional combines are open to any kid who pays. Their results are public.
+- **In the game:** regional showcases (`times.rs`, `regional`) take any kid whose family can make the trip, not only rated ones, offers or fast track times. Results are public in Find. A staff man at one sees every kid there, sorted by your instruction.
+- **Example:** "Dallas regional: 640 tested. Your man's sheet has a 6-4 safety with a 38-inch vertical and no stars."
+
+### NR12: track meets and basketball circuits
+
+- **Real:** state track results are public, and basketball circuits show big bodies who move.
+- **In the game:** state meet results and the basketball circuit's top bodies become lists your recruiting staff reads each spring, sorted by your instruction. A name on a list gets a film look of his football tape, if he has any.
+- **Example:** "From the Ohio state meet: a 6-5 hurdler, 14.2, plays football at a small school. One game of tape."
+
+### NR13: signs of growth in Find recruits
+
+- **Searchable with no file**, the signs real staffs see on a profile:
+  - grew since last year (listed height and weight a year ago against today; the lane keeps last year's listing);
+  - a parent who played college or pro football (the stored bloodline, `world/background.rs`);
+  - the ones already there: young for his class, other sports and their marks, listed size, recorded times.
+- **A saved search keeps watching** (built: `lane_find/saved.rs`), so a kid who grows three inches comes to you.
+
+### NR14: your staff's national film
+
+- **Send to film from the search:** tick rows in Find and send them to your personnel's film study. They work that list first on Mondays (`dept.rs`, `college_day`). Or "Quick look" each from your own hours (`own.rs`, `watch_film`). Either way his file gets a film look, so "Could play", Frame and Room to grow fill in.
+- **Assignments take what to look for:** best now (today's order) or projection. Projection ranks by your staff's ceiling read where it has one, else NR13's signs, never stars or footprint (`dept.rs`, `recruits_where`).
+- **Example:** "Reed, Ohio, projection": on Thursday he's at a two-star 6-5 junior's practice, not the four-star's.
+
+### NR15: every staff on the same channels
+
+- **The AI:** every staff gets NR1-NR14 by its own makeup: a national brand works the metro trips and power schools, a developer staff sorts its inbox for projection, a regional staff stays near home.
+- **The measure:** how far kids go (the share of each tier's class from out of state, against the real share) and who finds the raw kids. On a world before it merges (cost on the brief, Cain's yes first). It goes with DL6, which also changes the world's recruiting.
+
+## The race, the clock and credit away from home
+
+These lanes already exist in `docs/design/developer-loop.md`. They now read every kid wherever he is:
+
+- **DL5, the clock:** on any kid you are ahead on, on his recruit file and the lead card. It names who is Home with his coach: "Ole Miss is Home with his coach. You're a Stranger. His camp is the 14th."
+- **DL6, rivals who project:** a far rival's men can find him too, through the same channels.
+- **DL9, credit:** a bloom far from home reaches that area's coaches by word, and your tree. Your finder record shows where your finds came from.
+
+## Lanes and order
+
+One lane a fresh thread; lanes with no arrow between them run at once. The waves fit into the developer's loop's own waves.
+
+| Wave | Lanes | Why then |
+|---|---|---|
+| 1 | NR13, NR14 | Your desk: only your seat's screens and staff, no world change. |
+| 2 | NR1, NR3, NR5, NR7 | Your map and your people. Your seat only. They read DL1's projection naming. |
+| 3 | NR2, NR4, NR6, NR8, NR9, NR10, NR11, NR12 | New national channels. They change who sees whom. |
+| 3 | NR15 with DL6 | The AI on the same channels, one world measure for all of wave 3 (Cain's yes on its cost). |
+
+## Cain's answers
+
+None yet.
