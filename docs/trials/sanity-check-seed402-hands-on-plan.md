@@ -277,6 +277,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess: S small, M 
 - **The build.** The first stop after a game is the morning after, and it opens one page: the keys check, your calls against your staff's, J21's lines, your fourth downs, the trainers, and the door to the team talk. Every part is the built view with a door to its full screen. Full screens stay full. The page leaves room for the two designed parts that are not built: the postgame talk and the next day's position grades (`docs/design/game-day.md`, topic 11).
 - **The proof.** A screen test after a win and after a loss, at each seat, and after a game your staff ran.
 - Starts with one mock-up for Cain's yes, as J14 did.
+- **Mock-up (2026-12-06).** https://claude.ai/artifact/N44zLPCSfWqLPj9KPdrUbs, sources in the project folder at `afm/sanity-check-402/j22-j23-mockup/`. The morning after the UConn win you called (Sun 29 Aug 2027) and after the Michigan State loss your staff ran (Sun 12 Sep 2027, numbers read from the save), with J23's row on Home and its states through the week. Waiting on Cain's yes; its picks are proposed, not confirmed.
 
 #### J23. This week's unused levers, on Home
 

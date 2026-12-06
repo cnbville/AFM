@@ -490,6 +490,7 @@ Found by the multi-season realism audit of the seed 321 world, 2026-11-24 (`docs
 
 ## UI
 
+- **Time of possession breaks after overtime** (medium). The postgame notes for Louisville 38, Michigan State 44 in overtime (seed 402 save, Sat 11 Sep 2027) read Michigan State's possession as "16666694:34". `views::possession` takes each play's clock minus the next play's in the same quarter; overtime plays are untimed, which likely feeds it a clock that is not a time. Found drawing the J22 mock-up; not traced.
 - **No word when the film list's tapes are watched** (low). Your personnel staff's Monday on the film list (NR14) leaves looks in each file, but no inbox line says who was watched or what the staff saw: you find out from the "Film" tag going away in Find recruits. Same thread.
 - **Unit identity has no screen** (medium). No room view says what a unit is built on or who fits it, no "fits beside" line on a recruit or prospect, no double-team rate, no line for what the market misses, no camp read of how a kid takes coaching, no developer record for a program or coach, and at the NFL seat no "who we passed on". Gap test, `docs/trials/gap-test-scouting-eye-unit-identity.md`.
 - **A lead's choices show no clock** (medium). The lead card's risks are fixed sentences (`lane_leads.rs`, `word`); his next showcase, the services' next update, each news kind's public lag and who has heard are known but not shown on the choice. Gap test (developer loop), `docs/trials/gap-test-developer-loop.md`.
