@@ -1114,6 +1114,7 @@ fn a_transfer_has_his_old_team_s_tape_and_a_redshirt_his_high_school_s() {
         pos,
         games: 10,
         s: [0; crate::world::hs_year::HS_STAT_COUNT],
+        listed: 0,
     };
     w.people[i].hs_lines.push(line);
     assert_eq!(tape::source(&w, i), Ok(tape::Source::OldSchool(h, year)));
@@ -1457,7 +1458,7 @@ fn your_own_tape_reads_what_his_record_barely_tested() {
     s[H::SnapsOff as usize] = 500;
     s[H::Rec as usize] = 4;
     let year = w.year as i16 - 1;
-    let line = |s| vec![crate::world::hs_year::HsLine { year, school: h as u32, pos: P::TE, games: 10, s }];
+    let line = |s| vec![crate::world::hs_year::HsLine { year, school: h as u32, pos: P::TE, games: 10, s, listed: 0 }];
     w.people[i].hs_lines = line(s);
     let f = footage::footage(&w, i);
     let routes = f.role[footage::ROUTES];

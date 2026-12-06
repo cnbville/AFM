@@ -398,3 +398,87 @@ fn every_week_names_the_goals_it_serves_off_the_scoreboard() {
         }
     }
 }
+
+/// Developer's loop DL7: the week's road weighs a board recruit by your
+/// staff's own read of what he'll be against your level's starter bar,
+/// with his stars as the sign of who else wants him; until your staff has
+/// a report on him, by his stars alone.
+#[test]
+fn the_road_weighs_a_kid_by_your_staffs_read_of_what_he_will_be() {
+    use crate::attributes::Attributes;
+    let (mut w, prog, _) = college();
+    let mon = spring_monday(&w);
+    w.today = mon;
+    let season = w.dates.season;
+    let kids: Vec<usize> = (0..w.people.len())
+        .filter(|&i| w.people[i].stage == Stage::HighSchool && w.people[i].class_of > season)
+        .take(3)
+        .collect();
+    let (gem, star, unread) = (kids[0], kids[1], kids[2]);
+    // A raw two-star who will grow far past your bar, a four-star who has
+    // grown all he will and sits well under it, a four-star nobody of yours
+    // has a report on.
+    for (i, stars, now, ceiling) in [(gem, 2, 40.0, 95.0), (star, 4, 25.0, 25.0), (unread, 4, 60.0, 60.0)] {
+        let p = &mut w.people[i];
+        p.stars = stars;
+        p.player.attributes = Attributes::filled(now);
+        p.player.ceilings = Attributes::filled(ceiling);
+    }
+    // A coach of yours saw the first two at practice five weeks ago: his
+    // reports are written.
+    let man = road::men(&w, prog)[0];
+    for i in [gem, star] {
+        let id = w.people[i].player.id;
+        dept::add(&mut w, id, COACH + man as u32, Kind::Practice, mon.add(-35));
+    }
+    let g = road::kid_weight(&w, prog, gem);
+    let s = road::kid_weight(&w, prog, star);
+    let u = road::kid_weight(&w, prog, unread);
+    assert_eq!(u, 4.0, "no report: a four-star weighs what his stars do");
+    // At the read's top step a kid weighs eight times your usual stars'
+    // weight, times the square root of his stars against them; at the
+    // bottom a quarter.
+    assert!(g >= 8.0 - 1e-9, "the raw two-star your staff reads far over the bar: {g}");
+    assert!(s <= 1.0 + 1e-9, "the four-star it reads far under it: {s}");
+}
+
+/// Developer's loop DL7: a two-star your man calls special stops your
+/// evening. His first look at a kid under the stars you usually sign whom
+/// your staff now reads over your bar makes his night call one that
+/// matters, and he says why.
+#[test]
+fn a_night_call_stops_your_evening_for_a_low_star_your_man_calls_special() {
+    use crate::attributes::Attributes;
+    let (mut w, prog, _) = college();
+    let mon = spring_monday(&w);
+    run(&mut w, mon, 1);
+    let r = w.ground.week.roads.iter().find(|r| r.days & 2 != 0).cloned().expect("a man out Tuesday");
+    let i = (0..w.people.len())
+        .find(|&i| {
+            w.people[i].stage == Stage::HighSchool
+                && w.high_schools[w.people[i].hs].ground_area == r.area
+                && !w.scouting.dept.looks.contains_key(&w.people[i].player.id)
+        })
+        .expect("a kid nobody of yours has looked at in his area");
+    // A one-star on your board (you offered him) who'll grow far past your bar.
+    let p = &mut w.people[i];
+    p.stars = 1;
+    p.cal.offers.push(prog);
+    p.player.attributes = Attributes::filled(40.0);
+    p.player.ceilings = Attributes::filled(95.0);
+    let h = w.people[i].hs as u32;
+    w.ground.week.roads.iter_mut().find(|x| x.man == r.man).unwrap().focus = vec![h];
+    run(&mut w, mon.add(1), 1);
+    let night = w
+        .ground
+        .week
+        .log
+        .iter()
+        .find(|x| x.kind == DoneKind::NightCall && x.man == Some(r.man) && x.date == mon.add(1))
+        .cloned()
+        .expect("his night call");
+    assert!(night.ids.contains(&w.people[i].player.id), "he saw him: {}", night.text);
+    assert!(night.matters, "{}", night.text);
+    let last = crate::world::names::surname_of(&w.people[i].name);
+    assert!(night.text.contains(&format!("I know he's a one-star, but {last} can start for us.")), "{}", night.text);
+}
