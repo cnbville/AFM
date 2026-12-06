@@ -233,6 +233,11 @@ fn suspended(r: &Reader, m: &Man) -> Option<Point> {
     {
         let team = m.team?;
         let left = r.games(team).iter().filter(|g| g.0 >= r.today && g.0 <= *through).count();
+        // Held by your staff for your ruling while you were away (J19): out
+        // until you rule, by no ruling of yours yet.
+        if why == crate::world::folk::arrests::HELD {
+            return Some(Point::new(Kind::Suspended).state("by", "staff").state("ruled", "no").topic("you"));
+        }
         let mut pt = Point::new(Kind::Suspended).due(*through).state("by", "you").topic("you");
         if left > 0 {
             pt = pt.count("games", left as i64);
@@ -256,7 +261,7 @@ fn suspended(r: &Reader, m: &Man) -> Option<Point> {
 /// The entries of `folk.out` your discipline wrote (the store also holds
 /// a family leave and a rest).
 fn discipline_words(why: &str) -> bool {
-    ["suspended", "sat out", "deactivated"].iter().any(|k| why.starts_with(k))
+    ["suspended", "sat out", "deactivated", "held out"].iter().any(|k| why.starts_with(k))
 }
 
 /// A team-rule break: one waiting on your ruling, or one you ruled on in

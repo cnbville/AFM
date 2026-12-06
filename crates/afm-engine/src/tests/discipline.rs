@@ -316,6 +316,7 @@ fn a_broken_booster_promise_costs_more_than_his_trust() {
         date: w.today,
         star: false,
         court: false,
+        held: 0,
     });
     w.today = due;
     talks::day(&mut w, due);
@@ -456,4 +457,147 @@ fn scenes_for_review() {
     if let Ok(path) = std::env::var("AFM_L8_DUMP") {
         std::fs::write(path, serde_json::to_string_pretty(&out).unwrap()).unwrap();
     }
+}
+
+/// The arrest meeting `courts::amateur` files for the next morning, not
+/// opened (the clock reaches it, or doesn't).
+fn arrest_filed(w: &mut World, i: usize, what: &str) -> Scene {
+    let before = w.folk.scenes.len();
+    courts::amateur(w, i, what, 1);
+    w.folk.scenes[before..]
+        .iter()
+        .find(|s| s.kind == Kind::Discipline && s.b == arrests::ARREST)
+        .cloned()
+        .expect("the arrest comes to you")
+}
+
+/// Hands-on J19: an arrest while you are away (a holiday) leaves the man
+/// held out with no ruling; back, the ruling is the first of your open
+/// decisions and nothing lapses it; the games he sat while held count
+/// toward the ruling you make, and yours is the one in force.
+#[test]
+fn an_arrest_while_you_are_away_waits_for_your_ruling() {
+    use crate::world::decisions;
+    let (mut w, p, v) = room(3);
+    let who = id(&w, v[0]);
+    let s = arrest_filed(&mut w, v[0], "a DUI");
+    // Away for a few days: the clock passes the meeting.
+    let start = w.today;
+    while !w.folk.scenes.iter().any(|x| x.id == s.id && arrests::is_held(&w, x)) {
+        assert!(w.today < start.add(10), "the sweep reaches the meeting");
+        let until = w.today.add(3);
+        crate::world::clock::holiday_to(&mut w, until);
+    }
+    let held = w.folk.scenes.iter().find(|x| x.id == s.id).cloned().unwrap();
+    assert!(!held.done, "nobody ruled for you");
+    assert!(held.handed.is_none());
+    assert!(!w.folk.rules.arrests.iter().any(|r| r.id == who), "no ruling while you are away");
+    assert!(rules::sitting(&w, who, w.today) && rules::sitting(&w, who, w.today.add(60)), "held out until you rule");
+    let since = arrests::held_since(&w, who).expect("the hold");
+    // Your staff's morning report has it.
+    assert!(
+        w.front_office
+            .report
+            .acts
+            .iter()
+            .any(|a| a.who.as_ref().is_some_and(|x| x.0 == who) && a.what.starts_with("Held")),
+        "{:?}",
+        w.front_office.report.acts.iter().map(|a| &a.what).collect::<Vec<_>>()
+    );
+    // Back: it is the first open decision, and a week on it still waits.
+    let first = decisions::open(&w).into_iter().next().expect("an open decision");
+    assert_eq!(first.source, decisions::Source::Meeting(s.id));
+    assert_eq!(first.kind, decisions::RULING_WAITS);
+    assert!(first.by.is_none(), "nothing lapses it");
+    let later = w.today.add(8);
+    scene::day(&mut w, later);
+    assert!(arrests::is_held(&w, w.folk.scenes.iter().find(|x| x.id == s.id).unwrap()), "the sweeps leave it to you");
+    // Two of his team's games pass while he is held.
+    let team = Team::College(p);
+    let games: Vec<Date> = crate::world::folk::facts::team_games(&w, team)
+        .iter()
+        .map(|g| g.0)
+        .filter(|&d| d >= since && d >= w.today)
+        .take(2)
+        .collect();
+    assert_eq!(games.len(), 2, "the season has games ahead");
+    w.today = games[1].add(1);
+    let open = scene::open(&mut w, s.id).unwrap();
+    let text = text_of(&open);
+    assert!(text.contains("held him out") && text.contains("missed 2 games"), "{text}");
+    assert!(text.contains("Your staff's standard") && text.contains("The usual measure for a DUI"), "{text}");
+    // A game for a first DUI, and he has sat two: heavy already.
+    let sit = open.picks.iter().find(|x| x.code == 521).unwrap();
+    assert!(sit.hint.contains("Heavy"), "{}", sit.hint);
+    // Your ruling: a game. The two he sat cover it, so he is back.
+    let done = scene::answer(&mut w, s.id, 521).unwrap();
+    assert!(done.done);
+    assert!(!rules::sitting(&w, who, w.today), "served while held: {:?}", w.folk.out);
+    assert!(arrests::held_since(&w, who).is_none(), "the hold ends with your ruling");
+    let r = w.folk.rules.arrests.iter().rev().find(|r| r.id == who).unwrap();
+    assert_eq!((r.response, r.held, r.court), (Response::BenchGame, 2, false), "yours is the one in force");
+}
+
+/// Hands-on J19: a ruling you hand to your staff yourself is still theirs
+/// to make, as before.
+#[test]
+fn an_arrest_you_hand_on_is_your_staffs_to_rule() {
+    let (mut w, _, v) = room(2);
+    let who = id(&w, v[0]);
+    let s = arrest_filed(&mut w, v[0], "an arrest after a fight");
+    w.today = s.date;
+    let done = scene::hand(&mut w, s.id).unwrap();
+    assert!(done.done);
+    assert!(arrests::held_since(&w, who).is_none());
+    let r = w.folk.rules.arrests.iter().rev().find(|r| r.id == who).expect("your staff ruled");
+    assert_eq!(r.response, Response::Indefinite, "their standard for violence");
+}
+
+/// Hands-on J19: the arrest of a starter is a huge moment of yours, so a
+/// holiday comes back for it before the ruling.
+#[test]
+fn a_starters_arrest_brings_a_holiday_back() {
+    let (mut w, _, v) = room(2);
+    let who = id(&w, v[0]);
+    w.people[v[0]].last_role = Some(PlayingTime::Starter);
+    let s = arrest_filed(&mut w, v[0], "a DUI");
+    let line = w
+        .calendar
+        .events
+        .get(&s.date)
+        .and_then(|l| l.iter().find(|e| e.rule == scene::CAL_RULE && e.text.contains("arrested")));
+    assert_eq!(line.map(|e| e.loud), Some(crate::calendar::Loudness::Huge));
+    let until = w.today.add(6);
+    let back = crate::world::clock::holiday_to_with(&mut w, until, &mut |_| {});
+    assert_eq!(back.day, s.date, "back the morning of the ruling: {:?}", back.why);
+    assert!(back.why.iter().any(|x| x.contains("arrested")), "{:?}", back.why);
+    let open = w.folk.scenes.iter().find(|x| x.id == s.id).unwrap();
+    assert!(!open.done && !arrests::is_held(&w, open), "it is yours to rule, nobody has held it");
+    assert!(!w.folk.rules.arrests.iter().any(|r| r.id == who));
+}
+
+/// Hands-on J19: his case settles while he is still held and you never
+/// ruled: the arrest meeting closes, and the court day reads the hold as
+/// time out.
+#[test]
+fn a_case_settled_while_he_is_held_comes_back_as_the_court_day() {
+    let (mut w, _, v) = room(2);
+    let who = id(&w, v[0]);
+    let s = arrest_filed(&mut w, v[0], "a DUI");
+    w.today = s.date;
+    let d = s.date.add(1);
+    scene::day(&mut w, d);
+    assert!(arrests::held_since(&w, who).is_some());
+    let case = w.folk.courts.open.iter().position(|c| c.id == who).unwrap();
+    let opened = w.folk.courts.open[case].opened;
+    let c = w.folk.courts.open.remove(case);
+    w.folk.courts.closed.push(Case { step: Step::Closed, outcome: Some("dropped".into()), ..c });
+    arrests::settled(&mut w, who, opened, Outcome::Dropped);
+    assert!(w.folk.scenes.iter().find(|x| x.id == s.id).unwrap().done, "the arrest meeting closes");
+    let court = w.folk.scenes.iter().find(|x| x.b == arrests::COURT && x.a == who as u64).cloned().unwrap();
+    let court = scene::open(&mut w, court.id).unwrap();
+    let codes: Vec<u32> = court.picks.iter().map(|p| p.code).collect();
+    assert_eq!(codes, vec![530, 531], "a cleared man held out: reinstate him or not");
+    scene::answer(&mut w, court.id, 530).unwrap();
+    assert!(arrests::held_since(&w, who).is_none() && !rules::sitting(&w, who, w.today), "reinstated");
 }

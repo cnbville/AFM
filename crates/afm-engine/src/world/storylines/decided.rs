@@ -184,6 +184,41 @@ pub(crate) fn ruled(w: &mut World, team: Team, id: u32, resp: Response, why: Why
     told
 }
 
+/// Your staff holds him out of team activities while you are away, with
+/// no ruling (hands-on J19): a fact on the record in the stories he is in.
+/// It decides nothing, so his off-field story still waits on the decision
+/// on his status (no `Next`). Returns whether a story told it.
+pub(crate) fn held(w: &mut World, team: Team, id: u32) -> bool {
+    if w.storylines.open.is_empty() {
+        return false;
+    }
+    let key = super::team_key(team);
+    let who = Who::Player(id);
+    let list = stories_of(w, key, who);
+    let Some(i) = super::pi(w, id).filter(|_| !list.is_empty()) else { return false };
+    let text = cap(format!(
+        "{} held {} out of team activities following his arrest; a decision on his status is pending.",
+        team_in_text(w, key),
+        w.people[i].name
+    ));
+    let today = w.today;
+    let mut told = false;
+    for (sid, _) in list {
+        let Some(s) = w.storylines.get(sid) else { continue };
+        let me = at(s, who);
+        if noted(s, me, today) {
+            continue;
+        }
+        let public_story = s.public;
+        super::beat(w, sid, BeatKind::Fact, Voice::World, me, BeatKind::Fact.heat(), text.clone(), Next::None);
+        if public_story {
+            super::tell::post_beat(w, sid);
+            told |= heard(w, sid);
+        }
+    }
+    told
+}
+
 /// What a ruling leaves next for his off-field story.
 fn next_of(resp: Response, why: Why, until: Option<Date>) -> Next {
     match resp {
