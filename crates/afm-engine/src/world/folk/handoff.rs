@@ -189,6 +189,11 @@ pub fn label(w: &World, s: &Scene) -> (Tone, String) {
 /// the standard or skip it falls to (the open-decisions list,
 /// `world::decisions`). Cheap: no projection is run.
 pub fn if_not(w: &World, s: &Scene) -> String {
+    // The clock's sweep holds an arrested man for your ruling (J19); only a
+    // hand-off of yours lets the staff rule.
+    if arrests::interim(s) {
+        return "Your staff holds him out of games and rules nothing: the ruling waits for you.".into();
+    }
     match s.kind {
         Kind::OneOnOne | Kind::FlightRisks => with_aim(w, s, taker(&label(w, s).1)),
         k if k.is_pitch() => taker(&label(w, s).1),
