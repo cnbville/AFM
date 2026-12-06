@@ -48,6 +48,7 @@ mod ground;
 mod ground_areas;
 mod ground_campaign;
 mod ground_clock;
+mod ground_eye;
 mod ground_favors;
 mod ground_leads;
 mod ground_people;

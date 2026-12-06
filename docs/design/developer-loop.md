@@ -46,6 +46,8 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 
 ### DL2: you notice what's there
 
+**Built 2026-12-06** (`world/ground/scenes/eye.rs`; how it works in `docs/reference/how-it-works/ground.md`, "Lane DL2"). The build's own picks, proposed, not confirmed: a thing shows only 0.85 spreads above his class at his position; a group read shows a spread or more either way, with a miss of 1.5 − 0.05 × eye; the subtleties of work ethic and following (0.45) and of taking coaching, aptitude and a knack (0.7); the night call's practice set from April, May and the fall; the one-on-one pit as its own stop at your camp.
+
 - **What each place can show:**
   - the weight room: strength, lower body, work ethic, how the others follow him;
   - practice: motor, blocking, hands, toughness, taking coaching;
