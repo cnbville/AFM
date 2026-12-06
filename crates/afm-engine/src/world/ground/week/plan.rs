@@ -99,18 +99,24 @@ fn day_order(open: &[(u32, Window)]) -> Vec<u32> {
     v
 }
 
-/// What each area holds for your board this week, and which of its
-/// recruits nobody of yours has seen in person.
-fn area_need(w: &World, prog: usize, d: Date) -> (Vec<f64>, std::collections::HashMap<usize, Vec<usize>>) {
+/// What each area holds for your board this week (each recruit by your
+/// staff's read of him, `road::kid_weight`), your board by school, and
+/// each recruit's weight.
+fn area_need(
+    w: &World,
+    prog: usize,
+    d: Date,
+) -> (Vec<f64>, std::collections::HashMap<usize, Vec<usize>>, road::Weights) {
     let board = dept::watch(w, prog);
     let by_school = road::board_by_school(w, &board);
+    let wt = road::weights(w, prog, &by_school);
     let since = road::recruiting_year(d);
     let mut need = vec![0.0f64; areas::table().len()];
     for (&h, kids) in &by_school {
         let a = w.high_schools[h].ground_area as usize;
-        need[a] += road::school_need(w, kids, since);
+        need[a] += road::school_need(w, kids, &wt, since);
     }
-    (need, by_school)
+    (need, by_school, wt)
 }
 
 /// The best area for a set of kids (an assignment): where most of them are.
@@ -180,7 +186,7 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
     if budget == 0 {
         return Vec::new();
     }
-    let (need, by_school) = area_need(w, prog, monday);
+    let (need, by_school, _) = area_need(w, prog, monday);
     let order = day_order(&open);
     // Each man's area and reason, in priority.
     let mut picks: Vec<(usize, u16, f64, String, Vec<u32>)> = Vec::new();
@@ -372,7 +378,11 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
 /// road): coaches slipping, coaches one contact from Known with a kid on
 /// your board, and the ones in areas nobody of yours reaches this week.
 fn draft_calls(w: &World, prog: usize, monday: Date) -> Vec<Planned> {
-    let (_, by_school) = area_need(w, prog, monday);
+    let (_, by_school, wt) = area_need(w, prog, monday);
+    let weight = |i: usize| wt.get(&i).copied().unwrap_or(0.0);
+    // A kid worth a call where nobody of yours goes: what a three-star
+    // weighed, now by your staff's read (`road::kid_weight`).
+    let call_worth = 2.0;
     let covered: Vec<u16> = w.ground.week.roads.iter().map(|r| r.area).collect();
     let talent = standing::talents(w);
     let mut cand: Vec<(f64, Who, String)> = Vec::new();
@@ -399,7 +409,7 @@ fn draft_calls(w: &World, prog: usize, monday: Date) -> Vec<Planned> {
     let since = road::recruiting_year(monday);
     for (&h, kids) in &by_school {
         let Some(who) = people::head_coach_of(w, h) else { continue };
-        let best = kids.iter().copied().max_by_key(|&i| (w.people[i].stars, std::cmp::Reverse(i)));
+        let best = kids.iter().copied().max_by(|&a, &b| weight(a).total_cmp(&weight(b)).then(b.cmp(&a)));
         let Some(best) = best else { continue };
         let q = &w.people[best];
         let lv = standing::level(w, prog, who);
@@ -418,7 +428,8 @@ fn draft_calls(w: &World, prog: usize, monday: Date) -> Vec<Planned> {
                 format!("One more contact and he gives you his list: his {}{stars}", q.name),
                 &mut cand,
             );
-        } else if !covered.contains(&w.high_schools[h].ground_area) && lv < Level::Trusted && q.stars >= 3 {
+        } else if !covered.contains(&w.high_schools[h].ground_area) && lv < Level::Trusted && weight(best) >= call_worth
+        {
             let seen = if road::seen(w, best, since) { "" } else { ", nobody's seen him in person" };
             add(
                 1.0 + t.ln_1p(),

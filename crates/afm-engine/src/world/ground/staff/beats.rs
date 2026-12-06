@@ -156,10 +156,11 @@ pub fn propose(w: &World, prog: usize, d: Date) -> Proposal {
     let talent = standing::talents(w);
     let board = crate::world::scouting::dept::watch(w, prog);
     let by_school = road::board_by_school(w, &board);
+    let wt = road::weights(w, prog, &by_school);
     let since = road::recruiting_year(d);
     let mut need = vec![0.0f64; areas::table().len()];
     for (&h, kids) in &by_school {
-        need[w.high_schools[h].ground_area as usize] += road::school_need(w, kids, since);
+        need[w.high_schools[h].ground_area as usize] += road::school_need(w, kids, &wt, since);
     }
     let value = worth(w, prog, &by_area, &talent, &need);
     let mut order: Vec<u16> = (0..value.len() as u16).filter(|&a| value[a as usize] > 0.05).collect();

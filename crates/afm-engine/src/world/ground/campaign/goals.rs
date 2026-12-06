@@ -1183,7 +1183,7 @@ pub fn fits(w: &World, prog: usize, i: usize) -> bool {
 
 /// The ceiling a starter at your level needs (the file's tier words:
 /// Power 68, FBS 61, FCS 54, below 48).
-fn starter_bar(w: &World, prog: usize) -> f64 {
+pub(crate) fn starter_bar(w: &World, prog: usize) -> f64 {
     let p = &w.programs[prog];
     match p.division {
         Division::FBS if p.power_conference(w.year) => 68.0,

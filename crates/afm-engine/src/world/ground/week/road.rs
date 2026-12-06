@@ -224,8 +224,53 @@ pub fn flights_words(n: u32) -> String {
 
 // --- A day on the road --------------------------------------------------------------------
 
-/// A recruit's weight on the road: by stars, for picking schools.
+/// A recruit's weight on the road by his stars (zero to five): the sign
+/// of who else will want him, and his whole weight until your staff has a
+/// report on him.
 const WEIGHT: [f64; 6] = [0.5, 0.5, 1.0, 2.0, 4.0, 8.0];
+
+/// Points of your staff's ceiling read over your level's starter bar that
+/// double a recruit's weight on the road (developer's loop DL7; proposed,
+/// not confirmed).
+pub const PROJ_STEP: f64 = 4.0;
+
+/// The most and least your staff's read of what he'll be moves a recruit's
+/// weight, in doublings: eight times at three steps over the bar (12
+/// points), a quarter at two steps under it (proposed, not confirmed).
+pub const PROJ_RANGE: (f64, f64) = (-2.0, 3.0);
+
+/// Board recruits' weights on the road, by their place in the people list.
+pub(crate) type Weights = std::collections::HashMap<usize, f64>;
+
+/// A board recruit's weight on the road (developer's loop DL7: your staff
+/// works your way). Your staff's own read of what he'll be, its file's
+/// ceiling read against your level's starter bar (`goals::starter_bar`):
+/// at the bar he weighs what a kid at your usual stars weighs, and each
+/// `PROJ_STEP` over it doubles that. His stars then say who else will
+/// want him: the square root of his stars' weight against your usual
+/// stars', so a two-star your staff reads eight points over a Power
+/// program's bar weighs what a five-star did, and a four-star it reads
+/// four under weighs half a four-star's. Until your staff has a report,
+/// his stars alone, as before.
+pub(crate) fn kid_weight(w: &World, prog: usize, i: usize) -> f64 {
+    let q = &w.people[i];
+    let stars = WEIGHT[(q.stars as usize).min(5)];
+    let staff = crate::world::scouting::readers::Staff::Program(prog);
+    match crate::world::scouting::readers::read(w, staff, q.player.id) {
+        Some((_, _, f)) => {
+            let usual = WEIGHT[(crate::world::ground::campaign::goals::star_line(w, prog) as usize).min(5)];
+            let bar = crate::world::ground::campaign::goals::starter_bar(w, prog);
+            let want = 2f64.powf(((f.ceiling.0 - bar) / PROJ_STEP).clamp(PROJ_RANGE.0, PROJ_RANGE.1));
+            usual * want * (stars / usual).sqrt()
+        }
+        None => stars,
+    }
+}
+
+/// Every board recruit's weight on the road, read once for a plan or a day.
+pub(crate) fn weights(w: &World, prog: usize, by_school: &std::collections::HashMap<usize, Vec<usize>>) -> Weights {
+    by_school.values().flatten().map(|&i| (i, kid_weight(w, prog, i))).collect()
+}
 
 /// Seen in person by your staff this recruiting year.
 pub fn seen(w: &World, i: usize, since: Date) -> bool {
@@ -252,12 +297,13 @@ pub(crate) fn board_by_school(w: &World, board: &[usize]) -> std::collections::H
     m
 }
 
-/// A school's worth to a man's day: its board recruits (more for the ones
-/// nobody of yours has seen in person this year).
-pub(crate) fn school_need(w: &World, kids: &[usize], since: Date) -> f64 {
+/// A school's worth to a man's day: its board recruits by their weights
+/// (`kid_weight`), more for the ones nobody of yours has seen in person
+/// this year.
+pub(crate) fn school_need(w: &World, kids: &[usize], wt: &Weights, since: Date) -> f64 {
     kids.iter()
         .map(|&i| {
-            let s = WEIGHT[(w.people[i].stars as usize).min(5)];
+            let s = wt.get(&i).copied().unwrap_or_else(|| WEIGHT[(w.people[i].stars as usize).min(5)]);
             if seen(w, i, since) { 0.25 * s } else { s }
         })
         .sum()
@@ -285,6 +331,7 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
     let mut left = left(w, prog, win);
     let board = dept::watch(w, prog);
     let by_school = board_by_school(w, &board);
+    let wt = weights(w, prog, &by_school);
     let by_area = areas::schools_by_area(w);
     let talent = standing::talents(w);
     let since = recruiting_year(d);
@@ -309,7 +356,7 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
         } else if r.flight && first {
             n = n.div_ceil(2).max(1);
         }
-        let schools = pick_schools(w, man, r.area, n, &r.focus, &by_area, &by_school, &talent, since, d);
+        let schools = pick_schools(w, man, r.area, n, &r.focus, &by_area, &by_school, &wt, &talent, since, d);
         // A school visit you played yourself today (lane G5) was this day's
         // first school: the day counts even when it was the only one.
         let played =
@@ -337,7 +384,7 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
             w.ground.week.book(d, &format!("On the road: {}", areas::area(r.area).name), 10.0, false);
         }
         if !lines.is_empty() {
-            super::phone::night_call(w, man, r.area, &lines, night, d);
+            super::phone::night_call(w, prog, man, r.area, &lines, night, d);
             night += 1;
         }
         // Lane G10: his road days count for his mood, and a young man riding
@@ -372,9 +419,10 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
 pub(crate) fn first_school(w: &World, prog: usize, man: usize, area: u16, focus: &[u32], d: Date) -> Option<usize> {
     let board = dept::watch(w, prog);
     let by_school = board_by_school(w, &board);
+    let wt = weights(w, prog, &by_school);
     let by_area = areas::schools_by_area(w);
     let talent = standing::talents(w);
-    pick_schools(w, man, area, 1, focus, &by_area, &by_school, &talent, recruiting_year(d), d).into_iter().next()
+    pick_schools(w, man, area, 1, focus, &by_area, &by_school, &wt, &talent, recruiting_year(d), d).into_iter().next()
 }
 
 /// One school on a man's day.
@@ -395,6 +443,7 @@ fn pick_schools(
     focus: &[u32],
     by_area: &[Vec<usize>],
     by_school: &std::collections::HashMap<usize, Vec<usize>>,
+    wt: &Weights,
     talent: &[f32],
     since: Date,
     d: Date,
@@ -413,7 +462,7 @@ fn pick_schools(
         .iter()
         .map(|&h| {
             let kids = by_school.get(&h).map(|v| v.as_slice()).unwrap_or(&[]);
-            let need = school_need(w, kids, since);
+            let need = school_need(w, kids, wt, since);
             let t = talent.get(h).copied().unwrap_or(1.0) as f64;
             let stand = people::head_coach_of(w, h)
                 .map_or(0.0, |who| standing::points(w, who, Holder::Coach(man as u32)) as f64);
