@@ -108,6 +108,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **Who opens a rise story:** every starter, ranked by the season grade the world already keeps for honors (`recruiting.rs`, `honors`, `last_performance`; the pros' grades the same way), among starters at his spot. The five stats stay as the lines that fit (`storylines/detect/weekly.rs`).
 - **What the line names:** where he came from. His stars, his offers, the program that believed first, the round he went in.
 - **Your find:** when the story is about one, it names you.
+- **Built** 2026-12-06 (`world/storylines/detect/rises.rs`; how it works in `docs/reference/how-it-works/people.md`, "Rise stories for every position"). The read is the honors voters' stats-and-film read against the ten best at his spot, at college the position awards' (`college::award_stats`), since `last_performance` is drawn at fall camp and reads no game. Bands proposed, not confirmed.
 
 ### DL9: credit that lands
 
@@ -153,4 +154,4 @@ One lane a fresh thread; lanes with no arrow between them run at once.
 
 ## Cain's answers
 
-None yet.
+- 2026-12-06: the 12 problems agreed ("i like it, build a propasal to implement it asap"). Wave 1 goes ahead as listed (decisions section 42). Sizes stay proposed, not confirmed.

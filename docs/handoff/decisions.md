@@ -513,6 +513,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Built 2026-12-04** (`player.rs`, `Traits::aptitude`, `draw_aptitude`; `development.rs`, `aptitude_lean`, `aptitude_mult`, `LEARNED`; `world/background.rs`, `GPA_APTITUDE`; `world/hs_year.rs`, `TEST_APTITUDE`). Results per seed change. Measured (`tests::aptitude`): 400 college freshmen through three FBS years gained +8.19 a read at aptitude 1, +8.82 at 10, +9.45 at 20, with the same ceilings; GPA at 14 reads aptitude at 0.45 with mean 3.10 and sd 0.45. No world run.
 - **Proposed, not confirmed** (the sizes): aptitude 1-20, 10 + 3.5 z, tied to no other trait, home or school; the growth lean (aptitude - 10) / 10, so 20 is +10% and 1 is -9%; GPA 0.21 a standard deviation of aptitude with its luck cut from 0.44 to 0.39, so grades read aptitude at about 0.45 (Roth et al. 2015: 0.44 observed) and keep their spread; SAT 40 points a standard deviation beyond the grades with a sitting's luck cut from 90 to 60 (the spread of scores about 3% wider). An older file's people get an aptitude on load; their grades stay as they were.
 - How it works: `docs/reference/how-it-works/development.md`, "Does his GPA speed his learning?".
+- **Reworked 2026-12-06 (thread "Build learning aptitude into growth")**, on Cain's two answers: "Yes but make sure real life stuff impacts. A player with bad GPA but good mindset can overcome it" and "yeah but there is s a difference in logic and instinct, make sure we don't rule out bad gpa's with good intincts (the dumb jocks)". Growth reads aptitude, never GPA; his work ethic (up to 25% either way on every skill) stays bigger than aptitude's 10%. Built: Football IQ and Communication take aptitude's whole lean, Decisions half, Play Recognition and Anticipation none (they stay on his instinct leanings and snaps) (`development.rs`, `LEARNED`, `aptitude_share`); GPA reads aptitude at about 0.5, 0.23 a standard deviation with the luck cut to 0.375 (`world/background.rs`). Ceilings unchanged. Results per seed change. Measured in `tests::aptitude`: Football IQ and Communication +8.82, +9.49, +10.17 at aptitude 1, 10, 20; Decisions +5.54, +5.74, +5.96; Play Recognition and Anticipation +9.68 at all three; a poor student with a work ethic of 17 +10.86 against +8.96 as himself; GPA reads aptitude at 0.50, sd 0.45. **Proposed, not confirmed:** the split's shares (1, 1, 0.5, 0, 0) and the GPA sizes.
 
 ## 38. Your coach's life (thread "Design a personal player HUD", 2026-12-05)
 
@@ -548,6 +549,15 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Changes:** live talks' agreed item 9 (2026-11-14, `docs/design/live-talks-persona.md`): only a promise on a fact the world doesn't keep stays a talking point, counted on a list of missing facts; vague words now cost when you go against them.
 - **Builds on:** P1's belief and costs, the usage and season terms, P2's AI promises, where a promise stands (J5) and staff urgency's portal total. Talks that weigh what you say (40) owns arguments and this design owns promises; its ear lane PW2 comes after WA1.
 - **Proposed, not confirmed:** every size (how savvy a man is about what's likely, blame by who controls the fact, a good reason's 0.8 at most) and lanes PW1-PW5. Not built.
+
+## 42. The developer's loop and national recruiting (thread "Gap test: rewarding the developer mindset", 2026-12-06)
+
+- **Asked (Cain):** "it's pivotal that mindset rewards you in recruiting": hidden gems, seeing what no one else sees, paying early, building a unit. Gap test: `docs/trials/gap-test-developer-loop.md`.
+- **Agreed (Cain, 2026-12-06):** the 12 problems ("i like it, build a propasal to implement it asap"); problem 13, out of state ("i don't want it to only show up during ground it needs a place in manual scouting searching too otherwise i'm at a severe dissavantage for out of state"; "It needs to be equally detailed and exhaustive"); then the national proposal at its depth ("agreed", 17:04 UTC).
+- **Specs:** `docs/design/developer-loop.md` (DL1-DL12) and `docs/design/national-recruiting.md` (NR1-NR15, replacing DL13 and DL14).
+- **Order:** wave 1 now, each lane in its own thread: DL11, DL5, DL8, DL10, DL2, DL7, NR13, NR14 (read as his go: "build ... asap", then "agreed" to the depth and to the desk lanes starting with wave 1). Later waves as each spec's lane table says; the world measure (DL6, NR15) needs his yes on its cost.
+- **Elsewhere:** what a player is worth is the value model's (`docs/design/value-model.md`); credit for your own coaching career is the new coach design's.
+- **Proposed, not confirmed:** every size. Not built.
 
 ## Superseded decisions
 
