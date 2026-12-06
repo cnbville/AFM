@@ -138,20 +138,27 @@ fn next_hour(w: &World, who: Who, d: Date, minute: u16) -> (Date, u16) {
     (day, h)
 }
 
-/// Whether a call with him matters enough to stop your day: his school
-/// has a kid on your board, or he's Trusted or better with you.
+/// Whether a call with him matters enough to stop your day: he's Trusted
+/// or better with you, or his school has a kid in the next two classes you
+/// offered, a three-star or better, or (developer's loop DL7) one your
+/// staff reads over your level's starter bar whatever his stars.
 fn matters(w: &World, prog: usize, who: Who) -> bool {
     if standing::level(w, prog, who) >= Level::Trusted {
         return true;
     }
     let Some(h) = people::school(w, who) else { return false };
     let season = w.dates.season;
+    let bar = crate::world::ground::campaign::goals::starter_bar(w, prog);
+    let staff = crate::world::scouting::readers::Staff::Program(prog);
     w.people.iter().any(|q| {
         q.hs == h
             && matches!(q.stage, crate::world::Stage::HighSchool)
             && q.class_of > season
             && q.class_of <= season + 2
-            && (q.cal.offers.contains(&prog) || q.stars >= 3)
+            && (q.cal.offers.contains(&prog)
+                || q.stars >= 3
+                || crate::world::scouting::readers::read(w, staff, q.player.id)
+                    .is_some_and(|(_, _, f)| f.ceiling.0 >= bar))
     })
 }
 
@@ -351,11 +358,59 @@ const OPENERS: [&str; 6] = [
     "Quick one from {area}.",
 ];
 
+/// Your staff's read of where a kid could get to tonight (developer's loop
+/// DL7): its file with your man's look of today in it, the way he tells it
+/// on the phone before his report is written. None without a look.
+fn tonight_ceiling(w: &World, prog: usize, man: usize, i: usize, d: Date) -> Option<f64> {
+    use crate::world::scouting::{file, readers};
+    let staff = readers::Staff::Program(prog);
+    let id = w.people[i].player.id;
+    let (rds, looks, codes) = readers::evidence(w, staff, id);
+    let his = readers::COACH + man as u32;
+    let kept: Vec<file::Evidence> = looks
+        .into_iter()
+        .filter(|l| {
+            l.date.add(rds[l.reader].lag(l.kind, id, l.date)) <= d || (codes.get(l.reader) == Some(&his) && l.date == d)
+        })
+        .collect();
+    if kept.is_empty() {
+        return None;
+    }
+    let f = file::read(w, i, &rds, &kept, &readers::norms(w, i), readers::medical_rating(w, staff), None);
+    Some(f.ceiling.0)
+}
+
+/// Whether your man's first look at a kid tonight is one to stop your
+/// evening for (DL7): a four-star or better, as before, or a kid under the
+/// stars you usually sign whom your staff now reads over your level's
+/// starter bar (`goals::starter_bar`, `star_line`), whatever his stars.
+/// Returns the call's line for the second.
+fn special(w: &World, prog: usize, man: usize, i: usize, d: Date) -> (bool, Option<String>) {
+    use crate::world::ground::campaign::goals;
+    let q = &w.people[i];
+    if q.stars >= goals::star_line(w, prog) {
+        return (q.stars >= 4, None);
+    }
+    let bar = goals::starter_bar(w, prog);
+    match tonight_ceiling(w, prog, man, i, d) {
+        Some(c) if c >= bar => {
+            let stars = match q.stars {
+                0 => "nobody's ranked him".to_string(),
+                1 => "he's a one-star".to_string(),
+                n => format!("he's a {}-star", ["", "one", "two", "three", "four"][n.min(4) as usize]),
+            };
+            (true, Some(format!("I know {stars}, but {} can start for us.", crate::world::names::surname_of(&q.name))))
+        }
+        _ => (q.stars >= 4, None),
+    }
+}
+
 /// A man's night call from the road, 7 to 10 PM, in his own voice: his
 /// schools, who he saw, where he stands with the coaches. It stops your
-/// evening (GR14) when a coach moved up a level with him, or he saw a
-/// 4-star or better nobody of yours had seen in person.
-pub(crate) fn night_call(w: &mut World, man: usize, area: u16, lines: &[Visited], k: u16, d: Date) {
+/// evening (GR14) when a coach moved up a level with him, or he saw for
+/// the first time a 4-star or better, or a kid your staff now reads over
+/// your bar whatever his stars (`special`).
+pub(crate) fn night_call(w: &mut World, prog: usize, man: usize, area: u16, lines: &[Visited], k: u16, d: Date) {
     let a = crate::world::ground::areas::area(area);
     let open = OPENERS[(crate::world::ground::key(&[0x41A7, man as u64]) % OPENERS.len() as u64) as usize]
         .replace("{area}", a.name);
@@ -363,6 +418,7 @@ pub(crate) fn night_call(w: &mut World, man: usize, area: u16, lines: &[Visited]
     let mut matters = false;
     let mut all: Vec<u32> = Vec::new();
     let mut level = 0u8;
+    let mut found: Vec<String> = Vec::new();
     let since = super::road::recruiting_year(d);
     for v in lines {
         let school = w.school_name(v.school).to_string();
@@ -387,12 +443,15 @@ pub(crate) fn night_call(w: &mut World, man: usize, area: u16, lines: &[Visited]
                     matches!(l.kind, Kind::Practice | Kind::Game | Kind::Camp) && l.date >= since && l.date < d
                 })
             });
-            if first && w.people[i].stars >= 4 {
-                matters = true;
+            if first {
+                let (stop, line) = special(w, prog, man, i, d);
+                matters |= stop;
+                found.extend(line);
             }
         }
         all.extend(v.seen.iter().copied());
     }
+    parts.extend(found);
     let minute = (19 * 60 + 25 * k).min(21 * 60 + 50);
     let text = format!("{}: \"{}\"", super::man_words(w, man as u32), parts.join(" "));
     let id = w.ground.week.next();

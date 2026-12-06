@@ -412,6 +412,13 @@ fn asked() -> Vec<String> {
     // Ground's scenes (lane G5, ground.txt).
     v.push("ground.visit.greet".into());
     v.push("ground.call.greet".into());
+    // What your eye catches in person (lane DL2, ground.txt): every thing a
+    // place shows, and the coaching reads that came out low.
+    for s in crate::world::ground::scenes::eye::Seen::ALL {
+        v.push(format!("ground.eye.{}", s.key()));
+    }
+    v.push("ground.eye.learns_low".into());
+    v.push("ground.eye.knack_low".into());
     v
 }
 

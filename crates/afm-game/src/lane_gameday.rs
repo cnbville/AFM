@@ -1223,7 +1223,7 @@ fn live_state(w: &mut World) -> Reply {
         h["talked"] = json!(p.talked.is_some());
         h
     });
-    let words = step.pending.as_ref().map_or(Vec::new(), |p| talk::words_json(w, &p.words, &names));
+    let words = step.pending.as_ref().map_or(Vec::new(), |p| talk::words_json(w, &p.words, &r.stats.plays, &names));
     let talks = talk::record_json(w, &r.talks, Some(mine), &names);
     let roster: Vec<Value> = {
         let l = w.live.as_ref().unwrap();

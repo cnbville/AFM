@@ -30,6 +30,7 @@
 mod calls;
 mod campus;
 mod coaches;
+pub mod eye;
 mod visit;
 
 use crate::calendar::date_text;

@@ -94,6 +94,32 @@ fn man(w: &World, c: Option<u32>) -> Value {
     })
 }
 
+/// What was caught about a kid in person, newest first (lane DL2,
+/// `scenes::eye`): up to six, each with who saw it, where and when, the
+/// thing and its read in words, and the line.
+fn noticed(w: &World, id: u32) -> Value {
+    use afm_engine::world::ground::scenes::eye;
+    let you = w.career.as_ref().map(|c| c.coach as u32);
+    let v: Vec<Value> = eye::of(w, id)
+        .into_iter()
+        .take(6)
+        .map(|n| {
+            let by = n.by.filter(|&c| Some(c) != you).and_then(|c| w.coaches.get(c as usize)).map(|c| c.name.clone());
+            json!({
+                "date": date_text(n.date),
+                "iso": iso(n.date),
+                "where": n.place.words(),
+                "what": n.seen.words(),
+                "read": eye::read_words(n),
+                "low": n.read < 0.0,
+                "by": by,
+                "line": n.line,
+            })
+        })
+        .collect();
+    Value::Array(v)
+}
+
 fn kid(w: &World, i: usize) -> Value {
     let p = &w.people[i];
     json!({
@@ -533,6 +559,9 @@ fn card(w: &World, id: u32) -> Result<Value, String> {
         },
         "today": iso(w.today),
         "offers_all": offers_all,
+        // What your eye and your men's caught about him in person (lane
+        // DL2): the place, the thing, the read in words, never a number.
+        "noticed": noticed(w, id),
         "race": race(w, id, prog_of_you, &blanks, &filler),
         "blanks": blanks.iter().map(|f| {
             let (what, time) = f.blank.fills();

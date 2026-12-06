@@ -46,6 +46,8 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 
 ### DL2: you notice what's there
 
+**Built 2026-12-06** (`world/ground/scenes/eye.rs`; how it works in `docs/reference/how-it-works/ground.md`, "Lane DL2"). The build's own picks, proposed, not confirmed: a thing shows only 0.85 spreads above his class at his position; a group read shows a spread or more either way, with a miss of 1.5 − 0.05 × eye; the subtleties of work ethic and following (0.45) and of taking coaching, aptitude and a knack (0.7); the night call's practice set from April, May and the fall; the one-on-one pit as its own stop at your camp.
+
 - **What each place can show:**
   - the weight room: strength, lower body, work ethic, how the others follow him;
   - practice: motor, blocking, hands, toughness, taking coaching;
@@ -102,6 +104,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **The night call:** a call matters when your man's eye caught something on a kid your staff reads above your bar, whatever his stars (`week/phone.rs`, `matters`).
 - **The portal's tape:** goes best first by your staff's read where it has one, else the public's (`scouting/portal_tape.rs`).
 - **Assignments:** best now or projection, in `docs/design/national-recruiting.md`, NR14.
+- **Built** 2026-12-06 (`ground/week/road.rs`, `kid_weight`, `PROJ_STEP`, `PROJ_RANGE`; `week/phone.rs`, `special`, `tonight_ceiling`; `scouting/portal_tape.rs`, `order_read`; how it works in `docs/reference/how-it-works/ground.md`, "The plan", and `scouting.md`, the portal's tape). Sizes proposed, not confirmed. Not measured on a world (no world run in the brief). The coaches' calls name the best kid by the same weight; assignments are NR14's projection look.
 
 ### DL8: stories for every position
 
@@ -130,6 +133,7 @@ Built 2026-12-06 (`world/scouting/grades.rs`; how it works in `docs/reference/ho
 
 - **The audit:** each kind of snap's cue list (`film/tape.rs`, `cues_of`) against the ratings the engine reads on that snap, for every position. Fix every mismatch; the receiver's run block shows Run Blocking.
 - **The test:** a test fails when a role's engine reads aren't on its cue list.
+- **Built** 2026-12-06: the engine's reads recorded and probed per man per snap (`game/reads.rs`), every job's list rebuilt from them (`film/tape.rs`, `cues_of`), `tape_check` and `tests::tape_cues` at zero mismatches on NFL, FBS and high school test leagues. Sizes proposed, not confirmed. A lineman's footwork and leg drive and the long snapper's composure are read by no engine block or snap, so they left the tape and the film questions (`GAPS.md`); how it works in `docs/reference/how-it-works/scouting.md`, "What a snap shows".
 
 ### DL12: show the unlock
 
