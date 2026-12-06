@@ -5,11 +5,8 @@ name: Value check
 # default, about an hour with the build); another plays a short run at each
 # other level, to size their noise and speed. A last job writes what the
 # full tables (lane VM1) would cost. The reports are in the run's summary
-# and its artifacts. Runs on a push that changes this file, or by hand.
+# and its artifacts. By hand (Actions, Value check, Run workflow).
 on:
-  push:
-    paths:
-      - .github/workflows/value-check.yml
   workflow_dispatch:
     inputs:
       games:
