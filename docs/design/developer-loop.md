@@ -1,6 +1,6 @@
 # The developer's loop: finding, racing for and getting credit for the kid nobody else sees
 
-Proposal, 2026-12-06. Thread "Gap test: rewarding the developer mindset". Cain agreed to the problem list on 2026-12-06 ("i like it, build a propasal to implement it asap"). The problems are in `docs/trials/gap-test-developer-loop.md` (problems 1-12).
+Proposal, 2026-12-06. Thread "Gap test: rewarding the developer mindset". Cain agreed to the problem list on 2026-12-06 ("i like it, build a propasal to implement it asap"). The problems are in `docs/trials/gap-test-developer-loop.md` (problems 1-12). Problem 13 (out of state, your own search finds kids only by stars) came from Cain later the same day: "it needs a place in manual scouting searching too otherwise i'm at a severe dissavantage for out of state".
 
 Everything here is the realistic default, and the sizes are proposed, not confirmed, until each lane measures them. The only open choice is the go and the order (end of this doc).
 
@@ -31,6 +31,8 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 | DL10 Draft grades and looking back | 10 | The day after the draft, the desks grade every club's class. Three years on they grade it again: "The class that got a C is the league's best." |
 | DL11 The tape shows what the engine reads | 11 | A receiver's run snaps on tape narrow his Run Blocking, the rating his block uses. |
 | DL12 Show the unlock | 12 | "Our receivers sprang 9 of Gibbs's 14 runs of 20 yards or more." "Hutchinson drew a double on 31% of his rushes; McNeil had 7 sacks against single blocks." |
+| DL13 Search for the raw kid | 13 | In Find recruits, out of state: "Grew 2.5 in since last year", "Father played at Toledo", young for his class, a 400 m runner. Tick ten, "Send to film study", and by Friday "Could play" is filled for each of them. |
+| DL14 Camps on the road | 13 | A June satellite camp in Columbus with a partner school: you measure 140 kids, and a 6-5 junior with no offers runs a 4.6. |
 
 ## Each lane
 
@@ -100,6 +102,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **Road days:** the week's plan weighs a board recruit by your staff's own read of what he'll be against your level's bar, with stars as the sign of who else will want him. Today stars alone set it (`ground/week/plan.rs`).
 - **The night call:** a call matters when your man's eye caught something on a kid your staff reads above your bar, whatever his stars (`week/phone.rs`, `matters`).
 - **The portal's tape:** goes best first by your staff's read where it has one, else the public's (`scouting/portal_tape.rs`).
+- **Assignments (problem 13):** a coach or staffer sent to a state or a position group takes a "what to look for" with it: best now (today's order) or projection. Projection ranks by your staff's own ceiling read where it has one, else the public signs of growth (DL13's fields), never stars or your footprint (`scouting/dept.rs`, `recruits_where`, today 2 x stars + 3 x nearness). Example: "Reed, Ohio, projection": on Thursday he is at a two-star 6-5 junior's practice, not the four-star's.
 
 ### DL8: stories for every position
 
@@ -134,15 +137,32 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **Stories:** DL8 can tell a unit's story from them.
 - **What it doesn't decide:** whether the engine pays for a unit is the value model's question; this lane only shows what happens on the field.
 
+### DL13: search for the raw kid, anywhere (problem 13)
+
+- **Public signs of growth in Find recruits**, searchable with no file, the ones real staffs see on a profile:
+  - grew since last year (listed height and weight a year ago against today; the lane keeps last year's listing);
+  - a parent who played college or pro football (the stored bloodline, `world/background.rs`);
+  - the ones already there (young for his class, other sports and their marks, listed size, recorded times).
+- **Send to film from the search:** tick rows and send them to your personnel's film study. They work that list first on Mondays, ahead of the board (`dept.rs`, `college_day`), from their own film hours. Or "Quick look" each from your own hours (the film room's 20-minute cut-up, `own.rs`, `watch_film`). Either way his file gets a film look, so "Could play", Frame and Room to grow fill in.
+- **A saved search keeps watching** (built: `lane_find/saved.rs`): a saved "raw, out of state" search tells you when a new kid matches, so a kid who grows three inches in a year comes to you.
+- **The clock and the credit read any kid you are ahead on**, wherever you found him: DL5's clock on his recruit file, not only the lead card; the find and its credit are already seat-wide (`ground/finds.rs`, `on_offer`).
+- **Nothing changes for the AI:** it reads only your seat's screens and staff, so no world measure.
+
+### DL14: camps on the road (problem 13)
+
+- **Satellite camps:** in June your staff can hold or join a camp in another state, by each era's NCAA rules (the dates and who may work them). Any kid in range can come, not only your board, and each camper is measured and timed that day, as your own camp's are (`times::your_camp`).
+- **Who comes:** the built camp draw (family money and distance), around the camp's town.
+- **The AI on the same rules:** other staffs hold them too, so the race reaches out of state both ways. That changes the world's recruiting, so it's measured on a world with DL6 (cost on the lane's brief, Cain's yes first).
+
 ## Lanes and order
 
 One lane a fresh thread; lanes with no arrow between them run at once.
 
 | Wave | Lanes | Why then |
 |---|---|---|
-| 1 (now) | DL11, DL5, DL8, DL10, DL2, DL7 | Each stands alone, small to medium, and none changes how the AI recruits. |
+| 1 (now) | DL11, DL5, DL8, DL10, DL2, DL7, DL13 | Each stands alone, small to medium, and none changes how the AI recruits. DL13 after DL5 and DL7 for the clock and the assignments. |
 | 2 | DL1, DL9, DL12 | DL1 and DL9 read Ground and the alumni index from wave 1. DL12 adds play-log fields (saves). |
-| 3 | DL6, then DL3 | DL6 changes the world's recruiting and needs a world measure (Cain's yes on its cost). DL3 needs DL6's projected position. |
+| 3 | DL6 with DL14, then DL3 | DL6 and DL14 change the world's recruiting and share one world measure (Cain's yes on its cost). DL3 needs DL6's projected position. |
 | 4 | DL4 | Ground's fall: the biggest lane; it reads DL2's notices. |
 
 ## Cain's answers
