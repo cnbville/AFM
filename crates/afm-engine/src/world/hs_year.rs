@@ -125,6 +125,12 @@ pub struct HsLine {
     pub pos: Position,
     pub games: u8,
     pub s: [i16; HS_STAT_COUNT],
+    /// His roster listing that season, height and weight as his school
+    /// listed them at its end (national recruiting NR13,
+    /// `scouting::file::pack_listing`; 0 on a line from before it). Two
+    /// bytes in the line's own padding, so it costs no memory.
+    #[serde(default)]
+    pub listed: u16,
 }
 
 impl HsLine {
@@ -2314,6 +2320,10 @@ fn file_lines(w: &mut World, s: usize) {
             pos: e.pos,
             games: e.games,
             s: e.s.map(|v| v.clamp(i16::MIN as i32, i16::MAX as i32) as i16),
+            listed: {
+                let (ht, wt) = super::scouting::file::listed(&w.people[i].player);
+                super::scouting::file::pack_listing(ht, wt)
+            },
         };
         w.people[i].hs_lines.reserve_exact(1);
         w.people[i].hs_lines.push(line);

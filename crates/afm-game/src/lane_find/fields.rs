@@ -362,6 +362,8 @@ pub const MEDICAL: [&str; 4] = ["Failed", "Major concern", "Minor concern", "Cle
 pub const FRAME: [&str; 4] = ["Filled out", "Some room", "Room to grow", "Lots of room"];
 pub const REGIONS: [&str; 4] = ["Northeast", "Midwest", "South", "West"];
 pub const SPORTS: [&str; 5] = ["None", "Baseball", "Basketball", "Wrestling", "Track"];
+/// A parent who played (NR13), from his stored bloodline.
+pub const PARENT: [&str; 3] = ["No", "College", "NFL"];
 pub const DECIDER: [&str; 4] = ["He decides", "His parents", "His grandparents", "A trainer around him"];
 pub const VS: [&str; 3] = ["You're lower", "Level", "You're higher"];
 pub const FIT: [&str; 3] = ["Poor fit", "Fits", "Good fit"];
@@ -523,6 +525,24 @@ pub fn catalog(seat: Seat, w: &World) -> Vec<Group> {
                 Field::new("shot", "Shot put (ft)", FKind::Num).dp(1),
                 Field::new("hoops", "Basketball points a game", FKind::Num).dp(1),
                 Field::new("wrestle", "Wrestling wins", FKind::Num),
+            ],
+        });
+    }
+    if college {
+        // The signs real staffs see on a profile with no file of their own
+        // (national recruiting NR13): a year's growth on his rosters, a
+        // parent who played, and the count of every sign.
+        g.push(Group {
+            name: "Signs of growth",
+            id: "NR13",
+            fields: vec![
+                Field::new("signs", "Signs of growth (0-4)", FKind::Num),
+                Field::new("grew_in", "Grown in a year (in)", FKind::Num),
+                Field::new("beyond", "Grown past a boy his age (in)", FKind::Num).dp(1),
+                Field::new("grew_lb", "Gained in a year (lb)", FKind::Num),
+                Field::new("ht_ago", "Height listed a year ago (in)", FKind::Num),
+                Field::new("wt_ago", "Weight listed a year ago", FKind::Num),
+                Field::new("parent", "A parent who played", FKind::Word).opts(&PARENT),
             ],
         });
     }
@@ -868,6 +888,13 @@ pub fn value(ctx: &Ctx, i: usize, k: &str) -> Val {
                 .filter(|h| h.level.is_college() && h.playing_time == afm_engine::player::PlayingTime::Starter)
                 .count() as f64,
         ),
+        "signs" => Val::N(signs(ctx, i).len() as f64),
+        "grew_in" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.inches)),
+        "beyond" => growth(ctx, i).map_or(Val::None, |g| Val::N(((g.inches - g.typical) * 10.0).round() / 10.0)),
+        "grew_lb" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.pounds)),
+        "ht_ago" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.ago.ht)),
+        "wt_ago" => growth(ctx, i).map_or(Val::None, |g| Val::N(g.ago.wt)),
+        "parent" => Val::N(parent(p) as f64),
         "room" => frame_read(ctx, i).map_or(Val::Unseen, Val::N),
         "frame" => frame_read(ctx, i).map_or(Val::Unseen, |r| Val::N(frame_word(r) as f64)),
         "missed" => Val::N(p.player.history.iter().map(|h| h.games_missed as f64).sum()),
@@ -1394,6 +1421,89 @@ fn age_at_draft(ctx: &Ctx, i: usize) -> f64 {
 fn early_entrant(ctx: &Ctx, i: usize) -> bool {
     let p = ctx.p(i);
     p.stage == Stage::Declared && p.college_seasons < 4 && !p.cal.graduated
+}
+
+// --- Signs of growth (national recruiting NR13) ---------------------------------------------
+
+/// How far past the median boy his age a kid must have grown in the year
+/// for it to count as a sign (proposed, not confirmed): an inch, since a
+/// listing is to the inch.
+pub const GREW_PAST: f64 = 1.0;
+
+/// His year on the rosters (NR13): his listing about a year ago against
+/// today's, and what the median boy grows between the same two ages.
+pub struct Growth {
+    pub ago: file::YearAgo,
+    /// Inches and pounds since, on the listings.
+    pub inches: f64,
+    pub pounds: f64,
+    /// What the median boy grows over the same months (CDC curve).
+    pub typical: f64,
+}
+
+/// His growth since his roster listing about a year ago: public, read off
+/// two listings (his school's roster then, his listing now), so no file
+/// is needed. None without a high school season that old.
+pub fn growth(ctx: &Ctx, i: usize) -> Option<Growth> {
+    let p = ctx.p(i);
+    if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
+        return None;
+    }
+    let today = ctx.w.today;
+    let ago = file::listed_year_ago(p, today)?;
+    let (ht, wt) = file::listed(&p.player);
+    let now = afm_engine::body::age_now(&p.player);
+    let then = now - (today.0 - ago.day.0) as f64 / 365.25;
+    Some(Growth { inches: ht - ago.ht, pounds: wt - ago.wt, typical: afm_engine::body::typical_growth(then, now), ago })
+}
+
+/// A parent who played (NR13): 0 no, 1 college, 2 the NFL.
+pub fn parent(p: &Person) -> usize {
+    use afm_engine::world::background::Bloodline;
+    match p.family().bloodline {
+        Bloodline::None => 0,
+        Bloodline::CollegePlayer => 1,
+        Bloodline::NflPlayer => 2,
+    }
+}
+
+/// The signs of growth a profile shows (NR13), each in a line: grown past
+/// a boy his age in the year, a parent who played, young for his class,
+/// another sport. Their count is the "Signs of growth" field.
+pub fn signs(ctx: &Ctx, i: usize) -> Vec<String> {
+    let p = ctx.p(i);
+    let mut v = Vec::new();
+    if let Some(g) = growth(ctx, i).filter(|g| g.inches - g.typical >= GREW_PAST) {
+        v.push(format!("Grew {} in a year; a boy his age grows about {:.1}", inches_text(g.inches), g.typical));
+    }
+    match parent(p) {
+        2 => v.push("Father played in the NFL".into()),
+        1 => v.push("Father played in college".into()),
+        _ => {}
+    }
+    if matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
+        && let Some(a) = age_for_class(p).filter(|&a| a < 17.25)
+    {
+        v.push(format!("Young for his class ({a:.1})"));
+    }
+    match value(ctx, i, "sport") {
+        Val::N(x) if x > 0.0 => v.push(
+            match x as usize {
+                1 => "Plays baseball",
+                2 => "Plays basketball",
+                3 => "Wrestles",
+                _ => "Runs track",
+            }
+            .into(),
+        ),
+        _ => {}
+    }
+    v
+}
+
+/// Whole inches in words ("3 in", "1 in").
+pub fn inches_text(n: f64) -> String {
+    format!("{} in", n.round() as i64)
 }
 
 // --- Frame (FS17) ---------------------------------------------------------------------------

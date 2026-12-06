@@ -14,9 +14,9 @@ use crate::views::{self, TeamRef};
 /// The public marks that come from a kid's body and athletic tools the way
 /// a meet, a stopwatch or a scale gives them: they may move when his tools
 /// move (his weight carries his strength).
-const PUBLIC_MARKS: [&str; 16] = [
+const PUBLIC_MARKS: [&str; 17] = [
     "t40", "t10", "tsh", "t3c", "tvj", "tbj", "tbp", "m100", "m200", "hurdles", "shot", "hoops", "wrestle", "sport",
-    "wt_v", "wt",
+    "wt_v", "wt", "signs",
 ];
 
 fn college_world(name: &str) -> (Game, std::path::PathBuf) {
@@ -304,6 +304,7 @@ fn a_high_schoolers_schedule_strength_is_his_opponents() {
         pos: w.people[i].player.position,
         games: 10,
         s: [0; HS_STAT_COUNT],
+        listed: 0,
     };
     g.world.as_mut().unwrap().people[i].hs_lines.push(line);
     let w = g.world.as_ref().unwrap();
@@ -375,5 +376,64 @@ fn watched_looks_count_toward_his_habits() {
         );
     }
     assert!(with_film > 0, "no player in the test world has a film or live look to check ({} files)", files.len());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// National recruiting NR13: the signs of growth read with no file. His
+/// listing a year ago is his school's roster from the season nearest a year
+/// back, a line from before NR13 reads his own curve, and a parent who
+/// played is his stored bloodline.
+#[test]
+fn signs_of_growth_read_with_no_file() {
+    use afm_engine::world::background::Bloodline;
+    use afm_engine::world::scouting::file;
+
+    let (mut g, dir) = college_world("signs");
+    let w = g.world.as_ref().unwrap();
+    let Some(TeamRef::College(j)) = views::mine(w) else { panic!("a college seat") };
+    let today = w.today;
+    // A high schooler with no file and a season at least half a year old.
+    let i = (0..w.people.len())
+        .find(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::HighSchool
+                && !staff::has_file(w, Staff::Program(j), p.player.id)
+                && file::listed_year_ago(p, today).is_some()
+        })
+        .expect("an unseen high schooler with a roster a year old");
+    let catalog = fields::catalog(Seat::College(j), w);
+    let ctx = Ctx::new(w, Seat::College(j), Staff::Program(j), Sure::Any, false);
+    let ago = file::listed_year_ago(&w.people[i], today).unwrap();
+    let (ht, wt) = file::listed(&w.people[i].player);
+    for k in ["signs", "grew_in", "beyond", "grew_lb", "ht_ago", "wt_ago", "parent"] {
+        let f = fields::field_of(&catalog, k).expect("in the catalog");
+        assert!(!f.staff, "{k} is public");
+        assert!(matches!(fields::value(&ctx, i, k), Val::N(_)), "{k} reads with no file");
+    }
+    assert_eq!(fields::value(&ctx, i, "ht_ago"), Val::N(ago.ht));
+    assert_eq!(fields::value(&ctx, i, "grew_in"), Val::N(ht - ago.ht));
+    assert_eq!(fields::value(&ctx, i, "grew_lb"), Val::N(wt - ago.wt));
+    assert!(ago.ht <= ht + 1.0, "a year ago he was not taller");
+    // The world's own lines keep the listing their season filed.
+    let lines = &w.people[i].hs_lines;
+    assert!(lines.iter().all(|l| file::unpack_listing(l.listed).is_some()), "every line built keeps its listing");
+    // The signs count is the signs listed.
+    assert_eq!(fields::value(&ctx, i, "signs"), Val::N(fields::signs(&ctx, i).len() as f64));
+    // A father who played reads as one, and is a sign.
+    let k = (0..w.people.len())
+        .find(|&k| w.people[k].stage == Stage::HighSchool && w.people[k].family().bloodline != Bloodline::None)
+        .expect("a high schooler whose father played");
+    let word = if w.people[k].family().bloodline == Bloodline::NflPlayer { 2.0 } else { 1.0 };
+    assert_eq!(fields::value(&ctx, k, "parent"), Val::N(word));
+    assert!(fields::signs(&ctx, k).iter().any(|s| s.starts_with("Father played")));
+    // A line from before NR13 reads his own curve at that season.
+    let w = g.world.as_mut().unwrap();
+    for l in w.people[i].hs_lines.iter_mut() {
+        l.listed = 0;
+    }
+    let w = g.world.as_ref().unwrap();
+    let old = file::listed_year_ago(&w.people[i], today).unwrap();
+    assert_eq!(old.season, ago.season);
+    assert!((old.ht - ago.ht).abs() <= 1.0, "his curve gives about the listing the line kept");
     let _ = std::fs::remove_dir_all(dir);
 }

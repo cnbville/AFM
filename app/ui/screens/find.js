@@ -138,6 +138,19 @@ const FR_COLLEGE = {
     { t: "Frame", k: "room", f: (r) => (r.frame ? `${esc(r.frame.word)}<div class="fr-l2">${r.frame.room > 0 ? `about ${r.frame.room} lb to add` : "carries his weight"}</div>` : frMute("Not seen")) },
     { t: "Other sports", k: "sport", f: (r) => (r.sport ? esc(r.sport) : frMute("None")), wrap: true },
   ] },
+  // Signs of growth (national recruiting NR13): what a profile shows with
+  // no file of your own. His roster listing a year ago against today's,
+  // the growth against a boy his age, a parent who played and the signs.
+  growth: { label: "Signs of growth", cols: () => [
+    { t: "Recruit", k: "name", f: (r) => `${frName(r)}<div class="fr-l2 fr-at">${r.school ? `${teamLink(r.school)} · ` : ""}${esc(r.state || "")}</div>` },
+    { t: "Pos", f: (r) => `${esc(r.pos)}<div class="fr-l2">${esc(r.cls)}</div>` },
+    { t: "Now", k: "ht", r: true, f: (r) => `<span class="fr-num">${esc(r.ht)}</span><div class="fr-l2 fr-num">${esc(r.wt)} lb</div>` },
+    { t: "A year ago", k: "ht_ago", r: true, tip: "His school's roster listing from the season nearest a year ago.", f: (r) => (r.grew ? `<span class="fr-num">${esc(r.grew.ht_ago)}</span><div class="fr-l2 fr-num">${esc(r.grew.wt_ago)} lb · ${r.grew.season} roster</div>` : frMute("No roster")) },
+    { t: "Grown", k: "grew_in", r: true, tip: "Since that listing, against what the median boy his age grows over the same months.", f: (r) => (r.grew ? `<span class="fr-num">${r.grew.inches > 0 ? "+" : ""}${r.grew.inches} in</span>${r.grew.past ? ` ${frWord("Past his age", "hi")}` : ""}<div class="fr-l2 fr-num">${r.grew.pounds > 0 ? "+" : ""}${r.grew.pounds} lb · a boy his age ${r.grew.typical} in</div>` : frMute("—")) },
+    { t: "A parent who played", k: "parent", f: (r) => (r.parent !== "No" ? esc(r.parent === "NFL" ? "NFL" : "College") : frMute("No")) },
+    { t: "Signs", k: "signs", wrap: true, f: (r) => (r.signs.length ? `<b class="fr-num">${r.signs.length}</b><div class="fr-l2 fr-wrap">${esc(r.signs.join(" · "))}</div>` : frMute("None")) },
+    { t: "Could play", k: "proj", f: (r) => (r.proj ? `${esc(r.proj)}<div class="fr-l2">${esc(r.sure || "")}</div>` : frMute("Not seen")) },
+  ] },
   production: { label: "Production", cols: () => [
     { t: "Recruit", k: "name", f: frName },
     { t: "Pos", f: (r) => esc(r.pos) },
