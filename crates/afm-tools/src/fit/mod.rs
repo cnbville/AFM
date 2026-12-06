@@ -475,7 +475,15 @@ pub fn base_team(sq: &Squad, level: Level) -> Base {
         }
         lists.insert(pos, list);
     }
-    let l = |p: Position, i: usize| lists[&p][i];
+    // A roster short at a position (a high school team may carry two tight
+    // ends) gives the job to its last man there, and says so.
+    let l = |p: Position, i: usize| match lists[&p].get(i) {
+        Some(&k) => k,
+        None => {
+            eprintln!("the typical team has {} at {p:?}: job {} goes to the last of them", lists[&p].len(), i + 1);
+            *lists[&p].last().expect("a man at every watched position")
+        }
+    };
     // The fullback: a back or tight end past the first, the one rated best
     // there (as `pick_fb` seats him when all are fresh); each knows the spot.
     let cands: Vec<usize> = lists[&Position::RB][1..].iter().chain(&lists[&Position::TE][1..]).copied().collect();
@@ -538,10 +546,23 @@ pub fn league(level: Level, seed: u32) -> (Vec<Squad>, Option<String>) {
         }
         Ok(_) => {
             eprintln!("AFM_AB_WORLD is NFL only: this run plays the synthetic league");
-            (synthetic(level, seed), None)
+            (full_first(synthetic(level, seed)), None)
         }
-        _ => (synthetic(level, seed), None),
+        _ => (full_first(synthetic(level, seed)), None),
     }
+}
+
+/// The league with team 0 a team that has a man for every watched job: a
+/// high school roster may carry only two tight ends. Unchanged when team 0
+/// has them all.
+fn full_first(mut base: Vec<Squad>) -> Vec<Squad> {
+    if let Some(i) = base.iter().position(|sq| NEED.iter().all(|&(p, n)| ranked(&sq.team, p).len() >= n))
+        && i != 0
+    {
+        eprintln!("team 0 lacks a watched job: team {i} takes its place");
+        base.swap(0, i);
+    }
+    base
 }
 
 // ------------------------------------------------------------------ arms

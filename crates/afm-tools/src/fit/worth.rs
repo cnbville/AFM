@@ -855,6 +855,12 @@ pub fn run(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), Stri
     let (base, _) = league(level, seed);
     let b = base_team(&base[0], level);
     let lay = layout(&b);
+    let mut seen: Vec<usize> = lay.men.iter().map(|m| m.idx).collect();
+    seen.sort_unstable();
+    seen.dedup();
+    if seen.len() != lay.men.len() {
+        return Err("the typical team has one man in two watched jobs: no reading".to_string());
+    }
     let width = HEAD + lay.width;
     let schema = format!("worth {} games {} seed {} width {}", super::level_name(level), games, seed, width);
     let sp = out.join("schema.txt");
