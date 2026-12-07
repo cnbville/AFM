@@ -1249,7 +1249,14 @@ pub(crate) fn job_on(
         .enumerate()
         .filter_map(|(k, f)| {
             Some(f.holder as usize)
-                .filter(|&h| h < f.players.len() && h != mi && runner(f.players[h].0))
+                // Only the other side's carrier: a man on a return team
+                // doesn't chase his own returner.
+                .filter(|&h| {
+                    h < f.players.len()
+                        && h != mi
+                        && runner(f.players[h].0)
+                        && pos_of(f.players[h].0).is_some_and(|o| o.0 != side)
+                })
                 .map(|h| (k, h))
         })
         .collect();
@@ -1656,15 +1663,17 @@ struct Ctx {
 /// runs flat out, and his nerve under stress, his focus through the noise,
 /// whether he follows his coach's word, his fight, his edge on contact and
 /// the bodies around him touch every snap without being what it is about.
-/// A rating the job doesn't read is not on it: an offensive lineman's
-/// footwork and leg drive, which the engine's blocks never read
-/// (`GAPS.md`), and a receiver's effort away from the ball.
+/// A rating the job doesn't read is not on it: a receiver's effort away
+/// from the ball.
 fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<Attr> {
     use Attr::*;
     let kick_play = matches!(r.kind, PlayType::Punt | PlayType::Kickoff | PlayType::FieldGoal | PlayType::ExtraPoint);
     let offense =
         matches!(pos, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL);
     let tackle_try = r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me);
+    // A block of his the man shed: he was beaten, and the engine weighed his
+    // Discipline then (whether he grabs, `Sim`'s beaten blocker).
+    let beaten = r.blocks.iter().any(|b| b.0 == me && !b.3);
     // Every block, run or pass, either side of it: the fit and the fight
     // read his lower body, hands, balance and strength (`game::sim`,
     // `block_base`, `shed_power`), and his feet getting there and staying on
@@ -1784,13 +1793,37 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             v
         }
-        // Pass protection: the set and the punch, the anchor, his feet and
-        // bend to mirror the edge, the stunt or blitz he must see
-        // (`game::sim`, `block_base`; `scrimmage`, `hot_men`, `KNOW_HOT`).
+        // Pass protection: the set and the punch, the anchor, his footwork,
+        // feet and bend to mirror the edge, the stunt or blitz he must see
+        // (`game::sim`, `block_base`, `FEET_*`; `scrimmage`, `protect_eyes`,
+        // `hot_men`, `KNOW_HOT`).
         Role::PassPro => {
-            let mut v =
-                vec![PassBlocking, HandUse, Anchor, Strength, LowerBody, Balance, Agility, Acceleration, Flexibility];
+            let mut v = vec![
+                PassBlocking,
+                Footwork,
+                HandUse,
+                Anchor,
+                Strength,
+                LowerBody,
+                Balance,
+                Agility,
+                Acceleration,
+                Flexibility,
+            ];
             v.extend([FootballIq, Traffic]);
+            // A twist asks a lineman's eyes after the snap, a blitz a back's
+            // (`scrimmage`, `protect_eyes`: `stunt_pickup`, `picks_up`). A
+            // tight end kept in reads one on fewer than half his blitzes.
+            let line = matches!(pos, Position::OT | Position::IOL);
+            let twist = r.defense_call.contains("stunt") || r.defense_call.contains("twist");
+            if (line && twist) || (pos == Position::RB && r.blitz) {
+                v.push(PlayRecognition);
+            }
+            // Beaten, his hands: a grab or a clean loss (`Sim`, the
+            // blocker's Discipline when he is first beaten).
+            if beaten {
+                v.push(Discipline);
+            }
             // A back or a tight end a man defender is on: his route running
             // sets how close the man stays (`man_lag`).
             if matches!(pos, Position::RB | Position::TE | Position::WR) && r.coverage_man {
@@ -1803,8 +1836,17 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // (`lands_block`).
         Role::RunBlock => {
             let mut v = vec![RunBlocking];
+            if beaten {
+                v.push(Discipline);
+            }
             if c.in_space {
                 v.push(BlockingInSpace);
+            }
+            // On a designed run his feet (the reach, the down block's angle,
+            // the pull) and his leg drive (the drive and the double team)
+            // move the block (`game::sim`, `block_base`, `DRIVE_*`).
+            if r.kind == PlayType::Run && !kick_play {
+                v.extend([LegDrive, Footwork]);
             }
             v.extend(body);
             if !kick_play {
@@ -1899,7 +1941,10 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 v.extend([Tackling, LowerBody]);
             }
             // A man in man coverage carries his receiver until he reads run.
-            if man_on(pos, r, c) {
+            // Not a linebacker: his man is the back or a tight end who
+            // blocks on most runs, so his man coverage is read on fewer than
+            // half of them and changes 2% (`tape_check`, 2026-12-06).
+            if man_on(pos, r, c) && pos != Position::LB {
                 v.extend([ManCoverage, Flexibility]);
             }
             if c.trailing {
@@ -1987,7 +2032,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             PlayType::FieldGoal | PlayType::ExtraPoint => vec![ShortKickAccuracy, Composure, KickTrajectory],
             // He covers his own kickoff.
-            PlayType::Kickoff => vec![KickPower, KickoffTechnique, Agility],
+            PlayType::Kickoff => vec![KickPower, KickoffTechnique, Agility, Acceleration],
             _ => vec![KickPower],
         },
         // On the kick: the chase, the blocks he takes on, the tackle.

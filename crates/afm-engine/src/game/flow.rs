@@ -4912,6 +4912,12 @@ impl<'a> Game<'a> {
             surprise: false,
         };
         let along = self.wind_along(o);
+        // The moment's weight on the snap (`kicking::snap_nerve`): a late
+        // punt in a one-score game, more in the playoffs, as a field goal's.
+        let late = self.quarter >= 4 && self.game_left() < 150.0;
+        let pressure: f64 = (if late && self.diff(o).abs() <= 8 { 0.4_f64 } else { 0.1 }
+            + if self.s.playoff { 0.15 } else { 0.0 })
+        .min(1.0);
         #[cfg(any(test, feature = "engine-reads"))]
         {
             super::reads::begin();
@@ -4927,6 +4933,7 @@ impl<'a> Game<'a> {
             &self.crew,
             along,
             1.0,
+            pressure,
             self.recording(),
             &mut self.rng,
         );
@@ -4941,6 +4948,7 @@ impl<'a> Game<'a> {
                     &self.crew,
                     along,
                     1.0,
+                    pressure,
                     false,
                     &mut rng0.clone(),
                 );
