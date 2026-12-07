@@ -160,3 +160,194 @@ fn the_class_rolling_over_clears_the_lines() {
     cp::close_day(&mut w, d.add(2));
     assert!(cp::book(&w).lines.is_empty(), "last year's class's lines are gone");
 }
+
+// --- A class over its places (hands-on J16) ----------------------------------------------
+
+/// Commits `n` recruits of the class signing next to `mine`, each with your
+/// offer and a big NIL promise on your board in the order committed:
+/// unranked qualifiers above the school's bar, so signing day reads them as
+/// it reads any commitment of yours that holds.
+fn commit(w: &mut World, mine: usize, n: usize) -> Vec<u32> {
+    use crate::world::front_office::college::{Source, Target};
+    use crate::world::recruiting as rec;
+    let year = rec::next_class(w);
+    let d = w.today;
+    let bar = w.programs[mine].admissions_bar;
+    let div = w.programs[mine].division;
+    let mut free: Vec<usize> = (0..w.people.len())
+        .filter(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::HighSchool
+                && p.class_of == year
+                && p.cal.commit.is_none()
+                && p.cal.signed.is_none()
+                && p.stars == 0
+                && !p.player.position.is_specialist()
+                && p.bg.gpa > bar.max(2.6)
+                && rec::ncaa_tier(div, rec::eligibility_gpa(p.bg.gpa, p.cal.test_score, year))
+                    != rec::Eligibility::NonQualifier
+                && !w.front_office.college.board.iter().any(|t| t.id == p.player.id)
+        })
+        .collect();
+    free.sort_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall()));
+    let mut ids = Vec::new();
+    for &i in free.iter().take(n) {
+        let id = w.people[i].player.id;
+        let p = &mut w.people[i];
+        p.cal.commit = Some((mine, d, false));
+        p.cal.offers.push(mine);
+        w.front_office.college.board.push(Target {
+            id,
+            added: d,
+            by: Source::You,
+            offered: Some(d),
+            pulled: None,
+            priority: false,
+            // Your money keeps them yours: another staff's NIL money would
+            // flip them, and a flip makes room.
+            nil: Some(2.0e6),
+            nil_coll: None,
+            years: 0,
+            why: None,
+            seen: crate::world::front_office::college::Standing::CommittedHere,
+        });
+        ids.push(id);
+    }
+    assert_eq!(ids.len(), n, "{n} recruits of the class of {year} to commit");
+    ids
+}
+
+/// A seat whose class is `over` past its places: (world, program, the
+/// commitments in board order).
+fn over_by(over: usize) -> (World, usize, Vec<u32>) {
+    // The country's biggest name: its commitments hold.
+    let mut w = World::empty(crate::world::WorldOptions {
+        scale: 0.001,
+        history_years: 0,
+        start_year: 2037,
+        ..Default::default()
+    });
+    let top = (0..w.programs.len())
+        .filter(|&j| w.programs[j].division == crate::world::data::Division::FBS)
+        .max_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige))
+        .unwrap();
+    w.start_career(&legacy::you(), crate::world::seat::Job::College(top), 7);
+    let mine = w.seat.and_then(|s| s.program).unwrap();
+    w.add_class_aged(19);
+    crate::world::front_office::college::ready(&mut w);
+    w.add_class_aged(17);
+    let year = crate::world::recruiting::next_class(&w);
+    for p in w.people.iter_mut().filter(|p| p.stage == Stage::HighSchool && p.player.age == 17) {
+        p.class_of = year;
+    }
+    // A full roster leaves a few places: the class fills them.
+    // A roster that leaves a few places: the class fills them.
+    let mut spare = (0..w.people.len())
+        .filter(|&i| w.people[i].stage != Stage::HighSchool || w.people[i].class_of < year)
+        .collect::<Vec<_>>()
+        .into_iter();
+    while cp::read(&w, mine).raw() > 4 {
+        let i = spare.next().expect("men for the roster");
+        let p = &mut w.people[i];
+        p.stage = Stage::College;
+        p.college = Some(mine);
+        p.cal = Default::default();
+        p.class_of = year - 2;
+        w.programs[mine].roster.push(i);
+    }
+    let d = w.today;
+    cp::close_day(&mut w, d);
+    let room = cp::read(&w, mine).raw();
+    assert!(room > 0 && room <= 4, "the class has room: {room}");
+    let ids = commit(&mut w, mine, room as usize + over);
+    cp::close_day(&mut w, d.add(1));
+    w.today = d.add(1);
+    assert_eq!(cp::read(&w, mine).raw(), -(over as i32), "the class is {over} over");
+    (w, mine, ids)
+}
+
+fn person(w: &World, id: u32) -> &crate::world::Person {
+    w.people.iter().find(|p| p.player.id == id).unwrap()
+}
+
+/// The day a class goes over, the last of your commitments on your board is
+/// named in one item on the list of what needs you, with your board as its
+/// door; making room (pulling another commitment) closes it.
+#[test]
+fn a_class_one_over_names_its_last_commitment_until_you_make_room() {
+    use crate::world::decisions::{self, Source};
+    let (mut w, _mine, ids) = over_by(1);
+    let last = *ids.last().unwrap();
+    assert_eq!(cp::over(&w), vec![last], "the last commitment on your board");
+    let item = decisions::open(&w).into_iter().find(|d| d.source == Source::ClassOver).expect("on the list");
+    assert!(item.what.contains(&person(&w, last).name) && item.what.contains("1 over"), "{item:?}");
+    assert!(item.costs && item.by.is_some(), "signing day comes back for it: {item:?}");
+    assert!(item.if_not.contains("recruiting coordinator"), "{item:?}");
+    // You make room: another commitment's offer pulled.
+    crate::world::front_office::college::pull(&mut w, ids[0]).unwrap();
+    assert!(cp::over(&w).is_empty(), "room made");
+    assert!(!decisions::open(&w).iter().any(|d| d.source == Source::ClassOver), "the item closes");
+}
+
+/// Telling the man yourself: his commitment ends with "no place" in his
+/// file and the news, never a flip, and the item closes.
+#[test]
+fn telling_him_there_is_no_place_ends_it_and_closes_the_item() {
+    use crate::world::decisions::{self, Source};
+    let (mut w, _mine, ids) = over_by(1);
+    let last = *ids.last().unwrap();
+    let text = crate::world::front_office::college::pull(&mut w, last).unwrap();
+    assert!(text.contains("no place"), "{text}");
+    let p = person(&w, last);
+    assert!(p.cal.commit.is_none(), "his commitment ended");
+    assert!(p.notes.iter().any(|n| n.contains("no place left for him")), "{:?}", p.notes);
+    assert_eq!(w.log.no_place, 1);
+    assert!(cp::over(&w).is_empty());
+    assert!(!decisions::open(&w).iter().any(|d| d.source == Source::ClassOver));
+    let flips = w.calendar.events.values().flatten().filter(|e| e.text.contains("flip")).count();
+    assert_eq!(flips, 0, "no line calls it a flip");
+}
+
+/// Left to signing day: your recruiting coordinator tells the last of your
+/// commitments on your board there is no place, the morning report says so
+/// for each, their offers come off your board, and nothing calls it a flip,
+/// a signature elsewhere included. A commitment who takes another school's
+/// offer that day opens a place for the next man, as a real flip does, so
+/// the class is four over and the test reads who was told, not how many.
+#[test]
+fn left_to_signing_day_the_coordinator_tells_the_last_men() {
+    use crate::world::recruiting::{SignStage, next_class, signing_stage};
+    let (mut w, mine, ids) = over_by(4);
+    let season = next_class(&w) - 1;
+    signing_stage(&mut w, SignStage::Final, season);
+    let told: Vec<usize> = (0..ids.len())
+        .filter(|&k| {
+            person(&w, ids[k]).notes.iter().any(|n| n.contains("on signing day") && n.contains("no place left"))
+        })
+        .collect();
+    assert!(!told.is_empty(), "the class was four over");
+    assert_eq!(w.log.no_place as usize, told.len());
+    // The last on your board: every man told comes after every man who
+    // signed with you.
+    let signed: Vec<usize> =
+        (0..ids.len()).filter(|&k| person(&w, ids[k]).cal.signed.is_some_and(|s| s.program == mine)).collect();
+    assert!(!signed.is_empty(), "the class's places were filled");
+    assert!(told.iter().all(|t| signed.iter().all(|s| s < t)), "told {told:?} after signed {signed:?}");
+    for &k in &told {
+        let p = person(&w, ids[k]);
+        assert!(p.cal.commit.is_none(), "his commitment ended");
+        assert!(p.cal.signed.is_none_or(|s| !s.flipped && s.program != mine), "a signature elsewhere is no flip");
+        assert!(!p.notes.iter().any(|n| n.contains("Flipped")), "{:?}", p.notes);
+        let act = w.front_office.report.acts.iter().find(|a| a.who.as_ref().is_some_and(|x| x.0 == ids[k]));
+        assert!(act.is_some_and(|a| a.what.contains("no place")), "the morning report names him: {act:?}");
+        let t = w.front_office.college.board.iter().find(|t| t.id == ids[k]).unwrap();
+        assert!(t.pulled.is_some(), "his offer is off your board");
+    }
+    let flips = w
+        .calendar
+        .events
+        .values()
+        .flatten()
+        .filter(|e| e.text.contains("flip") && told.iter().any(|&k| e.text.contains(&person(&w, ids[k]).name)));
+    assert_eq!(flips.count(), 0, "no news line calls a man told a flip");
+}

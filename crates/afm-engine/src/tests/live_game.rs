@@ -210,8 +210,9 @@ fn one_sideline_word_comes_to_you_at_a_stoppage() {
         two_minute: false,
         decisions: true,
     };
-    let seed = J24_SEED;
-    {
+    // The first game from `J24_SEED` on with three words waiting at one
+    // stoppage: which seed has one moves whenever the engine's games do.
+    for seed in J24_SEED..J24_SEED + J24_SEEDS {
         let (home, away) = teams(level, seed);
         let setup = GameSetup::new(&home, &away, level, seed as u64);
         for team in 0..2 {
@@ -263,9 +264,12 @@ fn one_sideline_word_comes_to_you_at_a_stoppage() {
             }
         }
     }
-    panic!("no stoppage with three words waiting at seed {seed}");
+    panic!("no stoppage with three words waiting in seeds {J24_SEED} to {}", J24_SEED + J24_SEEDS - 1);
 }
 
-/// A seed whose game has three of your players waiting for a word at one
-/// stoppage (found by searching seeds 500 on, 2026-12-06).
+/// Where the search for a game with three of your players waiting for a word
+/// at one stoppage starts, and how many seeds it tries (502 had one on
+/// 2026-12-06; after the lineman footwork lane's changed games it no longer
+/// did).
 const J24_SEED: u32 = 502;
+const J24_SEEDS: u32 = 40;

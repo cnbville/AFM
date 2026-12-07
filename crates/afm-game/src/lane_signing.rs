@@ -146,12 +146,17 @@ fn college(w: &World, j: usize, v: &mut Value) {
     v["walk_ons"] = json!(walk_ons);
     v["rank"] = json!({ "n": rank, "of": rank_of, "conf": conf_rank, "conf_of": conf_of,
         "conference": w.conference_name(&w.programs[j].conference) });
+    // The commitments the class has no place for (J16).
+    let over = afm_engine::world::front_office::class_places::over(w);
     v["due"] = json!(
         due.iter()
             .map(|&i| {
                 let p = &w.people[i];
                 let mut r = man(w, p);
+                r["no_place"] = json!(over.contains(&p.player.id));
                 r["call"] = call_state(w, p.player.id);
+                // Under the academic line today (lane J17).
+                r["cant_sign"] = json!(fc::short_of_line(w, j, i));
                 r
             })
             .collect::<Vec<_>>()
@@ -182,6 +187,7 @@ fn college(w: &World, j: usize, v: &mut Value) {
                 r["leader"] = json!(it.leader.map(|c| w.program_name(c).to_string()));
                 r["committed_to"] = json!(p.cal.commit.map(|c| w.program_name(c.0).to_string()));
                 r["call"] = call_state(w, p.player.id);
+                r["cant_sign"] = json!(fc::short_of_line(w, j, i));
                 r
             })
             .collect::<Vec<_>>()

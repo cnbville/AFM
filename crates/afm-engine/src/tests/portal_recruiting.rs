@@ -321,3 +321,53 @@ fn the_days_close_keeps_your_place_in_his_race() {
     places::close_day(&mut w, d.add(1));
     assert!(places::last(&w, id, true).is_none(), "a man out of every race leaves the store");
 }
+
+/// A school's commitments not yet signed hold their places against the
+/// portal (the January window, found in lane J15): its room for transfers
+/// counts them, a commitment for a later class doesn't, a signee counts
+/// once, and a roster its commitments fill takes no transfer, yours or an
+/// AI staff's.
+#[test]
+fn commitments_hold_their_places_against_transfers() {
+    let (mut w, mine, i) = entrant();
+    let season = w.portal_market.as_ref().unwrap().season;
+    let before = recruiting::counted_rosters(&w, season);
+    let today = w.today;
+    let kids: Vec<usize> = (0..w.people.len())
+        .filter(|&k| w.people[k].stage == Stage::HighSchool && w.people[k].cal.commit.is_none() && k != i)
+        .take(5)
+        .collect();
+    assert_eq!(kids.len(), 5, "enough kids in the test world");
+    for (n, &k) in kids.iter().enumerate() {
+        let p = &mut w.people[k];
+        p.cal.signed = None;
+        p.cal.commit = Some((mine, today, false));
+        // Three for next fall, one for the fall after, one signed already.
+        p.class_of = if n == 3 { season + 1 } else { season };
+    }
+    let s = kids[4];
+    w.people[s].cal.signed = Some(crate::world::Signed {
+        program: mine,
+        walk_on: false,
+        date: today,
+        early_enrollee: false,
+        flipped: false,
+        committed: Some(today),
+    });
+    let after = recruiting::counted_rosters(&w, season);
+    assert_eq!(after[mine], before[mine] + 4, "three commitments for next fall and one signee hold places");
+    // Fill your roster with commitments to the limit: no room for him.
+    let limit = crate::world::ncaa::roster_limits(&w.programs[mine], season).0;
+    let more: Vec<usize> = (0..w.people.len())
+        .filter(|&k| w.people[k].stage == Stage::HighSchool && w.people[k].cal.commit.is_none() && k != i)
+        .take(limit.saturating_sub(after[mine]))
+        .collect();
+    for k in more {
+        let p = &mut w.people[k];
+        p.cal.commit = Some((mine, today, false));
+        p.class_of = season;
+    }
+    let (n, cap) = portal::your_room(&w).expect("a window is open");
+    assert!(n >= cap, "your commitments fill your roster: {n} of {cap}");
+    assert!(!recruiting::portal_race(&w, i).iter().any(|r| r.0 == mine), "no place for him at your school");
+}

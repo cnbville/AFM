@@ -17,6 +17,27 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.803", date: "7 Dec", title: "J19: a discipline ruling made while you are away is interim and 4 more",
+    notes: [
+      "Your staff can now hunt for the raw kids anywhere in the country: send a whole search to film study in one click, or tell a coach to look for projection instead of stars.",
+      "Tick players in Find recruits and send them to your personnel staff's film study, or take a quick look at each yourself.",
+      "Your staff works the film list first every Monday, and each player's projection, frame and room to grow fill in.",
+      "A coach or staffer sent to a state or a position group can look for the best now or for projection.",
+      "On projection they go after the kids your staff reads as growing past your level, then the long, young, multi-sport kids nobody has seen, never by stars.",
+      "The day after every draft the analysts grade each club's class, and three years later they grade it again by what the players became. College recruiting classes get the same look back four years on.",
+    ],
+  },
+  {
+    v: "0.2.798", date: "6 Dec", title: "Rise stories for every position (developer loop DL8)",
+    notes: [
+      "Every position can have a breakout season now. A guard grading as the best in the league gets his story, and the story tells you where he came from.",
+      "Breakout, freshman star, walk-on star and late-round gem stories open for any starter, linemen, tight ends, linebackers and corners included, by how they grade at their own position.",
+      "A rising player's story says how many stars he had, how many offers, and which program believed in him first.",
+      "A late-round gem's story says the round he went in and how many times every club passed on him.",
+      "When the player is one of your own finds, the story names you as the coach who offered him first.",
+    ],
+  },
+  {
     v: "0.2.797", date: "6 Dec", title: "Learning aptitude: logic apart from instinct, GPA at about 0.5",
     notes: [
       "Book smarts and football instincts are now separate: a player with poor grades but a feel for the game reads the field just as fast as a straight-A student.",

@@ -4311,13 +4311,29 @@ fn stunt_pickup(sim: &mut Sim, chem: f64) {
         (0..off_n).find(|&b| matches!(sim.agents[b].job, Job::PassBlock { target: Some(t) } if t == d))
     };
     let (Some(bp), Some(bl)) = (on(sim, pen), on(sim, lp)) else { return };
-    let aw = 0.5 * (sim.agents[bp].a(Attr::FootballIq) + sim.agents[bl].a(Attr::FootballIq));
+    let aw = 0.5 * (protect_eyes(sim, bp) + protect_eyes(sim, bl));
     let ok = sim.rng.chance(clamp(0.35 + 0.45 * chem + 0.004 * (aw - 60.0), 0.2, 0.92));
     if ok {
         sim.agents[bp].job = Job::PassBlock { target: Some(lp) };
         sim.agents[bl].job = Job::PassBlock { target: Some(pen) };
     }
     sim.notes.stunt = Some(ok);
+}
+
+/// A blocker's eyes in protection (lineman footwork lane, 2026-12-06): what
+/// he knows of the protection, his Football IQ, and what he sees after the
+/// snap, his Play Recognition: the looper coming round, the linebacker who
+/// walked up and comes late. Half each, the recognition read against the
+/// typical man at his position and level so the typical blocker sees as
+/// often as before (`PRO_EYES`, proposed, not confirmed). It used to read
+/// his Football IQ alone.
+pub const PRO_EYES: f64 = 0.5;
+
+fn protect_eyes(sim: &Sim, i: usize) -> f64 {
+    let pos = sim.player(i).position;
+    let typ = |a: Attr| super::synthetic::typical(sim.level, pos, a);
+    let (iq, pr) = (sim.agents[i].a(Attr::FootballIq), sim.agents[i].a(Attr::PlayRecognition));
+    iq + PRO_EYES * ((pr - typ(Attr::PlayRecognition)) - (iq - typ(Attr::FootballIq)))
 }
 
 /// A step that stops at `edge` (an RPO's line at its limit, a pass set at
@@ -4873,13 +4889,14 @@ fn blitz_threat(sim: &Sim, i: usize, qb: usize) -> Option<usize> {
     near.get()
 }
 
-/// Does the back see and take this blitzer? His football IQ and blocking
+/// Does the back see and take this blitzer? His eyes (`protect_eyes`: his
+/// football IQ and his play recognition) and blocking
 /// against the blitzer's timing and disguise (blitzing). Decided once per
 /// pair and snap, like `freelance_ok` (proposed, not confirmed: 85% at 60).
 fn picks_up(sim: &Sim, i: usize, d: usize) -> bool {
     let (b, z) = (&sim.agents[i], &sim.agents[d]);
     let p = clamp(
-        0.85 + 0.01 * (b.a(Attr::FootballIq) - 60.0) + 0.004 * (b.a(Attr::PassBlocking) - 60.0)
+        0.85 + 0.01 * (protect_eyes(sim, i) - 60.0) + 0.004 * (b.a(Attr::PassBlocking) - 60.0)
             - 0.008 * (z.a(Attr::Blitzing) - 60.0),
         0.4,
         0.98,

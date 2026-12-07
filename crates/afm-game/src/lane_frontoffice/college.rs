@@ -137,6 +137,17 @@ fn program(w: &World) -> Result<usize, String> {
     }
 }
 
+/// Your staff's word on a recruit who can't sign with your program as
+/// things stand (hands-on lane J17, `desk::short_of_line`): the reason under
+/// the "Can't sign yet" pill and the line in the dialog before you spend an
+/// offer, a visit, a promise or your own time on him. None at another seat.
+pub(crate) fn cant_sign(w: &World, i: usize) -> Option<String> {
+    match views::mine(w) {
+        Some(TeamRef::College(j)) => desk::short_of_line(w, j, i),
+        _ => None,
+    }
+}
+
 fn id_arg(args: &Value) -> Result<u32, String> {
     args.get("id").and_then(Value::as_u64).map(|v| v as u32).ok_or_else(|| "Missing id.".into())
 }
@@ -844,11 +855,17 @@ fn recruit_row(
     // The old staff's offer, and whether pulling it now costs nothing (your
     // fresh start at a new job).
     v["inherited"] = json!(t.is_some_and(|t| t.by == Source::Inherited));
+    // Under the academic line today (lane J17): the pill's reason.
+    v["cant_sign"] = json!(desk::short_of_line(w, j, i));
     // Your collective deal beside your revenue share (two pots, B18).
     v["nil_coll"] = json!(t.and_then(|t| t.nil_coll));
     v["years"] = json!(t.map_or(0, |t| t.years));
     v["usual_coll"] = json!(usual_coll);
     v["free_pull"] = json!(t.is_some_and(|t| desk::free_pull(w, t)));
+    // A commitment your class has no place for (J16).
+    v["no_place"] = json!(
+        s == Standing::CommittedHere && afm_engine::world::front_office::class_places::over(w).contains(&p.player.id)
+    );
     v
 }
 
@@ -1923,7 +1940,7 @@ fn portal_words(w: &World, j: usize, i: usize, t: &desk::PortalTarget, race: &[(
             "Your offer doesn't count yet",
             "bad",
             format!(
-                "Your roster for next season is full ({n} of {limit}), so {first} can't weigh a place you don't have. Free a spot and he will."
+                "Your roster for next season is full ({n} of {limit}, your unsigned commitments in), so {first} can't weigh a place you don't have. Free a spot, or pull a commitment's offer, and he will."
             ),
             best.map(|b| b.0),
         );

@@ -73,6 +73,23 @@ impl Card {
     pub fn is_empty(&self) -> bool {
         self.sheet.is_empty() && self.dsheet.is_empty()
     }
+
+    /// The week practised this call: it is on this week's card, dry or wet,
+    /// in any box, in its personnel (lane J20: your call on the card is no
+    /// play the team barely knows, whatever the weather).
+    pub fn practised(&self, kind: PlayKind, personnel: super::playbook::Personnel) -> bool {
+        self.sheet
+            .iter()
+            .chain(self.wet.iter())
+            .flat_map(|b| b.1.iter())
+            .any(|x| x.0 == personnel && same_play(x.3, kind))
+    }
+
+    /// The same for a defensive call: its coverage and pressure on the
+    /// card, dry or wet.
+    pub fn dpractised(&self, coverage: Coverage, pressure: Pressure) -> bool {
+        self.dsheet.iter().chain(self.dwet.iter()).flat_map(|b| b.1.iter()).any(|x| x.0 == coverage && x.1 == pressure)
+    }
 }
 
 /// The boxes, in the order of `training::seat::SHEET`.

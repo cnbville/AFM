@@ -39,6 +39,7 @@ pub mod future;
 pub mod gametalk;
 pub mod handoff;
 pub mod hiring;
+pub mod install_meet;
 pub mod job;
 pub mod juniors;
 pub mod leave_it;
@@ -599,6 +600,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             ensure_base(w);
             if w.seat.is_some() {
                 dialogue::staff_meeting_day(w, d);
+                install_meet::day(w, d);
             }
         }
         hour::OFFICE => {

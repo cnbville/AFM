@@ -91,7 +91,15 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             depth::rotation(w, args)?;
             depth::view(w, args)
         })(),
-        "dp_week" => (|| week::view(game.w()?))(),
+        "dp_week" => (|| {
+            // Opened on game day's Game plan tab: the plan's lever on Home
+            // goes (J23).
+            let w = game.wm()?;
+            if args.get("open").and_then(Value::as_bool) == Some(true) {
+                crate::lane_core::levers::opened(w, crate::lane_core::levers::PLAN);
+            }
+            week::view(w)
+        })(),
         "dp_week_set" => (|| {
             let w = game.wm()?;
             week::set(w, args)?;

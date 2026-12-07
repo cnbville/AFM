@@ -363,6 +363,18 @@ impl PlayRecord {
         self.epa > 0.0
     }
 
+    /// Success as the game page counts it (the 40/60/100 rule): 40% of the
+    /// yards to go on first down, 60% on second, all of them on third and
+    /// fourth, or a first down or touchdown, without a turnover.
+    pub fn on_schedule(&self) -> bool {
+        let need = match self.down {
+            1 => 0.4 * self.togo,
+            2 => 0.6 * self.togo,
+            _ => self.togo,
+        };
+        !self.turnover && (self.touchdown || self.first_down || self.yards >= need)
+    }
+
     /// The men who made the tackle: the helper a runner fell into in his
     /// block (`helped`) is in the box score, not here. What reads a tackle
     /// as the man's own work (growth from results, the tape's tags, the
@@ -933,6 +945,12 @@ pub struct GameStats {
     /// the NFL's model).
     #[serde(skip)]
     pub level: Option<crate::player::Level>,
+    /// The plan's "if they do this" lines that fired for a team whose week
+    /// planned it (yours, lane J21): the team (0 home, 1 away), the line
+    /// (`roster::IFS`), the last play before it fired and the man it named
+    /// (the receiver bracketed, the corner attacked; 0 none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fired: Vec<(u8, u8, u32, u32)>,
 }
 
 /// A hit the officials flagged in a game (coach fire, item 4): what the

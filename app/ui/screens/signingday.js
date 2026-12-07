@@ -21,7 +21,9 @@ function sgCall(r, college) {
   return `<button class="st-btn small glass" data-act="sgcall" data-id="${r.id}">Call him</button>`;
 }
 function sgRow(r, college, right) {
-  return `<li><span class="sg-st">${stars(r.stars) || '<span class="sg-dim">–</span>'}</span><span><b>${sgWho(r, college)}</b><small>${sgSub(r)}</small></span>${right}</li>`;
+  // A man under the academic line can't sign today (lane J17).
+  const line = (r.cant_sign ? ` ${fcCantSign(r.cant_sign)}` : "") + (r.no_place ? ' <span class="st-pill gold" title="Your class is over its places and he is among the last of your commitments on your board: your recruiting coordinator tells him there is no place when the letters land, unless you make room or tell him first.">No place in the class</span>' : "");
+  return `<li><span class="sg-st">${stars(r.stars) || '<span class="sg-dim">–</span>'}</span><span><b>${sgWho(r, college)}</b>${line}<small>${sgSub(r)}</small></span>${right}</li>`;
 }
 
 screens.signingday = async () => {

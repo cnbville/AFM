@@ -32,6 +32,7 @@ fn link(w: &World, d: &Decision, v: &mut Value) {
             v["go"] = json!("recruit_file");
             v["args"] = json!({ "id": id });
         }
+        Source::ClassOver => v["go"] = json!("recruit_board"),
     }
 }
 

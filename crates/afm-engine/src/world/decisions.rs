@@ -39,6 +39,9 @@ pub enum Source {
     NilPayday,
     /// A recruit whose yes waits for a place in your class (player id).
     ClassPlace(u32),
+    /// Your class over its places: the commitments it has no place for
+    /// (hands-on J16), one entry for all of them.
+    ClassOver,
 }
 
 /// One open decision.
@@ -95,11 +98,13 @@ pub fn open(w: &World) -> Vec<Decision> {
     }
     let mut v = Vec::new();
     meetings(w, &mut v);
+    install_ahead(w, &mut v);
     letters(w, &mut v);
     posted(w, &mut v);
     stories(w, &mut v);
     nil_payday(w, &mut v);
     class_places(w, &mut v);
+    class_over(w, &mut v);
     v.sort_by(|a, b| {
         let held = |d: &Decision| d.kind == RULING_WAITS;
         held(b).cmp(&held(a)).then_with(|| b.holds.cmp(&a.holds)).then_with(|| match (a.by, b.by) {
@@ -257,6 +262,28 @@ fn meetings(w: &World, v: &mut Vec<Decision>) {
             if_not: super::folk::handoff::if_not(w, s),
             cost: super::folk::handoff::costs(w, s).join(" "),
             holds,
+            costs: false,
+        });
+    }
+}
+
+/// The install meeting from the day it is set (hands-on J18): its date is
+/// on the list three weeks ahead, before its own day puts it with today's
+/// meetings (`meetings`).
+fn install_ahead(w: &World, v: &mut Vec<Decision>) {
+    for s in w.folk.scenes.iter().filter(|s| meeting_open(s) && s.date > w.today) {
+        if !super::folk::install_meet::is_install(s) {
+            continue;
+        }
+        v.push(Decision {
+            source: Source::Meeting(s.id),
+            kind: "A meeting set",
+            what: format!("{} ({})", super::folk::plain(&s.title), crate::calendar::date_text(s.date)),
+            since: s.born.map_or(w.today, |b| b.date),
+            by: Some(swept(w, scene::rings(w, s), s.date)),
+            if_not: super::folk::handoff::if_not(w, s),
+            cost: super::folk::handoff::costs(w, s).join(" "),
+            holds: false,
             costs: false,
         });
     }
@@ -439,4 +466,52 @@ fn class_places(w: &World, v: &mut Vec<Decision>) {
             costs: false,
         });
     }
+}
+
+/// Your class over its places (hands-on J16): the commitments it has no
+/// place for, named in one entry from the day it went over until you settle
+/// it, by making room (a man leaves the class, or you pull another offer)
+/// or by telling a man there is no place (pulling his offer). Left to
+/// signing day, your recruiting coordinator tells the last of your
+/// commitments on your board that morning (`recruiting::run_signing_stage`).
+fn class_over(w: &World, v: &mut Vec<Decision>) {
+    let over = super::front_office::class_places::over(w);
+    if over.is_empty() {
+        return;
+    }
+    let at = super::front_office::indices(w, &over);
+    let names: Vec<String> = over
+        .iter()
+        .filter_map(|id| at.get(id).map(|&i| &w.people[i]))
+        .map(|p| format!("{} ({})", p.name, p.player.position.name()))
+        .collect();
+    let n = names.len();
+    let list = match names.as_slice() {
+        [a] => a.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [] => return,
+    };
+    let book = &w.front_office.college.class_places;
+    let since = book.over_since.unwrap_or(w.today);
+    // It lapses as signing day begins: the stage runs that morning.
+    let by = super::front_office::college::next_signing(w).map(|(d, _)| zone::moment(d, 0));
+    v.push(Decision {
+        source: Source::ClassOver,
+        kind: "Your class is over its places",
+        what: format!(
+            "Your class is {n} over its places: {list} {} no place",
+            if n == 1 { "has" } else { "have" }
+        ),
+        since,
+        by,
+        if_not: format!(
+            "On signing day your recruiting coordinator tells {} there is no place, and {} free to sign elsewhere. Hearing it that late costs you more with {} families and high school coaches than hearing it from you now.",
+            if n == 1 { "him" } else { "them" },
+            if n == 1 { "he is" } else { "they are" },
+            if n == 1 { "his" } else { "their" },
+        ),
+        cost: String::new(),
+        holds: false,
+        costs: true,
+    });
 }

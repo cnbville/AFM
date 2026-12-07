@@ -32,6 +32,7 @@ fn keys(d: Duty) -> u16 {
         Duty::Nil => MONEY,
         Duty::Squads | Duty::InjuredReserve => PLAYERS,
         Duty::Players => PEOPLE | PLAYERS,
+        Duty::Install => STAFF | PLAYERS,
         _ => MONEY | PLAYERS,
     }
 }

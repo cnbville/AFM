@@ -1659,6 +1659,91 @@ struct Game<'a> {
     word_pick: Option<u32>,
 }
 
+/// Whether a plan's "if they do this" line (`roster::IFS`) shows in a
+/// game's snaps so far, for team `t`: its words and the man it names (the
+/// receiver to bracket, the corner to attack). `on` says a man is on the
+/// other team's roster, `cb` that he is one of its corners. The engine
+/// checks it at each new drive (`Game::plan_lines`); the plan's look back
+/// reads a line you took off against the whole game (lane J21).
+pub fn plan_trigger(
+    k: u8,
+    plays: &[PlayRecord],
+    t: usize,
+    on: impl Fn(u32) -> bool,
+    cb: impl Fn(u32) -> bool,
+) -> Option<(String, Option<u32>)> {
+    let them = 1 - t;
+    let real = |r: &&PlayRecord| matches!(r.kind, PlayType::Run | PlayType::Pass) && !r.nullified;
+    match k {
+        0 => {
+            let pd: Vec<&PlayRecord> = plays
+                .iter()
+                .filter(|r| r.offense == t)
+                .filter(real)
+                .filter(|r| (r.down >= 3 && r.togo >= 4.0) || (r.down == 2 && r.togo >= 8.0))
+                .collect();
+            let b = pd.iter().filter(|r| r.blitz).count();
+            if pd.len() < 8 || (b as f64) < 0.4 * pd.len() as f64 {
+                return None;
+            }
+            Some((format!("they blitzed on {b} of {} passing downs", pd.len()), None))
+        }
+        1 => {
+            let n = plays.iter().filter(|r| r.offense == them && r.scramble).count();
+            if n < 3 {
+                return None;
+            }
+            Some((format!("their quarterback has scrambled {n} times"), None))
+        }
+        2 => {
+            let mut by: Vec<(u32, f64)> = Vec::new();
+            for r in plays.iter().filter(|r| r.offense == them && r.complete && !r.nullified) {
+                if let Some(id) = r.target {
+                    match by.iter_mut().find(|x| x.0 == id) {
+                        Some(x) => x.1 += r.yards,
+                        None => by.push((id, r.yards)),
+                    }
+                }
+            }
+            let &(id, y) = by.iter().max_by(|a, b| a.1.total_cmp(&b.1))?;
+            if !on(id) || y < 60.0 {
+                return None;
+            }
+            Some((format!("their top receiver has {y:.0} yards"), Some(id)))
+        }
+        3 => {
+            let runs: Vec<&PlayRecord> =
+                plays.iter().filter(|r| r.offense == them && r.kind == PlayType::Run && !r.nullified).collect();
+            let ypc = runs.iter().map(|r| r.yards).sum::<f64>() / runs.len().max(1) as f64;
+            if runs.len() < 10 || ypc < 5.0 {
+                return None;
+            }
+            Some((format!("they are running for {ypc:.1} a carry"), None))
+        }
+        4 => {
+            let ours: Vec<&PlayRecord> = plays.iter().filter(|r| r.offense == t).filter(real).collect();
+            let light = ours.iter().filter(|r| r.box_count > 0 && r.box_count <= 6).count();
+            if ours.len() < 12 || (light as f64) < 0.6 * ours.len() as f64 {
+                return None;
+            }
+            Some((format!("they have shown six or fewer in the box on {light} of {} snaps", ours.len()), None))
+        }
+        _ => {
+            let mut by: Vec<(u32, u32)> = Vec::new();
+            for r in plays.iter().filter(|r| r.offense == t && r.complete && r.yards >= 15.0) {
+                if let Some(d) = r.defender {
+                    match by.iter_mut().find(|x| x.0 == d) {
+                        Some(x) => x.1 += 1,
+                        None => by.push((d, 1)),
+                    }
+                }
+            }
+            let c = by.iter().filter(|x| x.1 >= 2).find(|x| cb(x.0))?;
+            Some(("one of their corners has given up two catches of 15 yards".to_string(), Some(c.0)))
+        }
+    }
+}
+
 /// Play a game.
 pub fn play_game(setup: &GameSetup) -> GameResult {
     play_game_ctl(setup, Control { team: 9, ..Control::default() }).0
@@ -2441,103 +2526,41 @@ impl<'a> Game<'a> {
 
     /// The plan's "if they do this, we go to that" lines (update 2, G20),
     /// checked at each new drive: a line fires once, when its trigger shows
-    /// in this game's snaps.
+    /// in this game's snaps (`plan_trigger`). A planned team's (yours) is
+    /// kept with the game for the plan's look back (lane J21).
     fn plan_lines(&mut self) {
         for t in 0..2 {
             if self.sides[t].ifs.is_empty() {
                 continue;
             }
             let them = 1 - t;
-            let ids: Vec<u32> = self.sides[them].team.players.iter().map(|p| p.id).collect();
-            let at = |id: u32| ids.iter().position(|&x| x == id);
-            let plays = &self.stats.plays;
-            let real = |r: &&PlayRecord| matches!(r.kind, PlayType::Run | PlayType::Pass) && !r.nullified;
-            let mut fire: Vec<(u8, live::PlanChange, String)> = Vec::new();
+            let roster: Vec<(u32, Position)> =
+                self.sides[them].team.players.iter().map(|p| (p.id, p.position)).collect();
+            let at = |id: u32| roster.iter().position(|x| x.0 == id);
+            let mut fire: Vec<(u8, live::PlanChange, String, u32)> = Vec::new();
             let ifs = self.sides[t].ifs.clone();
             for &k in &ifs {
                 if k >= 6 || self.sides[t].fired & (1 << k) != 0 {
                     continue;
                 }
+                let on = |id: u32| at(id).is_some();
+                let cb = |id: u32| at(id).is_some_and(|i| roster[i].1 == Position::CB);
+                let Some((why, man)) = plan_trigger(k, &self.stats.plays, t, on, cb) else { continue };
                 let mut pc = live::PlanChange::default();
-                let why = match k {
-                    0 => {
-                        let pd: Vec<&PlayRecord> = plays
-                            .iter()
-                            .filter(|r| r.offense == t)
-                            .filter(real)
-                            .filter(|r| (r.down >= 3 && r.togo >= 4.0) || (r.down == 2 && r.togo >= 8.0))
-                            .collect();
-                        let b = pd.iter().filter(|r| r.blitz).count();
-                        if pd.len() < 8 || (b as f64) < 0.4 * pd.len() as f64 {
-                            continue;
-                        }
-                        pc.draws = Some(true);
-                        format!("they blitzed on {b} of {} passing downs", pd.len())
-                    }
-                    1 => {
-                        let n = plays.iter().filter(|r| r.offense == them && r.scramble).count();
-                        if n < 3 {
-                            continue;
-                        }
-                        pc.spy = Some(true);
-                        format!("their quarterback has scrambled {n} times")
-                    }
-                    2 => {
-                        let mut by: Vec<(u32, f64)> = Vec::new();
-                        for r in plays.iter().filter(|r| r.offense == them && r.complete && !r.nullified) {
-                            if let Some(id) = r.target {
-                                match by.iter_mut().find(|x| x.0 == id) {
-                                    Some(x) => x.1 += r.yards,
-                                    None => by.push((id, r.yards)),
-                                }
-                            }
-                        }
-                        let Some(&(id, y)) = by.iter().max_by(|a, b| a.1.total_cmp(&b.1)) else { continue };
-                        let Some(i) = at(id).filter(|_| y >= 60.0) else { continue };
-                        pc.bracket = Some(Some(i));
-                        format!("their top receiver has {y:.0} yards")
-                    }
-                    3 => {
-                        let runs: Vec<&PlayRecord> = plays
-                            .iter()
-                            .filter(|r| r.offense == them && r.kind == PlayType::Run && !r.nullified)
-                            .collect();
-                        let ypc = runs.iter().map(|r| r.yards).sum::<f64>() / runs.len().max(1) as f64;
-                        if runs.len() < 10 || ypc < 5.0 {
-                            continue;
-                        }
-                        format!("they are running for {ypc:.1} a carry")
-                    }
-                    4 => {
-                        let ours: Vec<&PlayRecord> = plays.iter().filter(|r| r.offense == t).filter(real).collect();
-                        let light = ours.iter().filter(|r| r.box_count > 0 && r.box_count <= 6).count();
-                        if ours.len() < 12 || (light as f64) < 0.6 * ours.len() as f64 {
-                            continue;
-                        }
-                        format!("they have shown six or fewer in the box on {light} of {} snaps", ours.len())
-                    }
-                    _ => {
-                        let mut by: Vec<(u32, u32)> = Vec::new();
-                        for r in plays.iter().filter(|r| r.offense == t && r.complete && r.yards >= 15.0) {
-                            if let Some(d) = r.defender {
-                                match by.iter_mut().find(|x| x.0 == d) {
-                                    Some(x) => x.1 += 1,
-                                    None => by.push((d, 1)),
-                                }
-                            }
-                        }
-                        let found = by.iter().filter(|x| x.1 >= 2).find_map(|x| {
-                            at(x.0).filter(|&i| self.sides[them].team.players[i].position == Position::CB)
-                        });
-                        let Some(i) = found else { continue };
-                        pc.target_cb = Some(Some(i));
-                        "one of their corners has given up two catches of 15 yards".to_string()
-                    }
-                };
-                fire.push((k, pc, why));
+                match k {
+                    0 => pc.draws = Some(true),
+                    1 => pc.spy = Some(true),
+                    2 => pc.bracket = Some(man.and_then(at)),
+                    5 => pc.target_cb = Some(man.and_then(at)),
+                    _ => {}
+                }
+                fire.push((k, pc, why, man.unwrap_or(0)));
             }
-            for (k, pc, why) in fire {
+            for (k, pc, why, man) in fire {
                 self.sides[t].fired |= 1 << k;
+                if self.sides[t].team.prep.planned {
+                    self.stats.fired.push((t as u8, k, self.n, man));
+                }
                 match k {
                     3 => self.sides[t].mem.plan.box_up = true,
                     4 => self.sides[t].mem.plan.run_more = 0.08,
@@ -4889,6 +4912,12 @@ impl<'a> Game<'a> {
             surprise: false,
         };
         let along = self.wind_along(o);
+        // The moment's weight on the snap (`kicking::snap_nerve`): a late
+        // punt in a one-score game, more in the playoffs, as a field goal's.
+        let late = self.quarter >= 4 && self.game_left() < 150.0;
+        let pressure: f64 = (if late && self.diff(o).abs() <= 8 { 0.4_f64 } else { 0.1 }
+            + if self.s.playoff { 0.15 } else { 0.0 })
+        .min(1.0);
         #[cfg(any(test, feature = "engine-reads"))]
         {
             super::reads::begin();
@@ -4904,6 +4933,7 @@ impl<'a> Game<'a> {
             &self.crew,
             along,
             1.0,
+            pressure,
             self.recording(),
             &mut self.rng,
         );
@@ -4918,6 +4948,7 @@ impl<'a> Game<'a> {
                     &self.crew,
                     along,
                     1.0,
+                    pressure,
                     false,
                     &mut rng0.clone(),
                 );
@@ -5801,7 +5832,8 @@ impl<'a> Game<'a> {
             if let Some(mut c) = yours {
                 let sheet = self.off_options(&sit, &ctx, &call);
                 let on_sheet = (call.kind == c.kind && call.formation.personnel == c.formation.personnel)
-                    || sheet.iter().any(|x| x.kind == c.kind && x.formation.personnel == c.formation.personnel);
+                    || sheet.iter().any(|x| x.kind == c.kind && x.formation.personnel == c.formation.personnel)
+                    || self.sides[o].card.practised(c.kind, c.formation.personnel);
                 self.mark.0 = true;
                 self.mark.2 = !on_sheet;
                 self.mark.3 = call.describe();
@@ -5880,7 +5912,8 @@ impl<'a> Game<'a> {
             if let Some(Input::Call { defense: Some(dc), .. }) = dinput {
                 let sheet = self.def_options(&sit, &call, &dcall, qb_watch);
                 let on_sheet = (dcall.coverage == dc.coverage && dcall.pressure == dc.pressure)
-                    || sheet.iter().any(|x| x.coverage == dc.coverage && x.pressure == dc.pressure);
+                    || sheet.iter().any(|x| x.coverage == dc.coverage && x.pressure == dc.pressure)
+                    || self.sides[1 - o].card.dpractised(dc.coverage, dc.pressure);
                 self.mark.1 = true;
                 self.mark.2 |= !on_sheet;
                 self.mark.3 = dcall.describe();

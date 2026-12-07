@@ -17,8 +17,9 @@
 //!   practice squad and reserve lists. `playing_on` is the team room.
 //! - `places_used`: the places a roster takes under its limit in a named
 //!   season (`takes_a_place`), and the men on aid.
-//! - `places_next`: the places taken next fall, the room the portal and
-//!   the recruiting matching read (`recruiting::counted_rosters`).
+//! - `places_next`: the places taken next fall by the men back and the
+//!   signees; the room the portal reads (`recruiting::counted_rosters`) is
+//!   this with the unsigned commitments in (`commit_place`).
 //! - `class`: one recruiting class at a program, committed, signed and
 //!   enrolled early, walk-ons apart, and its offers still out.
 //! - `places_left`: the class's places still open, your staff's estimate
@@ -317,6 +318,29 @@ pub(crate) fn signee_place(w: &World, p: &Person, season: i32) -> Option<usize> 
     signee_takes_a_place(p, s.walk_on, ncaa::whole_roster_limit(prog, season)).then_some(s.program)
 }
 
+/// The school whose place an unsigned commitment holds next fall
+/// (`season`), if it holds one: a high school, prep school or junior
+/// college recruit committed and not yet signed (`in_class`'s committed
+/// man), arriving that fall, who would take a place once he signs
+/// (`signee_takes_a_place`). A staff plans its roster with its commitments
+/// in it, so a transfer it takes in January comes out of the same places
+/// (the January portal, found in lane J15: with only the men back and the
+/// signees counted, the window filled the places February's commitments
+/// were holding and about three in four of them signed elsewhere).
+pub(crate) fn commit_place(w: &World, p: &Person, season: i32) -> Option<usize> {
+    if p.cal.signed.is_some() {
+        return None;
+    }
+    let (j, _, walk_on) = p.cal.commit?;
+    let recruit =
+        matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || super::front_office::college::is_juco_recruit(p);
+    if !recruit || p.college == Some(j) || arrives(w, p) != season {
+        return None;
+    }
+    let prog = w.programs.get(j)?;
+    signee_takes_a_place(p, walk_on, ncaa::whole_roster_limit(prog, season)).then_some(j)
+}
+
 /// Which places a count reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlacesFor {
@@ -395,9 +419,9 @@ pub fn places_used(w: &World, j: usize, season: i32) -> Places {
 
 /// The places taken at program `j` next fall (`season`, `next_fall`): the
 /// men who return to a place (`returns_to_a_place`) and the signees not
-/// yet enrolled (`signee_place`), the room the portal's market and the
-/// recruiting matching read (`recruiting::counted_rosters`, the same rules
-/// for every program at once).
+/// yet enrolled (`signee_place`). The room the portal's market reads
+/// (`recruiting::counted_rosters`, the same rules for every program at
+/// once) is this with the commitments not yet signed in (`commit_place`).
 pub fn places_next(w: &World, j: usize, season: i32) -> Places {
     let prog = &w.programs[j];
     let whole = ncaa::whole_roster_limit(prog, season);

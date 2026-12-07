@@ -95,12 +95,25 @@ pub(super) fn view(w: &mut World, a: &Value) -> Reply {
             "why": "No game ahead on your schedule: your coordinators draft the sheet on plan day, the week of each game.",
         }));
     }
+    if wet {
+        // The wet sheet opened: its lever on Home goes (J23).
+        crate::lane_core::levers::opened(w, crate::lane_core::levers::WET_SHEET);
+    }
     let w: &World = w;
     let d = w.plans.draft.as_ref().ok_or("No draft.")?;
     let list = if side == 0 { &d.off } else { &d.def };
     let shown: Vec<(usize, &Entry)> = list.iter().enumerate().filter(|(_, e)| (e.marks & WET != 0) == wet).collect();
+    // Each line says whether it is on the other version too (lane J20).
     let in_box = |k: u8| -> Vec<Value> {
-        shown.iter().filter(|(_, e)| sheet::split(e.k).0 == k).map(|(i, e)| play_json(w, *i, e)).collect()
+        shown
+            .iter()
+            .filter(|(_, e)| sheet::split(e.k).0 == k)
+            .map(|(i, e)| {
+                let mut v = play_json(w, *i, e);
+                v["twin"] = json!(plans::twin(list, *i).is_some());
+                v
+            })
+            .collect()
     };
     let parts: Vec<Value> = PARTS
         .iter()
@@ -216,5 +229,8 @@ pub(super) fn edit(w: &mut World, a: &Value) -> Result<(), String> {
         }),
         _ => None,
     };
-    plans::edit(w, side, i, act, add)
+    // A change holds on the dry and the wet version unless you keep it to
+    // the one on screen (lane J20).
+    let both = !a.get("only").and_then(Value::as_bool).unwrap_or(false);
+    plans::edit(w, side, i, act, add, both)
 }

@@ -878,9 +878,13 @@ fn promised(t: &Target) -> Option<(f64, f64)> {
 }
 
 /// After a signing stage: your coordinator's offers go on your board with
-/// his reason, and every offer of yours stays on the recruit's list.
-pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], final_day: bool) {
+/// his reason, the commitments he told there was no place (J16) are off
+/// it, and every offer of yours stays on the recruit's list.
+pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], told: &[u32], final_day: bool) {
     let today = w.today;
+    if !told.is_empty() {
+        told_no_place(w, j, told);
+    }
     if !coordinator.is_empty() {
         let at = indices(w, coordinator);
         let outlook = rec::class_outlook(w, j);
@@ -986,6 +990,57 @@ pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], final_da
     record_signed(w, j);
     // The stage's commitments and signatures reach you the same day.
     scan_board(w, j, today);
+}
+
+/// Signing day's commitments without a place at your program (J16): your
+/// recruiting coordinator told them this morning (`class_places::no_place`).
+/// Each one's offer is pulled on your board, and his move from here is no
+/// flip (`scan_board` reads him as an open recruit); the morning report and
+/// your inbox say who and why.
+fn told_no_place(w: &mut World, j: usize, told: &[u32]) {
+    let today = w.today;
+    let at = indices(w, told);
+    let mut names = Vec::new();
+    let mut who = Vec::new();
+    for &id in told {
+        if let Some(t) = w.front_office.college.board.iter_mut().find(|t| t.id == id) {
+            t.pulled = Some(today);
+            t.priority = false;
+            t.seen = Standing::Open;
+        }
+        let Some(&i) = at.get(&id) else { continue };
+        let (name, pos) = (w.people[i].name.clone(), w.people[i].player.position);
+        names.push(format!("{name} ({})", pos.name()));
+        who.push(i);
+        super::report::program_standing(
+            w,
+            j,
+            Duty::Board,
+            Some(i),
+            format!("Told {name} there was no place for him in the class"),
+            "Signing day came with the class over its places, and he was among the last of your commitments on your board, so his yes had no place".to_string(),
+            super::report::Door::to("recruit_board", "Your board"),
+        );
+    }
+    if names.is_empty() {
+        return;
+    }
+    let coordinator = coordinator_name(w, j);
+    let n = names.len();
+    let list = match names.as_slice() {
+        [a] => a.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [] => String::new(),
+    };
+    let text = format!(
+        "{coordinator} told {list} this morning that the class had no place left for {}: the class was over its places and {} the last of your commitments on your board. {} free to sign elsewhere. Hearing it on signing day stays with {} families and high school coaches.",
+        if n == 1 { "him" } else { "them" },
+        if n == 1 { "he was among" } else { "they were" },
+        if n == 1 { "He is" } else { "They are" },
+        if n == 1 { "his" } else { "their" },
+    );
+    note(w, text.clone(), None);
+    super::tell_about(w, today, text, false, &who);
 }
 
 /// July 1 with your deals: the players paid far under their share hear it.
@@ -2525,6 +2580,9 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
     }
     let today = w.today;
     let fresh = fresh_until(w).is_some();
+    // A commitment your class has no place for (J16): pulling his offer is
+    // telling him so, in time for him to find another school.
+    let no_room = super::class_places::over(w).contains(&id);
     let t = w.front_office.college.board.iter_mut().find(|t| t.id == id).ok_or("He isn't on your board.")?;
     if t.offered.is_none() || t.pulled.is_some() {
         return Err("He holds no offer from you.".into());
@@ -2532,6 +2590,19 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
     let free = fresh && t.by == Source::Inherited;
     t.pulled = Some(today);
     t.priority = false;
+    if no_room && !free && w.people[i].cal.commit.is_some_and(|c| c.0 == j) {
+        t.seen = Standing::Open;
+        super::class_places::no_place(w, i, j, today, super::class_places::Told::You);
+        let name = w.people[i].name.clone();
+        let text = format!(
+            "Told {name} there's no place for him in the class; his commitment is over. He has time to find another school, and his family and high school coach heard it from you."
+        );
+        if log {
+            note(w, text.clone(), Some(id));
+        }
+        super::class_places::refresh_over(w);
+        return Ok((text, free));
+    }
     let school = w.programs[j].name(w.options.names).to_string();
     let p = &mut w.people[i];
     p.cal.offers.retain(|&x| x != j);
@@ -2591,6 +2662,10 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
     }
     if log {
         note(w, text.clone(), Some(id));
+    }
+    // A commitment ended makes room: the men without a place are read again.
+    if committed {
+        super::class_places::refresh_over(w);
     }
     Ok((text, free))
 }
@@ -4299,6 +4374,65 @@ pub fn qualifies(w: &World, j: usize, i: usize) -> &'static str {
     }
 }
 
+/// The pill on a recruit who can't sign with program `j` as things stand
+/// (hands-on lane J17, Cain 2026-12-06).
+pub const CANT_SIGN: &str = "Can't sign yet";
+
+/// Your staff's word on a recruit the academic line keeps from signing with
+/// program `j` as things stand (hands-on lane J17): the signing stage skips
+/// an offer to a man under it (`recruiting::run_signing_stage`), so on
+/// signing day he signs elsewhere or nowhere. None when he would qualify or
+/// sign as an academic redshirt. The words name what he needs, from what
+/// his file shows: his core GPA and, through the class of 2020, his test
+/// score on the NCAA's sliding scale (`recruiting::eligibility_gpa`). A
+/// three-star or better a little under the line may still get there by
+/// summer school, as the signing stage lets him. It reads today's
+/// transcript, so it goes the day he qualifies.
+pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
+    let p = &w.people[i];
+    let div = w.programs[j].division;
+    let gpa = p.bg.gpa;
+    let elig = rec::eligibility_gpa(gpa, p.cal.test_score, p.class_of);
+    if rec::ncaa_tier(div, elig) != rec::Eligibility::NonQualifier {
+        return None;
+    }
+    let level = if div == Division::D2 { "Division II" } else { "Division I" };
+    // The GPA as his file shows it, to two places.
+    let shown = (gpa * 100.0).round() / 100.0;
+    let under = gpa < LINE_TO_SIGN;
+    // Through the class of 2020 a test score had to meet the sliding scale
+    // at his GPA, and at 2.00 once he reaches it.
+    let test_short = p.cal.test_score.filter(|_| p.class_of <= 2020).and_then(|score| {
+        let at = gpa.max(LINE_TO_SIGN);
+        let want = ((980.0 + 464.0 * (2.3 - at)) / 10.0).ceil() as u32 * 10;
+        (score < want).then_some((score, want))
+    });
+    let mut s = match (under, test_short) {
+        (true, None) => format!(
+            "Your staff: his core GPA is {shown:.2}, under the NCAA's {level} line of 2.00. As things stand he can't sign with you: he needs {:.2} more first.",
+            (LINE_TO_SIGN - shown).max(0.01)
+        ),
+        (true, Some((score, want))) => format!(
+            "Your staff: his core GPA is {shown:.2}, under the NCAA's {level} line of 2.00, and at 2.00 his {score} SAT is short of the sliding scale's {want}. As things stand he can't sign with you."
+        ),
+        (false, Some((score, want))) => format!(
+            "Your staff: his {score} SAT is short of the NCAA's sliding scale for his {shown:.2} core GPA. As things stand he can't sign with you: {level} needs an SAT of {want} at that GPA, or a 2.30 core GPA."
+        ),
+        // The line reads only these two; a man it stops is under one of them.
+        (false, None) => return None,
+    };
+    if under && test_short.is_none() && gpa >= SUMMER_REACH && recruiting_stars(p) >= 3 {
+        s.push_str(" He's close: summer school and retaken courses could still get him there.");
+    }
+    Some(s)
+}
+
+/// The NCAA's core GPA to sign at all, in Division I and II (`ncaa_tier`).
+const LINE_TO_SIGN: f64 = 2.0;
+/// How far under the line summer school can still lift a three-star or
+/// better at the signing stage (`run_signing_stage`'s 1.85).
+const SUMMER_REACH: f64 = 1.85;
+
 /// The transfer windows around today: this season's winter window, the
 /// spring one after it, last season's spring one, and a coaching change's
 /// own window when one is set. Each: (opens, closes, name).
@@ -4646,6 +4780,53 @@ mod tests {
         let signed = |p: &Person| p.cal.signed.filter(|s| !s.walk_on).map(|s| s.program);
         assert_eq!(signed(&w.people[low]), Some(j), "{}", w.people[low].name);
         assert_ne!(signed(&w.people[other]), Some(j), "never offered, never signed with you");
+    }
+
+    /// A recruit under the NCAA's line to sign carries your staff's word,
+    /// naming what he needs (hands-on lane J17); an academic redshirt, a
+    /// qualifier and a Division III school's man carry none, and the word
+    /// goes the day his grades clear the line.
+    #[test]
+    fn a_recruit_who_cant_sign_says_what_he_needs() {
+        let (mut w, j) = world(true);
+        let class = w.people.iter().filter(|p| p.stage == Stage::HighSchool).map(|p| p.class_of).min().unwrap();
+        let i = recruit(&w, class, 0);
+        let set = |w: &mut World, gpa: f64, test: Option<u32>, class_of: i32, stars: u8| {
+            let p = &mut w.people[i];
+            p.bg.gpa = gpa;
+            p.cal.test_score = test;
+            p.class_of = class_of;
+            p.stars = stars;
+            p.camp_stars = stars;
+        };
+        set(&mut w, 1.95, None, class, 2);
+        let why = short_of_line(&w, j, i).expect("under 2.00 he can't sign");
+        assert!(why.contains("1.95") && why.contains("2.00") && why.contains("0.05 more"), "{why}");
+        assert!(why.contains("can't sign with you") && !why.contains("close"), "{why}");
+        // A three-star or better a little under it may still get there.
+        set(&mut w, 1.90, None, class, 3);
+        assert!(short_of_line(&w, j, i).unwrap().contains("He's close"));
+        // Far under it, no.
+        set(&mut w, 1.60, None, class, 4);
+        assert!(!short_of_line(&w, j, i).unwrap().contains("close"));
+        // His grades clear the line: an academic redshirt signs, and so
+        // does a qualifier.
+        set(&mut w, 2.10, None, class, 3);
+        assert_eq!(short_of_line(&w, j, i), None);
+        set(&mut w, 2.60, None, class, 3);
+        assert_eq!(short_of_line(&w, j, i), None);
+        // Through the class of 2020 the test had to meet the sliding scale
+        // at his GPA: 980 + 464 x (2.3 - 2.1) is 1,073, so 1,080.
+        set(&mut w, 2.10, Some(900), 2019, 3);
+        let why = short_of_line(&w, j, i).expect("short of the scale");
+        assert!(why.contains("900 SAT") && why.contains("1080") && why.contains("2.30"), "{why}");
+        set(&mut w, 2.10, Some(1100), 2019, 3);
+        assert_eq!(short_of_line(&w, j, i), None);
+        // Division III has no initial-eligibility line.
+        set(&mut w, 1.50, None, class, 3);
+        let d3 = w.programs.iter().position(|p| p.division == Division::D3).unwrap();
+        assert_eq!(short_of_line(&w, d3, i), None);
+        assert!(short_of_line(&w, j, i).is_some());
     }
 
     /// Class places (Cain 2026-12-01, the sanity check's O4): your open
