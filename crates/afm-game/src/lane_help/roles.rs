@@ -44,10 +44,9 @@ const HANDS: &[Position] = &[RB, WR, TE];
 /// his rating and show on scouting reads, but nothing in a game uses them
 /// there yet (`docs/reference/how-it-works/ratings.md`, the in-play lists).
 pub(super) const UNREAD: &[(Attr, &[Position])] = &[
-    (Attr::LegDrive, &[OT, IOL, EDGE, DT]),
+    (Attr::LegDrive, &[EDGE, DT]),
     (Attr::Decisions, &[LB, S]),
     (Attr::Motor, &[OT, IOL]),
-    (Attr::PlayRecognition, &[OT, IOL]),
     (Attr::Communication, &[OT, CB]),
     (Attr::Anticipation, &[WR, TE]),
     (Attr::Physicality, &[RB]),
@@ -322,7 +321,14 @@ pub(super) fn roles(a: Attr) -> Vec<Role> {
             "Three quarters of his release time (with footwork), which is how long a rusher has to reach him; it also cuts passes batted at the line.",
             "release time",
         )],
-        Footwork => vec![r(QBS, "How long his drop takes, and a quarter of his release time.", "drop and release")],
+        Footwork => vec![
+            r(QBS, "How long his drop takes, and a quarter of his release time.", "drop and release"),
+            r(
+                OL,
+                "His set: about a sixth of his block against a speed rush, less against hands and power, and his reach step on zone runs, each read against his level's typical lineman.",
+                "his set and reach step",
+            ),
+        ],
         PocketPresence => vec![r(
             QBS,
             "Feels rushers he can't see, sees pressure sooner, adds to his clock and to his sack escape.",
@@ -373,7 +379,11 @@ pub(super) fn roles(a: Attr) -> Vec<Role> {
                 "Yards after contact: once a tackler has him wrapped up it helps him keep driving, fall forward and move the pile.",
                 "yards after contact",
             ),
-            r(OL, "In real football the push behind a drive block.", "the push behind a drive block"),
+            r(
+                OL,
+                "The push behind a drive block: an eighth of his run block on gap runs, double teams and short yardage, less on zone runs, read against his level's typical lineman.",
+                "the push behind a drive block",
+            ),
             r(RUSH, "In real football the legs behind a bull rush.", "the legs behind a bull rush"),
         ],
         Catching => vec![
@@ -668,6 +678,12 @@ pub(super) fn roles(a: Attr) -> Vec<Role> {
                 "sees the play sooner",
             ),
             r(RUSH, "A sooner read on run plays and 15% of shedding blocks.", "sooner run reads"),
+            r(
+                OL,
+                "Seeing a twist after the snap: half of passing off a stunt, with Football IQ.",
+                "passing off stunts",
+            ),
+            r(&[RB, TE], "Seeing the blitzer: half of picking him up in protection, with Football IQ.", "blitz pickup"),
         ],
         Anticipation => vec![
             r(QBS, "Lets the ball go on timing: the wait after he decides falls with it.", "throwing on timing"),
@@ -704,7 +720,12 @@ pub(super) fn roles(a: Attr) -> Vec<Role> {
                 "kicks that decide the game",
             ),
             r(
-                &[RB, WR, TE, LB, CB, S, EDGE, DT, OT, IOL, LS],
+                &[LS],
+                "Pressure on a snap: in a big moment a nervy snapper sends more bad snaps and a cool one fewer; it also softens momentum swings.",
+                "snaps in a big moment",
+            ),
+            r(
+                &[RB, WR, TE, LB, CB, S, EDGE, DT, OT, IOL],
                 "Softens momentum swings: a bad play costs him less over the next snaps.",
                 "momentum",
             ),
@@ -819,7 +840,8 @@ mod tests {
         for (a, ps) in UNREAD {
             assert!(!ps.is_empty(), "{:?}", a);
         }
-        assert!(unread(Attr::LegDrive, Position::OT));
+        assert!(unread(Attr::LegDrive, Position::EDGE));
+        assert!(!unread(Attr::LegDrive, Position::OT));
         assert!(!unread(Attr::LegDrive, Position::RB));
     }
 

@@ -200,6 +200,18 @@ fn pressure_factor(kicker: &GamePlayer, pressure: f64, level: Level) -> f64 {
     1.0 + pressure * clamp(1.15 - c / 15.0, 0.0, 1.0) * 0.9
 }
 
+/// The long snapper's nerve (lineman footwork lane, 2026-12-06): a big
+/// moment (`pressure`, 0-1, the same the kicker feels) makes a snapper short
+/// of his level's typical composure more likely to send a bad snap, and a
+/// cool one less. Read against the level (10 on the 1-20 scale), so the
+/// typical snapper snaps as before: at 0.8 pressure a 4 is 29% more likely to
+/// miss, a 16 29% less. Proposed, not confirmed.
+pub const SNAP_NERVE: f64 = 0.06;
+
+fn snap_nerve(snapper: &GamePlayer, pressure: f64, level: Level) -> f64 {
+    (1.0 + pressure * SNAP_NERVE * (10.0 - snapper.composure(level))).max(0.3)
+}
+
 /// The hold's depth behind the line of scrimmage on a place kick.
 pub const HOLD_DEPTH: f64 = 7.0;
 
@@ -606,7 +618,8 @@ pub fn field_goal(
 ) -> FieldGoal {
     // The snap and the hold are their own battles (topic 7).
     let snap_skill = snapper.on20(Attr::LongSnapping) + wet_snaps(snapper, cond, level);
-    let bad_snap = rng.chance(0.004 * (1.0 + (10.0 - snap_skill).max(-5.0) * 0.18));
+    let bad_snap =
+        rng.chance(0.004 * (1.0 + (10.0 - snap_skill).max(-5.0) * 0.18) * snap_nerve(snapper, pressure, level));
     let hold = holder.a(Attr::Catching) * 0.5 + holder.a(Attr::Concentration) * 0.5;
     let bad_hold = !bad_snap && rng.chance(0.004 * (1.6 - hold / 100.0));
     let mut fg =
@@ -898,7 +911,8 @@ pub fn kickoff(
 }
 
 /// A punt from the kicking team's `los`. Everything in the receiving team's
-/// frame on the way out.
+/// frame on the way out. `pressure` (0-1) is the moment's weight on the
+/// snapper (`snap_nerve`).
 #[allow(clippy::too_many_arguments)]
 pub fn punt(
     k: &KickTeams,
@@ -908,6 +922,7 @@ pub fn punt(
     crew: &Crew,
     along: f64,
     injury_scale: f64,
+    pressure: f64,
     record: bool,
     rng: &mut Rng,
 ) -> KickResult {
@@ -916,7 +931,8 @@ pub fn punt(
     let mut res = KickResult::default();
     // The snap.
     let snap_skill = snapper.on20(Attr::LongSnapping) + wet_snaps(snapper, cond, rules.level);
-    let bad = rng.chance(0.005 * (1.0 + (10.0 - snap_skill).max(-5.0) * 0.2));
+    let bad =
+        rng.chance(0.005 * (1.0 + (10.0 - snap_skill).max(-5.0) * 0.2) * snap_nerve(snapper, pressure, rules.level));
     res.bad_snap = bad;
     // The rush against the shield; a slow operation gets blocked. Snap to
     // kick is the snap (about 0.75 s) and the punter's catch to kick (about
