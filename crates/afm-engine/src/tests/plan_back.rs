@@ -61,7 +61,8 @@ fn your_week() -> (Vec<Entry>, Vec<Entry>, Vec<Entry>) {
     edit_line(&mut off, first, "keep", true).unwrap();
     let fourth = script_at(&off, 3);
     edit_line(&mut off, fourth, "up", true).unwrap();
-    let firsts: Vec<usize> = (0..off.len()).filter(|&i| off[i].k == sheet::FIRST && off[i].marks & WET == 0).collect();
+    let firsts: Vec<usize> =
+        (0..off.len()).filter(|&i| sheet::split(off[i].k).0 == sheet::FIRST && off[i].marks & WET == 0).collect();
     let gone = off[firsts[2]].clone();
     edit_line(&mut off, firsts[2], "cut", true).unwrap();
     add_line(&mut off, sheet::THIRD_SHORT, 0, qb_power(), true).unwrap();
@@ -184,8 +185,14 @@ fn each_line_matches_the_play_log() {
                     assert!(l.view.is_none(), "an addition overrules nobody");
                 }
                 // The first downs the cut play would have stood in.
-                Kind::Cut(..) => {
-                    let n = s.plays.iter().filter(|r| r.offense == 0 && scrimmage(r) && r.down == 1).count() as u32;
+                Kind::Cut(key, _) => {
+                    let hash = sheet::split(*key).1;
+                    let n = s
+                        .plays
+                        .iter()
+                        .filter(|r| r.offense == 0 && scrimmage(r) && r.down == 1)
+                        .filter(|r| hash == 0 || !matches!(r.hash, 1 | 2) || r.hash == hash)
+                        .count() as u32;
                     assert_eq!(l.snaps, n, "cut: {}", l.came);
                     assert!(l.view.as_deref().is_some_and(|v| v.starts_with("I had it in")), "{:?}", l.view);
                 }

@@ -319,10 +319,15 @@ pub fn play_words(p: &Play, ctx: Ctx) -> String {
 }
 
 /// The snap is in the box's situations (`sheet::boxes`, read off the play
-/// log; the script's are the offense's scripted calls, and the defense's
+/// log, on the box's hash; the script's are the offense's scripted calls, and the defense's
 /// its first normal early downs).
 fn in_box(r: &PlayRecord, k: u8, def_script: &[u32]) -> bool {
-    let (base, _) = sheet::split(k);
+    let (base, hash) = sheet::split(k);
+    // A hash's box: the ball on that hash, or in the middle (which reads
+    // both hashes' lists).
+    if hash > 0 && matches!(r.hash, 1 | 2) && r.hash != hash {
+        return false;
+    }
     let yl = r.yardline_100;
     let off = r.offense.min(1);
     let diff = r.score[off] - r.score[1 - off];
