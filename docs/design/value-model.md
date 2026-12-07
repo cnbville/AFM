@@ -1,6 +1,6 @@
 # The value model, step 1: measure what wins
 
-Design in progress with Cain, started 2026-12-05 (thread "Design how the world values players"). Every pick below is **proposed, not confirmed** until Cain answers its topic. All eight topics are settled. Cain agreed to the pilot, lane VM0, on 2026-12-06 ("agreed"); it is built and run ("VM0, the pilot: what it found" below). VM1 to VM3 wait for his yes on VM1's cost. Step 1 changes no game result and nothing in the world: it builds tables and a check.
+Design in progress with Cain, started 2026-12-05 (thread "Design how the world values players"). Every pick below is **proposed, not confirmed** until Cain answers its topic. All eight topics are settled. Cain agreed to the pilot, lane VM0, on 2026-12-06 ("agreed"); it is built and run ("VM0, the pilot: what it found" below). Cain agreed to VM1's three questions on 2026-12-07 ("agreed", below); VM1 is next, then VM2 and VM3. Step 1 changes no game result and nothing in the world: it builds tables and a check.
 
 ## Why
 
@@ -114,7 +114,7 @@ Built as `fit_check worth` (`crates/afm-tools/src/fit/worth.rs`) with its workfl
 
 **Pairs.** 1,737,196 same-side pairs were tested. At every bar the count matches luck alone: 4,692 past 3 of their noise (luck 4,690), 121 past 4 (110), 17 past 4.5 (12), 1 past 5 (1). The one past the bar is an edge's tendency to bounce with the other edge's short kicking accuracy: luck. So no two inputs on a side work together in this engine by more than about 0.09 points a game for two 10-point moves. The nearest real-looking one is the quarterback's arm with his deep accuracy (4.9 noises). The bar that leaves about one lucky pass among 1.7 million pairs is 5 noises; at 200,000 games that is 0.09 points a game for two 10-point rating moves, and it shrinks with the square root of the games.
 
-**Games a table needs** (proposed, not confirmed: every job's worth above the next man up to ±0.1 points a game, a rating's 10-point move to ±0.02). The job's worth decides it; the fullback is the hardest.
+**Games a table needs** (confirmed by Cain 2026-12-07: every job's worth above the next man up to ±0.1 points a game, a rating's 10-point move to ±0.02). The job's worth decides it; the fullback is the hardest.
 
 | Level | Seconds a game on 4 cores | Games, every job to ±0.1 | Games, a rating's 10 points to ±0.02 |
 | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ A system's own table sees only its own games (a fifth of them for each offense),
 
 **VM1's cost** (asked of Cain): the four levels at the sizes above, with the systems pooled, are about 3.7 million games, about 10 hours of one 4-core machine; the pairs come from the same games, their bar falls to about 0.04 points a game for two 10-point moves, and a second test costs minutes a pair. Every system's own full table instead is about 51 machine-hours. GitHub's machines are free for this repository and run side by side, so either runs as shards on several machines (about 2 hours, or about 3 for every system's own table); VM1 builds that sharding (each machine keeps its sums, one job adds them).
 
-**Flaws and tools** (proposed, not confirmed): price each through its owner rating's worth at the job and how often its own situation comes up, since one by one they sit under any measure's noise.
+**Flaws and tools** (confirmed by Cain 2026-12-07): price each through its owner rating's worth at the job and how often its own situation comes up, since one by one they sit under any measure's noise.
 
 ### Cost
 
@@ -145,3 +145,4 @@ No world reads it yet (step 2 on), no screens, no change to any game.
 - **Topic 6, 2026-12-06:** "fix the engine": when a skill real football values pays about nothing in the engine, it gets an engine fix in its own lane, and the value table keeps showing what the engine pays, never a borrowed real-world number (my pick, his answer).
 - **Topic 4, 2026-12-06:** "agreed": every pair on the same side is tested, not only the pairs football links, and a pair that looks real gets a second test before it counts (my pick, his answer). Before agreeing he asked for a plainer explanation ("Can you give me a more normal explaination"), what finding the pairs would bring, and how he would see them in the game. The mock-ups on the real screens are in the project folder at `afm/value-model/`: `pairs-depth-defense.png` (lines between men who make each other better; a man alone against with his unit), `pairs-depth-offense.png` (who holds a man back) and `pairs-board-roster-fit.png` (a recruit's worth to a typical team against his worth to you, and who helps or holds him back). Their numbers are made up; the stories come from the Louisville save's real ratings. The screens themselves are step 6's, not decided here. The count he was shown (about 23,000) was SF11's skills only; topic 2's full list makes it more than a million, told to him the same day.
 - **Topic 7, 2026-12-06:** "once a night": every table is measured again on any night the engine changed and lands on green for the next app build; a lane meant to make a skill pay measures that skill itself before it merges (my pick, his answer). The example he was shown: the world's fit table is from 21 November, and about ten engine lanes changed play after it.
+- **VM1, 2026-12-07:** "agreed", after the pilot's findings in plain words, to all three (my picks, his answer): (1) the systems share one table, the way SF11 pools them, and a system gets its own numbers only where it plays differently past its noise (about 3.7 million games at the four levels, about 2 hours on free GitHub machines in shards); (2) flaws and tools are priced through their owner rating's worth at the job times how often their own situation comes up, not one by one; (3) the targets: every job's worth above the next man up to within a tenth of a point a game, and a rating's 10-point move to within 0.02. So the pilot's sizes in "Games a table needs" are confirmed.
