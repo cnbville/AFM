@@ -195,7 +195,7 @@ impl Market {
 pub struct LevelMarks {
     marks: Vec<Option<[f64; 3]>>,
     /// Each program's places taken next season: the men who return and
-    /// the recruits signed for it (`recruiting::counted_rosters`).
+    /// the recruits signed or committed to it (`recruiting::counted_rosters`).
     places: Vec<usize>,
 }
 

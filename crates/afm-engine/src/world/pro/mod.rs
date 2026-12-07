@@ -1458,7 +1458,7 @@ fn opening_day_cap(w: &mut World) {
 /// The new league year (March): expiring deals end and their players hit
 /// the market (`market::open_league_year`), the staffs install their
 /// systems, last year's tape fades and each front office picks its course.
-fn league_year(w: &mut World, d: Date) {
+pub(crate) fn league_year(w: &mut World, d: Date) {
     // The owner's pet (3.12) is only his while he is on the team.
     for t in 0..w.clubs.len() {
         if let Some(i) = w.clubs[t].office.owner.pet
@@ -1470,11 +1470,22 @@ fn league_year(w: &mut World, d: Date) {
     market::open_league_year(w, d);
     // The staffs install their systems for the year (S3), and last year's
     // tape fades (a new head coach's team shows little of the old one).
+    // Your answers at the install meeting (hands-on J18).
+    let call = super::folk::install_meet::call_for(w, crate::calendar::Level::Nfl);
     for t in 0..w.clubs.len() {
         let tm = &w.nfl[t];
         let g = super::guide::club_guidelines(w, t);
-        let inst =
-            super::systems::nfl_install(w, w.clubs[t].installed, tm.oc.or(tm.head_coach), tm.dc.or(tm.head_coach), &g);
+        let old = w.clubs[t].installed;
+        let (oc, dc) = (tm.oc.or(tm.head_coach), tm.dc.or(tm.head_coach));
+        let mut inst = super::systems::nfl_install(w, old, oc, dc, &g);
+        let mine = w.seat_club(t);
+        if let Some(pick) = call.filter(|_| mine) {
+            inst = super::systems::with_call(old, inst, pick, [oc, dc, dc]);
+        }
+        if mine {
+            super::folk::install_meet::installed(w, old, inst, call.is_some());
+        }
+        let tm = &w.nfl[t];
         let new_coach = tm.staff_years == 0;
         let c = &mut w.clubs[t];
         c.installed = inst;

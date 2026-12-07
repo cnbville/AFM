@@ -99,7 +99,7 @@ fn dated(w: &World, d: Duty) -> Vec<(Date, String)> {
             add(y.portal_close, "The transfer window closes.");
         }
         Duty::Nil => add(y.money_year, "The money year turns: your NIL numbers stand until you change them."),
-        Duty::Squads | Duty::InjuredReserve | Duty::Players => {}
+        Duty::Squads | Duty::InjuredReserve | Duty::Players | Duty::Install => {}
     }
     v.retain(|(date, _)| *date >= w.today && w.today.days_to(*date) <= AHEAD);
     v.sort_by_key(|x| x.0);

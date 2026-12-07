@@ -1940,7 +1940,7 @@ fn portal_words(w: &World, j: usize, i: usize, t: &desk::PortalTarget, race: &[(
             "Your offer doesn't count yet",
             "bad",
             format!(
-                "Your roster for next season is full ({n} of {limit}), so {first} can't weigh a place you don't have. Free a spot and he will."
+                "Your roster for next season is full ({n} of {limit}, your unsigned commitments in), so {first} can't weigh a place you don't have. Free a spot, or pull a commitment's offer, and he will."
             ),
             best.map(|b| b.0),
         );

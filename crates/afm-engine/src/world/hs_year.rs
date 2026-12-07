@@ -1349,6 +1349,13 @@ pub(crate) fn camp_install(w: &mut World) {
         return;
     }
     let mut new = school_install(w, h, true);
+    // Your answers at the install meeting (hands-on J18).
+    let call = super::folk::install_meet::call_for(w, crate::calendar::Level::HighSchool);
+    if let Some(pick) = call {
+        let coach = w.high_schools[h].coach;
+        new = super::systems::with_call(new, new, pick, [coach; 3]);
+    }
+    let old = w.plans.hs_install.map(|x| x.1);
     let (off, def) = match w.plans.hs_install {
         Some((_, old)) => (
             overlap(Kind::Offense, old.off, new.off),
@@ -1358,6 +1365,7 @@ pub(crate) fn camp_install(w: &mut World) {
     };
     (new.off_known, new.def_known) = (off, def);
     w.plans.hs_install = Some((season, new));
+    super::folk::install_meet::installed(w, old.unwrap_or(new), new, call.is_some());
 }
 
 /// A game team from the players given (a school's varsity, or your JV or

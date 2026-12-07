@@ -259,6 +259,9 @@ One lane per agreed item, under Cain's name for it. Size is a guess: S small, M 
 
 #### J18. The spring install comes to me first
 
+**Built 2026-12-06** (`world/folk/install_meet.rs`; how it works in `docs/reference/how-it-works/staff-and-coaches.md`, "Systems"; tests in `crates/afm-engine/src/tests/install_meet.rs`). Identity is not checked in a screen test: the tests check what Identity reads (the installed systems and your guideline).
+
+
 - **The cause** (report 2.3; code read). The install runs once, on the morning spring practice opens (`world/clock.rs` calls `systems::spring_install`), from your guidelines as they stand. With none set, your staff's choice goes in. No meeting, letter or date names that morning, and a change after it counts next spring. The only staff meeting in the game is the one after a game.
 - **The build.** A staff meeting before spring practice opens, in the form of the built one (`folk/dialogue.rs`, `staff_meeting_day`): each coordinator says what he would install and why, from the game's own read of your men by job (`world/systems.rs`, as your staff's words and ranges), and what your own choice would cost in fit and in what your staff and players know. Your answer sets the guideline the install reads. The meeting's date is on the list of what needs you and among holiday's huge dates. Handed to your staff or left alone, the install runs as today and the morning report says what went in and why. The same meeting comes at every seat before its own install (the NFL's is `nfl_install`; the lane reads where high school's runs). AI head coaches choose by the same function as today.
 - **The proof.** A career test: the meeting opens before the first spring practice, each answer installs what it says, and Identity shows the same system and the same cost before and after. No world measure: the AI's installs do not change.

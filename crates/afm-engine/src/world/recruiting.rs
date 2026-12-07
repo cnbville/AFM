@@ -2632,8 +2632,10 @@ pub(crate) fn camp_walk_ons(w: &mut World) {
 pub(crate) use super::counts::takes_a_place;
 
 /// Each program's places taken under its limit in `season`, the season the
-/// portal's entrants play next (`takes_a_place`): the players who return
-/// and the recruits signed for it. A senior with no season left, a player
+/// portal's entrants play next (`takes_a_place`): the players who return,
+/// the recruits signed for it and the ones committed and not yet signed
+/// (`counts::commit_place`), since a staff holds its commitments' places
+/// when it counts its room for transfers. A senior with no season left, a player
 /// in the portal himself and a junior college player signed with a
 /// four-year school are leaving, so their places are open to transfers, as
 /// a staff counts them (minor bug 131: with them counted, a full roster in
@@ -2642,7 +2644,8 @@ pub(crate) use super::counts::takes_a_place;
 pub(crate) fn counted_rosters(w: &World, season: i32) -> Vec<usize> {
     // Whole counts, worked out on all cores (world speed lane). The rules
     // are the counts module's, so a screen's count of next fall's places
-    // (`counts::places_next`) is this number.
+    // (`counts::places_next`, the men back and the signees) is this number
+    // less the commitments.
     let mut n: Vec<usize> = w
         .programs
         .par_iter()
@@ -2655,8 +2658,16 @@ pub(crate) fn counted_rosters(w: &World, season: i32) -> Vec<usize> {
                 .count()
         })
         .collect();
-    let signees: Vec<usize> =
-        w.people.par_iter().with_min_len(4096).filter_map(|p| super::counts::signee_place(w, p, season)).collect();
+    // The signees and the unsigned commitments: before the January window
+    // counted only the signees, so the window's transfers took the places
+    // the commitments held, and in February about three in four of them
+    // found no place and signed elsewhere (seed 401, lane J15).
+    let signees: Vec<usize> = w
+        .people
+        .par_iter()
+        .with_min_len(4096)
+        .filter_map(|p| super::counts::signee_place(w, p, season).or_else(|| super::counts::commit_place(w, p, season)))
+        .collect();
     for j in signees {
         n[j] += 1;
     }
@@ -12503,8 +12514,8 @@ fn six_parts(
 }
 
 /// Program `j`'s roster for the portal's season as a transfer's decision
-/// counts it (the players who return and the recruits signed for it, with
-/// the yeses it holds) and its limit: a full one keeps its offer out of
+/// counts it (the players who return, the recruits signed for it and the
+/// ones committed to it, with the yeses it holds) and its limit: a full one keeps its offer out of
 /// every entrant's race (`suitors`). None outside a portal market.
 pub(crate) fn portal_roster(w: &World, j: usize) -> Option<(usize, usize)> {
     let mk = w.portal_market.as_ref()?;
