@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Runs one heavy cargo command of CI's test job with the machine's memory in
-its log (ci.yml):
+"""Runs one heavy cargo command of CI's test job (ci.yml) or a Full tests shard
+(full-tests.yml) with the machine's memory in its log:
 
     python3 .github/scripts/heavy_step.py [--engine-built] -- cargo ...
 
@@ -12,11 +12,11 @@ has received a shutdown signal" with exit code 143, or "The hosted runner lost
 communication with the server"): these lines are what is left to tell that
 from a machine that really shut down.
 
-With --engine-built the command must find the engine already built by the
-step before it (ci.yml, ENGINE). If cargo starts compiling afm-engine anyway,
-the command is stopped at once with an error that says why, instead of
-compiling the engine beside everything else and running the runner out of
-memory.
+With --engine-built the command must find the engine already built by a
+step before it (ci.yml, ENGINE; full-tests.yml, the matrix's engine). If
+cargo starts compiling afm-engine anyway, the command is stopped at once with
+an error that says why, instead of compiling the engine beside everything
+else and running the runner out of memory.
 """
 
 import os
@@ -148,7 +148,8 @@ def main():
                 "should have built alone: that step no longer builds the engine the way the "
                 "whole workspace does (a dependency's features differ). Stopped here so the "
                 "engine doesn't compile beside everything else and run the runner out of "
-                "memory. Fix ENGINE in .github/workflows/ci.yml (see its comment)."
+                "memory. Fix ENGINE in .github/workflows/ci.yml, or the shard's engine in "
+                ".github/workflows/full-tests.yml (see their comments)."
             )
             stop_it()
     code = proc.wait()
