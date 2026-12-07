@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.818", date: "7 Dec", title: "AI staffs can push a commitment off for a better transfer",
+    notes: [
+      "Other schools now behave like real staffs in the portal: once in a while, one tells a low commitment there's no room after landing a better transfer at his spot, and it costs them. Your roster's places for next fall now count your unsigned commitments too.",
+      "A rival with a full class can still land a transfer who would start, by pulling its weakest commitment at his spot.",
+      "Whether they do depends on the head coach (temper, ambition, a hot seat, loyalty) and on how close the kid is to them.",
+      "The pushed kid reopens his recruitment, his high school remembers, and the news tells everyone.",
+      "Next fall's places on the portal desk and the cap board now include your unsigned commitments and say how many.",
+    ],
+  },
+  {
     v: "0.2.816", date: "7 Dec", title: "Make the engine read lineman footwork, leg drive, protection eyes and snapper nerve and 4 more",
     notes: [
       "Schools now save room for the recruits who committed to them, so a January transfer no longer takes a committed recruit's place.",

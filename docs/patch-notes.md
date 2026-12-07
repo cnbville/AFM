@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.818 (7 Dec, shipped): AI staffs can push a commitment off for a better transfer (PR #852)
+**TLDR:** Other schools now behave like real staffs in the portal: once in a while, one tells a low commitment there's no room after landing a better transfer at his spot, and it costs them. Your roster's places for next fall now count your unsigned commitments too.
+- A rival with a full class can still land a transfer who would start, by pulling its weakest commitment at his spot. (PR #852)
+- Whether they do depends on the head coach (temper, ambition, a hot seat, loyalty) and on how close the kid is to them. (PR #852)
+- The pushed kid reopens his recruitment, his high school remembers, and the news tells everyone. (PR #852)
+- Next fall's places on the portal desk and the cap board now include your unsigned commitments and say how many. (PR #852)
+- Look at: the cap board's places for next fall during the January window. (PR #852)
+
 ## 0.2.817 (7 Dec, shipped): no game change
 **TLDR:** Nothing new in the game in this version, so there is no need to update for the game's sake.
 - Docs and tooling merged too, no game change: Value model VM0: the value measure's pilot (PR #847).
