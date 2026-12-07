@@ -68,6 +68,7 @@ pub mod ties;
 pub mod tips;
 pub mod usage;
 pub mod voice;
+pub mod you;
 
 use super::World;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
@@ -595,6 +596,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         hour::DAWN => {
             ensure_base(w);
             press::podium(w, d);
+            // Your own life (coach life CL1): back from a leave, tonight planned.
+            you::dawn(w, d);
         }
         hour::PLAN => {
             ensure_base(w);
@@ -640,10 +643,16 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 dialogue::settle_calls(w, d);
                 persona::talk::recruit::day(w, d);
             }
+            // Your weekly health roll on Fridays (coach life CL1).
+            you::evening(w, d);
         }
         // After the portal's landings: what is keyed to a man who left a
         // team closes (sanity check J4).
-        hour::NIGHT => leaving::night(w),
+        hour::NIGHT => {
+            leaving::night(w);
+            // Your night kept, and on Sundays your week (coach life CL1).
+            you::night(w, d);
+        }
         hour::OVERNIGHT => {
             ensure_base(w);
             courts::opens(w);

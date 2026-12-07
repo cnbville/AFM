@@ -161,25 +161,27 @@ fn base_on(w: &World, d: Date) -> (f32, f32) {
 /// What is left stays a real number (the hours used plus the week's normal
 /// hours, at least 12), so every check passes and the screens still add up.
 pub fn budget(w: &World) -> f32 {
-    if rested(w) || away(w) {
+    if rested(w) || away(w) || crate::world::folk::you::out_now(w).is_some() {
         return 0.0;
     }
     let b = budget_on(w, w.today, w.scouting.film.work);
     if w.sandbox(Switch::FilmHours) { used(w) + b.max(12.0) } else { b }
 }
 
+/// A night your staff took off you (coach life CL1, the evening pool) is
+/// the week's hours less, so its film less too.
 fn budget_on(w: &World, d: Date, work: Work) -> f32 {
     let (r, p) = base_on(w, d);
     if r + p <= 0.0 {
         return 0.0;
     }
-    let extra = work.hours() - Work::Steady.hours();
+    let extra = work.hours() - Work::Steady.hours() - crate::world::folk::you::freed_hours(w, monday(d));
     (r + p + extra).max(0.4 * (r + p))
 }
 
 /// The hardest you worked this week: what the week's wear and drift are
 /// charged on, whatever the setting is on Sunday night.
-fn week_work(w: &World) -> Work {
+pub(crate) fn week_work(w: &World) -> Work {
     let now = w.scouting.film.work;
     match w.scouting.film.week_work {
         Some((wk, x)) if wk == monday(w.today) && x.hours() > now.hours() => x,
@@ -261,6 +263,9 @@ pub fn position_edge(w: &World, pos: Position) -> f64 {
 /// Can you watch now? A game from the stands is its own day; tape needs
 /// film hours left and a coach who isn't home resting.
 pub fn can_watch(w: &World, mode: Mode) -> Result<(), String> {
+    if crate::world::folk::you::out_now(w).is_some() {
+        return Err("You're out on your doctor's orders: no film until you're back.".into());
+    }
     if rested(w) {
         return Err("You're home resting after wearing yourself out: no film until you're back.".into());
     }
@@ -286,7 +291,7 @@ pub fn can_watch(w: &World, mode: Mode) -> Result<(), String> {
 
 /// Spends film hours: the week's ledger, the day, the position, the year.
 pub fn spend(w: &mut World, hours: f32, pos: Option<Position>) -> Result<(), String> {
-    if rested(w) || away(w) {
+    if rested(w) || away(w) || crate::world::folk::you::out_now(w).is_some() {
         return Err("You're home: no film until you're back.".into());
     }
     // In minutes: a snap is 20 or 36 seconds, so the old 0.01-hour slack
@@ -388,7 +393,13 @@ pub(crate) fn week(w: &mut World, d: Date) {
     // The ground hours you host past what a week carries count too (one
     // ledger, Ground lane G3); a week off counts none.
     let off = crate::world::ground::week::off_now(w);
-    let hours = if off { 0.0 } else { work.hours() + crate::world::ground::week::booked_over(w, last) };
+    // The nights your staff took off you are hours you didn't work (coach
+    // life CL1).
+    let hours = if off {
+        0.0
+    } else {
+        work.hours() + crate::world::ground::week::booked_over(w, last) - crate::world::folk::you::freed_hours(w, last)
+    };
     let b = budget_on(w, last.add(6), work);
     // Sandbox mode's fresh eye: long weeks wear nothing (a worn eye still
     // recovers) and nobody is sent home.
@@ -410,7 +421,8 @@ pub(crate) fn week(w: &mut World, d: Date) {
     fr.ethic = Some((e as f32 + drift).clamp(1.0, 20.0));
     let wear = fr.wear;
     // Worn out: exhaustion sends you home for a few days; a long run of it
-    // costs your family's patience and some of your drive (burnout).
+    // costs some of your drive (burnout). Missed dinners are the evening
+    // pool's (`folk::you`): they come from your nights, not your eye.
     if wear >= 0.6 && !fresh {
         let u = crate::world::season::key_uniform(w.options.seed as u64 ^ 0xF17E, d.0 as u64);
         if u < ((wear - 0.6) * 0.5) as f64 {
@@ -423,15 +435,6 @@ pub(crate) fn week(w: &mut World, d: Date) {
                 false,
                 "film: worn out",
                 "You were sent home with exhaustion after weeks of long nights in the film room: four days' rest, no film.",
-            );
-        } else if wear >= 0.85 {
-            crate::world::folk::post_mine(
-                w,
-                d,
-                crate::calendar::Loudness::Small,
-                false,
-                "film: family",
-                "Your family hasn't seen you at dinner in weeks.",
             );
         }
     }

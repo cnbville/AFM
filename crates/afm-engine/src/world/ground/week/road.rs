@@ -113,6 +113,10 @@ pub fn may_go(w: &World, prog: usize, man: usize, d: Date) -> Result<(), String>
     if !on {
         return Err("He isn't on your staff.".into());
     }
+    // You out on your doctor's orders stay home (coach life CL1).
+    if crate::world::folk::you::out_on(w, d).is_some() && w.career.as_ref().is_some_and(|c| c.coach == man) {
+        return Err("You're out on your doctor's orders that day.".into());
+    }
     if p.head_coach == Some(man)
         && p.division == crate::world::data::Division::FBS
         && w.year >= 2008
@@ -323,7 +327,11 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
     if !(0..7).contains(&k) {
         return false;
     }
-    let rows: Vec<Road> = w.ground.week.roads.iter().filter(|r| r.days & (1 << k) != 0).cloned().collect();
+    // Your own row waits while you're out on your doctor's orders (coach
+    // life CL1).
+    let resting = |r: &&Road| crate::world::folk::you::away(w, r.man as usize);
+    let rows: Vec<Road> =
+        w.ground.week.roads.iter().filter(|r| r.days & (1 << k) != 0).filter(|r| !resting(r)).cloned().collect();
     if rows.is_empty() {
         return true;
     }
