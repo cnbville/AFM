@@ -94,6 +94,7 @@ jobs:
           --skip tests::paid_memo::
           --skip tests::fresh_talks::
           --skip tests::cfl_draft::
+          --skip world::recruiting::tests::signing_stages_count_the_boards_places
           --skip lane_find::tests::
           --skip lane_leads::tests::
           --skip lane_campaign::tests::

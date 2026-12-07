@@ -2,6 +2,7 @@
 //! you set is the one the staff plays to, the staff's drafted sheet is
 //! never empty and you can approve it, the standing game rules are the
 //! ones game day starts from, and game day changes them for one game only.
+//! Home's row of this week's levers (J23) is checked on the way.
 
 mod common;
 
@@ -25,6 +26,56 @@ fn to_game_week(g: &mut Game) {
         ok(g, "day", json!({}));
     }
     panic!("no game week came");
+}
+
+/// Home's row of this week's levers (J23).
+fn levers(g: &mut Game) -> Value {
+    ok(g, "dashboard", json!({}))["levers"].clone()
+}
+
+fn lever(row: &Value, k: &str) -> Option<Value> {
+    row["levers"].as_array()?.iter().find(|l| l["k"] == k).cloned()
+}
+
+/// Yours this week (J23): each lever shows while unused and goes when used
+/// or handed to your staff; one left to your staff for the season comes
+/// off the row until you put it back.
+fn levers_this_week(g: &mut Game) {
+    let row = levers(g);
+    assert!(row.is_object(), "a game week has its row: {row}");
+    for k in ["talk", "plan", "rules"] {
+        let l = lever(&row, k).unwrap_or_else(|| panic!("no {k} lever: {row}"));
+        assert_eq!(l["used"], false, "{l}");
+    }
+    // Fourth downs, two-point tries and timeouts are set on the standing
+    // rules: the four-minute plan and tempo are still the staff's.
+    let rules = lever(&row, "rules").unwrap();
+    assert_eq!(rules["state"], "2 of 5 still on Staff", "{rules}");
+
+    // Opening the plan is using it.
+    ok(g, "dp_week", json!({ "open": true }));
+    assert_eq!(lever(&levers(g), "plan").unwrap()["used"], true);
+    // The wet sheet, when the week's draft has one, goes once opened.
+    if lever(&row, "wet").is_some() {
+        ok(g, "dp_sheet", json!({ "side": "offense", "wet": true }));
+        assert_eq!(lever(&levers(g), "wet").unwrap()["used"], true);
+    }
+
+    // Handed to your staff for the week, then back.
+    let r = ok(g, "lever_set", json!({ "k": "talk", "to": "week" }));
+    let talk = lever(&r["levers"], "talk").unwrap();
+    assert!(talk["used"] == true && talk["handed"] == true, "{talk}");
+    let r = ok(g, "lever_set", json!({ "k": "talk", "to": "back" }));
+    assert_eq!(lever(&r["levers"], "talk").unwrap()["used"], false);
+
+    // Left to your staff for the season: off the row, named under it, and
+    // back on the row when you put it back.
+    let r = ok(g, "lever_set", json!({ "k": "rules", "to": "season" }));
+    assert!(lever(&r["levers"], "rules").is_none(), "{}", r["levers"]);
+    assert_eq!(r["levers"]["season"][0]["k"], "rules");
+    let r = ok(g, "lever_set", json!({ "k": "rules", "to": "row" }));
+    assert!(lever(&r["levers"], "rules").is_some());
+    assert!(g.call("lever_set", &json!({ "k": "nothing", "to": "week" })).is_err());
 }
 
 fn row<'a>(id: &'a Value, key: &str) -> &'a Value {
@@ -87,6 +138,7 @@ fn the_game_plan_from_the_identity_to_game_day() {
 
     // The week: the drafted sheet is never empty, and you approve it.
     to_game_week(&mut g);
+    levers_this_week(&mut g);
     for side in ["offense", "defense"] {
         let sheet = ok(&mut g, "dp_sheet", json!({ "side": side }));
         assert_eq!(sheet["has"], true, "{sheet}");

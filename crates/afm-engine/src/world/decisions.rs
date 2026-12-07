@@ -95,6 +95,7 @@ pub fn open(w: &World) -> Vec<Decision> {
     }
     let mut v = Vec::new();
     meetings(w, &mut v);
+    install_ahead(w, &mut v);
     letters(w, &mut v);
     posted(w, &mut v);
     stories(w, &mut v);
@@ -257,6 +258,28 @@ fn meetings(w: &World, v: &mut Vec<Decision>) {
             if_not: super::folk::handoff::if_not(w, s),
             cost: super::folk::handoff::costs(w, s).join(" "),
             holds,
+            costs: false,
+        });
+    }
+}
+
+/// The install meeting from the day it is set (hands-on J18): its date is
+/// on the list three weeks ahead, before its own day puts it with today's
+/// meetings (`meetings`).
+fn install_ahead(w: &World, v: &mut Vec<Decision>) {
+    for s in w.folk.scenes.iter().filter(|s| meeting_open(s) && s.date > w.today) {
+        if !super::folk::install_meet::is_install(s) {
+            continue;
+        }
+        v.push(Decision {
+            source: Source::Meeting(s.id),
+            kind: "A meeting set",
+            what: format!("{} ({})", super::folk::plain(&s.title), crate::calendar::date_text(s.date)),
+            since: s.born.map_or(w.today, |b| b.date),
+            by: Some(swept(w, scene::rings(w, s), s.date)),
+            if_not: super::folk::handoff::if_not(w, s),
+            cost: super::folk::handoff::costs(w, s).join(" "),
+            holds: false,
             costs: false,
         });
     }

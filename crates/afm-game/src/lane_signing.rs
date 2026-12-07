@@ -152,6 +152,8 @@ fn college(w: &World, j: usize, v: &mut Value) {
                 let p = &w.people[i];
                 let mut r = man(w, p);
                 r["call"] = call_state(w, p.player.id);
+                // Under the academic line today (lane J17).
+                r["cant_sign"] = json!(fc::short_of_line(w, j, i));
                 r
             })
             .collect::<Vec<_>>()
@@ -182,6 +184,7 @@ fn college(w: &World, j: usize, v: &mut Value) {
                 r["leader"] = json!(it.leader.map(|c| w.program_name(c).to_string()));
                 r["committed_to"] = json!(p.cal.commit.map(|c| w.program_name(c.0).to_string()));
                 r["call"] = call_state(w, p.player.id);
+                r["cant_sign"] = json!(fc::short_of_line(w, j, i));
                 r
             })
             .collect::<Vec<_>>()

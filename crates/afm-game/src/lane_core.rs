@@ -15,6 +15,7 @@ pub mod first_week;
 pub mod for_you;
 pub mod hero;
 pub mod holiday;
+pub mod levers;
 pub mod links;
 pub mod mail;
 pub mod moves;
@@ -150,6 +151,8 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "dashboard" => Ok(pages::dashboard(w)),
         // What needs you: the whole open-decisions list.
         "needs" => Ok(json!({ "rows": needs::rows(w) })),
+        // Yours this week (J23): hand a lever to your staff, or leave it.
+        "lever_set" => levers::set(w, args),
         "profile" => id_arg(args).and_then(|id| pages::profile(w, id as u32)),
         "peek" => pages::peek(w, args),
         "find" => Ok(pages::find(w, args.get("q").and_then(Value::as_str).unwrap_or(""))),
