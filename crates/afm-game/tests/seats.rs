@@ -141,7 +141,6 @@ fn every_seat_starts_and_the_school_desk_runs() {
         "the stop is on your record: {}",
         you["history"]
     );
-    morning_after(&mut g);
     let office = ok(&mut g, "school_office", json!({}));
     assert_eq!(office["people"].as_array().unwrap().len(), 4, "{}", office["people"]);
     assert!(!office["goals"].as_array().unwrap().is_empty(), "the first meeting sets goals");
@@ -208,6 +207,7 @@ fn every_seat_starts_and_the_school_desk_runs() {
         let played = jv["games"].as_array().unwrap().iter().filter(|g| g["score"].is_array()).count();
         assert!(played >= 2, "JV games by October: {}", jv["games"]);
     }
+    morning_after(&mut g);
     let office = ok(&mut g, "school_office", json!({}));
     assert!(
         office["boosters"]["raised"].as_array().unwrap().iter().any(|r| r["x"].as_f64().unwrap_or(0.0) > 0.0),
