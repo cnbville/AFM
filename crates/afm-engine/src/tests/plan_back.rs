@@ -185,7 +185,7 @@ fn each_line_matches_the_play_log() {
                     assert!(l.view.is_none(), "an addition overrules nobody");
                 }
                 // The first downs the cut play would have stood in.
-                Kind::Cut(key, _) => {
+                Kind::Cut(key, _, _) => {
                     let hash = sheet::split(*key).1;
                     let n = s
                         .plays
