@@ -1737,6 +1737,29 @@ pub(crate) fn reach_memo() -> [std::cell::Cell<Option<(f64, f64, f64)>>; MAX_AGE
 /// The men a tackle is credited to at most (`Sim::tackled`).
 const TACKLE_CREDIT: usize = 2;
 
+/// A lineman's feet in the pass set (lineman footwork lane, 2026-12-06):
+/// the share of his set against each move that is his Footwork, taken from
+/// his Pass Blocking (first) and his Agility (second); against the bull
+/// rush, his base under him, from his Pass Blocking. Read against the
+/// typical man at his position and level, so the typical set holds as
+/// before. Real line coaches teach the set from the feet up: the kick slide
+/// and the mirror against speed, a square base against hands, the base that
+/// lets him anchor. Proposed, not confirmed.
+pub const FEET_SPEED: (f64, f64) = (0.12, 0.03);
+pub const FEET_FINESSE: (f64, f64) = (0.08, 0.02);
+pub const FEET_POWER: f64 = 0.05;
+
+/// A run block's feet and leg drive (lineman footwork lane, 2026-12-06),
+/// each a share taken from his Run Blocking and read against the typical
+/// man: on a gap scheme or short yardage the down block and the double team
+/// are driven by his legs, with his feet on the down block's angle and the
+/// pull; on a zone scheme the reach and the drive step are his feet first,
+/// with his legs on the combination block. Proposed, not confirmed.
+pub const DRIVE_GAP_FEET: f64 = 0.03;
+pub const DRIVE_GAP_LEGS: f64 = 0.12;
+pub const DRIVE_ZONE_FEET: f64 = 0.1;
+pub const DRIVE_ZONE_LEGS: f64 = 0.05;
+
 /// How near a block has to be for a runner going down to fall into it, in
 /// yards from him to the blocked defender at their closest over the 0.3 of
 /// a second of the fall (`Sim::pile_credit`; realism audit item 3, the
@@ -3254,6 +3277,13 @@ impl<'a> Sim<'a> {
 
     fn block_base(&self, b: usize, mv: Move, pass: bool) -> f64 {
         let a = &self.agents[b];
+        // His feet and his drive (lineman footwork lane): a share of the
+        // block moves from his blocking technique to the rating under it,
+        // each read against the typical man at his position and level, so
+        // the typical blocker blocks as before and only the spread between
+        // men changes (`FEET_*`, `DRIVE_*`).
+        let pos = self.player(b).position;
+        let dev = |x: Attr| a.a(x) - super::synthetic::typical(self.level, pos, x);
         // How strong he plays: raw strength with his hands, balance and
         // mass, not the bench press alone.
         if !pass {
@@ -3261,15 +3291,38 @@ impl<'a> Sim<'a> {
             // (physical study item 4b). The defender's shed reads the same
             // body (`shed_power`): keep the two alike, or rosters with more
             // body than technique tilt to one side (realism audit item 1).
-            return 0.45 * a.a(Attr::RunBlocking)
+            let base = 0.45 * a.a(Attr::RunBlocking)
                 + 0.14 * a.a(Attr::LowerBody)
                 + 0.06 * a.a(Attr::Strength)
                 + 0.15 * a.a(Attr::HandUse)
                 + 0.1 * a.a(Attr::Balance)
                 + 0.1 * a.a(Attr::Acceleration)
                 + (a.mass - 300.0) * 0.08;
+            // On a designed run: a gap scheme's down blocks and doubles,
+            // and any run on short yardage, are moved by his leg drive, with
+            // his feet on the down block's and the puller's steps; a zone
+            // scheme's reach and drive steps are his feet first, with his
+            // drive on the combination block. Returns, screens and the
+            // blocks after a catch keep the old mix.
+            let (feet, drive) = match self.gap_run {
+                Some(gap) if gap || self.short() => (DRIVE_GAP_FEET, DRIVE_GAP_LEGS),
+                Some(_) => (DRIVE_ZONE_FEET, DRIVE_ZONE_LEGS),
+                None => return base,
+            };
+            let rb = dev(Attr::RunBlocking);
+            return base + feet * (dev(Attr::Footwork) - rb) + drive * (dev(Attr::LegDrive) - rb);
         }
         let pb = a.a(Attr::PassBlocking);
+        // The set: his kick slide and mirror against speed, his feet staying
+        // square under the hands, his base under the bull rush; each share
+        // taken from his pass blocking and (against speed and hands) his
+        // agility, read against the typical man (`FEET_*`).
+        let (pdev, adev, fdev) = (dev(Attr::PassBlocking), dev(Attr::Agility), dev(Attr::Footwork));
+        let feet = match mv {
+            Move::Speed => FEET_SPEED.0 * (fdev - pdev) + FEET_SPEED.1 * (fdev - adev),
+            Move::Finesse => FEET_FINESSE.0 * (fdev - pdev) + FEET_FINESSE.1 * (fdev - adev),
+            Move::Power => FEET_POWER * (fdev - pdev),
+        };
         // A tackle's reach in the hand fight (minor bug 288, Cain's yes
         // 2026-11-07): a rating point an inch of arm over 34 against speed
         // and hands, so a 32-inch tackle loses a little to them.
@@ -3285,6 +3338,7 @@ impl<'a> Sim<'a> {
             _ => 0.0,
         };
         reach
+            + feet
             + match mv {
                 // Mirroring the arc: feet, bend and a punch that lands.
                 Move::Speed => {

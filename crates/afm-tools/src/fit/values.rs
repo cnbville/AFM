@@ -527,7 +527,7 @@ pub fn within_fit(x: &[Vec<f64>], y: &[f64], groups: &[usize]) -> (Vec<f64>, Vec
 }
 
 /// Gauss-Jordan inverse of a symmetric positive matrix.
-fn invert(m: &[f64], p: usize) -> Vec<f64> {
+pub fn invert(m: &[f64], p: usize) -> Vec<f64> {
     let mut a = m.to_vec();
     let mut inv = vec![0.0; p * p];
     for i in 0..p {

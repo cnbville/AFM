@@ -155,8 +155,10 @@ function fcOfferCell(r) {
   const line = r.cant_sign ? ` ${fcCantSign(r.cant_sign)}` : "";
   if (r.offered) {
     const who = r.by && r.by !== "You" ? ` <small class="sub" title="${esc(r.why || "")}">· ${esc(r.by)}</small>` : "";
+    // A commitment your class has no place for (J16): yours to settle.
+    const none = r.no_place ? ' <span class="st-pill gold" title="Your class is over its places, and he is among the last of your commitments on your board. Make room, or tell him yourself while he has time; left to signing day, your recruiting coordinator tells him.">No place in the class</span>' : "";
     const room = r.committable === false ? ' <span class="st-pill gold" title="Your commitments and the offers above him on your board fill the class\'s places, in the class or at his position: his yes waits until a place opens, and your staff won\'t take it before.">Past the class</span>' : "";
-    return `<span>Offered ${esc(r.offered_on || "")}</span>${who}${room}${line}`;
+    return `<span>Offered ${esc(r.offered_on || "")}</span>${who}${room}${none}${line}`;
   }
   if (r.pulled) return `<span class="muted">Pulled ${esc(r.pulled)}</span>${line}`;
   return `<span class="muted">No offer</span>${line}`;
@@ -435,7 +437,8 @@ function fcActions(f) {
   if (!f.board_yours) {
     b.push(`<p class="sub">Your coordinator runs the board: his offers and order stand until you take it back.</p>`);
   } else if (!closed) {
-    if (f.offered) b.push(f.free_pull ? `<button class="st-btn small glass" data-fc="pull" data-id="${f.id}" data-free="1" title="Your fresh start is on: a new staff resets the board, and it costs you nothing">Pull the old staff's offer</button>` : `<button class="st-btn small glass" data-fc="pull" data-id="${f.id}">Pull the offer</button>`);
+    if (f.offered && f.no_place && !f.free_pull) b.push(`<button class="st-btn small glass" data-fc="pull" data-id="${f.id}" title="The class has no place for him: tell him and his family yourself, while he has time to find another school">Tell him there's no place</button>`);
+    else if (f.offered) b.push(f.free_pull ? `<button class="st-btn small glass" data-fc="pull" data-id="${f.id}" data-free="1" title="Your fresh start is on: a new staff resets the board, and it costs you nothing">Pull the old staff's offer</button>` : `<button class="st-btn small glass" data-fc="pull" data-id="${f.id}">Pull the offer</button>`);
     else b.push(`<button class="st-btn small primary" data-fc="offer" data-id="${f.id}">Offer a scholarship</button>`);
     if (f.on_board) {
       b.push(`<button class="st-btn small glass" data-fc="prio" data-id="${f.id}" data-on="${f.priority ? 0 : 1}">${f.priority ? "Leave him to his position coach" : "Give him your own time"}</button>`);

@@ -80,6 +80,7 @@ pub mod plan_back;
 pub mod plans;
 pub(crate) mod polls;
 pub mod portal_day;
+pub(crate) mod portal_room;
 pub mod power;
 pub mod pro;
 pub mod program;
@@ -1306,6 +1307,14 @@ pub struct CalendarLog {
     pub commits: u32,
     pub commits_by_month: [u32; 12],
     pub decommits: u32,
+    /// Commitments an AI staff pushed off for a transfer at their spot
+    /// (`portal_room`), among the decommits.
+    #[serde(default)]
+    pub commits_pushed: u32,
+    /// Commitments ended because the school's class had no place for them
+    /// (hands-on J16), counted in `decommits` too and never as flips.
+    #[serde(default)]
+    pub no_place: u32,
     /// Signees let out of their signing after their head coach left.
     #[serde(default)]
     pub signee_releases: u32,

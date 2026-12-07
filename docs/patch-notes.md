@@ -8,6 +8,54 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.811 (7 Dec, shipped): the spring install comes to you first (J18) (PR #845)
+**TLDR:** The season's systems no longer go in behind your back: a week before spring practice your coordinators bring you what they would install, and you decide.
+- A staff meeting comes a week before each install: spring practice in college, the new league year in the NFL, summer camp in high school. (PR #845)
+- Each coordinator makes his case, with your staff's read of how every system fits your players, how well he knows it and how much of the playbook carries over. (PR #845)
+- What you pick goes in, and the meeting's date is on your list of what needs you three weeks ahead and brings a holiday back. (PR #845)
+- Leave it to your staff and the next morning's report says what went in and why. (PR #845)
+- Look at: the staff meeting before your first spring practice. (PR #845)
+
+## 0.2.810 (7 Dec, shipped): find recruits: signs of growth with no file (NR13) (PR #826), sideline words never stack (lane J24) (PR #839), developer's loop DL2: you notice what's there (PR #830), and 4 more
+**TLDR:** 7 changes ship together. Find recruits now shows the signs of a late bloomer on any kid's profile, even ones your staff has never looked at. Filter for kids who shot up over the last year and save the search to hear about new ones. The sideline is calmer now: after a bad stretch, only the costliest mistake comes to you for a word, and your position coaches handle the rest. Plus 5 more below.
+- Find recruits: signs of growth with no file (NR13) (PR #826): Find recruits now shows the signs of a late bloomer on any kid's profile, even ones your staff has never looked at. Filter for kids who shot up over the last year and save the search to hear about new ones.
+- A new "Signs of growth" view: his roster listing a year ago next to today's, and how much he grew against a typical boy his age. (PR #826)
+- See whether a parent played college or NFL football. (PR #826)
+- A signs score adds up growth past his age, a frame long for his spot, a father who played, being young for his class and playing another sport, the same order your staff's projection assignments work in. (PR #826)
+- Every sign is a filter and a sort, and a saved search keeps watching for it. (PR #826)
+- Sideline words never stack (lane J24) (PR #839): The sideline is calmer now: after a bad stretch, only the costliest mistake comes to you for a word, and your position coaches handle the rest.
+- At most one sideline word a stoppage comes to you: the player whose mistake hurt the most. (PR #839)
+- Your position coaches talk to the others before the next snap, and the game's feed shows what they said and how it sat. (PR #839)
+- The word card now says what it's for: the play and its down and time, or the three small mistakes that added up. (PR #839)
+- The card also names who else is waiting, so you know your staff has them. (PR #839)
+- Developer's loop DL2: you notice what's there (PR #830): Your eye on the road now catches the thing that makes a kid special, not just how strong or quick he is. Coach a group at your camp and you'll see who learns fast and who has a feel for the technique.
+- The weight room shows work ethic and who the others follow, as well as strength. (PR #830)
+- Practice shows motor, blocking, hands, toughness and who takes coaching. (PR #830)
+- A new stop at your camp: the one-on-one pit, for hands, press, releases and routes. (PR #830)
+- Coaching a group yourself reads how fast each kid fixes a coaching point and his feel for the technique. (PR #830)
+- What you saw yourself shows on the kid's lead card. (PR #830)
+- DL11: the tape shows what the engine reads (PR #846): Film now shows you the skills that really decided each snap, so watching a player's tape teaches you what wins at his position.
+- A receiver's run blocks now show his run blocking, the skill his block actually uses. (PR #846)
+- Every position's snaps show the ratings that changed the play: pass rushers' both rush moves, blitzers' timing, a corner's press only when he pressed, gunners and jammers on punts. (PR #846)
+- Chasing a play from behind now shows a player's motor. (PR #846)
+- Film questions about linemen and blitz pickup now ask about the skills that decide those snaps. (PR #846)
+- Lane J20: call sheet changes hold in any weather (PR #844): What you change on the call sheet now holds in any weather. Rain, snow or a strong wind no longer throws out your week's work.
+- Plays you add, cut or move go on both the dry and the wet sheet. (PR #844)
+- A switch keeps a change to the sheet on screen when you want it on one only. (PR #844)
+- The wet sheet now opens with your opening script, with your coordinator's cut mark on any play he wouldn't call in the weather. (PR #844)
+- A play you put on the sheet is no longer treated as barely practised when you call it live. (PR #844)
+- J17: mark recruits who can't sign yet (PR #836): A recruit who can't sign with you as things stand now says so wherever you work him, so your time and offers go where they can land.
+- A "Can't sign yet" mark sits on his row on your board, his file, Find and the signing day board, with your staff's word on what he needs. (PR #836)
+- Offering him, setting a visit, promising NIL money or giving him your own time first tells you he is under the academic line. (PR #836)
+- The mark goes the day his grades clear the line. (PR #836)
+- If he commits to you anyway, his big moment says so. (PR #836)
+- One count for signing day (J15) (PR #840): Signing day now fills exactly the places your recruiting board shows, and the signing-day letter counts them the same way.
+- Every school's signing day uses the same count of open places as your board. (PR #840)
+- The signing-day letter counts scholarship places only, so it matches the board. (PR #840)
+- Walk-on commitments no longer make a class look over its places. (PR #840)
+- Look at: Find recruits, Columns, Signs of growth, sorted by Signs. (PR #826) a live game where several of your players make mistakes in one series. (PR #839) your camp in June. Coach a group and stand at the one-on-one pit. (PR #830)
+- Docs and tooling merged too, no game change: Docs: aptitude's logic and instinct split agreed (PR #841).
+
 ## 0.2.803 (7 Dec, shipped): national recruiting NR14: send recruits to film from search, projection assignments (PR #828), draft grades and looking back (DL10) (PR #829), developer's loop DL5: the clock on the choice (PR #831), and 2 more
 **TLDR:** 5 changes ship together. Your staff can now hunt for the raw kids anywhere in the country: send a whole search to film study in one click, or tell a coach to look for projection instead of stars. The day after every draft the analysts grade each club's class, and three years later they grade it again by what the players became. College recruiting classes get the same look back four years on. Plus 3 more below.
 - National recruiting NR14: send recruits to film from search, projection assignments (PR #828): Your staff can now hunt for the raw kids anywhere in the country: send a whole search to film study in one click, or tell a coach to look for projection instead of stars.
