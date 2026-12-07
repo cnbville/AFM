@@ -5376,6 +5376,20 @@
   "title": "Lane J20: call sheet changes hold in any weather",
   "tldr": "What you change on the call sheet now holds in any weather. Rain, snow or a strong wind no longer throws out your week's work."
  },
+ "845": {
+  "auto": false,
+  "bullets": [
+   "A staff meeting comes a week before each install: spring practice in college, the new league year in the NFL, summer camp in high school.",
+   "Each coordinator makes his case, with your staff's read of how every system fits your players, how well he knows it and how much of the playbook carries over.",
+   "What you pick goes in, and the meeting's date is on your list of what needs you three weeks ahead and brings a holiday back.",
+   "Leave it to your staff and the next morning's report says what went in and why."
+  ],
+  "h": "da6ba9f3ea86",
+  "look": "the staff meeting before your first spring practice.",
+  "players": true,
+  "title": "The spring install comes to you first (J18)",
+  "tldr": "The season's systems no longer go in behind your back: a week before spring practice your coordinators bring you what they would install, and you decide."
+ },
  "846": {
   "auto": false,
   "bullets": [

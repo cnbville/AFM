@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.811", date: "7 Dec", title: "The spring install comes to you first (J18)",
+    notes: [
+      "The season's systems no longer go in behind your back: a week before spring practice your coordinators bring you what they would install, and you decide.",
+      "A staff meeting comes a week before each install: spring practice in college, the new league year in the NFL, summer camp in high school.",
+      "Each coordinator makes his case, with your staff's read of how every system fits your players, how well he knows it and how much of the playbook carries over.",
+      "What you pick goes in, and the meeting's date is on your list of what needs you three weeks ahead and brings a holiday back.",
+      "Leave it to your staff and the next morning's report says what went in and why.",
+    ],
+  },
+  {
     v: "0.2.810", date: "7 Dec", title: "One count for signing day (J15) and 6 more",
     notes: [
       "Find recruits now shows the signs of a late bloomer on any kid's profile, even ones your staff has never looked at. Filter for kids who shot up over the last year and save the search to hear about new ones.",

@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.811 (7 Dec, shipped): the spring install comes to you first (J18) (PR #845)
+**TLDR:** The season's systems no longer go in behind your back: a week before spring practice your coordinators bring you what they would install, and you decide.
+- A staff meeting comes a week before each install: spring practice in college, the new league year in the NFL, summer camp in high school. (PR #845)
+- Each coordinator makes his case, with your staff's read of how every system fits your players, how well he knows it and how much of the playbook carries over. (PR #845)
+- What you pick goes in, and the meeting's date is on your list of what needs you three weeks ahead and brings a holiday back. (PR #845)
+- Leave it to your staff and the next morning's report says what went in and why. (PR #845)
+- Look at: the staff meeting before your first spring practice. (PR #845)
+
 ## 0.2.810 (7 Dec, shipped): find recruits: signs of growth with no file (NR13) (PR #826), sideline words never stack (lane J24) (PR #839), developer's loop DL2: you notice what's there (PR #830), and 4 more
 **TLDR:** 7 changes ship together. Find recruits now shows the signs of a late bloomer on any kid's profile, even ones your staff has never looked at. Filter for kids who shot up over the last year and save the search to hear about new ones. The sideline is calmer now: after a bad stretch, only the costliest mistake comes to you for a word, and your position coaches handle the rest. Plus 5 more below.
 - Find recruits: signs of growth with no file (NR13) (PR #826): Find recruits now shows the signs of a late bloomer on any kid's profile, even ones your staff has never looked at. Filter for kids who shot up over the last year and save the search to hear about new ones.
