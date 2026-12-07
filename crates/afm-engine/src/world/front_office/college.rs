@@ -878,9 +878,13 @@ fn promised(t: &Target) -> Option<(f64, f64)> {
 }
 
 /// After a signing stage: your coordinator's offers go on your board with
-/// his reason, and every offer of yours stays on the recruit's list.
-pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], final_day: bool) {
+/// his reason, the commitments he told there was no place (J16) are off
+/// it, and every offer of yours stays on the recruit's list.
+pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], told: &[u32], final_day: bool) {
     let today = w.today;
+    if !told.is_empty() {
+        told_no_place(w, j, told);
+    }
     if !coordinator.is_empty() {
         let at = indices(w, coordinator);
         let outlook = rec::class_outlook(w, j);
@@ -986,6 +990,57 @@ pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], final_da
     record_signed(w, j);
     // The stage's commitments and signatures reach you the same day.
     scan_board(w, j, today);
+}
+
+/// Signing day's commitments without a place at your program (J16): your
+/// recruiting coordinator told them this morning (`class_places::no_place`).
+/// Each one's offer is pulled on your board, and his move from here is no
+/// flip (`scan_board` reads him as an open recruit); the morning report and
+/// your inbox say who and why.
+fn told_no_place(w: &mut World, j: usize, told: &[u32]) {
+    let today = w.today;
+    let at = indices(w, told);
+    let mut names = Vec::new();
+    let mut who = Vec::new();
+    for &id in told {
+        if let Some(t) = w.front_office.college.board.iter_mut().find(|t| t.id == id) {
+            t.pulled = Some(today);
+            t.priority = false;
+            t.seen = Standing::Open;
+        }
+        let Some(&i) = at.get(&id) else { continue };
+        let (name, pos) = (w.people[i].name.clone(), w.people[i].player.position);
+        names.push(format!("{name} ({})", pos.name()));
+        who.push(i);
+        super::report::program_standing(
+            w,
+            j,
+            Duty::Board,
+            Some(i),
+            format!("Told {name} there was no place for him in the class"),
+            "Signing day came with the class over its places, and he was among the last of your commitments on your board, so his yes had no place".to_string(),
+            super::report::Door::to("recruit_board", "Your board"),
+        );
+    }
+    if names.is_empty() {
+        return;
+    }
+    let coordinator = coordinator_name(w, j);
+    let n = names.len();
+    let list = match names.as_slice() {
+        [a] => a.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [] => String::new(),
+    };
+    let text = format!(
+        "{coordinator} told {list} this morning that the class had no place left for {}: the class was over its places and {} the last of your commitments on your board. {} free to sign elsewhere. Hearing it on signing day stays with {} families and high school coaches.",
+        if n == 1 { "him" } else { "them" },
+        if n == 1 { "he was among" } else { "they were" },
+        if n == 1 { "He is" } else { "They are" },
+        if n == 1 { "his" } else { "their" },
+    );
+    note(w, text.clone(), None);
+    super::tell_about(w, today, text, false, &who);
 }
 
 /// July 1 with your deals: the players paid far under their share hear it.
@@ -2525,6 +2580,9 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
     }
     let today = w.today;
     let fresh = fresh_until(w).is_some();
+    // A commitment your class has no place for (J16): pulling his offer is
+    // telling him so, in time for him to find another school.
+    let no_room = super::class_places::over(w).contains(&id);
     let t = w.front_office.college.board.iter_mut().find(|t| t.id == id).ok_or("He isn't on your board.")?;
     if t.offered.is_none() || t.pulled.is_some() {
         return Err("He holds no offer from you.".into());
@@ -2532,6 +2590,19 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
     let free = fresh && t.by == Source::Inherited;
     t.pulled = Some(today);
     t.priority = false;
+    if no_room && !free && w.people[i].cal.commit.is_some_and(|c| c.0 == j) {
+        t.seen = Standing::Open;
+        super::class_places::no_place(w, i, j, today, super::class_places::Told::You);
+        let name = w.people[i].name.clone();
+        let text = format!(
+            "Told {name} there's no place for him in the class; his commitment is over. He has time to find another school, and his family and high school coach heard it from you."
+        );
+        if log {
+            note(w, text.clone(), Some(id));
+        }
+        super::class_places::refresh_over(w);
+        return Ok((text, free));
+    }
     let school = w.programs[j].name(w.options.names).to_string();
     let p = &mut w.people[i];
     p.cal.offers.retain(|&x| x != j);
@@ -2591,6 +2662,10 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
     }
     if log {
         note(w, text.clone(), Some(id));
+    }
+    // A commitment ended makes room: the men without a place are read again.
+    if committed {
+        super::class_places::refresh_over(w);
     }
     Ok((text, free))
 }

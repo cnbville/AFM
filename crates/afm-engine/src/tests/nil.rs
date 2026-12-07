@@ -295,7 +295,7 @@ fn nothing_is_filled_in_for_you() {
         flipped: false,
         committed: None,
     });
-    after_stage(&mut w, j, &[rid], false);
+    after_stage(&mut w, j, &[rid], &[], false);
     let t = w.front_office.college.board.iter().find(|t| t.id == rid).expect("on your board as his");
     assert!(t.nil.is_none() && t.nil_coll.is_none());
     assert_eq!(w.front_office.college.signed.iter().find(|x| x.0 == rid).map(|x| (x.1, x.2)), Some((0.0, 0.0)));
