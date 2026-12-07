@@ -195,6 +195,17 @@ fn pull_words(free: bool, n: usize) -> (String, &'static str) {
 
 pub fn recruit_pull(w: &World, a: &Value) -> Option<Said> {
     let id = id(a)?;
+    // A commitment your class has no place for (J16): pulling his offer is
+    // telling him so.
+    if !free(w, id) && afm_engine::world::front_office::class_places::over(w).contains(&id) {
+        return said(
+            format!("Tell {} there's no place for him?", name(w, Some(id))),
+            "You call him and his family: the class has no place left for him, his commitment ends and he is free to sign elsewhere. Heard from you now, with time to find another school, it costs you half what it would on signing day with his family and his high school coach.",
+            "",
+            FINAL,
+            "Tell him",
+        );
+    }
     let (title, what) = pull_words(free(w, id), 1);
     let title = title.replace("offer?", &format!("offer to {}?", name(w, Some(id))));
     said(title, what, "", FINAL, "Pull it")

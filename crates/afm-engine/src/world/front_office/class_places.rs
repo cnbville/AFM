@@ -163,6 +163,13 @@ pub struct Book {
     /// when more wait than that, and it starts again once nobody waits.
     pub told: u32,
     pub alerts: Vec<Alert>,
+    /// The commitments the class has no place for (hands-on J16): the last
+    /// of your scholarship commitments on your board, as many as the class
+    /// is over its places, as of the last read.
+    pub over: Vec<u32>,
+    /// The day the class went over, while it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub over_since: Option<Date>,
 }
 
 impl Book {
@@ -398,11 +405,13 @@ pub(crate) fn close_day(w: &mut World, d: Date) {
     let now = read(w, j);
     let wait = waiting_now(w, j);
     let left = now.raw();
+    let over = over_ids(w, &now);
     let book = &mut w.front_office.college.class_places;
     if book.year != now.year {
         // A new class: its places start their own account.
         *book = Book { year: now.year, ..Default::default() };
     }
+    let went_over = book.set_over(over, d);
     if let Some((was, before)) = &book.last
         && *was < d
     {
@@ -416,6 +425,9 @@ pub(crate) fn close_day(w: &mut World, d: Date) {
     let since: std::collections::HashMap<u32, Date> = book.waiting.iter().copied().collect();
     book.waiting = wait.iter().map(|&id| (id, since.get(&id).copied().unwrap_or(d))).collect();
     book.alert(d, wait, left);
+    if went_over {
+        say_over(w, d);
+    }
 }
 
 impl Book {
@@ -437,5 +449,226 @@ impl Book {
         let over = self.alerts.len().saturating_sub(KEEP_ALERTS);
         self.alerts.drain(..over);
         true
+    }
+}
+
+// --- A class over its places (hands-on J16) -----------------------------------------------
+
+/// Who told a commitment there was no place for him.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Told {
+    /// You (or your staff on your word) before signing day: a call to him
+    /// and his family, with time left to find another school.
+    You,
+    /// His school's staff on signing day, the class left over until then:
+    /// your recruiting coordinator at your program, the staff at any other.
+    SigningDay,
+}
+
+/// What telling a commitment there is no place costs with his family, in
+/// Ground's standing points (proposed, not confirmed): told by you before
+/// signing day, half a broken word; on signing day, a broken word
+/// (`standing::WORD_BROKEN`). His high school coach takes half.
+pub const NO_PLACE_TOLD: f32 = -6.0;
+pub const NO_PLACE_SIGNING_DAY: f32 = -12.0;
+
+/// What it leaves of the school's pipeline at his high school (proposed,
+/// not confirmed): told in time, 0.92; on signing day, 0.85, as a pulled
+/// commitment does.
+pub const PIPELINE_TOLD: f64 = 0.92;
+pub const PIPELINE_SIGNING_DAY: f64 = 0.85;
+
+impl Book {
+    /// Keeps the men the class has no place for; returns whether the class
+    /// went over today (it held none before).
+    fn set_over(&mut self, over: Vec<u32>, d: Date) -> bool {
+        let went = self.over.is_empty() && !over.is_empty();
+        self.over_since = if over.is_empty() { None } else { self.over_since.or(Some(d)) };
+        self.over = over;
+        went
+    }
+}
+
+/// The commitments the class has no place for at these parts: as many as
+/// the places are below zero (`Parts::raw`), the last of the scholarship
+/// commitments in your board's order, the order your staff fills the class
+/// in on signing day (commitments first, then your order). A commitment off
+/// your board counts after the board's.
+fn over_ids(w: &World, now: &Parts) -> Vec<u32> {
+    let n = (-now.raw()).max(0) as usize;
+    if n == 0 {
+        return Vec::new();
+    }
+    let board = &w.front_office.college.board;
+    let mut ids = now.committed.clone();
+    ids.sort_by_key(|id| board.iter().position(|t| t.id == *id).unwrap_or(usize::MAX));
+    let cut = ids.len().saturating_sub(n);
+    ids.split_off(cut)
+}
+
+/// The commitments your class has no place for, as of now: the last read's
+/// men still committed to you (a man told, flipped or signed is out of it
+/// the moment he is). Empty without a college seat with a desk.
+pub fn over(w: &World) -> Vec<u32> {
+    let Some(j) = super::program(w).filter(|&j| w.front_office.college.program == Some(j)) else {
+        return Vec::new();
+    };
+    let book = &w.front_office.college.class_places;
+    let at = super::indices(w, &book.over);
+    book.over
+        .iter()
+        .copied()
+        .filter(|id| {
+            at.get(id).is_some_and(|&i| {
+                college::standing(&w.people[i], j) == college::Standing::CommittedHere
+                    && w.people[i].class_of == book.year
+            })
+        })
+        .collect()
+}
+
+/// Reads the men without a place again now (after a commitment ends by your
+/// hand: telling one man, or pulling another, makes room).
+pub(crate) fn refresh_over(w: &mut World) {
+    let Some(j) = super::program(w).filter(|&j| w.front_office.college.program == Some(j)) else { return };
+    let now = read(w, j);
+    let over = over_ids(w, &now);
+    let d = w.today;
+    let book = &mut w.front_office.college.class_places;
+    if book.year != now.year {
+        return;
+    }
+    if book.set_over(over, d) {
+        say_over(w, d);
+    }
+}
+
+/// The inbox's line the day the class goes over, naming the men.
+fn say_over(w: &mut World, d: Date) {
+    let ids = w.front_office.college.class_places.over.clone();
+    let at = super::indices(w, &ids);
+    let mut who = Vec::new();
+    let mut names = Vec::new();
+    for id in &ids {
+        if let Some(&i) = at.get(id) {
+            who.push(i);
+            let p = &w.people[i];
+            names.push(format!("{} ({})", p.name, p.player.position.name()));
+        }
+    }
+    if names.is_empty() {
+        return;
+    }
+    let n = names.len();
+    let text = format!(
+        "Your class is {n} over its places, your staff's estimate: {} {} no place. It's yours to settle: make room, or tell {}. Left to signing day, your recruiting coordinator tells {}.",
+        join(&names),
+        if n == 1 { "has" } else { "have" },
+        if n == 1 { "him yourself" } else { "them yourself" },
+        if n == 1 { "him" } else { "them" },
+    );
+    super::tell_about(w, d, text, false, &who);
+}
+
+/// A signing morning with your class over its places (J16): your recruiting
+/// coordinator tells the men without a place, the last of your commitments
+/// on your board (`over_ids` on today's read), before the letters land.
+/// Returns their ids for your desk (`college::after_stage`). Nothing when
+/// the class signing that day isn't the one your board shows.
+pub(crate) fn tell_the_last(w: &mut World, sign_year: i32) -> Vec<u32> {
+    let Some(j) = super::program(w).filter(|&j| w.front_office.college.program == Some(j)) else {
+        return Vec::new();
+    };
+    if rec::next_class(w) != sign_year {
+        return Vec::new();
+    }
+    let now = read(w, j);
+    let ids = over_ids(w, &now);
+    let at = super::indices(w, &ids);
+    let d = w.today;
+    let mut told = Vec::new();
+    for id in ids {
+        let Some(&i) = at.get(&id) else { continue };
+        if w.people[i].cal.commit.is_some_and(|c| c.0 == j) {
+            no_place(w, i, j, d, Told::SigningDay);
+            // His offer is off your board before the letters land, so the
+            // day doesn't offer him again.
+            if let Some(t) = w.front_office.college.board.iter_mut().find(|t| t.id == id) {
+                t.pulled = Some(d);
+                t.priority = false;
+                t.seen = college::Standing::Open;
+            }
+            told.push(id);
+        }
+    }
+    told
+}
+
+/// A commitment ended for want of a place in program `j`'s class (J16):
+/// he hears it from the school, his commitment and its offer end, and he is
+/// free to sign elsewhere. Every program runs on it: you before signing day
+/// (`college::pull` on a man without a place), and every staff, yours
+/// included, on signing day (`recruiting::run_signing_stage`). The news
+/// says the school had no place for him, never that he flipped; his family
+/// and his high school coach remember how and when they heard it (Ground's
+/// standing, your seat only), and the school's pipeline at his high school
+/// cools.
+pub(crate) fn no_place(w: &mut World, i: usize, j: usize, d: Date, told: Told) {
+    use crate::calendar::{Event, Kind, Level, Loudness};
+    use crate::world::ground::{people as gp, standing};
+    let school = w.program_name(j).to_string();
+    let p = &mut w.people[i];
+    let stars = rec::recruiting_stars(p);
+    p.cal.commit = None;
+    p.cal.offers.retain(|&x| x != j);
+    p.cal.early_offers.retain(|o| o.0 != j);
+    let age = p.row_age();
+    let (id, name, pos, hs) = (p.player.id, p.name.clone(), p.player.position, p.hs);
+    p.note(match told {
+        Told::You => format!(
+            "At {age} {school}'s head coach called him and his family: the class had no place left for him, and his commitment ended."
+        ),
+        Told::SigningDay => {
+            format!("At {age}, on signing day, {school} told him its class had no place left for him, and his commitment ended.")
+        }
+    });
+    w.log.decommits += 1;
+    w.log.no_place += 1;
+    w.log.blue_broken += (stars >= 4) as u32;
+    let keep = match told {
+        Told::You => PIPELINE_TOLD,
+        Told::SigningDay => PIPELINE_SIGNING_DAY,
+    };
+    if let Some(e) = w.programs[j].hs_pipeline.get_mut(&hs) {
+        e.0 *= keep;
+    }
+    if stars >= 3 {
+        w.calendar.post(
+            Event::new(
+                d,
+                Level::Recruiting,
+                Kind::Commitment,
+                Loudness::Small,
+                format!("{school} has no place in its class for {stars}-star {pos} commit {name}."),
+            )
+            .program(j)
+            .person(id, &name),
+        );
+    }
+    if standing::seat_program(w) == Some(j) {
+        let (by, words) = match told {
+            Told::You => {
+                (NO_PLACE_TOLD, format!("You told us yourself there was no place for {name}, and left us time."))
+            }
+            Told::SigningDay => (
+                NO_PLACE_SIGNING_DAY,
+                format!("You had no place for {name} on signing day, and sent your coordinator to say it."),
+            ),
+        };
+        let fam = gp::family_of(w, i);
+        standing::grant(w, j, fam, by, Some(words.clone()), d);
+        if let Some(c) = gp::head_coach_of(w, hs) {
+            standing::grant(w, j, c, by / 2.0, Some(words), d);
+        }
     }
 }
