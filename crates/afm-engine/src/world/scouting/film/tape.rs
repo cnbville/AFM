@@ -1671,6 +1671,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     let offense =
         matches!(pos, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL);
     let tackle_try = r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me);
+    // A block of his the man shed: he was beaten, and the engine weighed his
+    // Discipline then (whether he grabs, `Sim`'s beaten blocker).
+    let beaten = r.blocks.iter().any(|b| b.0 == me && !b.3);
     // Every block, run or pass, either side of it: the fit and the fight
     // read his lower body, hands, balance and strength (`game::sim`,
     // `block_base`, `shed_power`), and his feet getting there and staying on
@@ -1816,6 +1819,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if (line && twist) || (pos == Position::RB && r.blitz) {
                 v.push(PlayRecognition);
             }
+            // Beaten, his hands: a grab or a clean loss (`Sim`, the
+            // blocker's Discipline when he is first beaten).
+            if beaten {
+                v.push(Discipline);
+            }
             // A back or a tight end a man defender is on: his route running
             // sets how close the man stays (`man_lag`).
             if matches!(pos, Position::RB | Position::TE | Position::WR) && r.coverage_man {
@@ -1828,6 +1836,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // (`lands_block`).
         Role::RunBlock => {
             let mut v = vec![RunBlocking];
+            if beaten {
+                v.push(Discipline);
+            }
             if c.in_space {
                 v.push(BlockingInSpace);
             }
