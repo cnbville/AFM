@@ -130,12 +130,24 @@ fn main() {
         World::new(WorldOptions { seed, scale, history_years: history, engine_from: Some(2100), ..Default::default() });
     eprintln!("built in {:.0} s, {:?}", t.elapsed().as_secs_f64(), w.today);
     println!("== history: recruiting counts by year ==");
-    println!("year commits decommits flips signed_early signed_late fbs_before_feb fbs_feb fcs_before_feb fcs_feb");
+    println!(
+        "year commits decommits pushed flips signed_early signed_late fbs_before_feb fbs_feb fcs_before_feb fcs_feb"
+    );
     for l in &w.log_history {
         let d = l.signed_by_division;
         println!(
-            "{} {} {} {} {} {} {} {} {} {}",
-            l.year, l.commits, l.decommits, l.flips, l.signed_early, l.signed_late, d[0][0], d[0][1], d[1][0], d[1][1]
+            "{} {} {} {} {} {} {} {} {} {} {}",
+            l.year,
+            l.commits,
+            l.decommits,
+            l.commits_pushed,
+            l.flips,
+            l.signed_early,
+            l.signed_late,
+            d[0][0],
+            d[0][1],
+            d[1][0],
+            d[1][1]
         );
     }
     let (early, final_day) = (w.dates.early_signing, w.dates.signing_day);

@@ -57,6 +57,7 @@ pub fn places_json(p: &Places) -> Value {
         "season": p.season,
         "whole": p.whole,
         "next": p.of == counts::PlacesFor::NextFall,
+        "committed": p.committed,
         "label": p.label(),
         "words": p.words(),
     })

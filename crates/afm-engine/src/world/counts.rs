@@ -17,9 +17,9 @@
 //!   practice squad and reserve lists. `playing_on` is the team room.
 //! - `places_used`: the places a roster takes under its limit in a named
 //!   season (`takes_a_place`), and the men on aid.
-//! - `places_next`: the places taken next fall by the men back and the
-//!   signees; the room the portal reads (`recruiting::counted_rosters`) is
-//!   this with the unsigned commitments in (`commit_place`).
+//! - `places_next`: the places taken next fall by the men back, the
+//!   signees and the unsigned commitments (`commit_place`), the room the
+//!   portal reads (`recruiting::counted_rosters`).
 //! - `class`: one recruiting class at a program, committed, signed and
 //!   enrolled early, walk-ons apart, and its offers still out.
 //! - `places_left`: the class's places still open, your staff's estimate
@@ -27,6 +27,7 @@
 //!
 //! How it works: `docs/reference/how-it-works/counts.md`.
 
+use rayon::prelude::*;
 use std::collections::HashSet;
 
 use super::folk::Team;
@@ -364,6 +365,9 @@ pub struct Places {
     /// squad (a man who declared, listed until the withdrawal date, out).
     /// Only on the roster today.
     pub men: usize,
+    /// Of `used`, the recruits committed and not yet signed whose places a
+    /// staff holds (`commit_place`). Only next fall (`PlacesFor::NextFall`).
+    pub committed: usize,
     /// The limit: the House era's roster limit, else the scholarship limit.
     pub limit: usize,
     /// The House era's whole-roster limit, where every body counts; else a
@@ -391,9 +395,16 @@ impl Places {
         }
     }
 
-    /// The count in words: "99 of 105 roster places used in 2026".
+    /// The count in words: "99 of 105 roster places used in 2026", and
+    /// next fall's with its unsigned commitments named: "102 of 105 roster
+    /// places taken for 2027, 6 by commitments not yet signed".
     pub fn words(&self) -> String {
-        format!("{} of {} {}", self.used, self.limit, self.label())
+        let held = match self.committed {
+            0 => String::new(),
+            1 => ", 1 by a commitment not yet signed".to_string(),
+            n => format!(", {n} by commitments not yet signed"),
+        };
+        format!("{} of {} {}{held}", self.used, self.limit, self.label())
     }
 }
 
@@ -414,14 +425,26 @@ pub fn places_used(w: &World, j: usize, season: i32) -> Places {
         used += usize::from(takes_a_place(p, whole, season));
         aid += usize::from(!p.walk_on);
     }
-    Places { season, of: PlacesFor::Season, used, aid, men, limit: ncaa::roster_limits(prog, season).0, whole }
+    Places {
+        season,
+        of: PlacesFor::Season,
+        used,
+        aid,
+        men,
+        committed: 0,
+        limit: ncaa::roster_limits(prog, season).0,
+        whole,
+    }
 }
 
 /// The places taken at program `j` next fall (`season`, `next_fall`): the
-/// men who return to a place (`returns_to_a_place`) and the signees not
-/// yet enrolled (`signee_place`). The room the portal's market reads
-/// (`recruiting::counted_rosters`, the same rules for every program at
-/// once) is this with the commitments not yet signed in (`commit_place`).
+/// men who return to a place (`returns_to_a_place`), the signees not yet
+/// enrolled (`signee_place`) and the recruits committed and not yet signed
+/// (`commit_place`), whose places a staff holds. The room the portal's
+/// market reads (`recruiting::counted_rosters`, the same rules for every
+/// program at once) is this number: before 2026-12-07 the screens left the
+/// commitments out, so your portal desk and the cap board showed room the
+/// portal didn't have.
 pub fn places_next(w: &World, j: usize, season: i32) -> Places {
     let prog = &w.programs[j];
     let whole = ncaa::whole_roster_limit(prog, season);
@@ -430,10 +453,19 @@ pub fn places_next(w: &World, j: usize, season: i32) -> Places {
     // The men who signed there (`kept_signees`), each asked again, not
     // everyone (speed lane SP4's leftover: 1.8 GB a cap board visit).
     let signed = w.kept_signees(j).into_iter().filter(|&i| signee_place(w, &w.people[i], season) == Some(j)).count();
+    // The commitments: one look at each man's commitment first, on all
+    // cores, so the walk of everyone stays cheap.
+    let committed = w
+        .people
+        .par_iter()
+        .with_min_len(4096)
+        .filter(|p| p.cal.commit.is_some_and(|c| c.0 == j) && commit_place(w, p, season) == Some(j))
+        .count();
     Places {
         season,
         of: PlacesFor::NextFall,
-        used: back + signed,
+        used: back + signed + committed,
+        committed,
         aid: 0,
         men: 0,
         limit: ncaa::roster_limits(prog, season).0,

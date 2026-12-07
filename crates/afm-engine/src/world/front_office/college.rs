@@ -42,6 +42,7 @@ use std::collections::HashMap;
 use super::{Duty, Owner, dollars, indices, key, note, tell};
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Period, Weekday, recruiting_period};
 use crate::positions::Position;
+use crate::world::portal_room::PullWhy;
 use crate::world::recruiting::{self as rec, recruiting_stars};
 use crate::world::{Stage, Visit, World, data::Division, geo, ncaa};
 
@@ -2541,7 +2542,7 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
     p.cal.early_offers.retain(|o| o.0 != j);
     let committed = p.cal.commit.is_some_and(|c| c.0 == j);
     let age = p.row_age();
-    let (name, hs) = (p.name.clone(), p.hs);
+    let name = p.name.clone();
     let mut text =
         if free { format!("Pulled the old staff's offer to {name}.") } else { format!("Pulled the offer to {name}.") };
     if committed {
@@ -2560,26 +2561,10 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
             );
         } else {
             p.note(format!("At {age} {school} pulled his scholarship offer, and his commitment with it."));
-            // His high school coach remembers (a pipeline cools).
-            if let Some(e) = w.programs[j].hs_pipeline.get_mut(&hs) {
-                e.0 *= 0.85;
-            }
             text = format!(
                 "Pulled the offer to {name}; his commitment is over. His high school's staff won't forget it soon."
             );
-            if recruiting_stars(&w.people[i]) >= 3 {
-                let stars = recruiting_stars(&w.people[i]);
-                w.calendar.post(
-                    Event::new(
-                        today,
-                        Level::Recruiting,
-                        Kind::Commitment,
-                        Loudness::Small,
-                        format!("{school} pulls its offer to {stars}-star commit {name}."),
-                    )
-                    .program(j),
-                );
-            }
+            pulled_commit_cost(w, j, i, PullWhy::Pulled);
         }
         if let Some(t) = w.front_office.college.board.iter_mut().find(|t| t.id == id) {
             t.seen = Standing::Open;
@@ -2593,6 +2578,40 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
         note(w, text.clone(), Some(id));
     }
     Ok((text, free))
+}
+
+/// A pulled commitment's share of a story with recruits: a three-star's
+/// pull weighs on the program's recruiting read about as a middling bad
+/// story does, fading by half a week (`Program::story_push`). Proposed,
+/// not confirmed.
+const PULL_STORY: f32 = 0.006;
+
+/// What pulling a commitment's offer costs program `j` (your pull on the
+/// desk, and an AI staff's push for a transfer, `portal_room`): his high
+/// school's staff remembers (its pipeline cools), a three-star or better
+/// makes the news, and the story is rivals' material with every recruit
+/// for a few weeks.
+pub(crate) fn pulled_commit_cost(w: &mut World, j: usize, i: usize, why: PullWhy) {
+    let today = w.today;
+    let (hs, id, name) = (w.people[i].hs, w.people[i].player.id, w.people[i].name.clone());
+    let stars = recruiting_stars(&w.people[i]);
+    let prog = &mut w.programs[j];
+    if let Some(e) = prog.hs_pipeline.get_mut(&hs) {
+        e.0 *= 0.85;
+    }
+    prog.story_push = (prog.story_push - PULL_STORY * stars.max(1) as f32 / 3.0).max(-0.05);
+    if stars >= 3 {
+        let school = w.programs[j].name(w.options.names).to_string();
+        let text = match why {
+            PullWhy::Pulled => format!("{school} pulls its offer to {stars}-star commit {name}."),
+            PullWhy::Transfer => format!(
+                "{school} tells {stars}-star commit {name} it has no place for him after landing a transfer at his position."
+            ),
+        };
+        w.calendar.post(
+            Event::new(today, Level::Recruiting, Kind::Commitment, Loudness::Small, text).program(j).person(id, &name),
+        );
+    }
 }
 
 /// Your NIL promise to a recruit: the revenue share and, in two pots, the

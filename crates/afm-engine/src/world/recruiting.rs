@@ -2644,8 +2644,8 @@ pub(crate) use super::counts::takes_a_place;
 pub(crate) fn counted_rosters(w: &World, season: i32) -> Vec<usize> {
     // Whole counts, worked out on all cores (world speed lane). The rules
     // are the counts module's, so a screen's count of next fall's places
-    // (`counts::places_next`, the men back and the signees) is this number
-    // less the commitments.
+    // (`counts::places_next`, the men back, the signees and the unsigned
+    // commitments) is this number.
     let mut n: Vec<usize> = w
         .programs
         .par_iter()
@@ -9575,6 +9575,10 @@ struct Shop<'a> {
     looked: &'a std::collections::HashSet<(u32, usize)>,
     counted: &'a [usize],
     adds: &'a [usize],
+    /// Each program's commitments holding a place next fall: a full AI
+    /// roster can push its weakest one off for a transfer it wants
+    /// (`portal_room`).
+    held: &'a super::portal_room::Held,
     season: i32,
     /// Your staff's portal board when it works the portal for you (lane
     /// J11): your program and the entrants its reads call fits (sorted
@@ -9701,7 +9705,16 @@ fn suitors(
             // a cycle until the House limit, a stand-in from the world's
             // first build; real portal-heavy programs took 20-30 a cycle in
             // 2022-24, Colorado about 50 in 2023.
-            if (!wanted && bond == 0.0) || j == c || counted[j] + today_adds[j] >= limit {
+            if (!wanted && bond == 0.0) || j == c {
+                return None;
+            }
+            // A roster its commitments fill to the limit can still make
+            // room for him: its staff may push its weakest commitment at
+            // his spot off (`portal_room`), read below once he'd have a role
+            // there. One push frees one place, so a roster already over its
+            // limit has none to give, and your own school's pulls are yours.
+            let full = counted[j] + today_adds[j] >= limit;
+            if full && (counted[j] + today_adds[j] > limit || super::front_office::program(wr) == Some(j)) {
                 return None;
             }
             // A Division II, NAIA or Division III staff works the portal
@@ -9738,6 +9751,9 @@ fn suitors(
             }
             let p = &wr.people[i];
             let role = role_at(ahead, slots);
+            if full && s.held.pushes(wr, j, i, role, perf - median(d)).is_none() {
+                return None;
+            }
             // Its top bid for him (the new NIL scheme, items 5-7), priced
             // against the others below once every suitor is known.
             let (school, coll, gross) = portal_nil(wr, j, p, (role, perf - median(d)), &mk.lifts, go_free == Some(j));
@@ -10131,6 +10147,7 @@ fn portal_ranked_hosts(w: &World, i: usize, swap: Option<(usize, f64)>) -> (Vec<
             })
             .count();
     }
+    let held = super::portal_room::Held::of(w, mk.season);
     let shop = Shop {
         norms: &w.system_norms,
         pwant: pwant.as_ref(),
@@ -10138,6 +10155,7 @@ fn portal_ranked_hosts(w: &World, i: usize, swap: Option<(usize, f64)>) -> (Vec<
         looked: &looked,
         counted: &counted,
         adds: &adds,
+        held: &held,
         season: mk.season,
         board: super::scouting::portal_tape::fits_for(w),
     };
@@ -10247,7 +10265,8 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
     // count under its limit is read once. Earlier days' landings are on the
     // rosters already, so only the day's own add to it (the market's `adds`
     // keeps the whole cycle's, for its cap of ten).
-    let counted = counted_rosters(w, season);
+    let mut counted = counted_rosters(w, season);
+    let mut held = super::portal_room::Held::of(w, season);
     let mut today_adds = vec![0usize; pn];
     let seed = w.options.seed as u64 ^ ((market.label as u64) << 24) ^ 0xFA11;
     // The day's landings (person, program), applied to the rosters in
@@ -10334,6 +10353,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
                 looked: &looked,
                 counted: &counted,
                 adds: &today_adds,
+                held: &held,
                 season,
                 board: super::scouting::portal_tape::fits_for(w),
             };
@@ -10417,6 +10437,16 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         if fell {
             let first = w.program_name(ranked[0].0).to_string();
             w.people[i].note(format!("His first choice, {first}, fell through while he waited."));
+        }
+        // A roster its commitments filled made room for him: its staff
+        // tells its weakest commitment at his spot there is no place after
+        // all (`portal_room`, the same read his race made).
+        if counted[j] + today_adds[j] == super::ncaa::roster_limits(&w.programs[j], season).0
+            && let Some(kid) = held.pushes(w, j, i, role, edge)
+            && super::portal_room::push_off(w, j, kid, i)
+        {
+            held.remove(j, kid);
+            counted[j] = counted[j].saturating_sub(1);
         }
         record(w, Some(j), fell, false);
         super::folk::roster_call::landed(w, i, j, label);
