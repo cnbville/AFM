@@ -11,7 +11,7 @@
 //!
 //! It is the first tab on Game day from the morning after until the next
 //! kickoff, and Home's last game links to it. "Finish the day" after your
-//! game stops at 8 AM the next morning on it (`World::finish_game_day`).
+//! game stops at 8 AM the next morning on it (`World::on_to_morning_after`).
 //! Nothing here changes the world: it only reads.
 
 use afm_engine::calendar::Date;

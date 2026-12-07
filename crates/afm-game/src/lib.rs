@@ -423,11 +423,13 @@ impl Game {
                 // morning after's page (sanity check J22).
                 let w = self.wm()?;
                 let (from, filed) = (w.now(), views::desk_ids(w));
-                let after = cmd == "finish_day" && w.seat_games().last().is_some_and(|g| g.date == w.today);
+                // A game played live is kept by the day's own steps at its
+                // final whistle, so it is read once the night has played.
+                let day = w.today;
+                w.next_day();
+                let after = cmd == "finish_day" && w.seat_games().last().is_some_and(|g| g.date == day);
                 if after {
-                    w.finish_game_day();
-                } else {
-                    w.next_day();
+                    w.on_to_morning_after();
                 }
                 lane_core::after_days(w);
                 let mut r = views::stopped(w, from, &filed);
