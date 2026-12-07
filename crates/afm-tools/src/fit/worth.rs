@@ -386,6 +386,91 @@ pub fn replacement(level: Level, lay: &Layout) -> Vec<Repl> {
         .collect()
 }
 
+/// One input's spread among a level's starters at a position (lane VM2).
+pub struct Spread {
+    pub pos: Position,
+    pub input: Input,
+    pub mean: f64,
+    pub sd: f64,
+    pub men: usize,
+}
+
+/// How many men hold the value tables' jobs at a position: the depth
+/// chart places before each job's next man up (`repl_depth`), so the
+/// nickel corner and the third linebacker count and the fullback doesn't.
+pub fn job_men(pos: Position) -> usize {
+    match pos {
+        Position::WR | Position::IOL | Position::LB | Position::CB => 3,
+        Position::OT | Position::EDGE | Position::DT | Position::S => 2,
+        _ => 1,
+    }
+}
+
+/// How far apart the level's starters are in each rating, height, weight
+/// and arm length, position by position (value model lane VM2,
+/// `docs/value-vs-real.md`): the mean and standard deviation over the men
+/// who hold the value tables' jobs there (`job_men` a team) on the same 64
+/// teams `replacement` reads. Real charting says how far apart real
+/// starters are in what a skill does; a slope times this spread is the
+/// engine's same number.
+pub fn spreads(level: Level) -> Vec<Spread> {
+    use Position as Ps;
+    let league = afm_engine::game::synthetic::synthetic_league(level, 64, 0x7E_1CA1);
+    let margin = if level == Level::HS { 4.0 } else { 99.0 };
+    let charts: Vec<_> = league.iter().map(|t| depth_chart(t, margin)).collect();
+    let mut out = Vec::new();
+    for pos in [Ps::QB, Ps::RB, Ps::WR, Ps::TE, Ps::OT, Ps::IOL, Ps::EDGE, Ps::DT, Ps::LB, Ps::CB, Ps::S] {
+        let men: Vec<_> = league
+            .iter()
+            .zip(&charts)
+            .flat_map(|(t, d)| d.list(pos).iter().take(job_men(pos)).map(|&i| &t.players[i]))
+            .collect();
+        let n = men.len();
+        if n == 0 {
+            continue;
+        }
+        let mut push = |input: Input, v: &dyn Fn(&afm_engine::game::roster::GamePlayer) -> f64| {
+            let mean = men.iter().map(|p| v(p)).sum::<f64>() / n as f64;
+            let var = men.iter().map(|p| (v(p) - mean).powi(2)).sum::<f64>() / n as f64;
+            out.push(Spread { pos, input, mean, sd: var.sqrt(), men: n });
+        };
+        for a in Attr::ALL {
+            push(Input::Rating(a), &|p| p.attrs.get(a));
+        }
+        push(Input::Height, &|p| p.height);
+        push(Input::Weight, &|p| p.weight);
+        push(Input::Arm, &|p| p.arm);
+    }
+    out
+}
+
+/// Writes `spreads.csv` in `data` for every level (`fit_check worth-spread`).
+pub fn write_spreads(data: &Path) -> Result<(), String> {
+    use std::fmt::Write as _;
+    let mut s = String::from(
+        "# Starters' spread by input (lane VM2, docs/value-vs-real.md): the men who hold the value tables' jobs at \
+         each position on the 64 teams their replacement reads (synthetic_league seed 0x7E1CA1)\n\
+         level,position,input,unit,mean,sd,men\n",
+    );
+    for (level, name) in [(Level::FBS, "FBS"), (Level::FCS, "FCS"), (Level::NFL, "NFL"), (Level::HS, "HS")] {
+        for r in spreads(level) {
+            let _ = writeln!(
+                s,
+                "{name},{:?},{},{},{:.3},{:.3},{}",
+                r.pos,
+                r.input.name(),
+                r.input.unit(),
+                r.mean,
+                r.sd,
+                r.men
+            );
+        }
+    }
+    std::fs::create_dir_all(data).map_err(|e| format!("{}: {e}", data.display()))?;
+    let f = data.join("spreads.csv");
+    std::fs::write(&f, s).map_err(|e| format!("{}: {e}", f.display()))
+}
+
 // ------------------------------------------------------------------ playing
 
 /// Plays twin pairs `k0..k1` (games 2k and 2k+1) into rows, in order, a
