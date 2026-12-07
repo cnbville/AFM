@@ -186,6 +186,7 @@ mod wet_sheet;
 mod win_chance;
 mod world;
 mod world_log;
+mod you_life;
 
 use crate::development::{SeasonContext, develop_season};
 use crate::player::{Level, Player, PlayingTime, ProspectOptions, generate_prospect};

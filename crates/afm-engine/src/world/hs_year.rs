@@ -1416,8 +1416,13 @@ pub(crate) fn squad_team(
             g
         })
         .collect();
-    // A suspended coach (SK42) is off the sideline: his staff coaches.
-    let coach = if super::scouting::pitch::sits(w, h) { None } else { school.coach };
+    // A suspended coach (SK42) is off the sideline: his staff coaches. So
+    // does it while you're out on your doctor's orders (coach life CL1).
+    let coach = if super::scouting::pitch::sits(w, h) {
+        None
+    } else {
+        super::folk::you::head_for(w, super::coach::Employer::HighSchool(h), school.coach)
+    };
     // Your guidelines pick your varsity's systems (update 2, G2) at camp.
     // An AI school's head coach calls the side he came up on and his
     // coordinator the other (C37); with no coordinator he calls both.

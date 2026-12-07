@@ -1369,11 +1369,14 @@ fn side(w: &World, k: u8, fr: usize, year: i32) -> Option<Side> {
     if players.len() < min {
         return None;
     }
-    let hc = team.head_coach;
+    // You out on your doctor's orders: your coordinator runs the game and
+    // calls your side (coach life CL1).
+    let here = |c: &usize| !crate::world::folk::you::away(w, *c);
+    let hc = crate::world::folk::you::head_for(w, crate::world::coach::Employer::Other(fr), team.head_coach);
     let scheme = if matches!(k, AFL1 | AFL2 | CFL) { OffScheme::AirRaid } else { OffScheme::WestCoast };
     let mut staff = GameStaff::average(scheme);
-    staff.offense = caller(w, team.oc, hc);
-    staff.defense = caller(w, team.dc, hc);
+    staff.offense = caller(w, team.oc.filter(here), hc);
+    staff.defense = caller(w, team.dc.filter(here), hc);
     if let Some(h) = hc {
         let a = w.coaches[h].ability();
         staff.game_management = a.game_management;

@@ -17,7 +17,7 @@
 use super::scene::Kind;
 
 /// (scene kind, pick code) of every pick that can't be undone.
-pub const FINAL: [(Kind, u32); 28] = [
+pub const FINAL: [(Kind, u32); 29] = [
     // A December signee asks out: let him go, a visit that can release
     // him, or hold him to his signing.
     (Kind::SigneeRelease, 70),
@@ -54,6 +54,8 @@ pub const FINAL: [(Kind, u32); 28] = [
     (Kind::Backchannel, 181),
     (Kind::Backchannel, 191),
     (Kind::Backchannel, 192),
+    // Stepping away from your job for your health (coach life CL1).
+    (Kind::Family, 854),
 ];
 
 /// Whether the table lists this pick.
