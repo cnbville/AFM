@@ -394,6 +394,36 @@ fn calls(s: &GameStats, mine: usize) -> Value {
     json!({ "yours": row(y.0, y.1, y.2), "off_sheet": y.3, "staff": row(st.0, st.1, st.2) })
 }
 
+/// Each change you made to the week's plan, back after the game (lane
+/// J21, `plan_back`): what you changed, how often it came up and what it
+/// did, and your coordinator's view where you overruled him.
+pub(crate) fn plan_back(
+    w: &World,
+    s: &GameStats,
+    mine: usize,
+    date: afm_engine::calendar::Date,
+    names: &Names,
+) -> Value {
+    let side = ["Offense", "Defense", "Team"];
+    let rows: Vec<Value> = afm_engine::world::plan_back::game_lines(w, s, mine, date)
+        .into_iter()
+        .map(|l| {
+            json!({
+                "side": side[l.side.min(2) as usize],
+                "kind": l.kind,
+                "what": with_names(&l.what, names),
+                "came": with_names(&l.came, names),
+                "snaps": l.snaps,
+                "epa": l.epa,
+                "success": l.success,
+                "coach": l.coach.and_then(|c| w.coaches.get(c)).map(|c| c.name.clone()),
+                "view": l.view,
+            })
+        })
+        .collect();
+    json!(rows)
+}
+
 fn officiating(s: &GameStats, names: &[String; 2], people: &Names) -> Value {
     let rows: Vec<Value> = s
         .plays
@@ -564,6 +594,7 @@ pub fn game_page(w: &World, k: usize) -> Result<Value, String> {
     v["officials"] = officiating(s, &g.names, &names);
     v["stars"] = json!(stars(s, &names, &g.names));
     v["calls"] = mine.map_or(Value::Null, |m| calls(s, m));
+    v["plan_back"] = mine.map_or(json!([]), |m| plan_back(w, s, m, g.date, &names));
     v["totals"] = totals(s, &g.names);
     v["box"] = box_plus(&v, s);
     v["snap_counts"] = snap_counts(s, &names);
@@ -1181,7 +1212,15 @@ pub fn halftime(r: &GameResult, mine: usize, names: &Names, sides: &[String; 2])
 /// The final whistle (topic 11): the result, your calls against your
 /// staff's, the plays that decided it, game balls, injuries and the
 /// officials.
-pub fn after_game(w: &World, r: &GameResult, mine: usize, names: &Names, sides: &[String; 2], m: &Wp) -> Value {
+pub fn after_game(
+    w: &World,
+    r: &GameResult,
+    mine: usize,
+    names: &Names,
+    sides: &[String; 2],
+    m: &Wp,
+    date: afm_engine::calendar::Date,
+) -> Value {
     let s = &r.stats;
     let name = |id: u32| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone());
     let hurt: Vec<String> = r
@@ -1204,6 +1243,7 @@ pub fn after_game(w: &World, r: &GameResult, mine: usize, names: &Names, sides: 
         "tonight": tonight,
         "score": s.score,
         "calls": calls(s, mine),
+        "plan_back": plan_back(w, s, mine, date, names),
         "key_plays": key_plays(s, names, sides, m, Some(mine), 6),
         "stars": stars(s, names, sides),
         "hurt": hurt,

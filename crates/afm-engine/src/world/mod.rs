@@ -76,6 +76,7 @@ pub(crate) fn nfl_year_order(w: &World) -> Option<Vec<usize>> {
 pub mod departments;
 pub mod people;
 mod person_form;
+pub mod plan_back;
 pub mod plans;
 pub(crate) mod polls;
 pub mod portal_day;
