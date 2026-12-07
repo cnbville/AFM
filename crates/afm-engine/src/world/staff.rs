@@ -1101,7 +1101,7 @@ fn retirement_news(w: &mut World, c: usize, job: Job, why: &str) {
     let (name, age, seasons) = (w.coaches[c].name.clone(), w.coaches[c].age, seasons_text(year - job.since));
     let at = employer_title(w, job.employer);
     let text = match why {
-        "retired for his health" => {
+        "retired for his health" | super::folk::you::STEPPED_AWAY => {
             format!("Head coach {name} steps down at {at} at {age} for health reasons, after {seasons}.")
         }
         "stepped away, burned out" => {
@@ -4135,6 +4135,46 @@ pub(crate) fn take_job(w: &mut World, e: Employer, r: Role) {
             }
             _ => fill_now(w, j.employer, j.role, o.prestige),
         }
+    }
+    set_nfl_coaching(w);
+}
+
+/// You step away from your job for your health (coach life CL1, your
+/// doctor's push): your choice alone, never the world's. You leave it the
+/// way any coach who walks away does, and it is filled the way any job is:
+/// a college searches, an NFL club in season names its interim head coach
+/// as it does after a firing, every other job is filled now.
+pub(crate) fn step_away(w: &mut World) {
+    let Some(me) = market::me(w) else { return };
+    let Some(j) = w.coaches[me].job else { return };
+    let o = Opening { employer: j.employer, role: j.role, prestige: employer_prestige(w, j.employer) };
+    let why = super::folk::you::STEPPED_AWAY;
+    // The news has it as it has any head coach who steps down for his health.
+    retirement_news(w, me, j, why);
+    let in_season = match j.employer {
+        Employer::Nfl(t) if j.role == Role::HeadCoach => {
+            w.nfl_season.as_ref().filter(|s| s.started && s.champion.is_none()).map(|s| (t, (s.wins[t], s.losses[t])))
+        }
+        _ => None,
+    };
+    if let Some((t, record)) = in_season {
+        midseason::clear_seat(w, t);
+        leave(w, me, why);
+        market::passed_on(w, j.employer, j.role);
+        midseason::name_interim(w, t, record);
+        set_nfl_coaching(w);
+        return;
+    }
+    leave(w, me, why);
+    market::passed_on(w, j.employer, j.role);
+    match j.employer {
+        Employer::College(p) => {
+            if j.role == Role::HeadCoach {
+                super::recruiting::decommit_after_firing(w, p);
+            }
+            schedule_search(w, o);
+        }
+        _ => fill_now(w, j.employer, j.role, o.prestige),
     }
     set_nfl_coaching(w);
 }
