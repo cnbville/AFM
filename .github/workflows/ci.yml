@@ -64,6 +64,15 @@ jobs:
     # A green run takes 40 to 50 minutes, almost all of it compiling the
     # engine at full speed; a slow machine passed 60 and was cut (PR #480).
     timeout-minutes: 90
+    env:
+      # The engine on its own, built the way every workspace command builds
+      # it: with the debug feature the tools turn on, and with afm-ai, whose
+      # ureq turns on more of syn's features (through displaydoc) for the
+      # proc macros the engine uses too. Without either it would be another
+      # build of the engine, and the workspace steps would compile it again
+      # beside everything else (heavy_step.py --engine-built stops them if
+      # they start to).
+      ENGINE: -p afm-engine -p afm-ai --features afm-engine/debug
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -79,13 +88,24 @@ jobs:
       - run: nproc; free -m; df -h / /mnt || true
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      # The engine lib and its unit-test binary each take about 8 GB to compile.
-      # Building the libraries first keeps the two from compiling at once.
-      - run: cargo build --workspace --lib --profile test
-      # Every unit test and the two quick integration tests. A test that builds
+      # The engine is one crate of about 450,000 lines. At opt-level 3 its
+      # library and its unit-test binary each take most of the runner's
+      # memory to compile, and a compile beside either of them runs the
+      # machine out of memory: GitHub then shuts it down ("The runner has
+      # received a shutdown signal", exit code 143, or "lost communication
+      # with the server"). So each of the two compiles alone, then the rest.
+      # heavy_step.py writes the memory in use every 30 seconds.
+      - name: The engine's library, alone
+        run: python3 .github/scripts/heavy_step.py -- cargo build $ENGINE --lib --profile test
+      - name: The other libraries
+        run: python3 .github/scripts/heavy_step.py --engine-built -- cargo build --workspace --lib --profile test
+      - name: The engine's unit tests, built alone
+        run: python3 .github/scripts/heavy_step.py -- cargo test $ENGINE --lib --no-run
+      # Every unit test and the quick integration tests. A test that builds
       # a world goes in the skips here and runs in full-tests.yml.
       - name: Quick tests
         run: >-
+          python3 .github/scripts/heavy_step.py --engine-built --
           cargo test --workspace --lib --test national_class --test match_engine --test ab_direction --test fit_check --test fresh_load --
           --skip tests::world_log::
           --skip tests::tallies::
