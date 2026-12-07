@@ -194,6 +194,16 @@ Under the same permission. Each is proposed, not confirmed, and his to change. T
 13. **The order after it**: the fight read with the helper's credit at college and high school, then the small lane on men out of position, then the linebackers' fill and the edges on inside runs (`GAPS.md`), then items 6, 7, 8, 16 and 19, then the tables once.
 14. **No world run.** Everything was measured with `match_check` on the seed 321 world file (12,000 FBS games an arm, 2,720 NFL) and the three test leagues.
 
+### The college long runs, traced again and not built (2026-12-07)
+
+Thread "Fix college long runs", stopped by its stop rule (two trial builds, no fix that is real at both levels). Nothing was decided under the proxy.
+
+1. **The wall is at 10 to 15 yards, at both levels.** Of the backs' runs that reach 10, about a third reach 15 (FBS 32%, real 50%; NFL clubs 36%, real 42%): the deep fits meet the runner squared up there. The NFL's share of 20 or more is right only because its runs past 15 go on too easily (59% reach 20, real 51%).
+2. **The fight read (decision 3 above) still waits.** On its own it takes the FBS backs from 5.13 to 4.64 a carry (real 5.07) and moves no long runs.
+3. **No mix of the 22 arms lands both levels.** What opens the wall at college opens the NFL past real, and each college-only change adds 0.2 to 0.4 points of runs of 20 or more. The numbers are in `GAPS.md`, "College runs rarely break long", and the table in the project folder at `afm/item3-long-runs/README.md`.
+4. **Next step (proposed, not confirmed):** measure these run lengths at both levels in lane GP1 (game planning topic 2, false steps that cost ground), with and without its false steps, before any new open-field work.
+5. **No world run.** Everything was measured with `match_check` on the seed 321 world file (6,000 FBS games an arm, 2,720 NFL).
+
 ## What was read
 
 - The world: seed 321, 30 seasons of history (1996-2025), stopped on 1 January 2026, built 2026-11-22 on main `094635f` (after every scheme-fit and engine-gaps lane). Release `world-2026-seed321-jan2026-094635f` on the worlds page.
