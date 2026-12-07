@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.816", date: "7 Dec", title: "Make the engine read lineman footwork, leg drive, protection eyes and snapper nerve and 4 more",
+    notes: [
+      "Schools now save room for the recruits who committed to them, so a January transfer no longer takes a committed recruit's place.",
+      "In the January portal, every school counts its committed recruits when it decides how many transfers it has room for.",
+      "Committed recruits keep their places through signing day far more often instead of signing somewhere else.",
+      "Your own commitments count against your transfer room too. To take a transfer over a commitment, pull that recruit's offer first.",
+      "Home now has a \"Yours this week\" row with what you could still do before the game: the team talk, film, the plan, game rules and the wet sheet. Each has its door, and none of it stops Continue.",
+      "Each lever says where it stands, like \"15 of 15 hours left\" or \"5 of 5 on Staff\", and why it matters.",
+    ],
+  },
+  {
     v: "0.2.811", date: "7 Dec", title: "The spring install comes to you first (J18)",
     notes: [
       "The season's systems no longer go in behind your back: a week before spring practice your coordinators bring you what they would install, and you decide.",

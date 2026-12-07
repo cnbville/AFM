@@ -8,6 +8,36 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.816 (7 Dec, shipped): portal room holds a school's unsigned commitments (PR #848), J23: this week's unused levers on Home (PR #843), lane J21: your plan changes come back after the game (PR #849), and 2 more
+**TLDR:** 5 changes ship together. Schools now save room for the recruits who committed to them, so a January transfer no longer takes a committed recruit's place. Home now has a "Yours this week" row with what you could still do before the game: the team talk, film, the plan, game rules and the wet sheet. Each has its door, and none of it stops Continue. Plus 3 more below.
+- Portal room holds a school's unsigned commitments (PR #848): Schools now save room for the recruits who committed to them, so a January transfer no longer takes a committed recruit's place.
+- In the January portal, every school counts its committed recruits when it decides how many transfers it has room for. (PR #848)
+- Committed recruits keep their places through signing day far more often instead of signing somewhere else. (PR #848)
+- Your own commitments count against your transfer room too. To take a transfer over a commitment, pull that recruit's offer first. (PR #848)
+- J23: this week's unused levers on Home (PR #843): Home now has a "Yours this week" row with what you could still do before the game: the team talk, film, the plan, game rules and the wet sheet. Each has its door, and none of it stops Continue.
+- Each lever says where it stands, like "15 of 15 hours left" or "5 of 5 on Staff", and why it matters. (PR #843)
+- Use a lever or hand it to your staff and it moves to the end of the row, dimmed. (PR #843)
+- The ⋯ menu leaves a lever to your staff for the whole season, and you can put it back any time. (PR #843)
+- In a week without a game the row shows the team talk and says when the next game's week opens. (PR #843)
+- Lane J21: your plan changes come back after the game (PR #849): After every game you now see how each change you made to the game plan worked out, with your coordinator's honest take where you overruled him.
+- Every play you added, kept, cut or moved up on the call sheet gets a line: how often it came up and how it did. (PR #849)
+- Your "if they do this" lines say when they fired and what changed after, and a line you took off says whether it would have fired. (PR #849)
+- Player instructions and game rules changed for one game say what they met in the game. (PR #849)
+- Your coordinator speaks up where you went against him. (PR #849)
+- J16: a class over its places is mine to settle (PR #850): When your class has more commitments than places, the game now tells you who is left without one, and the choice of how to handle it is yours.
+- The day your class goes over its places, the men without a place are named on your list of what needs you. (PR #850)
+- Tell a man yourself while he still has time to find another school, or make room by pulling another offer. (PR #850)
+- Left to signing day, your recruiting coordinator tells them that morning, and their families and high school coaches remember it. (PR #850)
+- A recruit a school had no room for no longer reads as a flip in the news or on signing day. (PR #850)
+- Make the engine read lineman footwork, leg drive, protection eyes and snapper nerve (PR #851): Linemen now win and lose with their feet and their drive. A tackle with quick feet holds up better against speed, a guard with real leg drive moves people on power runs, and a long snapper's nerve shows when the kick matters.
+- A lineman's footwork now counts in every pass set, most against speed rushers, and on zone runs. (PR #851)
+- Leg drive now moves a lineman's run blocks on gap runs, double teams and short yardage. (PR #851)
+- Linemen who read the game pass off stunts better, and backs who see the blitz pick it up more often. (PR #851)
+- A nervy long snapper sends more bad snaps when the kick decides the game; a cool one fewer. (PR #851)
+- The film room and the help pages now point at these ratings again. (PR #851)
+- Look at: the Transfer portal in January with a full committed class. (PR #848) Home on the Monday of a game week. (PR #843) the game page after your next game, under "Your calls and your staff's". (PR #849)
+- Docs and tooling merged too, no game change: GAPS: what lane J21 left (PR #853).
+
 ## 0.2.811 (7 Dec, shipped): the spring install comes to you first (J18) (PR #845)
 **TLDR:** The season's systems no longer go in behind your back: a week before spring practice your coordinators bring you what they would install, and you decide.
 - A staff meeting comes a week before each install: spring practice in college, the new league year in the NFL, summer camp in high school. (PR #845)
