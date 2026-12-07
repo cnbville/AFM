@@ -27,6 +27,24 @@ fn find<'a>(v: &'a Value, key: &str, pred: impl Fn(&Value) -> bool) -> Option<&'
     v[key].as_array().and_then(|a| a.iter().find(|x| pred(x)))
 }
 
+/// The morning after one of your games is up within a week (sanity check
+/// J22): one page with the result yours first, the trainers and the room.
+fn morning_after(g: &mut Game) {
+    for _ in 0..10 {
+        let hub = ok(g, "gameday", json!({}));
+        if hub["after"]["index"].is_u64() {
+            let x = ok(g, "gameday_after", json!({}));
+            assert!(x["score"].as_array().is_some_and(|s| s.len() == 2), "{x}");
+            assert!(["win", "loss", "tie"].contains(&x["result"].as_str().unwrap()), "{x}");
+            assert!(x["trainers"]["rows"].is_array() && x["open"].is_array(), "{x}");
+            assert_eq!(x["talk"].is_object(), x["head"] == true, "the team talk is a head coach's");
+            return;
+        }
+        ok(g, "day", json!({}));
+    }
+    panic!("no morning after within ten days");
+}
+
 #[test]
 fn every_seat_starts_and_the_school_desk_runs() {
     let t = std::time::Instant::now();
@@ -123,6 +141,7 @@ fn every_seat_starts_and_the_school_desk_runs() {
         "the stop is on your record: {}",
         you["history"]
     );
+    morning_after(&mut g);
     let office = ok(&mut g, "school_office", json!({}));
     assert_eq!(office["people"].as_array().unwrap().len(), 4, "{}", office["people"]);
     assert!(!office["goals"].as_array().unwrap().is_empty(), "the first meeting sets goals");
@@ -243,6 +262,7 @@ fn every_seat_starts_and_the_school_desk_runs() {
         }
     }
     assert!(played >= 3, "your club's games are kept: {played}");
+    morning_after(&mut g);
     assert!(picks >= 8, "you picked in the CFL draft: {picks}");
     let v = ok(&mut g, "cfl_draft", json!({}));
     assert!(v["national_picks"].as_array().is_some_and(|p| !p.is_empty()) || v["year"].as_i64() > Some(2026), "{v}");

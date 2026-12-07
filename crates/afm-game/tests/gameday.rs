@@ -50,6 +50,46 @@ fn dry_score(g: &Game) -> ([i32; 2], usize) {
     (r.stats.score, r.stats.plays.len())
 }
 
+/// The morning after a game (sanity check J22): one page with what the
+/// game left behind, the result as kept, who called it, each part in its
+/// shape; Game day's first tab from the day after until the next kickoff.
+fn check_morning_after(g: &mut Game, score: &[i64], ran: &str) -> Value {
+    let hub = ok(g, "gameday", json!({}));
+    assert!(hub["after"]["index"].is_u64(), "the morning after is up: {}", hub["after"]);
+    let x = ok(g, "gameday_after", json!({}));
+    assert_eq!(x["index"], hub["after"]["index"]);
+    let page = ok(g, "game_page", json!({ "index": x["index"] }));
+    let mine = page["mine"].as_u64().unwrap() as usize;
+    let kept = [score[mine], score[1 - mine]];
+    assert_eq!(x["score"], json!(kept), "the result as kept, yours first");
+    let word = if kept[0] > kept[1] {
+        "win"
+    } else if kept[0] < kept[1] {
+        "loss"
+    } else {
+        "tie"
+    };
+    assert_eq!(x["result"], word);
+    assert_eq!(x["ran"], ran, "{}", x["calls"]);
+    assert_eq!(x["calls"], page["calls"], "your calls as the game page counts them");
+    assert_eq!(x["changes"], page["plan_back"], "your changes as the game page reads them");
+    assert!(x["decided"].as_array().is_some_and(|d| !d.is_empty() && d.len() <= 4), "{}", x["decided"]);
+    for key in ["keys", "talk", "trainers", "open", "next", "record"] {
+        assert!(x.get(key).is_some(), "the page has {key}");
+    }
+    assert!(x["trainers"]["rows"].as_array().is_some_and(|r| r.len() <= 6));
+    let hurt = x["trainers"]["rows"].as_array().unwrap().iter().filter(|r| r["game"] == true).count()
+        + x["trainers"]["more"].as_array().unwrap().iter().filter(|r| r["game"] == true).count();
+    assert_eq!(hurt as u64, x["trainers"]["from_game"].as_u64().unwrap());
+    // Home's last game opens it.
+    let home = ok(g, "dashboard", json!({}));
+    if let Some(slide) = home["slides"].as_array().and_then(|s| s.iter().find(|s| s["kind"] == "result")) {
+        assert_eq!(slide["go"]["screen"], "gameday", "{slide}");
+        assert_eq!(slide["go"]["args"]["tab"], "The morning after", "{slide}");
+    }
+    x
+}
+
 /// Play the live game to the end: your calls on every snap, the toss, a
 /// timeout, halftime with the staff's first adjustment.
 fn play_live(g: &mut Game) -> Value {
@@ -137,8 +177,14 @@ fn game_day_from_the_morning_to_the_game_page() {
     assert_eq!(ask["confirm"]["kind"], "time", "{ask}");
     assert!(ask["confirm"]["what"].as_str().is_some_and(|t| t.contains("Postgame press conference")), "{ask}");
     assert!(ask["confirm"]["cost"].as_str().is_some_and(|t| t.contains("beat writer's trust drops")), "{ask}");
+    let game_date = g.world.as_ref().unwrap().today;
     let day = ok(&mut g, "finish_day", json!({ "confirmed": true }));
+    // "Finish the day" stops the next morning at 8 AM on your clock, on the
+    // morning after (sanity check J22, pick 1).
     let w = g.world.as_ref().unwrap();
+    assert_eq!(w.today, game_date.add(1), "the morning after");
+    assert_eq!(w.section(), 1, "8 AM on your clock: {}", w.clock_text());
+    assert!(day["after"]["index"].is_u64(), "the stop opens the morning after: {}", day["after"]);
     let podium = w.folk.scenes.iter().filter(|s| s.title == "Postgame press conference");
     assert!(podium.clone().all(|s| s.done && s.handed.is_some()), "the night handed the podium on");
     // Its memo from the communications office comes with the final whistle,
@@ -177,6 +223,8 @@ fn game_day_from_the_morning_to_the_game_page() {
     assert_eq!(drives[0]["q"], "Q1", "{}", page["drives"]);
     let end = drives.last().unwrap()["q"].as_str().unwrap();
     assert!(!matches!(end, "Q1" | "Q2" | "Q3"), "{}", page["drives"]);
+    let after = check_morning_after(&mut g, &score, "you");
+    assert!(after["calls"]["yours"]["snaps"].as_u64().unwrap() > 40);
     println!("game 1 live in {:.0}s: {score:?}", t.elapsed().as_secs_f64());
 
     // Game 2: the morning's game is the day's when the staff coaches it.
@@ -189,6 +237,8 @@ fn game_day_from_the_morning_to_the_game_page() {
     let kept: Vec<i64> = page["sides"].as_array().unwrap().iter().map(|s| s["score"].as_i64().unwrap()).collect();
     assert_eq!(kept, vec![dry[0] as i64, dry[1] as i64], "the morning built the day's game");
     assert_eq!(page["plays"].as_array().unwrap().len(), plays);
+    // A game your staff ran: its morning after says so.
+    check_morning_after(&mut g, &kept, "staff");
     println!("game 2 identity in {:.0}s", t.elapsed().as_secs_f64());
 
     // Game 3: film study, a hint in the plan, saved mid-game and loaded.

@@ -363,3 +363,30 @@ tr.muted td { color: var(--fg3); }
 .gd-prepline { line-height: 1.55; }
 .gd-prepline small { white-space: normal; }
 .gd-prepnote { font-size: 12px; }
+
+/* ---------- the morning after (sanity check J22) ---------- */
+.ma { display: grid; gap: 18px; }
+.ma-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; flex-wrap: wrap; padding: 4px 2px 2px; }
+.ma-score { display: flex; gap: 22px; align-items: baseline; margin: 6px 0 4px; font-size: clamp(24px, 2.6vw, 34px); font-weight: 800; font-stretch: 112%; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.ma-line { color: var(--fg2); font-size: 13.5px; max-width: 880px; line-height: 1.45; }
+.ma-line b { color: var(--fg); }
+.ma-doors { display: flex; gap: 18px; font-size: 13px; }
+.ma-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.ma-col { display: grid; gap: 18px; align-content: start; }
+@media (max-width: 1100px) { .ma-grid { grid-template-columns: minmax(0, 1fr); } }
+.ma-h { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+.ma-h h2 { margin-bottom: 8px; }
+.ma-door { white-space: nowrap; color: var(--fg2); font-size: 13px; }
+.ma-door:hover { color: var(--accent); }
+.ma-key { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--warm-hair); font-size: 13px; line-height: 1.4; }
+.ma-key .ma-mark { font-weight: 800; }
+.ma-key.met .ma-mark { color: var(--good); }
+.ma-key.miss .ma-mark { color: var(--live); }
+.ma-keys .sub { margin-top: 8px; font-size: 12px; }
+.ma-sub { margin: 12px 0 4px; }
+.ma-feed { max-height: none; }
+.ma-p { font-size: 13px; line-height: 1.45; margin-bottom: 6px; }
+.ma-open { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 9px 0; border-top: 1px solid var(--warm-hair); font-size: 13px; }
+.ma-open:first-of-type { border-top: 0; padding-top: 2px; }
+.ma-kept { opacity: .62; border-style: dashed; }
+.ma-fourth .so-report { margin: 0; }

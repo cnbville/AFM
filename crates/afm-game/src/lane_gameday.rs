@@ -6,6 +6,7 @@
 //! hints, your plan and game rules, which snaps stop for you), your game
 //! played live snap by snap, and the game page of every game you kept.
 
+pub(crate) mod after;
 pub(crate) mod fans;
 pub(crate) mod film;
 pub(crate) mod page;
@@ -36,6 +37,8 @@ use crate::{Game, Reply};
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     let r = match cmd {
         "gameday" => game.w().map(hub),
+        // The morning after a game (sanity check J22).
+        "gameday_after" => game.w().and_then(after::page),
         "gameday_now" => game.w().map(now),
         "gameday_settings" => game.wm().and_then(|w| set_settings(w, args)),
         "gameday_rules" => game.wm().and_then(|w| set_rules(w, args)),
@@ -392,7 +395,7 @@ fn hub(w: &World) -> Value {
     let Some(n) = next_game(w) else {
         calling["season_over"] = json!(w.seat_season_ahead() > w.season_now());
         let why = no_game_why(w, level, t);
-        return json!({ "has_game": false, "why": why, "me": views::team_brief(w, me), "settings": settings, "rules": rules, "calling": calling });
+        return json!({ "has_game": false, "why": why, "me": views::team_brief(w, me), "settings": settings, "rules": rules, "calling": calling, "after": after::open(w) });
     };
     let opp = team_ref(level, n.opp);
     let mut names = names(w, &[me, opp]);
@@ -562,6 +565,7 @@ fn hub(w: &World) -> Value {
         "out_mine": out_of(me),
         "prep_mine": crate::lane_training::prep_report(w),
         "calling": calling,
+        "after": after::open(w),
     })
 }
 

@@ -340,7 +340,14 @@ fn swings(s: &GameStats, m: &Wp) -> HashMap<u32, (f64, f64)> {
     m
 }
 
-fn key_plays(s: &GameStats, names: &Names, sides: &[String; 2], m: &Wp, mine: Option<usize>, n: usize) -> Vec<Value> {
+pub(crate) fn key_plays(
+    s: &GameStats,
+    names: &Names,
+    sides: &[String; 2],
+    m: &Wp,
+    mine: Option<usize>,
+    n: usize,
+) -> Vec<Value> {
     let sw = swings(s, m);
     let mut v: Vec<(&PlayRecord, f64, f64)> = s
         .plays
@@ -371,7 +378,7 @@ fn key_plays(s: &GameStats, names: &Names, sides: &[String; 2], m: &Wp, mine: Op
 
 /// Your calls against your staff's in a game (topic 11): your snaps and
 /// theirs, EPA a play and success rate.
-fn calls(s: &GameStats, mine: usize) -> Value {
+pub(crate) fn calls(s: &GameStats, mine: usize) -> Value {
     let mut y = (0u32, 0.0f64, 0u32, 0u32);
     let mut st = (0u32, 0.0f64, 0u32);
     for r in s.plays.iter().filter(|r| scrimmage(r)) {

@@ -11,7 +11,7 @@
   // Each change you made to the week's plan, back after the game (lane
   // J21): what you changed, how often it came up, its snaps in the game
   // page's numbers and your coordinator's view where you overruled him.
-  function planBack(list) {
+  function planBack(list, head) {
     if (!list || !list.length) return "";
     const rows = list
       .map((x) => {
@@ -20,7 +20,7 @@
         return `<div class="pb-line"><div class="pb-what"><span class="st-label">${esc(x.side)}</span> ${esc(x.what)}</div><div class="sub">${esc(x.came)}</div>${nums}${view}</div>`;
       })
       .join("");
-    return `<div class="panel warm"><h2>Your changes to the plan <small>how each came out</small></h2>${rows}</div>`;
+    return `<div class="panel warm">${head || "<h2>Your changes to the plan <small>how each came out</small></h2>"}${rows}</div>`;
   }
   const colorsOf = (t) => (t && t.colors ? t.colors : ["#444", "#222"]);
   // A game's room is lit by both teams (screens topic 2).
@@ -96,8 +96,13 @@
   screens.gameday = async () => {
     const h = await api("gameday");
     const tab = keep("gdtab", { t: "Report" });
+    // The morning after a game (sanity check J22): the first tab from the
+    // day after it until the next kickoff, open on its own once per game;
+    // after that the tab you pick stays.
+    if (h.after && tab.after !== h.after.date) { tab.after = h.after.date; tab.t = AFTER; }
     if (!h.has_game) {
       if (h.me) setColors(h.me.colors);
+      if (h.after) return `<div class="film"><div class="pad"><div class="h1">Game day</div><p class="sub">${esc(h.why)}</p>${await morningAfter()}</div></div>`;
       return `<div class="film"><div class="pad"><div class="h1">Game day</div><p class="sub">${esc(h.why)}</p>
         ${h.calling ? callingPanel(h.calling) : ""}${h.settings ? settingsPanel(h.settings) : ""}</div></div>`;
     }
@@ -126,12 +131,13 @@
         ${wx ? `<div class="gd-kicking">${wx.kicking.map((k) => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
         ${action ? `<div class="st-actions">${action}</div>` : h.today ? "" : `<p class="gd-note">The film room and the plan are open all week. Continue stops on the morning of the game.</p>`}
       </div></div>`;
-    const tabs = ["Report", "Film room", "Game plan", "Calling"];
+    const tabs = [...(h.after ? [AFTER] : []), "Report", "Film room", "Game plan", "Calling"];
     if (!tabs.includes(tab.t)) tab.t = "Report";
     let body = "";
     // The deeper game plan (update 2, lane 5, screens/gameplan.js) draws
     // the week's plan and the teams like us; without it the older tabs.
-    if (tab.t === "Report") body = reportTab(h) + (typeof window.dpLikeUs === "function" ? await window.dpLikeUs(h) : "");
+    if (tab.t === AFTER) body = await morningAfter();
+    else if (tab.t === "Report") body = reportTab(h) + (typeof window.dpLikeUs === "function" ? await window.dpLikeUs(h) : "");
     else if (tab.t === "Film room") body = filmTab(h);
     else if (tab.t === "Game plan") body = typeof window.dpWeekTab === "function" ? await window.dpWeekTab(h, { matchups: matchupsForm(h, true), fallback: planTab(h) }) : planTab(h);
     else body = `${settingsPanel(h.settings)}${callingPanel(h.calling)}`;
@@ -146,6 +152,88 @@
       ${stTabs("", tabs.map((t) => [t, t, { badge: t === "Film room" && h.finds.length ? h.finds.length : null }]), tab.t, (t) => `data-act="gd-tab" data-t="${t}"`)}
       ${body}</div>`;
   };
+
+  // ======================================================================
+  // The morning after a game is one page (sanity check J22, the mock-up
+  // Cain agreed on 2026-12-06): what the game left behind, each part the
+  // built view with its door to the full screen. Full screens stay full.
+  // ======================================================================
+  const AFTER = "The morning after";
+  const door = (label, attrs) => `<a class="link ma-door" ${attrs}>${esc(label)} ›</a>`;
+  const args = (o) => `data-args='${esc(JSON.stringify(o))}'`;
+  const head2 = (title, small, doorHtml) => `<div class="ma-h"><h2>${esc(title)}${small ? ` <small>${small}</small>` : ""}</h2>${doorHtml || ""}</div>`;
+  async function morningAfter() {
+    let x;
+    try { x = await api("gameday_after"); } catch (e) { return `<div class="panel warm">${stEmpty("", e.message)}</div>`; }
+    const [us, them] = x.score;
+    const word = x.result === "win" ? "A win" : x.result === "loss" ? "A loss" : "A tie";
+    const gameArgs = (tab) => `data-go="game" ${args(tab ? { index: x.index, tab } : { index: x.index })}`;
+    const who = x.ran === "staff" ? "your staff called every snap" : x.ran === "you" ? `you called all ${x.calls.yours.snaps} snaps` : `you called ${x.calls.yours.snaps} snap${x.calls.yours.snaps === 1 ? "" : "s"} yourself`;
+    const nx = x.next;
+    const next = nx ? `${nx.bye ? "A bye week, then " : ""}${esc(nx.opp.name)}${nx.bye ? "" : " next"}, ${esc(nx.date)} ${nx.neutral ? "at a neutral site" : nx.home ? "at home" : "away"}, in ${nx.in} day${nx.in === 1 ? "" : "s"}.` : "No game of yours is on the schedule yet.";
+    const top = `<div class="ma-top"><div><div class="st-label">${esc(AFTER)} · ${esc(x.today)}, ${esc(x.clock)}</div>
+        <div class="ma-score"><span>${esc(x.us.name)} ${us}</span><span class="muted">${esc(x.them.name)} ${them}</span></div>
+        <div class="ma-line"><b>${word}, ${us}-${them}${x.overtime ? " in overtime" : ""}.</b> ${esc(x.record)}. In the game on ${esc(x.game)} ${who}. ${next}</div></div>
+      <div class="ma-doors">${door("The game's page", gameArgs())}${door("Box score", gameArgs("Box score"))}</div></div>`;
+
+    // The keys, checked after the final whistle (they also sit under the next plan).
+    const keys = x.keys
+      ? `<div class="panel warm ma-keys">${head2("The keys", `your staff's ${x.keys.of}, checked after the final whistle · ${x.keys.met} of ${x.keys.of} met`, door("The plan", `data-go="gameday" ${args({ tab: "Game plan" })}`))}
+        ${x.keys.keys.map((k) => `<div class="ma-key ${k.met ? "met" : "miss"}"><span class="ma-mark">${k.met ? "✓" : "✗"}</span><span>${esc(k.text)}<br><small class="muted">${esc(k.what)}</small></span></div>`).join("")}
+        <div class="sub">They also sit under the next game's plan as "Last game's keys".</div></div>`
+      : `<div class="panel warm">${head2("The keys", "", door("The plan", `data-go="gameday" ${args({ tab: "Game plan" })}`))}${stEmpty("", "No keys were written for this game.", "Your staff writes them on plan day.")}</div>`;
+
+    // Your calls and your staff's, and the calls that decided it.
+    const row = (t, c) => `<tr><td class="l">${t}</td><td>${c.snaps}</td><td>${c.snaps ? sign(c.epa) : "–"}</td><td>${c.snaps ? `${c.success.toFixed(0)}%` : "–"}</td></tr>`;
+    const mine = x.home ? 0 : 1;
+    const decided = x.decided.map((p) => {
+      const you = p.yours ? (p.team === mine ? p.yours & 1 : p.yours & 2) : 0;
+      const swing = (mine === 0 ? 1 : -1) * p.swing;
+      return `<li class="${p.td ? "td" : ""} ${p.turnover ? "to" : ""}"><span class="lv-fq">${esc(p.q)} ${esc(p.clock)}</span><div><div class="lv-ftext">${linkNames(p.text, p.who)}</div><div class="lv-cmp">${you ? `Your call: ${esc(p.team === mine ? p.call : p.defense)}${p.staff_call ? ` · your staff's: ${esc(p.staff_call)}` : ""}` : esc(p.call || "")}</div></div><span class="lv-fe ${swing > 0 ? "up" : "down"}">${sign(100 * swing, 0)}%</span></li>`;
+    }).join("");
+    const calls = `<div class="panel warm">${head2("Your calls and your staff's", "this game, by EPA a play and success", door("Key plays", gameArgs("Key plays")))}
+      ${stTable("", `<tr><th class="l">Called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr>`, `${row("You", x.calls.yours)}${row("Your staff", x.calls.staff)}`)}
+      ${x.ran === "staff" ? `<div class="sub">Your staff called every snap and every fourth down, under your name.</div>` : x.calls.off_sheet ? `<div class="sub">${x.calls.off_sheet} of your calls ${x.calls.off_sheet === 1 ? "was" : "were"} off the week's sheet.</div>` : ""}
+      ${decided ? `<div class="st-label ma-sub">The calls that decided it</div><ul class="lv-feed ma-feed">${decided}</ul>` : ""}</div>`;
+
+    // Your changes to the week's plan (lane J21).
+    const changes = x.changes.length
+      ? planBack(x.changes, head2("Your changes to the week's plan", `${x.changes.length} change${x.changes.length === 1 ? "" : "s"}, each read against the play log`, door("The plan", `data-go="gameday" ${args({ tab: "Game plan" })}`)))
+      : `<div class="panel warm">${head2("Your changes to the week's plan", "none this game", door("The plan", `data-go="gameday" ${args({ tab: "Game plan" })}`))}<div class="sub">${x.ran === "staff" ? "The plan your staff drew ran as drawn." : "You left the week's plan as your staff drew it."}</div></div>`;
+
+    // Your fourth downs as the bots read them (Media's Grades).
+    const fourth = x.fourth && typeof soReport === "function"
+      ? `<div class="panel warm ma-fourth">${head2("Your fourth downs", `as ${esc(x.fourth.bot)} read them`, door("Media", `data-go="media" ${args({ tab: "Grades" })}`))}${soReport(x.fourth, true)}</div>`
+      : "";
+
+    // The team talk (People's button).
+    const t = x.talk;
+    const out = x.trainers.rows.filter((r) => r.role === "Starter").map((r) => r.name);
+    const talk = t
+      ? `<div class="panel warm">${head2("The team talk", "the meeting about the game", t.given ? "" : `<a class="link ma-door" data-act="ppteamtalk">Talk to the team ›</a>`)}
+        <div class="ma-p">${esc(x.weekday)}, the day after the ${us}-${them} ${x.result === "win" ? "win over" : x.result === "loss" ? "loss to" : "tie with"} ${esc(x.them.name)}. The room is ${esc(t.room)}${t.unhappy ? `, ${t.unhappy} unhappy` : ""}.${out.length ? ` Out hurt: ${out.map(esc).join(", ")}.` : ""}${nx ? ` ${esc(nx.opp.name)} ${nx.bye ? "come after the bye" : "is next"}, in ${nx.in} day${nx.in === 1 ? "" : "s"}.` : ""}</div>
+        <div class="sub">${t.given ? `${esc(t.given)}.${t.said ? " " + esc(t.said) : ""}` : t.open ? "Under way, not finished." : "Open all week, half an hour of it. Your words since the game: none yet."}</div></div>`
+      : "";
+
+    // The trainers' list this morning.
+    const tr = x.trainers;
+    const trRows = tr.rows.map((r) => `<tr><td class="l">${playerLink(r.id, r.name)}</td><td class="l">${esc(r.pos)}</td><td class="l muted">${esc(r.role || "")} · ${r.game ? "from the game" : "still out"}</td><td class="l">${esc(r.what)}</td><td>${esc(r.back)}</td></tr>`).join("");
+    const trainers = `<div class="panel warm">${head2("The trainers", `${esc(x.weekday)}, 8 AM: ${tr.from_game ? `${tr.from_game} hurt in the game` : "nobody hurt in the game"}`, door("Training", 'data-go="training"'))}
+      ${trRows ? stTable("", `<tr><th class="l">Player</th><th class="l">Pos</th><th class="l"></th><th class="l">What</th><th>Back in</th></tr>`, trRows) : stEmpty("", "Nobody on the trainers' list.", "Everyone came out of the game healthy.")}
+      ${tr.more.length ? `<div class="sub">+${tr.more.length} more: ${tr.more.map((r) => `${playerLink(r.id, r.name)}, ${esc(r.pos)}, ${esc(r.back)}`).join("; ")}.</div>` : ""}</div>`;
+
+    // Still open from the game: it stays in the inbox too.
+    const open = x.open.length
+      ? `<div class="panel warm">${head2("Still open from the game", "in your inbox too")}${x.open.map((o) => `<div class="ma-open"><div><b>${esc(o.title)}</b><div class="sub">${esc(o.place)}</div>${o.first ? `<div class="pb-view">“${esc(o.first.text)}” <small>${esc(o.first.by)}</small></div>` : ""}</div>${o.kind === "mail" ? `<a class="link ma-door" data-act="openmail" data-id="${esc(o.id)}">Read ›</a>` : `<a class="link ma-door" data-go="people_scene" ${args({ id: o.id })}>Take it ›</a>`}</div>`).join("")}</div>`
+      : "";
+
+    // Room for the two designed parts not built yet (game day topic 11).
+    const kept = `<div class="panel ma-kept">${head2("Room kept for", "not built yet")}
+      <div class="ma-open"><div><b>The postgame talk</b><div class="sub">Your words in the locker room after the final whistle, before the press. Designed, game day topic 11.</div></div></div>
+      <div class="ma-open"><div><b>Position grades</b><div class="sub">Each position coach's grade of his men from the tape, the next day. Designed, game day topic 11.</div></div></div></div>`;
+
+    return `<div class="ma">${top}<div class="ma-grid"><div class="ma-col">${keys}${calls}${changes}${fourth}</div><div class="ma-col">${talk}${trainers}${open}${kept}</div></div></div>`;
+  }
 
   function reportTab(h) {
     const r = h.report;
@@ -635,7 +723,7 @@
     return `<div class="st-room lv-room"><i></i><i></i><i></i>${scoreboard(st)}</div>
       <div class="pad lv-pad">
         <div class="lv-final"><div><div class="st-label">Final · ${esc(st.date)}</div><div class="h1">${word}, ${v.score[mine]}-${v.score[1 - mine]}</div></div>
-          <button class="st-btn primary" data-act="lv-finish">Finish the day and open the game page <kbd>↵</kbd></button></div>
+          <button class="st-btn primary" data-act="lv-finish" title="The rest of the night plays; you stop at 8 AM tomorrow on the morning after">Finish the day: the morning after <kbd>↵</kbd></button></div>
         <div class="grid2"><div class="panel warm"><h2>The plays that decided it <small>by the swing in your win chance</small></h2><ul class="lv-feed">${kp}</ul></div>
           <div style="display:grid;gap:18px;align-content:start">
             ${tonight}
@@ -832,7 +920,9 @@
         S.status = r.status;
         hideBusy();
         LV.state = null;
-        if (r.game) go("game", { index: r.game.index });
+        // The morning after, at 8 AM (sanity check J22).
+        if (r.after) go("gameday", { tab: AFTER });
+        else if (r.game) go("game", { index: r.game.index });
         else go("home");
       } catch (e) { hideBusy(); toast(e.message); }
     },

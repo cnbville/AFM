@@ -494,7 +494,7 @@ screens.gameday = async (a) => {
   try {
     // A link can ask for a tab ("See game day" asks for the Game plan).
     // (Once: kept on a redraw it undid every click on the tab bar.)
-    if (a && ["Report", "Film room", "Game plan", "Calling"].includes(a.tab)) { S.keep.gdtab = { t: a.tab }; a.tab = null; }
+    if (a && ["The morning after", "Report", "Film room", "Game plan", "Calling"].includes(a.tab)) { S.keep.gdtab = { t: a.tab }; a.tab = null; }
     return await dpGdBase(a);
   } finally {
     DP.reuse = false;
