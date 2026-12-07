@@ -287,6 +287,28 @@ pub(crate) fn next_day(w: &mut World) {
     run_to(w, d, m);
 }
 
+/// "Finish the day" after your game (sanity check J22, Cain's pick 1,
+/// 2026-12-06): once `next_day` has played the night, on to the morning
+/// after at 8 AM on your clock, the second section's first minute, once
+/// the trainers' list
+/// and the morning papers are in (Sunday in college, Saturday in high
+/// school, the day after an NFL game). It plays through the early
+/// section's stop, not past a meeting: the staff meeting at 7 AM is held
+/// until the office hour (`folk::scene::day`), so it is still yours there.
+///
+/// Call it after `next_day` once the day just played kept your game: a game
+/// played live is booked by the day's own steps at its final whistle, so
+/// before the rest of the day plays it is not yet kept.
+pub(crate) fn on_to_morning_after(w: &mut World) {
+    if super::scouting::live::holds(w) {
+        return;
+    }
+    let m = w.seat_zone().stops(w.today)[1];
+    if w.played <= m {
+        run_to(w, w.today, m);
+    }
+}
+
 /// Plays today's steps in clock order through day minute `last`
 /// (inclusive): a stop at `last` stands at `last + 1`.
 pub(crate) fn play_through(w: &mut World, last: u16) {

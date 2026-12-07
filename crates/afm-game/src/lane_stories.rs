@@ -505,6 +505,15 @@ fn report_json(w: &World, r: &nfl::Report, lines: Vec<String>) -> Value {
     })
 }
 
+/// Your fourth downs in the game of `date` as the bots read them, the
+/// morning after (the morning-after page, sanity check J22): the Grades
+/// tab's report for that game.
+pub(crate) fn game_report(w: &World, date: afm_engine::calendar::Date) -> Option<Value> {
+    let r = w.stories.nfl.reports.iter().rev().find(|r| r.date == date)?;
+    let lines = link_all(w, &r.lines, &views::mine(w).into_iter().collect::<Vec<_>>());
+    Some(report_json(w, r, lines))
+}
+
 fn grades(w: &World) -> Value {
     let reports = &w.stories.nfl.reports;
     let texts: Vec<String> = reports.iter().rev().take(20).flat_map(|r| r.lines.clone()).collect();

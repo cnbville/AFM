@@ -419,11 +419,24 @@ impl Game {
                 // `day` is the debug tools' and never asks; `finish_day` is
                 // the live game's "Finish the day", which names what the day
                 // skips first (`big::TIME_ASKS`, lane T5).
+                // After your game it stops the next morning at 8 AM, on the
+                // morning after's page (sanity check J22).
                 let w = self.wm()?;
                 let (from, filed) = (w.now(), views::desk_ids(w));
+                // A game played live is kept by the day's own steps at its
+                // final whistle, so it is read once the night has played.
+                let day = w.today;
                 w.next_day();
+                let after = cmd == "finish_day" && w.seat_games().last().is_some_and(|g| g.date == day);
+                if after {
+                    w.on_to_morning_after();
+                }
                 lane_core::after_days(w);
-                Ok(views::stopped(w, from, &filed))
+                let mut r = views::stopped(w, from, &filed);
+                if after && let Some(a) = lane_gameday::after::open(w) {
+                    r["after"] = a;
+                }
+                Ok(r)
             }
             "holiday" => {
                 let days = num("days").unwrap_or(7) as i32;

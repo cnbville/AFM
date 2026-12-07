@@ -137,7 +137,13 @@ pub fn dashboard(w: &World) -> Value {
             "title": format!("{} {us}, {} {them}", g.names[side], g.names[1 - side]),
             "sub": if us > them { "A win. The film is ready." } else if us < them { "A loss. The film is ready." } else { "A tie." },
             "colors": colors,
-            "go": { "screen": "game", "args": { "index": k }, "label": "Game page" },
+            // While its morning after is up, the slide opens it (sanity
+            // check J22, pick 2); the page links the game's own page.
+            "go": if crate::lane_gameday::after::open(w).is_some() {
+                json!({ "screen": "gameday", "args": { "tab": crate::lane_gameday::after::TAB }, "label": "The morning after" })
+            } else {
+                json!({ "screen": "game", "args": { "index": k }, "label": "Game page" })
+            },
             "stat": format!("{us}-{them}"),
             "stat_label": if us > them { "Won" } else { "Lost" },
         }));

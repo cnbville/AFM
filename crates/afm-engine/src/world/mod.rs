@@ -1916,6 +1916,13 @@ impl World {
         clock::next_day(self);
     }
 
+    /// "Finish the day" after your game, once `next_day` has played the
+    /// night: on to the morning after at 8 AM on your clock (sanity check
+    /// J22).
+    pub fn on_to_morning_after(&mut self) {
+        clock::on_to_morning_after(self);
+    }
+
     /// Continue (the six-part day): plays to your next section's first
     /// minute, or a live moment inside it, and stands there. Returns the
     /// world day it stopped on.
