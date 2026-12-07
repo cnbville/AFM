@@ -300,6 +300,7 @@ One lane per agreed item, under Cain's name for it. Size is a guess: S small, M 
 - **The build.** One row on Home: what is yours to do this week and not yet done, each with its door. The report's five: the team talk, film hours left, plan parts not yet looked at, game rules still on "Staff", a wet sheet never opened. It is not the list of what needs you: nothing on it stops Continue.
 - **The proof.** A screen test: each lever shows while unused and goes when used or handed to your staff.
 - Starts with one mock-up for Cain's yes. It can share J22's canvas.
+- **Built (2026-12-06)** after Cain's yes to the mock-up ("agreed", 2026-12-06): `crates/afm-game/src/lane_core/levers.rs`, Home's row in `app/ui/screens/core.js` (`leversHtml`), the marks in `world/plans.rs` (`Levers`); how it works in `docs/reference/how-it-works/clock.md`, "What is 'Yours this week' on Home?". Picks taken in the build, proposed, not confirmed: the row shows from 14 days before your next game; in a week without a game only the team talk shows; the plan counts as used once game day's Game plan tab is opened, the rules while any of the five is on Staff, film once every opponent tape is studied or fewer than a tape's 3 hours are left; the team talk's menu reads "Not this week" and "Leave it off the row this season" (nobody gives it in your place, `GAPS.md`); a lever handed for the week shows dimmed as your staff's.
 
 #### J24. Sideline words never stack
 

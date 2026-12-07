@@ -67,6 +67,68 @@ pub struct SeatPlans {
     /// The day of the last full self-scout (a bye week's study, G6): the
     /// tells read from fewer snaps for the rest of the season.
     pub study: Option<Date>,
+    /// This week's levers on Home (sanity check J23): what you opened,
+    /// handed to your staff for one week and left to them for a season.
+    pub levers: Levers,
+}
+
+/// This week's levers on Home (sanity check J23). A lever is one of the
+/// game crate's keys (0 the team talk, 1 film, 2 the plan, 3 game rules,
+/// 4 the wet sheet); its week is the day it is kept for (the Monday for
+/// the team talk, the game's date for the rest). Nothing here changes
+/// what the staff does: a lever you never touch is your staff's, as it
+/// always was.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Levers {
+    /// Opened this week: (lever, its week).
+    pub opened: Vec<(u8, Date)>,
+    /// Handed to your staff for one week: (lever, its week).
+    pub handed: Vec<(u8, Date)>,
+    /// Left to your staff for a season: (lever, the season).
+    pub season: Vec<(u8, i32)>,
+}
+
+impl Levers {
+    pub fn is_opened(&self, k: u8, week: Date) -> bool {
+        self.opened.contains(&(k, week))
+    }
+
+    pub fn is_handed(&self, k: u8, week: Date) -> bool {
+        self.handed.contains(&(k, week))
+    }
+
+    pub fn is_off(&self, k: u8, season: i32) -> bool {
+        self.season.contains(&(k, season))
+    }
+
+    /// Marks a lever opened for its week. Only the last month is kept.
+    pub fn open(&mut self, k: u8, week: Date, today: Date) {
+        if !self.is_opened(k, week) {
+            self.opened.push((k, week));
+        }
+        let cut = today.add(-31);
+        self.opened.retain(|x| x.1 >= cut);
+    }
+
+    /// Hands a lever to your staff for its week (`on`), or takes it back.
+    pub fn hand(&mut self, k: u8, week: Date, on: bool, today: Date) {
+        self.handed.retain(|x| *x != (k, week));
+        if on {
+            self.handed.push((k, week));
+        }
+        let cut = today.add(-31);
+        self.handed.retain(|x| x.1 >= cut);
+    }
+
+    /// Leaves a lever to your staff for a season (`on`), or puts it back
+    /// on the row. Only this season and the last are kept.
+    pub fn leave(&mut self, k: u8, season: i32, on: bool) {
+        self.season.retain(|x| *x != (k, season) && x.1 >= season - 1);
+        if on {
+            self.season.push((k, season));
+        }
+    }
 }
 
 /// The call words (G5): the season each side's words were set, and the
