@@ -612,7 +612,7 @@ pub fn pool(fits: &[(Vec<f64>, Vec<f64>)]) -> Vec<Vec<f64>> {
 
 /// The chi-square's 95th percentile at `df` degrees of freedom
 /// (Wilson-Hilferty).
-fn chi2_95(df: f64) -> f64 {
+pub(crate) fn chi2_95(df: f64) -> f64 {
     let z = 1.6449;
     let a = 2.0 / (9.0 * df);
     df * (1.0 - a + z * a.sqrt()).powi(3)
