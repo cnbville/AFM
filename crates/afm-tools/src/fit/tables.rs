@@ -44,8 +44,8 @@ use serde_json::{Value, json};
 
 use super::values::{chi2_95, sys_name, systems_of};
 use super::worth::{
-    BARS, HEAD, Input, Layout, Man, PAIR_LIST, Repl, SideRead, SideSums, bar_for, layout, luck, move_size, play_pairs,
-    replacement, side_sums, solve_side, worth_over,
+    BARS, HEAD, Input, Layout, Man, PAIR_LIST, Repl, SideRead, SideSums, WEIGHT, bar_for, bend_over, layout, luck,
+    move_size, play_pairs, replacement, side_sums, solve_side, worth_over,
 };
 use super::{Base, base_team, game_seed, league, level_name};
 use crate::ab::{Knob, Part, Squad, change_one};
@@ -55,7 +55,7 @@ pub const ROOMS: &[(&str, &[&str])] = &[
     ("line", &["LT", "LG", "C", "RG", "RT"]),
     ("receivers", &["X", "Z", "SLOT"]),
     ("edges", &["EDGE1", "EDGE2"]),
-    ("inside", &["DT1", "DT2"]),
+    ("tackles", &["DT1", "DT2"]),
     ("linebackers", &["SAM", "MIKE", "WILL"]),
     ("corners", &["CB1", "CB2", "NCB"]),
     ("safeties", &["FS", "SS"]),
@@ -417,6 +417,14 @@ pub fn read(level: Level, dirs: &[PathBuf], situations: Option<&Path>, out: &Pat
     }
     let pairs_read: usize = ranges.iter().map(|r| r.1 - r.0).sum();
     if pairs_read < games / 2 {
+        // A machine that never finished leaves its games out: read them only
+        // when asked to (AFM_PARTIAL=1), never by accident.
+        if std::env::var("AFM_PARTIAL").is_err() {
+            return Err(format!(
+                "only {} of the {games} games are here (a machine's sums are missing); AFM_PARTIAL=1 reads them anyway",
+                2 * pairs_read
+            ));
+        }
         eprintln!("only {} of the {games} games were played: reading those", 2 * pairs_read);
     }
     let t0 = Instant::now();
@@ -531,11 +539,15 @@ fn man_worth(cx: &Read, mi: usize, rp: &Repl) -> (f64, f64, Vec<(f64, f64, f64)>
         let (beta, se) = (sr.pooled.beta[c], sr.pooled.se[c]);
         let (bend, bse) = if inp.switch() { (0.0, 0.0) } else { sr.curve[c] };
         let gap = other - start;
-        let w = worth_over(beta, bend, gap);
-        let wse = (gap * gap * se * se + gap.powi(4) * bse * bse).sqrt();
+        // How far the moves reached for this input (a weight move is a
+        // share of his weight).
+        let reach = if inp == Input::Weight { WEIGHT * gp.weight } else { move_size(inp) };
+        let k = bend_over(gap, reach);
+        let w = worth_over(beta, bend, gap, reach);
+        let wse = (gap * gap * se * se + k * k * bse * bse).sqrt();
         g[c] = -gap;
         total += w;
-        curve_var += gap.powi(4) * bse * bse;
+        curve_var += k * k * bse * bse;
         each.push((other, w, wse));
     }
     let inv = &sr.pooled.inv;
@@ -1143,6 +1155,11 @@ fn form_value(form: Form, h: &[f64]) -> f64 {
     }
 }
 
+/// "the line's", "the corners'".
+fn whose(room: &str) -> String {
+    if room.ends_with('s') { format!("the {room}'") } else { format!("the {room}'s") }
+}
+
 fn parse_tests(lay: &Layout, passed: &Value) -> Result<Vec<Test>, String> {
     let find = |x: &Value| -> Result<(usize, usize), String> {
         let (r, i) = (x[0].as_str().unwrap_or(""), x[1].as_str().unwrap_or(""));
@@ -1172,8 +1189,8 @@ fn parse_tests(lay: &Layout, passed: &Value) -> Result<Vec<Test>, String> {
                     format!("{} with {}", name(&a[0]), name(&bb[0]))
                 } else {
                     format!(
-                        "the {}' {} for {}",
-                        p["room"].as_str().unwrap_or(""),
+                        "{} {} for {}",
+                        whose(p["room"].as_str().unwrap_or("")),
                         lay.men[a[0].0].inputs[a[0].1].name(),
                         name(&bb[0])
                     )
@@ -1185,8 +1202,8 @@ fn parse_tests(lay: &Layout, passed: &Value) -> Result<Vec<Test>, String> {
                 let alt = |first: f64| (0..n).map(|i| if i % 2 == 0 { first } else { -first }).collect::<Vec<_>>();
                 let arms = vec![(vec![1.0; n], 1.0), (vec![-1.0; n], 1.0), (alt(1.0), -1.0), (alt(-1.0), -1.0)];
                 let what = format!(
-                    "the {}' spread in {}",
-                    p["room"].as_str().unwrap_or(""),
+                    "{} spread in {}",
+                    whose(p["room"].as_str().unwrap_or("")),
                     lay.men[a[0].0].inputs[a[0].1].name()
                 );
                 (a.clone(), arms, Form::Spread, what)

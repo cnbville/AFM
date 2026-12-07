@@ -974,11 +974,21 @@ pub fn solve_side(s: &SideSums) -> SideRead {
 
 /// What a job's typical starter is worth above the next man up, input by
 /// input: the straight worth and the bend over the gap between them.
-pub fn worth_over(beta: f64, curve: f64, gap: f64) -> f64 {
+pub fn worth_over(beta: f64, curve: f64, gap: f64, reach: f64) -> f64 {
     // His number is the starter's; the next man's is starter + gap. The
     // worth curve about the starter is beta*d + curve*d^2, so the starter
-    // is worth 0 - (beta*gap + curve*gap^2) above him.
-    -(beta * gap + curve * gap * gap)
+    // is worth 0 - (beta*gap + curve*gap^2) above him; past the moves'
+    // reach the bend goes on straight (`bend_over`).
+    -(beta * gap + curve * bend_over(gap, reach))
+}
+
+/// What a bend adds over a gap: the gap squared inside the moves' reach
+/// (where the bend was read), and past it the square's tangent at the
+/// reach, so a bend read inside the moves is never carried further than its
+/// own slope at their edge.
+pub fn bend_over(gap: f64, reach: f64) -> f64 {
+    let a = gap.abs();
+    if reach <= 0.0 || a <= reach { gap * gap } else { reach * (2.0 * a - reach) }
 }
 
 /// The whole measure on one machine (the pilot's way): plays every game as
