@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.819", date: "7 Dec", title: "J22: the morning after a game is one page",
+    notes: [
+      "The morning after a game now has its own page: everything the game left behind, in one place, with a door to each full screen.",
+      "\"Finish the day\" after your game stops at 8 AM the next morning, once the trainers' list is in.",
+      "One page shows the keys checked, your calls against your staff's, the calls that decided it, your plan changes and your fourth downs as the analysts read them.",
+      "The team talk, the trainers' list and anything still open from the game (the press conference, the staff meeting, the postgame notes) sit beside them.",
+      "It is the first tab on Game day until your next kickoff, and Home's last game opens it.",
+    ],
+  },
+  {
     v: "0.2.818", date: "7 Dec", title: "AI staffs can push a commitment off for a better transfer",
     notes: [
       "Other schools now behave like real staffs in the portal: once in a while, one tells a low commitment there's no room after landing a better transfer at his spot, and it costs them. Your roster's places for next fall now count your unsigned commitments too.",

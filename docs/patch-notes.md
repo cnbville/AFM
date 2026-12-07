@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.819 (7 Dec, shipped): J22: the morning after a game is one page (PR #854)
+**TLDR:** The morning after a game now has its own page: everything the game left behind, in one place, with a door to each full screen.
+- "Finish the day" after your game stops at 8 AM the next morning, once the trainers' list is in. (PR #854)
+- One page shows the keys checked, your calls against your staff's, the calls that decided it, your plan changes and your fourth downs as the analysts read them. (PR #854)
+- The team talk, the trainers' list and anything still open from the game (the press conference, the staff meeting, the postgame notes) sit beside them. (PR #854)
+- It is the first tab on Game day until your next kickoff, and Home's last game opens it. (PR #854)
+- Look at: finish a game day and read the morning after. (PR #854)
+
 ## 0.2.818 (7 Dec, shipped): AI staffs can push a commitment off for a better transfer (PR #852)
 **TLDR:** Other schools now behave like real staffs in the portal: once in a while, one tells a low commitment there's no room after landing a better transfer at his spot, and it costs them. Your roster's places for next fall now count your unsigned commitments too.
 - A rival with a full class can still land a transfer who would start, by pulling its weakest commitment at his spot. (PR #852)

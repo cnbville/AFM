@@ -5505,5 +5505,19 @@
   "players": true,
   "title": "GAPS: what lane J21 left",
   "tldr": "The gaps lane J21 (#849) noticed, in GAPS.md: overruling your coordinator leaves no mark on him; the plan's look back covers seven kinds of change, not the rest of the week's plan; the defense's scripted snaps are not in the play log; a plan change's line has…"
+ },
+ "854": {
+  "auto": false,
+  "bullets": [
+   "\"Finish the day\" after your game stops at 8 AM the next morning, once the trainers' list is in.",
+   "One page shows the keys checked, your calls against your staff's, the calls that decided it, your plan changes and your fourth downs as the analysts read them.",
+   "The team talk, the trainers' list and anything still open from the game (the press conference, the staff meeting, the postgame notes) sit beside them.",
+   "It is the first tab on Game day until your next kickoff, and Home's last game opens it."
+  ],
+  "h": "83a7ed19cee4",
+  "look": "finish a game day and read the morning after.",
+  "players": true,
+  "title": "J22: the morning after a game is one page",
+  "tldr": "The morning after a game now has its own page: everything the game left behind, in one place, with a door to each full screen."
  }
 }
