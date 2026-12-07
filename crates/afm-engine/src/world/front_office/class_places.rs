@@ -463,6 +463,10 @@ pub enum Told {
     /// His school's staff on signing day, the class left over until then:
     /// your recruiting coordinator at your program, the staff at any other.
     SigningDay,
+    /// An AI staff whose class had no place left once it landed a transfer
+    /// at his spot (`portal_room`): the call comes in the January window,
+    /// and it reads to his family and his coach as the transfer's gain.
+    Transfer,
 }
 
 /// What telling a commitment there is no place costs with his family, in
@@ -631,13 +635,16 @@ pub(crate) fn no_place(w: &mut World, i: usize, j: usize, d: Date, told: Told) {
         Told::SigningDay => {
             format!("At {age}, on signing day, {school} told him its class had no place left for him, and his commitment ended.")
         }
+        Told::Transfer => format!(
+            "At {age} {school} told him it no longer had a place for him: it had taken a transfer at his position, and his commitment ended."
+        ),
     });
     w.log.decommits += 1;
     w.log.no_place += 1;
     w.log.blue_broken += (stars >= 4) as u32;
     let keep = match told {
         Told::You => PIPELINE_TOLD,
-        Told::SigningDay => PIPELINE_SIGNING_DAY,
+        Told::SigningDay | Told::Transfer => PIPELINE_SIGNING_DAY,
     };
     if let Some(e) = w.programs[j].hs_pipeline.get_mut(&hs) {
         e.0 *= keep;
@@ -649,7 +656,12 @@ pub(crate) fn no_place(w: &mut World, i: usize, j: usize, d: Date, told: Told) {
                 Level::Recruiting,
                 Kind::Commitment,
                 Loudness::Small,
-                format!("{school} has no place in its class for {stars}-star {pos} commit {name}."),
+                match told {
+                    Told::Transfer => format!(
+                        "{school} tells {stars}-star {pos} commit {name} it has no place for him after landing a transfer at his position."
+                    ),
+                    _ => format!("{school} has no place in its class for {stars}-star {pos} commit {name}."),
+                },
             )
             .program(j)
             .person(id, &name),
@@ -664,6 +676,9 @@ pub(crate) fn no_place(w: &mut World, i: usize, j: usize, d: Date, told: Told) {
                 NO_PLACE_SIGNING_DAY,
                 format!("You had no place for {name} on signing day, and sent your coordinator to say it."),
             ),
+            Told::Transfer => {
+                (NO_PLACE_SIGNING_DAY, format!("You dropped {name} the day a transfer at his position said yes."))
+            }
         };
         let fam = gp::family_of(w, i);
         standing::grant(w, j, fam, by, Some(words.clone()), d);

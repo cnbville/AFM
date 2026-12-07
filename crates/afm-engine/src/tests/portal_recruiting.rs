@@ -371,3 +371,110 @@ fn commitments_hold_their_places_against_transfers() {
     assert!(n >= cap, "your commitments fill your roster: {n} of {cap}");
     assert!(!recruiting::portal_race(&w, i).iter().any(|r| r.0 == mine), "no place for him at your school");
 }
+
+/// An AI staff whose commitments fill its roster can push its weakest one
+/// at a transfer's spot off for him (`portal_room`): only for a man who
+/// would play, only a commitment clearly below its class, never at your
+/// school, never by a loyal head coach, and the pull costs the program
+/// with his high school and the recruits reading the news. The screens'
+/// places next fall count the commitments as the portal's room does.
+#[test]
+fn a_full_ai_staff_pushes_a_weak_commitment_off_for_a_transfer() {
+    use crate::world::portal_room::{Held, push_off};
+    let (mut w, mine, i) = entrant();
+    let season = w.portal_market.as_ref().unwrap().season;
+    let from = w.people[i].college.unwrap();
+    let a = (0..w.programs.len())
+        .find(|&q| {
+            q != mine && q != from && w.programs[q].division == Division::FBS && w.programs[q].head_coach.is_some()
+        })
+        .expect("an AI program with a head coach");
+    let pos = crate::positions::Position::WR;
+    w.people[i].player.position = pos;
+    // Only the three commitments below in its class.
+    for p in w.people.iter_mut() {
+        if p.cal.commit.is_some_and(|c| c.0 == a) {
+            p.cal.commit = None;
+        }
+        if p.cal.signed.is_some_and(|s| s.program == a) && p.stage != Stage::College {
+            p.cal.signed = None;
+        }
+    }
+    let today = w.today;
+    let state = w.programs[a].state;
+    let kids: Vec<usize> = (0..w.people.len())
+        .filter(|&k| w.people[k].stage == Stage::HighSchool && w.people[k].cal.commit.is_none() && k != i)
+        .filter(|&k| w.people[k].home_state != state)
+        .take(3)
+        .collect();
+    assert_eq!(kids.len(), 3, "enough kids in the test world");
+    for (n, &k) in kids.iter().enumerate() {
+        let p = &mut w.people[k];
+        p.cal.signed = None;
+        p.cal.commit = Some((a, today, false));
+        p.cal.offers = vec![a];
+        p.class_of = season;
+        p.player.position = pos;
+        p.stars = if n == 2 { 2 } else { 4 };
+        p.camp_stars = p.stars;
+    }
+    let weak = kids[2];
+    let hs = w.people[weak].hs;
+    w.programs[a].hs_pipeline.insert(hs, (0.5, w.year));
+
+    // The screens' places next fall are the portal's room, commitments in.
+    let next = crate::world::counts::places_next(&w, a, season);
+    assert_eq!(next.used, recruiting::counted_rosters(&w, season)[a], "one count of next fall's places");
+    assert_eq!(next.committed, 3, "the three commitments hold places");
+    assert!(next.words().contains("3 by commitments not yet signed"), "{}", next.words());
+
+    let held = Held::of(&w, season);
+    // A ruthless head coach: temper and ambition high, no loyalty.
+    let head = w.programs[a].head_coach.unwrap();
+    let pers = &mut w.coaches[head].personality;
+    (pers.temper, pers.ambition, pers.loyalty) = (20.0, 20.0, 1.0);
+    let tries = |w: &mut World, held: &Held, role: PlayingTime| -> Vec<Option<usize>> {
+        let base = w.people[i].player.id;
+        let out = (0..40u32)
+            .map(|n| {
+                w.people[i].player.id = base.wrapping_add(7919 * (n + 1));
+                held.pushes(w, a, i, role, 4.0)
+            })
+            .collect();
+        w.people[i].player.id = base;
+        out
+    };
+    let starts = tries(&mut w, &held, PlayingTime::Starter);
+    let pushed = starts.iter().flatten().count();
+    assert!(pushed >= 12, "a ruthless staff often makes room for a starter: {pushed} of 40");
+    assert!(starts.iter().flatten().all(|&k| k == weak), "always its weakest commitment at his spot");
+    assert!(tries(&mut w, &held, PlayingTime::Backup).iter().all(Option::is_none), "never for depth");
+    let rotates = tries(&mut w, &held, PlayingTime::Rotation).iter().flatten().count();
+    assert!(rotates < pushed, "a rotation man less often than a starter: {rotates} against {pushed}");
+    assert!(held.pushes(&w, mine, i, PlayingTime::Starter, 4.0).is_none(), "your school is yours to pull");
+    // A loyal, calm head coach keeps his word almost always.
+    let pers = &mut w.coaches[head].personality;
+    (pers.temper, pers.ambition, pers.loyalty) = (1.0, 1.0, 20.0);
+    let loyal = tries(&mut w, &held, PlayingTime::Starter).iter().flatten().count();
+    assert!(loyal * 4 < pushed, "a loyal coach far less often: {loyal} against {pushed}");
+    let pers = &mut w.coaches[head].personality;
+    (pers.temper, pers.ambition, pers.loyalty) = (20.0, 20.0, 1.0);
+    // A class of equals has no commitment clearly below it to push.
+    w.people[weak].stars = 4;
+    w.people[weak].camp_stars = 4;
+    let even = Held::of(&w, season);
+    assert!(tries(&mut w, &even, PlayingTime::Starter).iter().all(Option::is_none), "no weak commitment");
+    w.people[weak].stars = 2;
+    w.people[weak].camp_stars = 2;
+
+    // The push: his commitment and offer go, and the program pays for it.
+    let push0 = w.programs[a].story_push;
+    assert!(push_off(&mut w, a, weak, i), "he was committed there");
+    let p = &w.people[weak];
+    assert!(p.cal.commit.is_none() && !p.cal.offers.contains(&a), "his commitment and offer are gone");
+    assert_eq!(w.log.commits_pushed, 1);
+    assert!(w.programs[a].hs_pipeline[&hs].0 < 0.5, "his high school's staff remembers");
+    assert!(w.programs[a].story_push < push0, "rivals have the story");
+    assert!(!push_off(&mut w, a, weak, i), "a man pushed off once can't be again");
+    assert_eq!(crate::world::counts::places_next(&w, a, season).committed, 2);
+}
