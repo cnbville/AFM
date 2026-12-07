@@ -8,6 +8,10 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.817 (7 Dec, shipped): no game change
+**TLDR:** Nothing new in the game in this version, so there is no need to update for the game's sake.
+- Docs and tooling merged too, no game change: Value model VM0: the value measure's pilot (PR #847).
+
 ## 0.2.816 (7 Dec, shipped): portal room holds a school's unsigned commitments (PR #848), J23: this week's unused levers on Home (PR #843), lane J21: your plan changes come back after the game (PR #849), and 2 more
 **TLDR:** 5 changes ship together. Schools now save room for the recruits who committed to them, so a January transfer no longer takes a committed recruit's place. Home now has a "Yours this week" row with what you could still do before the game: the team talk, film, the plan, game rules and the wet sheet. Each has its door, and none of it stops Continue. Plus 3 more below.
 - Portal room holds a school's unsigned commitments (PR #848): Schools now save room for the recruits who committed to them, so a January transfer no longer takes a committed recruit's place.
