@@ -22,7 +22,7 @@ on:
         default: "1"
       parts:
         description: "Second tests: machines a level"
-        default: "4"
+        default: "6"
       second:
         description: "Play the second tests (yes or no)"
         default: "yes"
@@ -61,7 +61,7 @@ jobs:
           import json, os
           levels = [l.strip() for l in (os.environ.get("LEVELS") or "fbs,fcs,nfl,hs").split(",") if l.strip()]
           scale = float(os.environ.get("SCALE") or "1")
-          parts = max(1, int(os.environ.get("PARTS") or "4"))
+          parts = max(1, int(os.environ.get("PARTS") or "6"))
           games = {"fbs": 1200000, "fcs": 1000000, "nfl": 1000000, "hs": 640000}
           shards = {"fbs": 5, "fcs": 4, "nfl": 4, "hs": 3}
           seed = {"fbs": 151, "fcs": 151, "nfl": 161, "hs": 151}
@@ -219,7 +219,10 @@ jobs:
       - name: Second tests on new games
         run: |
           chmod +x bin/fit_check
-          bin/fit_check worth-second ${{ matrix.level }} "read-${{ matrix.level }}" ${{ matrix.seed2 }} 160000 400000 ${{ matrix.part }} ${{ matrix.parts }}
+          # A part plays at most four tests' worth of games, so six parts
+          # leave none of a level's first 24 tests unplayed (on 2026-12-07,
+          # four parts of 400,000 left one of the NFL's 21).
+          bin/fit_check worth-second ${{ matrix.level }} "read-${{ matrix.level }}" ${{ matrix.seed2 }} 160000 640000 ${{ matrix.part }} ${{ matrix.parts }}
       - uses: actions/upload-artifact@v4
         with:
           name: second-${{ matrix.level }}-${{ matrix.part }}
