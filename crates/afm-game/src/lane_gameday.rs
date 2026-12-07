@@ -759,12 +759,7 @@ fn calling_record(w: &World) -> Value {
 /// A successful snap for the offense: 40% of the distance on 1st down,
 /// 60% on 2nd, all of it on 3rd and 4th (the usual definition).
 pub(crate) fn success(r: &PlayRecord) -> bool {
-    let need = match r.down {
-        1 => 0.4 * r.togo,
-        2 => 0.6 * r.togo,
-        _ => r.togo,
-    };
-    !r.turnover && (r.touchdown || r.first_down || r.yards >= need)
+    r.on_schedule()
 }
 
 // ------------------------------------------------------------ the week's work
@@ -1217,7 +1212,7 @@ fn live_state(w: &mut World) -> Reply {
     let log: Vec<Value> =
         r.log.iter().map(|(n, t, what)| json!({ "n": n, "team": t, "text": page::with_names(what, &names) })).collect();
     let totals = page::totals(&r.stats, &sides_names);
-    let after = if over { Some(page::after_game(w, r, mine, &names, &sides_names, &m)) } else { None };
+    let after = if over { Some(page::after_game(w, r, mine, &names, &sides_names, &m, date)) } else { None };
     let halftime = step.pending.as_ref().filter(|p| p.ask == Ask::Halftime).map(|p| {
         let mut h = page::halftime(r, mine, &names, &sides_names);
         h["talked"] = json!(p.talked.is_some());

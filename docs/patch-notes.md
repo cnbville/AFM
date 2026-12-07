@@ -8,6 +8,38 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.803 (7 Dec, shipped): national recruiting NR14: send recruits to film from search, projection assignments (PR #828), draft grades and looking back (DL10) (PR #829), developer's loop DL5: the clock on the choice (PR #831), and 2 more
+**TLDR:** 5 changes ship together. Your staff can now hunt for the raw kids anywhere in the country: send a whole search to film study in one click, or tell a coach to look for projection instead of stars. The day after every draft the analysts grade each club's class, and three years later they grade it again by what the players became. College recruiting classes get the same look back four years on. Plus 3 more below.
+- National recruiting NR14: send recruits to film from search, projection assignments (PR #828): Your staff can now hunt for the raw kids anywhere in the country: send a whole search to film study in one click, or tell a coach to look for projection instead of stars.
+- Tick players in Find recruits and send them to your personnel staff's film study, or take a quick look at each yourself. (PR #828)
+- Your staff works the film list first every Monday, and each player's projection, frame and room to grow fill in. (PR #828)
+- A coach or staffer sent to a state or a position group can look for the best now or for projection. (PR #828)
+- On projection they go after the kids your staff reads as growing past your level, then the long, young, multi-sport kids nobody has seen, never by stars. (PR #828)
+- Draft grades and looking back (DL10) (PR #829): The day after every draft the analysts grade each club's class, and three years later they grade it again by what the players became. College recruiting classes get the same look back four years on.
+- Every draft desk gives each club's class a letter the day after the draft, and your club gets its own line. (PR #829)
+- Three years on the draft is re-graded as a redraft, with the steals and the class that got a C and turned out the league's best. (PR #829)
+- Each desk keeps a record of how often its draft-weekend grades held up. (PR #829)
+- Four years after signing day the recruiting services re-rank every FBS class by what it became, with the find of the class. (PR #829)
+- Developer's loop DL5: the clock on the choice (PR #831): Your lead cards and recruit files now show the clock on every under-the-radar kid: when he runs where everyone can see, the day every staff has his time, and who has his coach's ear.
+- A new "The clock" section names his next showcase, camp, finals or opener, read from his real calendar (PR #831)
+- It says which staffs are close to his coach and hear his news first, and where you stand (PR #831)
+- Waiting and filling a blank now say what happens before you'd know more (PR #831)
+- Your recruiting coordinator writes when a kid you value has ten days or fewer left (PR #831)
+- Works for kids you found anywhere, not just through your Ground contacts (PR #831)
+- Developer's loop DL7: your staff works your way (PR #827): Hand the week to your staff and it now recruits your way: it chases the kids your staff thinks will be good, not just the ones with stars.
+- Your coaches' road trips go where your staff's read of what a kid will become says, with stars only as a sign of who else wants him. (PR #827)
+- A night call from the road now stops your evening when your man sees a low-rated kid your staff thinks can start for you. (PR #827)
+- High school coaches calling back now matter when they have a kid your staff likes, whatever his stars. (PR #827)
+- Your staff watches transfer portal tape in the order of its own reads where it has them. (PR #827)
+- J19: a discipline ruling made while you are away is interim (PR #837): An arrest while you're away no longer gets ruled for you. Your staff holds the player out and the call waits for you when you're back.
+- While you're on holiday, an arrested player is held out of games with no ruling, and your staff says so in the morning report. (PR #837)
+- The ruling is the first thing on your open decisions when you return, with your staff's recommendation and the usual measure for the charge. (PR #837)
+- Games he missed while held count toward the ruling you make. (PR #837)
+- A starter's arrest brings your holiday back early. (PR #837)
+- Handing the meeting to your staff yourself still lets them rule. (PR #837)
+- Look at: Find recruits, tick a page and press "Send to film study"; then the Scouting screen's Staff tab, set a coach to a state and pick Projection. (PR #828) Data, Draft and recruiting, the Grades tab and the Four years on tab. (PR #829) a two-star on your board in March, then open his file. (PR #831)
+- Docs and tooling merged too, no game change: Value model: topics 1 and 6 agreed (PR #832); Value model: topic 4 agreed (every pair), topic 7 asked (PR #833); Hands-on play, part 2: Cain's yes to proposals 15 to 24, and the build plan (lanes J15 to… (PR #834); Value model: topic 7 agreed (once a night), the build plan (PR #835); Docs: J22 and J23 mock-up in the plan, overtime possession gap (PR #838); Docs: Cain's yes to the J22 and J23 mock-up (PR #842).
+
 ## 0.2.798 (6 Dec, shipped): rise stories for every position (developer loop DL8) (PR #825)
 **TLDR:** Every position can have a breakout season now. A guard grading as the best in the league gets his story, and the story tells you where he came from.
 - Breakout, freshman star, walk-on star and late-round gem stories open for any starter, linemen, tight ends, linebackers and corners included, by how they grade at their own position. (PR #825)

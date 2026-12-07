@@ -511,7 +511,8 @@ const DP_ST = [
 window.dpWeekTab = async (h, parts) => {
   let x;
   try {
-    x = await dpGet("dp_week");
+    // Opening the tab is opening the plan: its lever on Home goes (J23).
+    x = await dpGet("dp_week", { open: true });
   } catch (e) {
     return parts.fallback || "";
   }

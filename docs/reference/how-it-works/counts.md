@@ -6,6 +6,8 @@ The portal's room with the unsigned commitments in (`commit_place`) built over m
 
 Built over main at 25f9f6d on 2026-12-04: the kept signees for the cap board (`places_next` reads each program's kept list, `World::kept_signees`).
 
+A class over its places (hands-on J16: `class_places::over`, `tell_the_last`, `no_place`, `decisions::Source::ClassOver`) built over main f3d9a84 on 2026-12-07, before it merged.
+
 Every number a screen shows of a roster, of the places a roster takes under its limit, of a recruiting class or of the class's places left comes from one function in `world/counts.rs`, and the game logic that counts the same thing reads the same function. Each count carries its own words, so two numbers side by side say what each counts. The screens get a count through `crates/afm-game/src/counts.rs` as `{ n, label, words, ... }`: `n` the number, `label` what it counts without the number, `words` the two together with the parts.
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`.
@@ -63,9 +65,19 @@ Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` 
 - One letter from your director of player personnel the day a yes first waits, with the men, the estimate, what took the places lately and what you can do (`crates/afm-game/src/lane_core/mail/places.rs`). A second only when more men wait than the last letter spoke of (`Book::alert`); it starts again once nobody waits.
 - It stays an estimate by your staff, and every screen says so. Only your seat's desk keeps it, and nothing in the world reads it. Sizes (60 lines, 3 names, the 5-point move) are proposed, not confirmed.
 
+## A class over its places (hands-on J16)
+
+- **Named the day it goes over.** When the day closes with the places below zero (`Parts::raw`), your desk names the men without a place: as many as the class is over, the last of your scholarship commitments in your board's order, the order your staff fills the class in on signing day (`class_places.rs`, `over_ids`, kept on `Book::over` with `over_since`). Your inbox gets one line that day naming them (`say_over`).
+- **One item on the list of what needs you** (`decisions::Source::ClassOver`, kind "Your class is over its places"): it names every man, opens on your board, and lapses as the next signing day begins (`college::next_signing`), so a holiday comes back for it (`costs`). Its live read drops any man no longer committed to you (`class_places::over`); a pulled commitment reads the men again at once (`refresh_over`).
+- **Settling it.** Make room (a man leaves the class, or you pull another commitment's offer), or tell him: pulling the offer of a man without a place is telling him, from the board, his file ("Tell him there's no place") or a live talk (`college::pull_at`). His commitment and your offer end, he is free to sign elsewhere, his file says the head coach called him and his family, and the news says the school has no place for him (3 stars and up).
+- **Left to signing day.** On the morning of the early period and February's signing day your recruiting coordinator tells the men the item names before the letters land (`class_places::tell_the_last`, from `recruiting::run_signing_stage`); their offers come off your board, the morning report has one act for each, and your inbox one line (`college::told_no_place`). Every other program runs on the same rule inside the stage: a commitment whose own school never came to him with a scholarship that day (its places ran out above him; a walk-on place it offered is not his) is told before the letters land (`own_offer`, `unreached`), unless the day's scramble put him on its roster as a walk-on.
+- **Never a flip.** A man told signs elsewhere as a free recruit: his letter is no flip (`Signed::flipped`), no news line says he flipped, and the year's log counts him in `decommits` and `no_place`, not `flips` (`sign_check` prints the column). A man his school did offer who chose another is still a flip.
+- **What it costs** (proposed, not confirmed): told by you, his family loses 6 points of standing with your program and his head coach 3, and the school's pipeline at his high school keeps 0.92 of itself; on signing day 12 and 6 (a broken word) and 0.85, as a pulled commitment does (`NO_PLACE_TOLD`, `NO_PLACE_SIGNING_DAY`, `PIPELINE_TOLD`, `PIPELINE_SIGNING_DAY`). Ground's standing is your seat's only; the pipeline is every program's.
+- Tests: `tests/class_places.rs` (a class one over names its last commitment until you make room; telling him ends it; left alone, the coordinator tells the last men, after every man who signed).
+
 ## Where the knobs are
 
-- `class_places.rs`: `KEEP_LINES`, `NAMED` and `MOVED` (proposed, not confirmed). Otherwise none: the counts only count. The words are in `world/counts.rs` (`RosterCount::label`, `Places::label`, `Class::label`, `PlacesLeft::label`) and `crates/afm-game/src/counts.rs` (`offers_words`).
+- `class_places.rs`: `KEEP_LINES`, `NAMED` and `MOVED`; J16's `NO_PLACE_TOLD`, `NO_PLACE_SIGNING_DAY`, `PIPELINE_TOLD`, `PIPELINE_SIGNING_DAY` (all proposed, not confirmed). Otherwise none: the counts only count. The words are in `world/counts.rs` (`RosterCount::label`, `Places::label`, `Class::label`, `PlacesLeft::label`) and `crates/afm-game/src/counts.rs` (`offers_words`).
 
 ## Related pages
 

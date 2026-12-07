@@ -8,6 +8,20 @@
   const pct = (v, d = 0) => (v == null || Number.isNaN(v) ? "-" : (100 * v).toFixed(d) + "%");
   const sign = (v, d = 2) => (v == null ? "-" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d));
   const one = (v) => (v == null ? "-" : Number(v).toFixed(1));
+  // Each change you made to the week's plan, back after the game (lane
+  // J21): what you changed, how often it came up, its snaps in the game
+  // page's numbers and your coordinator's view where you overruled him.
+  function planBack(list) {
+    if (!list || !list.length) return "";
+    const rows = list
+      .map((x) => {
+        const nums = x.snaps ? `<div class="pb-nums">${x.snaps} snap${x.snaps === 1 ? "" : "s"} · ${sign(x.epa)} EPA a play · ${x.success.toFixed(0)}% success</div>` : "";
+        const view = x.view ? `<div class="pb-view">“${esc(x.view)}”${x.coach ? ` <small>${esc(x.coach)}</small>` : ""}</div>` : "";
+        return `<div class="pb-line"><div class="pb-what"><span class="st-label">${esc(x.side)}</span> ${esc(x.what)}</div><div class="sub">${esc(x.came)}</div>${nums}${view}</div>`;
+      })
+      .join("");
+    return `<div class="panel warm"><h2>Your changes to the plan <small>how each came out</small></h2>${rows}</div>`;
+  }
   const colorsOf = (t) => (t && t.colors ? t.colors : ["#444", "#222"]);
   // A game's room is lit by both teams (screens topic 2).
   const lightBoth = (a, b) => setColors([colorsOf(a)[0], colorsOf(b)[0]]);
@@ -626,6 +640,7 @@
           <div style="display:grid;gap:18px;align-content:start">
             ${tonight}
             <div class="panel warm"><h2>Your calls and your staff's <small>this game</small></h2>${stTable("", `<tr><th class="l">Called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr>`, `${row("You", a.calls.yours)}${row("Your staff", a.calls.staff)}`)}${a.calls.off_sheet ? `<div class="sub">${a.calls.off_sheet} of your calls ${a.calls.off_sheet === 1 ? "was" : "were"} off the week's sheet.</div>` : ""}</div>
+            ${planBack(a.plan_back)}
             <div class="panel warm"><h2>Game balls</h2>${balls || stEmpty("", "Nobody stood out.")}</div>
             ${a.hurt.length ? `<div class="panel warm"><h2>The trainers <small>scans tomorrow</small></h2>${a.hurt.map((x) => `<div class="lv-hurt">${esc(x)}</div>`).join("")}</div>` : ""}
             <div class="panel warm"><h2>The officials</h2><div class="sub">${off.close ? `${off.close} close call${off.close === 1 ? "" : "s"}: ${off.wrong} wrong on the field, ${off.fixed} fixed by replay.` : "No close calls."}</div></div>
@@ -983,7 +998,7 @@
       const calls = g.calls ? `<div class="panel warm"><h2>Your calls and your staff's <small>EPA for your team, success by the 40/60/100 rule</small></h2>${stTable("", `<tr><th class="l">Called by</th><th>Snaps</th><th>EPA a play</th><th>Success</th></tr>`, `${[["You", g.calls.yours], ["Your staff", g.calls.staff]].map(([t, x]) => `<tr><td class="l">${t}</td><td>${x.snaps}</td><td>${sign(x.epa)}</td><td>${x.success.toFixed(0)}%</td></tr>`).join("")}`)}</div>` : "";
       const stars = g.stars.map((s) => `<div class="lv-star ${s.side === g.mine ? "mine" : ""}">${playerLink(s.id, s.name)} <small>${esc(s.pos || "")} · ${esc(s.team)}</small><div class="sub">${esc(s.line)}</div></div>`).join("");
       return `<div class="grid2"><div class="panel warm"><h2>The plays that decided it <small>the biggest swings in win chance, scores and turnovers</small></h2>${rows || stEmpty("", "No play swung this one.")}</div>
-        <div style="display:grid;gap:18px;align-content:start">${calls}<div class="panel warm"><h2>Game balls</h2>${stars || stEmpty("", "Nobody stood out.")}</div></div></div>`;
+        <div style="display:grid;gap:18px;align-content:start">${calls}${planBack(g.plan_back)}<div class="panel warm"><h2>Game balls</h2>${stars || stEmpty("", "Nobody stood out.")}</div></div></div>`;
     },
     "Box score": (g) => {
       const [h, w] = g.sides;

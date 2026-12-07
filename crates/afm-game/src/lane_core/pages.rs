@@ -274,6 +274,9 @@ pub fn dashboard(w: &World) -> Value {
         // what happens if you leave it. In your first week the path holds
         // it, so Home shows the path in its place.
         "needs": super::needs::rows(w),
+        // Yours this week (J23): what is yours to do and not yet done,
+        // each with its door. Nothing on it stops Continue.
+        "levers": super::levers::row(w),
         "first_week": first_week,
     })
 }

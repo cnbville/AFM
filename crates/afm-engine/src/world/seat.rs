@@ -140,6 +140,8 @@ impl World {
             let cut = self.seat_games.len() - KEEP_GAMES;
             self.seat_games.drain(..cut);
         }
+        // What you changed in the week's plan, kept with the game (lane J21).
+        super::plan_back::keep(self);
     }
 
     /// The pregame line of the game just kept, when it is yours: `line` is

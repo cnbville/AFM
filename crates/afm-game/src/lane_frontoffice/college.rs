@@ -862,6 +862,10 @@ fn recruit_row(
     v["years"] = json!(t.map_or(0, |t| t.years));
     v["usual_coll"] = json!(usual_coll);
     v["free_pull"] = json!(t.is_some_and(|t| desk::free_pull(w, t)));
+    // A commitment your class has no place for (J16).
+    v["no_place"] = json!(
+        s == Standing::CommittedHere && afm_engine::world::front_office::class_places::over(w).contains(&p.player.id)
+    );
     v
 }
 

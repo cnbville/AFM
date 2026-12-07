@@ -22,11 +22,12 @@
 //!   visits), his home state and his high school's pipeline hold it back,
 //!   since that coach and that town will hear of it.
 //!
-//! What it costs (`front_office::college::pulled_commit_cost`, the same as
-//! your own pull of a commitment): his high school's staff cools toward the
-//! program, a three-star or better makes the news, and the story is rivals'
-//! material with every recruit for a few weeks. He reopens his recruitment
-//! and decides at a signing date.
+//! Telling him is lane J16's "no place" call (`class_places::no_place`,
+//! `Told::Transfer`): his high school's pipeline cools as on signing day, a
+//! three-star or better makes the news, and the pull is rivals' material
+//! with every recruit for a few weeks (`college::pull_story`, as your own
+//! pull of a commitment). He reopens his recruitment and decides at a
+//! signing date.
 //!
 //! Every size here is Claude's pick under Cain's proxy: proposed, not
 //! confirmed, and not yet measured on a world.
@@ -182,41 +183,26 @@ impl Held {
 }
 
 /// Program `j`'s staff tells commitment `kid` there is no place after all:
-/// it took `transfer` at his spot. His offer and commitment go, he reopens
-/// his recruitment, and the program pays what your own pull of a
-/// commitment costs. False if he is no longer committed there unsigned.
+/// it took `transfer` at his spot. It is J16's "no place" call
+/// (`class_places::no_place`, `Told::Transfer`): his offer and commitment
+/// go, his high school's pipeline cools as on signing day, a three-star or
+/// better makes the news; the pull is rivals' material for a few weeks
+/// (`pull_story`), and he decides again at a signing date. False if he is
+/// no longer committed there unsigned.
 pub(crate) fn push_off(w: &mut World, j: usize, kid: usize, transfer: usize) -> bool {
+    use super::front_office::{class_places, college};
     let p = &w.people[kid];
     if p.cal.signed.is_some() || p.cal.commit.is_none_or(|c| c.0 != j) {
         return false;
     }
-    let school = w.program_name(j).to_string();
-    let (tname, tpos) = (w.people[transfer].name.clone(), w.people[transfer].player.position);
+    let stars = super::recruiting::recruiting_stars(p);
     let early = w.dates.early_signing.is_some_and(|e| w.today < e);
+    class_places::no_place(w, kid, j, w.today, class_places::Told::Transfer);
+    let tname = w.people[transfer].name.clone();
     let p = &mut w.people[kid];
-    let age = p.row_age();
-    p.cal.commit = None;
-    p.cal.offers.retain(|&x| x != j);
-    p.cal.early_offers.retain(|o| o.0 != j);
-    // He decides again at a signing date.
     p.cal.commit_timing = Some(if early { CommitTiming::Early } else { CommitTiming::Late });
-    p.note(format!(
-        "At {age} {school} told him it no longer had a place for him: it took {tname}, a transfer at {}, and pulled his scholarship offer.",
-        tpos.name()
-    ));
-    let blue = super::recruiting::recruiting_stars(&w.people[kid]) >= 4;
-    w.log.decommits += 1;
-    w.log.blue_broken += blue as u32;
+    p.note(format!("The transfer was {tname}."));
     w.log.commits_pushed += 1;
-    super::front_office::college::pulled_commit_cost(w, j, kid, PullWhy::Transfer);
+    college::pull_story(w, j, stars);
     true
-}
-
-/// Why a commitment's offer was pulled, for the news line.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PullWhy {
-    /// The staff pulled it (yours, on the desk).
-    Pulled,
-    /// The staff took a transfer at his spot instead.
-    Transfer,
 }

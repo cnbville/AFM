@@ -5621,6 +5621,14 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // Your desk (lane 10): your board's offers, your visits and your NIL
     // promises. Your recruits decide on them by the same code as on any
     // AI staff's offer.
+    // Your class over its places on a signing morning (J16): your
+    // recruiting coordinator tells the men the needs list names, the last
+    // of your commitments on your board, before the letters land.
+    let mut told_here: Vec<u32> = if matches!(stage, SignStage::Early | SignStage::Final) {
+        fo::class_places::tell_the_last(w, sign_year)
+    } else {
+        Vec::new()
+    };
     let mine = fo::college::stage_board(w);
     let vj = fo::college::visits_program(w);
     let n = w.people.len();
@@ -6436,6 +6444,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let mut taken_at = vec![[[0usize; 2]; POSITION_COUNT]; pn];
     let mut special_taken = vec![0u32; pn];
     let mut offers: Vec<Vec<usize>> = vec![Vec::new(); pool.len()];
+    // Whether a committed recruit's own school offered him a scholarship
+    // this stage (J16).
+    let mut own_offer = vec![false; pool.len()];
     let film_sd = all_mean_sd.1;
     // NIL offers per player (note 13): his position's market value and how
     // good he is, scaled by what the collective can pay. A program on the rise
@@ -7104,6 +7115,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     Some(h) if walk_on && !h.walk_on => scholarship_given_up(seat.pos, &programs[h.program]),
                     _ => 0.0,
                 };
+                // His own school came to him with a scholarship (J16): from
+                // here, going elsewhere is his choice, a flip.
+                if !walk_on && w.people[who].cal.commit.is_some_and(|c| c.0 == j) {
+                    own_offer[k] = true;
+                }
                 // Staffs don't waste an offer on a kid already holding a far better one.
                 if held_u.is_some_and(|hu| hu > u - given_up + 0.15) {
                     continue;
@@ -7148,6 +7164,16 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
         }
     }
+    // A committed recruit his own school never offered a scholarship this
+    // stage (hands-on J16): its places ran out above him on its board (a
+    // walk-on place it offered is not his), so the class has no place for
+    // him. Read before the scramble below places him.
+    let unreached: Vec<bool> = (0..pool.len())
+        .map(|k| {
+            let p = &w.people[pool[k].person];
+            p.cal.commit.is_some_and(|c| !own_offer[k] && !held[k].is_some_and(|h| h.program == c.0))
+        })
+        .collect();
     // A recruit whose commitment fell through on signing day (his school's
     // spots at his position ran out) still signs where there is room, as
     // real decommitted recruits nearly always do: of the programs that have
@@ -7524,6 +7550,34 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             decided.push((k, false));
         }
     }
+    // A commitment without a place ends the morning he decides (J16): his
+    // school's staff tells him its class has no place left, so he signs
+    // where he does as a free recruit, never as a flip, and the news says
+    // so. At the early period and the January enrollees' day that is a man
+    // ready to sign elsewhere; in February everyone left. A walk-on place
+    // at his own school (the scramble's) keeps him. Your program's go to
+    // your desk: your recruiting coordinator told them (`after_stage`).
+    // Yours were told this morning already, the men your board names
+    // (`class_places::tell_the_last`); this reaches yours only when the
+    // stage's own count differs from the board's.
+    if matches!(stage, SignStage::Early | SignStage::JanuaryEnrollees | SignStage::Final) {
+        let deciding: std::collections::HashSet<usize> = decided.iter().map(|x| x.0).collect();
+        for k in 0..pool.len() {
+            let i = pool[k].person;
+            let Some((c, ..)) = w.people[i].cal.commit else { continue };
+            if !unreached[k]
+                || held[k].is_some_and(|h| h.program == c)
+                || !(stage == SignStage::Final || deciding.contains(&k))
+            {
+                continue;
+            }
+            fo::class_places::no_place(w, i, c, today, fo::class_places::Told::SigningDay);
+            if Some(c) == mj {
+                told_here.push(w.people[i].player.id);
+            }
+        }
+    }
+    let schools = &w.high_schools;
     let month = today.month() as usize - 1;
     // Each program's multi-year money for the coming money years (item
     // 12), read when the first term is signed.
@@ -8001,7 +8055,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let _ = n;
     w.nil_book.signed_paid = signed_paid(w);
     if let Some(j) = mj {
-        fo::college::after_stage(w, j, &coordinator_offers, final_like);
+        fo::college::after_stage(w, j, &coordinator_offers, &told_here, final_like);
     }
 }
 

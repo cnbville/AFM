@@ -53,6 +53,9 @@ pub struct SeatPlans {
     pub week: Week,
     /// The keys to each of the last games, checked after it (G21).
     pub keys: Vec<KeysCheck>,
+    /// What you changed in each of the last games' plans, kept when the
+    /// game is (lane J21, `plan_back`).
+    pub back: Vec<super::plan_back::ChangeSet>,
     /// Package depth (G15): per board, the second and third man for each
     /// slot, in slot order (0 none).
     pub depth: Vec<(crate::training::seat::Board, Vec<u32>)>,
@@ -67,6 +70,68 @@ pub struct SeatPlans {
     /// The day of the last full self-scout (a bye week's study, G6): the
     /// tells read from fewer snaps for the rest of the season.
     pub study: Option<Date>,
+    /// This week's levers on Home (sanity check J23): what you opened,
+    /// handed to your staff for one week and left to them for a season.
+    pub levers: Levers,
+}
+
+/// This week's levers on Home (sanity check J23). A lever is one of the
+/// game crate's keys (0 the team talk, 1 film, 2 the plan, 3 game rules,
+/// 4 the wet sheet); its week is the day it is kept for (the Monday for
+/// the team talk, the game's date for the rest). Nothing here changes
+/// what the staff does: a lever you never touch is your staff's, as it
+/// always was.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Levers {
+    /// Opened this week: (lever, its week).
+    pub opened: Vec<(u8, Date)>,
+    /// Handed to your staff for one week: (lever, its week).
+    pub handed: Vec<(u8, Date)>,
+    /// Left to your staff for a season: (lever, the season).
+    pub season: Vec<(u8, i32)>,
+}
+
+impl Levers {
+    pub fn is_opened(&self, k: u8, week: Date) -> bool {
+        self.opened.contains(&(k, week))
+    }
+
+    pub fn is_handed(&self, k: u8, week: Date) -> bool {
+        self.handed.contains(&(k, week))
+    }
+
+    pub fn is_off(&self, k: u8, season: i32) -> bool {
+        self.season.contains(&(k, season))
+    }
+
+    /// Marks a lever opened for its week. Only the last month is kept.
+    pub fn open(&mut self, k: u8, week: Date, today: Date) {
+        if !self.is_opened(k, week) {
+            self.opened.push((k, week));
+        }
+        let cut = today.add(-31);
+        self.opened.retain(|x| x.1 >= cut);
+    }
+
+    /// Hands a lever to your staff for its week (`on`), or takes it back.
+    pub fn hand(&mut self, k: u8, week: Date, on: bool, today: Date) {
+        self.handed.retain(|x| *x != (k, week));
+        if on {
+            self.handed.push((k, week));
+        }
+        let cut = today.add(-31);
+        self.handed.retain(|x| x.1 >= cut);
+    }
+
+    /// Leaves a lever to your staff for a season (`on`), or puts it back
+    /// on the row. Only this season and the last are kept.
+    pub fn leave(&mut self, k: u8, season: i32, on: bool) {
+        self.season.retain(|x| *x != (k, season) && x.1 >= season - 1);
+        if on {
+            self.season.push((k, season));
+        }
+    }
 }
 
 /// The call words (G5): the season each side's words were set, and the
@@ -99,7 +164,8 @@ pub struct Entry {
     pub tests: String,
     /// Bits: 1 the quarterback's favourite, 2 a tendency breaker, 4 repped
     /// badly (the coordinator proposes a cut), 8 yours (you added it), 16
-    /// the bad-weather sheet.
+    /// the bad-weather sheet, 32 you kept it against his cut, 64 you moved
+    /// it up (the last two for the plan's look back, lane J21).
     pub marks: u8,
 }
 
@@ -108,6 +174,8 @@ pub const BREAKER: u8 = 2;
 pub const CUT: u8 = 4;
 pub const YOURS: u8 = 8;
 pub const WET: u8 = 16;
+pub const KEPT: u8 = 32;
+pub const MOVED: u8 = 64;
 
 /// A box holds the plays his play caller calls there: enough for this
 /// share of his calls, the box's own size at least and a card's room at
@@ -181,6 +249,10 @@ pub struct Draft {
     /// Your notes, by `NOTES`, per side, and the redraft round.
     pub notes: [Vec<u8>; 2],
     pub round: u8,
+    /// The coordinators' lines you cut, as they were (the plan's look
+    /// back, lane J21).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cut: Vec<Entry>,
 }
 
 /// The week's plan against one opponent (G16-G21). None and empty fields
@@ -1006,6 +1078,7 @@ pub fn draft_with(w: &World, team: &GameTeam, next: &Next, notes: [&[u8]; 2], ro
         edits: [[0; 6]; 2],
         notes: [notes[0].to_vec(), notes[1].to_vec()],
         round,
+        cut: Vec::new(),
     }
 }
 
@@ -1576,6 +1649,7 @@ pub fn review(w: &mut World, side: usize, part: Option<usize>, approve: bool, no
     fresh.def = merge(&old.def, std::mem::take(&mut fresh.def), 1);
     fresh.status = old.status;
     fresh.edits = old.edits;
+    fresh.cut = old.cut.clone();
     let list = if side == 0 { &fresh.off } else { &fresh.def };
     for p in 0..fresh.status[side].len() {
         if redo(p, side) {
@@ -1613,8 +1687,16 @@ pub fn edit(w: &mut World, side: usize, i: usize, act: &str, add: Option<Play>, 
         return add_to_box(w, side, k, wet, play, both);
     }
     let list = if side == 0 { &mut d.off } else { &mut d.def };
-    let part = part_of(list.get(i).ok_or("No such play.")?.k);
+    let line = list.get(i).ok_or("No such play.")?.clone();
+    let part = part_of(line.k);
     edit_line(list, i, act, both)?;
+    // A line of his you cut is kept for the look back after the game.
+    if act == "cut"
+        && line.marks & YOURS == 0
+        && !d.cut.iter().any(|x| x.k == line.k && x.play == line.play && x.marks & WET == line.marks & WET)
+    {
+        d.cut.push(line);
+    }
     let n = &mut d.edits[side.min(1)][part];
     *n = n.saturating_add(1);
     d.status[side.min(1)][part] = 2;
@@ -1649,7 +1731,11 @@ pub fn edit_line(list: &mut Vec<Entry>, i: usize, act: &str, both: bool) -> Resu
             let prev = (0..i).rev().find(|&j| list[j].k == e.k && (list[j].marks & WET) == (e.marks & WET));
             let Some(j) = prev else { return Ok(()) };
             list.swap(i, j);
+            list[j].marks |= MOVED;
             if both {
+                if let Some(t) = tw {
+                    list[t].marks |= MOVED;
+                }
                 follow(list, e.k, e.marks & WET);
             }
         }
@@ -1664,9 +1750,10 @@ pub fn edit_line(list: &mut Vec<Entry>, i: usize, act: &str, both: bool) -> Resu
             }
         }
         "keep" => {
-            list[i].marks &= !CUT;
+            let kept = |m: u8| if m & CUT != 0 { (m & !CUT) | KEPT } else { m };
+            list[i].marks = kept(list[i].marks);
             if both && let Some(t) = tw {
-                list[t].marks &= !CUT;
+                list[t].marks = kept(list[t].marks);
             }
         }
         "other_on" => {

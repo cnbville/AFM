@@ -147,6 +147,13 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .lv-pers { color: var(--fg2); font-size: 13px; margin-top: 4px; }
 .lv-advice { font-size: 13px; color: var(--fg2); padding: 8px 12px; border-radius: 12px; background: var(--fill-1); line-height: 1.45; }
 .lv-ruling { font-size: 13px; padding: 8px 12px; border-radius: 12px; background: color-mix(in oklab, var(--gold) 12%, transparent); box-shadow: inset 3px 0 0 var(--gold); }
+.pb-line { padding: 9px 0; border-top: 1px solid var(--warm-hair); }
+.pb-line:first-of-type { border-top: 0; padding-top: 2px; }
+.pb-what { font-weight: 600; }
+.pb-what .st-label { margin-right: 6px; }
+.pb-nums { color: var(--fg2); font-size: 12px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.pb-view { color: var(--fg2); font-size: 12.5px; font-style: italic; margin-top: 4px; }
+.pb-view small { font-style: normal; color: var(--fg3); margin-left: 4px; }
 .lv-hurt { font-size: 12.5px; color: color-mix(in oklab, var(--live) 60%, var(--fg)); }
 .lv-calls { display: grid; gap: 6px; }
 .lv-call { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: left; border: 1px solid var(--warm-hair); background: transparent; color: var(--fg); border-radius: 14px; padding: 10px 12px; transition: background .15s, border-color .15s, transform .15s; }
