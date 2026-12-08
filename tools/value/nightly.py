@@ -60,10 +60,12 @@ MEASURED = ["level", "engine", "measured", "games", "seed", "second_seed", "run"
 MEASURED_HEAD = ("# The value tables' measure, level by level (lanes VM1 and VM3, docs/design/value-model.md): "
                  "the engine each level was measured on, its games and seeds, the GitHub run, and the prints the "
                  "nightly compares (fit_check worth-prints and worth-situations, 4,000 games each)")
-# Where a change to the games can come from, for the log's list of commits.
-GAME_PATHS = ["crates/afm-engine/src", ":!crates/afm-engine/src/world", ":!crates/afm-engine/src/tests",
-              "crates/afm-engine/src/world/systems.rs", "crates/afm-engine/data", ":!crates/afm-engine/data/value",
-              "crates/afm-tools/src/fit", "crates/afm-tools/src/ab.rs"]
+# Where a change to the games can come from, for the log's list of commits:
+# the engine without the world (its own pass reads only the systems), its
+# data without the tables, and the measure.
+GAME_PATHS = [["crates/afm-engine/src", ":!crates/afm-engine/src/world", ":!crates/afm-engine/src/tests",
+               "crates/afm-engine/data", ":!crates/afm-engine/data/value", "crates/afm-tools/src/fit",
+               "crates/afm-tools/src/ab.rs"], ["crates/afm-engine/src/world/systems.rs"]]
 JOB_BAR = 3.0
 INPUT_BAR = 4.0
 LOG_HEAD = """# The value tables, measured again
@@ -410,10 +412,10 @@ def cmd_check(args):
         out += [f"- {e}" for e in errors]
     if gross:
         out.append(f"\nMore than {GROSS} times less sure than agreed" + (", so nothing lands:" if strict else ":") + "\n")
-        out += [f"- {g}" for g in gross]
+        out += [f"- {g}" for g in gross[:12]] + ([f"- and {len(gross) - 12} more"] if len(gross) > 12 else [])
     if misses:
         out.append("\nA little less sure than agreed (they land; the games a table needs should grow):\n")
-        out += [f"- {m}" for m in misses]
+        out += [f"- {m}" for m in misses[:12]] + ([f"- and {len(misses) - 12} more"] if len(misses) > 12 else [])
     if not (errors or gross or misses):
         out.append("Whole, and every job and rating as sure as agreed.")
     summary("\n".join(out))
@@ -444,14 +446,22 @@ def pts(x):
 
 
 def git_lines(old, new):
+    """The commits between two engines that touch the games or the measure, newest first."""
     if not old or not new or old == new:
         return []
-    try:
-        out = subprocess.run(["git", "log", "--format=%h %s", f"{old}..{new}", "--", *GAME_PATHS],
-                             capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError):
-        return []
-    return [l for l in out.stdout.splitlines() if l.strip()] if out.returncode == 0 else []
+    found = {}
+    for paths in GAME_PATHS:
+        try:
+            out = subprocess.run(["git", "log", "--format=%ct %h %s", f"{old}..{new}", "--", *paths],
+                                 capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            return []
+        if out.returncode != 0:
+            return []
+        for line in out.stdout.splitlines():
+            t, rest = line.split(" ", 1)
+            found[rest] = int(t)
+    return sorted(found, key=lambda r: -found[r])
 
 
 def cmd_changes(args):
@@ -474,6 +484,13 @@ def cmd_changes(args):
     out.append(f"On engine `{', '.join(short(e) for e in engines)}`"
                + (f" (the last tables: `{', '.join(short(e) for e in befores)}`)" if befores else "")
                + (f", GitHub run {run}" if run else "") + ".")
+    for n in levels:
+        g = int(nm[n].get("games") or 0)
+        full = GAMES[KEY[n]]
+        if 0 < g < full:
+            out.append("")
+            out.append(f"{WORDS[n][0].upper() + WORDS[n][1:]} was measured at {g:,} games, {100 * g / full:.1f}% of the "
+                       f"full tables' {full:,}, so its numbers are less sure than the agreed tables' and none of it lands.")
     commits = []
     for b in befores:
         for e in engines:
@@ -546,9 +563,13 @@ def cmd_changes(args):
         if any(label.lower() == w.lower() for w in watch):
             watched.append(line + f" ({abs(z):.1f} noises)")
     moved.sort(key=lambda x: -x[0])
-    out += ["", f"What an input is worth that moved past {INPUT_BAR:g} of its noise: {len(moved)} of {read_n} "
-                f"(luck alone would give about {luck(INPUT_BAR, read_n):.1f}), the biggest first:", ""]
-    out += [f"- {m[1]}" for m in moved[:30]] or ["- none"]
+    lucky = f"luck alone would give about {luck(INPUT_BAR, read_n):.1f}"
+    if moved:
+        out += ["", f"Inputs whose worth moved past {INPUT_BAR:g} of their noise: {len(moved):,} of {read_n:,} "
+                    f"({lucky}), the biggest first:", ""]
+        out += [f"- {m[1]}" for m in moved[:30]]
+    else:
+        out += ["", f"No input's worth moved past {INPUT_BAR:g} of its noise ({read_n:,} read; {lucky})."]
     if len(moved) > 30:
         out.append(f"- and {len(moved) - 30} more")
     if new_rows:
@@ -584,13 +605,15 @@ def cmd_changes(args):
         if abs(z) >= INPUT_BAR:
             cm.append((abs(d), f"{WORDS[r['level']]}, {r['role']} {r['craft']}: {pts(a)} a game, now {pts(b)}"))
     cm.sort(key=lambda x: -x[0])
-    out += ["", f"Flaws and tools priced past {INPUT_BAR:g} of their noise from before: {len(cm)} of {ncraft}."]
+    out += ["", f"Flaws and tools whose price moved past {INPUT_BAR:g} of its noise: {len(cm)} of {ncraft:,}."]
     out += [f"- {c[1]}" for c in cm[:15]]
     # How sure.
     errors, misses, gross = check(new)
     out += [""]
     if misses or gross:
-        out.append("Less sure than agreed: " + "; ".join(misses + gross) + ".")
+        allm = gross + misses
+        more = f"; and {len(allm) - 5} more" if len(allm) > 5 else ""
+        out.append("Less sure than agreed: " + "; ".join(allm[:5]) + more + ".")
     else:
         out.append("Every job and rating is as sure as agreed.")
     entry = "\n".join(out) + "\n"
