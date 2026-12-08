@@ -463,6 +463,21 @@ struct Pass {
     broken: bool,
     /// The play fake (scheme-fit item 3), when there is a back to fake to.
     fake: Option<Fake>,
+    /// His move in the pocket against the rush (`pocket_move`): the spot
+    /// he is moving to and the kind of move (`POCKET`'s first three).
+    dodge: Option<(V2, u8)>,
+    /// Where he sets up once a move in the pocket is done (else the top of
+    /// his drop and its hitch).
+    hang: Option<V2>,
+    /// Broken out under the rush: he runs flat out to here, then works the
+    /// drill with his eyes downfield (`ESCAPE_TIME`).
+    escape_until: f64,
+    /// His eyes went to the rush on the move (`EYES_KEEP`): no reads until
+    /// he is set again or clear of it.
+    eyes_down: bool,
+    /// Debug: what he did on the play (bit 0 a move in the pocket, bit 1
+    /// broke out under the rush, bit 2 spun out of a sack).
+    moves: u8,
 }
 
 /// A play fake (scheme-fit item 3): the back meets the quarterback at the
@@ -1103,6 +1118,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 motion_at: None,
                 broken: false,
                 fake: None,
+                dodge: None,
+                hang: None,
+                escape_until: 0.0,
+                eyes_down: false,
+                moves: 0,
             });
             if c.drop == Drop::Screen {
                 sim.screen = pass.as_ref().and_then(|ps| ps.reads.first().copied());
@@ -1768,6 +1788,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                     motion_at: None,
                                     broken: false,
                                     fake: None,
+                                    dodge: None,
+                                    hang: None,
+                                    escape_until: 0.0,
+                                    eyes_down: false,
+                                    moves: 0,
                                 });
                                 sim.agents[qb].job = Job::Passer;
                                 continue;
@@ -2537,6 +2562,29 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         }
         if res.result == Result::Scramble || res.result == Result::Sack {
             res.passer = Some(sim.agents[qb].id);
+        }
+        // Debug: how the pocket's moves ended (`POCKET`).
+        if !aborted {
+            pocket_count(15);
+            let base = if ps.moves & 6 != 0 {
+                Some(11)
+            } else if ps.moves & 1 != 0 {
+                Some(7)
+            } else {
+                None
+            };
+            if let Some(b) = base {
+                let k = if res.result == Result::Sack {
+                    0
+                } else if res.result == Result::Scramble {
+                    1
+                } else if res.throw_away {
+                    3
+                } else {
+                    2
+                };
+                pocket_count(b + k);
+            }
         }
     }
     if aborted {
@@ -6084,6 +6132,220 @@ const POCKET_FEEL: f64 = 1.0;
 /// A typical quarterback's pre-snap read of the coverage (topic 3.5).
 const PRE_READ: f64 = 0.45;
 
+/// The most rushers he reads at once for his move in the pocket.
+const POCKET_MEN: usize = 8;
+
+/// A rusher the passer reads for his move in the pocket (`pocket_move`):
+/// where he is, how he is moving, his top speed and whether he is free of
+/// his block.
+#[derive(Clone, Copy, Default)]
+struct Rusher {
+    pos: V2,
+    vel: V2,
+    top: f64,
+    free: bool,
+}
+
+/// The pocket lane (2026-12-08; every size proposed, not confirmed). How
+/// far ahead he moves against the rush, seconds of the first man's time to
+/// him, for his level's typical starter, and how much sooner a 10 points of
+/// Pocket Presence over his.
+const POCKET_SEE: f64 = 1.1;
+const POCKET_SEE_PP: f64 = 0.1;
+/// A free rusher carries on as he is going this long before he can turn to
+/// a new spot, seconds; a man still on his block comes no faster than the
+/// pocket gives, yards a second.
+const RUSH_CARRY: f64 = 0.3;
+const PUSH_PACE: f64 = 1.5;
+/// His pace on a move in the pocket, a share of his top speed; the step up
+/// and the slide, yards; how far behind the line the pocket ends, yards;
+/// how much more time a new spot must buy him than the plan he has,
+/// seconds.
+const POCKET_PACE: f64 = 0.6;
+const STEP_UP: f64 = 1.6;
+const SLIDE: f64 = 2.0;
+const POCKET_FRONT: f64 = 3.0;
+const MOVE_COST: f64 = 0.5;
+/// A man comes from the edge, and he steps up, when he is more than
+/// `-EDGE_AHEAD` yards deeper than the passer or wider of him than
+/// `EDGE_WIDE`; otherwise he comes from in front, and he slides.
+const EDGE_AHEAD: f64 = -0.3;
+const EDGE_WIDE: f64 = 2.0;
+/// He breaks out of the pocket when the rush would be on him this soon
+/// after he got to either spot, seconds; `BREAK_LEAN` more readily a step
+/// of his scramble lean. Flat out (`ESCAPE_PACE`) for `ESCAPE_TIME`, then
+/// the drill.
+const BREAK_AT: f64 = 0.45;
+const BREAK_LEAN: f64 = 0.5;
+/// He breaks out only to a side where he gets outside the tackle box this
+/// long before the rush can get there, seconds.
+const ESCAPE_MIN: f64 = 0.3;
+const ESCAPE_PACE: f64 = 0.95;
+const ESCAPE_TIME: f64 = 0.6;
+/// His eyes on the move (Composure): the chance a move under the rush
+/// leaves them downfield for his level's typical starter, and how much more
+/// a 10 points of Composure over his.
+const EYES_KEEP: f64 = 0.75;
+const EYES_POISE: f64 = 0.1;
+/// At the sack: moving away from the man who gets to him he gets only an
+/// arm on him (`ANGLE_ESC` on the escape's logit at `ANGLE_SPEED` yards a
+/// second and more), moving into him he is wrapped up.
+const ANGLE_ESC: f64 = 1.0;
+const ANGLE_SPEED: f64 = 3.0;
+
+/// Debug counts of the pocket (read by `match_check` with `AFM_GAPS`):
+/// moves begun (the step up, the slide), break-outs under the rush and
+/// spins out of a slipped sack, sack tries and the ones he slipped, eyes
+/// dropped on a move, then dropbacks with a move in the pocket and with a
+/// break-out by how they ended (sack, scramble, throw, throwaway), and
+/// dropbacks.
+pub static POCKET: [std::sync::atomic::AtomicU64; 16] = [const { std::sync::atomic::AtomicU64::new(0) }; 16];
+
+fn pocket_count(k: usize) {
+    POCKET[k].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// How soon a rusher can be on the passer at `p`, seconds, as the passer
+/// reads him: a free man carries on as he is going for `RUSH_CARRY`, then
+/// comes at his top speed to within reach; a man on his block comes at the
+/// pace the pocket gives (`PUSH_PACE`).
+fn rush_eta(r: &Rusher, p: V2) -> f64 {
+    if r.free {
+        let carry = RUSH_CARRY;
+        let at = r.pos + r.vel.scale(carry);
+        carry + ((p - at).len() - 1.25).max(0.0) / r.top.max(1.0)
+    } else {
+        ((p - r.pos).len() - 1.2).max(0.0) / PUSH_PACE
+    }
+}
+
+/// The passer's move in the pocket (the pocket lane), as passers are
+/// coached to read the rusher's angle: once the first man of the rush he
+/// sees or feels is within `horizon` of him (his Pocket Presence), he steps
+/// up under a man coming from outside or behind him (the edge's arc carries
+/// him past) and slides away from a man coming at him from in front (up the
+/// middle). When the rush would be on him at that spot as soon as he got
+/// there (`BREAK_AT`), he takes the other move; when it would be on him at
+/// both, he breaks out of the pocket to an open side (`ps.extend`), and with
+/// none open he sets up where he is. Returns the spot and his pace, or
+/// `None` to set up where he is.
+fn pocket_move(
+    sim: &mut Sim,
+    ps: &mut Pass,
+    qb: usize,
+    s: &Snap,
+    rushers: &[Rusher],
+    horizon: f64,
+) -> Option<(V2, f64)> {
+    let t = sim.t;
+    let me = sim.agents[qb].pos;
+    let eta = |p: V2| rushers.iter().map(|r| rush_eta(r, p)).fold(f64::INFINITY, f64::min);
+    let here = eta(me);
+    let pace = POCKET_PACE;
+    let v = (sim.agents[qb].vmax * pace).max(1.0);
+    // How long he has at a spot once he gets there (he can throw on the
+    // climb and the slide, so the way there costs him part of its time).
+    let cost = MOVE_COST;
+    let margin = |p: V2| eta(p) - cost * p.dist(me) / v;
+    let lean = sim.lean(qb, Tend::Scramble);
+    let break_at = BREAK_AT * (1.0 + BREAK_LEAN * lean).max(0.2);
+    if let Some((p, _)) = ps.dodge {
+        if p.dist(me) > 0.3 {
+            // On his way there: he goes on unless the rush will be on him
+            // there as soon as he gets there.
+            if here >= horizon || margin(p) >= break_at {
+                return Some((p, pace));
+            }
+        } else {
+            ps.hang = Some(p);
+            ps.dodge = None;
+            ps.eyes_down = false;
+        }
+    }
+    if here >= horizon {
+        return None;
+    }
+    // The first man to him, and where he comes from.
+    let Some(first) = rushers.iter().min_by(|a, b| rush_eta(a, me).total_cmp(&rush_eta(b, me))) else {
+        return None;
+    };
+    let rel = first.pos - me;
+    let front = s.los - POCKET_FRONT;
+    let (lo, hi) = (s.ball_y - 4.0, s.ball_y + 4.0);
+    // The step up: toward the line, a little toward the middle of the
+    // pocket; the slide: across, away from him (a man straight ahead, to
+    // the roomier side of the pocket).
+    let step = STEP_UP;
+    let up = v2((me.x + step).min(front.max(me.x)), clamp(me.y + clamp(s.ball_y - me.y, -0.4, 0.4), lo, hi));
+    let away = if rel.y.abs() > 0.4 {
+        -rel.y.signum()
+    } else if me.y >= s.ball_y {
+        -1.0
+    } else {
+        1.0
+    };
+    let slide = v2(me.x, clamp(me.y + away * SLIDE, lo, hi));
+    // From outside him or behind him he steps up; from in front, he slides.
+    let edge = rel.x < EDGE_AHEAD || rel.y.abs() > EDGE_WIDE;
+    let (first_move, second_move) = if edge { ((up, 0u8), (slide, 1u8)) } else { ((slide, 1u8), (up, 0u8)) };
+    let mut pick = None;
+    for (p, kind) in [first_move, second_move] {
+        if p.dist(me) >= 0.5 && margin(p) >= break_at {
+            pick = Some((p, kind));
+            break;
+        }
+    }
+    let Some((p, kind)) = pick else {
+        // No spot in the pocket buys him time: out of it, away from the
+        // first man or the other way, to a side nobody shuts and where he
+        // gets outside the tackle box before the rush can get there
+        // (`ESCAPE_MIN`). Too late for that, he stays.
+        let fast = (sim.agents[qb].vmax * ESCAPE_PACE).max(1.0);
+        let mut out: Option<(f64, f64)> = None;
+        for side in [away, -away] {
+            if free_near(sim, me, side) {
+                continue;
+            }
+            let q = v2(me.x.min(front.max(me.x)), s.ball_y + side * 5.0);
+            let m = eta(q) - q.dist(me) / fast;
+            if m > ESCAPE_MIN && out.is_none_or(|o| m > o.0) {
+                out = Some((m, side));
+            }
+        }
+        if let Some((_, side)) = out {
+            ps.extend = Some((side, t));
+            ps.escape_until = t + ESCAPE_TIME;
+            ps.dodge = None;
+            ps.moves |= 2;
+            pocket_count(2);
+            eyes_roll(sim, ps, qb);
+        } else {
+            ps.dodge = None;
+            ps.eyes_down = false;
+        }
+        return None;
+    };
+    if ps.dodge.is_none() {
+        pocket_count(kind as usize);
+        ps.moves |= 1;
+        eyes_roll(sim, ps, qb);
+    }
+    ps.dodge = Some((p, kind));
+    Some((p, pace))
+}
+
+/// Whether his eyes stay downfield as he moves under the rush (Composure,
+/// read against his level's typical starter): if they drop he reads nothing
+/// until he is set again or clear of it.
+fn eyes_roll(sim: &mut Sim, ps: &mut Pass, qb: usize) {
+    let ts = super::synthetic::typical_starter(sim.level, Position::QB, Attr::Composure);
+    let keep = clamp(EYES_KEEP + EYES_POISE * (sim.agents[qb].a(Attr::Composure) - ts) / 10.0, 0.05, 0.99);
+    if !sim.rng.chance(keep) {
+        ps.eyes_down = true;
+        pocket_count(6);
+    }
+}
+
 fn quarterback(
     sim: &mut Sim,
     ps: &mut Pass,
@@ -6105,7 +6367,6 @@ fn quarterback(
     // The rushers close enough to be the pressure: free, or beating their
     // block (minor bug 284).
     let mut causing: Vec<usize> = Vec::new();
-    let mut threat = V2::default();
     // How soon the first free rusher he knows about will be on him, seconds.
     let mut soon = f64::INFINITY;
     // The same for the first of them he knew of from the snap, his hot.
@@ -6118,6 +6379,10 @@ fn quarterback(
         + if ps.pressured_at.is_some() { sim.craft_at(qb, crate::craft::Craft::EyesDown) } else { 0.0 };
     let aw = sim.agents[qb].a(Attr::FootballIq);
     let ts_feel = super::synthetic::typical_starter(sim.level, Position::QB, Attr::PocketPresence);
+    // The rush he reads for his move in the pocket (`pocket_move`): the
+    // free men he sees or feels and the men winning their blocks close by.
+    let mut rushers = [Rusher::default(); POCKET_MEN];
+    let mut n_rush = 0;
     for d in 0..sim.agents.len() {
         let a = &sim.agents[d];
         if a.side != 1 || !a.up(t) {
@@ -6153,7 +6418,10 @@ fn quarterback(
                 || sim.rng.chance(FEEL_UNSEEN * (1.0 + FEEL_SLOPE * (feel - ts_feel) / 10.0));
             if seen && dist < 4.5 {
                 pressure += (4.5 - dist) / 4.5;
-                threat = threat + (me - a.pos).norm().scale((4.5 - dist) / 4.5);
+            }
+            if seen && n_rush < POCKET_MEN {
+                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: a.vmax, free: true };
+                n_rush += 1;
             }
             if seen {
                 let closing = a.vel.dot((me - a.pos).norm()).max(3.0);
@@ -6164,9 +6432,11 @@ fn quarterback(
                 }
             }
         } else if winning > 0.0 && dist < 3.0 {
-            let feel = POCKET_FEEL * winning * (3.0 - dist) / 3.0;
-            pressure += feel;
-            threat = threat + (me - a.pos).norm().scale(feel);
+            pressure += POCKET_FEEL * winning * (3.0 - dist) / 3.0;
+            if n_rush < POCKET_MEN {
+                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: a.vmax, free: false };
+                n_rush += 1;
+            }
         }
     }
     // A pressure (minor bug 284): the nearest rusher within 3.2 yards once
@@ -6191,7 +6461,16 @@ fn quarterback(
             sim.notes.pressures.push((sim.agents[d].id, t));
         }
     }
-    // Footwork: drop, then hang in the pocket or slide away from pressure.
+    // His move in the pocket against the rush (`pocket_move`): once he is
+    // set, off a dropback that keeps him in the pocket.
+    let rolling = matches!(ps.concept.drop, Drop::Screen | Drop::Bubble | Drop::Boot);
+    let moved = if t >= ps.set_at && ps.extend.is_none() && !rolling {
+        let horizon = clamp(POCKET_SEE + POCKET_SEE_PP * (feel - ts_feel) / 10.0, 0.2, 2.5);
+        pocket_move(sim, ps, qb, s, &rushers[..n_rush], horizon)
+    } else {
+        None
+    };
+    // Footwork: drop, then hang in the pocket or move against the rush.
     // On a play fake (scheme-fit item 3) he meets the back at the mesh and
     // rides the fake before he gets to the top of his drop; he went three
     // and a half yards straight back while the back stood still.
@@ -6210,13 +6489,15 @@ fn quarterback(
         // scrambled no faster than a slow one): he slows only as the
         // sideline stops him, and goes upfield by the same share of what
         // he gains across.
+        // Broken out under the rush he gets away flat out first
+        // (`ESCAPE_PACE`), then works the drill.
         let across = 3.0 * side * EXTEND_AHEAD;
         let y = clamp(me.y + across, 5.0, width() - 5.0);
         let up = 0.6 * EXTEND_AHEAD * ((y - me.y) / across).max(0.0);
-        sim.go_to(qb, v2(me.x + up, y), EXTEND_PACE);
-    } else if pressure > 0.2 {
-        let step = threat.norm().scale(1.0 + 0.01 * feel) + v2(0.6, 0.0);
-        sim.go_to(qb, me + step.scale(2.0), 0.6 + 0.004 * feel);
+        let pace = if t < ps.escape_until { ESCAPE_PACE } else { EXTEND_PACE };
+        sim.go_to(qb, v2(me.x + up, y), pace);
+    } else if let Some((spot, pace)) = moved {
+        sim.go_to(qb, spot, pace);
     } else if ps.concept.drop == Drop::Boot {
         // On the boot he keeps rolling (scheme-fit item 3): outside and
         // working back toward the line, eyes downfield, short of the
@@ -6230,7 +6511,7 @@ fn quarterback(
         let to = me + v2(BOOT_UP, 2.0 * side).scale(BOOT_AHEAD);
         sim.go_to(qb, v2(to.x.min(los - 1.5), clamp(to.y, 5.0, width() - 5.0)), BOOT_PACE);
     } else {
-        let spot = v2(ps.drop_to.x + 0.8, ps.drop_to.y);
+        let spot = ps.hang.unwrap_or(v2(ps.drop_to.x + 0.8, ps.drop_to.y));
         sim.go_to(qb, spot, 0.3);
     }
     let screen = matches!(ps.concept.drop, Drop::Screen | Drop::Bubble);
@@ -6311,6 +6592,14 @@ fn quarterback(
     // He stays on a read until that route has made its break.
     let developing = ps.read < ps.reads.len()
         && matches!(&sim.agents[ps.reads[ps.read]].job, Job::Route { pts, next, .. } if *next == 0 && pts.len() > 1);
+    // His eyes on the rush (`eyes_roll`): his reads wait for them, until
+    // he is set again or the burst out of the pocket is done.
+    if ps.eyes_down && ps.extend.is_some() && t >= ps.escape_until {
+        ps.eyes_down = false;
+    }
+    if ps.eyes_down {
+        ps.read_since += DT;
+    }
     if t - ps.read_since > per_read && !screen && !(developing && t - ps.read_since < 2.0 * per_read) {
         ps.read += 1;
         ps.read_since = t;
@@ -6400,7 +6689,7 @@ fn quarterback(
     // the random stream and the pass's notes change, and `window` reads
     // neither), so they reuse it instead of playing the route forward again.
     let mut wins: [Option<(f64, V2, f64)>; 8] = [None; 8];
-    let looked: &[usize] = if screen || early { &[] } else { cand };
+    let looked: &[usize] = if screen || early || ps.eyes_down { &[] } else { cand };
     for (k, &r) in looked.iter().enumerate() {
         // A back still carrying out the play fake (`Job::Handoff`) is no
         // target until he takes his job in the pass (scheme-fit item 3).
@@ -6544,7 +6833,7 @@ fn quarterback(
     // away. The catch point then decides: a contested catch, a breakup or
     // a pick.
     let ck_at = clock_out + 0.7 * sling.min(0.0);
-    if best.is_none() && (t > ck_at || urgent) && !screen && !early {
+    if best.is_none() && (t > ck_at || urgent) && !screen && !early && !ps.eyes_down {
         let force = t > clock_out + 0.5 - 0.4 * sling.max(0.0) || urgent && soon < 0.5;
         let mut ck: Option<(usize, f64, V2, f64)> = None;
         for (k, &r) in cand.iter().enumerate() {
@@ -7743,17 +8032,37 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         + if grabbing { sim.link(qb, &[Link::PocketFrame]) } else { 0.0 };
     let tk = 0.6 * r.a(Attr::Tackling) + 0.2 * r.whole() + 0.2 * r.a(Attr::Agility) + sim.link(d, &[Link::Length]);
     let seen = sim.sees(qb, r.pos);
+    // His angle on the man who gets to him (the pocket lane): moving away
+    // from him at pace he gets only an arm on him, moving into him he
+    // wraps him up.
+    let qs = qv.len();
+    let angle =
+        if qs > 0.5 { -(r.pos - me).norm().dot(qv.scale(1.0 / qs)) * clamp(qs / ANGLE_SPEED, 0.0, 1.0) } else { 0.0 };
     let logit = -2.4
         + (esc - tk) / 12.0
         + if seen { 0.0 } else { -1.0 }
         + if grabbing { 1.2 } else { 0.0 }
+        + ANGLE_ESC * angle
         + POCKET_ESCAPE
             * (q.a(Attr::PocketPresence) - super::synthetic::typical(sim.level, Position::QB, Attr::PocketPresence))
             / 10.0;
+    pocket_count(4);
     if sim.rng.chance(1.0 / (1.0 + (-logit).exp())) {
         let (rid, qid) = (r.id, q.id);
+        let away = if r.pos.y > me.y { -1.0 } else { 1.0 };
         sim.notes.missed.push((rid, qid));
         sim.agents[d].down_until = t + 0.6;
+        pocket_count(5);
+        // Out of his grasp he spins out of the pocket away from him, eyes
+        // downfield, when that side is open (the pocket lane).
+        if ps.extend.is_none() && !free_near(sim, me, away) {
+            ps.extend = Some((away, t));
+            ps.escape_until = t + ESCAPE_TIME;
+            ps.dodge = None;
+            ps.moves |= 4;
+            pocket_count(3);
+            eyes_roll(sim, ps, qb);
+        }
         return;
     }
     // Sacked. Strip sacks come from the blind side. The man who brings him

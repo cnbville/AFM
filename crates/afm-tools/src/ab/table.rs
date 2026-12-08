@@ -368,7 +368,7 @@ pub fn all() -> Vec<Test> {
         ])
         .sign(1.0)
         .headline()
-        .note("the sack escape reads Elusiveness, Agility and Strength, not Speed"),
+        .note("the sack escape reads Elusiveness, Agility and Strength, and Speed only as his pace away from the man; Speed breaks him out of the pocket"),
         t("qb_height", "qb", "Height (6'0 / 6'3 / 6'5)", qb, drawn(Height, [72.0, 75.0, 77.0]))
             .chain(&["qb_batted", "qb_mid_field", "qb_cmp", "qb_ypa", "qb_sack", "qb_ttt"])
             .real(&[("qb_batted", "qb_ht__batted_per_att"), ("qb_mid_field", "qb_ht__mid_cmp_pct")])
