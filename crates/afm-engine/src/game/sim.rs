@@ -665,6 +665,11 @@ pub struct Engagement {
     pub shed_at: Option<f64>,
     /// The rusher already went to his counter move.
     pub countered: bool,
+    /// Seconds a second blocker was on him in this block, a double team
+    /// (the line chart's `Rep::dbl`): it only counts, and nothing in the
+    /// play reads it.
+    #[serde(default)]
+    pub doubled: f64,
     /// The defender's edge as `update_blocks` last worked it out, with the
     /// blocker, helper, move and edge rusher's arc it was for (it reads only
     /// ratings, links and habits that hold all play). Not saved.
@@ -2958,6 +2963,7 @@ impl<'a> Sim<'a> {
             grab_checked: false,
             shed_at: None,
             countered: false,
+            doubled: 0.0,
             // The pick's edge is the number the first `update_blocks` tick
             // would work out: no helper yet, the same blocker, move and arc,
             // and nothing it reads changes in a play (world speed lane).
@@ -3441,6 +3447,8 @@ impl<'a> Sim<'a> {
             if let Some(h) = e.helper {
                 self.agents[h].grind += DT;
                 self.agents[h].grind_w += DT * (mh + md);
+                // The double team's length, for the line chart only.
+                self.eng[k].doubled += DT;
             }
             // Edge of the defender in rating points. It reads only ratings,
             // links and habits that hold all play, so it is worked out again
