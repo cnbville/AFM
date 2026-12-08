@@ -144,7 +144,11 @@ fn world_division(
     let cached: Option<afm_tools::ab::CollegeTeams> =
         keep.as_ref().and_then(|k| std::fs::read(k).ok()).map(|b| serde_json::from_slice(&b).expect("the teams file"));
     let (mut teams, conf, games) = cached.unwrap_or_else(|| {
-        let t = afm_tools::ab::world_college(path, division);
+        let t = if level == Level::HS {
+            afm_tools::ab::world_hs(path)
+        } else {
+            afm_tools::ab::world_college(path, division)
+        };
         if let Some(k) = &keep {
             std::fs::write(k, serde_json::to_vec(&t).unwrap()).expect("write the teams file");
         }
@@ -154,14 +158,38 @@ fn world_division(
     // has none.
     afm_tools::ab::own_league(&mut teams, level);
     // And their next safeties taught the nickel, as the next spring's
-    // listing gives them (a kept file from before it).
-    afm_tools::ab::sub_safeties(&mut teams);
-    // And their coordinators' dime habits (the same).
-    afm_tools::ab::dime_habits(&mut teams);
+    // listing gives them (a kept file from before it), and their
+    // coordinators' dime habits (the same): college only, as a world's
+    // high schools have neither.
+    if level != Level::HS {
+        afm_tools::ab::sub_safeties(&mut teams);
+        afm_tools::ab::dime_habits(&mut teams);
+    }
     eprintln!("{} {division} programs from the world, {} games between them", teams.len(), games.len());
     let sched =
         if std::env::var("AFM_CONF").is_ok() || games.is_empty() { conference_games(&conf, seed) } else { games };
     (teams, sched)
+}
+
+/// Each team's starters' overall (its depth chart's, every position but the
+/// kickers and the snapper), averaged.
+fn starters_overall(teams: &[afm_engine::game::GameTeam]) -> Vec<f64> {
+    use afm_engine::game::roster::{depth_chart, starters};
+    use afm_engine::positions::Position as P;
+    teams
+        .iter()
+        .map(|t| {
+            let d = depth_chart(t, 99.0);
+            let (mut sum, mut n) = (0.0f64, 0.0f64);
+            for pos in P::ALL.into_iter().filter(|p| !matches!(p, P::K | P::P | P::LS)) {
+                for &i in d.list(pos).iter().take(starters(pos)) {
+                    sum += afm_engine::positions::overall_for(pos, &t.players[i].attrs);
+                    n += 1.0;
+                }
+            }
+            sum / n.max(1.0)
+        })
+        .collect()
 }
 
 /// Each team's strength in points a game from the games' margins, by least
@@ -275,7 +303,7 @@ fn main() {
     // `ab_check` and `fit_check` read it).
     let (mut teams, sched) = match (std::env::var("AFM_ROSTERS"), std::env::var("AFM_AB_WORLD")) {
         (Ok(path), _) => world_rosters(&path, level, seed),
-        (_, Ok(path)) if level.is_college() => world_division(&path, division, level, seed),
+        (_, Ok(path)) if level.is_college() || level == Level::HS => world_division(&path, division, level, seed),
         (_, Ok(path)) if level == Level::NFL => {
             let w = afm_tools::ab::world_nfl(&path);
             assert_eq!(w.len(), 32, "a world with 32 NFL clubs");
@@ -350,6 +378,59 @@ fn main() {
             }
             println!("{line}");
         }
+    }
+    // AFM_STRETCH=2: every team moved away from the league's mean by that
+    // many times its starters' gap to it, in every rating of every man
+    // (audit item 7: would a world's high schools as far apart as real ones
+    // give real margins and scores?). A measure only.
+    if let Some(k) = std::env::var("AFM_STRETCH").ok().and_then(|v| v.parse::<f64>().ok()) {
+        use afm_engine::attributes::Attr;
+        let q = starters_overall(&teams);
+        let m = q.iter().sum::<f64>() / q.len().max(1) as f64;
+        for (t, qt) in teams.iter_mut().zip(&q) {
+            let d = (k - 1.0) * (qt - m);
+            for p in &mut t.players {
+                for a in Attr::ALL {
+                    let v = p.attrs.get(a);
+                    p.attrs.set(
+                        a,
+                        (v + d).clamp(afm_engine::attributes::MIN_RATING, afm_engine::attributes::RATING_BOUND),
+                    );
+                }
+            }
+        }
+    }
+    // AFM_SPREAD=1: how far apart the teams are, each team's starters'
+    // overall (every position but the kickers and the snapper) averaged,
+    // and its spread across the teams (audit item 7: are a world's high
+    // schools too alike?).
+    if std::env::var("AFM_SPREAD").is_ok() {
+        let mut q = starters_overall(&teams);
+        // By the size of the team each dresses, in fifths.
+        let mut by: Vec<(usize, f64)> = teams.iter().map(|t| t.players.len()).zip(q.iter().copied()).collect();
+        by.sort_by_key(|x| x.0);
+        let fifth = by.len().div_ceil(5).max(1);
+        let parts: Vec<String> = by
+            .chunks(fifth)
+            .map(|c| {
+                let n = c.len() as f64;
+                format!("{}-{} men {:.1}", c[0].0, c[c.len() - 1].0, c.iter().map(|x| x.1).sum::<f64>() / n)
+            })
+            .collect();
+        println!("teams' starters overall by the size of the team dressed: {}", parts.join(" | "));
+        q.sort_by(|a, b| a.total_cmp(b));
+        let m = q.iter().sum::<f64>() / q.len().max(1) as f64;
+        let sd = (q.iter().map(|x| (x - m).powi(2)).sum::<f64>() / q.len().max(1) as f64).sqrt();
+        let at = |f: f64| q[((q.len() - 1) as f64 * f).round() as usize];
+        println!(
+            "teams' starters overall: mean {m:.1}, sd {sd:.2} | 1st pct {:.1}, 10th {:.1}, 50th {:.1}, 90th {:.1}, 99th {:.1} ({} teams)",
+            at(0.01),
+            at(0.1),
+            at(0.5),
+            at(0.9),
+            at(0.99),
+            q.len()
+        );
     }
     // AFM_TYPICAL="OT,IOL;RB:Speed,Acceleration;LB:weight": every player at
     // those positions moved by the gap between the teams' starters there and
@@ -575,6 +656,16 @@ fn main() {
                 None => quick_game_in(home, &teams[a], level, seed, Default::default(), venue),
             };
             r.replay = None;
+            // AFM_LINES_ONLY=1 keeps only the box score and the players'
+            // lines (a whole state's season of high school games, audit item
+            // 7: the plays of 140,000 games don't fit in memory), so only
+            // the season reads mean anything.
+            if std::env::var("AFM_LINES_ONLY").is_ok() {
+                r.stats.plays = Vec::new();
+                r.log = Vec::new();
+                r.decisions = Vec::new();
+                r.frames = Vec::new();
+            }
             r
         })
         .collect();
@@ -662,6 +753,31 @@ fn main() {
             pct(recv.clone(), 0.9),
             pct(recv, 0.99),
             lead_rec,
+        );
+        // The year's leaders and the men at the top of each line (audit item
+        // 7: a high school season's national leaders, as MaxPreps keeps
+        // them): the best, the 10th best and the 100th best season a year.
+        let tops = |k: usize| {
+            let mut out = [0.0f64; 3];
+            for &y in &full {
+                let mut v: Vec<f64> = lines(y).map(|(_, x)| x[k]).collect();
+                v.sort_by(|a, b| b.total_cmp(a));
+                for (o, i) in out.iter_mut().zip([0usize, 9, 99]) {
+                    *o += v.get(i).copied().unwrap_or(0.0) / ny;
+                }
+            }
+            format!("{:.0} / {:.0} / {:.0}", out[0], out[1], out[2])
+        };
+        println!(
+            "season leaders a year (1st / 10th / 100th): passing yards {} | receiving yards {} | rushing yards {} | sacks {} | tackles for loss {} | interceptions {} | 1,500-yard receivers {:.1}, 4,000-yard passers {:.1}",
+            tops(4),
+            tops(2),
+            tops(0),
+            tops(10),
+            tops(11),
+            tops(12),
+            count(&|_, v| v[2] >= 1500.0),
+            count(&|_, v| v[4] >= 4000.0),
         );
         // The Heisman voters' read of each line alone (item 5; no team,
         // hype or region): production as `world::college::production` reads
@@ -2215,8 +2331,10 @@ fn main() {
     // colleges), and how far apart its teams are: each team's strength in
     // points a game from the margins (`team_ratings`), and a game's own
     // luck about it.
-    if level.is_college() {
+    if level.is_college() || level == Level::HS {
         let cs: Value = serde_json::from_str(include_str!("../../../../data/real-world/college_scores.json")).unwrap();
+        // High school's (audit item 7): MaxPreps' scores of the 2020s.
+        let hs: Value = serde_json::from_str(include_str!("../../../../data/real-world/hs_scores.json")).unwrap();
         let key = match division {
             "FBS" => "fbs",
             "FCS" => "fcs",
@@ -2224,7 +2342,8 @@ fn main() {
             "D3" => "iii",
             _ => "none",
         };
-        let d = &cs["divisions"][key]["all"];
+        let d = if level == Level::HS { &hs["all"] } else { &cs["divisions"][key]["all"] };
+        let division = if level == Level::HS { "HS" } else { division };
         let margins: Vec<(usize, usize, f64)> = results
             .iter()
             .enumerate()
@@ -2236,13 +2355,18 @@ fn main() {
         let abs: Vec<f64> = margins.iter().map(|m| m.2.abs()).collect();
         let share = |f: &dyn Fn(f64) -> bool| abs.iter().filter(|&&x| f(x)).count() as f64 / abs.len().max(1) as f64;
         let shutouts = pts.iter().filter(|&&p| p == 0.0).count() as f64 / pts.len().max(1) as f64;
-        println!("{:<28} {:>9} {:>9}", format!("{division} games (CFBD)"), "engine", "real");
+        println!("{:<28} {:>9} {:>9}", format!("{division} games (CFBD, MaxPreps)"), "engine", "real");
         row("points", mean, d["points_per_team_game"].as_f64());
         row("points sd", sd, d["points_sd"].as_f64());
         row("decided by 8 or less", share(&|x| x <= 8.0), d["decided_by_8_or_less"].as_f64());
         row("decided by 28 or more", share(&|x| x >= 28.0), d["decided_by_28_plus"].as_f64());
         row("shutouts a team game", shutouts, d["shutout_share_of_team_games"].as_f64());
         row("margin either way", abs.iter().sum::<f64>() / abs.len().max(1) as f64, d["margin_abs"].as_f64());
+        let n = results.len().max(1) as f64;
+        let hi = results.iter().map(|r| r.stats.score[0].max(r.stats.score[1]) as f64).sum::<f64>() / n;
+        let lo = results.iter().map(|r| r.stats.score[0].min(r.stats.score[1]) as f64).sum::<f64>() / n;
+        row("the winner's points", hi, d["winner_points"].as_f64());
+        row("the loser's points", lo, d["loser_points"].as_f64());
         let (r, home, luck) = team_ratings(&margins, teams.len());
         let mut played: Vec<usize> = margins.iter().flat_map(|m| [m.0, m.1]).collect();
         played.sort_unstable();
