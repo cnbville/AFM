@@ -5722,6 +5722,19 @@
   "title": "Coach life CL4: life events",
   "tldr": "Your coach's life now moves on: get engaged, marry in the offseason, raise children you name, and see your parents grow older. Home matters too, because a marriage strained by the job can end."
  },
+ "873": {
+  "auto": false,
+  "bullets": [
+   "The other side's Hail Mary, end zone shot or lateral play at the end of a half now stops for your defense's call.",
+   "Your staff's call is shown first, as on any other snap.",
+   "The snap counts as yours on the game page and the morning after."
+  ],
+  "h": "a17ed6b527c2",
+  "look": "a live game with every snap stopping, at the end of the first half.",
+  "players": true,
+  "title": "Fix main's four failing Full tests at their causes",
+  "tldr": "When you call a game yourself, your defense now calls the other team's last-second Hail Mary too."
+ },
  "874": {
   "auto": true,
   "bullets": [],
@@ -5762,5 +5775,19 @@
   "players": true,
   "title": "Coach life CL5: home reaches work",
   "tldr": "Your life at home now reaches your work: a good home helps you shake off a bad week, and a run-down, stressed coach sees less on film and on the road."
+ },
+ "878": {
+  "auto": false,
+  "bullets": [
+   "Official visit weekends end with dinner at your house, and how your partner gets on with a recruit's family can help or hurt his decision.",
+   "On Thanksgiving week you choose where the players who can't get home eat: your house, your staff's homes or the team meal.",
+   "Your staff's families take your partner in after a move, and sometimes she hears about a player's trouble before he tells you.",
+   "A son who lives with you starts high school in your town, moves with you, and wants to play for you. Start him over a better player and people notice."
+  ],
+  "h": "adf4ae6081a5",
+  "look": "your inbox after an official visit weekend, and the Thanksgiving question in late November.",
+  "players": true,
+  "title": "Coach life CL6: your family in the program",
+  "tldr": "Your family is now part of your program: your partner hosts recruits' families on official visits, your players eat at your table on Thanksgiving, and your son can grow up to play for you."
  }
 }

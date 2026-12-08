@@ -8,6 +8,19 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.832 (8 Dec, shipped): fix main's four failing Full tests at their causes (PR #873), coach life CL6: your family in the program (PR #878)
+**TLDR:** 2 changes ship together. When you call a game yourself, your defense now calls the other team's last-second Hail Mary too. Your family is now part of your program: your partner hosts recruits' families on official visits, your players eat at your table on Thanksgiving, and your son can grow up to play for you.
+- Fix main's four failing Full tests at their causes (PR #873): When you call a game yourself, your defense now calls the other team's last-second Hail Mary too.
+- The other side's Hail Mary, end zone shot or lateral play at the end of a half now stops for your defense's call. (PR #873)
+- Your staff's call is shown first, as on any other snap. (PR #873)
+- The snap counts as yours on the game page and the morning after. (PR #873)
+- Coach life CL6: your family in the program (PR #878): Your family is now part of your program: your partner hosts recruits' families on official visits, your players eat at your table on Thanksgiving, and your son can grow up to play for you.
+- Official visit weekends end with dinner at your house, and how your partner gets on with a recruit's family can help or hurt his decision. (PR #878)
+- On Thanksgiving week you choose where the players who can't get home eat: your house, your staff's homes or the team meal. (PR #878)
+- Your staff's families take your partner in after a move, and sometimes she hears about a player's trouble before he tells you. (PR #878)
+- A son who lives with you starts high school in your town, moves with you, and wants to play for you. Start him over a better player and people notice. (PR #878)
+- Look at: a live game with every snap stopping, at the end of the first half. (PR #873) your inbox after an official visit weekend, and the Thanksgiving question in late November. (PR #878)
+
 ## 0.2.830 (8 Dec, shipped): coach life CL4: life events (PR #872), realism audit item 7: measure high school scoring on the world (traced, not built) (PR #876), coach life CL5: home reaches work (PR #877)
 **TLDR:** 3 changes ship together. Your coach's life now moves on: get engaged, marry in the offseason, raise children you name, and see your parents grow older. Home matters too, because a marriage strained by the job can end. Realism audit item 7: measure high school scoring on the world (traced, not built) Plus 1 more below.
 - Coach life CL4: life events (PR #872): Your coach's life now moves on: get engaged, marry in the offseason, raise children you name, and see your parents grow older. Home matters too, because a marriage strained by the job can end.
