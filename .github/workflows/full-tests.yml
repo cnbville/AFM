@@ -48,7 +48,13 @@ jobs:
       fail-fast: false
       # Each shard builds its libraries with the same packages its tests pick,
       # so the test step reuses them (afm-tools turns on the engine's debug
-      # feature only when it is picked).
+      # feature only when it is picked). `engine` builds the engine alone the
+      # way those packages build it: with afm-ai, whose ureq turns on more of
+      # syn's features for the proc macros the engine uses too, and with the
+      # debug feature wherever afm-tools or afm-reader is in. Any other set
+      # would be another build of the engine, and the steps after would
+      # compile it again beside everything else (heavy_step.py
+      # --engine-built stops them if they start to).
       matrix:
         include:
           # The unit tests of every crate and the doc tests, except the
@@ -56,37 +62,51 @@ jobs:
           # world each).
           - part: units-core
             packages: --workspace
+            engine: -p afm-engine -p afm-ai --features afm-engine/debug
+            engine_tests: true
           - part: units-game-a
             packages: --workspace
+            engine: -p afm-engine -p afm-ai --features afm-engine/debug
           - part: units-game-b
             packages: --workspace
+            engine: -p afm-engine -p afm-ai --features afm-engine/debug
           - part: units-game-c
             packages: --workspace
+            engine: -p afm-engine -p afm-ai --features afm-engine/debug
           # The game's screen tests: each small world is built once per shard
           # and opened from its file by every test that asks for it, so files
           # that share a world share a shard.
           - part: screens-1
             packages: -p afm-game
+            engine: -p afm-engine -p afm-ai
           - part: screens-2
             packages: -p afm-game
+            engine: -p afm-engine -p afm-ai
           - part: screens-3
             packages: -p afm-game
+            engine: -p afm-engine -p afm-ai
           - part: screens-4
             packages: -p afm-game
+            engine: -p afm-engine -p afm-ai
           - part: screens-5
             packages: -p afm-game
+            engine: -p afm-engine -p afm-ai
           # Every other integration test: the world reader's book, the
           # national class and the match engine checks (worlds-misc), the
           # three world tests that build their own world, and the fourteen
           # that share one full-size world.
           - part: worlds-misc
             packages: --workspace --exclude afm-game
+            engine: -p afm-engine -p afm-ai --features afm-engine/debug
           - part: worlds-own-1
             packages: --workspace --exclude afm-game
+            engine: -p afm-engine -p afm-ai --features afm-engine/debug
           - part: worlds-own-2
             packages: --workspace --exclude afm-game
+            engine: -p afm-engine -p afm-ai --features afm-engine/debug
           - part: worlds-shared
             packages: --workspace --exclude afm-game
+            engine: -p afm-engine -p afm-ai --features afm-engine/debug
     name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -98,13 +118,46 @@ jobs:
         with:
           shared-key: test
           save-if: false
-      # The engine lib and its unit-test binary each take about 8 GB to compile.
-      # Building the libraries first keeps the two from compiling at once.
-      - run: cargo build ${{ matrix.packages }} --lib --profile test
+      # The machine, in the log: some runners shut down mid-build.
+      - run: nproc; free -m; df -h / /mnt || true
+      # The same memory fix as the quick check (ci.yml, PR #857). The engine
+      # is one crate of about 450,000 lines: at opt-level 3 its library peaks
+      # at about 13.5 GB to compile and its unit-test binary at about 17.7 GB
+      # (rustc 1.100.1, 2026-12-07), more than this machine's 16 GB of memory
+      # and 3 GB of swap. Out of memory, GitHub shuts the machine down (exit
+      # code 143; units-core and screens-5 on the 2026-12-07 nightly). 12 GB
+      # more swap on its disk gives the engine room.
+      - name: More swap
+        run: |
+          sudo fallocate -l 12G /swapfile-engine
+          sudo chmod 600 /swapfile-engine
+          sudo mkswap /swapfile-engine
+          sudo swapon /swapfile-engine
+          free -m
+      # A compile beside either of the engine's two needs more again, so each
+      # of them compiles alone, then the rest. heavy_step.py writes the
+      # memory in use every 30 seconds.
+      - name: The engine's library, alone
+        run: python3 .github/scripts/heavy_step.py -- cargo build ${{ matrix.engine }} --lib --profile test
+      - name: The other libraries
+        run: python3 .github/scripts/heavy_step.py --engine-built -- cargo build ${{ matrix.packages }} --lib --profile test
+      # Only units-core runs the engine's own unit tests. Alone at -j 4 their
+      # build peaks at about 18.7 GB, 3 GB or more of it in swap, and with the
+      # compiler's four code-generation threads all working in swap the
+      # runner can starve and drop ("lost communication with the server":
+      # units-core on 2026-12-08, and the quick check on main's 415f2dd).
+      # -j 1 runs one code-generation thread at a time, so less of the build
+      # is in memory at once; it takes longer, and the binary is the same.
+      - name: The engine's unit tests, built alone
+        if: matrix.engine_tests
+        run: python3 .github/scripts/heavy_step.py -- cargo test ${{ matrix.engine }} --lib --no-run -j 1
       # Every test binary runs even when one fails, so a run names every
       # failing test, not only the first. The game's screen tests build each
       # small world once and share it through this folder (new to each run,
-      # so no world outlives the code that built it).
-      - run: .github/scripts/full-tests-shard.sh ${{ matrix.part }}
+      # so no world outlives the code that built it). The world tests are
+      # long, so the memory line comes once a minute.
+      - name: Tests
+        run: python3 .github/scripts/heavy_step.py --engine-built -- .github/scripts/full-tests-shard.sh ${{ matrix.part }}
         env:
           AFM_TEST_WORLDS: ${{ runner.temp }}/test-worlds
+          MEMORY_EVERY: "60"
