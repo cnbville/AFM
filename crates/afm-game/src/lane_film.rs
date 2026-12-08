@@ -202,8 +202,9 @@ fn dt(d: afm_engine::calendar::Date) -> String {
     date_text(d)
 }
 
-/// Your eye today in a word, and as a share (SK59).
-fn eye_today(w: &World) -> (String, f64) {
+/// Your eye today in a word, and as a share (SK59), and why it tires
+/// sooner when you're run down or the job's on your mind (coach life CL5).
+fn eye_today(w: &World) -> (String, f64, Option<&'static str>) {
     let t = time::tiredness(w);
     let word = match t {
         x if x < 0.05 => "Fresh",
@@ -212,7 +213,7 @@ fn eye_today(w: &World) -> (String, f64) {
         x if x < 0.8 => "Tired",
         _ => "Spent",
     };
-    (word.to_string(), ((1.0 - t) * 100.0).round())
+    (word.to_string(), ((1.0 - t) * 100.0).round(), time::tired_why(w))
 }
 
 // ------------------------------------------------------------ the home
@@ -229,10 +230,18 @@ fn home(w: &World) -> Value {
     let (recruit, prep) = time::base(w);
     let budget = time::budget(w);
     let used = time::used(w);
-    let (eye_word, eye_pct) = eye_today(w);
+    let (eye_word, eye_pct, eye_why) = eye_today(w);
     let fr = &w.scouting.film;
     let ethic = time::ethic(w);
-    let fresh = 3.0 + 0.1 * (ethic - 10.0);
+    // Fewer fresh hours when you're run down (coach life CL5).
+    let fresh = time::fresh_hours(w);
+    // How things are at home: your home reading (coach life CL1), not the
+    // film room's wear.
+    let alone = !afm_engine::world::folk::you::lives_with(w);
+    let home_now = afm_engine::world::folk::you::readings(w)
+        .map(|x| x.2)
+        .or_else(|| w.career.as_ref().map(|c| c.family.mood))
+        .unwrap_or(0.6);
     let wear = fr.wear;
     // What waits, in the queue's order (Up and Down move it), then the
     // newest of what's done; a man gone from the game drops off.
@@ -347,6 +356,7 @@ fn home(w: &World) -> Value {
         "today": (time::today(w) * 10.0).round() / 10.0,
         "eye_word": eye_word,
         "eye_pct": eye_pct,
+        "eye_why": eye_why,
         "rested": time::rested(w),
         "rest_until": fr.rest_until.map(dt),
         "work": fr.work.key(),
@@ -356,7 +366,9 @@ fn home(w: &World) -> Value {
         "fresh": (fresh * 10.0).round() / 10.0,
         "wear": wear,
         "wear_word": match wear { x if x < 0.2 => "Fresh", x if x < 0.45 => "Carrying it", x if x < 0.7 => "Worn", _ => "Running on empty" },
-        "home_word": match wear { x if x < 0.3 => "Fine", x if x < 0.6 => "Missing you", x if x < 0.85 => "Strained", _ => "At breaking point" },
+        "fresh_why": time::tired_why(w),
+        "home_word": afm_engine::world::folk::you::home_words(home_now, alone),
+        "home_sub": if alone { "just you at home" } else { "a good home helps you rest and eases the job" },
         "queue": queue,
         "reports": reports,
         "by_pos": by_pos,
@@ -584,7 +596,7 @@ fn session_view(w: &World) -> Value {
     let Some(s) = w.scouting.film.open.as_ref() else { return json!({ "open": false }) };
     let at = s.at.min(s.snaps.len().saturating_sub(1));
     let snap = &s.snaps[at];
-    let (eye_word, eye_pct) = eye_today(w);
+    let (eye_word, eye_pct, eye_why) = eye_today(w);
     // The stills as far as the tape has played: the snap; to the stop for a
     // call; all three once it has played.
     let shown = match s.step {
@@ -743,6 +755,7 @@ fn session_view(w: &World) -> Value {
         "today": (time::today(w) * 10.0).round() / 10.0,
         "eye_word": eye_word,
         "eye_pct": eye_pct,
+        "eye_why": eye_why,
         "reads": reads,
         "speed": speed_line(w, s),
         "hints": hints,

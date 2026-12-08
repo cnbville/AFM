@@ -13,11 +13,20 @@
 //!   your doctor pushing you to step down. Your health never ends your
 //!   career: only you do (Cain, 2026-10-19).
 //!
+//! - Home reaches work (lane CL5): a good home takes stress off faster
+//!   and gives the nights at home more of your energy back, a strained one
+//!   the opposite and weighs on you itself (`home_pull`; living alone, a
+//!   week's dates do half of that by how she feels, `dating_pull`); weeks
+//!   run down can send you home worn out, the one exhaustion roll
+//!   (`worn_roll`, which took in the film room's own); being run down
+//!   and having the job on your mind tire your eye on film and on the road
+//!   (`run_down`, `on_your_mind`, read by `scouting/film/time.rs`,
+//!   `tiredness`); and the stress you carry over the weeks, not one bad
+//!   week, builds toward a health scare and leave (`built_stress`).
+//!
 //! Nothing here reads or moves your coach's ratings: Cain designs those
-//! himself. Home reaching work (stress and energy into the film room's
-//! tiredness and toward the health roll) is lane CL5, the people you live
-//! with lane CL2, and the You page lane CS1. Every size here is Claude's,
-//! proposed, not confirmed.
+//! himself. The people you live with are lane CL2, and the You page lane
+//! CS1. Every size here is Claude's, proposed, not confirmed.
 
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::world::World;
@@ -43,6 +52,30 @@ const KEEP_WEEKS: usize = 156;
 pub(crate) const PUSH: u64 = 0x4EA1_7400;
 /// Why you left a job you stepped away from for your health.
 pub const STEPPED_AWAY: &str = "stepped away for health reasons";
+/// A rested man's energy (where your readings start): below it you are
+/// run down (lane CL5).
+pub const RESTED: f32 = 0.85;
+/// Stress past this is on your mind at work (lane CL5): it reaches your
+/// eye, fully at `MIND_FULL`.
+pub const MIND_FROM: f32 = 0.5;
+pub const MIND_FULL: f32 = 0.9;
+/// The weeks of stress the health roll reads (lane CL5): about a season's
+/// worth, so a long hard stretch builds toward a scare and one bad week
+/// doesn't.
+pub const BUILT_WEEKS: usize = 12;
+/// How home reaches your stress (lane CL5): a good home takes stress off up
+/// to this much faster (and a strained one this much slower), and a
+/// strained home adds up to `HOME_WEIGHS` to where your stress settles.
+pub const HOME_EASES: f32 = 0.5;
+pub const HOME_WEIGHS: f32 = 0.06;
+/// How home reaches your energy (lane CL5): a night at home gives up to
+/// this much more of it back in a good home (and less in a strained one).
+pub const HOME_RESTS: f32 = 0.4;
+/// Run down past this (lane CL5), the Friday roll can send you home worn
+/// out, at `WORN_RATE` x how far past it a week; `WORN_DAYS` at home.
+pub const WORN_FROM: f32 = 0.6;
+pub const WORN_RATE: f64 = 0.5;
+pub const WORN_DAYS: i32 = 4;
 
 /// Where one of your nights went.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -137,7 +170,8 @@ pub struct Week {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Episode {
     pub date: Date,
-    /// 0 a few days off, 1 weeks of leave, 2 your doctor's warning.
+    /// 0 a few days off, 1 weeks of leave, 2 your doctor's warning, 3 sent
+    /// home worn out (lane CL5, `WORN`).
     pub kind: u8,
     /// What happened, in your inbox's words.
     pub what: String,
@@ -247,6 +281,45 @@ fn stand_in(w: &World, e: Employer) -> Option<usize> {
 /// with you all or half the time (your people, lane CL2).
 pub fn lives_with(w: &World) -> bool {
     super::your_people::lives_with(w)
+}
+
+/// How home reaches work (lane CL5), -1 to 1: 0 at a home reading of 0.5,
+/// 1 at the best, -1 at the worst. Nobody at home: 0 (the household's mood
+/// is only yours to carry when someone shares it).
+pub fn home_pull(home: f32, alone: bool) -> f32 {
+    if alone { 0.0 } else { ((home - 0.5) * 2.0).clamp(-1.0, 1.0) }
+}
+
+/// What a week's dates do for you living alone (lane CL5), half of what a
+/// home can: -0.5 to 0.5 by how she feels about it (0 at 0.55, between
+/// where she'd stop at a second date and where she ends it, and where it is
+/// going well). Nobody you're seeing: 0.
+fn dating_pull(w: &World) -> f32 {
+    super::dating::seeing(w).map_or(0.0, |s| DATE_PULL * ((s.feel - 0.55) / 0.3).clamp(-1.0, 1.0))
+}
+
+/// How much of a home's pull a week of dates has (lane CL5).
+pub const DATE_PULL: f32 = 0.5;
+
+/// How run down you are, 0-1 (lane CL5): 0 at a rested man's energy or
+/// more, 1 with none left. Nothing before your readings are set.
+pub fn run_down(w: &World) -> f32 {
+    readings(w).map_or(0.0, |(_, e, _)| ((RESTED - e) / RESTED).clamp(0.0, 1.0))
+}
+
+/// How much the job is on your mind at work, 0-1 (lane CL5): nothing up to
+/// a stress of `MIND_FROM`, all of it from `MIND_FULL`.
+pub fn on_your_mind(w: &World) -> f32 {
+    readings(w).map_or(0.0, |(s, ..)| ((s - MIND_FROM) / (MIND_FULL - MIND_FROM)).clamp(0.0, 1.0))
+}
+
+/// The stress you have carried (lane CL5): the readings of the last
+/// `BUILT_WEEKS` weeks as they ended and today's, averaged. What the health
+/// roll reads: a season of it builds toward a scare, one bad week doesn't.
+pub fn built_stress(w: &World) -> f32 {
+    let Some(l) = life(w).filter(|l| l.set) else { return 0.0 };
+    let past: Vec<f32> = l.weeks.iter().rev().take(BUILT_WEEKS).map(|x| x.stress).collect();
+    (past.iter().sum::<f32>() + l.stress) / (past.len() + 1) as f32
 }
 
 pub fn stress_words(s: f32) -> &'static str {
@@ -701,19 +774,30 @@ fn week_turns(w: &mut World, d: Date) {
     let target = target_stress(w, d);
     let rec = record(w);
     let alone = !lives_with(w);
+    // Someone you're seeing, on a week you went out (lane CL5).
+    let dated = if out > 0 { dating_pull(w) } else { 0.0 };
     let Some(c) = w.career.as_mut() else { return };
     let base = c.family.mood;
     let l = &mut c.life;
+    // How home reaches work this week (lane CL5): home as the week began,
+    // or, living alone, the dates of the week.
+    let pull = if alone { dated } else { home_pull(l.home, false) };
     // A week's results: a loss weighs, a win lifts a little.
     let (w0, l0) = if rec.0 + rec.1 < l.record.0 + l.record.1 { (0, 0) } else { l.record };
     let bump = 0.06 * rec.1.saturating_sub(l0) as f32 - 0.03 * rec.0.saturating_sub(w0) as f32;
     l.record = rec;
-    l.stress = (l.stress + 0.3 * (target - l.stress) + bump).clamp(0.02, 0.98);
+    // A strained home weighs on you itself, and a good one takes the job's
+    // stress off faster (a strained one slower).
+    let target = (target + HOME_WEIGHS * (-pull).max(0.0)).min(0.95);
+    let rate = if target < l.stress { 0.3 * (1.0 + HOME_EASES * pull) } else { 0.3 };
+    l.stress = (l.stress + rate * (target - l.stress) + bump).clamp(0.02, 0.98);
     // Energy: the hours past a light week wear it down, nights at home
-    // bring it back, and so does sleep alone a little.
+    // bring it back (more of it in a good home, less in a strained one),
+    // and so does sleep alone a little.
     let rest = rested as f32 / n;
     let load = ((hours - OFFICE_FREE) / 40.0).max(0.0) * (n / 7.0);
-    l.energy = (l.energy - 0.06 * load + (0.03 + 0.2 * rest) * (1.0 - l.energy)).clamp(0.05, 1.0);
+    let back = 0.03 + 0.2 * rest * (1.0 + HOME_RESTS * pull);
+    l.energy = (l.energy - 0.06 * load + back * (1.0 - l.energy)).clamp(0.05, 1.0);
     // Home: the household's mood, and the time you give the people you live
     // with against what a week needs (two evenings in season, four out).
     let time = if alone {
@@ -759,6 +843,9 @@ fn week_turns(w: &mut World, d: Date) {
 /// every coach's does (`life::coaches_week`): exhaustion at any age, heart
 /// trouble from the fifties. Most are a few days off, some weeks of leave,
 /// a few your doctor's warning. No roll while you're out, or between jobs.
+/// The stress it reads is the stress you have carried over the last weeks
+/// (lane CL5, `built_stress`), and the more of it, the more of what comes
+/// is leave or the warning rather than a few days.
 fn health_week(w: &mut World, d: Date) {
     let Some(c) = w.career.as_ref() else { return };
     if !c.life.set || out_on(w, d).is_some() {
@@ -768,22 +855,50 @@ fn health_week(w: &mut World, d: Date) {
     if w.coaches[me].job.is_none() {
         return;
     }
+    if worn_roll(w, d, me) {
+        return;
+    }
+    let Some(c) = w.career.as_ref() else { return };
     let age = c.you.age_on(d) as f64;
-    let stress = c.life.stress as f64;
+    let stress = built_stress(w) as f64;
     let risk = 0.004 + 0.0006 * (age - 45.0).max(0.0) + 0.006 * stress;
     if super::roll(w, 0x40EA ^ d.0 as u64, me as u64) >= risk / 52.0 {
         return;
     }
     let u = super::roll(w, 0x40EB ^ d.0 as u64, me as u64);
-    let kind = if u < 0.55 {
+    // A few days off up to a carried stress of 0.5 (55%), down to about
+    // 43% at the most: the rest is leave and the warning, 35 to 10.
+    let few = 0.55 - 0.25 * (stress - 0.5).max(0.0);
+    let kind = if u < few {
         0
-    } else if u < 0.9 {
+    } else if u < few + (1.0 - few) * 0.35 / 0.45 {
         1
     } else {
         2
     };
     episode(w, d, kind);
 }
+
+/// Run down (lane CL5): weeks of long hours with too few nights of rest
+/// can send you home worn out for a few days, your work back to a steady
+/// week. The one exhaustion roll: the film room's own (on its wear) went
+/// into it, so its chance is the film room's old size on your energy.
+/// Sandbox mode's fresh eye never wears you out.
+fn worn_roll(w: &mut World, d: Date, me: usize) -> bool {
+    if w.sandbox(crate::world::sandbox::Switch::FreshEye) {
+        return false;
+    }
+    let chance = WORN_RATE * (run_down(w) - WORN_FROM).max(0.0) as f64;
+    if chance <= 0.0 || super::roll(w, 0x40ED ^ d.0 as u64, me as u64) >= chance {
+        return false;
+    }
+    w.scouting.film.work = crate::world::scouting::film::time::Work::Steady;
+    episode(w, d, WORN);
+    true
+}
+
+/// The kind of a health episode when you're sent home worn out (lane CL5).
+pub const WORN: u8 = 3;
 
 /// A health episode of yours: you're out from today, your staff has your
 /// team's games, and the world's health log has it like any coach's.
@@ -793,6 +908,7 @@ pub(crate) fn episode(w: &mut World, d: Date, kind: u8) {
     let age = c.you.age_on(d);
     let days = match kind {
         1 => 28 + (super::roll(w, 0x40EC ^ d.0 as u64, me as u64) * 28.0) as i32,
+        WORN => WORN_DAYS,
         _ => 5,
     };
     let back = d.add(days);
@@ -809,6 +925,12 @@ pub(crate) fn episode(w: &mut World, d: Date, kind: u8) {
             "is on medical leave after a heart procedure",
         ),
         1 => (format!("You're on medical leave, back on {when}."), "is on medical leave"),
+        WORN => (
+            format!(
+                "You were sent home worn out after weeks of long nights and too little rest. Your doctor wants you home until {when}, and your week back is a steady one."
+            ),
+            "was sent home worn out and missed a few days",
+        ),
         _ => (
             format!(
                 "Chest pains put you in the hospital. The tests came back clear this time, and your doctor wants you home until {when}."
@@ -840,7 +962,8 @@ pub(crate) fn episode(w: &mut World, d: Date, kind: u8) {
         Some(x) => format!("{you_what} {x}"),
         None => you_what,
     };
-    super::post_mine(w, d, Loudness::Big, false, "life: health", &text);
+    let loud = if kind == WORN { Loudness::Medium } else { Loudness::Big };
+    super::post_mine(w, d, loud, false, "life: health", &text);
     super::your_people::remember(w, d, super::your_people::Saw::Hospital);
     if kind == 2 {
         push(w, d);

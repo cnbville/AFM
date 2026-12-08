@@ -70,7 +70,7 @@ function frHead(x, sub, extra = "") {
   return `<header class="fm-head"><div><div class="st-label">Film room · ${esc(x.date || "")}</div><h1 class="fm-h1">${esc(sub.title)}</h1><p class="fm-sub">${esc(sub.line)}</p></div>
     <div class="fm-tops">
       <div class="fm-top"><span class="st-label">Film time left this week</span><b>${frH(x.left)}</b>${frBar(pct)}<small>of ${frH(x.budget)}${x.today ? ` · ${frH(x.today)} today` : ""}</small></div>
-      <div class="fm-top"><span class="st-label">Your eye today</span><b>${esc(x.eye_word)}</b>${frBar(x.eye_pct, x.eye_pct < 60 ? "warn" : "")}<small>${x.today >= 3 ? "a long day: things slip by" : "fresh for the first hours"}</small></div>
+      <div class="fm-top"><span class="st-label">Your eye today</span><b>${esc(x.eye_word)}</b>${frBar(x.eye_pct, x.eye_pct < 60 ? "warn" : "")}<small>${x.eye_why ? esc(x.eye_why) : x.today >= 3 ? "a long day: things slip by" : "fresh for the first hours"}</small></div>
       ${extra}
     </div></header>`;
 }
@@ -88,9 +88,9 @@ function frHome(x) {
     ${x.rested ? `<p class="fm-warn">You're home resting until ${esc(x.rest_until)}: no film.</p>` : ""}
     <div class="fm-cells">
       ${frCell("Film this week", `${frH(x.used)} of ${frH(x.budget)}`, why)}
-      ${frCell("Fresh eyes for", frH(x.fresh), "a day, then things slip by")}
-      ${frCell("Wear on you", x.wear_word, "health and burnout")}
-      ${frCell("Home life", x.home_word, "your family")}
+      ${frCell("Fresh eyes for", frH(x.fresh), x.fresh_why ? x.fresh_why : "a day, then things slip by")}
+      ${frCell("Wear on you", x.wear_word, "your eye, and burnout")}
+      ${frCell("Home life", x.home_word, x.home_sub || "your family")}
     </div>`);
   const today = [];
   for (const t of x.trips) {
@@ -343,7 +343,7 @@ function frSession(s) {
   const sheet = s.sheet.length ? `${stTable('class="fm-tbl"', `<tr><th>#</th><th>Game</th><th>Down</th><th>His job</th><th>Result</th><th>You</th>${s.coach ? `<th>${esc(s.coach.name.split(" ").pop())}</th>` : ""}</tr>`, `${s.sheet.map((r) => `<tr><td>${r.no}</td><td class="fm-dim">${esc(r.game)}</td><td>${esc(r.sit)}</td><td>${esc(r.job)}</td><td>${esc(r.result)}</td><td class="${r.you === "Plus" ? "fm-gold" : r.you === "Minus" ? "fm-amber" : ""}">${esc(r.you || "")}</td>${s.coach ? `<td class="fm-dim">${r.his ? `${r.his} noted` : ""}</td>` : ""}</tr>`).join("")}`, { text: true, pin: 2 })}` : `<p class="fm-dim">Fills in as you watch.</p>`;
   const room = s.coach || s.analyst ? frCard("In the room", `<p class="fm-dim">${[s.coach ? `${esc(s.coach.name)}, ${esc(s.coach.job.toLowerCase())}` : "", s.analyst ? `${esc(s.analyst)}, your analyst` : ""].filter(Boolean).join(" · ")}</p>${s.talk.length ? s.talk.map((t) => `<div class="fm-talk"><small>Snap ${t.snap}</small> ${esc(t.text)}</div>`).join("") : '<p class="fm-dim">Quiet so far.</p>'}${s.numbers ? `<div class="fm-tile"><div class="st-label">The analyst's numbers</div>${esc(s.numbers)}</div>` : ""}`) : "";
   const hints = s.hints.length ? frCard("Into the game plan", s.hints.map((h) => `<div class="fm-tile ${h.found ? "gold" : ""}"><div class="st-label">${h.found ? "Caught" : "On this tape"} · ${h.snaps} snap${h.snaps === 1 ? "" : "s"}</div>${esc(h.text)}</div>`).join("")) : "";
-  const head = { date: s.games[0] || "", left: s.left, budget: s.budget, today: s.today, eye_word: s.eye_word, eye_pct: s.eye_pct };
+  const head = { date: s.games[0] || "", left: s.left, budget: s.budget, today: s.today, eye_word: s.eye_word, eye_pct: s.eye_pct, eye_why: s.eye_why };
   const name = s.target.player != null ? frWho(s.target.player, s.name) : esc(s.name);
   return `<div class="pad sl fm">
     ${frHead(head, { title: s.name, line: s.ask ? s.ask.text : "" })}
