@@ -3529,6 +3529,56 @@ const CHILDHOOD_LEAN: f64 = 0.18;
 /// same three held the most talent from 81% to 61% (real 51%).
 const NAME_TIE: f64 = 0.85;
 
+/// A level's typical name (realism audit item 6): about the middle of FBS
+/// (its programs' mean `prestige_rel`, 0.70 on the seed 321 world). Only a
+/// level's typical name is made smaller by the level ([`name_read`]).
+/// Proposed, not confirmed.
+const NAME_TYPICAL: f64 = 0.7;
+
+/// The name a recruit reads in a program (realism audit item 6): its level's
+/// typical name made smaller the lower the level is, as before (`lv` from
+/// [`recruit_level`]), plus how far its own name stands from that typical
+/// one, read at full size at every level. A kid choosing among a division's
+/// schools reads the gap between its winners and its losers as a kid
+/// choosing among FBS schools does. Before, the whole name was scaled by
+/// the level, so a lower division's best and worst names stood half to
+/// three quarters as far apart as FBS's, below a kid's own feel for a
+/// campus and the miles from home, and every lower-division class landed
+/// nearly at random: Division III's starters stood 1.3 overall points apart
+/// from program to program (a random draw gives 0.9, FBS 3.6) and its teams
+/// 7.4 points of margin apart, where real Division III's stand 21.8 apart
+/// and keep their place (a team's margin correlates 0.89 with its last
+/// season's, FBS 0.74; CFBD, Division III 2022-25, FBS 2014-25). A name
+/// stops growing at the top of its division: among FBS's national names at
+/// `NAME_TIE` (dynasty item 8, sized on FBS's titles), below FBS at the old
+/// leader's own size (`LOWER_NAME_TIE`). Below FBS 85% of the leader of 30 years ago is the
+/// middle of the division, not its top, since the parts of a name that
+/// barely differ there (fans, boosters, the stage) fill most of it: the tie
+/// at 85% held a fifth to nearly half of each lower division at one name.
+/// The old leader's size ties a tenth or less, as `NAME_TIE` does about the
+/// top tenth of FBS (seed 321 world). On its own it widens a lower division
+/// only a little (Division III teams 7.4 to 7.9 points apart a year on),
+/// since a lower-division recruit holds about one offer and takes it
+/// (`GAPS.md`). Proposed, not confirmed.
+fn name_read(prog: &Program, lv: f64) -> f64 {
+    NAME_TYPICAL * (0.4 + 0.6 * lv) + (brand_of(prog) - NAME_TYPICAL)
+}
+
+/// Where a name stops growing below FBS (realism audit item 6): the size of
+/// its division's leader when recorded history began. Proposed, not
+/// confirmed.
+const LOWER_NAME_TIE: f64 = 1.0;
+
+/// A program's name as every recruit's read takes it: its `prestige_rel`,
+/// grown no further than the top of its division (`NAME_TIE` among FBS's
+/// national names, `LOWER_NAME_TIE` below FBS; realism audit item 6). The
+/// name read, a 5-star's pull, the name a recruit's six parts show and the
+/// bond's standing all read it.
+fn brand_of(prog: &Program) -> f64 {
+    let tie = if prog.division == Division::FBS { NAME_TIE } else { LOWER_NAME_TIE };
+    prog.prestige_rel.min(tie)
+}
+
 /// How much home still pulls a recruit (minor bug 89): closeness, his
 /// stay-home lean and the team he grew up with count less as power programs
 /// from outside his state offer him. A kid courted from across the country
@@ -3625,15 +3675,16 @@ fn utility_fit(
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
     let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0;
     // Every recruit wants the biggest name he can get at a level; how much
-    // more depends on what he (or his decider) wants. A name stops growing
-    // among the national names (dynasty item 8, `NAME_TIE`): past 85% of the
-    // leader of 30 years ago a program is one of the blue bloods, not a
-    // bigger one, so a run of titles can't lift it clear of the rest of the
-    // elite.
-    let brand = prog.prestige_rel.min(NAME_TIE);
+    // more depends on what he (or his decider) wants. A name reads at its
+    // level's size, and its standing in its level at full size
+    // ([`name_read`]). Among FBS's national names it stops growing
+    // (dynasty item 8, `NAME_TIE`): past 85% of the leader of 30 years ago a
+    // program is one of the blue bloods, not a bigger one, so a run of
+    // titles can't lift it clear of the rest of the elite.
+    let brand = brand_of(prog);
     let lv = recruit_level(prog, year);
     let mut u = 1.6 * lv * (0.5 + wants.prestige + wants.development)
-        + (0.25 + wants.prestige) * brand * (0.4 + 0.6 * lv)
+        + (0.25 + wants.prestige) * name_read(prog, lv)
         + 0.1 * g(GradeCat::Facilities)
         // Campus life, by how much this kid cares (Capital lane C2), read
         // around a typical campus.
@@ -3712,13 +3763,14 @@ const GROUP_OF_FIVE_LEVEL: f64 = 0.85;
 /// for how much of a coach's bond counts (program fortunes lane P3,
 /// question 11, Cain 2026-11-26): its level times its name, 0.9 for the
 /// level alone and 0.1 more for a national name (a name stops growing at
-/// `NAME_TIE`, so every blue blood stands the same). A Power 4 school reads
-/// 0.92 to 0.98 whatever its name, the best Group of 5 name 0.80, so
+/// the top of its division, [`brand_of`], so every blue blood stands the
+/// same). A Power 4 school reads 0.92 to 0.98 whatever its name, the best
+/// Group of 5 name 0.80, so
 /// Power 4 schools fight each other with the whole bond and a Group of 5
 /// school has to win its way up through its name before a great
 /// recruiter's bond counts against them. Proposed, not confirmed.
 pub(crate) fn bond_standing(prog: &Program, year: i32) -> f64 {
-    recruit_level(prog, year) * (1.0 - BOND_NAME + BOND_NAME * prog.prestige_rel.min(NAME_TIE))
+    recruit_level(prog, year) * (1.0 - BOND_NAME + BOND_NAME * brand_of(prog))
 }
 
 /// How much of a school's standing is its name (lane P3, second arm: the
@@ -12523,10 +12575,10 @@ fn six_parts(
     let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * 0.6);
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
     let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0;
-    let brand = prog.prestige_rel.min(NAME_TIE);
+    let brand = brand_of(prog);
     let lv = recruit_level(prog, w.year);
     let mut name = 1.6 * lv * (0.5 + wants.prestige + wants.development)
-        + (0.25 + wants.prestige) * brand * (0.4 + 0.6 * lv)
+        + (0.25 + wants.prestige) * name_read(prog, lv)
         + FACILITIES_GRADE * g(GradeCat::Facilities)
         + super::capital::rooms::campus_life_want(p) * (g(GradeCat::CampusLife) - 0.77)
         + wants.prestige * prestige;
