@@ -688,6 +688,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
         })
         .collect();
     let others_hurt = &w.training.others_hurt;
+    let training = &w.training;
     let new_hurt: Vec<(crate::calendar::Moment, u32, Date, crate::game::sim::InjuryKind)> = w
         .people
         .par_iter()
@@ -722,13 +723,19 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             ) * (0.77 + 0.23 * tw.limber);
             let guard = if tier == Tier::College { guards[team] } else { 1.0 };
             let soft = super::seat::soft_tissue(spike) * tw.limber;
-            let chance = chance * super::seat::practice_guarded(tw.contact, soft, guard);
+            // The part he is healing from or came back from goes again more
+            // easily (engine gaps item 17).
+            let weak = training.weak(id, d);
+            let chance = chance
+                * super::seat::practice_guarded(tw.contact, soft, guard)
+                * super::seat::practice_weak(tw.contact, soft, guard, weak);
             let mut rng = crate::rng::Rng::new(hurt_seed ^ id.wrapping_mul(0x9E37_79B1));
             if !rng.chance(chance) {
                 return None;
             }
-            let kind = super::seat::guarded_practice_kind(&mut rng, tw.contact, soft, guard);
+            let kind = super::seat::weak_practice_kind(&mut rng, tw.contact, soft, guard, weak);
             let weeks = crate::game::sim::injury_weeks(kind, &mut rng) * (1.3 - 0.03 * p.player.game.recovery);
+            let (weeks, _) = crate::game::sim::again_weeks(weak, kind, weeks);
             let days = (weeks * 7.0).round().max(1.0) as i32;
             // A day the team practiced (the six-part day: it shows when
             // that day's practice ends).

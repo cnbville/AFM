@@ -3737,6 +3737,29 @@ What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
 - **A staff's position moves don't read its own rooms.** A program with a thin corner room and a receiver who would start there never moves him to corner for good; the old two-way rule covered it by starting him both ways (Iowa, Rutgers and Texas on this world).
 - **A receiver named to a corner job knows it after a week; a corner at receiver never does.** The week's practice makes a starter familiar with his spot only at positions with more than one starting spot, and receiver has one.
 
+## A weak part goes again: re-injury (engine gaps item 17, 2026-12-08)
+
+The cause: every injury check read the man's proneness, his fatigue and the hit, never a part he was hurt in. A man who played on hurt or came back in from the sideline lost ratings and nothing more, and a man back from a hamstring strain was as safe as a sound one, while real players risk making it worse (a sprain into a tear, a hamstring strained again).
+
+- The weak part (`game/sim.rs`, `Weak`, `weakness`, `Weak::healing`): how many times as likely as a sound part to go again, fresh (the game he plays on it or comes back in) and on the day he is cleared: a muscle strain 12 and 6 (`STRAIN_CLEARED`), a sprain or other soft part 6 and 3 (`SPRAIN_CLEARED`), bone and a bruise 2 and sound, a concussion 20 and 1.5. Between them the part heals by the days to his due day; after it, the excess falls by e every 21 days (`AGAIN_DAYS`).
+- In the engine (`injury_check`, `wear`, `again_chance`, `again_strain`): a band for the weak kind comes first in each collision's check and each block, strain and plant draw, its own share of the check times rr − 1, so a sound man draws exactly as he did and a weak man's other kinds keep their odds.
+- In the world: every game and practice injury at every level is kept as it heals (`training/seat.rs`, `SeatTraining.healing`, `log_hurt`, `weak`, `mark_weak`), so the next game's teams and every practice roll (`world/pro/games.rs`, `practice_injuries`, `weak_mix`; `training/seat.rs`, `practice_weak`; `training/week.rs`) read the part he is coming back on.
+- A re-injury keeps what the part still had to heal and runs 1.5 times a new one (`again_weeks`, `AGAIN_LONGER`); in the game, it joins the injury he was playing on, and the sideline decides again (`game/flow.rs`, `apply_injuries`). A concussion played on lasts longer by its snaps, about 1.5 times at 3 and 2.3 at 20 (`concussion_dose`; Charek et al. 2020).
+- Sized on the engine's own rates so a regular back from an NFL hamstring strain has another the same season about 11.9% of the time (real 11.9%, NFL 2009-2020; a sound man 6%) and an ankle sprain about 10% (real 9% to 17%). Proposed, not confirmed. How it works and every source: `docs/reference/how-it-works/injuries.md`, "A weak part: re-injury".
+
+`AFM_GAPS=1 match_check`, main against this on main's seeds:
+
+| per team game | NFL main | NFL now | FBS main | FBS now | HS main | HS now |
+|---|---|---|---|---|---|---|
+| points | 26.47 | 26.46 | 25.60 | 25.58 | 20.67 | 20.68 |
+| rush yards | 115.9 | 116.0 | 154.9 | 154.9 | 162.1 | 162.2 |
+| sacks | 1.756 | 1.750 | 1.825 | 1.826 | 1.603 | 1.599 |
+| injuries | 1.958 | 1.961 | 1.807 | 1.805 | 1.120 | 1.117 |
+| a week or more | 1.076 | 1.093 | 0.980 | 0.991 | 0.599 | 0.616 |
+| made worse in the game | 0 | 0.014 | 0 | 0.013 | 0 | 0.009 |
+
+NFL and FBS 2,000 games, high school 1,000. The game plays the same; injuries a week or more rise 1% to 3% because about one man in sixty who plays snaps on a hurt part (0.83 a team game in the NFL, 25 snaps on it) makes it worse, from 1.0 weeks to 3.1. Concussions played on run 3.1 weeks against 1.4 for those taken out at once (2.2 times; real 2.3). The read-out's "re-injury (engine gaps item 17)" lines give each kind's rate a thousand men's snaps, the rate the weak part multiplies (`crates/afm-tools/src/bin/match_check.rs`, `again_counts`). What a world shows (men back from a strain hurt again in the same season) needs a world run (`GAPS.md`).
+
 ## Double teams on the pass rush and the star's pull (the double-team tally, 2026-12-08)
 
 The target: `GAPS.md`, "A star rusher's pull on his partners is unmeasured" (gap test `docs/trials/gap-test-scouting-eye-unit-identity.md`). Each staff's plan slides its help to the other team's best rusher (`game/calling.rs`, `make_plan`, `help_on`), but nothing counted double teams and no A/B arm read a teammate's pressures. Cain agreed to the tally and the arm on 2026-12-08 ("Agree on all"). It measures only: no game changes. `engine_hash 200 1` prints the same fingerprints at high school, FBS and the NFL as main 6ab127b, and `match_check nfl 400 1` prints the same averages with the line chart kept as without it.
@@ -3749,7 +3772,7 @@ What's built:
 - **`ab_check edge_star`**: each team's first edge on its depth chart gets 15 points of Power Rush and Finesse Rush, against the league as drawn, on the same games; the rows read his line mates first, then him.
 - **The real figures** (`data/real-world/double_teams.json`): ESPN publishes leaders and named men, never a league average. Myles Garrett had the NFL's highest edge rate in 2022, 31.1%, and Aidan Hutchinson about 30%; the eighth edge was at 22.6%. Aaron Donald was doubled on 70% of his rushes in 2018, far above anyone; Quinnen Williams was fourth inside in 2023 at 51%. Leonard Floyd, the edge beside Donald, was doubled on under 15% of his rushes in 2020.
 
-The NFL test league, 400 games, seed 1 (800 team games, 28,139 dropbacks). A rush is a dropback he rushed on; a pressure is a hurry, a hit or a sack:
+The NFL test league, 400 games, seed 1, measured over main 6ab127b (800 team games, 28,139 dropbacks). A rush is a dropback he rushed on; a pressure is a hurry, a hit or a sack:
 
 | | rushes a team game | doubled (0.4 s+) | two blockers at all | chipped | the protection's star | pressures a rush, single | when doubled | sacks a 100 rushes |
 |---|---|---|---|---|---|---|---|---|
