@@ -284,6 +284,8 @@ pub fn dashboard(w: &World) -> Value {
         // each with its door. Nothing on it stops Continue.
         "levers": super::levers::row(w),
         "first_week": first_week,
+        // Your energy and your next night at home (coach life CS1).
+        "life": super::life::strip(w),
     })
 }
 

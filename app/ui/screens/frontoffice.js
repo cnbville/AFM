@@ -29,22 +29,14 @@ Object.assign(I, {
   market: '<path d="M12 3v18M5 6h11l3 2.5L16 11H5zM19 13H8l-3 2.5L8 18h11z"/>',
 });
 
-// Your family at home and the people in football who know you (the
-// profile's Profile tab).
+// Your home in a line and the people in football who know you (the
+// profile's Profile tab). Your people, your evenings and your life's story
+// are on Your life, the tab beside it (coach life CS1, life.js).
 function youLife(y) {
   const f = y.family;
   if (!f) return "";
   const known = (y.known || []).map((k) => `<div class="item"><span class="when">${esc(k.close)}</span><span>${coachLink(k.id, k.name)} <span class="sub">· ${esc(k.now)}</span><br><small class="sub">${esc(k.how)}, ${esc(k.years)}</small></span></div>`).join("");
-  const log = f.log.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${rich(l.text)}</span></div>`).join("");
   const home = f.home ? `<dt>Home</dt><dd>${esc(f.home)}${f.since ? ` since ${f.since}` : ""}${f.moves ? ` · moved ${f.moves} time${f.moves === 1 ? "" : "s"} for football` : ""}</dd>` : "";
-  // Your people, in words: you read them, you don't see their numbers.
-  const pt = f.partner;
-  const partner = pt ? `<dt>${f.status === "Married" ? "Married to" : "Engaged to"}</dt><dd>${esc(pt.name)}, ${pt.age} <span class="sub">· from ${esc(pt.from)}</span><br><small class="sub">${esc(pt.met)}${pt.married ? ` Married ${esc(pt.married)}.` : pt.engaged ? ` Engaged ${esc(pt.engaged)}.` : ""}${pt.wedding ? ` The wedding is ${esc(pt.wedding)}.` : ""} ${esc(pt.work)}${pt.expecting ? `<br>${esc(pt.expecting)}` : ""}</small></dd>` : "";
-  const sg = f.seeing;
-  const seeing = sg ? `<dt>${esc(sg.stage)}</dt><dd>${esc(sg.name)}, ${sg.age} <span class="sub">· from ${esc(sg.from)}</span><br><small class="sub">${esc(sg.story)} ${esc(sg.feel)}.${sg.dates ? ` ${sg.dates} date${sg.dates === 1 ? "" : "s"}.` : ""}${sg.next ? ` Next date ${esc(sg.next)}.` : ""}</small></dd>` : "";
-  const kids = f.children.length ? `<dt>Children</dt><dd>${f.children.map((c) => `${esc(c.name)}, ${c.age} <span class="sub">(${esc(c.school.toLowerCase())}${c.lives && c.lives !== "With you" ? `; ${esc(c.lives.toLowerCase())}` : ""})</span>`).join("; ")}</dd>` : "";
-  const elders = (f.elders || []).length ? `<dt>Parents</dt><dd>${f.elders.map((e) => `${esc(e.who)}, ${esc(e.name)} <span class="sub">· ${esc(e.life)}</span>`).join("<br>")}</dd>` : "";
-  const friends = (f.friends || []).length ? `<dt>Old friends</dt><dd>${f.friends.map((x) => `${esc(x.name)} <span class="sub">· ${esc(x.how)}</span><br><small class="sub">${esc([x.place ? `Lives in ${x.place}.` : "", x.work || ""].filter(Boolean).join(" "))}</small>`).join("<br>")}</dd>` : "";
-  const fam = `<div class="panel"><h2>At home <small>${esc(f.mood)}</small></h2><dl class="kv">${home}${partner}${seeing}${kids}${elders}${friends}</dl>${log ? `<div class="items">${log}</div>` : ""}</div>`;
+  const fam = `<div class="panel"><h2>At home <small>${esc(f.mood)}</small></h2><dl class="kv">${home}<dt>Family</dt><dd>${esc(f.status || "Single")}</dd></dl>${linkTo("life", {}, "Your life: your people, your evenings, your story ›", "link")}</div>`;
   return `<div class="grid2">${fam}<div class="panel"><h2>People who know you <small>a search calls them about you</small></h2><div class="items">${known || stEmpty("", "Nobody in the world's history yet: they come with every staff you join.")}</div></div></div>`;
 }

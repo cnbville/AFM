@@ -24,9 +24,14 @@
 //!   `tiredness`); and the stress you carry over the weeks, not one bad
 //!   week, builds toward a health scare and leave (`built_stress`).
 //!
+//! - The You page (lane CS1) reads it all and moves nothing: why your
+//!   stress settles where it does (`stress_why`), your nights ahead as they
+//!   stand (`ahead`) and where the week as it stands would leave your
+//!   readings (`week_ahead`, Sunday night's own step, `turn`).
+//!
 //! Nothing here reads or moves your coach's ratings: Cain designs those
-//! himself. The people you live with are lane CL2, and the You page lane
-//! CS1. Every size here is Claude's, proposed, not confirmed.
+//! himself. The people you live with are lane CL2. Every size here is
+//! Claude's, proposed, not confirmed.
 
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::world::World;
@@ -280,6 +285,15 @@ fn stand_in(w: &World, e: Employer) -> Option<usize> {
         }
         Employer::HighSchool(_) => None,
     }
+}
+
+/// Who coaches your team's games while you're out: your staff's best man
+/// (none at a high school, where the staff coaches it, or when you aren't
+/// the head coach). The You page names him (lane CS1).
+pub fn your_stand_in(w: &World) -> Option<usize> {
+    let me = w.career.as_ref()?.coach;
+    let job = w.coaches[me].job.filter(|j| j.role == Role::HeadCoach)?;
+    stand_in(w, job.employer)
 }
 
 /// Someone lives with you: your spouse, or a child 18 or under who is home
@@ -572,16 +586,79 @@ pub fn tonight(w: &World) -> Night {
 
 /// Your nights from today to Sunday, as they stand now.
 pub fn this_week(w: &World) -> Vec<(Date, Night)> {
+    ahead(w, w.today.days_to(monday(w.today).add(6)) + 1)
+}
+
+/// Your nights from today for `n` days, as they stand now (the You page,
+/// lane CS1): tonight as it stands, then every night the day fixes or a
+/// date or your staff takes, and each week's late nights where the week
+/// will take them: what it still owes after the late nights already
+/// worked, in its late-night order. A night your hours decide that the
+/// week doesn't take is at home. As each day comes, `night_of` gives the
+/// same night while the week's hours and its days hold.
+pub fn ahead(w: &World, n: i32) -> Vec<(Date, Night)> {
     let d = w.today;
+    if n <= 0 {
+        return Vec::new();
+    }
     let days = Days::of(w);
-    let mut out = vec![(d, tonight(w))];
-    let sunday = monday(d).add(6);
-    let mut x = d.add(1);
-    while x <= sunday {
-        out.push((x, night_of(w, x, &days).0));
-        x = x.add(1);
+    let first = tonight(w);
+    let end = d.add(n);
+    let mut out = vec![(d, first)];
+    // Every night but the ones your hours decide.
+    let set = |x: Date| {
+        fixed(w, x, &days).or_else(|| {
+            if life(w).is_some_and(|l| l.freed.contains(&x)) {
+                Some(Night::Freed)
+            } else if super::dating::date_tonight(w, x) || super::life_events::anniversary_night(w, x) {
+                Some(Night::Date)
+            } else {
+                None
+            }
+        })
+    };
+    let mut mon = monday(d);
+    while mon < end {
+        let from = if mon <= d { d.add(1) } else { mon };
+        // The late nights the week still owes: none worked yet in a week to
+        // come; this week's worked ones and tonight's off it.
+        let spent = if mon <= d {
+            let worked = life(w).map_or(0, |l| {
+                l.nights.iter().filter(|(x, k)| *x >= mon && *x < d && *k == Night::Office).count() as u32
+            });
+            worked + u32::from(first == Night::Office)
+        } else {
+            0
+        };
+        let mut left = office_nights(week_hours(w, mon)).saturating_sub(spent);
+        let week: Vec<(Date, Option<Night>)> =
+            (0..7).map(|k| mon.add(k)).filter(|&x| x >= from).map(|x| (x, set(x))).collect();
+        let mut late: Vec<Date> = Vec::new();
+        for wd in LATE_ORDER {
+            if left == 0 {
+                break;
+            }
+            let x = mon.add(wd as i32 - Weekday::Mon as i32);
+            if week.iter().any(|&(y, k)| y == x && k.is_none()) {
+                late.push(x);
+                left -= 1;
+            }
+        }
+        for (x, k) in week {
+            if x < end {
+                out.push((x, k.unwrap_or(if late.contains(&x) { Night::Office } else { Night::Home })));
+            }
+        }
+        mon = mon.add(7);
     }
     out
+}
+
+/// Whether your staff can still take tonight's work off you: a career, the
+/// evening not over yet and tonight a late night at the office. The You page's
+/// button and Home's strip read it; `home_tonight` says why when it can't.
+pub fn can_go_home(w: &World) -> bool {
+    w.career.is_some() && w.played <= crate::world::clock::hour::NIGHT && tonight(w) == Night::Office
 }
 
 /// Your staff takes tonight's work off you (answer 2: "your staff can take
@@ -721,22 +798,95 @@ fn in_season(w: &World, d: Date, days: &Days) -> bool {
 /// it while you're out resting. AI coaches' stress settles on the same
 /// rule (lane CL7, `coach_life::week`).
 fn target_stress(w: &World, d: Date) -> f32 {
-    let Some(me) = w.career.as_ref().map(|c| c.coach) else { return 0.3 };
     // Out of work: the job hunt.
-    let Some(job) = w.coaches[me].job else { return 0.3 };
+    let Some(x) = weighs(w, d) else { return 0.3 };
+    settles(w, x.job, x.season, x.record, x.faith, x.hot, x.out)
+}
+
+/// What your stress settles on, on day `d`: your job, the season, your
+/// season's record, your boss's faith going (0-1), a hot seat, out
+/// resting. None between jobs.
+struct Weighs {
+    job: crate::world::coach::Job,
+    season: bool,
+    record: (u32, u32),
+    faith: f32,
+    hot: bool,
+    out: bool,
+}
+
+fn weighs(w: &World, d: Date) -> Option<Weighs> {
+    let me = w.career.as_ref()?.coach;
+    let job = w.coaches[me].job?;
     let days = Days::of(w);
-    let (wins, losses) = record(w);
     let trust = Team::seat(w).map_or(0.55, |t| super::boss::trust(w, t));
-    let faith = ((0.55 - trust) / 0.3).clamp(0.0, 1.0);
-    settles(
-        w,
+    Some(Weighs {
         job,
-        in_season(w, d, &days),
-        (wins, losses),
-        faith,
-        super::claims::hot_seat(w, me),
-        out_on(w, d).is_some(),
-    )
+        season: in_season(w, d, &days),
+        record: record(w),
+        faith: ((0.55 - trust) / 0.3).clamp(0.0, 1.0),
+        hot: super::claims::hot_seat(w, me),
+        out: out_on(w, d).is_some(),
+    })
+}
+
+/// Where your stress settles today and what puts it there (the You page,
+/// lane CS1): the parts `settles` adds, before your leave halves them, and
+/// a strained home's weight on top (lane CL5, `stress_step`). Between
+/// jobs, the job hunt's 0.3 alone.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct StressWhy {
+    /// Where it settles: what the week's step moves it toward, home's
+    /// weight included.
+    pub target: f32,
+    /// The job's own weight by level and role.
+    pub job: f32,
+    /// In season.
+    pub season: f32,
+    /// Losing.
+    pub losing: f32,
+    /// Your boss's faith going, or a hot seat (`hot`).
+    pub boss: f32,
+    pub hot: bool,
+    /// A strained home (or, living alone, a week of dates that went badly).
+    pub home: f32,
+    /// Out resting: half of the job's weight.
+    pub out: bool,
+    /// Between jobs.
+    pub between: bool,
+}
+
+pub fn stress_why(w: &World) -> StressWhy {
+    let home = HOME_WEIGHS * (-week_pull(w)).max(0.0);
+    let Some(x) = weighs(w, w.today) else {
+        return StressWhy { target: (0.3 + home).min(0.95), home, between: true, ..StressWhy::default() };
+    };
+    let (job, season, losing, boss) = settle_parts(w, x.job, x.season, x.record, x.faith, x.hot);
+    let settled = settles(w, x.job, x.season, x.record, x.faith, x.hot, x.out);
+    StressWhy {
+        target: (settled + home).min(0.95),
+        job,
+        season,
+        losing,
+        boss,
+        hot: x.hot,
+        home,
+        out: x.out,
+        between: false,
+    }
+}
+
+/// How home reaches work this week (lane CL5), as Sunday night's turn will
+/// read it: home as it stands, or, living alone, the week's dates.
+fn week_pull(w: &World) -> f32 {
+    let Some(l) = life(w).filter(|l| l.set) else { return 0.0 };
+    if lives_with(w) {
+        return home_pull(l.home, false);
+    }
+    let mon = monday(w.today);
+    let out = l.nights.iter().any(|x| x.0 >= mon && x.1 == Night::Date)
+        || ahead(w, w.today.days_to(mon.add(6)) + 1).iter().any(|x| x.1 == Night::Date);
+    if out { dating_pull(w) } else { 0.0 }
 }
 
 /// A job's own weight on the man in it (lane CL1): the NFL 0.40, the FBS
@@ -779,6 +929,23 @@ pub(crate) fn settles(
     hot: bool,
     out: bool,
 ) -> f32 {
+    let (job, season, losing, boss) = settle_parts(w, job, season, (wins, losses), faith, hot);
+    let t = job + season + losing + boss;
+    let t = if out { 0.5 * t } else { t };
+    t.clamp(0.05, 0.95)
+}
+
+/// The parts `settles` adds (the You page reads them, lane CS1): the job's
+/// weight by the role's share, the season, losing, and the boss's faith by
+/// the role's share.
+pub(crate) fn settle_parts(
+    w: &World,
+    job: crate::world::coach::Job,
+    season: bool,
+    (wins, losses): (u32, u32),
+    faith: f32,
+    hot: bool,
+) -> (f32, f32, f32, f32) {
     let base = job_weight(w, job.employer);
     let share = role_share(job.role);
     let season = if season { 0.08 } else { 0.0 };
@@ -793,9 +960,7 @@ pub(crate) fn settles(
     if hot {
         heat = heat.max(0.25);
     }
-    let t = base * share + season + losing + heat * share;
-    let t = if out { 0.5 * t } else { t };
-    t.clamp(0.05, 0.95)
+    (base * share, season, losing, heat * share)
 }
 
 /// A week's step for a coach's stress (lane CL1, home's reach lane CL5;
@@ -833,15 +998,25 @@ pub(crate) fn episode_kind(u: f64, carried: f64) -> u8 {
     }
 }
 
-/// Sunday night: the week's nights and hours move your readings, home says
-/// so when you've been away for weeks, and the week is kept.
-fn week_turns(w: &mut World, d: Date) {
+/// What a week's nights do to your readings (Sunday night's turn): the
+/// week as it is kept, its readings as it ends, and what the household
+/// needs of it.
+#[derive(Clone, Copy, Debug)]
+pub struct Turn {
+    pub week: Week,
+    /// The nights at home the people you live with need of the week (two
+    /// evenings in season, four out, for the nights it had); none living
+    /// alone.
+    pub need: f32,
+}
+
+/// Sunday night's turn on the week of `d` with these nights and the
+/// week's results (wins, losses), from your readings as they stand. Pure:
+/// `week_turns` keeps it, and the You page reads where the week as it
+/// stands would leave you (lane CS1).
+fn turn(w: &World, d: Date, nights: &[Night], (won, lost): (u32, u32)) -> Option<Turn> {
+    let l = life(w).filter(|_| !nights.is_empty())?;
     let mon = monday(d);
-    let nights: Vec<Night> =
-        life(w).map_or(Vec::new(), |l| l.nights.iter().filter(|x| x.0 >= mon && x.0 <= d).map(|x| x.1).collect());
-    if nights.is_empty() {
-        return;
-    }
     let n = nights.len() as f32;
     let count = |f: &dyn Fn(Night) -> bool| nights.iter().filter(|&&x| f(x)).count();
     let home = count(&|x: Night| x.home());
@@ -856,40 +1031,35 @@ fn week_turns(w: &mut World, d: Date) {
     let days = Days::of(w);
     let season = in_season(w, d, &days);
     let target = target_stress(w, d);
-    let rec = record(w);
     let alone = !lives_with(w);
     // Someone you're seeing, on a week you went out (lane CL5).
     let dated = if out > 0 { dating_pull(w) } else { 0.0 };
-    let Some(c) = w.career.as_mut() else { return };
-    let base = c.family.mood;
-    let l = &mut c.life;
+    let base = w.career.as_ref()?.family.mood;
     // How home reaches work this week (lane CL5): home as the week began,
     // or, living alone, the dates of the week.
     let pull = if alone { dated } else { home_pull(l.home, false) };
-    // A week's results: a loss weighs, a win lifts a little.
-    let (w0, l0) = if rec.0 + rec.1 < l.record.0 + l.record.1 { (0, 0) } else { l.record };
-    l.record = rec;
     // A strained home weighs on you itself, and a good one takes the job's
     // stress off faster (a strained one slower).
-    l.stress = stress_step(l.stress, target, pull, rec.0.saturating_sub(w0), rec.1.saturating_sub(l0));
+    let stress = stress_step(l.stress, target, pull, won, lost);
     // Energy: the hours past a light week wear it down, nights at home
     // bring it back (more of it in a good home, less in a strained one),
     // and so does sleep alone a little.
     let rest = rested as f32 / n;
     let load = ((hours - OFFICE_FREE) / 40.0).max(0.0) * (n / 7.0);
     let back = 0.03 + 0.2 * rest * (1.0 + HOME_RESTS * pull);
-    l.energy = (l.energy - 0.06 * load + back * (1.0 - l.energy)).clamp(0.05, 1.0);
+    let energy = (l.energy - 0.06 * load + back * (1.0 - l.energy)).clamp(0.05, 1.0);
     // Home: the household's mood, and the time you give the people you live
     // with against what a week needs (two evenings in season, four out).
-    let time = if alone {
+    let need = if alone {
         0.0
+    } else if season {
+        2.0 * n / 7.0
     } else {
-        let need = if season { 2.0 } else { 4.0 } * n / 7.0;
-        ((home as f32 - need) * 0.025).clamp(-0.1, 0.02)
+        4.0 * n / 7.0
     };
-    l.home = (l.home + 0.25 * (base - l.home) + time).clamp(0.02, 0.98);
-    let (stress, energy, at_home) = (l.stress, l.energy, l.home);
-    l.weeks.push(Week {
+    let time = if alone { 0.0 } else { ((home as f32 - need) * 0.025).clamp(-0.1, 0.02) };
+    let at_home = (l.home + 0.25 * (base - l.home) + time).clamp(0.02, 0.98);
+    let week = Week {
         monday: mon,
         home: home as u8,
         office: office as u8,
@@ -900,7 +1070,44 @@ fn week_turns(w: &mut World, d: Date) {
         stress,
         energy,
         at_home,
-    });
+    };
+    Some(Turn { week, need })
+}
+
+/// This week as it stands (the You page, lane CS1): its nights so far and
+/// to come (`ahead`), and Sunday night's turn on them before the week's
+/// results. None before your readings are set.
+pub fn week_ahead(w: &World) -> Option<(Vec<(Date, Night)>, Turn)> {
+    let l = life(w).filter(|l| l.set)?;
+    let d = w.today;
+    let mon = monday(d);
+    let sunday = mon.add(6);
+    let mut nights: Vec<(Date, Night)> = l.nights.iter().filter(|x| x.0 >= mon && x.0 < d).copied().collect();
+    nights.extend(ahead(w, d.days_to(sunday) + 1));
+    let only: Vec<Night> = nights.iter().map(|x| x.1).collect();
+    let t = turn(w, sunday, &only, (0, 0))?;
+    Some((nights, t))
+}
+
+/// Sunday night: the week's nights and hours move your readings, home says
+/// so when you've been away for weeks, and the week is kept.
+fn week_turns(w: &mut World, d: Date) {
+    let mon = monday(d);
+    let nights: Vec<Night> =
+        life(w).map_or(Vec::new(), |l| l.nights.iter().filter(|x| x.0 >= mon && x.0 <= d).map(|x| x.1).collect());
+    // A week's results: a loss weighs, a win lifts a little.
+    let rec = record(w);
+    let Some(kept) = life(w).map(|l| l.record) else { return };
+    let (w0, l0) = if rec.0 + rec.1 < kept.0 + kept.1 { (0, 0) } else { kept };
+    let Some(t) = turn(w, d, &nights, (rec.0.saturating_sub(w0), rec.1.saturating_sub(l0))) else { return };
+    let alone = !lives_with(w);
+    let Some(c) = w.career.as_mut() else { return };
+    let l = &mut c.life;
+    l.record = rec;
+    l.stress = t.week.stress;
+    l.energy = t.week.energy;
+    l.home = t.week.at_home;
+    l.weeks.push(t.week);
     if l.weeks.len() > KEEP_WEEKS {
         l.weeks.remove(0);
     }
