@@ -634,6 +634,8 @@ pub(crate) fn dawn(w: &mut World, d: Date) {
     // events (lane CL4).
     super::dating::dawn(w, d);
     super::life_events::dawn(w, d);
+    // Your family in the program (lane CL6): Thanksgiving, your son.
+    super::program_family::dawn(w, d);
     let plan = night_of(w, d, &Days::of(w));
     if let Some(c) = w.career.as_mut() {
         c.life.plan = Some((d, plan.0, plan.1));
@@ -665,10 +667,12 @@ pub(crate) fn night(w: &mut World, d: Date) {
     // A date kept or lost, someone new (lane CL3).
     super::dating::night(w, d, n);
     super::life_events::night(w, d, n);
+    super::program_family::night(w, d);
     if d.weekday() == Weekday::Sun {
         week_turns(w, d);
         super::dating::week(w, d);
         super::life_events::week(w, d);
+        super::program_family::week(w, d);
     }
 }
 

@@ -200,6 +200,8 @@ pub enum What {
     Cut,
     Traded,
     Left,
+    /// Thanksgiving at his coach's table (coach life lane CL6).
+    Table,
 }
 
 impl What {
@@ -224,6 +226,7 @@ impl What {
             What::Cut => "Cut him",
             What::Traded => "Traded him away",
             What::Left => "Left for another job",
+            What::Table => "Had him at his table for Thanksgiving",
         }
     }
 
@@ -249,6 +252,7 @@ impl What {
             What::Cut => "cut you",
             What::Traded => "traded you away",
             What::Left => "left for another job",
+            What::Table => "had you at your table for Thanksgiving",
         }
     }
 
@@ -1226,7 +1230,9 @@ pub(crate) fn favoritism(w: &mut World, roles: &[(usize, crate::world::PlayingTi
             let rest: Vec<usize> = v.iter().copied().filter(|i| role[i] != PlayingTime::Starter).collect();
             for &s in &starters {
                 let b = w.folk.bonds.get(w.people[s].player.id, head);
-                if !b.is_some_and(|b| Step::of(b) >= Step::TrustsYou) {
+                // Your son is your guy whatever the bond (coach life CL6).
+                let son = super::program_family::your_son_under(w, w.people[s].player.id, head);
+                if !son && !b.is_some_and(|b| Step::of(b) >= Step::TrustsYou) {
                     continue;
                 }
                 let so = w.people[s].player.overall();

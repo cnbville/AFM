@@ -904,6 +904,8 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
         Kind::Family if s.a == super::you::PUSH => super::you::push_open(w, s),
         // Your life's events (coach life CL4).
         Kind::Family if s.a == super::life_events::EVENT => super::life_events::open(w, s),
+        // Your family in the program (coach life CL6).
+        Kind::Family if s.a == super::program_family::TABLE => super::program_family::open(w, s),
         Kind::Family => home_open(w, s),
         _ => s.end(),
     }
@@ -915,6 +917,7 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, _picked: &Pick) {
         Kind::StarPower => star_answer(w, s, code),
         Kind::Family if s.a == super::you::PUSH => super::you::push_answer(w, s, code),
         Kind::Family if s.a == super::life_events::EVENT => super::life_events::answer(w, s, code),
+        Kind::Family if s.a == super::program_family::TABLE => super::program_family::answer(w, s, code),
         Kind::Family => home_answer(w, s, code),
         _ => s.end(),
     }
@@ -936,6 +939,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         }
         Kind::Family if s.a == super::you::PUSH => super::you::push_hand(w, s),
         Kind::Family if s.a == super::life_events::EVENT => super::life_events::hand(w, s),
+        Kind::Family if s.a == super::program_family::TABLE => super::program_family::hand(w, s),
         Kind::Family => {
             s.handed = Some("nobody".into());
             s.outcome.push("The week got away from you.".into());

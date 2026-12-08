@@ -411,6 +411,10 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
             let (label, text, hold, what) = super::life_events::hand_words(s.b);
             skip(label, text).hold(hold, what)
         }
+        Kind::Family if s.a == super::program_family::TABLE => {
+            let (label, text, hold, what) = super::program_family::hand_words();
+            skip(label, text).hold(hold, what)
+        }
         Kind::Family => skip("Let it slide", "The week gets away from you. Nothing else moves.")
             .gets(&["Time at home, and what it settles."])
             .hold("Your time", "Costs hours of your week."),

@@ -4938,6 +4938,7 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     // the homes it made, as (recruit, visit).
     let mine_prog = fo::program(w);
     let mut told: Vec<(usize, Visit)> = Vec::new();
+    let mut dinners: Vec<usize> = Vec::new();
     // Each recruit's day planned on all cores (world speed lane): his own
     // visits and keyed rolls only. The official visit's school cap counts
     // the visitors taken before him, so his pick among the offers that pass
@@ -4993,6 +4994,9 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
                 Visit::Official => {
                     off += 1;
                     sits.push((i, j));
+                    if Some(j) == mine_prog {
+                        dinners.push(i);
+                    }
                     // A visit you set yourself is yours, not the staff's.
                     if Some(j) == mine_prog && !planned.as_ref().is_some_and(|x| x.1.contains(&p.player.id)) {
                         told.push((i, v));
@@ -5023,6 +5027,10 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     }
     w.log.official_visits += off;
     w.log.unofficial_visits += unoff;
+    // Dinner at your house for the families who came (coach life CL6).
+    if let Some(j) = mine_prog {
+        super::folk::program_family::dinners(w, d, j, &dinners);
+    }
     w.log.drop_ins += drops;
     if let Some(j) = mine_prog {
         for (i, v) in told {
@@ -12507,7 +12515,10 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
                 * (1.0
                     + super::folk::staffing::recruit_bonus(w, j)
                     + super::capital::rooms::visit_lift(prog)
-                    + super::capital::tour::lift(w, p.player.id, j))
+                    + super::capital::tour::lift(w, p.player.id, j)
+                    // Dinner at your house, your partner with his family
+                    // (coach life CL6, answer 4).
+                    + super::folk::program_family::dinner_share(w, p.player.id, j))
         } else {
             0.0
         };
@@ -12526,6 +12537,8 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
     }
     u + super::legacy::guys::recruit_lean(w, p.player.id, p.hs, j)
         + super::legacy::college::u_lean(w, j, p.player.position, p.stars)
+        // Your son leans to your program (coach life CL6).
+        + super::folk::program_family::son_lean(w, p.player.id, j)
         + top_money(recruit_top_weight(p, w.year), nil, field.other(j))
 }
 
