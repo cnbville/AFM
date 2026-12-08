@@ -1,0 +1,487 @@
+{
+ "source": "nflverse-data releases (play by play and expected points, participation, snap counts, PFR advanced stats, players, draft picks, OverTheCap contracts) and nfldata's draft charts; PFF's 2020 WAR totals from PFF's published summary",
+ "made_by": "data/real-world/scripts/value_real.py",
+ "use": "value model lane VM2 (docs/value-vs-real.md): real worth by job and by skill against the engine's value tables; a check, never in-game tuning",
+ "seasons": "2021-2025 regular seasons (pressure 2022-2024; draft 2011-2025)",
+ "points": {
+  "completion": 0.671,
+  "incompletion": -0.729,
+  "interception": -3.638,
+  "sack": -1.429,
+  "scramble": 0.405,
+  "fumble_lost": -4.008,
+  "breakup": 1.4,
+  "interception_against_incompletion": 2.909,
+  "clean_dropback": 0.177,
+  "pressured_dropback": -0.262,
+  "pressure": 0.439,
+  "pressure_share": 0.298,
+  "yard_first_and_ten": 0.0488,
+  "yard_designed_run": 0.1093,
+  "yard_after_catch": 0.0398,
+  "yard": 0.06,
+  "yard_note": "proposed, not confirmed: the worth of a yard gained or given up, between first and ten's slope and a designed run's",
+  "yards_a_broken_tackle": 6.84,
+  "yards_a_broken_tackle_note": "a back's yards after contact a carry against his broken tackles a carry (PFR, 100+ carries): what one missed tackle costs the defense, proposed, not confirmed"
+ },
+ "volume": {
+  "team_games": 2718,
+  "dropbacks_a_team_game": 37.36,
+  "designed_runs_a_team_game": 24.3,
+  "middle_throws_a_team_game": 7.02,
+  "deep_share_of_targets": 0.116
+ },
+ "steps": {
+  "QB": {
+   "passing": {
+    "true_spread": 0.0807,
+    "unit": "EPA a dropback",
+    "per_game": 36.0,
+    "worth_each": 1.0,
+    "points_a_game": 2.904,
+    "seasons": 152,
+    "min_sample": "QB, 300+ dropbacks",
+    "observed_spread": 0.0996
+   },
+   "from_a_clean_pocket": {
+    "true_spread": 0.0723,
+    "unit": "EPA a dropback",
+    "per_game": 24.2,
+    "worth_each": 1.0,
+    "points_a_game": 1.75,
+    "seasons": 103,
+    "min_sample": "QB, 250+ charted dropbacks 2022-2024",
+    "observed_spread": 0.1008,
+    "note": "odd against even plays agree at r = 0.31"
+   },
+   "under_pressure": {
+    "true_spread": 0.1797,
+    "unit": "EPA a dropback",
+    "per_game": 10.28,
+    "worth_each": 1.0,
+    "points_a_game": 1.848,
+    "seasons": 103,
+    "min_sample": "QB, 250+ charted dropbacks 2022-2024",
+    "observed_spread": 0.2181,
+    "note": "odd against even plays agree at r = 0.54"
+   },
+   "scrambles": {
+    "true_spread": 0.5337,
+    "unit": "EPA a game",
+    "per_game": 1.0,
+    "worth_each": 1.0,
+    "points_a_game": 0.534,
+    "seasons": 152,
+    "min_sample": "QB, 300+ dropbacks",
+    "observed_spread": 0.6257
+   },
+   "designed_runs": {
+    "true_spread": 0.3699,
+    "unit": "EPA a game",
+    "per_game": 1.0,
+    "worth_each": 1.0,
+    "points_a_game": 0.37,
+    "seasons": 152,
+    "min_sample": "QB, 300+ dropbacks",
+    "observed_spread": 0.5491
+   },
+   "sacks_under_pressure": {
+    "true_spread": 0.0639,
+    "unit": "sacks a pressure",
+    "per_game": 10.28,
+    "worth_each": 1.382,
+    "points_a_game": 0.908,
+    "seasons": 313,
+    "min_sample": "QB, 150+ attempts and 30+ pressures",
+    "note": "spread from ab_real.json; a sack against a pressured dropback that is not one"
+   }
+  },
+  "RB": {
+   "running": {
+    "true_spread": 0.0431,
+    "unit": "EPA a carry",
+    "per_game": 12.8,
+    "worth_each": 1.0,
+    "points_a_game": 0.552,
+    "seasons": 236,
+    "min_sample": "back, 100+ designed carries",
+    "observed_spread": 0.0713,
+    "note": "his line's share is in it"
+   },
+   "catching": {
+    "true_spread": 0.0675,
+    "unit": "EPA a target",
+    "per_game": 3.29,
+    "worth_each": 1.0,
+    "points_a_game": 0.222,
+    "seasons": 200,
+    "min_sample": "back, 100+ designed carries and 20+ targets",
+    "observed_spread": 0.172,
+    "note": "his quarterback's share is in it"
+   }
+  },
+  "WR": {
+   "catching": {
+    "true_spread": 0.0972,
+    "unit": "EPA a target",
+    "per_game": 5.98,
+    "worth_each": 1.0,
+    "points_a_game": 0.581,
+    "seasons": 493,
+    "min_sample": "WR, 40+ targets",
+    "observed_spread": 0.1877,
+    "note": "his quarterback's share is in it"
+   }
+  },
+  "TE": {
+   "catching": {
+    "true_spread": 0.0913,
+    "unit": "EPA a target",
+    "per_game": 5.03,
+    "worth_each": 1.0,
+    "points_a_game": 0.46,
+    "seasons": 184,
+    "min_sample": "TE, 40+ targets",
+    "observed_spread": 0.1808,
+    "note": "his quarterback's share is in it"
+   }
+  },
+  "CB": {
+   "coverage_yards": {
+    "true_spread": 0.512,
+    "unit": "yards a target",
+    "per_game": 4.52,
+    "worth_each": 0.06,
+    "points_a_game": 0.139,
+    "seasons": 856,
+    "min_sample": "CB, 200+ defense snaps and 30+ targets in coverage",
+    "note": "spread from ab_real.json; his pass rush's and scheme's share is in it"
+   },
+   "interceptions": {
+    "true_spread": 0.0101,
+    "unit": "interceptions a target",
+    "per_game": 4.52,
+    "worth_each": 2.909,
+    "points_a_game": 0.133,
+    "seasons": 856,
+    "min_sample": "CB, 200+ defense snaps and 30+ targets in coverage",
+    "note": "spread from ab_real.json"
+   },
+   "breakups": {
+    "true_spread": 0.0191,
+    "unit": "breakups a target",
+    "per_game": 4.52,
+    "worth_each": 1.4,
+    "points_a_game": 0.121,
+    "seasons": 856,
+    "min_sample": "CB, 200+ defense snaps and 30+ targets in coverage",
+    "note": "spread from ab_real.json"
+   },
+   "missed_tackles": {
+    "true_spread": 0.0259,
+    "unit": "missed tackles a try",
+    "per_game": 4.04,
+    "worth_each": 0.41,
+    "points_a_game": 0.043,
+    "seasons": 1002,
+    "min_sample": "CB, 200+ defense snaps",
+    "note": "spread from ab_real.json; a miss costs the yards a broken tackle adds"
+   }
+  },
+  "S": {
+   "coverage_yards": {
+    "true_spread": 1.1963,
+    "unit": "yards a target",
+    "per_game": 3.23,
+    "worth_each": 0.06,
+    "points_a_game": 0.232,
+    "seasons": 373,
+    "min_sample": "S, 200+ snaps and 30+ targets",
+    "observed_spread": 1.8511,
+    "note": "his pass rush's and scheme's share is in it"
+   },
+   "interceptions": {
+    "true_spread": 0.0248,
+    "unit": "interceptions a target",
+    "per_game": 3.23,
+    "worth_each": 2.909,
+    "points_a_game": 0.233,
+    "seasons": 373,
+    "min_sample": "S, 200+ snaps and 30+ targets",
+    "observed_spread": 0.037
+   },
+   "breakups": {
+    "true_spread": 0.015,
+    "unit": "breakups a target",
+    "per_game": 3.23,
+    "worth_each": 1.4,
+    "points_a_game": 0.068,
+    "seasons": 373,
+    "min_sample": "S, 200+ snaps and 30+ targets",
+    "observed_spread": 0.0439
+   },
+   "missed_tackles": {
+    "true_spread": 0.0206,
+    "unit": "missed tackles a try",
+    "per_game": 5.16,
+    "worth_each": 0.41,
+    "points_a_game": 0.044,
+    "seasons": 916,
+    "min_sample": "S, 200+ defense snaps",
+    "note": "spread from ab_real.json; a miss costs the yards a broken tackle adds"
+   }
+  },
+  "LB": {
+   "coverage_yards": {
+    "true_spread": 0.58,
+    "unit": "yards a target",
+    "per_game": 3.49,
+    "worth_each": 0.06,
+    "points_a_game": 0.121,
+    "seasons": 504,
+    "min_sample": "LB, 200+ defense snaps and 30+ targets in coverage",
+    "note": "spread from ab_real.json; his pass rush's and scheme's share is in it"
+   },
+   "interceptions": {
+    "true_spread": 0.0057,
+    "unit": "interceptions a target",
+    "per_game": 3.49,
+    "worth_each": 2.909,
+    "points_a_game": 0.058,
+    "seasons": 313,
+    "min_sample": "LB, 200+ snaps and 30+ targets",
+    "observed_spread": 0.0183
+   },
+   "breakups": {
+    "true_spread": 0.0153,
+    "unit": "breakups a target",
+    "per_game": 3.49,
+    "worth_each": 1.4,
+    "points_a_game": 0.075,
+    "seasons": 313,
+    "min_sample": "LB, 200+ snaps and 30+ targets",
+    "observed_spread": 0.0374
+   },
+   "missed_tackles": {
+    "true_spread": 0.0254,
+    "unit": "missed tackles a try",
+    "per_game": 6.54,
+    "worth_each": 0.41,
+    "points_a_game": 0.068,
+    "seasons": 793,
+    "min_sample": "LB, 200+ defense snaps",
+    "note": "spread from ab_real.json; a miss costs the yards a broken tackle adds"
+   },
+   "pressures": {
+    "true_spread": 0.0035,
+    "unit": "pressures a snap",
+    "per_game": 45.05,
+    "worth_each": 0.439,
+    "points_a_game": 0.07,
+    "seasons": 481,
+    "min_sample": "LB, 200+ snaps",
+    "observed_spread": 0.0052,
+    "note": "snaps are all his defensive snaps"
+   }
+  },
+  "EDGE": {
+   "missed_tackles": {
+    "true_spread": 0.0286,
+    "unit": "missed tackles a try",
+    "per_game": 3.07,
+    "worth_each": 0.41,
+    "points_a_game": 0.036,
+    "seasons": 391,
+    "min_sample": "ED, 200+ snaps and 30+ tries",
+    "observed_spread": 0.0499,
+    "note": "a miss costs the yards a broken tackle adds"
+   },
+   "pressures": {
+    "true_spread": 0.0109,
+    "unit": "pressures a snap",
+    "per_game": 35.22,
+    "worth_each": 0.439,
+    "points_a_game": 0.169,
+    "seasons": 983,
+    "min_sample": "EDGE, 200+ defense snaps",
+    "note": "spread from ab_real.json; snaps are all his defensive snaps"
+   }
+  },
+  "DT": {
+   "missed_tackles": {
+    "true_spread": 0.0197,
+    "unit": "missed tackles a try",
+    "per_game": 2.97,
+    "worth_each": 0.41,
+    "points_a_game": 0.024,
+    "seasons": 420,
+    "min_sample": "DI, 200+ snaps and 30+ tries",
+    "observed_spread": 0.0426,
+    "note": "a miss costs the yards a broken tackle adds"
+   },
+   "pressures": {
+    "true_spread": 0.0099,
+    "unit": "pressures a snap",
+    "per_game": 32.52,
+    "worth_each": 0.439,
+    "points_a_game": 0.141,
+    "seasons": 1113,
+    "min_sample": "DT, 200+ defense snaps",
+    "note": "spread from ab_real.json; snaps are all his defensive snaps"
+   }
+  }
+ },
+ "qb_fill_in": {
+  "starter_epa_a_dropback": 0.054,
+  "fill_in_epa_a_dropback": -0.073,
+  "points_a_game": 4.74,
+  "starters": 160,
+  "fill_ins": 123,
+  "note": "each team's dropback leader against its other quarterbacks with 50+ dropbacks"
+ },
+ "market": {
+  "QB": {
+   "slots": 1,
+   "starter_cap_share": 0.1357,
+   "next_cap_share": 0.0145,
+   "above_min": 0.131,
+   "of_qb": 1.0
+  },
+  "RB": {
+   "slots": 1,
+   "starter_cap_share": 0.0362,
+   "next_cap_share": 0.0085,
+   "above_min": 0.0315,
+   "of_qb": 0.24
+  },
+  "WR": {
+   "slots": 3,
+   "starter_cap_share": 0.0454,
+   "next_cap_share": 0.0058,
+   "above_min": 0.0407,
+   "of_qb": 0.311
+  },
+  "TE": {
+   "slots": 1,
+   "starter_cap_share": 0.0447,
+   "next_cap_share": 0.0099,
+   "above_min": 0.04,
+   "of_qb": 0.305
+  },
+  "OT": {
+   "slots": 2,
+   "starter_cap_share": 0.0562,
+   "next_cap_share": 0.0069,
+   "above_min": 0.0515,
+   "of_qb": 0.393
+  },
+  "IOL": {
+   "slots": 3,
+   "starter_cap_share": 0.033,
+   "next_cap_share": 0.0054,
+   "above_min": 0.0283,
+   "of_qb": 0.216
+  },
+  "EDGE": {
+   "slots": 2,
+   "starter_cap_share": 0.0641,
+   "next_cap_share": 0.0107,
+   "above_min": 0.0594,
+   "of_qb": 0.453
+  },
+  "DT": {
+   "slots": 2,
+   "starter_cap_share": 0.0517,
+   "next_cap_share": 0.0093,
+   "above_min": 0.047,
+   "of_qb": 0.359
+  },
+  "LB": {
+   "slots": 2,
+   "starter_cap_share": 0.0344,
+   "next_cap_share": 0.0061,
+   "above_min": 0.0297,
+   "of_qb": 0.226
+  },
+  "CB": {
+   "slots": 3,
+   "starter_cap_share": 0.0349,
+   "next_cap_share": 0.0055,
+   "above_min": 0.0302,
+   "of_qb": 0.231
+  },
+  "S": {
+   "slots": 2,
+   "starter_cap_share": 0.0348,
+   "next_cap_share": 0.0059,
+   "above_min": 0.0301,
+   "of_qb": 0.229
+  },
+  "note": "contracts active each season 2021-2025 (one per player, his highest), the top 32 per starting slot at each job as the starters, the next as their backups; above a veteran minimum of 0.0047 of the cap (proposed, not confirmed)"
+ },
+ "draft": {
+  "otc": {
+   "QB": 1.0,
+   "RB": 1.042,
+   "WR": 0.606,
+   "TE": 0.762,
+   "OT": 0.586,
+   "IOL": 0.463,
+   "EDGE": 0.888,
+   "DT": 0.742,
+   "LB": 0.584,
+   "CB": 0.562,
+   "S": 0.524
+  },
+  "johnson": {
+   "QB": 1.0,
+   "RB": 0.514,
+   "WR": 0.366,
+   "TE": 0.381,
+   "OT": 0.442,
+   "IOL": 0.24,
+   "EDGE": 0.645,
+   "DT": 0.449,
+   "LB": 0.277,
+   "CB": 0.33,
+   "S": 0.255
+  },
+  "stuart": {
+   "QB": 1.0,
+   "RB": 0.905,
+   "WR": 0.554,
+   "TE": 0.673,
+   "OT": 0.563,
+   "IOL": 0.407,
+   "EDGE": 0.846,
+   "DT": 0.678,
+   "LB": 0.5,
+   "CB": 0.507,
+   "S": 0.461
+  },
+  "first_round": {
+   "QB": 1.0,
+   "RB": 0.429,
+   "WR": 0.415,
+   "TE": 0.306,
+   "OT": 0.602,
+   "IOL": 0.252,
+   "EDGE": 0.765,
+   "DT": 0.531,
+   "LB": 0.296,
+   "CB": 0.401,
+   "S": 0.214
+  },
+  "note": "drafts 2011-2025, PFF's position for each pick (players.csv, else the draft's), value a year per starting slot as a share of the quarterback's; charts from nfldata's draft_values.csv; the jobs where teams play more men than the slots count (backs, tight ends) read high"
+ },
+ "war_2020_top32": {
+  "QB": 53.3,
+  "CB": 26.9,
+  "S": 25.3,
+  "EDGE": 7.46,
+  "OT": 6.0,
+  "DT": 4.31,
+  "C": 2.53,
+  "note": "PFF WAR, the season total of the top 32 at each position in 2020, from PFF's published summary (pff.com is blocked from the cloud); the top 32 are every starter at quarterback and center but the best third at corner"
+ }
+}
