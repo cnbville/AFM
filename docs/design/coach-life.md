@@ -104,7 +104,17 @@ Cain, 2026-12-05: "agreed, start building when it's the right time". Each lane i
   11. A career from before this lane draws its people as they were on its first day.
   12. The game-week family moment: your anniversary from the wedding day when it falls before a game, else a child's own game the night before yours (still a 6% roll); never outside your game week.
   13. An offer's family words: a child at the other parent's stays there, farther from you; a spouse whose work doesn't travel would start over.
-- **CL3 Meeting someone:** people in your town, the ways you meet, dating as live talks.
+- **CL3 Meeting someone:** people in your town, the ways you meet, dating as live talks. Built 2026-12-08 (`world/folk/dating.rs`; how it works in `docs/reference/how-it-works/people.md`, "Meeting someone", and `live-talks.md`, "Dates"). Claude's picks there under Cain's proxy, proposed, not confirmed:
+  1. The people in your town are drawn when you meet them, not kept as a standing pool, to save memory on an 8 GB Mac; each is a full person on lane CL2's draws (name, age gap, hometown, work, makeup, wants, best friend).
+  2. How often: about 6 people a year you could ask out, by your age (1.15 under 30 down to 0.45 from 60), your town's size (0.7 under 5,000 to 1.15 from 100,000) and 0.85 with children at home. Nobody new for a year after a loss, half a year after a divorce, three weeks after something ended.
+  3. How you meet: lane CL2's real mix by era. Every way but work and an app needs a free evening, church only on a Sunday for a churchgoer (Gallup: 30%). Told as coaches meet people: an assistant's wife sets you up, your friend from home at the holidays, your school or the university, your mother, a neighbor, a night out, an app from 2012.
+  4. Fit and feeling: a hidden fit (0.52 give or take 0.16); she says no to a second date under 0.54 and ends it under 0.38; a weekly fade sized on a class of couples to Rosenfeld (about 56% end inside a year, a quarter of the year-old ones the next); she asks where it's going after 8 weeks at 0.6 (Ipsos: about three months); past 26 weeks without that it fizzles.
+  5. Evenings: a date is a night in the pool, the next free Friday or Saturday within ten days. In a week that owes late nights it takes one, 5 hours off film. The calendar calling it off costs 0.04, cancelling for the office 0.06.
+  6. The date's written choices: listen, open up, talk football (good only if she likes it), keep it easy, cancel, end it. The scene stops for you on the first three dates, every fourth and after a cancel; the rest play themselves.
+  7. A typed line moves her feeling inside the date's worst and best written choice (-0.06 to +0.05). The meeting after an app is a text, "where is this going" a phone call, the rest in person.
+  8. A move: someone new stays behind; together, she comes by how she feels, how much she wants to stay put and whether her work travels (5% to 90%).
+  9. She likes football 45% of the time (a man 70%): Claude's size, not measured.
+  10. Engagement waits for CL4; you date only while you have nobody (no affairs).
 - **CL4 Life events:** engagement, wedding, children, anniversaries, parents aging, breakups and divorces.
 - **CL5 Home reaches work:** stress and energy into film and road tiredness, and toward health scares and leave.
 - **CL6 The family in the program:** official-visit dinners, Thanksgiving, the spouses' circle, your son on the roster.

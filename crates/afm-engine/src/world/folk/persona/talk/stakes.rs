@@ -115,6 +115,7 @@ pub fn you_want_as(k: WantKind, staff: bool, boss: bool) -> String {
         WantKind::Kids => "your kids' futures".into(),
         WantKind::Draft => "the NFL draft: going as high as you can, and what the scouts hear about you".into(),
         WantKind::Players => "your best players recruited as part of the hire".into(),
+        WantKind::Time => "time with the coach: nights together, and plans that hold".into(),
     }
 }
 
@@ -246,6 +247,10 @@ fn to_you(w: &World, him: Them, kind: Kind) -> Option<String> {
         Kind::Official => "You're a game official: you answer to the league, not to him".into(),
         Kind::Compliance => "You enforce the rules: you answer to the rules, not to him".into(),
         Kind::Outside => "You're not part of his program: you have your own job to do".into(),
+        Kind::Partner => match crate::world::folk::dating::her_of(w, him) {
+            Some(x) => crate::world::folk::dating::stakes(x),
+            None => "You know the coach away from football, not through it".into(),
+        },
     })
 }
 

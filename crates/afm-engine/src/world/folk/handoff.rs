@@ -428,6 +428,15 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
         Kind::DraftTalk => skip("Let it go", "You let it go for now.")
             .gets(&["What he tells you, and your answer."])
             .hold("Your read", "The talk goes into your board."),
+        Kind::Date if s.b == super::dating::MEET => skip("Let it go", "You never follow up. Nothing comes of it.")
+            .gets(&["A first date, if she says yes."])
+            .hold("Your move", "Ask her out, or let it go."),
+        Kind::Date if s.b == super::dating::ASKS => skip("Say nothing", "You never answer. That's an answer.")
+            .gets(&["Your answer, in your own words."])
+            .hold("Your answer", "Together, not yet, or over."),
+        Kind::Date => skip("Just go", "You go, and the night goes the way it goes.")
+            .gets(&["How you spend the night, and what it does for you two."])
+            .hold("Your night", "It's yours, not your staff's."),
         Kind::Ground => Fixed::new(
             Tone::Man,
             &crate::world::ground::scenes::hand_label(w, s),

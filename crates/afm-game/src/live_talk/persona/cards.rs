@@ -32,6 +32,23 @@ pub fn person(w: &World, who: Them) -> String {
         Them::Drawn(afm_engine::world::folk::persona::wants::Kind::Compliance, _) => {
             format!("{}, director of compliance", channels::name(w, who))
         }
+        // Someone the coach is seeing (coach life lane CL3): who she is to
+        // him, never a role in football.
+        Them::Drawn(afm_engine::world::folk::persona::wants::Kind::Partner, _) => {
+            use afm_engine::world::folk::dating::{self, Stage};
+            match dating::her_of(w, who) {
+                Some(x) => {
+                    let to = match x.stage {
+                        Stage::Met => "who just met the coach",
+                        Stage::Asked => "on a first date with the coach",
+                        Stage::Dating => "dating the coach",
+                        Stage::Together => "the coach's partner",
+                    };
+                    format!("{}, {to}", x.her.full())
+                }
+                None => channels::name(w, who),
+            }
+        }
         _ => channels::name(w, who),
     }
 }

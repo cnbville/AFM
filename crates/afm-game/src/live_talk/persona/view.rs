@@ -222,6 +222,7 @@ pub fn ideas_for(w: &World, s: &afm_engine::world::folk::scene::Scene, him: Them
             &["What are you looking for in a school?", "Who are you leaning toward, and why?"]
         }
         Kind::OtherCoach => &["What would you need to take this job?", "How would you run your room here?"],
+        Kind::Partner => &["Tell me about where you grew up.", "What do you do on a day off?"],
         _ => &[],
     };
     out.extend(seat.iter().map(|x| x.to_string()));
