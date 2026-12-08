@@ -5598,6 +5598,15 @@
   "title": "Men in their own places in the secondary (realism audit item 3, men out of position)",
   "tldr": "Defensive backs and receivers now stay in their own rooms. Staffs no longer start a receiver at cornerback, and the nickel goes to the right man for the offense in front of him."
  },
+ "862": {
+  "auto": false,
+  "bullets": [],
+  "h": "5477d3e5ef88",
+  "look": "",
+  "players": false,
+  "title": "Full tests: more swap and the engine's builds alone, like the quick check",
+  "tldr": ""
+ },
  "863": {
   "auto": false,
   "bullets": [],
@@ -5660,5 +5669,29 @@
   "players": true,
   "title": "Gaps: wide runs traced with a leverage side on run blocks (notes only)",
   "tldr": "Notes only, no engine change."
+ },
+ "869": {
+  "auto": true,
+  "bullets": [],
+  "h": "7952c04aec5f",
+  "look": "",
+  "players": true,
+  "title": "Gaps: wide runs with play-side flow and the linebacker fit (stopped, notes only)",
+  "tldr": "Docs only."
+ },
+ "870": {
+  "auto": false,
+  "bullets": [
+   "Meet people through your staff's wives, friends from home, church, work or an app, more often on evenings you aren't at the office.",
+   "A date takes a night from your week. Cancelling for work, or letting the road take it, is something she remembers.",
+   "Talk to her in your own words on a date. She is a person with her own job, hometown and wants, not someone from football.",
+   "Relationships grow or fade at real-life rates. She'll ask where it's going, and a job move can end it or bring her with you.",
+   "The At home panel shows who you're seeing and how it's going."
+  ],
+  "h": "1924956d7316",
+  "look": "start a single coach, keep a few evenings free, and answer \"Someone you met\" in your meetings.",
+  "players": true,
+  "title": "Coach life CL3: meeting someone and dating as live talks",
+  "tldr": "Your coach can meet someone now. Single coaches meet people around town, ask them out and date, and every date is a conversation you can type."
  }
 }

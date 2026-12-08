@@ -8,6 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.826 (8 Dec, shipped): coach life CL3: meeting someone and dating as live talks (PR #870)
+**TLDR:** Your coach can meet someone now. Single coaches meet people around town, ask them out and date, and every date is a conversation you can type.
+- Meet people through your staff's wives, friends from home, church, work or an app, more often on evenings you aren't at the office. (PR #870)
+- A date takes a night from your week. Cancelling for work, or letting the road take it, is something she remembers. (PR #870)
+- Talk to her in your own words on a date. She is a person with her own job, hometown and wants, not someone from football. (PR #870)
+- Relationships grow or fade at real-life rates. She'll ask where it's going, and a job move can end it or bring her with you. (PR #870)
+- The At home panel shows who you're seeing and how it's going. (PR #870)
+- Look at: start a single coach, keep a few evenings free, and answer "Someone you met" in your meetings. (PR #870)
+- Docs and tooling merged too, no game change: Gaps: wide runs with play-side flow and the linebacker fit (stopped, notes only) (PR #869); Full tests: more swap and the engine's builds alone, like the quick check (PR #862).
+
 ## 0.2.825 (8 Dec, shipped): VM3: the value tables measured again each night the engine changes (PR #867)
 **TLDR:** VM3: the value tables measured again each night the engine changes
 - Docs and tooling merged too, no game change: Gaps: wide runs traced with a leverage side on run blocks (notes only) (PR #868).
