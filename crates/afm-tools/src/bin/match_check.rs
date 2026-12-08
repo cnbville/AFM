@@ -6751,9 +6751,9 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
 
 /// AFM_RUNDIAG=1, scheme-fit lane SF9: the backs' designed runs by how far
 /// they go and who ends them (item 9), and short yardage (item 8), each
-/// beside real 2024 (nflverse play-by-play and participation, regular
-/// season, designed runs without a flag, the first listed tackler; engine
-/// yards rounded to the nearest yard, as spots are).
+/// beside real 2024 (nflverse play-by-play, regular season, designed runs
+/// without a flag, the first tackler by his PFF role; engine yards rounded
+/// to the nearest yard, as spots are).
 fn sf9_diag(
     results: &[afm_engine::game::GameResult],
     pos_of: &std::collections::HashMap<u32, afm_engine::positions::Position>,
@@ -6820,7 +6820,13 @@ fn sf9_diag(
         println!("  SF9 {name} gaining k or more: {}", cells.join(" "));
     }
     // Who ends them: the first tackler's group, out of bounds with nobody on
-    // him, a touchdown (real 2024 by run length below).
+    // him, a touchdown (real 2024 by run length below). The real side groups
+    // each tackler by his PFF role (`players.parquet`, `pff_position`: DI,
+    // ED, LB, CB, S), as the engine's positions are roles; the depth chart's
+    // listing put every DE and OLB at edge, where 35% of listed OLBs' run
+    // tackles are off-ball linebackers' and 31% of listed DEs' interior
+    // linemen's (corrected 2026-12-07; `afm/item3-lb-fill-edges/` in the
+    // project folder, `real_pff4.py`).
     let group = |p: &afm_engine::game::stats::PlayRecord| -> &'static str {
         if p.touchdown {
             return "td";
@@ -6837,12 +6843,21 @@ fn sf9_diag(
         }
     };
     let bins: [(f64, f64, &str, &str); 5] = [
-        (-99.0, 1.0, "0-", "DT .223 EDGE .339 LB .233 CB .093 S .104 td .002"),
-        (1.0, 5.0, "1-4", "DT .231 EDGE .286 LB .239 CB .082 S .117 td .041"),
-        (5.0, 10.0, "5-9", "DT .134 EDGE .199 LB .262 CB .151 S .233 td .021"),
-        (10.0, 20.0, "10-19", "DT .034 EDGE .080 LB .158 CB .224 S .468 td .036"),
-        (20.0, 999.0, "20+", "DT .000 EDGE .057 LB .072 CB .242 S .398 td .223"),
+        (-99.0, 1.0, "0-", "DT .271 EDGE .241 LB .279 CB .086 S .109 td .000"),
+        (1.0, 5.0, "1-4", "DT .280 EDGE .194 LB .281 CB .075 S .121 td .041"),
+        (5.0, 10.0, "5-9", "DT .163 EDGE .129 LB .302 CB .136 S .241 td .021"),
+        (10.0, 20.0, "10-19", "DT .042 EDGE .048 LB .181 CB .200 S .486 td .035"),
+        (20.0, 999.0, "20+", "DT .000 EDGE .046 LB .081 CB .243 S .394 td .216"),
     ];
+    let mut c = std::collections::BTreeMap::<&str, f64>::new();
+    for p in &backs {
+        *c.entry(group(p)).or_default() += 1.0;
+    }
+    let cells: Vec<String> = ["DT", "EDGE", "LB", "CB", "S", "td"]
+        .iter()
+        .map(|k| format!("{k} {:.3}", c.get(k).copied().unwrap_or(0.0) / n))
+        .collect();
+    println!("  SF9   all runs ended by {} | real DT .224 EDGE .171 LB .273 CB .106 S .184 td .032", cells.join(" "));
     for (lo, hi, name, real) in bins {
         let v: Vec<_> = backs.iter().filter(|p| (lo..hi).contains(&gained(p))).collect();
         let m = v.len().max(1) as f64;
@@ -6861,7 +6876,7 @@ fn sf9_diag(
             cells.join(" ")
         );
     }
-    println!("  SF9 real 10-19 out of bounds 0.124, 20+ 0.288");
+    println!("  SF9 real 10-19 out of bounds 0.123, 20+ 0.290");
     // Missed tackles by the missing man's group, a run, and as a share of
     // his group's tries (its misses over its misses and first tackles).
     for (lo, hi, name) in [(-99.0, 5.0, "0-4"), (5.0, 10.0, "5-9"), (10.0, 999.0, "10+"), (-99.0, 999.0, "all")] {
@@ -6950,8 +6965,8 @@ fn sf9_diag(
     println!("  SF9   by the field, converted/runs: {}", cells.join(" "));
     // Who ends them, short yardage against every other run (real 2024).
     for (name, short, real) in [
-        ("short", true, "CB .116@5.32 DT .168@2.10 EDGE .224@1.79 LB .245@2.17 S .181@6.08 td .064"),
-        ("other", false, "CB .116@6.51 DT .186@2.48 EDGE .254@2.78 LB .233@3.77 S .178@7.29 td .031"),
+        ("short", true, "CB .111@5.27 DT .193@2.10 EDGE .159@1.95 LB .285@2.02 S .184@6.18 td .062"),
+        ("other", false, "CB .105@6.58 DT .226@2.49 EDGE .172@2.65 LB .273@3.76 S .184@7.25 td .030"),
     ] {
         let v: Vec<_> = backs.iter().filter(|p| (p.down >= 3 && p.togo < 2.5) == short).collect();
         let m = v.len().max(1) as f64;
@@ -6981,20 +6996,24 @@ fn sf9_diag(
         other.len(),
         conv(&other)
     );
-    // Wide runs (as above) by length: share, out of bounds and who ends
-    // them, against nflverse 2024's end-gap runs.
+    // Wide runs and inside runs (as above) by length: share, out of bounds
+    // and who ends them, against nflverse 2024's end-gap runs and the others.
     let wide_of = |p: &afm_engine::game::stats::PlayRecord| match p.tend.cross {
         Some((dy, _)) => dy.abs() > 4.0,
         None => matches!(afm_engine::world::tally::expect::run_gap(&p.call), 0 | 4),
     };
-    let wide: Vec<_> = backs.iter().filter(|p| wide_of(p)).collect();
-    let wn = wide.len().max(1) as f64;
-    for (lo, hi, name, real) in [
-        (-99.0, 1.0, "0-", "share .232 oob .073 DT .143 EDGE .308 LB .277 CB .161 S .112"),
-        (1.0, 5.0, "1-4", "share .380 oob .128 DT .120 EDGE .246 LB .272 CB .175 S .145"),
-        (5.0, 10.0, "5-9", "share .254 oob .194 DT .073 EDGE .162 LB .249 CB .220 S .270"),
-        (10.0, 999.0, "10+", "share .135 oob .355 DT .031 EDGE .057 LB .138 CB .230 S .459"),
+    for (lo, hi, name, side, real) in [
+        (-99.0, 1.0, "0-", "wide", "share .230 oob .071 DT .185 EDGE .223 LB .318 CB .152 S .116"),
+        (1.0, 5.0, "1-4", "wide", "share .380 oob .129 DT .152 EDGE .177 LB .311 CB .166 S .150"),
+        (5.0, 10.0, "5-9", "wide", "share .255 oob .188 DT .091 EDGE .117 LB .282 CB .199 S .274"),
+        (10.0, 999.0, "10+", "wide", "share .135 oob .354 DT .035 EDGE .035 LB .156 CB .210 S .465"),
+        (-99.0, 1.0, "0-", "inside", "share .167 oob .002 DT .301 EDGE .247 LB .265 CB .063 S .106"),
+        (1.0, 5.0, "1-4", "inside", "share .494 oob .000 DT .305 EDGE .197 LB .275 CB .057 S .115"),
+        (5.0, 10.0, "5-9", "inside", "share .243 oob .008 DT .182 EDGE .133 LB .308 CB .119 S .232"),
+        (10.0, 999.0, "10+", "inside", "share .096 oob .090 DT .032 EDGE .052 LB .160 CB .209 S .466"),
     ] {
+        let wide: Vec<_> = backs.iter().filter(|p| wide_of(p) == (side == "wide")).collect();
+        let wn = wide.len().max(1) as f64;
         let v: Vec<_> = wide.iter().filter(|p| (lo..hi).contains(&gained(p))).collect();
         let m = v.len().max(1) as f64;
         let mut c = std::collections::BTreeMap::<&str, f64>::new();
@@ -7006,7 +7025,7 @@ fn sf9_diag(
             .map(|g| format!("{g} {:.3}", c.get(g).copied().unwrap_or(0.0) / m))
             .collect();
         println!(
-            "  SF9 wide {name:>4}: share {:.3} oob {:.3} {} | real {real}",
+            "  SF9 {side} {name:>4}: share {:.3} oob {:.3} {} | real {real}",
             v.len() as f64 / wn,
             v.iter().filter(|p| p.out_of_bounds).count() as f64 / m,
             cells.join(" ")
