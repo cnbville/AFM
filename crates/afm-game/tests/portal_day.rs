@@ -210,12 +210,24 @@ fn the_portal_opens_into_a_board_and_the_choices_move_the_talks() {
 fn holiday_mode_passes_the_opening_day() {
     let (mut g, dir) = career("holiday", 8);
     let open = world(&g).dates.portal_open;
-    let r = ok(&mut g, "holiday", json!({ "days": 4 }));
+    // It never comes back for the board. It can come back for a huge
+    // moment of yours on the way (a starter's arrest, J19), and goes again
+    // from there, as you would.
+    for k in 0.. {
+        let r = ok(&mut g, "holiday", json!({ "days": 4 }));
+        assert!(r["studio"].is_null() || r["studio"]["screen"] != json!("portalday"), "{r}");
+        if world(&g).today > open {
+            break;
+        }
+        assert!(k < 3, "the holiday played through the opening day: {r}");
+        // Back early only for a huge moment, never for a decision coming
+        // due (a talk it should have handed on).
+        let why = r["why"][0]["text"].as_str().unwrap_or("");
+        assert!(!why.contains("If you don't"), "back early for a decision: {r}");
+    }
     let w = world(&g);
-    assert!(w.today > open, "the holiday played through the opening day");
-    // It did not come back for the board: the talks it passed were handed
-    // to the position coaches at their hours.
-    assert!(r["studio"].is_null() || r["studio"]["screen"] != json!("portalday"), "{r}");
+    // The talks it passed were handed to the position coaches at their
+    // hours.
     let asked: Vec<_> = w.folk.scenes.iter().filter(|s| portal_day::is_asked(s)).collect();
     assert!(!asked.is_empty(), "your men asked to see you");
     assert!(asked.iter().filter(|s| s.date <= open).all(|s| s.done && s.handed.is_some()), "handed on");
