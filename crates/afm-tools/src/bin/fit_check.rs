@@ -18,6 +18,7 @@
 //!   fit_check worth-second-join <read folder>
 //!   fit_check worth-situations <fbs|nfl|hs|fcs> [games] [seed] [out]   (feature engine-reads)
 //!   fit_check worth-tables <data folder> <read folder> ...
+//!   fit_check worth-prints <fbs|nfl|hs|fcs> [games] [seed] [out]
 //!   fit_check world [scale] [history_years] [seed]
 //!
 //! `run` plays the arms into a folder (default `fit-out/<level>-<seed>`; an
@@ -63,6 +64,14 @@
 //! tables into the engine's data folder (`afm_tools::fit::tables`). On
 //! GitHub, the Value check workflow.
 //!
+//! `worth-prints` (lane VM3, the nightly run) prints what the tables read
+//! from the engine and the tool at a level: the setup (every watched man's
+//! inputs, the men who would play instead, the measure's own reading) and
+//! the measure's first games, bit for bit (default 4,000 on the level's
+//! seed), into `<out>/prints.json`. Two builds that print the same give the
+//! same tables, so the nightly measures again only a level whose prints
+//! (or whose flaws' and tools' situations) changed.
+//!
 //! AFM_AB_WORLD: a world file whose 32 NFL clubs replace the synthetic league
 //! (NFL only, like `ab_check`); team 0 is still set to the typical team.
 
@@ -98,6 +107,7 @@ fn usage() -> ! {
          fit_check worth-second-join <read folder>\n  \
          fit_check worth-situations <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
          fit_check worth-tables <data folder> <read folder> ...\n  fit_check worth-spread <data folder>\n  \
+         fit_check worth-prints <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
          fit_check world [scale] [history_years] [seed]"
     );
     std::process::exit(2)
@@ -266,6 +276,18 @@ fn main() {
                 usage();
             }
             if let Err(e) = fit::tables::assemble(Path::new(data), &dirs) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        Some("worth-prints") => {
+            let Some(level) = args.get(2).and_then(|s| level_of(s)) else { usage() };
+            let nfl = level == Level::NFL;
+            let games: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(fit::tables::PRINT_GAMES);
+            let seed: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(if nfl { 161 } else { 151 });
+            let out: PathBuf =
+                args.get(5).map(PathBuf::from).unwrap_or_else(|| format!("fit-out/prints-{}-{seed}", args[2]).into());
+            if let Err(e) = fit::tables::prints(level, games, seed, &out) {
                 eprintln!("{e}");
                 std::process::exit(1);
             }

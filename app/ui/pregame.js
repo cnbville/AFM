@@ -296,7 +296,7 @@ function newSetup() {
     // Your birth date: 42 years before the world's day, once its options are in.
     first: "", last: "", pro: "he", born: "", eth: "white",
     hometown: "", state: "TX", high_school: "", alma_mater: "", college_years: "", degree: "",
-    status: "Married", spouse: "", roots: "", raised: "", children: [],
+    status: "Married", spouse: "", spouse_she: "", roots: "", raised: "", children: [],
     height: "6 ft 1", build: "Athletic", hair: "Short, dark", facial_hair: "Clean-shaven", photo: null,
     bg: "college_assistant", ratings: null, ratingsFor: null,
     style: { risk: 2, freedom: 2, physical: 2, ball_hunting: 2, mould: 2 }, manner: "",
@@ -556,7 +556,11 @@ async function refreshKnown() {
 // made, kept by the game outside any save when his career starts. A new
 // career can take him again as he is (straight to the job) or with
 // something changed (the steps open filled in with him).
-const COACH_KEEP = ["first", "last", "pro", "born", "eth", "hometown", "state", "high_school", "alma_mater", "college_years", "degree", "status", "spouse", "roots", "raised", "children", "height", "build", "hair", "facial_hair", "photo", "bg", "pos", "ratings", "ratingsFor", "style", "manner", "calls", "stops", "rdLevel"];
+const COACH_KEEP = ["first", "last", "pro", "born", "eth", "hometown", "state", "high_school", "alma_mater", "college_years", "degree", "status", "spouse", "spouse_she", "roots", "raised", "children", "height", "build", "hair", "facial_hair", "photo", "bg", "pos", "ratings", "ratingsFor", "style", "manner", "calls", "stops", "rdLevel"];
+// Your spouse a wife or a husband: unsaid, the other from you.
+function spouseShe(st) {
+  return st.spouse_she || (st.pro === "she" ? "he" : "she");
+}
 function coachRecord(st) {
   const r = {};
   for (const k of COACH_KEEP) if (st[k] !== undefined && st[k] !== null) r[k] = st[k];
@@ -585,10 +589,12 @@ async function stepYou(st) {
   const f = (id, label, input, cls = "", small = "") => `<div class="pg-f ${cls}"><label for="pg-${id}">${label}</label>${input}${small ? `<small>${small}</small>` : ""}</div>`;
   const inp = (k, ph = "", list = "") => `<input id="pg-${k}" data-f="${k}" value="${esc(st[k])}" placeholder="${esc(ph)}" autocomplete="off" ${list ? `list="${list}"` : ""}>`;
   const sel = (k, opts) => stMenu(`id="pg-${k}" data-f="${k}"`, opts, st[k]);
+  // Son or daughter: unsaid, the game reads it from the name.
   const kids = st.children.map((c, i) => {
     const a = Math.max(0, o.year - c.born);
-    return `<div><input data-kid="${i}" data-kf="name" value="${esc(c.name)}" placeholder="Name"><input data-kid="${i}" data-kf="age" type="number" min="0" max="40" value="${a}"><span class="pg-dim">${esc(schoolYear(a))}</span><button class="x" data-pg="kid-del" data-i="${i}" aria-label="Remove">×</button></div>`;
+    return `<div><input data-kid="${i}" data-kf="name" value="${esc(c.name)}" placeholder="Name">${stMenu(`data-kid="${i}" data-kf="she" aria-label="Son or daughter"`, [["", "Son or daughter"], ["son", "Son"], ["daughter", "Daughter"]], c.she || "")}<input data-kid="${i}" data-kf="age" type="number" min="0" max="40" value="${a}"><span class="pg-dim">${esc(schoolYear(a))}</span><button class="x" data-pg="kid-del" data-i="${i}" aria-label="Remove">×</button></div>`;
   }).join("");
+  const married = st.status === "Married";
   const kept = await coachesPanel(st);
   const body = `<div class="pg-body"><div class="pg-col">${kept}
       <div class="pg-panel"><div class="pg-ph"><span>Who you are</span></div><div class="pg-grid">
@@ -608,11 +614,12 @@ async function stepYou(st) {
       </div></div>
       <div class="pg-panel"><div class="pg-ph"><span>Family</span><small>a move is easier on a family with young children than with a high school senior</small></div><div class="pg-grid">
         ${f("status", "Status", sel("status", ["Married", "Single", "Divorced", "Widowed"]))}
-        ${f("spouse", "Spouse", `<input id="pg-spouse" data-f="spouse" value="${esc(st.spouse)}" placeholder="${st.status === "Married" ? "Your spouse's name" : ""}" ${st.status === "Married" ? "" : "disabled"}>`)}
+        ${f("spouse", "Spouse", `<input id="pg-spouse" data-f="spouse" value="${esc(st.spouse)}" placeholder="${married ? "Your spouse's name" : ""}" ${married ? "" : "disabled"}>`)}
+        ${f("spouse_she", "Wife or husband", stMenu(`id="pg-spouse_she" data-f="spouse_she"${married ? "" : " disabled"}`, [["she", "Wife"], ["he", "Husband"]], spouseShe(st)))}
         ${f("roots", "Where your roots are", inp("roots", "Both sets of parents in your hometown"), "w2")}
         ${f("raised", "How you grew up", sel("raised", [["", "Rather not say"], ["both parents", "Both parents"], ["single mother", "Single mother"], ["single father", "Single father"], ["grandparents", "Grandparents"], ["foster", "Foster care"], ["both parents, poor", "Both parents, money tight"], ["single mother, poor", "Single mother, money tight"], ["grandparents, poor", "Grandparents, money tight"]]), "w2", "a kid raised the way you were finds something in common with you")}
       </div>
-      <div class="pg-kids" style="border-top:1px solid var(--pg-line)"><div class="h"><span>Children</span><span>Age</span><span>In school</span><span></span></div>${kids || '<div><span class="pg-dim">No children</span></div>'}</div>
+      <div class="pg-kids" style="border-top:1px solid var(--pg-line)"><div class="h"><span>Children</span><span>Son or daughter</span><span>Age</span><span>In school</span><span></span></div>${kids || '<div><span class="pg-dim">No children</span></div>'}</div>
       <div class="pg-acts-row" style="padding-top:12px"><button class="pg-btn s" data-pg="kid-add">Add a child</button></div></div>
     </div>
     <aside class="pg-aside">
@@ -1394,7 +1401,8 @@ function startArgs(st) {
     ratings: st.ratings, style, job: st.job, calls: callsOf(st), coach: coachRecord(st),
     profile: {
       born: st.born, hometown: st.hometown, high_school: st.high_school, alma_mater: st.alma_mater, college_years: st.college_years, degree: st.degree,
-      status: st.status, spouse: st.status === "Married" ? st.spouse : "", roots: st.roots, raised: st.raised || "", children: st.children.filter((c) => c.name.trim()),
+      status: st.status, spouse: st.status === "Married" ? st.spouse : "", spouse_she: st.status === "Married" ? spouseShe(st) === "she" : null, roots: st.roots, raised: st.raised || "",
+      children: st.children.filter((c) => c.name.trim()).map((c) => ({ name: c.name, born: c.born, she: c.she === "daughter" ? true : c.she === "son" ? false : null })),
       height: st.height, build: st.build, hair: st.hair, facial_hair: st.facial_hair, photo: st.photo,
       manner: st.manner || "",
     },
@@ -1538,7 +1546,7 @@ document.addEventListener("click", async (ev) => {
     }
     case "download": try { await api("download_world", { tag: d.tag }); render(); } catch (e) { toast(e.message); } break;
     case "jobstop": try { const j = await api("job_stop"); const el = $("#pg-job"); if (el && j) el.outerHTML = buildPanel(j); } catch (e) { toast(e.message); } break;
-    case "kid-add": st.children.push({ name: "", born: PG.opts.year - 8 }); render(); break;
+    case "kid-add": st.children.push({ name: "", born: PG.opts.year - 8, she: "" }); render(); break;
     case "kid-del": st.children.splice(Number(d.i), 1); render(); break;
     case "photo": $("#pg-photo-file").click(); break;
     case "photo-del": st.photo = null; render(); break;
@@ -1641,6 +1649,7 @@ document.addEventListener("input", (ev) => {
     const c = st.children[Number(el.dataset.kid)];
     if (!c) return;
     if (el.dataset.kf === "name") c.name = el.value;
+    else if (el.dataset.kf === "she") c.she = el.value;
     else { const a = Math.max(0, Math.min(40, Number(el.value) || 0)); c.born = PG.opts.year - a; el.nextElementSibling.textContent = schoolYear(a); }
   } else if (el.id === "pg-q") {
     st.q = el.value;

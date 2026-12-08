@@ -4,6 +4,8 @@ What every input the engine reads is worth, in team points a game, for each of t
 
 Measured on 2026-12-07 on engine `0356a57` (the same engine as main `1d07e8f`: only docs changed between them). Raw reads are in the project folder at `afm/value-model/vm1/`.
 
+The numbers below are these first tables'. Since lane VM3 (2026-12-08) the tables are measured again each night the engine changes the measure's games, level by level, and land on main: `crates/afm-engine/data/value/measured.csv` says which engine each level is on now, and `docs/value-tables-log.md` lists every new measure and what moved since this report.
+
 ## 1. How it was measured
 
 - **The games.** 3.84 million games: FBS 1,200,000, FCS 1,000,000, the NFL 1,000,000 and high school 640,000, on seed 151 (the NFL 161). They ran on 16 GitHub machines side by side, 26 to 60 minutes each (12.4 machine-hours of games in all), each machine keeping only its sums, and one job adding them (`fit_check worth-shard`, `worth-read`; the Value check workflow).

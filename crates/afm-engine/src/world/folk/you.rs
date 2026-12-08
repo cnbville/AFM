@@ -227,12 +227,10 @@ fn stand_in(w: &World, e: Employer) -> Option<usize> {
     }
 }
 
-/// Someone lives with you: a spouse, or a child still at home.
+/// Someone lives with you: your spouse, or a child 18 or under who is home
+/// with you all or half the time (your people, lane CL2).
 pub fn lives_with(w: &World) -> bool {
-    let Some(c) = w.career.as_ref() else { return false };
-    let p = &c.you.profile;
-    let year = w.today.year();
-    (p.status.eq_ignore_ascii_case("married") && !p.spouse.is_empty()) || p.children.iter().any(|k| year - k.1 <= 18)
+    super::your_people::lives_with(w)
 }
 
 pub fn stress_words(s: f32) -> &'static str {
@@ -680,6 +678,7 @@ fn week_turns(w: &mut World, d: Date) {
     if away && !told {
         l.missed = Some(d);
         super::post_mine(w, d, Loudness::Small, false, "life: home", "Your family hasn't seen you at dinner in weeks.");
+        super::your_people::remember(w, d, super::your_people::Saw::Away);
     }
 }
 
@@ -772,6 +771,7 @@ pub(crate) fn episode(w: &mut World, d: Date, kind: u8) {
         None => you_what,
     };
     super::post_mine(w, d, Loudness::Big, false, "life: health", &text);
+    super::your_people::remember(w, d, super::your_people::Saw::Hospital);
     if kind == 2 {
         push(w, d);
     }
@@ -832,6 +832,7 @@ pub(crate) fn push_answer(w: &mut World, s: &mut Scene, code: u32) {
                 o.back = o.back.max(back);
             }
             answered(w, "rest");
+            super::your_people::remember(w, d, super::your_people::Saw::Rested);
             let when = crate::calendar::date_text(back);
             s.outcome.push(format!("You do as he says. You're home until {when}, and your staff has the team."));
             super::post_mine(
@@ -845,6 +846,7 @@ pub(crate) fn push_answer(w: &mut World, s: &mut Scene, code: u32) {
         }
         854 => {
             answered(w, "step down");
+            super::your_people::remember(w, d, super::your_people::Saw::SteppedDown);
             let name = Team::seat(w).map(|t| t.name(w));
             crate::world::staff::step_away(w);
             s.outcome.push(match name {
@@ -854,6 +856,7 @@ pub(crate) fn push_answer(w: &mut World, s: &mut Scene, code: u32) {
         }
         _ => {
             answered(w, "coach");
+            super::your_people::remember(w, d, super::your_people::Saw::PushedOn);
             // The people you live with wanted you to listen to him.
             let home = lives_with(w);
             if let Some(c) = w.career.as_mut() {

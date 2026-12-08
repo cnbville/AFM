@@ -21,7 +21,7 @@ use crate::world::{Stage, World};
 
 /// His makeup, every trait 1-20 (10 is ordinary). Engine numbers, never
 /// shown: the cards carry them only as words.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Makeup {
     pub temper: f64,
     pub loyalty: f64,

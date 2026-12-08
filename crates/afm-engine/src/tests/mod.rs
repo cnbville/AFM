@@ -187,6 +187,7 @@ mod win_chance;
 mod world;
 mod world_log;
 mod you_life;
+mod your_people;
 
 use crate::development::{SeasonContext, develop_season};
 use crate::player::{Level, Player, PlayingTime, ProspectOptions, generate_prospect};

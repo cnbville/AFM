@@ -6,7 +6,8 @@
 //! `systems::fits`) reads the shape of a man's game job by job, and the
 //! value tables' machines (lane VM1, `fit::tables`) keep sums that add up
 //! to one machine's and systems pool only when they agree, and the
-//! starters' spread (lane VM2, `worth::spreads`) reads the typical men at the jobs.
+//! starters' spread (lane VM2, `worth::spreads`) reads the typical men at the jobs,
+//! and the nightly's prints (lane VM3, `tables::prints`) hold and tell.
 //! Sizes are the tool's job (`cargo run --release --bin fit_check`), not
 //! this test's.
 
@@ -289,4 +290,28 @@ fn the_starters_spread_reads_the_typical_starters() {
         }
     }
     assert_eq!(rated, 11 * Attr::ALL.len());
+}
+
+#[test]
+fn the_nightly_prints_hold_and_tell() {
+    // Lane VM3: the nightly run measures a level again only when its prints
+    // change, so a print must come out the same on every call and change
+    // when the games do (here another seed's), and games come in twins.
+    use afm_tools::fit::tables::prints;
+    let dir = std::env::temp_dir().join(format!("fit_check_prints_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let read = |sub: &str| -> serde_json::Value {
+        let t = std::fs::read_to_string(dir.join(sub).join("prints.json")).expect("the prints");
+        serde_json::from_str(&t).expect("prints read back")
+    };
+    prints(Level::HS, 8, 151, &dir.join("a")).expect("prints");
+    prints(Level::HS, 8, 151, &dir.join("b")).expect("prints again");
+    prints(Level::HS, 8, 152, &dir.join("c")).expect("another seed's");
+    let (a, b, c) = (read("a"), read("b"), read("c"));
+    assert_eq!((&a["setup"], &a["rows"]), (&b["setup"], &b["rows"]), "the same games print the same");
+    assert_eq!(a["setup"].as_str().map(str::len), Some(16));
+    assert_ne!(a["rows"], c["rows"], "other games print otherwise");
+    assert_eq!(a["games"], 8);
+    assert!(prints(Level::HS, 7, 151, &dir.join("odd")).is_err());
+    let _ = std::fs::remove_dir_all(&dir);
 }

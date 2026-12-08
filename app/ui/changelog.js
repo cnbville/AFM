@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.820", date: "8 Dec", title: "Coach life CL1: you as a person (readings, evening pool, your health)",
+    notes: [
+      "Your coach is now a person with a life outside the office: the hours you work decide how many nights you're home, and your health can take you away from the team for a while.",
+      "The hours you put in fill your evenings: a heavy film week means late nights at the office, and game nights, the hotel before road and home games, camp and recruiting trips all keep you away.",
+      "Your family notices when you haven't been home for dinner in weeks.",
+      "Like every coach in the world, you can fall ill: a few days in the hospital, weeks of medical leave, or a scare that has your doctor asking you to step down.",
+      "While you're out, your staff's best man coaches your games, and you're back when your doctor clears you.",
+      "Your health never ends your career: only you can choose to step away.",
+    ],
+  },
+  {
     v: "0.2.819", date: "7 Dec", title: "J22: the morning after a game is one page",
     notes: [
       "The morning after a game now has its own page: everything the game left behind, in one place, with a door to each full screen.",

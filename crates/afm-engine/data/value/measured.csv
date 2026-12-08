@@ -1,0 +1,6 @@
+# The value tables' measure, level by level (lanes VM1 and VM3, docs/design/value-model.md): the engine each level was measured on, its games and seeds, the GitHub run, and the prints the nightly compares (fit_check worth-prints and worth-situations, 4,000 games each)
+level,engine,measured,games,seed,second_seed,run,print_games,setup,rows,situations
+FBS,0356a5710c9faf068ac9e70eb8e8a53b420258fd,2026-12-07,1200000,151,651,47856594055,4000,0fc151437c3e3847,534cb0adcee12387,28d7959c7e3e30a3
+FCS,0356a5710c9faf068ac9e70eb8e8a53b420258fd,2026-12-07,1000000,151,651,47856594055,4000,30aabc706b432443,f59c3ad7ace83e81,7298da3066e7107e
+NFL,0356a5710c9faf068ac9e70eb8e8a53b420258fd,2026-12-07,1000000,161,661,47856594055,4000,4717ab0165f815b3,77fa57bd69e5abda,0a7a5778bb35133f
+HS,0356a5710c9faf068ac9e70eb8e8a53b420258fd,2026-12-07,640000,151,651,47856594055,4000,bc437c00bd95c805,a8fb87d07ab16620,7e52602719e9731e

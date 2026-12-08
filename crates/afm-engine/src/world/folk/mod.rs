@@ -69,6 +69,7 @@ pub mod tips;
 pub mod usage;
 pub mod voice;
 pub mod you;
+pub mod your_people;
 
 use super::World;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};

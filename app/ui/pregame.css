@@ -120,13 +120,13 @@ st-table.pg-tbl {
 .pg-f input:focus, .pg-f st-menu:focus, .pg-search:focus { outline: 2px solid var(--pg-amber); outline-offset: -1px; }
 .pg-f input[disabled] { opacity: .5; }
 /* The menu (st-menu, Showtime's) dressed as these pages' own fields: their border, no Showtime ring or hover. */
-.pg-f st-menu, .pg-stop st-menu, .overlay.pg-dlg .box st-menu { box-shadow: none; }
-.pg-f st-menu:hover, .pg-stop st-menu:hover, .overlay.pg-dlg .box st-menu:hover { background: var(--pg-field); border-color: var(--pg-edge); }
+.pg-f st-menu, .pg-stop st-menu, .pg-kids st-menu, .overlay.pg-dlg .box st-menu { box-shadow: none; }
+.pg-f st-menu:hover, .pg-stop st-menu:hover, .pg-kids st-menu:hover, .overlay.pg-dlg .box st-menu:hover { background: var(--pg-field); border-color: var(--pg-edge); }
 .pg-f small { font-size: 11.5px; color: var(--pg-fg3); }
 .pg-f.bad input { border-color: #c0564b; }
-.pg-kids > div { display: grid; grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1fr) 36px; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--pg-line2); font-size: 13px; align-items: center; }
+.pg-kids > div { display: grid; grid-template-columns: minmax(0, 1fr) 150px 90px minmax(0, 1fr) 36px; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--pg-line2); font-size: 13px; align-items: center; }
 .pg-kids > div.h { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--pg-fg3); }
-.pg-kids input { font-family: inherit; font-size: 13px; color: var(--pg-fg); background: var(--pg-field); border: 1px solid #2e343d; border-radius: 6px; min-height: 32px; padding: 0 10px; width: 100%; box-sizing: border-box; color-scheme: dark; }
+.pg-kids input, .pg-kids st-menu { font-family: inherit; font-size: 13px; color: var(--pg-fg); background: var(--pg-field); border: 1px solid #2e343d; border-radius: 6px; min-height: 32px; padding: 0 10px; width: 100%; box-sizing: border-box; color-scheme: dark; }
 .pg-kids .x { all: unset; cursor: pointer; color: var(--pg-fg3); font-size: 18px; text-align: center; }
 .pg-kids .x:hover { color: var(--pg-fg); }
 .pg-photo { width: 96px; height: 120px; border-radius: 8px; background: var(--pg-field) center / cover no-repeat; border: 1px dashed var(--pg-edge); display: grid; place-items: center; flex: none; }
