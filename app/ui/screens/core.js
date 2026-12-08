@@ -2014,6 +2014,7 @@ screens.home = async () => {
   const needs = fw ? "" : `<div class="panel"><h2>Needs you <small>${x.needs && x.needs.length ? `${x.needs.length} open · <a class="link" data-go="inbox" data-args='{"show":"need"}'>all of them</a>` : "what waits on your call"}</small></h2>${needsHtml(x.needs || [], 6)}</div>`;
   return `${fw}${car}<div class="pad home">
     ${gotoLine([[S.status.needs ? `Inbox · ${S.status.needs} need you` : "Inbox", "inbox"], ["Calendar", "calendar"], ["Squad", "roster"], ["Standings", "standings"], ["History", "history"], ["News", "news"], ["My players", "myplayers"]])}
+    ${typeof lifeStrip === "function" && x.life ? lifeStrip(x.life) : ""}
     ${x.levers ? leversHtml(x.levers) : ""}
     <div class="home-grid">
       <div class="col">

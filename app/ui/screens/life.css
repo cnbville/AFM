@@ -1,0 +1,117 @@
+/* The You page and Home's strip (coach life lane CS1). Press Box: raised
+   panels, hairlines, monochrome bars and lines; gold only for tonight
+   (yours, now), amber (--live) only for a reading that is low. Showtime's
+   own colours only. Every class is lf- so the app's global names never
+   restyle these. */
+
+.lf { display: grid; gap: 14px; align-content: start; padding-bottom: 48px; font-variant-numeric: tabular-nums; }
+.lf .lf-p { min-width: 0; }
+.lf-ph { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.lf-ph h2 { font-size: 15px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; }
+.lf-ph h2 small { color: var(--fg3); font-size: 12px; font-weight: 500; }
+.lf-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; align-items: start; }
+.lf-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; align-items: start; }
+.lf-dim { color: var(--fg3); }
+.lf-out { font-size: 13.5px; box-shadow: inset 0 0 0 1px var(--edge); }
+
+/* The readings: a label, the words, a thin bar, why. */
+.lf-reads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.lf-read { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.lf-rh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lf-toward { font-size: 12px; color: var(--fg3); }
+.lf-words { font-size: 19px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+.lf-read.low .lf-words, .lf-low { color: var(--live); }
+.lf-bar { display: block; position: relative; height: 6px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.lf-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--fg); }
+.lf-bar.low i { background: var(--live); }
+.lf-why { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--fg2); }
+
+/* This week: seven nights, a filled mark at home, an open one away. */
+.lf-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.lf-day { display: grid; gap: 2px; padding: 8px 8px 9px; border-radius: 12px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); min-width: 0; }
+.lf-day small { font-size: 10.5px; line-height: 1.25; color: var(--fg3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-day b { margin-top: 3px; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-day i { display: block; margin-top: 3px; height: 4px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--fill-3); }
+.lf-day.home i { background: var(--fg); box-shadow: none; }
+.lf-day.past { opacity: .55; }
+.lf-day.now { box-shadow: inset 0 0 0 1.5px var(--gold); }
+.lf-day.now small { color: var(--gold); }
+.lf-line { margin: 0; font-size: 12.5px; color: var(--fg2); }
+.lf-line b { color: var(--fg); }
+.lf-tonight { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.lf-tonight small { font-size: 12px; color: var(--fg3); }
+
+/* Your weeks: one line a reading on one time axis. */
+.lf-chart { position: relative; }
+.lf-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lf-base { stroke: var(--hair); stroke-width: 1; }
+.lf-area { fill: var(--fill-1); }
+.lf-ln { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lf-end { fill: var(--fg); stroke: var(--raised); stroke-width: 2; }
+.lf-end.low { fill: var(--live); }
+.lf-cl { fill: var(--fg3); font-size: 12px; }
+.lf-xl { fill: var(--fg3); font-size: 11.5px; text-anchor: middle; }
+.lf-xl.first { text-anchor: start; }
+.lf-xl.last { text-anchor: end; }
+.lf-cross { stroke: var(--fg3); stroke-width: 1; stroke-dasharray: 2 3; }
+.lf-hit { fill: transparent; cursor: crosshair; }
+.lf-tip { position: absolute; top: 4px; z-index: 5; pointer-events: none; display: grid; gap: 2px; min-width: 170px; max-width: 260px; padding: 8px 10px; border-radius: 10px; background: var(--raised); border: 1px solid var(--edge); box-shadow: var(--shadow-float); font-size: 12px; color: var(--fg2); }
+.lf-tip[hidden] { display: none; }
+.lf-tip b { color: var(--fg); }
+.lf-tip small { color: var(--fg3); }
+
+/* Your people: cards in words. */
+.lf-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.lf-card { display: grid; gap: 8px; align-content: start; padding: 14px; border-radius: 16px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); min-width: 0; }
+.lf-card.lf-partner { grid-column: span 2; }
+.lf-ch { display: grid; gap: 2px; }
+.lf-ch b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.lf-ch b small { font-size: 13px; font-weight: 500; color: var(--fg3); }
+.lf-lines { display: grid; gap: 4px; }
+.lf-lines p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--fg2); }
+.lf-rem { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--hair); }
+.lf-ri, .lf-li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; font-size: 12.5px; line-height: 1.4; }
+.lf-ri small, .lf-li small { color: var(--fg3); font-size: 11.5px; padding-top: 1px; }
+.lf-ri span { color: var(--fg2); }
+.lf-list { display: grid; gap: 8px; }
+.lf-li { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+.lf-li b { font-size: 13px; font-weight: 700; }
+.lf-li span { color: var(--fg2); }
+.lf-li.gone b { color: var(--fg3); }
+
+/* Coming up, your health, the program: rows of a day and its words. */
+.lf-rows { display: grid; gap: 2px; }
+.lf-rows > .st-label { margin-bottom: 4px; }
+.lf-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--hair); font-size: 13px; line-height: 1.4; }
+.lf-row:last-child { border-bottom: 0; }
+.lf-when { display: grid; gap: 1px; }
+.lf-when b { font-size: 12.5px; }
+.lf-when small { font-size: 11.5px; color: var(--fg3); }
+
+/* Your life: years, newest first, each with the job you held. */
+.lf-years { display: grid; gap: 14px; }
+.lf-year { display: grid; gap: 2px; }
+.lf-yh { display: flex; align-items: baseline; gap: 12px; padding-bottom: 4px; border-bottom: 1px solid var(--hair); }
+.lf-yh b { font-size: 15px; font-weight: 800; }
+.lf-yh span { font-size: 12.5px; color: var(--fg3); }
+.lf-ti { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 12px; padding: 5px 0; font-size: 13px; line-height: 1.4; }
+.lf-ti small { color: var(--fg3); font-size: 11.5px; padding-top: 1px; }
+
+/* Home's strip: one line under the Go to line. */
+.lf-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 22px; padding: 12px 18px; margin-bottom: 18px; }
+.lf-se, .lf-sd { display: grid; gap: 3px; min-width: 0; }
+.lf-se { grid-template-columns: auto minmax(80px, 120px); align-items: center; column-gap: 12px; }
+.lf-se small { grid-column: 1 / -1; }
+.lf-se small, .lf-sd small { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--fg3); }
+.lf-se b, .lf-sd b { font-size: 13.5px; font-weight: 700; }
+.lf-sout { font-size: 12.5px; color: var(--fg2); max-width: 420px; }
+.lf-sgap { flex: 1 1 0; }
+
+@media (max-width: 1100px) {
+  .lf-two { grid-template-columns: minmax(0, 1fr); }
+  .lf-card.lf-partner { grid-column: auto; }
+}
+@media (max-width: 760px) {
+  .lf-reads { grid-template-columns: minmax(0, 1fr); }
+  .lf-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

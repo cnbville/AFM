@@ -162,6 +162,8 @@ hostTabs("history", [
 ]);
 hostTabs("you", [
   { t: "Profile", go: "you" },
+  // You as a person (coach life CS1, life.js).
+  { t: "Your life", go: "life" },
   { t: "Career story", go: "story" },
   { t: "Season chapters", go: "chapters" },
   { t: "Your legacy", go: "legacy" },

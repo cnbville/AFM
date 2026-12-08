@@ -98,6 +98,7 @@ fn screens(g: &mut Game) -> Vec<(&'static str, Value)> {
         ("brackets", json!({})),
         ("market", json!({})),
         ("career_page", json!({})),
+        ("life_page", json!({})),
         // The Data section.
         ("your_numbers", json!({})),
         ("next_opponent", json!({})),

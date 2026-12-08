@@ -475,3 +475,98 @@ fn run_down_for_weeks_sends_you_home_worn_out() {
     }
     assert!(!time::rested(&w), "the film room sends nobody home on its own");
 }
+
+/// The You page (lane CS1): the nights ahead as they stand on a Monday
+/// morning are the nights the next two weeks then take, at every work
+/// level, and the week's turn as it stands that morning is the turn Sunday
+/// night keeps (a spring week, no results). A night your staff took and
+/// the late nights already worked count against what the week still owes.
+#[test]
+fn the_nights_ahead_are_the_nights_the_weeks_take() {
+    for k in [Work::Cruising, Work::Steady, Work::LockedIn, Work::Junkie] {
+        let mut w = seat("college");
+        married(&mut w);
+        let mon = spring(&w);
+        work(&mut w, k);
+        // A week first, so the readings are set and moving.
+        live(&mut w, mon.add(-7), 7);
+        w.today = mon;
+        w.played = 0;
+        you::dawn(&mut w, mon);
+        let ahead = you::ahead(&w, 14);
+        let (week, turn) = you::week_ahead(&w).expect("the readings are set");
+        assert_eq!((ahead.len(), week.len()), (14, 7));
+        assert_eq!(&ahead[..7], &week[..], "{k:?}: this week from Monday is the week");
+        you::night(&mut w, mon);
+        live(&mut w, mon.add(1), 13);
+        let came: Vec<Night> = nights(&w, mon, mon.add(13));
+        assert_eq!(ahead.iter().map(|x| x.1).collect::<Vec<_>>(), came, "{k:?}: the nights as they came");
+        let l = &w.career.as_ref().unwrap().life;
+        let kept = l.weeks.iter().find(|x| x.monday == mon).copied().expect("the week turned");
+        assert_eq!(
+            (kept.stress, kept.energy, kept.at_home, kept.office, kept.home),
+            (turn.week.stress, turn.week.energy, turn.week.at_home, turn.week.office, turn.week.home),
+            "{k:?}: Sunday night's turn as Monday morning saw it"
+        );
+    }
+    // Your staff takes Monday: a steady week owes one late night less, and
+    // from Wednesday on, after Tuesday's, it owes none.
+    let mut w = seat("college");
+    married(&mut w);
+    let mon = spring(&w);
+    work(&mut w, Work::Steady);
+    w.today = mon;
+    w.played = 0;
+    you::dawn(&mut w, mon);
+    you::home_tonight(&mut w).expect("your staff takes tonight");
+    let ahead: Vec<Night> = you::ahead(&w, 7).iter().map(|x| x.1).collect();
+    assert_eq!(&ahead[..2], &[Night::Freed, Night::Office]);
+    assert!(ahead[2..].iter().all(|&x| x == Night::Home), "{ahead:?}");
+    you::night(&mut w, mon);
+    live(&mut w, mon.add(1), 1);
+    let wed = mon.add(2);
+    w.today = wed;
+    w.played = 0;
+    you::dawn(&mut w, wed);
+    assert!(you::this_week(&w).iter().all(|x| x.1 == Night::Home), "{:?}", you::this_week(&w));
+    assert_eq!(you::this_week(&w).len(), 5, "Wednesday to Sunday");
+}
+
+/// The You page's why (lane CS1): where your stress settles is the parts
+/// it is made of plus a strained home's weight, and Sunday night's step
+/// moves it toward exactly that; a boss losing faith is his part, and
+/// between jobs it is the job hunt's.
+#[test]
+fn why_your_stress_sits_where_it_does() {
+    let mut w = seat("college");
+    married(&mut w);
+    let mon = spring(&w);
+    work(&mut w, Work::Steady);
+    let key = crate::world::folk::boss::boss(&w, Team::seat(&w).unwrap()).key();
+    w.folk.mine.nudge(key, -0.35);
+    live(&mut w, mon, 13);
+    let sun = mon.add(13);
+    w.today = sun;
+    w.played = 0;
+    you::dawn(&mut w, sun);
+    let why = you::stress_why(&w);
+    assert!(!why.between && !why.out);
+    assert!(why.job > 0.2 && why.boss > 0.05, "the job and a boss losing faith: {why:?}");
+    assert_eq!((why.season, why.losing), (0.0, 0.0), "a spring week");
+    let settled = (why.job + why.season + why.losing + why.boss).clamp(0.05, 0.95);
+    assert!((why.target - (settled + why.home).min(0.95)).abs() < 1e-6, "{why:?}");
+    let (s0, _, h0) = you::readings(&w).unwrap();
+    you::night(&mut w, sun);
+    let (s1, ..) = you::readings(&w).unwrap();
+    let step = you::stress_step(s0, settled, you::home_pull(h0, false), 0, 0);
+    assert!((s1 - step).abs() < 1e-6, "Sunday's step: {s0} to {s1}, the why says {step}");
+    assert!(
+        (why.home - you::HOME_WEIGHS * (-you::home_pull(h0, false)).max(0.0)).abs() < 1e-6,
+        "home's weight is a strained home's"
+    );
+    // Between jobs: the job hunt.
+    crate::world::staff::step_away(&mut w);
+    let why = you::stress_why(&w);
+    assert!(why.between && why.job == 0.0 && why.boss == 0.0);
+    assert!((why.target - (0.3 + why.home).min(0.95)).abs() < 1e-6);
+}

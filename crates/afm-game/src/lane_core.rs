@@ -16,6 +16,7 @@ pub mod for_you;
 pub mod hero;
 pub mod holiday;
 pub mod levers;
+pub mod life;
 pub mod links;
 pub mod mail;
 pub mod moves;
@@ -149,6 +150,10 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         ),
         // Pages.
         "dashboard" => Ok(pages::dashboard(w)),
+        // The You page and Home's strip (coach life CS1): your readings,
+        // your nights, your people; "go home tonight" is lane CL1's.
+        "life_page" => Ok(life::page(w)),
+        "home_tonight" => life::go_home(w),
         // What needs you: the whole open-decisions list.
         "needs" => Ok(json!({ "rows": needs::rows(w) })),
         // Yours this week (J23): hand a lever to your staff, or leave it.

@@ -374,131 +374,34 @@ pub(crate) fn title_line(w: &World) -> String {
     }
 }
 
-/// Your family: who they are, where they live, how they feel about it.
-/// Your people come from their one store (coach life lane CL2), in words:
-/// never a number of theirs.
+/// Your family in brief, for Profile and the job market: your status, your
+/// partner's name, your children with their schools, where home is and how
+/// the household feels about it. Your people in full, your evenings and
+/// your life's story are the You page's (coach life CS1, `lane_core::life`).
+/// From your people's one store (coach life lane CL2), in words: never a
+/// number of theirs.
 pub(crate) fn family_json(w: &World) -> Value {
-    use afm_engine::world::folk::your_people::{self as yp, Lives, Other, Tie};
+    use afm_engine::world::folk::your_people as yp;
     let Some(c) = &w.career else { return Value::Null };
     let f = &c.family;
-    let today = w.today;
     // A child's age in today's calendar year, as the setup asked it (the
     // year of birth), not the season's, which turns only after the Super
     // Bowl.
-    let year = today.year();
-    let people = yp::people(w);
-    let partner = yp::partner(w).map(|s| {
-        let work = match s.work {
-            Some(j) => format!("{} {}.", s.first, j.words()),
-            None => format!("{} doesn't work outside the home.", s.first),
-        };
-        json!({
-            "name": s.full(),
-            "she": s.she,
-            "age": s.age_on(today),
-            "from": s.from.words(w),
-            "met": format!("You met {}, in {}.", s.how.words(), s.met.year()),
-            "married": s.married.map(afm_engine::calendar::date_words_year),
-            "engaged": s.engaged.filter(|_| s.married.is_none()).map(afm_engine::calendar::date_words_year),
-            "work": work,
-            // Coach life CL4: the wedding still to come, a baby on the way.
-            "wedding": afm_engine::world::folk::life_events::wedding(w).map(afm_engine::calendar::date_words_year),
-            "expecting": afm_engine::world::folk::life_events::expecting(w).map(|e| {
-                let who = if e.you { "You're".to_string() } else { format!("{} is", s.first) };
-                let twins = if e.twins { "Twins are" } else { "The baby is" };
-                format!("{who} expecting. {twins} due {}.", afm_engine::calendar::date_words_year(e.due))
-            }),
-        })
-    });
+    let year = w.today.year();
+    let partner = yp::partner(w).map(|s| json!({ "name": s.full() }));
     let children: Vec<Value> = yp::children(w)
         .iter()
-        .map(|k| {
-            let parent = match k.other {
-                Other::Former(i) => people.and_then(|p| p.formers.get(i as usize)).map(|x| x.she),
-                Other::Partner => None,
-            };
-            let parent = parent.map_or("other parent", |she| if she { "mother" } else { "father" });
-            let lives = match k.lives {
-                Lives::Home => "With you".to_string(),
-                Lives::Shared => "Half the time with you".to_string(),
-                Lives::Away => format!("With {} {parent}", yp::her_his(k.she)),
-            };
-            json!({
-                "name": k.first,
-                "age": k.age_in(year).max(0),
-                "school": school_words(k.age_in(year)),
-                "she": k.she,
-                "lives": lives,
-            })
-        })
+        .map(|k| json!({ "name": k.first, "age": k.age_in(year).max(0), "school": school_words(k.age_in(year)) }))
         .collect();
-    // Her parents: your partner's, or your late spouse's (coach life CL4).
-    let first = yp::partner(w)
-        .map(|s| s.first.clone())
-        .or_else(|| people.and_then(|p| p.formers.last()).map(|f| f.first.clone()))
-        .unwrap_or_default();
-    let elders: Vec<Value> = people
-        .map(|p| p.elders.as_slice())
-        .unwrap_or_default()
-        .iter()
-        .map(|e| {
-            let who = if e.yours { format!("Your {}", e.kin.words()) } else { format!("{first}'s {}", e.kin.words()) };
-            let life = match e.died {
-                Some(d) => format!("Died in {}", d.year()),
-                None => format!("{}, {}", afm_engine::calendar::born::age_on(e.born, today), e.place.words(w)),
-            };
-            json!({ "who": who, "name": format!("{} {}", e.first, e.last), "life": life, "alive": e.died.is_none() })
-        })
-        .collect();
-    let friends: Vec<Value> = people
-        .map(|p| p.friends.as_slice())
-        .unwrap_or_default()
-        .iter()
-        .map(|x| {
-            let who = match x.tie {
-                Tie::Teammate => "Old teammate",
-                Tie::Home => "Friend from home",
-            };
-            let mut how = x.how.clone();
-            if let Some(h) = how.get_mut(..1) {
-                h.make_ascii_uppercase();
-            }
-            // A teammate the world keeps: what he does now is his record's.
-            let work = match x.record.and_then(|id| w.formers.get(id)) {
-                Some(f) => Some(format!("{}.", f.now(w))),
-                None => x.work.map(|j| format!("{} {}.", x.first, j.words())),
-            };
-            json!({ "who": who, "name": format!("{} {}", x.first, x.last), "how": how, "place": x.place.words(w), "work": work })
-        })
-        .collect();
-    // Someone you're seeing (coach life CL3), in words: how it's going is
-    // what you can read from her, never the number.
-    let seeing = afm_engine::world::folk::dating::seeing(w).map(|x| {
-        use afm_engine::world::folk::dating as dt;
-        json!({
-            "name": x.her.full(),
-            "age": x.her.age_on(today),
-            "from": x.her.from.words(w),
-            "stage": dt::stage_words(x),
-            "story": x.story,
-            "feel": dt::feel_words(x),
-            "dates": x.dates,
-            "next": x.next.map(date_text),
-        })
-    });
     json!({
         "status": yp::status(w),
-        "seeing": seeing,
         "spouse": yp::spouse(w).map_or(String::new(), |s| s.full()),
         "partner": partner,
         "children": children,
-        "elders": elders,
-        "friends": friends,
         "home": f.state.and_then(|s| w.states.get(s)).map(|s| market::state_name(&s.code)),
         "since": f.since,
         "moves": f.moves,
         "mood": market::family_mood_words(f.mood),
-        "log": f.log.iter().rev().take(10).map(|(d, t)| json!({ "date": date_text(*d), "text": t })).collect::<Vec<_>>(),
     })
 }
 
