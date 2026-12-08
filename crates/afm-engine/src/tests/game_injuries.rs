@@ -179,6 +179,7 @@ fn time_out_reads_in_days_under_two_weeks() {
         plays_on: false,
         back: None,
         cause: Cause::default(),
+        held: false,
     };
     assert_eq!(out_for(hurt(0.05).days()), "1 day");
     assert_eq!(out_for(hurt(0.4).days()), "3 days");
@@ -186,4 +187,64 @@ fn time_out_reads_in_days_under_two_weeks() {
     assert_eq!(out_for(hurt(2.0).days()), "2 weeks");
     assert_eq!(out_for(hurt(6.3).days()), "6 weeks");
     assert_eq!(out_for(0), "1 day");
+}
+
+/// The sideline's call reads its staff and the game (`game::sideline`;
+/// `GAPS.md`, "The sideline call reads the injury and his toughness
+/// only"): in a plain regular-season game a typical staff makes engine
+/// gaps item 3's call; a playoff game or a close one late sends more men
+/// back and keeps more playing through it; a sharper staff reads an injury
+/// closer, sees more of a man playing hurt and catches more concussions;
+/// a cleared man is held out once the game is decided, either side of it.
+#[test]
+fn the_sideline_call_reads_the_staff_and_the_game() {
+    use crate::game::flow::{BACK_A, BACK_B, BACK_TOUGH};
+    use crate::game::garbage::comeback_z;
+    use crate::game::sideline::*;
+    // A plain game and a typical staff: engine gaps item 3's call.
+    for (w, t) in [(0.1, 10.0), (0.43, 14.0), (1.0, 6.0)] {
+        let item3 = BACK_A - BACK_B * w + BACK_TOUGH * (t - 10.0);
+        assert!((back_logit(w, t, PLAIN) - item3).abs() < 1e-12);
+        let on: f64 = 0.15 + 0.035 * t - 0.12 * w;
+        assert!((play_on(w, t, PLAIN, 0.0) - on.clamp(0.0, 0.95)).abs() < 1e-12);
+    }
+    assert!((caught(0.92, 0.0) - 0.92).abs() < 1e-12);
+    assert!((back_before_rule(0.495, PLAIN) - 0.495).abs() < 1e-9);
+    // The day: a man read at four days goes back about half the time in a
+    // plain game and two times in three in a playoff game.
+    let four = 4.0 / 7.0;
+    let plain = logistic(back_logit(four, 10.0, PLAIN));
+    let playoff = logistic(back_logit(four, 10.0, 0.8));
+    assert!((0.48..0.58).contains(&plain) && (0.64..0.72).contains(&playoff), "{plain} {playoff}");
+    assert!(play_on(0.3, 10.0, 0.8, 0.0) > play_on(0.3, 10.0, PLAIN, 0.0));
+    assert!(back_before_rule(0.495, 1.0) > 0.495);
+    // The staff: a sharper one reads closer, sees more of a man playing
+    // hurt and catches more concussions; the NFL's sideline reads closest
+    // and high school's widest.
+    for l in [Level::HS, Level::SmallCollege, Level::FCS, Level::FBS, Level::NFL] {
+        assert!(read_spread(l, 5.0) < read_spread(l, 0.0) && read_spread(l, 0.0) < read_spread(l, -5.0));
+    }
+    assert!(read_spread(Level::NFL, 0.0) < read_spread(Level::FBS, 0.0));
+    assert!(read_spread(Level::FBS, 0.0) < read_spread(Level::HS, 0.0));
+    assert!(play_on(1.0, 10.0, PLAIN, 5.0) < play_on(1.0, 10.0, PLAIN, -5.0));
+    assert!(caught(0.6, 4.0) > 0.6 && caught(0.6, -4.0) < 0.6);
+    // The score: none held in a game in doubt; about half up 21 at an NFL
+    // halftime; all of them up or down 35.
+    let z = |lead: i32, left: f64| comeback_z(lead, left, 3600.0);
+    assert_eq!(hold(Level::NFL, z(7, 600.0)), 0.0);
+    let half = hold(Level::NFL, z(21, 1800.0));
+    assert!((0.3..0.6).contains(&half), "{half}");
+    assert_eq!(hold(Level::NFL, z(35, 1800.0)), 1.0);
+    assert_eq!(hold(Level::NFL, z(-35, 1800.0)), 1.0);
+    assert!(hold(Level::HS, z(21, 1800.0)) > half, "high school pulls sooner");
+}
+
+/// A cleared man held out with the game decided never goes back in, and
+/// only a man who went off is held (high school, where the blowouts are).
+#[test]
+fn a_cleared_man_sits_out_a_decided_game() {
+    let (res, _) = games(Level::HS, 60, None);
+    let held: Vec<_> = res.iter().flat_map(|r| r.injuries.iter().map(|(_, i)| i)).filter(|i| i.held).collect();
+    assert!(!held.is_empty(), "nobody held out in 60 high school games");
+    assert!(held.iter().all(|i| i.back.is_none() && !i.plays_on), "a held man went back in or played on");
 }

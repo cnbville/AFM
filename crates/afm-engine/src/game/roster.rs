@@ -560,6 +560,12 @@ pub struct GameTeam {
     /// typical men.
     #[serde(default)]
     pub league: Option<std::sync::Arc<super::roster_fit::LeagueMen>>,
+    /// The game-day medical staff, its trainers and team doctors, in points
+    /// over the level's typical department (0 typical, and every team off
+    /// the world): how well the sideline reads an injury and catches a
+    /// concussion (`sideline`; `world::departments::sideline`).
+    #[serde(default)]
+    pub medical: f32,
 }
 
 /// A call sheet play: the formation's personnel, backfield and set, and the play.
@@ -872,6 +878,7 @@ impl GameTeam {
             prep: Prep::default(),
             day: Default::default(),
             league: None,
+            medical: 0.0,
         }
     }
 

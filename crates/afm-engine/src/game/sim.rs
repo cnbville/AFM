@@ -792,6 +792,10 @@ pub struct Injury {
     /// What did it (engine gaps items 1 and 2).
     #[serde(default)]
     pub cause: Cause,
+    /// His staff cleared him, but the head coach held him out with the
+    /// game decided and never put him back in (`sideline::hold`).
+    #[serde(default)]
+    pub held: bool,
 }
 
 impl Injury {
@@ -5609,7 +5613,7 @@ impl<'a> Sim<'a> {
             weeks *= self.concussion.length;
         }
         let (side, p, id) = (self.agents[i].side, self.agents[i].p, self.agents[i].id);
-        self.notes.injuries.push(Injury { side, p, id, kind, weeks, plays_on: false, back: None, cause });
+        self.notes.injuries.push(Injury { side, p, id, kind, weeks, plays_on: false, back: None, cause, held: false });
     }
 
     /// The factor this kind of collision puts on his chance (engine gaps

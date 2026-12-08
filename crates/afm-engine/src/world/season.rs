@@ -1891,6 +1891,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
     let guard = (super::departments::game_guard(w, super::people::Who::Prog(prog.id), lab)
         * super::capital::rooms::soft_tissue_guard(prog)) as f32;
     team.players.iter_mut().for_each(|g| g.soft = guard);
+    // The sideline's trainers and team doctors (the sideline's call).
+    team.medical = super::departments::sideline(w, super::people::Who::Prog(prog.id)) as f32;
     super::chemistry::apply(w, &mut team, super::chemistry::Unit::College);
     team.novelty = super::trends::team_novelty(w, prog.division, &prog.film);
     // His division's own typical men this season (realism audit, the run

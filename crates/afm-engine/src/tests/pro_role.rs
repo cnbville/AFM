@@ -279,6 +279,7 @@ fn your_clubs_games_keep_who_was_out_hurt() {
         plays_on,
         back: None,
         cause: crate::game::sim::Cause::default(),
+        held: false,
     };
     let came_back = crate::game::sim::Injury { back: Some(4), ..inj(bid, false) };
     let other_id = w.people[w.clubs[opp].roster[0]].player.id;

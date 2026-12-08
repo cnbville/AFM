@@ -1198,6 +1198,8 @@ pub fn halftime(r: &GameResult, mine: usize, names: &Names, sides: &[String; 2])
                     ", playing through it"
                 } else if i.back.is_some() {
                     ", back in after the trainers looked at him"
+                } else if i.held {
+                    ", cleared to go back, held out with the game decided"
                 } else {
                     ", out for the game"
                 }

@@ -1492,6 +1492,9 @@ pub(crate) fn squad_team(
         .count()
         .min(5);
     team.line_chem = 0.25 + 0.15 * line_vets as f64;
+    // The school's athletic trainer on the sideline, if it has one (the
+    // sideline's call).
+    team.medical = super::departments::hs_sideline(w, h) as f32;
     super::chemistry::apply(w, &mut team, super::chemistry::Unit::HighSchool);
     // The state's own typical men this season (realism audit, the run lean).
     team.league = w.hs_season.as_ref().and_then(|hs| hs.states.get(school.state)?.men.clone());
