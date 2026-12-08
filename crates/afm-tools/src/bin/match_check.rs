@@ -5800,6 +5800,7 @@ fn gaps_counts(
     }
     println!("  all   {:.3} {:.3} {:.3}", tot[0] / tg, tot[1] / tg, tot[2] / tg);
     injury_counts(results, pos_of);
+    again_counts(results);
     println!("field goals by distance (att a team game, make, blocked share):");
     for (k, e) in &fg {
         println!("  {k:<8} {:.3}  {:.3}  {:.4}", e[0] / tg, e[1] / e[0].max(1.0), e[2] / e[0].max(1.0));
@@ -8046,6 +8047,86 @@ fn injury_counts(
         checks[1] / checks[0].max(1.0),
         mean(&check_plays),
         checks[2] / checks[0].max(1.0)
+    );
+}
+
+/// Engine gaps item 17's re-injury counts (`AFM_GAPS=1`): what each kind
+/// costs a thousand men's snaps (22 a play in the log), all and a week or
+/// more, the rates a weak part multiplies; the men who played snaps on a
+/// hurt part (playing on it or back in from the sideline) and how many
+/// made it worse, with the weeks before and after; and concussions played
+/// on against those taken out at once (`sim::concussion_dose`).
+fn again_counts(results: &[afm_engine::game::GameResult]) {
+    use afm_engine::game::sim::InjuryKind as K;
+    use std::collections::BTreeMap;
+    let tg = results.len() as f64 * 2.0;
+    let snaps: f64 = results.iter().map(|r| r.stats.plays.len() as f64 * 22.0).sum::<f64>().max(1.0);
+    let mut by_kind: BTreeMap<&str, [f64; 2]> = BTreeMap::new();
+    // Men who played snaps on a hurt part: [men, snaps], and those who made
+    // it worse: [men, weeks before, weeks after], by kind too.
+    let mut on = [0.0f64; 2];
+    let mut worse = [0.0f64; 3];
+    let mut worse_kind: BTreeMap<&str, f64> = BTreeMap::new();
+    // Concussions taken out at once: [men, weeks]; played on: [men, weeks, snaps].
+    let mut conc_out = [0.0f64; 2];
+    let mut conc_on = [0.0f64; 3];
+    for r in results {
+        for (_, i) in &r.injuries {
+            let e = by_kind.entry(i.kind.name()).or_default();
+            e[0] += 1.0;
+            if i.weeks >= 1.0 {
+                e[1] += 1.0;
+            }
+            if i.played > 0 {
+                on[0] += 1.0;
+                on[1] += i.played as f64;
+            }
+            if let Some(b) = i.again {
+                worse[0] += 1.0;
+                worse[1] += b;
+                worse[2] += i.weeks;
+                *worse_kind.entry(i.kind.name()).or_default() += 1.0;
+            }
+            if i.kind == K::Concussion {
+                if i.played > 0 {
+                    conc_on[0] += 1.0;
+                    conc_on[1] += i.weeks;
+                    conc_on[2] += i.played as f64;
+                } else if !i.plays_on && i.back.is_none() {
+                    conc_out[0] += 1.0;
+                    conc_out[1] += i.weeks;
+                }
+            }
+        }
+    }
+    println!(
+        "re-injury (engine gaps item 17): each kind a thousand men's snaps, all / 1+ week; made worse in the game:"
+    );
+    for (k, e) in &by_kind {
+        println!(
+            "  {k:<18} {:.4} {:.4}  made worse {:.4} a team game",
+            e[0] * 1000.0 / snaps,
+            e[1] * 1000.0 / snaps,
+            worse_kind.get(k).copied().unwrap_or(0.0) / tg
+        );
+    }
+    let mean = |a: f64, n: f64| if n > 0.0 { a / n } else { 0.0 };
+    println!(
+        "  men who played on a hurt part {:.3} a team game ({:.1} snaps on it); made it worse {:.4} a team game ({:.3} of them), {:.2} weeks before and {:.2} after",
+        on[0] / tg,
+        mean(on[1], on[0]),
+        worse[0] / tg,
+        mean(worse[0], on[0]),
+        mean(worse[1], worse[0]),
+        mean(worse[2], worse[0])
+    );
+    println!(
+        "  concussions taken out at once {:.3} a team game, {:.2} weeks; played on {:.4} a team game ({:.1} snaps), {:.2} weeks",
+        conc_out[0] / tg,
+        mean(conc_out[1], conc_out[0]),
+        conc_on[0] / tg,
+        mean(conc_on[2], conc_on[0]),
+        mean(conc_on[1], conc_on[0])
     );
 }
 
