@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.824", date: "8 Dec", title: "Your people and 1 more",
+    notes: [
+      "Defensive backs and receivers now stay in their own rooms. Staffs no longer start a receiver at cornerback, and the nickel goes to the right man for the offense in front of him.",
+      "College and pro staffs only play a man both ways when he is a true star at both, about one a decade, as in real football.",
+      "A safety who learned the nickel no longer slides into an outside corner job for free.",
+      "The nickel corner stays at corner instead of being moved to safety.",
+      "Defenses bring on a third safety against heavy sets more often and against spread sets less, like real defenses.",
+      "High school teams still play their best athletes both ways.",
+    ],
+  },
+  {
     v: "0.2.820", date: "8 Dec", title: "Coach life CL1: you as a person (readings, evening pool, your health)",
     notes: [
       "Your coach is now a person with a life outside the office: the hours you work decide how many nights you're home, and your health can take you away from the team for a while.",

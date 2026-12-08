@@ -5582,5 +5582,83 @@
   "players": false,
   "title": "GAPS: the quick check's test job now takes 72.6 of its 90 minutes",
   "tldr": ""
+ },
+ "861": {
+  "auto": false,
+  "bullets": [
+   "College and pro staffs only play a man both ways when he is a true star at both, about one a decade, as in real football.",
+   "A safety who learned the nickel no longer slides into an outside corner job for free.",
+   "The nickel corner stays at corner instead of being moved to safety.",
+   "Defenses bring on a third safety against heavy sets more often and against spread sets less, like real defenses.",
+   "High school teams still play their best athletes both ways."
+  ],
+  "h": "c9aba5128655",
+  "look": "your depth chart and an opponent's secondary on game day.",
+  "players": true,
+  "title": "Men in their own places in the secondary (realism audit item 3, men out of position)",
+  "tldr": "Defensive backs and receivers now stay in their own rooms. Staffs no longer start a receiver at cornerback, and the nickel goes to the right man for the offense in front of him."
+ },
+ "863": {
+  "auto": false,
+  "bullets": [],
+  "h": "63475fd49afd",
+  "look": "",
+  "players": false,
+  "title": "Run read-out: real first tacklers by role; linebacker fill and edges traced",
+  "tldr": ""
+ },
+ "864": {
+  "auto": false,
+  "bullets": [
+   "Your spouse has a name, an age, a hometown, the story of how you met, a wedding day and a job, and remembers what you do.",
+   "The setup asks wife or husband, and son or daughter for each child.",
+   "Divorced or single with children? They live with you, half the time, or with their other parent, the way real custody goes.",
+   "Your parents and your spouse's, an old teammate (from the world's own history when it has him) and a friend from home are on your page.",
+   "Job offers say when a move would make your spouse start over, and your anniversary falls on its real day."
+  ],
+  "h": "ab686b37c1b0",
+  "look": "the At home panel on your page, and the Family part of a new career's setup.",
+  "players": true,
+  "title": "Your people",
+  "tldr": "Your coach has a life of his own now: a spouse who is a real person, children who live where life put them, parents, an old teammate and a friend from home. Set them up when you start a career and meet them on your page."
+ },
+ "865": {
+  "auto": false,
+  "bullets": [],
+  "h": "99efe66ca66e",
+  "look": "",
+  "players": false,
+  "title": "VM2: the engine against real",
+  "tldr": ""
+ },
+ "866": {
+  "auto": true,
+  "bullets": [],
+  "h": "a18e5d6d1b9a",
+  "look": "",
+  "players": true,
+  "title": "GAPS: the Attributes tab calls skills strengths that win nothing",
+  "tldr": "One UI gap found in value model lane VM2 (#865), added to GAPS.md: the player page's Attributes tab ranks a man's strongest skills by how far each rating sits above a starter's, among the skills the engine reads at his position, not by what each wins."
+ },
+ "867": {
+  "auto": false,
+  "bullets": [],
+  "h": "54f0371c7ff1",
+  "look": "",
+  "players": false,
+  "title": "VM3: the value tables measured again each night the engine changes",
+  "tldr": ""
+ },
+ "868": {
+  "auto": true,
+  "bullets": [
+   "A run block's side is the alignment, frozen where the two men met, and nothing reads it.",
+   "Reading it (the runner sees the walled side open, a man sheds and slides only toward his free side) lifts inside runs from 3.85 to 3.97 a carry, but wide runs go to 5.91 and their stuffs and sideline don't move."
+  ],
+  "h": "043b08b3e6fc",
+  "look": "",
+  "players": true,
+  "title": "Gaps: wide runs traced with a leverage side on run blocks (notes only)",
+  "tldr": "Notes only, no engine change."
  }
 }

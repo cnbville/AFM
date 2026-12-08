@@ -201,7 +201,7 @@ Thread "Fix college long runs", stopped by its stop rule (two trial builds, no f
 1. **The wall is at 10 to 15 yards, at both levels.** Of the backs' runs that reach 10, about a third reach 15 (FBS 32%, real 50%; NFL clubs 36%, real 42%): the deep fits meet the runner squared up there. The NFL's share of 20 or more is right only because its runs past 15 go on too easily (59% reach 20, real 51%).
 2. **The fight read (decision 3 above) still waits.** On its own it takes the FBS backs from 5.13 to 4.64 a carry (real 5.07) and moves no long runs.
 3. **No mix of the 22 arms lands both levels.** What opens the wall at college opens the NFL past real, and each college-only change adds 0.2 to 0.4 points of runs of 20 or more. The numbers are in `GAPS.md`, "College runs rarely break long", and the table in the project folder at `afm/item3-long-runs/README.md`.
-4. **Next step (proposed, not confirmed):** measure these run lengths at both levels in lane GP1 (game planning topic 2, false steps that cost ground), with and without its false steps, before any new open-field work.
+4. **Next step (Cain, 2026-12-08: "agree"):** measure these run lengths at both levels in lane GP1 (game planning topic 2, false steps that cost ground), with and without its false steps, before any new open-field work.
 5. **No world run.** Everything was measured with `match_check` on the seed 321 world file (6,000 FBS games an arm, 2,720 NFL).
 
 ### Men out of position in the secondary (2026-12-07)
@@ -227,6 +227,32 @@ Thread "Fix linebacker fill and edges". Each is proposed, not confirmed, and his
 4. **The order after it** (proposed): the wide run, then the linebackers' and backs' fit on top of it, measured again, then the edge's squeeze on inside runs only if edges are still short there (15.1%, real 17.6%).
 5. **The trial code is kept, not merged**: the switches, read-outs, scripts and every arm are in the project folder at `afm/item3-lb-fill-edges/` (`trial-engine.diff`, `README.md`).
 6. **No world run.** Everything was measured with `match_check` on the seed 321 world file's NFL clubs (2,720 games an arm), with Cain's yes to measuring on the world.
+
+### Decisions taken for Cain under his proxy (the lower divisions, 2026-12-08)
+
+Thread "Build realism audit item 6", stopped by its stop rule after one build and one trace. Each size is proposed, not confirmed, and his to change. The numbers are in `GAPS.md`, "The lower divisions score 1.4 to 3.7 over real" and "Lower-division recruits hold one offer each".
+
+1. **The real side, read again.** CFBD, games inside each division (FBS and FCS 2014-2025 without 2020, Division II 2021-25, Division III 2022-25): FCS 26.5 points a team game, Division II 26.4, Division III 26.7; their teams stand 14.1, 15.6 and 21.8 points of margin apart with a season's luck taken out (FBS 13.3), and Division III keeps its order most (a team's margin correlates 0.89 with its last season's, FBS 0.74). `match_check` now plays any division's own programs from a world file and prints these rows (`data/real-world/college_scores.json`).
+2. **Two causes, not one.** The extra points come from rosters that lean to offense against the level's typical man, mostly the offensive line, and come in with the freshmen: the same Division III teams with both sides moved to the same gap score 27.4 (real 26.7). The running game that grows as the level falls is part of it (Division III 5.92 yards a carry, 5.67 with both sides at the same gap; FBS 5.25). Teams too alike come from recruiting: a lower division's best and worst names read too close together, and its seniors hold about one offer each.
+3. **A recruit reads a school's name inside its own division at full size** (`recruiting::name_read`): only the level's typical name shrinks with the level, as before; how far a school stands from it counts as much at Division III as at FBS. Real small-college kids choose among their division's winners and losers as FBS kids do. Power 4 reads as before; a Group of 5 name moves by under 0.02.
+4. **Below FBS a name stops growing at the old leader's own size**, not 85% of it as at FBS (`LOWER_NAME_TIE` 1.0): below FBS 85% of the leader is the middle of the division, and the tie held a fifth to nearly half of each lower division at one name. The 5-star pull, the name a recruit's six parts show and the bond's standing read the same capped name (`brand_of`), added after the measure: below FBS it moves a school's standing by under 0.01, and no lower division boards a 5-star.
+5. **The typical name is 0.7** (`NAME_TYPICAL`), FBS's mean.
+6. **It is merged though it moves little.** A year on (`play_on`, stand-in games, then `match_check` with 6,000 games a division) Division III's teams went from 7.4 to 7.9 points apart, Division II 6.8 to 7.3 and FCS 8.0 to 8.9 (each against the same year played on without it), and FBS stayed put (17.0 to 17.2). It is the real read, and the next lane needs it.
+7. **The rest is left, by the stop rule.** The offense lean needs a trace of how a class's linemen are drawn and who goes where below FBS. The one offer each needs a design round on how lower-division recruiting really runs (how many schools a kid hears from, when he decides, Division III's admission and aid). Both are in `GAPS.md` with their numbers.
+8. **No world run.** Measured with `match_check` on the seed 321 world file (12,000 games a division) and two one-year plays of it in the thread's own container (about 20 minutes each).
+
+### Decisions taken for Cain under his proxy (high school scoring, 2026-12-08)
+
+Thread "Build realism audit item 7". Measured with `match_check hs` on the seed 321 world's own 14,078 high schools (12,000 games, ten-game district schedules), against MaxPreps' scores of the 2020s (`data/real-world/hs_scores.json`). Nothing in the engine changed.
+
+1. **The real target is MaxPreps'.** David McKnight's 5.2 million scores: in the 2020s winners score nearly 39, losers nearly 13 and the margin is nearly 26, so 25.9 points a team game. The world: 20.4, winners 27.0, losers 13.9, margin 13.1, 8% of games by 28 or more.
+2. **The short part is the winners'.** The losers are at real. So the gap is in how far apart the teams are and what a gap is worth, not in every offense.
+3. **The schools are too alike.** Their starters' overall spreads 2.3 points from school to school; the high school test league, set to give real margins, spreads 4.8.
+4. **Spread alone doesn't fix it.** Every world team moved twice and two and a half times as far from the mean: margins 16.6 and 18.5, points 20.6 and 20.7. The test league scores 20.8 at its spread. So the engine's high school game is also short at any spread.
+5. **Build attempt 1, not kept.** The `pro` knee read a passer's field read, his scramble speed and a receiver's catch radius at a quarter of each point under 68, so a star barely stood out. Read about his level's typical starter, each point in full: points 20.44 to 20.58, the margin unchanged, the NFL clubs' scrambles down. Reverted.
+6. **Trace 2: picks.** The world's high school passers are picked on 1.3% of throws (real high school passers about 3%, from MaxPreps' leaderboards; the NFL's real 2.3%). Part of it is the world's safeties, who carry almost no Catching at every level because a safety's overall gives it no weight. At the typical hands: 1.5%, points 20.7. Logged in `GAPS.md`, its own player-model lane.
+7. **Stopped by the stop rule** (two attempts, no landed fix). What it needs first: real high school team counts (plays, drives, yards, turnovers a game; maxpreps.com is blocked from the cloud), then a design round on what makes high schools differ.
+8. **What merged:** the measuring tool (the world's high schools in `match_check`, the season leaders against the real national ones, `AFM_SPREAD`, `AFM_STRETCH`, `AFM_LINES_ONLY`) and the real figures. No world run.
 
 ## What was read
 
@@ -307,13 +333,13 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - World: FCS 29.2 points a team game (real 26.3), Division II 31.2 (25.9), Division III 31.5 (27.2), junior college 32.5 on 6.8 yards a carry. Wins by 28 or more: FCS 12% (real 21%), Division II 11% (28%), Division III 10% (37%). Average margin in Division III 13.4 (real 23.9).
 - Likely cause: two things. The rushing excess of item 1 grows as the level falls. And teams inside a lower division are too alike: Division III strength runs 46 to 57, where real Division III holds everything from Mount Union to winless programs.
 - Touches: the match engine, the small-college world, late-bloomer stat footprints the draft reads.
-- Status: new.
+- Status: lane run 2026-12-08 (thread "Build realism audit item 6"). Built: a recruit reads a school's name inside its own division (`recruiting::name_read`). Traced, not built: the extra points come from rosters that lean to offense, mostly the offensive line, and teams too alike from lower-division seniors holding about one offer each. See "Decisions taken for Cain under his proxy (the lower divisions, 2026-12-08)" above and `GAPS.md`.
 
 **7. High school scoring is still 5.5 points short and its record seasons are off.**
 - World: 20.5 points a team game (real about 26, from memory; 15.5 at trial 10). Best sack season 82 (real about 40), best receiving season 1,601 yards (real about 2,500), most interceptions 9 (12).
 - Likely cause: not traced. Trial 10 findings 2 to 5 are still waiting for a yes or no.
 - Touches: high school games, recruits' stat lines, the high school seat.
-- Status: known, waiting.
+- Status: traced 2026-12-08 (thread "Build realism audit item 7"), not built, by the stop rule. The losers score at real and the winners don't: the schools are too alike and the engine's high school game turns a gap into points weakly. See "Decisions taken for Cain under his proxy (high school scoring, 2026-12-08)" above and `GAPS.md`.
 
 **8. The best FBS receivers draw too little.**
 - World: 17 thousand-yard receivers a year (real 28 to 33). Among receivers with 25+ catches the 90th percentile is 834 yards (real 922) and the 99th 1,183 (1,353).

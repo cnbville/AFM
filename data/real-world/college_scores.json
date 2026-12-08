@@ -24,7 +24,11 @@
     "home_margin": 4.38,
     "decided_by_8_or_less": 0.367,
     "decided_by_28_plus": 0.211,
-    "shutout_share_of_team_games": 0.0153
+    "shutout_share_of_team_games": 0.0153,
+    "margin_abs": 16.88,
+    "rating_sd": 13.3,
+    "game_sd": 14.3,
+    "rating_r1": 0.74
    },
    "by_season": {
     "2014": {
@@ -150,7 +154,7 @@
     }
    },
    "conference_games_only": {
-    "games": 5823,
+    "games": 5821,
     "points_per_team_game": 27.62,
     "points_sd": 13.54,
     "home_games": 5691,
@@ -171,7 +175,11 @@
     "home_margin": 3.47,
     "decided_by_8_or_less": 0.369,
     "decided_by_28_plus": 0.211,
-    "shutout_share_of_team_games": 0.0219
+    "shutout_share_of_team_games": 0.0219,
+    "margin_abs": 16.78,
+    "rating_sd": 14.05,
+    "game_sd": 13.75,
+    "rating_r1": 0.74
    },
    "by_season": {
     "2014": {
@@ -318,7 +326,11 @@
     "home_margin": 2.15,
     "decided_by_8_or_less": 0.338,
     "decided_by_28_plus": 0.275,
-    "shutout_share_of_team_games": 0.0343
+    "shutout_share_of_team_games": 0.0343,
+    "margin_abs": 19.34,
+    "rating_sd": 15.56,
+    "game_sd": 13.91,
+    "rating_r1": 0.75
    },
    "by_season": {
     "2021": {
@@ -399,7 +411,11 @@
     "home_margin": 2.82,
     "decided_by_8_or_less": 0.261,
     "decided_by_28_plus": 0.365,
-    "shutout_share_of_team_games": 0.0571
+    "shutout_share_of_team_games": 0.0571,
+    "margin_abs": 23.42,
+    "rating_sd": 21.77,
+    "game_sd": 13.53,
+    "rating_r1": 0.89
    },
    "by_season": {
     "2022": {

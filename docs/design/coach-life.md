@@ -115,7 +115,17 @@ Cain, 2026-12-05: "agreed, start building when it's the right time". Each lane i
   8. A move: someone new stays behind; together, she comes by how she feels, how much she wants to stay put and whether her work travels (5% to 90%).
   9. She likes football 45% of the time (a man 70%): Claude's size, not measured.
   10. Engagement waits for CL4; you date only while you have nobody (no affairs).
-- **CL4 Life events:** engagement, wedding, children, anniversaries, parents aging, breakups and divorces.
+- **CL4 Life events:** engagement, wedding, children, anniversaries, parents aging, breakups and divorces. Built 2026-12-08 (`world/folk/life_events.rs`; how it works in `docs/reference/how-it-works/people.md`, "Life events"; measured in `tests/life_events.rs`). Claude's picks there under Cain's proxy, proposed, not confirmed:
+  1. You decide when to propose: a moment every 13 weeks once you've been together 26; she says yes from a feeling of 0.56. A man proposes to a coach who is a woman (1.2% a week). After two years she raises it herself if she wants to marry (80%); "not yet" twice ends it.
+  2. Engaged, she becomes your partner, her parents come into your life, she moves in by the era's share of marriages that began living together (11% in 1970 to 75% by 2020), and the wedding is an offseason Saturday 9 to 20 months out with a week's honeymoon of nights.
+  3. An engagement ends at 0.25% a week at an ordinary home (about one in six), by home, the fit and what she remembers.
+  4. Children: the wish drawn after the Census's ever-married women, trying 0 to 30 months after the wedding and 6 to 24 after a birth, the mother's monthly chance by age, twins 3.2%, sons 51.2%; you pick the name from three. Only in marriage, and not for same-sex couples yet.
+  5. A coach who gives birth is out six weeks with her staff's best man on the games; a father coach gets the hospital night and two more at home, and a game on the day still goes on.
+  6. An anniversary on a free night is a night out (a date night in the pool); one the job takes she remembers.
+  7. Divorce: a hard stretch at the real divorce chance by years and era times 2.4, moved by home, fit and what she remembered of the last half year; your answer (counseling, a promise, "it's the job", end it) and home ten weeks on decide it. About 28% by year 20 at an ordinary home.
+  8. Parents: health fails (from 55) at 0.8 of the life table, a quiet death at 0.3, a failing parent dies at 1.0 a year; you choose to fly home; the funeral takes one or two nights and the loss weighs by how close you were.
+  9. Your partner can die at the life table's rate: two weeks out, your staff on the games.
+  10. The sizes of the stress, home and mood steps at each event (a divorce +0.2 stress, a loss +0.35, a parent +0.12 x how close).
 - **CL5 Home reaches work:** stress and energy into film and road tiredness, and toward health scares and leave.
 - **CL6 The family in the program:** official-visit dinners, Thanksgiving, the spouses' circle, your son on the roster.
 - **CL7 AI coaches:** the same stress and health rules, and family pulls on their moves, with drawn families.

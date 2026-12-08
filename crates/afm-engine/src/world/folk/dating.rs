@@ -32,7 +32,8 @@
 //!   kind `Partner`), typed in your own words, and what each line does to
 //!   her lands on how she feels; without one, written choices.
 //!
-//! Engagement, the wedding and everything after are lane CL4. Nothing here
+//! Engagement, the wedding and everything after are lane CL4
+//! (`life_events`), which takes over from the stage Together. Nothing here
 //! reads or moves your coach's ratings. Every size is Claude's, proposed,
 //! not confirmed, unless a source is named.
 
@@ -162,6 +163,9 @@ pub struct Dated {
     pub by_you: bool,
     /// Why, in words.
     pub why: String,
+    /// You were engaged (lane CL4).
+    #[serde(default)]
+    pub engaged: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -214,7 +218,12 @@ pub fn date_nights(w: &World, mon: Date) -> u32 {
         .and_then(|s| s.next)
         .filter(|&d| d >= mon && d <= end && !c.life.nights.iter().any(|x| x.0 == d))
         .map_or(0, |_| 1);
-    kept + planned
+    // Your anniversary night out still to come this week (lane CL4).
+    let anniversary = (0..7)
+        .map(|k| mon.add(k))
+        .filter(|&d| !c.life.nights.iter().any(|x| x.0 == d) && super::life_events::anniversary_night(w, d))
+        .count() as u32;
+    kept + planned + anniversary
 }
 
 /// Where it stands, in words.
@@ -298,7 +307,8 @@ pub fn looking(w: &World, d: Date) -> bool {
     if p.partner.is_some() || p.seeing.is_some() {
         return false;
     }
-    if p.dated.last().is_some_and(|x| x.ended.days_to(d) < AFTER_BREAKUP) {
+    // A broken engagement weighs like a divorce (lane CL4).
+    if p.dated.last().is_some_and(|x| x.ended.days_to(d) < if x.engaged { AFTER_DIVORCE } else { AFTER_BREAKUP }) {
         return false;
     }
     !p.formers.iter().any(|f| {
@@ -510,6 +520,8 @@ fn draw(w: &World, d: Date, how: Met, r: &mut Rng) -> Seeing {
             wants,
             friends,
             memory: Vec::new(),
+            fit: None,
+            lives_in: None,
         },
         stage: Stage::Met,
         story,
@@ -809,7 +821,7 @@ fn asks(w: &mut World, d: Date) {
 
 /// It ends: she goes on your record, and you hear it. `why` is the whole
 /// sentence, without its full stop.
-fn end(w: &mut World, d: Date, by_you: bool, why: impl Into<String>) {
+pub(crate) fn end(w: &mut World, d: Date, by_you: bool, why: impl Into<String>) {
     let why_words: String = why.into();
     let Some(c) = w.career.as_mut() else { return };
     let Some(s) = c.people.seeing.take() else { return };
@@ -824,6 +836,7 @@ fn end(w: &mut World, d: Date, by_you: bool, why: impl Into<String>) {
         together: s.together.is_some(),
         by_you,
         why: why_words.clone(),
+        engaged: false,
     });
     if c.people.dated.len() > DATED_KEEP {
         c.people.dated.remove(0);
