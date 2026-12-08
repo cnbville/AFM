@@ -38,6 +38,7 @@ Today a defender who bites on a fake loses time, but not ground.
 - **False steps cost ground.** A man who bites takes real steps the wrong way, and he gets them back only with his Speed and Acceleration. A deep man who steps up on the fake has to recover the depth he gave up against the route behind him.
 - **Pulls are keyed.** A tight pull (power) and a wide pull (counter, sweep) read differently to a guard-key linebacker.
 - **Real targets:** play action gains 7.4 yards a play against 6.3 for other passes. Its gain does not depend on run success or volume. Moving from one-high to two-high cut play action's DVOA from about 16% to under 6%.
+- **The backs' long runs (Cain, 2026-12-08: "agree").** GP1 also measures the backs' designed runs by length at the NFL and at FBS, with and without its false steps. Real 2024: of the runs that reach 10 yards, 42.3% reach 15 in the NFL and 49.6% at FBS; of those that reach 15, 51.4% and 57.8% reach 20; 20 or more on 2.26% and 3.76% of carries, 40 or more on 0.56% and 1.00%. Today the engine stops runs between 10 and 15 at both levels (about a third reach 15) and lets NFL runs past 15 go on too easily (58.7% reach 20). The realism audit's college long runs item waits for this measure, and so does its fight read, which lands with the long runs (`GAPS.md`, "College runs rarely break long"; the trial table in the project folder at `afm/item3-long-runs/`).
 
 ## Topic 3. Base plays linked to their answers, and the defense's answers in series
 
@@ -136,7 +137,7 @@ Each lane is its own thread. Calm mode (Cain, 2026-11-20) allows one engine lane
 |---|---|---|
 | GP0 | The scheme duel test (tool, no engine change): built 2026-11-27, `duel_check`, baseline in `docs/research/sequencing.md` section 12 | 14 |
 | GP-fix | The clock between snaps, throws past the end line (small fixes) | 11 |
-| GP1 | Direction memory; keys and false steps | 1, 2 |
+| GP1 | Direction memory; keys and false steps; the backs' runs by length measured at both levels (Cain, 2026-12-08) | 1, 2 |
 | GP2 | Series links; self-scouting and chosen breakers | 3, 6 |
 | GP3 | Read defenders; gap-scheme blocking | 4, 5 |
 | GP4 | Disguise and rotation; match rules | 7, 8 |

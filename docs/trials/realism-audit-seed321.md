@@ -201,7 +201,7 @@ Thread "Fix college long runs", stopped by its stop rule (two trial builds, no f
 1. **The wall is at 10 to 15 yards, at both levels.** Of the backs' runs that reach 10, about a third reach 15 (FBS 32%, real 50%; NFL clubs 36%, real 42%): the deep fits meet the runner squared up there. The NFL's share of 20 or more is right only because its runs past 15 go on too easily (59% reach 20, real 51%).
 2. **The fight read (decision 3 above) still waits.** On its own it takes the FBS backs from 5.13 to 4.64 a carry (real 5.07) and moves no long runs.
 3. **No mix of the 22 arms lands both levels.** What opens the wall at college opens the NFL past real, and each college-only change adds 0.2 to 0.4 points of runs of 20 or more. The numbers are in `GAPS.md`, "College runs rarely break long", and the table in the project folder at `afm/item3-long-runs/README.md`.
-4. **Next step (proposed, not confirmed):** measure these run lengths at both levels in lane GP1 (game planning topic 2, false steps that cost ground), with and without its false steps, before any new open-field work.
+4. **Next step (Cain, 2026-12-08: "agree"):** measure these run lengths at both levels in lane GP1 (game planning topic 2, false steps that cost ground), with and without its false steps, before any new open-field work.
 5. **No world run.** Everything was measured with `match_check` on the seed 321 world file (6,000 FBS games an arm, 2,720 NFL).
 
 ### Men out of position in the secondary (2026-12-07)
