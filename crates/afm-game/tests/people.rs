@@ -153,10 +153,28 @@ fn takeover(level: &str, seed: u64) {
     }
 
     // A month on: the staff holds what you left, and the takeover is done.
+    // An arrest the clock passed while you were away is the one meeting
+    // the staff leaves open (hands-on J19): it holds the man out and the
+    // ruling waits for you, first of your open decisions.
     ok(&mut g, "holiday", json!({ "days": 30 }));
+    let held: Vec<u64> = {
+        use afm_engine::world::{decisions, folk::arrests};
+        let w = g.world.as_ref().unwrap();
+        let held: Vec<u64> = w.folk.scenes.iter().filter(|s| arrests::is_held(w, s)).map(|s| u64::from(s.id)).collect();
+        let open = decisions::open(w);
+        for (k, id) in held.iter().enumerate() {
+            let d = open.get(k).unwrap_or_else(|| panic!("{level}: the held ruling {id} is an open decision"));
+            assert_eq!(d.kind, decisions::RULING_WAITS, "{level}: a held ruling comes first");
+        }
+        held
+    };
     let a = ok(&mut g, "people_agenda", json!({}));
-    let left: Vec<&Value> =
-        a["waiting"].as_array().unwrap().iter().filter(|s| s["late"] == true && s["stops"] == true).collect();
+    let left: Vec<&Value> = a["waiting"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["late"] == true && s["stops"] == true && !held.contains(&s["id"].as_u64().unwrap()))
+        .collect();
     assert!(left.is_empty(), "{level}: nothing that stops is left behind: {left:?}");
     // (An NFL club's first team meeting waits for the offseason program in
     // April: the CBA allows no work with players before it.)

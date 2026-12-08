@@ -3968,7 +3968,20 @@ impl<'a> Game<'a> {
             }
             // The defense knows a Hail Mary is coming: four rush and the
             // rest drop to the goal line (`scrimmage::hail_defense`).
-            let dcall = call.hail.then(|| DefCall::new(DefPersonnel::Dime, Coverage::Cover4, Pressure::Four));
+            let mut dcall = call.hail.then(|| DefCall::new(DefPersonnel::Dime, Coverage::Cover4, Pressure::Four));
+            // Your defense calls the half's last snap too: the staff's
+            // call (that, or the plain one `run_scrimmage_call` takes) is
+            // held for you as on any snap.
+            if self.user_is(1 - o) {
+                let dinput = self.ask_defense();
+                let staff = dcall.unwrap_or(DefCall::new(DefPersonnel::Base, Coverage::Cover3, Pressure::Four));
+                let qb = self.sides[o].depth.list(Position::QB).iter().copied().find(|&i| !self.sides[o].out[i]);
+                let qb_watch = qb.map_or(0.0, |i| qb_spy(&self.sides[o].team.players[i]));
+                match self.your_defense(&sit, &call, staff, dinput, qb_watch) {
+                    Some(dc) => dcall = Some(dc),
+                    None => return,
+                }
+            }
             let r = self.run_scrimmage_call(call, dcall);
             if self.paused {
                 return;
@@ -5851,25 +5864,7 @@ impl<'a> Game<'a> {
         // receiver, arena football plays a back and three receivers.
         call.formation.personnel = call.formation.personnel.for_players(self.rules().code.players);
         // Your defense: what they sent on is all you see before you call.
-        let mut dinput = None;
-        if self.user_is(1 - o) {
-            let mut again = false;
-            loop {
-                match self.ask(Ask::Defense, again) {
-                    Some(Input::Timeout) => self.user_timeout(1 - o),
-                    Some(Input::Plan(pc)) => self.apply_plan(1 - o, pc),
-                    Some(Input::Word { id, pick }) => self.your_word(1 - o, id, pick, 1.0),
-                    Some(Input::Said { id, pick, share }) => self.your_word(1 - o, id, pick, share),
-                    Some(Input::BenchFlag) => self.bench_flag(1 - o),
-                    Some(Input::Tempo(_)) => {}
-                    other => {
-                        dinput = other;
-                        break;
-                    }
-                }
-                again = true;
-            }
-        }
+        let dinput = if self.user_is(1 - o) { self.ask_defense() } else { None };
         let qb_watch = qb.map_or(0.0, |i| qb_spy(&self.sides[o].team.players[i]));
         let hitter = self.sides[1 - o].safety_hitter(self.rules().level);
         let heavy = self.sides[1 - o].blitz_lean(self.rules().level);
@@ -5907,27 +5902,67 @@ impl<'a> Game<'a> {
             dcall.disguise = false;
         }
         if self.user_is(1 - o) {
-            if self.probe == Some(Ask::Defense) {
-                let mut p = self.pending(Ask::Defense);
-                p.staff_def = Some(dcall);
-                p.their_personnel = Some(call.formation.personnel);
-                p.def_options = self.def_options(&sit, &call, &dcall, qb_watch);
-                self.hold(p);
-                return PlayRecord::new(0, self.quarter, self.clock, o, PlayType::NoPlay);
-            }
-            if let Some(Input::Call { defense: Some(dc), .. }) = dinput {
-                let sheet = self.def_options(&sit, &call, &dcall, qb_watch);
-                let on_sheet = (dcall.coverage == dc.coverage && dcall.pressure == dc.pressure)
-                    || sheet.iter().any(|x| x.coverage == dc.coverage && x.pressure == dc.pressure)
-                    || self.sides[1 - o].card.dpractised(dc.coverage, dc.pressure);
-                self.mark.1 = true;
-                self.mark.2 |= !on_sheet;
-                self.mark.3 = dcall.describe();
-                dcall = dc;
-                self.def_script = false;
+            match self.your_defense(&sit, &call, dcall, dinput, qb_watch) {
+                Some(dc) => dcall = dc,
+                None => return PlayRecord::new(0, self.quarter, self.clock, o, PlayType::NoPlay),
             }
         }
         self.run_scrimmage_call(call, Some(dcall))
+    }
+
+    /// Your defense's turn on a snap (game day topic 4): a timeout, a plan
+    /// change or a word first; then your call, the staff's, or None when
+    /// the game stops here for you.
+    fn ask_defense(&mut self) -> Option<Input> {
+        let d = 1 - self.poss;
+        let mut again = false;
+        loop {
+            match self.ask(Ask::Defense, again) {
+                Some(Input::Timeout) => self.user_timeout(d),
+                Some(Input::Plan(pc)) => self.apply_plan(d, pc),
+                Some(Input::Word { id, pick }) => self.your_word(d, id, pick, 1.0),
+                Some(Input::Said { id, pick, share }) => self.your_word(d, id, pick, share),
+                Some(Input::BenchFlag) => self.bench_flag(d),
+                Some(Input::Tempo(_)) => {}
+                other => return other,
+            }
+            again = true;
+        }
+    }
+
+    /// The defense's call on a snap of your defense, from what
+    /// [`ask_defense`](Self::ask_defense) brought: the staff's `dcall`
+    /// held for you when the game stops here (None), or your own call,
+    /// marked yours (off this week's sheet when it is), or the staff's.
+    fn your_defense(
+        &mut self,
+        sit: &Situation,
+        call: &OffCall,
+        dcall: DefCall,
+        dinput: Option<Input>,
+        qb_watch: f64,
+    ) -> Option<DefCall> {
+        let d = 1 - self.poss;
+        if self.probe == Some(Ask::Defense) {
+            let mut p = self.pending(Ask::Defense);
+            p.staff_def = Some(dcall);
+            p.their_personnel = Some(call.formation.personnel);
+            p.def_options = self.def_options(sit, call, &dcall, qb_watch);
+            self.hold(p);
+            return None;
+        }
+        if let Some(Input::Call { defense: Some(dc), .. }) = dinput {
+            let sheet = self.def_options(sit, call, &dcall, qb_watch);
+            let on_sheet = (dcall.coverage == dc.coverage && dcall.pressure == dc.pressure)
+                || sheet.iter().any(|x| x.coverage == dc.coverage && x.pressure == dc.pressure)
+                || self.sides[d].card.dpractised(dc.coverage, dc.pressure);
+            self.mark.1 = true;
+            self.mark.2 |= !on_sheet;
+            self.mark.3 = dcall.describe();
+            self.def_script = false;
+            return Some(dc);
+        }
+        Some(dcall)
     }
 
     fn run_scrimmage_call(&mut self, mut call: OffCall, dcall: Option<DefCall>) -> PlayRecord {

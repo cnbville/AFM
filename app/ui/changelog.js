@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.826", date: "8 Dec", title: "Coach life CL3: meeting someone and dating as live talks",
+    notes: [
+      "Your coach can meet someone now. Single coaches meet people around town, ask them out and date, and every date is a conversation you can type.",
+      "Meet people through your staff's wives, friends from home, church, work or an app, more often on evenings you aren't at the office.",
+      "A date takes a night from your week. Cancelling for work, or letting the road take it, is something she remembers.",
+      "Talk to her in your own words on a date. She is a person with her own job, hometown and wants, not someone from football.",
+      "Relationships grow or fade at real-life rates. She'll ask where it's going, and a job move can end it or bring her with you.",
+      "The At home panel shows who you're seeing and how it's going.",
+    ],
+  },
+  {
     v: "0.2.824", date: "8 Dec", title: "Your people and 1 more",
     notes: [
       "Defensive backs and receivers now stay in their own rooms. Staffs no longer start a receiver at cornerback, and the nickel goes to the right man for the offense in front of him.",

@@ -70,7 +70,21 @@ fn check_morning_after(g: &mut Game, score: &[i64], ran: &str) -> Value {
         "tie"
     };
     assert_eq!(x["result"], word);
-    assert_eq!(x["ran"], ran, "{}", x["calls"]);
+    // On a miss, the snaps not marked yours (kicks among them).
+    let staff_snaps = || -> Vec<String> {
+        page["snaps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|s| {
+                let y = s["yours"].as_u64().unwrap_or(0);
+                let bit = if s["team"].as_u64() == Some(mine as u64) { 1 } else { 2 };
+                y & bit == 0
+            })
+            .map(|s| format!("{} {} {} | {} | {} | {}", s["q"], s["clock"], s["dd"], s["text"], s["call"], s["why"]))
+            .collect()
+    };
+    assert_eq!(x["ran"], ran, "{}: {:#?}", x["calls"], staff_snaps());
     assert_eq!(x["calls"], page["calls"], "your calls as the game page counts them");
     assert_eq!(x["changes"], page["plan_back"], "your changes as the game page reads them");
     assert!(x["decided"].as_array().is_some_and(|d| !d.is_empty() && d.len() <= 4), "{}", x["decided"]);
@@ -112,10 +126,16 @@ fn play_live(g: &mut Game) -> Value {
                 timeout = true;
                 json!({ "kind": "timeout" })
             }
-            "snap" if p["offense"].as_array().is_some_and(|o| o.len() > 1) => json!({ "kind": "call", "option": 1 }),
-            "defense" if p["defense"].as_array().is_some_and(|o| o.len() > 1) => {
-                json!({ "kind": "defense", "option": 1 })
+            // Your own call on every snap: another than the staff's when
+            // there is one, else the staff's own as yours.
+            "snap" if p["offense"].as_array().is_some_and(|o| !o.is_empty()) => {
+                json!({ "kind": "call", "option": (p["offense"].as_array().unwrap().len() > 1) as u64 })
             }
+            "defense" if p["defense"].as_array().is_some_and(|o| !o.is_empty()) => {
+                json!({ "kind": "defense", "option": (p["defense"].as_array().unwrap().len() > 1) as u64 })
+            }
+            // The try is kicked, so no try is the staff's snap.
+            "pat" => json!({ "kind": "pat", "two": false }),
             "halftime" => {
                 let a = &st["halftime"]["adjust"];
                 let mut v = json!({ "kind": "halftime" });
