@@ -1542,6 +1542,127 @@ pub fn situations(level: Level, games: usize, seed: u32, out: &Path) -> Result<(
     Ok(())
 }
 
+// ------------------------------------------------------------------ the nightly's prints (lane VM3)
+
+/// The games a print plays a level: the measure's first 2,000 twin pairs.
+/// A change that alters fewer than about one game in this many moves no
+/// table past a thousandth of a point a game.
+pub const PRINT_GAMES: usize = 4_000;
+
+/// The measure's own reading, as written: a change to how the sums are
+/// read, pooled, tested a second time or priced changes the tables with
+/// the same games.
+const MEASURE_SOURCES: [&str; 3] = [include_str!("worth.rs"), include_str!("tables.rs"), include_str!("values.rs")];
+
+/// FNV-1a over bytes, as the engine's own prints (`wlog::fp`).
+struct Print(u64);
+
+impl Print {
+    fn new() -> Print {
+        Print(0xcbf2_9ce4_8422_2325)
+    }
+
+    fn bytes(&mut self, b: &[u8]) {
+        for &x in b {
+            self.0 = (self.0 ^ x as u64).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+
+    fn word(&mut self, w: u64) {
+        self.bytes(&w.to_le_bytes());
+    }
+
+    fn num(&mut self, x: f64) {
+        self.word(x.to_bits());
+    }
+
+    fn text(&mut self, s: &str) {
+        self.bytes(s.as_bytes());
+        self.word(s.len() as u64);
+    }
+}
+
+/// What the tables read from the engine and the tool, as two prints a
+/// level, so the nightly run (lane VM3) can tell whether measuring again
+/// would change anything:
+///
+/// - `setup`: every watched man's every input as the read takes it (his
+///   own number, the next man up's and at the NFL the man past the 53's,
+///   each flaw's and tool's typical points, each move's size), and the
+///   measure's own reading as written (`MEASURE_SOURCES`);
+/// - `rows`: the measure's first `games` games as the machines play them,
+///   bit for bit: team 0's points for and against, the opponent, home and
+///   every input's move (`play_pairs`, the shards' own code).
+///
+/// The flaws' and tools' situations (`situations`) are printed from their
+/// file by the workflow. Same prints, same tables: the measure plays the
+/// same games on the same seeds and reads them the same way. Writes
+/// `out/prints.json`.
+pub fn prints(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), String> {
+    if games < 2 || !games.is_multiple_of(2) {
+        return Err(format!("games come in twins: an even count, not {games}"));
+    }
+    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let t0 = Instant::now();
+    let (base, b, lay) = setup(level, seed)?;
+    let next = replacement(level, &lay);
+    let past = if level == Level::NFL { Some(past_roster(level, &lay)) } else { None };
+    let mut s = Print::new();
+    for src in MEASURE_SOURCES {
+        s.text(src);
+    }
+    s.word(lay.off as u64);
+    s.word(lay.width as u64);
+    for (mi, m) in lay.men.iter().enumerate() {
+        let gp = &b.team.players[m.idx];
+        s.text(m.role);
+        s.text(&format!("{:?}", m.pos));
+        s.word(m.at as u64);
+        s.word(next[mi].depth as u64);
+        if let Some(p) = &past {
+            s.word(p[mi].depth as u64);
+        }
+        for &inp in &m.inputs {
+            s.text(&inp.name());
+            let (own, n) = numbers(gp, &next[mi], inp);
+            s.num(own);
+            s.num(n);
+            if let Some(p) = &past {
+                s.num(numbers(gp, &p[mi], inp).1);
+            }
+            if let Input::Craft(c) = inp {
+                s.num(typical_craft(level, m.pos, c));
+            }
+            s.num(move_size(inp));
+        }
+    }
+    let rows = play_pairs(&base, &b, &lay, level, seed, 0, games / 2);
+    let mut r = Print::new();
+    for x in &rows {
+        r.bytes(&x.to_bits().to_le_bytes());
+    }
+    let (commit, engine) = commits();
+    let p = json!({
+        "level": level_name(level),
+        "games": games,
+        "seed": seed,
+        "setup": format!("{:016x}", s.0),
+        "rows": format!("{:016x}", r.0),
+        "width": HEAD + lay.width,
+        "commit": commit,
+        "engine_commit": engine,
+    });
+    write(&out.join("prints.json"), &serde_json::to_string_pretty(&p).unwrap())?;
+    eprintln!(
+        "{} seed {seed}: setup {:016x}, rows {:016x} ({games} games) [{:.0} s]",
+        level_name(level),
+        s.0,
+        r.0,
+        t0.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+
 // ------------------------------------------------------------------ the data files
 
 /// Every level's tables in `dirs` into `data` (`crates/afm-engine/data/value/`):

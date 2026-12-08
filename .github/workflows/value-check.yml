@@ -1,22 +1,43 @@
 name: Value check
-# The value model's tables (lane VM1, docs/design/value-model.md): every
-# input of every watched man moved in every game, each game with its flipped
-# twin (`fit_check worth-shard`), at every level at the sizes the pilot
-# (VM0) set. Each level's games are split over machines that keep only their
-# sums; one job a level adds them, pools the systems, prices the flaws and
-# tools and reads the rooms (`worth-read`); the pairs and rooms that pass get
-# second tests on new games, in parts side by side (`worth-second`); a last
-# job writes the tables for `crates/afm-engine/data/value/` (`worth-tables`)
-# and prints them into its log as one block. The engine commit the tables
-# name is main's where this branch left it (when the branch leaves the
-# engine alone). By hand (Actions, Value check, Run workflow); `reuse` reads
-# an earlier run's sums again without playing.
+# The value model's tables (lanes VM1 and VM3, docs/design/value-model.md):
+# every input of every watched man moved in every game, each game with its
+# flipped twin (`fit_check worth-shard`), at every level at the sizes the
+# pilot (VM0) set. Each level's games are split over machines that keep only
+# their sums; one job a level adds them, pools the systems, prices the flaws
+# and tools and reads the rooms (`worth-read`); the pairs and rooms that pass
+# get second tests on new games, in parts side by side (`worth-second`); a
+# last job writes the tables into `crates/afm-engine/data/value/`
+# (`worth-tables`, merged level by level by `tools/value/nightly.py`) and
+# prints them into its log as one block.
+#
+# Measured again each night (lane VM3, topic 7, Cain 2026-12-06: "once a
+# night"): when code the measure reads changed since the last night's check,
+# the `prints` job plays the measure's first 4,000 games at every level and
+# the flaws' and tools' situations, and compares them with the prints each
+# level's tables were measured on (`measured.csv`). Only a level whose games
+# or measure changed is measured again; when its tables pass their check
+# they land on main (`land`, a commit of its own, as the patch notes do) for
+# the next app build, with an entry in docs/value-tables-log.md saying what
+# moved. 04:23 UTC: after Full tests' usual finish (01:47 plus about two
+# hours), off the hour (GitHub delays or drops scheduled runs at the top of
+# the hour under load).
+#
+# By hand (Actions, Value check, Run workflow) on any branch: `changed`
+# measures the levels the branch's engine changed against main's tables (a
+# lane meant to make a skill pay measures it this way before it merges, and
+# reads what moved on the run's page); `none` only prints; a list measures
+# those levels. Tables land only from main, on the nightly or with `land`.
+# The engine commit the tables name is main's where a branch left it (when
+# the branch leaves the engine alone). `reuse` reads an earlier run's sums
+# again without playing.
 on:
+  schedule:
+    - cron: "23 4 * * *"
   workflow_dispatch:
     inputs:
       levels:
-        description: "Levels (comma-separated)"
-        default: "fbs,fcs,nfl,hs"
+        description: "Levels: changed (those whose games changed since the tables), none, or a list such as fbs,nfl"
+        default: "changed"
       scale:
         description: "Share of the full games (1 = FBS 1.2M, FCS 1M, NFL 1M, HS 640k)"
         default: "1"
@@ -29,54 +50,49 @@ on:
       reuse:
         description: "Run id whose sums to read again (empty: play)"
         default: ""
+      land:
+        description: "Land the tables on main (yes or no; only from main, at the full games)"
+        default: "no"
+      watch:
+        description: "Rows to show before and after whether they moved, such as NFL CB1 Press; FBS QB1 Composure"
+        default: ""
 permissions:
   actions: read
   contents: read
+concurrency:
+  group: value-check-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  plan:
+  # A nightly run goes on only when code the measure reads changed since the
+  # last night's check that finished green.
+  changed:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
-      shards: ${{ steps.p.outputs.shards }}
-      levels: ${{ steps.p.outputs.levels }}
-      seconds: ${{ steps.p.outputs.seconds }}
-      engine: ${{ steps.p.outputs.engine }}
-      date: ${{ steps.p.outputs.date }}
+      run: ${{ steps.c.outputs.run }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - id: p
+      - id: c
         env:
-          LEVELS: ${{ inputs.levels }}
-          SCALE: ${{ inputs.scale }}
-          PARTS: ${{ inputs.parts }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
         run: |
-          git fetch --quiet origin main
-          base=$(git merge-base HEAD origin/main)
-          if git diff --quiet "$base" HEAD -- crates/afm-engine; then engine="$base"; else engine="$GITHUB_SHA"; fi
-          echo "engine $engine"
-          echo "engine=$engine" >> "$GITHUB_OUTPUT"
-          echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
-          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
-          import json, os
-          levels = [l.strip() for l in (os.environ.get("LEVELS") or "fbs,fcs,nfl,hs").split(",") if l.strip()]
-          scale = float(os.environ.get("SCALE") or "1")
-          parts = max(1, int(os.environ.get("PARTS") or "6"))
-          games = {"fbs": 1200000, "fcs": 1000000, "nfl": 1000000, "hs": 640000}
-          shards = {"fbs": 5, "fcs": 4, "nfl": 4, "hs": 3}
-          seed = {"fbs": 151, "fcs": 151, "nfl": 161, "hs": 151}
-          inc = []
-          for l in levels:
-              g = max(2, int(round(games[l] * scale / 2)) * 2)
-              n = max(1, min(shards[l], round(shards[l] * scale)))
-              inc += [{"level": l, "games": g, "seed": seed[l], "shard": s, "shards": n} for s in range(n)]
-          sec = [{"level": l, "part": p, "parts": parts, "seed2": seed[l] + 500} for l in levels for p in range(parts)]
-          print("shards=" + json.dumps({"include": inc}))
-          print("levels=" + json.dumps(levels))
-          print("seconds=" + json.dumps({"include": sec}))
-          EOF
-          cat "$GITHUB_OUTPUT"
+          if [ "$EVENT" != "schedule" ]; then echo "run=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow value-check.yml --branch main --event schedule \
+            --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+          if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null && git diff --quiet "$last" HEAD -- \
+              crates data tools/value Cargo.toml Cargo.lock .github/workflows/value-check.yml \
+              ':(exclude)crates/afm-engine/data/value'; then
+            echo "Nothing the measure reads changed since the last night's check (${last:0:7})." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "run=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          fi
   build:
+    needs: changed
+    if: needs.changed.outputs.run == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -93,6 +109,8 @@ jobs:
           path: target/release/fit_check
           retention-days: 14
   build-reads:
+    needs: changed
+    if: needs.changed.outputs.run == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -108,36 +126,91 @@ jobs:
           name: fit-check-reads
           path: target/release/fit_check
           retention-days: 14
-  situations:
-    needs: [plan, build-reads]
+  # The measure's first games and the flaws' and tools' situations at every
+  # level, against the prints the tables were measured on: which levels to
+  # measure again. The situations are the read's too.
+  prints:
+    needs: build-reads
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
+    outputs:
+      levels: ${{ steps.c.outputs.levels }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: fit-check-reads
           path: bin
-      - name: How often each flaw's and tool's situation comes up
+      - name: Play the measure's first games and the situations
         env:
-          SHARDS: ${{ needs.plan.outputs.shards }}
+          WANT: ${{ inputs.levels || 'changed' }}
+          AFM_COMMIT: ${{ github.sha }}
         run: |
           chmod +x bin/fit_check
-          echo "$SHARDS" | jq -r '.include[] | select(.shard == 0) | "\(.level) \(.seed)"' | while read -r l s; do
+          python3 tools/value/nightly.py candidates "$WANT" | while read -r l s; do
             bin/fit_check worth-situations "$l" 4000 "$s" "sit/situations-$l"
+            bin/fit_check worth-prints "$l" 4000 "$s" "prints/$l"
           done
+      - id: c
+        name: Which levels to measure again
+        env:
+          WANT: ${{ inputs.levels || 'changed' }}
+        run: |
+          python3 tools/value/nightly.py changed crates/afm-engine/data/value prints sit "$WANT" >> "$GITHUB_OUTPUT"
+          echo "=== PRINTS BEGIN"
+          cat prints/prints.csv
+          echo "=== PRINTS END"
       - uses: actions/upload-artifact@v4
         with:
           name: situations
           path: sit
-          retention-days: 14
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prints
+          path: prints
+          retention-days: 30
+  plan:
+    needs: prints
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+      levels: ${{ steps.p.outputs.levels }}
+      seconds: ${{ steps.p.outputs.seconds }}
+      any: ${{ steps.p.outputs.any }}
+      engine: ${{ steps.p.outputs.engine }}
+      date: ${{ steps.p.outputs.date }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: p
+        env:
+          LEVELS: ${{ needs.prints.outputs.levels }}
+          SCALE: ${{ inputs.scale || '1' }}
+          PARTS: ${{ inputs.parts || '6' }}
+        run: |
+          git fetch --quiet origin main
+          base=$(git merge-base HEAD origin/main)
+          if git diff --quiet "$base" HEAD -- crates/afm-engine ':(exclude)crates/afm-engine/data/value'; then
+            engine="$base"
+          else
+            engine="$GITHUB_SHA"
+          fi
+          echo "engine $engine"
+          echo "engine=$engine" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          python3 tools/value/nightly.py plan "$LEVELS" "$SCALE" "$PARTS" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
   shard:
     needs: [plan, build]
-    if: ${{ inputs.reuse == '' }}
+    if: ${{ needs.plan.outputs.any == 'yes' && (inputs.reuse || '') == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     strategy:
       fail-fast: false
+      # Room for the other workflows' jobs beside these.
+      max-parallel: 14
       matrix: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
@@ -159,8 +232,8 @@ jobs:
           retention-days: 14
           compression-level: 1
   read:
-    needs: [plan, build, situations, shard]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.shard.result != 'failure' }}
+    needs: [plan, build, prints, shard]
+    if: ${{ !cancelled() && needs.plan.outputs.any == 'yes' && needs.build.result == 'success' && needs.shard.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -200,11 +273,12 @@ jobs:
           retention-days: 30
   second:
     needs: [plan, build, read]
-    if: ${{ !cancelled() && inputs.second != 'no' && needs.build.result == 'success' }}
+    if: ${{ !cancelled() && needs.plan.outputs.any == 'yes' && (inputs.second || 'yes') != 'no' && needs.build.result == 'success' && needs.read.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     strategy:
       fail-fast: false
+      max-parallel: 14
       matrix: ${{ fromJSON(needs.plan.outputs.seconds) }}
     steps:
       - uses: actions/checkout@v4
@@ -229,12 +303,14 @@ jobs:
           path: read-${{ matrix.level }}/second-${{ matrix.part }}.json
           retention-days: 30
   tables:
-    needs: [plan, build, read, second]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: [plan, build, prints, read, second]
+    if: ${{ !cancelled() && needs.plan.outputs.any == 'yes' && needs.build.result == 'success' && needs.read.result == 'success' && needs.second.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           name: fit-check
@@ -248,16 +324,22 @@ jobs:
         with:
           pattern: second-*
           path: seconds
-      - name: Write the tables
+      - uses: actions/download-artifact@v4
+        with:
+          name: prints
+          path: prints
+      - name: Write the tables, what moved and their check
         env:
           LEVELS: ${{ needs.plan.outputs.levels }}
           AFM_DATE: ${{ needs.plan.outputs.date }}
+          AFM_WATCH: ${{ inputs.watch }}
+          STRICT: ${{ (github.event_name == 'schedule' || inputs.land == 'yes') && 'strict' || 'loose' }}
         run: |
           chmod +x bin/fit_check
           dirs=""
           for l in $(echo "$LEVELS" | jq -r '.[]'); do
             d="reads/read-$l"
-            [ -f "$d/summary.json" ] || { echo "no read for $l"; continue; }
+            [ -f "$d/summary.json" ] || { echo "no read for $l"; exit 1; }
             if ls seconds/second-$l-*/second-*.json > /dev/null 2>&1; then
               cp seconds/second-$l-*/second-*.json "$d/"
               bin/fit_check worth-second-join "$d"
@@ -265,8 +347,14 @@ jobs:
             cat "$d/report.md" >> "$GITHUB_STEP_SUMMARY"
             dirs="$dirs $d"
           done
-          bin/fit_check worth-tables data/value $dirs
-          tar czf vm1.tar.gz data/value reads
+          data=crates/afm-engine/data/value
+          cp -r "$data" old-value
+          bin/fit_check worth-tables new-value $dirs
+          python3 tools/value/nightly.py merge old-value new-value reads prints/prints.csv "$data"
+          bin/fit_check worth-spread "$data"
+          python3 tools/value/nightly.py changes old-value "$data" docs/value-tables-log.md
+          python3 tools/value/nightly.py check "$data" "$STRICT"
+          tar czf vm1.tar.gz "$data" docs/value-tables-log.md reads
           ls -la vm1.tar.gz
       - name: Print the tables
         run: |
@@ -277,6 +365,51 @@ jobs:
         with:
           name: tables
           path: |
-            data/value
+            crates/afm-engine/data/value
+            docs/value-tables-log.md
             reads
           retention-days: 30
+  # The night's tables on main, a commit of their own (as the patch notes
+  # are): only from main, only when every level read and passed its check,
+  # and only when nothing else wrote the tables since the commit measured.
+  # Pushes made with the job's own token start no other workflow.
+  land:
+    needs: [plan, tables]
+    if: ${{ !cancelled() && needs.tables.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.land == 'yes') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tables
+          path: t
+      - name: Land them on main
+        env:
+          MEASURED: ${{ github.sha }}
+          LEVELS: ${{ needs.plan.outputs.levels }}
+        run: |
+          data=crates/afm-engine/data/value
+          if ! git diff --quiet "$MEASURED" HEAD -- "$data" docs/value-tables-log.md; then
+            echo "The tables changed on main after ${MEASURED:0:7} was measured, so nothing lands." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          cp t/$data/* "$data"/
+          cp t/docs/value-tables-log.md docs/value-tables-log.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$data" docs/value-tables-log.md
+          if git diff --cached --quiet; then echo "Nothing new to land."; exit 0; fi
+          names=$(echo "$LEVELS" | jq -r 'map(ascii_upcase) | join(", ")')
+          git commit -m "Value tables measured again: $names on engine ${MEASURED:0:7} [skip ci]"
+          for i in 1 2 3 4; do
+            if git push origin HEAD:main; then echo "Landed on main." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+            sleep $((i * 5))
+            git pull --rebase origin main
+          done
+          exit 1
