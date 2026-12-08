@@ -225,6 +225,12 @@ pub struct PlayRecord {
     /// coverage from it. 0 in zone, on kicks and on plays kept before.
     #[serde(default, skip_serializing_if = "is_zero_u16")]
     pub in_man: u16,
+    /// Who rushed keeping contain on his side at the snap, on the same
+    /// order as `rushed`: the engine reads a contain man's bend in his
+    /// get-off and at the passer (`Sim::engage`, `scrimmage::sack_check`),
+    /// and the tape shows it from here. Never written.
+    #[serde(skip)]
+    pub contain: u16,
     /// Each pass rusher's first contact with a blocker, in seconds after
     /// the snap: the get-off the Data section shows.
     #[serde(default)]
@@ -363,6 +369,7 @@ impl PlayRecord {
             pressure_at: 0.0,
             rushed: 0,
             in_man: 0,
+            contain: 0,
             contact: Vec::new(),
             moving: false,
             out_of_pocket: false,
@@ -805,10 +812,18 @@ pub const KICK_PUNT: &str = "punt";
 pub const KICK_FG: &str = "field goal";
 pub const KICK_TRY: &str = "extra point";
 pub const KICK_BACK_UP: &str = "delay of game to back up the punt";
+/// A punt, field goal or try a flag during it wiped out (item 21): the
+/// down played again or marked from the previous spot.
+pub const KICK_PUNT_FLAG: &str = "punt, no play";
+pub const KICK_FG_FLAG: &str = "field goal, no play";
+pub const KICK_TRY_FLAG: &str = "extra point, no play";
 
-/// A no-play before a punt, field goal or try (EG5).
+/// A no-play before a punt, field goal or try (EG5), or one a flag during
+/// it wiped out (item 21).
 pub fn kick_no_play(r: &PlayRecord) -> bool {
-    r.kind == PlayType::NoPlay && [KICK_PUNT, KICK_FG, KICK_TRY, KICK_BACK_UP].contains(&r.call.as_str())
+    r.kind == PlayType::NoPlay
+        && [KICK_PUNT, KICK_FG, KICK_TRY, KICK_BACK_UP, KICK_PUNT_FLAG, KICK_FG_FLAG, KICK_TRY_FLAG]
+            .contains(&r.call.as_str())
 }
 
 /// Field goal distance bands: under 30, 30-39, 40-49, 50+.

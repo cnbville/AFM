@@ -1307,13 +1307,23 @@ fn main() {
             }
         }
         for p in &s.plays {
+            use afm_engine::game::stats::{KICK_FG_FLAG, KICK_PUNT_FLAG, KICK_TRY_FLAG};
+            // A kick a flag wiped out (item 21) is a kick's foul too.
             let kick = matches!(
                 p.kind,
                 PlayType::Kickoff | PlayType::Punt | PlayType::FieldGoal | PlayType::ExtraPoint | PlayType::TwoPoint
-            );
+            ) || p.kind == PlayType::NoPlay
+                && [KICK_PUNT_FLAG, KICK_FG_FLAG, KICK_TRY_FLAG].contains(&p.call.as_str());
             for &(kind, _, _, yds, accepted) in &p.penalties {
                 if accepted {
-                    *m.entry(kind.name()).or_default() += 1.0;
+                    // The kinds read against nflverse's on scrimmage plays
+                    // (`REAL_FOULS`): a kick's own fouls are AFM_GAPS's
+                    // read-outs, but for the kickoff's two and targeting
+                    // (cfbfastR's count is every play's).
+                    use afm_engine::game::sim::FoulKind as K;
+                    if !kick || matches!(kind, K::KickoffOutOfBounds | K::KickoffShort | K::Targeting) {
+                        *m.entry(kind.name()).or_default() += 1.0;
+                    }
                     if !kick {
                         *m.entry("pen_scrim").or_default() += 1.0;
                         *m.entry("pen_scrim_yds").or_default() += yds.abs();
@@ -1823,9 +1833,10 @@ fn main() {
     row("fumbles lost", g("fumbles_lost") / n, f("fumbles_lost"));
     row("penalties", g("penalties") / n, f("penalties"));
     row("penalty yards", g("penalty_yards") / n, f("penalty_yards"));
-    // The engine logs no foul on a punt or kickoff return yet (bug 403), so
-    // the kinds read against nflverse's own on scrimmage plays (2021-25,
-    // `REAL_FOULS`); the kickoff fouls against the 2025 rule book's kicks.
+    // The kinds on scrimmage plays only, as nflverse's own (2021-25,
+    // `REAL_FOULS`; the returns' fouls and every other kick's are AFM_GAPS's
+    // read-outs since bug 403 and item 21); the kickoff fouls against the
+    // 2025 rule book's kicks.
     let nfl = level == Level::NFL;
     row("  on scrimmage plays", g("pen_scrim") / n, nfl.then_some(REAL_SCRIMMAGE_FOULS.0));
     row("  their yards", g("pen_scrim_yds") / n, nfl.then_some(REAL_SCRIMMAGE_FOULS.1));
@@ -5458,6 +5469,14 @@ fn gaps_counts(
                         .or_default() += 1.0;
                 }
             }
+            if p.kind == PT::NoPlay && p.call == afm_engine::game::stats::KICK_PUNT_FLAG {
+                // A punt a flag wiped out (item 21).
+                let kicking = p.offense;
+                for f in p.penalties.iter().filter(|f| f.4) {
+                    let by = if f.1 == kicking { "kicking" } else { "receiving" };
+                    *kfoul.entry(format!("punt {by} {}", f.0.name())).or_default() += 1.0;
+                }
+            }
             if p.blocked && matches!(p.kind, PT::FieldGoal | PT::Punt | PT::ExtraPoint) {
                 kk[4] += 1.0;
                 let next = ps[k + 1..].iter().find(|n| {
@@ -6092,6 +6111,14 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
     // short: [tried, drew the defense, own false start, delay].
     let mut kick_snaps = [[0.0f64; 4]; 3];
     let mut gambits = [0.0f64; 4];
+    // The fouls during a kick (item 21), flagged (taken, declined or
+    // offset) on punts, field goals and tries: [the kicking team's holds,
+    // the receiving team's holds, running into the kicker, roughing the
+    // kicker, roughing the snapper, offside at the snap, blocked kicks];
+    // and on punts not returned and returned: [punts, the receiving team's
+    // holds].
+    let mut during = [[0.0f64; 7]; 3];
+    let mut r_holds = [[0.0f64; 2]; 2];
     // The defense's hit fouls by where they came, flagged: [unnecessary
     // roughness, targeting] at the catch point (an incomplete pass), on a
     // scramble (a slide or the tackle) and on any other play (the tackle).
@@ -6135,22 +6162,55 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
             let scrim =
                 matches!(p.kind, PT::Run | PT::Pass | PT::Sack | PT::Scramble | PT::NoPlay | PT::Kneel | PT::Spike);
             {
-                use afm_engine::game::stats::{KICK_FG, KICK_PUNT, KICK_TRY};
+                use afm_engine::game::sim::FoulKind as K;
+                use afm_engine::game::stats::{
+                    KICK_FG, KICK_FG_FLAG, KICK_PUNT, KICK_PUNT_FLAG, KICK_TRY, KICK_TRY_FLAG,
+                };
+                let call = p.call.as_str();
                 let unit = match p.kind {
                     PT::Punt => Some(0),
                     PT::FieldGoal => Some(1),
                     PT::ExtraPoint => Some(2),
-                    PT::NoPlay if p.call == KICK_PUNT => Some(0),
-                    PT::NoPlay if p.call == KICK_FG => Some(1),
-                    PT::NoPlay if p.call == KICK_TRY => Some(2),
+                    PT::NoPlay if call == KICK_PUNT || call == KICK_PUNT_FLAG => Some(0),
+                    PT::NoPlay if call == KICK_FG || call == KICK_FG_FLAG => Some(1),
+                    PT::NoPlay if call == KICK_TRY || call == KICK_TRY_FLAG => Some(2),
                     _ => None,
                 };
+                // Before the snap: a dead ball under the kick's own call.
+                let dead = p.kind == PT::NoPlay && [KICK_PUNT, KICK_FG, KICK_TRY].contains(&call);
                 if let Some(u) = unit {
                     let k = &mut kick_snaps[u];
                     k[0] += 1.0;
-                    k[1] += ff(p, "false start") as u8 as f64;
-                    k[2] += ff(p, "delay of game") as u8 as f64;
-                    k[3] += (ff(p, "offside") || ff(p, "neutral zone infraction")) as u8 as f64;
+                    if dead {
+                        k[1] += ff(p, "false start") as u8 as f64;
+                        k[2] += ff(p, "delay of game") as u8 as f64;
+                        k[3] += (ff(p, "offside") || ff(p, "neutral zone infraction")) as u8 as f64;
+                    } else {
+                        let k = &mut during[u];
+                        let mut theirs = 0.0;
+                        for &(kind, team, ..) in &p.penalties {
+                            let kicking = team == p.offense;
+                            match kind {
+                                K::OffensiveHolding | K::IllegalUseOfHands if kicking => k[0] += 1.0,
+                                K::OffensiveHolding | K::IllegalUseOfHands => {
+                                    k[1] += 1.0;
+                                    theirs += 1.0;
+                                }
+                                K::RunningIntoKicker => k[2] += 1.0,
+                                K::RoughingKicker => k[3] += 1.0,
+                                K::RoughingSnapper => k[4] += 1.0,
+                                K::Offside => k[5] += 1.0,
+                                _ => {}
+                            }
+                        }
+                        k[6] += p.blocked as u8 as f64;
+                        if p.kind == PT::Punt && !p.blocked {
+                            let returned = p.returner.is_some() && !p.touchback && !p.fair_catch;
+                            let h = &mut r_holds[returned as usize];
+                            h[0] += 1.0;
+                            h[1] += theirs;
+                        }
+                    }
                 }
                 if p.kind == PT::NoPlay && p.call == "hard count on fourth down" {
                     gambits[0] += 1.0;
@@ -6159,7 +6219,16 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
                     gambits[3] += ff(p, "delay of game") as u8 as f64;
                 }
             }
-            if scrim && (1..=4).contains(&p.down) && p.call != afm_engine::game::stats::KICK_TRY {
+            if scrim
+                && (1..=4).contains(&p.down)
+                && ![
+                    afm_engine::game::stats::KICK_TRY,
+                    afm_engine::game::stats::KICK_PUNT_FLAG,
+                    afm_engine::game::stats::KICK_FG_FLAG,
+                    afm_engine::game::stats::KICK_TRY_FLAG,
+                ]
+                .contains(&p.call.as_str())
+            {
                 let d = &mut by_down[p.down as usize - 1];
                 d[0] += 1.0;
                 d[1] += ff(p, "false start") as u8 as f64;
@@ -6381,8 +6450,10 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
         backups / tg
     );
     // Real NFL 2021-25 a kick snap, from the formation on each no-play
-    // (nflverse): false starts, delays not backing up a punt, jumps.
-    const REAL_KICK: [[f64; 3]; 3] = [[0.0128, 0.0055, 0.0015], [0.0039, 0.0043, 0.0026], [0.0036, 0.0036, 0.0015]];
+    // (nflverse): false starts, delays not backing up a punt, jumps (the
+    // jumps counted again for item 21, the place kicks split by the play
+    // that came next).
+    const REAL_KICK: [[f64; 3]; 3] = [[0.0128, 0.0055, 0.0015], [0.0039, 0.0043, 0.0032], [0.0036, 0.0036, 0.0028]];
     println!("  fouls before a kick, a kick snap (false start, delay, jump; real NFL 2021-25):");
     for (u, name) in ["punts", "field goals", "tries"].iter().enumerate() {
         let (k, r) = (kick_snaps[u], REAL_KICK[u]);
@@ -6397,6 +6468,37 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
             r[2]
         );
     }
+    // Real NFL 2021-25 a kick snap, flagged (nflverse play text, every
+    // penalty on a punt, field goal or try formation, taken, declined or
+    // offset; 10,735 punts, 5,430 field goals, 6,138 tries): the kicking
+    // team's holds; the receiving team's (on punts by whether it was
+    // returned, below); running into the kicker; roughing the kicker;
+    // roughing the snapper (the NFL's unnecessary roughness on a field goal
+    // or try, a defenseless snapper; it guards no punt snapper); offside at
+    // the snap; blocked punts (blocked field goals in the kicking game's
+    // read-out). A dash: no real count, or none the engine draws.
+    const REAL_DURING: [[f64; 7]; 3] = [
+        [0.00587, f64::NAN, 0.00484, 0.00242, f64::NAN, 0.00326, 0.00484],
+        [0.00018, f64::NAN, 0.00074, 0.00018, 0.00405, 0.01087, f64::NAN],
+        [0.0, f64::NAN, 0.00033, 0.00033, 0.00358, 0.00554, f64::NAN],
+    ];
+    println!(
+        "  fouls during a kick, flagged a kick snap (the kicking team's holds, the receiving team's, running into the kicker, roughing him, roughing the snapper, offside at the snap, blocked; real NFL 2021-25 below each):"
+    );
+    for (u, name) in ["punts", "field goals", "tries"].iter().enumerate() {
+        let n = kick_snaps[u][0].max(1.0);
+        let k = during[u].map(|x| x / n);
+        let show = |x: f64| if x.is_nan() { "     -".to_string() } else { format!("{x:.4}") };
+        println!("    {name:<12} {}", k.iter().map(|&x| format!("{x:.4}")).collect::<Vec<_>>().join(" "));
+        if nfl {
+            println!("    {:<12} {}", "  real", REAL_DURING[u].iter().map(|&x| show(x)).collect::<Vec<_>>().join(" "));
+        }
+    }
+    println!(
+        "    the receiving team's holds on punts not returned {:.4} a punt, returned {:.4} (real NFL 2025, the season lane EG3 sized the return on, 0.0334 and 0.0617; 2021-25 0.0196 and 0.0513)",
+        r_holds[0][1] / r_holds[0][0].max(1.0),
+        r_holds[1][1] / r_holds[1][0].max(1.0)
+    );
     println!(
         "  hard counts on fourth and short before a kick {:.3} a team game: drew the defense {:.3}, own false start {:.3}, delay {:.3} (real NFL delays 0.024 a team game)",
         gambits[0] / tg,
