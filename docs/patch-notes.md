@@ -8,6 +8,9 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.821 (8 Dec, shipped): VM1: the value tables at four levels (PR #856)
+**TLDR:** VM1: the value tables at four levels
+
 ## 0.2.820 (8 Dec, shipped): coach life CL1: you as a person (readings, evening pool, your health) (PR #858)
 **TLDR:** Your coach is now a person with a life outside the office: the hours you work decide how many nights you're home, and your health can take you away from the team for a while.
 - The hours you put in fill your evenings: a heavy film week means late nights at the office, and game nights, the hotel before road and home games, camp and recruiting trips all keep you away. (PR #858)
