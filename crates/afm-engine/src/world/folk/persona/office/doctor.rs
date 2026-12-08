@@ -95,10 +95,20 @@ pub fn estimate(w: &World, team: Team, id: u32, days: u32) -> u32 {
     ((days as f64) * (1.0 + off).max(0.4)).round().max(1.0) as u32
 }
 
-/// The re-injury risk of a man rushed back, in words: `rushed_week`'s 8% a
-/// week for eight weeks.
-pub const RUSHED_WORDS: &str =
-    "bring him back early and the chance he goes down again is about one in twelve every week for two months";
+/// The re-injury risk of a man rushed back, in words (engine gaps item 17):
+/// how much more easily his part goes again if he plays today, from what it
+/// is and how far it has healed (`sim::Weak::healing`), and that a second
+/// one keeps him out longer (`sim::AGAIN_LONGER`).
+pub fn rushed_words(w: &World, id: u32, today: crate::calendar::Date) -> String {
+    match w.training.weak(id, today) {
+        Some(k) => format!(
+            "bring him back now and that {} is about {} times as likely to go again as a healed one, and a second one keeps him out longer than the first",
+            k.kind.name(),
+            (k.rr as f64).round().max(2.0) as u32
+        ),
+        None => "bring him back early and it can go again, and a second one keeps him out longer than the first".into(),
+    }
+}
 
 /// What the doctor knows when you ask about a man's injury (`Topic::Injury`
 /// about your player): his chart, in words.
@@ -125,7 +135,7 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
             format!("about {wk} {}", folk::noun(wk, "week"))
         };
         words.push(format!("{name} has {what}; the doctors have him out {when}"));
-        words.push(RUSHED_WORDS.into());
+        words.push(rushed_words(w, id, w.today));
     } else if let Some(d) = c.rushed {
         words.push(format!(
             "{name} came back early; we're watching it closely until {}",

@@ -1387,6 +1387,8 @@ fn side(w: &World, k: u8, fr: usize, year: i32) -> Option<Side> {
     staff.year = year;
     let mut t = GameTeam::new(name(fr, year).to_string(), players, staff);
     t.give_orders(crate::player::Level::NFL);
+    // The parts still healing (engine gaps item 17).
+    w.training.mark_weak(&mut t, w.today);
     // A line that played together last year (the NFL's rule); a new
     // team's line has just met.
     t.line_chem = 0.25 + 0.15 * line_back.min(5) as f64;
