@@ -5706,5 +5706,61 @@
   "players": true,
   "title": "Lower divisions: a recruit reads a school's name inside its own division (realism audit item 6)",
   "tldr": "Small-college recruits now pick between their division's winners and losers the way big-time recruits do, so the strong small programs start to pull ahead of the weak ones."
+ },
+ "872": {
+  "auto": false,
+  "bullets": [
+   "Once you're together with someone, the moment to propose comes, and a long wait has a cost.",
+   "Weddings fall in the offseason with a honeymoon week, and babies arrive with names you choose.",
+   "Anniversaries become a night out when the calendar allows, and she notices when it doesn't.",
+   "Your parents' health can fail: fly home or call, and the funeral takes its nights.",
+   "Hard stretches at home come more often when you're never there; counseling or keeping a promise can save it."
+  ],
+  "h": "19f3f43b8189",
+  "look": "the At home panel on your page, and your inbox's family lines.",
+  "players": true,
+  "title": "Coach life CL4: life events",
+  "tldr": "Your coach's life now moves on: get engaged, marry in the offseason, raise children you name, and see your parents grow older. Home matters too, because a marriage strained by the job can end."
+ },
+ "874": {
+  "auto": true,
+  "bullets": [],
+  "h": "f016386b433c",
+  "look": "",
+  "players": true,
+  "title": "College long runs go into GP1 (Cain's yes, notes only)",
+  "tldr": "Notes only: Cain's yes (2026-12-08, \"agree\") that the college long runs wait for lane GP1 and are measured there."
+ },
+ "875": {
+  "auto": true,
+  "bullets": [],
+  "h": "4334471426c2",
+  "look": "",
+  "players": true,
+  "title": "Value model: Cain's yes to the charting for lineman worth",
+  "tldr": "Cain answered value model lane VM2's one question on 2026-12-08 (\"yes\"): a lineman's worth follows the charting (what happens on the field), not the market; the market's higher price for linemen comes from step 2, which reads the man past the 53 from the…"
+ },
+ "876": {
+  "auto": false,
+  "bullets": [],
+  "h": "8327f81deaf8",
+  "look": "",
+  "players": false,
+  "title": "Realism audit item 7: measure high school scoring on the world (traced, not built)",
+  "tldr": ""
+ },
+ "877": {
+  "auto": false,
+  "bullets": [
+   "A happy home takes stress off faster and gives you more rest from your nights at home; a strained one does the opposite.",
+   "When you're run down, your eye tires sooner in the film room and on the road, and the screen tells you why.",
+   "Stress you carry for a whole season builds toward a health scare; one bad week doesn't.",
+   "Weeks of long nights can send you home worn out for a few days."
+  ],
+  "h": "ec0ed2b46a22",
+  "look": "the film room's \"Your week\" card, then try a locked-in month with few nights at home.",
+  "players": true,
+  "title": "Coach life CL5: home reaches work",
+  "tldr": "Your life at home now reaches your work: a good home helps you shake off a bad week, and a run-down, stressed coach sees less on film and on the road."
  }
 }

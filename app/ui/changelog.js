@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.830", date: "8 Dec", title: "Coach life CL5: home reaches work and 1 more",
+    notes: [
+      "Your coach's life now moves on: get engaged, marry in the offseason, raise children you name, and see your parents grow older. Home matters too, because a marriage strained by the job can end.",
+      "Once you're together with someone, the moment to propose comes, and a long wait has a cost.",
+      "Weddings fall in the offseason with a honeymoon week, and babies arrive with names you choose.",
+      "Anniversaries become a night out when the calendar allows, and she notices when it doesn't.",
+      "Your parents' health can fail: fly home or call, and the funeral takes its nights.",
+      "Hard stretches at home come more often when you're never there; counseling or keeping a promise can save it.",
+    ],
+  },
+  {
     v: "0.2.827", date: "8 Dec", title: "Lower divisions: a recruit reads a school's name inside its own division (realism audit item 6)",
     notes: [
       "Small-college recruits now pick between their division's winners and losers the way big-time recruits do, so the strong small programs start to pull ahead of the weak ones.",

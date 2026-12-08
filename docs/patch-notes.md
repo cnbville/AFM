@@ -8,6 +8,23 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.830 (8 Dec, shipped): coach life CL4: life events (PR #872), realism audit item 7: measure high school scoring on the world (traced, not built) (PR #876), coach life CL5: home reaches work (PR #877)
+**TLDR:** 3 changes ship together. Your coach's life now moves on: get engaged, marry in the offseason, raise children you name, and see your parents grow older. Home matters too, because a marriage strained by the job can end. Realism audit item 7: measure high school scoring on the world (traced, not built) Plus 1 more below.
+- Coach life CL4: life events (PR #872): Your coach's life now moves on: get engaged, marry in the offseason, raise children you name, and see your parents grow older. Home matters too, because a marriage strained by the job can end.
+- Once you're together with someone, the moment to propose comes, and a long wait has a cost. (PR #872)
+- Weddings fall in the offseason with a honeymoon week, and babies arrive with names you choose. (PR #872)
+- Anniversaries become a night out when the calendar allows, and she notices when it doesn't. (PR #872)
+- Your parents' health can fail: fly home or call, and the funeral takes its nights. (PR #872)
+- Hard stretches at home come more often when you're never there; counseling or keeping a promise can save it. (PR #872)
+- Realism audit item 7: measure high school scoring on the world (traced, not built) (PR #876): no summary in the PR
+- Coach life CL5: home reaches work (PR #877): Your life at home now reaches your work: a good home helps you shake off a bad week, and a run-down, stressed coach sees less on film and on the road.
+- A happy home takes stress off faster and gives you more rest from your nights at home; a strained one does the opposite. (PR #877)
+- When you're run down, your eye tires sooner in the film room and on the road, and the screen tells you why. (PR #877)
+- Stress you carry for a whole season builds toward a health scare; one bad week doesn't. (PR #877)
+- Weeks of long nights can send you home worn out for a few days. (PR #877)
+- Look at: the At home panel on your page, and your inbox's family lines. (PR #872) the film room's "Your week" card, then try a locked-in month with few nights at home. (PR #877)
+- Docs and tooling merged too, no game change: College long runs go into GP1 (Cain's yes, notes only) (PR #874); Value model: Cain's yes to the charting for lineman worth (PR #875).
+
 ## 0.2.827 (8 Dec, shipped): lower divisions: a recruit reads a school's name inside its own division (realism audit item 6) (PR #871)
 **TLDR:** Small-college recruits now pick between their division's winners and losers the way big-time recruits do, so the strong small programs start to pull ahead of the weak ones.
 - A recruit choosing among FCS, Division II, NAIA, Division III or junior college schools now weighs how big a name each is inside its own division. (PR #871)
