@@ -8,6 +8,10 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.825 (8 Dec, shipped): VM3: the value tables measured again each night the engine changes (PR #867)
+**TLDR:** VM3: the value tables measured again each night the engine changes
+- Docs and tooling merged too, no game change: Gaps: wide runs traced with a leverage side on run blocks (notes only) (PR #868).
+
 ## 0.2.824 (8 Dec, shipped): VM2: the engine against real (PR #865), men in their own places in the secondary (realism audit item 3, men out of position) (PR #861), your people (PR #864)
 **TLDR:** 3 changes ship together. VM2: the engine against real Defensive backs and receivers now stay in their own rooms. Staffs no longer start a receiver at cornerback, and the nickel goes to the right man for the offense in front of him. Plus 1 more below.
 - VM2: the engine against real (PR #865): no summary in the PR

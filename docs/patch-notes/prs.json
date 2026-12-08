@@ -5639,5 +5639,26 @@
   "players": true,
   "title": "GAPS: the Attributes tab calls skills strengths that win nothing",
   "tldr": "One UI gap found in value model lane VM2 (#865), added to GAPS.md: the player page's Attributes tab ranks a man's strongest skills by how far each rating sits above a starter's, among the skills the engine reads at his position, not by what each wins."
+ },
+ "867": {
+  "auto": false,
+  "bullets": [],
+  "h": "54f0371c7ff1",
+  "look": "",
+  "players": false,
+  "title": "VM3: the value tables measured again each night the engine changes",
+  "tldr": ""
+ },
+ "868": {
+  "auto": true,
+  "bullets": [
+   "A run block's side is the alignment, frozen where the two men met, and nothing reads it.",
+   "Reading it (the runner sees the walled side open, a man sheds and slides only toward his free side) lifts inside runs from 3.85 to 3.97 a carry, but wide runs go to 5.91 and their stuffs and sideline don't move."
+  ],
+  "h": "043b08b3e6fc",
+  "look": "",
+  "players": true,
+  "title": "Gaps: wide runs traced with a leverage side on run blocks (notes only)",
+  "tldr": "Notes only, no engine change."
  }
 }
