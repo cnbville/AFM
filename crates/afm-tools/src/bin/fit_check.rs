@@ -12,6 +12,12 @@
 //!   fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out]
 //!   fit_check worth <fbs|nfl|hs|fcs> [games] [seed] [out]
 //!   fit_check worth-cost <worth folder> ...
+//!   fit_check worth-shard <fbs|nfl|hs|fcs> <games> <seed> <shard> <shards> <out>
+//!   fit_check worth-read <fbs|nfl|hs|fcs> <out> <shard folder> ... [situations=<file>]
+//!   fit_check worth-second <fbs|nfl|hs|fcs> <read folder> [seed] [games a test] [games a part] [part] [parts]
+//!   fit_check worth-second-join <read folder>
+//!   fit_check worth-situations <fbs|nfl|hs|fcs> [games] [seed] [out]   (feature engine-reads)
+//!   fit_check worth-tables <data folder> <read folder> ...
 //!   fit_check world [scale] [history_years] [seed]
 //!
 //! `run` plays the arms into a folder (default `fit-out/<level>-<seed>`; an
@@ -45,6 +51,18 @@
 //! `fit-out/worth-<level>-<seed>`. `worth-cost` reads the levels' pilot
 //! folders and writes `worth-cost.md`, the full tables' cost.
 //!
+//! The full tables (value model lane VM1) split `worth` across machines:
+//! `worth-shard` plays shard `shard` of `shards` (its own twin pairs) and
+//! keeps only its sums (`sums.bin`, `meta.json`); `worth-read` adds every
+//! shard's sums, pools the systems, prices the flaws and tools (from
+//! `worth-situations`' `situations.csv`, which needs the `engine-reads`
+//! feature) and writes the level's tables and report; `worth-second` plays
+//! the second tests on new games for every pair and room that passed (its
+//! part of them, so parts run side by side) and `worth-second-join` adds
+//! the parts to the level's tables; `worth-tables` writes the levels'
+//! tables into the engine's data folder (`afm_tools::fit::tables`). On
+//! GitHub, the Value check workflow.
+//!
 //! AFM_AB_WORLD: a world file whose 32 NFL clubs replace the synthetic league
 //! (NFL only, like `ab_check`); team 0 is still set to the typical team.
 
@@ -73,9 +91,29 @@ fn usage() -> ! {
         "usage:\n  fit_check list [fbs|nfl|hs|fcs] [arms]\n  fit_check run <fbs|nfl|hs|fcs> [games] [seed] [out] [arms]\n  \
          fit_check read <run folder>\n  fit_check repeat <label=folder> <label=folder> ...\n  \
          fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
-         fit_check worth <fbs|nfl|hs|fcs> [games] [seed] [out]\n  fit_check worth-cost <folder> ...\n  fit_check world [scale] [history_years] [seed]"
+         fit_check worth <fbs|nfl|hs|fcs> [games] [seed] [out]\n  fit_check worth-cost <folder> ...\n  \
+         fit_check worth-shard <fbs|nfl|hs|fcs> <games> <seed> <shard> <shards> <out>\n  \
+         fit_check worth-read <fbs|nfl|hs|fcs> <out> <shard folder> ... [situations=<file>]\n  \
+         fit_check worth-second <fbs|nfl|hs|fcs> <read folder> [seed] [games a test] [games a part] [part] [parts]\n  \
+         fit_check worth-second-join <read folder>\n  \
+         fit_check worth-situations <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
+         fit_check worth-tables <data folder> <read folder> ...\n  fit_check world [scale] [history_years] [seed]"
     );
     std::process::exit(2)
+}
+
+#[cfg(feature = "engine-reads")]
+fn situations(level: Level, games: usize, seed: u32, out: &Path) {
+    if let Err(e) = fit::tables::situations(level, games, seed, out) {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(not(feature = "engine-reads"))]
+fn situations(_: Level, _: usize, _: u32, _: &Path) {
+    eprintln!("worth-situations reads which snaps the engine read a rating: build with --features engine-reads");
+    std::process::exit(2);
 }
 
 fn main() {
@@ -155,6 +193,78 @@ fn main() {
                 usage();
             }
             if let Err(e) = fit::worth::cost(&dirs, Path::new("worth-cost.md")) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        Some("worth-shard") => {
+            let Some(level) = args.get(2).and_then(|s| level_of(s)) else { usage() };
+            let num = |i: usize| -> usize { args.get(i).and_then(|s| s.parse().ok()).unwrap_or_else(|| usage()) };
+            let (games, seed, shard, shards) = (num(3), num(4) as u32, num(5), num(6));
+            let Some(out) = args.get(7) else { usage() };
+            if let Err(e) = fit::tables::shard(level, games, seed, shard, shards, Path::new(out)) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        Some("worth-read") => {
+            let Some(level) = args.get(2).and_then(|s| level_of(s)) else { usage() };
+            let Some(out) = args.get(3) else { usage() };
+            let mut dirs = Vec::new();
+            let mut situations = None;
+            for a in &args[4..] {
+                match a.strip_prefix("situations=") {
+                    Some(f) => situations = Some(PathBuf::from(f)),
+                    None => dirs.push(PathBuf::from(a)),
+                }
+            }
+            if dirs.is_empty() {
+                usage();
+            }
+            if let Err(e) = fit::tables::read(level, &dirs, situations.as_deref(), Path::new(out)) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        Some("worth-second") => {
+            let Some(level) = args.get(2).and_then(|s| level_of(s)) else { usage() };
+            let Some(out) = args.get(3) else { usage() };
+            let nfl = level == Level::NFL;
+            let seed: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(if nfl { 661 } else { 651 });
+            let cap_test: usize = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(160_000);
+            let cap_part: usize = args.get(6).and_then(|s| s.parse().ok()).unwrap_or(400_000);
+            let part: usize = args.get(7).and_then(|s| s.parse().ok()).unwrap_or(0);
+            let parts: usize = args.get(8).and_then(|s| s.parse().ok()).unwrap_or(1);
+            if let Err(e) = fit::tables::second(level, Path::new(out), seed, cap_test, cap_part, part, parts) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        Some("worth-second-join") => {
+            let Some(out) = args.get(2) else { usage() };
+            if let Err(e) = fit::tables::second_join(Path::new(out)) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        Some("worth-situations") => {
+            let Some(level) = args.get(2).and_then(|s| level_of(s)) else { usage() };
+            let nfl = level == Level::NFL;
+            let games: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(4_000);
+            let seed: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(if nfl { 161 } else { 151 });
+            let out: PathBuf = args
+                .get(5)
+                .map(PathBuf::from)
+                .unwrap_or_else(|| format!("fit-out/situations-{}-{seed}", args[2]).into());
+            situations(level, games, seed, &out);
+        }
+        Some("worth-tables") => {
+            let Some(data) = args.get(2) else { usage() };
+            let dirs: Vec<PathBuf> = args[3..].iter().map(PathBuf::from).collect();
+            if dirs.is_empty() {
+                usage();
+            }
+            if let Err(e) = fit::tables::assemble(Path::new(data), &dirs) {
                 eprintln!("{e}");
                 std::process::exit(1);
             }

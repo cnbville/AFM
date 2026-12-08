@@ -36,14 +36,13 @@
 //! at his job on the level's depth charts (`replacement`), from the same 64
 //! teams the level's typical men come from (`synthetic::typical_at`).
 //!
-//! `fit_check worth <level> [games] [seed] [out]` plays the games into
-//! `<out>/rows.f32` (kept, so a second call reads again without playing)
-//! and writes `inputs.csv`, `systems.csv`, `men.csv`, `pairs.csv`,
-//! `summary.json` and `report.md`. `fit_check worth-cost <out>...` reads
-//! the levels' summaries and writes the cost of the full tables (lane VM1).
-//! Nothing here changes a game or the world.
+//! `fit_check worth <level> [games] [seed] [out]` plays the games on one
+//! machine and keeps only their sums (`<out>/sums.bin`, so a second call
+//! reads again without playing), then reads them as the full tables do
+//! (`tables`, lane VM1, which splits a level's games over machines).
+//! `fit_check worth-cost <out>...` reads the levels' summaries and writes
+//! the cost of the full tables. Nothing here changes a game or the world.
 
-use std::io::{BufWriter, Read as _, Write as _};
 use std::path::Path;
 use std::time::Instant;
 
@@ -58,10 +57,10 @@ use afm_engine::positions::Position;
 use afm_engine::tendencies::Tend;
 use afm_engine::world::systems::{FRONTS, OFFENSES, SHELLS};
 use rayon::prelude::*;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use super::values::{MOVED, invert, sys_name, systems_of};
-use super::{Base, base_team, game_seed, league, role};
+use super::values::{MOVED, invert, systems_of};
+use super::{Base, game_seed, role};
 use crate::ab::{Knob, Part, Squad, change_one};
 
 /// How far a game moves each kind of input, either way.
@@ -306,7 +305,7 @@ pub fn moved_team(
 
 /// The leading columns of a row: team 0's points for and against, the
 /// opponent, home.
-const HEAD: usize = 4;
+pub const HEAD: usize = 4;
 
 /// Game `g`'s row (twin pairs are games 2k and 2k+1).
 fn play(base: &[Squad], b: &Base, lay: &Layout, level: Level, seed: u32, g: usize) -> Vec<f32> {
@@ -389,48 +388,33 @@ pub fn replacement(level: Level, lay: &Layout) -> Vec<Repl> {
 
 // ------------------------------------------------------------------ playing
 
-/// Plays the games into `out/rows.f32` (kept if there), in blocks, in order.
-fn play_all(
-    base: &[Squad],
-    b: &Base,
-    lay: &Layout,
-    level: Level,
-    games: usize,
-    seed: u32,
-    out: &Path,
-) -> Result<f64, String> {
-    let path = out.join("rows.f32");
-    let tmp = out.join("rows.f32.part");
-    let f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
-    let mut w = BufWriter::with_capacity(1 << 22, f);
+/// Plays twin pairs `k0..k1` (games 2k and 2k+1) into rows, in order, a
+/// block of games at a time on every core.
+#[allow(clippy::too_many_arguments)]
+pub fn play_pairs(base: &[Squad], b: &Base, lay: &Layout, level: Level, seed: u32, k0: usize, k1: usize) -> Vec<f32> {
+    let width = HEAD + lay.width;
+    let games = 2 * (k1 - k0);
+    let mut rows = Vec::with_capacity(games * width);
     let t0 = Instant::now();
     let block = 2_000;
     let mut done = 0;
     while done < games {
         let end = (done + block).min(games);
-        let rows: Vec<Vec<f32>> = (done..end).into_par_iter().map(|g| play(base, b, lay, level, seed, g)).collect();
-        for r in rows {
-            for x in r {
-                w.write_all(&x.to_le_bytes()).map_err(|e| e.to_string())?;
-            }
+        let part: Vec<Vec<f32>> =
+            (done..end).into_par_iter().map(|g| play(base, b, lay, level, seed, 2 * k0 + g)).collect();
+        for r in part {
+            rows.extend_from_slice(&r);
         }
         done = end;
-        if done.is_multiple_of(10_000) || done == games {
+        if done.is_multiple_of(20_000) || done == games {
             let el = t0.elapsed().as_secs_f64();
-            eprintln!("{done} games [{el:.0} s, eta {:.0} min]", el / done as f64 * (games - done) as f64 / 60.0);
+            eprintln!(
+                "{done} of {games} games [{el:.0} s, eta {:.0} min]",
+                el / done as f64 * (games - done) as f64 / 60.0
+            );
         }
     }
-    w.flush().map_err(|e| e.to_string())?;
-    drop(w);
-    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
-    Ok(t0.elapsed().as_secs_f64())
-}
-
-fn read_rows(path: &Path) -> Result<Vec<f32>, String> {
-    let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut bytes = Vec::new();
-    f.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-    Ok(bytes.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect())
+    rows
 }
 
 // ------------------------------------------------------------------ reading
@@ -438,15 +422,15 @@ fn read_rows(path: &Path) -> Result<Vec<f32>, String> {
 /// Sums over twin pairs for one side's straight fit: x'x (upper triangle),
 /// x'y, y'y and the count.
 #[derive(Clone)]
-struct Lin {
-    xx: Vec<f64>,
-    xy: Vec<f64>,
-    yy: f64,
-    n: f64,
+pub struct Lin {
+    pub xx: Vec<f64>,
+    pub xy: Vec<f64>,
+    pub yy: f64,
+    pub n: f64,
 }
 
 impl Lin {
-    fn new(p: usize) -> Lin {
+    pub fn new(p: usize) -> Lin {
         Lin { xx: vec![0.0; p * p], xy: vec![0.0; p], yy: 0.0, n: 0.0 }
     }
 
@@ -475,7 +459,7 @@ impl Lin {
         self.n += nb as f64;
     }
 
-    fn merge(&mut self, o: &Lin) {
+    pub fn merge(&mut self, o: &Lin) {
         for (a, b) in self.xx.iter_mut().zip(&o.xx) {
             *a += b;
         }
@@ -487,7 +471,7 @@ impl Lin {
     }
 
     /// The slopes, their noise, the inverse and the leftover spread.
-    fn solve(&self) -> Option<Fit> {
+    pub fn solve(&self) -> Option<Fit> {
         let p = self.xy.len();
         if self.n < (p + 10) as f64 {
             return None;
@@ -513,27 +497,27 @@ impl Lin {
     }
 }
 
-struct Fit {
-    beta: Vec<f64>,
-    se: Vec<f64>,
-    inv: Vec<f64>,
-    s2: f64,
+pub struct Fit {
+    pub beta: Vec<f64>,
+    pub se: Vec<f64>,
+    pub inv: Vec<f64>,
+    pub s2: f64,
 }
 
 /// Sums over twin pairs for one side's bends and pairs: the twins' sum
 /// (less its opponent-and-systems mean) against each product of moves.
 #[derive(Clone)]
-struct Even {
+pub struct Even {
     /// sum of s * h_a * h_b (upper triangle)
-    p: Vec<f64>,
+    pub p: Vec<f64>,
     /// sum of h_a^2 * h_b^2
-    q: Vec<f64>,
-    ss: f64,
-    n: f64,
+    pub q: Vec<f64>,
+    pub ss: f64,
+    pub n: f64,
 }
 
 impl Even {
-    fn new(p: usize) -> Even {
+    pub fn new(p: usize) -> Even {
         Even { p: vec![0.0; p * p], q: vec![0.0; p * p], ss: 0.0, n: 0.0 }
     }
 
@@ -572,7 +556,7 @@ impl Even {
         self.n += nb as f64;
     }
 
-    fn merge(&mut self, o: &Even) {
+    pub fn merge(&mut self, o: &Even) {
         for (a, b) in self.p.iter_mut().zip(&o.p) {
             *a += b;
         }
@@ -584,28 +568,159 @@ impl Even {
     }
 }
 
-/// A pair of columns, its lean and its noise.
-type Pair = (usize, usize, f64, f64);
+/// One side's sums over a share of a level's twin pairs (one machine's):
+/// the straight sums by cell (the offense's 5 systems, the defense's 8
+/// fronts by coverage families), the even sums and the twins' raw spreads.
+/// Machines' sums add (`merge`). Each machine centers the twins' sum on its
+/// own games' mean for each opponent and set of systems, which only takes
+/// out what a pair of moves can't explain.
+#[derive(Clone)]
+pub struct SideSums {
+    pub offense: bool,
+    pub lin: Vec<Lin>,
+    pub even: Even,
+    /// The twins' half difference squared, half sum (centered) squared,
+    /// and their two points' sums for the correlation: d2, s2, sa, sb,
+    /// saa, sbb, sab and the twin pairs.
+    pub raw: [f64; 8],
+    /// The opponent-and-systems groups the twins' sum was centered on
+    /// (each machine centers its own pairs, so each spends its own).
+    pub groups: f64,
+}
+
+/// Bytes that open a sums file, and its version.
+const SUMS_MAGIC: f64 = 7_312_027.0;
+
+impl SideSums {
+    pub fn p(&self) -> usize {
+        self.even.p.len().isqrt()
+    }
+
+    pub fn merge(&mut self, o: &SideSums) {
+        for (a, b) in self.lin.iter_mut().zip(&o.lin) {
+            a.merge(b);
+        }
+        self.even.merge(&o.even);
+        for (a, b) in self.raw.iter_mut().zip(&o.raw) {
+            *a += b;
+        }
+        self.groups += o.groups;
+    }
+
+    /// The pooled straight sums' x'x (the sum of h_a h_b, upper triangle).
+    pub fn pooled_xx(&self) -> Vec<f64> {
+        let p = self.p();
+        let mut m = vec![0.0; p * p];
+        for l in &self.lin {
+            for (a, b) in m.iter_mut().zip(&l.xx) {
+                *a += b;
+            }
+        }
+        m
+    }
+
+    /// The sums as little-endian numbers: the upper triangles only.
+    pub fn write(&self, out: &mut Vec<u8>) {
+        let p = self.p();
+        let mut put = |v: f64| out.extend_from_slice(&v.to_le_bytes());
+        put(SUMS_MAGIC);
+        put(if self.offense { 1.0 } else { 0.0 });
+        put(p as f64);
+        put(self.lin.len() as f64);
+        let tri = |m: &Vec<f64>, put: &mut dyn FnMut(f64)| {
+            for a in 0..p {
+                for b in a..p {
+                    put(m[a * p + b]);
+                }
+            }
+        };
+        for l in &self.lin {
+            tri(&l.xx, &mut put);
+            for &v in &l.xy {
+                put(v);
+            }
+            put(l.yy);
+            put(l.n);
+        }
+        tri(&self.even.p, &mut put);
+        tri(&self.even.q, &mut put);
+        put(self.even.ss);
+        put(self.even.n);
+        for &v in &self.raw {
+            put(v);
+        }
+        put(self.groups);
+    }
+
+    /// Reads what `write` wrote from `at` on, moving `at` past it.
+    pub fn read(bytes: &[u8], at: &mut usize) -> Result<SideSums, String> {
+        let mut get = || -> Result<f64, String> {
+            let s = bytes.get(*at..*at + 8).ok_or("the sums file ends early")?;
+            *at += 8;
+            Ok(f64::from_le_bytes(s.try_into().unwrap()))
+        };
+        if get()? != SUMS_MAGIC {
+            return Err("not a sums file of this version".into());
+        }
+        let offense = get()? == 1.0;
+        let p = get()? as usize;
+        let cells = get()? as usize;
+        let tri = |get: &mut dyn FnMut() -> Result<f64, String>| -> Result<Vec<f64>, String> {
+            let mut m = vec![0.0; p * p];
+            for a in 0..p {
+                for b in a..p {
+                    m[a * p + b] = get()?;
+                }
+            }
+            Ok(m)
+        };
+        let mut lin = Vec::with_capacity(cells);
+        for _ in 0..cells {
+            let xx = tri(&mut get)?;
+            let xy = (0..p).map(|_| get()).collect::<Result<Vec<_>, _>>()?;
+            let yy = get()?;
+            let n = get()?;
+            lin.push(Lin { xx, xy, yy, n });
+        }
+        let ep = tri(&mut get)?;
+        let eq = tri(&mut get)?;
+        let even = Even { p: ep, q: eq, ss: get()?, n: get()? };
+        let mut raw = [0.0; 8];
+        for v in raw.iter_mut() {
+            *v = get()?;
+        }
+        let groups = get()?;
+        Ok(SideSums { offense, lin, even, raw, groups })
+    }
+}
 
 /// One side's reading.
-struct SideRead {
+pub struct SideRead {
     /// Pooled over every system.
-    pooled: Fit,
+    pub pooled: Fit,
     /// Each system of the side's kinds: (kind, system, fit).
-    systems: Vec<(&'static str, usize, Fit)>,
+    pub systems: Vec<(&'static str, usize, Fit)>,
     /// The bend of each column and its noise (a switch reads none).
-    curve: Vec<(f64, f64)>,
+    pub curve: Vec<(f64, f64)>,
     /// Every pair above `PAIR_LIST` of its noise: (a, b, lean, noise).
-    pairs: Vec<Pair>,
+    pub pairs: Vec<Pair>,
     /// How many pairs past each bar in `BARS`, and how many were tested.
-    past: Vec<usize>,
-    tested: usize,
+    pub past: Vec<usize>,
+    pub tested: usize,
     /// The spread of the twins' half difference and half sum (points),
-    /// before any fit, and the twins' points' correlation.
-    sd_diff: f64,
-    sd_sum: f64,
-    rho: f64,
+    /// before any fit, the twins' points' correlation, and the spread of
+    /// the twins' sum the pairs read against.
+    pub sd_diff: f64,
+    pub sd_sum: f64,
+    pub rho: f64,
+    pub sigma_s: f64,
+    /// What a bend's or pair's reading is multiplied by for the groups
+    /// taken out of the twins' sum (n / (n - groups)).
+    pub center: f64,
 }
+
+/// A pair of columns, its lean and its noise.
+pub type Pair = (usize, usize, f64, f64);
 
 /// Rows added to the sums at a time.
 const BATCH: usize = 32;
@@ -646,7 +761,16 @@ pub fn bar_for(m: usize) -> f64 {
     z
 }
 
-fn read_side(rows: &[f32], width: usize, cols: std::ops::Range<usize>, offense: bool, groups: usize) -> SideRead {
+/// One side's sums over a block of rows: twin pair `k` of the block is the
+/// level's pair `k0 + k` (its systems), `groups` the league's teams.
+pub fn side_sums(
+    rows: &[f32],
+    width: usize,
+    cols: std::ops::Range<usize>,
+    offense: bool,
+    groups: usize,
+    k0: usize,
+) -> SideSums {
     let n = rows.len() / width;
     let pairs_n = n / 2;
     let p = cols.len();
@@ -669,11 +793,11 @@ fn read_side(rows: &[f32], width: usize, cols: std::ops::Range<usize>, offense: 
     // 8 (front by shell).
     let cells = if offense { 5 } else { 8 };
     let cell_of = |k: usize| {
-        let (o, f, s) = systems_of(k);
+        let (o, f, s) = systems_of(k0 + k);
         if offense { o } else { f * 4 + s }
     };
     // The opponent-and-systems group for the twins' sum.
-    let group_of = |k: usize| (k % 40) * groups + row(2 * k)[2] as usize;
+    let group_of = |k: usize| ((k0 + k) % 40) * groups + row(2 * k)[2] as usize;
     let gcount = 40 * groups;
     let mut gsum = vec![0.0; gcount];
     let mut gn = vec![0.0; gcount];
@@ -683,22 +807,20 @@ fn read_side(rows: &[f32], width: usize, cols: std::ops::Range<usize>, offense: 
     }
     let gmean: Vec<f64> = gsum.iter().zip(&gn).map(|(s, n)| if *n > 0.0 { s / n } else { 0.0 }).collect();
     // Twins' raw spreads and correlation.
-    let (mut d2, mut s2, mut sa, mut sb, mut saa, mut sbb, mut sab) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let mut raw = [0.0; 8];
     for k in 0..pairs_n {
         let (a, b) = (row(2 * k), row(2 * k + 1));
         let c = if offense { 0 } else { 1 };
         let (ya, yb) = (a[c] as f64, b[c] as f64);
-        d2 += y_of(k).powi(2);
-        s2 += (s_of(k) - gmean[group_of(k)]).powi(2);
-        sa += ya;
-        sb += yb;
-        saa += ya * ya;
-        sbb += yb * yb;
-        sab += ya * yb;
+        raw[0] += y_of(k).powi(2);
+        raw[1] += (s_of(k) - gmean[group_of(k)]).powi(2);
+        raw[2] += ya;
+        raw[3] += yb;
+        raw[4] += ya * ya;
+        raw[5] += yb * yb;
+        raw[6] += ya * yb;
     }
-    let nn = pairs_n as f64;
-    let cov = sab / nn - sa / nn * sb / nn;
-    let rho = cov / ((saa / nn - (sa / nn).powi(2)).sqrt() * (sbb / nn - (sb / nn).powi(2)).sqrt());
+    raw[7] = pairs_n as f64;
     // One pass, split by thread: each thread's straight sums by cell and
     // its even sums.
     let parts: Vec<(Vec<Lin>, Even)> = (0..threads)
@@ -755,9 +877,24 @@ fn read_side(rows: &[f32], width: usize, cols: std::ops::Range<usize>, offense: 
         }
         even.merge(&e);
     }
+    let groups = gn.iter().filter(|&&n| n > 0.0).count() as f64;
+    SideSums { offense, lin, even, raw, groups }
+}
+
+/// Reads one side from its sums: the pooled straight fit and each
+/// system's, every column's bend and every pair.
+pub fn solve_side(s: &SideSums) -> SideRead {
+    let offense = s.offense;
+    let p = s.p();
+    let lin = &s.lin;
+    let even = &s.even;
+    let nn = s.raw[7];
+    let cov = s.raw[6] / nn - s.raw[2] / nn * s.raw[3] / nn;
+    let rho =
+        cov / ((s.raw[4] / nn - (s.raw[2] / nn).powi(2)).sqrt() * (s.raw[5] / nn - (s.raw[3] / nn).powi(2)).sqrt());
     // The straight fits: pooled, then each system.
     let mut pooled = Lin::new(p);
-    for l in &lin {
+    for l in lin {
         pooled.merge(l);
     }
     let systems_list: Vec<(&'static str, usize, Vec<usize>)> = if offense {
@@ -780,8 +917,13 @@ fn read_side(rows: &[f32], width: usize, cols: std::ops::Range<usize>, offense: 
         .collect();
     let pooled = pooled.solve().expect("more twin pairs than inputs");
     // The R sums (sum of h_a h_b) are the pooled straight sums' x'x.
-    let r = &pooled_xx(&lin, p);
+    let r = &s.pooled_xx();
+    // Each group's mean was taken out of the twins' sum, so a bend's or
+    // pair's reading keeps (n - groups) / n of its size: it and its noise
+    // are given that back (the spread is kept as it was left, so a pure-luck
+    // reading stays as far past its noise as luck puts it).
     let sigma_s = (even.ss / (even.n - 1.0)).sqrt();
+    let center = even.n / (even.n - s.groups).max(1.0);
     let mut curve = vec![(0.0, 0.0); p];
     let mut past = vec![0usize; BARS.len()];
     let mut tested = 0;
@@ -791,7 +933,7 @@ fn read_side(rows: &[f32], width: usize, cols: std::ops::Range<usize>, offense: 
         let qq = even.q[a * p + a];
         let den = qq - rr * rr / even.n;
         if den > 0.0 {
-            curve[a] = (even.p[a * p + a] / den, sigma_s / den.sqrt());
+            curve[a] = (center * even.p[a * p + a] / den, center * sigma_s / den.sqrt());
         }
         for b in a + 1..p {
             let rr = r[a * p + b];
@@ -800,8 +942,8 @@ fn read_side(rows: &[f32], width: usize, cols: std::ops::Range<usize>, offense: 
                 continue;
             }
             tested += 1;
-            let lean = even.p[a * p + b] / den;
-            let se = sigma_s / den.sqrt();
+            let lean = center * even.p[a * p + b] / den;
+            let se = center * sigma_s / den.sqrt();
             let z = (lean / se).abs();
             for (k, &bar) in BARS.iter().enumerate() {
                 if z >= bar {
@@ -820,313 +962,50 @@ fn read_side(rows: &[f32], width: usize, cols: std::ops::Range<usize>, offense: 
         pairs: list,
         past,
         tested,
-        sd_diff: (d2 / nn).sqrt(),
-        sd_sum: (s2 / nn).sqrt(),
+        sd_diff: (s.raw[0] / nn).sqrt(),
+        sd_sum: (s.raw[1] / nn).sqrt(),
         rho,
+        sigma_s,
+        center,
     }
-}
-
-fn pooled_xx(lin: &[Lin], p: usize) -> Vec<f64> {
-    let mut m = vec![0.0; p * p];
-    for l in lin {
-        for (a, b) in m.iter_mut().zip(&l.xx) {
-            *a += b;
-        }
-    }
-    m
 }
 
 // ------------------------------------------------------------------ the run
 
 /// What a job's typical starter is worth above the next man up, input by
 /// input: the straight worth and the bend over the gap between them.
-fn worth_over(beta: f64, curve: f64, gap: f64) -> f64 {
+pub fn worth_over(beta: f64, curve: f64, gap: f64, reach: f64) -> f64 {
     // His number is the starter's; the next man's is starter + gap. The
     // worth curve about the starter is beta*d + curve*d^2, so the starter
-    // is worth 0 - (beta*gap + curve*gap^2) above him.
-    -(beta * gap + curve * gap * gap)
+    // is worth 0 - (beta*gap + curve*gap^2) above him; past the moves'
+    // reach the bend goes on straight (`bend_over`).
+    -(beta * gap + curve * bend_over(gap, reach))
 }
 
+/// What a bend adds over a gap: the gap squared inside the moves' reach
+/// (where the bend was read), and past it the square's tangent at the
+/// reach, so a bend read inside the moves is never carried further than its
+/// own slope at their edge.
+pub fn bend_over(gap: f64, reach: f64) -> f64 {
+    let a = gap.abs();
+    if reach <= 0.0 || a <= reach { gap * gap } else { reach * (2.0 * a - reach) }
+}
+
+/// The whole measure on one machine (the pilot's way): plays every game as
+/// one shard into `out`, then reads it there (`tables::shard`,
+/// `tables::read`). A folder that already holds the games' sums is read
+/// again without playing.
 pub fn run(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), String> {
-    if games < 2 || !games.is_multiple_of(2) {
-        return Err(format!("games come in twins: an even count, not {games}"));
+    if !out.join("sums.bin").exists() {
+        super::tables::shard(level, games, seed, 0, 1, out)?;
     }
-    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
-    let (base, _) = league(level, seed);
-    let b = base_team(&base[0], level);
-    let lay = layout(&b);
-    let mut seen: Vec<usize> = lay.men.iter().map(|m| m.idx).collect();
-    seen.sort_unstable();
-    seen.dedup();
-    if seen.len() != lay.men.len() {
-        return Err("the typical team has one man in two watched jobs: no reading".to_string());
-    }
-    let width = HEAD + lay.width;
-    let schema = format!("worth {} games {} seed {} width {}", super::level_name(level), games, seed, width);
-    let sp = out.join("schema.txt");
-    let path = out.join("rows.f32");
-    let mut play_secs = None;
-    if path.exists() {
-        let old = std::fs::read_to_string(&sp).unwrap_or_default();
-        if old.trim() != schema {
-            return Err(format!("{} holds another run ({}): use a new folder", out.display(), old.trim()));
-        }
-    } else {
-        eprintln!(
-            "{games} games, {} seed {seed}: {} inputs on the offense's 12 men, {} on the defense's",
-            super::level_name(level),
-            lay.off,
-            lay.width - lay.off
-        );
-        let secs = play_all(&base, &b, &lay, level, games, seed, out)?;
-        eprintln!("played [{secs:.0} s]");
-        std::fs::write(&sp, &schema).map_err(|e| e.to_string())?;
-        std::fs::write(out.join("timing.txt"), format!("{secs:.1} {}\n", rayon::current_num_threads()))
-            .map_err(|e| e.to_string())?;
-        play_secs = Some(secs);
-    }
-    if play_secs.is_none()
-        && let Ok(t) = std::fs::read_to_string(out.join("timing.txt"))
-    {
-        play_secs = t.split_whitespace().next().and_then(|s| s.parse().ok());
-    }
-    let t1 = Instant::now();
-    let rows = read_rows(&path)?;
-    let n = rows.len() / width;
-    if n * width != rows.len() || n < 4 {
-        return Err("rows.f32 is damaged".to_string());
-    }
-    let groups = base.len();
-    let off = read_side(&rows, width, HEAD..HEAD + lay.off, true, groups);
-    let def = read_side(&rows, width, HEAD + lay.off..width, false, groups);
-    drop(rows);
-    eprintln!("read [{:.0} s]", t1.elapsed().as_secs_f64());
-    let repl = replacement(level, &lay);
-    write_all(level, games, seed, out, &b, &lay, &repl, &off, &def, play_secs)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn write_all(
-    level: Level,
-    games: usize,
-    seed: u32,
-    out: &Path,
-    b: &Base,
-    lay: &Layout,
-    repl: &[Repl],
-    off: &SideRead,
-    def: &SideRead,
-    play_secs: Option<f64>,
-) -> Result<(), String> {
-    let side = |m: &Man| if m.offense { off } else { def };
-    let col = |m: &Man, j: usize| if m.offense { m.at + j } else { m.at - lay.off + j };
-    // Each input: the starter's number, the next man's, the straight worth,
-    // the bend, and the starter's worth above the next man there.
-    let mut inputs = vec![
-        "side,role,position,input,kind,unit,starter,next_man,slope,slope_noise,bend,bend_noise,worth_above_next,worth_noise"
-            .to_string(),
-    ];
-    let mut men = vec!["role,position,next_man_depth,worth_above_next,noise".to_string()];
-    let mut men_json = Vec::new();
-    let mut by_kind: std::collections::BTreeMap<&str, Vec<f64>> = Default::default();
-    let mut curves_past = [0usize; 2];
-    let mut curves_n = 0usize;
-    for (mi, m) in lay.men.iter().enumerate() {
-        let sr = side(m);
-        let gp = &b.team.players[m.idx];
-        let rp = &repl[mi];
-        let p = sr.pooled.beta.len();
-        let mut g = vec![0.0; p];
-        let mut total = 0.0;
-        let mut curve_var = 0.0;
-        for (j, &inp) in m.inputs.iter().enumerate() {
-            let c = col(m, j);
-            let (start, next) = match inp {
-                Input::Rating(a) => (gp.attrs.get(a), rp.attrs[a.index()]),
-                Input::Height => (gp.height, rp.height),
-                Input::Weight => (gp.weight, rp.weight),
-                Input::Arm => (gp.arm, rp.arm),
-                Input::Tend(t) => (gp.tend.get(t), gp.tend.get(t)),
-                Input::Chem => (gp.chem as f64, gp.chem as f64),
-                Input::Consistency => (gp.traits.consistency, gp.traits.consistency),
-                Input::Temperament => (gp.traits.temperament, gp.traits.temperament),
-                Input::Recovery => (gp.traits.recovery, gp.traits.recovery),
-                Input::Link(l) => (gp.links.get(l), gp.links.get(l)),
-                Input::Craft(_) => (0.0, 0.0),
-            };
-            let (beta, se) = (sr.pooled.beta[c], sr.pooled.se[c]);
-            let (bend, bse) = if inp.switch() { (0.0, 0.0) } else { sr.curve[c] };
-            if !inp.switch() {
-                curves_n += 1;
-                if bse > 0.0 && (bend / bse).abs() >= 3.0 {
-                    curves_past[0] += 1;
-                }
-                if bse > 0.0 && (bend / bse).abs() >= 4.0 {
-                    curves_past[1] += 1;
-                }
-            }
-            let gap = next - start;
-            let w = worth_over(beta, bend, gap);
-            let wse = (gap * gap * se * se + gap.powi(4) * bse * bse).sqrt();
-            g[c] = -gap;
-            total += w;
-            curve_var += gap.powi(4) * bse * bse;
-            // Noise of a 10-point move for ratings, a whole step otherwise.
-            let unit = match inp {
-                Input::Rating(_) => 10.0,
-                Input::Height | Input::Arm => 1.0,
-                Input::Weight => 10.0,
-                Input::Tend(_) | Input::Consistency | Input::Temperament | Input::Recovery => 4.0,
-                Input::Chem => 0.2,
-                _ => 1.0,
-            };
-            by_kind.entry(inp.kind()).or_default().push(se * unit);
-            inputs.push(format!(
-                "{},{},{:?},{},{},{},{:.3},{:.3},{:.6},{:.6},{:.7},{:.7},{:.4},{:.4}",
-                if m.offense { "offense" } else { "defense" },
-                m.role,
-                m.pos,
-                inp.name(),
-                inp.kind(),
-                inp.unit(),
-                start,
-                next,
-                beta,
-                se,
-                bend,
-                bse,
-                w,
-                wse
-            ));
-        }
-        // The man's total: the straight part's noise from the fit's own
-        // covariance (the inputs read together), plus the bends'.
-        let inv = &sr.pooled.inv;
-        let mut var = 0.0;
-        for a in 0..p {
-            if g[a] == 0.0 {
-                continue;
-            }
-            for c in 0..p {
-                if g[c] != 0.0 {
-                    var += g[a] * inv[a * p + c] * g[c];
-                }
-            }
-        }
-        let noise = (sr.pooled.s2 * var + curve_var).sqrt();
-        men.push(format!("{},{:?},{},{:.3},{:.3}", m.role, m.pos, rp.depth, total, noise));
-        men_json.push(json!({"role": m.role, "worth": total, "noise": noise}));
-    }
-    std::fs::write(out.join("inputs.csv"), inputs.join("\n") + "\n").map_err(|e| e.to_string())?;
-    std::fs::write(out.join("men.csv"), men.join("\n") + "\n").map_err(|e| e.to_string())?;
-    // Each system's own slopes.
-    let mut sys = vec!["kind,system,role,input,slope,noise".to_string()];
-    for m in &lay.men {
-        let sr = side(m);
-        for (kind, s, fit) in &sr.systems {
-            for (j, &inp) in m.inputs.iter().enumerate() {
-                let c = col(m, j);
-                sys.push(format!(
-                    "{kind},{},{},{},{:.6},{:.6}",
-                    sys_name(kind, *s),
-                    m.role,
-                    inp.name(),
-                    fit.beta[c],
-                    fit.se[c]
-                ));
-            }
-        }
-    }
-    std::fs::write(out.join("systems.csv"), sys.join("\n") + "\n").map_err(|e| e.to_string())?;
-    // The pairs past `PAIR_LIST` of their noise.
-    let name_of = |offense: bool, c: usize| -> String {
-        let base = if offense { 0 } else { lay.off };
-        let m = lay
-            .men
-            .iter()
-            .find(|m| m.offense == offense && c + base >= m.at && c + base < m.at + m.inputs.len())
-            .unwrap();
-        format!("{} {}", m.role, m.inputs[c + base - m.at].name())
-    };
-    let mut pairs = vec!["side,first,second,lean,noise,times_noise".to_string()];
-    let mut both: Vec<(bool, &Pair)> =
-        off.pairs.iter().map(|x| (true, x)).chain(def.pairs.iter().map(|x| (false, x))).collect();
-    both.sort_by(|a, b| (b.1.2 / b.1.3).abs().total_cmp(&(a.1.2 / a.1.3).abs()));
-    for (o, (a, c, lean, se)) in &both {
-        pairs.push(format!(
-            "{},{},{},{:.7},{:.7},{:.2}",
-            if *o { "offense" } else { "defense" },
-            name_of(*o, *a),
-            name_of(*o, *c),
-            lean,
-            se,
-            lean / se
-        ));
-    }
-    std::fs::write(out.join("pairs.csv"), pairs.join("\n") + "\n").map_err(|e| e.to_string())?;
-    // The summary the cost read uses.
-    let tested = off.tested + def.tested;
-    let bar = bar_for(tested);
-    let passed: Vec<&(bool, &Pair)> = both.iter().filter(|x| (x.1.2 / x.1.3).abs() >= bar).collect();
-    let median = |v: &mut Vec<f64>| {
-        v.sort_by(|a, b| a.total_cmp(b));
-        if v.is_empty() { 0.0 } else { v[v.len() / 2] }
-    };
-    let kinds: Value = by_kind
-        .iter()
-        .map(|(k, v)| {
-            let mut v = v.clone();
-            (k.to_string(), json!({"median_noise": median(&mut v), "count": v.len()}))
-        })
-        .collect::<serde_json::Map<_, _>>()
-        .into();
-    let worst_man = men_json.iter().map(|m| m["noise"].as_f64().unwrap()).fold(0.0, f64::max);
-    let mut man_noise: Vec<f64> = men_json.iter().map(|m| m["noise"].as_f64().unwrap()).collect();
-    let summary = json!({
-        "level": super::level_name(level),
-        "games": games,
-        "seed": seed,
-        "commit": std::env::var("AFM_COMMIT").or_else(|_| std::env::var("GITHUB_SHA")).unwrap_or_default(),
-        "threads": rayon::current_num_threads(),
-        "play_seconds": play_secs,
-        "inputs_offense": lay.off,
-        "inputs_defense": lay.width - lay.off,
-        "kinds": kinds,
-        "men": men_json,
-        "man_noise_median": median(&mut man_noise),
-        "man_noise_worst": worst_man,
-        "sd_diff": [off.sd_diff, def.sd_diff],
-        "sd_sum": [off.sd_sum, def.sd_sum],
-        "rho": [off.rho, def.rho],
-        "curves": {"tested": curves_n, "past3": curves_past[0], "past4": curves_past[1]},
-        "pairs": {
-            "tested": tested,
-            "bars": BARS,
-            "past": BARS.iter().enumerate().map(|(k, _)| off.past[k] + def.past[k]).collect::<Vec<_>>(),
-            "bar": bar,
-            "passed": passed.len(),
-            "passed_list": passed.iter().take(200).map(|(o, (a, c, lean, se))| json!({
-                "side": if *o { "offense" } else { "defense" },
-                "first": name_of(*o, *a), "second": name_of(*o, *c),
-                "lean": lean, "noise": se,
-                "moves": [move_size(lay, *o, *a), move_size(lay, *o, *c)],
-            })).collect::<Vec<_>>(),
-        },
-    });
-    std::fs::write(out.join("summary.json"), serde_json::to_string_pretty(&summary).unwrap())
-        .map_err(|e| e.to_string())?;
-    std::fs::write(out.join("report.md"), level_report(&summary)).map_err(|e| e.to_string())?;
-    eprintln!("wrote {}", out.display());
-    Ok(())
+    super::tables::read(level, &[out.to_path_buf()], None, out)
 }
 
 /// How far a second test would move a column's input either way (a switch
 /// is its whole on against off).
-fn move_size(lay: &Layout, offense: bool, c: usize) -> f64 {
-    let base = if offense { 0 } else { lay.off };
-    let m =
-        lay.men.iter().find(|m| m.offense == offense && c + base >= m.at && c + base < m.at + m.inputs.len()).unwrap();
-    match m.inputs[c + base - m.at] {
+pub fn move_size(inp: Input) -> f64 {
+    match inp {
         Input::Rating(_) => RATING,
         Input::Height => HEIGHT,
         Input::Weight => WEIGHT * 250.0,
@@ -1138,80 +1017,14 @@ fn move_size(lay: &Layout, offense: bool, c: usize) -> f64 {
     }
 }
 
-// ------------------------------------------------------------------ the reports
-
-/// How sure a table should be (proposed, not confirmed): a job's whole
+/// How sure a table should be (confirmed by Cain 2026-12-07): a job's whole
 /// worth above the next man up to a tenth of a point a game, and a
 /// 10-point rating move to two hundredths.
 pub const MAN_TARGET: f64 = 0.1;
 pub const MOVE_TARGET: f64 = 0.02;
 
-fn games_for(games: f64, noise: f64, target: f64) -> f64 {
+pub fn games_for(games: f64, noise: f64, target: f64) -> f64 {
     if target <= 0.0 { 0.0 } else { games * (noise / target).powi(2) }
-}
-
-fn level_report(s: &Value) -> String {
-    let mut o = String::new();
-    let games = s["games"].as_f64().unwrap();
-    o += &format!(
-        "# Value measure pilot: {} ({} games, seed {}, engine {})\n\n",
-        s["level"].as_str().unwrap(),
-        games,
-        s["seed"],
-        s["commit"].as_str().unwrap_or("")
-    );
-    o += &format!(
-        "Inputs moved: {} on the offense's 12 men, {} on the defense's 12.\n\n",
-        s["inputs_offense"], s["inputs_defense"]
-    );
-    o += "## Each input's noise\n\nHow far a reading can be off by luck (one noise), for a typical move of each kind: a 10-point rating move, an inch, 10 pounds, 4 steps of a tendency or hidden trait, a fifth of chemistry's range, a switch on against off. In points a game.\n\n";
-    for (k, v) in s["kinds"].as_object().unwrap() {
-        o += &format!("- {k}: {:.3} ({} inputs)\n", v["median_noise"].as_f64().unwrap(), v["count"]);
-    }
-    o += &format!(
-        "\nA job's typical starter above the next man up: noise {:.3} points a game for the middle job, {:.3} for the worst.\n\n",
-        s["man_noise_median"].as_f64().unwrap(),
-        s["man_noise_worst"].as_f64().unwrap()
-    );
-    o += "| Job | Worth above the next man up | Noise |\n| --- | --- | --- |\n";
-    for m in s["men"].as_array().unwrap() {
-        o += &format!(
-            "| {} | {:+.2} | {:.2} |\n",
-            m["role"].as_str().unwrap(),
-            m["worth"].as_f64().unwrap(),
-            m["noise"].as_f64().unwrap()
-        );
-    }
-    let rating = s["kinds"]["rating"]["median_noise"].as_f64().unwrap_or(0.0);
-    o += &format!(
-        "\n## Games a table needs\n\nAt this level, one table for every system together: {:.0} games for every job's worth to ±{MAN_TARGET} points, {:.0} for a middle rating's 10-point move to ±{MOVE_TARGET}.\n\n",
-        games_for(games, s["man_noise_worst"].as_f64().unwrap(), MAN_TARGET),
-        games_for(games, rating, MOVE_TARGET)
-    );
-    let c = &s["curves"];
-    o += &format!(
-        "## Bends\n\n{} inputs read along a range; {} bend past 3 of their noise (luck alone gives about {:.0}), {} past 4 (luck about {:.1}).\n\n",
-        c["tested"],
-        c["past3"],
-        c["tested"].as_f64().unwrap() * luck(3.0),
-        c["past4"],
-        c["tested"].as_f64().unwrap() * luck(4.0)
-    );
-    let p = &s["pairs"];
-    let tested = p["tested"].as_f64().unwrap();
-    o += &format!(
-        "## Pairs\n\n{} pairs tested on the same side.\n\n| Past this many noises | Pairs | Luck alone |\n| --- | --- | --- |\n",
-        tested
-    );
-    for (k, bar) in BARS.iter().enumerate() {
-        o += &format!("| {bar} | {} | {:.1} |\n", p["past"][k], tested * luck(*bar));
-    }
-    o += &format!(
-        "\nThe bar that leaves about one pass to luck: {:.2}. Passed: {}.\n",
-        p["bar"].as_f64().unwrap(),
-        p["passed"]
-    );
-    o
 }
 
 /// The cost of the full tables (lane VM1) from each level's pilot summary.
