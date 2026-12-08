@@ -792,7 +792,7 @@ fn read_snap(
         game,
         n: r.n,
         sit: situation(r),
-        job: job_words(r, role, pos),
+        job: job_words(r, role, pos, job.man),
         result: result_words(r, role, me),
         chart: String::new(),
         stills: vec![s0, s1, s2],
@@ -1144,6 +1144,8 @@ pub(crate) struct Job {
     pub key: Option<usize>,
     pub speed: f32,
     pub cues: Vec<Attr>,
+    /// He had a man in man coverage at the snap (`man_on`).
+    pub man: bool,
 }
 
 /// His job on a snap (`Job`), from the play's record and its tracking; `mi`
@@ -1286,7 +1288,7 @@ pub(crate) fn job_on(
         paired,
     };
     let cues = cues_of(me, pos, role, r, ctx);
-    Job { role, m, key, speed, cues }
+    Job { role, m, key, speed, cues, man: man_on(me, pos, r, ctx) }
 }
 
 fn moment(fr: &[Frame], role: Role) -> usize {
@@ -1400,7 +1402,7 @@ fn situation(r: &PlayRecord) -> String {
     }
 }
 
-fn job_words(r: &PlayRecord, role: Role, pos: Position) -> String {
+fn job_words(r: &PlayRecord, role: Role, pos: Position, man: bool) -> String {
     match role {
         Role::Passer => {
             if r.play_action {
@@ -1439,14 +1441,14 @@ fn job_words(r: &PlayRecord, role: Role, pos: Position) -> String {
         }
         Role::RunStop => "Play the run".into(),
         Role::Cover => {
-            if r.coverage_man {
+            if man {
                 if pos == Position::CB { "Press, man on the receiver".into() } else { "Man coverage".into() }
             } else {
                 "Zone, the ball comes his way".into()
             }
         }
         Role::Zone => {
-            if r.coverage_man {
+            if man {
                 "Man coverage, ball elsewhere".into()
             } else {
                 "Zone, ball elsewhere".into()
@@ -1671,6 +1673,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     let offense =
         matches!(pos, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL);
     let tackle_try = r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me);
+    // He broke down or squared up in front of the man he took for the ball
+    // carrier (`PlayRecord::broke_down`): the engine reads his tackling in
+    // his feet there (`game::sim`, `pursue_cap`), so it shows whether or
+    // not he got a hand on him.
+    let broke = r.broke_down.contains(&me);
     // A block of his the man shed: he was beaten, and the engine weighed his
     // Discipline then (whether he grabs, `Sim`'s beaten blocker).
     let beaten = r.blocks.iter().any(|b| b.0 == me && !b.3);
@@ -1939,12 +1946,14 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             if tackle_try {
                 v.extend([Tackling, LowerBody]);
+            } else if broke {
+                v.push(Tackling);
             }
             // A man in man coverage carries his receiver until he reads run.
             // Not a linebacker: his man is the back or a tight end who
             // blocks on most runs, so his man coverage is read on fewer than
             // half of them and changes 2% (`tape_check`, 2026-12-06).
-            if man_on(pos, r, c) && pos != Position::LB {
+            if man_on(me, pos, r, c) && pos != Position::LB {
                 v.extend([ManCoverage, Flexibility]);
             }
             if c.trailing {
@@ -1962,7 +1971,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             v
         }
         Role::Cover => {
-            let mut v = if r.coverage_man {
+            let mut v = if man_on(me, pos, r, c) {
                 if pos == Position::CB && c.at_line {
                     vec![Press, ManCoverage, Speed, Agility, Flexibility]
                 } else if pos == Position::CB {
@@ -1993,6 +2002,8 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             if r.tackled_by().contains(&me) {
                 v.extend([Tackling, LowerBody]);
+            } else if broke {
+                v.push(Tackling);
             }
             // After the catch: his chase.
             if r.complete || r.tackled_by().contains(&me) {
@@ -2005,7 +2016,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         }
         Role::Zone => {
             // In man away from the ball he still mirrors his man.
-            let mut v = if man_on(pos, r, c) {
+            let mut v = if man_on(me, pos, r, c) {
                 let mut v = vec![ManCoverage, Agility, Flexibility];
                 if pos == Position::CB && c.at_line {
                     v.push(Press);
@@ -2019,6 +2030,8 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             v.extend([Agility, Acceleration, Anticipation, FootballIq, Traffic, Pursuit]);
             if tackle_try {
                 v.extend([Tackling, LowerBody]);
+            } else if broke {
+                v.push(Tackling);
             }
             if c.trailing {
                 v.push(Motor);
@@ -2048,6 +2061,8 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             if tackle_try {
                 v.extend([Tackling, LowerBody]);
+            } else if broke {
+                v.push(Tackling);
             }
             // A block he took on: his start, the stack and shed and its moves.
             if c.engaged {
@@ -2079,13 +2094,16 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         Role::Away => {
             let mut v = if matches!(pos, Position::CB | Position::S) && !kick_play {
                 let mut v = vec![PlayRecognition, Pursuit, Acceleration, Agility];
-                if man_on(pos, r, c) {
+                if man_on(me, pos, r, c) {
                     v.extend([ManCoverage, Flexibility]);
                 }
                 v
             } else {
                 Vec::new()
             };
+            if broke {
+                v.push(Tackling);
+            }
             if c.trailing {
                 v.extend([Pursuit, Motor]);
             }
@@ -2113,16 +2131,26 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     list
 }
 
-/// Whether he had a man in the call's man coverage: corners and
-/// linebackers do, a safety unless he lined up deep as the free man
-/// (`scrimmage::assign_defense`).
-fn man_on(pos: Position, r: &PlayRecord, c: Ctx) -> bool {
-    r.coverage_man
-        && match pos {
-            Position::CB | Position::LB => true,
-            Position::S => c.depth < 9.0,
-            _ => false,
-        }
+/// Whether he had a man in the call's man coverage, from the record
+/// (`PlayRecord::in_man`): in a man call the free safety, a robber and a
+/// back or linebacker with no man left play a zone
+/// (`scrimmage::assign_defense`), and only a man on a receiver reads his
+/// man coverage and his hips (`scrimmage::man_job`). Plays kept before it
+/// guess: corners and linebackers had a man, a safety unless he lined up
+/// deep as the free man.
+fn man_on(me: u32, pos: Position, r: &PlayRecord, c: Ctx) -> bool {
+    if !r.coverage_man {
+        return false;
+    }
+    if r.in_man != 0 {
+        let k = r.on_field[1].iter().position(|&x| x == me);
+        return k.is_some_and(|k| k < 16 && (r.in_man >> k) & 1 == 1);
+    }
+    match pos {
+        Position::CB | Position::LB => true,
+        Position::S => c.depth < 9.0,
+        _ => false,
+    }
 }
 
 /// A run that shows one way and goes the other (`scrimmage`,

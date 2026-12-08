@@ -398,6 +398,11 @@ pub struct SnapResult {
     /// it). Empty on runs and kicks.
     #[serde(default)]
     pub rushed: Vec<usize>,
+    /// The men with a man in man coverage at the snap, as the defense's
+    /// player indices: the tape shows a man's man coverage from it. Empty
+    /// in zone and on kicks.
+    #[serde(default)]
+    pub in_man: Vec<usize>,
 }
 
 struct Pass {
@@ -718,6 +723,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         new_series: false,
         fumble_at: None,
         rushed: Vec::new(),
+        in_man: Vec::new(),
     };
     res.box_count =
         sim.agents.iter().filter(|a| a.side == 1 && a.pos.x < los + 7.0 && (a.pos.y - by).abs() < 7.5).count() as u8;
@@ -1182,6 +1188,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 .filter(|&i| matches!(sim.agents[i].job, Job::Rush { .. }))
                 .map(|i| sim.agents[i].p)
                 .collect();
+            res.in_man = in_man(&sim, off_n);
             blitz_timing(&mut sim, off_n, los);
             // The matchup plan (topic 5.4): the quarterback looks first at
             // the receiver on the corner the staff wants to attack, when that
@@ -1350,6 +1357,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             if let Some(look) = s.fake_punt {
                 return_jobs(&mut sim, s, off_n, &slot_of, &role_of, look);
             }
+            res.in_man = in_man(&sim, off_n);
             // The jet sweep: the motion man takes it on the run at the
             // quarterback; the back fakes the other way.
             if rc == RunConcept::JetSweep
@@ -3740,6 +3748,15 @@ fn route_craft(sim: &Sim, d: usize, r: usize) -> (f64, f64) {
         mc += sim.craft(d, Craft::WheelLoss);
     }
     (rr, mc)
+}
+
+/// The defenders with a man at the snap, as player indices
+/// (`SnapResult::in_man`).
+fn in_man(sim: &Sim, off_n: usize) -> Vec<usize> {
+    (off_n..sim.agents.len())
+        .filter(|&i| matches!(sim.agents[i].job, Job::Man { .. }))
+        .map(|i| sim.agents[i].p)
+        .collect()
 }
 
 fn man_job(sim: &Sim, d: usize, r: usize) -> Job {

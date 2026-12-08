@@ -3722,6 +3722,13 @@ What had to hold (seed 1 on the world, seed 11 on the test leagues; real in brac
 
 The NFL clubs score 0.44 more a team game and the FBS teams 0.13 more. Nearly all of it comes with the two-way men gone (the cost and the nickel corner alone moved the NFL clubs' points 0.04): the receivers who started at corner out-rated the corners who play there now, and nobody plays tired on both sides. The test leagues have no two-way men, so they move by the noise of changed games. NFL scoring is its own entry (`GAPS.md`, "NFL scoring runs 4 to 7 points over real").
 
+The tape, measured again (`world/scouting/film/tape.rs`; `tests::tape_cues`, `tape_check <level> 16 11`). Any change to results can tip the tape check's thin rows, and this lane tipped two on the NFL test league. Each had its own cause in the tape, fixed there, not in the check's lines; neither changes a result, since both records only watch the play:
+
+- **A man's man coverage showed whenever the call was man.** In a man call the free safety, a robber and a back with no receiver left play a zone (`scrimmage::assign_defense`), and only a man with a man reads his man coverage and his hips (`man_job`). A safety the ball came to showed his flexibility on 39% of his snaps, and the engine had read it on 47% of those. The record now keeps who had a man at the snap (`PlayRecord::in_man`, in the order of `rushed`; plays kept before guess as before), the tape shows man coverage from it (`man_on`) and the job's words say zone for a man who played one: shown on 21% of his snaps, read on all but a bracket's deep man (`GAPS.md`).
+- **A man's tackling showed only on a tackle he made or missed.** The engine reads it in his feet each time he breaks down or squares up in front of the man he takes for the ball carrier (`Sim::pursue_cap`), a play fake's back included, so an edge dropping into a zone changed the play by his tackling on 24% of his snaps and showed it on a fifth of them. Filmed plays now keep who broke down (`PlayRecord::broke_down`, never written), and the tape shows his tackling on every snap it changed.
+
+After: no mismatch at any level (two at the NFL before).
+
 What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
 
 - **The third safety's share by team** (above): all or nothing, where real staffs differ by scheme.

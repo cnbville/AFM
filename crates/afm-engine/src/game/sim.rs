@@ -1315,6 +1315,11 @@ pub struct Notes {
     /// not (minor bug 317).
     #[serde(skip)]
     pub rush_moves: Vec<(u32, Move)>,
+    /// Every man who broke down or squared up in front of the man he took
+    /// for the ball carrier (`Sim::pursue_cap`), on plays that keep frames
+    /// only (film tapes): the tape shows his tackling from it.
+    #[serde(skip)]
+    pub broke_down: Vec<u32>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
@@ -4221,6 +4226,9 @@ impl<'a> Sim<'a> {
             // Breaking down is footwork and feel, not the tackle itself
             // (dynasty item 1: tackling now decides only the finish).
             let feet = 0.5 * a.a(Attr::Agility) + 0.3 * a.a(Attr::Tackling) + 0.2 * a.a(Attr::Pursuit);
+            if self.record.is_some() && !self.notes.broke_down.contains(&a.id) {
+                self.notes.broke_down.push(a.id);
+            }
             let fwd = clamp(1.5 + 0.04 * (feet - 50.0), 0.8, 3.5);
             // An alley or gap fit holds his depth: at his floor he squares
             // up there and lets the runner come to him (minor bug 164).
@@ -4298,6 +4306,9 @@ impl<'a> Sim<'a> {
         if facing && dist < 4.0 {
             let feet = 0.5 * a.a(Attr::Agility) + 0.3 * a.a(Attr::Tackling) + 0.2 * a.a(Attr::Pursuit);
             effort *= clamp(0.55 + 0.004 * feet, 0.6, 0.95);
+            if self.record.is_some() && !self.notes.broke_down.contains(&a.id) {
+                self.notes.broke_down.push(a.id);
+            }
         }
         // Full speed at the moving aim point (go_to would ease into it).
         let me = self.agents[i].pos;

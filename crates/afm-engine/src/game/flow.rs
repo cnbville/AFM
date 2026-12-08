@@ -3196,6 +3196,7 @@ impl<'a> Game<'a> {
         r.tacklers = kr.notes.tacklers.clone();
         r.helped = kr.notes.helped;
         r.missed_tackles = kr.notes.missed.clone();
+        r.broke_down = kr.notes.broke_down.clone();
         // On a return the returning team is side 0 and the kicking team side 1.
         self.apply_injuries(&mut kr.notes, [rec, team]);
         r.injuries = kr.notes.injuries.clone();
@@ -3719,6 +3720,7 @@ impl<'a> Game<'a> {
         r.tacklers = b.notes.tacklers.clone();
         r.helped = b.notes.helped;
         r.missed_tackles = b.notes.missed.clone();
+        r.broke_down = b.notes.broke_down.clone();
         r.recovered = b.by;
         if r.kind != PlayType::Punt {
             r.return_yards = b.ran;
@@ -4985,6 +4987,7 @@ impl<'a> Game<'a> {
         r.tacklers = kr.notes.tacklers.clone();
         r.helped = kr.notes.helped;
         r.missed_tackles = kr.notes.missed.clone();
+        r.broke_down = kr.notes.broke_down.clone();
         self.apply_injuries(&mut kr.notes, [d, o]);
         r.injuries = kr.notes.injuries.clone();
         r.tend = kr.notes.tend;
@@ -6327,6 +6330,12 @@ impl<'a> Game<'a> {
             .take(16)
             .enumerate()
             .fold(0, |m, (k, &(_, i))| if res.rushed.contains(&i) { m | 1 << k } else { m });
+        // Who had a man in man coverage at the snap, on the same order.
+        r.in_man = def
+            .iter()
+            .take(16)
+            .enumerate()
+            .fold(0, |m, (k, &(_, i))| if res.in_man.contains(&i) { m | 1 << k } else { m });
         r.box_count = res.box_count;
         r.play_action = res.play_action;
         // Fatigue (topic 6).
@@ -6766,6 +6775,7 @@ impl<'a> Game<'a> {
         r.tacklers = res.notes.tacklers.clone();
         r.helped = res.notes.helped;
         r.missed_tackles = res.notes.missed.clone();
+        r.broke_down = res.notes.broke_down.clone();
         // A sack with no rusher on the quarterback (he went down in the
         // pocket to a tackle) goes to the man who tackled him.
         r.sackers = if res.notes.sackers.is_empty() && res.result == R::Sack {

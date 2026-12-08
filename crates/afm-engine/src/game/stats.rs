@@ -114,6 +114,11 @@ pub struct PlayRecord {
     /// frames only; never written (minor bug 317, `film::tape`).
     #[serde(skip)]
     pub rush_moves: Vec<(u32, Move)>,
+    /// Who broke down or squared up in front of the ball carrier to tackle
+    /// him, on plays that keep frames only; never written (`film::tape`,
+    /// `Notes::broke_down`).
+    #[serde(skip)]
+    pub broke_down: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4, the
     /// tape tags): (player, craft, -1 lost the rep, 0 in play, +1 won it).
     /// Read when the game ends, never stored (a game log or save stays the
@@ -213,6 +218,13 @@ pub struct PlayRecord {
     /// plays kept before.
     #[serde(default, skip_serializing_if = "is_zero_u16")]
     pub rushed: u16,
+    /// Who had a man in man coverage at the snap, on the same order as
+    /// `rushed`: in a man call the free safety, a robber and a back with no
+    /// receiver left play a zone (`scrimmage::assign_defense`), so the call
+    /// alone doesn't say who was on a man. The tape shows a man's man
+    /// coverage from it. 0 in zone, on kicks and on plays kept before.
+    #[serde(default, skip_serializing_if = "is_zero_u16")]
+    pub in_man: u16,
     /// Each pass rusher's first contact with a blocker, in seconds after
     /// the snap: the get-off the Data section shows.
     #[serde(default)]
@@ -317,6 +329,7 @@ impl PlayRecord {
             laterals: 0,
             rush_wins: Vec::new(),
             rush_moves: Vec::new(),
+            broke_down: Vec::new(),
             craft: Vec::new(),
             busts: Vec::new(),
             freelance: Vec::new(),
@@ -349,6 +362,7 @@ impl PlayRecord {
             freedom: 0,
             pressure_at: 0.0,
             rushed: 0,
+            in_man: 0,
             contact: Vec::new(),
             moving: false,
             out_of_pocket: false,
