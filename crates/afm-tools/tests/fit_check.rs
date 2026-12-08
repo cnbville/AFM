@@ -5,7 +5,8 @@
 //! table names a real arm and measure, the world's fit (lane SF11,
 //! `systems::fits`) reads the shape of a man's game job by job, and the
 //! value tables' machines (lane VM1, `fit::tables`) keep sums that add up
-//! to one machine's and systems pool only when they agree.
+//! to one machine's and systems pool only when they agree, and the
+//! starters' spread (lane VM2, `worth::spreads`) reads the typical men at the jobs.
 //! Sizes are the tool's job (`cargo run --release --bin fit_check`), not
 //! this test's.
 
@@ -267,4 +268,25 @@ fn the_value_tables_machines_sums_add_up() {
     assert!(pool_column(&[1.0, 1.1, 0.9, 1.0, 1.05], &[0.2; 5]).is_none());
     let own = pool_column(&[0.0, 3.0, 0.0, 0.0, 0.0], &[0.2; 5]).expect("the systems differ");
     assert!(own[1].0 > 1.5 && own[1].0 < 3.0 && own[0].0 < 0.5, "{own:?}");
+}
+
+#[test]
+fn the_starters_spread_reads_the_typical_starters() {
+    // Lane VM2: `worth::spreads` reads the men who hold the value tables'
+    // jobs on the league and depth charts the engine's typical men come
+    // from, so its means are the typical man's at each of those places.
+    use afm_engine::game::synthetic::typical_at;
+    use afm_tools::fit::worth::{Input, job_men, spreads};
+    let rows = spreads(Level::HS);
+    let mut rated = 0;
+    for r in &rows {
+        let k = job_men(r.pos);
+        assert!(r.sd >= 0.0 && r.men == 64 * k, "{:?} {}: {} men", r.pos, r.input.name(), r.men);
+        if let Input::Rating(a) = r.input {
+            let t = (0..k).map(|d| typical_at(Level::HS, r.pos, d).0[a.index()]).sum::<f64>() / k as f64;
+            assert!((r.mean - t).abs() < 1e-6, "{:?} {a:?}: {} against {t}", r.pos, r.mean);
+            rated += 1;
+        }
+    }
+    assert_eq!(rated, 11 * Attr::ALL.len());
 }

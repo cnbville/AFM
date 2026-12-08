@@ -97,7 +97,8 @@ fn usage() -> ! {
          fit_check worth-second <fbs|nfl|hs|fcs> <read folder> [seed] [games a test] [games a part] [part] [parts]\n  \
          fit_check worth-second-join <read folder>\n  \
          fit_check worth-situations <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
-         fit_check worth-tables <data folder> <read folder> ...\n  fit_check world [scale] [history_years] [seed]"
+         fit_check worth-tables <data folder> <read folder> ...\n  fit_check worth-spread <data folder>\n  \
+         fit_check world [scale] [history_years] [seed]"
     );
     std::process::exit(2)
 }
@@ -265,6 +266,13 @@ fn main() {
                 usage();
             }
             if let Err(e) = fit::tables::assemble(Path::new(data), &dirs) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        Some("worth-spread") => {
+            let Some(data) = args.get(2) else { usage() };
+            if let Err(e) = fit::worth::write_spreads(Path::new(data)) {
                 eprintln!("{e}");
                 std::process::exit(1);
             }
