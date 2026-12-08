@@ -204,6 +204,19 @@ Thread "Fix college long runs", stopped by its stop rule (two trial builds, no f
 4. **Next step (proposed, not confirmed):** measure these run lengths at both levels in lane GP1 (game planning topic 2, false steps that cost ground), with and without its false steps, before any new open-field work.
 5. **No world run.** Everything was measured with `match_check` on the seed 321 world file (6,000 FBS games an arm, 2,720 NFL).
 
+### Men out of position in the secondary (2026-12-07)
+
+Thread "Fix secondary realism", the small lane the order above names, on Cain's "okay start building". Each size is proposed, not confirmed, and his to change. The numbers are in `docs/match-engine.md`, "Men in their own places in the secondary", and what is left in `GAPS.md`.
+
+1. **Two-way play in college and the NFL is for a star at both.** A corner is listed at receiver, or a receiver at corner, only when his rating there, less the cost of the spot he doesn't practice, beats the worst starter by 15 (it was 3, with no cost). Real full-time two-way starters are about one a decade in FBS and none in the NFL since 1962. On the world one FBS corner, a former receiver, still clears it.
+2. **High school keeps its own rule for everyone**: 4 points, corners and receivers too (they had 3). Small schools playing their best athletes both ways is real (fix list 3.10).
+3. **A man listed at another position pays the cost of the spot he would play there**: the outside spot among the corners, since the nickel is the package's pick. A safety taught the nickel can still start at outside corner where a school's corners are thin, after that cost (6 of the FBS teams' 272 outside corner jobs).
+4. **The nickel corner and the third linebacker stay at their own spots**, like every other job the staff names.
+5. **The package picks the fifth back either way, and its weights were sized again** on the league's shares by the offense's receivers: the nickel's share of the job 0.3, 0.35, 0.72 and 0.72 against one to four receivers, the sixth back 0.42 (they were 0.6, 0.6, 0.8, 0.85 and 0.75).
+6. **The third safety's spread by team is left, by the stop rule.** The pick either way and the new weights moved the league's shares, not the spread (3.03 on the log odds, real 2.40). The cause and a proposal (a coordinator's big nickel habit) are in `GAPS.md`, "A team's third safety plays the nickel nearly always or nearly never".
+7. **The NFL clubs' points rose 0.44 a team game** (25.30 to 25.74, real 22.5) and the FBS teams' 0.13 (26.21 to 26.34, real 26.97). They come with the two-way men gone: the receivers who started at corner out-rated the corners who play there now, and nobody plays tired on both sides. NFL scoring is its own entry (`GAPS.md`, "NFL scoring runs 4 to 7 points over real").
+8. **No world run.** Everything was measured with `match_check` on the seed 321 world file (2,720 NFL games, 12,000 FBS) and the three test leagues.
+
 ### Decisions taken for Cain under his proxy (the linebackers' fill and the edges, 2026-12-07)
 
 Thread "Fix linebacker fill and edges". Each is proposed, not confirmed, and his to change. The numbers are in the project folder at `afm/item3-lb-fill-edges/README.md` and in `GAPS.md`.

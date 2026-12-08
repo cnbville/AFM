@@ -3196,6 +3196,7 @@ impl<'a> Game<'a> {
         r.tacklers = kr.notes.tacklers.clone();
         r.helped = kr.notes.helped;
         r.missed_tackles = kr.notes.missed.clone();
+        r.broke_down = kr.notes.broke_down.clone();
         // On a return the returning team is side 0 and the kicking team side 1.
         self.apply_injuries(&mut kr.notes, [rec, team]);
         r.injuries = kr.notes.injuries.clone();
@@ -3719,6 +3720,7 @@ impl<'a> Game<'a> {
         r.tacklers = b.notes.tacklers.clone();
         r.helped = b.notes.helped;
         r.missed_tackles = b.notes.missed.clone();
+        r.broke_down = b.notes.broke_down.clone();
         r.recovered = b.by;
         if r.kind != PlayType::Punt {
             r.return_yards = b.ran;
@@ -4985,6 +4987,7 @@ impl<'a> Game<'a> {
         r.tacklers = kr.notes.tacklers.clone();
         r.helped = kr.notes.helped;
         r.missed_tackles = kr.notes.missed.clone();
+        r.broke_down = kr.notes.broke_down.clone();
         self.apply_injuries(&mut kr.notes, [d, o]);
         r.injuries = kr.notes.injuries.clone();
         r.tend = kr.notes.tend;
@@ -5355,10 +5358,12 @@ impl<'a> Game<'a> {
         // against these receivers (`flex_cover`): a slot corner's against
         // three or four, more of a strong safety's against two or fewer
         // (the big nickel), and the dime's underneath in the Will's place.
-        // A corner the safety takes the nickel from is the dime ahead of
-        // the corner behind him. Your package or your order at corner or
-        // safety decides it for you. They were always corners: a club's
-        // third safety played 9% of the NFL clubs' snaps (real 29%).
+        // A man the package takes the job from is the dime ahead of the
+        // man behind him. A safety the corners' list names here can lose
+        // it to the next corner the same way (men out of position: he
+        // played it against every offense). Your package or your order at
+        // corner or safety decides it for you. They were always corners: a
+        // club's third safety played 9% of the NFL clubs' snaps (real 29%).
         let ordered = d.team.order.iter().any(|(p, _)| matches!(p, Position::CB | Position::S));
         let board = match dcall.personnel {
             DefPersonnel::Nickel => Some(0),
@@ -5382,7 +5387,8 @@ impl<'a> Game<'a> {
                     def[k].1 = c;
                 }
                 let mut on: Vec<usize> = def.iter().map(|x| x.1).collect();
-                let Some(&s) = d.pick(Position::S, 1, &mut on).first() else { continue };
+                let other = if d.team.players[def[k].1].position == Position::S { Position::CB } else { Position::S };
+                let Some(&s) = d.pick(other, 1, &mut on).first() else { continue };
                 if d.new_to_job(s, Spot::NB) == 0.0 && value(s) > value(def[k].1) {
                     spare = Some(def[k].1);
                     def[k].1 = s;
@@ -6324,6 +6330,12 @@ impl<'a> Game<'a> {
             .take(16)
             .enumerate()
             .fold(0, |m, (k, &(_, i))| if res.rushed.contains(&i) { m | 1 << k } else { m });
+        // Who had a man in man coverage at the snap, on the same order.
+        r.in_man = def
+            .iter()
+            .take(16)
+            .enumerate()
+            .fold(0, |m, (k, &(_, i))| if res.in_man.contains(&i) { m | 1 << k } else { m });
         r.box_count = res.box_count;
         r.play_action = res.play_action;
         // Fatigue (topic 6).
@@ -6763,6 +6775,7 @@ impl<'a> Game<'a> {
         r.tacklers = res.notes.tacklers.clone();
         r.helped = res.notes.helped;
         r.missed_tackles = res.notes.missed.clone();
+        r.broke_down = res.notes.broke_down.clone();
         // A sack with no rusher on the quarterback (he went down in the
         // pocket to a tackle) goes to the man who tackled him.
         r.sackers = if res.notes.sackers.is_empty() && res.result == R::Sack {
@@ -9183,14 +9196,17 @@ fn dslot_spot(s: DSlot) -> Spot {
 /// Will's place (`FLEX_DIME`). Sized on how often the real NFL's fifth back
 /// is a third safety (nflverse participation 2023-24,
 /// `data/real-world/defenders.json`, `pbp.packages`): 0.45, 0.38, 0.20 and
-/// 0.21 of its five-back snaps against one to four receivers and 0.74 of
-/// its six-back snaps against two or more; world seed 321's NFL clubs give
-/// 0.48, 0.36, 0.24 and 0.18, and 0.73, 0.69 and 0.68 with six against two,
-/// three and four. With the job all a safety's against one receiver and
-/// three quarters his against two they gave 0.65 and 0.49. Proposed, not
-/// confirmed.
-const FLEX_COVER: [f64; 4] = [0.6, 0.6, 0.8, 0.85];
-const FLEX_DIME: f64 = 0.75;
+/// 0.21 of its five-back snaps against one to four receivers, and 0.92,
+/// 0.74, 0.73 and 0.77 of its six-back snaps carry three safeties; world
+/// seed 321's NFL clubs give 0.45, 0.35, 0.21 and 0.17, and 0.85, 0.73,
+/// 0.77 and 0.79. Sized again when a safety taught the nickel stopped
+/// being free at outside corner and the nickel corner stayed at his spot
+/// (realism audit item 3, men out of position): the first sizes (0.6, 0.6,
+/// 0.8 and 0.85, the dime 0.75) then gave 0.42, 0.26, 0.17 and 0.11, and
+/// 0.70, 0.49, 0.51 and 0.58, since the free listing had named safeties to
+/// the nickel and the dime. Proposed, not confirmed.
+const FLEX_COVER: [f64; 4] = [0.3, 0.35, 0.72, 0.72];
+const FLEX_DIME: f64 = 0.42;
 
 fn flex_cover(slot: DSlot, wr: usize) -> f64 {
     if slot == DSlot::DCB { FLEX_DIME } else { FLEX_COVER[wr.clamp(1, 4) - 1] }

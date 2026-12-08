@@ -189,12 +189,15 @@ impl GamePlayer {
     }
 
     /// Rating points he gives up at a position he isn't listed at: the
-    /// least he'd lose at one of its spots (3.3). Nothing at a spot he has
-    /// played.
+    /// least he'd lose at one of the spots he would play there (3.3,
+    /// `spots::base_spots`). Nothing at a spot he has played. A safety
+    /// taught the nickel pays the outside corner's cost among the corners:
+    /// the nickel is the package's pick, not a place on their list (it was
+    /// the least over every spot, so his nickel made him free at outside
+    /// corner too; realism audit item 3, men out of position).
     pub fn cross_cost(&self, pos: Position) -> f64 {
-        spots::spots_of(pos)
+        spots::base_spots(pos)
             .iter()
-            .filter(|&&s| s != Spot::FB)
             .map(|&s| if self.spots_played & s.bit() != 0 { 0.0 } else { fill_in(s, self.spot) })
             .fold(f64::INFINITY, f64::min)
     }
@@ -1020,10 +1023,18 @@ fn offense(pos: Position) -> bool {
     matches!(pos, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL)
 }
 
-/// Rating points a two-way corner or receiver must beat the starters by
-/// on the other side (3.5): good enough at both, after what playing a spot
-/// he doesn't practice costs him.
-pub const CROSS_LIST: f64 = 3.0;
+/// Rating points a corner must beat the worst starting receiver by to play
+/// both ways in college and the NFL, or a receiver the worst starting
+/// corner, after what playing a spot he doesn't practice costs him
+/// (`GamePlayer::cross_cost`; fix list 3.5, 3.11): a star at both, since
+/// the extra snaps tire him on both sides, he loses reps at his own spot
+/// and his staff risks a starter twice over. Full-time two-way starters
+/// are about one a decade in FBS (Champ Bailey in 1998; Travis Hunter in
+/// 2023 and 2024, 713 snaps on offense and 748 on defense in 2024) and
+/// none in the NFL since Chuck Bednarik in 1962. It was 3, and the cost
+/// was never taken (realism audit item 3, men out of position). Proposed,
+/// not confirmed.
+pub const CROSS_LIST: f64 = 15.0;
 
 /// The head coach's depth chart (topic 5.1). Each spot lists the players
 /// at that position first, best first. A player from another position in
@@ -1035,8 +1046,9 @@ pub const CROSS_LIST: f64 = 3.0;
 /// emergency (3.6). A player is added to the other side's chart when he
 /// would beat the starters there by `two_way_margin` rating points: small
 /// high schools play their best athletes both ways (3.10); college and the
-/// NFL never do (99), except a corner who is good enough at receiver, or a
-/// receiver at corner (3.5, 3.11).
+/// NFL never do (99), except a corner who is a star at receiver too, or a
+/// receiver at corner, after what the spot costs him (`CROSS_LIST`; 3.5,
+/// 3.11).
 ///
 /// The kicking jobs go to the kickers and punters a team carries: with only
 /// one of them, he does both (fix list 1.9), and only a team with neither
@@ -1109,10 +1121,15 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
         v
     };
-    // Starters at their own spot stay there.
+    // Starters at their own spot stay there: every job the staff names,
+    // so the nickel corner and the third linebacker too: five or more
+    // backs are on the field on 78% of the NFL's snaps (nflverse 2023-24).
+    // The safeties' list took the nickel corner for a starting safety job
+    // and the next corner played the nickel (realism audit item 3, men out
+    // of position).
     let mut starting = vec![false; ps.len()];
     for pos in Position::ALL {
-        for (_, i) in own(pos).into_iter().take(starters(pos)) {
+        for (_, i) in own(pos).into_iter().take(starters(pos).max(spots::starter_spots(pos).len())) {
             starting[i] = true;
         }
     }
@@ -1170,24 +1187,34 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
         d.at[pos.index()] = list.into_iter().map(|c| c.1).collect();
     }
     // Two-way players: the other side's best athletes can start here too.
+    // A small high school plays them both ways by `two_way_margin` (3.10).
+    // College and the NFL play only a corner at receiver or a receiver at
+    // corner, and only a star at both: rated after what the spot he doesn't
+    // practice costs him, by `CROSS_LIST` (3.5, 3.11). The exception read
+    // his rating with no cost and a 3-point bar, so 9 of the NFL clubs' and
+    // 87 of FBS's corners and receivers started both ways on world seed
+    // 321; now none and one (realism audit item 3, men out of position).
     for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
         let list = &d.at[pos.index()];
         let worst_starter =
             list.iter().take(starters(pos)).map(|&i| ps[i].overall_at(pos)).fold(f64::INFINITY, f64::min);
-        // The corner and receiver exception (3.5) holds at every level.
-        let swap = |p: &GamePlayer| {
-            p.position == Position::CB && pos == Position::WR || p.position == Position::WR && pos == Position::CB
+        let star = |p: &GamePlayer| {
+            CROSS_LIST < two_way_margin
+                && (p.position == Position::CB && pos == Position::WR
+                    || p.position == Position::WR && pos == Position::CB)
         };
         let mut extra: Vec<(f64, usize)> = ps
             .iter()
             .enumerate()
             .filter(|(_, p)| offense(p.position) != offense(pos) && !p.position.is_specialist())
-            .map(|(i, p)| (p.overall_at(pos), i, swap(p)))
-            .filter(|&(r, _, sw)| {
-                let margin = if sw { two_way_margin.min(CROSS_LIST) } else { two_way_margin };
-                r > worst_starter + margin || list.len() < starters(pos)
+            .filter_map(|(i, p)| {
+                let (r, margin) = if star(p) {
+                    (p.overall_at(pos) - p.cross_cost(pos), CROSS_LIST)
+                } else {
+                    (p.overall_at(pos), two_way_margin)
+                };
+                (r > worst_starter + margin || list.len() < starters(pos)).then_some((r, i))
             })
-            .map(|(r, i, _)| (r, i))
             .collect();
         if extra.is_empty() {
             continue;
