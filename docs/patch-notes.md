@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.827 (8 Dec, shipped): lower divisions: a recruit reads a school's name inside its own division (realism audit item 6) (PR #871)
+**TLDR:** Small-college recruits now pick between their division's winners and losers the way big-time recruits do, so the strong small programs start to pull ahead of the weak ones.
+- A recruit choosing among FCS, Division II, NAIA, Division III or junior college schools now weighs how big a name each is inside its own division. (PR #871)
+- The biggest small-college names keep growing past the middle of their division instead of all reading the same. (PR #871)
+- Big-time college recruiting is unchanged. (PR #871)
+- Look at: a Division III or Division II school's recruiting class over a few seasons. (PR #871)
+
 ## 0.2.826 (8 Dec, shipped): coach life CL3: meeting someone and dating as live talks (PR #870)
 **TLDR:** Your coach can meet someone now. Single coaches meet people around town, ask them out and date, and every date is a conversation you can type.
 - Meet people through your staff's wives, friends from home, church, work or an app, more often on evenings you aren't at the office. (PR #870)

@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.827", date: "8 Dec", title: "Lower divisions: a recruit reads a school's name inside its own division (realism audit item 6)",
+    notes: [
+      "Small-college recruits now pick between their division's winners and losers the way big-time recruits do, so the strong small programs start to pull ahead of the weak ones.",
+      "A recruit choosing among FCS, Division II, NAIA, Division III or junior college schools now weighs how big a name each is inside its own division.",
+      "The biggest small-college names keep growing past the middle of their division instead of all reading the same.",
+      "Big-time college recruiting is unchanged.",
+    ],
+  },
+  {
     v: "0.2.826", date: "8 Dec", title: "Coach life CL3: meeting someone and dating as live talks",
     notes: [
       "Your coach can meet someone now. Single coaches meet people around town, ask them out and date, and every date is a conversation you can type.",
