@@ -249,7 +249,10 @@ fn a_plan_that_keeps_nothing_changes_no_game_and_chips_are_saved() {
 #[test]
 fn free_him_up_and_send_him_move_his_rushes() {
     let t = league(72);
-    let base = games(&t[0], &t[1], 40, 2_000);
+    // The promise is judged game by game, so the plan is measured on 200
+    // games: in 40 a game's own swing decides it (on these seeds the plan
+    // keeps the blitzes in 65% to 90% of each 40 games, 82% of 400).
+    let base = games(&t[0], &t[1], 200, 2_000);
     let stunts = Usage { what: What::Stunts, share: true, ..Usage::default() };
     let blitz = Usage { what: What::Blitzes, share: true, ..Usage::default() };
     let edge = busiest(&t[0], &base, Position::EDGE, &stunts);
@@ -257,7 +260,7 @@ fn free_him_up_and_send_him_move_his_rushes() {
     let mut home = t[0].clone();
     home.prep.keep.free_up = vec![edge];
     home.prep.keep.send = vec![lb];
-    let kept = games(&home, &t[1], 40, 2_000);
+    let kept = games(&home, &t[1], 200, 2_000);
     let rate = |rs: &[GameResult], u: &Usage, id: u32| {
         let (n, of) = pooled(rs, u, id);
         n / of.max(1.0)
