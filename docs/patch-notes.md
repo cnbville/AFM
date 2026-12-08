@@ -8,6 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.820 (8 Dec, shipped): coach life CL1: you as a person (readings, evening pool, your health) (PR #858)
+**TLDR:** Your coach is now a person with a life outside the office: the hours you work decide how many nights you're home, and your health can take you away from the team for a while.
+- The hours you put in fill your evenings: a heavy film week means late nights at the office, and game nights, the hotel before road and home games, camp and recruiting trips all keep you away. (PR #858)
+- Your family notices when you haven't been home for dinner in weeks. (PR #858)
+- Like every coach in the world, you can fall ill: a few days in the hospital, weeks of medical leave, or a scare that has your doctor asking you to step down. (PR #858)
+- While you're out, your staff's best man coaches your games, and you're back when your doctor clears you. (PR #858)
+- Your health never ends your career: only you can choose to step away. (PR #858)
+- Look at: your inbox through a long season at the top work level. (PR #858)
+- Docs and tooling merged too, no game change: Value model: Cain's VM1 answers (PR #855); College long runs: traced again, not built (notes only) (PR #859); CI: more swap and the engine's builds alone, so runners stop running out of memory (PR #857); GAPS: the quick check's test job now takes 72.6 of its 90 minutes (PR #860).
+
 ## 0.2.819 (7 Dec, shipped): J22: the morning after a game is one page (PR #854)
 **TLDR:** The morning after a game now has its own page: everything the game left behind, in one place, with a door to each full screen.
 - "Finish the day" after your game stops at 8 AM the next morning, once the trainers' list is in. (PR #854)
