@@ -3,7 +3,10 @@
 //! can take a night off you for its film hours, your three readings move
 //! with the week, and the weekly health roll's episodes take you out while
 //! your staff's best man has the games, never ending your career unless you
-//! step away yourself. On the tiny seat worlds, so the quick check runs it.
+//! step away yourself. Home reaches work (lane CL5): a good home eases
+//! stress and rests you more, being run down or stressed tires your eye on
+//! film and on the road, and the stress you carry builds toward the health
+//! roll. On the tiny seat worlds, so the quick check runs it.
 
 use super::legacy::seat;
 use crate::calendar::{Date, Weekday};
@@ -149,7 +152,9 @@ fn the_readings_move_with_the_week() {
     let (s1, e1, h1) = you::readings(&hard).unwrap();
     assert!(e0 > e1 + 0.2, "eight weeks of 95 hours wear you down: {e0} against {e1}");
     assert!(h0 > h1 + 0.1, "and home misses you: {h0} against {h1}");
-    assert!((s0 - s1).abs() < 0.02, "the hours alone don't move stress (lane CL5's): {s0} against {s1}");
+    // The hours reach stress only through a home that misses you (lane
+    // CL5): it weighs on you and takes stress off slower.
+    assert!(s1 > s0, "a home that misses you weighs: {s0} against {s1}");
     assert!(posted(&hard, "hasn't seen you at dinner") >= 1, "home says so");
     assert_eq!(posted(&easy, "hasn't seen you at dinner"), 0);
     let doubted = run(Work::Steady, -0.35);
@@ -315,4 +320,158 @@ fn your_life_saves_and_loads() {
     assert_eq!((back.set, back.nights.len(), back.weeks.len(), back.health.len()), (true, 7, 1, 1));
     assert_eq!(back.out, l.out);
     assert_eq!((back.stress, back.energy, back.home), (l.stress, l.energy, l.home));
+}
+
+/// Sets your readings as of tonight, and the household's mood under them.
+fn feel(w: &mut World, stress: f32, energy: f32, home: f32) {
+    let c = w.career.as_mut().unwrap();
+    c.life.set = true;
+    c.life.stress = stress;
+    c.life.energy = energy;
+    c.life.home = home;
+    c.family.mood = home;
+}
+
+/// Lane CL5, design item 5: a good home takes stress off faster and gives
+/// more energy back on the nights at home; a strained one does the
+/// opposite and weighs on you itself. Nobody at home: neither.
+#[test]
+fn home_reaches_your_stress_and_energy() {
+    let run = |wed: bool, home: f32| {
+        let mut w = seat("college");
+        if wed {
+            married(&mut w);
+        }
+        let mon = spring(&w);
+        work(&mut w, Work::LockedIn);
+        w.today = mon;
+        feel(&mut w, 0.8, 0.4, home);
+        live(&mut w, mon, 3 * 7);
+        you::readings(&w).unwrap()
+    };
+    let good = run(true, 0.9);
+    let hard = run(true, 0.15);
+    assert!(good.0 + 0.05 < hard.0, "a good home eases the job: stress {} against {}", good.0, hard.0);
+    assert!(good.1 > hard.1 + 0.02, "and rests you more: energy {} against {}", good.1, hard.1);
+    // Living alone, the household's mood doesn't reach work.
+    let a = run(false, 0.9);
+    let b = run(false, 0.15);
+    assert!((a.0 - b.0).abs() < 1e-4 && (a.1 - b.1).abs() < 1e-4, "alone: {a:?} against {b:?}");
+    assert_eq!(you::home_pull(0.9, true), 0.0);
+    assert!(you::home_pull(0.9, false) > 0.7 && you::home_pull(0.1, false) < -0.7);
+}
+
+/// Lane CL5, answer 3a: run down, your eye has fewer fresh hours; the job
+/// on your mind tires it from the first hour; your eye on the road reads
+/// the same; sandbox mode's fresh eye ignores both.
+#[test]
+fn being_run_down_or_stressed_tires_your_eye() {
+    let mut w = seat("college");
+    let d = spring(&w);
+    w.today = d;
+    feel(&mut w, 0.3, you::RESTED, 0.6);
+    let rested = time::fresh_hours(&w);
+    assert!((rested - (3.0 + 0.1 * (time::ethic(&w) - 10.0))).abs() < 1e-9, "a rested man keeps his ethic's hours");
+    assert_eq!(time::tiredness(&w), 0.0, "fresh in the morning");
+    assert_eq!(time::tired_why(&w), None);
+    time::charge(&mut w, 2.5, None);
+    let fine = time::tiredness(&w);
+    // Run down: the same hours tire you more.
+    feel(&mut w, 0.3, 0.1, 0.6);
+    assert!(time::fresh_hours(&w) < 0.5 * rested + 0.2, "run down: {} of {rested}", time::fresh_hours(&w));
+    let down = time::tiredness(&w);
+    assert!(down > fine + 0.2, "{fine} against {down}");
+    assert_eq!(time::tired_why(&w), Some("you're run down: you tire sooner"));
+    // The road reads the same eye.
+    assert_eq!(crate::world::ground::scenes::your_eye(&w).1, down);
+    // The job on your mind: from the first hour of a new day.
+    w.today = d.add(1);
+    feel(&mut w, 0.95, you::RESTED, 0.6);
+    let t = time::tiredness(&w);
+    assert!((t - time::MIND_TIRES).abs() < 1e-6, "on your mind from the morning: {t}");
+    assert_eq!(time::tired_why(&w), Some("the job's on your mind"));
+    w.set_sandbox(true);
+    assert_eq!(time::tiredness(&w), 0.0);
+    assert_eq!(time::fresh_hours(&w), rested);
+}
+
+/// Lane CL5, answer 3b: the health roll reads the stress you have carried
+/// over the last weeks, so a season of it builds toward a scare and one bad
+/// week barely moves it.
+#[test]
+fn the_stress_you_carry_builds_toward_the_roll() {
+    let mut w = seat("college");
+    married(&mut w);
+    let mon = spring(&w);
+    work(&mut w, Work::Steady);
+    w.today = mon;
+    feel(&mut w, 0.3, 0.8, 0.6);
+    live(&mut w, mon, you::BUILT_WEEKS as i32 * 7);
+    let calm = you::built_stress(&w);
+    assert!(calm < 0.4, "a calm spring: {calm}");
+    // One bad week: today's reading jumps, what you carry barely does.
+    w.career.as_mut().unwrap().life.stress = 0.9;
+    let spike = you::built_stress(&w);
+    assert!(spike < calm + 0.06, "one bad week: {calm} to {spike}");
+    // A season of it.
+    for wk in w.career.as_mut().unwrap().life.weeks.iter_mut() {
+        wk.stress = 0.85;
+    }
+    assert!(you::built_stress(&w) > 0.8, "a season of it: {}", you::built_stress(&w));
+}
+
+/// Lane CL5: run down for weeks, the Friday roll sends you home worn out
+/// (the one exhaustion roll: the film room's went into it); a rested coach
+/// never is, and the film room's long weeks no longer send you home on
+/// their own.
+#[test]
+fn run_down_for_weeks_sends_you_home_worn_out() {
+    let mut w = seat("college");
+    let me = me(&w);
+    let d = spring(&w);
+    w.today = d;
+    feel(&mut w, 0.3, you::RESTED, 0.6);
+    for k in 0..300 {
+        let f = d.add(7 * k).on_or_after(Weekday::Fri);
+        w.today = f;
+        you::evening(&mut w, f);
+        let c = w.career.as_mut().unwrap();
+        c.life.out = None;
+        c.life.stress = 0.0;
+        c.life.weeks.clear();
+    }
+    let worn = |w: &World| w.career.as_ref().unwrap().life.health.iter().filter(|e| e.kind == you::WORN).count();
+    assert_eq!(worn(&w), 0, "rested, never worn out");
+    // Run down: about one Friday in six.
+    let from = d.add(7 * 400).on_or_after(Weekday::Fri);
+    let mut first = None;
+    for k in 0..60 {
+        let f = from.add(7 * k);
+        w.today = f;
+        w.career.as_mut().unwrap().life.energy = 0.05;
+        work(&mut w, Work::Junkie);
+        you::evening(&mut w, f);
+        if worn(&w) > 0 {
+            first = Some(f);
+            break;
+        }
+    }
+    let f = first.expect("weeks run down send you home");
+    let o = you::out_now(&w).expect("out");
+    assert_eq!(o.back, f.add(you::WORN_DAYS));
+    assert_eq!(w.scouting.film.work, Work::Steady, "your week back is a steady one");
+    assert!(time::can_watch(&w, Mode::Full).is_err(), "no film while you're home");
+    assert!(w.coaches[me].job.is_some());
+    // The film room's wear alone sends nobody home.
+    let mut w = seat("college");
+    w.scouting.film.wear = 1.0;
+    work(&mut w, Work::Junkie);
+    let mon = spring(&w);
+    for k in 0..30 {
+        let m = mon.add(7 * k);
+        w.today = m;
+        time::week(&mut w, m);
+        w.scouting.film.wear = 1.0;
+    }
+    assert!(!time::rested(&w), "the film room sends nobody home on its own");
 }

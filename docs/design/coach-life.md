@@ -126,7 +126,19 @@ Cain, 2026-12-05: "agreed, start building when it's the right time". Each lane i
   8. Parents: health fails (from 55) at 0.8 of the life table, a quiet death at 0.3, a failing parent dies at 1.0 a year; you choose to fly home; the funeral takes one or two nights and the loss weighs by how close you were.
   9. Your partner can die at the life table's rate: two weeks out, your staff on the games.
   10. The sizes of the stress, home and mood steps at each event (a divorce +0.2 stress, a loss +0.35, a parent +0.12 x how close).
-- **CL5 Home reaches work:** stress and energy into film and road tiredness, and toward health scares and leave.
+- **CL5 Home reaches work:** stress and energy into film and road tiredness, and toward health scares and leave. Built 2026-12-08 (`world/folk/you.rs`, `scouting/film/time.rs`; how it works in `docs/reference/how-it-works/people.md`, "Home reaches work"; tests in `tests/you_life.rs`). Claude's picks there under Cain's proxy, proposed, not confirmed:
+  1. Home's pull: -1 to 1 from the home reading, 0 at 0.5; nobody living with you, 0.
+  2. A good home takes stress off up to 50% faster and a strained one 50% slower; going up, stress moves as before.
+  3. A strained home weighs on you itself: up to 0.06 more on where your stress settles. A good home doesn't make the job lighter.
+  4. A night at home gives back up to 40% more energy in a good home, 40% less in a strained one.
+  5. Living alone, a week you went out with someone you're seeing pulls half as much, by how she feels about it (it closes the CL3 gap "dating doesn't touch your readings").
+  6. Run down (energy below a rested 0.85) costs up to 60% of your eye's fresh hours a day.
+  7. The job on your mind (stress from 0.5 to 0.9) adds up to 0.15 tiredness from the first hour.
+  8. Your eye on the road reads the same tiredness (it already did through the film room's).
+  9. One exhaustion roll: the film room's (four days home at a wear of 0.6 or more) went into the health roll on your energy, run down past 0.6, at the same size (0.5 x how far past it a week), four days home and a steady week back. The film room's wear still tires your eye, costs your position edge and burns you out.
+  10. The health roll reads the stress you carried over the last 12 weeks, not this week's alone.
+  11. The more stress carried past 0.5, the more of an episode is leave or the warning: a few days 55% down to about 43%.
+  12. The film room's Home life cell reads your home reading, not the film room's wear (it showed "Missing you" from wear).
 - **CL6 The family in the program:** official-visit dinners, Thanksgiving, the spouses' circle, your son on the roster.
 - **CL7 AI coaches:** the same stress and health rules, and family pulls on their moves, with drawn families.
 - **CS1 The You page** and the Home strip.

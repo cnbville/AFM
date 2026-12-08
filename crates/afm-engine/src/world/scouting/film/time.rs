@@ -221,7 +221,8 @@ pub fn ethic(w: &World) -> f64 {
     w.scouting.film.ethic.map_or(12.0, |e| e as f64)
 }
 
-/// Sent home to rest after wearing yourself out.
+/// Sent home to rest after wearing yourself out, on a save from before
+/// coach life CL5 (since then it is the health roll's, `folk::you::Out`).
 /// Never with sandbox mode's fresh eye.
 pub fn rested(w: &World) -> bool {
     !w.sandbox(Switch::FreshEye) && w.scouting.film.rest_until.is_some_and(|d| w.today < d)
@@ -232,18 +233,58 @@ pub fn away(w: &World) -> bool {
     crate::world::ground::week::off_now(w)
 }
 
-/// How tired your eye is, 0-1 (SK59): nothing for the first 3 to 4 hours
-/// of the day (longer with a strong work ethic), then fewer things
-/// half-catch your eye and more slip by; weeks of wear make it worse.
+/// The share of a day's fresh hours a man with no energy left loses (coach
+/// life CL5): a run-down coach tires sooner.
+pub const RUN_DOWN_FRESH: f64 = 0.6;
+/// What the job on your mind costs your eye at its most (coach life CL5),
+/// from the first hour of the day.
+pub const MIND_TIRES: f64 = 0.15;
+
+/// Your eye's fresh hours today (SK59, coach life CL5): 3 to 4 hours by
+/// your work ethic, fewer the more run down you are (`you::run_down`: none
+/// lost rested, 60% with no energy left). Sandbox mode's fresh eye keeps
+/// the rested hours.
+pub fn fresh_hours(w: &World) -> f64 {
+    let rested = 3.0 + 0.1 * (ethic(w) - 10.0);
+    if w.sandbox(Switch::FreshEye) {
+        return rested;
+    }
+    rested * (1.0 - RUN_DOWN_FRESH * crate::world::folk::you::run_down(w) as f64)
+}
+
+/// Why your eye tires sooner or starts the day tired, in words for the
+/// screens (coach life CL5): run down, the job on your mind, both, or
+/// nothing.
+pub fn tired_why(w: &World) -> Option<&'static str> {
+    if w.sandbox(Switch::FreshEye) {
+        return None;
+    }
+    let down = crate::world::folk::you::run_down(w) >= 0.25;
+    let mind = crate::world::folk::you::on_your_mind(w) >= 0.25;
+    match (down, mind) {
+        (true, true) => Some("run down, and the job's on your mind"),
+        (true, false) => Some("you're run down: you tire sooner"),
+        (false, true) => Some("the job's on your mind"),
+        _ => None,
+    }
+}
+
+/// How tired your eye is, 0-1 (SK59): nothing for the day's fresh hours
+/// (3 to 4, longer with a strong work ethic, fewer when you're run down:
+/// `fresh_hours`), then fewer things half-catch your eye and more slip by;
+/// weeks of wear make it worse, and so does the job on your mind (coach
+/// life CL5: up to `MIND_TIRES` from the first hour, `you::on_your_mind`).
+/// Your eye on the road reads the same (`ground::scenes::your_eye`).
 /// Sandbox mode's fresh eye keeps it at 0, the morning's eye.
 pub fn tiredness(w: &World) -> f64 {
     if w.sandbox(Switch::FreshEye) {
         return 0.0;
     }
     let e = ethic(w);
-    let start = 3.0 + 0.1 * (e - 10.0);
+    let start = fresh_hours(w);
     let over = (today(w) as f64 - start).max(0.0) / (2.0 + 0.1 * (e - 10.0)).max(1.0);
-    (over + 0.3 * w.scouting.film.wear as f64).clamp(0.0, 1.0)
+    let mind = MIND_TIRES * crate::world::folk::you::on_your_mind(w) as f64;
+    (over + 0.3 * w.scouting.film.wear as f64 + mind).clamp(0.0, 1.0)
 }
 
 /// What your hours at a position taught your eye (SK63): about a point
@@ -377,8 +418,9 @@ pub fn staff_days(w: &World, days: i32) -> i32 {
 }
 
 /// The week turns over: last week logged, wear from hours past what your
-/// ethic carries, your ethic moving with how you really work (SK62), a
-/// worn-out coach sent home, the word around the building (SK63).
+/// ethic carries, your ethic moving with how you really work (SK62),
+/// burnout, the word around the building (SK63). A worn-out coach is sent
+/// home by the health roll on your energy (coach life CL5).
 pub(crate) fn week(w: &mut World, d: Date) {
     let Some(_) = readers::you(w) else { return };
     let last = d.add(-7);
@@ -420,24 +462,11 @@ pub(crate) fn week(w: &mut World, d: Date) {
     let drift = 0.02 * (hours - Work::Steady.hours()) / 15.0;
     fr.ethic = Some((e as f32 + drift).clamp(1.0, 20.0));
     let wear = fr.wear;
-    // Worn out: exhaustion sends you home for a few days; a long run of it
-    // costs some of your drive (burnout). Missed dinners are the evening
-    // pool's (`folk::you`): they come from your nights, not your eye.
-    if wear >= 0.6 && !fresh {
-        let u = crate::world::season::key_uniform(w.options.seed as u64 ^ 0xF17E, d.0 as u64);
-        if u < ((wear - 0.6) * 0.5) as f64 {
-            w.scouting.film.rest_until = Some(d.add(4));
-            w.scouting.film.work = Work::Steady;
-            crate::world::folk::post_mine(
-                w,
-                d,
-                crate::calendar::Loudness::Medium,
-                false,
-                "film: worn out",
-                "You were sent home with exhaustion after weeks of long nights in the film room: four days' rest, no film.",
-            );
-        }
-    }
+    // A long run of worn weeks costs some of your drive (burnout). Being
+    // sent home worn out is the health roll's, on your energy (coach life
+    // CL5, `folk::you`, `worn_roll`): one exhaustion, not one here and one
+    // there. Missed dinners are the evening pool's: they come from your
+    // nights, not your eye.
     let worn = !fresh
         && w.scouting.film.weeks.iter().rev().take(6).filter(|x| x.work == Work::Junkie).count() >= 6
         && wear >= 0.95;
