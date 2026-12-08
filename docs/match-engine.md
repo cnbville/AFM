@@ -1914,10 +1914,16 @@ What had to hold (2,000 games, seed 1; real in brackets):
 
 The NFL and FBS run 0.45 fewer plays a team game: the hurry-up offense keeps its timeouts for the last minute. Points in Q2's last 2:00 moved from 3.12 to 3.15 a team game (real 3.05). College and high school read the NFL's habit, since no count of theirs is on file. At FBS the timeouts a game in Q2's last 4:00 went from 1.35 to 1.64 for the defense and 2.21 to 0.58 for the offense, in Q4's from 1.55 to 1.54 and 0.44 to 0.16 (the offense's first downs stop the clock there); in high school 0.89 to 1.35, 1.43 to 0.31, 1.03 to 1.16 and 0.31 to 0.07.
 
+Two tests the changed games tipped, each fixed where it starts (neither changes a result):
+
+- **The tape** (`tests::tape_cues`, `tape_check fbs 16 11`). The long snapper's snaps away from the ball reached 41 at FBS (a job is judged from 40), and his Agility changed 24% of them, shown on none. The engine has him cover punts down the middle (`Game::punt_units`) and reads his chase on every punt, but his tape showed only the snap. It now shows his chase on a punt (`world/scouting/film/tape.rs`, `cues_of`: his speed, acceleration, agility and read of the return; his pursuit and motor when the returner gets past him), as any cover man's. After: no mismatch at any level.
+- **Send him** (`tests::usage`, `free_him_up_and_send_him_move_his_rushes`). On 2,000 games the plan keeps the promise to send a linebacker in 83% of games (the floor is 75%), and blocks of 40 games read anywhere from 68% to 93%; the test's 40 read 68%. It plays 200 games now. The plan's lean is unchanged (`SEND`).
+
 What it doesn't fix (in `GAPS.md`):
 
 - **Timeouts that save no time** (above): 2.34 a team game, real 3.85, so the engine's teams keep timeouts real ones have spent.
 - **The second quarter's drill has fewer in-bounds plays than real**, so its offense calls two thirds of the real clock-stopping timeouts.
+- **Cover men on kicks who don't reach the ball** show nothing of their chase on tape, the long snapper aside.
 
 ## The QB's reads and the receivers (scheme-fit lane SF4, items 5, 6 and 25, 2026-11-19)
 
