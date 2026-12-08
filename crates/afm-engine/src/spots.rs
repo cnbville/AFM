@@ -354,6 +354,20 @@ pub fn start_at(mut order: Vec<u32>, slots: usize, y: u32, s0: u32, last: Option
     order
 }
 
+/// The spots a man listed at `pos` from another position would play: its
+/// base spots, where its starters line up and its backups come on. At
+/// corner only the outside spot: the nickel comes on with a package, and
+/// the package picks a corner or a safety his staff taught it, whoever
+/// plays it better that snap (`game/flow.rs`, `lineup`). A fullback is
+/// listed among the backs only when he is one.
+pub fn base_spots(pos: Position) -> &'static [Spot] {
+    match pos {
+        Position::CB => &[Spot::CB],
+        Position::RB => &[Spot::RB],
+        p => spots_of(p),
+    }
+}
+
 /// The spots a staff lists its starters at, by position, best player first.
 pub fn starter_spots(pos: Position) -> &'static [Spot] {
     use Position as P;

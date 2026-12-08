@@ -3407,8 +3407,8 @@ What it doesn't fix (all in `GAPS.md`, each proposed, not confirmed):
 - **The tackle leaders are still over real**: the best ten seasons a year by 5% to 8% on the NFL clubs and the 25th to the 200th by 13% to 24%, every rung by a quarter to a third at FBS. The front seven's share, the pile on short runs and the backs' share: the next lane.
 - **FBS teams make too many tackles in close games** (72.6 for the winner and 74.1 for the loser of a one-score game, real 66.7 and 68.0; the top man 12.0 and 12.3, real 9.9 and 10.1). Blowouts read real.
 - **Sacks are 0.17 lower on the NFL clubs** (1.59, real 2.41). The sacks still missing sit in nickel and dime.
-- **Receivers listed at corner.** The staff's two-way rule puts a receiver at corner when he rates 3 points over a starter there. On the world's NFL clubs receivers play 4.4% of the outside corners' snaps and 5.8% of the nickel's, at FBS 6.0% and 7.6% (the test leagues none). The same rule sends corners to receiver: a man listed at corner is in an outside receiver's place on 3.4% of the NFL clubs' snaps and 10.6% of the FBS teams' (the slot 2.0% and 2.8%). Real two-way men are one in a decade.
-- **A safety taught the nickel is listed among the corners at no cost.** 4 of the 32 NFL clubs and 31 of the 136 FBS staffs name a safety their nickel on every five-back snap whatever the offense plays, and five of the 272 FBS outside corner jobs go to one. A team's third safety plays the nickel nearly always or nearly never (spread 3.41 on the log odds, real 2.40), and at FBS his share barely moves with the receivers (0.34, 0.33, 0.32, 0.35).
+- **Receivers listed at corner.** The staff's two-way rule puts a receiver at corner when he rates 3 points over a starter there. On the world's NFL clubs receivers play 4.4% of the outside corners' snaps and 5.8% of the nickel's, at FBS 6.0% and 7.6% (the test leagues none). The same rule sends corners to receiver: a man listed at corner is in an outside receiver's place on 3.4% of the NFL clubs' snaps and 10.6% of the FBS teams' (the slot 2.0% and 2.8%). Real two-way men are one in a decade. Built 2026-12-07: "Men in their own places in the secondary" below.
+- **A safety taught the nickel is listed among the corners at no cost.** 4 of the 32 NFL clubs and 31 of the 136 FBS staffs name a safety their nickel on every five-back snap whatever the offense plays, and five of the 272 FBS outside corner jobs go to one. A team's third safety plays the nickel nearly always or nearly never (spread 3.41 on the log odds, real 2.40), and at FBS his share barely moves with the receivers (0.34, 0.33, 0.32, 0.35). The free listing built 2026-12-07 ("Men in their own places in the secondary" below); the spread by team is left.
 - **The world's NFL offenses line up in 11 personnel too often** (three receivers on 69% of snaps, real 64%; one receiver or none 2.3%, real 6.3%; four 2.9%, real 0.9%), run 27.4 designed runs a team game (real 24.2) and scramble 0.42 times (real 1.93).
 - **Punt gunners rarely make the tackle.** Receivers and corners have 0.08 of the punt team's 1.36 tackles a team game on the NFL clubs (real 0.44 of 2.0), linebackers half of them.
 - **One table for every level.** There is no real college or high school count of the backs on the field, so each level's staffs answer by the NFL's.
@@ -3661,6 +3661,81 @@ Every new read is his rating less the typical man's at his position and level (`
 | rush yards | 115.8 | 117.6 | 155.1 | 154.4 | 163.9 | 163.4 |
 
 On seed 5 the moves turn round (NFL points 26.76 to 26.62, rush yards 109.3 to 108.7, pressure 0.193 to 0.192; high school points 21.14 to 21.33), so they are the noise of changed games. What changed is who wins: on `tape_check`'s 48 NFL games a lineman's Footwork, moved 10 points, changes 59% of a tackle's and 67% of a guard's or center's pass-protection snaps, and Leg Drive 58% and 63% of their run blocks (none before). Play Recognition changes under 1% of protection snaps: a pickup's chance moves 2 points for 10 of recognition, so it shows over a season, not a snap.
+
+## Men in their own places in the secondary (realism audit item 3, men out of position, 2026-12-07)
+
+The target: `GAPS.md`, "Men play out of position in the secondary", the small lane the item's order named after the tackle's lanes. Built over main 3c29750 on Cain's "okay start building". Every size is proposed, not confirmed.
+
+How it was measured: `match_check` with `AFM_DEFENDERS` on world seed 321's NFL clubs (2,720 games, seed 1) and FBS teams (12,000 games on their own schedule), with the read-outs "Who is on the field" added: each back's and each receiver's place by the listed position of the man in it, the men named to the corner jobs at kickoff, and the third safety's share of five-back snaps by the offense's receivers and by team. Then the three test leagues, 2,000 games each, seed 11.
+
+What was wrong, and where each starts:
+
+- **Corners and receivers played both ways far more than real.** The staff's two-way rule (`game/roster.rs`, `staff_depth_chart`) listed a corner at receiver, or a receiver at corner, when his rating there beat the worst starter by 3 points (`CROSS_LIST`), at every level. Its own note said "after what playing a spot he doesn't practice costs him", but the cost was never taken, and athletes-first rosters give many men both sets of skills. So 9 of the NFL clubs' and 87 of the FBS teams' corners and receivers started both ways: a receiver in an outside corner's place on 4.3% of the NFL clubs' snaps and 6.0% of FBS's, a corner in an outside receiver's place on 3.4% and 10.8%. Real full-time two-way starters are about one a decade in FBS (Champ Bailey in 1998; Travis Hunter in 2023 and 2024, 713 snaps on offense and 748 on defense in 2024) and none in the NFL since Chuck Bednarik in 1962.
+- **A safety taught the nickel was free at outside corner.** A man listed among another position's men pays the fill-in cost of a spot he hasn't played (`GamePlayer::cross_cost`), but it was the least over every spot of the position. A safety his staff taught the nickel (`spots::sub_safeties`) has the nickel as a spot he has played, so his cost among the corners was 0 and the list could start him at outside corner too, or name him its nickel against every offense.
+- **The nickel corner was taken onto the safeties' list.** A man starting at his own spot stays there, but "starting" at corner was two men (`roster::starters`), so the third corner, the nickel, was free for the safeties' list when he out-rated a safety there after the cost. He then started at safety and the next corner played the nickel: corners in the strong safety's place on 4.0% of the NFL clubs' snaps and the free safety's on 6.3% of FBS's.
+
+What's built:
+
+- **A star at both, after the spot's cost** (`game/roster.rs`, `staff_depth_chart`, `CROSS_LIST` 15). In college and the NFL a corner is listed at receiver, or a receiver at corner, only when his rating there less the cost of the spot he doesn't practice still beats the worst starter by 15 points: the extra snaps tire him on both sides, he loses reps at his own spot and his staff risks a starter twice. High school keeps its own rule for everyone: its best athletes play both ways when they beat a starter by 4 (corners and receivers had 3).
+- **The cost reads the spot he would play** (`spots::base_spots`, `GamePlayer::cross_cost`). Among the corners that is the outside spot: the nickel comes on with a package, and the package picks between a corner and a safety his staff taught it (below). Among the backs it is the back's spot, as before (a fullback is listed among the backs only when he is one); every other position reads its spots as before.
+- **The nickel corner stays at corner** (`staff_depth_chart`, `starting`): every job the staff names keeps its man at his own spot, so the nickel corner and the third linebacker are never taken onto another position's list. Five or more backs are on the field on 78% of the NFL's snaps (nflverse 2023-24).
+- **The package picks either way** (`game/flow.rs`, `Game::lineup`): when a safety the corners' list names holds the nickel, the next corner takes it from him when he plays the job better against these receivers, as the next safety takes it from a corner.
+- **The fifth and sixth backs' weights, sized again** (`FLEX_COVER`, `FLEX_DIME`). With the free listing gone the old sizes put a third safety among five backs too seldom (0.42, 0.26, 0.17 and 0.11 of the snaps against one to four receivers, real 0.45, 0.38, 0.20 and 0.21), since the listing had named safeties to the nickel and the dime. The job now reads the nickel 0.3 against one receiver, 0.35 against two and 0.72 against three or four, the rest the strong safety's, and the sixth back 0.42 (they were 0.6, 0.6, 0.8, 0.85 and 0.75).
+
+Who plays where (world seed 321, a share of the snaps in each place by the listed position of the man in it):
+
+| | NFL clubs main | built | FBS teams main | built |
+|---|---|---|---|---|
+| receivers at outside corner | 4.3% | 0 | 6.0% | 0 |
+| receivers at the nickel | 5.8% | 0 | 7.6% | 0 |
+| corners at outside receiver | 3.4% | 0 | 10.8% | 0.2% |
+| corners in the slot | 2.0% | 0 | 2.9% | 0 |
+| safeties at outside corner | 0.5% | 0.3% | 3.1% | 2.6% |
+| safeties at the nickel | 22.4% | 20.4% | 26.3% | 24.0% |
+| safeties as the dime | 49.1% | 70.2% | 56.1% | 65.2% |
+| corners at free safety | 0.5% | 0.3% | 6.3% | 2.8% |
+| corners at strong safety | 4.0% | 3.2% | 1.1% | 1.9% |
+| named to the outside corner jobs at kickoff: corners, safeties, receivers | 60, 0, 3 | 64, 0, 0 | 237, 5, 20 | 266, 6, 0 |
+| named the nickel at kickoff: corners, safeties, receivers | 25, 4, 2 | 30, 2, 0 | 90, 31, 12 | 116, 20, 0 |
+
+The one corner left at receiver is an FBS former receiver, 16.7 points over his school's third receiver: a star at both. The safeties left at outside corner start at FBS schools whose corners are thin, after the outside corner's cost. The corners left at safety are clubs short of safeties (Tennessee) and corners who have played safety before (Miami's), as real staffs move them.
+
+The third safety among the backs (a share of the snaps with five and with six backs; real NFL 2023-24, nflverse participation):
+
+| against 1, 2, 3, 4 receivers | five backs | six backs carry three safeties |
+|---|---|---|
+| real NFL | 0.45, 0.38, 0.20, 0.21 | 0.92, 0.74, 0.73, 0.77 |
+| NFL clubs main | 0.49, 0.36, 0.25, 0.18 | 0.91, 0.72, 0.69, 0.71 |
+| NFL clubs built | 0.45, 0.35, 0.21, 0.17 | 0.85, 0.73, 0.77, 0.79 |
+| FBS teams main | 0.33, 0.33, 0.32, 0.34 | 0.71, 0.64, 0.66, 0.69 |
+| FBS teams built | 0.31, 0.29, 0.24, 0.26 | 0.77, 0.74, 0.74, 0.75 |
+
+By team it is still all or nothing: with five backs on the field a club's third safety is one of them on 0.4%, 3.5% and 93% of the snaps for the 10th, 50th and 90th club in a hundred (real 0%, 12.6% and 67%; spread on the log odds 3.03, real 2.40; main 0.2%, 5.4% and 95%, 3.35), at FBS 0.2%, 4.8% and 98% (3.35; main 3.48). The package reads the two men's ratings with the same weights for every staff, and most clubs' nickel corner out-rates their third safety at both, so the same man wins every snap. Letting the pick go either way and sizing the weights again moved the league's shares, not the spread; it is left in `GAPS.md` with a proposal (a coordinator's big nickel habit).
+
+What had to hold (seed 1 on the world, seed 11 on the test leagues; real in brackets):
+
+| yards a carry, yards an attempt, sacks, points a team game | main | built |
+|---|---|---|
+| world 321 NFL clubs (4.50, 7.05, 2.41, 22.5) | 4.464, 7.79, 1.74, 25.30 | 4.440, 7.85, 1.70, 25.74 |
+| world 321 FBS, 12,000 games (5.12, 7.29, 2.09, 26.97) | 5.230, 7.70, 1.89, 26.21 | 5.209, 7.76, 1.87, 26.34 |
+| NFL test league | 4.471, 7.41, 1.75, 25.68 | 4.470, 7.42, 1.79, 25.85 |
+| FBS test league | 4.816, 7.54, 1.74, 25.27 | 4.815, 7.51, 1.76, 25.30 |
+| high school test league | 5.778, 7.23, 1.85, 21.91 | 5.769, 7.29, 1.90, 21.86 |
+
+The NFL clubs score 0.44 more a team game and the FBS teams 0.13 more. Nearly all of it comes with the two-way men gone (the cost and the nickel corner alone moved the NFL clubs' points 0.04): the receivers who started at corner out-rated the corners who play there now, and nobody plays tired on both sides. The test leagues have no two-way men, so they move by the noise of changed games. NFL scoring is its own entry (`GAPS.md`, "NFL scoring runs 4 to 7 points over real").
+
+The tape, measured again (`world/scouting/film/tape.rs`; `tests::tape_cues`, `tape_check <level> 16 11`). Any change to results can tip the tape check's thin rows, and this lane tipped two on the NFL test league. Each had its own cause in the tape, fixed there, not in the check's lines; neither changes a result, since both records only watch the play:
+
+- **A man's man coverage showed whenever the call was man.** In a man call the free safety, a robber and a back with no receiver left play a zone (`scrimmage::assign_defense`), and only a man with a man reads his man coverage and his hips (`man_job`). A safety the ball came to showed his flexibility on 39% of his snaps, and the engine had read it on 47% of those. The record now keeps who had a man at the snap (`PlayRecord::in_man`, in the order of `rushed`; plays kept before guess as before), the tape shows man coverage from it (`man_on`) and the job's words say zone for a man who played one: shown on 21% of his snaps, read on all but a bracket's deep man (`GAPS.md`).
+- **A man's tackling showed only on a tackle he made or missed.** The engine reads it in his feet each time he breaks down or squares up in front of the man he takes for the ball carrier (`Sim::pursue_cap`), a play fake's back included, so an edge dropping into a zone changed the play by his tackling on 24% of his snaps and showed it on a fifth of them. Filmed plays now keep who broke down (`PlayRecord::broke_down`, never written), and the tape shows his tackling on every snap it changed.
+
+After: no mismatch at any level (two at the NFL before).
+
+What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
+
+- **The third safety's share by team** (above): all or nothing, where real staffs differ by scheme.
+- **A staff's position moves don't read its own rooms.** A program with a thin corner room and a receiver who would start there never moves him to corner for good; the old two-way rule covered it by starting him both ways (Iowa, Rutgers and Texas on this world).
+- **A receiver named to a corner job knows it after a week; a corner at receiver never does.** The week's practice makes a starter familiar with his spot only at positions with more than one starting spot, and receiver has one.
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).
