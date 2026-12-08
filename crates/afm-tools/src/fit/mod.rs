@@ -17,6 +17,7 @@
 //! report's tables.
 
 pub mod read;
+pub mod tables;
 pub mod values;
 pub mod world;
 pub mod worth;

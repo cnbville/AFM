@@ -1,6 +1,6 @@
 # The value model, step 1: measure what wins
 
-Design in progress with Cain, started 2026-12-05 (thread "Design how the world values players"). Every pick below is **proposed, not confirmed** until Cain answers its topic. All eight topics are settled. Cain agreed to the pilot, lane VM0, on 2026-12-06 ("agreed"); it is built and run ("VM0, the pilot: what it found" below). Cain agreed to VM1's three questions on 2026-12-07 ("agreed", below); VM1 is next, then VM2 and VM3. Step 1 changes no game result and nothing in the world: it builds tables and a check.
+Design in progress with Cain, started 2026-12-05 (thread "Design how the world values players"). Every pick below is **proposed, not confirmed** until Cain answers its topic. All eight topics are settled. Cain agreed to the pilot, lane VM0, on 2026-12-06 ("agreed"); it is built and run ("VM0, the pilot: what it found" below). Cain agreed to VM1's three questions on 2026-12-07 ("agreed", below); VM1 is built and run ("VM1, the tables: what they found" below); VM2 and VM3 wait for Cain. Step 1 changes no game result and nothing in the world: it builds tables and a check.
 
 ## Why
 
@@ -128,6 +128,19 @@ A system's own table sees only its own games (a fifth of them for each offense),
 **VM1's cost** (asked of Cain): the four levels at the sizes above, with the systems pooled, are about 3.7 million games, about 10 hours of one 4-core machine; the pairs come from the same games, their bar falls to about 0.04 points a game for two 10-point moves, and a second test costs minutes a pair. Every system's own full table instead is about 51 machine-hours. GitHub's machines are free for this repository and run side by side, so either runs as shards on several machines (about 2 hours, or about 3 for every system's own table); VM1 builds that sharding (each machine keeps its sums, one job adds them).
 
 **Flaws and tools** (confirmed by Cain 2026-12-07): price each through its owner rating's worth at the job and how often its own situation comes up, since one by one they sit under any measure's noise.
+
+### VM1, the tables: what they found (2026-12-07)
+
+Built as `fit::tables` (`crates/afm-tools/src/fit/tables.rs`; `fit_check worth-shard`, `worth-read`, `worth-situations`, `worth-second`, `worth-second-join` and `worth-tables`) with the Value check workflow on 16 machines, and run on engine `0356a57` (main `1d07e8f` plays the same): FBS 1,200,000 games, FCS 1,000,000, the NFL 1,000,000 and high school 640,000, 12.4 machine-hours of games, about 2¾ hours on GitHub with the builds and the second tests (3.9 million games more). The tables are in `crates/afm-engine/data/value/` with the engine commit on each file, the plain report with every number in `docs/value-tables.md`, and the raw reads in the project folder at `afm/value-model/vm1/`.
+
+- **Both targets are met at every level.** Every job's worth above the next man up is within ±0.10 points a game and every rating's 10 points within ±0.010. At the NFL the worth above the man past the 53 is within ±0.06 to ±0.19; getting it to ±0.1 would take about 3.7 times the NFL games.
+- **What a typical starter is worth above the next man up** (FBS and NFL, points a game): the quarterback +3.7 and +3.6 (+9.0 above a man past the 53), the Will +2.0 and +1.5, the Mike +1.6 and +1.5, the corners +1.5 and +1.4 to +2.0, the strong safety +1.2, the slot +1.0 and +1.2, the other receivers, tight end, back, edges and tackles +0.5 to +1.0, the guards and center +0.4 to +0.7, the defensive tackles +0.5 to +0.6 and +0.3, the Sam +0.2 and +0.4, the fullback +0.2. High school corners are worth nothing above the fourth corner (the report's section 3 says why).
+- **What the engine pays the wrong way**, for VM2: a quarterback's Speed and Composure and a back's Catching and Route Running cost points; a corner's Press, a receiver's Release and a corner's Communication pay about nothing, and an edge's Power Rush a quarter of his Finesse Rush (the report's section 5, `GAPS.md`).
+- **Systems:** most inputs pay the same in every system, with a few dozen real differences per kind, the most at the NFL (the slot +0.58 a game in the spread option, the corners +0.4 in man pressure and -0.3 in Cover 2).
+- **Bends:** 10 to 24 a level past the bar, about one of them by luck. Most are on the quarterback (a strong arm and medium accuracy pay less the better they get) and on speed in the slot (a fast man's next step pays more).
+- **Pairs and rooms:** every same-side pair (1,737,196 a level), every room's input with each other man's and every room's spread was tested; 58 passed their bar and 39 of them hold on new games. At every level the quarterback's arm with his deep accuracy (+0.08 to +0.13 points a game for 10 points of both) and, the other way, his short with his medium accuracy (-0.05 to -0.06); the corners' room (+0.04 to +0.065 when all three are 10 points better in man coverage: the passer goes after the worst); speed with acceleration in the slot; tackling with lower body strength in the nickel. The 19 that don't hold are luck: seven of them read exactly nothing on new games, because one of the two is never read at that job.
+- **Flaws and tools:** 153 to 155 a level priced; none is worth a tenth of a point a game (the biggest, a quarterback's pump fake, +0.09). Read straight from the games they come out at about two thirds of their price; 9 are never tagged on the tape, so they have no price (`GAPS.md`).
+- **Choices made in the build** are at the report's end, proposed, not confirmed.
 
 ### Cost
 

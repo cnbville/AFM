@@ -2,8 +2,10 @@
 //! run: it plays and reads back, a stopped run picks up where it was, an
 //! arm changes only its own man, the same arm plays the same games every
 //! time, a drawn man plays inside his band, every claim behind the repeat
-//! table names a real arm and measure, and the world's fit (lane SF11,
-//! `systems::fits`) reads the shape of a man's game job by job.
+//! table names a real arm and measure, the world's fit (lane SF11,
+//! `systems::fits`) reads the shape of a man's game job by job, and the
+//! value tables' machines (lane VM1, `fit::tables`) keep sums that add up
+//! to one machine's and systems pool only when they agree.
 //! Sizes are the tool's job (`cargo run --release --bin fit_check`), not
 //! this test's.
 
@@ -220,4 +222,49 @@ fn the_fit_reads_the_shape_of_his_game() {
             assert!((a..b).any(|s| !job_weights(job, s).is_empty()), "{job:?} has no weights in slots {a}-{b}");
         }
     }
+}
+
+#[test]
+fn the_value_tables_machines_sums_add_up() {
+    use afm_tools::fit::tables::pool_column;
+    use afm_tools::fit::worth::{HEAD, SideSums, layout, play_pairs, side_sums};
+    let (base, _) = fit::league(Level::FBS, 151);
+    let b = fit::base_team(&base[0], Level::FBS);
+    let lay = layout(&b);
+    let width = HEAD + lay.width;
+    let offense = |k0: usize, k1: usize| {
+        let rows = play_pairs(&base, &b, &lay, Level::FBS, 151, k0, k1);
+        side_sums(&rows, width, HEAD..HEAD + lay.off, true, base.len(), k0)
+    };
+    // Two machines' twin pairs and one machine's same pairs.
+    let mut first = offense(0, 2);
+    let second = offense(2, 4);
+    let one = offense(0, 4);
+    // A machine's sums go to its file and come back the same.
+    let mut bytes = Vec::new();
+    second.write(&mut bytes);
+    let mut at = 0;
+    let back = SideSums::read(&bytes, &mut at).expect("the sums read back");
+    assert_eq!(at, bytes.len());
+    assert_eq!(back.groups, second.groups);
+    for (a, c) in back.lin.iter().zip(&second.lin) {
+        assert_eq!((&a.xx, &a.xy, a.yy, a.n), (&c.xx, &c.xy, c.yy, c.n));
+    }
+    first.merge(&back);
+    // The straight sums add up to one machine's; the even sums are centered
+    // machine by machine, so only their products are compared.
+    let close =
+        |a: &[f64], c: &[f64]| a.iter().zip(c).all(|(x, y)| (x - y).abs() <= 1e-9 * (1.0 + x.abs().max(y.abs())));
+    assert_eq!(first.lin.len(), one.lin.len());
+    for (a, c) in first.lin.iter().zip(&one.lin) {
+        assert!(close(&a.xx, &c.xx) && close(&a.xy, &c.xy) && close(&[a.yy], &[c.yy]), "straight sums differ");
+        assert_eq!(a.n, c.n);
+    }
+    assert!(close(&first.even.q, &one.even.q), "even sums' products differ");
+    assert_eq!(first.even.n, one.even.n);
+    // Systems that agree share one number; one far from the rest keeps its
+    // own, pulled toward the middle by its noise.
+    assert!(pool_column(&[1.0, 1.1, 0.9, 1.0, 1.05], &[0.2; 5]).is_none());
+    let own = pool_column(&[0.0, 3.0, 0.0, 0.0, 0.0], &[0.2; 5]).expect("the systems differ");
+    assert!(own[1].0 > 1.5 && own[1].0 < 3.0 && own[0].0 < 0.5, "{own:?}");
 }

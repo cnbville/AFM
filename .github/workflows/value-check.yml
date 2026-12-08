@@ -1,31 +1,84 @@
 name: Value check
-# The value model's pilot (lane VM0, docs/design/value-model.md): every input
-# of every watched man moved in every game, each game with its flipped twin
-# (`fit_check worth`). One machine plays the FBS run (200,000 games by
-# default, about an hour with the build); another plays a short run at each
-# other level, to size their noise and speed. A last job writes what the
-# full tables (lane VM1) would cost. The reports are in the run's summary
-# and its artifacts. By hand (Actions, Value check, Run workflow).
+# The value model's tables (lane VM1, docs/design/value-model.md): every
+# input of every watched man moved in every game, each game with its flipped
+# twin (`fit_check worth-shard`), at every level at the sizes the pilot
+# (VM0) set. Each level's games are split over machines that keep only their
+# sums; one job a level adds them, pools the systems, prices the flaws and
+# tools and reads the rooms (`worth-read`); the pairs and rooms that pass get
+# second tests on new games, in parts side by side (`worth-second`); a last
+# job writes the tables for `crates/afm-engine/data/value/` (`worth-tables`)
+# and prints them into its log as one block. The engine commit the tables
+# name is main's where this branch left it (when the branch leaves the
+# engine alone). By hand (Actions, Value check, Run workflow); `reuse` reads
+# an earlier run's sums again without playing.
 on:
   workflow_dispatch:
     inputs:
-      games:
-        description: "FBS games (even)"
-        default: "200000"
-      seed:
-        description: "Seed"
-        default: "151"
-      short:
-        description: "Games at each other level (even)"
-        default: "16000"
-env:
-  GAMES: ${{ inputs.games || '200000' }}
-  SEED: ${{ inputs.seed || '151' }}
-  SHORT: ${{ inputs.short || '16000' }}
+      levels:
+        description: "Levels (comma-separated)"
+        default: "fbs,fcs,nfl,hs"
+      scale:
+        description: "Share of the full games (1 = FBS 1.2M, FCS 1M, NFL 1M, HS 640k)"
+        default: "1"
+      parts:
+        description: "Second tests: machines a level"
+        default: "6"
+      second:
+        description: "Play the second tests (yes or no)"
+        default: "yes"
+      reuse:
+        description: "Run id whose sums to read again (empty: play)"
+        default: ""
+permissions:
+  actions: read
+  contents: read
 jobs:
-  fbs:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+      levels: ${{ steps.p.outputs.levels }}
+      seconds: ${{ steps.p.outputs.seconds }}
+      engine: ${{ steps.p.outputs.engine }}
+      date: ${{ steps.p.outputs.date }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: p
+        env:
+          LEVELS: ${{ inputs.levels }}
+          SCALE: ${{ inputs.scale }}
+          PARTS: ${{ inputs.parts }}
+        run: |
+          git fetch --quiet origin main
+          base=$(git merge-base HEAD origin/main)
+          if git diff --quiet "$base" HEAD -- crates/afm-engine; then engine="$base"; else engine="$GITHUB_SHA"; fi
+          echo "engine $engine"
+          echo "engine=$engine" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, os
+          levels = [l.strip() for l in (os.environ.get("LEVELS") or "fbs,fcs,nfl,hs").split(",") if l.strip()]
+          scale = float(os.environ.get("SCALE") or "1")
+          parts = max(1, int(os.environ.get("PARTS") or "6"))
+          games = {"fbs": 1200000, "fcs": 1000000, "nfl": 1000000, "hs": 640000}
+          shards = {"fbs": 5, "fcs": 4, "nfl": 4, "hs": 3}
+          seed = {"fbs": 151, "fcs": 151, "nfl": 161, "hs": 151}
+          inc = []
+          for l in levels:
+              g = max(2, int(round(games[l] * scale / 2)) * 2)
+              n = max(1, min(shards[l], round(shards[l] * scale)))
+              inc += [{"level": l, "games": g, "seed": seed[l], "shard": s, "shards": n} for s in range(n)]
+          sec = [{"level": l, "part": p, "parts": parts, "seed2": seed[l] + 500} for l in levels for p in range(parts)]
+          print("shards=" + json.dumps({"include": inc}))
+          print("levels=" + json.dumps(levels))
+          print("seconds=" + json.dumps({"include": sec}))
+          EOF
+          cat "$GITHUB_OUTPUT"
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Make room
@@ -34,75 +87,196 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         run: cargo build --release --bin fit_check
-      - name: Play and read FBS
-        env:
-          AFM_COMMIT: ${{ github.sha }}
-        run: |
-          target/release/fit_check worth fbs "$GAMES" "$SEED" out/worth-fbs 2>&1 | tee worth-fbs.log
-          cat out/worth-fbs/report.md >> "$GITHUB_STEP_SUMMARY"
-          rm -f out/worth-fbs/rows.f32
-          mkdir -p res && cp -r out/worth-fbs res/ && cp target/release/fit_check res/
-      - name: Print the tables
-        if: ${{ !cancelled() }}
-        run: |
-          cd res/worth-fbs
-          for f in report.md men.csv summary.json; do echo "=== $f"; cat "$f"; done
-          echo "=== pairs.csv (first 400)"; head -400 pairs.csv
-          echo "=== inputs.csv"; cat inputs.csv
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
-          name: worth-fbs
-          path: |
-            res/
-            worth-fbs.log
-          retention-days: 30
-  levels:
+          name: fit-check
+          path: target/release/fit_check
+          retention-days: 14
+  build-reads:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Make room
         run: .github/scripts/make-room.sh
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Compile the tool
-        run: cargo build --release --bin fit_check
-      - name: Play and read NFL, FCS and high school
-        env:
-          AFM_COMMIT: ${{ github.sha }}
-        run: |
-          for l in nfl fcs hs; do
-            target/release/fit_check worth "$l" "$SHORT" "$SEED" "out/worth-$l" 2>&1 | tee "worth-$l.log" || echo "$l failed"
-            rm -f "out/worth-$l/rows.f32"
-            mkdir -p res && cp -r "out/worth-$l" res/ || true
-            if [ -f "out/worth-$l/report.md" ]; then cat "out/worth-$l/report.md" >> "$GITHUB_STEP_SUMMARY"; fi
-          done
-          for l in nfl fcs hs; do echo "=== $l summary"; cat "out/worth-$l/summary.json" || true; done
+      - name: Compile the tool that sees the engine's reads
+        run: cargo build --release -p afm-tools --features engine-reads --bin fit_check
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
-          name: worth-levels
-          path: |
-            res/
-            worth-*.log
-          retention-days: 30
-  cost:
-    needs: [fbs, levels]
-    if: ${{ !cancelled() }}
+          name: fit-check-reads
+          path: target/release/fit_check
+          retention-days: 14
+  situations:
+    needs: [plan, build-reads]
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          path: art
-      - name: The full tables' cost
+          name: fit-check-reads
+          path: bin
+      - name: How often each flaw's and tool's situation comes up
+        env:
+          SHARDS: ${{ needs.plan.outputs.shards }}
         run: |
-          chmod +x art/worth-fbs/res/fit_check
-          dirs=$(ls -d art/worth-fbs/res/worth-fbs art/worth-levels/res/worth-* 2>/dev/null | while read d; do [ -f "$d/summary.json" ] && echo "$d"; done)
-          art/worth-fbs/res/fit_check worth-cost $dirs
-          cat worth-cost.md >> "$GITHUB_STEP_SUMMARY"
+          chmod +x bin/fit_check
+          echo "$SHARDS" | jq -r '.include[] | select(.shard == 0) | "\(.level) \(.seed)"' | while read -r l s; do
+            bin/fit_check worth-situations "$l" 4000 "$s" "sit/situations-$l"
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: worth-cost
-          path: worth-cost.md
+          name: situations
+          path: sit
+          retention-days: 14
+  shard:
+    needs: [plan, build]
+    if: ${{ inputs.reuse == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fit-check
+          path: bin
+      - name: Play this machine's games
+        env:
+          AFM_COMMIT: ${{ github.sha }}
+          AFM_ENGINE_COMMIT: ${{ needs.plan.outputs.engine }}
+        run: |
+          chmod +x bin/fit_check
+          bin/fit_check worth-shard ${{ matrix.level }} ${{ matrix.games }} ${{ matrix.seed }} ${{ matrix.shard }} ${{ matrix.shards }} "out/sums-${{ matrix.level }}-${{ matrix.shard }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sums-${{ matrix.level }}-${{ matrix.shard }}
+          path: out/sums-${{ matrix.level }}-${{ matrix.shard }}
+          retention-days: 14
+          compression-level: 1
+  read:
+    needs: [plan, build, situations, shard]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.shard.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        level: ${{ fromJSON(needs.plan.outputs.levels) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fit-check
+          path: bin
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sums-${{ matrix.level }}-*
+          path: sums
+          run-id: ${{ inputs.reuse || github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: situations
+          path: sit
+      - name: Add the machines' sums and read the level
+        run: |
+          chmod +x bin/fit_check
+          l=${{ matrix.level }}
+          sit=""
+          if [ -f "sit/situations-$l/situations.csv" ]; then sit="situations=sit/situations-$l/situations.csv"; cp "sit/situations-$l/situations.csv" situations.csv; fi
+          bin/fit_check worth-read "$l" "read-$l" sums/sums-$l-* $sit
+          if [ -f situations.csv ]; then cp situations.csv "read-$l/"; fi
+          cat "read-$l/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: read-${{ matrix.level }}
+          path: read-${{ matrix.level }}
+          retention-days: 30
+  second:
+    needs: [plan, build, read]
+    if: ${{ !cancelled() && inputs.second != 'no' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.seconds) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fit-check
+          path: bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: read-${{ matrix.level }}
+          path: read-${{ matrix.level }}
+      - name: Second tests on new games
+        run: |
+          chmod +x bin/fit_check
+          # A part plays at most four tests' worth of games, so six parts
+          # leave none of a level's first 24 tests unplayed (on 2026-12-07,
+          # four parts of 400,000 left one of the NFL's 21).
+          bin/fit_check worth-second ${{ matrix.level }} "read-${{ matrix.level }}" ${{ matrix.seed2 }} 160000 640000 ${{ matrix.part }} ${{ matrix.parts }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: second-${{ matrix.level }}-${{ matrix.part }}
+          path: read-${{ matrix.level }}/second-${{ matrix.part }}.json
+          retention-days: 30
+  tables:
+    needs: [plan, build, read, second]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fit-check
+          path: bin
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: read-*
+          path: reads
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: second-*
+          path: seconds
+      - name: Write the tables
+        env:
+          LEVELS: ${{ needs.plan.outputs.levels }}
+          AFM_DATE: ${{ needs.plan.outputs.date }}
+        run: |
+          chmod +x bin/fit_check
+          dirs=""
+          for l in $(echo "$LEVELS" | jq -r '.[]'); do
+            d="reads/read-$l"
+            [ -f "$d/summary.json" ] || { echo "no read for $l"; continue; }
+            if ls seconds/second-$l-*/second-*.json > /dev/null 2>&1; then
+              cp seconds/second-$l-*/second-*.json "$d/"
+              bin/fit_check worth-second-join "$d"
+            fi
+            cat "$d/report.md" >> "$GITHUB_STEP_SUMMARY"
+            dirs="$dirs $d"
+          done
+          bin/fit_check worth-tables data/value $dirs
+          tar czf vm1.tar.gz data/value reads
+          ls -la vm1.tar.gz
+      - name: Print the tables
+        run: |
+          echo "=== VM1 BEGIN"
+          base64 -w 120 vm1.tar.gz
+          echo "=== VM1 END"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tables
+          path: |
+            data/value
+            reads
           retention-days: 30
