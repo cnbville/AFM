@@ -6376,6 +6376,7 @@ impl<'a> Game<'a> {
         // Fatigue (topic 6).
         for &(side, p, work) in &res.work {
             let team = if side == 0 { o } else { d };
+            self.played_hurt(team, p);
             // Lungs (Dynamic Links): five stamina points of wind (`wind`,
             // read once a game).
             let st = self.sides[team].wind[p];
@@ -6485,6 +6486,20 @@ impl<'a> Game<'a> {
         let n = self.n;
         for inj in notes.injuries.iter_mut() {
             let team = teams[inj.side];
+            // The injury he was playing on, or came back in on, made worse
+            // (engine gaps item 17): one injury on the game's list, as long
+            // as what it had left and the new damage, and the sideline
+            // calls it again as it is now.
+            let worse = if inj.again.is_some() {
+                self.res.injuries.iter().rposition(|(t, x)| *t == team && x.id == inj.id && x.kind == inj.kind)
+            } else {
+                None
+            };
+            if let Some(e) = worse {
+                let before = self.res.injuries[e].1.weeks;
+                inj.weeks += before;
+                inj.again = Some(before);
+            }
             let tough = self.sides[team].team.players[inj.p].trait20(Attr::Toughness, level);
             let w = inj.weeks;
             // The plays he sits before he goes back in; None out for the game.
@@ -6520,11 +6535,22 @@ impl<'a> Game<'a> {
                 side.out[inj.p] = true;
                 if let Some(off) = off {
                     let at = n + off.min(9999.0) as u32;
-                    let entry = Some(self.res.injuries.len());
+                    let entry = Some(worse.unwrap_or(self.res.injuries.len()));
                     side.sideline[inj.p] = Some(Sideline { at, from: n, injury: entry, check: None });
                 }
             }
-            self.res.injuries.push((team, inj.clone()));
+            match worse {
+                Some(e) => {
+                    let g = &mut self.res.injuries[e].1;
+                    if g.again.is_none() {
+                        g.again = inj.again;
+                    }
+                    g.weeks = inj.weeks;
+                    g.plays_on = inj.plays_on;
+                    g.back = None;
+                }
+                None => self.res.injuries.push((team, inj.clone())),
+            }
         }
         for &(sd, p, id) in &notes.checks {
             let team = teams[sd];
@@ -6538,6 +6564,24 @@ impl<'a> Game<'a> {
                 let at = n + (CHECK_OFF + self.exp(5.0)) as u32;
                 self.sides[team].sideline[p] = Some(Sideline { at, from: n, injury: None, check: Some(entry) });
             }
+        }
+    }
+
+    /// A snap he played on an injury, playing on hurt or back in from the
+    /// sideline (engine gaps item 17): counted on its entry, and a
+    /// concussion he plays on heals slower the longer he plays on it
+    /// (`sim::concussion_dose`). The snap he was hurt on isn't counted: the
+    /// sideline calls it after this.
+    fn played_hurt(&mut self, team: usize, p: usize) {
+        let Some(kind) = self.sides[team].hurt[p] else { return };
+        let id = self.sides[team].team.players[p].id;
+        let entry = self.res.injuries.iter_mut().rev().find(|(t, x)| *t == team && x.id == id && x.kind == kind);
+        if let Some((_, inj)) = entry {
+            if kind == InjuryKind::Concussion {
+                inj.weeks *=
+                    super::sim::concussion_dose(inj.played.saturating_add(1)) / super::sim::concussion_dose(inj.played);
+            }
+            inj.played = inj.played.saturating_add(1);
         }
     }
 

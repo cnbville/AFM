@@ -179,6 +179,8 @@ fn time_out_reads_in_days_under_two_weeks() {
         plays_on: false,
         back: None,
         cause: Cause::default(),
+        again: None,
+        played: 0,
     };
     assert_eq!(out_for(hurt(0.05).days()), "1 day");
     assert_eq!(out_for(hurt(0.4).days()), "3 days");

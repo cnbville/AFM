@@ -1189,10 +1189,11 @@ pub fn halftime(r: &GameResult, mine: usize, names: &Names, sides: &[String; 2])
         .filter(|(side, _)| *side == mine)
         .map(|(_, i)| {
             format!(
-                "{} ({}): {}, about {}{}",
+                "{} ({}): {}{}, about {}{}",
                 name(i.id),
                 pos(i.id),
                 i.kind.name(),
+                if i.again.is_some() { " again" } else { "" },
                 out_for(i.days()),
                 if i.plays_on {
                     ", playing through it"
@@ -1234,7 +1235,10 @@ pub fn after_game(
         .injuries
         .iter()
         .filter(|(side, _)| *side == mine)
-        .map(|(_, i)| format!("{}: {}, about {}", name(i.id), i.kind.name(), out_for(i.days())))
+        .map(|(_, i)| {
+            let again = if i.again.is_some() { " again" } else { "" };
+            format!("{}: {}{again}, about {}", name(i.id), i.kind.name(), out_for(i.days()))
+        })
         .collect();
     let won = s.score[mine] > s.score[1 - mine];
     let tied = s.score[0] == s.score[1];

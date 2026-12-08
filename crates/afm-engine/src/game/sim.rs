@@ -361,6 +361,10 @@ pub struct Agent {
     pub grind: f64,
     #[serde(default)]
     pub grind_w: f64,
+    /// The body part he is playing hurt on, or came back from (engine gaps
+    /// item 17): it goes again more easily on every check.
+    #[serde(default)]
+    pub weak: Option<Weak>,
 }
 
 /// An offensive lineman, by his label.
@@ -448,6 +452,7 @@ impl Agent {
             plant: 0.0,
             grind: 0.0,
             grind_w: 0.0,
+            weak: gp.weak,
         }
     }
 
@@ -536,6 +541,7 @@ impl Agent {
             plant: self.plant,
             grind: self.grind,
             grind_w: self.grind_w,
+            weak: self.weak,
         }
     }
 
@@ -792,6 +798,17 @@ pub struct Injury {
     /// What did it (engine gaps items 1 and 2).
     #[serde(default)]
     pub cause: Cause,
+    /// The same body part hurt again (re-injury, engine gaps item 17): the
+    /// weeks it still had to heal when it went (0 for one he had come back
+    /// from). On the game's list (`GameResult::injuries`) an injury made
+    /// worse in the game is one entry, with the weeks it had before it first
+    /// got worse here.
+    #[serde(default)]
+    pub again: Option<f64>,
+    /// The snaps he played on it in this game after it happened, playing on
+    /// hurt or back in from the sideline.
+    #[serde(default)]
+    pub played: u16,
 }
 
 impl Injury {
@@ -1267,6 +1284,8 @@ pub fn hampered(gp: &GamePlayer, hurt: Option<InjuryKind>) -> std::borrow::Cow<'
                 let v = h.attrs.get(a);
                 h.attrs.set(a, v * (1.0 - f));
             }
+            // And the part is at its weakest (engine gaps item 17).
+            h.weak = Some(Weak::fresh(k));
             std::borrow::Cow::Owned(h)
         }
     }
@@ -5581,15 +5600,24 @@ impl<'a> Sim<'a> {
         // proposed, not confirmed: up to 60% more for a man at the 0.25
         // energy floor, about 15% after a long drive).
         let tired = 1.0 + 0.8 * self.agents[i].tired;
-        let p = self.injury_scale * HIT_RATE * share * (force / 1700.0).powf(1.6) * prone * tired * factor;
+        let base = self.injury_scale * HIT_RATE * share * (force / 1700.0).powf(1.6) * prone * tired;
+        let p = base * factor;
+        // The part he is playing hurt on, or came back from, goes again more
+        // easily (engine gaps item 17): its own extra chance comes first.
+        let again = self.again_chance(i, cause, base);
         let u = self.rng.next();
-        if u < p {
-            let mix = self.contact_mix(i, cause);
-            self.hurt(i, &mix, cause);
+        if u < p + again {
+            if u < again {
+                let kind = self.agents[i].weak.map_or(InjuryKind::Bruise, |w| w.kind);
+                self.hurt_as(i, kind, cause);
+            } else {
+                let mix = self.contact_mix(i, cause);
+                self.hurt(i, &mix, cause);
+            }
             return;
         }
         let c = self.concussion;
-        if c.checks > 0.0 && u < p * (1.0 + c.checks * c.caught * head) {
+        if c.checks > 0.0 && u < again + p * (1.0 + c.checks * c.caught * head) {
             let (side, p) = (self.agents[i].side, self.agents[i].p);
             self.notes.checks.push((side, p, id));
         }
@@ -5601,15 +5629,57 @@ impl<'a> Sim<'a> {
     /// goes off and comes back or is out for the game is the sideline's
     /// call after the play (`flow.rs`, `apply_injuries`).
     fn hurt(&mut self, i: usize, mix: &[(InjuryKind, f64)], cause: Cause) {
-        let recovery = self.player(i).traits.recovery;
         let kind = self.rng.weighted(mix);
+        self.hurt_as(i, kind, cause);
+    }
+
+    /// He is hurt, and it is `kind`. The part he was playing on hurt or
+    /// had come back from going again (engine gaps item 17) keeps what it
+    /// still had to heal and adds a re-injury's length, longer than the
+    /// first (`AGAIN_LONGER`).
+    fn hurt_as(&mut self, i: usize, kind: InjuryKind, cause: Cause) {
+        let recovery = self.player(i).traits.recovery;
         // Some bodies heal faster (hidden recovery; proposed, not confirmed).
         let mut weeks = injury_weeks(kind, self.rng) * (1.3 - 0.03 * recovery);
         if kind == InjuryKind::Concussion {
             weeks *= self.concussion.length;
         }
+        let (weeks, again) = again_weeks(self.agents[i].weak, kind, weeks);
         let (side, p, id) = (self.agents[i].side, self.agents[i].p, self.agents[i].id);
-        self.notes.injuries.push(Injury { side, p, id, kind, weeks, plays_on: false, back: None, cause });
+        self.notes.injuries.push(Injury {
+            side,
+            p,
+            id,
+            kind,
+            weeks,
+            plays_on: false,
+            back: None,
+            cause,
+            again,
+            played: 0,
+        });
+    }
+
+    /// The part of a check's chance that is his weak part going again
+    /// (engine gaps item 17): its own share of the hits' mix for this kind of
+    /// collision (guarded and leaned as in `contact_mix`), times how much
+    /// weaker it is than a sound one less one, on the check's chance before
+    /// the mix (`base`). Nothing for a sound man.
+    fn again_chance(&self, i: usize, cause: Cause, base: f64) -> f64 {
+        let Some(w) = self.agents[i].weak else { return 0.0 };
+        let Some(&(k, wt)) = CONTACT_INJURIES.iter().find(|e| e.0 == w.kind) else { return 0.0 };
+        let guard = if k.soft_tissue() { self.player(i).soft as f64 } else { 1.0 };
+        base * (w.rr as f64 - 1.0) * wt * guard * cause.lean(k) / lean_norm(k) / lean_sums(cause).total
+    }
+
+    /// The same for a strain or a plant with nobody touching him: the weak
+    /// part's share of that mix (`total` its weight), guarded as the strains
+    /// are.
+    fn again_strain(&self, i: usize, mix: &[(InjuryKind, f64); 19], total: f64, base: f64) -> f64 {
+        let Some(w) = self.agents[i].weak else { return 0.0 };
+        let Some(&(k, wt)) = mix.iter().find(|e| e.0 == w.kind) else { return 0.0 };
+        let guard = if k.soft_tissue() { self.player(i).soft as f64 } else { 1.0 };
+        base * (w.rr as f64 - 1.0) * wt * guard / total
     }
 
     /// The factor this kind of collision puts on his chance (engine gaps
@@ -5656,33 +5726,50 @@ impl<'a> Sim<'a> {
             let gp = self.player(i);
             let prone = 0.55 + gp.injury_proneness / 18.0;
             let soft = gp.soft as f64;
-            let pg = if grind > 0.0 {
+            let (pg, gx) = if grind > 0.0 {
                 let weight = self.agents[i].grind_w / grind;
                 let (factor, _) = self.contact_factor(i, Cause::Block);
-                self.injury_scale
+                let gbase = self.injury_scale
                     * GRIND_RATE
                     * grind
                     * (weight / GRIND_WEIGHT).powf(1.6)
                     * prone
-                    * (1.0 + 0.8 * tired)
-                    * factor
+                    * (1.0 + 0.8 * tired);
+                (gbase * factor, self.again_chance(i, Cause::Block, gbase))
             } else {
-                0.0
+                (0.0, 0.0)
             };
             // The strength staff's guard on the strains, as in `guarded_mix`.
             let base = self.injury_scale * prone * (1.0 + NC_TIRED * tired) * turf * heft;
             let ps = base * SPRINT_RATE * sprint * (sprint_total + (soft - 1.0) * sprint_soft) / sprint_total;
             let pp = base * PLANT_RATE * plant * (plant_total + (soft - 1.0) * plant_soft) / plant_total;
+            // The part he is playing hurt on, or came back from, goes again
+            // more easily (engine gaps item 17), first in each band.
+            let sx = self.again_strain(i, &SPRINT_INJURIES, sprint_total, base * SPRINT_RATE * sprint);
+            let px = self.again_strain(i, &PLANT_INJURIES, plant_total, base * PLANT_RATE * plant);
+            let weak = self.agents[i].weak.map_or(InjuryKind::Bruise, |w| w.kind);
             let u = self.rng.next();
-            if u < pg {
-                let mix = self.contact_mix(i, Cause::Block);
-                self.hurt(i, &mix, Cause::Block);
-            } else if u < pg + ps {
-                let (mix, _) = guarded_mix(&SPRINT_INJURIES, soft);
-                self.hurt(i, &mix, Cause::Sprint);
-            } else if u < pg + ps + pp {
-                let (mix, _) = guarded_mix(&PLANT_INJURIES, soft);
-                self.hurt(i, &mix, Cause::Plant);
+            if u < pg + gx {
+                if u < gx {
+                    self.hurt_as(i, weak, Cause::Block);
+                } else {
+                    let mix = self.contact_mix(i, Cause::Block);
+                    self.hurt(i, &mix, Cause::Block);
+                }
+            } else if u < pg + gx + ps + sx {
+                if u < pg + gx + sx {
+                    self.hurt_as(i, weak, Cause::Sprint);
+                } else {
+                    let (mix, _) = guarded_mix(&SPRINT_INJURIES, soft);
+                    self.hurt(i, &mix, Cause::Sprint);
+                }
+            } else if u < pg + gx + ps + sx + pp + px {
+                if u < pg + gx + ps + sx + px {
+                    self.hurt_as(i, weak, Cause::Plant);
+                } else {
+                    let (mix, _) = guarded_mix(&PLANT_INJURIES, soft);
+                    self.hurt(i, &mix, Cause::Plant);
+                }
             }
         }
     }
@@ -5883,4 +5970,140 @@ pub fn complication(kind: InjuryKind, u: f64) -> f64 {
     }
     let size = (u * 16_777_216.0).fract();
     1.3 + 1.2 * size * size
+}
+
+/// A body part that is hurt or still healing (re-injury, engine gaps item
+/// 17): its kind, how many times as likely as a sound one it is to go again
+/// on any check (`rr`), and the weeks it still had to heal when the day
+/// began (0 once he is back, and for the injury he is playing on in this
+/// game, whose weeks the game's own list holds).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Weak {
+    pub kind: InjuryKind,
+    pub rr: f32,
+    pub left: f32,
+}
+
+impl Weak {
+    /// The injury he is playing on in this game, as fresh as it gets.
+    pub fn fresh(kind: InjuryKind) -> Weak {
+        Weak { kind, rr: weakness(kind).0 as f32, left: 0.0 }
+    }
+
+    /// An injury on day `d` (day numbers), hurt on `from` and due back on
+    /// `back`. Before he is due back the part is weaker the fresher it is,
+    /// from its fresh risk on the day it happened to its risk on the day he
+    /// is cleared; after, the excess over a sound part falls by e every
+    /// `AGAIN_DAYS`. None once it is all but sound.
+    pub fn healing(kind: InjuryKind, from: i32, back: i32, d: i32) -> Option<Weak> {
+        let (fresh, cleared) = weakness(kind);
+        let (rr, left) = if d < back {
+            let healed = (d - from).max(0) as f64 / (back - from).max(1) as f64;
+            (fresh - (fresh - cleared) * healed, (back - d) as f64 / 7.0)
+        } else {
+            (1.0 + (cleared - 1.0) * (-((d - back) as f64) / AGAIN_DAYS).exp(), 0.0)
+        };
+        (rr >= AGAIN_SOUND).then_some(Weak { kind, rr: rr as f32, left: left as f32 })
+    }
+}
+
+/// How weak a hurt body part is (engine gaps item 17): how many times as
+/// likely as a sound one it is to go again on any check, fresh (the game he
+/// is hurt in, playing on it or back in from the sideline) and on the day
+/// he is cleared to come back. Proposed, not confirmed (the sizes and
+/// their sources at each constant).
+pub fn weakness(k: InjuryKind) -> (f64, f64) {
+    use InjuryKind as K;
+    match k {
+        K::Concussion => (CONCUSSION_FRESH, CONCUSSION_CLEARED),
+        K::Hamstring | K::Groin | K::Calf | K::Quad => (FRESH_TIMES * STRAIN_CLEARED, STRAIN_CLEARED),
+        // Bone and a bruise heal sound: weaker only until he is due back.
+        K::Bruise | K::Ribs | K::Hand | K::Fracture => (FRESH_TIMES, 1.0),
+        _ => (FRESH_TIMES * SPRAIN_CLEARED, SPRAIN_CLEARED),
+    }
+}
+
+/// A concussed brain hit again: the NCAA Concussion Study's players
+/// (1999-2001, back after about 3 days) had 92% of their repeat
+/// concussions within 10 days of the first, 11 of 184 concussed men in
+/// about a week back, against 4.3% of all men in a whole season (Guskiewicz
+/// et al. 2003; McCrea et al. 2020): about 20 times a sound man's rate.
+pub const CONCUSSION_FRESH: f64 = 20.0;
+/// Cleared under today's rules (the CARE Consortium, 2014-2017, back after
+/// 12 days on median), 3.9% of concussed men had another in the same
+/// season, on average 56 days later and one in 27 within 10 days (McCrea
+/// et al. 2020): a little over a sound man's rate. Proposed, not confirmed.
+pub const CONCUSSION_CLEARED: f64 = 1.5;
+/// A strained muscle on the day he is back: sized so a man back from an NFL
+/// hamstring strain has another in the same season about as often as real
+/// ones (11.9% of 2,075 NFL hamstring strains in 2009-2020; 13.4% for men
+/// back within two weeks) on the engine's own game and practice rates.
+/// Proposed, not confirmed.
+pub const STRAIN_CLEARED: f64 = 6.0;
+/// A sprained joint or any other part on the day he is back: sized so a
+/// lateral ankle sprain comes back about as often as in professional
+/// football's studies (9% to 17% of them). Proposed, not confirmed.
+pub const SPRAIN_CLEARED: f64 = 3.0;
+/// A part as it is hurt against the day he is cleared: tissue that hasn't
+/// begun to heal is weaker than tissue cleared to play (no study measures
+/// it outside concussions, where it is about 13 times). Proposed, not
+/// confirmed: twice.
+pub const FRESH_TIMES: f64 = 2.0;
+/// Days for the excess over a sound part to fall by e once he is back:
+/// re-injuries come early, over two-thirds of professional soccer's
+/// hamstring re-injuries within two months of the return. Proposed, not
+/// confirmed.
+pub const AGAIN_DAYS: f64 = 21.0;
+/// A part this close to sound counts as sound.
+pub const AGAIN_SOUND: f64 = 1.05;
+/// A re-injury keeps him out longer than the same injury the first time:
+/// 50% more time lost (NCAA Injury Surveillance Program, adjusted for the
+/// diagnosis); UEFA's elite clubs found longer absences after a re-injury
+/// for hamstring, calf, adductor and quadriceps injuries (Ekstrand et al.
+/// 2020). Proposed, not confirmed for football.
+pub const AGAIN_LONGER: f64 = 1.5;
+/// A concussion he plays on heals slower the longer he plays on it, even
+/// with no second hit: removed at once 19.0 days, 15 minutes or less of
+/// play after it 28.4 (1.5 times), more than 15 minutes 44.1 (2.3 times)
+/// (Charek et al. 2020; Elbin et al. 2016 found 22.0 against 44.4 days;
+/// Asken et al. 2016 4.9 days more among Division I athletes). Its length
+/// times 1 + `DOSE_MAX` (1 − e^(−snaps / `DOSE_SNAPS`)) by the snaps he
+/// plays on it: about 1.5 times at 3 snaps, 2.3 times at 20. Proposed, not
+/// confirmed: 15 minutes of a game is taken as about 6 of his snaps.
+pub const DOSE_MAX: f64 = 1.4;
+pub const DOSE_SNAPS: f64 = 7.0;
+
+/// A concussion's length after `snaps` played on it, against removed at
+/// once (`DOSE_MAX`).
+pub fn concussion_dose(snaps: u16) -> f64 {
+    1.0 + DOSE_MAX * (1.0 - (-(snaps as f64) / DOSE_SNAPS).exp())
+}
+
+/// A re-injury's length (engine gaps item 17): his weak part going again
+/// keeps what it still had to heal and runs `AGAIN_LONGER` times the same
+/// injury the first time. With what it had left, or None when it is
+/// another part.
+pub fn again_weeks(weak: Option<Weak>, kind: InjuryKind, weeks: f64) -> (f64, Option<f64>) {
+    match weak {
+        Some(w) if w.kind == kind => (w.left as f64 + weeks * AGAIN_LONGER, Some(w.left as f64)),
+        _ => (weeks, None),
+    }
+}
+
+/// A mix with the weak part's weight times how much weaker it is (engine
+/// gaps item 17), and the factor on the chance that keeps every other
+/// kind's chance where it was (as `guarded_mix`). A sound man's mix and 1.
+pub fn weak_mix<const N: usize>(mix: &[(InjuryKind, f64); N], weak: Option<Weak>) -> ([(InjuryKind, f64); N], f64) {
+    let Some(w) = weak else { return (*mix, 1.0) };
+    let total: f64 = mix.iter().map(|e| e.1).sum();
+    let mut extra = 0.0;
+    let out = mix.map(|(k, wt)| {
+        if k == w.kind {
+            extra += wt * (w.rr as f64 - 1.0);
+            (k, wt * w.rr as f64)
+        } else {
+            (k, wt)
+        }
+    });
+    (out, (total + extra) / total)
 }
