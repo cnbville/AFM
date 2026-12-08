@@ -80,9 +80,17 @@ fn recruits(n: usize) -> (World, usize, Vec<usize>) {
 }
 
 fn recruits_with(n: usize, near: bool) -> (World, usize, Vec<usize>) {
+    recruits_classes(n, near, 1)
+}
+
+/// The same with `classes` classes of seniors added to the small world
+/// (250 a class) for a test that reads a rate.
+fn recruits_classes(n: usize, near: bool, classes: usize) -> (World, usize, Vec<usize>) {
     let mut w = seat("college");
     let mine = w.seat.and_then(|s| s.program).unwrap();
-    w.add_class_aged(17);
+    for _ in 0..classes {
+        w.add_class_aged(17);
+    }
     let class = recruiting::next_class(&w);
     let others: Vec<usize> = (0..w.programs.len())
         .filter(|&j| j != mine && matches!(w.programs[j].division, Division::FBS | Division::FCS | Division::D2))
@@ -362,11 +370,17 @@ fn your_best_talk_flips_only_close_races_and_never_down_a_level() {
 /// your file on him and your read of the man (`handoff::lean`): yours,
 /// his, or close when your own pull sits inside the range your read gives
 /// his. Where it names a side, the real talks go that way three times in
-/// four; where it says close, neither side wins more than 7 in 10.
+/// four; where it says close, neither side wins more than 7 in 10. Read on
+/// six classes of seniors (1,500 recruits): 300 of them at a time (about
+/// 150 named sides) swing from 73% to 83% right around 77%, so the one
+/// class it read before measured the rate's luck, not the projection
+/// (realism audit item 6, 2026-12-08: that class went from 103 of 135 to
+/// 101 of 135 with the item's change to which schools sit nearest a
+/// recruit's appeal; on the six classes 597 and 594 of 771).
 #[test]
 fn the_recruit_projection_names_which_way_the_talks_go_three_in_four() {
     use crate::world::folk::handoff::{Lean, lean};
-    let (mut w, mine, kids) = recruits_with(300, true);
+    let (mut w, mine, kids) = recruits_classes(1500, true, 6);
     let (mut named, mut right, mut close, mut close_yours) = (0, 0, 0, 0);
     for &i in &kids {
         let before = w.people[i].cal.cases.clone();
