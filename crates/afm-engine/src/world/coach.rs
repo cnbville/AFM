@@ -398,6 +398,10 @@ pub struct Work {
     pub freedom_norm: f64,
     /// Your own coach's four extra ratings; None for every AI coach.
     pub(crate) yours: Option<Yours>,
+    /// An AI head coach's or coordinator's stress on your rules (coach
+    /// life lane CL7); unset for everyone else (yours is your life's,
+    /// `you.rs`).
+    pub strain: crate::world::folk::coach_life::Strain,
 }
 
 impl Default for Work {
@@ -417,6 +421,7 @@ impl Default for Work {
             style_set: None,
             freedom_norm: 0.0,
             yours: None,
+            strain: Default::default(),
         }
     }
 }
@@ -606,6 +611,7 @@ pub fn generate_coach_as(
             style_set: None,
             freedom_norm: 0.0,
             yours: None,
+            strain: Default::default(),
         })),
     }
 }

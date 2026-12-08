@@ -73,6 +73,8 @@ pub(crate) struct File {
     fame: f64,
     #[serde(default)]
     junior: Option<Junior>,
+    #[serde(default)]
+    strain: Option<crate::world::folk::coach_life::Strain>,
 }
 
 impl From<File> for Coach {
@@ -96,6 +98,7 @@ impl From<File> for Coach {
                 style_set: f.style_set,
                 freedom_norm: f.freedom_norm.unwrap_or(b.freedom_norm),
                 yours: f.yours,
+                strain: f.strain.unwrap_or_default(),
             })
         });
         let mut c = Coach {
@@ -179,6 +182,15 @@ struct View<'a> {
     renown: f64,
     fame: f64,
     junior: &'a Option<Junior>,
+    /// Written only once his first week has turned (lane CL7).
+    #[serde(skip_serializing_if = "no_strain")]
+    strain: &'a crate::world::folk::coach_life::Strain,
+}
+
+/// No stress kept yet (a coach outside lane CL7's men, or before his
+/// first week turned): the file skips it.
+fn no_strain(s: &&crate::world::folk::coach_life::Strain) -> bool {
+    !s.set
 }
 
 impl serde::Serialize for Coach {
@@ -223,6 +235,7 @@ impl serde::Serialize for Coach {
             renown: self.renown,
             fame: self.fame,
             junior: &self.junior,
+            strain: &w.strain,
         }
         .serialize(s)
     }

@@ -878,6 +878,11 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
     let year = w.year;
     let coach = &w.coaches[c];
     let Some(job) = coach.job else {
+        // A man who stepped away for his health since the last season sits
+        // out the carousels until the next one (coach life lane CL7).
+        if coach.history.last().is_some_and(|s| s.ended == super::folk::you::STEPPED_AWAY && s.to >= cycle_year(w)) {
+            return None;
+        }
         // A man let go from an FBS or NFL staff since the last season holds
         // out for a job near his level (minor bug 252): he waits on an
         // analyst post or the next search rather than drop two levels.
@@ -900,6 +905,11 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
     // Hired this cycle (a college job in December, say): he stays put
     // through the NFL and high school carousels that follow.
     if job.since == year {
+        return None;
+    }
+    // Out on his doctor's orders, he isn't taking calls (coach life lane
+    // CL7).
+    if super::folk::coach_life::out(w, c) {
         return None;
     }
     // A coach whose team is still in the playoffs can't take a job until it
@@ -971,7 +981,6 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
     {
         parts.push((-0.03 * young_core(w, p), String::new()));
     }
-    // An older coach and a settled family move less.
     let tenure = (year - job.since).clamp(0, 12) as f64;
     if let Employer::HighSchool(h) = job.employer
         && job.role == Role::HeadCoach
@@ -985,7 +994,16 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
         let won = won.filter(|s| s.coach == Some(c) && s.state_title).count().min(2);
         parts.push((-0.15 * won as f64, String::new()));
     }
+    // An older coach and a man long in his job move less (his own roots;
+    // his family's weigh below).
     parts.push((-0.003 * (coach.age as f64 - 52.0).max(0.0) - 0.0015 * tenure, String::new()));
+    // His family on a move to another state (coach life lane CL7): a
+    // teenager's last years of high school, a wife who has built a life
+    // here or whose work doesn't move, a household still settling in,
+    // children who live with their mother.
+    if w.career.as_ref().is_none_or(|k| k.coach != c) {
+        parts.extend(super::folk::coach_life::family_pull(w, c, o.employer));
+    }
     // Family roots: going home pulls; leaving home costs.
     let (here, there) = (employer_state(w, job.employer), employer_state(w, o.employer));
     if let Some(home) = coach.home_state {
@@ -1822,6 +1840,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
             .into_iter()
             .flatten()
             .filter(|c| !moved.contains(c))
+            .filter(|&c| !super::folk::you::away(w, c))
             .filter(|&c| Some(c) != me || market::would_hear(w, o.employer, o.role))
             .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation));
         why = "the names outside said no".to_string();
@@ -2655,11 +2674,13 @@ fn credit_before_takeover(w: &mut World, e: Employer, c: usize) {
 }
 
 /// The interim head coach: the staff's best-regarded coordinator, else its
-/// best-regarded position coach.
+/// best-regarded position coach; never a man out on his doctor's orders
+/// (coach life CL7).
 pub(crate) fn interim(w: &World, p: usize) -> Option<usize> {
     let prog = &w.programs[p];
     let best = |list: &mut dyn Iterator<Item = usize>| {
-        list.max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation))
+        list.filter(|&c| !super::folk::you::away(w, c))
+            .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation))
     };
     best(&mut [prog.oc, prog.dc].into_iter().flatten())
         .or_else(|| best(&mut prog.position_coaches.iter().copied().flatten()))
@@ -3060,7 +3081,13 @@ pub(crate) fn bring_his_staff(
     let share = if up { 0.55 } else { 0.35 };
     for role in college_roles().skip(1) {
         let Some(f) = slot(&w.programs[q], role) else { continue };
-        if moved.contains(&f) || market::is_you(w, f) || !w.rng.chance(share) {
+        if moved.contains(&f) || market::is_you(w, f) {
+            continue;
+        }
+        // His family weighs on following him as on any move (coach life
+        // lane CL7), at the size a pull has on an offer's chance.
+        let family: f64 = super::folk::coach_life::family_pull(w, f, Employer::College(p)).iter().map(|x| x.0).sum();
+        if !w.rng.chance(clamp(share + 1.5 * family, 0.05, 0.95)) {
             continue;
         }
         // The man in that seat here makes way, unless it's you (you stay
@@ -4140,33 +4167,53 @@ pub(crate) fn take_job(w: &mut World, e: Employer, r: Role) {
 }
 
 /// You step away from your job for your health (coach life CL1, your
-/// doctor's push): your choice alone, never the world's. You leave it the
-/// way any coach who walks away does, and it is filled the way any job is:
-/// a college searches, an NFL club in season names its interim head coach
-/// as it does after a firing, every other job is filled now.
+/// doctor's push): your choice alone, never the world's.
 pub(crate) fn step_away(w: &mut World) {
     let Some(me) = market::me(w) else { return };
-    let Some(j) = w.coaches[me].job else { return };
+    step_away_coach(w, me);
+}
+
+/// A coach steps away from his job for his health: you by your own choice
+/// (coach life CL1), an AI coach after his doctor's warning (lane CL7,
+/// `folk::coach_life`). He leaves it the way any coach who walks away
+/// does, and it is filled the way any job is: a college searches, an NFL
+/// club in season names its interim head coach as it does after a firing,
+/// every other job is filled now (a high school's coordinator chair waits
+/// for its head coach, `hs_staff_year`). An AI coach of 60 or more retires
+/// for good; a younger one sits out the carousels until the next season
+/// (`weigh_offer_at`) and comes back if a job wants him (Urban Meyer, who
+/// stepped away in 2010 and was back in 2012; proposed, not confirmed).
+pub(crate) fn step_away_coach(w: &mut World, c: usize) {
+    let Some(j) = w.coaches[c].job else { return };
+    let you = market::is_you(w, c);
     let o = Opening { employer: j.employer, role: j.role, prestige: employer_prestige(w, j.employer) };
     let why = super::folk::you::STEPPED_AWAY;
     // The news has it as it has any head coach who steps down for his health.
-    retirement_news(w, me, j, why);
+    retirement_news(w, c, j, why);
     let in_season = match j.employer {
         Employer::Nfl(t) if j.role == Role::HeadCoach => {
             w.nfl_season.as_ref().filter(|s| s.started && s.champion.is_none()).map(|s| (t, (s.wins[t], s.losses[t])))
         }
         _ => None,
     };
+    // He goes: your job is one you passed on; an AI man of 60 or more
+    // retires.
+    let gone = |w: &mut World| {
+        leave(w, c, why);
+        if you {
+            market::passed_on(w, j.employer, j.role);
+        } else if w.coaches[c].age >= STEP_AWAY_RETIRES {
+            w.coaches[c].retired = true;
+        }
+    };
     if let Some((t, record)) = in_season {
         midseason::clear_seat(w, t);
-        leave(w, me, why);
-        market::passed_on(w, j.employer, j.role);
+        gone(w);
         midseason::name_interim(w, t, record);
         set_nfl_coaching(w);
         return;
     }
-    leave(w, me, why);
-    market::passed_on(w, j.employer, j.role);
+    gone(w);
     match j.employer {
         Employer::College(p) => {
             if j.role == Role::HeadCoach {
@@ -4178,6 +4225,11 @@ pub(crate) fn step_away(w: &mut World) {
     }
     set_nfl_coaching(w);
 }
+
+/// The age from which an AI coach who steps away for his health retires
+/// for good (lane CL7; the carousel's retirement age, proposed, not
+/// confirmed).
+pub const STEP_AWAY_RETIRES: u32 = 60;
 
 // ---- Junior posts and high school coordinators (C36, C37) ----------------
 

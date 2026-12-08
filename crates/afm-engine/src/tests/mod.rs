@@ -20,6 +20,7 @@ mod chain;
 mod claims;
 mod class_places;
 mod coach_fire;
+mod coach_life;
 mod coach_market;
 mod coaching_people;
 mod compact;

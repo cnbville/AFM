@@ -28,6 +28,7 @@ pub mod captain;
 pub mod case;
 pub mod cast;
 pub mod claims;
+pub mod coach_life;
 pub mod coach_look;
 pub mod commit;
 pub mod courts;

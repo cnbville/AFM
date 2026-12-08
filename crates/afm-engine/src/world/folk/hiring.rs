@@ -135,18 +135,28 @@ pub fn lowball_line(w: &World, c: usize, asked: f64) -> f64 {
 /// Haggling with a coach you're hiring (talk replies item 15): he opens at
 /// his ask and gives toward his walk-away, the least he'd take on your
 /// terms (`would_take` with your money left out, never under the lowball
-/// line). His pace: his ambition slows him (a coach's greed), the step up
-/// your job is for him and his patience in these talks speed him.
+/// line). What moving his family costs him (coach life lane CL7) raises
+/// both by as much, as your terms move his number
+/// (`persona::haggle::moved`): his ask is the market's, his family's price
+/// is his own. His pace: his ambition slows him (a coach's greed), the
+/// step up your job is for him and his patience in these talks speed him.
 pub fn haggle(w: &World, c: usize, role: Role, t: &Terms) -> Option<Haggle> {
     let now_pay = talk(w, c).and_then(|k| k.counter.map(|x| x.0)).unwrap_or_else(|| pay_now(w, c)).max(pay_now(w, c));
     let mut bare = t.clone();
     bare.salary = 0.0;
     let asked = talk(w, c).map(|k| k.ask).filter(|a| *a > 0.0).unwrap_or_else(|| ask(w, c, role));
-    let walk = would_take(w, c, role, &bare, now_pay)?.max(lowball_line(w, c, asked));
+    let least = would_take(w, c, role, &bare, now_pay)?;
+    let walk = least.max(lowball_line(w, c, asked));
+    let moves = Team::seat(w).is_some_and(|t| !super::coach_life::family_pull(w, c, t.employer()).is_empty());
+    let family = if moves {
+        would_take_in(w, c, role, &bare, now_pay, false).map_or(0.0, |x| (least - x).max(0.0))
+    } else {
+        0.0
+    };
     let k = talk(w, c).filter(|k| k.closed.is_none() && k.role == super::staffing::role_code(role));
     let (now, gave) = match k.and_then(|k| k.haggle.map(|h| (h, k.gave))) {
         Some(((n, was), g)) => (super::persona::haggle::moved(n, was, walk), g as u32),
-        None => (asked.max(walk), 0),
+        None => ((asked + family).max(walk), 0),
     };
     let co = &w.coaches[c];
     let greed = (co.personality.ambition - 10.0) / 10.0;
@@ -349,8 +359,19 @@ pub fn promotion_worth(ambition: f64, age: u32) -> f64 {
     base * young
 }
 
+/// His family's pull on your offer (coach life lane CL7): its parts are
+/// sized on the carousel's money (`staff::weigh_offer`, 0.05 x the log of
+/// the raise), and here a raise counts 0.6 a share of his pay, so a 50%
+/// raise reads 15 times as much (0.3 against 0.02).
+pub const FAMILY_SCALE: f64 = 15.0;
+
 /// He weighs your offer. `now` is what he makes (after a counter).
 pub fn weigh(w: &World, c: usize, role: Role, t: &Terms, now: f64) -> Weigh {
+    weigh_in(w, c, role, t, now, true)
+}
+
+/// [`weigh`], with his family's pull on the move or without it (`family`).
+fn weigh_in(w: &World, c: usize, role: Role, t: &Terms, now: f64, family: bool) -> Weigh {
     let co = &w.coaches[c];
     let mut parts: Vec<(f64, String)> = Vec::new();
     let a = co.ability();
@@ -459,6 +480,14 @@ pub fn weigh(w: &World, c: usize, role: Role, t: &Terms, now: f64) -> Weigh {
         _ => 0.2,
     };
     parts.push((uproot, if uproot < -0.3 { "he's settled where he is".into() } else { String::new() }));
+    // His family, when your job moves it to another state (coach life lane
+    // CL7): a teenager's last years of high school, a wife who has built a
+    // life where they are or whose work doesn't move, a household still
+    // settling in, children who live with their mother.
+    if family && let Some(team) = Team::seat(w) {
+        let pull = super::coach_life::family_pull(w, c, team.employer());
+        parts.extend(pull.into_iter().map(|(v, why)| (FAMILY_SCALE * v, why)));
+    }
     let score: f64 = parts.iter().map(|p| p.0).sum();
     let u = super::roll(w, 0x0FFE, c as u64 ^ w.today.0 as u64);
     let bar = 0.05 + 0.1 * u;
@@ -555,11 +584,16 @@ fn talk_mut(w: &mut World, c: usize, role: Role) -> &mut Talk {
 /// The salary that would get him to yes with these terms (C33), if any
 /// under two and a half times his ask.
 pub(crate) fn would_take(w: &World, c: usize, role: Role, t: &Terms, now: f64) -> Option<f64> {
+    would_take_in(w, c, role, t, now, true)
+}
+
+/// [`would_take`], with his family's pull on the move or without it.
+fn would_take_in(w: &World, c: usize, role: Role, t: &Terms, now: f64, family: bool) -> Option<f64> {
     let asked = ask(w, c, role).max(1.0);
     let at = |s: f64| {
         let mut x = t.clone();
         x.salary = s;
-        let k = weigh(w, c, role, &x, now);
+        let k = weigh_in(w, c, role, &x, now, family);
         k.score > 0.12
     };
     let (mut lo, mut hi) = (t.salary.max(asked * 0.5), asked * 2.5);
