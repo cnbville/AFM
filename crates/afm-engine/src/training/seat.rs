@@ -37,6 +37,23 @@ pub struct Plan {
     pub rest: u8,
 }
 
+/// A player's last injury as it heals (re-injury, engine gaps item 17):
+/// what it was, the day it happened, the day he was due back and whether
+/// it was the part he was healing from going again.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Healing {
+    pub kind: InjuryKind,
+    pub from: Date,
+    pub back: Date,
+    #[serde(default)]
+    pub again: bool,
+}
+
+/// Days after he was due back that `healing` keeps an injury: past them
+/// the part is sound again (`sim::AGAIN_SOUND`; a strain's excess at
+/// `sim::STRAIN_CLEARED` falls to it in about 14 weeks).
+pub const HEALING_KEEP: i32 = 120;
+
 /// Someone hurt in practice (or in a game, for the report).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Hurt {
@@ -416,6 +433,17 @@ pub struct SeatTraining {
     /// by id, read and cleared at his step (`development::YearHurt`).
     #[serde(default)]
     pub year_hurt: std::collections::BTreeMap<u32, crate::development::YearHurt>,
+    /// Each player's last injury while it heals and for the weeks after he
+    /// is back (re-injury, engine gaps item 17): every game and practice
+    /// injury at every level comes through `log_hurt`, and the one he is
+    /// due back from last stands. Games and practices read it as his weak
+    /// part (`SeatTraining::weak`).
+    #[serde(default)]
+    pub healing: std::collections::BTreeMap<u32, Healing>,
+    /// The day `healing` last let go of parts long since sound. Working
+    /// memory only, never saved.
+    #[serde(skip)]
+    pub healing_swept: Date,
     pub notes: Vec<Note>,
     pub log: Vec<WeekLog>,
     pub reports: Vec<Report>,
@@ -800,15 +828,43 @@ impl SeatTraining {
         self.others_hurt.get(&id).copied().filter(|x| x.0 > d)
     }
 
-    /// Another team's player hurt until `back`: the later of two days
-    /// stands. A day on or before the sweep floor (`game_injuries`) means the
-    /// floor no longer holds. Every writer of `others_hurt` comes through
-    /// here, so the floor stays true (world speed lane).
     /// A real injury lands (realism audit item 1): out `days` from `on`.
     /// Every game and practice injury at every level comes through here, so
     /// his next development step reads what really happened to him.
     pub(crate) fn log_hurt(&mut self, id: u32, kind: InjuryKind, days: u32, on: Date) {
         self.year_hurt.entry(id).or_default().add(kind, days, on);
+        // The part heals from here (engine gaps item 17): the injury he is
+        // due back from last is the one that can go again.
+        let back = on.add(days.min(36_500) as i32);
+        let again = self.weak(id, on).is_some_and(|w| w.kind == kind);
+        let now = Healing { kind, from: on, back, again };
+        let e = self.healing.entry(id).or_insert(now);
+        if back >= e.back {
+            *e = now;
+        }
+        // Parts long since sound are let go, once a week at most.
+        if on.days_to(self.healing_swept) <= -7 {
+            self.healing.retain(|_, h| h.back.add(HEALING_KEEP) > on);
+            self.healing_swept = on;
+        }
+    }
+
+    /// His weak part on day `d` (engine gaps item 17): the last injury he
+    /// is healing from or came back from, as weak as it still is
+    /// (`sim::Weak::healing`); None for a sound man.
+    pub fn weak(&self, id: u32, d: Date) -> Option<crate::game::sim::Weak> {
+        let h = self.healing.get(&id)?;
+        crate::game::sim::Weak::healing(h.kind, h.from.0, h.back.0, d.0)
+    }
+
+    /// Every man on a game team gets his weak part for the game's day.
+    pub fn mark_weak(&self, team: &mut crate::game::GameTeam, d: Date) {
+        if self.healing.is_empty() {
+            return;
+        }
+        for g in team.players.iter_mut() {
+            g.weak = self.weak(g.id, d);
+        }
     }
 
     /// His real injuries since his last step, taken for the step.
@@ -816,6 +872,10 @@ impl SeatTraining {
         self.year_hurt.remove(&id).unwrap_or_default()
     }
 
+    /// Another team's player hurt until `back`: the later of two days
+    /// stands. A day on or before the sweep floor (`game_injuries`) means the
+    /// floor no longer holds. Every writer of `others_hurt` comes through
+    /// here, so the floor stays true (world speed lane).
     pub(crate) fn note_other_hurt(&mut self, id: u32, back: Date, kind: InjuryKind) {
         if self.others_floor.is_some_and(|f| back <= f) {
             self.others_floor = None;
@@ -1993,11 +2053,15 @@ pub(crate) fn game_injuries(
             let name = crate::world::folk::person(w, inj.id).map_or(String::new(), |i| w.people[i].name.clone());
             let long = crate::game::sim::out_for(days);
             let long = if days >= 14 { format!("about {long}") } else { long };
+            // The part he was healing from or played on, gone again
+            // (engine gaps item 17).
+            let again = if inj.again.is_some() { " again" } else { "" };
+            let same = if inj.again.is_some() { ", the same one" } else { "" };
             w.training.note(
                 date,
                 inj.id,
                 "trainers",
-                format!("[[p:{}|{name}]] was hurt in the game ({}): out {long}.", inj.id, inj.kind.name()),
+                format!("[[p:{}|{name}]] was hurt{again} in the game ({}{same}): out {long}.", inj.id, inj.kind.name()),
             );
         } else {
             w.training.note_other_hurt(inj.id, back, inj.kind);
@@ -2429,7 +2493,13 @@ pub fn practice_kind(rng: &mut Rng, contact: f64, soft: f64) -> InjuryKind {
 /// The practice mix with the strength staff's guard on hamstrings and backs
 /// (minor bug 303; 1 changes nothing).
 pub fn guarded_practice_kind(rng: &mut Rng, contact: f64, soft: f64, guard: f64) -> InjuryKind {
-    let mix = PRACTICE_MIX.map(|(k, wgt)| {
+    rng.weighted(&practice_mix(contact, soft, guard))
+}
+
+/// The practice mix as the week pulls it and the strength staff guards it
+/// (`guarded_practice_kind`).
+fn practice_mix(contact: f64, soft: f64, guard: f64) -> [(InjuryKind, f64); 12] {
+    PRACTICE_MIX.map(|(k, wgt)| {
         let m = match k {
             InjuryKind::Hamstring => soft * guard,
             InjuryKind::Back => guard,
@@ -2437,8 +2507,33 @@ pub fn guarded_practice_kind(rng: &mut Rng, contact: f64, soft: f64, guard: f64)
             _ => 1.0,
         };
         (k, wgt * m)
-    });
-    rng.weighted(&mix)
+    })
+}
+
+/// A man's weak part in practice (re-injury, engine gaps item 17): the
+/// factor on his practice chance from its weight in the week's mix
+/// (`sim::weak_mix`); 1 for a sound man.
+pub fn practice_weak(contact: f64, soft: f64, guard: f64, weak: Option<crate::game::sim::Weak>) -> f64 {
+    if weak.is_none() {
+        return 1.0;
+    }
+    crate::game::sim::weak_mix(&practice_mix(contact, soft, guard), weak).1
+}
+
+/// The practice kind for a man with a weak part: it is drawn its weight
+/// times how much weaker it is. A sound man's draw is
+/// `guarded_practice_kind`'s.
+pub fn weak_practice_kind(
+    rng: &mut Rng,
+    contact: f64,
+    soft: f64,
+    guard: f64,
+    weak: Option<crate::game::sim::Weak>,
+) -> InjuryKind {
+    if weak.is_none() {
+        return guarded_practice_kind(rng, contact, soft, guard);
+    }
+    rng.weighted(&crate::game::sim::weak_mix(&practice_mix(contact, soft, guard), weak).0)
 }
 
 /// The days of a week with field work, Monday first (bit k); a game day's
@@ -2468,13 +2563,6 @@ pub fn limber_of(week: &Week, neutral: &Week) -> f64 {
     let (m, n) = (mob(week), mob(neutral));
     clamp(1.0 - 0.1 * (m - n) / (n + 15.0), 0.9, 1.1)
 }
-
-/// A school player pushed back from rehab early gets hurt in practice this
-/// much more often for his first eight weeks back (the soft-tissue
-/// re-injury studies' rough ratio, as a club's rushed return in
-/// `folk/life.rs`). Claude's sizes (proposed, not confirmed).
-pub const RUSHED_RISK: f64 = 1.6;
-pub const RUSHED_DAYS: i32 = 56;
 
 /// Practice injuries on your team (topic 7): every rep carries risk from
 /// its contact, gear and tempo, his load against his usual, and his body.
@@ -2530,19 +2618,21 @@ fn practice_injuries(
         let exposure = if role == Role::Specialist { 0.25 } else { 1.0 };
         let spike = p.player.train.spike();
         let soft = soft_tissue(spike) * limber;
-        // Pushed back from rehab early (the takeover's trainer report, talk
-        // facts lane L8): the re-injury risk of the first weeks back.
-        let rushed = p.pro.is_none() && w.folk.rushed.iter().any(|x| x.0 == id && x.1 <= d && d < x.1.add(RUSHED_DAYS));
+        // The part he is healing from or came back from goes again more
+        // easily (engine gaps item 17), a man pushed back from rehab early
+        // most of all: he is back before it has healed.
+        let weak = w.training.weak(id, d);
         let chance = injury_chance(st.tier, pw.block, practices, contact, p.player.injury_proneness, exposure, spike)
             * (0.77 + 0.23 * limber)
             * practice_guarded(contact, soft, guard)
-            * if rushed { RUSHED_RISK } else { 1.0 };
+            * practice_weak(contact, soft, guard, weak);
         let mut rng = Rng::new(seed ^ id.wrapping_mul(0x9E37_79B1));
         if !rng.chance(chance / med) {
             continue;
         }
-        let kind = guarded_practice_kind(&mut rng, contact, soft, guard);
+        let kind = weak_practice_kind(&mut rng, contact, soft, guard, weak);
         let weeks = crate::game::sim::injury_weeks(kind, &mut rng) * (1.3 - 0.03 * p.player.game.recovery);
+        let (weeks, again) = crate::game::sim::again_weeks(weak, kind, weeks);
         let days = (weeks * 7.0).round().max(1.0) as i32;
         // A day the week practices (the six-part day: it shows when that
         // day's practice ends).
@@ -2552,8 +2642,9 @@ fn practice_injuries(
         let at = super::days::seat_practice_end(w, d.add(day));
         let hurt = Hurt { id, kind: Some(kind), from: d.add(day), until: d.add(day + days), how: "practice".into() };
         let note = format!(
-            "{name} hurt in practice: {}, out about {} day{}.",
+            "{name} hurt in practice: {}{}, out about {} day{}.",
             kind.name(),
+            if again.is_some() { " again" } else { "" },
             days,
             if days == 1 { "" } else { "s" }
         );
