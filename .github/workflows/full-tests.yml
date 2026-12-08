@@ -141,10 +141,16 @@ jobs:
         run: python3 .github/scripts/heavy_step.py -- cargo build ${{ matrix.engine }} --lib --profile test
       - name: The other libraries
         run: python3 .github/scripts/heavy_step.py --engine-built -- cargo build ${{ matrix.packages }} --lib --profile test
-      # Only units-core runs the engine's own unit tests.
+      # Only units-core runs the engine's own unit tests. Alone at -j 4 their
+      # build peaks at about 18.7 GB, 3 GB or more of it in swap, and with the
+      # compiler's four code-generation threads all working in swap the
+      # runner can starve and drop ("lost communication with the server":
+      # units-core on 2026-12-08, and the quick check on main's 415f2dd).
+      # -j 1 runs one code-generation thread at a time, so less of the build
+      # is in memory at once; it takes longer, and the binary is the same.
       - name: The engine's unit tests, built alone
         if: matrix.engine_tests
-        run: python3 .github/scripts/heavy_step.py -- cargo test ${{ matrix.engine }} --lib --no-run
+        run: python3 .github/scripts/heavy_step.py -- cargo test ${{ matrix.engine }} --lib --no-run -j 1
       # Every test binary runs even when one fails, so a run names every
       # failing test, not only the first. The game's screen tests build each
       # small world once and share it through this folder (new to each run,
