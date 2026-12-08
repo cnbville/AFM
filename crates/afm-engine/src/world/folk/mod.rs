@@ -53,6 +53,7 @@ pub mod persona;
 pub mod pitch;
 pub mod pledge;
 pub mod press;
+pub mod program_family;
 pub mod promise;
 pub mod pulls;
 pub mod reach;

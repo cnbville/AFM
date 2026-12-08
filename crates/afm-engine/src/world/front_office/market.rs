@@ -1006,6 +1006,8 @@ fn move_family(w: &mut World, e: Employer) {
         // Someone you're engaged to decides too (lane CL4); a spouse comes
         // with the household.
         crate::world::folk::life_events::moved(w, today, to);
+        // A new spouses' circle, and your son changes schools (lane CL6).
+        crate::world::folk::program_family::moved(w, today, e);
     }
 }
 

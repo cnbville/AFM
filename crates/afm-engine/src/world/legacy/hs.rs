@@ -235,7 +235,10 @@ fn support_now(w: &World, h: usize) -> f32 {
     };
     let years = super::ambitions::years_at(w, team) as f64;
     let trust = super::boss_trust(w) as f64;
-    (30.0 + 35.0 * pct + 15.0 * older + 4.0 * post + 4.0 * rivalry + years.min(10.0) + 10.0 * (trust - 0.5))
+    // The stands on your son starting over a better player (coach life
+    // CL6): "daddy ball".
+    let stands = crate::world::folk::program_family::daddy_ball(w, h) as f64;
+    (30.0 + 35.0 * pct + 15.0 * older + 4.0 * post + 4.0 * rivalry + years.min(10.0) + 10.0 * (trust - 0.5) - stands)
         .clamp(0.0, 100.0) as f32
 }
 
@@ -331,7 +334,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     // Your son starts ninth grade: on your roster.
     if d == Date::ymd(year, 8, 1) {
-        son_arrives(w, h);
+        son_arrives(w, h, true);
     }
     // The class signs: your placement record.
     if d == w.dates.signing_day.add(1) {
@@ -594,9 +597,11 @@ pub(crate) fn reach_steps(w: &World, set: Date) -> [bool; 5] {
     ]
 }
 
-/// Your son starts ninth grade at your school: one of the freshmen is
-/// him, by name, from now on.
-fn son_arrives(w: &mut World, h: usize) {
+/// Your son starts ninth grade at school `h`: one of the freshmen is him,
+/// by name, from now on. `yours` when it is your own school; at any other
+/// seat it is the high school in your town (coach life CL6,
+/// `program_family::hs_for`).
+pub(crate) fn son_arrives(w: &mut World, h: usize, yours: bool) {
     let Some(c) = w.career.as_ref() else { return };
     if w.legacy.hs.son.is_some() {
         return;
@@ -628,12 +633,12 @@ fn son_arrives(w: &mut World, h: usize) {
     w.rename(i, full.clone());
     let id = w.people[i].player.id;
     w.legacy.hs.son = Some((k as u32, id));
-    memo(
-        w,
-        "legacy-son",
-        format!("{full} is a freshman"),
-        vec![format!("{full} starts ninth grade at {}. He's on your roster now.", w.school_name(h))],
-    );
+    let line = if yours {
+        format!("{full} starts ninth grade at {}. He's on your roster now.", w.school_name(h))
+    } else {
+        format!("{full} starts ninth grade at {} and goes out for the football team.", w.school_name(h))
+    };
+    memo(w, "legacy-son", format!("{full} is a freshman"), vec![line]);
 }
 
 /// The Son ambition's steps.

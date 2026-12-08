@@ -139,7 +139,20 @@ Cain, 2026-12-05: "agreed, start building when it's the right time". Each lane i
   10. The health roll reads the stress you carried over the last 12 weeks, not this week's alone.
   11. The more stress carried past 0.5, the more of an episode is leave or the warning: a few days 55% down to about 43%.
   12. The film room's Home life cell reads your home reading, not the film room's wear (it showed "Missing you" from wear).
-- **CL6 The family in the program:** official-visit dinners, Thanksgiving, the spouses' circle, your son on the roster.
+- **CL6 The family in the program:** official-visit dinners, Thanksgiving, the spouses' circle, your son on the roster. Built 2026-12-08 (`world/folk/program_family.rs`; how it works in `docs/reference/how-it-works/people.md`, "Your family in the program"; tests in `tests/program_family.rs`). Claude's picks there under Cain's proxy, proposed, not confirmed:
+  1. The dinner is centered: an ordinary evening adds nothing, because the built official weekend already holds one. Her share is (0.3 x her warmth + 0.2 x home) x how much his family decides (a parent or grandparent 1, he himself 0.5, his trainer 0.4), at most half the weekend's pull either way (0.01 of a recruit's appeal). Only the program you run as head coach; with nobody at home an assistant's wife hosts the ordinary evening.
+  2. One inbox line a visit weekend, in words, never a number.
+  3. Thanksgiving at a college or an NFL club only (high school players eat at home), and not when your team plays that day. Who can't get home: a college player more than 150 miles from home, an NFL man 23 or under. Your role sets whose table it is: the whole team, a coordinator's side, a position coach's room.
+  4. Three choices on the Monday: your house, the staff's homes, the team meal; unanswered, the staff's homes. Your table: a bond moment of 0.015 x (1 + 0.25 x her warmth), 0.8 alone, mood +0.03, +0.08 homesick. The staff's: the moment with his position coach, mood +0.02, +0.05.
+  5. She remembers hosting: glad (+0.2) unless she is cold or home is strained (-0.15).
+  6. The circle is your married assistants (their drawn families), full at eight; welcome = their share x (0.75 + 0.25 x her warmth). It needs a partner who lives with you.
+  7. Settling: the household's mood +0.003 x welcome a week for 26 weeks after a move (up to 0.08 of a move's 0.2).
+  8. A friend in the circle from six weeks on, 12% a week at full welcome.
+  9. "Hears things" is a player's hard life event he hasn't told you (sick parent, divorce, money, homesick; the last 30 days), 35% a week at full welcome, two a week at most, through his position coach's wife; it counts as known from then on. Your assistants' job talks were left out: the world decides a search's man on its day, so nothing is there to hear ahead of it.
+  10. The NFL wives' association's holiday drive on the first Sunday of December: an inbox line and three times the week's friend chance.
+  11. Your son becomes a player in the world at every seat: on August 1 of ninth grade, at the high school where you live (the biggest public school in your town, else your state), and he changes schools with you.
+  12. Your son leans to your program at 0.15 (two of a school's feel's spreads) in any role there; you still have to offer him. A senior-August inbox line says he wants to play for you.
+  13. The room at a college reads your son as your guy whatever the bond (the built favoritism costs). At your high school the stands: 2 points of the town's support for each point he is rated below the teammate he starts over (from 3, at most 6), with a line in September.
 - **CL7 AI coaches:** the same stress and health rules, and family pulls on their moves, with drawn families.
 - **CS1 The You page** and the Home strip.
 

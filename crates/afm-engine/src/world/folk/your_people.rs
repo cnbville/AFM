@@ -294,6 +294,11 @@ pub enum Saw {
     BrokePromise,
     /// You told her it's the job.
     Blamed,
+    /// The players who couldn't get home ate at your house for
+    /// Thanksgiving, and she was glad to have them (lane CL6).
+    HostedTeam,
+    /// The same, when she was worn out or things were hard at home.
+    HostedTired,
 }
 
 impl Saw {
@@ -326,6 +331,8 @@ impl Saw {
             Saw::KeptPromise => 0.4,
             Saw::BrokePromise => -0.5,
             Saw::Blamed => -0.4,
+            Saw::HostedTeam => 0.2,
+            Saw::HostedTired => -0.15,
         }
     }
 
@@ -358,6 +365,8 @@ impl Saw {
             Saw::KeptPromise => "You promised to be home more, and you were.".into(),
             Saw::BrokePromise => "You promised to be home more, and you weren't.".into(),
             Saw::Blamed => "When it was hard at home, you said it's the job.".into(),
+            Saw::HostedTeam => "Your players at the house for Thanksgiving.".into(),
+            Saw::HostedTired => "A house full of your players on Thanksgiving, when she needed a quiet day.".into(),
         }
     }
 }
@@ -596,6 +605,9 @@ pub struct People {
     /// What is coming in your life and where it stands (lane CL4): the
     /// wedding, a baby, a hard stretch at home, the nights they take.
     pub events: super::life_events::Events,
+    /// Your family's part in the program (lane CL6): the official visits'
+    /// dinners, Thanksgiving, the spouses' circle.
+    pub program: super::program_family::InProgram,
 }
 
 /// "she" or "he".

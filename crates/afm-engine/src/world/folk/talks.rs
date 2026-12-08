@@ -1264,6 +1264,8 @@ pub enum Reason {
     /// A word you left to his coach: a handed talk, or "Leave it to the
     /// position coaches" from a letter (hands-on J13).
     StaffWord,
+    /// A seat at his coach's table for Thanksgiving (coach life CL6).
+    Table = 18,
     // Live talks (the core declares them; the lanes that use them fill the
     // sizes). Their codes sit apart from the list above, so a reason a chips
     // lane adds there never takes one of their numbers in a save.
@@ -1296,6 +1298,7 @@ impl Reason {
             15 => Reason::ArrestAnger,
             16 => Reason::CoachLeft,
             17 => Reason::StaffWord,
+            18 => Reason::Table,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
             42 => Reason::RecruitLie,
@@ -1329,6 +1332,7 @@ impl Reason {
             (Reason::CoachLeft, _) => "a coach he was close to is gone",
             (Reason::StaffWord, true) => "a word from his coach",
             (Reason::StaffWord, false) => "wanted to hear it from you, not his coach",
+            (Reason::Table, _) => "a seat at the table for Thanksgiving",
             (Reason::LieSeen, _) => "found out something you told him wasn't true",
             (Reason::HardballHeard, _) => "heard what you said about him in his contract talks",
             (Reason::RecruitLie, _) => "what you told him when you recruited him wasn't true",
