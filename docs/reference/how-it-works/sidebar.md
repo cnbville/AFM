@@ -1,6 +1,8 @@
 # The sidebar: how it works today
 
-Checked against main at 3033800 on 2026-12-02 (lane N1 of the seed 402 sanity check, the sidebar from one table; lanes N3 and N4, one row of tabs and the path after a hand-over; lane N5, out of work as a seat of its own; lane K2, every row of tabs Showtime's). Your life added as Your career's second tab by coach life lane CS1 over main 0813060 on 2026-12-08.
+Checked against main at 3033800 on 2026-12-02 (lane N1 of the seed 402 sanity check, the sidebar from one table; lanes N3 and N4, one row of tabs and the path after a hand-over; lane N5, out of work as a seat of its own; lane K2, every row of tabs Showtime's).
+
+Your life added as Your career's second tab (coach life lane CS1) over main 0813060 on 2026-12-08, before it merged.
 
 ## Quick answers
 
