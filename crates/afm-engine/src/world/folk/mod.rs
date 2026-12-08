@@ -31,6 +31,7 @@ pub mod claims;
 pub mod coach_look;
 pub mod commit;
 pub mod courts;
+pub mod dating;
 pub mod dialogue;
 pub mod facts;
 pub mod fans;

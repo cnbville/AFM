@@ -40,9 +40,11 @@ function youLife(y) {
   // Your people, in words: you read them, you don't see their numbers.
   const pt = f.partner;
   const partner = pt ? `<dt>${f.status === "Married" ? "Married to" : "Engaged to"}</dt><dd>${esc(pt.name)}, ${pt.age} <span class="sub">· from ${esc(pt.from)}</span><br><small class="sub">${esc(pt.met)}${pt.married ? ` Married ${esc(pt.married)}.` : pt.engaged ? ` Engaged ${esc(pt.engaged)}.` : ""} ${esc(pt.work)}</small></dd>` : "";
+  const sg = f.seeing;
+  const seeing = sg ? `<dt>${esc(sg.stage)}</dt><dd>${esc(sg.name)}, ${sg.age} <span class="sub">· from ${esc(sg.from)}</span><br><small class="sub">${esc(sg.story)} ${esc(sg.feel)}.${sg.dates ? ` ${sg.dates} date${sg.dates === 1 ? "" : "s"}.` : ""}${sg.next ? ` Next date ${esc(sg.next)}.` : ""}</small></dd>` : "";
   const kids = f.children.length ? `<dt>Children</dt><dd>${f.children.map((c) => `${esc(c.name)}, ${c.age} <span class="sub">(${esc(c.school.toLowerCase())}${c.lives && c.lives !== "With you" ? `; ${esc(c.lives.toLowerCase())}` : ""})</span>`).join("; ")}</dd>` : "";
   const elders = (f.elders || []).length ? `<dt>Parents</dt><dd>${f.elders.map((e) => `${esc(e.who)}, ${esc(e.name)} <span class="sub">· ${esc(e.life)}</span>`).join("<br>")}</dd>` : "";
   const friends = (f.friends || []).length ? `<dt>Old friends</dt><dd>${f.friends.map((x) => `${esc(x.name)} <span class="sub">· ${esc(x.how)}</span><br><small class="sub">${esc([x.place ? `Lives in ${x.place}.` : "", x.work || ""].filter(Boolean).join(" "))}</small>`).join("<br>")}</dd>` : "";
-  const fam = `<div class="panel"><h2>At home <small>${esc(f.mood)}</small></h2><dl class="kv">${home}${partner}${kids}${elders}${friends}</dl>${log ? `<div class="items">${log}</div>` : ""}</div>`;
+  const fam = `<div class="panel"><h2>At home <small>${esc(f.mood)}</small></h2><dl class="kv">${home}${partner}${seeing}${kids}${elders}${friends}</dl>${log ? `<div class="items">${log}</div>` : ""}</div>`;
   return `<div class="grid2">${fam}<div class="panel"><h2>People who know you <small>a search calls them about you</small></h2><div class="items">${known || stEmpty("", "Nobody in the world's history yet: they come with every staff you join.")}</div></div></div>`;
 }

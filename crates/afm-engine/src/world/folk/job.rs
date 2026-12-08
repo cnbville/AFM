@@ -37,9 +37,11 @@ use crate::calendar::{Date, Level};
 use crate::world::World;
 
 /// Meetings that are yours wherever you work: your own job interviews, the
-/// calls about other jobs and the all-star invitations, and your family.
+/// calls about other jobs and the all-star invitations, your family, and
+/// someone you're seeing (a move decides whether she comes:
+/// `dating::moved`).
 pub fn yours(k: Kind) -> bool {
-    matches!(k, Kind::JobInterview | Kind::JobCall | Kind::Family)
+    matches!(k, Kind::JobInterview | Kind::JobCall | Kind::Family | Kind::Date)
 }
 
 /// Whether something dated `d` happened at the job you have now: on or

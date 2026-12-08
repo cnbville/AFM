@@ -1992,6 +1992,17 @@ pub fn ask_words_of(w: &World, him: Them, k: WantKind) -> String {
     if k == WantKind::Goals && super::makeup::kind(w, him) == super::wants::Kind::Boss {
         return "he asks what you need from him to get there".into();
     }
+    // Someone you're seeing asks as herself (coach life lane CL3).
+    if let Some(x) = crate::world::folk::dating::her_of(w, him) {
+        let she = crate::world::folk::your_people::she_he(x.her.she);
+        let her = crate::world::folk::your_people::her_his(x.her.she);
+        return match k {
+            WantKind::Time => format!("{she} asks when {she}'ll see you next"),
+            WantKind::Place => format!("{she} asks whether you see yourself staying here"),
+            WantKind::Career => format!("{she} asks how {her} own work fits with your hours"),
+            _ => format!("{she} asks where this is going"),
+        };
+    }
     ask_words(k)
 }
 
@@ -2018,6 +2029,7 @@ pub fn ask_words(k: WantKind) -> String {
         WantKind::Kids => "he asks what this means for his kids",
         WantKind::Draft => "he asks what you're hearing about him from the NFL scouts",
         WantKind::Players => "he asks whether his best players would be recruited as part of the hire",
+        WantKind::Time => "he asks when he'll see you next",
     }
     .into()
 }

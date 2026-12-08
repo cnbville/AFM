@@ -460,8 +460,24 @@ pub(crate) fn family_json(w: &World) -> Value {
             json!({ "who": who, "name": format!("{} {}", x.first, x.last), "how": how, "place": x.place.words(w), "work": work })
         })
         .collect();
+    // Someone you're seeing (coach life CL3), in words: how it's going is
+    // what you can read from her, never the number.
+    let seeing = afm_engine::world::folk::dating::seeing(w).map(|x| {
+        use afm_engine::world::folk::dating as dt;
+        json!({
+            "name": x.her.full(),
+            "age": x.her.age_on(today),
+            "from": x.her.from.words(w),
+            "stage": dt::stage_words(x),
+            "story": x.story,
+            "feel": dt::feel_words(x),
+            "dates": x.dates,
+            "next": x.next.map(date_text),
+        })
+    });
     json!({
         "status": yp::status(w),
+        "seeing": seeing,
         "spouse": yp::spouse(w).map_or(String::new(), |s| s.full()),
         "partner": partner,
         "children": children,

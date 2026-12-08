@@ -233,6 +233,16 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
             out.push((WantKind::Name, 0.3));
             out.push((WantKind::Club, 0.2));
         }
+        // Someone you're seeing (coach life lane CL3): her own wants, as
+        // lane CL2 draws them for a partner.
+        Them::Drawn(super::wants::Kind::Partner, _) => {
+            if let Some(x) = crate::world::folk::dating::her_of(w, him) {
+                let v = &x.her.wants;
+                out.push((WantKind::Time, v.time));
+                out.push((WantKind::Place, 0.6 * v.stay));
+                out.push((WantKind::Career, 0.6 * v.career));
+            }
+        }
         Them::Drawn(..) => {
             out.push((WantKind::Career, 0.4 + 0.2 * z(m.ambition)));
             out.push((WantKind::Name, 0.3 + 0.1 * z(m.ego)));
@@ -317,5 +327,6 @@ pub fn want_words(k: WantKind) -> &'static str {
         WantKind::Kids => "his kids' futures",
         WantKind::Draft => "the NFL draft: going as high as he can",
         WantKind::Players => "his best players recruited as part of the hire",
+        WantKind::Time => "time with you",
     }
 }

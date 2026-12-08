@@ -44,7 +44,7 @@ use crate::world::folk::{self as folk, Team, facts, takeover};
 /// JobCall and Family never took a typed line (nobody stored is across:
 /// a trip you go on or skip, a game director or search firm on the line,
 /// your own family), and HireReaction is the papers (`scene::NO_BOX`).
-pub const KINDS: [Kind; 19] = [
+pub const KINDS: [Kind; 20] = [
     Kind::Plan,
     Kind::Tour,
     Kind::Recruiting,
@@ -64,6 +64,7 @@ pub const KINDS: [Kind; 19] = [
     Kind::Backchannel,
     Kind::CombineTalk,
     Kind::Ground,
+    Kind::Date,
 ];
 
 /// Whether a meeting is one of these.
@@ -233,6 +234,8 @@ pub fn room(w: &World, s: &Scene) -> Option<Room> {
         // Ground's week scenes (lane G5): the coach across, your man, the
         // families on campus or a room of coaches.
         Kind::Ground => crate::world::ground::scenes::room(w, s),
+        // Someone you met, a date, her call (coach life lane CL3).
+        Kind::Date => crate::world::folk::dating::room(w, s),
         // Everyone else: the first person the meeting names, else (a
         // briefing your staff gives) your first assistant.
         _ => {
@@ -302,6 +305,7 @@ pub fn name(w: &World, who: Them) -> Option<String> {
         Them::Drawn(WhoKind::Circle, k) if k & 0xFFFF_FFFF_0000_0000 == FORMER => {
             w.formers.get((k & 0xFFFF_FFFF) as u32).map(|x| x.name.clone())
         }
+        Them::Drawn(WhoKind::Partner, _) => crate::world::folk::dating::name(w, who),
         _ => None,
     }
 }
@@ -330,6 +334,9 @@ pub fn cap(w: &World, s: &Scene, room: &Room, hits: &mut [Sized]) {
         }
         let (lo, hi) = match p.who {
             Them::Kin(..) => (PARENT_DOWN, PARENT_UP),
+            Them::Drawn(WhoKind::Partner, _) => {
+                (crate::world::folk::dating::LINE_DOWN, crate::world::folk::dating::LINE_UP)
+            }
             _ => (super::office::CAP_DOWN, super::office::CAP_UP),
         };
         let mine: Vec<usize> = (0..hits.len()).filter(|&k| hits[k].hit.on == p.who).collect();
@@ -387,6 +394,13 @@ pub fn after(w: &mut World, id: u32, room: &Room, _reading: &Reading, t: &Turn) 
             .map(|h| (h.hit.on, h.trust))
             .collect();
         crate::world::ground::scenes::after_talk(w, id, &hits);
+        return;
+    }
+    // A date: what the line did lands on how she feels (coach life lane
+    // CL3).
+    if w.folk.scenes[k].kind == Kind::Date {
+        let net: f32 = t.hits.iter().filter(|h| room.present.iter().any(|p| p.who == h.hit.on)).map(|h| h.trust).sum();
+        crate::world::folk::dating::after_talk(w, id, net);
         return;
     }
     if w.folk.scenes[k].kind != Kind::JobInterview {

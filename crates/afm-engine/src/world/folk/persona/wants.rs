@@ -53,6 +53,9 @@ pub enum Kind {
     Compliance,
     /// A reporter or a search firm (6.16, 6.17; the press waits on question 8).
     Outside,
+    /// Someone in your own life: a date, the person you're seeing (coach
+    /// life lane CL3, `folk::dating`).
+    Partner,
 }
 
 /// What a person can want (3.3). Each names the store that holds it.
@@ -102,6 +105,8 @@ pub enum WantKind {
     /// A high school coach interviewing for your staff: his best players
     /// recruited as part of the hire (talk replies item 7).
     Players,
+    /// Time with you (the person you're seeing, coach life lane CL3).
+    Time,
 }
 
 /// One of his wants today and how much it weighs for him, 0-1. An engine

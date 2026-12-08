@@ -43,6 +43,7 @@ pub fn vague(k: WantKind) -> &'static str {
         WantKind::Club | WantKind::Goals | WantKind::Booster(_) => "results",
         WantKind::Draft => "the next level",
         WantKind::Loyalty => "to belong somewhere",
+        WantKind::Time => "more of your time",
     }
 }
 
@@ -51,6 +52,7 @@ pub fn specific(k: WantKind) -> String {
     match k {
         WantKind::Kids => "clinic and camp invites for his kids".into(),
         WantKind::Players => "his best players recruited as part of the hire".into(),
+        WantKind::Time => "nights together, kept".into(),
         WantKind::Career => "a title and a clear next step".into(),
         WantKind::Scheme => "his say in the scheme, the play-calling".into(),
         WantKind::Money => "more money".into(),

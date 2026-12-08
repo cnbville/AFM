@@ -39,6 +39,7 @@ pub fn want_words(k: WantKind) -> &'static str {
         WantKind::Kids => "his kids' futures",
         WantKind::Draft => "the draft",
         WantKind::Players => "his players coming with him",
+        WantKind::Time => "time with you",
     }
 }
 
@@ -58,6 +59,13 @@ pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
         }
         for (d, m) in crate::world::ground::card::talk_lines(w, him) {
             out.push((Item::HisWord, format!("a moment he keeps ({}): \"{m}\"", claims::words::date_words(d))));
+        }
+        // Someone you're seeing remembers what you did (coach life lane
+        // CL3: lane CL2's memory, read here first).
+        if let Some(x) = crate::world::folk::dating::her_of(w, him) {
+            for (d, m) in crate::world::folk::dating::moments(w, x) {
+                out.push((Item::HisWord, format!("a moment she keeps ({}): {m}", claims::words::date_words(d))));
+            }
         }
         out.push((Item::Pride, "his pride".into()));
         return out;

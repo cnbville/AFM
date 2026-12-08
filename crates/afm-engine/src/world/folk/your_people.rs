@@ -260,6 +260,18 @@ pub enum Saw {
     StayedLate,
     /// Weeks with hardly a night at home.
     Away,
+    /// Your first date (lane CL3).
+    Date,
+    /// You cancelled a date to stay at the office.
+    Cancelled,
+    /// The calendar took a date: a trip, the team, your health.
+    Called,
+    /// You opened up about where you come from.
+    OpenedUp,
+    /// You told her it's just the two of you.
+    Exclusive,
+    /// She asked where it's going and you weren't ready.
+    NotReady,
 }
 
 impl Saw {
@@ -275,6 +287,12 @@ impl Saw {
             Saw::CameHome => 0.35,
             Saw::StayedLate => -0.3,
             Saw::Away => -0.25,
+            Saw::Date => 0.3,
+            Saw::Cancelled => -0.35,
+            Saw::Called => -0.15,
+            Saw::OpenedUp => 0.25,
+            Saw::Exclusive => 0.5,
+            Saw::NotReady => -0.4,
         }
     }
 
@@ -290,6 +308,12 @@ impl Saw {
             Saw::CameHome => "You came home for a family night in game week.".into(),
             Saw::StayedLate => "You stayed at the office on a family night.".into(),
             Saw::Away => "Weeks went by with hardly a night at home.".into(),
+            Saw::Date => "Your first date.".into(),
+            Saw::Cancelled => "You cancelled a date to stay at the office.".into(),
+            Saw::Called => "You had to cancel a date for the job.".into(),
+            Saw::OpenedUp => "You opened up about where you come from.".into(),
+            Saw::Exclusive => "You said it's just the two of you.".into(),
+            Saw::NotReady => "Asked where it was going, you weren't ready to say.".into(),
         }
     }
 }
@@ -503,6 +527,12 @@ pub struct People {
     pub children: Vec<Child>,
     pub elders: Vec<Elder>,
     pub friends: Vec<Friend>,
+    /// Someone you're seeing (lane CL3): not your partner until you're
+    /// engaged (lane CL4).
+    pub seeing: Option<super::dating::Seeing>,
+    /// The people you've dated, oldest first (the newest
+    /// `dating::DATED_KEEP`).
+    pub dated: Vec<super::dating::Dated>,
 }
 
 /// "she" or "he".
@@ -553,6 +583,8 @@ pub fn status(w: &World) -> &'static str {
     match &p.partner {
         Some(x) if x.married.is_some() => "Married",
         Some(x) if x.engaged.is_some() => "Engaged",
+        _ if p.seeing.as_ref().is_some_and(|s| s.stage == super::dating::Stage::Together) => "In a relationship",
+        _ if p.seeing.as_ref().is_some_and(|s| s.stage == super::dating::Stage::Dating) => "Dating",
         _ => match p.formers.iter().filter(|f| f.married.is_some()).max_by_key(|f| f.ended.0) {
             Some(f) if f.how == Ended::Died => "Widowed",
             Some(_) => "Divorced",
@@ -577,7 +609,16 @@ pub fn your_elders(w: &World) -> impl Iterator<Item = &Elder> {
 /// Your partner remembers what you did (design item 2): the newest
 /// `MEMORY_KEEP`, one of a kind a day.
 pub(crate) fn remember(w: &mut World, d: Date, saw: Saw) {
-    let Some(p) = w.career.as_mut().and_then(|c| c.people.partner.as_mut()) else { return };
+    // Your partner, else the person you're seeing (lane CL3).
+    let Some(p) = w.career.as_mut().and_then(|c| {
+        let ppl = &mut c.people;
+        match ppl.partner.as_mut() {
+            Some(p) => Some(p),
+            None => ppl.seeing.as_mut().filter(|s| s.stage != super::dating::Stage::Met).map(|s| &mut s.her),
+        }
+    }) else {
+        return;
+    };
     if p.memory.iter().any(|m| m.date == d && m.saw == saw) {
         return;
     }
@@ -626,20 +667,20 @@ pub fn past_known(w: &mut World) {
 }
 
 /// You, as the draws read you.
-struct Me {
-    born: Date,
-    she: bool,
-    heritage: Ethnicity,
-    surname: String,
-    home: Place,
+pub(super) struct Me {
+    pub(super) born: Date,
+    pub(super) she: bool,
+    pub(super) heritage: Ethnicity,
+    pub(super) surname: String,
+    pub(super) home: Place,
     /// Your college's town, when the profile names a college the world has.
-    college: Option<Place>,
+    pub(super) college: Option<Place>,
     /// You went to college.
-    went: bool,
+    pub(super) went: bool,
 }
 
 /// A stream of its own for each part of the draw.
-fn stream(seed: u32, part: u64) -> Rng {
+pub(super) fn stream(seed: u32, part: u64) -> Rng {
     let x = crate::world::season::key_uniform(seed as u64 ^ 0xC12F_A111_0000, part);
     Rng::new((x * u32::MAX as f64) as u32)
 }
@@ -651,7 +692,7 @@ fn first_day(w: &World, c: &Career) -> Date {
 }
 
 /// You, read from your profile and your past.
-fn me_of(w: &World, c: &Career) -> Me {
+pub(super) fn me_of(w: &World, c: &Career) -> Me {
     let today = first_day(w, c);
     let p = &c.you.profile;
     // Your birthday; a career with none reads the one a load gives it
@@ -823,7 +864,7 @@ fn first_of(full: &str) -> String {
 }
 
 /// A woman's or a man's name, by heritage and the year of birth.
-fn name_for(eth: Ethnicity, year: i32, she: bool, r: &mut Rng) -> (String, String) {
+pub(super) fn name_for(eth: Ethnicity, year: i32, she: bool, r: &mut Rng) -> (String, String) {
     let full = if she {
         crate::world::folk::cast::person_name(eth, year, true, r)
     } else {
@@ -835,7 +876,7 @@ fn name_for(eth: Ethnicity, year: i32, she: bool, r: &mut Rng) -> (String, Strin
 }
 
 /// A real town in a state, by its people (`hs_towns.csv`).
-fn town_in(w: &World, state: usize, r: &mut Rng) -> String {
+pub(super) fn town_in(w: &World, state: usize, r: &mut Rng) -> String {
     let Some(code) = w.states.get(state).map(|s| s.code.as_str()) else { return String::new() };
     let towns = crate::world::high_school::state_towns(code);
     let total: f64 = towns.iter().map(|t| t.population as f64).sum();
@@ -853,7 +894,7 @@ fn town_in(w: &World, state: usize, r: &mut Rng) -> String {
 }
 
 /// A state by where the country's kids grow up (`StateInfo::class_share`).
-fn any_state(w: &World, r: &mut Rng) -> usize {
+pub(super) fn any_state(w: &World, r: &mut Rng) -> usize {
     let total: f64 = w.states.iter().map(|s| s.class_share.max(0.0)).sum();
     let mut x = r.next() * total;
     for (k, s) in w.states.iter().enumerate() {
@@ -865,7 +906,7 @@ fn any_state(w: &World, r: &mut Rng) -> usize {
     0
 }
 
-fn place_in(w: &World, state: usize, r: &mut Rng) -> Place {
+pub(super) fn place_in(w: &World, state: usize, r: &mut Rng) -> Place {
     Place { town: town_in(w, state, r), state }
 }
 
@@ -876,7 +917,7 @@ fn day_in(year: i32, today: Date, r: &mut Rng) -> Date {
 }
 
 /// Years as days, roughly.
-fn years(y: f64) -> i32 {
+pub(super) fn years(y: f64) -> i32 {
     (y * 365.25).round() as i32
 }
 
@@ -901,7 +942,7 @@ const GAP: [(i32, i32, f64); 11] = [
     (10, 16, 0.06),
 ];
 
-fn gap(r: &mut Rng) -> i32 {
+pub(super) fn gap(r: &mut Rng) -> i32 {
     let k = r.weighted(&GAP.map(|g| ((g.0, g.1), g.2)));
     r.int(k.0, k.1)
 }
@@ -993,7 +1034,7 @@ fn other_heritage(eth: Ethnicity, r: &mut Rng) -> Ethnicity {
     }
 }
 
-fn heritage_of_spouse(me: &Me, year: i32, r: &mut Rng) -> Ethnicity {
+pub(super) fn heritage_of_spouse(me: &Me, year: i32, r: &mut Rng) -> Ethnicity {
     if r.chance(intermarries(me.heritage, year)) { other_heritage(me.heritage, r) } else { me.heritage }
 }
 
@@ -1002,7 +1043,7 @@ fn heritage_of_spouse(me: &Me, year: i32, r: &mut Rng) -> Ethnicity {
 /// and restaurants rose; the shares are Claude's reading of their chart,
 /// proposed, not confirmed). School needs you 18 or under, college 18 to 23
 /// and a college.
-fn how_met(year: i32, age: i32, went: bool, r: &mut Rng) -> Met {
+pub(super) fn how_met(year: i32, age: i32, went: bool, r: &mut Rng) -> Met {
     let t: [(Met, f64); 9] = if year < 1995 {
         [
             (Met::Friends, 0.32),
@@ -1067,7 +1108,7 @@ fn how_met(year: i32, age: i32, went: bool, r: &mut Rng) -> Met {
 /// (managers, sales, engineers and software, the trades, police and fire,
 /// trucking), each leaned toward the work a college-educated spouse holds
 /// (Claude's weights, proposed, not confirmed).
-fn work_for(she: bool, r: &mut Rng) -> Work {
+pub(super) fn work_for(she: bool, r: &mut Rng) -> Work {
     use Work as J;
     if she {
         r.weighted(&[
@@ -1122,14 +1163,14 @@ fn work_for(she: bool, r: &mut Rng) -> Work {
 /// A spouse at work (BLS, Employment Characteristics of Families 2023:
 /// both parents work in 67% of married-couple families with children).
 /// Wives 70% and husbands 93% (Claude's, from it, proposed, not confirmed).
-fn works(she: bool, r: &mut Rng) -> bool {
+pub(super) fn works(she: bool, r: &mut Rng) -> bool {
     r.chance(if she { 0.70 } else { 0.93 })
 }
 
 /// Her makeup on the people engine's scale: 10 + 3.5 z each (the spread
 /// every drawn trait has, `persona::makeup`), patience leaning against
 /// temper.
-fn makeup(r: &mut Rng) -> Makeup {
+pub(super) fn makeup(r: &mut Rng) -> Makeup {
     let mut d = || (10.0 + 3.5 * r.normal(0.0, 1.0)).clamp(1.0, 20.0);
     let temper = d();
     Makeup {
@@ -1152,7 +1193,7 @@ fn makeup(r: &mut Rng) -> Makeup {
 /// leans, proposed, not confirmed): time with you from her warmth, less
 /// with a career that pulls; staying put from her loyalty and a job that
 /// doesn't travel; her career from its standing and her ambition.
-fn wants(m: &Makeup, work: Option<Work>, r: &mut Rng) -> Wants {
+pub(super) fn wants(m: &Makeup, work: Option<Work>, r: &mut Rng) -> Wants {
     let z = Makeup::z;
     let career = match work {
         Some(j) => 0.2 + 0.6 * j.standing() + 0.25 * z(m.ambition),

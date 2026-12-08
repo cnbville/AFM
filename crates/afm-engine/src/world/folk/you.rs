@@ -66,12 +66,19 @@ pub enum Night {
     Team,
     /// Your game.
     Game,
+    /// Out on a date (lane CL3, `dating`).
+    Date,
 }
 
 impl Night {
     /// A night at home.
     pub fn home(self) -> bool {
         matches!(self, Night::Home | Night::Freed | Night::Off | Night::Resting | Night::Between)
+    }
+
+    /// A night away from the job: at home, or out on a date.
+    pub fn rest(self) -> bool {
+        self.home() || self == Night::Date
     }
 
     pub fn words(self) -> &'static str {
@@ -85,6 +92,7 @@ impl Night {
             Night::Road => "On the road",
             Night::Team => "With the team",
             Night::Game => "Game night",
+            Night::Date => "Out on a date",
         }
     }
 
@@ -99,6 +107,7 @@ impl Night {
             Night::Road => "road",
             Night::Team => "team",
             Night::Game => "game",
+            Night::Date => "date",
         }
     }
 }
@@ -113,6 +122,9 @@ pub struct Week {
     pub office: u8,
     pub road: u8,
     pub team: u8,
+    /// Nights out on a date (lane CL3).
+    #[serde(default)]
+    pub out: u8,
     /// Hours in the building.
     pub hours: f32,
     /// The readings as the week ended.
@@ -333,6 +345,12 @@ fn fixed(w: &World, d: Date, days: &Days) -> Option<Night> {
     None
 }
 
+/// No game, trip, camp, hotel, holiday or doctor's orders takes the night:
+/// a night a date can go on (lane CL3).
+pub(crate) fn free_night(w: &World, d: Date) -> bool {
+    fixed(w, d, &Days::of(w)).is_none()
+}
+
 /// A night on the road: your recruiting day that goes on to the next day or
 /// flies, a trip of yours to a game, a pro day or a workout, the combine
 /// week, the team camp you took your high school to.
@@ -364,14 +382,38 @@ fn road(w: &World, d: Date, level: Level, me: usize) -> bool {
 /// hours you host past what a week carries, less the nights your staff took
 /// off you.
 pub fn week_hours(w: &World, mon: Date) -> f32 {
-    let work = crate::world::scouting::film::time::week_work(w).hours();
-    (work + crate::world::ground::week::booked_over(w, mon) - freed_hours(w, mon)).max(0.0)
+    (base_hours(w, mon) - date_hours(w, mon)).max(0.0)
 }
 
-/// The film hours the nights your staff took off you cost the week of
-/// `mon` (the one ledger: `scouting::film::time`).
+/// The week's hours before its date nights.
+fn base_hours(w: &World, mon: Date) -> f32 {
+    let work = crate::world::scouting::film::time::week_work(w).hours();
+    work + crate::world::ground::week::booked_over(w, mon) - staff_hours(w, mon)
+}
+
+/// The film hours the nights your staff took off you and your date nights
+/// cost the week of `mon` (the one ledger: `scouting::film::time`).
 pub fn freed_hours(w: &World, mon: Date) -> f32 {
+    staff_hours(w, mon) + date_hours(w, mon)
+}
+
+fn staff_hours(w: &World, mon: Date) -> f32 {
     life(w).map_or(0.0, |l| l.freed.iter().filter(|&&d| monday(d) == mon).count() as f32 * NIGHT_HOURS)
+}
+
+/// A date in the week of `d` takes one of its late nights: the week owes
+/// late nights (lane CL3).
+pub fn date_costs(w: &World, d: Date) -> bool {
+    office_nights(base_hours(w, monday(d))) > 0
+}
+
+/// What the week's date nights cost: a late night's hours each, in a week
+/// that owes late nights; nothing in a light week.
+fn date_hours(w: &World, mon: Date) -> f32 {
+    if !date_costs(w, mon) {
+        return 0.0;
+    }
+    super::dating::date_nights(w, mon) as f32 * NIGHT_HOURS
 }
 
 /// Late nights at the office the week's hours make.
@@ -392,7 +434,7 @@ fn by_hours(w: &World, d: Date, days: &Days) -> Night {
     let spent = life(w)
         .map_or(0, |l| l.nights.iter().filter(|(x, n)| *x >= mon && *x < d && *n == Night::Office).count() as u32);
     let mut left = want.saturating_sub(spent);
-    let freed = |x: Date| life(w).is_some_and(|l| l.freed.contains(&x));
+    let freed = |x: Date| life(w).is_some_and(|l| l.freed.contains(&x)) || super::dating::date_tonight(w, x);
     for wd in LATE_ORDER {
         if left == 0 {
             break;
@@ -417,6 +459,10 @@ fn night_of(w: &World, d: Date, days: &Days) -> (Night, bool) {
     }
     if life(w).is_some_and(|l| l.freed.contains(&d)) {
         return (Night::Freed, false);
+    }
+    // A date planned or kept tonight (lane CL3).
+    if super::dating::date_tonight(w, d) {
+        return (Night::Date, false);
     }
     (by_hours(w, d, days), false)
 }
@@ -463,6 +509,7 @@ pub fn home_tonight(w: &mut World) -> Result<String, String> {
         Night::Road => return Err("You're on the road tonight.".into()),
         Night::Team => return Err("You're with the team tonight.".into()),
         Night::Game => return Err("It's game night.".into()),
+        Night::Date => return Err("You're out tonight.".into()),
         _ => return Err("You're home tonight already.".into()),
     }
     let d = w.today;
@@ -499,6 +546,8 @@ pub(crate) fn dawn(w: &mut World, d: Date) {
             );
         }
     }
+    // A date tonight that matters is a scene (lane CL3).
+    super::dating::dawn(w, d);
     let plan = night_of(w, d, &Days::of(w));
     if let Some(c) = w.career.as_mut() {
         c.life.plan = Some((d, plan.0, plan.1));
@@ -527,8 +576,11 @@ pub(crate) fn night(w: &mut World, d: Date) {
         l.nights.push((d, n));
         l.freed.retain(|x| x.days_to(d) < 14);
     }
+    // A date kept or lost, someone new (lane CL3).
+    super::dating::night(w, d, n);
     if d.weekday() == Weekday::Sun {
         week_turns(w, d);
+        super::dating::week(w, d);
     }
 }
 
@@ -623,6 +675,8 @@ fn week_turns(w: &mut World, d: Date) {
     let home = count(&|x: Night| x.home());
     let office = count(&|x| x == Night::Office);
     let road = count(&|x| x == Night::Road);
+    let out = count(&|x| x == Night::Date);
+    let rested = count(&|x: Night| x.rest());
     let team = count(&|x| matches!(x, Night::Team | Night::Game));
     let idle = count(&|x| matches!(x, Night::Resting | Night::Between)) as f32;
     // A week you didn't work all of counts its hours for the days you did.
@@ -642,7 +696,7 @@ fn week_turns(w: &mut World, d: Date) {
     l.stress = (l.stress + 0.3 * (target - l.stress) + bump).clamp(0.02, 0.98);
     // Energy: the hours past a light week wear it down, nights at home
     // bring it back, and so does sleep alone a little.
-    let rest = home as f32 / n;
+    let rest = rested as f32 / n;
     let load = ((hours - OFFICE_FREE) / 40.0).max(0.0) * (n / 7.0);
     l.energy = (l.energy - 0.06 * load + (0.03 + 0.2 * rest) * (1.0 - l.energy)).clamp(0.05, 1.0);
     // Home: the household's mood, and the time you give the people you live
@@ -661,6 +715,7 @@ fn week_turns(w: &mut World, d: Date) {
         office: office as u8,
         road: road as u8,
         team: team as u8,
+        out: out as u8,
         hours,
         stress,
         energy,

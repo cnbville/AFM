@@ -230,6 +230,11 @@ pub fn makeup(w: &World, him: Them) -> Makeup {
         Them::Cast(r, _) => cast_makeup(w, r, him),
         Them::Agent(a) if a < w.market.agents.len() => agent(w, a, him),
         Them::ProScout(k) => scout(w, k, him),
+        // Someone you're seeing: her own, drawn the night you met (coach
+        // life lane CL3).
+        Them::Drawn(Kind::Partner, _) => {
+            crate::world::folk::dating::her_of(w, him).map_or_else(|| drawn_makeup(w, him), |x| x.her.makeup)
+        }
         _ => drawn_makeup(w, him),
     }
 }
@@ -443,6 +448,9 @@ pub fn trust(w: &World, him: Them) -> f64 {
         }
         Them::Cast(r, term) => mine.trust_of(r.key(term)).map_or(0.5, |t| t as f64),
         Them::Agent(_) => w.folk.live.word_of(key(him)) as f64,
+        // Someone you're seeing: how she feels about it (coach life lane
+        // CL3).
+        Them::Drawn(Kind::Partner, _) => crate::world::folk::dating::her_of(w, him).map_or(0.45, |x| f64::from(x.feel)),
         Them::ProScout(_) | Them::Drawn(..) => mine.trust_of(key(him)).map_or(0.45, |t| t as f64),
     }
 }

@@ -38,6 +38,7 @@ pub fn who(w: &World, him: Them, room: &Room) -> Who {
     let id = match him {
         Them::Player(id) => id,
         Them::Coach(c) if w.coaches.get(c).is_some() => return coach(w, c, him, room),
+        Them::Drawn(super::super::wants::Kind::Partner, _) => return partner(w, him, room),
         _ => return other(w, him, room),
     };
     let Some(i) = folk::person(w, id) else { return Who::default() };
@@ -206,6 +207,41 @@ fn coach(w: &World, c: usize, him: Them, room: &Room) -> Who {
         background,
         personality: makeup_words(&m),
         mood: String::new(),
+        football,
+        own_game: Vec::new(),
+        known_you: known(w, him),
+        swears: swears_with(w, him, room, &m),
+    }
+}
+
+/// Someone you're seeing (coach life lane CL3): her age, where she's
+/// from, her work and how you met, her makeup in her own words, how she
+/// feels about it in a band, and whether she follows football.
+fn partner(w: &World, him: Them, room: &Room) -> Who {
+    let Some(x) = crate::world::folk::dating::her_of(w, him) else { return other(w, him, room) };
+    let m = x.her.makeup;
+    let she = x.her.she;
+    let personality = makeup_words(&m)
+        .into_iter()
+        .map(|p| if she { p.replace("he matters", "she matters").replace("his people", "her people") } else { p })
+        .collect();
+    let mood = match x.feel {
+        f if f >= 0.7 => "happy with how this is going, and it shows",
+        f if f >= 0.55 => "glad to be here",
+        f if f >= 0.45 => "still making up your mind about this",
+        _ => "unsure about this, and a little distant",
+    }
+    .to_string();
+    let football = if x.football {
+        "you like football and follow the coach's team"
+    } else {
+        "not much of a football fan: the coach's job is new to you"
+    }
+    .to_string();
+    Who {
+        background: crate::world::folk::dating::background(w, x),
+        personality,
+        mood,
         football,
         own_game: Vec::new(),
         known_you: known(w, him),

@@ -999,6 +999,11 @@ fn move_family(w: &mut World, e: Employer) {
     if !first && let Some(s) = to {
         crate::world::folk::your_people::remember(w, today, crate::world::folk::your_people::Saw::Moved(s));
     }
+    // Someone you're seeing (lane CL3): early on it ends; together, she
+    // decides whether to come.
+    if !first {
+        crate::world::folk::dating::moved(w, today, to);
+    }
 }
 
 // ---------------------------------------------------------------------------

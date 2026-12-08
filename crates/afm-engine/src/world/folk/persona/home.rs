@@ -275,8 +275,84 @@ pub fn bits(w: &World, him: Them) -> Vec<Bit> {
         Them::Player(id) => folk::person(w, id).map_or_else(Vec::new, |i| player(w, i, him)),
         Them::Kin(id, k) => folk::person(w, id).map_or_else(Vec::new, |i| kin(w, i, k)),
         Them::Coach(c) if w.coaches.get(c).is_some() && you(w) != Some(c) => coach(w, c),
+        Them::Drawn(super::wants::Kind::Partner, _) => partner(w, him),
         _ => drawn_family(w, him, age_of(w, him)),
     }
+}
+
+/// Someone you're seeing (coach life lane CL3): what is stored about her
+/// (where she grew up, her work, her best friend, how you met), and her
+/// family and days drawn from her key, the same every time.
+fn partner(w: &World, him: Them) -> Vec<Bit> {
+    use Layer::*;
+    let Some(x) = crate::world::folk::dating::her_of(w, him) else { return Vec::new() };
+    let h = &x.her;
+    let she = if h.she { "She" } else { "He" };
+    let her = if h.she { "her" } else { "his" };
+    let mut r = rng(w, him, 9);
+    let mut out = vec![bit(200, Surface, format!("{she} grew up in {}", h.from.words(w)), HOMETOWN)];
+    match h.work {
+        Some(j) => out.push(bit(201, Surface, format!("{she} {}", j.words()), WORK)),
+        None => out.push(bit(201, Surface, format!("{she} is between jobs right now"), WORK)),
+    }
+    if let Some(p) = h.friends.first() {
+        out.push(bit(
+            202,
+            Surface,
+            format!("{her} best friend since school is {}", p.first),
+            &["friend", "friends", "best"],
+        ));
+        if let Some(b) = out.last_mut() {
+            b.words = cap(&b.words);
+        }
+    }
+    let born = h.born.year();
+    let mom = woman(h.heritage, born - 27 - r.int(0, 6), &mut r);
+    let sibs = match r.next() {
+        x if x < 0.2 => "no brothers or sisters".to_string(),
+        x if x < 0.55 => "one brother".to_string(),
+        x if x < 0.8 => "a sister".to_string(),
+        _ => "two brothers".to_string(),
+    };
+    out.push(bit(
+        203,
+        Surface,
+        format!("{her} mother is {mom}, and {} has {sibs}", if h.she { "she" } else { "he" }),
+        PARENTS,
+    ));
+    if let Some(b) = out.last_mut() {
+        b.words = cap(&b.words);
+    }
+    let off = *r.pick(&[
+        "runs on the weekends",
+        "is in a book club with friends from work",
+        "goes home to see family when she can",
+        "loves trying new restaurants",
+        "hikes when the weather lets her",
+        "plays in a rec volleyball league",
+    ]);
+    let off = if h.she { off.to_string() } else { off.replace("she", "he").replace(" her", " him") };
+    out.push(bit(204, Surface, format!("{she} {off}"), DAY_OFF));
+    if x.her.wants.time >= 0.6 {
+        out.push(bit(
+            210,
+            Feelings,
+            format!("{she} knows what a coach's hours are, and it worries {}", if h.she { "her" } else { "him" }),
+            FEEL,
+        ));
+    }
+    if r.chance(0.4) {
+        out.push(bit(
+            220,
+            Troubles,
+            format!("{her} last relationship ended badly, and {} is careful now", if h.she { "she" } else { "he" }),
+            LOVE,
+        ));
+        if let Some(b) = out.last_mut() {
+            b.words = cap(&b.words);
+        }
+    }
+    out
 }
 
 fn bit(key: u16, layer: Layer, words: String, tags: &'static [&'static str]) -> Bit {
