@@ -401,6 +401,13 @@ pub(crate) fn family_json(w: &World) -> Value {
             "married": s.married.map(afm_engine::calendar::date_words_year),
             "engaged": s.engaged.filter(|_| s.married.is_none()).map(afm_engine::calendar::date_words_year),
             "work": work,
+            // Coach life CL4: the wedding still to come, a baby on the way.
+            "wedding": afm_engine::world::folk::life_events::wedding(w).map(afm_engine::calendar::date_words_year),
+            "expecting": afm_engine::world::folk::life_events::expecting(w).map(|e| {
+                let who = if e.you { "You're".to_string() } else { format!("{} is", s.first) };
+                let twins = if e.twins { "Twins are" } else { "The baby is" };
+                format!("{who} expecting. {twins} due {}.", afm_engine::calendar::date_words_year(e.due))
+            }),
         })
     });
     let children: Vec<Value> = yp::children(w)
@@ -425,7 +432,11 @@ pub(crate) fn family_json(w: &World) -> Value {
             })
         })
         .collect();
-    let first = yp::partner(w).map(|s| s.first.clone()).unwrap_or_default();
+    // Her parents: your partner's, or your late spouse's (coach life CL4).
+    let first = yp::partner(w)
+        .map(|s| s.first.clone())
+        .or_else(|| people.and_then(|p| p.formers.last()).map(|f| f.first.clone()))
+        .unwrap_or_default();
     let elders: Vec<Value> = people
         .map(|p| p.elders.as_slice())
         .unwrap_or_default()

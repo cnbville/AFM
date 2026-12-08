@@ -39,7 +39,7 @@ function youLife(y) {
   const home = f.home ? `<dt>Home</dt><dd>${esc(f.home)}${f.since ? ` since ${f.since}` : ""}${f.moves ? ` · moved ${f.moves} time${f.moves === 1 ? "" : "s"} for football` : ""}</dd>` : "";
   // Your people, in words: you read them, you don't see their numbers.
   const pt = f.partner;
-  const partner = pt ? `<dt>${f.status === "Married" ? "Married to" : "Engaged to"}</dt><dd>${esc(pt.name)}, ${pt.age} <span class="sub">· from ${esc(pt.from)}</span><br><small class="sub">${esc(pt.met)}${pt.married ? ` Married ${esc(pt.married)}.` : pt.engaged ? ` Engaged ${esc(pt.engaged)}.` : ""} ${esc(pt.work)}</small></dd>` : "";
+  const partner = pt ? `<dt>${f.status === "Married" ? "Married to" : "Engaged to"}</dt><dd>${esc(pt.name)}, ${pt.age} <span class="sub">· from ${esc(pt.from)}</span><br><small class="sub">${esc(pt.met)}${pt.married ? ` Married ${esc(pt.married)}.` : pt.engaged ? ` Engaged ${esc(pt.engaged)}.` : ""}${pt.wedding ? ` The wedding is ${esc(pt.wedding)}.` : ""} ${esc(pt.work)}${pt.expecting ? `<br>${esc(pt.expecting)}` : ""}</small></dd>` : "";
   const sg = f.seeing;
   const seeing = sg ? `<dt>${esc(sg.stage)}</dt><dd>${esc(sg.name)}, ${sg.age} <span class="sub">· from ${esc(sg.from)}</span><br><small class="sub">${esc(sg.story)} ${esc(sg.feel)}.${sg.dates ? ` ${sg.dates} date${sg.dates === 1 ? "" : "s"}.` : ""}${sg.next ? ` Next date ${esc(sg.next)}.` : ""}</small></dd>` : "";
   const kids = f.children.length ? `<dt>Children</dt><dd>${f.children.map((c) => `${esc(c.name)}, ${c.age} <span class="sub">(${esc(c.school.toLowerCase())}${c.lives && c.lives !== "With you" ? `; ${esc(c.lives.toLowerCase())}` : ""})</span>`).join("; ")}</dd>` : "";

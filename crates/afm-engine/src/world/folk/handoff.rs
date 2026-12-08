@@ -407,6 +407,10 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
             skip("Go back to work", "You never answer him. You're back at work when he clears you.")
                 .hold("Your answer", "Rest, keep coaching, or step away: only you can say.")
         }
+        Kind::Family if s.a == super::life_events::EVENT => {
+            let (label, text, hold, what) = super::life_events::hand_words(s.b);
+            skip(label, text).hold(hold, what)
+        }
         Kind::Family => skip("Let it slide", "The week gets away from you. Nothing else moves.")
             .gets(&["Time at home, and what it settles."])
             .hold("Your time", "Costs hours of your week."),

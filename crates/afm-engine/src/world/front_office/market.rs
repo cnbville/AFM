@@ -1003,6 +1003,9 @@ fn move_family(w: &mut World, e: Employer) {
     // decides whether to come.
     if !first {
         crate::world::folk::dating::moved(w, today, to);
+        // Someone you're engaged to decides too (lane CL4); a spouse comes
+        // with the household.
+        crate::world::folk::life_events::moved(w, today, to);
     }
 }
 
