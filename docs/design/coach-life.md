@@ -89,7 +89,7 @@ Why it happened: the people design (2026-10-19, topic 13, "Your own life") plann
 ## Lanes (agreed)
 
 Cain, 2026-12-05: "agreed, start building when it's the right time". Each lane in its own thread, started by the coordinator. CL1 fits the evening pool to the coach's day if that thread has built first.
-- **CL1 You:** the three readings, the weekly health roll for you, the evening pool.
+- **CL1 You:** the three readings, the weekly health roll for you, the evening pool. Built 2026-12-07 (`world/folk/you.rs`; how it works in `docs/reference/how-it-works/people.md`, "Your own life"). Claude's picks there, proposed, not confirmed: a late night for every 5 hours past a 55-hour week, in the order Monday to Wednesday, Sunday, Thursday, Saturday, Friday; the hotel the night before a college or pro game; a night your staff takes costs 5 of the week's film hours; the job's weight by level and role, losing and a boss losing faith as stress's target; energy and home's weekly steps; topic 13's risk for you without the temper term (you have no hidden traits); out, your staff's best man coaches your games and they stay on your record; "Step down" asks first and is the only way your health ends a job. The coach's day (40) was not built yet, so it fits to this pool when it is.
 - **CL2 Your people:** your partner (or none), children, parents, an old teammate and a friend, stored on your seat.
 - **CL3 Meeting someone:** people in your town, the ways you meet, dating as live talks.
 - **CL4 Life events:** engagement, wedding, children, anniversaries, parents aging, breakups and divorces.

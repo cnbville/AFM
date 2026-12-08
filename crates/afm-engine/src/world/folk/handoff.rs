@@ -403,6 +403,10 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
         .gives(&["Choosing whether he waits or plays through it."])
         .gets(&["Your say on the opinion and what you do with it."])
         .hold("Your say", "Wait for the opinion, or push him back early."),
+        Kind::Family if s.a == super::you::PUSH => {
+            skip("Go back to work", "You never answer him. You're back at work when he clears you.")
+                .hold("Your answer", "Rest, keep coaching, or step away: only you can say.")
+        }
         Kind::Family => skip("Let it slide", "The week gets away from you. Nothing else moves.")
             .gets(&["Time at home, and what it settles."])
             .hold("Your time", "Costs hours of your week."),

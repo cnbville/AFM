@@ -182,6 +182,8 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
             let (n, t) = ops();
             (Head::Memo, n, t, s.title.clone(), vec!["The veterans have their plans for the rookies. You'll want to set the limits before they do.".into()], PLAYERS)
         }
+        // Your doctor's push (coach life CL1).
+        Kind::Family if s.a == super::you::PUSH => (Head::Email, "Your doctor".into(), "Physician".into(), s.title.clone(), vec!["Come see me when you're out of the hospital. We need to talk about the job.".into()], PEOPLE),
         Kind::Family => (Head::Email, "Home".into(), "Family".into(), s.title.clone(), vec!["Call when you get a minute. It's not football.".into()], PEOPLE),
         Kind::OneOnOne if s.stops => {
             let (n, t) = ops();

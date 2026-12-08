@@ -1694,6 +1694,9 @@ pub(crate) fn coach_caller(w: &World, who: Option<usize>, slot: usize) -> Caller
 /// or the head coach without one; you, as head coach, when you call that
 /// side yourself.
 pub(crate) fn play_caller(w: &World, coordinator: Option<usize>, head: Option<usize>, offense: bool) -> Option<usize> {
+    // You out on your doctor's orders call nothing (coach life CL1).
+    let here = |c: &usize| !super::folk::you::away(w, *c);
+    let (coordinator, head) = (coordinator.filter(here), head.filter(here));
     let yours = head.and_then(|h| w.coaches[h].yours);
     match yours {
         Some(y) if (if offense { y.calls_offense } else { y.calls_defense }) => head,
@@ -1743,8 +1746,10 @@ pub(crate) fn coach_relationships(w: &World, c: Option<usize>) -> f64 {
 pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<GameTeam> {
     let inst = prog.installed;
     // The coach on the sideline: an interim after his head coach left in
-    // season (the Jan 1 start; part B 45), else the head coach.
-    let head = prog.sideline.or(prog.head_coach);
+    // season (the Jan 1 start; part B 45), else the head coach, unless he is
+    // you out on your doctor's orders (coach life CL1).
+    let head =
+        super::folk::you::head_for(w, super::coach::Employer::College(prog.id), prog.sideline.or(prog.head_coach));
     let (seat, rel) = (w.seat_program(prog.id), coach_relationships(w, head));
     // What the playbook leans on (plays and tactics topic 4): families the
     // team runs a lot get the reps, the rest are known less well. Its own

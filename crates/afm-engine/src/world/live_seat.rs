@@ -209,14 +209,20 @@ impl World {
         {
             return Some(c);
         }
-        self.nfl[t].head_coach
+        // You out on your doctor's orders: your better-regarded coordinator
+        // has the games (coach life CL1).
+        super::folk::you::head_for(self, super::coach::Employer::Nfl(t), self.nfl[t].head_coach)
     }
 
     /// Your game today as the day will play it, if you have one on the
     /// engine (section 9). Under an interim it is his game, not yours.
     pub fn seat_setup_today(&self) -> Option<SeatSetup> {
-        // Booked already: today's game is over.
-        if self.seat_kept_on(self.today).is_some() || self.seat_interim().is_some() {
+        // Booked already: today's game is over. Out on your doctor's
+        // orders, it is your staff's (coach life CL1).
+        if self.seat_kept_on(self.today).is_some()
+            || self.seat_interim().is_some()
+            || super::folk::you::out_now(self).is_some()
+        {
             return None;
         }
         let (level, t) = self.seat_team()?;

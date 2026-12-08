@@ -872,6 +872,8 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
     match s.kind {
         Kind::SecondOpinion => opinion_open(w, s),
         Kind::StarPower => star_open(w, s),
+        // Your doctor's push (coach life CL1).
+        Kind::Family if s.a == super::you::PUSH => super::you::push_open(w, s),
         Kind::Family => home_open(w, s),
         _ => s.end(),
     }
@@ -881,6 +883,7 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, _picked: &Pick) {
     match s.kind {
         Kind::SecondOpinion => opinion_answer(w, s, code),
         Kind::StarPower => star_answer(w, s, code),
+        Kind::Family if s.a == super::you::PUSH => super::you::push_answer(w, s, code),
         Kind::Family => home_answer(w, s, code),
         _ => s.end(),
     }
@@ -900,6 +903,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
             s.outcome.push("You never got back to him. He took that as an answer.".into());
             talks::mood_event(w, s.a as u32, Reason::Talk, -0.12);
         }
+        Kind::Family if s.a == super::you::PUSH => super::you::push_hand(w, s),
         Kind::Family => {
             s.handed = Some("nobody".into());
             s.outcome.push("The week got away from you.".into());
