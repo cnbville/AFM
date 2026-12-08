@@ -971,6 +971,8 @@ pub(crate) fn nfl_coordinator(w: &World, t: usize) -> Option<usize> {
     [team.oc, team.dc]
         .into_iter()
         .flatten()
+        // Never a man out on his doctor's orders (coach life CL7).
+        .filter(|&c| !super::you::away(w, c))
         .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation))
 }
 

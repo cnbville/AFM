@@ -251,15 +251,17 @@ pub(crate) fn out_on(w: &World, d: Date) -> Option<Out> {
     life(w)?.out.filter(|o| d >= o.from && d < o.back)
 }
 
-/// Coach `c` is you, out on your doctor's orders today.
+/// Coach `c` is out on his doctor's orders today: you (lane CL1), or an AI
+/// coach on leave on the same rules (lane CL7, `coach_life::out`).
 pub(crate) fn away(w: &World, c: usize) -> bool {
-    w.career.as_ref().is_some_and(|k| k.coach == c) && out_now(w).is_some()
+    if w.career.as_ref().is_some_and(|k| k.coach == c) { out_now(w).is_some() } else { super::coach_life::out(w, c) }
 }
 
-/// The head coach who runs a team's game: `head`, unless he is you and out,
-/// when your staff's best man coaches it (at a college the interim's pick,
-/// at an NFL club the better-regarded coordinator, at another league's club
-/// the coordinator; a high school's staff coaches it without a head).
+/// The head coach who runs a team's game: `head`, unless he is out on his
+/// doctor's orders (you, or an AI coach since lane CL7), when his staff's
+/// best man coaches it (at a college the interim's pick, at an NFL club the
+/// better-regarded coordinator, at another league's club the coordinator; a
+/// high school's staff coaches it without a head).
 pub(crate) fn head_for(w: &World, e: Employer, head: Option<usize>) -> Option<usize> {
     match head {
         Some(h) if away(w, h) => stand_in(w, e),
@@ -267,12 +269,15 @@ pub(crate) fn head_for(w: &World, e: Employer, head: Option<usize>) -> Option<us
     }
 }
 
-/// Your staff's best man, who coaches the games while you are out.
+/// A staff's best man, who coaches the games while its head coach is out
+/// (none of them out himself).
 fn stand_in(w: &World, e: Employer) -> Option<usize> {
     match e {
         Employer::College(p) => crate::world::staff::interim(w, p),
         Employer::Nfl(t) => super::takeover::nfl_coordinator(w, t),
-        Employer::Other(f) => w.others.teams.get(f).and_then(|t| t.oc.or(t.dc)),
+        Employer::Other(f) => {
+            w.others.teams.get(f).and_then(|t| [t.oc, t.dc].into_iter().flatten().find(|&c| !away(w, c)))
+        }
         Employer::HighSchool(_) => None,
     }
 }
@@ -713,12 +718,32 @@ fn in_season(w: &World, d: Date, days: &Days) -> bool {
 
 /// Where your stress settles: the job's own weight by level and role, more
 /// in season, losing, and a boss losing faith or a seat gone hot; half of
-/// it while you're out resting.
+/// it while you're out resting. AI coaches' stress settles on the same
+/// rule (lane CL7, `coach_life::week`).
 fn target_stress(w: &World, d: Date) -> f32 {
     let Some(me) = w.career.as_ref().map(|c| c.coach) else { return 0.3 };
     // Out of work: the job hunt.
     let Some(job) = w.coaches[me].job else { return 0.3 };
-    let base = match job.employer {
+    let days = Days::of(w);
+    let (wins, losses) = record(w);
+    let trust = Team::seat(w).map_or(0.55, |t| super::boss::trust(w, t));
+    let faith = ((0.55 - trust) / 0.3).clamp(0.0, 1.0);
+    settles(
+        w,
+        job,
+        in_season(w, d, &days),
+        (wins, losses),
+        faith,
+        super::claims::hot_seat(w, me),
+        out_on(w, d).is_some(),
+    )
+}
+
+/// A job's own weight on the man in it (lane CL1): the NFL 0.40, the FBS
+/// 0.36, the FCS 0.30, the other colleges 0.26, another league 0.30, a high
+/// school 0.24.
+pub(crate) fn job_weight(w: &World, e: Employer) -> f32 {
+    match e {
         Employer::Nfl(_) => 0.40,
         Employer::College(p) => match w.programs[p].division {
             crate::world::data::Division::FBS => 0.36,
@@ -727,15 +752,36 @@ fn target_stress(w: &World, d: Date) -> f32 {
         },
         Employer::Other(_) => 0.30,
         Employer::HighSchool(_) => 0.24,
-    };
-    let share = match job.role {
+    }
+}
+
+/// How much of the job's weight a role carries: a coordinator 0.75, a
+/// position coach 0.55.
+pub(crate) fn role_share(r: Role) -> f32 {
+    match r {
         Role::HeadCoach => 1.0,
         Role::OffensiveCoordinator | Role::DefensiveCoordinator => 0.75,
         Role::PositionCoach(_) => 0.55,
-    };
-    let days = Days::of(w);
-    let season = if in_season(w, d, &days) { 0.08 } else { 0.0 };
-    let (wins, losses) = record(w);
+    }
+}
+
+/// Where a coach's stress settles (lane CL1; every coach's since lane CL7):
+/// the job's weight by level and role, 0.08 more in season, losing (up to
+/// 0.3 as the share of wins falls below 0.55, full after six games), and
+/// the boss's faith going (`faith` 0-1: up to 0.35, at least 0.25 on a hot
+/// seat; by the role's share); half of it while he's out resting.
+pub(crate) fn settles(
+    w: &World,
+    job: crate::world::coach::Job,
+    season: bool,
+    (wins, losses): (u32, u32),
+    faith: f32,
+    hot: bool,
+    out: bool,
+) -> f32 {
+    let base = job_weight(w, job.employer);
+    let share = role_share(job.role);
+    let season = if season { 0.08 } else { 0.0 };
     let games = wins + losses;
     let losing = if games > 0 {
         let share_won = wins as f32 / games as f32;
@@ -743,14 +789,48 @@ fn target_stress(w: &World, d: Date) -> f32 {
     } else {
         0.0
     };
-    let trust = Team::seat(w).map_or(0.55, |t| super::boss::trust(w, t));
-    let mut heat = 0.35 * ((0.55 - trust) / 0.3).clamp(0.0, 1.0);
-    if super::claims::hot_seat(w, me) {
+    let mut heat = 0.35 * faith;
+    if hot {
         heat = heat.max(0.25);
     }
     let t = base * share + season + losing + heat * share;
-    let t = if out_on(w, d).is_some() { 0.5 * t } else { t };
+    let t = if out { 0.5 * t } else { t };
     t.clamp(0.05, 0.95)
+}
+
+/// A week's step for a coach's stress (lane CL1, home's reach lane CL5;
+/// every coach's since lane CL7): a strained home weighs on where it
+/// settles, it moves 30% of the way (coming down, faster in a good home and
+/// slower in a strained one), and the week's results land on top: 0.06 a
+/// loss, -0.03 a win.
+pub(crate) fn stress_step(stress: f32, target: f32, pull: f32, wins: u32, losses: u32) -> f32 {
+    let bump = 0.06 * losses as f32 - 0.03 * wins as f32;
+    let target = (target + HOME_WEIGHS * (-pull).max(0.0)).min(0.95);
+    let rate = if target < stress { 0.3 * (1.0 + HOME_EASES * pull) } else { 0.3 };
+    (stress + rate * (target - stress) + bump).clamp(0.02, 0.98)
+}
+
+/// A coach's yearly chance of a health episode (topic 13, lane CL1; every
+/// coach's since lane CL7): 0.004 + 0.0006 a year past 45 + 0.006 x the
+/// stress he has carried. An AI coach adds his temper (`coach_life`); you
+/// have no hidden traits.
+pub(crate) fn health_risk(age: f64, carried: f64) -> f64 {
+    0.004 + 0.0006 * (age - 45.0).max(0.0) + 0.006 * carried
+}
+
+/// What a health episode is, from a uniform `u` and the stress carried
+/// (lane CL5): 0 a few days off (55% up to a carried 0.5, down to about 43%
+/// at the most), 1 weeks of leave (35% to about 45%), 2 the doctor's
+/// warning (10% to about 13%).
+pub(crate) fn episode_kind(u: f64, carried: f64) -> u8 {
+    let few = 0.55 - 0.25 * (carried - 0.5).max(0.0);
+    if u < few {
+        0
+    } else if u < few + (1.0 - few) * 0.35 / 0.45 {
+        1
+    } else {
+        2
+    }
 }
 
 /// Sunday night: the week's nights and hours move your readings, home says
@@ -788,13 +868,10 @@ fn week_turns(w: &mut World, d: Date) {
     let pull = if alone { dated } else { home_pull(l.home, false) };
     // A week's results: a loss weighs, a win lifts a little.
     let (w0, l0) = if rec.0 + rec.1 < l.record.0 + l.record.1 { (0, 0) } else { l.record };
-    let bump = 0.06 * rec.1.saturating_sub(l0) as f32 - 0.03 * rec.0.saturating_sub(w0) as f32;
     l.record = rec;
     // A strained home weighs on you itself, and a good one takes the job's
     // stress off faster (a strained one slower).
-    let target = (target + HOME_WEIGHS * (-pull).max(0.0)).min(0.95);
-    let rate = if target < l.stress { 0.3 * (1.0 + HOME_EASES * pull) } else { 0.3 };
-    l.stress = (l.stress + rate * (target - l.stress) + bump).clamp(0.02, 0.98);
+    l.stress = stress_step(l.stress, target, pull, rec.0.saturating_sub(w0), rec.1.saturating_sub(l0));
     // Energy: the hours past a light week wear it down, nights at home
     // bring it back (more of it in a good home, less in a strained one),
     // and so does sleep alone a little.
@@ -865,22 +942,14 @@ fn health_week(w: &mut World, d: Date) {
     let Some(c) = w.career.as_ref() else { return };
     let age = c.you.age_on(d) as f64;
     let stress = built_stress(w) as f64;
-    let risk = 0.004 + 0.0006 * (age - 45.0).max(0.0) + 0.006 * stress;
+    let risk = health_risk(age, stress);
     if super::roll(w, 0x40EA ^ d.0 as u64, me as u64) >= risk / 52.0 {
         return;
     }
     let u = super::roll(w, 0x40EB ^ d.0 as u64, me as u64);
     // A few days off up to a carried stress of 0.5 (55%), down to about
     // 43% at the most: the rest is leave and the warning, 35 to 10.
-    let few = 0.55 - 0.25 * (stress - 0.5).max(0.0);
-    let kind = if u < few {
-        0
-    } else if u < few + (1.0 - few) * 0.35 / 0.45 {
-        1
-    } else {
-        2
-    };
-    episode(w, d, kind);
+    episode(w, d, episode_kind(u, stress));
 }
 
 /// Run down (lane CL5): weeks of long hours with too few nights of rest

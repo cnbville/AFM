@@ -557,7 +557,8 @@ fn fire_nfl_head(w: &mut World, t: usize, hc: usize, record: (u32, u32)) {
 }
 
 /// A club whose head coach is gone in season names its better-regarded
-/// coordinator interim head coach (never you: your own chair stays yours)
+/// coordinator interim head coach (never you: your own chair stays yours;
+/// never a man out on his doctor's orders, coach life lane CL7)
 /// through the season, a little over his coordinator's pay; Black Monday
 /// decides whether he stays (`interim_review`). Returns the news's words
 /// for him, empty with no coordinator.
@@ -566,7 +567,7 @@ pub(super) fn name_interim(w: &mut World, t: usize, record: (u32, u32)) -> Strin
     let pick = [w.nfl[t].oc, w.nfl[t].dc]
         .into_iter()
         .flatten()
-        .filter(|&c| !market::is_you(w, c))
+        .filter(|&c| !market::is_you(w, c) && !crate::world::folk::you::away(w, c))
         .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation));
     let Some(i) = pick else { return String::new() };
     let role = w.coaches[i].job.map(|j| j.role);

@@ -9,9 +9,12 @@
 //! stability.
 //!
 //! Coaches' families are drawn from the coach (never stored): a spouse,
-//! children and their ages. Their health is a state read from age and
-//! stress (the hot seat, losing): heart trouble, exhaustion, a medical leave
-//! with an interim. A serious event moves him toward retiring.
+//! children and their ages. Their stress and health run on your own rules
+//! since coach life lane CL7 (`coach_life`): stress from the job, the
+//! season, losing, the seat and home, and a weekly roll on the stress
+//! carried, his age and his temper: exhaustion, a medical leave with his
+//! staff's best man coaching, or his doctor's warning. A serious event
+//! moves him toward retiring.
 //!
 //! Rates no source publishes are Claude's picks (proposed, not confirmed).
 
@@ -95,6 +98,11 @@ pub struct Lives {
     pub opinions: Vec<(i32, u32)>,
     /// Your own life: the last family moment and how you answered it.
     pub home: Vec<(Date, String)>,
+    /// AI coaches out on their doctor's orders and the day each is back
+    /// (coach life lane CL7): his staff's best man has his games
+    /// (`you::head_for`) and his head coach calls a coordinator's side
+    /// (`season::play_caller`).
+    pub out: Vec<(u32, Date)>,
 }
 
 /// A coach's family (topic 13), drawn from his id: a spouse or not, his
@@ -370,78 +378,11 @@ fn players_week(w: &mut World, d: Date) {
     }
 }
 
-/// Weekly: coaches' health (topic 13). The risk reads age and stress (a
-/// losing season, the hot seat): heart trouble and strokes from the fifties,
-/// exhaustion at any age. Most are a few days off; some are weeks of leave
-/// with an interim; a few end in stepping away (proposed, not confirmed:
-/// about 1% of head coaches a year).
+/// Weekly: coaches' health (topic 13): the roll on your rules for every AI
+/// head coach and coordinator (coach life lane CL7, `coach_life`), then
+/// the old episodes leave the log.
 fn coaches_week(w: &mut World, d: Date) {
-    let you = w.career.as_ref().map(|c| c.coach);
-    // Keyed rolls: found on all cores, in coach order (world speed lane).
-    use rayon::prelude::*;
-    let hits: Vec<(usize, u8)> = (0..w.coaches.len())
-        .into_par_iter()
-        .with_min_len(1024)
-        .filter_map(|c| {
-            let co = &w.coaches[c];
-            let job = co.job?;
-            if Some(c) == you {
-                return None;
-            }
-            let head = job.role == crate::world::coach::Role::HeadCoach;
-            if !head
-                && !matches!(
-                    job.role,
-                    crate::world::coach::Role::OffensiveCoordinator | crate::world::coach::Role::DefensiveCoordinator
-                )
-            {
-                return None;
-            }
-            let stress = co.recent.last().map_or(0.0, |r| (-r).max(0.0))
-                + if co.wins + co.losses > 0 && co.losses > co.wins { 0.2 } else { 0.0 };
-            let age = co.age as f64;
-            let base = 0.004
-                + 0.0006 * (age - 45.0).max(0.0)
-                + 0.006 * stress
-                + 0.002 * (co.personality.temper - 10.0).max(0.0) / 10.0;
-            if super::roll(w, 0xC0A1 ^ d.0 as u64, c as u64) < base / 52.0 {
-                let u = super::roll(w, 0xC0A2 ^ d.0 as u64, c as u64);
-                let kind = if u < 0.55 {
-                    0
-                } else if u < 0.9 {
-                    1
-                } else {
-                    2
-                };
-                return Some((c, kind));
-            }
-            None
-        })
-        .collect();
-    let year = w.year;
-    for (c, kind) in hits {
-        let age = w.coaches[c].age;
-        let (what, back, serious) = match kind {
-            0 => ("was hospitalized with exhaustion and missed a few days", Some(d.add(5)), false),
-            1 => (
-                if age >= 50 { "is on medical leave after a heart procedure" } else { "is on medical leave" },
-                Some(d.add(28 + (super::roll(w, 0xC0A3, c as u64) * 28.0) as i32)),
-                false,
-            ),
-            _ => ("is stepping away for his health", None, true),
-        };
-        w.folk.life.health.push(Episode { coach: c, date: d, what: what.into(), back, serious });
-        let team = super::facts::team_of_coach(w, c);
-        let mine = team.is_some() && team == Team::seat(w);
-        let text = format!("{} {what}.", w.coaches[c].name);
-        if mine {
-            super::post_mine(w, d, Loudness::Medium, false, "people: health", &text);
-        }
-        match w.folk.life.years.iter_mut().find(|y| y.0 == year) {
-            Some(y) => y.3 += 1,
-            None => w.folk.life.years.push((year, 0, 0, 1)),
-        }
-    }
+    super::coach_life::health_week(w, d);
     let today = w.today;
     if w.logging() {
         w.log_dropped("health", w.folk.life.health.iter().filter(|e| e.date.days_to(today) >= 400));
@@ -1001,6 +942,9 @@ pub(crate) fn day(w: &mut World, d: Date) {
             rushed_week(w, d);
         }
         Weekday::Fri => coaches_week(w, d),
+        // Sunday night: every AI head coach's and coordinator's week turns
+        // on your rules (coach life lane CL7).
+        Weekday::Sun => super::coach_life::week(w, d),
         Weekday::Wed if w.seat.is_some() => {
             opinions_week(w, d);
             star_week(w, d);
@@ -1009,5 +953,6 @@ pub(crate) fn day(w: &mut World, d: Date) {
         _ => {}
     }
     w.folk.rushed.retain(|x| x.1.days_to(d) < 120);
+    w.folk.life.out.retain(|x| x.1 > d);
     let _ = Level::Nfl;
 }
