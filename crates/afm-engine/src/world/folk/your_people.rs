@@ -272,6 +272,28 @@ pub enum Saw {
     Exclusive,
     /// She asked where it's going and you weren't ready.
     NotReady,
+    /// You asked her to marry you (lane CL4).
+    Proposed,
+    /// Your wedding.
+    Wedding,
+    /// Your child was born.
+    Born,
+    /// Out together for your anniversary.
+    Anniversary,
+    /// The job took your anniversary.
+    MissedAnniversary,
+    /// You were there for her parent's funeral.
+    Funeral,
+    /// The job kept you from her parent's funeral.
+    MissedFuneral,
+    /// You went to counseling with her.
+    Counseling,
+    /// You promised to be home more, and you were.
+    KeptPromise,
+    /// You promised to be home more, and you weren't.
+    BrokePromise,
+    /// You told her it's the job.
+    Blamed,
 }
 
 impl Saw {
@@ -293,6 +315,17 @@ impl Saw {
             Saw::OpenedUp => 0.25,
             Saw::Exclusive => 0.5,
             Saw::NotReady => -0.4,
+            Saw::Proposed => 0.5,
+            Saw::Wedding => 0.5,
+            Saw::Born => 0.5,
+            Saw::Anniversary => 0.35,
+            Saw::MissedAnniversary => -0.35,
+            Saw::Funeral => 0.4,
+            Saw::MissedFuneral => -0.6,
+            Saw::Counseling => 0.3,
+            Saw::KeptPromise => 0.4,
+            Saw::BrokePromise => -0.5,
+            Saw::Blamed => -0.4,
         }
     }
 
@@ -314,6 +347,17 @@ impl Saw {
             Saw::OpenedUp => "You opened up about where you come from.".into(),
             Saw::Exclusive => "You said it's just the two of you.".into(),
             Saw::NotReady => "Asked where it was going, you weren't ready to say.".into(),
+            Saw::Proposed => "You proposed.".into(),
+            Saw::Wedding => "Your wedding day.".into(),
+            Saw::Born => "The day your child was born.".into(),
+            Saw::Anniversary => "You took the night for your anniversary.".into(),
+            Saw::MissedAnniversary => "The job took your anniversary.".into(),
+            Saw::Funeral => "You were there when a parent was buried.".into(),
+            Saw::MissedFuneral => "The job kept you from a parent's funeral.".into(),
+            Saw::Counseling => "You went to counseling together.".into(),
+            Saw::KeptPromise => "You promised to be home more, and you were.".into(),
+            Saw::BrokePromise => "You promised to be home more, and you weren't.".into(),
+            Saw::Blamed => "When it was hard at home, you said it's the job.".into(),
         }
     }
 }
@@ -353,6 +397,16 @@ pub struct Partner {
     pub friends: Vec<Pal>,
     /// What she remembers of you, oldest first (the newest `MEMORY_KEEP`).
     pub memory: Vec<Memory>,
+    /// How well you two fit, 0-1, hidden (lane CL3's, kept at the
+    /// engagement; none for a spouse from the setup page:
+    /// `life_events::fit`).
+    #[serde(default)]
+    pub fit: Option<f32>,
+    /// Living with you since (lane CL4): before the wedding when you moved
+    /// in together, else the wedding day. A spouse from the setup page
+    /// lives with you.
+    #[serde(default)]
+    pub lives_in: Option<Date>,
 }
 
 impl Partner {
@@ -484,6 +538,12 @@ pub struct Elder {
     pub place: Place,
     /// How close you are, 0-1.
     pub close: f32,
+    /// In failing health since (lane CL4): a stroke, a heart, a cancer.
+    #[serde(default)]
+    pub failing: Option<Date>,
+    /// You last went home to see them while they were failing.
+    #[serde(default)]
+    pub seen: Option<Date>,
 }
 
 /// What an old friend is to you.
@@ -533,6 +593,9 @@ pub struct People {
     /// The people you've dated, oldest first (the newest
     /// `dating::DATED_KEEP`).
     pub dated: Vec<super::dating::Dated>,
+    /// What is coming in your life and where it stands (lane CL4): the
+    /// wedding, a baby, a hard stretch at home, the nights they take.
+    pub events: super::life_events::Events,
 }
 
 /// "she" or "he".
@@ -593,11 +656,11 @@ pub fn status(w: &World) -> &'static str {
     }
 }
 
-/// Someone lives with you: your spouse, or a child 18 or under who is home
-/// with you all or half the time.
+/// Someone lives with you: your spouse, a partner you moved in with (lane
+/// CL4), or a child 18 or under who is home with you all or half the time.
 pub fn lives_with(w: &World) -> bool {
     let year = w.today.year();
-    married(w) || children(w).iter().any(|k| k.at_home(year))
+    married(w) || partner(w).is_some_and(|p| p.lives_in.is_some()) || children(w).iter().any(|k| k.at_home(year))
 }
 
 /// Your living parents (and the grandparents or foster parents who raised
@@ -1214,7 +1277,7 @@ pub(super) fn wants(m: &Makeup, work: Option<Work>, r: &mut Rng) -> Wants {
 /// marry in the offseason, the way coaches do"): June and July most, then
 /// May and the late winter (Claude's months, proposed, not confirmed), on a
 /// Saturday.
-fn wedding_day(year: i32, today: Date, r: &mut Rng) -> Date {
+pub(super) fn wedding_day(year: i32, today: Date, r: &mut Rng) -> Date {
     let m = r.weighted(&[(6u32, 0.34), (7, 0.26), (5, 0.12), (2, 0.08), (3, 0.08), (4, 0.07), (1, 0.05)]);
     let d = Date::ymd(year, m, 1).add(r.int(0, 27)).on_or_after(Weekday::Sat);
     if d >= today { today.add(-7 - r.int(0, 300)).on_or_after(Weekday::Sat).min(today.add(-1)) } else { d }
@@ -1267,23 +1330,7 @@ fn draw_partner(w: &World, me: &Me, typed: &str, she: bool, oldest: Option<i32>,
     // opposite-sex marriages took their husband's name, 14% kept their own,
     // 5% hyphenated; 92% of men kept theirs). A same-sex couple shares one
     // name half the time (Claude's, proposed).
-    let last = if !typed_last.is_empty() {
-        typed_last
-    } else {
-        match (me.she, she) {
-            (false, true) => match r.next() {
-                x if x < 0.79 => me.surname.clone(),
-                x if x < 0.93 => born_last.clone(),
-                x if x < 0.98 => format!("{born_last}-{}", me.surname),
-                _ => me.surname.clone(),
-            },
-            // You took his name (your name is his) four times in five.
-            (true, false) if r.chance(0.79) => me.surname.clone(),
-            (true, false) => born_last.clone(),
-            _ if r.chance(0.5) => me.surname.clone(),
-            _ => born_last.clone(),
-        }
-    };
+    let last = if !typed_last.is_empty() { typed_last } else { married_name(me.she, &me.surname, she, &born_last, r) };
     let last = if last.is_empty() { born_last.clone() } else { last };
     // Where she grew up: your hometown when you met in school, through
     // family or as neighbors; your college's state when you met there; else
@@ -1323,7 +1370,31 @@ fn draw_partner(w: &World, me: &Me, typed: &str, she: bool, oldest: Option<i32>,
         wants,
         friends,
         memory: Vec::new(),
+        fit: None,
+        lives_in: Some(married),
     }
+}
+
+/// Her surname once you marry (Pew Research Center, 2023: 79% of women in
+/// opposite-sex marriages took their husband's name, 14% kept their own,
+/// 5% hyphenated; 92% of men kept theirs). You took his name four times in
+/// five. A same-sex couple shares one name half the time (Claude's,
+/// proposed).
+pub(super) fn married_name(me_she: bool, my_surname: &str, she: bool, born_last: &str, r: &mut Rng) -> String {
+    let last = match (me_she, she) {
+        (false, true) => match r.next() {
+            x if x < 0.79 => my_surname.to_string(),
+            x if x < 0.93 => born_last.to_string(),
+            x if x < 0.98 => format!("{born_last}-{my_surname}"),
+            _ => my_surname.to_string(),
+        },
+        // You took his name (your name is his) four times in five.
+        (true, false) if r.chance(0.79) => my_surname.to_string(),
+        (true, false) => born_last.to_string(),
+        _ if r.chance(0.5) => my_surname.to_string(),
+        _ => born_last.to_string(),
+    };
+    if last.is_empty() { born_last.to_string() } else { last }
 }
 
 // --- A partner from before -------------------------------------------------
@@ -1359,7 +1430,7 @@ fn draw_former(me: &Me, how: Ended, oldest: Option<i32>, youngest: Option<i32>, 
 /// the time, shared 30%, with their mother 56%; a mother home 56%, shared
 /// 30%, with their father 14%. A widowed parent has them home. Brothers and
 /// sisters live together.
-fn custody(me: &Me, former: Option<&Former>, r: &mut Rng) -> Lives {
+pub(super) fn custody(me: &Me, former: Option<&Former>, r: &mut Rng) -> Lives {
     if former.is_none_or(|f| f.how == Ended::Died) {
         return Lives::Home;
     }
@@ -1438,6 +1509,8 @@ fn elder(
         died,
         place: place.clone(),
         close: close.clamp(0.05, 1.0) as f32,
+        failing: None,
+        seen: None,
     }
 }
 
@@ -1473,14 +1546,23 @@ fn draw_elders(me: &Me, raised: &str, partner: Option<&Partner>, today: Date, r:
         }
     }
     if let Some(p) = partner {
-        let mom = (mothers_age(p.born.year()) + r.normal(0.0, 5.5)).clamp(16.0, 44.0);
-        let dad = (mom + 2.8 + r.normal(0.0, 3.5)).clamp(17.0, 60.0);
-        for (kin, age) in [(Kin::Mother, mom), (Kin::Father, dad)] {
-            let close = 0.45 + r.normal(0.0, 0.2);
-            out.push(elder(kin, false, p.heritage, &p.born_last, age, p.born, p.born, &p.from, close, today, r));
-        }
+        out.extend(partner_parents(p, today, r));
     }
     out
+}
+
+/// Your partner's two parents, in her hometown (at your engagement for
+/// someone you met, lane CL4).
+pub(super) fn partner_parents(p: &Partner, today: Date, r: &mut Rng) -> Vec<Elder> {
+    let mom = (mothers_age(p.born.year()) + r.normal(0.0, 5.5)).clamp(16.0, 44.0);
+    let dad = (mom + 2.8 + r.normal(0.0, 3.5)).clamp(17.0, 60.0);
+    [(Kin::Mother, mom), (Kin::Father, dad)]
+        .into_iter()
+        .map(|(kin, age)| {
+            let close = 0.45 + r.normal(0.0, 0.2);
+            elder(kin, false, p.heritage, &p.born_last, age, p.born, p.born, &p.from, close, today, r)
+        })
+        .collect()
 }
 
 // --- Your old friends ------------------------------------------------------

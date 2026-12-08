@@ -157,6 +157,10 @@ pub struct Out {
     pub back: Date,
     /// The job you were out from (none between jobs).
     pub employer: Option<Employer>,
+    /// Out for your family, not your health (lane CL4): a baby you gave
+    /// birth to, a loss.
+    #[serde(default)]
+    pub family: bool,
 }
 
 /// You as a person (`Career::life`). A career from before this lane loads
@@ -319,6 +323,11 @@ fn fixed(w: &World, d: Date, days: &Days) -> Option<Night> {
     if level != Level::HighSchool && days.games.iter().any(|g| g.date == d.add(1)) {
         return Some(Night::Team);
     }
+    // Your life's own nights (lane CL4): the wedding and the honeymoon, a
+    // birth, a funeral, a trip home to a parent in the hospital.
+    if let Some(n) = super::life_events::fixed_night(w, d) {
+        return Some(n);
+    }
     // Sent home to rest after wearing yourself out in the film room.
     if w.scouting.film.rest_until.is_some_and(|x| d < x) && !w.sandbox(crate::world::sandbox::Switch::FreshEye) {
         return Some(Night::Resting);
@@ -434,7 +443,11 @@ fn by_hours(w: &World, d: Date, days: &Days) -> Night {
     let spent = life(w)
         .map_or(0, |l| l.nights.iter().filter(|(x, n)| *x >= mon && *x < d && *n == Night::Office).count() as u32);
     let mut left = want.saturating_sub(spent);
-    let freed = |x: Date| life(w).is_some_and(|l| l.freed.contains(&x)) || super::dating::date_tonight(w, x);
+    let freed = |x: Date| {
+        life(w).is_some_and(|l| l.freed.contains(&x))
+            || super::dating::date_tonight(w, x)
+            || super::life_events::anniversary_night(w, x)
+    };
     for wd in LATE_ORDER {
         if left == 0 {
             break;
@@ -461,7 +474,7 @@ fn night_of(w: &World, d: Date, days: &Days) -> (Night, bool) {
         return (Night::Freed, false);
     }
     // A date planned or kept tonight (lane CL3).
-    if super::dating::date_tonight(w, d) {
+    if super::dating::date_tonight(w, d) || super::life_events::anniversary_night(w, d) {
         return (Night::Date, false);
     }
     (by_hours(w, d, days), false)
@@ -536,18 +549,18 @@ pub(crate) fn dawn(w: &mut World, d: Date) {
         let me = w.career.as_ref().map(|c| c.coach);
         let same = me.and_then(|c| w.coaches[c].job).map(|j| j.employer) == o.employer;
         if o.employer.is_some() && same {
-            super::post_mine(
-                w,
-                d,
-                Loudness::Medium,
-                false,
-                "life: health",
-                "You're back at work. Your doctor cleared you this morning.",
-            );
+            let (rule, text) = if o.family {
+                ("life: family", "You're back at work this morning.")
+            } else {
+                ("life: health", "You're back at work. Your doctor cleared you this morning.")
+            };
+            super::post_mine(w, d, Loudness::Medium, false, rule, text);
         }
     }
-    // A date tonight that matters is a scene (lane CL3).
+    // A date tonight that matters is a scene (lane CL3); the day's life
+    // events (lane CL4).
     super::dating::dawn(w, d);
+    super::life_events::dawn(w, d);
     let plan = night_of(w, d, &Days::of(w));
     if let Some(c) = w.career.as_mut() {
         c.life.plan = Some((d, plan.0, plan.1));
@@ -578,9 +591,11 @@ pub(crate) fn night(w: &mut World, d: Date) {
     }
     // A date kept or lost, someone new (lane CL3).
     super::dating::night(w, d, n);
+    super::life_events::night(w, d, n);
     if d.weekday() == Weekday::Sun {
         week_turns(w, d);
         super::dating::week(w, d);
+        super::life_events::week(w, d);
     }
 }
 
@@ -802,7 +817,7 @@ pub(crate) fn episode(w: &mut World, d: Date, kind: u8) {
         ),
     };
     if let Some(c) = w.career.as_mut() {
-        c.life.out = Some(Out { from: d, back, employer: job.map(|j| j.employer) });
+        c.life.out = Some(Out { from: d, back, employer: job.map(|j| j.employer), family: false });
         c.life.health.push(Episode { date: d, kind, what: you_what.clone(), back, answer: None });
     }
     w.folk.life.health.push(super::life::Episode {
