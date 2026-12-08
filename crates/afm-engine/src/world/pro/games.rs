@@ -355,6 +355,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     team.players.iter_mut().for_each(|g| g.soft = guard);
     // The sideline's trainers and team doctors (the sideline's call).
     team.medical = crate::world::departments::sideline(w, crate::world::people::Who::Club(t)) as f32;
+    // The parts still healing (engine gaps item 17).
+    w.training.mark_weak(&mut team, w.today);
     super::super::chemistry::apply(w, &mut team, super::super::chemistry::Unit::Nfl);
     // The league's own typical men this season (realism audit, the run lean).
     team.league = w.nfl_season.as_ref().and_then(|s| s.men.clone());
@@ -1015,13 +1017,18 @@ pub(crate) fn practice_injuries(w: &mut World, d: crate::calendar::Date, clubs: 
             // A sudden jump in load (topic 7): soft tissue gives.
             let spike = p.player.train.spike();
             let load = if spike > 1.3 { 1.0 + 0.8 * (spike - 1.3) } else { 1.0 };
-            if key_uniform(seed, p.player.id as u64) >= base * prone * age * spec * plan * load * guarded {
+            // A part still healing goes again more easily (engine gaps item
+            // 17): its weight in the mix and the chance with it.
+            let weak = w.training.weak(p.player.id, d);
+            let (wmix, again) = crate::game::sim::weak_mix(&mix, weak);
+            if key_uniform(seed, p.player.id as u64) >= base * prone * age * spec * plan * load * guarded * again {
                 continue;
             }
             let mut rng = crate::rng::Rng::new((seed as u32) ^ p.player.id.wrapping_mul(0x9E37_79B1));
-            let kind = rng.weighted(&mix);
+            let kind = rng.weighted(&wmix);
             let recovery = p.player.game.recovery;
             let weeks = injury_weeks(kind, &mut rng) * (1.3 - 0.03 * recovery) * (1.0 - 0.12 * med);
+            let (weeks, _) = crate::game::sim::again_weeks(weak, kind, weeks);
             // Day by day from tomorrow (B1).
             let days = (weeks * 7.0).ceil() as u32;
             if days == 0 {

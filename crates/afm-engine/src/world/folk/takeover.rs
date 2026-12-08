@@ -2547,11 +2547,11 @@ fn rehab_back(w: &World, tier: u8, pushed: bool) -> Option<Date> {
 }
 
 /// The report's holds become real (`training.hurt`): each player in rehab
-/// is off the practice field until his day. Pushed, he is back sooner and
-/// on the trainers' watch for re-injury (`Folk.rushed`, read by your
-/// practices: `training::seat`). At a club, pushed players' time out is
-/// cut by a quarter, as a second opinion's rush (`life.rs`). Returns how
-/// many came back sooner.
+/// is off the practice field until his day. Pushed, he is back sooner on a
+/// part not yet healed, which goes again more easily in practice and games
+/// (engine gaps item 17, `sim::Weak`; `Folk.rushed` keeps the story). At a
+/// club, pushed players' time out is cut by a quarter, as a second
+/// opinion's rush (`life.rs`). Returns how many came back sooner.
 pub(crate) fn rehab_holds(w: &mut World, team: Team, pushed: bool) -> usize {
     let today = w.today;
     let mut sooner = 0;
