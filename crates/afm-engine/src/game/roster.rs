@@ -92,6 +92,11 @@ pub struct GamePlayer {
     /// in its own situation.
     #[serde(default)]
     pub craft: crate::craft::Worn,
+    /// A body part still healing from an injury he has come back from, or
+    /// one he was rushed back on (re-injury, `sim::Weak`): the world sets it
+    /// for the game's day from his last injury (`SeatTraining::weak`).
+    #[serde(default)]
+    pub weak: Option<super::sim::Weak>,
 }
 
 fn half() -> f32 {
@@ -164,6 +169,7 @@ impl GamePlayer {
             bond: 0.0,
             soft: 1.0,
             craft: p.craft.worn(),
+            weak: None,
         }
     }
 
