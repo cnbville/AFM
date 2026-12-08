@@ -1316,6 +1316,7 @@ impl World {
             sandbox: Default::default(),
             kept_attrs: Vec::new(),
             left: Vec::new(),
+            life: Default::default(),
         });
         let home = employer.and_then(|e| super::front_office::market::state_of(self, e));
         if let Some(c) = self.career.as_mut() {
@@ -1484,6 +1485,11 @@ pub struct Career {
     /// first. History: it stays when he lands, and when you move on.
     #[serde(default)]
     pub left: Vec<super::stay_seen::Left>,
+    /// You as a person (coach life lane CL1): your stress, energy and home,
+    /// your nights, your health. A career from before it loads empty and
+    /// sets the readings on its first night.
+    #[serde(default)]
+    pub life: super::folk::you::Life,
 }
 
 /// One player's kept attribute middles, oldest season first.

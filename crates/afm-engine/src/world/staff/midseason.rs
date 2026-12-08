@@ -541,29 +541,7 @@ fn fire_nfl_head(w: &mut World, t: usize, hc: usize, record: (u32, u32)) {
     clear_seat(w, t);
     leave(w, hc, "fired during the season");
     w.coaches[hc].recent.clear();
-    let pick = [w.nfl[t].oc, w.nfl[t].dc]
-        .into_iter()
-        .flatten()
-        .filter(|&c| !market::is_you(w, c))
-        .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation));
-    let mut interim_words = String::new();
-    if let Some(i) = pick {
-        let role = w.coaches[i].job.map(|j| j.role);
-        let now = crate::world::folk::hiring::pay_now(w, i);
-        leave(w, i, "named interim head coach");
-        hire(w, i, Employer::Nfl(t), Role::HeadCoach);
-        // Through this season only, a little over his coordinator's pay.
-        if let Some(k) = w.coaches[i].contract.as_mut() {
-            k.through = season;
-            k.salary = (now * 1.15).round();
-        }
-        w.folk.staff.interims.push((t as u32, i as u32, record.0, record.1));
-        interim_words = format!(
-            " {}, the {}, is the interim head coach.",
-            w.coaches[i].name,
-            role.map_or("assistant", |r| r.name())
-        );
-    }
+    let interim_words = name_interim(w, t, record);
     if w.recording {
         let (wins, losses) = record;
         let text = format!(
@@ -576,6 +554,32 @@ fn fire_nfl_head(w: &mut World, t: usize, hc: usize, record: (u32, u32)) {
         let item = story(w, NewsKind::CoachFired, None, Some(t), &[hc], text);
         w.news.push(item);
     }
+}
+
+/// A club whose head coach is gone in season names its better-regarded
+/// coordinator interim head coach (never you: your own chair stays yours)
+/// through the season, a little over his coordinator's pay; Black Monday
+/// decides whether he stays (`interim_review`). Returns the news's words
+/// for him, empty with no coordinator.
+pub(super) fn name_interim(w: &mut World, t: usize, record: (u32, u32)) -> String {
+    let season = w.nfl_season.as_ref().map_or(w.year, |s| s.year);
+    let pick = [w.nfl[t].oc, w.nfl[t].dc]
+        .into_iter()
+        .flatten()
+        .filter(|&c| !market::is_you(w, c))
+        .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation));
+    let Some(i) = pick else { return String::new() };
+    let role = w.coaches[i].job.map(|j| j.role);
+    let now = crate::world::folk::hiring::pay_now(w, i);
+    leave(w, i, "named interim head coach");
+    hire(w, i, Employer::Nfl(t), Role::HeadCoach);
+    // Through this season only, a little over his coordinator's pay.
+    if let Some(k) = w.coaches[i].contract.as_mut() {
+        k.through = season;
+        k.salary = (now * 1.15).round();
+    }
+    w.folk.staff.interims.push((t as u32, i as u32, record.0, record.1));
+    format!(" {}, the {}, is the interim head coach.", w.coaches[i].name, role.map_or("assistant", |r| r.name()))
 }
 
 /// Black Monday for an interim head coach: the owner keeps him (about a

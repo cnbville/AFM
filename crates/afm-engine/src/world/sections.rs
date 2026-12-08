@@ -120,7 +120,12 @@ impl World {
     /// play.
     pub fn seat_kickoff(&self, d: Date) -> Option<Moment> {
         // A game under the interim is his (the Jan 1 start): the day plays it.
-        if self.seat_kept_on(d).is_some() || self.seat_interim().is_some() {
+        // So is a game while you're out on your doctor's orders: your staff's
+        // best man coaches it (coach life CL1).
+        if self.seat_kept_on(d).is_some()
+            || self.seat_interim().is_some()
+            || super::folk::you::out_on(self, d).is_some()
+        {
             return None;
         }
         let (level, t) = self.seat_team()?;
