@@ -8,6 +8,24 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.824 (8 Dec, shipped): VM2: the engine against real (PR #865), men in their own places in the secondary (realism audit item 3, men out of position) (PR #861), your people (PR #864)
+**TLDR:** 3 changes ship together. VM2: the engine against real Defensive backs and receivers now stay in their own rooms. Staffs no longer start a receiver at cornerback, and the nickel goes to the right man for the offense in front of him. Plus 1 more below.
+- VM2: the engine against real (PR #865): no summary in the PR
+- Men in their own places in the secondary (realism audit item 3, men out of position) (PR #861): Defensive backs and receivers now stay in their own rooms. Staffs no longer start a receiver at cornerback, and the nickel goes to the right man for the offense in front of him.
+- College and pro staffs only play a man both ways when he is a true star at both, about one a decade, as in real football. (PR #861)
+- A safety who learned the nickel no longer slides into an outside corner job for free. (PR #861)
+- The nickel corner stays at corner instead of being moved to safety. (PR #861)
+- Defenses bring on a third safety against heavy sets more often and against spread sets less, like real defenses. (PR #861)
+- High school teams still play their best athletes both ways. (PR #861)
+- Your people (PR #864): Your coach has a life of his own now: a spouse who is a real person, children who live where life put them, parents, an old teammate and a friend from home. Set them up when you start a career and meet them on your page.
+- Your spouse has a name, an age, a hometown, the story of how you met, a wedding day and a job, and remembers what you do. (PR #864)
+- The setup asks wife or husband, and son or daughter for each child. (PR #864)
+- Divorced or single with children? They live with you, half the time, or with their other parent, the way real custody goes. (PR #864)
+- Your parents and your spouse's, an old teammate (from the world's own history when it has him) and a friend from home are on your page. (PR #864)
+- Job offers say when a move would make your spouse start over, and your anniversary falls on its real day. (PR #864)
+- Look at: your depth chart and an opponent's secondary on game day. (PR #861) the At home panel on your page, and the Family part of a new career's setup. (PR #864)
+- Docs and tooling merged too, no game change: Run read-out: real first tacklers by role; linebacker fill and edges traced (PR #863); GAPS: the Attributes tab calls skills strengths that win nothing (PR #866).
+
 ## 0.2.821 (8 Dec, shipped): VM1: the value tables at four levels (PR #856)
 **TLDR:** VM1: the value tables at four levels
 
