@@ -241,6 +241,19 @@ Thread "Build realism audit item 6", stopped by its stop rule after one build an
 7. **The rest is left, by the stop rule.** The offense lean needs a trace of how a class's linemen are drawn and who goes where below FBS. The one offer each needs a design round on how lower-division recruiting really runs (how many schools a kid hears from, when he decides, Division III's admission and aid). Both are in `GAPS.md` with their numbers.
 8. **No world run.** Measured with `match_check` on the seed 321 world file (12,000 games a division) and two one-year plays of it in the thread's own container (about 20 minutes each).
 
+### Decisions taken for Cain under his proxy (high school scoring, 2026-12-08)
+
+Thread "Build realism audit item 7". Measured with `match_check hs` on the seed 321 world's own 14,078 high schools (12,000 games, ten-game district schedules), against MaxPreps' scores of the 2020s (`data/real-world/hs_scores.json`). Nothing in the engine changed.
+
+1. **The real target is MaxPreps'.** David McKnight's 5.2 million scores: in the 2020s winners score nearly 39, losers nearly 13 and the margin is nearly 26, so 25.9 points a team game. The world: 20.4, winners 27.0, losers 13.9, margin 13.1, 8% of games by 28 or more.
+2. **The short part is the winners'.** The losers are at real. So the gap is in how far apart the teams are and what a gap is worth, not in every offense.
+3. **The schools are too alike.** Their starters' overall spreads 2.3 points from school to school; the high school test league, set to give real margins, spreads 4.8.
+4. **Spread alone doesn't fix it.** Every world team moved twice and two and a half times as far from the mean: margins 16.6 and 18.5, points 20.6 and 20.7. The test league scores 20.8 at its spread. So the engine's high school game is also short at any spread.
+5. **Build attempt 1, not kept.** The `pro` knee read a passer's field read, his scramble speed and a receiver's catch radius at a quarter of each point under 68, so a star barely stood out. Read about his level's typical starter, each point in full: points 20.44 to 20.58, the margin unchanged, the NFL clubs' scrambles down. Reverted.
+6. **Trace 2: picks.** The world's high school passers are picked on 1.3% of throws (real high school passers about 3%, from MaxPreps' leaderboards; the NFL's real 2.3%). Part of it is the world's safeties, who carry almost no Catching at every level because a safety's overall gives it no weight. At the typical hands: 1.5%, points 20.7. Logged in `GAPS.md`, its own player-model lane.
+7. **Stopped by the stop rule** (two attempts, no landed fix). What it needs first: real high school team counts (plays, drives, yards, turnovers a game; maxpreps.com is blocked from the cloud), then a design round on what makes high schools differ.
+8. **What merged:** the measuring tool (the world's high schools in `match_check`, the season leaders against the real national ones, `AFM_SPREAD`, `AFM_STRETCH`, `AFM_LINES_ONLY`) and the real figures. No world run.
+
 ## What was read
 
 - The world: seed 321, 30 seasons of history (1996-2025), stopped on 1 January 2026, built 2026-11-22 on main `094635f` (after every scheme-fit and engine-gaps lane). Release `world-2026-seed321-jan2026-094635f` on the worlds page.
@@ -326,7 +339,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - World: 20.5 points a team game (real about 26, from memory; 15.5 at trial 10). Best sack season 82 (real about 40), best receiving season 1,601 yards (real about 2,500), most interceptions 9 (12).
 - Likely cause: not traced. Trial 10 findings 2 to 5 are still waiting for a yes or no.
 - Touches: high school games, recruits' stat lines, the high school seat.
-- Status: known, waiting.
+- Status: traced 2026-12-08 (thread "Build realism audit item 7"), not built, by the stop rule. The losers score at real and the winners don't: the schools are too alike and the engine's high school game turns a gap into points weakly. See "Decisions taken for Cain under his proxy (high school scoring, 2026-12-08)" above and `GAPS.md`.
 
 **8. The best FBS receivers draw too little.**
 - World: 17 thousand-yard receivers a year (real 28 to 33). Among receivers with 25+ catches the 90th percentile is 834 yards (real 922) and the 99th 1,183 (1,353).

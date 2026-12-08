@@ -153,6 +153,49 @@ pub fn world_college(path: &str, division: &str) -> CollegeTeams {
     (teams, conf, games)
 }
 
+/// A world's high schools as the match engine sees them today, each with
+/// its state's name, and a ten-game season for each (realism audit item
+/// 7): the schools of a state in order of classification and then area,
+/// each playing the five on either side of it, so a school meets its own
+/// class and its neighbours as a real district schedule has it, home and
+/// away alternating. Only schools that can dress a team (a world file).
+pub fn world_hs(path: &str) -> CollegeTeams {
+    let w = afm_engine::save::read_world(std::path::Path::new(path)).expect("read the world file");
+    let (mut teams, mut state, mut key) = (Vec::new(), Vec::new(), Vec::new());
+    for (h, s) in w.high_schools.iter().enumerate() {
+        if let Some(t) = w.debug_hs_team(h) {
+            teams.push(t);
+            state.push(w.states[s.state].code.clone());
+            key.push((s.state, s.classification, s.area, h));
+        }
+    }
+    let mut order: Vec<usize> = (0..teams.len()).collect();
+    order.sort_by_key(|&i| key[i]);
+    let mut games = Vec::new();
+    let mut start = 0;
+    while start < order.len() {
+        let st = key[order[start]].0;
+        let end = start + order[start..].iter().take_while(|&&i| key[i].0 == st).count();
+        let n = end - start;
+        for i in 0..n {
+            for d in 1..=5usize.min(n.saturating_sub(1) / 2) {
+                let (a, b) = (order[start + i], order[start + (i + d) % n]);
+                games.push(if (i + d) % 2 == 0 { (a, b) } else { (b, a) });
+            }
+        }
+        start = end;
+    }
+    // In a shuffled order, so the first games of a check are the nation's
+    // and not the first states'.
+    let mut r = Rng::new(0x5C40_0107u32);
+    for i in (1..games.len()).rev() {
+        let j = ((r.next() * (i + 1) as f64) as usize).min(i);
+        games.swap(i, j);
+    }
+    own_league(&mut teams, Level::HS);
+    (teams, state, games)
+}
+
 // ------------------------------------------------------------------ changes
 
 /// A body number or a drill a test moves.

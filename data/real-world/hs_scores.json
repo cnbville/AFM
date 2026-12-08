@@ -1,0 +1,21 @@
+{
+  "source": "MaxPreps (David McKnight's scores of 5,217,000 high school games, 1877-2025) and MaxPreps' national leaderboards; read through web search summaries 2026-12-08 (maxpreps.com is blocked from the cloud)",
+  "note": "Only the 2020s' winning and losing scores and the winning margin are published, each as 'nearly'; the points a team game is their mean. Leaders are the season's national best on MaxPreps, whose stats are what the schools submit.",
+  "all": {
+    "winner_points": 38.9,
+    "loser_points": 12.9,
+    "points_per_team_game": 25.9,
+    "margin_abs": 25.9
+  },
+  "leaders": {
+    "passing_yards_2024": 6047,
+    "passing_yards_2024_note": "Jordan Durham, Zarephath Academy (Fla.), 15 games; third in 2024 4,620",
+    "receiving_yards_2024": 2133,
+    "receiving_yards_2024_note": "Jayvan Boggs, Cocoa (Fla.); the season record 2,915 (Chris Nessmith, 1999) on MaxPreps, 2,626 (Marvin Mims, 2019) next",
+    "sacks_2024": 31,
+    "sacks_2024_note": "Garrison Dibble, Atkins (N.C.), with 49 tackles for loss; 25 the second best on the leaderboard at nine games",
+    "interceptions_2022": 12,
+    "interceptions_2022_note": "Gage Sorey (Miss.) and Jack Nash (Alaska) tied on 8 November 2022, before the playoffs; the season record 26",
+    "interception_rate_note": "No national rate is published. MaxPreps calls one pick in 32 throws (3.1%) on the nation's most attempts 'just 13' and one in 55 (1.8%) a passer's mark of distinction"
+  }
+}
