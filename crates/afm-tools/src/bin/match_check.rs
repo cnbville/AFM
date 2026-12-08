@@ -2142,6 +2142,10 @@ fn main() {
     row("YAC 20+ of 10+", g("yac_20") / (g("yac_10") + g("yac_20")).max(1.0), Some(0.214));
     let real_ay = [(0.176, 0.788), (0.501, 0.709), (0.207, 0.545), (0.115, 0.360)];
     let tot: f64 = ay.iter().map(|b| b[0]).sum();
+    // The book's air yards are where the ball came down; nflverse's are where
+    // the target was, so a miss sits in another band here than in the real
+    // count (GAPS.md, "The book's air yards are where the ball came down").
+    println!("air bands below: the book's air yards (where the ball came down; real: where the target was)");
     for (k, name) in ["air < 0", "air 0-9", "air 10-19", "air 20+"].iter().enumerate() {
         row(&format!("{name} share"), ay[k][0] / tot.max(1.0), Some(real_ay[k].0));
         row(&format!("{name} completion"), ay[k][1] / ay[k][0].max(1.0), Some(real_ay[k].1));
@@ -8120,6 +8124,9 @@ fn pick_diag(
     println!(
         "\nWhere picks and breakups come from (AFM_PICKS): {tgt:.0} targeted throws, picked {:.2}% (real 2.3%)",
         100.0 * picks / tgt.max(1.0)
+    );
+    println!(
+        "  bands by the book's air yards, where the ball came down (real: where the target was, so a miss lands in another band)"
     );
     for (k, (_, name, real_share, real_int, real_cmp, real_pbu)) in BANDS.iter().enumerate() {
         let n = band[k][0].max(1.0);

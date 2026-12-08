@@ -1315,11 +1315,21 @@ pub struct Notes {
     /// not (minor bug 317).
     #[serde(skip)]
     pub rush_moves: Vec<(u32, Move)>,
+    /// Every back whose eyes read a blitzer for his pickup
+    /// (`scrimmage::picks_up`), on plays that keep frames only (film
+    /// tapes): the tape shows his Play Recognition from it.
+    #[serde(skip)]
+    pub eyes_on_blitz: Vec<u32>,
     /// Every man who broke down or squared up in front of the man he took
     /// for the ball carrier (`Sim::pursue_cap`), on plays that keep frames
     /// only (film tapes): the tape shows his tackling from it.
     #[serde(skip)]
     pub broke_down: Vec<u32>,
+    /// Every defender who had a second blocker on him (`update_blocks`, a
+    /// block's helper), on plays that keep frames only (film tapes): his
+    /// anchor holds a double team and is read only then (`anchor`).
+    #[serde(skip)]
+    pub doubled: Vec<u32>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
@@ -3441,6 +3451,10 @@ impl<'a> Sim<'a> {
             if let Some(h) = e.helper {
                 self.agents[h].grind += DT;
                 self.agents[h].grind_w += DT * (mh + md);
+                let id = self.agents[d].id;
+                if self.record.is_some() && !self.notes.doubled.contains(&id) {
+                    self.notes.doubled.push(id);
+                }
             }
             // Edge of the defender in rating points. It reads only ratings,
             // links and habits that hold all play, so it is worked out again
