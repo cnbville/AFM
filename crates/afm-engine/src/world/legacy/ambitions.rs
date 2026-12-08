@@ -451,10 +451,14 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                 0.9,
             ));
             // The years.
-            let kid = c.you.profile.children.iter().filter(|k| (0..=13).contains(&(w.year - k.1))).min_by_key(|k| k.1);
+            // The oldest child at home under high school (your people, CL2).
+            let kid = crate::world::folk::your_people::children(w)
+                .iter()
+                .filter(|k| k.at_home(w.year) && (0..=13).contains(&k.age_in(w.year)))
+                .min_by_key(|k| k.born);
             let why = match kid {
-                Some((n, b)) if w.year - b <= 6 => format!("{n} starts school here in the fall."),
-                Some((n, _)) => format!("{n} could finish school here."),
+                Some(k) if k.age_in(w.year) <= 6 => format!("{} starts school here in the fall.", k.first),
+                Some(k) => format!("{} could finish school here.", k.first),
                 None => format!(
                     "The longest-serving coaches in the state are their towns' fixtures. {name} hasn't had one."
                 ),
@@ -555,7 +559,11 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     format!("Coach {n}"),
                     format!(
                         "{n} starts ninth grade {}.",
-                        if w.year - c.you.profile.children[k].1 >= 14 { "now" } else { "next fall" }
+                        if crate::world::folk::your_people::children(w).get(k).is_some_and(|x| x.age_in(w.year) >= 14) {
+                            "now"
+                        } else {
+                            "next fall"
+                        }
                     ),
                     &["On your team", "Starter", "Playoffs together", "A playoff win together", "His senior night"],
                     [0.1, 0.5, 0.5, 0.85, 0.55],
@@ -946,16 +954,16 @@ pub(crate) fn ordinal_word(n: u32) -> &'static str {
 }
 
 /// A son of yours who starts ninth grade this fall or next, while you coach
-/// a high school: (child index, his first name). Only boys' names count.
+/// a high school: (child index, his first name). A son who lives with you,
+/// all or half the time (your people, lane CL2).
 fn son_coming(w: &World) -> Option<(usize, String)> {
-    let c = w.career.as_ref()?;
+    w.career.as_ref()?;
     if !matches!(crate::world::stories::seat_team(w)?, TeamKey::Hs(_)) {
         return None;
     }
-    c.you.profile.children.iter().enumerate().find_map(|(k, (n, b))| {
-        let age = w.year - b;
-        let first = n.split_whitespace().next().unwrap_or("").to_string();
-        ((13..=14).contains(&age) && crate::world::names::is_common_first(&first)).then_some((k, first))
+    crate::world::folk::your_people::children(w).iter().enumerate().find_map(|(k, ch)| {
+        let home = ch.lives != crate::world::folk::your_people::Lives::Away;
+        ((13..=14).contains(&ch.age_in(w.year)) && !ch.she && home).then(|| (k, ch.first.clone()))
     })
 }
 
@@ -1777,18 +1785,23 @@ pub fn others(w: &World) -> Vec<Other> {
     // The family: a child finishing high school, or the household settling.
     if let Some(c) = w.career.as_ref() {
         let town = town_of(w, team);
-        let kid = c.you.profile.children.iter().filter(|k| (10..=17).contains(&(w.year - k.1))).max_by_key(|k| k.1);
+        // The youngest child at home in middle or high school (your people,
+        // lane CL2).
+        let kid = crate::world::folk::your_people::children(w)
+            .iter()
+            .filter(|k| k.at_home(w.year) && (10..=17).contains(&k.age_in(w.year)))
+            .max_by_key(|k| k.born);
         let fits = c.family.mood >= 0.3;
-        if let Some((n, b)) = kid {
-            let first = n.split_whitespace().next().unwrap_or(n);
+        if let Some(k) = kid {
+            let grad = k.born.year() + 18;
             out.push(Other {
                 who: "Family".into(),
-                text: format!("Stay until {first} graduates in {}", b + 18),
+                text: format!("Stay until {} graduates in {grad}", k.first),
                 status: if fits { "fits".into() } else { "strained".into() },
                 warn: !fits,
-                until: Some(b + 18),
+                until: Some(grad),
             });
-        } else if c.you.profile.status == "Married" {
+        } else if crate::world::folk::your_people::married(w) {
             out.push(Other {
                 who: "Family".into(),
                 text: format!("Stay in {town}"),

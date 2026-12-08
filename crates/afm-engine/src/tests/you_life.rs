@@ -55,6 +55,8 @@ fn married(w: &mut World) {
     let p = &mut w.career.as_mut().unwrap().you.profile;
     p.status = "Married".into();
     p.spouse = "Megan".into();
+    // Your people are drawn from the profile (lane CL2): again for this one.
+    crate::world::folk::your_people::redraw(w);
 }
 
 /// Answer 2: the hours you work fill the week's nights, a late night for

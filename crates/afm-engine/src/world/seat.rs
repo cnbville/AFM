@@ -1191,9 +1191,15 @@ pub struct Profile {
     /// Married, single, divorced or widowed.
     pub status: String,
     pub spouse: String,
+    /// Your spouse is a woman (true) or a man; unsaid reads as the other
+    /// sex from yours (coach life lane CL2).
+    pub spouse_she: Option<bool>,
     pub roots: String,
     /// Each child's name and year of birth.
     pub children: Vec<(String, i32)>,
+    /// Each child a daughter (true) or a son, in the same order; unsaid
+    /// (or past its end) is read from the name (coach life lane CL2).
+    pub children_she: Vec<Option<bool>>,
     pub height: String,
     pub build: String,
     pub hair: String,
@@ -1317,6 +1323,7 @@ impl World {
             kept_attrs: Vec::new(),
             left: Vec::new(),
             life: Default::default(),
+            people: Default::default(),
         });
         let home = employer.and_then(|e| super::front_office::market::state_of(self, e));
         if let Some(c) = self.career.as_mut() {
@@ -1330,6 +1337,8 @@ impl World {
                 c.market.out_since = Some(today);
             }
         }
+        // Your people, drawn once from your profile (coach life lane CL2).
+        super::folk::your_people::draw(self);
         if let (Job::HighSchool(h), Role::HeadCoach) = (job, role) {
             let staff = self.hire_hs_staff(h);
             if let Some(c) = self.career.as_mut() {
@@ -1490,6 +1499,11 @@ pub struct Career {
     /// sets the readings on its first night.
     #[serde(default)]
     pub life: super::folk::you::Life,
+    /// Your people (coach life lane CL2): your partner, children, parents
+    /// and old friends, drawn once from your profile. The one store for
+    /// them: the profile stays the setup page's record of day one.
+    #[serde(default)]
+    pub people: super::folk::your_people::People,
 }
 
 /// One player's kept attribute middles, oldest season first.
@@ -1908,6 +1922,8 @@ impl World {
             c.family.since = year - 1;
             c.family.mood = 0.62;
         }
+        // A career from before coach life lane CL2 draws its people now.
+        super::folk::your_people::after_load(self);
         super::finance::after_load(self);
         super::capital::rooms::after_load(self);
         // A file from before the support departments staffs them once.

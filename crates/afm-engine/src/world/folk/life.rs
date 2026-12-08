@@ -806,32 +806,48 @@ fn star_answer(w: &mut World, s: &mut Scene, code: u32) {
 // Your own life (topic 13): family moments the calendar lands on.
 
 fn home_week(w: &mut World, d: Date) {
-    let Some(c) = w.career.as_ref() else { return };
-    let kids = c.you.profile.children.clone();
-    let married = c.you.profile.status.eq_ignore_ascii_case("married");
-    if kids.is_empty() && !married {
+    use super::your_people as yp;
+    if w.career.is_none() || w.folk.life.home.last().is_some_and(|x| x.0.days_to(d) < 90) {
         return;
     }
-    if w.folk.life.home.last().is_some_and(|x| x.0.days_to(d) < 90) {
+    // Your people (lane CL2) in your game week: your anniversary when it
+    // falls before the game (the stored wedding day), else a child's own
+    // game the day before yours now and then.
+    let Some(game) = crate::world::plans::next_game(w).map(|g| g.date).filter(|g| (1..=5).contains(&d.days_to(*g)))
+    else {
         return;
-    }
-    if super::roll(w, 0x40E3 ^ d.0 as u64, 1) > 0.06 {
-        return;
-    }
-    let pick = kids.iter().find(|k| (8..=18).contains(&(w.year - k.1)));
-    let (title, about) = match pick {
-        Some((name, born)) => {
-            let age = w.year - born;
+    };
+    let wed = yp::spouse(w).and_then(|s| s.married.map(|m| (s.first.clone(), m)));
+    let anniversary = wed.and_then(|(name, m)| {
+        let (_, mm, md) = m.parts();
+        (1..=d.days_to(game)).map(|k| d.add(k)).find(|x| x.month() == mm && x.day() == md).map(|x| {
+            let n = x.year() - m.year();
+            let on = if x == game { "on game day".to_string() } else { format!("on {}", x.weekday().name()) };
+            let years = if n == 1 { "one year".to_string() } else { format!("{n} years") };
+            ("Your anniversary".to_string(), format!("You and {name} have been married {years} {on}, in game week."))
+        })
+    });
+    let (title, about, b) = match anniversary {
+        Some((t, a)) => (t, a, 1),
+        None => {
+            let Some(k) = yp::children(w).iter().find(|k| (8..=18).contains(&k.age_in(w.year))) else { return };
+            let (name, age, his) = (k.first.clone(), k.age_in(w.year), yp::her_his(k.she));
+            if super::roll(w, 0x40E3 ^ d.0 as u64, 1) > 0.06 {
+                return;
+            }
+            let eve = game.add(-1);
+            let when = if eve == d { "tonight".to_string() } else { format!("on {}", eve.weekday().name()) };
             (
                 format!("{name}'s big night"),
-                format!("{name} ({age}) has a game of {} own on Friday night: the night before your game.", "their"),
+                format!("{name} ({age}) has a game of {his} own {when}, the night before yours."),
+                0,
             )
         }
-        None => ("Your anniversary".to_string(), "Your anniversary is Friday, the night before the game.".to_string()),
     };
     let mut s = Scene::new(Kind::Family, d, title);
     s.stops = false;
     s.place = "At home".into();
+    s.b = b;
     s.narrate(about);
     scene::add(w, s);
     w.folk.life.home.push((d, "asked".into()));
@@ -855,13 +871,25 @@ fn home_open(_w: &mut World, s: &mut Scene) {
 }
 
 fn home_answer(w: &mut World, s: &mut Scene, code: u32) {
+    use super::your_people::{self as yp, Saw};
+    let d = w.today;
     if code == 850 {
         let _ = talks::spend(w, 4.0);
-        s.outcome.push("You were there. On the drive home nobody talked about football.".into());
-        w.folk.life.home.push((w.today, "went".into()));
+        s.outcome.push(if s.b == 1 {
+            "You were there. Nobody talked about football all night.".into()
+        } else {
+            "You were there. On the drive home nobody talked about football.".into()
+        });
+        w.folk.life.home.push((d, "went".into()));
+        yp::remember(w, d, Saw::CameHome);
     } else {
-        s.outcome.push("You called from the office at halftime of their night. It wasn't the same.".into());
-        w.folk.life.home.push((w.today, "stayed".into()));
+        s.outcome.push(if s.b == 1 {
+            "You called from the office. It wasn't the same.".into()
+        } else {
+            "You called from the office at halftime of their night. It wasn't the same.".into()
+        });
+        w.folk.life.home.push((d, "stayed".into()));
+        yp::remember(w, d, Saw::StayedLate);
     }
     s.end();
 }

@@ -227,6 +227,9 @@ fn start(w: &mut World, args: &Value) -> Result<(), String> {
     if let Some(c) = w.career.as_mut() {
         c.past = Some(placement.clone());
     }
+    // Your old teammate is the world's own record of him now that your past
+    // is known (your people, coach life lane CL2).
+    afm_engine::world::folk::your_people::past_known(w);
     w.set_your_college(college);
     // The high schools your road knows (C9).
     let stops: Vec<Employer> = placement.stops.iter().map(|s| s.0).collect();
@@ -372,17 +375,98 @@ pub(crate) fn title_line(w: &World) -> String {
 }
 
 /// Your family: who they are, where they live, how they feel about it.
+/// Your people come from their one store (coach life lane CL2), in words:
+/// never a number of theirs.
 pub(crate) fn family_json(w: &World) -> Value {
+    use afm_engine::world::folk::your_people::{self as yp, Lives, Other, Tie};
     let Some(c) = &w.career else { return Value::Null };
-    let p = &c.you.profile;
     let f = &c.family;
-    // A child's age in today's calendar year (only his birth year is kept),
-    // not the season's, which turns only after the Super Bowl.
-    let year = w.today.year();
+    let today = w.today;
+    // A child's age in today's calendar year, as the setup asked it (the
+    // year of birth), not the season's, which turns only after the Super
+    // Bowl.
+    let year = today.year();
+    let people = yp::people(w);
+    let partner = yp::partner(w).map(|s| {
+        let work = match s.work {
+            Some(j) => format!("{} {}.", s.first, j.words()),
+            None => format!("{} doesn't work outside the home.", s.first),
+        };
+        json!({
+            "name": s.full(),
+            "she": s.she,
+            "age": s.age_on(today),
+            "from": s.from.words(w),
+            "met": format!("You met {}, in {}.", s.how.words(), s.met.year()),
+            "married": s.married.map(afm_engine::calendar::date_words_year),
+            "engaged": s.engaged.filter(|_| s.married.is_none()).map(afm_engine::calendar::date_words_year),
+            "work": work,
+        })
+    });
+    let children: Vec<Value> = yp::children(w)
+        .iter()
+        .map(|k| {
+            let parent = match k.other {
+                Other::Former(i) => people.and_then(|p| p.formers.get(i as usize)).map(|x| x.she),
+                Other::Partner => None,
+            };
+            let parent = parent.map_or("other parent", |she| if she { "mother" } else { "father" });
+            let lives = match k.lives {
+                Lives::Home => "With you".to_string(),
+                Lives::Shared => "Half the time with you".to_string(),
+                Lives::Away => format!("With {} {parent}", yp::her_his(k.she)),
+            };
+            json!({
+                "name": k.first,
+                "age": k.age_in(year).max(0),
+                "school": school_words(k.age_in(year)),
+                "she": k.she,
+                "lives": lives,
+            })
+        })
+        .collect();
+    let first = yp::partner(w).map(|s| s.first.clone()).unwrap_or_default();
+    let elders: Vec<Value> = people
+        .map(|p| p.elders.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .map(|e| {
+            let who = if e.yours { format!("Your {}", e.kin.words()) } else { format!("{first}'s {}", e.kin.words()) };
+            let life = match e.died {
+                Some(d) => format!("Died in {}", d.year()),
+                None => format!("{}, {}", afm_engine::calendar::born::age_on(e.born, today), e.place.words(w)),
+            };
+            json!({ "who": who, "name": format!("{} {}", e.first, e.last), "life": life, "alive": e.died.is_none() })
+        })
+        .collect();
+    let friends: Vec<Value> = people
+        .map(|p| p.friends.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .map(|x| {
+            let who = match x.tie {
+                Tie::Teammate => "Old teammate",
+                Tie::Home => "Friend from home",
+            };
+            let mut how = x.how.clone();
+            if let Some(h) = how.get_mut(..1) {
+                h.make_ascii_uppercase();
+            }
+            // A teammate the world keeps: what he does now is his record's.
+            let work = match x.record.and_then(|id| w.formers.get(id)) {
+                Some(f) => Some(format!("{}.", f.now(w))),
+                None => x.work.map(|j| format!("{} {}.", x.first, j.words())),
+            };
+            json!({ "who": who, "name": format!("{} {}", x.first, x.last), "how": how, "place": x.place.words(w), "work": work })
+        })
+        .collect();
     json!({
-        "status": p.status,
-        "spouse": p.spouse,
-        "children": p.children.iter().map(|(n, b)| json!({ "name": n, "age": (year - b).max(0), "school": school_words(year - b) })).collect::<Vec<_>>(),
+        "status": yp::status(w),
+        "spouse": yp::spouse(w).map_or(String::new(), |s| s.full()),
+        "partner": partner,
+        "children": children,
+        "elders": elders,
+        "friends": friends,
         "home": f.state.and_then(|s| w.states.get(s)).map(|s| market::state_name(&s.code)),
         "since": f.since,
         "moves": f.moves,

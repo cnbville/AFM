@@ -932,21 +932,24 @@ pub fn common(w: &World, him: Them) -> u8 {
     n.min(3)
 }
 
-/// What a man across knows of your own life, from your profile: what a
-/// player or anyone around the program hears (your hometown, your
-/// family), never more.
+/// What a man across knows of your own life, from your profile and your
+/// people (lane CL2): what a player or anyone around the program hears
+/// (your hometown, your family), never more.
 pub fn your_life(w: &World) -> Vec<String> {
+    use crate::world::folk::your_people as yp;
     let Some(k) = w.career.as_ref() else { return Vec::new() };
     let p = &k.you.profile;
     let mut out = Vec::new();
     if !p.hometown.is_empty() {
         out.push(format!("the coach is from {}", p.hometown));
     }
-    if !p.spouse.is_empty() {
-        out.push(format!("the coach is married to {}", p.spouse));
+    match yp::partner(w) {
+        Some(s) if s.married.is_some() => out.push(format!("the coach is married to {}", s.first)),
+        Some(s) => out.push(format!("the coach is engaged to {}", s.first)),
+        None => {}
     }
-    if !p.children.is_empty() {
-        let kids: Vec<String> = p.children.iter().map(|(n, _)| n.clone()).collect();
+    let kids: Vec<String> = yp::children(w).iter().map(|c| c.first.clone()).collect();
+    if !kids.is_empty() {
         out.push(format!("the coach's kids are {}", names(&kids)));
     }
     out

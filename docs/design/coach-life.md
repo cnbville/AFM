@@ -90,7 +90,20 @@ Why it happened: the people design (2026-10-19, topic 13, "Your own life") plann
 
 Cain, 2026-12-05: "agreed, start building when it's the right time". Each lane in its own thread, started by the coordinator. CL1 fits the evening pool to the coach's day if that thread has built first.
 - **CL1 You:** the three readings, the weekly health roll for you, the evening pool. Built 2026-12-07 (`world/folk/you.rs`; how it works in `docs/reference/how-it-works/people.md`, "Your own life"). Claude's picks there, proposed, not confirmed: a late night for every 5 hours past a 55-hour week, in the order Monday to Wednesday, Sunday, Thursday, Saturday, Friday; the hotel the night before a college or pro game; a night your staff takes costs 5 of the week's film hours; the job's weight by level and role, losing and a boss losing faith as stress's target; energy and home's weekly steps; topic 13's risk for you without the temper term (you have no hidden traits); out, your staff's best man coaches your games and they stay on your record; "Step down" asks first and is the only way your health ends a job. The coach's day (40) was not built yet, so it fits to this pool when it is.
-- **CL2 Your people:** your partner (or none), children, parents, an old teammate and a friend, stored on your seat.
+- **CL2 Your people:** your partner (or none), children, parents, an old teammate and a friend, stored on your seat. Built 2026-12-08 (`world/folk/your_people.rs`; how it works in `docs/reference/how-it-works/people.md`, "Your people"). Claude's picks there under Cain's proxy, proposed, not confirmed:
+  1. One store: `Career::people` is the truth and every reader moved onto it; the profile stays day one's record.
+  2. The setup page asks "Wife or husband" (unsaid, the other sex from yours) and each child's "Son or daughter" (unsaid, read from the name). A married coach who left the name blank has a drawn spouse.
+  3. Single with children: their other parent is drawn, never married. Custody without a partner: a father has them home 14%, half the time 30%, at their mother's 56%, a mother the other way round; a widowed parent has them home.
+  4. The wedding: a Saturday in the offseason (June, July and May most), at the era's median age give or take 3.2 years, before the first child four times in five, engaged 6 to 18 months before, met 0.5 to 4 years before that.
+  5. How you met by era, read from Rosenfeld, Thomas and Hausen's chart; intermarriage before 2000 at 0.45 of today's rate and the 2000s at 0.75; the pairings past Pew's top three.
+  6. Her work: the job lists and weights, which jobs travel, wives working 70% and husbands 93%.
+  7. Her makeup at the people engine's spread, her wants from her makeup and work, and what she remembers with a weight each for the lanes that read it.
+  8. A divorce about 8 years in, a spouse lost about 14 years in.
+  9. Parents: the mother's age at a birth in 1950 and 2020, the father 2.8 years older, the life table's points (the SSA's pages were out of reach), how close you are.
+  10. Your old teammate: the world's record by room, side and years together; else drawn, your heritage three times in five. Your friend from home still there four times in five.
+  11. A career from before this lane draws its people as they were on its first day.
+  12. The game-week family moment: your anniversary from the wedding day when it falls before a game, else a child's own game the night before yours (still a 6% roll); never outside your game week.
+  13. An offer's family words: a child at the other parent's stays there, farther from you; a spouse whose work doesn't travel would start over.
 - **CL3 Meeting someone:** people in your town, the ways you meet, dating as live talks.
 - **CL4 Life events:** engagement, wedding, children, anniversaries, parents aging, breakups and divorces.
 - **CL5 Home reaches work:** stress and energy into film and road tiredness, and toward health scares and leave.
