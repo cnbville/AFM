@@ -1320,6 +1320,11 @@ pub struct Notes {
     /// only (film tapes): the tape shows his tackling from it.
     #[serde(skip)]
     pub broke_down: Vec<u32>,
+    /// Every defender who had a second blocker on him (`update_blocks`, a
+    /// block's helper), on plays that keep frames only (film tapes): his
+    /// anchor holds a double team and is read only then (`anchor`).
+    #[serde(skip)]
+    pub doubled: Vec<u32>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
@@ -1373,6 +1378,11 @@ pub enum FumbleHow {
     Exchange,
     /// A pitch on the ground.
     Pitch,
+    /// A punt the returner touched and never held: still a kick, so the
+    /// kicking team may fall on it but never advance it, it is the
+    /// receiving team's where it goes out of bounds, and over its goal line
+    /// the kick put it there (a touchback, `Sim::loose_end`).
+    Muff,
 }
 
 /// A fumble on a play (engine gaps items 4-7). The man who came up with it
@@ -1438,12 +1448,16 @@ pub struct FumbleSnap {
     pub fumbler_only: bool,
     /// The defense's recovery ends the play (a high school try).
     pub defense_ends: bool,
+    /// The returner signaled for a fair catch: the receiving team may fall
+    /// on its muff but not advance it, as no book lets it run once the
+    /// coverage has been told to hold up.
+    pub signaled: bool,
 }
 
 impl FumbleSnap {
     /// The book's rules on a play with neither limit (a kick return).
     pub fn plain(rules: &super::rules::Rules) -> FumbleSnap {
-        FumbleSnap { book: rules.fumble_rule(), fumbler_only: false, defense_ends: false }
+        FumbleSnap { book: rules.fumble_rule(), fumbler_only: false, defense_ends: false, signaled: false }
     }
 }
 
@@ -3441,6 +3455,10 @@ impl<'a> Sim<'a> {
             if let Some(h) = e.helper {
                 self.agents[h].grind += DT;
                 self.agents[h].grind_w += DT * (mh + md);
+                let id = self.agents[d].id;
+                if self.record.is_some() && !self.notes.doubled.contains(&id) {
+                    self.notes.doubled.push(id);
+                }
             }
             // Edge of the defender in rating points. It reads only ratings,
             // links and habits that hold all play, so it is worked out again
@@ -5225,6 +5243,34 @@ impl<'a> Sim<'a> {
         self.ball = Ball::Loose(p);
     }
 
+    /// A muffed punt: the ball off the returner's hands, going `vel` along
+    /// the ground, loose under the kick's rules until someone falls on it
+    /// or picks it up, or it goes out of bounds (`loose_tick`). Nobody goes
+    /// down with it; he knows it is out and is after it a beat later,
+    /// `find` seconds on (`kicking::MUFF_FIND`).
+    pub fn muff(&mut self, c: usize, vel: V2, find: f64) {
+        let t = self.t;
+        let (p, side, id) = (self.agents[c].pos, self.agents[c].side, self.agents[c].id);
+        self.notes.fumbled = Some(id);
+        self.notes.fumble = Some(FumbleNote { how: FumbleHow::Muff, ..Default::default() });
+        let bounce = t + self.rng.range(0.2, 0.5);
+        self.agents[c].last_try = t - 0.4 + find;
+        self.fight.clear();
+        self.loose = Some(Loose {
+            vel,
+            at: p,
+            side,
+            by: c,
+            how: FumbleHow::Muff,
+            since: t,
+            bounce,
+            touched: side,
+            rec: None,
+            out: None,
+        });
+        self.ball = Ball::Loose(p);
+    }
+
     /// A loose ball, each tick (engine gaps item 4): it rolls, slowing on
     /// the grass, and bounces off its points; blocks go on away from it;
     /// everyone who has seen it goes for it, and the men who get there try
@@ -5355,9 +5401,17 @@ impl<'a> Sim<'a> {
             });
             // The fumbling side falls on it to keep it, as coaches teach
             // (real, 2.7% of its recoveries go anywhere); a quarterback
-            // going on with his play picks up his own snap.
+            // going on with his play picks up his own snap. A muffed punt
+            // is still a kick: the kicking team falls on it, since it may
+            // not advance it, and the receiving team picks it up and goes
+            // when nobody signaled for a fair catch (real, 48% of its
+            // recoveries run on; nflverse 2021-25).
             let own = side == l.side;
-            let may = !own || self.resume == Some(i);
+            let may = if l.how == FumbleHow::Muff {
+                own && !self.fumble_rule.signaled
+            } else {
+                !own || self.resume == Some(i)
+            };
             // With nobody of the other side on it, a man on his feet runs
             // on to it to pick it up rather than diving at it.
             if up && d > reach && !traffic && speed < 6.0 && may {
@@ -5446,7 +5500,10 @@ impl<'a> Sim<'a> {
         let own = side == l.side;
         // A muffed snap is a backward pass: anyone may advance it.
         let barred = own && w != l.by && l.how != FumbleHow::Snap && self.fumble_rule.fumbler_only;
-        let ended = !own && self.fumble_rule.defense_ends;
+        // A muffed punt is dead where the kicking team has it, and where
+        // the receiving team has it after a fair-catch signal.
+        let ended =
+            !own && self.fumble_rule.defense_ends || l.how == FumbleHow::Muff && (!own || self.fumble_rule.signaled);
         let touched =
             (0..self.agents.len()).any(|j| self.agents[j].side != side && self.agents[j].pos.dist(b) < LOOSE_TOUCH);
         // His own side's ball on the ground: he covers it up and stays
@@ -5496,21 +5553,27 @@ impl<'a> Sim<'a> {
     /// when the other side put it there and a safety when its own did. A
     /// man who recovers the other side's fumble inside his own 5 and is
     /// carried into his end zone keeps it where he got it (the momentum
-    /// rule). None without a fumble.
+    /// rule). A muffed punt is still the kick: the kicking team's impetus
+    /// put it over the goal line, so out of the end zone or downed there it
+    /// is a touchback, and out of bounds in the field it is the receiving
+    /// team's where it went out. None without a fumble.
     pub fn loose_end(&self) -> Option<LooseEnd> {
         let l = self.loose?;
         let g = goal();
         let book = self.fumble_rule.book;
+        // The side whose play sent the ball where it is.
+        let impetus = if l.how == FumbleHow::Muff { 1 - l.side } else { l.side };
         if let Some(o) = l.out {
             let side = if book.last_touch { l.touched } else { l.side };
             if o.x >= g {
-                return Some(if l.side == 0 { LooseEnd::Touchback(1) } else { LooseEnd::Safety(1) });
+                return Some(if impetus == 0 { LooseEnd::Touchback(1) } else { LooseEnd::Safety(1) });
             }
             if o.x <= 0.0 {
-                return Some(if l.side == 0 { LooseEnd::Safety(0) } else { LooseEnd::Touchback(0) });
+                return Some(if impetus == 0 { LooseEnd::Safety(0) } else { LooseEnd::Touchback(0) });
             }
             let fwd = if l.side == 0 { 1.0 } else { -1.0 };
-            let back = book.forward_back && l.how != FumbleHow::Snap && (o.x - l.at.x) * fwd > 0.0;
+            let back =
+                book.forward_back && !matches!(l.how, FumbleHow::Snap | FumbleHow::Muff) && (o.x - l.at.x) * fwd > 0.0;
             return Some(LooseEnd::Ball { side, x: if back { l.at.x } else { o.x } });
         }
         let Some((w, at)) = l.rec else {
@@ -5526,7 +5589,7 @@ impl<'a> Sim<'a> {
         if own_end {
             let in_end = if side == 0 { at.x <= 0.0 } else { at.x >= g };
             let inside_5 = if side == 0 { at.x <= 5.0 } else { at.x >= g - 5.0 };
-            return Some(if l.side == side {
+            return Some(if impetus == side {
                 LooseEnd::Safety(side)
             } else if in_end {
                 LooseEnd::Touchback(side)
