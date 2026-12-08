@@ -376,6 +376,13 @@ const WOMEN_HISPANIC: [&str; 12] = [
     "Sofia",
 ];
 
+/// A first name the women's lists carry (any era or heritage).
+pub(crate) fn woman_first(name: &str) -> bool {
+    [&WOMEN_OLD[..], &WOMEN_MID[..], &WOMEN_YOUNG[..], &WOMEN_BLACK[..], &WOMEN_HISPANIC[..]]
+        .iter()
+        .any(|l| l.iter().any(|n| n.eq_ignore_ascii_case(name.trim())))
+}
+
 /// A name: a man's from the world's name pools, a woman's from a short
 /// list by era and heritage with a surname from the same pools.
 pub(crate) fn person_name(eth: Ethnicity, born: i32, she: bool, rng: &mut Rng) -> String {

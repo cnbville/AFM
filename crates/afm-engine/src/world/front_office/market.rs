@@ -429,8 +429,8 @@ pub(crate) fn rng(w: &World, e: Employer, r: Role) -> Rng {
 /// last years of high school make a move hardest, a settled household
 /// wants to stay, and going home pulls.
 pub fn family_words(w: &World, e: Employer) -> String {
+    use crate::world::folk::your_people::{self as yp, Lives, Other};
     let Some(c) = w.career.as_ref() else { return String::new() };
-    let p = &c.you.profile;
     let to = state_of(w, e);
     let here = c.family.state;
     if to.is_some() && to == here {
@@ -446,21 +446,44 @@ pub fn family_words(w: &World, e: Employer) -> String {
     }
     let year = w.year;
     let mut parts: Vec<String> = Vec::new();
-    for (name, born) in &p.children {
-        let age = year - born;
-        if (15..=17).contains(&age) {
+    // Your children (your people, lane CL2): the ones who live with you
+    // move with you; one who lives with the other parent stays, farther
+    // from you.
+    let people = yp::people(w);
+    for k in yp::children(w) {
+        let age = k.age_in(year);
+        let name = &k.first;
+        if k.lives == Lives::Away {
+            if age <= 17 {
+                let other = match k.other {
+                    Other::Former(i) => people.and_then(|p| p.formers.get(i as usize)),
+                    Other::Partner => None,
+                };
+                let parent = other.map_or("other parent", |f| if f.she { "mother" } else { "father" });
+                parts.push(format!(
+                    "{name} lives with {} {parent}: a move puts you farther from {}",
+                    yp::her_his(k.she),
+                    yp::her_him(k.she)
+                ));
+            }
+        } else if (15..=17).contains(&age) {
             let grade = ["sophomore", "junior", "senior"][(age - 15) as usize];
             parts.push(format!("{name} is a {grade} in high school: moving now is the hardest move there is"));
         } else if age == 14 {
             parts.push(format!("{name} starts high school in the fall"));
         }
     }
-    if p.status == "Married" && !p.spouse.is_empty() {
+    if let Some(s) = yp::spouse(w) {
         let settled = year - c.family.since;
         if settled >= 4 {
-            parts.push(format!("{} has built a life here in {settled} years", p.spouse));
+            parts.push(format!("{} has built a life here in {settled} years", s.first));
         } else if c.family.mood < 0.4 {
-            parts.push(format!("{} hasn't settled since the last move", p.spouse));
+            parts.push(format!("{} hasn't settled since the last move", s.first));
+        }
+        // Work that doesn't move: a practice, a license, a business, a
+        // department's seniority (`Work::travels`).
+        if let Some(j) = s.work.filter(|j| !j.travels()) {
+            parts.push(format!("{} would be starting over: {} {} here", s.first, yp::she_he(s.she), j.words()));
         }
     }
     if to == Some(c.you.home_state) {
@@ -954,7 +977,12 @@ fn move_family(w: &mut World, e: Employer) {
     if to.is_none() || to == c.family.state {
         return;
     }
-    let teen = c.you.profile.children.iter().any(|(_, b)| (14..=17).contains(&(year - b)));
+    // A teenager who lives with you (your people, lane CL2).
+    let teen = c
+        .people
+        .children
+        .iter()
+        .any(|k| k.lives != crate::world::folk::your_people::Lives::Away && (14..=17).contains(&k.age_in(year)));
     let home = to == Some(c.you.home_state);
     let first = c.family.state.is_none();
     let f = &mut c.family;
@@ -967,6 +995,9 @@ fn move_family(w: &mut World, e: Employer) {
     let place = to.and_then(|s| w.states.get(s)).map_or("", |s| state_name(&s.code)).to_string();
     if !first && let Some(c) = w.career.as_mut() {
         c.family.log.push((today, format!("The family moved to {place}.")));
+    }
+    if !first && let Some(s) = to {
+        crate::world::folk::your_people::remember(w, today, crate::world::folk::your_people::Saw::Moved(s));
     }
 }
 
@@ -1004,14 +1035,19 @@ pub(crate) fn day(w: &mut World, d: Date) {
     let year = w.year;
     // The family's year, in August (school starts) and June (graduation).
     if (m, day) == (8, 10) && !told(w, 1) {
-        let kids: Vec<(String, i32)> = w.career.as_ref().map(|c| c.you.profile.children.clone()).unwrap_or_default();
+        // Your children (your people, lane CL2): one who lives with the
+        // other parent goes to school there.
+        let kids: Vec<(String, i32, bool)> = crate::world::folk::your_people::children(w)
+            .iter()
+            .map(|k| (k.first.clone(), k.born.year(), k.lives != crate::world::folk::your_people::Lives::Away))
+            .collect();
         let school = w.seat_school().map(|s| w.school_name(s).to_string());
         let mut lines = Vec::new();
-        for (name, born) in kids {
+        for (name, born, with_you) in kids {
             match year - born {
                 14 => lines.push(match &school {
-                    Some(s) => format!("{name} starts high school at {s}, your school."),
-                    None => format!("{name} starts high school."),
+                    Some(s) if with_you => format!("{name} starts high school at {s}, your school."),
+                    _ => format!("{name} starts high school."),
                 }),
                 5 => lines.push(format!("{name} starts kindergarten.")),
                 _ => {}
@@ -1030,7 +1066,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
         }
     }
     if (m, day) == (6, 1) && !told(w, 2) {
-        let kids: Vec<(String, i32)> = w.career.as_ref().map(|c| c.you.profile.children.clone()).unwrap_or_default();
+        let kids: Vec<(String, i32)> =
+            crate::world::folk::your_people::children(w).iter().map(|k| (k.first.clone(), k.born.year())).collect();
         for (name, born) in kids {
             if year - born == 18 {
                 let l = format!("{name} graduates from high school and leaves home for college in the fall.");
@@ -1043,11 +1080,10 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     // A household that hasn't settled says so, once a year.
     if (m, day) == (11, 20) && !told(w, 3) {
-        let unhappy = w.career.as_ref().is_some_and(|c| {
-            c.family.mood < 0.3 && c.you.profile.status == "Married" && !c.you.profile.spouse.is_empty()
-        });
+        let spouse = crate::world::folk::your_people::spouse(w).map(|s| s.first.clone());
+        let unhappy = w.career.as_ref().is_some_and(|c| c.family.mood < 0.3) && spouse.is_some();
         if unhappy {
-            let spouse = w.career.as_ref().map(|c| c.you.profile.spouse.clone()).unwrap_or_default();
+            let spouse = spouse.unwrap_or_default();
             let l = format!("{spouse} wants to talk about how long you'll stay: the family hasn't settled here.");
             if let Some(c) = w.career.as_mut() {
                 c.family.log.push((d, l.clone()));

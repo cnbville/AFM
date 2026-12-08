@@ -602,10 +602,12 @@ fn son_arrives(w: &mut World, h: usize) {
         return;
     }
     let year = w.year;
-    let Some((k, name)) = c.you.profile.children.iter().enumerate().find_map(|(k, (n, b))| {
-        let age = year - b;
-        let first = n.split_whitespace().next().unwrap_or("").to_string();
-        ((14..=15).contains(&age) && crate::world::names::is_common_first(&first)).then(|| (k, n.clone()))
+    // A son who lives with you, all or half the time (your people, lane
+    // CL2): a son at his mother's goes to school where she lives.
+    let Some((k, name)) = crate::world::folk::your_people::children(w).iter().enumerate().find_map(|(k, ch)| {
+        let home = ch.lives != crate::world::folk::your_people::Lives::Away;
+        let name = if ch.last.is_empty() { ch.first.clone() } else { format!("{} {}", ch.first, ch.last) };
+        ((14..=15).contains(&ch.age_in(year)) && !ch.she && home).then_some((k, name))
     }) else {
         return;
     };

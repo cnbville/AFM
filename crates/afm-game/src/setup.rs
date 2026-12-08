@@ -867,7 +867,9 @@ fn profile(args: &Value) -> Profile {
         ((1900..2010).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&day))
             .then_some((y as i32, m as u32, day as u32))
     });
-    let children = p
+    // Each child: a name, a year of birth and, when said, a daughter or a
+    // son (coach life lane CL2).
+    let kids: Vec<((String, i32), Option<bool>)> = p
         .get("children")
         .and_then(Value::as_array)
         .map(|a| {
@@ -875,12 +877,14 @@ fn profile(args: &Value) -> Profile {
                 .filter_map(|c| {
                     let name: String = c.get("name")?.as_str()?.trim().chars().take(40).collect();
                     let born = c.get("born")?.as_i64()? as i32;
-                    (!name.is_empty()).then_some((name, born))
+                    let she = c.get("she").and_then(Value::as_bool);
+                    (!name.is_empty()).then_some(((name, born), she))
                 })
                 .take(8)
                 .collect()
         })
         .unwrap_or_default();
+    let (children, children_she): (Vec<(String, i32)>, Vec<Option<bool>>) = kids.into_iter().unzip();
     // A photo is a small JPEG the page made; anything else is dropped.
     let photo = p.get("photo").and_then(Value::as_str).filter(|s| photo_ok(s)).map(str::to_string);
     Profile {
@@ -892,10 +896,14 @@ fn profile(args: &Value) -> Profile {
         degree: text(&p, "degree", 60),
         status: text(&p, "status", 20),
         spouse: text(&p, "spouse", 60),
+        // Your spouse a woman or a man (CL2); unsaid reads as the other sex
+        // from yours.
+        spouse_she: p.get("spouse_she").and_then(Value::as_bool),
         roots: text(&p, "roots", 120),
         // How you grew up (coach bonds): one of the setup's choices, or none.
         raised: text(&p, "raised", 40),
         children,
+        children_she,
         height: text(&p, "height", 20),
         build: text(&p, "build", 60),
         hair: text(&p, "hair", 60),
