@@ -1316,7 +1316,10 @@ fn main() {
                 *m.entry("oob_run").or_default() += oob;
             }
         }
+        // A kickoff after a safety is a free kick from the 20.
+        let mut last_safety = false;
         for p in &s.plays {
+            let free_kick = std::mem::replace(&mut last_safety, p.safety);
             let kick = matches!(
                 p.kind,
                 PlayType::Kickoff | PlayType::Punt | PlayType::FieldGoal | PlayType::ExtraPoint | PlayType::TwoPoint
@@ -1651,10 +1654,11 @@ fn main() {
                     *m.entry("ko_tb").or_default() += p.touchback as u8 as f64;
                     *m.entry("ko_fc").or_default() += p.fair_catch as u8 as f64;
                     // Caught in the field of play inside the 25: where the
-                    // kick came down, from the book's kickoff line (a free
-                    // kick after a safety or a kickoff a foul moved reads
-                    // wrong; they are few).
-                    let land = 100.0 - ko_book.kickoff_from - p.kick_distance;
+                    // kick came down, from the book's kickoff line or the 20
+                    // after a safety (a kickoff a foul moved reads wrong;
+                    // they are few).
+                    let from = if free_kick { 20.0 } else { ko_book.kickoff_from };
+                    let land = 100.0 - from - p.kick_distance;
                     let caught = p.fair_catch || p.returner.is_some() && !p.touchback;
                     if p.call == "kickoff" && caught && (0.0..25.0).contains(&land) {
                         *m.entry("ko_in25").or_default() += 1.0;
