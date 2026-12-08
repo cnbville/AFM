@@ -130,6 +130,8 @@ fn the_you_page_reads_whole() {
     assert!(texts.iter().any(|t| t == "Emma was born."), "{texts:?}");
     assert!(texts.iter().any(|t| t == "Jake was born."), "{texts:?}");
     assert!(texts.iter().any(|t| t.starts_with("You married Megan")), "{texts:?}");
+    // Your first day, with the job you started in, in the year it began.
+    assert!(texts.iter().any(|t| t.starts_with("Your first day as head coach at ")), "{texts:?}");
 }
 
 #[test]

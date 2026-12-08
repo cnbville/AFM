@@ -233,9 +233,8 @@ fn home_why(w: &World, alone: bool, ahead: &Option<(Vec<(Date, Night)>, you::Tur
     if let Some((_, t)) = ahead {
         let need = t.need.round() as u32;
         s.push_str(&format!(
-            " This week: {} of the {} home needs.",
-            count(t.week.home as u32, "night at home", "nights at home"),
-            need
+            " This week: {}; home needs {need}.",
+            count(t.week.home as u32, "night at home", "nights at home")
         ));
     }
     s
@@ -691,15 +690,26 @@ fn program(w: &World) -> Value {
     let Some(p) = yp::people(w) else { return Value::Null };
     let today = w.today;
     let pr = &p.program;
-    let her = program_family::at_home(w).map(|s| s.first.clone());
+    let her = program_family::at_home(w).map(|s| (s.first.clone(), s.she));
+    // The circle's day only when the game lived it: one you came into
+    // before the career (or before lane CL6) is dated a year back as
+    // settled, a day nobody saw.
+    let started = w.career.as_ref().map_or(today, |c| c.started);
     let circle = pr.circle.as_ref().map(|c| {
         let place = if c.town.is_empty() { "town".to_string() } else { c.town.clone() };
-        let who = her.clone().unwrap_or_else(|| "Your family".into());
-        let friend = if c.friend { " She has a friend there." } else { "" };
-        format!(
-            "{who} has been part of the staff families' circle in {place} since {}.{friend}",
-            short_text_from(c.since, today)
-        )
+        let who = her.as_ref().map_or_else(|| "Your family".to_string(), |h| h.0.clone());
+        let friend = match &her {
+            Some((_, she)) if c.friend => format!(" {} has a friend there.", cap(yp::she_he(*she))),
+            _ => String::new(),
+        };
+        if c.since >= started {
+            format!(
+                "{who} has been part of the staff families' circle in {place} since {}.{friend}",
+                short_text_from(c.since, today)
+            )
+        } else {
+            format!("{who} is part of the staff families' circle in {place}.{friend}")
+        }
     });
     let table = pr.table.map(|(y, k)| {
         let where_ = match k {
@@ -733,9 +743,9 @@ fn program(w: &World) -> Value {
 
 /// Your life as a timeline, newest year first: what the family log kept
 /// since your career began (moves, the engagement and the wedding, births,
-/// losses, a hard stretch, Thanksgiving), your health, the people you
-/// dated, and from your people's own dates what came before the career;
-/// each year with the job you held.
+/// losses, a hard stretch, Thanksgiving), your health, your first day and
+/// each job you took, the people you dated, and from your people's own
+/// dates what came before the career; each year with the job you held.
 fn timeline(w: &World) -> Value {
     let Some(c) = w.career.as_ref() else { return json!([]) };
     let today = w.today;
@@ -806,10 +816,23 @@ fn timeline(w: &World) -> Value {
             items.push(x);
         }
     }
+    // Your career's first day with the job you started in, and each job you
+    // took after it on the day the job market's log kept.
+    let jobs = jobs_held(w);
+    let y0 = started.year();
+    let first = jobs.iter().filter(|j| j.from <= y0 + 1 && j.to.is_none_or(|t| y0 <= t)).max_by_key(|j| j.from);
+    if let Some(j) = first {
+        let at = if j.team.is_empty() { String::new() } else { format!(" at {}", j.team) };
+        items.push((started, format!("Your first day as {}{at}.", j.role.to_lowercase()), "career"));
+    }
+    for (d, t) in &c.market.log {
+        if let Some(rest) = t.strip_prefix("Took the ") {
+            items.push((*d, format!("You took the {rest}"), "career"));
+        }
+    }
     items.retain(|x| x.0 <= today);
     items.sort_by_key(|x| std::cmp::Reverse(x.0));
     items.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
-    let jobs = jobs_by_year(w);
     let mut years: Vec<Value> = Vec::new();
     let mut at = 0;
     while at < items.len() {
@@ -820,25 +843,41 @@ fn timeline(w: &World) -> Value {
             rows.push(json!({ "date": short_text(*d), "text": t, "kind": k }));
             at += 1;
         }
-        let job = jobs.iter().rev().find(|(from, to, _)| *from <= y && to.is_none_or(|t| y <= t)).map(|x| x.2.clone());
+        let job = jobs.iter().rev().find(|j| j.from <= y && j.to.is_none_or(|t| y <= t)).map(Held::line);
         years.push(json!({ "year": y, "job": job, "rows": rows }));
     }
     json!(years)
 }
 
-/// Your jobs as (first season, last season, the line), oldest first: the
-/// ones you finished and the one you hold.
-fn jobs_by_year(w: &World) -> Vec<(i32, Option<i32>, String)> {
+/// A job you held, for the timeline: its first and last season (none for
+/// the one you hold), the role's title and the team's link.
+struct Held {
+    from: i32,
+    to: Option<i32>,
+    role: String,
+    team: String,
+}
+
+impl Held {
+    /// "Head coach, Oklahoma": a year's label.
+    fn line(&self) -> String {
+        if self.team.is_empty() { self.role.clone() } else { format!("{}, {}", self.role, self.team) }
+    }
+}
+
+/// Your jobs, oldest first: the ones you finished and the one you hold.
+fn jobs_held(w: &World) -> Vec<Held> {
     let Some(c) = w.career.as_ref() else { return Vec::new() };
     let co = &w.coaches[c.coach];
-    let line = |e: Employer, r: Role| {
-        let team = views::employer_ref(e).map_or_else(String::new, |t| links::team(w, t));
-        if team.is_empty() { market::role_title(r) } else { format!("{}, {team}", market::role_title(r)) }
+    let held = |from: i32, to: Option<i32>, e: Employer, r: Role| Held {
+        from,
+        to,
+        role: market::role_title(r),
+        team: views::employer_ref(e).map_or_else(String::new, |t| links::team(w, t)),
     };
-    let mut out: Vec<(i32, Option<i32>, String)> =
-        co.history.iter().map(|s| (s.from, Some(s.to), line(s.employer, s.role))).collect();
+    let mut out: Vec<Held> = co.history.iter().map(|s| held(s.from, Some(s.to), s.employer, s.role)).collect();
     if let Some(j) = co.job {
-        out.push((j.first_season(), None, line(j.employer, j.role)));
+        out.push(held(j.first_season(), None, j.employer, j.role));
     }
     out
 }

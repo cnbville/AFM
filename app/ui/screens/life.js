@@ -38,9 +38,9 @@ function lfReadings(r) {
 function lfWeek(x) {
   const w = x.week;
   if (!w) return stEmpty("", "Your week starts with your first evening in the job.");
-  const cells = w.days.map((d) => `<div class="lf-day${d.home ? " home" : ""}${d.past ? " past" : ""}${d.today ? " now" : ""}" title="${esc(d.words)}"><small>${esc(d.day)} · ${esc(d.date)}</small><b>${esc(LF_NIGHT[d.key] || d.words)}</b><i aria-hidden="true"></i></div>`).join("");
+  const cells = w.days.map((d) => `<div class="lf-day${d.home ? " home" : ""}${d.past ? " past" : ""}${d.today ? " now" : ""}" title="${esc(d.words)}"><small>${esc(d.day)}</small><small>${esc(d.date)}</small><b>${esc(LF_NIGHT[d.key] || d.words)}</b><i aria-hidden="true"></i></div>`).join("");
   const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
-  const need = w.need != null ? ` of the ${w.need} home needs` : "";
+  const need = w.need != null ? ` · home needs ${w.need}` : "";
   const line = `${w.hours} hours in the building · ${n(w.late, "late night", "late nights")} · ${n(w.at_home, "night", "nights")} at home${need}`;
   const t = x.tonight;
   const act = t && t.free
@@ -198,7 +198,7 @@ function lifeStrip(s) {
   const btn = s.free ? '<button type="button" class="st-btn small glass" data-act="lfhome">Go home tonight</button>' : "";
   const out = s.out ? `<span class="lf-sd lf-sout">${rich(s.out.text)}</span>` : "";
   return `<section class="panel lf-strip" aria-label="You">
-    <span class="lf-se"><small>Energy</small>${lfBar(s.energy, s.low)}<b class="${s.low ? "lf-low" : ""}">${esc(s.energy_words)}</b></span>
+    <span class="lf-se"><small>Energy</small><b class="${s.low ? "lf-low" : ""}">${esc(s.energy_words)}</b>${lfBar(s.energy, s.low)}</span>
     <span class="lf-sd"><small>Tonight</small><b>${esc(s.tonight.words)}</b></span>
     <span class="lf-sd"><small>Next night at home</small><b>${esc(s.next_home ? s.next_home.when : "")}</b></span>
     ${out}<span class="lf-sgap"></span>${btn}${linkTo("life", {}, "Your life ›", "link")}</section>`;
