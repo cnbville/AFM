@@ -5880,6 +5880,21 @@
   "title": "Re-injury: a hurt or healing part goes again more easily and for longer (engine gaps item 17)",
   "tldr": "Playing through an injury is now a real gamble. A hurt or healing body part can go again, and the second time keeps a player out longer than the first."
  },
+ "886": {
+  "auto": false,
+  "bullets": [
+   "A returner who drops a punt starts a live loose ball: both teams chase it, and whoever gets there first comes up with it.",
+   "The punting team can only fall on it, but the return team can scoop it up and run, unless the returner had waved for a fair catch.",
+   "A muff that rolls out of bounds stays with the return team, and one that goes into the end zone is a touchback.",
+   "Muffs come at the NFL's rate, more often in the wind and less under a roof, and sure-handed returners muff fewer.",
+   "The play-by-play says what came of each muff."
+  ],
+  "h": "ba0620bccb36",
+  "look": "punts fielded deep in your own end on a windy day.",
+  "players": true,
+  "title": "Muffed punts are live balls at the real rate",
+  "tldr": "A muffed punt is now a real scramble for the ball, and it happens about as often as in the NFL. Watch for the punting team pouncing on a dropped punt deep in your end."
+ },
  "887": {
   "auto": false,
   "bullets": [
@@ -5977,6 +5992,20 @@
   "title": "High school differences: record the overnight go on HS1-HS5",
   "tldr": ""
  },
+ "898": {
+  "auto": false,
+  "bullets": [
+   "A fast quarterback no longer waits on a free rusher just because he's quick, so his legs win games instead of costing them.",
+   "A calm quarterback no longer takes extra sacks for staying calm.",
+   "A back who stays in to block or sells a play fake is no longer the passer's first look, so a good receiving back stops pulling throws away from open receivers.",
+   "College zone reads can carry a quick throw, the three-way option of real spread offenses."
+  ],
+  "h": "ee10700ab730",
+  "look": "a mobile quarterback's scrambles and sacks, and how often your back is targeted.",
+  "players": true,
+  "title": "A better passer or back never costs points: the free man's wait, the feed and the zone read's throw (value model gaps)",
+  "tldr": "Quarterbacks who can run and backs who can catch now help their team the way they should. A fast or calm passer no longer gives away sacks for nothing, and college zone reads keep their quick throw."
+ },
  "899": {
   "auto": false,
   "bullets": [],
@@ -5999,5 +6028,19 @@
   "players": true,
   "title": "Let AI staffs choose kickoffs: deep, a hang kick or a squib (engine gaps item 19's follow-on)",
   "tldr": "Kickoffs now look like real college and NFL kickoffs: staffs drop many short of the goal line with hang and make the returner decide, instead of booming everything through the end zone."
+ },
+ "902": {
+  "auto": false,
+  "bullets": [
+   "A good 14-year-old's family weighs the football programs it can reach, not just the zone school.",
+   "Private powers, a city's choice of schools and a family move into a stronger school's zone are all real routes.",
+   "Money, distance, a settled home and a strong local coach keep most boys at home.",
+   "The best boys go first, and a crowded program sends the next family elsewhere."
+  ],
+  "h": "9d2e54e3cf42",
+  "look": "the top recruits' high schools in your state, and how many share a school.",
+  "players": true,
+  "title": "Families choose a high school for football at 14 (HS2)",
+  "tldr": "The best young players now bunch at the strong programs, as real ones do: families pick a high school for football at 14."
  }
 }

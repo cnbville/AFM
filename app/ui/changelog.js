@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.849", date: "9 Dec", title: "Families choose a high school for football at 14 (HS2) and 2 more",
+    notes: [
+      "Quarterbacks who can run and backs who can catch now help their team the way they should. A fast or calm passer no longer gives away sacks for nothing, and college zone reads keep their quick throw.",
+      "A fast quarterback no longer waits on a free rusher just because he's quick, so his legs win games instead of costing them.",
+      "A calm quarterback no longer takes extra sacks for staying calm.",
+      "A back who stays in to block or sells a play fake is no longer the passer's first look, so a good receiving back stops pulling throws away from open receivers.",
+      "College zone reads can carry a quick throw, the three-way option of real spread offenses.",
+      "A muffed punt is now a real scramble for the ball, and it happens about as often as in the NFL. Watch for the punting team pouncing on a dropped punt deep in your end.",
+    ],
+  },
+  {
     v: "0.2.846", date: "9 Dec", title: "Let the sideline's call read the medical staff, the stakes and the score",
     notes: [
       "Sideline calls on hurt players now read the trainers, the game and the stakes, so a star with a sore ankle is likelier to come back in a playoff game and stays on the bench in a blowout.",
