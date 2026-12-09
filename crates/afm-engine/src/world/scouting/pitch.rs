@@ -174,7 +174,7 @@ fn moves(w: &mut World, h: usize, d: Date) {
         // An athletic transfer: Texas sits him a year; elsewhere the
         // state's rule.
         p.sit_out = if texas { 1.0 } else { rule.sit_out.max(0.5) };
-        p.transfers += 1;
+        p.hs_transfers = p.hs_transfers.saturating_add(1);
         p.hs = h;
         let age = p.player.age;
         p.note(format!("At {age} he transferred from {from_name} to {to_name}."));

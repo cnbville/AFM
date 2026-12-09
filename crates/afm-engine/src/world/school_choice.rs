@@ -78,18 +78,18 @@ thread_local! {
 }
 
 /// What a family weighs about one school it could choose.
-struct Choice {
-    school: usize,
-    place: (f64, f64),
-    town: String,
-    name: f64,
-    private: bool,
+pub(crate) struct Choice {
+    pub(crate) school: usize,
+    pub(crate) place: (f64, f64),
+    pub(crate) town: String,
+    pub(crate) name: f64,
+    pub(crate) private: bool,
 }
 
 /// What each of the state's schools offers as a choice: its place, its
 /// football name and whether it is private. The boarding academies are
 /// left out: they recruit their own classes.
-fn options(w: &World, s: usize) -> Vec<Choice> {
+pub(crate) fn options(w: &World, s: usize) -> Vec<Choice> {
     w.states[s]
         .schools
         .iter()
