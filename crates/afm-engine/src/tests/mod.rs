@@ -68,6 +68,7 @@ mod hot_seat;
 mod house_designation;
 mod hs_playoffs;
 mod hs_pool;
+mod hs_staff;
 mod hs_transfer;
 mod hunt;
 mod install_meet;
