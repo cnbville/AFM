@@ -326,7 +326,7 @@ impl Model {
             // What the full step promises: under 1e-20 the peak is reached;
             // under 1e-12 the rise hides in rounding, so the step stands.
             let promise: f64 = grad.iter().zip(&step).map(|(g, s)| g * s).sum();
-            if !(promise > 1e-20) {
+            if promise.is_nan() || promise <= 1e-20 {
                 break;
             }
             if promise < 1e-12 {
