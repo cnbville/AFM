@@ -9379,11 +9379,12 @@ fn run_diag(
                 }
                 let ob = o.iter().map(|x| x[1]).sum::<f64>() / oc;
                 let oa = o.iter().map(|x| x[2] - x[1]).sum::<f64>() / oc;
-                rows.push((v[1] / v[0], (v[2] - v[1]) / v[0], ob, oa));
+                rows.push([v[1] / v[0], (v[2] - v[1]) / v[0], ob, oa]);
             }
         }
-        let corr = |f: &dyn Fn(&(f64, f64, f64, f64)) -> (f64, f64)| {
-            let v: Vec<(f64, f64)> = rows.iter().map(f).collect();
+        // Each row: [his before contact, his after, his mates' before, theirs after].
+        let corr = |a: usize, b: usize| {
+            let v: Vec<(f64, f64)> = rows.iter().map(|r: &[f64; 4]| (r[a], r[b])).collect();
             let k = v.len().max(2) as f64;
             let mx = v.iter().map(|x| x.0).sum::<f64>() / k;
             let my = v.iter().map(|x| x.1).sum::<f64>() / k;
@@ -9395,9 +9396,9 @@ fn run_diag(
         println!(
             "  teammates ({} backs with 100+ carries and a mate): his after contact against his mates' before contact {:+.3} (real -0.09), before against before {:+.3} (+0.20), after against after {:+.3} (+0.21)",
             rows.len(),
-            corr(&|r| (r.1, r.2)),
-            corr(&|r| (r.0, r.2)),
-            corr(&|r| (r.1, r.3))
+            corr(1, 2),
+            corr(0, 2),
+            corr(1, 3)
         );
     }
     {
