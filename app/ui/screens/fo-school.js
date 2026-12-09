@@ -131,7 +131,7 @@ playerTab("School", {
   show: (p) => !!p.mine && !!(p.team && p.team.ref && p.team.ref.kind === "hs"),
   draw: async (p) => {
     let x;
-    try { x = await api("school_player", { id: p.id }); } catch (e) { return stEmpty("", esc(e.message || String(e))); }
+    try { x = await api("school_player", { id: p.id }); } catch (e) { return panelFailed(e); }
     const teamName = (c) => (c === "jv" ? "JV" : c[0].toUpperCase() + c.slice(1));
     // A move you make stands while your staff sets the rest (SC6).
     const move = (x.can.length ? stMenu(`class="small" data-fs-move="${x.id}" aria-label="Move him to"`, [["", "Move to…"], ...x.can.map((c) => [c, teamName(c)])], "") : '<span class="sub">No other team he can play on.</span>')

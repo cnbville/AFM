@@ -609,7 +609,7 @@ fn worth_clean(w: &World, t: usize, i: usize) -> (f64, f64, f64) {
     if let Some(c) = c {
         let ours = c.team == Some(t);
         // 3.3 "not my guy": the last regime's picks.
-        if c.draft.is_some_and(|d| d.3 == t && d.0 < gm.since) {
+        if c.draft.is_some_and(|d| d.3 == t && !gm.drafted(d.0)) {
             view -= 2.0 * gm.not_my_guy;
         }
         // 3.4 loyalty to his own veterans; 3.1 sunk cost on a player he paid.

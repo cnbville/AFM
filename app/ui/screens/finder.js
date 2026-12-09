@@ -30,12 +30,8 @@ screens.fo_finder = async (a = {}) => {
   const st = tfState();
   if (a.id != null) { st.id = Number(a.id); delete a.id; }
   if (a.tab) { st.tab = a.tab; delete a.tab; }
-  let x;
-  try {
-    x = await api("tf_view", { id: st.id, open: st.open, ask: st.ask, paydown: st.paydown, agent: st.agent, club: st.club, move: st.tab === "move", night: st.tab === "draft" });
-  } catch (e) {
-    return tfPicker(String(e.message || e));
-  }
+  // A call that failed is the page's own error (pageFailed), not the picker.
+  const x = await api("tf_view", { id: st.id, open: st.open, ask: st.ask, paydown: st.paydown, agent: st.agent, club: st.club, move: st.tab === "move", night: st.tab === "draft" });
   // Opened with no player: the shop you have open, else pick one.
   if (st.id == null && (!x.shop || x.shop.closed || a.pick)) { delete a.pick; return tfPicker("Pick the player you want to shop."); }
   st.id = x.player.id;
