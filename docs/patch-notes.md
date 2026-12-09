@@ -8,6 +8,34 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.849 (9 Dec, shipped): a better passer or back never costs points: the free man's wait, the feed and the zone read's throw (value model gaps) (PR #898), muffed punts are live balls at the real rate (PR #886), families choose a high school for football at 14 (HS2) (PR #902)
+**TLDR:** 3 changes ship together. Quarterbacks who can run and backs who can catch now help their team the way they should. A fast or calm passer no longer gives away sacks for nothing, and college zone reads keep their quick throw. A muffed punt is now a real scramble for the ball, and it happens about as often as in the NFL. Watch for the punting team pouncing on a dropped punt deep in your end. Plus 1 more below.
+- A better passer or back never costs points: the free man's wait, the feed and the zone read's throw (value model gaps) (PR #898): Quarterbacks who can run and backs who can catch now help their team the way they should. A fast or calm passer no longer gives away sacks for nothing, and college zone reads keep their quick throw.
+- A fast quarterback no longer waits on a free rusher just because he's quick, so his legs win games instead of costing them. (PR #898)
+- A calm quarterback no longer takes extra sacks for staying calm. (PR #898)
+- A back who stays in to block or sells a play fake is no longer the passer's first look, so a good receiving back stops pulling throws away from open receivers. (PR #898)
+- College zone reads can carry a quick throw, the three-way option of real spread offenses. (PR #898)
+- Muffed punts are live balls at the real rate (PR #886): A muffed punt is now a real scramble for the ball, and it happens about as often as in the NFL. Watch for the punting team pouncing on a dropped punt deep in your end.
+- A returner who drops a punt starts a live loose ball: both teams chase it, and whoever gets there first comes up with it. (PR #886)
+- The punting team can only fall on it, but the return team can scoop it up and run, unless the returner had waved for a fair catch. (PR #886)
+- A muff that rolls out of bounds stays with the return team, and one that goes into the end zone is a touchback. (PR #886)
+- Muffs come at the NFL's rate, more often in the wind and less under a roof, and sure-handed returners muff fewer. (PR #886)
+- The play-by-play says what came of each muff. (PR #886)
+- Families choose a high school for football at 14 (HS2) (PR #902): The best young players now bunch at the strong programs, as real ones do: families pick a high school for football at 14.
+- A good 14-year-old's family weighs the football programs it can reach, not just the zone school. (PR #902)
+- Private powers, a city's choice of schools and a family move into a stronger school's zone are all real routes. (PR #902)
+- Money, distance, a settled home and a strong local coach keep most boys at home. (PR #902)
+- The best boys go first, and a crowded program sends the next family elsewhere. (PR #902)
+- Look at: a mobile quarterback's scrambles and sacks, and how often your back is targeted. (PR #898) punts fielded deep in your own end on a windy day. (PR #886) the top recruits' high schools in your state, and how many share a school. (PR #902)
+
+## 0.2.846 (9 Dec, shipped): let the sideline's call read the medical staff, the stakes and the score (PR #882)
+**TLDR:** Sideline calls on hurt players now read the trainers, the game and the stakes, so a star with a sore ankle is likelier to come back in a playoff game and stays on the bench in a blowout.
+- Every staff's trainers and team doctors read an injury as well as they can: a sharp medical staff sends back the right men, a thin one misreads more. (PR #882)
+- A playoff game or a close game late makes a staff and its players more willing to go back in. (PR #882)
+- With the game decided, a man cleared to return is held out, and the halftime report says so. (PR #882)
+- A high school without an athletic trainer catches fewer concussions than one with a full-time trainer. (PR #882)
+- Look at: the halftime report of a blowout, and who comes back in a close playoff game. (PR #882)
+
 ## 0.2.845 (9 Dec, shipped): double-team tally and the star edge's A/B arm (measures only) (PR #883), real high school game counts and the high school differences design (engine gaps F, items 9-10) (PR #889), kickoff fair catch: the returner's own call (engine gaps item 19) (PR #888), and 6 more
 **TLDR:** 9 changes ship together. Double-team tally and the star edge's A/B arm (measures only) Real high school game counts and the high school differences design (engine gaps F, items 9-10) Plus 7 more below.
 - Double-team tally and the star edge's A/B arm (measures only) (PR #883): no summary in the PR

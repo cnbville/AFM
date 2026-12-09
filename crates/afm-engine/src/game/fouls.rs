@@ -87,6 +87,11 @@ pub fn penalty(book: Fouls, year: i32, kind: FoulKind, side: usize, crossed: boo
         // NFHS gives an automatic first down only for roughing the passer,
         // kicker, holder or snapper.
         K::UnnecessaryRoughness | K::FaceMask | K::Targeting => p(15.0, book != Fouls::Nfhs),
+        // The kicker, holder and snapper (item 21): roughing is 15 and a
+        // first down at every level; running into the kicker 5, with no
+        // first down of its own.
+        K::RoughingKicker | K::RoughingSnapper => p(15.0, true),
+        K::RunningIntoKicker => p(5.0, false),
         // The defense's carries a first down in the NFL and college, not
         // under NFHS rules.
         K::UnsportsmanlikeConduct => p(15.0, side == 1 && book != Fouls::Nfhs),
@@ -155,6 +160,29 @@ pub fn live_at_snap(book: Fouls, kind: FoulKind) -> bool {
         FoulKind::Offside => book != Fouls::Nfhs,
         _ => false,
     }
+}
+
+/// Whether the book protects the long snapper on this kick (item 21): the
+/// NFL's defenseless snapper on field goals and tries only; college and the
+/// NFHS bar contact with him in any kick formation.
+pub fn snapper_guard(book: Fouls, punt: bool) -> bool {
+    book != Fouls::Nfl || !punt
+}
+
+/// Whether the defense's foul during a try that scored may be marked off on
+/// the next kickoff instead (item 21): the NFL and the NFHS any foul, at the
+/// scoring team's choice; college only its 15-yard personal and
+/// unsportsmanlike fouls, the rest declined.
+pub fn try_carry(book: Fouls, kind: FoulKind) -> bool {
+    book != Fouls::Ncaa || kind.personal() || kind == FoulKind::UnsportsmanlikeConduct
+}
+
+/// The receiving team's foul beyond the line during a punt, before the kick
+/// ended (item 21): marked off from where the kick ended (the
+/// post-scrimmage kick spot, every level), half the distance at most, and
+/// the receiving team keeps the ball. Its frame: yards from its own goal.
+pub fn post_kick_spot(ended: f64, yards: f64) -> f64 {
+    half(ended, yards, 0.0)
 }
 
 /// What a play did, for marking off a foul during it (the offense's frame:

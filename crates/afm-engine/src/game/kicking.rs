@@ -69,6 +69,13 @@ pub struct KickResult {
     /// An NFL kickoff that came down short of the landing zone (from 2024).
     #[serde(default)]
     pub short: bool,
+    /// The flags on the punt itself before the ball changed hands (item
+    /// 21), side 0 the kicking team: its protection's holds; side 1 the
+    /// receiving team: a man into the punter or the snapper, and its
+    /// jammers' holds on the gunners. `at` in the kicking team's frame. The
+    /// return's own flags are `notes.fouls`.
+    #[serde(default)]
+    pub kick_fouls: Vec<Foul>,
 }
 
 /// How deep the punter stands behind the line (scrimmage formations too).
@@ -94,12 +101,66 @@ pub const PUNT_STEP: f64 = 2.5;
 /// jammers on the gunners), how much more often a blocker throws a block in
 /// the back (cover men run past the return's blockers), and the share of
 /// the personal fouls a scrimmage down draws that stand on a return; sized
-/// to real NFL returned kicks in 2025 by kind (proposed, not confirmed).
+/// to real NFL returned kicks in 2025 by kind (proposed, not confirmed). On
+/// a punt the jammers' holds on the gunners come from the release on every
+/// punt (item 21, `JAM_GRAB`), so the return's own blocks keep only the
+/// rest: the return team's holds 0.063 a returned punt with the release's
+/// (real 2025 0.062).
 pub const RET_GRAB_KICKOFF: f64 = 1.2;
-pub const RET_GRAB_PUNT: f64 = 5.4;
+pub const RET_GRAB_PUNT: f64 = 0.6;
 pub const RET_IBB: f64 = 6.5;
 pub const RET_PERSONAL: f64 = 0.6;
 pub const XP_ALL_OUT: f64 = 0.15;
+
+/// The punt rush rep by rep (item 21; proposed, not confirmed). A rusher
+/// beats the man in front of him at `PUNT_BEAT` times e to the power of his
+/// rush over the man's stop by ten points; the man beaten grabs him as a
+/// beaten scrimmage blocker does (`sim::grab_chance`), a hold the crew
+/// calls as on a scrimmage down (`HOLD_CALLED`); one he lets go is clean
+/// through at `PUNT_CLEAN`, and otherwise ridden wide of the punter and
+/// late to him by `RIDE` seconds (a range). Sized to real NFL punts
+/// 2021-25 (nflverse): the punt team's holds 0.0059 flagged a punt (2025
+/// 0.0067), blocked punts 0.0048; on 8,000 NFL test games 0.0061 and
+/// 0.0048.
+pub const PUNT_BEAT: f64 = 0.0122;
+pub const PUNT_CLEAN: f64 = 0.215;
+pub const RIDE: (f64, f64) = (0.15, 0.9);
+
+/// A rusher at the kicker just after the ball left his foot (item 21;
+/// proposed, not confirmed): inside `KICKER_WINDOW` seconds of the kick he
+/// hits him unless he pulls up or goes round, at `PUNT_HIT` (a punter) or
+/// `PLACE_HIT` (a place kicker or his holder, a yard or two behind the spot
+/// the rush dives at) times the window left and his want of discipline.
+/// The sooner he comes the harder he hits: roughing (the plant leg, the
+/// kicker down) at `ROUGH_SHARE` times twice the window left, else running
+/// into him. Sized to real NFL kicks 2021-25: on punts running into 0.0048
+/// and roughing 0.0024 flagged a punt (8,000 NFL test games 0.0050 and
+/// 0.0022); on field goals and tries 0.0008 a kick together (0.0008).
+pub const KICKER_WINDOW: f64 = 0.6;
+pub const ROUGH_SHARE: f64 = 0.29;
+pub const PUNT_HIT: f64 = 0.195;
+pub const PLACE_HIT: f64 = 0.0084;
+
+/// The man over the long snapper's shoulder on a place kick, and on a punt
+/// where the book guards the snapper (item 21; proposed, not confirmed):
+/// he fires into him as the snap goes, at `SNAP_HIT` times his want of
+/// discipline, twice that on an all-out call. Sized to real NFL field goals
+/// and tries 2021-25: the defense's unnecessary roughness 0.0041 and 0.0036
+/// flagged a kick (8,000 NFL test games 0.0039 and 0.0035).
+pub const SNAP_HIT: f64 = 0.00145;
+
+/// The release on every punt (item 21; proposed, not confirmed): a gunner
+/// beats his jammer off the line at `JAM_BEAT` times e to the power of his
+/// release over the jam by ten points; the jammer beaten grabs him as a
+/// beaten blocker does, `JAM_GRAB` times as often (the vise is hand
+/// fighting down the field), a hold the crew calls as on a scrimmage down;
+/// a gunner held is `JAM_SLOW` yards late to the ball. Sized to real NFL
+/// punts that weren't returned in 2025 (the season lane EG3 sized the
+/// return on; the call has grown each year since 2021's 0.010): the return
+/// team's holds 0.033 a punt (8,000 NFL test games 0.032).
+pub const JAM_BEAT: f64 = 0.3;
+pub const JAM_GRAB: f64 = 3.0;
+pub const JAM_SLOW: f64 = 1.5;
 
 /// The rush's all-out share on a field goal: short kicks are near the goal,
 /// where a fake can score, so the rush keeps men home; on a long one a fake
@@ -173,6 +234,78 @@ fn leg(kicker: &GamePlayer, power: Attr, base: f64, per: f64, cond: &Conditions,
     d
 }
 
+/// A kickoff's carry for his leg (yards in the air with the weather,
+/// `leg`): 55 + 0.23 a point of Kick Power, sized on the NFL's touchbacks
+/// (minor bug 139) and holding college's under the staff's call, less what a
+/// weak leg loses below the typical FBS kicker's, `LEG_SHORT`: 35 /
+/// (1 + e^((Kick Power - 37.6) / 3)) yards, so the carry falls fast through
+/// high school's range and levels off at 20 yards for a man who never
+/// kicks. The typical starter's carry: the NFL's 74 yards (Kick Power 83),
+/// FBS's 69 (61), FCS's 67 (53), the small colleges' 65 (48), high
+/// school's 47 (38), where every leg was the line and high school kickoffs
+/// went 59.5 yards with 44% touchbacks (MaxPreps 2026: 43.4 and 21.7%,
+/// `hs_special_teams.json`); now 48.1 and 23.5%, FBS v FBS touchbacks 0.545
+/// (0.563 before, real 0.569) (`match_check`, 2,000 games; kickoff lane,
+/// 2026-12-09). Proposed, not confirmed.
+fn kickoff_leg(kicker: &GamePlayer, cond: &Conditions, along: f64) -> f64 {
+    let kp = kicker.a(Attr::KickPower);
+    let (d, m, w) = LEG_SHORT;
+    leg(kicker, Attr::KickPower, KICKOFF_LEG.0 - d / (1.0 + ((kp - m) / w).exp()), KICKOFF_LEG.1, cond, along)
+}
+
+/// A kickoff's carry: the base and yards a point of Kick Power, and what a
+/// weak leg loses: the most yards, the Kick Power where it has lost half,
+/// and the points of the fall. Proposed, not confirmed.
+pub const KICKOFF_LEG: (f64, f64) = (55.0, 0.23);
+pub const LEG_SHORT: (f64, f64, f64) = (35.0, 37.6, 3.0);
+
+/// How long a kickoff hangs, from the carry of his full kick and how
+/// steeply he launches it: a ball that carries `carry` yards at launch
+/// angle θ hangs √(2 · carry · tan θ / g), and tan θ reads his Kickoff
+/// Technique (`LAUNCH`: 0.90 for the typical FBS kicker, 45 degrees at 1.07
+/// for the NFL's, 36 at 0.73 for high school's), so a big leg's kick hangs
+/// as before (3.85 s for the typical NFL kicker, 3.40 for FBS's) and a weak
+/// leg's comes down sooner (2.55 s for high school's, where every leg hung
+/// 3.4 s less 0.014 a point of Kick Power under 60, 2.95). Proposed, not
+/// confirmed.
+fn kick_hang(carry: f64, tech: f64) -> f64 {
+    let tan = clamp(LAUNCH.0 + LAUNCH.1 * tech, 0.55, 1.3);
+    (2.0 * carry.max(10.0) * 0.9144 * tan / 9.8).sqrt()
+}
+
+/// The launch's tan θ at Kickoff Technique 0 and a point.
+pub const LAUNCH: (f64, f64) = (0.441, 0.00782);
+
+/// Whether the book lets the cover team take a running start on a kickoff:
+/// college and high school let them line up 5 yards behind the ball, the
+/// NFL from 2018 to 2023 a yard (`cover_run`). Under the NFL's kickoff
+/// since 2024 they stand at the setup line until the ball lands.
+pub fn running_start(rules: &Rules) -> bool {
+    !(rules.level == Level::NFL
+        && !rules.nfl_kickoff
+        && rules.code.book == super::books::Book::American
+        && (rules.year == 0 || rules.year >= 2018))
+}
+
+/// Yards a cover man has run `t` seconds after the kick, and his pace then:
+/// at 0.9 of his top speed all the way with a running start, and from a
+/// standing start on his sprint's build-up (`GamePlayer::sprint_tau`)
+/// without one. The NFL's coverage from 2018 to 2023 started from a stand
+/// and got 3 to 5 yards less far through a kick's hang, where it used to
+/// run as though it had the old running start: its returns from the goal
+/// line went 19.6 yards (real 25.1, nflverse 2022), from the 3 to the 9 9.6
+/// (22.2) and from the 10 to the 24 6.7 (14.8) (`match_check nfl`,
+/// `AFM_YEAR=2022`; kickoff lane, 2026-12-09).
+fn cover_run(p: &GamePlayer, t: f64, running: bool) -> (f64, f64) {
+    let v = 0.9 * p.top_speed();
+    if running {
+        return (v * t, v);
+    }
+    let tau = p.sprint_tau().max(0.05);
+    let e = (-t / tau).exp();
+    (v * (t - tau + tau * e), v * (1.0 - e))
+}
+
 /// A kicker's form for a season (minor bug 334): his miss spread that year
 /// against his usual, a keyed draw on his id and the season, about 12% up
 /// or down at one standard deviation. Real kickers' seasons swing far more
@@ -226,6 +359,72 @@ pub struct KickLine<'a> {
     pub rushers: &'a [usize],
     /// The rush's call: all out for the block, an overload off one edge.
     pub all_out: bool,
+    /// The officials and the book (item 21): the crew, the level the men's
+    /// discipline is read against, the line of scrimmage in the kicking
+    /// team's frame, and whether the book guards the snapper on this kick
+    /// (`fouls::snapper_guard`).
+    pub crew: Crew,
+    pub level: Level,
+    pub los: f64,
+    pub snapper_guard: bool,
+}
+
+/// A beaten protector or jammer grabs the man who beat him (item 21, the
+/// scrimmage grab): true when he held him, with the flag on `fouls` when
+/// the crew calls it (`side` the holder's team: 0 kicking, 1 receiving).
+#[allow(clippy::too_many_arguments)]
+fn kick_grab(
+    holder: &GamePlayer,
+    tech: f64,
+    man: &GamePlayer,
+    rush: f64,
+    lean: f64,
+    side: usize,
+    at: f64,
+    line: (&Crew, Level),
+    fouls: &mut Vec<Foul>,
+    rng: &mut Rng,
+) -> bool {
+    let beat = 0.5 * (rush + man.a(Attr::HandUse)) - 0.5 * (tech + holder.a(Attr::HandUse));
+    if !rng.chance(grab_chance(holder.trait20(Attr::Discipline, line.1), beat, lean)) {
+        return false;
+    }
+    if rng.chance(HOLD_CALLED * line.0.holding) {
+        let kind = grab_kind(holder.a(Attr::HandUse), rng);
+        fouls.push(Foul { kind, side, player: holder.id, at });
+    }
+    true
+}
+
+/// A rusher at the kicker `lag` seconds after the kick (item 21): `hit` the
+/// base (`PUNT_HIT`, `PLACE_HIT`), read on the window left and his want of
+/// discipline; the flag when the crew calls it. The kicker's spot `at`.
+fn kicker_contact(r: &GamePlayer, lag: f64, hit: f64, line: &KickLine, at: f64, rng: &mut Rng) -> Option<Foul> {
+    if !(0.0..KICKER_WINDOW).contains(&lag) {
+        return None;
+    }
+    let left = 1.0 - lag / KICKER_WINDOW;
+    let want = (1.7 - r.trait20(Attr::Discipline, line.level) / 14.0).max(0.2);
+    if !rng.chance(hit * left * want * line.crew.personal) {
+        return None;
+    }
+    let kind =
+        if rng.chance(ROUGH_SHARE * 2.0 * left) { FoulKind::RoughingKicker } else { FoulKind::RunningIntoKicker };
+    Some(Foul { kind, side: 1, player: r.id, at })
+}
+
+/// The man over the snapper fires into him as the snap goes (item 21,
+/// `SNAP_HIT`), read on his want of discipline and the call.
+fn snapper_hit(r: &GamePlayer, line: &KickLine, rng: &mut Rng) -> Option<Foul> {
+    if !line.snapper_guard {
+        return None;
+    }
+    let want = (1.7 - r.trait20(Attr::Discipline, line.level) / 14.0).max(0.2);
+    let call = if line.all_out { 2.0 } else { 1.0 };
+    if !rng.chance(SNAP_HIT * want * call * line.crew.personal) {
+        return None;
+    }
+    Some(Foul { kind: FoulKind::RoughingSnapper, side: 1, player: r.id, at: line.los })
 }
 
 /// A blocked kick (engine gaps item 12): the rusher who got a hand on it
@@ -285,6 +484,7 @@ fn place_block(
     distance: f64,
     hold: f64,
     bad: bool,
+    fouls: &mut Vec<Foul>,
     rng: &mut Rng,
 ) -> Option<Block> {
     let n = line.rushers.len();
@@ -346,6 +546,9 @@ fn place_block(
         0.25 - 0.002 * (r.a(Attr::Acceleration) - 60.0) + sprint_time(r, l.max(0.5))
     };
     let edges = rest.len().min(2);
+    // The men who got round the edge, and how far behind the kick each came
+    // (item 21).
+    let mut late: Vec<(usize, f64)> = Vec::new();
     // An all-out call overloads one edge: its extra man outside the wing
     // makes it two on one there.
     let over_side = if line.all_out && rng.chance(0.5) { -1.0 } else { 1.0 };
@@ -363,6 +566,7 @@ fn place_block(
         if t < op + 0.04 && best.is_none_or(|b| b.0 < 1.0) {
             best = Some((1.0, j, 1.0, lane[j].signum() * 0.6, 1));
         }
+        late.push((j, t - op));
     }
     // An overload: the call's extra man off one edge, outside the wing.
     if line.all_out
@@ -377,6 +581,20 @@ fn place_block(
         if t < op + 0.04 && best.is_none_or(|b| b.0 < 1.0) {
             best = Some((1.0, j, 1.0, side * 0.6, 2));
         }
+        late.push((j, t - op));
+    }
+    // The kicker and holder (item 21): with the kick away, a man off the
+    // edge who missed it comes on at them; and the two over the snapper's
+    // shoulders may have fired into him as the ball went.
+    if best.is_none() {
+        let spot = line.los - hold;
+        for &(j, lag) in &late {
+            let r = &rs[line.rushers[j]];
+            fouls.extend(kicker_contact(r, lag, PLACE_HIT, line, spot, rng));
+        }
+    }
+    for &j in &inside {
+        fouls.extend(snapper_hit(&rs[line.rushers[j]], line, rng));
     }
     best.map(|(_, by, at, across, how)| Block { by, how, at, across, depth, lane })
 }
@@ -384,12 +602,16 @@ fn place_block(
 /// The rush against a punt (engine gaps item 12), man by man against the
 /// clock: the snap and his catch to his kick take `op` seconds, and he kicks
 /// `deep` yards behind the line. Each rusher takes on the man in front of
-/// him, and one who beats him clean is through; the three in the shield
-/// pick up who comes through, one each; a man still free runs at the spot of
-/// the kick and blocks it if he is there first, diving at the ball off the
-/// foot. On a return call half the front only holds its man up. Every size
-/// is proposed, not confirmed.
-fn punt_block(line: &KickLine, op: f64, deep: f64, rng: &mut Rng) -> Option<Block> {
+/// him (item 21): one who beats him may be grabbed, a hold; one let go is
+/// clean through or ridden wide of the punter, late. The three in the
+/// shield pick up who comes through clean, one each; a man still free runs
+/// at the spot of the kick and blocks it if he is there first, diving at
+/// the ball off the foot. With the ball away, a man who missed it or came
+/// late may still get to the punter (`kicker_contact`), and the man over
+/// the snapper may fire into him where the book guards him
+/// (`snapper_hit`). On a return call half the front only holds its man up.
+/// Every size is proposed, not confirmed.
+fn punt_block(line: &KickLine, op: f64, deep: f64, fouls: &mut Vec<Foul>, rng: &mut Rng) -> Option<Block> {
     let n = line.rushers.len();
     if n == 0 || line.protect.is_empty() {
         return None;
@@ -403,18 +625,36 @@ fn punt_block(line: &KickLine, op: f64, deep: f64, rng: &mut Rng) -> Option<Bloc
     let mut depth = vec![0.4; n];
     let lane: Vec<f64> = (0..n).map(|j| -4.0 + 8.0 * j as f64 / (n.max(2) - 1) as f64).collect();
     let mut free = Vec::new();
+    // The men ridden wide of the punter, and how late each comes.
+    let mut ridden: Vec<(usize, f64)> = Vec::new();
+    // The men over the snapper.
+    let mut on_snapper: Vec<usize> = Vec::new();
+    let officials = (&line.crew, line.level);
     for j in 0..n {
         if !line.all_out && j % 2 == 1 {
             continue;
         }
         let r = &rs[line.rushers[j]];
-        let man = &ps[front[j * front.len() / n]];
-        let rush = 0.35 * r.a(Attr::Speed)
-            + 0.35 * r.a(Attr::FinesseRush).max(r.a(Attr::PowerRush))
-            + 0.3 * r.a(Attr::Acceleration);
+        let mi = front[j * front.len() / n];
+        let man = &ps[mi];
+        if mi == snap {
+            on_snapper.push(j);
+        }
+        let power = r.a(Attr::FinesseRush).max(r.a(Attr::PowerRush));
+        let rush = 0.35 * r.a(Attr::Speed) + 0.35 * power + 0.3 * r.a(Attr::Acceleration);
         let stop = 0.5 * man.a(Attr::PassBlocking) + 0.3 * man.a(Attr::Agility) + 0.2 * man.a(Attr::Strength);
-        if rng.chance(0.0075 * ((rush - stop) / 10.0).exp()) {
+        if !rng.chance(PUNT_BEAT * ((rush - stop) / 10.0).exp()) {
+            continue;
+        }
+        // Beaten: the man may grab him, a hold behind the line.
+        let tech = man.a(Attr::PassBlocking);
+        if kick_grab(man, tech, r, power, 1.0, 0, line.los - 0.5, officials, fouls, rng) {
+            continue;
+        }
+        if rng.chance(PUNT_CLEAN) {
             free.push(j);
+        } else {
+            ridden.push((j, rng.range(RIDE.0, RIDE.1)));
         }
     }
     let mut pick = shield.len();
@@ -431,15 +671,36 @@ fn punt_block(line: &KickLine, op: f64, deep: f64, rng: &mut Rng) -> Option<Bloc
         !take
     });
     let mut best: Option<(f64, usize)> = None;
-    for j in free {
-        let r = &rs[line.rushers[j]];
+    // Each man's time to the punter's spot, from the snap.
+    let to_punter = |r: &GamePlayer, j: usize| {
         let ahead = deep - PUNT_STEP;
         let l = (ahead * ahead + lane[j] * lane[j]).sqrt() - (1.4 + r.arm / 36.0);
-        let t = 0.25 - 0.002 * (r.a(Attr::Acceleration) - 60.0) + sprint_time(r, l.max(0.5));
+        0.25 - 0.002 * (r.a(Attr::Acceleration) - 60.0) + sprint_time(r, l.max(0.5))
+    };
+    let mut late: Vec<(usize, f64)> = Vec::new();
+    for j in free {
+        let r = &rs[line.rushers[j]];
+        let t = to_punter(r, j);
         depth[j] = deep * (op / t).min(1.0);
         if t < op + 0.03 && best.is_none_or(|b| t < b.0) {
             best = Some((t, j));
         }
+        late.push((j, t - op));
+    }
+    // The punter (item 21): with the ball away, a man past the shield who
+    // missed it, or one ridden wide, may still get to him.
+    if best.is_none() {
+        for (j, ride) in ridden {
+            late.push((j, (to_punter(&rs[line.rushers[j]], j) - op).max(0.0) + ride));
+        }
+        let spot = line.los - deep + PUNT_STEP;
+        for &(j, lag) in &late {
+            let r = &rs[line.rushers[j]];
+            fouls.extend(kicker_contact(r, lag, PUNT_HIT, line, spot, rng));
+        }
+    }
+    for &j in &on_snapper {
+        fouls.extend(snapper_hit(&rs[line.rushers[j]], line, rng));
     }
     best.map(|(_, by)| Block { by, how: 3, at: 0.7, across: lane[by].signum() * 0.4, depth, lane })
 }
@@ -597,6 +858,10 @@ pub struct FieldGoal {
     /// it never got off): a short one comes down in front of the posts.
     #[serde(default)]
     pub carry: f64,
+    /// The rush's flags (item 21): a man into the kicker or holder, or
+    /// into the snapper. Side 1, `at` in the kicking team's frame.
+    #[serde(default)]
+    pub fouls: Vec<Foul>,
 }
 
 /// A field goal or extra point try from `distance` yards (spot of the hold
@@ -622,8 +887,16 @@ pub fn field_goal(
         rng.chance(0.004 * (1.0 + (10.0 - snap_skill).max(-5.0) * 0.18) * snap_nerve(snapper, pressure, level));
     let hold = holder.a(Attr::Catching) * 0.5 + holder.a(Attr::Concentration) * 0.5;
     let bad_hold = !bad_snap && rng.chance(0.004 * (1.6 - hold / 100.0));
-    let mut fg =
-        FieldGoal { made: false, blocked: false, block: None, distance, bad_snap, why: String::new(), carry: 0.0 };
+    let mut fg = FieldGoal {
+        made: false,
+        blocked: false,
+        block: None,
+        distance,
+        bad_snap,
+        why: String::new(),
+        carry: 0.0,
+        fouls: Vec::new(),
+    };
     if bad_snap && rng.chance(0.6) {
         fg.why = format!("The snap got away from holder #{}.", holder.id);
         return fg;
@@ -631,7 +904,8 @@ pub fn field_goal(
     // The rush against the wall and off the edges, man by man against the
     // operation's clock (engine gaps item 12, `place_block`), from the hold
     // seven yards behind the line.
-    if let Some(b) = place_block(line, kicker, snapper, distance, HOLD_DEPTH, bad_snap || bad_hold, rng) {
+    if let Some(b) = place_block(line, kicker, snapper, distance, HOLD_DEPTH, bad_snap || bad_hold, &mut fg.fouls, rng)
+    {
         fg.blocked = true;
         let yards = format!("{distance:.0}");
         let by = line.rush[line.rushers[b.by]].id;
@@ -726,7 +1000,8 @@ pub fn kickoff(
     // which put almost no kick in the end zone at any level, then 49, which
     // left NFL touchbacks at 14% under the 2025 rule, real 22%, and 45%
     // before 2024, real about 55%; minor bug 139).
-    let max = leg(kicker, Attr::KickPower, 55.0, 0.23, cond, along) + rng.normal(0.0, 3.0);
+    let full = kickoff_leg(kicker, cond, along);
+    let max = full + rng.normal(0.0, 3.0);
     // Where he aims: under the NFL's 2025 rule a kick into the end zone is a
     // touchback to the 35, so most kickers drop it in the landing zone and
     // make the return team bring it out (real 2025: 75% returned). A
@@ -776,11 +1051,7 @@ pub fn kickoff(
     let carry = if mishit { rng.range(0.45, 0.7) } else { 1.0 };
     let land_x = if mishit { from - max * carry } else { (from - max).max(aim) + rng.normal(0.0, 2.5 * spread) };
     let land_y = clamp(mid() + rng.normal(0.0, 7.0), 2.0, width() - 2.0);
-    let hang = clamp(
-        3.4 + 0.014 * (kicker.a(Attr::KickPower) - 60.0) + 0.006 * (tech - 60.0) + rng.normal(0.0, 0.2),
-        2.8,
-        4.8,
-    );
+    let hang = clamp(kick_hang(full, tech) + rng.normal(0.0, 0.2), 2.0, 4.8);
     // A mis-hit comes off low, a line drive that hangs for the share of its
     // usual carry it gets, so the coverage is still on its way when it
     // comes down (real NFL 2022 and 2023: none of the 74 kicks from the 35
@@ -802,6 +1073,15 @@ pub fn kickoff(
     // (0.006 before EG5 booked it: 1.7% of the test league's kickoffs, real
     // NFL 2025 1.4%, 0.072 flagged a team game; proposed, not confirmed.)
     if rng.chance(0.0042 * (1.4 - kicker.a(Attr::KickoffTechnique) / 100.0)) {
+        // One that goes out behind the goal line is a touchback under
+        // every book with an end zone (it used to be the out-of-bounds
+        // foul's spot).
+        if land_x < 0.0 && !rules.code.arena_kickoff {
+            res.touchback = true;
+            res.spot = rules.kickoff_touchback;
+            res.duration = hang;
+            return res;
+        }
         res.out_of_bounds = true;
         res.spot = super::fouls::kick_out_spot(rules, rules.kickoff_from, goal());
         res.duration = hang;
@@ -821,6 +1101,16 @@ pub fn kickoff(
     if land_x < back_line() + 0.5 {
         res.touchback = true;
         res.spot = rules.kickoff_touchback;
+        return res;
+    }
+    // Under the NFHS's rules a kick that breaks the plane of the goal line
+    // is dead, a touchback: nobody brings one out of the end zone in high
+    // school (MHSAA's officials, NFHS rule 6-2; Texas plays the NCAA's).
+    // It used to be the returner's call, as in college.
+    if land_x < 0.0 && rules.foul_book() == super::fouls::Fouls::Nfhs && !rules.code.arena_kickoff {
+        res.touchback = true;
+        res.spot = rules.kickoff_touchback;
+        res.duration = hang;
         return res;
     }
     // The returner's call: take a knee deep in the end zone, or bring it out.
@@ -989,7 +1279,7 @@ fn fair_catch_call(
         .skip(1)
         .map(|&i| {
             let p = &*super::sim::hampered(&k.kick[i], k.hurt[0].get(i).copied().flatten());
-            from - 1.0 - 0.9 * p.top_speed() * hang
+            from - 1.0 - cover_run(p, hang, running_start(rules)).0
         })
         .fold(f64::INFINITY, f64::min);
     let room = (cover - land_x).max(0.0);
@@ -1050,7 +1340,7 @@ pub fn kick_call(
     let kicker = &k.kick[k.kick_on[0]];
     let from = goal() - rules.kickoff_from;
     // Where his full kick comes down, as he and his staff know his leg.
-    let reach = from - leg(kicker, Attr::KickPower, 55.0, 0.23, cond, along);
+    let reach = from - kickoff_leg(kicker, cond, along);
     let r = &k.ret[k.ret_on[0]];
     let danger = 0.5 * (r.a(Attr::Speed) + r.a(Attr::Elusiveness))
         - super::sim::size_cost(r.weight, 200.0)
@@ -1091,6 +1381,12 @@ const SQUIB_HALF: f64 = 0.07;
 /// Where the hang kick is aimed, yards from the goal line (FBS 2025: of
 /// the kicks that came down from the 3 to the 24, 0.71 by the 9).
 const HANG_AIM: (f64, f64) = (0.5, 12.0);
+
+/// How far in front of the first cover man the return wall sets on a short
+/// kickoff, and the most of his top speed a returner fields a kick on the
+/// move with (kickoff lane, 2026-12-09). Proposed, not confirmed.
+const WALL_FRONT: f64 = 2.0;
+const KR_CATCH_PACE: f64 = 0.7;
 
 /// A fair catch of a kickoff short of this line is a touchback where the
 /// rule makes it one (college from 2018, the NFL in 2023).
@@ -1146,8 +1442,18 @@ pub fn punt(
         .chain(k.kick_on.iter().skip(1).copied().filter(|&i| i != k.snapper && !gunners.contains(&i)))
         .collect();
     let rushers: Vec<usize> = k.ret_on.iter().skip(3).copied().collect();
-    let line = KickLine { kick: k.kick, rush: k.ret, protect: &protect, rushers: &rushers, all_out };
-    if let Some(b) = punt_block(&line, op, deep, rng) {
+    let line = KickLine {
+        kick: k.kick,
+        rush: k.ret,
+        protect: &protect,
+        rushers: &rushers,
+        all_out,
+        crew: *crew,
+        level: rules.level,
+        los,
+        snapper_guard: super::fouls::snapper_guard(rules.foul_book(), true),
+    };
+    if let Some(b) = punt_block(&line, op, deep, &mut res.kick_fouls, rng) {
         res.blocked = true;
         let mid = super::geom::mid();
         let mut men0 = vec![(k.kick_on[0], v2(los - deep, mid))];
@@ -1239,6 +1545,25 @@ pub fn punt(
     land_y = clamp(land_y, -1.0, width() + 1.0);
     res.distance = from - land_x;
     res.hang = hang;
+    // The release (item 21): each jammer on his gunner off the line, on
+    // every punt (`JAM_BEAT`, `JAM_GRAB`); a gunner held is late to the ball
+    // (`JAM_SLOW`).
+    let mut held = 0.0;
+    for g in 1..=2 {
+        let (Some(&gi), Some(&ji)) = (k.kick_on.get(g), k.ret_on.get(g)) else { continue };
+        let (gp, jp) = (&k.kick[gi], &k.ret[ji]);
+        let gun = 0.5 * gp.a(Attr::Speed) + 0.3 * gp.a(Attr::Release) + 0.2 * gp.a(Attr::Strength);
+        let jam = 0.4 * jp.a(Attr::Press) + 0.3 * jp.a(Attr::Strength) + 0.3 * jp.a(Attr::Speed);
+        if !rng.chance(JAM_BEAT * ((gun - jam) / 10.0).exp()) {
+            continue;
+        }
+        let officials = (crew, rules.level);
+        let grab = JAM_GRAB;
+        let (release, press) = (gp.a(Attr::Release), jp.a(Attr::Press));
+        if kick_grab(jp, press, gp, release, grab, 1, los + 6.0, officials, &mut res.kick_fouls, rng) {
+            held += JAM_SLOW;
+        }
+    }
     // Out of bounds (coffin corner or a shank).
     if !(0.0..=width()).contains(&land_y) || rng.chance(0.03 * (1.3 - punter.composure(rules.level) / 20.0)) {
         res.out_of_bounds = true;
@@ -1272,8 +1597,10 @@ pub fn punt(
         .fold(0.0, f64::max);
     // How close the gunners are sets the fair catches: 29% of NFL punts
     // with 5.2, real 27.5% (nflverse 2021-2025; minor bug 139: 4.6 made
-    // 37%; proposed, not confirmed).
-    let mut cover_gap = clamp(5.2 - 1.6 * (hang - 4.2) - 0.08 * (gunner - jammer) + rng.normal(0.0, 2.0), 0.0, 15.0);
+    // 37%; proposed, not confirmed). A gunner held at the line (item 21)
+    // adds his lost yards, so 5.11 keeps 27.5%.
+    let mut cover_gap =
+        clamp(5.11 - 1.6 * (hang - 4.2) - 0.08 * (gunner - jammer) + rng.normal(0.0, 2.0) + held, 0.0, 15.0);
     // Near the numbers the sideline helps the coverage.
     if directional {
         cover_gap = (cover_gap - 0.8).max(0.0);
@@ -1618,10 +1945,11 @@ fn run_return(
     // Coverage has run (hang - start) seconds by the catch, in lanes.
     let run = (hang - start_cover).max(0.0);
     let cover_start = if kickoff && rules.nfl_kickoff { rules.code.cover_line } else { from - 1.0 };
+    let running = !kickoff || running_start(rules);
     for (n, &i) in k.kick_on.iter().enumerate() {
         let p = &*super::sim::hampered(&k.kick[i], k.hurt[0].get(i).copied().flatten());
         let lane = 4.0 + (n as f64) * (width() - 8.0) / (rules.code.players as f64 - 1.0);
-        let speed = p.top_speed() * 0.9;
+        let (ran, speed) = cover_run(p, run, running);
         let x = if n == 0 {
             // The kicker trails as the safety: under the 2025 NFL rule he
             // stays at the kick spot until the ball lands.
@@ -1635,7 +1963,7 @@ fn run_return(
             let behind = if n <= 2 { rng.range(0.0, 2.0) } else { 5.0 + rng.range(0.0, 14.0) };
             catch.x + g + behind
         } else {
-            (cover_start - speed * run).max(catch.x + 5.0 + rng.range(0.0, 6.0))
+            (cover_start - ran).max(catch.x + 5.0 + rng.range(0.0, 6.0))
         };
         let y = if n == 0 {
             // The kicker kicks from between the hashes and trails in the
@@ -1656,6 +1984,8 @@ fn run_return(
         a.read_at = 0.0;
         agents.push(a);
     }
+    // The first cover man's spot as the ball comes down.
+    let front = agents.iter().filter(|a| a.label == "ST").map(|a| a.pos.x).fold(f64::INFINITY, f64::min);
     for (n, &i) in k.ret_on.iter().enumerate() {
         let p = &*super::sim::hampered(&k.ret[i], k.hurt[1].get(i).copied().flatten());
         let pos = if n == 0 {
@@ -1685,7 +2015,12 @@ fn run_return(
                     2..=5 => 15.0 + rng.range(0.0, 5.0),
                     _ => 23.0 + rng.range(0.0, 6.0),
                 };
-                catch.x + depth
+                // On a short kick the coverage is down the field before
+                // the wall can drop to its depth, so each man sets where
+                // he meets it, `WALL_FRONT` yards in front of the first
+                // cover man (he used to set at his depth behind men
+                // already past him, out of the play).
+                (catch.x + depth).min(front - WALL_FRONT).max(catch.x + 2.0)
             } else {
                 catch.x + 8.0 + rng.range(0.0, 8.0)
             };
@@ -1693,6 +2028,18 @@ fn run_return(
         };
         let mut a = Agent::new(0, i, p, if n == 0 { "KR" } else { "ST" }, pos, k.energy[1][i], 0.0);
         a.job = if n == 0 { Job::Carrier } else { Job::Escort };
+        // A kickoff returner lines up at his goal line and comes up to a
+        // kick that comes down short of it, so he fields it on the move:
+        // the pace he builds over the yards he comes up, at most
+        // `KR_CATCH_PACE` of his top speed (he used to field every kick
+        // standing still). Not a squib, which an up-back fields on the
+        // bounce, nor under the NFL's kickoff since 2024 (its returns
+        // already run over real, `GAPS.md`).
+        if n == 0 && kickoff && gap.is_none() && k.style != 2 && !rules.nfl_kickoff && catch.x > 0.5 {
+            let t = sprint_time(p, catch.x);
+            let v = p.top_speed() * (1.0 - (-t / p.sprint_tau().max(0.05)).exp());
+            a.vel = v2(v.min(KR_CATCH_PACE * p.top_speed()), 0.0);
+        }
         agents.push(a);
     }
     let ret_idx = agents.len() - k.ret_on.len();
@@ -1944,7 +2291,12 @@ fn run_return(
             res.spot = rules.touchback;
         }
     }
-    res.return_yards = end - catch.x;
+    // The NCAA's statisticians measure a return of a kickoff that went
+    // over the goal line from the goal line (Football Statisticians'
+    // Manual, returns, article 2), and high school keeps the same book; the
+    // NFL's from where he caught it.
+    // (none when he is downed in it, a touchback).
+    res.return_yards = if kickoff && rules.level != Level::NFL && catch.x < 0.0 { end.max(0.0) } else { end - catch.x };
     // A muff is no return: the yards are his side's run from where it came
     // up with it, as the book keeps them, and none when the kicking team
     // has it.

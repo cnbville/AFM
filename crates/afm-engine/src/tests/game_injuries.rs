@@ -77,9 +77,13 @@ fn every_kind_of_collision_hurts_and_linemen_get_hurt() {
     assert!((0.12..0.40).contains(&share), "{alone} of {} injuries with nobody touching him", all.len());
 }
 
+/// 48 games: the starters back with snaps left are a handful a set, and
+/// ten sets of 24 games on other seeds gave 3 to 9 on main 8686bae and 1 to
+/// 9 with the kick fouls lane's games (the test's own set 3 and 2), so a
+/// floor on 24 games fell to any engine change that reshuffled the draws.
 #[test]
 fn hurt_men_come_back_but_never_from_a_torn_ligament_or_a_concussion() {
-    let (res, _) = games(Level::NFL, 24, None);
+    let (res, _) = games(Level::NFL, 48, None);
     let (mut back, mut checked) = (0, 0);
     for r in &res {
         // A man can be hurt twice in a game: the nth injury of his is on the
@@ -136,8 +140,8 @@ fn hurt_men_come_back_but_never_from_a_torn_ligament_or_a_concussion() {
             }
         }
     }
-    assert!(back >= 5, "only {back} men came back in 24 games");
-    assert!(checked >= 3, "only {checked} starters came back with snaps left in 24 games");
+    assert!(back >= 5, "only {back} men came back in 48 games");
+    assert!(checked >= 3, "only {checked} starters came back with snaps left in 48 games");
     let cleared: usize = res.iter().map(|r| r.checks.iter().filter(|c| c.2.is_some()).count()).sum();
     assert!(cleared >= 5, "only {cleared} men cleared by a concussion check came back");
 }
