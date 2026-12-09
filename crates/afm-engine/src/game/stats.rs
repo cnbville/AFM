@@ -114,11 +114,19 @@ pub struct PlayRecord {
     /// frames only; never written (minor bug 317, `film::tape`).
     #[serde(skip)]
     pub rush_moves: Vec<(u32, Move)>,
+    /// The backs whose eyes read a blitzer for the pickup, on plays that keep
+    /// frames only; never written (`film::tape`, `Notes::eyes_on_blitz`).
+    #[serde(skip)]
+    pub eyes_on_blitz: Vec<u32>,
     /// Who broke down or squared up in front of the ball carrier to tackle
     /// him, on plays that keep frames only; never written (`film::tape`,
     /// `Notes::broke_down`).
     #[serde(skip)]
     pub broke_down: Vec<u32>,
+    /// Who had two blockers on him at once, on plays that keep frames only;
+    /// never written (`film::tape`, `Notes::doubled`).
+    #[serde(skip)]
+    pub doubled: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4, the
     /// tape tags): (player, craft, -1 lost the rep, 0 in play, +1 won it).
     /// Read when the game ends, never stored (a game log or save stays the
@@ -329,7 +337,9 @@ impl PlayRecord {
             laterals: 0,
             rush_wins: Vec::new(),
             rush_moves: Vec::new(),
+            eyes_on_blitz: Vec::new(),
             broke_down: Vec::new(),
+            doubled: Vec::new(),
             craft: Vec::new(),
             busts: Vec::new(),
             freelance: Vec::new(),

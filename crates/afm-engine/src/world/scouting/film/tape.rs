@@ -1201,20 +1201,11 @@ pub(crate) fn job_on(
     let (los, _, _) = frame_of(r, fr, pos_of);
     let depth = fr[0].players.get(mi).map_or(0.0, |x| (x.1 as f64 - los).abs() as f32);
     let at_line = depth < 2.0;
-    // Two of theirs blocking within reach of him at once.
-    let doubled = fr.iter().any(|f| {
-        let Some(&(_, mx, my)) = f.players.get(mi) else { return false };
-        f.players
-            .iter()
-            .zip(&f.poses)
-            .filter(|((id, x, y), p)| {
-                p.act == Act::Block
-                    && pos_of(*id).is_some_and(|o| o.0 != side)
-                    && (x - mx).powi(2) + (y - my).powi(2) < 1.6 * 1.6
-            })
-            .count()
-            >= 2
-    });
+    // Two of theirs on him at once: the engine's double team, on the play's
+    // record (`PlayRecord::doubled`), where it reads his anchor. Two
+    // blockers within reach of him in the frames was a guess the engine's
+    // blocks don't always make.
+    let doubled = r.doubled.contains(&me);
     // The gunners are the punt team's two men nearest the catch when the
     // ball comes down; a jammer is on one of them.
     let paired = r.kind == PlayType::Punt && r.returner != Some(me) && {
@@ -1818,12 +1809,15 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 Flexibility,
             ];
             v.extend([FootballIq, Traffic]);
-            // A twist asks a lineman's eyes after the snap, a blitz a back's
-            // (`scrimmage`, `protect_eyes`: `stunt_pickup`, `picks_up`). A
-            // tight end kept in reads one on fewer than half his blitzes.
+            // A twist asks a lineman's eyes after the snap, a blitzer who
+            // comes near a back's (`scrimmage`, `protect_eyes`:
+            // `stunt_pickup`, `picks_up`), only where the engine read them
+            // (`PlayRecord::eyes_on_blitz`: shown on every blitz, they were
+            // read on 49% of those in a high school sample). A tight end
+            // kept in reads one on fewer than half his blitzes.
             let line = matches!(pos, Position::OT | Position::IOL);
             let twist = r.defense_call.contains("stunt") || r.defense_call.contains("twist");
-            if (line && twist) || (pos == Position::RB && r.blitz) {
+            if (line && twist) || (pos == Position::RB && r.eyes_on_blitz.contains(&me)) {
                 v.push(PlayRecognition);
             }
             // Beaten, his hands: a grab or a clean loss (`Sim`, the

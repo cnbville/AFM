@@ -1706,6 +1706,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     } else {
                         None
                     };
+                    if in_pro && fk.and_then(|fk| fk.man).is_some_and(|k| t >= at && free(&sim, k)) {
+                        note_eyes(&mut sim, i);
+                    }
                     if let Some(k) = fill {
                         sim.agents[i].job = Job::PassBlock { target: Some(k) };
                     } else if t < at && d > 0.3 {
@@ -3983,9 +3986,12 @@ fn protect_rest(sim: &mut Sim, off_n: usize, rushers: &[usize], taken: &mut [boo
         else {
             break;
         };
-        if !sim.agents[b].bust && picks_up(sim, b, r) {
-            taken[r] = true;
-            sim.agents[b].job = Job::PassBlock { target: Some(r) };
+        if !sim.agents[b].bust {
+            note_eyes(sim, b);
+            if picks_up(sim, b, r) {
+                taken[r] = true;
+                sim.agents[b].job = Job::PassBlock { target: Some(r) };
+            }
         }
     }
 }
@@ -4655,7 +4661,11 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
             return;
         }
         // A back checks for blitzers before he releases.
-        if let Some(r) = blitz_threat(sim, i, qb) {
+        let (threat, read) = blitz_threat(sim, i, qb);
+        if read {
+            note_eyes(sim, i);
+        }
+        if let Some(r) = threat {
             sim.agents[i].job = Job::PassBlock { target: Some(r) };
             return;
         }
@@ -4940,21 +4950,38 @@ fn freelance_ok(sim: &mut Sim, i: usize, strictness: f64, trust: f64) -> bool {
     (key as f64 / 1000.0) < p
 }
 
-fn blitz_threat(sim: &Sim, i: usize, qb: usize) -> Option<usize> {
+/// The blitzer a back in protection takes, if any, and whether his eyes read
+/// one (`picks_up`) at all this tick.
+fn blitz_threat(sim: &Sim, i: usize, qb: usize) -> (Option<usize>, bool) {
     let q = sim.agents[qb].pos;
     let me = sim.agents[i].pos;
     // The same tests on the squares (`sq_lt`) and the same pick as `min_by`
     // on the distance to the quarterback (`Nearest`; world speed lane).
     let mut near = Nearest::default();
+    let mut read = false;
     for (d, a) in sim.agents.iter().enumerate() {
         if a.side == 1 && matches!(a.job, Job::Rush { .. }) && a.engaged.is_none() && a.up(sim.t) {
             let to_q = a.pos.dist_sq(q);
-            if sq_lt(to_q, 6.0) && sq_lt(a.pos.dist_sq(me), 4.5) && picks_up(sim, i, d) {
-                near.offer(d, to_q);
+            if sq_lt(to_q, 6.0) && sq_lt(a.pos.dist_sq(me), 4.5) {
+                read = true;
+                if picks_up(sim, i, d) {
+                    near.offer(d, to_q);
+                }
             }
         }
     }
-    near.get()
+    (near.get(), read)
+}
+
+/// A back's eyes read a blitzer (`picks_up`): kept on plays that keep frames
+/// so the tape shows his Play Recognition where the engine read it
+/// (`Notes::eyes_on_blitz`; it showed it on every blitz, and on 16 high
+/// school games the engine read it on 49% of them).
+fn note_eyes(sim: &mut Sim, i: usize) {
+    let id = sim.agents[i].id;
+    if sim.record.is_some() && !sim.notes.eyes_on_blitz.contains(&id) {
+        sim.notes.eyes_on_blitz.push(id);
+    }
 }
 
 /// Does the back see and take this blitzer? His eyes (`protect_eyes`: his
