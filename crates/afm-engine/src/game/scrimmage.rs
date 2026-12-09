@@ -1239,11 +1239,34 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 // his blocking. (Read at the receiver's spot, tight ends and
                 // backs never looked best and receivers drew 73% of NFL
                 // targets, real 59%: minor bug 137.)
-                let mut by: Vec<(usize, f64)> =
-                    ps.reads.iter().enumerate().map(|(k, &r)| (k, receiving_read(&sim, r))).collect();
+                // Only a man the call sends out is fed (value model gaps,
+                // 2026-12-08): a back or tight end kept in to check-release
+                // blocks first and is the passer's last resort, and real
+                // staffs feed a receiving back with routes the call gives
+                // him (the angle, the wheel), never by making his release
+                // the first look. Fed, a better receiving back's release was
+                // the first look while he was still blocking, and 30 points
+                // of his Catching cost the NFL's typical team 0.9 points a
+                // game.
+                // His job in the pass: the back carrying out a play fake
+                // takes his after it (`Fake::route`).
+                let after_fake = ps.fake.as_ref().map(|fk| fk.route);
+                let sent_out = |r: usize| match &sim.agents[r].job {
+                    Job::Route { name, .. } => *name != "check-release",
+                    Job::Handoff { .. } if sim.fake == Some(r) => {
+                        after_fake.is_some_and(|x| !matches!(x, Route::Block | Route::CheckRelease))
+                    }
+                    _ => false,
+                };
+                let mut by: Vec<(usize, f64)> = ps
+                    .reads
+                    .iter()
+                    .enumerate()
+                    .filter(|&(_, &r)| sent_out(r))
+                    .map(|(k, &r)| (k, receiving_read(&sim, r)))
+                    .collect();
                 by.sort_by(|a, b| b.1.total_cmp(&a.1));
-                let gap = by[0].1 - by[1].1;
-                if by[0].0 > 0 && sim.rng.chance(feed_chance(gap)) {
+                if by.len() > 1 && by[0].0 > 0 && sim.rng.chance(feed_chance(by[0].1 - by[1].1)) {
                     let r = ps.reads.remove(by[0].0);
                     ps.reads.insert(0, r);
                     fed = true;
@@ -5624,19 +5647,21 @@ const BREAK_RR: f64 = 0.004;
 
 /// A fast quarterback holds the ball (minor bug 276): his clock gains this
 /// a 10 Speed points over his level's typical passer (61 in the NFL, about
-/// a 4.84 forty), and he waits this much longer before a rusher
-/// he sees makes him hurry. Real fast quarterbacks extend plays and take
-/// more sacks; the engine's took fewer.
+/// a 4.84 forty). Real fast quarterbacks extend plays and take more sacks;
+/// the engine's took fewer. (He also let a free man come closer, 0.07 s a
+/// 10 points, which bought only sacks: value model gaps, 2026-12-08.)
 const LEGS_HOLD: f64 = 0.2;
-const LEGS_WAIT: f64 = 0.07;
 
 /// The share of that extra time his choice to run waits too (minor bug
 /// 276). All of it and a fast man's scrambles came late and lost their
 /// extra yards (real fast scramblers gain more a run); none of it and his
 /// scrambles rose 1.8 times as fast as real fast passers' and his sacks
 /// fell to 0.4 times real's slope. At half, scrambles, yards a scramble
-/// and sacks all land in the real bands (`ab_check qb_speed`; proposed,
-/// not confirmed).
+/// and sacks all landed in the real bands (`ab_check qb_speed`) while a
+/// fast passer also waited longer for a free man; without that wait
+/// (2026-12-08) yards a scramble are in the band, his scrambles rise at
+/// half real's slope and his sacks at a tenth (`GAPS.md`; proposed, not
+/// confirmed).
 const LEGS_RUN: f64 = 0.5;
 
 /// Decisions: the room a careful passer wants before he throws, a rating
@@ -6591,8 +6616,21 @@ fn quarterback(
     // picked up): he is done going through his reads and takes the best
     // he has now, the hot or check-down man included, rather than eat it
     // (proposed, not confirmed: about 0.85 of a second away, a little
-    // sooner for a poised passer who trusts his pocket; the world's FBS
-    // rosters then take a sack on about 6% of dropbacks, real 6.0%).
+    // less at a level whose passers are poised; the world's FBS rosters
+    // then take a sack on about 6% of dropbacks, real 6.0%).
+    // How close he lets the free man come is his level's (its typical
+    // starter's poise), not his own (value model gaps, 2026-12-08): a free
+    // man is no pocket to trust, and nothing he can do pays for letting
+    // him closer, since the escape when he gets there reads neither
+    // rating and the run can't start that early. His own Composure and
+    // Speed used to let him wait longer, a poised passer trusting his
+    // pocket and a fast one his legs, and every point of either only gave
+    // the free man more time: at the NFL 30 points of Composure took 0.20
+    // more sacks a team game and 30 of Speed 0.36, for 0.30 and 0.74
+    // expected points. Real poised passers are sacked less once pressured,
+    // and a real fast passer's extra sacks come with the plays he extends
+    // (`LEGS_HOLD`). His poise pays with the rush on him (`panic`), his
+    // speed in his clock, his choice to run and the run.
     // Seeing the blitz coming (minor bug 283): a passer who knows the
     // pressure (Football IQ, and Play Recognition for the look) sees the
     // free man sooner and gets rid of it before he arrives.
@@ -6600,9 +6638,8 @@ fn quarterback(
         * ((1.0 - BLITZ_ID_LOOK) * (aw - ts(Attr::FootballIq))
             + BLITZ_ID_LOOK * (sim.agents[qb].a(Attr::PlayRecognition) - ts(Attr::PlayRecognition)))
         / 10.0;
-    let wait = 0.85 - 0.004 * (poise - 60.0) - LEGS_WAIT * legs + blitz_id;
+    let wait = 0.85 - 0.004 * (ts(Attr::Composure) - 60.0) + blitz_id;
     let urgent = soon < wait && !screen;
-    let urgent_run = soon < 0.85 - 0.004 * (poise - 60.0) - LEGS_RUN * LEGS_WAIT * legs + blitz_id && !screen;
     // Hot off the fake (scheme-fit item 3): once his eyes are back from
     // the mesh he can throw before he sets, to beat a free man (`urgent`).
     // He was blind from the mesh to the top of his drop, so a blitzer
@@ -6699,7 +6736,7 @@ fn quarterback(
     // Off schedule out of the pocket, the progression is gone: he takes
     // whoever comes open.
     let over = ps.read >= ps.reads.len() || late || urgent || ps.extend.is_some();
-    let over_run = ps.read >= ps.reads.len() || late_run || urgent_run || ps.extend.is_some();
+    let over_run = ps.read >= ps.reads.len() || late_run || urgent || ps.extend.is_some();
     // A good quarterback holds the safety with his eyes before coming back.
     // A pump fake that moves safeties (individual practice): his eyes and
     // shoulders hold the deep man as if his eye work were the tool better.

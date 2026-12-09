@@ -22,6 +22,8 @@ The portal's tape by your staff's own read where it has one (developer's loop DL
 
 The long snapper's punt coverage on the tape (the clock between snaps lane: `tape.rs`, `cues_of`) added over main 6ab127b on 2026-12-08, before it merged.
 
+An edge's flexibility on the tape on every rush he kept contain on (an end, or a blitzer from outside him), as the engine reads his bend in his get-off and at the passer whatever his move (`PlayRecord::contain`, `tape.rs`, `cues_of`; `Sim::engage`'s `EDGE_GETOFF_BEND`, `sack_check`'s `bend_reach`): the kick fouls lane's record (engine gaps item 21), taken byte for byte into the value model gaps lane over main c000c8f on 2026-12-09, whose games tipped `tape_check hs 16 11`'s edge flexibility row, before it merged.
+
 ## Quick answers
 
 - What does typing in an interview room add (live talks lane N5e)? A typed question spends the clock on its topic; the whiteboard reads Football IQ, play recognition and communication into your file; a declared prospect's coached answers read up to 1.5 trait points better until you follow up; his family answers as a source (`own::FAMILY_SOURCE`, NFL seat only); and you can send a scout, a pro scout or your security director to find one thing out, which lands as his look in your file on its day (`live-talks.md`, "Live talks v3, lane N5e"; `persona/draft/`).
