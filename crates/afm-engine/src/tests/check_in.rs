@@ -115,25 +115,29 @@ fn half_a_week_of_contact_once_a_man_a_week() {
     bond_up(&mut w, d);
     let m = first_moment(&mut w, d);
     let you = me(&w);
-    let extra = |w: &World| bonds::bond(w, m.id, you).map_or(0, |b| b.extra);
-    assert_eq!(extra(&w), 0);
+    let extra = |w: &World| bonds::bond(w, m.id, you).map_or((0, false), |b| (b.extra(), b.half()));
+    assert_eq!(extra(&w), (0, false));
     let sid = check_in::check_in(&mut w, m.id).unwrap();
     says_something(&mut w, sid);
     check_in::leave(&mut w);
     assert!(w.folk.scenes.iter().find(|s| s.id == sid).unwrap().done);
-    assert_eq!(extra(&w), 1, "a check-in is half a week (two halves make a sit-down's week)");
+    assert_eq!(extra(&w), (0, true), "a check-in is half a week");
+    // The half week owed saves and loads.
+    let b = *bonds::bond(&w, m.id, you).unwrap();
+    let back: bonds::Bond = rmp_serde::from_slice(&rmp_serde::to_vec_named(&b).unwrap()).unwrap();
+    assert_eq!(back, b);
     assert!(w.folk.checks.open.is_empty());
     // A second one the same week counts nothing more.
     let mut s = Scene::new(Kind::OneOnOne, w.today, "Checking in");
     s.c |= talks::CHECK_IN;
     check_in::finished(&mut w, &mut s, m.id);
-    assert_eq!(extra(&w), 1, "once a man a week");
+    assert_eq!(extra(&w), (0, true), "once a man a week");
     // A sit-down is still a full week.
     let other = men.iter().map(|&i| w.people[i].player.id).find(|&id| id != m.id).unwrap();
     talks::start_talk(&mut w, other, talks::Subject::Role).unwrap();
     let sid = w.folk.scenes.iter().rev().find(|s| s.a == other as u64).unwrap().id;
     crate::world::folk::scene::leave(&mut w, sid, |w, s| talks::finish_talk(w, s, other));
-    assert_eq!(bonds::bond(&w, other, you).unwrap().extra, 2);
+    assert_eq!(bonds::bond(&w, other, you).map(|b| (b.extra(), b.half())), Some((1, false)));
 }
 
 #[test]
@@ -151,7 +155,8 @@ fn a_check_in_you_never_spoke_in_counts_nothing() {
     check_in::leave(&mut w);
     let s = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
     assert!(s.done);
-    assert_eq!(bonds::bond(&w, m.id, me(&w)).unwrap().extra, 0);
+    let b = bonds::bond(&w, m.id, me(&w)).unwrap();
+    assert_eq!((b.extra(), b.half()), (0, false));
 }
 
 #[test]

@@ -29,6 +29,8 @@ use crate::world::coach::Group;
 use crate::world::{Stage, World};
 use std::collections::BTreeMap;
 
+use super::lists::Lists;
+
 /// Closeness gained a full week of contact at every factor 1, times the
 /// room left (`1 - closeness`). At the median a position coach reaches
 /// "Knows you" in a season and "Trusts you" in his third (section 5).
@@ -74,8 +76,11 @@ impl Met {
     }
 }
 
-/// One player's bond with one coach.
+/// One player's bond with one coach. 24 bytes: the extra weeks owed ride
+/// in `flags` (memory and size lane L7); saved as before, with `flags` and
+/// `extra` apart (`BondForm`).
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "BondForm", into = "BondForm")]
 pub struct Bond {
     pub coach: u32,
     /// How much the coach means to him, 0-1.
@@ -89,19 +94,122 @@ pub struct Bond {
     /// summer (makeup, what they share, how the coach talks).
     pub fit: f32,
     pub met: Met,
-    /// Bit 0: a hard moment shared (the top stage needs one).
+    /// Bit 0: a hard moment shared (the top stage needs one). Bits 1-3:
+    /// extra weeks of contact owed this week (`extra`), each talk with you
+    /// a full week (section 5), at most 4. Bit 4: half a week more owed
+    /// (`half`, a check-in: mentoring day lane CD2).
     pub flags: u8,
-    /// Extra contact owed this week, in half weeks: each talk with you
-    /// counts a full week (section 5, two halves), a check-in half of one
-    /// (mentoring day lane CD2).
-    pub extra: u8,
     /// Weeks they have worked together.
     pub weeks: u16,
 }
 
+const EXTRA_SHIFT: u8 = 1;
+const EXTRA_MASK: u8 = 0b1110;
+const HALF: u8 = 0b1_0000;
+/// The bits saved apart from `flags` (`BondForm`).
+const OWED_MASK: u8 = EXTRA_MASK | HALF;
+
 impl Bond {
     pub fn hard(&self) -> bool {
         self.flags & 1 != 0
+    }
+
+    /// Extra weeks of contact owed this week.
+    pub fn extra(&self) -> u8 {
+        (self.flags & EXTRA_MASK) >> EXTRA_SHIFT
+    }
+
+    fn set_extra(&mut self, n: u8) {
+        self.flags = (self.flags & !EXTRA_MASK) | ((n.min(4) << EXTRA_SHIFT) & EXTRA_MASK);
+    }
+
+    /// One more week of contact owed, at most 4.
+    fn owe_week(&mut self) {
+        self.set_extra(self.extra().saturating_add(1).min(4));
+    }
+
+    /// Half a week more of contact owed (a check-in).
+    pub fn half(&self) -> bool {
+        self.flags & HALF != 0
+    }
+
+    /// Half a week more owed: two halves make a week, at most 4 weeks.
+    fn owe_half(&mut self) {
+        if self.half() {
+            self.flags &= !HALF;
+            self.owe_week();
+        } else if self.extra() < 4 {
+            self.flags |= HALF;
+        }
+    }
+
+    /// The contact owed this week, in weeks.
+    fn owed(&self) -> f32 {
+        self.extra() as f32 + if self.half() { 0.5 } else { 0.0 }
+    }
+
+    /// Nothing owed: the week took it.
+    fn clear_owed(&mut self) {
+        self.flags &= !OWED_MASK;
+    }
+}
+
+fn is_zero(n: &u8) -> bool {
+    *n == 0
+}
+
+/// A bond as saved: the form before the bonds were packed, field for field.
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[serde(rename = "Bond")]
+struct BondForm {
+    coach: u32,
+    close: f32,
+    best: f32,
+    trust: f32,
+    fit: f32,
+    met: Met,
+    flags: u8,
+    extra: u8,
+    weeks: u16,
+    /// Half a week owed (a check-in), saved only when owed.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    half: u8,
+}
+
+impl From<BondForm> for Bond {
+    fn from(f: BondForm) -> Bond {
+        let mut b = Bond {
+            coach: f.coach,
+            close: f.close,
+            best: f.best,
+            trust: f.trust,
+            fit: f.fit,
+            met: f.met,
+            flags: f.flags & !OWED_MASK,
+            weeks: f.weeks,
+        };
+        b.set_extra(f.extra);
+        if f.half != 0 {
+            b.flags |= HALF;
+        }
+        b
+    }
+}
+
+impl From<Bond> for BondForm {
+    fn from(b: Bond) -> BondForm {
+        BondForm {
+            coach: b.coach,
+            close: b.close,
+            best: b.best,
+            trust: b.trust,
+            fit: b.fit,
+            met: b.met,
+            flags: b.flags & !OWED_MASK,
+            extra: b.extra(),
+            weeks: b.weeks,
+            half: b.half() as u8,
+        }
     }
 }
 
@@ -295,10 +403,12 @@ pub struct Waiting {
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Bonds {
-    /// Each player's bonds, by his id.
-    pub by: BTreeMap<u32, Vec<Bond>>,
-    /// Each player's moments, by his id (up to `MOMENTS` a bond).
-    pub moments: BTreeMap<u32, Vec<Moment>>,
+    /// Each player's bonds, by his id (packed flat: memory and size lane
+    /// L7).
+    pub by: Lists<Bond>,
+    /// Each player's moments, by his id (up to `MOMENTS` a bond), packed
+    /// the same way.
+    pub moments: Lists<Moment>,
     pub waiting: Vec<Waiting>,
     /// A coach he was close to left him: the day and how close he was
     /// (section 8: a high-need kid's trouble risk rises for a season).
@@ -708,7 +818,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
             let ph = phase(world, p.stage, d);
             let (need, _) = need(p);
             let open = openness_of(world, p);
-            let mut bonds: Vec<Bond> = had.cloned().unwrap_or_default();
+            let mut bonds: Vec<Bond> = had.map(<[Bond]>::to_vec).unwrap_or_default();
             let mut seeds = Vec::new();
             for &(c, seat) in &now {
                 if !bonds.iter().any(|b| b.coach == c as u32) {
@@ -722,7 +832,6 @@ pub(crate) fn week(w: &mut World, d: Date) {
                         fit: fit(world, i, c),
                         met,
                         flags: 0,
-                        extra: 0,
                         weeks: 0,
                     });
                     if met == Met::Recruited && close > 0.0 {
@@ -756,8 +865,8 @@ pub(crate) fn week(w: &mut World, d: Date) {
                         {
                             contact *= room(rooms[j][Group::of(p.player.position) as usize]);
                         }
-                        contact += b.extra as f32 / 2.0;
-                        b.extra = 0;
+                        contact += b.owed();
+                        b.clear_owed();
                         b.weeks = b.weeks.saturating_add(1);
                         // Trust: his head coach's is the built one; any
                         // other coach's drifts toward what the coach's way
@@ -795,12 +904,16 @@ pub(crate) fn week(w: &mut World, d: Date) {
         })
         .collect();
     let bonds = &mut w.folk.bonds;
+    let mut lists = Vec::with_capacity(weeks.len());
     for (id, b, seeds) in weeks {
-        bonds.by.insert(id, b);
+        lists.push((id, b));
         if !seeds.is_empty() {
             bonds.moments.entry(id).or_default().extend(seeds);
         }
     }
+    bonds.by.set_many(lists);
+    // The week's moments folded into the packed list.
+    bonds.moments.pack();
 }
 
 /// Your own way with people counts what you actually do (section 5): the
@@ -877,19 +990,10 @@ pub(crate) fn sat_down(w: &mut World, id: u32) {
     let Some(me) = you(w) else { return };
     let today = w.today;
     w.folk.bonds.talked.insert(id, today);
-    owe(w, id, me, WEEK);
-    be_there(w, id);
-}
-
-/// A full week of contact, in `Bond::extra`'s half weeks; at most four
-/// weeks owed.
-const WEEK: u8 = 2;
-const OWED: u8 = 4 * WEEK;
-
-fn owe(w: &mut World, id: u32, c: usize, halves: u8) {
-    if let Some(b) = w.folk.bonds.get_mut(id, c) {
-        b.extra = b.extra.saturating_add(halves).min(OWED);
+    if let Some(b) = w.folk.bonds.get_mut(id, me) {
+        b.owe_week();
     }
+    be_there(w, id);
 }
 
 /// Being there for any hard moment of his still waiting on you (three
@@ -911,8 +1015,8 @@ pub(crate) fn checked_in(w: &mut World, id: u32, counts: bool) {
     let Some(me) = you(w) else { return };
     let today = w.today;
     w.folk.bonds.talked.insert(id, today);
-    if counts {
-        owe(w, id, me, 1);
+    if counts && let Some(b) = w.folk.bonds.get_mut(id, me) {
+        b.owe_half();
     }
     be_there(w, id);
 }
@@ -928,14 +1032,18 @@ pub(crate) fn personal(w: &mut World, id: u32) {
         return;
     }
     w.folk.bonds.personal.insert(id, today);
-    owe(w, id, me, WEEK);
+    if let Some(b) = w.folk.bonds.get_mut(id, me) {
+        b.owe_week();
+    }
 }
 
 /// His position coach had the talk you handed over (`talks::hand`): a week
 /// of contact with him.
 pub(crate) fn staff_talk(w: &mut World, id: u32, c: Option<usize>) {
-    if let Some(c) = c {
-        owe(w, id, c, WEEK);
+    if let Some(c) = c
+        && let Some(b) = w.folk.bonds.get_mut(id, c)
+    {
+        b.owe_week();
     }
 }
 
@@ -1291,13 +1399,24 @@ pub fn passed_over(w: &World, id: u32) -> f64 {
     w.folk.bonds.passed.get(&id).map_or(1.0, |g| 1.0 + 0.04 * *g as f64)
 }
 
+/// The people the world just let go (`World::compact`, at the year's end):
+/// their bonds and moments go with them, as their ledgers do (memory and
+/// size lane L7). Every reader of a bond comes through a person, and a
+/// person's id is never given out again, so these are the rows the July
+/// sweep (`year`) would drop half a year later, unread until then.
+pub(crate) fn people_left(w: &mut World) {
+    let ids: std::collections::BTreeSet<u32> = w.people.iter().map(|p| p.player.id).collect();
+    w.folk.bonds.by.retain(|id, _| ids.contains(&id));
+    w.folk.bonds.moments.retain(|id, _| ids.contains(&id));
+}
+
 /// Each summer: the fit of every bond read again (people change), the old
 /// moments and the bonds of people who left football dropped.
 pub(crate) fn year(w: &mut World) {
     let today = w.today;
     let ids: std::collections::BTreeSet<u32> = w.people.iter().map(|p| p.player.id).collect();
-    w.folk.bonds.by.retain(|id, _| ids.contains(id));
-    w.folk.bonds.moments.retain(|id, _| ids.contains(id));
+    w.folk.bonds.by.retain(|id, _| ids.contains(&id));
+    w.folk.bonds.moments.retain(|id, _| ids.contains(&id));
     w.folk.bonds.lost.retain(|_, x| x.0.days_to(today) < 365);
     w.folk.bonds.burned.retain(|_, d| d.days_to(today) < 365);
     w.folk.bonds.talked.retain(|_, d| d.days_to(today) < 60);
@@ -1305,12 +1424,9 @@ pub(crate) fn year(w: &mut World) {
     let refits: Vec<(u32, Vec<f32>)> = {
         use rayon::prelude::*;
         let world: &World = w;
-        world
-            .folk
-            .bonds
-            .by
-            .par_iter()
-            .filter_map(|(&id, bonds)| {
+        let all: Vec<(u32, &[Bond])> = world.folk.bonds.by.iter().collect();
+        all.into_par_iter()
+            .filter_map(|(id, bonds)| {
                 let i = super::person(world, id)?;
                 Some((id, bonds.iter().map(|b| fit(world, i, b.coach as usize)).collect()))
             })
@@ -1440,7 +1556,7 @@ fn kind_words(k: Kind) -> &'static str {
 /// closest first, at "Trusts you" or more.
 pub fn closest(w: &World, coach: usize, n: usize) -> Vec<(u32, String)> {
     let mut v: Vec<(f32, u32, String)> = Vec::new();
-    for (&id, bonds) in &w.folk.bonds.by {
+    for (id, bonds) in w.folk.bonds.by.iter() {
         if let Some(b) = bonds.iter().find(|b| b.coach == coach as u32) {
             let s = Step::of(b);
             if s >= Step::TrustsYou
