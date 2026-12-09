@@ -79,7 +79,8 @@ jobs:
       # of it in swap while the compiler's four code-generation threads
       # worked there, and a pull request a little bigger lost its runner
       # twice in that step ("lost communication with the server", PR #896).
-      # Without them it needs about 2.9 GB less and builds faster. No step
+      # Without them that build peaked at 15.8 GB, 1.1 GB of it in swap, and
+      # the library at 12.8 (14.3 with them), in about the same time. No step
       # here sets RUST_BACKTRACE, and a failing test still names its file and
       # line. Only the engine: the crates below it keep main's cache. Every
       # cargo command below that builds takes it, or the engine compiles a
