@@ -420,7 +420,7 @@ pub(crate) fn summer(
             let mut hold = 1.0 - 0.45 * p.bg.home_stability;
             if let Some(c) = school.coach {
                 let coach = &w.coaches[c];
-                if coach.ability().relationships >= 13.0 && coach.reputation >= 11.0 {
+                if coach.ability().relationships >= 13.0 && super::staff::hs_standing(w, c) >= 11.0 {
                     hold *= 0.35;
                 }
             }

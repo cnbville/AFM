@@ -175,6 +175,7 @@ mod scoreboard;
 mod scouting;
 mod split_build;
 mod staff_report;
+mod standing;
 mod stale_games;
 mod stay_read;
 mod stay_seen;

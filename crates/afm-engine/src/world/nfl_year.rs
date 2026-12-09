@@ -12,7 +12,7 @@
 //! and home field, sized so a season's win shares spread like the real
 //! league's (about 0.19, 0.12 of it luck).
 
-use super::coach::TitleKind;
+use super::coach::{Seen, TitleKind};
 use super::news::{Channel, NewsItem, NewsKind};
 use super::pro::games::{self as pro_games, Fixture, Side};
 use super::season::{key_normal, key_uniform};
@@ -2749,14 +2749,14 @@ fn black_monday(w: &mut World, d: Date) {
             let coach = &mut w.coaches[h];
             coach.wins += s.wins[t];
             coach.losses += s.losses[t];
-            coach.season_reputation(vs, 0.0, true);
+            coach.season_reputation(vs, 0.0, true, Seen::TOP);
         }
         // A coordinator is judged on his unit: the team's year and his side's own form.
         for (c, off) in [(oc, true), (dc, false)] {
             let Some(c) = c else { continue };
             let unit = 0.03 * (staff::side_quality(&w.coaches[c], off) - 13.5) / 2.0
                 + 0.04 * key_normal(w.options.seed as u64 ^ year as u64 ^ 0x554E, c as u64);
-            w.coaches[c].season_reputation(0.5 * vs + unit, 0.0, false);
+            w.coaches[c].season_reputation(0.5 * vs + unit, 0.0, false, Seen::TOP);
         }
     }
     // Quality-control coaches share their club's year (minor bug 252).
@@ -2767,7 +2767,7 @@ fn black_monday(w: &mut World, d: Date) {
         {
             let games = (s.wins[t] + s.losses[t] + s.ties[t]).max(1);
             let share = (s.wins[t] as f64 + 0.5 * s.ties[t] as f64) / games as f64;
-            w.coaches[c].junior_reputation(0.5 * (share - s.expect[t] / games as f64));
+            w.coaches[c].junior_reputation(0.5 * (share - s.expect[t] / games as f64), Seen::TOP);
         }
     }
     // The playoff field: division winners first, then wild cards, by record.
@@ -3027,10 +3027,10 @@ fn super_bowl_book(w: &mut World, champ: usize, loser: usize, d: Date) {
             let coach = &mut w.coaches[h];
             coach.titles += 1;
             coach.career_titles += 1;
-            coach.title_reputation(title, true, 1.0);
+            coach.title_reputation(title, true, 1.0, Seen::TOP);
         }
         for c in [oc, dc].into_iter().flatten().filter(|&c| Some(c) != hc) {
-            w.coaches[c].title_reputation(title, false, 1.0);
+            w.coaches[c].title_reputation(title, false, 1.0, Seen::TOP);
         }
     }
     w.nfl_champions.push((year, champ));

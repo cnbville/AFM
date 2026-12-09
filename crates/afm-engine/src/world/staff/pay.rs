@@ -117,7 +117,10 @@ pub(crate) fn refresh(w: &mut World) {
     for c in 0..w.coaches.len() {
         let Some(job) = w.coaches[c].job else { continue };
         let Some(g) = group(w, job.employer, job.role) else { continue };
-        men.entry(g).or_default().push((c, hotness(w, c)));
+        // Ranked as his own level's market sees him (coach standing reads
+        // the résumé).
+        let reader = super::employer_seen(w, job.employer);
+        men.entry(g).or_default().push((c, hotness(w, c, reader)));
     }
     let mut read: Vec<(u32, f32)> = Vec::new();
     for (g, mut list) in men {
@@ -221,8 +224,8 @@ pub(crate) fn auction(w: &World, c: usize, offer: f64, e: Employer, role: Role) 
         return None;
     }
     // It wants him back: his results at or over what was expected, or a
-    // name above the middle of the profession.
-    let good = co.recent.last().is_some_and(|&r| r >= 0.0) || co.reputation >= 11.0;
+    // name above the middle of the profession as his school sees him.
+    let good = co.recent.last().is_some_and(|&r| r >= 0.0) || super::standing_at(w, c, job.employer) >= 11.0;
     if !good || crate::world::folk::roll(w, 0xB1D5, (c as u64) << 20 ^ w.today.0 as u64) >= COUNTER_CHANCE {
         return None;
     }

@@ -259,7 +259,7 @@ fn boarding_intake(
                 pull *= clamp(1.0 - p.family.decider_wants.close_to_home * miles / BOARDING_MILES, 0.3, 1.0);
                 if let Some(c) = cur.coach {
                     let coach = &w.coaches[c];
-                    if coach.ability().relationships >= 13.0 && coach.reputation >= 11.0 {
+                    if coach.ability().relationships >= 13.0 && super::staff::hs_standing(w, c) >= 11.0 {
                         pull *= 0.35;
                     }
                 }
@@ -11837,7 +11837,7 @@ pub(crate) fn nil_payouts(w: &mut World) {
         if jealousy > 0.0
             && let Some(hc) = w.programs[j].head_coach
         {
-            w.coaches[hc].reputation = clamp(w.coaches[hc].reputation - 0.3 * jealousy, 1.0, 20.0);
+            super::staff::nudge_standing(w, hc, -0.3 * jealousy);
         }
     }
     if two {

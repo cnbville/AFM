@@ -3253,11 +3253,12 @@ pub(crate) fn record_regular_season(w: &mut World) {
         });
         let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
         let staff = staff_of(prog, head);
+        let seen = super::staff::employer_seen(w, super::coach::Employer::College(p));
         for (c, is_head) in staff {
             if is_head {
                 super::staff::credit_head(w, c, p, t.wins.saturating_sub(cw), t.losses.saturating_sub(cl), 0);
             }
-            w.coaches[c].season_reputation(t.vs_expectation(), locker, is_head);
+            w.coaches[c].season_reputation(t.vs_expectation(), locker, is_head, seen);
         }
         w.college.as_mut().unwrap().credited[p] = (t.wins, t.losses);
     }
@@ -3267,7 +3268,8 @@ pub(crate) fn record_regular_season(w: &mut World) {
             && let super::coach::Employer::College(p) = j.employer
             && results[p].games() > 0
         {
-            w.coaches[c].junior_reputation(results[p].vs_expectation());
+            let seen = super::staff::employer_seen(w, j.employer);
+            w.coaches[c].junior_reputation(results[p].vs_expectation(), seen);
         }
     }
     // Coach buzz from the units' numbers (world item 5).
@@ -3432,12 +3434,13 @@ pub(crate) fn finish(w: &mut World) {
             // A title the man who left was already credited with stays his.
             let best = t.best_title();
             let best = if title_credited.contains(&(p, best)) { TitleKind::None } else { best };
+            let seen = super::staff::employer_seen(w, super::coach::Employer::College(p));
             for (c, is_head) in staff {
                 if is_head {
                     let title = (best != TitleKind::None) as u32;
                     super::staff::credit_head(w, c, p, t.wins.saturating_sub(cw), t.losses.saturating_sub(cl), title);
                 }
-                w.coaches[c].title_reputation(best, is_head, stage);
+                w.coaches[c].title_reputation(best, is_head, stage, seen);
             }
         }
         for prog in w.programs.iter_mut() {

@@ -317,7 +317,13 @@ pub struct Coach {
     pub age: u32,
     /// His date of birth (A1): the age the game shows counts from it.
     pub born: crate::calendar::Date,
-    /// Public reputation, 1-20: what schools and the media think of him.
+    /// His standing in the trade, 1-20 (C10): what owners, general
+    /// managers, big programs' athletic directors and other coaches think
+    /// of his coaching, on one scale for every level. Work below FBS shows
+    /// in it only in part (`Seen`): a state title coach is the best in his
+    /// state, not in the game (coach standing reads the résumé, 2026-12-09).
+    /// A reader below FBS sees his own level's view of him
+    /// (`staff::standing_by`).
     pub reputation: f64,
     /// The head coach he learned under longest: his coaching tree.
     pub mentor: Option<usize>,
@@ -473,6 +479,60 @@ impl Contract {
     }
 }
 
+/// How the trade sees a coach's work at a level (coach standing reads the
+/// résumé, Cain 2026-12-09): `typical` is the level's typical coach on the
+/// standing scale, `shows` the share of a man's standing above or below
+/// him that reaches the trade's one scale. Owners, general managers, big
+/// programs' athletic directors and other coaches see FBS and NFL work in
+/// full and work below it in part, so a state title coach is the best in
+/// his state, not in the game: before, standing followed each level's own
+/// results on one scale, and a high school coach with state titles read
+/// "one of the best in the game" without a college game behind him
+/// (proposed, not confirmed: FBS and the NFL 1, FCS and the other leagues
+/// 0.7, small colleges 0.45, high schools 0.3).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Seen {
+    pub typical: f64,
+    pub shows: f64,
+}
+
+impl Seen {
+    /// The trade's own field: FBS and the NFL, seen in full.
+    pub const TOP: Seen = Seen { typical: 12.0, shows: 1.0 };
+
+    /// A standing as his own level reads it (1-20 there), put on the
+    /// trade's scale.
+    pub fn up(self, local: f64) -> f64 {
+        if self.shows >= 1.0 { local } else { self.typical + self.shows * (clamp(local, 1.0, 20.0) - self.typical) }
+    }
+
+    /// The trade's standing as his own level reads it.
+    pub fn local(self, standing: f64) -> f64 {
+        self.read_by(standing, 0.0)
+    }
+
+    /// The trade's standing as a reader at a level that shows `reader`
+    /// sees him: in full when the reader stands where he earned it or
+    /// above, and from his own level's view as far as the reader stands
+    /// below it (a high school athletic director reads a high school coach
+    /// as high schools do, an FBS coordinator as the trade does).
+    pub fn read_by(self, standing: f64, reader: f64) -> f64 {
+        let k = reader.max(self.shows);
+        if k >= 1.0 { standing } else { clamp(self.typical + (standing - self.typical) / k, 1.0, 20.0) }
+    }
+}
+
+/// How the trade sees work at a level (`Seen`).
+pub fn seen_at(tier: CoachTier) -> Seen {
+    let shows = match tier {
+        CoachTier::Nfl | CoachTier::Fbs => 1.0,
+        CoachTier::Fcs => 0.7,
+        CoachTier::SmallCollege => 0.45,
+        CoachTier::HighSchool => 0.3,
+    };
+    Seen { typical: level_ability(tier).0, shows }
+}
+
 /// Typical ability by level: (mean, spread).
 pub fn level_ability(level: CoachTier) -> (f64, f64) {
     match level {
@@ -563,9 +623,10 @@ pub fn generate_coach_as(
         temper: clamp(rng.normal(10.0, 3.5), 1.0, 20.0),
     };
     let learning_ceiling = clamp(core + rng.normal(2.0, 2.0) - (age as f64 - 30.0).max(0.0) * 0.05, 1.0, 20.0);
-    // Reputation starts near what he looks like on paper, with plenty of error.
-    let reputation =
-        clamp(ability.head_coach_value() + rng.normal(0.0, 2.0) + if ex_pro { 1.0 } else { 0.0 }, 1.0, 20.0);
+    // Reputation starts near what he looks like on paper, with plenty of
+    // error, as the trade sees work at his level (`Seen`).
+    let local = ability.head_coach_value() + rng.normal(0.0, 2.0) + if ex_pro { 1.0 } else { 0.0 };
+    let reputation = clamp(seen_at(tier).up(local), 1.0, 20.0);
     // Sharpness fades from the late 50s, earlier for some and later for
     // others, at his own pace (11.14; proposed, not confirmed: onset about
     // 59 give or take 3.5 years, 0.08-0.35 points a year to start).
@@ -880,6 +941,7 @@ impl Coach {
     /// and bad signings chip at it slowly. Assistants move at half speed.
     /// `stage`: how big the program is at its level, 0-1. A title at a big
     /// program moves a reputation more, and the top of the scale is hard to reach.
+    /// `seen`: how the trade sees work at his level (`Seen`).
     pub fn update_reputation(
         &mut self,
         vs_expectation: f64,
@@ -887,32 +949,36 @@ impl Coach {
         locker_room: f64,
         head: bool,
         stage: f64,
+        seen: Seen,
     ) {
-        self.season_reputation(vs_expectation, locker_room, head);
-        self.title_reputation(title, head, stage);
+        self.season_reputation(vs_expectation, locker_room, head, seen);
+        self.title_reputation(title, head, stage, seen);
     }
 
     /// The season's record against expectation and the locker room, judged
     /// when the regular season ends (section 4: firings come before the
-    /// title games).
-    pub fn season_reputation(&mut self, vs_expectation: f64, locker_room: f64, head: bool) {
+    /// title games). `seen`: how the trade sees work at the level he
+    /// coached it (`Seen`): what his results say he is there moves his
+    /// standing only as far as the trade sees that level.
+    pub fn season_reputation(&mut self, vs_expectation: f64, locker_room: f64, head: bool, seen: Seen) {
         self.recent.push(vs_expectation);
         if self.recent.len() > 6 {
             self.recent.remove(0);
         }
         let speed = if head { 1.0 } else { 0.5 };
         // What the results say he is.
-        let shown = self.ability.head_coach_value() + 12.0 * vs_expectation;
+        let shown = seen.up(self.ability.head_coach_value() + 12.0 * vs_expectation);
         self.reputation += speed * 0.3 * (shown - self.reputation);
-        self.reputation -= speed * 0.6 * locker_room;
+        self.reputation -= speed * 0.6 * locker_room * seen.shows;
         self.reputation = clamp(self.reputation, 1.0, 20.0);
         // His name (C10) follows what he did as a player, fading, or what
-        // his coaching shows, whichever is bigger: a head coach's work is
-        // seen more than an assistant's (proposed, not confirmed: 0.75 and
-        // 0.5 of his standing, the roads' agreed name and standing pairs).
+        // his coaching shows where he coaches, whichever is bigger: a head
+        // coach's work is seen more than an assistant's (proposed, not
+        // confirmed: 0.75 and 0.5 of his standing, the roads' agreed name
+        // and standing pairs).
         self.fame *= 0.99;
-        let seen = if head { 0.75 } else { 0.5 } * self.reputation;
-        let target = self.fame.max(seen);
+        let shown_name = if head { 0.75 } else { 0.5 } * seen.local(self.reputation);
+        let target = self.fame.max(shown_name);
         let now = self.name_value();
         self.renown = clamp(now + speed * 0.3 * (target - now), 1.0, 20.0);
     }
@@ -923,12 +989,12 @@ impl Coach {
     /// what his work shows at an assistant's pace (proposed, not
     /// confirmed). Before, a junior's standing stayed at his first day's for
     /// as long as he held the post.
-    pub fn junior_reputation(&mut self, vs_expectation: f64) {
+    pub fn junior_reputation(&mut self, vs_expectation: f64, seen: Seen) {
         self.recent.push(vs_expectation);
         if self.recent.len() > 6 {
             self.recent.remove(0);
         }
-        let shown = self.ability.head_coach_value() + 12.0 * vs_expectation;
+        let shown = seen.up(self.ability.head_coach_value() + 12.0 * vs_expectation);
         self.reputation = clamp(self.reputation + 0.5 * 0.3 * (shown - self.reputation), 1.0, 20.0);
     }
 
@@ -970,12 +1036,19 @@ impl Coach {
     /// boost; one won 1.5 wins a 12-game season above the roster gains it
     /// all, 3 wins above half as much again (proposed, not confirmed:
     /// 0.5 + 4 times the share, 0.25 to 1.5). The size of the stage moves
-    /// his name, not his standing.
-    pub fn title_reputation(&mut self, title: TitleKind, head: bool, stage: f64) {
+    /// his name, not his standing. A title below FBS moves it as far as
+    /// the trade sees that level (`Seen`), and the room left at the top is
+    /// read at his own level.
+    pub fn title_reputation(&mut self, title: TitleKind, head: bool, stage: f64, seen: Seen) {
         let speed = if head { 1.0 } else { 0.5 };
-        let headroom = ((20.0 - self.reputation) / 8.0).min(1.0);
+        let headroom = if seen.shows >= 1.0 {
+            ((20.0 - self.reputation) / 8.0).min(1.0)
+        } else {
+            ((20.0 - seen.local(self.reputation)) / 8.0).clamp(0.0, 1.0)
+        };
         let above = self.recent.last().copied().unwrap_or(0.0);
-        self.reputation += speed
+        self.reputation += seen.shows
+            * speed
             * headroom
             * title_above(above)
             * match title {
@@ -1013,11 +1086,25 @@ impl Coach {
     /// The same for a search that reads his name as well as his standing
     /// (C10): `name` is the name's share, 0-1.
     pub fn hiring_buzz_for(&self, name: f64) -> f64 {
+        self.hiring_buzz_seen(name, self.reputation, 1.0)
+    }
+
+    /// The same as a search at some level reads him (coach standing reads
+    /// the résumé): `standing` as that search sees it (`staff::standing_by`)
+    /// and `form`, the share of his last seasons' form and his units'
+    /// numbers it sees, 0-1 (his last level's `Seen` against the
+    /// search's own: a great year at a high school reaches an FBS search
+    /// at three tenths, proposed, not confirmed).
+    pub fn hiring_buzz_seen(&self, name: f64, standing: f64, form: f64) -> f64 {
         let n = self.recent.len();
         let last = if n >= 1 { self.recent[n - 1] } else { 0.0 };
         let before = if n >= 2 { self.recent[n - 2] } else { 0.0 };
-        let base = (1.0 - name) * self.reputation + name * self.name_value();
-        base + 10.0 * last + 4.0 * before + self.stat_buzz
+        let base = (1.0 - name) * standing + name * self.name_value();
+        if form >= 1.0 {
+            base + 10.0 * last + 4.0 * before + self.stat_buzz
+        } else {
+            base + form * (10.0 * last + 4.0 * before + self.stat_buzz)
+        }
     }
 }
 
@@ -1060,11 +1147,13 @@ pub fn hiring_needs(prestige: f64, is_high_school: bool) -> HiringNeeds {
 
 /// How a search committee scores a candidate. They see reputation (with recency
 /// bias) and rough reads of his parts; an ex-pro's name opens doors at small schools.
-pub fn candidate_score(c: &Coach, needs: HiringNeeds, rng: &mut Rng) -> f64 {
+/// `buzz`: his standing and form as the search's level sees them
+/// (`Coach::hiring_buzz_seen`).
+pub fn candidate_score(c: &Coach, buzz: f64, needs: HiringNeeds, rng: &mut Rng) -> f64 {
     let a = &c.ability;
     let teach: f64 = a.teaching.iter().sum::<f64>() / GROUP_COUNT as f64;
     let read = |v: f64, rng: &mut Rng| v + rng.normal(0.0, 2.5);
-    c.hiring_buzz_for(needs.name)
+    buzz
         + needs.network * (read(a.network, rng) - 10.0) * 1.2
         + needs.teaching * (read(teach, rng) - 10.0) * 0.6
         + needs.recruiting * (read(a.recruiting, rng) - 10.0) * 0.6

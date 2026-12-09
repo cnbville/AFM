@@ -847,7 +847,7 @@ fn trip_answer(w: &mut World, s: &mut Scene, code: u32) {
     if code == 91 {
         w.folk.network.clinics += 1;
         if let Some(c) = you {
-            w.coaches[c].reputation = (w.coaches[c].reputation + 0.08).min(20.0);
+            crate::world::staff::nudge_standing(w, c, 0.08);
             w.coaches[c].renown = (w.coaches[c].name_value() + 0.08).min(20.0);
         }
     }
@@ -976,7 +976,7 @@ fn call_answer(w: &mut World, s: &mut Scene, code: u32) {
             w.folk.network.allstar.push((w.year, s.title.trim_start_matches("An invitation to coach in ").to_string()));
             talks::charge(w, 6.0);
             if let Some(c) = w.career.as_ref().map(|x| x.coach) {
-                w.coaches[c].reputation = (w.coaches[c].reputation + 0.15).min(20.0);
+                crate::world::staff::nudge_standing(w, c, 0.15);
                 w.coaches[c].renown = (w.coaches[c].name_value() + 0.2).min(20.0);
             }
             // A week with other staffs: new contacts.

@@ -1019,6 +1019,11 @@ pub struct World {
     /// written from his seasons when it loads.
     #[serde(default)]
     pub(crate) pro_role_rev: u8,
+    /// The version of coaches' standing (`staff::STANDING_REV`): a file
+    /// saved before standing read the résumé (2026-12-09) reads 0 and has
+    /// every standing put on the trade's one scale when it loads.
+    #[serde(default)]
+    pub(crate) standing_rev: u8,
     /// Each job's typical college player read in that job's fit table, in
     /// each coaching system (S3; by job since lane SF11, so a file from
     /// before it reads none here and works them out on load).
@@ -1811,6 +1816,7 @@ impl World {
             nil_book: Default::default(),
             portal_landings: Default::default(),
             pro_role_rev: pro::role::PRO_ROLE_REV,
+            standing_rev: staff::STANDING_REV,
             system_norms: Default::default(),
             recruiting_log: RecruitingLog::default(),
             next_person: 1,
