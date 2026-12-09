@@ -297,3 +297,14 @@ pub fn redo_draft_setup(w: &mut crate::world::World) -> bool {
     w.draft_run = Some(run);
     true
 }
+
+/// HS3 tooling (`transfer_check`): one year's life events with the family
+/// moves they bring (as February runs them, `season` the fall just played),
+/// then the summer's high school transfers (as June 15 runs them). Returns
+/// how many changed school for a family move.
+pub fn hs_transfer_year(w: &mut crate::world::World, season: i32) -> usize {
+    let movers = w.life_events();
+    let n = crate::world::hs_transfer::family_moves(w, &movers, season);
+    crate::world::recruiting::high_school_transfers(w);
+    n
+}

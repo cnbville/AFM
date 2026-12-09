@@ -125,7 +125,7 @@ Raichel's answers:
 
 Confirmed rules:
 - **A strong local coach often keeps his stars** through loyalty and relationships. This is common, not a rare exception.
-- **No consequences for powerhouses.** No recruiting violations and no penalties for pulling transfers.
+- **No consequences for powerhouses.** No recruiting violations and no penalties for pulling transfers. *Replaced 2026-12-09 (Cain: "agree"): powerhouses face their state association's cases in the infractions layer, `docs/design/infractions.md`.*
 - Each state's real transfer rules still apply as the normal rules of play (sit-out periods, one-time free transfers). They are in `data/real-world/hs_states.csv` (`transfer_rule_summary`, all 50 states and DC, with a source per state).
 
 ---
@@ -242,7 +242,7 @@ NIL is name, image and likeness: players getting paid. Tampering is a school or 
 Claude's proposal (accepted):
 - **Collectives** are booster groups that pay players. Each school's collective has its own budget, from its boosters, prestige and recent wins. That is why one rich booster can change a program.
 - **Players value NIL differently.** Personality and family (topic 5) decide how much money counts against playing time, coaching, distance from home and the pro pipeline. Greedy kids chase money; others take less to play early or to develop.
-- **Tampering happens quietly.** Before portal windows, schools and handlers sound out players on other rosters. It is **never punished**, matching the powerhouse answer in topic 2.
+- **Tampering happens quietly.** Before portal windows, schools and handlers sound out players on other rosters. It is **never punished**, matching the powerhouse answer in topic 2. *Replaced 2026-12-09 (Cain: "agree"): tampering is a case at every level in the infractions layer, `docs/design/infractions.md`.*
 - **NIL can backfire.** A big payout can cause locker-room jealousy, complacency or pressure. A player paid a lot who plays badly gets criticized more.
 
 Raichel's answers: "1. follow state rules 2. Yes, but give clear warnings in game".
