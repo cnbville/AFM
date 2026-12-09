@@ -98,7 +98,8 @@ fn game_injuries_carry_into_the_week() {
     let day = Date::ymd(2026, 9, 12);
     let hurt = |id: u32, side: usize, weeks: f64, plays_on: bool, back: Option<u16>| {
         let kind = InjuryKind::AnkleSprain;
-        (side, Injury { side, p: 0, id, kind, weeks, plays_on, back, cause: Cause::Tackled, again: None, played: 0 })
+        let cause = Cause::Tackled;
+        (side, Injury { side, p: 0, id, kind, weeks, plays_on, back, cause, held: false, again: None, played: 0 })
     };
     let list = [
         hurt(7, 0, 2.0, false, None),
