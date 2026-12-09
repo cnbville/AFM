@@ -358,7 +358,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - World: FBS prestige averages 0.51 in 1995 and 0.60 in 2024. The spread shrinks from 0.19 to 0.14 and the lowest rises from 0.1 to 0.3.
 - Likely cause: prestige reads booster money in plain dollars, `sqrt(boosters / $25M)` (`world/program.rs`, `prestige_of`), and money grows with every era.
 - Touches: recruiting reach, coach pay and contract length, searches, the footprint. Another 20 seasons of the same drift would crowd the top.
-- Status: new.
+- Status: built 2026-12-09 (logic lane L2). The cause was not booster money: boosters pull toward a fixed target in today's dollars and fall a little. Measured part by part on a current-code world (seed 503, scale 0.02, stand-in games, `prestige_check`), the facilities number climbed from 0.39 in 1995 to 0.63 in 2025 because the real buildings' data holds four times the projects now, and that lifted every program's prestige. Every past season's facilities now read at 2025's level (`buildings::era_shift`): on the same world FBS prestige reads 0.624 in 1995 and 0.619 in 2025 (before 0.591 and 0.617), its spread 0.128 and 0.125, and 2025 is unchanged. On current code the spread no longer bunches (0.127 to 0.125 before the fix); what still pulls the Group of 5 toward the Power 4 (the lived name) and the falling fans are in `GAPS.md`. `docs/world-model.md`, "Prestige drift".
 
 **11. NFL champions repeat too often.**
 - World: 6 back-to-back champions in 28 seasons with two three-peats (real 3 and none). Win share carried to the next season 0.39 (real 0.329).
