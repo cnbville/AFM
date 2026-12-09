@@ -1,0 +1,57 @@
+{
+ "source": "MaxPreps (www.maxpreps.com), the 2026 season, read 2026-12-09: the same seeded random sample as hs_games.json (seed 9, 68 teams), each played 11-player game's Stats tab (both teams' tables as each school's statistician entered them)",
+ "note": "A rate counts only the tables a school filled in (n is the kicks, returns, tries or fumbles behind it). Kickoff yards are the statistician's (to where the ball was fielded or downed). Touchdown kinds count only team lines whose own entries hold every touchdown the score needs, and blocked kicks only those of them with the defense's table (a floor; MaxPreps' blocked field goals may hold blocked PATs too). The share of fumbles lost is of the fumbles a school entered (high if it leaves out the ones its offense kept).",
+ "eleven_player_team_lines": 798,
+ "kickoff_average": {
+  "yards": 43.4,
+  "kicks": 1417
+ },
+ "kickoff_touchback_share": {
+  "share": 0.217,
+  "kicks": 1490
+ },
+ "punt_average": {
+  "yards": 32.4,
+  "punts": 876
+ },
+ "punt_inside_20_share": {
+  "share": 0.152,
+  "punts": 879
+ },
+ "kickoff_return_average": {
+  "yards": 16.8,
+  "returns": 1233
+ },
+ "punt_return_average": {
+  "yards": 14.3,
+  "returns": 334
+ },
+ "pat_kick_share_made": {
+  "share": 0.856,
+  "tries": 1488
+ },
+ "field_goal_share_made": {
+  "share": 0.606,
+  "tries": 165
+ },
+ "longest_field_goal_average": {
+  "yards": 30.4,
+  "team_games": 69
+ },
+ "fumbles_lost_share": {
+  "share": 0.656,
+  "fumbles": 363
+ },
+ "whole_team_lines": 636,
+ "a_whole_team_game": {
+  "FumbleReturnedTDNum": 0.052,
+  "IntReturnedTDNum": 0.082,
+  "PuntReturnedTDNum": 0.027,
+  "KickoffReturnedTDNum": 0.042
+ },
+ "blocked_a_team_game": {
+  "punts": 0.036,
+  "field_goals": 0.057,
+  "team_games": 636
+ }
+}
