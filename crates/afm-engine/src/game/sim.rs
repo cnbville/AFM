@@ -744,6 +744,20 @@ pub enum FoulKind {
     /// An NFL kickoff that lands short of the landing zone (from 2024): the
     /// ball at the receiving team's 40.
     KickoffShort,
+    /// A rusher who gets to the kicker or holder as the ball goes and
+    /// can't pull up, contact short of roughing (item 21, `kicking.rs`): 5
+    /// yards at every level, no automatic first down.
+    RunningIntoKicker,
+    /// A rusher who takes out the kicker's plant leg or knocks the kicker
+    /// or holder down (item 21): 15 yards and an automatic first down at
+    /// every level.
+    RoughingKicker,
+    /// A rusher who drives into the long snapper before he can protect
+    /// himself (item 21): the NFL's unnecessary roughness on a defenseless
+    /// snapper on field goals and tries, college's and the NFHS's roughing
+    /// the snapper in any kick formation; 15 yards and an automatic first
+    /// down.
+    RoughingSnapper,
 }
 
 impl FoulKind {
@@ -771,6 +785,9 @@ impl FoulKind {
             FoulKind::NeutralZone => "neutral zone infraction",
             FoulKind::KickoffOutOfBounds => "kickoff out of bounds",
             FoulKind::KickoffShort => "kickoff short of the landing zone",
+            FoulKind::RunningIntoKicker => "running into the kicker",
+            FoulKind::RoughingKicker => "roughing the kicker",
+            FoulKind::RoughingSnapper => "roughing the snapper",
         }
     }
     /// A personal foul: a hit the league office reviews for a fine, and
@@ -778,9 +795,40 @@ impl FoulKind {
     pub fn personal(self) -> bool {
         matches!(
             self,
-            FoulKind::RoughingPasser | FoulKind::UnnecessaryRoughness | FoulKind::FaceMask | FoulKind::Targeting
+            FoulKind::RoughingPasser
+                | FoulKind::UnnecessaryRoughness
+                | FoulKind::FaceMask
+                | FoulKind::Targeting
+                | FoulKind::RoughingKicker
+                | FoulKind::RoughingSnapper
         )
     }
+}
+
+/// A beaten blocker's chance to grab the man who beat him (topic 4): his
+/// discipline read against his level (`disc`, 1-20) and how badly he is
+/// beaten, technique and hands against the man's (`beat`, rating points),
+/// times the situation's lean (`grab`: 1 on a scrimmage down, more for a
+/// return's beaten blocker in space). A scrimmage block's, a kick
+/// protector's and a jammer's on a gunner (item 21).
+#[inline]
+pub(crate) fn grab_chance(disc: f64, beat: f64, grab: f64) -> f64 {
+    0.044 * (1.7 - disc / 14.0) * clamp(1.0 + 0.012 * beat, 0.5, 1.6) * grab
+}
+
+/// The crew's eye on a grab: 0.42 against match_check's old target, all
+/// plays and every state together; 0.355 against real NFL offensive holding
+/// and the offense's illegal use of hands on scrimmage plays (1.147 flagged
+/// a team game, nflverse 2021-25, EG5; proposed, not confirmed). Times the
+/// crew's own holding lean.
+pub(crate) const HOLD_CALLED: f64 = 0.355;
+
+/// A grab the crew calls: his hands to the man's face instead of a grab
+/// (illegal use of hands, EG5: real NFL 0.033 flagged a team game against
+/// holding's 1.114), the more as his hand use is poor; else holding.
+pub(crate) fn grab_kind(hand_use: f64, rng: &mut Rng) -> FoulKind {
+    let hands = clamp(1.0 - 0.02 * (hand_use - 60.0), 0.5, 1.6);
+    if rng.chance(OFF_HANDS * hands) { FoulKind::IllegalUseOfHands } else { FoulKind::OffensiveHolding }
 }
 
 /// An injury on a play (topic 6).
@@ -3734,30 +3782,15 @@ impl<'a> Sim<'a> {
                 let rush =
                     if e.pass { dd.a(Attr::PowerRush).max(dd.a(Attr::FinesseRush)) } else { dd.a(Attr::BlockShedding) };
                 let beat = 0.5 * (rush + dd.a(Attr::HandUse)) - 0.5 * (tech + bb.a(Attr::HandUse));
-                let p = 0.044 * (1.7 - disc / 14.0) * clamp(1.0 + 0.012 * beat, 0.5, 1.6) * self.grab;
-                if self.rng.chance(p) {
+                if self.rng.chance(grab_chance(disc, beat, self.grab)) {
                     self.eng[k].held = true;
                     self.eng[k].w = 0.35;
-                    // The crew's eye: 0.42 against match_check's old target,
-                    // all plays and every state together; 0.355 against real
-                    // NFL offensive holding and the offense's illegal use of
-                    // hands on scrimmage plays (1.147 flagged a team game,
-                    // nflverse 2021-25, EG5; proposed, not confirmed).
-                    let called = 0.355 * self.crew.holding;
-                    if self.rng.chance(called) {
+                    // The crew's eye (`HOLD_CALLED`).
+                    if self.rng.chance(HOLD_CALLED * self.crew.holding) {
                         let id = self.agents[b].id;
                         let at = self.agents[b].pos.x;
                         let side = self.agents[b].side;
-                        // His hands to the man's face instead of a grab
-                        // (illegal use of hands, EG5: real NFL 0.033 flagged a
-                        // team game against holding's 1.114), the more as his
-                        // hand use is poor.
-                        let hands = clamp(1.0 - 0.02 * (self.agents[b].a(Attr::HandUse) - 60.0), 0.5, 1.6);
-                        let kind = if self.rng.chance(OFF_HANDS * hands) {
-                            FoulKind::IllegalUseOfHands
-                        } else {
-                            FoulKind::OffensiveHolding
-                        };
+                        let kind = grab_kind(self.agents[b].a(Attr::HandUse), self.rng);
                         self.notes.fouls.push(Foul { kind, side, player: id, at });
                     }
                     continue;
