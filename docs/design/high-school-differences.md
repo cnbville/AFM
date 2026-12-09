@@ -80,6 +80,7 @@ Real life is the default in each, so none of them is a question. Sizes are propo
 - The world's schools are the real 11-player schools (14,078 against NFHS's 14,269), so their enrollments start where real 11-player schools' do. The towns too small for 11 play eight-man or six-man football in real life (10 of the read's 66 teams): its own lane, in `GAPS.md`.
 - JV and freshman squads, two-way play and the depth chart follow from the numbers through what is built.
 - Effect: each school's numbers and classification are real; a big school picks its starters from more than twice the varsity a small one has (60 against 25). The link from roster to a season's margin stays near the read's none, since schools play their own size.
+- Built 2026-12-09 (its own thread): a new boy goes to a school in his state by its enrollment to the 0.65, each state's total kept, and no school has under 105 students (Texas's six-man line). On four fresh classes of a small world (seed 463, scale 0.25): 71 boys a school on average (NFHS 72); varsity rosters 35, 50 and 64 at the 10th, 50th and 90th school (the read's 25, 43 and 60). The small end runs big because the world has too few small schools and its varsity holds the JV boys (`GAPS.md`). How it works: `docs/reference/how-it-works/recruiting.md`. Sizes proposed, not confirmed, until HS5.
 
 ### HS2. The family picks his school at 14
 
