@@ -43,7 +43,8 @@ pub const OVER_TRUST: f32 = 0.15;
 /// The trust an assistant earns from two years together (proposed, not
 /// confirmed).
 pub const TRUST_TIME: f32 = 0.12;
-/// Apart, closeness fades a tenth a year, never below half its best.
+/// Apart, closeness fades a tenth a year, never below half its best. A Just
+/// met bond is let go the summer after they part (`forget_parted`).
 pub const FADE_YEAR: f32 = 0.9;
 /// Moments kept a bond: the ones that moved it most.
 pub const MOMENTS: usize = 8;
@@ -1350,13 +1351,76 @@ pub(crate) fn people_left(w: &mut World) {
     w.folk.bonds.moments.retain(|id, _| ids.contains(&id));
 }
 
-/// Each summer: the fit of every bond read again (people change), the old
-/// moments and the bonds of people who left football dropped.
+/// Whether coach `c` still works for person `i`'s team in any seat: his
+/// program, his club or his high school (a coach moved to another room, or
+/// a man moved to another position, is still in his building). A man in the
+/// draft pool, between clubs, away or out of football has parted from every
+/// coach.
+fn still_with(w: &World, i: usize, c: usize) -> bool {
+    use crate::world::coach::Employer;
+    let p = &w.people[i];
+    let Some(job) = w.coaches.get(c).and_then(|k| k.job) else { return false };
+    match (p.stage, job.employer) {
+        (Stage::College, Employer::College(j)) => p.college == Some(j),
+        (Stage::Pro, Employer::Nfl(t)) => p.pro.as_ref().and_then(|k| k.team) == Some(t),
+        (Stage::HighSchool, Employer::HighSchool(h)) => p.hs == h,
+        _ => false,
+    }
+}
+
+/// The coaches person `i` has parted from while they had only just met: not
+/// working with him today and not on his team's staff, the bond still Just
+/// met.
+fn parted_just_met(w: &World, i: usize, bonds: &[Bond]) -> Vec<u32> {
+    let now = coaches_of(w, i);
+    bonds
+        .iter()
+        .filter(|b| {
+            let c = b.coach as usize;
+            Step::of(b) == Step::JustMet && !now.iter().any(|x| x.0 == c) && !still_with(w, i, c)
+        })
+        .map(|b| b.coach)
+        .collect()
+}
+
+/// The summer lets go of a Just met bond once the two have parted, with its
+/// moments (Cain 2026-12-09, "do it": the store's size, `GAPS.md`). By July 1
+/// the year's partings have all been read (the carousel, the portal windows,
+/// a coach's followers, the draft, free agency, a new staff's first spring),
+/// and two men who barely knew each other start fresh if they ever work
+/// together again. A bond that grew past Just met is kept and fades as
+/// before (`FADE_YEAR`).
+fn forget_parted(w: &mut World) {
+    use rayon::prelude::*;
+    let mut gone: Vec<(u32, u32)> = {
+        let world: &World = w;
+        let all: Vec<(u32, &[Bond])> = world.folk.bonds.by.iter().collect();
+        all.into_par_iter()
+            .flat_map_iter(|(id, bonds)| {
+                let cs = super::person(world, id).map_or_else(Vec::new, |i| parted_just_met(world, i, bonds));
+                cs.into_iter().map(move |c| (id, c))
+            })
+            .collect()
+    };
+    if gone.is_empty() {
+        return;
+    }
+    gone.sort_unstable();
+    let keep = |id: u32, c: u32| gone.binary_search(&(id, c)).is_err();
+    w.folk.bonds.by.retain_rows(|id, b| keep(id, b.coach));
+    w.folk.bonds.moments.retain_rows(|id, m| keep(id, m.coach));
+}
+
+/// Each summer: the Just met bonds of pairs who parted let go
+/// (`forget_parted`), the fit of every other bond read again (people
+/// change), the old moments and the bonds of people who left football
+/// dropped.
 pub(crate) fn year(w: &mut World) {
     let today = w.today;
     let ids: std::collections::BTreeSet<u32> = w.people.iter().map(|p| p.player.id).collect();
     w.folk.bonds.by.retain(|id, _| ids.contains(&id));
     w.folk.bonds.moments.retain(|id, _| ids.contains(&id));
+    forget_parted(w);
     w.folk.bonds.lost.retain(|_, x| x.0.days_to(today) < 365);
     w.folk.bonds.burned.retain(|_, d| d.days_to(today) < 365);
     w.folk.bonds.talked.retain(|_, d| d.days_to(today) < 60);
