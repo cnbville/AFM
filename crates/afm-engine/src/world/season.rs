@@ -1864,6 +1864,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
                 crate::game::roster::nickel_habit(key_normal(0x41C8, c as u64))
             }),
             dime: dc.map_or(0.0, |c| key_normal(0x41C9, c as u64)),
+            // The head coach's kickoff habit, kept for his career.
+            kick_lean: head.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
             year: w.year,
             film_study,
             install,
