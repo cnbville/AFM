@@ -73,6 +73,18 @@ jobs:
       # beside everything else (heavy_step.py --engine-built stops them if
       # they start to).
       ENGINE: -p afm-engine -p afm-ai --features afm-engine/debug
+      # The engine builds here without line tables (the debug info that gives
+      # a backtrace's frames their file and line). With them its unit-test
+      # build peaked at 19.3 to 19.8 GB in use on main (2026-12-09), 4 to 5 GB
+      # of it in swap while the compiler's four code-generation threads
+      # worked there, and a pull request a little bigger lost its runner
+      # twice in that step ("lost communication with the server", PR #896).
+      # Without them it needs about 2.9 GB less and builds faster. No step
+      # here sets RUST_BACKTRACE, and a failing test still names its file and
+      # line. Only the engine: the crates below it keep main's cache. Every
+      # cargo command below that builds takes it, or the engine compiles a
+      # second time (heavy_step.py --engine-built stops that).
+      ENGINE_LEAN: --config profile.test.package.afm-engine.debug=0
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -86,9 +98,10 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The machine, in the log: some runners shut down mid-build (ci-retry.yml).
       - run: nproc; free -m; df -h / /mnt || true
-      # The engine is one crate of about 450,000 lines. At opt-level 3 its
-      # library peaks at about 13.5 GB to compile and its unit-test binary at
-      # about 17.7 GB (rustc 1.100.1, 2026-12-07): more than this machine's
+      # The engine is one crate of about 450,000 lines. At opt-level 3 with
+      # line tables its library peaked at about 13.5 GB to compile and its
+      # unit-test binary at about 17.7 GB (rustc 1.100.1, 2026-12-07; it
+      # builds without them now, ENGINE_LEAN): more than this machine's
       # 16 GB of memory and 3 GB of swap. Out of memory, GitHub shuts the
       # machine down ("The runner has received a shutdown signal", exit code
       # 143, or "lost communication with the server"). 12 GB more swap on
@@ -106,17 +119,17 @@ jobs:
       # of them compiles alone, then the rest. heavy_step.py writes the
       # memory in use every 30 seconds.
       - name: The engine's library, alone
-        run: python3 .github/scripts/heavy_step.py -- cargo build $ENGINE --lib --profile test
+        run: python3 .github/scripts/heavy_step.py -- cargo build $ENGINE --lib --profile test $ENGINE_LEAN
       - name: The other libraries
-        run: python3 .github/scripts/heavy_step.py --engine-built -- cargo build --workspace --lib --profile test
+        run: python3 .github/scripts/heavy_step.py --engine-built -- cargo build --workspace --lib --profile test $ENGINE_LEAN
       - name: The engine's unit tests, built alone
-        run: python3 .github/scripts/heavy_step.py -- cargo test $ENGINE --lib --no-run
+        run: python3 .github/scripts/heavy_step.py -- cargo test $ENGINE --lib --no-run $ENGINE_LEAN
       # Every unit test and the quick integration tests. A test that builds
       # a world goes in the skips here and runs in full-tests.yml.
       - name: Quick tests
         run: >-
           python3 .github/scripts/heavy_step.py --engine-built --
-          cargo test --workspace --lib --test national_class --test match_engine --test ab_direction --test fit_check --test fresh_load --
+          cargo test --workspace --lib --test national_class --test match_engine --test ab_direction --test fit_check --test fresh_load $ENGINE_LEAN --
           --skip tests::world_log::
           --skip tests::tallies::
           --skip tests::split_build::
@@ -135,7 +148,7 @@ jobs:
           --skip lane_capital_pecking::tests::the_pecking_screen_ranks_the_conference_and_shows_only_what_you_know
           --skip lane_capital_drive::tests::the_drive_reads_in_shares_with_its_calls
           --skip lane_capital_seat::tests::the_seat_screen_reads_a_high_school_and_an_nfl_seat
-      - run: cargo test --workspace --doc
+      - run: cargo test --workspace --doc $ENGINE_LEAN
   # Every screen script and data file must parse, every colour name the
   # screens use must exist, and every menu must be Showtime's, on every pull
   # request. On one that skips the engine and changes app/ui, the game's
