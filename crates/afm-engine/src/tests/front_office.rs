@@ -585,3 +585,57 @@ fn a_pros_last_case_stays_on_his_record() {
             .unwrap();
     assert_eq!(case.opened, Date::default());
 }
+
+#[test]
+fn every_clubs_cut_reads_its_coaches_calls() {
+    // Staff urgency spec 5: an NFL front office reads its coaches' moves at
+    // the cutdown. A man his coaches would release loses `COACHES_RELEASE`
+    // (half again where the head coach has the final say); every other man
+    // keeps the desk's score. At your club it is your own staff's calls.
+    use crate::world::folk::roster_call::{self, Move};
+    let (w, you) = nfl_world();
+    let (mut released, mut flips, mut men, mut moved_age, mut in_age) = (0usize, 0usize, 0usize, 0.0, 0.0);
+    let mut vets = 0;
+    for t in (0..w.clubs.len()).filter(|&t| crate::world::franchise::active_in(&w, t, w.year)) {
+        let calls = roster_call::club_calls(&w, t);
+        if t == you {
+            let mine: Vec<u32> = roster_call::seat_calls(&w).iter().map(|c| c.id).collect();
+            assert_eq!(calls.iter().map(|c| c.id).collect::<Vec<_>>(), mine, "your club hears your staff");
+        }
+        let say = if w.clubs[t].office.power == pro::office::Power::Coach { pro::COACH_SAY } else { 1.0 };
+        let word = pro::coaches_word(&w, t);
+        let desk = pro::desk_scores(&w, t);
+        let cut = pro::cut_scores(&w, t);
+        assert_eq!(desk.len(), cut.len());
+        for &(i, d) in &desk {
+            let s = cut.iter().find(|x| x.0 == i).unwrap().1;
+            let call = calls.iter().find(|c| c.i == i).map(|c| c.mv);
+            let want = if call == Some(Move::MoveOn) { -pro::COACHES_RELEASE * say } else { 0.0 };
+            assert!((s - d - want).abs() < 1e-9, "man {i}: desk {d}, cut {s}, call {call:?}");
+            assert_eq!(word.contains_key(&i), call == Some(Move::MoveOn));
+        }
+        released += word.len();
+        men += desk.len();
+        // The measure: who the coaches' word moves across the line.
+        let mut by_desk = desk.clone();
+        by_desk.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let (a, _, _) = pro::cut_split(&w, t, &by_desk);
+        let (b, _, _) = pro::cut_split(&w, t, &cut);
+        for &i in a.iter().filter(|i| !b.contains(i)) {
+            flips += 1;
+            moved_age += w.people[i].player.age as f64;
+            assert!(word.contains_key(&i), "only a man his coaches would release loses his place");
+            vets += usize::from(w.people[i].pro.as_ref().is_some_and(|c| c.seasons.len() >= 4));
+        }
+        for &i in b.iter().filter(|i| !a.contains(i)) {
+            in_age += w.people[i].player.age as f64;
+        }
+    }
+    eprintln!(
+        "coaches' calls at the cutdown: {released} of {men} men called release; {flips} lose their place on the 53 \
+         (average age {:.1}, {vets} with 4+ seasons); the men who take them average {:.1}",
+        moved_age / flips.max(1) as f64,
+        in_age / flips.max(1) as f64
+    );
+    assert!(released > 0, "no club's coaches would release anyone");
+}

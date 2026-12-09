@@ -30,7 +30,7 @@ use crate::{Game, Reply};
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 40] = [
+const COMMANDS: [&str; 41] = [
     "people_agenda",
     "people_sitdown",
     "people_reference",
@@ -42,6 +42,7 @@ const COMMANDS: [&str; 40] = [
     "people_holiday_preview",
     "people_duty_preview",
     "people_talk",
+    "people_check_in",
     "people_subject",
     "people_subject_look",
     "people_team_talk",
@@ -222,6 +223,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let subject = args.get("subject").and_then(Value::as_str).unwrap_or("role");
             let topic = talks::Topic::from_key(subject).unwrap_or(talks::Topic::Subject(Subject::Role));
             let sid = talks::start_talk_on(w, id, topic)?;
+            Ok(json!({ "scene": sid }))
+        })(),
+        // Stop for a man's moment at your stop (mentoring day lane CD2): a
+        // short talk where you are, at no talk hour.
+        "people_check_in" => (|| {
+            let id = num(args, "id")? as u32;
+            let sid = folk::check_in::check_in(w, id)?;
             Ok(json!({ "scene": sid }))
         })(),
         "people_team_talk" => talks::start_team_talk(w).map(|sid| json!({ "scene": sid })),
