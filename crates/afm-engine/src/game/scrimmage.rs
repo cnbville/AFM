@@ -403,6 +403,13 @@ pub struct SnapResult {
     /// in zone and on kicks.
     #[serde(default)]
     pub in_man: Vec<usize>,
+    /// The rushers keeping contain on their side at the snap (an end, or a
+    /// blitzer from outside him: `Job::Rush`'s `contain`), as the defense's
+    /// player indices. The engine reads their bend in the get-off and at
+    /// the passer (`Sim::engage`, `sack_check`'s `bend_reach`); the tape
+    /// shows it from here. Never written.
+    #[serde(skip)]
+    pub contain: Vec<usize>,
 }
 
 struct Pass {
@@ -739,6 +746,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         fumble_at: None,
         rushed: Vec::new(),
         in_man: Vec::new(),
+        contain: Vec::new(),
     };
     res.box_count =
         sim.agents.iter().filter(|a| a.side == 1 && a.pos.x < los + 7.0 && (a.pos.y - by).abs() < 7.5).count() as u8;
@@ -1206,6 +1214,10 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             }
             res.rushed = (off_n..sim.agents.len())
                 .filter(|&i| matches!(sim.agents[i].job, Job::Rush { .. }))
+                .map(|i| sim.agents[i].p)
+                .collect();
+            res.contain = (off_n..sim.agents.len())
+                .filter(|&i| matches!(sim.agents[i].job, Job::Rush { contain, .. } if contain != 0.0))
                 .map(|i| sim.agents[i].p)
                 .collect();
             res.in_man = in_man(&sim, off_n);

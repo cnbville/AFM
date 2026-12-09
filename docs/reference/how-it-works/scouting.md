@@ -8,6 +8,8 @@ Scout reports as a weekly digest with finds on their own (sanity check T6) over 
 
 A back's play recognition shown only on the snaps his eyes read a blitzer coming near him (`PlayRecord::eyes_on_blitz`, `scrimmage::note_eyes`: the throw's miss lane's record) noted by the pocket lane over main c000c8f on 2026-12-09, before it merged; it was shown on every blitz, and the engine read it on 49% of those snaps in a high school sample.
 
+An edge's bend shown on every rush he kept contain on (`PlayRecord::contain`, `SnapResult::contain`: the kick fouls lane's record, carried by the pocket lane) over main 8686bae on 2026-12-09, before it merged; the pocket lane's merge with the sideline's call tipped the high school edge rusher's Flexibility (it changed 54% of his rush snaps and showed on 50% of them), and the engine reads an edge's bend on every contain rush (`Sim::engage`, `sack_check`'s `bend_reach`).
+
 Lane J11 (your staff watches the portal's tape: `scouting/portal_tape.rs`, portal film in the file the day it is watched, `file::public_read`) built over main 18b9cd5 on 2026-12-03, before it merged.
 
 The tape shows what the engine reads (developer's loop lane DL11: `tape.rs`, `cues_of`, `job_on`; `film/cue_check.rs`; `game/reads.rs`) built over main 421159c on 2026-12-06, before it merged.

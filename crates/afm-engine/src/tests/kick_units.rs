@@ -221,9 +221,12 @@ fn the_punt_team_carries_no_linemen() {
                 let o = [h, a][r.offense];
                 let pos = |id: &u32| teams[o].players.iter().find(|p| p.id == *id).map(|p| p.position);
                 punts += 1;
-                linemen +=
-                    r.on_field[0].iter().filter(|id| matches!(pos(id), Some(Position::OT | Position::IOL))).count()
-                        as u32;
+                // With the long snapper out, the best free snapper takes the
+                // snap (`Side::snapper`), most often a center: that one
+                // lineman is the stand-in real teams use, not the unit.
+                let snapper_out = !r.on_field[0].iter().any(|id| pos(id) == Some(Position::LS));
+                let ol = r.on_field[0].iter().filter(|id| matches!(pos(id), Some(Position::OT | Position::IOL))).count();
+                linemen += ol.saturating_sub(snapper_out as usize) as u32;
                 safeties += r.on_field[0].iter().filter(|id| pos(id) == Some(Position::S)).count() as u32;
             }
         }
