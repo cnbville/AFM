@@ -181,3 +181,42 @@ fn the_staffs_kickoff_call_reads_the_returner_the_leg_and_the_book() {
     assert!(spot_rule > base, "fair catch at the spot: {spot_rule:.3} against {base:.3}");
     assert!(likes > base, "a staff that likes the hang kick: {likes:.3} against {base:.3}");
 }
+
+/// Where a kickoff comes down by the book (kickoff lane, 2026-12-09): in
+/// high school (NFHS) a kick that breaks the plane of the goal line is dead
+/// for a touchback, so nobody returns one out of the end zone, where a
+/// college returner may; and the weaker high school leg comes down short of
+/// the college one.
+#[test]
+fn kickoffs_follow_each_levels_book() {
+    use crate::game::{PlayType, quick_game};
+    let mut length = [0.0f64; 2];
+    for (n, level) in [Level::HS, Level::FBS].into_iter().enumerate() {
+        let teams = synthetic_league(level, 24, 91);
+        let (from, mut kicks, mut deep) = (if level == Level::HS { 40.0 } else { 35.0 }, 0, 0);
+        for g in 0..12 {
+            let res = quick_game(&teams[2 * g], &teams[2 * g + 1], level, 4_600_000 + g as u64);
+            let mut after_safety = false;
+            for p in res.stats.plays.iter().filter(|p| !p.nullified) {
+                let free = std::mem::replace(&mut after_safety, p.safety);
+                if p.kind != PlayType::Kickoff || free || p.call != "kickoff" {
+                    continue;
+                }
+                kicks += 1;
+                length[n] += p.kick_distance;
+                let land = 100.0 - from - p.kick_distance;
+                if land >= -0.5 {
+                    continue;
+                }
+                deep += 1;
+                let returned = p.returner.is_some() && !p.touchback && !p.fair_catch;
+                if level == Level::HS {
+                    assert!(p.touchback && !returned, "a high school kick into the end zone came out: {}", p.why);
+                }
+            }
+        }
+        assert!(kicks > 100 && deep > 0, "{level:?}: {kicks} kickoffs, {deep} into the end zone");
+        length[n] /= kicks as f64;
+    }
+    assert!(length[0] + 8.0 < length[1], "high school kicks {:.1} yards, college {:.1}", length[0], length[1]);
+}

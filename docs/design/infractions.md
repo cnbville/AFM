@@ -47,9 +47,9 @@ The same missing layer shows up elsewhere:
 
 ## Decided before
 
-- **World topics 2 and 8 (October 2026):** "No consequences for powerhouses" (Raichel: "no, it's gonna be too hard to regulate") and tampering "never punished". Later builds already punish both in part (C15, C18, C19, the rogue boosters). This layer replaces both under the L9 yes, since state associations and the NCAA really do punish both (proposed, not confirmed).
+- **World topics 2 and 8 (October 2026):** "No consequences for powerhouses" (Raichel: "no, it's gonna be too hard to regulate") and tampering "never punished". Later builds already punish both in part (C15, C18, C19, the rogue boosters). This layer replaces both, since state associations and the NCAA really do punish both (Cain agreed 2026-12-09).
 - **World topic 8's warning:** "Yes, but give clear warnings in game". Every act you choose comes with one.
-- **Calendar topic 11:** off-field changes come only from a fixed list, and adding to it needs Cain's OK. The layer starts from December 2026's real rules and changes none of them on its own (the question at the end).
+- **Calendar topic 11:** off-field changes come only from a fixed list, and adding to it needs Cain's OK. The layer starts from December 2026's real rules. Cain added three pending changes to the list on 2026-12-09 ("Cain's answer" at the end); nothing else changes.
 - **People (section 6):** NCAA cases and cover-ups for coaches; show-cause orders are built.
 - **Ground:** rivals pay too, and you hear it as rumors you can't prove; found out, it's a case.
 - **Custom promises:** a forbidden promise is still a promise to him; the card says it's against the rules.
@@ -220,12 +220,12 @@ Before 2013 cases were major or secondary. A repeat major case within five years
 
 ### IN9. The Commission (from July 2025)
 - NIL Go clears deals (built). The layer adds what happens to a deal not cleared and paid anyway, the Commission's investigations into cap evasion and disguised pay, its warning letters, and its referrals to NCAA enforcement.
-- Its powers stay as they are in December 2026 unless Cain adds a change (the question at the end).
+- Its powers stay as they are in December 2026 until its participation agreement takes effect, one of the three changes Cain added to the calendar's fixed list ("Cain's answer").
 
 ### IN10. High school
 - State associations by state: complaints from rivals and parents, rulings within weeks, penalties by state (forfeits, coach suspensions, fines, postseason bans, a boy ruled ineligible).
 - C18 and the high school practice cases move onto it.
-- The AI's high schools play by the same rules, so a powerhouse that pulls transfers through undue influence faces its association (replaces world topic 2, proposed, not confirmed).
+- The AI's high schools play by the same rules, so a powerhouse that pulls transfers through undue influence faces its association (replaces world topic 2; Cain agreed 2026-12-09).
 
 ### IN11. The NFL
 - The league office by policy: tampering (C19 moves onto it), the cap and contracts, practice (built), the integrity of the game, injury reports, gambling and conduct.
@@ -302,7 +302,7 @@ Two era fixes come with IF5: a case decided after July 2025 turns a scholarship 
 - **Courts that stop a case.** The February 2024 injunction is in the era's rule book as history, but new suits, state attorneys general and families going to court against an association's ruling aren't modelled.
 - **Criminal cases.** Law enforcement is a channel that finds an act, but charges, trials and sentences (the FBI's 2017 basketball case) aren't modelled.
 
-## Open for Cain
+## The question asked
 
 **Which pending real changes can happen in a career after 2026?** Calendar topic 11 keeps off-field rules fixed unless Cain adds a change to the list. Three are pending in real life as of December 2026:
 
@@ -312,11 +312,15 @@ Two era fixes come with IF5: a case decided after July 2025 turns a scholarship 
 | An engagement period before each portal window | sent back to the task force, August 2026 | talks with contactable players become legal in a set window; earlier contact stays a case | yes |
 | The reasonable-person standard for tampering | tabled, October 2026 | enforcement can charge tampering on circumstantial evidence, so more cases are found | yes |
 
-Proposed, not confirmed. Each would come through its real process (signatures, a Board or Cabinet vote), with the yearly chance set when its lane is built.
+Each comes through its real process (signatures, a Board or Cabinet vote), with the yearly chance set when its lane is built.
 
 ## Cain's answer
 
-Not answered yet.
+2026-12-09, 12:43 UTC: "agree", to the reply that asked this question with the pick "yes to all three" and told him the layer replaces world topics 2 and 8.
+
+- **Yes to all three pending changes.** They join calendar topic 11's fixed list as items 13, 14 and 15 (`docs/design/calendar.md`). Each yearly chance is proposed, not confirmed, and set when its lane is built (IF5 for the Commission's agreement, IF2 and IF5 for the engagement period and the tampering standard).
+- **World topics 2 and 8 are replaced.** High school powerhouses face their state association's cases (IF7), and tampering is a case at every level (IF2, IF5, IF8). `docs/design/world.md` marks both.
+- **Still proposed, not confirmed:** every size in this doc, the lane cut and the order.
 
 ## Sources
 

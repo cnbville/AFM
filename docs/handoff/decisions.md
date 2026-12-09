@@ -580,6 +580,14 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Proposed, not confirmed:** the lane cut, the order, every size and the eight picks at the end of the plan's part 2. Not built.
 - **Agreed (Cain, 2026-12-06, "agreed"):** the J22 and J23 mock-up (https://claude.ai/artifact/N44zLPCSfWqLPj9KPdrUbs) as drawn, with its six picks: 1. **When it opens.** Finishing game day stops at 8 AM the next morning, once the trainers' list is in (Sunday in college, Saturday in high school, Monday in the NFL), not on Monday. 2. **Where it lives.** The first tab on Game day until the next kickoff; Home's "Last game" panel links to it; no new sidebar row. 3. **Still open from the game.** The press conference and the postgame notes show on the page too, and stay in the inbox. 4. **Where J23's row sits.** Full width on Home, under the Go to buttons, above the cards. 5. **Film.** It shows only while there is tape not yet studied. 6. **Bye weeks.** The row shows only what exists that week (the team talk); the plan, game rules and the wet sheet come back on plan day. Recorded under J22 in the plan.
 
+## 44. Infractions: rules broken, found out and punished (thread "Design the NCAA infractions layer", 2026-12-09)
+
+- **Asked:** logic gap lane L9 (Cain said yes to lanes L1-L9 on 2026-12-08: "ask me questions that are genuinely need my attention"). Spec: `docs/design/infractions.md`.
+- **Agreed (Cain, 2026-12-09, 12:43 UTC, "agree"):** the one question, with its pick: three pending real changes join calendar topic 11's fixed list as items 13-15 (the College Sports Commission's participation agreement takes effect, an engagement period before each portal window, the reasonable-person standard in tampering cases), each through its real process with a yearly chance set when built. The same reply told him the layer replaces world topics 2 and 8; he kept neither.
+- **Changes:** world topic 2 ("no consequences for powerhouses") and topic 8 (tampering "never punished"), both marked in `docs/design/world.md`; calendar topic 11's list (`docs/design/calendar.md`).
+- **Not asked (real life settles it):** every rule, step and penalty as the NCAA, the Commission, the state associations and the NFL run them in December 2026, head coach responsibility, show-cause effects, the AI on the same rules.
+- **Proposed, not confirmed:** every size (act rates, a knower's chance to tell, office sizes, the share never found, penalty sizes inside the real ranges), lanes IF0-IF9 and screens IS1-IS3. Not built.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
@@ -598,6 +606,8 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 | Coach strictness hidden | Visible, coaches build a reputation for it | 2026-10-13 |
 | Kicker and punter mental side small | Big, plus specialization by distance | 2026-10-13 |
 | History on the quick model, engine from 2026 (Claude's proposal) | Every college game on the engine, history included | 2026-10-14 |
+| World topic 2: no consequences for powerhouses | The infractions layer: state associations' cases (`docs/design/infractions.md`) | 2026-12-09 |
+| World topic 8: tampering never punished | The infractions layer: tampering is a case at every level | 2026-12-09 |
 | Trial 3 fix list result "at most 6 titles" (measured on the stand-in) | 9 of 15 titles on the engine; physics fix needed | 2026-10-14 |
 | Dynasty fix option B alone | B plus linked units | 2026-10-14 |
 | Calendar topic 3, Claude's first deadline dates | The second, source-checked research | 2026-10-14 |
