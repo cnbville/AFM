@@ -1738,7 +1738,14 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         }
         Role::Target => {
             let mut v = if r.separation < 1.0 {
-                vec![ContestedCatch, Catching, RouteRunning, BodyControl, Competitiveness]
+                let mut c = vec![ContestedCatch, Catching, RouteRunning, BodyControl];
+                // His will shows once he has it and fights the man on him
+                // for the yards (`Sim` reads it in the carrier's fight), not
+                // on a ball he never came down with.
+                if r.complete {
+                    c.push(Competitiveness);
+                }
+                c
             } else if r.air_yards >= 20.0 {
                 vec![BallTracking, Speed, RouteRunning, Acceleration, Catching]
             } else {
