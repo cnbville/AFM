@@ -1,6 +1,6 @@
 # Infractions: rules broken, found out and punished (logic gap lane L9)
 
-Design round, 2026-12-09, thread "Design the NCAA infractions layer" (logic gap lane L9; Cain said yes to lanes L1-L9 on 2026-12-08 and asked not to be asked what real life settles). Everything below is how rules are really broken, found and punished at each level as of December 2026, and in each era of the hidden history. Every size is proposed, not confirmed, until the measure (IF0, IF9) lands it. Nothing here is built.
+Design round, 2026-12-09, thread "Design the NCAA infractions layer" (logic gap lane L9; Cain said yes to lanes L1-L9 on 2026-12-08 and asked not to be asked what real life settles). Everything below is how rules are really broken, found and punished at each level as of December 2026, and in each era of the hidden history. Every size is proposed, not confirmed, until the measure (IF0, IF9) lands it. Lane IF0 (the rule book, the real targets and `infractions_check`) built 2026-12-09 (`calendar/infractions.rs`, `crates/afm-tools/src/infractions.rs`, `data/real-world/infractions.json`; how it works in `docs/reference/how-it-works/infractions.md`); nothing in the world reads the book yet, so no result changed.
 
 ## What it does in the game
 
@@ -265,6 +265,7 @@ Two era fixes come with IF5: a case decided after July 2025 turns a scholarship 
 
 - `infractions_check` on a small world: acts by kind, level and era; the share found and how; leads, cases, paths and time; decisions by level and class; penalties and their sizes; show-causes; repeat cases; coaches let go for cause; yours and the AI's apart.
 - Real targets in `data/real-world/infractions.json`, each with its source: the 2025 enforcement figures and the 2024-25 annual report above, plus football's major, Level I and Level II cases by year from the NCAA's database (LSDBi), pulled in IF0.
+- **Built in IF0 (2026-12-09):** the book (`calendar/infractions.rs`: 31 rules, 18 NCAA, 2 Commission, 4 association, 7 NFL; `grade` by era; `process` by date; `era_days`; the pending changes 13-15 named on the rules they'd change), the targets and `infractions_check` (`book`, `eras`, `real`, `world`). The targets came from the NCAA's own annual reports for 2023-24 and 2024-25 and the August 2026 Level III standard penalties. LSDBi itself (web.ncaa.org, web3.ncaa.org) is blocked from the cloud, so football's cases by year are not in the file; in their place, football's share of the two years' decisions (about 6 to 7 a year in all divisions, computed) and a decade's FBS count read through a search summary (53 of 120 FBS schools with a major case in 2001-2010, every sport). The days the process changed are real to the month; a day the sources don't give is proposed, not confirmed. Not run on a world in this lane (no world runs without Cain's cost yes).
 - Acts never found can't be counted in real life. Proposed, not confirmed: about half of Level I and II acts come out within the four years, and most Level III mistakes are caught by an office. The act rates are then set so the found counts land on the real ones.
 
 ## Lanes (proposed, not confirmed; each in its own thread)
