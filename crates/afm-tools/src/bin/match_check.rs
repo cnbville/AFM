@@ -2509,6 +2509,7 @@ fn main() {
         red_zone_counts(&results, level);
         off_script_counts(&results);
         clock_gap_counts(&results, level);
+        kneel_counts(&results, level);
     }
     if !burners.is_empty() {
         println!(
@@ -6463,6 +6464,144 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
         gambits[2] / tg,
         gambits[3] / tg
     );
+}
+
+/// AFM_GAPS=1: kneels and the two-minute warning (engine gaps item 27).
+/// Kneels a team game by quarter, the fourth quarter's by the down and
+/// whether a kneel on fourth down gave the ball back with time left, how
+/// many kneels each run of them took, when the leader's first kneel came;
+/// and at the NFL the first snap after the two-minute warning (exactly 2:00
+/// unless a play ran through it) and two snaps in a row at 2:00. Real: NFL
+/// 2022-24, nflverse (`qb_kneel`), counted the same way.
+fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
+    use afm_engine::game::stats::PlayType as PT;
+    let tg = 2.0 * results.len() as f64;
+    let mut by_q = [0.0f64; 3];
+    let mut by_down = [0.0f64; 4];
+    let mut runs = [0.0f64; 5];
+    let mut first = Vec::new();
+    let mut fourth_back = 0.0;
+    let (mut halves, mut at_120, mut pairs) = (0.0f64, 0.0f64, 0.0f64);
+    for r in results {
+        let plays = &r.stats.plays;
+        let mut run: Option<(usize, u8)> = None;
+        let mut len = 0usize;
+        let close = |len: usize, runs: &mut [f64; 5]| {
+            if len > 0 {
+                runs[len.min(4)] += 1.0;
+            }
+        };
+        for (i, p) in plays.iter().enumerate() {
+            if p.kind == PT::NoPlay {
+                continue;
+            }
+            if p.kind != PT::Kneel {
+                if p.kind != PT::Spike {
+                    close(len, &mut runs);
+                    len = 0;
+                    run = None;
+                }
+                continue;
+            }
+            let lead = p.score[p.offense] - p.score[1 - p.offense];
+            by_q[match p.quarter {
+                2 => 0,
+                4 => 1,
+                _ => 2,
+            }] += 1.0;
+            if p.quarter == 4 && lead > 0 {
+                by_down[(p.down.clamp(1, 4) - 1) as usize] += 1.0;
+                if run != Some((p.offense, p.quarter)) {
+                    first.push(p.clock);
+                }
+                if p.down == 4 && plays[i + 1..].iter().any(|n| n.kind != PT::NoPlay && n.offense != p.offense) {
+                    fourth_back += 1.0;
+                }
+            }
+            if run == Some((p.offense, p.quarter)) {
+                len += 1;
+            } else {
+                close(len, &mut runs);
+                run = Some((p.offense, p.quarter));
+                len = 1;
+            }
+        }
+        close(len, &mut runs);
+        if level == Level::NFL {
+            for q in [2u8, 4] {
+                let snaps: Vec<_> = plays
+                    .iter()
+                    .filter(|p| p.quarter == q && !matches!(p.kind, PT::Kickoff | PT::ExtraPoint | PT::TwoPoint))
+                    .collect();
+                if let Some(k) = snaps.iter().position(|p| p.clock <= 120.0)
+                    && k > 0
+                {
+                    halves += 1.0;
+                    at_120 += (snaps[k].clock >= 119.95) as u8 as f64;
+                }
+                pairs += snaps
+                    .windows(2)
+                    .filter(|w| {
+                        w[0].clock >= 119.95 && w[0].clock <= 120.05 && w[1].clock >= 119.95 && w[1].clock <= 120.05
+                    })
+                    .count() as f64;
+            }
+        }
+    }
+    let real = level == Level::NFL;
+    let rl = |x: &str| if real { format!(" ({x})") } else { String::new() };
+    println!("\nKneels and the two-minute warning (AFM_GAPS, engine gaps item 27), engine{}", rl("real NFL 2022-24"));
+    println!(
+        "  kneels a team game {:.3}{}: second quarter {:.3}{}, fourth {:.3}{}, other {:.3}",
+        by_q.iter().sum::<f64>() / tg,
+        rl("0.782"),
+        by_q[0] / tg,
+        rl("0.176"),
+        by_q[1] / tg,
+        rl("0.604"),
+        by_q[2] / tg
+    );
+    println!(
+        "  the leader's fourth-quarter kneels by down: 1st {:.3}{}, 2nd {:.3}{}, 3rd {:.3}{}, 4th {:.4}{}; 4th-down kneels that gave the ball back {:.0}",
+        by_down[0] / tg,
+        rl("0.285"),
+        by_down[1] / tg,
+        rl("0.182"),
+        by_down[2] / tg,
+        rl("0.090"),
+        by_down[3] / tg,
+        rl("0.0047"),
+        fourth_back
+    );
+    let n = runs.iter().sum::<f64>().max(1.0);
+    println!(
+        "  kneels in a row: 1 {:.1}%, 2 {:.1}%, 3 {:.1}%, 4 {:.1}%{}",
+        100.0 * runs[1] / n,
+        100.0 * runs[2] / n,
+        100.0 * runs[3] / n,
+        100.0 * runs[4] / n,
+        rl("62.7%, 21.2%, 15.8%, 0.5%")
+    );
+    first.sort_by(f64::total_cmp);
+    let q = |f: f64| first.get(((first.len() as f64 - 1.0) * f).round() as usize).copied().unwrap_or(0.0);
+    let early = first.iter().filter(|&&t| t > 120.0).count() as f64 / first.len().max(1) as f64;
+    println!(
+        "  the leader's first kneel, seconds left: 25th {:.0}, median {:.0}, 75th {:.0}, 95th {:.0}{}; before the warning {:.1}%{}",
+        q(0.25),
+        q(0.5),
+        q(0.75),
+        q(0.95),
+        rl("29, 57, 83, 120"),
+        100.0 * early,
+        rl("0.2%")
+    );
+    if level == Level::NFL {
+        println!(
+            "  the first snap after the warning at 2:00 {:.1}% of halves (83.1%); two snaps in a row at 2:00 {:.3} a half (0.023, almost all after a flag)",
+            100.0 * at_120 / halves.max(1.0),
+            pairs / halves.max(1.0)
+        );
+    }
 }
 
 /// AFM_GAPS=1: the clock after an in-bounds run (`GAPS.md`, "The clock
