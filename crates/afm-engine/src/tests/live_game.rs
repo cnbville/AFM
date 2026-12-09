@@ -259,7 +259,18 @@ fn one_sideline_word_comes_to_you_at_a_stoppage() {
                         "the feed shows what was said to #{o}"
                     );
                 }
-                assert!(!r.log.iter().any(|l| l.2.starts_with(&format!("#{id} came off after"))));
+                // His position coach had no word of his own for the mistake
+                // yours answered, and the feed shows only his coach's words,
+                // never yours. A later mistake can still bring his position
+                // coach's word: a man gets two a game (`word_due`).
+                let mine = yours.iter().find(|n| n.id == id).unwrap();
+                let coach: Vec<_> = r.talks.words.iter().filter(|n| n.id == id && !n.yours).collect();
+                assert!(
+                    coach.iter().all(|n| n.play != mine.play),
+                    "his position coach had a word for the same mistake"
+                );
+                let fed = r.log.iter().filter(|l| l.2.starts_with(&format!("#{id} came off after"))).count();
+                assert_eq!(fed, coach.len(), "the feed shows only his position coach's words with #{id}");
                 return;
             }
         }
