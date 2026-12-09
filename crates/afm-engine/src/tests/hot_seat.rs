@@ -165,7 +165,8 @@ fn a_college_seat_is_one_store_that_every_reader_reads() {
     let mut w = tiny();
     let (p, hc) = college_stage(&mut w, 1, 5, 4);
     assert!(!hot_seat::on(&w, hc));
-    let before = crate::world::season::game_context(&w, &[], crate::world::data::Division::FBS, &[], p, p);
+    let results = w.college.as_ref().unwrap().results.clone();
+    let before = crate::world::season::game_context(&w, &[], crate::world::data::Division::FBS, &results, p, p);
     assert!(!before.hot_seat);
     // The athletic director's Sunday read: 1-5 in his fourth season.
     crate::world::staff::in_season_firings(&mut w);
@@ -173,7 +174,6 @@ fn a_college_seat_is_one_store_that_every_reader_reads() {
     assert!(!fired(&w, hc), "nobody is fired the day his seat goes hot");
     assert_eq!(seat_news(&w), 1, "an FBS seat is news");
     // The game's stakes read the same seat.
-    let results = w.college.as_ref().unwrap().results.clone();
     let ctx = crate::world::season::game_context(&w, &[], crate::world::data::Division::FBS, &results, p, p);
     assert!(ctx.hot_seat);
     // The seat ends with the job.
