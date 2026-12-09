@@ -866,7 +866,9 @@ fn main() {
             // targets a route, how far apart they read and their groups.
             let edge: HashMap<u32, f64> = teams
                 .iter()
-                .flat_map(|t| t.players.iter().map(|p| (p.id, afm_engine::game::scrimmage::receiving_ability(level, p))))
+                .flat_map(|t| {
+                    t.players.iter().map(|p| (p.id, afm_engine::game::scrimmage::receiving_ability(level, p)))
+                })
                 .collect();
             let mut tg = [0.0f64; 5];
             let mut rt = [0.0f64; 5];
@@ -874,20 +876,19 @@ fn main() {
             let mut kinds = [[0.0f64; 3]; 5];
             let mut m = 0.0f64;
             for d in done.iter().filter(|d| full.contains(&d.0)) {
-                let mut men: Vec<(f64, &[f64; 15], usize)> = d
-                    .1
-                    .iter()
-                    .filter(|(_, v)| v[14] >= 50.0)
-                    .filter_map(|(id, v)| {
-                        let k = match pos.get(id)? {
-                            P::WR => 0,
-                            P::TE => 1,
-                            P::RB => 2,
-                            _ => return None,
-                        };
-                        Some((edge.get(id).copied().unwrap_or(0.0), v, k))
-                    })
-                    .collect();
+                let mut men: Vec<(f64, &[f64; 15], usize)> =
+                    d.1.iter()
+                        .filter(|(_, v)| v[14] >= 50.0)
+                        .filter_map(|(id, v)| {
+                            let k = match pos.get(id)? {
+                                P::WR => 0,
+                                P::TE => 1,
+                                P::RB => 2,
+                                _ => return None,
+                            };
+                            Some((edge.get(id).copied().unwrap_or(0.0), v, k))
+                        })
+                        .collect();
                 if men.len() < 5 {
                     continue;
                 }
@@ -910,7 +911,11 @@ fn main() {
                 row(&tg),
                 row(&rt),
                 row(&gap),
-                kinds.iter().map(|k| format!("{:.0}/{:.0}/{:.0}", 100.0 * k[0] / m, 100.0 * k[1] / m, 100.0 * k[2] / m)).collect::<Vec<_>>().join(" "),
+                kinds
+                    .iter()
+                    .map(|k| format!("{:.0}/{:.0}/{:.0}", 100.0 * k[0] / m, 100.0 * k[1] / m, 100.0 * k[2] / m))
+                    .collect::<Vec<_>>()
+                    .join(" "),
             );
         }
         // The year's leaders and the men at the top of each line (audit item
