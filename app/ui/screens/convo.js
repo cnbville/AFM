@@ -527,12 +527,8 @@ document.addEventListener("change", (ev) => {
 screens.asking = async (a) => {
   const colors = (S.status && S.status.mine && S.status.mine.colors) || ["#2b3140", "#11141b"];
   setColors(colors);
-  let x;
-  try {
-    x = await api("talk_asking", { open: a.open ?? null });
-  } catch (e) {
-    return `<div class="pad"><div class="h1">Asking for you</div><p class="sub">${esc(e.message)}</p><button class="st-btn glass" data-nav="inbox">Back to Inbox</button></div>`;
-  }
+  // A call that failed is the page's own error (pageFailed), with Back.
+  const x = await api("talk_asking", { open: a.open ?? null });
   title("Asking for you");
   const list = (x.items || []).map((i) => `<button type="button" class="cv-ask-row ${i.urgent ? "hot" : ""} ${x.open && x.open.id === i.id ? "on" : ""}" data-act="cvopen" data-id="${esc(i.id)}"><span class="cv-ini">${esc(i.ini || cvIni(i.name))}</span><span><b>${esc(i.name)}</b><small>${esc(i.sub || "")}</small><span class="cv-ask-t">${cvT(i.text)}</span></span><em class="cv-ask-w">${i.tag ? `<i class="cv-tag ${i.urgent ? "hot" : ""}">${esc(i.tag)}</i>` : ""}<small>${esc(i.when || "")}</small></em></button>`).join("");
   const left = `<div class="cv-h cv-bigh"><em>Asking for you</em></div><p class="cv-small">Urgent ones stop Continue. The rest wait, and remember how long you took.</p><div class="cv-asklist">${list || '<p class="cv-small">Nobody is waiting on you.</p>'}</div>`;

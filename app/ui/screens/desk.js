@@ -179,7 +179,7 @@ async function prCollege(x, read) {
     if (c && Array.isArray(c.comps) && c.comps.length) {
       comps = tdPanel("Careers like his", dkTable(["Player", "Seasons", "Match", "How he turned out"], c.comps.map((p) => [dkWho(p), esc(p.years || ""), dkP(100 * (p.match || 0)), esc((p.outcome && p.outcome.text) || "")])));
     }
-  } catch (e) { /* not in this build */ }
+  } catch (e) { comps = tdPanel("Careers like his", panelFailed(e)); }
   if (!comps && (x.like || []).length) {
     comps = tdPanel("Seasons like his", dkTable(["Player", "Season", "Team", "Closeness", "Drafted", "NFL games", "Now"], x.like.map((l) => {
       const o = l.outcome || {};

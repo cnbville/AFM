@@ -179,7 +179,8 @@ fn busy(w: &World, p: usize) -> bool {
 }
 
 fn view(w: &World) -> Reply {
-    let p = week::your_program(w).ok_or("The drive is the head coach's to run.")?;
+    // Not the head coach: an answer (`none`), not a failure.
+    let Some(p) = week::your_program(w) else { return Ok(json!({ "none": "The drive is the head coach's to run." })) };
     let name = w.programs[p].name(w.options.names).to_string();
     let live = afm_engine::world::capital::drive::latest(&w.capital, p);
     let out = |drive: Value| json!({ "program": name, "today": iso(w.today), "drive": drive, "ready": !w.capital.drives.is_empty() });

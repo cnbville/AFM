@@ -56,17 +56,25 @@ fn club_seat(w: &World) -> Option<usize> {
     w.seat.filter(|s| s.level == Level::Nfl).and_then(|s| s.nfl_team)
 }
 
+// A seat this page isn't for, or rooms not set yet, is an answer (`none`,
+// why), not a failure: the screen draws it as an empty place.
 fn view(w: &World) -> Reply {
+    let none = |why: &str| Ok(json!({ "none": why }));
     if let Some(h) = school_seat(w) {
-        let seat = hs::seat_json(w).ok_or("Your school's rooms are not set yet. They come with the first season.")?;
+        let Some(seat) = hs::seat_json(w) else {
+            return none("Your school's rooms are not set yet. They come with the first season.");
+        };
         return Ok(high_school(w, h, seat));
     }
     if let Some(t) = club_seat(w) {
-        let seat =
-            nfl::seat_json(w).ok_or("Your club's rooms are not set yet. They come with the first league year.")?;
+        let Some(seat) = nfl::seat_json(w) else {
+            return none("Your club's rooms are not set yet. They come with the first league year.");
+        };
         return Ok(pro(w, t, seat));
     }
-    Err("Your seat is for a high school or NFL head coach. A college program's rooms are on Campus, Donors and The drive.".into())
+    none(
+        "Your seat is for a high school or NFL head coach. A college program's rooms are on Campus, Donors and The drive.",
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -331,8 +339,8 @@ mod tests {
         let mut g = Game::new(dir.clone());
         ok(&mut g, "build_world", json!({ "seed": 23, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
         let fresh = ok(&mut g, "save", json!({ "name": "fresh" }))["saved"].as_str().unwrap().to_string();
-        let no_seat = g.call("capital_seat", &json!({}));
-        assert!(no_seat.is_err(), "no career, no seat");
+        let no_seat = ok(&mut g, "capital_seat", json!({}));
+        assert!(no_seat["none"].is_string(), "no career, no seat: an answer, not a failure");
 
         // A high school seat.
         let job = ok(&mut g, "jobs", json!({ "level": "hs" }))["jobs"][0]["ref"].clone();

@@ -965,7 +965,17 @@ function loadingClock(root, t0) {
   }, 500);
 }
 function failedPart(label, why, ways) {
-  return `<div class="st-error" role="alert">${label ? `<span class="st-label">${esc(label)}</span>` : ""}<b>This page didn't open</b><p>${esc(why)}</p><div class="st-actions">${ways}</div></div>`;
+  return stError("", label, "This page didn't open", why, ways);
+}
+// A panel, a tab or a card whose call failed (lane L6): the same error part,
+// small, in its own place, with why (`failedWhy`) and Try again, which draws
+// the screen again (or the page beside, when the panel is there). The rest
+// of the page stays. A failed call is never drawn as an empty place: the
+// game answers a state with nothing to show (not your seat, not yet) as
+// `none` with its reason, and the screen draws that with stEmpty.
+function panelFailed(e, label) {
+  console.error(e);
+  return stError("small", label || "", "This didn't load", failedWhy(e), '<button class="st-btn small glass" data-act="panelretry">Try again</button>');
 }
 // Why a page failed, by where it failed (`callError`): the game's own
 // words, the line to it, or a bug in the page.
@@ -1241,6 +1251,8 @@ document.addEventListener("click", async (ev) => {
     case "crumb": goBackTo(Number(d.n)); break;
     // A page that didn't open, asked for again (pageFailed).
     case "pageretry": render(); break;
+    // A panel that didn't load, asked for again (panelFailed).
+    case "panelretry": refresh(el); break;
     case "continue": cont(); break;
     case "foryou": cont({ until: "yours" }); break;
     case "theme": prefs.theme = prefs.theme === "light" ? "" : "light"; savePrefs(); applyPrefs(); break;
