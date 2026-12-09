@@ -1,8 +1,8 @@
 # Recruiting: how it works today
 
-A career that starts on January 1 settles the season on its first morning (minor bug 426: `college.rs`, `settle_for_new_career`, `CollegeSeason::settled`) over main 010bc3c on 2026-12-09, before it merged.
-
 Past facilities read at 2025's level (logic lane L2, prestige drift: `buildings::era_shift`, `ERA_SEASON`) built over main ab2c1eb on 2026-12-09.
+
+A career that starts on January 1 settles the season on its first morning (minor bug 426: `college.rs`, `settle_for_new_career`, `CollegeSeason::settled`) over main 010bc3c on 2026-12-09, before it merged.
 
 The revenue share on true roles (lane L8, NIL medians: `recruiting.rs`, `share_standing`, `SHARE_ROTATION`, `SHARE_BENCH`) built over main ab2c1eb on 2026-12-09.
 

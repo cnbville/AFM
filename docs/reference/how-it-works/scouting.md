@@ -1,8 +1,8 @@
 # Scouting: how it works today
 
-The file you take over filed and not lived again as Ground's contacts (minor bug 425: `dept.rs`, `file`, `inherit`) over main 010bc3c on 2026-12-09, before it merged.
-
 Your energy and stress reach your eye (coach life CL5: `film/time.rs`, `fresh_hours`, `tiredness`; the film room's exhaustion moved to `folk::you`, `worn_roll`) added over main 257862d on 2026-12-08, before it merged.
+
+The file you take over filed and not lived again as Ground's contacts (minor bug 425: `dept.rs`, `file`, `inherit`) over main 010bc3c on 2026-12-09, before it merged.
 
 A doubled lineman's anchor shown from the engine's own double team (`PlayRecord::doubled`, the muffed punt lane) over main 6ab127b on 2026-12-08, before it merged.
 
