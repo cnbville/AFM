@@ -3960,6 +3960,94 @@ Points a team game move up a little, FBS 25.60 to 25.72 and 25.69 to 25.84 (seed
 
 The changed FBS games tipped one row of `tape_check fbs 16 11` (`tests::tape_cues`): a long snapper away from the ball on a punt, whose Agility changed 24% of 41 snaps with the tape showing only his snap. The engine reads it where he breaks down on the returner (`Sim::pursue_cap`, half Agility), so the tape now shows a man's Agility with his Tackling where he broke down away from the ball, and the long snapper's chase after his snap (`world/scouting/film/tape.rs`, `cues_of`).
 
+## Goal-line runs: the goal line is every fit's last line (engine gaps item 12, 2026-12-08)
+
+The target: `GAPS.md`, "Goal-line runs fail too often, most against Cover 0, and runs from 6 to 10 score too often", item 12 of the engine gaps list Cain agreed on 2026-12-08. Built over main 6ab127b under Cain's rule of the same day (logic and realism answer it, so no question). Every size is proposed, not confirmed.
+
+How it was measured: `match_check` with `AFM_GAPS=1`, which now prints "Goal-line runs": designed runs (kneels out) by yards to the goal, from the 1 to the 10, with carries a team game, yards a carry, touchdowns, losses and no gains a carry beside real, and inside the 5 the same by carrier, call (Cover 0, other man, zone), box, package, run, personnel and the man who made the first tackle. Real: nflverse play-by-play 2021-25 (regular seasons, designed runs, no two-point tries) for the NFL, and its participation data 2023-25 for who made the tackle; cfbfastR 2022-24 FBS against FBS for every other level. The NFL and FBS test leagues on seeds 1 and 2 at 2,000 games, high school on seeds 1 and 2 at 1,000, main 6ab127b and after.
+
+The yardstick first. nflverse writes the spot in whole yards, but lane EG6's red zone table cut the engine's spot at 5.0, so its inside-the-5 row left out the runs from 5.0 to 5.5 out (nflverse's 5) and read main's runs at 0.71 and 0.75 a carry. Read in whole yards, as the new table does and the red zone table now does too, main's runs inside the 5 gained 0.85 and 0.88 a carry (real 1.06). The gap was real, a little smaller than it read.
+
+What was wrong on main, and where it starts (`game/scrimmage.rs`, `defend`, the run fit):
+
+- **The end zone put every defensive back near the line, and a back near the line ran at the ball.** A back fits a run under control only when he lines up more than 5 yards off the line; nearer than that he took plain pursuit at the runner (`Sim::pursue`), as a linebacker attacking. Inside the 5 the goal-line alignment caps a back's depth at a yard and a quarter of the room to the end line (`align_defense`), 3.75 yards at the 1 and 4.75 at the 5, so every corner, nickel and box safety was "near the line" because of the end zone, not his call. He ran into the backfield at the runner and either made the stop behind the line or missed and left the runner a clear path. On the NFL test league backs made 77% and 75% of the losses on runs inside the 5 (real 21%) and the first tackle on 33% of the carries (real 13%), and runs there lost yards on 24% and 23% of carries (real 14%).
+- **Linebackers filled into the end zone on first and second down.** A linebacker fills to 2.6 yards past the line and holds at 2.1 (`lb_fill`), stopping a quarter yard short of the line to gain only on third and fourth down (lane SF9). On first and second and goal from inside the 3 his fill was behind the goal line, so the runner met him where a stop came too late or not at all.
+- **From 6 to 10 the backs the alignment squeezed ran at the ball too.** At the 6 a back's depth is capped at 5 yards, so some still took plain pursuit: a missed run at him there left the runner the end zone, and runs from 6 to 10 scored 15.9% and 15.5% (real 11.7%).
+
+What's built:
+
+- **The goal line is every fit's last line** (`goal_short`: the yards to the goal less `LB_STICKS`, a quarter yard). A linebacker's fill and hold stop a quarter yard short of the goal line on every down, as they stop short of the sticks on third and fourth; a back's fit and the depth at which he attacks (the box fit, `BOX_FIT`, and `deep_fit`'s) stop there too. Nobody fits behind the goal line: he meets the runner short of it.
+- **Inside the 5 every back keeps his fit** (`defend`, `squeezed`): when the goal line a quarter yard nearer is closer than the box fit's own depth (4.5 yards, `BOX_FIT`), the end zone took the room, so each back plays the run by his fit in the call wherever the squeeze put him. A corner in man still stays on his receiver until the runner is through, as before.
+- **A back near the line holds at it** (`defend`): a back within 5 yards of the line who isn't fitting (a corner whose receiver blocks him, a safety walked up) takes his angle to the runner but holds at the line of scrimmage and lets him come, as a linebacker holds past it (minor bug 164). Running at the runner into the backfield he made the losses and missed the rest.
+- **The read-outs**: "Goal-line runs" above (`match_check`, `goal_line_runs`), and the red zone table reads the spot in whole yards and keeps kneels out of its runs, as nflverse does.
+
+The NFL test league, designed runs, seeds 1 and 2 (real NFL 2021-25):
+
+| | main | built | real |
+|---|---|---|---|
+| inside the 5: carries a team game | 1.42, 1.48 | 1.49, 1.53 | 1.30 |
+| yards a carry | 0.85, 0.88 | 1.15, 1.16 | 1.06 |
+| touchdown | 38.2%, 39.3% | 38.6%, 38.8% | 41.0% |
+| loss | 23.7%, 23.0% | 14.0%, 13.7% | 14.0% |
+| no gain | 14.3%, 15.5% | 17.4%, 17.1% | 18.8% |
+| from the 1: yards a carry, touchdown, loss | -0.12, 50.4%, 27.9%; -0.06, 50.0%, 26.6% | 0.23, 51.9%, 18.9%; 0.24, 52.9%, 18.3% | 0.31, 57.0%, 13.9% |
+| from the 2 | 0.47, 35.9%, 26.6%; 0.56, 37.8%, 24.8% | 1.03, 40.7%, 11.3%; 1.08, 41.0%, 11.9% | 0.86, 44.6%, 14.6% |
+| 6 to 10: yards a carry, touchdown, loss | 2.90, 15.9%, 14.4%; 3.00, 15.5%, 13.9% | 2.87, 11.4%, 11.6%; 2.91, 12.2%, 12.0% | 2.85, 11.7%, 10.9% |
+| third and fourth and goal from the 1: runs scored | 40.7%, 42.5% | 50.4%, 58.2% | 56.7% |
+| from the 2 | 39.3%, 41.4% | 41.8%, 47.6% | 52.5% |
+| two-point tries: runs scored | 37.0%, 37.5% | 36.2%, 37.7% | 56.4% |
+| inside the 5 against Cover 0: yards a carry, loss | 0.47, 27.1%; 0.44, 26.7% | 0.93, 14.9%; 0.92, 15.2% | |
+
+Against Cover 0, which meets about half the runs inside the 5, runs no longer fail most: they lose yards as often as against other man (14.0% and 13.4%). Against zone they score less than before (48.9% and 52.2% to 33.0% and 31.9%), since the zone's corners no longer miss in the backfield; nflverse charts no coverage on runs, so only the totals have a real mark.
+
+Who makes the first tackle on runs inside the 5, a share of the carries (of it, a loss), NFL seeds 1 and 2 (real nflverse 2023-25 with participation; the real OLB is a 3-4 edge or a 4-3 outside linebacker):
+
+| | main | built | real |
+|---|---|---|---|
+| the front (line and linebackers) | 0.269, 0.269 (0.045, 0.050) | 0.343, 0.335 (0.073, 0.074) | 0.456 (0.116) |
+| defensive ends | 0.066, 0.075 (0.018, 0.020) | 0.099, 0.104 (0.028, 0.034) | DE 0.096 (0.028), OLB 0.084 (0.024) |
+| defensive tackles | 0.091, 0.093 (0.015, 0.018) | 0.118, 0.110 (0.025, 0.023) | 0.145 (0.034) |
+| linebackers | 0.112, 0.101 (0.012, 0.012) | 0.126, 0.121 (0.020, 0.017) | 0.131 (0.030) |
+| corners and nickels | 0.159, 0.160 (0.080, 0.078) | 0.067, 0.060 (0.012, 0.010) | 0.043 (0.013) |
+| safeties | 0.171, 0.162 (0.100, 0.092) | 0.186, 0.193 (0.042, 0.039) | 0.087 (0.019) |
+| backs' share of the losses | 77%, 75% | 40%, 38% | 21% |
+
+The FBS test league, designed runs, seeds 1 and 2 (real cfbfastR 2022-24, FBS against FBS):
+
+| | main | built | real |
+|---|---|---|---|
+| inside the 5: carries a team game | 1.59, 1.61 | 1.66, 1.67 | 1.78 |
+| yards a carry | 1.20, 1.18 | 1.49, 1.46 | 1.38 |
+| touchdown | 44.5%, 44.6% | 48.4%, 48.0% | 46.9% |
+| loss | 16.3%, 17.0% | 8.6%, 8.9% | 9.2% |
+| no gain | 14.0%, 13.1% | 13.0%, 13.7% | 15.8% |
+| 6 to 10: yards a carry, touchdown, loss | 3.38, 19.4%, 10.3%; 3.33, 18.4%, 10.2% | 3.28, 15.6%, 8.6%; 3.29, 15.0%, 8.6% | 3.34, 17.2%, 9.3% |
+| backs' share of the losses inside the 5 | 72%, 72% | 19%, 19% | |
+| rushing touchdowns a team game | 1.164, 1.157 | 1.217, 1.191 | 1.58 |
+
+FBS rushing touchdowns rise 0.04 a team game, and the runs inside the 10 are near real, so they are not where the rest is missing. Inside the 10 the built league scores 0.98 rushing touchdowns a team game on seed 1 (real 1.06: 2.81 carries there, real 3.08); the rest, 0.29 of the 0.36 still short, is runs of 11 yards or more (0.24 a team game, real 0.52), which are the college long runs (`GAPS.md`, "College runs rarely break long").
+
+High school (seeds 1 and 2, no real mark by yard line): inside the 5 runs score 58.5% and 56.9% (main 54.1% and 49.6%) and lose yards on 5.8% and 5.5% (11.6% and 13.9%); from 6 to 10 they score 21.6% and 19.4% (26.8% and 24.8%).
+
+What had to hold (seeds 1 and 2; real in brackets):
+
+| yards a carry, yards an attempt, sacks, points a team game | main | built |
+|---|---|---|
+| NFL test league (4.50, 7.05, 2.41, 22.5) | 4.412, 7.56, 1.76, 26.47; 4.312, 7.91, 1.57, 27.81 | 4.432, 7.50, 1.75, 26.25; 4.309, 7.86, 1.57, 27.77 |
+| FBS test league (5.12, 7.29, 2.00, 26.97) | 4.817, 7.66, 1.83, 25.60; 4.732, 8.02, 1.63, 25.69 | 4.834, 7.64, 1.78, 25.47; 4.759, 7.97, 1.64, 26.16 |
+| high school test league (points 25.9, MaxPreps) | 5.613, 7.20, 1.60, 20.67; 5.405, 7.36, 1.53, 20.29 | 5.683, 7.23, 1.56, 21.35; 5.429, 7.29, 1.57, 20.26 |
+| designed runs outside the 20, NFL and FBS (4.62 NFL) | 4.66, 4.57; 5.12, 5.04 | 4.67, 4.56; 5.12, 5.05 |
+
+Outside the 20 runs play as before (a back near the line who chases is rare there). NFL rushing touchdowns fall a little (0.879 and 0.905 to 0.864 and 0.887 a team game, real 0.914): runs from 6 to 10 no longer score half again as often as real, and inside the 5 they score as before.
+
+The tape (`tape_check`, 16 games at each level, seed 11) showed no mismatches over main 6ab127b. Merged with main at 17661f7 (the clock between snaps), the changed FBS games tipped one row of `tests::tape_cues`: an edge rusher's Anchor, shown on 39% of his snaps and read on half of them. The tape guessed a double team from two blockers within 1.6 yards of him in the frames, while the engine reads his anchor only when his block has a helper. The lane takes the muffed punt lane's exact record for it (`PlayRecord::doubled`, PR 886) line for line, so the tape shows his anchor exactly where the engine reads it.
+
+What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
+
+- **The NFL's goal-line front makes too few of the stops.** The front ends 34% of the runs inside the 5 (real 46%) and the safeties 19% (9%); the totals are at real because a safety meets at the goal line the runner the front let through. FBS's backs make 19% of the losses there, the NFL's 38% to 40%. Not traced.
+- **Two-point tries' runs score a third of the time** (36% and 38%, real 56%), less than third and fourth and goal's runs from the same 2 yards: on a try the defense doesn't read the offense's lean to the pass, as lane EG6 found for Cover 0. Not traced.
+- **A receiver never blocks a pressed corner on a run.** The stalk block takes only a man 1.5 yards or more off the line (`run_blocking`, minor bug 164), so a corner pressed at 1.2 yards is nobody's block. Letting a receiver take him lifted the wide runs from 5.35 to 5.50 a carry on the NFL test league (seed 1), already over real, so it waits for the wide run's lane.
+
 ## The staff's kickoff call: deep, a hang kick or a squib (engine gaps item 19's follow-on, 2026-12-09)
 
 Found in engine gaps item 19 (`GAPS.md`): no AI staff dropped a kickoff short of the goal line on purpose. Every AI kicker kicked deep (`game/kicking.rs`, `kickoff`: a big leg aimed for the end zone, the rest as far as they could), and only your plan had a pooch or a squib. So 70% of FBS kickoffs went for touchbacks (real 57%), only 5% came down from the 3 to the 24 (real 21%), and the returner's fair catch, sized on real kicks in item 19, was seldom tested: 4.5% of kickoffs fair caught against 12.8%. The cause: the kickoff had no staff's call, only an aim from the leg. It is built the way real staffs make the call (Cain, 2026-12-08: logic answers what logic can); every size is proposed, not confirmed.
