@@ -9,12 +9,12 @@
   "unconfirmed": "a proposal Raichel hasn't answered"
  },
  "counts": {
-  "files": 69,
-  "figures": 695,
+  "files": 73,
+  "figures": 727,
   "debug_lab_figures": 15,
   "in_code": 146,
-  "memory_notes": 333,
-  "memory_notes_checked": 11,
+  "memory_notes": 335,
+  "memory_notes_checked": 13,
   "memory_checks_that_differ": 3,
   "figures_from_memory": 2,
   "holes": 24,
@@ -478,7 +478,7 @@
     "G1",
     "T3"
    ],
-   "bytes": 11564
+   "bytes": 11938
   },
   "trial3_baselines.json": {
    "source": "CFBD scores, ESPN recruit ratings, nflverse draft/combine/players, CFBD rosters",
@@ -1330,6 +1330,57 @@
    ],
    "added": "2026-11-08",
    "bytes": 277971
+  },
+  "hs_scores.json": {
+   "source": "MaxPreps' write-up of David McKnight's 5,217,000 high school scores (2020s winners, losers and margin) and MaxPreps' national leaderboards, through web search summaries",
+   "years": "2020-2025",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "the article's own numbers say 'nearly'; no rate of interceptions",
+   "areas": [
+    "T3",
+    "G7"
+   ],
+   "bytes": 1462
+  },
+  "hs_games.json": {
+   "source": "MaxPreps (www.maxpreps.com): a seeded random sample of the 2026 varsity football teams, each team's schedule and varsity roster pages and every played game's Stats tab (each school's own entries), read 2026-12-08",
+   "years": "2026",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "no drives (a floor from touchdowns, field goal tries, punts and giveaways); team lines only where a school's own entries hold its score, which leans to bigger programs; punts only where special teams were entered; no enrollment; one season",
+   "script": "scripts/hs_games.py",
+   "areas": [
+    "T3",
+    "G7"
+   ],
+   "bytes": 10856
+  },
+  "hs_top_recruits.json": {
+   "source": "ESPN 300, class of 2026 (www.espn.com recruiting rankings, read 2026-12-08); MaxPreps' 2026 varsity football team list for the base rate",
+   "years": "2026",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "one class; private schools read by name, so ones with plain names are missed",
+   "script": "scripts/hs_top_recruits.py",
+   "areas": [
+    "C24",
+    "G7"
+   ],
+   "bytes": 1633
+  },
+  "hs_games_rows.csv": {
+   "source": "the same read as hs_games.json: one row per 11-player team line (no names)",
+   "years": "2026",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "as hs_games.json",
+   "script": "scripts/hs_games.py",
+   "areas": [
+    "T3",
+    "G7"
+   ],
+   "bytes": 81290
   }
  },
  "unlisted_files": [
@@ -1346,7 +1397,8 @@
   "nfl_two_point_habit.csv",
   "program_persistence.json",
   "results_real.json",
-  "sequencing.json"
+  "sequencing.json",
+  "value_real.json"
  ],
  "figures": [
   {
@@ -9361,6 +9413,301 @@
     "cost_in"
    ],
    "rows": 637
+  },
+  {
+   "key": "hs_scores.json:all",
+   "file": "hs_scores.json",
+   "years": "2020-2025",
+   "status": "sourced",
+   "value": {
+    "winner_points": 38.9,
+    "loser_points": 12.9,
+    "points_per_team_game": 25.9,
+    "margin_abs": 25.9
+   }
+  },
+  {
+   "key": "hs_scores.json:leaders.passing_yards_2024",
+   "file": "hs_scores.json",
+   "years": "2020-2025",
+   "status": "sourced",
+   "value": 6047
+  },
+  {
+   "key": "hs_scores.json:leaders.passing_yards_2024_note",
+   "file": "hs_scores.json",
+   "years": "2020-2025",
+   "status": "sourced",
+   "value": "Jordan Durham, Zarephath Academy (Fla.), 15 games; third in 2024 4,620"
+  },
+  {
+   "key": "hs_scores.json:leaders.receiving_yards_2024",
+   "file": "hs_scores.json",
+   "years": "2020-2025",
+   "status": "sourced",
+   "value": 2133
+  },
+  {
+   "key": "hs_scores.json:leaders.receiving_yards_2024_note",
+   "file": "hs_scores.json",
+   "years": "2020-2025",
+   "status": "sourced",
+   "value": "Jayvan Boggs, Cocoa (Fla.); the season record 2,915 (Chris Nessmith, 1999) on MaxPreps, 2,626 (Marvin Mims, 2019) next"
+  },
+  {
+   "key": "hs_scores.json:leaders.sacks_2024",
+   "file": "hs_scores.json",
+   "years": "2020-2025",
+   "status": "sourced",
+   "value": 31
+  },
+  {
+   "key": "hs_scores.json:leaders.sacks_2024_note",
+   "file": "hs_scores.json",
+   "years": "2020-2025",
+   "status": "sourced",
+   "value": "Garrison Dibble, Atkins (N.C.), with 49 tackles for loss; 25 the second best on the leaderboard at nine games"
+  },
+  {
+   "key": "hs_scores.json:leaders.interceptions_2022",
+   "file": "hs_scores.json",
+   "years": "2020-2025",
+   "status": "sourced",
+   "value": 12
+  },
+  {
+   "key": "hs_scores.json:leaders.interceptions_2022_note",
+   "file": "hs_scores.json",
+   "years": "2020-2025",
+   "status": "sourced",
+   "value": "Gage Sorey (Miss.) and Jack Nash (Alaska) tied on 8 November 2022, before the playoffs; the season record 26"
+  },
+  {
+   "key": "hs_scores.json:leaders.interception_rate_note",
+   "file": "hs_scores.json",
+   "years": "2020-2025",
+   "status": "sourced",
+   "value": "No national rate is published. MaxPreps calls one pick in 32 throws (3.1%) on the nation's most attempts 'just 13' and one in 55 (1.8%) a passer's mark of distinction"
+  },
+  {
+   "key": "hs_games.json:teams_by_size",
+   "file": "hs_games.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "11": 56,
+    "6": 1,
+    "8": 9
+   }
+  },
+  {
+   "key": "hs_games.json:scores.6_man",
+   "file": "hs_games.json",
+   "years": "2026",
+   "status": "sourced"
+  },
+  {
+   "key": "hs_games.json:scores.8_man",
+   "file": "hs_games.json",
+   "years": "2026",
+   "status": "sourced"
+  },
+  {
+   "key": "hs_games.json:scores.11_man",
+   "file": "hs_games.json",
+   "years": "2026",
+   "status": "sourced"
+  },
+  {
+   "key": "hs_games.json:team_lines_11_man.paired_games",
+   "file": "hs_games.json",
+   "years": "2026",
+   "status": "sourced"
+  },
+  {
+   "key": "hs_games.json:team_lines_11_man.every_whole_line",
+   "file": "hs_games.json",
+   "years": "2026",
+   "status": "sourced"
+  },
+  {
+   "key": "hs_games.json:team_lines_11_man.by_margin",
+   "file": "hs_games.json",
+   "years": "2026",
+   "status": "sourced"
+  },
+  {
+   "key": "hs_games.json:team_lines_11_man.regular_season",
+   "file": "hs_games.json",
+   "years": "2026",
+   "status": "sourced"
+  },
+  {
+   "key": "hs_games.json:team_lines_11_man.playoffs",
+   "file": "hs_games.json",
+   "years": "2026",
+   "status": "sourced"
+  },
+  {
+   "key": "hs_games.json:season_spread_11_man",
+   "file": "hs_games.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "teams": 56,
+    "season_margin_sd": 18.3,
+    "season_margin_sd_without_game_luck": 16.7,
+    "varsity_roster_teams": 52,
+    "varsity_roster_p10": 25,
+    "varsity_roster_median": 43,
+    "varsity_roster_p90": 60,
+    "roster_with_season_margin_r": 0.0
+   }
+  },
+  {
+   "key": "hs_top_recruits.json:recruits",
+   "file": "hs_top_recruits.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": 300
+  },
+  {
+   "key": "hs_top_recruits.json:high_schools",
+   "file": "hs_top_recruits.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": 248
+  },
+  {
+   "key": "hs_top_recruits.json:schools_with_2_plus",
+   "file": "hs_top_recruits.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": 38
+  },
+  {
+   "key": "hs_top_recruits.json:recruits_at_schools_with_2_plus",
+   "file": "hs_top_recruits.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": 90
+  },
+  {
+   "key": "hs_top_recruits.json:most_at_one_school",
+   "file": "hs_top_recruits.json",
+   "years": "2026",
+   "status": "sourced"
+  },
+  {
+   "key": "hs_top_recruits.json:private_name_share",
+   "file": "hs_top_recruits.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": 0.223
+  },
+  {
+   "key": "hs_top_recruits.json:private_name_share_top_100",
+   "file": "hs_top_recruits.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": 0.26
+  },
+  {
+   "key": "hs_top_recruits.json:maxpreps_teams",
+   "file": "hs_top_recruits.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": 17228
+  },
+  {
+   "key": "hs_top_recruits.json:maxpreps_private_name_share",
+   "file": "hs_top_recruits.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": 0.152
+  },
+  {
+   "key": "hs_top_recruits.json:by_state_top_8",
+   "file": "hs_top_recruits.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": [
+    [
+     "FL",
+     44
+    ],
+    [
+     "TX",
+     39
+    ],
+    [
+     "GA",
+     34
+    ],
+    [
+     "CA",
+     30
+    ],
+    [
+     "MS",
+     13
+    ],
+    [
+     "NC",
+     13
+    ],
+    [
+     "AL",
+     13
+    ],
+    [
+     "OH",
+     12
+    ]
+   ]
+  },
+  {
+   "key": "hs_top_recruits.json:random_in_state_schools_with_2_plus",
+   "file": "hs_top_recruits.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "mean": 4.8,
+    "p95": 8
+   }
+  },
+  {
+   "key": "hs_games_rows.csv",
+   "file": "hs_games_rows.csv",
+   "years": "2026",
+   "status": "sourced",
+   "columns": [
+    "game",
+    "date",
+    "kind",
+    "won",
+    "points",
+    "points_against",
+    "margin",
+    "both_kept",
+    "plays",
+    "runs",
+    "run_yards",
+    "passes",
+    "completions",
+    "pass_yards",
+    "yards",
+    "picks_thrown",
+    "giveaways",
+    "sacked",
+    "punts",
+    "td",
+    "off_td",
+    "fg_tries",
+    "fg_made",
+    "safeties"
+   ],
+   "rows": 625
   }
  ],
  "debug_lab": [
@@ -10742,6 +11089,13 @@
    "key": "memory_checks.json jersey_numbers",
    "status": "differs",
    "check": "2004 (WRs in 10-19: 23 in 2003, 42 in 2004), 2015 (LBs in 40-49: 7 to 28, 86 in 2016) and 2021 (skill players in 1-9: 20 to 114) agree; number 0 came in 2023 (23 players), not 2024"
+  },
+  {
+   "file": "crates/afm-reader/src/defs_games.rs",
+   "match": "about 26 points a team game nationally",
+   "key": "hs_scores.json all.points_per_team_game",
+   "check": "25.9 a team game in the 2020s (winners 38.9, losers 12.9); hs_games.json's 2026 sample of 11-player games agrees",
+   "status": "agrees"
   }
  ],
  "memory_notes": [
@@ -11155,7 +11509,7 @@
   },
   {
    "file": "crates/afm-reader/src/defs_people.rs",
-   "line": 3077,
+   "line": 3078,
    "text": "note: r#\"Mean scholarship offers of this year's high school seniors by stars. Real: top-100 recruits about 20-40 offers (from memory, to source).\"#,",
    "status": "from memory"
   },
@@ -11169,7 +11523,10 @@
    "file": "crates/afm-reader/src/defs_games.rs",
    "line": 589,
    "text": "real: Real::Memory(26.0, r#\"about 26 points a team game nationally (MaxPreps, from memory; world-trial10.md)\"#),",
-   "status": "from memory"
+   "status": "from memory",
+   "checked_by": "hs_scores.json all.points_per_team_game",
+   "result": "agrees",
+   "check": "25.9 a team game in the 2020s (winners 38.9, losers 12.9); hs_games.json's 2026 sample of 11-player games agrees"
   },
   {
    "file": "crates/afm-reader/src/defs_games.rs",
@@ -11271,7 +11628,10 @@
    "file": "crates/afm-reader/src/defs_games.rs",
    "line": 2903,
    "text": "note: r#\"The world's yearly totals: engine games, points and plays a team game (log_history hs_totals). Engine games run for the high school years set in the world options; earlier seasons ran on the stand-in and score n",
-   "status": "from memory"
+   "status": "from memory",
+   "checked_by": "hs_scores.json all.points_per_team_game",
+   "result": "agrees",
+   "check": "25.9 a team game in the 2020s (winners 38.9, losers 12.9); hs_games.json's 2026 sample of 11-player games agrees"
   },
   {
    "file": "crates/afm-reader/src/defs_games.rs",
@@ -11332,49 +11692,49 @@
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 1423,
+   "line": 1432,
    "text": "// snapper (from memory, to verify): two of each at most, however well",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 1605,
+   "line": 1614,
    "text": "/// the last day (real recent drafts, from memory: round 1 about 6 minutes a",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 2404,
+   "line": 2413,
    "text": "/// participation counts over teams, from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2071,
+   "line": 2073,
    "text": "// The real fields (from memory, to verify): Division III 16 teams",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2264,
+   "line": 2266,
    "text": "// The Stagg Bowl (from memory, to verify): Phenix City 1985-89,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2274,
+   "line": 2276,
    "text": "// The NAIA final (from memory, to verify): Rome, Georgia 2008-13,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2732,
+   "line": 2734,
    "text": "/// now and then and almost never to a defender (2000-2024, from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 3920,
+   "line": 3922,
    "text": "/// Clemson 2018, and a few dozen a year since (from memory, to verify).",
    "status": "from memory"
   },
@@ -11497,7 +11857,7 @@
   },
   {
    "file": "crates/afm-engine/src/world/pro/market.rs",
-   "line": 1621,
+   "line": 1651,
    "text": "// franchise and a transition tag before (from memory, to check).",
    "status": "from memory"
   },
@@ -12172,26 +12532,32 @@
   },
   {
    "file": "docs/game.md",
-   "line": 714,
+   "line": 718,
    "text": "- College kickoffs and networks are set 12 days ahead (the real 6- and 12-day picks), the first weeks from June 1; which game of a window goes to which network is by the game's draw (ranks, rivalry, the programs' standin",
    "status": "from memory"
   },
   {
    "file": "docs/game.md",
-   "line": 721,
+   "line": 725,
    "text": "- The stadium names of the FBS schools, the NFL's, the bowls' and the neutral sites' by their years, from memory.",
    "status": "from memory"
   },
   {
    "file": "docs/game.md",
-   "line": 1422,
+   "line": 1426,
    "text": "- Hall: the seniors' bar 16, the coach's case NFL wins / 10 + 5 a title with a bar of 20; contributors are not in the world. The Hall check counts players from 2010 against 6.3 (from memory) and coaches against 0.33.",
    "status": "from memory"
   },
   {
    "file": "docs/game.md",
-   "line": 1423,
+   "line": 1427,
    "text": "- Holdouts: the rookie-deal bar (push over 0.55, was from 2020) from 2011, when that CBA made a rookie-deal holdout's fines unwaivable (from memory).",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/patch-notes.md",
+   "line": 400,
+   "text": "- A load no longer makes the Mac read your old world back from memory just to throw it away. (PR #780)",
    "status": "from memory"
   },
   {
@@ -12232,37 +12598,37 @@
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 201,
+   "line": 262,
    "text": "- Real figures: `data/real-world/` (named with each number). Where I had no sourced figure it says \"from memory\".",
    "status": "from memory"
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 238,
+   "line": 299,
    "text": "- World: an FBS program's strength correlates 0.90 with its own strength a year later, 0.79 ten years later and 0.76 twenty-five years later. Win share: 0.60 at one year (real 0.536), 0.37 at ten, 0.30 at twenty-five. Te",
    "status": "from memory"
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 264,
+   "line": 326,
    "text": "- World: 38% of Heisman winners are quarterbacks (real 80%, from memory) and 24% of NFL MVPs (84%). 46% of Defensive Players of the Year come from the front seven (80%). 0.45 quarterbacks in the jersey top 10 (4).",
    "status": "from memory"
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 278,
+   "line": 340,
    "text": "- World: 20.5 points a team game (real about 26, from memory; 15.5 at trial 10). Best sack season 82 (real about 40), best receiving season 1,601 yards (real about 2,500), most interceptions 9 (12).",
    "status": "from memory"
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 290,
+   "line": 352,
    "text": "- World: MAC head coaches average $3.86M, Conference USA $3.73M, the Sun Belt $3.55M, the Mountain West $4.33M, the American $5.10M (real about $0.8M, $0.9M, $1.0M, $1.6M and $2.3M, USA Today's database from memory). The",
    "status": "from memory"
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 308,
+   "line": 370,
    "text": "- World: the average GM has held his job 13.9 years (real 4 to 6, from memory).",
    "status": "from memory"
   },
@@ -12729,6 +13095,12 @@
    "status": "from memory"
   },
   {
+   "file": "docs/trials/sanity-check-seed402-hands-on-part2.md",
+   "line": 244,
+   "text": "Corrected during play: which snaps stop the live game, and how often the zone read was called (two notes written from memory, fixed from the pictures). A save made by hand under the wrong name overwrote my local copy of ",
+   "status": "from memory"
+  },
+  {
    "file": "docs/trials/world-trial9.md",
    "line": 44,
    "text": "- **The draft.** 14-35 draft-day trades a year (real about 20-30, from memory, to verify). Picks a year 242-260. Each pick's note names the club's own grade and the public rank.",
@@ -12805,7 +13177,7 @@
  ],
  "holes": [
   {
-   "what": "High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation",
+   "what": "High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size",
    "areas": [
     "T3",
     "C24",
@@ -13038,8 +13410,8 @@
    "would_give": "college data before 2001, recruiting by service (247 composite), offers and commits by date, team talent before 2015; the open releases above cover the rest"
   },
   {
-   "host": "maxpreps.com",
-   "would_give": "high school scores, scoring averages by state and class, rankings history, stat leaders"
+   "host": "maxpreps.com (www.maxpreps.com reachable on the project's cloud environment since 2026-12-08, read once for hs_games.json; robots.txt keeps /scores/, /contest/, /school/ and /team/ pages out)",
+   "would_give": "high school scoring averages by state and class, rankings history, stat leaders (not read yet)"
   },
   {
    "host": "nfhs.org",
@@ -13255,24 +13627,25 @@
   ],
   "C24": [
    "hs_playoff_formats.csv",
+   "hs_top_recruits.json",
    "in code: De La Salle's 151 straight",
    "in code: High school scoring about 26 a team game (memory, needs a source)",
-   "hole: High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation"
+   "hole: High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size"
   ],
   "C25": [
    "hs_states.csv",
    "in code: SAT and ACT dates, grade check rules",
    "in code: All-star games' first seasons",
-   "hole: High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation"
+   "hole: High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size"
   ],
   "C27": [
    "hs_states.csv",
    "in code: Held back about 9-10% (NCES; Deming and Dynarski 2008), births by month (CDC 2015-2023)",
-   "hole: High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation"
+   "hole: High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size"
   ],
   "C28": [
    "talent_by_state.csv",
-   "hole: High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation"
+   "hole: High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size"
   ],
   "C29": [
    "college_altitude.csv",
@@ -13405,8 +13778,12 @@
   "G7": [
    "hs_states.csv",
    "hs_playoff_formats.csv",
+   "hs_scores.json",
+   "hs_games.json",
+   "hs_top_recruits.json",
+   "hs_games_rows.csv",
    "in code: High school real figures from memory (points, sacks, receiving, interceptions, streak record)",
-   "hole: High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation"
+   "hole: High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size"
   ],
   "G8": [
    "college_pass_rate.csv",
@@ -13514,7 +13891,7 @@
    "college_players.json:data_era_bests",
    "in code: FBS single-season records from memory",
    "in code: High school streak and season figures from memory",
-   "hole: High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation",
+   "hole: High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size",
    "hole: NCAA record books (FBS, FCS, D2, D3), records falling, school record books"
   ],
   "G21": [
@@ -13545,7 +13922,7 @@
   ],
   "G27": [
    "in code: Figures from memory",
-   "hole: High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation"
+   "hole: High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size"
   ],
   "G28": [
    "engine_targets.json",
@@ -14023,7 +14400,7 @@
    "combine_by_position.csv"
   ],
   "P28": [
-   "hole: High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation"
+   "hole: High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size"
   ],
   "P29": [
    "college_game_targets.json",
@@ -14171,7 +14548,7 @@
   "S23": [
    "in code: None in data/real-world",
    "in code: Career wins ladder at high school (McKissick 621)",
-   "hole: High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation"
+   "hole: High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size"
   ],
   "S24": [
    "in code: Staff size rules by level and era"
@@ -14219,11 +14596,14 @@
    "nfl_history.json",
    "college_history.json",
    "college_plays.json",
+   "hs_scores.json",
+   "hs_games.json",
+   "hs_games_rows.csv",
    "nfl_history.json:scoring_by_season",
    "nfl_history.json:plays_by_season",
    "college_history.json:scores_by_season",
    "college_plays.json:by_season",
-   "hole: High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation",
+   "hole: High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size",
    "hole: College scores 1996-2000 and NFL play by play 1996-1998"
   ],
   "T6": [

@@ -3901,6 +3901,34 @@ What it doesn't fix (`GAPS.md`, both not traced, each its own lane since a fix c
 - **The protection's star is mostly film noise**, so a star's pull on his partners is small and random.
 - **Rushers are doubled more than real at the top of the list**, most likely through the spare man's help.
 
+## The kickoff fair catch as the returner's call (engine gaps item 19, 2026-12-08)
+
+Found by the sanity check's small-bug lane (2026-12-03): under the fair-catch touchback rule (college from 2018, the NFL in 2023) a kick that came down inside the 25 was fair caught by a flat 30% roll, whatever the returner's Decisions and Return risk, the plan's return rule, the coverage or the score, and under every other rule a kickoff was never fair caught. A punt's fair catch reads all of them. The cause: `kickoff` had no returner's call for a kick in the field of play, only the kneel call in the end zone. It is built the way real returners make the call (Cain, 2026-12-08: logic answers what logic can); every size here is proposed, not confirmed.
+
+- The call (`game/kicking.rs`, `fair_catch_call`): on a kick he can catch in the air in the field of play, where the book has a fair catch on a kickoff (college, high school and the NFL before 2024; not under the XFL's kickoff, which the UFL and the NFL from 2024 took, nor in arena football, the CFL or the 2001 XFL), he reads where the first cover man will be as the ball comes down: the kick line less 0.9 of each cover man's top speed through the hang, as `run_return` sets them going. The room in front of him is the return he expects, 36 × (1 - e^(-room / 20)) yards (`KO_RET_MAX`, `KO_RET_ROOM`), with a tenth of his Speed over 70 and 0.9 of his Return risk over the middle as the kneel call reads them, less 3.6 yards for each yard the cover man is closer than 8 (`KO_HIT`, `KO_HIT_ROOM`: the hit he takes). Against it the fair catch gives the 25 from inside it where the rule makes it a touchback, else the spot of the catch. His Decisions sharpen the call (the kneel call's width). Return risk carries the score and the stakes, the plan's return rule (bring it out +2.5, touchback and fair catch -4) and a followed kneel order's setting, so your rule, your order and his makeup all reach it.
+- A mis-hit comes off low (`kickoff`): it hangs the share of the kick's hang that it carries (0.45 to 0.7 of his leg), a line drive. Before, it hung as long as a full kick, a pop-up with the cover team on top of it, so the call fair-caught it and its returns went 2 to 6 yards. Real short kicks say which: none of the 74 NFL kicks from the 35 that came down past the 15 in 2022 and 2023 was fair caught, under either rule, and FBS returns of kicks that come down past the 15 go 6 to 13 yards. The draws are the same as before, so the NFL's games today change only on a mis-hit returned from the landing zone.
+
+The sizes come from real kicks by where they came down (cfbfastR's 2025 play text, the feed that names a kickoff's fair catch; nflverse 2022 and 2023). FBS returners fair-catch 28% of the kicks they catch in the field inside the 25, about the same at every spot from the goal line to the 25; the NFL's did 19% in 2023 and none in 2022, when the fair catch was the spot. Real returns of kicks caught at the goal line end about the 24 (FBS 2025) and three in four still come out, so a returner expects 3 to 5 yards more than he gets; the engine's college returners who bring one out from inside the 10 expect 3.5 more.
+
+| `match_check`, 2,000 games, seed 1 | main | lane | real |
+|---|---|---|---|
+| FBS: kicks caught inside the 25 fair caught | 0.290 | 0.252 (0.279 without mis-hits) | 0.279 |
+| FBS: kickoffs fair caught | 0.055 | 0.043 | 0.128 |
+| FBS: returns of kicks down past the 15 (15-25, 25-35) | 5.9, 1.8 | 12.8, 7.3 | 11.2, 6.2 |
+| NFL 2023: kicks caught inside the 25 fair caught | 0.311 | 0.141 (0.23 without mis-hits) | 0.185 |
+| NFL 2023: kickoffs fair caught | 0.014 | 0.006 | 0.034 |
+| NFL 2023: returns of kicks down past the 15 (15-25, 25-35) | 2.3, 1.3 | 9.5, 6.4 | 10.5, 3.7 |
+| NFL 2022 (fair catch at the spot): kickoffs fair caught | 0 | 1 in 19,000 | 0 of 2,698 |
+| FBS 2017 (the same): kicks caught inside the 25 fair caught | 0 | 0.002 | rare (the old feed hides them) |
+| high school (the same, 1,000 games): kickoffs fair caught | 0 | 0.002 | no count |
+| NFL today: kickoffs fair caught | 0 | 0 | 0.0007 (free kicks after a safety) |
+
+By where the kick came down, FBS (lane against real, of the kicks caught there): 0.32 against 0.26 inside the 3, 0.20 against 0.30 from the 3 to the 6, 0.16 against 0.28 to the 10, 0.04 against 0.30 to the 15 and 0.01 against 0.23 from there to the 25. The engine's kicks that come down short of the goal line are deep kicks from short legs at their usual hang, or mis-hits, so the cover team is further off and the call says bring it out; real kickers drop many there on purpose with hang (sky and pooch kicks), which bring the coverage onto the catch. No AI staff kicks those (`GAPS.md`). On the deep kicks both kinds share, the call matches real; the share of every kickoff stays short of real because the engine's FBS kickers put 70% in the end zone (real 52%, also in `GAPS.md`).
+
+Points a team game move up a little, FBS 25.60 to 25.72 and 25.69 to 25.84 (seeds 1 and 2), high school 20.67 to 20.88 and 20.29 to 20.67, the NFL in 2023 24.36 to 24.50, the NFL today 26.47 unchanged: fewer fair catches at the 25 and longer returns of short kicks start the receiving team a little further up the field. `match_check` prints the share of kicks caught inside the 25 that were fair caught under the kickoff fair catch's row, against the book the run plays (`AFM_YEAR`).
+
+The changed FBS games tipped one row of `tape_check fbs 16 11` (`tests::tape_cues`): a long snapper away from the ball on a punt, whose Agility changed 24% of 41 snaps with the tape showing only his snap. The engine reads it where he breaks down on the returner (`Sim::pursue_cap`, half Agility), so the tape now shows a man's Agility with his Tackling where he broke down away from the ball, and the long snapper's chase after his snap (`world/scouting/film/tape.rs`, `cues_of`).
+
 ## Goal-line runs: the goal line is every fit's last line (engine gaps item 12, 2026-12-08)
 
 The target: `GAPS.md`, "Goal-line runs fail too often, most against Cover 0, and runs from 6 to 10 score too often", item 12 of the engine gaps list Cain agreed on 2026-12-08. Built over main 6ab127b under Cain's rule of the same day (logic and realism answer it, so no question). Every size is proposed, not confirmed.
