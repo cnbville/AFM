@@ -99,7 +99,7 @@ const sbSafe = (f) => async (p) => {
   try {
     return await f(p);
   } catch (e) {
-    return stEmpty("", esc(e.message || String(e)));
+    return panelFailed(e);
   }
 };
 playerTab("Shape", { draw: sbSafe(sbShapeTab) });

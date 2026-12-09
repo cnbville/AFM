@@ -583,8 +583,11 @@ fn clock_json(kick: Option<u32>, level: CalLevel) -> Value {
 /// The pregame room (D4), or the halftime room (D5) while your live game
 /// waits at halftime.
 pub(super) fn room(w: &World, a: &Value) -> Reply {
-    let me = seat_team(w).ok_or("You have no team.")?;
-    let (level, t) = w.seat_team().ok_or("You have no team.")?;
+    // No team, or not a game day: an answer (`none`, why), not a failure, so
+    // the screen draws it as a closed room and keeps its error part for a
+    // call that failed.
+    let closed = |why: &str| Ok(json!({ "status": "closed", "none": why }));
+    let (Some(me), Some((level, t))) = (seat_team(w), w.seat_team()) else { return closed("You have no team.") };
     if let Some(l) = w.live.as_ref().filter(|l| l.date == w.today) {
         let mut g = l.game.clone();
         let step = g.run();
@@ -595,7 +598,7 @@ pub(super) fn room(w: &World, a: &Value) -> Reply {
             ),
         };
     }
-    let s = w.seat_setup_today().ok_or("The room opens on the day of the game.")?;
+    let Some(s) = w.seat_setup_today() else { return closed("The room opens on the day of the game.") };
     let side = if s.teams[0] == t { 0 } else { 1 };
     let team = if side == 0 { &s.home } else { &s.away };
     let cx = talk::ctx(team, s.params.rules.level, s.params.playoff, &s.params.context[side], Moment::Pregame);

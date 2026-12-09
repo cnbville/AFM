@@ -142,8 +142,13 @@ fn rumor_line(w: &World, seen: &[Seen]) -> Vec<Value> {
 }
 
 fn view(w: &World) -> Reply {
-    let me = afm_engine::world::ground::week::seat_program(w)
-        .ok_or("The press ranks college programs. High school and NFL buildings come with their own screen.")?;
+    // Not your seat's page: an answer, not a failure (the screen draws it as
+    // an empty place and keeps its error part for a call that failed).
+    let Some(me) = afm_engine::world::ground::week::seat_program(w) else {
+        return Ok(
+            json!({ "none": "The press ranks college programs. High school and NFL buildings come with their own screen." }),
+        );
+    };
     let name = w.program_name(me).to_string();
     let seen = race::rivals_drives(w);
     let (this, prev) = race::standing(w, me);

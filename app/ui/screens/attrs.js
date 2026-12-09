@@ -210,7 +210,7 @@ async function attrTab(p) {
     b = st.with ? (a.with && a.with.skills ? a.with : await api("attr_view", { id: st.with.id })) : null;
   } catch (e) {
     st.with = null;
-    return `<div class="panel">${stEmpty("", `The attributes couldn't be read just now: ${esc(e.message || String(e))}`)}</div>`;
+    return `<div class="panel">${panelFailed(e, "Attributes")}</div>`;
   }
   if (a.with && a.with.name && st.with) st.with.name = a.with.name;
   const byKey = Object.fromEntries(a.skills.map((s) => [s.key, s]));

@@ -25,10 +25,12 @@ const cpsPts = (p) => `${p > 0 ? "+" : p < 0 ? "-" : ""}${Math.abs(p) % 1 ? Math
 const cpsTone = (p) => (p > 0 ? "up" : p < 0 ? "down" : "");
 
 screens.capitalseat = async () => {
-  let x;
-  try { x = await api("capital_seat", {}); } catch (e) {
+  // Not your seat's page is an answer (`none`, why); a call that failed
+  // is the page's own error (pageFailed).
+  let x = await api("capital_seat", {});
+  if (x.none) {
     title("Your seat", "");
-    return `<div class="pad sl cps"><section class="cps-card"><div class="cps-k">Capital</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
+    return `<div class="pad sl cps"><section class="cps-card"><div class="cps-k">Capital</div>${stEmpty("", esc(x.none))}</section></div>`;
   }
   const hs = x.seat === "hs";
   title("Your seat", hs ? x.school : x.club);
