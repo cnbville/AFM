@@ -2074,8 +2074,24 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             v
         }
-        // The long snapper's job is the snap.
-        Role::Away if pos == Position::LS && kick_play => vec![LongSnapping],
+        // The long snapper's job is the snap, and on a punt his lane after
+        // it: he covers down the middle (`Game::punt_units`), so the engine
+        // reads his chase on every punt, as any cover man's (`Role::Coverage`)
+        // and his angle and read of the return shape it when he doesn't get
+        // there himself.
+        Role::Away if pos == Position::LS && kick_play => {
+            let mut v = vec![LongSnapping];
+            if r.kind == PlayType::Punt {
+                v.extend([Speed, Acceleration, Agility, PlayRecognition]);
+                if c.trailing {
+                    v.extend([Pursuit, Motor]);
+                }
+                if broke {
+                    v.push(Tackling);
+                }
+            }
+            v
+        }
         // A handoff: the exchange and the fake, his feet at the mesh.
         Role::Away if pos == Position::QB && r.kind == PlayType::Run => vec![BallHandling, Agility, Acceleration],
         // A receiver away from a run takes the man on him with him: his
