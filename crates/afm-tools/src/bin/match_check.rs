@@ -6834,6 +6834,8 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
     // Ineligible men downfield: [on RPO calls, on other calls]; RPO throws:
     // [throws, time to throw sum], and the times.
     let mut inel = [0.0f64; 4];
+    // The same accepted, by where the passer was: [in the pocket, out of it].
+    let mut inel_out = [[0.0f64; 2]; 4];
     let mut inel_calls: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
     let mut rpo_t: Vec<f64> = Vec::new();
     // Kickoffs: [kickoffs, dead at the spot without a return, booked fouls].
@@ -7018,7 +7020,7 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
                 if !p.call.contains("RPO") {
                     *inel_calls.entry(p.call.clone()).or_default() += 1.0;
                 }
-                inel[if p.call.contains("RPO") {
+                let k = if p.call.contains("RPO") {
                     0
                 } else if p.call.contains("screen") {
                     2
@@ -7026,7 +7028,11 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
                     3
                 } else {
                     1
-                }] += 1.0;
+                };
+                inel[k] += 1.0;
+                if p.penalties.iter().any(|x| x.0.name() == "ineligible man downfield" && x.4) {
+                    inel_out[k][p.out_of_pocket as usize] += 1.0;
+                }
             }
             if p.kind == PT::Pass && p.call.contains("RPO") && p.passer.is_some() && !p.throw_away {
                 rpo_t.push(p.time_to_throw);
@@ -7141,6 +7147,29 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
         q(0.25),
         q(0.5),
         q(0.75)
+    );
+    // Real NFL accepted, nflverse with FTN's charting 2022-25 (FTN's
+    // out-of-the-pocket flag): [in, out] a team game.
+    const REAL_INEL: [[f64; 2]; 4] = [[0.0193, 0.0074], [0.0101, 0.0078], [0.0304, 0.0037], [0.0152, 0.0193]];
+    println!(
+        "    accepted, by where the passer was, in the pocket / out of it (real NFL 2022-25 in brackets): RPO calls {:.3} / {:.3} ({:.3} / {:.3}), \
+         dropbacks {:.3} / {:.3} ({:.3} / {:.3}), screens {:.3} / {:.3} ({:.3} / {:.3}), play action {:.3} / {:.3} ({:.3} / {:.3})",
+        inel_out[0][0] / tg,
+        inel_out[0][1] / tg,
+        REAL_INEL[0][0],
+        REAL_INEL[0][1],
+        inel_out[1][0] / tg,
+        inel_out[1][1] / tg,
+        REAL_INEL[1][0],
+        REAL_INEL[1][1],
+        inel_out[2][0] / tg,
+        inel_out[2][1] / tg,
+        REAL_INEL[2][0],
+        REAL_INEL[2][1],
+        inel_out[3][0] / tg,
+        inel_out[3][1] / tg,
+        REAL_INEL[3][0],
+        REAL_INEL[3][1],
     );
     let mut calls: Vec<(String, f64)> = inel_calls.into_iter().collect();
     calls.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));

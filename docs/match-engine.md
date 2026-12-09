@@ -4541,6 +4541,32 @@ FBS points 28.00 to 28.11 and accepted defensive holding 0.333 to 0.275 (its 10 
 
 Two things are still off (`GAPS.md`, "The defense never holds on runs, and zone's flags lean to holding"). Zone's flags are 70% holds and 15% contact (real 43% and 39%): its fights come mostly inside 5 yards, where only a hold or the hands are flagged. A second try read the kind from where the defender stood (a receiver getting by is grabbed, one running at him is shoved) and gave man coverage 0.025 contact a dropback (real 0.008), because the engine's man defender plays over the top of his man, so it was dropped: the kind needs the defender's technique (press, trail, a collision in zone), not his place. And the defense draws nothing on runs (real 15.5% of its holding).
 
+## Ineligible downfield on play action: a line that shows the run (engine gaps item 24, 2026-12-09)
+
+Cain agreed on 2026-12-08 to raise ineligible downfield to real (engine gaps item 24 of that list). Sizes are proposed, not confirmed.
+
+**Real.** nflverse with FTN's charting, 2022-25 regular seasons (`data/real-world/scripts/ineligible_real.py`): 0.113 accepted a team game. Screens 0.034, play action 0.035 (0.019 of it with the passer out of the pocket, mostly boots), RPOs 0.027, other dropbacks 0.018 (0.008 out of the pocket, the scramble drill). Per 1,000 passes thrown past the line, a boot draws it 13 times, play action in the pocket 4.5 and a plain dropback in the pocket 0.6.
+
+**The cause.** On main every flag came from RPOs (0.042 flagged a team game) and screens (0.013); play action and dropbacks drew none. On a play fake the line pass-set 0.4 yards behind the line (`PASS_SET`) like any dropback, and a lineman with no man of his own and nobody to help stood 1.5 yards back. A real line shows the run on the fake: on the boot it blocks the run away from the roll, and its uncovered men climb toward the second level, where a late throw on the move finds one past the limit.
+
+**The fix.** On a play fake each lineman draws the RPO line's feel for the limit at the snap (`RPO_FEEL`, `RPO_IQ`). A lineman with no man and nobody to help shows the run: he steps up toward the nearest man off the line in front of him, or toward the fake's side, and stops short of the limit by his feel (`line_work`, `SHOW_SHORT`, `SHOW_PACE`; held by `hold_at` as on an RPO). On the boot he helps only on the plan's star or a block the rusher is winning (`LATE_HELP`) and otherwise climbs. The crew's eye is unchanged (`IDF_SEEN`, `IDF_CLEAR`).
+
+**Measured** (`AFM_GAPS=1 match_check`, 2,000 games; main 30c8afb against the branch):
+
+| | main | branch | real |
+|---|---|---|---|
+| NFL seed 1, accepted a team game | 0.045 | 0.061 | 0.106 |
+| NFL seed 2 | 0.041 | 0.064 | 0.106 |
+| NFL seed 1, play action in / out of the pocket | 0.000 / 0.000 | 0.006 / 0.012 | 0.015 / 0.019 |
+| NFL seed 1, boots' sack rate | 0.036 | 0.051 | 0.057 |
+| NFL seed 1, play action's sack rate | 0.073 | 0.080 | 0.066 |
+| NFL seed 2, play action's sack rate | 0.062 | 0.070 | 0.066 |
+| NFL points a team game, seeds 1 and 2 | 28.57, 30.39 | 28.85, 30.41 | 22.51 |
+| FBS seed 1, accepted | 0.070 | 0.085 | 0.036-0.072 (play text, 2022-25) |
+| High school seed 1 (1,000 games), accepted | 0.057 | 0.070 | no count |
+
+Every play-action line climbing before it helps was tried first: 0.236 flagged a team game on play action in the pocket (real 0.015) and the sack rate on play action from 0.073 to 0.099, so only the boot's line climbs first. A lineman in the scramble drill whose man ran past him after the passer turning to find work was tried too and moved nothing (dropbacks out of the pocket stayed at 0.000): in the drill the line is mostly still locked on its men. What is left (screens a third of real, no flag on dropbacks, RPOs 1.8 times real, FBS over its play text) is in `GAPS.md`, "Ineligible downfield short of real".
+
 ## The passer's eyes stay on the man he decided on (engine gaps item 15, 2026-12-09)
 
 Engine gaps item 15 of 2026-12-08 (Cain agreed): "the passer throws to his second read more than his first". `match_check`'s `AFM_QBSTATS` count read the NFL test league's throws as read 1 28.0%, read 2 34.2%, read 3 7.3%; FTN's charting has the first read thrown 52.6% of the time.

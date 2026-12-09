@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.852", date: "9 Dec", title: "The passer's movement under pressure: the step up, the slide and the break-out (the pocket lane) and 1 more",
+    notes: [
+      "Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time.",
+      "A quarterback stripped on a sack grabs for the ball as he lands, but can't chase it with a rusher on top of him.",
+      "Linemen in pass protection no longer fall on a ball behind their backs they never saw come out.",
+      "Defenders scoop and run back more strip sacks, and a few more go the distance.",
+      "Fumbled snaps go to the defense a little more often, as in real games.",
+      "Quarterbacks now move in the pocket the way real ones do: they step up, slide away from the rush and break out when it closes, so pressure ends in more scrambles, throwaways and escapes, and a poised passer with good pocket feel shows it.",
+    ],
+  },
+  {
     v: "0.2.849", date: "9 Dec", title: "Families choose a high school for football at 14 (HS2) and 2 more",
     notes: [
       "Quarterbacks who can run and backs who can catch now help their team the way they should. A fast or calm passer no longer gives away sacks for nothing, and college zone reads keep their quick throw.",

@@ -5932,6 +5932,20 @@
   "title": "Real high school game counts and the high school differences design (engine gaps F, items 9-10)",
   "tldr": ""
  },
+ "890": {
+  "auto": false,
+  "bullets": [
+   "A quarterback stripped on a sack grabs for the ball as he lands, but can't chase it with a rusher on top of him.",
+   "Linemen in pass protection no longer fall on a ball behind their backs they never saw come out.",
+   "Defenders scoop and run back more strip sacks, and a few more go the distance.",
+   "Fumbled snaps go to the defense a little more often, as in real games."
+  ],
+  "h": "8d0f416d6ed3",
+  "look": "the play-by-play of a game with a strip sack, and the fumbles lost in your season stats.",
+  "players": true,
+  "title": "Strip sacks: the passer buried under the rusher, blockers' eyes on their man (engine gaps item 22)",
+  "tldr": "Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time."
+ },
  "891": {
   "auto": false,
   "bullets": [
@@ -5992,6 +6006,21 @@
   "title": "High school differences: record the overnight go on HS1-HS5",
   "tldr": ""
  },
+ "897": {
+  "auto": false,
+  "bullets": [
+   "A passer steps up under an edge rusher and slides away from pressure up the middle.",
+   "When the pocket caves he breaks out to the open side, if he's quick enough to get there first.",
+   "A passer who slips a sack can spin out and keep the play alive.",
+   "Pocket feel decides how early he moves; poise decides whether his eyes stay downfield while he does.",
+   "More scrambles and throwaways, and the slower passers take more sacks."
+  ],
+  "h": "aadf232acbf4",
+  "look": "a game's play-by-play for scrambles and throwaways, and how your quarterback's pocket presence and composure change his sacks.",
+  "players": true,
+  "title": "The passer's movement under pressure: the step up, the slide and the break-out (the pocket lane)",
+  "tldr": "Quarterbacks now move in the pocket the way real ones do: they step up, slide away from the rush and break out when it closes, so pressure ends in more scrambles, throwaways and escapes, and a poised passer with good pocket feel shows it."
+ },
  "898": {
   "auto": false,
   "bullets": [
@@ -6028,6 +6057,15 @@
   "players": true,
   "title": "Let AI staffs choose kickoffs: deep, a hang kick or a squib (engine gaps item 19's follow-on)",
   "tldr": "Kickoffs now look like real college and NFL kickoffs: staffs drop many short of the goal line with hang and make the returner decide, instead of booming everything through the end zone."
+ },
+ "901": {
+  "auto": false,
+  "bullets": [],
+  "h": "f9718c1ab9cf",
+  "look": "",
+  "players": false,
+  "title": "High school points a play: team lines, kicks and drives against MaxPreps' (engine gaps topic F)",
+  "tldr": ""
  },
  "902": {
   "auto": false,
