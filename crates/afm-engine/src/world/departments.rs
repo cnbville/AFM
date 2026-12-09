@@ -434,12 +434,18 @@ pub(crate) fn yearly(w: &mut World, rng: &mut Rng, ys: &Yardstick, grow: f64) {
     row.aides_gone = row.aides_gone.saturating_add(gone);
     ops_staff(w);
     hs_trainers(w, rng);
+    // The high schools' strength coaches (lane HS4).
+    super::hs_staff::strength_coaches(w);
     w.support_market.typical = typical_table(w);
 }
 
 /// Fills any team's empty departments (an older file, a new team) and the
 /// year's table, without the year's turnover.
 pub(crate) fn ensure(w: &mut World) {
+    // An older file's high schools get their strength programs (lane HS4).
+    if !w.high_schools.is_empty() && !super::hs_staff::drawn(w) {
+        super::hs_staff::strength_coaches(w);
+    }
     if !w.support_market.typical.is_empty() && people::teams(w).iter().all(|&who| staffed(w, who)) {
         return;
     }
@@ -452,6 +458,7 @@ pub(crate) fn ensure(w: &mut World) {
     }
     ops_staff(w);
     hs_trainers(w, &mut rng);
+    super::hs_staff::strength_coaches(w);
     w.support_market.typical = typical_table(w);
 }
 

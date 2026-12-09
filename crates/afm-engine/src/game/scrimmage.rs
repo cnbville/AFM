@@ -1722,7 +1722,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 let left = (arrive - t).max(DT);
                 let speed = (d / left).min(sim.agents[i].vmax);
                 // The heading from the same distance (`toward`).
-                sim.steer(i, toward(me, to, d).scale(speed));
+                let want = toward(me, to, d).scale(speed);
+                let want = inside_lines(&sim.agents[i], want, 0.3);
+                sim.steer(i, want);
                 continue;
             }
             // A route is run in place: its waypoints are not copied each tick.
@@ -3271,6 +3273,24 @@ fn route_job_to(a: &Agent, route: Route, los: f64, by: f64, hurry: bool, out: Op
         Route::Screen => (vec![a.pos + v2(0.5, 4.0 * out), a.pos + v2(0.5, 7.0 * out)], true),
         r => r.points(a.pos, los, out),
     };
+    // Near the goal line the field shrinks a route that breaks off a stem
+    // (goal-line passing lane): a corner run from the 8 breaks at 7 yards
+    // and heads for the pylon, as red zone routes are coached, where its
+    // stem and break used to be flattened onto the end line one point at a
+    // time (from the 2 a corner ran 10 yards up and then along the back
+    // line, and its man ran out of the end zone on 36% of the corners
+    // caught inside the 10). Its depths shrink in proportion, its widths
+    // stay.
+    if route.depth() > 0.0 {
+        let deepest = pts.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
+        let room = end_line() - 1.0 - los;
+        if room > 0.0 && deepest - los > room {
+            let f = room / (deepest - los);
+            for p in &mut pts {
+                p.x = los + (p.x - los) * f;
+            }
+        }
+    }
     // Near the goal line a route ends inside the back of the end zone: a
     // go route becomes a fade to the back line, never a run through it.
     for p in &mut pts {
@@ -4765,6 +4785,8 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
     let t = sim.t;
     let Job::Route { ref pts, next, settle, release_delay, .. } = sim.agents[i].job else { return };
     let n_pts = pts.len();
+    let walled_end = walled(pts);
+    let last_pt = pts.last().copied().unwrap_or_default();
     if t < release_delay {
         // The chip (A8): he hits the rusher the plan slides to on his way
         // out, knocking him off his path, then releases.
@@ -4886,7 +4908,15 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
             // since): the same heading.
             toward(me, target, dist)
         };
-        sim.steer(i, dir.scale(speed));
+        // On his route he stays a yard inside the end line (`inside_lines`).
+        let want = inside_lines(&sim.agents[i], dir.scale(speed), 1.0);
+        sim.steer(i, want);
+    } else if walled_end {
+        // The end line ended his route (goal-line passing lane): he holds
+        // at the back of the end zone with his feet in and plays the ball
+        // from there.
+        let spot = v2(last_pt.x, clamp(last_pt.y, 2.5, width() - 2.5));
+        sim.go_to(i, spot, 0.5);
     } else if settle {
         // Sit down in space: drift away from the nearest defender.
         let me = sim.agents[i].pos;
@@ -4916,16 +4946,11 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
         // Running out of room: he turns up the sideline.
         let dir = if me.y < 4.0 && dir.y < 0.0 || me.y > width() - 4.0 && dir.y > 0.0 { v2(1.0, 0.0) } else { dir };
         // At the back of the end zone he can't go on (a man who steps out
-        // can't catch it): he slides along the end line toward the middle,
-        // under control.
-        if me.x > end_line() - 2.5 && dir.x > 0.0 {
-            let across = if me.y < mid() { 1.0 } else { -1.0 };
-            let spot = v2(end_line() - 1.5, clamp(me.y + across * 3.0, 2.0, width() - 2.0));
-            sim.go_to(i, spot, 0.5);
-            return;
-        }
-        let vm = route_pace(&sim.agents[i]);
-        sim.steer(i, dir.scale(vm));
+        // can't catch it): he gears down to stop a yard inside the end line
+        // (`inside_lines`; he used to slide along it toward the middle once
+        // he was there, too fast to stay in).
+        let want = inside_lines(&sim.agents[i], dir.scale(route_pace(&sim.agents[i])), 1.0);
+        sim.steer(i, want);
     }
 }
 
@@ -5034,6 +5059,8 @@ fn toward(from: V2, to: V2, len: f64) -> V2 {
 /// slow for, the one place it is read (a fixed table: the same number).
 fn route_step(a: &Agent, pts: &[V2], next: usize, settle: bool, rr_typ: impl FnOnce() -> f64) -> (V2, f64, bool, f64) {
     let raw = pts[next];
+    // The end line cut this point (`route_job_to`): he can't run through it.
+    let wall = raw.x >= end_line() - 1.0;
     // Good route runners cut sharper: they start the break later and keep speed.
     let rr = a.a(Attr::RouteRunning);
     let vmax = route_pace(a);
@@ -5078,7 +5105,37 @@ fn route_step(a: &Agent, pts: &[V2], next: usize, settle: bool, rr_typ: impl FnO
     } else {
         vmax * urg
     };
+    // At the back of the end zone (goal-line passing lane): a point the end
+    // line cut is where his route stops, so he gears down to stop there
+    // with his feet in, as he would to plant at a stem. He used to run it
+    // at full speed and on out the back: on 65% of the fades and 43% of the
+    // corners thrown inside the 10 he was past the end line when the ball
+    // came.
+    let speed = if wall { speed.min((2.0 * brake * 0.9 * dist).sqrt()) } else { speed };
     (target, speed, done, dist)
+}
+
+/// A route the end line cut short (`route_job_to`): his last point is the
+/// back of the end zone, so he stops there and holds, as a route that
+/// settles does (goal-line passing lane).
+fn walled(pts: &[V2]) -> bool {
+    pts.last().is_some_and(|p| p.x >= end_line() - 1.0)
+}
+
+/// The way he works to a ball near a line (goal-line passing lane): no
+/// faster toward the end line or a sideline than he can stop with his feet
+/// in (`feet_in`), as a receiver gathers to drag his toes. He used to run at
+/// the ball at whatever pace the flight asked and carry on out, and the
+/// catch never asked where he stood: 15% of the corners and 11% of the
+/// fades thrown inside the 10, and 3% of the outs outside the 20, were
+/// caught by a man out of bounds (`catch_point`). On his route `back` is a
+/// yard; running to the ball, the 0.3 of `feet_in`.
+fn inside_lines(a: &Agent, want: V2, back: f64) -> V2 {
+    let k = 2.0 * a.brake() * 0.9;
+    let cap = |v: f64, room: f64| if v > 0.0 { v.min((k * room.max(0.0)).sqrt()) } else { v };
+    let x = cap(want.x, end_line() - back - a.pos.x);
+    let y = if want.y > 0.0 { cap(want.y, width() - 0.3 - a.pos.y) } else { -cap(-want.y, a.pos.y - 0.3) };
+    v2(x, y)
 }
 
 fn freelance_ok(sim: &mut Sim, i: usize, strictness: f64, trust: f64) -> bool {
@@ -6101,7 +6158,7 @@ fn route_ahead(sim: &Sim, r: usize, lead: f64) -> (V2, V2) {
         k += 1;
     }
     if left > 0.0 {
-        if *settle {
+        if *settle || walled(pts) {
             dir = V2::default();
         } else {
             p = p + dir.scale(left);
@@ -7547,7 +7604,15 @@ impl<'s> Predict<'s> {
                     if done {
                         self.next += 1;
                     }
-                    a.steer(toward(a.pos, target, dist).scale(speed));
+                    let want = inside_lines(a, toward(a.pos, target, dist).scale(speed), 1.0);
+                    a.steer(want);
+                    a.pos = a.pos + a.vel.scale(DT);
+                } else if walled(pts) {
+                    // He holds at the back of the end zone (`run_route`).
+                    let last = pts[pts.len() - 1];
+                    let d = v2(last.x, clamp(last.y, 2.5, width() - 2.5)) - a.pos;
+                    let speed = (a.vmax * 0.5).min(d.len() * 2.2);
+                    a.steer(d.norm().scale(speed));
                     a.pos = a.pos + a.vel.scale(DT);
                 } else if *settle {
                     self.stopped = true;
@@ -7560,7 +7625,8 @@ impl<'s> Predict<'s> {
                     } else {
                         dir
                     };
-                    a.steer(dir.scale(route_pace(a)));
+                    let want = inside_lines(a, dir.scale(route_pace(a)), 1.0);
+                    a.steer(want);
                     a.pos = a.pos + a.vel.scale(DT);
                 }
             }
@@ -9616,7 +9682,10 @@ fn catch_point(
     // Past the end line is out of bounds too (it used to be caught there,
     // and red zone passes went for touchdowns half again as often as real).
     let over_him = jump_ball && ball_h > rec_reach + 2.0;
-    if to.y < -0.5 || to.y > width() + 0.5 || to.x > end_line() + 0.5 || dr > radius + reach || over_him {
+    // A man out of bounds can't make the catch (goal-line passing lane):
+    // it is a ball he can't get, and the defenders keep their play on it.
+    let out = ra.pos.x > end_line() || ra.pos.y < 0.0 || ra.pos.y > width();
+    if to.y < -0.5 || to.y > width() + 0.5 || to.x > end_line() + 0.5 || dr > radius + reach || over_him || out {
         // Off target: a ball his man can't get to. The defenders at the ball
         // still get their play on it, as at the catch point (the throw's
         // miss lane, 2026-12-08): the underthrown ball to the man trailing,
