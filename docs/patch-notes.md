@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.836 (9 Dec, shipped): timeouts at the right moments (PR #884)
+**TLDR:** The end of each half now plays out like real football: teams use their timeouts when real coaches do, so the clock and the drama feel right.
+- A defense that trails late waits for the two-minute warning before it stops the clock, and how far behind it is matters. (PR #884)
+- Offenses in the two-minute drill save their timeouts for the last minute instead of spending them right away. (PR #884)
+- Before halftime, defenses stop the clock to get the ball back at the real moments. (PR #884)
+- Sharp game managers still stop the clock a little more readily. (PR #884)
+- Look at: the last minutes of a close game's halves in the play-by-play. (PR #884)
+
 ## 0.2.835 (9 Dec, shipped): re-injury: a hurt or healing part goes again more easily and for longer (engine gaps item 17) (PR #885)
 **TLDR:** Playing through an injury is now a real gamble. A hurt or healing body part can go again, and the second time keeps a player out longer than the first.
 - A player who plays on hurt, or goes back in after the trainers look at him, risks making the same injury worse. (PR #885)

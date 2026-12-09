@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.836", date: "9 Dec", title: "Timeouts at the right moments",
+    notes: [
+      "The end of each half now plays out like real football: teams use their timeouts when real coaches do, so the clock and the drama feel right.",
+      "A defense that trails late waits for the two-minute warning before it stops the clock, and how far behind it is matters.",
+      "Offenses in the two-minute drill save their timeouts for the last minute instead of spending them right away.",
+      "Before halftime, defenses stop the clock to get the ball back at the real moments.",
+      "Sharp game managers still stop the clock a little more readily.",
+    ],
+  },
+  {
     v: "0.2.835", date: "9 Dec", title: "Re-injury: a hurt or healing part goes again more easily and for longer (engine gaps item 17)",
     notes: [
       "Playing through an injury is now a real gamble. A hurt or healing body part can go again, and the second time keeps a player out longer than the first.",
