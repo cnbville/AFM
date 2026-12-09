@@ -1014,6 +1014,16 @@ fn main() {
     }
     let n = (games * 2) as f64;
     let mut m = std::collections::BTreeMap::<&str, f64>::new();
+    // The book the games play under (AFM_YEAR), for the kickoff's line and
+    // its fair catch (engine gaps item 19).
+    let ko_book = match book {
+        Some((b, y)) => afm_engine::game::Rules::for_book(b, y),
+        None => afm_engine::game::Rules::for_year(
+            level,
+            std::env::var("AFM_YEAR").ok().and_then(|v| v.parse::<f64>().ok()).map_or(0, |y| y as i32),
+            false,
+        ),
+    };
     let mut fg = [[0.0f64; 2]; 4];
     let mut ay = [[0.0f64; 6]; 4];
     // The burner proof: [his teammates' catches under 10 air yards, their
@@ -1328,7 +1338,10 @@ fn main() {
                 *m.entry("oob_run").or_default() += oob;
             }
         }
+        // A kickoff after a safety is a free kick from the 20.
+        let mut last_safety = false;
         for p in &s.plays {
+            let free_kick = std::mem::replace(&mut last_safety, p.safety);
             let kick = matches!(
                 p.kind,
                 PlayType::Kickoff | PlayType::Punt | PlayType::FieldGoal | PlayType::ExtraPoint | PlayType::TwoPoint
@@ -1661,6 +1674,18 @@ fn main() {
                 PlayType::Kickoff => {
                     *m.entry("kickoffs").or_default() += 1.0;
                     *m.entry("ko_tb").or_default() += p.touchback as u8 as f64;
+                    *m.entry("ko_fc").or_default() += p.fair_catch as u8 as f64;
+                    // Caught in the field of play inside the 25: where the
+                    // kick came down, from the book's kickoff line or the 20
+                    // after a safety (a kickoff a foul moved reads wrong;
+                    // they are few).
+                    let from = if free_kick { 20.0 } else { ko_book.kickoff_from };
+                    let land = 100.0 - from - p.kick_distance;
+                    let caught = p.fair_catch || p.returner.is_some() && !p.touchback;
+                    if p.call == "kickoff" && caught && (0.0..25.0).contains(&land) {
+                        *m.entry("ko_in25").or_default() += 1.0;
+                        *m.entry("ko_in25_fc").or_default() += p.fair_catch as u8 as f64;
+                    }
                 }
                 _ => {}
             }
@@ -2046,6 +2071,22 @@ fn main() {
         row(name, g(k) / g("punt_kicked").max(1.0), Some(real));
     }
     row("kickoff touchback", g("ko_tb") / g("kickoffs"), Some(0.22));
+    // Kickoffs fair caught (engine gaps item 19) against the book the games
+    // play under, of every kickoff and of the kicks caught in the field of
+    // play inside the 25 (fair caught or returned): FBS from 2018 0.128 and
+    // 0.279 (cfbfastR 2025, the play text where it names the fair catch:
+    // the older feed writes most of them as a bare kick); the NFL in 2023
+    // (AFM_YEAR=2023) 0.034 and 0.185 (nflverse). None where a fair catch
+    // is the spot of the catch (the NFL in 2022: 0 of 2,698) and none under
+    // the NFL's kickoff since 2024 (2025: 0.0007, free kicks after a
+    // safety); no high school count.
+    let (fc_all, fc_in25) = match level {
+        Level::FBS if ko_book.fair_catch_touchback => (Some(0.128), Some(0.279)),
+        Level::NFL if ko_book.fair_catch_touchback => (Some(0.034), Some(0.185)),
+        _ => (None, None),
+    };
+    row("kickoff fair catch", g("ko_fc") / g("kickoffs"), fc_all);
+    row("  of kicks caught inside the 25", g("ko_in25_fc") / g("ko_in25").max(1.0), fc_in25);
     // Pressure as PFR counts it (ab_real.json means, 2018-25): the passer
     // pressured on 22.2% of dropbacks (times pressured over play-by-play
     // dropbacks), 28.3% of those a sack. The engine's flag follows PFR's

@@ -2205,6 +2205,72 @@ Still off:
 - The sideline's sizes (11.7% of injuries back in, after about 12 plays) have no real count on file to check against.
 - Playing on hurt or back in costs nothing past the game, the sideline reads only the injury and his toughness, and its play count runs through halftime (`GAPS.md`).
 
+## The sideline's call reads the staff, the day and the score (the sideline call lane, 2026-12-08)
+
+The target: `GAPS.md`, "The sideline call reads the injury and his toughness only", one of the engine gaps agreed on 2026-12-08. Built and measured over main 6ab127b, before the re-injury lane merged ("A weak part goes again: re-injury", below), which moved injuries a team game by under 0.3% and those of a week or more by 1% to 3%. Every size is proposed, not confirmed.
+
+What was wrong: engine gaps lane EG1 wrote the AI's call on a hurt man as one formula on the injury's true length and his toughness (`flow::apply_injuries`). Every staff read the injury exactly, the NFL's team doctors and a high school coach alike, and nothing about the game entered it: a playoff game, a close game late and a 35-point blowout got the same call, and a starter cleared in a decided game went back in to risk it again. Real sidelines decide in three steps (Creighton et al. 2010): the trainers and doctors read how bad it is as well as their skill and tools let them (no MRI on a sideline), they weigh what going back risks, and the day's stakes and the man's own wish lean the call. The day leans it less than the injury does: 67 team doctors put the injury and its risk above the game's importance and the pressure from coaches and players (Shultz et al. 2013). Then the head coach puts a cleared man back in, or keeps him out of a decided game.
+
+What's built (`game/sideline.rs`, called from `flow::apply_injuries` and `sideline_returns`):
+
+- **The staff reads the injury.** Its read is the truth times a log-normal draw, as likely too long as too short: a spread of 0.25 at the NFL (team doctors, the sideline tent and X-rays at the stadium), 0.3 at FBS, 0.35 at FCS, 0.4 at the small colleges and 0.6 at high school, where about a third of public schools have a full-time athletic trainer and a third none (Pryor et al. 2015). Each point of a team's medical staff over its level's typical department tightens it 6% (`READ_STAFF`). Whether he is cleared, and how long he sits first, read the staff's read, not the truth.
+- **Each team's medical staff on game day** (`GameTeam::medical`), in points over its level's typical department, from the world: the head of a program's or club's medical department against the level's typical head (`departments::sideline`), and a high school's trainer work against the typical school's (`departments::hs_sideline`). The test leagues and games off the world have 0, the typical staff.
+- **The day's stakes** (`talk::stakes`: the world's read of the game, else the playoffs and the season's push; plus up to 0.4 for a close game late, the moment the play callers already read). Each unit over a plain game's 0.25 adds 1.2 to the log odds of clearing him (`RISK_STAKES`), so a man read at four days goes back about half the time in a plain game and two times in three in a playoff game, and 0.2 to his own wish to play on without leaving the field (`PLAY_ON_STAKES`). Before a level's concussion rule the same lean moves the old half-the-time return.
+- **The staff's eye on a man playing hurt.** Each point over the typical department makes a week he will miss count 4% more against his playing on (`EYE_STAFF`): a sharp staff sees the limp and pulls him to be looked at.
+- **Concussions caught by the staff.** Each point catches 8% more of the ones the level's protocol misses (`CATCH_STAFF`).
+- **The head coach's hold.** A cleared man stays out while the game is decided, on the comeback read garbage time uses (`garbage::comeback_z`): none while the game is in doubt, all once the leader fully plays to end it, and between the level's two marks (`garbage::Habits::ease`). An NFL team up 21 at halftime holds about half its cleared men and up 28 nearly all; the team behind by as much does the same. Each man draws his own bar, so the same men go back in if the game comes alive again. The game's injury list marks him (`Injury::held`) and the halftime report says he was "cleared to go back, held out with the game decided".
+
+In a plain regular-season game with a typical staff and the game in doubt, the call is EG1's on the staff's read: the same chance to play on and the same chance to be cleared at the same read.
+
+How it was measured: `match_check` with `AFM_GAPS=1` on the three test leagues, seed 1, main's call against the new one on one build (a temporary switch, removed before the PR): 2,000 games at the NFL and FBS and 1,000 at high school. Then the NFL in the playoffs (`AFM_PLAYOFF=1`), every NFL team's medical staff 5 points over and 5 under (`AFM_MEDICAL`), and high schools with a full-time athletic trainer (+3.5) and with none (-4). The read-out's line "the sideline's call" is new.
+
+Plain regular-season games, typical staffs (shares of all injuries, then of the men who went off with anything but a torn ligament, a broken bone or a concussion):
+
+| seed 1 | NFL main | NFL built | FBS main | FBS built | HS main | HS built |
+|---|---|---|---|---|---|---|
+| played on | 0.325 | 0.326 | 0.329 | 0.339 | 0.332 | 0.334 |
+| went off and came back | 0.123 | 0.108 | 0.135 | 0.109 | 0.139 | 0.107 |
+| cleared, held out with the game decided | 0 | 0.022 | 0 | 0.027 | 0 | 0.034 |
+| back in after under 3 days' injury | 0.830 | 0.717 | 0.864 | 0.711 | 0.856 | 0.636 |
+| back in after 3 to 6 days' injury | 0.338 | 0.280 | 0.352 | 0.284 | 0.282 | 0.217 |
+| back in after a week or more | 0.009 | 0.010 | 0.009 | 0.015 | 0.005 | 0.020 |
+| men back in the same game, a team game | 0.241 | 0.215 | 0.244 | 0.197 | 0.155 | 0.119 |
+| points a team game | 26.47 | 26.67 | 25.60 | 25.47 | 20.67 | 20.96 |
+
+The staffs clear about as many men as main did (back in or held: NFL 13.0% of injuries against 12.3%, FBS 13.6% against 13.5%, high school 14.1% against 13.9%). The men back in the same game drop because a man cleared in a decided game stays out, most at high school, whose scores are furthest apart. The read cuts both ways: a knock read as worse keeps a man out who main put back, and a week's injury read as a knock puts one back in who main kept out, most where the read is widest (high school 2.0% of them, NFL 1.0%). Points move by the noise of changed games (a standard error of about 0.19 at the NFL and 0.35 at high school).
+
+The day (the NFL test league, typical staffs, 2,000 games, seed 1):
+
+| | plain, main | plain, built | playoffs, main | playoffs, built |
+|---|---|---|---|---|
+| played on | 0.325 | 0.326 | 0.331 | 0.414 |
+| went off and came back | 0.123 | 0.108 | 0.129 | 0.094 |
+| cleared, held out | 0 | 0.022 | 0 | 0.016 |
+| stayed on or came back | 0.448 | 0.434 | 0.460 | 0.508 |
+| a week or more's injury played on | 0.200 | 0.198 | 0.205 | 0.277 |
+| of the men who went off, back in after under 3 days | 0.830 | 0.717 | 0.841 | 0.761 |
+| 3 to 6 days | 0.338 | 0.280 | 0.354 | 0.390 |
+| a week or more | 0.009 | 0.010 | 0.008 | 0.016 |
+
+In a playoff game more men play through it and more of the men who go off come back: half of all injuries stay on the field or return (main 46% in either game, since its call never read the day).
+
+The staff (the same games; a high school's typical staff is the built column above):
+
+| | NFL typical | NFL +5 | NFL -5 | HS full-time trainer (+3.5) | HS typical | HS none (-4) |
+|---|---|---|---|---|---|---|
+| played on | 0.326 | 0.304 | 0.358 | 0.312 | 0.334 | 0.363 |
+| a week or more's injury played on | 0.198 | 0.165 | 0.246 | 0.186 | 0.220 | 0.259 |
+| back in after a week or more, of the men who went off | 0.010 | 0.009 | 0.015 | 0.016 | 0.020 | 0.030 |
+| concussions nobody caught | 0.092 | 0.057 | 0.130 | 0.280 | 0.395 | 0.543 |
+
+A good staff pulls the hurt men who would play on, reads a bad injury as bad and catches more concussions; a high school with no athletic trainer misses more than half its concussions on this read, where the typical school misses two in five. Main's NFL concussions nobody caught were 0.073 on the same seed: the staff's catch is the protocol's at 0 points, so the gap is the noise of changed games (two standard errors of about 0.009).
+
+What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
+
+- **The man behind him** (medium): the call weighs a starter the same whether his backup is a big drop or about as good.
+- **The head coach's sway** (low): the call never reads the head coach himself, who leans on the doctors more where they work for the club.
+- **One read** (low): the staff reads the injury once, when he goes off, where real sidelines read in steps (the field, the tent, X-rays in the locker room).
+
 ## Where picks and breakups come from (scheme-fit lane SF5, items 15, 16 and 17, 2026-11-20)
 
 Design: `docs/design/scheme-fit.md`, items 15, 16 and 17, each by the floor: a deep defender can play the ball from depth (30+ yard throws picked 6.7% of the time, safeties 39% of the picks and about 43% behind man, the league's total held), a rusher in a block doesn't pick passes through the lane, and breakups by linebackers and defensive backs come to real (8.2 a 100 throws, picks left out). Built under Cain's proxy on 2026-11-20.
@@ -3901,71 +3967,33 @@ What it doesn't fix (`GAPS.md`, both not traced, each its own lane since a fix c
 - **The protection's star is mostly film noise**, so a star's pull on his partners is small and random.
 - **Rushers are doubled more than real at the top of the list**, most likely through the spare man's help.
 
-## The sideline's call reads the staff, the day and the score (the sideline call lane, 2026-12-08)
+## The kickoff fair catch as the returner's call (engine gaps item 19, 2026-12-08)
 
-The target: `GAPS.md`, "The sideline call reads the injury and his toughness only", one of the engine gaps agreed on 2026-12-08. Built and measured over main 6ab127b, before the re-injury lane (above) merged, which moved injuries a team game by under 0.3% and those of a week or more by 1% to 3%. Every size is proposed, not confirmed.
+Found by the sanity check's small-bug lane (2026-12-03): under the fair-catch touchback rule (college from 2018, the NFL in 2023) a kick that came down inside the 25 was fair caught by a flat 30% roll, whatever the returner's Decisions and Return risk, the plan's return rule, the coverage or the score, and under every other rule a kickoff was never fair caught. A punt's fair catch reads all of them. The cause: `kickoff` had no returner's call for a kick in the field of play, only the kneel call in the end zone. It is built the way real returners make the call (Cain, 2026-12-08: logic answers what logic can); every size here is proposed, not confirmed.
 
-What was wrong: engine gaps lane EG1 wrote the AI's call on a hurt man as one formula on the injury's true length and his toughness (`flow::apply_injuries`). Every staff read the injury exactly, the NFL's team doctors and a high school coach alike, and nothing about the game entered it: a playoff game, a close game late and a 35-point blowout got the same call, and a starter cleared in a decided game went back in to risk it again. Real sidelines decide in three steps (Creighton et al. 2010): the trainers and doctors read how bad it is as well as their skill and tools let them (no MRI on a sideline), they weigh what going back risks, and the day's stakes and the man's own wish lean the call. The day leans it less than the injury does: 67 team doctors put the injury and its risk above the game's importance and the pressure from coaches and players (Shultz et al. 2013). Then the head coach puts a cleared man back in, or keeps him out of a decided game.
+- The call (`game/kicking.rs`, `fair_catch_call`): on a kick he can catch in the air in the field of play, where the book has a fair catch on a kickoff (college, high school and the NFL before 2024; not under the XFL's kickoff, which the UFL and the NFL from 2024 took, nor in arena football, the CFL or the 2001 XFL), he reads where the first cover man will be as the ball comes down: the kick line less 0.9 of each cover man's top speed through the hang, as `run_return` sets them going. The room in front of him is the return he expects, 36 × (1 - e^(-room / 20)) yards (`KO_RET_MAX`, `KO_RET_ROOM`), with a tenth of his Speed over 70 and 0.9 of his Return risk over the middle as the kneel call reads them, less 3.6 yards for each yard the cover man is closer than 8 (`KO_HIT`, `KO_HIT_ROOM`: the hit he takes). Against it the fair catch gives the 25 from inside it where the rule makes it a touchback, else the spot of the catch. His Decisions sharpen the call (the kneel call's width). Return risk carries the score and the stakes, the plan's return rule (bring it out +2.5, touchback and fair catch -4) and a followed kneel order's setting, so your rule, your order and his makeup all reach it.
+- A mis-hit comes off low (`kickoff`): it hangs the share of the kick's hang that it carries (0.45 to 0.7 of his leg), a line drive. Before, it hung as long as a full kick, a pop-up with the cover team on top of it, so the call fair-caught it and its returns went 2 to 6 yards. Real short kicks say which: none of the 74 NFL kicks from the 35 that came down past the 15 in 2022 and 2023 was fair caught, under either rule, and FBS returns of kicks that come down past the 15 go 6 to 13 yards. The draws are the same as before, so the NFL's games today change only on a mis-hit returned from the landing zone.
 
-What's built (`game/sideline.rs`, called from `flow::apply_injuries` and `sideline_returns`):
+The sizes come from real kicks by where they came down (cfbfastR's 2025 play text, the feed that names a kickoff's fair catch; nflverse 2022 and 2023). FBS returners fair-catch 28% of the kicks they catch in the field inside the 25, about the same at every spot from the goal line to the 25; the NFL's did 19% in 2023 and none in 2022, when the fair catch was the spot. Real returns of kicks caught at the goal line end about the 24 (FBS 2025) and three in four still come out, so a returner expects 3 to 5 yards more than he gets; the engine's college returners who bring one out from inside the 10 expect 3.5 more.
 
-- **The staff reads the injury.** Its read is the truth times a log-normal draw, as likely too long as too short: a spread of 0.25 at the NFL (team doctors, the sideline tent and X-rays at the stadium), 0.3 at FBS, 0.35 at FCS, 0.4 at the small colleges and 0.6 at high school, where about a third of public schools have a full-time athletic trainer and a third none (Pryor et al. 2015). Each point of a team's medical staff over its level's typical department tightens it 6% (`READ_STAFF`). Whether he is cleared, and how long he sits first, read the staff's read, not the truth.
-- **Each team's medical staff on game day** (`GameTeam::medical`), in points over its level's typical department, from the world: the head of a program's or club's medical department against the level's typical head (`departments::sideline`), and a high school's trainer work against the typical school's (`departments::hs_sideline`). The test leagues and games off the world have 0, the typical staff.
-- **The day's stakes** (`talk::stakes`: the world's read of the game, else the playoffs and the season's push; plus up to 0.4 for a close game late, the moment the play callers already read). Each unit over a plain game's 0.25 adds 1.2 to the log odds of clearing him (`RISK_STAKES`), so a man read at four days goes back about half the time in a plain game and two times in three in a playoff game, and 0.2 to his own wish to play on without leaving the field (`PLAY_ON_STAKES`). Before a level's concussion rule the same lean moves the old half-the-time return.
-- **The staff's eye on a man playing hurt.** Each point over the typical department makes a week he will miss count 4% more against his playing on (`EYE_STAFF`): a sharp staff sees the limp and pulls him to be looked at.
-- **Concussions caught by the staff.** Each point catches 8% more of the ones the level's protocol misses (`CATCH_STAFF`).
-- **The head coach's hold.** A cleared man stays out while the game is decided, on the comeback read garbage time uses (`garbage::comeback_z`): none while the game is in doubt, all once the leader fully plays to end it, and between the level's two marks (`garbage::Habits::ease`). An NFL team up 21 at halftime holds about half its cleared men and up 28 nearly all; the team behind by as much does the same. Each man draws his own bar, so the same men go back in if the game comes alive again. The game's injury list marks him (`Injury::held`) and the halftime report says he was "cleared to go back, held out with the game decided".
+| `match_check`, 2,000 games, seed 1 | main | lane | real |
+|---|---|---|---|
+| FBS: kicks caught inside the 25 fair caught | 0.290 | 0.252 (0.279 without mis-hits) | 0.279 |
+| FBS: kickoffs fair caught | 0.055 | 0.043 | 0.128 |
+| FBS: returns of kicks down past the 15 (15-25, 25-35) | 5.9, 1.8 | 12.8, 7.3 | 11.2, 6.2 |
+| NFL 2023: kicks caught inside the 25 fair caught | 0.311 | 0.141 (0.23 without mis-hits) | 0.185 |
+| NFL 2023: kickoffs fair caught | 0.014 | 0.006 | 0.034 |
+| NFL 2023: returns of kicks down past the 15 (15-25, 25-35) | 2.3, 1.3 | 9.5, 6.4 | 10.5, 3.7 |
+| NFL 2022 (fair catch at the spot): kickoffs fair caught | 0 | 1 in 19,000 | 0 of 2,698 |
+| FBS 2017 (the same): kicks caught inside the 25 fair caught | 0 | 0.002 | rare (the old feed hides them) |
+| high school (the same, 1,000 games): kickoffs fair caught | 0 | 0.002 | no count |
+| NFL today: kickoffs fair caught | 0 | 0 | 0.0007 (free kicks after a safety) |
 
-In a plain regular-season game with a typical staff and the game in doubt, the call is EG1's on the staff's read: the same chance to play on and the same chance to be cleared at the same read.
+By where the kick came down, FBS (lane against real, of the kicks caught there): 0.32 against 0.26 inside the 3, 0.20 against 0.30 from the 3 to the 6, 0.16 against 0.28 to the 10, 0.04 against 0.30 to the 15 and 0.01 against 0.23 from there to the 25. The engine's kicks that come down short of the goal line are deep kicks from short legs at their usual hang, or mis-hits, so the cover team is further off and the call says bring it out; real kickers drop many there on purpose with hang (sky and pooch kicks), which bring the coverage onto the catch. No AI staff kicks those (`GAPS.md`). On the deep kicks both kinds share, the call matches real; the share of every kickoff stays short of real because the engine's FBS kickers put 70% in the end zone (real 52%, also in `GAPS.md`).
 
-How it was measured: `match_check` with `AFM_GAPS=1` on the three test leagues, seed 1, main's call against the new one on one build (a temporary switch, removed before the PR): 2,000 games at the NFL and FBS and 1,000 at high school. Then the NFL in the playoffs (`AFM_PLAYOFF=1`), every NFL team's medical staff 5 points over and 5 under (`AFM_MEDICAL`), and high schools with a full-time athletic trainer (+3.5) and with none (-4). The read-out's line "the sideline's call" is new.
+Points a team game move up a little, FBS 25.60 to 25.72 and 25.69 to 25.84 (seeds 1 and 2), high school 20.67 to 20.88 and 20.29 to 20.67, the NFL in 2023 24.36 to 24.50, the NFL today 26.47 unchanged: fewer fair catches at the 25 and longer returns of short kicks start the receiving team a little further up the field. `match_check` prints the share of kicks caught inside the 25 that were fair caught under the kickoff fair catch's row, against the book the run plays (`AFM_YEAR`).
 
-Plain regular-season games, typical staffs (shares of all injuries, then of the men who went off with anything but a torn ligament, a broken bone or a concussion):
-
-| seed 1 | NFL main | NFL built | FBS main | FBS built | HS main | HS built |
-|---|---|---|---|---|---|---|
-| played on | 0.325 | 0.326 | 0.329 | 0.339 | 0.332 | 0.334 |
-| went off and came back | 0.123 | 0.108 | 0.135 | 0.109 | 0.139 | 0.107 |
-| cleared, held out with the game decided | 0 | 0.022 | 0 | 0.027 | 0 | 0.034 |
-| back in after under 3 days' injury | 0.830 | 0.717 | 0.864 | 0.711 | 0.856 | 0.636 |
-| back in after 3 to 6 days' injury | 0.338 | 0.280 | 0.352 | 0.284 | 0.282 | 0.217 |
-| back in after a week or more | 0.009 | 0.010 | 0.009 | 0.015 | 0.005 | 0.020 |
-| men back in the same game, a team game | 0.241 | 0.215 | 0.244 | 0.197 | 0.155 | 0.119 |
-| points a team game | 26.47 | 26.67 | 25.60 | 25.47 | 20.67 | 20.96 |
-
-The staffs clear about as many men as main did (back in or held: NFL 13.0% of injuries against 12.3%, FBS 13.6% against 13.5%, high school 14.1% against 13.9%). The men back in the same game drop because a man cleared in a decided game stays out, most at high school, whose scores are furthest apart. The read cuts both ways: a knock read as worse keeps a man out who main put back, and a week's injury read as a knock puts one back in who main kept out, most where the read is widest (high school 2.0% of them, NFL 1.0%). Points move by the noise of changed games (a standard error of about 0.19 at the NFL and 0.35 at high school).
-
-The day (the NFL test league, typical staffs, 2,000 games, seed 1):
-
-| | plain, main | plain, built | playoffs, main | playoffs, built |
-|---|---|---|---|---|
-| played on | 0.325 | 0.326 | 0.331 | 0.414 |
-| went off and came back | 0.123 | 0.108 | 0.129 | 0.094 |
-| cleared, held out | 0 | 0.022 | 0 | 0.016 |
-| stayed on or came back | 0.448 | 0.434 | 0.460 | 0.508 |
-| a week or more's injury played on | 0.200 | 0.198 | 0.205 | 0.277 |
-| of the men who went off, back in after under 3 days | 0.830 | 0.717 | 0.841 | 0.761 |
-| 3 to 6 days | 0.338 | 0.280 | 0.354 | 0.390 |
-| a week or more | 0.009 | 0.010 | 0.008 | 0.016 |
-
-In a playoff game more men play through it and more of the men who go off come back: half of all injuries stay on the field or return (main 46% in either game, since its call never read the day).
-
-The staff (the same games; a high school's typical staff is the built column above):
-
-| | NFL typical | NFL +5 | NFL -5 | HS full-time trainer (+3.5) | HS typical | HS none (-4) |
-|---|---|---|---|---|---|---|
-| played on | 0.326 | 0.304 | 0.358 | 0.312 | 0.334 | 0.363 |
-| a week or more's injury played on | 0.198 | 0.165 | 0.246 | 0.186 | 0.220 | 0.259 |
-| back in after a week or more, of the men who went off | 0.010 | 0.009 | 0.015 | 0.016 | 0.020 | 0.030 |
-| concussions nobody caught | 0.092 | 0.057 | 0.130 | 0.280 | 0.395 | 0.543 |
-
-A good staff pulls the hurt men who would play on, reads a bad injury as bad and catches more concussions; a high school with no athletic trainer misses more than half its concussions on this read, where the typical school misses two in five. Main's NFL concussions nobody caught were 0.073 on the same seed: the staff's catch is the protocol's at 0 points, so the gap is the noise of changed games (two standard errors of about 0.009).
-
-What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
-
-- **The man behind him** (medium): the call weighs a starter the same whether his backup is a big drop or about as good.
-- **The head coach's sway** (low): the call never reads the head coach himself, who leans on the doctors more where they work for the club.
-- **One read** (low): the staff reads the injury once, when he goes off, where real sidelines read in steps (the field, the tent, X-rays in the locker room).
+The changed FBS games tipped one row of `tape_check fbs 16 11` (`tests::tape_cues`): a long snapper away from the ball on a punt, whose Agility changed 24% of 41 snaps with the tape showing only his snap. The engine reads it where he breaks down on the returner (`Sim::pursue_cap`, half Agility), so the tape now shows a man's Agility with his Tackling where he broke down away from the ball, and the long snapper's chase after his snap (`world/scouting/film/tape.rs`, `cues_of`).
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).
