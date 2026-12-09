@@ -871,6 +871,15 @@ pub fn kickoff(
     // (0.006 before EG5 booked it: 1.7% of the test league's kickoffs, real
     // NFL 2025 1.4%, 0.072 flagged a team game; proposed, not confirmed.)
     if rng.chance(0.0042 * (1.4 - kicker.a(Attr::KickoffTechnique) / 100.0)) {
+        // One that goes out behind the goal line is a touchback under
+        // every book with an end zone (it used to be the out-of-bounds
+        // foul's spot).
+        if land_x < 0.0 && !rules.code.arena_kickoff {
+            res.touchback = true;
+            res.spot = rules.kickoff_touchback;
+            res.duration = hang;
+            return res;
+        }
         res.out_of_bounds = true;
         res.spot = super::fouls::kick_out_spot(rules, rules.kickoff_from, goal());
         res.duration = hang;
