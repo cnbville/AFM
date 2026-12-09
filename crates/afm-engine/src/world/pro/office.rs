@@ -47,6 +47,15 @@ pub struct Gm {
     pub early_extensions: f64,
 }
 
+impl Gm {
+    /// Whether the draft of `year` was his. He is hired on Black Monday,
+    /// in the January after season `since`, so the April draft that bears
+    /// that season's year came before him and his first is the next one.
+    pub fn drafted(&self, year: i32) -> bool {
+        year > self.since
+    }
+}
+
 /// An owner's hidden traits (3.11-3.17).
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Owner {
@@ -250,13 +259,44 @@ pub(crate) const HIRE_FIRED: f64 = 0.2;
 /// `GM_FIRE_RATE` per point of trust under it (proposed, not confirmed).
 pub(crate) const GM_BAR: f64 = 0.45;
 const GM_FIRE_RATE: f64 = 3.0;
+/// Trust an owner gives or takes for each letter step his GM's class sits
+/// above or below the middle (a B-) when the league grades it again three
+/// years on (`scouting::grades`, `regrade`): an A+ class is worth about a
+/// season three wins over what was expected, an F about one four under
+/// (proposed, not confirmed).
+pub(crate) const DRAFT_TRUST: f64 = 0.02;
+/// A class re-graded this bad (D+ or worse) is the reason an owner names
+/// when he lets his GM go and the coach stays.
+const DRAFT_FAIL: u8 = 9;
+
+/// The letter the league gave, this spring, to the class the club's GM
+/// drafted three years ago, if he drafted it. Read on Black Monday, when
+/// the year's label is still the season's, so this spring's draft bears
+/// `w.year` and the class it re-graded `w.year - 3`.
+pub(crate) fn his_regrade(w: &World, t: usize) -> Option<u8> {
+    let year = w.year - 3;
+    if !w.clubs.get(t)?.office.gm.drafted(year) {
+        return None;
+    }
+    let d = w.scouting.grades.drafts.iter().find(|d| d.year == year && d.regraded)?;
+    d.clubs.iter().find(|c| c.club as usize == t)?.later
+}
+
+/// What the owner's trust takes from his GM's drafts this year: the class
+/// he drafted three years ago, as the league graded it again this spring
+/// (GAPS, "GMs are never judged on their drafts"). Owners read what their
+/// GM's picks became, not how the draft looked on the weekend.
+pub(crate) fn draft_trust(w: &World, t: usize) -> f64 {
+    his_regrade(w, t).map_or(0.0, |l| DRAFT_TRUST * (super::super::scouting::grades::LATER_MID - l as f64))
+}
 
 /// The owner's call on his GM, on Black Monday after the coaches' firings
 /// (realism audit item 12): a GM whose own head coach was just fired loses
 /// trust for the hire, then a GM under the bar is fired with odds by how far
 /// under, the owner's patience and his time in the job (none in his first
 /// two seasons). A fired GM whose club also fired its head coach goes in the
-/// same sweep. One in about 30 a year is hired away or retires besides.
+/// same sweep; one whose class was just re-graded D+ or worse goes over his
+/// drafts. One in about 30 a year is hired away or retires besides.
 pub(crate) fn gm_review(w: &mut World) {
     use crate::world::coach::{Employer, Role};
     let year = w.year;
@@ -296,7 +336,13 @@ pub(crate) fn gm_review(w: &mut World) {
         };
         let p = clamp((GM_BAR - o.owner.trust) * GM_FIRE_RATE * (1.5 - o.owner.patience), 0.0, 0.95) * leash;
         if w.rng.chance(p) {
-            let why = if fired[t] > 0 { "fired with the head coach" } else { "fired after the season" };
+            let why = if fired[t] > 0 {
+                "fired with the head coach"
+            } else if his_regrade(w, t).is_some_and(|l| l >= DRAFT_FAIL) {
+                "fired over his drafts"
+            } else {
+                "fired after the season"
+            };
             replace_gm(w, t, why);
         } else if w.rng.chance(0.03) {
             replace_gm(w, t, "moved on");
@@ -311,6 +357,7 @@ pub(crate) fn fan_year(w: &mut World) {
     let Some(s) = w.nfl_season.as_ref() else { return };
     let n = s.wins.len().min(w.clubs.len());
     let games = s.weeks.len().max(16) as f64;
+    let drafts: Vec<f64> = (0..n).map(|t| draft_trust(w, t)).collect();
     for t in 0..n {
         if !s.active[t] {
             continue;
@@ -325,9 +372,10 @@ pub(crate) fn fan_year(w: &mut World) {
         // The owner's trust in his GM follows results and the fans, and
         // what he did lately counts most (realism audit item 12): the old
         // read fades toward neutral first, so credit from good years wears
-        // off in three or four seasons.
+        // off in three or four seasons. His drafts count when the league
+        // grades them again, three years on (`draft_trust`).
         let kept = TRUST_NEUTRAL + TRUST_FADE * (o.owner.trust - TRUST_NEUTRAL);
-        o.owner.trust = clamp(kept + 0.1 * over + 0.08 * o.fans, 0.0, 1.0);
+        o.owner.trust = clamp(kept + 0.1 * over + 0.08 * o.fans + drafts[t], 0.0, 1.0);
     }
 }
 

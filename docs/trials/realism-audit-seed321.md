@@ -371,7 +371,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - World: the average GM has held his job 13.9 years (real 4 to 6, from memory).
 - Likely cause: few callers of `replace_gm` (`world/pro/office.rs`); owners fire coaches, rarely the GM.
 - Touches: front offices, the NFL seat's job security, item 11.
-- Status: new.
+- Status: built 2026-11-24 (PR #645): the owner's trust fades toward neutral each year, a GM whose head coach is fired loses trust for the hire, and the GM call comes after the coaches' firings. `gm_check 0.1 20 331 8`: GM changes 2.8 a year before, 6.2 after; current GMs' years in the job mean 5.9, median 4 in July 2028 (before 11.3 and 8). GMs judged on their drafts (logic lane L1, 2026-12-09): the owner reads the class his GM drafted when the league re-grades it three years on (`office::draft_trust`); not measured on a world yet. Sizes proposed, not confirmed.
 
 **13. Too few undrafted players in the NFL.**
 - World: 27.9% of 53-man rosters went undrafted (real 40.8%, nflverse), 351 undrafted signings a year (about 550), 312 unrestricted free agents a year (about 550).

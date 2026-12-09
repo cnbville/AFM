@@ -81,10 +81,12 @@ function cdrCalls(d) {
 }
 
 screens.capitaldrive = async () => {
-  let x;
-  try { x = await api("capital_drive", {}); } catch (e) {
+  // Not your seat's page is an answer (`none`, why); a call that failed
+  // is the page's own error (pageFailed).
+  let x = await api("capital_drive", {});
+  if (x.none) {
     title("The drive", "");
-    return `<div class="pad sl cdr"><section class="cdr-card"><div class="cdr-k">Capital</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
+    return `<div class="pad sl cdr"><section class="cdr-card"><div class="cdr-k">Capital</div>${stEmpty("", esc(x.none))}</section></div>`;
   }
   title("The drive", x.program);
   const top = `<div class="cdr-top"><div class="cdr-t"><div class="cdr-k">Capital · ${esc(x.program)}</div><h1>The drive</h1></div><small class="cdr-dim">${esc(dateText(x.today))}</small></div>`;

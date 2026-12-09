@@ -48,10 +48,12 @@ const GS_COUNTER = {
 const gsReachPips = (words) => ({ "likely to keep him": 4, "better than even": 3, "a coin flip": 2, "a long shot": 1 }[words] || 0);
 
 screens.groundstaff = async (args) => {
-  let st;
-  try { st = await api("ground_staff", {}); } catch (e) {
+  // Not your seat's page is an answer (`none`, why); a call that failed
+  // is the page's own error (pageFailed).
+  let st = await api("ground_staff", {});
+  if (st.none) {
     title("Your men", "");
-    return `<div class="pad sl gs"><section class="gs-pb"><div class="gs-lab">Your men</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
+    return `<div class="pad sl gs"><section class="gs-pb"><div class="gs-lab">Your men</div>${stEmpty("", esc(st.none))}</section></div>`;
   }
   GS.faces = [];
   GS.n = st.courted.length;

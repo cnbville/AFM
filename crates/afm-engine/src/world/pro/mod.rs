@@ -2355,7 +2355,7 @@ pub(crate) fn desk_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
             if r <= 3 && seasons >= 2 && ovr < crate::career::NFL_LEVELS.starter {
                 bias -= 2.0 * gm.impatience;
             }
-            if dy < gm.since {
+            if !gm.drafted(dy) {
                 bias -= 2.0 * gm.not_my_guy;
             }
         }
