@@ -17,6 +17,28 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.834", date: "9 Dec", title: "Coach life CS1: the You page and Home's strip and 1 more",
+    notes: [
+      "Other coaches now live under the same pressure you do. Losing and a hot seat wear on them, some end up on medical leave or step away, and their families weigh on whether they'll move across the country, even for you.",
+      "Rival head coaches and coordinators carry stress through the season, and a bad stretch can end in a health scare.",
+      "A coach on medical leave misses games while his staff's best man runs the team or calls his plays.",
+      "After a doctor's warning a coach may rest the season, coach on, or step down and open his job.",
+      "A coach with a teenager in high school, a wife settled in town or a family still settling in is harder to hire away, and he'll tell you why when he says no.",
+      "Meet yourself: a new Your life page shows how you are, your week's evenings, your people and your story, and Home now shows your energy and your next night at home.",
+    ],
+  },
+  {
+    v: "0.2.832", date: "8 Dec", title: "Coach life CL6: your family in the program and 1 more",
+    notes: [
+      "When you call a game yourself, your defense now calls the other team's last-second Hail Mary too.",
+      "The other side's Hail Mary, end zone shot or lateral play at the end of a half now stops for your defense's call.",
+      "Your staff's call is shown first, as on any other snap.",
+      "The snap counts as yours on the game page and the morning after.",
+      "Your family is now part of your program: your partner hosts recruits' families on official visits, your players eat at your table on Thanksgiving, and your son can grow up to play for you.",
+      "Official visit weekends end with dinner at your house, and how your partner gets on with a recruit's family can help or hurt his decision.",
+    ],
+  },
+  {
     v: "0.2.830", date: "8 Dec", title: "Coach life CL5: home reaches work and 1 more",
     notes: [
       "Your coach's life now moves on: get engaged, marry in the offseason, raise children you name, and see your parents grow older. Home matters too, because a marriage strained by the job can end.",

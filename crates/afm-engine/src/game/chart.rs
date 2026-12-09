@@ -25,6 +25,15 @@ pub struct Rep {
     pub bpos: u8,
     #[serde(default)]
     pub dpos: u8,
+    /// How long a second blocker was on him in this block, tenths of a
+    /// second (0: never). Two blockers for `DOUBLE_TEAM` or more is a double
+    /// team as ESPN counts it (`double_team`).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub dbl: u8,
+}
+
+fn is_zero(v: &u8) -> bool {
+    *v == 0
 }
 
 /// A blocker's spot from his label.
@@ -59,6 +68,11 @@ impl Rep {
     pub const DOUBLE: u8 = 4;
     /// The blocker put him on the ground.
     pub const PANCAKE: u8 = 8;
+    /// A double team as ESPN's pass rush numbers count one (NFL Next Gen
+    /// Stats tracking): two blockers block or try to block the rusher for at
+    /// least 0.4 s, a back or a tight end counting as one of them
+    /// (`data/real-world/double_teams.json`). Tenths of a second.
+    pub const DOUBLE_TEAM: u8 = 4;
 
     pub fn pass(&self) -> bool {
         self.flags & Rep::PASS != 0
@@ -71,6 +85,12 @@ impl Rep {
     }
     pub fn pancake(&self) -> bool {
         self.flags & Rep::PANCAKE != 0
+    }
+    /// Two blockers on him for 0.4 s or more in this block (ESPN's double
+    /// team). `double` says only that a second blocker was on him when the
+    /// block ended.
+    pub fn double_team(&self) -> bool {
+        self.dbl >= Rep::DOUBLE_TEAM
     }
     pub fn secs(&self) -> f64 {
         self.t as f64 / 10.0
@@ -102,6 +122,7 @@ impl Rep {
             flags,
             bpos: blocker_code(bl),
             dpos: defender_code(dl),
+            dbl: (e.doubled * 10.0).round().clamp(0.0, 255.0) as u8,
         }
     }
 }
@@ -113,7 +134,7 @@ pub struct Rusher {
     /// The gap he rushed, from the offense's left: 0 left edge, 1 left
     /// inside, 2 middle, 3 right inside, 4 right edge.
     pub gap: u8,
-    /// `LINEMAN`, `PICKED`, `STUNT`, `CHIPPED`.
+    /// `LINEMAN`, `PICKED`, `STUNT`, `CHIPPED`, `STAR`.
     pub flags: u8,
 }
 
@@ -127,6 +148,10 @@ impl Rusher {
     /// A back or tight end chipped him on his way out (A8; saved for the
     /// promises on usage, the other team's call, never judged).
     pub const CHIPPED: u8 = 8;
+    /// The rusher the protection slid to: the plan's star (A8) or the man
+    /// your word to a lineman sent the help to. It changes nothing in the
+    /// play; the match check counts his double teams (`AFM_DOUBLES`).
+    pub const STAR: u8 = 16;
 
     pub fn stunt(&self) -> bool {
         self.flags & Rusher::STUNT != 0
@@ -136,6 +161,9 @@ impl Rusher {
     }
     pub fn chipped(&self) -> bool {
         self.flags & Rusher::CHIPPED != 0
+    }
+    pub fn star(&self) -> bool {
+        self.flags & Rusher::STAR != 0
     }
 }
 

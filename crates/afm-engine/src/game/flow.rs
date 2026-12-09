@@ -30,8 +30,10 @@ use crate::spots::{self, Spot, best_order, fill_in};
 /// not confirmed): a four-man rush becomes a stunt with the man promised
 /// to be freed up 42 in 100 times, and a blitz with the man promised to be
 /// sent on 33 in 100 four-man calls: enough that a game gives him 1 in 4
-/// (the agreed floor) in 3 of every 4 games (`tests/usage.rs`). Deep calls lean half again as much toward the
-/// man promised shots.
+/// (the agreed floor) in 3 of every 4 games (`tests/usage.rs`; on 2,000
+/// games of its teams 90% for the freed man and 83% for the sent one,
+/// 2026-12-08). Deep calls lean half again as much toward the man promised
+/// shots.
 pub const FREE_UP: f64 = 0.42;
 pub const SEND: f64 = 0.33;
 pub const SHOTS_LEAN: f64 = 0.5;
@@ -180,13 +182,13 @@ const HAIL_SHORT: f64 = 5.0;
 const CONV_EDGE: f64 = 0.02;
 const PUNT_GROSS: [f64; 4] = [46.5, 42.3, 40.0, 36.0];
 const PUNT_COST: f64 = 5.5;
-/// The defense's timeout to save time before halftime (engine gaps item 17,
-/// `after_snap_clock`): the chance at a game manager rated 0 (proposed,
-/// not confirmed).
-const Q2_STOP: f64 = 0.16;
-/// The hurry-up offense's timeout after a play in bounds: from this many
-/// seconds left in a half (it was 75; proposed, not confirmed).
-const HURRY_STOP: f64 = 100.0;
+/// A defense's timeout after a play that leaves the clock running is the
+/// real NFL habit (`tables::real_defense_timeout`) moved on its odds by
+/// this much a point of the staff's game management about its level's
+/// norm: a sharper staff stops the clock more readily (proposed, not
+/// confirmed; it was 0.4 + 0.03 a point in the fourth quarter and 0.16 +
+/// 0.02 a point before halftime, on the raw rating).
+const TIMEOUT_GM: f64 = 0.1;
 /// A staff's fake punt rides on its read of the look (engine gaps item 21):
 /// the share of punts where the return team shows it and the staff reads
 /// it in the engine (0.156, `match_check nfl 2000`), and the lift that puts
@@ -6376,6 +6378,7 @@ impl<'a> Game<'a> {
         // Fatigue (topic 6).
         for &(side, p, work) in &res.work {
             let team = if side == 0 { o } else { d };
+            self.played_hurt(team, p);
             // Lungs (Dynamic Links): five stamina points of wind (`wind`,
             // read once a game).
             let st = self.sides[team].wind[p];
@@ -6485,6 +6488,20 @@ impl<'a> Game<'a> {
         let n = self.n;
         for inj in notes.injuries.iter_mut() {
             let team = teams[inj.side];
+            // The injury he was playing on, or came back in on, made worse
+            // (engine gaps item 17): one injury on the game's list, as long
+            // as what it had left and the new damage, and the sideline
+            // calls it again as it is now.
+            let worse = if inj.again.is_some() {
+                self.res.injuries.iter().rposition(|(t, x)| *t == team && x.id == inj.id && x.kind == inj.kind)
+            } else {
+                None
+            };
+            if let Some(e) = worse {
+                let before = self.res.injuries[e].1.weeks;
+                inj.weeks += before;
+                inj.again = Some(before);
+            }
             let tough = self.sides[team].team.players[inj.p].trait20(Attr::Toughness, level);
             let w = inj.weeks;
             // The plays he sits before he goes back in; None out for the game.
@@ -6520,11 +6537,22 @@ impl<'a> Game<'a> {
                 side.out[inj.p] = true;
                 if let Some(off) = off {
                     let at = n + off.min(9999.0) as u32;
-                    let entry = Some(self.res.injuries.len());
+                    let entry = Some(worse.unwrap_or(self.res.injuries.len()));
                     side.sideline[inj.p] = Some(Sideline { at, from: n, injury: entry, check: None });
                 }
             }
-            self.res.injuries.push((team, inj.clone()));
+            match worse {
+                Some(e) => {
+                    let g = &mut self.res.injuries[e].1;
+                    if g.again.is_none() {
+                        g.again = inj.again;
+                    }
+                    g.weeks = inj.weeks;
+                    g.plays_on = inj.plays_on;
+                    g.back = None;
+                }
+                None => self.res.injuries.push((team, inj.clone())),
+            }
         }
         for &(sd, p, id) in &notes.checks {
             let team = teams[sd];
@@ -6538,6 +6566,24 @@ impl<'a> Game<'a> {
                 let at = n + (CHECK_OFF + self.exp(5.0)) as u32;
                 self.sides[team].sideline[p] = Some(Sideline { at, from: n, injury: None, check: Some(entry) });
             }
+        }
+    }
+
+    /// A snap he played on an injury, playing on hurt or back in from the
+    /// sideline (engine gaps item 17): counted on its entry, and a
+    /// concussion he plays on heals slower the longer he plays on it
+    /// (`sim::concussion_dose`). The snap he was hurt on isn't counted: the
+    /// sideline calls it after this.
+    fn played_hurt(&mut self, team: usize, p: usize) {
+        let Some(kind) = self.sides[team].hurt[p] else { return };
+        let id = self.sides[team].team.players[p].id;
+        let entry = self.res.injuries.iter_mut().rev().find(|(t, x)| *t == team && x.id == id && x.kind == kind);
+        if let Some((_, inj)) = entry {
+            if kind == InjuryKind::Concussion {
+                inj.weeks *=
+                    super::sim::concussion_dose(inj.played.saturating_add(1)) / super::sim::concussion_dose(inj.played);
+            }
+            inj.played = inj.played.saturating_add(1);
         }
     }
 
@@ -7478,56 +7524,38 @@ impl<'a> Game<'a> {
 
     /// Time from the end of one play to the next snap, and timeouts. `ready`:
     /// the seconds of it before the clock starts again on the ready signal.
-    fn after_snap_clock(&mut self, _r: &PlayRecord, ready: Option<f64>) {
+    fn after_snap_clock(&mut self, r: &PlayRecord, ready: Option<f64>) {
         let o = self.poss;
         let sit = self.situation();
-        // Defense trailing late: stop the clock with a timeout.
+        // The defense stops the clock (the clock between snaps, GAPS.md):
+        // after a play that leaves it running, a defense that hasn't given
+        // up and has a timeout calls one as real NFL defenses do, by the
+        // time left in the half, in the fourth quarter by how far it trails
+        // and whether the offense has a new set of downs, before halftime
+        // by the next down and whether the play was a run (an offense
+        // running late in the half is playing it out). Real defenses wait
+        // for the two-minute warning and spend their timeouts after it:
+        // the engine's called them from 3:00 whatever the score, the
+        // fourth quarter's at 70-85% of plays, the second's at about a
+        // third, so a run at 2:36 before halftime was followed by a snap
+        // 4 s later. A sharper staff stops it more readily (`TIMEOUT_GM`).
         if self.running && !self.ot && (self.quarter == 4 || self.quarter == 2) {
             let d = 1 - o;
-            let trailing =
-                self.diff(d) < 0 || (self.quarter == 2 && self.half_left() < 90.0 && self.diff(d) <= 0 && false);
-            let gm = self.sides[d].team.staff.game_management;
-            if trailing
-                && !self.sides[d].coach.read.concede
-                && self.quarter == 4
-                && self.half_left() < 180.0
-                && self.sides[d].timeouts > 0
-                && self.rng.chance(clamp(0.4 + 0.03 * gm, 0.4, 0.98))
-            {
-                self.sides[d].timeouts -= 1;
-                self.running = false;
-                self.recover(0.02);
-                let left = self.sides[d].timeouts;
-                self.log(d, format!("Timeout to stop the clock ({left} left)."));
-                return;
-            }
-        }
-        // The defense saves time for its own drive before halftime (engine
-        // gaps item 17: real NFL defenses called 1.35 timeouts a game in the
-        // second quarter's last 4:00, in 75% of games; the engine's none).
-        // After a play in bounds from 3:00 to 0:25 that leaves the other
-        // side on third or fourth down, or on second when it is playing the
-        // half out, a defense that hasn't given up stops the clock; a
-        // sharper staff does it more readily (proposed, not confirmed: a
-        // chance of `Q2_STOP` and 0.02 a point of game management, 0.1 to
-        // 0.7).
-        if self.running && !self.ot && self.quarter == 2 {
-            let d = 1 - o;
-            let left = self.half_left();
-            let gm = self.sides[d].team.staff.game_management;
-            if (self.down >= 3 || !sit.half_go && self.down >= 2)
-                && left > 25.0
-                && left <= 180.0
-                && self.sides[d].timeouts > 0
-                && !self.sides[d].coach.read.concede
-                && self.rng.chance(clamp(Q2_STOP + 0.02 * gm, 0.1, 0.7))
-            {
-                self.sides[d].timeouts -= 1;
-                self.running = false;
-                self.recover(0.02);
-                let left = self.sides[d].timeouts;
-                self.log(d, format!("Timeout to save time for the half ({left} left)."));
-                return;
+            let run = matches!(r.kind, PlayType::Run | PlayType::Scramble);
+            let warning = self.rules().two_minute_warning;
+            let base =
+                tables::real_defense_timeout(self.quarter, self.half_left(), self.diff(o), self.down, run, warning);
+            if base > 0.0 && self.sides[d].timeouts > 0 && !self.sides[d].coach.read.concede {
+                let gm = self.sides[d].team.staff.game_management - super::rules::coach_norm(self.rules().level);
+                if self.rng.chance(calling::lean_odds(base, TIMEOUT_GM * gm)) {
+                    self.sides[d].timeouts -= 1;
+                    self.running = false;
+                    self.recover(0.02);
+                    let left = self.sides[d].timeouts;
+                    let why = if self.quarter == 2 { "save time for the half" } else { "stop the clock" };
+                    self.log(d, format!("Timeout to {why} ({left} left)."));
+                    return;
+                }
             }
         }
         self.pace = 1.0;
@@ -7538,8 +7566,17 @@ impl<'a> Game<'a> {
             return;
         }
         let gap = if sit.hurry() {
-            // Offense trailing late uses a timeout after an in-bounds play.
-            if self.sides[o].timeouts > 0 && self.half_left() < HURRY_STOP && self.rng.chance(0.75) {
+            // The offense in the hurry-up stops the clock after a play in
+            // bounds as real NFL offenses do: rarely before 1:00, then
+            // more and more (`tables::real_offense_timeout`; it called one
+            // after 75% of such plays from 1:40, real 8-13% to 1:00, and
+            // so spent them with time to spare). Not when the chains have
+            // stopped it (college and high school first downs): it starts
+            // again on the ready signal, and the offense is at the line by
+            // then (proposed, not confirmed).
+            let warning = self.rules().two_minute_warning;
+            let p = tables::real_offense_timeout(self.quarter, self.half_left(), warning);
+            if ready.is_none() && self.sides[o].timeouts > 0 && p > 0.0 && self.rng.chance(p) {
                 self.sides[o].timeouts -= 1;
                 self.running = false;
                 let left = self.sides[o].timeouts;

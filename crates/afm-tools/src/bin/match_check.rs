@@ -11,7 +11,9 @@
 //! its teams are (realism audit item 6). On any teams: AFM_STARTERS=<points> prints the starters against
 //! the level's typical starter, AFM_TYPICAL=<spec> moves groups to him, and
 //! AFM_SEASONS=<games> reads the games as seasons (thousand-yard backs and
-//! receivers, the leaders, the Heisman voters' read).
+//! receivers, the leaders, the Heisman voters' read). AFM_DOUBLES=1 counts
+//! double teams on the pass rush as ESPN does, with the plan's star and his
+//! line mates.
 
 extern crate afm_tools;
 use afm_engine::game::stats::PlayType;
@@ -646,10 +648,11 @@ fn main() {
             if let Some(t) = env("AFM_TEMP") {
                 venue.cond.temperature = t;
             }
-            // AFM_BLITZ keeps each snap's line chart (who the protection
-            // gave each rusher at the snap); the chart only watches, and the
-            // replay setup kept with it is dropped.
-            venue.keep = std::env::var("AFM_BLITZ").is_ok();
+            // AFM_BLITZ and AFM_DOUBLES keep each snap's line chart (who the
+            // protection gave each rusher at the snap, how long two blockers
+            // were on him); the chart only watches, and the replay setup
+            // kept with it is dropped.
+            venue.keep = std::env::var("AFM_BLITZ").is_ok() || std::env::var("AFM_DOUBLES").is_ok();
             let seed = seed as u64 * 1_000_003 + g as u64;
             let mut r = match book {
                 Some((b, y)) => afm_engine::game::quick_game_book(&teams[h], &teams[a], b, y, seed, venue, false),
@@ -842,6 +845,11 @@ fn main() {
         let pairs: Vec<(usize, usize)> = (0..results.len()).map(&pair).collect();
         blitz_read(&results, &teams, &pairs);
     }
+    // AFM_DOUBLES=1: double teams on the pass rush and the plan's star.
+    if std::env::var("AFM_DOUBLES").is_ok() {
+        let pairs: Vec<(usize, usize)> = (0..results.len()).map(&pair).collect();
+        doubles_read(&results, &teams, &pairs);
+    }
     // AFM_QBRUN=1: who carries the ball, the quarterbacks' runs and
     // scrambles above all, by team and by scheme.
     if std::env::var("AFM_QBRUN").is_ok() {
@@ -992,6 +1000,16 @@ fn main() {
     }
     let n = (games * 2) as f64;
     let mut m = std::collections::BTreeMap::<&str, f64>::new();
+    // The book the games play under (AFM_YEAR), for the kickoff's line and
+    // its fair catch (engine gaps item 19).
+    let ko_book = match book {
+        Some((b, y)) => afm_engine::game::Rules::for_book(b, y),
+        None => afm_engine::game::Rules::for_year(
+            level,
+            std::env::var("AFM_YEAR").ok().and_then(|v| v.parse::<f64>().ok()).map_or(0, |y| y as i32),
+            false,
+        ),
+    };
     let mut fg = [[0.0f64; 2]; 4];
     let mut ay = [[0.0f64; 6]; 4];
     // The burner proof: [his teammates' catches under 10 air yards, their
@@ -1306,7 +1324,10 @@ fn main() {
                 *m.entry("oob_run").or_default() += oob;
             }
         }
+        // A kickoff after a safety is a free kick from the 20.
+        let mut last_safety = false;
         for p in &s.plays {
+            let free_kick = std::mem::replace(&mut last_safety, p.safety);
             let kick = matches!(
                 p.kind,
                 PlayType::Kickoff | PlayType::Punt | PlayType::FieldGoal | PlayType::ExtraPoint | PlayType::TwoPoint
@@ -1639,6 +1660,18 @@ fn main() {
                 PlayType::Kickoff => {
                     *m.entry("kickoffs").or_default() += 1.0;
                     *m.entry("ko_tb").or_default() += p.touchback as u8 as f64;
+                    *m.entry("ko_fc").or_default() += p.fair_catch as u8 as f64;
+                    // Caught in the field of play inside the 25: where the
+                    // kick came down, from the book's kickoff line or the 20
+                    // after a safety (a kickoff a foul moved reads wrong;
+                    // they are few).
+                    let from = if free_kick { 20.0 } else { ko_book.kickoff_from };
+                    let land = 100.0 - from - p.kick_distance;
+                    let caught = p.fair_catch || p.returner.is_some() && !p.touchback;
+                    if p.call == "kickoff" && caught && (0.0..25.0).contains(&land) {
+                        *m.entry("ko_in25").or_default() += 1.0;
+                        *m.entry("ko_in25_fc").or_default() += p.fair_catch as u8 as f64;
+                    }
                 }
                 _ => {}
             }
@@ -2024,6 +2057,22 @@ fn main() {
         row(name, g(k) / g("punt_kicked").max(1.0), Some(real));
     }
     row("kickoff touchback", g("ko_tb") / g("kickoffs"), Some(0.22));
+    // Kickoffs fair caught (engine gaps item 19) against the book the games
+    // play under, of every kickoff and of the kicks caught in the field of
+    // play inside the 25 (fair caught or returned): FBS from 2018 0.128 and
+    // 0.279 (cfbfastR 2025, the play text where it names the fair catch:
+    // the older feed writes most of them as a bare kick); the NFL in 2023
+    // (AFM_YEAR=2023) 0.034 and 0.185 (nflverse). None where a fair catch
+    // is the spot of the catch (the NFL in 2022: 0 of 2,698) and none under
+    // the NFL's kickoff since 2024 (2025: 0.0007, free kicks after a
+    // safety); no high school count.
+    let (fc_all, fc_in25) = match level {
+        Level::FBS if ko_book.fair_catch_touchback => (Some(0.128), Some(0.279)),
+        Level::NFL if ko_book.fair_catch_touchback => (Some(0.034), Some(0.185)),
+        _ => (None, None),
+    };
+    row("kickoff fair catch", g("ko_fc") / g("kickoffs"), fc_all);
+    row("  of kicks caught inside the 25", g("ko_in25_fc") / g("ko_in25").max(1.0), fc_in25);
     // Pressure as PFR counts it (ab_real.json means, 2018-25): the passer
     // pressured on 22.2% of dropbacks (times pressured over play-by-play
     // dropbacks), 28.3% of those a sack. The engine's flag follows PFR's
@@ -2451,6 +2500,7 @@ fn main() {
         foul_counts(&results, level);
         red_zone_counts(&results, level);
         off_script_counts(&results);
+        clock_gap_counts(&results, level);
     }
     if !burners.is_empty() {
         println!(
@@ -5799,6 +5849,7 @@ fn gaps_counts(
     }
     println!("  all   {:.3} {:.3} {:.3}", tot[0] / tg, tot[1] / tg, tot[2] / tg);
     injury_counts(results, pos_of);
+    again_counts(results);
     println!("field goals by distance (att a team game, make, blocked share):");
     for (k, e) in &fg {
         println!("  {k:<8} {:.3}  {:.3}  {:.4}", e[0] / tg, e[1] / e[0].max(1.0), e[2] / e[0].max(1.0));
@@ -6404,6 +6455,188 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
         gambits[2] / tg,
         gambits[3] / tg
     );
+}
+
+/// AFM_GAPS=1: the clock after an in-bounds run (`GAPS.md`, "The clock
+/// barely runs between some in-bounds snaps"). Every designed run or
+/// scramble that ends in bounds with no score, accepted flag or turnover,
+/// followed by the same offense's next snap in the same quarter: the share
+/// of each time of the half, the seconds to that snap and the share 2-8 s
+/// later by what stopped the clock (the offense's timeout, the defense's,
+/// the two-minute warning, the chains on a college or high school first
+/// down, a pre-snap flag, or nothing). Real: NFL regular seasons 2021-25
+/// (nflverse), counted the same way, timeouts and flags read from their own
+/// rows.
+fn clock_gap_counts(results: &[afm_engine::game::GameResult], level: Level) {
+    use afm_engine::game::stats::PlayType as PT;
+    // [normal, late, two-minute] x [runs, seconds, 2-8 s, of them: the
+    // offense's timeout, the defense's, the warning, the chains, a flag,
+    // nothing].
+    let mut c = [[0.0f64; 9]; 3];
+    for r in results {
+        let plays = &r.stats.plays;
+        for (i, a) in plays.iter().enumerate() {
+            if !matches!(a.kind, PT::Run | PT::Scramble)
+                || a.nullified
+                || a.out_of_bounds
+                || a.touchdown
+                || a.turnover
+                || a.safety
+                || a.penalties.iter().any(|p| p.4)
+            {
+                continue;
+            }
+            let Some(k) = plays[i + 1..].iter().position(|p| p.kind != PT::NoPlay) else { continue };
+            let b = &plays[i + 1 + k];
+            let snap = matches!(
+                b.kind,
+                PT::Run | PT::Pass | PT::Sack | PT::Scramble | PT::Kneel | PT::Spike | PT::Punt | PT::FieldGoal
+            );
+            if !snap || b.quarter != a.quarter || b.offense != a.offense {
+                continue;
+            }
+            let gap = a.clock - b.clock;
+            let half_left = if a.quarter % 2 == 1 && a.quarter < 5 { a.clock + 900.0 } else { a.clock };
+            let t = if half_left <= 120.0 {
+                2
+            } else if a.quarter >= 4 && half_left <= 420.0 {
+                1
+            } else {
+                0
+            };
+            let e = &mut c[t];
+            e[0] += 1.0;
+            e[1] += gap;
+            if !(2.0..=8.0).contains(&gap) {
+                continue;
+            }
+            e[2] += 1.0;
+            let (o, d) = (a.offense, 1 - a.offense);
+            let used = |s: usize| match (a.timeouts, b.timeouts) {
+                (Some(x), Some(y)) => y[s] < x[s],
+                _ => false,
+            };
+            let why = if used(o) {
+                3
+            } else if used(d) {
+                4
+            } else if level == Level::NFL && (a.quarter == 2 || a.quarter == 4) && a.clock > 120.0 && b.clock == 120.0 {
+                5
+            } else if level != Level::NFL && a.first_down {
+                6
+            } else if k > 0 {
+                7
+            } else {
+                8
+            };
+            e[why] += 1.0;
+        }
+    }
+    let nfl = level == Level::NFL;
+    // NFL 2021-25 (nflverse, regular seasons): [share of the runs, seconds
+    // to the next snap, 2-8 s, the offense's timeout, the defense's, the
+    // warning, a flag or another stop, nothing].
+    let real = [
+        [0.826, 39.2, 0.0027, 0.0000, 0.0008, 0.0009, 0.0000, 0.0010],
+        [0.107, 31.3, 0.1964, 0.0036, 0.1702, 0.0151, 0.0006, 0.0105],
+        [0.067, 21.4, 0.3906, 0.1018, 0.2991, 0.0000, 0.0002, 0.0042],
+    ];
+    let all: f64 = c.iter().map(|e| e[0]).sum();
+    println!("\nThe clock after an in-bounds run (AFM_GAPS), engine{}", if nfl { " (real NFL 2021-25)" } else { "" });
+    for (t, name) in ["normal", "late in Q4 (7:00-2:00)", "a half's last 2:00"].iter().enumerate() {
+        let e = c[t];
+        let n = e[0].max(1.0);
+        let rl = |v: f64| if nfl { format!(" ({v:.3})") } else { String::new() };
+        let rs = |v: f64| if nfl { format!(" ({v:.1})") } else { String::new() };
+        println!(
+            "  {name}: {:.3}{} of the runs, {:.1} s to the next snap{}, 2-8 s {:.3}{}: the offense's timeout {:.3}{}, the defense's {:.3}{}, the warning {:.3}{}, the chains {:.3}, a flag {:.3}{}, nothing {:.3}{}",
+            e[0] / all.max(1.0),
+            rl(real[t][0]),
+            e[1] / n,
+            rs(real[t][1]),
+            e[2] / n,
+            rl(real[t][2]),
+            e[3] / n,
+            rl(real[t][3]),
+            e[4] / n,
+            rl(real[t][4]),
+            e[5] / n,
+            rl(real[t][5]),
+            e[6] / n,
+            e[7] / n,
+            rl(real[t][6]),
+            e[8] / n,
+            rl(real[t][7]),
+        );
+    }
+    let short: f64 = c.iter().map(|e| e[2]).sum();
+    println!("  all: 2-8 s {:.3}{}", short / all.max(1.0), if nfl { " (0.049)" } else { "" });
+    // Timeouts a team game: every one (a side's count falling from one snap
+    // to the next in a half), the half's last 2:00 of the second and fourth
+    // quarters, and those after a play that left the clock running (as
+    // above, catches and sacks too) in the half's last 7:00: the defense's
+    // in the fourth quarter behind or tied and in the second, the
+    // offense's within 15 s of the play's snap in the fourth behind or tied
+    // and in the second. Real NFL 2021-25 the same way.
+    let mut t = [0.0f64; 7];
+    for r in results {
+        let plays = &r.stats.plays;
+        for (i, a) in plays.iter().enumerate() {
+            let Some(b) = plays.get(i + 1) else { continue };
+            let half = |q: u8| if q >= 5 { 3 } else { q.div_ceil(2) };
+            if let (Some(x), Some(y)) = (a.timeouts, b.timeouts)
+                && half(a.quarter) == half(b.quarter)
+            {
+                let used = f64::from(x[0].saturating_sub(y[0]) + x[1].saturating_sub(y[1]));
+                t[0] += used;
+                if (b.quarter == 2 || b.quarter == 4) && b.clock <= 120.0 {
+                    t[if b.quarter == 2 { 1 } else { 2 }] += used;
+                }
+            }
+            let ran = matches!(a.kind, PT::Run | PT::Scramble | PT::Sack) || a.kind == PT::Pass && a.complete;
+            if !ran
+                || a.nullified
+                || a.out_of_bounds
+                || a.touchdown
+                || a.turnover
+                || a.safety
+                || a.interception
+                || a.penalties.iter().any(|p| p.4)
+                || !(a.quarter == 2 || a.quarter == 4)
+                || a.clock > 420.0
+            {
+                continue;
+            }
+            let Some(k) = plays[i + 1..].iter().position(|p| p.kind != PT::NoPlay) else { continue };
+            let b = &plays[i + 1 + k];
+            if b.quarter != a.quarter || b.offense != a.offense {
+                continue;
+            }
+            let (Some(x), Some(y)) = (a.timeouts, b.timeouts) else { continue };
+            let (o, d) = (a.offense, 1 - a.offense);
+            let lead = a.score[o] - a.score[d];
+            if y[d] < x[d] && (a.quarter == 2 || lead >= 0) {
+                t[if a.quarter == 4 { 3 } else { 4 }] += 1.0;
+            }
+            if y[o] < x[o] && a.clock - b.clock <= 15.0 && (a.quarter == 2 || lead <= 0) {
+                t[if a.quarter == 4 { 5 } else { 6 }] += 1.0;
+            }
+        }
+    }
+    let tg = results.len() as f64 * 2.0;
+    let real = [3.851, 1.372, 0.794, 0.779, 0.540, 0.150, 0.578];
+    let names = [
+        "timeouts a team game",
+        "  in the second quarter's last 2:00",
+        "  in the fourth quarter's last 2:00",
+        "  the defense's after a play in bounds, Q4 behind or tied (last 7:00)",
+        "  the defense's after a play in bounds, Q2 (last 7:00)",
+        "  the offense's to stop the clock, Q4 behind or tied",
+        "  the offense's to stop the clock, Q2",
+    ];
+    for (k, name) in names.iter().enumerate() {
+        println!("  {name}: {:.3}{}", t[k] / tg, if nfl { format!(" ({:.3})", real[k]) } else { String::new() });
+    }
 }
 
 /// AFM_GAPS=1, lane EG7 (the quarterback off script): dropbacks in and out
@@ -7896,6 +8129,86 @@ fn injury_counts(
     );
 }
 
+/// Engine gaps item 17's re-injury counts (`AFM_GAPS=1`): what each kind
+/// costs a thousand men's snaps (22 a play in the log), all and a week or
+/// more, the rates a weak part multiplies; the men who played snaps on a
+/// hurt part (playing on it or back in from the sideline) and how many
+/// made it worse, with the weeks before and after; and concussions played
+/// on against those taken out at once (`sim::concussion_dose`).
+fn again_counts(results: &[afm_engine::game::GameResult]) {
+    use afm_engine::game::sim::InjuryKind as K;
+    use std::collections::BTreeMap;
+    let tg = results.len() as f64 * 2.0;
+    let snaps: f64 = results.iter().map(|r| r.stats.plays.len() as f64 * 22.0).sum::<f64>().max(1.0);
+    let mut by_kind: BTreeMap<&str, [f64; 2]> = BTreeMap::new();
+    // Men who played snaps on a hurt part: [men, snaps], and those who made
+    // it worse: [men, weeks before, weeks after], by kind too.
+    let mut on = [0.0f64; 2];
+    let mut worse = [0.0f64; 3];
+    let mut worse_kind: BTreeMap<&str, f64> = BTreeMap::new();
+    // Concussions taken out at once: [men, weeks]; played on: [men, weeks, snaps].
+    let mut conc_out = [0.0f64; 2];
+    let mut conc_on = [0.0f64; 3];
+    for r in results {
+        for (_, i) in &r.injuries {
+            let e = by_kind.entry(i.kind.name()).or_default();
+            e[0] += 1.0;
+            if i.weeks >= 1.0 {
+                e[1] += 1.0;
+            }
+            if i.played > 0 {
+                on[0] += 1.0;
+                on[1] += i.played as f64;
+            }
+            if let Some(b) = i.again {
+                worse[0] += 1.0;
+                worse[1] += b;
+                worse[2] += i.weeks;
+                *worse_kind.entry(i.kind.name()).or_default() += 1.0;
+            }
+            if i.kind == K::Concussion {
+                if i.played > 0 {
+                    conc_on[0] += 1.0;
+                    conc_on[1] += i.weeks;
+                    conc_on[2] += i.played as f64;
+                } else if !i.plays_on && i.back.is_none() {
+                    conc_out[0] += 1.0;
+                    conc_out[1] += i.weeks;
+                }
+            }
+        }
+    }
+    println!(
+        "re-injury (engine gaps item 17): each kind a thousand men's snaps, all / 1+ week; made worse in the game:"
+    );
+    for (k, e) in &by_kind {
+        println!(
+            "  {k:<18} {:.4} {:.4}  made worse {:.4} a team game",
+            e[0] * 1000.0 / snaps,
+            e[1] * 1000.0 / snaps,
+            worse_kind.get(k).copied().unwrap_or(0.0) / tg
+        );
+    }
+    let mean = |a: f64, n: f64| if n > 0.0 { a / n } else { 0.0 };
+    println!(
+        "  men who played on a hurt part {:.3} a team game ({:.1} snaps on it); made it worse {:.4} a team game ({:.3} of them), {:.2} weeks before and {:.2} after",
+        on[0] / tg,
+        mean(on[1], on[0]),
+        worse[0] / tg,
+        mean(worse[0], on[0]),
+        mean(worse[1], worse[0]),
+        mean(worse[2], worse[0])
+    );
+    println!(
+        "  concussions taken out at once {:.3} a team game, {:.2} weeks; played on {:.4} a team game ({:.1} snaps), {:.2} weeks",
+        conc_out[0] / tg,
+        mean(conc_out[1], conc_out[0]),
+        conc_on[0] / tg,
+        mean(conc_on[2], conc_on[0]),
+        mean(conc_on[1], conc_on[0])
+    );
+}
+
 /// A rate's spread between men with `min` or more tries, the binomial noise
 /// of each man's count taken out: (men, pooled rate, true sd). Each row is
 /// (hits, tries).
@@ -8210,4 +8523,285 @@ fn pick_diag(
         per(pbu_by[1] + pbu_by[2] + pbu_by[3]),
         per(drops)
     );
+}
+
+/// AFM_DOUBLES=1: double teams on the pass rush, a star rusher's pull on his
+/// partners (gap test 2026-12-05; the double-team tally lane). A double team
+/// as ESPN counts one from NFL Next Gen Stats: two blockers on a rusher for
+/// 0.4 s or more in one block, a back or tight end counting
+/// (`chart::Rep::double_team`). Each group's rushes doubled, the rusher the
+/// protection slid to (`chart::Rusher::STAR`, the plan's star) and whether
+/// he was the defense's best rusher as the plan rates them (`calling::
+/// make_plan`, `HELP_GAP`), the star's line mates on his snaps against the
+/// snaps nobody was named, and the most doubled men against ESPN's marks
+/// (`data/real-world/double_teams.json`). It reads the line chart, which
+/// only watches; a game plays the same with it.
+fn doubles_read(
+    results: &[afm_engine::game::GameResult],
+    teams: &[afm_engine::game::GameTeam],
+    pairs: &[(usize, usize)],
+) {
+    use afm_engine::game::stats::PlayType;
+    use afm_engine::positions::Position as P;
+    use afm_engine::spots::Spot;
+    use std::collections::HashMap;
+    // Each man's group (edges, interior linemen, linebackers, backs) and
+    // his rating at his group's spot, as the plan reads a rusher.
+    let group = |p: P| match p {
+        P::EDGE => Some(0),
+        P::DT => Some(1),
+        P::LB => Some(2),
+        P::CB | P::S => Some(3),
+        _ => None,
+    };
+    let who: Vec<HashMap<u32, (usize, f64)>> = teams
+        .iter()
+        .map(|t| {
+            t.players
+                .iter()
+                .filter_map(|p| {
+                    let g = group(p.position)?;
+                    let r = match g {
+                        0 => p.spot_r[Spot::EDGE.index()],
+                        1 => p.spot_r[Spot::DT.index()],
+                        _ => 0.0,
+                    };
+                    Some((p.id, (g, r)))
+                })
+                .collect()
+        })
+        .collect();
+    // The defense's best rusher of its two best edges and two best inside
+    // men, and the offense's two best tackles at left tackle (the plan's
+    // read without its film error, `flow::make_plans`).
+    let top = |t: &afm_engine::game::GameTeam, pos: P, sp: Spot, n: usize| -> Vec<(u32, f64)> {
+        let mut v: Vec<(u32, f64)> =
+            t.players.iter().filter(|p| p.position == pos).map(|p| (p.id, p.spot_r[sp.index()])).collect();
+        v.sort_by(|a, b| b.1.total_cmp(&a.1));
+        v.truncate(n);
+        v
+    };
+    let best: Vec<(u32, f64)> = teams
+        .iter()
+        .map(|t| {
+            let mut v = top(t, P::EDGE, Spot::EDGE, 2);
+            v.extend(top(t, P::DT, Spot::DT, 2));
+            v.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((0, 0.0))
+        })
+        .collect();
+    let tackles: Vec<f64> = teams
+        .iter()
+        .map(|t| {
+            let v = top(t, P::OT, Spot::LT, 2);
+            v.iter().map(|x| x.1).sum::<f64>() / v.len().max(1) as f64
+        })
+        .collect();
+    #[derive(Default, Clone, Copy)]
+    struct Cell {
+        n: f64,
+        dbl: f64,
+        two: f64,
+        chip: f64,
+        star: f64,
+        press: f64,
+        press_dbl: f64,
+        sacks: f64,
+    }
+    impl Cell {
+        fn add(&mut self, dbl: bool, two: bool, chip: bool, star: bool, press: bool, sack: f64) {
+            self.n += 1.0;
+            self.dbl += dbl as u8 as f64;
+            self.two += two as u8 as f64;
+            self.chip += chip as u8 as f64;
+            self.star += star as u8 as f64;
+            self.press += press as u8 as f64;
+            self.press_dbl += (press && dbl) as u8 as f64;
+            self.sacks += sack;
+        }
+    }
+    const GROUPS: [&str; 4] = ["edges", "interior linemen", "linebackers", "defensive backs"];
+    let mut cells = [Cell::default(); 4];
+    // The star when named, his line mates on those snaps and the line's
+    // men on snaps nobody was named, each split edges and inside men.
+    let mut star_c = [Cell::default(); 2];
+    let mut mates = [Cell::default(); 2];
+    let mut alone = [Cell::default(); 2];
+    let mut men: HashMap<(usize, u32), Cell> = HashMap::new();
+    // Dropbacks, the ones with a star named and the ones he was the best
+    // rusher, by the best rusher's gap over the offense's tackles: under 0,
+    // 0-3, 3-6 and 6 points or more.
+    let mut drops = [[0.0f64; 3]; 4];
+    let mut star_edge = 0.0;
+    let mut charted = 0.0;
+    let tg = 2.0 * results.len() as f64;
+    for (g, r) in results.iter().enumerate() {
+        let (h, a) = pairs[g];
+        let ts = [h, a];
+        for p in r.stats.plays.iter().filter(|p| !p.nullified) {
+            if !matches!(p.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble) || p.rushed == 0 {
+                continue;
+            }
+            let Some(chart) = p.line.as_ref() else { continue };
+            charted += 1.0;
+            let (ot, dt) = (ts[p.offense], ts[1 - p.offense]);
+            let star = chart.rush.iter().find(|x| x.star()).map(|x| x.id);
+            let gap = best[dt].1 - tackles[ot];
+            let b = [0.0, 3.0, 6.0].iter().filter(|&&x| gap >= x).count();
+            drops[b][0] += 1.0;
+            if let Some(s) = star {
+                drops[b][1] += 1.0;
+                drops[b][2] += (s == best[dt].0) as u8 as f64;
+                star_edge += who[dt].get(&s).is_some_and(|x| x.0 == 0) as u8 as f64;
+            }
+            let share = if p.sackers.len() > 1 { 0.5 } else { 1.0 };
+            for (k, id) in p.on_field[1].iter().enumerate() {
+                if p.rushed >> k & 1 == 0 {
+                    continue;
+                }
+                let Some(&(w, _)) = who[dt].get(id) else { continue };
+                let reps = chart.reps.iter().filter(|x| x.defender == *id && x.pass());
+                let (mut dbl, mut two) = (false, false);
+                for x in reps {
+                    dbl |= x.double_team();
+                    two |= x.dbl > 0 || x.double();
+                }
+                let flags = chart.rush.iter().find(|x| x.id == *id);
+                let chip = flags.is_some_and(|x| x.chipped());
+                let is_star = flags.is_some_and(|x| x.star());
+                let sacked = p.sackers.iter().take(2).any(|s| s == id);
+                let press = p.pressures.contains(id) || p.hits.contains(id) || sacked;
+                let sack = if sacked { share } else { 0.0 };
+                cells[w].add(dbl, two, chip, is_star, press, sack);
+                men.entry((dt, *id)).or_default().add(dbl, two, chip, is_star, press, sack);
+                if w < 2 {
+                    if is_star {
+                        star_c[w].add(dbl, two, chip, true, press, sack);
+                    } else if star.is_some() {
+                        mates[w].add(dbl, two, chip, false, press, sack);
+                    } else {
+                        alone[w].add(dbl, two, chip, false, press, sack);
+                    }
+                }
+            }
+        }
+    }
+    let dt: Value = serde_json::from_str(include_str!("../../../../data/real-world/double_teams.json")).unwrap();
+    let f = |x: &Value| x.as_f64().unwrap_or(f64::NAN);
+    println!(
+        "\n=== Double teams on the pass rush (AFM_DOUBLES) {tg:.0} team games, {charted:.0} charted dropbacks ==="
+    );
+    println!(
+        "a double team as ESPN counts one (NFL Next Gen Stats): two blockers on a rusher for 0.4 s or more in one block, a back or tight end counting; a rush is a dropback he rushed on, a pressure a hurry, a hit or a sack"
+    );
+    let pct = |x: f64, n: f64| if n > 0.0 { format!("{:5.1}%", 100.0 * x / n) } else { "    –".into() };
+    let row = |label: &str, c: &Cell| {
+        println!(
+            "  {label:<34} {:6.2} | {} | {} | {} | {} | {} | {} | {:5.2}",
+            c.n / tg,
+            pct(c.dbl, c.n),
+            pct(c.two, c.n),
+            pct(c.chip, c.n),
+            pct(c.star, c.n),
+            pct(c.press - c.press_dbl, c.n - c.dbl),
+            pct(c.press_dbl, c.dbl),
+            100.0 * c.sacks / c.n.max(1.0),
+        );
+    };
+    println!(
+        "by group: rushes a team game | doubled (0.4 s+) | two blockers at all | chipped | the protection's star | pressures a rush when single | when doubled | sacks a 100 rushes"
+    );
+    for (w, name) in GROUPS.iter().enumerate() {
+        row(name, &cells[w]);
+    }
+    let named: f64 = drops.iter().map(|x| x[1]).sum();
+    let drops_n: f64 = drops.iter().map(|x| x[0]).sum();
+    println!(
+        "the protection slid to a star on {} of dropbacks; the star was the defense's best rusher (its two best edges and inside men against the offense's two best tackles, as the plan rates them before its film error) on {} of them; an edge on {}",
+        pct(named, drops_n),
+        pct(drops.iter().map(|x| x[2]).sum(), named),
+        pct(star_edge, named),
+    );
+    println!(
+        "  by the best rusher's edge over the offense's tackles: share of dropbacks | slid to a star | to the best rusher"
+    );
+    for (b, name) in ["under 0 points", "0 to 3 points", "3 to 6 points", "6 points or more"].iter().enumerate() {
+        println!(
+            "    {name:<18} {} | {} | {}",
+            pct(drops[b][0], drops_n),
+            pct(drops[b][1], drops[b][0]),
+            pct(drops[b][2], drops[b][0])
+        );
+    }
+    println!(
+        "the star and his line mates: rushes a team game | doubled | two blockers at all | chipped | the protection's star | pressures a rush when single | when doubled | sacks a 100 rushes"
+    );
+    for (w, name) in ["edges", "inside men"].iter().enumerate() {
+        row(&format!("the star, {name}"), &star_c[w]);
+        row(&format!("his line mates, {name}"), &mates[w]);
+        row(&format!("nobody named, {name}"), &alone[w]);
+    }
+    if let Some(x) = dt["partner"].as_array().and_then(|v| v.first()) {
+        println!(
+            "    real: {} beside {} in {}, doubled on under {:.0}% of his rushes (ESPN)",
+            x["player"].as_str().unwrap_or(""),
+            x["beside"].as_str().unwrap_or(""),
+            f(&x["season"]),
+            100.0 * f(&x["rate_under"])
+        );
+    }
+    // The most doubled men with a starter's rushes: ESPN's leaderboards
+    // ask about 200 pass rushes a 17-game season.
+    let per_team = tg / teams.len().max(1) as f64;
+    let min = 200.0 * per_team / 17.0;
+    println!(
+        "the most doubled men with {min:.0} rushes or more (ESPN's 200 a season over {per_team:.1} games a team): team, id, rating at his spot | rushes | doubled | the protection's star | pressures a rush | sacks"
+    );
+    for (w, key) in [(0usize, "edges"), (1, "interior")] {
+        let mut v: Vec<(&(usize, u32), &Cell)> =
+            men.iter().filter(|(k, c)| c.n >= min && who[k.0].get(&k.1).is_some_and(|x| x.0 == w)).collect();
+        v.sort_by(|a, b| (b.1.dbl / b.1.n).total_cmp(&(a.1.dbl / a.1.n)));
+        println!("  {} ({} men)", GROUPS[w], v.len());
+        for (i, (k, c)) in v.iter().take(8).enumerate() {
+            println!(
+                "    {:>2}. {:<22} {:>7} {:5.1} | {:5.0} | {} | {} | {} | {:4.1}",
+                i + 1,
+                teams[k.0].name,
+                k.1,
+                who[k.0][&k.1].1,
+                c.n,
+                pct(c.dbl, c.n),
+                pct(c.star, c.n),
+                pct(c.press, c.n),
+                c.sacks
+            );
+        }
+        let at = |r: usize| v.get(r - 1).map_or(f64::NAN, |x| 100.0 * x.1.dbl / x.1.n);
+        let mid = v.get(v.len() / 2).map_or(f64::NAN, |x| 100.0 * x.1.dbl / x.1.n);
+        println!(
+            "    doubled by rank: 1st {:.1}%, 2nd {:.1}%, 4th {:.1}%, 8th {:.1}%, 16th {:.1}%, the middle man {:.1}%",
+            at(1),
+            at(2),
+            at(4),
+            at(8),
+            at(16),
+            mid
+        );
+        let marks: Vec<String> = dt[key]
+            .as_array()
+            .map(|v| {
+                v.iter()
+                    .map(|x| {
+                        format!(
+                            "{} {:.1}% ({}, rank {})",
+                            x["player"].as_str().unwrap_or(""),
+                            100.0 * f(&x["rate"]),
+                            f(&x["season"]),
+                            f(&x["rank"])
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        println!("    real (ESPN): {}", marks.join("; "));
+    }
 }

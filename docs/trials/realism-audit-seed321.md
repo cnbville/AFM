@@ -253,6 +253,7 @@ Thread "Build realism audit item 7". Measured with `match_check hs` on the seed 
 6. **Trace 2: picks.** The world's high school passers are picked on 1.3% of throws (real high school passers about 3%, from MaxPreps' leaderboards; the NFL's real 2.3%). Part of it is the world's safeties, who carry almost no Catching at every level because a safety's overall gives it no weight. At the typical hands: 1.5%, points 20.7. Logged in `GAPS.md`, its own player-model lane.
 7. **Stopped by the stop rule** (two attempts, no landed fix). What it needs first: real high school team counts (plays, drives, yards, turnovers a game; maxpreps.com is blocked from the cloud), then a design round on what makes high schools differ.
 8. **What merged:** the measuring tool (the world's high schools in `match_check`, the season leaders against the real national ones, `AFM_SPREAD`, `AFM_STRETCH`, `AFM_LINES_ONLY`) and the real figures. No world run.
+9. **Follow-up, engine gaps topic F (2026-12-08, thread "Make high schools differ like real"):** item 9 read the real counts (`data/real-world/hs_games.json`: 45.8 plays a team game at 0.58 points a play, winners 0.86 and losers 0.29, picks on 3.9% of passes; the engine plays 55 at 0.37 with picks on 1.3%), so the engine's side is points a play and big plays, not the number of drives. Item 10 designed the world's side: `docs/design/high-school-differences.md`, lanes HS1-HS5, proposed, not confirmed.
 
 ## What was read
 
@@ -339,7 +340,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - World: 20.5 points a team game (real about 26, from memory; 15.5 at trial 10). Best sack season 82 (real about 40), best receiving season 1,601 yards (real about 2,500), most interceptions 9 (12).
 - Likely cause: not traced. Trial 10 findings 2 to 5 are still waiting for a yes or no.
 - Touches: high school games, recruits' stat lines, the high school seat.
-- Status: traced 2026-12-08 (thread "Build realism audit item 7"), not built, by the stop rule. The losers score at real and the winners don't: the schools are too alike and the engine's high school game turns a gap into points weakly. See "Decisions taken for Cain under his proxy (high school scoring, 2026-12-08)" above and `GAPS.md`.
+- Status: traced 2026-12-08 (thread "Build realism audit item 7"), not built, by the stop rule. The losers score at real and the winners don't: the schools are too alike and the engine's high school game turns a gap into points weakly. See "Decisions taken for Cain under his proxy (high school scoring, 2026-12-08)" above and `GAPS.md`. The real counts were read and the world's side designed the same day (engine gaps topic F, items 9 and 10; `docs/design/high-school-differences.md`).
 
 **8. The best FBS receivers draw too little.**
 - World: 17 thousand-yard receivers a year (real 28 to 33). Among receivers with 25+ catches the 90th percentile is 834 yards (real 922) and the 99th 1,183 (1,353).

@@ -1,0 +1,97 @@
+{
+ "source": "ESPN 300, class of 2026 (www.espn.com recruiting player rankings, read 2026-12-08); base rate: MaxPreps' 2026 varsity football team list (17,228 team pages, 8-man and 6-man teams included)",
+ "note": "Private means the school's name reads as private (see the script); it undercounts private schools with plain names.",
+ "recruits": 300,
+ "high_schools": 248,
+ "schools_with_2_plus": 38,
+ "recruits_at_schools_with_2_plus": 90,
+ "most_at_one_school": [
+  {
+   "school": "Mater Dei High School",
+   "state": "CA",
+   "recruits": 6
+  },
+  {
+   "school": "IMG Academy",
+   "state": "FL",
+   "recruits": 5
+  },
+  {
+   "school": "St. Frances Academy",
+   "state": "MD",
+   "recruits": 3
+  },
+  {
+   "school": "Sierra Canyon High School",
+   "state": "CA",
+   "recruits": 3
+  },
+  {
+   "school": "Jackson High School",
+   "state": "AL",
+   "recruits": 3
+  },
+  {
+   "school": "Miami Northwestern High School",
+   "state": "FL",
+   "recruits": 3
+  },
+  {
+   "school": "Edna Karr High School",
+   "state": "LA",
+   "recruits": 3
+  },
+  {
+   "school": "Douglas County High School",
+   "state": "GA",
+   "recruits": 3
+  },
+  {
+   "school": "Harrisburg High School",
+   "state": "PA",
+   "recruits": 3
+  }
+ ],
+ "private_name_share": 0.223,
+ "private_name_share_top_100": 0.26,
+ "maxpreps_teams": 17228,
+ "maxpreps_private_name_share": 0.152,
+ "by_state_top_8": [
+  [
+   "FL",
+   44
+  ],
+  [
+   "TX",
+   39
+  ],
+  [
+   "GA",
+   34
+  ],
+  [
+   "CA",
+   30
+  ],
+  [
+   "MS",
+   13
+  ],
+  [
+   "NC",
+   13
+  ],
+  [
+   "AL",
+   13
+  ],
+  [
+   "OH",
+   12
+  ]
+ ],
+ "random_in_state_schools_with_2_plus": {
+  "mean": 4.8,
+  "p95": 8
+ }
+}

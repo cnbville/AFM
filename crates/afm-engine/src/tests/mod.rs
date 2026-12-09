@@ -150,6 +150,7 @@ mod recap;
 mod recruit_budget;
 mod recruit_case;
 mod recruit_reach;
+mod reinjury;
 mod review;
 mod roles;
 mod rooms;
