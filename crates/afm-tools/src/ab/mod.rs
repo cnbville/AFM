@@ -655,13 +655,10 @@ pub fn focus_of(base: &[Squad], who: &Who, mine: bool) -> HashSet<u32> {
 
 // ------------------------------------------------------------------ games
 
-/// The league view's pairings (as `tendency_check`): 32 teams.
+/// The league view's pairings (as `tendency_check`): every team meets
+/// every other (`crate::schedule`).
 fn pair(g: usize, n: usize) -> (usize, usize) {
-    let k = g / 2;
-    let h = (k * 7) % n;
-    let a = (k * 13 + 5) % n;
-    let a = if a == h { (a + 1) % n } else { a };
-    if g.is_multiple_of(2) { (h, a) } else { (a, h) }
+    crate::schedule::league_pair(g, n)
 }
 
 /// The "my team" view: team 0 plays every game, home and away in turn.
