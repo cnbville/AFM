@@ -206,7 +206,7 @@ fn picks(w: &World, s: &mut Scene) {
     match which {
         Sub::Family => {
             for (k, (words, _)) in own::SOURCE_TOPICS.iter().enumerate() {
-                s.pick(801 + k as u32, format!("Ask about {}", words.to_lowercase()), "Ask", "calm", "");
+                s.pick(801 + k as u32, format!("Ask about {}", crate::text::lower(words)), "Ask", "calm", "");
             }
             s.pick(806, "\"How has his health been?\"", "Ask", "calm", "");
             s.pick(809, "\"Thanks for your time.\"", "Wrap it up", "calm", "");

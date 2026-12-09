@@ -296,7 +296,7 @@ pub fn chain_sign_all(w: &World, _: &Value) -> Option<Said> {
 /// A visit you set: its kind's name and its day.
 fn visit_words(a: &Value, set: Option<afm_engine::calendar::Date>) -> (String, String) {
     let kind = a.get("kind").and_then(Value::as_str).and_then(VisitKind::from_key);
-    let k = kind.map_or("visit".to_string(), |k| k.name().to_lowercase());
+    let k = kind.map_or("visit".to_string(), |k| afm_engine::text::lower(k.name()));
     (k, set.map_or(String::new(), |d| format!(" on {}", afm_engine::calendar::date_words(d))))
 }
 
@@ -443,7 +443,7 @@ pub fn eval_athlete(w: &World, a: &Value) -> Option<Said> {
     let key = num(a, "key")?;
     let who = own::athletes(w).into_iter().find(|x| x.key == key);
     let (n, sport) = who.map_or(("him".to_string(), "his sport".to_string()), |x| {
-        (x.name.clone(), own::SPORTS[x.sport].0.to_lowercase())
+        (x.name.clone(), afm_engine::text::lower(own::SPORTS[x.sport].0))
     });
     said(
         format!("Ask {n} to come out for football?"),
@@ -919,7 +919,7 @@ pub fn cfl_offer(_: &World, a: &Value) -> Option<Said> {
 pub fn staff_offer(w: &World, a: &Value) -> Option<Said> {
     let c = num(a, "coach");
     let role = crate::lane_people::role_arg(a)
-        .map_or("the job".to_string(), |r| format!("the {} job", r.name().to_lowercase()));
+        .map_or("the job".to_string(), |r| format!("the {} job", afm_engine::text::lower(r.name())));
     let t = crate::lane_hiring::terms(a).ok();
     let cost = t.map_or(String::new(), |t| {
         format!("{} a year for {}.", money(t.salary), noun(t.years.clamp(1, 5) as usize, "year", "years"))
@@ -1035,7 +1035,7 @@ pub fn eval_review_close(w: &World, _: &Value) -> Option<Said> {
 pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
     let o = w.career.as_ref()?.market.offers.get(num(a, "k")? as usize)?;
     said(
-        format!("Take the {} job at {}?", o.role.name().to_lowercase(), market::employer_name(w, o.employer)),
+        format!("Take the {} job at {}?", afm_engine::text::lower(o.role.name()), market::employer_name(w, o.employer)),
         "You leave your job today, and every other offer on the table goes.",
         format!("{} a year for {}.", money(o.pay), noun(o.years as usize, "year", "years")),
         FINAL,

@@ -56,11 +56,7 @@ fn what_happened(h: &afm_engine::player::SeasonRecord) -> String {
     if h.games_missed > 0 {
         v.push(format!("missed {} game{}", h.games_missed, if h.games_missed == 1 { "" } else { "s" }));
     }
-    let mut s = v.join(", ");
-    if let Some(c) = s.get(..1) {
-        s = c.to_uppercase() + &s[1..];
-    }
-    s
+    afm_engine::text::upper_first(&v.join(", "))
 }
 
 /// The highest step a player reached, from the public record.
@@ -391,7 +387,7 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
         .collect();
     let level_marks = super::marks(w, views::team_of(w, p).unwrap_or(TeamRef::Nfl(0)), pos, Rated::Overall);
     let refs: Vec<Value> = [
-        level_marks.as_ref().filter(|_| tier_now < 2).map(|m| json!({ "label": format!("Typical {} starter", level_word(level_now).to_lowercase()), "v": m.starter.round() })),
+        level_marks.as_ref().filter(|_| tier_now < 2).map(|m| json!({ "label": format!("Typical {} starter", afm_engine::text::lower(level_word(level_now))), "v": m.starter.round() })),
         nfl_marks.as_ref().map(|m| json!({ "label": "Typical NFL starter", "v": m.starter.round() })),
     ]
     .into_iter()

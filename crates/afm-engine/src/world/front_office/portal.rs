@@ -515,7 +515,7 @@ fn visit_check(w: &World, id: u32, kind: VisitKind, d: Date) -> Result<(usize, u
         return Err("He's told you yes already.".into());
     }
     if t.visits.iter().any(|v| v.kind == kind && matches!(v.state, VisitState::Set | VisitState::Done)) {
-        return Err(format!("You have his {} already.", kind.name().to_lowercase()));
+        return Err(format!("You have his {} already.", crate::text::lower(kind.name())));
     }
     if t.visits.iter().any(|v| v.date == d && v.state == VisitState::Set) {
         return Err(format!("You see him on {} already.", date_text(d)));

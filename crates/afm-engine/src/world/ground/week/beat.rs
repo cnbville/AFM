@@ -32,11 +32,7 @@ impl Beat {
     /// The Monday letter's first line: "Week 16: the road opens Wednesday,
     /// the spring game is Saturday."
     pub fn line(&self) -> String {
-        let mut b = self.beat.clone();
-        if let Some(c) = b.get(0..1) {
-            b = c.to_lowercase() + &b[1..];
-        }
-        format!("Week {}: {b}.", self.week)
+        format!("Week {}: {}.", self.week, crate::text::lower_first(&self.beat))
     }
 }
 
@@ -83,7 +79,7 @@ fn period_words(w: &World, monday: Date) -> String {
             runs.push((p, k as i32));
         }
     }
-    let cap = |s: &str| s[..1].to_uppercase() + &s[1..];
+    let cap = crate::text::upper_first;
     match runs.len() {
         1 => cap(name(runs[0].0)),
         2 => {
@@ -298,12 +294,5 @@ pub fn beat(w: &World, monday: Date) -> Beat {
             Period::Contact => ("the road and home visits".into(), "Commitments", Serves::Class),
         }
     };
-    Beat { week, monday, period, on, beat: beat_cap(beat), stake: stake.to_string(), serves }
-}
-
-fn beat_cap(s: String) -> String {
-    match s.get(0..1) {
-        Some(c) => c.to_uppercase() + &s[1..],
-        None => s,
-    }
+    Beat { week, monday, period, on, beat: crate::text::upper_first(&beat), stake: stake.to_string(), serves }
 }

@@ -167,7 +167,7 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
                 Who::Coach(c) => Some(*c),
                 _ => None,
             });
-            let (n, t) = c.map_or_else(ops, |c| (w.coaches[c].name.clone(), super::takeover::cap_first(&super::facts::coach_role(w, c))));
+            let (n, t) = c.map_or_else(ops, |c| (w.coaches[c].name.clone(), crate::text::upper_first(&super::facts::coach_role(w, c))));
             (Head::Memo, n, t, s.title.clone(), vec!["Got a minute today? Something I want to run by you.".into()], STAFF)
         }
         Kind::JobCall => (

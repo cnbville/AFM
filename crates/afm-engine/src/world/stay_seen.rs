@@ -422,7 +422,7 @@ pub(crate) fn after_talk(w: &World, s: &Scene, i: usize) -> Option<String> {
         return None;
     }
     let st = Seer::new(w).read_in(w, i, 0.0, true)?;
-    Some(format!("Your staff's read now: {} ({}).", st.word.to_lowercase(), st.sure.to_lowercase()))
+    Some(format!("Your staff's read now: {} ({}).", crate::text::lower(st.word), crate::text::lower(st.sure)))
 }
 
 /// What his coach brings back from a handed stay-or-go talk you wanted to
@@ -436,16 +436,15 @@ pub(crate) fn found_out(w: &World, i: usize) -> Vec<String> {
     // He told the coach today, whatever day his talk with you was set for.
     let on = super::recruiting::intent_of(w, id).map_or(w.today, |x| x.0.max(w.today));
     if let Some(why) = super::recruiting::intent_words(w, id, on) {
-        let mut c = why.chars();
-        let why = c.next().map_or_else(String::new, |f| f.to_lowercase().collect::<String>() + c.as_str());
+        let why = crate::text::lower_first(why);
         out.push(format!("The reason he gave: {why}."));
     }
     if let Some(st) = Seer::new(w).read_in(w, i, 0.0, true) {
-        out.push(format!("Your staff's read now: {} ({}).", st.word.to_lowercase(), st.sure.to_lowercase()));
+        out.push(format!("Your staff's read now: {} ({}).", crate::text::lower(st.word), crate::text::lower(st.sure)));
         out.push(if st.keep.is_empty() {
             "What would keep him: nothing of yours, as they read it.".to_string()
         } else {
-            let keep: Vec<String> = st.keep.iter().map(|k| k.to_lowercase()).collect();
+            let keep: Vec<String> = st.keep.iter().map(|k| crate::text::lower(k)).collect();
             format!("What would keep him: {}.", keep.join(", "))
         });
     }
@@ -548,11 +547,7 @@ impl Left {
             Gone::Chose if self.keep.is_empty() => "Nothing of yours, as your staff read it".into(),
             Gone::Chose => {
                 let v: Vec<&str> = self.keep.iter().filter_map(|&k| KEEPS.get(k as usize).copied()).collect();
-                let mut s = v.join(", or ").to_lowercase();
-                if let Some(f) = s.get(..1) {
-                    s = f.to_uppercase() + &s[1..];
-                }
-                s
+                crate::text::upper_first(&crate::text::lower(&v.join(", or ")))
             }
             Gone::LastYear => "Nothing of yours: he wanted his last year somewhere else".into(),
             Gone::LevelUp => "Nothing of yours: he wanted to play a level up".into(),
@@ -567,12 +562,11 @@ impl Left {
         let kept = self.kept();
         match (self.gone, self.word()) {
             (Gone::Chose, Some(word)) => format!(
-                "Your staff's read the day he decided: {}. What might have kept him: {}{}.",
-                word.to_lowercase(),
-                kept.get(..1).map_or_else(String::new, str::to_lowercase),
-                kept.get(1..).unwrap_or("")
+                "Your staff's read the day he decided: {}. What might have kept him: {}.",
+                crate::text::lower(word),
+                crate::text::lower_first(&kept)
             ),
-            (Gone::Chose, None) => format!("What might have kept him: {}.", kept.to_lowercase()),
+            (Gone::Chose, None) => format!("What might have kept him: {}.", crate::text::lower(&kept)),
             _ => format!("{kept}."),
         }
     }

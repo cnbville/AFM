@@ -36,7 +36,7 @@ fn main() {
     // its name while he sits on it).
     let mut hot: BTreeMap<String, afm_engine::calendar::Date> = BTreeMap::new();
     // Seats carried in before the first day read here.
-    for x in &w.folk.staff.seats {
+    for x in w.folk.staff.seats.iter().filter(|x| x.at == afm_engine::world::folk::staffing::SeatAt::Nfl) {
         hot.insert(w.coaches[x.coach as usize].name.clone(), x.since);
     }
     let mut seen = w.news.len();
@@ -80,7 +80,8 @@ fn main() {
                 name.to_string()
             };
             match n.kind {
-                NewsKind::CoachSeat => {
+                // The NFL's seats only (college seats are news too since logic lane L3).
+                NewsKind::CoachSeat if n.program.is_none() => {
                     println!("  {today}  {text}");
                     if text.contains("on the hot seat in his") {
                         warmed += 1;

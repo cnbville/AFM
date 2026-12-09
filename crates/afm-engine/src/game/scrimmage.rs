@@ -269,6 +269,11 @@ pub struct Tactics {
     /// him on it (`READ_CRASH`).
     #[serde(default)]
     pub qb_legs: f64,
+    /// The offense's league's typical starting receiver, tight end and back
+    /// as the feed reads a receiver (`feed_refs`), None to read each man
+    /// against his level's typical starter.
+    #[serde(default)]
+    pub feed_ref: Option<[f64; 3]>,
 }
 
 /// The men a plan keeps a usage promise to on one snap, by player index:
@@ -310,6 +315,7 @@ impl Default for Tactics {
             learn: [0.0; 2],
             keep: KeepSnap::default(),
             qb_legs: 0.0,
+            feed_ref: None,
         }
     }
 }
@@ -1277,11 +1283,16 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 && !matches!(c.drop, Drop::Screen | Drop::Bubble)
             {
                 // Each man is read as a receiver against his own position's
-                // typical starter (scheme-fit item 25, `receiving_read`): his
+                // typical starter in his league (scheme-fit item 25, realism
+                // audit item 8, `receiving_read`): his
                 // spot rating fed a back for his running and a tight end for
                 // his blocking. (Read at the receiver's spot, tight ends and
                 // backs never looked best and receivers drew 73% of NFL
-                // targets, real 59%: minor bug 137.)
+                // targets, real 59%: minor bug 137.) Against the level's
+                // typical men the world's tight ends read better than they
+                // are among their own league's men, and a tight end was the
+                // most targeted man on 18% of the world's NFL clubs at the
+                // feed's real size (real 12.5%; 11% on the league's men).
                 // Only a man the call sends out is fed (value model gaps,
                 // 2026-12-08): a back or tight end kept in to check-release
                 // blocks first and is the passer's last resort, and real
@@ -1306,7 +1317,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     .iter()
                     .enumerate()
                     .filter(|&(_, &r)| sent_out(r))
-                    .map(|(k, &r)| (k, receiving_read(&sim, r)))
+                    .map(|(k, &r)| (k, receiving_read(&sim, r, s.tac.feed_ref)))
                     .collect();
                 by.sort_by(|a, b| b.1.total_cmp(&a.1));
                 if by.len() > 1 && by[0].0 > 0 && sim.rng.chance(feed_chance(by[0].1 - by[1].1)) {
@@ -7992,17 +8003,32 @@ fn batter(sim: &mut Sim, qb: usize, along: V2, dist: f64) -> Option<usize> {
 
 /// Feeding the best receiver (A9): the chance his first look goes to the
 /// best receiver in the progression when he isn't already first, by how
-/// much better he is (points of `receiving_read`). Real top receivers draw
-/// 25-30% of their team's targets; the engine gave the best one too few
-/// (Claude's pick, set by `match_check`).
-const FEED_BASE: f64 = 0.1;
-const FEED_PER_POINT: f64 = 0.02;
-const FEED_MAX: f64 = 0.55;
+/// much better he is (points of `receiving_read`). Sized on real targets by
+/// rank (realism audit item 8, `data/real-world/receiver_shares.json`):
+/// among a team's top five targets, real FBS teams give 32.5 / 23.8 / 18.3 /
+/// 14.1 / 11.3% and NFL clubs 32.2 / 23.6 / 17.8 / 14.5 / 11.9%; at 0.1 +
+/// 0.02 a point to 0.55 the world's FBS teams gave 30.0 / 24.4 / 20.1 /
+/// 15.9 / 9.6 and its NFL clubs 30.4 / 24.5 / 19.6 / 15.6 / 9.8, at these
+/// sizes 32.3 / 24.8 / 19.2 / 14.8 / 8.9 and 32.3 / 24.7 / 19.0 / 14.6 /
+/// 9.4 (proposed, not confirmed).
+const FEED_BASE: f64 = 0.25;
+const FEED_PER_POINT: f64 = 0.03;
+const FEED_MAX: f64 = 0.75;
 
 /// The chance the plan feeds a man who is `gap` points of
 /// `receiving_edge` better than the one it would otherwise look at first.
 pub(crate) fn feed_chance(gap: f64) -> f64 {
     clamp(FEED_BASE + FEED_PER_POINT * gap, 0.0, FEED_MAX)
+}
+
+/// A man as a receiver on one scale, every rating about the level's
+/// typical wide receiver (`match_check`'s read of who draws the targets by
+/// how good a receiver he is).
+pub fn receiving_ability(level: crate::player::Level, p: &GamePlayer) -> f64 {
+    FEED_READ
+        .iter()
+        .map(|&(a, w)| w * (p.a(a) - super::synthetic::typical_starter(level, crate::positions::Position::WR, a)))
+        .sum()
 }
 
 /// What the feed reads in a man as a receiver (scheme-fit item 25): his
@@ -8028,12 +8054,47 @@ pub(crate) fn receiving_edge(level: crate::player::Level, p: &GamePlayer) -> f64
     FEED_READ.iter().map(|&(a, w)| w * (p.a(a) - super::synthetic::typical_starter(level, p.position, a))).sum()
 }
 
-/// `receiving_edge` for the man on the field.
-fn receiving_read(sim: &Sim, r: usize) -> f64 {
+/// The feed's read of his league's typical starting receiver (the mean of
+/// its first three), tight end and back (`FEED_READ`), so a man is fed for
+/// his edge over the men his league plays with, as the calls read them
+/// (`roster_fit::LeagueMen`). None for a team with no table, or one from
+/// before a rating it reads.
+pub fn feed_refs(league: Option<&super::roster_fit::LeagueMen>) -> Option<[f64; 3]> {
+    use super::roster_fit::Slot;
+    let l = league?;
+    let at = |slots: &[Slot]| -> Option<f64> {
+        let mut t = 0.0;
+        for &(a, w) in FEED_READ.iter() {
+            let mut m = 0.0;
+            for &sl in slots {
+                m += l.get(sl, a.index() as u8)?;
+            }
+            t += w * m / slots.len() as f64;
+        }
+        Some(t)
+    };
+    Some([at(&[Slot::Wr1, Slot::Wr2, Slot::Wr3])?, at(&[Slot::Te1])?, at(&[Slot::Rb])?])
+}
+
+/// `receiving_edge` for the man on the field, against his league's typical
+/// starter at a receiver's, tight end's or back's spot when the offense has
+/// its league's men (`feed_refs`).
+fn receiving_read(sim: &Sim, r: usize, refs: Option<[f64; 3]>) -> f64 {
     // The passer's look at him, not his play (`reads`).
     #[cfg(any(test, feature = "engine-reads"))]
     let _look = super::reads::look();
-    receiving_edge(sim.level, sim.player(r))
+    use crate::positions::Position;
+    let p = sim.player(r);
+    let k = match p.position {
+        Position::WR => Some(0),
+        Position::TE => Some(1),
+        Position::RB => Some(2),
+        _ => None,
+    };
+    match (refs, k) {
+        (Some(refs), Some(k)) => FEED_READ.iter().map(|&(a, w)| w * p.a(a)).sum::<f64>() - refs[k],
+        _ => receiving_edge(sim.level, p),
+    }
 }
 
 /// The base chance he throws it away rather than force it to a covered man

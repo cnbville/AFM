@@ -158,7 +158,7 @@ fn on_the_review_day_each_light_is_the_verdict() {
     }
     // Each kind judged its own words.
     let light = |k: GoalKind| {
-        let words = crate::world::folk::takeover::cap_first(&k.words(team.level()));
+        let words = crate::text::upper_first(&k.words(team.level()));
         before.iter().find(|x| x.0 == words).map(|x| x.1).unwrap_or_else(|| panic!("{words} on the board"))
     };
     assert_eq!(light(GoalKind::Wins(8)), Light::Met, "8 wins of 8");

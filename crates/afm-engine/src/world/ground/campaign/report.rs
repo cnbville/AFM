@@ -276,11 +276,7 @@ fn why(w: &World, prog: usize, a: &goals::Aim, r: &goals::Read) -> String {
         s.push_str(&format!("; {} went to {}", w.people[i].name, w.program_name(l.2.unwrap_or(0) as usize)));
     }
     let _ = prog;
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str() + ".",
-        None => String::new(),
-    }
+    if s.is_empty() { s } else { crate::text::upper_first(&s) + "." }
 }
 
 /// Each area's contacts with its recruits by program (campus visits, home
@@ -342,7 +338,7 @@ fn paper(w: &World, prog: usize, class: i32, goals: &[GoalLine]) -> String {
         return format!(
             "The paper: \"{} said it at media days: {}. {}.\"",
             crate::world::folk::scene::your_name(w),
-            lower(&g.words),
+            crate::text::lower_first(&g.words),
             match g.verdict {
                 Verdict::Done => "He's there",
                 Verdict::Mostly => "Most of the way",
@@ -364,14 +360,6 @@ fn paper(w: &World, prog: usize, class: i32, goals: &[GoalLine]) -> String {
         }
     }
     String::new()
-}
-
-fn lower(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_lowercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
 }
 
 fn ordinal(n: u32) -> String {

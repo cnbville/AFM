@@ -17,6 +17,7 @@ use super::scene::{self, Kind, Pick, Scene, Who};
 use super::voice::{Facts, Pen, Speaker};
 use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
+use crate::text::upper_first;
 use crate::world::coach::{Employer, Role};
 use crate::world::{Stage, World};
 
@@ -985,7 +986,7 @@ fn interview_ask(w: &mut World, s: &mut Scene) {
 fn interview_open(w: &mut World, s: &mut Scene) {
     let team = s.team.unwrap_or(Team::from_employer(employer_of(s.a)));
     let names: Vec<String> =
-        panel(w, team).iter().map(|c| format!("{}, {}", c.link(), c.title.to_lowercase())).collect();
+        panel(w, team).iter().map(|c| format!("{}, {}", c.link(), crate::text::lower(&c.title))).collect();
     s.narrate(format!("Across the table: {}.", names.join(" and ")));
     interview_ask(w, s);
 }
@@ -1326,7 +1327,7 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
     let (_, half) = plan_step(w, kind as u8, 0.5);
     s.pick(
         951,
-        format!("\"Do it. {} this week.\"", cap(CASES[kind].1)),
+        format!("\"Do it. {} this week.\"", upper_first(CASES[kind].1)),
         "Agree",
         "calm",
         &format!(
@@ -1401,11 +1402,6 @@ fn case_doc(kind: usize, n: &rooms::Case) -> super::scene::Doc {
         cols: vec![String::new(), "Last game".into()],
         rows,
     }
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
 fn meeting_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {

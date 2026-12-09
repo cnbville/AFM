@@ -2627,7 +2627,7 @@ impl<'a> Game<'a> {
                     4 => self.sides[t].mem.plan.run_more = 0.08,
                     _ => {}
                 }
-                let then = crate::game::roster::IFS[k as usize].1.to_lowercase();
+                let then = crate::text::lower(crate::game::roster::IFS[k as usize].1);
                 self.log(t, format!("The plan's line: {why}, so {then}."));
                 if pc != live::PlanChange::default() {
                     self.apply_plan(t, pc);
@@ -3733,6 +3733,8 @@ impl<'a> Game<'a> {
             level: self.s.rules.level,
             los: goal() - (dist - kick_add()),
             snapper_guard: fouls::snapper_guard(self.s.rules.foul_book(), false),
+            kick_league: side.team.league.as_deref(),
+            rush_league: opp.team.league.as_deref(),
         };
         let fg = kicking::field_goal(
             &ps[k],
@@ -7019,6 +7021,7 @@ impl<'a> Game<'a> {
                 k
             },
             qb_legs: qb_legs(&self.sides[o].team.players[qb], self.s.rules.level, self.sides[o].team.league.as_deref()),
+            feed_ref: scrimmage::feed_refs(self.sides[o].team.league.as_deref()),
         };
         let snap = Snap {
             teams: [&self.sides[o].team.players, &self.sides[d].team.players],

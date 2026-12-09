@@ -9,6 +9,7 @@
 //! your players' School tab: his team, his grade and his eligibility.
 
 use afm_engine::calendar::data::{GradeCheck, hs_calendar};
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::front_office::school::{self, PROJECTS, SchoolPerson, Squad, WANTS};
 use afm_engine::world::front_office::{Duty, Owner, dollars, index_of};
@@ -114,13 +115,8 @@ fn wants_words(p: &SchoolPerson) -> String {
     if p.wants[k[0]] >= 0.55 {
         format!("Mostly {}", say(k[0]))
     } else {
-        format!("{} and {}", capital(say(k[0])), say(k[1]))
+        format!("{} and {}", upper_first(say(k[0])), say(k[1]))
     }
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 fn patience_words(p: f32) -> &'static str {
@@ -244,7 +240,7 @@ fn office(w: &World) -> Result<Value, String> {
             "line": if t.coordinator {
                 format!("Campus athletic coordinator: {} of {} periods are athletics, no classroom of your own.", t.periods, t.of_periods)
             } else {
-                format!("You teach {} {} periods a day of {}; the rest is your planning period and athletics.", t.periods, t.subject.to_lowercase(), t.of_periods)
+                format!("You teach {} {} periods a day of {}; the rest is your planning period and athletics.", t.periods, afm_engine::text::lower(&t.subject), t.of_periods)
             },
         },
         "hours": { "teach": teach, "coach": coach, "total": teach + coach, "what": what },

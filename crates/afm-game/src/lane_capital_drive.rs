@@ -18,6 +18,7 @@
 
 use afm_engine::calendar::Date;
 use afm_engine::calendar::iso;
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::capital::drive::{self, Drive, Size, Stage};
 use afm_engine::world::capital::fever::What;
@@ -79,11 +80,6 @@ fn size_key(s: Size) -> &'static str {
     }
 }
 
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
 /// The building's name on screen: "The full football building".
 fn building(x: &Drive) -> String {
     match x.size {
@@ -129,7 +125,7 @@ fn brought(w: &World, x: &Drive, made: Option<Date>, moment: Option<(What, Optio
             (What::Playoff, _) => "The playoff".into(),
             (What::BowlWin, _) => "Bowl win".into(),
             (What::RivalryWin, _) => "Rivalry win".into(),
-            (w2, _) => cap(w2.words()),
+            (w2, _) => upper_first(w2.words()),
         };
     }
     match (made, x.public_on) {
@@ -205,7 +201,7 @@ fn view(w: &World) -> Reply {
             let share = q.total / goal;
             let donor = w.capital.donor(q.donor);
             let lead = x.lead.contains(&q.donor);
-            let room = q.room.and_then(Room::from_index).map(|r| cap(r.words()));
+            let room = q.room.and_then(Room::from_index).map(|r| upper_first(r.words()));
             (
                 q.made,
                 json!({
