@@ -126,3 +126,26 @@ fn a_project_pulls_recruits_from_the_groundbreaking() {
     staff::facilities_grade_now(&mut w, low);
     assert_eq!(w.programs[low].grades[k], 99.0);
 }
+
+/// The past reads at the handover's level (logic lane L2, prestige drift):
+/// the data's FBS schools average the same number in 1995 and 2010 as in
+/// 2025, though the data holds far more projects now.
+#[test]
+fn past_numbers_read_at_the_handovers_level() {
+    let w = world();
+    let fbs: Vec<usize> = (0..w.programs.len())
+        .filter(|&i| w.programs[i].division == Division::FBS && buildings::has_buildings(&w.programs[i].real_name))
+        .collect();
+    let mean =
+        |y: i32| fbs.iter().map(|&i| buildings::number(&w.programs[i], y).unwrap()).sum::<f64>() / fbs.len() as f64;
+    let now = mean(buildings::ERA_SEASON);
+    for y in [1990, 1995, 2005, 2015] {
+        assert!((mean(y) - now).abs() < 0.03, "FBS mean {:.3} in {y} against {now:.3} in 2025", mean(y));
+    }
+    assert!(
+        buildings::era_shift(Division::FBS, 1995) > 0.1,
+        "the 1995 shift {}",
+        buildings::era_shift(Division::FBS, 1995)
+    );
+    assert_eq!(buildings::era_shift(Division::FBS, buildings::ERA_SEASON), 0.0);
+}
