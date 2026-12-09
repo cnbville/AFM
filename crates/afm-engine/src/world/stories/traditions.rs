@@ -709,7 +709,8 @@ fn wore(w: &mut World, ctx: &GameCtx, won: bool, set: &str) {
         let like = 0.25 + 0.03 * (ego - 10.0);
         let r = w.stories.rng(seed).next();
         let name = w.people[i].name.clone();
-        let f = team_fill(w, TeamKey::College(p), Fill::new()).set("name", name).set("set", set.to_lowercase());
+        let f =
+            team_fill(w, TeamKey::College(p), Fill::new()).set("name", name).set("set", crate::text::lower_first(set));
         if r < like {
             w.people[i].cal.visits.push((p as usize, d, crate::world::Visit::DropIn));
             w.kept.note_day(d, i);

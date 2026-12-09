@@ -16,6 +16,7 @@
 //! (lane CS3); the rooms' map is the campus screen's (CS1).
 
 use afm_engine::calendar::iso;
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::capital::drive::{self, Drive, Fix};
 use afm_engine::world::capital::gifts::{self, CatchKind};
@@ -59,11 +60,6 @@ fn done(w: &World, said: String) -> Reply {
     Ok(v)
 }
 
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
 fn pct(x: f64) -> i64 {
     (x * 100.0).round() as i64
 }
@@ -95,7 +91,7 @@ fn view(w: &World) -> Reply {
 
     // The building's name: a donor's if one is up, else what it is.
     let named = w.capital.names.iter().find(|n| n.drive == x.id && n.room.is_none() && n.up());
-    let title = named.map_or_else(|| cap(&x.kind), |n| cap(&n.words(w)));
+    let title = named.map_or_else(|| upper_first(&x.kind), |n| upper_first(&n.words(w)));
 
     // The timeline: ground to the day it is ready, with a year more if it was set back.
     let ground = x.ground_day.unwrap_or(today);

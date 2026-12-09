@@ -112,9 +112,7 @@ fn place_words(pos: Position, pl: &Place) -> String {
     let one = crate::lane_ratings::pos_words(pos).0;
     match (pl.role, pl.spot) {
         (PlayingTime::Starter, Some(k)) => {
-            let full = SPOTS[k].2;
-            let mut c = full.chars();
-            let low = c.next().map_or(String::new(), |f| f.to_lowercase().collect::<String>() + c.as_str());
+            let low = afm_engine::text::lower_first(SPOTS[k].2);
             format!("Starter at {low}")
         }
         (PlayingTime::Starter, None) => format!("Starter at {one}"),

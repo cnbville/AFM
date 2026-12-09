@@ -13,6 +13,7 @@
 //!
 //! Marks are cached for the season: a pool is read once a year per world.
 
+use afm_engine::text::upper_first;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -345,7 +346,7 @@ fn card(w: &World, id: u32, k: &str, (lo, hi): (u8, u8), own: bool) -> Reply {
         .map(|lm| {
             let (nw, nl) = band(&lm, lo, hi, "the starters there");
             let lw = pool_words(w, lm.pool, school);
-            json!({ "who": lw, "band": nw, "line": format!("Against {lw} starting at {one}: {}. {nl}", nw.to_lowercase()) })
+            json!({ "who": lw, "band": nw, "line": format!("Against {lw} starting at {one}: {}. {nl}", afm_engine::text::lower(&nw)) })
         });
     // His place in the class nationally, in the services' steps (overall only).
     let rank = (high_school && k == "ovr").then(|| national_rank_words(w, &m, lo, hi, one, p.class_of)).flatten();
@@ -420,7 +421,7 @@ fn job_words(m: &Member) -> String {
         Job::Coach(Role::DefensiveCoordinator) => "defensive coordinator".into(),
         Job::Coach(Role::HeadCoach) => "head coach".into(),
         Job::HsCoach => "high school assistant".into(),
-        _ => m.title.to_lowercase(),
+        _ => afm_engine::text::lower(&m.title),
     }
 }
 
@@ -676,9 +677,9 @@ fn evidence(w: &World, m: &Member) -> Vec<Value> {
                 format!(
                     "{}, {} in {}, now {}",
                     p.name,
-                    views::role_words(x.2).to_lowercase(),
+                    afm_engine::text::lower(views::role_words(x.2)),
                     x.1,
-                    p.last_role.map_or("—", |r| views::role_words(r)).to_lowercase()
+                    afm_engine::text::lower(p.last_role.map_or("—", views::role_words))
                 )
             })
             .collect();
@@ -752,7 +753,7 @@ fn detail(w: &World, m: &Member) -> Value {
         "hired": hired_words(m),
         "key": m.facets.get(k0).map(|f| f.name.to_lowercase()),
         "word": now.map(|r| sr::read_words(r.0, r.1)),
-        "sub": now.map(|r| format!("{} to {} · {}", r.0, r.1, sr::sure_words(r.0, r.1).to_lowercase())),
+        "sub": now.map(|r| format!("{} to {} · {}", r.0, r.1, afm_engine::text::lower(sr::sure_words(r.0, r.1)))),
         "weak": now.is_some_and(|r| r.1 <= 9),
         "history": history,
         "all": (0..m.facets.len()).map(|f| read_json(w, m, f)).collect::<Vec<_>>(),
@@ -811,8 +812,8 @@ fn ratings_page(w: &World, m: &Member) -> Value {
                 "class": views::class_text(w, p),
                 "from": mid(then),
                 "to": mid(now),
-                "then": views::role_words(role).to_lowercase(),
-                "now": p.last_role.map_or("—", views::role_words).to_lowercase(),
+                "then": afm_engine::text::lower(views::role_words(role)),
+                "now": afm_engine::text::lower(p.last_role.map_or("—", views::role_words)),
                 "year": year,
             }))
         })
@@ -826,7 +827,7 @@ fn ratings_page(w: &World, m: &Member) -> Value {
                 .take(5)
                 .map(|s| {
                     let years = if s.from == s.to { s.from.to_string() } else { format!("{}-{}", s.from, s.to % 100) };
-                    json!({ "years": years, "what": format!("{}, {}", cap(s.role.name()), views::employer_name(w, s.employer)) })
+                    json!({ "years": years, "what": format!("{}, {}", upper_first(s.role.name()), views::employer_name(w, s.employer)) })
                 })
                 .collect()
         })
@@ -858,7 +859,7 @@ fn ratings_page(w: &World, m: &Member) -> Value {
     });
     let k0 = m.keys.first().copied().unwrap_or(0);
     let summary = sr::now(w, m, k0).map(|(lo, hi)| {
-        let word = sr::read_words(lo, hi).to_lowercase();
+        let word = afm_engine::text::lower(&sr::read_words(lo, hi));
         let job = job_words(m);
         let good = (lo as u32 + hi as u32) >= 26;
         // Support staff have no name in the market to set it against.
@@ -926,9 +927,4 @@ fn plural_seasons(n: i32) -> String {
         1 => "one season of work".into(),
         x => format!("{x} seasons of work"),
     }
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }

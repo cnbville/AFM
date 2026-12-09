@@ -382,7 +382,7 @@ pub const PUSH_BACK: f64 = -0.45;
 fn plan_words(w: &World, m: u8, steps: f64) -> String {
     let (now, to) = crate::world::folk::dialogue::plan_step(w, m, steps);
     let pct = |x: f64| (100.0 * x).round() as i64;
-    let what = crate::world::folk::dialogue::PLAN_WORDS[m as usize].to_lowercase();
+    let what = crate::text::lower(crate::world::folk::dialogue::PLAN_WORDS[m as usize]);
     format!("{what} from {}% to {}%", pct(now), pct(to))
 }
 

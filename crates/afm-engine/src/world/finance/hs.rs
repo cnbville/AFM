@@ -373,7 +373,7 @@ pub fn start_fundraiser(w: &mut World, key: &str) -> Result<String, String> {
     let today = w.today;
     let seat = w.finance.seat_hs.as_mut().ok_or("Only a high school head coach runs fundraisers.")?;
     if seat.done.iter().any(|k| k == key) {
-        return Err(format!("You already ran the {} this year.", f.name.to_lowercase()));
+        return Err(format!("You already ran the {} this year.", crate::text::lower(f.name)));
     }
     if seat.running.len() >= 2 {
         return Err("Two fundraisers are already running; the town has only so many weekends.".into());

@@ -499,14 +499,18 @@ pub(super) fn cards(pw: &PlannedWeek, tier: Tier, counts: &[String], opener: Opt
                 .periods
                 .iter()
                 .filter(|p| p.contact.full())
-                .map(|p| p.kind.label().to_lowercase())
+                .map(|p| afm_engine::text::lower(p.kind.label()))
                 .collect::<std::collections::BTreeSet<_>>()
                 .into_iter()
                 .collect();
             let gear = d.periods.iter().map(|p| p.gear).max().map(|g| g.label()).unwrap_or("");
             json!([
                 Weekday::ALL[i].name(),
-                if m > 0 { format!("{m} ({})", what.join(", ")) } else { format!("0 · {}", gear.to_lowercase()) }
+                if m > 0 {
+                    format!("{m} ({})", what.join(", "))
+                } else {
+                    format!("0 · {}", afm_engine::text::lower(gear))
+                }
             ])
         })
         .collect();

@@ -16,6 +16,7 @@ use afm_engine::game::tables::real_fourth_go_rate;
 use afm_engine::game::{GamePlayer, PlayType, Rules};
 use afm_engine::player::Level;
 use afm_engine::positions::Position;
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::live_seat::GameRules;
 use afm_engine::world::plans;
@@ -139,7 +140,7 @@ fn grid(s: &Seat, r: &GameRules) -> (Vec<Value>, [u32; 3]) {
                     let why = if d >= 0.0 {
                         format!("Going wins {:.1} points of win chance more than {}.", d, kick.0)
                     } else {
-                        format!("{} wins {:.1} points of win chance more than going.", capital(kick.0), -d)
+                        format!("{} wins {:.1} points of win chance more than going.", upper_first(kick.0), -d)
                     };
                     json!({
                         "v": CALL[v as usize], "own": own != 0, "base": CALL[base as usize],
@@ -152,14 +153,6 @@ fn grid(s: &Seat, r: &GameRules) -> (Vec<Value>, [u32; 3]) {
         })
         .collect();
     (rows, tally)
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
 }
 
 pub(crate) fn rules_json(r: &GameRules) -> Value {

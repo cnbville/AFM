@@ -33,6 +33,7 @@ use super::{Stage, World};
 use crate::calendar::Date;
 use crate::player::PlayingTime;
 use crate::rng::clamp;
+use crate::text::upper_first;
 
 /// A department on the staff page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -683,8 +684,10 @@ pub fn members(w: &World) -> Vec<Member> {
         let known = if kept { 0.4 } else { 1.5 * warm + if interviewed { 0.6 } else { 0.0 } };
         let g = taught(w, c, role);
         let title = match role {
-            Role::PositionCoach(g) => cap(g.coach_title()),
-            Role::OffensiveCoordinator | Role::DefensiveCoordinator => format!("{}, {}", cap(role.name()), g.name()),
+            Role::PositionCoach(g) => upper_first(g.coach_title()),
+            Role::OffensiveCoordinator | Role::DefensiveCoordinator => {
+                format!("{}, {}", upper_first(role.name()), g.name())
+            }
             Role::HeadCoach => "Head coach".to_string(),
         };
         let facets = coach_facets(w, team, c, role);
@@ -718,7 +721,7 @@ pub fn members(w: &World) -> Vec<Member> {
                 let title = match a.coordinator {
                     Some(true) => format!("Offensive coordinator, {}", g.name()),
                     Some(false) => format!("Defensive coordinator, {}", g.name()),
-                    None => cap(g.coach_title()),
+                    None => upper_first(g.coach_title()),
                 };
                 v.push(Member {
                     key: hs_key(&a.name, a.since),
@@ -907,11 +910,6 @@ fn job_dept(job: Job) -> Dept {
     }
 }
 
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
 /// A coach's two key reads: a coordinator's calling and his teaching, a
 /// position coach's teaching and recruiting (a head coach's game
 /// management and scheme).
@@ -1048,7 +1046,7 @@ pub fn read_words(lo: u8, hi: u8) -> String {
         _ => 5,
     };
     if hi - lo >= 5 {
-        format!("{} to {}", W[band(lo)], W[band(hi)].to_lowercase())
+        format!("{} to {}", W[band(lo)], crate::text::lower(W[band(hi)]))
     } else {
         W[band(((lo as u32 + hi as u32) / 2) as u8)].to_string()
     }

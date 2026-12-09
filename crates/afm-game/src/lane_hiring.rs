@@ -6,6 +6,7 @@
 //! words, a room's growth is words.
 
 use afm_engine::calendar::Level as CalLevel;
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Group, Role};
 use afm_engine::world::folk::coach_look::{self, FACETS, Source};
@@ -15,7 +16,7 @@ use afm_engine::world::folk::{self as folk, Team, talks};
 use afm_engine::world::units::{self, Pool, Stat};
 use serde_json::{Value, json};
 
-use crate::lane_people::{cap, group_key, money, num, role_arg, role_key};
+use crate::lane_people::{group_key, money, num, role_arg, role_key};
 use crate::views::{self, date_text};
 use crate::{Game, Reply};
 
@@ -144,7 +145,7 @@ pub(crate) fn search(w: &World, r: Role, args: &Value) -> Value {
         .collect();
     json!({
         "role": role_key(r),
-        "roleName": cap(r.name()),
+        "roleName": upper_first(r.name()),
         "coord": coord,
         "rows": rows,
         "total": res.total,
@@ -240,7 +241,7 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
             let u = &co.units[g as usize];
             (u.seasons >= 3.0).then(|| {
                 json!({
-                    "group": cap(g.name()),
+                    "group": upper_first(g.name()),
                     "seasons": (u.seasons / 6.0).round().max(1.0),
                     "growth": growth_words(u.growth_read()),
                     "movedUp": u.moved_up.round(),
@@ -264,7 +265,7 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
                 };
                 json!({
                     "key": role_key(r),
-                    "name": cap(r.name()),
+                    "name": upper_first(r.name()),
                     "asks": money(hiring::ask(w, c, r)),
                     "asksValue": hiring::ask(w, c, r),
                     "outside": outside,
@@ -288,7 +289,7 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
     }
     let clauses: Vec<Value> = (1..=3u8)
         .flat_map(|m| (1..=2u8).map(move |r| ClauseTerm { mark: m, reward: r }))
-        .map(|t| json!({ "mark": t.mark, "reward": t.reward, "words": cap(&t.words(nfl)) }))
+        .map(|t| json!({ "mark": t.mark, "reward": t.reward, "words": upper_first(&t.words(nfl)) }))
         .collect();
     let level = staffing::level_of(w, c);
     json!({
@@ -298,7 +299,7 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
         "age": co.age_on(w.today),
         "now": staffing::now_words(w, c),
         "level": level,
-        "cameUp": cap(co.came_up.name()),
+        "cameUp": upper_first(co.came_up.name()),
         "rep": folk::rep_words(co.reputation),
         "yours": yours,
         "facets": facets,
@@ -392,7 +393,7 @@ fn watch(w: &World, args: &Value) -> Value {
                 "link": folk::coach_link(w, c),
                 "coach": c,
                 "now": staffing::now_words(w, c),
-                "group": cap(g.name()),
+                "group": upper_first(g.name()),
                 "growth": growth_words(gr),
             })
         })

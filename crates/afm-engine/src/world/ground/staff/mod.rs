@@ -269,21 +269,14 @@ pub(crate) fn memo(w: &mut World, d: Date, minute: u16, from: usize, subject: St
     use crate::world::desk::{Head, Mail};
     let you = crate::world::folk::scene::your_name(w);
     let title = match w.career.as_ref().and_then(|c| c.role) {
-        Some(r) if r != Role::HeadCoach => {
-            let s = r.name();
-            let mut c = s.chars();
-            c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
-        }
+        Some(r) if r != Role::HeadCoach => crate::text::upper_first(r.name()),
         _ => "Head Coach".to_string(),
     };
     let text: Vec<u64> = subject.bytes().map(u64::from).collect();
     let id = super::key(&[0x57AF_F00D, d.0 as u64, from as u64, super::key(&text)]);
     let name = w.coaches.get(from).map_or_else(|| "Your staff".to_string(), |c| c.name.clone());
     let role = crate::world::folk::facts::coach_role(w, from);
-    let role = {
-        let mut c = role.chars();
-        c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
-    };
+    let role = crate::text::upper_first(&role);
     let Some(c) = w.career.as_mut() else { return };
     if c.desk.has(id) {
         return;

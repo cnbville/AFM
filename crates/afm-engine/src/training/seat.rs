@@ -974,7 +974,7 @@ pub fn holdover_notes(w: &World, roster: &[usize]) -> Vec<(u32, &'static str, St
                 "position",
                 format!(
                     "is on a {} project {HOLDOVER}. It runs until you end it on his Development tab, and his other technique grows at {}% of its pace while it does",
-                    a.label().to_lowercase(),
+                    crate::text::lower(a.label()),
                     (100.0 * (1.0 - crate::progression::PROJECT_COST)).round()
                 ),
             ));
@@ -1800,7 +1800,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             super::prep::mark_out(&mut p.player.train);
         }
         if (1..=2).contains(&pr.word) && (1..=2).contains(&prev) {
-            let word = super::prep::WORDS[pr.word as usize].to_lowercase();
+            let word = crate::text::lower(super::prep::WORDS[pr.word as usize]);
             notes.push((id, "position", format!("has been {word} two weeks running: {}", pr.why())));
         }
         let spike = p.player.train.spike();
@@ -2273,7 +2273,7 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
         None => None,
     }
     .unwrap_or_default();
-    w.training.note(d, 0, "coordinator", format!("Found out: {how}. {}", upper_first(&pen)));
+    w.training.note(d, 0, "coordinator", format!("Found out: {how}. {}.", crate::text::upper_first(&pen)));
     w.news.push(crate::world::news::NewsItem {
         date: Some(d),
         at: None,
@@ -2290,14 +2290,6 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
         ),
         refs: Vec::new(),
     });
-}
-
-fn upper_first(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str() + ".",
-        None => String::new(),
-    }
 }
 
 /// Camp as news (topic 8): at an NFL club or a big program the beat

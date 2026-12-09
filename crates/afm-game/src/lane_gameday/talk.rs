@@ -148,12 +148,7 @@ fn tag_line(p: &afm_engine::game::GamePlayer, level: afm_engine::player::Level) 
     } else if p.experience >= 6.0 {
         v.push("seen it all");
     }
-    let s = v.join(", ");
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-        None => "Nothing stands out".into(),
-    }
+    if v.is_empty() { "Nothing stands out".into() } else { afm_engine::text::upper_first(&v.join(", ")) }
 }
 
 /// One sentence on what it does to him on the field.
@@ -218,7 +213,7 @@ fn unit_words(team: &GameTeam, ls: &[Landing], w: &[f64], unit: Unit) -> (String
         && worry >= 2.0
         && let Some(c) = count.iter().find(|c| c.0.worry())
     {
-        s = format!("{} {} of them: {}", s.trim_end_matches('.'), worry as u32, c.0.words().to_lowercase());
+        s = format!("{} {} of them: {}", s.trim_end_matches('.'), worry as u32, afm_engine::text::lower(c.0.words()));
         return (s, true);
     }
     (s, top.worry())
@@ -798,7 +793,7 @@ pub(crate) fn typed_room(w: &World, moment: &str) -> Result<Typed, String> {
     let (level, t) = w.seat_team().ok_or("You have no team.")?;
     let me = seat_team(w).ok_or("You have no team.")?;
     let coach = format!("{}, head coach at {}", afm_engine::world::folk::scene::your_name(w), me.name(w));
-    let lv = level_name(level).to_lowercase();
+    let lv = afm_engine::text::lower(level_name(level));
     if half {
         let l = w.live.as_ref().filter(|l| l.date == w.today).ok_or("The halftime talk opens at the break.")?;
         let mut g = l.game.clone();

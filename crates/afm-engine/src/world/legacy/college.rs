@@ -823,7 +823,7 @@ pub(crate) fn season(w: &mut World) {
                 K::PositionU,
                 g as u64,
                 name.to_string(),
-                format!("The most {} in the NFL from one school in ten years.", g.name().to_lowercase()),
+                format!("The most {} in the NFL from one school in ten years.", crate::text::lower(g.name())),
             );
             memo(
                 w,
@@ -831,7 +831,7 @@ pub(crate) fn season(w: &mut World) {
                 format!("\"{name}\""),
                 vec![format!(
                     "More {} from your school went to the NFL in ten years than from anyone. The press has a name for it: {name}.",
-                    g.name().to_lowercase()
+                    crate::text::lower(g.name())
                 )],
             );
         }
