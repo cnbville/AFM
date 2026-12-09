@@ -227,15 +227,12 @@ fn rules(w: &World, wk: &Week) -> Lever {
         };
     }
     let list = |v: &[&str]| {
-        let mut s = match v {
+        let s = match v {
             [] => String::new(),
             [a] => (*a).to_string(),
             [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
         };
-        if let Some(c) = s.get(..1) {
-            s = c.to_uppercase() + &s[1..];
-        }
-        s
+        afm_engine::text::upper_first(&s)
     };
     let state =
         if mine.is_empty() { "5 of 5 on Staff".to_string() } else { format!("{} of 5 still on Staff", on.len()) };

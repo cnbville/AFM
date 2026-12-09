@@ -13,6 +13,7 @@
 use super::{Bank, Played, World, Yr};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level};
+use crate::text::upper_first;
 use crate::world::coach::{Employer, Role};
 use crate::world::stories::TeamKey;
 use crate::world::storylines::catalogue::Rating;
@@ -358,7 +359,7 @@ fn beat_target(w: &World, team: TeamKey, you: usize) -> Option<(usize, String)> 
         }
         if let Some(t) = same_league(c) {
             let how = how.trim_end_matches('.').to_string();
-            let what = if how.is_empty() { "You know him".to_string() } else { cap(&how) };
+            let what = if how.is_empty() { "You know him".to_string() } else { upper_first(&how) };
             let on = match team {
                 TeamKey::Nfl(_) => "Twice a year.".to_string(),
                 _ => format!("{} is on the schedule every year.", super::tname(w, t)),
@@ -373,14 +374,6 @@ fn beat_target(w: &World, team: TeamKey, you: usize) -> Option<(usize, String)> 
     let name = super::tname(w, rt);
     let name = name.strip_prefix("the ").unwrap_or(&name);
     Some((c, format!("The {name} coach since {since}, and the man the fans want beaten.")))
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
 }
 
 /// Career milestones above where you stand: the next five on the level's
@@ -1165,10 +1158,7 @@ pub fn of_story<'a>(w: &'a World, s: &crate::world::storylines::Story) -> Option
 /// title, so each ambition asks its own question.
 pub fn goal(w: &World, a: &Ambition) -> String {
     let short = crate::world::stories::short_name(w, a.team);
-    let mut t = a.title.clone();
-    if let Some(c) = t.get(..1) {
-        t = c.to_lowercase() + &t[1..];
-    }
+    let t = crate::text::lower_first(&a.title);
     match a.kind {
         Kind::WinItAll if !t.starts_with("win ") => format!("win {t}"),
         Kind::Turnaround => format!("take {short} {t}"),
@@ -1773,7 +1763,7 @@ pub fn others(w: &World) -> Vec<Other> {
         _ => w.folk.goals.clone(),
     };
     if let Some(g) = goals.iter().filter(|g| g.season >= w.year - 1).max_by_key(|g| (g.season, g.set_on)) {
-        let text = cap(&g.kind.words(team.level()));
+        let text = upper_first(&g.kind.words(team.level()));
         let text = format!("{text} in {}", g.season);
         let (status, warn) = match g.met {
             Some(true) => ("met".to_string(), false),

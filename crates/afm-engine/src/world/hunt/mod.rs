@@ -418,7 +418,7 @@ pub fn heat(w: &World, h: &Hunt) -> (f64, Vec<Signal>) {
     for t in w.scouting.own.trips.iter().filter(|t| t.id == h.id && t.seen && t.date >= h.since) {
         v.push(Signal {
             date: t.date,
-            what: format!("You were seen: {}", t.kind.words().to_lowercase()),
+            what: format!("You were seen: {}", crate::text::lower(t.kind.words())),
             weight: 0.25,
         });
     }

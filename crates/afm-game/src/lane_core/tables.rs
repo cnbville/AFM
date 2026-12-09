@@ -540,7 +540,7 @@ fn leader_rows(w: &World, args: &Value, limit: usize) -> Leaders {
     let default_scope = match views::mine(w) {
         Some(TeamRef::Nfl(_) | TeamRef::Other(_)) => "nfl".to_string(),
         Some(TeamRef::HighSchool(_)) => "hs".to_string(),
-        Some(TeamRef::College(p)) => w.programs[p].division.name().to_lowercase(),
+        Some(TeamRef::College(p)) => afm_engine::text::lower(w.programs[p].division.name()),
         None => "fbs".into(),
     };
     let scope = args.get("scope").and_then(Value::as_str).map(str::to_string).unwrap_or(default_scope);

@@ -276,7 +276,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         if support >= 50.0 {
             b.stage = 2;
             b.vote = Some(election_day(year));
-            let what = b.what.to_lowercase();
+            let what = crate::text::lower_first(&b.what);
             super::story(
                 w,
                 K::BondVote,
@@ -394,7 +394,7 @@ fn bond_letter(w: &mut World, h: usize) {
             format!(
                 "The district could ask the town for a {} bond for {}.",
                 crate::world::front_office::dollars(cost),
-                what.to_lowercase()
+                crate::text::lower_first(&what)
             ),
             "If you push for it, you'll be the face of it: at the board, in the paper, at the churches.".into(),
         ],
@@ -454,7 +454,7 @@ fn vote(w: &mut World, h: usize, b: &Bond) {
             } else {
                 crate::world::finance::ProjectKind::Facility
             },
-            name: what.to_lowercase().trim_start_matches("a new ").to_string(),
+            name: crate::text::lower_first(&what).trim_start_matches("a new ").to_string(),
             cost: cost as f32,
             public: cost as f32,
             pledged: 0.0,

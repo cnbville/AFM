@@ -3,6 +3,7 @@
 //! mistakes, and the tape's own hints when you study one yourself (Cain:
 //! the same whatever the staff's rating, always true to that tape).
 
+use afm_engine::text::upper_first;
 use std::collections::HashMap;
 
 use afm_engine::rng::Rng;
@@ -432,7 +433,7 @@ pub fn hints(t: &Tape, side: u8, n: &Names) -> Vec<Hint> {
                 key: format!("def:run:{concept}"),
                 kind: "Battle",
                 unit: "their defense",
-                text: format!("{} gained {avg:.1} yards a carry against them ({m} runs).", capital(&concept)),
+                text: format!("{} gained {avg:.1} yards a carry against them ({m} runs).", upper_first(&concept)),
                 tip: format!("Their front doesn't fit {concept}: keep it on your call sheet."),
                 hit: m,
                 of: m,
@@ -686,11 +687,6 @@ pub fn hints(t: &Tape, side: u8, n: &Names) -> Vec<Hint> {
     });
     all.truncate(3);
     all
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 /// The play they called most on these snaps, and how often.

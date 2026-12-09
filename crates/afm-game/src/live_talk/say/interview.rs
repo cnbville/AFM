@@ -43,7 +43,7 @@ pub fn writer(_w: &World, s: &Scene, heard: &Heard, card: &mut Card) {
     if let Some(k) = heard.pick.checked_sub(WORRY).map(|k| k as usize).filter(|k| *k < TRAITS) {
         card.released.push(format!(
             "The coach asked him straight about what the scouts flagged: {}.",
-            TRAIT_NAMES[k].to_lowercase()
+            afm_engine::text::lower(TRAIT_NAMES[k])
         ));
     }
 }

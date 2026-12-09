@@ -23,6 +23,10 @@ use super::people::{self, Holder, Who};
 use super::standing::{self, Level};
 use crate::calendar::Date;
 use crate::calendar::short_text;
+use crate::text::{
+    Bit::{Name, Words},
+    line,
+};
 use crate::world::coach::{Employer, Role};
 use crate::world::{Stage, World};
 
@@ -643,6 +647,8 @@ fn fact(w: &World, about: usize, kid: usize, topic: Topic) -> bool {
     }
 }
 
+/// A claim opens with the program's name: inside a line it is marked as a
+/// name ("Georgia's coach told us Alabama's head coach will be gone").
 fn claim_words(topic: Topic, about: &str) -> String {
     match topic {
         Topic::Job => format!("{about}'s head coach will be gone in a year."),
@@ -771,7 +777,7 @@ pub(crate) fn run_down(w: &mut World, d: Date) {
             prog,
             fam,
             -3.0,
-            Some(format!("{}'s coach told us {}", w.programs[p].real_name, lower(&words))),
+            Some(line(&[Name(&w.programs[p].real_name), Words("'s coach told us "), Name(&words)])),
             d,
         );
         if standing::level(w, prog, Who::Coach(c)) >= Level::Known {
@@ -780,7 +786,7 @@ pub(crate) fn run_down(w: &mut World, d: Date) {
                 "{}'s {} is telling {kid}'s family that {} It settles on the facts.",
                 w.programs[p].real_name,
                 last_name(&w.coaches[m as usize].name),
-                lower(&words)
+                words
             )];
             standing::post_memo(
                 w,
@@ -793,14 +799,6 @@ pub(crate) fn run_down(w: &mut World, d: Date) {
         }
     }
     w.ground.race.run.retain(|x| x.1 >= season - 1);
-}
-
-fn lower(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_lowercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
 }
 
 /// Each day: claims whose day has come settle on the facts. A false one

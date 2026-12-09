@@ -1106,135 +1106,138 @@ document.addEventListener(
     ev.preventDefault();
     const d = el.dataset;
     const id = d.id ? Number(d.id) : undefined;
-    switch (d.fc) {
-      case "tab": S.keep[d.key].tab = d.v; render(); break;
-      case "seg": {
-        const k = S.keep[d.key];
-        k[d.f] = d.v;
-        render($(".view").scrollTop);
-        break;
-      }
-      case "pick": S.keep.fcb.sel = id; render($(".view").scrollTop); break;
-      case "mapst": S.keep.fcm.st = d.v; render($(".view").scrollTop); break;
-      case "planpos": { const k = keep("fcb", {}); k.tab = "board"; k.pos = d.v; k.cls = "next"; render(); break; }
-      case "add": fcDo("recruit_add", { id }); break;
-      case "l7sign": fcDo("chain_sign", { id }); break;
-      case "l7decline": fcDo("chain_decline", { id }); break;
-      case "l7all": fcDo("chain_sign_all", {}); break;
-      case "l7back": fcDo("chain_back", { id }); break;
-      case "l7see": go("recruit_file", { id }); break;
-      case "remove": fcDo("recruit_remove", { id }); break;
-      case "offer": fcDo("recruit_offer", { id }); break;
-      case "l7film": api("scout_ask", { id, kind: "Watch his film now" }).then((r) => { toast(r.said); render($(".view") && $(".view").scrollTop); }).catch((e) => toast(e.message || String(e))); break;
-      // The game asks first, with what it costs (lane A1).
-      case "pull": fcDo("recruit_pull", { id }); break;
-      // The fresh start's reset: every old offer, or all but the commitments.
-      case "reset": {
-        const f = FC_FRESH;
-        if (!f) break;
-        const keepC = d.keep === "1";
-        const n = keepC ? f.offers - f.commits : f.offers;
-        // The ones that leave the board leave the ticks too.
-        const gone = [...FC_ROWS.values()].filter((r) => r.inherited && r.offered && (!keepC || r.standing !== "committed")).map((r) => r.id);
-        if (await fcDo("recruit_reset", { keep_commits: keepC })) {
-          const st = S.keep["tbl:fcboard"];
-          if (st) st.picked = st.picked.filter((x) => !gone.includes(x));
-        }
-        break;
-      }
-      case "oldpick": { const k = keep("fcb", {}); Object.assign(k, { tab: "board", offers: "old", cls: "all", pos: "ALL" }); render(); break; }
-      // The move bar's own buttons on the full board (its ticks are the table's).
-      case "mbpull": case "mbunboard": {
-        const st = S.keep["tbl:fcboard"];
-        if (!st) break;
-        const rows = st.picked.map((x) => FC_ROWS.get(x)).filter(Boolean);
-        if (d.fc === "mbunboard") {
-          const ids = rows.filter((r) => r.on_board && !r.offered).map((r) => r.id);
-          if (!ids.length) break;
-          const r = await fcDo("recruit_remove_many", { ids });
-          if (r) st.picked = st.picked.filter((x) => !ids.includes(x));
+    // Its control says it is busy while the game works on it (`acting`).
+    await acting(el, ev, async () => {
+      switch (d.fc) {
+        case "tab": S.keep[d.key].tab = d.v; render(); break;
+        case "seg": {
+          const k = S.keep[d.key];
+          k[d.f] = d.v;
+          render($(".view").scrollTop);
           break;
         }
-        const ids = rows.filter((r) => r.offered && !["signed", "enrolled"].includes(r.standing)).map((r) => r.id);
-        if (!ids.length) break;
-        // The pulled stay ticked, in view: Take off the board is the next click.
-        try {
-          const r = await api("recruit_pull_many", { ids });
-          toast(r.text);
-          const k = keep("fcb", {});
-          if (k.offers === "old" || k.offers === "out") k.offers = "pulled";
-          render($(".view") && $(".view").scrollTop);
-        } catch (e) {
-          toast(e.message || String(e));
+        case "pick": S.keep.fcb.sel = id; render($(".view").scrollTop); break;
+        case "mapst": S.keep.fcm.st = d.v; render($(".view").scrollTop); break;
+        case "planpos": { const k = keep("fcb", {}); k.tab = "board"; k.pos = d.v; k.cls = "next"; render(); break; }
+        case "add": await fcDo("recruit_add", { id }); break;
+        case "l7sign": await fcDo("chain_sign", { id }); break;
+        case "l7decline": await fcDo("chain_decline", { id }); break;
+        case "l7all": await fcDo("chain_sign_all", {}); break;
+        case "l7back": await fcDo("chain_back", { id }); break;
+        case "l7see": go("recruit_file", { id }); break;
+        case "remove": await fcDo("recruit_remove", { id }); break;
+        case "offer": await fcDo("recruit_offer", { id }); break;
+        case "l7film": api("scout_ask", { id, kind: "Watch his film now" }).then((r) => { toast(r.said); render($(".view") && $(".view").scrollTop); }).catch((e) => toast(e.message || String(e))); break;
+        // The game asks first, with what it costs (lane A1).
+        case "pull": await fcDo("recruit_pull", { id }); break;
+        // The fresh start's reset: every old offer, or all but the commitments.
+        case "reset": {
+          const f = FC_FRESH;
+          if (!f) break;
+          const keepC = d.keep === "1";
+          const n = keepC ? f.offers - f.commits : f.offers;
+          // The ones that leave the board leave the ticks too.
+          const gone = [...FC_ROWS.values()].filter((r) => r.inherited && r.offered && (!keepC || r.standing !== "committed")).map((r) => r.id);
+          if (await fcDo("recruit_reset", { keep_commits: keepC })) {
+            const st = S.keep["tbl:fcboard"];
+            if (st) st.picked = st.picked.filter((x) => !gone.includes(x));
+          }
+          break;
         }
-        break;
-      }
-      case "prio": fcDo("recruit_priority", { id, on: d.on === "1" }); break;
-      case "move": fcDo("recruit_move", { id, to: Number(d.to) }); break;
-      case "promise": {
-        // Both boxes go together: a blank one is no money in that pot.
-        const row = el.closest(".fc-nilrow");
-        const inp = (key) => row.querySelector(`[data-fcin="${key}"]`);
-        const val = (key) => { const i = inp(key); return i && i.value !== "" ? Math.max(0, Number(i.value)) * 1000 : null; };
-        const nil = val("promise"), coll = val("pcoll");
-        const a = { id };
-        if (nil != null) a.nil = nil;
-        if (coll != null) a.coll = coll;
-        fcDo("recruit_promise", a);
-        break;
-      }
-      case "promiseclear": fcDo("recruit_promise", { id }); break;
-      case "visit": {
-        const sel = document.querySelector(`[data-fcsel="v-${id}-${d.kind}"]`);
-        if (!sel) break;
-        const r = await fcDo("visit_set", { id, kind: d.kind, date: Number(sel.value) });
-        if (r && r.declined) toast(r.text);
-        break;
-      }
-      case "vcancel": fcDo("visit_cancel", { id, kind: d.kind }); break;
-      case "duty": fcDo("college_duty", { duty: d.duty, owner: d.owner }); break;
-      case "fill": fcDo("college_fill", { on: d.on === "1" }); break;
-      case "poffer": fcDo("portal_offer", fcPortalMoney(id)); break;
-      case "ppull": fcDo("portal_pull", { id }); break;
-      case "pcall":
-        try {
-          const r = await api("portal_call", { id });
-          go("people_scene", { id: r.scene });
-        } catch (e) {
-          toast(e.message || String(e));
+        case "oldpick": { const k = keep("fcb", {}); Object.assign(k, { tab: "board", offers: "old", cls: "all", pos: "ALL" }); render(); break; }
+        // The move bar's own buttons on the full board (its ticks are the table's).
+        case "mbpull": case "mbunboard": {
+          const st = S.keep["tbl:fcboard"];
+          if (!st) break;
+          const rows = st.picked.map((x) => FC_ROWS.get(x)).filter(Boolean);
+          if (d.fc === "mbunboard") {
+            const ids = rows.filter((r) => r.on_board && !r.offered).map((r) => r.id);
+            if (!ids.length) break;
+            const r = await fcDo("recruit_remove_many", { ids });
+            if (r) st.picked = st.picked.filter((x) => !ids.includes(x));
+            break;
+          }
+          const ids = rows.filter((r) => r.offered && !["signed", "enrolled"].includes(r.standing)).map((r) => r.id);
+          if (!ids.length) break;
+          // The pulled stay ticked, in view: Take off the board is the next click.
+          try {
+            const r = await api("recruit_pull_many", { ids });
+            toast(r.text);
+            const k = keep("fcb", {});
+            if (k.offers === "old" || k.offers === "out") k.offers = "pulled";
+            render($(".view") && $(".view").scrollTop);
+          } catch (e) {
+            toast(e.message || String(e));
+          }
+          break;
         }
-        break;
-      case "pvisit": {
-        const sel = document.querySelector(`[data-fcsel="pv-${id}-${d.kind}"]`);
-        if (!sel) break;
-        const r = await fcDo("portal_visit_set", { id, kind: d.kind, date: Number(sel.value) });
-        if (r && r.declined) toast(r.text);
-        break;
-      }
-      case "pvcancel": fcDo("portal_visit_cancel", { id, kind: d.kind }); break;
-      case "pforget": fcDo("portal_forget", { id }); break;
-      case "pcontact":
-        if (await sure(`Reach out to ${d.name}?`, "He isn't in the portal: a call now is tampering. It may sway him your way; about one call in eight gets out, and his coach and the press hear about it.", "Make the call")) fcDo("portal_contact", { id });
-        break;
-      case "talk": fcDo("keep_talk", { id }); break;
-      case "dealset": {
-        // The row's changed boxes, a blank one a deal of nothing.
-        const row = el.closest("tr");
-        if (!row) break;
-        const a = { id };
-        for (const [key, arg] of [["deal", "amount"], ["dcoll", "coll"]]) {
-          const i = row.querySelector(`[data-fcin="${key}"]`);
-          if (i && i.value !== i.dataset.was) a[arg] = i.value === "" ? 0 : Math.max(0, Number(i.value)) * 1000;
+        case "prio": await fcDo("recruit_priority", { id, on: d.on === "1" }); break;
+        case "move": await fcDo("recruit_move", { id, to: Number(d.to) }); break;
+        case "promise": {
+          // Both boxes go together: a blank one is no money in that pot.
+          const row = el.closest(".fc-nilrow");
+          const inp = (key) => row.querySelector(`[data-fcin="${key}"]`);
+          const val = (key) => { const i = inp(key); return i && i.value !== "" ? Math.max(0, Number(i.value)) * 1000 : null; };
+          const nil = val("promise"), coll = val("pcoll");
+          const a = { id };
+          if (nil != null) a.nil = nil;
+          if (coll != null) a.coll = coll;
+          await fcDo("recruit_promise", a);
+          break;
         }
-        if (a.amount != null || a.coll != null) fcDo("nil_set", a);
-        break;
+        case "promiseclear": await fcDo("recruit_promise", { id }); break;
+        case "visit": {
+          const sel = document.querySelector(`[data-fcsel="v-${id}-${d.kind}"]`);
+          if (!sel) break;
+          const r = await fcDo("visit_set", { id, kind: d.kind, date: Number(sel.value) });
+          if (r && r.declined) toast(r.text);
+          break;
+        }
+        case "vcancel": await fcDo("visit_cancel", { id, kind: d.kind }); break;
+        case "duty": await fcDo("college_duty", { duty: d.duty, owner: d.owner }); break;
+        case "fill": await fcDo("college_fill", { on: d.on === "1" }); break;
+        case "poffer": await fcDo("portal_offer", fcPortalMoney(id)); break;
+        case "ppull": await fcDo("portal_pull", { id }); break;
+        case "pcall":
+          try {
+            const r = await api("portal_call", { id });
+            go("people_scene", { id: r.scene });
+          } catch (e) {
+            toast(e.message || String(e));
+          }
+          break;
+        case "pvisit": {
+          const sel = document.querySelector(`[data-fcsel="pv-${id}-${d.kind}"]`);
+          if (!sel) break;
+          const r = await fcDo("portal_visit_set", { id, kind: d.kind, date: Number(sel.value) });
+          if (r && r.declined) toast(r.text);
+          break;
+        }
+        case "pvcancel": await fcDo("portal_visit_cancel", { id, kind: d.kind }); break;
+        case "pforget": await fcDo("portal_forget", { id }); break;
+        case "pcontact":
+          if (await sure(`Reach out to ${d.name}?`, "He isn't in the portal: a call now is tampering. It may sway him your way; about one call in eight gets out, and his coach and the press hear about it.", "Make the call")) await fcDo("portal_contact", { id });
+          break;
+        case "talk": await fcDo("keep_talk", { id }); break;
+        case "dealset": {
+          // The row's changed boxes, a blank one a deal of nothing.
+          const row = el.closest("tr");
+          if (!row) break;
+          const a = { id };
+          for (const [key, arg] of [["deal", "amount"], ["dcoll", "coll"]]) {
+            const i = row.querySelector(`[data-fcin="${key}"]`);
+            if (i && i.value !== i.dataset.was) a[arg] = i.value === "" ? 0 : Math.max(0, Number(i.value)) * 1000;
+          }
+          if (a.amount != null || a.coll != null) await fcDo("nil_set", a);
+          break;
+        }
+        case "nilusual": await fcDo("nil_usual", {}); break;
+        case "woaward": await fcDo("college_scholarship", { id }); break;
+        case "wohold": await fcDo("tryout_hold", {}); break;
+        case "wokeep": await fcDo("tryout_keep", { id }); break;
+        case "nilclear": if (await sure("Clear every deal?", "Every box on the roster goes to $0. A blank box pays nothing on 1 July until you set it.", "Clear them")) await fcDo("nil_clear", {}); break;
       }
-      case "nilusual": fcDo("nil_usual", {}); break;
-      case "woaward": fcDo("college_scholarship", { id }); break;
-      case "wohold": fcDo("tryout_hold", {}); break;
-      case "wokeep": fcDo("tryout_keep", { id }); break;
-      case "nilclear": if (await sure("Clear every deal?", "Every box on the roster goes to $0. A blank box pays nothing on 1 July until you set it.", "Clear them")) fcDo("nil_clear", {}); break;
-    }
+    });
   },
   true,
 );

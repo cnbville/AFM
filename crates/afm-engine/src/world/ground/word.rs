@@ -14,6 +14,7 @@ use super::Holder;
 use super::people::{self, Who};
 use super::standing;
 use crate::calendar::Date;
+use crate::text::upper_first;
 use crate::world::World;
 
 /// The share that reaches his close ties, and his area.
@@ -166,14 +167,9 @@ pub(crate) fn day(w: &mut World, d: Date) {
             m.heard = Some(t.words.clone());
         }
         if t.close {
-            let line = format!("{}.", capital(&t.words)).replacen("He heard", "I heard", 1);
+            let line = format!("{}.", upper_first(&t.words)).replacen("He heard", "I heard", 1);
             m.keep(super::Moment { date: d, words: line, good: t.good, big: false, holds_to: None });
         }
         standing::announce(w, prog, t.to, before, d);
     }
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
 }

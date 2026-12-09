@@ -263,6 +263,11 @@ impl Recent {
 /// Small clean-ups after filling: doubled spaces, a sentence's first
 /// letter, "Jr.." at the end of a sentence.
 pub(crate) fn tidy(s: &str) -> String {
+    crate::text::upper_first(&tidy_inside(s))
+}
+
+/// `tidy` for text that runs on inside a line: its first letter as written.
+pub(crate) fn tidy_inside(s: &str) -> String {
     let mut t = s.split_whitespace().collect::<Vec<_>>().join(" ");
     t = t.replace("Jr..", "Jr.").replace("Sr..", "Sr.").replace(" ,", ",").replace(" .", ".");
     // A name ending in s takes the apostrophe alone (AP style): "Illinois'".
@@ -278,13 +283,7 @@ pub(crate) fn tidy(s: &str) -> String {
             .collect::<Vec<_>>()
             .join(" ");
     }
-    let mut c = t.chars();
-    match c.next() {
-        Some(f) if f.is_lowercase() && !t.starts_with("the ") || f.is_lowercase() => {
-            f.to_uppercase().collect::<String>() + c.as_str()
-        }
-        _ => t,
-    }
+    t
 }
 
 /// A plain word from a word list key (no placeholders needed beyond `f`).

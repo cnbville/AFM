@@ -165,7 +165,8 @@ fn captain_card(w: &World, room: &Typed, pick: &Pick, heard: &str, words: &str, 
     if let Some(why) =
         reply["key"].as_array().and_then(|k| k.iter().find(|p| p["id"] == id)).and_then(|p| p["why"].as_str())
     {
-        released.push(format!("how the talk sits with you: {}", why.trim_end_matches('.').to_lowercase()));
+        released
+            .push(format!("how the talk sits with you: {}", afm_engine::text::lower_first(why.trim_end_matches('.'))));
     }
     Some(VoiceCard {
         setting: room.setting.clone(),
@@ -351,10 +352,12 @@ pub fn word_typed(g: &mut Game, args: &Value) -> crate::Reply {
             Ok(x) => x,
             Err(e) => return Step::Done(json!({ "state": "none", "note": e })),
         };
-        let heard = format!("{}, {}", pick.mv.name().to_lowercase(), pick.tone.key());
+        let heard = format!("{}, {}", afm_engine::text::lower(pick.mv.name()), pick.tone.key());
         let done = json!({ "state": "done", "heard": heard, "marks": [], "reply": live });
-        let released =
-            vec![format!("how the word sits with you: {}", land.why.words().trim_end_matches('.').to_lowercase())];
+        let released = vec![format!(
+            "how the word sits with you: {}",
+            afm_engine::text::lower_first(land.why.words().trim_end_matches('.'))
+        )];
         his_answer(g, him, sideline_room(id), "On the sideline, during the game", released, &text, done)
     });
     tickets::start(g, req, next, false).map(|t| json!({ "ticket": t })).map_err(|f| f.note())

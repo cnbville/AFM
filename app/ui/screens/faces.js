@@ -372,47 +372,50 @@
   document.addEventListener("click", async (ev) => {
     const el = ev.target.closest("[data-fact]");
     if (!el) return;
-    ev.preventDefault();
-    const id = Number(el.dataset.id);
-    const act = el.dataset.fact;
-    try {
-      if (act === "change") await changePhoto(id);
-      else if (act === "prompt") await copyPrompt(id);
-      else if (act === "clear") {
-        if (!(await sure("Remove your photo?", "Your photo of him is deleted from this save's folder, and his team picture shows again.", "Remove photo"))) return;
-        const f = await api("face_photo_clear", { id });
-        cache.delete(id);
-        fill(document.querySelector(`.fc-portrait[data-id="${id}"]`), f);
-      } else if (act === "team" || act === "mine") {
-        const f = await api("face_photo_mode", { id, mode: act === "team" ? "team" : "photo" });
-        cache.delete(id);
-        fill(document.querySelector(`.fc-portrait[data-id="${id}"]`), f);
-      } else if (act === "faces-page") go("faces", el.dataset.kind ? { kind: el.dataset.kind, id: Number(el.dataset.tid) } : {});
-      else if (act === "import") await importFolder(el.dataset.dir === "1");
-      else if (act === "import-go") await importApply();
-      else if (act === "import-cancel") {
-        IMP.rows.forEach((r) => URL.revokeObjectURL(r.url));
-        IMP.rows = null;
-        render();
-      }
-      else if (act === "undo") {
-        if (!(await sure("Undo this import?", "Every photo it set is removed, and any photo it replaced comes back.", "Undo import"))) return;
-        const x = await api("faces_import_undo", { batch: Number(el.dataset.batch) });
-        cache.clear();
-        toast(`${x.undone} photo${x.undone === 1 ? "" : "s"} undone.`);
-        render();
-      } else if (act === "export") await exportPrompts();
-      else if (act === "reveal") await api("reveal", { path: el.dataset.path });
-      else if (act === "drawn") {
-        const on = el.dataset.on !== "1";
-        await api("face_settings_set", { drawn: on });
-        cache.clear();
-        drawing.clear();
-        broken = false;
-        toast(on ? "Drawn heads on. Each face is drawn the first time a screen shows it." : "Drawn heads off. Silhouettes show again.");
-        render();
-      }
-    } catch (e) { toast(e.message || String(e)); }
+    // Its control says it is busy while the game works on it (`acting`).
+    await acting(el, ev, async () => {
+      ev.preventDefault();
+      const id = Number(el.dataset.id);
+      const act = el.dataset.fact;
+      try {
+        if (act === "change") await changePhoto(id);
+        else if (act === "prompt") await copyPrompt(id);
+        else if (act === "clear") {
+          if (!(await sure("Remove your photo?", "Your photo of him is deleted from this save's folder, and his team picture shows again.", "Remove photo"))) return;
+          const f = await api("face_photo_clear", { id });
+          cache.delete(id);
+          fill(document.querySelector(`.fc-portrait[data-id="${id}"]`), f);
+        } else if (act === "team" || act === "mine") {
+          const f = await api("face_photo_mode", { id, mode: act === "team" ? "team" : "photo" });
+          cache.delete(id);
+          fill(document.querySelector(`.fc-portrait[data-id="${id}"]`), f);
+        } else if (act === "faces-page") go("faces", el.dataset.kind ? { kind: el.dataset.kind, id: Number(el.dataset.tid) } : {});
+        else if (act === "import") await importFolder(el.dataset.dir === "1");
+        else if (act === "import-go") await importApply();
+        else if (act === "import-cancel") {
+          IMP.rows.forEach((r) => URL.revokeObjectURL(r.url));
+          IMP.rows = null;
+          render();
+        }
+        else if (act === "undo") {
+          if (!(await sure("Undo this import?", "Every photo it set is removed, and any photo it replaced comes back.", "Undo import"))) return;
+          const x = await api("faces_import_undo", { batch: Number(el.dataset.batch) });
+          cache.clear();
+          toast(`${x.undone} photo${x.undone === 1 ? "" : "s"} undone.`);
+          render();
+        } else if (act === "export") await exportPrompts();
+        else if (act === "reveal") await api("reveal", { path: el.dataset.path });
+        else if (act === "drawn") {
+          const on = el.dataset.on !== "1";
+          await api("face_settings_set", { drawn: on });
+          cache.clear();
+          drawing.clear();
+          broken = false;
+          toast(on ? "Drawn heads on. Each face is drawn the first time a screen shows it." : "Drawn heads off. Silhouettes show again.");
+          render();
+        }
+      } catch (e) { toast(e.message || String(e)); }
+    });
   });
 
   // ---------- the Faces and photos page ----------

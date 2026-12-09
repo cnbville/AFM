@@ -12,6 +12,7 @@
 //! (`[[p:12|Name]]` and the like); the screens draw them with `rich`.
 
 use afm_engine::calendar::{Date, Level};
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Group, Role};
 use afm_engine::world::folk::cast::{self, CastRef};
@@ -29,7 +30,7 @@ use crate::{Game, Reply};
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 40] = [
+const COMMANDS: [&str; 41] = [
     "people_agenda",
     "people_sitdown",
     "people_reference",
@@ -41,6 +42,7 @@ const COMMANDS: [&str; 40] = [
     "people_holiday_preview",
     "people_duty_preview",
     "people_talk",
+    "people_check_in",
     "people_subject",
     "people_subject_look",
     "people_team_talk",
@@ -223,6 +225,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let sid = talks::start_talk_on(w, id, topic)?;
             Ok(json!({ "scene": sid }))
         })(),
+        // Stop for a man's moment at your stop (mentoring day lane CD2): a
+        // short talk where you are, at no talk hour.
+        "people_check_in" => (|| {
+            let id = num(args, "id")? as u32;
+            let sid = folk::check_in::check_in(w, id)?;
+            Ok(json!({ "scene": sid }))
+        })(),
         "people_team_talk" => talks::start_team_talk(w).map(|sid| json!({ "scene": sid })),
         "people_line" => (|| {
             let id = num(args, "id")? as u32;
@@ -382,7 +391,7 @@ fn junior_candidates(w: &World, post: afm_engine::world::coach::Post) -> Value {
                 "played": p.played,
                 "tie": p.tie,
                 "group": group_key(p.group),
-                "room": cap(p.group.name()),
+                "room": upper_first(p.group.name()),
                 "read": p.read.map(|r| json!([r.0, r.1])),
                 "potential": p.potential,
                 "takes": p.takes,
@@ -392,7 +401,7 @@ fn junior_candidates(w: &World, post: afm_engine::world::coach::Post) -> Value {
     let open = juniors::posts(w).iter().find(|x| x.0 == post).map_or(0, |x| x.2);
     json!({
         "post": juniors::post_key(post),
-        "postName": cap(post.name()),
+        "postName": upper_first(post.name()),
         "open": open,
         "pay": Team::seat(w).map(|t| money(afm_engine::world::staff::junior_pay(w, t.employer(), post))),
         "rows": rows,
@@ -425,11 +434,6 @@ pub(crate) fn plain(text: &str) -> String {
     }
     out.push_str(rest);
     out
-}
-
-pub(crate) fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 fn team_json(w: &World, t: Team) -> Value {
@@ -623,8 +627,8 @@ pub(crate) fn stay_json(w: &World, st: &stay_seen::Stay) -> Value {
         "word": st.word, "tone": st.tone, "sure": st.sure,
         "who": talks::adviser_words(w, st.adviser),
         "asked": st.asked.map(date_text), "told": st.told,
-        "base": st.base.map(cap), "pushes": st.pushes.iter().map(|x| cap(x)).collect::<Vec<_>>(),
-        "holds": st.holds.iter().map(|x| cap(x)).collect::<Vec<_>>(), "keep": st.keep,
+        "base": st.base.map(upper_first), "pushes": st.pushes.iter().map(|x| upper_first(x)).collect::<Vec<_>>(),
+        "holds": st.holds.iter().map(|x| upper_first(x)).collect::<Vec<_>>(), "keep": st.keep,
     })
 }
 
@@ -671,7 +675,7 @@ fn agenda(w: &World) -> Value {
         .goals
         .iter()
         .filter(|g| g.season >= season - 1)
-        .map(|g| json!({ "season": g.season, "words": cap(&g.kind.words(level)), "met": g.met }))
+        .map(|g| json!({ "season": g.season, "words": upper_first(&g.kind.words(level)), "met": g.met }))
         .collect();
     let (promises, closed) = ledger(w);
     let due: Vec<Value> =
@@ -691,7 +695,7 @@ fn agenda(w: &World) -> Value {
         "closed": closed,
         "due": due,
         "takeover": w.folk.takeover.as_ref().and_then(|t| t.started).is_some_and(|d| d.days_to(w.today) <= 30),
-        "subjects": Subject::ALL.iter().map(|s| json!({ "key": s.key(), "name": cap(s.name()) })).collect::<Vec<_>>(),
+        "subjects": Subject::ALL.iter().map(|s| json!({ "key": s.key(), "name": upper_first(s.name()) })).collect::<Vec<_>>(),
         "log": w.folk.log.iter().rev().take(14).map(log_entry).collect::<Vec<_>>(),
     })
 }
@@ -869,13 +873,13 @@ fn player(w: &World, id: u32) -> Reply {
             } else {
                 "Likely"
             };
-            ear.push(json!({ "who": folk::player_link(w, j), "what": cap(&words), "sure": sure }));
+            ear.push(json!({ "who": folk::player_link(w, j), "what": upper_first(&words), "sure": sure }));
         }
     }
     let parent = talks::parent_word(w, i);
     let style = talks::parent_voice(w, i);
     if p.stage != afm_engine::world::Stage::Pro || p.player.age < 25 {
-        ear.push(json!({ "who": cap(parent), "what": style.0, "sure": style.1 }));
+        ear.push(json!({ "who": upper_first(parent), "what": style.0, "sure": style.1 }));
     }
     if p.pro.as_ref().is_some_and(|c| c.agent.is_some()) {
         ear.push(
@@ -901,7 +905,7 @@ fn player(w: &World, id: u32) -> Reply {
         "promises": promises,
         // Your staff's sense of what's on his mind, only for your own players
         // (what your position coach would tell you).
-        "staffSays": if mine { Some(cap(&worry)) } else { None },
+        "staffSays": if mine { Some(upper_first(&worry)) } else { None },
         "ear": ear,
         // His bonds with his coaches (coach and player bonds): yours with
         // what built it, your staff's in their words; for someone else's
@@ -947,7 +951,7 @@ fn room(w: &World) -> Value {
                 "mood": p.mood,
                 "moodWords": talks::mood_words(p.mood),
                 "trust": if Some(p.trust_in) == you { Some(p.trust) } else { None },
-                "why": why.unwrap_or_else(|| cap(&talks::concern_seen(w, i, &seer).1)),
+                "why": why.unwrap_or_else(|| upper_first(&talks::concern_seen(w, i, &seer).1)),
                 "friends": friends,
                 "captain": caps.contains(&id),
                 "council": w.folk.rules.council.contains(&id),
@@ -1044,7 +1048,7 @@ fn boss_page(w: &World) -> Value {
             json!({
                 "season": s,
                 "rows": w.folk.goals.iter().filter(|g| g.season == s).map(|g| json!({
-                    "words": cap(&g.kind.words(level)),
+                    "words": upper_first(&g.kind.words(level)),
                     "met": g.met,
                     "now": if g.met.is_none() { Some(boss::goal_met(w, team, g.kind, s)) } else { None },
                     "deal": g.deal,
@@ -1057,7 +1061,7 @@ fn boss_page(w: &World) -> Value {
         .asks
         .iter()
         .rev()
-        .map(|a| json!({ "date": date_text(a.date), "what": cap(a.kind.words()), "granted": a.granted, "words": a.words }))
+        .map(|a| json!({ "date": date_text(a.date), "what": upper_first(a.kind.words()), "granted": a.granted, "words": a.words }))
         .collect();
     let meetings: Vec<Value> = w
         .folk
@@ -1125,7 +1129,7 @@ fn cast_json(w: &World, c: &cast::Cast) -> Value {
             "business": b.business,
             "gift": b.gift,
             "yearly": if b.yearly > 0.0 { Some(money(b.yearly)) } else { None },
-            "wants": b.wants.iter().map(|x| cap(x.words())).collect::<Vec<_>>(),
+            "wants": b.wants.iter().map(|x| upper_first(x.words())).collect::<Vec<_>>(),
             "closeTo": b.close_to,
             "big": b.big,
             "loyalOld": b.loyal_old > 0.5,
@@ -1186,7 +1190,7 @@ fn staff(w: &World) -> Value {
             json!({
                 "coach": c,
                 "link": folk::coach_link(w, c),
-                "role": cap(r.name()),
+                "role": upper_first(r.name()),
                 "roleKey": role_key(r),
                 "age": co.age_on(w.today),
                 "since": co.job.map(|j| j.first_season()),
@@ -1202,8 +1206,10 @@ fn staff(w: &World) -> Value {
             })
         })
         .collect();
-    let openings: Vec<Value> =
-        staffing::openings(w).into_iter().map(|r| json!({ "key": role_key(r), "name": cap(r.name()) })).collect();
+    let openings: Vec<Value> = staffing::openings(w)
+        .into_iter()
+        .map(|r| json!({ "key": role_key(r), "name": upper_first(r.name()) }))
+        .collect();
     // Your graduate assistants, analysts and quality-control coaches (C36).
     let mine = staffing::my_juniors(w);
     let junior_rows: Vec<Value> = mine
@@ -1214,9 +1220,9 @@ fn staff(w: &World) -> Value {
             Some(json!({
                 "coach": c,
                 "link": folk::coach_link(w, c),
-                "post": cap(j.post.name()),
+                "post": upper_first(j.post.name()),
                 "postKey": juniors::post_key(j.post),
-                "room": cap(j.group.name()),
+                "room": upper_first(j.group.name()),
                 "age": co.age_on(w.today),
                 "since": j.since,
                 // A graduate assistant's two years (C36).
@@ -1234,7 +1240,7 @@ fn staff(w: &World) -> Value {
         .collect();
     let junior_posts: Vec<Value> = juniors::posts(w)
         .into_iter()
-        .map(|(p, n, open)| json!({ "key": juniors::post_key(p), "name": cap(p.name()), "posts": n, "open": open }))
+        .map(|(p, n, open)| json!({ "key": juniors::post_key(p), "name": upper_first(p.name()), "posts": n, "open": open }))
         .collect();
     let support: Vec<Value> = staffing::drawn_staff(w, team)
         .into_iter()
@@ -1305,7 +1311,7 @@ pub(crate) fn coach_moves(w: &World, c: usize) -> Vec<Value> {
         }
     }
     for r in staffing::openings(w) {
-        let role = cap(r.name());
+        let role = upper_first(r.name());
         out.push(
             json!({ "k": "interview", "t": format!("Interview him for {role}"), "coach": c, "role": role_key(r) }),
         );
@@ -1330,7 +1336,7 @@ fn contacts(w: &World) -> Value {
                     let co = &w.coaches[k];
                     let now = facts::team_of_coach(w, k).map_or_else(
                         || if co.retired { "Retired".to_string() } else { "Out of work".to_string() },
-                        |t| format!("{}, {}", cap(&facts::coach_role(w, k)), t.link(w)),
+                        |t| format!("{}, {}", upper_first(&facts::coach_role(w, k)), t.link(w)),
                     );
                     (folk::coach_link(w, k), now, Some(k))
                 }

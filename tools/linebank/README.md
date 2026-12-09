@@ -53,3 +53,7 @@ A second job on the same machinery (Cain: 20,000 versions for the recruiting one
 ## Your own lines (lane L12, 2026-11-13)
 
 `ownlines.py` holds 370 parts read from the Rust source by `ownlines_src.py` (the keys the code asks, each with the code's own wording, the facts its branches use and the states that pick between them); `run.py --job ownlines run --cap 16` fills them into `own_lines_run.txt` (`briefs/ownlines.md`). It cost about $10 for 9,448 versions of 9,536 asked. The pilot is `run.py --job ownlines pilot` (10 parts, $0.23). After a change to a move or point in `talk_points.rs`, `talks.rs` or `pitch.rs`, run `python3 ownlines.py` to see the new part list.
+
+## Every question its own answers (lane L5, 2026-12-09)
+
+`asked.py` writes `crates/afm-engine/data/lines/asked.txt`: the 4,075 press, boss and parents' questions `angles.py` set aside, each under an angle of its part with answers for every pick (`voice::Pen::ask`). The answers were written by hand and live in the project folder (`afm/talk-angles/l5/`: `ans/` a question's own answers, `ang/` kinds of question with the questions each holds); `python3 tools/linebank/asked.py` rebuilds the file from them (`AFM_ANSWERS_STATE` moves the folder). How it works: `docs/reference/how-it-works/people.md`, "Every question its own answers".

@@ -86,8 +86,8 @@ pub fn close(w: &mut World, id: u32) -> bool {
         });
         super::store::close(w, id);
         let text = match &name {
-            Some(n) => format!("Still your call after your talk with {n}: {}, {whr}.", lower(what)),
-            None => format!("Still your call: {}, {whr}.", lower(what)),
+            Some(n) => format!("Still your call after your talk with {n}: {}, {whr}.", crate::text::lower_first(what)),
+            None => format!("Still your call: {}, {whr}.", crate::text::lower_first(what)),
         };
         let today = w.today;
         let rule = crate::world::folk::CALL_RULE;
@@ -122,11 +122,6 @@ fn still_yours(kind: Kind) -> (&'static str, &'static str) {
         Kind::StaffMeeting => ("The staff's plan", "it runs as the staff set it"),
         _ => ("The decision", "it stands as it was until you take it up again"),
     }
-}
-
-fn lower(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_lowercase().collect::<String>() + c.as_str())
 }
 
 /// The man across, by name, for the outcome line.

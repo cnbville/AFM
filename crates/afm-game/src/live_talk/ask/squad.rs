@@ -145,7 +145,7 @@ fn check(groups: &[(String, Vec<Field>)], v: &Value) -> Result<(Vec<Value>, Stri
         let (op, opw) = OPS.iter().find(|o| Some(o.0) == text_of(r, "op")).ok_or(NO)?;
         let n = r.get("v").and_then(Value::as_f64).filter(|n| n.is_finite() && n.abs() <= 1e7).ok_or(NO)?;
         query.push(json!({ "field": f.k, "op": op, "value": n, "label": f.label, "words": format!("{opw} {n}") }));
-        said.push(format!("{} {opw} {n}", f.label.to_lowercase()));
+        said.push(format!("{} {opw} {n}", afm_engine::text::lower(&f.label)));
     }
     if let Some(q) = text_of(v, "q") {
         if q.chars().count() > 40 || q.contains(['<', '>']) {
