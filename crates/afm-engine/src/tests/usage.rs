@@ -248,8 +248,12 @@ fn a_plan_that_keeps_nothing_changes_no_game_and_chips_are_saved() {
 
 #[test]
 fn free_him_up_and_send_him_move_his_rushes() {
+    // 200 games: the plan keeps "send him" in about 83% of games (2,000
+    // games, 2026-12-08), and 40 games read anywhere from 68% to 93% of it
+    // by which 40 they are, too few to tell 83% from the 75% floor.
+    let n = 200;
     let t = league(72);
-    let base = games(&t[0], &t[1], 40, 2_000);
+    let base = games(&t[0], &t[1], n, 2_000);
     let stunts = Usage { what: What::Stunts, share: true, ..Usage::default() };
     let blitz = Usage { what: What::Blitzes, share: true, ..Usage::default() };
     let edge = busiest(&t[0], &base, Position::EDGE, &stunts);
@@ -257,7 +261,7 @@ fn free_him_up_and_send_him_move_his_rushes() {
     let mut home = t[0].clone();
     home.prep.keep.free_up = vec![edge];
     home.prep.keep.send = vec![lb];
-    let kept = games(&home, &t[1], 40, 2_000);
+    let kept = games(&home, &t[1], n, 2_000);
     let rate = |rs: &[GameResult], u: &Usage, id: u32| {
         let (n, of) = pooled(rs, u, id);
         n / of.max(1.0)
