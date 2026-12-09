@@ -118,6 +118,11 @@ pub struct PlayRecord {
     /// frames only; never written (`film::tape`, `Notes::eyes_on_blitz`).
     #[serde(skip)]
     pub eyes_on_blitz: Vec<u32>,
+    /// Every pass blocker with each rush move his block was weighed against,
+    /// on plays that keep frames only; never written (`film::tape`,
+    /// `Notes::weighed`).
+    #[serde(skip)]
+    pub weighed: Vec<(u32, Move)>,
     /// Who broke down or squared up in front of the ball carrier to tackle
     /// him, on plays that keep frames only; never written (`film::tape`,
     /// `Notes::broke_down`).
@@ -338,6 +343,7 @@ impl PlayRecord {
             rush_wins: Vec::new(),
             rush_moves: Vec::new(),
             eyes_on_blitz: Vec::new(),
+            weighed: Vec::new(),
             broke_down: Vec::new(),
             doubled: Vec::new(),
             craft: Vec::new(),
