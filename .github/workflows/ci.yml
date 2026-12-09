@@ -257,11 +257,12 @@ jobs:
           lane_data::glossary::tests::every_stat_the_game_shows_explains_itself
   # The desktop app (app/src-tauri, outside the workspace) is built on the Mac
   # only on main (mac-app.yml); this checks that it still compiles against the
-  # game on every pull request.
+  # game on every pull request. Pinned to Ubuntu 24.04: ubuntu-latest moved to
+  # 26.04 on 2026-12-09, which no longer ships libwebkit2gtk-4.1-dev (Tauri 2's).
   app:
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.engine != 'false' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -273,11 +274,11 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
       - run: cargo check --manifest-path app/src-tauri/Cargo.toml
   # The same for the World Reader's desktop app (reader/src-tauri), which
-  # reader-app.yml builds on the Mac only on main.
+  # reader-app.yml builds on the Mac only on main. Pinned to 24.04 the same way.
   reader:
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.engine != 'false' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

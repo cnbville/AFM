@@ -367,6 +367,10 @@ pub struct KickLine<'a> {
     pub level: Level,
     pub los: f64,
     pub snapper_guard: bool,
+    /// Each side's league (`GameTeam::league`): its typical men, whom a
+    /// place kick's rush and wall are read about (realism audit item 19).
+    pub kick_league: Option<&'a super::roster_fit::LeagueMen>,
+    pub rush_league: Option<&'a super::roster_fit::LeagueMen>,
 }
 
 /// A beaten protector or jammer grabs the man who beat him (item 21, the
@@ -457,6 +461,65 @@ fn sprint_time(p: &GamePlayer, l: f64) -> f64 {
     t
 }
 
+/// The typical rush and wall a place kick is read about (realism audit
+/// item 19): the interior pair over the snapper's shoulders (the typical
+/// first and second defensive tackles' power), the snapper and guard they
+/// push (the typical long snapper's and first guard's anchor), the edge
+/// rushers (the typical first and second edges) and the wings (the
+/// typical second and third tight ends), in the rush's and the kicking
+/// team's leagues (`GameTeam::league`), or at the level without one.
+/// Read raw, a world's real rosters blocked far too many: the rush's
+/// tackles carry Power Rush and the wall's snapper and wings carry little
+/// Pass Blocking, which the test league's men don't, so world seed 321's
+/// NFL clubs blocked 0.55 kicks a team game and its FBS teams 0.37 (real
+/// 0.072), 9% and 5% of extra points, which took finals off 7 and 3.
+/// Read about each league's typical men, as the calls are, the clubs
+/// block 0.06 and the FBS teams 0.13, and a better rush or wall still
+/// blocks more or fewer (proposed, not confirmed).
+#[derive(Clone, Copy)]
+struct KickMen {
+    power: f64,
+    hold: f64,
+    rush: f64,
+    stop: f64,
+}
+
+fn kick_men(
+    level: Level,
+    rush: Option<&super::roster_fit::LeagueMen>,
+    kick: Option<&super::roster_fit::LeagueMen>,
+) -> KickMen {
+    use super::roster_fit::{Slot, reference_in};
+    let at = |league, slot, a: Attr| reference_in(level, league, slot, a.index() as u8);
+    let power = |slot| {
+        0.4 * at(rush, slot, Attr::Strength)
+            + 0.35 * at(rush, slot, Attr::PowerRush)
+            + 0.25 * at(rush, slot, Attr::LowerBody)
+    };
+    let ls = &super::synthetic::typical_at(level, crate::positions::Position::LS, 0).0;
+    let anchor_ls =
+        0.4 * ls[Attr::Strength.index()] + 0.35 * ls[Attr::PassBlocking.index()] + 0.25 * ls[Attr::LowerBody.index()];
+    let anchor_g = 0.4 * at(kick, Slot::Iol1, Attr::Strength)
+        + 0.35 * at(kick, Slot::Iol1, Attr::PassBlocking)
+        + 0.25 * at(kick, Slot::Iol1, Attr::LowerBody);
+    let edge = |slot| {
+        0.4 * at(rush, slot, Attr::Speed)
+            + 0.3 * at(rush, slot, Attr::Acceleration)
+            + 0.3 * at(rush, slot, Attr::FinesseRush)
+    };
+    let wing = |slot| {
+        0.5 * at(kick, slot, Attr::PassBlocking)
+            + 0.3 * at(kick, slot, Attr::Agility)
+            + 0.2 * at(kick, slot, Attr::Speed)
+    };
+    KickMen {
+        power: 0.5 * (power(Slot::Dt1) + power(Slot::Dt2)),
+        hold: 0.5 * (anchor_ls + anchor_g),
+        rush: 0.5 * (edge(Slot::Edge1) + edge(Slot::Edge2)),
+        stop: 0.5 * (wing(Slot::Te2) + wing(Slot::Te3)),
+    }
+}
+
 /// How high a man gets a hand at a kick, in yards: his shoulder height and
 /// arm, and the spring he has on a lunge in traffic (Jumping: 4 inches at 40,
 /// about 19 at 99). Proposed, not confirmed.
@@ -503,6 +566,10 @@ fn place_block(
     let anchor =
         |p: &GamePlayer| 0.4 * p.a(Attr::Strength) + 0.35 * p.a(Attr::PassBlocking) + 0.25 * p.a(Attr::LowerBody);
     let snap = &ps[line.protect[0]];
+    // Each matchup read about the typical one: the level's typical rush
+    // against its typical wall, and this man's edge over the league's
+    // typical man, bent as every block reads it (realism audit item 19).
+    let (lvl, own) = (kick_men(line.level, None, None), kick_men(line.level, line.rush_league, line.kick_league));
     // The wall from the middle out by weight: the guards, the tackles, the
     // ends, and the two lightest outside as the wings.
     let mut wall: Vec<usize> = line.protect[1..].to_vec();
@@ -529,7 +596,8 @@ fn place_block(
         let r = &rs[line.rushers[j]];
         let guard = wall.get(g).map_or(snap, |&i| &ps[i]);
         let hold_up = 0.5 * (anchor(snap) + anchor(guard));
-        let push = 0.5 * (op - 0.2).max(0.0) * ((power(r) - hold_up) / 15.0).exp() * rng.normal(0.0, 0.35).exp();
+        let edge = lvl.power - lvl.hold + bend((power(r) - own.power) - (hold_up - own.hold));
+        let push = 0.5 * (op - 0.2).max(0.0) * (edge / 15.0).exp() * rng.normal(0.0, 0.35).exp();
         let push = push.min(hold - 1.0);
         let across = if g == 0 { -0.5 } else { 0.5 };
         depth[j] = push;
@@ -558,7 +626,8 @@ fn place_block(
         let rush = 0.4 * r.a(Attr::Speed) + 0.3 * r.a(Attr::Acceleration) + 0.3 * r.a(Attr::FinesseRush);
         let stop = 0.5 * wing.a(Attr::PassBlocking) + 0.3 * wing.a(Attr::Agility) + 0.2 * wing.a(Attr::Speed);
         let two_on_one = if line.all_out && lane[j].signum() == over_side { 25.0 } else { 1.0 };
-        if !rng.chance(0.0015 * two_on_one * ((rush - stop) / 10.0).exp()) {
+        let beat = lvl.rush - lvl.stop + bend((rush - own.rush) - (stop - own.stop));
+        if !rng.chance(0.0015 * two_on_one * (beat / 10.0).exp()) {
             continue;
         }
         let t = run_in(r, wide);
@@ -1452,6 +1521,8 @@ pub fn punt(
         level: rules.level,
         los,
         snapper_guard: super::fouls::snapper_guard(rules.foul_book(), true),
+        kick_league: None,
+        rush_league: None,
     };
     if let Some(b) = punt_block(&line, op, deep, &mut res.kick_fouls, rng) {
         res.blocked = true;
