@@ -212,6 +212,9 @@ fn c15_a_paid_exit_is_an_act_where_its_era_s_rules_make_it_one() {
         (1, Date::ymd(2025, 12, 1)),
         (0, Date::ymd(2025, 12, 1)),
     ];
+    // Only what the picks make counts: a world's history can hold acts,
+    // cases and sales of its own.
+    let (acts0, cases0, sold0) = (w.infractions.acts.len(), w.infractions.cases.len(), w.folk.backchannel.sold.len());
     let budget0 = w.programs[j].collective.budget;
     for (k, &(kind, d)) in deals.iter().enumerate() {
         let (p, i) = kids[k];
@@ -220,7 +223,7 @@ fn c15_a_paid_exit_is_an_act_where_its_era_s_rules_make_it_one() {
         let mut s = scene(&w, 15, w.people[i].player.id, p as i64, [cost, kind as f32, 0.0, 0.0]);
         backchannel::answer(&mut w, &mut s, 151, &Pick::default());
     }
-    let acts = &w.infractions.acts;
+    let acts = &w.infractions.acts[acts0..];
     assert_eq!(acts.iter().map(|a| a.rule).collect::<Vec<_>>(), [RuleId::NilInducement, RuleId::UnclearedDeal]);
     for (a, k) in acts.iter().zip([2, 3]) {
         let id = w.people[kids[k].1].player.id;
@@ -230,9 +233,9 @@ fn c15_a_paid_exit_is_an_act_where_its_era_s_rules_make_it_one() {
     }
     // Every deal still bought its head start and paid its price; nothing
     // came out.
-    assert_eq!(w.folk.backchannel.sold.len(), deals.len());
+    assert_eq!(w.folk.backchannel.sold.len(), sold0 + deals.len());
     assert_eq!(w.programs[j].collective.budget, budget0 - 3.0 * 120_000.0);
-    assert!(w.infractions.cases.is_empty());
+    assert_eq!(w.infractions.cases.len(), cases0);
     // The AI's sales in four winters: only the premium years keep acts, by
     // the buyer's head coach (its collective with the job open).
     let movers: Vec<usize> = kids[deals.len()..].iter().map(|x| x.1).collect();
@@ -255,7 +258,7 @@ fn c15_a_paid_exit_is_an_act_where_its_era_s_rules_make_it_one() {
             assert!(a.by == Party::Collective(s.to) || a.there.contains(&Party::Collective(s.to)));
         }
     }
-    assert!(w.infractions.cases.is_empty());
+    assert_eq!(w.infractions.cases.len(), cases0);
 }
 
 #[test]
