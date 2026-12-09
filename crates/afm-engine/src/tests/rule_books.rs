@@ -178,7 +178,7 @@ fn each_states_book() {
 /// snaps (nflverse).
 #[test]
 fn fouls_before_kicks_are_dead_balls_and_replay_the_down() {
-    use crate::game::stats::{KICK_BACK_UP, PlayType, kick_no_play};
+    use crate::game::stats::{KICK_FG, KICK_PUNT, KICK_TRY, PlayType};
     use FoulKind as K;
     let level = Level::NFL;
     let teams = crate::game::synthetic::synthetic_league(level, 2, 7);
@@ -191,7 +191,8 @@ fn fouls_before_kicks_are_dead_balls_and_replay_the_down() {
                 kicks += 1;
             }
             let count = p.kind == PlayType::NoPlay && p.call == "hard count on fourth down";
-            if !(count || kick_no_play(p) && p.call != KICK_BACK_UP) {
+            let before = p.kind == PlayType::NoPlay && [KICK_PUNT, KICK_FG, KICK_TRY].contains(&p.call.as_str());
+            if !(count || before) {
                 continue;
             }
             if count {
@@ -214,4 +215,96 @@ fn fouls_before_kicks_are_dead_balls_and_replay_the_down() {
     let share = fouls as f64 / kicks.max(1) as f64;
     assert!((0.005..0.04).contains(&share), "fouls before a kick, a kick snap: {share:.4} ({fouls} of {kicks})");
     assert!(counts < 60, "hard counts on fourth and short: {counts} in 120 games");
+}
+
+/// Fouls on kick plays by book (item 21): roughing the kicker or the
+/// snapper is 15 yards and a first down at every level, running into the
+/// kicker 5 without one; the NFL guards the snapper only on a field goal
+/// or try, college and the NFHS on every kick; the defense's foul on a try
+/// that scored goes to the kickoff in the NFL and the NFHS, in college only
+/// a personal or unsportsmanlike one; the receiving team's foul during a
+/// punt goes from where the kick ended, half the distance at most.
+#[test]
+fn fouls_on_kick_plays_by_book() {
+    use FoulKind as K;
+    for b in [Fouls::Nfl, Fouls::Ncaa, Fouls::Nfhs] {
+        let p = |k: FoulKind| {
+            let x = fouls::penalty(b, 2025, k, 1, false);
+            (x.yards, x.first_down)
+        };
+        assert_eq!(p(K::RoughingKicker), (15.0, true));
+        assert_eq!(p(K::RoughingSnapper), (15.0, true));
+        assert_eq!(p(K::RunningIntoKicker), (5.0, false));
+        assert!(fouls::snapper_guard(b, false));
+        assert!(fouls::try_carry(b, K::RoughingKicker));
+    }
+    assert!(!fouls::snapper_guard(Fouls::Nfl, true));
+    assert!(fouls::snapper_guard(Fouls::Ncaa, true) && fouls::snapper_guard(Fouls::Nfhs, true));
+    assert!(fouls::try_carry(Fouls::Nfl, K::Offside) && fouls::try_carry(Fouls::Nfhs, K::Offside));
+    assert!(!fouls::try_carry(Fouls::Ncaa, K::Offside) && !fouls::try_carry(Fouls::Ncaa, K::RunningIntoKicker));
+    assert!(fouls::try_carry(Fouls::Ncaa, K::UnsportsmanlikeConduct));
+    assert_eq!(fouls::post_kick_spot(35.0, 10.0), 25.0);
+    assert_eq!(fouls::post_kick_spot(20.0, 10.0), 10.0);
+    assert_eq!(fouls::post_kick_spot(8.0, 10.0), 4.0);
+    // From the previous spot, the punt from the offense's 30 on fourth and
+    // 6: roughing the kicker the 45 and a first down; running into him the
+    // 35, fourth and 1; the punt team's hold behind the line the 20.
+    let nfl = Rules::for_level(Level::NFL);
+    let punt = Play { los: 30.0, end: 30.0, goal: 100.0, ..Default::default() };
+    let m = fouls::defense(&nfl, &foul(K::RoughingKicker, 1, 18.0), &punt);
+    assert_eq!((m.spot, m.first_down), (45.0, true));
+    let m = fouls::defense(&nfl, &foul(K::RunningIntoKicker, 1, 18.0), &punt);
+    assert_eq!((m.spot, m.first_down), (35.0, false));
+    let m = fouls::offense(&nfl, &foul(K::OffensiveHolding, 0, 29.5), &punt);
+    assert_eq!((m.spot, m.safety), (20.0, false));
+}
+
+/// Fouls during a kick (item 21), drawn on the blocks and the rush at the
+/// NFL: a share of punts, field goals and tries draw one, each written on
+/// the play taken or not; a kick one wipes out is a no-play after which
+/// the kicking team snaps again, with a first down for roughing.
+#[test]
+fn fouls_during_kicks_are_ruled_on() {
+    use crate::game::stats::{KICK_FG_FLAG, KICK_PUNT_FLAG, KICK_TRY_FLAG, PlayType};
+    use FoulKind as K;
+    let level = Level::NFL;
+    let teams = crate::game::synthetic::synthetic_league(level, 2, 7);
+    let (mut kicks, mut flagged) = (0usize, 0usize);
+    for seed in 0..80 {
+        let r = crate::game::quick_game(&teams[0], &teams[1], level, seed);
+        let plays = &r.stats.plays;
+        for (k, p) in plays.iter().enumerate() {
+            let kick = matches!(p.kind, PlayType::Punt | PlayType::FieldGoal | PlayType::ExtraPoint);
+            let wiped =
+                p.kind == PlayType::NoPlay && [KICK_PUNT_FLAG, KICK_FG_FLAG, KICK_TRY_FLAG].contains(&p.call.as_str());
+            if !(kick || wiped) {
+                continue;
+            }
+            kicks += 1;
+            let during = |f: &(FoulKind, usize, u32, f64, bool)| {
+                matches!(
+                    f.0,
+                    K::RunningIntoKicker
+                        | K::RoughingKicker
+                        | K::RoughingSnapper
+                        | K::Offside
+                        | K::OffensiveHolding
+                        | K::IllegalUseOfHands
+                )
+            };
+            flagged += p.penalties.iter().any(during) as usize;
+            if !wiped {
+                continue;
+            }
+            assert!(p.nullified && !p.penalties.is_empty(), "a flag wiped it out: {}", p.why);
+            if let Some(next) = plays.get(k + 1).filter(|n| n.quarter == p.quarter) {
+                assert_eq!(next.offense, p.offense, "the kicking team snaps again: {} / {}", p.why, next.why);
+            }
+            if p.penalties.iter().any(|f| f.4 && matches!(f.0, K::RoughingKicker | K::RoughingSnapper)) {
+                assert!(p.first_down || p.call == KICK_TRY_FLAG, "roughing is a first down: {}", p.why);
+            }
+        }
+    }
+    let share = flagged as f64 / kicks.max(1) as f64;
+    assert!((0.005..0.1).contains(&share), "fouls during a kick, a kick snap: {share:.4} ({flagged} of {kicks})");
 }
