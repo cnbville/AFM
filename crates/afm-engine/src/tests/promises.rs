@@ -8,11 +8,13 @@
 //! belief, a follow-up, and the NFL's week 4 check.
 
 use super::legacy::seat;
+use crate::attributes::Attributes;
 use crate::calendar::{Date, Level};
 use crate::game::stats::{GameStats, StatLine};
 use crate::player::{PlayingTime, Trait};
 use crate::positions::Position;
 use crate::training::seat::{GROUP_ONES, GROUP_TWOS};
+use crate::world::background::{Decider, ParentStyle};
 use crate::world::folk::promise::{self, By, Cond, Parts, Stat, State, Terms, Verdict};
 use crate::world::folk::talk_points::Topic;
 use crate::world::folk::talks::{self, PromiseKind, PromiseTo, Reason};
@@ -99,6 +101,15 @@ fn belief_spreads_by_his_traits_and_no_part_owns_the_swing() {
         q.college_seasons = (k % 5) as u32;
         let ego = 4.0 + (k * 7 % 13) as f64;
         q.player.personality.traits.set(Trait::Ego, ego);
+        // Alike in what the test doesn't set, so the spread is the parts'
+        // own and never which boys the world draws: the same skills, the
+        // starter a step under them (each man's chance of passing him then
+        // reads his own view of himself, `people::self_view`), a middling
+        // ambition and a quiet family.
+        q.player.attributes = Attributes::filled(if i == lead { 58.5 } else { 60.0 });
+        q.player.personality.traits.set(Trait::Ambition, 10.0);
+        q.family.parent_style = ParentStyle::CalmPrivate;
+        q.family.decider = Decider::Parent;
     }
     let parts: Vec<Parts> = v[1..]
         .iter()
