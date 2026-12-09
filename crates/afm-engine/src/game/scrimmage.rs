@@ -5890,6 +5890,21 @@ const BREAKUP_COVER: f64 = 0.012;
 /// with `TIP_PICK` 0.065 and `PBU_PICK` 0.06 (0.22, 0.13 and 0.06 before
 /// minor bug 283). Proposed, not confirmed.
 const FRONT_PICK: f64 = 0.4;
+/// The receiver fights for a ball a defender is in front of (the receiver
+/// separation lane): the pick keeps the share of `FRONT_PICK` his distance
+/// from the receiver is of `PICK_FIGHT` yards, none with the receiver on
+/// him and all of it from 1.5 yards out, and the rest goes to the breakup
+/// and the catch. Real contested balls are picked 2.1% of the time and the
+/// rest 2.4% (FTN charting with nflverse, NFL 2022-24); with the defenders
+/// now at the ball as the passer reads them, the engine picked 8.2% of the
+/// balls under a yard of separation and 1.9% of the rest, 3.2% of targets
+/// (2.5% before the lane). Proposed, not confirmed.
+const PICK_FIGHT: f64 = 1.5;
+/// The defender's last steps onto the catch point when he has time to
+/// spare: the ease `Sim::go_to` uses for a spot, a share of the gap a
+/// second, under his drive to get there with the ball (`defend`; the
+/// receiver separation lane).
+const BREAK_EASE: f64 = 2.2;
 /// A defender's pick of a ball off target, × his closeness to it, his hands
 /// and the ball in his eyes (`catch_point`; the throw's miss lane, sized
 /// with `FRONT_PICK` on the league's picks by depth, proposed, not
@@ -8406,13 +8421,26 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
     }
     if in_air
         && t >= sim.agents[i].ball_react
-        && let Ball::Air { to, .. } = sim.ball
+        && let Ball::Air { to, arrive, .. } = sim.ball
     {
         // Break on the ball: everyone rallies to where it is going (a
-        // safety reading the quarterback comes downhill at once).
+        // safety reading the quarterback comes downhill at once). He drives
+        // at the catch point to get there with the ball, as the receiver
+        // does: at full speed while he can't make it in time, and never
+        // slower than the speed that lands him there as it arrives. He used
+        // to ease in as onto a spot he meant to stop on (`go_to`, slowing
+        // from about 4 yards out), so a man the passer's window had arriving
+        // at the ball came in a yard or more short: wide receivers were
+        // contested on 13% of their targets (real 17%) and the gap at the
+        // ball ran 1.4 yards wider than the passer read it.
         let d = sim.agents[i].pos.dist(to);
         if d < 25.0 {
-            sim.go_to(i, feet_in(to), 1.0);
+            let spot = feet_in(to);
+            let me = sim.agents[i].pos;
+            let gap = me.dist(spot);
+            let left = (arrive - t).max(DT);
+            let speed = (gap / left).max(gap * BREAK_EASE).min(sim.agents[i].vmax);
+            sim.steer(i, toward(me, spot, gap).scale(speed));
             return;
         }
     }
@@ -9597,7 +9625,8 @@ fn catch_point(
             // His hands on the ball (`breakup_hands`).
             let hands = breakup_hands(sim, d, to, hp_d);
             let closeness = (1.0 - dd / d_reach).max(0.0);
-            // He's in front of it: an interception chance.
+            // He's in front of it: an interception chance, as much less as
+            // the receiver is on him to fight for it (`PICK_FIGHT`).
             if closeness > 0.0 && dd < dr - 0.15 {
                 // Playing the ball: a facing defender has a real chance; one
                 // trailing with his back turned mostly plays through the hands.
@@ -9607,7 +9636,8 @@ fn catch_point(
                         * (0.45 + ball_hands(sim, d) / 110.0)
                         * if sees_ball { 1.0 } else { 0.45 }
                         * if broke { 3.5 } else { 1.0 }
-                        * size_on_def,
+                        * size_on_def
+                        * clamp(da.pos.dist(ra.pos) / PICK_FIGHT, 0.0, 1.0),
                     0.0,
                     0.7,
                 );
