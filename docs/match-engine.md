@@ -1925,6 +1925,37 @@ What it doesn't fix (in `GAPS.md`):
 - **The second quarter's drill has fewer in-bounds plays than real**, so its offense calls two thirds of the real clock-stopping timeouts.
 - **Cover men on kicks who don't reach the ball** show nothing of their chase on tape, the long snapper aside.
 
+## Kneels and the two-minute warning (engine gaps item 27, 2026-12-09)
+
+The target: `GAPS.md`, "End-of-game kneels and the two-minute warning look off". Agreed with the engine gaps list on 2026-12-08; built under Cain's proxy. Real numbers are nflverse play-by-play, 2022-24 (854 games; `qb_kneel`).
+
+What the review saw, traced:
+
+- **A game over after a third-down kneel with 0:19 or 0:38 left.** That is real: after the kneel the clock runs to the next snap and the game ends before fourth down. Not a bug.
+- **Four kneels from the 6 with a chip shot on.** A bug. The leader's sum (`should_kneel`) counted 39 s for every down left, the last one's included, but after a fourth-down kneel the ball goes over and the clock stops. It also never counted the two-minute warning, which stops the clock for the defense. So a leader knelt from 2:36 into the warning, and on fourth down with half a minute left: in 2,000 NFL test-league games 415 fourth-down kneels gave the ball back (real: 8 fourth-down kneels in 854 games). Item 18's carrier who goes down short of the goal line read the same sum (`clock_run`).
+- **Two snaps in a row at 2:00.** Real too: 0.023 a half in real games, almost all after a pre-snap flag, and the engine had 0.022. What was wrong was a play that ran through 2:00: the engine set the clock back to 2:00, so the play's seconds came back, and the clock then ran on to the next snap as if no warning had come.
+
+What's built (`game/flow.rs`):
+
+- **One kneel-out sum** (`kneels_out`), played the clock's own way: each kneel takes its second and a yard (`KNEEL_PLAY`, `KNEEL_LOSS`), then the clock runs 38 s to the next snap (`RUN_DOWN`; real kneels with no timeout between are 37 s apart at the median), unless the other side's timeout stops it (not when it has given up) or the warning does. The game is out when the clock reaches zero; the last down's kneel counts only if it runs the clock out. Kneels that would back him into his own end zone aren't taken. `should_kneel` and `clock_run` both read it. `win_chance`'s `kneel_burn` already counted it this way.
+- **The warning during a play** (`tick_play`, as the NFL book has it): it comes at the end of the play, with the clock where the play ended, and the clock stays stopped until the snap. With the ball dead the clock still stops at 2:00. The CFL's three-minute warning works the same.
+- **Tools.** `AFM_GAPS=1 match_check` adds "Kneels and the two-minute warning" (`kneel_counts`): kneels a team game by quarter, the leader's by down, fourth-down kneels that gave the ball back, kneels in a row, the leader's first kneel, and at the NFL the first snap after the warning and two snaps in a row at 2:00.
+
+Measured with `AFM_GAPS=1 match_check`, seed 1, old and new on the same games (2,000 NFL, 1,000 FBS and high school):
+
+| | NFL main | NFL built | real NFL | FBS main | FBS built | HS main | HS built |
+|---|---|---|---|---|---|---|---|
+| kneels a team game | 1.193 | 0.876 | 0.782 | 1.499 | 1.161 | 1.487 | 1.101 |
+| of them in Q4 | 0.978 | 0.660 | 0.604 | 1.194 | 0.865 | 1.214 | 0.829 |
+| the leader's on 4th down | 0.110 | 0.016 | 0.005 | 0.143 | 0.027 | 0.151 | 0.005 |
+| 4th-down kneels that gave the ball back | 415 | 0 | | 270 | 0 | 297 | 0 |
+| kneels in a row: 4 | 14.0% | 1.5% | 0.5% | 14.9% | 2.0% | 21.8% | 0.8% |
+| the leader's first kneel: median, 95th (s) | 75, 143 | 58, 113 | 57, 120 | 84, 143 | 73, 116 | 95, 151 | 68, 111 |
+| first kneels before the warning | 12.5% | 0.0% | 0.2% | | | | |
+| first snap after the warning at 2:00 | 87.3% | 82.3% | 83.1% | | | | |
+
+Points barely move (NFL 26.42 to 26.45, FBS 25.34 to 25.55, high school 21.19 to 21.30): the leader now runs a play where it knelt too early, and kicks on fourth down where it gave the ball back. What is left: the second quarter's kneels (NFL 0.216 a team game, real 0.176; `kneel_time`, lane EG4's sizes) and FBS's 1.16 a team game, against a real count that writes many kneels as runs (cfbfastR's named kneels 0.43); both in `GAPS.md`.
+
 ## The QB's reads and the receivers (scheme-fit lane SF4, items 5, 6 and 25, 2026-11-19)
 
 Design: `docs/design/scheme-fit.md`, items 5, 6 and 25, in Cain's words: Decisions makes a better passer, not just a careful one, keeping the split (Football IQ stays the pre-snap and protection read, Decisions becomes picking the right throw); route running and hands drive a receiver's results ("absolutely, that diversity is pivotal"); and the quarterback feeds his receivers by their receiving. The targets: fewer picks without losing depth, and more points; route running beats zone too; hands decide drops and contested balls at their real size; speed pays deep and after the catch, not in separation; height pays in contested catches and the red zone; who is looked at first reads hands, routes and getting open, each man against his own position's typical starter. Built on lanes SF1 and SF2 and engine gaps items 29 and 30 (main dcdde89), measured again over main 36b6367 (minor bugs 409-412, the play action leftovers, and the recentred 14-year-old habits, which redraw every synthetic roster's flaws), over main 569e61f, which brings engine gaps lane EG2 (ball security: live fumbles, fumbled snaps, strip sacks), over main a7c9bf6, which brings lane EG5 (each level's rule book and the flags), over main 0972bef, which brings lane EG3 (the kicking game), and over main b4c6206, which brings lane EG4 (the end of halves: the Hail Mary, laterals and the clock); every number below is over b4c6206. Merging EG4 in turned up minor bug 423, fixed here after the measuring; the fix moves nothing else (below). It takes SF2's hand-off: the second tight end out-drew the first in 13 personnel. How it works: `docs/reference/how-it-works/match-engine.md` (the first read, the window, the reaction to the throw, the catch point). Every size is Claude's, proposed, not confirmed.
