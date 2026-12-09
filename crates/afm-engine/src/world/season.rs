@@ -1864,6 +1864,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
                 crate::game::roster::nickel_habit(key_normal(0x41C8, c as u64))
             }),
             dime: dc.map_or(0.0, |c| key_normal(0x41C9, c as u64)),
+            // The head coach's kickoff habit, kept for his career.
+            kick_lean: head.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
             year: w.year,
             film_study,
             install,
@@ -1891,6 +1893,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
     let guard = (super::departments::game_guard(w, super::people::Who::Prog(prog.id), lab)
         * super::capital::rooms::soft_tissue_guard(prog)) as f32;
     team.players.iter_mut().for_each(|g| g.soft = guard);
+    // The sideline's trainers and team doctors (the sideline's call).
+    team.medical = super::departments::sideline(w, super::people::Who::Prog(prog.id)) as f32;
     super::chemistry::apply(w, &mut team, super::chemistry::Unit::College);
     team.novelty = super::trends::team_novelty(w, prog.division, &prog.film);
     // His division's own typical men this season (realism audit, the run

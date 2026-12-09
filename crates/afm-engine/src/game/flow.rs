@@ -17,6 +17,7 @@ use super::roster::*;
 use super::roster_fit;
 use super::rules::{FirstDownStop, Overtime, Rules};
 use super::scrimmage::{self, DSlot, KeepSnap, Snap, SnapResult};
+use super::sideline;
 use super::sim::{ClockRun, Conditions, Crew, Foul, FoulKind, Frame, Injury, InjuryKind, LooseEnd, Mood, Notes};
 use super::stats::*;
 use super::tables;
@@ -411,9 +412,10 @@ pub struct GameResult {
 
 /// The staff's call on a hurt man who comes off (engine gaps item 3): the
 /// chance it sends him back in, a logistic of `BACK_A` less `BACK_B` a week
-/// he will miss, `BACK_TOUGH` a toughness point over 10 (the player's wish
-/// to go back); 0.95 for a knock that costs nothing, 70% at three days,
-/// half at four, 12% at a week. Back in after one play (the rule for a man the
+/// it reads he will miss, `BACK_TOUGH` a toughness point over 10 (the
+/// player's wish to go back); 0.95 for a knock that costs nothing, 70% at
+/// three days, half at four, 12% at a week, in a plain regular-season game
+/// (the day's stakes and the staff's read: `sideline`). Back in after one play (the rule for a man the
 /// trainers came out to) and an exponential draw of `OFF_BASE` plays and
 /// `OFF_WEEKS` a week he will miss on average: about four plays for a
 /// knock, a series or two at three days. A man pulled for a concussion
@@ -430,12 +432,16 @@ pub const CHECK_OFF: f64 = 8.0;
 /// A man off the field being looked at who goes back in (engine gaps item
 /// 3): he goes back in after the game's play `at`; he came off after play
 /// `from`; his entry in the game's injury list, or its concussion checks.
+/// `bar` is where the head coach's hold on a hurt man keeps him out
+/// (`sideline::hold` over it; a man cleared of a concussion check is whole
+/// and never held).
 #[derive(Clone, Copy, Debug)]
 struct Sideline {
     at: u32,
     from: u32,
     injury: Option<usize>,
     check: Option<usize>,
+    bar: f64,
 }
 
 struct Side<'a> {
@@ -2137,8 +2143,7 @@ impl<'a> Game<'a> {
             d if d > 0 && left < q / 3.0 => -1.5 * late,
             _ => 0.0,
         };
-        let close = self.diff(a).abs() <= 8 && left < 0.55 * q;
-        let stakes = (if self.s.playoff { 0.5 } else { 0.0 }) + if close { 0.4 * late } else { 0.0 };
+        let stakes = (if self.s.playoff { 0.5 } else { 0.0 }) + self.moment();
         Mood {
             gamble: [gamble(a), gamble(1 - a)],
             stakes: [stakes; 2],
@@ -2146,6 +2151,25 @@ impl<'a> Game<'a> {
             line: None,
             snap_y: self.ball_y,
         }
+    }
+
+    /// The big moment of a close game late, 0 to 0.4 (tendencies topic
+    /// 3.8): within 8 points with under 55% of a quarter left, rising as the
+    /// fourth quarter runs down.
+    fn moment(&self) -> f64 {
+        let q = self.rules().quarter;
+        let left = self.game_left();
+        let late = clamp((q - left) / (0.67 * q), 0.0, 1.0);
+        let close = self.diff(0).abs() <= 8 && left < 0.55 * q;
+        if close { 0.4 * late } else { 0.0 }
+    }
+
+    /// What the day asks of a team's sideline call (`sideline`), 0-1: the
+    /// game's stakes for it (`talk::stakes`: the world's read, else the
+    /// playoffs and the season's push) and the moment, a close game late.
+    fn call_stakes(&self, team: usize) -> f64 {
+        let game = super::talk::stakes(&self.sides[team].team.day, self.s.playoff, &self.s.context[team]);
+        clamp(game + self.moment(), 0.0, 1.0)
     }
 
     fn situation(&self) -> Situation {
@@ -3170,7 +3194,7 @@ impl<'a> Game<'a> {
         let mut r = self.new_record(PlayType::Kickoff);
         r.offense = team;
         r.look = look;
-        let kt = KickTeams {
+        let mut kt = KickTeams {
             kick: &self.sides[team].team.players,
             ret: &self.sides[rec].team.players,
             kick_on: kick_on.clone(),
@@ -3184,9 +3208,16 @@ impl<'a> Game<'a> {
             style: if self.rules().nfl_kickoff { 0 } else { self.sides[team].team.prep.teams.kick },
             surprise,
         };
+        // The staff's own kickoff where your plan leaves it to them, and
+        // the book leaves it to the kicking team (`kicking::kick_call`).
         let mut rules = self.s.rules;
         rules.kickoff_from = from;
         let along = self.wind_along(team);
+        if kt.style == 0 && !onside && !rules.nfl_kickoff {
+            let half_end = !self.ot && self.quarter == 2 && self.half_left() < 60.0;
+            let lean = self.sides[team].team.staff.kick_lean;
+            kt.style = kicking::kick_call(&kt, &rules, &self.s.cond, along, lean, half_end, &mut self.rng);
+        }
         #[cfg(any(test, feature = "engine-reads"))]
         {
             super::reads::begin();
@@ -6459,6 +6490,12 @@ impl<'a> Game<'a> {
             .take(16)
             .enumerate()
             .fold(0, |m, (k, &(_, i))| if res.rushed.contains(&i) { m | 1 << k } else { m });
+        // Who kept contain in the rush, on the same order (the tape).
+        r.contain = def
+            .iter()
+            .take(16)
+            .enumerate()
+            .fold(0, |m, (k, &(_, i))| if res.contain.contains(&i) { m | 1 << k } else { m });
         // Who had a man in man coverage at the snap, on the same order.
         r.in_man = def
             .iter()
@@ -6567,17 +6604,24 @@ impl<'a> Game<'a> {
     /// game, a third of those straight back; one nobody caught plays on
     /// hurt. A torn ACL, a torn Achilles or a broken bone is out. Anything
     /// else: he plays on hurt, never leaving the field (his toughness
-    /// against how bad it is), or goes off to be looked at; the staff sends
-    /// him back in when it can, a few plays to a series or two later by how
-    /// bad it is (a tough man pushes to go back), or he is out for the game.
+    /// against how bad it is, more in a big game, less past a sharp staff's
+    /// eye), or goes off to be looked at; the staff reads how bad it is, as
+    /// well as its trainers and doctors can on a sideline, and sends him
+    /// back in when its read allows, a few plays to a series or two later
+    /// (a tough man pushes to go back, and a playoff game or a close one
+    /// late raises what the staff accepts), or he is out for the game; a
+    /// cleared man stays out while the game is decided (`sideline_returns`).
     /// The staff's own call for every team until game day's injuries are
-    /// yours (`docs/design/game-day.md`, topic 7). Then the men pulled for
-    /// a concussion check: cleared and back after the exam, or out for the
-    /// day where the law sits any man removed (high school).
+    /// yours (`docs/design/game-day.md`, topic 7; the call's sizes in
+    /// `sideline`). Then the men pulled for a concussion check: cleared and
+    /// back after the exam, or out for the day where the law sits any man
+    /// removed (high school).
     fn apply_injuries(&mut self, notes: &mut Notes, teams: [usize; 2]) {
         let c = self.s.rules.concussion;
         let level = self.s.rules.level;
         let n = self.n;
+        // What the day asks of each team's call: its stakes and the moment.
+        let stakes = [self.call_stakes(0), self.call_stakes(1)];
         for inj in notes.injuries.iter_mut() {
             let team = teams[inj.side];
             // The injury he was playing on, or came back in on, made worse
@@ -6595,14 +6639,18 @@ impl<'a> Game<'a> {
                 inj.again = Some(before);
             }
             let tough = self.sides[team].team.players[inj.p].trait20(Attr::Toughness, level);
+            let staff = self.sides[team].team.medical as f64;
+            let day = stakes[team];
             let w = inj.weeks;
             // The plays he sits before he goes back in; None out for the game.
             let mut off: Option<f64> = None;
             match inj.kind {
                 InjuryKind::Concussion => {
-                    if !self.rng.chance(c.caught) {
+                    if !self.rng.chance(sideline::caught(c.caught, staff)) {
                         inj.plays_on = true;
-                    } else if !c.no_same_day && self.rng.chance(super::rules::Concussion::BACK_BEFORE.0) {
+                    } else if !c.no_same_day
+                        && self.rng.chance(sideline::back_before_rule(super::rules::Concussion::BACK_BEFORE.0, day))
+                    {
                         off = Some(if self.rng.chance(super::rules::Concussion::BACK_BEFORE.1) {
                             1.0 + self.exp(2.0)
                         } else {
@@ -6612,16 +6660,22 @@ impl<'a> Game<'a> {
                 }
                 InjuryKind::Acl | InjuryKind::Achilles | InjuryKind::Fracture => {}
                 _ => {
-                    if self.rng.chance(clamp(0.15 + 0.035 * tough - 0.12 * w, 0.0, 0.95)) {
+                    if self.rng.chance(sideline::play_on(w, tough, day, staff)) {
                         inj.plays_on = true;
                     } else {
-                        let logit = BACK_A - BACK_B * w + BACK_TOUGH * (tough - 10.0);
-                        if self.rng.chance(1.0 / (1.0 + (-logit).exp())) {
-                            off = Some(1.0 + self.exp(OFF_BASE + OFF_WEEKS * w));
+                        // The staff's read of how long it will keep him out:
+                        // as likely too long as too short, closer the better
+                        // its trainers and doctors (no MRI on a sideline).
+                        let read = w * self.rng.log_normal(sideline::read_spread(level, staff));
+                        if self.rng.chance(sideline::logistic(sideline::back_logit(read, tough, day))) {
+                            off = Some(1.0 + self.exp(OFF_BASE + OFF_WEEKS * read));
                         }
                     }
                 }
             }
+            // Where the head coach's hold on him, once he is cleared, keeps
+            // him out (`sideline_returns`).
+            let bar = if off.is_some() { self.rng.next() } else { 1.0 };
             let side = &mut self.sides[team];
             if inj.plays_on {
                 side.hurt[inj.p] = Some(inj.kind);
@@ -6630,7 +6684,7 @@ impl<'a> Game<'a> {
                 if let Some(off) = off {
                     let at = n + off.min(9999.0) as u32;
                     let entry = Some(worse.unwrap_or(self.res.injuries.len()));
-                    side.sideline[inj.p] = Some(Sideline { at, from: n, injury: entry, check: None });
+                    side.sideline[inj.p] = Some(Sideline { at, from: n, injury: entry, check: None, bar });
                 }
             }
             match worse {
@@ -6656,7 +6710,8 @@ impl<'a> Game<'a> {
             self.sides[team].out[p] = true;
             if !c.removal_sits {
                 let at = n + (CHECK_OFF + self.exp(5.0)) as u32;
-                self.sides[team].sideline[p] = Some(Sideline { at, from: n, injury: None, check: Some(entry) });
+                let bar = f64::INFINITY;
+                self.sides[team].sideline[p] = Some(Sideline { at, from: n, injury: None, check: Some(entry), bar });
             }
         }
     }
@@ -6686,14 +6741,28 @@ impl<'a> Game<'a> {
 
     /// The men whose time on the sideline is up go back in (engine gaps
     /// item 3), before the next snap: hurt, he plays on what he has
-    /// (`InjuryKind::hampers`); cleared after a concussion check, whole.
+    /// (`InjuryKind::hampers`); cleared after a concussion check, whole. A
+    /// hurt man his staff cleared stays out while the head coach reads the
+    /// game as decided (`sideline::hold`, on the score and the clock), and
+    /// goes back in if it comes alive again.
     fn sideline_returns(&mut self) {
         let n = self.n;
+        let level = self.s.rules.level;
+        let (left, len) = (self.game_left(), 4.0 * self.rules().quarter);
         for k in 0..2 {
+            let hold = sideline::hold(level, garbage::comeback_z(self.diff(k), left, len));
             for i in 0..self.sides[k].sideline.len() {
                 let Some(s) = self.sides[k].sideline[i] else { continue };
                 if n < s.at {
                     continue;
+                }
+                if let Some(e) = s.injury {
+                    // Held out: no need to risk him.
+                    let held = hold > s.bar;
+                    self.res.injuries[e].1.held = held;
+                    if held {
+                        continue;
+                    }
                 }
                 self.sides[k].sideline[i] = None;
                 self.sides[k].out[i] = false;
@@ -6968,6 +7037,8 @@ impl<'a> Game<'a> {
         r.blocks = res.notes.blocks.clone();
         r.rush_wins = res.notes.rush_wins.clone();
         r.rush_moves = res.notes.rush_moves.clone();
+        r.eyes_on_blitz = res.notes.eyes_on_blitz.clone();
+        r.weighed = res.notes.weighed.clone();
         r.craft = res.notes.craft.clone();
         r.line = res.notes.chart.clone();
         r.tend = res.notes.tend;

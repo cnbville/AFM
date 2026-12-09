@@ -8,6 +8,24 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.836 (9 Dec, shipped): timeouts at the right moments (PR #884)
+**TLDR:** The end of each half now plays out like real football: teams use their timeouts when real coaches do, so the clock and the drama feel right.
+- A defense that trails late waits for the two-minute warning before it stops the clock, and how far behind it is matters. (PR #884)
+- Offenses in the two-minute drill save their timeouts for the last minute instead of spending them right away. (PR #884)
+- Before halftime, defenses stop the clock to get the ball back at the real moments. (PR #884)
+- Sharp game managers still stop the clock a little more readily. (PR #884)
+- Look at: the last minutes of a close game's halves in the play-by-play. (PR #884)
+
+## 0.2.835 (9 Dec, shipped): re-injury: a hurt or healing part goes again more easily and for longer (engine gaps item 17) (PR #885)
+**TLDR:** Playing through an injury is now a real gamble. A hurt or healing body part can go again, and the second time keeps a player out longer than the first.
+- A player who plays on hurt, or goes back in after the trainers look at him, risks making the same injury worse. (PR #885)
+- For a few weeks after a player returns from an injury, that spot is likelier to go again, in games and in practice, at every level. (PR #885)
+- Rushing a player back early now carries the real risk: the less it has healed, the likelier it goes again. (PR #885)
+- A concussion a player keeps playing on takes longer to heal. (PR #885)
+- The trainers' notes, the game page and the team doctor tell you when it is the same injury again. (PR #885)
+- Value tables measured again: FBS, FCS, NFL, HS on engine 0813060 [skip ci]
+- Look at: Ask the team doctor about a hurt player before you rush him back. (PR #885)
+
 ## 0.2.834 (9 Dec, shipped): coach life CL7: AI coaches' stress, health and families on a move (PR #880), coach life CS1: the You page and Home's strip (PR #881)
 **TLDR:** 2 changes ship together. Other coaches now live under the same pressure you do. Losing and a hot seat wear on them, some end up on medical leave or step away, and their families weigh on whether they'll move across the country, even for you. Meet yourself: a new Your life page shows how you are, your week's evenings, your people and your story, and Home now shows your energy and your next night at home.
 - Coach life CL7: AI coaches' stress, health and families on a move (PR #880): Other coaches now live under the same pressure you do. Losing and a hot seat wear on them, some end up on medical leave or step away, and their families weigh on whether they'll move across the country, even for you.
