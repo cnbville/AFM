@@ -7613,6 +7613,7 @@ impl<'a> Game<'a> {
         r.target = res.target;
         r.carrier = res.carrier;
         r.air_yards = res.air_yards;
+        r.ball_air = res.ball_air as f32;
         r.throw_y = res.throw_y;
         r.route = res.route;
         r.yac = res.yac;
@@ -7739,7 +7740,8 @@ impl<'a> Game<'a> {
             run: matches!(res.result, R::Run | R::Scramble),
             complete: res.result == R::Complete,
             turnover,
-            crossed: matches!(res.result, R::Complete | R::Incomplete | R::Interception) && res.air_yards > 0.0,
+            // Whether the ball crossed the line is the ball's, not its man's.
+            crossed: matches!(res.result, R::Complete | R::Incomplete | R::Interception) && res.ball_air > 0.0,
         };
         let (down, downs, line_to_gain) = (self.down, self.rules().downs(), los + self.togo);
         // A safety to the offense: two points, then the other team's ball
