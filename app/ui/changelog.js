@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.846", date: "9 Dec", title: "Let the sideline's call read the medical staff, the stakes and the score",
+    notes: [
+      "Sideline calls on hurt players now read the trainers, the game and the stakes, so a star with a sore ankle is likelier to come back in a playoff game and stays on the bench in a blowout.",
+      "Every staff's trainers and team doctors read an injury as well as they can: a sharp medical staff sends back the right men, a thin one misreads more.",
+      "A playoff game or a close game late makes a staff and its players more willing to go back in.",
+      "With the game decided, a man cleared to return is held out, and the halftime report says so.",
+      "A high school without an athletic trainer catches fewer concussions than one with a full-time trainer.",
+    ],
+  },
+  {
     v: "0.2.845", date: "9 Dec", title: "Let AI staffs choose kickoffs: deep, a hang kick or a squib (engine gaps item 19's follow-on) and 5 more",
     notes: [
       "Kick returners now make their own fair catch call on kickoffs. A smart returner takes the free 25 when the coverage is on top of him and brings it out when he has room.",
