@@ -121,3 +121,63 @@ fn a_muffed_punt_is_a_live_ball() {
     assert!(muffs >= 15, "only {muffs} muffed punts in 200 games");
     assert!(lost >= 3 && kept >= 3, "the punting team fell on {lost} of {muffs} muffs, the return team on {kept}");
 }
+
+/// The staff's kickoff call reads its returner, its leg, the book and its
+/// habit: a dangerous returner gets the touchback more often, a leg that
+/// can't reach the end zone drops it short with hang, a book where the fair
+/// catch is the spot of the catch makes the hang kick worth more, and a
+/// staff that likes it kicks it more (engine gaps item 19's follow-on).
+#[test]
+fn the_staffs_kickoff_call_reads_the_returner_the_leg_and_the_book() {
+    use crate::attributes::Attr;
+    use crate::game::Rules;
+    use crate::game::kicking::{KickTeams, kick_call};
+    use crate::game::sim::Mood;
+    use crate::rng::Rng;
+    let teams = synthetic_league(Level::FBS, 2, 31);
+    let kicker = teams[0].players.iter().position(|p| p.position == Position::K).expect("a kicker");
+    let mut kick_on = vec![kicker];
+    kick_on.extend((0..teams[0].players.len()).filter(|&i| i != kicker).take(10));
+    let ret_on: Vec<usize> = (0..11).collect();
+    let energy = [vec![1.0; teams[0].players.len()], vec![1.0; teams[1].players.len()]];
+    let hurt = [vec![None; teams[0].players.len()], vec![None; teams[1].players.len()]];
+    let placed = |kick: &[crate::game::GamePlayer], ret: &[crate::game::GamePlayer], year: i32, lean: f64| {
+        let k = KickTeams {
+            kick,
+            ret,
+            kick_on: kick_on.clone(),
+            ret_on: ret_on.clone(),
+            snapper: 0,
+            holder: 0,
+            energy: [&energy[0], &energy[1]],
+            hurt: [&hurt[0], &hurt[1]],
+            mood: Mood::default(),
+            kick_deep: 0.0,
+            style: 0,
+            surprise: false,
+        };
+        let rules = Rules::for_year(Level::FBS, year, false);
+        let mut rng = Rng::new(5);
+        let n = 4000;
+        (0..n).filter(|_| kick_call(&k, &rules, &Conditions::default(), 0.0, lean, false, &mut rng) != 1).count() as f64
+            / n as f64
+    };
+    let (kick, ret) = (&teams[0].players[..], &teams[1].players[..]);
+    let base = placed(kick, ret, 2025, 0.0);
+    let mut fast = ret.to_vec();
+    for a in [Attr::Speed, Attr::Elusiveness] {
+        let v = fast[0].attrs.get(a);
+        fast[0].attrs.set(a, (v + 20.0).min(99.0));
+    }
+    let mut weak = kick.to_vec();
+    weak[kicker].attrs.set(Attr::KickPower, 20.0);
+    let danger = placed(kick, &fast, 2025, 0.0);
+    let short_leg = placed(&weak, ret, 2025, 0.0);
+    let spot_rule = placed(kick, ret, 2017, 0.0);
+    let likes = placed(kick, ret, 2025, 2.0);
+    assert!(base > 0.1 && base < 0.7, "typical staff places {base:.3}");
+    assert!(danger < base, "a dangerous returner: {danger:.3} against {base:.3}");
+    assert!(short_leg > 0.9, "a leg that can't reach the end zone: {short_leg:.3}");
+    assert!(spot_rule > base, "fair catch at the spot: {spot_rule:.3} against {base:.3}");
+    assert!(likes > base, "a staff that likes the hang kick: {likes:.3} against {base:.3}");
+}

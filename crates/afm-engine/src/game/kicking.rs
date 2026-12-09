@@ -758,10 +758,13 @@ pub fn kickoff(
     // landing-zone rule it is a line drive that bounces in the zone (short
     // of it the ball goes to the 40). A pooch hangs high to about the 12
     // (a fair catch or a short return). Proposed, not confirmed.
+    // The staff's hang kick (`kick_call`): dropped from the goal line to
+    // about the 12, high, so the coverage is closer when it comes down.
     let aim = match k.style {
         2 if rules.nfl_kickoff => (from - max).max(12.0 + rng.range(0.0, 6.0)),
         2 => (from - max).max(24.0 + rng.range(0.0, 8.0)),
         3 => (from - max).max(10.0 + rng.range(0.0, 7.0)),
+        4 => (from - max).max(rng.range(HANG_AIM.0, HANG_AIM.1)),
         _ => aim,
     };
     // A mis-hit (EG5, item 28): now and then he catches it wrong and it
@@ -783,6 +786,8 @@ pub fn kickoff(
     // comes down (real NFL 2022 and 2023: none of the 74 kicks from the 35
     // that came down past the 15 was fair caught, under either rule;
     // proposed, not confirmed).
+    // The staff's hang kick goes up steeper than his deep kick, so it
+    // hangs as long as his full kick though it comes down shorter.
     let hang = match k.style {
         2 => 1.8 + rng.range(0.0, 0.4),
         _ if mishit => hang * carry,
@@ -994,6 +999,98 @@ fn fair_catch_call(
     let width = clamp(5.5 - 0.04 * judgment, 1.5, 4.5);
     Some((spot, 1.0 / (1.0 + ((expected - spot) / width).exp())))
 }
+
+/// The staff's kickoff (engine gaps item 19's follow-on), where the book
+/// leaves the choice to the kicking team (not the NFL's kickoff since 2024,
+/// whose landing zone sets it) and your plan leaves it to the staff: 1 deep,
+/// 2 squib, 4 hang kick.
+///
+/// Real staffs weigh a touchback against dropping the ball short of the
+/// goal line with hang, which makes the returner fair-catch it (the 25 where
+/// that is a touchback) or bring it out into a cover team already on him.
+/// The staff reads it in yards of field position the hang kick gives up
+/// against the touchback: `HANG_BASE` for the typical staff, kicker,
+/// returner and cover team under the fair-catch touchback rule (its own
+/// sizes under the NFL's books, `HANG_BASE_NFL`); less where a fair catch is
+/// the spot of the catch (the returner seldom calls it there); more for a returner who is dangerous for the
+/// level (his Speed and Elusiveness for his weight, as the NFL's kick away
+/// reads him, against the level's typical receiver, `HANG_DANGER` a point);
+/// less for a cover team faster than the level's typical safety and
+/// linebacker (`HANG_COVER` a point of Speed); less again for every yard
+/// his full kick would come down short of 2 yards deep in the end zone
+/// (wind, cold and a short leg, `leg`), where the deep kick gives no
+/// touchback anyway; and the head coach's own habit (`Staff::kick_lean`,
+/// `HANG_LEAN` yards a standard deviation). The call is a logistic on it,
+/// `HANG_WIDTH` wide. The hang kick comes down from the goal line to the 12
+/// (`HANG_AIM`). In the last minute of the first half he squibs
+/// `SQUIB_HALF` of the time, so nobody breaks one for a last shot.
+///
+/// Sized on FBS v FBS 2025 (cfbfastR's play text, both feeds, 7,975
+/// kickoffs that name their length): 0.569 touchbacks, 0.174 caught from
+/// the end zone to the 2 (the play text writes a return out of the end zone
+/// from the goal line), 0.151 from the 3 to the 9, 0.062 from the 10 to the
+/// 24 and 0.035 past the 25; past the 25 0.025 in the first three
+/// quarters and 0.090 in the half's last minute; teams with 30 or more kicks
+/// put 0.45 to 0.70 into touchbacks (10th to 90th). Proposed, not confirmed.
+pub fn kick_call(
+    k: &KickTeams,
+    rules: &Rules,
+    cond: &Conditions,
+    along: f64,
+    lean: f64,
+    half_end: bool,
+    rng: &mut Rng,
+) -> u8 {
+    if half_end && rng.chance(SQUIB_HALF) {
+        return 2;
+    }
+    let level = rules.level;
+    let typ = |p: crate::positions::Position, a: Attr| super::synthetic::typical(level, p, a);
+    use crate::positions::Position as Pos;
+    let kicker = &k.kick[k.kick_on[0]];
+    let from = goal() - rules.kickoff_from;
+    // Where his full kick comes down, as he and his staff know his leg.
+    let reach = from - leg(kicker, Attr::KickPower, 55.0, 0.23, cond, along);
+    let r = &k.ret[k.ret_on[0]];
+    let danger = 0.5 * (r.a(Attr::Speed) + r.a(Attr::Elusiveness))
+        - super::sim::size_cost(r.weight, 200.0)
+        - 0.5 * (typ(Pos::WR, Attr::Speed) + typ(Pos::WR, Attr::Elusiveness));
+    let cover_on = &k.kick_on[1..];
+    let cover = cover_on.iter().map(|&i| k.kick[i].a(Attr::Speed)).sum::<f64>() / cover_on.len().max(1) as f64
+        - 0.5 * (typ(Pos::S, Attr::Speed) + typ(Pos::LB, Attr::Speed));
+    let (base, spot_rule) = if level == Level::NFL { HANG_BASE_NFL } else { HANG_BASE };
+    let mut gives = base + HANG_DANGER * danger - HANG_COVER * cover - HANG_LEAN * lean;
+    if !rules.fair_catch_touchback {
+        gives -= spot_rule;
+    }
+    if reach > -2.0 {
+        gives -= reach + 2.0;
+    }
+    if !rng.chance(1.0 / (1.0 + (gives / HANG_WIDTH).exp())) {
+        return 1;
+    }
+    4
+}
+
+/// The staff's kickoff call (`kick_call`; proposed, not confirmed): the
+/// yards a hang kick gives up against a touchback for the typical staff and
+/// what a book with the fair catch at its spot takes off that, in college
+/// and high school (sized on FBS 2025's 0.569 touchbacks; 2017's books,
+/// before the fair catch inside the 25 was a touchback, put 0.43 in and
+/// 2018's 0.47) and under the NFL's books before 2024 (2022, the spot:
+/// 0.617; 2023, the touchback: 0.748; nflverse, kicks from the 35); the
+/// call's width; and its reads, each in yards.
+const HANG_BASE: (f64, f64) = (1.2, 0.5);
+const HANG_BASE_NFL: (f64, f64) = (4.3, 2.5);
+const HANG_WIDTH: f64 = 2.0;
+const HANG_DANGER: f64 = 0.15;
+const HANG_COVER: f64 = 0.12;
+const HANG_LEAN: f64 = 0.8;
+/// In the first half's last minute, the share he squibs.
+const SQUIB_HALF: f64 = 0.07;
+/// Where the hang kick is aimed, yards from the goal line (FBS 2025: of
+/// the kicks that came down from the 3 to the 24, 0.71 by the 9).
+const HANG_AIM: (f64, f64) = (0.5, 12.0);
 
 /// A fair catch of a kickoff short of this line is a touchback where the
 /// rule makes it one (college from 2018, the NFL in 2023).
