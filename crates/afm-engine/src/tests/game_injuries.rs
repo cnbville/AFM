@@ -58,20 +58,26 @@ fn games(level: Level, n: u64, rules: Option<Rules>) -> (Vec<GameResult>, HashMa
     (res, pos)
 }
 
+/// 48 games, the same as the next test's: offensive linemen are hurt about
+/// 15.5 times in 24 games, 4 apart from set to set, so a floor of 10 on 24
+/// games failed 22 of 320 sets on other seeds (main 6d26767 and engine gaps
+/// item 23's games alike, 2026-12-09) and fell to any change that moved the
+/// draws. On 48 games 60 sets ran 18 to 45, mean 31.5.
 #[test]
 fn every_kind_of_collision_hurts_and_linemen_get_hurt() {
-    let (res, pos) = games(Level::NFL, 24, None);
+    let (res, pos) = games(Level::NFL, 48, None);
     let all: Vec<_> = res.iter().flat_map(|r| r.injuries.iter().map(|(_, i)| i)).collect();
     let causes: HashSet<Cause> = all.iter().map(|i| i.cause).collect();
     for c in [Cause::Tackled, Cause::Tackling, Cause::Block, Cause::Pile, Cause::Sprint, Cause::Plant] {
-        assert!(causes.contains(&c), "no injury from {c:?} in 24 games: {causes:?}");
+        assert!(causes.contains(&c), "no injury from {c:?} in 48 games: {causes:?}");
     }
     let line = all.iter().filter(|i| matches!(pos.get(&i.id), Some(Position::OT | Position::IOL))).count();
-    assert!(line >= 10, "offensive linemen hurt {line} times in 24 games of {}", all.len());
+    assert!(line >= 15, "offensive linemen hurt {line} times in 48 games of {}", all.len());
     // About a quarter come with nobody touching him, as in real games:
-    // strains on his running and plants on his cuts. (Ten sets of these 24
-    // games on other seeds run 19-34% of about 100 injuries; sprint
-    // strains alone run 4-16 a set, too few for a floor of their own.)
+    // strains on his running and plants on his cuts. (Ten sets of 24 games
+    // on other seeds ran 19-34% of about 100 injuries, and 60 sets of these
+    // 48 games 20-32%; sprint strains alone run 4-16 a set of 24, too few
+    // for a floor of their own.)
     let alone = all.iter().filter(|i| matches!(i.cause, Cause::Sprint | Cause::Plant)).count();
     let share = alone as f64 / all.len() as f64;
     assert!((0.12..0.40).contains(&share), "{alone} of {} injuries with nobody touching him", all.len());
