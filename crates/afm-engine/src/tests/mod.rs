@@ -46,6 +46,7 @@ mod game_injuries;
 mod game_stats;
 mod gameday_room;
 mod gameplan;
+mod gm_drafts;
 mod ground;
 mod ground_areas;
 mod ground_campaign;
