@@ -1,6 +1,6 @@
 # Recruiting: how it works today
 
-Where a new boy grows up, by his school's enrollment (high school differences lane HS1: `high_school::pool_weight`, `POOL_BEND`, `MIN_ENROLLMENT`) built over main 644b203 on 2026-12-09, before it merged.
+Where a new boy grows up, by his school's enrollment (high school differences lane HS1: `high_school::pool_weight`, `POOL_BEND`, `MIN_ENROLLMENT`) built over main 2058ef5 on 2026-12-09.
 
 A recruit's read of a school's name within its own division (realism audit item 6: `recruiting::name_read`, `brand_of`, `NAME_TYPICAL`, `LOWER_NAME_TIE`) built over main c636e31 on 2026-12-08, before it merged. The "Can't sign yet" mark on a recruit under the academic line (hands-on lane J17: `front_office::college::short_of_line`, `big::HEEDS`) added over main dd30b10 on 2026-12-06, before it merged. Signs of growth in Find recruits (national recruiting lane NR13: each high school season's roster listing, a year's growth against a boy his age, a parent who played, its growth in the signs score) added over main 421159c on 2026-12-06, before it merged.
 
