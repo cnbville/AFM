@@ -1161,6 +1161,9 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
         "due": due,
         "due_none": "Nothing due.",
         "next": upcoming.map(|u| json!({ "when": u["date"], "what": u["text"] })),
+        // Where you are, who is around and what they notice (mentoring day
+        // lane CD1, `folk::building`); the card draws it in lane CD3.
+        "here": here_card(w),
     });
     json!({
         "from": date_text(from.date),
@@ -1238,6 +1241,29 @@ fn practice_day(w: &World) -> bool {
     let pw = afm_engine::training::seat::planned(w, &st, monday);
     let k = monday.days_to(w.today) as usize;
     pw.week.days.get(k).is_some_and(|d| !d.game && d.periods.iter().any(|p| p.kind.on_field()))
+}
+
+/// Your stop as a building (mentoring day lane CD1): the place, who is
+/// around and the moments, each a sign in rich text (`[[p:id|Name]]`) and
+/// who noticed it. The cause stays in the engine: you see the sign.
+pub(crate) fn here_card(w: &World) -> Value {
+    let Some(h) = afm_engine::world::folk::building::now(w) else { return Value::Null };
+    let moments: Vec<Value> = h
+        .moments
+        .iter()
+        .map(|m| {
+            json!({
+                "id": m.id,
+                "sign": m.sign,
+                "eye": m.eye.word(),
+                "by": m.by,
+                "good": m.good,
+                "hard": m.hard,
+                "trusts_you": m.trusts_you,
+            })
+        })
+        .collect();
+    json!({ "place": h.words, "around": h.around, "moments": moments })
 }
 
 /// The screens' rich text (`[[p:id|Name]]`) from a line's linked parts.
