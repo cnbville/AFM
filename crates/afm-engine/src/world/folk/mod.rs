@@ -50,6 +50,7 @@ pub mod leaving;
 pub mod letters;
 pub mod life;
 pub mod life_events;
+pub mod lists;
 pub mod network;
 pub mod persona;
 pub mod pitch;
