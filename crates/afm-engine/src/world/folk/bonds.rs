@@ -96,7 +96,8 @@ pub struct Bond {
     pub met: Met,
     /// Bit 0: a hard moment shared (the top stage needs one). Bits 1-3:
     /// extra weeks of contact owed this week (`extra`), each talk with you
-    /// a full week (section 5), at most 4.
+    /// a full week (section 5), at most 4. Bit 4: half a week more owed
+    /// (`half`, a check-in: mentoring day lane CD2).
     pub flags: u8,
     /// Weeks they have worked together.
     pub weeks: u16,
@@ -104,6 +105,9 @@ pub struct Bond {
 
 const EXTRA_SHIFT: u8 = 1;
 const EXTRA_MASK: u8 = 0b1110;
+const HALF: u8 = 0b1_0000;
+/// The bits saved apart from `flags` (`BondForm`).
+const OWED_MASK: u8 = EXTRA_MASK | HALF;
 
 impl Bond {
     pub fn hard(&self) -> bool {
@@ -123,6 +127,35 @@ impl Bond {
     fn owe_week(&mut self) {
         self.set_extra(self.extra().saturating_add(1).min(4));
     }
+
+    /// Half a week more of contact owed (a check-in).
+    pub fn half(&self) -> bool {
+        self.flags & HALF != 0
+    }
+
+    /// Half a week more owed: two halves make a week, at most 4 weeks.
+    fn owe_half(&mut self) {
+        if self.half() {
+            self.flags &= !HALF;
+            self.owe_week();
+        } else if self.extra() < 4 {
+            self.flags |= HALF;
+        }
+    }
+
+    /// The contact owed this week, in weeks.
+    fn owed(&self) -> f32 {
+        self.extra() as f32 + if self.half() { 0.5 } else { 0.0 }
+    }
+
+    /// Nothing owed: the week took it.
+    fn clear_owed(&mut self) {
+        self.flags &= !OWED_MASK;
+    }
+}
+
+fn is_zero(n: &u8) -> bool {
+    *n == 0
 }
 
 /// A bond as saved: the form before the bonds were packed, field for field.
@@ -138,6 +171,9 @@ struct BondForm {
     flags: u8,
     extra: u8,
     weeks: u16,
+    /// Half a week owed (a check-in), saved only when owed.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    half: u8,
 }
 
 impl From<BondForm> for Bond {
@@ -149,10 +185,13 @@ impl From<BondForm> for Bond {
             trust: f.trust,
             fit: f.fit,
             met: f.met,
-            flags: f.flags & !EXTRA_MASK,
+            flags: f.flags & !OWED_MASK,
             weeks: f.weeks,
         };
         b.set_extra(f.extra);
+        if f.half != 0 {
+            b.flags |= HALF;
+        }
         b
     }
 }
@@ -166,9 +205,10 @@ impl From<Bond> for BondForm {
             trust: b.trust,
             fit: b.fit,
             met: b.met,
-            flags: b.flags & !EXTRA_MASK,
+            flags: b.flags & !OWED_MASK,
             extra: b.extra(),
             weeks: b.weeks,
+            half: b.half() as u8,
         }
     }
 }
@@ -825,8 +865,8 @@ pub(crate) fn week(w: &mut World, d: Date) {
                         {
                             contact *= room(rooms[j][Group::of(p.player.position) as usize]);
                         }
-                        contact += b.extra() as f32;
-                        b.set_extra(0);
+                        contact += b.owed();
+                        b.clear_owed();
                         b.weeks = b.weeks.saturating_add(1);
                         // Trust: his head coach's is the built one; any
                         // other coach's drifts toward what the coach's way
@@ -953,12 +993,32 @@ pub(crate) fn sat_down(w: &mut World, id: u32) {
     if let Some(b) = w.folk.bonds.get_mut(id, me) {
         b.owe_week();
     }
+    be_there(w, id);
+}
+
+/// Being there for any hard moment of his still waiting on you (three
+/// weeks).
+fn be_there(w: &mut World, id: u32) {
+    let today = w.today;
     let due: Vec<Waiting> =
         w.folk.bonds.waiting.iter().copied().filter(|x| x.id == id && x.on.days_to(today) <= 21).collect();
     w.folk.bonds.waiting.retain(|x| x.id != id);
     for x in due {
         moment(w, x.id, x.coach as usize, x.there, x.up);
     }
+}
+
+/// A check-in with you ended (mentoring day lane CD2, `check_in`): half a
+/// week of contact when it `counts` (once a man a week), and being there
+/// for a hard moment still waiting on you.
+pub(crate) fn checked_in(w: &mut World, id: u32, counts: bool) {
+    let Some(me) = you(w) else { return };
+    let today = w.today;
+    w.folk.bonds.talked.insert(id, today);
+    if counts && let Some(b) = w.folk.bonds.get_mut(id, me) {
+        b.owe_half();
+    }
+    be_there(w, id);
 }
 
 /// A one-on-one with you where something personal landed (personal talk,
@@ -1389,9 +1449,12 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     if d.weekday() == crate::calendar::Weekday::Mon {
         week(w, d);
+        // Walked past (mentoring day lane CD2), at your seat.
+        super::check_in::week(w, d);
     }
     if d.month() == 7 && d.parts().2 == 1 {
         year(w);
+        super::check_in::year(w);
     }
 }
 
