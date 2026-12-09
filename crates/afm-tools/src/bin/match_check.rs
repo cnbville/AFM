@@ -62,13 +62,10 @@ fn route_group(route: &str, air: f64) -> Option<usize> {
 }
 
 /// The teams of game `g`: each matchup is played twice, once at each end,
-/// so team strength cancels out of the home margin.
+/// so team strength cancels out of the home margin, and every team meets
+/// every other (`afm_tools::schedule`).
 fn pair_of(g: usize) -> (usize, usize) {
-    let k = g / 2;
-    let h = (k * 7) % 32;
-    let a = (k * 13 + 5) % 32;
-    let a = if a == h { (a + 1) % 32 } else { a };
-    if g.is_multiple_of(2) { (h, a) } else { (a, h) }
+    afm_tools::schedule::league_pair(g, 32)
 }
 
 /// AFM_ROSTERS=file.json (from `tools/rosters/export_rosters.py`): a world
@@ -192,6 +189,100 @@ fn starters_overall(teams: &[afm_engine::game::GameTeam]) -> Vec<f64> {
             sum / n.max(1.0)
         })
         .collect()
+}
+
+/// AFM_FLAT (engine gaps item 25): the teams made alike in the named parts.
+fn flatten(teams: &mut [afm_engine::game::GameTeam], spec: &str) {
+    use afm_engine::attributes::Attr;
+    use afm_engine::game::roster::{depth_chart, starters};
+    use afm_engine::tendencies::Tend;
+    let n_t = teams.len().max(1) as f64;
+    for part in spec.split(';').filter(|p| !p.is_empty()) {
+        if let Some(k) = part.strip_prefix("STAFF") {
+            let k = k.parse::<usize>().unwrap_or(0).min(teams.len() - 1);
+            let s = teams[k].staff;
+            for t in teams.iter_mut() {
+                t.staff = s;
+            }
+            eprintln!("flat: every team on team {k}'s staff");
+            continue;
+        }
+        if part == "CHEM" {
+            let m = teams.iter().map(|t| t.line_chem).sum::<f64>() / n_t;
+            let all: Vec<f32> = teams.iter().flat_map(|t| t.players.iter().map(|p| p.chem)).collect();
+            let pc = all.iter().sum::<f32>() / all.len().max(1) as f32;
+            for t in teams.iter_mut() {
+                t.line_chem = m;
+                for p in t.players.iter_mut() {
+                    p.chem = pc;
+                }
+            }
+            eprintln!("flat: line chemistry {m:.3}, player chemistry {pc:.3} for every team");
+            continue;
+        }
+        let (who, exact) = match part.strip_suffix('!') {
+            Some(w) => (w, true),
+            None => (part, false),
+        };
+        let charts: Vec<_> = teams.iter().map(|t| depth_chart(t, 99.0)).collect();
+        for pos in afm_engine::positions::Position::ALL
+            .into_iter()
+            .filter(|p| who == "ALL" || who.split(',').any(|n| format!("{p:?}") == n))
+        {
+            // Each team's starters' mean there: the ratings, then weight,
+            // height and arm, then the habits.
+            let width = Attr::ALL.len() + 3 + Tend::ALL.len();
+            let means: Vec<Option<Vec<f64>>> = teams
+                .iter()
+                .zip(&charts)
+                .map(|(t, d)| {
+                    let men: Vec<_> = d.list(pos).iter().take(starters(pos)).map(|&i| &t.players[i]).collect();
+                    if men.is_empty() {
+                        return None;
+                    }
+                    let mut v = vec![0.0f64; width];
+                    for p in &men {
+                        for (k, a) in Attr::ALL.into_iter().enumerate() {
+                            v[k] += p.attrs.get(a);
+                        }
+                        let b = Attr::ALL.len();
+                        v[b] += p.weight;
+                        v[b + 1] += p.height;
+                        v[b + 2] += p.arm;
+                        for (k, td) in Tend::ALL.into_iter().enumerate() {
+                            v[b + 3 + k] += p.tend.get(td);
+                        }
+                    }
+                    let n = men.len() as f64;
+                    Some(v.into_iter().map(|x| x / n).collect())
+                })
+                .collect();
+            let have: Vec<&Vec<f64>> = means.iter().flatten().collect();
+            if have.is_empty() {
+                continue;
+            }
+            let league: Vec<f64> =
+                (0..width).map(|k| have.iter().map(|v| v[k]).sum::<f64>() / have.len() as f64).collect();
+            for (t, m) in teams.iter_mut().zip(&means) {
+                let Some(m) = m else { continue };
+                for p in t.players.iter_mut().filter(|p| p.position == pos) {
+                    let b = Attr::ALL.len();
+                    let to = |cur: f64, k: usize| if exact { league[k] } else { cur + league[k] - m[k] };
+                    for (k, a) in Attr::ALL.into_iter().enumerate() {
+                        p.attrs.set(a, to(p.attrs.get(a), k).clamp(1.0, 99.0));
+                    }
+                    p.weight = to(p.weight, b);
+                    p.height = to(p.height, b + 1);
+                    p.arm = to(p.arm, b + 2);
+                    for (k, td) in Tend::ALL.into_iter().enumerate() {
+                        p.tend.set(td, to(p.tend.get(td), b + 3 + k));
+                    }
+                    p.spot_r = afm_engine::spots::spot_ratings(&p.attrs, p.weight, p.height);
+                }
+            }
+            eprintln!("flat: {pos:?}{}", if exact { " (every man the league's starter)" } else { "" });
+        }
+    }
 }
 
 /// Each team's strength in points a game from the games' margins, by least
@@ -484,6 +575,19 @@ fn main() {
                 eprintln!("typical {pos:?}: {} ratings moved, weight {:+.1}", attrs.len(), -wgap);
             }
         }
+    }
+    // AFM_FLAT="RB;OT,IOL;STAFF": takes the differences between the teams
+    // out of a part, so the spread left shows what that part gave (engine
+    // gaps item 25: is the lasting spread the rosters' or the schemes'?).
+    // A position group: every man there is moved by the gap between his
+    // team's starters there and the league's starters there, in every
+    // rating, his body and his habits, so each team's group stands at the
+    // league's mean and keeps its depth; "RB!" makes every man there that
+    // mean outright. STAFF gives every team the first team's staff (STAFF7
+    // team 7's), CHEM
+    // every team the league's mean line and player chemistry. A measure only.
+    if let Ok(spec) = std::env::var("AFM_FLAT") {
+        flatten(&mut teams, &spec);
     }
     // AFM_STAR=RB:15 makes each team's best player at a position that many
     // points better at everything, to see how a star shares the load.
@@ -6834,6 +6938,8 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
     // Ineligible men downfield: [on RPO calls, on other calls]; RPO throws:
     // [throws, time to throw sum], and the times.
     let mut inel = [0.0f64; 4];
+    // The same accepted, by where the passer was: [in the pocket, out of it].
+    let mut inel_out = [[0.0f64; 2]; 4];
     let mut inel_calls: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
     let mut rpo_t: Vec<f64> = Vec::new();
     // Kickoffs: [kickoffs, dead at the spot without a return, booked fouls].
@@ -6995,7 +7101,7 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
                 if !p.call.contains("RPO") {
                     *inel_calls.entry(p.call.clone()).or_default() += 1.0;
                 }
-                inel[if p.call.contains("RPO") {
+                let k = if p.call.contains("RPO") {
                     0
                 } else if p.call.contains("screen") {
                     2
@@ -7003,7 +7109,11 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
                     3
                 } else {
                     1
-                }] += 1.0;
+                };
+                inel[k] += 1.0;
+                if p.penalties.iter().any(|x| x.0.name() == "ineligible man downfield" && x.4) {
+                    inel_out[k][p.out_of_pocket as usize] += 1.0;
+                }
             }
             if p.kind == PT::Pass && p.call.contains("RPO") && p.passer.is_some() && !p.throw_away {
                 rpo_t.push(p.time_to_throw);
@@ -7083,6 +7193,29 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
         q(0.25),
         q(0.5),
         q(0.75)
+    );
+    // Real NFL accepted, nflverse with FTN's charting 2022-25 (FTN's
+    // out-of-the-pocket flag): [in, out] a team game.
+    const REAL_INEL: [[f64; 2]; 4] = [[0.0193, 0.0074], [0.0101, 0.0078], [0.0304, 0.0037], [0.0152, 0.0193]];
+    println!(
+        "    accepted, by where the passer was, in the pocket / out of it (real NFL 2022-25 in brackets): RPO calls {:.3} / {:.3} ({:.3} / {:.3}), \
+         dropbacks {:.3} / {:.3} ({:.3} / {:.3}), screens {:.3} / {:.3} ({:.3} / {:.3}), play action {:.3} / {:.3} ({:.3} / {:.3})",
+        inel_out[0][0] / tg,
+        inel_out[0][1] / tg,
+        REAL_INEL[0][0],
+        REAL_INEL[0][1],
+        inel_out[1][0] / tg,
+        inel_out[1][1] / tg,
+        REAL_INEL[1][0],
+        REAL_INEL[1][1],
+        inel_out[2][0] / tg,
+        inel_out[2][1] / tg,
+        REAL_INEL[2][0],
+        REAL_INEL[2][1],
+        inel_out[3][0] / tg,
+        inel_out[3][1] / tg,
+        REAL_INEL[3][0],
+        REAL_INEL[3][1],
     );
     let mut calls: Vec<(String, f64)> = inel_calls.into_iter().collect();
     calls.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -7852,6 +7985,15 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
     // man of the dropbacks, runs against Cover 0, their scores, runs
     // against man, their scores].
     let mut gl = [[0.0f64; 10]; 3];
+    // Slants, fades and go routes, and corners: throws and catches inside
+    // the 10 and outside the 20 (the goal-line passing lane).
+    let mut rg = [[0.0f64; 2]; 6];
+    let group = |r: &str| match r {
+        "slant" => Some(0),
+        "fade" | "go" => Some(1),
+        "corner" => Some(2),
+        _ => None,
+    };
     for r in results {
         for p in &r.stats.plays {
             if p.nullified {
@@ -7946,6 +8088,13 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
                             x[4] += p.air_yards.min(p.yardline_100);
                             let at_goal = p.air_yards >= p.yardline_100;
                             x[5] += one(at_goal);
+                            if let Some(g) = group(p.route)
+                                && (p.yardline_100 <= 10.0 || p.yardline_100 > 20.0)
+                            {
+                                let t = &mut rg[2 * g + usize::from(p.yardline_100 > 20.0)];
+                                t[0] += 1.0;
+                                t[1] += one(p.complete);
+                            }
                             if p.yardline_100 > 20.0 {
                                 let m = &mut mz[4 + usize::from(!p.coverage_man)];
                                 m[0] += 1.0;
@@ -8130,6 +8279,27 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
             .collect();
         println!("  targets by route {name} (share, caught, TDs): {}", line.join("; "));
     }
+    // Real (nflverse participation 2023-25 with FTN's throwaways out): NGS
+    // slants caught 58.5% inside the 10 and 68.5% outside the 20, go routes
+    // (the fade near the goal) 31.8% and 36.2%, corners 41.6% and 47.9%.
+    // In percent (31.8 as a share reads as 1/π to clippy).
+    const REAL_RG: [[f64; 2]; 3] = [[58.5, 68.5], [31.8, 36.2], [41.6, 47.9]];
+    let line: Vec<String> = ["slant", "fade and go", "corner"]
+        .iter()
+        .enumerate()
+        .map(|(g, name)| {
+            let (a, b) = (&rg[2 * g], &rg[2 * g + 1]);
+            format!(
+                "{name} {:.3} ({:.3}) and {:.3} ({:.3}), n {:.0}",
+                d(a[1], a[0]),
+                REAL_RG[g][0] / 100.0,
+                d(b[1], b[0]),
+                REAL_RG[g][1] / 100.0,
+                a[0]
+            )
+        })
+        .collect();
+    println!("  caught inside the 10 and outside the 20: {}", line.join("; "));
     let all = ez[0][0] + ez[1][0];
     for (k, name) in ["at the goal line or past", "short of the goal line"].iter().enumerate() {
         let (x, r) = (&ez[k], &REAL_EZ[k]);
@@ -8750,6 +8920,12 @@ fn run_diag(
     // Each team's backs' designed runs in 17-game seasons: [runs, yards, games].
     let mut team_season = std::collections::HashMap::<usize, [f64; 3]>::new();
     let mut team_ypc: Vec<f64> = Vec::new();
+    // Each team's backs' runs over every game (engine gaps item 25), on
+    // offense and against its defense: [runs, yards, yards², before contact,
+    // before contact²].
+    let mut team_all = std::collections::BTreeMap::<usize, [[f64; 5]; 2]>::new();
+    // And by the call's side on offense: [inside runs, yards, outside, yards].
+    let mut team_dir = std::collections::BTreeMap::<usize, [f64; 4]>::new();
     use afm_engine::positions::Position as P;
     // [runs, yards, before contact, contact behind the line, stuffs]
     let mut g = [[0.0f64; 6]; 4];
@@ -8801,6 +8977,20 @@ fn run_diag(
             let e = team_season.entry(team).or_default();
             e[0] += 1.0;
             e[1] += p.yards;
+            {
+                let o = matches!(afm_engine::world::tally::expect::run_gap(&p.call), 0 | 4) as usize;
+                let d = team_dir.entry(team).or_default();
+                d[2 * o] += 1.0;
+                d[2 * o + 1] += p.yards;
+            }
+            for (t, k) in [(team, 0usize), (if p.offense == 0 { a } else { h }, 1)] {
+                let x = &mut team_all.entry(t).or_default()[k];
+                x[0] += 1.0;
+                x[1] += p.yards;
+                x[2] += p.yards * p.yards;
+                x[3] += p.before_contact;
+                x[4] += p.before_contact * p.before_contact;
+            }
             let bx = (p.box_count as usize).clamp(5, 9) - 5;
             let diff = (p.score[0] - p.score[1]).abs();
             let neutral = p.down <= 2
@@ -9048,6 +9238,13 @@ fn run_diag(
     let ybc: Vec<f64> = ybc_blocks.iter().map(|b| b.1).collect();
     let (ybc_true, ybc_r, ybc_n) = lasting(&ybc_blocks);
     let (ypc_true, _, _) = lasting(&blocks);
+    // After contact, the same blocks (real true spread 0.263, ypc 0.402:
+    // PFR and nflverse 2018-25, 100+ rushes, `ab_real.json`).
+    let yac_blocks: Vec<(u32, f64)> = blocks.iter().zip(&ybc_blocks).map(|(b, c)| (b.0, b.1 - c.1)).collect();
+    let (yac_true, yac_r, _) = lasting(&yac_blocks);
+    println!(
+        "  backs' 204-carry blocks, after contact: lasting spread {yac_true:.3}, consecutive r {yac_r:.3} (real true spread 0.263; yards a carry 0.402)"
+    );
     println!(
         "  backs' 204-carry blocks, before contact: mean {:.2}, sd {:.3}, consecutive r {ybc_r:.3} ({ybc_n} pairs), lasting spread {ybc_true:.3} (real true spread 0.36); yards a carry lasting spread {ypc_true:.3}",
         ybc.iter().sum::<f64>() / ybc.len().max(1) as f64,
@@ -9059,6 +9256,62 @@ fn run_diag(
         ftk_blk[2] / ftk_blk[0].max(1.0)
     );
     println!("  team seasons (17 games): {} , backs' ypc sd {:.3} (real 0.448)", team_ypc.len(), sd(&team_ypc));
+    // The teams' lasting spread over every game: the sd of the teams' means
+    // with each mean's own noise (its carries' variance over their count)
+    // taken out, on offense and on defense, yards a carry and before contact.
+    for (k, side) in ["offense", "defense"].into_iter().enumerate() {
+        let mut parts = Vec::new();
+        for (m, q, what) in [(1usize, 2usize, "ypc"), (3, 4, "before contact")] {
+            let rows: Vec<(f64, f64)> = team_all
+                .values()
+                .map(|x| {
+                    let x = x[k];
+                    let mean = x[m] / x[0].max(1.0);
+                    (mean, (x[q] / x[0].max(1.0) - mean * mean) / x[0].max(1.0))
+                })
+                .collect();
+            let means: Vec<f64> = rows.iter().map(|r| r.0).collect();
+            let noise = rows.iter().map(|r| r.1).sum::<f64>() / rows.len().max(1) as f64;
+            let raw = sd(&means);
+            parts.push(format!("{what} sd {raw:.3}, lasting {:.3}", (raw * raw - noise).max(0.0).sqrt()));
+        }
+        println!("  teams' backs' runs over every game, {side}: {}", parts.join(" | "));
+    }
+    let list: Vec<String> = team_all.iter().map(|(t, x)| format!("{t}:{:.2}", x[0][1] / x[0][0].max(1.0))).collect();
+    println!("  teams' backs' ypc on offense: {}", list.join(" "));
+    // How much of the teams' spread is the run mix: each team's outside
+    // share, its inside and outside yards a carry, and the spread its ypc
+    // would have at the league's mix.
+    {
+        let tot = team_dir.values().fold([0.0f64; 4], |mut a, d| {
+            for k in 0..4 {
+                a[k] += d[k];
+            }
+            a
+        });
+        let share = tot[2] / (tot[0] + tot[2]).max(1.0);
+        let rows: Vec<[f64; 4]> = team_dir
+            .values()
+            .map(|d| {
+                let s = d[2] / (d[0] + d[2]).max(1.0);
+                let i = d[1] / d[0].max(1.0);
+                let o = d[3] / d[2].max(1.0);
+                [s, i, o, (1.0 - share) * i + share * o]
+            })
+            .collect();
+        let col = |k: usize| rows.iter().map(|r| r[k]).collect::<Vec<f64>>();
+        println!(
+            "  teams' run mix: outside share {:.3} (sd {:.3}), inside ypc sd {:.3}, outside ypc sd {:.3}, ypc at the league's mix sd {:.3}",
+            share,
+            sd(&col(0)),
+            sd(&col(1)),
+            sd(&col(2)),
+            sd(&col(3))
+        );
+        let list: Vec<String> =
+            team_dir.iter().zip(&rows).map(|((t, _), r)| format!("{t}:{:.2}/{:.2}/{:.2}", r[0], r[1], r[2])).collect();
+        println!("  teams' outside share/inside ypc/outside ypc: {}", list.join(" "));
+    }
     println!("  backs' consecutive blocks: {} pairs, correlation {corr:.3} (real season to season 0.29)", xs.len());
     println!(
         "  backs' 204-carry blocks: {} from {} backs, ypc sd {:.3} (real 120+ carry seasons 0.573), within one back {:.3} (real noise about 0.42)",

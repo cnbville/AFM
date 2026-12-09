@@ -239,11 +239,7 @@ fn main() {
         let per: Vec<Game> = (0..games)
             .into_par_iter()
             .map(|g| {
-                let k = g / 2;
-                let h = (k * 7) % 32;
-                let a = (k * 13 + 5) % 32;
-                let a = if a == h { (a + 1) % 32 } else { a };
-                let (h, a) = if g.is_multiple_of(2) { (h, a) } else { (a, h) };
+                let (h, a) = afm_tools::schedule::league_pair(g, 32);
                 let s = seed as u64 * 1_000_003 + g as u64 + 77;
                 let late = g >= games / 2;
                 let (lg, stl) = if late { (&moved, &st2) } else { (&teams, &st) };

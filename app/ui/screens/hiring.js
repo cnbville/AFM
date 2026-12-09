@@ -23,7 +23,7 @@ function hrMini(r, label) {
 // The coach page's Ratings tab for a coach who isn't on your staff (C24).
 async function hrReadTab(id) {
   let x;
-  try { x = await api("hiring_coach", { coach: id }); } catch (e) { return stEmpty("", esc(e.message)); }
+  try { x = await api("hiring_coach", { coach: id }); } catch (e) { return panelFailed(e); }
   return hrReadHtml(x);
 }
 
@@ -117,7 +117,7 @@ async function hrJuniors(x) {
   const head = `<h2>${x.level === "nfl" ? "Quality control" : "Graduate assistants and analysts"} <small>pick a post to see who could take it</small></h2>`;
   if (!J.post) return `<section class="panel hr">${head}${seg}</section>`;
   let c;
-  try { c = await api("people_junior_candidates", { post: J.post }); } catch (e) { return `<section class="panel hr">${head}${seg}${stEmpty("", esc(e.message))}</section>`; }
+  try { c = await api("people_junior_candidates", { post: J.post }); } catch (e) { return `<section class="panel hr">${head}${seg}${panelFailed(e)}</section>`; }
   const pick = c.open ? `<button class="st-btn small glass" data-act="hrjpick" data-post="${c.post}">Let a position coach bring one in</button>` : "";
   const cols = [
     { k: "link", t: "Name", l: true, f: (r) => `<span class="hr-two">${rich(r.link)}<small>${r.age}${r.tie ? ` · <span class="tag key">${esc(r.tie)}</span>` : ""}</small></span>`, v: (r) => plainText(r.link) },
@@ -201,8 +201,8 @@ async function hrHireMenu(el) {
     const a = e.target.closest("[data-hr]");
     if (!a) return;
     closeMenu();
-    if (a.dataset.hr === "i") ppGoScene(api("people_interview", { coach: id, role: a.dataset.role }));
-    else hrOffer(id, a.dataset.role);
+    if (a.dataset.hr === "i") return ppGoScene(api("people_interview", { coach: id, role: a.dataset.role }));
+    return hrOffer(id, a.dataset.role);
   });
 }
 
@@ -216,7 +216,7 @@ Object.assign(CORE_MORE, {
   },
   hrjpick: (el, ev) => {
     if (ev) ev.stopPropagation();
-    moveMenu(el, "Which room?", HR_ROOMS, async (g) => {
+    return moveMenu(el, "Which room?", HR_ROOMS, async (g) => {
       try { const r = await api("people_junior_pick", { post: el.dataset.post, group: g }); toast(plainText(r.text)); refresh(el); } catch (e) { toast(e.message); }
     });
   },
@@ -224,7 +224,7 @@ Object.assign(CORE_MORE, {
   hrfilm: (el) => hrLook(el, "hiring_film"),
   hraround: (el) => hrLook(el, "hiring_around"),
   hrsource: (el) => hrLook(el, "hiring_source", { source: el.dataset.src }),
-  hrhire: (el, ev) => { if (ev) ev.stopPropagation(); hrHireMenu(el); },
+  hrhire: (el, ev) => { if (ev) ev.stopPropagation(); return hrHireMenu(el); },
   hrpage: (el) => { keep("hrfilter", { page: 0 }).page = Math.max(0, Number(el.dataset.v)); refresh(el); },
   hrwl: (el) => { keep("hrwatch", { level: "college", stat: "" }).level = el.dataset.v; refresh(el); },
 });

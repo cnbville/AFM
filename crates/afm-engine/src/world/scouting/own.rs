@@ -11,6 +11,7 @@
 //! Claude's, proposed, not confirmed (listed in `docs/game.md`, lane 8).
 
 use crate::calendar::date_text;
+use crate::text::upper_first;
 use std::collections::HashMap;
 
 use super::Kind;
@@ -185,7 +186,7 @@ pub fn review_call(w: &mut World, place: u8, call: Call) -> Result<String, Strin
         Some(x) => x.1 = call,
         None => r.calls.push((place, call)),
     }
-    Ok(format!("{name}: {}.", call.words().to_lowercase()))
+    Ok(format!("{name}: {}.", crate::text::lower(call.words())))
 }
 
 /// The market (SK7): every scout without a club. The store keeps the AI's
@@ -520,7 +521,7 @@ pub fn hire_personnel(w: &mut World, key: u64) -> Result<String, String> {
     } else {
         return Err("Every post you can pay for is filled: let someone go first.".into());
     }
-    Ok(format!("{name} joins your staff as {}.", job.to_lowercase()))
+    Ok(format!("{name} joins your staff as {}.", crate::text::lower(job)))
 }
 
 /// You let a personnel staffer go.
@@ -788,7 +789,7 @@ pub fn go(w: &mut World, id: u32, kind: TripKind, send: Option<u32>) -> Result<S
         take_trips(w, d);
     }
     let who = if send.is_some() { "Sent" } else { "You go" };
-    Ok(format!("{who}: {} for {name}, {}.", kind.words().to_lowercase(), date_text(d)))
+    Ok(format!("{who}: {} for {name}, {}.", crate::text::lower(kind.words()), date_text(d)))
 }
 
 // --- Bug 82: watching a player's film yourself -------------------------------------------
@@ -1412,7 +1413,7 @@ pub fn worry_topic(k: usize) -> Topic {
 
 /// A flagged worry's question, as the chip names it.
 pub fn worry_words(k: usize) -> String {
-    format!("Ask about what your scouts flagged: {}", super::file::TRAIT_NAMES[k.min(12)].to_lowercase())
+    format!("Ask about what your scouts flagged: {}", crate::text::lower(super::file::TRAIT_NAMES[k.min(12)]))
 }
 
 /// A flagged worry's question, as you ask it.
@@ -1650,10 +1651,10 @@ pub fn source_answer(w: &World, id: u32, code: u8, topic: u8) -> Result<(Source,
         format!("{}? That's not something I'd know, coach.", topic_words)
     } else {
         let words: Vec<String> = said.iter().map(|x| x.1.to_string()).collect();
-        let mut t = cap_first(&words.join("; "));
+        let mut t = upper_first(&words.join("; "));
         t.push('.');
         if !unknown.is_empty() {
-            let names: Vec<String> = unknown.iter().map(|n| n.to_lowercase()).collect();
+            let names: Vec<String> = unknown.iter().map(|n| crate::text::lower(n)).collect();
             t.push_str(&format!(" I couldn't tell you about his {}.", names.join(" or his ")));
         }
         t
@@ -1667,11 +1668,6 @@ pub fn source_answer(w: &World, id: u32, code: u8, topic: u8) -> Result<(Source,
     }
     let answer = SourceAnswer { by: s.label.clone(), role, text, said, unknown };
     Ok((s, ask, answer))
-}
-
-fn cap_first(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
 /// You ask a source about a prospect (LT12): half an hour of your week; once
@@ -2146,7 +2142,9 @@ pub fn set_minimum(
         .ok_or("Minimums are for an NFL or college staff.")?;
     let mins = &mut w.scouting.own.minimums;
     mins.retain(|m| !(m.pos == pos && m.measure == measure));
-    let Some(v) = value else { return Ok(format!("No {} line at {}.", measure.words().to_lowercase(), pos.name())) };
+    let Some(v) = value else {
+        return Ok(format!("No {} line at {}.", crate::text::lower(measure.words()), pos.name()));
+    };
     let (lo, hi) = match measure {
         Measure::Height => (66.0, 82.0),
         Measure::Weight => (150.0, 360.0),
@@ -2690,7 +2688,7 @@ pub fn recruit_athlete(w: &mut World, key: u64) -> Result<String, String> {
     if !yes {
         let (name, sport) = (a.name.clone(), SPORTS[a.sport].0.to_string());
         w.scouting.own.athletes.push(AthleteTalk { key, date: d, yes: false, id: None, name, sport });
-        return Ok(format!("{} thanks you and sticks with {}.", a.name, SPORTS[a.sport].0.to_lowercase()));
+        return Ok(format!("{} thanks you and sticks with {}.", a.name, crate::text::lower(SPORTS[a.sport].0)));
     }
     let i = w.add_athlete(h, &a.name, a.ethnicity, a.class_of, key, a.pos, SPORTS[a.sport].2, (a.truth - 10.0) / 3.0);
     let id = w.people[i].player.id;

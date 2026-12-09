@@ -25,6 +25,7 @@ use super::claims::Tier;
 use super::scene::{Kind, Scene};
 use super::{Team, arrests, boss, pitch, rules, takeover, talks};
 use crate::calendar::{Date, Level};
+use crate::text::upper_first;
 use crate::world::World;
 use serde::Serialize;
 
@@ -135,11 +136,6 @@ fn pts(x: f32) -> f32 {
     (x * 1000.0).round() / 10.0
 }
 
-fn up(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
 fn last(name: &str) -> &str {
     let parts: Vec<&str> = name.split_whitespace().collect();
     match parts.as_slice() {
@@ -236,7 +232,7 @@ fn with_aim(w: &World, s: &Scene, line: String) -> String {
 fn taker(label: &str) -> String {
     let who = label.strip_prefix("Hand to ").unwrap_or(label);
     let plural = who.ends_with("coaches") || who.ends_with("staffs");
-    format!("{} {} it for you.", up(who), if plural { "hold" } else { "holds" })
+    format!("{} {} it for you.", upper_first(who), if plural { "hold" } else { "holds" })
 }
 
 /// A standard or a skip, worked out in words.
@@ -302,7 +298,7 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
                 Fixed::new(
                     Tone::Standard,
                     "Let the staff rule",
-                    &up(&resp.words(level)),
+                    &upper_first(&resp.words(level)),
                     format!(
                         "By your staff's own code for {}: {}. The same however the day goes.",
                         if court { "a court day" } else { "an arrest" },
@@ -324,10 +320,10 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
             Fixed::new(
                 Tone::Standard,
                 "Let the staff rule",
-                &up(&resp.words(level)),
+                &upper_first(&resp.words(level)),
                 format!(
                     "By your book on {} and {} earlier break{}. The same ladder every time.",
-                    kind.name().to_lowercase(),
+                    crate::text::lower(kind.name()),
                     earlier,
                     if earlier == 1 { "" } else { "s" }
                 ),
@@ -652,7 +648,7 @@ fn range_bar(name: &str, a: f32, b: f32, top: f32) -> Bar {
 
 fn words_range(lo: f32, hi: f32) -> String {
     let (a, b) = (talks::word_of(lo.min(hi)), talks::word_of(lo.max(hi)));
-    if a == b { a.to_string() } else { format!("{a} to {}", b.to_lowercase()) }
+    if a == b { a.to_string() } else { format!("{a} to {}", crate::text::lower(b)) }
 }
 
 fn sure_words(q: f32) -> &'static str {
@@ -690,15 +686,15 @@ fn aim_views(rel: Option<(u8, u8)>, by: &str) -> Vec<AimView> {
         .into_iter()
         .map(|a| {
             let line = match a {
-                super::aim::Aim::Keep => format!("{} {}: {lean}.", up(by), a.does()),
+                super::aim::Aim::Keep => format!("{} {}: {lean}.", upper_first(by), a.does()),
                 super::aim::Aim::LetGo => format!(
                     "{} {}. His lean to leave is left alone: he decides on what he already has.",
-                    up(by),
+                    upper_first(by),
                     a.does()
                 ),
                 super::aim::Aim::FindOut => format!(
                     "{} asks what he's after and doesn't push. His lean to leave is left alone; his reason, your staff's read of how set he is and what would keep him come back to you.",
-                    up(by)
+                    upper_first(by)
                 ),
             };
             AimView { key: a.key(), label: a.label(), line }
@@ -766,9 +762,9 @@ fn one_on_one(w: &World, s: &Scene) -> Option<Handoff> {
                 text: format!(
                     "{}, {}. {by} reads it; {sure}. A wrong move can still cost you: {} reads \"{}\".",
                     x.best.0.name(),
-                    x.best.1.name().to_lowercase(),
-                    x.worst.0.name().to_lowercase(),
-                    talks::word_of(x.worst.2).to_lowercase()
+                    crate::text::lower(x.best.1.name()),
+                    crate::text::lower(x.worst.0.name()),
+                    crate::text::lower(talks::word_of(x.worst.2))
                 ),
                 bars: vec![
                     Bar {
@@ -944,7 +940,7 @@ fn pitch_talk(w: &World, s: &Scene) -> Option<Handoff> {
         "Your file has no lean on him yet, so your staff goes in blind.".to_string()
     } else {
         let bits: Vec<String> =
-            h.top.iter().map(|(g, t)| format!("{}: {} proof", g.name().to_lowercase(), tier_phrase(*t))).collect();
+            h.top.iter().map(|(g, t)| format!("{}: {} proof", crate::text::lower(g.name()), tier_phrase(*t))).collect();
         format!("Your proof there: {}. Overselling where it is weak takes some of it back.", bits.join("; "))
     };
     let hand = Side {
@@ -1076,8 +1072,8 @@ fn one_line(w: &World, s: &Scene) -> (Tone, String) {
     match preview(w, s.id) {
         Ok(h) if h.tone == Tone::Man => {
             let who = h.label.trim_start_matches("Hand to ").to_string();
-            let you = h.hold.word.to_lowercase();
-            let he = h.hand.word.to_lowercase();
+            let you = crate::text::lower(&h.hold.word);
+            let he = crate::text::lower(&h.hand.word);
             let line = if he == you {
                 format!("{who}: {he}, as it would for you.")
             } else {

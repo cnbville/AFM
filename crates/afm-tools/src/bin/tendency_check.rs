@@ -32,11 +32,7 @@ use rayon::prelude::*;
 use serde_json::Value;
 
 fn pair(g: usize) -> (usize, usize) {
-    let k = g / 2;
-    let h = (k * 7) % 32;
-    let a = (k * 13 + 5) % 32;
-    let a = if a == h { (a + 1) % 32 } else { a };
-    if g.is_multiple_of(2) { (h, a) } else { (a, h) }
+    afm_tools::schedule::league_pair(g, 32)
 }
 
 fn play(teams: &[GameTeam], level: Level, games: usize, seed: u32) -> Vec<GameResult> {

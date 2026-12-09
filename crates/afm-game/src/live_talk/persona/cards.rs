@@ -138,8 +138,7 @@ pub const COACHS: [(&str, &str); 5] = [
 /// (the talks audit, 2026-11-16).
 pub(crate) fn his_side(words: &str) -> String {
     COACHS.iter().fold(words.to_string(), |out, (from, to)| {
-        let cap = |x: &str| x[..1].to_uppercase() + &x[1..];
-        out.replace(from, to).replace(&cap(from), &cap(to))
+        out.replace(from, to).replace(&afm_engine::text::upper_first(from), &afm_engine::text::upper_first(to))
     })
 }
 

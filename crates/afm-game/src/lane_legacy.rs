@@ -635,7 +635,7 @@ fn picker(w: &World) -> Value {
         "open": true,
         "team": views::team_brief(w, tref(p.team)),
         "level": level_name(level),
-        "ctx": format!("Taking the job · {} · {} {}", lg::tname(w, p.team), p.how.to_lowercase(), date_text(p.date)),
+        "ctx": format!("Taking the job · {} · {} {}", lg::tname(w, p.team), afm_engine::text::lower_first(&p.how), date_text(p.date)),
         "start": p.start,
         "later": p.later.map(date_text),
         "introT": format!("{} · {}", p.how, date_text(p.date)),

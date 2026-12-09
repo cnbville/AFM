@@ -108,7 +108,7 @@ fn staff(w: &World, h: usize) -> (usize, f64) {
         return (c.hs_staff.len(), c.hs_staff.iter().map(|a| a.stipend as f64).sum());
     }
     let s = &w.high_schools[h];
-    let n = (2 + s.enrollment / 400).clamp(3, 15) as usize;
+    let n = crate::world::hs_staff::staff_size(s);
     let each = (2500.0 + 5500.0 * s.resources + 400.0) * hs_index(w.year) / hs_index(2024).max(1e-9);
     // A head coach's own stipend on top (often double an assistant's).
     (n, n as f64 * each + 2.0 * each)
@@ -373,7 +373,7 @@ pub fn start_fundraiser(w: &mut World, key: &str) -> Result<String, String> {
     let today = w.today;
     let seat = w.finance.seat_hs.as_mut().ok_or("Only a high school head coach runs fundraisers.")?;
     if seat.done.iter().any(|k| k == key) {
-        return Err(format!("You already ran the {} this year.", f.name.to_lowercase()));
+        return Err(format!("You already ran the {} this year.", crate::text::lower(f.name)));
     }
     if seat.running.len() >= 2 {
         return Err("Two fundraisers are already running; the town has only so many weekends.".into());

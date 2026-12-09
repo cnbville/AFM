@@ -6,6 +6,7 @@ use afm_engine::body::body_now;
 use afm_engine::calendar::{Date, Level as CalLevel, Link, Loudness, Ref};
 use afm_engine::player::{Level, PlayingTime};
 use afm_engine::positions::Position;
+use afm_engine::text::upper_first;
 use afm_engine::world::coach::{Employer, Group, Role};
 use afm_engine::world::{Person, Stage, World};
 use serde_json::{Value, json};
@@ -620,7 +621,7 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
             let days = w.today.days_to(h.until);
             let back = if days <= 7 { format!("{days} d") } else { format!("{} wk", (days + 6) / 7) };
             match h.kind {
-                Some(k) => format!("Injured ({}), {back}", k.name().to_lowercase()),
+                Some(k) => format!("Injured ({}), {back}", afm_engine::text::lower(k.name())),
                 None => format!("Non-football injury list, {back}"),
             }
         });
@@ -630,7 +631,7 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
             let days = w.today.days_to(until);
             let back = if days <= 7 { format!("{days} d") } else { format!("{} wk", (days + 6) / 7) };
             match kind {
-                Some(k) => format!("Injured ({}), {back}", k.name().to_lowercase()),
+                Some(k) => format!("Injured ({}), {back}", afm_engine::text::lower(k.name())),
                 None => format!("Out, {back}"),
             }
         })
@@ -1161,6 +1162,9 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
         "due": due,
         "due_none": "Nothing due.",
         "next": upcoming.map(|u| json!({ "when": u["date"], "what": u["text"] })),
+        // Where you are, who is around and what they notice (mentoring day
+        // lane CD1, `folk::building`); the card draws it in lane CD3.
+        "here": here_card(w),
     });
     json!({
         "from": date_text(from.date),
@@ -1195,7 +1199,7 @@ fn now_line(w: &World, live: Option<&str>, first_stop: bool) -> String {
         if let Some(m) = s.minute {
             items.push((
                 z.to_eastern(Moment::at(s.date, m / 60, m % 60)),
-                format!("{} at {}", s.title.to_lowercase(), zone::clock(m)),
+                format!("{} at {}", afm_engine::text::lower_first(&s.title), zone::clock(m)),
             ));
         }
     }
@@ -1226,8 +1230,7 @@ fn now_line(w: &World, live: Option<&str>, first_stop: bool) -> String {
             quiet[afm_engine::calendar::Zone::section_of(w.local_now().minute)]
         );
     }
-    let mut c = line.chars();
-    c.next().map_or(line.clone(), |f| f.to_uppercase().collect::<String>() + c.as_str())
+    upper_first(&line)
 }
 
 /// Whether your team practices today (a day of its week with work on the
@@ -1238,6 +1241,29 @@ fn practice_day(w: &World) -> bool {
     let pw = afm_engine::training::seat::planned(w, &st, monday);
     let k = monday.days_to(w.today) as usize;
     pw.week.days.get(k).is_some_and(|d| !d.game && d.periods.iter().any(|p| p.kind.on_field()))
+}
+
+/// Your stop as a building (mentoring day lane CD1): the place, who is
+/// around and the moments, each a sign in rich text (`[[p:id|Name]]`) and
+/// who noticed it. The cause stays in the engine: you see the sign.
+pub(crate) fn here_card(w: &World) -> Value {
+    let Some(h) = afm_engine::world::folk::building::now(w) else { return Value::Null };
+    let moments: Vec<Value> = h
+        .moments
+        .iter()
+        .map(|m| {
+            json!({
+                "id": m.id,
+                "sign": m.sign,
+                "eye": m.eye.word(),
+                "by": m.by,
+                "good": m.good,
+                "hard": m.hard,
+                "trusts_you": m.trusts_you,
+            })
+        })
+        .collect();
+    json!({ "place": h.words, "around": h.around, "moments": moments })
 }
 
 /// The screens' rich text (`[[p:id|Name]]`) from a line's linked parts.
@@ -2059,12 +2085,6 @@ pub(crate) fn college_title(d: afm_engine::world::data::Division) -> TitleWords 
     TitleWords { a, one, many, champs }
 }
 
-/// The first letter upper case: "National champions", "FCS champions".
-pub(crate) fn upper_first(t: &str) -> String {
-    let mut c = t.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
-}
-
 /// The level a program played a season at: the season's own, or today's
 /// for a season from an older file.
 pub(crate) fn season_division(
@@ -2493,7 +2513,7 @@ fn juniors(w: &World, e: Employer, rows: &mut Vec<Value>) {
     for c in afm_engine::world::staff::juniors_of(w, e) {
         if let Some(j) = w.coaches[c].junior_now() {
             let post = j.post.name();
-            let title = format!("{}{} ({})", post[..1].to_uppercase(), &post[1..], j.group.name());
+            let title = format!("{} ({})", upper_first(post), j.group.name());
             rows.push(coach_row(w, c, &title));
         }
     }

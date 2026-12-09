@@ -824,150 +824,153 @@ document.addEventListener("click", async (ev) => {
   ev.preventDefault();
   const d = el.dataset;
   const id = d.id !== undefined && d.id !== "" ? Number(d.id) : null;
-  switch (d.act) {
-    case "sc-seg": {
-      const v = d.v === "true" ? true : d.v === "false" ? false : d.v;
-      S.keep[d.k][d.f] = v;
-      scRedraw();
-      break;
-    }
-    case "sc-askopen": SC.askOpen = !SC.askOpen; scRedraw(); break;
-    case "sc-ask": {
-      const r = await scDo("scout_ask", { id, kind: d.kind });
-      if (r) { toast(r.said); SC.askOpen = false; scRedraw(); }
-      break;
-    }
-    case "sc-follow": {
-      if (d.on === "1") {
-        const why = await ask("Add him to my players", { value: "Keep an eye on him", ok: "Add him", note: "He goes into My players with your staff's read today, so you can look back on it." });
-        if (!why) break;
-        if (await scDo("follow", { id, why }, "Added to my players.")) scRedraw();
-      } else if (await scDo("unfollow", { id }, "Taken off my players.")) scRedraw();
-      break;
-    }
-    case "sc-unfollow": if (await scDo("unfollow", { id })) scRedraw(); break;
-    case "sc-attr": keep("sc-rat", { all: false, sel: null }).sel = d.key; scRedraw(); break;
-    case "sc-instr": if (await scDo("scout_instruct", { key: d.key, on: d.on === "1" })) scRedraw(); break;
-    case "sc-desk": keep("sc-pub", { desk: null }).desk = Number(d.k); scRedraw(); break;
-    case "sc-pick": S.keep["sc-board"].sel = id; scTabTo("sc-boardtab", "The board"); render(); break;
-    case "sc-move": if (await scDo("board_move", { id, to: Number(d.to) })) scRedraw(); break;
-    case "sc-moveto": {
-      const v = await ask("Move him on your board", { value: d.rank, ok: "Move", note: "The rank he should have. Everyone below moves down one." });
-      const to = Number(v);
-      if (v && to >= 1 && (await scDo("board_move", { id, to }, `Moved to No. ${to}.`))) scRedraw();
-      break;
-    }
-    case "sc-list": if (await scDo("board_list", { id, list: Number(d.list), on: d.on === "1" }, d.on === "1" ? `Added to ${SC_LISTS[Number(d.list)].toLowerCase()}.` : "Taken off the list.")) scRedraw(); break;
-    case "sc-listadd": {
-      const sel = document.querySelector(`[data-sc-add="${d.list}"]`);
-      if (!sel || !sel.value) break;
-      if (await scDo("board_list", { id: Number(sel.value), list: Number(d.list), on: true }, `Added to ${SC_LISTS[Number(d.list)].toLowerCase()}.`)) scRedraw();
-      break;
-    }
-    case "sc-dnd": {
-      let why = "";
-      if (d.on === "1") {
-        why = await ask("Do not draft", { value: "Your call", ok: "Take him off the board", note: "In your words: why he's off. Your staff won't pick him." });
-        if (!why) break;
+  // Its control says it is busy while the game works on it (`acting`).
+  await acting(el, ev, async () => {
+    switch (d.act) {
+      case "sc-seg": {
+        const v = d.v === "true" ? true : d.v === "false" ? false : d.v;
+        S.keep[d.k][d.f] = v;
+        scRedraw();
+        break;
       }
-      if (await scDo("board_dnd", { id, on: d.on === "1", why })) scRedraw();
-      break;
-    }
-    case "sc-pfa": {
-      let bonus = 0;
-      if (d.on === "1") {
-        const v = await ask("Priority free agent", { value: "15000", ok: "Put him on the list", note: "The signing bonus you'd offer if he goes undrafted, in dollars. It comes out of your undrafted pool." });
-        if (!v) break;
-        bonus = Math.max(0, Math.round(Number(String(v).replace(/[^0-9.]/g, "")) || 0));
+      case "sc-askopen": SC.askOpen = !SC.askOpen; scRedraw(); break;
+      case "sc-ask": {
+        const r = await scDo("scout_ask", { id, kind: d.kind });
+        if (r) { toast(r.said); SC.askOpen = false; scRedraw(); }
+        break;
       }
-      if (await scDo("board_pfa", { id, on: d.on === "1", bonus })) scRedraw();
-      break;
+      case "sc-follow": {
+        if (d.on === "1") {
+          const why = await ask("Add him to my players", { value: "Keep an eye on him", ok: "Add him", note: "He goes into My players with your staff's read today, so you can look back on it." });
+          if (!why) break;
+          if (await scDo("follow", { id, why }, "Added to my players.")) scRedraw();
+        } else if (await scDo("unfollow", { id }, "Taken off my players.")) scRedraw();
+        break;
+      }
+      case "sc-unfollow": if (await scDo("unfollow", { id })) scRedraw(); break;
+      case "sc-attr": keep("sc-rat", { all: false, sel: null }).sel = d.key; scRedraw(); break;
+      case "sc-instr": if (await scDo("scout_instruct", { key: d.key, on: d.on === "1" })) scRedraw(); break;
+      case "sc-desk": keep("sc-pub", { desk: null }).desk = Number(d.k); scRedraw(); break;
+      case "sc-pick": S.keep["sc-board"].sel = id; scTabTo("sc-boardtab", "The board"); render(); break;
+      case "sc-move": if (await scDo("board_move", { id, to: Number(d.to) })) scRedraw(); break;
+      case "sc-moveto": {
+        const v = await ask("Move him on your board", { value: d.rank, ok: "Move", note: "The rank he should have. Everyone below moves down one." });
+        const to = Number(v);
+        if (v && to >= 1 && (await scDo("board_move", { id, to }, `Moved to No. ${to}.`))) scRedraw();
+        break;
+      }
+      case "sc-list": if (await scDo("board_list", { id, list: Number(d.list), on: d.on === "1" }, d.on === "1" ? `Added to ${SC_LISTS[Number(d.list)].toLowerCase()}.` : "Taken off the list.")) scRedraw(); break;
+      case "sc-listadd": {
+        const sel = document.querySelector(`[data-sc-add="${d.list}"]`);
+        if (!sel || !sel.value) break;
+        if (await scDo("board_list", { id: Number(sel.value), list: Number(d.list), on: true }, `Added to ${SC_LISTS[Number(d.list)].toLowerCase()}.`)) scRedraw();
+        break;
+      }
+      case "sc-dnd": {
+        let why = "";
+        if (d.on === "1") {
+          why = await ask("Do not draft", { value: "Your call", ok: "Take him off the board", note: "In your words: why he's off. Your staff won't pick him." });
+          if (!why) break;
+        }
+        if (await scDo("board_dnd", { id, on: d.on === "1", why })) scRedraw();
+        break;
+      }
+      case "sc-pfa": {
+        let bonus = 0;
+        if (d.on === "1") {
+          const v = await ask("Priority free agent", { value: "15000", ok: "Put him on the list", note: "The signing bonus you'd offer if he goes undrafted, in dollars. It comes out of your undrafted pool." });
+          if (!v) break;
+          bonus = Math.max(0, Math.round(Number(String(v).replace(/[^0-9.]/g, "")) || 0));
+        }
+        if (await scDo("board_pfa", { id, on: d.on === "1", bonus })) scRedraw();
+        break;
+      }
+      case "sc-leak": {
+        const sel = $("#sc-leak");
+        if (!sel || !sel.value) break;
+        const r = await scDo("leak", { id: Number(sel.value), real: d.real === "1" });
+        if (r) { toast(r.said); scRedraw(); }
+        break;
+      }
+      case "sc-draft": {
+        // The game asks first (lane A1).
+        const r = await scDo("draft_pick", { id });
+        if (r) { scAfterPick(r); }
+        break;
+      }
+      case "sc-auto": { const r = await scDo("draft_auto", {}); if (r) scAfterPick(r); break; }
+      case "sc-timeout": { const r = await scDo("draft_timeout", {}); if (r) scAfterPick(r); break; }
+      case "sc-go": {
+        el.disabled = true;
+        showBusy(d.until === "yours" ? "The other clubs are picking…" : "On the clock…");
+        const r = await scDo("draft_go", { until: d.until });
+        hideBusy();
+        SC.quote = null;
+        if (r) render();
+        break;
+      }
+      case "sc-accept": if (await scDo("draft_accept", { offer: Number(d.k) }, "Trade done. The new picks are yours.")) { SC.quote = null; render(); } break;
+      case "sc-quote": {
+        const slot = Number(d.slot);
+        const r = await scDo("draft_quote", { slot });
+        const w = await api("draft_live").catch(() => null);
+        SC.quote = { slot, offer: r, next: w ? w.next : null };
+        scRedraw();
+        break;
+      }
+      case "sc-tradeup": if (await scDo("draft_trade_up", { slot: Number(d.slot) }, "Trade done: you moved up.")) { SC.quote = null; render(); } break;
+      case "sc-clock": {
+        if (!SC.clock) break;
+        if (d.v === "pause") SC.clock.paused = !SC.clock.paused;
+        else SC.clock.speed = Number(d.v) || 1;
+        scRedraw();
+        break;
+      }
+      case "sc-unreveal": SC.reveal = null; scRedraw(); break;
+      case "sc-rush": {
+        showBusy("The phones are ringing: the undrafted rush…");
+        const r = await scDo("draft_rush", {});
+        hideBusy();
+        if (r) { SC.live = false; SC.clock = null; if (S.status) S.status.draft_live = false; go("draftrecord"); }
+        break;
+      }
+      case "sc-tryout": if (await scDo("tryout", { id }, "He's in for a tryout on Tuesday.")) scRedraw(); break;
+      case "sc-proclubgo": keep("sc-pro", { club: null }).club = id; scTabTo("sc-protab", "A club's roster"); render(); break;
+      // The call box opens under his row with the cursor in "Who you call".
+      case "sc-promote": keep("sc-hs", { pid: null }).pid = id; scRedraw().then(() => { const s = $("#sc-prog"); if (s) s.focus(); }); break;
+      case "sc-promotego": {
+        const prog = $("#sc-prog"), str = $("#sc-strength");
+        const args = { id, strength: Number(str ? str.value : 0) };
+        if (prog && prog.value !== "") args.program = Number(prog.value);
+        const r = await scDo("promote", args);
+        if (r) { toast(r.said); S.keep["sc-hs"].pid = null; scRedraw(); }
+        break;
+      }
     }
-    case "sc-leak": {
-      const sel = $("#sc-leak");
-      if (!sel || !sel.value) break;
-      const r = await scDo("leak", { id: Number(sel.value), real: d.real === "1" });
-      if (r) { toast(r.said); scRedraw(); }
-      break;
-    }
-    case "sc-draft": {
-      // The game asks first (lane A1).
-      const r = await scDo("draft_pick", { id });
-      if (r) { scAfterPick(r); }
-      break;
-    }
-    case "sc-auto": { const r = await scDo("draft_auto", {}); if (r) scAfterPick(r); break; }
-    case "sc-timeout": { const r = await scDo("draft_timeout", {}); if (r) scAfterPick(r); break; }
-    case "sc-go": {
-      el.disabled = true;
-      showBusy(d.until === "yours" ? "The other clubs are picking…" : "On the clock…");
-      const r = await scDo("draft_go", { until: d.until });
-      hideBusy();
-      SC.quote = null;
-      if (r) render();
-      break;
-    }
-    case "sc-accept": if (await scDo("draft_accept", { offer: Number(d.k) }, "Trade done. The new picks are yours.")) { SC.quote = null; render(); } break;
-    case "sc-quote": {
-      const slot = Number(d.slot);
-      const r = await scDo("draft_quote", { slot });
-      const w = await api("draft_live").catch(() => null);
-      SC.quote = { slot, offer: r, next: w ? w.next : null };
-      scRedraw();
-      break;
-    }
-    case "sc-tradeup": if (await scDo("draft_trade_up", { slot: Number(d.slot) }, "Trade done: you moved up.")) { SC.quote = null; render(); } break;
-    case "sc-clock": {
-      if (!SC.clock) break;
-      if (d.v === "pause") SC.clock.paused = !SC.clock.paused;
-      else SC.clock.speed = Number(d.v) || 1;
-      scRedraw();
-      break;
-    }
-    case "sc-unreveal": SC.reveal = null; scRedraw(); break;
-    case "sc-rush": {
-      showBusy("The phones are ringing: the undrafted rush…");
-      const r = await scDo("draft_rush", {});
-      hideBusy();
-      if (r) { SC.live = false; SC.clock = null; if (S.status) S.status.draft_live = false; go("draftrecord"); }
-      break;
-    }
-    case "sc-tryout": if (await scDo("tryout", { id }, "He's in for a tryout on Tuesday.")) scRedraw(); break;
-    case "sc-proclubgo": keep("sc-pro", { club: null }).club = id; scTabTo("sc-protab", "A club's roster"); render(); break;
-    // The call box opens under his row with the cursor in "Who you call".
-    case "sc-promote": keep("sc-hs", { pid: null }).pid = id; scRedraw().then(() => { const s = $("#sc-prog"); if (s) s.focus(); }); break;
-    case "sc-promotego": {
-      const prog = $("#sc-prog"), str = $("#sc-strength");
-      const args = { id, strength: Number(str ? str.value : 0) };
-      if (prog && prog.value !== "") args.program = Number(prog.value);
-      const r = await scDo("promote", args);
-      if (r) { toast(r.said); S.keep["sc-hs"].pid = null; scRedraw(); }
-      break;
-    }
+  }, true);
+  function scTabTo(key, label) {
+    keep(key, { t: label }).t = label;
+    S.route.args = { ...S.route.args, tab: label };
   }
-}, true);
-function scTabTo(key, label) {
-  keep(key, { t: label }).t = label;
-  S.route.args = { ...S.route.args, tab: label };
-}
-function scAfterPick(r) {
-  SC.quote = null;
-  if (r.revealed) SC.reveal = `${r.revealed.pick}-${r.revealed.id}`;
-  render();
-}
-document.addEventListener("change", async (ev) => {
-  const el = ev.target;
-  const d = el.dataset || {};
-  if (!d.act || !d.act.startsWith("sc-")) return;
-  switch (d.act) {
-    case "sc-assign": if (await scDo("scout_assign", { who: Number(d.who), target: el.value, look: d.look }, "Assignment set.")) scRedraw(); break;
-    case "sc-look": if (await scDo("scout_assign", { who: Number(d.who), target: d.target, look: el.value }, el.value === "projection" ? "He looks for projection." : "He looks for the best now.")) scRedraw(); break;
-    case "sc-tier": if (await scDo("board_move", { id: Number(d.id), tier: Number(el.value) }, `Moved to tier ${el.value}.`)) scRedraw(); break;
-    case "sc-supp": await scDo("supp_bid", { id: Number(d.id), round: Number(el.value) }, Number(el.value) ? `Bid in: round ${el.value}.` : "Bid taken back."); break;
-    case "sc-proclub": keep("sc-pro", { club: null }).club = el.value === "" ? null : Number(el.value); render(); break;
-    case "sc-rbf": S.keep["sc-rb"][d.f] = el.value; scRedraw(); break;
-    case "sc-wargroup": keep("sc-war", { group: "All" }).group = el.value; scRedraw(); break;
+  function scAfterPick(r) {
+    SC.quote = null;
+    if (r.revealed) SC.reveal = `${r.revealed.pick}-${r.revealed.id}`;
+    render();
   }
+  document.addEventListener("change", async (ev) => {
+    const el = ev.target;
+    const d = el.dataset || {};
+    if (!d.act || !d.act.startsWith("sc-")) return;
+    switch (d.act) {
+      case "sc-assign": if (await scDo("scout_assign", { who: Number(d.who), target: el.value, look: d.look }, "Assignment set.")) scRedraw(); break;
+      case "sc-look": if (await scDo("scout_assign", { who: Number(d.who), target: d.target, look: el.value }, el.value === "projection" ? "He looks for projection." : "He looks for the best now.")) scRedraw(); break;
+      case "sc-tier": if (await scDo("board_move", { id: Number(d.id), tier: Number(el.value) }, `Moved to tier ${el.value}.`)) scRedraw(); break;
+      case "sc-supp": await scDo("supp_bid", { id: Number(d.id), round: Number(el.value) }, Number(el.value) ? `Bid in: round ${el.value}.` : "Bid taken back."); break;
+      case "sc-proclub": keep("sc-pro", { club: null }).club = el.value === "" ? null : Number(el.value); render(); break;
+      case "sc-rbf": S.keep["sc-rb"][d.f] = el.value; scRedraw(); break;
+      case "sc-wargroup": keep("sc-war", { group: "All" }).group = el.value; scRedraw(); break;
+    }
+  });
 });
 
 // ---------- the player page's Scouting tab ----------
@@ -976,7 +979,7 @@ playerTab("Scouting", {
   show: (p) => p.stage !== "Done",
   draw: async (p) => {
     let f = null;
-    try { f = await api("scout_file", { id: p.id }); } catch (e) { return scEmpty("No scouting file on him."); }
+    try { f = await api("scout_file", { id: p.id }); } catch (e) { return panelFailed(e); }
     const head = `<div class="sc-ptab-h"><span class="sub">${scPlural(f.looks_n, "look")} by ${scPlural(f.readers_n, "person", "people")} on your staff${f.board && f.board.rank ? ` · No. ${f.board.rank} on your board` : ""}</span>${linkTo("scout", { id: p.id }, "Open the full scouting file ›")}</div>`;
     return head + scFileSummary(f);
   },

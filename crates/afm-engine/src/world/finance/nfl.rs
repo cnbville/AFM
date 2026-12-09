@@ -1340,7 +1340,7 @@ fn report_cards(w: &mut World, year: i32) {
             "Your players' report card from the NFLPA: {} of {}. Their lowest mark: {} ({}).",
             ordinal(r + 1),
             rows.len(),
-            data::CARD_PARTS[worst].to_lowercase(),
+            crate::text::lower(data::CARD_PARTS[worst]),
             data::GRADES[g[worst] as usize]
         );
         let e = story(w, Level::Nfl, Loudness::Big, text).team(s).rule("NFLPA: team report cards");

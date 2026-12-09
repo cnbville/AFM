@@ -52,6 +52,11 @@ impl Event {
             Event::Graduation => "finished his degree",
         }
     }
+    /// Good news (a birth, a wedding, his degree, his camp back home).
+    pub fn good(self) -> bool {
+        self.mood() > 0.0
+    }
+
     /// The mood it brings (topic 6), before his personality.
     fn mood(self) -> f32 {
         match self {

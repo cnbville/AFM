@@ -436,7 +436,7 @@ pub fn drawn_staff(w: &World, team: Team) -> Vec<Drawn> {
                 return v;
             }
             let s = &w.high_schools[h];
-            let n = (2 + s.enrollment / 400).clamp(3, 15) as usize;
+            let n = crate::world::hs_staff::staff_size(s);
             let term = w.folk.hs_staffs.terms.iter().find(|x| x.0 == h as u32).map_or(0, |x| x.1);
             const SUBJ: [&str; 6] = ["physical education", "history", "health", "math", "science", "special education"];
             // The coordinators are real coaches (C37).
@@ -448,7 +448,9 @@ pub fn drawn_staff(w: &World, team: Team) -> Vec<Drawn> {
             }
             for k in 2..n {
                 let key = team.key() << 16 ^ 0x45 ^ (k as u64) ^ (term as u64) << 8;
-                let title = Group::ALL[(k + 1) % 7].coach_title().to_string();
+                // The rooms in the order the staff reads them (lane HS4).
+                let room = crate::world::hs_staff::ROOMS[(k - 2) % crate::world::hs_staff::ROOMS.len()];
+                let title = Group::ALL[room as usize].coach_title().to_string();
                 let subj = SUBJ[(super::roll(w, key, 9) * SUBJ.len() as f64) as usize % SUBJ.len()].to_string();
                 v.push(draw_person(w, key, &title, stipend, Some(subj)));
             }
@@ -662,11 +664,11 @@ pub fn now_words(w: &World, c: usize) -> String {
     let co = &w.coaches[c];
     match (co.job, co.junior_now()) {
         (Some(j), _) => {
-            format!("{}, {}", super::takeover::cap_first(j.role.name()), Team::from_employer(j.employer).name(w))
+            format!("{}, {}", crate::text::upper_first(j.role.name()), Team::from_employer(j.employer).name(w))
         }
         (None, Some(j)) => format!(
             "{} ({}), {}",
-            super::takeover::cap_first(j.post.name()),
+            crate::text::upper_first(j.post.name()),
             j.group.name(),
             Team::from_employer(j.employer).name(w)
         ),
@@ -999,8 +1001,7 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
             // His real record and the real player he would work with (talk
             // facts item 23).
             if let Some(r) = rooms::candidate(w, c).record {
-                let mut x = r.chars();
-                let r = x.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + x.as_str());
+                let r = crate::text::upper_first(&r);
                 t = format!("{t} {r}.");
             }
             let group = match role {

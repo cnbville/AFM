@@ -363,7 +363,7 @@ pub(crate) fn skill_check(w: &World, id: u32, key: &str) -> Result<Option<u32>, 
     let room = Room::of(p.position).ok_or("His room has no project slots.")?;
     let staff = staff_of(t);
     if let Some(on) = p.prog.project().filter(|_| !p.prog.left_behind(staff)) {
-        return Err(format!("He is already on a {} project. End it first.", on.label().to_lowercase()));
+        return Err(format!("He is already on a {} project. End it first.", afm_engine::text::lower(on.label())));
     }
     if !pg::project_skills(p).contains(&a) {
         return Err("That skill isn't one his position builds a project on.".into());
@@ -433,7 +433,7 @@ pub(crate) fn body_check(w: &World, id: u32, kind: &str) -> Result<Option<u32>, 
     let room = Room::of(p.position).ok_or("Specialists have no body projects.")?;
     let staff = staff_of(t);
     if let Some(on) = p.prog.body_project().filter(|_| !p.prog.left_behind(staff)) {
-        return Err(format!("He is already on a {}. End it first.", kind_label(on).to_lowercase()));
+        return Err(format!("He is already on a {}. End it first.", afm_engine::text::lower(kind_label(on))));
     }
     if p.age > pg::BODY_UNTIL {
         return Err(format!("Past {} his body has done its building.", pg::BODY_UNTIL));
@@ -541,7 +541,7 @@ pub(super) fn clues(w: &World, t: TeamRef, i: usize) -> Value {
             "who": coach_name,
             "on": format!("{} project", a.label()),
             "says": says,
-            "hint": format!("How he takes to new {} technique. It sharpens the longer he works at it, sooner with a sharper coach.", kind.to_lowercase()),
+            "hint": format!("How he takes to new {} technique. It sharpens the longer he works at it, sooner with a sharper coach.", afm_engine::text::lower(kind)),
             "sure": if z.is_some() { sure_words(weeks) } else { "no read yet" },
         }));
     }

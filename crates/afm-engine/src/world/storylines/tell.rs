@@ -186,7 +186,7 @@ pub(crate) fn fill(w: &World, s: &Story) -> Fill {
         .set("man", pro.man());
     if let Some(t) = s.team {
         let b = crate::world::folk::boss::boss(w, super::folk_team(t));
-        f = f.set("boss", b.name.clone()).set("boss_title", b.title.to_lowercase());
+        f = f.set("boss", b.name.clone()).set("boss_title", crate::text::lower(&b.title));
         if s.kind == K::VoteOfConfidence.id() {
             f = f.set("other_name", b.name.clone());
         }
@@ -340,8 +340,26 @@ fn asked(s: &Story, f: &Fill) -> &'static str {
     q
 }
 
+/// The question as it reads inside a line ("It comes to a head this week:
+/// will Alabama ..."): the story's own first word in lower case, a name
+/// that opens it as written.
+pub fn question_inside(w: &World, s: &Story) -> String {
+    let f = fill(w, s);
+    question_from(s, &f, true)
+}
+
 fn question_with(s: &Story, f: &Fill) -> String {
-    let q = asked(s, f);
+    question_from(s, f, false)
+}
+
+fn question_from(s: &Story, f: &Fill, inside: bool) -> String {
+    let lowered;
+    let q = if inside && !asked(s, f).starts_with('{') {
+        lowered = crate::text::lower_first(asked(s, f));
+        lowered.as_str()
+    } else {
+        asked(s, f)
+    };
     let mut out = String::with_capacity(q.len() + 24);
     let mut rest = q;
     while let Some(a) = rest.find('{') {
@@ -371,7 +389,7 @@ fn question_with(s: &Story, f: &Fill) -> String {
         rest = &after[z + 1..];
     }
     out.push_str(rest);
-    crate::world::stories::lines::tidy(&out)
+    if inside { crate::world::stories::lines::tidy_inside(&out) } else { crate::world::stories::lines::tidy(&out) }
 }
 
 /// The names a story's question asks for that its fill doesn't have (its
@@ -513,21 +531,13 @@ fn plain(s: &Story, what: BeatKind, _by: Voice, f: &Fill) -> String {
     let team = f.get("team").unwrap_or("the team");
     match what {
         BeatKind::Spark | BeatKind::Seed => format!("{q} The question is out in the open now."),
-        BeatKind::Peak => format!("It comes to a head this week: {}", lower_first(&q)),
+        BeatKind::Peak => format!("It comes to a head this week: {}", question_from(s, f, true)),
         BeatKind::Resolve => {
             let e = s.def().ending_key(s.ending).replace('_', " ");
             format!("{} has its answer ({e}).", s.kind_name())
         }
         BeatKind::Fizzle => format!("The talk around {team} has moved on."),
         _ => q,
-    }
-}
-
-fn lower_first(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_lowercase().collect::<String>() + c.as_str(),
-        None => String::new(),
     }
 }
 
@@ -885,7 +895,7 @@ pub(crate) fn maybe_memo(w: &mut World, id: u32) {
     }
     body.push(format!(
         "Where it stands: {}, heat {} of 100{}.",
-        s.phase.name().to_lowercase(),
+        crate::text::lower(s.phase.name()),
         s.heat.round(),
         if s.public { "" } else { ", still inside the building" }
     ));

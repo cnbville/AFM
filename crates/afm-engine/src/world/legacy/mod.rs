@@ -181,7 +181,7 @@ impl Bank {
     pub fn name(self) -> String {
         match self {
             Bank::Rating(r) => r.name().to_string(),
-            Bank::Teach(g) => format!("Teaching {}", crate::world::coach::Group::ALL[g].name().to_lowercase()),
+            Bank::Teach(g) => format!("Teaching {}", crate::text::lower(crate::world::coach::Group::ALL[g].name())),
         }
     }
 }

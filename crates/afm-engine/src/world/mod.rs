@@ -50,9 +50,11 @@ pub mod guide;
 pub mod help;
 pub mod high_school;
 pub mod hs_playoffs;
+pub(crate) mod hs_staff;
 pub(crate) mod hs_transfer;
 pub mod hs_year;
 pub mod hunt;
+pub mod infractions;
 pub mod kept;
 pub mod legacy;
 pub mod live_seat;
@@ -1267,6 +1269,10 @@ pub struct World {
     /// donors, circles, pledges and estates (`capital`).
     #[serde(default)]
     pub capital: capital::Capital,
+    /// Every rule broken and every case, at every level (infractions lane
+    /// IF1, `infractions`).
+    #[serde(default)]
+    pub infractions: infractions::Infractions,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -1884,6 +1890,7 @@ impl World {
             results: crate::results::Book::default(),
             ground: Default::default(),
             capital: Default::default(),
+            infractions: Default::default(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).
@@ -2466,6 +2473,8 @@ impl World {
         marks::keep_names(self, &map);
         let mut stays = map.iter();
         self.people.retain(|_| stays.next().is_some_and(|m| m.is_some()));
+        // Their bonds go with them (memory and size lane L7).
+        folk::bonds::people_left(self);
         // The short lists hold places in the people list (speed lane SP3).
         self.kept_reset();
         // Hand back the room of everyone who left, keeping a third more for

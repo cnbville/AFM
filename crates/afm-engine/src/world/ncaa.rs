@@ -8,11 +8,13 @@
 
 use super::coach::{Employer, Group};
 use super::data::Division;
+use super::infractions::{self, Forum, Org, Party, Penalty};
 use super::news::{Channel, NewsItem, NewsKind};
 use super::program::Program;
 use super::season::key_uniform;
 use super::{Stage, World};
 use crate::calendar::Date;
+use crate::calendar::infractions::{Body, RuleId};
 use crate::positions::Position;
 use crate::rng::clamp;
 
@@ -372,11 +374,12 @@ pub fn position_nil_max(pos: Position) -> f64 {
 pub struct ProgramEra {
     /// A rogue booster paying recruits under the table (hidden), before NIL.
     pub rogue: Option<RogueBooster>,
-    /// Payments investigators could still find (hidden): the NCAA's statute
-    /// of limitations is four years.
-    pub(crate) paid: Vec<Payment>,
-    /// NCAA cases against the program.
-    pub cases: Vec<Case>,
+    /// An older file's payments not yet found and its NCAA cases: moved to
+    /// the one store on load (`infractions::ensure`), never written.
+    #[serde(rename = "paid", default, skip_serializing)]
+    pub(crate) old_paid: Vec<Payment>,
+    #[serde(rename = "cases", default, skip_serializing)]
+    pub(crate) old_cases: Vec<Case>,
     /// Scholarships, and signees, taken away each season through `cut_until`.
     pub cut: u32,
     pub cut_until: i32,
@@ -411,6 +414,8 @@ pub struct RogueBooster {
     pub(crate) targets: Vec<(usize, f64)>,
 }
 
+/// A payment as an older file kept it (the one store keeps them now, as
+/// acts: `infractions`).
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Payment {
     pub year: i32,
@@ -420,6 +425,8 @@ pub struct Payment {
     pub position_coach: Option<usize>,
 }
 
+/// An NCAA case as an older file kept it (the one store keeps them now:
+/// `infractions`).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Case {
     pub year: i32,
@@ -521,6 +528,48 @@ pub(crate) fn booster_cash(prog: &Program, person: usize) -> f64 {
     prog.era.rogue.as_ref().and_then(|r| r.targets.iter().find(|t| t.0 == person)).map_or(0.0, |t| t.1)
 }
 
+/// A booster's payment to a recruit: an act in the one store, hidden until
+/// the NCAA finds it (`infractions`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn keep_payment(
+    w: &mut World,
+    j: usize,
+    year: i32,
+    date: Option<Date>,
+    player: u32,
+    amount: f64,
+    head: Option<usize>,
+    staff: Option<usize>,
+) {
+    infractions::act(
+        w,
+        infractions::Act {
+            rule: RuleId::RecruitInducement,
+            year,
+            date,
+            at: Org::Program(j),
+            by: Party::Booster(j),
+            other: Some(Party::Player(player)),
+            head,
+            staff,
+            there: Vec::new(),
+            dollars: amount,
+            what: Vec::new(),
+            out: None,
+            case: None,
+        },
+    );
+}
+
+/// The payments the NCAA can still find at a program: not in a case, inside
+/// the four-year limit, in the order they were made.
+fn findable(w: &World, j: usize, year: i32) -> Vec<u32> {
+    infractions::hidden(w, Org::Program(j), RuleId::RecruitInducement)
+        .filter(|(_, a)| year - a.year < 4)
+        .map(|(k, _)| k)
+        .collect()
+}
+
 /// After signing day: rogue boosters pay the targets who signed, and the
 /// season's roster, class and money go on the record.
 pub(crate) fn after_signing(w: &mut World) {
@@ -533,14 +582,10 @@ pub(crate) fn after_signing(w: &mut World) {
                 continue;
             }
             let prog = &w.programs[j];
-            let pay = Payment {
-                year,
-                player: p.player.id,
-                amount,
-                head_coach: prog.head_coach,
-                position_coach: prog.position_coaches[Group::of(p.player.position) as usize],
-            };
-            w.programs[j].era.paid.push(pay);
+            let (player, head, staff) =
+                (p.player.id, prog.head_coach, prog.position_coaches[Group::of(p.player.position) as usize]);
+            let today = w.today;
+            keep_payment(w, j, year, Some(today), player, amount, head, staff);
         }
         if w.recording {
             let prog = &w.programs[j];
@@ -571,9 +616,7 @@ pub(crate) fn enforcement(w: &mut World) {
         if w.programs[j].division != Division::FBS {
             continue;
         }
-        let era = &mut w.programs[j].era;
-        era.paid.retain(|p| year - p.year < 4);
-        let found: f64 = era.paid.iter().map(|p| p.amount).sum();
+        let found: f64 = findable(w, j, year).iter().map(|&a| w.infractions.acts[a as usize].dollars).sum();
         if found > 0.0 && key_uniform(seed, j as u64) < 1.0 - (-found / DETECTION_SCALE).exp() {
             ncaa_case(w, j);
             continue;
@@ -608,9 +651,20 @@ pub(crate) fn enforcement(w: &mut World) {
 fn ncaa_case(w: &mut World, j: usize) {
     let year = w.year;
     let seed = w.options.seed as u64 ^ ((year as u64) << 20) ^ 0x0CA5E;
-    let paid = std::mem::take(&mut w.programs[j].era.paid);
+    let found = findable(w, j, year);
     w.programs[j].era.rogue = None;
-    let money: f64 = paid.iter().map(|p| p.amount).sum();
+    let paid: Vec<(u32, f64, Option<usize>, Option<usize>)> = found
+        .iter()
+        .map(|&a| {
+            let x = &w.infractions.acts[a as usize];
+            let player = match x.other {
+                Some(Party::Player(id)) => id,
+                _ => u32::MAX,
+            };
+            (player, x.dollars, x.head, x.staff)
+        })
+        .collect();
+    let money: f64 = paid.iter().map(|p| p.1).sum();
     let scholarships = clamp((money / 15_000.0).round(), 3.0, 30.0) as u32;
     let ban: u32 = if money >= 300_000.0 {
         2
@@ -619,9 +673,9 @@ fn ncaa_case(w: &mut World, j: usize) {
     } else {
         0
     };
-    let biggest = paid.iter().copied().max_by(|a, b| a.amount.total_cmp(&b.amount));
+    let biggest = paid.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1));
     let head = key_uniform(seed, j as u64) < 0.25;
-    let named = biggest.and_then(|b| if head { b.head_coach } else { b.position_coach.or(b.head_coach) });
+    let named = biggest.and_then(|b| if head { b.2 } else { b.3.or(b.2) });
     let years = clamp(1.0 + (money / 100_000.0).round(), 1.0, 8.0) as u32;
     {
         let era = &mut w.programs[j].era;
@@ -631,7 +685,7 @@ fn ncaa_case(w: &mut World, j: usize) {
     }
     let mut show_cause = None;
     if let Some(c) = named {
-        let was_head = biggest.is_some_and(|b| b.head_coach == Some(c));
+        let was_head = biggest.is_some_and(|b| b.2 == Some(c));
         w.coaches[c].show_cause = Some(year + years as i32);
         show_cause = Some((c, years, was_head));
         if matches!(w.coaches[c].job, Some(job) if matches!(job.employer, Employer::College(_)))
@@ -641,21 +695,25 @@ fn ncaa_case(w: &mut World, j: usize) {
         }
     }
     for pay in &paid {
-        if let Some(p) = w.people.iter_mut().find(|p| p.player.id == pay.player) {
+        if let Some(p) = w.people.iter_mut().find(|p| p.player.id == pay.0) {
             p.note(format!(
                 "NCAA investigators found that a booster paid his family about ${:.0}K during his recruitment.",
-                pay.amount / 1e3
+                pay.1 / 1e3
             ));
         }
     }
-    w.programs[j].era.cases.push(Case {
-        year,
-        money,
-        players: paid.len(),
-        scholarships,
-        postseason_years: ban,
-        show_cause,
-    });
+    let mut penalties =
+        vec![Penalty::Scholarships { total: scholarships, a_season: scholarships.div_ceil(3), until: year + 3 }];
+    if ban > 0 {
+        penalties.push(Penalty::Postseason { years: ban, until: year + ban as i32 });
+    }
+    if let Some((coach, years, head)) = show_cause {
+        penalties.push(Penalty::ShowCause { coach, years, until: year + years as i32, head });
+    }
+    penalties.push(Penalty::Disassociation);
+    let case = infractions::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), infractions::Channel::Enforcement)
+        .ruled(w, penalties);
+    infractions::open(w, case, &found);
     if w.recording {
         let name = w.programs[j].name(w.options.names).to_string();
         let ban_text = match ban {

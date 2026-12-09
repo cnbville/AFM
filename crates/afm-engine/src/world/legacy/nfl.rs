@@ -882,7 +882,7 @@ pub(crate) fn contract_why(w: &World) -> String {
     let trust = super::boss_trust(w);
     format!(
         "The owner today: {}. Owners give a coach a say once {} has earned their trust.",
-        leash_words(trust).to_lowercase(),
+        crate::text::lower(leash_words(trust)),
         crate::world::pronoun::you(w).he()
     )
 }

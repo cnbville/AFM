@@ -124,7 +124,7 @@ fn ask_about(w: &World, s: &mut Scene, name: &str) {
         let alt = goals::words(w, &w.ground.campaign.wishes[0].aim);
         s.pick(
             63,
-            format!("\"Hold me to {} instead.\"", lower_first(&alt)),
+            format!("\"Hold me to {} instead.\"", crate::text::lower_first(&alt)),
             "Swap",
             "calm",
             "Another of his own motives, if he lets this one go.",
@@ -167,15 +167,7 @@ fn lower_words(w: &World, a: &Aim) -> Option<String> {
 }
 
 fn higher_words(w: &World, a: &Aim) -> String {
-    lower_first(&goals::words(w, &higher(a)))
-}
-
-fn lower_first(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_lowercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
+    crate::text::lower_first(&goals::words(w, &higher(a)))
 }
 
 fn ordinal(n: u32) -> String {

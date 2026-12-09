@@ -17,6 +17,7 @@ use crate::attributes::Attr;
 use crate::calendar::Date;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::text::upper_first;
 use crate::world::World;
 use crate::world::scouting::file;
 use crate::world::scouting::readers::{self, COACH, Staff};
@@ -447,7 +448,7 @@ fn room_coach(w: &World, pos: Position) -> Option<Room> {
                 side.filter(|&c| Some(c) != you)
             })?;
             let job = if pr.position_coaches[g as usize] == Some(c) {
-                cap(g.coach_title())
+                upper_first(g.coach_title())
             } else if g.offense() {
                 "Offensive coordinator".to_string()
             } else {
@@ -888,7 +889,7 @@ fn numbers_line(t: &tape::Tape, cut: Cut, ks: &[usize], pos: Position, who: &str
         s.td += x.td;
     }
     let first = who.split_whitespace().last().unwrap_or(who);
-    let what = cut.words(pos).to_lowercase();
+    let what = crate::text::lower(cut.words(pos));
     let body = match pos {
         Position::QB => {
             format!("{} of {} for {} yards, {} sacks, {} interceptions", s.comp, s.att, s.yards, s.sacks, s.ints)
@@ -987,7 +988,7 @@ pub fn call(w: &mut World, pick: u8) -> Result<(), String> {
         let line = if right {
             match roll(&s, w, at, 9, 0xCA11) {
                 x if x < 0.5 => format!("{first} nods: “You're seeing him.”"),
-                _ => format!("{first}: “Yep. {}”", cap(&c.truth)),
+                _ => format!("{first}: “Yep. {}”", upper_first(&c.truth)),
             }
         } else {
             format!("{first}: “Not this time, Coach: {}”", c.truth)
@@ -1001,14 +1002,6 @@ pub fn call(w: &mut World, pick: u8) -> Result<(), String> {
 
 fn first_name(n: &str) -> String {
     n.split_whitespace().last().unwrap_or(n).to_string()
-}
-
-fn cap(t: &str) -> String {
-    let mut c = t.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
 }
 
 /// What your eye catches on the snap as it plays out (SK43), what the

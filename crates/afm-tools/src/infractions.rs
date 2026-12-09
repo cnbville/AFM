@@ -1,17 +1,19 @@
 //! The infractions measure (lane IF0, `docs/design/infractions.md`, "The
 //! measure"): the rule book by level and era, the real targets in
 //! `data/real-world/infractions.json`, and what a world's built pieces have
-//! found beside them. Today the world keeps only what the built features
-//! store (the rogue boosters' NCAA cases, show-cause orders, the ghost
-//! transfer suspensions, C15's sales, C18's steered transfers, C19's agent
-//! calls and leaked cases, and your practice cases), so this reads those;
-//! each later lane (IF1 to IF9) adds its own store's rows here. It only
+//! found beside them. Since lane IF1 every act and case is in one store
+//! (`world::infractions`): the rogue boosters' NCAA cases, the ghost
+//! transfer suspensions, C15's tampering, C18's steered transfers, C19's
+//! leaked cases and your practice cases are read from it, show-cause orders
+//! from the coaches and C15's sales and C19's first words from the
+//! backchannel; each later lane (IF2 to IF9) adds its own rows here. It only
 //! reads: no world plays differently for it.
 
 use afm_engine::calendar::Date;
 use afm_engine::calendar::infractions::{self as book, Body};
 use afm_engine::world::World;
 use afm_engine::world::data::Division;
+use afm_engine::world::infractions as inf;
 use std::fmt::Write;
 
 /// The real targets, read once.
@@ -57,6 +59,11 @@ pub struct Measure {
     pub league_cases: usize,
     /// Your practice cases.
     pub practice_cases: usize,
+    /// The one store (lane IF1): every act kept, those that came out, and
+    /// every case.
+    pub acts: usize,
+    pub acts_out: usize,
+    pub all_cases: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -75,16 +82,16 @@ pub struct CaseRow {
 pub fn measure(w: &World) -> Measure {
     let yours = w.seat.and_then(|s| (s.level == afm_engine::calendar::Level::College).then_some(s.program).flatten());
     let mut cases: Vec<CaseRow> = Vec::new();
-    for (j, p) in w.programs.iter().enumerate() {
-        for c in &p.era.cases {
+    for j in 0..w.programs.len() {
+        for c in inf::booster_cases(w, j) {
             cases.push(CaseRow {
                 year: c.year,
                 program: j,
-                money: c.money,
-                scholarships: c.scholarships,
-                postseason_years: c.postseason_years,
-                show_cause_years: c.show_cause.map(|s| s.1),
-                head_coach: c.show_cause.is_some_and(|s| s.2),
+                money: c.dollars(w),
+                scholarships: c.scholarships(),
+                postseason_years: c.postseason_years(),
+                show_cause_years: c.show_cause().map(|s| s.1),
+                head_coach: c.show_cause().is_some_and(|s| s.2),
                 yours: yours == Some(j),
             });
         }
@@ -101,11 +108,20 @@ pub fn measure(w: &World) -> Measure {
         show_cause_running: w.coaches.iter().filter(|c| c.show_cause.is_some_and(|y| y >= w.year)).count(),
         sold: bc.sold.len(),
         ghosts: bc.sold.iter().filter(|s| s.ghost).count(),
-        ghost_suspensions: bc.suspended.len(),
+        ghost_suspensions: w
+            .infractions
+            .cases
+            .iter()
+            .flat_map(|c| &c.penalties)
+            .filter(|p| matches!(p, inf::Penalty::Suspension { .. }))
+            .count(),
         steered: bc.steered.len(),
         first_words: bc.first.len(),
-        league_cases: bc.cases.len(),
-        practice_cases: w.training.cases.len(),
+        league_cases: w.infractions.cases.iter().filter(|c| c.forum == inf::Forum::Rules(Body::League)).count(),
+        practice_cases: inf::your_practice_cases(w).count(),
+        acts: w.infractions.acts.len(),
+        acts_out: w.infractions.acts.iter().filter(|a| a.out.is_some()).count(),
+        all_cases: w.infractions.cases.len(),
     }
 }
 
@@ -307,6 +323,7 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
     let _ = writeln!(s, "- transfers steered to your high school: {}", m.steered);
     let _ = writeln!(s, "- agents' first words: {} ({} leaked to the league)", m.first_words, m.league_cases);
     let _ = writeln!(s, "- your practice cases: {}", m.practice_cases);
+    let _ = writeln!(s, "- the one store: {} acts ({} came out), {} cases", m.acts, m.acts_out, m.all_cases);
     let _ = writeln!(s, "\n## Beside real");
     let fb = &r["ncaa"]["football_cases_a_year"];
     let real_fb = (f(fb, &["2023-24"]) + f(fb, &["2024-25"])) / 2.0;

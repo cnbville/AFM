@@ -19,7 +19,15 @@ way back to the old lines:
 - `class="st-none"` written by hand: every empty place comes from stEmpty(),
   so one helper decides its markup;
 - a screen's style rule for the part that sets more than its colours (the
-  --st-none-* tokens) and its place.
+  --st-none-* tokens) and its place;
+- a failed call drawn as an empty place (lane L6): a `catch` that hands its
+  error to stEmpty() or a screen's own empty helper (`scEmpty`, `evEmpty`).
+  An empty place says there is nothing; a call that didn't answer is
+  Showtime's error part, panelFailed(e) for a panel or a tab, the page's own
+  error (pageFailed) for a page. A state with nothing to show (not your
+  seat, not yet) is the game's answer (`none`, why), not an error. A known
+  exception says `failed-as-empty:` and why in the catch, with its GAPS.md
+  entry.
 
 The World Reader loads no Showtime styles: reader/ui/reader.css draws the part
 in the Reader's colours, so the last rule skips it. Showtime's own files (its
@@ -92,6 +100,41 @@ def check_css(rel, css, offset=0):
     return finds
 
 
+# A catch block (`catch (e) {` ... `}`) or a promise's `.catch(` ... `)`.
+CATCH_BLOCK = re.compile(r"\bcatch\s*\(\s*\w*\s*\)\s*\{")
+CATCH_CALL = re.compile(r"\.catch\(")
+EMPTY_CALL = re.compile(r"\b\w*Empty\(")
+
+
+def closing(text, at, open_ch, close_ch):
+    """Where the bracket opened at `at` closes (nested ones balanced)."""
+    depth = 0
+    for i in range(at, len(text)):
+        c = text[i]
+        if c == open_ch:
+            depth += 1
+        elif c == close_ch:
+            depth -= 1
+            if depth == 0:
+                return i
+    return len(text)
+
+
+def failed_as_empty(rel, text):
+    """Catches that draw a failed call as an empty place."""
+    finds = []
+    spans = [(m.end() - 1, "{", "}") for m in CATCH_BLOCK.finditer(text)]
+    spans += [(m.end() - 1, "(", ")") for m in CATCH_CALL.finditer(text)]
+    for at, o, c in spans:
+        body = text[at : closing(text, at, o, c) + 1]
+        m = EMPTY_CALL.search(body)
+        # A known exception names itself in the catch and in GAPS.md.
+        if m and "failed-as-empty:" not in body:
+            n = text.count("\n", 0, at + m.start()) + 1
+            finds.append((rel, n, f"a failed call drawn as an empty place ({m.group(0)} in a catch): use panelFailed(e), or let the page's own error take it"))
+    return finds
+
+
 def check_file(rel, text):
     finds = []
     if rel.endswith(".css"):
@@ -100,6 +143,7 @@ def check_file(rel, text):
         finds += check_css(rel, m.group(1), text.count("\n", 0, m.start(1)))
     if rel in PART_SCRIPTS or rel.startswith("ui/showtime/"):
         return finds
+    finds += failed_as_empty(rel, text)
     for n, line in enumerate(text.splitlines(), 1):
         if HAND_PART.search(line):
             finds.append((rel, n, "class=\"st-none\" by hand: build the empty place with stEmpty()"))
