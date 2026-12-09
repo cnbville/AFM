@@ -66,7 +66,7 @@ jobs:
         with:
           node-version: 22
       - if: steps.check.outputs.todo == '1'
-        run: cargo build --release -p afm-patch --bin afm_patch
+        run: cargo build --release -p afm-patch --features make --bin afm_patch
       - name: Make the patches
         id: make
         if: steps.check.outputs.todo == '1'

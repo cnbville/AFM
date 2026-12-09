@@ -1,6 +1,7 @@
-//! The build's side (the `afm_patch` program, run by the Mac app workflow's
-//! `patches` job through `.github/scripts/mac-patches.sh`): the update archive
-//! for one chip, and the patches that rebuild it from earlier builds.
+//! The build's side (the `afm_patch` program, run by the Mac patches
+//! workflow through `.github/scripts/mac-patches.sh`): the update archive for
+//! one chip, and the patches that rebuild it from earlier builds. Behind the
+//! crate's `make` feature.
 
 use std::io::{Cursor, Read};
 use std::path::{Component, Path};

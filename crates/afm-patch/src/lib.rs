@@ -15,9 +15,11 @@
 //!   built into the app, as it checks any update, before it installs anything,
 //!   so a wrong or broken patch can never install. Anything that fails falls
 //!   back to the whole download.
-//! - The build's side (`make`, and the `afm_patch` program the Mac app
-//!   workflow runs): the update archive for one chip, and the patches to it,
-//!   each checked by rebuilding the archive with the app's own code (`apply`).
+//! - The build's side (`make`, and the `afm_patch` program the Mac patches
+//!   workflow runs), behind the `make` feature: the update archive for one
+//!   chip, and the patches to it, each checked by rebuilding the archive with
+//!   the app's own code (`apply`). Its tests need it too:
+//!   `cargo test -p afm-patch --features make`.
 //!
 //! A patch is a bsdiff 4 file ("BSDIFF40", its three parts in bzip2). It turns
 //! the earlier build's program for one chip into the new build's update

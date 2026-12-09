@@ -1,4 +1,6 @@
-//! The Mac app workflow's patch maker (`.github/scripts/mac-patches.sh`).
+//! The Mac patches workflow's patch maker (`.github/scripts/mac-patches.sh`),
+//! built with the crate's `make` feature:
+//! `cargo build --release -p afm-patch --features make --bin afm_patch`.
 //!
 //! afm_patch target <whole AFM.app.tar.gz> <platform> <out archive>
 //!     The update archive for one chip (`darwin-aarch64` or `darwin-x86_64`):
