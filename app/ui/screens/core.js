@@ -403,7 +403,9 @@ function menuAt(el, html, onClick) {
   document.body.appendChild(m);
   m.style.left = Math.max(12, Math.min(window.innerWidth - m.offsetWidth - 12, r.left)) + "px";
   m.style.top = Math.max(12, Math.min(window.innerHeight - m.offsetHeight - 12, r.bottom + 6)) + "px";
-  m.addEventListener("click", (ev) => { ev.stopPropagation(); if (onClick) onClick(ev); });
+  // A pick that asks the game is the control's action: it says it is busy
+  // while the game works on it (`acting`).
+  m.addEventListener("click", (ev) => { ev.stopPropagation(); if (onClick) acting(el instanceof Element ? el : null, ev, () => onClick(ev)); });
   setTimeout(() => document.addEventListener("click", (e) => { if (!m.contains(e.target)) closeMenu(); }, { once: true }), 0);
   return m;
 }
@@ -829,7 +831,7 @@ function moveMenu(at, title, items, pick) {
     const r = e.target.closest("[data-v]");
     if (!r) return;
     closeMenu();
-    pick(r.dataset.v);
+    return pick(r.dataset.v);
   });
   return m;
 }
@@ -975,6 +977,9 @@ document.addEventListener("click", async (ev) => {
   let m;
   try { m = JSON.parse(b.dataset.move); } catch (e) { return; }
   const who = { id: Number(b.dataset.id), name: b.dataset.name || "" };
+  await acting(b, ev, () => moveClick(b, m, who));
+}, true);
+async function moveClick(b, m, who) {
   if (m.k === "go_depth") { peekHide(); return go("depth", { pid: who.id }); }
   if (m.k === "go_recruiting") { peekHide(); return go("player", { id: who.id, tab: "Recruiting" }); }
   if (m.k === "more") {
@@ -987,8 +992,8 @@ document.addEventListener("click", async (ev) => {
   const rect = b.getBoundingClientRect();
   const at = { getBoundingClientRect: () => rect };
   if (b.closest(".peek")) peekHide();
-  runMove(m, who, at);
-}, true);
+  return runMove(m, who, at);
+}
 // A move as a button (the hero) or a quiet link (the hover card).
 function moveBtn(m, who, cls = "st-btn glass") {
   return `<button class="${cls}" data-move="${esc(JSON.stringify(m))}" data-id="${who.id}" data-name="${esc(who.name || "")}">${esc(m.t)}</button>`;
@@ -1580,7 +1585,8 @@ async function coreAct(act, el, ev) {
   if (!act) return false;
   if (["tchip", "tfdel", "tfilter", "tsave", "tcsv", "pick", "pickall", "compare"].includes(act)) return tableAct(act, el);
   if (["mbclear", "mblist", "mbplan", "mbmore"].includes(act)) return moveBarAct(act, el);
-  if (CORE_MORE[act]) { CORE_MORE[act](el, ev); return true; }
+  // Awaited, so the control says it is busy until the action ends (`acting`).
+  if (CORE_MORE[act]) { await CORE_MORE[act](el, ev); return true; }
   const d = el.dataset;
   switch (act) {
     case "tab": {
@@ -1595,7 +1601,7 @@ async function coreAct(act, el, ev) {
       return true;
     }
     case "holiday": holiday(); return true;
-    case "notes": openNotes(); return true;
+    case "notes": await openNotes(); return true;
     case "notesclose": document.querySelector(".notes-sheet")?.remove(); return true;
     case "noteadd": noteBox(null, S.title || "Page"); return true;
     case "notesave":
@@ -1605,7 +1611,7 @@ async function coreAct(act, el, ev) {
       if (n.dataset.id) args.id = Number(n.dataset.id);
       if (act === "notedel") { if (!(await sure("Delete this note?", "It can't be brought back."))) return true; args.delete = true; }
       else args.text = n.querySelector(".ns-text").innerText.trim();
-      try { await api("note_edit", args); toast(act === "notedel" ? "Note deleted." : "Note saved."); openNotes(); peekForget(); if (S.route.screen === "player") refresh(); } catch (e) { toast(e.message); }
+      try { await api("note_edit", args); toast(act === "notedel" ? "Note deleted." : "Note saved."); await openNotes(); peekForget(); if (S.route.screen === "player") refresh(); } catch (e) { toast(e.message); }
       return true;
     }
     case "openmail": go("inbox", { open: d.id }); return true;
@@ -1613,7 +1619,7 @@ async function coreAct(act, el, ev) {
     case "mchip": keep("mail", {}).key = d.v; refresh(el); return true;
     case "msaved": { const m = keep("mail", {}); m.saved = !m.saved; refresh(el); return true; }
     case "mallread": mailCounts(await api("mail_set", { all: true, read: true })); refresh(el); return true;
-    case "mrow": showLetter(d.id, [...document.querySelectorAll(".mrow[data-id]")].map((r) => r.dataset.id)); return true;
+    case "mrow": await showLetter(d.id, [...document.querySelectorAll(".mrow[data-id]")].map((r) => r.dataset.id)); return true;
     case "mstar": {
       ev.stopPropagation();
       const on = !el.classList.contains("on");
@@ -1627,9 +1633,9 @@ async function coreAct(act, el, ev) {
       return true;
     }
     case "letterclose": closeLetter(); return true;
-    case "letterprev": if (MAIL.at > 0) showLetter(MAIL.list[MAIL.at - 1]); return true;
-    case "letternext": if (MAIL.at < MAIL.list.length - 1) showLetter(MAIL.list[MAIL.at + 1]); return true;
-    case "letterstar": { const m = MAIL.cur; await api("mail_set", { id: m.id, saved: !m.saved }); showLetter(m.id); return true; }
+    case "letterprev": if (MAIL.at > 0) await showLetter(MAIL.list[MAIL.at - 1]); return true;
+    case "letternext": if (MAIL.at < MAIL.list.length - 1) await showLetter(MAIL.list[MAIL.at + 1]); return true;
+    case "letterstar": { const m = MAIL.cur; await api("mail_set", { id: m.id, saved: !m.saved }); await showLetter(m.id); return true; }
     case "letterunread": {
       const m = MAIL.cur;
       const r = await api("mail_set", { id: m.id, read: false });
@@ -1644,7 +1650,7 @@ async function coreAct(act, el, ev) {
       mailCounts(r);
       MAIL.list = MAIL.list.filter((x) => x !== m.id);
       document.querySelector(`.mrow[data-id="${m.id}"]`)?.remove();
-      if (MAIL.list.length) showLetter(MAIL.list[Math.min(MAIL.at, MAIL.list.length - 1)]); else closeLetter();
+      if (MAIL.list.length) await showLetter(MAIL.list[Math.min(MAIL.at, MAIL.list.length - 1)]); else closeLetter();
       toast("Deleted.");
       return true;
     }
@@ -1660,7 +1666,7 @@ async function coreAct(act, el, ev) {
         await api("mail_answer", { id: m.id, pick: Number(d.i) });
         toast(`Answered: ${m.answers[Number(d.i)].label}.`);
         S.status = await api("status");
-        showLetter(m.id);
+        await showLetter(m.id);
         peekForget();
       } catch (e) { toast(e.message); }
       return true;
@@ -1694,7 +1700,7 @@ async function coreAct(act, el, ev) {
       return true;
     }
     case "besideclose": closeBeside(); return true;
-    case "besideretry": drawBeside(true); return true;
+    case "besideretry": await drawBeside(true); return true;
     case "besidefull": { const b = S.beside; closeBeside(); go(b.screen, b.args); return true; }
     case "l7pitch": {
       try { const r = await api("hs_pitch", { id: Number(d.id) }); toast(r.text); refresh(el); } catch (e) { toast(e.message); }

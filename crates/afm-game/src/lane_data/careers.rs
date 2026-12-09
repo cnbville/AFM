@@ -310,7 +310,7 @@ pub(super) fn outcome(w: &World, bios: &Bios, id: u32) -> Value {
         (true, Some(n)) => n.to_string(),
         (true, None) => "Undrafted, out of football".to_string(),
         (false, Some("active")) => format!("{}, active", bits.join(", ")),
-        (false, Some(n)) => format!("{}; {}", bits.join(", "), n.to_lowercase()),
+        (false, Some(n)) => format!("{}; {}", bits.join(", "), afm_engine::text::lower(n)),
         (false, None) => bits.join(", "),
     };
     json!({

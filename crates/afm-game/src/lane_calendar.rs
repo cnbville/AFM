@@ -751,7 +751,7 @@ fn plan_words(wk: &Week, block: Block) -> String {
     if s.is_empty() {
         return "No practice".into();
     }
-    s[..1].to_uppercase() + &s[1..]
+    afm_engine::text::upper_first(&s)
 }
 
 /// The NFL's draft and scouting periods (CAL5, the NFL's own version):
@@ -1251,7 +1251,7 @@ fn board(w: &World, args: &Value) -> Value {
         ctx.push(if a.is_empty() { b.to_string() } else { format!("{b} · {a}") });
     }
     if let Some(p) = per_name {
-        ctx.push(format!("{lane_b}: {}", p.to_lowercase()));
+        ctx.push(format!("{lane_b}: {}", afm_engine::text::lower(p)));
     }
     let day = json!({
         "iso": iso(pick),
@@ -1318,7 +1318,7 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
             sub.push(g.tv.clone());
         }
         let s = sub.join(" · ");
-        out.push((g.date, title, s[..1.min(s.len())].to_uppercase() + &s[1.min(s.len())..], None));
+        out.push((g.date, title, afm_engine::text::upper_first(&s), None));
     }
     let s = season_of(today, ys);
     let class = match t {

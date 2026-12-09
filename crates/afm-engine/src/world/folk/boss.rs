@@ -90,8 +90,7 @@ impl GoalKind {
             GoalKind::Campaign(a) => {
                 let d = a.def();
                 let name = d.name.replace("{n}", &a.n.to_string());
-                let mut c = name.chars();
-                let name = c.next().map_or(String::new(), |f| f.to_lowercase().collect::<String>() + c.as_str());
+                let name = crate::text::lower_first(&name);
                 format!("meet the class goal you agreed: {name}")
             }
         }
@@ -505,13 +504,13 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             for g in &kept {
                 doc.rows.push(DocRow {
                     pid: None,
-                    cells: vec![super::takeover::cap_first(&g.words(level)), "The bar you put up yourself.".into()],
+                    cells: vec![crate::text::upper_first(&g.words(level)), "The bar you put up yourself.".into()],
                 });
             }
             for g in &goals {
                 doc.rows.push(DocRow {
                     pid: None,
-                    cells: vec![super::takeover::cap_first(&g.words(level)), why_goal(w, team, *g)],
+                    cells: vec![crate::text::upper_first(&g.words(level)), why_goal(w, team, *g)],
                 });
             }
             s.docs.push(doc);
@@ -549,11 +548,7 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
 
 fn boss_tell(b: &Cast, t: f32) -> String {
     if t > 0.65 {
-        format!(
-            "{} leans back. {} is comfortable with you.",
-            b.first(),
-            b.he().to_string().to_uppercase().chars().next().map_or(String::new(), |c| c.to_string()) + &b.he()[1..]
-        )
+        format!("{} leans back. {} is comfortable with you.", b.first(), crate::text::upper_first(b.he()))
     } else if t < 0.35 {
         format!("{} doesn't sit down.", b.first())
     } else if b.temper >= 14.0 {
@@ -605,7 +600,7 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
             .map(|(k, ok)| DocRow {
                 pid: None,
                 cells: vec![
-                    super::takeover::cap_first(&k.words(level)),
+                    crate::text::upper_first(&k.words(level)),
                     if *ok { "Met".into() } else { "Missed".into() },
                 ],
             })
@@ -763,7 +758,7 @@ fn add_ask_picks(w: &World, s: &mut Scene, team: Team) {
                     format!("Ask for a new {}", crate::world::capital::nfl::words(r)),
                     "Ask",
                     "calm",
-                    &format!("{}. Your leverage: {}.", crate::world::capital::nfl::unlocks(r), lev.to_lowercase()),
+                    &format!("{}. Your leverage: {}.", crate::world::capital::nfl::unlocks(r), crate::text::lower(lev)),
                 );
             }
             continue;
@@ -1232,7 +1227,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     s.outcome.push(format!(
         "You skipped the meeting with {}. {} didn't forget it.",
         b.name,
-        super::takeover::cap_first(b.he())
+        crate::text::upper_first(b.he())
     ));
 }
 

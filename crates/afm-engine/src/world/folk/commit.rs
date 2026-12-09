@@ -293,7 +293,7 @@ pub fn words(w: &World, team: Team, c: &Commitment, t: Took) -> Vec<String> {
 /// #1").
 pub fn goal_words(w: &World, g: GoalKind, level: Level) -> String {
     match g {
-        GoalKind::Campaign(a) => format!("meet the class goal: {}", lower_first(&goals::words(w, &a))),
+        GoalKind::Campaign(a) => format!("meet the class goal: {}", crate::text::lower_first(&goals::words(w, &a))),
         _ => g.words(level),
     }
 }
@@ -303,13 +303,8 @@ pub fn goal_words(w: &World, g: GoalKind, level: Level) -> String {
 pub fn sheet_words(w: &World, g: GoalKind, level: Level) -> String {
     match g {
         GoalKind::Campaign(a) => goals::words(w, &a),
-        _ => super::takeover::cap_first(&g.words(level)),
+        _ => crate::text::upper_first(&g.words(level)),
     }
-}
-
-fn lower_first(s: &str) -> String {
-    let mut ch = s.chars();
-    ch.next().map_or(String::new(), |f| f.to_lowercase().collect::<String>() + ch.as_str())
 }
 
 fn record_words(w: &World, team: Team, g: GoalKind, record: Option<u32>) -> String {

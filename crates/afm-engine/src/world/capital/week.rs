@@ -247,14 +247,14 @@ pub fn suggest(w: &World, prog: usize, monday: Date) -> Vec<(u32, bool, String)>
         let score =
             if lead { 100.0 } else { 0.0 } + 10.0 * (read.hi as f64 + read.lo as f64) / 2.0 + d.warmth_to(you) as f64;
         let why = if lead {
-            format!("A lead donor for the drive: {}", read.words.trim_end_matches('.').to_lowercase())
+            format!("A lead donor for the drive: {}", crate::text::lower_first(read.words.trim_end_matches('.')))
         } else if last.is_none() {
-            format!("You haven't met him. The office: {}", read.words.trim_end_matches('.').to_lowercase())
+            format!("You haven't met him. The office: {}", crate::text::lower_first(read.words.trim_end_matches('.')))
         } else {
             format!(
                 "Unseen since {}. The office: {}",
                 date_text(last.unwrap()),
-                read.words.trim_end_matches('.').to_lowercase()
+                crate::text::lower_first(read.words.trim_end_matches('.'))
             )
         };
         v.push((score, d.id, lead, why));
@@ -359,7 +359,10 @@ pub fn book(w: &mut World, donor: u32, date: Date, dinner: bool) -> Result<Strin
                 .map(|(k, _)| k);
             if let Some(k) = drop {
                 wk.slots[k].yours = false;
-                said.push_str(&format!(" Your coordinator takes {} instead.", wk.slots[k].title.to_lowercase()));
+                said.push_str(&format!(
+                    " Your coordinator takes {} instead.",
+                    crate::text::lower_first(&wk.slots[k].title)
+                ));
             }
         }
         wk.slots.push(s);

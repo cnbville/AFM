@@ -6,6 +6,7 @@
 //! the starters have played together, as the engine reads it.
 
 use afm_engine::calendar::day_text;
+use afm_engine::text::upper_first;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::calendar::Date;
@@ -51,11 +52,6 @@ fn mood_step(m: f32) -> u8 {
 
 const MOOD: [&str; 5] = ["Very unhappy", "Unhappy", "Settled", "Happy", "Very happy"];
 const SAY: [&str; 5] = ["little", "some", "fair", "a lot", "the most"];
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
 
 fn surname(n: &str) -> &str {
     n.split(' ').next_back().unwrap_or(n)
@@ -257,7 +253,7 @@ pub fn board(w: &World) -> Reply {
         notes.push(json!({
             "tag": "Unhappy",
             "t": p.name,
-            "s": cap(&words),
+            "s": upper_first(&words),
             "sel": at.get(&i),
             "act": { "k": "talk", "id": p.player.id, "s": subject.key(), "label": format!("Talk to {}", surname(&p.name)) },
             "warn": true,
@@ -292,8 +288,8 @@ pub fn board(w: &World) -> Reply {
             let why = talks::reasons(w, id)
                 .into_iter()
                 .next()
-                .map(|x| cap(&x.1))
-                .unwrap_or_else(|| cap(&talks::concern_seen(w, i, &seer).1));
+                .map(|x| upper_first(&x.1))
+                .unwrap_or_else(|| upper_first(&talks::concern_seen(w, i, &seer).1));
             let sc = snaps_cell(w, i, &snaps);
             json!({
                 "id": id,
@@ -478,7 +474,7 @@ fn snap_shares(w: &World) -> Snaps {
 fn snaps_cell(w: &World, i: usize, s: &Snaps) -> Value {
     let t = snaps_text(w, i, s);
     match t.strip_suffix(" last year") {
-        Some(role) => json!({ "k": "Snaps", "v": cap(role), "sub": "last year" }),
+        Some(role) => json!({ "k": "Snaps", "v": upper_first(role), "sub": "last year" }),
         None if t.ends_with('%') => json!({ "k": "Snaps", "v": t, "sub": "of the team's" }),
         None => json!({ "k": "Snaps", "v": "None yet" }),
     }
@@ -527,7 +523,7 @@ fn node(
         "steady".to_string()
     };
     // Why: the dated reasons first, then what anyone can see.
-    let mut why: Vec<(bool, String)> = reasons.iter().take(3).map(|x| (x.2 > 0.0, cap(&x.1))).collect();
+    let mut why: Vec<(bool, String)> = reasons.iter().take(3).map(|x| (x.2 > 0.0, upper_first(&x.1))).collect();
     if captains.contains(&i) {
         why.push((true, "A captain: the room listens to him".into()));
     }
@@ -547,11 +543,11 @@ fn node(
     if p.mood <= -0.15 {
         let c = talks::concern_seen(w, i, seer).1;
         if !c.starts_with("nothing much") {
-            why.push((false, cap(&c)));
+            why.push((false, upper_first(&c)));
         }
     }
     for f in friction.iter().filter(|f| f.rival == i) {
-        why.push((false, cap(&f.wants(&w.people[f.starter].name))));
+        why.push((false, upper_first(&f.wants(&w.people[f.starter].name))));
     }
     let mut seen = HashSet::new();
     why.retain(|x| seen.insert(x.1.clone()));

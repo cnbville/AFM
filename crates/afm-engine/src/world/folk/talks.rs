@@ -24,6 +24,7 @@ use super::{Team, player_link};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
+use crate::text::upper_first;
 use crate::world::people::Why;
 use crate::world::{Stage, World};
 
@@ -1670,9 +1671,7 @@ pub fn subjects_for(w: &World, id: u32) -> Vec<(&'static str, String)> {
         if s == Subject::Behavior && !behavior {
             continue;
         }
-        let n = s.name();
-        let mut c = n.chars();
-        let n = c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str());
+        let n = upper_first(s.name());
         v.push((s.key(), n));
     }
     v
@@ -2051,11 +2050,7 @@ pub fn change_topic(w: &mut World, id: u32, topic: Topic) -> Result<(), String> 
     s.c &= !(1 | QUESTION | JOB_QUESTION);
     let about = match (&gone, topic, &point) {
         (Some(g), Topic::Subject(Subject::Friend), _) => format!("{g} leaving"),
-        (_, _, Some(p)) => {
-            let n = tp::chip_name(p);
-            let mut c = n.chars();
-            c.next().map_or_else(String::new, |f| f.to_lowercase().collect::<String>() + c.as_str())
-        }
+        (_, _, Some(p)) => crate::text::lower_first(&tp::chip_name(p)),
         _ => subject.name().to_string(),
     };
     // The same words in his own mouth ("his grades" is "my grades").
@@ -4350,7 +4345,7 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
 
 fn reveal_fallback(s: Subject, words: &str) -> String {
     match s {
-        Subject::Life => format!("It's not football, Coach. It's home. {}", cap(words)),
+        Subject::Life => format!("It's not football, Coach. It's home. {}.", upper_first(words)),
         Subject::Future => "Honestly? I don't know if this is the place for me anymore.".into(),
         Subject::Role => "I just feel like I've earned a shot and I'm not getting it.".into(),
         Subject::Money => "Everybody around me is getting paid. I'm doing the work.".into(),
@@ -4377,20 +4372,6 @@ fn reply_fallback(m: Move, outcome: &str) -> String {
         (Move::Listen, _) => "So... what are you going to do about it?".into(),
         _ => "Okay.".into(),
     }
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str() + ".",
-        None => String::new(),
-    }
-}
-
-/// Capitalizes the first letter, with no stop (`cap` adds one).
-fn upper(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }
 
 /// Keeps the points made in a talk (`Talked`): what you said, and whether
@@ -4501,7 +4482,7 @@ fn team_talk_open(w: &mut World, s: &mut Scene) {
                 ),
                 (None, None, Some(a)) => format!(
                     "{} is next, {}. Everyone is waiting to hear what kind of week this is.",
-                    upper(a.get("what").unwrap_or("practice")),
+                    upper_first(a.get("what").unwrap_or("practice")),
                     a.get("when").unwrap_or("soon")
                 ),
                 (None, None, None) => "Everyone is waiting to hear what kind of week this is.".into(),
@@ -4615,7 +4596,7 @@ fn add_team_picks(s: &mut Scene, wk: &claims::team_rooms::Week) {
         (_, Some(n), _, _) => format!("\"We're without {n}. Next man up. Nothing changes.\" (calm)"),
         (_, None, Some("losing"), _) => format!(
             "\"{} straight doesn't define us. Breathe. Nothing changes.\" (calm)",
-            upper(&super::count_words(streak.unwrap_or(3)))
+            upper_first(&super::count_words(streak.unwrap_or(3)))
         ),
         (true, None, _, Some(sc)) => format!("\"Breathe. One {sc} loss doesn't change who we are.\" (calm)"),
         _ => "\"Breathe. We're fine. Nothing changes.\" (calm)".to_string(),
@@ -4664,7 +4645,7 @@ fn add_team_picks(s: &mut Scene, wk: &claims::team_rooms::Week) {
         _ if wk.run() == Some("winning") => (
             format!(
                 "\"{} straight. I believe in this group more than ever.\" (praise)",
-                upper(&super::count_words(streak.unwrap_or(3)))
+                upper_first(&super::count_words(streak.unwrap_or(3)))
             ),
             "Lands after a win.",
         ),
@@ -4965,7 +4946,7 @@ fn add_parent_picks(
         },
         C::Punishment => match (v("rule"), fam.and_then(|x| x.penalty.clone()), v("reason")) {
             (Some(r), Some(x), _) => format!("\"He broke our rule on {r}, and {x} stands. Here's why.\""),
-            (None, Some(x), _) => format!("\"{} stands, and here's why.\"", upper(&x)),
+            (None, Some(x), _) => format!("\"{} stands, and here's why.\"", upper_first(&x)),
             (_, None, Some(r)) => format!("\"He's sitting for {r}, and it stands. Here's why.\""),
             _ => "\"He's sitting because of what he did, and it stands. Here's why.\"".to_string(),
         },
@@ -5144,7 +5125,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
                 }
             }
             s.handed = Some(by.into());
-            let by = first_up(by);
+            let by = upper_first(by);
             s.outcome.push(if spoke {
                 format!("{by} finished the talk for you.")
             } else {
@@ -5265,12 +5246,6 @@ pub(crate) fn hold_one(w: &World, s: &Scene) -> Option<HoldOne> {
 /// coach (a transfer's old school's; nobody for a freshman).
 fn position_coach_rel(w: &World, i: usize) -> f64 {
     position_coach_now(w, i).map_or(9.0, |c| w.coaches[c].ability().relationships)
-}
-
-/// A capital first letter.
-fn first_up(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 /// The man covering an empty position coach's seat, when he isn't a
@@ -5408,7 +5383,7 @@ fn staff_line_answer(w: &mut World, s: &mut Scene, code: u32) {
         }
     } else {
         let by = cover_words(super::person(w, id).and_then(|i| covering(w, position_coach_now(w, i)))).1;
-        s.outcome.push(format!("{} stays on him.", first_up(by)));
+        s.outcome.push(format!("{} stays on him.", upper_first(by)));
         if let Some(i) = super::person(w, id) {
             let d = 0.03 * ((position_coach_rel(w, i) - 8.0) / 8.0) as f32;
             mood_event(w, id, Reason::Talk, d);

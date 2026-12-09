@@ -954,10 +954,7 @@ pub fn read(w: &World, room: &Room, hits: &[Sized], speaker: Option<Them>) -> Re
             named.push(x);
         }
     }
-    let cap = |s: String| {
-        let mut c = s.chars();
-        c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
-    };
+    let cap = |s: String| crate::text::upper_first(&s);
     let mut line: Vec<String> = Vec::new();
     if named.is_empty() {
         line.push(overall.into());

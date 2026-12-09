@@ -847,7 +847,7 @@ fn banks(w: &World) -> Vec<(u32, f32, String)> {
         .map(|(k, &x)| (k as u32, x, Rating::from_index(k).name().to_string()))
         .collect();
     for (g, &x) in w.legacy.teach.iter().enumerate() {
-        let name = format!("Teaching {}", crate::world::coach::Group::ALL[g].name().to_lowercase());
+        let name = format!("Teaching {}", crate::text::lower(crate::world::coach::Group::ALL[g].name()));
         v.push((TEACH + g as u32, x, name));
     }
     v
@@ -917,7 +917,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         .iter()
         .map(|x| Answer {
             label: format!("Into {}", x.2),
-            does: format!("Your {} goes up a point.", x.2.to_lowercase()),
+            does: format!("Your {} goes up a point.", crate::text::lower(&x.2)),
             act: ACT_LESSON,
             target: x.0,
         })

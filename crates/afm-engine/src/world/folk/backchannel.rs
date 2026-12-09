@@ -970,7 +970,7 @@ pub(crate) fn c20_open(w: &mut World, s: &mut Scene) {
         format!(
             "Coach, I'll be straight with you. I've coached {} since he was a freshman. Put me on your staff, coaching {}, and he comes with me.",
             player_link(w, i),
-            g.name().to_lowercase()
+            crate::text::lower(g.name())
         ),
         None,
     );
@@ -988,7 +988,7 @@ pub(crate) fn c20_open(w: &mut World, s: &mut Scene) {
     let cost = holder.map_or("The spot is open.".to_string(), |h| format!("{h} loses his job to make room."));
     s.pick(
         87,
-        format!("\"You're hired. Coach our {}.\"", g.name().to_lowercase()),
+        format!("\"You're hired. Coach our {}.\"", crate::text::lower(g.name())),
         "Hire him",
         "warm",
         &format!("{cost} The kid decides for himself."),

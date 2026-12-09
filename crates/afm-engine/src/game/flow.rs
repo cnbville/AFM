@@ -2627,7 +2627,7 @@ impl<'a> Game<'a> {
                     4 => self.sides[t].mem.plan.run_more = 0.08,
                     _ => {}
                 }
-                let then = crate::game::roster::IFS[k as usize].1.to_lowercase();
+                let then = crate::text::lower(crate::game::roster::IFS[k as usize].1);
                 self.log(t, format!("The plan's line: {why}, so {then}."));
                 if pc != live::PlanChange::default() {
                     self.apply_plan(t, pc);

@@ -441,134 +441,137 @@ document.addEventListener("click", async (ev) => {
   if (!el) return;
   const d = el.dataset;
   const id = d.id != null ? Number(d.id) : undefined;
-  switch (d.fo) {
-    case "owner": await foDo("fo_set_owner", { duty: d.duty, owner: d.owner }, d.owner === "you" ? "You decide this now." : "Your staff has it now."); break;
-    case "talk": go("fo_talk", { id }); break;
-    case "tag": {
-      const v = await foChoose(`Tag ${d.name}`, "The tag is a one-year deal, fully guaranteed, and counts on your cap the day it's placed.", [
-        { v: "franchise", t: `Franchise tag · ${foM(Number(d.f))}`, s: "Other clubs may sign him to an offer sheet; you can match or take two first-round picks." },
-        { v: "exclusive", t: `Exclusive franchise tag · ${foM(Number(d.x))}`, s: "Nobody else may talk to him. Priced from this year's top five at his position." },
-        { v: "transition", t: `Transition tag · ${foM(Number(d.t))}`, s: "You keep the right to match any offer, with no picks if you don't." },
-      ]);
-      if (v) await foDo("fo_tag", { id, kind: v });
-      break;
-    }
-    case "tender": {
-      const v = await foChoose(`Tender ${d.name}`, "A restricted free agent's tender: a one-year offer. Another club may sign him to an offer sheet; you match or take the pick it names.", [
-        { v: "first", t: `First-round tender · ${foM(Number(d.a))}` },
-        { v: "second", t: `Second-round tender · ${foM(Number(d.b))}` },
-        { v: Number(d.drafted) ? "original" : "rofr", t: `${Number(d.drafted) ? `Original round (round ${d.drafted})` : "Right of first refusal"} · ${foM(Number(d.c))}` },
-      ]);
-      if (v) await foDo("fo_tender", { id, level: v });
-      break;
-    }
-    // The game asks first, with the price (lane A1).
-    case "erfa": await foDo("fo_tender", { id, level: "erfa" }); break;
-    case "rescind":
-      if (d.before === "1") await foDo("fo_rescind", { id });
-      else await foDo("fo_rescind", { id });
-      break;
-    case "option": await foDo("fo_option", { id, take: d.take === "1" }, d.take === "1" ? "You'll pick up his option." : "You'll decline his option."); break;
-    case "sheet": await foDo("fo_sheet", { id, match: d.m === "1" }, d.m === "1" ? "You'll match." : "You'll let him go."); break;
-    case "capmove": {
-      const opts = [];
-      if (Number(d.re) && !Number(d.last)) opts.push({ v: "re0", t: "Restructure over the years left", s: "His base above the minimum becomes a signing bonus spread over his deal: room now, more on later caps." });
-      if (Number(d.re) && Number(d.voids)) opts.push({ v: "re2", t: "Restructure with two void years", s: "Spreads it further; what's left lands on the cap the year the deal voids." });
-      opts.push({ v: "now", t: `Release him now · ${foM(Number(d.dead))} dead, ${Number(d.saves) >= 0 ? "saves" : "costs"} ${foM(Math.abs(Number(d.saves)))}`, s: "Every later year's bonus spread lands on this year's cap, with any guaranteed pay he's owed." });
-      if (Number(d.june1) > 0 && (Number(d.dj2) > 0 || Number(d.dj) !== Number(d.dead))) opts.push({ v: "june1", t: `Release with a post-June 1 designation · ${foM(Number(d.dj))} dead now, ${foM(Number(d.dj2))} next year`, s: `Saves ${foM(Number(d.sj))} once 1 June passes. ${d.june1} of 2 left this year.` });
-      const v = await foChoose(d.name, "", opts);
-      if (v === "re0" || v === "re2") await foDo("fo_restructure", { id, voids: v === "re2" ? 2 : 0 });
-      else if (v === "now" || v === "june1") await foDo("fo_release", { id, june1: v === "june1" });
-      break;
-    }
-    case "restructure": {
-      const v = await foChoose(`Restructure ${d.name}`, "His base salary above the minimum becomes a signing bonus spread over the years left: room now, more on later caps.", [
-        { v: "0", t: "Over the years left", s: "No void years." },
-        ...(Number(d.voids) ? [{ v: "2", t: "Add two void years", s: "Spreads it further; the leftover lands on the cap when the deal voids." }] : []),
-      ]);
-      if (v != null) await foDo("fo_restructure", { id, voids: Number(v) });
-      break;
-    }
-    case "release": {
-      const after = Number(d.dj2) > 0 || Number(d.dj) !== Number(d.dead);
-      const v = await foChoose(`Release ${d.name}`, "Every later year's bonus spread lands on the cap, with any guaranteed pay he's owed.", [
-        { v: "now", t: `Release now · ${foM(Number(d.dead))} dead, saves ${foM(Number(d.saves))}` },
-        ...(after ? [{ v: "june1", t: `Post-June 1 designation · ${foM(Number(d.dj))} dead now, ${foM(Number(d.dj2))} next year`, s: `Saves ${foM(Number(d.sj))} this year once 1 June passes. Two a year.` }] : []),
-      ]);
-      if (v) await foDo("fo_release", { id, june1: v === "june1" });
-      break;
-    }
-    case "offer": {
-      const dr = keep("fodraft:" + id, {});
-      try {
-        const t = await api("fo_offer", { id, ...dr });
-        S.keep.foanswer = { id, a: t.answer };
-        S.status = null;
-        foRedraw();
-      } catch (e) { toast(e.message || String(e)); }
-      break;
-    }
-    case "meet": {
-      const t = await api("fo_talk", { id });
-      if (t.talk && t.talk.ask) Object.assign(keep("fodraft:" + id, {}), { ...t.talk.ask });
-      foRedraw();
-      break;
-    }
-    case "visit": await foDo("fo_visit", { id }); break;
-    case "mpos": keep("fomarket", {}).pos = d.v; foRedraw(); break;
-    case "mstreet": { const f = keep("fomarket", {}); f.street = !f.street; foRedraw(); break; }
-    case "mmine": { const f = keep("fomarket", {}); f.mine = !f.mine; foRedraw(); break; }
-    case "mtab": keep("fomoves", {}).t = d.t; foRedraw(); break;
-    case "plan": await foDo("fo_plan", { id, cut: d.cut || null }); break;
-    case "signup": await foDo("fo_sign_up", { id }); break;
-    case "signsquad": await foDo("fo_sign_squad", { id }); break;
-    case "claim": await foDo("fo_claim", { id, on: d.on === "1" }, d.on === "1" ? "Claim in." : "Claim withdrawn."); break;
-    case "call": await foDo("fo_call", { k: Number(d.k), yes: d.yes === "1" }); break;
-    case "block": await foDo("fo_block", { id, on: d.on === "1" }, "Off the block."); break;
-    // The trade finder shops him over days (TF1-TF19).
-    case "shop": {
-      const st = tfState();
-      Object.assign(st, { id, clubs: null, tab: "shop" });
-      go("fo_finder", { id });
-      break;
-    }
-    case "finder": go("fo_finder", {}); break;
-    case "shoptake": {
-      const tr = foTrade();
-      Object.assign(tr, { team: Number(d.team), give: [id], givePicks: [], get: [], getPicks: JSON.parse(d.picks), cond: null, answer: null, shop: null });
-      foRedraw();
-      break;
-    }
-    case "tclear": Object.assign(foTrade(), { give: [], givePicks: [], get: [], getPicks: [], cond: null, answer: null }); foRedraw(); break;
-    case "teval":
-    case "tpropose": {
-      const tr = foTrade();
-      const pk = (k) => { const [year, round, orig, comp] = k.split(":").map(Number); return { year, round, orig, comp: comp === 1 }; };
-      const args = {
-        team: tr.team, give_players: tr.give, get_players: tr.get,
-        give_picks: tr.givePicks.map(pk), get_picks: tr.getPicks.map(pk),
-        conditional: tr.cond && tr.cond.pick && tr.cond.player ? { ...pk(tr.cond.pick), kind: tr.cond.kind, n: tr.cond.n || 8, player: tr.cond.player } : null,
-      };
-      try {
-        const a = await api(d.fo === "teval" ? "fo_trade_eval" : "fo_trade_propose", args);
-        tr.answer = a;
-        if (d.fo === "tpropose" && a.accept) {
-          toast("Trade made.");
-          Object.assign(tr, { give: [], givePicks: [], get: [], getPicks: [], cond: null });
+  // Its control says it is busy while the game works on it (`acting`).
+  await acting(el, ev, async () => {
+    switch (d.fo) {
+      case "owner": await foDo("fo_set_owner", { duty: d.duty, owner: d.owner }, d.owner === "you" ? "You decide this now." : "Your staff has it now."); break;
+      case "talk": go("fo_talk", { id }); break;
+      case "tag": {
+        const v = await foChoose(`Tag ${d.name}`, "The tag is a one-year deal, fully guaranteed, and counts on your cap the day it's placed.", [
+          { v: "franchise", t: `Franchise tag · ${foM(Number(d.f))}`, s: "Other clubs may sign him to an offer sheet; you can match or take two first-round picks." },
+          { v: "exclusive", t: `Exclusive franchise tag · ${foM(Number(d.x))}`, s: "Nobody else may talk to him. Priced from this year's top five at his position." },
+          { v: "transition", t: `Transition tag · ${foM(Number(d.t))}`, s: "You keep the right to match any offer, with no picks if you don't." },
+        ]);
+        if (v) await foDo("fo_tag", { id, kind: v });
+        break;
+      }
+      case "tender": {
+        const v = await foChoose(`Tender ${d.name}`, "A restricted free agent's tender: a one-year offer. Another club may sign him to an offer sheet; you match or take the pick it names.", [
+          { v: "first", t: `First-round tender · ${foM(Number(d.a))}` },
+          { v: "second", t: `Second-round tender · ${foM(Number(d.b))}` },
+          { v: Number(d.drafted) ? "original" : "rofr", t: `${Number(d.drafted) ? `Original round (round ${d.drafted})` : "Right of first refusal"} · ${foM(Number(d.c))}` },
+        ]);
+        if (v) await foDo("fo_tender", { id, level: v });
+        break;
+      }
+      // The game asks first, with the price (lane A1).
+      case "erfa": await foDo("fo_tender", { id, level: "erfa" }); break;
+      case "rescind":
+        if (d.before === "1") await foDo("fo_rescind", { id });
+        else await foDo("fo_rescind", { id });
+        break;
+      case "option": await foDo("fo_option", { id, take: d.take === "1" }, d.take === "1" ? "You'll pick up his option." : "You'll decline his option."); break;
+      case "sheet": await foDo("fo_sheet", { id, match: d.m === "1" }, d.m === "1" ? "You'll match." : "You'll let him go."); break;
+      case "capmove": {
+        const opts = [];
+        if (Number(d.re) && !Number(d.last)) opts.push({ v: "re0", t: "Restructure over the years left", s: "His base above the minimum becomes a signing bonus spread over his deal: room now, more on later caps." });
+        if (Number(d.re) && Number(d.voids)) opts.push({ v: "re2", t: "Restructure with two void years", s: "Spreads it further; what's left lands on the cap the year the deal voids." });
+        opts.push({ v: "now", t: `Release him now · ${foM(Number(d.dead))} dead, ${Number(d.saves) >= 0 ? "saves" : "costs"} ${foM(Math.abs(Number(d.saves)))}`, s: "Every later year's bonus spread lands on this year's cap, with any guaranteed pay he's owed." });
+        if (Number(d.june1) > 0 && (Number(d.dj2) > 0 || Number(d.dj) !== Number(d.dead))) opts.push({ v: "june1", t: `Release with a post-June 1 designation · ${foM(Number(d.dj))} dead now, ${foM(Number(d.dj2))} next year`, s: `Saves ${foM(Number(d.sj))} once 1 June passes. ${d.june1} of 2 left this year.` });
+        const v = await foChoose(d.name, "", opts);
+        if (v === "re0" || v === "re2") await foDo("fo_restructure", { id, voids: v === "re2" ? 2 : 0 });
+        else if (v === "now" || v === "june1") await foDo("fo_release", { id, june1: v === "june1" });
+        break;
+      }
+      case "restructure": {
+        const v = await foChoose(`Restructure ${d.name}`, "His base salary above the minimum becomes a signing bonus spread over the years left: room now, more on later caps.", [
+          { v: "0", t: "Over the years left", s: "No void years." },
+          ...(Number(d.voids) ? [{ v: "2", t: "Add two void years", s: "Spreads it further; the leftover lands on the cap when the deal voids." }] : []),
+        ]);
+        if (v != null) await foDo("fo_restructure", { id, voids: Number(v) });
+        break;
+      }
+      case "release": {
+        const after = Number(d.dj2) > 0 || Number(d.dj) !== Number(d.dead);
+        const v = await foChoose(`Release ${d.name}`, "Every later year's bonus spread lands on the cap, with any guaranteed pay he's owed.", [
+          { v: "now", t: `Release now · ${foM(Number(d.dead))} dead, saves ${foM(Number(d.saves))}` },
+          ...(after ? [{ v: "june1", t: `Post-June 1 designation · ${foM(Number(d.dj))} dead now, ${foM(Number(d.dj2))} next year`, s: `Saves ${foM(Number(d.sj))} this year once 1 June passes. Two a year.` }] : []),
+        ]);
+        if (v) await foDo("fo_release", { id, june1: v === "june1" });
+        break;
+      }
+      case "offer": {
+        const dr = keep("fodraft:" + id, {});
+        try {
+          const t = await api("fo_offer", { id, ...dr });
+          S.keep.foanswer = { id, a: t.answer };
           S.status = null;
-        }
+          foRedraw();
+        } catch (e) { toast(e.message || String(e)); }
+        break;
+      }
+      case "meet": {
+        const t = await api("fo_talk", { id });
+        if (t.talk && t.talk.ask) Object.assign(keep("fodraft:" + id, {}), { ...t.talk.ask });
         foRedraw();
-      } catch (e) { toast(e.message || String(e)); }
-      break;
+        break;
+      }
+      case "visit": await foDo("fo_visit", { id }); break;
+      case "mpos": keep("fomarket", {}).pos = d.v; foRedraw(); break;
+      case "mstreet": { const f = keep("fomarket", {}); f.street = !f.street; foRedraw(); break; }
+      case "mmine": { const f = keep("fomarket", {}); f.mine = !f.mine; foRedraw(); break; }
+      case "mtab": keep("fomoves", {}).t = d.t; foRedraw(); break;
+      case "plan": await foDo("fo_plan", { id, cut: d.cut || null }); break;
+      case "signup": await foDo("fo_sign_up", { id }); break;
+      case "signsquad": await foDo("fo_sign_squad", { id }); break;
+      case "claim": await foDo("fo_claim", { id, on: d.on === "1" }, d.on === "1" ? "Claim in." : "Claim withdrawn."); break;
+      case "call": await foDo("fo_call", { k: Number(d.k), yes: d.yes === "1" }); break;
+      case "block": await foDo("fo_block", { id, on: d.on === "1" }, "Off the block."); break;
+      // The trade finder shops him over days (TF1-TF19).
+      case "shop": {
+        const st = tfState();
+        Object.assign(st, { id, clubs: null, tab: "shop" });
+        go("fo_finder", { id });
+        break;
+      }
+      case "finder": go("fo_finder", {}); break;
+      case "shoptake": {
+        const tr = foTrade();
+        Object.assign(tr, { team: Number(d.team), give: [id], givePicks: [], get: [], getPicks: JSON.parse(d.picks), cond: null, answer: null, shop: null });
+        foRedraw();
+        break;
+      }
+      case "tclear": Object.assign(foTrade(), { give: [], givePicks: [], get: [], getPicks: [], cond: null, answer: null }); foRedraw(); break;
+      case "teval":
+      case "tpropose": {
+        const tr = foTrade();
+        const pk = (k) => { const [year, round, orig, comp] = k.split(":").map(Number); return { year, round, orig, comp: comp === 1 }; };
+        const args = {
+          team: tr.team, give_players: tr.give, get_players: tr.get,
+          give_picks: tr.givePicks.map(pk), get_picks: tr.getPicks.map(pk),
+          conditional: tr.cond && tr.cond.pick && tr.cond.player ? { ...pk(tr.cond.pick), kind: tr.cond.kind, n: tr.cond.n || 8, player: tr.cond.player } : null,
+        };
+        try {
+          const a = await api(d.fo === "teval" ? "fo_trade_eval" : "fo_trade_propose", args);
+          tr.answer = a;
+          if (d.fo === "tpropose" && a.accept) {
+            toast("Trade made.");
+            Object.assign(tr, { give: [], givePicks: [], get: [], getPicks: [], cond: null });
+            S.status = null;
+          }
+          foRedraw();
+        } catch (e) { toast(e.message || String(e)); }
+        break;
+      }
+      case "taddcounter": {
+        const tr = foTrade();
+        for (const p of (tr.answer && tr.answer.counter) || []) if (!tr.givePicks.includes(foPickKey(p))) tr.givePicks.push(foPickKey(p));
+        tr.answer = null;
+        foRedraw();
+        break;
+      }
     }
-    case "taddcounter": {
-      const tr = foTrade();
-      for (const p of (tr.answer && tr.answer.counter) || []) if (!tr.givePicks.includes(foPickKey(p))) tr.givePicks.push(foPickKey(p));
-      tr.answer = null;
-      foRedraw();
-      break;
-    }
-  }
+  });
 });
 document.addEventListener("change", async (ev) => {
   const t = ev.target;

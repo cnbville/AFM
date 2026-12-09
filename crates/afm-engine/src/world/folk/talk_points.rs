@@ -24,6 +24,7 @@ use super::talks::{self, Move, PromiseKind, Reason, Subject};
 use super::voice::Facts;
 use crate::calendar::Level;
 use crate::player::Trait;
+use crate::text::upper_first;
 use crate::world::{Stage, World};
 
 /// A point this much on his mind is what he is really worried about.
@@ -251,15 +252,10 @@ pub fn chip_name(p: &Point) -> String {
         K::OtherSport => p.get("sport").map_or("His other sport".into(), |x| format!("His {x} season")),
         K::Colleges => "His recruiting".into(),
         K::ProSpring => "His spring".into(),
-        K::Ahead => p.get("what").map_or("What's coming".into(), cap),
-        _ => cap(&v("what")),
+        K::Ahead => p.get("what").map_or("What's coming".into(), upper_first),
+        _ => upper_first(&v("what")),
     };
-    if n.is_empty() { cap(p.kind.key()) } else { n }
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
+    if n.is_empty() { upper_first(p.kind.key()) } else { n }
 }
 
 /// What's on his mind, in the words your staff would use (`concern`).
@@ -759,7 +755,7 @@ pub fn moves(w: &World, i: usize, p: &Point) -> Vec<Opt> {
                 Move::Praise,
                 Tone::Warm,
                 match g("line") {
-                    Some(l) => format!("{} against {opp}. That's the player I know.", cap(&l)),
+                    Some(l) => format!("{} against {opp}. That's the player I know.", upper_first(&l)),
                     None => format!("What you did against {opp} was big."),
                 },
                 HINT_PRAISE,
@@ -774,7 +770,7 @@ pub fn moves(w: &World, i: usize, p: &Point) -> Vec<Opt> {
                 Move::Straight,
                 Tone::Calm,
                 match g("mistake") {
-                    Some(m) => format!("{} against {opp}. We fix it this week.", cap(&m)),
+                    Some(m) => format!("{} against {opp}. We fix it this week.", upper_first(&m)),
                     None => format!("That wasn't you against {opp}. We fix it this week."),
                 },
                 HINT_STRAIGHT,
@@ -782,7 +778,8 @@ pub fn moves(w: &World, i: usize, p: &Point) -> Vec<Opt> {
             add(
                 Move::Criticize,
                 Tone::Fiery,
-                g("mistake").map_or("That can't happen.".into(), |m| format!("{}. That can't happen.", cap(&m))),
+                g("mistake")
+                    .map_or("That can't happen.".into(), |m| format!("{}. That can't happen.", upper_first(&m))),
                 HINT_CRITICIZE,
             );
             add(Move::Challenge, Tone::Firm, "Answer it this week.".into(), HINT_CHALLENGE);
@@ -803,7 +800,7 @@ pub fn moves(w: &World, i: usize, p: &Point) -> Vec<Opt> {
             add(
                 Move::Praise,
                 Tone::Warm,
-                g("award").map_or("You earned that.".into(), |a| format!("{}. You earned it.", cap(&a))),
+                g("award").map_or("You earned that.".into(), |a| format!("{}. You earned it.", upper_first(&a))),
                 HINT_PRAISE,
             );
             add(Move::Challenge, Tone::Firm, "Good. Now go get the next one.".into(), HINT_CHALLENGE);
@@ -1178,8 +1175,8 @@ pub fn moves(w: &World, i: usize, p: &Point) -> Vec<Opt> {
             add(
                 Move::Straight,
                 Tone::Calm,
-                g("when").map_or(format!("{} is coming. Be ready.", cap(&what)), |d| {
-                    format!("{} is {d}. Be ready.", cap(&what))
+                g("when").map_or(format!("{} is coming. Be ready.", upper_first(&what)), |d| {
+                    format!("{} is {d}. Be ready.", upper_first(&what))
                 }),
                 HINT_STRAIGHT,
             );

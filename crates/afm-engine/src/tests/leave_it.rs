@@ -52,7 +52,6 @@ fn bond(w: &mut World, id: u32, coach: usize, close: f32) {
         fit: 1.0,
         met: Met::Inherited,
         flags: 0,
-        extra: 0,
         weeks: 40,
     };
     w.folk.bonds.by.entry(id).or_default().push(b);

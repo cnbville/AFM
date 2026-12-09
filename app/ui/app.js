@@ -28,6 +28,7 @@ let apiUndo = null;
 // asks first, lane T5: "Finish the day"). The caller hides it after.
 async function api(cmd, args = {}, opts = {}) {
   apiBusy++;
+  actPaint();
   try {
     let r;
     try {
@@ -38,9 +39,10 @@ async function api(cmd, args = {}, opts = {}) {
       if (!ask) throw e;
       // The dialog waits on you, not on the game.
       apiBusy--;
+      actPaint();
       if (opts.busy) hideBusy();
       let yes = false;
-      try { yes = await bigSure(ask); } finally { apiBusy++; }
+      try { yes = await bigSure(ask); } finally { apiBusy++; actPaint(); }
       if (!yes) throw new Error(BIG_NO);
       if (opts.busy) showBusy(opts.busy);
       r = await apiCall(cmd, { ...args, confirmed: true });
@@ -53,7 +55,60 @@ async function api(cmd, args = {}, opts = {}) {
     return r;
   } finally {
     apiBusy--;
+    actPaint();
   }
+}
+
+// ---------- an action's own wait (UI lane L6) ----------
+// A control you press whose action asks the game (a button, a chip, a row
+// or a box with an action) says that it is working: once its action has run
+// for LOADING_AFTER (250 ms, so a quick one never blinks) and while the game
+// works on one of its calls, it carries Showtime's `.st-acting` (dimmed,
+// with a soft line moving along its foot) and aria-busy. A second press of
+// it does nothing until the action ends, so a slow action is never sent
+// twice. A question the action asks you (a dialog, a big action's check)
+// takes the sign down while it waits on you, since the game isn't working
+// then, and so does the busy box of a Continue, a holiday or a save, which
+// says it for the whole window. The sign goes with the action's end, or with
+// the control itself when the page draws again.
+//
+// Every click handler runs its action through `acting` and awaits it, and
+// every action awaits (or returns) the calls it makes, its redraw included:
+// an action nobody waits on can't say it is busy. That is the cause the
+// lane found: most handlers ran with nobody awaiting them.
+const ACTING = new Map(); // the control -> { ev, runs, late }
+function acting(el, ev, run) {
+  const r0 = el ? ACTING.get(el) : null;
+  // A second press while the first is still at work. The same click going
+  // through a second handler is the same action.
+  if (r0 && r0.ev !== ev) {
+    if (ev) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+    return Promise.resolve(undefined);
+  }
+  if (!el) return Promise.resolve().then(run);
+  const r = r0 || { ev, runs: 0, late: false };
+  if (!r0) {
+    ACTING.set(el, r);
+    setTimeout(() => { r.late = true; actPaint(); }, LOADING_AFTER);
+  }
+  r.runs++;
+  let p;
+  try { p = Promise.resolve(run()); } catch (e) { p = Promise.reject(e); }
+  return p.finally(() => {
+    if (--r.runs > 0) return;
+    ACTING.delete(el);
+    actSign(el, false);
+  });
+}
+function actSign(el, on) {
+  if (el.classList.contains("st-acting") === on) return;
+  el.classList.toggle("st-acting", on);
+  if (on) el.setAttribute("aria-busy", "true"); else el.removeAttribute("aria-busy");
+}
+function actPaint() {
+  if (!ACTING.size) return;
+  const working = apiBusy > 0 && !document.getElementById("busy");
+  for (const [el, r] of ACTING) actSign(el, working && r.late && el.isConnected);
 }
 async function apiCall(cmd, args) {
   if (window.__TAURI__ && window.__TAURI__.core) {
@@ -1244,6 +1299,11 @@ document.addEventListener("click", async (ev) => {
     go(d.go, args);
     return;
   }
+  // The action runs through `acting`: its control says it is busy while the
+  // game works on it, and a second press waits for it.
+  await acting(el, ev, () => appAct(d, el, ev));
+});
+async function appAct(d, el, ev) {
   if (typeof coreAct === "function" && (await coreAct(d.act, el, ev))) return;
   switch (d.act) {
     case "back": goBack(); break;
@@ -1304,7 +1364,7 @@ document.addEventListener("click", async (ev) => {
       break;
     }
   }
-});
+}
 function routeKey() {
   const a = S.route.args;
   return a.kind ? a.kind + a.id : "mine";

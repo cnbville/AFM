@@ -421,7 +421,7 @@ fn has(text: &str, words: &[&str]) -> bool {
 /// name and the data's note say it held (proposed, not confirmed: the
 /// usual rooms by kind and era).
 pub fn rooms_of(b: &Building) -> u16 {
-    let text = format!("{} {}", b.project, b.note).to_lowercase();
+    let text = format!("{} {}", b.project, b.note).to_lowercase(); // text: matched, not shown
     let mut m = 0u16;
     let era = b.opened;
     match b.kind {
