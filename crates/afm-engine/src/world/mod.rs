@@ -50,6 +50,7 @@ pub mod guide;
 pub mod help;
 pub mod high_school;
 pub mod hs_playoffs;
+pub(crate) mod hs_staff;
 pub(crate) mod hs_transfer;
 pub mod hs_year;
 pub mod hunt;
