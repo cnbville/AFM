@@ -211,6 +211,7 @@ fn finish_team(
         sportsmanship: clamp(Rng::new(seed ^ 0x5BD1_E995).normal(10.0, 3.5), 1.0, 20.0),
         nickel: super::roster::nickel_habit(Rng::new(seed ^ 0x2545_F491).normal(0.0, 1.0)),
         dime: Rng::new(seed ^ 0x6C8E_9CF5).normal(0.0, 1.0),
+        kick_lean: Rng::new(seed ^ 0x1F3D_5B79).normal(0.0, 1.0),
         year: 2026,
         film_study: 10.0,
         install: absorb(aware).clamp(0.35, 1.0),

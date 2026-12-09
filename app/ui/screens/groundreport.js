@@ -34,10 +34,12 @@ const grWord = (v) => (v === "Done" ? "Met" : v);
 const grSlot = (g) => (g.dropped ? "A goal you dropped" : { needs: "Your needs", ad: "Your AD's", yours: "Your goal", hunt: "The hunt" }[g.slot] || g.slot_words);
 
 screens.groundreport = async (args) => {
-  let x;
-  try { x = await api("ground_report", args && args.year ? { year: args.year } : {}); } catch (e) {
+  // Not your seat's page is an answer (`none`, why); a call that failed
+  // is the page's own error (pageFailed).
+  let x = await api("ground_report", args && args.year ? { year: args.year } : {});
+  if (x.none) {
     title("Ground report", "");
-    return `<div class="pad sl gr"><section class="gr-pb"><div class="gr-lab">Ground report</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
+    return `<div class="pad sl gr"><section class="gr-pb"><div class="gr-lab">Ground report</div>${stEmpty("", esc(x.none))}</section></div>`;
   }
   if (!x.ready) {
     title("Ground report", "Written at the verdict");

@@ -327,6 +327,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
                 crate::game::roster::nickel_habit(key_normal(0x41C8, c as u64))
             }),
             dime: dc.map_or(0.0, |c| key_normal(0x41C9, c as u64)),
+            // The head coach's kickoff habit, kept for his career.
+            kick_lean: head.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
             year: w.year,
             film_study,
             install,
@@ -353,6 +355,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     let guard = (crate::world::departments::game_guard(w, crate::world::people::Who::Club(t), nfl_lab(w, t))
         * crate::world::capital::nfl::soft_tissue_guard(&w.capital, t)) as f32;
     team.players.iter_mut().for_each(|g| g.soft = guard);
+    // The sideline's trainers and team doctors (the sideline's call).
+    team.medical = crate::world::departments::sideline(w, crate::world::people::Who::Club(t)) as f32;
     // The parts still healing (engine gaps item 17).
     w.training.mark_weak(&mut team, w.today);
     super::super::chemistry::apply(w, &mut team, super::super::chemistry::Unit::Nfl);

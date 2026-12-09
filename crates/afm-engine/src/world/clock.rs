@@ -1075,7 +1075,9 @@ fn signing_day_and_book(w: &mut World, season: i32) {
         _ => vec![Default::default(); w.programs.len()],
     };
     staff::update_programs(w, &results);
-    w.life_events();
+    let movers = w.life_events();
+    // A family that moved puts him at the zone school of its new home (HS3).
+    super::hs_transfer::family_moves(w, &movers, season);
     super::people::year_book(w);
     super::fame::year_book(w);
     // The world log's yearly rows and exits, before leavers are dropped.

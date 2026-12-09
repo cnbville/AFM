@@ -1201,43 +1201,22 @@ pub(crate) fn job_on(
     let (los, _, _) = frame_of(r, fr, pos_of);
     let depth = fr[0].players.get(mi).map_or(0.0, |x| (x.1 as f64 - los).abs() as f32);
     let at_line = depth < 2.0;
-    // Two of theirs blocking within reach of him at once.
-    let doubled = fr.iter().any(|f| {
-        let Some(&(_, mx, my)) = f.players.get(mi) else { return false };
-        f.players
-            .iter()
-            .zip(&f.poses)
-            .filter(|((id, x, y), p)| {
-                p.act == Act::Block
-                    && pos_of(*id).is_some_and(|o| o.0 != side)
-                    && (x - mx).powi(2) + (y - my).powi(2) < 1.6 * 1.6
-            })
-            .count()
-            >= 2
-    });
-    // The gunners are the punt team's two men nearest the catch when the
-    // ball comes down; a jammer is on one of them.
-    let paired = r.kind == PlayType::Punt && r.returner != Some(me) && {
-        let f = &fr[0];
-        let catch = f.players.iter().find(|x| r.returner == Some(x.0)).map(|x| (x.1, x.2));
-        let d2 = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2);
-        let mut cover: Vec<(f32, usize)> = f
-            .players
-            .iter()
-            .enumerate()
-            .filter(|(_, x)| pos_of(x.0).is_some_and(|o| o.0 == r.offense))
-            .filter_map(|(k, x)| catch.map(|c| (d2(c, (x.1, x.2)), k)))
-            .collect();
-        cover.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let gunners: Vec<usize> = cover.iter().take(2).map(|x| x.1).collect();
-        if r.offense == side {
-            gunners.contains(&mi)
-        } else {
-            gunners
-                .iter()
-                .any(|&g| d2((f.players[g].1, f.players[g].2), (f.players[mi].1, f.players[mi].2)) < 2.5 * 2.5)
-        }
-    };
+    // Two of theirs on him at once: the engine's double team, on the play's
+    // record (`PlayRecord::doubled`), where it reads his anchor. Two
+    // blockers within reach of him in the frames was a guess the engine's
+    // blocks don't always make.
+    let doubled = r.doubled.contains(&me);
+    // The gunners and the jammers on them: the punt team's two split men
+    // and the return team's two men on them, whose release and press the
+    // engine reads on every punt it doesn't block (`kicking::punt`, the
+    // release and the cover gap: `kick_on[1..=2]` and `ret_on[1..=2]`, the
+    // record's `on_field` order on a punt). Two of theirs nearest the catch
+    // in the frames was a guess that took any man near a gunner for a
+    // jammer.
+    let paired = r.kind == PlayType::Punt
+        && !r.blocked
+        && r.returner != Some(me)
+        && r.on_field[usize::from(r.offense != side)].iter().skip(1).take(2).any(|&x| x == me);
     let behind = match release {
         Some(k) if role == Role::Passer => fr[k].players.get(mi).map_or(0.0, |x| (x.1 as f64 - los).abs() as f32),
         _ => 0.0,
@@ -1635,8 +1614,9 @@ struct Ctx {
     /// Lined up within two yards of the line (a corner's press).
     at_line: bool,
     /// The ball carrier got past him: by 4 yards with 8 between them, or
-    /// by a yard and a half while he was on a block (`game::sim`, where his
-    /// Motor decides whether he keeps chasing or gets off the block).
+    /// by a yard and a half while he was on a block (`game::sim`, where he
+    /// chases him from behind; his effort there is on the record,
+    /// `PlayRecord::motor`).
     trailing: bool,
     /// Yards off the line at the snap.
     depth: f32,
@@ -1675,9 +1655,15 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     let tackle_try = r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me);
     // He broke down or squared up in front of the man he took for the ball
     // carrier (`PlayRecord::broke_down`): the engine reads his tackling in
-    // his feet there (`game::sim`, `pursue_cap`), so it shows whether or
-    // not he got a hand on him.
+    // his feet there (`game::sim`, `pursue_cap`: half Agility, then Tackling
+    // and Pursuit), so it shows whether or not he got a hand on him.
     let broke = r.broke_down.contains(&me);
+    // The play read his Motor (`PlayRecord::motor`, `game::sim`'s `motor`):
+    // his counter on a stalled rush, getting off his block with the runner
+    // past him, or keeping after the runner from out of the play. Where the
+    // carrier got past him the engine reads it only on some of those snaps,
+    // so the record, not the frames, says when it shows.
+    let motor = r.motor.contains(&me);
     // A block of his the man shed: he was beaten, and the engine weighed his
     // Discipline then (whether he grabs, `Sim`'s beaten blocker).
     let beaten = r.blocks.iter().any(|b| b.0 == me && !b.3);
@@ -1805,25 +1791,31 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // (`game::sim`, `block_base`, `FEET_*`; `scrimmage`, `protect_eyes`,
         // `hot_men`, `KNOW_HOT`).
         Role::PassPro => {
-            let mut v = vec![
-                PassBlocking,
-                Footwork,
-                HandUse,
-                Anchor,
-                Strength,
-                LowerBody,
-                Balance,
-                Agility,
-                Acceleration,
-                Flexibility,
-            ];
+            let mut v = vec![PassBlocking, Footwork, HandUse, Strength, LowerBody, Balance, Agility, Acceleration];
+            // His bend against the arc and his anchor against the bull rush
+            // count only where a rusher's move was weighed against his block
+            // (`game::sim`, `block_base`): every move when a rusher took him
+            // on (`pick_move`), the move in play when he helped
+            // (`PlayRecord::weighed`). A tight end or a back kept in who
+            // chips, helps or has nobody shows only what he met.
+            use crate::game::sim::Move;
+            let weighed = |m: Move| r.weighed.contains(&(me, m));
+            if weighed(Move::Speed) {
+                v.push(Flexibility);
+            }
+            if weighed(Move::Power) {
+                v.push(Anchor);
+            }
             v.extend([FootballIq, Traffic]);
-            // A twist asks a lineman's eyes after the snap, a blitz a back's
-            // (`scrimmage`, `protect_eyes`: `stunt_pickup`, `picks_up`). A
-            // tight end kept in reads one on fewer than half his blitzes.
+            // A twist asks a lineman's eyes after the snap, a blitzer who
+            // comes near a back's (`scrimmage`, `protect_eyes`:
+            // `stunt_pickup`, `picks_up`), only where the engine read them
+            // (`PlayRecord::eyes_on_blitz`: shown on every blitz, they were
+            // read on 49% of those in a high school sample). A tight end
+            // kept in reads one on fewer than half his blitzes.
             let line = matches!(pos, Position::OT | Position::IOL);
             let twist = r.defense_call.contains("stunt") || r.defense_call.contains("twist");
-            if (line && twist) || (pos == Position::RB && r.blitz) {
+            if (line && twist) || (pos == Position::RB && r.eyes_on_blitz.contains(&me)) {
                 v.push(PlayRecognition);
             }
             // Beaten, his hands: a grab or a clean loss (`Sim`, the
@@ -1915,16 +1907,22 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 // he would have been (`ball_cover`).
                 v.extend([Strength, Traffic, FootballIq, ZoneCoverage]);
             }
-            // A lineman doubled holds his ground (`anchor`); a defensive
-            // back's bend off the edge (`bend_reach`).
+            // A lineman doubled holds his ground (`anchor`).
             if c.doubled && matches!(pos, Position::EDGE | Position::DT) {
                 v.push(Anchor);
             }
-            if matches!(pos, Position::S | Position::CB) {
+            // A man keeping contain bends off the edge in his get-off and at
+            // the passer, whatever his move (`game::sim`, `engage`'s
+            // `EDGE_GETOFF_BEND`; `scrimmage`, `sack_check`'s `bend_reach`):
+            // who kept it is on the record (`PlayRecord::contain`). A
+            // defensive back's bend shows on every rush of his.
+            let k = r.on_field[1].iter().position(|&x| x == me).filter(|&k| k < 16);
+            let contain = k.is_some_and(|k| (r.contain >> k) & 1 == 1);
+            if contain || matches!(pos, Position::S | Position::CB) {
                 v.push(Flexibility);
             }
             // A stalled rush: he goes to his counter or gives up on it.
-            if r.rush_moves.iter().filter(|x| x.0 == me).count() >= 2 || c.trailing {
+            if motor {
                 v.push(Motor);
             }
             v
@@ -1956,7 +1954,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if man_on(me, pos, r, c) && pos != Position::LB {
                 v.extend([ManCoverage, Flexibility]);
             }
-            if c.trailing {
+            if motor {
                 v.push(Motor);
             }
             // The run got past him, or he ran it down: his chase.
@@ -2009,7 +2007,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.complete || r.tackled_by().contains(&me) {
                 v.push(Pursuit);
             }
-            if c.trailing {
+            if motor {
                 v.push(Motor);
             }
             v
@@ -2033,21 +2031,45 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             } else if broke {
                 v.push(Tackling);
             }
-            if c.trailing {
+            if motor {
                 v.push(Motor);
             }
             v
         }
-        Role::Kick => match r.kind {
-            PlayType::Punt => vec![PuntPower, PuntPlacement, GetOff],
-            PlayType::FieldGoal if r.yardline_100 + 17.0 >= 45.0 => {
-                vec![KickPower, LongKickAccuracy, Composure, KickTrajectory]
+        Role::Kick => {
+            let mut v = match r.kind {
+                // His punt, and on a punt that is returned his chase as the
+                // last man: the return starts him 30 to 38 yards down the
+                // middle, chasing the returner like any cover man
+                // (`kicking::run_return`), so the engine reads his feet, his
+                // read of the return and his angle on every return.
+                PlayType::Punt => {
+                    let mut v = vec![PuntPower, PuntPlacement, GetOff];
+                    if r.returner.is_some() && !r.fair_catch && !r.tend.muffed {
+                        v.extend([Acceleration, Agility, PlayRecognition, Pursuit]);
+                        if tackle_try {
+                            v.extend([Tackling, LowerBody]);
+                        } else if broke {
+                            v.push(Tackling);
+                        }
+                    }
+                    v
+                }
+                PlayType::FieldGoal if r.yardline_100 + 17.0 >= 45.0 => {
+                    vec![KickPower, LongKickAccuracy, Composure, KickTrajectory]
+                }
+                PlayType::FieldGoal | PlayType::ExtraPoint => vec![ShortKickAccuracy, Composure, KickTrajectory],
+                // He covers his own kickoff.
+                PlayType::Kickoff => vec![KickPower, KickoffTechnique, Agility, Acceleration],
+                _ => vec![KickPower],
+            };
+            // His chase after his own kick is kick coverage: his motor where
+            // the play read it, as any cover man's.
+            if motor {
+                v.push(Motor);
             }
-            PlayType::FieldGoal | PlayType::ExtraPoint => vec![ShortKickAccuracy, Composure, KickTrajectory],
-            // He covers his own kickoff.
-            PlayType::Kickoff => vec![KickPower, KickoffTechnique, Agility, Acceleration],
-            _ => vec![KickPower],
-        },
+            v
+        }
         // On the kick: the chase, the blocks he takes on, the tackle.
         Role::Coverage => {
             let mut v = vec![Speed, Acceleration, Agility, PlayRecognition];
@@ -2069,13 +2091,34 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 v.extend([Anticipation, BlockShedding, Anchor, FinesseRush, PowerRush]);
                 v.extend(body);
             }
-            if c.trailing {
+            if motor {
                 v.push(Motor);
             }
             v
         }
-        // The long snapper's job is the snap.
-        Role::Away if pos == Position::LS && kick_play => vec![LongSnapping],
+        // The long snapper's job is the snap, and on a punt his lane after
+        // it: he covers down the middle (`Game::punt_units`), so the engine
+        // reads his chase on every punt, as any cover man's (`Role::Coverage`)
+        // and his angle and read of the return shape it when he doesn't get
+        // there himself. On any kick he covers like any man: his feet where
+        // he broke down on the returner (half his Agility, `pursue_cap`) and
+        // his chase from behind.
+        Role::Away if pos == Position::LS && kick_play => {
+            let mut v = vec![LongSnapping];
+            if r.kind == PlayType::Punt {
+                v.extend([Speed, Acceleration, Agility, PlayRecognition]);
+            }
+            if broke {
+                v.extend([Agility, Tackling]);
+            }
+            if c.trailing {
+                v.push(Pursuit);
+            }
+            if motor {
+                v.push(Motor);
+            }
+            v
+        }
         // A handoff: the exchange and the fake, his feet at the mesh.
         Role::Away if pos == Position::QB && r.kind == PlayType::Run => vec![BallHandling, Agility, Acceleration],
         // A receiver away from a run takes the man on him with him: his
@@ -2101,11 +2144,15 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             } else {
                 Vec::new()
             };
+            // Breaking down on the carrier is half his Agility (`pursue_cap`).
             if broke {
-                v.push(Tackling);
+                v.extend([Agility, Tackling]);
             }
             if c.trailing {
-                v.extend([Pursuit, Motor]);
+                v.push(Pursuit);
+            }
+            if motor {
+                v.push(Motor);
             }
             v
         }

@@ -17,6 +17,81 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.852", date: "9 Dec", title: "The passer's movement under pressure: the step up, the slide and the break-out (the pocket lane) and 1 more",
+    notes: [
+      "Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time.",
+      "A quarterback stripped on a sack grabs for the ball as he lands, but can't chase it with a rusher on top of him.",
+      "Linemen in pass protection no longer fall on a ball behind their backs they never saw come out.",
+      "Defenders scoop and run back more strip sacks, and a few more go the distance.",
+      "Fumbled snaps go to the defense a little more often, as in real games.",
+      "Quarterbacks now move in the pocket the way real ones do: they step up, slide away from the rush and break out when it closes, so pressure ends in more scrambles, throwaways and escapes, and a poised passer with good pocket feel shows it.",
+    ],
+  },
+  {
+    v: "0.2.849", date: "9 Dec", title: "Families choose a high school for football at 14 (HS2) and 2 more",
+    notes: [
+      "Quarterbacks who can run and backs who can catch now help their team the way they should. A fast or calm passer no longer gives away sacks for nothing, and college zone reads keep their quick throw.",
+      "A fast quarterback no longer waits on a free rusher just because he's quick, so his legs win games instead of costing them.",
+      "A calm quarterback no longer takes extra sacks for staying calm.",
+      "A back who stays in to block or sells a play fake is no longer the passer's first look, so a good receiving back stops pulling throws away from open receivers.",
+      "College zone reads can carry a quick throw, the three-way option of real spread offenses.",
+      "A muffed punt is now a real scramble for the ball, and it happens about as often as in the NFL. Watch for the punting team pouncing on a dropped punt deep in your end.",
+    ],
+  },
+  {
+    v: "0.2.846", date: "9 Dec", title: "Let the sideline's call read the medical staff, the stakes and the score",
+    notes: [
+      "Sideline calls on hurt players now read the trainers, the game and the stakes, so a star with a sore ankle is likelier to come back in a playoff game and stays on the bench in a blowout.",
+      "Every staff's trainers and team doctors read an injury as well as they can: a sharp medical staff sends back the right men, a thin one misreads more.",
+      "A playoff game or a close game late makes a staff and its players more willing to go back in.",
+      "With the game decided, a man cleared to return is held out, and the halftime report says so.",
+      "A high school without an athletic trainer catches fewer concussions than one with a full-time trainer.",
+    ],
+  },
+  {
+    v: "0.2.845", date: "9 Dec", title: "Let AI staffs choose kickoffs: deep, a hang kick or a squib (engine gaps item 19's follow-on) and 5 more",
+    notes: [
+      "Kick returners now make their own fair catch call on kickoffs. A smart returner takes the free 25 when the coverage is on top of him and brings it out when he has room.",
+      "A kickoff returner signals for a fair catch by reading how long the kick hangs and how close the coverage is, not by a coin flip.",
+      "His decision making, his appetite for risk, the score, your kick return rule and your kneel orders all shape the call.",
+      "Where a fair catch only keeps the ball at the catch, as in high school, he signals only when a high, short kick brings the coverage right onto him.",
+      "Mis-hit kickoffs now come off low like real line drives, so they are returned for real yardage instead of being smothered.",
+      "The end of close games now plays out like real football: teams ahead take a knee only when it really ends the game, and the two-minute warning stops the clock the way it does on Sundays.",
+    ],
+  },
+  {
+    v: "0.2.836", date: "9 Dec", title: "Timeouts at the right moments",
+    notes: [
+      "The end of each half now plays out like real football: teams use their timeouts when real coaches do, so the clock and the drama feel right.",
+      "A defense that trails late waits for the two-minute warning before it stops the clock, and how far behind it is matters.",
+      "Offenses in the two-minute drill save their timeouts for the last minute instead of spending them right away.",
+      "Before halftime, defenses stop the clock to get the ball back at the real moments.",
+      "Sharp game managers still stop the clock a little more readily.",
+    ],
+  },
+  {
+    v: "0.2.835", date: "9 Dec", title: "Re-injury: a hurt or healing part goes again more easily and for longer (engine gaps item 17)",
+    notes: [
+      "Playing through an injury is now a real gamble. A hurt or healing body part can go again, and the second time keeps a player out longer than the first.",
+      "A player who plays on hurt, or goes back in after the trainers look at him, risks making the same injury worse.",
+      "For a few weeks after a player returns from an injury, that spot is likelier to go again, in games and in practice, at every level.",
+      "Rushing a player back early now carries the real risk: the less it has healed, the likelier it goes again.",
+      "A concussion a player keeps playing on takes longer to heal.",
+      "The trainers' notes, the game page and the team doctor tell you when it is the same injury again.",
+    ],
+  },
+  {
+    v: "0.2.834", date: "9 Dec", title: "Coach life CS1: the You page and Home's strip and 1 more",
+    notes: [
+      "Other coaches now live under the same pressure you do. Losing and a hot seat wear on them, some end up on medical leave or step away, and their families weigh on whether they'll move across the country, even for you.",
+      "Rival head coaches and coordinators carry stress through the season, and a bad stretch can end in a health scare.",
+      "A coach on medical leave misses games while his staff's best man runs the team or calls his plays.",
+      "After a doctor's warning a coach may rest the season, coach on, or step down and open his job.",
+      "A coach with a teenager in high school, a wife settled in town or a family still settling in is harder to hire away, and he'll tell you why when he says no.",
+      "Meet yourself: a new Your life page shows how you are, your week's evenings, your people and your story, and Home now shows your energy and your next night at home.",
+    ],
+  },
+  {
     v: "0.2.832", date: "8 Dec", title: "Coach life CL6: your family in the program and 1 more",
     notes: [
       "When you call a game yourself, your defense now calls the other team's last-second Hail Mary too.",

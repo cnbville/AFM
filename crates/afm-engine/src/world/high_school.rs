@@ -120,6 +120,12 @@ pub struct HighSchool {
     /// part-time (a half) or none.
     #[serde(default)]
     pub trainer: Option<super::departments::Aide>,
+    /// Its strength coach (high school differences lane HS4,
+    /// `hs_staff`): a full-time strength and conditioning teacher (share
+    /// 1), a football assistant who runs the weight room on a stipend (a
+    /// half) or none.
+    #[serde(default)]
+    pub strength: Option<super::departments::Aide>,
 }
 
 impl HighSchool {
@@ -254,6 +260,29 @@ pub fn state_towns(code: &str) -> &'static [TownRow] {
     TOWNS.get(code).map_or(&[], |v| v.as_slice())
 }
 
+/// HS1, the pool follows enrollment (`docs/design/high-school-differences.md`):
+/// how strongly a school's football boys follow its size. Its boys are
+/// about half its students, and the share of them who come out falls as
+/// schools grow (a small school needs nearly every boy; a big one cuts,
+/// and loses boys to other sports and jobs), so its boys in a class go as
+/// its enrollment to this power. Proposed, not confirmed: with each state's
+/// class as before, about 28% of the boys of a 200-student school play,
+/// 16% of a 800-student one, 12% of a 1,650-student one and 10% of a
+/// 2,700-student one, and a school averages 71 boys over four classes
+/// (NFHS 2024-25: 1,031,039 boys in 11-player football at 14,269 schools,
+/// 72 a school).
+pub const POOL_BEND: f64 = 0.65;
+
+/// The smallest school that plays 11-player football: Texas's UIL puts a
+/// school under 105 students in six-man (2024-26 cutoffs: 1A 104.9 and
+/// below, 2A 105 to 253), and the world's schools are its 11-player ones.
+pub const MIN_ENROLLMENT: u32 = 105;
+
+/// A school's weight in its state's class of football boys (HS1).
+pub fn pool_weight(enrollment: u32) -> f64 {
+    f64::from(enrollment.max(1)).powf(POOL_BEND)
+}
+
 /// Generates a state's high schools. The state's real top programs keep their
 /// names; the rest are generated in towns from the data.
 pub fn generate_state_schools(
@@ -343,7 +372,7 @@ pub fn generate_state_schools(
             Area::SmallTown => 600.0,
             Area::Rural => 250.0,
         } * rng.log_normal(0.5)) as u32;
-        let enrollment = if real { enrollment.max(1500) } else { enrollment.max(60) };
+        let enrollment = if real { enrollment.max(1500) } else { enrollment.max(MIN_ENROLLMENT) };
         let national = real && NATIONAL_POWERHOUSES.iter().any(|p| name.starts_with(p));
         let prestige = if real {
             clamp(0.8 + 0.04 * (5 - k.min(5)) as f64 + if national { 0.08 } else { 0.0 }, 0.0, 1.0)
@@ -397,6 +426,7 @@ pub fn generate_state_schools(
             state_titles: 0,
             chain: Chain::new(prestige),
             trainer: None,
+            strength: None,
         });
     }
     // Classifications by enrollment, biggest first, as in most states.
@@ -612,6 +642,10 @@ pub(crate) fn chain_after_load(w: &mut super::World) {
         if h.chain.start <= 0.0 {
             h.chain.start = h.prestige;
         }
+        // A file from before HS1 drew schools down to 60 students, too
+        // small for 11-player football: its next classes come by enrollment
+        // (`pool_weight`), so such a school reads as the smallest real one.
+        h.enrollment = h.enrollment.max(MIN_ENROLLMENT);
     }
 }
 

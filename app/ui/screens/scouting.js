@@ -979,7 +979,7 @@ playerTab("Scouting", {
   show: (p) => p.stage !== "Done",
   draw: async (p) => {
     let f = null;
-    try { f = await api("scout_file", { id: p.id }); } catch (e) { return scEmpty("No scouting file on him."); }
+    try { f = await api("scout_file", { id: p.id }); } catch (e) { return panelFailed(e); }
     const head = `<div class="sc-ptab-h"><span class="sub">${scPlural(f.looks_n, "look")} by ${scPlural(f.readers_n, "person", "people")} on your staff${f.board && f.board.rank ? ` · No. ${f.board.rank} on your board` : ""}</span>${linkTo("scout", { id: p.id }, "Open the full scouting file ›")}</div>`;
     return head + scFileSummary(f);
   },

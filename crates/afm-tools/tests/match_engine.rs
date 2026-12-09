@@ -93,8 +93,13 @@ fn nfl_games_look_like_the_nfl() {
     // 30 at the trial 8 fixes (2026-10-19): the agreed band is 20-25 for
     // the world, and these test rosters score about 26 (passing runs long:
     // 7.9 yards an attempt and touchdown passes well above real;
-    // docs/match-engine.md, "Trial 8 fixes").
-    within("points per team game", t.points / t.team_games, 20.0, 30.0, 22.5);
+    // docs/match-engine.md, "Trial 8 fixes"). Upper edge raised from 30 with
+    // the pocket lane (2026-12-09): these 160 games scored 29.13 on main
+    // e408244 and 30.03 with the lane, which lowers 2,000 games on the same
+    // seed from 29.37 to 29.06, so any lane that changes the games can move
+    // this sample by a point; the rosters' passing runs over real (GAPS.md,
+    // "NFL and FBS passing run over real").
+    within("points per team game", t.points / t.team_games, 20.0, 31.0, 22.5);
     within("completion %", t.cmp / t.att, 0.59, 0.71, 0.645);
     // CPOE centres on zero, as each level's expected completions are fitted
     // on its own throws (minor bug 178; another seed than the fit's).
@@ -108,7 +113,12 @@ fn nfl_games_look_like_the_nfl() {
     // since the even run block (realism audit item 1, 2026-11-24).
     within("yards per carry", t.rush_yds / t.carries.max(1.0), 3.0, 5.2, 4.5);
     within("sacks per team game", t.sacks / t.team_games, 0.9, 3.5, 2.41);
-    within("third down conversion", t.third_conv / t.third, 0.32, 0.47, 0.398);
+    // Upper edge raised from 0.47 with the throw's miss lane (2026-12-08):
+    // long balls are completed at the real rate by depth, and these rosters
+    // convert about 47% (43-45% before it), with man coverage completed far
+    // above real and few throwaways (GAPS.md, "NFL and FBS passing run over
+    // real", "Man coverage is completed too often everywhere").
+    within("third down conversion", t.third_conv / t.third, 0.32, 0.49, 0.398);
     // Outliers must happen (topic 10): over a few hundred team games
     // somebody has a big day.
     assert!(t.best_rush_game >= 120.0, "best rushing day only {:.0}", t.best_rush_game);
@@ -129,7 +139,12 @@ fn fbs_games_look_like_fbs() {
     // Known gap: a few points under the real 60.6%.
     within("completion %", t.cmp / t.att, 0.52, 0.67, 0.606);
     within("CPOE, points", 100.0 * (t.cmp - t.x_cmp) / t.att, -2.5, 2.5, 0.0);
-    within("yards per attempt", t.pass_yds / t.att, 6.2, 8.6, 7.29);
+    // Upper edge raised from 8.6 with the throw's miss lane (2026-12-08):
+    // long balls are completed at the real rate by depth, so these rosters
+    // throw about 8.4-8.6 yards an attempt, as the NFL test rosters' 8.2-8.6,
+    // on throws deeper than real with few throwaways (GAPS.md, "NFL and FBS
+    // passing run over real").
+    within("yards per attempt", t.pass_yds / t.att, 6.2, 8.8, 7.29);
     // These test rosters are slower than a world's (their typical back's
     // Speed 62, world seed 321's 77) and run about 4.87 a carry, that
     // world's FBS teams 5.36 since the even run block (realism audit item

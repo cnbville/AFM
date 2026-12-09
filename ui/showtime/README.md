@@ -64,7 +64,8 @@ Surfaces: Glass, Room. Showcase: Hero, Poster, Card, Moment. Live: NowCard, Bann
 A page shows its own state in its own place, never in a toast over another page (sanity check seed 402, K5).
 
 - **Loading** (`.st-loading`): what is loading as a label, the word and the seconds, and a short moving bar. Show it only once a page has taken longer than a blink (AFM waits 250 ms), so a quick page never flickers.
-- **Error** (`.st-error`): a thin `live` rule down its left side, what didn't open as a label, one bold line, the reason in plain words, and the ways on: try again, go back, report it.
+- **Error** (`.st-error`): a thin `live` rule down its left side, what didn't open as a label, one bold line, the reason in plain words, and the ways on: try again, go back, report it. Build it with `stError(attrs, label, what, why, ways)`: `what` and `ways` are markup, `label` and `why` are text. `small` is the part for a panel, a tab or a card whose call failed: the rest of the page stays.
+- An error is never drawn as an empty place (`.st-none`): an empty place says there is nothing, an error says the call didn't answer. A state with nothing to show (not your seat, not yet) is an answer, so it is an empty place.
 - **Working** (`.st-acting`, with `aria-busy="true"`): the control you pressed while the game works on its action. A button dims a little and a soft line moves along its foot; any other control (a chip, a row) only dims. It keeps its size and place, and a second press does nothing. AFM puts it on after the same 250 ms, so a quick action never blinks.
 
 ```html
@@ -72,6 +73,10 @@ A page shows its own state in its own place, never in a toast over another page 
 <button class="st-btn primary st-acting" aria-busy="true">Offer a scholarship</button>
 <div class="st-error" role="alert"><span class="st-label">Trends</span><b>This page didn't open</b><p>No such player.</p>
   <div class="st-actions"><button class="st-btn small primary">Try again</button><button class="st-btn small glass">Back</button></div></div>
+```
+
+```js
+stError("small", "", "This didn't load", "The game isn't answering.", '<button class="st-btn small glass">Try again</button>')
 ```
 
 ## Menu

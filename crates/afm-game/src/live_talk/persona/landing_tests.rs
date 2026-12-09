@@ -389,6 +389,15 @@ fn a_greeting_is_no_dodge_and_says_nothing_of_how_it_landed() {
     // How you said it is never one of his things: a warm line on his family
     // said with care names his family, never his pride.
     let (mut g, f, sid) = player_talk("landing-manner");
+    // He trusts you: the line lands whatever his day. His day's draw goes
+    // on the line's freshest hit (`hits::day`), and at the fixture's trust
+    // the drawn player's all but cancelled it, too small to name.
+    let him = rt::scene_of(&g, sid).a as u32;
+    {
+        let w = g.world.as_mut().unwrap();
+        let i = afm_engine::world::folk::person(w, him).unwrap();
+        w.people[i].trust = 0.9;
+    }
     let family = tag(&items(&g, &rt::scene_of(&g, sid), true), "his family");
     let care = warm_manner(&g, sid).expect("a warm manner he takes well");
     let v = line(&mut g, &f, sid, "Your family raised a good one.", vec![], vec![hit(&family, "respected")], care);

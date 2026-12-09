@@ -17,6 +17,7 @@ use super::roster::*;
 use super::roster_fit;
 use super::rules::{FirstDownStop, Overtime, Rules};
 use super::scrimmage::{self, DSlot, KeepSnap, Snap, SnapResult};
+use super::sideline;
 use super::sim::{ClockRun, Conditions, Crew, Foul, FoulKind, Frame, Injury, InjuryKind, LooseEnd, Mood, Notes};
 use super::stats::*;
 use super::tables;
@@ -30,8 +31,10 @@ use crate::spots::{self, Spot, best_order, fill_in};
 /// not confirmed): a four-man rush becomes a stunt with the man promised
 /// to be freed up 42 in 100 times, and a blitz with the man promised to be
 /// sent on 33 in 100 four-man calls: enough that a game gives him 1 in 4
-/// (the agreed floor) in 3 of every 4 games (`tests/usage.rs`). Deep calls lean half again as much toward the
-/// man promised shots.
+/// (the agreed floor) in 3 of every 4 games (`tests/usage.rs`; on 2,000
+/// games of its teams 90% for the freed man and 83% for the sent one,
+/// 2026-12-08). Deep calls lean half again as much toward the man promised
+/// shots.
 pub const FREE_UP: f64 = 0.42;
 pub const SEND: f64 = 0.33;
 pub const SHOTS_LEAN: f64 = 0.5;
@@ -154,6 +157,15 @@ const LAST_SNAP: f64 = 6.0;
 /// rushing to the line to spike it or run its last play (engine gaps item
 /// 15; proposed, not confirmed).
 const CLOCK_PLAY: f64 = 7.0;
+
+/// A kneel's time and the yard it loses (`scrimmage`'s kneel), and the
+/// seconds a side running out the clock lets go by to the next snap (real
+/// NFL kneels with no timeout between them are 37 s apart at the median,
+/// 41 at the 75th percentile, nflverse 2022-24), for the sum of whether it
+/// can kneel out the game (`Game::kneels_out`).
+const KNEEL_PLAY: f64 = 1.0;
+const KNEEL_LOSS: f64 = 1.0;
+const RUN_DOWN: f64 = 38.0;
 /// Seconds a sideline takes to call a timeout after the whistle (minor bug
 /// 407; proposed, not confirmed).
 const CALL_LAG: f64 = 3.0;
@@ -180,13 +192,13 @@ const HAIL_SHORT: f64 = 5.0;
 const CONV_EDGE: f64 = 0.02;
 const PUNT_GROSS: [f64; 4] = [46.5, 42.3, 40.0, 36.0];
 const PUNT_COST: f64 = 5.5;
-/// The defense's timeout to save time before halftime (engine gaps item 17,
-/// `after_snap_clock`): the chance at a game manager rated 0 (proposed,
-/// not confirmed).
-const Q2_STOP: f64 = 0.16;
-/// The hurry-up offense's timeout after a play in bounds: from this many
-/// seconds left in a half (it was 75; proposed, not confirmed).
-const HURRY_STOP: f64 = 100.0;
+/// A defense's timeout after a play that leaves the clock running is the
+/// real NFL habit (`tables::real_defense_timeout`) moved on its odds by
+/// this much a point of the staff's game management about its level's
+/// norm: a sharper staff stops the clock more readily (proposed, not
+/// confirmed; it was 0.4 + 0.03 a point in the fourth quarter and 0.16 +
+/// 0.02 a point before halftime, on the raw rating).
+const TIMEOUT_GM: f64 = 0.1;
 /// A staff's fake punt rides on its read of the look (engine gaps item 21):
 /// the share of punts where the return team shows it and the staff reads
 /// it in the engine (0.156, `match_check nfl 2000`), and the lift that puts
@@ -252,7 +264,8 @@ const BACK_UP_COLLEGE: f64 = 0.8;
 /// each no-play (nflverse): false starts 0.0128 before a punt, 0.0039
 /// before a field goal and 0.0036 before a try; delays of game not backing
 /// up a punt 0.0055, 0.0043 and 0.0036; the other side's jumps into the
-/// neutral zone 0.0015, 0.0026 and 0.0015. Each man's false start is his
+/// neutral zone 0.0015, 0.0032 and 0.0028 (counted again for item 21, the
+/// place kicks split by the play that came next). Each man's false start is his
 /// scrimmage chance on first down times his unit's share: the punt team's
 /// wings and gunners split out as on a scrimmage down, a field goal wall
 /// set tight with no motion and no count. The jumps are a lineman's
@@ -264,17 +277,39 @@ const BACK_UP_COLLEGE: f64 = 0.8;
 /// least on a try, after the stoppage of a score.
 const KICK_FALSE_PUNT: f64 = 0.77;
 const KICK_FALSE_FG: f64 = 0.21;
-const KICK_JUMP_PUNT: f64 = 0.09;
-const KICK_JUMP_FG: f64 = 0.22;
+/// The jumps (item 21): every jump the other side makes at a kick's snap,
+/// before it or at it, a lineman's scrimmage chance with no hard count
+/// times the kick's share: real NFL 2021-25 a kick snap 0.0048 before or
+/// at a punt's, 0.0141 at a field goal's (the rush timing the snap to
+/// block it) and 0.0083 at a try's (nflverse: neutral zone infractions,
+/// encroachment and offside, flagged; 8,000 NFL test games 0.0048, 0.0144
+/// and 0.0083). As on a scrimmage down (`JUMP_EARLY`) about three in ten
+/// are in the neutral zone before the snap, a dead ball (real 16 of 51 on
+/// punts, 17 of 76 on field goals, 17 of 51 on tries), and the rest
+/// offside at the snap, a live-ball foul of the kick itself; under NFHS
+/// rules all of it is encroachment, dead. Proposed, not confirmed.
+const KICK_JUMP_PUNT: f64 = 0.25;
+const KICK_JUMP_FG: f64 = 1.32;
+const KICK_JUMP_TRY: f64 = 0.71;
 const KICK_DELAY_PUNT: f64 = 0.0054;
 const KICK_DELAY_FG: f64 = 0.0044;
 const KICK_DELAY_TRY: f64 = 0.0032;
+/// The snaps of a try that can draw a flag (item 21): after this many the
+/// try goes off clean, so a run of fouls can't go on for ever.
+const TRY_FLAGS: usize = 4;
 /// What a kick's snap is for (`kick_snap_foul`).
 #[derive(Clone, Copy, PartialEq)]
 enum KickSnap {
     Punt,
     FieldGoal,
     Try,
+}
+/// A foul at a kick's snap (`kick_snap_foul`): one that kills the play
+/// before it starts, or a man offside as the ball is snapped, a live-ball
+/// foul of the kick itself (item 21).
+enum SnapFlag {
+    Dead(Foul),
+    Live(Foul),
 }
 /// The hard count on fourth and short (`hard_count_gambit`; EG5, proposed,
 /// not confirmed): a coach set to kick on fourth and 3 or less first leaves
@@ -400,9 +435,10 @@ pub struct GameResult {
 
 /// The staff's call on a hurt man who comes off (engine gaps item 3): the
 /// chance it sends him back in, a logistic of `BACK_A` less `BACK_B` a week
-/// he will miss, `BACK_TOUGH` a toughness point over 10 (the player's wish
-/// to go back); 0.95 for a knock that costs nothing, 70% at three days,
-/// half at four, 12% at a week. Back in after one play (the rule for a man the
+/// it reads he will miss, `BACK_TOUGH` a toughness point over 10 (the
+/// player's wish to go back); 0.95 for a knock that costs nothing, 70% at
+/// three days, half at four, 12% at a week, in a plain regular-season game
+/// (the day's stakes and the staff's read: `sideline`). Back in after one play (the rule for a man the
 /// trainers came out to) and an exponential draw of `OFF_BASE` plays and
 /// `OFF_WEEKS` a week he will miss on average: about four plays for a
 /// knock, a series or two at three days. A man pulled for a concussion
@@ -419,12 +455,16 @@ pub const CHECK_OFF: f64 = 8.0;
 /// A man off the field being looked at who goes back in (engine gaps item
 /// 3): he goes back in after the game's play `at`; he came off after play
 /// `from`; his entry in the game's injury list, or its concussion checks.
+/// `bar` is where the head coach's hold on a hurt man keeps him out
+/// (`sideline::hold` over it; a man cleared of a concussion check is whole
+/// and never held).
 #[derive(Clone, Copy, Debug)]
 struct Sideline {
     at: u32,
     from: u32,
     injury: Option<usize>,
     check: Option<usize>,
+    bar: f64,
 }
 
 struct Side<'a> {
@@ -1575,6 +1615,10 @@ struct Game<'a> {
     n: u32,
     after_turnover: bool,
     two_min_warned: bool,
+    /// The two-minute warning came while this play was on (engine gaps
+    /// item 27): the clock stops where the play ended and starts again on
+    /// the snap.
+    warned_in_play: bool,
     /// Seconds the clock ran after the last play ended, before this snap's
     /// ask (minor bug 407): a timeout called there gives them back.
     ran_off: f64,
@@ -1934,6 +1978,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         n: 0,
         after_turnover: false,
         two_min_warned: false,
+        warned_in_play: false,
         ran_off: 0.0,
         untimed: false,
         pace: 1.0,
@@ -2121,8 +2166,7 @@ impl<'a> Game<'a> {
             d if d > 0 && left < q / 3.0 => -1.5 * late,
             _ => 0.0,
         };
-        let close = self.diff(a).abs() <= 8 && left < 0.55 * q;
-        let stakes = (if self.s.playoff { 0.5 } else { 0.0 }) + if close { 0.4 * late } else { 0.0 };
+        let stakes = (if self.s.playoff { 0.5 } else { 0.0 }) + self.moment();
         Mood {
             gamble: [gamble(a), gamble(1 - a)],
             stakes: [stakes; 2],
@@ -2130,6 +2174,25 @@ impl<'a> Game<'a> {
             line: None,
             snap_y: self.ball_y,
         }
+    }
+
+    /// The big moment of a close game late, 0 to 0.4 (tendencies topic
+    /// 3.8): within 8 points with under 55% of a quarter left, rising as the
+    /// fourth quarter runs down.
+    fn moment(&self) -> f64 {
+        let q = self.rules().quarter;
+        let left = self.game_left();
+        let late = clamp((q - left) / (0.67 * q), 0.0, 1.0);
+        let close = self.diff(0).abs() <= 8 && left < 0.55 * q;
+        if close { 0.4 * late } else { 0.0 }
+    }
+
+    /// What the day asks of a team's sideline call (`sideline`), 0-1: the
+    /// game's stakes for it (`talk::stakes`: the world's read, else the
+    /// playoffs and the season's push) and the moment, a close game late.
+    fn call_stakes(&self, team: usize) -> f64 {
+        let game = super::talk::stakes(&self.sides[team].team.day, self.s.playoff, &self.s.context[team]);
+        clamp(game + self.moment(), 0.0, 1.0)
     }
 
     fn situation(&self) -> Situation {
@@ -2209,10 +2272,8 @@ impl<'a> Game<'a> {
         if self.ot || self.quarter < 4 || self.diff(o) <= 0 || self.game_left() > 300.0 || self.trying {
             return ClockRun::Normal;
         }
-        let opp_to = if self.sides[1 - o].coach.read.concede { 0.0 } else { self.sides[1 - o].timeouts as f64 };
-        let need = self.game_left() - 6.0 + opp_to * 38.0;
         let line = self.x + self.togo;
-        if need <= self.rules().downs() as f64 * 39.0 && line < goal() - 1.0 {
+        if self.kneels_out(self.game_left() - 6.0, self.rules().downs()) && line < goal() - 1.0 {
             ClockRun::Down(line)
         } else {
             ClockRun::Stay
@@ -2638,15 +2699,36 @@ impl<'a> Game<'a> {
         r
     }
 
-    /// Run the clock: a play's time, then the time to the next snap.
+    /// Run the clock between plays: dead-ball time.
     fn tick(&mut self, secs: f64) {
+        self.tick_at(secs, false);
+    }
+
+    /// Run the clock for a play's own time. The two-minute warning (engine
+    /// gaps item 27): when the clock reaches it with the ball dead the
+    /// clock stops at 2:00, and when a play is on the warning comes at the
+    /// end of the play, with the clock where the play ended (the NFL book;
+    /// the CFL's three-minute warning the same). It stops the clock until
+    /// the snap in both. It set 2:00 for a play that ran through it, so the
+    /// seconds the play took came back, and the clock then ran on after the
+    /// play as if no warning had come: real NFL halves have their first
+    /// snap after the warning at 2:00 83% of the time (nflverse 2022-24),
+    /// the rest after a play that ran through it.
+    fn tick_play(&mut self, secs: f64) {
+        self.tick_at(secs, true);
+    }
+
+    fn tick_at(&mut self, secs: f64, in_play: bool) {
+        if in_play {
+            self.warned_in_play = false;
+        }
         if self.trying || self.ot && !self.ot_timed() {
             return;
         }
         let before = self.clock;
         self.clock -= secs;
         // Two-minute warning (NFL; the CFL's comes at three minutes).
-        let warning = if self.rules().code.american() { 120.0 } else { self.rules().code.warning };
+        let warning = self.warning_at();
         if self.rules().two_minute_warning
             && warning > 0.0
             && (self.quarter == 2 || self.quarter == 4)
@@ -2655,7 +2737,11 @@ impl<'a> Game<'a> {
             && !self.two_min_warned
         {
             self.two_min_warned = true;
-            self.clock = warning;
+            if in_play {
+                self.warned_in_play = true;
+            } else {
+                self.clock = warning;
+            }
             self.running = false;
             self.recover(0.02);
             // The CFL: only one timeout may be used after the three-minute
@@ -2666,6 +2752,12 @@ impl<'a> Game<'a> {
                 }
             }
         }
+    }
+
+    /// The seconds left in a half at its warning: two minutes, the CFL's
+    /// three.
+    fn warning_at(&self) -> f64 {
+        if self.rules().code.american() { 120.0 } else { self.rules().code.warning }
     }
 
     /// Mercy rule (high school): with a big enough lead in the second half the
@@ -3125,7 +3217,7 @@ impl<'a> Game<'a> {
         let mut r = self.new_record(PlayType::Kickoff);
         r.offense = team;
         r.look = look;
-        let kt = KickTeams {
+        let mut kt = KickTeams {
             kick: &self.sides[team].team.players,
             ret: &self.sides[rec].team.players,
             kick_on: kick_on.clone(),
@@ -3139,9 +3231,16 @@ impl<'a> Game<'a> {
             style: if self.rules().nfl_kickoff { 0 } else { self.sides[team].team.prep.teams.kick },
             surprise,
         };
+        // The staff's own kickoff where your plan leaves it to them, and
+        // the book leaves it to the kicking team (`kicking::kick_call`).
         let mut rules = self.s.rules;
         rules.kickoff_from = from;
         let along = self.wind_along(team);
+        if kt.style == 0 && !onside && !rules.nfl_kickoff {
+            let half_end = !self.ot && self.quarter == 2 && self.half_left() < 60.0;
+            let lean = self.sides[team].team.staff.kick_lean;
+            kt.style = kicking::kick_call(&kt, &rules, &self.s.cond, along, lean, half_end, &mut self.rng);
+        }
         #[cfg(any(test, feature = "engine-reads"))]
         {
             super::reads::begin();
@@ -3197,6 +3296,8 @@ impl<'a> Game<'a> {
         r.helped = kr.notes.helped;
         r.missed_tackles = kr.notes.missed.clone();
         r.broke_down = kr.notes.broke_down.clone();
+        r.doubled = kr.notes.doubled.clone();
+        r.motor = kr.notes.motor.clone();
         // On a return the returning team is side 0 and the kicking team side 1.
         self.apply_injuries(&mut kr.notes, [rec, team]);
         r.injuries = kr.notes.injuries.clone();
@@ -3205,7 +3306,7 @@ impl<'a> Game<'a> {
         r.call = if onside { "onside kick".into() } else { "kickoff".into() };
         let elapsed = if kr.returned || onside { kr.duration } else { 0.0 };
         if self.clock > 0.0 && !(self.ot && !self.ot_timed()) {
-            self.tick(elapsed);
+            self.tick_play(elapsed);
         }
         self.running = false;
         self.after_turnover = false;
@@ -3500,33 +3601,54 @@ impl<'a> Game<'a> {
             self.stats.plays.push(r);
         } else {
             let mut dist = self.rules().xp_from + kick_add();
-            // The fouls before the try's snap (EG5): the kicking side's put
-            // it 5 yards back, the other side's half the distance closer,
-            // and the try is kicked again.
-            for _ in 0..3 {
+            // The fouls at the try's snap (EG5, item 21): before it, the
+            // kicking side's put it 5 yards back, the other side's half the
+            // distance closer, and the try is kicked again; a man offside
+            // as the ball is snapped is a foul of the kick itself, ruled on
+            // with the rush's (`try_flags`). A few flags at most, then the
+            // kick goes off clean.
+            for snap in 0.. {
                 let (k, _, _, wall, rush) = self.fg_units(team);
-                let Some(f) = self.kick_snap_foul(KickSnap::Try, &wall, &rush, k) else { break };
-                let yds = fouls::penalty(self.s.rules.foul_book(), self.s.rules.year, f.kind, f.side, false).yards;
-                let mut r = self.new_record(PlayType::NoPlay);
-                r.call = KICK_TRY.into();
-                let y = if f.side == 0 { yds } else { yds.min(0.5 * (dist - kick_add())) };
-                dist += if f.side == 0 { y } else { -y };
-                r.penalties.push((f.kind, if f.side == 0 { team } else { 1 - team }, f.player, y, true));
-                r.yards = if f.side == 0 { -y } else { y };
-                r.why = format!("{} on #{} before the try's snap.", f.kind.name(), f.player);
+                let flag = if snap < TRY_FLAGS { self.kick_snap_foul(KickSnap::Try, &wall, &rush, k) } else { None };
+                let at_snap = match flag {
+                    Some(SnapFlag::Dead(f)) => {
+                        let yds =
+                            fouls::penalty(self.s.rules.foul_book(), self.s.rules.year, f.kind, f.side, false).yards;
+                        let mut r = self.new_record(PlayType::NoPlay);
+                        r.call = KICK_TRY.into();
+                        let y = if f.side == 0 { yds } else { yds.min(0.5 * (dist - kick_add())) };
+                        dist += if f.side == 0 { y } else { -y };
+                        r.penalties.push((f.kind, if f.side == 0 { team } else { 1 - team }, f.player, y, true));
+                        r.yards = if f.side == 0 { -y } else { y };
+                        r.why = format!("{} on #{} before the try's snap.", f.kind.name(), f.player);
+                        self.stats.book(&r);
+                        self.stats.plays.push(r);
+                        continue;
+                    }
+                    Some(SnapFlag::Live(f)) => Some(f),
+                    None => None,
+                };
+                let mut r = self.new_record(PlayType::ExtraPoint);
+                let (fg, mut live) = self.kick(team, dist, 0.1, &mut r);
+                let flags: Vec<Foul> = if snap < TRY_FLAGS {
+                    at_snap.into_iter().chain(fg.fouls.iter().cloned()).collect()
+                } else {
+                    Vec::new()
+                };
+                if let Some(y) = self.try_flags(team, &flags, &fg, live.as_mut(), dist, &mut r) {
+                    dist -= y;
+                    continue;
+                }
+                if let Some(b) = &mut live {
+                    self.blocked_try(team, b, &mut r);
+                }
+                if fg.made {
+                    self.add_points(team, 1);
+                }
                 self.stats.book(&r);
                 self.stats.plays.push(r);
+                break;
             }
-            let mut r = self.new_record(PlayType::ExtraPoint);
-            let (fg, mut live) = self.kick(team, dist, 0.1, &mut r);
-            if let Some(b) = &mut live {
-                self.blocked_try(team, b, &mut r);
-            }
-            if fg.made {
-                self.add_points(team, 1);
-            }
-            self.stats.book(&r);
-            self.stats.plays.push(r);
         }
         if self.ot {
             self.possession_over(true);
@@ -3601,8 +3723,17 @@ impl<'a> Game<'a> {
             rush_on.push(back.remove(0));
         }
         let along = self.wind_along(team);
-        let line =
-            kicking::KickLine { kick: ps, rush: &opp.team.players, protect: &protect, rushers: &rush_on, all_out };
+        let line = kicking::KickLine {
+            kick: ps,
+            rush: &opp.team.players,
+            protect: &protect,
+            rushers: &rush_on,
+            all_out,
+            crew: self.crew,
+            level: self.s.rules.level,
+            los: goal() - (dist - kick_add()),
+            snapper_guard: fouls::snapper_guard(self.s.rules.foul_book(), false),
+        };
         let fg = kicking::field_goal(
             &ps[k],
             snapper,
@@ -3721,6 +3852,8 @@ impl<'a> Game<'a> {
         r.helped = b.notes.helped;
         r.missed_tackles = b.notes.missed.clone();
         r.broke_down = b.notes.broke_down.clone();
+        r.doubled = b.notes.doubled.clone();
+        r.motor = b.notes.motor.clone();
         r.recovered = b.by;
         if r.kind != PlayType::Punt {
             r.return_yards = b.ran;
@@ -3742,7 +3875,7 @@ impl<'a> Game<'a> {
     fn blocked_kick(&mut self, team: usize, los: f64, mut b: kicking::LiveBlock, mut r: PlayRecord) {
         let d = 1 - team;
         self.blocked_notes(team, &mut b, &mut r);
-        self.tick(r.duration);
+        self.tick_play(r.duration);
         self.running = false;
         let below = self.below_nfl();
         let over = |me: &mut Self, mut r: PlayRecord, x_r: f64, why: &str| {
@@ -3829,6 +3962,454 @@ impl<'a> Game<'a> {
             return;
         }
         over(self, r, goal() - x, "Recovered by the kicking team short of the line to gain: over on downs.");
+    }
+
+    /// What a blocked punt or field goal leaves the kicking team, valued
+    /// (item 21), as `blocked_kick` plays it out: a score either way, a
+    /// safety, its ball with the line to gain or a down left, or the other
+    /// side's where it ended. A score counts at 7, a safety at 2 and the
+    /// free kick, as on a scrimmage down (`resolve`).
+    fn blocked_worth(&self, los: f64, b: &kicking::LiveBlock) -> f64 {
+        let college = self.below_nfl();
+        let ep = |down: u8, togo: f64, x: f64| ep_at(college, down, togo, goal() - x.clamp(1.0, goal() - 1.0));
+        let theirs = |x_r: f64| -ep(1, 10.0f64.min(goal() - x_r), x_r);
+        let safety = 2.0 + ep(1, 10.0, 40.0);
+        let (side, x) = match b.end {
+            LooseEnd::Touchdown(s) => return if s == 0 { 7.0 } else { -7.0 },
+            LooseEnd::Safety(s) => return if s == 0 { -safety } else { safety },
+            LooseEnd::Touchback(s) => {
+                (s, if s == 0 { self.rules().touchback } else { goal() - self.rules().touchback })
+            }
+            LooseEnd::Ball { side, x } => (side, x),
+        };
+        if side == 1 {
+            return theirs(goal() - x);
+        }
+        if b.past {
+            let at = b.rec_x.unwrap_or(x);
+            return if b.touched == 1 { ep(1, 10.0f64.min(goal() - at), at) } else { theirs(goal() - at) };
+        }
+        let gained = x - los;
+        if gained >= self.togo {
+            ep(1, 10.0f64.min(goal() - x), x)
+        } else if self.down < self.rules().downs() {
+            ep(self.down + 1, self.togo - gained, x)
+        } else {
+            theirs(goal() - x)
+        }
+    }
+
+    /// A foul on a kick marked from the previous spot (item 21), by the
+    /// level's book on a play that gained nothing (`fouls::offense`,
+    /// `fouls::defense`), and what it leaves the kicking team, valued: the
+    /// down again, a first down when the other side's foul carries one or
+    /// reaches the line to gain, a safety for a hold in its own end zone;
+    /// nothing as a half runs out unless the book plays one more down for
+    /// it.
+    fn kick_marked(&self, f: &Foul, half_over: bool) -> (fouls::Marked, f64) {
+        let los = self.x;
+        let play = fouls::Play { los, end: los, goal: goal(), ..Default::default() };
+        let rules = self.s.rules;
+        let m = if f.side == 1 { fouls::defense(&rules, f, &play) } else { fouls::offense(&rules, f, &play) };
+        let college = self.below_nfl();
+        let ep = |down: u8, togo: f64, x: f64| ep_at(college, down, togo, goal() - x.clamp(1.0, goal() - 1.0));
+        let line = los + self.togo;
+        let worth = if m.safety {
+            -2.0 - ep(1, 10.0, 40.0)
+        } else if half_over && !self.rules().period_end().extends(f.kind, f.side == 1, true) {
+            0.0
+        } else if (f.side == 1 && m.first_down) || m.spot >= line {
+            ep(1, 10.0f64.min(goal() - m.spot), m.spot)
+        } else {
+            ep(self.down.max(1), line - m.spot, m.spot)
+        };
+        (m, worth)
+    }
+
+    /// The flags on a kick from before the ball changed hands, each marked
+    /// from the previous spot or declined (item 21): both teams fouled, they
+    /// offset and the down is played again; one team fouled, the other
+    /// takes the best of the kick (`result`, its worth to the kicking team)
+    /// and each foul for itself. Writes the fouls not taken on the play;
+    /// returns the replay when the kick comes off (`kick_replay`).
+    fn kick_flags(
+        &mut self,
+        flags: &[Foul],
+        result: f64,
+        half_over: bool,
+        r: &mut PlayRecord,
+    ) -> Option<Option<(Foul, fouls::Marked)>> {
+        let (o, d) = (self.poss, 1 - self.poss);
+        let team_of = |side: usize| if side == 0 { o } else { d };
+        let first = flags.first()?;
+        if flags.iter().any(|f| f.side != first.side) {
+            for f in flags {
+                r.penalties.push((f.kind, team_of(f.side), f.player, 0.0, false));
+            }
+            return Some(None);
+        }
+        // The other team's pick: the kicking team the most for itself, the
+        // receiving team the least.
+        let better = |a: f64, b: f64| if first.side == 1 { a > b } else { a < b };
+        let (mut best, mut worth) = (None, result);
+        for (k, f) in flags.iter().enumerate() {
+            let (m, v) = self.kick_marked(f, half_over);
+            if better(v, worth) {
+                (best, worth) = (Some((k, m)), v);
+            }
+        }
+        for (k, f) in flags.iter().enumerate() {
+            if best.is_none_or(|b| b.0 != k) {
+                r.penalties.push((f.kind, team_of(f.side), f.player, 0.0, false));
+            }
+        }
+        best.map(|(k, m)| Some((flags[k].clone(), m)))
+    }
+
+    /// A kick a flag wiped out (item 21), booked as a no-play under `call`:
+    /// with no foul taken (both teams fouled) the down is played again from
+    /// the line; else the foul taken is marked from the previous spot, the
+    /// down again or a first down, or a safety against the kicking team.
+    /// The play's time runs; an accepted foul on a half's last down plays
+    /// one more where the book gives it, and a clock that ran at the snap
+    /// starts again as on any down a flag wiped out (`no_play`).
+    fn kick_replay(&mut self, mut r: PlayRecord, call: &str, take: Option<(Foul, fouls::Marked)>, dur: f64) {
+        let (o, d) = (self.poss, 1 - self.poss);
+        let what = match call {
+            KICK_FG_FLAG => "field goal",
+            _ => "punt",
+        };
+        // The kick as it went, then the flag that wiped it out, as the
+        // play-by-play writes it.
+        let kick = std::mem::take(&mut r.why);
+        let say = |flag: String| if kick.is_empty() { flag } else { format!("{kick} {flag}") };
+        r.kind = PlayType::NoPlay;
+        r.call = call.into();
+        r.nullified = true;
+        r.kick_distance = 0.0;
+        r.kick_good = false;
+        r.blocked = false;
+        r.touchback = false;
+        r.fair_catch = false;
+        r.inside20 = false;
+        r.returner = None;
+        r.return_yards = 0.0;
+        r.fumble = None;
+        r.recovered = None;
+        r.tacklers.clear();
+        r.missed_tackles.clear();
+        r.duration = dur;
+        let ends = self.ends_period(dur);
+        self.tick_play(dur);
+        let line = self.x + self.togo;
+        match take {
+            None => {
+                r.why = say(format!("Offsetting fouls on the {what}: the down is played again."));
+                self.untimed = ends.is_some();
+            }
+            Some((f, m)) => {
+                let team = if f.side == 0 { o } else { d };
+                let yds = (m.spot - m.from).abs();
+                r.penalties.push((f.kind, team, f.player, yds, true));
+                self.edge_hit(team, f.player, -1.0);
+                if m.safety {
+                    r.safety = true;
+                    r.why = say(format!(
+                        "Flag on the {what}: {} on #{} in the end zone, a safety.",
+                        f.kind.name(),
+                        f.player
+                    ));
+                    r.epa = -2.0 - r.ep_before;
+                    self.kick_safety(r, d, o);
+                    return;
+                }
+                r.yards = m.spot - self.x;
+                self.x = m.spot;
+                let first = (f.side == 1 && m.first_down) || m.spot >= line;
+                if first {
+                    self.down = 1;
+                    self.togo = 10.0f64.min(goal() - self.x);
+                    r.first_down = true;
+                } else {
+                    self.togo = line - self.x;
+                }
+                if let Some(half) = ends {
+                    self.untimed = self.rules().period_end().extends(f.kind, f.side == 1, half);
+                }
+                r.why = say(format!(
+                    "Flag on the {what}: {} on #{}, {yds:.0} yards{}.",
+                    f.kind.name(),
+                    f.player,
+                    if first { " and a first down" } else { ", and the down is played again" }
+                ));
+            }
+        }
+        r.epa = ep_at(self.below_nfl(), self.down, self.togo, goal() - self.x) - r.ep_before;
+        self.stats.book(&r);
+        self.next = Next::Scrimmage;
+        if self.running && self.mercy_running() {
+            self.after_snap_clock(&r, None);
+        } else if self.running && !self.clock_late() {
+            let lost = self.rules().play_clock - ADMIN_PLAY_CLOCK;
+            self.after_snap_clock(&r, Some(lost));
+        } else {
+            self.running = false;
+        }
+        self.stats.plays.push(r);
+    }
+
+    /// The flags on a punt that wasn't blocked, from before the ball changed
+    /// hands (item 21: `kicking::KickResult::kick_fouls` with a man offside
+    /// at the snap), each team's pick by its worth to it, on every level's
+    /// book:
+    /// - both teams fouled, or the receiving team before it had the ball and
+    ///   the kicking team on the return: the fouls offset and the down is
+    ///   played again;
+    /// - the kicking team's hold: the receiving team takes the result, the
+    ///   down again from the previous spot, or the yards added on where its
+    ///   ball ends; against its own foul on the return, after it had the
+    ///   ball, it keeps the ball at the spot of that foul and the fouls
+    ///   offset (clean hands);
+    /// - the receiving team's: the kicking team takes the result, a man into
+    ///   the punter or the snapper or offside at the snap from the previous
+    ///   spot, or a jammer's hold from where the kick ended (the
+    ///   post-scrimmage kick spot), the receiving team keeping the ball and
+    ///   a score on the return coming off.
+    ///
+    /// The return's own flags otherwise as before (`return_fouls`), and
+    /// valued as it marks them. Writes the fouls on the play.
+    fn punt_flags(&mut self, kr: &kicking::KickResult, r: &mut PlayRecord) -> PuntFlag {
+        let pre = &kr.kick_fouls;
+        if pre.is_empty() {
+            return PuntFlag::Return;
+        }
+        let (o, d) = (self.poss, 1 - self.poss);
+        let team_of = |side: usize| if side == 0 { o } else { d };
+        // The return's flags are in the receiving team's frame, its side 0.
+        let ret: &[Foul] = if kr.returned { &kr.notes.fouls } else { &[] };
+        let ret_team = |side: usize| if side == 0 { d } else { o };
+        let theirs_ret = ret.iter().find(|f| f.side == 0);
+        let ours_ret = ret.iter().find(|f| f.side == 1);
+        let ours_pre = pre.iter().any(|f| f.side == 0);
+        let theirs_pre = pre.iter().any(|f| f.side == 1);
+        let decline = |r: &mut PlayRecord, skip: Option<usize>, with_return: bool| {
+            for (k, f) in pre.iter().enumerate() {
+                if skip != Some(k) {
+                    r.penalties.push((f.kind, team_of(f.side), f.player, 0.0, false));
+                }
+            }
+            if with_return {
+                for f in ret {
+                    r.penalties.push((f.kind, ret_team(f.side), f.player, 0.0, false));
+                }
+            }
+        };
+        if ours_pre && theirs_pre || theirs_pre && ours_ret.is_some() {
+            decline(r, None, true);
+            self.return_fire(kr, r, true);
+            return PuntFlag::Replay(None);
+        }
+        let end = if kr.return_td { goal() } else { kr.spot };
+        if ours_pre && let Some(a) = theirs_ret {
+            let x = a.at.min(end).max(1.0);
+            decline(r, None, true);
+            self.return_fire(kr, r, true);
+            let why = format!("Offsetting fouls: the receiving team keeps the ball at the {x:.0}.");
+            return PuntFlag::Ret(Some(ReturnFlag::Spot(x, why)));
+        }
+        let book = self.s.rules.foul_book();
+        let year = self.s.rules.year;
+        let half_over = self.ends_period(kr.duration) == Some(true);
+        let college = self.below_nfl();
+        let ep = |down: u8, togo: f64, x: f64| ep_at(college, down, togo, goal() - x.clamp(1.0, goal() - 1.0));
+        // The receiving team's ball at x in its own frame, to the kicking
+        // team; nothing as a half runs out.
+        let theirs = |x: f64| if half_over { 0.0 } else { -ep(1, 10.0f64.min(goal() - x), x) };
+        let result = if kr.recovered_by_kicking {
+            if kr.spot >= goal() {
+                7.0
+            } else if half_over {
+                0.0
+            } else {
+                ep(1, 10.0f64.min(goal() - kr.spot), kr.spot)
+            }
+        } else if kr.return_td {
+            -7.0
+        } else {
+            theirs(kr.spot)
+        };
+        // Declined, the return's own flag as `return_fouls` marks it.
+        let declined = if kr.recovered_by_kicking {
+            result
+        } else if let Some(f) = theirs_ret {
+            let yds = fouls::penalty(book, year, f.kind, 0, false).yards;
+            let spot = f.at.min(end);
+            if spot <= 0.0 { 2.0 + ep(1, 10.0, 40.0) } else { theirs(spot - yds.min(spot / 2.0)) }
+        } else if let Some(f) = ours_ret.filter(|_| !kr.return_td) {
+            let yds = fouls::penalty(book, year, f.kind, 1, false).yards;
+            theirs((end + yds.min((goal() - end) / 2.0)).min(goal() - 1.0))
+        } else {
+            result
+        };
+        let mut best = (declined, Take::Result);
+        for (k, f) in pre.iter().enumerate() {
+            let hold = matches!(f.kind, FoulKind::OffensiveHolding | FoulKind::IllegalUseOfHands);
+            let yds = fouls::penalty(book, year, f.kind, 0, false).yards;
+            if f.side == 0 {
+                // The kicking team's hold: the down again, or the yards on
+                // where the receiving team's ball ends.
+                let (m, v) = self.kick_marked(f, half_over);
+                if v < best.0 {
+                    best = (v, Take::Replay(k, m));
+                }
+                if !kr.recovered_by_kicking && !kr.return_td {
+                    let x = (end + yds.min((goal() - end) / 2.0)).min(goal() - 1.0);
+                    if theirs(x) < best.0 {
+                        best = (theirs(x), Take::Spot(k, end, x));
+                    }
+                }
+            } else if hold {
+                // A jammer's hold: from where the kick ended, the 20 for one
+                // that ended in the end zone (the post-scrimmage kick spot).
+                if kr.recovered_by_kicking {
+                    continue;
+                }
+                let ended = if kr.returned { goal() - self.x - kr.distance } else { kr.spot };
+                let psk = if ended <= 0.0 { self.rules().touchback } else { ended };
+                let x = fouls::post_kick_spot(psk, yds);
+                if theirs(x) > best.0 {
+                    best = (theirs(x), Take::Spot(k, psk, x));
+                }
+            } else {
+                let (m, v) = self.kick_marked(f, half_over);
+                if v > best.0 {
+                    best = (v, Take::Replay(k, m));
+                }
+            }
+        }
+        match best.1 {
+            Take::Result => {
+                decline(r, None, false);
+                PuntFlag::Return
+            }
+            Take::Replay(k, m) => {
+                decline(r, Some(k), true);
+                self.return_fire(kr, r, true);
+                PuntFlag::Replay(Some((pre[k].clone(), m)))
+            }
+            Take::Spot(k, from, x) => {
+                decline(r, Some(k), true);
+                let f = &pre[k];
+                let team = team_of(f.side);
+                r.penalties.push((f.kind, team, f.player, (x - from).abs(), true));
+                self.edge_hit(team, f.player, -1.0);
+                self.return_fire(kr, r, true);
+                let why = if f.side == 1 {
+                    format!(
+                        "Flag on the return team: {} on #{} during the punt, marked from where the kick ended: the ball at the {x:.0}.",
+                        f.kind.name(),
+                        f.player
+                    )
+                } else {
+                    format!(
+                        "Flag on the punt team: {} on #{}, {:.0} yards added on: the ball at the {x:.0}.",
+                        f.kind.name(),
+                        f.player,
+                        x - from
+                    )
+                };
+                PuntFlag::Ret(Some(ReturnFlag::Spot(x, why)))
+            }
+        }
+    }
+
+    /// The fire off a returned punt's hits when its flags were ruled on
+    /// without `return_fouls` (item 21): the same tags and sparks, a man
+    /// thrown out sitting.
+    fn return_fire(&mut self, kr: &kicking::KickResult, r: &mut PlayRecord, accepted: bool) {
+        if !kr.returned {
+            return;
+        }
+        let (o, d) = (self.poss, 1 - self.poss);
+        r.fire = kr.notes.fire.clone();
+        self.hot_tags(r, o, d);
+        self.fire_after(r, o, d, accepted);
+    }
+
+    /// The flags on a try (item 21), the scoring team's pick (only the
+    /// defense's are drawn on a try): a try that scored keeps its point and
+    /// marks the biggest foul off on the next kickoff where the book allows
+    /// it (`fouls::try_carry`), else declines; one that didn't takes the
+    /// biggest foul and kicks again, half the distance to the goal at most.
+    /// Writes the play: booked as a no-play when the try is kicked again,
+    /// with the yards the next one moves up.
+    fn try_flags(
+        &mut self,
+        team: usize,
+        flags: &[Foul],
+        fg: &kicking::FieldGoal,
+        live: Option<&mut kicking::LiveBlock>,
+        dist: f64,
+        r: &mut PlayRecord,
+    ) -> Option<f64> {
+        let d = 1 - team;
+        let book = self.s.rules.foul_book();
+        let year = self.s.rules.year;
+        let yards = |f: &Foul| fouls::penalty(book, year, f.kind, 1, false).yards;
+        let scored = fg.made || live.as_ref().is_some_and(|b| matches!(b.end, LooseEnd::Touchdown(0)));
+        let pick = |ok: &dyn Fn(&Foul) -> bool| {
+            flags
+                .iter()
+                .enumerate()
+                .filter(|(_, f)| ok(f))
+                .max_by(|a, b| yards(a.1).total_cmp(&yards(b.1)))
+                .map(|x| x.0)
+        };
+        if scored {
+            let carry = pick(&|f| fouls::try_carry(book, f.kind));
+            for (k, f) in flags.iter().enumerate() {
+                if carry == Some(k) {
+                    let y = yards(f);
+                    self.kick_back -= y;
+                    r.penalties.push((f.kind, d, f.player, y, true));
+                    self.edge_hit(d, f.player, -1.0);
+                    r.why = format!("{} {} on #{}, marked off on the kickoff.", r.why, f.kind.name(), f.player);
+                } else {
+                    r.penalties.push((f.kind, d, f.player, 0.0, false));
+                }
+            }
+            return None;
+        }
+        let k = pick(&|_| true)?;
+        let f = &flags[k];
+        let y = yards(f).min(0.5 * (dist - kick_add()));
+        if let Some(b) = live {
+            self.blocked_notes(team, b, r);
+        }
+        for (j, g) in flags.iter().enumerate() {
+            if j != k {
+                r.penalties.push((g.kind, d, g.player, 0.0, false));
+            }
+        }
+        r.penalties.push((f.kind, d, f.player, y, true));
+        self.edge_hit(d, f.player, -1.0);
+        r.kind = PlayType::NoPlay;
+        r.call = KICK_TRY_FLAG.into();
+        r.nullified = true;
+        r.kick_distance = 0.0;
+        r.kick_good = false;
+        r.blocked = false;
+        r.recovered = None;
+        r.return_yards = 0.0;
+        r.tacklers.clear();
+        r.missed_tackles.clear();
+        r.yards = y;
+        let flag =
+            format!("Flag on the try: {} on #{}, {y:.0} yards, and the try is kicked again.", f.kind.name(), f.player);
+        r.why = if r.why.is_empty() { flag } else { format!("{} {flag}", r.why) };
+        self.stats.book(r);
+        self.stats.plays.push(r.clone());
+        Some(y)
     }
 
     // ------------------------------------------------------------ scrimmage
@@ -4356,17 +4937,63 @@ impl<'a> Game<'a> {
         let o = self.poss;
         let lead = self.diff(o);
         if self.quarter == 4 && lead > 0 {
-            // A beaten team that has given up doesn't spend its timeouts.
-            let opp_to = if self.sides[1 - o].coach.read.concede { 0.0 } else { self.sides[1 - o].timeouts as f64 };
-            let downs = (self.rules().downs() - self.down + 1) as f64;
-            let need = self.game_left() + opp_to * 38.0;
-            return need <= downs * 39.0 && self.game_left() < 160.0;
+            let downs = self.rules().downs().saturating_sub(self.down) + 1;
+            return self.kneels_out(self.game_left(), downs);
         }
         // The second quarter at any score, and the end of regulation tied
         // (engine gaps item 15): out of the kicker's range with too little
         // time to get there, clock running or not.
         let in_range = goal() - self.x + kick_add() <= self.kicker_range(o);
         (self.quarter == 2 || self.quarter == 4 && lead == 0) && !in_range && self.half_left() <= self.kneel_time()
+    }
+
+    /// Whether the side ahead in the fourth quarter can kneel out the game
+    /// from a snap with `left` seconds to play and `downs` downs, the
+    /// clock's own way (engine gaps item 27): each kneel takes its second
+    /// (`KNEEL_PLAY`), then the clock runs to the next snap
+    /// (`RUN_DOWN`) unless the other side stops it with a timeout (a
+    /// beaten team that has given up doesn't) or the two-minute warning
+    /// does, and the game is out when the clock reaches zero. The last
+    /// down's kneel runs it out only if no time is left after it: past
+    /// that the ball goes over on downs. The sum counted every down's
+    /// running clock, the last down's included, and never the warning, so
+    /// a leader knelt from 2:36 into the warning and on fourth down with
+    /// half a minute left, and real teams almost never kneel before the
+    /// warning (1 of 513 first kneels, nflverse 2022-24) or on fourth down
+    /// (8 kneels in 854 games). Kneels that would back him into his own
+    /// end zone aren't taken.
+    fn kneels_out(&self, left: f64, downs: u8) -> bool {
+        let o = self.poss;
+        let mut tos = if self.sides[1 - o].coach.read.concede { 0 } else { self.sides[1 - o].timeouts };
+        let warn_at = self.warning_at();
+        let mut warning = self.rules().two_minute_warning && warn_at > 0.0 && !self.two_min_warned;
+        let gap = if self.rules().code.american() { RUN_DOWN } else { RUN_DOWN.min(self.rules().play_clock - 1.0) };
+        let mut t = left;
+        for k in 1..=downs {
+            t -= KNEEL_PLAY;
+            if t <= 0.0 {
+                return self.x > k as f64 * KNEEL_LOSS;
+            }
+            if k == downs {
+                return false;
+            }
+            if warning && t > warn_at && t - gap <= warn_at {
+                // The warning stops the clock this time.
+                t = warn_at;
+                warning = false;
+                if self.rules().code.timeouts_per_game {
+                    tos = tos.min(1);
+                }
+            } else if tos > 0 {
+                tos -= 1;
+            } else {
+                t -= gap;
+            }
+            if t <= 0.0 {
+                return self.x > k as f64 * KNEEL_LOSS;
+            }
+        }
+        false
     }
 
     /// The half's last snap (engine gaps item 15), or None when this isn't
@@ -4445,15 +5072,22 @@ impl<'a> Game<'a> {
     }
     fn field_goal(&mut self, dist: f64) {
         let o = self.poss;
-        // The fouls before the snap (EG5): a dead ball, and the down is
-        // played again from the new spot.
+        // The fouls at the snap (EG5, item 21): before it a dead ball, and
+        // the down is played again from the new spot; a man offside as the
+        // ball is snapped is a foul of the kick itself, ruled on with the
+        // rush's once it is over.
         let (k, _, _, wall, rush) = self.fg_units(o);
-        if let Some(f) = self.kick_snap_foul(KickSnap::FieldGoal, &wall, &rush, k) {
-            let mut r = self.new_record(PlayType::NoPlay);
-            r.call = KICK_FG.into();
-            let r = self.no_play(r, f);
-            self.stats.plays.push(r);
-            return;
+        let mut at_snap = None;
+        match self.kick_snap_foul(KickSnap::FieldGoal, &wall, &rush, k) {
+            Some(SnapFlag::Dead(f)) => {
+                let mut r = self.new_record(PlayType::NoPlay);
+                r.call = KICK_FG.into();
+                let r = self.no_play(r, f);
+                self.stats.plays.push(r);
+                return;
+            }
+            Some(SnapFlag::Live(f)) => at_snap = Some(f),
+            None => {}
         }
         self.kick_delay = false;
         let mut r = self.new_record(PlayType::FieldGoal);
@@ -4479,15 +5113,51 @@ impl<'a> Game<'a> {
         }
         let pressure: f64 = pressure.min(1.0);
         let (fg, live) = self.kick(o, dist, pressure, &mut r);
-        if let Some(b) = live {
+        // The flags on the kick (item 21): the other side's offside at the
+        // snap and the rush's into the kicker, holder or snapper, the
+        // kicking team's pick against what the kick did.
+        let flags: Vec<Foul> = at_snap.into_iter().chain(fg.fouls.iter().cloned()).collect();
+        let code = self.rules().code;
+        if let Some(mut b) = live {
             let los = self.x;
+            if !flags.is_empty() {
+                let half_over = self.ends_period(1.4 + b.duration) == Some(true);
+                let worth = if half_over { 0.0 } else { self.blocked_worth(los, &b) };
+                if let Some(take) = self.kick_flags(&flags, worth, half_over, &mut r) {
+                    self.blocked_notes(o, &mut b, &mut r);
+                    let dur = r.duration;
+                    self.kick_replay(r, KICK_FG_FLAG, take, dur);
+                    return;
+                }
+            }
             self.blocked_kick(o, los, b, r);
             return;
         }
+        if !flags.is_empty() {
+            // What the kick is worth to the kicking team: its points (a
+            // score's worth, as a scrimmage down reads one), nothing for a
+            // miss as a half runs out, else the other side's ball where a
+            // miss leaves it.
+            let half_over = self.ends_period(r.duration) == Some(true);
+            let worth = if fg.made {
+                code.long_field_goal.filter(|&(min, _)| dist >= min).map_or(3, |x| x.1) as f64
+            } else if half_over {
+                0.0
+            } else {
+                let kick_x = self.x - 7.0;
+                let landed = (fg.carry < dist).then_some(kick_x + fg.carry);
+                let spot = fouls::missed_fg_spot(&self.s.rules, self.x, kick_x, landed, goal());
+                -ep_at(self.below_nfl(), 1, 10.0f64.min(goal() - spot), goal() - spot.clamp(1.0, goal() - 1.0))
+            };
+            if let Some(take) = self.kick_flags(&flags, worth, half_over, &mut r) {
+                let dur = r.duration;
+                self.kick_replay(r, KICK_FG_FLAG, take, dur);
+                return;
+            }
+        }
         let good = fg.made;
-        self.tick(r.duration);
+        self.tick_play(r.duration);
         self.running = false;
-        let code = self.rules().code;
         if good {
             // Four points from long range (NFL Europe from 50 yards, the UFL
             // from 60 in 2026).
@@ -4897,15 +5567,22 @@ impl<'a> Game<'a> {
         let d = 1 - o;
         let (kick_on, ret_on, sn) = self.punt_units();
         let p = kick_on[0];
-        // The fouls before the snap (EG5): a dead ball, and the down is
-        // played again from the new spot.
+        // The fouls at the snap (EG5, item 21): before it a dead ball, and
+        // the down is played again from the new spot; a man offside as the
+        // ball is snapped is a foul of the punt itself, ruled on with the
+        // rest once it is over (`punt_flags`).
         let unit: Vec<usize> = kick_on.iter().copied().filter(|&i| i != p).collect();
-        if let Some(f) = self.kick_snap_foul(KickSnap::Punt, &unit, &ret_on[1..], p) {
-            let mut r = self.new_record(PlayType::NoPlay);
-            r.call = KICK_PUNT.into();
-            let r = self.no_play(r, f);
-            self.stats.plays.push(r);
-            return;
+        let mut at_snap = None;
+        match self.kick_snap_foul(KickSnap::Punt, &unit, &ret_on[1..], p) {
+            Some(SnapFlag::Dead(f)) => {
+                let mut r = self.new_record(PlayType::NoPlay);
+                r.call = KICK_PUNT.into();
+                let r = self.no_play(r, f);
+                self.stats.plays.push(r);
+                return;
+            }
+            Some(SnapFlag::Live(f)) => at_snap = Some(f),
+            None => {}
         }
         self.kick_delay = false;
         let mut r = self.new_record(PlayType::Punt);
@@ -4978,12 +5655,25 @@ impl<'a> Game<'a> {
         super::reads::end(r.n);
         r.kicker = Some(kt.kick[p].id);
         r.on_field = [kick_on.iter().map(|&i| kt.kick[i].id).collect(), ret_on.iter().map(|&i| kt.ret[i].id).collect()];
+        if let Some(f) = at_snap {
+            kr.kick_fouls.insert(0, f);
+        }
         // A blocked punt is a live ball (engine gaps item 12; minor bug 408).
-        if let Some(b) = kr.live.clone() {
+        if let Some(mut b) = kr.live.clone() {
             r.blocked = true;
             r.bad_snap = kr.bad_snap;
             r.why = "Punt blocked.".into();
             let los = self.x;
+            if !kr.kick_fouls.is_empty() {
+                let half_over = self.ends_period(1.4 + b.duration) == Some(true);
+                let worth = if half_over { 0.0 } else { self.blocked_worth(los, &b) };
+                if let Some(take) = self.kick_flags(&kr.kick_fouls, worth, half_over, &mut r) {
+                    self.blocked_notes(o, &mut b, &mut r);
+                    let dur = r.duration;
+                    self.kick_replay(r, KICK_PUNT_FLAG, take, dur);
+                    return;
+                }
+            }
             self.blocked_kick(o, los, b, r);
             return;
         }
@@ -5001,14 +5691,45 @@ impl<'a> Game<'a> {
         r.helped = kr.notes.helped;
         r.missed_tackles = kr.notes.missed.clone();
         r.broke_down = kr.notes.broke_down.clone();
+        r.doubled = kr.notes.doubled.clone();
+        r.motor = kr.notes.motor.clone();
         self.apply_injuries(&mut kr.notes, [d, o]);
         r.injuries = kr.notes.injuries.clone();
         r.tend = kr.notes.tend;
         r.tend.muffed = kr.muffed;
         r.tend.start = Some(kr.spot);
-        self.tick(kr.duration);
-        self.running = false;
-        r.why = if kr.blocked {
+        // A muff keeps its note and who came up with it; it is no fumble in
+        // the box score (`fumbled` stays empty).
+        if kr.muffed {
+            r.fumble = kr.notes.fumble;
+            r.recovered = kr.notes.recovered.map(|x| x.1);
+        }
+        r.why = if kr.muffed {
+            let at = |x: f64| {
+                let x = x.clamp(0.0, goal());
+                format!("the {:.0}", if x > 50.0 { goal() - x } else { x })
+            };
+            let out = kr.notes.fumble.is_some_and(|f| f.out);
+            let his = kr.notes.recovered.is_some_and(|x| Some(x.1) == kr.returner);
+            let how = if kr.recovered_by_kicking && kr.spot >= goal() {
+                "the punting team falls on it in the end zone for a touchdown".to_string()
+            } else if kr.recovered_by_kicking {
+                format!("the punting team falls on it at {}", at(kr.spot))
+            } else if kr.touchback {
+                "it goes into the end zone for a touchback".into()
+            } else if out {
+                format!("it goes out of bounds at {}", at(kr.spot))
+            } else if kr.return_td {
+                "picked up and taken all the way back".into()
+            } else if kr.return_yards != 0.0 {
+                format!("picked up and returned {:.0}", kr.return_yards)
+            } else if his {
+                "he falls on it".into()
+            } else {
+                "the return team falls on it".into()
+            };
+            format!("Punt of {:.0} yards, muffed: {how}.", kr.distance)
+        } else if kr.blocked {
             "Punt blocked.".into()
         } else if kr.touchback {
             format!("Punt of {:.0} yards into the end zone for a touchback.", kr.distance)
@@ -5019,7 +5740,19 @@ impl<'a> Game<'a> {
         } else {
             format!("Punt of {:.0} yards, downed.", kr.distance)
         };
-        let flag = if kr.returned { self.return_fouls(&kr, &mut r, o, d) } else { None };
+        // The flags before the ball changed hands (item 21).
+        let pre = self.punt_flags(&kr, &mut r);
+        if let PuntFlag::Replay(take) = pre {
+            self.kick_replay(r, KICK_PUNT_FLAG, take, kr.duration);
+            return;
+        }
+        self.tick_play(kr.duration);
+        self.running = false;
+        let flag = match pre {
+            PuntFlag::Ret(flag) => flag,
+            _ if kr.returned => self.return_fouls(&kr, &mut r, o, d),
+            _ => None,
+        };
         match flag {
             Some(ReturnFlag::Safety(why)) => {
                 r.why = format!("{} {why}", r.why);
@@ -5053,7 +5786,6 @@ impl<'a> Game<'a> {
             // punting team: their touchdown.
             r.touchdown = true;
             r.turnover = true;
-            r.why = format!("{} Muffed in the end zone and recovered by the punting team for a touchdown.", r.why);
             r.epa = 6.95 - r.ep_before;
             self.stats.book(&r);
             self.stats.plays.push(r);
@@ -5495,15 +6227,15 @@ impl<'a> Game<'a> {
         0.00182 * (1.6 - disc / 15.0).max(0.3) * jump * hard * guess * def_crew
     }
 
-    /// The fouls before a kick's snap (EG5): the kicking unit's false start,
-    /// a jump by the other side into the neutral zone (encroachment under
-    /// NFHS rules) and the play clock running out on the kicking unit, each
-    /// a dead ball with the down played again (`KICK_FALSE_PUNT` and the
-    /// rest). A man offside at the snap of a kick is a live-ball foul of the
-    /// kick play itself, not drawn here. `unit` is the kicking side's men
-    /// but the kicker, `front` the other side's, `kicker` the man a delay is
-    /// booked on.
-    fn kick_snap_foul(&mut self, kick: KickSnap, unit: &[usize], front: &[usize], kicker: usize) -> Option<Foul> {
+    /// The fouls at a kick's snap (EG5, item 21): the kicking unit's false
+    /// start, a jump by the other side and the play clock running out on the
+    /// kicking unit (`KICK_FALSE_PUNT` and the rest). A false start, a delay
+    /// and a jump into the neutral zone before the snap (encroachment under
+    /// NFHS rules) are a dead ball with the down played again; a man
+    /// offside at the snap is a live-ball foul and the kick plays on with
+    /// the flag down. `unit` is the kicking side's men but the kicker,
+    /// `front` the other side's, `kicker` the man a delay is booked on.
+    fn kick_snap_foul(&mut self, kick: KickSnap, unit: &[usize], front: &[usize], kicker: usize) -> Option<SnapFlag> {
         let o = self.poss;
         let d = 1 - o;
         let crowd = self.home_crowd(o);
@@ -5512,25 +6244,30 @@ impl<'a> Game<'a> {
         let (share, jumps, delay) = match kick {
             KickSnap::Punt => (KICK_FALSE_PUNT, KICK_JUMP_PUNT, KICK_DELAY_PUNT),
             KickSnap::FieldGoal => (KICK_FALSE_FG, KICK_JUMP_FG, KICK_DELAY_FG),
-            KickSnap::Try => (KICK_FALSE_FG, KICK_JUMP_FG, KICK_DELAY_TRY),
+            KickSnap::Try => (KICK_FALSE_FG, KICK_JUMP_TRY, KICK_DELAY_TRY),
         };
         for &i in unit {
             let chance = self.false_start_chance(o, i, crowd, crew) * share;
             if self.rng.chance(chance) {
                 let id = self.sides[o].team.players[i].id;
-                return Some(Foul { kind: FoulKind::FalseStart, side: 0, player: id, at: self.x });
+                return Some(SnapFlag::Dead(Foul { kind: FoulKind::FalseStart, side: 0, player: id, at: self.x }));
             }
         }
         for &i in front {
             let chance = self.jump_chance(d, i, 1.0, def_crew) * jumps;
             if self.rng.chance(chance) {
                 let id = self.sides[d].team.players[i].id;
-                let kind = if self.s.rules.foul_book() == fouls::Fouls::Nfhs {
-                    FoulKind::Offside
-                } else {
-                    FoulKind::NeutralZone
-                };
-                return Some(Foul { kind, side: 1, player: id, at: self.x });
+                // Where he is when it is called, as on a scrimmage down
+                // (`JUMP_EARLY`): in the neutral zone before the snap, a dead
+                // ball; still there as the ball is snapped, offside and the
+                // kick plays on. In high school any of it is encroachment.
+                if self.s.rules.foul_book() == fouls::Fouls::Nfhs {
+                    return Some(SnapFlag::Dead(Foul { kind: FoulKind::Offside, side: 1, player: id, at: self.x }));
+                }
+                if self.rng.chance(JUMP_EARLY) {
+                    return Some(SnapFlag::Dead(Foul { kind: FoulKind::NeutralZone, side: 1, player: id, at: self.x }));
+                }
+                return Some(SnapFlag::Live(Foul { kind: FoulKind::Offside, side: 1, player: id, at: self.x }));
             }
         }
         let gm = self.sides[o].team.staff.game_management;
@@ -5545,7 +6282,7 @@ impl<'a> Game<'a> {
                 return None;
             }
             let id = self.sides[o].team.players[kicker].id;
-            return Some(Foul { kind: FoulKind::DelayOfGame, side: 0, player: id, at: self.x });
+            return Some(SnapFlag::Dead(Foul { kind: FoulKind::DelayOfGame, side: 0, player: id, at: self.x }));
         }
         None
     }
@@ -6326,6 +7063,7 @@ impl<'a> Game<'a> {
                     book,
                     fumbler_only: book.fourth_down && (self.down >= 4 || self.trying) || book.late && late,
                     defense_ends: self.trying && !self.defense_scores_try(),
+                    signaled: false,
                 }
             },
         };
@@ -6365,6 +7103,12 @@ impl<'a> Game<'a> {
             .take(16)
             .enumerate()
             .fold(0, |m, (k, &(_, i))| if res.rushed.contains(&i) { m | 1 << k } else { m });
+        // Who kept contain in the rush, on the same order (the tape).
+        r.contain = def
+            .iter()
+            .take(16)
+            .enumerate()
+            .fold(0, |m, (k, &(_, i))| if res.contain.contains(&i) { m | 1 << k } else { m });
         // Who had a man in man coverage at the snap, on the same order.
         r.in_man = def
             .iter()
@@ -6473,17 +7217,24 @@ impl<'a> Game<'a> {
     /// game, a third of those straight back; one nobody caught plays on
     /// hurt. A torn ACL, a torn Achilles or a broken bone is out. Anything
     /// else: he plays on hurt, never leaving the field (his toughness
-    /// against how bad it is), or goes off to be looked at; the staff sends
-    /// him back in when it can, a few plays to a series or two later by how
-    /// bad it is (a tough man pushes to go back), or he is out for the game.
+    /// against how bad it is, more in a big game, less past a sharp staff's
+    /// eye), or goes off to be looked at; the staff reads how bad it is, as
+    /// well as its trainers and doctors can on a sideline, and sends him
+    /// back in when its read allows, a few plays to a series or two later
+    /// (a tough man pushes to go back, and a playoff game or a close one
+    /// late raises what the staff accepts), or he is out for the game; a
+    /// cleared man stays out while the game is decided (`sideline_returns`).
     /// The staff's own call for every team until game day's injuries are
-    /// yours (`docs/design/game-day.md`, topic 7). Then the men pulled for
-    /// a concussion check: cleared and back after the exam, or out for the
-    /// day where the law sits any man removed (high school).
+    /// yours (`docs/design/game-day.md`, topic 7; the call's sizes in
+    /// `sideline`). Then the men pulled for a concussion check: cleared and
+    /// back after the exam, or out for the day where the law sits any man
+    /// removed (high school).
     fn apply_injuries(&mut self, notes: &mut Notes, teams: [usize; 2]) {
         let c = self.s.rules.concussion;
         let level = self.s.rules.level;
         let n = self.n;
+        // What the day asks of each team's call: its stakes and the moment.
+        let stakes = [self.call_stakes(0), self.call_stakes(1)];
         for inj in notes.injuries.iter_mut() {
             let team = teams[inj.side];
             // The injury he was playing on, or came back in on, made worse
@@ -6501,14 +7252,18 @@ impl<'a> Game<'a> {
                 inj.again = Some(before);
             }
             let tough = self.sides[team].team.players[inj.p].trait20(Attr::Toughness, level);
+            let staff = self.sides[team].team.medical as f64;
+            let day = stakes[team];
             let w = inj.weeks;
             // The plays he sits before he goes back in; None out for the game.
             let mut off: Option<f64> = None;
             match inj.kind {
                 InjuryKind::Concussion => {
-                    if !self.rng.chance(c.caught) {
+                    if !self.rng.chance(sideline::caught(c.caught, staff)) {
                         inj.plays_on = true;
-                    } else if !c.no_same_day && self.rng.chance(super::rules::Concussion::BACK_BEFORE.0) {
+                    } else if !c.no_same_day
+                        && self.rng.chance(sideline::back_before_rule(super::rules::Concussion::BACK_BEFORE.0, day))
+                    {
                         off = Some(if self.rng.chance(super::rules::Concussion::BACK_BEFORE.1) {
                             1.0 + self.exp(2.0)
                         } else {
@@ -6518,16 +7273,22 @@ impl<'a> Game<'a> {
                 }
                 InjuryKind::Acl | InjuryKind::Achilles | InjuryKind::Fracture => {}
                 _ => {
-                    if self.rng.chance(clamp(0.15 + 0.035 * tough - 0.12 * w, 0.0, 0.95)) {
+                    if self.rng.chance(sideline::play_on(w, tough, day, staff)) {
                         inj.plays_on = true;
                     } else {
-                        let logit = BACK_A - BACK_B * w + BACK_TOUGH * (tough - 10.0);
-                        if self.rng.chance(1.0 / (1.0 + (-logit).exp())) {
-                            off = Some(1.0 + self.exp(OFF_BASE + OFF_WEEKS * w));
+                        // The staff's read of how long it will keep him out:
+                        // as likely too long as too short, closer the better
+                        // its trainers and doctors (no MRI on a sideline).
+                        let read = w * self.rng.log_normal(sideline::read_spread(level, staff));
+                        if self.rng.chance(sideline::logistic(sideline::back_logit(read, tough, day))) {
+                            off = Some(1.0 + self.exp(OFF_BASE + OFF_WEEKS * read));
                         }
                     }
                 }
             }
+            // Where the head coach's hold on him, once he is cleared, keeps
+            // him out (`sideline_returns`).
+            let bar = if off.is_some() { self.rng.next() } else { 1.0 };
             let side = &mut self.sides[team];
             if inj.plays_on {
                 side.hurt[inj.p] = Some(inj.kind);
@@ -6536,7 +7297,7 @@ impl<'a> Game<'a> {
                 if let Some(off) = off {
                     let at = n + off.min(9999.0) as u32;
                     let entry = Some(worse.unwrap_or(self.res.injuries.len()));
-                    side.sideline[inj.p] = Some(Sideline { at, from: n, injury: entry, check: None });
+                    side.sideline[inj.p] = Some(Sideline { at, from: n, injury: entry, check: None, bar });
                 }
             }
             match worse {
@@ -6562,7 +7323,8 @@ impl<'a> Game<'a> {
             self.sides[team].out[p] = true;
             if !c.removal_sits {
                 let at = n + (CHECK_OFF + self.exp(5.0)) as u32;
-                self.sides[team].sideline[p] = Some(Sideline { at, from: n, injury: None, check: Some(entry) });
+                let bar = f64::INFINITY;
+                self.sides[team].sideline[p] = Some(Sideline { at, from: n, injury: None, check: Some(entry), bar });
             }
         }
     }
@@ -6592,14 +7354,28 @@ impl<'a> Game<'a> {
 
     /// The men whose time on the sideline is up go back in (engine gaps
     /// item 3), before the next snap: hurt, he plays on what he has
-    /// (`InjuryKind::hampers`); cleared after a concussion check, whole.
+    /// (`InjuryKind::hampers`); cleared after a concussion check, whole. A
+    /// hurt man his staff cleared stays out while the head coach reads the
+    /// game as decided (`sideline::hold`, on the score and the clock), and
+    /// goes back in if it comes alive again.
     fn sideline_returns(&mut self) {
         let n = self.n;
+        let level = self.s.rules.level;
+        let (left, len) = (self.game_left(), 4.0 * self.rules().quarter);
         for k in 0..2 {
+            let hold = sideline::hold(level, garbage::comeback_z(self.diff(k), left, len));
             for i in 0..self.sides[k].sideline.len() {
                 let Some(s) = self.sides[k].sideline[i] else { continue };
                 if n < s.at {
                     continue;
+                }
+                if let Some(e) = s.injury {
+                    // Held out: no need to risk him.
+                    let held = hold > s.bar;
+                    self.res.injuries[e].1.held = held;
+                    if held {
+                        continue;
+                    }
                 }
                 self.sides[k].sideline[i] = None;
                 self.sides[k].out[i] = false;
@@ -6855,6 +7631,8 @@ impl<'a> Game<'a> {
         r.helped = res.notes.helped;
         r.missed_tackles = res.notes.missed.clone();
         r.broke_down = res.notes.broke_down.clone();
+        r.doubled = res.notes.doubled.clone();
+        r.motor = res.notes.motor.clone();
         // A sack with no rusher on the quarterback (he went down in the
         // pocket to a tackle) goes to the man who tackled him.
         r.sackers = if res.notes.sackers.is_empty() && res.result == R::Sack {
@@ -6873,6 +7651,8 @@ impl<'a> Game<'a> {
         r.blocks = res.notes.blocks.clone();
         r.rush_wins = res.notes.rush_wins.clone();
         r.rush_moves = res.notes.rush_moves.clone();
+        r.eyes_on_blitz = res.notes.eyes_on_blitz.clone();
+        r.weighed = res.notes.weighed.clone();
         r.craft = res.notes.craft.clone();
         r.line = res.notes.chart.clone();
         r.tend = res.notes.tend;
@@ -7141,7 +7921,7 @@ impl<'a> Game<'a> {
         let clock_running_at_snap = self.running;
         let _ = clock_running_at_snap;
         let dur = res.duration;
-        self.tick(dur);
+        self.tick_play(dur);
         // An untimed down (engine gaps item 22): an accepted foul on the
         // period's last timed down that the book extends it for, or a
         // double foul, when the down goes on (no score, no change of the
@@ -7423,7 +8203,7 @@ impl<'a> Game<'a> {
             }
             r.epa = ep(self.down, self.togo, self.x) - r.ep_before;
             self.stats.book(&r);
-            self.running = ready.is_some();
+            self.running = ready.is_some() && !self.warned_in_play;
             self.after_snap_clock(&r, ready);
             return r;
         }
@@ -7515,63 +8295,47 @@ impl<'a> Game<'a> {
                 ready = Some(BALL_SPOTTED);
             }
         }
-        self.running = !stop || ready.is_some();
+        // A warning that came during the play stops the clock until the
+        // snap.
+        self.running = (!stop || ready.is_some()) && !self.warned_in_play;
         self.after_snap_clock(&r, ready);
         r
     }
 
     /// Time from the end of one play to the next snap, and timeouts. `ready`:
     /// the seconds of it before the clock starts again on the ready signal.
-    fn after_snap_clock(&mut self, _r: &PlayRecord, ready: Option<f64>) {
+    fn after_snap_clock(&mut self, r: &PlayRecord, ready: Option<f64>) {
         let o = self.poss;
         let sit = self.situation();
-        // Defense trailing late: stop the clock with a timeout.
+        // The defense stops the clock (the clock between snaps, GAPS.md):
+        // after a play that leaves it running, a defense that hasn't given
+        // up and has a timeout calls one as real NFL defenses do, by the
+        // time left in the half, in the fourth quarter by how far it trails
+        // and whether the offense has a new set of downs, before halftime
+        // by the next down and whether the play was a run (an offense
+        // running late in the half is playing it out). Real defenses wait
+        // for the two-minute warning and spend their timeouts after it:
+        // the engine's called them from 3:00 whatever the score, the
+        // fourth quarter's at 70-85% of plays, the second's at about a
+        // third, so a run at 2:36 before halftime was followed by a snap
+        // 4 s later. A sharper staff stops it more readily (`TIMEOUT_GM`).
         if self.running && !self.ot && (self.quarter == 4 || self.quarter == 2) {
             let d = 1 - o;
-            let trailing =
-                self.diff(d) < 0 || (self.quarter == 2 && self.half_left() < 90.0 && self.diff(d) <= 0 && false);
-            let gm = self.sides[d].team.staff.game_management;
-            if trailing
-                && !self.sides[d].coach.read.concede
-                && self.quarter == 4
-                && self.half_left() < 180.0
-                && self.sides[d].timeouts > 0
-                && self.rng.chance(clamp(0.4 + 0.03 * gm, 0.4, 0.98))
-            {
-                self.sides[d].timeouts -= 1;
-                self.running = false;
-                self.recover(0.02);
-                let left = self.sides[d].timeouts;
-                self.log(d, format!("Timeout to stop the clock ({left} left)."));
-                return;
-            }
-        }
-        // The defense saves time for its own drive before halftime (engine
-        // gaps item 17: real NFL defenses called 1.35 timeouts a game in the
-        // second quarter's last 4:00, in 75% of games; the engine's none).
-        // After a play in bounds from 3:00 to 0:25 that leaves the other
-        // side on third or fourth down, or on second when it is playing the
-        // half out, a defense that hasn't given up stops the clock; a
-        // sharper staff does it more readily (proposed, not confirmed: a
-        // chance of `Q2_STOP` and 0.02 a point of game management, 0.1 to
-        // 0.7).
-        if self.running && !self.ot && self.quarter == 2 {
-            let d = 1 - o;
-            let left = self.half_left();
-            let gm = self.sides[d].team.staff.game_management;
-            if (self.down >= 3 || !sit.half_go && self.down >= 2)
-                && left > 25.0
-                && left <= 180.0
-                && self.sides[d].timeouts > 0
-                && !self.sides[d].coach.read.concede
-                && self.rng.chance(clamp(Q2_STOP + 0.02 * gm, 0.1, 0.7))
-            {
-                self.sides[d].timeouts -= 1;
-                self.running = false;
-                self.recover(0.02);
-                let left = self.sides[d].timeouts;
-                self.log(d, format!("Timeout to save time for the half ({left} left)."));
-                return;
+            let run = matches!(r.kind, PlayType::Run | PlayType::Scramble);
+            let warning = self.rules().two_minute_warning;
+            let base =
+                tables::real_defense_timeout(self.quarter, self.half_left(), self.diff(o), self.down, run, warning);
+            if base > 0.0 && self.sides[d].timeouts > 0 && !self.sides[d].coach.read.concede {
+                let gm = self.sides[d].team.staff.game_management - super::rules::coach_norm(self.rules().level);
+                if self.rng.chance(calling::lean_odds(base, TIMEOUT_GM * gm)) {
+                    self.sides[d].timeouts -= 1;
+                    self.running = false;
+                    self.recover(0.02);
+                    let left = self.sides[d].timeouts;
+                    let why = if self.quarter == 2 { "save time for the half" } else { "stop the clock" };
+                    self.log(d, format!("Timeout to {why} ({left} left)."));
+                    return;
+                }
             }
         }
         self.pace = 1.0;
@@ -7582,8 +8346,17 @@ impl<'a> Game<'a> {
             return;
         }
         let gap = if sit.hurry() {
-            // Offense trailing late uses a timeout after an in-bounds play.
-            if self.sides[o].timeouts > 0 && self.half_left() < HURRY_STOP && self.rng.chance(0.75) {
+            // The offense in the hurry-up stops the clock after a play in
+            // bounds as real NFL offenses do: rarely before 1:00, then
+            // more and more (`tables::real_offense_timeout`; it called one
+            // after 75% of such plays from 1:40, real 8-13% to 1:00, and
+            // so spent them with time to spare). Not when the chains have
+            // stopped it (college and high school first downs): it starts
+            // again on the ready signal, and the offense is at the line by
+            // then (proposed, not confirmed).
+            let warning = self.rules().two_minute_warning;
+            let p = tables::real_offense_timeout(self.quarter, self.half_left(), warning);
+            if ready.is_none() && self.sides[o].timeouts > 0 && p > 0.0 && self.rng.chance(p) {
                 self.sides[o].timeouts -= 1;
                 self.running = false;
                 let left = self.sides[o].timeouts;
@@ -7614,7 +8387,7 @@ impl<'a> Game<'a> {
             || self.sides[o].coach.read.ease > 0.0
             || (self.quarter == 2 && self.half_left() < 120.0 && !sit.half_go)
         {
-            38.0
+            RUN_DOWN
         } else if self.user_is(o) && self.tempo != Tempo::Normal {
             // Your tempo (topic 5).
             if self.tempo == Tempo::Hurry {
@@ -7807,6 +8580,7 @@ impl<'a> Game<'a> {
                 H::Exchange => " on the handoff",
                 H::Pitch => " on the pitch",
                 H::Reach => " reaching for the line",
+                H::Muff => " muffing the kick",
                 H::Hit => "",
             };
             let after = if note.out {
@@ -8951,6 +9725,7 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         n: 0,
         after_turnover: false,
         two_min_warned: false,
+        warned_in_play: false,
         ran_off: 0.0,
         untimed: false,
         pace: 1.0,
@@ -9308,6 +10083,28 @@ fn same_group(pos: Position, sp: Spot) -> bool {
 enum ReturnFlag {
     Spot(f64, String),
     Safety(String),
+}
+
+/// What the flags on a punt from before the ball changed hands leave (item
+/// 21, `punt_flags`).
+enum PuntFlag {
+    /// None taken: the return's own flags as before (`return_fouls`).
+    Return,
+    /// The punt wiped out (`kick_replay`): the down again from the line
+    /// (offsetting fouls), or the foul taken marked from the previous spot.
+    Replay(Option<(Foul, fouls::Marked)>),
+    /// Ruled on with the return's flags: the receiving team's ball at a spot.
+    Ret(Option<ReturnFlag>),
+}
+
+/// One way to take a flag on a punt (item 21): the result, the previous
+/// spot's penalty, or the receiving team's ball at a spot (its frame) with
+/// the yards marked from `from`.
+#[derive(Clone, Copy)]
+enum Take {
+    Result,
+    Replay(usize, fouls::Marked),
+    Spot(usize, f64, f64),
 }
 
 /// A kicker's chance to make a field goal from a distance on an ordinary

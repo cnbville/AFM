@@ -779,6 +779,7 @@ fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed: u32) -> Pe
         regular_talent: super::ethnicity::regular_talent(z),
         visibility: 0.0,
         sit_out: 0.0,
+        hs_transfers: 0,
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,
@@ -2312,7 +2313,7 @@ pub(crate) fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
             if r <= 3 && seasons >= 2 && ovr < crate::career::NFL_LEVELS.starter {
                 bias -= 2.0 * gm.impatience;
             }
-            if dy < gm.since {
+            if !gm.drafted(dy) {
                 bias -= 2.0 * gm.not_my_guy;
             }
         }

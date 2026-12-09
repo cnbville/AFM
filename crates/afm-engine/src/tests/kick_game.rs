@@ -84,3 +84,139 @@ fn a_kickoff_fair_catch_names_its_catcher_and_is_no_return() {
     }
     assert!(fair > 0, "no kickoff was fair caught in 12 games");
 }
+
+/// A muffed punt is a live ball (engine gaps, the muff): the punting team
+/// falls on some and the return team keeps others, the punting team never
+/// runs with one, and a muff keeps its loose ball on the play log without
+/// being a fumble in the box score.
+#[test]
+fn a_muffed_punt_is_a_live_ball() {
+    use crate::game::sim::FumbleHow;
+    use crate::game::{PlayType, quick_game};
+    let (mut muffs, mut kept, mut lost) = (0, 0, 0);
+    for level in [Level::NFL, Level::FBS] {
+        let teams = synthetic_league(level, 32, 21);
+        for g in 0..100u64 {
+            let h = (g as usize * 7) % 32;
+            let a = (g as usize * 11 + 3) % 32;
+            let a = if a == h { (a + 1) % 32 } else { a };
+            let res = quick_game(&teams[h], &teams[a], level, 4_500_000 + g);
+            for p in res.stats.plays.iter().filter(|p| p.kind == PlayType::Punt && p.tend.muffed && !p.nullified) {
+                muffs += 1;
+                let note = p.fumble.expect("a muff keeps its loose ball");
+                assert_eq!(note.how, FumbleHow::Muff, "{}", p.why);
+                assert!(p.fumbled.is_none() && !p.fair_catch, "{}", p.why);
+                assert!(p.why.contains("muffed"), "{}", p.why);
+                match p.recovered.map(|id| p.side_of(id) == Some(p.offense)) {
+                    Some(true) => {
+                        lost += 1;
+                        assert_eq!(note.ran, 0.0, "the punting team ran with a muff: {}", p.why);
+                    }
+                    Some(false) => kept += 1,
+                    None => {}
+                }
+            }
+        }
+    }
+    assert!(muffs >= 15, "only {muffs} muffed punts in 200 games");
+    assert!(lost >= 3 && kept >= 3, "the punting team fell on {lost} of {muffs} muffs, the return team on {kept}");
+}
+
+/// The staff's kickoff call reads its returner, its leg, the book and its
+/// habit: a dangerous returner gets the touchback more often, a leg that
+/// can't reach the end zone drops it short with hang, a book where the fair
+/// catch is the spot of the catch makes the hang kick worth more, and a
+/// staff that likes it kicks it more (engine gaps item 19's follow-on).
+#[test]
+fn the_staffs_kickoff_call_reads_the_returner_the_leg_and_the_book() {
+    use crate::attributes::Attr;
+    use crate::game::Rules;
+    use crate::game::kicking::{KickTeams, kick_call};
+    use crate::game::sim::Mood;
+    use crate::rng::Rng;
+    let teams = synthetic_league(Level::FBS, 2, 31);
+    let kicker = teams[0].players.iter().position(|p| p.position == Position::K).expect("a kicker");
+    let mut kick_on = vec![kicker];
+    kick_on.extend((0..teams[0].players.len()).filter(|&i| i != kicker).take(10));
+    let ret_on: Vec<usize> = (0..11).collect();
+    let energy = [vec![1.0; teams[0].players.len()], vec![1.0; teams[1].players.len()]];
+    let hurt = [vec![None; teams[0].players.len()], vec![None; teams[1].players.len()]];
+    let placed = |kick: &[crate::game::GamePlayer], ret: &[crate::game::GamePlayer], year: i32, lean: f64| {
+        let k = KickTeams {
+            kick,
+            ret,
+            kick_on: kick_on.clone(),
+            ret_on: ret_on.clone(),
+            snapper: 0,
+            holder: 0,
+            energy: [&energy[0], &energy[1]],
+            hurt: [&hurt[0], &hurt[1]],
+            mood: Mood::default(),
+            kick_deep: 0.0,
+            style: 0,
+            surprise: false,
+        };
+        let rules = Rules::for_year(Level::FBS, year, false);
+        let mut rng = Rng::new(5);
+        let n = 4000;
+        (0..n).filter(|_| kick_call(&k, &rules, &Conditions::default(), 0.0, lean, false, &mut rng) != 1).count() as f64
+            / n as f64
+    };
+    let (kick, ret) = (&teams[0].players[..], &teams[1].players[..]);
+    let base = placed(kick, ret, 2025, 0.0);
+    let mut fast = ret.to_vec();
+    for a in [Attr::Speed, Attr::Elusiveness] {
+        let v = fast[0].attrs.get(a);
+        fast[0].attrs.set(a, (v + 20.0).min(99.0));
+    }
+    let mut weak = kick.to_vec();
+    weak[kicker].attrs.set(Attr::KickPower, 20.0);
+    let danger = placed(kick, &fast, 2025, 0.0);
+    let short_leg = placed(&weak, ret, 2025, 0.0);
+    let spot_rule = placed(kick, ret, 2017, 0.0);
+    let likes = placed(kick, ret, 2025, 2.0);
+    assert!(base > 0.1 && base < 0.7, "typical staff places {base:.3}");
+    assert!(danger < base, "a dangerous returner: {danger:.3} against {base:.3}");
+    assert!(short_leg > 0.9, "a leg that can't reach the end zone: {short_leg:.3}");
+    assert!(spot_rule > base, "fair catch at the spot: {spot_rule:.3} against {base:.3}");
+    assert!(likes > base, "a staff that likes the hang kick: {likes:.3} against {base:.3}");
+}
+
+/// Where a kickoff comes down by the book (kickoff lane, 2026-12-09): in
+/// high school (NFHS) a kick that breaks the plane of the goal line is dead
+/// for a touchback, so nobody returns one out of the end zone, where a
+/// college returner may; and the weaker high school leg comes down short of
+/// the college one.
+#[test]
+fn kickoffs_follow_each_levels_book() {
+    use crate::game::{PlayType, quick_game};
+    let mut length = [0.0f64; 2];
+    for (n, level) in [Level::HS, Level::FBS].into_iter().enumerate() {
+        let teams = synthetic_league(level, 24, 91);
+        let (from, mut kicks, mut deep) = (if level == Level::HS { 40.0 } else { 35.0 }, 0, 0);
+        for g in 0..12 {
+            let res = quick_game(&teams[2 * g], &teams[2 * g + 1], level, 4_600_000 + g as u64);
+            let mut after_safety = false;
+            for p in res.stats.plays.iter().filter(|p| !p.nullified) {
+                let free = std::mem::replace(&mut after_safety, p.safety);
+                if p.kind != PlayType::Kickoff || free || p.call != "kickoff" {
+                    continue;
+                }
+                kicks += 1;
+                length[n] += p.kick_distance;
+                let land = 100.0 - from - p.kick_distance;
+                if land >= -0.5 {
+                    continue;
+                }
+                deep += 1;
+                let returned = p.returner.is_some() && !p.touchback && !p.fair_catch;
+                if level == Level::HS {
+                    assert!(p.touchback && !returned, "a high school kick into the end zone came out: {}", p.why);
+                }
+            }
+        }
+        assert!(kicks > 100 && deep > 0, "{level:?}: {kicks} kickoffs, {deep} into the end zone");
+        length[n] /= kicks as f64;
+    }
+    assert!(length[0] + 8.0 < length[1], "high school kicks {:.1} yards, college {:.1}", length[0], length[1]);
+}

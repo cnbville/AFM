@@ -18,10 +18,12 @@ CRUMBS.capitalpecking = "Pecking order";
 const cpkOrd = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 >= 11 && n % 100 <= 13) || n % 10 > 3 ? 0 : n % 10]}`;
 
 screens.capitalpecking = async () => {
-  let x;
-  try { x = await api("capital_pecking", {}); } catch (e) {
+  // Not your seat's page is an answer (`none`, why); a call that failed
+  // is the page's own error (pageFailed).
+  let x = await api("capital_pecking", {});
+  if (x.none) {
     title("Pecking order", "");
-    return `<div class="pad sl cpk"><section class="cpk-card"><div class="cpk-k">Capital</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
+    return `<div class="pad sl cpk"><section class="cpk-card"><div class="cpk-k">Capital</div>${stEmpty("", esc(x.none))}</section></div>`;
   }
   title("Pecking order", x.program);
   const head = `<div class="cpk-top"><div class="cpk-t"><div class="cpk-k">Capital · ${esc(x.program)}</div><h1>Pecking order</h1></div><small class="cpk-dim">${esc(dateText(x.today))}</small></div>`;

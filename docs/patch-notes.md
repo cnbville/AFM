@@ -8,6 +8,122 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.852 (9 Dec, shipped): strip sacks: the passer buried under the rusher, blockers' eyes on their man (engine gaps item 22) (PR #890), high school points a play: team lines, kicks and drives against MaxPreps' (engine gaps topic F) (PR #901), the passer's movement under pressure: the step up, the slide and the break-out (the pocket lane) (PR #897)
+**TLDR:** 3 changes ship together. Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time. High school points a play: team lines, kicks and drives against MaxPreps' (engine gaps topic F) Plus 1 more below.
+- Strip sacks: the passer buried under the rusher, blockers' eyes on their man (engine gaps item 22) (PR #890): Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time.
+- A quarterback stripped on a sack grabs for the ball as he lands, but can't chase it with a rusher on top of him. (PR #890)
+- Linemen in pass protection no longer fall on a ball behind their backs they never saw come out. (PR #890)
+- Defenders scoop and run back more strip sacks, and a few more go the distance. (PR #890)
+- Fumbled snaps go to the defense a little more often, as in real games. (PR #890)
+- High school points a play: team lines, kicks and drives against MaxPreps' (engine gaps topic F) (PR #901): no summary in the PR
+- The passer's movement under pressure: the step up, the slide and the break-out (the pocket lane) (PR #897): Quarterbacks now move in the pocket the way real ones do: they step up, slide away from the rush and break out when it closes, so pressure ends in more scrambles, throwaways and escapes, and a poised passer with good pocket feel shows it.
+- A passer steps up under an edge rusher and slides away from pressure up the middle. (PR #897)
+- When the pocket caves he breaks out to the open side, if he's quick enough to get there first. (PR #897)
+- A passer who slips a sack can spin out and keep the play alive. (PR #897)
+- Pocket feel decides how early he moves; poise decides whether his eyes stay downfield while he does. (PR #897)
+- More scrambles and throwaways, and the slower passers take more sacks. (PR #897)
+- Look at: the play-by-play of a game with a strip sack, and the fumbles lost in your season stats. (PR #890) a game's play-by-play for scrambles and throwaways, and how your quarterback's pocket presence and composure change his sacks. (PR #897)
+
+## 0.2.849 (9 Dec, shipped): a better passer or back never costs points: the free man's wait, the feed and the zone read's throw (value model gaps) (PR #898), muffed punts are live balls at the real rate (PR #886), families choose a high school for football at 14 (HS2) (PR #902)
+**TLDR:** 3 changes ship together. Quarterbacks who can run and backs who can catch now help their team the way they should. A fast or calm passer no longer gives away sacks for nothing, and college zone reads keep their quick throw. A muffed punt is now a real scramble for the ball, and it happens about as often as in the NFL. Watch for the punting team pouncing on a dropped punt deep in your end. Plus 1 more below.
+- A better passer or back never costs points: the free man's wait, the feed and the zone read's throw (value model gaps) (PR #898): Quarterbacks who can run and backs who can catch now help their team the way they should. A fast or calm passer no longer gives away sacks for nothing, and college zone reads keep their quick throw.
+- A fast quarterback no longer waits on a free rusher just because he's quick, so his legs win games instead of costing them. (PR #898)
+- A calm quarterback no longer takes extra sacks for staying calm. (PR #898)
+- A back who stays in to block or sells a play fake is no longer the passer's first look, so a good receiving back stops pulling throws away from open receivers. (PR #898)
+- College zone reads can carry a quick throw, the three-way option of real spread offenses. (PR #898)
+- Muffed punts are live balls at the real rate (PR #886): A muffed punt is now a real scramble for the ball, and it happens about as often as in the NFL. Watch for the punting team pouncing on a dropped punt deep in your end.
+- A returner who drops a punt starts a live loose ball: both teams chase it, and whoever gets there first comes up with it. (PR #886)
+- The punting team can only fall on it, but the return team can scoop it up and run, unless the returner had waved for a fair catch. (PR #886)
+- A muff that rolls out of bounds stays with the return team, and one that goes into the end zone is a touchback. (PR #886)
+- Muffs come at the NFL's rate, more often in the wind and less under a roof, and sure-handed returners muff fewer. (PR #886)
+- The play-by-play says what came of each muff. (PR #886)
+- Families choose a high school for football at 14 (HS2) (PR #902): The best young players now bunch at the strong programs, as real ones do: families pick a high school for football at 14.
+- A good 14-year-old's family weighs the football programs it can reach, not just the zone school. (PR #902)
+- Private powers, a city's choice of schools and a family move into a stronger school's zone are all real routes. (PR #902)
+- Money, distance, a settled home and a strong local coach keep most boys at home. (PR #902)
+- The best boys go first, and a crowded program sends the next family elsewhere. (PR #902)
+- Look at: a mobile quarterback's scrambles and sacks, and how often your back is targeted. (PR #898) punts fielded deep in your own end on a windy day. (PR #886) the top recruits' high schools in your state, and how many share a school. (PR #902)
+
+## 0.2.846 (9 Dec, shipped): let the sideline's call read the medical staff, the stakes and the score (PR #882)
+**TLDR:** Sideline calls on hurt players now read the trainers, the game and the stakes, so a star with a sore ankle is likelier to come back in a playoff game and stays on the bench in a blowout.
+- Every staff's trainers and team doctors read an injury as well as they can: a sharp medical staff sends back the right men, a thin one misreads more. (PR #882)
+- A playoff game or a close game late makes a staff and its players more willing to go back in. (PR #882)
+- With the game decided, a man cleared to return is held out, and the halftime report says so. (PR #882)
+- A high school without an athletic trainer catches fewer concussions than one with a full-time trainer. (PR #882)
+- Look at: the halftime report of a blowout, and who comes back in a close playoff game. (PR #882)
+
+## 0.2.845 (9 Dec, shipped): double-team tally and the star edge's A/B arm (measures only) (PR #883), real high school game counts and the high school differences design (engine gaps F, items 9-10) (PR #889), kickoff fair catch: the returner's own call (engine gaps item 19) (PR #888), and 6 more
+**TLDR:** 9 changes ship together. Double-team tally and the star edge's A/B arm (measures only) Real high school game counts and the high school differences design (engine gaps F, items 9-10) Plus 7 more below.
+- Double-team tally and the star edge's A/B arm (measures only) (PR #883): no summary in the PR
+- Real high school game counts and the high school differences design (engine gaps F, items 9-10) (PR #889): no summary in the PR
+- Kickoff fair catch: the returner's own call (engine gaps item 19) (PR #888): Kick returners now make their own fair catch call on kickoffs. A smart returner takes the free 25 when the coverage is on top of him and brings it out when he has room.
+- A kickoff returner signals for a fair catch by reading how long the kick hangs and how close the coverage is, not by a coin flip. (PR #888)
+- His decision making, his appetite for risk, the score, your kick return rule and your kneel orders all shape the call. (PR #888)
+- Where a fair catch only keeps the ball at the catch, as in high school, he signals only when a high, short kick brings the coverage right onto him. (PR #888)
+- Mis-hit kickoffs now come off low like real line drives, so they are returned for real yardage instead of being smothered. (PR #888)
+- match_check: each level's own real run-length curve (engine gaps item 29) (PR #894): no summary in the PR
+- Kneels and the two-minute warning as real teams have them (engine gaps item 27) (PR #892): The end of close games now plays out like real football: teams ahead take a knee only when it really ends the game, and the two-minute warning stops the clock the way it does on Sundays.
+- A team ahead no longer kneels on fourth down and hands the ball back with time left. (PR #892)
+- Teams wait for the two-minute warning before they start kneeling, and run real plays until then. (PR #892)
+- A play that runs through the two-minute warning keeps the time it used, and the clock stays stopped until the next snap. (PR #892)
+- Goal-line runs: the goal line is every run fit's last line (PR #887): Goal-line runs now play like the real thing: backs push for the last yard instead of being dropped behind the line by defensive backs flying in.
+- Corners and safeties near the goal line play their run fits instead of crashing into the backfield. (PR #887)
+- Linebackers meet the runner at the goal line on every down, not in the end zone. (PR #887)
+- Runs from inside the 5 lose yards about as often as in the NFL, and third-and-goal runs from the 1 score at about the real rate. (PR #887)
+- Runs from 6 to 10 yards out no longer score too easily. (PR #887)
+- High school rosters follow enrollment (high school differences lane HS1) (PR #893): High schools now carry the number of players their size gives them. A small-town school dresses a lean roster, and a big suburban school fields a deep program with JV and freshman teams.
+- A school's football players follow its enrollment: about 30 at a 200-student school, about 135 at a 2,700-student school. (PR #893)
+- Small schools field a bigger share of their boys, as real ones do when they need nearly every boy who comes out. (PR #893)
+- Every school in the world is big enough to play 11-player football (at least 105 students). (PR #893)
+- In older saves, the change arrives with each new freshman class. (PR #893)
+- The throw's miss: deep balls at the real rate, and defenders play the ball off target (PR #891): Deep balls now land like real ones. A 40-yard shot is caught about as often as in the NFL, and when it sails, the safety over the top or the corner trailing can make a play on it.
+- Long throws are completed at real rates for their depth, so an accurate deep passer's long game shows. (PR #891)
+- A ball thrown off target is no longer nobody's: the nearest defenders can break it up or pick it. (PR #891)
+- A defender in front of a throw picks it when it comes right to him, not at the end of his reach. (PR #891)
+- College and high school arms still miss deep more than the pros', as weaker arms really do. (PR #891)
+- Completion over expected stays centred on each level's passers. (PR #891)
+- Let AI staffs choose kickoffs: deep, a hang kick or a squib (engine gaps item 19's follow-on) (PR #900): Kickoffs now look like real college and NFL kickoffs: staffs drop many short of the goal line with hang and make the returner decide, instead of booming everything through the end zone.
+- AI staffs choose each kickoff: deep for a touchback, a high kick short of the goal line, or a squib before halftime. (PR #900)
+- They kick away from a dangerous returner and trust a fast cover team more. (PR #900)
+- Every head coach has his own kickoff habit that stays with him. (PR #900)
+- More fair catches and more returns from inside the 10. (PR #900)
+- Look at: your returner's fair catches in a college game's play-by-play, and how your kick return rule changes them. (PR #888) the last two minutes of a game you lead. (PR #892) your runs inside the 5 and the rushing touchdowns in the box scores. (PR #887)
+- Docs and tooling merged too, no game change: High school differences: record the overnight go on HS1-HS5 (PR #895); Infractions design: rules broken, found out and punished (logic gap lane L9) (PR #899).
+
+## 0.2.836 (9 Dec, shipped): timeouts at the right moments (PR #884)
+**TLDR:** The end of each half now plays out like real football: teams use their timeouts when real coaches do, so the clock and the drama feel right.
+- A defense that trails late waits for the two-minute warning before it stops the clock, and how far behind it is matters. (PR #884)
+- Offenses in the two-minute drill save their timeouts for the last minute instead of spending them right away. (PR #884)
+- Before halftime, defenses stop the clock to get the ball back at the real moments. (PR #884)
+- Sharp game managers still stop the clock a little more readily. (PR #884)
+- Look at: the last minutes of a close game's halves in the play-by-play. (PR #884)
+
+## 0.2.835 (9 Dec, shipped): re-injury: a hurt or healing part goes again more easily and for longer (engine gaps item 17) (PR #885)
+**TLDR:** Playing through an injury is now a real gamble. A hurt or healing body part can go again, and the second time keeps a player out longer than the first.
+- A player who plays on hurt, or goes back in after the trainers look at him, risks making the same injury worse. (PR #885)
+- For a few weeks after a player returns from an injury, that spot is likelier to go again, in games and in practice, at every level. (PR #885)
+- Rushing a player back early now carries the real risk: the less it has healed, the likelier it goes again. (PR #885)
+- A concussion a player keeps playing on takes longer to heal. (PR #885)
+- The trainers' notes, the game page and the team doctor tell you when it is the same injury again. (PR #885)
+- Value tables measured again: FBS, FCS, NFL, HS on engine 0813060 [skip ci]
+- Look at: Ask the team doctor about a hurt player before you rush him back. (PR #885)
+
+## 0.2.834 (9 Dec, shipped): coach life CL7: AI coaches' stress, health and families on a move (PR #880), coach life CS1: the You page and Home's strip (PR #881)
+**TLDR:** 2 changes ship together. Other coaches now live under the same pressure you do. Losing and a hot seat wear on them, some end up on medical leave or step away, and their families weigh on whether they'll move across the country, even for you. Meet yourself: a new Your life page shows how you are, your week's evenings, your people and your story, and Home now shows your energy and your next night at home.
+- Coach life CL7: AI coaches' stress, health and families on a move (PR #880): Other coaches now live under the same pressure you do. Losing and a hot seat wear on them, some end up on medical leave or step away, and their families weigh on whether they'll move across the country, even for you.
+- Rival head coaches and coordinators carry stress through the season, and a bad stretch can end in a health scare. (PR #880)
+- A coach on medical leave misses games while his staff's best man runs the team or calls his plays. (PR #880)
+- After a doctor's warning a coach may rest the season, coach on, or step down and open his job. (PR #880)
+- A coach with a teenager in high school, a wife settled in town or a family still settling in is harder to hire away, and he'll tell you why when he says no. (PR #880)
+- Coach life CS1: the You page and Home's strip (PR #881): Meet yourself: a new Your life page shows how you are, your week's evenings, your people and your story, and Home now shows your energy and your next night at home.
+- Your life sits beside Profile under Your career: stress, energy and home in words, which way each is heading and why. (PR #881)
+- See this week's evenings at a glance, and send yourself home tonight when your staff can take the night's work. (PR #881)
+- Your partner, children, parents and old friends in words, with what your partner remembers of you lately. (PR #881)
+- Coming up shows dates, the wedding, anniversaries and birthdays; your life keeps every move, wedding, birth and loss by year. (PR #881)
+- A strip on Home shows your energy, tonight and your next night at home. (PR #881)
+- Look at: your inbox and the news for coaches on leave, and the reasons a coach gives when he turns down your offer. (PR #880) Your career, then Your life. (PR #881)
+- Docs and tooling merged too, no game change: GAPS.md: coach life CL6's gaps (PR #879).
+
 ## 0.2.832 (8 Dec, shipped): fix main's four failing Full tests at their causes (PR #873), coach life CL6: your family in the program (PR #878)
 **TLDR:** 2 changes ship together. When you call a game yourself, your defense now calls the other team's last-second Hail Mary too. Your family is now part of your program: your partner hosts recruits' families on official visits, your players eat at your table on Thanksgiving, and your son can grow up to play for you.
 - Fix main's four failing Full tests at their causes (PR #873): When you call a game yourself, your defense now calls the other team's last-second Hail Mary too.

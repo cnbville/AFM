@@ -1,0 +1,339 @@
+# Infractions: rules broken, found out and punished (logic gap lane L9)
+
+Design round, 2026-12-09, thread "Design the NCAA infractions layer" (logic gap lane L9; Cain said yes to lanes L1-L9 on 2026-12-08 and asked not to be asked what real life settles). Everything below is how rules are really broken, found and punished at each level as of December 2026, and in each era of the hidden history. Every size is proposed, not confirmed, until the measure (IF0, IF9) lands it. Lane IF0 (the rule book, the real targets and `infractions_check`) built 2026-12-09 (`calendar/infractions.rs`, `crates/afm-tools/src/infractions.rs`, `data/real-world/infractions.json`; how it works in `docs/reference/how-it-works/infractions.md`); nothing in the world reads the book yet, so no result changed.
+
+## What it does in the game
+
+Anyone in the world can break a rule: you, your assistants, a booster, a player, a parent, an agent, a rival's staff, an NFL front office. Whether they do depends on who they are and the pressure they're under. Whether it comes out depends on who knows and whether they would tell. What happens next is each level's real process, and the real penalties land in the world's own systems.
+
+What you see, seat by seat:
+
+**College**
+- Your recruiting coordinator calls a receiver at another school who hasn't entered the portal. You don't know. The kid mentions it to his position coach, that school's compliance office calls yours, and your director asks whether you'll self-report. Months later the NCAA's negotiated resolution: a year of probation, a $25,000 fine, a one-week ban on calls in the January window, fewer official visits, and a one-game suspension and one-year show-cause for him. You aren't charged, because your office can show you taught the rules and watched (North Dakota, June 2026).
+- A booster offers a five-star's family money outside NIL Go. You can take it, turn it down, or tell compliance. If he pays anyway and it comes out, it's your program's case too.
+- An investigator sits down with you and your staff. What each man says is weighed against what she already has. A lie she can prove is its own Level I violation (Ohio State's Jim Tressel, 2011: a five-year show-cause).
+- A big case costs the athletics budget a fine, cuts official visits by a quarter, sits the head coach for games and shows cause to coaches for years (Michigan, August 2025).
+- Rivals' cases reach you as rumors first, then as news. Recruits hear rivals use yours against you.
+
+**High school**
+- A volunteer assistant talks a boy from across town into transferring. A rival coach files a complaint. The state association rules within weeks: the opener forfeited, the head coach suspended for games and fined $500, the volunteer banned for a year (Millard South, Nebraska, 2025).
+- Falsified residency forms cost a Texas school its seven wins and its coach two years (W.W. Samuell, 2025).
+- Practice outside the state's dates costs practices (built).
+
+**NFL**
+- Your general manager's people talk terms with a free agent before the negotiating window. A leaked call costs a fifth-round pick and fines (Falcons, 2024). Courting a star under contract costs a first-rounder and the owner's suspension (Dolphins, 2022).
+- Bounties (Saints, 2012: the head coach out a season), filming signals (Patriots, 2007: a first-round pick), a payroll error (49ers, 2024: a fifth-round pick), practice over the CBA's limits (built), betting (a receiver out a season, 2022).
+
+## Why: what's built and the root cause
+
+| What's built | Where | How it's found | What it costs |
+|---|---|---|---|
+| Rogue boosters pay recruits (FBS, before July 2021 only) | `world/ncaa.rs` | a yearly roll on four years of payments (`DETECTION_SCALE`: $500,000 found 6% of years) | one scholarship per $15,000 (3 to 30, over three seasons), a bowl ban from $100,000, a show-cause by dollars, the head coach named one time in four |
+| Practice outside the rules (your seat) | `training/offseason.rs`, `found_out`, `penalty` | 30%, 20% or 15% a week by level | practices lost, fines by level |
+| A star bought before the portal (C15) | `world/folk/backchannel.rs` | leaks one time in eight; a ghost transfer found one time in three | a lawsuit settlement from 2025; the 2026 ghost transfer penalty |
+| A transfer steered to your high school (C18) | same | ruled two times in five | a year's sit-out, your standing |
+| An agent's first word (C19) | same | leaks one time in ten | a fifth-round pick and fines |
+| The compliance director | `persona/office/rules.rs` | none | answers in talks; no department, acts on nothing |
+| Show-cause orders | `world/coach.rs`, `world/staff.rs` | none | ends a coach's college job |
+| Letters and a story | `lane_core/mail/compliance.rs`, `storylines/catalogue.rs` | none | none |
+
+The cause: every feature that touches a rule made up its own flat odds and its own penalty. Nothing reads who knows about a break or whether they would tell. There is no shared record of acts, cases or process. Cases happen only at FBS, and from July 2021 nobody in the world breaks a rule at all. In real life, 2025 brought the NCAA 348 leads, 75 Division I cases, 44 Level I and II resolutions and 2,233 Division I Level III cases.
+
+The same missing layer shows up elsewhere:
+- Custom promises: a promise the era forbids carries no risk (`custom-promises.md`).
+- Ground: money outside the rules is "a rules case" once found (`ground/race.md`); a forbidden ask "becomes a case" (`ground/placement.md`).
+- People: coaches' NCAA cases and cover-ups (`people.md`, trouble).
+- GAPS, "Rivals on your own men before they enter": the tampering every staff does before a window.
+
+## Decided before
+
+- **World topics 2 and 8 (October 2026):** "No consequences for powerhouses" (Raichel: "no, it's gonna be too hard to regulate") and tampering "never punished". Later builds already punish both in part (C15, C18, C19, the rogue boosters). This layer replaces both, since state associations and the NCAA really do punish both (Cain agreed 2026-12-09).
+- **World topic 8's warning:** "Yes, but give clear warnings in game". Every act you choose comes with one.
+- **Calendar topic 11:** off-field changes come only from a fixed list, and adding to it needs Cain's OK. The layer starts from December 2026's real rules. Cain added three pending changes to the list on 2026-12-09 ("Cain's answer" at the end); nothing else changes.
+- **People (section 6):** NCAA cases and cover-ups for coaches; show-cause orders are built.
+- **Ground:** rivals pay too, and you hear it as rumors you can't prove; found out, it's a case.
+- **Custom promises:** a forbidden promise is still a promise to him; the card says it's against the rules.
+- **Sandbox** (`world/sandbox.rs`): a rule you switched off for yourself is not a violation, and no-fire still holds.
+
+## How it really works (December 2026)
+
+### College: the NCAA
+
+**Levels.** Since August 2013:
+- **Level I:** a serious threat to integrity: cash or benefits for recruiting, booster involvement the staff knew of, academic fraud, unethical conduct (lying), failure to cooperate, lack of institutional control, intentional acts.
+- **Level II:** more than a minimal advantage: failure to monitor, impermissible contact, several recruiting or eligibility violations.
+- **Level III:** inadvertent, isolated, minimal: a bump, an extra call, a contact in a dead period.
+
+Before 2013 cases were major or secondary. A repeat major case within five years could bring the "death penalty" (SMU football, 1987, the only one).
+
+**Who and what (2025).** Assistant coaches 31% of the people involved, sport staff 21%, players 16%, head coaches 15%, administrators 7%. Betting 33% of Level I and II violations, recruiting 32%, academics 10%, financial aid 8%. Football 9% of those cases (men's basketball 26%). A fifth of all possible violations were self-reported.
+
+**The process.**
+
+| Step | What happens | Real size |
+|---|---|---|
+| Lead | a self-report, a tip, a rival school, the press, a paper trail | 348 leads in 2025 |
+| Investigation | enforcement interviews people and asks for records; refusing is failure to cooperate (Bylaw 19.2; players too in tampering cases since June 2026) | 75 Division I cases opened in 2025, about 6 months each; 63 closed without allegations |
+| Allegations | a notice of allegations, then about 5 months to agree on the path | |
+| Resolution | negotiated resolution (facts and penalties agreed; no appeal, no precedent), summary disposition, written record or a contested hearing; the selection step ended in October 2026 (Proposal 2026-69) | 2025: 39 negotiated (about 1 month), 1 summary (7), 1 written record (6), 3 hearings (10 months) |
+| Decision | level, then classification (aggravated, standard, mitigated) from the factors, then penalties from the guidelines' table | 2024-25: 30 Division I decisions; Level I 6 (2 aggravated, 4 mitigated), Level II 24 (2, 8 and 14) |
+| Appeal | to the Infractions Appeals Committee, contested cases only | none decided in 2024-25 |
+| Probation | a monitor and yearly reports; a new case inside it is a repeat case | Level I 3.2 years on average, Level II 1.4 |
+| Level III | the NCAA staff, with the conference; a letter in weeks | 2,233 Division I cases in 2025 (3,284 in all three divisions), with 95 coaching suspensions, 56 of them head coaches |
+
+**Head coach responsibility** (Bylaw 11.1.1.1): a head coach is presumed responsible for his staff's violations unless he shows he promoted compliance and monitored them. North Dakota's head coach was not penalized in 2026 for that reason.
+
+**Penalties.**
+
+| Penalty | The rule now | Real cases |
+|---|---|---|
+| Fine | $25,000 to $50,000 plus up to 10% of the sport's budget (2024) | Tennessee 2023: $8 million; Michigan 2025: over $20 million with the conversions |
+| Postseason ban | exemplary cooperation removes it in most cases (August 2024); none in 2024-25; since House, converted into a fine of the lost postseason revenue | USC 2010: two years; Ohio State: the 2012 season |
+| Scholarships | cut over several years before July 2025; since, a fine of the scholarships' cost | USC 2010: 30; Tennessee 2023: 28 over five years; Michigan 2025: 10% of a year's scholarship cost |
+| Recruiting limits | official visits, unofficial visit bans, call and text bans, fewer evaluation days or coaches on the road | Michigan 2025: official visits down 25%, a 14-week ban on recruiting calls; North Dakota 2026: one week of the January window |
+| Show-cause | 1 to 10 years or more; since January 2024 a school that hires him takes restrictions of its own | average 6.1 years at Level I, 1.9 at Level II; Pruitt 6, Stalions 8, Harbaugh 10 |
+| Suspension | games, and since 2024 the activities between them | Michigan's Moore three games; a ghost transfer half a season |
+| Vacated wins | when ineligible men played (every such case in 2024-25) | USC's 2005 Orange Bowl, Ohio State's 2010 season, Tennessee's 11 wins |
+| Disassociation | a booster or collective cut off | Florida State 2024: the booster three years, the collective one |
+| Probation | 1 to 5 years | Tennessee 5, Michigan 4, Florida State 2, North Dakota 1 |
+| Players | sit games and repay; betting on your own team ends a college career | the NCAA's reinstatement guidelines (2023) |
+
+**The House era (from July 1, 2025).**
+- Schools pay players directly under a cap. Third-party deals over $600 go through NIL Go, the College Sports Commission's clearinghouse (built: `nil_go_reviews`). A deal not cleared and paid anyway can cost a player his eligibility. Since August 2026, refusing to give the Commission enough information is grounds to refuse the deal (Proposal 2026-63).
+- The Commission investigates cap evasion and pay disguised as NIL, and sends warning letters. It has opened investigations into several power programs over alleged cap evasion.
+- The agreement that would bind schools to the Commission's rulings needs all 68 power schools to sign. The Big 12 was the first conference to sign in full; as of December 2026 the agreement isn't in force, and the Commission works without it. Postseason bans for the worst NIL breaches were agreed in principle and still wait on NCAA bylaws.
+
+**2026's other changes.**
+- Ghost transfers (enrolling without entering the portal) bring an automatic penalty for transfers from February 25, 2026: the head coach sits half a season and the school pays 20% of the sport's budget.
+- In January the Board told enforcement to charge impermissible contact with significant penalties and to publish the count of cases.
+- A tampering "engagement period" (talks with contactable players in a set window before each portal window) went back to the task force in August.
+- The reasonable-person standard for tampering cases (Proposal 2026-39) was tabled in October.
+- In October: a neutral administrator for disputes during an investigation (2026-70), and approved negotiated resolutions usable as a guide for later ones (2026-71).
+- Betting stays banned for players and staff. A change letting them bet on pro sports passed in October 2025 and was rescinded in November.
+
+**Time limit.** Four years before the notice of inquiry, except a pattern, a willful act, or a violation still going on.
+
+### High school: the state associations
+
+- Each state's association (UIL, CIF, FHSAA, GHSA, NSAA and the rest) writes its own rules: transfers and sit-outs (in `data/real-world/hs_states.csv`), undue influence (recruiting a boy to transfer), residency forms, practice dates and limits, NIL where it's allowed (built), ineligible players.
+- A case starts with a complaint: a rival coach, a parent, the old school. The association asks the school, and its director or board rules within weeks. Appeals go to the board, and some families go to court.
+- 2025's cases:
+
+| School | What | Penalty |
+|---|---|---|
+| Millard South (Neb.) | a volunteer assistant's undue influence | the opener forfeited; head coach games and $500; the volunteer a year |
+| Turlock (Calif.) | undue influence (CIF Bylaw 510) | five players out for the season; an assistant suspended |
+| The First Academy (Fla.) | players who weren't enrolled | every win forfeited; the coach banned a season and docked $5,000 |
+| W.W. Samuell (Tex.) | falsified forms | the coach two years and probation; seven 2024 wins forfeited |
+| Roosevelt (Wash.) | ineligible players | a postseason ban; games in 2023 and 2024 vacated |
+
+### NFL: the league office
+
+- The commissioner disciplines clubs, coaches, executives, owners and players. League investigators interview people; rulings come in weeks or months; appeals go to the commissioner (players under the CBA's Article 46).
+- The rules: anti-tampering (the negotiating window opens two days before free agency), the cap and contract filing, the CBA's practice limits (built), the integrity of the game (video, bounties, the ball, injury reports), gambling, personal conduct.
+
+| Club | What | Penalty |
+|---|---|---|
+| Patriots 2007 | filming signals | a 2008 first-round pick; $500,000 for Belichick, $250,000 for the club |
+| Saints 2012 | bounties | Payton out a season, the coordinator indefinitely; two second-round picks; $500,000 |
+| Patriots 2015 | footballs below pressure | Brady four games; a first- and a fourth-round pick; $1 million |
+| Dolphins 2022 | tampering with Brady and Payton | a 2023 first and a 2024 third; Ross suspended to October and fined $1.5 million |
+| Falcons 2024 | Cousins and two others, before the window | a 2025 fifth; $250,000; the GM $50,000 |
+| 49ers 2024 | a payroll accounting error | a 2025 fifth forfeited; a fourth moved back |
+| Calvin Ridley 2022 | betting on NFL games | suspended a season |
+
+## The design
+
+### IN1. One rule book for every level and era
+- One table of rules. Each rule has its level, its era (the day it starts and ends), what it covers, who it binds (school or club, staff, player, booster, agent, family), its usual level (I, II or III; a state's or a league policy's own scale), and what moves it up or down (money, intent, a pattern, a cover-up).
+- It joins the calendar's rule books by era (`calendar/rules.rs`), so the hidden history runs its own era's book. Pay to a recruit is a major case in 1995. An NIL inducement in 2022 is a violation, but its enforcement stops with the February 2024 injunction. Pay outside NIL Go is the Commission's matter from July 2025.
+- High school rules come by state: `hs_states.csv` gains undue influence, residency and penalty ranges, with a source on each (IF7).
+
+### IN2. Acts come from people
+- An act is a rule broken by a person, stored once: who, which rule, when, the other party, who was there, what it gained (dollars, a recruit, hours), and whether it goes on.
+- **You** break a rule only by your own choice. Every pick that breaks one says so first: the rule, what it risks and who would know. The built ones (C15, C18, C19, practice past the limits, the outside-the-rules picks) become acts.
+- **Everyone else** acts by makeup, pressure and chance:
+  - Makeup: honesty and professionalism hold a man back; greed and ambition push him (`persona/makeup.rs`).
+  - Pressure: a hot seat, a recruiting race lost to a school that pays, a contract year, a booster's money waiting.
+  - Chance: what the era's money and rules allow (a booster with cash before 2021, a collective near the cap after 2025, a portal window coming).
+- Who does what follows the real record: assistants and recruiting staff most (contacts, inducements, tampering), boosters (pay, a job for a parent), players (betting, extra benefits, selling gear, an agent's money), families and handlers (asking for money or a job), head coaches less often but in the biggest cases, NFL front offices (tampering) and coaches (practice, injury reports).
+- Level III acts are mostly mistakes. A weak compliance office means more of them.
+- The rogue boosters' yearly roll becomes donors' own acts (Capital's donors already carry honesty and meddling). The NIL era gets its own acts (pay outside NIL Go, revenue share disguised as NIL, tampering), so the world doesn't stop cheating in 2021.
+
+### IN3. Who knows, and who tells
+- Every act has knowers: the man who did it, the other side (the recruit, his family, the booster), anyone there, anyone told later. Each carries it like a secret in the people stores (`persona/memory.rs`, `Secret`, `Unseen`) and passes it on by his makeup (`persona/stores.rs`, `spread`).
+- A knower tells when a reason outweighs his ties. Reasons: honesty, a grudge (fired, benched, the recruit who went elsewhere, the booster cut off, a divorce), his own exposure (telling first to save himself), money (a book, a lawsuit), and time and distance (Miami's booster Nevin Shapiro told it all from prison in 2011). Loyalty and his own part in it hold him.
+- Where it surfaces, each its own channel:
+  - your compliance office (self-reports)
+  - a knower who goes to the NCAA, the league or the association
+  - a rival school whose player was contacted
+  - the press (an investigation, a leaked call)
+  - a paper trail: NIL Go flags a deal, a transcript sent to compliance (how North Dakota's came out), a contract filed with the league, eligibility certification, a betting monitor's alert
+  - law enforcement (the FBI's basketball case, 2017)
+- More knowers and a longer run make it likelier to come out. A ghost transfer from February 2026 is on the portal's record, so it always comes out.
+
+### IN4. Your compliance office
+- A department beside the other support departments (`support-departments.md`): a director and staff by level and money (proposed, not confirmed: Power 4 6 to 12 people, Group of 5 3 to 6, FCS 1 to 3; at high school the athletic director; in the NFL the club's football administration and cap office).
+- It **teaches**: fewer Level III mistakes by your staff.
+- It **watches**: it logs calls, visits, deals and hours, and catches an act before it becomes a pattern.
+- It **reports**: Level III right away; anything bigger after asking you.
+- In a case it carries your cooperation: records kept, people made available. Exemplary cooperation lifts a postseason ban in most cases, and a record of teaching and watching rebuts head coach responsibility.
+- You choose how much to back it (money and your staff's time) and whether to listen to it.
+
+### IN5. The case
+- One store of cases at every level: the acts in it, its stage and dates, the people, the evidence, the path, the findings and the penalties.
+- College follows the real steps and sizes above, by era: major and secondary before August 2013, levels after; negotiated resolutions from 2019; the Commission's own desk for NIL and the cap from July 2025.
+- Most leads die, most cases end in a negotiated resolution, and Level III ends in a letter within weeks.
+- The factors come from what happened. Aggravating: a pattern, a cover-up, the head coach involved, a repeat case inside probation. Mitigating: a self-report, quick action (the man let go), exemplary cooperation, a working compliance office.
+- The four-year limit holds, except for a pattern or a willful act.
+
+### IN6. Your part
+- **Before:** the warning on every pick that breaks a rule.
+- **When you learn of a break** (your office, a player, a rumor): self-report, handle it inside (let the man go, suspend him), or sit on it. Sitting on it is a choice the case can find later, and a cover-up is its own Level I (Tressel 2011; Michigan 2025, where the committee found "overwhelming" evidence of one).
+- **In the case:** the investigators' interviews are live talks, each person played as himself (live talks v3). Your men answer by their makeup and what they know, and you can ask them to cooperate. Lying about what she can prove is unethical conduct; refusing is failure to cooperate. You pick the path: agree or contest.
+- **After:** who serves a suspension, how the fine is paid, how to recruit through the limits.
+- **Your job:** the decision reaches your athletic director, president, donors and the press. A Level I or II finding is cause in most head coach contracts. A show-cause shuts college jobs for its years, not high school or NFL ones (Harbaugh went to the Chargers).
+
+### IN7. Penalties through the world's systems
+
+| Penalty | Lands in |
+|---|---|
+| Fine | the athletics budget (`world/finance`), and the donors' mood in the drive |
+| Postseason ban | bowl and playoff selection; in the eras that allowed it, upperclassmen may transfer without sitting (USC 2010, Penn State 2012) |
+| Scholarships or their cost | each era's limits (`scholarship_rules`, `roster_limits`), or a fine from July 2025 |
+| Recruiting limits | visits, contact and evaluation days, calls in the portal windows, Ground's weeks |
+| Show-cause | coach hiring; a school that hires him takes restrictions |
+| Suspension | game day (the interim calls it), and talks and practice in between |
+| Vacated wins | the record books (the games stay played; the wins come off) |
+| Probation | the program's record; a new case inside it is a repeat case |
+| Disassociation | Capital's donors and the NIL collective |
+| Player penalties | eligibility and the depth chart |
+| High school forfeits, bans, fines | the schedule, standings, playoffs and your seat |
+| NFL picks, fines, suspensions | the draft order, club money, the sideline |
+
+### IN8. Ripples
+- Recruits and families weigh probation, the head coach's future and what rivals say about it.
+- Staff leave before a decision; a show-caused man's college job ends.
+- Donors split: some close their wallets, some rally against the NCAA; a booster cut off stops giving.
+- Bosses and the press react through people and the case's story (`storylines`, `ncaa_case`).
+- A coach's name carries his cases (`coach.reputation`), and hiring reads it.
+
+### IN9. The Commission (from July 2025)
+- NIL Go clears deals (built). The layer adds what happens to a deal not cleared and paid anyway, the Commission's investigations into cap evasion and disguised pay, its warning letters, and its referrals to NCAA enforcement.
+- Its powers stay as they are in December 2026 until its participation agreement takes effect, one of the three changes Cain added to the calendar's fixed list ("Cain's answer").
+
+### IN10. High school
+- State associations by state: complaints from rivals and parents, rulings within weeks, penalties by state (forfeits, coach suspensions, fines, postseason bans, a boy ruled ineligible).
+- C18 and the high school practice cases move onto it.
+- The AI's high schools play by the same rules, so a powerhouse that pulls transfers through undue influence faces its association (replaces world topic 2; Cain agreed 2026-12-09).
+
+### IN11. The NFL
+- The league office by policy: tampering (C19 moves onto it), the cap and contracts, practice (built), the integrity of the game, injury reports, gambling and conduct.
+- Investigations, the commissioner's ruling and appeals to him; penalties in picks, fines and suspensions at their real sizes.
+
+### IN12. The AI on the same rules
+- Every program's, club's and high school's people act, know and tell by the same rules, and their cases run the same process. You hear rivals' cases first as rumors (Ground's rule), then as news.
+
+### IN13. History
+- The hidden years run each era's rule book and process, so a world has its own past: a program on probation in 2026, a coach whose show-cause is still running. Real cases are never copied.
+- The world's found cases by year and level sit at the real counts from the NCAA's database (LSDBi), and repeat cases are as rare as real.
+
+### IN14. Screens
+- **IS1, Compliance:** your office's director and staff, what they watch, the calendar's dead and quiet periods, Level III reports, the risks you carry, and your era's rules in plain words.
+- **IS2, the case:** its timeline, the allegations, the people, your choices, the penalties and where each one lands.
+- **IS3, the world's cases** in the Data section: every case by year, level, school and penalty, the NFL's rulings and the states' rulings.
+- Letters (`mail/compliance.rs`), news and talks carry the rest.
+
+## What it replaces (IF1)
+
+Each built piece moves onto the one store first, with a test that the world plays the same on every seed. Then its own lane replaces the flat roll.
+
+| Built piece | Becomes |
+|---|---|
+| Rogue boosters (`world/ncaa.rs`) | donors' acts (IF2), knowers (IF3), the case and each era's penalties (IF5) |
+| Practice cases (`training/offseason.rs`) | your acts, found by knowers and your office |
+| C15's leak and ghost transfer | tampering acts; a ghost transfer always found from February 2026 |
+| C18's ruling | the association's case (IF7) |
+| C19's leak | the league's case (IF8) |
+| The compliance director | the head of the office (IF4) |
+| Show-cause orders | case penalties, with the 2024 rule for a school that hires him |
+| Letters and the story | the case's letters and story |
+
+Two era fixes come with IF5: a case decided after July 2025 turns a scholarship cut into a fine of the scholarships' cost (today `ncaa_case` still cuts scholarships), and a postseason ban follows each era's rule.
+
+## The measure (IF0)
+
+- `infractions_check` on a small world: acts by kind, level and era; the share found and how; leads, cases, paths and time; decisions by level and class; penalties and their sizes; show-causes; repeat cases; coaches let go for cause; yours and the AI's apart.
+- Real targets in `data/real-world/infractions.json`, each with its source: the 2025 enforcement figures and the 2024-25 annual report above, plus football's major, Level I and Level II cases by year from the NCAA's database (LSDBi), pulled in IF0.
+- **Built in IF0 (2026-12-09):** the book (`calendar/infractions.rs`: 31 rules, 18 NCAA, 2 Commission, 4 association, 7 NFL; `grade` by era; `process` by date; `era_days`; the pending changes 13-15 named on the rules they'd change), the targets and `infractions_check` (`book`, `eras`, `real`, `world`). The targets came from the NCAA's own annual reports for 2023-24 and 2024-25 and the August 2026 Level III standard penalties. LSDBi itself (web.ncaa.org, web3.ncaa.org) is blocked from the cloud, so football's cases by year are not in the file; in their place, football's share of the two years' decisions (about 6 to 7 a year in all divisions, computed) and a decade's FBS count read through a search summary (53 of 120 FBS schools with a major case in 2001-2010, every sport). The days the process changed are real to the month; a day the sources don't give is proposed, not confirmed. Not run on a world in this lane (no world runs without Cain's cost yes).
+- Acts never found can't be counted in real life. Proposed, not confirmed: about half of Level I and II acts come out within the four years, and most Level III mistakes are caught by an office. The act rates are then set so the found counts land on the real ones.
+
+## Lanes (proposed, not confirmed; each in its own thread)
+
+| Lane | What | Results change |
+|---|---|---|
+| IF0 | the rule book table, the real targets and the measure | no |
+| IF1 | one store; the built pieces moved onto it | no (a same-results test) |
+| IF2 | acts from people | yes |
+| IF3 | knowers and leaks | yes |
+| IF4 | the compliance office | yes |
+| IF5 | the case and penalties at college, with the Commission's desk | yes |
+| IF6 | your part: warnings, interviews as live talks, choices, your job | yes, your seat |
+| IF7 | high school associations | yes |
+| IF8 | the NFL league office | yes |
+| IF9 | history and the world measure | a world run, needs Cain's yes on cost |
+| IS1-IS3 | the screens | no |
+
+- Order: IF0 and IF1 first; IF2 and IF3 together; IF4; IF5; then IF6, IF7 and IF8 side by side; IF9 last. Each screen comes after the lane it shows.
+- Saves: a save keeps the cases its history recorded. New acts start the day the lanes land.
+
+## Sizes to set (all proposed, not confirmed)
+
+| Size | Set by |
+|---|---|
+| Act rates by makeup, pressure and chance | the found counts against real (IF0, IF9) |
+| A knower's chance to tell, by reason | the share found and how it surfaces (self-reports a fifth) |
+| Office sizes and catch rates | real staff counts by level; Level III counts |
+| The share never found | about half of Level I and II (above) |
+| Penalty sizes | inside the real ranges above, by level and class |
+| Time for each step | the real averages above |
+
+## Left out, in `GAPS.md`
+
+- **Courts that stop a case.** The February 2024 injunction is in the era's rule book as history, but new suits, state attorneys general and families going to court against an association's ruling aren't modelled.
+- **Criminal cases.** Law enforcement is a channel that finds an act, but charges, trials and sentences (the FBI's 2017 basketball case) aren't modelled.
+
+## The question asked
+
+**Which pending real changes can happen in a career after 2026?** Calendar topic 11 keeps off-field rules fixed unless Cain adds a change to the list. Three are pending in real life as of December 2026:
+
+| Change | Where it stands | What it would change | Pick |
+|---|---|---|---|
+| The Commission's agreement takes effect | needs all 68 power schools to sign; the Big 12 was the first to sign in full | its rulings bind schools; postseason bans for the worst NIL breaches | yes, a small yearly chance |
+| An engagement period before each portal window | sent back to the task force, August 2026 | talks with contactable players become legal in a set window; earlier contact stays a case | yes |
+| The reasonable-person standard for tampering | tabled, October 2026 | enforcement can charge tampering on circumstantial evidence, so more cases are found | yes |
+
+Each comes through its real process (signatures, a Board or Cabinet vote), with the yearly chance set when its lane is built.
+
+## Cain's answer
+
+2026-12-09, 12:43 UTC: "agree", to the reply that asked this question with the pick "yes to all three" and told him the layer replaces world topics 2 and 8.
+
+- **Yes to all three pending changes.** They join calendar topic 11's fixed list as items 13, 14 and 15 (`docs/design/calendar.md`). Each yearly chance is proposed, not confirmed, and set when its lane is built (IF5 for the Commission's agreement, IF2 and IF5 for the engagement period and the tampering standard).
+- **World topics 2 and 8 are replaced.** High school powerhouses face their state association's cases (IF7), and tampering is a case at every level (IF2, IF5, IF8). `docs/design/world.md` marks both.
+- **Still proposed, not confirmed:** every size in this doc, the lane cut and the order.
+
+## Sources
+
+- NCAA, "Inside the Infractions Process", calendar year 2025 (January 2026), and the Divisions I, II and III 2024-25 Infractions Annual Report.
+- NCAA Division I Board of Directors reports (January, June and August 2026) and the Division I Cabinet report (October 2026).
+- North Dakota decision, June 2026: [NCAA](https://ncaaorg.s3.amazonaws.com/infractions/decisions/Jun2026INF_FinalNRNorthDakota.pdf), [Fox Sports](https://www.foxsports.com/articles/cfb/ncaa-hands-north-dakota-1year-probation-for-tampering-violations-by-assistant-coach-travis-stepps).
+- Michigan, August 2025: [Michigan Athletics](https://mgoblue.com/news/2025/8/15/football-ncaa-makes-ruling-on-michigan-scouting-and-recruiting-case), [CBS Sports](https://www.cbssports.com/college-football/news/michigan-sign-stealing-penalties-jim-harbaugh-10-year-show-cause-hefty-fines-among-ncaa-punishments).
+- Tennessee, July 2023: [Sports Illustrated](https://www.si.com/college/2023/07/14/tennessee-football-fined-8-million-jeremy-pruitt-200-violations).
+- Florida State, January 2024: [CBS Sports](https://www.cbssports.com/college-football/news/ncaa-imposes-significant-sanctions-on-florida-state-for-nil-related-recruiting-violations).
+- 2024 penalty changes: [January](https://www.ncaa.org/news/2024/1/10/media-center-division-i-council-approves-changes-to-infractions-penalties), [June](https://www.ncaa.org/news/2024/6/26/media-center-division-i-council-adopts-changes-to-infractions-penalties.aspx).
+- Ghost transfers, 2026: [NCAA](https://www.ncaa.org/news/media-center-di-cabinet-adopts-new-rules-to-address-ghost-transfers-for-all-sports/), [Fox Sports](https://www.foxsports.com/articles/cfb/ncaa-approves-suspensions-for-coaches-and-fines-for-schools-that-take-ghost-transfers).
+- The College Sports Commission: [On3, the Big 12 signs](https://www.on3.com/news/big-12-becomes-first-power-four-conference-to-sign-csc-participation-agreement/), [CBS Sports, cap evasion investigations](https://www.cbssports.com/college-football/news/multiple-power-four-programs-face-college-sports-commission-investigations-over-alleged-nil-cap-evasion/), [Front Office Sports](https://frontofficesports.com/article/college-sports-commission-enforce-nil-rules-without-legal-backing/).
+- Betting on pro sports: [Front Office Sports, approved](https://frontofficesports.com/ncaa-approves-plan-to-let-d-i-college-athletes-bet-on-pro-sports/), [SwimSwam, rescinded](https://swimswam.com/?p=971654).
+- High school, 2025: [Millard South](https://www.on3.com/high-school/news/nsaa-penalized-millard-south-neb-due-to-act-of-undue-influence), [Turlock](https://www.aol.com/news/players-ineligible-coach-suspended-latest-152717459.html), [The First Academy](https://www.on3.com/high-school/news/florida-high-school-football-coach-suspended-for-2025-season), [W.W. Samuell](https://www.on3.com/high-school/news/texas-high-school-football-coach-receives-two-year-suspension-for-falsifying-players-residency-documents), [Roosevelt](https://www.on3.com/high-school/news/washington-high-school-football-team-punished-for-recruiting-violations).
+- NFL: [Falcons 2024](https://www.nfl.com/news/nfl-docks-falcons-2025-fifth-round-pick-fines-club-250k-for-violating-anti-tampering-policy), [Dolphins 2022](https://www.cbssports.com/nfl/news/2024-nfl-draft-dolphins-still-being-punished-for-tom-brady-tampering-and-it-will-cost-them-a-pick-this-year); the Patriots (2007, 2015), Saints (2012), 49ers (2024) and Ridley (2022) rulings from the league's announcements.

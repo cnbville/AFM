@@ -3,7 +3,8 @@
 //! the build plan `docs/design/calendar-build-plan.md`.
 //!
 //! This module holds the pure calendar: dates and real anchors per year, the
-//! rule books by era and the 12 agreed off-field changes, events with their
+//! rule books by era and the 12 agreed off-field changes, the infractions
+//! rule book by level and era (`infractions`, lane IF0), events with their
 //! loudness, pending answers, weather from climate, and the recruiting
 //! periods. The world (`world::clock`) runs on it one day at a time.
 
@@ -13,6 +14,7 @@ pub mod contact;
 pub mod data;
 pub mod date;
 pub mod events;
+pub mod infractions;
 pub mod rules;
 pub mod text;
 pub mod weather;

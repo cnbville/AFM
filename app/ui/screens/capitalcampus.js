@@ -19,10 +19,12 @@ CRUMBS.capitalcampus = "Campus";
 const CC = { said: "", compare: true };
 
 screens.capitalcampus = async () => {
-  let x;
-  try { x = await api("capital_campus", {}); } catch (e) {
+  // Not your seat's page is an answer (`none`, why); a call that failed
+  // is the page's own error (pageFailed).
+  let x = await api("capital_campus", {});
+  if (x.none) {
     title("Campus", "");
-    return `<div class="pad sl cc"><section class="cc-pb"><div class="cc-lab">Capital</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
+    return `<div class="pad sl cc"><section class="cc-pb"><div class="cc-lab">Capital</div>${stEmpty("", esc(x.none))}</section></div>`;
   }
   title("Campus", x.program);
   const said = CC.said ? `<div class="cc-said"><b>${esc(CC.said)}</b></div>` : "";

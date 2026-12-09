@@ -28,6 +28,7 @@ pub mod roster_fit;
 pub mod rules;
 pub mod scrimmage;
 pub mod sheet;
+pub mod sideline;
 pub mod sim;
 pub mod stats;
 pub mod synthetic;

@@ -114,11 +114,28 @@ pub struct PlayRecord {
     /// frames only; never written (minor bug 317, `film::tape`).
     #[serde(skip)]
     pub rush_moves: Vec<(u32, Move)>,
+    /// The backs whose eyes read a blitzer for the pickup, on plays that keep
+    /// frames only; never written (`film::tape`, `Notes::eyes_on_blitz`).
+    #[serde(skip)]
+    pub eyes_on_blitz: Vec<u32>,
+    /// Every pass blocker with each rush move his block was weighed against,
+    /// on plays that keep frames only; never written (`film::tape`,
+    /// `Notes::weighed`).
+    #[serde(skip)]
+    pub weighed: Vec<(u32, Move)>,
     /// Who broke down or squared up in front of the ball carrier to tackle
     /// him, on plays that keep frames only; never written (`film::tape`,
     /// `Notes::broke_down`).
     #[serde(skip)]
     pub broke_down: Vec<u32>,
+    /// Who had two blockers on him at once, on plays that keep frames only;
+    /// never written (`film::tape`, `Notes::doubled`).
+    #[serde(skip)]
+    pub doubled: Vec<u32>,
+    /// Every man whose Motor the play read, on plays that keep frames only;
+    /// never written (`film::tape`, `Notes::motor`).
+    #[serde(skip)]
+    pub motor: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4, the
     /// tape tags): (player, craft, -1 lost the rep, 0 in play, +1 won it).
     /// Read when the game ends, never stored (a game log or save stays the
@@ -225,6 +242,12 @@ pub struct PlayRecord {
     /// coverage from it. 0 in zone, on kicks and on plays kept before.
     #[serde(default, skip_serializing_if = "is_zero_u16")]
     pub in_man: u16,
+    /// Who rushed keeping contain on his side at the snap, on the same
+    /// order as `rushed`: the engine reads a contain man's bend in his
+    /// get-off and at the passer (`Sim::engage`, `scrimmage::sack_check`),
+    /// and the tape shows it from here. Never written.
+    #[serde(skip)]
+    pub contain: u16,
     /// Each pass rusher's first contact with a blocker, in seconds after
     /// the snap: the get-off the Data section shows.
     #[serde(default)]
@@ -245,7 +268,8 @@ pub struct PlayRecord {
     /// The play's first fumble (engine gaps items 4-7): how the ball came
     /// out, how far the man who came up with it took it and whether it
     /// went out of bounds; `recovered` is who came up with it. None on
-    /// almost every play.
+    /// almost every play. A muffed punt keeps both (`FumbleHow::Muff`) but
+    /// no `fumbled`: a muff is no fumble in the box score.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fumble: Option<super::sim::FumbleNote>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -329,7 +353,11 @@ impl PlayRecord {
             laterals: 0,
             rush_wins: Vec::new(),
             rush_moves: Vec::new(),
+            eyes_on_blitz: Vec::new(),
+            weighed: Vec::new(),
             broke_down: Vec::new(),
+            doubled: Vec::new(),
+            motor: Vec::new(),
             craft: Vec::new(),
             busts: Vec::new(),
             freelance: Vec::new(),
@@ -363,6 +391,7 @@ impl PlayRecord {
             pressure_at: 0.0,
             rushed: 0,
             in_man: 0,
+            contain: 0,
             contact: Vec::new(),
             moving: false,
             out_of_pocket: false,
@@ -805,10 +834,24 @@ pub const KICK_PUNT: &str = "punt";
 pub const KICK_FG: &str = "field goal";
 pub const KICK_TRY: &str = "extra point";
 pub const KICK_BACK_UP: &str = "delay of game to back up the punt";
+/// A punt, field goal or try a flag during it wiped out (item 21): the
+/// down played again or marked from the previous spot.
+pub const KICK_PUNT_FLAG: &str = "punt, no play";
+pub const KICK_FG_FLAG: &str = "field goal, no play";
+pub const KICK_TRY_FLAG: &str = "extra point, no play";
 
-/// A no-play before a punt, field goal or try (EG5).
+/// A no-play before a punt, field goal or try (EG5), or one a flag during
+/// it wiped out (item 21).
 pub fn kick_no_play(r: &PlayRecord) -> bool {
-    r.kind == PlayType::NoPlay && [KICK_PUNT, KICK_FG, KICK_TRY, KICK_BACK_UP].contains(&r.call.as_str())
+    r.kind == PlayType::NoPlay && kick_call(&r.call)
+}
+
+/// A no-play's call that names a kick (`kick_no_play`), for readers that
+/// have only the call. A kick a flag wiped out keeps the frames of the kick
+/// as it was played (its return, or the loose ball off a block), which
+/// start where the ball comes down or comes loose, not at a snap.
+pub fn kick_call(call: &str) -> bool {
+    [KICK_PUNT, KICK_FG, KICK_TRY, KICK_BACK_UP, KICK_PUNT_FLAG, KICK_FG_FLAG, KICK_TRY_FLAG].contains(&call)
 }
 
 /// Field goal distance bands: under 30, 30-39, 40-49, 50+.
@@ -842,21 +885,23 @@ pub fn fg_band(d: f64) -> usize {
 /// weights read CPOE +1.5 to +3.0), the same day with lane SF9b, the
 /// open-field tackle (the old weights read CPOE +0.0 to +0.5), with
 /// engine gaps lane EG6, the red zone (the old weights read CPOE -0.6 to
-/// -0.1), and 2026-11-22 with lane EG7, the quarterback off script (the old
-/// weights read CPOE -0.5 to +0.3).
+/// -0.1), 2026-11-22 with lane EG7, the quarterback off script (the old
+/// weights read CPOE -0.5 to +0.3), and 2026-12-08 with the throw's miss
+/// lane (the deep ball's miss and the defenders' play on it; the old weights
+/// read CPOE +2.6 to +4.5).
 // Fitted weights: a refit can land one near a named constant.
 #[allow(clippy::approx_constant)]
 pub const XCOMP: [[f64; XCOMP_TERMS]; 5] = [
-    // High school: 24,916 throws, 59.9% complete.
-    [0.8965, -0.0428, -0.2978, -0.7869, -1.1506, -1.6385, -1.9722, -3.4555, -0.8178, 0.0755, 0.2410, -0.2882],
-    // FBS: 38,647 throws, 63.1%.
-    [1.3114, -0.2374, -0.3457, -0.9650, -1.2876, -1.7977, -2.4180, -4.0311, -1.2899, -0.2285, -0.0424, -0.3089],
-    // FCS: 37,099 throws, 62.3%.
-    [1.1313, -0.1109, -0.2421, -0.8474, -1.1868, -1.7498, -2.3435, -4.0699, -1.0933, -0.0934, 0.0207, -0.2920],
-    // Small colleges: 36,468 throws, 63.0%.
-    [1.1483, -0.1332, -0.2955, -0.8139, -1.1935, -1.7926, -2.1503, -3.8197, -1.0646, -0.0348, 0.1695, -0.3388],
-    // NFL: 40,472 throws, 67.0%.
-    [1.6114, -0.3445, -0.3508, -1.0922, -1.2710, -1.5818, -2.1566, -3.3291, -1.7878, -0.6792, -0.3290, -0.1509],
+    // High school: 25,339 throws, 62.8% complete.
+    [1.0009, -0.0135, -0.1597, -0.6518, -0.9257, -1.4753, -1.6240, -2.9117, -0.9059, -0.1209, 0.1134, -0.2257],
+    // FBS: 38,725 throws, 65.8%.
+    [1.3209, -0.1562, -0.1615, -0.7871, -1.0287, -1.3772, -1.8732, -2.9554, -1.2510, -0.3784, -0.0974, -0.2456],
+    // FCS: 37,435 throws, 65.9%.
+    [1.2375, -0.0694, -0.1091, -0.6433, -0.9803, -1.4270, -1.7535, -2.7892, -1.1471, -0.3224, -0.1234, -0.2671],
+    // Small colleges: 36,964 throws, 65.3%.
+    [1.2047, -0.1048, -0.2003, -0.6676, -1.0550, -1.3973, -1.8629, -3.0505, -1.0725, -0.2598, 0.0031, -0.1826],
+    // NFL: 40,057 throws, 68.8%.
+    [1.6065, -0.2473, -0.2484, -0.8704, -1.0534, -1.2762, -1.6929, -2.5001, -1.8157, -0.8305, -0.4597, -0.0855],
 ];
 
 /// How many terms the expected-completion model reads.
@@ -1578,8 +1623,11 @@ impl GameStats {
                     l.punt_in20 += r.inside20 as u32;
                     l.punt_tb += r.touchback as u32;
                 }
+                // A muff is his return only when his side ran with it.
+                let ran = r.return_yards != 0.0 || r.touchdown && !r.turnover;
                 if let Some(pr) = r.returner
                     && !r.fair_catch
+                    && (!r.tend.muffed || ran)
                 {
                     let l = self.line(d, pr);
                     l.pr += 1;

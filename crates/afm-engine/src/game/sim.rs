@@ -671,6 +671,11 @@ pub struct Engagement {
     pub shed_at: Option<f64>,
     /// The rusher already went to his counter move.
     pub countered: bool,
+    /// Seconds a second blocker was on him in this block, a double team
+    /// (the line chart's `Rep::dbl`): it only counts, and nothing in the
+    /// play reads it.
+    #[serde(default)]
+    pub doubled: f64,
     /// The defender's edge as `update_blocks` last worked it out, with the
     /// blocker, helper, move and edge rusher's arc it was for (it reads only
     /// ratings, links and habits that hold all play). Not saved.
@@ -739,6 +744,20 @@ pub enum FoulKind {
     /// An NFL kickoff that lands short of the landing zone (from 2024): the
     /// ball at the receiving team's 40.
     KickoffShort,
+    /// A rusher who gets to the kicker or holder as the ball goes and
+    /// can't pull up, contact short of roughing (item 21, `kicking.rs`): 5
+    /// yards at every level, no automatic first down.
+    RunningIntoKicker,
+    /// A rusher who takes out the kicker's plant leg or knocks the kicker
+    /// or holder down (item 21): 15 yards and an automatic first down at
+    /// every level.
+    RoughingKicker,
+    /// A rusher who drives into the long snapper before he can protect
+    /// himself (item 21): the NFL's unnecessary roughness on a defenseless
+    /// snapper on field goals and tries, college's and the NFHS's roughing
+    /// the snapper in any kick formation; 15 yards and an automatic first
+    /// down.
+    RoughingSnapper,
 }
 
 impl FoulKind {
@@ -766,6 +785,9 @@ impl FoulKind {
             FoulKind::NeutralZone => "neutral zone infraction",
             FoulKind::KickoffOutOfBounds => "kickoff out of bounds",
             FoulKind::KickoffShort => "kickoff short of the landing zone",
+            FoulKind::RunningIntoKicker => "running into the kicker",
+            FoulKind::RoughingKicker => "roughing the kicker",
+            FoulKind::RoughingSnapper => "roughing the snapper",
         }
     }
     /// A personal foul: a hit the league office reviews for a fine, and
@@ -773,9 +795,40 @@ impl FoulKind {
     pub fn personal(self) -> bool {
         matches!(
             self,
-            FoulKind::RoughingPasser | FoulKind::UnnecessaryRoughness | FoulKind::FaceMask | FoulKind::Targeting
+            FoulKind::RoughingPasser
+                | FoulKind::UnnecessaryRoughness
+                | FoulKind::FaceMask
+                | FoulKind::Targeting
+                | FoulKind::RoughingKicker
+                | FoulKind::RoughingSnapper
         )
     }
+}
+
+/// A beaten blocker's chance to grab the man who beat him (topic 4): his
+/// discipline read against his level (`disc`, 1-20) and how badly he is
+/// beaten, technique and hands against the man's (`beat`, rating points),
+/// times the situation's lean (`grab`: 1 on a scrimmage down, more for a
+/// return's beaten blocker in space). A scrimmage block's, a kick
+/// protector's and a jammer's on a gunner (item 21).
+#[inline]
+pub(crate) fn grab_chance(disc: f64, beat: f64, grab: f64) -> f64 {
+    0.044 * (1.7 - disc / 14.0) * clamp(1.0 + 0.012 * beat, 0.5, 1.6) * grab
+}
+
+/// The crew's eye on a grab: 0.42 against match_check's old target, all
+/// plays and every state together; 0.355 against real NFL offensive holding
+/// and the offense's illegal use of hands on scrimmage plays (1.147 flagged
+/// a team game, nflverse 2021-25, EG5; proposed, not confirmed). Times the
+/// crew's own holding lean.
+pub(crate) const HOLD_CALLED: f64 = 0.355;
+
+/// A grab the crew calls: his hands to the man's face instead of a grab
+/// (illegal use of hands, EG5: real NFL 0.033 flagged a team game against
+/// holding's 1.114), the more as his hand use is poor; else holding.
+pub(crate) fn grab_kind(hand_use: f64, rng: &mut Rng) -> FoulKind {
+    let hands = clamp(1.0 - 0.02 * (hand_use - 60.0), 0.5, 1.6);
+    if rng.chance(OFF_HANDS * hands) { FoulKind::IllegalUseOfHands } else { FoulKind::OffensiveHolding }
 }
 
 /// An injury on a play (topic 6).
@@ -798,6 +851,10 @@ pub struct Injury {
     /// What did it (engine gaps items 1 and 2).
     #[serde(default)]
     pub cause: Cause,
+    /// His staff cleared him, but the head coach held him out with the
+    /// game decided and never put him back in (`sideline::hold`).
+    #[serde(default)]
+    pub held: bool,
     /// The same body part hurt again (re-injury, engine gaps item 17): the
     /// weeks it still had to heal when it went (0 for one he had come back
     /// from). On the game's list (`GameResult::injuries`) an injury made
@@ -1334,11 +1391,36 @@ pub struct Notes {
     /// not (minor bug 317).
     #[serde(skip)]
     pub rush_moves: Vec<(u32, Move)>,
+    /// Every back whose eyes read a blitzer for his pickup
+    /// (`scrimmage::picks_up`), on plays that keep frames only (film
+    /// tapes): the tape shows his Play Recognition from it.
+    #[serde(skip)]
+    pub eyes_on_blitz: Vec<u32>,
+    /// Every pass blocker with each rush move his block was weighed
+    /// against (`block_base`), on plays that keep frames only (film tapes):
+    /// every move for the man a rusher picked his move against
+    /// (`pick_move`), the move in play for a helper or a new blocker. His
+    /// bend against the arc and anchor against the bull rush are read only
+    /// then, so the tape shows them from it.
+    #[serde(skip)]
+    pub weighed: Vec<(u32, Move)>,
     /// Every man who broke down or squared up in front of the man he took
     /// for the ball carrier (`Sim::pursue_cap`), on plays that keep frames
     /// only (film tapes): the tape shows his tackling from it.
     #[serde(skip)]
     pub broke_down: Vec<u32>,
+    /// Every defender who had a second blocker on him (`update_blocks`, a
+    /// block's helper), on plays that keep frames only (film tapes): his
+    /// anchor holds a double team and is read only then (`anchor`).
+    #[serde(skip)]
+    pub doubled: Vec<u32>,
+    /// Every man whose Motor the play read (`Sim::motor`): a rusher
+    /// weighing his counter on a stalled rush, a run defender getting off
+    /// his block with the runner past him, a chaser out of the play deciding
+    /// whether to keep after him; on plays that keep frames only (film
+    /// tapes): the tape shows his effort from it.
+    #[serde(skip)]
+    pub motor: Vec<u32>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
@@ -1392,6 +1474,11 @@ pub enum FumbleHow {
     Exchange,
     /// A pitch on the ground.
     Pitch,
+    /// A punt the returner touched and never held: still a kick, so the
+    /// kicking team may fall on it but never advance it, it is the
+    /// receiving team's where it goes out of bounds, and over its goal line
+    /// the kick put it there (a touchback, `Sim::loose_end`).
+    Muff,
 }
 
 /// A fumble on a play (engine gaps items 4-7). The man who came up with it
@@ -1457,12 +1544,16 @@ pub struct FumbleSnap {
     pub fumbler_only: bool,
     /// The defense's recovery ends the play (a high school try).
     pub defense_ends: bool,
+    /// The returner signaled for a fair catch: the receiving team may fall
+    /// on its muff but not advance it, as no book lets it run once the
+    /// coverage has been told to hold up.
+    pub signaled: bool,
 }
 
 impl FumbleSnap {
     /// The book's rules on a play with neither limit (a kick return).
     pub fn plain(rules: &super::rules::Rules) -> FumbleSnap {
-        FumbleSnap { book: rules.fumble_rule(), fumbler_only: false, defense_ends: false }
+        FumbleSnap { book: rules.fumble_rule(), fumbler_only: false, defense_ends: false, signaled: false }
     }
 }
 
@@ -2165,15 +2256,26 @@ const LOOSE_POP: (f64, f64) = (1.0, 12.0);
 const LOOSE_DRAG: f64 = 0.5;
 /// Who goes for it when: a man who sees it come out goes a beat later
 /// (`LOOSE_REACT`, quicker for sharp eyes), at once within 1.5 yards of
-/// it; a man with his back to it 0.6 s later still. The man who lost it
-/// is after it 0.55 s on, the men who tackled him 0.4 s. A block within 3
-/// yards of it breaks up.
+/// it; a man with his back to it 0.6 s later still, even with it at his
+/// feet (`Sim::loose_seen`: a blocker's eyes are on his man). The man who
+/// lost it is after it 0.55 s on, the men who tackled him 0.4 s. A block
+/// within 3 yards of it breaks up.
 const LOOSE_REACT: f64 = 0.3;
 const LOOSE_BLIND: f64 = 0.6;
 const LOOSE_FEET: f64 = 1.5;
 const LOOSE_FIND: f64 = 0.55;
 const LOOSE_FIND_DOWN: f64 = 0.4;
 const LOOSE_BLOCK: f64 = 3.0;
+/// A strip sack (engine gaps item 22 of 2026-12-08): the passer lands
+/// where the ball left his hands and reaches for it as he lands, his first
+/// try two ticks (0.2 s) on, then stays down 0.8-1.8 s under the man who
+/// sacked him (a runner hit in the open 0.4-0.9 s). Real passers come up
+/// with 15.3% of their strip sacks, 38% of them where it came out, and the
+/// defense 50.3% (nflverse 2021-25). The engine's got up with the rushers
+/// and chased it: over seven NFL seeds its passers came up with 19.0% and
+/// the defense 41.6%, now 14.5% and 55.4%. Proposed, not confirmed.
+const LOOSE_FIND_SACKED: f64 = 0.15;
+const SACKED_DOWN: (f64, f64) = (0.8, 1.8);
 /// Getting it: in traffic a man falls on it (`LOOSE_FALL` for a dead
 /// ball, less as it rolls faster and the farther he lunges); clear, he
 /// picks it up (`LOOSE_SCOOP` for a typical starter's hands and feet). In
@@ -2530,6 +2632,16 @@ impl<'a> Sim<'a> {
         }
     }
 
+    /// His Motor (`trait20`), the effort read wherever the play reads it,
+    /// noted for the tape on plays that keep frames (`Notes::motor`).
+    fn motor(&mut self, i: usize) -> f64 {
+        let id = self.agents[i].id;
+        if self.record.is_some() && !self.notes.motor.contains(&id) {
+            self.notes.motor.push(id);
+        }
+        self.trait20(i, Attr::Motor)
+    }
+
     pub fn carrier(&self) -> Option<usize> {
         match self.ball {
             Ball::Held(i) => Some(i),
@@ -2601,6 +2713,11 @@ impl<'a> Sim<'a> {
     /// Is `p` inside `i`'s cone of vision (`sees`, without what he feels
     /// up close)?
     pub fn in_cone(&self, i: usize, p: V2) -> bool {
+        self.in_view(i, self.agents[i].face, p)
+    }
+
+    /// Is `p` inside `i`'s cone of vision with his eyes along `face`?
+    fn in_view(&self, i: usize, face: V2, p: V2) -> bool {
         let a = &self.agents[i];
         let d = p - a.pos;
         if d.len() < 1e-6 {
@@ -2609,7 +2726,7 @@ impl<'a> Sim<'a> {
         // The cosine `angle_between` took the arc cosine of: the cone is
         // tested on it (`acos_lt`, the same answer as the angle against
         // `half`; world speed lane).
-        let cos = a.face.norm().dot(d.norm()).clamp(-1.0, 1.0);
+        let cos = face.norm().dot(d.norm()).clamp(-1.0, 1.0);
         let read = if matches!(a.job, Job::Passer) {
             Attr::PocketPresence
         } else if self.carrier() == Some(i) {
@@ -2977,6 +3094,7 @@ impl<'a> Sim<'a> {
             grab_checked: false,
             shed_at: None,
             countered: false,
+            doubled: 0.0,
             // The pick's edge is the number the first `update_blocks` tick
             // would work out: no helper yet, the same blocker, move and arc,
             // and nothing it reads changes in a play (world speed lane).
@@ -3023,7 +3141,19 @@ impl<'a> Sim<'a> {
                 best = (mv, edge + noise, Some(edge));
             }
         }
+        for mv in [Move::Speed, Move::Power, Move::Finesse] {
+            self.note_weighed(b, mv);
+        }
         (best.0, best.2)
+    }
+
+    /// The tape's record of a pass block weighed against a move
+    /// (`Notes::weighed`), on plays that keep frames only.
+    fn note_weighed(&mut self, b: usize, mv: Move) {
+        let id = self.agents[b].id;
+        if self.record.is_some() && !self.notes.weighed.contains(&(id, mv)) {
+            self.notes.weighed.push((id, mv));
+        }
     }
 
     /// A rusher's finesse and power rush moves. A man rushing from off the
@@ -3460,6 +3590,12 @@ impl<'a> Sim<'a> {
             if let Some(h) = e.helper {
                 self.agents[h].grind += DT;
                 self.agents[h].grind_w += DT * (mh + md);
+                // The double team's length, for the line chart only.
+                self.eng[k].doubled += DT;
+                let id = self.agents[d].id;
+                if self.record.is_some() && !self.notes.doubled.contains(&id) {
+                    self.notes.doubled.push(id);
+                }
             }
             // Edge of the defender in rating points. It reads only ratings,
             // links and habits that hold all play, so it is worked out again
@@ -3486,6 +3622,12 @@ impl<'a> Sim<'a> {
                         // confirmed: 0.3 of his anchor above 60).
                         edge -= 0.6 * self.block_power(h, e.mv, e.pass) - 20.0 - 0.3 * (self.anchor(d) - 60.0);
                     }
+                    if e.pass {
+                        self.note_weighed(b, e.mv);
+                        if let Some(h) = e.helper {
+                            self.note_weighed(h, e.mv);
+                        }
+                    }
                     self.eng[k].edge_memo = Some((b, e.helper, e.mv, arc, edge));
                     edge
                 }
@@ -3503,7 +3645,7 @@ impl<'a> Sim<'a> {
                 self.eng[k].countered = true;
                 let plan = clamp(
                     0.45 + 0.008 * (self.agents[d].a(Attr::FootballIq) - 60.0)
-                        + 0.03 * (self.trait20(d, Attr::Motor) - 10.0)
+                        + 0.03 * (self.motor(d) - 10.0)
                         + 0.15
                             * (self.craft_share(d, crate::craft::Craft::NoPlan)
                                 + self.craft_share(d, crate::craft::Craft::RealCounter)),
@@ -3560,14 +3702,16 @@ impl<'a> Sim<'a> {
             if !e.pass
                 && let Some(c) = carrier
                 && (self.agents[c].pos.x - self.agents[d].pos.x) * self.goal > 1.5
-                && self.rng.chance(
-                    0.18 * clamp(
-                        1.0 + 0.04 * (self.trait20(d, Attr::Motor) - 10.0)
-                            - 0.006 * (self.agents[b].a(Attr::HandUse) - 60.0),
-                        0.5,
-                        1.6,
-                    ),
-                )
+                && {
+                    let motor = self.motor(d);
+                    self.rng.chance(
+                        0.18 * clamp(
+                            1.0 + 0.04 * (motor - 10.0) - 0.006 * (self.agents[b].a(Attr::HandUse) - 60.0),
+                            0.5,
+                            1.6,
+                        ),
+                    )
+                }
             {
                 self.release(k);
                 continue;
@@ -3638,30 +3782,15 @@ impl<'a> Sim<'a> {
                 let rush =
                     if e.pass { dd.a(Attr::PowerRush).max(dd.a(Attr::FinesseRush)) } else { dd.a(Attr::BlockShedding) };
                 let beat = 0.5 * (rush + dd.a(Attr::HandUse)) - 0.5 * (tech + bb.a(Attr::HandUse));
-                let p = 0.044 * (1.7 - disc / 14.0) * clamp(1.0 + 0.012 * beat, 0.5, 1.6) * self.grab;
-                if self.rng.chance(p) {
+                if self.rng.chance(grab_chance(disc, beat, self.grab)) {
                     self.eng[k].held = true;
                     self.eng[k].w = 0.35;
-                    // The crew's eye: 0.42 against match_check's old target,
-                    // all plays and every state together; 0.355 against real
-                    // NFL offensive holding and the offense's illegal use of
-                    // hands on scrimmage plays (1.147 flagged a team game,
-                    // nflverse 2021-25, EG5; proposed, not confirmed).
-                    let called = 0.355 * self.crew.holding;
-                    if self.rng.chance(called) {
+                    // The crew's eye (`HOLD_CALLED`).
+                    if self.rng.chance(HOLD_CALLED * self.crew.holding) {
                         let id = self.agents[b].id;
                         let at = self.agents[b].pos.x;
                         let side = self.agents[b].side;
-                        // His hands to the man's face instead of a grab
-                        // (illegal use of hands, EG5: real NFL 0.033 flagged a
-                        // team game against holding's 1.114), the more as his
-                        // hand use is poor.
-                        let hands = clamp(1.0 - 0.02 * (self.agents[b].a(Attr::HandUse) - 60.0), 0.5, 1.6);
-                        let kind = if self.rng.chance(OFF_HANDS * hands) {
-                            FoulKind::IllegalUseOfHands
-                        } else {
-                            FoulKind::OffensiveHolding
-                        };
+                        let kind = grab_kind(self.agents[b].a(Attr::HandUse), self.rng);
                         self.notes.fouls.push(Foul { kind, side, player: id, at });
                     }
                     continue;
@@ -4314,11 +4443,12 @@ impl<'a> Sim<'a> {
         let mut effort = 1.0;
         if behind {
             // Fire's effort counts here (coach fire).
-            let motor = self.trait20(i, Attr::Motor);
+            let motor = self.motor(i);
             if motor < 9.0 {
                 effort = 0.8 + 0.02 * motor;
             }
         }
+        let a = &self.agents[i];
         // Facing the runner up close he breaks down to make the tackle
         // instead of flying past; good tacklers keep more speed.
         let facing = (a.pos.x - cp.x) * self.goal > 0.0;
@@ -5226,10 +5356,14 @@ impl<'a> Sim<'a> {
         let vel = v + v2(ang.cos(), ang.sin()).scale(pop);
         let bounce = t + self.rng.range(0.2, 0.5);
         // The men in the tackle go down with it and find the ball late; a
-        // man who just lost it finds it a beat late.
-        self.agents[c].last_try = t - 0.4 + LOOSE_FIND;
+        // man who just lost it finds it a beat late, a passer sacked as it
+        // came out as he lands on it, and he stays down under the man who
+        // sacked him (`LOOSE_FIND_SACKED`, `SACKED_DOWN`).
+        let sacked = matches!(how, FumbleHow::Sack | FumbleHow::Throw);
+        self.agents[c].last_try = t - 0.4 + if sacked { LOOSE_FIND_SACKED } else { LOOSE_FIND };
         if matches!(how, FumbleHow::Hit | FumbleHow::Reach | FumbleHow::Sack | FumbleHow::Throw) {
-            let fall = t + self.rng.range(0.4, 0.9);
+            let (lo, hi) = if sacked { SACKED_DOWN } else { (0.4, 0.9) };
+            let fall = t + self.rng.range(lo, hi);
             self.agents[c].down_until = self.agents[c].down_until.max(fall);
             for k in 0..self.fight.len() {
                 let i = self.fight[k];
@@ -5241,6 +5375,34 @@ impl<'a> Sim<'a> {
         self.fight.clear();
         self.loose =
             Some(Loose { vel, at: p, side, by: c, how, since: t, bounce, touched: side, rec: None, out: None });
+        self.ball = Ball::Loose(p);
+    }
+
+    /// A muffed punt: the ball off the returner's hands, going `vel` along
+    /// the ground, loose under the kick's rules until someone falls on it
+    /// or picks it up, or it goes out of bounds (`loose_tick`). Nobody goes
+    /// down with it; he knows it is out and is after it a beat later,
+    /// `find` seconds on (`kicking::MUFF_FIND`).
+    pub fn muff(&mut self, c: usize, vel: V2, find: f64) {
+        let t = self.t;
+        let (p, side, id) = (self.agents[c].pos, self.agents[c].side, self.agents[c].id);
+        self.notes.fumbled = Some(id);
+        self.notes.fumble = Some(FumbleNote { how: FumbleHow::Muff, ..Default::default() });
+        let bounce = t + self.rng.range(0.2, 0.5);
+        self.agents[c].last_try = t - 0.4 + find;
+        self.fight.clear();
+        self.loose = Some(Loose {
+            vel,
+            at: p,
+            side,
+            by: c,
+            how: FumbleHow::Muff,
+            since: t,
+            bounce,
+            touched: side,
+            rec: None,
+            out: None,
+        });
         self.ball = Ball::Loose(p);
     }
 
@@ -5309,7 +5471,7 @@ impl<'a> Sim<'a> {
     fn loose_react(&self, i: usize, b: V2, by: usize) -> f64 {
         let a = &self.agents[i];
         // The man who lost it knows it is out.
-        let seen = i == by || self.in_cone(i, b);
+        let seen = i == by || self.loose_seen(i, b);
         if seen && a.pos.dist(b) < LOOSE_FEET {
             return 0.0;
         }
@@ -5318,6 +5480,29 @@ impl<'a> Sim<'a> {
         let sense = 0.5 * (a.a(Attr::Anticipation) + a.a(Attr::PlayRecognition));
         let typ_sense = 0.5 * (typ(Attr::Anticipation) + typ(Attr::PlayRecognition));
         LOOSE_REACT * clamp(1.0 - 0.012 * (sense - typ_sense), 0.6, 1.5) + if seen { 0.0 } else { LOOSE_BLIND }
+    }
+
+    /// Does he see the loose ball where it is (engine gaps item 22 of
+    /// 2026-12-08)? A man in a block has his eyes on his man, and a blocker
+    /// out of one on the man he is going to block, or upfield with nobody
+    /// to block: a pass blocker's feet go backward in his set while he
+    /// faces the rush, so a ball behind him is out of his sight wherever he
+    /// is moving. Everyone else sees where he faces. Real linemen come up
+    /// with 21% of strip sacks and 0.8% of fumbled snaps (nflverse 2021-25
+    /// with the players table); the engine's, which saw a ball behind them
+    /// as they set, 32% and 29%, now 24% and 18%.
+    fn loose_seen(&self, i: usize, b: V2) -> bool {
+        let a = &self.agents[i];
+        let man = match (a.engaged.and_then(|k| self.eng.get(k)), &a.job) {
+            (Some(e), _) => Some(if e.defender == i { e.blocker } else { e.defender }),
+            (None, Job::PassBlock { target } | Job::RunBlock { target, .. }) => *target,
+            _ => return self.in_cone(i, b),
+        };
+        let eyes = match man {
+            Some(o) if self.agents[o].pos.dist(a.pos) > 0.1 => self.agents[o].pos - a.pos,
+            _ => v2(if a.side == 0 { self.goal } else { -self.goal }, 0.0),
+        };
+        self.in_view(i, eyes, b)
     }
 
     /// The men at a loose ball try for it, nearest first (engine gaps item
@@ -5338,7 +5523,10 @@ impl<'a> Sim<'a> {
             if matches!(a.job, Job::Out) || d > if up { dive } else { ground } || t - a.last_try < 0.4 {
                 continue;
             }
-            if d > ground && t < l.since + self.loose_react(i, b, l.by) {
+            // Only a man who knows it is out goes for it, even at his feet
+            // (engine gaps item 22 of 2026-12-08): one with his back to it
+            // falls on it only once he has turned to it.
+            if t < l.since + self.loose_react(i, b, l.by) {
                 continue;
             }
             near[m] = (d, i);
@@ -5374,9 +5562,17 @@ impl<'a> Sim<'a> {
             });
             // The fumbling side falls on it to keep it, as coaches teach
             // (real, 2.7% of its recoveries go anywhere); a quarterback
-            // going on with his play picks up his own snap.
+            // going on with his play picks up his own snap. A muffed punt
+            // is still a kick: the kicking team falls on it, since it may
+            // not advance it, and the receiving team picks it up and goes
+            // when nobody signaled for a fair catch (real, 48% of its
+            // recoveries run on; nflverse 2021-25).
             let own = side == l.side;
-            let may = !own || self.resume == Some(i);
+            let may = if l.how == FumbleHow::Muff {
+                own && !self.fumble_rule.signaled
+            } else {
+                !own || self.resume == Some(i)
+            };
             // With nobody of the other side on it, a man on his feet runs
             // on to it to pick it up rather than diving at it.
             if up && d > reach && !traffic && speed < 6.0 && may {
@@ -5465,7 +5661,10 @@ impl<'a> Sim<'a> {
         let own = side == l.side;
         // A muffed snap is a backward pass: anyone may advance it.
         let barred = own && w != l.by && l.how != FumbleHow::Snap && self.fumble_rule.fumbler_only;
-        let ended = !own && self.fumble_rule.defense_ends;
+        // A muffed punt is dead where the kicking team has it, and where
+        // the receiving team has it after a fair-catch signal.
+        let ended =
+            !own && self.fumble_rule.defense_ends || l.how == FumbleHow::Muff && (!own || self.fumble_rule.signaled);
         let touched =
             (0..self.agents.len()).any(|j| self.agents[j].side != side && self.agents[j].pos.dist(b) < LOOSE_TOUCH);
         // His own side's ball on the ground: he covers it up and stays
@@ -5515,21 +5714,27 @@ impl<'a> Sim<'a> {
     /// when the other side put it there and a safety when its own did. A
     /// man who recovers the other side's fumble inside his own 5 and is
     /// carried into his end zone keeps it where he got it (the momentum
-    /// rule). None without a fumble.
+    /// rule). A muffed punt is still the kick: the kicking team's impetus
+    /// put it over the goal line, so out of the end zone or downed there it
+    /// is a touchback, and out of bounds in the field it is the receiving
+    /// team's where it went out. None without a fumble.
     pub fn loose_end(&self) -> Option<LooseEnd> {
         let l = self.loose?;
         let g = goal();
         let book = self.fumble_rule.book;
+        // The side whose play sent the ball where it is.
+        let impetus = if l.how == FumbleHow::Muff { 1 - l.side } else { l.side };
         if let Some(o) = l.out {
             let side = if book.last_touch { l.touched } else { l.side };
             if o.x >= g {
-                return Some(if l.side == 0 { LooseEnd::Touchback(1) } else { LooseEnd::Safety(1) });
+                return Some(if impetus == 0 { LooseEnd::Touchback(1) } else { LooseEnd::Safety(1) });
             }
             if o.x <= 0.0 {
-                return Some(if l.side == 0 { LooseEnd::Safety(0) } else { LooseEnd::Touchback(0) });
+                return Some(if impetus == 0 { LooseEnd::Safety(0) } else { LooseEnd::Touchback(0) });
             }
             let fwd = if l.side == 0 { 1.0 } else { -1.0 };
-            let back = book.forward_back && l.how != FumbleHow::Snap && (o.x - l.at.x) * fwd > 0.0;
+            let back =
+                book.forward_back && !matches!(l.how, FumbleHow::Snap | FumbleHow::Muff) && (o.x - l.at.x) * fwd > 0.0;
             return Some(LooseEnd::Ball { side, x: if back { l.at.x } else { o.x } });
         }
         let Some((w, at)) = l.rec else {
@@ -5545,7 +5750,7 @@ impl<'a> Sim<'a> {
         if own_end {
             let in_end = if side == 0 { at.x <= 0.0 } else { at.x >= g };
             let inside_5 = if side == 0 { at.x <= 5.0 } else { at.x >= g - 5.0 };
-            return Some(if l.side == side {
+            return Some(if impetus == side {
                 LooseEnd::Safety(side)
             } else if in_end {
                 LooseEnd::Touchback(side)
@@ -5655,6 +5860,7 @@ impl<'a> Sim<'a> {
             plays_on: false,
             back: None,
             cause,
+            held: false,
             again,
             played: 0,
         });

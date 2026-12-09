@@ -1639,7 +1639,15 @@ fn run_weights(staff: &Staff, mem: &Memory, f: &Formation, ctx: &OffCtx, short: 
 /// tagging one onto this call, or None when the call takes none: short
 /// yardage, the hurry-up, a run that isn't a downhill one, a group short of
 /// two wide receivers as the rule book fields it, an empty set, or a group
-/// that can run none of the RPO throws (`readable`).
+/// that can run none of the RPO throws (`readable`). The zone read is
+/// inside zone with the backside end left to read, and real spread
+/// offenses tag the same throws on it (the three-way option: give, keep or
+/// throw); the snap reads the throw at the mesh and the end after it
+/// (`scrimmage`). It used to take none, so a college staff that turned its
+/// inside zone into zone reads for a quarterback who runs (`QB_LEGS_LEAN`)
+/// lost its RPO throws with them, and his Speed cost the FBS typical team
+/// 0.6 RPO throws and 0.4 expected points a game for 30 points (value
+/// model gaps, 2026-12-08).
 fn rpo_chance(
     staff: &Staff,
     sit: &Situation,
@@ -1651,7 +1659,10 @@ fn rpo_chance(
     let fielded = formation.personnel.for_players(ctx.players);
     if short
         || sit.hurry()
-        || !matches!(rc, RunConcept::InsideZone | RunConcept::Duo | RunConcept::Power | RunConcept::Counter)
+        || !matches!(
+            rc,
+            RunConcept::InsideZone | RunConcept::ZoneRead | RunConcept::Duo | RunConcept::Power | RunConcept::Counter
+        )
         || fielded.wide_receivers() < 2
         || formation.set == Set::Empty
         || !rpo_throws().iter().any(|t| readable_library(fielded) >> t.0 & 1 == 1)
@@ -2668,7 +2679,7 @@ pub fn cover0_pressure(u: f64) -> Pressure {
 
 /// A chance moved on its odds by `x` (the lean the weights use: a choice
 /// worth `x` more weighs e^x as much).
-fn lean_odds(p: f64, x: f64) -> f64 {
+pub(super) fn lean_odds(p: f64, x: f64) -> f64 {
     if x == 0.0 || p <= 0.0 || p >= 1.0 {
         return p;
     }

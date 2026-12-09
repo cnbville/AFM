@@ -1241,6 +1241,73 @@
     "C14"
    ],
    "added": "2026-11-08"
+  },
+  "hs_scores.json": {
+   "source": "MaxPreps' write-up of David McKnight's 5,217,000 high school scores (2020s winners, losers and margin) and MaxPreps' national leaderboards, through web search summaries",
+   "years": "2020-2025",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "the article's own numbers say 'nearly'; no rate of interceptions",
+   "areas": [
+    "T3",
+    "G7"
+   ]
+  },
+  "hs_games.json": {
+   "source": "MaxPreps (www.maxpreps.com): a seeded random sample of the 2026 varsity football teams, each team's schedule and varsity roster pages and every played game's Stats tab (each school's own entries), read 2026-12-08",
+   "years": "2026",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "no drives (a floor from touchdowns, field goal tries, punts and giveaways); team lines only where a school's own entries hold its score, which leans to bigger programs; punts only where special teams were entered; no enrollment; one season",
+   "script": "scripts/hs_games.py",
+   "areas": [
+    "T3",
+    "G7"
+   ]
+  },
+  "hs_top_recruits.json": {
+   "source": "ESPN 300, class of 2026 (www.espn.com recruiting rankings, read 2026-12-08); MaxPreps' 2026 varsity football team list for the base rate",
+   "years": "2026",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "one class; private schools read by name, so ones with plain names are missed",
+   "script": "scripts/hs_top_recruits.py",
+   "areas": [
+    "C24",
+    "G7"
+   ]
+  },
+  "hs_games_rows.csv": {
+   "source": "the same read as hs_games.json: one row per 11-player team line (no names)",
+   "years": "2026",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "as hs_games.json",
+   "script": "scripts/hs_games.py",
+   "areas": [
+    "T3",
+    "G7"
+   ]
+  },
+  "hs_special_teams.json": {
+   "source": "MaxPreps (www.maxpreps.com): the same seeded sample as hs_games.json (68 teams), each played 11-player game's Stats tab, both teams' kicking, return, PAT, field goal, fumble, scoring and defense tables as each school's statistician entered them, read 2026-12-09",
+   "years": "2026",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "each rate only from the tables a school filled in; kickoff yards are the statistician's (to where the kick was fielded or downed); the fumble share is of the fumbles entered and there is no fumbles a team game (hs_games.json's giveaways less picks give the lost ones); blocked kicks a floor, and MaxPreps' blocked field goals may hold PATs; one season",
+   "script": "scripts/hs_special_teams.py",
+   "areas": [
+    "T3",
+    "G7"
+   ]
+  },
+  "infractions.json": {
+   "source": "NCAA Infractions Annual Reports 2023-24 and 2024-25 and the Level III standard penalties (the NCAA's own PDFs on ncaaorg.s3.amazonaws.com), Inside the Infractions Process 2025 as read in the design round, and the decisions and rulings named in each case",
+   "years": "1987-2026",
+   "level": "college, high school, NFL",
+   "status": "sourced",
+   "holes": "football's cases by year from LSDBi not pulled (web.ncaa.org blocked from the cloud); Figure 19-1's penalty ranges not pulled; the 2001-2010 FBS count read through a search summary",
+   "areas": []
   }
  },
  "in_code": [
@@ -2483,6 +2550,13 @@
    "key": "memory_checks.json jersey_numbers",
    "status": "differs",
    "check": "2004 (WRs in 10-19: 23 in 2003, 42 in 2004), 2015 (LBs in 40-49: 7 to 28, 86 in 2016) and 2021 (skill players in 1-9: 20 to 114) agree; number 0 came in 2023 (23 players), not 2024"
+  },
+  {
+   "file": "crates/afm-reader/src/defs_games.rs",
+   "match": "about 26 points a team game nationally",
+   "key": "hs_scores.json all.points_per_team_game",
+   "check": "25.9 a team game in the 2020s (winners 38.9, losers 12.9); hs_games.json's 2026 sample of 11-player games agrees",
+   "status": "agrees"
   }
  ],
  "trial_claims": [
@@ -2513,7 +2587,7 @@
  ],
  "holes": [
   {
-   "what": "High school: points and yards a game by state and class, state and national record books, win streaks, all-state counts, coach tenure and records, transfers, participation",
+   "what": "High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size",
    "areas": [
     "T3",
     "C24",
@@ -2746,8 +2820,8 @@
    "would_give": "college data before 2001, recruiting by service (247 composite), offers and commits by date, team talent before 2015; the open releases above cover the rest"
   },
   {
-   "host": "maxpreps.com",
-   "would_give": "high school scores, scoring averages by state and class, rankings history, stat leaders"
+   "host": "maxpreps.com (www.maxpreps.com reachable on the project's cloud environment since 2026-12-08, read once for hs_games.json; robots.txt keeps /scores/, /contest/, /school/ and /team/ pages out)",
+   "would_give": "high school scoring averages by state and class, rankings history, stat leaders (not read yet)"
   },
   {
    "host": "nfhs.org",

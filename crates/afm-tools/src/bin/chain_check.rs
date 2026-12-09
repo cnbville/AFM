@@ -31,7 +31,7 @@ fn main() {
 /// The June moves by class, from each player's notes.
 fn transfers(w: &World) {
     println!("High school moves by class (players still on record), per 1,000 in the class:");
-    println!("class  players  to a power  move-ins  buried out  all moves  per 1,000");
+    println!("class  players  other moves  move-ins  buried out  all moves  per 1,000");
     let mut by: BTreeMap<i32, [u32; 5]> = BTreeMap::new();
     for p in &w.people {
         if !(2016..=2029).contains(&p.class_of) || matches!(p.stage, Stage::Done) {
@@ -40,15 +40,15 @@ fn transfers(w: &World) {
         let e = by.entry(p.class_of).or_default();
         e[0] += 1;
         for n in &p.notes {
-            if n.contains("he transferred from") {
+            if n.contains("buried on") {
+                e[3] += 1;
+                e[4] += 1;
+            } else if n.contains("he transferred from") {
                 e[1] += 1;
                 e[4] += 1;
                 if n.contains("moving into its district") {
                     e[2] += 1;
                 }
-            } else if n.contains("buried on") {
-                e[3] += 1;
-                e[4] += 1;
             }
         }
     }

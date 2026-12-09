@@ -253,6 +253,7 @@ Thread "Build realism audit item 7". Measured with `match_check hs` on the seed 
 6. **Trace 2: picks.** The world's high school passers are picked on 1.3% of throws (real high school passers about 3%, from MaxPreps' leaderboards; the NFL's real 2.3%). Part of it is the world's safeties, who carry almost no Catching at every level because a safety's overall gives it no weight. At the typical hands: 1.5%, points 20.7. Logged in `GAPS.md`, its own player-model lane.
 7. **Stopped by the stop rule** (two attempts, no landed fix). What it needs first: real high school team counts (plays, drives, yards, turnovers a game; maxpreps.com is blocked from the cloud), then a design round on what makes high schools differ.
 8. **What merged:** the measuring tool (the world's high schools in `match_check`, the season leaders against the real national ones, `AFM_SPREAD`, `AFM_STRETCH`, `AFM_LINES_ONLY`) and the real figures. No world run.
+9. **Follow-up, engine gaps topic F (2026-12-08, thread "Make high schools differ like real"):** item 9 read the real counts (`data/real-world/hs_games.json`: 45.8 plays a team game at 0.58 points a play, winners 0.86 and losers 0.29, picks on 3.9% of passes; the engine plays 55 at 0.37 with picks on 1.3%), so the engine's side is points a play and big plays, not the number of drives. Item 10 designed the world's side: `docs/design/high-school-differences.md`, lanes HS1-HS5, proposed, not confirmed.
 
 ## What was read
 
@@ -299,6 +300,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - Likely cause: the one the dynasty diagnosis named on 2026-10-28 (`afm/dynasty-layers/diagnosis.md`): talent follows the program, not the coach. A recruit's fixed pulls (home, brand, `FIVE_STAR_PULL`, `utility_fit` in `world/recruiting.rs`) outweigh the staff (`FEEL_SD` 0.07 against a coach's 0.06). Prestige is 39% parts that never move (tradition, fans, facilities in `world/program.rs`, `prestige_of`). Titles themselves are spread, so the count hid it.
 - Touches: recruiting, the portal, prestige, coach hiring and firing, schedules and odds, the campaign's goals.
 - Status: known (trial 7 finding 3 parked, trial 10 finding 1 waiting). The home fade (`HOME_FADE_FLOOR`) and lane 5 were built since; this is the first read of the whole 30 years on the finished engine.
+- Built 2026-11-24 to 28 as lanes P0 to P3 (`docs/design/program-fortunes.md`). Read like for like on 2026-12-09 (thread "Unfreeze frozen programs"): the strength line above set the world's roster strength (talent) against the real SRS (results). Real talent lasts far longer than real results (10 years on: blue chips 0.83, drafted 0.73, SRS 0.49), and the world's roster strength after P3 reads 0.68 to 0.69, so talent is no longer frozen. The program check now reads talent on both sides; results on the engine wait for an engine world on current code (`GAPS.md`).
 
 **3. A few defenders a year post impossible seasons.**
 - World (FBS, 2010-24): the sack leader averages 29.9 (real leaders 14 to 17; the record is 24). 3.4 players a year reach 20 sacks and one every three years reaches 30. One defensive tackle had 84.5 sacks in 12 games, after 67.5 as a freshman. The tackles-for-loss leader averages 52.7 (record 32). The tackle leader averages 196 (real 150 to 168), and 15.9 players a year pass 150. The 99th percentile is fine for sacks (10, real 10); it is the top handful.
@@ -339,7 +341,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - World: 20.5 points a team game (real about 26, from memory; 15.5 at trial 10). Best sack season 82 (real about 40), best receiving season 1,601 yards (real about 2,500), most interceptions 9 (12).
 - Likely cause: not traced. Trial 10 findings 2 to 5 are still waiting for a yes or no.
 - Touches: high school games, recruits' stat lines, the high school seat.
-- Status: traced 2026-12-08 (thread "Build realism audit item 7"), not built, by the stop rule. The losers score at real and the winners don't: the schools are too alike and the engine's high school game turns a gap into points weakly. See "Decisions taken for Cain under his proxy (high school scoring, 2026-12-08)" above and `GAPS.md`.
+- Status: traced 2026-12-08 (thread "Build realism audit item 7"), not built, by the stop rule. The losers score at real and the winners don't: the schools are too alike and the engine's high school game turns a gap into points weakly. See "Decisions taken for Cain under his proxy (high school scoring, 2026-12-08)" above and `GAPS.md`. The real counts were read and the world's side designed the same day (engine gaps topic F, items 9 and 10; `docs/design/high-school-differences.md`).
 
 **8. The best FBS receivers draw too little.**
 - World: 17 thousand-yard receivers a year (real 28 to 33). Among receivers with 25+ catches the 90th percentile is 834 yards (real 922) and the 99th 1,183 (1,353).
@@ -369,7 +371,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - World: the average GM has held his job 13.9 years (real 4 to 6, from memory).
 - Likely cause: few callers of `replace_gm` (`world/pro/office.rs`); owners fire coaches, rarely the GM.
 - Touches: front offices, the NFL seat's job security, item 11.
-- Status: new.
+- Status: built 2026-11-24 (PR #645): the owner's trust fades toward neutral each year, a GM whose head coach is fired loses trust for the hire, and the GM call comes after the coaches' firings. `gm_check 0.1 20 331 8`: GM changes 2.8 a year before, 6.2 after; current GMs' years in the job mean 5.9, median 4 in July 2028 (before 11.3 and 8). GMs judged on their drafts (logic lane L1, 2026-12-09): the owner reads the class his GM drafted when the league re-grades it three years on (`office::draft_trust`); not measured on a world yet. Sizes proposed, not confirmed.
 
 **13. Too few undrafted players in the NFL.**
 - World: 27.9% of 53-man rosters went undrafted (real 40.8%, nflverse), 351 undrafted signings a year (about 550), 312 unrestricted free agents a year (about 550).

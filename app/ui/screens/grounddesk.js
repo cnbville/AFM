@@ -34,10 +34,12 @@ const GK_VERDICT = {
 const GK_OWN = ["Trusted with more head coaches", "Known with the biggest schools", "A find"];
 
 screens.grounddesk = async () => {
-  let x;
-  try { x = await api("ground_desk", {}); } catch (e) {
+  // Not your seat's page is an answer (`none`, why); a call that failed
+  // is the page's own error (pageFailed).
+  let x = await api("ground_desk", {});
+  if (x.none) {
     title("Your desk", "");
-    return `<div class="pad sl gk"><section class="gk-pb"><div class="gk-lab">Your desk</div>${stEmpty("", esc(e.message || String(e)))}${typeof foIsHead === "function" && foIsHead() ? '<button class="st-btn glass" data-go="groundstaff">Your men</button>' : ""}</section></div>`;
+    return `<div class="pad sl gk"><section class="gk-pb"><div class="gk-lab">Your desk</div>${stEmpty("", esc(x.none))}${typeof foIsHead === "function" && foIsHead() ? '<button class="st-btn glass" data-go="groundstaff">Your men</button>' : ""}</section></div>`;
   }
   GK.faces = [];
   title("Your desk", `Under ${x.boss}`);

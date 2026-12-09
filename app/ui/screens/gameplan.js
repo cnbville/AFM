@@ -72,7 +72,9 @@ screens.plans = async (a) => {
     return await dpPlans(a || {});
   } catch (e) {
     // A new team with no players yet (ground zero): the Plans pages wait
-    // for a roster instead of failing.
+    // for a roster instead of failing. failed-as-empty: the plans calls
+    // answer "no roster yet" as an error, so this reads any failure in ground
+    // zero as the wait (GAPS.md, "Ground zero's Plans pages").
     if (!(S.status && S.status.ground)) throw e;
     title("Plans");
     const team = S.status.mine || null;

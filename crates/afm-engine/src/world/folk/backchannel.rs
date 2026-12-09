@@ -1172,12 +1172,12 @@ fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
         let p = &mut w.people[i];
         p.sit_out = if ruled {
             1.0
-        } else if rule.free_once && p.transfers == 0 {
+        } else if rule.free_once && p.hs_transfers == 0 {
             0.0
         } else {
             rule.sit_out
         };
-        p.transfers += 1;
+        p.hs_transfers = p.hs_transfers.saturating_add(1);
         p.hs = h;
         let age = p.player.age;
         p.note(format!("At {age}, steered by his trainer, he transferred from {from_name} to {to_name}."));

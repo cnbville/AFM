@@ -434,12 +434,18 @@ pub(crate) fn yearly(w: &mut World, rng: &mut Rng, ys: &Yardstick, grow: f64) {
     row.aides_gone = row.aides_gone.saturating_add(gone);
     ops_staff(w);
     hs_trainers(w, rng);
+    // The high schools' strength coaches (lane HS4).
+    super::hs_staff::strength_coaches(w);
     w.support_market.typical = typical_table(w);
 }
 
 /// Fills any team's empty departments (an older file, a new team) and the
 /// year's table, without the year's turnover.
 pub(crate) fn ensure(w: &mut World) {
+    // An older file's high schools get their strength programs (lane HS4).
+    if !w.high_schools.is_empty() && !super::hs_staff::drawn(w) {
+        super::hs_staff::strength_coaches(w);
+    }
     if !w.support_market.typical.is_empty() && people::teams(w).iter().all(|&who| staffed(w, who)) {
         return;
     }
@@ -452,6 +458,7 @@ pub(crate) fn ensure(w: &mut World) {
     }
     ops_staff(w);
     hs_trainers(w, &mut rng);
+    super::hs_staff::strength_coaches(w);
     w.support_market.typical = typical_table(w);
 }
 
@@ -942,6 +949,27 @@ pub fn hs_medical(w: &World, hs: usize) -> f64 {
         Some((_, d)) => clamp(-0.3 + (hs_work(s) - d) / 10.0, -1.0, 1.0),
         None => -0.3,
     }
+}
+
+/// A team's game-day medical staff for the sideline's call
+/// (`game::sideline`, `GameTeam::medical`): its trainers' and team
+/// doctors' read for the men who play, in points over its level's typical
+/// head (0 a typical department, and before the market has run).
+pub fn sideline(w: &World, who: Who) -> f64 {
+    if !valid(w, who) {
+        return 0.0;
+    }
+    let read = first(w, who, Area::Medical);
+    typical_head(w, who, Area::Medical).map_or(0.0, |h| read - h)
+}
+
+/// A high school's game-day medical care for the sideline's call, in
+/// points over the typical school's: its athletic trainer's work (full
+/// time, part time or none) against the typical school's, the difference
+/// `hs_medical` reads.
+pub fn hs_sideline(w: &World, hs: usize) -> f64 {
+    let Some(s) = w.high_schools.get(hs) else { return 0.0 };
+    typical(w, HS_KEY, Area::Medical).map_or(0.0, |(_, d)| hs_work(s) - d)
 }
 
 // ---------------------------------------------------------------------------
