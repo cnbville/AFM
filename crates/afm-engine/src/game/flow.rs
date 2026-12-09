@@ -156,6 +156,15 @@ const LAST_SNAP: f64 = 6.0;
 /// rushing to the line to spike it or run its last play (engine gaps item
 /// 15; proposed, not confirmed).
 const CLOCK_PLAY: f64 = 7.0;
+
+/// A kneel's time and the yard it loses (`scrimmage`'s kneel), and the
+/// seconds a side running out the clock lets go by to the next snap (real
+/// NFL kneels with no timeout between them are 37 s apart at the median,
+/// 41 at the 75th percentile, nflverse 2022-24), for the sum of whether it
+/// can kneel out the game (`Game::kneels_out`).
+const KNEEL_PLAY: f64 = 1.0;
+const KNEEL_LOSS: f64 = 1.0;
+const RUN_DOWN: f64 = 38.0;
 /// Seconds a sideline takes to call a timeout after the whistle (minor bug
 /// 407; proposed, not confirmed).
 const CALL_LAG: f64 = 3.0;
@@ -1577,6 +1586,10 @@ struct Game<'a> {
     n: u32,
     after_turnover: bool,
     two_min_warned: bool,
+    /// The two-minute warning came while this play was on (engine gaps
+    /// item 27): the clock stops where the play ended and starts again on
+    /// the snap.
+    warned_in_play: bool,
     /// Seconds the clock ran after the last play ended, before this snap's
     /// ask (minor bug 407): a timeout called there gives them back.
     ran_off: f64,
@@ -1936,6 +1949,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         n: 0,
         after_turnover: false,
         two_min_warned: false,
+        warned_in_play: false,
         ran_off: 0.0,
         untimed: false,
         pace: 1.0,
@@ -2211,10 +2225,8 @@ impl<'a> Game<'a> {
         if self.ot || self.quarter < 4 || self.diff(o) <= 0 || self.game_left() > 300.0 || self.trying {
             return ClockRun::Normal;
         }
-        let opp_to = if self.sides[1 - o].coach.read.concede { 0.0 } else { self.sides[1 - o].timeouts as f64 };
-        let need = self.game_left() - 6.0 + opp_to * 38.0;
         let line = self.x + self.togo;
-        if need <= self.rules().downs() as f64 * 39.0 && line < goal() - 1.0 {
+        if self.kneels_out(self.game_left() - 6.0, self.rules().downs()) && line < goal() - 1.0 {
             ClockRun::Down(line)
         } else {
             ClockRun::Stay
@@ -2640,15 +2652,36 @@ impl<'a> Game<'a> {
         r
     }
 
-    /// Run the clock: a play's time, then the time to the next snap.
+    /// Run the clock between plays: dead-ball time.
     fn tick(&mut self, secs: f64) {
+        self.tick_at(secs, false);
+    }
+
+    /// Run the clock for a play's own time. The two-minute warning (engine
+    /// gaps item 27): when the clock reaches it with the ball dead the
+    /// clock stops at 2:00, and when a play is on the warning comes at the
+    /// end of the play, with the clock where the play ended (the NFL book;
+    /// the CFL's three-minute warning the same). It stops the clock until
+    /// the snap in both. It set 2:00 for a play that ran through it, so the
+    /// seconds the play took came back, and the clock then ran on after the
+    /// play as if no warning had come: real NFL halves have their first
+    /// snap after the warning at 2:00 83% of the time (nflverse 2022-24),
+    /// the rest after a play that ran through it.
+    fn tick_play(&mut self, secs: f64) {
+        self.tick_at(secs, true);
+    }
+
+    fn tick_at(&mut self, secs: f64, in_play: bool) {
+        if in_play {
+            self.warned_in_play = false;
+        }
         if self.trying || self.ot && !self.ot_timed() {
             return;
         }
         let before = self.clock;
         self.clock -= secs;
         // Two-minute warning (NFL; the CFL's comes at three minutes).
-        let warning = if self.rules().code.american() { 120.0 } else { self.rules().code.warning };
+        let warning = self.warning_at();
         if self.rules().two_minute_warning
             && warning > 0.0
             && (self.quarter == 2 || self.quarter == 4)
@@ -2657,7 +2690,11 @@ impl<'a> Game<'a> {
             && !self.two_min_warned
         {
             self.two_min_warned = true;
-            self.clock = warning;
+            if in_play {
+                self.warned_in_play = true;
+            } else {
+                self.clock = warning;
+            }
             self.running = false;
             self.recover(0.02);
             // The CFL: only one timeout may be used after the three-minute
@@ -2668,6 +2705,12 @@ impl<'a> Game<'a> {
                 }
             }
         }
+    }
+
+    /// The seconds left in a half at its warning: two minutes, the CFL's
+    /// three.
+    fn warning_at(&self) -> f64 {
+        if self.rules().code.american() { 120.0 } else { self.rules().code.warning }
     }
 
     /// Mercy rule (high school): with a big enough lead in the second half the
@@ -3214,7 +3257,7 @@ impl<'a> Game<'a> {
         r.call = if onside { "onside kick".into() } else { "kickoff".into() };
         let elapsed = if kr.returned || onside { kr.duration } else { 0.0 };
         if self.clock > 0.0 && !(self.ot && !self.ot_timed()) {
-            self.tick(elapsed);
+            self.tick_play(elapsed);
         }
         self.running = false;
         self.after_turnover = false;
@@ -3751,7 +3794,7 @@ impl<'a> Game<'a> {
     fn blocked_kick(&mut self, team: usize, los: f64, mut b: kicking::LiveBlock, mut r: PlayRecord) {
         let d = 1 - team;
         self.blocked_notes(team, &mut b, &mut r);
-        self.tick(r.duration);
+        self.tick_play(r.duration);
         self.running = false;
         let below = self.below_nfl();
         let over = |me: &mut Self, mut r: PlayRecord, x_r: f64, why: &str| {
@@ -4365,17 +4408,63 @@ impl<'a> Game<'a> {
         let o = self.poss;
         let lead = self.diff(o);
         if self.quarter == 4 && lead > 0 {
-            // A beaten team that has given up doesn't spend its timeouts.
-            let opp_to = if self.sides[1 - o].coach.read.concede { 0.0 } else { self.sides[1 - o].timeouts as f64 };
-            let downs = (self.rules().downs() - self.down + 1) as f64;
-            let need = self.game_left() + opp_to * 38.0;
-            return need <= downs * 39.0 && self.game_left() < 160.0;
+            let downs = self.rules().downs().saturating_sub(self.down) + 1;
+            return self.kneels_out(self.game_left(), downs);
         }
         // The second quarter at any score, and the end of regulation tied
         // (engine gaps item 15): out of the kicker's range with too little
         // time to get there, clock running or not.
         let in_range = goal() - self.x + kick_add() <= self.kicker_range(o);
         (self.quarter == 2 || self.quarter == 4 && lead == 0) && !in_range && self.half_left() <= self.kneel_time()
+    }
+
+    /// Whether the side ahead in the fourth quarter can kneel out the game
+    /// from a snap with `left` seconds to play and `downs` downs, the
+    /// clock's own way (engine gaps item 27): each kneel takes its second
+    /// (`KNEEL_PLAY`), then the clock runs to the next snap
+    /// (`RUN_DOWN`) unless the other side stops it with a timeout (a
+    /// beaten team that has given up doesn't) or the two-minute warning
+    /// does, and the game is out when the clock reaches zero. The last
+    /// down's kneel runs it out only if no time is left after it: past
+    /// that the ball goes over on downs. The sum counted every down's
+    /// running clock, the last down's included, and never the warning, so
+    /// a leader knelt from 2:36 into the warning and on fourth down with
+    /// half a minute left, and real teams almost never kneel before the
+    /// warning (1 of 513 first kneels, nflverse 2022-24) or on fourth down
+    /// (8 kneels in 854 games). Kneels that would back him into his own
+    /// end zone aren't taken.
+    fn kneels_out(&self, left: f64, downs: u8) -> bool {
+        let o = self.poss;
+        let mut tos = if self.sides[1 - o].coach.read.concede { 0 } else { self.sides[1 - o].timeouts };
+        let warn_at = self.warning_at();
+        let mut warning = self.rules().two_minute_warning && warn_at > 0.0 && !self.two_min_warned;
+        let gap = if self.rules().code.american() { RUN_DOWN } else { RUN_DOWN.min(self.rules().play_clock - 1.0) };
+        let mut t = left;
+        for k in 1..=downs {
+            t -= KNEEL_PLAY;
+            if t <= 0.0 {
+                return self.x > k as f64 * KNEEL_LOSS;
+            }
+            if k == downs {
+                return false;
+            }
+            if warning && t > warn_at && t - gap <= warn_at {
+                // The warning stops the clock this time.
+                t = warn_at;
+                warning = false;
+                if self.rules().code.timeouts_per_game {
+                    tos = tos.min(1);
+                }
+            } else if tos > 0 {
+                tos -= 1;
+            } else {
+                t -= gap;
+            }
+            if t <= 0.0 {
+                return self.x > k as f64 * KNEEL_LOSS;
+            }
+        }
+        false
     }
 
     /// The half's last snap (engine gaps item 15), or None when this isn't
@@ -4494,7 +4583,7 @@ impl<'a> Game<'a> {
             return;
         }
         let good = fg.made;
-        self.tick(r.duration);
+        self.tick_play(r.duration);
         self.running = false;
         let code = self.rules().code;
         if good {
@@ -5015,7 +5104,7 @@ impl<'a> Game<'a> {
         r.tend = kr.notes.tend;
         r.tend.muffed = kr.muffed;
         r.tend.start = Some(kr.spot);
-        self.tick(kr.duration);
+        self.tick_play(kr.duration);
         self.running = false;
         r.why = if kr.blocked {
             "Punt blocked.".into()
@@ -7150,7 +7239,7 @@ impl<'a> Game<'a> {
         let clock_running_at_snap = self.running;
         let _ = clock_running_at_snap;
         let dur = res.duration;
-        self.tick(dur);
+        self.tick_play(dur);
         // An untimed down (engine gaps item 22): an accepted foul on the
         // period's last timed down that the book extends it for, or a
         // double foul, when the down goes on (no score, no change of the
@@ -7432,7 +7521,7 @@ impl<'a> Game<'a> {
             }
             r.epa = ep(self.down, self.togo, self.x) - r.ep_before;
             self.stats.book(&r);
-            self.running = ready.is_some();
+            self.running = ready.is_some() && !self.warned_in_play;
             self.after_snap_clock(&r, ready);
             return r;
         }
@@ -7524,7 +7613,9 @@ impl<'a> Game<'a> {
                 ready = Some(BALL_SPOTTED);
             }
         }
-        self.running = !stop || ready.is_some();
+        // A warning that came during the play stops the clock until the
+        // snap.
+        self.running = (!stop || ready.is_some()) && !self.warned_in_play;
         self.after_snap_clock(&r, ready);
         r
     }
@@ -7614,7 +7705,7 @@ impl<'a> Game<'a> {
             || self.sides[o].coach.read.ease > 0.0
             || (self.quarter == 2 && self.half_left() < 120.0 && !sit.half_go)
         {
-            38.0
+            RUN_DOWN
         } else if self.user_is(o) && self.tempo != Tempo::Normal {
             // Your tempo (topic 5).
             if self.tempo == Tempo::Hurry {
@@ -8951,6 +9042,7 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         n: 0,
         after_turnover: false,
         two_min_warned: false,
+        warned_in_play: false,
         ran_off: 0.0,
         untimed: false,
         pace: 1.0,
