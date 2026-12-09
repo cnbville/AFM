@@ -144,10 +144,11 @@ async function rrOpen(t, delay) {
       try {
         x = kind === "s" ? await api("rr_staff", { ...args, who: whose }) : await api("rr_card", { ...args, p: Number(whose) });
       } catch (e) {
-        x = { error: e.message || String(e) };
+        // A failed call says why and is asked again on the next hover: never kept.
+        x = { error: failedWhy(e), failed: true };
       }
       if (RR.cache.size > 400) RR.cache.clear();
-      RR.cache.set(ck, x);
+      if (!x.failed) RR.cache.set(ck, x);
     }
     rrShow(t, x);
   }, delay);
@@ -209,7 +210,7 @@ async function rrQuality() {
   const rows = dept.rows.length ? dept.rows.map((r) => rrRow(r, r.who === k.who)).join("") : stEmpty("", esc(dept.empty));
   let side = stEmpty("", esc(dept.empty));
   if (k.who) {
-    try { side = rrDetail(await api("staff_member", { who: k.who })); } catch (e) { side = stEmpty("", esc(e.message)); }
+    try { side = rrDetail(await api("staff_member", { who: k.who })); } catch (e) { side = panelFailed(e); }
   }
   return `<div class="rr-q">
     <section class="panel rr-p"><div class="rr-ph"><div><b>Your read of them</b><span class="sub">from their work, on the hidden 1 to 20 scale</span></div>${seg}</div>
@@ -308,15 +309,17 @@ function rrRatingsHtml(x) {
 }
 // The coach page's Ratings tab, for your own staff.
 async function rrCoachTab(id) {
-  try {
-    return `<div class="sl rr">${rrRatingsHtml(await api("coach_ratings", { id }))}</div>`;
-  } catch (e) {
-    return stEmpty("", esc(e.message));
-  }
+  let x;
+  try { x = await api("coach_ratings", { id }); } catch (e) { return panelFailed(e); }
+  return x.none ? stEmpty("", esc(x.none)) : `<div class="sl rr">${rrRatingsHtml(x)}</div>`;
 }
 // A support staff member's page (Q4): the same reads and his work record.
 screens.staff_person = async (a) => {
   const x = await api("coach_ratings", { who: a.who });
+  if (x.none) {
+    title("Staff", "");
+    return `<div class="pad sl rr">${stEmpty("", esc(x.none), "", { label: "Your staff", screen: "people_staff", args: { tab: "Quality" } })}</div>`;
+  }
   title(x.name, "Staff");
   return `<div class="pad sl rr">${pageHead({ kicker: esc(x.kicker), title: esc(x.name), actions: linkTo("people_staff", { tab: "Quality" }, "Your staff", "st-btn small glass") })}${gotoFor("staff_person", a, x)}${rrRatingsHtml(x)}</div>`;
 };

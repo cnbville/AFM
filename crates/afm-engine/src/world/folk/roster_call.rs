@@ -29,6 +29,7 @@
 //!
 //! Sizes are proposed, not confirmed.
 
+use crate::text::upper_first;
 use std::collections::{BTreeMap, HashSet};
 
 use super::Team;
@@ -372,16 +373,8 @@ fn clock_words(w: &World, c: Option<Clock>) -> String {
         Some(Clock::Window { open, .. }) => {
             format!("The next window is in {}.", crate::calendar::month_name(open.month()))
         }
-        Some(Clock::Nfl { day, what }) => format!("{} is on {}.", capital(what), day_words(today, day)),
+        Some(Clock::Nfl { day, what }) => format!("{} is on {}.", upper_first(what), day_words(today, day)),
         Some(Clock::Season { .. }) => "The season is the clock: he plays this fall or he doesn't.".into(),
-        None => String::new(),
-    }
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
         None => String::new(),
     }
 }

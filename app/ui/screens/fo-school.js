@@ -131,7 +131,7 @@ playerTab("School", {
   show: (p) => !!p.mine && !!(p.team && p.team.ref && p.team.ref.kind === "hs"),
   draw: async (p) => {
     let x;
-    try { x = await api("school_player", { id: p.id }); } catch (e) { return stEmpty("", esc(e.message || String(e))); }
+    try { x = await api("school_player", { id: p.id }); } catch (e) { return panelFailed(e); }
     const teamName = (c) => (c === "jv" ? "JV" : c[0].toUpperCase() + c.slice(1));
     // A move you make stands while your staff sets the rest (SC6).
     const move = (x.can.length ? stMenu(`class="small" data-fs-move="${x.id}" aria-label="Move him to"`, [["", "Move to…"], ...x.can.map((c) => [c, teamName(c)])], "") : '<span class="sub">No other team he can play on.</span>')
@@ -313,49 +313,52 @@ document.addEventListener("click", async (ev) => {
   if (!a || a.disabled) return;
   const d = a.dataset;
   const top = () => ($(".view") ? $(".view").scrollTop : 0);
-  try {
-    switch (d.fs) {
-      case "tab": S.keep.squads.t = d.t; render(); break;
-      case "owner": await api("squads_owner", { owner: d.v }); toast(d.v === "staff" ? "Your staff sets the squads now." : "The squads are yours."); render(top()); break;
-      case "reset": await api("reset_squads"); toast("Every squad is back on the staff's lists."); render(top()); break;
-      case "sugg": { const r = await api("squad_suggestion", { id: Number(d.id), take: d.take === "1" }); toast(r.text); render(top()); break; }
-      case "athlete": { const r = await api("eval_athlete", { key: Number(d.key) }); toast(r.said); render(top()); break; }
-      case "wish": {
-        const x = await api("school_office");
-        const order = x.boosters.projects.map((p) => p.k);
-        const i = order.indexOf(Number(d.k)), j = i + Number(d.d);
-        if (j < 0 || j >= order.length) break;
-        [order[i], order[j]] = [order[j], order[i]];
-        await api("booster_wish", { order });
-        render(top());
-        break;
+  // Its control says it is busy while the game works on it (`acting`).
+  await acting(a, ev, async () => {
+    try {
+      switch (d.fs) {
+        case "tab": S.keep.squads.t = d.t; render(); break;
+        case "owner": await api("squads_owner", { owner: d.v }); toast(d.v === "staff" ? "Your staff sets the squads now." : "The squads are yours."); render(top()); break;
+        case "reset": await api("reset_squads"); toast("Every squad is back on the staff's lists."); render(top()); break;
+        case "sugg": { const r = await api("squad_suggestion", { id: Number(d.id), take: d.take === "1" }); toast(r.text); render(top()); break; }
+        case "athlete": { const r = await api("eval_athlete", { key: Number(d.key) }); toast(r.said); render(top()); break; }
+        case "wish": {
+          const x = await api("school_office");
+          const order = x.boosters.projects.map((p) => p.k);
+          const i = order.indexOf(Number(d.k)), j = i + Number(d.d);
+          if (j < 0 || j >= order.length) break;
+          [order[i], order[j]] = [order[j], order[i]];
+          await api("booster_wish", { order });
+          render(top());
+          break;
+        }
+        case "show": S.keep.market.show = d.v; render(); break;
+        case "floor": await api("market_interest", { college_floor: Number(d.v) }); render(top()); break;
+        case "state-del": {
+          const m = await api("market");
+          await api("market_interest", { states: m.interest.states.filter((c) => c !== d.code) });
+          render(top());
+          break;
+        }
+        case "apply": {
+          const r = await api("market_apply", { employer: { kind: d.kind, id: Number(d.id) }, role: d.role });
+          toast(r.text);
+          render(top());
+          break;
+        }
+        case "accept": {
+          // The game asks first, with the job's terms (lane A1).
+          const r = await api("market_accept", { k: Number(d.k) });
+          S.status = r.status;
+          toast(r.text);
+          S.back = []; S.fwd = [];
+          go("home", {}, false);
+          break;
+        }
+        case "decline": { const r = await api("market_decline", { k: Number(d.k) }); toast(r.text); S.status = await api("status"); render(top()); break; }
       }
-      case "show": S.keep.market.show = d.v; render(); break;
-      case "floor": await api("market_interest", { college_floor: Number(d.v) }); render(top()); break;
-      case "state-del": {
-        const m = await api("market");
-        await api("market_interest", { states: m.interest.states.filter((c) => c !== d.code) });
-        render(top());
-        break;
-      }
-      case "apply": {
-        const r = await api("market_apply", { employer: { kind: d.kind, id: Number(d.id) }, role: d.role });
-        toast(r.text);
-        render(top());
-        break;
-      }
-      case "accept": {
-        // The game asks first, with the job's terms (lane A1).
-        const r = await api("market_accept", { k: Number(d.k) });
-        S.status = r.status;
-        toast(r.text);
-        S.back = []; S.fwd = [];
-        go("home", {}, false);
-        break;
-      }
-      case "decline": { const r = await api("market_decline", { k: Number(d.k) }); toast(r.text); S.status = await api("status"); render(top()); break; }
-    }
-  } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message); }
+  });
 });
 document.addEventListener("change", async (ev) => {
   const el = ev.target;

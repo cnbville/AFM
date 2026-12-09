@@ -11,7 +11,7 @@ use crate::world::folk::bonds::{self, Bond, Kind, Met, Step, What};
 use crate::world::{Stage, World};
 
 fn b(close: f32, trust: f32, hard: bool) -> Bond {
-    Bond { coach: 0, close, best: close, trust, fit: 1.0, met: Met::Inherited, flags: hard as u8, extra: 0, weeks: 0 }
+    Bond { coach: 0, close, best: close, trust, fit: 1.0, met: Met::Inherited, flags: hard as u8, weeks: 0 }
 }
 
 /// A small world with your career at an FBS program and rooms of

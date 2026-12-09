@@ -74,8 +74,8 @@ fn world_numbers(w: &World, years: u32) {
 fn bonds(w: &World) {
     use afm_engine::world::folk::bonds::{self, Kind, Seat, Step};
     let b = &w.folk.bonds;
-    let rows: usize = b.by.values().map(Vec::len).sum();
-    let moments: usize = b.moments.values().map(Vec::len).sum();
+    let rows: usize = b.by.values().map(<[_]>::len).sum();
+    let moments: usize = b.moments.values().map(<[_]>::len).sum();
     println!("\n## Bonds");
     println!(
         "{} people with bonds, {rows} bonds, {moments} moments; about {:.1} MB",

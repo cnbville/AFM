@@ -838,7 +838,7 @@ fn trip_answer(w: &mut World, s: &mut Scene, code: u32) {
     let met: Vec<usize> = pool.into_iter().take(n).collect();
     let year = w.year;
     for &c in &met {
-        add_contact(w, c, 0.18, format!("met at {} {year}", t.name().to_lowercase().trim_start_matches("the ")));
+        add_contact(w, c, 0.18, format!("met at {} {year}", crate::text::lower(t.name()).trim_start_matches("the ")));
     }
     // Old contacts there warm up.
     for x in w.folk.network.contacts.iter_mut().filter(|x| x.warmth >= 0.3).take(6) {

@@ -670,7 +670,7 @@ fn file(w: &World, id: u32) -> Reply {
         "rooms": rooms,
         "interviews": interviews,
         "topics": topics,
-        "under": own::under(w, i, &w.scouting.own.minimums).map(|m| format!("Under your {} line at {} ({}).", m.measure.words().to_lowercase(), m.pos.name(), m.value)),
+        "under": own::under(w, i, &w.scouting.own.minimums).map(|m| format!("Under your {} line at {} ({}).", afm_engine::text::lower(m.measure.words()), m.pos.name(), m.value)),
     });
     match staff {
         Staff::Club(t) => {

@@ -470,8 +470,7 @@ pub fn voice(v: &Voice, key: u64, id: u64) -> String {
     });
     out.push(' ');
     let tier = v.tier;
-    let mut cap = tier.chars();
-    let tier = cap.next().map_or(String::new(), |c| c.to_uppercase().collect::<String>() + cap.as_str());
+    let tier = crate::text::upper_first(tier);
     out.push_str(&format!("{tier} for me."));
     match v.fit {
         Some(f) if f >= 3.0 => out.push_str(" He fits what we run."),

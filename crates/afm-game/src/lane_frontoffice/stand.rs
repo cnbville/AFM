@@ -109,7 +109,7 @@ fn sources(w: &World, i: usize) -> [String; 7] {
 
 /// A reason's name inside a sentence ("NIL money" keeps its capitals).
 fn lower(k: usize) -> String {
-    if k == 2 { REASONS[k].to_string() } else { REASONS[k].to_lowercase() }
+    if k == 2 { REASONS[k].to_string() } else { afm_engine::text::lower(REASONS[k]) }
 }
 
 fn role_words(r: PlayingTime) -> &'static str {
@@ -322,7 +322,7 @@ fn money_rel(theirs: f32, yours: f32) -> String {
     match (theirs > 0.0, yours > 0.0) {
         (false, _) => "nothing, against ours".into(),
         (true, false) => "real money, and we offered none".into(),
-        _ => money_words(theirs as f64, yours as f64).to_lowercase().replace("yours", "ours"),
+        _ => afm_engine::text::lower(&money_words(theirs as f64, yours as f64)).replace("yours", "ours"),
     }
 }
 

@@ -11116,17 +11116,34 @@ pub(crate) fn college_season(p: &Person) -> bool {
         .is_some_and(|h| h.level.is_college())
 }
 
-/// What a man who didn't start but outplays every starter at his spot at
-/// his level is worth against a median starter there: he would start, and
-/// his school pays him to stay. The one size fitted in the split by value
-/// (`share_standing`), on seed 1's July 2026 payday (`nil_scheme market`,
-/// 7,540 Power 4 men without a deal): at 1.5 the paid Power 4 players'
-/// 10th percentile is $21-25K at every position (the College Sports
-/// Commission's 2025-26 revenue share: $17.5-25K), offensive linemen's
-/// 90th $498K ($512K), quarterbacks' 75th $558K and 90th $1.65M ($675K
-/// and $1.61M), and with third parties' money 44% of a roster makes $100K
-/// and 25% under $10K (35-45% and 25-30%). Proposed, not confirmed.
-const SHARE_REACH: f64 = 1.5;
+/// A man who didn't start, against a starter who plays as he does: a
+/// school pays the play it sees and the snaps that play has earned. The
+/// rotation, the men who played a fifth to half of a full starter's snaps
+/// (`college::real_role`), take half a starter's standing at the same play;
+/// everyone else with a season, the backups and the men who sat, two
+/// fifths. Fitted on the seed 321 world's July 2026 payday, played on from
+/// January 1 on the engine (`nil_scheme market`, 8,952 Power 4 men), the
+/// first payday read on true roles. Split by standing on its rows with
+/// rosters at ESPN's 115, the paid Power 4 medians run RB $110K, WR $118K,
+/// TE $95K, OL $140K, LB $123K, DB $125K and QB $224K against the College
+/// Sports Commission's $108.5K, $112.5K, $93K, $133K, $112.5K, $115K and
+/// $230K, DL $180K against $150K (its rotation is the deepest), the 10th
+/// percentile $26-27K ($17.5-25K). The world's own payday, whose July
+/// rosters run 132 men from before only a school's excess over the limit
+/// was designated, pays 99 men a school and reads RB $88K, WR $102K, CB
+/// $103K, S $100K, LB $93K, OT $123K, DT $139K and QB $168K. Proposed, not
+/// confirmed.
+///
+/// Before (2026-12-09), a non-starter's standing was 1.5 times the share
+/// of the level's starters he outplays, fitted on seed 1's July 2026
+/// payday, whose roles were still fall camp's (seed 1 was built on
+/// 1 November, before a season's role was read from the games he played,
+/// 7 November): camp held good young players back, so its backups outplayed
+/// many starters. Read from the games, a backup outplays almost none (on
+/// seed 321 a median 4%), so the Power 4's backups took about $36K and the
+/// paid medians ran RB $42K, WR $46K, LB $42K and S $41K.
+const SHARE_ROTATION: f64 = 0.5;
+const SHARE_BENCH: f64 = 0.4;
 
 /// The year a man grows before the season his share pays for, in points
 /// of play: going into his second year he sat 4.6 points over his play
@@ -11148,9 +11165,9 @@ const SHARE_OLD: f64 = 0.5;
 /// - A starter (a transfer in the place he landed, else his role last
 ///   season): his play against the level's median starter at his spot, 3%
 ///   a point, the market's own step and floor (`nil_bid::BID_PLAY`).
-/// - Anyone else with a season to read: the share of the level's starters
-///   at his spot he outplays (`ShareBars::outplays`) × `SHARE_REACH`, his
-///   play read ahead for the year he grows (`SHARE_YOUNG`, `SHARE_OLD`).
+/// - Anyone else with a season to read: a starter's standing at his play,
+///   read ahead for the year he grows (`SHARE_YOUNG`, `SHARE_OLD`), times
+///   his role's part of it (`SHARE_ROTATION`, `SHARE_BENCH`).
 /// - No play to read (no college season yet, or a season he sat out): his
 ///   stars as his school's level reads them (`ShareBars::stars`), the
 ///   market's read of a recruit.
@@ -11161,12 +11178,15 @@ pub(crate) fn share_standing(p: &Person, level: usize, season: i32, bars: &super
     let Some(play) = p.last_performance.get().filter(|_| college_season(p)) else {
         return bars.stars(level, recruiting_stars(p));
     };
-    if p.cal.nil_role.map_or(p.last_role, |r| Some(r.0)) == Some(PlayingTime::Starter) {
+    let role = p.cal.nil_role.map_or(p.last_role, |r| Some(r.0));
+    if role == Some(PlayingTime::Starter) {
         let edge = bars.median(level, pos).map_or(0.0, |m| play - m);
         return (super::nil_bid::BID_PLAY * edge.max(super::nil_bid::BID_FLOOR)).exp();
     }
     let step = if super::eligibility::school_year(p, season) <= 2 { SHARE_YOUNG } else { SHARE_OLD };
-    SHARE_REACH * bars.outplays(level, pos, play + step)
+    let part = if role == Some(PlayingTime::Rotation) { SHARE_ROTATION } else { SHARE_BENCH };
+    let edge = bars.median(level, pos).map_or(0.0, |m| play + step - m);
+    part * (super::nil_bid::BID_PLAY * edge.max(super::nil_bid::BID_FLOOR)).exp()
 }
 
 /// A man's weight in his school's revenue share: his standing

@@ -83,7 +83,6 @@
 
 pub(crate) mod analytics;
 mod books;
-pub(crate) use books::title_case;
 mod careers;
 mod champs;
 mod class_grades;

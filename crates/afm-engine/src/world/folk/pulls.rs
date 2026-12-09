@@ -16,6 +16,7 @@
 
 use super::claims::{Ear, Group};
 use crate::calendar::Date;
+use crate::text::upper_first;
 use crate::world::World;
 
 /// Rows kept for one person. Proposed, not confirmed.
@@ -451,16 +452,11 @@ pub fn flags(reads: &[Read]) -> Vec<String> {
                 out.push(format!("Says {}, lights up at {}.", word(o), word(g)));
                 paired.push(o);
             }
-            None => out.push(format!("{} matters more to him than he lets on.", cap(word(g)))),
+            None => out.push(format!("{} matters more to him than he lets on.", upper_first(word(g)))),
         }
     }
     for g in over.into_iter().filter(|g| !paired.contains(g)) {
         out.push(format!("Says {}, but it doesn't seem to reach him.", word(g)));
     }
     out
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
 }

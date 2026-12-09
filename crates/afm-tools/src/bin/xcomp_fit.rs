@@ -89,11 +89,7 @@ fn main() {
         let throws: Vec<Throw> = (0..games)
             .into_par_iter()
             .flat_map_iter(|g| {
-                let k = g / 2;
-                let h = (k * 7) % 32;
-                let a = (k * 13 + 5) % 32;
-                let a = if a == h { (a + 1) % 32 } else { a };
-                let (h, a) = if g.is_multiple_of(2) { (h, a) } else { (a, h) };
+                let (h, a) = afm_tools::schedule::league_pair(g, 32);
                 let s = seed as u64 * 1_000_003 + g as u64;
                 let r = quick_game_in(&teams[h], &teams[a], level, s, Default::default(), Default::default());
                 r.stats

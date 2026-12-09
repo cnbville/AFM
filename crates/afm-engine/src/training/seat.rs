@@ -96,7 +96,9 @@ pub struct WeekLog {
     pub battles: Vec<(u32, u32, u8, u8)>,
 }
 
-/// A practice case: a week outside the rules that was found out (topic 3).
+/// A practice case as an older file kept it: a week outside the rules
+/// that was found out (topic 3). The one store keeps them now
+/// (`world::infractions`, `keep_practice`).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Case {
     pub date: Date,
@@ -472,8 +474,10 @@ pub struct SeatTraining {
     /// teams do it; it is found out and punished as in real life).
     #[serde(default)]
     pub pushed: Option<Date>,
-    #[serde(default)]
-    pub cases: Vec<Case>,
+    /// An older file's practice cases: moved to the one store on load
+    /// (`world::infractions::ensure`), never written.
+    #[serde(rename = "cases", default, skip_serializing)]
+    pub(crate) old_cases: Vec<Case>,
     /// Practices lost to a case: the block, its season and how many.
     #[serde(default)]
     pub lost: Vec<(Block, i32, u16)>,
@@ -974,7 +978,7 @@ pub fn holdover_notes(w: &World, roster: &[usize]) -> Vec<(u32, &'static str, St
                 "position",
                 format!(
                     "is on a {} project {HOLDOVER}. It runs until you end it on his Development tab, and his other technique grows at {}% of its pace while it does",
-                    a.label().to_lowercase(),
+                    crate::text::lower(a.label()),
                     (100.0 * (1.0 - crate::progression::PROJECT_COST)).round()
                 ),
             ));
@@ -1800,7 +1804,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             super::prep::mark_out(&mut p.player.train);
         }
         if (1..=2).contains(&pr.word) && (1..=2).contains(&prev) {
-            let word = super::prep::WORDS[pr.word as usize].to_lowercase();
+            let word = crate::text::lower(super::prep::WORDS[pr.word as usize]);
             notes.push((id, "position", format!("has been {word} two weeks running: {}", pr.why())));
         }
         let spike = p.player.train.spike();
@@ -2263,9 +2267,26 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
         (_, b) => b,
     };
     let season = if next_block == pw.block && st.tier == Tier::Pro { st.frame.season + 1 } else { st.frame.season };
-    let (pen, lost) = super::offseason::penalty(st.tier, pw.block, w.training.cases.len());
+    let before = crate::world::infractions::your_practice_cases(w).count();
+    let (pen, lost) = super::offseason::penalty(st.tier, pw.block, before);
     w.training.lost.push((next_block, season, lost));
-    w.training.cases.push(Case { date: d, week: d, what: what.clone(), how: how.to_string(), penalty: pen.clone() });
+    {
+        use crate::calendar::infractions::RuleId;
+        use crate::world::infractions::{self as inf, Channel, Penalty};
+        let rule = match st.tier {
+            Tier::Pro => RuleId::NflPracticeLimits,
+            Tier::College => RuleId::CountableHours,
+            Tier::High => RuleId::HsPracticeDates,
+        };
+        let channel = match (st.tier, (u / chance * 3.0) as u32) {
+            (Tier::Pro, 1) => Channel::Paper,
+            (Tier::College, 0) => Channel::Office,
+            (Tier::High, 1) => Channel::Rival,
+            _ => Channel::Knower,
+        };
+        let penalties = vec![Penalty::Practices { block: next_block, season, lost }];
+        inf::keep_practice(w, rule, d, what.clone(), channel, how.to_string(), pen.clone(), penalties);
+    }
     let team = match w.seat {
         Some(s) if s.level == crate::calendar::Level::Nfl => s.nfl_team.map(|t| w.nfl_team_name(t)),
         Some(s) if s.level == crate::calendar::Level::HighSchool => s.program.map(|h| w.school_name(h).to_string()),
@@ -2273,7 +2294,7 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
         None => None,
     }
     .unwrap_or_default();
-    w.training.note(d, 0, "coordinator", format!("Found out: {how}. {}", upper_first(&pen)));
+    w.training.note(d, 0, "coordinator", format!("Found out: {how}. {}.", crate::text::upper_first(&pen)));
     w.news.push(crate::world::news::NewsItem {
         date: Some(d),
         at: None,
@@ -2290,14 +2311,6 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
         ),
         refs: Vec::new(),
     });
-}
-
-fn upper_first(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str() + ".",
-        None => String::new(),
-    }
 }
 
 /// Camp as news (topic 8): at an NFL club or a big program the beat

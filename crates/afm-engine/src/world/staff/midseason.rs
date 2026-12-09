@@ -277,10 +277,23 @@ fn seat_read(w: &World, s: &NflSeason, t: usize) -> Option<SeatRead> {
     let expect = s.expect[t];
     let nth = w.coaches[hc].job.map_or(1, |j| j.season_no(s.year));
     let hurry = hot_seat::owner_hurry(w, t);
+    // A new owner gives a coach he found no more grace than a veteran's
+    // (logic lane L1).
+    let first = w.coaches[hc].job.map_or(s.year, |j| j.first_season());
+    let fresh = crate::world::pro::owners::not_his(w, t, s.year, first);
     let last = w.nfl[t].win_share.last().copied().unwrap_or(0.5);
     let played = if s.year > 2021 { 17.0 } else { 16.0 };
-    let bad =
-        hot_seat::read(hot_seat::Season { won, games: games as f64, expect, nth, last, played, scale: 1.0, hurry });
+    let bad = hot_seat::read(hot_seat::Season {
+        won,
+        games: games as f64,
+        expect,
+        nth,
+        last,
+        played,
+        scale: 1.0,
+        hurry,
+        fresh,
+    });
     let share = won / games as f64;
     let raw = 1.2 * (0.5 - share) - 0.8 * (share - expect / games as f64) + 0.4 * (0.5 - last);
     let hot = hot_seat::seat(w, hc).map(|x| x.since);

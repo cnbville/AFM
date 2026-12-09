@@ -589,7 +589,7 @@ pub fn game(b: &mut Book, row: i64, f: &Filters) -> Result<Value, String> {
                 };
                 items.push((
                     rare,
-                    json!({ "text": format!("{}: {} {}, and only {} of {group} team games had {word}", sides[s], show(k, v), label.to_lowercase(), share(rare)),
+                    json!({ "text": format!("{}: {} {}, and only {} of {group} team games had {word}", sides[s], show(k, v), afm_engine::text::lower(label), share(rare)),
                             "why": format!("World average {} a team game in {group} ({} team games){real_txt}.", show(k, avg), level_rows.len()) }),
                 ));
             }
@@ -730,9 +730,9 @@ pub fn game(b: &mut Book, row: i64, f: &Filters) -> Result<Value, String> {
                     "Run" | "Scramble" => format!("{} {yds}-yard run", who.name(int(r, "carrier"))),
                     "FieldGoal" => format!("{} {yds}-yard field goal", who.name(int(r, "kicker"))),
                     k if has(r, "returner") => {
-                        format!("{} {yds}-yard {}", who.name(int(r, "returner")), k.to_lowercase())
+                        format!("{} {yds}-yard {}", who.name(int(r, "returner")), plain(k))
                     }
-                    k => format!("{} ({})", what, k.to_lowercase()),
+                    k => format!("{} ({})", what, plain(k)),
                 };
                 if has(r, "try__kind") {
                     let good = num(r, "try__good") != 0.0;

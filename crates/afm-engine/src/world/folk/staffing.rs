@@ -688,11 +688,11 @@ pub fn now_words(w: &World, c: usize) -> String {
     let co = &w.coaches[c];
     match (co.job, co.junior_now()) {
         (Some(j), _) => {
-            format!("{}, {}", super::takeover::cap_first(j.role.name()), Team::from_employer(j.employer).name(w))
+            format!("{}, {}", crate::text::upper_first(j.role.name()), Team::from_employer(j.employer).name(w))
         }
         (None, Some(j)) => format!(
             "{} ({}), {}",
-            super::takeover::cap_first(j.post.name()),
+            crate::text::upper_first(j.post.name()),
             j.group.name(),
             Team::from_employer(j.employer).name(w)
         ),
@@ -1025,8 +1025,7 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
             // His real record and the real player he would work with (talk
             // facts item 23).
             if let Some(r) = rooms::candidate(w, c).record {
-                let mut x = r.chars();
-                let r = x.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + x.as_str());
+                let r = crate::text::upper_first(&r);
                 t = format!("{t} {r}.");
             }
             let group = match role {

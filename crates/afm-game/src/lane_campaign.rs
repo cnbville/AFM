@@ -254,7 +254,10 @@ fn waiting(w: &World, prog: usize) -> (String, String) {
 }
 
 fn report(w: &World, year: Option<i32>) -> Reply {
-    let prog = campaign::seat(w).ok_or("The campaign is for a college head coach.")?;
+    // Not a college head coach: an answer (`none`), not a failure.
+    let Some(prog) = campaign::seat(w) else {
+        return Ok(json!({ "none": "The campaign is for a college head coach." }));
+    };
     let c = &w.ground.campaign;
     // A page of events: it opens on its newest report.
     let y = views::newest_year(year, c.reports.iter().map(|r| r.year), w.today.year());

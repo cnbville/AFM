@@ -2482,17 +2482,25 @@ fn program_news(w: &mut World) {
     }
     // NCAA cases.
     let mut cases = Vec::new();
-    for p in &w.programs {
-        let n = p.era.cases.len() as u32;
-        let seen = w.storylines.watch.ncaa.get(&(p.id as u32)).copied().unwrap_or(0);
-        if n > seen
-            && let Some(c) = p.era.cases.last()
+    // Each program's booster cases and the last one's weight, in one pass
+    // over the one store.
+    let mut booster: Vec<(u32, u32)> = vec![(0, 0); w.programs.len()];
+    for c in &w.infractions.cases {
+        if let crate::world::infractions::Org::Program(j) = c.at
+            && j < booster.len()
+            && crate::world::infractions::is_booster_case(w, c)
         {
-            cases.push((p.id, c.scholarships + c.postseason_years));
+            booster[j] = (booster[j].0 + 1, c.scholarships() + c.postseason_years());
         }
     }
-    for (p, weight) in cases {
-        let n = w.programs[p].era.cases.len() as u32;
+    for p in &w.programs {
+        let (n, weight) = booster[p.id];
+        let seen = w.storylines.watch.ncaa.get(&(p.id as u32)).copied().unwrap_or(0);
+        if n > seen {
+            cases.push((p.id, weight, n));
+        }
+    }
+    for (p, weight, n) in cases {
         w.storylines.watch.ncaa.insert(p as u32, n);
         let t = TeamKey::College(p as u32);
         if !on(w, t) {

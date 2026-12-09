@@ -22,6 +22,7 @@
 use super::{Team, coach_link, network, talks};
 use crate::calendar::Date;
 use crate::rng::clamp;
+use crate::text::upper_first;
 use crate::world::World;
 use crate::world::coach::{Employer, GROUP_COUNT, Group, Role};
 use std::collections::HashMap;
@@ -372,17 +373,16 @@ pub fn potential_in(w: &World, x: &Ctx, c: usize) -> (String, &'static str) {
         "Too early to say: you've barely seen him".to_string()
     } else if half > 1.5 {
         let (lo, hi) = (word(mid - half), word(mid + half));
-        if lo == hi { cap(&lo) } else { format!("{}, maybe {}", cap(&lo), hi.trim_start_matches("could ")) }
+        if lo == hi {
+            upper_first(&lo)
+        } else {
+            format!("{}, maybe {}", upper_first(&lo), hi.trim_start_matches("could "))
+        }
     } else {
-        cap(&word(mid))
+        upper_first(&word(mid))
     };
     let young = co.age < 45 && mid - best > 2.0;
     (if young { format!("{text}. Still learning fast") } else { text }, sure)
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }
 
 pub(crate) fn look_mut(w: &mut World, c: usize) -> &mut Look {

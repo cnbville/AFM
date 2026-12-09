@@ -74,7 +74,10 @@ fn back_text(days: i32) -> String {
 
 /// The whole page.
 pub(crate) fn page(w: &World) -> Result<Value, String> {
-    let (k, g, mine, me) = last(w).ok_or("No game's morning after is up: it opens the day after your game.")?;
+    // No game yet: an answer (`none`), not a failure.
+    let Some((k, g, mine, me)) = last(w) else {
+        return Ok(json!({ "none": "No game's morning after is up: it opens the day after your game." }));
+    };
     let s = &g.stats;
     let refs = [super::team_ref(g.level, g.teams[0]), super::team_ref(g.level, g.teams[1])];
     let names = crate::lane_boards::game_names(w, g, &refs);

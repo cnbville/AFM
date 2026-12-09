@@ -17,7 +17,7 @@ fn the_staff_rail_reads_each_mans_ground() {
     let dir = std::env::temp_dir().join(format!("afm-ground-staff-screen-{}", std::process::id()));
     let mut g = Game::new(dir.clone());
     ok(&mut g, "build_world", json!({ "seed": 23, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
-    assert!(g.call("ground_staff", &json!({})).is_err(), "no seat, no staff");
+    assert!(ok(&mut g, "ground_staff", json!({}))["none"].is_string(), "no seat, no staff: an answer, not a failure");
     let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
     let job = jobs["jobs"][0]["ref"].clone();
     ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
@@ -60,6 +60,6 @@ fn the_staff_rail_reads_each_mans_ground() {
     let c = ok(&mut g, "ground_carousel", json!({}));
     assert!(c["courted"].is_null(), "nobody is after your men today");
     assert!(g.call("ground_counter", &json!({ "man": m, "kind": "title" })).is_err(), "nothing to counter");
-    assert!(g.call("ground_desk", &json!({})).is_err(), "the desk is the assistant's");
+    assert!(ok(&mut g, "ground_desk", json!({}))["none"].is_string(), "the desk is the assistant's");
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -134,6 +134,9 @@ pub(crate) struct Season {
     pub scale: f64,
     /// The boss's hurry.
     pub hurry: f64,
+    /// How far a new NFL owner reads a coach he found as a veteran, 0 to 1
+    /// (`pro::owners::not_his`, logic lane L1); 0 at the other levels.
+    pub fresh: f64,
 }
 
 /// The boss's read of his head coach on the games played so far. The
@@ -143,7 +146,9 @@ pub(crate) struct Season {
 /// softer. The seat goes hot at `SEAT_HOT`.
 pub(crate) fn read(s: Season) -> f64 {
     let doubt = |i: usize| BENEFIT[i] * s.scale / s.hurry;
-    let benefit = doubt((s.nth - 1).clamp(0, 2) as usize);
+    // A new owner gives a coach he found no more grace than a veteran's.
+    let grace = doubt((s.nth - 1).clamp(0, 2) as usize);
+    let benefit = grace + s.fresh * (doubt(2) - grace);
     let n = s.games + benefit;
     let held = (s.won + 0.5 * benefit) / n;
     // Last season counts when it was his, and a first season as the boss
@@ -175,6 +180,7 @@ fn college_season(w: &World, p: usize, c: usize) -> Option<Season> {
         played: COLLEGE_GAMES,
         scale: COLLEGE_GAMES / 17.0,
         hurry: ad_hurry(w, p),
+        fresh: 0.0,
     })
 }
 
@@ -193,6 +199,7 @@ fn hs_season(w: &World, s: usize, c: usize) -> Option<Season> {
         played: HS_GAMES,
         scale: HS_GAMES / 17.0,
         hurry: 1.0,
+        fresh: 0.0,
     })
 }
 

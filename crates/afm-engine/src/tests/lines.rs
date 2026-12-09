@@ -129,7 +129,7 @@ fn asked() -> Vec<String> {
         v.push(format!("press.q.{q}"));
     }
     // The open topics are asked by angle, each with your answers in its own
-    // words (`press::angles_of`).
+    // words (`Pen::ask`, `press::picks_of`).
     for (q, angles) in [
         ("vision", &["expect", "timeline", "rival", "believe", "identity", "bosses"][..]),
         ("oldcoach", &["legacy", "keep", "contact", "critique", "loyal"][..]),
@@ -1200,4 +1200,99 @@ fn a_season_of_talks_counts_its_repeats() {
     assert!(talks > 1500);
     // The rest holds for every man at full use.
     assert!(forced * 200 <= parts, "{forced} of {parts} parts came back to the same man inside a season");
+}
+
+/// Every asking part's angles with the picks the scene offers
+/// (`press::picks_of`, `boss.rs`, `takeover::parents_open`).
+const ASKING: &[(&str, &str, &[&str])] = &[
+    ("press.q.vision", "press.a.vision", &["0", "1", "2"]),
+    ("press.q.oldcoach", "press.a.oldcoach", &["0", "1"]),
+    ("press.q.recruiting", "press.a.recruiting", &["0", "1"]),
+    ("press.q.rival", "press.a.rival", &["0", "1"]),
+    ("press.q.hotseat", "press.a.hotseat", &["0", "1", "2"]),
+    ("press.q.battle", "press.a.battle", &["0", "1", "2"]),
+    ("press.q.lastgame", "press.a.lastgame", &["w0", "w1", "l0", "l1", "l2"]),
+    ("press.q.injury", "press.a.injury", &["0", "1"]),
+    ("press.q.player", "press.a.player", &["0", "1", "2"]),
+    ("press.q.trouble", "press.a.trouble", &["0", "1", "2"]),
+    ("parents.playing_time", "parents.a.playing_time", &["0", "1", "2"]),
+    ("boss.mid.open", "boss.a.mid", &["30", "31", "32"]),
+    ("boss.review.bad", "boss.a.review", &["50", "51", "52"]),
+    ("boss.review.good", "boss.a.review", &["50", "51", "52"]),
+    ("boss.review.mixed", "boss.a.review", &["50", "51", "52"]),
+    ("boss.goals.open", "boss.a.goals", &["20", "21", "22"]),
+    ("boss.goals.point", "boss.a.goals", &["20", "21", "22"]),
+];
+
+/// Every question is answered in its own words (logic lane L5): each
+/// angle a part is asked from has words for every pick the scene offers,
+/// a loss's picks only where its questions can follow a loss, and none of
+/// the questions set aside on 2026-11-28 is left without answers.
+#[test]
+fn every_angle_answers_each_pick() {
+    let b = bank();
+    let mut bad: Vec<String> = Vec::new();
+    let mut asked = 0;
+    for (part, answers, picks) in ASKING {
+        for a in b.angles(part, answers) {
+            let qs = b.versions(&format!("{part}.{a}"));
+            asked += qs.len();
+            let won_only = qs.iter().all(|v| v.4.contains(&"result"));
+            for p in *picks {
+                let said = b.versions(&format!("{answers}.{a}.{p}"));
+                // Words that look back on camp or spring are held until it
+                // opens, which would leave the pick its topic's plain words.
+                if said.iter().any(|v| v.2.iter().any(|t| t == "precamp" || t == "prespring")) {
+                    bad.push(format!("{answers}.{a}.{p}: held until camp or spring"));
+                }
+                let n = said.len();
+                let loss = p.starts_with('l');
+                if n == 0 && !(loss && won_only) {
+                    bad.push(format!("{answers}.{a}.{p}"));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} picks with no words, first: {:?}", bad.len(), &bad[..bad.len().min(20)]);
+    assert!(asked >= 4_500, "the angles hold {asked} questions");
+}
+
+/// A part and its angles are asked as often as the questions they hold,
+/// and a question from an angle comes with its answers.
+#[test]
+fn a_question_comes_with_its_answers() {
+    let b = bank();
+    let who = Speaker { key: 3, tags: vec!["writer", "college"] };
+    let you = Speaker { key: 0, tags: vec!["you", "college"] };
+    let f = Facts::new().with("player", "Marcus Hill").with("town", "Athens").with("team", "Georgia");
+    let mut pen = Pen::loose(41);
+    let (mut own, mut angled) = (0, 0);
+    for _ in 0..600 {
+        let (line, angle) = pen.ask("press.q.player", "press.a.player", &who, &f).expect("a question");
+        assert!(!line.is_empty());
+        match angle {
+            None => own += 1,
+            Some(a) => {
+                angled += 1;
+                for p in ["0", "1", "2"] {
+                    let x = pen.answer("press.a.player", Some(&a), p, &you, &f);
+                    assert!(x.is_some_and(|x| !x.contains('{')), "{a} pick {p}");
+                }
+            }
+        }
+    }
+    let plain = b.fitting("press.q.player", &who, &f) as f64;
+    let all = plain
+        + b.angles("press.q.player", "press.a.player")
+            .iter()
+            .map(|a| b.fitting(&format!("press.q.player.{a}"), &who, &f) as f64)
+            .sum::<f64>();
+    let share = own as f64 / 600.0;
+    assert!(
+        (share - plain / all).abs() < 0.08,
+        "own questions {share:.2} of asks, {:.2} of the questions",
+        plain / all
+    );
+    assert!(angled > 0 && own > 0);
+    assert_eq!(pen.answer("press.a.player", None, "0", &you, &f), None);
 }

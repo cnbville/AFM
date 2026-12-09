@@ -236,7 +236,7 @@ pub fn duty(w: &World, d: Duty) -> DutyPreview {
             keep = vec!["Every number: NIL is always yours.".to_string()];
         }
         Duty::Squads => give.push("Choosing who plays varsity, JV and freshman ball.".to_string()),
-        _ => give.push(format!("The decisions on {}.", d.name().to_lowercase())),
+        _ => give.push(format!("The decisions on {}.", crate::text::lower(d.name()))),
     }
     if plan.is_empty() {
         plan.push(DutyLine {

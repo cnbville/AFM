@@ -236,7 +236,7 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
                     .map_or("his state", |s| crate::world::folk::facts::state_name(&s.code))
                     .to_string(),
                 Target::Group(g) => {
-                    format!("the {}", crate::world::coach::Group::ALL[(g as usize).min(7)].name().to_lowercase())
+                    format!("the {}", crate::text::lower(crate::world::coach::Group::ALL[(g as usize).min(7)].name()))
                 }
                 _ => String::new(),
             };
@@ -282,7 +282,7 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
                     area_of_kids(w, &kids),
                     format!(
                         "Your assignment: the {}",
-                        crate::world::coach::Group::ALL[(g as usize).min(7)].name().to_lowercase()
+                        crate::text::lower(crate::world::coach::Group::ALL[(g as usize).min(7)].name())
                     ),
                     schools_of(&kids),
                 )
@@ -838,7 +838,7 @@ fn letter(w: &World, prog: usize, monday: Date, old_board: Option<&Vec<u32>>, bo
                 if p.raised { " Your AD's raise is in it." } else { "" }
             ));
         }
-        None => lines.push(format!("No road this week: {}.", b.period.to_lowercase())),
+        None => lines.push(format!("No road this week: {}.", crate::text::lower(&b.period))),
     }
     let rows: Vec<String> = w
         .ground
@@ -864,7 +864,7 @@ fn letter(w: &World, prog: usize, monday: Date, old_board: Option<&Vec<u32>>, bo
         .slots
         .iter()
         .filter(|s| s.yours && s.kind != SlotKind::Meeting)
-        .map(|s| format!("{} ({})", s.title, s.reason.to_lowercase()))
+        .map(|s| format!("{} ({})", s.title, crate::text::lower_first(&s.reason)))
         .collect();
     if !yours.is_empty() {
         lines.push(format!("For you this week: {}. I'll take the rest.", yours.join("; ")));
@@ -882,7 +882,7 @@ fn letter(w: &World, prog: usize, monday: Date, old_board: Option<&Vec<u32>>, bo
     // Your goals, a line each (lane G6), and your coordinator's read while
     // he guides your first offseason.
     lines.extend(crate::world::ground::campaign::letter_lines(w, prog));
-    lines.push(format!("At stake: {}.", b.stake.to_lowercase()));
+    lines.push(format!("At stake: {}.", crate::text::lower_first(&b.stake)));
     // The goal the week serves, off your scoreboard (sanity check J14,
     // report 7.2): its light and its number, so the stake is checkable.
     lines.extend(crate::world::scoreboard::serves_lines(w, b.serves));

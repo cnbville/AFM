@@ -169,5 +169,5 @@ async function dutySheet(key) {
   o.addEventListener("mousedown", (ev) => { if (ev.target === o) end(); });
   o.addEventListener("click", (ev) => { if (ev.target.closest("[data-ho]")) end(); });
 }
-Object.assign(CORE_MORE, { hoduty: (el, ev) => { if (ev) ev.stopPropagation(); dutySheet(el.dataset.duty); } });
+Object.assign(CORE_MORE, { hoduty: (el, ev) => { if (ev) ev.stopPropagation(); return dutySheet(el.dataset.duty); } });
 const hoDutyLink = (key) => `<a class="link small ho-dutylink" data-act="hoduty" data-duty="${esc(key)}">What it comes to</a>`;

@@ -1190,14 +1190,19 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
     if market::is_you(w, c) {
         badness += 1.6 * super::folk::boss::public_bar(w, tenure);
     }
+    // A new owner did not hire the coach he found (logic lane L1): in his
+    // first two seasons he reads him harder and gives him no grace.
+    let first = w.coaches[c].job.map_or(w.year, |j| j.first_season());
+    let fresh = super::pro::owners::not_his(w, t, w.year, first);
+    badness += super::pro::owners::NOT_HIS * fresh;
     let hurry = hot_seat::owner_hurry(w, t);
-    let p = clamp((badness - 0.1) * 3.2 * hurry, 0.0, 0.9)
-        * match tenure {
-            0 => 0.0,
-            1 => 0.3,
-            2 => 0.7,
-            _ => 1.0,
-        };
+    let leash: f64 = match tenure {
+        0 => 0.0,
+        1 => 0.3,
+        2 => 0.7,
+        _ => 1.0,
+    };
+    let p = clamp((badness - 0.1) * 3.2 * hurry, 0.0, 0.9) * leash.max(fresh);
     if w.rng.chance(p) {
         if market::spared(w, c, "fired") {
             return;

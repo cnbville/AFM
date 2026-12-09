@@ -10,6 +10,7 @@
 //! today's. Conference records, expected wins, final ranks and the staff of
 //! each year are the world log's (`log_programs`).
 
+use afm_engine::text::upper_first;
 use serde_json::{Map, Value, json};
 
 use crate::book::{Book, Filters, json_sql, q};
@@ -97,7 +98,7 @@ pub fn stage_words(st: &str) -> String {
         "Declared" => "declared for the draft".into(),
         "Pro" => "pro".into(),
         "Done" => "done playing".into(),
-        x => x.to_lowercase(),
+        x => afm_engine::text::lower(x),
     }
 }
 
@@ -358,7 +359,7 @@ fn program_words(b: &Book, row: &Map<String, Value>, lv: &[(i64, String, String,
         facts.push(format!("a {}-seat stadium", fmt(&json!(x))));
     }
     if !facts.is_empty() {
-        items.push(json!({ "text": format!("{}.", capital(&facts.join(", "))) }));
+        items.push(json!({ "text": format!("{}.", upper_first(&facts.join(", "))) }));
     }
     if let (Some(p), Some(p0)) = (n(row.get("prestige")), n(row.get("prestige_start"))) {
         let div = s(row.get("division"));
@@ -399,11 +400,6 @@ fn program_words(b: &Book, row: &Map<String, Value>, lv: &[(i64, String, String,
         items.push(json!({ "text": format!("Athletic director {ad}{}.", i(row.get("ad__since")).map_or(String::new(), |y| format!(" since {y}"))) }));
     }
     items
-}
-
-pub fn capital(t: &str) -> String {
-    let mut c = t.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 pub fn ordinal(k: i64) -> String {
@@ -1116,7 +1112,7 @@ pub fn school_blocks(b: &Book, row: &Map<String, Value>, f: &Filters) -> Vec<Val
         facts.push("a real program".into());
     }
     if !facts.is_empty() {
-        items.push(json!({ "text": format!("{}.", capital(&facts.join(", "))) }));
+        items.push(json!({ "text": format!("{}.", upper_first(&facts.join(", "))) }));
     }
     let titles = i(row.get("state_titles")).unwrap_or(0);
     items.push(json!({ "text": format!("{titles} state title{} in the world's seasons.", if titles == 1 { "" } else { "s" }) }));

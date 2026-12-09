@@ -467,7 +467,7 @@ fn ai_week(w: &mut World, d: Date) {
             if let Some(c) = words.get_mut(0..1) {
                 c.make_ascii_uppercase();
             }
-            let kind = kind.name().to_lowercase();
+            let kind = crate::text::lower(kind.name());
             p.note_again(format!("{words} at {age} for a violation of team rules ({kind})."), || {
                 format!("{words} again at {age} for a violation of team rules ({kind}).")
             });
@@ -1055,7 +1055,7 @@ pub(crate) fn carry_out(
     }
     w.folk.mine.hard = (w.folk.mine.hard + 0.04 * (sev - 2) as f32).clamp(-1.0, 1.0);
     let reason = match over {
-        Over::Rule(kind, _) => kind.name().to_lowercase(),
+        Over::Rule(kind, _) => crate::text::lower(kind.name()),
         Over::Arrest { charge, .. } => charge.clone(),
     };
     // Games and money.

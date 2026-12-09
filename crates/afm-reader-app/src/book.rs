@@ -4,6 +4,7 @@
 //! book's own schema, so a table R4 or a page lane adds shows up without a
 //! change here.
 
+use afm_engine::text::upper_first;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -935,9 +936,5 @@ pub fn label(c: &str) -> String {
         parts.remove(0);
     }
     let s = parts.join(" ").replace('_', " ");
-    let mut ch = s.chars();
-    match ch.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + ch.as_str(),
-        None => s,
-    }
+    upper_first(&s)
 }

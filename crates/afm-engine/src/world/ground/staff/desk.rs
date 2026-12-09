@@ -532,7 +532,7 @@ fn set_goals(w: &mut World, prog: usize, you: usize, hc: usize, d: Date) {
             text: format!(
                 "Land {} at three stars or better in the {}",
                 count(n as usize, "commit", "commits"),
-                g.name().to_lowercase()
+                crate::text::lower(g.name())
             ),
             target: n,
             got: 0,
@@ -671,7 +671,7 @@ fn august(w: &mut World, prog: usize, you: usize, hc: usize, d: Date) {
         hc,
         you,
         d,
-        format!("Your spring: {}", word.to_lowercase()),
+        format!("Your spring: {}", crate::text::lower(word)),
         score >= 0,
         if score > 0 { 2.0 } else { 0.0 },
     );
@@ -944,7 +944,7 @@ pub fn view(w: &World) -> Option<DeskView> {
     let right = desk.pushes.iter().filter(|p| p.settled == Some(true) || p.steps != 0).count();
     offers.push(format!("Your record: {} signed, {} the world caught up on", count(signed, "push", "pushes"), right));
     if let Some(g) = your_group(w) {
-        offers.push(format!("Your group: the {}", g.name().to_lowercase()));
+        offers.push(format!("Your group: the {}", crate::text::lower(g.name())));
     }
     let (_, t, h) = {
         let schools: Vec<usize> = (0..w.high_schools.len())

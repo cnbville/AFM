@@ -801,9 +801,9 @@ fn the_school_spreads_its_whole_share_by_each_mans_value() {
 
 /// The NIL split by value (2026-11-24): a man's standing in his school's
 /// revenue share is his own. A starter reads his play against the level's
-/// median starter at his spot, anyone else with a season the share of
-/// those starters he outplays, with the year he grows, and a man with no
-/// play to read his stars.
+/// median starter at his spot, anyone else with a season the same read
+/// with the year he grows times his role's part (2026-12-09), and a man
+/// with no play to read his stars.
 #[test]
 fn a_mans_standing_in_the_share_is_his_own() {
     use crate::player::{Level, OptF64, PlayingTime as R};
@@ -819,12 +819,6 @@ fn a_mans_standing_in_the_share_is_his_own() {
     }
     bars.lift = [0.0, 0.5, 1.0, 1.0];
     assert_eq!(bars.median(0, P::WR), Some(60.0));
-    // The k-th of ten sits at (k + 0.5) / 10, linear between two of them.
-    assert_eq!(bars.outplays(0, P::WR, 49.0), 0.0);
-    assert!((bars.outplays(0, P::WR, 50.0) - 0.05).abs() < 1e-12);
-    assert!((bars.outplays(0, P::WR, 61.0) - 0.6).abs() < 1e-12);
-    assert!((bars.outplays(0, P::WR, 68.0) - 0.95).abs() < 1e-12);
-    assert_eq!(bars.outplays(0, P::WR, 68.5), 1.0);
     let season = w.today.year();
     let i = w.programs[j].roster[0];
     let standing = |w: &World| rec::share_standing(&w.people[i], 0, season, &bars);
@@ -869,23 +863,29 @@ fn a_mans_standing_in_the_share_is_his_own() {
     assert!((standing(&w) - (BID_PLAY * 10.0).exp()).abs() < 1e-12);
     w.people[i].last_performance = OptF64::some(20.0);
     assert!((standing(&w) - (BID_PLAY * -15.0).exp()).abs() < 1e-12);
-    // A backup going into his third year or later: the share of the
-    // starters he outplays, half a point ahead of last season.
+    // A backup going into his third year or later: two fifths of a
+    // starter's standing at his play, half a point ahead of last season.
+    let bench = |edge: f64| 0.4 * (BID_PLAY * edge.max(-15.0)).exp();
     w.people[i].last_role = Some(R::Backup);
     w.people[i].last_performance = OptF64::some(60.5);
     w.people[i].class_of = season - 2;
     let old = standing(&w);
-    assert!((old - 1.5 * 0.6).abs() < 1e-9, "{old}");
+    assert!((old - bench(1.0)).abs() < 1e-9, "{old}");
     // Going into his second year he is read 4.5 points ahead.
     w.people[i].class_of = season - 1;
     let young = standing(&w);
-    assert!((young - 1.5 * 0.8).abs() < 1e-9, "{young}");
-    // A man under every starter is worth nothing to the share yet, one
-    // over all of them more than a median starter.
+    assert!((young - bench(5.0)).abs() < 1e-9, "{young}");
+    // The rotation takes half a starter's standing at the same play.
+    w.people[i].last_role = Some(R::Rotation);
+    assert!((standing(&w) - 1.25 * young).abs() < 1e-9);
+    w.people[i].last_role = Some(R::Backup);
+    // Far under every starter he keeps the floor's read; far over them a
+    // backup can stand over a median starter.
     w.people[i].last_performance = OptF64::some(40.0);
-    assert_eq!(standing(&w), 0.0);
+    assert!((standing(&w) - bench(-15.0)).abs() < 1e-9);
     w.people[i].last_performance = OptF64::some(80.0);
-    assert!((standing(&w) - 1.5).abs() < 1e-12);
+    assert!((standing(&w) - bench(24.5)).abs() < 1e-9);
+    assert!(standing(&w) < (BID_PLAY * 20.0).exp(), "under a starter who plays as he does");
     // A transfer is read in the place he landed.
     w.people[i].cal.nil_role = Some((R::Starter, 0.0));
     w.people[i].last_performance = OptF64::some(64.0);

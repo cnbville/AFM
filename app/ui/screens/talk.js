@@ -10,11 +10,11 @@
 const TK = { pick: null, moment: null };
 
 screens.talk = async () => {
-  let x;
-  try {
-    x = await api("talk_room", TK.pick || {});
-  } catch (e) {
-    return `<div class="pad sl tk"><div class="h1">The locker room</div><p class="sub">${esc(e.message)}</p><div><button class="st-btn glass" data-go="gameday">Game day</button></div></div>`;
+  // A closed room (no team, not a game day) is an answer (`none`, why); a
+  // call that failed is the page's own error (pageFailed).
+  const x = await api("talk_room", TK.pick || {});
+  if (x.status === "closed") {
+    return `<div class="pad sl tk"><div class="h1">The locker room</div>${stEmpty("", esc(x.none), "", { label: "Game day", screen: "gameday" })}</div>`;
   }
   if (x.status === "played") {
     TK.pick = null;
