@@ -2860,6 +2860,9 @@ const FIT_ALLEY: (f64, f64, f64) = (4.75, 9.75, 0.85);
 const FIT_DOWNHILL: f64 = 0.1;
 /// A back rolled down into the box comes to his fit at this share.
 const BOX_SHARE: f64 = 0.6;
+/// A back rolled down into the box (minor bug 136): the runner's depth past
+/// the line when he attacks, and the depth he fits at until then.
+const BOX_FIT: (f64, f64) = (1.5, 4.5);
 
 /// A deep back's run fit (`FIT_LAST`, `FIT_AWAY`, `FIT_ALLEY`): his job in
 /// the call and where the runner is, `cp`, against him at `me`.
@@ -8163,9 +8166,16 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                 // Defensive backs fit the alley under control from wherever
                 // they are (a safety rotated down too); a linebacker attacks.
                 let back = matches!(sim.agents[i].label, "CB" | "NB" | "FS" | "SS");
+                // Inside the 5 the end zone, not the call, puts every back
+                // near the line (`align_defense` caps his depth at a yard
+                // and a quarter of the room to the end line): the box fit's
+                // own depth is past the goal line, so each keeps his fit in
+                // the call rather than running at the ball (goal-line runs,
+                // `goal_short`).
+                let squeezed = goal_short(s) < BOX_FIT.1;
                 let deep = matches!(job, Job::Zone { deep: true, .. })
                     || (me.x - s.los) * sim.goal > 9.0
-                    || (back && (me.x - s.los) * sim.goal > 5.0);
+                    || (back && ((me.x - s.los) * sim.goal > 5.0 || squeezed));
                 // A corner in man stays on his receiver (who may be faking a
                 // route or blocking him) until the runner is clearly through.
                 // When his man blocks instead of running a route, that is his
@@ -8213,7 +8223,7 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // `deep_fit`): every deep back fitted at 9.75 and
                     // attacked at 4.75, coming down at 0.6 of his speed.
                     let (wait, fill, share) =
-                        if boxed { (1.5, 4.5, BOX_SHARE) } else { deep_fit(sim, i, s, cp, me, post) };
+                        if boxed { (BOX_FIT.0, BOX_FIT.1, BOX_SHARE) } else { deep_fit(sim, i, s, cp, me, post) };
                     // His job's fit (S-B, scheme-fit item 20): 0.25 and 0.2
                     // yards a point of the read of the men the level's
                     // staffs list at his slot, whoever plays it.
@@ -8221,6 +8231,10 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     let (wait, fill) = (wait - 0.2 * h, fill - 0.25 * h);
                     // A misfit safety is late to the alley.
                     let (wait, fill) = if sim.agents[i].misfit { (wait + 2.0, fill + 2.0) } else { (wait, fill) };
+                    // The goal line is the last line: no back fits behind
+                    // it, he meets the runner short of it (goal-line runs,
+                    // `goal_short`).
+                    let (wait, fill) = (wait.min(goal_short(s)), fill.min(goal_short(s)));
                     let through = (cp.x - s.los) * sim.goal > wait - 0.02 * (pr - 50.0);
                     // Only a corner holds his outside leverage out wide; a
                     // safety comes down to fill the alley.
@@ -8296,6 +8310,14 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // and lets the runner come (he chased him into the
                     // backfield; minor bug 164; 1.5 before bug 305).
                     sim.pursue_cap(i, c, 1.0, Some(s.los + sim.goal * lb_fill(s).1));
+                } else if back {
+                    // A back near the line takes his angle to the runner but
+                    // holds at the line and lets him come, as a linebacker
+                    // does (goal-line runs): running at him into the
+                    // backfield, near-line backs made three quarters of the
+                    // NFL's losses inside the 5 (real 21%) and missed the
+                    // rest.
+                    sim.pursue_cap(i, c, 1.0, Some(s.los));
                 } else {
                     sim.pursue(i, c);
                 }
@@ -8354,11 +8376,25 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
 /// proposed, not confirmed). Quarterbacks' sneaks barely move (88.8% to
 /// 88.2%, real 85.2%).
 fn lb_fill(s: &Snap) -> (f64, f64) {
-    if s.down < 3 {
-        return (LB_FILL, LB_HOLD);
-    }
-    let sticks = (s.togo - LB_STICKS).max(0.0);
-    (LB_FILL.min(sticks), LB_HOLD.min(sticks))
+    // The goal line is a line to gain on every down (goal-line runs): on
+    // first and second and goal he filled 2.6 yards past the line, in the
+    // end zone, and the runner scored or fell forward past him.
+    let short = if s.down < 3 { goal_short(s) } else { goal_short(s).min(s.togo - LB_STICKS).max(0.0) };
+    (LB_FILL.min(short), LB_HOLD.min(short))
+}
+/// How far past the line a run fit can meet the runner and still stop him
+/// short of the goal line: the goal a quarter yard nearer (`LB_STICKS`), the
+/// most any linebacker's fill or back's fit reaches (goal-line runs lane).
+/// Inside the 5 every back's alignment is squeezed to the line by the end
+/// zone (`align_defense`), so the backs of the NFL test league ran at the
+/// ball with no fit and made three quarters of the losses on runs there
+/// (real 21%, nflverse 2023-25 with participation), and linebackers filled
+/// into the end zone on first and second down: runs inside the 5 gained 0.85
+/// a carry (real 1.06, the spot in whole yards as nflverse writes it) and
+/// lost yards on 23% of carries (real 14%). Fitted to the goal line they
+/// gain 1.15 and lose on 14% (proposed, not confirmed).
+fn goal_short(s: &Snap) -> f64 {
+    (goal() - s.los - LB_STICKS).max(0.0)
 }
 /// Where a linebacker who misread his fit fills (realism audit item 3, the
 /// second level): half a yard past the line in the gap `MISFIT_GAP` past
