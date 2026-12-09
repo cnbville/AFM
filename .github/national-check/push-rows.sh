@@ -5,9 +5,12 @@
 set -euo pipefail
 d="national-out/${GITHUB_RUN_ID}"
 mkdir -p "$d"
-cp out/*.csv "$d/"
-cp build.txt "$d/"
-gzip -9 "$d"/*.csv
+# A failed build still sends its log; rows only when there are some.
+cp build.txt "$d/" || true
+if compgen -G "out/*.csv" > /dev/null; then
+  cp out/*.csv "$d/"
+  gzip -9 "$d"/*.csv
+fi
 ls -la "$d"
 git config user.name national-check
 git config user.email national-check@users.noreply.github.com

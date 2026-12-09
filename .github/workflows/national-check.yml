@@ -90,13 +90,15 @@ jobs:
           ls -la out/
           if [ "$code" = 3 ]; then echo "half=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
           exit "$code"
+      # Both run even when the read fails, so a finished world and its log
+      # are never lost to a bug in the rows.
       - name: Rows to the branch
-        if: steps.build.outputs.half != 'yes'
+        if: always() && steps.build.outputs.half != 'yes'
         env:
           BRANCH: ${{ github.ref_name }}
         run: .github/national-check/push-rows.sh
       - name: Keep the world
-        if: steps.build.outputs.half != 'yes' && needs.tools.outputs.mode != 'read'
+        if: always() && steps.build.outputs.half != 'yes' && needs.tools.outputs.mode != 'read' && hashFiles('out/world.afmworld') != ''
         uses: actions/upload-artifact@v4
         with:
           name: national-world
@@ -136,10 +138,12 @@ jobs:
           tools/national_check resume out 330 "$(get on 1)" 2>&1 | tee build.txt
           ls -la out/
       - name: Rows to the branch
+        if: always()
         env:
           BRANCH: ${{ github.ref_name }}
         run: .github/national-check/push-rows.sh
       - name: Keep the world
+        if: always() && hashFiles('out/world.afmworld') != ''
         uses: actions/upload-artifact@v4
         with:
           name: national-world
