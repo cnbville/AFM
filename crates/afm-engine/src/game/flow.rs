@@ -29,11 +29,15 @@ use crate::spots::{self, Spot, best_order, fill_in};
 /// The defense's plan keeping a usage promise (`roster::Keep`; proposed,
 /// not confirmed): a four-man rush becomes a stunt with the man promised
 /// to be freed up 42 in 100 times, and a blitz with the man promised to be
-/// sent on 33 in 100 four-man calls: enough that a game gives him 1 in 4
-/// (the agreed floor) in 3 of every 4 games (`tests/usage.rs`). Deep calls lean half again as much toward the
-/// man promised shots.
+/// sent on 40 in 100 four-man calls: enough that a game gives him 1 in 4
+/// (the agreed floor) in 3 of every 4 games with room to spare
+/// (`tests/usage.rs`). At 33 in 100 he blitzed 0.31 to 0.39 of his snaps, so
+/// a game kept the floor about 3 times in 4 and a reshuffle of the games
+/// tipped the test: 70% to 88% of 40 games on four seeds (2026-12-08; main
+/// 78% and 82% on two of them). At 40, 85% to 97%. Deep calls lean half
+/// again as much toward the man promised shots.
 pub const FREE_UP: f64 = 0.42;
-pub const SEND: f64 = 0.33;
+pub const SEND: f64 = 0.40;
 pub const SHOTS_LEAN: f64 = 0.5;
 
 /// The calls' lean for the rest of the plan's settings (lane N2; proposed,
