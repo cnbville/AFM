@@ -2024,7 +2024,23 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             v
         }
         Role::Kick => match r.kind {
-            PlayType::Punt => vec![PuntPower, PuntPlacement, GetOff],
+            // His punt, and on a punt that is returned his chase as the
+            // last man: the return starts him 30 to 38 yards down the
+            // middle, chasing the returner like any cover man
+            // (`kicking::run_return`), so the engine reads his feet, his
+            // read of the return and his angle on every return.
+            PlayType::Punt => {
+                let mut v = vec![PuntPower, PuntPlacement, GetOff];
+                if r.returner.is_some() && !r.fair_catch && !r.tend.muffed {
+                    v.extend([Acceleration, Agility, PlayRecognition, Pursuit]);
+                    if tackle_try {
+                        v.extend([Tackling, LowerBody]);
+                    } else if broke {
+                        v.push(Tackling);
+                    }
+                }
+                v
+            }
             PlayType::FieldGoal if r.yardline_100 + 17.0 >= 45.0 => {
                 vec![KickPower, LongKickAccuracy, Composure, KickTrajectory]
             }
