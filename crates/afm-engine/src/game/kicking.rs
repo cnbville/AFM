@@ -121,7 +121,7 @@ pub const XP_ALL_OUT: f64 = 0.15;
 /// late to him by `RIDE` seconds (a range). Sized to real NFL punts
 /// 2021-25 (nflverse): the punt team's holds 0.0059 flagged a punt (2025
 /// 0.0067), blocked punts 0.0048; on 8,000 NFL test games 0.0061 and
-/// 0.0046.
+/// 0.0048.
 pub const PUNT_BEAT: f64 = 0.0122;
 pub const PUNT_CLEAN: f64 = 0.215;
 pub const RIDE: (f64, f64) = (0.15, 0.9);
