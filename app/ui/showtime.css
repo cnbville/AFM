@@ -473,6 +473,10 @@ st-table[data-sy] thead th{background-color:var(--st-table-head,var(--raised))}
 .st-error b{font-size:20px;font-weight:800;line-height:1.15}
 .st-error p{color:var(--fg2);font-size:14px;overflow-wrap:anywhere}
 .st-error .st-actions{gap:8px;margin-top:6px}
+.st-error.small{gap:4px;padding:8px 0 8px 12px;border-left-width:2px}
+.st-error.small b{font-size:14px;font-weight:700;line-height:1.3}
+.st-error.small p{font-size:13px;line-height:1.45}
+.st-error.small .st-actions{margin-top:4px}
 
 /* ---------- motion ---------- */
 @keyframes st-fade{from{opacity:0}to{opacity:1}}

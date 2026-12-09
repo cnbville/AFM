@@ -558,6 +558,15 @@ function stEmpty(attrs, what, when, go) {
   return `<div ${stPartAttrs("st-none", attrs)} role="note"><b>${what ?? ""}</b>${when ? `<p>${when}</p>` : ""}${way ? `<div class="st-actions">${way}</div>` : ""}</div>`;
 }
 
+// A place whose call failed (lane L6): never an empty place, which says
+// there is nothing; this says the call didn't answer. A thin `live` rule
+// down its side, `label` (what didn't load) above, `what` as the bold line
+// (markup), `why` in plain words (text) and `ways` on (markup, Try again
+// first). `attrs` as stEmpty's: `small` for a panel, a card or a tab.
+function stError(attrs, label, what, why, ways) {
+  return `<div ${stPartAttrs("st-error", attrs)} role="alert">${label ? `<span class="st-label">${stMenuEsc(label)}</span>` : ""}<b>${what ?? ""}</b>${why ? `<p>${stMenuEsc(why)}</p>` : ""}${ways ? `<div class="st-actions">${ways}</div>` : ""}</div>`;
+}
+
 // The arrow keys move along a row of tabs or a switch (focus only; Enter or
 // Space picks). Home and End go to its ends.
 document.addEventListener("keydown", (ev) => {

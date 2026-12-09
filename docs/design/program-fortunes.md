@@ -214,7 +214,26 @@ Built 2026-11-26 (thread "Make recruiter pull win at its level"). How it works: 
 - **No Group of 5 title on any seed** in 28 seasons (the stronger bond without the rule: 3 to 5). Most titles in any 15 years 5 to 7 (real 6), champions in the last 15 years 7 to 9 (real 8).
 - **Win share 10 years on 0.19 to 0.22** (real 0.21) and programs in both quarters 21 to 34 (real 27) are at real.
 - **Strength 10 years on is unchanged at 0.68 to 0.69** (the mark under 0.60, real 0.49; the fitted arm 0.67 to 0.71). A second lever is needed for it, not a bigger bond: the stronger bond without the rule reached 0.53 to 0.61 only through Group of 5 risers.
-- **Taken**: the second arm is the one merged (`BOND_NAME` 0.1, `LEVEL_STEP` 0.25, the stronger bond). The coach's-share mark is met on average; strength persistence is still open (`GAPS.md`).
+- **Taken**: the second arm is the one merged (`BOND_NAME` 0.1, `LEVEL_STEP` 0.25, the stronger bond). The coach's-share mark is met on average; strength persistence was still open (`GAPS.md`) until it was read like for like below.
+
+## Strength 10 years on, read like for like (2026-12-09, thread "Unfreeze frozen programs")
+
+The last unmet mark, roster strength 10 years on under 0.60, was traced before any change to the world.
+
+- **Cause: the mark set talent against results.** The world's roster strength is its starters' ratings, so it is talent. Its real line was a simple SRS from the scores, which is results. The page already said the two are different measures, but the mark, 0.60, came from the SRS (real 0.49).
+- **Real talent, read the same way on both sides** (`data/real-world/scripts/program_talent.py`, FBS team seasons with 8+ games):
+
+| Years on | Real blue chips (roster's four classes, 247Sports) | Real drafted (picks in the four drafts after the season, nflverse) | Real SRS (results) | World roster strength (P3's second arm, four seeds) |
+|---|---|---|---|---|
+| 1 | 0.99 | 0.96 | 0.74 | 0.87 to 0.88 |
+| 5 | 0.90 | 0.77 | 0.55 | 0.73 to 0.75 |
+| 10 | 0.83 | 0.73 | 0.49 | 0.68 to 0.69 |
+| 15 | 0.74 | 0.72 | 0.48 | 0.68 (seed 341) |
+| 20 | 0.71 | 0.74 | 0.49 | 0.68 (seed 341) |
+
+- **What it says:** real talent is as lasting as the world's, or more. A real program's talent 10 years on correlates 0.73 to 0.83 with today's; the world's roster strength reads 0.68 to 0.69. What falls to 0.49 in real life is results: coaching, the scheme and luck on the field turn the same talent into different seasons. So talent isn't frozen in the world after P1 to P3, and nothing in recruiting, money or development needs a change for this mark. The design's first read ("about half of a real program's strength is permanent, in the world three quarters") compared the world's talent with real results; read like for like, real talent keeps about three quarters too.
+- **Built:** the program check reads talent the same way on both sides (`program_check.rs`, `blue_chips`, `drafted`), with the real line in `program_persistence.json`'s `talent` block. The mark "roster strength 10 years on under 0.60" is replaced by two: blue-chip talent and drafted talent 10 years on within 0.08 of real (0.75 to 0.91 and 0.65 to 0.81; `TALENT_BAND`, proposed, not confirmed). No world was built; the world's own blue-chip and drafted lines are read on the next world's book.
+- **What is still open:** results on the engine. The stand-in's win share 10 years on (0.19 to 0.22) is at real (0.21), but the stand-in falls off faster than the engine at 1 year (0.42 against the seed 321 engine world's 0.60, real 0.54). Whether results last too long on the engine, with talent now at real, waits for an engine world of 20+ years on current code (the win marks above). If it does, the cause is on the field (a game too sure and teams too far apart, audit items 6 and 19), not in the program's fortunes.
 
 ## Questions
 

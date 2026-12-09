@@ -74,7 +74,10 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 Some(c) => sr::of_coach(w, c as usize),
                 None => sr::member(w, who()?),
             };
-            let m = m.ok_or("Your read of a coach comes with having him on your staff.")?;
+            // Not on your staff: an answer (`none`), not a failure.
+            let Some(m) = m else {
+                return Ok(json!({ "none": "Your read of a coach comes with having him on your staff." }));
+            };
             Ok(ratings_page(w, &m))
         })(),
         _ => Err(format!("Unknown command: {cmd}")),

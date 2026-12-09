@@ -78,8 +78,12 @@ fn under_way(w: &World, prog: usize) -> Option<(&Drive, usize)> {
 }
 
 fn view(w: &World) -> Reply {
-    let prog = afm_engine::world::ground::week::seat_program(w)
-        .ok_or("Your building is a college program's. High school and NFL buildings come with their own screen.")?;
+    // Not your seat's page: an answer (`none`), not a failure.
+    let Some(prog) = afm_engine::world::ground::week::seat_program(w) else {
+        return Ok(
+            json!({ "none": "Your building is a college program's. High school and NFL buildings come with their own screen." }),
+        );
+    };
     let head = week::your_program(w).is_some();
     let name = w.programs[prog].name(w.options.names).to_string();
     let Some((x, j)) = under_way(w, prog) else {
