@@ -615,6 +615,18 @@ pub fn get(w: &World, r: CastRef) -> Cast {
                 }
             }
         }
+        // The owner on the club's books, who dies, sells or hands over
+        // (logic lane L1, `pro::owners`).
+        (Team::Nfl(t), Role::Owner) => {
+            if let Some(c) = w.finance.nfl.get(t).filter(|c| !c.owner_name.is_empty()) {
+                kept(&c.owner_name, c.owner_since, &mut name, &mut since, &mut term);
+                she = c.owner_she;
+                eth = c.owner_eth.unwrap_or(Ethnicity::White);
+                if c.owner_born != 0 {
+                    age = (year - c.owner_born).max(30) as u32;
+                }
+            }
+        }
         (Team::Nfl(t), Role::Personnel) => {
             if let Some(d) = w.clubs.get(t).and_then(|c| c.scouts.first()) {
                 kept(&d.name, d.since, &mut name, &mut since, &mut term);
@@ -625,10 +637,20 @@ pub fn get(w: &World, r: CastRef) -> Cast {
         // The heir carries the family name; a partner is his own man.
         (Team::Nfl(t), Role::OwnerKin) if r.slot == 0 => {
             let owner = get(w, CastRef::new(Team::Nfl(t), Role::Owner, 0));
-            let first_name = name.split_whitespace().next().unwrap_or("Sam").to_string();
-            name = format!("{first_name} {}", owner.last());
-            eth = owner.eth;
-            age = (owner.age as i32 - 28 + rng.int(0, 6)).max(28) as u32;
+            // The heir the books keep, when there is one.
+            if let Some(k) = w.finance.nfl.get(t).and_then(|c| c.heir.as_ref()) {
+                name = k.name.clone();
+                she = k.she;
+                eth = owner.eth;
+                age = (year - k.born).max(25) as u32;
+                // A new heir is a new person when the club changes hands.
+                term = owner.term;
+            } else {
+                let first_name = name.split_whitespace().next().unwrap_or("Sam").to_string();
+                name = format!("{first_name} {}", owner.last());
+                eth = owner.eth;
+                age = (owner.age as i32 - 28 + rng.int(0, 6)).max(28) as u32;
+            }
         }
         _ => {}
     }
