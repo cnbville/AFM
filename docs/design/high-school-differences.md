@@ -118,4 +118,4 @@ Real life is the default in each, so none of them is a question. Sizes are propo
 
 ## Cain's answer
 
-Waiting.
+Taken under Cain's night proxy (he was asleep; his standing rule is to pick the most realistic option and build), 2026-12-09: yes to HS1-HS5 as proposed. HS1 goes first, then HS2, HS3 and HS4, each lane in its own thread. HS5's world run waits for his yes on its cost. His own word comes with the morning's list of decisions taken for him. Every size stays proposed, not confirmed, until HS5 measures it.
