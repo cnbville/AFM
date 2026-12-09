@@ -25,9 +25,10 @@
 //! district stadium is shared by every public school in the district, so
 //! your crosstown rival gets it too (CP34).
 //!
-//! Nothing here runs before the rooms live (`capital::live`), so the
-//! world's past stays the same per seed. Sizes are Claude's (proposed, not
-//! confirmed).
+//! The rooms run from the start of recorded history (`capital::hs_live`,
+//! high school differences lane HS4), as they do in the game, and the
+//! district renews a room that has fallen behind (`renew`). Sizes are
+//! Claude's (proposed, not confirmed).
 
 use crate::calendar::date_text;
 use serde::{Deserialize, Serialize};
@@ -308,7 +309,7 @@ fn project_for(r: HsRoom) -> usize {
 /// was a room (equipment is the school's resources, as before).
 pub(crate) fn booster_project(w: &mut World, h: usize, k: usize) -> bool {
     let lifts = project_rooms(k);
-    if lifts.is_empty() || !super::live(w) {
+    if lifts.is_empty() || !super::hs_live(w) {
         return false;
     }
     fill(w);
@@ -895,9 +896,59 @@ pub(crate) fn year(w: &mut World) {
                 }
             }
         }
+        renew(w);
     }
     boosters(w);
     typical(w);
+}
+
+/// The district's own renewal each year, a share of the time (lane HS4;
+/// proposed, not confirmed: 0.06 + 0.1 x resources, about once a decade
+/// for a typical school, as districts replace a weight room's racks and a
+/// film room's screens from their capital budgets).
+pub const RENEW_BASE: f64 = 0.06;
+pub const RENEW_MONEY: f64 = 0.1;
+
+/// How far a room must have fallen behind where the school's money keeps
+/// it before the district redoes it, in levels.
+pub const RENEW_BEHIND: f64 = 0.5;
+
+/// Each July the district redoes a room (the weight room, the film room,
+/// the locker room) that has fallen `RENEW_BEHIND` behind its target, back
+/// to it: without it every room only aged and the booster club's one
+/// project a year couldn't keep up, so the rooms sank year on year (lane
+/// C6's measure; with the rooms running through 30 years of history most
+/// would have reached the floor). The turf field and the stadium have
+/// their own (the booster club, the bond). Your school's renewal is news.
+pub(crate) fn renew(w: &mut World) {
+    let year = w.year;
+    let seat = w.seat_school();
+    let n = w.capital.hs.len().min(w.high_schools.len());
+    let mut yours = Vec::new();
+    for h in 0..n {
+        let chance = RENEW_BASE + RENEW_MONEY * w.high_schools[h].resources;
+        for r in [HsRoom::Weight, HsRoom::Film, HsRoom::Locker] {
+            let t = target(w, h, r);
+            if t - w.capital.hs[h].level(r) < RENEW_BEHIND {
+                continue;
+            }
+            if super::draw(w, 90 + r as u64, (h as u64) << 16 ^ year as u64) < chance {
+                let c = &mut w.capital.hs[h];
+                c.level[r as usize] = t as f32;
+                c.since[r as usize] = year;
+                if seat == Some(h) {
+                    yours.push(r.words());
+                }
+            }
+        }
+    }
+    if let Some(me) = seat
+        && !yours.is_empty()
+    {
+        let text = format!("The district renovates the {} over the summer.", list(&yours).to_lowercase());
+        let e = Event::new(w.today, Level::HighSchool, Kind::News, Loudness::Medium, text).rule("capital").program(me);
+        w.calendar.post(e);
+    }
 }
 
 /// Every day once the rooms live: the boards' windows, election nights
