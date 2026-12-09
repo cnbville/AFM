@@ -67,6 +67,7 @@ mod hiring;
 mod hot_seat;
 mod house_designation;
 mod hs_playoffs;
+mod hs_pool;
 mod hunt;
 mod install_meet;
 mod jan1;
