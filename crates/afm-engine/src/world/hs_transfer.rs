@@ -443,10 +443,12 @@ pub(crate) fn summer(
                 }
             }
             // A rough home: he goes to live with family in his state.
-            if p.bg.safety < 0.3 && p.bg.home_stability < 0.35 && draw(4) < ESCAPE_RATE {
-                if let Some(to) = zone_school(w, s, draw(5), |h| h != cur) {
-                    return make(to, Why::Escape, draw(6) < 0.5, false);
-                }
+            if p.bg.safety < 0.3
+                && p.bg.home_stability < 0.35
+                && draw(4) < ESCAPE_RATE
+                && let Some(to) = zone_school(w, s, draw(5), |h| h != cur)
+            {
+                return make(to, Why::Escape, draw(6) < 0.5, false);
             }
             let reach = || reachable(w, &opts[s], cur, p.bg.money, p.family.decider_wants.close_to_home, 0.0);
             // A starter follows his old coach to his new school.
