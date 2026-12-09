@@ -382,32 +382,35 @@
     const el = ev.target.closest("[data-act^='gd-'],[data-act^='lv-'],[data-act^='gp-'],[data-act='tk-word']");
     if (!el) return;
     const d = el.dataset;
-    switch (d.act) {
-      case "gd-tab": S.keep.gdtab = { t: d.t }; render(); break;
-      case "gd-study": gdDo("gameday_study", tapeKey(d)); break;
-      case "gd-hint": gdDo("gameday_hint", { ...tapeKey(d), key: d.key, add: d.add === "1" }); break;
-      case "gd-rule": gdDo("gameday_rules", { [d.k]: d.v }); break;
-      case "gd-rulereset": gdDo("gameday_rules", { reset: true }); break;
-      case "gd-set": gdDo("gameday_settings", { [d.k]: d.v }); break;
-      case "gd-plan": if (d.v) gdDo("gameday_plan", { [d.k]: d.v === "yes" ? true : d.v === "no" ? false : "staff" }); break;
-      case "gd-kick": kickoff(); break;
-      case "gd-delegate": {
-        if (!(await sure("Hand the whole game to your staff?", "They coach it with your plan, your film study and your game rules. You see the result and the game page.", "Hand it over"))) break;
-        // Not cont(): at the kickoff stop Continue opens the live game for you to call.
-        showBusy("Your staff coaches the game…");
-        try {
-          LV.state = await api("gameday_kickoff");
-          LV.watch = null;
-          LV.seen = LV.state.plays ? LV.state.plays.length : 0;
-          LV.state = await api("live_staff");
-          LV.fresh = true;
-          hideBusy();
-          go("live");
-        } catch (e) { hideBusy(); toast(e.message); }
-        break;
+    // Its control says it is busy while the game works on it (`acting`).
+    await acting(el, ev, async () => {
+      switch (d.act) {
+        case "gd-tab": S.keep.gdtab = { t: d.t }; render(); break;
+        case "gd-study": await gdDo("gameday_study", tapeKey(d)); break;
+        case "gd-hint": await gdDo("gameday_hint", { ...tapeKey(d), key: d.key, add: d.add === "1" }); break;
+        case "gd-rule": await gdDo("gameday_rules", { [d.k]: d.v }); break;
+        case "gd-rulereset": await gdDo("gameday_rules", { reset: true }); break;
+        case "gd-set": await gdDo("gameday_settings", { [d.k]: d.v }); break;
+        case "gd-plan": if (d.v) await gdDo("gameday_plan", { [d.k]: d.v === "yes" ? true : d.v === "no" ? false : "staff" }); break;
+        case "gd-kick": await kickoff(); break;
+        case "gd-delegate": {
+          if (!(await sure("Hand the whole game to your staff?", "They coach it with your plan, your film study and your game rules. You see the result and the game page.", "Hand it over"))) break;
+          // Not cont(): at the kickoff stop Continue opens the live game for you to call.
+          showBusy("Your staff coaches the game…");
+          try {
+            LV.state = await api("gameday_kickoff");
+            LV.watch = null;
+            LV.seen = LV.state.plays ? LV.state.plays.length : 0;
+            LV.state = await api("live_staff");
+            LV.fresh = true;
+            hideBusy();
+            go("live");
+          } catch (e) { hideBusy(); toast(e.message); }
+          break;
+        }
+        default: if (live[d.act]) await live[d.act](d, el, ev);
       }
-      default: if (live[d.act]) live[d.act](d, el, ev);
-    }
+    });
   });
   document.addEventListener("change", (ev) => {
     const d = ev.target.dataset;
@@ -807,7 +810,7 @@
     "lv-call": (d) => {
       const p = LV.state.pending;
       if (p.ask === "pat") return send({ kind: "pat", two: true, option: Number(d.i) });
-      send({ kind: "call", option: Number(d.i), ...(p.view.down === 4 || p.staff_fourth ? { fourth: "go" } : {}) });
+      return send({ kind: "call", option: Number(d.i), ...(p.view.down === 4 || p.staff_fourth ? { fourth: "go" } : {}) });
     },
     "lv-def": (d) => send({ kind: "defense", option: Number(d.i) }),
     "lv-staff": () => {
@@ -817,7 +820,7 @@
       // Going for it against your staff's kick: his play call stands.
       if (LV.fourth === "go" && p.staff_fourth) return send({ kind: "call", fourth: "go" });
       if (LV.fourth) return send({ kind: "call", fourth: LV.fourth });
-      send({ kind: "staff" });
+      return send({ kind: "staff" });
     },
     "lv-fourth": (d) => {
       const p = LV.state.pending;
@@ -853,7 +856,7 @@
     "tk-word": (d) => {
       const w = (LV.state.words || []).find((x) => x.id === Number(d.id));
       const o = w && w.options[Number(d.i)];
-      if (o) send({ kind: "word", id: w.id, move: o.pick.move, tone: o.pick.tone });
+      if (o) return send({ kind: "word", id: w.id, move: o.pick.move, tone: o.pick.tone });
     },
     "lv-half": () => {
       const st = LV.state;
@@ -863,14 +866,14 @@
         const a = st.halftime.adjust[Number(x.dataset.i)];
         Object.assign(input, a.change || {});
       });
-      send(input);
+      return send(input);
     },
     "lv-take": async () => {
       try { LV.state = await api("live_take"); LV.fresh = true; render($(".view").scrollTop); toast("The next snap stops for you."); } catch (e) { toast(e.message); }
     },
     "lv-watch": () => {
       LV.watch = { pace: keep("lvpace", { p: "key" }).p, stop: LV.state.settings.stop };
-      send({ kind: "staff", stop: "every" });
+      return send({ kind: "staff", stop: "every" });
     },
     "lv-pace": () => {
       const k = keep("lvpace", { p: "key" });
@@ -910,7 +913,7 @@
       const s = { ...LV.sheet };
       if (p.ask === "defense") return send({ kind: "defense", custom: { ...s, disguise: !!s.disguise, spy: !!s.spy } });
       if (p.ask === "pat") return send({ kind: "pat", two: true, custom: s });
-      send({ kind: "call", custom: s, ...(p.view.down === 4 || p.staff_fourth ? { fourth: "go" } : {}) });
+      return send({ kind: "call", custom: s, ...(p.view.down === 4 || p.staff_fourth ? { fourth: "go" } : {}) });
     },
     "lv-finish": async () => {
       // It names what the rest of the day skips first, when anything is

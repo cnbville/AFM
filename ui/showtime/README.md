@@ -65,9 +65,11 @@ A page shows its own state in its own place, never in a toast over another page 
 
 - **Loading** (`.st-loading`): what is loading as a label, the word and the seconds, and a short moving bar. Show it only once a page has taken longer than a blink (AFM waits 250 ms), so a quick page never flickers.
 - **Error** (`.st-error`): a thin `live` rule down its left side, what didn't open as a label, one bold line, the reason in plain words, and the ways on: try again, go back, report it.
+- **Working** (`.st-acting`, with `aria-busy="true"`): the control you pressed while the game works on its action. A button dims a little and a soft line moves along its foot; any other control (a chip, a row) only dims. It keeps its size and place, and a second press does nothing. AFM puts it on after the same 250 ms, so a quick action never blinks.
 
 ```html
 <div class="st-loading" role="status"><span class="st-label">Trends</span><b>Loading · 0:07</b><div class="st-bar"><i></i></div></div>
+<button class="st-btn primary st-acting" aria-busy="true">Offer a scholarship</button>
 <div class="st-error" role="alert"><span class="st-label">Trends</span><b>This page didn't open</b><p>No such player.</p>
   <div class="st-actions"><button class="st-btn small primary">Try again</button><button class="st-btn small glass">Back</button></div></div>
 ```

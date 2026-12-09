@@ -304,20 +304,20 @@ Object.assign(CORE_MORE, {
   evletgo: (el) => evDo(el, "eval_let_go", { post: Number(el.dataset.post) }),
   evtrip: (el) => {
     const s = evVal(el, "send");
-    evDo(el, "eval_trip", { id: Number(el.dataset.id), kind: el.dataset.kind, ...(s ? { send: Number(s) } : {}) });
+    return evDo(el, "eval_trip", { id: Number(el.dataset.id), kind: el.dataset.kind, ...(s ? { send: Number(s) } : {}) });
   },
   evinterview: (el) => {
     const room = el.closest(".ev-room");
     const spent = {};
     room.querySelectorAll("[data-topic]").forEach((i) => { spent[i.dataset.topic] = Number(i.value || 0); });
-    evDo(el, "eval_interview", { id: Number(el.dataset.id), room: el.dataset.room, spent });
+    return evDo(el, "eval_interview", { id: Number(el.dataset.id), room: el.dataset.room, spent });
   },
   evtalkroom: (el) => ppGoScene(api("eval_interview_talk", { id: Number(el.dataset.id), room: el.dataset.room })),
   evsettle: (el) => evDo(el, "eval_settle", { meeting: Number(el.dataset.meeting), id: Number(el.dataset.id), side: Number(el.dataset.side) }),
   evmin: (el) => {
     const v = Number(evVal(el, "value"));
     if (!v) { toast("Set a line first."); return; }
-    evDo(el, "eval_minimum", { pos: evVal(el, "pos"), measure: evVal(el, "measure"), value: v, drop: !!evVal(el, "drop") });
+    return evDo(el, "eval_minimum", { pos: evVal(el, "pos"), measure: evVal(el, "measure"), value: v, drop: !!evVal(el, "drop") });
   },
   evminoff: (el) => evDo(el, "eval_minimum", { pos: el.dataset.pos, measure: el.dataset.measure }),
   evservice: (el) => evDo(el, "eval_service", { service: el.dataset.service }),

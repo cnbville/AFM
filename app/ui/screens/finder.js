@@ -277,35 +277,38 @@ document.addEventListener("click", async (ev) => {
     } catch (e) { toast(e.message || String(e)); }
     foRedraw();
   };
-  switch (d.tf) {
-    case "tab": st.tab = d.t; foRedraw(); break;
-    case "pick": st.id = Number(d.id); st.clubs = null; st.tab = "shop"; foRedraw(); break;
-    case "mode": st.open = d.v === "1"; foRedraw(); break;
-    case "ask": st.ask = d.v; foRedraw(); break;
-    case "paydown": st.paydown = Number(d.v); foRedraw(); break;
-    case "agent": st.agent = !st.agent; foRedraw(); break;
-    case "club": { const i = st.clubs.indexOf(club); if (i >= 0) st.clubs.splice(i, 1); else st.clubs.push(club); foRedraw(); break; }
-    case "start": await run("tf_start", { id: st.id, open: st.open, ask: st.ask, paydown: st.paydown, agent: st.agent, clubs: st.clubs }, () => { st.tab = "offers"; toast(st.open ? "The word is out. Offers come in over the next days." : "Your calls are out. Answers come in a day or two."); }); break;
-    case "go_offers": st.tab = "offers"; foRedraw(); break;
-    case "another": Object.assign(st, { id: null, clubs: null, tab: "shop", club: null }); go("fo_finder", {}); break;
-    case "talk": st.club = club; st.picks = []; st.rival = null; st.tab = "talks"; foRedraw(); break;
-    case "tpick": { const i = st.picks.indexOf(d.k); if (i >= 0) st.picks.splice(i, 1); else st.picks.push(d.k); foRedraw(); break; }
-    case "counter": {
-      const picks = st.picks.map((k) => { const [year, round, orig, comp] = k.split(":").map(Number); return { year, round, orig, comp: comp === 1 }; });
-      await run("tf_counter", { club, picks }, () => { st.picks = []; });
-      break;
+  // Its control says it is busy while the game works on it (`acting`).
+  await acting(el, ev, async () => {
+    switch (d.tf) {
+      case "tab": st.tab = d.t; foRedraw(); break;
+      case "pick": st.id = Number(d.id); st.clubs = null; st.tab = "shop"; foRedraw(); break;
+      case "mode": st.open = d.v === "1"; foRedraw(); break;
+      case "ask": st.ask = d.v; foRedraw(); break;
+      case "paydown": st.paydown = Number(d.v); foRedraw(); break;
+      case "agent": st.agent = !st.agent; foRedraw(); break;
+      case "club": { const i = st.clubs.indexOf(club); if (i >= 0) st.clubs.splice(i, 1); else st.clubs.push(club); foRedraw(); break; }
+      case "start": await run("tf_start", { id: st.id, open: st.open, ask: st.ask, paydown: st.paydown, agent: st.agent, clubs: st.clubs }, () => { st.tab = "offers"; toast(st.open ? "The word is out. Offers come in over the next days." : "Your calls are out. Answers come in a day or two."); }); break;
+      case "go_offers": st.tab = "offers"; foRedraw(); break;
+      case "another": Object.assign(st, { id: null, clubs: null, tab: "shop", club: null }); go("fo_finder", {}); break;
+      case "talk": st.club = club; st.picks = []; st.rival = null; st.tab = "talks"; foRedraw(); break;
+      case "tpick": { const i = st.picks.indexOf(d.k); if (i >= 0) st.picks.splice(i, 1); else st.picks.push(d.k); foRedraw(); break; }
+      case "counter": {
+        const picks = st.picks.map((k) => { const [year, round, orig, comp] = k.split(":").map(Number); return { year, round, orig, comp: comp === 1 }; });
+        await run("tf_counter", { club, picks }, () => { st.picks = []; });
+        break;
+      }
+      case "rival": st.rival = club; st.bluff = d.bluff === "1"; foRedraw(); break;
+      case "tell": await run("tf_rival", { club: st.club, rival: st.rival, bluff: st.bluff }, () => { st.rival = null; }); break;
+      case "accept": await run("tf_accept", { club }, () => { st.tab = "closing"; }); break;
+      case "lapse": await run("tf_lapse", { club, walk: false }); break;
+      case "walk": await run("tf_lapse", { club, walk: true }, () => { st.tab = "offers"; }); break;
+      case "close": await run("tf_close", {}); break;
+      case "revised": await run("tf_revised", { yes: d.yes === "1" }); break;
+      case "dump": st.dump = club; foRedraw(); break;
+      case "dumpgo": await run("tf_dump", { id: st.id, club: st.dump }, () => { st.dump = null; st.id = null; st.tab = "shop"; }); break;
+      case "night": await run("tf_night", { id: st.id, club }); break;
+      case "daccept": await run("draft_accept", { offer: Number(d.k) }); break;
+      case "up": await run("draft_trade_up", { slot: Number(d.slot) }); break;
     }
-    case "rival": st.rival = club; st.bluff = d.bluff === "1"; foRedraw(); break;
-    case "tell": await run("tf_rival", { club: st.club, rival: st.rival, bluff: st.bluff }, () => { st.rival = null; }); break;
-    case "accept": await run("tf_accept", { club }, () => { st.tab = "closing"; }); break;
-    case "lapse": await run("tf_lapse", { club, walk: false }); break;
-    case "walk": await run("tf_lapse", { club, walk: true }, () => { st.tab = "offers"; }); break;
-    case "close": await run("tf_close", {}); break;
-    case "revised": await run("tf_revised", { yes: d.yes === "1" }); break;
-    case "dump": st.dump = club; foRedraw(); break;
-    case "dumpgo": await run("tf_dump", { id: st.id, club: st.dump }, () => { st.dump = null; st.id = null; st.tab = "shop"; }); break;
-    case "night": await run("tf_night", { id: st.id, club }); break;
-    case "daccept": await run("draft_accept", { offer: Number(d.k) }); break;
-    case "up": await run("draft_trade_up", { slot: Number(d.slot) }); break;
-  }
+  });
 });

@@ -201,8 +201,8 @@ async function hrHireMenu(el) {
     const a = e.target.closest("[data-hr]");
     if (!a) return;
     closeMenu();
-    if (a.dataset.hr === "i") ppGoScene(api("people_interview", { coach: id, role: a.dataset.role }));
-    else hrOffer(id, a.dataset.role);
+    if (a.dataset.hr === "i") return ppGoScene(api("people_interview", { coach: id, role: a.dataset.role }));
+    return hrOffer(id, a.dataset.role);
   });
 }
 
@@ -216,7 +216,7 @@ Object.assign(CORE_MORE, {
   },
   hrjpick: (el, ev) => {
     if (ev) ev.stopPropagation();
-    moveMenu(el, "Which room?", HR_ROOMS, async (g) => {
+    return moveMenu(el, "Which room?", HR_ROOMS, async (g) => {
       try { const r = await api("people_junior_pick", { post: el.dataset.post, group: g }); toast(plainText(r.text)); refresh(el); } catch (e) { toast(e.message); }
     });
   },
@@ -224,7 +224,7 @@ Object.assign(CORE_MORE, {
   hrfilm: (el) => hrLook(el, "hiring_film"),
   hraround: (el) => hrLook(el, "hiring_around"),
   hrsource: (el) => hrLook(el, "hiring_source", { source: el.dataset.src }),
-  hrhire: (el, ev) => { if (ev) ev.stopPropagation(); hrHireMenu(el); },
+  hrhire: (el, ev) => { if (ev) ev.stopPropagation(); return hrHireMenu(el); },
   hrpage: (el) => { keep("hrfilter", { page: 0 }).page = Math.max(0, Number(el.dataset.v)); refresh(el); },
   hrwl: (el) => { keep("hrwatch", { level: "college", stat: "" }).level = el.dataset.v; refresh(el); },
 });
