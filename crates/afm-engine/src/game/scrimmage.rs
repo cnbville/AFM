@@ -9652,7 +9652,7 @@ fn catch_point(
             let fight_edge = contest_edge(sim.level, &ra, sim.player(r).position) + hp_r + late;
             let p_pbu = clamp((1.0 - dd / tip) * (hands - CONTEST_PBU * fight_edge) * size_on_def, 0.0, 0.75);
             if sim.rng.chance(p_pbu) {
-                if let Some(k) = pi_contact(sim, d, r, to, air, true) {
+                if let Some(k) = pi_contact(sim, d, r, to, air, true, from, release) {
                     pi_flag(sim, k, d, r, to);
                 }
                 if sim.rng.chance(PBU_PICK) {
@@ -9682,7 +9682,7 @@ fn catch_point(
             }
         }
         if nth == 0 && dd < 1.4 {
-            hinder = pi_contact(sim, d, r, to, air, false).map(|k| (k, d));
+            hinder = pi_contact(sim, d, r, to, air, false, from, release).map(|k| (k, d));
         }
     }
     // The catch itself.
@@ -9850,7 +9850,17 @@ const PI_HEIGHT: f64 = 0.06;
 /// the receiver's hands), or the receiver's push-off. `None` when it is
 /// clean. The caller flags it (`pi_flag`): a defender's is a foul when it
 /// hinders the catch (engine gaps lane EG5, item 27).
-fn pi_contact(sim: &mut Sim, d: usize, r: usize, to: V2, air: f64, broke_up: bool) -> Option<FoulKind> {
+#[allow(clippy::too_many_arguments)]
+fn pi_contact(
+    sim: &mut Sim,
+    d: usize,
+    r: usize,
+    to: V2,
+    air: f64,
+    broke_up: bool,
+    from: V2,
+    release: f64,
+) -> Option<FoulKind> {
     // Only a pass thrown past the line can be interfered with (it was only
     // one thrown 4 yards past it, EG5).
     if air < 1.0 {
@@ -9858,11 +9868,20 @@ fn pi_contact(sim: &mut Sim, d: usize, r: usize, to: V2, air: f64, broke_up: boo
     }
     let (da, ra) = (&sim.agents[d], &sim.agents[r]);
     let trailing = (to - da.pos).dot(to - ra.pos) > 0.0 && da.pos.dist(to) > ra.pos.dist(to);
-    let facing = da.face.dot((sim.ball_pos() - da.pos).norm()) > 0.3;
+    // Playing the ball or the man: a defender who has found the ball (his
+    // eyes back to the passer, or turned and found it over his shoulder,
+    // `ball_in_eyes`, as the catch point reads him) plays through the hands;
+    // one who never found it plays through the man. It read which way his
+    // body pointed at the catch, so once defenders drove at the catch point
+    // to arrive with the ball (engine gaps item 14) every trailing man whose
+    // run was turned by the receiver's body counted as back to the ball, and
+    // NFL interference rose from 0.73 a team game to 1.37 (real 0.50; the
+    // audit's item 16, 2026-12-09).
+    let found = ball_in_eyes(sim, d, from, release);
     let disc = sim.trait20(d, Attr::Discipline);
     // Half again what it was: pass interference ran 0.27 a team game, real
     // about 0.42, offensive 0.05 against 0.17 (proposed, not confirmed).
-    let base = if trailing && !facing {
+    let base = if trailing && !found {
         0.8
     } else if trailing {
         0.33
@@ -9907,6 +9926,11 @@ const OPI_HELP: f64 = 0.3;
 /// was 0.6 + air / 40 from 4 yards: deep balls drew a third too few flags
 /// and short ones half too few, against real NFL 2021-25 by air yards,
 /// EG5), and the receiver's push-off a contested catch (0.029 before).
-/// Proposed, not confirmed.
-const PI_DEPTH: (f64, f64) = (0.35, 22.0);
+/// Sized again (it was 0.35 + air / 22) once defenders drove at the catch
+/// point to arrive with the ball (engine gaps item 14), which put a man at
+/// the ball on far more throws than the size was fitted on: the NFL test
+/// league's flags a target by air yards now sit within a quarter of real's
+/// in every band (1-5 yards 0.006, real 0.008; 31+ 0.039, real 0.043; the
+/// audit's item 16). Proposed, not confirmed.
+const PI_DEPTH: (f64, f64) = (0.05, 32.0);
 const OPI_BASE: f64 = 0.032;
