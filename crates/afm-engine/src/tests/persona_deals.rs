@@ -194,7 +194,13 @@ fn a_recruit_counters_with_the_money_that_tops_his_best_school_and_his_mom_takes
         // A five-star, whom the market pays real money: the most he can ask
         // is the best top bid for him (the new NIL scheme, item 5).
         w.people[r].stars = 5;
+        // He decides, with his own wants as the world draws a boy who
+        // decides (`background::generate_family`). His mother below wants what he
+        // does, so his number is hers and only her days differ: a mother
+        // with her own wants weighs the deal her way, and her number is
+        // another story (a drawn one once came $3,000 over his).
         w.people[r].family.decider = crate::world::background::Decider::Himself;
+        w.people[r].family.decider_wants = w.people[r].family.own_wants;
         let him = Them::Player(w.people[r].player.id);
         assert_eq!(d.best(&w, him), Best::School(other));
         let Weighed::Counter(c) = d.weigh(&w, him, &small) else { continue };
@@ -289,6 +295,11 @@ fn a_friend_recruiting_a_recruit_is_a_point_in_your_case() {
     w.people[a].player.personality.traits.leadership = 16;
     w.people[a].hs = w.people[r].hs;
     ties::bond(&mut w, ia, ir, 40);
+    // His parents decide, and they weigh the people around him in full
+    // (`claims::cares`): a boy who decides himself, or a handler, puts the
+    // pitch under the bar (GAPS, "A friend's pitch only hurts a boy who
+    // decides himself").
+    w.people[r].family.decider = crate::world::background::Decider::Parent;
     let ask = Request::Recruit(ir);
     assert_eq!(Asks.willing(&w, Them::Player(ia), &ask), Willing::Yes);
     Asks.run(&mut w, Them::Player(ia), &ask);

@@ -1686,6 +1686,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     } else {
                         None
                     };
+                    if in_pro && fk.and_then(|fk| fk.man).is_some_and(|k| t >= at && free(&sim, k)) {
+                        note_eyes(&mut sim, i);
+                    }
                     if let Some(k) = fill {
                         sim.agents[i].job = Job::PassBlock { target: Some(k) };
                     } else if t < at && d > 0.3 {
@@ -2857,6 +2860,9 @@ const FIT_ALLEY: (f64, f64, f64) = (4.75, 9.75, 0.85);
 const FIT_DOWNHILL: f64 = 0.1;
 /// A back rolled down into the box comes to his fit at this share.
 const BOX_SHARE: f64 = 0.6;
+/// A back rolled down into the box (minor bug 136): the runner's depth past
+/// the line when he attacks, and the depth he fits at until then.
+const BOX_FIT: (f64, f64) = (1.5, 4.5);
 
 /// A deep back's run fit (`FIT_LAST`, `FIT_AWAY`, `FIT_ALLEY`): his job in
 /// the call and where the runner is, `cp`, against him at `me`.
@@ -3935,9 +3941,12 @@ fn protect_rest(sim: &mut Sim, off_n: usize, rushers: &[usize], taken: &mut [boo
         else {
             break;
         };
-        if !sim.agents[b].bust && picks_up(sim, b, r) {
-            taken[r] = true;
-            sim.agents[b].job = Job::PassBlock { target: Some(r) };
+        if !sim.agents[b].bust {
+            note_eyes(sim, b);
+            if picks_up(sim, b, r) {
+                taken[r] = true;
+                sim.agents[b].job = Job::PassBlock { target: Some(r) };
+            }
         }
     }
 }
@@ -4607,7 +4616,11 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
             return;
         }
         // A back checks for blitzers before he releases.
-        if let Some(r) = blitz_threat(sim, i, qb) {
+        let (threat, read) = blitz_threat(sim, i, qb);
+        if read {
+            note_eyes(sim, i);
+        }
+        if let Some(r) = threat {
             sim.agents[i].job = Job::PassBlock { target: Some(r) };
             return;
         }
@@ -4892,21 +4905,38 @@ fn freelance_ok(sim: &mut Sim, i: usize, strictness: f64, trust: f64) -> bool {
     (key as f64 / 1000.0) < p
 }
 
-fn blitz_threat(sim: &Sim, i: usize, qb: usize) -> Option<usize> {
+/// The blitzer a back in protection takes, if any, and whether his eyes read
+/// one (`picks_up`) at all this tick.
+fn blitz_threat(sim: &Sim, i: usize, qb: usize) -> (Option<usize>, bool) {
     let q = sim.agents[qb].pos;
     let me = sim.agents[i].pos;
     // The same tests on the squares (`sq_lt`) and the same pick as `min_by`
     // on the distance to the quarterback (`Nearest`; world speed lane).
     let mut near = Nearest::default();
+    let mut read = false;
     for (d, a) in sim.agents.iter().enumerate() {
         if a.side == 1 && matches!(a.job, Job::Rush { .. }) && a.engaged.is_none() && a.up(sim.t) {
             let to_q = a.pos.dist_sq(q);
-            if sq_lt(to_q, 6.0) && sq_lt(a.pos.dist_sq(me), 4.5) && picks_up(sim, i, d) {
-                near.offer(d, to_q);
+            if sq_lt(to_q, 6.0) && sq_lt(a.pos.dist_sq(me), 4.5) {
+                read = true;
+                if picks_up(sim, i, d) {
+                    near.offer(d, to_q);
+                }
             }
         }
     }
-    near.get()
+    (near.get(), read)
+}
+
+/// A back's eyes read a blitzer (`picks_up`): kept on plays that keep frames
+/// so the tape shows his Play Recognition where the engine read it
+/// (`Notes::eyes_on_blitz`; it showed it on every blitz, and on 16 high
+/// school games the engine read it on 49% of them).
+fn note_eyes(sim: &mut Sim, i: usize) {
+    let id = sim.agents[i].id;
+    if sim.record.is_some() && !sim.notes.eyes_on_blitz.contains(&id) {
+        sim.notes.eyes_on_blitz.push(id);
+    }
 }
 
 /// Does the back see and take this blitzer? His eyes (`protect_eyes`: his
@@ -5705,6 +5735,14 @@ const AIM_BASE: f64 = 1.25;
 const AIM_MEDIUM: f64 = 0.025;
 const AIM_DEEP: f64 = 0.014;
 
+/// Where a ball starts to need air under it, yards downfield of the passer,
+/// how much more its miss along the line grows a yard past it, and how fast
+/// that eases (`deep_judge`; the throw's miss lane, 2026-12-08, proposed,
+/// not confirmed).
+const DEEP_FROM: f64 = 20.0;
+const DEEP_JUDGE: f64 = 0.35;
+const DEEP_EASE: f64 = 0.2;
+
 /// Man coverage within a level: the man defender's reaction lag, seconds a
 /// point of Man Coverage about his level's typical starter at his position.
 const MAN_LAG_MC: f64 = 0.03;
@@ -5730,15 +5768,26 @@ const MAN_FEEL: f64 = 0.25;
 const BREAKUP_COVER: f64 = 0.012;
 
 /// Interceptions where they come from. Real picks come on throws a
-/// defender could play: FTN charting (NFL 2023-24) has 87% of picks on
-/// throws it calls interception-worthy, 53% of those picked, and 0.33% of
-/// the other throws picked. The engine's spread them over every throw (a tipped or
-/// broken-up ball picked as often as one thrown to a defender in front of
-/// it), so a careful passer saved few picks. Now a defender in front of the
-/// ball picks it more often (`FRONT_PICK`, 0.22 before), and a tipped or
-/// broken-up ball less (`TIP_PICK` 0.13 before, `PBU_PICK` 0.06), with the
-/// league's picks held.
-const FRONT_PICK: f64 = 0.27;
+/// defender could play: FTN charting (NFL 2022-24) has 88% of picks on
+/// throws it calls interception-worthy, 4.3% of throws, 48% of those picked.
+/// The engine's spread them over every throw (a tipped or broken-up ball
+/// picked as often as one thrown to a defender in front of it), so a careful
+/// passer saved few picks. A defender in front of the ball picks it by the
+/// square of how close it comes to him (`FRONT_PICK`), so a ball at his
+/// chest is picked about half the time and one at the end of his reach
+/// seldom; a ball off target is his to play too (`FREE_PICK`, `catch_point`);
+/// a tipped or broken-up ball is picked less (`TIP_PICK`, `PBU_PICK`). On the
+/// NFL test league (the throw's miss lane, 2026-12-08) picks fell from 2.60%
+/// of targets to 2.34% (real 2.34%), and the throws where one defender had a
+/// 30% chance or more gave 27% of them (7% before). It was 0.27 × closeness,
+/// with `TIP_PICK` 0.065 and `PBU_PICK` 0.06 (0.22, 0.13 and 0.06 before
+/// minor bug 283). Proposed, not confirmed.
+const FRONT_PICK: f64 = 0.4;
+/// A defender's pick of a ball off target, × his closeness to it, his hands
+/// and the ball in his eyes (`catch_point`; the throw's miss lane, sized
+/// with `FRONT_PICK` on the league's picks by depth, proposed, not
+/// confirmed).
+const FREE_PICK: f64 = 0.3;
 
 /// Seconds a defender who saw the ball thrown needs, once he breaks on it,
 /// to find it over his shoulder as he runs to it (scheme-fit item 15): turn
@@ -5756,8 +5805,8 @@ const FIND_BALL: f64 = 1.2;
 /// back seven were 4.9 a 100 throws on the NFL test rosters (real 8.2;
 /// proposed, not confirmed).
 const BREAKUP_REACH: f64 = 0.3;
-const TIP_PICK: f64 = 0.065;
-const PBU_PICK: f64 = 0.06;
+const TIP_PICK: f64 = 0.035;
+const PBU_PICK: f64 = 0.03;
 
 /// Football IQ reads the concept (scheme-fit item 12): seconds ahead along
 /// its route that a deep man sees a receiver, a 10 points of Football IQ
@@ -7134,7 +7183,7 @@ fn throw(
     // few points from the NFL to college and high school, where receivers
     // and coverage are just as far behind (proposed, not confirmed).
     let down = ((target.x - q.x) * sim.goal).max(0.0);
-    let mut sd = aim_sd(acc, typical_accuracy(sim.level, air), air, dist, down);
+    let mut sd = aim_sd(acc, typical_accuracy(sim.level, air), air, dist);
     // Pressure in his face throws him off: completions under pressure ran
     // 53% in the NFL against 49% real, so the effect is about two thirds
     // stronger than it was (proposed, not confirmed).
@@ -7174,16 +7223,26 @@ fn throw(
     sd *= 1.0 - 0.12 * (sim.player(r).chem - super::roster::TYPICAL_CHEM) as f64;
     let along = (target - q).norm();
     let across = along.perp();
-    // Depth is judged less well the farther downfield (the miss grows along
-    // the line from 12 yards downfield: real NFL completion is 54.5% at
-    // 10-19 air yards and 36% at 20+, the engine ran 60% and 46%; a long
-    // throw across the field is not a deep ball), and deep balls need the
-    // arm too: a weak arm has to put more air under it. (Minor bug 135:
-    // 0.022 a yard left 20+ throws complete 39%; 0.035 gives 37.4%.)
+    // Depth is judged less well once the ball needs air under it: the miss
+    // along the line grows from `DEEP_FROM` yards downfield and levels off
+    // (`deep_judge`; a long throw across the field is not a deep ball). A
+    // deep ball needs the arm too: past 20 yards of flight, fully from 30, a
+    // weaker arm than the typical NFL starter's has to put more air under
+    // it, and a stronger one less, 1% of the miss a point. A ball's flight is
+    // the same at every level, so his arm is read against one passer, not
+    // his level's (a typical FBS starter's 62 misses a 30-yard ball 25%
+    // wider along its line than a typical pro's 87). Read against each
+    // level's own starter, the college game lost its real gap to the pros:
+    // the FBS test league completed 2.2 points fewer passes than the NFL's
+    // and gained 0.54 yards an attempt more (real 3.9 fewer and 0.24 more);
+    // read against the pro it is 3.5 and 0.20 (the throw's miss lane,
+    // 2026-12-08; it was 1.1 × the gap to a 75 past 25 yards of flight).
     // A Hail Mary is thrown up to a spot among his men, not to one man on
     // the run, so its depth is no harder than its line (engine gaps item 15).
-    let judge = if s.call.hail { 1.0 } else { 1.0 + 0.035 * (down - 12.0).max(0.0) };
-    let deep = judge * if dist > 25.0 { 1.1 * clamp(1.0 + 0.01 * (75.0 - power), 0.8, 1.4) } else { 1.0 };
+    let judge = if s.call.hail { 1.0 } else { deep_judge(down) };
+    let arm = super::synthetic::typical_starter(crate::player::Level::NFL, Position::QB, Attr::ArmStrength);
+    let ramp = clamp((dist - 20.0) / 10.0, 0.0, 1.0);
+    let deep = judge * (1.0 + ramp * (clamp(1.0 + 0.01 * (arm - power), 0.8, 1.4) - 1.0));
     let e1 = sd * deep * gauss(sim.rng);
     let e2 = sd * gauss(sim.rng);
     let mut to = target + along.scale(e1) + across.scale(e2);
@@ -7498,13 +7557,39 @@ fn typical_accuracy(level: crate::player::Level, air: f64) -> f64 {
 /// he did (0.005 a point on the passer's scale); within a level each point
 /// counts `AIM_SHORT`, `AIM_MEDIUM` or `AIM_DEEP` by the depth, blended as
 /// `pass_accuracy` blends the skills (minor bug 283: on the old curve Short
-/// Accuracy moved completion 0.05 of real starters' spread).
-fn aim_sd(acc: f64, typ: f64, air: f64, dist: f64, down: f64) -> f64 {
+/// Accuracy moved completion 0.05 of real starters' spread). It grows with
+/// the throw's length; how much more a deep ball misses along its line is
+/// `deep_judge`'s (the throw's miss lane, 2026-12-08: it also grew with the
+/// square of the depth, 0.0007 a yard squared, under the depth judge, so a
+/// 40-yard ball's miss along the line was twice a 20-yard one's on that
+/// alone and 30+ yard throws missed their man's reach 57% of the time).
+fn aim_sd(acc: f64, typ: f64, air: f64, dist: f64) -> f64 {
     let t1 = clamp((air - 5.0) / 10.0, 0.0, 1.0);
     let t2 = clamp((air - 15.0) / 10.0, 0.0, 1.0);
     let k = (1.0 - t1) * AIM_SHORT + (t1 - t2) * AIM_MEDIUM + t2 * AIM_DEEP;
     let skill = (0.005 * (110.0 - pro(typ))).exp() * (-k * (acc - typ)).exp();
-    (0.25 + 0.036 * dist + 0.0007 * down * down) * AIM_BASE * skill
+    (0.25 + 0.036 * dist) * AIM_BASE * skill
+}
+
+/// How much more a ball `down` yards downfield of the passer misses along
+/// its line than across it: depth is judged less well once the ball needs
+/// air under it. From `DEEP_FROM` yards downfield (13 to 15 air yards from
+/// a dropback) it grows `DEEP_JUDGE` a yard, easing by `DEEP_EASE`: 1.9
+/// times the miss across 5 yards on, 2.2 at 10, 2.3 at 15 and 2.5 at 25, so
+/// it climbs through 15-25 air yards and levels off past them, as real
+/// catchable balls do: FTN charting (NFL
+/// 2022-24, nflverse air yards, no throwaways) has 70% of 10-14 yard throws
+/// catchable, 66% at 15-19, 55% at 20-24, 46% at 25-29, 44% at 30-34 and
+/// 40% from 40 on. It grew from 12 yards downfield at 0.035 a yard without
+/// end (minor bug 135), on top of `aim_sd`'s square of the depth, sized on
+/// the book's air yards (where the ball came down), which put an overthrow
+/// meant for 15 yards with the 20+ yard throws: on nflverse's (where the
+/// target was) the NFL test league completed 52.5% of 10-19 yard throws
+/// (real 58.1%), 37.9% at 20-29 (41.0%) and 22.1% at 30+ (30.4%). Sized on
+/// the NFL test league by nflverse's bands (proposed, not confirmed).
+fn deep_judge(down: f64) -> f64 {
+    let over = (down - DEEP_FROM).max(0.0);
+    1.0 + DEEP_JUDGE * over / (1.0 + DEEP_EASE * over)
 }
 
 /// A quarterback skill on the scale where it decides games: through the pro
@@ -8081,9 +8166,16 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                 // Defensive backs fit the alley under control from wherever
                 // they are (a safety rotated down too); a linebacker attacks.
                 let back = matches!(sim.agents[i].label, "CB" | "NB" | "FS" | "SS");
+                // Inside the 5 the end zone, not the call, puts every back
+                // near the line (`align_defense` caps his depth at a yard
+                // and a quarter of the room to the end line): the box fit's
+                // own depth is past the goal line, so each keeps his fit in
+                // the call rather than running at the ball (goal-line runs,
+                // `goal_short`).
+                let squeezed = goal_short(s) < BOX_FIT.1;
                 let deep = matches!(job, Job::Zone { deep: true, .. })
                     || (me.x - s.los) * sim.goal > 9.0
-                    || (back && (me.x - s.los) * sim.goal > 5.0);
+                    || (back && ((me.x - s.los) * sim.goal > 5.0 || squeezed));
                 // A corner in man stays on his receiver (who may be faking a
                 // route or blocking him) until the runner is clearly through.
                 // When his man blocks instead of running a route, that is his
@@ -8131,7 +8223,7 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // `deep_fit`): every deep back fitted at 9.75 and
                     // attacked at 4.75, coming down at 0.6 of his speed.
                     let (wait, fill, share) =
-                        if boxed { (1.5, 4.5, BOX_SHARE) } else { deep_fit(sim, i, s, cp, me, post) };
+                        if boxed { (BOX_FIT.0, BOX_FIT.1, BOX_SHARE) } else { deep_fit(sim, i, s, cp, me, post) };
                     // His job's fit (S-B, scheme-fit item 20): 0.25 and 0.2
                     // yards a point of the read of the men the level's
                     // staffs list at his slot, whoever plays it.
@@ -8139,6 +8231,10 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     let (wait, fill) = (wait - 0.2 * h, fill - 0.25 * h);
                     // A misfit safety is late to the alley.
                     let (wait, fill) = if sim.agents[i].misfit { (wait + 2.0, fill + 2.0) } else { (wait, fill) };
+                    // The goal line is the last line: no back fits behind
+                    // it, he meets the runner short of it (goal-line runs,
+                    // `goal_short`).
+                    let (wait, fill) = (wait.min(goal_short(s)), fill.min(goal_short(s)));
                     let through = (cp.x - s.los) * sim.goal > wait - 0.02 * (pr - 50.0);
                     // Only a corner holds his outside leverage out wide; a
                     // safety comes down to fill the alley.
@@ -8214,6 +8310,14 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // and lets the runner come (he chased him into the
                     // backfield; minor bug 164; 1.5 before bug 305).
                     sim.pursue_cap(i, c, 1.0, Some(s.los + sim.goal * lb_fill(s).1));
+                } else if back {
+                    // A back near the line takes his angle to the runner but
+                    // holds at the line and lets him come, as a linebacker
+                    // does (goal-line runs): running at him into the
+                    // backfield, near-line backs made three quarters of the
+                    // NFL's losses inside the 5 (real 21%) and missed the
+                    // rest.
+                    sim.pursue_cap(i, c, 1.0, Some(s.los));
                 } else {
                     sim.pursue(i, c);
                 }
@@ -8272,11 +8376,25 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
 /// proposed, not confirmed). Quarterbacks' sneaks barely move (88.8% to
 /// 88.2%, real 85.2%).
 fn lb_fill(s: &Snap) -> (f64, f64) {
-    if s.down < 3 {
-        return (LB_FILL, LB_HOLD);
-    }
-    let sticks = (s.togo - LB_STICKS).max(0.0);
-    (LB_FILL.min(sticks), LB_HOLD.min(sticks))
+    // The goal line is a line to gain on every down (goal-line runs): on
+    // first and second and goal he filled 2.6 yards past the line, in the
+    // end zone, and the runner scored or fell forward past him.
+    let short = if s.down < 3 { goal_short(s) } else { goal_short(s).min(s.togo - LB_STICKS).max(0.0) };
+    (LB_FILL.min(short), LB_HOLD.min(short))
+}
+/// How far past the line a run fit can meet the runner and still stop him
+/// short of the goal line: the goal a quarter yard nearer (`LB_STICKS`), the
+/// most any linebacker's fill or back's fit reaches (goal-line runs lane).
+/// Inside the 5 every back's alignment is squeezed to the line by the end
+/// zone (`align_defense`), so the backs of the NFL test league ran at the
+/// ball with no fit and made three quarters of the losses on runs there
+/// (real 21%, nflverse 2023-25 with participation), and linebackers filled
+/// into the end zone on first and second down: runs inside the 5 gained 0.85
+/// a carry (real 1.06, the spot in whole yards as nflverse writes it) and
+/// lost yards on 23% of carries (real 14%). Fitted to the goal line they
+/// gain 1.15 and lose on 14% (proposed, not confirmed).
+fn goal_short(s: &Snap) -> f64 {
+    (goal() - s.los - LB_STICKS).max(0.0)
 }
 /// Where a linebacker who misread his fit fills (realism audit item 3, the
 /// second level): half a yard past the line in the gap `MISFIT_GAP` past
@@ -8999,24 +9117,47 @@ fn catch_point(
     // and red zone passes went for touchdowns half again as often as real).
     let over_him = jump_ball && ball_h > rec_reach + 2.0;
     if to.y < -0.5 || to.y > width() + 0.5 || to.x > end_line() + 0.5 || dr > radius + reach || over_him {
-        // Off target. A defender in the way may still pick it, and one it
-        // comes to can knock it away (scheme-fit item 17): it used to fall
-        // incomplete with nobody credited, as a 30+ yard ball did 59% of
-        // the time.
-        if let Some(d) = dbest {
-            let da = &sim.agents[d];
-            let rd = 1.0 + 0.01 * (da.a(Attr::Jumping) - 50.0);
-            if dd < rd * 0.8 && sim.rng.chance(0.18 * ball_hands(sim, d) / 70.0) {
+        // Off target: a ball his man can't get to. The defenders at the ball
+        // still get their play on it, as at the catch point (the throw's
+        // miss lane, 2026-12-08): the underthrown ball to the man trailing,
+        // the overthrow to the man over the top. The nearest and the next
+        // nearest, each once he has reacted and it comes within his breakup
+        // reach and not over his high reach, pick it with `FREE_PICK` ×
+        // closeness × hands (0.45 of that without the ball in his eyes), or
+        // knock it away as on a contested ball without the receiver's fight.
+        // Before, only the nearest had a play: a flat 0.18 × hands / 70 pick
+        // inside 0.8 of his jump's reach, whether he had reacted or seen it,
+        // so off-target balls were picked about 4% of the time whoever was
+        // where. Real balls off target are where most picks and breakups
+        // come: FTN charting (NFL 2022-24) has 87% of picks and 70% of
+        // breakups on balls it calls uncatchable, 8.7% of those picked and
+        // 31% broken up (scheme-fit item 17 gave the breakup; it used to
+        // fall incomplete with nobody credited, as a 30+ yard ball did 59%
+        // of the time).
+        for (cand, dd) in [(dbest, dd), (d2nd, dd2)] {
+            let Some(d) = cand else { continue };
+            if sim.t < sim.agents[d].ball_react {
+                continue;
+            }
+            let broke = sim.notes.tend.jump == Some((sim.agents[d].id, true));
+            let d_reach = ball_reach(sim, d, broke);
+            let sees_ball = ball_in_eyes(sim, d, from, release) || broke;
+            let tip = d_reach + if sees_ball { BREAKUP_REACH } else { 0.0 };
+            if dd >= tip || ball_h > high_reach(sim, d, sees_ball) + 2.0 {
+                continue;
+            }
+            let closeness = (1.0 - dd / d_reach).max(0.0);
+            let p_int = clamp(
+                FREE_PICK * closeness * (0.45 + ball_hands(sim, d) / 110.0) * if sees_ball { 1.0 } else { 0.45 },
+                0.0,
+                0.85,
+            );
+            if closeness > 0.0 && sim.rng.chance(p_int) {
                 return Catch::Intercepted(d);
             }
-            let sees_ball = ball_in_eyes(sim, d, from, release);
-            let tip = ball_reach(sim, d, false) + if sees_ball { BREAKUP_REACH } else { 0.0 };
-            let over_def = ball_h > high_reach(sim, d, sees_ball) + 2.0;
-            if dd < tip && !over_def && sim.t >= sim.agents[d].ball_react {
-                let p_pbu = clamp((1.0 - dd / tip) * breakup_hands(sim, d, to, 0.0), 0.0, 0.75);
-                if sim.rng.chance(p_pbu) {
-                    return Catch::Incomplete { drop: false, pbu: Some(sim.agents[d].id), sep };
-                }
+            let p_pbu = clamp((1.0 - dd / tip) * breakup_hands(sim, d, to, 0.0), 0.0, 0.75);
+            if sim.rng.chance(p_pbu) {
+                return Catch::Incomplete { drop: false, pbu: Some(sim.agents[d].id), sep };
             }
         }
         return Catch::Incomplete { drop: false, pbu: None, sep };
@@ -9070,7 +9211,7 @@ fn catch_point(
                 // trailing with his back turned mostly plays through the hands.
                 let p_int = clamp(
                     FRONT_PICK
-                        * closeness
+                        * (closeness * closeness)
                         * (0.45 + ball_hands(sim, d) / 110.0)
                         * if sees_ball { 1.0 } else { 0.45 }
                         * if broke { 3.5 } else { 1.0 }
