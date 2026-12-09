@@ -2472,7 +2472,15 @@ fn main() {
     if std::env::var("AFM_RUNDIAG").is_ok() {
         let pairs: Vec<(usize, usize)> = (0..games).map(pair).collect();
         run_diag(&results, &pos_of, &pairs, &teams);
-        sf9_diag(&results, &pos_of);
+        // Each level's own real run-length curve (engine gaps item 29): the
+        // NFL's for the NFL alone, cfbfastR's for FBS and FCS, none below.
+        let real_key = match level {
+            Level::NFL if book.is_none() => Some("nfl"),
+            Level::FBS => Some("fbs"),
+            Level::FCS => Some("fcs"),
+            _ => None,
+        };
+        sf9_diag(&results, &pos_of, real_key);
         // Who starts the tackle on designed runs, by his block at the hit
         // (scheme-fit item 7, `sim::FIRST_TACKLE_BLOCK`).
         let h: Vec<f64> = afm_engine::game::sim::FIRST_TACKLE_BLOCK
@@ -2499,8 +2507,10 @@ fn main() {
         gaps_counts(&results, &pos_of, level);
         foul_counts(&results, level);
         red_zone_counts(&results, level);
+        goal_line_runs(&results, &pos_of, level);
         off_script_counts(&results);
         clock_gap_counts(&results, level);
+        kneel_counts(&results, level);
     }
     if !burners.is_empty() {
         println!(
@@ -6457,6 +6467,144 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
     );
 }
 
+/// AFM_GAPS=1: kneels and the two-minute warning (engine gaps item 27).
+/// Kneels a team game by quarter, the fourth quarter's by the down and
+/// whether a kneel on fourth down gave the ball back with time left, how
+/// many kneels each run of them took, when the leader's first kneel came;
+/// and at the NFL the first snap after the two-minute warning (exactly 2:00
+/// unless a play ran through it) and two snaps in a row at 2:00. Real: NFL
+/// 2022-24, nflverse (`qb_kneel`), counted the same way.
+fn kneel_counts(results: &[afm_engine::game::GameResult], level: Level) {
+    use afm_engine::game::stats::PlayType as PT;
+    let tg = 2.0 * results.len() as f64;
+    let mut by_q = [0.0f64; 3];
+    let mut by_down = [0.0f64; 4];
+    let mut runs = [0.0f64; 5];
+    let mut first = Vec::new();
+    let mut fourth_back = 0.0;
+    let (mut halves, mut at_120, mut pairs) = (0.0f64, 0.0f64, 0.0f64);
+    for r in results {
+        let plays = &r.stats.plays;
+        let mut run: Option<(usize, u8)> = None;
+        let mut len = 0usize;
+        let close = |len: usize, runs: &mut [f64; 5]| {
+            if len > 0 {
+                runs[len.min(4)] += 1.0;
+            }
+        };
+        for (i, p) in plays.iter().enumerate() {
+            if p.kind == PT::NoPlay {
+                continue;
+            }
+            if p.kind != PT::Kneel {
+                if p.kind != PT::Spike {
+                    close(len, &mut runs);
+                    len = 0;
+                    run = None;
+                }
+                continue;
+            }
+            let lead = p.score[p.offense] - p.score[1 - p.offense];
+            by_q[match p.quarter {
+                2 => 0,
+                4 => 1,
+                _ => 2,
+            }] += 1.0;
+            if p.quarter == 4 && lead > 0 {
+                by_down[(p.down.clamp(1, 4) - 1) as usize] += 1.0;
+                if run != Some((p.offense, p.quarter)) {
+                    first.push(p.clock);
+                }
+                if p.down == 4 && plays[i + 1..].iter().any(|n| n.kind != PT::NoPlay && n.offense != p.offense) {
+                    fourth_back += 1.0;
+                }
+            }
+            if run == Some((p.offense, p.quarter)) {
+                len += 1;
+            } else {
+                close(len, &mut runs);
+                run = Some((p.offense, p.quarter));
+                len = 1;
+            }
+        }
+        close(len, &mut runs);
+        if level == Level::NFL {
+            for q in [2u8, 4] {
+                let snaps: Vec<_> = plays
+                    .iter()
+                    .filter(|p| p.quarter == q && !matches!(p.kind, PT::Kickoff | PT::ExtraPoint | PT::TwoPoint))
+                    .collect();
+                if let Some(k) = snaps.iter().position(|p| p.clock <= 120.0)
+                    && k > 0
+                {
+                    halves += 1.0;
+                    at_120 += (snaps[k].clock >= 119.95) as u8 as f64;
+                }
+                pairs += snaps
+                    .windows(2)
+                    .filter(|w| {
+                        w[0].clock >= 119.95 && w[0].clock <= 120.05 && w[1].clock >= 119.95 && w[1].clock <= 120.05
+                    })
+                    .count() as f64;
+            }
+        }
+    }
+    let real = level == Level::NFL;
+    let rl = |x: &str| if real { format!(" ({x})") } else { String::new() };
+    println!("\nKneels and the two-minute warning (AFM_GAPS, engine gaps item 27), engine{}", rl("real NFL 2022-24"));
+    println!(
+        "  kneels a team game {:.3}{}: second quarter {:.3}{}, fourth {:.3}{}, other {:.3}",
+        by_q.iter().sum::<f64>() / tg,
+        rl("0.782"),
+        by_q[0] / tg,
+        rl("0.176"),
+        by_q[1] / tg,
+        rl("0.604"),
+        by_q[2] / tg
+    );
+    println!(
+        "  the leader's fourth-quarter kneels by down: 1st {:.3}{}, 2nd {:.3}{}, 3rd {:.3}{}, 4th {:.4}{}; 4th-down kneels that gave the ball back {:.0}",
+        by_down[0] / tg,
+        rl("0.285"),
+        by_down[1] / tg,
+        rl("0.182"),
+        by_down[2] / tg,
+        rl("0.090"),
+        by_down[3] / tg,
+        rl("0.0047"),
+        fourth_back
+    );
+    let n = runs.iter().sum::<f64>().max(1.0);
+    println!(
+        "  kneels in a row: 1 {:.1}%, 2 {:.1}%, 3 {:.1}%, 4 {:.1}%{}",
+        100.0 * runs[1] / n,
+        100.0 * runs[2] / n,
+        100.0 * runs[3] / n,
+        100.0 * runs[4] / n,
+        rl("62.7%, 21.2%, 15.8%, 0.5%")
+    );
+    first.sort_by(f64::total_cmp);
+    let q = |f: f64| first.get(((first.len() as f64 - 1.0) * f).round() as usize).copied().unwrap_or(0.0);
+    let early = first.iter().filter(|&&t| t > 120.0).count() as f64 / first.len().max(1) as f64;
+    println!(
+        "  the leader's first kneel, seconds left: 25th {:.0}, median {:.0}, 75th {:.0}, 95th {:.0}{}; before the warning {:.1}%{}",
+        q(0.25),
+        q(0.5),
+        q(0.75),
+        q(0.95),
+        rl("29, 57, 83, 120"),
+        100.0 * early,
+        rl("0.2%")
+    );
+    if level == Level::NFL {
+        println!(
+            "  the first snap after the warning at 2:00 {:.1}% of halves (83.1%); two snaps in a row at 2:00 {:.3} a half (0.023, almost all after a flag)",
+            100.0 * at_120 / halves.max(1.0),
+            pairs / halves.max(1.0)
+        );
+    }
+}
+
 /// AFM_GAPS=1: the clock after an in-bounds run (`GAPS.md`, "The clock
 /// barely runs between some in-bounds snaps"). Every designed run or
 /// scramble that ends in bounds with no score, accepted flag or turnover,
@@ -6962,7 +7110,11 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
                     g[9] += one(score);
                 }
             }
-            let k = BANDS.iter().position(|x| p.yardline_100 <= x.0).unwrap_or(4);
+            // nflverse writes the spot in whole yards, so a spot 5.3 out is
+            // its 5 (goal-line runs lane: cut at 5.0, the row left out the
+            // runs from 5.0 to 5.5 and read main's runs inside the 5 at 0.71
+            // a carry where whole yards read 0.85).
+            let k = BANDS.iter().position(|x| p.yardline_100.round() <= x.0).unwrap_or(4);
             let x = &mut b[k];
             let one = |v: bool| f64::from(u8::from(v));
             match p.kind {
@@ -7046,7 +7198,9 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
                         }
                     }
                 }
-                PT::Run => {
+                // nflverse keeps kneels out of its runs (`qb_kneel`), so
+                // they stay out here (goal-line runs lane).
+                PT::Run if !p.call.contains("kneel") => {
                     x[17] += 1.0;
                     x[30] += one(p.down == 1);
                     x[18] += p.yards;
@@ -7246,16 +7400,204 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
     }
 }
 
+/// AFM_GAPS=1, goal-line runs: designed runs by yards to the goal, each
+/// beside real NFL regular seasons (nflverse play-by-play 2021-25, no
+/// two-point tries; the box and the carrier's spot from nflverse
+/// participation data 2023-25): carries, yards, touchdowns, losses and no
+/// gains, then inside the 5 by the carrier, the defense's call, the box,
+/// the package, the run and who made the first tackle.
+fn goal_line_runs(
+    results: &[afm_engine::game::GameResult],
+    pos_of: &std::collections::HashMap<u32, afm_engine::positions::Position>,
+    level: Level,
+) {
+    use afm_engine::game::stats::PlayType as PT;
+    use afm_engine::positions::Position as P;
+    use std::collections::BTreeMap;
+    let tg = results.len() as f64 * 2.0;
+    // Real by yards to the goal (1 to 10): carries a team game, yards a
+    // carry, touchdowns, losses and no gains a carry. The NFL's designed
+    // runs (nflverse 2021-25), and FBS against FBS (cfbfastR 2022-24, whose
+    // runs keep the quarterbacks' scrambles), read at every college level and
+    // in high school.
+    const REAL_NFL: [[f64; 5]; 10] = [
+        [0.476, 0.31, 0.570, 0.139, 0.291],
+        [0.222, 0.86, 0.446, 0.146, 0.146],
+        [0.204, 1.26, 0.346, 0.164, 0.130],
+        [0.203, 1.77, 0.259, 0.130, 0.121],
+        [0.200, 2.15, 0.208, 0.123, 0.118],
+        [0.189, 2.52, 0.158, 0.101, 0.076],
+        [0.196, 2.78, 0.158, 0.111, 0.107],
+        [0.189, 2.80, 0.103, 0.123, 0.088],
+        [0.196, 2.87, 0.071, 0.118, 0.090],
+        [0.157, 3.37, 0.093, 0.086, 0.112],
+    ];
+    const REAL_FBS: [[f64; 5]; 10] = [
+        [0.571, 0.55, 0.644, 0.072, 0.262],
+        [0.356, 1.12, 0.516, 0.104, 0.114],
+        [0.291, 1.55, 0.392, 0.100, 0.103],
+        [0.273, 2.03, 0.314, 0.102, 0.099],
+        [0.275, 2.41, 0.289, 0.101, 0.120],
+        [0.240, 2.79, 0.223, 0.096, 0.076],
+        [0.253, 3.17, 0.202, 0.102, 0.060],
+        [0.260, 3.31, 0.163, 0.089, 0.086],
+        [0.268, 3.62, 0.154, 0.090, 0.089],
+        [0.282, 3.70, 0.129, 0.090, 0.099],
+    ];
+    let nfl = level == Level::NFL;
+    let (real, bands, source) = if nfl {
+        (&REAL_NFL, [[1.304, 1.06, 0.410, 0.140, 0.188], [0.927, 2.85, 0.117, 0.109, 0.094]], "NFL 2021-25")
+    } else {
+        (&REAL_FBS, [[1.777, 1.38, 0.469, 0.092, 0.158], [1.303, 3.34, 0.172, 0.093, 0.083]], "FBS 2022-24")
+    };
+    // [carries, yards, touchdowns, losses, no gains, loss yards]
+    let mut by = [[0.0f64; 6]; 10];
+    let mut groups: BTreeMap<String, [f64; 6]> = BTreeMap::new();
+    let one = |v: bool| f64::from(u8::from(v));
+    for r in results {
+        for p in &r.stats.plays {
+            if p.nullified || p.kind != PT::Run || p.call.contains("kneel") || p.yardline_100 > 10.0 {
+                continue;
+            }
+            let yl = p.yardline_100.round().clamp(1.0, 10.0) as usize;
+            let y = p.yards.round();
+            let td = p.touchdown && !p.defense_td && !p.turnover;
+            let row = [1.0, p.yards, one(td), one(y < 0.0), one(y == 0.0), if y < 0.0 { p.yards } else { 0.0 }];
+            for (a, b) in by[yl - 1].iter_mut().zip(row) {
+                *a += b;
+            }
+            if yl > 5 {
+                continue;
+            }
+            let mut add = |k: String| {
+                let e = groups.entry(k).or_default();
+                for (a, b) in e.iter_mut().zip(row) {
+                    *a += b;
+                }
+            };
+            let carrier = match p.carrier.and_then(|c| pos_of.get(&c)) {
+                Some(P::QB) => "QB",
+                Some(P::RB) => "RB",
+                Some(P::TE) => "TE",
+                Some(P::WR) => "WR",
+                _ => "other",
+            };
+            add(format!("a carrier {carrier}"));
+            let cov = p.defense_call.split(',').next().unwrap_or("");
+            let cov = if cov == "Cover 0" {
+                "Cover 0"
+            } else if p.coverage_man {
+                "other man"
+            } else {
+                "zone"
+            };
+            add(format!("b call {cov}"));
+            add(format!("c box {:>2}", p.box_count.min(11)));
+            add(format!("d package {}", ["?", "base", "nickel", "dime", "goal line"][p.dpers.min(4) as usize]));
+            let concept = afm_engine::game::playbook::RUN_CONCEPTS
+                .iter()
+                .map(|c| c.name())
+                .filter(|n| p.call.contains(n))
+                .max_by_key(|n| n.len())
+                .unwrap_or("other");
+            add(format!("e run {concept}"));
+            add(format!("f personnel {}", p.personnel));
+            if !td {
+                let slot = p
+                    .tacklers
+                    .first()
+                    .and_then(|t| p.on_field[1].iter().position(|x| x == t))
+                    .and_then(|k| p.roles[1].get(k).copied());
+                let name = match slot {
+                    Some(0 | 1) => "DE",
+                    Some(2..=4) => "DT",
+                    Some(5..=7) => "LB",
+                    Some(8 | 9) => "CB",
+                    Some(10 | 11) => "NB",
+                    Some(12) => "FS",
+                    Some(13) => "SS",
+                    _ => "none",
+                };
+                add(format!("g stopped by {name}{}", if y < 0.0 { " (loss)" } else { "" }));
+            }
+        }
+    }
+    let d = |a: f64, b: f64| a / b.max(1.0);
+    println!(
+        "\nGoal-line runs (AFM_GAPS) by yards to the goal: carries a team game, yards a carry, TD, loss, no gain a carry, a loss's yards; real {source} in brackets"
+    );
+    let line = |name: &str, x: &[f64; 6], r: Option<&[f64; 5]>| {
+        let rr = |k: usize| r.map(|r| format!(" ({:.3})", r[k])).unwrap_or_default();
+        println!(
+            "  {name:>14}: {:.4}{}  {:.2}{}  {:.3}{}  {:.3}{}  {:.3}{}  {:.2}",
+            x[0] / tg,
+            rr(0),
+            d(x[1], x[0]),
+            rr(1),
+            d(x[2], x[0]),
+            rr(2),
+            d(x[3], x[0]),
+            rr(3),
+            d(x[4], x[0]),
+            rr(4),
+            d(x[5], x[3])
+        );
+    };
+    let sum = |a: usize, b: usize| {
+        let mut t = [0.0f64; 6];
+        for x in &by[a..b] {
+            for (u, v) in t.iter_mut().zip(x) {
+                *u += v;
+            }
+        }
+        t
+    };
+    line("1-5", &sum(0, 5), Some(&bands[0]));
+    line("6-10", &sum(5, 10), Some(&bands[1]));
+    for (k, x) in by.iter().enumerate() {
+        line(&format!("from the {}", k + 1), x, Some(&real[k]));
+    }
+    let all = sum(0, 5)[0];
+    println!("  inside the 5: share of carries, yards a carry, TD, loss, no gain, a loss's yards");
+    for (k, x) in &groups {
+        if x[0] / all < 0.005 {
+            continue;
+        }
+        println!(
+            "    {:>34}: {:.3}  {:.2}  {:.3}  {:.3}  {:.3}  {:.2}",
+            &k[2..],
+            x[0] / all,
+            d(x[1], x[0]),
+            d(x[2], x[0]),
+            d(x[3], x[0]),
+            d(x[4], x[0]),
+            d(x[5], x[3])
+        );
+    }
+    if nfl {
+        println!(
+            "  real NFL inside the 5 (2023-25): carrier QB 0.138 (0.75, TD 0.518, loss 0.097), RB 0.831 (1.06, 0.386, 0.156); box 6 0.212 (1.40, 0.362), 7 0.358 (0.98, 0.396), 8 0.202 (1.03, 0.428), 9 0.112 (0.67, 0.405), 10 0.071 (0.44, 0.448), 11 0.035 (0.82, 0.539); first tackler of the carries: DT 0.145 (a loss 0.034), LB 0.131 (0.030), DE 0.096 (0.028), S 0.087 (0.019), OLB 0.084 (0.024), CB 0.043 (0.013)"
+        );
+    }
+}
+
 /// AFM_RUNDIAG=1, scheme-fit lane SF9: the backs' designed runs by how far
-/// they go and who ends them (item 9), and short yardage (item 8), each
-/// beside real 2024 (nflverse play-by-play, regular season, designed runs
-/// without a flag, the first tackler by his PFF role; engine yards rounded
-/// to the nearest yard, as spots are).
+/// they go and who ends them (item 9), and short yardage (item 8). The run
+/// lengths sit beside the level's own real curve (`real_key`: `nfl`, `fbs`
+/// or `fcs` in `data/real-world/run_lengths.json`; none for the levels with
+/// no real play-by-play); every other real column is nflverse's NFL 2024
+/// (regular season, designed runs without a flag, the first tackler by his
+/// PFF role) and says "real NFL" at any other level. Engine yards are
+/// rounded to the nearest yard, as spots are.
 fn sf9_diag(
     results: &[afm_engine::game::GameResult],
     pos_of: &std::collections::HashMap<u32, afm_engine::positions::Position>,
+    real_key: Option<&str>,
 ) {
     use afm_engine::positions::Position as P;
+    // "real" where the column is this level's own, "real NFL" where it is
+    // the NFL's read beside another level's runs.
+    let tag = if real_key == Some("nfl") { "real" } else { "real NFL" };
     let mut backs: Vec<&afm_engine::game::stats::PlayRecord> = Vec::new();
     let mut qbs: Vec<&afm_engine::game::stats::PlayRecord> = Vec::new();
     for r in results {
@@ -7277,20 +7619,47 @@ fn sf9_diag(
     }
     let n = backs.len().max(1) as f64;
     let gained = |p: &afm_engine::game::stats::PlayRecord| p.yards.round();
-    let ks = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 15.0, 20.0, 25.0, 30.0, 40.0];
-    let real = [0.820, 0.703, 0.579, 0.458, 0.349, 0.269, 0.165, 0.104, 0.076, 0.044, 0.0226, 0.0144, 0.0096, 0.0056];
-    let cells: Vec<String> = ks
-        .iter()
-        .zip(real)
-        .map(|(&k, r)| format!("{k}:{:.4}({r})", backs.iter().filter(|p| gained(p) >= k).count() as f64 / n))
-        .collect();
-    println!("  SF9 backs' designed runs {:.0}, gaining k or more (real 2024): {}", n, cells.join(" "));
     let ge = |k: f64| backs.iter().filter(|p| gained(p) >= k).count() as f64;
-    println!(
-        "  SF9 20+ of 10+ {:.3} (real 0.218), 40+ of 20+ {:.3} (real 0.246)",
-        ge(20.0) / ge(10.0).max(1.0),
-        ge(40.0) / ge(20.0).max(1.0)
-    );
+    let lengths: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../data/real-world/run_lengths.json")).unwrap();
+    let ks: Vec<f64> = lengths["k"].as_array().unwrap().iter().map(|k| k.as_f64().unwrap()).collect();
+    let ypc = backs.iter().map(|p| p.yards).sum::<f64>() / n;
+    match real_key.map(|key| &lengths[key]) {
+        Some(real) => {
+            let cells: Vec<String> = ks
+                .iter()
+                .zip(real["ge"].as_array().unwrap())
+                .map(|(&k, r)| format!("{k}:{:.4}({})", ge(k) / n, r.as_f64().unwrap()))
+                .collect();
+            println!(
+                "  SF9 backs' designed runs {:.0}, ypc {ypc:.2} (real {}), gaining k or more (real {}): {}",
+                n,
+                real["ypc"].as_f64().unwrap(),
+                real["source"].as_str().unwrap(),
+                cells.join(" ")
+            );
+            println!(
+                "  SF9 20+ of 10+ {:.3} (real {}), 40+ of 20+ {:.3} (real {})",
+                ge(20.0) / ge(10.0).max(1.0),
+                real["ge20_of_ge10"].as_f64().unwrap(),
+                ge(40.0) / ge(20.0).max(1.0),
+                real["ge40_of_ge20"].as_f64().unwrap()
+            );
+        }
+        None => {
+            let cells: Vec<String> = ks.iter().map(|&k| format!("{k}:{:.4}", ge(k) / n)).collect();
+            println!(
+                "  SF9 backs' designed runs {:.0}, ypc {ypc:.2}, gaining k or more (no real curve at this level): {}",
+                n,
+                cells.join(" ")
+            );
+            println!(
+                "  SF9 20+ of 10+ {:.3}, 40+ of 20+ {:.3} (no real curve at this level)",
+                ge(20.0) / ge(10.0).max(1.0),
+                ge(40.0) / ge(20.0).max(1.0)
+            );
+        }
+    }
     // Wide of the tackles (crossed more than 4 yards from the ball, as the
     // run rows above) and inside, against nflverse 2024's end gap and the
     // others (guard, tackle, middle).
@@ -7304,7 +7673,7 @@ fn sf9_diag(
         let v: Vec<_> = backs.iter().filter(|p| out(p) == wide).collect();
         let m = v.len().max(1) as f64;
         println!(
-            "  SF9 {name}: {} runs, ypc {:.2} 10+ {:.3} 20+ {:.4} | real {real}",
+            "  SF9 {name}: {} runs, ypc {:.2} 10+ {:.3} 20+ {:.4} | {tag} {real}",
             v.len(),
             v.iter().map(|p| p.yards).sum::<f64>() / m,
             v.iter().filter(|p| gained(p) >= 10.0).count() as f64 / m,
@@ -7354,7 +7723,7 @@ fn sf9_diag(
         .iter()
         .map(|k| format!("{k} {:.3}", c.get(k).copied().unwrap_or(0.0) / n))
         .collect();
-    println!("  SF9   all runs ended by {} | real DT .224 EDGE .171 LB .273 CB .106 S .184 td .032", cells.join(" "));
+    println!("  SF9   all runs ended by {} | {tag} DT .224 EDGE .171 LB .273 CB .106 S .184 td .032", cells.join(" "));
     for (lo, hi, name, real) in bins {
         let v: Vec<_> = backs.iter().filter(|p| (lo..hi).contains(&gained(p))).collect();
         let m = v.len().max(1) as f64;
@@ -7368,12 +7737,12 @@ fn sf9_diag(
             .map(|k| format!("{k} {:.3}", c.get(k).copied().unwrap_or(0.0) / m))
             .collect();
         println!(
-            "  SF9 {name:>5} {:.4} of runs, out of bounds {oob:.3}, ended by {} | real {real}",
+            "  SF9 {name:>5} {:.4} of runs, out of bounds {oob:.3}, ended by {} | {tag} {real}",
             v.len() as f64 / n,
             cells.join(" ")
         );
     }
-    println!("  SF9 real 10-19 out of bounds 0.123, 20+ 0.290");
+    println!("  SF9 {tag} 10-19 out of bounds 0.123, 20+ 0.290");
     // Missed tackles by the missing man's group, a run, and as a share of
     // his group's tries (its misses over its misses and first tackles).
     for (lo, hi, name) in [(-99.0, 5.0, "0-4"), (5.0, 10.0, "5-9"), (10.0, 999.0, "10+"), (-99.0, 999.0, "all")] {
@@ -7412,7 +7781,7 @@ fn sf9_diag(
         v.iter().filter(|p| p.first_down || p.touchdown).count() as f64 / v.len().max(1) as f64
     };
     let sy: Vec<_> = backs.iter().filter(|p| p.down >= 3 && p.togo < 2.5).collect();
-    println!("  SF9 short yardage, backs: {} runs, converted {:.3} (real 0.669)", sy.len(), conv(&sy));
+    println!("  SF9 short yardage, backs: {} runs, converted {:.3} ({tag} 0.669)", sy.len(), conv(&sy));
     for (tg, real_c, real_h) in [
         (1.0, 0.691, "-1-:.101 0:.210 1:.122 2:.180 3:.112 4-5:.108 6+:.167"),
         (2.0, 0.608, "-1-:.078 0:.093 1:.222 2:.077 3:.124 4-5:.175 6+:.232"),
@@ -7421,7 +7790,7 @@ fn sf9_diag(
         let m = v.len().max(1) as f64;
         let h = |lo: f64, hi: f64| v.iter().filter(|p| (lo..hi).contains(&gained(p))).count() as f64 / m;
         println!(
-            "  SF9   to go {tg}: {} runs, converted {:.3} (real {real_c}) | gain -1-:{:.3} 0:{:.3} 1:{:.3} 2:{:.3} 3:{:.3} 4-5:{:.3} 6+:{:.3} | real {real_h}",
+            "  SF9   to go {tg}: {} runs, converted {:.3} ({tag} {real_c}) | gain -1-:{:.3} 0:{:.3} 1:{:.3} 2:{:.3} 3:{:.3} 4-5:{:.3} 6+:{:.3} | {tag} {real_h}",
             v.len(),
             conv(&v),
             h(-99.0, 0.0),
@@ -7446,7 +7815,7 @@ fn sf9_diag(
                 )
             })
             .collect();
-    println!("  SF9   by the box, share/converted: {}", cells.join(" "));
+    println!("  SF9   by the box, share/converted ({tag} in brackets): {}", cells.join(" "));
     let cells: Vec<String> = [
         (50.0, 100.0, "own half", 0.683),
         (20.0, 50.0, "their 50-20", 0.690),
@@ -7459,7 +7828,7 @@ fn sf9_diag(
         format!("{name} {:.3}/{}({real})", conv(&v), v.len())
     })
     .collect();
-    println!("  SF9   by the field, converted/runs: {}", cells.join(" "));
+    println!("  SF9   by the field, converted/runs ({tag} in brackets): {}", cells.join(" "));
     // Who ends them, short yardage against every other run (real 2024).
     for (name, short, real) in [
         ("short", true, "CB .111@5.27 DT .193@2.10 EDGE .159@1.95 LB .285@2.02 S .184@6.18 td .062"),
@@ -7474,7 +7843,7 @@ fn sf9_diag(
                 format!("{k} {:.3}@{:.2}", w.len() as f64 / m, w.iter().sum::<f64>() / w.len().max(1) as f64)
             })
             .collect();
-        println!("  SF9   ended by, {name}: {} | real {real}", cells.join(" "));
+        println!("  SF9   ended by, {name}: {} | {tag} {real}", cells.join(" "));
     }
     let ybc = |v: &[&&afm_engine::game::stats::PlayRecord]| {
         v.iter().map(|p| p.before_contact).sum::<f64>() / v.len().max(1) as f64
@@ -7485,7 +7854,7 @@ fn sf9_diag(
     let sneaks: Vec<_> = qsy.iter().copied().filter(|p| p.call.contains("sneak")).collect();
     let other: Vec<_> = qsy.iter().copied().filter(|p| !p.call.contains("sneak")).collect();
     println!(
-        "  SF9 short yardage, quarterbacks: {} runs, converted {:.3} (real 0.827); sneaks {} at {:.3} (real 0.852), other {} at {:.3} (real 0.757)",
+        "  SF9 short yardage, quarterbacks: {} runs, converted {:.3} ({tag} 0.827); sneaks {} at {:.3} ({tag} 0.852), other {} at {:.3} ({tag} 0.757)",
         qsy.len(),
         conv(&qsy),
         sneaks.len(),
@@ -7522,7 +7891,7 @@ fn sf9_diag(
             .map(|g| format!("{g} {:.3}", c.get(g).copied().unwrap_or(0.0) / m))
             .collect();
         println!(
-            "  SF9 {side} {name:>4}: share {:.3} oob {:.3} {} | real {real}",
+            "  SF9 {side} {name:>4}: share {:.3} oob {:.3} {} | {tag} {real}",
             v.len() as f64 / wn,
             v.iter().filter(|p| p.out_of_bounds).count() as f64 / m,
             cells.join(" ")
