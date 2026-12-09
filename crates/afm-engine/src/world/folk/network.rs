@@ -691,22 +691,22 @@ fn name_from(w: &World, c: usize) -> Option<usize> {
     v.first().map(|x| x.0)
 }
 
-/// The grapevine (N5): head coaches whose seats are hot, from their recent
-/// results, as coaches talk about them.
+/// The grapevine (N5): FBS head coaches whose seats are hot
+/// (`staff::hot_seat`), the longest-running first, as coaches talk about
+/// them.
 fn grapevine(w: &World) -> Vec<String> {
-    let mut v: Vec<(f64, String)> = Vec::new();
+    let mut v: Vec<(crate::calendar::Date, String)> = Vec::new();
     for (p, prog) in w.programs.iter().enumerate() {
         if prog.division != crate::world::data::Division::FBS {
             continue;
         }
         let Some(c) = prog.head_coach else { continue };
-        let co = &w.coaches[c];
-        let last = co.recent.last().copied().unwrap_or(0.0) + co.recent.iter().rev().nth(1).copied().unwrap_or(0.0);
-        if last < -0.12 && Some(c) != w.career.as_ref().map(|x| x.coach) {
-            v.push((last, format!("{} is on the hot seat at {}", co.name, Team::College(p).name(w))));
+        let Some(seat) = crate::world::staff::hot_seat::seat(w, c) else { continue };
+        if Some(c) != w.career.as_ref().map(|x| x.coach) {
+            v.push((seat.since, format!("{} is on the hot seat at {}", w.coaches[c].name, Team::College(p).name(w))));
         }
     }
-    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    v.sort_by_key(|a| a.0);
     v.into_iter().take(3).map(|x| x.1).collect()
 }
 

@@ -487,7 +487,7 @@ fn lean(w: &World, team: Team, coach: Option<usize>, i: usize, strong: bool, thi
         Team::Nfl(t) => (w.nfl.get(t).and_then(|c| c.head_coach), false, false),
         _ => (None, false, false),
     };
-    let hot = head.is_some_and(|h| super::claims::hot_seat(w, h));
+    let hot = head.is_some_and(|h| crate::world::staff::hot_seat::on(w, h));
     let ruthless = 0.25 * unit(pers.temper)
         + 0.25 * unit(pers.ambition)
         + if hot { 0.35 } else { 0.0 }

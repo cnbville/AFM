@@ -634,7 +634,7 @@ fn schedule(c: &Ctx, prog: usize) -> Option<Point> {
 fn your_job(c: &Ctx, prog: usize) -> Option<Point> {
     let w = c.w;
     let k = w.programs[prog].head_coach?;
-    program::hot_seat(w, k).then(|| {
+    crate::world::staff::hot_seat::on(w, k).then(|| {
         Point::new(Kind::YourJob).text("coach", format!("Coach {}", last_name(&w.coaches[k].name))).refer(Ref::Coach(k))
     })
 }
