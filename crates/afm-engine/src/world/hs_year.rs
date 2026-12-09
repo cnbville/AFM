@@ -1494,6 +1494,9 @@ pub(crate) fn squad_team(
         .count()
         .min(5);
     team.line_chem = 0.25 + 0.15 * line_vets as f64;
+    // The school's athletic trainer on the sideline, if it has one (the
+    // sideline's call).
+    team.medical = super::departments::hs_sideline(w, h) as f32;
     // The parts still healing (engine gaps item 17).
     w.training.mark_weak(&mut team, w.today);
     super::chemistry::apply(w, &mut team, super::chemistry::Unit::HighSchool);
