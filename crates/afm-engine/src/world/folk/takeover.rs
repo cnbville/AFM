@@ -3844,38 +3844,46 @@ fn parents_open(w: &mut World, s: &mut Scene, team: Team) {
     ));
     let mut pen = scene::pen(w, s, 1);
     let f = base_facts(w, team);
+    // Your words answer the question he asks (`parents.a.playing_time`,
+    // `data/lines/asked.txt`); his part's own questions keep the plain ones.
+    let mut mine: [Option<String>; 3] = [None, None, None];
     if let Some(&i) = loud.first() {
         let spk = Speaker::parent(w, i);
-        let line = pen.line(&["parents.playing_time"], &spk, &f);
+        let asked = pen.ask("parents.playing_time", "parents.a.playing_time", &spk, &f);
+        let you = Speaker::you(w);
+        let angle = asked.as_ref().and_then(|x| x.1.clone());
+        for (k, p) in ["0", "1", "2"].into_iter().enumerate() {
+            mine[k] = pen.answer("parents.a.playing_time", angle.as_deref(), p, &you, &f);
+        }
         let kid = w.people[i].name.split_whitespace().next().unwrap_or("").to_string();
         s.them(
             &format!("{}'s father", kid),
-            if line.is_empty() {
-                "My son started two years for the last coach. Is that going to change?".to_string()
-            } else {
-                line
-            },
+            asked.map_or_else(
+                || "My son started two years for the last coach. Is that going to change?".to_string(),
+                |x| x.0,
+            ),
             Some("A few parents nod. They've been talking about this in the parking lot.".into()),
         );
     }
     pen.put(w);
+    let [straight, praise, warn] = mine;
     s.pick(
         140,
-        "Every position is open. The best player plays, and I'll tell your son why.",
+        straight.unwrap_or_else(|| "Every position is open. The best player plays, and I'll tell your son why.".into()),
         "Tell him straight",
         "firm",
         "Fair-minded parents like it; the ones with starters worry.",
     );
     s.pick(
         141,
-        "Your sons are in good hands. My door is open, any time.",
+        praise.unwrap_or_else(|| "Your sons are in good hands. My door is open, any time.".into()),
         "Praise",
         "warm",
         "Parents warm to you; they'll use that door.",
     );
     s.pick(
         142,
-        "Playing time is between me and the player. Not the parents.",
+        warn.unwrap_or_else(|| "Playing time is between me and the player. Not the parents.".into()),
         "Warn",
         "firm",
         "A line drawn; the loud ones go to the principal.",

@@ -116,6 +116,10 @@ const BANKS: &[&str] = &[
     // in its own words (thread "Fix talk options that ignore the question",
     // 2026-11-28; `tools/linebank/angles.py`).
     include_str!("../../../data/lines/press_angles.txt"),
+    // Every question its own answers (logic lane L5, 2026-12-09;
+    // `tools/linebank/asked.py`): the press's, the boss's and the parents'
+    // questions that had none, each under an angle with its answers.
+    include_str!("../../../data/lines/asked.txt"),
 ];
 
 /// The facts that gate a line which denies (`blameless`) or admits
@@ -225,6 +229,9 @@ pub struct Bank {
     count: usize,
     /// Versions written twice under one part (kept once).
     repeats: usize,
+    /// Each part's parts one step below it (`press.q.vision` has
+    /// `press.q.vision.expect`), sorted: the angles a question is asked from.
+    kids: HashMap<String, Vec<String>>,
 }
 
 impl Bank {
@@ -326,7 +333,26 @@ impl Bank {
                 }
             }
         }
+        for k in b.by_key.keys() {
+            if let Some((up, kid)) = k.rsplit_once('.') {
+                b.kids.entry(up.to_string()).or_default().push(kid.to_string());
+            }
+        }
+        for v in b.kids.values_mut() {
+            v.sort();
+        }
         b
+    }
+
+    /// The angles a part is asked from: `<part>.<angle>` holds its questions
+    /// and `<answers>.<angle>.<pick>` your words for each pick (thread "Fix
+    /// talk options that ignore the question", 2026-11-28; every question
+    /// its own answers, lane L5, `data/lines/asked.txt`).
+    pub fn angles(&self, part: &str, answers: &str) -> Vec<&str> {
+        let (Some(asks), Some(said)) = (self.kids.get(part), self.kids.get(answers)) else {
+            return Vec::new();
+        };
+        asks.iter().filter(|a| said.binary_search(a).is_ok()).map(String::as_str).collect()
     }
 
     /// How many written parts the bank holds.
@@ -1051,6 +1077,51 @@ impl Pen {
             }
         }
         tidy(&out.join(" "))
+    }
+}
+
+impl Pen {
+    /// A question from a part or one of its angles (`Bank::angles`), each
+    /// as likely as the questions it holds that this speaker can ask with
+    /// these facts, so every question is as likely as any other. Gives the
+    /// question and its angle; no angle means the part's own question, which
+    /// the code's own words answer. None when nothing fits.
+    pub fn ask(&mut self, part: &str, answers: &str, who: &Speaker, facts: &Facts) -> Option<(String, Option<String>)> {
+        let b = bank();
+        let mut from: Vec<(Option<&str>, f64)> = Vec::new();
+        let own = b.fitting(part, who, facts);
+        if own > 0 {
+            from.push((None, own as f64));
+        }
+        for a in b.angles(part, answers) {
+            let n = b.fitting(&format!("{part}.{a}"), who, facts);
+            if n > 0 {
+                from.push((Some(a), n as f64));
+            }
+        }
+        if from.is_empty() {
+            return None;
+        }
+        let at: Vec<(usize, f64)> = from.iter().enumerate().map(|(k, x)| (k, x.1)).collect();
+        let angle = from[self.rng.weighted(&at)].0;
+        let key = angle.map_or_else(|| part.to_string(), |a| format!("{part}.{a}"));
+        let line = self.part(&key, who, facts)?;
+        Some((tidy(&line), angle.map(str::to_string)))
+    }
+
+    /// Your words for one pick, in the answers of the angle a question was
+    /// asked from; None (the code keeps its own words) for the part's own
+    /// question or a pick the angle has no words for.
+    pub fn answer(
+        &mut self,
+        answers: &str,
+        angle: Option<&str>,
+        pick: &str,
+        you: &Speaker,
+        facts: &Facts,
+    ) -> Option<String> {
+        let a = angle?;
+        self.part(&format!("{answers}.{a}.{pick}"), you, facts).map(|x| tidy(&x))
     }
 }
 
