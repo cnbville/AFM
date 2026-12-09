@@ -1612,7 +1612,7 @@ Tried and dropped (NFL, seed 1):
 - **The hit he never sees** (1.6-2 times the tackle's fumble from outside his view): catches fumbled about as often as runs (0.89% and 0.83%, real 1.13% and 0.75%). The ball not yet tucked away after a catch splits them (`FRESH_CATCH`).
 - **College's traffic:** the NFL's 2 yards: FBS ran back 0.015 a team game for scores. 1 yard: 0.034, but lost fumbles fell to 0.40 as defenders ran at balls the offense dove on. A man of the other side as near as him plus a quarter yard: 0.030 and 0.42; plus a yard: 0.015 and 0.42. Half a yard keeps lost fumbles at real.
 
-Still off (`GAPS.md`): fumbles go out of bounds less than half as often as real (3.8%, real 8.5%: plays seldom end near the sideline, designed runs out of bounds 1.1% against 5.5%); the defense gets 46% of sack fumbles (real 50%) and the passer 21% (15%); catch fumbles are run back 44% of the time (real 31%) and sacks' 22% (33%); fumbled snaps are lost 15% of the time (25%); a passer hit as he throws never fumbles (passes without a catch fumble 0.021 a team game, real 0.036, all on interception returns); a quarterback's designed runs fumble a third of the real rate (0.66%, real 2.12%); a muffed punt was still a roll until 2026-12-08 ("Muffed punts as live balls" below); a fumbled return the return team downs in its own end zone is a touchback, not a safety; and FBS runs back 0.021 a team game for scores against 0.044 real.
+Still off (`GAPS.md`): fumbles go out of bounds less than half as often as real (3.8%, real 8.5%: plays seldom end near the sideline, designed runs out of bounds 1.1% against 5.5%); the defense gets 46% of sack fumbles (real 50%) and the passer 21% (15%); catch fumbles are run back 44% of the time (real 31%) and sacks' 22% (33%); fumbled snaps are lost 15% of the time (25%); a passer hit as he throws never fumbles (passes without a catch fumble 0.021 a team game, real 0.036, all on interception returns); a quarterback's designed runs fumble a third of the real rate (0.66%, real 2.12%); a muffed punt is still a roll (lane EG3); a fumbled return the return team downs in its own end zone is a touchback, not a safety; and FBS runs back 0.021 a team game for scores against 0.044 real.
 
 ## Each level's rule book and the flags (engine gaps lane EG5, 2026-11-18)
 
@@ -1791,44 +1791,6 @@ The coaches' call table (`call_values.csv`) is kept: the lane changes no scrimma
 Speed: the same. Over main 569e61f, `match_check nfl 2000` took 16.8 s against main's 17.0 s, back to back on the same machine; over EG5 the same run took 19.2 s (main a7c9bf6 not timed here).
 
 Still off (`GAPS.md`): kickoff returns of 40+ and punt returns of 20+ at about half of real; no fouls on punts that are not returned; the cover men's face masks on punts at a fifth of real; the half's last kick reads the range alone (55+ tries in the last 30 seconds 0.030 a team game, real 0.060, lane EG4); long kicks in the wind tried 3% less (real 13%) and made 62% (78%); NFL kicks of 55+ made 66% (59.7%); blocked kicks run back for scores below real; high school field goals blocked 8.2% of tries, with no real rate to check; FBS tries few kicks of 50+ (no real count yet).
-
-## Muffed punts as live balls (engine gaps item 20, the muff, 2026-12-08)
-
-The target: `GAPS.md`, "A muffed punt is a roll", on the engine gaps list Cain agreed on 2026-12-08. Built over main 6ab127b. Every size is proposed, not confirmed.
-
-The cause: the punt settled a muff with a coin flip at the spot (`game/kicking.rs`, `punt`): the kicking team's ball 45% of the time after a fair catch and 50% on a return, else the returner's, where it landed. Nobody went for the ball, the return team never ran with one, none went out of bounds or into the end zone, and the rate itself was a sixth of real (0.006 a try, doubled in rain or snow). The loose ball lane EG2 built (and EG3's blocked kicks) was already there; only the muff never used it.
-
-The fix, where it starts:
-
-- The muff starts the tracked return (`run_return`) with the ball loose at the returner's hands (`Sim::muff`, `FumbleHow::Muff`), the gunners where they were when the ball came down. It goes on along the punt's flight at U(0, 1.5) yd/s plus U(2, 10) yd/s in any direction, and he is after it 0.7 s on (`MUFF_CARRY`, `MUFF_POP`, `MUFF_FIND`), sized to where real muffs were recovered.
-- The kick's rules (`loose_grab`, `loose_won`, `loose_end`): the kicking team only falls on it and it is dead where that team has it, a touchdown in the receiving team's end zone; the receiving team picks it up and goes, unless the returner signaled for a fair catch (`FumbleSnap::signaled`); out of bounds it is the receiving team's ball where it went out, and into its end zone a touchback, as the kick put it there.
-- The rate (`muff`, `MUFF`, `MUFF_WIND`): 0.0265 × (1.2 for a left-footed punter) × (1.5 - (0.6 Ball Tracking + 0.4 Catching) / 100) × (1 + 0.085 × wind mph), once on a fair catch and twice on a return with coverage within 5 yards. Real NFL returners muffed 3.16% of the punts they fielded (nflverse 2021-25 regular seasons, 233 of 7,382), 2.2% indoors and about 4% in a wind of 8 mph or more; 3.1% in rain or snow against 3.6% dry (13 in 426), so the wet ball's doubling is gone.
-- The book: the play keeps the loose ball's note and who came up with it, but a muff is no fumble in the box score (the real count of lost fumbles, 0.447 a team game, is the scrimmage's), and it is the returner's return only when his side ran with it. The line says what came of it: "Punt of 44 yards, muffed: the punting team falls on it at the 23."
-
-`match_check` with `AFM_GAPS=1`, main's roll against the live muff on the same games (the real column nflverse 2021-25; a fielded punt is fair caught, returned or muffed; recovery spots are yards from the muff, minus toward the returner's goal):
-
-| | NFL seed 11, main | NFL seed 11, now | NFL seed 5, main | NFL seed 5, now | real NFL |
-|---|---|---|---|---|---|
-| games | 6,000 | 6,000 | 6,000 | 6,000 | 1,355 |
-| muffs a fielded punt | 0.0054 | 0.0312 | 0.0047 | 0.0317 | 0.0316 |
-| muffs a team game | 0.012 | 0.067 | 0.010 | 0.070 | 0.086 |
-| lost a team game | 0.006 | 0.025 | 0.005 | 0.029 | 0.031 |
-| the punting team's share | 0.500 | 0.372 | 0.504 | 0.414 | 0.361 |
-| the returner's / his teammates' | (0.500 at the spot) | 0.581 / 0.040 | (0.496) | 0.548 / 0.037 | 0.433 / 0.094 |
-| out of bounds | 0 | 0.007 | 0 | 0.001 | 0.103 |
-| the return side ran with it | 0 | 0.321, 4.5 yards | 0 | 0.316, 4.2 yards | 0.301, 7.2 yards |
-| the punting team's recovery spot, p10 / p25 / median / p75 / p90 | all 0 | -5.0 / -3.1 / -0.8 / +1.3 / +2.8 | all 0 | -4.3 / -2.3 / -0.4 / +1.6 / +3.3 | -6.4 / -3 / 0 / +2 / +4 |
-| the return side's | all 0 | -4.2 / -2.0 / -0.1 / +1.4 / +2.9 | all 0 | -4.2 / -2.0 / -0.3 / +1.5 / +3.0 | -5 / -2 / 0 / +1 / +2.8 |
-
-The wind (NFL seed 11, 6,000 games each): 2.07% of fielded punts muffed in no wind (real indoors 2.2%), 3.12% at 5 mph and 4.98% at 15 mph. College and high school read their returners' hands against the same size, with no real count to check: FBS 3.66% (main 0.61%), lost 0.043 a team game (0.009), the punting team's share 0.37 and the return side running with 59% of its recoveries, since a college man runs onto a ball with nobody of the other side half a yard nearer it (lane EG2); high school 4.60% (0.75%), lost 0.036 (0.010), 0.29 and 70% (4,000 games each, seed 11).
-
-The rest held on the same games: NFL points 25.76 a team game against main's 25.70, the book's punt return average 9.05 against 9.10 (real 9.5), fair catches 0.262 of punts against 0.269 (real 0.275; a muff after the signal is no fair catch now).
-
-The changed FBS games tipped one thin row of `tests::tape_cues`: an edge's anchor on his rushes, shown on 38% of snaps and read on just under half of them. The tape had guessed a double team from two blockers within 1.6 yards of him in the frames, where the engine reads a rusher's anchor only when his block has a helper; the engine now notes who was doubled on filmed plays (`PlayRecord::doubled`, never written, no game changes) and the tape shows the anchor exactly there (`docs/reference/how-it-works/scouting.md`).
-
-The search: the pop at 1-6 yd/s with the returner after it at 0.35 s gave him 77% of his muffs (real 43%) and kept every recovery within a yard or two; bigger pops gave the punting team its share but scattered the ball farther than real; less carry along the flight centred the spots on the muff as real ones are. The chosen sizes were the best of 14 arms on 2,000-6,000 NFL games.
-
-Still off (`GAPS.md`): muffs go out of bounds a fifteenth as often as real (0.7%, real 10.3%), the returner keeps more of them and his teammates fewer, and the return side's runs are short (4.5 yards, real 7.2); the test league punts 2.98 times a team game against real 3.88, so muffs a team game are short at the real rate a fielded punt; kickoffs are never muffed; returners field punts in the wet as in the dry.
 
 ## The end of halves and game management (engine gaps lane EG4, 2026-11-19)
 
@@ -3998,6 +3960,94 @@ Points a team game move up a little, FBS 25.60 to 25.72 and 25.69 to 25.84 (seed
 
 The changed FBS games tipped one row of `tape_check fbs 16 11` (`tests::tape_cues`): a long snapper away from the ball on a punt, whose Agility changed 24% of 41 snaps with the tape showing only his snap. The engine reads it where he breaks down on the returner (`Sim::pursue_cap`, half Agility), so the tape now shows a man's Agility with his Tackling where he broke down away from the ball, and the long snapper's chase after his snap (`world/scouting/film/tape.rs`, `cues_of`).
 
+## Goal-line runs: the goal line is every fit's last line (engine gaps item 12, 2026-12-08)
+
+The target: `GAPS.md`, "Goal-line runs fail too often, most against Cover 0, and runs from 6 to 10 score too often", item 12 of the engine gaps list Cain agreed on 2026-12-08. Built over main 6ab127b under Cain's rule of the same day (logic and realism answer it, so no question). Every size is proposed, not confirmed.
+
+How it was measured: `match_check` with `AFM_GAPS=1`, which now prints "Goal-line runs": designed runs (kneels out) by yards to the goal, from the 1 to the 10, with carries a team game, yards a carry, touchdowns, losses and no gains a carry beside real, and inside the 5 the same by carrier, call (Cover 0, other man, zone), box, package, run, personnel and the man who made the first tackle. Real: nflverse play-by-play 2021-25 (regular seasons, designed runs, no two-point tries) for the NFL, and its participation data 2023-25 for who made the tackle; cfbfastR 2022-24 FBS against FBS for every other level. The NFL and FBS test leagues on seeds 1 and 2 at 2,000 games, high school on seeds 1 and 2 at 1,000, main 6ab127b and after.
+
+The yardstick first. nflverse writes the spot in whole yards, but lane EG6's red zone table cut the engine's spot at 5.0, so its inside-the-5 row left out the runs from 5.0 to 5.5 out (nflverse's 5) and read main's runs at 0.71 and 0.75 a carry. Read in whole yards, as the new table does and the red zone table now does too, main's runs inside the 5 gained 0.85 and 0.88 a carry (real 1.06). The gap was real, a little smaller than it read.
+
+What was wrong on main, and where it starts (`game/scrimmage.rs`, `defend`, the run fit):
+
+- **The end zone put every defensive back near the line, and a back near the line ran at the ball.** A back fits a run under control only when he lines up more than 5 yards off the line; nearer than that he took plain pursuit at the runner (`Sim::pursue`), as a linebacker attacking. Inside the 5 the goal-line alignment caps a back's depth at a yard and a quarter of the room to the end line (`align_defense`), 3.75 yards at the 1 and 4.75 at the 5, so every corner, nickel and box safety was "near the line" because of the end zone, not his call. He ran into the backfield at the runner and either made the stop behind the line or missed and left the runner a clear path. On the NFL test league backs made 77% and 75% of the losses on runs inside the 5 (real 21%) and the first tackle on 33% of the carries (real 13%), and runs there lost yards on 24% and 23% of carries (real 14%).
+- **Linebackers filled into the end zone on first and second down.** A linebacker fills to 2.6 yards past the line and holds at 2.1 (`lb_fill`), stopping a quarter yard short of the line to gain only on third and fourth down (lane SF9). On first and second and goal from inside the 3 his fill was behind the goal line, so the runner met him where a stop came too late or not at all.
+- **From 6 to 10 the backs the alignment squeezed ran at the ball too.** At the 6 a back's depth is capped at 5 yards, so some still took plain pursuit: a missed run at him there left the runner the end zone, and runs from 6 to 10 scored 15.9% and 15.5% (real 11.7%).
+
+What's built:
+
+- **The goal line is every fit's last line** (`goal_short`: the yards to the goal less `LB_STICKS`, a quarter yard). A linebacker's fill and hold stop a quarter yard short of the goal line on every down, as they stop short of the sticks on third and fourth; a back's fit and the depth at which he attacks (the box fit, `BOX_FIT`, and `deep_fit`'s) stop there too. Nobody fits behind the goal line: he meets the runner short of it.
+- **Inside the 5 every back keeps his fit** (`defend`, `squeezed`): when the goal line a quarter yard nearer is closer than the box fit's own depth (4.5 yards, `BOX_FIT`), the end zone took the room, so each back plays the run by his fit in the call wherever the squeeze put him. A corner in man still stays on his receiver until the runner is through, as before.
+- **A back near the line holds at it** (`defend`): a back within 5 yards of the line who isn't fitting (a corner whose receiver blocks him, a safety walked up) takes his angle to the runner but holds at the line of scrimmage and lets him come, as a linebacker holds past it (minor bug 164). Running at the runner into the backfield he made the losses and missed the rest.
+- **The read-outs**: "Goal-line runs" above (`match_check`, `goal_line_runs`), and the red zone table reads the spot in whole yards and keeps kneels out of its runs, as nflverse does.
+
+The NFL test league, designed runs, seeds 1 and 2 (real NFL 2021-25):
+
+| | main | built | real |
+|---|---|---|---|
+| inside the 5: carries a team game | 1.42, 1.48 | 1.49, 1.53 | 1.30 |
+| yards a carry | 0.85, 0.88 | 1.15, 1.16 | 1.06 |
+| touchdown | 38.2%, 39.3% | 38.6%, 38.8% | 41.0% |
+| loss | 23.7%, 23.0% | 14.0%, 13.7% | 14.0% |
+| no gain | 14.3%, 15.5% | 17.4%, 17.1% | 18.8% |
+| from the 1: yards a carry, touchdown, loss | -0.12, 50.4%, 27.9%; -0.06, 50.0%, 26.6% | 0.23, 51.9%, 18.9%; 0.24, 52.9%, 18.3% | 0.31, 57.0%, 13.9% |
+| from the 2 | 0.47, 35.9%, 26.6%; 0.56, 37.8%, 24.8% | 1.03, 40.7%, 11.3%; 1.08, 41.0%, 11.9% | 0.86, 44.6%, 14.6% |
+| 6 to 10: yards a carry, touchdown, loss | 2.90, 15.9%, 14.4%; 3.00, 15.5%, 13.9% | 2.87, 11.4%, 11.6%; 2.91, 12.2%, 12.0% | 2.85, 11.7%, 10.9% |
+| third and fourth and goal from the 1: runs scored | 40.7%, 42.5% | 50.4%, 58.2% | 56.7% |
+| from the 2 | 39.3%, 41.4% | 41.8%, 47.6% | 52.5% |
+| two-point tries: runs scored | 37.0%, 37.5% | 36.2%, 37.7% | 56.4% |
+| inside the 5 against Cover 0: yards a carry, loss | 0.47, 27.1%; 0.44, 26.7% | 0.93, 14.9%; 0.92, 15.2% | |
+
+Against Cover 0, which meets about half the runs inside the 5, runs no longer fail most: they lose yards as often as against other man (14.0% and 13.4%). Against zone they score less than before (48.9% and 52.2% to 33.0% and 31.9%), since the zone's corners no longer miss in the backfield; nflverse charts no coverage on runs, so only the totals have a real mark.
+
+Who makes the first tackle on runs inside the 5, a share of the carries (of it, a loss), NFL seeds 1 and 2 (real nflverse 2023-25 with participation; the real OLB is a 3-4 edge or a 4-3 outside linebacker):
+
+| | main | built | real |
+|---|---|---|---|
+| the front (line and linebackers) | 0.269, 0.269 (0.045, 0.050) | 0.343, 0.335 (0.073, 0.074) | 0.456 (0.116) |
+| defensive ends | 0.066, 0.075 (0.018, 0.020) | 0.099, 0.104 (0.028, 0.034) | DE 0.096 (0.028), OLB 0.084 (0.024) |
+| defensive tackles | 0.091, 0.093 (0.015, 0.018) | 0.118, 0.110 (0.025, 0.023) | 0.145 (0.034) |
+| linebackers | 0.112, 0.101 (0.012, 0.012) | 0.126, 0.121 (0.020, 0.017) | 0.131 (0.030) |
+| corners and nickels | 0.159, 0.160 (0.080, 0.078) | 0.067, 0.060 (0.012, 0.010) | 0.043 (0.013) |
+| safeties | 0.171, 0.162 (0.100, 0.092) | 0.186, 0.193 (0.042, 0.039) | 0.087 (0.019) |
+| backs' share of the losses | 77%, 75% | 40%, 38% | 21% |
+
+The FBS test league, designed runs, seeds 1 and 2 (real cfbfastR 2022-24, FBS against FBS):
+
+| | main | built | real |
+|---|---|---|---|
+| inside the 5: carries a team game | 1.59, 1.61 | 1.66, 1.67 | 1.78 |
+| yards a carry | 1.20, 1.18 | 1.49, 1.46 | 1.38 |
+| touchdown | 44.5%, 44.6% | 48.4%, 48.0% | 46.9% |
+| loss | 16.3%, 17.0% | 8.6%, 8.9% | 9.2% |
+| no gain | 14.0%, 13.1% | 13.0%, 13.7% | 15.8% |
+| 6 to 10: yards a carry, touchdown, loss | 3.38, 19.4%, 10.3%; 3.33, 18.4%, 10.2% | 3.28, 15.6%, 8.6%; 3.29, 15.0%, 8.6% | 3.34, 17.2%, 9.3% |
+| backs' share of the losses inside the 5 | 72%, 72% | 19%, 19% | |
+| rushing touchdowns a team game | 1.164, 1.157 | 1.217, 1.191 | 1.58 |
+
+FBS rushing touchdowns rise 0.04 a team game, and the runs inside the 10 are near real, so they are not where the rest is missing. Inside the 10 the built league scores 0.98 rushing touchdowns a team game on seed 1 (real 1.06: 2.81 carries there, real 3.08); the rest, 0.29 of the 0.36 still short, is runs of 11 yards or more (0.24 a team game, real 0.52), which are the college long runs (`GAPS.md`, "College runs rarely break long").
+
+High school (seeds 1 and 2, no real mark by yard line): inside the 5 runs score 58.5% and 56.9% (main 54.1% and 49.6%) and lose yards on 5.8% and 5.5% (11.6% and 13.9%); from 6 to 10 they score 21.6% and 19.4% (26.8% and 24.8%).
+
+What had to hold (seeds 1 and 2; real in brackets):
+
+| yards a carry, yards an attempt, sacks, points a team game | main | built |
+|---|---|---|
+| NFL test league (4.50, 7.05, 2.41, 22.5) | 4.412, 7.56, 1.76, 26.47; 4.312, 7.91, 1.57, 27.81 | 4.432, 7.50, 1.75, 26.25; 4.309, 7.86, 1.57, 27.77 |
+| FBS test league (5.12, 7.29, 2.00, 26.97) | 4.817, 7.66, 1.83, 25.60; 4.732, 8.02, 1.63, 25.69 | 4.834, 7.64, 1.78, 25.47; 4.759, 7.97, 1.64, 26.16 |
+| high school test league (points 25.9, MaxPreps) | 5.613, 7.20, 1.60, 20.67; 5.405, 7.36, 1.53, 20.29 | 5.683, 7.23, 1.56, 21.35; 5.429, 7.29, 1.57, 20.26 |
+| designed runs outside the 20, NFL and FBS (4.62 NFL) | 4.66, 4.57; 5.12, 5.04 | 4.67, 4.56; 5.12, 5.05 |
+
+Outside the 20 runs play as before (a back near the line who chases is rare there). NFL rushing touchdowns fall a little (0.879 and 0.905 to 0.864 and 0.887 a team game, real 0.914): runs from 6 to 10 no longer score half again as often as real, and inside the 5 they score as before.
+
+The tape (`tape_check`, 16 games at each level, seed 11) showed no mismatches over main 6ab127b. Merged with main at 17661f7 (the clock between snaps), the changed FBS games tipped one row of `tests::tape_cues`: an edge rusher's Anchor, shown on 39% of his snaps and read on half of them. The tape guessed a double team from two blockers within 1.6 yards of him in the frames, while the engine reads his anchor only when his block has a helper. The lane takes the muffed punt lane's exact record for it (`PlayRecord::doubled`, PR 886) line for line, so the tape shows his anchor exactly where the engine reads it.
+
+What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
+
+- **The NFL's goal-line front makes too few of the stops.** The front ends 34% of the runs inside the 5 (real 46%) and the safeties 19% (9%); the totals are at real because a safety meets at the goal line the runner the front let through. FBS's backs make 19% of the losses there, the NFL's 38% to 40%. Not traced.
+- **Two-point tries' runs score a third of the time** (36% and 38%, real 56%), less than third and fourth and goal's runs from the same 2 yards: on a try the defense doesn't read the offense's lean to the pass, as lane EG6 found for Cover 0. Not traced.
+- **A receiver never blocks a pressed corner on a run.** The stalk block takes only a man 1.5 yards or more off the line (`run_blocking`, minor bug 164), so a corner pressed at 1.2 yards is nobody's block. Letting a receiver take him lifted the wide runs from 5.35 to 5.50 a carry on the NFL test league (seed 1), already over real, so it waits for the wide run's lane.
+
 ## Fouls on kick plays (engine gaps item 21, 2026-12-08)
 
 The target: `GAPS.md`, "Fouls on a kick play aren't drawn live" and "No fouls on punts that are not returned", engine gaps item 21 of the 2026-12-08 list (agreed under Cain's rule of that day: ask only what logic and real life don't settle). Built over main 6ab127b. Every size is proposed, not confirmed.
@@ -4033,9 +4083,9 @@ The NFL test league, a kick snap (8,000 games on seed 1; real NFL 2021-25 from n
 
 The jumps before a place kick's snap are counted again with each place kick told by the play that came next (lane EG5's 0.0026 and 0.0015 don't reproduce). Accepted fouls on kicks go from 0.591 to 0.691 a team game (2,000 games; real 2025 0.86), on punts from 0.144 to 0.225 (real 0.368 at 3.61 punts a team game against the engine's 2.94). The league's totals hold within the games' own spread, main against built on seeds 1 to 3 (2,000 NFL games each): points 26.47 / 27.81 / 27.11 to 26.68 / 27.86 / 27.03, accepted fouls on scrimmage plays 4.79 / 4.72 / 4.74 to 4.85 / 4.75 / 4.79 (real 5.24). FBS (2,000 games on seed 1): points 25.60 to 25.59, blocked punts 1.89% to 0.67% (real FBS against FBS 2023-24 about 0.8%, cfbfastR's blocked flag), running into and roughing the kicker 0.0038 and 0.0020 a punt (real FBS, from the play text, 0.0025 and 0.0021). High school (1,000 games): points 20.67 to 20.94, blocked punts 3.18% to 0.94% (no real count found), every jump a dead ball.
 
-Built together with the muffed punt lane (item 20) and the kickoff fair catch lane (item 19), every kick foul above stays where it was on 8,000 NFL games (the punt team's holds 0.0061, the return team's 0.033 not returned and 0.063 returned, running into and roughing the punter 0.0049 and 0.0022, offside 0.0034, blocked punts 0.0048; roughing the snapper 0.0038 a field goal and 0.0037 a try).
+Measured again with the kickoff fair catch lane (item 19) and the muffed punt lane (item 20) merged in, every kick foul above stays where it was on 8,000 NFL games (the punt team's holds 0.0061, the return team's 0.033 not returned and 0.063 returned, running into and roughing the punter 0.0049 and 0.0022, offside 0.0034, blocked punts 0.0048; roughing the snapper 0.0038 a field goal and 0.0037 a try).
 
-The changed games tipped two thin rows of `tests::tape_cues`: the high school edge's bend on his rushes (shown on 47% of the snaps it changed) and the FBS edge's anchor, which the muffed punt lane fixed (`PlayRecord::doubled`). The tape showed an edge's bend only on a speed move, but the engine reads it on every rush where he keeps contain, in his get-off and in his reach at the passer (`Sim::engage`'s `EDGE_GETOFF_BEND`, `sack_check`'s `bend_reach`). The record now keeps who rushed keeping contain at the snap (`PlayRecord::contain`, never written) and the tape shows the bend there: shown on 98% to 100% of the snaps it changes at every level, no mismatch at any level. With the re-injury and timeouts lanes on main a third row tipped, the high school linebacker's press in a return block (shown on 20% of his snaps, read on none): the tape took any return man near a gunner when the ball came down for a jammer, but the engine reads the press of the two jammers on the gunners only, on every punt. The tape now takes the gunners and the jammers from the record's own order on a punt (`kick_on[1..=2]`, `ret_on[1..=2]`).
+The changed games tipped two thin rows of `tests::tape_cues`: the high school edge's bend on his rushes (shown on 47% of the snaps it changed) and the FBS edge's anchor, which the muffed punt lane's record fixes (`PlayRecord::doubled`, on main with the goal-line runs lane). The tape showed an edge's bend only on a speed move, but the engine reads it on every rush where he keeps contain, in his get-off and in his reach at the passer (`Sim::engage`'s `EDGE_GETOFF_BEND`, `sack_check`'s `bend_reach`). The record now keeps who rushed keeping contain at the snap (`PlayRecord::contain`, never written) and the tape shows the bend there: shown on 98% to 100% of the snaps it changes at every level, no mismatch at any level. With the re-injury and timeouts lanes on main a third row tipped, the high school linebacker's press in a return block (shown on 20% of his snaps, read on none): the tape took any return man near a gunner when the ball came down for a jammer, but the engine reads the press of the two jammers on the gunners only, on every punt. The tape now takes the gunners and the jammers from the record's own order on a punt (`kick_on[1..=2]`, `ret_on[1..=2]`).
 
 Still off (`GAPS.md`): the punt team's coverage fouls (fair catch and kick catch interference, a man out of bounds, ineligible downfield, illegal touch, its formation; about 0.018 a punt real); leverage and leaping on place kicks; running into the kicker taken 93% of the time (real 50%); false starts before place kicks split evenly between field goals and tries.
 
