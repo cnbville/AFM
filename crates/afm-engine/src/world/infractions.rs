@@ -1,0 +1,502 @@
+//! One store for infractions (lane IF1, `docs/design/infractions.md`): every
+//! rule broken in the world is an act, stored once, and every time one comes
+//! out it goes into a case, stored once, at every level. The rule book is
+//! `calendar::infractions` (IF0); this is what happens under it.
+//!
+//! The pieces built before the design write here and read here:
+//! - a rogue booster's payments (`ncaa`): one act each, hidden until the
+//!   NCAA finds them, then one case with its penalties;
+//! - your practice past the rules (`training::seat`): the week's breaches as
+//!   one act, and the case when it is found out;
+//! - C15 (`folk::backchannel`): going around a school to its star is a
+//!   tampering act, a ghost transfer its own act, each with what came of it;
+//! - C18: a transfer steered to your high school is an undue influence act,
+//!   and the association's ruling a case;
+//! - C19: talking terms before the window is a tampering act, and the
+//!   league's ruling a case decided on June 1.
+//!
+//! Lane IF1 moves them and changes no result: the same rolls on the same
+//! keys, the same penalties landing in the same systems (a program's
+//! scholarships and postseason, a coach's show-cause, the sideline, the
+//! books, the draft). Later lanes replace each flat roll (IF2 acts, IF3
+//! knowers, IF5 the college case, IF7 the associations, IF8 the league).
+//!
+//! Nothing is ever removed, so an act's or a case's number is its place in
+//! its list.
+
+use crate::calendar::Date;
+use crate::calendar::infractions::{Body, RuleId};
+use crate::training::rules::Block;
+use crate::world::World;
+use crate::world::folk::network::Other;
+
+/// Where an act happened and a case is brought: the program, the high
+/// school or the club.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Org {
+    Program(usize),
+    School(usize),
+    Club(usize),
+}
+
+/// Someone in an act or a case.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Party {
+    /// The coach in your seat.
+    You,
+    /// A coach (`World::coaches`).
+    Coach(usize),
+    /// A player or a recruit, by his player id.
+    Player(u32),
+    /// A program's rogue booster (`ProgramEra::rogue`).
+    Booster(usize),
+    /// Someone from your network (`folk::network::Other`): a former player
+    /// who trains kids, an agent, an athletic director.
+    Contact(Other),
+    /// A club's general manager (`World::nfl`).
+    Gm(usize),
+}
+
+/// How an act came out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Channel {
+    /// The body's own investigators (the NCAA's enforcement staff, the
+    /// association, the league office).
+    Enforcement,
+    /// Someone who knew went to the body (a player, a parent, a former
+    /// assistant).
+    Knower,
+    /// Your own compliance office heard it.
+    Office,
+    /// A rival saw it and reported it.
+    Rival,
+    /// The press.
+    Press,
+    /// A record: a video, a filing, the portal's own record.
+    Paper,
+}
+
+/// Who judges a case: one of the rule book's bodies, or a court (C15: from
+/// 2025 a school can sue over tampering).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Forum {
+    Rules(Body),
+    Court,
+}
+
+/// A rule broken by someone, stored once.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Act {
+    pub rule: RuleId,
+    /// The world's year (`World::year`) and the day, when it was kept (an
+    /// act from an older file has no day).
+    pub year: i32,
+    pub date: Option<Date>,
+    pub at: Org,
+    pub by: Party,
+    /// The other side: the recruit, the player, the agent.
+    pub other: Option<Party>,
+    /// Who was there on the staff: the head coach and the man closest to
+    /// it (a recruit's position coach).
+    pub head: Option<usize>,
+    pub staff: Option<usize>,
+    /// Anyone else who was in it: the trainer who steered a kid, the agent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub there: Vec<Party>,
+    /// What it gained or cost in dollars.
+    pub dollars: f64,
+    /// What broke the rules, in plain words (practice: each breach).
+    pub what: Vec<String>,
+    /// How it came out, once it has.
+    pub out: Option<Channel>,
+    /// The case it is in, once there is one.
+    pub case: Option<u32>,
+}
+
+impl Act {
+    /// A new act, not found.
+    pub fn new(w: &World, rule: RuleId, at: Org, by: Party) -> Act {
+        Act {
+            rule,
+            year: w.year,
+            date: Some(w.today),
+            at,
+            by,
+            other: None,
+            head: None,
+            staff: None,
+            there: Vec::new(),
+            dollars: 0.0,
+            what: Vec::new(),
+            out: None,
+            case: None,
+        }
+    }
+}
+
+/// What a case cost, each landing in the system that carries it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum Penalty {
+    /// Scholarships and signees taken away, `a_season` each season through
+    /// `until` (`ProgramEra::cut`, read by `ncaa::roster_limits`).
+    Scholarships { total: u32, a_season: u32, until: i32 },
+    /// No postseason through `until` (`ProgramEra::ban_until`).
+    Postseason { years: u32, until: i32 },
+    /// A show-cause order (`Coach::show_cause`): college jobs shut through
+    /// `until`; `head` when he was the head coach.
+    ShowCause { coach: usize, years: u32, until: i32, head: bool },
+    /// A head coach out for half a season, his interim on the sideline
+    /// (filled in on September 1 of that season).
+    Suspension { program: usize, season: i32, interim: Option<usize> },
+    /// A fine: the school or club pays, or the man named.
+    Fine { dollars: f64, who: Option<Party> },
+    /// A pick forfeited in a draft.
+    Pick { year: i32, round: u32 },
+    /// Practices taken from a block of a season (`SeatTraining::lost`).
+    Practices { block: Block, season: i32, lost: u16 },
+    /// A player sits out (a high school transfer ruled undue influence).
+    SitOut { player: u32 },
+    /// A high school sanctioned by its association.
+    Sanction,
+    /// What a coach's name lost when it came out, before any ruling
+    /// (reputation points).
+    Standing { coach: Party, points: f64 },
+    /// A lawsuit settled.
+    Settlement { dollars: f64 },
+    /// The program cuts its booster off.
+    Disassociation,
+}
+
+/// One case, at any level: the acts in it, how they came out, who judges
+/// it, when it opened and was decided, and what it cost.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Case {
+    pub forum: Forum,
+    pub at: Org,
+    /// The world's year it opened, and the day (none from an older file).
+    pub year: i32,
+    pub opened: Option<Date>,
+    /// The day of the ruling; none while it waits (or from an older file:
+    /// `ruled` says whether it was ruled).
+    pub decided: Option<Date>,
+    pub ruled: bool,
+    pub acts: Vec<u32>,
+    pub channel: Channel,
+    /// How it came out and the ruling, in plain words where the piece
+    /// writes them.
+    pub how: String,
+    pub ruling: String,
+    pub penalties: Vec<Penalty>,
+    /// Against your team, in your seat.
+    pub yours: bool,
+}
+
+impl Case {
+    /// A new case on the day, not yet ruled.
+    pub fn new(w: &World, forum: Forum, at: Org, channel: Channel) -> Case {
+        Case {
+            forum,
+            at,
+            year: w.year,
+            opened: Some(w.today),
+            decided: None,
+            ruled: false,
+            acts: Vec::new(),
+            channel,
+            how: String::new(),
+            ruling: String::new(),
+            penalties: Vec::new(),
+            yours: false,
+        }
+    }
+
+    /// Ruled today with these penalties.
+    pub fn ruled(mut self, w: &World, penalties: Vec<Penalty>) -> Case {
+        self.decided = Some(w.today);
+        self.ruled = true;
+        self.penalties = penalties;
+        self
+    }
+
+    /// The main rule broken: the first act's.
+    pub fn rule(&self, w: &World) -> Option<RuleId> {
+        self.acts.first().map(|&a| w.infractions.acts[a as usize].rule)
+    }
+
+    /// Scholarships taken away in all.
+    pub fn scholarships(&self) -> u32 {
+        self.penalties.iter().map(|p| if let Penalty::Scholarships { total, .. } = p { *total } else { 0 }).sum()
+    }
+
+    /// Postseason years taken away.
+    pub fn postseason_years(&self) -> u32 {
+        self.penalties.iter().map(|p| if let Penalty::Postseason { years, .. } = p { *years } else { 0 }).sum()
+    }
+
+    /// The show-cause order: the coach, its years and whether he was the
+    /// head coach.
+    pub fn show_cause(&self) -> Option<(usize, u32, bool)> {
+        self.penalties.iter().find_map(|p| match *p {
+            Penalty::ShowCause { coach, years, head, .. } => Some((coach, years, head)),
+            _ => None,
+        })
+    }
+
+    /// Dollars in all its acts.
+    pub fn dollars(&self, w: &World) -> f64 {
+        self.acts.iter().map(|&a| w.infractions.acts[a as usize].dollars).sum()
+    }
+}
+
+/// Every act and every case in the world.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Infractions {
+    pub acts: Vec<Act>,
+    pub cases: Vec<Case>,
+}
+
+/// Keeps an act; its number.
+pub fn act(w: &mut World, a: Act) -> u32 {
+    w.infractions.acts.push(a);
+    (w.infractions.acts.len() - 1) as u32
+}
+
+/// Keeps a case over its acts: each act comes out by the case's channel and
+/// goes into it. The case's number.
+pub fn open(w: &mut World, mut c: Case, acts: &[u32]) -> u32 {
+    let id = w.infractions.cases.len() as u32;
+    for &a in acts {
+        let x = &mut w.infractions.acts[a as usize];
+        x.case = Some(id);
+        x.out = Some(c.channel);
+    }
+    c.acts = acts.to_vec();
+    w.infractions.cases.push(c);
+    id
+}
+
+/// The acts of a rule at a place that are not in a case yet, in the order
+/// they were kept.
+pub fn hidden(w: &World, at: Org, rule: RuleId) -> impl Iterator<Item = (u32, &Act)> {
+    w.infractions
+        .acts
+        .iter()
+        .enumerate()
+        .filter(move |(_, a)| a.at == at && a.rule == rule && a.case.is_none())
+        .map(|(k, a)| (k as u32, a))
+}
+
+/// The cases at a place, in the order they opened.
+pub fn cases_at(w: &World, at: Org) -> impl Iterator<Item = (u32, &Case)> {
+    w.infractions.cases.iter().enumerate().filter(move |(_, c)| c.at == at).map(|(k, c)| (k as u32, c))
+}
+
+/// The NCAA's booster cases at a program (the rogue boosters', `ncaa`), in
+/// the order they came.
+pub fn booster_cases(w: &World, j: usize) -> impl Iterator<Item = &Case> {
+    cases_at(w, Org::Program(j)).filter(|(_, c)| is_booster_case(w, c)).map(|(_, c)| c)
+}
+
+/// Whether a case is the NCAA's over a booster's payments.
+pub fn is_booster_case(w: &World, c: &Case) -> bool {
+    c.forum == Forum::Rules(Body::Ncaa) && c.rule(w) == Some(RuleId::RecruitInducement)
+}
+
+/// Whether an act is about practice past the rules, at any level.
+pub fn practice_rule(r: RuleId) -> bool {
+    matches!(r, RuleId::CountableHours | RuleId::HsPracticeDates | RuleId::NflPracticeLimits)
+}
+
+/// Your practice cases in every seat you held, in the order they came.
+pub fn your_practice_cases(w: &World) -> impl Iterator<Item = &Case> {
+    w.infractions.cases.iter().filter(|c| c.yours && c.rule(w).is_some_and(practice_rule))
+}
+
+/// The practice rule your level's book uses: the NCAA's countable hours,
+/// the association's practice dates, the CBA's limits.
+pub fn practice_rule_at(level: crate::calendar::Level) -> RuleId {
+    match level {
+        crate::calendar::Level::Nfl => RuleId::NflPracticeLimits,
+        crate::calendar::Level::HighSchool => RuleId::HsPracticeDates,
+        _ => RuleId::CountableHours,
+    }
+}
+
+/// Where your seat is, as a place.
+pub fn your_org(w: &World) -> Option<Org> {
+    let s = w.seat?;
+    match s.level {
+        crate::calendar::Level::Nfl => s.nfl_team.map(Org::Club),
+        crate::calendar::Level::HighSchool => s.program.map(Org::School),
+        _ => s.program.map(Org::Program),
+    }
+}
+
+/// The ghost transfer suspensions for a season, each with the case and
+/// the penalty's place in it.
+pub fn suspensions(w: &World, season: i32) -> Vec<(usize, usize, usize, Option<usize>)> {
+    let mut v = Vec::new();
+    for (k, c) in w.infractions.cases.iter().enumerate() {
+        for (n, p) in c.penalties.iter().enumerate() {
+            if let Penalty::Suspension { program, season: s, interim } = *p
+                && s == season
+            {
+                v.push((k, n, program, interim));
+            }
+        }
+    }
+    v
+}
+
+/// A file from before the one store: what the built pieces kept in their
+/// own lists moves here, in the order they kept it, so the world plays on
+/// as it would have.
+pub(crate) fn ensure(w: &mut World) {
+    use crate::world::ncaa;
+    // The rogue boosters' payments not yet found, and their cases.
+    for j in 0..w.programs.len() {
+        let paid = std::mem::take(&mut w.programs[j].era.old_paid);
+        let old = std::mem::take(&mut w.programs[j].era.old_cases);
+        for c in old {
+            let mut penalties = vec![Penalty::Scholarships {
+                total: c.scholarships,
+                a_season: c.scholarships.div_ceil(3),
+                until: c.year + 3,
+            }];
+            if c.postseason_years > 0 {
+                let years = c.postseason_years;
+                penalties.push(Penalty::Postseason { years, until: c.year + years as i32 });
+            }
+            if let Some((coach, years, head)) = c.show_cause {
+                penalties.push(Penalty::ShowCause { coach, years, until: c.year + years as i32, head });
+            }
+            penalties.push(Penalty::Disassociation);
+            // The acts the case found: its money over its players.
+            let n = c.players.max(1);
+            let acts: Vec<u32> = (0..n)
+                .map(|_| {
+                    act(
+                        w,
+                        Act {
+                            rule: RuleId::RecruitInducement,
+                            year: c.year,
+                            date: None,
+                            at: Org::Program(j),
+                            by: Party::Booster(j),
+                            other: None,
+                            head: None,
+                            staff: None,
+                            there: Vec::new(),
+                            dollars: c.money / n as f64,
+                            what: Vec::new(),
+                            out: None,
+                            case: None,
+                        },
+                    )
+                })
+                .collect();
+            let case = Case {
+                forum: Forum::Rules(Body::Ncaa),
+                at: Org::Program(j),
+                year: c.year,
+                opened: None,
+                decided: None,
+                ruled: true,
+                acts: Vec::new(),
+                channel: Channel::Enforcement,
+                how: String::new(),
+                ruling: String::new(),
+                penalties,
+                yours: false,
+            };
+            open(w, case, &acts);
+        }
+        for p in paid {
+            ncaa::keep_payment(w, j, p.year, None, p.player, p.amount, p.head_coach, p.position_coach);
+        }
+    }
+    // Your practice cases.
+    let old = std::mem::take(&mut w.training.old_cases);
+    if !old.is_empty() {
+        let at = your_org(w).unwrap_or(Org::Program(usize::MAX));
+        let rule = w.seat.map_or(RuleId::CountableHours, |s| practice_rule_at(s.level));
+        for c in old {
+            let mut a = Act::new(w, rule, at, Party::You);
+            a.year = c.date.year();
+            a.date = Some(c.week);
+            a.what = c.what;
+            let id = act(w, a);
+            let mut case = Case::new(w, practice_forum(rule), at, Channel::Knower);
+            case.year = c.date.year();
+            case.opened = Some(c.date);
+            case.decided = Some(c.date);
+            case.ruled = true;
+            case.how = c.how;
+            case.ruling = c.penalty;
+            case.yours = true;
+            open(w, case, &[id]);
+        }
+    }
+    // C19's leaks waiting on the league, and the ghost transfer suspensions.
+    let leaks = std::mem::take(&mut w.folk.backchannel.old_cases);
+    for (t, year) in leaks {
+        let mut a = Act::new(w, RuleId::NflTampering, Org::Club(t), Party::You);
+        a.year = year;
+        a.date = None;
+        let id = act(w, a);
+        let mut case = Case::new(w, Forum::Rules(Body::League), Org::Club(t), Channel::Press);
+        case.year = year;
+        case.opened = None;
+        case.yours = true;
+        open(w, case, &[id]);
+    }
+    let suspended = std::mem::take(&mut w.folk.backchannel.old_suspended);
+    for (j, season, interim) in suspended {
+        let mut a = Act::new(w, RuleId::GhostTransfer, Org::Program(j), Party::You);
+        a.year = season - 1;
+        a.date = None;
+        let id = act(w, a);
+        let mut case = Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), Channel::Paper);
+        case.year = season - 1;
+        case.opened = None;
+        case.ruled = true;
+        case.yours = true;
+        case.penalties = vec![Penalty::Suspension { program: j, season, interim }];
+        open(w, case, &[id]);
+    }
+}
+
+/// Your week of practice past the rules, found out: the act (each breach
+/// in plain words) and the case with its ruling, both kept on day `d`.
+#[allow(clippy::too_many_arguments)]
+pub fn keep_practice(
+    w: &mut World,
+    rule: RuleId,
+    d: Date,
+    what: Vec<String>,
+    channel: Channel,
+    how: String,
+    ruling: String,
+    penalties: Vec<Penalty>,
+) -> u32 {
+    let at = your_org(w).unwrap_or(Org::Program(usize::MAX));
+    let mut a = Act::new(w, rule, at, Party::You);
+    a.date = Some(d);
+    a.what = what;
+    let id = act(w, a);
+    let mut case = Case::new(w, practice_forum(rule), at, channel);
+    case.opened = Some(d);
+    case.decided = Some(d);
+    case.ruled = true;
+    case.how = how;
+    case.ruling = ruling;
+    case.penalties = penalties;
+    case.yours = true;
+    open(w, case, &[id])
+}
+
+/// Who rules on a practice case: the body whose book holds the rule.
+pub fn practice_forum(rule: RuleId) -> Forum {
+    Forum::Rules(crate::calendar::infractions::rule(rule).body)
+}

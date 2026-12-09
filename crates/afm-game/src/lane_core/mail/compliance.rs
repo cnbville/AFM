@@ -4,7 +4,7 @@
 //! Nothing here raises a world event: the penalty is a news item the NCAA
 //! step already wrote (`NewsKind::NcaaPenalty`) with its terms on the
 //! program's own record (`ProgramEra`); the practice case is read from the
-//! training desk's list (`SeatTraining::cases`).
+//! one store of infractions (`world::infractions`, your practice cases).
 
 use afm_engine::calendar::{Date, Link, Moment};
 use afm_engine::world::news::NewsItem;
@@ -54,22 +54,25 @@ pub(super) fn ncaa(pen: &mut Pen, d: Date, n: &NewsItem) {
 /// only.
 pub(super) fn practice_cases(pen: &mut Pen, from: Date, to: Date) {
     let w = pen.w;
-    for (k, c) in w.training.cases.iter().enumerate().rev() {
-        if c.date < from {
+    let cases: Vec<_> = afm_engine::world::infractions::your_practice_cases(w).collect();
+    for (k, c) in cases.iter().enumerate().rev() {
+        let Some(date) = c.opened else { continue };
+        if date < from {
             // Cases are kept in the order they came.
             break;
         }
-        if c.date > to {
+        if date > to {
             continue;
         }
-        let short = c.what.first().map_or("", |s| s.trim_end_matches('.'));
+        let what: &[String] = c.acts.first().map_or(&[], |&a| &w.infractions.acts[a as usize].what);
+        let short = what.first().map_or("", |s| s.trim_end_matches('.'));
         let subject =
             if short.is_empty() { "Practice rules: found out".to_string() } else { format!("Practice rules: {short}") };
-        let mut m = pen.notice(&format!("practicecase|{k}"), c.date, subject);
-        m.minute = w.local(Moment::at(c.date, 13, 0)).minute;
+        let mut m = pen.notice(&format!("practicecase|{k}"), date, subject);
+        m.minute = w.local(Moment::at(date, 13, 0)).minute;
         m.body = vec![format!("{},", pen.dear), format!("We were found out: {}.", c.how.trim_end_matches('.'))];
-        m.body.extend(c.what.iter().map(|x| format!("{}.", x.trim_end_matches('.'))));
-        m.body.push(format!("The ruling: {}.", c.penalty.trim_end_matches('.')));
+        m.body.extend(what.iter().map(|x| format!("{}.", x.trim_end_matches('.'))));
+        m.body.push(format!("The ruling: {}.", c.ruling.trim_end_matches('.')));
         m.loud = 3;
         m.count = 1;
         pen.out.push(m);
