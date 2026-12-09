@@ -4518,6 +4518,33 @@ Where the clock goes (`AFM_BUDGET=1`): a game has 117.8 snaps and 17.9 kicks. Af
 
 The high school gaps it found are in `GAPS.md`: the kicks and returns, the return and defensive scores, field goal tries and punts, the pass share, the plays a game, fumbles, sacks and blocked kicks.
 
+## The passer's eyes stay on the man he decided on (engine gaps item 15, 2026-12-09)
+
+Engine gaps item 15 of 2026-12-08 (Cain agreed): "the passer throws to his second read more than his first". `match_check`'s `AFM_QBSTATS` count read the NFL test league's throws as read 1 28.0%, read 2 34.2%, read 3 7.3%; FTN's charting has the first read thrown 52.6% of the time.
+
+**The cause.** Once the passer decided on a man (`commit`), the ball comes out a beat later: the wait to see it (0.25 s less 0.0025 a point of Anticipation over 50, more with a man he doesn't know) and the throwing motion (about 0.3 s). His reads kept running through that beat. The read moved on to the next man, so the throw went out with his eyes on his second read: the zone defenders' lean to his eyes, the strip's blind side and the count of why he threw all read that next man, and the look-off went on as if he were still holding the safety. The count's 28% was half of it: counted when he decided, 68% of his throws went to his first read.
+
+**The fix.** A decision ends his reading (`game/scrimmage.rs`, `quarterback`, `Pass::eyes`). Until the ball is out or the throw is called off (a rusher in the way, the man down), his read stays where it was, he looks at no new man and doesn't check down, his eyes are on the man he is throwing to and the look-off ends. Nothing else changed: when he decides, what he sees and how long he takes are as before.
+
+**The count, as FTN charts it.** `match_check`'s `AFM_QBSTATS` read-out now prints each throw (screens out) by why he chose the man, counted when he decided, and the man's place in the progression, then FTN's four classes: his first read, a later read, after his reads ran out in the pocket (the late open man, the checkdown, the forced ball) and the scramble drill. The quick game's pair (stick and the flat, read as one picture) counts as his first read, as FTN charts a high-low read. Real: FTN charting 2022-24 (nflverse `ftn_charting`, `read_thrown`, 59,196 throws): first read 53.0%, a later read 12.2%, checkdown 14.7%, designed 10.5%, scramble drill 9.7%; with the designed throws out, 59.2%, 13.6%, 16.4% and 10.9%. FTN marks no third read: its "2" is every read after the first.
+
+2,000 test league games a level on seed 3, main 30c8afb against this lane:
+
+| | NFL main | NFL now | FBS main | FBS now | real |
+|---|---|---|---|---|---|
+| first read | 0.681 | 0.678 | 0.723 | 0.721 | 0.592 |
+| a later read | 0.190 | 0.193 | 0.139 | 0.141 | 0.136 |
+| after his reads (checkdown) | 0.055 | 0.056 | 0.055 | 0.055 | 0.164 |
+| scramble drill | 0.073 | 0.073 | 0.083 | 0.084 | 0.109 |
+| points a team game | 29.31 | 28.80 | 28.95 | 28.52 | |
+| completion % | 68.6 | 68.1 | 65.0 | 64.6 | NFL 64.5 |
+| yards an attempt | 8.40 | 8.20 | 8.67 | 8.58 | NFL 7.05 |
+| interceptions a team game | 0.750 | 0.796 | 0.645 | 0.686 | NFL 0.756, FBS 0.80 |
+
+(Main's read shares are its throws counted when he decided, with this lane's count on main's play; main's own count printed the NFL's first and second reads at 0.339 and 0.367. High school moved by noise: points 21.53 to 21.51, completion 58.0% to 57.9%.) The defense now reads his eyes on the man he throws to, so throws come out into a defense leaning the right way: half a point a team game less, a fifth of a yard an attempt less and more picks, each toward real at both levels.
+
+**What is left** (`GAPS.md`, "The passer checks down a third as often as real"): counted right, the first read is thrown more than real, not less, and the checkdown a third as often (5.6% of throws, real 16.4%); backs draw 11.4% of the NFL's targets (real 18.1%). His checkdown waits for his internal clock (3.6 s less his level's Decisions) with nobody open, so a back open underneath while his first read is covered is passed over for the later reads. That is the checkdown's own mechanism, not the read order. Every size is Claude's, proposed, not confirmed; nothing here was sized, only the beat after the decision changed.
+
 ## Kickoff legs and short returns (the kickoff lane, 2026-12-09)
 
 Two gaps (`GAPS.md`): high school kickoffs went too far (59.5 yards from the 40 with 44% touchbacks, MaxPreps' 2026 teams 43.4 and 21.7%, `hs_special_teams.json`), and at every level the returns of short kicks fell off far faster than real (FBS from the 3 to the 9 18.2 yards, real 22.3; from the 10 to the 24 10.5, real 14.4; under the NFL's 2022 book 9.6 and 6.7, real 22.2 and 14.8). So high school drives after a kickoff started at the 22, where real ones start about the 31 to 35. Four causes, each fixed where it starts; every size is proposed, not confirmed.
