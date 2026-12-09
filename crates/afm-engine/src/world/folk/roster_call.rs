@@ -487,7 +487,7 @@ fn lean(w: &World, team: Team, coach: Option<usize>, i: usize, strong: bool, thi
         Team::Nfl(t) => (w.nfl.get(t).and_then(|c| c.head_coach), false, false),
         _ => (None, false, false),
     };
-    let hot = head.is_some_and(|h| super::claims::hot_seat(w, h));
+    let hot = head.is_some_and(|h| crate::world::staff::hot_seat::on(w, h));
     let ruthless = 0.25 * unit(pers.temper)
         + 0.25 * unit(pers.ambition)
         + if hot { 0.35 } else { 0.0 }
@@ -698,6 +698,18 @@ pub fn seat_calls(w: &World) -> Vec<Call> {
     let Some(team) = Team::seat(w) else { return Vec::new() };
     let table = growth::cached(w);
     calls(w, team, &table, &|i, c| your_read(w, i, c).map(|r| r.0))
+}
+
+/// An NFL club's calls on its roster today, as its front office hears
+/// them (spec 5: "they read the coaches' moves as input"): your staff's
+/// calls at your club, the AI staff's own reads at every other.
+pub fn club_calls(w: &World, t: usize) -> Vec<Call> {
+    let team = Team::Nfl(t);
+    if Team::seat(w) == Some(team) {
+        return seat_calls(w);
+    }
+    let table = growth::cached(w);
+    calls(w, team, &table, &|i, _| Some(ai_read(w, i)))
 }
 
 /// One coach's call on one of your men (his own when he coaches him).
