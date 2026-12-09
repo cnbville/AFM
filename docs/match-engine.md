@@ -4329,6 +4329,108 @@ Where the kicks come down is now at real at FBS and the NFL's old books. Two thi
 
 The changed FBS games tipped one row of `tests::tape_cues` (`tape_check fbs 16 11`): an edge rusher's Anchor, shown on 36% of the snaps where it changed the play and read on 47%, the row the muffed punt lane (PR 886) found first. The tape guessed a double team from two blockers near him in the frames; the engine reads his Anchor only when his block has a helper. This lane takes that lane's exact record, `PlayRecord::doubled` (`Notes::doubled`, set in `update_blocks`; filmed plays only), byte for byte, so the two merge cleanly.
 
+## High school points a play (engine gaps topic F, the high school engine lane, 2026-12-09)
+
+The engine's high school game scored 0.37 points a play over 55 plays a team game, where MaxPreps' 2026 games score 0.58 over 46 (engine gaps item 9, `data/real-world/hs_games.json`). This lane looked for the cause in what is the engine's own at high school, beside lanes HS1-HS4, which widen the schools (`docs/design/high-school-differences.md`). It was traced and not built (the stop rule): two trial builds and 18 arms moved points a play 3% at most, and a new read of MaxPreps' kicks, returns and fumbles then showed where about half the gap is. Every size below is proposed, not confirmed.
+
+What `match_check hs` prints now (no engine change, so every game plays the same):
+- The teams' lines against MaxPreps' 190 games where both schools' entries hold their scores, by the winners, the losers and the margin. MaxPreps counts a sack, a scramble and a kneel as a run, and so does the read-out.
+- Kicks, returns and fumbles against the same 68 teams' 11-player games (`data/real-world/hs_special_teams.json`, from `scripts/hs_special_teams.py`), and the points a drive by where it starts.
+- With `AFM_BUDGET=1`, where a game's clock goes.
+
+On world seed 321's 14,078 high schools (ten-game district schedules, 12,000 games, main e5ac054), a team game:
+
+| | engine | real |
+|---|---|---|
+| points | 20.5 | 26.4 |
+| plays | 56.3 | 45.8 |
+| yards | 334 | 305 |
+| yards a play | 5.93 | 6.67 |
+| points a play | 0.364 | 0.576 |
+| yards a touchdown | 124 | 82 |
+| touchdowns | 2.70 | 3.74 |
+| punts and field goal tries | 3.37 and 1.19 | 1.98 and 0.23 |
+| giveaways (picks on 1.3% of passes, real 3.9%) | 0.64 | 1.23 |
+| times sacked | 2.06 | 1.08 |
+| pass share | 0.436 | 0.363 |
+| winners: points, yards a play, points a play | 27.2, 6.44, 0.471 | 39.4, 8.29, 0.857 |
+| losers: points, yards a play, points a play | 13.8, 5.39, 0.251 | 13.4, 5.04, 0.293 |
+
+| kicks, returns and fumbles (a kick, return, try or fumble unless a team game) | engine | real |
+|---|---|---|
+| kickoff yards (the engine's to where it came down, MaxPreps' to where it was fielded) | 60.9 | 43.4 |
+| kickoff touchbacks | 0.511 | 0.217 |
+| kickoff return yards | 22.6 | 16.8 |
+| punt yards | 36.6 | 32.4 |
+| punt return yards | 10.1 | 14.3 |
+| PAT kicks made | 0.867 | 0.856 |
+| field goals made | 0.583 | 0.606 |
+| a game's longest field goal made | 31.5 | 30.4 |
+| fumbles lost a team game (real: giveaways less picks) | 0.32 | 0.58 |
+| fumbles lost (real: of those a school entered) | 0.40 | 0.66 |
+| pick sixes a team game | 0.008 | 0.082 |
+| fumble return touchdowns a team game | 0.019 | 0.052 |
+| kick and punt return touchdowns a team game | 0.006 | 0.069 |
+| blocked punts a team game | 0.051 | 0.036 |
+| blocked field goals a team game (MaxPreps' may hold PATs) | 0.244 | 0.057 |
+
+What it shows:
+- The engine's teams gain more yards than real ones and score a quarter less (124 yards a touchdown against 82), so the gap is how yards become points, not how many there are.
+- The losers are at real. The gap is the winners': a real winner gains 8.3 yards a play (7.5 a carry with sacks in, 9.9 a pass), the engine's 6.4 (5.3 and 8.2).
+- The kickers are as accurate as real (PATs, field goals and the longest one made) but kick too far, and the scores off returns are a sixth of real.
+
+Read again on the same 12,000 games after two lanes merged the same day (main 5b8801e: the throw's miss and the staff's kickoff call, above):
+
+| a team game | main e5ac054 | main 5b8801e | real |
+|---|---|---|---|
+| points | 20.5 | 22.4 | 26.4 |
+| plays | 56.3 | 55.8 | 45.8 |
+| yards a play | 5.93 | 6.24 | 6.67 |
+| points a play | 0.364 | 0.403 | 0.576 |
+| yards a pass, completions | 7.26, 0.549 | 7.99, 0.589 | 7.85, 0.563 |
+| picks a pass | 0.013 | 0.015 | 0.039 |
+| winners: points, points a play | 27.2, 0.471 | 29.1, 0.510 | 39.4, 0.857 |
+| losers: points, points a play | 13.8, 0.251 | 15.8, 0.290 | 13.4, 0.293 |
+| kickoff yards, touchbacks | 60.9, 0.511 | 57.9, 0.355 | 43.4, 0.217 |
+| kickoff return yards | 22.6 | 18.6 | 16.8 |
+| a drive after a kickoff starts at | the 22.3 | the 22.3 | about the 31 to 35 |
+
+The throw's miss brought the passing to real or past it, so the losers now score over real and the gap left is the winners'. The kickoff call kicks shorter, and the returns came back shorter with it, so drives after a kickoff start where they did (cause 1 below).
+
+The arms, each on the same 12,000 games (main 2058ef5, temporary switches since removed):
+
+| arm | points | plays | points a play |
+|---|---|---|---|
+| main | 20.41 | 56.6 | 0.361 |
+| 2 s more between snaps | 19.80 | 54.9 | 0.361 |
+| 4 s more between snaps | 19.08 | 53.3 | 0.358 |
+| no hurry-up | 19.68 | 54.8 | 0.359 |
+| the clock starting 4 s sooner after a first down | 19.99 | 55.3 | 0.361 |
+| pass rate 0.3 lower (log-odds; 39.8% passes) | 19.78 | 55.5 | 0.356 |
+| pass rate 0.6 lower (36.4%, real) | 19.20 | 54.6 | 0.352 |
+| going for it more on fourth down (punts 3.13, field goals 1.11) | 20.73 | 56.8 | 0.365 |
+| going for it far more (punts 2.88, field goals 1.03) | 21.05 | 57.1 | 0.369 |
+| fewer long field goals, two ways (1.03 tries) | 20.22 | 56.6 | 0.357 |
+| the defense's run read half way to the raw scale | 20.63 | 56.6 | 0.364 |
+| the run read on the raw scale (0.14 s later, 0.1 yards a carry more) | 20.76 | 56.7 | 0.366 |
+| kickoffs cut to about 45 yards (no touchbacks; returns 6.7 yards) | 20.43 | 56.4 | 0.362 |
+| the same, more by the kicker's leg | 20.58 | 56.6 | 0.364 |
+| punts 4 yards shorter | 20.88 | 56.7 | 0.368 |
+| fumbles 1.5 times as often | 20.49 | 56.7 | 0.361 |
+| fumbles twice as often (giveaways 0.93) | 20.49 | 56.8 | 0.361 |
+| shorter kickoffs by the leg, fumbles 1.75 times, punts 3 yards shorter | 21.08 | 56.7 | 0.372 |
+
+Two causes, neither built:
+
+1. **The kicks and the returns** (high school's own). A drive after a kickoff starts at the engine's 22.3 (4.36 a team game). A real high school kickoff goes 43 yards from the 40, 22% of them for touchbacks, and comes back 16.8, so a real drive starts about the 31 to 35. Two things hold the engine's at the 22. Its kicks go too far: a kickoff's reach is 55 yards plus 0.23 a point of Kick Power (`kicking.rs`, `kickoff`), a base that doesn't fall with the level, so a high school kicker reaches 61 yards and half his kicks are touchbacks. And a short kick comes back too short: the arm that cut kicks to about 45 yards had no touchbacks, but their returns went 6.7 yards against 22.6 for today's deep kicks, so the field didn't move (not traced: the hang's floor of 2.8 s, where the returner sets up and the return's own run are the places to look). By the engine's own points a drive (1.86 from the 20s, 2.30 from the 30s), real kickoff field position is worth about 1.5 to 2.5 points a team game. On top, the scores off returns come at a sixth of real (0.033 touchdowns a team game against 0.203; 2.5% of the engine's picks go back for six, about 13% of real ones), about a point more. Together about half the 5.9-point gap. Over main 5b8801e the staff's kickoff call (above) kicks shorter, 57.9 yards with 0.355 touchbacks, but the returns fell to 18.6 with it, so the start stayed at the 22.3: the short kick's return (`GAPS.md`, "Returns of short kickoffs fall off too fast", the same at FBS and the NFL's old books) is what holds the field, and the leg still reaches past real. Not measured as an arm (the stop rule); its own lane, read with the new read-out.
+2. **The shape of the plays** (every level's). The world's high school backs reach 10 yards on 19.3% of their designed runs, but only 34% of those reach 15 and 44% of those 20, where real backs' runs do 50% and 58% at FBS and 42% and 51% in the NFL (`AFM_RUNDIAG=1`, the SF9 read-out against `run_lengths.json`; no high school curve exists). Safeties end 45% of the runs stopped between 10 and 19 yards. That is the same wall at 10 to 15 yards the long runs lane found at FBS (32% reach 15) and on the NFL clubs (36%), so a better team's edge doesn't become long touchdowns and the winners score like a middling team, and the drives stall into kicks (4.6 punts and field goal tries a team game, real 2.2). Wider schools alone don't fix it: every world team moved twice as far from the mean gives a 16.6-point margin and still 20.6 points (audit item 7). Lane GP1, which measures the long runs at the NFL and FBS, should measure high school too, with real winners' 8.3 yards and 0.86 points a play as the mark.
+
+In the arms, the pace, the play callers' habits, the field goal choice, the fumbles, the run read and shorter kicks with today's returns each move points a play 2% or less, and the kicks, fumbles and punts together 3%. The defense's run read is read about the level (`level_read` in `run_snap`), and reading it raw adds only 0.1 yards a carry.
+
+Where the clock goes (`AFM_BUDGET=1`): a game has 117.8 snaps and 17.9 kicks. After a snap that left the clock running (47.5 a game) it runs 32.0 s to the next snap, after a first down in bounds (24.6) 26.8 s, and after one that stopped it (41.8) 2.0 s. The huddle already snaps 35 to 41 s after the whistle against a 40 s play clock, so the time between snaps has little room left. The real pass share takes 2.0 plays off, and the blowouts' running clock will take some once HS1-HS4 widen the schools (48% of MaxPreps' 605 11-player games are decided by 28 or more, 9% of the engine's), but real close games still run 49.0 plays a team game against the engine's 58.4. Whether the rest is the clock or MaxPreps' count (each school's statistician's) is not settled, and none of it moves points a play.
+
+The high school gaps it found are in `GAPS.md`: the kicks and returns, the return and defensive scores, field goal tries and punts, the pass share, the plays a game, fumbles, sacks and blocked kicks.
+
 ## Fouls on kick plays (engine gaps item 21, 2026-12-08)
 
 The target: `GAPS.md`, "Fouls on a kick play aren't drawn live" and "No fouls on punts that are not returned", engine gaps item 21 of the 2026-12-08 list (agreed under Cain's rule of that day: ask only what logic and real life don't settle). Built over main 6ab127b. Every size is proposed, not confirmed.
@@ -4374,7 +4476,7 @@ Still off (`GAPS.md`): the punt team's coverage fouls (fair catch and kick catch
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).
-- `cargo run --release --bin match_check -- nfl|fbs|hs|cfl|arena|nfle|xfl2001|xfl|aaf|usfl1983|usfl|ufl2009|ufl [games] [seed] [pbp]`: averages against real data (the other leagues' books against their own real averages; `usfl` is the 2022 USFL); `pbp` prints the first game play by play with its whys. `AFM_ROSTERS=file.json` plays a trial's exported rosters (`python3 tools/rosters/export_rosters.py <raw dir> <out.json> [division]`, a college division (FBS by default) or NFL; the raw files must be unzipped), `AFM_DUMP=file.json` writes the synthetic teams, `AFM_AB_WORLD=<world file>` plays a world's 32 NFL clubs, or at `fbs` its FBS programs as its season played them on its own schedule (`AFM_CONF=1`: conference games; `AFM_TEAMS=<file>` keeps the teams, a world file takes a minute to read), `AFM_STARTERS=<points>` prints the teams' starters against the level's typical starter in every rating that far apart, `AFM_TYPICAL="OT,IOL;RB:Speed,weight"` moves those positions' men so their starters average him (`ALL` for every position), `AFM_SEASONS=13` reads the games as seasons of that many (thousand-yard backs and receivers, the leaders, the Heisman voters' read), `AFM_DEFENDERS=13` the defenders' season lines against `data/real-world/defenders.json` (realism audit item 3: the nth best sack, tackle-for-loss and tackle season a year, the men over each mark, team leaders' shares, the top men with their rush lines, the rush and the run defense by a man's lead on the typical blocker, a team's tackles by rank, snap shares and who covers kicks; and for who makes the tackle: tackle credits by play and by how far it went, plays that end out of bounds and who is credited, credits a 100 snaps by position on runs and on dropbacks, a team game's tackles by the final margin, the kick units' men and tackles, and the defense's backs on the field by the offense's receivers and the down, by the call and by listed position, by team, with the pass rush by the call's backs, who fills each back's slot and each receiver's place, the staffs' nickel and dime habits and who is named to the corner jobs; and for the front seven's share: on designed runs by their yards and catches by the yards after them, who makes a tackle alone and who shares one by listed position, how the book writes the tackled plays, credits a 100 runs and the pairs on a shared run tackle, each with the real NFL line, and the debug counts of the candidate rules for a second man and of the front at a run's first contact), `AFM_RUNDIAG=1` adds the run diagnostic (lane SF3: who starts the tackle by his block at the hit, the line's edge against yards before contact, the backs' lasting spread; and lane SF9's read-out, whose run lengths sit beside the level's own real curve, `data/real-world/run_lengths.json`, the NFL's, FBS's or FCS's and none below, every other real column there being the NFL's and saying so), `AFM_GAPS=1` the engine gaps audit's counts (lane EG1: injuries by position, cause and body part against nflverse, the sideline and concussion checks; lane EG2: fumbles by how the ball came out, by nflverse's kinds with who came up with them, and each kind's rate by position) and the rule books and flags (lane EG5: each foul kind flagged, accepted, declined, its yards and first downs against real; safeties on the offense's foul; pass interference by air yards; ineligible downfield by call and where the lineman stood; kickoffs; free plays; throwaways and grounding; pre-snap fouls a snap by down; delays on fourth down; fouls before a kick's snap; the hard count; the defense's hit fouls by where), and `AFM_RECDIAG=1` the receivers' (lane SF4: wide receivers', tight ends' and backs' contested share, contested catch rate and drops against real, their true spreads between men, an inch of height against contested balls, separation's spread and its slope on Speed, drops' slope on Catching with the spread Catching alone gives them, and the forty's slopes of aDOT and of targets 20+ yards downfield).
+- `cargo run --release --bin match_check -- nfl|fbs|hs|cfl|arena|nfle|xfl2001|xfl|aaf|usfl1983|usfl|ufl2009|ufl [games] [seed] [pbp]`: averages against real data (the other leagues' books against their own real averages; `usfl` is the 2022 USFL); `pbp` prints the first game play by play with its whys. `AFM_ROSTERS=file.json` plays a trial's exported rosters (`python3 tools/rosters/export_rosters.py <raw dir> <out.json> [division]`, a college division (FBS by default) or NFL; the raw files must be unzipped), `AFM_DUMP=file.json` writes the synthetic teams, `AFM_AB_WORLD=<world file>` plays a world's 32 NFL clubs, or at `fbs` its FBS programs as its season played them on its own schedule (`AFM_CONF=1`: conference games; `AFM_TEAMS=<file>` keeps the teams, a world file takes a minute to read), `AFM_STARTERS=<points>` prints the teams' starters against the level's typical starter in every rating that far apart, `AFM_TYPICAL="OT,IOL;RB:Speed,weight"` moves those positions' men so their starters average him (`ALL` for every position), `AFM_SEASONS=13` reads the games as seasons of that many (thousand-yard backs and receivers, the leaders, the Heisman voters' read), `AFM_DEFENDERS=13` the defenders' season lines against `data/real-world/defenders.json` (realism audit item 3: the nth best sack, tackle-for-loss and tackle season a year, the men over each mark, team leaders' shares, the top men with their rush lines, the rush and the run defense by a man's lead on the typical blocker, a team's tackles by rank, snap shares and who covers kicks; and for who makes the tackle: tackle credits by play and by how far it went, plays that end out of bounds and who is credited, credits a 100 snaps by position on runs and on dropbacks, a team game's tackles by the final margin, the kick units' men and tackles, and the defense's backs on the field by the offense's receivers and the down, by the call and by listed position, by team, with the pass rush by the call's backs, who fills each back's slot and each receiver's place, the staffs' nickel and dime habits and who is named to the corner jobs; and for the front seven's share: on designed runs by their yards and catches by the yards after them, who makes a tackle alone and who shares one by listed position, how the book writes the tackled plays, credits a 100 runs and the pairs on a shared run tackle, each with the real NFL line, and the debug counts of the candidate rules for a second man and of the front at a run's first contact), `AFM_RUNDIAG=1` adds the run diagnostic (lane SF3: who starts the tackle by his block at the hit, the line's edge against yards before contact, the backs' lasting spread; and lane SF9's read-out, whose run lengths sit beside the level's own real curve, `data/real-world/run_lengths.json`, the NFL's, FBS's or FCS's and none below, every other real column there being the NFL's and saying so), `AFM_GAPS=1` the engine gaps audit's counts (lane EG1: injuries by position, cause and body part against nflverse, the sideline and concussion checks; lane EG2: fumbles by how the ball came out, by nflverse's kinds with who came up with them, and each kind's rate by position) and the rule books and flags (lane EG5: each foul kind flagged, accepted, declined, its yards and first downs against real; safeties on the offense's foul; pass interference by air yards; ineligible downfield by call and where the lineman stood; kickoffs; free plays; throwaways and grounding; pre-snap fouls a snap by down; delays on fourth down; fouls before a kick's snap; the hard count; the defense's hit fouls by where), and `AFM_RECDIAG=1` the receivers' (lane SF4: wide receivers', tight ends' and backs' contested share, contested catch rate and drops against real, their true spreads between men, an inch of height against contested balls, separation's spread and its slope on Speed, drops' slope on Catching with the spread Catching alone gives them, and the forty's slopes of aDOT and of targets 20+ yards downfield). At `hs` it also prints the teams' lines and their kicks, returns and fumbles against MaxPreps' 2026 games, and `AFM_BUDGET=1` where a game's clock goes ("High school points a play").
 - `cargo run --release --bin dynasty_check -- value [games] [seed]`: what each position and the play callers are worth (`AFM_LEVEL`, `AFM_ONLY`). `cargo run --release --bin call_values -- 400`: rebuilds the coaches' what-beats-what table (`AFM_CELL=concept:Coverage` shows one cell's outcomes).
 - `cargo run --release --bin fit_check -- run <fbs|nfl|hs> [games] [seed] [out] [arms]`: the scheme-fit check (`docs/design/scheme-fit.md`, lane SF0): does a man's skill pay inside his team's scheme? Team 0 is the level's typical team; each arm changes one thing on it (a rating, a body number, a drawn man, the scheme) and replays the same games as its context's typical arm. `fit_check read <dir>` writes the tables (each job's measures, the items' measures against real, as recruited, personnel, where men lined up, ratings nothing reads, the world's fit weights against what +15 moved); `fit_check repeat` compares runs on the claims behind the items.
 - `cargo run --release --bin fire_check -- hits <nfl|fbs|fcs|hs> [games] [seed]`, `talks <level> [seed]`, `run [games] [seed] [stakes]`: coach fire ("Coach fire" above): the big hit's line and the fire counts a team game; the AI coaches' pregame picks against main's; each prototype room's landing on a Branch-type safety and a calm pocket passer, then the two men under each room, A/B on the same seeds against their coach's own read (stakes 0.8 for playoff games).

@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.845", date: "9 Dec", title: "Let AI staffs choose kickoffs: deep, a hang kick or a squib (engine gaps item 19's follow-on) and 5 more",
+    notes: [
+      "Kick returners now make their own fair catch call on kickoffs. A smart returner takes the free 25 when the coverage is on top of him and brings it out when he has room.",
+      "A kickoff returner signals for a fair catch by reading how long the kick hangs and how close the coverage is, not by a coin flip.",
+      "His decision making, his appetite for risk, the score, your kick return rule and your kneel orders all shape the call.",
+      "Where a fair catch only keeps the ball at the catch, as in high school, he signals only when a high, short kick brings the coverage right onto him.",
+      "Mis-hit kickoffs now come off low like real line drives, so they are returned for real yardage instead of being smothered.",
+      "The end of close games now plays out like real football: teams ahead take a knee only when it really ends the game, and the two-minute warning stops the clock the way it does on Sundays.",
+    ],
+  },
+  {
     v: "0.2.836", date: "9 Dec", title: "Timeouts at the right moments",
     notes: [
       "The end of each half now plays out like real football: teams use their timeouts when real coaches do, so the clock and the drama feel right.",

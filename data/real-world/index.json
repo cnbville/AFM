@@ -9,8 +9,8 @@
   "unconfirmed": "a proposal Raichel hasn't answered"
  },
  "counts": {
-  "files": 73,
-  "figures": 727,
+  "files": 74,
+  "figures": 741,
   "debug_lab_figures": 15,
   "in_code": 146,
   "memory_notes": 335,
@@ -1381,6 +1381,19 @@
     "G7"
    ],
    "bytes": 81290
+  },
+  "hs_special_teams.json": {
+   "source": "MaxPreps (www.maxpreps.com): the same seeded sample as hs_games.json (68 teams), each played 11-player game's Stats tab, both teams' kicking, return, PAT, field goal, fumble, scoring and defense tables as each school's statistician entered them, read 2026-12-09",
+   "years": "2026",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "each rate only from the tables a school filled in; kickoff yards are the statistician's (to where the kick was fielded or downed); the fumble share is of the fumbles entered and there is no fumbles a team game (hs_games.json's giveaways less picks give the lost ones); blocked kicks a floor, and MaxPreps' blocked field goals may hold PATs; one season",
+   "script": "scripts/hs_special_teams.py",
+   "areas": [
+    "T3",
+    "G7"
+   ],
+   "bytes": 1729
   }
  },
  "unlisted_files": [
@@ -1389,14 +1402,17 @@
   "college_candidates.csv",
   "college_expected_points.csv",
   "defenders.json",
+  "double_teams.json",
   "fbs_classes_real.csv",
   "fbs_transfers_real.csv",
   "ncaa_contact_rules.csv",
   "nfl_play_action_rate.csv",
+  "nfl_timeout_habit.csv",
   "nfl_top5_shares.csv",
   "nfl_two_point_habit.csv",
   "program_persistence.json",
   "results_real.json",
+  "run_lengths.json",
   "sequencing.json",
   "value_real.json"
  ],
@@ -9708,6 +9724,143 @@
     "safeties"
    ],
    "rows": 625
+  },
+  {
+   "key": "hs_special_teams.json:eleven_player_team_lines",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": 798
+  },
+  {
+   "key": "hs_special_teams.json:kickoff_average",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "yards": 43.4,
+    "kicks": 1417
+   }
+  },
+  {
+   "key": "hs_special_teams.json:kickoff_touchback_share",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "share": 0.217,
+    "kicks": 1490
+   }
+  },
+  {
+   "key": "hs_special_teams.json:punt_average",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "yards": 32.4,
+    "punts": 876
+   }
+  },
+  {
+   "key": "hs_special_teams.json:punt_inside_20_share",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "share": 0.152,
+    "punts": 879
+   }
+  },
+  {
+   "key": "hs_special_teams.json:kickoff_return_average",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "yards": 16.8,
+    "returns": 1233
+   }
+  },
+  {
+   "key": "hs_special_teams.json:punt_return_average",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "yards": 14.3,
+    "returns": 334
+   }
+  },
+  {
+   "key": "hs_special_teams.json:pat_kick_share_made",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "share": 0.856,
+    "tries": 1488
+   }
+  },
+  {
+   "key": "hs_special_teams.json:field_goal_share_made",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "share": 0.606,
+    "tries": 165
+   }
+  },
+  {
+   "key": "hs_special_teams.json:longest_field_goal_average",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "yards": 30.4,
+    "team_games": 69
+   }
+  },
+  {
+   "key": "hs_special_teams.json:fumbles_lost_share",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "share": 0.656,
+    "fumbles": 363
+   }
+  },
+  {
+   "key": "hs_special_teams.json:whole_team_lines",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": 636
+  },
+  {
+   "key": "hs_special_teams.json:a_whole_team_game",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "FumbleReturnedTDNum": 0.052,
+    "IntReturnedTDNum": 0.082,
+    "PuntReturnedTDNum": 0.027,
+    "KickoffReturnedTDNum": 0.042
+   }
+  },
+  {
+   "key": "hs_special_teams.json:blocked_a_team_game",
+   "file": "hs_special_teams.json",
+   "years": "2026",
+   "status": "sourced",
+   "value": {
+    "punts": 0.036,
+    "field_goals": 0.057,
+    "team_games": 636
+   }
   }
  ],
  "debug_lab": [
@@ -12556,7 +12709,7 @@
   },
   {
    "file": "docs/patch-notes.md",
-   "line": 400,
+   "line": 416,
    "text": "- A load no longer makes the Mac read your old world back from memory just to throw it away. (PR #780)",
    "status": "from memory"
   },
@@ -13782,6 +13935,7 @@
    "hs_games.json",
    "hs_top_recruits.json",
    "hs_games_rows.csv",
+   "hs_special_teams.json",
    "in code: High school real figures from memory (points, sacks, receiving, interceptions, streak record)",
    "hole: High school: points and yards a game by state and class (national figures only, in hs_scores.json and hs_games.json), state and national record books, win streaks, all-state counts, coach tenure and records, transfers by state (three states' counts in docs/design/high-school-differences.md), football players by school size"
   ],
@@ -14599,6 +14753,7 @@
    "hs_scores.json",
    "hs_games.json",
    "hs_games_rows.csv",
+   "hs_special_teams.json",
    "nfl_history.json:scoring_by_season",
    "nfl_history.json:plays_by_season",
    "college_history.json:scores_by_season",

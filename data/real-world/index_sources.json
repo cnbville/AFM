@@ -1288,6 +1288,18 @@
     "T3",
     "G7"
    ]
+  },
+  "hs_special_teams.json": {
+   "source": "MaxPreps (www.maxpreps.com): the same seeded sample as hs_games.json (68 teams), each played 11-player game's Stats tab, both teams' kicking, return, PAT, field goal, fumble, scoring and defense tables as each school's statistician entered them, read 2026-12-09",
+   "years": "2026",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "each rate only from the tables a school filled in; kickoff yards are the statistician's (to where the kick was fielded or downed); the fumble share is of the fumbles entered and there is no fumbles a team game (hs_games.json's giveaways less picks give the lost ones); blocked kicks a floor, and MaxPreps' blocked field goals may hold PATs; one season",
+   "script": "scripts/hs_special_teams.py",
+   "areas": [
+    "T3",
+    "G7"
+   ]
   }
  },
  "in_code": [

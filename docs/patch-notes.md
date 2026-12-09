@@ -8,6 +8,44 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.845 (9 Dec, shipped): double-team tally and the star edge's A/B arm (measures only) (PR #883), real high school game counts and the high school differences design (engine gaps F, items 9-10) (PR #889), kickoff fair catch: the returner's own call (engine gaps item 19) (PR #888), and 6 more
+**TLDR:** 9 changes ship together. Double-team tally and the star edge's A/B arm (measures only) Real high school game counts and the high school differences design (engine gaps F, items 9-10) Plus 7 more below.
+- Double-team tally and the star edge's A/B arm (measures only) (PR #883): no summary in the PR
+- Real high school game counts and the high school differences design (engine gaps F, items 9-10) (PR #889): no summary in the PR
+- Kickoff fair catch: the returner's own call (engine gaps item 19) (PR #888): Kick returners now make their own fair catch call on kickoffs. A smart returner takes the free 25 when the coverage is on top of him and brings it out when he has room.
+- A kickoff returner signals for a fair catch by reading how long the kick hangs and how close the coverage is, not by a coin flip. (PR #888)
+- His decision making, his appetite for risk, the score, your kick return rule and your kneel orders all shape the call. (PR #888)
+- Where a fair catch only keeps the ball at the catch, as in high school, he signals only when a high, short kick brings the coverage right onto him. (PR #888)
+- Mis-hit kickoffs now come off low like real line drives, so they are returned for real yardage instead of being smothered. (PR #888)
+- match_check: each level's own real run-length curve (engine gaps item 29) (PR #894): no summary in the PR
+- Kneels and the two-minute warning as real teams have them (engine gaps item 27) (PR #892): The end of close games now plays out like real football: teams ahead take a knee only when it really ends the game, and the two-minute warning stops the clock the way it does on Sundays.
+- A team ahead no longer kneels on fourth down and hands the ball back with time left. (PR #892)
+- Teams wait for the two-minute warning before they start kneeling, and run real plays until then. (PR #892)
+- A play that runs through the two-minute warning keeps the time it used, and the clock stays stopped until the next snap. (PR #892)
+- Goal-line runs: the goal line is every run fit's last line (PR #887): Goal-line runs now play like the real thing: backs push for the last yard instead of being dropped behind the line by defensive backs flying in.
+- Corners and safeties near the goal line play their run fits instead of crashing into the backfield. (PR #887)
+- Linebackers meet the runner at the goal line on every down, not in the end zone. (PR #887)
+- Runs from inside the 5 lose yards about as often as in the NFL, and third-and-goal runs from the 1 score at about the real rate. (PR #887)
+- Runs from 6 to 10 yards out no longer score too easily. (PR #887)
+- High school rosters follow enrollment (high school differences lane HS1) (PR #893): High schools now carry the number of players their size gives them. A small-town school dresses a lean roster, and a big suburban school fields a deep program with JV and freshman teams.
+- A school's football players follow its enrollment: about 30 at a 200-student school, about 135 at a 2,700-student school. (PR #893)
+- Small schools field a bigger share of their boys, as real ones do when they need nearly every boy who comes out. (PR #893)
+- Every school in the world is big enough to play 11-player football (at least 105 students). (PR #893)
+- In older saves, the change arrives with each new freshman class. (PR #893)
+- The throw's miss: deep balls at the real rate, and defenders play the ball off target (PR #891): Deep balls now land like real ones. A 40-yard shot is caught about as often as in the NFL, and when it sails, the safety over the top or the corner trailing can make a play on it.
+- Long throws are completed at real rates for their depth, so an accurate deep passer's long game shows. (PR #891)
+- A ball thrown off target is no longer nobody's: the nearest defenders can break it up or pick it. (PR #891)
+- A defender in front of a throw picks it when it comes right to him, not at the end of his reach. (PR #891)
+- College and high school arms still miss deep more than the pros', as weaker arms really do. (PR #891)
+- Completion over expected stays centred on each level's passers. (PR #891)
+- Let AI staffs choose kickoffs: deep, a hang kick or a squib (engine gaps item 19's follow-on) (PR #900): Kickoffs now look like real college and NFL kickoffs: staffs drop many short of the goal line with hang and make the returner decide, instead of booming everything through the end zone.
+- AI staffs choose each kickoff: deep for a touchback, a high kick short of the goal line, or a squib before halftime. (PR #900)
+- They kick away from a dangerous returner and trust a fast cover team more. (PR #900)
+- Every head coach has his own kickoff habit that stays with him. (PR #900)
+- More fair catches and more returns from inside the 10. (PR #900)
+- Look at: your returner's fair catches in a college game's play-by-play, and how your kick return rule changes them. (PR #888) the last two minutes of a game you lead. (PR #892) your runs inside the 5 and the rushing touchdowns in the box scores. (PR #887)
+- Docs and tooling merged too, no game change: High school differences: record the overnight go on HS1-HS5 (PR #895); Infractions design: rules broken, found out and punished (logic gap lane L9) (PR #899).
+
 ## 0.2.836 (9 Dec, shipped): timeouts at the right moments (PR #884)
 **TLDR:** The end of each half now plays out like real football: teams use their timeouts when real coaches do, so the clock and the drama feel right.
 - A defense that trails late waits for the two-minute warning before it stops the clock, and how far behind it is matters. (PR #884)

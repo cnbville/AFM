@@ -5828,6 +5828,15 @@
   "title": "Coach life CS1: the You page and Home's strip",
   "tldr": "Meet yourself: a new Your life page shows how you are, your week's evenings, your people and your story, and Home now shows your energy and your next night at home."
  },
+ "883": {
+  "auto": false,
+  "bullets": [],
+  "h": "08307d9c0ce8",
+  "look": "",
+  "players": false,
+  "title": "Double-team tally and the star edge's A/B arm (measures only)",
+  "tldr": ""
+ },
  "884": {
   "auto": false,
   "bullets": [
@@ -5856,5 +5865,125 @@
   "players": true,
   "title": "Re-injury: a hurt or healing part goes again more easily and for longer (engine gaps item 17)",
   "tldr": "Playing through an injury is now a real gamble. A hurt or healing body part can go again, and the second time keeps a player out longer than the first."
+ },
+ "887": {
+  "auto": false,
+  "bullets": [
+   "Corners and safeties near the goal line play their run fits instead of crashing into the backfield.",
+   "Linebackers meet the runner at the goal line on every down, not in the end zone.",
+   "Runs from inside the 5 lose yards about as often as in the NFL, and third-and-goal runs from the 1 score at about the real rate.",
+   "Runs from 6 to 10 yards out no longer score too easily."
+  ],
+  "h": "e9d18e794d85",
+  "look": "your runs inside the 5 and the rushing touchdowns in the box scores.",
+  "players": true,
+  "title": "Goal-line runs: the goal line is every run fit's last line",
+  "tldr": "Goal-line runs now play like the real thing: backs push for the last yard instead of being dropped behind the line by defensive backs flying in."
+ },
+ "888": {
+  "auto": false,
+  "bullets": [
+   "A kickoff returner signals for a fair catch by reading how long the kick hangs and how close the coverage is, not by a coin flip.",
+   "His decision making, his appetite for risk, the score, your kick return rule and your kneel orders all shape the call.",
+   "Where a fair catch only keeps the ball at the catch, as in high school, he signals only when a high, short kick brings the coverage right onto him.",
+   "Mis-hit kickoffs now come off low like real line drives, so they are returned for real yardage instead of being smothered."
+  ],
+  "h": "f4c457677ddf",
+  "look": "your returner's fair catches in a college game's play-by-play, and how your kick return rule changes them.",
+  "players": true,
+  "title": "Kickoff fair catch: the returner's own call (engine gaps item 19)",
+  "tldr": "Kick returners now make their own fair catch call on kickoffs. A smart returner takes the free 25 when the coverage is on top of him and brings it out when he has room."
+ },
+ "889": {
+  "auto": false,
+  "bullets": [],
+  "h": "181400949e24",
+  "look": "",
+  "players": false,
+  "title": "Real high school game counts and the high school differences design (engine gaps F, items 9-10)",
+  "tldr": ""
+ },
+ "891": {
+  "auto": false,
+  "bullets": [
+   "Long throws are completed at real rates for their depth, so an accurate deep passer's long game shows.",
+   "A ball thrown off target is no longer nobody's: the nearest defenders can break it up or pick it.",
+   "A defender in front of a throw picks it when it comes right to him, not at the end of his reach.",
+   "College and high school arms still miss deep more than the pros', as weaker arms really do.",
+   "Completion over expected stays centred on each level's passers."
+  ],
+  "h": "8a7648c23e78",
+  "look": "your deep passer's 20+ yard throws, and your safeties' picks on long balls.",
+  "players": true,
+  "title": "The throw's miss: deep balls at the real rate, and defenders play the ball off target",
+  "tldr": "Deep balls now land like real ones. A 40-yard shot is caught about as often as in the NFL, and when it sails, the safety over the top or the corner trailing can make a play on it."
+ },
+ "892": {
+  "auto": false,
+  "bullets": [
+   "A team ahead no longer kneels on fourth down and hands the ball back with time left.",
+   "Teams wait for the two-minute warning before they start kneeling, and run real plays until then.",
+   "A play that runs through the two-minute warning keeps the time it used, and the clock stays stopped until the next snap."
+  ],
+  "h": "e2bf3f344e11",
+  "look": "the last two minutes of a game you lead.",
+  "players": true,
+  "title": "Kneels and the two-minute warning as real teams have them (engine gaps item 27)",
+  "tldr": "The end of close games now plays out like real football: teams ahead take a knee only when it really ends the game, and the two-minute warning stops the clock the way it does on Sundays."
+ },
+ "893": {
+  "auto": false,
+  "bullets": [
+   "A school's football players follow its enrollment: about 30 at a 200-student school, about 135 at a 2,700-student school.",
+   "Small schools field a bigger share of their boys, as real ones do when they need nearly every boy who comes out.",
+   "Every school in the world is big enough to play 11-player football (at least 105 students).",
+   "In older saves, the change arrives with each new freshman class."
+  ],
+  "h": "fbe3f24d768e",
+  "look": "a high school's roster, and its JV and freshman teams.",
+  "players": true,
+  "title": "High school rosters follow enrollment (high school differences lane HS1)",
+  "tldr": "High schools now carry the number of players their size gives them. A small-town school dresses a lean roster, and a big suburban school fields a deep program with JV and freshman teams."
+ },
+ "894": {
+  "auto": false,
+  "bullets": [],
+  "h": "c32a1a3b566d",
+  "look": "",
+  "players": false,
+  "title": "match_check: each level's own real run-length curve (engine gaps item 29)",
+  "tldr": ""
+ },
+ "895": {
+  "auto": false,
+  "bullets": [],
+  "h": "1998520f077a",
+  "look": "",
+  "players": false,
+  "title": "High school differences: record the overnight go on HS1-HS5",
+  "tldr": ""
+ },
+ "899": {
+  "auto": false,
+  "bullets": [],
+  "h": "d59fa6863b85",
+  "look": "",
+  "players": false,
+  "title": "Infractions design: rules broken, found out and punished (logic gap lane L9)",
+  "tldr": ""
+ },
+ "900": {
+  "auto": false,
+  "bullets": [
+   "AI staffs choose each kickoff: deep for a touchback, a high kick short of the goal line, or a squib before halftime.",
+   "They kick away from a dangerous returner and trust a fast cover team more.",
+   "Every head coach has his own kickoff habit that stays with him.",
+   "More fair catches and more returns from inside the 10."
+  ],
+  "h": "9746c291da80",
+  "look": "the kickoffs in a college game's play-by-play.",
+  "players": true,
+  "title": "Let AI staffs choose kickoffs: deep, a hang kick or a squib (engine gaps item 19's follow-on)",
+  "tldr": "Kickoffs now look like real college and NFL kickoffs: staffs drop many short of the goal line with hang and make the returner decide, instead of booming everything through the end zone."
  }
 }
