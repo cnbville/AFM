@@ -5131,9 +5131,40 @@ impl<'a> Game<'a> {
         r.tend = kr.notes.tend;
         r.tend.muffed = kr.muffed;
         r.tend.start = Some(kr.spot);
+        // A muff keeps its note and who came up with it; it is no fumble in
+        // the box score (`fumbled` stays empty).
+        if kr.muffed {
+            r.fumble = kr.notes.fumble;
+            r.recovered = kr.notes.recovered.map(|x| x.1);
+        }
         self.tick_play(kr.duration);
         self.running = false;
-        r.why = if kr.blocked {
+        r.why = if kr.muffed {
+            let at = |x: f64| {
+                let x = x.clamp(0.0, goal());
+                format!("the {:.0}", if x > 50.0 { goal() - x } else { x })
+            };
+            let out = kr.notes.fumble.is_some_and(|f| f.out);
+            let his = kr.notes.recovered.is_some_and(|x| Some(x.1) == kr.returner);
+            let how = if kr.recovered_by_kicking && kr.spot >= goal() {
+                "the punting team falls on it in the end zone for a touchdown".to_string()
+            } else if kr.recovered_by_kicking {
+                format!("the punting team falls on it at {}", at(kr.spot))
+            } else if kr.touchback {
+                "it goes into the end zone for a touchback".into()
+            } else if out {
+                format!("it goes out of bounds at {}", at(kr.spot))
+            } else if kr.return_td {
+                "picked up and taken all the way back".into()
+            } else if kr.return_yards != 0.0 {
+                format!("picked up and returned {:.0}", kr.return_yards)
+            } else if his {
+                "he falls on it".into()
+            } else {
+                "the return team falls on it".into()
+            };
+            format!("Punt of {:.0} yards, muffed: {how}.", kr.distance)
+        } else if kr.blocked {
             "Punt blocked.".into()
         } else if kr.touchback {
             format!("Punt of {:.0} yards into the end zone for a touchback.", kr.distance)
@@ -5178,7 +5209,6 @@ impl<'a> Game<'a> {
             // punting team: their touchdown.
             r.touchdown = true;
             r.turnover = true;
-            r.why = format!("{} Muffed in the end zone and recovered by the punting team for a touchdown.", r.why);
             r.epa = 6.95 - r.ep_before;
             self.stats.book(&r);
             self.stats.plays.push(r);
@@ -6451,6 +6481,7 @@ impl<'a> Game<'a> {
                     book,
                     fumbler_only: book.fourth_down && (self.down >= 4 || self.trying) || book.late && late,
                     defense_ends: self.trying && !self.defense_scores_try(),
+                    signaled: false,
                 }
             },
         };
@@ -7966,6 +7997,7 @@ impl<'a> Game<'a> {
                 H::Exchange => " on the handoff",
                 H::Pitch => " on the pitch",
                 H::Reach => " reaching for the line",
+                H::Muff => " muffing the kick",
                 H::Hit => "",
             };
             let after = if note.out {
