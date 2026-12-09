@@ -1546,9 +1546,8 @@ async function checkUpdate(manual) {
   // in app/src-tauri), not the updater's own one-connection download, which
   // took two minutes on a 700 Mbit line; it checks the signature, then installs.
   const stop = await T.event.listen("update-progress", (ev) => {
-    const { got, total } = ev.payload || {};
-    const el = $("#upmb");
-    if (el && total) el.textContent = `${Math.round(got / 1e6)} of ${Math.round(total / 1e6)} MB`;
+    const el = $("#upmb"), t = updateSize(ev.payload);
+    if (el && t) el.textContent = t;
   }).catch(() => () => {});
   let ver;
   try {
@@ -1566,6 +1565,15 @@ async function checkUpdate(manual) {
   // A career open, or a world being built or downloaded: never cut off.
   if (!(await updateBusy()).busy) return T.process.relaunch();
   await showPending();
+}
+// The update bar's size: "41 of 122 MB", or, when only the changes come down
+// (a patch from this build, a few MB; `fetch_install` in app/src-tauri),
+// "2.4 of 3.7 MB, only the changes".
+function updateSize(p) {
+  const { got, total, patch } = p || {};
+  if (!total) return "";
+  const mb = (n) => (total < 20e6 ? (n / 1e6).toFixed(1) : Math.round(n / 1e6));
+  return `${mb(got)} of ${mb(total)} MB${patch ? ", only the changes" : ""}`;
 }
 async function updateBusy() {
   const working = await api("job").then((j) => !!(j && !j.finished), () => false);
