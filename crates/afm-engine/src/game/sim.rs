@@ -2208,15 +2208,26 @@ const LOOSE_POP: (f64, f64) = (1.0, 12.0);
 const LOOSE_DRAG: f64 = 0.5;
 /// Who goes for it when: a man who sees it come out goes a beat later
 /// (`LOOSE_REACT`, quicker for sharp eyes), at once within 1.5 yards of
-/// it; a man with his back to it 0.6 s later still. The man who lost it
-/// is after it 0.55 s on, the men who tackled him 0.4 s. A block within 3
-/// yards of it breaks up.
+/// it; a man with his back to it 0.6 s later still, even with it at his
+/// feet (`Sim::loose_seen`: a blocker's eyes are on his man). The man who
+/// lost it is after it 0.55 s on, the men who tackled him 0.4 s. A block
+/// within 3 yards of it breaks up.
 const LOOSE_REACT: f64 = 0.3;
 const LOOSE_BLIND: f64 = 0.6;
 const LOOSE_FEET: f64 = 1.5;
 const LOOSE_FIND: f64 = 0.55;
 const LOOSE_FIND_DOWN: f64 = 0.4;
 const LOOSE_BLOCK: f64 = 3.0;
+/// A strip sack (engine gaps item 22 of 2026-12-08): the passer lands
+/// where the ball left his hands and reaches for it as he lands, his first
+/// try two ticks (0.2 s) on, then stays down 0.8-1.8 s under the man who
+/// sacked him (a runner hit in the open 0.4-0.9 s). Real passers come up
+/// with 15.3% of their strip sacks, 38% of them where it came out, and the
+/// defense 50.3% (nflverse 2021-25). The engine's got up with the rushers
+/// and chased it: over seven NFL seeds its passers came up with 19.0% and
+/// the defense 41.6%, now 14.5% and 55.4%. Proposed, not confirmed.
+const LOOSE_FIND_SACKED: f64 = 0.15;
+const SACKED_DOWN: (f64, f64) = (0.8, 1.8);
 /// Getting it: in traffic a man falls on it (`LOOSE_FALL` for a dead
 /// ball, less as it rolls faster and the farther he lunges); clear, he
 /// picks it up (`LOOSE_SCOOP` for a typical starter's hands and feet). In
@@ -2654,6 +2665,11 @@ impl<'a> Sim<'a> {
     /// Is `p` inside `i`'s cone of vision (`sees`, without what he feels
     /// up close)?
     pub fn in_cone(&self, i: usize, p: V2) -> bool {
+        self.in_view(i, self.agents[i].face, p)
+    }
+
+    /// Is `p` inside `i`'s cone of vision with his eyes along `face`?
+    fn in_view(&self, i: usize, face: V2, p: V2) -> bool {
         let a = &self.agents[i];
         let d = p - a.pos;
         if d.len() < 1e-6 {
@@ -2662,7 +2678,7 @@ impl<'a> Sim<'a> {
         // The cosine `angle_between` took the arc cosine of: the cone is
         // tested on it (`acos_lt`, the same answer as the angle against
         // `half`; world speed lane).
-        let cos = a.face.norm().dot(d.norm()).clamp(-1.0, 1.0);
+        let cos = face.norm().dot(d.norm()).clamp(-1.0, 1.0);
         let read = if matches!(a.job, Job::Passer) {
             Attr::PocketPresence
         } else if self.carrier() == Some(i) {
@@ -5307,10 +5323,14 @@ impl<'a> Sim<'a> {
         let vel = v + v2(ang.cos(), ang.sin()).scale(pop);
         let bounce = t + self.rng.range(0.2, 0.5);
         // The men in the tackle go down with it and find the ball late; a
-        // man who just lost it finds it a beat late.
-        self.agents[c].last_try = t - 0.4 + LOOSE_FIND;
+        // man who just lost it finds it a beat late, a passer sacked as it
+        // came out as he lands on it, and he stays down under the man who
+        // sacked him (`LOOSE_FIND_SACKED`, `SACKED_DOWN`).
+        let sacked = matches!(how, FumbleHow::Sack | FumbleHow::Throw);
+        self.agents[c].last_try = t - 0.4 + if sacked { LOOSE_FIND_SACKED } else { LOOSE_FIND };
         if matches!(how, FumbleHow::Hit | FumbleHow::Reach | FumbleHow::Sack | FumbleHow::Throw) {
-            let fall = t + self.rng.range(0.4, 0.9);
+            let (lo, hi) = if sacked { SACKED_DOWN } else { (0.4, 0.9) };
+            let fall = t + self.rng.range(lo, hi);
             self.agents[c].down_until = self.agents[c].down_until.max(fall);
             for k in 0..self.fight.len() {
                 let i = self.fight[k];
@@ -5418,7 +5438,7 @@ impl<'a> Sim<'a> {
     fn loose_react(&self, i: usize, b: V2, by: usize) -> f64 {
         let a = &self.agents[i];
         // The man who lost it knows it is out.
-        let seen = i == by || self.in_cone(i, b);
+        let seen = i == by || self.loose_seen(i, b);
         if seen && a.pos.dist(b) < LOOSE_FEET {
             return 0.0;
         }
@@ -5427,6 +5447,29 @@ impl<'a> Sim<'a> {
         let sense = 0.5 * (a.a(Attr::Anticipation) + a.a(Attr::PlayRecognition));
         let typ_sense = 0.5 * (typ(Attr::Anticipation) + typ(Attr::PlayRecognition));
         LOOSE_REACT * clamp(1.0 - 0.012 * (sense - typ_sense), 0.6, 1.5) + if seen { 0.0 } else { LOOSE_BLIND }
+    }
+
+    /// Does he see the loose ball where it is (engine gaps item 22 of
+    /// 2026-12-08)? A man in a block has his eyes on his man, and a blocker
+    /// out of one on the man he is going to block, or upfield with nobody
+    /// to block: a pass blocker's feet go backward in his set while he
+    /// faces the rush, so a ball behind him is out of his sight wherever he
+    /// is moving. Everyone else sees where he faces. Real linemen come up
+    /// with 21% of strip sacks and 0.8% of fumbled snaps (nflverse 2021-25
+    /// with the players table); the engine's, which saw a ball behind them
+    /// as they set, 32% and 29%, now 24% and 18%.
+    fn loose_seen(&self, i: usize, b: V2) -> bool {
+        let a = &self.agents[i];
+        let man = match (a.engaged.and_then(|k| self.eng.get(k)), &a.job) {
+            (Some(e), _) => Some(if e.defender == i { e.blocker } else { e.defender }),
+            (None, Job::PassBlock { target } | Job::RunBlock { target, .. }) => *target,
+            _ => return self.in_cone(i, b),
+        };
+        let eyes = match man {
+            Some(o) if self.agents[o].pos.dist(a.pos) > 0.1 => self.agents[o].pos - a.pos,
+            _ => v2(if a.side == 0 { self.goal } else { -self.goal }, 0.0),
+        };
+        self.in_view(i, eyes, b)
     }
 
     /// The men at a loose ball try for it, nearest first (engine gaps item
@@ -5447,7 +5490,10 @@ impl<'a> Sim<'a> {
             if matches!(a.job, Job::Out) || d > if up { dive } else { ground } || t - a.last_try < 0.4 {
                 continue;
             }
-            if d > ground && t < l.since + self.loose_react(i, b, l.by) {
+            // Only a man who knows it is out goes for it, even at his feet
+            // (engine gaps item 22 of 2026-12-08): one with his back to it
+            // falls on it only once he has turned to it.
+            if t < l.since + self.loose_react(i, b, l.by) {
                 continue;
             }
             near[m] = (d, i);

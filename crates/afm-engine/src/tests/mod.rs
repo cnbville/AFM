@@ -161,6 +161,7 @@ mod rule_books;
 mod sandbox;
 mod save;
 mod schedule;
+mod school_choice;
 mod scoreboard;
 mod scouting;
 mod split_build;
