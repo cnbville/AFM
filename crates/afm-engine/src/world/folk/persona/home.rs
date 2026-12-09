@@ -17,6 +17,7 @@
 use super::Them;
 use super::makeup;
 use crate::rng::Rng;
+use crate::text::upper_first;
 use crate::world::background::{Bloodline, Decider, FamilyStructure as F, ParentStyle};
 use crate::world::ethnicity::Ethnicity;
 use crate::world::folk::{self as folk, bonds, cast, facts, life};
@@ -303,7 +304,7 @@ fn partner(w: &World, him: Them) -> Vec<Bit> {
             &["friend", "friends", "best"],
         ));
         if let Some(b) = out.last_mut() {
-            b.words = cap(&b.words);
+            b.words = upper_first(&b.words);
         }
     }
     let born = h.born.year();
@@ -321,7 +322,7 @@ fn partner(w: &World, him: Them) -> Vec<Bit> {
         PARENTS,
     ));
     if let Some(b) = out.last_mut() {
-        b.words = cap(&b.words);
+        b.words = upper_first(&b.words);
     }
     let off = *r.pick(&[
         "runs on the weekends",
@@ -349,7 +350,7 @@ fn partner(w: &World, him: Them) -> Vec<Bit> {
             LOVE,
         ));
         if let Some(b) = out.last_mut() {
-            b.words = cap(&b.words);
+            b.words = upper_first(&b.words);
         }
     }
     out
@@ -545,17 +546,17 @@ fn player(w: &World, i: usize, him: Them) -> Vec<Bit> {
         ParentStyle::LoudAtGames => out.push(bit(
             7,
             Surface,
-            format!("{} never misses a game, and you can hear it in the stands", cap(home)),
+            format!("{} never misses a game, and you can hear it in the stands", upper_first(home)),
             GAMES,
         )),
         ParentStyle::SocialMedia => {
-            out.push(bit(7, Surface, format!("{} posts about every game he plays", cap(home)), GAMES))
+            out.push(bit(7, Surface, format!("{} posts about every game he plays", upper_first(home)), GAMES))
         }
         ParentStyle::CalmPrivate => {
-            out.push(bit(7, Surface, format!("{} are quiet people who keep to themselves", cap(home)), GAMES))
+            out.push(bit(7, Surface, format!("{} are quiet people who keep to themselves", upper_first(home)), GAMES))
         }
         ParentStyle::Absent => {
-            out.push(bit(21, Feelings, format!("{} doesn't make it to many of his games", cap(home)), GAMES))
+            out.push(bit(21, Feelings, format!("{} doesn't make it to many of his games", upper_first(home)), GAMES))
         }
     }
     if bg.mentor {
@@ -668,11 +669,6 @@ fn player(w: &World, i: usize, him: Them) -> Vec<Bit> {
         out.push(bit(43, Troubles, "He sends money home, and the family leans on it".into(), PARENTS));
     }
     dedup(out)
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
 }
 
 /// One bit a key (a story told twice keeps the first).

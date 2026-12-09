@@ -27,6 +27,7 @@
 use super::scene::{self, Doc, DocRow, Kind as SceneKind, Scene, Who};
 use crate::calendar::{Date, Level, date_text};
 use crate::game::guide::{BaseFront, Firm, Guidelines, Want};
+use crate::text::upper_first;
 use crate::world::World;
 use crate::world::front_office::report::{self, Door};
 use crate::world::season::key_normal;
@@ -184,15 +185,10 @@ fn read(w: &World, kind: Kind) -> Option<systems::Weighed> {
 /// A system's name, by kind and slot.
 pub fn name(kind: Kind, i: usize) -> String {
     match kind {
-        Kind::Offense => format!("{} offense", up(OFFENSES[i].name())),
+        Kind::Offense => format!("{} offense", upper_first(OFFENSES[i].name())),
         Kind::Front => format!("{} front", ["4-3", "3-4"][i.min(FRONTS.len() - 1)]),
         Kind::Shell => ["Cover 3", "quarters", "man and pressure", "Cover 2"][i.min(SHELLS.len() - 1)].to_string(),
     }
-}
-
-fn up(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
 /// How well he knows a system, in words.
@@ -293,7 +289,7 @@ fn present(w: &World, s: &mut Scene, k: usize) {
         .map(|i| DocRow {
             pid: None,
             cells: vec![
-                up(&name(kind, i)),
+                upper_first(&name(kind, i)),
                 if i == x.pick { "His pick".to_string() } else { against(at(i) - at(x.pick), x.read_sd, &his) },
                 knows(coach.systems.know[r.start + i]).to_string(),
                 format!("{:.0}%", 100.0 * systems::overlap(kind, x.cur, i)),

@@ -275,7 +275,7 @@ pub fn off_now(w: &World) -> bool {
 pub fn man_words(w: &World, c: u32) -> String {
     let name = w.coaches.get(c as usize).map_or_else(|| "A coach".into(), |x| x.name.clone());
     let role = crate::world::folk::facts::coach_role(w, c as usize);
-    format!("{name}, {}", role.to_lowercase())
+    format!("{name}, {}", crate::text::lower(&role))
 }
 
 /// A man's last name ("Davis").

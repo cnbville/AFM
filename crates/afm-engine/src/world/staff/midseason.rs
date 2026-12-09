@@ -292,7 +292,12 @@ fn seat_read(w: &World, s: &NflSeason, t: usize) -> Option<SeatRead> {
     let expect = s.expect[t];
     let nth = w.coaches[hc].job.map_or(1, |j| j.season_no(s.year));
     let hurry = clamp(1.0 - 0.03 * (w.nfl[t].owner - 10.0), 0.6, 1.4);
-    let benefit = BENEFIT[(nth - 1).clamp(0, 2) as usize] / hurry;
+    // A new owner gives a coach he found no more grace than a veteran's
+    // (logic lane L1).
+    let first = w.coaches[hc].job.map_or(s.year, |j| j.first_season());
+    let fresh = crate::world::pro::owners::not_his(w, t, s.year, first);
+    let grace = BENEFIT[(nth - 1).clamp(0, 2) as usize];
+    let benefit = (grace + fresh * (BENEFIT[2] - grace)) / hurry;
     let n = games as f64 + benefit;
     let held = (won + 0.5 * benefit) / n;
     let last = w.nfl[t].win_share.last().copied().unwrap_or(0.5);

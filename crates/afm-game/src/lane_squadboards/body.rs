@@ -7,6 +7,7 @@
 //! players built like him and what became of them; his weight over the
 //! seasons your staff kept.
 
+use afm_engine::text::upper_first;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -17,8 +18,8 @@ use afm_engine::world::scouting::Kind;
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
+use super::first_last;
 pub(crate) use super::projected::Src;
-use super::{cap, first_last};
 use crate::Reply;
 use crate::views::{self, TeamRef};
 
@@ -137,7 +138,7 @@ fn level_pool(w: &World, i: usize) -> (String, Vec<Member>) {
     match p.stage {
         Stage::HighSchool | Stage::PrepSchool => {
             let st = w.high_schools.get(p.hs).map(|s| s.state);
-            let grade = crate::views::class_text(w, p).to_lowercase();
+            let grade = afm_engine::text::lower(&crate::views::class_text(w, p));
             let in_state = collect(&|q| {
                 matches!(q.stage, Stage::HighSchool | Stage::PrepSchool)
                     && q.class_of == p.class_of
@@ -479,7 +480,7 @@ fn projections(
                 "dots": dots,
                 "when": views::date_text(t.when),
                 "whose": pr.whose,
-                "level": { "label": cap(&label), "long": label, "n": pool.len() },
+                "level": { "label": upper_first(&label), "long": label, "n": pool.len() },
                 "rows": rows,
                 "scores": scores_of(&pr.vals, &tlv, dv, real),
                 "weights": weights,
@@ -683,7 +684,7 @@ pub(crate) fn best_forty(w: &World, i: usize) -> Option<String> {
     let v = k.vals[5]?;
     let s = k.source[5].as_ref().map_or("", |s| s.0.as_str());
     let s = s.split(',').next().unwrap_or(s);
-    Some(format!("{v:.2} · {}", s.to_lowercase().trim_start_matches("your ")))
+    Some(format!("{v:.2} · {}", afm_engine::text::lower(s).trim_start_matches("your ")))
 }
 
 fn text(k: usize, v: f64) -> String {
@@ -864,7 +865,7 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
     Ok(json!({
         "id": id, "name": p.name, "first": first, "last": last, "pos": pos.name(), "many": many,
         "compares": [
-            { "key": "level", "label": cap(&level_label), "long": level_label, "n": level.len() },
+            { "key": "level", "label": upper_first(&level_label), "long": level_label, "n": level.len() },
             { "key": "drafted", "label": format!("Drafted {}", pos.name()), "long": format!("every drafted {} the world remembers", pos.name()), "n": drafted.len() },
             { "key": "combine", "label": "Combine since 2000", "long": format!("{many} at the real NFL combine since 2000"), "n": null },
         ],

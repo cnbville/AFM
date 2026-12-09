@@ -90,7 +90,7 @@ pub fn view(w: &World, i: usize) -> Vec<(Attr, f64)> {
 /// The words a man names a rating by: "his hands", "his speed". The labels
 /// are the screens' ("Football IQ", "Short Accuracy").
 fn named(a: Attr) -> String {
-    a.label().to_lowercase()
+    crate::text::lower(a.label())
 }
 
 /// His own read of his game for the voice's card: what he knows he's good

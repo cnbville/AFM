@@ -12,6 +12,7 @@
 use afm_engine::attributes::{ATTRIBUTE_COUNT, Attr};
 use afm_engine::calendar::date_text;
 use afm_engine::positions::Position;
+use afm_engine::text::upper_first;
 use afm_engine::world::scouting::film::{self as fm, session, tape, there, time};
 use afm_engine::world::scouting::{self as sc, readers, yours};
 use afm_engine::world::{Stage, World};
@@ -838,7 +839,7 @@ fn notes_json(w: &World, r: &session::Report) -> Vec<Value> {
             let you = own.as_ref().and_then(|o| o.attrs.get(k).copied().flatten()).map(yours::range);
             json!({
                 "label": a.label(),
-                "head": cap_first(&fm::words::note_head(&bands, n.of as usize)),
+                "head": upper_first(&fm::words::note_head(&bands, n.of as usize)),
                 "lines": lines,
                 "count": [n.seen.len(), n.of],
                 "downs": n.downs.iter().filter(|d| !d.is_empty()).collect::<Vec<_>>(),
@@ -848,11 +849,6 @@ fn notes_json(w: &World, r: &session::Report) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn cap_first(t: &str) -> String {
-    let mut c = t.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 // ------------------------------------------------------------ your next opponent (SK54)

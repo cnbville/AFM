@@ -231,7 +231,7 @@ pub const STATS: &[Stat] = &[
 
 /// The stat a point's words name for his spot.
 pub fn stat_for(pos: Position, words: &str) -> Option<&'static Stat> {
-    let v = format!(" {} ", words.to_lowercase());
+    let v = format!(" {} ", words.to_lowercase()); // text: matched, not shown
     STATS.iter().find(|s| s.spots.contains(&pos) && s.words.iter().any(|x| v.contains(x)))
 }
 

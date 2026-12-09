@@ -206,7 +206,7 @@ pub(crate) fn dinners(w: &mut World, d: Date, j: usize, kids: &[usize]) {
         let s = share(warmth, home, family_say(p.family.decider));
         kept.push(Dinner { kid: p.player.id, program: j as u32, day: d, share: s });
         let fam = p.name.split_whitespace().last().unwrap_or("his").to_string();
-        let who = super::dialogue::decider_words(p).to_lowercase();
+        let who = crate::text::lower(super::dialogue::decider_words(p));
         let how = if s >= 0.15 {
             format!("{who} stayed late, and they're still talking about it")
         } else if s >= 0.03 {

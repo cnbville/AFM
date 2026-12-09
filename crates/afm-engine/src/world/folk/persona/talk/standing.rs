@@ -19,6 +19,7 @@ use super::super::Them;
 use super::super::makeup;
 use super::super::wants::Kind;
 use crate::calendar::{Date, YearDates};
+use crate::text::upper_first;
 use crate::world::eligibility as el;
 use crate::world::folk::{self as folk, Team, facts};
 use crate::world::scouting::public;
@@ -235,7 +236,7 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
                 )),
                 Road::DraftBound => out.push(format!(
                     "{} college eligibility is used up and {} played {} last college game: {} college career is over, so there's no transfer and no coming back. The {dy} NFL draft is next",
-                    cap(v.your()),
+                    upper_first(v.your()),
                     if v == Voice::You { "you've" } else { "he's" },
                     v.your(),
                     v.your()
@@ -311,9 +312,12 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
                 {
                     let league_year = w.year;
                     if last <= league_year {
-                        out.push(format!("{} contract ends after this season: free agency is next", cap(v.your())));
+                        out.push(format!(
+                            "{} contract ends after this season: free agency is next",
+                            upper_first(v.your())
+                        ));
                     } else {
-                        out.push(format!("{} contract runs through the {last} season", cap(v.your())));
+                        out.push(format!("{} contract runs through the {last} season", upper_first(v.your())));
                     }
                 }
             }
@@ -382,14 +386,6 @@ impl Voice {
             Voice::You => "You've",
             Voice::Son => "He's",
         }
-    }
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().chain(c).collect(),
-        None => String::new(),
     }
 }
 

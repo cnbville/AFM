@@ -22,6 +22,7 @@ use afm_engine::calendar::short_text_from;
 use afm_engine::calendar::{Date, Period, YearDates, recruiting_period};
 use afm_engine::player::{Level, PlayingTime};
 use afm_engine::positions::Position;
+use afm_engine::text::upper_first;
 use afm_engine::world::desk::Head;
 use afm_engine::world::help::{Help, Level as HelpLevel, Task, Week};
 use afm_engine::world::{Stage, World};
@@ -613,7 +614,7 @@ fn number_two(w: &World, t: TeamRef) -> (String, String) {
         }),
     };
     found.unwrap_or_else(|| {
-        (staffing::staff_name(w, t, Job::ChiefOfStaff), staffing::Job::ChiefOfStaff.title(t).to_lowercase())
+        (staffing::staff_name(w, t, Job::ChiefOfStaff), afm_engine::text::lower(staffing::Job::ChiefOfStaff.title(t)))
     })
 }
 
@@ -699,17 +700,14 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
                         .strip_prefix("Meeting the ")
                         .map(|r| format!("the {r}"))
                         .or_else(|| title.strip_prefix("The holdover ").map(|r| format!("the {r}")))
-                        .unwrap_or_else(|| title.to_lowercase());
+                        .unwrap_or_else(|| afm_engine::text::lower_first(&title));
                     format!("{who} at {}", clock(m))
                 })
                 .collect();
             let line = if list.is_empty() {
                 "Decide whom of the last staff you keep.".to_string()
             } else {
-                let mut l = list.join(", ");
-                if let Some(c) = l.get(..1) {
-                    l = c.to_uppercase() + &l[1..];
-                }
+                let l = upper_first(&list.join(", "));
                 format!("{l}.")
             };
             (
@@ -1175,7 +1173,7 @@ fn week_mail(w: &World, me: TeamRef) -> Vec<(afm_engine::world::desk::Mail, Opti
                 team.clone(),
                 "Football office".to_string(),
                 from.clone(),
-                cap(&role),
+                upper_first(&role),
                 to.clone(),
                 d.title.to_string(),
             );
@@ -1188,7 +1186,7 @@ fn week_mail(w: &World, me: TeamRef) -> Vec<(afm_engine::world::desk::Mail, Opti
             m.body = vec![
                 opener,
                 ask,
-                format!("Why now: {}{}.", why.get(..1).unwrap_or("").to_lowercase(), why.get(1..).unwrap_or("").trim_end_matches('.')),
+                format!("Why now: {}.", afm_engine::text::lower_first(why.trim_end_matches('.'))),
                 format!(
                     "[[s:{}|{}]] · [[s:handbook?page={}|Handbook: {}]]",
                     d.go,
@@ -1218,11 +1216,6 @@ fn habit_verb(end: &str) -> String {
         "sure tackle" => "makes the sure tackle".into(),
         e => e.into(),
     }
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 /// The Handbook's own pages (H8). A later lane adds a page in
@@ -1776,7 +1769,7 @@ fn live_ratings(w: &World, t: TeamRef) -> Option<Value> {
             rs.iter().find(|x| x.0 == *a).and_then(|x| match x.1 {
                 Read::Range(l, h) => Some(format!(
                     "{} {}",
-                    a.label().to_lowercase(),
+                    afm_engine::text::lower(a.label()),
                     if l == h { crate::reads::shown(l) } else { crate::reads::pair(l, h) }
                 )),
                 Read::NotSeen => None,
@@ -1993,7 +1986,7 @@ fn live_tendencies(w: &World, t: TeamRef) -> Option<Value> {
                 "{}'s strongest lean: he {}. Your staff reads {} at {lo}-{hi}, where 50 is the middle.",
                 link(w, k),
                 habit_verb(if high { high_end } else { low_end }),
-                tend.label().to_lowercase()
+                afm_engine::text::lower(tend.label())
             ),
             "It says how often he tries it, not how well it goes.".to_string(),
         ],
@@ -2020,7 +2013,7 @@ fn live_links(w: &World, t: TeamRef) -> Option<Value> {
         );
     };
     let name = l["name"].as_str().unwrap_or("a link");
-    let strength = l["strength"].as_str().unwrap_or("").to_lowercase();
+    let strength = afm_engine::text::lower(l["strength"].as_str().unwrap_or(""));
     let numbers = l["numbers"].as_str().unwrap_or("").trim_end_matches('.');
     let first = if let Some(film) = numbers.strip_prefix("Projects: ") {
         format!("{} projects to grow into {name} ({strength}): {film}.", link(w, k))
@@ -2174,7 +2167,8 @@ fn live_people(w: &World, t: TeamRef) -> Option<Value> {
         }
     }
     counts.sort_by_key(|b| std::cmp::Reverse(b.1));
-    let parts: Vec<String> = counts.iter().take(3).map(|(m, n)| format!("{n} {}", m.to_lowercase())).collect();
+    let parts: Vec<String> =
+        counts.iter().take(3).map(|(m, n)| format!("{n} {}", afm_engine::text::lower(m))).collect();
     Some(json!({ "lines": [format!("Your staff's read of the room: {}.", parts.join(", "))] }))
 }
 
