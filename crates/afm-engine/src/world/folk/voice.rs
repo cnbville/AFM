@@ -229,8 +229,10 @@ pub struct Bank {
     count: usize,
     /// Versions written twice under one part (kept once).
     repeats: usize,
-    /// Each part's parts one step below it (`press.q.vision` has
-    /// `press.q.vision.expect`), sorted: the angles a question is asked from.
+    /// The names one step below each part, whether or not a part of their
+    /// own (`press.q.vision` has `expect`, `press.a.vision` has `expect`
+    /// from `press.a.vision.expect.0`), sorted: the angles a question is
+    /// asked from.
     kids: HashMap<String, Vec<String>>,
 }
 
@@ -333,13 +335,17 @@ impl Bank {
                 }
             }
         }
+        // Every key under every part above it, so `press.a.vision.expect.0`
+        // makes `expect` one of `press.a.vision`'s.
         for k in b.by_key.keys() {
-            if let Some((up, kid)) = k.rsplit_once('.') {
-                b.kids.entry(up.to_string()).or_default().push(kid.to_string());
+            for (at, _) in k.match_indices('.') {
+                let kid = k[at + 1..].split('.').next().unwrap_or("");
+                b.kids.entry(k[..at].to_string()).or_default().push(kid.to_string());
             }
         }
         for v in b.kids.values_mut() {
             v.sort();
+            v.dedup();
         }
         b
     }

@@ -1239,7 +1239,13 @@ fn every_angle_answers_each_pick() {
             asked += qs.len();
             let won_only = qs.iter().all(|v| v.4.contains(&"result"));
             for p in *picks {
-                let n = b.versions(&format!("{answers}.{a}.{p}")).len();
+                let said = b.versions(&format!("{answers}.{a}.{p}"));
+                // Words that look back on camp or spring are held until it
+                // opens, which would leave the pick its topic's plain words.
+                if said.iter().any(|v| v.2.iter().any(|t| t == "precamp" || t == "prespring")) {
+                    bad.push(format!("{answers}.{a}.{p}: held until camp or spring"));
+                }
+                let n = said.len();
                 let loss = p.starts_with('l');
                 if n == 0 && !(loss && won_only) {
                     bad.push(format!("{answers}.{a}.{p}"));

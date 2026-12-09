@@ -330,7 +330,7 @@ How deep will you rotate up front on defense?
 @key press.a.vision.x0d550d.0
 As deep as it takes to win. Fresh legs win games.
 @key press.a.vision.x0d550d.1
-That depends on who earns it. I'll know more after camp.
+That depends on who earns it. We'll find out in camp.
 @key press.a.vision.x0d550d.2
 Everybody who earns snaps will play. That's good for the team.
 @key press.q.vision.xab9d89
