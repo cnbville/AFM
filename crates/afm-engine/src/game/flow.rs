@@ -7019,6 +7019,7 @@ impl<'a> Game<'a> {
                 k
             },
             qb_legs: qb_legs(&self.sides[o].team.players[qb], self.s.rules.level, self.sides[o].team.league.as_deref()),
+            feed_ref: scrimmage::feed_refs(self.sides[o].team.league.as_deref()),
         };
         let snap = Snap {
             teams: [&self.sides[o].team.players, &self.sides[d].team.players],
