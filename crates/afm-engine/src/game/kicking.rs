@@ -972,16 +972,22 @@ pub fn kickoff(
     // (real 2025: 0.079 a team game, about 1 kickoff in 60); elsewhere it
     // is a short kick to return. Proposed, not confirmed.
     let mishit = rng.chance(MISHIT * clamp(1.4 - tech / 100.0, 0.4, 1.2));
-    let land_x =
-        if mishit { from - max * rng.range(0.45, 0.7) } else { (from - max).max(aim) + rng.normal(0.0, 2.5 * spread) };
+    let carry = if mishit { rng.range(0.45, 0.7) } else { 1.0 };
+    let land_x = if mishit { from - max * carry } else { (from - max).max(aim) + rng.normal(0.0, 2.5 * spread) };
     let land_y = clamp(mid() + rng.normal(0.0, 7.0), 2.0, width() - 2.0);
     let hang = clamp(
         3.4 + 0.014 * (kicker.a(Attr::KickPower) - 60.0) + 0.006 * (tech - 60.0) + rng.normal(0.0, 0.2),
         2.8,
         4.8,
     );
+    // A mis-hit comes off low, a line drive that hangs for the share of its
+    // usual carry it gets, so the coverage is still on its way when it
+    // comes down (real NFL 2022 and 2023: none of the 74 kicks from the 35
+    // that came down past the 15 was fair caught, under either rule;
+    // proposed, not confirmed).
     let hang = match k.style {
         2 => 1.8 + rng.range(0.0, 0.4),
+        _ if mishit => hang * carry,
         3 => hang + 0.5,
         _ => hang,
     };
@@ -1096,12 +1102,14 @@ pub fn kickoff(
         );
         return res;
     }
-    // A fair catch inside the 25 is a touchback: college from 2018, the NFL
-    // in 2023 (minor bug B47). It is the deep man's catch, as on a punt.
-    if rules.fair_catch_touchback && land_x < 25.0 && land_x > -1.0 && rng.chance(0.3) {
+    // The fair catch is his call too (engine gaps item 19), where the rule
+    // has one.
+    if let Some((spot, p)) = fair_catch_call(k, rules, from, land_x, hang, rp.a(Attr::Speed), risk, judgment)
+        && rng.chance(p)
+    {
         res.fair_catch = true;
         res.returner = Some(rp.id);
-        res.spot = 25.0;
+        res.spot = spot;
         res.duration = hang;
         return res;
     }
@@ -1111,6 +1119,79 @@ pub fn kickoff(
     run_return(k, catch, hang, start_cover, from, rules, cond, crew, injury_scale, record, rng, &mut res, true, None);
     res
 }
+
+/// The returner's call on a kickoff he can catch in the air in the field of
+/// play (engine gaps item 19): fair-catch it or bring it back, his own call
+/// from the ball and the coverage, as on a punt. Where the rule has a fair
+/// catch on a kickoff (not under the XFL's kickoff, which the UFL and the
+/// NFL from 2024 took, nor in arena football or a book without a fair catch,
+/// the CFL's and the 2001 XFL's), he reads where the first cover man
+/// will be when the ball comes down: the cover team runs from its line
+/// through the ball's hang, as the return sets them going (`run_return`),
+/// so a high pooch brings them onto the catch and a deep drive leaves him
+/// room. The room is the return he expects, up to `KO_RET_MAX` yards, with
+/// his speed as the kneel call reads it; a risk-taker expects more (return
+/// risk, which the score, the plan's return rule and an order he follows
+/// move); a cover man on him as the ball comes down is the hit he takes.
+/// He weighs that against what the fair catch gives under the rule: the
+/// touchback's spot from inside the 25 where it is a touchback (college
+/// from 2018, the NFL in 2023), else the spot of the catch, worth it only
+/// with the coverage on him. His Decisions sharpen the call (the kneel
+/// call's width). Returns the spot and the chance he signals.
+///
+/// Sized on real kicks by where they came down: FBS 2025 fair-caught 28% of
+/// the kicks caught in the field inside the 25 (cfbfastR's play text), the
+/// NFL in 2023 19% (nflverse), and in 2022, when the fair catch was the
+/// spot, none of 2,698 kickoffs. Real returns of kicks caught at the goal
+/// line end about the 24 on average (FBS 2025) and three in four still come
+/// out, so a returner expects 3 to 5 yards more than he gets; the engine's
+/// college returners who bring one out from inside the 10 expect 3.5 more.
+/// Proposed, not confirmed.
+#[allow(clippy::too_many_arguments)]
+fn fair_catch_call(
+    k: &KickTeams,
+    rules: &Rules,
+    from: f64,
+    land_x: f64,
+    hang: f64,
+    speed: f64,
+    risk: f64,
+    judgment: f64,
+) -> Option<(f64, f64)> {
+    if !rules.code.fair_catch || rules.nfl_kickoff || rules.code.arena_kickoff || land_x < 0.0 {
+        return None;
+    }
+    let spot =
+        if rules.fair_catch_touchback && land_x < FAIR_CATCH_LINE { rules.kickoff_touchback } else { land_x.max(1.0) };
+    let cover = k
+        .kick_on
+        .iter()
+        .skip(1)
+        .map(|&i| {
+            let p = &*super::sim::hampered(&k.kick[i], k.hurt[0].get(i).copied().flatten());
+            from - 1.0 - 0.9 * p.top_speed() * hang
+        })
+        .fold(f64::INFINITY, f64::min);
+    let room = (cover - land_x).max(0.0);
+    let ret = KO_RET_MAX * (1.0 - (-room / KO_RET_ROOM).exp());
+    let hit = KO_HIT * (KO_HIT_ROOM - room).max(0.0);
+    let expected = land_x + ret + 0.1 * (speed - 70.0) + 0.9 * (risk - MID_T) - hit;
+    let width = clamp(5.5 - 0.04 * judgment, 1.5, 4.5);
+    Some((spot, 1.0 / (1.0 + ((expected - spot) / width).exp())))
+}
+
+/// A fair catch of a kickoff short of this line is a touchback where the
+/// rule makes it one (college from 2018, the NFL in 2023).
+const FAIR_CATCH_LINE: f64 = 25.0;
+/// The return a kickoff returner expects from the room he has:
+/// `KO_RET_MAX` yards at most, half of it with `KO_RET_ROOM` × ln 2 yards
+/// of room (proposed, not confirmed).
+const KO_RET_MAX: f64 = 36.0;
+const KO_RET_ROOM: f64 = 20.0;
+/// The hit he sees coming: yards off his return for each yard the first
+/// cover man is closer than `KO_HIT_ROOM` when the ball comes down.
+const KO_HIT: f64 = 3.6;
+const KO_HIT_ROOM: f64 = 8.0;
 
 /// A punt from the kicking team's `los`. Everything in the receiving team's
 /// frame on the way out. `pressure` (0-1) is the moment's weight on the
