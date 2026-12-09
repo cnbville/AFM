@@ -14,8 +14,10 @@ use std::collections::HashMap;
 use super::network::{Favour, Other};
 use super::scene::{self, Kind, Pick, Scene, Who};
 use super::{Team, coach_link, player_link};
+use crate::calendar::infractions::{Body, RuleId};
 use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness, Weekday};
 use crate::world::coach::{Employer, Role};
+use crate::world::infractions::{self, Channel, Forum, Org, Party, Penalty};
 use crate::world::season::key_uniform;
 use crate::world::{Division, Stage, World};
 
@@ -26,9 +28,13 @@ pub struct Backchannel {
     pub sold: Vec<Sold>,
     /// Players you placed with a friend (C16): they enter the next window.
     pub placed: Vec<Placed>,
-    /// Head coaches suspended for a ghost transfer: (program, season, the
-    /// interim who coaches those games).
-    pub suspended: Vec<(usize, i32, Option<usize>)>,
+    /// An older file's ghost transfer suspensions and C19 leaks waiting on
+    /// the league: moved to the one store on load (`infractions::ensure`),
+    /// never written.
+    #[serde(rename = "suspended", skip_serializing)]
+    pub(crate) old_suspended: Vec<(usize, i32, Option<usize>)>,
+    #[serde(rename = "cases", skip_serializing)]
+    pub(crate) old_cases: Vec<(usize, i32)>,
     /// Five-stars whose high school coach a college has hired or offered a
     /// job (C17), so each kid's coach is asked once.
     pub asked: Vec<u32>,
@@ -36,8 +42,6 @@ pub struct Backchannel {
     pub steered: Vec<Steered>,
     /// An agent's first word (C19): (player, club, league year).
     pub first: Vec<(u32, usize, i32)>,
-    /// Tampering that leaked (C19), waiting on the league: (club, year).
-    pub cases: Vec<(usize, i32)>,
     /// The last season a smaller school called you (C15).
     pub called: i32,
     /// The last year an agent or a trainer called (C18, C19).
@@ -165,7 +169,8 @@ pub(crate) fn bonds(w: &World) -> HashMap<(u32, usize), f64> {
 /// Whether a program's head coach sits out today's games (a ghost
 /// transfer's suspension).
 pub fn suspended(w: &World, prog: usize) -> bool {
-    w.folk.backchannel.suspended.iter().any(|s| s.0 == prog && s.1 == w.dates.season && w.today < half(s.1))
+    let season = w.dates.season;
+    infractions::suspensions(w, season).iter().any(|s| s.2 == prog && w.today < half(season))
 }
 
 /// Half the season: the first six Saturdays (proposed, not confirmed).
@@ -492,11 +497,17 @@ fn c15_answer(w: &mut World, s: &mut Scene, code: u32) {
                 _ => format!("{school} gave {name} a release to your school."),
             });
             if ghost {
-                ghost_risk(w, s, j, label);
+                let mut a = infractions::Act::new(w, RuleId::GhostTransfer, Org::Program(j), Party::You);
+                a.other = Some(Party::Player(id));
+                let act = infractions::act(w, a);
+                ghost_risk(w, s, j, label, act);
             }
         }
         152 => {
             let leak = roll(w, 0x152, id as u64 ^ (label as u64) << 32) < 0.125;
+            let mut a = infractions::Act::new(w, RuleId::Tampering, Org::Program(j), Party::You);
+            a.other = Some(Party::Player(id));
+            let act = infractions::act(w, a);
             {
                 let q = &mut w.people[i];
                 q.cal.lean = (q.cal.lean * 1.25 + 0.01).min(0.95);
@@ -522,9 +533,14 @@ fn c15_answer(w: &mut World, s: &mut Scene, code: u32) {
                         format!("{school} sues {mine} over {name}; {mine} settles for {}.", money(fine)),
                         Some(p),
                     );
+                    let mut case = infractions::Case::new(w, Forum::Court, Org::Program(j), Channel::Press)
+                        .ruled(w, vec![Penalty::Settlement { dollars: fine }]);
+                    case.yours = true;
+                    infractions::open(w, case, &[act]);
                     warm(w, -0.3);
                     s.outcome.push(format!("It leaked, and {school} sued. You settled for {}.", money(fine)));
                 } else {
+                    w.infractions.acts[act as usize].out = Some(Channel::Press);
                     warm(w, -0.2);
                     s.outcome.push(format!("It leaked. {school} won't forget it."));
                 }
@@ -545,7 +561,7 @@ fn c15_answer(w: &mut World, s: &mut Scene, code: u32) {
 /// for transfers from February 25, 2026, the head coach sits half the next
 /// season and the program pays 20% of its football budget; before that, an
 /// NCAA case that costs you standing.
-fn ghost_risk(w: &mut World, s: &mut Scene, j: usize, label: i32) {
+fn ghost_risk(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) {
     if roll(w, 0x153, s.a ^ (label as u64) << 32) >= 1.0 / 3.0 {
         return;
     }
@@ -556,7 +572,14 @@ fn ghost_risk(w: &mut World, s: &mut Scene, j: usize, label: i32) {
         if let Some(d) = w.finance.college.get_mut(j) {
             d.now.l[crate::world::finance::college::OTHER_COSTS] += fine as f32;
         }
-        w.folk.backchannel.suspended.push((j, label + 1, None));
+        let penalties = vec![
+            Penalty::Suspension { program: j, season: label + 1, interim: None },
+            Penalty::Fine { dollars: fine, who: None },
+        ];
+        let mut case =
+            infractions::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), Channel::Paper).ruled(w, penalties);
+        case.yours = true;
+        infractions::open(w, case, &[act]);
         news(
             w,
             Level::College,
@@ -569,9 +592,13 @@ fn ghost_risk(w: &mut World, s: &mut Scene, j: usize, label: i32) {
         s.outcome
             .push(format!("It came out. You're suspended for half of next season, and {mine} pays {}.", money(fine)));
     } else {
+        let mut case = infractions::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), Channel::Enforcement);
         if let Some(c) = you(w) {
             w.coaches[c].reputation = (w.coaches[c].reputation - 1.0).max(1.0);
+            case.penalties.push(Penalty::Standing { coach: Party::You, points: 1.0 });
         }
+        case.yours = true;
+        infractions::open(w, case, &[act]);
         news(
             w,
             Level::College,
@@ -1187,6 +1214,10 @@ fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
     super::talks::promise(w, super::talks::PromiseTo::Player(id), super::talks::PromiseKind::Start, 0);
     super::talks::promise(w, super::talks::PromiseTo::Player(id), super::talks::PromiseKind::Snaps, 0);
     w.folk.backchannel.steered.push(Steered { player: id, by: Other::Former(f), date: w.today, checked: false });
+    let mut a = infractions::Act::new(w, RuleId::UndueInfluence, Org::School(h), Party::You);
+    a.other = Some(Party::Player(id));
+    a.there.push(Party::Contact(Other::Former(f)));
+    let act = infractions::act(w, a);
     if let Some(k) = k {
         let x = &mut w.folk.network.contacts[k];
         x.shift(-1);
@@ -1195,9 +1226,15 @@ fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
     let name = w.people[i].name.clone();
     s.outcome.push(format!("{name} transferred to {to_name}. You promised him the job and the ball."));
     if ruled {
+        let mut penalties = vec![Penalty::SitOut { player: id }, Penalty::Sanction];
         if let Some(c) = you(w) {
             w.coaches[c].reputation = (w.coaches[c].reputation - 0.5).max(1.0);
+            penalties.push(Penalty::Standing { coach: Party::You, points: 0.5 });
         }
+        let mut case = infractions::Case::new(w, Forum::Rules(Body::Association), Org::School(h), Channel::Enforcement)
+            .ruled(w, penalties);
+        case.yours = true;
+        infractions::open(w, case, &[act]);
         news(
             w,
             Level::HighSchool,
@@ -1341,6 +1378,7 @@ fn c19_answer(w: &mut World, s: &mut Scene, code: u32) {
     let Some(Team::Nfl(t)) = Team::seat(w) else { return s.end() };
     let id = s.a as u32;
     let a = s.c as usize;
+    let a_idx = a;
     let Some(i) = super::person(w, id) else { return s.end() };
     let name = w.people[i].name.clone();
     let year = w.year;
@@ -1367,8 +1405,14 @@ fn c19_answer(w: &mut World, s: &mut Scene, code: u32) {
         ));
         // Talking terms before the market opens is tampering (P2): it can
         // leak (proposed, not confirmed: one time in ten).
+        let mut a = infractions::Act::new(w, RuleId::NflTampering, Org::Club(t), Party::You);
+        a.other = Some(Party::Player(id));
+        a.there.push(Party::Contact(Other::Agent(a_idx)));
+        let act = infractions::act(w, a);
         if roll(w, 0x191, id as u64 ^ (year as u64) << 32) < 0.1 {
-            w.folk.backchannel.cases.push((t, year));
+            let mut case = infractions::Case::new(w, Forum::Rules(Body::League), Org::Club(t), Channel::Press);
+            case.yours = true;
+            infractions::open(w, case, &[act]);
             news(
                 w,
                 Level::Nfl,
@@ -1388,13 +1432,29 @@ fn c19_answer(w: &mut World, s: &mut Scene, code: u32) {
 /// $250,000 and the general manager $50,000.
 fn league_rulings(w: &mut World) {
     let year = w.year;
-    let cases: Vec<usize> = w.folk.backchannel.cases.iter().filter(|c| c.1 == year).map(|c| c.0).collect();
-    w.folk.backchannel.cases.retain(|c| c.1 != year);
-    for t in cases {
+    let cases: Vec<usize> = w
+        .infractions
+        .cases
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.forum == Forum::Rules(Body::League) && !c.ruled && c.year == year)
+        .map(|(k, _)| k)
+        .collect();
+    for k in cases {
+        let Org::Club(t) = w.infractions.cases[k].at else { continue };
         crate::world::pro::trades::forfeit_pick(w, t, year + 1, 5);
         if let Some(c) = w.finance.nfl.get_mut(t) {
             c.now.l[crate::world::finance::nfl::BUSINESS] += 250_000.0;
         }
+        let today = w.today;
+        let case = &mut w.infractions.cases[k];
+        case.ruled = true;
+        case.decided = Some(today);
+        case.penalties = vec![
+            Penalty::Pick { year: year + 1, round: 5 },
+            Penalty::Fine { dollars: 250_000.0, who: None },
+            Penalty::Fine { dollars: 50_000.0, who: Some(Party::Gm(t)) },
+        ];
         let text = format!(
             "The league finds the {} tampered: they forfeit a {} fifth-round pick, the club is fined $250,000 and the general manager $50,000.",
             w.nfl[t].name,
@@ -1415,18 +1475,19 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     // A suspended head coach's games go to his interim.
     if m == 9 && dd == 1 {
-        for k in 0..w.folk.backchannel.suspended.len() {
-            let (p, s, _) = w.folk.backchannel.suspended[k];
-            if s == season && w.programs[p].sideline.is_none() {
+        for (k, n, p, _) in infractions::suspensions(w, season) {
+            if w.programs[p].sideline.is_none() {
                 let i = crate::world::staff::interim(w, p);
                 w.programs[p].sideline = i;
-                w.folk.backchannel.suspended[k].2 = i;
+                if let Penalty::Suspension { interim, .. } = &mut w.infractions.cases[k].penalties[n] {
+                    *interim = i;
+                }
             }
         }
     }
     if d == half(season) {
-        for &(p, s, i) in &w.folk.backchannel.suspended {
-            if s == season && i.is_some() && w.programs[p].sideline == i {
+        for (_, _, p, i) in infractions::suspensions(w, season) {
+            if i.is_some() && w.programs[p].sideline == i {
                 w.programs[p].sideline = None;
             }
         }
@@ -1434,7 +1495,6 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if m == 8 && dd == 1 {
         let b = &mut w.folk.backchannel;
         b.sold.retain(|s| s.label >= season - 1);
-        b.suspended.retain(|s| s.1 >= season - 1);
         b.first.retain(|f| f.2 >= w.year - 1);
         let today = w.today;
         b.placed.retain(|s| s.made.days_to(today) < 400);

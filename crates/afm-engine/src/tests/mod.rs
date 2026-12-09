@@ -71,6 +71,7 @@ mod hs_pool;
 mod hs_transfer;
 mod hunt;
 mod infractions;
+mod infractions_store;
 mod install_meet;
 mod jan1;
 mod job_change;
