@@ -22,6 +22,10 @@ pub enum Kind {
     Body { part: Part, v: [f64; 3], recruit: bool, cross: Option<Tend> },
     /// Ratings moved together, 15 points down and up.
     Rating(Vec<Attr>),
+    /// One man a team made a star, his ratings 15 points up, against the
+    /// league as drawn (the star rusher's pull on his partners): the low
+    /// arm is the untouched league.
+    Star(Vec<Attr>),
     /// A tendency at 4 and 16.
     Tend(Tend),
     /// His hidden consistency at 4 and 16.
@@ -250,6 +254,11 @@ impl Test {
     }
     fn spot(mut self, s: Spot) -> Test {
         self.who.spot = Some(s);
+        self
+    }
+    /// Only each team's first man at the position, as its staff lists him.
+    fn first(mut self) -> Test {
+        self.who.first = true;
         self
     }
 }
@@ -832,6 +841,40 @@ pub fn all() -> Vec<Test> {
         t("edge_upfield", "edge", "Upfield habit (4 / 16)", ed, Kind::Tend(Tend::Upfield))
             .chain(&["dl_press", "def_scr_yds", "def_ypc"])
             .sign(1.0),
+        // A star rusher's pull on his partners (gap test 2026-12-05, the
+        // double-team tally lane): each team's first edge alone gets 15
+        // points of Power Rush and Finesse Rush, so the other side's plan
+        // slides its help to him (`calling::make_plan`, `HELP_GAP`), and the
+        // rows read his line mates first. A double team is ESPN's: two
+        // blockers for 0.4 s or more (`chart::Rep::double_team`). Real: an
+        // edge beside the most doubled tackle (Leonard Floyd beside Aaron
+        // Donald, 2020) was doubled on under 15% of his rushes
+        // (`data/real-world/double_teams.json`); nothing real sizes the
+        // partners' pressures.
+        t(
+            "edge_star",
+            "edge",
+            "One star edge (his team's first edge, Power and Finesse Rush +15): his line mates",
+            ed,
+            Kind::Star(vec![A::PowerRush, A::FinesseRush]),
+        )
+        .first()
+        .chain(&[
+            "pt_dbl",
+            "pt_dt_dbl",
+            "pt_edge_press",
+            "pt_dt_press",
+            "pt_sack",
+            "dl_star",
+            "dl_dbl",
+            "dl_chip",
+            "dl_press",
+            "dl_sack",
+            "def_press",
+            "def_sack",
+            "def_epa_db",
+        ])
+        .sign(-1.0),
         // ---------------------------------------------------- linebacker
         t("lb_weight", "lb", "Weight (225 / 237 / 249 lb)", lb, drawn(Weight, [225.0, 237.0, 249.0]))
             .chain(&["tk_miss", "tk_yaco", "dl_run_shed", "cv_cmp", "cv_ypt", "tk_far"])
