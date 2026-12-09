@@ -1614,6 +1614,56 @@ Tried and dropped (NFL, seed 1):
 
 Still off (`GAPS.md`): fumbles go out of bounds less than half as often as real (3.8%, real 8.5%: plays seldom end near the sideline, designed runs out of bounds 1.1% against 5.5%); the defense gets 46% of sack fumbles (real 50%) and the passer 21% (15%); catch fumbles are run back 44% of the time (real 31%) and sacks' 22% (33%); fumbled snaps are lost 15% of the time (25%); a passer hit as he throws never fumbles (passes without a catch fumble 0.021 a team game, real 0.036, all on interception returns); a quarterback's designed runs fumble a third of the real rate (0.66%, real 2.12%); a muffed punt was still a roll until 2026-12-08 ("Muffed punts as live balls" below); a fumbled return the return team downs in its own end zone is a touchback, not a safety; and FBS runs back 0.021 a team game for scores against 0.044 real.
 
+## Who comes up with a strip sack (engine gaps item 22, 2026-12-08)
+
+Engine gaps item 22 of 2026-12-08 (from the `GAPS.md` entries with no proposed fix, agreed under Cain's rule of that day: don't ask what logic answers; not the 2026-11-17 audit's item 22, the rules at 0:00): fumbles' out-of-bounds share and who comes up with a strip sack should match real. The targets are nflverse 2021-25 from scrimmage, and for who came up with it, its players table with NGS's position first: nflverse lists many edge rushers as linebackers (Myles Garrett, Micah Parsons and Trey Hendrickson among them), so its own positions put a third of the line's recoveries on linebackers.
+
+What was wrong (`AFM_GAPS=1 match_check nfl`, 2,000 games on each of seeds 1-7, main and the lane on one build):
+
+- **The sacked passer got up with the rushers and chased the ball.** A passer stripped on a sack went down 0.4-0.9 s, as a runner hit in the open does, and was after it 0.55 s on. He came up with 19.0% of his strip sacks (real 15.3%), on main a mean 2.8 yards from the spot (real 1.7; 38% of real passers' own recoveries are at the yard where it came out). Real passers cover it where it fell, under the man who sacked them, or not at all.
+- **Linemen saw a ball behind them.** A man's eyes follow his feet (`step`), so a pass blocker in his set, whose feet go backward, saw the pocket behind him; and within 0.8 yards a man fell on a ball he had never seen come out. His linemen came up with 32.0% of strip sacks (real 21.3%) and 29.0% of fumbled snaps (real 0.8%).
+- So the defense came up with 41.6% of strip sacks (real 50.3%), lost 39.7% of the time (real 51.0%), and ran back 20.1% of its recoveries (real 32.7%).
+
+What changed (every size proposed, not confirmed; the formulas are in `docs/reference/how-it-works/match-engine.md`, "Fumbles"):
+
+- **A strip sack buries the passer** (`game/sim.rs`, `fumble_going`; `LOOSE_FIND_SACKED`, `SACKED_DOWN`). Stripped on a sack or in his throwing motion, the passer lands where the ball left his hands and reaches for it as he lands, 0.2 s on, then stays down 0.8-1.8 s under the man who sacked him. A runner hit in the open keeps his 0.4-0.9 s and 0.55 s.
+- **Eyes at a loose ball** (`loose_seen`, `in_view`). A man in a block has his eyes on his man, and a blocker out of one on the man he is going to block, or upfield with nobody to block. Everyone else sees where he faces, as before. Only the loose ball reads it; every other read of a man's eyes is unchanged.
+- **Nobody goes for a ball he doesn't know is out** (`loose_grab`). Within 0.8 yards a man used to go for it at once, seen or not; now he goes once he has seen it come out, or 0.6 s later with his back to it, as a man farther off does. The man who lost it always knows.
+- **Tools.** `AFM_GAPS=1 match_check` prints who came up with each kind by group (himself, his line, his other teammates, the defensive line, linebackers, the secondary, out of bounds) beside the real table in its comment (`real_groups.py`, in the project folder at `afm/item22-fumbles/` with the other scripts).
+
+NFL, 2,000 games on each of seeds 1-7, against nflverse 2021-25:
+
+| NFL, from scrimmage | main | after | real |
+|---|---|---|---|
+| strip sacks lost | 39.7% | 52.7% | 51.0% |
+| strip sacks: the defense / the passer / a teammate / out of bounds | 41.6 / 19.0 / 39.2 / 0.2% | 55.4 / 14.5 / 29.9 / 0.2% | 50.3 / 15.3 / 30.5 / 3.8% |
+| strip sacks by group: himself, his line, his other teammates, the defensive line, linebackers, the secondary | 19.0, 32.0, 6.9, 31.9, 7.2, 2.8% | 14.5, 23.6, 6.1, 42.0, 9.6, 3.9% | 15.3, 21.3, 9.1, 34.6, 10.3, 5.6% |
+| the defense's strip-sack recoveries advanced / 10+ yards | 20.1 / 8.2% | 36.7 / 13.2% | 32.7 / 14.7% |
+| strip sacks returned for a score | 3.2% | 5.9% | 5.7% |
+| fumbled snaps lost; the defense / himself / a teammate | 15.3%; 15.4 / 28.9 / 55.7% | 21.5%; 21.7 / 33.3 / 45.1% | 24.7%; 23.7 / 37.4 / 36.4% |
+| fumbled snaps by his linemen | 29.0% | 17.6% | 0.8% |
+| designed runs: the defense / himself / a teammate | 54.6 / 13.6 / 30.1% | 55.5 / 13.7 / 29.1% | 56.4 / 18.5 / 19.3% |
+| catches: the defense / himself / a teammate / out of bounds | 54.6 / 23.2 / 10.7 / 11.5% | 53.7 / 24.6 / 10.8 / 10.9% | 48.8 / 15.6 / 16.6 / 19.0% |
+| all fumbles out of bounds | 4.4% | 4.2% | 8.5% |
+| fumbles lost a team game | 0.374 | 0.409 | 0.447 |
+| fumble return touchdowns a team game | 0.0209 | 0.0259 | 0.032 |
+| points a team game | 26.70 | 26.80 | 22.51 |
+
+Strip sacks' defense is 5 points over real, and the out of bounds 3.6 under: real sacks end out of bounds 2.4% of the time and no engine sack comes out within 8 yards of the sideline (the pocket's, below), so the balls that would roll out go to the defense. With them out it would be about 52%. The line comes up with 42.0% against 34.6%, the linebackers and the secondary a little under. The 0.10 points a team game are 1.2 standard errors (the arms play different games once a ball comes out differently).
+
+FBS (2,000 games on seeds 1 and 2): strip sacks lost 38.6% to 51.7%, the defense / the passer / a teammate 39.9 / 19.3 / 40.6% to 53.9 / 13.6 / 32.3%; fumbles lost 0.386 to 0.422 a team game (real, FBS against FBS in 2023, 0.43); return touchdowns 0.0221 to 0.0259 (real 0.044); points 25.64 to 25.90. The defense runs back 47.6% of its strip-sack recoveries (main 26.5%): in college a man who falls on it is down, so he picks it up whenever he is first to it (`LOOSE_RACE`). High school (1,000 games on seeds 1 and 2): strip sacks lost 43.7% to 50.4%, the passer 18.5% to 12.4%; fumbles lost 0.307 to 0.316 a team game; return touchdowns 0.0165 to 0.0217; points 20.48 to 20.45. Blocked kicks play on the same loose ball and are unchanged within noise (blocked punts returned for a score 12.3-16.3% a seed on main, 11.7-15.3% after).
+
+Measured again on one build with the kickoff fair catch (engine gaps item 19), the kick fouls lane (item 21, not merged yet) and an earlier head of the muffed punt lane (item 20; a muff runs through the same loose ball), NFL, 2,000 games on seeds 1-7: strip sacks lost 41.3% to 53.3%, and the kicking team comes up with 37.2% of muffs before and 38.4% after (real 36.1%), the same within noise. Kneels and the two-minute warning (item 27), goal-line runs (item 12), the throw's miss, the value model gaps and the muffed punt lane as merged came in by merges and were not measured again.
+
+Tried and dropped (NFL, 2,000 games on seeds 1 and 2, with temporary knobs and a per-fumble read-out):
+
+- **The ball off the passer's own hands, not the pile.** A strip sack's ball goes off with the passer and rusher's pile (`sack_check`), so with the rusher coming from in front, 53% of recoveries are behind the spot and 23% ahead of it (real 38% and 39%). Starting it from the passer's own way put 40% behind and 32% ahead, but the ball then travelled less (6 yards or more from the spot 8% of the time, real 19%) and the defense's share hardly moved (42.6%, main 40.6%). The pile is physics; where the rushers come from is the pass rush's, in a parallel lane, so the ball keeps the pile.
+- **The passer down 0.8-1.8 s and finding it 0.55 s on:** the defense 55.9%, the passer 6.1% (real 15.3%). Reaching for it on the next tick: the passer 23.9%. Two ticks, kept: 14.5%.
+- **Every fumbler down under his tacklers** (a runner and a catcher too): the catcher's own share fell toward real (18.2%), but the defense ran back 58% of catch fumbles (real 31%): with the catcher down, the defense's first man has room and picks it up. Left in `GAPS.md`.
+- **A man with his back to it finding out 0.9 s later** (0.6 kept): strip sacks' teammates 32.1%, but the defense ran back 39.5%.
+
+Still off (`GAPS.md`): fumbles go out of bounds half as often as real, and the loose ball isn't why: from where it comes out near the sideline it goes out (on main, catch fumbles within 3 yards of it went out 68% of the time, from 3-8 yards 21-48%, from 12 or more 0.4%), but too few come out there. Real catch fumbles go out about as often as real catches end out of bounds (19% and 21%; to the left and right 23% and 26%, the middle 5% and 4%), where the engine's catches end out at the real rate (22.4%) and only 10% of its catch fumbles come out within 3 yards of the line: 41% of its catches out of bounds step out untouched and 46% are pushed out by a roll at the tackle (fix list S6.2) with the carrier a mean 2.8 yards inside the line, so the drive that knocks a ball loose at the sideline never happens. 92% of designed runs' fumbles come out 12 yards or more from the sideline (runs end out of bounds 1.5%, real 5.3%), and no sack comes out within 8 yards of it. Catch fumbles are run back 41.9% of the time (real 31.3%), the catcher comes up with 24.6% (real 15.6%); designed runs' teammates 29.1% (real 19.3%); linemen still come up with 17.6% of fumbled snaps (real 0.8%), and a quarterback goes on with a pass after 23% of his fumbled snaps (real 1%).
+
 ## Each level's rule book and the flags (engine gaps lane EG5, 2026-11-18)
 
 Engine gaps items 23-28 (`docs/design/engine-gaps.md`): penalty yards and first downs by level, state and era, half the distance near the goal lines, kick rules by level, ineligible downfield (minor bug 406), pass interference at the real rate and size, the fouls the engine lacked, and illegal blocks in the back, which ran about ten times real. Cain agreed to the engine gaps on 2026-11-17 and gave full proxy; every size below is proposed, not confirmed. How each piece works is on the how-it-works page (`docs/reference/how-it-works/match-engine.md`, "Penalties", the pass rush, the throw and the catch).
