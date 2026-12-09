@@ -1260,6 +1260,8 @@ pub(crate) fn here_card(w: &World) -> Value {
                 "good": m.good,
                 "hard": m.hard,
                 "trusts_you": m.trusts_you,
+                // You stopped for him here (lane CD2, `people_check_in`).
+                "checked": m.checked,
             })
         })
         .collect();

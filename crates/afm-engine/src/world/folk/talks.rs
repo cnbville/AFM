@@ -1687,6 +1687,21 @@ pub fn start_talk(w: &mut World, id: u32, subject: Subject) -> Result<u32, Strin
 /// Opens a one-on-one on a subject or one of his talking points (a chip's
 /// key, `Topic::from_key`).
 pub fn start_talk_on(w: &mut World, id: u32, topic: Topic) -> Result<u32, String> {
+    open_one_on_one(w, id, topic, None)
+}
+
+/// A check-in (mentoring day lane CD2, `check_in`): a one-on-one held where
+/// you are, short, at no talk hour. Bit of `Scene.c`.
+pub const CHECK_IN: i64 = 1 << 40;
+
+/// Whether a scene is a check-in.
+pub fn is_check_in(s: &Scene) -> bool {
+    s.kind == Kind::OneOnOne && s.c & CHECK_IN != 0
+}
+
+/// Opens a one-on-one with him: in your office at an hour of your week,
+/// or, as a check-in at `place`, where you are and at no hour.
+pub(crate) fn open_one_on_one(w: &mut World, id: u32, topic: Topic, check: Option<String>) -> Result<u32, String> {
     let Some(i) = super::person(w, id) else { return Err("No such player.".into()) };
     let team = Team::seat(w).ok_or("You have no team.")?;
     if !team.roster(w).contains(&i) {
@@ -1695,13 +1710,19 @@ pub fn start_talk_on(w: &mut World, id: u32, topic: Topic) -> Result<u32, String
     if let Some(s) = w.folk.scenes.iter().find(|s| !s.done && s.kind == Kind::OneOnOne && s.a == id as u64) {
         return Ok(s.id);
     }
-    if !spend(w, 1.0) {
+    if check.is_none() && !spend(w, 1.0) {
         return Err("Your week is full: no hours left for one-on-ones until Monday.".into());
     }
-    let mut s = Scene::new(Kind::OneOnOne, w.today, format!("One-on-one with {}", w.people[i].name));
+    let title = if check.is_some() { "Checking in with" } else { "One-on-one with" };
+    let mut s = Scene::new(Kind::OneOnOne, w.today, format!("{title} {}", w.people[i].name));
     s.a = id as u64;
     s.b = topic.code();
     s.stops = false;
+    if let Some(place) = check {
+        s.c |= CHECK_IN;
+        s.place = place;
+        return Ok(scene::add(w, s));
+    }
     s.place = match team {
         Team::High(_) => "The coaches' office, after school".into(),
         Team::Nfl(_) | Team::Other(_) => "Your office at the facility".into(),
@@ -4413,8 +4434,13 @@ fn keep_made(w: &mut World, s: &mut Scene, id: u32) {
 pub(crate) fn finish_talk(w: &mut World, s: &mut Scene, id: u32) {
     keep_made(w, s, id);
     // A week of contact with you, and being there for a hard moment of his
-    // still waiting on you (coach and player bonds).
-    super::bonds::sat_down(w, id);
+    // still waiting on you (coach and player bonds); a check-in half a week
+    // and your word on class (mentoring day lane CD2).
+    if is_check_in(s) {
+        super::check_in::finished(w, s, id);
+    } else {
+        super::bonds::sat_down(w, id);
+    }
     let (dt, dm) = (s.f[0], s.f[1]);
     mood_event(w, id, Reason::Talk, dm);
     let name = super::person(w, id).map_or_else(String::new, |i| w.people[i].name.clone());

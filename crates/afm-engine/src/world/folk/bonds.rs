@@ -91,8 +91,9 @@ pub struct Bond {
     pub met: Met,
     /// Bit 0: a hard moment shared (the top stage needs one).
     pub flags: u8,
-    /// Extra weeks of contact owed this week: each talk with you counts a
-    /// full week (section 5).
+    /// Extra contact owed this week, in half weeks: each talk with you
+    /// counts a full week (section 5, two halves), a check-in half of one
+    /// (mentoring day lane CD2).
     pub extra: u8,
     /// Weeks they have worked together.
     pub weeks: u16,
@@ -755,7 +756,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
                         {
                             contact *= room(rooms[j][Group::of(p.player.position) as usize]);
                         }
-                        contact += b.extra as f32;
+                        contact += b.extra as f32 / 2.0;
                         b.extra = 0;
                         b.weeks = b.weeks.saturating_add(1);
                         // Trust: his head coach's is the built one; any
@@ -876,15 +877,44 @@ pub(crate) fn sat_down(w: &mut World, id: u32) {
     let Some(me) = you(w) else { return };
     let today = w.today;
     w.folk.bonds.talked.insert(id, today);
-    if let Some(b) = w.folk.bonds.get_mut(id, me) {
-        b.extra = b.extra.saturating_add(1).min(4);
+    owe(w, id, me, WEEK);
+    be_there(w, id);
+}
+
+/// A full week of contact, in `Bond::extra`'s half weeks; at most four
+/// weeks owed.
+const WEEK: u8 = 2;
+const OWED: u8 = 4 * WEEK;
+
+fn owe(w: &mut World, id: u32, c: usize, halves: u8) {
+    if let Some(b) = w.folk.bonds.get_mut(id, c) {
+        b.extra = b.extra.saturating_add(halves).min(OWED);
     }
+}
+
+/// Being there for any hard moment of his still waiting on you (three
+/// weeks).
+fn be_there(w: &mut World, id: u32) {
+    let today = w.today;
     let due: Vec<Waiting> =
         w.folk.bonds.waiting.iter().copied().filter(|x| x.id == id && x.on.days_to(today) <= 21).collect();
     w.folk.bonds.waiting.retain(|x| x.id != id);
     for x in due {
         moment(w, x.id, x.coach as usize, x.there, x.up);
     }
+}
+
+/// A check-in with you ended (mentoring day lane CD2, `check_in`): half a
+/// week of contact when it `counts` (once a man a week), and being there
+/// for a hard moment still waiting on you.
+pub(crate) fn checked_in(w: &mut World, id: u32, counts: bool) {
+    let Some(me) = you(w) else { return };
+    let today = w.today;
+    w.folk.bonds.talked.insert(id, today);
+    if counts {
+        owe(w, id, me, 1);
+    }
+    be_there(w, id);
 }
 
 /// A one-on-one with you where something personal landed (personal talk,
@@ -898,18 +928,14 @@ pub(crate) fn personal(w: &mut World, id: u32) {
         return;
     }
     w.folk.bonds.personal.insert(id, today);
-    if let Some(b) = w.folk.bonds.get_mut(id, me) {
-        b.extra = b.extra.saturating_add(1).min(4);
-    }
+    owe(w, id, me, WEEK);
 }
 
 /// His position coach had the talk you handed over (`talks::hand`): a week
 /// of contact with him.
 pub(crate) fn staff_talk(w: &mut World, id: u32, c: Option<usize>) {
-    if let Some(c) = c
-        && let Some(b) = w.folk.bonds.get_mut(id, c)
-    {
-        b.extra = b.extra.saturating_add(1).min(4);
+    if let Some(c) = c {
+        owe(w, id, c, WEEK);
     }
 }
 
@@ -1307,9 +1333,12 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     if d.weekday() == crate::calendar::Weekday::Mon {
         week(w, d);
+        // Walked past (mentoring day lane CD2), at your seat.
+        super::check_in::week(w, d);
     }
     if d.month() == 7 && d.parts().2 == 1 {
         year(w);
+        super::check_in::year(w);
     }
 }
 
