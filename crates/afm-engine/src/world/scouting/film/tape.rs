@@ -1215,29 +1215,15 @@ pub(crate) fn job_on(
             .count()
             >= 2
     });
-    // The gunners are the punt team's two men nearest the catch when the
-    // ball comes down; a jammer is on one of them.
-    let paired = r.kind == PlayType::Punt && r.returner != Some(me) && {
-        let f = &fr[0];
-        let catch = f.players.iter().find(|x| r.returner == Some(x.0)).map(|x| (x.1, x.2));
-        let d2 = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2);
-        let mut cover: Vec<(f32, usize)> = f
-            .players
-            .iter()
-            .enumerate()
-            .filter(|(_, x)| pos_of(x.0).is_some_and(|o| o.0 == r.offense))
-            .filter_map(|(k, x)| catch.map(|c| (d2(c, (x.1, x.2)), k)))
-            .collect();
-        cover.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let gunners: Vec<usize> = cover.iter().take(2).map(|x| x.1).collect();
-        if r.offense == side {
-            gunners.contains(&mi)
-        } else {
-            gunners
-                .iter()
-                .any(|&g| d2((f.players[g].1, f.players[g].2), (f.players[mi].1, f.players[mi].2)) < 2.5 * 2.5)
-        }
-    };
+    // The gunners and the jammers on them: the punt team's two split men
+    // and the return team's two men on them, whose release and press the
+    // engine reads on every punt (`kicking::punt`, the release and the
+    // cover gap: `kick_on[1..=2]` and `ret_on[1..=2]`, the record's
+    // `on_field` order on a punt). Two of theirs nearest the catch in the
+    // frames was a guess that took any man near a gunner for a jammer.
+    let paired = r.kind == PlayType::Punt
+        && r.returner != Some(me)
+        && r.on_field[usize::from(r.offense != side)].iter().skip(1).take(2).any(|&x| x == me);
     let behind = match release {
         Some(k) if role == Role::Passer => fr[k].players.get(mi).map_or(0.0, |x| (x.1 as f64 - los).abs() as f32),
         _ => 0.0,
