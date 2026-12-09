@@ -79,8 +79,10 @@ fn a_kept_game_plays_back_as_film() {
         let frames = f.len() / stride;
         assert!(frames >= 20, "play {n} ({}) has {frames} frames", p["kind"]);
         *kinds.entry(p["kind"].as_str().unwrap().to_string()).or_insert(0) += 1;
-        // A scrimmage snap's eleven never wear one number twice.
-        let kick = ["Kickoff", "Punt", "FieldGoal", "ExtraPoint"].contains(&p["kind"].as_str().unwrap());
+        // A scrimmage snap's eleven never wear one number twice. A kick's
+        // units are a kick's whether the play stood or a flag wiped it out.
+        let kick = ["Kickoff", "Punt", "FieldGoal", "ExtraPoint"].contains(&p["kind"].as_str().unwrap())
+            || (p["kind"] == "NoPlay" && afm_engine::game::stats::kick_call(p["call"].as_str().unwrap_or("")));
         for side in p["on"].as_array().unwrap().iter().filter(|_| !kick) {
             let mut on: Vec<u64> = side.as_array().unwrap().iter().map(|id| number[&id.as_u64().unwrap()]).collect();
             let men = on.len();

@@ -8,6 +8,22 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.852 (9 Dec, shipped): strip sacks: the passer buried under the rusher, blockers' eyes on their man (engine gaps item 22) (PR #890), high school points a play: team lines, kicks and drives against MaxPreps' (engine gaps topic F) (PR #901), the passer's movement under pressure: the step up, the slide and the break-out (the pocket lane) (PR #897)
+**TLDR:** 3 changes ship together. Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time. High school points a play: team lines, kicks and drives against MaxPreps' (engine gaps topic F) Plus 1 more below.
+- Strip sacks: the passer buried under the rusher, blockers' eyes on their man (engine gaps item 22) (PR #890): Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time.
+- A quarterback stripped on a sack grabs for the ball as he lands, but can't chase it with a rusher on top of him. (PR #890)
+- Linemen in pass protection no longer fall on a ball behind their backs they never saw come out. (PR #890)
+- Defenders scoop and run back more strip sacks, and a few more go the distance. (PR #890)
+- Fumbled snaps go to the defense a little more often, as in real games. (PR #890)
+- High school points a play: team lines, kicks and drives against MaxPreps' (engine gaps topic F) (PR #901): no summary in the PR
+- The passer's movement under pressure: the step up, the slide and the break-out (the pocket lane) (PR #897): Quarterbacks now move in the pocket the way real ones do: they step up, slide away from the rush and break out when it closes, so pressure ends in more scrambles, throwaways and escapes, and a poised passer with good pocket feel shows it.
+- A passer steps up under an edge rusher and slides away from pressure up the middle. (PR #897)
+- When the pocket caves he breaks out to the open side, if he's quick enough to get there first. (PR #897)
+- A passer who slips a sack can spin out and keep the play alive. (PR #897)
+- Pocket feel decides how early he moves; poise decides whether his eyes stay downfield while he does. (PR #897)
+- More scrambles and throwaways, and the slower passers take more sacks. (PR #897)
+- Look at: the play-by-play of a game with a strip sack, and the fumbles lost in your season stats. (PR #890) a game's play-by-play for scrambles and throwaways, and how your quarterback's pocket presence and composure change his sacks. (PR #897)
+
 ## 0.2.849 (9 Dec, shipped): a better passer or back never costs points: the free man's wait, the feed and the zone read's throw (value model gaps) (PR #898), muffed punts are live balls at the real rate (PR #886), families choose a high school for football at 14 (HS2) (PR #902)
 **TLDR:** 3 changes ship together. Quarterbacks who can run and backs who can catch now help their team the way they should. A fast or calm passer no longer gives away sacks for nothing, and college zone reads keep their quick throw. A muffed punt is now a real scramble for the ball, and it happens about as often as in the NFL. Watch for the punting team pouncing on a dropped punt deep in your end. Plus 1 more below.
 - A better passer or back never costs points: the free man's wait, the feed and the zone read's throw (value model gaps) (PR #898): Quarterbacks who can run and backs who can catch now help their team the way they should. A fast or calm passer no longer gives away sacks for nothing, and college zone reads keep their quick throw.

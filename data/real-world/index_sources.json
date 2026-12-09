@@ -1300,6 +1300,14 @@
     "T3",
     "G7"
    ]
+  },
+  "infractions.json": {
+   "source": "NCAA Infractions Annual Reports 2023-24 and 2024-25 and the Level III standard penalties (the NCAA's own PDFs on ncaaorg.s3.amazonaws.com), Inside the Infractions Process 2025 as read in the design round, and the decisions and rulings named in each case",
+   "years": "1987-2026",
+   "level": "college, high school, NFL",
+   "status": "sourced",
+   "holes": "football's cases by year from LSDBi not pulled (web.ncaa.org blocked from the cloud); Figure 19-1's penalty ranges not pulled; the 2001-2010 FBS count read through a search summary",
+   "areas": []
   }
  },
  "in_code": [
