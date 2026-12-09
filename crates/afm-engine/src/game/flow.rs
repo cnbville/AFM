@@ -4014,6 +4014,7 @@ impl<'a> Game<'a> {
         r.inside20 = false;
         r.returner = None;
         r.return_yards = 0.0;
+        r.fumble = None;
         r.recovered = None;
         r.tacklers.clear();
         r.missed_tackles.clear();
