@@ -94,12 +94,16 @@ fn frames_carry_poses_actions_and_ball_height() {
             let kick = matches!(rec.kind, PlayType::Kickoff | PlayType::Punt)
                 || (matches!(rec.kind, PlayType::FieldGoal | PlayType::ExtraPoint) && rec.blocked)
                 || crate::game::stats::kick_no_play(rec);
-            // A returned punt's frames start at its catch, its distance
-            // short of its line: the film room draws a punt a flag wiped
-            // out, whose book keeps no distance, from the line.
+            // A fielded punt's frames start with its returner at the catch,
+            // its distance short of its line, whoever has the ball (a muffed
+            // one's is loose off his hands, engine gaps item 20): the film
+            // room draws a punt from its line, and one a flag wiped out
+            // keeps no distance in the book.
             if rec.kind == PlayType::Punt && !rec.blocked {
-                let off = frames[0].ball.x + rec.kick_distance - rec.yardline_100;
-                assert!(off.abs() < 0.5, "play {}: the return starts {off:.1} yards off the punt's line", rec.n);
+                let id = rec.returner.expect("a filmed punt that wasn't blocked was fielded");
+                let at = frames[0].players.iter().find(|p| p.0 == id).expect("the returner is on the film").1 as f64;
+                let off = at + rec.kick_distance - rec.yardline_100;
+                assert!(off.abs() < 0.5, "play {}: the returner starts {off:.1} yards off the punt's line", rec.n);
             }
             if kick {
                 kicks += 1;

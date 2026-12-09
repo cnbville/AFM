@@ -898,15 +898,22 @@ impl Film {
     fn kick_clip(&self, r: &PlayRecord, frames: &[Frame]) -> Clip {
         let first = &frames[0];
         let ids: Vec<u32> = first.players.iter().map(|p| p.0).collect();
-        let returner = self.team_of_frame(first, r);
+        // The frames are in the frame of the side listed first, the
+        // engine's side 0: the return team on a return and the kicking team
+        // on a blocked kick (`kicking::run_return`, `blocked_live`), whoever
+        // has the ball (a muffed punt's frames start with it loose).
+        let returner =
+            first.players.first().and_then(|p| self.side_of(p.0)).unwrap_or_else(|| self.team_of_frame(first, r));
         let catch = (first.ball.x, first.ball.y);
-        // A punt a flag wiped out keeps no distance in the book, as the
-        // play-by-play keeps none for a no-play: it came from the record's
-        // own line, where every punt's catch plus its distance is (the
-        // return team's frame, `kicking::punt`'s `from`).
-        let distance = if r.kind == PlayType::NoPlay { (r.yardline_100 - catch.0).max(0.0) } else { r.kick_distance };
-        let kick_x = (catch.0 + distance).min(100.0);
         let punt = r.kind == PlayType::Punt || r.call == KICK_PUNT_FLAG;
+        // A fielded punt came from the record's own line, its catch plus
+        // its distance (the return team's frame, `kicking::punt`'s `from`):
+        // one a flag wiped out keeps no distance in the book, as the
+        // play-by-play keeps none for a no-play, and a muffed one's frames
+        // start a tick after the catch. A blocked one keeps none.
+        let fielded = punt && returner != r.offense.min(1);
+        let distance = if fielded { (r.yardline_100 - catch.0).max(0.0) } else { r.kick_distance };
+        let kick_x = (catch.0 + distance).min(100.0);
         let from = if punt { kick_x + 14.0 } else { kick_x };
         let hang = if punt { 3.9 + (distance - 40.0) * 0.02 } else { 3.6 + (distance - 55.0) * 0.02 }.clamp(2.8, 4.8);
         // Pre-kick: the punt snap or the kicker's approach.
