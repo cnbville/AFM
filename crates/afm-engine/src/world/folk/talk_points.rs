@@ -1449,7 +1449,7 @@ fn with_bank_answers(w: &World, i: usize, p: &Point, mut q: Question) -> Questio
 pub fn job_question(w: &World, i: usize) -> Option<Question> {
     let Some(super::Team::College(j)) = super::Team::seat(w) else { return None };
     let k = w.programs.get(j)?.head_coach?;
-    if !claims::hot_seat(w, k) {
+    if !crate::world::staff::hot_seat::on(w, k) {
         return None;
     }
     let id = w.people[i].player.id;

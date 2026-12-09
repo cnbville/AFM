@@ -329,7 +329,7 @@ pub(crate) fn take_over(w: &mut World, t: usize, next: Next, why: Why) {
     // much he means to run things, a trustee or a board where it stood.
     let s = sweep(came, o.meddling);
     o.trust = old_traits.trust + s * (INHERITED_TRUST - old_traits.trust);
-    // The league table's owner rating (spending, patience with the coach)
+    // The league table's owner rating (spending; his patience with the coach is `patience` above)
     // is his too: a family's leans toward the parent's, a trustee keeps it.
     let rating = crate::league::new_staff_rating(&mut rng);
     if let Some(team) = w.nfl.get_mut(t) {

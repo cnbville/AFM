@@ -678,8 +678,7 @@ pub fn life(w: &World, who: Who) -> Vec<String> {
                 {
                     let title = if s.state_title { ", state champions" } else { "" };
                     v.push(format!("{}-{} last season{title}", s.wins, s.losses));
-                    let bad = w.high_schools[h].seasons.iter().rev().take(3).filter(|s| s.wins < s.losses).count();
-                    if j.role == Role::HeadCoach && bad >= 3 {
+                    if crate::world::staff::hot_seat::on(w, c as usize) {
                         v.push("on the hot seat".into());
                     }
                 }
