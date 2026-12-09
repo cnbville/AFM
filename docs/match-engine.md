@@ -4043,6 +4043,8 @@ What a faster passer does now (the same twins, a team game): at the NFL sacks +0
 
 League totals (`match_check`, 2,000 games a level, seed 11, main against this lane): NFL points 25.85 to 25.86, sacks 1.79 to 1.76, scrambles 0.66 to 0.63, the backs' share of targets 0.126 to 0.118 (real 0.181); FBS points 25.30 to 25.94, sacks 1.76 to 1.86, RPO share of snaps 0.085 to 0.101, the backs' share 0.122 to 0.111; high school points 21.86 to 21.92, RPO share 0.073 to 0.082, the backs' share 0.129 to 0.120.
 
+The tape: this lane merged with main c000c8f (the throw's miss, the goal-line runs, high school rosters) tipped one row of `tape_check hs 16 11` (`tests::tape_cues`): an edge's Flexibility changed 55% of his snaps and the tape showed it on 49% of them. The engine reads an edge's bend on every rush he keeps contain on, whatever his move (`Sim::engage`'s `EDGE_GETOFF_BEND`, `sack_check`'s `bend_reach`), and the tape showed it only on his speed moves. The kick fouls lane (engine gaps item 21) records who kept contain for the same row (`PlayRecord::contain`), so this lane takes that record and the tape's read of it byte for byte (`game/scrimmage.rs`, `game/stats.rs`, `game/flow.rs`; `world/scouting/film/tape.rs`, `cues_of`). Only the tape reads it, so no game changes.
+
 What is left (`GAPS.md`):
 
 - A faster college passer's offense still gives back part of what his runs gain: at FBS 30 points of Speed add 4.1 designed runs a game for +0.48 expected points, but his dropbacks lose 0.41: 0.15 fewer RPO throws (-0.17; the QB power his lean calls carries no RPO), and scrambles that take the place of throws and gain little at FBS (-0.10 expected points a scramble on the typical team, the NFL's +0.15).
