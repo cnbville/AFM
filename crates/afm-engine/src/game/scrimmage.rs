@@ -1228,6 +1228,19 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             let fake_block =
                 pass.as_ref().and_then(|ps| ps.fake.as_ref()).filter(|fk| fk.route == Route::Block).map(|fk| fk.man);
             chart_rush(&mut sim, off_n, &slot_of, by, fake_block);
+            // Each lineman's feel for the limit on a play fake, as on an RPO
+            // (`RPO_FEEL`, `RPO_IQ`): he shows the run up to it
+            // (`line_work`; engine gaps item 24).
+            if fake_back.is_some() {
+                for i in 0..off_n {
+                    if !is_line(sim.agents[i].label) {
+                        continue;
+                    }
+                    let fiq = sim.agents[i].a(Attr::FootballIq)
+                        - super::synthetic::typical_starter(sim.level, sim.player(i).position, Attr::FootballIq);
+                    sim.hold_slip[i] = sim.rng.normal(0.0, RPO_FEEL) - RPO_IQ * fiq;
+                }
+            }
             // His hot (lane EG7): the men the protection leaves free at the
             // snap, who he knows are coming when he read them.
             let hot = if pass.is_some() { hot_men(&mut sim, s, off_n, qb, &slot_of, fake_block.flatten()) } else { 0 };
@@ -2019,6 +2032,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             // is free again.
                             let me = sim.agents[i].pos;
                             let star = sim.help_on;
+                            let boot_line = is_line(sim.agents[i].label)
+                                && pass.as_ref().is_some_and(|p| p.fake.is_some() && p.concept.drop == Drop::Boot);
                             let spoken = |d: usize| {
                                 Some(d) != star
                                     && (0..off_n).any(|o| {
@@ -2057,6 +2072,14 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                     .iter()
                                     .enumerate()
                                     .filter(|(_, e)| !e.over && e.pass && e.helper.is_none())
+                                    // On the boot the line shows the run
+                                    // away from the roll: a lineman with no
+                                    // man of his own climbs to the second
+                                    // level as the run would (`line_work`)
+                                    // and helps only on the plan's star or a
+                                    // block the rusher is winning (engine
+                                    // gaps item 24).
+                                    .filter(|(_, e)| !(boot_line && Some(e.defender) != star && e.w <= LATE_HELP))
                                     // Out of reach on the square (`sq_lt`)
                                     // he is dropped without the root; the
                                     // others keep the distance `dist` gives.
@@ -2079,6 +2102,18 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                         let dp = sim.agents[sim.eng[k].defender].pos;
                                         sim.go_to(i, dp, 0.8);
                                     }
+                                } else if let Some(spot) = is_line(sim.agents[i].label)
+                                    .then(|| line_work(&sim, i, pass.as_ref(), off_n, los, by, t))
+                                    .flatten()
+                                {
+                                    // He shows the run on a play fake, short
+                                    // of his book's limit by his own feel
+                                    // for it (`line_work`).
+                                    let stop = edge + sim.hold_slip[i];
+                                    let gap = v2(spot.x.min(stop), spot.y) - me;
+                                    let pace = sim.agents[i].vmax * SHOW_PACE;
+                                    let want = if gap.len() > 0.6 { gap.norm().scale(pace) } else { gap.scale(3.0) };
+                                    sim.steer(i, hold_at(want, me.x, stop, sim.agents[i].brake()));
                                 } else {
                                     let hold = v2(los - 1.5, me.y);
                                     sim.go_to(i, hold, 0.5);
@@ -4510,6 +4545,51 @@ fn hold_at(want: V2, x: f64, edge: f64, brake: f64) -> V2 {
     let cap = (2.0 * brake * along.max(0.2) * room).sqrt();
     if want.x > cap { want.scale(cap / want.x) } else { want }
 }
+
+/// Where a lineman with no man of his own and nobody to help goes on a
+/// play fake (engine gaps item 24, ineligible downfield): he shows the run
+/// it fakes, stepping up to the second level at the nearest man off the
+/// line in front of him, or toward the fake's side. The caller holds him
+/// short of his book's limit by his own feel for it, as on an RPO
+/// (`RPO_MARGIN`, `Sim::hold_slip`). The line used to set 0.4 yards
+/// behind the line on every play fake and stand 1.5 yards back with
+/// nothing to do, so play action never drew the flag (real NFL 0.035
+/// accepted a team game, nflverse with FTN's charting 2022-25). `None`:
+/// no fake, or the ball is out.
+fn line_work(sim: &Sim, i: usize, pass: Option<&Pass>, off_n: usize, los: f64, by: f64, t: f64) -> Option<V2> {
+    let ps = pass?;
+    let fk = ps.fake.as_ref()?;
+    if ps.thrown.is_some() {
+        return None;
+    }
+    let me = sim.agents[i].pos;
+    let fdir = if fk.mesh.y >= by { 1.0 } else { -1.0 };
+    let mut near = Nearest::default();
+    for d in off_n..sim.agents.len() {
+        let a = &sim.agents[d];
+        if a.up(t)
+            && a.engaged.is_none()
+            && a.pos.x > los
+            && !matches!(a.job, Job::Rush { .. })
+            && sq_lt(a.pos.dist_sq(me), 6.0)
+        {
+            near.offer(d, a.pos.dist_sq(me));
+        }
+    }
+    Some(match near.get() {
+        Some(d) => {
+            let dp = sim.agents[d].pos;
+            v2(dp.x - SHOW_SHORT, dp.y)
+        }
+        None => v2(los + 2.0, me.y + fdir),
+    })
+}
+
+/// How far short of the man he climbs to a lineman showing the run on a
+/// play fake stops (his run block's 0.8: `Job::RunBlock`), and his pace
+/// (proposed, not confirmed).
+const SHOW_SHORT: f64 = 0.8;
+const SHOW_PACE: f64 = 0.9;
 
 fn is_line(label: &str) -> bool {
     matches!(label, "LT" | "LG" | "C" | "RG" | "RT")

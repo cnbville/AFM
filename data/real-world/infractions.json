@@ -1,0 +1,329 @@
+{
+ "about": "Real targets for the infractions layer (lane IF0, docs/design/infractions.md): the NCAA's enforcement counts, decisions by level and class, penalty averages and Level III counts, football's share, the standard Level III penalties, and the real cases the design cites at each level. infractions_check prints the world's found cases beside them. Development checks only, never in-game tuning.",
+ "source": "NCAA Divisions I, II and III Infractions Annual Reports 2023-24 and 2024-25 and the Level III standard penalties (read from the NCAA's own PDFs, URLs in each block); NCAA Inside the Infractions Process, calendar year 2025 (as read in the design round); the decisions and rulings named in each case",
+ "years": "1987-2026",
+ "level": "college, high school, NFL",
+ "status": "sourced",
+ "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+ "ncaa": {
+  "calendar_2025": {
+   "source": "NCAA, Inside the Infractions Process, calendar year 2025 (January 2026), as read in the design round, 2026-12-09 (docs/design/infractions.md, 'How it really works')",
+   "status": "sourced",
+   "leads": 348,
+   "d1_cases_opened": 75,
+   "d1_cases_closed_without_allegations": 63,
+   "d1_investigation_months": 6,
+   "d1_level_i_ii_resolutions": 44,
+   "d1_paths": {
+    "negotiated": 39,
+    "summary_disposition": 1,
+    "written_record": 1,
+    "contested_hearing": 3
+   },
+   "d1_path_months": {
+    "negotiated": 1,
+    "summary_disposition": 7,
+    "written_record": 6,
+    "contested_hearing": 10
+   },
+   "d1_level_iii": 2233,
+   "all_divisions_level_iii": 3284,
+   "level_iii_coach_suspensions": 95,
+   "level_iii_head_coach_suspensions": 56,
+   "people_involved_share": {
+    "assistant_coach": 0.31,
+    "sport_staff": 0.21,
+    "player": 0.16,
+    "head_coach": 0.15,
+    "administrator": 0.07
+   },
+   "level_i_ii_violation_share": {
+    "betting": 0.33,
+    "recruiting": 0.32,
+    "academics": 0.1,
+    "financial_aid": 0.08
+   },
+   "level_i_ii_sport_share": {
+    "football": 0.09,
+    "mens_basketball": 0.26
+   },
+   "self_reported_share": 0.2
+  },
+  "annual_2024_25": {
+   "source": "https://ncaaorg.s3.amazonaws.com/infractions/reports/2024-25INF_AnnualReport.pdf",
+   "years": "2024-25 (academic year)",
+   "reports_received": 351,
+   "cases_opened": 84,
+   "allegations_decided": 93,
+   "decisions": {
+    "d1": 30,
+    "d2": 5,
+    "d3": 0,
+    "d1_appeals": 0
+   },
+   "d1_paths": {
+    "negotiated": 25,
+    "written_record": 3,
+    "contested": 1,
+    "summary_disposition_expedited_hearing": 1
+   },
+   "d1_path_days_to_decision": {
+    "negotiated": 5,
+    "written_record": 51,
+    "contested": 75,
+    "summary_disposition_expedited_hearing": 71
+   },
+   "d1_by_level": {
+    "level_i": {
+     "decisions": 6,
+     "aggravated": 2,
+     "standard": 0,
+     "mitigated": 4,
+     "probation_years_avg": 3.2,
+     "show_cause_years_avg": 6.1,
+     "postseason_ban_cases": 0,
+     "head_coach_suspension_cases": 3,
+     "scholarship_reduction_cases": 1,
+     "recruiting_restriction_cases": 2,
+     "ineligible_competition_cases": 4
+    },
+    "level_ii": {
+     "decisions": 24,
+     "aggravated": 2,
+     "standard": 8,
+     "mitigated": 14,
+     "probation_years_avg": 1.4,
+     "show_cause_years_avg": 1.9,
+     "postseason_ban_cases": 0,
+     "head_coach_suspension_cases": 18,
+     "scholarship_reduction_cases": 3,
+     "recruiting_restriction_cases": 9,
+     "ineligible_competition_cases": 6
+    }
+   },
+   "vacated_records_when_ineligible_competition": 1.0,
+   "violation_share": {
+    "recruiting": 0.4,
+    "awards_benefits_expenses": 0.16,
+    "sports_betting": 0.12,
+    "financial_aid": 0.12,
+    "academic_integrity_certification": 0.09,
+    "excess_play_practice_cara": 0.06,
+    "other": 0.05
+   },
+   "people_involved_share": {
+    "head_coach": 0.4,
+    "assistant_coach": 0.27,
+    "sport_specific_staff": 0.16,
+    "equipment_manager": 0.07,
+    "athletics_administrator": 0.06,
+    "other": 0.04
+   },
+   "sport_share": {
+    "football": 0.17,
+    "mens_basketball": 0.17,
+    "womens_basketball": 0.09,
+    "other": 0.57
+   },
+   "level_iii": {
+    "processed": 3329,
+    "days_avg": 22,
+    "suspensions": 93,
+    "head_coach_suspensions": 52
+   }
+  },
+  "annual_2023_24": {
+   "source": "https://ncaaorg.s3.amazonaws.com/infractions/reports/2023-24Inf_AnnualReport.pdf",
+   "years": "2023-24 (academic year)",
+   "reports_received": 724,
+   "cases_opened": 86,
+   "allegations_decided": 69,
+   "decisions": {
+    "d1": 16,
+    "d2": 2,
+    "d3": 2,
+    "d1_appeals": 1
+   },
+   "d1_paths": {
+    "negotiated": 14,
+    "written_record": 1,
+    "remand": 1,
+    "contested_hearing": 0
+   },
+   "d1_path_days_to_decision": {
+    "negotiated": 5,
+    "written_record": 41,
+    "remand": 48
+   },
+   "d1_by_level": {
+    "level_i": {
+     "decisions": 9,
+     "aggravated": 1,
+     "standard": 1,
+     "mitigated": 7,
+     "probation_years_avg": 2.8,
+     "show_cause_years_avg": 6.1,
+     "postseason_ban_cases": 1,
+     "head_coach_suspension_cases": 6,
+     "scholarship_reduction_cases": 1,
+     "recruiting_restriction_cases": 5,
+     "ineligible_competition_cases": 3
+    },
+    "level_ii": {
+     "decisions": 7,
+     "aggravated": 0,
+     "standard": 3,
+     "mitigated": 4,
+     "probation_years_avg": 1.7,
+     "show_cause_years_avg": 1.0,
+     "postseason_ban_cases": 0,
+     "head_coach_suspension_cases": 4,
+     "scholarship_reduction_cases": 1,
+     "recruiting_restriction_cases": 5,
+     "ineligible_competition_cases": 2
+    }
+   },
+   "vacated_records_when_ineligible_competition": 1.0,
+   "violation_share": {
+    "recruiting": 0.44,
+    "conduct_and_employment_of_personnel": 0.22,
+    "awards_benefits_expenses": 0.09,
+    "sports_betting": 0.07,
+    "amateurism_eligibility": 0.07,
+    "other": 0.11
+   },
+   "people_involved_share": {
+    "head_coach": 0.51,
+    "assistant_coach": 0.37,
+    "noncoaching_staff": 0.12
+   },
+   "sport_share": {
+    "football": 0.37,
+    "mens_soccer": 0.1,
+    "womens_track": 0.09,
+    "mens_swimming": 0.06,
+    "baseball": 0.05,
+    "mens_basketball": 0.04,
+    "other": 0.29
+   },
+   "level_iii": {
+    "processed": 3573,
+    "days_avg": 19,
+    "coach_suspensions": 131,
+    "head_coach_suspensions": 80
+   },
+   "time_with_enforcement_months": [
+    4,
+    20
+   ],
+   "time_in_written_submissions_months": [
+    2,
+    6
+   ]
+  },
+  "d1_decisions_by_year": {
+   "source": "https://ncaaorg.s3.amazonaws.com/infractions/reports/2024-25INF_AnnualReport.pdf and https://ncaaorg.s3.amazonaws.com/infractions/reports/2023-24Inf_AnnualReport.pdf",
+   "2020-21": 21,
+   "2021-22": 14,
+   "2022-23": 17,
+   "2023-24": 16,
+   "2024-25": 30
+  },
+  "football_cases_a_year": {
+   "source": "computed here: football's share of the sports in the year's COI-decided cases times the year's decisions in all three divisions (the two annual reports)",
+   "status": "computed",
+   "2023-24": 7.4,
+   "2024-25": 6.0,
+   "note": "a share of sports involved, so a case with two sports counts in both; about 6 to 7 football Level I, II and major decisions a year in all divisions"
+  },
+  "fbs_major_cases_2001_2010": {
+   "source": "Inside Higher Ed (2011), read through a web search summary; www.insidehighered.com is blocked from the cloud, so not checked against the page",
+   "status": "estimate",
+   "fbs_schools": 120,
+   "with_a_major_case": 53,
+   "with_two": 11,
+   "note": "every sport at those schools, not football alone"
+  },
+  "probation_years_range": [
+   1,
+   5
+  ],
+  "show_cause_cases": {
+   "pruitt_tennessee_2023": 6,
+   "stalions_michigan_2025": 8,
+   "harbaugh_michigan_2025": 10,
+   "tressel_ohio_state_2011": 5
+  },
+  "level_iii_standard_penalties": {
+   "source": "https://ncaaorg.s3.amazonaws.com/infractions/level3/D1INF_StandardPenaltiesLevel3Violations.pdf",
+   "years": "August 2026",
+   "recruiting_contact": "the contact counts as one of his allowed off-campus contacts (2-for-1; football may be 4-for-1)",
+   "telephone_call": "no calls to him for two weeks a call; one week without calling any prospect a call if he signed or is no longer recruited",
+   "recruiting_materials": "no mail to him for two weeks once allowed; one week for all prospects if he signed",
+   "signed_prospect_contact": "a letter of reprimand and $500; $1,000 for a second in four years",
+   "ineligible_competition": "$500 a contest and $500 a player, to $5,000 an incident",
+   "rules_education_or_staff_limits": "off-campus recruiting cut for twice the days"
+  },
+  "violation_levels": {
+   "source": "https://ncaaorg.s3.amazonaws.com/infractions/d1/glnc_grphcs/D1INF_ViolationStructureandLevels.pdf",
+   "years": "Winter 2023"
+  }
+ },
+ "college_cases": {
+  "source": "the decisions as cited in docs/design/infractions.md, 'Sources'",
+  "smu_1987": "the death penalty: the 1987 season cancelled (the only one in football)",
+  "usc_2010": "two postseasons banned, 30 scholarships, wins vacated",
+  "ohio_state_2011": "the 2012 postseason banned, the 2010 season vacated, Tressel a five-year show-cause",
+  "tennessee_2023": "$8 million fine, 28 scholarships over five years, five years' probation, 11 wins vacated, Pruitt a six-year show-cause",
+  "florida_state_2024": "two years' probation, the booster cut off three years and the collective one",
+  "michigan_2025": "over $20 million with the conversions, official visits down 25%, 14 weeks without recruiting calls, four years' probation, Moore three games, Stalions 8 and Harbaugh 10 years' show-cause",
+  "north_dakota_2026": "a year's probation, $25,000, a week without calls in the January window, fewer official visits, the assistant a game and a one-year show-cause; the head coach not charged"
+ },
+ "high_school_cases": {
+  "source": "the associations' 2025 rulings via On3 and AOL, as cited in docs/design/infractions.md",
+  "millard_south_ne_2025": "undue influence: the opener forfeited, the head coach games and $500, the volunteer a year",
+  "turlock_ca_2025": "undue influence (CIF Bylaw 510): five players out for the season, an assistant suspended",
+  "the_first_academy_fl_2025": "players not enrolled: every win forfeited, the coach a season and $5,000",
+  "ww_samuell_tx_2025": "falsified forms: the coach two years with probation, seven 2024 wins forfeited",
+  "roosevelt_wa_2025": "ineligible players: a postseason ban, 2023 and 2024 games vacated"
+ },
+ "nfl_cases": {
+  "source": "the league's rulings, as cited in docs/design/infractions.md",
+  "patriots_2007": {
+   "rule": "filming signals",
+   "picks": "2008 first round",
+   "fines": 750000
+  },
+  "saints_2012": {
+   "rule": "bounties",
+   "picks": "two second rounds",
+   "head_coach": "a season",
+   "fines": 500000
+  },
+  "patriots_2015": {
+   "rule": "the ball",
+   "picks": "a first and a fourth",
+   "player": "four games",
+   "fines": 1000000
+  },
+  "dolphins_2022": {
+   "rule": "tampering",
+   "picks": "a 2023 first and a 2024 third",
+   "owner": "suspended to October",
+   "fines": 1500000
+  },
+  "falcons_2024": {
+   "rule": "tampering",
+   "picks": "a 2025 fifth",
+   "fines": 300000
+  },
+  "niners_2024": {
+   "rule": "payroll accounting",
+   "picks": "a 2025 fifth forfeited, a fourth moved back"
+  },
+  "ridley_2022": {
+   "rule": "betting on NFL games",
+   "player": "a season"
+  }
+ }
+}

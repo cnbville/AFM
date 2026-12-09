@@ -1,0 +1,353 @@
+//! The infractions measure (lane IF0, `docs/design/infractions.md`, "The
+//! measure"): the rule book by level and era, the real targets in
+//! `data/real-world/infractions.json`, and what a world's built pieces have
+//! found beside them. Today the world keeps only what the built features
+//! store (the rogue boosters' NCAA cases, show-cause orders, the ghost
+//! transfer suspensions, C15's sales, C18's steered transfers, C19's agent
+//! calls and leaked cases, and your practice cases), so this reads those;
+//! each later lane (IF1 to IF9) adds its own store's rows here. It only
+//! reads: no world plays differently for it.
+
+use afm_engine::calendar::Date;
+use afm_engine::calendar::infractions::{self as book, Body};
+use afm_engine::world::World;
+use afm_engine::world::data::Division;
+use std::fmt::Write;
+
+/// The real targets, read once.
+pub const REAL: &str = include_str!("../../../data/real-world/infractions.json");
+
+pub fn real() -> serde_json::Value {
+    serde_json::from_str(REAL).expect("infractions.json parses")
+}
+
+/// The NCAA's eras for the counts: before the levels, the levels before
+/// NIL, NIL before the House settlement, and the House era.
+pub const ERAS: [(&str, i32, i32); 4] = [
+    ("major and secondary (to July 2013)", i32::MIN, 2013),
+    ("levels, before NIL (2013-2021)", 2013, 2021),
+    ("NIL, before House (2021-2025)", 2021, 2025),
+    ("the House era (from July 2025)", 2025, i32::MAX),
+];
+
+/// A world's found cases and the acts the built pieces keep.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Measure {
+    pub first_year: i32,
+    pub last_year: i32,
+    /// FBS programs in the world now.
+    pub fbs: usize,
+    /// NCAA cases by year: (year, program, money, scholarships, postseason
+    /// years, show-cause years, head coach named, yours).
+    pub cases: Vec<CaseRow>,
+    /// Rogue boosters paying today (hidden; before NIL only).
+    pub rogue_now: usize,
+    /// Coaches ever given a show-cause, and those still under one.
+    pub show_cause_ever: usize,
+    pub show_cause_running: usize,
+    /// C15: stars sold before the window, and those that were ghost transfers.
+    pub sold: usize,
+    pub ghosts: usize,
+    /// Head coaches suspended for a ghost transfer.
+    pub ghost_suspensions: usize,
+    /// C18: transfers steered to your high school.
+    pub steered: usize,
+    /// C19: agents' first words, and the ones that leaked to the league.
+    pub first_words: usize,
+    pub league_cases: usize,
+    /// Your practice cases.
+    pub practice_cases: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CaseRow {
+    pub year: i32,
+    pub program: usize,
+    pub money: f64,
+    pub scholarships: u32,
+    pub postseason_years: u32,
+    pub show_cause_years: Option<u32>,
+    pub head_coach: bool,
+    pub yours: bool,
+}
+
+/// Reads a world's built pieces.
+pub fn measure(w: &World) -> Measure {
+    let yours = w.seat.and_then(|s| (s.level == afm_engine::calendar::Level::College).then_some(s.program).flatten());
+    let mut cases: Vec<CaseRow> = Vec::new();
+    for (j, p) in w.programs.iter().enumerate() {
+        for c in &p.era.cases {
+            cases.push(CaseRow {
+                year: c.year,
+                program: j,
+                money: c.money,
+                scholarships: c.scholarships,
+                postseason_years: c.postseason_years,
+                show_cause_years: c.show_cause.map(|s| s.1),
+                head_coach: c.show_cause.is_some_and(|s| s.2),
+                yours: yours == Some(j),
+            });
+        }
+    }
+    cases.sort_by_key(|c| (c.year, c.program));
+    let bc = &w.folk.backchannel;
+    Measure {
+        first_year: w.options.start_year - w.options.history_years as i32,
+        last_year: w.year,
+        fbs: w.programs.iter().filter(|p| p.division == Division::FBS).count(),
+        cases,
+        rogue_now: w.programs.iter().filter(|p| p.era.rogue.is_some()).count(),
+        show_cause_ever: w.coaches.iter().filter(|c| c.show_cause.is_some()).count(),
+        show_cause_running: w.coaches.iter().filter(|c| c.show_cause.is_some_and(|y| y >= w.year)).count(),
+        sold: bc.sold.len(),
+        ghosts: bc.sold.iter().filter(|s| s.ghost).count(),
+        ghost_suspensions: bc.suspended.len(),
+        steered: bc.steered.len(),
+        first_words: bc.first.len(),
+        league_cases: bc.cases.len(),
+        practice_cases: w.training.cases.len(),
+    }
+}
+
+fn f(v: &serde_json::Value, path: &[&str]) -> f64 {
+    let mut x = v;
+    for p in path {
+        x = &x[*p];
+    }
+    x.as_f64().unwrap_or(f64::NAN)
+}
+
+/// The rule book on a day, body by body, with the NCAA's process.
+pub fn book_text(d: Date) -> String {
+    let mut s = String::new();
+    let (y, m, dd) = d.parts();
+    let _ = writeln!(s, "# The infractions rule book on {y}-{m:02}-{dd:02}\n");
+    for body in Body::ALL {
+        let rules: Vec<_> = book::in_force(body, d).collect();
+        let _ = writeln!(s, "## {} ({} rules)", body.name(), rules.len());
+        for r in rules {
+            let enforced = if r.enforced(d) { "" } else { " [in force, not enforced]" };
+            let pending: String = r.pending.iter().map(|p| format!(" [pending change {}]", p.item())).collect();
+            let _ = writeln!(
+                s,
+                "- {} ({}): {}{enforced}{pending}. Binds {}. Moves up with {}.",
+                r.name,
+                r.grade(d).name(),
+                r.cite,
+                r.bound().join(", "),
+                r.up.iter().map(|f| f.name()).collect::<Vec<_>>().join(", ")
+            );
+        }
+        let _ = writeln!(s);
+    }
+    let p = book::process(d);
+    let _ = writeln!(s, "## The NCAA's process");
+    let yes = |b: bool| if b { "yes" } else { "no" };
+    let _ = writeln!(s, "- levels I-III: {}; classes by the guidelines: {}", yes(p.levels), yes(p.classes));
+    let _ =
+        writeln!(s, "- negotiated resolution: {}; the selection step: {}", yes(p.negotiated), yes(p.selection_step));
+    let _ = writeln!(
+        s,
+        "- a show-cause follows him to a new school: {}; suspensions cover the days between games: {}",
+        yes(p.show_cause_follows),
+        yes(p.suspension_between_games)
+    );
+    let _ = writeln!(
+        s,
+        "- exemplary cooperation lifts a postseason ban: {}; scholarships and bans become fines: {}; the Commission's desk: {}",
+        yes(p.cooperation_lifts_ban),
+        yes(p.house_conversions),
+        yes(p.commission)
+    );
+    let _ = writeln!(
+        s,
+        "- resolutions guide later ones: {}; a neutral administrator: {}; time limit {} years",
+        yes(p.resolutions_guide),
+        yes(p.neutral_administrator),
+        p.limit_years
+    );
+    let _ = writeln!(s, "\n## Pending changes (calendar topic 11, items 13-15; chances set in IF2 and IF5)");
+    for c in book::Pending::ALL {
+        let _ = writeln!(s, "- {}: {}", c.item(), c.name());
+    }
+    s
+}
+
+/// The days the book or the process changes, with what changes on each.
+pub fn eras_text() -> String {
+    let mut s = String::from("# The eras the hidden history runs through\n\n");
+    for x in book::era_days() {
+        let d = book::day(x);
+        let before = Date(d.0 - 1);
+        let mut what: Vec<String> = Vec::new();
+        for r in book::RULES {
+            if r.in_force(d) && !r.in_force(before) {
+                what.push(format!("{} starts ({})", r.name, r.body.name()));
+            }
+            if !r.in_force(d) && r.in_force(before) {
+                what.push(format!("{} ends ({})", r.name, r.body.name()));
+            }
+            if r.in_force(d) && !r.enforced(d) && r.enforced(before) {
+                what.push(format!("{} no longer enforced", r.name));
+            }
+        }
+        let (a, b) = (book::process(before), book::process(d));
+        if a != b {
+            what.push("the NCAA's process changes".to_string());
+        }
+        let _ = writeln!(s, "- {}-{:02}-{:02}: {}", x.0, x.1, x.2, what.join("; "));
+    }
+    s
+}
+
+/// The real targets, briefly.
+pub fn real_text(r: &serde_json::Value) -> String {
+    let mut s = String::from("# Real targets (data/real-world/infractions.json)\n\n");
+    let c = &r["ncaa"]["calendar_2025"];
+    let _ = writeln!(
+        s,
+        "- NCAA, calendar 2025: {} leads, {} Division I cases opened ({} closed without allegations), {} Level I and II resolutions, {} Division I Level III cases ({} in all divisions); self-reported {:.0}%.",
+        f(c, &["leads"]),
+        f(c, &["d1_cases_opened"]),
+        f(c, &["d1_cases_closed_without_allegations"]),
+        f(c, &["d1_level_i_ii_resolutions"]),
+        f(c, &["d1_level_iii"]),
+        f(c, &["all_divisions_level_iii"]),
+        100.0 * f(c, &["self_reported_share"])
+    );
+    for (key, label) in [("annual_2023_24", "2023-24"), ("annual_2024_25", "2024-25")] {
+        let a = &r["ncaa"][key];
+        let l1 = &a["d1_by_level"]["level_i"];
+        let l2 = &a["d1_by_level"]["level_ii"];
+        let _ = writeln!(
+            s,
+            "- {label}: {} Division I decisions; Level I {} ({} aggravated, {} standard, {} mitigated), probation {:.1} years, show-cause {:.1}; Level II {} ({}, {}, {}), probation {:.1}, show-cause {:.1}; football {:.0}% of sports involved; Level III {}.",
+            f(a, &["decisions", "d1"]),
+            f(l1, &["decisions"]),
+            f(l1, &["aggravated"]),
+            f(l1, &["standard"]),
+            f(l1, &["mitigated"]),
+            f(l1, &["probation_years_avg"]),
+            f(l1, &["show_cause_years_avg"]),
+            f(l2, &["decisions"]),
+            f(l2, &["aggravated"]),
+            f(l2, &["standard"]),
+            f(l2, &["mitigated"]),
+            f(l2, &["probation_years_avg"]),
+            f(l2, &["show_cause_years_avg"]),
+            100.0 * f(a, &["sport_share", "football"]),
+            f(a, &["level_iii", "processed"])
+        );
+    }
+    let fb = &r["ncaa"]["football_cases_a_year"];
+    let _ = writeln!(
+        s,
+        "- Football Level I, II and major decisions a year in all divisions: {:.1} (2023-24), {:.1} (2024-25).",
+        f(fb, &["2023-24"]),
+        f(fb, &["2024-25"])
+    );
+    let fbs = &r["ncaa"]["fbs_major_cases_2001_2010"];
+    let _ = writeln!(
+        s,
+        "- FBS schools with a major case in 2001-2010 (every sport): {} of {}, {} with two.",
+        f(fbs, &["with_a_major_case"]),
+        f(fbs, &["fbs_schools"]),
+        f(fbs, &["with_two"])
+    );
+    let _ = writeln!(s, "- Not yet pulled: {}", r["holes"].as_str().unwrap_or(""));
+    s
+}
+
+/// A world's found cases beside the real ones.
+pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
+    let mut s = String::new();
+    let years = (m.last_year - m.first_year).max(1) as f64;
+    let _ = writeln!(s, "# The world's found cases, {}-{} ({} FBS programs now)\n", m.first_year, m.last_year, m.fbs);
+    let _ = writeln!(s, "## NCAA cases by era (built: a rogue booster's payments found, FBS only)");
+    for (name, from, to) in ERAS {
+        let rows: Vec<&CaseRow> = m.cases.iter().filter(|c| c.year >= from && c.year < to).collect();
+        let span = (to.min(m.last_year + 1) - from.max(m.first_year)).max(0);
+        let per = if span > 0 { rows.len() as f64 / span as f64 } else { 0.0 };
+        let _ = writeln!(s, "- {name}: {} cases in {span} years ({per:.2} a year)", rows.len());
+    }
+    let n = m.cases.len() as f64;
+    let mean = |g: &dyn Fn(&CaseRow) -> f64| if n > 0.0 { m.cases.iter().map(g).sum::<f64>() / n } else { 0.0 };
+    let sc: Vec<f64> = m.cases.iter().filter_map(|c| c.show_cause_years.map(|y| y as f64)).collect();
+    let _ = writeln!(
+        s,
+        "- per case: ${:.0}K found, {:.1} scholarships, {:.0}% with a postseason ban, {:.0}% with a show-cause ({:.1} years on average, {} naming the head coach); {} yours",
+        mean(&|c| c.money) / 1e3,
+        mean(&|c| c.scholarships as f64),
+        if n > 0.0 { 100.0 * m.cases.iter().filter(|c| c.postseason_years > 0).count() as f64 / n } else { 0.0 },
+        if n > 0.0 { 100.0 * sc.len() as f64 / n } else { 0.0 },
+        if sc.is_empty() { 0.0 } else { sc.iter().sum::<f64>() / sc.len() as f64 },
+        m.cases.iter().filter(|c| c.head_coach).count(),
+        m.cases.iter().filter(|c| c.yours).count()
+    );
+    let mut progs: Vec<usize> = m.cases.iter().map(|c| c.program).collect();
+    progs.sort();
+    let distinct = {
+        let mut p = progs.clone();
+        p.dedup();
+        p.len()
+    };
+    let repeat = progs.windows(2).filter(|w| w[0] == w[1]).count();
+    let _ = writeln!(s, "- programs with a case: {distinct}; repeat cases: {repeat}");
+    let _ = writeln!(
+        s,
+        "- rogue boosters paying now (hidden): {}; coaches ever shown cause: {} ({} still under one)",
+        m.rogue_now, m.show_cause_ever, m.show_cause_running
+    );
+    let _ = writeln!(s, "\n## Acts the built pieces keep (your seat and the AI's C15)");
+    let _ = writeln!(
+        s,
+        "- stars sold before the window: {} ({} ghost transfers), head coaches suspended for one: {}",
+        m.sold, m.ghosts, m.ghost_suspensions
+    );
+    let _ = writeln!(s, "- transfers steered to your high school: {}", m.steered);
+    let _ = writeln!(s, "- agents' first words: {} ({} leaked to the league)", m.first_words, m.league_cases);
+    let _ = writeln!(s, "- your practice cases: {}", m.practice_cases);
+    let _ = writeln!(s, "\n## Beside real");
+    let fb = &r["ncaa"]["football_cases_a_year"];
+    let real_fb = (f(fb, &["2023-24"]) + f(fb, &["2024-25"])) / 2.0;
+    let fbs = &r["ncaa"]["fbs_major_cases_2001_2010"];
+    let real_share = f(fbs, &["with_a_major_case"]) / f(fbs, &["fbs_schools"]);
+    let a = &r["ncaa"]["annual_2024_25"]["d1_by_level"];
+    let _ = writeln!(
+        s,
+        "- football Level I and II decisions a year (all divisions): world {:.2} at FBS alone, real about {real_fb:.1}",
+        n / years
+    );
+    let decade: Vec<usize> = m.cases.iter().filter(|c| (2001..=2010).contains(&c.year)).map(|c| c.program).collect();
+    let mut d2 = decade.clone();
+    d2.sort();
+    d2.dedup();
+    if m.first_year <= 2001 && m.last_year >= 2010 && m.fbs > 0 {
+        let _ = writeln!(
+            s,
+            "- FBS programs with a case in 2001-2010: world {:.0}%, real {:.0}% (every sport, so real football is lower)",
+            100.0 * d2.len() as f64 / m.fbs as f64,
+            100.0 * real_share
+        );
+    } else {
+        let _ = writeln!(s, "- FBS programs with a case in 2001-2010: the world's history doesn't cover it");
+    }
+    let _ = writeln!(
+        s,
+        "- show-cause years: world {:.1}, real Level I {:.1} and Level II {:.1} (2024-25)",
+        if sc.is_empty() { 0.0 } else { sc.iter().sum::<f64>() / sc.len() as f64 },
+        f(a, &["level_i", "show_cause_years_avg"]),
+        f(a, &["level_ii", "show_cause_years_avg"])
+    );
+    let _ = writeln!(
+        s,
+        "- Level III a year: world none (no store; IF1), real {} in Division I (2025)",
+        f(&r["ncaa"]["calendar_2025"], &["d1_level_iii"])
+    );
+    let after = m.cases.iter().filter(|c| c.year >= 2025).count();
+    let _ = writeln!(
+        s,
+        "\nWhy: the built cases come only from a rogue booster's payments. Payments stop when NIL starts (July 2021) and old ones can surface for four more years, so {after} cases come from 2025 on; real enforcement kept deciding about the same number a year, with tampering, betting and NIL in place of booster cash. That is the root cause in the design, and lanes IF1-IF9 replace it."
+    );
+    s
+}
