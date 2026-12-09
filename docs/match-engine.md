@@ -4091,6 +4091,39 @@ What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
 - **Two-point tries' runs score a third of the time** (36% and 38%, real 56%), less than third and fourth and goal's runs from the same 2 yards: on a try the defense doesn't read the offense's lean to the pass, as lane EG6 found for Cover 0. Not traced.
 - **A receiver never blocks a pressed corner on a run.** The stalk block takes only a man 1.5 yards or more off the line (`run_blocking`, minor bug 164), so a corner pressed at 1.2 yards is nobody's block. Letting a receiver take him lifted the wide runs from 5.35 to 5.50 a carry on the NFL test league (seed 1), already over real, so it waits for the wide run's lane.
 
+## The staff's kickoff call: deep, a hang kick or a squib (engine gaps item 19's follow-on, 2026-12-09)
+
+Found in engine gaps item 19 (`GAPS.md`): no AI staff dropped a kickoff short of the goal line on purpose. Every AI kicker kicked deep (`game/kicking.rs`, `kickoff`: a big leg aimed for the end zone, the rest as far as they could), and only your plan had a pooch or a squib. So 70% of FBS kickoffs went for touchbacks (real 57%), only 5% came down from the 3 to the 24 (real 21%), and the returner's fair catch, sized on real kicks in item 19, was seldom tested: 4.5% of kickoffs fair caught against 12.8%. The cause: the kickoff had no staff's call, only an aim from the leg. It is built the way real staffs make the call (Cain, 2026-12-08: logic answers what logic can); every size is proposed, not confirmed.
+
+- The call (`game/kicking.rs`, `kick_call`; called from `game/flow.rs`, `kickoff`, where your plan's kickoff is the staff's usual and the book leaves the kick to the kicking team, so not under the NFL's kickoff since 2024): the staff reads the yards a hang kick gives up against a touchback. A typical staff, kicker, returner and cover team start at 1.2 yards (4.3 under the NFL's books before 2024). A returner dangerous for the level adds 0.15 a point (his Speed and Elusiveness for his weight, as the NFL's kick-away reads him, against the level's typical receiver). A cover team faster than the level's typical safety and linebacker takes off 0.12 a point of Speed. A book where the fair catch is the spot of the catch takes off 0.5 (NFL 2.5): the returner seldom calls it there, so the kick forces a return. Every yard his full kick would come down short of 2 deep in the end zone (a short leg, cold, a headwind: `leg`) takes off a yard, since the deep kick gives no touchback then. The head coach's own habit takes off 0.8 a standard deviation (`Staff::kick_lean`, a keyed normal on him kept for his career, as the coordinators' nickel and dime habits are). He kicks it short with 1 / (1 + e^(yards / 2)). In the first half's last minute he squibs 7% of the time first.
+- The hang kick (`kickoff`, style 4): aimed from the goal line to the 12 (or as far as his leg goes), with the spread of his Kickoff Technique, and it hangs as his full kick does: a steeper kick, not a softer one. The returner's own call from item 19 decides the fair catch.
+
+The sizes come from FBS v FBS 2025 (cfbfastR's play text, both feeds, 7,975 kickoffs that name their length, onside kicks out): 0.569 touchbacks, 0.182 caught from the end zone to the 2 (the play text writes a return out of the end zone from the goal line), 0.151 from the 3 to the 9, 0.062 from the 10 to the 24 and 0.035 past the 25. Past the 25 is 0.025 in the first three quarters and 0.090 in the half's last minute; a kicking team ahead late squibs little more than usual (0.053 in the last five minutes up by 1 to 8, 132 kicks). Teams with 30 or more kicks put 0.45 to 0.70 into touchbacks (10th to 90th percentile). The NFL's books before 2024 from nflverse, kicks from the 35: 2022 (fair catch at the spot) 0.617 touchbacks, 2023 (fair catch inside the 25 a touchback) 0.748. College's touchbacks went from 0.43 in 2017 to 0.47 in 2018, when its fair catch inside the 25 became one.
+
+| `match_check`, 2,000 games | main | lane | real |
+|---|---|---|---|
+| FBS seed 1: touchbacks | 0.707 | 0.559 | 0.569 |
+| FBS seed 1: caught end zone to the 2 | 0.209 | 0.190 | 0.182 |
+| FBS seed 1: down at the 3 to the 9 | 0.051 | 0.165 | 0.151 |
+| FBS seed 1: down at the 10 to the 24 | 0.016 | 0.067 | 0.062 |
+| FBS seed 1: down past the 25 | 0.017 | 0.019 | 0.035 |
+| FBS seed 1: kickoffs fair caught | 0.045 | 0.073 | 0.128 |
+| FBS seed 1: kicks caught inside the 25 fair caught | 0.261 | 0.215 | 0.279 |
+| FBS seed 1: return from the end zone to the 2, 3 to 9, 10 to 24 | 26.7, 21.9, 12.0 | 26.1, 18.2, 10.5 | 23.8, 22.3, 14.4 |
+| FBS seed 1: kickoff return average | 23.7 | 19.8 | 23.0 (2025, both feeds) |
+| FBS seed 2: touchbacks, fair caught | 0.709, 0.034 | 0.529, 0.068 | 0.569, 0.128 |
+| NFL 2022: touchbacks | 0.841 | 0.624 | 0.617 |
+| NFL 2023: touchbacks, fair caught | 0.842, 0.006 | 0.758, 0.026 | 0.748, 0.033 |
+| NFL 2022: return from the 3 to the 9 | 14.0 (few) | 9.7 | 22.2 |
+| high school (1,000 games): touchbacks | 0.589 | 0.444 | no count |
+| NFL today (1,000 games): points | 26.230 | 26.230 | |
+
+Points a team game: FBS 25.53 to 25.25 (seed 1) and 26.01 to 26.05 (seed 2), the NFL in 2022 24.50 to 24.08 and in 2023 24.53 to 24.36, high school 21.04 to 21.21; the NFL today plays the same games (the call is not drawn under its kickoff).
+
+Where the kicks come down is now at real at FBS and the NFL's old books. Two things are still short, and they are one gap (`GAPS.md`): the engine's returns fall off far faster than real as the kick comes down shorter. Real FBS returns go 23.8 yards from the goal line and 22.3 from the 3 to the 9; the engine's 26.1 and 18.2, and at the NFL's old books 19.5 and 9.7 against 25.1 and 22.2. So the engine's cover team is on a returner of a short kick sooner than a real one is, and with the return worth less the returner's call brings out more of them, so fair catches stay short of real (0.073 against 0.128 at FBS). Fixing the return, not the call, is the next step: a softer kick that hangs less would have put returns closer to real but by the wrong cause. `match_check` prints where kickoffs came down and their returns from each spot under the kickoff fair catch's rows, with FBS 2025's real numbers.
+
+The changed FBS games tipped one row of `tests::tape_cues` (`tape_check fbs 16 11`): an edge rusher's Anchor, shown on 36% of the snaps where it changed the play and read on 47%, the row the muffed punt lane (PR 886) found first. The tape guessed a double team from two blockers near him in the frames; the engine reads his Anchor only when his block has a helper. This lane takes that lane's exact record, `PlayRecord::doubled` (`Notes::doubled`, set in `update_blocks`; filmed plays only), byte for byte, so the two merge cleanly.
+
 ## The passer's feet under pressure: the step up, the slide and the break-out (the pocket lane, 2026-12-08)
 
 The target: Cain's Topic A (2026-12-08, "Agree on all"): one lane for the passer's movement under pressure, so each pressure ends as a sack, a scramble, a throwaway or a throw by his Elusiveness, Pocket Presence and Composure, measured against four real numbers (a pressure becomes a sack 0.283 times, PFR; 1.97 scrambles a team game; 18.8% of dropbacks end out of the pocket, FTN charting 2023-25; 4.1% of throws are thrown away), then the sacks with nickel and dime on the field and the team's sacks read again, with no lanes of their own. Built over main 6ab127b. Every size is proposed, not confirmed.
