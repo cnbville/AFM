@@ -3733,6 +3733,8 @@ impl<'a> Game<'a> {
             level: self.s.rules.level,
             los: goal() - (dist - kick_add()),
             snapper_guard: fouls::snapper_guard(self.s.rules.foul_book(), false),
+            kick_league: side.team.league.as_deref(),
+            rush_league: opp.team.league.as_deref(),
         };
         let fg = kicking::field_goal(
             &ps[k],

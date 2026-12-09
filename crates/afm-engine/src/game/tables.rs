@@ -28,6 +28,9 @@ const WP_CSV: &str = include_str!("../../../../data/real-world/nfl_win_prob.csv"
 /// and the score after the touchdown (`nfl_two_point_habit.csv`,
 /// `nfl_two_point.py`).
 const TWO_CSV: &str = include_str!("../../../../data/real-world/nfl_two_point_habit.csv");
+/// How often real FBS teams go for two (realism audit item 19), the same
+/// way (`college_two_point_habit.csv`, `college_two_point.py`).
+const COLLEGE_TWO_CSV: &str = include_str!("../../../../data/real-world/college_two_point_habit.csv");
 /// How often real offenses fake the run before a throw (scheme-fit item 3):
 /// FTN charting with nflverse play-by-play, 2022-2025, as a logistic model
 /// on the down and distance, the score and clock, and the field
@@ -292,17 +295,23 @@ pub fn real_fourth_go_habit(togo: f64, yardline_100: f64, score_diff: i32, colle
     real_fourth_go_rate(togo, yardline_100, score_diff, false)
 }
 
-static TWO: LazyLock<HashMap<(i32, i32), f64>> = LazyLock::new(|| {
-    rows(TWO_CSV).map(|r| ((r[0].parse().unwrap(), r[1].parse().unwrap()), r[2].parse().unwrap())).collect()
+static TWO: LazyLock<[HashMap<(i32, i32), f64>; 2]> = LazyLock::new(|| {
+    [TWO_CSV, COLLEGE_TWO_CSV]
+        .map(|csv| rows(csv).map(|r| ((r[0].parse().unwrap(), r[1].parse().unwrap()), r[2].parse().unwrap())).collect())
 });
 
-/// The real NFL share of tries that go for two (engine gaps item 19), by
-/// the score after the touchdown (the scoring side's lead) and the time:
-/// the first half, the third quarter, the fourth with more than 7:00 left
-/// and the last 7:00. A score too rare in its time to count (under 8 tries
-/// in five seasons) reads the time before it; 1.5% where none has it.
-/// Overtime reads the last 7:00.
-pub fn real_two_point_habit(diff_after_td: i32, quarter: u8, game_left: f64) -> f64 {
+/// The real share of tries that go for two (engine gaps item 19), by the
+/// score after the touchdown (the scoring side's lead) and the time: the
+/// first half, the third quarter, the fourth with more than 7:00 left and
+/// the last 7:00. A score too rare in its time to count (under 8 tries)
+/// reads the time before it; 1.5% where none has it. Overtime reads the
+/// last 7:00. College reads real FBS teams' habit (2022-2025, 6.7% of
+/// tries in regulation), every other level the NFL's (2021-2025, 9.8%):
+/// college staffs go for two less (realism audit item 19: on the NFL's
+/// habit world seed 321's FBS teams went for two on 10.3% of tries, 0.38 a
+/// team game against a real 0.15 to 0.26, which took finals off 7 and 3).
+/// High school has no real table yet and reads the NFL's.
+pub fn real_two_point_habit(level: crate::player::Level, diff_after_td: i32, quarter: u8, game_left: f64) -> f64 {
     let time = match quarter {
         1 | 2 => 0,
         3 => 1,
@@ -310,7 +319,8 @@ pub fn real_two_point_habit(diff_after_td: i32, quarter: u8, game_left: f64) -> 
         _ => 3,
     };
     let d = diff_after_td.clamp(-25, 25);
-    (0..=time).rev().find_map(|t| TWO.get(&(t, d)).copied()).unwrap_or(0.015)
+    let table = &TWO[level.is_college() as usize];
+    (0..=time).rev().find_map(|t| table.get(&(t, d)).copied()).unwrap_or(0.015)
 }
 
 /// Keyed by (the offense's, the quarter, the margin, the down, the play, the
