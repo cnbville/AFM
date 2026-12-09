@@ -111,6 +111,8 @@ fn hand_over(w: &mut World, now: Option<Team>, cut: Option<Date>) {
     let f = &mut w.folk;
     // Your boss's goals, your asks of him and your open rule cases.
     f.goals.retain(|g| !before(g.set_on));
+    // The young men a develop goal judged were the old job's.
+    f.young.retain(|y| now == Some(y.team));
     f.asks.retain(|a| !before(a.date));
     f.cases.retain(|v| !before(v.date));
     if live {
