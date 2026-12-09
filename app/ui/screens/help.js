@@ -318,10 +318,11 @@ function hpOpen(t, delay) {
       try {
         x = d.h1 ? await api("help_attr", pos ? { k: d.h1, pos } : { k: d.h1 }) : await api("help_level", { p: Number(d.h3) });
       } catch (e) {
-        x = { error: e.message || String(e) };
+        // A failed call says why and is asked again on the next hover: never kept.
+        x = { error: failedWhy(e), failed: true };
       }
       if (HP.cache.size > 300) HP.cache.clear();
-      HP.cache.set(ck, x);
+      if (!x.failed) HP.cache.set(ck, x);
     }
     hpShow(t, x.error ? `<p>${esc(x.error)}</p>` : d.h1 ? hpAttrHtml(x) : hpLevelHtml(x));
   }, delay);

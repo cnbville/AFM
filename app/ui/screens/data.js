@@ -344,7 +344,7 @@ playerTab("Data", {
   draw: async (p) => {
     const P = keep("pdata:" + p.id, {});
     let d;
-    try { d = await api("player_data", { id: p.id, level: P.level || undefined, year: P.year ? Number(P.year) : undefined }); } catch (e) { return stEmpty("", esc(e.message || "No data.")); }
+    try { d = await api("player_data", { id: p.id, level: P.level || undefined, year: P.year ? Number(P.year) : undefined }); } catch (e) { return panelFailed(e); }
     if (d.error) return stEmpty("", esc(d.error));
     const lv = (k) => ({ college: "College", nfl: "NFL" }[k] || k);
     const levels = d.other ? dtSeg("pdlevel", [[d.level, lv(d.level)], [d.other, lv(d.other)]].sort((a, b) => (a[0] === "college" ? -1 : 1)), d.level) : "";

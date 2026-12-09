@@ -259,7 +259,7 @@ async function l7ClassFit(x) {
 // ---------- the scouting file's "Your look" tab ----------
 async function evFileTab(id) {
   let f;
-  try { f = await api("eval_file", { id }); } catch (e) { return evEmpty(e.message || String(e)); }
+  try { f = await api("eval_file", { id }); } catch (e) { return panelFailed(e); }
   const tape = f.tape.length ? `<ul class="ev-list">${f.tape.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : evEmpty("Nothing out of the ordinary on his tape, or no tape yet.");
   const send = f.send.length ? stMenu('data-ev="send" aria-label="Who goes"', [["", "You go"], ...f.send.map((s) => [s.code, `${s.name} · ${s.job}`])]) : "";
   const trips = f.trips.length ? `<div class="ev-trips">${f.trips.map((t) => `<div class="ev-trip ${t.date ? "" : "off"}"><b>${esc(t.words)}</b>${t.date ? `<small>${esc(t.date)}</small>${evLk("evtrip", { id: f.id, kind: t.kind }, "Go", "pri")}` : `<small>${esc(t.why)}</small>`}</div>`).join("")}</div>${send && f.trips.some((t) => t.date) ? `<div class="ev-form">${send}</div>` : ""}` : evEmpty("No trips for your seat.");

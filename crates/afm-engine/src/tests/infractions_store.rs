@@ -1,0 +1,309 @@
+//! One store for infractions (lane IF1, `docs/design/infractions.md`, "What
+//! it replaces"): every built piece that touches a rule keeps its acts and
+//! cases in `world::infractions`, and the world plays as it did before.
+//!
+//! How "the same" is held: each test drives a piece the way the game does
+//! and checks the world against the rule the piece had before the store,
+//! restated here (the rogue boosters' penalties by the money found, the
+//! four-year limit, C15's lawsuit, C18's ruling, C19's June ruling, the
+//! repeat practice case). When the lane was built the same drives were
+//! printed on main and on the branch, 1,677 lines on two seeds and the
+//! three seats, and matched line for line. A file from before the store
+//! loads into it and plays on the same way.
+
+use crate::calendar::Date;
+use crate::calendar::infractions::{Body, RuleId};
+use crate::tests::legacy::seat;
+use crate::training::rules::{Block, Tier};
+use crate::world::data::Division;
+use crate::world::folk::Team;
+use crate::world::folk::backchannel;
+use crate::world::folk::scene::{Kind, Pick, Scene};
+use crate::world::infractions::{self as inf, Channel, Forum, Org, Party, Penalty};
+use crate::world::ncaa::{self, RogueBooster};
+use crate::world::{Stage, World, WorldOptions};
+
+/// Turns the world's last pros into first-year players at college `j` (the
+/// empty world has no college players).
+fn college_kids(w: &mut World, j: usize, n: usize) -> Vec<usize> {
+    let pool: Vec<usize> = (0..w.people.len()).rev().filter(|&i| w.people[i].stage == Stage::Pro).take(n).collect();
+    for &i in &pool {
+        let p = &mut w.people[i];
+        p.stage = Stage::College;
+        p.college = Some(j);
+        p.path = vec![j];
+        w.programs[j].roster.push(i);
+    }
+    pool
+}
+
+fn scene(w: &World, b: u64, a: u32, c: i64, f: [f32; 4]) -> Scene {
+    let mut s = Scene::new(Kind::Backchannel, w.today, "test");
+    s.a = a as u64;
+    s.b = b;
+    s.c = c;
+    s.f = f;
+    s.team = Team::seat(w);
+    s
+}
+
+/// The NCAA's booster case before the store, from the money it found:
+/// scholarships over three seasons, postseason years and the show-cause's
+/// years.
+fn rule_before(money: f64) -> (u32, u32, u32) {
+    let scholarships = (money / 15_000.0).round().clamp(3.0, 30.0) as u32;
+    let ban = if money >= 300_000.0 {
+        2
+    } else if money >= 100_000.0 {
+        1
+    } else {
+        0
+    };
+    (scholarships, ban, (1.0 + (money / 100_000.0).round()).clamp(1.0, 8.0) as u32)
+}
+
+/// Three signing days with rogue boosters paying at most FBS programs, from
+/// a few thousand dollars to millions, each followed by the NCAA's step.
+fn booster_years(seed: u32) -> World {
+    let mut w = World::empty(WorldOptions { seed, scale: 0.02, history_years: 0, ..Default::default() });
+    w.recording = true;
+    for round in 0..3 {
+        let year = w.year;
+        for j in 0..w.programs.len() {
+            if w.programs[j].division != Division::FBS || (j + round) % 4 == 3 {
+                continue;
+            }
+            let kids = college_kids(&mut w, j, 3);
+            let big = if j % 3 == 0 { 8.0 } else { 0.1 };
+            let targets =
+                kids.iter().enumerate().map(|(k, &i)| (i, big * 150_000.0 * (1 + (j + k) % 7) as f64)).collect();
+            w.programs[j].era.rogue = Some(RogueBooster { since: year - 2, pot: 1e6, targets });
+        }
+        ncaa::after_signing(&mut w);
+        let before = w.infractions.cases.len();
+        ncaa::enforcement(&mut w);
+        // Each new case holds every payment still findable at its program,
+        // and lands as the rule before the store had it.
+        for c in &w.infractions.cases[before..] {
+            let Org::Program(j) = c.at else { panic!("a booster case away from a program") };
+            assert_eq!(c.forum, Forum::Rules(Body::Ncaa));
+            assert!(c.ruled && c.decided == Some(w.today) && c.year == year);
+            let money = c.dollars(&w);
+            let (sch, ban, years) = rule_before(money);
+            assert_eq!((c.scholarships(), c.postseason_years()), (sch, ban), "the penalties by the money found");
+            let era = &w.programs[j].era;
+            assert_eq!((era.cut, era.cut_until), (sch.div_ceil(3), year + 3));
+            assert!(era.ban_until >= year + ban as i32 && era.rogue.is_none());
+            if let Some((coach, y, _)) = c.show_cause() {
+                assert_eq!(y, years);
+                assert_eq!(w.coaches[coach].show_cause, Some(year + years as i32));
+            }
+            for &a in &c.acts {
+                let x = &w.infractions.acts[a as usize];
+                assert!(x.rule == RuleId::RecruitInducement && x.at == c.at && year - x.year < 4);
+                assert_eq!(x.out, Some(Channel::Enforcement));
+            }
+            assert!(inf::hidden(&w, c.at, RuleId::RecruitInducement).all(|(_, x)| year - x.year >= 4));
+        }
+        w.year += 1;
+    }
+    w
+}
+
+#[test]
+fn a_booster_s_payments_are_acts_and_his_case_lands_as_before() {
+    for seed in [523, 524] {
+        let w = booster_years(seed);
+        let cases = w.infractions.cases.len();
+        assert!(cases > 20, "seed {seed}: the big payers are found ({cases} cases)");
+        // Every payment to a kid who signed is an act, found or not; the
+        // small ones mostly stay hidden.
+        let acts = &w.infractions.acts;
+        assert!(acts.iter().all(|a| a.rule == RuleId::RecruitInducement && matches!(a.by, Party::Booster(_))));
+        assert!(acts.iter().any(|a| a.case.is_none()), "some payments are never found");
+        // A program found twice in three years: the second case holds only
+        // what was paid after the first.
+        let twice = (0..w.programs.len()).find(|&j| inf::booster_cases(&w, j).count() > 1);
+        if let Some(j) = twice {
+            let years: Vec<i32> = inf::booster_cases(&w, j).map(|c| c.year).collect();
+            let second = inf::booster_cases(&w, j).nth(1).unwrap();
+            assert!(second.acts.iter().all(|&a| acts[a as usize].year > years[0]));
+        }
+        // The news and each kid's note say what the case found.
+        let news = w.news.iter().filter(|n| n.kind == crate::world::news::NewsKind::NcaaPenalty).count();
+        assert_eq!(news, cases);
+    }
+}
+
+#[test]
+fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
+    let mut w = seat("college");
+    let Some(Team::College(j)) = Team::seat(&w) else { panic!("a college seat") };
+    let mut kids: Vec<(usize, usize)> = Vec::new();
+    for p in (0..w.programs.len()).filter(|&p| p != j).take(20) {
+        for i in college_kids(&mut w, p, 2) {
+            kids.push((p, i));
+        }
+    }
+    let rep0 = w.your_coach().unwrap().reputation;
+    for (k, &(p, i)) in kids.iter().enumerate() {
+        let code = if k < 20 { 152 } else { 153 };
+        let mut s = scene(&w, 15, w.people[i].player.id, p as i64, [0.0, 3.0, 0.0, 0.0]);
+        if k >= 30 {
+            // Past the ghost transfer rule of February 25, 2026.
+            s.date = Date::ymd(2026, 11, 1);
+        }
+        backchannel::answer(&mut w, &mut s, code, &Pick::default());
+    }
+    let acts = &w.infractions.acts;
+    let tamper = acts.iter().filter(|a| a.rule == RuleId::Tampering).count();
+    let ghosts = acts.iter().filter(|a| a.rule == RuleId::GhostTransfer).count();
+    assert_eq!((tamper, ghosts), (20, 20));
+    assert!(acts.iter().all(|a| a.at == Org::Program(j) && a.by == Party::You));
+    // Each leak came out in the press; from 2025 his school sues.
+    let leaks = acts.iter().filter(|a| a.rule == RuleId::Tampering && a.out.is_some()).count();
+    let suits = w.infractions.cases.iter().filter(|c| c.forum == Forum::Court).count();
+    assert!(leaks >= 1 && suits <= leaks);
+    // A ghost transfer found out: before the rule an open NCAA case that
+    // costs you a point of standing; after it, half a season and a fine.
+    let found: Vec<&inf::Case> =
+        w.infractions.cases.iter().filter(|c| c.rule(&w) == Some(RuleId::GhostTransfer)).collect();
+    let open = found.iter().filter(|c| !c.ruled).count();
+    let suspended =
+        found.iter().filter(|c| c.penalties.iter().any(|p| matches!(p, Penalty::Suspension { .. }))).count();
+    assert!(open >= 1 && suspended >= 1, "both eras' ghost transfers come out ({open} open, {suspended} suspended)");
+    assert_eq!(open + suspended, found.len());
+    assert!(found.iter().all(|c| c.yours && c.forum == Forum::Rules(Body::Ncaa)));
+    let rep = w.your_coach().unwrap().reputation;
+    assert_eq!(rep, (rep0 - open as f64).max(1.0), "a point for each case opened before the rule");
+    assert_eq!(inf::suspensions(&w, 2027).len(), suspended);
+}
+
+#[test]
+fn c18_a_steered_transfer_is_undue_influence_and_the_ruling_a_case() {
+    let mut w = seat("hs");
+    let Some(Team::High(h)) = Team::seat(&w) else { panic!("a high school seat") };
+    let kids: Vec<usize> = (0..w.people.len()).rev().filter(|&i| w.people[i].stage == Stage::Pro).take(12).collect();
+    for (k, &i) in kids.iter().enumerate() {
+        let p = &mut w.people[i];
+        p.stage = Stage::HighSchool;
+        p.hs = (h + 1 + k) % w.high_schools.len();
+    }
+    for &i in &kids {
+        let mut s = scene(&w, 18, w.people[i].player.id, 0, [0.0; 4]);
+        backchannel::answer(&mut w, &mut s, 181, &Pick::default());
+    }
+    assert_eq!(w.infractions.acts.iter().filter(|a| a.rule == RuleId::UndueInfluence).count(), kids.len());
+    let ruled: Vec<&inf::Case> = w.infractions.cases.iter().collect();
+    assert!(!ruled.is_empty() && ruled.len() < kids.len());
+    for c in ruled {
+        assert_eq!((c.forum, c.at, c.ruled), (Forum::Rules(Body::Association), Org::School(h), true));
+        let Some(Penalty::SitOut { player }) = c.penalties.first() else { panic!("he sits") };
+        let i = kids.iter().copied().find(|&i| w.people[i].player.id == *player).unwrap();
+        assert_eq!(w.people[i].sit_out, 1.0);
+    }
+}
+
+#[test]
+fn c19_a_leak_waits_for_the_league_s_june_ruling() {
+    let mut w = seat("nfl");
+    let Some(Team::Nfl(t)) = Team::seat(&w) else { panic!("an NFL seat") };
+    let pros: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::Pro).take(40).collect();
+    for &i in &pros {
+        let mut s = scene(&w, 19, w.people[i].player.id, 0, [0.0; 4]);
+        backchannel::answer(&mut w, &mut s, 191, &Pick::default());
+    }
+    assert_eq!(w.infractions.acts.iter().filter(|a| a.rule == RuleId::NflTampering).count(), pros.len());
+    let leaks = w.infractions.cases.len();
+    assert!(leaks >= 1 && w.infractions.cases.iter().all(|c| !c.ruled && c.at == Org::Club(t)));
+    let year = w.year;
+    backchannel::day(&mut w, Date::ymd(year, 6, 1));
+    // Each ruled once: a fifth-round pick, the club's fine and the GM's.
+    assert!(w.infractions.cases.iter().all(|c| c.ruled && c.penalties.len() == 3));
+    assert_eq!(w.market.picks.forfeited.iter().filter(|f| f.0 == year + 1 && f.1 == 5).count(), leaks);
+    backchannel::day(&mut w, Date::ymd(year, 6, 1));
+    assert_eq!(w.market.picks.forfeited.len(), leaks, "a case is ruled once");
+}
+
+#[test]
+fn a_second_practice_case_is_a_repeat_case_in_any_seat() {
+    let mut w = seat("college");
+    let d = w.today;
+    assert_eq!(inf::your_practice_cases(&w).count(), 0);
+    let (first, _) = crate::training::offseason::penalty(Tier::College, Block::Camp, 0);
+    inf::keep_practice(
+        &mut w,
+        RuleId::CountableHours,
+        d,
+        vec!["over the 20 hours".into()],
+        Channel::Office,
+        "a player's parent called the compliance office".into(),
+        first.clone(),
+        vec![Penalty::Practices { block: Block::Camp, season: 2037, lost: 3 }],
+    );
+    let n = inf::your_practice_cases(&w).count();
+    assert_eq!(n, 1);
+    let (again, lost) = crate::training::offseason::penalty(Tier::College, Block::Camp, n);
+    assert!(again.contains("Level II violation") && lost == 6 && first.contains("Level III"));
+    let c = inf::your_practice_cases(&w).next().unwrap();
+    assert_eq!((c.forum, c.opened, c.channel), (Forum::Rules(Body::Ncaa), Some(d), Channel::Office));
+    assert_eq!(w.infractions.acts[c.acts[0] as usize].what, vec!["over the 20 hours".to_string()]);
+}
+
+/// A file from before the store: the built pieces' own lists, as they were
+/// written, move into it on load and play on the same way.
+#[test]
+fn an_older_file_moves_into_the_store() {
+    let mut w = seat("college");
+    let Some(Team::College(j)) = Team::seat(&w) else { panic!("a college seat") };
+    let year = w.year;
+    // The old shapes read from a file's named fields.
+    let mut old = serde_json::to_value(ncaa::ProgramEra::default()).unwrap();
+    old["paid"] = serde_json::json!([
+        {"year": year - 5, "player": 7, "amount": 9.0e6, "head_coach": null, "position_coach": null},
+        {"year": year - 1, "player": 8, "amount": 1.0e9, "head_coach": null, "position_coach": null}
+    ]);
+    old["cases"] = serde_json::json!([{"year": year - 8, "money": 200000.0, "players": 2, "scholarships": 13,
+        "postseason_years": 1, "show_cause": null}]);
+    let era: ncaa::ProgramEra = serde_json::from_value(old).expect("an old program record reads");
+    assert_eq!((era.old_paid.len(), era.old_cases.len()), (2, 1));
+    w.programs[j].era.old_paid = era.old_paid;
+    w.programs[j].era.old_cases = era.old_cases;
+    let bc: backchannel::Backchannel = serde_json::from_value(serde_json::json!({
+        "suspended": [[j, w.dates.season, null]],
+        "cases": [[3, year]]
+    }))
+    .expect("an old backchannel reads");
+    w.folk.backchannel.old_suspended = bc.old_suspended;
+    w.folk.backchannel.old_cases = bc.old_cases;
+    w.training.old_cases.push(crate::training::seat::Case {
+        date: w.today,
+        week: w.today,
+        what: vec!["two-a-days".into()],
+        how: "a former graduate assistant told the NCAA".into(),
+        penalty: "practice time".into(),
+    });
+    inf::ensure(&mut w);
+    assert!(w.programs[j].era.old_paid.is_empty() && w.training.old_cases.is_empty());
+    assert_eq!(inf::booster_cases(&w, j).count(), 1);
+    let old = inf::booster_cases(&w, j).next().unwrap();
+    assert_eq!((old.scholarships(), old.postseason_years(), old.dollars(&w)), (13, 1, 200_000.0));
+    assert_eq!(inf::your_practice_cases(&w).count(), 1);
+    assert_eq!(inf::suspensions(&w, w.dates.season).len(), 1);
+    // The payment past the four-year limit is never found; the other is.
+    let hidden: Vec<f64> =
+        inf::hidden(&w, Org::Program(j), RuleId::RecruitInducement).map(|(_, a)| a.dollars).collect();
+    assert_eq!(hidden, vec![9.0e6, 1.0e9]);
+    ncaa::enforcement(&mut w);
+    let case = inf::booster_cases(&w, j).nth(1).expect("the NCAA finds $1B");
+    assert_eq!(case.dollars(&w), 1.0e9);
+    // The leak waits for June 1 and is ruled then.
+    backchannel::day(&mut w, Date::ymd(year, 6, 1));
+    assert!(w.market.picks.forfeited.iter().any(|f| f.0 == year + 1 && f.1 == 5));
+    // Nothing old is written again, and the store round-trips.
+    let bytes = rmp_serde::to_vec_named(&w.programs[j].era).unwrap();
+    let back: ncaa::ProgramEra = rmp_serde::from_slice(&bytes).unwrap();
+    assert!(back.old_paid.is_empty() && back.old_cases.is_empty());
+    let bytes = rmp_serde::to_vec_named(&w.infractions).unwrap();
+    assert_eq!(rmp_serde::from_slice::<inf::Infractions>(&bytes).unwrap(), w.infractions);
+}

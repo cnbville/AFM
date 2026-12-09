@@ -436,7 +436,7 @@ pub fn drawn_staff(w: &World, team: Team) -> Vec<Drawn> {
                 return v;
             }
             let s = &w.high_schools[h];
-            let n = (2 + s.enrollment / 400).clamp(3, 15) as usize;
+            let n = crate::world::hs_staff::staff_size(s);
             let term = w.folk.hs_staffs.terms.iter().find(|x| x.0 == h as u32).map_or(0, |x| x.1);
             const SUBJ: [&str; 6] = ["physical education", "history", "health", "math", "science", "special education"];
             // The coordinators are real coaches (C37).
@@ -448,7 +448,9 @@ pub fn drawn_staff(w: &World, team: Team) -> Vec<Drawn> {
             }
             for k in 2..n {
                 let key = team.key() << 16 ^ 0x45 ^ (k as u64) ^ (term as u64) << 8;
-                let title = Group::ALL[(k + 1) % 7].coach_title().to_string();
+                // The rooms in the order the staff reads them (lane HS4).
+                let room = crate::world::hs_staff::ROOMS[(k - 2) % crate::world::hs_staff::ROOMS.len()];
+                let title = Group::ALL[room as usize].coach_title().to_string();
                 let subj = SUBJ[(super::roll(w, key, 9) * SUBJ.len() as f64) as usize % SUBJ.len()].to_string();
                 v.push(draw_person(w, key, &title, stipend, Some(subj)));
             }

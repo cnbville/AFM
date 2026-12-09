@@ -17,7 +17,10 @@ fn the_campus_screen_reads_your_buildings_and_asks_for_a_renovation() {
     let dir = std::env::temp_dir().join(format!("afm-capital-campus-screen-{}", std::process::id()));
     let mut g = Game::new(dir.clone());
     ok(&mut g, "build_world", json!({ "seed": 23, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
-    assert!(g.call("capital_campus", &json!({})).is_err(), "no seat, no campus");
+    assert!(
+        ok(&mut g, "capital_campus", json!({}))["none"].is_string(),
+        "no seat, no campus: an answer, not a failure"
+    );
     let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
     let job = jobs["jobs"][0]["ref"].clone();
     ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));

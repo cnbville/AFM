@@ -1694,36 +1694,24 @@ const SUBJECTS: [&str; 10] = [
 ];
 
 impl World {
-    /// Your high school staff from the school's size and money (proposed,
-    /// not confirmed: two plus one per 400 students, 3 to 15; ability
+    /// Your high school staff from the school's size, money and standing
+    /// (lane HS4, `hs_staff::staff_size`, proposed, not confirmed; ability
     /// around what the school's resources buy, the stand-in AI schools use).
     pub(crate) fn hire_hs_staff(&mut self, h: usize) -> Vec<HsAssistant> {
         let school = &self.high_schools[h];
-        let n = (2 + school.enrollment / 400).clamp(3, 15) as usize;
+        let n = super::hs_staff::staff_size(school);
         let mean = 4.0 + 12.0 * school.resources;
         let rich = school.resources;
         let state = school.state;
         let year = self.year;
         let mut rng = crate::rng::Rng::new(self.options.seed ^ 0x45AF_F000 ^ h as u32);
-        // Coordinators first, then the groups a staff fills in order.
-        let order: [(Option<bool>, u8); 15] = [
-            (Some(true), 0),
-            (Some(false), 6),
-            (None, 3),
-            (None, 4),
-            (None, 6),
-            (None, 5),
-            (None, 2),
-            (None, 1),
-            (None, 0),
-            (None, 7),
-            (None, 3),
-            (None, 4),
-            (None, 6),
-            (None, 2),
-            (None, 5),
-        ];
-        order[..n]
+        // Coordinators first, then the groups a staff fills in order
+        // (`hs_staff::ROOMS`, the order every school's staff reads).
+        let order: Vec<(Option<bool>, u8)> = [(Some(true), 0), (Some(false), 6)]
+            .into_iter()
+            .chain(super::hs_staff::ROOMS.iter().map(|&g| (None, g)))
+            .collect();
+        order[..n.min(order.len())]
             .iter()
             .map(|&(coordinator, group)| {
                 // His age first: the state's pool reads his generation (minor bug 242).

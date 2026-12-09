@@ -110,5 +110,6 @@ pub mod dashboard;
 pub mod fit;
 pub mod infractions;
 pub mod raw;
+pub mod schedule;
 pub mod stats;
 pub mod world_report;

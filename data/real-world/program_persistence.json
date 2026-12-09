@@ -149,5 +149,46 @@
    "noise_floor": 0.36,
    "coach_share_of_rest": 0.23
   }
+ },
+ "talent": {
+  "source": "blue chips: sportsdataverse cfb_recruits 2002-2025 (247Sports composite, signing school), the roster's four classes, each a share of its year, seasons 2005-2025; drafted: nflverse draft_picks by last college, the four drafts after the season, seasons 2001-2022; FBS team seasons with 8+ games (scripts/program_talent.py)",
+  "lags": {
+   "1": {
+    "blue_chips": 0.985,
+    "blue_chips_n": 2426,
+    "drafted": 0.958,
+    "drafted_n": 2497
+   },
+   "2": {
+    "blue_chips": 0.967,
+    "blue_chips_n": 2290,
+    "drafted": 0.909,
+    "drafted_n": 2365
+   },
+   "5": {
+    "blue_chips": 0.9,
+    "blue_chips_n": 1893,
+    "drafted": 0.774,
+    "drafted_n": 2017
+   },
+   "10": {
+    "blue_chips": 0.83,
+    "blue_chips_n": 1290,
+    "drafted": 0.727,
+    "drafted_n": 1381
+   },
+   "15": {
+    "blue_chips": 0.743,
+    "blue_chips_n": 669,
+    "drafted": 0.715,
+    "drafted_n": 778
+   },
+   "20": {
+    "blue_chips": 0.713,
+    "blue_chips_n": 118,
+    "drafted": 0.735,
+    "drafted_n": 232
+   }
+  }
  }
 }
