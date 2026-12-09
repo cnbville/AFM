@@ -1217,11 +1217,13 @@ pub(crate) fn job_on(
     });
     // The gunners and the jammers on them: the punt team's two split men
     // and the return team's two men on them, whose release and press the
-    // engine reads on every punt (`kicking::punt`, the release and the
-    // cover gap: `kick_on[1..=2]` and `ret_on[1..=2]`, the record's
-    // `on_field` order on a punt). Two of theirs nearest the catch in the
-    // frames was a guess that took any man near a gunner for a jammer.
+    // engine reads on every punt it doesn't block (`kicking::punt`, the
+    // release and the cover gap: `kick_on[1..=2]` and `ret_on[1..=2]`, the
+    // record's `on_field` order on a punt). Two of theirs nearest the catch
+    // in the frames was a guess that took any man near a gunner for a
+    // jammer.
     let paired = r.kind == PlayType::Punt
+        && !r.blocked
         && r.returner != Some(me)
         && r.on_field[usize::from(r.offense != side)].iter().skip(1).take(2).any(|&x| x == me);
     let behind = match release {
