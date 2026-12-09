@@ -110,11 +110,6 @@ pub struct PlayRecord {
     #[serde(default)]
     pub laterals: u8,
     pub rush_wins: Vec<(u32, Move, f64)>,
-    /// Every blocker who read a free rusher coming at him in protection
-    /// (`scrimmage::picks_up`, his eyes), on plays that keep frames only;
-    /// never written (`film::tape`, `Notes::pickup_eyes`).
-    #[serde(skip)]
-    pub pickup_eyes: Vec<u32>,
     /// Every move a pass rusher tried (his counter too), on plays that keep
     /// frames only; never written (minor bug 317, `film::tape`).
     #[serde(skip)]
@@ -333,7 +328,6 @@ impl PlayRecord {
             blocks: Vec::new(),
             laterals: 0,
             rush_wins: Vec::new(),
-            pickup_eyes: Vec::new(),
             rush_moves: Vec::new(),
             broke_down: Vec::new(),
             craft: Vec::new(),

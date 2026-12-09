@@ -1818,15 +1818,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 Flexibility,
             ];
             v.extend([FootballIq, Traffic]);
-            // A twist asks a lineman's eyes after the snap (`scrimmage`,
-            // `protect_eyes`, `stunt_pickup`); a free rusher coming at a back
-            // or a tight end kept in asks his, and the play keeps who read
-            // one (`picks_up`, `PlayRecord::pickup_eyes`). The tape used to
-            // guess it from a blitz call, which a back reads only when a
-            // blitzer comes at him.
+            // A twist asks a lineman's eyes after the snap, a blitz a back's
+            // (`scrimmage`, `protect_eyes`: `stunt_pickup`, `picks_up`). A
+            // tight end kept in reads one on fewer than half his blitzes.
             let line = matches!(pos, Position::OT | Position::IOL);
             let twist = r.defense_call.contains("stunt") || r.defense_call.contains("twist");
-            if (line && twist) || r.pickup_eyes.contains(&me) {
+            if (line && twist) || (pos == Position::RB && r.blitz) {
                 v.push(PlayRecognition);
             }
             // Beaten, his hands: a grab or a clean loss (`Sim`, the
