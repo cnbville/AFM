@@ -9,7 +9,10 @@
 //! repeat practice case). When the lane was built the same drives were
 //! printed on main and on the branch, 1,677 lines on two seeds and the
 //! three seats, and matched line for line. A file from before the store
-//! loads into it and plays on the same way.
+//! loads into it and plays on the same way. Lane IF2 changes who pays (a
+//! donor by his makeup in place of the yearly roll) and keeps the year's
+//! other acts beside the payments; the cases and their penalties are as
+//! before.
 
 use crate::calendar::Date;
 use crate::calendar::infractions::{Body, RuleId};
@@ -77,7 +80,7 @@ fn booster_years(seed: u32) -> World {
             let big = if j % 3 == 0 { 8.0 } else { 0.1 };
             let targets =
                 kids.iter().enumerate().map(|(k, &i)| (i, big * 150_000.0 * (1 + (j + k) % 7) as f64)).collect();
-            w.programs[j].era.rogue = Some(RogueBooster { since: year - 2, pot: 1e6, targets });
+            w.programs[j].era.rogue = Some(RogueBooster { since: year - 2, pot: 1e6, targets, donor: None });
         }
         ncaa::after_signing(&mut w);
         let before = w.infractions.cases.len();
@@ -103,7 +106,13 @@ fn booster_years(seed: u32) -> World {
                 assert!(x.rule == RuleId::RecruitInducement && x.at == c.at && year - x.year < 4);
                 assert_eq!(x.out, Some(Channel::Enforcement));
             }
-            assert!(inf::hidden(&w, c.at, RuleId::RecruitInducement).all(|(_, x)| year - x.year >= 4));
+            // (Lane IF2's own payments, a staff's or a family's ask, wait for
+            // the knowers: only a booster's are the NCAA's to find here.)
+            assert!(
+                inf::hidden(&w, c.at, RuleId::RecruitInducement)
+                    .filter(|(_, x)| matches!(x.by, Party::Booster(_) | Party::Donor(_)))
+                    .all(|(_, x)| year - x.year >= 4)
+            );
         }
         w.year += 1;
     }
@@ -117,10 +126,13 @@ fn a_booster_s_payments_are_acts_and_his_case_lands_as_before() {
         let cases = w.infractions.cases.len();
         assert!(cases > 20, "seed {seed}: the big payers are found ({cases} cases)");
         // Every payment to a kid who signed is an act, found or not; the
-        // small ones mostly stay hidden.
+        // small ones mostly stay hidden. (Lane IF2 keeps the year's other
+        // acts beside them; every case holds a booster's payments alone.)
         let acts = &w.infractions.acts;
-        assert!(acts.iter().all(|a| a.rule == RuleId::RecruitInducement && matches!(a.by, Party::Booster(_))));
-        assert!(acts.iter().any(|a| a.case.is_none()), "some payments are never found");
+        let paid: Vec<&inf::Act> = acts.iter().filter(|a| matches!(a.by, Party::Booster(_))).collect();
+        assert!(paid.iter().all(|a| a.rule == RuleId::RecruitInducement && a.gained == inf::Gain::Signed));
+        assert!(paid.iter().any(|a| a.case.is_none()), "some payments are never found");
+        assert!(acts.iter().filter(|a| a.case.is_some()).all(|a| matches!(a.by, Party::Booster(_))));
         // A program found twice in three years: the second case holds only
         // what was paid after the first.
         let twice = (0..w.programs.len()).find(|&j| inf::booster_cases(&w, j).count() > 1);
@@ -146,6 +158,8 @@ fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
         }
     }
     let rep0 = w.your_coach().unwrap().reputation;
+    // The world's own acts from its history stay beside yours (lane IF2).
+    let before = w.infractions.acts.len();
     for (k, &(p, i)) in kids.iter().enumerate() {
         let code = if k < 20 { 152 } else { 153 };
         let mut s = scene(&w, 15, w.people[i].player.id, p as i64, [0.0, 3.0, 0.0, 0.0]);
@@ -155,7 +169,7 @@ fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
         }
         backchannel::answer(&mut w, &mut s, code, &Pick::default());
     }
-    let acts = &w.infractions.acts;
+    let acts = &w.infractions.acts[before..];
     let tamper = acts.iter().filter(|a| a.rule == RuleId::Tampering).count();
     let ghosts = acts.iter().filter(|a| a.rule == RuleId::GhostTransfer).count();
     assert_eq!((tamper, ghosts), (20, 20));

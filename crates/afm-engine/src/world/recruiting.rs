@@ -7472,7 +7472,6 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
         }
     }
-    let schools = &w.high_schools;
     let month = today.month() as usize - 1;
     // Each program's multi-year money for the coming money years (item
     // 12), read when the first term is signed.
@@ -7537,11 +7536,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 let p = &w.people[i];
                 let steered = p.family.decider != Decider::Himself && {
                     let own = p.family.own_wants;
-                    let mine = utility(&norms, schools, p, &own, &w.programs[j], year, 1e5, 0.5, home_w[k]);
+                    let mine = utility(&norms, &w.high_schools, p, &own, &w.programs[j], year, 1e5, 0.5, home_w[k]);
                     // His own favorite among the programs that wanted him.
                     offers[k].iter().any(|&jj| {
                         jj != j
-                            && utility(&norms, schools, p, &own, &w.programs[jj], year, 1e5, 0.5, home_w[k])
+                            && utility(&norms, &w.high_schools, p, &own, &w.programs[jj], year, 1e5, 0.5, home_w[k])
                                 > mine + 0.06
                     })
                 };
@@ -7631,6 +7630,13 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let r = super::nil_bid::review(today, coll, top, room, go_free == Some(j));
                     super::nil_bid::count_in(&mut w.log, coll, &r);
                     w.programs[j].collective.moved += r.moved;
+                    // A refused part paid anyway (infractions lane IF2).
+                    super::infractions::acts::refused_paid(w, i, j, coll, &r, super::infractions::Gain::Signed);
+                }
+                // What his deal and his family did (infractions lane IF2):
+                // an NIL inducement in 2021-25, a family's ask for money.
+                if Some(j) != mj {
+                    super::infractions::acts::signed(w, i, j, held_gross[k]);
                 }
                 // What he weighed was his money times its term (item 12);
                 // what he is paid a year is the money. Later budgets are
@@ -10503,7 +10509,12 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             let r = super::nil_bid::review(today, coll, top, room, nil_go_free(w) == Some(j));
             super::nil_bid::count(w, coll, &r);
             w.programs[j].collective.moved += r.moved;
+            // A refused part paid anyway (infractions lane IF2).
+            super::infractions::acts::refused_paid(w, i, j, coll, &r, super::infractions::Gain::Moved);
         }
+        // Who reached him before he entered, and the collective's deal that
+        // landed him in 2021-25 (infractions lane IF2).
+        super::infractions::acts::landed(w, i, c, j, bid, label);
         let p = &mut w.people[i];
         p.pending_dip = Some(World::adjustment(p, step));
         p.college = Some(j);
