@@ -104,7 +104,7 @@ closeness gain = 0.0045 x contact x fit x need x his coach's relationships x his
 
 **Measured target** (proposed): at the median coach and player, a position coach reaches "Knows you" in one season and "Trusts you" in his third (sooner after one good moment). A head coach who spends no talk hours with him barely gets past "Just met"; with a talk hour a month he reaches "Knows you" in the second season. "Family" needs a hard moment shared and about three seasons, fewer with a high need. About 5-10% of seniors call some coach on staff "like a father", more at high school.
 
-**Fading.** Apart, closeness fades a tenth a year and never below half of its best (a father figure stays one). Trust doesn't fade apart.
+**Fading.** Apart, closeness fades a tenth a year and never below half of its best (a father figure stays one). Trust doesn't fade apart. A bond still at Just met when the two part is let go the summer after, with its moments, so two men who barely knew each other start fresh if they ever work together again (Cain 2026-12-09, "do it", for the store's size; built the same day, how it works in `docs/reference/how-it-works/people.md`, "Coach and player bonds"; the July 1 timing is Claude's, proposed, not confirmed).
 
 ## 6. The moments
 
