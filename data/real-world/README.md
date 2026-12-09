@@ -282,3 +282,9 @@ Holes (each also in `index.json` under `holes`, with the inventory areas it leav
 
 Checks that differ from the code (results-changing, so not changed here): Christmas Day NFL games 1999 (1, code 0) and 2004 (2, code 0) in `world/nfl_year.rs`; the college holiday games in `world/schedule.rs` (71 of 134 pair-years agree: Texas v Texas A&M was Black Friday 2001-2007, the Egg Bowl was a Saturday 2014-2016 and 2020, Oregon v Oregon State and Toledo v Bowling Green were rarely Black Friday); NFL number 0 came in 2023, not 2024 (`stories/numbers.rs`). The trade deadline weeks in `calendar/anchors.rs` agree.
 
+
+### Ineligible man downfield by kind of play (no file)
+
+- Made by `scripts/ineligible_real.py DIR`, which prints the table: nflverse play-by-play (`pbp`) joined to FTN's charting (`ftn_charting`) on game and play, NFL regular seasons 2022-25 (2,174 team games). Accepted "Ineligible Downfield Pass" fouls a team game (0.113), by FTN's RPO, screen and play action flags (in that order; the rest are dropbacks) and its out-of-the-pocket flag, beside every pass thrown past the line. `match_check` keeps the table as `REAL_INEL` (engine gaps item 24, 2026-12-09).
+- What it shows: screens 0.034 a team game, play action 0.035 (0.019 of it out of the pocket, mostly boots), RPOs 0.027, other dropbacks 0.018 (0.008 out of the pocket, the scramble drill). Per 1,000 passes thrown past the line: dropbacks in the pocket 0.56, out of it 3.7; play action in the pocket 4.5, out of it 13.0.
+- Gaps: no college split (cfbfastR's play text has no RPO or play action flag); nflverse's `penalty_type` keeps accepted fouls only, so the declined ones (`match_check`'s 0.175 flagged, 2021-25) have no split.
