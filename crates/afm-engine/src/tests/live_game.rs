@@ -244,7 +244,7 @@ fn one_sideline_word_comes_to_you_at_a_stoppage() {
                 };
                 step = live.answer(input);
             }
-            if let Some((id, others, _)) = stack {
+            if let Some((id, others, at)) = stack {
                 let r = &step.result;
                 let yours: Vec<_> = r.talks.words.iter().filter(|n| n.yours).collect();
                 assert!(yours.iter().any(|n| n.id == id), "your word was given");
@@ -259,7 +259,10 @@ fn one_sideline_word_comes_to_you_at_a_stoppage() {
                         "the feed shows what was said to #{o}"
                     );
                 }
-                assert!(!r.log.iter().any(|l| l.2.starts_with(&format!("#{id} came off after"))));
+                // Your word is his only one at that stoppage. A later
+                // mistake can bring him his position coach's word in the
+                // feed, as it did on seed 503 (play 121 after yours at 82).
+                assert!(!r.log.iter().any(|l| l.0 == at && l.2.starts_with(&format!("#{id} came off after"))));
                 return;
             }
         }
