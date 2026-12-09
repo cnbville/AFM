@@ -4,14 +4,13 @@
 //! from the news, the world log's searches and reviews and his own job
 //! record), his coaching tree up and down, his unit records and buzz.
 
+use afm_engine::text::upper_first;
 use std::collections::HashMap;
 
 use serde_json::{Map, Value, json};
 
 use crate::book::{Book, Filters, json_sql, q};
-use crate::inst::{
-    GROUPS, capital, cell, coach_name, has, i, kind_words, n, news_of, pct, program_name, record, rows, s,
-};
+use crate::inst::{GROUPS, cell, coach_name, has, i, kind_words, n, news_of, pct, program_name, record, rows, s};
 
 /// An employer's name and page: `College` 12 → the program's.
 pub fn employer(b: &Book, kind: &str, idx: i64) -> (String, String) {
@@ -39,7 +38,7 @@ pub fn role_words(role: &str) -> String {
         "DefensiveCoordinator" => "defensive coordinator".into(),
         r => match r.strip_prefix("PositionCoach:") {
             Some(g) if g.len() <= 3 => format!("{g} coach"),
-            Some(g) => format!("{} coach", g.to_lowercase()),
+            Some(g) => format!("{} coach", afm_engine::text::lower(g)),
             None => kind_words(r),
         },
     }
@@ -148,7 +147,7 @@ fn words(b: &Book, row: &Map<String, Value>, js: &[Job], f: &Filters) -> Vec<Val
             "DL" => "the defensive line".into(),
             "LB" => "linebackers".into(),
             "DB" => "defensive backs".into(),
-            x => x.to_lowercase(),
+            x => afm_engine::text::lower(x),
         };
         t.push_str(&format!(", came up coaching {up}"));
     }
@@ -421,7 +420,7 @@ fn job_whys(b: &Book, id: i64, js: &[Job]) -> Option<Value> {
         // the AD's reviews.
         let mut end: Vec<String> = Vec::new();
         if j.ended != "current" {
-            end.push(format!("{}.", capital(&j.ended)));
+            end.push(format!("{}.", upper_first(&j.ended)));
             end.extend(in_years(&["CoachFired", "CoachLeft"], j.to - 1, j.to + 1, ""));
         }
         if j.kind == "College" && j.role == "HeadCoach" {

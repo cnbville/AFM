@@ -101,14 +101,7 @@ const SCANDALS: [(&str, f32); 6] = [
 
 fn title(s: &str) -> String {
     s.split(' ')
-        .map(|x| {
-            if x == "and" {
-                x.to_string()
-            } else {
-                let mut c = x.chars();
-                c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-            }
-        })
+        .map(|x| if x == "and" { x.to_string() } else { crate::text::upper_first(x) })
         .collect::<Vec<_>>()
         .join(" ")
 }

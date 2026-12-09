@@ -12,6 +12,7 @@
 //! man at a position in a fall, that position is yours for that fall; the
 //! positions you haven't touched keep following your chart.
 
+use afm_engine::text::upper_first;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::positions::Position;
@@ -250,7 +251,7 @@ fn class_words(short: &str) -> String {
         "Sr" => "senior",
         other => return other.to_string(),
     };
-    if rs { format!("Redshirt {base}") } else { super::cap(base) }
+    if rs { format!("Redshirt {base}") } else { upper_first(base) }
 }
 
 /// One man on a planned spot: his class in that fall, never a health tag

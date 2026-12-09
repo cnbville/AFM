@@ -26,6 +26,7 @@ use crate::calendar::clock;
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Weekday};
 use crate::player::Trait;
+use crate::text::upper_first;
 use crate::world::{PlayingTime, Stage, World};
 
 /// The takeover: your new team, the day you took it and the man you replaced.
@@ -1170,7 +1171,7 @@ pub(crate) fn staff_hand(w: &World, team: Team, kind: Kind) -> String {
         _ => get(Role::Ops),
     };
     match c {
-        Some(c) => format!("{} ({})", c.name, c.title.to_lowercase()),
+        Some(c) => format!("{} ({})", c.name, crate::text::lower(&c.title)),
         None => match facts::assistants(w, team).first() {
             Some(&(a, r)) => format!("{} ({})", w.coaches[a].name, r.name()),
             None => "your staff".into(),
@@ -1584,8 +1585,11 @@ fn hire_reaction(w: &mut World, s: &mut Scene, team: Team) {
         _ => format!("\"A head-scratcher. Nobody on the shortlists had {you} on theirs.\""),
     };
     s.other("A national writer", why);
-    let road_line =
-        if road.is_empty() { String::new() } else { format!(" They wrote about your road: {}.", road.to_lowercase()) };
+    let road_line = if road.is_empty() {
+        String::new()
+    } else {
+        format!(" They wrote about your road: {}.", crate::text::lower_first(&road))
+    };
     let fan_words = match (fit, fans) {
         (f, x) if f > 0.2 && x > 0.6 => "The message boards are giddy: season ticket renewals jumped by lunchtime.",
         (f, _) if f > 0.2 => "Fans are pleased, if a little surprised.",
@@ -2055,9 +2059,7 @@ fn staff_word(w: &World, c: usize) -> String {
     if words.is_empty() {
         words.push("does his job, no more talk than that");
     }
-    let s = words.join("; ");
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
+    upper_first(&words.join("; "))
 }
 
 fn holdover_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
@@ -2290,7 +2292,7 @@ fn report_source(w: &World, team: Team) -> (Who, String) {
         // scouts beside him.
         Team::Nfl(_) => {
             let c = cast::get(w, CastRef::new(team, Role::Gm, 0));
-            (Who::Cast(c.r.token()), format!("{}, the {}", c.link(), c.title.to_lowercase()))
+            (Who::Cast(c.r.token()), format!("{}, the {}", c.link(), crate::text::lower(&c.title)))
         }
         _ => match facts::assistants(w, team).first() {
             Some(&(c, r)) => (Who::Coach(c), format!("{}, the {}", coach_link(w, c), r.name())),
@@ -2462,7 +2464,7 @@ fn trainer(w: &mut World, s: &mut Scene, team: Team) {
     if has {
         let c = cast::get(w, CastRef::new(team, Role::Trainer, 0));
         s.who.push(Who::Cast(c.r.token()));
-        s.narrate(format!("{}, the {}, has the injury list printed out.", c.link(), c.title.to_lowercase()));
+        s.narrate(format!("{}, the {}, has the injury list printed out.", c.link(), crate::text::lower(&c.title)));
     } else {
         s.who.push(Who::Group("The team".into()));
         s.narrate(
@@ -2610,7 +2612,7 @@ fn academic(w: &mut World, s: &mut Scene, team: Team) {
             s.narrate(format!(
                 "{}, the {}, brings the grade reports and the conduct file.",
                 c.link(),
-                c.title.to_lowercase()
+                crate::text::lower(&c.title)
             ));
         }
         _ => {}
@@ -2855,7 +2857,7 @@ fn recruiting(w: &mut World, s: &mut Scene, team: Team) {
             s.narrate(format!(
                 "{}, the {}, has the board up: next year's commits and the top targets.",
                 c.link(),
-                c.title.to_lowercase()
+                crate::text::lower(&c.title)
             ));
         }
         None => {
@@ -3264,7 +3266,7 @@ fn booster_open(w: &mut World, s: &mut Scene, team: Team) {
         Team::Nfl(_) => format!(
             "{}, the {}. {}",
             c.link(),
-            c.title.to_lowercase(),
+            crate::text::lower(&c.title),
             "In the NFL there are no boosters: the owner's family and partners have his ear."
         ),
         _ => {
@@ -3275,7 +3277,7 @@ fn booster_open(w: &mut World, s: &mut Scene, team: Team) {
                 c.link(),
                 b.business,
                 b.gift,
-                cap(c.he()),
+                upper_first(c.he()),
                 b.close_to
             )
         }
@@ -3312,7 +3314,7 @@ fn booster_open(w: &mut World, s: &mut Scene, team: Team) {
             s.narrate(format!(
                 "He means {}, a {} from {} who hasn't been starting.",
                 player_link(w, k),
-                w.people[k].player.position.name().to_lowercase(),
+                crate::text::lower(w.people[k].player.position.name()),
                 facts::state_name(w.states.get(w.people[k].home_state).map_or("", |x| x.code.as_str()))
             ));
             s.c = w.people[k].player.id as i64 + 1;
@@ -3586,7 +3588,11 @@ fn media_open(w: &mut World, s: &mut Scene, team: Team) {
     match &comms {
         Some(c) => {
             s.who.push(Who::Cast(c.r.token()));
-            s.narrate(format!("{}, the {}, walks you through who covers the team.", c.link(), c.title.to_lowercase()));
+            s.narrate(format!(
+                "{}, the {}, walks you through who covers the team.",
+                c.link(),
+                crate::text::lower(&c.title)
+            ));
         }
         None => s.narrate("The athletic director tells you who covers the team.".to_string()),
     }
@@ -3730,7 +3736,7 @@ fn tour(w: &mut World, s: &mut Scene, team: Team) {
         s.narrate(format!(
             "Your predecessor, {}, coached here from {from} to {to} and went {wins}-{losses}. {}.",
             coach_link(w, o),
-            cap(facts::why_left(&why))
+            upper_first(facts::why_left(&why))
         ));
     }
     if let Some((r, game, a, b)) = facts::rival(w, team) {
@@ -3854,38 +3860,46 @@ fn parents_open(w: &mut World, s: &mut Scene, team: Team) {
     ));
     let mut pen = scene::pen(w, s, 1);
     let f = base_facts(w, team);
+    // Your words answer the question he asks (`parents.a.playing_time`,
+    // `data/lines/asked.txt`); his part's own questions keep the plain ones.
+    let mut mine: [Option<String>; 3] = [None, None, None];
     if let Some(&i) = loud.first() {
         let spk = Speaker::parent(w, i);
-        let line = pen.line(&["parents.playing_time"], &spk, &f);
+        let asked = pen.ask("parents.playing_time", "parents.a.playing_time", &spk, &f);
+        let you = Speaker::you(w);
+        let angle = asked.as_ref().and_then(|x| x.1.clone());
+        for (k, p) in ["0", "1", "2"].into_iter().enumerate() {
+            mine[k] = pen.answer("parents.a.playing_time", angle.as_deref(), p, &you, &f);
+        }
         let kid = w.people[i].name.split_whitespace().next().unwrap_or("").to_string();
         s.them(
             &format!("{}'s father", kid),
-            if line.is_empty() {
-                "My son started two years for the last coach. Is that going to change?".to_string()
-            } else {
-                line
-            },
+            asked.map_or_else(
+                || "My son started two years for the last coach. Is that going to change?".to_string(),
+                |x| x.0,
+            ),
             Some("A few parents nod. They've been talking about this in the parking lot.".into()),
         );
     }
     pen.put(w);
+    let [straight, praise, warn] = mine;
     s.pick(
         140,
-        "Every position is open. The best player plays, and I'll tell your son why.",
+        straight.unwrap_or_else(|| "Every position is open. The best player plays, and I'll tell your son why.".into()),
         "Tell him straight",
         "firm",
         "Fair-minded parents like it; the ones with starters worry.",
     );
     s.pick(
         141,
-        "Your sons are in good hands. My door is open, any time.",
+        praise.unwrap_or_else(|| "Your sons are in good hands. My door is open, any time.".into()),
         "Praise",
         "warm",
         "Parents warm to you; they'll use that door.",
     );
     s.pick(
         142,
-        "Playing time is between me and the player. Not the parents.",
+        warn.unwrap_or_else(|| "Playing time is between me and the player. Not the parents.".into()),
         "Warn",
         "firm",
         "A line drawn; the loud ones go to the principal.",
@@ -4213,11 +4227,6 @@ fn money(v: f64) -> String {
     if v >= 1e6 { format!("${:.1} million", v / 1e6) } else { format!("${}k", (v / 1e3).round()) }
 }
 
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
 /// The takeover's day: the spring check.
 pub(crate) fn day(w: &mut World, d: Date) {
     window_day(w, d);
@@ -4226,13 +4235,4 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     let _ = Level::College;
     let _ = Pen::loose;
-}
-
-/// The first letter in capitals.
-pub fn cap_first(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
 }

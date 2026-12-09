@@ -336,8 +336,17 @@ impl Builder<'_> {
         }
         None
     }
-    /// Who hosts: the side with fewer home games so far; a coin flip on a tie.
-    fn host_first(&self, a: usize, b: usize) -> bool {
+    /// Who hosts: outside a conference the bigger program, which buys the
+    /// game (realism audit item 19: a Power 4 school doesn't go to a Group
+    /// of 5 school's stadium without a return game, and the late fill has
+    /// none); else the side with fewer home games so far, a coin flip on a
+    /// tie.
+    fn host_first(&self, a: usize, b: usize, conf: bool) -> bool {
+        use super::finance::college::tier;
+        let (ta, tb) = (tier(self.w, a, self.season), tier(self.w, b, self.season));
+        if !conf && ta != tb {
+            return ta < tb;
+        }
         if self.home[a] != self.home[b] {
             return self.home[a] < self.home[b];
         }
@@ -373,7 +382,7 @@ impl Builder<'_> {
         let order = self.week_order(a, b, conf, last);
         let Some(wk) = order.into_iter().find(|&wk| self.free(a, wk) && self.free(b, wk)) else { return false };
         let date = self.y.cfb_weeks[wk];
-        let home_first = self.host_first(a, b);
+        let home_first = self.host_first(a, b, conf);
         self.add(a, b, Some(wk), date, home_first, conf, rivalry);
         true
     }
@@ -696,7 +705,12 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                         })
                         .map(|j| {
                             let miles = geo::miles(w.programs[i].state, w.programs[j].state);
-                            (miles + 1500.0 * b.key(i as u64 * 131 + j as u64, season as u64 ^ pass), j)
+                            // A date filled late is a bought game, rarely
+                            // two Power 4 schools (realism audit item 19).
+                            let power = super::finance::college::tier(w, i, season) == 0
+                                && super::finance::college::tier(w, j, season) == 0;
+                            let far = if power && pass == 0 { 1500.0 } else { 0.0 };
+                            (miles + far + 1500.0 * b.key(i as u64 * 131 + j as u64, season as u64 ^ pass), j)
                         })
                         .collect();
                     cands.sort_by(|x, y| x.0.total_cmp(&y.0));
@@ -903,6 +917,83 @@ fn weeknights(games: &mut [Game], w: &World, season: i32, y: &YearDates, seed: u
 mod tests {
     use super::*;
     use crate::world::WorldOptions;
+
+    /// Realism audit item 19: ten years of the athletic directors' books,
+    /// then a season's non-conference games by kind, a team a season,
+    /// against real FBS 2021-2025 (`deals::MIX`): a Power 4 school 0.83
+    /// FCS visitors, 1.23 Power 4 opponents, 1.17 Group of 5 visitors and
+    /// 0.33 games away to one; a Group of 5 school 0.98 FCS visitors, 1.22
+    /// games at a Power 4 school, 0.31 at home to one and 2.03 with its
+    /// own kind. On world seed 321 before: Power 4 0.62, 1.98, 0.71 and
+    /// 0.30; Group of 5 0.58, 0.71, 0.30 and 2.73.
+    #[test]
+    fn non_conference_seasons_look_real() {
+        use crate::world::finance::college::tier;
+        let mut w = World::empty(WorldOptions {
+            scale: 0.01,
+            history_years: 0,
+            start_year: 2026 + crate::world::SPIN_UP_YEARS as i32,
+            ..Default::default()
+        });
+        w.deals.clear();
+        for now in 2016..=2025 {
+            w.year = now;
+            crate::world::deals::top_up(&mut w);
+        }
+        w.year = 2026;
+        let games = build(&w, 2026, &YearDates::new(2026));
+        // [FCS, Power 4, Group of 5 at home, Group of 5 away] for a Power 4
+        // school; [FCS, Power 4 away, Power 4 at home, Group of 5] for a
+        // Group of 5 school; and the teams.
+        let mut mix = [[0.0f64; 4]; 2];
+        let mut teams = [0.0f64; 2];
+        for p in w.programs.iter().filter(|p| p.division == Division::FBS && p.fields_games(2026)) {
+            let me = tier(&w, p.id, 2026);
+            teams[me as usize] += 1.0;
+            for g in games.iter().filter(|g| g.involves(p.id) && !g.conference) {
+                let q = g.opponent(p.id);
+                let home = g.home == p.id && g.site.is_none();
+                let them = tier(&w, q, 2026);
+                let k = match (me, them) {
+                    (_, 2..) => 0,
+                    (0, 0) => 1,
+                    (0, _) => 2 + !home as usize,
+                    (_, 0) => 1 + home as usize,
+                    _ => 3,
+                };
+                mix[me as usize][k] += 1.0;
+            }
+        }
+        // The books alone, before the builder fills late.
+        let mut books = [[0.0f64; 4]; 2];
+        for p in w.programs.iter().filter(|p| p.division == Division::FBS && p.fields_games(2026)) {
+            let me = tier(&w, p.id, 2026).min(1) as usize;
+            let c = crate::world::deals::mix_count(&w, p.id, 2026);
+            for k in 0..4 {
+                books[me][k] += c[k] / teams[me].max(1.0);
+            }
+        }
+        eprintln!("books: Power 4 {:.2?}; Group of 5 {:.2?}", books[0], books[1]);
+        let per = |t: usize, k: usize| mix[t][k] / teams[t].max(1.0);
+        eprintln!(
+            "Power 4 ({}): FCS {:.2}, Power 4 {:.2}, Group of 5 home {:.2}, away {:.2}; Group of 5 ({}): FCS {:.2}, Power 4 away {:.2}, home {:.2}, Group of 5 {:.2}",
+            teams[0],
+            per(0, 0),
+            per(0, 1),
+            per(0, 2),
+            per(0, 3),
+            teams[1],
+            per(1, 0),
+            per(1, 1),
+            per(1, 2),
+            per(1, 3)
+        );
+        assert!((0.9..=1.6).contains(&per(0, 1)), "Power 4 schools play {:.2} Power 4 opponents", per(0, 1));
+        assert!((0.85..=1.5).contains(&per(0, 2)), "Power 4 schools buy {:.2} home games", per(0, 2));
+        assert!((0.55..=1.1).contains(&per(0, 0)), "Power 4 schools host {:.2} FCS schools", per(0, 0));
+        assert!((0.85..=1.6).contains(&per(1, 1)), "Group of 5 schools go to {:.2} Power 4 hosts", per(1, 1));
+        assert!((1.5..=2.5).contains(&per(1, 3)), "Group of 5 schools play {:.2} of their own kind", per(1, 3));
+    }
 
     #[test]
     fn a_season_schedule_looks_real() {

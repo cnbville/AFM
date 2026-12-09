@@ -5,6 +5,7 @@
 use super::Yr;
 use crate::calendar::Level;
 use crate::calendar::date_text;
+use crate::text::upper_first;
 use crate::world::World;
 use crate::world::coach::{Employer, Group};
 use crate::world::news::count;
@@ -181,7 +182,7 @@ fn l1(w: &World, t: usize) -> Chase {
         word: word.into(),
         tone,
         home: "Front office › Cap".into(),
-        line: format!("{} of room this league year; {}.", money(now), lower_first(&win.words)),
+        line: format!("{} of room this league year; {}.", money(now), crate::text::lower_first(&win.words)),
         vis: Vis::Bars { names: vec!["Cap room".into()], data, tops },
         kv: vec![
             kv("QB", win.qb.clone(), if win.open >= 3 { 0 } else { 1 }),
@@ -445,7 +446,7 @@ fn l4(w: &World, t: usize) -> Chase {
         word: words.into(),
         tone,
         home: "Front office › Owner".into(),
-        line: format!("{owner}: {}. Trust {} of 100.", words.to_lowercase(), (trust * 100.0).round()),
+        line: format!("{owner}: {}. Trust {} of 100.", crate::text::lower(words), (trust * 100.0).round()),
         vis: Vis::Line {
             pts,
             lo: 0.0,
@@ -711,16 +712,6 @@ fn l7(w: &World, p: usize) -> Chase {
     }
 }
 
-fn lower_first(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_lowercase().collect::<String>() + c.as_str())
-}
-
-fn upper_first(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
 fn ordinal(n: u32) -> String {
     let s = match (n % 10, n % 100) {
         (1, x) if x != 11 => "st",
@@ -765,7 +756,7 @@ fn l8(w: &World, p: usize) -> Chase {
         .find(|x| x.1 == gi && x.0 as usize != p)
         .map(|x| w.program_name(x.0 as usize).to_string())
         .unwrap_or_default();
-    let group = g.name().to_lowercase();
+    let group = crate::text::lower(g.name());
     let one = match g {
         Group::QB => "quarterback",
         Group::RB => "running back",
@@ -1063,7 +1054,7 @@ fn l11(w: &World, h: usize) -> Chase {
         code: "L11",
         light: tone_light(tone),
         name: "Your town".into(),
-        line: format!("Support {:.0} of 100: {}. {next}.", s, word.to_lowercase()),
+        line: format!("Support {:.0} of 100: {}. {next}.", s, crate::text::lower(word)),
         word: word.into(),
         tone,
         home: "School office".into(),

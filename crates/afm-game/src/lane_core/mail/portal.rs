@@ -111,9 +111,9 @@ pub(super) fn day_messages(pen: &mut Pen, pi: usize, days: Vec<(Date, Vec<usize>
                 let Some((spot, verdict)) = b.needs.iter().find(|x| x.0 == e.pos).map(|x| (x.1, x.2)) else {
                     continue;
                 };
-                let spot = SPOTS[spot].2.to_lowercase();
+                let spot = afm_engine::text::lower(SPOTS[spot].2);
                 let state = if verdict == HOLE { "has a hole" } else { "is thin" };
-                let role = p.last_role.map(|r| views::role_words(r).to_lowercase());
+                let role = p.last_role.map(|r| afm_engine::text::lower(views::role_words(r)));
                 let why = match role {
                     Some(r) => format!("Need: our {spot} {state}. He was a {r}."),
                     None => format!("Need: our {spot} {state}."),
@@ -466,7 +466,7 @@ pub(super) fn window_close(pen: &mut Pen, from: Date, to: Date) {
         let entered: u32 = w.log.portal_by_day.iter().filter(|x| x.0 >= open && x.0 <= close).map(|x| x.1).sum();
         let ours = w.front_office.college.left.len();
         let open_targets = w.front_office.college.portal.iter().filter(|t| !t.settled).count();
-        let lower = name.to_lowercase();
+        let lower = afm_engine::text::lower(name);
         let mut m = pen.notice(&format!("portalclose|{}", close.0), close, format!("Notice: the {lower} closes today"));
         m.minute = 18 * 60;
         let mut body = vec![format!(

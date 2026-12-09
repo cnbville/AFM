@@ -3111,7 +3111,7 @@ pub fn go_for_two(
     // The real habit by the score and the time (engine gaps item 19: real
     // NFL teams go for two on 9.8% of tries, the old chart 5.0%). A kicker
     // under 0.75 on extra points still sends most teams for two.
-    let mut habit = tables::real_two_point_habit(diff_after_td, quarter, game_left);
+    let mut habit = tables::real_two_point_habit(level, diff_after_td, quarter, game_left);
     if xp_make < 0.75 {
         habit = habit.max(0.55);
     }
@@ -3120,7 +3120,7 @@ pub fn go_for_two(
     // the kick.
     let late = quarter >= 4 && game_left < 900.0;
     let chart = matches!(diff_after_td, -2 | -5 | -10 | -13 | 1 | 4 | 5 | 12 | -16 | 8 | -9);
-    let says = if late { chart } else { 2.0 * TWO_POINT_MAKE > xp_make + 0.02 };
+    let says = if late { chart } else { 2.0 * two_point_make(level) > xp_make + 0.02 };
     // The coach moves off the habit toward the numbers the way he does on
     // fourth downs (`fourth_down`): the level's typical coach keeps it.
     let follow = follow_share(staff.game_management, staff.offense.aggressiveness)
@@ -3129,9 +3129,12 @@ pub fn go_for_two(
     rng.chance(clamp(habit + follow * (says - habit), 0.0, 1.0))
 }
 
-/// The real NFL two-point success rate (2021-2025, 47.5%), the one the
-/// coaches weigh against the kick.
-const TWO_POINT_MAKE: f64 = 0.475;
+/// The real two-point success rate the coaches weigh against the kick:
+/// the NFL's (2021-2025, 47.5%), and in college FBS's (2021-2025, 44.2%,
+/// `college_plays.json`; realism audit item 19).
+fn two_point_make(level: Level) -> f64 {
+    if level.is_college() { 0.442 } else { 0.475 }
+}
 
 /// How far a coach trusts the numbers over the real habit, by his game
 /// management and boldness (fourth downs and tries).

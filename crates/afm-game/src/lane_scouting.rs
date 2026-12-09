@@ -864,7 +864,7 @@ fn ask(w: &mut World, id: u32, what: &str) -> Result<String, String> {
     // A private workout or a recheck is the spring's (topic 10); an
     // evaluation waits for a day the rules allow.
     w.scouting.dept.asks.push((id, kind, d));
-    Ok(format!("Done: {} for {name} is on your staff's list.", kind.name().to_lowercase()))
+    Ok(format!("Done: {} for {name} is on your staff's list.", afm_engine::text::lower(kind.name())))
 }
 
 fn follow(w: &mut World, id: u32, why: &str) -> Result<(), String> {
@@ -1201,7 +1201,7 @@ fn target_words(w: &World, t: dept::Target) -> String {
             _ => w.states.get(r as usize).map_or("A state".into(), |s| s.code.to_string()),
         },
         dept::Target::Group(g) => {
-            format!("Every {} in the class", Group::ALL[(g as usize).min(7)].name().to_lowercase())
+            format!("Every {} in the class", afm_engine::text::lower(Group::ALL[(g as usize).min(7)].name()))
         }
         dept::Target::CrossCheck => "Cross-check the top of the board".into(),
     }
@@ -1225,7 +1225,7 @@ fn assign_targets(w: &World, staff: readers::Staff) -> Vec<Value> {
     let mut v = vec![json!({ "key": "cross", "words": "Cross-check the top of the board" })];
     for (g, gr) in Group::ALL.iter().enumerate() {
         v.push(
-            json!({ "key": format!("group{g}"), "words": format!("Every {} in the class", gr.name().to_lowercase()) }),
+            json!({ "key": format!("group{g}"), "words": format!("Every {} in the class", afm_engine::text::lower(gr.name())) }),
         );
     }
     match staff {
@@ -1520,7 +1520,10 @@ fn board_list(w: &mut World, id: u32, list: u8, on: bool) -> Result<(), String> 
     pd.lists.retain(|x| !(x.0 == id && x.1 == list));
     if on {
         if !lifted && pd.lists.iter().filter(|x| x.1 == list).count() >= cap {
-            return Err(format!("Your {} list is full ({cap}).", predraft::LIST_NAMES[list as usize].to_lowercase()));
+            return Err(format!(
+                "Your {} list is full ({cap}).",
+                afm_engine::text::lower(predraft::LIST_NAMES[list as usize])
+            ));
         }
         pd.lists.push((id, list));
         // A private workout or a recheck happens when you put him on the list

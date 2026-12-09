@@ -473,8 +473,11 @@ fn day_blocks(day: &afm_engine::training::plan::Day, game: Option<String>) -> Ve
     let mut v: Vec<Value> = out
         .into_iter()
         .map(|(k, n, min, gear)| {
-            let n =
-                if k == "prac" && gear != Gear::None { format!("{n} · {}", gear.label().to_lowercase()) } else { n };
+            let n = if k == "prac" && gear != Gear::None {
+                format!("{n} · {}", afm_engine::text::lower(gear.label()))
+            } else {
+                n
+            };
             json!({ "k": k, "n": n, "min": min })
         })
         .collect();

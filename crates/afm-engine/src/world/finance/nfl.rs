@@ -136,8 +136,24 @@ pub struct Club {
     pub moving: Option<(String, String, i32)>,
     /// Public votes for a new stadium lost in a row.
     pub votes_lost: u8,
+    /// The controlling owner (logic lane L1, `pro::owners`): his name, the
+    /// season he took control, his birth year, sex and how he came to the
+    /// club, and the family member in line. `owners::take_over` is the one
+    /// writer after the books open.
     pub owner_name: String,
     pub owner_since: i32,
+    #[serde(default)]
+    pub owner_born: i32,
+    #[serde(default)]
+    pub owner_she: bool,
+    /// His heritage where it isn't white (a buyer's draw), for his name's
+    /// and face's match.
+    #[serde(default)]
+    pub owner_eth: Option<crate::world::ethnicity::Ethnicity>,
+    #[serde(default)]
+    pub owner_came: crate::world::pro::owners::Came,
+    #[serde(default)]
+    pub heir: Option<crate::world::pro::owners::Kin>,
     /// The average ticket this season, dollars.
     pub price: f32,
     pub season_tickets: u32,
@@ -326,6 +342,7 @@ pub(crate) fn open(w: &mut World) {
         let age = rng.int(48, 76);
         c.owner_name =
             crate::world::names::person_name(crate::world::ethnicity::Ethnicity::White, year - age, &mut rng);
+        c.owner_born = year - age;
         c.owner_since = year - rng.int(0, 25);
         let owner = &w.clubs.get(t).map(|cl| cl.office.owner.clone()).unwrap_or_default();
         c.amenities = clamp(0.35 + 0.4 * owner.cash_will + rng.normal(0.0, 0.15), 0.05, 1.0) as f32;
@@ -345,6 +362,9 @@ pub(crate) fn open(w: &mut World) {
         clubs.push(c);
     }
     w.finance.nfl = clubs;
+    for t in 0..n {
+        crate::world::pro::owners::start(w, t);
+    }
     // An older world file: the past years' public numbers are estimated.
     for t in 0..n {
         open_year(w, t, year);
@@ -372,6 +392,18 @@ pub(crate) fn add_club(w: &mut World, t: usize, city: &str, state: &str, dome: b
     let age = rng.int(48, 76);
     c.owner_name = crate::world::names::person_name(crate::world::ethnicity::Ethnicity::White, year - age, &mut rng);
     c.owner_since = year;
+    c.owner_born = year - age;
+    c.owner_came = crate::world::pro::owners::Came::Bought;
+    {
+        let mut r = crate::rng::Rng::new(w.options.seed ^ 0x0A4E_E000 ^ t as u32);
+        c.heir = crate::world::pro::owners::draw_heir(
+            &mut r,
+            crate::world::pro::owners::HEIR_BUYER,
+            &c.owner_name,
+            c.owner_born,
+            false,
+        );
+    }
     let cost = 2.4e9 * 1.035f64.powi((first - 2026).max(0));
     c.home = Home {
         name: format!("{city} Stadium"),
@@ -853,7 +885,8 @@ pub(crate) fn gate(w: &mut World, t: usize, opp: usize, d: Date, preseason: bool
 }
 
 /// Every dated NFL money step: renewal days (A17), the NFLPA report cards
-/// (P1), the owners' meetings (relocation votes, sales), the Packers'
+/// (P1), the owners' meetings (relocation votes, sales and handovers,
+/// `pro::owners`), owners' deaths, the Packers'
 /// public report, Forbes values and the November stadium votes.
 pub(crate) fn dated(w: &mut World, d: Date) {
     let year = d.year();
@@ -871,11 +904,13 @@ pub(crate) fn dated(w: &mut World, d: Date) {
     if d == Date::nth_weekday(year, 3, Weekday::Mon, 4) {
         owners_meeting(w);
     }
+    crate::world::pro::owners::day(w, d);
     if d == Date::nth_weekday(year, 5, Weekday::Tue, 3) {
-        sales(w);
+        crate::world::pro::owners::meeting(w);
     }
     if d == Date::nth_weekday(year, 7, Weekday::Mon, 4) && year >= 1990 {
         packers_report(w);
+        crate::world::pro::owners::packers_board(w);
     }
     if d == Date::ymd(year, 8, 20) && year >= 1991 {
         values(w);
@@ -1024,69 +1059,6 @@ fn packers_report(w: &mut World) {
     );
     let e = story(w, Level::Nfl, Loudness::Small, text).team(t);
     super::post(w, e);
-}
-
-/// Club sales and handovers at the spring meeting: an owner sells (about
-/// one club in forty a year, by the 2000-2025 record) or passes the club
-/// to his family. The price comes from the value.
-fn sales(w: &mut World) {
-    let year = w.year;
-    for t in franchise::active_teams_in(w, year) {
-        if t >= w.finance.nfl.len() || w.finance.nfl[t].moving.is_some() {
-            continue;
-        }
-        let tenure = year - w.finance.nfl[t].owner_since;
-        let r = draw(w, 0x5A1E, t as u64, year);
-        // Real controlling sales: 12 in 2000-2025 (Jets 2000 to Commanders
-        // 2023), about one a year in 32 clubs x 0.015 (minor bug 149: 0.022
-        // gave 0.6 a year against about 0.4-0.5).
-        let sale = r < 0.015 && tenure >= 4;
-        let heir = !sale && r < 0.027 && tenure >= 15;
-        if !sale && !heir {
-            continue;
-        }
-        let mut rng = crate::rng::Rng::new(w.options.seed ^ 0x5A1E_0000 ^ (year as u32) << 6 ^ t as u32);
-        let old = w.finance.nfl[t].owner_name.clone();
-        let surname = old.rsplit(' ').next().unwrap_or("").to_string();
-        let name = if heir {
-            let first =
-                crate::world::names::person_name(crate::world::ethnicity::Ethnicity::White, year - 45, &mut rng);
-            format!("{} {surname}", first.split(' ').next().unwrap_or("Pat"))
-        } else {
-            let eth = if rng.chance(0.12) {
-                // Which of the three Asian groups, on its own keyed draw so
-                // the sale's other draws stay where they were (faces F4).
-                use crate::world::ethnicity::{ASIAN_SPLIT, Ethnicity as E};
-                let mut pick = crate::rng::Rng::new(w.options.seed ^ 0xA51A_0000 ^ (year as u32) << 6 ^ t as u32);
-                let [e, se, so] = ASIAN_SPLIT;
-                pick.weighted(&[(E::EastAsian, e), (E::SoutheastAsian, se), (E::SouthAsian, so)])
-            } else {
-                crate::world::ethnicity::Ethnicity::White
-            };
-            crate::world::names::person_name(eth, year - rng.int(45, 70), &mut rng)
-        };
-        let price = w.finance.nfl[t].value as f64 * rng.range(1.02, 1.3);
-        let c = &mut w.finance.nfl[t];
-        c.owner_name = name.clone();
-        c.owner_since = year;
-        c.amenities = clamp(c.amenities as f64 + rng.normal(0.08, 0.15), 0.05, 1.0) as f32;
-        c.family = clamp(rng.normal(0.55, 0.2), 0.0, 1.0) as f32;
-        if let Some(cl) = w.clubs.get_mut(t) {
-            let mut r2 = rng.fork();
-            cl.office.owner = crate::world::pro::office::new_owner(&mut r2);
-        }
-        let team = w.nfl[t].name;
-        let text = if heir {
-            format!("{old} hands control of the {team} to {name}.")
-        } else {
-            format!(
-                "The owners approve the sale of the {team}: {name} buys the club from {old} for {}.",
-                dollars(price)
-            )
-        };
-        let e = story(w, Level::Nfl, if heir { Loudness::Medium } else { Loudness::Big }, text).team(t);
-        super::post(w, e);
-    }
 }
 
 /// The November votes on public money for a stadium (after 2026): a club
@@ -1340,7 +1312,7 @@ fn report_cards(w: &mut World, year: i32) {
             "Your players' report card from the NFLPA: {} of {}. Their lowest mark: {} ({}).",
             ordinal(r + 1),
             rows.len(),
-            data::CARD_PARTS[worst].to_lowercase(),
+            crate::text::lower(data::CARD_PARTS[worst]),
             data::GRADES[g[worst] as usize]
         );
         let e = story(w, Level::Nfl, Loudness::Big, text).team(s).rule("NFLPA: team report cards");

@@ -498,11 +498,10 @@ fn strongest(b: &Background) -> String {
             "pos" => "his position".to_string(),
             "grp" => "his group".to_string(),
             "groups" => "every group".to_string(),
-            k => RATINGS.iter().find(|r| r.0 == k).map_or(k.to_string(), |r| r.1.to_lowercase()),
+            k => RATINGS.iter().find(|r| r.0 == k).map_or(k.to_string(), |r| afm_engine::text::lower(r.1)),
         })
         .collect();
-    let s = words.join(", ");
-    s[..1].to_uppercase() + &s[1..]
+    afm_engine::text::upper_first(&words.join(", "))
 }
 
 pub fn options(w: &World) -> Value {
@@ -833,7 +832,7 @@ pub fn similar(w: &World, args: &Value) -> Value {
             let role = j.role.name();
             json!({
                 "id": c, "name": co.name, "age": co.age_on(w.today),
-                "job": format!("{}{}, {at}", role[..1].to_uppercase(), &role[1..]),
+                "job": format!("{}, {at}", afm_engine::text::upper_first(role)),
                 "came_up": format!("came up coaching {}", Group::ALL[co.came_up as usize].name()),
                 "reputation": crate::views::reputation_words(co.reputation),
             })

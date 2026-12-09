@@ -18,6 +18,7 @@ use super::pro::games::{self as pro_games, Fixture, Side};
 use super::season::{key_normal, key_uniform};
 use super::{World, franchise, recruiting, staff};
 use crate::calendar::{Date, Event, Kind, Level, Link, Loudness, Moment, Weekday, YearDates};
+use crate::text::upper_first;
 
 /// Win odds per standard deviation of roster strength (a logit), per point
 /// of staff quality over 2.5, and home field (about 55% at home). Proposed,
@@ -2138,11 +2139,6 @@ fn formula_slots(w: &mut World, season: i32, seed: u64) {
     s.slots = slots;
 }
 
-fn capitalize(text: &str) -> String {
-    let mut c = text.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
 /// The most standalone prime-time games a team is scheduled for.
 const PRIME_CAP: u32 = 5;
 
@@ -2548,7 +2544,7 @@ fn play_day(w: &mut World, d: Date, t: u16) {
     for (wn, l, x) in shown {
         let place = x.site.as_ref().map_or(String::new(), |site| format!(" at {site}"));
         let text =
-            format!("{}{place}: the {} beat the {}.", capitalize(x.window.name()), w.nfl[wn].name, w.nfl[l].name);
+            format!("{}{place}: the {} beat the {}.", upper_first(x.window.name()), w.nfl[wn].name, w.nfl[l].name);
         w.calendar.post(
             Event::new(x.at.date, Level::Nfl, Kind::Game, Loudness::Small, text)
                 .team(wn)

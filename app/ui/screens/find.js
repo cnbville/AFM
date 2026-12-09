@@ -636,114 +636,117 @@ document.addEventListener("click", async (ev) => {
   if (inner && inner !== el && el.contains(inner)) return;
   ev.preventDefault();
   ev.stopPropagation();
-  switch (d.act) {
-    case "fr-cls": frGo((st) => { st.cls = Number(d.v); st.page = 0; st.picked = []; st.sort = null; st.dir = 1; }); break;
-    case "fr-level": frGo((st) => { st.level = d.v; st.page = 0; st.sort = null; st.dir = 1; st.picked = []; }); break;
-    case "fr-sure": frGo((st) => { st.sure = d.v; st.page = 0; }); break;
-    case "fr-unseen": frGo((st) => { st.unseen = d.v === "1"; st.page = 0; }); break;
-    case "fr-view": frGo((st) => { st.view = d.v; }); break;
-    case "fr-cols": frGo((st) => { st.cols = d.v; }); break;
-    case "fr-sort": frGo((st) => { if (st.sort === d.k) st.dir = st.dir === -1 ? 1 : -1; else { st.sort = d.k; st.dir = 1; } st.page = 0; }); break;
-    case "fr-flip": frGo((st) => { st.dir = st.dir === -1 ? 1 : -1; st.page = 0; }); break;
-    case "fr-page": frGo((st) => { st.page = Math.max(0, st.page + Number(d.d)); }); break;
-    case "fr-cat": {
-      const st = frState();
-      st.cat = !st.cat;
-      st.catq = "";
-      await render($(".view") ? $(".view").scrollTop : 0);
-      const box = $(".fr-catq");
-      if (box) box.focus();
-      break;
-    }
-    case "fr-pick": frGo((st) => { st.edit = { k: d.k, op: null, v: "", v2: "", or: false }; st.cat = false; st.catq = ""; }); break;
-    case "fr-editx": frGo((st) => { st.edit = null; }); break;
-    case "fr-join": frGo((st) => { if (st.edit) { frKeepTyped(st.edit); st.edit.or = d.v === "or"; } }); break;
-    case "fr-addgo": {
-      const st = frState();
-      if (!st.edit) break;
-      const v = $("#fr-v"), v2 = $("#fr-v2"), op = $("#fr-op");
-      const val = (e) => (!e ? "" : e.tagName === "ST-MENU" && /^\d+$/.test(e.value) ? Number(e.value) : e.value.trim());
-      const t = { k: st.edit.k, op: op ? op.value : "is", v: val(v), v2: val(v2), or: !!st.edit.or };
-      if (t.v === "" || (t.op === "between" && t.v2 === "")) { toast("Give the filter a value."); break; }
-      const list = frFilters(st);
-      if (!list.length) t.or = false;
-      list.push(t);
-      frGo((s) => { s.filters = list; s.edit = null; s.page = 0; });
-      break;
-    }
-    case "fr-rm": frGo((st) => { const list = frFilters(st); list.splice(Number(d.i), 1); if (list[0]) list[0].or = false; st.filters = list; st.page = 0; }); break;
-    case "fr-andor": frGo((st) => { const list = frFilters(st); const i = Number(d.i); if (list[i]) list[i].or = !list[i].or; st.filters = list; st.page = 0; }); break;
-    case "fr-reset": frGo((st) => { st.filters = null; st.sort = null; st.dir = 1; st.page = 0; }); break;
-    case "fr-tick": frGo((st) => { const id = Number(d.id); st.picked = st.picked.includes(id) ? st.picked.filter((x) => x !== id) : st.picked.concat(id).slice(-FR_TICKS); }); break;
-    case "fr-tickall": frGo((st) => {
-      const ids = ((FR.last && FR.last.x.rows) || []).map((r) => r.id);
-      const all = ids.length && ids.every((id) => st.picked.includes(id));
-      st.picked = all ? st.picked.filter((id) => !ids.includes(id)) : st.picked.concat(ids.filter((id) => !st.picked.includes(id))).slice(-FR_TICKS);
-    }); break;
-    case "fr-untick": frGo((st) => { st.picked = []; }); break;
-    case "fr-film": case "fr-quick": {
-      const st = frState();
-      if (!st.picked.length) break;
-      try {
-        const r = await api(d.act === "fr-film" ? "find_film" : "find_quick", { ids: st.picked });
-        toast(r.said);
-        st.picked = [];
+  // Its control says it is busy while the game works on it (`acting`).
+  await acting(el, ev, async () => {
+    switch (d.act) {
+      case "fr-cls": frGo((st) => { st.cls = Number(d.v); st.page = 0; st.picked = []; st.sort = null; st.dir = 1; }); break;
+      case "fr-level": frGo((st) => { st.level = d.v; st.page = 0; st.sort = null; st.dir = 1; st.picked = []; }); break;
+      case "fr-sure": frGo((st) => { st.sure = d.v; st.page = 0; }); break;
+      case "fr-unseen": frGo((st) => { st.unseen = d.v === "1"; st.page = 0; }); break;
+      case "fr-view": frGo((st) => { st.view = d.v; }); break;
+      case "fr-cols": frGo((st) => { st.cols = d.v; }); break;
+      case "fr-sort": frGo((st) => { if (st.sort === d.k) st.dir = st.dir === -1 ? 1 : -1; else { st.sort = d.k; st.dir = 1; } st.page = 0; }); break;
+      case "fr-flip": frGo((st) => { st.dir = st.dir === -1 ? 1 : -1; st.page = 0; }); break;
+      case "fr-page": frGo((st) => { st.page = Math.max(0, st.page + Number(d.d)); }); break;
+      case "fr-cat": {
+        const st = frState();
+        st.cat = !st.cat;
+        st.catq = "";
+        await render($(".view") ? $(".view").scrollTop : 0);
+        const box = $(".fr-catq");
+        if (box) box.focus();
+        break;
+      }
+      case "fr-pick": frGo((st) => { st.edit = { k: d.k, op: null, v: "", v2: "", or: false }; st.cat = false; st.catq = ""; }); break;
+      case "fr-editx": frGo((st) => { st.edit = null; }); break;
+      case "fr-join": frGo((st) => { if (st.edit) { frKeepTyped(st.edit); st.edit.or = d.v === "or"; } }); break;
+      case "fr-addgo": {
+        const st = frState();
+        if (!st.edit) break;
+        const v = $("#fr-v"), v2 = $("#fr-v2"), op = $("#fr-op");
+        const val = (e) => (!e ? "" : e.tagName === "ST-MENU" && /^\d+$/.test(e.value) ? Number(e.value) : e.value.trim());
+        const t = { k: st.edit.k, op: op ? op.value : "is", v: val(v), v2: val(v2), or: !!st.edit.or };
+        if (t.v === "" || (t.op === "between" && t.v2 === "")) { toast("Give the filter a value."); break; }
+        const list = frFilters(st);
+        if (!list.length) t.or = false;
+        list.push(t);
+        frGo((s) => { s.filters = list; s.edit = null; s.page = 0; });
+        break;
+      }
+      case "fr-rm": frGo((st) => { const list = frFilters(st); list.splice(Number(d.i), 1); if (list[0]) list[0].or = false; st.filters = list; st.page = 0; }); break;
+      case "fr-andor": frGo((st) => { const list = frFilters(st); const i = Number(d.i); if (list[i]) list[i].or = !list[i].or; st.filters = list; st.page = 0; }); break;
+      case "fr-reset": frGo((st) => { st.filters = null; st.sort = null; st.dir = 1; st.page = 0; }); break;
+      case "fr-tick": frGo((st) => { const id = Number(d.id); st.picked = st.picked.includes(id) ? st.picked.filter((x) => x !== id) : st.picked.concat(id).slice(-FR_TICKS); }); break;
+      case "fr-tickall": frGo((st) => {
+        const ids = ((FR.last && FR.last.x.rows) || []).map((r) => r.id);
+        const all = ids.length && ids.every((id) => st.picked.includes(id));
+        st.picked = all ? st.picked.filter((id) => !ids.includes(id)) : st.picked.concat(ids.filter((id) => !st.picked.includes(id))).slice(-FR_TICKS);
+      }); break;
+      case "fr-untick": frGo((st) => { st.picked = []; }); break;
+      case "fr-film": case "fr-quick": {
+        const st = frState();
+        if (!st.picked.length) break;
+        try {
+          const r = await api(d.act === "fr-film" ? "find_film" : "find_quick", { ids: st.picked });
+          toast(r.said);
+          st.picked = [];
+          render($(".view").scrollTop);
+        } catch (e) { toast(e.message); }
+        break;
+      }
+      case "fr-offers": openBeside("find_offers", { id: Number(d.id) }); break;
+      case "fr-insider": openBeside("find_insider", { desk: Number(d.desk) }); break;
+      case "fr-csv": frCsv(); break;
+      case "fr-save": {
+        const L = FR.last;
+        if (!L) break;
+        const name = await ask("Save this search", { placeholder: "A name, like \"In-state edge rushers\"", ok: "Save", note: "Your staff tells you in the inbox when it finds someone new." });
+        if (!name) break;
+        try { const r = await api("find_save", { name, spec: L.x.spec }); toast(r.said); render($(".view").scrollTop); } catch (e) { toast(e.message); }
+        break;
+      }
+      case "fr-forget": {
+        if (!(await sure("Forget this saved search?", "It stops watching for new players.", "Forget it"))) break;
+        try { const r = await api("find_forget", { k: Number(d.k) }); toast(r.said); render($(".view").scrollTop); } catch (e) { toast(e.message); }
+        break;
+      }
+      case "fr-open": {
+        const L = FR.last;
+        const s = L && L.x.saved.find((q) => String(q.k) === d.k);
+        if (!s) break;
+        const sp = s.spec || {};
+        frGo((st) => {
+          st.cls = sp.class ?? st.cls; st.level = sp.level ?? st.level; st.pos = sp.pos || "ALL"; st.place = sp.state || sp.conf || "";
+          st.q = sp.q || ""; st.filters = sp.filters ?? null; st.sure = sp.sure || "any"; st.unseen = !!sp.unseen; st.page = 0; st.openSaved = Number(d.k);
+        });
+        break;
+      }
+      case "fr-hsf": { const k = keep("fr-hs", {}); k[d.f] = d.v; render($(".view").scrollTop); break; }
+      case "fr-hsview": { keep("fr-hs", {}).view = d.v; render($(".view").scrollTop); break; }
+      case "fr-hsst": { const k = keep("fr-hs", {}); k.mapst = d.v && k.mapst !== d.v ? d.v : null; render($(".view").scrollTop); break; }
+      // The recruiting map (board 7).
+      case "fr-mapmode": { keep("frmap", {}).mode = d.v; render($(".view").scrollTop); break; }
+      case "fr-mapst": { const k = keep("frmap", {}); k.st = d.v; k.pp = null; render($(".view").scrollTop); break; }
+      case "fr-mapdot": { const k = keep("frmap", {}); k.st = d.st; k.pp = Number(d.id); render($(".view").scrollTop); break; }
+      case "fr-mappp": { const k = keep("frmap", {}); k.pp = k.pp === Number(d.id) ? null : Number(d.id); render($(".view").scrollTop); break; }
+      // The race (board 8).
+      case "fr-racesnap": case "fr-racerival": case "fr-racefac": case "fr-raceev": {
+        const k = keep("frrace:" + FR.race, {});
+        const f = { "fr-racesnap": "snap", "fr-racerival": "rival", "fr-racefac": "fac", "fr-raceev": "ev" }[d.act];
+        k[f] = f === "ev" && k.ev === Number(d.v) ? null : Number(d.v);
         render($(".view").scrollTop);
-      } catch (e) { toast(e.message); }
-      break;
+        break;
+      }
     }
-    case "fr-offers": openBeside("find_offers", { id: Number(d.id) }); break;
-    case "fr-insider": openBeside("find_insider", { desk: Number(d.desk) }); break;
-    case "fr-csv": frCsv(); break;
-    case "fr-save": {
-      const L = FR.last;
-      if (!L) break;
-      const name = await ask("Save this search", { placeholder: "A name, like \"In-state edge rushers\"", ok: "Save", note: "Your staff tells you in the inbox when it finds someone new." });
-      if (!name) break;
-      try { const r = await api("find_save", { name, spec: L.x.spec }); toast(r.said); render($(".view").scrollTop); } catch (e) { toast(e.message); }
-      break;
-    }
-    case "fr-forget": {
-      if (!(await sure("Forget this saved search?", "It stops watching for new players.", "Forget it"))) break;
-      try { const r = await api("find_forget", { k: Number(d.k) }); toast(r.said); render($(".view").scrollTop); } catch (e) { toast(e.message); }
-      break;
-    }
-    case "fr-open": {
-      const L = FR.last;
-      const s = L && L.x.saved.find((q) => String(q.k) === d.k);
-      if (!s) break;
-      const sp = s.spec || {};
-      frGo((st) => {
-        st.cls = sp.class ?? st.cls; st.level = sp.level ?? st.level; st.pos = sp.pos || "ALL"; st.place = sp.state || sp.conf || "";
-        st.q = sp.q || ""; st.filters = sp.filters ?? null; st.sure = sp.sure || "any"; st.unseen = !!sp.unseen; st.page = 0; st.openSaved = Number(d.k);
-      });
-      break;
-    }
-    case "fr-hsf": { const k = keep("fr-hs", {}); k[d.f] = d.v; render($(".view").scrollTop); break; }
-    case "fr-hsview": { keep("fr-hs", {}).view = d.v; render($(".view").scrollTop); break; }
-    case "fr-hsst": { const k = keep("fr-hs", {}); k.mapst = d.v && k.mapst !== d.v ? d.v : null; render($(".view").scrollTop); break; }
-    // The recruiting map (board 7).
-    case "fr-mapmode": { keep("frmap", {}).mode = d.v; render($(".view").scrollTop); break; }
-    case "fr-mapst": { const k = keep("frmap", {}); k.st = d.v; k.pp = null; render($(".view").scrollTop); break; }
-    case "fr-mapdot": { const k = keep("frmap", {}); k.st = d.st; k.pp = Number(d.id); render($(".view").scrollTop); break; }
-    case "fr-mappp": { const k = keep("frmap", {}); k.pp = k.pp === Number(d.id) ? null : Number(d.id); render($(".view").scrollTop); break; }
-    // The race (board 8).
-    case "fr-racesnap": case "fr-racerival": case "fr-racefac": case "fr-raceev": {
-      const k = keep("frrace:" + FR.race, {});
-      const f = { "fr-racesnap": "snap", "fr-racerival": "rival", "fr-racefac": "fac", "fr-raceev": "ev" }[d.act];
-      k[f] = f === "ev" && k.ev === Number(d.v) ? null : Number(d.v);
-      render($(".view").scrollTop);
-      break;
-    }
-  }
-}, true);
-// Typing in the filter menu's box narrows the menu as you type; Enter
-// picks the first filter left, Escape closes the menu.
-document.addEventListener("input", (ev) => {
-  const el = ev.target.closest('[data-act="fr-catq"]');
-  if (!el) return;
-  frState().catq = el.value;
-  frCatFilter(el.closest(".fr-catwrap"), el.value);
+  }, true);
+  // Typing in the filter menu's box narrows the menu as you type; Enter
+  // picks the first filter left, Escape closes the menu.
+  document.addEventListener("input", (ev) => {
+    const el = ev.target.closest('[data-act="fr-catq"]');
+    if (!el) return;
+    frState().catq = el.value;
+    frCatFilter(el.closest(".fr-catwrap"), el.value);
+  });
 });
 document.addEventListener("keydown", (ev) => {
   const el = ev.target.closest && ev.target.closest('[data-act="fr-catq"]');

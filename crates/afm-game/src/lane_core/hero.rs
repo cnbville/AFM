@@ -17,6 +17,7 @@
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
+use afm_engine::text::upper_first;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::folk::{Team, boss, takeover, talks};
 use afm_engine::world::records::{self, Stat};
@@ -914,11 +915,11 @@ fn stadium(c: &Ctx) -> Value {
     let (boss_name, boss_line) = match Team::seat(w) {
         Some(team) => {
             let b = boss::boss(w, team);
-            let rep: Vec<String> = b.reputation().iter().take(2).map(|x| x.to_lowercase()).collect();
+            let rep: Vec<String> = b.reputation().iter().take(2).map(|x| afm_engine::text::lower(x)).collect();
             let trust = boss::trust_words(boss::trust(w, team), b.she);
             let years = if b.since > 0 { format!(" since {}", b.since) } else { String::new() };
             let rep = if rep.is_empty() { String::new() } else { format!(": {}", rep.join(", ")) };
-            (b.name.clone(), format!("{}{years}{rep}. {trust}", b.title.to_lowercase()))
+            (b.name.clone(), format!("{}{years}{rep}. {trust}", afm_engine::text::lower(&b.title)))
         }
         None => (String::new(), String::new()),
     };
@@ -971,7 +972,7 @@ fn stadium(c: &Ctx) -> Value {
                 "boss": boss_name,
                 "line": boss_line,
                 "rival": rival(c).map(|mut r| {
-                    let t = cap_first(r["text"].as_str().unwrap_or(""));
+                    let t = upper_first(r["text"].as_str().unwrap_or(""));
                     r["text"] = json!(t);
                     r
                 }),
@@ -986,11 +987,6 @@ fn none_on_record(c: &Ctx) -> String {
         0 => "None on record yet.".to_string(),
         n => format!("None in the {n} seasons on record."),
     }
-}
-
-fn cap_first(s: &str) -> String {
-    let mut ch = s.chars();
-    ch.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + ch.as_str())
 }
 
 // ------------------------------------------------------------------ B: the program's story
@@ -1045,8 +1041,8 @@ fn marks(c: &Ctx) -> Vec<Mark> {
     let mut out: Vec<Mark> = Vec::new();
     let mut push = |n: String, t: &str, l: String, state: (&'static str, Option<String>), wins: Option<u32>| {
         let l = match state.1 {
-            Some(s) => format!("{s} {}", cap_first(&l)),
-            None => cap_first(&l),
+            Some(s) => format!("{s} {}", upper_first(&l)),
+            None => upper_first(&l),
         };
         out.push(Mark { n, t: t.to_string(), l, state: state.0, wins });
     };
@@ -1465,7 +1461,11 @@ fn wall(c: &Ctx) -> (String, String, Vec<Value>, String) {
                 }
                 (0, m) => format!("{} senior{} committed, none signed yet.", word(m), if m == 1 { "" } else { "s" }),
                 (s, m) => {
-                    format!("{} signed with colleges this year, {} more committed.", word(s), word(m).to_lowercase())
+                    format!(
+                        "{} signed with colleges this year, {} more committed.",
+                        word(s),
+                        afm_engine::text::lower(&word(m))
+                    )
                 }
             };
             ("Leaving in June".into(), format!("the class of {}", w.year), v, note)
@@ -1732,7 +1732,7 @@ fn story_slide(c: &Ctx) -> Value {
                 "wins": n,
                 "text": match last {
                     Some(s) => format!("{n} wins: last done in {}", s.year),
-                    None => format!("{n} wins: {}", m.t.to_lowercase()),
+                    None => format!("{n} wins: {}", afm_engine::text::lower_first(&m.t)),
                 },
             })
         });
@@ -1923,7 +1923,7 @@ fn room(c: &Ctx) -> Value {
                 "{} unhappy: {}. {}",
                 if unhappy.len() == 1 { "is" } else { "are" },
                 names(&unhappy_ids),
-                cap_first(&unhappy[0].1)
+                upper_first(&unhappy[0].1)
             ),
             2,
         )
@@ -1973,7 +1973,7 @@ fn room(c: &Ctx) -> Value {
         facts.push((hurt.len().to_string(), format!("hurt: {}.", names(&hurt_ids)), 1));
     }
     facts.push((
-        cap_first(&mood_short),
+        upper_first(&mood_short),
         format!("The room's mood: {mood_words}{after}."),
         if mood < -0.15 { 2 } else { 0 },
     ));
@@ -2051,7 +2051,7 @@ pub fn know(w: &World, me: TeamRef) -> Vec<Value> {
             .next()
             .map(|x| x.1)
             .unwrap_or_else(|| talks::concern_seen(w, k, &afm_engine::world::stay_seen::Seer::new(w)).1);
-        add(k, cap_first(&why), 2, &mut out);
+        add(k, upper_first(&why), 2, &mut out);
     }
     for &k in &caps {
         if w.people.get(k).is_some_and(|p| p.stage != Stage::Done) {

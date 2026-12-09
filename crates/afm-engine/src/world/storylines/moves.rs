@@ -1554,23 +1554,8 @@ pub(crate) fn press_family(w: &World, id: u32) -> Option<Family> {
 pub(crate) fn press_question(w: &mut World, id: u32) -> String {
     let Some(s) = w.storylines.get(id).cloned() else { return String::new() };
     let f = super::tell::fill(w, &s);
-    super::tell::line(w, &s, BeatKind::Quote, Some("ask"), &f).unwrap_or_else(|| {
-        let q = super::tell::question(w, &s);
-        format!("Coach, everyone is asking the same thing: {}", lower_first(&q))
-    })
-}
-
-fn lower_first(s: &str) -> String {
-    // Only a plain question word is lowered; names keep their capital.
-    let first = s.split_whitespace().next().unwrap_or("");
-    if !matches!(first, "Who" | "Will" | "Is" | "Can" | "How" | "Does" | "Did" | "When" | "What" | "Where" | "Has") {
-        return s.to_string();
-    }
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_lowercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
+    super::tell::line(w, &s, BeatKind::Quote, Some("ask"), &f)
+        .unwrap_or_else(|| format!("Coach, everyone is asking the same thing: {}", super::tell::question_inside(w, &s)))
 }
 
 /// The answers on a press question about a story.

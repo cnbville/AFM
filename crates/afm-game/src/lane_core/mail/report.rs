@@ -46,11 +46,7 @@ fn row(a: &Act) -> Vec<String> {
     };
     let door =
         if a.door.screen.is_empty() { String::new() } else { format!("[[s:{}|{}]]", a.door.screen, a.door.text) };
-    let mut why = a.why.clone();
-    if let Some(c) = why.get(..1) {
-        let up = c.to_uppercase();
-        why.replace_range(..1, &up);
-    }
+    let why = afm_engine::text::upper_first(&a.why);
     vec![a.duty.name().into(), what, why, door]
 }
 

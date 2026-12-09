@@ -10,6 +10,7 @@
 //!
 //! Sizes are Claude's picks, proposed, not confirmed.
 
+use crate::text::upper_first;
 use crate::world::World;
 use crate::world::scouting::file::Link;
 use crate::world::scouting::lines;
@@ -103,7 +104,7 @@ pub fn case(w: &World, t: usize, id: u32) -> Option<Case> {
         high.name,
         p.name,
         p.player.position,
-        cap(lines::attr_phrase(best, true))
+        upper_first(lines::attr_phrase(best, true))
     );
     let against = reads.last().filter(|x| reads.len() > 1 && hc - x.0 >= SPLIT).map(|&(lc, lr, _, worst)| {
         let (lo, hi) = crate::world::scouting::yours::range((lc, (f.now.1 * 1.4).max(2.0)));
@@ -111,7 +112,7 @@ pub fn case(w: &World, t: usize, id: u32) -> Option<Case> {
         (
             codes.get(lr).copied().unwrap_or(0),
             low.name.clone(),
-            format!("{} has him lower, at {lo}-{hi}: \"{}.\"", low.name, cap(lines::attr_phrase(worst, false))),
+            format!("{} has him lower, at {lo}-{hi}: \"{}.\"", low.name, upper_first(lines::attr_phrase(worst, false))),
         )
     });
     let mut flags = Vec::new();
@@ -135,9 +136,4 @@ pub fn case(w: &World, t: usize, id: u32) -> Option<Case> {
         against,
         flags,
     })
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
