@@ -803,6 +803,10 @@ pub struct Injury {
     /// What did it (engine gaps items 1 and 2).
     #[serde(default)]
     pub cause: Cause,
+    /// His staff cleared him, but the head coach held him out with the
+    /// game decided and never put him back in (`sideline::hold`).
+    #[serde(default)]
+    pub held: bool,
     /// The same body part hurt again (re-injury, engine gaps item 17): the
     /// weeks it still had to heal when it went (0 for one he had come back
     /// from). On the game's list (`GameResult::injuries`) an injury made
@@ -5757,6 +5761,7 @@ impl<'a> Sim<'a> {
             plays_on: false,
             back: None,
             cause,
+            held: false,
             again,
             played: 0,
         });
