@@ -2133,30 +2133,32 @@ impl World {
         let mut kids: Vec<(usize, usize, u32)> = Vec::with_capacity(size);
         // Which state and school each kid grows up at, drawn on the world stream.
         let state_weights: Vec<(usize, f64)> = (0..51).map(|s| (s, self.states[s].class_share)).collect();
+        // Each state's schools with their running pool (HS1): a boy grows
+        // up at a school by its share of the state's football boys, which
+        // follows its enrollment (`high_school::pool_weight`). A boarding
+        // academy has no neighbourhood: it recruits its classes (bug 126).
+        let pools: Vec<(Vec<usize>, Vec<f64>)> = self
+            .states
+            .iter()
+            .map(|st| {
+                let mut total = 0.0;
+                st.schools
+                    .iter()
+                    .filter(|&&h| !recruiting::boarding(&self.high_schools[h]))
+                    .map(|&h| {
+                        total += high_school::pool_weight(self.high_schools[h].enrollment);
+                        (h, total)
+                    })
+                    .unzip()
+            })
+            .collect();
         for _ in 0..size {
             let s = self.rng.weighted(&state_weights);
-            let schools = &self.states[s].schools;
-            if schools.is_empty() {
-                continue;
-            }
-            // Bigger schools field bigger rosters.
-            let first = schools[self.rng.int(0, schools.len() as i32 - 1) as usize];
-            let other = schools[self.rng.int(0, schools.len() as i32 - 1) as usize];
-            let mut best = first;
-            if self.high_schools[other].enrollment > self.high_schools[best].enrollment && self.rng.chance(0.5) {
-                best = other;
-            }
-            // A boarding academy has no neighbourhood: it recruits its classes (bug 126).
-            if recruiting::boarding(&self.high_schools[best]) {
-                best = if best == first { other } else { first };
-            }
-            if recruiting::boarding(&self.high_schools[best])
-                && let Some(k) = schools.iter().position(|&h| h == best)
-            {
-                // Both draws were the academy: his neighbour school in the list.
-                best = schools[(k + 1) % schools.len()];
-            }
-            kids.push((s, best, self.rng.next_u32()));
+            let (ids, run) = &pools[s];
+            let Some(&total) = run.last() else { continue };
+            let u = self.rng.next() * total;
+            let k = run.partition_point(|&c| c <= u).min(ids.len() - 1);
+            kids.push((s, ids[k], self.rng.next_u32()));
         }
         let first_id = self.next_person;
         self.next_person += kids.len() as u32;

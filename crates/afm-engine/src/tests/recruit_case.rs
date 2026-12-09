@@ -426,7 +426,11 @@ fn the_recruit_projection_names_which_way_the_talks_go_three_in_four() {
 #[test]
 fn after_three_talks_your_file_beats_the_free_guess_and_reading_people_helps() {
     let run = |reading: f64| -> (usize, usize, usize) {
-        let (mut w, mine, kids) = recruits(120);
+        // 240 recruits, nearly every boy the small world holds: a read
+        // changes only what a guarded boy shows (a quarter of them), about
+        // 6 files in 240, so 120 was a coin toss on which boys the world
+        // drew (2 under on one draw, 3 over on the next 120).
+        let (mut w, mine, kids) = recruits(240);
         let me = w.career.as_ref().unwrap().coach;
         w.coaches[me].ability.relationships = reading;
         // Your area recruiter's call to his coaches: the free guess.
