@@ -936,12 +936,15 @@ fn practice(w: &World) -> Reply {
         .filter(|h| h.until > w.today)
         .map(|h| json!({ "link": link_player(w, h.id), "id": h.id, "what": h.kind.map_or(h.how.clone(), |k| k.name().to_string()), "how": h.how, "from": date_text(h.from), "until": date_text(h.until), "football": h.kind.is_some() }))
         .collect();
-    let cases: Vec<Value> = w
-        .training
-        .cases
-        .iter()
+    // Your practice cases, from the one store of infractions.
+    let cases: Vec<Value> = afm_engine::world::infractions::your_practice_cases(w)
+        .collect::<Vec<_>>()
+        .into_iter()
         .rev()
-        .map(|c| json!({ "date": date_text(c.date), "what": c.what, "how": c.how, "penalty": c.penalty }))
+        .map(|c| {
+            let what: &[String] = c.acts.first().map_or(&[], |&a| &w.infractions.acts[a as usize].what);
+            json!({ "date": c.opened.map(date_text), "what": what, "how": c.how, "penalty": c.ruling })
+        })
         .collect();
     let templates: Vec<Value> = ts::slots_for(st.tier)
         .into_iter()
