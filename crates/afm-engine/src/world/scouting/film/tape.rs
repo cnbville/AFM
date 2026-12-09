@@ -1206,29 +1206,17 @@ pub(crate) fn job_on(
     // blockers within reach of him in the frames was a guess the engine's
     // blocks don't always make.
     let doubled = r.doubled.contains(&me);
-    // The gunners are the punt team's two men nearest the catch when the
-    // ball comes down; a jammer is on one of them.
-    let paired = r.kind == PlayType::Punt && r.returner != Some(me) && {
-        let f = &fr[0];
-        let catch = f.players.iter().find(|x| r.returner == Some(x.0)).map(|x| (x.1, x.2));
-        let d2 = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2);
-        let mut cover: Vec<(f32, usize)> = f
-            .players
-            .iter()
-            .enumerate()
-            .filter(|(_, x)| pos_of(x.0).is_some_and(|o| o.0 == r.offense))
-            .filter_map(|(k, x)| catch.map(|c| (d2(c, (x.1, x.2)), k)))
-            .collect();
-        cover.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let gunners: Vec<usize> = cover.iter().take(2).map(|x| x.1).collect();
-        if r.offense == side {
-            gunners.contains(&mi)
-        } else {
-            gunners
-                .iter()
-                .any(|&g| d2((f.players[g].1, f.players[g].2), (f.players[mi].1, f.players[mi].2)) < 2.5 * 2.5)
-        }
-    };
+    // The gunners and the jammers on them: the punt team's two split men
+    // and the return team's two men on them, whose release and press the
+    // engine reads on every punt it doesn't block (`kicking::punt`, the
+    // release and the cover gap: `kick_on[1..=2]` and `ret_on[1..=2]`, the
+    // record's `on_field` order on a punt). Two of theirs nearest the catch
+    // in the frames was a guess that took any man near a gunner for a
+    // jammer.
+    let paired = r.kind == PlayType::Punt
+        && !r.blocked
+        && r.returner != Some(me)
+        && r.on_field[usize::from(r.offense != side)].iter().skip(1).take(2).any(|&x| x == me);
     let behind = match release {
         Some(k) if role == Role::Passer => fr[k].players.get(mi).map_or(0.0, |x| (x.1 as f64 - los).abs() as f32),
         _ => 0.0,
@@ -2048,16 +2036,40 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             v
         }
-        Role::Kick => match r.kind {
-            PlayType::Punt => vec![PuntPower, PuntPlacement, GetOff],
-            PlayType::FieldGoal if r.yardline_100 + 17.0 >= 45.0 => {
-                vec![KickPower, LongKickAccuracy, Composure, KickTrajectory]
+        Role::Kick => {
+            let mut v = match r.kind {
+                // His punt, and on a punt that is returned his chase as the
+                // last man: the return starts him 30 to 38 yards down the
+                // middle, chasing the returner like any cover man
+                // (`kicking::run_return`), so the engine reads his feet, his
+                // read of the return and his angle on every return.
+                PlayType::Punt => {
+                    let mut v = vec![PuntPower, PuntPlacement, GetOff];
+                    if r.returner.is_some() && !r.fair_catch && !r.tend.muffed {
+                        v.extend([Acceleration, Agility, PlayRecognition, Pursuit]);
+                        if tackle_try {
+                            v.extend([Tackling, LowerBody]);
+                        } else if broke {
+                            v.push(Tackling);
+                        }
+                    }
+                    v
+                }
+                PlayType::FieldGoal if r.yardline_100 + 17.0 >= 45.0 => {
+                    vec![KickPower, LongKickAccuracy, Composure, KickTrajectory]
+                }
+                PlayType::FieldGoal | PlayType::ExtraPoint => vec![ShortKickAccuracy, Composure, KickTrajectory],
+                // He covers his own kickoff.
+                PlayType::Kickoff => vec![KickPower, KickoffTechnique, Agility, Acceleration],
+                _ => vec![KickPower],
+            };
+            // His chase after his own kick is kick coverage: his motor where
+            // the play read it, as any cover man's.
+            if motor {
+                v.push(Motor);
             }
-            PlayType::FieldGoal | PlayType::ExtraPoint => vec![ShortKickAccuracy, Composure, KickTrajectory],
-            // He covers his own kickoff.
-            PlayType::Kickoff => vec![KickPower, KickoffTechnique, Agility, Acceleration],
-            _ => vec![KickPower],
-        },
+            v
+        }
         // On the kick: the chase, the blocks he takes on, the tackle.
         Role::Coverage => {
             let mut v = vec![Speed, Acceleration, Agility, PlayRecognition];

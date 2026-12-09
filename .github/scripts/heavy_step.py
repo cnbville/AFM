@@ -146,9 +146,10 @@ def main():
             say(
                 "::error::This step started compiling afm-engine, which the step before it "
                 "should have built alone: that step no longer builds the engine the way the "
-                "whole workspace does (a dependency's features differ). Stopped here so the "
-                "engine doesn't compile beside everything else and run the runner out of "
-                "memory. Fix ENGINE in .github/workflows/ci.yml, or the shard's engine in "
+                "whole workspace does (a dependency's features differ, or the two commands' "
+                "profile flags do). Stopped here so the engine doesn't compile beside "
+                "everything else and run the runner out of memory. Fix ENGINE or ENGINE_LEAN "
+                "in .github/workflows/ci.yml, or the shard's engine in "
                 ".github/workflows/full-tests.yml (see their comments)."
             )
             stop_it()
