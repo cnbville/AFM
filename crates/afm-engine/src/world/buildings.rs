@@ -9,8 +9,12 @@
 //!
 //!   level scale × (BASE + BASE_POWER if a power program)
 //!     + PER_ROOT × √(Σ value × ½^(age / HALF_LIFE))
+//!     + the era shift
 //!
-//! A building's value is its real cost in 2024 dollars on the college
+//! The era shift (`era_shift`) reads every past season at 2025's level:
+//! the number is a school's standing among the buildings of its day, so the
+//! data's typical school reads the same in 1995 as in 2025 though the data
+//! holds four times the projects now. A building's value is its real cost in 2024 dollars on the college
 //! spending index (`build_index`: a $10M building in 1990 stood out the way
 //! a $55M one does now), times its kind's share (`share`). The root
 //! keeps one huge building from outweighing a full set of good ones, and the
@@ -315,18 +319,54 @@ fn standing(name: &str, season: i32, skip: Option<usize>) -> f64 {
     of(name).iter().enumerate().filter(|(k, _)| Some(*k) != skip).map(|(_, b)| b.standing(season)).sum()
 }
 
-fn number_from(division: Division, power: bool, standing: f64) -> f64 {
+/// The season whose level every past season's number reads at
+/// (`era_shift`): the one before the world hands over, which `BASE`,
+/// `BASE_POWER` and `PER_ROOT` were fitted to.
+pub const ERA_SEASON: i32 = 2025;
+
+/// The data's typical school in a season, each at FBS on its tier today:
+/// the mean number before the era shift.
+fn typical(season: i32) -> f64 {
+    let sum: f64 =
+        BUILDINGS.keys().map(|n| raw_number(Division::FBS, power_school(n), standing(n, season, None))).sum();
+    sum / BUILDINGS.len().max(1) as f64
+}
+
+/// The typical school's number for every season the past can ask for.
+static TYPICAL: LazyLock<BTreeMap<i32, f64>> = LazyLock::new(|| (1900..=2060).map(|y| (y, typical(y))).collect());
+
+/// What a past season's number adds so it reads at `ERA_SEASON`'s level
+/// (logic lane L2, prestige drift): the facilities number is a program's
+/// standing among the buildings of its day, as `build_index` already prices
+/// a 1990 building against 1990's money. The data holds 15 projects that
+/// opened in the 1970s, 48 in the 1980s, 92 in the 1990s, 163 in the 2000s
+/// and 204 in the 2010s (the arms race, and older work less written up), so
+/// without it the FBS mean climbed from 0.31 in 1984 and 0.39 in 1995 to
+/// 0.63 in 2025 (seed 503, scale 0.02) and lifted every program's prestige
+/// with it. A shift, not a stretch: the spread between schools in a season
+/// stays the data's. Times the level's scale, as the base is.
+pub fn era_shift(division: Division, season: i32) -> f64 {
+    let at = |y: i32| TYPICAL.get(&y).copied().unwrap_or_else(|| typical(y));
+    super::program::division_scale(division) * (at(ERA_SEASON) - at(season))
+}
+
+fn raw_number(division: Division, power: bool, standing: f64) -> f64 {
     let base = super::program::division_scale(division) * (BASE + if power { BASE_POWER } else { 0.0 });
-    clamp(base + PER_ROOT * standing.max(0.0).sqrt(), 0.02, 1.0)
+    base + PER_ROOT * standing.max(0.0).sqrt()
+}
+
+fn number_from(division: Division, power: bool, standing: f64, season: i32) -> f64 {
+    clamp(raw_number(division, power, standing) + era_shift(division, season), 0.02, 1.0)
 }
 
 /// A program's facilities number in a past season from its real buildings,
-/// at the level it plays that season; `None` for a school outside the data.
+/// at the level it plays that season and read at `ERA_SEASON`'s level
+/// (`era_shift`); `None` for a school outside the data.
 pub fn number(p: &Program, season: i32) -> Option<f64> {
     if !has_buildings(&p.real_name) {
         return None;
     }
-    Some(number_from(p.division, p.power_conference(season), standing(&p.real_name, season, None)))
+    Some(number_from(p.division, p.power_conference(season), standing(&p.real_name, season, None), season))
 }
 
 /// What one real project adds to the number when it opens (its `step` in
@@ -334,7 +374,7 @@ pub fn number(p: &Program, season: i32) -> Option<f64> {
 pub fn step(p: &Program, k: usize) -> f64 {
     let Some(b) = of(&p.real_name).get(k) else { return 0.0 };
     let power = p.power_conference(b.opened);
-    let with = number_from(p.division, power, standing(&p.real_name, b.opened, None));
-    let without = number_from(p.division, power, standing(&p.real_name, b.opened, Some(k)));
+    let with = number_from(p.division, power, standing(&p.real_name, b.opened, None), b.opened);
+    let without = number_from(p.division, power, standing(&p.real_name, b.opened, Some(k)), b.opened);
     (with - without).max(0.0)
 }

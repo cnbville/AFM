@@ -112,8 +112,11 @@ pub fn speaker(room: &Room, reading: &Reading) -> Option<(Them, Seat)> {
 /// wherever the scene says).
 pub fn one_on_one(s: &Scene) -> Room {
     let place = place_of(&s.place);
+    // A check-in on a moment that came by text is a call (mentoring day
+    // lane CD2).
+    let call = folk::talks::is_check_in(s) && s.place.starts_with("On the phone");
     Room {
-        channel: Channel::InPerson(place),
+        channel: if call { Channel::Phone } else { Channel::InPerson(place) },
         present: vec![Present { who: Them::Player(s.a as u32), seat: Seat::Across, speaks: false }],
     }
 }

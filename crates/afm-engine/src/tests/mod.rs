@@ -19,6 +19,7 @@ mod captain_promise;
 mod carousel;
 mod cfl_draft;
 mod chain;
+mod check_in;
 mod claims;
 mod class_places;
 mod coach_fire;
