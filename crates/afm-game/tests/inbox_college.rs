@@ -5,10 +5,11 @@
 
 mod common;
 
+use afm_engine::calendar::infractions::RuleId;
 use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Moment, Weekday};
-use afm_engine::training::seat::Case;
 use afm_engine::world::Stage;
 use afm_engine::world::data::Division;
+use afm_engine::world::infractions;
 use afm_engine::world::news::{Channel, NewsItem, NewsKind};
 use afm_engine::world::records::Honors;
 use afm_game::Game;
@@ -85,13 +86,16 @@ fn a_college_seat_hears_the_carousel_the_ncaa_and_the_honors_in_its_inbox() {
             "The NCAA penalizes Home for a booster's payments to 3 recruits (about $90K): 6 scholarships over three seasons.",
         ));
         let case_day = monday.add(-3);
-        w.training.cases.push(Case {
-            date: case_day,
-            week: case_day,
-            what: vec!["a week over the practice limit".into()],
-            how: "a player's parent called the compliance office".into(),
-            penalty: "two practices are lost".into(),
-        });
+        infractions::keep_practice(
+            w,
+            RuleId::CountableHours,
+            case_day,
+            vec!["a week over the practice limit".into()],
+            infractions::Channel::Office,
+            "a player's parent called the compliance office".into(),
+            "two practices are lost".into(),
+            Vec::new(),
+        );
         // One of my men is a Heisman finalist and a first-team All-American
         // (the All-America line itself names nobody).
         let own = w

@@ -553,11 +553,7 @@ pub fn heard_words(w: &World, s: &Scene, pick: u32, tone: &str) -> String {
         .map(|p| folk::plain(&p.label))
         .or_else(|| one_on_one::turn_words(w, s, pick))
         .unwrap_or_default();
-    let mut c = label.chars();
-    let mut out = match c.next() {
-        Some(f) => f.to_lowercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    };
+    let mut out = afm_engine::text::lower_first(&label);
     if !tone.is_empty() {
         out.push_str(", ");
         out.push_str(tone);

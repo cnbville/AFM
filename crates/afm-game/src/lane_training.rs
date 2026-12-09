@@ -776,9 +776,12 @@ fn practice(w: &World) -> Reply {
             v["may_plan"] = json!(w.may_plan(id));
             v["sport"] =
                 json!((st.tier == Tier::High).then(|| offseason::other_sport(&p.player).map(|s| s.name())).flatten());
-            let hurt_why = w.training.hurt_on(id, monday).and_then(|h| h.kind).map(|k| k.name().to_lowercase());
+            let hurt_why =
+                w.training.hurt_on(id, monday).and_then(|h| h.kind).map(|k| afm_engine::text::lower(k.name()));
             let sport = (st.tier == Tier::High)
-                .then(|| offseason::sport_ratio(&p.player, pw.block, monday).map(|x| x.0.name().to_lowercase()))
+                .then(|| {
+                    offseason::sport_ratio(&p.player, pw.block, monday).map(|x| afm_engine::text::lower(x.0.name()))
+                })
                 .flatten();
             let why = hurt_why.or(sport);
             let (prep, word, pr) = week::prep_json(w, &st, &pw, i, role, live, why.as_deref().unwrap_or(""));
@@ -936,12 +939,15 @@ fn practice(w: &World) -> Reply {
         .filter(|h| h.until > w.today)
         .map(|h| json!({ "link": link_player(w, h.id), "id": h.id, "what": h.kind.map_or(h.how.clone(), |k| k.name().to_string()), "how": h.how, "from": date_text(h.from), "until": date_text(h.until), "football": h.kind.is_some() }))
         .collect();
-    let cases: Vec<Value> = w
-        .training
-        .cases
-        .iter()
+    // Your practice cases, from the one store of infractions.
+    let cases: Vec<Value> = afm_engine::world::infractions::your_practice_cases(w)
+        .collect::<Vec<_>>()
+        .into_iter()
         .rev()
-        .map(|c| json!({ "date": date_text(c.date), "what": c.what, "how": c.how, "penalty": c.penalty }))
+        .map(|c| {
+            let what: &[String] = c.acts.first().map_or(&[], |&a| &w.infractions.acts[a as usize].what);
+            json!({ "date": c.opened.map(date_text), "what": what, "how": c.how, "penalty": c.ruling })
+        })
         .collect();
     let templates: Vec<Value> = ts::slots_for(st.tier)
         .into_iter()
@@ -1057,7 +1063,8 @@ pub(crate) fn prep_report(w: &World) -> Value {
             continue;
         }
         let p = &w.people[i];
-        let why = w.training.hurt_on(p.player.id, monday).and_then(|h| h.kind).map(|k| k.name().to_lowercase());
+        let why =
+            w.training.hurt_on(p.player.id, monday).and_then(|h| h.kind).map(|k| afm_engine::text::lower(k.name()));
         let (v, word, _) = week::prep_json(w, &st, &pw, i, role, live, why.as_deref().unwrap_or(""));
         // A player out hurt doesn't play this game: the injury report has him.
         if v["status"] == "out" {

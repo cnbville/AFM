@@ -28,6 +28,7 @@ use super::super::wants::Kind;
 use super::stakes;
 use crate::calendar::{Date, Level};
 use crate::positions::{POSITION_COUNT, Position};
+use crate::text::upper_first;
 use crate::training::seat::GROUP_ONES;
 use crate::world::folk::claims::words;
 use crate::world::folk::rules::Response;
@@ -118,7 +119,7 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
             if let Some(d) = w.folk.mine.told_straight.iter().rev().find(|x| x.0 == id).map(|x| x.1) {
                 out.push(format!(
                     "{} the coach told you straight what he could and couldn't promise you",
-                    cap(&when(w, d))
+                    upper_first(&when(w, d))
                 ));
             }
             meetings(w, &mut out);
@@ -179,7 +180,7 @@ fn bond(w: &World, id: u32, out: &mut Vec<String>) {
         "Knows you" => "You know the coach a little: you answer him, not much more".to_string(),
         "Trusts you" => "You go to the coach with your problems".to_string(),
         "In his corner" => "The coach is in your corner, and you're in his".to_string(),
-        top => format!("The coach is {} to you", top.to_lowercase()),
+        top => format!("The coach is {} to you", crate::text::lower(top)),
     });
     for m in moments.iter().take(MAX_MOODS) {
         out.push(format!("The coach {}", m.to_him()));
@@ -445,7 +446,7 @@ fn player(w: &World, i: usize, v: Voice, out: &mut Vec<String>) {
             if hurt > 0 {
                 s += &format!(", and missed {hurt} hurt");
             }
-            out.push(cap(&s));
+            out.push(upper_first(&s));
         }
         if !weeks.is_empty() {
             let ones = weeks.iter().filter(|x| x.1 == GROUP_ONES).count();
@@ -603,7 +604,7 @@ fn goals(w: &World, team: Team, out: &mut Vec<String>) {
         };
         out.push(format!(
             "{} the coach asked you for {what}, and you {}",
-            cap(&when(w, a.date)),
+            upper_first(&when(w, a.date)),
             if a.granted { "said yes" } else { "said no" }
         ));
     }
@@ -708,7 +709,7 @@ fn promises(w: &World, to: impl Fn(&PromiseTo) -> bool, v: Voice, none: bool, ou
         };
         out.push(format!(
             "{} the coach promised {} {}{}: {stands}",
-            cap(&when(w, p.made)),
+            upper_first(&when(w, p.made)),
             v.him(),
             promise_words(p, v),
             if p.public { ", in public" } else { "" }
@@ -874,8 +875,8 @@ fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
         };
         out.push(format!(
             "{} you broke the team rule on {}, and {did}",
-            cap(&when(w, r.date)),
-            lower_first(r.kind.name())
+            upper_first(&when(w, r.date)),
+            crate::text::lower_first(r.kind.name())
         ));
     }
     if let Some((_, through, why)) = w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today)
@@ -888,7 +889,7 @@ fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
         ));
     }
     if let Some(d) = w.folk.rushed.iter().rev().find(|x| x.0 == id).map(|x| x.1) {
-        out.push(format!("{} the coach brought you back early from your injury", cap(&when(w, d))));
+        out.push(format!("{} the coach brought you back early from your injury", upper_first(&when(w, d))));
     }
 }
 
@@ -921,7 +922,7 @@ fn moods(w: &World, id: u32, out: &mut Vec<String>) {
             _ => continue,
         };
         said.push(r);
-        out.push(format!("{} {what}", cap(&when(w, d))));
+        out.push(format!("{} {what}", upper_first(&when(w, d))));
     }
 }
 
@@ -944,10 +945,14 @@ fn between(w: &World, him: Them, out: &mut Vec<String>) {
             Treated::Apologised => "the coach apologised to you",
             Treated::Staked => "the coach put his own name on the line for you",
         };
-        out.push(format!("{} {what}", cap(&when(w, t.day))));
+        out.push(format!("{} {what}", upper_first(&when(w, t.day))));
     }
     for a in m.agreed.iter().rev().filter(|a| a.with == him).take(MAX_OTHER) {
-        out.push(format!("{} you and the coach agreed on a deal: \"{}\"", cap(&when(w, a.day)), clip(&a.offer.words)));
+        out.push(format!(
+            "{} you and the coach agreed on a deal: \"{}\"",
+            upper_first(&when(w, a.day)),
+            clip(&a.offer.words)
+        ));
     }
     for o in m.owed.iter().filter(|o| o.with == him && o.by >= w.today).take(MAX_OTHER) {
         out.push(format!(
@@ -960,14 +965,14 @@ fn between(w: &World, him: Them, out: &mut Vec<String>) {
         out.push(if s.yours {
             format!(
                 "{} the coach told you something between the two of you: \"{}\"{}",
-                cap(&when(w, s.day)),
+                upper_first(&when(w, s.day)),
                 clip(&s.words),
                 if s.asked_quiet { ", and asked you to keep it quiet" } else { "" }
             )
         } else {
             format!(
                 "{} you told the coach something between the two of you: \"{}\"{}",
-                cap(&when(w, s.day)),
+                upper_first(&when(w, s.day)),
                 clip(&s.words),
                 if s.out { ", and it got out" } else { "" }
             )
@@ -976,13 +981,13 @@ fn between(w: &World, him: Them, out: &mut Vec<String>) {
     for l in m.his_lies.iter().rev().filter(|l| l.by == him).take(MAX_OTHER) {
         out.push(format!(
             "{} you told the coach something that wasn't true ({}){}",
-            cap(&when(w, l.said)),
+            upper_first(&when(w, l.said)),
             clip(&l.words),
             if l.caught { ", and he caught you" } else { "" }
         ));
     }
     for x in m.watch.iter().filter(|x| x.by == him).take(1) {
-        out.push(format!("{} you agreed to tell the coach when something happens", cap(&when(w, x.day))));
+        out.push(format!("{} you agreed to tell the coach when something happens", upper_first(&when(w, x.day))));
     }
 }
 
@@ -1030,21 +1035,5 @@ fn name(w: &World, kind: Kind) -> Option<String> {
         x if x >= 0.35 => Some(format!("{at} the coach is known for keeping his word")),
         x if x <= -0.35 => Some(format!("{at} the coach is known for promises he doesn't keep")),
         _ => None,
-    }
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().chain(c).collect(),
-        None => String::new(),
-    }
-}
-
-fn lower_first(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_lowercase().chain(c).collect(),
-        None => String::new(),
     }
 }

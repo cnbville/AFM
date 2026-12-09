@@ -35,6 +35,10 @@ const LONG_TIME: usize = 22;
 const HAUL_YEARS: i32 = 23;
 const BIG: usize = 20;
 const SHUFFLES: usize = 200;
+/// Lags of the talent read, and how far its 10-year line may sit from
+/// real's (proposed, not confirmed).
+const TALENT_LAGS: [i32; 6] = [1, 2, 5, 10, 15, 20];
+const TALENT_BAND: f64 = 0.08;
 
 /// One FBS team season.
 #[derive(Clone, Debug, PartialEq)]
@@ -417,6 +421,58 @@ pub fn big_cells(hauls: &[(i64, i32, f64)], coaches: &HashMap<(i64, i32), Option
     out
 }
 
+// ------------------------------------------------------------- the talent read
+
+/// Each season's blue chips: the program's blue-chip points over the four
+/// classes on its roster (the season's class and the three before), each
+/// class as its share of that year's points, as the real line reads
+/// cfb_recruits. Seasons whose four classes the hauls don't all cover are
+/// left out.
+pub fn blue_chips(seasons: &[Season], hauls: &[(i64, i32, f64)]) -> HashMap<(i64, i32), f64> {
+    let Some(first) = hauls.iter().map(|h| h.1).min() else {
+        return HashMap::new();
+    };
+    let mut total: HashMap<i32, f64> = HashMap::new();
+    for h in hauls {
+        *total.entry(h.1).or_default() += h.2;
+    }
+    let by: HashMap<(i64, i32), f64> = hauls.iter().map(|h| ((h.0, h.1), h.2 / total[&h.1].max(1e-9))).collect();
+    seasons
+        .iter()
+        .filter(|s| s.year - 3 >= first)
+        .map(|s| ((s.pid, s.year), (s.year - 3..=s.year).filter_map(|c| by.get(&(s.pid, c))).sum()))
+        .collect()
+}
+
+/// Each season's drafted talent: the program's picks (by the player's last
+/// college) in the four drafts after the season, as the real line reads
+/// nflverse's draft. Seasons whose four drafts aren't all held are left out.
+pub fn drafted(seasons: &[Season], picks: &[(i64, i32, f64)]) -> HashMap<(i64, i32), f64> {
+    let (Some(first), Some(last)) = (picks.iter().map(|p| p.1).min(), picks.iter().map(|p| p.1).max()) else {
+        return HashMap::new();
+    };
+    let by: HashMap<(i64, i32), f64> = picks.iter().map(|p| ((p.0, p.1), p.2)).collect();
+    seasons
+        .iter()
+        .filter(|s| s.year + 1 >= first && s.year + 4 <= last)
+        .map(|s| ((s.pid, s.year), (s.year + 1..=s.year + 4).filter_map(|d| by.get(&(s.pid, d))).sum()))
+        .collect()
+}
+
+/// Draft picks by program and draft year.
+fn picks(b: &Book) -> Result<Vec<(i64, i32, f64)>, String> {
+    let (_, rows) = b
+        .rows("SELECT p.id, d._0, COUNT(*) FROM programs__draft_picks d JOIN programs p ON p._row = d._parent GROUP BY p.id, d._0")
+        .map_err(|e| e.to_string())?;
+    Ok(rows
+        .iter()
+        .filter_map(|r| match (&r[0], &r[1], &r[2]) {
+            (S::Integer(p), S::Integer(y), S::Integer(n)) => Some((*p, *y as i32, *n as f64)),
+            _ => None,
+        })
+        .collect())
+}
+
 // ------------------------------------------------------------------- the page
 
 fn rj(path: &[&str]) -> Option<f64> {
@@ -563,14 +619,12 @@ pub fn view(b: &Book, f: &Filters) -> View {
         .map(String::from)
         .to_vec();
     let mut win_at = HashMap::new();
-    let mut str_at = HashMap::new();
     for lag in LAGS {
         let l = lag.to_string();
         let win = lag_corr(&seasons, |s| Some(s.win_share()), lag);
         let mar = lag_corr(&seasons, |s| s.margin, lag);
         let st = lag_corr(&seasons, |s| Some(s.strength), lag);
         win_at.insert(lag, win.map(|x| x.0));
-        str_at.insert(lag, st.map(|x| x.0));
         pers.rows.push(vec![
             S::Integer(lag.into()),
             f2(win.map(|x| x.0)),
@@ -582,7 +636,7 @@ pub fn view(b: &Book, f: &Filters) -> View {
             S::Integer(win.map_or(0, |x| x.1 as i64)),
         ]);
     }
-    pers.notes.push("Real: the schedules' scores (sportsdataverse, FBS, 8+ games, 2001-2025). The world's roster strength and the real SRS are different measures, so read how far each falls, not the level. The real 24-year line has only 116 pairs.".into());
+    pers.notes.push("Real: the schedules' scores (sportsdataverse, FBS, 8+ games, 2001-2025). The world's roster strength and the real SRS are different measures (talent and results), so read how far each falls, not the level; roster strength's like-for-like real line is talent, in the next table. The real 24-year line has only 116 pairs.".into());
     v.sections.push(pers);
     marks.push((
         "win share 10 years on".into(),
@@ -596,12 +650,58 @@ pub fn view(b: &Book, f: &Filters) -> View {
         f3(win_at[&20]).to_string_cell(),
         win_at[&20].map(|x| x < 0.25),
     ));
-    marks.push((
-        "roster strength 10 years on".into(),
-        "under 0.60".into(),
-        f3(str_at[&10]).to_string_cell(),
-        str_at[&10].map(|x| x < 0.60),
+
+    // 1b. Talent, read like for like (roster strength has no real twin: the
+    // real SRS above is results).
+    let mut tal = Section {
+        title: "Talent against itself, years on (correlation), read the same way on both sides".into(),
+        kind: "table".into(),
+        ..Default::default()
+    };
+    tal.columns = ["years on", "roster strength", "blue chips", "real", "drafted", "real"].map(String::from).to_vec();
+    let haul_all = hauls(b, from - 3, to);
+    let blue = haul_all.as_ref().map(|h| blue_chips(&seasons, h)).unwrap_or_default();
+    let pick_rows = picks(b);
+    let draft = pick_rows.as_ref().map(|p| drafted(&seasons, p)).unwrap_or_default();
+    let mut tal_at = HashMap::new();
+    for lag in TALENT_LAGS {
+        let l = lag.to_string();
+        let bl = lag_corr(&seasons, |s| blue.get(&(s.pid, s.year)).copied(), lag).map(|x| x.0);
+        let dr = lag_corr(&seasons, |s| draft.get(&(s.pid, s.year)).copied(), lag).map(|x| x.0);
+        tal_at.insert(lag, (bl, dr));
+        tal.rows.push(vec![
+            S::Integer(lag.into()),
+            f2(lag_corr(&seasons, |s| Some(s.strength), lag).map(|x| x.0)),
+            f2(bl),
+            f2(rj(&["talent", "lags", &l, "blue_chips"])),
+            f2(dr),
+            f2(rj(&["talent", "lags", &l, "drafted"])),
+        ]);
+    }
+    tal.notes.push(format!(
+        "Blue chips: a program's blue-chip points (3 a 5-star, 1 a 4-star) over the four classes on the roster, each class as a share of its year; real from 247Sports' composite (cfb_recruits 2002-2025). Drafted: its NFL draft picks, by the player's last college, in the four drafts after the season; real from nflverse. Real talent lasts far longer than real results (SRS 10 years on 0.49): the rest of a program's swings come from coaching and luck on the field, not the roster.{}{}",
+        match &haul_all {
+            Err(e) => format!(" The haul SQL failed: {e}."),
+            Ok(_) if blue.is_empty() => " No blue chips were read from this book.".into(),
+            _ => String::new(),
+        },
+        match &pick_rows {
+            Err(e) => format!(" The draft SQL failed: {e}."),
+            Ok(_) if draft.is_empty() => " No draft picks were read from this book.".into(),
+            _ => String::new(),
+        }
     ));
+    v.sections.push(tal);
+    let (blue_10, drafted_10) = tal_at[&10];
+    for (name, world, key) in [("blue-chip talent", blue_10, "blue_chips"), ("drafted talent", drafted_10, "drafted")] {
+        let real = rj(&["talent", "lags", "10", key]);
+        marks.push((
+            format!("{name} 10 years on"),
+            real.map_or("not read".into(), |r| format!("{:.2} to {:.2}", r - TALENT_BAND, r + TALENT_BAND)),
+            f3(world).to_string_cell(),
+            world.zip(real).map(|(w, r)| (w - r).abs() <= TALENT_BAND),
+        ));
+    }
 
     // 2. Long records.
     let r = records(&seasons);
@@ -826,7 +926,7 @@ pub fn view(b: &Book, f: &Filters) -> View {
             }),
         ]);
     }
-    pm.notes.push("Also set before: win share 10 years on under 0.27 and 20 years on under 0.25 on every seed, strength 10 years on under 0.60, 9 to 10 champions in 15 years stays.".into());
+    pm.notes.push("Also set before: win share 10 years on under 0.27 and 20 years on under 0.25 on every seed, 9 to 10 champions in 15 years stays. The mark \"roster strength 10 years on under 0.60\" (2026-11-24) set talent against real results; it is now read against real talent, the two talent marks above (2026-12-09).".into());
     v.sections.push(pm);
     v.verdict.push(format!("Pass marks met: {pass} of {counted} read."));
     v.next.push("program_check from=2001 to=2025: another window".into());
@@ -1009,6 +1109,30 @@ mod tests {
         assert_eq!(rj(&["coach_share", "haul", "coach_share_of_rest"]), Some(0.29));
         assert!(rj(&["top10_first_to_last_five_years", "margin", "still_top10"]).is_some());
         assert!(rj(&["blocks", "bottom_and_top_quarter"]).is_some());
+        for lag in [1, 5, 10, 15] {
+            for k in ["blue_chips", "drafted"] {
+                assert!(rj(&["talent", "lags", &lag.to_string(), k]).is_some(), "talent lag {lag} {k}");
+            }
+        }
+    }
+
+    /// Talent reads the roster's four classes as shares of their years, and
+    /// the four drafts after the season; a season either read can't cover is
+    /// left out.
+    #[test]
+    fn talent_reads_four_classes_and_four_drafts() {
+        let seasons: Vec<Season> = (2010..=2016).map(|y| season(1, y, 6, 6, 0.0, 1)).collect();
+        // Program 1 has a third of every year's blue-chip points, program 2 the rest.
+        let hauls: Vec<(i64, i32, f64)> = (2008..=2016).flat_map(|y| [(1, y, 2.0), (2, y, 4.0)]).collect();
+        let b = blue_chips(&seasons, &hauls);
+        assert!(!b.contains_key(&(1, 2010)), "classes from 2007 aren't held");
+        assert!((b[&(1, 2011)] - 4.0 / 3.0).abs() < 1e-9);
+        assert_eq!(b.len(), 6);
+        let picks: Vec<(i64, i32, f64)> = (2011..=2018).map(|y| (1, y, f64::from((y - 2010) as u32))).collect();
+        let d = drafted(&seasons, &picks);
+        assert_eq!(d[&(1, 2010)], 1.0 + 2.0 + 3.0 + 4.0);
+        assert_eq!(d[&(1, 2014)], 5.0 + 6.0 + 7.0 + 8.0);
+        assert!(!d.contains_key(&(1, 2015)), "the 2019 draft isn't held");
     }
 
     /// The page runs on a book with the engine's own table and column names:
@@ -1024,7 +1148,8 @@ mod tests {
              CREATE TABLE programs__history(_parent INTEGER, _0 INTEGER, _1 INTEGER, _2 TEXT, _3 TEXT);
              CREATE TABLE alumni(colleges TEXT, stars INTEGER, class_of INTEGER, player__id INTEGER);
              CREATE TABLE people(path TEXT, stars INTEGER, class_of INTEGER, player__id INTEGER);
-             CREATE TABLE recruiting_log__five_stars(_0 INTEGER, _1 INTEGER);",
+             CREATE TABLE recruiting_log__five_stars(_0 INTEGER, _1 INTEGER);
+             CREATE TABLE programs__draft_picks(_parent INTEGER, _0 INTEGER, _1 INTEGER);",
         )
         .unwrap();
         for p in 0..30 {
@@ -1040,6 +1165,11 @@ mod tests {
                     rusqlite::params![p, 2014 + y, w, 12 - w, p * 10 + y / 4, 50.0 + f64::from(w), 150 + w * 10],
                 )
                 .unwrap();
+                // Picks follow the program too.
+                for _ in 0..(30 - p) / 10 {
+                    c.execute("INSERT INTO programs__draft_picks VALUES (?1, ?2, 3)", rusqlite::params![p, 2015 + y])
+                        .unwrap();
+                }
                 // Blue chips follow the program (big for low numbers).
                 for k in 0..(30 - p) / 6 {
                     let (table, col) = if y % 2 == 0 { ("alumni", "colleges") } else { ("people", "path") };
@@ -1061,10 +1191,12 @@ mod tests {
             "head coach",
             "Pass marks",
             "class hauls: the head coach's share",
+            "Talent against itself",
+            "drafted talent 10 years on",
         ] {
             assert!(text.contains(want), "{want}: {text}");
         }
-        assert!(!text.contains("too few") && !text.contains("SQL failed"), "{text}");
+        assert!(!text.contains("too few") && !text.contains("SQL failed") && !text.contains("were read"), "{text}");
         assert_eq!(b.text("fortunes", &Filters::default()), text);
         // A window with no seasons says so instead of failing.
         let none = b.text("program_check", &Filters::parse(&["from=1900".into(), "to=1901".into()]));

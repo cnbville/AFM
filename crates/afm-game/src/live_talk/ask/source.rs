@@ -63,7 +63,7 @@ pub(crate) fn reader_schema() -> Value {
 fn reader_text(words: &str) -> String {
     let mut out = String::from("<card>\nTopics:\n");
     for (k, (name, traits)) in SOURCE_TOPICS.iter().enumerate() {
-        let t: Vec<String> = traits.iter().map(|&x| TRAIT_NAMES[x].to_lowercase()).collect();
+        let t: Vec<String> = traits.iter().map(|&x| afm_engine::text::lower(TRAIT_NAMES[x])).collect();
         out.push_str(&format!("- t{}: {} ({})\n", k + 1, name, t.join(", ")));
     }
     out.push_str("</card>\n");
@@ -79,7 +79,7 @@ fn writer_text(a: &SourceAnswer, words: &str) -> String {
         out.push_str(&format!("- {}: {}\n", name, word));
     }
     if !a.unknown.is_empty() {
-        let n: Vec<String> = a.unknown.iter().map(|x| x.to_lowercase()).collect();
+        let n: Vec<String> = a.unknown.iter().map(|x| afm_engine::text::lower(x)).collect();
         out.push_str(&format!("He can't speak to: {}.\n", n.join(", ")));
     }
     out.push_str(&format!("The game's own words for him: {}\n</card>\n", a.text));

@@ -461,7 +461,7 @@ fn unseen(w: &World, him: Them, i: usize, about: Option<Them>, m: &Makeup, s: &S
         };
         let words = format!(
             "broke the {} rule on {}; the staff never saw it{}",
-            u.rule.name().to_lowercase(),
+            crate::text::lower(u.rule.name()),
             claims::words::date_words(u.day),
             if u.found { ", and it got out since" } else { "" }
         );
@@ -503,7 +503,7 @@ fn look_of(s: &Stand, kind: super::wants::Kind) -> (Look, Shade) {
 pub fn trait_words(says: &[file::SourceSays]) -> String {
     let mut v = Vec::new();
     for x in says {
-        let name = file::TRAIT_NAMES.get(x.k).copied().unwrap_or("character").to_lowercase();
+        let name = crate::text::lower(file::TRAIT_NAMES.get(x.k).copied().unwrap_or("character"));
         let band = match x.said {
             s if s >= 15.0 => "very high",
             s if s >= 12.5 => "high",
@@ -896,8 +896,13 @@ fn boss_view(w: &World, him: Them) -> Vec<Known> {
     }
     let Some(team) = Team::seat(w) else { return Vec::new() };
     let t = crate::world::folk::boss::trust(w, team);
-    let mut v =
-        vec![k(Topic::Football, None, Source::Himself, 20.0, crate::world::folk::boss::trust_short(t).to_lowercase())];
+    let mut v = vec![k(
+        Topic::Football,
+        None,
+        Source::Himself,
+        20.0,
+        crate::text::lower(crate::world::folk::boss::trust_short(t)),
+    )];
     let (won, lost) = crate::world::folk::facts::record_now(w, team);
     if won + lost > 0 {
         v.push(k(Topic::Football, None, Source::Himself, 20.0, format!("the team is {won}-{lost} this season")));

@@ -735,7 +735,7 @@ fn schools(w: &World, j: usize, i: usize) -> Vec<Value> {
                 && let Some(v) =
                     w.front_office.college.visits.iter().find(|v| v.id == p.player.id && v.state == VisitState::Set)
             {
-                bits.push(format!("{} set {}", v.kind.name().to_lowercase(), day_text(v.date)));
+                bits.push(format!("{} set {}", afm_engine::text::lower(v.kind.name()), day_text(v.date)));
             } else if let Some(v) = p.cal.visits.iter().find(|v| v.0 == x && v.2 == Visit::Unofficial) {
                 bits.push(format!("unofficial in {}", month(v.1)));
             } else if p.cal.visits.iter().any(|v| v.0 == x && v.2 == Visit::Home) {

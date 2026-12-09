@@ -231,7 +231,64 @@ fn an_nfl_assistant_on_jan1_works_under_the_head_coach_who_has_the_games() {
     let head = w.nfl[t].head_coach;
     w.start_career_as(&you(), Start::Assistant(Job::Nfl(t), crate::world::coach::Role::OffensiveCoordinator), 5);
     assert_eq!(w.nfl[t].head_coach, head);
-    assert!(w.folk.takeover.as_ref().is_none_or(|tk| tk.interim.is_none() && tk.nfl_at.is_none()));
+    assert!(w.folk.takeover.is_none(), "an assistant's start is no head coach's arrival");
     assert!(w.seat_interim().is_none());
     assert_eq!(w.nfl_head(t), head);
+}
+
+/// An assistant's start is no head coach's arrival (`GAPS.md`, "An
+/// assistant's career start runs a head coach's arrival"): a coordinator
+/// hired on January 1 opens no coaching-change window, moves no player's
+/// portal lean or trust, and gets none of the head coach's meetings or the
+/// signees' calls; the head coach keeps his program.
+#[test]
+fn a_college_assistant_on_jan1_runs_no_head_coachs_arrival() {
+    use crate::world::Stage;
+    let mut w = fresh();
+    let d0 = w.today;
+    let p = (0..w.programs.len())
+        .find(|&p| {
+            w.programs[p].head_coach.is_some()
+                && w.people.iter().any(|q| q.stage == Stage::College && q.college == Some(p) && q.cal.lean > 0.0)
+                && w.people.iter().any(|q| q.cal.signed.is_some_and(|x| x.program == p && !x.walk_on))
+        })
+        .expect("a program with a head coach, players and December signees");
+    let head = w.programs[p].head_coach;
+    let late = w.late_windows.clone();
+    let room = |w: &World| -> Vec<(u32, u32, u32, usize)> {
+        w.people
+            .iter()
+            .filter(|q| q.stage == Stage::College && q.college == Some(p))
+            .map(|q| (q.player.id, q.trust_in, q.trust.to_bits(), q.cal.lean_events.len()))
+            .collect()
+    };
+    let before = room(&w);
+    let scenes = w.folk.scenes.len();
+    w.start_career_as(&you(), Start::Assistant(Job::College(p), crate::world::coach::Role::DefensiveCoordinator), 5);
+    assert_eq!(w.programs[p].head_coach, head, "the head coach keeps his program");
+    assert!(w.folk.takeover.is_none(), "no takeover file");
+    assert!(w.folk.window.is_none(), "no coaching-change window for his players");
+    assert_eq!(w.late_windows, late, "the program's own late window, if any, is left alone");
+    assert_eq!(room(&w), before, "no lean pushed, their trust stays in their head coach");
+    let arrival = |k: Kind| {
+        matches!(
+            k,
+            Kind::TeamMeeting
+                | Kind::HireReaction
+                | Kind::PressIntro
+                | Kind::BossFirst
+                | Kind::Holdover
+                | Kind::StaffReport
+                | Kind::FlightRisks
+                | Kind::SigneeRelease
+        )
+    };
+    assert!(
+        !w.folk.scenes[scenes..].iter().any(|s| arrival(s.kind)),
+        "none of the head coach's meetings or signee calls"
+    );
+    assert!(w.folk.log.iter().any(|e| e.date == Some(d0) && e.text.contains("You joined the staff")));
+    // The days ahead open nothing either.
+    go_to(&mut w, d0.add(8));
+    assert!(w.folk.window.is_none());
 }

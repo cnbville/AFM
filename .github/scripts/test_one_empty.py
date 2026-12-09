@@ -37,6 +37,19 @@ class Lines(unittest.TestCase):
         text = 'el.classList.add("empty");\nview.querySelector(".gd-empty");\nview.querySelector(".tr-slot.empty");'
         self.assertEqual(finds(SCREEN, text), [(SCREEN, 1), (SCREEN, 2)])
 
+    def test_a_failed_call_drawn_as_empty(self):
+        one = 'try { x = await api("a"); } catch (e) { return stEmpty("", esc(e.message)); }'
+        self.assertEqual(finds(SCREEN, one), [(SCREEN, 1)])
+        many = 'try {\n  x = await api("a");\n} catch (e) {\n  title("A", "");\n  return `<div>${scEmpty("No file.")}</div>`;\n}'
+        self.assertEqual(finds(SCREEN, many), [(SCREEN, 5)])
+        self.assertEqual(finds(SCREEN, 'const x = await api("a").catch((e) => evEmpty(e.message));'), [(SCREEN, 1)])
+
+    def test_a_failed_call_as_the_error_part_is_fine(self):
+        text = 'try { x = await api("a"); } catch (e) { return panelFailed(e); }\nif (x.none) return stEmpty("", esc(x.none));\nconst y = await api("b").catch(() => null);\nif (!y) return stEmpty("", "Nothing yet.");'
+        self.assertEqual(finds(SCREEN, text), [])
+        known = 'try { x = await api("a"); } catch (e) {\n  // failed-as-empty: the call answers "not yet" as an error (GAPS.md).\n  return stEmpty("", "Not yet.");\n}'
+        self.assertEqual(finds(SCREEN, known), [])
+
     def test_the_part_by_hand(self):
         self.assertEqual(finds(SCREEN, 'return `<div class="st-none"><b>x</b></div>`;'), [(SCREEN, 1)])
         for rel in ("ui/showtime/showtime.js", "app/ui/showtime.js", "reader/ui/showtime.js"):

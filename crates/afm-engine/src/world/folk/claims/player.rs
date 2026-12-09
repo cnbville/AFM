@@ -276,7 +276,7 @@ fn rule_break(r: &Reader, m: &Man) -> Option<Point> {
         return Some(
             Point::new(Kind::RuleBreak)
                 .on(v.date)
-                .text("rule", v.kind.name().to_lowercase())
+                .text("rule", crate::text::lower(v.kind.name()))
                 .state("ruled", "no")
                 .state("again", yes_no(v.prior > 0)),
         );
@@ -286,7 +286,7 @@ fn rule_break(r: &Reader, m: &Man) -> Option<Point> {
     Some(
         Point::new(Kind::RuleBreak)
             .on(last.date)
-            .text("rule", last.kind.name().to_lowercase())
+            .text("rule", crate::text::lower(last.kind.name()))
             .text("punishment", last.response.words(level))
             .state("ruled", "yes")
             .state("again", yes_no(mine.len() > 1)),
@@ -995,7 +995,6 @@ fn parent_called(r: &Reader, m: &Man) -> Option<Point> {
         .rev()
         .find(|s| s.kind == scene::Kind::ParentCall && s.a == m.id as u64 && s.date <= r.today)?;
     let who = talks::parent_word(w, m.i);
-    let mut c = who.chars();
-    let lower = c.next().map_or(String::new(), |f| f.to_lowercase().collect::<String>() + c.as_str());
+    let lower = crate::text::lower_first(who);
     Some(Point::new(Kind::ParentCalled).on(s.date).text("parent", lower))
 }

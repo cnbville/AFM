@@ -86,7 +86,7 @@ impl Instruction {
     pub fn words(self) -> String {
         match self {
             Instruction::Focus(g) => {
-                format!("Focus on {}", crate::world::coach::Group::ALL[(g as usize).min(7)].name().to_lowercase())
+                format!("Focus on {}", crate::text::lower(crate::world::coach::Group::ALL[(g as usize).min(7)].name()))
             }
             Instruction::SmallSchools => "Small schools too".into(),
             Instruction::SchemeFit => "Players who fit what we run".into(),

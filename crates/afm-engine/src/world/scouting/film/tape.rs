@@ -2258,12 +2258,12 @@ fn call_of(
                 r.target.and_then(|t| f.players.iter().find(|x| x.0 == t).map(|x| third_of(place(x.1, x.2).0)))?;
             let names = ["Left", "Middle", "Right"];
             let said = if thrown == open {
-                format!("he went {}, to the open man.", names[open as usize].to_lowercase())
+                format!("he went {}, to the open man.", crate::text::lower(names[open as usize]))
             } else {
                 format!(
                     "the open man was {}; he went {}.",
-                    names[open as usize].to_lowercase(),
-                    names[thrown as usize].to_lowercase()
+                    crate::text::lower(names[open as usize]),
+                    crate::text::lower(names[thrown as usize])
                 )
             };
             Some(Call {

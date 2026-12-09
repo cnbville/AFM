@@ -44,6 +44,7 @@
 use super::{BeatKind, Family, K, Part, Story, Voice, Who};
 use crate::calendar::{Date, Level};
 use crate::positions::Position;
+use crate::text::upper_first;
 use crate::world::World;
 use crate::world::coach::Employer;
 use crate::world::folk::Team;
@@ -124,11 +125,6 @@ fn heard(w: &World, id: u32) -> bool {
     w.storylines.get(id).is_some_and(|s| s.public && s.beats.last().is_some_and(|b| super::tell::loud(s, b.what)))
 }
 
-fn cap(s: String) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
 // --- Rulings ------------------------------------------------------------------------------
 
 /// A ruling on a man by his team: yours, another head coach's, a game-day
@@ -196,7 +192,7 @@ pub(crate) fn held(w: &mut World, team: Team, id: u32) -> bool {
     let who = Who::Player(id);
     let list = stories_of(w, key, who);
     let Some(i) = super::pi(w, id).filter(|_| !list.is_empty()) else { return false };
-    let text = cap(format!(
+    let text = upper_first(&format!(
         "{} held {} out of team activities following his arrest; a decision on his status is pending.",
         team_in_text(w, key),
         w.people[i].name
@@ -258,7 +254,7 @@ fn record(w: &World, i: usize, team: TeamKey, resp: Response, why: Why, level: L
         Response::Fine => format!("{here} fined {name}{over}."),
         Response::Talk | Response::Running | Response::Council => format!("{here} kept {name} in the lineup{over}."),
     };
-    cap(text)
+    upper_first(&text)
 }
 
 /// A light ruling on your own copy: "Your ruling on Jalen Ross (curfew): a
@@ -266,7 +262,7 @@ fn record(w: &World, i: usize, team: TeamKey, resp: Response, why: Why, level: L
 fn note(w: &World, i: usize, resp: Response, why: Why, level: Level) -> String {
     let name = &w.people[i].name;
     let over = match why {
-        Why::Rule(k) => format!(" ({})", k.name().to_lowercase()),
+        Why::Rule(k) => format!(" ({})", crate::text::lower(k.name())),
         _ => String::new(),
     };
     format!("Your ruling on {name}{over}: {}.", resp.words(level))
@@ -394,7 +390,7 @@ fn joined_words(w: &World, i: usize, team: TeamKey, how: How) -> String {
     let name = &w.people[i].name;
     let pos = super::tell::pos_word(w.people[i].player.position.name());
     let here = team_in_text(w, team);
-    cap(match how {
+    upper_first(&match how {
         How::Signed => format!("{here} signed {pos} {name}."),
         How::Squad => format!("{here} signed {pos} {name} to the practice squad."),
         How::Claimed => format!("{here} claimed {pos} {name} off waivers."),

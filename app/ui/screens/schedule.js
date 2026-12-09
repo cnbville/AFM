@@ -259,7 +259,7 @@ function schGamePanel(r, x) {
 async function schScoutPanel(root, kind, id) {
   schOpen(root, '<div class="sch-dim">Pulling your staff\'s report…</div>');
   let s;
-  try { s = await api("schedule_scout", { kind, id: Number(id) }); } catch (e) { schOpen(root, `<div class="st-label">Your scouting report</div><p>${esc(e.message || e)}</p>`); return; }
+  try { s = await api("schedule_scout", { kind, id: Number(id) }); } catch (e) { schOpen(root, stError("small", "Your scouting report", "This didn't load", failedWhy(e), "")); return; }
   const rep = s.report || {};
   const secs = (rep.sections || []).slice(0, 5).map((sec) => `<div class="sch-sec"><span class="st-label">${esc(sec.unit)} · ${esc(sec.title)}</span>${(sec.lines || []).slice(0, 3).map((l) => `<p>${esc(l.text)}${l.sure ? ` <span class="sch-dim">(${esc(l.sure)})</span>` : ""}</p>`).join("")}</div>`).join("");
   const none = !rep.games;
@@ -272,7 +272,7 @@ async function schScoutPanel(root, kind, id) {
 async function schSeriesPanel(root, x, kind, id) {
   schOpen(root, '<div class="sch-dim">Opening the series…</div>');
   let s;
-  try { s = await api("schedule_series", { kind, id: Number(id), of: x ? x.team.ref.id : undefined }); } catch (e) { schOpen(root, `<div class="st-label">Series history</div><p>${esc(e.message || e)}</p>`); return; }
+  try { s = await api("schedule_series", { kind, id: Number(id), of: x ? x.team.ref.id : undefined }); } catch (e) { schOpen(root, stError("small", "Series history", "This didn't load", failedWhy(e), "")); return; }
   const lead = s.wins === s.losses ? `Tied ${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ""}` : s.wins > s.losses ? `${esc(s.me.name)} leads ${s.wins}-${s.losses}${s.ties ? `-${s.ties}` : ""}` : `${esc(s.rival.name)} leads ${s.losses}-${s.wins}${s.ties ? `-${s.ties}` : ""}`;
   const game = s.game.charAt(0).toUpperCase() + s.game.slice(1);
   schOpen(root, `<div class="st-label">Series history</div><h2>${esc(game)}</h2>

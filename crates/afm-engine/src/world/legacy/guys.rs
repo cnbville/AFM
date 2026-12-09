@@ -12,6 +12,7 @@
 use super::World;
 use crate::calendar::{Date, Level, Weekday};
 use crate::positions::Position;
+use crate::text::upper_first;
 use crate::world::Stage;
 use crate::world::coach::Group;
 use crate::world::stories::TeamKey;
@@ -156,12 +157,7 @@ pub fn drafted_note(w: &World) -> Option<String> {
     }
     let ((team, grp), n) = by.into_iter().max_by_key(|x| x.1)?;
     let word = group_word(Group::ALL[grp], n);
-    Some(format!("{} of your {team} {word} reached the NFL.", cap(&count_word(n))))
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
+    Some(format!("{} of your {team} {word} reached the NFL.", upper_first(&count_word(n))))
 }
 
 /// "Your Boise quarterback was eighth in the 2022 vote."
@@ -194,7 +190,7 @@ pub fn late_note(w: &World) -> Option<String> {
     Some(if n == 1 {
         format!("One of your {team} starters was a {}-round pick.", R.get(round as usize).copied().unwrap_or("late"))
     } else {
-        format!("{} of your {team} starters were late-round picks.", cap(&count_word(n)))
+        format!("{} of your {team} starters were late-round picks.", upper_first(&count_word(n)))
     })
 }
 
@@ -841,7 +837,7 @@ fn ways_back(w: &mut World) {
                         format!(
                             "{name}, who played for {}: {}.",
                             crate::world::storylines::detect::cname(w, you),
-                            words.to_lowercase()
+                            crate::text::lower_first(&words)
                         ),
                         20.0,
                     )

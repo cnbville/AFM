@@ -56,6 +56,7 @@
 use super::Team;
 use super::scene;
 use crate::calendar::Date;
+use crate::text::upper_first;
 use crate::world::storylines;
 use crate::world::{Stage, World};
 
@@ -551,12 +552,7 @@ pub fn said(w: &World, i: usize, team: Team, exit: Exit) -> String {
             None => format!("{name} has left {here}."),
         },
     };
-    cap(&text)
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
+    upper_first(&text)
 }
 
 /// Your meetings about him close (with their hand-offs), and the "still

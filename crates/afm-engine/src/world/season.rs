@@ -1022,6 +1022,12 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
     // the students at risk first), and each high school's trainer.
     let depts = college_depts(w, &role_of);
     let hs_med: Vec<f64> = (0..w.high_schools.len()).map(|h| super::departments::hs_medical(w, h)).collect();
+    // Each high school's staff by group and its strength program, read
+    // around the typical school's (high school differences lane HS4).
+    let hs_reads = {
+        let developing: Vec<bool> = role_of.iter().map(|r| r.is_some()).collect();
+        super::hs_staff::reads(w, &developing)
+    };
     // Each player's bond with the coach who teaches him (coach and player
     // bonds, question 4), read before the step.
     let bond_lift: Vec<f64> = {
@@ -1057,24 +1063,20 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
                 // Bigger, richer staffs add position coaches beside the head
                 // coach; your own school's are people you can see. An AI
                 // school's coordinator on the group's side is a real coach
-                // (C37): half the staff's part.
-                let base = 4.0 + 12.0 * s.resources;
-                let coord = if group == Group::Specialists {
-                    None
-                } else if group.offense() {
-                    s.oc
-                } else {
-                    s.dc
-                };
-                let staff = staff_of(p.hs, group)
-                    .unwrap_or_else(|| coord.map_or(base, |c| 0.5 * coaches[c].teaching(group) + 0.5 * base));
+                // (C37): half the staff's part, or all of it in a room with
+                // no coach of its own (lane HS4, `hs_staff::reads`).
+                let staff = staff_of(p.hs, group).unwrap_or(hs_reads.staff[p.hs][group as usize]);
                 let coaching = 0.6 * teach + 0.4 * staff;
-                // The weight room, read around the high schools' typical
-                // one (Capital lane C6, CP33).
+                // The strength program takes the staff's share of the
+                // body's coaching, around the typical school's (lane HS4),
+                // and the weight room adds its own around the typical one
+                // (Capital lane C6, CP33).
+                let strength = hs_reads.strength[p.hs];
                 let lift = super::capital::hs::physical_lift(capital, p.hs);
-                if lift != 0.0 {
-                    physical_coaching = Some(coaching + lift);
+                if lift != 0.0 || strength != 0.0 {
+                    physical_coaching = Some(coaching + super::hs_staff::STRENGTH_SHARE * strength + lift);
                 }
+                strength_dev = strength;
                 (Level::HS, coaching, (s.resources - 0.5) * 0.1, 0.012)
             }
             Stage::College => {
@@ -1234,11 +1236,16 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         };
         let morale = super::people::morale(p, room);
         let dep = prog.map(|_| &depts[p.college.unwrap_or(0)]);
-        let (physical, medical) = super::people::support_ctx(
+        let (mut physical, medical) = super::people::support_ctx(
             dep.map(|d| (d.strength[tier], d.medical[tier])),
             if p.stage == Stage::HighSchool { hs_med.get(p.hs).copied().unwrap_or(-0.3) } else { -0.3 },
             &p.player.personality,
         );
+        // A high school's strength program reads as a college strength
+        // department's does (lane HS4).
+        if p.stage == Stage::HighSchool {
+            physical += super::hs_staff::STRENGTH_PHYSICAL * strength_dev;
+        }
         let ctx = SeasonContext {
             trouble,
             // Taken only where his college part is kept: a high schooler's

@@ -467,7 +467,7 @@ pub fn case_facts(w: &World, c: usize) -> Vec<String> {
             out.push(format!("the team is {r} since he took the job"));
         }
         if let Some(y) = u.year_words() {
-            out.push(lower_first(y.trim_end_matches('.')));
+            out.push(crate::text::lower_first(y.trim_end_matches('.')));
         }
     }
     if holdover(w, c).is_some() {
@@ -521,7 +521,7 @@ fn his_case(w: &World, c: usize, on_trial: bool) -> Vec<String> {
             case += &format!("; the team is {r} since you took the job");
         }
         if let Some(y) = u.year_words() {
-            case += &format!("; {}", lower_first(y.trim_end_matches('.')));
+            case += &format!("; {}", crate::text::lower_first(y.trim_end_matches('.')));
         }
         if on_trial {
             case += "; you know these players and the recruits";
@@ -564,14 +564,6 @@ fn takes_a_no(m: &Makeup) -> String {
         "If he makes it final, you keep your dignity and ask what comes next: your deal, your players"
     };
     format!("{fight}. {then}")
-}
-
-fn lower_first(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_lowercase().chain(c).collect(),
-        None => String::new(),
-    }
 }
 
 /// What the talk is about from your side, for the talk page: only what a

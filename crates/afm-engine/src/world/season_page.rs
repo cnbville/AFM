@@ -864,7 +864,9 @@ fn nfl_page(w: &World, s: &NflSeason, t: usize) -> SeasonPage {
     let done = s.booked;
     let post = match out {
         5 => "won the Super Bowl".to_string(),
-        r @ 1..=4 => format!("lost in the {}", round_name(r).to_lowercase().replace("wild card", "wild card round")),
+        r @ 1..=4 => {
+            format!("lost in the {}", crate::text::lower(round_name(r)).replace("wild card", "wild card round"))
+        }
         _ if s.seed.get(t).copied().flatten().is_some() => "in the playoffs".to_string(),
         _ if done => "missed the playoffs".to_string(),
         _ => String::new(),

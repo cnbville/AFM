@@ -19,6 +19,7 @@
 use afm_engine::calendar::events::add_ref;
 use afm_engine::calendar::short_text;
 use afm_engine::calendar::{Date, Level, Link, Weekday};
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::folk::{self, scene::Kind as SceneKind};
@@ -415,7 +416,7 @@ fn week(w: &World) -> Value {
     for s in &mine {
         let (what, due) = view::next(w, s);
         if let Some(d) = due {
-            let line = format!("{}: {}", upper(&what), view::question(w, s));
+            let line = format!("{}: {}", upper_first(&what), view::question(w, s));
             match up.iter_mut().find(|x| x.0 == d) {
                 Some(x) => x.1 = format!("{} · {line}", x.1),
                 None => up.push((d, line)),
@@ -446,14 +447,6 @@ fn week(w: &World) -> Value {
     });
     link_tree(w, &mut v);
     v
-}
-
-fn upper(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
 }
 
 // --- Board 29: the story page --------------------------------------------------------------------
@@ -518,7 +511,7 @@ fn cast_row(w: &World, s: &Story, m: &sl::Member) -> Value {
             let co = &w.coaches[c as usize];
             let line = co.job.map_or_else(
                 || "out of coaching".to_string(),
-                |j| format!("{}, {}", market::role_title(j.role).to_lowercase(), views::employer_name(w, j.employer)),
+                |j| format!("{}, {}", afm_engine::text::lower(j.role.name()), views::employer_name(w, j.employer)),
             );
             (links::coach(c as usize, &co.name), line, None)
         }
@@ -738,7 +731,7 @@ fn meeting(w: &mut World, id: u32) -> Reply {
         }
     }
     facts
-        .push(json!({ "k": "The heat", "v": format!("{} of 100, {}", s.heat.round(), s.phase.name().to_lowercase()) }));
+        .push(json!({ "k": "The heat", "v": format!("{} of 100, {}", s.heat.round(), afm_engine::text::lower(s.phase.name())) }));
     let lean = belief.split(", ").next().unwrap_or(&belief).trim_end_matches('.').to_string();
     facts.push(json!({ "k": "The public", "v": format!("{lean}, {sure}% sure") }));
     facts.push(json!({ "k": "If you wait", "v": "your staff puts out a no-comment" }));
@@ -821,7 +814,7 @@ fn previously(w: &mut World) -> Value {
         .iter()
         .map(|s| {
             let stood = sl::tell::last_said(s).map_or_else(|| view::outside(w, s).0, |b| b.text.clone());
-            json!({ "id": s.id, "q": view::question(w, s), "text": format!("{}. {stood}", s.phase.name()), "h": s.heat.round(), "n": upper(&next_text(w, s).0) })
+            json!({ "id": s.id, "q": view::question(w, s), "text": format!("{}. {stood}", s.phase.name()), "h": s.heat.round(), "n": upper_first(&next_text(w, s).0) })
         })
         .collect();
     let team = views::mine(w);
@@ -1115,7 +1108,7 @@ fn career(w: &World) -> Value {
         Some(j) => format!(
             "{} · {} since {} · {}",
             views::employer_name(w, j.employer),
-            market::role_title(j.role).to_lowercase(),
+            afm_engine::text::lower(j.role.name()),
             j.first_season(),
             date_text(w.today)
         ),
@@ -1280,7 +1273,7 @@ fn jobs(w: &mut World) -> Value {
         (Some(h), _) => format!(
             "\"{} reads {}. Know what you'd walk into.\"",
             h["name"].as_str().unwrap_or(""),
-            h["word"].as_str().unwrap_or("calm").to_lowercase()
+            afm_engine::text::lower(h["word"].as_str().unwrap_or("calm"))
         ),
         _ => "\"Nothing worth moving for yet.\"".to_string(),
     };

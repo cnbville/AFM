@@ -5,8 +5,9 @@
 //! world here is an empty one, so no history is played.
 
 use afm_engine::calendar::Date;
+use afm_engine::calendar::infractions::{Body, RuleId};
 use afm_engine::world::data::Division;
-use afm_engine::world::ncaa::Case;
+use afm_engine::world::infractions as store;
 use afm_engine::world::{World, WorldOptions};
 use afm_tools::infractions as inf;
 
@@ -39,17 +40,30 @@ fn a_world_s_built_cases_are_counted() {
     let mut w = World::empty(WorldOptions { seed: 467, scale: 0.02, history_years: 0, ..Default::default() });
     let j = w.programs.iter().position(|p| p.division == Division::FBS).expect("an FBS program");
     let year = w.year;
-    w.programs[j].era.cases.push(Case {
-        year,
-        money: 200_000.0,
-        players: 2,
-        scholarships: 13,
-        postseason_years: 1,
-        show_cause: None,
-    });
+    let acts: Vec<u32> = [120_000.0, 80_000.0]
+        .iter()
+        .map(|&d| {
+            let mut a =
+                store::Act::new(&w, RuleId::RecruitInducement, store::Org::Program(j), store::Party::Booster(j));
+            a.dollars = d;
+            store::act(&mut w, a)
+        })
+        .collect();
+    let case =
+        store::Case::new(&w, store::Forum::Rules(Body::Ncaa), store::Org::Program(j), store::Channel::Enforcement)
+            .ruled(
+                &w,
+                vec![
+                    store::Penalty::Scholarships { total: 13, a_season: 5, until: year + 3 },
+                    store::Penalty::Postseason { years: 1, until: year + 1 },
+                ],
+            );
+    store::open(&mut w, case, &acts);
     let m = inf::measure(&w);
     assert_eq!(m.cases.len(), 1);
     assert_eq!((m.cases[0].program, m.cases[0].scholarships, m.cases[0].yours), (j, 13, false));
+    assert_eq!((m.cases[0].money, m.cases[0].postseason_years), (200_000.0, 1));
+    assert_eq!((m.acts, m.acts_out, m.all_cases), (2, 2, 1));
     assert!(m.fbs > 0 && m.practice_cases == 0 && m.sold == 0);
     let text = inf::world_text(&m, &inf::real());
     assert!(text.contains("the House era") && !text.contains("NaN"), "{text}");

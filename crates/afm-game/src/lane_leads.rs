@@ -272,7 +272,7 @@ fn word(w: &World, i: usize, open: &[Blank]) -> Value {
         options.push(json!({
             "key": "fill",
             "blank": b.key(),
-            "label": format!("Fill {} first", b.name().to_lowercase()),
+            "label": format!("Fill {} first", afm_engine::text::lower(b.name())),
             "risk": match clock.as_ref().and_then(|c| c.next().map(|e| (e.public, c.days().unwrap_or(0)))) {
                 Some((by, days)) => format!(
                     "{what} ({time}). Every staff can see him by {} ({}).",

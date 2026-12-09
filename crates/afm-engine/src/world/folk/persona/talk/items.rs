@@ -147,12 +147,14 @@ pub fn known(w: &World, him: Them, item: &Item) -> bool {
 pub fn short(w: &World, him: Them, item: &Item) -> String {
     match item {
         Item::Point(key) if pitch_point(key).is_some() => {
-            pitch_point(key).and_then(|k| k.group()).map_or(String::new(), |g| g.name().to_lowercase())
+            pitch_point(key).and_then(|k| k.group()).map_or(String::new(), |g| crate::text::lower(g.name()))
         }
         Item::Point(key) => {
             let (Them::Player(id), Some(k)) = (him, claims::Kind::from_key(key)) else { return String::new() };
             folk::person(w, id)
-                .and_then(|i| claims::player(w, i).get(k).map(|p| folk::plain(&tp::chip_name(p)).to_lowercase()))
+                .and_then(|i| {
+                    claims::player(w, i).get(k).map(|p| crate::text::lower_first(&folk::plain(&tp::chip_name(p))))
+                })
                 .unwrap_or_default()
         }
         Item::Pride => "his pride".into(),

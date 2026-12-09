@@ -153,12 +153,17 @@ fn under_way(w: &World, prog: usize, x: &Project) -> Value {
 }
 
 fn campus_view(w: &World) -> Reply {
-    let prog = afm_engine::world::ground::week::seat_program(w)
-        .ok_or("Your campus is a college program's. High school and NFL buildings come with their own screen.")?;
+    // Not your seat's page, or a campus not set yet: an answer (`none`, why),
+    // not a failure.
+    let Some(prog) = afm_engine::world::ground::week::seat_program(w) else {
+        return Ok(
+            json!({ "none": "Your campus is a college program's. High school and NFL buildings come with their own screen." }),
+        );
+    };
     let year = w.year;
     let p = &w.programs[prog];
     if !p.campus.set {
-        return Err("The campus is not set yet.".into());
+        return Ok(json!({ "none": "The campus is not set yet." }));
     }
     let head = week::your_program(w).is_some();
 
@@ -204,7 +209,7 @@ fn campus_view(w: &World) -> Reply {
         for (name, mask, lv) in &building_masks {
             if mask & r.bit() != 0 {
                 target = target.max(after(p, r, lv[r as usize] as f64));
-                note = Some(format!("moves to the {}", name.to_lowercase()));
+                note = Some(format!("moves to the {name}"));
             }
         }
         json!({
@@ -310,7 +315,7 @@ fn campus_view(w: &World) -> Reply {
     let next = if let Some(b) = buildings.first() {
         format!(
             "The {} opens for the {} season.{}",
-            b["name"].as_str().unwrap_or("building").to_lowercase(),
+            b["name"].as_str().unwrap_or("building"),
             b["opens"],
             if p.campus.in_temporary_space() { " Until then the team works without the rooms it moves." } else { "" }
         )

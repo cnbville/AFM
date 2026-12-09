@@ -1257,7 +1257,7 @@ pub fn tools(b: &mut Book, tab: &str, f: &Filters, args: &Value) -> Result<Value
                 None => {
                     p["verdict"] = json!(format!(
                         "This book has no {} table yet ({code}). The book lane adds it; this tab shows it once a book carries it.",
-                        title.to_lowercase()
+                        afm_engine::text::lower(title)
                     ));
                 }
             }
