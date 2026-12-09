@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.846 (9 Dec, shipped): let the sideline's call read the medical staff, the stakes and the score (PR #882)
+**TLDR:** Sideline calls on hurt players now read the trainers, the game and the stakes, so a star with a sore ankle is likelier to come back in a playoff game and stays on the bench in a blowout.
+- Every staff's trainers and team doctors read an injury as well as they can: a sharp medical staff sends back the right men, a thin one misreads more. (PR #882)
+- A playoff game or a close game late makes a staff and its players more willing to go back in. (PR #882)
+- With the game decided, a man cleared to return is held out, and the halftime report says so. (PR #882)
+- A high school without an athletic trainer catches fewer concussions than one with a full-time trainer. (PR #882)
+- Look at: the halftime report of a blowout, and who comes back in a close playoff game. (PR #882)
+
 ## 0.2.845 (9 Dec, shipped): double-team tally and the star edge's A/B arm (measures only) (PR #883), real high school game counts and the high school differences design (engine gaps F, items 9-10) (PR #889), kickoff fair catch: the returner's own call (engine gaps item 19) (PR #888), and 6 more
 **TLDR:** 9 changes ship together. Double-team tally and the star edge's A/B arm (measures only) Real high school game counts and the high school differences design (engine gaps F, items 9-10) Plus 7 more below.
 - Double-team tally and the star edge's A/B arm (measures only) (PR #883): no summary in the PR
