@@ -4518,6 +4518,34 @@ Where the clock goes (`AFM_BUDGET=1`): a game has 117.8 snaps and 17.9 kicks. Af
 
 The high school gaps it found are in `GAPS.md`: the kicks and returns, the return and defensive scores, field goal tries and punts, the pass share, the plays a game, fumbles, sacks and blocked kicks.
 
+## Kickoff legs and short returns (the kickoff lane, 2026-12-09)
+
+Two gaps (`GAPS.md`): high school kickoffs went too far (59.5 yards from the 40 with 44% touchbacks, MaxPreps' 2026 teams 43.4 and 21.7%, `hs_special_teams.json`), and at every level the returns of short kicks fell off far faster than real (FBS from the 3 to the 9 18.2 yards, real 22.3; from the 10 to the 24 10.5, real 14.4; under the NFL's 2022 book 9.6 and 6.7, real 22.2 and 14.8). So high school drives after a kickoff started at the 22, where real ones start about the 31 to 35. Four causes, each fixed where it starts; every size is proposed, not confirmed.
+
+- **The leg didn't fall with the level** (`game/kicking.rs`, `kickoff_leg`, `LEG_SHORT`). A kickoff carried 55 + 0.23 a point of Kick Power, a line sized on the NFL's touchbacks, so the typical high school kicker (Kick Power 38) carried 64 yards to FBS's 69. Now a weak leg also loses 35 / (1 + e^((Kick Power - 37.6) / 3)) yards: nothing at FBS and the NFL, 16 yards for the typical high school kicker (47 yards), and a man who never kicks levels off at 20. The staff's call reads the same leg (`kick_call`).
+- **Every kick hung as long as a big leg's** (`kick_hang`, `LAUNCH`). The hang was 3.4 s less 0.014 a point of Kick Power under 60, so a 47-yard high school kick hung 2.95 s and the coverage was down the field. Now it hangs as a ball does: √(2 · carry · tan θ / g), the launch θ by his Kickoff Technique, sized to give the typical NFL kicker 3.85 s and FBS's 3.40 as before; high school's comes down in 2.55.
+- **The NFL's 2018-23 coverage had the old running start** (`running_start`, `cover_run`). From 2018 the NFL's cover men line up a yard behind the ball; college and high school allow five. The engine ran every cover man at 0.9 of his top speed from the kick, 3 to 5 yards farther through a hang than a standing start gives. Now a standing start builds on his sprint (`GamePlayer::sprint_tau`); the returner's fair catch call reads the same run.
+- **A short kick's return had nobody in front of it** (`run_return`, `WALL_FRONT`, `KR_CATCH_PACE`). The return wall set at fixed depths in front of the catch (the front line 23 to 29 yards), so on a kick to the 15 the front line stood behind a coverage already past it, and the returner fielded every kick standing. Now each man sets where he meets the coverage, 2 yards in front of the first cover man, and the returner, lined up at his goal line, fields a kick in front of it on the move at the pace he builds over the yards he comes up (0.7 of his top speed at most; not a squib, not under the NFL's kickoff since 2024).
+- **High school's book** (`kickoff`): under the NFHS's rules a kick that breaks the plane of the goal line is a touchback at once (MHSAA's officials; Texas plays the NCAA's book); it used to be the returner's call.
+- **College's book** (`run_return`): the NCAA's statisticians measure a return of a kickoff that went over the goal line from the goal line (Football Statisticians' Manual, returns, article 2), and FBS 2025's real returns are written that way; the book counted from the catch, so the engine's returns from the end zone read 1.6 yards long. High school keeps the same book, the NFL the catch.
+
+| `match_check`, 2,000 games | main f2213c2 | lane | real |
+|---|---|---|---|
+| FBS: touchbacks | 0.563 | 0.545 | 0.569 |
+| FBS: return from the end zone to the 2, 3 to 9, 10 to 24 | 26.2 (24.6 from the goal line), 18.2, 10.5 | 24.8, 20.0, 14.0 | 23.8, 22.3, 14.4 |
+| FBS: kickoffs fair caught | 0.073 | 0.079 | 0.128 |
+| NFL 2022: return from the end zone to the 2, 3 to 9, 10 to 24 | 19.6, 9.6, 6.7 | 27.1, 20.2, 15.9 | 25.1, 22.2, 14.8 |
+| NFL 2022: touchbacks | 0.619 | 0.608 | 0.617 |
+| NFL 2023: return average, fair caught | 15.9, 0.023 | 23.7, 0.009 | no count, 0.034 |
+| high school: kickoff yards, touchbacks | 59.5, 0.442 | 48.1, 0.235 | 43.4, 0.217 |
+| high school: kickoff return yards | 19.7 | 13.8 | 16.8 |
+| high school: drives after a kickoff start at the | 22.1 | 27.3 | about 31 to 35 |
+| FCS (1,000 games): touchbacks | 0.491 | 0.411 | no count |
+
+Points a team game: FBS 28.12 to 28.31, the NFL in 2022 26.31 to 27.01 and in 2023 26.42 to 27.02, high school 22.73 to 23.45, FCS 28.67 to 28.32 (1,000 games); the NFL today 29.05 to 29.09 (its kickoff starts nobody before the ball lands, so only the hang's clock moved).
+
+Left (`GAPS.md`): high school returns are still 3 yards short and its drives after a kickoff 4 to 8 yards short, most of it the breakaway (kickoff return touchdowns 0.002 a team game against MaxPreps' 0.042, "Return breakaways still short"); the returner's fair catch call was sized on the old coverage, so under the NFL's 2023 book he now fair-catches a quarter as often as real (0.009 against 0.034) and at FBS 0.079 against 0.128; under the NFL's kickoff since 2024 the returns already run over real (28.7 against 25.9), so the returner's run-up isn't given there.
+
 ## Fouls on kick plays (engine gaps item 21, 2026-12-08)
 
 The target: `GAPS.md`, "Fouls on a kick play aren't drawn live" and "No fouls on punts that are not returned", engine gaps item 21 of the 2026-12-08 list (agreed under Cain's rule of that day: ask only what logic and real life don't settle). Built over main 6ab127b. Every size is proposed, not confirmed.

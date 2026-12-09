@@ -234,6 +234,78 @@ fn leg(kicker: &GamePlayer, power: Attr, base: f64, per: f64, cond: &Conditions,
     d
 }
 
+/// A kickoff's carry for his leg (yards in the air with the weather,
+/// `leg`): 55 + 0.23 a point of Kick Power, sized on the NFL's touchbacks
+/// (minor bug 139) and holding college's under the staff's call, less what a
+/// weak leg loses below the typical FBS kicker's, `LEG_SHORT`: 35 /
+/// (1 + e^((Kick Power - 37.6) / 3)) yards, so the carry falls fast through
+/// high school's range and levels off at 20 yards for a man who never
+/// kicks. The typical starter's carry: the NFL's 74 yards (Kick Power 83),
+/// FBS's 69 (61), FCS's 67 (53), the small colleges' 65 (48), high
+/// school's 47 (38), where every leg was the line and high school kickoffs
+/// went 59.5 yards with 44% touchbacks (MaxPreps 2026: 43.4 and 21.7%,
+/// `hs_special_teams.json`); now 48.1 and 23.5%, FBS v FBS touchbacks 0.545
+/// (0.563 before, real 0.569) (`match_check`, 2,000 games; kickoff lane,
+/// 2026-12-09). Proposed, not confirmed.
+fn kickoff_leg(kicker: &GamePlayer, cond: &Conditions, along: f64) -> f64 {
+    let kp = kicker.a(Attr::KickPower);
+    let (d, m, w) = LEG_SHORT;
+    leg(kicker, Attr::KickPower, KICKOFF_LEG.0 - d / (1.0 + ((kp - m) / w).exp()), KICKOFF_LEG.1, cond, along)
+}
+
+/// A kickoff's carry: the base and yards a point of Kick Power, and what a
+/// weak leg loses: the most yards, the Kick Power where it has lost half,
+/// and the points of the fall. Proposed, not confirmed.
+pub const KICKOFF_LEG: (f64, f64) = (55.0, 0.23);
+pub const LEG_SHORT: (f64, f64, f64) = (35.0, 37.6, 3.0);
+
+/// How long a kickoff hangs, from the carry of his full kick and how
+/// steeply he launches it: a ball that carries `carry` yards at launch
+/// angle θ hangs √(2 · carry · tan θ / g), and tan θ reads his Kickoff
+/// Technique (`LAUNCH`: 0.90 for the typical FBS kicker, 45 degrees at 1.07
+/// for the NFL's, 36 at 0.73 for high school's), so a big leg's kick hangs
+/// as before (3.85 s for the typical NFL kicker, 3.40 for FBS's) and a weak
+/// leg's comes down sooner (2.55 s for high school's, where every leg hung
+/// 3.4 s less 0.014 a point of Kick Power under 60, 2.95). Proposed, not
+/// confirmed.
+fn kick_hang(carry: f64, tech: f64) -> f64 {
+    let tan = clamp(LAUNCH.0 + LAUNCH.1 * tech, 0.55, 1.3);
+    (2.0 * carry.max(10.0) * 0.9144 * tan / 9.8).sqrt()
+}
+
+/// The launch's tan θ at Kickoff Technique 0 and a point.
+pub const LAUNCH: (f64, f64) = (0.441, 0.00782);
+
+/// Whether the book lets the cover team take a running start on a kickoff:
+/// college and high school let them line up 5 yards behind the ball, the
+/// NFL from 2018 to 2023 a yard (`cover_run`). Under the NFL's kickoff
+/// since 2024 they stand at the setup line until the ball lands.
+pub fn running_start(rules: &Rules) -> bool {
+    !(rules.level == Level::NFL
+        && !rules.nfl_kickoff
+        && rules.code.book == super::books::Book::American
+        && (rules.year == 0 || rules.year >= 2018))
+}
+
+/// Yards a cover man has run `t` seconds after the kick, and his pace then:
+/// at 0.9 of his top speed all the way with a running start, and from a
+/// standing start on his sprint's build-up (`GamePlayer::sprint_tau`)
+/// without one. The NFL's coverage from 2018 to 2023 started from a stand
+/// and got 3 to 5 yards less far through a kick's hang, where it used to
+/// run as though it had the old running start: its returns from the goal
+/// line went 19.6 yards (real 25.1, nflverse 2022), from the 3 to the 9 9.6
+/// (22.2) and from the 10 to the 24 6.7 (14.8) (`match_check nfl`,
+/// `AFM_YEAR=2022`; kickoff lane, 2026-12-09).
+fn cover_run(p: &GamePlayer, t: f64, running: bool) -> (f64, f64) {
+    let v = 0.9 * p.top_speed();
+    if running {
+        return (v * t, v);
+    }
+    let tau = p.sprint_tau().max(0.05);
+    let e = (-t / tau).exp();
+    (v * (t - tau + tau * e), v * (1.0 - e))
+}
+
 /// A kicker's form for a season (minor bug 334): his miss spread that year
 /// against his usual, a keyed draw on his id and the season, about 12% up
 /// or down at one standard deviation. Real kickers' seasons swing far more
@@ -928,7 +1000,8 @@ pub fn kickoff(
     // which put almost no kick in the end zone at any level, then 49, which
     // left NFL touchbacks at 14% under the 2025 rule, real 22%, and 45%
     // before 2024, real about 55%; minor bug 139).
-    let max = leg(kicker, Attr::KickPower, 55.0, 0.23, cond, along) + rng.normal(0.0, 3.0);
+    let full = kickoff_leg(kicker, cond, along);
+    let max = full + rng.normal(0.0, 3.0);
     // Where he aims: under the NFL's 2025 rule a kick into the end zone is a
     // touchback to the 35, so most kickers drop it in the landing zone and
     // make the return team bring it out (real 2025: 75% returned). A
@@ -978,11 +1051,7 @@ pub fn kickoff(
     let carry = if mishit { rng.range(0.45, 0.7) } else { 1.0 };
     let land_x = if mishit { from - max * carry } else { (from - max).max(aim) + rng.normal(0.0, 2.5 * spread) };
     let land_y = clamp(mid() + rng.normal(0.0, 7.0), 2.0, width() - 2.0);
-    let hang = clamp(
-        3.4 + 0.014 * (kicker.a(Attr::KickPower) - 60.0) + 0.006 * (tech - 60.0) + rng.normal(0.0, 0.2),
-        2.8,
-        4.8,
-    );
+    let hang = clamp(kick_hang(full, tech) + rng.normal(0.0, 0.2), 2.0, 4.8);
     // A mis-hit comes off low, a line drive that hangs for the share of its
     // usual carry it gets, so the coverage is still on its way when it
     // comes down (real NFL 2022 and 2023: none of the 74 kicks from the 35
@@ -1004,6 +1073,15 @@ pub fn kickoff(
     // (0.006 before EG5 booked it: 1.7% of the test league's kickoffs, real
     // NFL 2025 1.4%, 0.072 flagged a team game; proposed, not confirmed.)
     if rng.chance(0.0042 * (1.4 - kicker.a(Attr::KickoffTechnique) / 100.0)) {
+        // One that goes out behind the goal line is a touchback under
+        // every book with an end zone (it used to be the out-of-bounds
+        // foul's spot).
+        if land_x < 0.0 && !rules.code.arena_kickoff {
+            res.touchback = true;
+            res.spot = rules.kickoff_touchback;
+            res.duration = hang;
+            return res;
+        }
         res.out_of_bounds = true;
         res.spot = super::fouls::kick_out_spot(rules, rules.kickoff_from, goal());
         res.duration = hang;
@@ -1023,6 +1101,16 @@ pub fn kickoff(
     if land_x < back_line() + 0.5 {
         res.touchback = true;
         res.spot = rules.kickoff_touchback;
+        return res;
+    }
+    // Under the NFHS's rules a kick that breaks the plane of the goal line
+    // is dead, a touchback: nobody brings one out of the end zone in high
+    // school (MHSAA's officials, NFHS rule 6-2; Texas plays the NCAA's).
+    // It used to be the returner's call, as in college.
+    if land_x < 0.0 && rules.foul_book() == super::fouls::Fouls::Nfhs && !rules.code.arena_kickoff {
+        res.touchback = true;
+        res.spot = rules.kickoff_touchback;
+        res.duration = hang;
         return res;
     }
     // The returner's call: take a knee deep in the end zone, or bring it out.
@@ -1191,7 +1279,7 @@ fn fair_catch_call(
         .skip(1)
         .map(|&i| {
             let p = &*super::sim::hampered(&k.kick[i], k.hurt[0].get(i).copied().flatten());
-            from - 1.0 - 0.9 * p.top_speed() * hang
+            from - 1.0 - cover_run(p, hang, running_start(rules)).0
         })
         .fold(f64::INFINITY, f64::min);
     let room = (cover - land_x).max(0.0);
@@ -1252,7 +1340,7 @@ pub fn kick_call(
     let kicker = &k.kick[k.kick_on[0]];
     let from = goal() - rules.kickoff_from;
     // Where his full kick comes down, as he and his staff know his leg.
-    let reach = from - leg(kicker, Attr::KickPower, 55.0, 0.23, cond, along);
+    let reach = from - kickoff_leg(kicker, cond, along);
     let r = &k.ret[k.ret_on[0]];
     let danger = 0.5 * (r.a(Attr::Speed) + r.a(Attr::Elusiveness))
         - super::sim::size_cost(r.weight, 200.0)
@@ -1293,6 +1381,12 @@ const SQUIB_HALF: f64 = 0.07;
 /// Where the hang kick is aimed, yards from the goal line (FBS 2025: of
 /// the kicks that came down from the 3 to the 24, 0.71 by the 9).
 const HANG_AIM: (f64, f64) = (0.5, 12.0);
+
+/// How far in front of the first cover man the return wall sets on a short
+/// kickoff, and the most of his top speed a returner fields a kick on the
+/// move with (kickoff lane, 2026-12-09). Proposed, not confirmed.
+const WALL_FRONT: f64 = 2.0;
+const KR_CATCH_PACE: f64 = 0.7;
 
 /// A fair catch of a kickoff short of this line is a touchback where the
 /// rule makes it one (college from 2018, the NFL in 2023).
@@ -1851,10 +1945,11 @@ fn run_return(
     // Coverage has run (hang - start) seconds by the catch, in lanes.
     let run = (hang - start_cover).max(0.0);
     let cover_start = if kickoff && rules.nfl_kickoff { rules.code.cover_line } else { from - 1.0 };
+    let running = !kickoff || running_start(rules);
     for (n, &i) in k.kick_on.iter().enumerate() {
         let p = &*super::sim::hampered(&k.kick[i], k.hurt[0].get(i).copied().flatten());
         let lane = 4.0 + (n as f64) * (width() - 8.0) / (rules.code.players as f64 - 1.0);
-        let speed = p.top_speed() * 0.9;
+        let (ran, speed) = cover_run(p, run, running);
         let x = if n == 0 {
             // The kicker trails as the safety: under the 2025 NFL rule he
             // stays at the kick spot until the ball lands.
@@ -1868,7 +1963,7 @@ fn run_return(
             let behind = if n <= 2 { rng.range(0.0, 2.0) } else { 5.0 + rng.range(0.0, 14.0) };
             catch.x + g + behind
         } else {
-            (cover_start - speed * run).max(catch.x + 5.0 + rng.range(0.0, 6.0))
+            (cover_start - ran).max(catch.x + 5.0 + rng.range(0.0, 6.0))
         };
         let y = if n == 0 {
             // The kicker kicks from between the hashes and trails in the
@@ -1889,6 +1984,8 @@ fn run_return(
         a.read_at = 0.0;
         agents.push(a);
     }
+    // The first cover man's spot as the ball comes down.
+    let front = agents.iter().filter(|a| a.label == "ST").map(|a| a.pos.x).fold(f64::INFINITY, f64::min);
     for (n, &i) in k.ret_on.iter().enumerate() {
         let p = &*super::sim::hampered(&k.ret[i], k.hurt[1].get(i).copied().flatten());
         let pos = if n == 0 {
@@ -1918,7 +2015,12 @@ fn run_return(
                     2..=5 => 15.0 + rng.range(0.0, 5.0),
                     _ => 23.0 + rng.range(0.0, 6.0),
                 };
-                catch.x + depth
+                // On a short kick the coverage is down the field before
+                // the wall can drop to its depth, so each man sets where
+                // he meets it, `WALL_FRONT` yards in front of the first
+                // cover man (he used to set at his depth behind men
+                // already past him, out of the play).
+                (catch.x + depth).min(front - WALL_FRONT).max(catch.x + 2.0)
             } else {
                 catch.x + 8.0 + rng.range(0.0, 8.0)
             };
@@ -1926,6 +2028,18 @@ fn run_return(
         };
         let mut a = Agent::new(0, i, p, if n == 0 { "KR" } else { "ST" }, pos, k.energy[1][i], 0.0);
         a.job = if n == 0 { Job::Carrier } else { Job::Escort };
+        // A kickoff returner lines up at his goal line and comes up to a
+        // kick that comes down short of it, so he fields it on the move:
+        // the pace he builds over the yards he comes up, at most
+        // `KR_CATCH_PACE` of his top speed (he used to field every kick
+        // standing still). Not a squib, which an up-back fields on the
+        // bounce, nor under the NFL's kickoff since 2024 (its returns
+        // already run over real, `GAPS.md`).
+        if n == 0 && kickoff && gap.is_none() && k.style != 2 && !rules.nfl_kickoff && catch.x > 0.5 {
+            let t = sprint_time(p, catch.x);
+            let v = p.top_speed() * (1.0 - (-t / p.sprint_tau().max(0.05)).exp());
+            a.vel = v2(v.min(KR_CATCH_PACE * p.top_speed()), 0.0);
+        }
         agents.push(a);
     }
     let ret_idx = agents.len() - k.ret_on.len();
@@ -2177,7 +2291,12 @@ fn run_return(
             res.spot = rules.touchback;
         }
     }
-    res.return_yards = end - catch.x;
+    // The NCAA's statisticians measure a return of a kickoff that went
+    // over the goal line from the goal line (Football Statisticians'
+    // Manual, returns, article 2), and high school keeps the same book; the
+    // NFL's from where he caught it.
+    // (none when he is downed in it, a touchback).
+    res.return_yards = if kickoff && rules.level != Level::NFL && catch.x < 0.0 { end.max(0.0) } else { end - catch.x };
     // A muff is no return: the yards are his side's run from where it came
     // up with it, as the book keeps them, and none when the kicking team
     // has it.
