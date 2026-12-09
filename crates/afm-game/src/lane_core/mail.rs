@@ -1369,7 +1369,11 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                     ks.iter()
                         .map(|&k| {
                             let p = &w.people[k];
-                            let why = lane_help::portal_why(w, k, "").join("; ").to_lowercase();
+                            let why = lane_help::portal_why(w, k, "")
+                                .iter()
+                                .map(|x| afm_engine::text::lower_first(x))
+                                .collect::<Vec<_>>()
+                                .join("; ");
                             let kept = lane_help::left_of(w, k, pi, d).map(|l| l.line());
                             let line = match (why.is_empty(), kept) {
                                 (false, Some(kept)) => format!("{why}. {kept}"),

@@ -11,6 +11,7 @@
 //! add their own fields to the same `talk` object; this merges, it never
 //! replaces what is there.
 
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::crowd;
 use afm_engine::world::folk::persona::gameday::group;
@@ -69,7 +70,7 @@ pub fn flag(g: &Game, v: &mut Value) {
             let mut left = t.get("left").and_then(Value::as_array).cloned().unwrap_or_default();
             let at = left.len().min(1);
             let mut paras = vec![format!("{}, from what you've seen of him and what he's told you.", read.sure)];
-            paras.extend(read.lines.iter().map(|l| cap(l)));
+            paras.extend(read.lines.iter().map(|l| upper_first(l)));
             left.insert(at, json!({ "k": "text", "label": "What he's after", "paras": paras }));
             t["left"] = json!(left);
         }
@@ -136,10 +137,9 @@ pub fn channel_words(c: Channel) -> &'static str {
 /// A point's name inside a sentence: "His slump" reads "his slump", a
 /// name keeps its capital.
 fn inline(name: &str) -> String {
-    for lead in ["His ", "The ", "Your ", "A ", "Losing ", "Winning ", "Missing ", "Wanting ", "Coming "] {
-        if let Some(rest) = name.strip_prefix(lead) {
-            return format!("{}{rest}", lead.to_lowercase());
-        }
+    let leads = ["His ", "The ", "Your ", "A ", "Losing ", "Winning ", "Missing ", "Wanting ", "Coming "];
+    if leads.iter().any(|l| name.starts_with(l)) {
+        return afm_engine::text::lower_first(name);
     }
     name.to_string()
 }
@@ -316,7 +316,10 @@ pub fn room_ideas(w: &World, room: &afm_engine::world::folk::persona::room::Room
     let has = |b: crowd::Bloc| blocs.contains(&b);
     let mut out: Vec<String> = Vec::new();
     if has(crowd::Bloc::Seniors) {
-        out.push(format!("{}, this is your team now. I need you to lead it.", cap(&crowd::Bloc::Seniors.words(lvl))));
+        out.push(format!(
+            "{}, this is your team now. I need you to lead it.",
+            upper_first(&crowd::Bloc::Seniors.words(lvl))
+        ));
     }
     if has(crowd::Bloc::Starters) {
         out.push("Every job in this room is open. Nobody plays on what he did last year.".into());
@@ -336,9 +339,4 @@ pub fn room_ideas(w: &World, room: &afm_engine::world::folk::persona::room::Room
     out.push("Any questions for me?".into());
     out.truncate(MAX_IDEAS);
     out
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }

@@ -56,10 +56,7 @@ fn band(x: f64) -> usize {
 
 /// The words of a range of bands.
 pub fn words(lo: usize, hi: usize) -> String {
-    let cap = |s: &str| {
-        let mut c = s.chars();
-        c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-    };
+    let cap = crate::text::upper_first;
     if lo == hi {
         return format!("{}.", cap(BANDS[lo].1));
     }

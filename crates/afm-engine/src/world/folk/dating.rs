@@ -39,6 +39,7 @@
 
 use crate::calendar::{Date, Loudness, Weekday};
 use crate::rng::Rng;
+use crate::text::upper_first;
 use crate::world::World;
 use crate::world::coach::Employer;
 use crate::world::folk::persona::Them;
@@ -415,7 +416,7 @@ fn meet(w: &mut World, d: Date, how: Met, r: &mut Rng) -> Option<u32> {
     let s = draw(w, d, how, r);
     let id_key = s.key;
     let (scene_title, story) = (format!("Someone you met: {}", s.her.first), s.story.clone());
-    let work = s.her.work.map_or(String::new(), |j| format!(" {} {}.", cap_first(yp::she_he(s.her.she)), j.words()));
+    let work = s.her.work.map_or(String::new(), |j| format!(" {} {}.", upper_first(yp::she_he(s.her.she)), j.words()));
     let about = format!("{story} {} is {}, from {}.{work}", s.her.first, s.her.age_on(d), s.her.from.words(w));
     if let Some(c) = w.career.as_mut() {
         c.people.seeing = Some(s);
@@ -427,11 +428,6 @@ fn meet(w: &mut World, d: Date, how: Met, r: &mut Rng) -> Option<u32> {
     sc.place = meet_place(how);
     sc.narrate(about);
     Some(scene::add(w, sc))
-}
-
-fn cap_first(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 fn meet_place(how: Met) -> String {

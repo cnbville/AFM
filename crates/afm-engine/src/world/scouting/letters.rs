@@ -245,7 +245,7 @@ fn write(w: &mut World, staff: Staff, who: u32, players: &[(u32, Kind)]) {
         &format!("l7letter{who}:{}", ids[0]),
         Head::Email,
         name.clone(),
-        crate::world::folk::takeover::cap_first(&job),
+        crate::text::upper_first(&job),
         subject,
     );
     m.body = body;

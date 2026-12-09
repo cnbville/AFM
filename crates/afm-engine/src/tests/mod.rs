@@ -190,6 +190,7 @@ mod tape_cues;
 mod team_rooms;
 mod tendencies;
 mod testing_book;
+mod text_case;
 mod training;
 mod update3;
 mod usage;

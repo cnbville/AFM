@@ -170,9 +170,9 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
             let mut v = mv(
                 "predraft",
                 if on {
-                    format!("Take off {}", name.to_lowercase())
+                    format!("Take off {}", afm_engine::text::lower(name))
                 } else {
-                    format!("Add to {}", name.to_lowercase())
+                    format!("Add to {}", afm_engine::text::lower(name))
                 },
             );
             v["list"] = json!(n);
@@ -298,7 +298,10 @@ fn school_moves(w: &World, k: usize, h: usize, own: bool, out: &mut Vec<Value>) 
         if fits && Some(to) != now {
             let mut v = mv(
                 "squad",
-                format!("Move to {}", if to == school::Squad::Jv { "JV".into() } else { to.name().to_lowercase() }),
+                format!(
+                    "Move to {}",
+                    if to == school::Squad::Jv { "JV".into() } else { afm_engine::text::lower(to.name()) }
+                ),
             );
             v["squad"] = json!(to.key());
             out.push(v);

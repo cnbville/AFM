@@ -945,7 +945,7 @@ pub(crate) fn renew(w: &mut World) {
     if let Some(me) = seat
         && !yours.is_empty()
     {
-        let text = format!("The district renovates the {} over the summer.", list(&yours).to_lowercase());
+        let text = format!("The district renovates the {} over the summer.", crate::text::lower(&list(&yours)));
         let e = Event::new(w.today, Level::HighSchool, Kind::News, Loudness::Medium, text).rule("capital").program(me);
         w.calendar.post(e);
     }

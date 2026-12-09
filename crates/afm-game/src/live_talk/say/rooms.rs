@@ -206,14 +206,6 @@ pub(crate) fn read(room: &Typed, keys: &Keys, v: &Value) -> Option<(Pick, Option
     Some((first, second))
 }
 
-fn lower(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_lowercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
-}
-
 /// "Heard as": the move, what it is about and the tone, in words.
 pub(crate) fn heard_words(room: &Typed, p: &Pick) -> String {
     let who = room.people.iter().find(|x| x.0 == p.who).map(|x| x.1.split(',').next().unwrap_or("").to_string());
@@ -230,7 +222,7 @@ pub(crate) fn heard_words(room: &Typed, p: &Pick) -> String {
         (_, Subject::Plan) => " about the plan".into(),
         (_, Subject::One) => format!(" to {}", name("one player")),
     };
-    format!("{}{about}, {}", lower(p.mv.name()), p.tone.key())
+    format!("{}{about}, {}", afm_engine::text::lower_first(p.mv.name()), p.tone.key())
 }
 
 /// `talk_typed`: `{moment, text}` reads a typed line; `{moment, ticket, pick}`

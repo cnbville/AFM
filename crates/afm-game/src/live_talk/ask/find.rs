@@ -238,7 +238,7 @@ fn check(
             _ => format!("is {}", shown(f, &a)),
         };
         chip["words"] = json!(words);
-        said.push(format!("{} {words}", f.label.to_lowercase()));
+        said.push(format!("{} {words}", afm_engine::text::lower(&f.label)));
         query.push(chip);
     }
     if query.is_empty() {
