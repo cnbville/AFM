@@ -8149,7 +8149,8 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
     // Real (nflverse participation 2023-25 with FTN's throwaways out): NGS
     // slants caught 58.5% inside the 10 and 68.5% outside the 20, go routes
     // (the fade near the goal) 31.8% and 36.2%, corners 41.6% and 47.9%.
-    const REAL_RG: [[f64; 2]; 3] = [[0.585, 0.685], [0.318, 0.362], [0.416, 0.479]];
+    // In percent (31.8 as a share reads as 1/π to clippy).
+    const REAL_RG: [[f64; 2]; 3] = [[58.5, 68.5], [31.8, 36.2], [41.6, 47.9]];
     let line: Vec<String> = ["slant", "fade and go", "corner"]
         .iter()
         .enumerate()
@@ -8158,9 +8159,9 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
             format!(
                 "{name} {:.3} ({:.3}) and {:.3} ({:.3}), n {:.0}",
                 d(a[1], a[0]),
-                REAL_RG[g][0],
+                REAL_RG[g][0] / 100.0,
                 d(b[1], b[0]),
-                REAL_RG[g][1],
+                REAL_RG[g][1] / 100.0,
                 a[0]
             )
         })
