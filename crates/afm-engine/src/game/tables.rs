@@ -34,6 +34,13 @@ const TWO_CSV: &str = include_str!("../../../../data/real-world/nfl_two_point_ha
 /// (`play_action_rate.py`). College and high school read it too (no
 /// college charting on file; proposed, not confirmed).
 const PLAY_ACTION_CSV: &str = include_str!("../../../../data/real-world/nfl_play_action_rate.csv");
+/// How often real NFL sides call a timeout after a play that leaves the
+/// clock running (the clock between snaps, `GAPS.md`): the defense behind or
+/// tied in the fourth quarter, the defense in the second, the offense in the
+/// hurry-up, by the time left in the half (`nfl_timeout_habit.csv`,
+/// `nfl_timeouts.py`). Every level reads it: no college or high school
+/// count on file (proposed, not confirmed).
+const TIMEOUT_CSV: &str = include_str!("../../../../data/real-world/nfl_timeout_habit.csv");
 
 fn rows(csv: &str) -> impl Iterator<Item = Vec<&str>> {
     csv.lines().skip(1).filter(|l| !l.trim().is_empty()).map(|l| l.split(',').collect())
@@ -304,6 +311,75 @@ pub fn real_two_point_habit(diff_after_td: i32, quarter: u8, game_left: f64) -> 
     };
     let d = diff_after_td.clamp(-25, 25);
     (0..=time).rev().find_map(|t| TWO.get(&(t, d)).copied()).unwrap_or(0.015)
+}
+
+/// Keyed by (the offense's, the quarter, the margin, the down, the play, the
+/// time), -1 where a row reads any.
+type TimeoutKey = (bool, u8, i8, i8, i8, u8);
+
+static TIMEOUTS: LazyLock<HashMap<TimeoutKey, f64>> = LazyLock::new(|| {
+    rows(TIMEOUT_CSV)
+        .map(|r| {
+            let n = |i: usize| r[i].parse::<i8>().unwrap();
+            ((r[0] == "off", n(1) as u8, n(2), n(3), n(4), n(5) as u8), r[6].parse().unwrap())
+        })
+        .collect()
+});
+
+/// The time bin of the timeout table: 7:00-5:00 left in the half is 0, then
+/// 5:00-4:00, 4:00-3:00, 3:00-2:30, 2:30-2:00, 2:00-1:40, 1:40-1:00,
+/// 1:00-0:25 and 0:25-0 (each bin's upper bound counted in it); none
+/// before 7:00. Without a two-minute stop in the book (high school, college
+/// before 2024) nobody waits for one, so 2:30-2:00 reads 3:00-2:30 (real
+/// NFL sides let the clock run to the warning; proposed, not confirmed).
+fn timeout_bin(half_left: f64, warning: bool) -> Option<u8> {
+    const EDGES: [f64; 9] = [300.0, 240.0, 180.0, 150.0, 120.0, 100.0, 60.0, 25.0, 0.0];
+    if half_left > 420.0 {
+        return None;
+    }
+    let bin = EDGES.iter().position(|&e| half_left > e).unwrap_or(8) as u8;
+    Some(if bin == 4 && !warning { 3 } else { bin })
+}
+
+/// The real NFL defense's timeout after a play that leaves the clock
+/// running, the offense now at `next_down` with `lead` points: in the
+/// fourth quarter only behind or tied, by how far it trails (tied, 1-8,
+/// 9-16, 17 or more) and whether the offense has a new set of downs; in the
+/// second at any score, by the next down and whether the play was a run (an
+/// offense running late in the half is playing it out). Real NFL 2021-25
+/// with 1:00-0:25 left: a defense down 1-8 stops it after 98-100% of such
+/// plays, down 17 or more after 5-7%; before the half after 5-9% of plays
+/// that leave a first down and 35-56% that leave a third.
+pub fn real_defense_timeout(quarter: u8, half_left: f64, lead: i32, next_down: u8, run: bool, warning: bool) -> f64 {
+    let Some(t) = timeout_bin(half_left, warning) else { return 0.0 };
+    let key = match quarter {
+        4 if lead >= 0 => {
+            let margin = match lead {
+                0 => 0,
+                1..=8 => 1,
+                9..=16 => 2,
+                _ => 3,
+            };
+            (false, 4, margin, if next_down <= 1 { 1 } else { 2 }, -1, t)
+        }
+        2 => (false, 2, -1, next_down.clamp(1, 3) as i8, run as i8, t),
+        _ => return 0.0,
+    };
+    TIMEOUTS.get(&key).copied().unwrap_or(0.0)
+}
+
+/// The real NFL offense's timeout in the hurry-up after a play that leaves
+/// the clock running, one that stops it (called within 15 s of the snap),
+/// by the time left: real NFL 2021-25 behind or tied in the fourth quarter,
+/// 3% of such plays from 2:00 to 1:40, 13% to 1:00, 45% to 0:25 and 76%
+/// after, under 1% before 2:00; in the second quarter 1%, 8%, 53% and 84%
+/// (its count mixes in offenses playing the half out, which call none, so
+/// a drive going for points calls them a little more; proposed, not
+/// confirmed). Overtime reads the fourth quarter.
+pub fn real_offense_timeout(quarter: u8, half_left: f64, warning: bool) -> f64 {
+    let Some(t) = timeout_bin(half_left, warning) else { return 0.0 };
+    let q = if quarter == 2 { 2 } else { 4 };
+    TIMEOUTS.get(&(true, q, -1, -1, -1, t)).copied().unwrap_or(0.0)
 }
 
 static WP: LazyLock<HashMap<(i32, i32, i32), f64>> = LazyLock::new(|| {

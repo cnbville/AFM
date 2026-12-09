@@ -1862,6 +1862,69 @@ Tried and dropped (NFL, seed 1):
 
 Still off (`GAPS.md`, over lane EG3): a half's last 5 s take one snap where real teams often fit two (a quick throw at the end zone, then the kick), so of the pool's second-quarter snaps the engine kicks 35% (real 51%) and kneels 51% (18%), and the pool is 0.47 snaps a game (real 0.74); spikes are 0.9% of the pool (real 8.5%); untimed downs come one in 100 games (real one in 68), since the Hail Mary's crowd (`crowd_ball`) skips the catch point where lane EG5 reads pass interference (item 27); the fourth quarter's pool throws deep more and kicks less than real teams' (deep shots 9.7% of the pool, real 2.7%; field goals 5.1%, real 11.1%), likely from where its late drives stand when time runs out rather than the call itself (not measured); laterals come a little often at the NFL (29%, real 22%) and in college and high school (41% and 58%, unmeasured against real); and few plays reach the sideline, the rest of S6.2, which this lane left to the receivers' routes (SF4) and long runs (SF9): designed runs end out of bounds 1.2% of the time (real 5.5%).
 
+## The clock between snaps: timeouts when real teams call them (2026-12-08)
+
+The target: `GAPS.md`, "The clock barely runs between some in-bounds snaps": in 40 engine games 9% of in-bounds runs had the next snap 2-8 s later, where real ones leave 30-40 s outside the hurry-up. Cain agreed to trace and fix it on 2026-12-08. Every size is proposed, not confirmed. Real numbers are nflverse play-by-play, regular seasons 2021-25.
+
+What the count missed. It took every run and the next row of the play log. Counted that way the real NFL is at 9.55% and main at 11.1% (400 games, seed 1): a touchdown run's next row is the extra point, a turnover's the other side's snap, a run out of bounds stops the clock, and the log hides the timeouts. Counted clean (a run or scramble that ends in bounds with no score, flag or turnover, before the same offense's next snap in the quarter), main had 5.1% and real teams 4.9%, and in normal time the next snap came 39.6 s later (real 39.2). The clock itself runs right.
+
+What was wrong is when the timeouts came (`game/flow.rs`, `after_snap_clock`):
+
+- **The hurry-up offense** called one after 75% of in-bounds plays from 1:40 left in a half (`HURRY_STOP`). Real offenses call one after 1-3% of them from 2:00 to 1:40, 8-13% to 1:00, 45-53% to 0:25 and 76-84% after (the fourth quarter's and the second's). So the offense's own timeout followed 23% of the in-bounds runs in a half's last 2:00 (real 10%), and it ran out of timeouts with time to spare.
+- **The defense before halftime** called one from 3:00 left after about 45% of the plays that left a third down for a typical NFL staff (`Q2_STOP`), before the two-minute warning as readily as after it. Real defenses wait for the warning: after a run that leaves a third down, 2-7% from 3:00 to 2:00 and 50-63% after it. This was nearly all of main's 1.0% of normal-time runs followed by a snap 2-8 s later (real 0.3%).
+- **The defense in the fourth quarter** behind with under 3:00 left called one after about 85% of plays for a typical NFL staff, whatever the margin and whether the offense had a new set of downs. Real defenses down 1-8 call one after 55% of the plays that leave a later down from 4:00 to 3:00 and 97-100% after the warning; tied ones far less, down 17 or more hardly ever.
+
+What's built:
+
+- **The real habit** (`data/real-world/nfl_timeout_habit.csv` from `scripts/nfl_timeouts.py`; `game/tables.rs`, `real_defense_timeout`, `real_offense_timeout`): after a play that leaves the clock running (a run, scramble, sack or catch that ends in bounds with no score, flag or turnover), by the time left in the half in nine bins from 7:00. The defense in Q4 behind or tied reads its deficit and whether the offense has a new set of downs; the defense in Q2 the next down and whether the play was a run; the offense in the hurry-up the time, in Q4 and Q2 each. A book without a two-minute warning reads 2:30-2:00 as 3:00-2:30.
+- **The staff's game management moves it** on the odds, 0.1 a point about its level's norm (`TIMEOUT_GM`).
+- **The chains** (college and high school): an offense whose first down stopped the clock to set the chains calls no timeout. The clock starts on the ready signal and the offense is at the line by then.
+- **Tools.** `AFM_GAPS=1 match_check` adds "The clock after an in-bounds run": the clean count by part of the game with the seconds to the next snap and each short gap's cause, then timeouts a team game by kind, with the real NFL's beside them.
+
+The NFL test league, 2,000 games on seed 1 (the GAPS count on 400):
+
+| after an in-bounds run | main | built | real |
+|---|---|---|---|
+| normal time: next snap 2-8 s later; seconds to it | 1.0%; 39.6 | 0.3%; 39.8 | 0.3%; 39.2 |
+| Q4 from 7:00 to 2:00 | 18.3%; 30.8 | 20.0%; 29.7 | 19.6%; 31.3 |
+| a half's last 2:00 | 43.7%; 16.4 | 37.6%; 18.5 | 39.1%; 21.4 |
+| of the last, on the offense's timeout / the defense's | 23.2% / 20.5% | 9.5% / 28.0% | 10.2% / 29.9% |
+| every in-bounds run | 5.1% | 4.3% | 4.9% |
+| the GAPS count: every run, the log's next row | 11.1% | 10.5% | 9.55% |
+
+The GAPS count's rest is touchdown runs and turnovers, as in real games.
+
+| timeouts | main | built | real |
+|---|---|---|---|
+| a game in Q2's last 4:00: defense / offense | 1.24 / 1.75 | 1.27 / 0.84 | 1.35 / 1.54 |
+| a game in Q4's last 4:00: defense / offense | 1.94 / 0.63 | 1.55 / 0.32 | 1.83 / 0.77 |
+| a team game, the defense's after a play in bounds (last 7:00): Q4 behind or tied / Q2 | | 0.81 / 0.60 | 0.78 / 0.54 |
+| a team game, the offense's within 15 s of the play's snap: Q4 behind or tied / Q2 | | 0.14 / 0.39 | 0.15 / 0.58 |
+| a team game, every one | | 2.34 | 3.85 |
+
+The timeouts that stop a running clock are now at real, but for the second quarter's offense: its drill has fewer in-bounds plays (a half's last 2:00 has 5.3% of the in-bounds runs, real 6.7%). The totals in a half's last 4:00 fell, the offense's to half of real, because real teams also call timeouts that save no time (before a fourth down, against the play clock, to set up the last play, to ice a kicker): about 1.8 a team game, the engine's 0.4. Main's extra clock-stopping timeouts stood in for them.
+
+What had to hold (2,000 games, seed 1; real in brackets):
+
+| plays, points a team game | main | built |
+|---|---|---|
+| NFL (61.91, 22.51) | 61.62, 26.47 | 61.17, 26.47 |
+| FBS (66.57, 26.97) | 66.66, 25.60 | 66.22, 25.52 |
+| high school | 51.96, 20.79 | 51.89, 21.04 |
+
+The NFL and FBS run 0.45 fewer plays a team game: the hurry-up offense keeps its timeouts for the last minute. Points in Q2's last 2:00 moved from 3.12 to 3.15 a team game (real 3.05). College and high school read the NFL's habit, since no count of theirs is on file. At FBS the timeouts a game in Q2's last 4:00 went from 1.35 to 1.64 for the defense and 2.21 to 0.58 for the offense, in Q4's from 1.55 to 1.54 and 0.44 to 0.16 (the offense's first downs stop the clock there); in high school 0.89 to 1.35, 1.43 to 0.31, 1.03 to 1.16 and 0.31 to 0.07.
+
+Two tests the changed games tipped, each fixed where it starts (neither changes a result):
+
+- **The tape** (`tests::tape_cues`, `tape_check fbs 16 11`). The long snapper's snaps away from the ball reached 41 at FBS (a job is judged from 40), and his Agility changed 24% of them, shown on none. The engine has him cover punts down the middle (`Game::punt_units`) and reads his chase on every punt, but his tape showed only the snap. It now shows his chase on a punt (`world/scouting/film/tape.rs`, `cues_of`: his speed, acceleration, agility and read of the return; his pursuit and motor when the returner gets past him), as any cover man's. After: no mismatch at any level.
+- **Send him** (`tests::usage`, `free_him_up_and_send_him_move_his_rushes`). On 2,000 games the plan keeps the promise to send a linebacker in 83% of games (the floor is 75%), and blocks of 40 games read anywhere from 68% to 93%; the test's 40 read 68%. It plays 200 games now. The plan's lean is unchanged (`SEND`).
+
+What it doesn't fix (in `GAPS.md`):
+
+- **Timeouts that save no time** (above): 2.34 a team game, real 3.85, so the engine's teams keep timeouts real ones have spent.
+- **The second quarter's drill has fewer in-bounds plays than real**, so its offense calls two thirds of the real clock-stopping timeouts.
+- **Cover men on kicks who don't reach the ball** show nothing of their chase on tape, the long snapper aside.
+
 ## The QB's reads and the receivers (scheme-fit lane SF4, items 5, 6 and 25, 2026-11-19)
 
 Design: `docs/design/scheme-fit.md`, items 5, 6 and 25, in Cain's words: Decisions makes a better passer, not just a careful one, keeping the split (Football IQ stays the pre-snap and protection read, Decisions becomes picking the right throw); route running and hands drive a receiver's results ("absolutely, that diversity is pivotal"); and the quarterback feeds his receivers by their receiving. The targets: fewer picks without losing depth, and more points; route running beats zone too; hands decide drops and contested balls at their real size; speed pays deep and after the catch, not in separation; height pays in contested catches and the red zone; who is looked at first reads hands, routes and getting open, each man against his own position's typical starter. Built on lanes SF1 and SF2 and engine gaps items 29 and 30 (main dcdde89), measured again over main 36b6367 (minor bugs 409-412, the play action leftovers, and the recentred 14-year-old habits, which redraw every synthetic roster's flaws), over main 569e61f, which brings engine gaps lane EG2 (ball security: live fumbles, fumbled snaps, strip sacks), over main a7c9bf6, which brings lane EG5 (each level's rule book and the flags), over main 0972bef, which brings lane EG3 (the kicking game), and over main b4c6206, which brings lane EG4 (the end of halves: the Hail Mary, laterals and the clock); every number below is over b4c6206. Merging EG4 in turned up minor bug 423, fixed here after the measuring; the fix moves nothing else (below). It takes SF2's hand-off: the second tight end out-drew the first in 13 personnel. How it works: `docs/reference/how-it-works/match-engine.md` (the first read, the window, the reaction to the throw, the catch point). Every size is Claude's, proposed, not confirmed.
