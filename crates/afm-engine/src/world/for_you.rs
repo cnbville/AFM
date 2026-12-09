@@ -27,7 +27,13 @@
 //!   club's answer on the trade finder (`answers`);
 //! - your draft war room (or the CFL's) going live;
 //! - your job lost or changed on the way: a firing comes with no meeting
-//!   and no decision of its own (`front_office::market::left`).
+//!   and no decision of its own (`front_office::market::left`);
+//! - a close man's hard moment where you are (mentoring day lane CD3,
+//!   `docs/design/coach-day.md`): a death, a sick parent or an injury of
+//!   four weeks or more of a man who trusts you or is closer, that someone
+//!   around you noticed (`folk::building::Moment::yours`), until you have
+//!   been there for it. Every other moment the gear skips: they wait on the
+//!   card of the stop you stand on.
 //!
 //! Letters and news are not yours by themselves: the sanity check counted a
 //! stop with mail only as a stop with nothing. A letter that needs you is on
@@ -43,7 +49,7 @@ use super::decisions::{self, Decision, Source};
 use super::folk::persona::draft::scouts::Question;
 use super::folk::scene;
 use super::front_office::finder::State;
-use crate::calendar::{Date, Level, Moment, zone};
+use crate::calendar::{Date, Level, Moment, Zone, zone};
 
 /// The longest the gear runs with nothing of yours: a month, holiday
 /// mode's longest but one (Claude's pick under Cain's proxy, 2026-12-03).
@@ -174,6 +180,14 @@ fn job_line(w: &World, start: &Start) -> String {
     }
 }
 
+/// Whether the leg from `from` reached another stop of your day: another
+/// section or another day on your clock, where the building's moments are
+/// drawn afresh (`folk::building::at`).
+fn new_stop(w: &World, from: Moment) -> bool {
+    let (a, b) = (w.local(from), w.local_now());
+    (a.date, Zone::section_of(a.minute)) != (b.date, Zone::section_of(b.minute))
+}
+
 /// What of yours stands at the stop just reached (`from`: where the leg
 /// began). Empty: nothing, and the gear plays on.
 pub fn here(w: &World, start: &Start, from: Moment) -> Vec<String> {
@@ -205,6 +219,13 @@ pub fn here(w: &World, start: &Start, from: Moment) -> Vec<String> {
     }
     if first && let Some(m) = morning(w, w.today) {
         why.push(format!("{m}."));
+    }
+    // A close man's hard moment where you are (lane CD3), once a stop: a
+    // live moment later in the same section stands among the same moments.
+    if new_stop(w, from)
+        && let Some(h) = super::folk::building::now(w)
+    {
+        why.extend(h.moments.iter().filter(|m| m.yours).map(|m| m.told()));
     }
     let open = decisions::open(w);
     let mut told: Vec<Source> = Vec::new();

@@ -47,6 +47,34 @@
 .ds-yours .st-btn { gap: 6px; white-space: nowrap; }
 .ds-yours .st-btn svg { width: 14px; height: 14px; }
 
+/* where you are (mentoring day lane CD3): the place, who is around and the
+   moments, each with a check-in; a close man's hard moment that is yours
+   carries the accent. On a stop with nothing else of yours it takes the
+   quiet line's place, with Next for you. */
+.ds-here { display: grid; gap: 8px; padding: 11px 14px 10px; border-radius: 14px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); }
+.ds-hh { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.ds-hh > div { display: grid; gap: 5px; min-width: 0; }
+.ds-hh .st-label { font-size: 10.5px; }
+.ds-hh .ds-v { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 14px; }
+.ds-hh .ds-v b { font-weight: 650; }
+.ds-around { color: var(--fg3); font-size: 12.5px; }
+.ds-here .st-btn { gap: 6px; white-space: nowrap; }
+.ds-here .st-btn svg { width: 14px; height: 14px; }
+.ds-ms { margin: 0; padding: 6px 0 0; list-style: none; display: grid; gap: 1px; border-top: 1px solid var(--hair); }
+.ds-m { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 6px 8px; border-radius: 10px; font-size: 13.5px; line-height: 1.42; }
+.ds-m:hover { background: var(--fill-1); }
+.ds-m > i { width: 6px; height: 6px; border-radius: 50%; background: var(--fill-3); transform: translateY(-1px); }
+.ds-m.hard > i { background: var(--live); }
+.ds-m.good > i { background: var(--good); }
+.ds-m .ds-mx { color: var(--fg); }
+.ds-m .ds-mx small { color: var(--fg3); font-size: 12px; white-space: nowrap; }
+.ds-m.yours { box-shadow: inset 3px 0 0 color-mix(in oklab, var(--accent) 55%, #fff); background: color-mix(in oklab, color-mix(in oklab, var(--accent) 70%, #fff) 11%, transparent); }
+.ds-m .ds-go { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg2); white-space: nowrap; }
+.ds-m .ds-go:hover { color: var(--fg); }
+.ds-mdone { color: var(--fg3); font-size: 12px; white-space: nowrap; }
+.ds-hnext { margin: 0; padding: 0 0 1px; font-size: 13px; line-height: 1.4; color: var(--fg2); }
+.datebox[data-act=stopcard] { cursor: pointer; }
+
 /* since the last stop: every new thing, in clock order */
 .ds-since { display: grid; gap: 4px; }
 .ds-sh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 8px 4px; border-bottom: 1px solid var(--hair); }

@@ -1163,8 +1163,12 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
         "due_none": "Nothing due.",
         "next": upcoming.map(|u| json!({ "when": u["date"], "what": u["text"] })),
         // Where you are, who is around and what they notice (mentoring day
-        // lane CD1, `folk::building`); the card draws it in lane CD3.
+        // lane CD1, `folk::building`), drawn on the card with each moment's
+        // check-in (lane CD3).
         "here": here_card(w),
+        // The stop it is the card of: the date opens it again while the
+        // clock stands here (`stop_here`).
+        "at": stop_stamp(w),
     });
     json!({
         "from": date_text(from.date),
@@ -1243,9 +1247,18 @@ fn practice_day(w: &World) -> bool {
     pw.week.days.get(k).is_some_and(|d| !d.game && d.periods.iter().any(|p| p.kind.on_field()))
 }
 
+/// The stop the clock stands at, as one number (minutes on the Eastern
+/// clock): a stop card's own, so the date opens it again only while the
+/// clock stands there (mentoring day lane CD3, `stop_here`).
+pub(crate) fn stop_stamp(w: &World) -> i64 {
+    let now = w.now();
+    now.date.0 as i64 * 24 * 60 + now.minute as i64
+}
+
 /// Your stop as a building (mentoring day lane CD1): the place, who is
 /// around and the moments, each a sign in rich text (`[[p:id|Name]]`) and
-/// who noticed it. The cause stays in the engine: you see the sign.
+/// who noticed it. The cause stays in the engine: you see the sign. The
+/// stop card draws it with a check-in on each moment (lane CD3).
 pub(crate) fn here_card(w: &World) -> Value {
     let Some(h) = afm_engine::world::folk::building::now(w) else { return Value::Null };
     let moments: Vec<Value> = h
@@ -1257,11 +1270,17 @@ pub(crate) fn here_card(w: &World) -> Value {
                 "sign": m.sign,
                 "eye": m.eye.word(),
                 "by": m.by,
+                // Who told you, in words (none when you saw it or he came
+                // to you himself).
+                "from": m.source(),
                 "good": m.good,
                 "hard": m.hard,
                 "trusts_you": m.trusts_you,
                 // You stopped for him here (lane CD2, `people_check_in`).
                 "checked": m.checked,
+                // Next for you stops for it (lane CD3): a close man's hard
+                // moment you haven't been there for.
+                "yours": m.yours,
             })
         })
         .collect();
