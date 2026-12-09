@@ -90,6 +90,7 @@ pub(crate) mod recruiting;
 pub mod road_marks;
 pub mod sandbox;
 pub mod schedule;
+pub mod school_choice;
 pub mod scoreboard;
 pub mod scouting;
 pub(crate) mod season;
@@ -2174,6 +2175,9 @@ impl World {
         self.people.par_extend(kids.par_iter().enumerate().map(|(k, &(s, hs, seed))| {
             new_kid(seed_world, &states[s], s, &schools[hs], hs, seed, first_id + k as u32, age, year, None)
         }));
+        // The family weighs football at 14 (HS2): a few leave the school
+        // they were drawn to for a stronger football school.
+        school_choice::choose(self, start);
         self.draw_home_ties(start);
         self.place_new_class(start);
     }
