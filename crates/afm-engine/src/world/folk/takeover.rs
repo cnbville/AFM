@@ -79,18 +79,31 @@ fn day_at(d0: Date, k: i32) -> Date {
 }
 
 /// Begins the arrival at your new job: first impressions, the coaching-change
-/// window (T-B) and the first two weeks' meetings.
+/// window (T-B) and the first two weeks' meetings. Only a head coach's: a
+/// career that starts as a coordinator or position coach joins a staff
+/// under its head coach, and his players, his boss, his window and his
+/// meetings stay his (`GAPS.md`, "An assistant's career start runs a head
+/// coach's arrival").
 pub fn begin(w: &mut World) {
     let Some(team) = Team::seat(w) else { return };
-    let Some(you) = w.career.as_ref().map(|c| c.coach) else { return };
-    let d0 = w.today;
-    let old = facts::predecessor(w, team, you).map(|x| x.0);
-    let fit = facts::fit(w, team) as f32;
+    let Some((you, role)) = w.career.as_ref().map(|c| (c.coach, c.role)) else { return };
     // The people side is the job's from today (`job::start`, the same
     // hand-over as every later move): the meetings of anything before
     // stay in the log, closed, and your names travel (the promises design,
     // section 4), so the new room starts from what it has heard of you.
     super::job::start(w);
+    if let Some(role) = role {
+        // An assistant's hire changes nothing of the head coach's: no
+        // window for his players, no push on their portal lean, their trust
+        // stays in him, no interim and no signees asking out. You start as
+        // a later assistant's job does (`job::changed`).
+        let text = format!("You joined the staff at {} as the {}.", team.link(w), role.name());
+        super::note(w, "you", "You".into(), text, None);
+        return;
+    }
+    let d0 = w.today;
+    let old = facts::predecessor(w, team, you).map(|x| x.0);
+    let fit = facts::fit(w, team) as f32;
     let rush = rush_due(w, team, d0);
     w.folk.takeover =
         Some(Takeover { team: Some(team), started: Some(d0), old_coach: old, fit, rush, ..Default::default() });
@@ -935,11 +948,9 @@ fn rush_schedule(w: &World, team: Team, first: Date) -> Vec<(i32, u16, Kind, u64
 /// and every in-season interim did; you take the rest. The man you
 /// replaced keeps the games already played (credited the day he left).
 /// Its record the day you took it is kept either way. Only a head coach's
-/// arrival: an assistant joins under the head coach who has the games.
+/// arrival runs it (`begin`): an assistant joins under the head coach who
+/// has the games.
 fn nfl_interim(w: &mut World, t: usize) {
-    if !w.career.as_ref().is_some_and(|c| c.role.is_none()) {
-        return;
-    }
     let Some(s) = w.nfl_season.as_ref() else { return };
     let alive = s.started
         && s.champion.is_none()
@@ -2975,10 +2986,9 @@ fn recruiting_calls(w: &mut World, team: Team, all_you: bool) -> usize {
 /// `day` (four a night, from 8:30), and keeps their names in the takeover.
 fn signee_calls(w: &mut World, p: usize, day: Date) {
     let d = w.today;
-    // Only a head coach's arrival, with this cycle's class signed and
-    // signing day still ahead.
-    let head = w.career.as_ref().is_some_and(|c| c.role.is_none());
-    if !head || !crate::world::recruiting::signees_waiting(w, d) {
+    // Only a head coach's arrival runs it (`begin`), with this cycle's
+    // class signed and signing day still ahead.
+    if !crate::world::recruiting::signees_waiting(w, d) {
         return;
     }
     let seed = w.options.seed as u64 ^ (d.0 as u64) << 16 ^ 0xDEC0;

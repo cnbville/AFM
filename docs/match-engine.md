@@ -4296,6 +4296,60 @@ What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
 - **Two-point tries' runs score a third of the time** (36% and 38%, real 56%), less than third and fourth and goal's runs from the same 2 yards: on a try the defense doesn't read the offense's lean to the pass, as lane EG6 found for Cover 0. Not traced.
 - **A receiver never blocks a pressed corner on a run.** The stalk block takes only a man 1.5 yards or more off the line (`run_blocking`, minor bug 164), so a corner pressed at 1.2 yards is nobody's block. Letting a receiver take him lifted the wide runs from 5.35 to 5.50 a carry on the NFL test league (seed 1), already over real, so it waits for the wide run's lane.
 
+## Goal-line passing: the end line is a wall (engine gaps item 13, 2026-12-09)
+
+The target: `GAPS.md`, "Near the goal the quick throws inside are too easy and the end zone throws too hard" and "Too few contested throws near the goal", item 13 of the engine gaps list Cain agreed on 2026-12-08. Built over main 30c8afb under Cain's rule of the same day (logic and realism answer it, so no question). Every size is proposed, not confirmed.
+
+How it was measured: `match_check` with `AFM_GAPS=1`, whose red zone table now prints "caught inside the 10 and outside the 20" for slants, fades and go routes, and corners. Real: nflverse play-by-play with its participation data and FTN's charting, 2023-25 regular seasons, targets with a charted route, throwaways and spikes out, no two-point tries (the script is in the project folder at `afm/goal-line-passing/`). Caught inside the 10 and outside the 20: slants 58.5% and 68.5%, fades and go routes 31.8% and 36.2%, corners 41.6% and 47.9%. The NFL and FBS test leagues on seeds 1 and 2 at 2,000 games, high school at 1,000, main 30c8afb and after.
+
+The yardstick first. The engine's "off target" is a ball out of the receiver's reach; FTN's "uncatchable" is a charter's call and marks 59% of real fades thrown inside the 10. They are not the same count (the engine 6% league-wide, FTN 24%), so the lane compares balls caught, not balls catchable.
+
+What was wrong on main, and where it starts (`game/scrimmage.rs`, the routes and the chase to the ball):
+
+- **A receiver near the end line ran through it.** A route's points stopped 1 yard inside the end line, but he ran them at full speed and only turned when he got there, so his speed carried him on, out the back. The chase to a thrown ball was the same: full speed at the spot, kept inside the line only once he reached it. A defender playing the ball meets him where the ball comes down; a receiver past the line can't be met.
+- **A man out of bounds could still make the catch.** The catch point never asked where he stood. On the NFL test league 65% of the fades caught inside the 10 were caught by a man past the end line, 13% of the corners and 3% of the outs outside the 20 by a man past a sideline. Fades inside the 10 were caught 23.8% of the time (real 31.8%): the defender knew he was gone, the passer often didn't, and the throws that came off were the ones the rules don't allow.
+- **The corner from inside the 10 wasn't a corner.** The end line cap moved every route point past it onto the back line, so a corner from the 8 ran its 11-yard stem to the back line and then along it, flat and out the side, instead of breaking at 7 yards to the pylon.
+
+What's built:
+
+- **Routes fit inside the end line** (`route_job_to`): a route whose deepest point would run past a yard inside the end line is shortened in proportion from the line of scrimmage, so every cut keeps its shape: a corner from the 8 breaks at 7 yards, a fade from the 5 runs to the back line.
+- **A receiver stops on the end line** (`route_step`, `run_route`, `walled`): on a route that ends at the end line he slows to the speed from which he can stop at its last point, then sits there and works only a few yards along it, as a fade sits at the back pylon. The passer's look-ahead and the defender's read of his route see him stop too (`Predict::at`, `route_ahead`).
+- **Nobody runs at a line faster than he can stop** (`inside_lines`): every route step and the chase to the ball are capped at the square root of 2 × 0.9 × his braking × the room left (1 yard inside the end line on routes, 0.3 on the chase), at the end line and the sidelines. A man far from the line runs as before.
+- **A catch out of bounds is an off-target ball** (`catch_point`): past the end line or a sideline it is incomplete, and the defenders still play the ball for a breakup or a pick.
+
+The NFL test league, caught inside the 10 (real NFL 2023-25):
+
+| | main | built | real |
+|---|---|---|---|
+| fades and go routes, seeds 1 and 2 | 23.8%, 28.6% | 38.8%, 43.8% | 31.8% |
+| corners | 36.9%, 38.7% | 40.3%, 44.8% | 41.6% |
+| slants | 73.5%, 75.6% | 71.6%, 74.2% | 58.5% |
+| contested (under a yard), inside the 5 | 16.4%, 15.1% | 20.1%, 18.7% | 22.7% (FTN) |
+| from 6 to 10 | 15.9%, 14.8% | 18.6%, 17.2% | 20.0% (FTN) |
+| completion inside the 5 | 57.9%, 60.4% | 61.6%, 63.9% | 56.1% |
+| from 6 to 10 | 62.4%, 65.9% | 64.8%, 66.8% | 56.4% |
+| interceptions a throw inside the 5 | 2.74%, 2.55% | 2.65%, 2.37% | 2.55% |
+
+The FBS test league (the same real marks, NFL's): fades inside the 10 25.6% and 23.2% to 40.4% and 39.5%, corners 31.0% and 35.0% to 40.3% and 38.0%, slants 69.4% and 72.7% to 71.3% and 73.6%; contested inside the 5 15.4% to 18.6% (seed 1). High school: fades 29.7% and 22.7% to 42.3% and 38.6%, corners 33.1% and 32.1% to 41.3% and 43.5%.
+
+Fades and corners now behave as their routes do: a fade has the back line behind it and a defender who meets him there, a corner breaks at the pylon. Fewer fades are thrown inside the 10 (834 and 960 against 1,040 and 1,100), since the passer now sees the receiver stop where the defender is.
+
+What had to hold (seeds 1 and 2; real in brackets):
+
+| points a team game, completion | main | built |
+|---|---|---|
+| NFL test league (22.5, 64.5%) | 28.57, 68.8%; 30.39, 70.2% | 29.10, 68.9%; 30.46, 70.0% |
+| FBS test league (26.97, 60.6%) | 28.00, 65.2%; 28.29, 65.9% | 28.25, 65.2%; 28.61, 65.8% |
+| high school test league (25.9) | 22.81, 61.8%; 21.98, 62.6% | 22.78, 61.7%; 22.24, 63.0% |
+
+Outs and corners caught outside the 20 fall a point (NFL outs 72.7% to about 71%): a sideline catch made out of bounds is now incomplete. Points move 0.1 to 0.5 a team game, within the noise of two seeds on the NFL and up a little on FBS, since a fade that stops on the back line is a fade that can be caught.
+
+What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
+
+- **Fades near the goal are now caught too often** (38.8% to 43.8%, real 31.8%), about as often as the engine's own fades outside the 20 (42-43%, real 36.2%). Real goal-line fades are timing throws (1.63 s to throw inside the 5) placed where only the receiver can get it, and FTN calls 59% of them uncatchable: thrown away from the defender, often out of bounds by design. The engine's passer throws to the receiver, not to the spot at the pylon. Not traced.
+- **Slants are caught 13 points over real everywhere** (inside the 10 71.6%, real 58.5%; outside the 20 80.0%, real 68.5%). The goal line takes the same 10 points off as real's, so this is the separation at the break, item 14's lane.
+- **The short throws near the goal are too easy** (completion inside the 5 61.6% and 63.9%, real 56.1%; flats, sits and drags near 70%), so the red zone's completion moves further over real with this lane. Not traced.
+
 ## The staff's kickoff call: deep, a hang kick or a squib (engine gaps item 19's follow-on, 2026-12-09)
 
 Found in engine gaps item 19 (`GAPS.md`): no AI staff dropped a kickoff short of the goal line on purpose. Every AI kicker kicked deep (`game/kicking.rs`, `kickoff`: a big leg aimed for the end zone, the rest as far as they could), and only your plan had a pooch or a squib. So 70% of FBS kickoffs went for touchbacks (real 57%), only 5% came down from the 3 to the 24 (real 21%), and the returner's fair catch, sized on real kicks in item 19, was seldom tested: 4.5% of kickoffs fair caught against 12.8%. The cause: the kickoff had no staff's call, only an aim from the leg. It is built the way real staffs make the call (Cain, 2026-12-08: logic answers what logic can); every size is proposed, not confirmed.
@@ -4517,6 +4571,32 @@ In the arms, the pace, the play callers' habits, the field goal choice, the fumb
 Where the clock goes (`AFM_BUDGET=1`): a game has 117.8 snaps and 17.9 kicks. After a snap that left the clock running (47.5 a game) it runs 32.0 s to the next snap, after a first down in bounds (24.6) 26.8 s, and after one that stopped it (41.8) 2.0 s. The huddle already snaps 35 to 41 s after the whistle against a 40 s play clock, so the time between snaps has little room left. The real pass share takes 2.0 plays off, and the blowouts' running clock will take some once HS1-HS4 widen the schools (48% of MaxPreps' 605 11-player games are decided by 28 or more, 9% of the engine's), but real close games still run 49.0 plays a team game against the engine's 58.4. Whether the rest is the clock or MaxPreps' count (each school's statistician's) is not settled, and none of it moves points a play.
 
 The high school gaps it found are in `GAPS.md`: the kicks and returns, the return and defensive scores, field goal tries and punts, the pass share, the plays a game, fumbles, sacks and blocked kicks.
+
+## Ineligible downfield on play action: a line that shows the run (engine gaps item 24, 2026-12-09)
+
+Cain agreed on 2026-12-08 to raise ineligible downfield to real (engine gaps item 24 of that list). Sizes are proposed, not confirmed.
+
+**Real.** nflverse with FTN's charting, 2022-25 regular seasons (`data/real-world/scripts/ineligible_real.py`): 0.113 accepted a team game. Screens 0.034, play action 0.035 (0.019 of it with the passer out of the pocket, mostly boots), RPOs 0.027, other dropbacks 0.018 (0.008 out of the pocket, the scramble drill). Per 1,000 passes thrown past the line, a boot draws it 13 times, play action in the pocket 4.5 and a plain dropback in the pocket 0.6.
+
+**The cause.** On main every flag came from RPOs (0.042 flagged a team game) and screens (0.013); play action and dropbacks drew none. On a play fake the line pass-set 0.4 yards behind the line (`PASS_SET`) like any dropback, and a lineman with no man of his own and nobody to help stood 1.5 yards back. A real line shows the run on the fake: on the boot it blocks the run away from the roll, and its uncovered men climb toward the second level, where a late throw on the move finds one past the limit.
+
+**The fix.** On a play fake each lineman draws the RPO line's feel for the limit at the snap (`RPO_FEEL`, `RPO_IQ`). A lineman with no man and nobody to help shows the run: he steps up toward the nearest man off the line in front of him, or toward the fake's side, and stops short of the limit by his feel (`line_work`, `SHOW_SHORT`, `SHOW_PACE`; held by `hold_at` as on an RPO). On the boot he helps only on the plan's star or a block the rusher is winning (`LATE_HELP`) and otherwise climbs. The crew's eye is unchanged (`IDF_SEEN`, `IDF_CLEAR`).
+
+**Measured** (`AFM_GAPS=1 match_check`, 2,000 games; main 30c8afb against the branch):
+
+| | main | branch | real |
+|---|---|---|---|
+| NFL seed 1, accepted a team game | 0.045 | 0.061 | 0.106 |
+| NFL seed 2 | 0.041 | 0.064 | 0.106 |
+| NFL seed 1, play action in / out of the pocket | 0.000 / 0.000 | 0.006 / 0.012 | 0.015 / 0.019 |
+| NFL seed 1, boots' sack rate | 0.036 | 0.051 | 0.057 |
+| NFL seed 1, play action's sack rate | 0.073 | 0.080 | 0.066 |
+| NFL seed 2, play action's sack rate | 0.062 | 0.070 | 0.066 |
+| NFL points a team game, seeds 1 and 2 | 28.57, 30.39 | 28.85, 30.41 | 22.51 |
+| FBS seed 1, accepted | 0.070 | 0.085 | 0.036-0.072 (play text, 2022-25) |
+| High school seed 1 (1,000 games), accepted | 0.057 | 0.070 | no count |
+
+Every play-action line climbing before it helps was tried first: 0.236 flagged a team game on play action in the pocket (real 0.015) and the sack rate on play action from 0.073 to 0.099, so only the boot's line climbs first. A lineman in the scramble drill whose man ran past him after the passer turning to find work was tried too and moved nothing (dropbacks out of the pocket stayed at 0.000): in the drill the line is mostly still locked on its men. What is left (screens a third of real, no flag on dropbacks, RPOs 1.8 times real, FBS over its play text) is in `GAPS.md`, "Ineligible downfield short of real".
 
 ## The passer's eyes stay on the man he decided on (engine gaps item 15, 2026-12-09)
 

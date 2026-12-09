@@ -624,6 +624,19 @@ pub fn support_people(w: &World, team: Team) -> Vec<(Job, staffing::Drawn, Optio
                     "Athletic trainer".to_string()
                 };
             }
+            // Its strength coach (lane HS4): a full-time strength and
+            // conditioning teacher or an assistant on a stipend.
+            if let Some(a) = w.high_schools.get(h).and_then(|s| s.strength.as_ref()) {
+                let mut x = stored(std::slice::from_ref(a));
+                for y in x.iter_mut() {
+                    y.1.title = if a.share < 1.0 {
+                        "Strength coach, part-time".to_string()
+                    } else {
+                        "Strength and conditioning coach".to_string()
+                    };
+                }
+                v.extend(x);
+            }
             v
         }
     }
