@@ -1608,6 +1608,8 @@ fn league_week(w: &mut World, d: Date) {
             let games = if prior >= 2 && kind == 2 { 1 } else { 0 };
             let what = match kind {
                 0 if f.kind == K::FaceMask => "a face mask",
+                0 if f.kind == K::RoughingKicker => "roughing the kicker",
+                0 if f.kind == K::RoughingSnapper => "roughing the snapper",
                 0 => "unnecessary roughness",
                 1 => "roughing the passer",
                 _ if f.ejected => "the hit that got him ejected",
