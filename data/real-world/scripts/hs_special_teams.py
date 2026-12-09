@@ -15,11 +15,18 @@ its count column is filled):
 - Punts: punts, yards, inside the 20.
 - Returns: kickoff and punt returns and their yards.
 - PAT kicks and field goals made and tried, and the longest field goal.
-- Offensive fumbles and fumbles lost.
+- Offensive fumbles and the share of them lost (of the fumbles a school
+  entered: a school that leaves out fumbles its offense kept reads high).
+  No fumbles a team game: the table shows up mostly in games with one, so
+  its average reads high; `hs_games.json`'s giveaways less the picks is the
+  count to use.
 - Touchdowns by kind (fumble and interception returns, punt and kickoff
-  returns) and blocked punts and kicks, from a team line whose own entries
-  hold every touchdown its score needs (as `hs_games.py` keeps them), so a
-  missing table reads as none only where the score says there were none.
+  returns), from a team line whose own entries hold every touchdown its
+  score needs (as `hs_games.py` keeps them), so a missing table reads as
+  none only where the score says there were none.
+- Blocked punts and kicks a team game, on the same whole lines where the
+  school entered the defense's table (a floor: a school may leave the field
+  empty).
 
 Usage: python3 hs_special_teams.py CACHE_DIR SEED TEAMS > hs_special_teams.json
 """
@@ -210,13 +217,9 @@ for g in games.values():
             add("whole_lines", 1.0, 0.0)
             for k in TD_KINDS:
                 add(k, G("Scoring/Touchdowns", k) or 0.0)
-            add("blocked_punts", G("Defense/Defensive Statistics", "BlockedPunts") or 0.0)
-            add("blocked_field_goals", G("Defense/Defensive Statistics", "BlockedFG") or 0.0)
-            # Their defence's recoveries less the picks: the same giveaway
-            # count hs_games.py reads, here from the team's own fumbles.
-            if of is not None or ol is not None:
-                add("fumbles_lost_a_team_game", ol or 0.0)
-                add("offensive_fumbles_a_team_game", of or 0.0)
+            if t.get("Defense/Defensive Statistics"):
+                add("blocked_punts", G("Defense/Defensive Statistics", "BlockedPunts") or 0.0)
+                add("blocked_field_goals", G("Defense/Defensive Statistics", "BlockedFG") or 0.0)
 
 
 def ratio(k, nd=3):
@@ -235,8 +238,10 @@ out = {
               "(seed %d, %d teams), each played 11-player game's Stats tab (both teams' tables as each school's statistician "
               "entered them)" % (SEED, TEAMS),
     "note": "A rate counts only the tables a school filled in (n is the kicks, returns, tries or fumbles behind it). "
-            "Kickoff yards are the statistician's (to where the ball was fielded or downed). Touchdown kinds, blocked kicks "
-            "and fumbles a team game count only team lines whose own entries hold every touchdown the score needs.",
+            "Kickoff yards are the statistician's (to where the ball was fielded or downed). Touchdown kinds count only "
+            "team lines whose own entries hold every touchdown the score needs, and blocked kicks only those of them with the "
+            "defense's table (a floor; MaxPreps' blocked field goals may hold blocked PATs too). The share of fumbles lost is of the "
+            "fumbles a school entered (high if it leaves out the ones its offense kept).",
     "eleven_player_team_lines": lines,
     "kickoff_average": {"yards": ratio("kickoff_yards", 1), "kicks": count("kickoff_yards")},
     "kickoff_touchback_share": {"share": ratio("kickoff_touchbacks"), "kicks": count("kickoff_touchbacks")},
@@ -249,10 +254,8 @@ out = {
     "longest_field_goal_average": {"yards": ratio("longest_field_goal", 1), "team_games": count("longest_field_goal")},
     "fumbles_lost_share": {"share": ratio("fumbles_lost_share"), "fumbles": count("fumbles_lost_share")},
     "whole_team_lines": int(whole),
-    "a_whole_team_game": {k: round(sums.get(k, [0, 0])[0] / whole, 3) if whole else None
-                          for k in TD_KINDS + ("blocked_punts", "blocked_field_goals")},
-    "fumbles_a_kept_team_game": {"offensive_fumbles": ratio("offensive_fumbles_a_team_game"),
-                                 "fumbles_lost": ratio("fumbles_lost_a_team_game"),
-                                 "team_games": count("fumbles_lost_a_team_game")},
+    "a_whole_team_game": {k: round(sums.get(k, [0, 0])[0] / whole, 3) if whole else None for k in TD_KINDS},
+    "blocked_a_team_game": {"punts": ratio("blocked_punts"), "field_goals": ratio("blocked_field_goals"),
+                            "team_games": count("blocked_punts")},
 }
 print(json.dumps(out, indent=1))
