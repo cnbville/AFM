@@ -1310,6 +1310,11 @@ pub struct Notes {
     pub blocks: Vec<(u32, u32, bool, bool, f64, bool)>,
     /// Rush wins inside 2.5 s, with the move.
     pub rush_wins: Vec<(u32, Move, f64)>,
+    /// Every blocker who read a free rusher coming at him in protection
+    /// (`scrimmage::picks_up`), on plays that keep frames only (film tapes):
+    /// the tape shows his eyes from it.
+    #[serde(skip)]
+    pub pickup_eyes: Vec<u32>,
     /// Every move a pass rusher tried, his counter too, on plays that keep
     /// frames only (film tapes): what the tape shows of his rush, won or
     /// not (minor bug 317).

@@ -414,7 +414,7 @@ pub fn all() -> Vec<Test> {
             .chain(&["qb_ttt", "qb_sack", "qb_cmp", "qb_ypa"])
             .real(&[("qb_ttt", "qb_ttt")]),
         t("qb_composure", "qb", "Composure", qb, r(&[A::Composure]))
-            .chain(&["qb_press_cmp", "qb_clean_cmp", "qb_press_int", "qb_late_cmp", "qb_int"])
+            .chain(&["qb_press_cmp", "qb_clean_cmp", "qb_press_int", "qb_late_cmp", "qb_int", "qb_sack_press", "qb_scr"])
             .sign(1.0),
         t("qb_on_move", "qb", "Throw on the Move", qb, r(&[A::ThrowOnMove]))
             .chain(&["qb_move_cmp", "qb_cmp", "qb_ypa"])

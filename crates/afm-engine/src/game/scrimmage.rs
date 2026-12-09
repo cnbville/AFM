@@ -1700,9 +1700,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         a.up(t) && a.engaged.is_none() && matches!(a.job, Job::Rush { .. })
                     };
                     let fill = if in_pro {
-                        (off_n..sim.agents.len())
-                            .find(|&k| free(&sim, k) && sim.agents[k].pos.dist(me) < PA_FILL)
-                            .or(fk.and_then(|fk| fk.man).filter(|&k| t >= at && free(&sim, k) && picks_up(&sim, i, k)))
+                        (off_n..sim.agents.len()).find(|&k| free(&sim, k) && sim.agents[k].pos.dist(me) < PA_FILL).or(
+                            fk.and_then(|fk| fk.man).filter(|&k| t >= at && free(&sim, k) && picks_up(&mut sim, i, k)),
+                        )
                     } else {
                         None
                     };
@@ -4937,13 +4937,14 @@ fn freelance_ok(sim: &mut Sim, i: usize, strictness: f64, trust: f64) -> bool {
     (key as f64 / 1000.0) < p
 }
 
-fn blitz_threat(sim: &Sim, i: usize, qb: usize) -> Option<usize> {
+fn blitz_threat(sim: &mut Sim, i: usize, qb: usize) -> Option<usize> {
     let q = sim.agents[qb].pos;
     let me = sim.agents[i].pos;
     // The same tests on the squares (`sq_lt`) and the same pick as `min_by`
     // on the distance to the quarterback (`Nearest`; world speed lane).
     let mut near = Nearest::default();
-    for (d, a) in sim.agents.iter().enumerate() {
+    for d in 0..sim.agents.len() {
+        let a = &sim.agents[d];
         if a.side == 1 && matches!(a.job, Job::Rush { .. }) && a.engaged.is_none() && a.up(sim.t) {
             let to_q = a.pos.dist_sq(q);
             if sq_lt(to_q, 6.0) && sq_lt(a.pos.dist_sq(me), 4.5) && picks_up(sim, i, d) {
@@ -4958,7 +4959,13 @@ fn blitz_threat(sim: &Sim, i: usize, qb: usize) -> Option<usize> {
 /// football IQ and his play recognition) and blocking
 /// against the blitzer's timing and disguise (blitzing). Decided once per
 /// pair and snap, like `freelance_ok` (proposed, not confirmed: 85% at 60).
-fn picks_up(sim: &Sim, i: usize, d: usize) -> bool {
+fn picks_up(sim: &mut Sim, i: usize, d: usize) -> bool {
+    // His eyes are read: the tape shows them from here
+    // (`PlayRecord::pickup_eyes`, filmed plays only).
+    let id = sim.agents[i].id;
+    if sim.record.is_some() && !sim.notes.pickup_eyes.contains(&id) {
+        sim.notes.pickup_eyes.push(id);
+    }
     let (b, z) = (&sim.agents[i], &sim.agents[d]);
     let p = clamp(
         0.85 + 0.01 * (protect_eyes(sim, i) - 60.0) + 0.004 * (b.a(Attr::PassBlocking) - 60.0)
@@ -6149,9 +6156,11 @@ struct Rusher {
 /// The pocket lane (2026-12-08; every size proposed, not confirmed). How
 /// far ahead he moves against the rush, seconds of the first man's time to
 /// him, for his level's typical starter, and how much sooner a 10 points of
-/// Pocket Presence over his.
+/// Pocket Presence over his (at 0.5 a passer 15 under the typical starter
+/// moves only once the rush is on him; at 0.1 Pocket Presence moved sacks
+/// under pressure no more than before the lane).
 const POCKET_SEE: f64 = 1.1;
-const POCKET_SEE_PP: f64 = 0.1;
+const POCKET_SEE_PP: f64 = 0.5;
 /// A free rusher carries on as he is going this long before he can turn to
 /// a new spot, seconds; a man still on his block comes no faster than the
 /// pocket gives, yards a second.
@@ -6184,9 +6193,10 @@ const ESCAPE_PACE: f64 = 0.95;
 const ESCAPE_TIME: f64 = 0.6;
 /// His eyes on the move (Composure): the chance a move under the rush
 /// leaves them downfield for his level's typical starter, and how much more
-/// a 10 points of Composure over his.
+/// a 10 points of Composure over his (a starter one spread under the typical
+/// one keeps them on 57% of his moves, one over on 93%).
 const EYES_KEEP: f64 = 0.75;
-const EYES_POISE: f64 = 0.1;
+const EYES_POISE: f64 = 0.3;
 /// At the sack: moving away from the man who gets to him he gets only an
 /// arm on him (`ANGLE_ESC` on the escape's logit at `ANGLE_SPEED` yards a
 /// second and more), moving into him he is wrapped up.
@@ -6266,9 +6276,7 @@ fn pocket_move(
         return None;
     }
     // The first man to him, and where he comes from.
-    let Some(first) = rushers.iter().min_by(|a, b| rush_eta(a, me).total_cmp(&rush_eta(b, me))) else {
-        return None;
-    };
+    let first = rushers.iter().min_by(|a, b| rush_eta(a, me).total_cmp(&rush_eta(b, me)))?;
     let rel = first.pos - me;
     let front = s.los - POCKET_FRONT;
     let (lo, hi) = (s.ball_y - 4.0, s.ball_y + 4.0);

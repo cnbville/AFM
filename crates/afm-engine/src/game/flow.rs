@@ -6807,6 +6807,7 @@ impl<'a> Game<'a> {
         r.out_of_bounds = res.out_of_bounds;
         r.laterals = res.notes.laterals;
         r.pbu = res.pbu;
+        r.pickup_eyes = res.notes.pickup_eyes.clone();
         r.tacklers = res.notes.tacklers.clone();
         r.helped = res.notes.helped;
         r.missed_tackles = res.notes.missed.clone();
