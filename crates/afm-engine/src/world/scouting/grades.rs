@@ -41,7 +41,7 @@ const WEEKEND_FLOOR: u8 = 10;
 /// Three years on the verdicts spread wider (real re-grades run from A+
 /// to F around a B-): a step for each 0.4 of a spread. Proposed, not
 /// confirmed.
-const LATER_MID: f64 = 5.0;
+pub(crate) const LATER_MID: f64 = 5.0;
 const LATER_STEP: f64 = 0.4;
 /// A desk's lasting generosity, in steps. Proposed, not confirmed.
 const DESK_TILT: f64 = 0.4;
