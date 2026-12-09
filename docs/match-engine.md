@@ -4009,6 +4009,8 @@ What had to hold (seeds 1 and 2; real in brackets):
 
 Outside the 20 runs play as before (a back near the line who chases is rare there). NFL rushing touchdowns fall a little (0.879 and 0.905 to 0.864 and 0.887 a team game, real 0.914): runs from 6 to 10 no longer score half again as often as real, and inside the 5 they score as before.
 
+The tape (`tape_check`, 16 games at each level, seed 11) showed no mismatches over main 6ab127b. Merged with main at 17661f7 (the clock between snaps), the changed FBS games tipped one row of `tests::tape_cues`: an edge rusher's Anchor, shown on 39% of his snaps and read on half of them. The tape guessed a double team from two blockers within 1.6 yards of him in the frames, while the engine reads his anchor only when his block has a helper. The lane takes the muffed punt lane's exact record for it (`PlayRecord::doubled`, PR 886) line for line, so the tape shows his anchor exactly where the engine reads it.
+
 What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
 
 - **The NFL's goal-line front makes too few of the stops.** The front ends 34% of the runs inside the 5 (real 46%) and the safeties 19% (9%); the totals are at real because a safety meets at the goal line the runner the front let through. FBS's backs make 19% of the losses there, the NFL's 38% to 40%. Not traced.
