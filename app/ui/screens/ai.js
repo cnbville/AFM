@@ -354,14 +354,17 @@ function aiCallBtn(x, label, args) {
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-talkcall]");
   if (!b) return;
-  ev.preventDefault();
-  ev.stopPropagation();
-  let a;
-  try { a = JSON.parse(b.dataset.talkcall); } catch (e) { return; }
-  try {
-    const r = await api(a.cmd, a.args);
-    go("people_scene", { id: r.scene });
-  } catch (e) {
-    toast(e.message || String(e));
-  }
+  // Its control says it is busy while the game works on it (`acting`).
+  await acting(b, ev, async () => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    let a;
+    try { a = JSON.parse(b.dataset.talkcall); } catch (e) { return; }
+    try {
+      const r = await api(a.cmd, a.args);
+      go("people_scene", { id: r.scene });
+    } catch (e) {
+      toast(e.message || String(e));
+    }
+  });
 });

@@ -1414,225 +1414,228 @@ document.addEventListener("click", async (ev) => {
   if (!a || a.disabled) return;
   const d = a.dataset;
   const st = S.route.screen === "setup" ? setupState() : null;
-  switch (d.pg) {
-    case "home": go("start", {}, false); break;
-    case "continue": {
-      if (S.status && S.status.you) { enterCareer(); break; }
-      const last = PG.lib && PG.lib.saves[0];
-      if (last) openSave(last.path);
-      break;
-    }
-    case "new": {
-      if (S.status && S.status.you && !(await leaveCareer())) break;
-      const was = S.keep.setup;
-      const same = was && !(S.status && S.status.you) && (was.loaded ? was.loaded === PG.loaded : !PG.loaded);
-      if (!same) S.keep.setup = newSetup();
-      go("setup", {}, false);
-      break;
-    }
-    case "load": go("load", {}, false); break;
-    case "news": go("whatsnew", {}, false); break;
-    case "settings": {
-      const h = PG.hello || {};
-      const lib = PG.lib || (await api("library"));
-      const { f, answer } = dialog(`<b>Settings</b><div class="pg-kv" style="padding:0"><span>Version</span><span>${esc(h.version || "")}</span><span>Game folder</span><span style="word-break:break-all">${esc(lib.home)}</span><span>Worlds</span><span>${lib.worlds.length}</span><span>Saves</span><span>${lib.saves.length}</span></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">${isMac() ? '<button type="button" class="pg-btn s" data-pg="reveal-home">Show the game folder</button>' : ""}${isMac() && window.__TAURI__.updater ? '<button type="button" class="pg-btn s" data-pg="update-now">Check for updates</button>' : ""}${await verButtons()}</div>${(await verNote()) ? `<small class="sub">${await verNote()}</small>` : ""}${await aiPregameCard()}`, "Close", () => true);
-      f.querySelector("[data-dlg=no]").remove();
-      await answer;
-      break;
-    }
-    case "reveal-home": api("reveal", { path: (PG.lib || (await api("library"))).home }).catch((e) => toast(e.message)); break;
-    case "update-now": toast("Looking for a newer version…"); checkUpdate(true).then((r) => { if (r === false) toast("The update page can't be reached right now."); else if (r === "paused") toast("Updates are paused: you went back to this version. Other versions, Go back to the latest ends the pause."); else if (r === "pending") toast("The newest version is already installed. Restart to use it."); else if (!updating) toast("AFM is up to date."); }); break;
-    case "quit": {
-      if (!(await leaveCareer())) break;
-      const j = await api("job").catch(() => null);
-      if (j && !j.finished && !(await sure(`Quit while ${j.kind === "build" ? "building" : "downloading"} ${j.name}?`, "Quitting stops it, and it starts again from the beginning next time.", "Quit anyway"))) break;
-      try { await window.__TAURI__.process.exit(0); } catch (e) { toast("Quit with ⌘Q."); }
-      break;
-    }
-    // Load game.
-    case "pick-save": S.keep.load.sel = d.path; render(); break;
-    case "load-save": if (S.keep.load && S.keep.load.sel) openSave(S.keep.load.sel); break;
-    case "open-save-file": {
-      const path = isMac() && window.__TAURI__.dialog
-        ? await window.__TAURI__.dialog.open({ multiple: false, filters: [{ name: "AFM save", extensions: ["afmsave"] }] })
-        : await ask("Open a save file", { placeholder: "/Users/you/Downloads/my career.afmsave", ok: "Open" });
-      if (path) openSave(path);
-      break;
-    }
-    case "reveal-saves": api("reveal", { path: S.keep.load && S.keep.load.sel }).catch((e) => toast(e.message)); break;
-    case "rename-save": {
-      const sel = S.keep.load && S.keep.load.sel;
-      if (!sel) break;
-      const old = sel.split(/[\\/]/).pop().replace(/\.afmsave$/i, "");
-      const name = await ask("Rename the save", { value: old, ok: "Rename" });
-      if (!name || name === old) break;
-      try { const r = await api("rename_save", { path: sel, name }); S.keep.load.sel = r.path; render(); } catch (e) { toast(e.message); }
-      break;
-    }
-    case "delete-save": {
-      const sel = S.keep.load && S.keep.load.sel;
-      if (!sel) break;
-      const ok = await sure(`Delete ${sel.split(/[\\/]/).pop()}?`, "The save file is removed from your saves folder. This can't be undone.", "Delete it");
-      if (!ok) break;
-      try { await api("delete_save", { path: sel }); S.keep.load.sel = null; render(); } catch (e) { toast(e.message); }
-      break;
-    }
-    // The new career.
-    case "step": if (st) { const k = Number(d.k); if (k > 1 && !(await (st.step === 1 ? worldForStart(st) : openWorldFor(st)))) break; toStep(st, k); } break;
-    case "next": {
-      if (!st) break;
-      if (st.step === 1 && !(await worldForStart(st))) break;
-      if (st.step === 2 && (!st.first.trim() || !st.last.trim())) { st.tried = true; toast("Give your first and last name first."); render(); break; }
-      toStep(st, st.step + 1);
-      break;
-    }
-    case "pick-world": st.world = d.path; render(); break;
-    case "pick-start": st.start = d.v; render(); break;
-    case "delete-world": {
-      const w = st && PG.lib && PG.lib.worlds.find((x) => x.path === st.world);
-      if (!w) break;
-      const ok = await sure(`Delete ${worldTitle(w)}?`, "The world file goes from your library, with its story, world log and data beside it. Your saves keep their own copy of their world, so no career is lost. This can't be undone.", "Delete it");
-      if (!ok) break;
-      try {
-        await api("delete_world", { path: w.path });
-        // The world open for this new career was that file: the next pick opens afresh.
-        if (st.loaded === w.path) { st.loaded = null; PG.loaded = null; }
-        st.world = null;
-        render();
-      } catch (e) { toast(e.message); }
-      break;
-    }
-    case "import": {
-      const path = isMac() && window.__TAURI__.dialog
-        ? await window.__TAURI__.dialog.open(d.file ? { multiple: false, filters: [{ name: "AFM world", extensions: ["afmworld", "001"] }] } : { directory: true, multiple: false })
-        : await ask("Import a world", { placeholder: "/Users/you/Downloads/world-2026-seed2026", ok: "Import", note: "A world folder (whole or in parts) or an .afmworld file. It is copied into your library." });
-      if (!path) break;
-      showBusy("Adding the world to your library…");
-      try { const r = await api("import_world", { path }); hideBusy(); st.world = r.path; toast("Added to your world library."); render(); } catch (e) { hideBusy(); toast(e.message); }
-      break;
-    }
-    case "build": {
-      const seed = Math.floor(Math.random() * 90000) + 10000;
-      const { f, answer } = dialog(`<b>Build a new world</b><small class="sub">A full world is a whole football country with its history, kept in your library: it takes 2-3 hours and up to about 6.5 GB of memory at its peak, and you can keep using AFM. A test world is small and quick, for trying the game, and isn't kept.</small>
-        <div class="pg-grid two" style="padding:0"><div class="pg-f"><label>Kind</label>${stMenu('name="kind" aria-label="Kind"', [["full", "A full world"], ["test", "A test world (about 2 minutes)"]])}</div>
-        <div class="pg-f"><label>Seed</label><input name="seed" value="${seed}"></div><div class="pg-f"><label>Years of history (full)</label><input name="years" value="30"></div>
-        <div class="pg-f"><label>Size (test)</label>${stMenu('name="scale" aria-label="Size (test)"', [["0.03", "3%"], ["0.1", "10%"]])}</div>
-        <div class="pg-f" style="grid-column:1/-1"><label>Names</label>${stMenu('name="names" aria-label="Names"', [["real", "Real names: the real clubs, colleges and conferences"], ["fictional", "Fictional names: made-up colleges, conferences and NFL clubs in the real cities"]])}</div>
-        <div class="pg-f" style="grid-column:1/-1"><label>Where it stops (full)</label>${stMenu('name="stop" aria-label="Where it stops (full)"', [["jan1", "1 January, the day before the January portal"], ["feb9", "The morning after the Super Bowl"]])}</div></div>`, "Build", (f) => {
-        const v = (n) => f.querySelector(`[name="${n}"]`).value;
-        return { kind: v("kind"), seed: Number(v("seed")) || seed, years: Number(v("years")) || 30, scale: Number(v("scale")) || 0.03, names: v("names"), stop: v("stop") };
-      });
-      f.querySelector('[name="kind"]').focus();
-      const v = await answer;
-      if (!v) break;
-      if (v.kind === "full") {
-        try { await api("build_world_file", { seed: v.seed, history_years: Math.max(1, Math.min(60, v.years)), names: v.names, stop: v.stop }); render(); } catch (e) { toast(e.message); }
+  // Its control says it is busy while the game works on it (`acting`).
+  await acting(a, ev, async () => {
+    switch (d.pg) {
+      case "home": go("start", {}, false); break;
+      case "continue": {
+        if (S.status && S.status.you) { enterCareer(); break; }
+        const last = PG.lib && PG.lib.saves[0];
+        if (last) await openSave(last.path);
         break;
       }
-      if ($("#busy") || !(await leaveCareer())) break;
-      showBusy("Building a test world… a small one takes a couple of minutes.");
-      try {
-        await api("build_world", { seed: v.seed, scale: v.scale, history_years: 2, engine_from: 2026, names: v.names });
-        S.status = await api("status");
-        hideBusy();
-        S.savedOn = null;
-        st.world = "test"; st.loaded = "test"; PG.loaded = "test";
-        S.back = []; S.fwd = [];
-        PG.opts = null; PG.jobs = {}; PG.towns = {}; PG.similar = {}; PG.known = null;
+      case "new": {
+        if (S.status && S.status.you && !(await leaveCareer())) break;
+        const was = S.keep.setup;
+        const same = was && !(S.status && S.status.you) && (was.loaded ? was.loaded === PG.loaded : !PG.loaded);
+        if (!same) S.keep.setup = newSetup();
+        go("setup", {}, false);
+        break;
+      }
+      case "load": go("load", {}, false); break;
+      case "news": go("whatsnew", {}, false); break;
+      case "settings": {
+        const h = PG.hello || {};
+        const lib = PG.lib || (await api("library"));
+        const { f, answer } = dialog(`<b>Settings</b><div class="pg-kv" style="padding:0"><span>Version</span><span>${esc(h.version || "")}</span><span>Game folder</span><span style="word-break:break-all">${esc(lib.home)}</span><span>Worlds</span><span>${lib.worlds.length}</span><span>Saves</span><span>${lib.saves.length}</span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${isMac() ? '<button type="button" class="pg-btn s" data-pg="reveal-home">Show the game folder</button>' : ""}${isMac() && window.__TAURI__.updater ? '<button type="button" class="pg-btn s" data-pg="update-now">Check for updates</button>' : ""}${await verButtons()}</div>${(await verNote()) ? `<small class="sub">${await verNote()}</small>` : ""}${await aiPregameCard()}`, "Close", () => true);
+        f.querySelector("[data-dlg=no]").remove();
+        await answer;
+        break;
+      }
+      case "reveal-home": api("reveal", { path: (PG.lib || (await api("library"))).home }).catch((e) => toast(e.message)); break;
+      case "update-now": toast("Looking for a newer version…"); checkUpdate(true).then((r) => { if (r === false) toast("The update page can't be reached right now."); else if (r === "paused") toast("Updates are paused: you went back to this version. Other versions, Go back to the latest ends the pause."); else if (r === "pending") toast("The newest version is already installed. Restart to use it."); else if (!updating) toast("AFM is up to date."); }); break;
+      case "quit": {
+        if (!(await leaveCareer())) break;
+        const j = await api("job").catch(() => null);
+        if (j && !j.finished && !(await sure(`Quit while ${j.kind === "build" ? "building" : "downloading"} ${j.name}?`, "Quitting stops it, and it starts again from the beginning next time.", "Quit anyway"))) break;
+        try { await window.__TAURI__.process.exit(0); } catch (e) { toast("Quit with ⌘Q."); }
+        break;
+      }
+      // Load game.
+      case "pick-save": S.keep.load.sel = d.path; render(); break;
+      case "load-save": if (S.keep.load && S.keep.load.sel) await openSave(S.keep.load.sel); break;
+      case "open-save-file": {
+        const path = isMac() && window.__TAURI__.dialog
+          ? await window.__TAURI__.dialog.open({ multiple: false, filters: [{ name: "AFM save", extensions: ["afmsave"] }] })
+          : await ask("Open a save file", { placeholder: "/Users/you/Downloads/my career.afmsave", ok: "Open" });
+        if (path) await openSave(path);
+        break;
+      }
+      case "reveal-saves": api("reveal", { path: S.keep.load && S.keep.load.sel }).catch((e) => toast(e.message)); break;
+      case "rename-save": {
+        const sel = S.keep.load && S.keep.load.sel;
+        if (!sel) break;
+        const old = sel.split(/[\\/]/).pop().replace(/\.afmsave$/i, "");
+        const name = await ask("Rename the save", { value: old, ok: "Rename" });
+        if (!name || name === old) break;
+        try { const r = await api("rename_save", { path: sel, name }); S.keep.load.sel = r.path; render(); } catch (e) { toast(e.message); }
+        break;
+      }
+      case "delete-save": {
+        const sel = S.keep.load && S.keep.load.sel;
+        if (!sel) break;
+        const ok = await sure(`Delete ${sel.split(/[\\/]/).pop()}?`, "The save file is removed from your saves folder. This can't be undone.", "Delete it");
+        if (!ok) break;
+        try { await api("delete_save", { path: sel }); S.keep.load.sel = null; render(); } catch (e) { toast(e.message); }
+        break;
+      }
+      // The new career.
+      case "step": if (st) { const k = Number(d.k); if (k > 1 && !(await (st.step === 1 ? worldForStart(st) : openWorldFor(st)))) break; toStep(st, k); } break;
+      case "next": {
+        if (!st) break;
+        if (st.step === 1 && !(await worldForStart(st))) break;
+        if (st.step === 2 && (!st.first.trim() || !st.last.trim())) { st.tried = true; toast("Give your first and last name first."); render(); break; }
+        toStep(st, st.step + 1);
+        break;
+      }
+      case "pick-world": st.world = d.path; render(); break;
+      case "pick-start": st.start = d.v; render(); break;
+      case "delete-world": {
+        const w = st && PG.lib && PG.lib.worlds.find((x) => x.path === st.world);
+        if (!w) break;
+        const ok = await sure(`Delete ${worldTitle(w)}?`, "The world file goes from your library, with its story, world log and data beside it. Your saves keep their own copy of their world, so no career is lost. This can't be undone.", "Delete it");
+        if (!ok) break;
+        try {
+          await api("delete_world", { path: w.path });
+          // The world open for this new career was that file: the next pick opens afresh.
+          if (st.loaded === w.path) { st.loaded = null; PG.loaded = null; }
+          st.world = null;
+          render();
+        } catch (e) { toast(e.message); }
+        break;
+      }
+      case "import": {
+        const path = isMac() && window.__TAURI__.dialog
+          ? await window.__TAURI__.dialog.open(d.file ? { multiple: false, filters: [{ name: "AFM world", extensions: ["afmworld", "001"] }] } : { directory: true, multiple: false })
+          : await ask("Import a world", { placeholder: "/Users/you/Downloads/world-2026-seed2026", ok: "Import", note: "A world folder (whole or in parts) or an .afmworld file. It is copied into your library." });
+        if (!path) break;
+        showBusy("Adding the world to your library…");
+        try { const r = await api("import_world", { path }); hideBusy(); st.world = r.path; toast("Added to your world library."); render(); } catch (e) { hideBusy(); toast(e.message); }
+        break;
+      }
+      case "build": {
+        const seed = Math.floor(Math.random() * 90000) + 10000;
+        const { f, answer } = dialog(`<b>Build a new world</b><small class="sub">A full world is a whole football country with its history, kept in your library: it takes 2-3 hours and up to about 6.5 GB of memory at its peak, and you can keep using AFM. A test world is small and quick, for trying the game, and isn't kept.</small>
+          <div class="pg-grid two" style="padding:0"><div class="pg-f"><label>Kind</label>${stMenu('name="kind" aria-label="Kind"', [["full", "A full world"], ["test", "A test world (about 2 minutes)"]])}</div>
+          <div class="pg-f"><label>Seed</label><input name="seed" value="${seed}"></div><div class="pg-f"><label>Years of history (full)</label><input name="years" value="30"></div>
+          <div class="pg-f"><label>Size (test)</label>${stMenu('name="scale" aria-label="Size (test)"', [["0.03", "3%"], ["0.1", "10%"]])}</div>
+          <div class="pg-f" style="grid-column:1/-1"><label>Names</label>${stMenu('name="names" aria-label="Names"', [["real", "Real names: the real clubs, colleges and conferences"], ["fictional", "Fictional names: made-up colleges, conferences and NFL clubs in the real cities"]])}</div>
+          <div class="pg-f" style="grid-column:1/-1"><label>Where it stops (full)</label>${stMenu('name="stop" aria-label="Where it stops (full)"', [["jan1", "1 January, the day before the January portal"], ["feb9", "The morning after the Super Bowl"]])}</div></div>`, "Build", (f) => {
+          const v = (n) => f.querySelector(`[name="${n}"]`).value;
+          return { kind: v("kind"), seed: Number(v("seed")) || seed, years: Number(v("years")) || 30, scale: Number(v("scale")) || 0.03, names: v("names"), stop: v("stop") };
+        });
+        f.querySelector('[name="kind"]').focus();
+        const v = await answer;
+        if (!v) break;
+        if (v.kind === "full") {
+          try { await api("build_world_file", { seed: v.seed, history_years: Math.max(1, Math.min(60, v.years)), names: v.names, stop: v.stop }); render(); } catch (e) { toast(e.message); }
+          break;
+        }
+        if ($("#busy") || !(await leaveCareer())) break;
+        showBusy("Building a test world… a small one takes a couple of minutes.");
+        try {
+          await api("build_world", { seed: v.seed, scale: v.scale, history_years: 2, engine_from: 2026, names: v.names });
+          S.status = await api("status");
+          hideBusy();
+          S.savedOn = null;
+          st.world = "test"; st.loaded = "test"; PG.loaded = "test";
+          S.back = []; S.fwd = [];
+          PG.opts = null; PG.jobs = {}; PG.towns = {}; PG.similar = {}; PG.known = null;
+          render();
+        } catch (e) { hideBusy(); toast(e.message); }
+        break;
+      }
+      case "download": try { await api("download_world", { tag: d.tag }); render(); } catch (e) { toast(e.message); } break;
+      case "jobstop": try { const j = await api("job_stop"); const el = $("#pg-job"); if (el && j) el.outerHTML = buildPanel(j); } catch (e) { toast(e.message); } break;
+      case "kid-add": st.children.push({ name: "", born: PG.opts.year - 8, she: "" }); render(); break;
+      case "kid-del": st.children.splice(Number(d.i), 1); render(); break;
+      case "photo": $("#pg-photo-file").click(); break;
+      case "photo-del": st.photo = null; render(); break;
+      case "prompt": {
+        const text = aiPrompt(st);
+        if (await copyText(text)) toast("Copied the portrait prompt: paste it into any image tool.");
+        else await ask("Your portrait prompt", { value: text, long: true, ok: "Done", note: "Copy it from here." });
+        break;
+      }
+      case "coach-use": case "coach-edit": if (st) await coachUse(st, d.file, d.pg === "coach-use"); break;
+      case "coach-forget": {
+        const her = (((PG.coaches && PG.coaches.coaches) || []).find((x) => x.file === d.file) || {}).coach?.pro === "she";
+        const [his, him] = her ? ["Her", "her"] : ["His", "him"];
+        if (!(await sure("Forget this coach?", `${his} file goes from the game folder. Careers that started with ${him} keep ${him}.`, `Forget ${him}`))) break;
+        try { PG.coaches = await api("coach_profile_forget", { file: d.file }); render(); } catch (e) { toast(e.message); }
+        break;
+      }
+      case "pick-bg": st.bg = d.k; render(); break;
+      case "rd-pos": (st.pos ??= {})[st.bg] = d.k; render(); break;
+      case "rd-level": st.rdLevel = d.k; if (!st.job) st.level = d.k; render(); break;
+      case "rate": {
+        const bg = bgRatings(st);
+        const i = Number(d.i), step = Number(d.d);
+        const left = bg.pool - st.ratings.reduce((x, y) => x + y, 0);
+        const v = st.ratings[i] + step;
+        if (v < st.floor[i] || v > 20 || (step > 0 && left <= 0)) break;
+        st.ratings[i] = v;
         render();
-      } catch (e) { hideBusy(); toast(e.message); }
-      break;
+        break;
+      }
+      case "rate-reset": st.ratingsFor = null; render(); break;
+      case "style": st.style[d.k] = Number(d.j); render(); break;
+      case "manner": st.manner = d.k; render(); break;
+      case "level": st.level = d.k; st.sort = { k: null, desc: true }; render(); break;
+      case "jf": {
+        const f = st.f[st.level];
+        f[d.key] = d.v || null;
+        f.touched = true;
+        if (d.key === "div" && st.level === "college") f.conf = null;
+        if (d.key === "conf" && st.level === "nfl") f.div = null;
+        if (d.key === "state") f.cls = null;
+        st.q = "";
+        render();
+        break;
+      }
+      case "jsort": {
+        const k = d.k;
+        st.sort = st.sort.k === k ? { k, desc: !st.sort.desc } : { k, desc: !["name", "coach", "class"].includes(k) };
+        render();
+        break;
+      }
+      case "pick-job": st.job = { kind: d.kind, id: Number(d.id) }; render(); break;
+      case "calls": st.calls = d.k; render(); break;
+      case "nooffers": st.noOffers = d.k === "1"; render(); break;
+      // Lane 10: the seat you start in, and your last stops.
+      case "mode": st.mode = d.k; st.sort = { k: null, desc: true }; render(); break;
+      case "role": st.role = d.k; render(); break;
+      case "gzf": { const g = (st.gf ??= { div: null, state: null }); g[d.key] = d.v || null; st.q = ""; render(); break; }
+      case "free-level": st.freeLevel = d.k; render(); break;
+      case "stop-add": if (st.stops.length < MAX_STOPS) { st.stops.push(newStop(st)); render(); } break;
+      case "stop-del": st.stops.splice(Number(d.i), 1); render(); break;
+      case "take": {
+        if (st.mode !== "free" && !st.job) break;
+        if (st.mode === "assistant" && !st.role) break;
+        const bg = bgRatings(st);
+        const spent = st.ratings ? st.ratings.reduce((x, y) => x + y, 0) : 0;
+        if (spent > bg.pool) { toast(`${spent - bg.pool} rating points over: take some back first.`); toStep(st, 4); break; }
+        if ($("#busy")) break;
+        showBusy(st.mode === "free" ? "Putting your name about…" : "Taking the job…");
+        try {
+          // Every seat starts through the front office's setup (lane 10):
+          // the people who know you and your last stops come with you.
+          const job = st.mode === "free" ? {} : { job: st.job };
+          // Start with no offers out: a college head job only.
+          const clean = st.mode === "head" && !!st.job && st.job.kind === "college" && !!st.noOffers;
+          S.status = await api("start_career_seat", { ...startArgs(st), ...job, start: st.mode, role: st.role, level: st.freeLevel, stops: stopArgs(st), no_offers: clean });
+          hideBusy();
+          S.savedOn = null;
+          S.lastSaveName = null;
+          S.keep = {};
+          PG.opts = null; PG.jobs = {}; PG.loaded = null; PG.known = null; PG.coaches = null;
+          enterCareer();
+        } catch (e) { hideBusy(); toast(e.message); }
+        break;
+      }
     }
-    case "download": try { await api("download_world", { tag: d.tag }); render(); } catch (e) { toast(e.message); } break;
-    case "jobstop": try { const j = await api("job_stop"); const el = $("#pg-job"); if (el && j) el.outerHTML = buildPanel(j); } catch (e) { toast(e.message); } break;
-    case "kid-add": st.children.push({ name: "", born: PG.opts.year - 8, she: "" }); render(); break;
-    case "kid-del": st.children.splice(Number(d.i), 1); render(); break;
-    case "photo": $("#pg-photo-file").click(); break;
-    case "photo-del": st.photo = null; render(); break;
-    case "prompt": {
-      const text = aiPrompt(st);
-      if (await copyText(text)) toast("Copied the portrait prompt: paste it into any image tool.");
-      else await ask("Your portrait prompt", { value: text, long: true, ok: "Done", note: "Copy it from here." });
-      break;
-    }
-    case "coach-use": case "coach-edit": if (st) await coachUse(st, d.file, d.pg === "coach-use"); break;
-    case "coach-forget": {
-      const her = (((PG.coaches && PG.coaches.coaches) || []).find((x) => x.file === d.file) || {}).coach?.pro === "she";
-      const [his, him] = her ? ["Her", "her"] : ["His", "him"];
-      if (!(await sure("Forget this coach?", `${his} file goes from the game folder. Careers that started with ${him} keep ${him}.`, `Forget ${him}`))) break;
-      try { PG.coaches = await api("coach_profile_forget", { file: d.file }); render(); } catch (e) { toast(e.message); }
-      break;
-    }
-    case "pick-bg": st.bg = d.k; render(); break;
-    case "rd-pos": (st.pos ??= {})[st.bg] = d.k; render(); break;
-    case "rd-level": st.rdLevel = d.k; if (!st.job) st.level = d.k; render(); break;
-    case "rate": {
-      const bg = bgRatings(st);
-      const i = Number(d.i), step = Number(d.d);
-      const left = bg.pool - st.ratings.reduce((x, y) => x + y, 0);
-      const v = st.ratings[i] + step;
-      if (v < st.floor[i] || v > 20 || (step > 0 && left <= 0)) break;
-      st.ratings[i] = v;
-      render();
-      break;
-    }
-    case "rate-reset": st.ratingsFor = null; render(); break;
-    case "style": st.style[d.k] = Number(d.j); render(); break;
-    case "manner": st.manner = d.k; render(); break;
-    case "level": st.level = d.k; st.sort = { k: null, desc: true }; render(); break;
-    case "jf": {
-      const f = st.f[st.level];
-      f[d.key] = d.v || null;
-      f.touched = true;
-      if (d.key === "div" && st.level === "college") f.conf = null;
-      if (d.key === "conf" && st.level === "nfl") f.div = null;
-      if (d.key === "state") f.cls = null;
-      st.q = "";
-      render();
-      break;
-    }
-    case "jsort": {
-      const k = d.k;
-      st.sort = st.sort.k === k ? { k, desc: !st.sort.desc } : { k, desc: !["name", "coach", "class"].includes(k) };
-      render();
-      break;
-    }
-    case "pick-job": st.job = { kind: d.kind, id: Number(d.id) }; render(); break;
-    case "calls": st.calls = d.k; render(); break;
-    case "nooffers": st.noOffers = d.k === "1"; render(); break;
-    // Lane 10: the seat you start in, and your last stops.
-    case "mode": st.mode = d.k; st.sort = { k: null, desc: true }; render(); break;
-    case "role": st.role = d.k; render(); break;
-    case "gzf": { const g = (st.gf ??= { div: null, state: null }); g[d.key] = d.v || null; st.q = ""; render(); break; }
-    case "free-level": st.freeLevel = d.k; render(); break;
-    case "stop-add": if (st.stops.length < MAX_STOPS) { st.stops.push(newStop(st)); render(); } break;
-    case "stop-del": st.stops.splice(Number(d.i), 1); render(); break;
-    case "take": {
-      if (st.mode !== "free" && !st.job) break;
-      if (st.mode === "assistant" && !st.role) break;
-      const bg = bgRatings(st);
-      const spent = st.ratings ? st.ratings.reduce((x, y) => x + y, 0) : 0;
-      if (spent > bg.pool) { toast(`${spent - bg.pool} rating points over: take some back first.`); toStep(st, 4); break; }
-      if ($("#busy")) break;
-      showBusy(st.mode === "free" ? "Putting your name about…" : "Taking the job…");
-      try {
-        // Every seat starts through the front office's setup (lane 10):
-        // the people who know you and your last stops come with you.
-        const job = st.mode === "free" ? {} : { job: st.job };
-        // Start with no offers out: a college head job only.
-        const clean = st.mode === "head" && !!st.job && st.job.kind === "college" && !!st.noOffers;
-        S.status = await api("start_career_seat", { ...startArgs(st), ...job, start: st.mode, role: st.role, level: st.freeLevel, stops: stopArgs(st), no_offers: clean });
-        hideBusy();
-        S.savedOn = null;
-        S.lastSaveName = null;
-        S.keep = {};
-        PG.opts = null; PG.jobs = {}; PG.loaded = null; PG.known = null; PG.coaches = null;
-        enterCareer();
-      } catch (e) { hideBusy(); toast(e.message); }
-      break;
-    }
-  }
+  });
 });
 
 // Typing on the You step keeps what you type without drawing the page again.

@@ -196,10 +196,10 @@ function aiAgain(b) {
 // ---------- the box's controls ----------
 const aiOf = (el) => aiState.boxes[el && el.dataset && el.dataset.ai];
 Object.assign(CORE_MORE, {
-  aisend: (el) => { const b = aiOf(el); if (b) aiSend(b, el.dataset.notext === "1"); },
+  aisend: (el) => { const b = aiOf(el); if (b) return aiSend(b, el.dataset.notext === "1"); },
   aipick: (el) => { const b = aiOf(el); if (!b) return; b.sel = Number(el.dataset.i); aiPaint(b); },
-  aipicked: (el) => { const b = aiOf(el); if (b) aiPicked(b); },
-  aiagain: (el) => { const b = aiOf(el); if (b) aiAgain(b); },
+  aipicked: (el) => { const b = aiOf(el); if (b) return aiPicked(b); },
+  aiagain: (el) => { const b = aiOf(el); if (b) return aiAgain(b); },
 });
 document.addEventListener("input", (ev) => {
   const f = ev.target.closest && ev.target.closest("[data-ai-in]");
