@@ -1,0 +1,38 @@
+name: Sign check (January portal measure)
+# TEMPORARY (thread "Measure the January portal fix", 2026-12-09): the world
+# measure of PRs 848 and 852. One full-size world on the stand-in, seed 521,
+# built twice: "after" is main, "before" turns both fixes off with the
+# temporary AFM_PORTAL_BEFORE switch (`portal_room::before_fixes`). Each arm
+# runs on its own machine; the outputs are in the run's summary and its
+# artifacts. The switch and this file go before the lane's pull request.
+on:
+  push:
+    paths:
+      - .github/workflows/sign-check.yml
+jobs:
+  arm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: ["after", "before"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compile
+        run: cargo build --release --bin sign_check
+      - name: The world, ${{ matrix.arm }} the two fixes
+        run: |
+          if [ "${{ matrix.arm }}" = before ]; then export AFM_PORTAL_BEFORE=1; fi
+          ./target/release/sign_check 1.0 3 521 2>&1 | tee sign-${{ matrix.arm }}.txt
+          { echo '```'; grep -v "^by program" sign-${{ matrix.arm }}.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sign-${{ matrix.arm }}
+          path: sign-${{ matrix.arm }}.txt
+          retention-days: 14

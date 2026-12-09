@@ -38,6 +38,13 @@ use super::season::{key_normal, key_uniform};
 use super::{CommitTiming, World};
 use crate::player::PlayingTime;
 
+/// TEMPORARY measuring switch (never committed): AFM_PORTAL_BEFORE turns
+/// off PRs 848 and 852 for a same-seed "before" arm.
+pub(crate) fn before_fixes() -> bool {
+    static B: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *B.get_or_init(|| std::env::var_os("AFM_PORTAL_BEFORE").is_some())
+}
+
 /// The chance a staff pushes its weakest commitment off for a transfer who
 /// would start for it, before the read of each side and its head coach.
 const PUSH_BASE: f64 = 0.2;
@@ -124,6 +131,9 @@ impl Held {
     /// The same pair always gets the same answer, so your staff's read of
     /// his race and his decision day agree.
     pub(crate) fn pushes(&self, w: &World, j: usize, i: usize, role: PlayingTime, edge: f64) -> Option<usize> {
+        if before_fixes() {
+            return None;
+        }
         if super::front_office::program(w) == Some(j) {
             return None;
         }
