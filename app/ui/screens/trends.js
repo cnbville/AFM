@@ -199,7 +199,7 @@ async function trPlayerTab(K) {
 // the careers whose seasons looked like his (items 29 and 31).
 async function trCurve(id, P) {
   let x;
-  try { x = await api("player_trend", { id, level: P.level || undefined, group: P.group || undefined }); } catch (e) { return stEmpty("", esc(e.message || "No numbers.")); }
+  try { x = await api("player_trend", { id, level: P.level || undefined, group: P.group || undefined }); } catch (e) { return panelFailed(e); }
   if (x.error) return stEmpty("", esc(x.error));
   const k = Math.min(P.metric || 0, x.metrics.length - 1);
   const m = x.metrics[k];

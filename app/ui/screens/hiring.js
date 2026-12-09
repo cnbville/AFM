@@ -23,7 +23,7 @@ function hrMini(r, label) {
 // The coach page's Ratings tab for a coach who isn't on your staff (C24).
 async function hrReadTab(id) {
   let x;
-  try { x = await api("hiring_coach", { coach: id }); } catch (e) { return stEmpty("", esc(e.message)); }
+  try { x = await api("hiring_coach", { coach: id }); } catch (e) { return panelFailed(e); }
   return hrReadHtml(x);
 }
 
@@ -117,7 +117,7 @@ async function hrJuniors(x) {
   const head = `<h2>${x.level === "nfl" ? "Quality control" : "Graduate assistants and analysts"} <small>pick a post to see who could take it</small></h2>`;
   if (!J.post) return `<section class="panel hr">${head}${seg}</section>`;
   let c;
-  try { c = await api("people_junior_candidates", { post: J.post }); } catch (e) { return `<section class="panel hr">${head}${seg}${stEmpty("", esc(e.message))}</section>`; }
+  try { c = await api("people_junior_candidates", { post: J.post }); } catch (e) { return `<section class="panel hr">${head}${seg}${panelFailed(e)}</section>`; }
   const pick = c.open ? `<button class="st-btn small glass" data-act="hrjpick" data-post="${c.post}">Let a position coach bring one in</button>` : "";
   const cols = [
     { k: "link", t: "Name", l: true, f: (r) => `<span class="hr-two">${rich(r.link)}<small>${r.age}${r.tie ? ` · <span class="tag key">${esc(r.tie)}</span>` : ""}</small></span>`, v: (r) => plainText(r.link) },

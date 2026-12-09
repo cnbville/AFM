@@ -213,14 +213,24 @@ pub(crate) fn day(w: &mut World, d: Date) {
         }
         names::day(w, d);
         ceremony::day(w, d);
-        // Lane C6: the high school rooms age each July; the boards'
-        // windows, election nights and openings; the clubs' renovations.
+        nfl::day(w, d);
+    }
+    // Lane C6: the high school rooms age each July; the boards' windows,
+    // election nights and openings. They run in the world's history too
+    // (high school differences lane HS4), so a school's weight room and
+    // film room have shaped its boys before the game starts.
+    if hs_live(w) {
         if d == w.dates.money_year || w.capital.hs.is_empty() {
             hs::year(w);
         }
         hs::day(w, d);
-        nfl::day(w, d);
     }
+}
+
+/// The high school rooms run: from the start of recorded history (lane
+/// HS4), not only from the season the world hands over.
+pub(crate) fn hs_live(w: &World) -> bool {
+    w.recording && !w.capital.off
 }
 
 /// The drives run: from the season the world hands over (the rooms live),

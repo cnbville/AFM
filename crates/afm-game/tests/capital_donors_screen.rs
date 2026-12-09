@@ -19,7 +19,10 @@ fn the_donors_screen_carries_what_it_draws() {
     let dir = std::env::temp_dir().join(format!("afm-capital-donors-{}", std::process::id()));
     let mut g = Game::new(dir.clone());
     common::build_world(&mut g, json!({ "seed": 22, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
-    assert!(g.call("capital_donors", &json!({})).is_err(), "no seat, no donors");
+    assert!(
+        ok(&mut g, "capital_donors", json!({}))["none"].is_string(),
+        "no seat, no donors: an answer, not a failure"
+    );
     let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
     let job = jobs["jobs"][0]["ref"].clone();
     ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));

@@ -1,6 +1,6 @@
 # Capital: how it works today
 
-Checked against main ffa2cfd (lanes C1-C6, CS1-CS5) plus lane CS6 (the Your seat screen) on 2026-11-20; the screens' shared frame against main c648c3c on 2026-12-01 (sanity check seed 402, N3: no row of the Capital screens inside the pages).
+Checked against main ffa2cfd (lanes C1-C6, CS1-CS5) plus lane CS6 (the Your seat screen) on 2026-11-20; the screens' shared frame against main c648c3c on 2026-12-01 (sanity check seed 402, N3: no row of the Capital screens inside the pages). The high school rooms in history and the district's renewal (high school differences lane HS4) over main 30c8afb on 2026-12-09, before it merged.
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`, `app/` or `data/`. Capital's spec is `docs/design/capital.md`; each lane adds its section here. Every size on this page is Claude's (proposed, not confirmed) unless the spec gives it.
 
@@ -245,8 +245,9 @@ Code: `crates/afm-game/src/lane_capital_drive.rs` (the commands), `app/ui/screen
 
 ### Quick answers
 
-- What rooms does a high school have? Five (CP33's list and the stadium): weight room, film room, locker room, turf practice field, stadium, each 0 (none) to 5 (`world/capital/hs.rs`, `HsRoom`, `HsCampus` on `Capital.hs` by school). They are drawn the first live day around where the school's money keeps them (`target`: 0.8 + 3.4 x resources for the weight and film rooms, the locker room a little more for prestige, the stadium from the usual crowd), a keyed level either way; turf by `turf_chance` (0.02 + 0.4 x resources + 0.3 x enrollment / 2,500 + 0.1 x culture + 0.1 x the town's money - 0.1, within 0.03-0.95: about half of all schools).
+- What rooms does a high school have? Five (CP33's list and the stadium): weight room, film room, locker room, turf practice field, stadium, each 0 (none) to 5 (`world/capital/hs.rs`, `HsRoom`, `HsCampus` on `Capital.hs` by school). They run from the first day of recorded history, not only from the season the world hands over (lane HS4, `capital::hs_live`), so a school's weight room and film room have shaped its boys and its games for 30 years before the game starts. They are drawn the first day they run around where the school's money keeps them (`target`: 0.8 + 3.4 x resources for the weight and film rooms, the locker room a little more for prestige, the stadium from the usual crowd), a keyed level either way; turf by `turf_chance` (0.02 + 0.4 x resources + 0.3 x enrollment / 2,500 + 0.1 x culture + 0.1 x the town's money - 0.1, within 0.03-0.95: about half of all schools).
 - Do they age? A tenth of a level each 1 July (CP22, `hs::year`), never below 0.1.
+- Who renews them? The district, each July after they age (lane HS4, `hs::renew`; proposed, not confirmed): a weight, film or locker room 0.5 of a level or more behind its target goes back to it with chance 0.06 + 0.1 × resources a year (about once a decade at a typical school), and your school's renewal is a news line. Without it the rooms only aged and the booster club's one project a year couldn't keep up (the six-season check below), so 30 years of history would have left most rooms at the floor. The turf field and the stadium renew through the boosters and the bonds.
 - What does each one do? Each is read around the high schools' typical room this year (`Capital.hs_typical`, the mean value), so the level's totals stay where they were:
 
 | Room | What it does | Where |
@@ -281,20 +282,20 @@ Code: `crates/afm-game/src/lane_capital_drive.rs` (the commands), `app/ui/screen
 
 ### Does it change the world?
 
-Yes, from the season the world hands over (`capital::live`): the high school rooms' tools, the boosters' rooms, the bonds and the crowds; the clubs' rooms, renovations, report cards and their tools. Before that nothing reads them (an empty store reads neutral, and the clubs' card lines read the one number), so the past is the same per seed (`tests/capital.rs`, `the_world_plays_the_same_with_the_donors`). Tests: `tests/capital_seats.rs`.
+Yes. The high school rooms' tools, the boosters' rooms, the district's renewal, the bonds and the crowds run from the start of recorded history (lane HS4, `capital::hs_live`); the clubs' rooms, renovations, report cards and their tools from the season the world hands over (`capital::live`). Before the clubs' rooms live nothing reads them (an empty store reads neutral, and the clubs' card lines read the one number) (`tests/capital.rs`, `the_world_plays_the_same_with_the_donors`). Tests: `tests/capital_seats.rs`, `tests/hs_staff.rs`.
 
 ### The world check (seed 211)
 
 `facilities_check rooms 211 10 0.05 6` (10 years of history at scale 0.05, then six seasons, 2026-2031), once with the lane and once with `AFM_C6_OFF=1` (the high school tools and the clubs' rooms off). Its `seats_table` prints the HS, BONDS and NFL lines after each season.
 
 - **The rest of the world holds.** FBS facilities read 0.633, 0.638, 0.626, 0.612, 0.611, 0.618, 0.620 with the lane and 0.633, 0.638, 0.626, 0.612, 0.610, 0.616, 0.621 without. The drives, the fever and the college rooms move only by the small drift of a different world.
-- **High school rooms drift down.** The mean weight room goes from 2.38 to 1.93 in six years, film from 2.37 to 1.93, locker from 2.46 to 2.02, stadium from 2.81 to 2.45. Aging takes 0.1 a level a year from each room, and a booster club funds at most one project a year (chance up to 60%), usually the turf field, because it is furthest behind its target. Turf goes from a third of schools to 53%. The tools read around the typical room, so the effect on players stays neutral on average; only the levels a screen shows sink. Open for lane C7: a school's own upkeep budget renewing rooms, or boosters weighing the room's age.
+- **High school rooms drift down.** The mean weight room goes from 2.38 to 1.93 in six years, film from 2.37 to 1.93, locker from 2.46 to 2.02, stadium from 2.81 to 2.45. Aging takes 0.1 a level a year from each room, and a booster club funds at most one project a year (chance up to 60%), usually the turf field, because it is furthest behind its target. Turf goes from a third of schools to 53%. The tools read around the typical room, so the effect on players stays neutral on average; only the levels a screen shows sink. Lane HS4 since added the district's renewal (`hs::renew`, above), measured on a world with lane HS5; boosters weighing the room's age stays open for lane C7.
 - **Bonds.** 14 to 20 called a year (of about 710 schools), 15 to 20 voted after the first year, 62% to 89% passed, a mean yes share of 0.56 to 0.62. From the second year 5 to 17 stadium jobs open a year. One shared district stadium opened (2031). Every bond was a renovation: none met the new-stadium line (need 0.25 and 1,500 students in the district or a football state). Open for lane C7: real districts build new about one time in four.
 - **NFL rooms.** The 32 clubs (34 after expansion) start near their facility number (about 3.9) and the owners renovate 3 to 9 rooms a year, mostly the report card's rooms: the locker and weight rooms rise to about 4.1, the rooms off the card (sports science, indoor field, families) drift to about 3.45. The report card's grade index reads 7.83 in 2026 and 8.55 in 2031 with the lane, 8.59 without, so the card's lines stay on the old scale.
 
 ### Where the knobs are
 
-- `world/capital/hs.rs`: `AGE_A_YEAR` 0.1, `WEIGHT_COACHING` 1.8, `FILM_STUDY` 3.5, `LOCKER_MOOD` 0.12, `STADIUM_CROWD` 0.3, `TURF_UPKEEP` 0.25, `DISTRICT_MAX` 6, `WORK_DAYS` 70, `ORDER_DAYS` 78, `NIGHT_SD` 0.06; `target`, `turf_chance`, `call_chance`, `package_for`, `expected_yes`, `needs`, `Work::size`, `coach_work`, `ask_chance`.
+- `world/capital/hs.rs`: `AGE_A_YEAR` 0.1, `RENEW_BASE` 0.06, `RENEW_MONEY` 0.1, `RENEW_BEHIND` 0.5, `WEIGHT_COACHING` 1.8, `FILM_STUDY` 3.5, `LOCKER_MOOD` 0.12, `STADIUM_CROWD` 0.3, `TURF_UPKEEP` 0.25, `DISTRICT_MAX` 6, `WORK_DAYS` 70, `ORDER_DAYS` 78, `NIGHT_SD` 0.06; `target`, `turf_chance`, `call_chance`, `package_for`, `expected_yes`, `needs`, `Work::size`, `coach_work`, `ask_chance`.
 - `world/capital/nfl.rs`: `weight`, `owner_target`, `renovation_cost`, `leverage`, `ask_chance`, the tools' slopes and caps above.
 
 ## Lane CS1: the Campus screen

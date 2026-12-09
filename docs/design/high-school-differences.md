@@ -1,6 +1,6 @@
 # What makes high schools differ (engine gaps topic F, item 10)
 
-Design round, 2026-12-08, thread "Make high schools differ like real" (engine gaps topic F, items 9 and 10, Cain: "Agree on all"). Every part below is how real high schools work; the sizes are proposed, not confirmed until the measure (HS5) lands them. Nothing here is built.
+Design round, 2026-12-08, thread "Make high schools differ like real" (engine gaps topic F, items 9 and 10, Cain: "Agree on all"). Every part below is how real high schools work; the sizes are proposed, not confirmed until the measure (HS5) lands them. HS1 to HS4 are built (each lane's own note below); HS5 is not.
 
 ## Why
 
@@ -107,6 +107,12 @@ Real life is the default in each, so none of them is a question. Sizes are propo
 - Each school's staff grows with its enrollment, money and standing: a big program's position coaches and a strength coach, a small school's three or four teachers who coach.
 - A high school strength coach counts in the body's coaching as a college's strength staff does, and the high school rooms (C6) run in the world's history as they do in the game.
 - Held small: growth from a staff stays inside what real programs show. No public number sizes it, so it is sized so the world's spread and the read's margins land (proposed, not confirmed).
+- Built 2026-12-09 (its own thread; `world/hs_staff.rs`). The cause: every AI school's staff read was 4 + 12 × resources for every room, whatever its size (a 250-student school had a coach in every room), no high school had a strength coach (the body's coaching read the boy's own professionalism less 0.2 everywhere), and the five rooms ran only from the game's start. Now:
+  - A school keeps 3.5 + 1.9 ln(enrollment / 150) + 4 (resources − 0.4) + 2 (prestige − 0.3) assistants, coordinators included, 3 to 15 (TSSAA: 6A schools nearly nine, 1A about half). The rooms fill in one order (the lines, the secondary, the linebackers, receivers, backs, then the quarterbacks with the seventh man and the kickers). A room with its own coach reads as before; one without gets its coordinator if he came up in it, else the coordinator stretched (1.5 less, your own staff's rule). The same count makes your staff when you take a job, the names on an AI school's staff page and the stipends in its books.
+  - Each school has a strength coach or not, bigger and richer schools first: a full-time strength and conditioning teacher at 4% of schools in 1996 and 12% from 2026, a football assistant who runs the weight room on a stipend at the next 13% to 25%, so 37% have one in 2026 (a 2024 survey of a Southwestern state's athletic directors: 62.9% had no dedicated strength coach). He counts in the body's coaching as a college's strength department does (0.4 of his points over the typical school's, speed and burst, the injury guard, the weight plan's pace), and shows on the staff page beside the trainer.
+  - Both are read around the typical school's, boy by boy, so the high schools' mean growth stays where it was. On four fresh classes (seed 541, scale 0.25; no world run): staffs 4, 6 and 10 at the 10th, 50th and 90th school (3.3 under 300 students, 9.3 at 1,500 to 2,500, 10.4 above); a boy's staff read spreads 2.7 points from school to school (2.2 before), and the strength program 2.4 points (none before); 37% of schools have a strength coach and 13% a full-time one (23% and 2% under 300 students, 66% and 39% above 2,500).
+  - The five rooms run from the start of recorded history, as in the game, and the district redoes a weight, film or locker room half a level behind its target with chance 0.06 + 0.1 × resources a year (about once a decade), since without it 30 years of aging would have left most rooms at the floor.
+  - Measured with lane HS5. Sizes proposed, not confirmed.
 
 ### HS5. The measure
 

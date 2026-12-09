@@ -261,7 +261,10 @@ fn moments_view(w: &World) -> Value {
 /// words, never a number (CP3, CP39); his lean to NIL or buildings shows
 /// once you have met him.
 fn donors_view(w: &World) -> Reply {
-    let prog = week::your_program(w).ok_or("Donors are the head coach's to court.")?;
+    // Not the head coach: an answer (`none`), not a failure.
+    let Some(prog) = week::your_program(w) else {
+        return Ok(json!({ "none": "You're not the head coach of a college program." }));
+    };
     let you = w.career.as_ref().map(|c| c.coach as u32).unwrap_or(u32::MAX);
     let open = afm_engine::world::capital::drive::open_drive(&w.capital, prog).map(|k| &w.capital.drives[k]);
     let mut rows: Vec<(f64, Value)> = afm_engine::world::capital::donors::of(w, prog)

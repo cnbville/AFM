@@ -6834,6 +6834,8 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
     // Ineligible men downfield: [on RPO calls, on other calls]; RPO throws:
     // [throws, time to throw sum], and the times.
     let mut inel = [0.0f64; 4];
+    // The same accepted, by where the passer was: [in the pocket, out of it].
+    let mut inel_out = [[0.0f64; 2]; 4];
     let mut inel_calls: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
     let mut rpo_t: Vec<f64> = Vec::new();
     // Kickoffs: [kickoffs, dead at the spot without a return, booked fouls].
@@ -6995,7 +6997,7 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
                 if !p.call.contains("RPO") {
                     *inel_calls.entry(p.call.clone()).or_default() += 1.0;
                 }
-                inel[if p.call.contains("RPO") {
+                let k = if p.call.contains("RPO") {
                     0
                 } else if p.call.contains("screen") {
                     2
@@ -7003,7 +7005,11 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
                     3
                 } else {
                     1
-                }] += 1.0;
+                };
+                inel[k] += 1.0;
+                if p.penalties.iter().any(|x| x.0.name() == "ineligible man downfield" && x.4) {
+                    inel_out[k][p.out_of_pocket as usize] += 1.0;
+                }
             }
             if p.kind == PT::Pass && p.call.contains("RPO") && p.passer.is_some() && !p.throw_away {
                 rpo_t.push(p.time_to_throw);
@@ -7083,6 +7089,29 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
         q(0.25),
         q(0.5),
         q(0.75)
+    );
+    // Real NFL accepted, nflverse with FTN's charting 2022-25 (FTN's
+    // out-of-the-pocket flag): [in, out] a team game.
+    const REAL_INEL: [[f64; 2]; 4] = [[0.0193, 0.0074], [0.0101, 0.0078], [0.0304, 0.0037], [0.0152, 0.0193]];
+    println!(
+        "    accepted, by where the passer was, in the pocket / out of it (real NFL 2022-25 in brackets): RPO calls {:.3} / {:.3} ({:.3} / {:.3}), \
+         dropbacks {:.3} / {:.3} ({:.3} / {:.3}), screens {:.3} / {:.3} ({:.3} / {:.3}), play action {:.3} / {:.3} ({:.3} / {:.3})",
+        inel_out[0][0] / tg,
+        inel_out[0][1] / tg,
+        REAL_INEL[0][0],
+        REAL_INEL[0][1],
+        inel_out[1][0] / tg,
+        inel_out[1][1] / tg,
+        REAL_INEL[1][0],
+        REAL_INEL[1][1],
+        inel_out[2][0] / tg,
+        inel_out[2][1] / tg,
+        REAL_INEL[2][0],
+        REAL_INEL[2][1],
+        inel_out[3][0] / tg,
+        inel_out[3][1] / tg,
+        REAL_INEL[3][0],
+        REAL_INEL[3][1],
     );
     let mut calls: Vec<(String, f64)> = inel_calls.into_iter().collect();
     calls.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -7852,6 +7881,15 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
     // man of the dropbacks, runs against Cover 0, their scores, runs
     // against man, their scores].
     let mut gl = [[0.0f64; 10]; 3];
+    // Slants, fades and go routes, and corners: throws and catches inside
+    // the 10 and outside the 20 (the goal-line passing lane).
+    let mut rg = [[0.0f64; 2]; 6];
+    let group = |r: &str| match r {
+        "slant" => Some(0),
+        "fade" | "go" => Some(1),
+        "corner" => Some(2),
+        _ => None,
+    };
     for r in results {
         for p in &r.stats.plays {
             if p.nullified {
@@ -7946,6 +7984,13 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
                             x[4] += p.air_yards.min(p.yardline_100);
                             let at_goal = p.air_yards >= p.yardline_100;
                             x[5] += one(at_goal);
+                            if let Some(g) = group(p.route)
+                                && (p.yardline_100 <= 10.0 || p.yardline_100 > 20.0)
+                            {
+                                let t = &mut rg[2 * g + usize::from(p.yardline_100 > 20.0)];
+                                t[0] += 1.0;
+                                t[1] += one(p.complete);
+                            }
                             if p.yardline_100 > 20.0 {
                                 let m = &mut mz[4 + usize::from(!p.coverage_man)];
                                 m[0] += 1.0;
@@ -8130,6 +8175,27 @@ fn red_zone_counts(results: &[afm_engine::game::GameResult], level: Level) {
             .collect();
         println!("  targets by route {name} (share, caught, TDs): {}", line.join("; "));
     }
+    // Real (nflverse participation 2023-25 with FTN's throwaways out): NGS
+    // slants caught 58.5% inside the 10 and 68.5% outside the 20, go routes
+    // (the fade near the goal) 31.8% and 36.2%, corners 41.6% and 47.9%.
+    // In percent (31.8 as a share reads as 1/π to clippy).
+    const REAL_RG: [[f64; 2]; 3] = [[58.5, 68.5], [31.8, 36.2], [41.6, 47.9]];
+    let line: Vec<String> = ["slant", "fade and go", "corner"]
+        .iter()
+        .enumerate()
+        .map(|(g, name)| {
+            let (a, b) = (&rg[2 * g], &rg[2 * g + 1]);
+            format!(
+                "{name} {:.3} ({:.3}) and {:.3} ({:.3}), n {:.0}",
+                d(a[1], a[0]),
+                REAL_RG[g][0] / 100.0,
+                d(b[1], b[0]),
+                REAL_RG[g][1] / 100.0,
+                a[0]
+            )
+        })
+        .collect();
+    println!("  caught inside the 10 and outside the 20: {}", line.join("; "));
     let all = ez[0][0] + ez[1][0];
     for (k, name) in ["at the goal line or past", "short of the goal line"].iter().enumerate() {
         let (x, r) = (&ez[k], &REAL_EZ[k]);

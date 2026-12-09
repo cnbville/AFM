@@ -120,6 +120,12 @@ pub struct HighSchool {
     /// part-time (a half) or none.
     #[serde(default)]
     pub trainer: Option<super::departments::Aide>,
+    /// Its strength coach (high school differences lane HS4,
+    /// `hs_staff`): a full-time strength and conditioning teacher (share
+    /// 1), a football assistant who runs the weight room on a stipend (a
+    /// half) or none.
+    #[serde(default)]
+    pub strength: Option<super::departments::Aide>,
 }
 
 impl HighSchool {
@@ -420,6 +426,7 @@ pub fn generate_state_schools(
             state_titles: 0,
             chain: Chain::new(prestige),
             trainer: None,
+            strength: None,
         });
     }
     // Classifications by enrollment, biggest first, as in most states.

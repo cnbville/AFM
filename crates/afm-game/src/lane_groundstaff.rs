@@ -219,7 +219,10 @@ fn rail_row(gm: &Game, w: &World, prog: usize, c: usize) -> Value {
 }
 
 fn staff_view(g: &Game, w: &World) -> Reply {
-    let prog = staff::seat_program(w).ok_or("Your staff's ground is for a college seat.")?;
+    // Not a college seat: an answer (`none`), not a failure.
+    let Some(prog) = staff::seat_program(w) else {
+        return Ok(json!({ "none": "Your staff's ground is for a college seat." }));
+    };
     let s = &w.ground.staff;
     let rail: Vec<Value> = staff::men(w, prog).into_iter().map(|c| rail_row(g, w, prog, c)).collect();
     let empty: Vec<Value> = s
@@ -435,7 +438,8 @@ fn takers(w: &World, prog: usize, c: usize) -> Vec<Value> {
 }
 
 fn desk_view(g: &Game, w: &World) -> Reply {
-    let v = desk::view(w).ok_or("The desk is the college assistant's.")?;
+    // Not the college assistant: an answer (`none`), not a failure.
+    let Some(v) = desk::view(w) else { return Ok(json!({ "none": "The desk is the college assistant's." })) };
     let mut out = serde_json::to_value(&v).map_err(|e| e.to_string())?;
     out["face"] = face(g, w, v.boss_id);
     out["memory_level"] = json!(v.level);

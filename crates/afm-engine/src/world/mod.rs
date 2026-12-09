@@ -50,9 +50,11 @@ pub mod guide;
 pub mod help;
 pub mod high_school;
 pub mod hs_playoffs;
+pub(crate) mod hs_staff;
 pub(crate) mod hs_transfer;
 pub mod hs_year;
 pub mod hunt;
+pub mod infractions;
 pub mod kept;
 pub mod legacy;
 pub mod live_seat;
@@ -1267,6 +1269,10 @@ pub struct World {
     /// donors, circles, pledges and estates (`capital`).
     #[serde(default)]
     pub capital: capital::Capital,
+    /// Every rule broken and every case, at every level (infractions lane
+    /// IF1, `infractions`).
+    #[serde(default)]
+    pub infractions: infractions::Infractions,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -1884,6 +1890,7 @@ impl World {
             results: crate::results::Book::default(),
             ground: Default::default(),
             capital: Default::default(),
+            infractions: Default::default(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).
