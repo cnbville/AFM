@@ -23,6 +23,10 @@ fn empty<T>(v: &&Vec<T>) -> bool {
 fn not(v: &&bool) -> bool {
     !**v
 }
+/// Written only when there were some.
+fn zero(v: &&u8) -> bool {
+    **v == 0
+}
 
 pub(crate) mod file {
     use super::super::*;
@@ -57,6 +61,10 @@ pub(crate) mod file {
         pub(crate) college_seasons: u32,
         pub(crate) redshirt_used: bool,
         pub(crate) sit_out: f64,
+        /// A file from before HS3 counted a high schooler's moves in
+        /// `transfers` (moved over on reading).
+        #[serde(default)]
+        pub(crate) hs_transfers: u8,
         pub(crate) steered: bool,
         pub(crate) nil_income: f64,
         pub(crate) pending_dip: Option<f64>,
@@ -195,6 +203,8 @@ pub(crate) mod view {
         pub(crate) college_seasons: &'a u32,
         pub(crate) redshirt_used: &'a bool,
         pub(crate) sit_out: &'a f64,
+        #[serde(skip_serializing_if = "super::zero")]
+        pub(crate) hs_transfers: &'a u8,
         pub(crate) steered: &'a bool,
         pub(crate) nil_income: &'a f64,
         pub(crate) pending_dip: &'a Option<f64>,
@@ -312,6 +322,7 @@ impl From<file::Person> for Person {
             college_seasons,
             redshirt_used,
             sit_out,
+            hs_transfers,
             steered,
             nil_income,
             pending_dip,
@@ -346,6 +357,13 @@ impl From<file::Person> for Person {
             roads,
             looks,
         } = f;
+        // A high schooler's moves were counted with the college transfers
+        // before HS3: they are his high school transfers.
+        let (transfers, hs_transfers) = if stage == Stage::HighSchool && hs_transfers == 0 {
+            (0, u8::try_from(transfers).unwrap_or(u8::MAX))
+        } else {
+            (transfers, hs_transfers)
+        };
         Person {
             name,
             ethnicity,
@@ -367,6 +385,7 @@ impl From<file::Person> for Person {
             regular_talent,
             visibility,
             sit_out,
+            hs_transfers,
             last_role,
             hs_lines,
             reps,
@@ -432,6 +451,7 @@ impl Person {
             regular_talent,
             visibility,
             sit_out,
+            hs_transfers,
             last_role,
             hs_lines,
             reps,
@@ -494,6 +514,7 @@ impl Person {
             college_seasons,
             redshirt_used,
             sit_out,
+            hs_transfers,
             steered,
             nil_income,
             pending_dip,

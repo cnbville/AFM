@@ -50,6 +50,7 @@ pub mod guide;
 pub mod help;
 pub mod high_school;
 pub mod hs_playoffs;
+pub(crate) mod hs_transfer;
 pub mod hs_year;
 pub mod hunt;
 pub mod kept;
@@ -307,6 +308,10 @@ pub struct Person {
     pub later: crate::world::stored::Stored<Later>,
     /// Share of next season he must sit after a high school transfer.
     pub sit_out: f64,
+    /// His high school transfers (HS3), for the states' one free transfer.
+    /// Kept apart from his college transfers (`Later::transfers`), which the
+    /// portal, his bonds and the talks read.
+    pub hs_transfers: u8,
     pub last_role: Option<PlayingTime>,
     /// His high school seasons' stat lines, from the seasons played on the
     /// match engine (section 8, choice 2).
@@ -2374,18 +2379,22 @@ impl World {
         }
     }
 
-    fn life_events(&mut self) {
+    /// The year's life events. Returns the high schoolers whose family moved
+    /// (HS3: their school is decided by `hs_transfer::family_moves`).
+    pub(crate) fn life_events(&mut self) -> Vec<usize> {
         let programs = &self.programs;
         self.people
             .par_iter_mut()
-            .filter(|p| matches!(p.stage, Stage::HighSchool | Stage::College | Stage::PrepSchool))
-            .for_each(|p| {
+            .enumerate()
+            .filter(|(_, p)| matches!(p.stage, Stage::HighSchool | Stage::College | Stage::PrepSchool))
+            .filter_map(|(i, p)| {
                 let age = p.player.age;
                 if p.stage == Stage::HighSchool {
                     p.bg.gpa = clamp(p.bg.gpa + p.gpa_trend + p.rng.normal(0.0, 0.05), 0.0, 4.0);
                 }
                 let ev = background::roll_life_event(&mut p.bg, age, p.later.nil_income, &mut p.rng);
-                if let Some(background::LifeEvent::FamilyMove) = ev {
+                let moved = ev == Some(background::LifeEvent::FamilyMove);
+                if moved {
                     // A family move changes his high school's area for good.
                     p.bg.money = clamp(p.bg.money + p.rng.normal(0.0, 0.1), 0.0, 1.0);
                 }
@@ -2395,7 +2404,9 @@ impl World {
                     _ => p.bg.school_resources * 0.6,
                 };
                 background::recover_stability(&mut p.bg, support);
-            });
+                (moved && p.stage == Stage::HighSchool).then_some(i)
+            })
+            .collect()
     }
 
     /// Drops everyone who left football (a retired pro's career is already in his alumni record).
@@ -2711,6 +2722,7 @@ fn new_kid(
         regular_talent: ethnicity::regular_talent(z),
         visibility: 0.0,
         sit_out: 0.0,
+        hs_transfers: 0,
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,
