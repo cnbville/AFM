@@ -1,0 +1,64 @@
+{
+  "about": "How often the NFL doubles a pass rusher, from ESPN's pass rush win rate data (NFL Next Gen Stats tracking). A double team: two or more blockers block or try to block the rusher for at least 0.4 seconds on a pass rush; since 2019 a back or a tight end counts as one of the two. ESPN publishes no league average, only the leaders and named men, so these are marks at the top of each group and one star's partner. Hand-entered from the articles below on 2026-12-08 (double-team tally lane); the match check prints them beside the engine's (AFM_DOUBLES).",
+  "definition": {
+    "min_secs": 0.4,
+    "blockers": 2,
+    "backs_and_tight_ends_count": true,
+    "source": "https://www.espn.com/nfl/insider/story/_/id/25310605/numbers-pass-rush-dominance-aaron-donald-los-angeles-rams-2018-nfl",
+    "since_2019": "https://www.espn.com/nfl/story/_/id/24892208/creating-better-nfl-pass-blocking-pass-rushing-stats-analytics-explainer-faq-how-work"
+  },
+  "edges": [
+    {
+      "season": 2022,
+      "player": "Myles Garrett",
+      "rate": 0.311,
+      "rank": 1,
+      "note": "the NFL-high double-team rate for edge rushers",
+      "source": "https://www.espn.com/blog/cleveland-browns/post/_/id/29600/zadarius-smith-and-ogbonnia-okoronkwo-could-finally-give-myles-garrett-the-help-hes-needed"
+    },
+    {
+      "season": 2022,
+      "player": "Aidan Hutchinson",
+      "rate": 0.3,
+      "rank": 1,
+      "note": "level with Garrett in Seth Walder's chart of ESPN's data (secondary source, read through a search summary)",
+      "source": "https://www.yahoo.com/sports/aidan-hutchinson-double-teamed-more-115003446.html"
+    },
+    {
+      "season": 2022,
+      "player": "Ogbonnia Okoronkwo",
+      "rate": 0.226,
+      "rank": 8,
+      "note": "the eighth-highest double-team rate among edge rushers",
+      "source": "https://www.espn.com/blog/cleveland-browns/post/_/id/29600/zadarius-smith-and-ogbonnia-okoronkwo-could-finally-give-myles-garrett-the-help-hes-needed"
+    }
+  ],
+  "interior": [
+    {
+      "season": 2018,
+      "player": "Aaron Donald",
+      "rate": 0.7,
+      "rank": 1,
+      "note": "entering Week 11, far above any other player with eight or more sacks",
+      "source": "https://www.espn.com/nfl/insider/story/_/id/25310605/numbers-pass-rush-dominance-aaron-donald-los-angeles-rams-2018-nfl"
+    },
+    {
+      "season": 2023,
+      "player": "Quinnen Williams",
+      "rate": 0.51,
+      "rank": 4,
+      "note": "fourth among interior linemen; the article counts it over his snaps",
+      "source": "https://www.espn.com/nfl/story/_/id/38862840/new-york-jets-quinnen-williams-sacks"
+    }
+  ],
+  "partner": [
+    {
+      "season": 2020,
+      "player": "Leonard Floyd",
+      "beside": "Aaron Donald",
+      "rate_under": 0.15,
+      "note": "an edge beside the most doubled tackle, doubled on under 15% of his rushes while winning over 10% (Seth Walder's chart, secondary source, read through a search summary)",
+      "source": "https://sports.yahoo.com/look-leonard-floyd-double-team-133655090.html"
+    }
+  ]
+}

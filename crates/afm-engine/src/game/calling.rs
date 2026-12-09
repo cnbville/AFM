@@ -2668,7 +2668,7 @@ pub fn cover0_pressure(u: f64) -> Pressure {
 
 /// A chance moved on its odds by `x` (the lean the weights use: a choice
 /// worth `x` more weighs e^x as much).
-fn lean_odds(p: f64, x: f64) -> f64 {
+pub(super) fn lean_odds(p: f64, x: f64) -> f64 {
     if x == 0.0 || p <= 0.0 || p >= 1.0 {
         return p;
     }

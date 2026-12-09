@@ -162,10 +162,11 @@ pub fn play(
 ) -> Vec<Rows> {
     let body: HashMap<u32, [f64; 2]> =
         teams.iter().flat_map(|t| t.players.iter().map(|p| (p.id, [p.weight, p.forty()]))).collect();
+    let chart = lenses.iter().any(|ln| ln.stats.iter().any(|&k| super::CHART.contains(&st[k].key)));
     let per: Vec<Vec<Vec<C>>> = (from..to)
         .into_par_iter()
         .map(|g| {
-            let (res, h, _) = one_game(teams, level, g, seed, mine);
+            let (res, h, _) = one_game(teams, level, g, seed, mine, chart);
             let side = mine.then_some(if h == 0 { 0 } else { 1 });
             lenses
                 .iter()
@@ -212,6 +213,8 @@ fn knobs_for(kind: &Kind, end: usize) -> Vec<Knob> {
     match kind {
         Kind::Body { part, v, .. } => vec![Knob::Set(*part, v[end])],
         Kind::Rating(attrs) => attrs.iter().map(|a| Knob::Rating(*a, r)).collect(),
+        // One star against the league as drawn: the low arm changes nothing.
+        Kind::Star(attrs) => attrs.iter().filter(|_| end == 2).map(|a| Knob::Rating(*a, r)).collect(),
         Kind::Tend(t) => vec![Knob::Tend(*t, tv)],
         Kind::Consistency => vec![Knob::Consistency(tv)],
         Kind::RatingTend(a, _) => vec![Knob::Rating(*a, r)],
@@ -279,7 +282,7 @@ pub fn arms(t: &Test, with_mine: bool) -> Vec<Arm> {
             }
         }
         Kind::Swap { a, b, ka, kb, knows } => {
-            let at = |s: Spot| Who { pos: t.who.pos.clone(), spot: Some(s) };
+            let at = |s: Spot| Who { pos: t.who.pos.clone(), spot: Some(s), first: false };
             for (l, ja, jb) in [("lo", *a, *b), ("hi", *b, *a)] {
                 let mut ga = ka.clone();
                 let mut gb = kb.clone();
@@ -642,6 +645,7 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
             Kind::Swap { .. } => ("named right", "swapped"),
             Kind::Tend(_) | Kind::Consistency => ("at 4", "at 16"),
             Kind::Rating(_) => ("−15", "+15"),
+            Kind::Star(_) => ("as drawn", "a star, +15"),
             _ => ("low", "high"),
         };
         let _ = writeln!(
