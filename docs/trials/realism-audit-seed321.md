@@ -348,6 +348,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - Likely cause: the passer spreads the ball (`GAPS.md`: "The passer throws to his second read more than his first", "Fast receivers draw too few deep targets").
 - Touches: the match engine, receivers' draft stock and awards.
 - Status: the two gaps are listed; the world count is new.
+- Status 2026-12-09 (thread "Build realism audit item 8"): built. The cause is the feed of the best receiver, the only place a better receiver earns more of the ball: its sizes were never measured on real targets by rank, and it read every man against the test league's typical starter, so the world's tight ends looked best too often. The feed is sized on real FBS and NFL targets by rank (`data/real-world/receiver_shares.json`) and reads each man against his own league's typical starter; the top man's share of the top five goes from 30.0% to 32.3% at FBS (real 32.5%) and his yards from 32.6% to 35.5% (35.0%) (`docs/match-engine.md`, "The best receiver's share of the ball"). The world's own counts need a world run (cost yes first). Taken under Cain's proxy: the feed's sizes (0.25 + 0.03 a point to 0.75, proposed, not confirmed) and the league read (the precedent of "The calls read each league's own men"). FBS tight ends' share and the checkdown are their own gaps.
 
 **9. Group of 5 head coaches are paid 2.5 to 4 times real.**
 - World: MAC head coaches average $3.86M, Conference USA $3.73M, the Sun Belt $3.55M, the Mountain West $4.33M, the American $5.10M (real about $0.8M, $0.9M, $1.0M, $1.6M and $2.3M, USA Today's database from memory). The SEC ($7.15M) and Big Ten ($6.65M) are near real.
@@ -359,7 +360,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - World: FBS prestige averages 0.51 in 1995 and 0.60 in 2024. The spread shrinks from 0.19 to 0.14 and the lowest rises from 0.1 to 0.3.
 - Likely cause: prestige reads booster money in plain dollars, `sqrt(boosters / $25M)` (`world/program.rs`, `prestige_of`), and money grows with every era.
 - Touches: recruiting reach, coach pay and contract length, searches, the footprint. Another 20 seasons of the same drift would crowd the top.
-- Status: new.
+- Status: built 2026-12-09 (logic lane L2). The cause was not booster money: boosters pull toward a fixed target in today's dollars and fall a little. Measured part by part on a current-code world (seed 503, scale 0.02, stand-in games, `prestige_check`), the facilities number climbed from 0.39 in 1995 to 0.63 in 2025 because the real buildings' data holds four times the projects now, and that lifted every program's prestige. Every past season's facilities now read at 2025's level (`buildings::era_shift`): on the same world FBS prestige reads 0.624 in 1995 and 0.619 in 2025 (before 0.591 and 0.617), its spread 0.128 and 0.125, and 2025 is unchanged. On current code the spread no longer bunches (0.127 to 0.125 before the fix); what still pulls the Group of 5 toward the Power 4 (the lived name) and the falling fans are in `GAPS.md`. `docs/world-model.md`, "Prestige drift".
 
 **11. NFL champions repeat too often.**
 - World: 6 back-to-back champions in 28 seasons with two three-peats (real 3 and none). Win share carried to the next season 0.39 (real 0.329).
