@@ -565,9 +565,10 @@ pub fn would_rush(w: &World, team: Team) -> bool {
 /// You push the medical staff to bring him back early (P3's "bring him
 /// back early"; live talks lane N5c's pressure to clear a man). A trainer
 /// with good judgment refuses and holds it against you a little; else he's
-/// back in three quarters of the time, at the re-injury risk of a rushed
-/// man (`rushed_week`), and his mood follows his competitiveness. Returns
-/// whether he was cleared and the outcome in words.
+/// back in three quarters of the time, on a part not yet healed that goes
+/// again more easily and for longer (engine gaps item 17, `sim::Weak`; the
+/// story in `rushed_week`), and his mood follows his competitiveness.
+/// Returns whether he was cleared and the outcome in words.
 pub(crate) fn rush_back(w: &mut World, team: Team, id: u32) -> (bool, String) {
     let Some(i) = super::person(w, id) else { return (false, String::new()) };
     let name = w.people[i].name.clone();
@@ -889,26 +890,21 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     }
 }
 
-/// Weekly: a player you brought back early gets hurt again more often for
-/// eight weeks (proposed, not confirmed: 8% a week against about 2% for a
-/// healed player, the soft-tissue reinjury studies' rough ratio).
+/// Weekly: a player you brought back early who has since hurt the same
+/// part again, told once: his note, his mood and the news. The re-injury
+/// itself came in a game or a practice, since a part not yet healed goes
+/// again more easily and for longer (engine gaps item 17, `sim::Weak`);
+/// his time out came with it.
 fn rushed_week(w: &mut World, d: Date) {
     let list = w.folk.rushed.clone();
     for (id, when) in list {
-        if when.days_to(d) > 56 {
+        let Some(h) = w.training.healing.get(&id).copied() else { continue };
+        if !h.again || h.from < when || when.days_to(h.from) > 56 || h.from > d {
             continue;
         }
         let Some(i) = super::person(w, id) else { continue };
-        let back = w.people[i].pro.as_ref().is_some_and(|c| c.out_weeks == 0);
-        if !back || super::roll(w, 0x8E1A ^ d.0 as u64, id as u64) >= 0.08 {
-            continue;
-        }
-        let weeks = 2 + (super::roll(w, 0x8E1B ^ d.0 as u64, id as u64) * 5.0) as u32;
-        if let Some(c) = w.people[i].pro.as_mut() {
-            c.out_for(7 * weeks);
-            w.hurt_pros.0.push(w.people[i].player.id);
-        }
         w.folk.rushed.retain(|x| x.0 != id);
+        let weeks = (h.from.days_to(h.back).max(1) as u32).div_ceil(7);
         let name = w.people[i].name.clone();
         let age = w.people[i].row_age();
         w.people[i].note(format!(
