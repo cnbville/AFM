@@ -70,13 +70,14 @@ fn coach_lean(w: &World, c: usize) -> f64 {
     lean(&makeup::makeup(w, Them::Coach(c)))
 }
 
-/// A head coach on the hot seat pushes his staff and his boosters
-/// (proposed, not confirmed: half again).
+/// A head coach on the hot seat (the one stored seat, `staff::hot_seat`)
+/// pushes his staff and his boosters (proposed, not confirmed: half
+/// again).
 const HOT: f64 = 1.5;
 
 fn hot(w: &World, coach: Option<usize>) -> f64 {
     match coach {
-        Some(c) if crate::world::folk::claims::hot_seat(w, c) => HOT,
+        Some(c) if crate::world::staff::hot_seat::on(w, c) => HOT,
         _ => 1.0,
     }
 }
