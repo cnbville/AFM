@@ -238,6 +238,12 @@ pub struct PlayRecord {
     /// coverage from it. 0 in zone, on kicks and on plays kept before.
     #[serde(default, skip_serializing_if = "is_zero_u16")]
     pub in_man: u16,
+    /// Who rushed keeping contain on his side at the snap, on the same
+    /// order as `rushed`: the engine reads a contain man's bend in his
+    /// get-off and at the passer (`Sim::engage`, `scrimmage::sack_check`),
+    /// and the tape shows it from here. Never written.
+    #[serde(skip)]
+    pub contain: u16,
     /// Each pass rusher's first contact with a blocker, in seconds after
     /// the snap: the get-off the Data section shows.
     #[serde(default)]
@@ -379,6 +385,7 @@ impl PlayRecord {
             pressure_at: 0.0,
             rushed: 0,
             in_man: 0,
+            contain: 0,
             contact: Vec::new(),
             moving: false,
             out_of_pocket: false,
