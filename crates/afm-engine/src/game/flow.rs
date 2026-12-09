@@ -6968,6 +6968,8 @@ impl<'a> Game<'a> {
         r.blocks = res.notes.blocks.clone();
         r.rush_wins = res.notes.rush_wins.clone();
         r.rush_moves = res.notes.rush_moves.clone();
+        r.eyes_on_blitz = res.notes.eyes_on_blitz.clone();
+        r.weighed = res.notes.weighed.clone();
         r.craft = res.notes.craft.clone();
         r.line = res.notes.chart.clone();
         r.tend = res.notes.tend;
