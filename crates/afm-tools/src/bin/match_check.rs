@@ -615,6 +615,15 @@ fn main() {
             t.prep.teams.fake = f;
         }
     }
+    // AFM_MEDICAL=5 puts every team's game-day medical staff that many
+    // points over the level's typical department (-5 under), for the
+    // sideline's call (`game::sideline`); AFM_PLAYOFF=1 below plays every
+    // game as a playoff game.
+    if let Some(m) = std::env::var("AFM_MEDICAL").ok().and_then(|v| v.parse::<f32>().ok()) {
+        for t in teams.iter_mut() {
+            t.medical = m;
+        }
+    }
     let t0 = std::time::Instant::now();
     let results: Vec<_> = (0..games)
         .into_par_iter()
@@ -647,6 +656,11 @@ fn main() {
             // cold run; the default is 60).
             if let Some(t) = env("AFM_TEMP") {
                 venue.cond.temperature = t;
+            }
+            // AFM_PLAYOFF=1: a playoff game (its stakes for the sideline's
+            // call, and overtime played out).
+            if env("AFM_PLAYOFF").is_some() {
+                venue.playoff = true;
             }
             // AFM_BLITZ and AFM_DOUBLES keep each snap's line chart (who the
             // protection gave each rusher at the snap, how long two blockers
@@ -8508,6 +8522,12 @@ fn injury_counts(
     let mut side = [0.0f64; 4];
     let mut side_wk = [0.0f64; 4];
     let mut back_plays = Vec::new();
+    // The sideline's call (`game::sideline`): men cleared but held out with
+    // the game decided, and of the men who went off, the share back in by
+    // how long the injury keeps him out (under 3 days, 3-6 days, a week or
+    // more): a sharper staff's read sends back fewer of the long ones.
+    let mut held = 0.0f64;
+    let mut off_band = [[0.0f64; 2]; 3];
     // Concussions: [all, played on (nobody caught it), back in, out].
     let mut conc = [0.0f64; 4];
     let mut checks = [0.0f64; 3];
@@ -8530,6 +8550,22 @@ fn injury_counts(
             side[k] += 1.0;
             if let Some(b) = i.back {
                 back_plays.push(b as f64);
+            }
+            if i.held {
+                held += 1.0;
+            }
+            if !i.plays_on && !matches!(i.kind, K::Acl | K::Achilles | K::Fracture | K::Concussion) {
+                let band = if i.weeks < 3.0 / 7.0 {
+                    0
+                } else if i.weeks < 1.0 {
+                    1
+                } else {
+                    2
+                };
+                off_band[band][0] += 1.0;
+                if i.back.is_some() {
+                    off_band[band][1] += 1.0;
+                }
             }
             if i.cause.non_contact() {
                 nc[0] += 1.0;
@@ -8619,6 +8655,16 @@ fn injury_counts(
         side_wk[1] / side_wk[0].max(1.0),
         side_wk[2] / side_wk[0].max(1.0),
         side_wk[3] / side_wk[0].max(1.0)
+    );
+    println!(
+        "the sideline's call: {:.3} of all injuries cleared but held out with the game decided; of the men who went off (not a torn ligament, a broken bone or a concussion), back in: under 3 days {:.3} ({:.0}), 3-6 days {:.3} ({:.0}), a week or more {:.3} ({:.0})",
+        held / side[0].max(1.0),
+        off_band[0][1] / off_band[0][0].max(1.0),
+        off_band[0][0],
+        off_band[1][1] / off_band[1][0].max(1.0),
+        off_band[1][0],
+        off_band[2][1] / off_band[2][0].max(1.0),
+        off_band[2][0]
     );
     println!(
         "men back in the same game {:.3} a team game; concussions {:.3} a game ({:.3} nobody caught, {:.3} back in, {:.3} out); cleared concussion checks {:.3} a game ({:.3} back in after {:.1} plays, {:.3} sat)",

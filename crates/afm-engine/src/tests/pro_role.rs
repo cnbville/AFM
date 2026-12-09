@@ -279,6 +279,7 @@ fn your_clubs_games_keep_who_was_out_hurt() {
         plays_on,
         back: None,
         cause: crate::game::sim::Cause::default(),
+        held: false,
         again: None,
         played: 0,
     };
