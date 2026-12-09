@@ -4,7 +4,7 @@ Checked against main at 81c9f0c with update 3 lane 3 on 2026-10-28; drives, the 
 
 Goal-line runs (engine gaps item 12: the goal line as every run fit's last line, backs keeping their fit inside the 5, a back near the line holding at it) checked over main 6ab127b on 2026-12-08 and merged with main at 2058ef5 (the kickoff fair catch) on 2026-12-09, before it merged.
 
-The pocket lane (the passer's movement under pressure: the step up, the slide, the break-out, the spin out of a slipped sack and his eyes on the move) checked over main 6ab127b on 2026-12-08, before it merged.
+The pocket lane (the passer's movement under pressure: the step up, the slide, the break-out, the spin out of a slipped sack and his eyes on the move) checked over main 6ab127b on 2026-12-08 and merged with main at 5ff95d7 (the kneels and the goal-line runs) on 2026-12-09, before it merged.
 
 Paths are under `crates/afm-engine/src/`. Ratings are 1-99 unless a line says "20" (the 1-20 read against the level, see the quick answers). In a block, w runs from -1 (the blocker has won) to +1 (the defender has shed him). U is a uniform 0-1 draw, N(m, sd) a normal one.
 
