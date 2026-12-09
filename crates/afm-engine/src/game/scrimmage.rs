@@ -5038,11 +5038,14 @@ fn picks_up(sim: &Sim, i: usize, d: usize) -> bool {
     (key as f64 / 1000.0) < p
 }
 
-/// Hand-fighting in man coverage (EG5; proposed, not confirmed): a flag's
-/// chance a tick close to his man, the share that are his hands to the
-/// face, and of the rest past 5 yards the share that are a shove (illegal
-/// contact in the NFL, legal below it).
-const HAND_FIGHT: f64 = 0.0113;
+/// The hand fight (EG5, engine gaps item 23 of 2026-12-08; proposed, not
+/// confirmed): a flag's chance a tick close to a receiver, the share that
+/// are his hands to the face, and of the rest past 5 yards the share that
+/// are a shove (illegal contact in the NFL, legal below it). Sized on the
+/// mean of `match_check nfl 2000`'s seeds 1-4 read at real's man share
+/// (0.0113 when man coverage alone fought, sized on seed 1 to every
+/// scrimmage play's flags, runs' included).
+const HAND_FIGHT: f64 = 0.0057;
 const DEF_HANDS: f64 = 0.11;
 const CHUCK: f64 = 0.4;
 
@@ -8960,41 +8963,27 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 return;
             }
             sim.steer(i, want);
-            // Hand-fighting downfield can draw a flag: a hold, his hands to
-            // the receiver's face (illegal use of hands), or past 5 yards a
-            // shove the NFL's contact rule flags (illegal contact; college
-            // and high school have no such rule, so there it is legal). Real
-            // NFL on scrimmage plays 0.748 flagged a team game together:
-            // holding 0.452, contact 0.175, hands 0.121 (nflverse 2021-25,
-            // EG5; it was 0.0105 against Claude's 2023 reading, 0.65).
-            let rd = sim.agents[target].pos.dist(me);
-            if rd < 0.9
-                && t > 0.8
-                && t < 2.6
-                && sim.rng.chance(
-                    HAND_FIGHT
-                        * sim.crew.holding
-                        * (0.886 + 0.7 * (10.0 - sim.trait20(i, Attr::Discipline)) / 14.0).max(0.1)
-                        * hold_body(sim, i),
-                )
-            {
-                let (id, at) = (sim.agents[i].id, me.x);
-                let ok = pass.as_ref().is_some_and(|p| p.thrown.is_none());
-                let past5 = (sim.agents[target].pos.x - s.los) * sim.goal > 5.0;
-                let hands = clamp(1.0 - 0.02 * (sim.agents[i].a(Attr::HandUse) - 60.0), 0.5, 1.6);
-                let kind = if sim.rng.chance(DEF_HANDS * hands) {
-                    Some(FoulKind::IllegalUseOfHands)
-                } else if past5 && sim.rng.chance(CHUCK) {
-                    (s.rules.foul_book() == super::fouls::Fouls::Nfl).then_some(FoulKind::IllegalContact)
-                } else {
-                    Some(FoulKind::DefensiveHolding)
-                };
-                if ok && let Some(kind) = kind {
-                    sim.notes.fouls.push(Foul { kind, side: 1, player: id, at });
-                }
-            }
+            hand_fight(sim, i, target, s, pass);
         }
         Job::Zone { spot, deep, width, matched } => {
+            // A route that runs into him or past him is a hand fight too
+            // (engine gaps item 23 of 2026-12-08): he reroutes it, rides it
+            // or grabs it as it goes by, the man he is closest to.
+            if fighting(sim) {
+                let me = sim.agents[i].pos;
+                let mut near = Nearest::default();
+                for (r, a) in sim.agents.iter().enumerate().take_while(|(_, a)| a.side == 0) {
+                    if matches!(a.job, Job::Route { .. }) {
+                        let d = a.pos.dist_sq(me);
+                        if d < FIGHT_REACH * FIGHT_REACH {
+                            near.offer(r, d);
+                        }
+                    }
+                }
+                if let Some(r) = near.get() {
+                    hand_fight(sim, i, r, s, pass);
+                }
+            }
             let me = sim.agents[i].pos;
             let q = sim.agents[qb].pos;
             // Threats in his area that he can see, on the stack (a list only
@@ -9231,6 +9220,56 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             sim.agents[i].face_lock = t + 1.5 * DT;
         }
         _ => {}
+    }
+}
+
+/// The hand fight's window: past the release and before the ball is
+/// usually out (EG5's, for man and zone alike).
+fn fighting(sim: &Sim) -> bool {
+    sim.t > 0.8 && sim.t < 2.6
+}
+
+/// How close a defender is to a receiver to have his hands on him (yards).
+const FIGHT_REACH: f64 = 0.9;
+
+/// Hand-fighting downfield can draw a flag, in man coverage on his man
+/// and in zone on the route he is closest to: a hold, his hands to the
+/// receiver's face (illegal use of hands), or past 5 yards a shove the
+/// NFL's contact rule flags (illegal contact; college and high school have
+/// no such rule, so there it is legal). One chance a tick close to him, the
+/// same in man and zone, so how often each coverage draws one comes from
+/// how long it spends on a receiver (engine gaps item 23 of 2026-12-08).
+/// Real NFL 2023-25 (nflverse, flagged with the declined, NGS's man or zone
+/// label): a man dropback 0.0293 together (holding 0.0182, contact 0.0082,
+/// hands 0.0029) and a zone one 0.0091 (0.0039, 0.0036, 0.0017), 0.68 a
+/// team game at real's 41% man; the engine's zone flags come out holds too
+/// often and contact too rarely (`GAPS.md`).
+fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pass>) {
+    let me = sim.agents[i].pos;
+    let rd = sim.agents[target].pos.dist(me);
+    if rd < FIGHT_REACH
+        && fighting(sim)
+        && sim.rng.chance(
+            HAND_FIGHT
+                * sim.crew.holding
+                * (0.886 + 0.7 * (10.0 - sim.trait20(i, Attr::Discipline)) / 14.0).max(0.1)
+                * hold_body(sim, i),
+        )
+    {
+        let (id, at) = (sim.agents[i].id, me.x);
+        let ok = pass.as_ref().is_some_and(|p| p.thrown.is_none());
+        let past5 = (sim.agents[target].pos.x - s.los) * sim.goal > 5.0;
+        let hands = clamp(1.0 - 0.02 * (sim.agents[i].a(Attr::HandUse) - 60.0), 0.5, 1.6);
+        let kind = if sim.rng.chance(DEF_HANDS * hands) {
+            Some(FoulKind::IllegalUseOfHands)
+        } else if past5 && sim.rng.chance(CHUCK) {
+            (s.rules.foul_book() == super::fouls::Fouls::Nfl).then_some(FoulKind::IllegalContact)
+        } else {
+            Some(FoulKind::DefensiveHolding)
+        };
+        if ok && let Some(kind) = kind {
+            sim.notes.fouls.push(Foul { kind, side: 1, player: id, at });
+        }
     }
 }
 

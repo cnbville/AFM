@@ -6803,9 +6803,32 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
     // roughness, targeting] at the catch point (an incomplete pass), on a
     // scramble (a slide or the tackle) and on any other play (the tackle).
     let mut hits = [[0.0f64; 2]; 3];
+    // The defense's hand fight by the play's coverage (engine gaps item 23
+    // of 2026-12-08): [man dropbacks, zone dropbacks, runs] and on each the
+    // flagged [holding, illegal contact, illegal use of hands].
+    let mut fight = [[0.0f64; 4]; 3];
     let ff = |r: &afm_engine::game::stats::PlayRecord, k: &str| r.penalties.iter().any(|p| p.0.name() == k);
     for g in results {
         for p in &g.stats.plays {
+            let fight_on = match p.kind {
+                PT::Pass | PT::Sack | PT::Scramble => Some(usize::from(!p.coverage_man)),
+                PT::Run => Some(2),
+                _ => None,
+            };
+            if let Some(w) = fight_on {
+                fight[w][0] += 1.0;
+                for &(kind, team, _, _, _) in &p.penalties {
+                    let k = match kind.name() {
+                        "defensive holding" => 1,
+                        "illegal contact" => 2,
+                        "illegal use of hands" => 3,
+                        _ => continue,
+                    };
+                    if team != p.offense {
+                        fight[w][k] += 1.0;
+                    }
+                }
+            }
             for &(kind, team, _, yds, acc) in &p.penalties {
                 let e = kinds.entry(kind.name()).or_default();
                 e[0] += 1.0;
@@ -6943,6 +6966,41 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
         );
     }
     println!("  safeties on an accepted foul by the offense {:.4} a team game (real NFL 0.0044)", foul_safety / tg);
+    // Real NFL 2023-25 regular seasons (nflverse play-by-play, every
+    // penalty in the play text, flagged with the declined; the play's
+    // coverage from NGS's man or zone label on the participation file,
+    // which labels every dropback from 2023 and calls 41.0% of them man;
+    // before 2023 it leaves most flagged plays out): the defense's holding,
+    // illegal contact and illegal use of hands a dropback in man and in
+    // zone, and a run; a team game it has 39.1 dropbacks and 24.8 runs.
+    const REAL_FIGHT: [[f64; 3]; 3] =
+        [[0.01818, 0.00821, 0.00294], [0.00393, 0.00356, 0.00165], [0.00282, 0.0, 0.00129]];
+    println!(
+        "  the defense's hand fight flagged a play by the coverage (holding, illegal contact, illegal use of hands; real NFL 2023-25 with NGS's labels):"
+    );
+    for (w, name) in ["man dropbacks", "zone dropbacks", "runs"].iter().enumerate() {
+        let x = &fight[w];
+        println!(
+            "    {name:<15} {:>6.2} a team game  {:.5} {:.5} {:.5}   {}",
+            x[0] / tg,
+            x[1] / x[0].max(1.0),
+            x[2] / x[0].max(1.0),
+            x[3] / x[0].max(1.0),
+            if nfl {
+                format!("{:.5} {:.5} {:.5}", REAL_FIGHT[w][0], REAL_FIGHT[w][1], REAL_FIGHT[w][2])
+            } else {
+                String::new()
+            }
+        );
+    }
+    let on = |k: usize| (fight[0][k] + fight[1][k] + fight[2][k]).max(1.0);
+    println!(
+        "    against zone: {:.0}% of the holding, {:.0}% of the contact, {:.0}% of the hands on dropbacks (real 23.7%, 38.4%, 44.6%); on runs {:.0}% of all the holding (real 15.5%)",
+        100.0 * fight[1][1] / (fight[0][1] + fight[1][1]).max(1.0),
+        100.0 * fight[1][2] / (fight[0][2] + fight[1][2]).max(1.0),
+        100.0 * fight[1][3] / (fight[0][3] + fight[1][3]).max(1.0),
+        100.0 * fight[2][1] / on(1)
+    );
     println!(
         "  the defense's hit fouls flagged (unnecessary roughness, targeting): at the catch point {:.3} {:.3}, on a scramble {:.3} {:.3}, on any other play (the tackle) {:.3} {:.3}",
         hits[0][0] / tg,
