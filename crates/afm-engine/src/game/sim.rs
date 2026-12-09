@@ -1344,6 +1344,11 @@ pub struct Notes {
     /// only (film tapes): the tape shows his tackling from it.
     #[serde(skip)]
     pub broke_down: Vec<u32>,
+    /// Every defender who had a second blocker on him (`update_blocks`, a
+    /// block's helper), on plays that keep frames only (film tapes): his
+    /// anchor holds a double team and is read only then (`anchor`).
+    #[serde(skip)]
+    pub doubled: Vec<u32>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
@@ -3484,6 +3489,10 @@ impl<'a> Sim<'a> {
                 self.agents[h].grind_w += DT * (mh + md);
                 // The double team's length, for the line chart only.
                 self.eng[k].doubled += DT;
+                let id = self.agents[d].id;
+                if self.record.is_some() && !self.notes.doubled.contains(&id) {
+                    self.notes.doubled.push(id);
+                }
             }
             // Edge of the defender in rating points. It reads only ratings,
             // links and habits that hold all play, so it is worked out again
