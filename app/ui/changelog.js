@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.835", date: "9 Dec", title: "Re-injury: a hurt or healing part goes again more easily and for longer (engine gaps item 17)",
+    notes: [
+      "Playing through an injury is now a real gamble. A hurt or healing body part can go again, and the second time keeps a player out longer than the first.",
+      "A player who plays on hurt, or goes back in after the trainers look at him, risks making the same injury worse.",
+      "For a few weeks after a player returns from an injury, that spot is likelier to go again, in games and in practice, at every level.",
+      "Rushing a player back early now carries the real risk: the less it has healed, the likelier it goes again.",
+      "A concussion a player keeps playing on takes longer to heal.",
+      "The trainers' notes, the game page and the team doctor tell you when it is the same injury again.",
+    ],
+  },
+  {
     v: "0.2.834", date: "9 Dec", title: "Coach life CS1: the You page and Home's strip and 1 more",
     notes: [
       "Other coaches now live under the same pressure you do. Losing and a hot seat wear on them, some end up on medical leave or step away, and their families weigh on whether they'll move across the country, even for you.",
