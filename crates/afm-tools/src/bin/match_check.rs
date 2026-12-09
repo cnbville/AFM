@@ -5613,6 +5613,10 @@ fn gaps_counts(
     // defense's recoveries, advanced, 10+ yards, returned for a score, the
     // fumbler's own recoveries, a teammate's].
     let mut fnv: BTreeMap<&str, [f64; 9]> = BTreeMap::new();
+    // Who came up with it by group (engine gaps item 22 of 2026-12-08):
+    // himself, his line, his other teammates, the defensive line,
+    // linebackers, the secondary, out of bounds.
+    let mut fwho: BTreeMap<&str, [f64; 7]> = BTreeMap::new();
     // What each kind is a share of: [sacks, designed runs, catches, snaps
     // under center, in the gun, fumbled snaps under center, in the gun].
     let mut per = [0.0f64; 7];
@@ -5852,6 +5856,22 @@ fn gaps_counts(
                     e[7] += 1.0;
                 } else if p.recovered.is_some() {
                     e[8] += 1.0;
+                }
+                let g = if note.out {
+                    Some(6)
+                } else if p.recovered.is_some() && p.recovered == p.fumbled {
+                    Some(0)
+                } else {
+                    p.recovered.and_then(|id| pos_of.get(&id)).map(|pos| match pos {
+                        Position::OT | Position::IOL => 1,
+                        Position::EDGE | Position::DT => 3,
+                        Position::LB => 4,
+                        Position::CB | Position::S => 5,
+                        _ => 2,
+                    })
+                };
+                if let Some(g) = g {
+                    fwho.entry(nv).or_default()[g] += 1.0;
                 }
             }
             if matches!(p.kind, PT::Run | PT::Pass | PT::Sack | PT::Scramble) {
@@ -6250,6 +6270,21 @@ fn gaps_counts(
         all[7] / all[0].max(1.0),
         all[8] / all[0].max(1.0)
     );
+    // Real (nflverse 2021-25 with the players table, NGS's positions first
+    // so the edge rushers nflverse lists as linebackers count on the line;
+    // `real_groups.py`, engine gaps item 22 of 2026-12-08): sack 0.153
+    // 0.213 0.091 0.346 0.103 0.056 0.038; after a catch 0.156 0.042 0.124
+    // 0.085 0.110 0.293 0.190; designed run 0.185 0.092 0.099 0.181 0.123
+    // 0.262 0.058; aborted snap 0.374 0.008 0.356 0.143 0.058 0.036 0.026.
+    println!(
+        "who came up with it by group (himself, his line, his other teammates, the defensive line, linebackers, the secondary, out of bounds):"
+    );
+    for k in ["sack", "after a catch", "designed run", "aborted snap"] {
+        let Some(e) = fwho.get(k) else { continue };
+        let n = e.iter().sum::<f64>().max(1.0);
+        let v: Vec<String> = e.iter().map(|x| format!("{:.3}", x / n)).collect();
+        println!("  {k:<18} {}", v.join(" "));
+    }
     let rate = |k: &str, n: f64| fnv.get(k).map_or(0.0, |e| e[0]) / n.max(1.0);
     // Real: 12.4% of sacks, 0.81% of designed runs, 1.13% of catches;
     // snaps on the ground 0.467% under center, 0.227% in the gun.
