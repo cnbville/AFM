@@ -88,9 +88,19 @@ fn frames_carry_poses_actions_and_ball_height() {
             let rec = r.stats.plays.iter().find(|p| p.n == *n).expect("frames belong to a logged play");
             // A return's frames start where the ball comes down, and a
             // blocked kick's where it comes loose (engine gaps lane EG3: the
-            // live ball is tracked), not at a snap.
+            // live ball is tracked), not at a snap; so do a kick's that a
+            // flag during it wiped out (engine gaps item 21: the down is
+            // played again, but the kick was played and filmed).
             let kick = matches!(rec.kind, PlayType::Kickoff | PlayType::Punt)
-                || (matches!(rec.kind, PlayType::FieldGoal | PlayType::ExtraPoint) && rec.blocked);
+                || (matches!(rec.kind, PlayType::FieldGoal | PlayType::ExtraPoint) && rec.blocked)
+                || crate::game::stats::kick_no_play(rec);
+            // A returned punt's frames start at its catch, its distance
+            // short of its line: the film room draws a punt a flag wiped
+            // out, whose book keeps no distance, from the line.
+            if rec.kind == PlayType::Punt && !rec.blocked {
+                let off = frames[0].ball.x + rec.kick_distance - rec.yardline_100;
+                assert!(off.abs() < 0.5, "play {}: the return starts {off:.1} yards off the punt's line", rec.n);
+            }
             if kick {
                 kicks += 1;
             } else {
