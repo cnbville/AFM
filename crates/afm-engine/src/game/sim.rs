@@ -1366,6 +1366,13 @@ pub struct Notes {
     /// anchor holds a double team and is read only then (`anchor`).
     #[serde(skip)]
     pub doubled: Vec<u32>,
+    /// Every man whose Motor the play read (`Sim::motor`): a rusher
+    /// weighing his counter on a stalled rush, a run defender getting off
+    /// his block with the runner past him, a chaser out of the play deciding
+    /// whether to keep after him; on plays that keep frames only (film
+    /// tapes): the tape shows his effort from it.
+    #[serde(skip)]
+    pub motor: Vec<u32>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
@@ -2577,6 +2584,16 @@ impl<'a> Sim<'a> {
         }
     }
 
+    /// His Motor (`trait20`), the effort read wherever the play reads it,
+    /// noted for the tape on plays that keep frames (`Notes::motor`).
+    fn motor(&mut self, i: usize) -> f64 {
+        let id = self.agents[i].id;
+        if self.record.is_some() && !self.notes.motor.contains(&id) {
+            self.notes.motor.push(id);
+        }
+        self.trait20(i, Attr::Motor)
+    }
+
     pub fn carrier(&self) -> Option<usize> {
         match self.ball {
             Ball::Held(i) => Some(i),
@@ -3580,7 +3597,7 @@ impl<'a> Sim<'a> {
                 self.eng[k].countered = true;
                 let plan = clamp(
                     0.45 + 0.008 * (self.agents[d].a(Attr::FootballIq) - 60.0)
-                        + 0.03 * (self.trait20(d, Attr::Motor) - 10.0)
+                        + 0.03 * (self.motor(d) - 10.0)
                         + 0.15
                             * (self.craft_share(d, crate::craft::Craft::NoPlan)
                                 + self.craft_share(d, crate::craft::Craft::RealCounter)),
@@ -3637,14 +3654,16 @@ impl<'a> Sim<'a> {
             if !e.pass
                 && let Some(c) = carrier
                 && (self.agents[c].pos.x - self.agents[d].pos.x) * self.goal > 1.5
-                && self.rng.chance(
-                    0.18 * clamp(
-                        1.0 + 0.04 * (self.trait20(d, Attr::Motor) - 10.0)
-                            - 0.006 * (self.agents[b].a(Attr::HandUse) - 60.0),
-                        0.5,
-                        1.6,
-                    ),
-                )
+                && {
+                    let motor = self.motor(d);
+                    self.rng.chance(
+                        0.18 * clamp(
+                            1.0 + 0.04 * (motor - 10.0) - 0.006 * (self.agents[b].a(Attr::HandUse) - 60.0),
+                            0.5,
+                            1.6,
+                        ),
+                    )
+                }
             {
                 self.release(k);
                 continue;
@@ -4391,11 +4410,12 @@ impl<'a> Sim<'a> {
         let mut effort = 1.0;
         if behind {
             // Fire's effort counts here (coach fire).
-            let motor = self.trait20(i, Attr::Motor);
+            let motor = self.motor(i);
             if motor < 9.0 {
                 effort = 0.8 + 0.02 * motor;
             }
         }
+        let a = &self.agents[i];
         // Facing the runner up close he breaks down to make the tackle
         // instead of flying past; good tacklers keep more speed.
         let facing = (a.pos.x - cp.x) * self.goal > 0.0;

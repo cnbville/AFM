@@ -1626,8 +1626,9 @@ struct Ctx {
     /// Lined up within two yards of the line (a corner's press).
     at_line: bool,
     /// The ball carrier got past him: by 4 yards with 8 between them, or
-    /// by a yard and a half while he was on a block (`game::sim`, where his
-    /// Motor decides whether he keeps chasing or gets off the block).
+    /// by a yard and a half while he was on a block (`game::sim`, where he
+    /// chases him from behind; his effort there is on the record,
+    /// `PlayRecord::motor`).
     trailing: bool,
     /// Yards off the line at the snap.
     depth: f32,
@@ -1669,6 +1670,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     // his feet there (`game::sim`, `pursue_cap`: half Agility, then Tackling
     // and Pursuit), so it shows whether or not he got a hand on him.
     let broke = r.broke_down.contains(&me);
+    // The play read his Motor (`PlayRecord::motor`, `game::sim`'s `motor`):
+    // his counter on a stalled rush, getting off his block with the runner
+    // past him, or keeping after the runner from out of the play. Where the
+    // carrier got past him the engine reads it only on some of those snaps,
+    // so the record, not the frames, says when it shows.
+    let motor = r.motor.contains(&me);
     // A block of his the man shed: he was beaten, and the engine weighed his
     // Discipline then (whether he grabs, `Sim`'s beaten blocker).
     let beaten = r.blocks.iter().any(|b| b.0 == me && !b.3);
@@ -1927,7 +1934,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 v.push(Flexibility);
             }
             // A stalled rush: he goes to his counter or gives up on it.
-            if r.rush_moves.iter().filter(|x| x.0 == me).count() >= 2 || c.trailing {
+            if motor {
                 v.push(Motor);
             }
             v
@@ -1959,7 +1966,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if man_on(me, pos, r, c) && pos != Position::LB {
                 v.extend([ManCoverage, Flexibility]);
             }
-            if c.trailing {
+            if motor {
                 v.push(Motor);
             }
             // The run got past him, or he ran it down: his chase.
@@ -2012,7 +2019,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.complete || r.tackled_by().contains(&me) {
                 v.push(Pursuit);
             }
-            if c.trailing {
+            if motor {
                 v.push(Motor);
             }
             v
@@ -2036,7 +2043,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             } else if broke {
                 v.push(Tackling);
             }
-            if c.trailing {
+            if motor {
                 v.push(Motor);
             }
             v
@@ -2072,7 +2079,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 v.extend([Anticipation, BlockShedding, Anchor, FinesseRush, PowerRush]);
                 v.extend(body);
             }
-            if c.trailing {
+            if motor {
                 v.push(Motor);
             }
             v
@@ -2093,7 +2100,10 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 v.extend([Agility, Tackling]);
             }
             if c.trailing {
-                v.extend([Pursuit, Motor]);
+                v.push(Pursuit);
+            }
+            if motor {
+                v.push(Motor);
             }
             v
         }
@@ -2127,7 +2137,10 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 v.extend([Agility, Tackling]);
             }
             if c.trailing {
-                v.extend([Pursuit, Motor]);
+                v.push(Pursuit);
+            }
+            if motor {
+                v.push(Motor);
             }
             v
         }
