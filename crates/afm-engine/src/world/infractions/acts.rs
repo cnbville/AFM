@@ -19,11 +19,11 @@
 //!   players' extra benefits and bets, the NFL's practice, injury report,
 //!   cap and gambling acts, and high school practice before the dates.
 //! - Events: a signee's NIL deal in 2021-25 and his family's ask
-//!   (`signed`), a transfer reached before he entered (`landed`), a deal
-//!   NIL Go refused and paid anyway (`refused_paid`), C15's head starts
-//!   (`head_start`), an agent's money (`agent_signed`), a free agent's
-//!   first-day deal (`fa_agreed`), a high school transfer talked into it or
-//!   listed at a false address (`hs_moved`).
+//!   (`signed`), a transfer reached before he entered (`landed`; a C15
+//!   head start keeps the backchannel's own act), a deal NIL Go refused and
+//!   paid anyway (`refused_paid`), an agent's money (`agent_signed`), a free
+//!   agent's first-day deal (`fa_agreed`), a high school transfer talked
+//!   into it or listed at a false address (`hs_moved`).
 //! - The pending changes 14 and 15 come through a yearly vote (`votes`).
 //!
 //! Every draw is keyed, so nothing else in the world moves; only the
@@ -979,46 +979,6 @@ pub(crate) fn landed(w: &mut World, i: usize, from: usize, j: usize, bid: Option
     }
     for a in v {
         act(w, a);
-    }
-}
-
-/// C15's head start through his school, yours or the AI's: from the portal
-/// on, contact before he enters is tampering even with his school's
-/// blessing (before it, a release to one school was the rules); the
-/// collective's premium on his deal is an NIL inducement in 2021-25 and a
-/// deal NIL Go would refuse after. `kind` is the price's (`price`: 0 a
-/// buyout, 1 a premium, 2 a favour, 3 a release). The ghost transfer keeps
-/// its own act.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn head_start(w: &mut World, by: Party, to: usize, from: usize, i: usize, kind: u8, cost: f64) {
-    if kind == 3 {
-        return;
-    }
-    let today = w.today;
-    let id = w.people[i].player.id;
-    if today >= day(PORTAL_FROM) {
-        let mut a = Act::new(w, RuleId::Tampering, Org::Program(to), by);
-        a.other = Some(Party::Player(id));
-        a.against = Some(Org::Program(from));
-        a.head = w.programs[to].head_coach;
-        a.there = w.programs[from].head_coach.map(Party::Coach).into_iter().collect();
-        a.gained = Gain::Moved;
-        a.what.push("a head start before the window, through his school".into());
-        act(w, a);
-    }
-    if kind == 1 {
-        let rule = if crate::world::ncaa::two_pots(today) { RuleId::UnclearedDeal } else { RuleId::NilInducement };
-        if book::rule(rule).in_force(today) {
-            let premium_by = if by == Party::You { Party::You } else { Party::Collective(to) };
-            let mut b = Act::new(w, rule, Org::Program(to), premium_by);
-            b.other = Some(Party::Player(id));
-            b.head = w.programs[to].head_coach;
-            b.there = vec![Party::Collective(to)];
-            b.dollars = cost;
-            b.gained = Gain::Moved;
-            b.what.push("a premium on his NIL deal to steer him".into());
-            act(w, b);
-        }
     }
 }
 

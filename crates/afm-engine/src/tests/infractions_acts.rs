@@ -1,8 +1,8 @@
 //! Acts from people (infractions lane IF2, `docs/design/infractions.md`,
 //! IN2): donors who pay by their own makeup in place of the rogue booster
 //! roll, the year's acts by staffs, players, clubs and high school coaches,
-//! the acts that come with a signing, a transfer, a head start, an agent
-//! and a free agent, and the pending changes' yearly vote. Nothing acts for
+//! the acts that come with a signing, a transfer, an agent and a free
+//! agent, and the pending changes' yearly vote. Nothing acts for
 //! your coach, and nothing here comes out (the knowers are lane IF3).
 
 use crate::calendar::Date;
@@ -198,10 +198,12 @@ fn count(w: &World, rule: RuleId) -> usize {
 }
 
 #[test]
-fn deals_and_head_starts_are_acts_by_their_era() {
+fn deals_are_acts_by_their_era() {
     let mut w = super::legacy::seat("college");
     let Some(Team::College(mine)) = Team::seat(&w) else { panic!("a college seat") };
-    let (j, from) = two_programs(&w);
+    let (j, _) = two_programs(&w);
+    // The world's history already kept its acts; count only these.
+    w.infractions.acts.clear();
     let i = w.people.len() - 1;
     let id = w.people[i].player.id;
     // A collective's deal that landed a recruit in 2021-25 is an NIL
@@ -221,39 +223,19 @@ fn deals_and_head_starts_are_acts_by_their_era() {
     w.today = Date::ymd(2025, 12, 3);
     acts::signed(&mut w, i, j, 80_000.0);
     assert_eq!(count(&w, RuleId::NilInducement), 1, "NIL Go's era has its own rules");
-    // C15's head start: a release before the portal broke no rule; from
-    // the portal on it is tampering, with the premium an NIL inducement in
-    // 2021-25 and pay outside NIL Go after.
-    let n = w.infractions.acts.len();
-    w.today = Date::ymd(2017, 12, 1);
-    acts::head_start(&mut w, Party::You, mine, from, i, 3, 0.0);
-    acts::head_start(&mut w, Party::You, mine, from, i, 2, 0.0);
-    assert_eq!(w.infractions.acts.len(), n, "his school's permission was the rule before the portal");
-    w.today = Date::ymd(2019, 12, 1);
-    acts::head_start(&mut w, Party::You, mine, from, i, 2, 0.0);
-    let t = w.infractions.acts.last().unwrap();
-    assert_eq!(
-        (t.rule, t.by, t.against, t.gained),
-        (RuleId::Tampering, Party::You, Some(Org::Program(from)), Gain::Moved)
-    );
-    w.today = Date::ymd(2022, 12, 1);
-    let hc = w.programs[j].head_coach.unwrap();
-    acts::head_start(&mut w, Party::Coach(hc), j, from, i, 1, 60_000.0);
-    let last: Vec<RuleId> = w.infractions.acts.iter().rev().take(2).map(|a| a.rule).collect();
-    assert_eq!(last, vec![RuleId::NilInducement, RuleId::Tampering]);
-    w.today = Date::ymd(2026, 12, 1);
-    acts::head_start(&mut w, Party::You, mine, from, i, 1, 60_000.0);
-    let last: Vec<RuleId> = w.infractions.acts.iter().rev().take(2).map(|a| a.rule).collect();
-    assert_eq!(last, vec![RuleId::UnclearedDeal, RuleId::Tampering]);
     // A deal NIL Go refused, paid anyway by the program's donor who pays.
     let refused = crate::world::nil_bid::Review { cleared: 10_000.0, moved: 5_000.0, reviewed: true, denied: true };
     w.programs[j].era.rogue = None;
     acts::refused_paid(&mut w, i, j, 50_000.0, &refused, Gain::Signed);
-    assert_eq!(count(&w, RuleId::UnclearedDeal), 1, "no payer, nobody pays it");
+    assert_eq!(count(&w, RuleId::UnclearedDeal), 0, "no payer, nobody pays it");
     w.programs[j].era.rogue = Some(RogueBooster { since: 2025, pot: 1e6, targets: Vec::new(), donor: Some(7) });
     acts::refused_paid(&mut w, i, j, 50_000.0, &refused, Gain::Signed);
     let u = w.infractions.acts.last().unwrap();
     assert_eq!((u.rule, u.by, u.dollars), (RuleId::UnclearedDeal, Party::Donor(7), 35_000.0));
+    // Your program's refused deals are yours.
+    w.programs[mine].era.rogue = Some(RogueBooster { since: 2025, pot: 1e6, targets: Vec::new(), donor: Some(8) });
+    acts::refused_paid(&mut w, i, mine, 50_000.0, &refused, Gain::Signed);
+    assert_eq!(count(&w, RuleId::UnclearedDeal), 1);
 }
 
 #[test]

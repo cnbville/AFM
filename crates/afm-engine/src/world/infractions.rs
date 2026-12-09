@@ -62,6 +62,9 @@ pub enum Party {
     Contact(Other),
     /// A club's general manager (`World::nfl`).
     Gm(usize),
+    /// A program's collective (`Program::collective`): the booster money
+    /// that paid.
+    Collective(usize),
     /// A donor who pays (Capital's `donors`, by his id; lane IF2).
     Donor(u32),
     /// A player's family (his parents or whoever decides for him), by the
@@ -69,8 +72,6 @@ pub enum Party {
     Family(u32),
     /// An agent (`World::market.agents`).
     Agent(usize),
-    /// A program's collective, its NIL money, by the program.
-    Collective(usize),
     /// Someone on a staff the world doesn't keep by name.
     Aide(Org, Aide),
 }

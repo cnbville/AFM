@@ -266,15 +266,10 @@ pub(crate) fn ai_head_starts(w: &mut World, movers: &[usize], label: i32) {
             })
             .max_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, to)) = best else { continue };
-        let (kind, cost) = price(w, i, from, label);
+        let (_, cost) = price(w, i, from, label);
         let c = &mut w.programs[to].collective;
         c.budget = (c.budget - cost).max(0.0);
         w.folk.backchannel.sold.push(Sold { player: id, from, to, label, bond: HEAD_START, ghost: false });
-        // The buyer's head coach reached him through his school: an act
-        // from the portal on (infractions lane IF2).
-        if let Some(hc) = w.programs[to].head_coach {
-            infractions::acts::head_start(w, Party::Coach(hc), to, from, i, kind, cost);
-        }
     }
 }
 
@@ -413,23 +408,12 @@ fn c15_open(w: &mut World, s: &mut Scene) {
     };
     let deal = if cost > 0.0 { format!("Pay {}", money(cost)) } else { "Take the deal".into() };
     if can_pay {
-        // From the portal on, contact before he enters is tampering even
-        // with his school's blessing, and the premium is an NIL inducement
-        // (2021-25) or pay outside NIL Go (infractions lane IF2).
-        let rule = match kind {
-            3 => "",
-            1 if crate::world::ncaa::two_pots(s.date) => {
-                " Tampering and pay outside NIL Go: his school knows, and it's a case if it comes out."
-            }
-            1 => " Tampering and an NIL inducement: his school knows, and it's a case if it comes out.",
-            _ => " Tampering: his school knows, and it's a case if it comes out.",
-        };
         s.pick(
             151,
             format!("\"We'll do it.\" ({deal})"),
             "Deal",
             "warm",
-            &format!("A head start and a clean exit. He still picks.{rule}"),
+            "A head start and a clean exit. He still picks.",
         );
     }
     s.pick(
@@ -504,11 +488,6 @@ fn c15_answer(w: &mut World, s: &mut Scene, code: u32) {
             }
             let ghost = code == 153;
             w.folk.backchannel.sold.push(Sold { player: id, from: p, to: j, label, bond: HEAD_START, ghost });
-            // Your head start is your act (infractions lane IF2); a ghost
-            // transfer keeps its own below.
-            if !ghost {
-                infractions::acts::head_start(w, Party::You, j, p, i, kind, cost);
-            }
             let _ = crate::world::front_office::college::head_start(w, id);
             warm(w, 0.03);
             s.outcome.push(match kind {
