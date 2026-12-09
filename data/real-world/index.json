@@ -9,8 +9,8 @@
   "unconfirmed": "a proposal Raichel hasn't answered"
  },
  "counts": {
-  "files": 74,
-  "figures": 741,
+  "files": 75,
+  "figures": 770,
   "debug_lab_figures": 15,
   "in_code": 146,
   "memory_notes": 335,
@@ -1394,6 +1394,15 @@
     "G7"
    ],
    "bytes": 1729
+  },
+  "infractions.json": {
+   "source": "NCAA Infractions Annual Reports 2023-24 and 2024-25 and the Level III standard penalties (the NCAA's own PDFs on ncaaorg.s3.amazonaws.com), Inside the Infractions Process 2025 as read in the design round, and the decisions and rulings named in each case",
+   "years": "1987-2026",
+   "level": "college, high school, NFL",
+   "status": "sourced",
+   "holes": "football's cases by year from LSDBi not pulled (web.ncaa.org blocked from the cloud); Figure 19-1's penalty ranges not pulled; the 2001-2010 FBS count read through a search summary",
+   "areas": [],
+   "bytes": 11468
   }
  },
  "unlisted_files": [
@@ -9861,6 +9870,273 @@
     "field_goals": 0.057,
     "team_games": 636
    }
+  },
+  {
+   "key": "infractions.json:ncaa.calendar_2025",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports"
+  },
+  {
+   "key": "infractions.json:ncaa.annual_2024_25",
+   "file": "infractions.json",
+   "years": "2024-2024",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports"
+  },
+  {
+   "key": "infractions.json:ncaa.annual_2023_24",
+   "file": "infractions.json",
+   "years": "2023-2023",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports"
+  },
+  {
+   "key": "infractions.json:ncaa.d1_decisions_by_year",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports"
+  },
+  {
+   "key": "infractions.json:ncaa.football_cases_a_year",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "note": "a share of sports involved, so a case with two sports counts in both; about 6 to 7 football Level I, II and major decisions a year in all divisions"
+  },
+  {
+   "key": "infractions.json:ncaa.fbs_major_cases_2001_2010",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "note": "every sport at those schools, not football alone"
+  },
+  {
+   "key": "infractions.json:ncaa.probation_years_range",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": [
+    1,
+    5
+   ]
+  },
+  {
+   "key": "infractions.json:ncaa.show_cause_cases",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": {
+    "pruitt_tennessee_2023": 6,
+    "stalions_michigan_2025": 8,
+    "harbaugh_michigan_2025": 10,
+    "tressel_ohio_state_2011": 5
+   }
+  },
+  {
+   "key": "infractions.json:ncaa.level_iii_standard_penalties",
+   "file": "infractions.json",
+   "years": "2026-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports"
+  },
+  {
+   "key": "infractions.json:ncaa.violation_levels",
+   "file": "infractions.json",
+   "years": "2023-2023",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": {
+    "source": "https://ncaaorg.s3.amazonaws.com/infractions/d1/glnc_grphcs/D1INF_ViolationStructureandLevels.pdf",
+    "years": "Winter 2023"
+   }
+  },
+  {
+   "key": "infractions.json:college_cases.smu_1987",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "the death penalty: the 1987 season cancelled (the only one in football)"
+  },
+  {
+   "key": "infractions.json:college_cases.usc_2010",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "two postseasons banned, 30 scholarships, wins vacated"
+  },
+  {
+   "key": "infractions.json:college_cases.ohio_state_2011",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "the 2012 postseason banned, the 2010 season vacated, Tressel a five-year show-cause"
+  },
+  {
+   "key": "infractions.json:college_cases.tennessee_2023",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "$8 million fine, 28 scholarships over five years, five years' probation, 11 wins vacated, Pruitt a six-year show-cause"
+  },
+  {
+   "key": "infractions.json:college_cases.florida_state_2024",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "two years' probation, the booster cut off three years and the collective one"
+  },
+  {
+   "key": "infractions.json:college_cases.michigan_2025",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "over $20 million with the conversions, official visits down 25%, 14 weeks without recruiting calls, four years' probation, Moore three games, Stalions 8 and Harbaugh 10 years' show-cause"
+  },
+  {
+   "key": "infractions.json:college_cases.north_dakota_2026",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "a year's probation, $25,000, a week without calls in the January window, fewer official visits, the assistant a game and a one-year show-cause; the head coach not charged"
+  },
+  {
+   "key": "infractions.json:high_school_cases.millard_south_ne_2025",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "undue influence: the opener forfeited, the head coach games and $500, the volunteer a year"
+  },
+  {
+   "key": "infractions.json:high_school_cases.turlock_ca_2025",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "undue influence (CIF Bylaw 510): five players out for the season, an assistant suspended"
+  },
+  {
+   "key": "infractions.json:high_school_cases.the_first_academy_fl_2025",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "players not enrolled: every win forfeited, the coach a season and $5,000"
+  },
+  {
+   "key": "infractions.json:high_school_cases.ww_samuell_tx_2025",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "falsified forms: the coach two years with probation, seven 2024 wins forfeited"
+  },
+  {
+   "key": "infractions.json:high_school_cases.roosevelt_wa_2025",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": "ineligible players: a postseason ban, 2023 and 2024 games vacated"
+  },
+  {
+   "key": "infractions.json:nfl_cases.patriots_2007",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": {
+    "rule": "filming signals",
+    "picks": "2008 first round",
+    "fines": 750000
+   }
+  },
+  {
+   "key": "infractions.json:nfl_cases.saints_2012",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": {
+    "rule": "bounties",
+    "picks": "two second rounds",
+    "head_coach": "a season",
+    "fines": 500000
+   }
+  },
+  {
+   "key": "infractions.json:nfl_cases.patriots_2015",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": {
+    "rule": "the ball",
+    "picks": "a first and a fourth",
+    "player": "four games",
+    "fines": 1000000
+   }
+  },
+  {
+   "key": "infractions.json:nfl_cases.dolphins_2022",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": {
+    "rule": "tampering",
+    "picks": "a 2023 first and a 2024 third",
+    "owner": "suspended to October",
+    "fines": 1500000
+   }
+  },
+  {
+   "key": "infractions.json:nfl_cases.falcons_2024",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": {
+    "rule": "tampering",
+    "picks": "a 2025 fifth",
+    "fines": 300000
+   }
+  },
+  {
+   "key": "infractions.json:nfl_cases.niners_2024",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": {
+    "rule": "payroll accounting",
+    "picks": "a 2025 fifth forfeited, a fourth moved back"
+   }
+  },
+  {
+   "key": "infractions.json:nfl_cases.ridley_2022",
+   "file": "infractions.json",
+   "years": "1987-2026",
+   "status": "sourced",
+   "holes": "football's Level I, II and major cases by year from the NCAA's database (LSDBi) not pulled: web.ncaa.org and web3.ncaa.org are blocked from the cloud; the penalty guidelines' table (Bylaw 19, Figure 19-1) not pulled; football's share by year only from the two annual reports",
+   "value": {
+    "rule": "betting on NFL games",
+    "player": "a season"
+   }
   }
  ],
  "debug_lab": [
@@ -11845,19 +12121,19 @@
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 1432,
+   "line": 1267,
    "text": "// snapper (from memory, to verify): two of each at most, however well",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 1614,
+   "line": 1449,
    "text": "/// the last day (real recent drafts, from memory: round 1 about 6 minutes a",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 2413,
+   "line": 2248,
    "text": "/// participation counts over teams, from memory, to verify).",
    "status": "from memory"
   },
@@ -12709,7 +12985,7 @@
   },
   {
    "file": "docs/patch-notes.md",
-   "line": 416,
+   "line": 500,
    "text": "- A load no longer makes the Mac read your old world back from memory just to throw it away. (PR #780)",
    "status": "from memory"
   },

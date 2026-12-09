@@ -24,6 +24,7 @@ These pages describe what the code does on `main`, not what the design docs plan
 | [training.md](training.md) | The practice week per level, time budgets, plans, who teaches, how training becomes growth |
 | [flaws-and-tools.md](flaws-and-tools.md) | The 56 flaws and tools: where they come from, how a year changes them, each one's situation in the engine, the stress return, the tape's tags, counts by stage |
 | [injuries.md](injuries.md) | Injury odds in games and practice, what reads them, types and lengths, recovery, carry-over |
+| [infractions.md](infractions.md) | The infractions rule book: every rule by level and era (NCAA, the College Sports Commission, state associations, the NFL), who it binds, its level in each era, the NCAA's process by era, the pending changes, the real targets and `infractions_check` |
 | [nfl.md](nfl.md) | The living NFL: contracts, the cap, free agency, tags, trades, waivers, retirement, honors |
 | [inbox.md](inbox.md) | The inbox: where a message comes from, what makes it "Needs you", the college seat's writers (the portal, the recruiting trail, signing days, NIL answers, the trainers, the coaching carousel, polls, selection day, honors, NCAA letters, practice cases) |
 | [people.md](people.md) | Personality, morale, relationships, chemistry, talks, life off the field, media, fame and Aura, ethnicity by position and level |
