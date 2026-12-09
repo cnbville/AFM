@@ -1908,7 +1908,7 @@ pub const HELPER_REACH: f64 = 1.6;
 const BLOCK_BEND: f64 = 20.0;
 
 /// The edge as a block reads it (`BLOCK_BEND`).
-fn bend(edge: f64) -> f64 {
+pub(crate) fn bend(edge: f64) -> f64 {
     edge.signum() * BLOCK_BEND * (1.0 + edge.abs() / BLOCK_BEND).ln()
 }
 

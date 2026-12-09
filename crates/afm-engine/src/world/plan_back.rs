@@ -26,6 +26,7 @@ use crate::game::roster::IFS;
 use crate::game::sheet;
 use crate::game::stats::{GameStats, PlayRecord, PlayType};
 use crate::tendencies::Instruction;
+use crate::text::upper_first;
 use crate::training::seat::{SHEET, SheetKind, SheetPlay};
 use crate::world::folk::noun;
 
@@ -291,7 +292,7 @@ impl Nums {
 
 fn box_name(k: u8) -> String {
     let (base, hash) = sheet::split(k);
-    let name = SHEET.get(base as usize).copied().unwrap_or("the sheet").to_lowercase();
+    let name = crate::text::lower(SHEET.get(base as usize).copied().unwrap_or("the sheet"));
     match hash {
         1 => format!("{name} on the left hash"),
         2 => format!("{name} on the right hash"),
@@ -447,7 +448,7 @@ fn line(s: &GameStats, mine: usize, c: &Change, k: &Kind, ctx: Ctx) -> Line {
                 let first = ordinal(plays[0].n);
                 format!(
                     "{} {} {} in {bx}, first on the {first} snap of the game.",
-                    cap(verb),
+                    upper_first(verb),
                     n.snaps,
                     noun(n.snaps, "time")
                 )
@@ -499,9 +500,9 @@ fn line(s: &GameStats, mine: usize, c: &Change, k: &Kind, ctx: Ctx) -> Line {
             let n = Nums::of(plays.iter().copied(), mine);
             set(&mut l, &n);
             l.came = if n.snaps == 0 {
-                format!("{} never came up.", cap(&bx))
+                format!("{} never came up.", upper_first(&bx))
             } else {
-                format!("{} came up {} {} without it.", cap(&bx), n.snaps, noun(n.snaps, "time"))
+                format!("{} came up {} {} without it.", upper_first(&bx), n.snaps, noun(n.snaps, "time"))
             };
             l.view = Some(if why.is_empty() {
                 "I had it on there for a reason.".to_string()
@@ -512,7 +513,7 @@ fn line(s: &GameStats, mine: usize, c: &Change, k: &Kind, ctx: Ctx) -> Line {
         Kind::IfOn(k) | Kind::IfOff(k) => {
             l.kind = "if";
             let (when, then) = IFS[*k as usize % IFS.len()];
-            let line = format!("“{}: {}”", when, then.to_lowercase());
+            let line = format!("“{}: {}”", when, crate::text::lower(then));
             let fired = s.fired.iter().find(|f| f.0 as usize == mine && f.1 == *k).copied();
             if matches!(c.kind, Kind::IfOn(_)) {
                 l.what = format!("You put on the line {line}");
@@ -547,7 +548,7 @@ fn line(s: &GameStats, mine: usize, c: &Change, k: &Kind, ctx: Ctx) -> Line {
         Kind::Order(id, k) => {
             l.kind = "order";
             let ins = ORDERS.get(*k as usize).map(|o| o.0).unwrap_or(Instruction::WrapUp);
-            l.what = format!("You told #{id}: {}", lower(&ins.label()));
+            l.what = format!("You told #{id}: {}", crate::text::lower_first(&ins.label()));
             let (n, words) = order_line(s, mine, *id, ins);
             if let Some(n) = n {
                 set(&mut l, &n);
@@ -557,16 +558,6 @@ fn line(s: &GameStats, mine: usize, c: &Change, k: &Kind, ctx: Ctx) -> Line {
         Kind::Rules(..) => {}
     }
     l
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
-fn lower(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_lowercase().collect::<String>() + c.as_str())
 }
 
 /// His reason as the end of "I had it in because it ...": most reasons
@@ -959,8 +950,11 @@ fn rule_lines(s: &GameStats, mine: usize, from: &GameRules, to: &GameRules) -> V
     }
     if from.timeouts != to.timeouts {
         let left = s.timeouts_left.map(|h| h[mine]);
-        let what =
-            format!("{} for this game (standing: {})", cap(timeout_words(to.timeouts)), timeout_words(from.timeouts));
+        let what = format!(
+            "{} for this game (standing: {})",
+            upper_first(timeout_words(to.timeouts)),
+            timeout_words(from.timeouts)
+        );
         push(what, format!("Timeouts left at the half: {}; at the end: {}.", left[0], left[1]), None);
     }
     if from.four != to.four {
@@ -984,7 +978,8 @@ fn rule_lines(s: &GameStats, mine: usize, from: &GameRules, to: &GameRules) -> V
     if from.tempo != to.tempo {
         let snaps: Vec<&PlayRecord> = ours.iter().copied().filter(|r| scrimmage(r)).collect();
         let hurry: Vec<&PlayRecord> = snaps.iter().copied().filter(|r| r.hurry).collect();
-        let what = format!("{} for this game (standing: {})", cap(tempo_words(to.tempo)), tempo_words(from.tempo));
+        let what =
+            format!("{} for this game (standing: {})", upper_first(tempo_words(to.tempo)), tempo_words(from.tempo));
         let came = format!("No huddle on {} of {} {}.", hurry.len(), snaps.len(), noun(snaps.len(), "snap"));
         let n = (!hurry.is_empty()).then(|| Nums::of(hurry.into_iter(), mine));
         push(what, came, n);

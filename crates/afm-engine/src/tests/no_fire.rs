@@ -64,7 +64,7 @@ fn an_nfl_owner_would_fire_you_but_the_override_keeps_you() {
             w.coaches[c].job.as_mut().unwrap().since = year - 4;
             w.coaches[c].recent = vec![-0.4, -0.4];
             w.nfl[t].win_share = vec![0.0, 0.0];
-            w.nfl[t].owner = 1.0;
+            w.clubs[t].office.owner.patience = 0.0;
             assert_eq!(w.coaches[c].job.unwrap().employer, Employer::Nfl(t));
             (w, c)
         },

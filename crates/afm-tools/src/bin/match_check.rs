@@ -803,7 +803,7 @@ fn main() {
         // [rushing yards, carries, receiving yards, catches, passing yards,
         // passing touchdowns, interceptions thrown, rushing and receiving
         // touchdowns, tackles, sacks, tackles for loss, interceptions].
-        type Lines = HashMap<u32, [f64; 13]>;
+        type Lines = HashMap<u32, [f64; 15]>;
         let mut cur: HashMap<usize, (usize, usize, Lines)> = HashMap::new();
         let mut done: Vec<(usize, Lines)> = Vec::new();
         for (g, r) in results.iter().enumerate() {
@@ -825,6 +825,8 @@ fn main() {
                     v[10] += l.sacks;
                     v[11] += l.tfl;
                     v[12] += l.ints as f64;
+                    v[13] += l.targets as f64;
+                    v[14] += l.routes as f64;
                 }
                 e.0 += 1;
                 if e.0 == len {
@@ -840,7 +842,7 @@ fn main() {
             (0..years).filter(|&y| done.iter().filter(|d| d.0 == y).count() == teams.len()).collect();
         let lines = |y: usize| done.iter().filter(move |d| d.0 == y).flat_map(|d| d.1.iter());
         let ny = full.len().max(1) as f64;
-        let count = |f: &dyn Fn(&u32, &[f64; 13]) -> bool| {
+        let count = |f: &dyn Fn(&u32, &[f64; 15]) -> bool| {
             full.iter().map(|&y| lines(y).filter(|(id, v)| f(id, v)).count()).sum::<usize>() as f64 / ny
         };
         let is = |id: &u32, p: P| pos.get(id) == Some(&p);
@@ -875,6 +877,151 @@ fn main() {
             pct(recv, 0.99),
             lead_rec,
         );
+        // How a team's catches spread between its men (audit item 8): each
+        // team season's men ranked by their targets and, apart, by their
+        // receiving yards, each rank's share of the team's and of its top
+        // five's (the fair read here, where the same starters play every
+        // game and nobody's backup catches a ball), the groups' shares, the
+        // position of its most targeted man and the top man's share at the
+        // 10th, 50th and 90th percentiles, against cfbfastR's FBS and
+        // nflverse's NFL 2022-24 (`receiver_shares.json`).
+        {
+            let real: Value =
+                serde_json::from_str(include_str!("../../../../data/real-world/receiver_shares.json")).unwrap();
+            let real = &real[if level == Level::NFL { "nfl" } else { "fbs" }];
+            let real_list = |k: &str| {
+                real[k].as_array().map_or(String::new(), |a| {
+                    a.iter().map(|x| format!("{:.1}", x.as_f64().unwrap_or(0.0))).collect::<Vec<_>>().join(" / ")
+                })
+            };
+            let real_of = |path: &[&str]| path.iter().fold(real, |v, k| &v[*k]).as_f64().unwrap_or(0.0);
+            // [targets, yards] by rank of the team, by rank of the top five,
+            // by group; the most targeted man's group; the top man's shares.
+            let mut rank = [[0.0f64; 5]; 2];
+            let mut rank5 = [[0.0f64; 5]; 2];
+            let mut group = [[0.0f64; 3]; 2];
+            let mut first = [0.0f64; 4];
+            let mut tops: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+            let mut n = 0.0f64;
+            let kind = |id: &u32| match pos.get(id) {
+                Some(P::WR) => 0,
+                Some(P::TE) => 1,
+                Some(P::RB) => 2,
+                _ => 3,
+            };
+            for d in done.iter().filter(|d| full.contains(&d.0)) {
+                if d.1.values().map(|v| v[13]).sum::<f64>() < 150.0 {
+                    continue;
+                }
+                for (w, col) in [13usize, 2].into_iter().enumerate() {
+                    let mut men: Vec<(f64, u32)> = d.1.iter().map(|(id, v)| (v[col], *id)).collect();
+                    men.sort_by(|a, b| b.0.total_cmp(&a.0));
+                    let all: f64 = men.iter().map(|x| x.0).sum::<f64>().max(1.0);
+                    let top5: f64 = men.iter().take(5).map(|x| x.0).sum::<f64>().max(1.0);
+                    for k in 0..5 {
+                        let x = men.get(k).map_or(0.0, |m| m.0);
+                        rank[w][k] += x / all;
+                        rank5[w][k] += x / top5;
+                    }
+                    for (x, id) in &men {
+                        if kind(id) < 3 {
+                            group[w][kind(id)] += x / all;
+                        }
+                    }
+                    tops[w].push(men.first().map_or(0.0, |m| m.0) / all);
+                    if w == 0 {
+                        first[men.first().map_or(3, |m| kind(&m.1))] += 1.0;
+                    }
+                }
+                n += 1.0;
+            }
+            let n = n.max(1.0);
+            let pc = |a: &[f64]| a.iter().map(|x| format!("{:.1}", 100.0 * x / n)).collect::<Vec<_>>().join(" / ");
+            for (w, (word, key)) in [("targets", "targets"), ("receiving yards", "yards")].into_iter().enumerate() {
+                println!(
+                    "a team's {word} by rank {} (real {}) | of its top five {} (real {}) | the top man's share 10th / 50th / 90th percentile {:.1} / {:.1} / {:.1} (real {:.1} / {:.1} / {:.1}) | receivers / tight ends / backs {} (real {:.1} / {:.1} / {:.1})",
+                    pc(&rank[w]),
+                    real_list(&format!("{key}_by_rank")),
+                    pc(&rank5[w]),
+                    real_list(&format!("{key}_top5")),
+                    100.0 * pct(tops[w].clone(), 0.1),
+                    100.0 * pct(tops[w].clone(), 0.5),
+                    100.0 * pct(tops[w].clone(), 0.9),
+                    real_of(&["top_share", key, "p10"]),
+                    real_of(&["top_share", key, "p50"]),
+                    real_of(&["top_share", key, "p90"]),
+                    pc(&group[w]),
+                    real_of(&["groups", key, "WR"]),
+                    real_of(&["groups", key, "TE"]),
+                    real_of(&["groups", key, "RB"]),
+                );
+            }
+            println!(
+                "its most targeted man a receiver / tight end / back {} (real {:.0} / {:.0} / {:.0})",
+                first[..3].iter().map(|x| format!("{:.0}", 100.0 * x / n)).collect::<Vec<_>>().join(" / "),
+                real_of(&["first", "WR"]),
+                real_of(&["first", "TE"]),
+                real_of(&["first", "RB"]),
+            );
+            // Who the catches go to: each team's receivers, tight ends and
+            // backs with 50+ routes, ranked as receivers on one scale (the
+            // feed's ratings about the level's typical wide receiver,
+            // `receiving_ability`): their share of the team's targets,
+            // targets a route, how far apart they read and their groups.
+            let edge: HashMap<u32, f64> = teams
+                .iter()
+                .flat_map(|t| {
+                    t.players.iter().map(|p| (p.id, afm_engine::game::scrimmage::receiving_ability(level, p)))
+                })
+                .collect();
+            let mut tg = [0.0f64; 5];
+            let mut rt = [0.0f64; 5];
+            let mut gap = [0.0f64; 4];
+            let mut kinds = [[0.0f64; 3]; 5];
+            let mut m = 0.0f64;
+            for d in done.iter().filter(|d| full.contains(&d.0)) {
+                let mut men: Vec<(f64, &[f64; 15], usize)> =
+                    d.1.iter()
+                        .filter(|(_, v)| v[14] >= 50.0)
+                        .filter_map(|(id, v)| {
+                            let k = match pos.get(id)? {
+                                P::WR => 0,
+                                P::TE => 1,
+                                P::RB => 2,
+                                _ => return None,
+                            };
+                            Some((edge.get(id).copied().unwrap_or(0.0), v, k))
+                        })
+                        .collect();
+                if men.len() < 5 {
+                    continue;
+                }
+                men.sort_by(|a, b| b.0.total_cmp(&a.0));
+                let all: f64 = d.1.values().map(|v| v[13]).sum::<f64>().max(1.0);
+                for k in 0..5 {
+                    tg[k] += men[k].1[13] / all;
+                    rt[k] += men[k].1[13] / men[k].1[14].max(1.0);
+                    kinds[k][men[k].2] += 1.0;
+                }
+                for k in 0..4 {
+                    gap[k] += men[k].0 - men[k + 1].0;
+                }
+                m += 1.0;
+            }
+            let m = m.max(1.0);
+            let row = |a: &[f64]| a.iter().map(|x| format!("{:.3}", x / m)).collect::<Vec<_>>().join(" / ");
+            println!(
+                "by receiving read, best to 5th (men with 50+ routes): share of targets {} | targets a route {} | points between them {} | WR/TE/RB {}",
+                row(&tg),
+                row(&rt),
+                row(&gap),
+                kinds
+                    .iter()
+                    .map(|k| format!("{:.0}/{:.0}/{:.0}", 100.0 * k[0] / m, 100.0 * k[1] / m, 100.0 * k[2] / m))
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            );
+        }
         // The year's leaders and the men at the top of each line (audit item
         // 7: a high school season's national leaders, as MaxPreps keeps
         // them): the best, the 10th best and the 100th best season a year.
@@ -6627,6 +6774,24 @@ fn gaps_counts(
         share(&|x| x >= 14),
         share(&|x| x >= 21)
     );
+    // The key numbers (realism audit item 19): games by the final margin,
+    // against FBS against FBS 2014-2025 (`college_history.json`,
+    // `fbs_margin_table`) at a college level.
+    {
+        let hist: Value =
+            serde_json::from_str(include_str!("../../../../data/real-world/college_history.json")).unwrap();
+        let real = &hist["fbs_margin_table"]["share_by_final_margin"];
+        let cells: Vec<String> = (0..=17)
+            .map(|m| {
+                let r = if level.is_college() { real[m.to_string()].as_f64() } else { None };
+                match r {
+                    Some(r) => format!("{m} {:.3} ({r:.3})", share(&|x| x == m)),
+                    None => format!("{m} {:.3}", share(&|x| x == m)),
+                }
+            })
+            .collect();
+        println!("final margins (real FBS 2014-25): {}", cells.join(", "));
+    }
     println!("injuries a team game by position (all / 1+ week / plays on):");
     let mut tot = [0.0f64; 3];
     for e in inj.values() {

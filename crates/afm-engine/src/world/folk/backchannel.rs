@@ -224,6 +224,45 @@ fn price(w: &World, i: usize, from: usize, label: i32) -> (u8, f64) {
     }
 }
 
+/// The rule a paid exit of a kind breaks on a day, from the book: only the
+/// premium (kind 1), a collective's money on his NIL deal before he is in
+/// the portal so his school points him to the buyer. That is NIL used as an
+/// inducement to transfer until July 2025 (the interim NIL policy and the
+/// May 2022 booster guidance), then a deal NIL Go never cleared. The others
+/// break none: the school he goes to pays his revenue-share buyout under its
+/// own cap (the House settlement's rules, the Commission overseeing them),
+/// a first call once he is in the portal is anyone's to make, and before
+/// October 2018 his school's permission to contact could name one school.
+pub(crate) fn exit_rule(kind: u8, d: Date) -> Option<RuleId> {
+    if kind != 1 {
+        return None;
+    }
+    [RuleId::NilInducement, RuleId::UnclearedDeal]
+        .into_iter()
+        .find(|&r| crate::calendar::infractions::rule(r).in_force(d))
+}
+
+/// Keeps a paid exit as an act at the buyer when its era's rules make it
+/// one (`exit_rule`): who made the deal, the player, the money, the
+/// collective that paid and whoever sold him. Nothing finds it yet; it waits
+/// for the knowers (lane IF3), so no result changes.
+fn keep_exit(w: &mut World, kind: u8, cost: f64, id: u32, to: usize, by: Party, seller: Option<Party>) {
+    let Some(rule) = exit_rule(kind, w.today) else { return };
+    let mut a = infractions::Act::new(w, rule, Org::Program(to), by);
+    a.other = Some(Party::Player(id));
+    a.head = w.programs[to].head_coach;
+    if by != Party::Collective(to) {
+        a.there.push(Party::Collective(to));
+    }
+    a.there.extend(seller);
+    a.dollars = cost;
+    a.what = vec![format!(
+        "{} from the collective on his NIL deal before he entered the portal, so his school would steer him",
+        money(cost)
+    )];
+    infractions::act(w, a);
+}
+
 /// The winter window's first day after a season.
 fn winter_open(w: &World, season: i32) -> Option<Date> {
     let rule = w.changes.rules(season).transfer;
@@ -266,10 +305,15 @@ pub(crate) fn ai_head_starts(w: &mut World, movers: &[usize], label: i32) {
             })
             .max_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, to)) = best else { continue };
-        let (_, cost) = price(w, i, from, label);
+        let (kind, cost) = price(w, i, from, label);
         let c = &mut w.programs[to].collective;
         c.budget = (c.budget - cost).max(0.0);
         w.folk.backchannel.sold.push(Sold { player: id, from, to, label, bond: HEAD_START, ghost: false });
+        // The buyer's head coach made the deal; with the job open, its
+        // collective did on its own.
+        let by = w.programs[to].head_coach.map_or(Party::Collective(to), Party::Coach);
+        let seller = w.programs[from].head_coach.map(Party::Coach);
+        keep_exit(w, kind, cost, id, to, by, seller);
     }
 }
 
@@ -407,14 +451,18 @@ fn c15_open(w: &mut World, s: &mut Scene) {
         _ => true,
     };
     let deal = if cost > 0.0 { format!("Pay {}", money(cost)) } else { "Take the deal".into() };
+    // A deal that breaks a rule says so first (`exit_rule`).
+    let hint = match exit_rule(kind, w.today) {
+        Some(RuleId::NilInducement) => {
+            "A head start, but paying him before the portal is NIL used to land a transfer. He, his school and your collective know it."
+        }
+        Some(_) => {
+            "A head start, but paying him before the portal is a deal NIL Go never cleared. He, his school and your collective know it."
+        }
+        None => "A head start and a clean exit. He still picks.",
+    };
     if can_pay {
-        s.pick(
-            151,
-            format!("\"We'll do it.\" ({deal})"),
-            "Deal",
-            "warm",
-            "A head start and a clean exit. He still picks.",
-        );
+        s.pick(151, format!("\"We'll do it.\" ({deal})"), "Deal", "warm", hint);
     }
     s.pick(
         152,
@@ -489,6 +537,13 @@ fn c15_answer(w: &mut World, s: &mut Scene, code: u32) {
             let ghost = code == 153;
             w.folk.backchannel.sold.push(Sold { player: id, from: p, to: j, label, bond: HEAD_START, ghost });
             let _ = crate::world::front_office::college::head_start(w, id);
+            // Who sold him: the athletic director or the head coach who
+            // called.
+            let seller = match k.map(|k| &w.folk.network.contacts[k]) {
+                Some(x) => x.other.map(Party::Contact).or_else(|| x.coach_id().map(Party::Coach)),
+                None => w.programs[p].head_coach.map(Party::Coach),
+            };
+            keep_exit(w, kind, cost, id, j, Party::You, seller);
             warm(w, 0.03);
             s.outcome.push(match kind {
                 0 => format!("You paid {school} {} for {name}'s buyout. You'll have the first call.", money(cost)),
@@ -970,7 +1025,7 @@ pub(crate) fn c20_open(w: &mut World, s: &mut Scene) {
         format!(
             "Coach, I'll be straight with you. I've coached {} since he was a freshman. Put me on your staff, coaching {}, and he comes with me.",
             player_link(w, i),
-            g.name().to_lowercase()
+            crate::text::lower(g.name())
         ),
         None,
     );
@@ -988,7 +1043,7 @@ pub(crate) fn c20_open(w: &mut World, s: &mut Scene) {
     let cost = holder.map_or("The spot is open.".to_string(), |h| format!("{h} loses his job to make room."));
     s.pick(
         87,
-        format!("\"You're hired. Coach our {}.\"", g.name().to_lowercase()),
+        format!("\"You're hired. Coach our {}.\"", crate::text::lower(g.name())),
         "Hire him",
         "warm",
         &format!("{cost} The kid decides for himself."),

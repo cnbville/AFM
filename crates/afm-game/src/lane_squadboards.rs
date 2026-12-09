@@ -17,6 +17,7 @@ pub mod projected;
 pub mod roster;
 pub mod shape;
 
+use afm_engine::text::upper_first;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -226,7 +227,7 @@ pub(crate) fn class_full(w: &World, p: &Person) -> String {
             return other.to_string();
         }
     };
-    if rs { format!("Redshirt {base}") } else { cap(base) }
+    if rs { format!("Redshirt {base}") } else { upper_first(base) }
 }
 
 pub(crate) fn ordinal(n: u32) -> String {
@@ -237,11 +238,6 @@ pub(crate) fn ordinal(n: u32) -> String {
         _ => "th",
     };
     format!("{n}{s}")
-}
-
-pub(crate) fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 /// Your team's kept games at its level, oldest first, with your side.

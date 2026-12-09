@@ -209,7 +209,7 @@ fn campus_view(w: &World) -> Reply {
         for (name, mask, lv) in &building_masks {
             if mask & r.bit() != 0 {
                 target = target.max(after(p, r, lv[r as usize] as f64));
-                note = Some(format!("moves to the {}", name.to_lowercase()));
+                note = Some(format!("moves to the {name}"));
             }
         }
         json!({
@@ -315,7 +315,7 @@ fn campus_view(w: &World) -> Reply {
     let next = if let Some(b) = buildings.first() {
         format!(
             "The {} opens for the {} season.{}",
-            b["name"].as_str().unwrap_or("building").to_lowercase(),
+            b["name"].as_str().unwrap_or("building"),
             b["opens"],
             if p.campus.in_temporary_space() { " Until then the team works without the rooms it moves." } else { "" }
         )

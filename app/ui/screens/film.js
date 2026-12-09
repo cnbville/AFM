@@ -488,7 +488,7 @@ Object.assign(CORE_MORE, {
     const id = Number(el.dataset.id);
     const k = keep("frq:" + id, {});
     const mode = frMode(el.dataset.mode);
-    frDo(el, "film_open", { id, mode, cut: k.cut, ask: k.q }, (r) => go("film", mode === "quick" || !r.open ? { report: "last" } : { id }));
+    return frDo(el, "film_open", { id, mode, cut: k.cut, ask: k.q }, (r) => go("film", mode === "quick" || !r.open ? { report: "last" } : { id }));
   },
   // From his report: the same session again, straight in (Cain 2026-11-04):
   // the same cut-up, question and length, so a quick watch repeats quick
@@ -496,7 +496,7 @@ Object.assign(CORE_MORE, {
   fragain: (el) => {
     const id = Number(el.dataset.id);
     const mode = frMode(el.dataset.mode);
-    frDo(el, "film_open", { id, mode, cut: el.dataset.cut, ask: el.dataset.ask || undefined }, (r) => go("film", mode === "quick" || !r.open ? { report: "last" } : { id }));
+    return frDo(el, "film_open", { id, mode, cut: el.dataset.cut, ask: el.dataset.ask || undefined }, (r) => go("film", mode === "quick" || !r.open ? { report: "last" } : { id }));
   },
   fropp: (el) => frDo(el, "film_opp", { date: Number(el.dataset.date), home: Number(el.dataset.home), away: Number(el.dataset.away), mode: el.dataset.mode }, (r) => go("film", r.open ? {} : { report: "last" })),
   frplay: (el) => frDo(el, "film_snap", {}),
@@ -519,6 +519,6 @@ Object.assign(CORE_MORE, {
   frcampclose: (el) => frDo(el, "camp_close", {}, () => go("film", {})),
   frtcamp: (el) => {
     const s = (el.closest(".fm-item") || document).querySelector('[data-fr="tcamp"]');
-    frDo(el, "team_camp", { program: Number(s && s.value) });
+    return frDo(el, "team_camp", { program: Number(s && s.value) });
   },
 });

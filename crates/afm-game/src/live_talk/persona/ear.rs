@@ -756,12 +756,9 @@ pub fn ask_phrase(words: &str) -> String {
             .unwrap_or(rest);
         s = format!("{to}{rest}");
     }
-    let mut c = s.chars();
-    match c.next() {
-        // "I" stays as it is; anything else reads on from "He agreed to".
-        Some(f) if !s.starts_with("I ") => f.to_lowercase().chain(c).collect(),
-        _ => s,
-    }
+    // "I" and a name stay as they are; anything else reads on from "He
+    // agreed to".
+    afm_engine::text::lower_first(&s)
 }
 
 /// What the coach wants more of from him, as what he's asked to give.

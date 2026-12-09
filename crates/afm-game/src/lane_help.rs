@@ -28,12 +28,13 @@ use afm_engine::calendar::Date;
 use afm_engine::level_rating::{LevelGroup, among};
 use afm_engine::player::{DevelopmentEvent as E, Level, PlayingTime};
 use afm_engine::positions::Position;
+use afm_engine::text::upper_first;
 use afm_engine::world::program::GradeCat;
 use afm_engine::world::staff_read::{self as sr, Job};
 use afm_engine::world::{Stage, World, season_group};
 use serde_json::{Value, json};
 
-use crate::lane_squadboards::{cap, families, first_last, health, key_attrs, mid};
+use crate::lane_squadboards::{families, first_last, health, key_attrs, mid};
 use crate::reads::{self, Read};
 use crate::views::{self, TeamRef};
 use crate::{Game, Reply};
@@ -455,7 +456,7 @@ pub(crate) fn last_year(w: &World, i: usize, a: Attr, now: (u8, u8), own: bool) 
             None,
             format!(
                 "Your staff kept his {} work at {m} at the end of the {season} season; it reads {:.0} today.",
-                name.to_lowercase(),
+                afm_engine::text::lower(name),
                 fam_now.unwrap_or(m as f64)
             ),
             d,
@@ -463,7 +464,7 @@ pub(crate) fn last_year(w: &World, i: usize, a: Attr, now: (u8, u8), own: bool) 
     } else {
         return Some(json!({
             "word": "No read kept",
-            "line": format!("Your staff kept no read of his {} at the end of the {season} season.", a.label().to_lowercase()),
+            "line": format!("Your staff kept no read of his {} at the end of the {season} season.", afm_engine::text::lower(a.label())),
             "why": reasons(w, i, a, last.wt),
             "season": season,
         }));
@@ -543,7 +544,7 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
         v.push(format!("He is {age}, still in the years it grows fastest"));
     }
     if let Some(h) = row {
-        let role = views::role_words(h.playing_time).to_lowercase();
+        let role = afm_engine::text::lower(views::role_words(h.playing_time));
         if pr.experience >= 0.3 || matches!(h.playing_time, PlayingTime::Redshirt | PlayingTime::Backup) {
             v.push(format!("A {role}'s snaps last season"));
         }
@@ -729,7 +730,7 @@ fn chart_keeper(w: &World, pos: Position) -> Option<(String, String)> {
             })
         })
         .or_else(|| ms.iter().find(|m| m.job == Job::Coach(Role::HeadCoach)))?;
-    Some((pick.name.clone(), pick.title.to_lowercase()))
+    Some((pick.name.clone(), afm_engine::text::lower(&pick.title)))
 }
 
 /// "Why is he here?" for one depth chart spot (board 37): who put the
@@ -800,11 +801,11 @@ pub(crate) fn why_here(
         let (_, words) = health(w, k);
         why.push((
             format!("{} is out", w.people[k].name),
-            format!("{}. The chart skips a player who is out.", cap(&words)),
+            format!("{}. The chart skips a player who is out.", upper_first(&words)),
         ));
     } else if let Some(&(_, k)) = pool.iter().find(|&&(m, k)| m > ma + 1.0 && health(w, k).0 == "limited") {
         let (_, words) = health(w, k);
-        why.push((format!("{} is limited", w.people[k].name), format!("{}.", cap(&words))));
+        why.push((format!("{} is limited", w.people[k].name), format!("{}.", upper_first(&words))));
     }
     // 2. The read at the spot.
     match next {
@@ -835,7 +836,7 @@ pub(crate) fn why_here(
             if let Some((d, x)) = best.filter(|b| b.0 >= 3.0) {
                 let _ = d;
                 why.push((
-                    format!("Ahead on {}", x.label().to_lowercase()),
+                    format!("Ahead on {}", afm_engine::text::lower(x.label())),
                     format!("{} {} to {}'s {}.", x.label(), rr(get(&ea, x)), last_name(w, b), rr(get(&eb, x))),
                 ));
             }
@@ -864,7 +865,7 @@ pub(crate) fn why_here(
     if g > 0 {
         why.push((
             "In practice".to_string(),
-            format!("{} this block, on his position coach's chart.", cap(practice_words(g))),
+            format!("{} this block, on his position coach's chart.", upper_first(practice_words(g))),
         ));
     }
     if let Some(PlayingTime::Starter) = pa.last_role {
@@ -1014,7 +1015,7 @@ pub(crate) fn weak_spots(w: &World, t: TeamRef) -> Vec<(Position, String)> {
 pub(crate) fn note_writer(w: &World, pos: Position) -> Option<(String, String)> {
     let (n, title) = chart_keeper(w, pos)?;
     let you = w.career.as_ref().map(|c| w.coaches[c.coach].name.clone());
-    (Some(&n) != you.as_ref()).then(|| (n, cap(&title)))
+    (Some(&n) != you.as_ref()).then(|| (n, upper_first(&title)))
 }
 
 // ---------- H6: why a recruit chose, why a mood fell ----------
@@ -1189,7 +1190,7 @@ pub(crate) fn mood_dips(w: &World, t: TeamRef, d: Date) -> Vec<(usize, Vec<Strin
         let week: Vec<&(Date, String, f32)> = rs.iter().filter(|x| x.0 < d && x.0 >= d.add(-7)).collect();
         let fell: f32 = week.iter().map(|x| x.2).sum();
         if fell <= -0.08 {
-            let why: Vec<String> = week.iter().filter(|x| x.2 < 0.0).take(3).map(|x| cap(&x.1)).collect();
+            let why: Vec<String> = week.iter().filter(|x| x.2 < 0.0).take(3).map(|x| upper_first(&x.1)).collect();
             out.push((k, why));
         }
     }
@@ -1245,7 +1246,7 @@ pub(crate) fn portal_why(w: &World, i: usize, said: &str) -> Vec<String> {
         v.push(format!("{} last season", views::role_words(r)));
     }
     let rs = afm_engine::world::folk::talks::reasons(w, p.player.id);
-    v.extend(rs.iter().filter(|x| x.2 < 0.0).take(2).map(|x| cap(&x.1)));
+    v.extend(rs.iter().filter(|x| x.2 < 0.0).take(2).map(|x| upper_first(&x.1)));
     if p.stage == Stage::College && p.college_seasons >= 3 {
         v.push(format!("{} seasons in: a graduate's last chance to play somewhere", p.college_seasons));
     }

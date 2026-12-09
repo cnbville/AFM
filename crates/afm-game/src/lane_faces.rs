@@ -20,6 +20,7 @@
 //! first save. Pictures travel to the page as data URLs (the Mac app has
 //! one `call` command and no file server).
 
+use afm_engine::text::upper_first;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -527,12 +528,12 @@ pub fn prompt(w: &World, p: &Person, f: &Face) -> String {
     } else {
         ""
     };
-    s.push_str(&format!(" {}, {}.{fat}", capital(skin_words(g.darkness)), g.eye.phrase()));
-    s.push_str(&format!(" {}.", capital(&a.hair_words(g))));
-    s.push_str(&format!(" {}.", capital(&a.beard_words(g))));
+    s.push_str(&format!(" {}, {}.{fat}", upper_first(skin_words(g.darkness)), g.eye.phrase()));
+    s.push_str(&format!(" {}.", upper_first(&a.hair_words(g))));
+    s.push_str(&format!(" {}.", upper_first(&a.beard_words(g))));
     let marks = a.marks_words(g);
     if !marks.is_empty() {
-        s.push_str(&format!(" {}.", capital(&marks.join(", "))));
+        s.push_str(&format!(" {}.", upper_first(&marks.join(", "))));
     }
     if let Some(t) = team {
         let [c1, c2] = team_colors(w, t);
@@ -549,14 +550,6 @@ pub fn prompt(w: &World, p: &Person, f: &Face) -> String {
         " Head and shoulders, facing the camera, {expr}. Plain dark grey studio backdrop, soft key light from the left with gentle shadow on the right cheek, sharp focus, natural skin texture, photorealistic, 4:5 portrait."
     ));
     s
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
 }
 
 // --- Faces for the screens ------------------------------------------------------------------------
@@ -653,8 +646,8 @@ fn face(g: &mut Game, args: &Value) -> Reply {
         "drawn_on": drawn_on(g),
         "spec": spec,
         "looks": {
-            "hair": capital(&a.hair_words(gn)),
-            "beard": capital(&a.beard_words(gn)),
+            "hair": upper_first(&a.hair_words(gn)),
+            "beard": upper_first(&a.beard_words(gn)),
             "marks": a.marks_words(gn),
             "build": a.build.word(),
             "skin": skin_words(gn.darkness),

@@ -118,7 +118,8 @@ fn moments_come_only_from_what_is_true() {
             seen += 1;
             let p = &w.people[m.who];
             assert_eq!(p.player.id, m.id);
-            assert!(h.place.eyes().contains(&m.eye), "{:?} not at {:?}", m.eye, h.place);
+            // A drop-by comes to your door himself (lane CD2).
+            assert!(h.place.eyes().contains(&m.eye) || m.cause == Cause::DropBy, "{:?} not at {:?}", m.eye, h.place);
             let true_now = match m.cause {
                 Cause::Life(e) => w.folk.life.events.iter().any(|x| x.id == m.id && x.event == e),
                 Cause::Grades => p.bg.gpa < building::BEHIND,
@@ -127,6 +128,7 @@ fn moments_come_only_from_what_is_true() {
                     let (_, c, e) = day.parts();
                     (a, b) == (c, e)
                 }
+                Cause::DropBy => h.place.door().is_some(),
                 // Nothing else was set on these men.
                 other => panic!("{other:?} was never true"),
             };
