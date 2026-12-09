@@ -2548,6 +2548,39 @@ fn main() {
             let s: Vec<String> = row.iter().map(|v| format!("{:.3}", *v as f64 / t)).collect();
             println!("  QB choice {cn}: {}", s.join(" "));
         }
+        // The read thrown as FTN charts it (engine gaps item 15): by why he
+        // chose him, frozen when he decided, and the thrown man's place in
+        // the progression; out of the pocket in the drill apart.
+        let rt: Vec<f64> = afm_engine::game::scrimmage::READ_THROWN
+            .iter()
+            .map(|x| x.load(std::sync::atomic::Ordering::Relaxed) as f64)
+            .collect();
+        let all = rt.iter().sum::<f64>().max(1.0);
+        println!(
+            "  read thrown (share of throws, screens out), by why down and his place in the reads across: 1st 2nd 3rd 4th+ none"
+        );
+        for (k, n) in
+            ["read 1", "read 2", "read 3", "read 4+", "any open late", "checkdown", "forced"].iter().enumerate()
+        {
+            for (part, tag) in [(0, "pocket"), (7, "drill")] {
+                let row = &rt[(part + k) * 5..(part + k) * 5 + 5];
+                if row.iter().sum::<f64>() > 0.0 {
+                    let s: Vec<String> = row.iter().map(|v| format!("{:.3}", v / all)).collect();
+                    println!("    {n:<14} {tag:<6} {}", s.join(" "));
+                }
+            }
+        }
+        // FTN's classes: his first read, a later one, after his reads ran
+        // out in the pocket (the late open man, the checkdown, the forced
+        // ball), and the scramble drill.
+        let rows = |k: std::ops::Range<usize>| k.map(|r| rt[r * 5..r * 5 + 5].iter().sum::<f64>()).sum::<f64>() / all;
+        println!(
+            "  read thrown as FTN charts it: first read {:.3}, a later read {:.3}, after his reads (checkdown) {:.3}, scramble drill {:.3} (FTN 2022-24 with designed throws out: 0.592, 0.136, 0.164, 0.109)",
+            rows(0..1),
+            rows(1..4),
+            rows(4..7),
+            rows(7..14)
+        );
         let sd: Vec<u64> = afm_engine::game::scrimmage::THROW_SD
             .iter()
             .map(|x| x.load(std::sync::atomic::Ordering::Relaxed))
