@@ -225,7 +225,8 @@ fn the_punt_team_carries_no_linemen() {
                 // snap (`Side::snapper`), most often a center: that one
                 // lineman is the stand-in real teams use, not the unit.
                 let snapper_out = !r.on_field[0].iter().any(|id| pos(id) == Some(Position::LS));
-                let ol = r.on_field[0].iter().filter(|id| matches!(pos(id), Some(Position::OT | Position::IOL))).count();
+                let ol =
+                    r.on_field[0].iter().filter(|id| matches!(pos(id), Some(Position::OT | Position::IOL))).count();
                 linemen += ol.saturating_sub(snapper_out as usize) as u32;
                 safeties += r.on_field[0].iter().filter(|id| pos(id) == Some(Position::S)).count() as u32;
             }

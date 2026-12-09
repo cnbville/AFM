@@ -4,7 +4,7 @@ Checked against main at 81c9f0c with update 3 lane 3 on 2026-10-28; drives, the 
 
 Goal-line runs (engine gaps item 12: the goal line as every run fit's last line, backs keeping their fit inside the 5, a back near the line holding at it) checked over main 6ab127b on 2026-12-08 and merged with main at 2058ef5 (the kickoff fair catch) on 2026-12-09, before it merged.
 
-The pocket lane (the passer's movement under pressure: the step up, the slide, the break-out, the spin out of a slipped sack and his eyes on the move) checked over main 6ab127b on 2026-12-08 and merged with main at 80c53b8 (the value model gaps lane) on 2026-12-09, before it merged.
+The pocket lane (the passer's movement under pressure: the step up, the slide, the break-out, the spin out of a slipped sack and his eyes on the move) checked over main 6ab127b on 2026-12-08 and merged with main at e408244 (the muffed punt lane) on 2026-12-09, before it merged.
 
 The throw's miss (the depth judge from 20 yards downfield, the arm read against the typical pro's, no square of the depth), the defenders' play on a ball off target and the tape's exact records of a back's eyes on a blitzer, a double team and the rush moves weighed against a pass blocker checked over main 5ff95d7 on 2026-12-09, before it merged.
 
