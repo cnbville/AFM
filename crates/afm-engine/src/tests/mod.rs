@@ -7,6 +7,7 @@ mod assignments;
 mod board_fit;
 mod bodies;
 mod bonds;
+mod building;
 mod capital;
 mod capital_drive;
 mod capital_race;
