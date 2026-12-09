@@ -4255,6 +4255,9 @@ fn chart_rush(sim: &mut Sim, off_n: usize, slots: &[Option<DSlot>], ball_y: f64,
         if sim.stunt.is_some_and(|(a, b)| a == i || b == i) {
             flags |= Rusher::STUNT;
         }
+        if sim.help_on == Some(i) {
+            flags |= Rusher::STAR;
+        }
         rush.push(Rusher { id: sim.agents[i].id, gap: gap_at(lane, &ol), flags });
     }
     let blockers = (0..off_n).filter(|&i| matches!(sim.agents[i].job, Job::PassBlock { .. })).count()
