@@ -488,3 +488,48 @@ fn a_pass_reads_a_coachs_standing_once_and_every_ask_matches() {
         assert_eq!(n.you.level, twin.you.level);
     }
 }
+
+/// Minor bug 425 (Cain 2026-12-09: "I still receive old ground calls from
+/// the entire year. They're backdated to november", on the first day): the
+/// recruiting file you take over (minor bug 248) is the old staff's work.
+/// Its visits are filed with their own dates, but they are not contacts
+/// your staff makes today: the coach's standing stays what day one reads,
+/// and no letter is dated before your first day.
+#[test]
+fn the_file_you_take_over_writes_no_old_letters() {
+    let (mut w, prog, h, kids) = world();
+    let who = coach(&w, h);
+    // A hair under Known: any contact replayed would lift him and write
+    // "Call me any time" on the visit's day.
+    stand(&mut w, prog, who, 24.99);
+    let visit = w.today.add(-40);
+    let i = idx(&w, kids[0]);
+    w.people[i].cal.visits.push((prog, visit, crate::world::Visit::Official));
+    // The career's first morning again: the file is taken over afresh.
+    w.scouting.dept.inherited = None;
+    w.scouting.dept.looks.clear();
+    w.career.as_mut().unwrap().desk.mails.clear();
+    crate::world::scouting::dept::inherit(&mut w);
+    let filed = w
+        .scouting
+        .dept
+        .looks
+        .get(&kids[0])
+        .is_some_and(|v| v.iter().any(|l| l.kind == Kind::Official && l.date == visit));
+    assert!(filed, "the old visit is in the file with its own day");
+    let m = w.ground.get(who, Holder::Program(prog as u32)).unwrap();
+    assert!((m.points - 24.99).abs() < 1e-4, "his standing is day one's: {}", m.points);
+    assert_eq!(m.contacts, 6, "no contact replayed");
+    let today = w.today;
+    let old: Vec<String> = w
+        .career
+        .as_ref()
+        .unwrap()
+        .desk
+        .mails
+        .iter()
+        .filter(|m| m.date < today)
+        .map(|m| format!("{} {}", m.date, m.subject))
+        .collect();
+    assert!(old.is_empty(), "letters dated before your first day: {old:?}");
+}
