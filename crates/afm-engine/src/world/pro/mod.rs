@@ -2256,9 +2256,51 @@ pub(crate) fn hof_game(w: &mut World, d: Date) {
     w.log.nfl_preseason_games += 1;
 }
 
+/// What the coaches' call to release a man takes off his cut score, where
+/// the GM or the owner holds the final say (points of the club's grade;
+/// proposed, not confirmed): the size of the desk's other camp judgments
+/// (a GM's bias at full strength, a man hurt in camp), so the coaches' word
+/// is one input among the desk's and never outweighs an early pick's
+/// rookie deal.
+pub const COACHES_RELEASE: f64 = 2.0;
+/// Where the head coach holds the final say his staff's word carries half
+/// again as much (the club's draft room weighs him the same way,
+/// `scouts::eye`; proposed, not confirmed).
+pub const COACH_SAY: f64 = 1.5;
+
 /// How a club's staff ranks its players for the cut to 53 (see
-/// `cutdown`), best first: (person, score).
+/// `cutdown`), best first: (person, score). The front office's desk
+/// (`desk_scores`) with its coaches' calls read in (`coaches_word`).
 pub(crate) fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
+    let word = coaches_word(w, t);
+    let mut keep = desk_scores(w, t);
+    for x in &mut keep {
+        x.1 += word.get(&x.0).copied().unwrap_or(0.0);
+    }
+    keep.sort_by(|a, b| b.1.total_cmp(&a.1));
+    keep
+}
+
+/// The coaches' calls on the club's men as its cutdown reads them (spec
+/// `staff-urgency.md` 5): a man his coaches would release (he won't reach
+/// the NFL mark for his job before his deal is up) loses `COACHES_RELEASE`
+/// points, more where the head coach has the final say. "Sign or draft a
+/// man over him" keeps him as depth and "keep him" is the desk's own read,
+/// so neither moves his score.
+pub(crate) fn coaches_word(w: &World, t: usize) -> std::collections::HashMap<usize, f64> {
+    let say = if w.clubs[t].office.power == office::Power::Coach { COACH_SAY } else { 1.0 };
+    super::folk::roster_call::club_calls(w, t)
+        .into_iter()
+        .filter(|c| c.mv == super::folk::roster_call::Move::MoveOn)
+        .map(|c| (c.i, -COACHES_RELEASE * say))
+        .collect()
+}
+
+/// The front office's own ranking for the cut, before its coaches' calls:
+/// its grade, camp, tape and rust, a rookie deal's patience, last year's
+/// starter, youth, a veteran backup's cost, the GM's biases, the owner's
+/// pet and a man hurt in camp.
+pub(crate) fn desk_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
     let year = w.year;
     let mut keep: Vec<(usize, f64)> = Vec::new();
     for &i in &w.clubs[t].roster {
@@ -2326,7 +2368,6 @@ pub(crate) fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
         let hurt = if c.out_weeks >= 6 { 2.0 } else { 0.0 };
         keep.push((i, seen + protection + if starter { 3.0 } else { 0.0 } + youth - cost + bias - hurt));
     }
-    keep.sort_by(|a, b| b.1.total_cmp(&a.1));
     keep
 }
 
@@ -2394,8 +2435,9 @@ pub(crate) fn cut_split(w: &World, t: usize, keep: &[(usize, f64)]) -> (Vec<usiz
 /// position is ranked on what the staff sees (its read of him, rust and a
 /// first camp at the level), a rookie deal buys early picks patience
 /// (`PIPELINE.rookie_protection`, for three years), last year's starter
-/// keeps an edge, teams lean young and a veteran backup costs more than a
-/// rookie who plays as well. Each position keeps its share of the era's
+/// keeps an edge, teams lean young, a veteran backup costs more than a
+/// rookie who plays as well and a man his coaches would release loses
+/// ground (`coaches_word`). Each position keeps its share of the era's
 /// roster limit, the best of the rest fill it; young players close to the
 /// line go to the practice squad and the rest are released.
 pub(crate) fn cutdown(w: &mut World, d: Date) {
@@ -2422,7 +2464,8 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
                     cut.len(),
                     squad.len()
                 ),
-                "by the camp and preseason tape, and the best young men kept on the squad".to_string(),
+                "by the camp and preseason tape and the coaches' calls, and the best young men kept on the squad"
+                    .to_string(),
                 super::front_office::report::Door::to(
                     "fo_moves",
                     "Take the cutdown back next year, or sign a released man",
