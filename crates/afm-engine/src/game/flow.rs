@@ -3242,6 +3242,7 @@ impl<'a> Game<'a> {
         r.helped = kr.notes.helped;
         r.missed_tackles = kr.notes.missed.clone();
         r.broke_down = kr.notes.broke_down.clone();
+        r.doubled = kr.notes.doubled.clone();
         // On a return the returning team is side 0 and the kicking team side 1.
         self.apply_injuries(&mut kr.notes, [rec, team]);
         r.injuries = kr.notes.injuries.clone();
@@ -3766,6 +3767,7 @@ impl<'a> Game<'a> {
         r.helped = b.notes.helped;
         r.missed_tackles = b.notes.missed.clone();
         r.broke_down = b.notes.broke_down.clone();
+        r.doubled = b.notes.doubled.clone();
         r.recovered = b.by;
         if r.kind != PlayType::Punt {
             r.return_yards = b.ran;
@@ -5092,6 +5094,7 @@ impl<'a> Game<'a> {
         r.helped = kr.notes.helped;
         r.missed_tackles = kr.notes.missed.clone();
         r.broke_down = kr.notes.broke_down.clone();
+        r.doubled = kr.notes.doubled.clone();
         self.apply_injuries(&mut kr.notes, [d, o]);
         r.injuries = kr.notes.injuries.clone();
         r.tend = kr.notes.tend;
@@ -6946,6 +6949,7 @@ impl<'a> Game<'a> {
         r.helped = res.notes.helped;
         r.missed_tackles = res.notes.missed.clone();
         r.broke_down = res.notes.broke_down.clone();
+        r.doubled = res.notes.doubled.clone();
         // A sack with no rusher on the quarterback (he went down in the
         // pocket to a tackle) goes to the man who tackled him.
         r.sackers = if res.notes.sackers.is_empty() && res.result == R::Sack {
