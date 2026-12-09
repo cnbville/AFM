@@ -93,8 +93,13 @@ fn nfl_games_look_like_the_nfl() {
     // 30 at the trial 8 fixes (2026-10-19): the agreed band is 20-25 for
     // the world, and these test rosters score about 26 (passing runs long:
     // 7.9 yards an attempt and touchdown passes well above real;
-    // docs/match-engine.md, "Trial 8 fixes").
-    within("points per team game", t.points / t.team_games, 20.0, 30.0, 22.5);
+    // docs/match-engine.md, "Trial 8 fixes"). Upper edge raised from 30 with
+    // the pocket lane (2026-12-09): these 160 games scored 29.13 on main
+    // e408244 and 30.03 with the lane, which lowers 2,000 games on the same
+    // seed from 29.37 to 29.06, so any lane that changes the games can move
+    // this sample by a point; the rosters' passing runs over real (GAPS.md,
+    // "NFL and FBS passing run over real").
+    within("points per team game", t.points / t.team_games, 20.0, 31.0, 22.5);
     within("completion %", t.cmp / t.att, 0.59, 0.71, 0.645);
     // CPOE centres on zero, as each level's expected completions are fitted
     // on its own throws (minor bug 178; another seed than the fit's).

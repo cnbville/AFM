@@ -377,7 +377,7 @@ pub fn all() -> Vec<Test> {
         ])
         .sign(1.0)
         .headline()
-        .note("the sack escape reads Elusiveness, Agility and Strength, not Speed"),
+        .note("the sack escape reads Elusiveness, Agility and Strength, and Speed only as his pace away from the man; Speed breaks him out of the pocket"),
         t("qb_height", "qb", "Height (6'0 / 6'3 / 6'5)", qb, drawn(Height, [72.0, 75.0, 77.0]))
             .chain(&["qb_batted", "qb_mid_field", "qb_cmp", "qb_ypa", "qb_sack", "qb_ttt"])
             .real(&[("qb_batted", "qb_ht__batted_per_att"), ("qb_mid_field", "qb_ht__mid_cmp_pct")])
@@ -423,7 +423,7 @@ pub fn all() -> Vec<Test> {
             .chain(&["qb_ttt", "qb_sack", "qb_cmp", "qb_ypa"])
             .real(&[("qb_ttt", "qb_ttt")]),
         t("qb_composure", "qb", "Composure", qb, r(&[A::Composure]))
-            .chain(&["qb_press_cmp", "qb_clean_cmp", "qb_press_int", "qb_late_cmp", "qb_int"])
+            .chain(&["qb_press_cmp", "qb_clean_cmp", "qb_press_int", "qb_late_cmp", "qb_int", "qb_sack_press", "qb_scr"])
             .sign(1.0),
         t("qb_on_move", "qb", "Throw on the Move", qb, r(&[A::ThrowOnMove]))
             .chain(&["qb_move_cmp", "qb_cmp", "qb_ypa"])

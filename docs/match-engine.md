@@ -4329,6 +4329,93 @@ Where the kicks come down is now at real at FBS and the NFL's old books. Two thi
 
 The changed FBS games tipped one row of `tests::tape_cues` (`tape_check fbs 16 11`): an edge rusher's Anchor, shown on 36% of the snaps where it changed the play and read on 47%, the row the muffed punt lane (PR 886) found first. The tape guessed a double team from two blockers near him in the frames; the engine reads his Anchor only when his block has a helper. This lane takes that lane's exact record, `PlayRecord::doubled` (`Notes::doubled`, set in `update_blocks`; filmed plays only), byte for byte, so the two merge cleanly.
 
+## The passer's feet under pressure: the step up, the slide and the break-out (the pocket lane, 2026-12-08)
+
+The target: Cain's Topic A (2026-12-08, "Agree on all"): one lane for the passer's movement under pressure, so each pressure ends as a sack, a scramble, a throwaway or a throw by his Elusiveness, Pocket Presence and Composure, measured against four real numbers (a pressure becomes a sack 0.283 times, PFR; 1.97 scrambles a team game; 18.8% of dropbacks end out of the pocket, FTN charting 2023-25; 4.1% of throws are thrown away), then the sacks with nickel and dime on the field and the team's sacks read again, with no lanes of their own. Built over main 6ab127b. Every size is proposed, not confirmed.
+
+How it was measured: `match_check` with `AFM_GAPS=1` on the NFL test league (2,000 games, seed 1) and on world seed 321's NFL clubs (2,720 games, seed 1, with `AFM_DEFENDERS=17`, `AFM_BLITZ=1` and `AFM_STARTERS=1`); the FBS and high school test leagues (2,000 games, seed 1) for the other levels; `ab_check` for the ratings; `tests::tape_cues` for the tape. `AFM_GAPS=1` now prints the pocket's own read-out under the off-script table: the moves on a dropback, and how the dropbacks with a move or a break-out ended.
+
+What was wrong: under pressure the passer had one move. Once the rush he saw or felt added up past 0.2 he walked straight away from it at 0.6 + 0.004 × Pocket Presence of his top speed, so he backed away from every rusher alike, the edge's and the inside man's. He never stepped up under an edge or slid away from an inside rusher before the rush got there, and he left the pocket only on the eyes-downfield roll (nobody open, or pressure past 0.5, after 1.6 s), often from a standstill with the rush already on him. So a pressure ended as a throw or a sack, seldom out of the pocket and seldom as a scramble or a throwaway: on the world's NFL clubs 3.8% of dropbacks ended out of the pocket (real 18.8%), with 0.41 scrambles a team game (1.97) and 0.5% of throws thrown away (4.1%), and of the pressured dropbacks 14% ended out of the pocket (real 36%, FTN's outside the pocket and Next Gen Stats' pressure, 2023-24). Neither Pocket Presence nor Composure read where he went.
+
+What's built (`game/scrimmage.rs`, `quarterback`, `pocket_move`, `rush_eta`; how it works in `docs/reference/how-it-works/match-engine.md`, "Movement under pressure"):
+
+- **The rush's clock** (`Rusher`, `RUSH_CARRY`, `PUSH_PACE`): once he is set, on any dropback but the screen, the bubble and the boot, he reads each rusher he sees or feels (the free men in his eyes, his hot and the ones he feels, and any man winning his block within 3 yards) for how soon he could be on him at a spot. A free man carries on as he is going for 0.3 s, then comes at his top speed; a man still on his block comes no faster than the pocket gives, 1.5 yards a second.
+- **When he moves is his Pocket Presence** (`POCKET_SEE`, `POCKET_SEE_PP`): when the first man is 1.1 s from him for his level's typical starter, 0.5 s sooner for every 10 points of Pocket Presence over his. A passer who feels it late moves when the rush is already on him.
+- **Which way is the rusher's angle, as passers are coached** (`EDGE_AHEAD`, `EDGE_WIDE`, `STEP_UP`, `SLIDE`, `POCKET_FRONT`, `POCKET_PACE`, `BREAK_AT`, `MOVE_COST`): a man coming off the edge (deeper than him or wide of him) he steps up under, 1.6 yards, never within 3 yards of the line; a man in front of him he slides away from, 2 yards across, inside the tackle box; at 0.6 of his top speed, his eyes still on his reads. A spot is good while the rush would be on him there no sooner than 0.45 s after he got there; if his first move's spot isn't good he takes the other. He sets up where he moved to (`Pass::hang`; he used to walk back to the top of his drop).
+- **The break-out** (`BREAK_LEAN`, `ESCAPE_MIN`, `ESCAPE_PACE`, `ESCAPE_TIME`): when neither move buys time he breaks the pocket into the drill (lane EG7), away from the first man or the other way, to a side with no free defender near where he gets outside the tackle box 0.3 s before the rush could, flat out at 0.95 of his top speed for 0.6 s; the more he leans to scramble, the sooner he goes (the bar × 1 + 0.5 × his Scramble lean). With no such side he stays and takes what comes, so a slow passer breaks out less than a fast one.
+- **The spin out of a slipped sack** (`sack_check`): out of the first man's grasp he spins away from him into the drill with the same burst, when that side is clear and he hasn't broken out already.
+- **His angle at the sack** (`ANGLE_ESC`, `ANGLE_SPEED`): moving away from the man who gets to him he gets only an arm on him, moving into him he is wrapped up, up to 1.0 on the escape's logit at 3 yards a second, beside his Elusiveness, Agility and Strength against the man's tackling and his Pocket Presence, as before.
+- **His eyes on the move are his Composure** (`eyes_roll`, `EYES_KEEP`, `EYES_POISE`): each move and each break-out under the rush keeps his eyes downfield 75% of the time for his level's typical starter, 3 in 100 more for each point of Composure over his (a starter one spread under the typical one keeps them on 56% of his moves, one over on 94%). When they drop he reads nothing new and has no checkdown until he is set again or the break-out's burst is done, so a rattled passer misses the man who came open while he moved, then throws late, runs or goes down.
+
+The four numbers (real in the first column; the pressure is the book's, as PFR counts it):
+
+| | real | NFL test league main | built | world 321 NFL clubs main | built |
+|---|---|---|---|---|---|
+| a pressure a sack | 0.283 | 0.246 | 0.248 | 0.239 | 0.262 |
+| scrambles a team game | 1.97 | 0.77 | 0.91 | 0.41 | 0.60 |
+| dropbacks out of the pocket | 18.8% | 4.9% | 9.6% | 3.8% | 7.7% |
+| throws thrown away | 4.1% | 0.5% | 0.7% | 0.5% | 0.9% |
+| pressured | 22.2% | 19.4% | 18.8% | 20.0% | 20.3% |
+| sacks a team game | 2.41 | 1.76 | 1.73 | 1.70 | 1.89 |
+| points a team game | 22.5 | 26.47 | 26.64 | 25.74 | 25.44 |
+
+All four move toward real; none gets there. Out of the pocket about doubles on the test league and the world, and the scrambles rise by a fifth on the test league and by half on the world's clubs. A pressure becomes a sack a little more often on the world's clubs and as before on the test league, and the reason is the passers: the world's starters run about a 5.03 forty against the typical starter's 4.76 (`AFM_STARTERS`) and are harder to bring down (Elusiveness +11, Strength +30), so they break out less (4.8% of dropbacks with the spins, 6.5% on the test league), stay in more pockets that close, and slip more of the men who get to them (12.8% of sack tries, 4.0%). The world's clubs lose 0.30 points a team game: 0.19 more sacks, 0.35 fewer completions and 4.6 fewer net passing yards, with yards an attempt unchanged (7.87, main 7.85) and 0.03 fewer interceptions. The test league gains 0.17.
+
+How the pressured dropbacks end (world 321's NFL clubs; real NFL 2023-25 from `match_check`'s own table, FTN charting with its pressure, which counts more than the book's, so read the shape):
+
+| | real | main | built |
+|---|---|---|---|
+| pressured in the pocket, of dropbacks | 19.3% | 17.2% | 15.1% |
+| of them sacked | 25.7% | 24.6% | 28.7% |
+| pressured out of the pocket, of dropbacks | 10.7% | 2.8% | 5.1% |
+| of them sacked | 15.2% | 23.6% | 21.6% |
+| of them scrambles | 19.4% | 32.1% | 22.3% |
+| of their throws thrown away | 26.2% | 9.9% | 6.9% |
+| out of the pocket and not pressured, of dropbacks | 8.1% | 1.0% | 2.6% |
+
+Out of the pocket a pressured passer now scrambles about as often as real and is sacked less than before, and half of the share is still missing; in the pocket a pressured passer goes down a little more often than real. The moves themselves (world 321's NFL clubs): a step up on 5.4% of dropbacks, a slide on 14.8%, a break-out under the rush on 4.4% and a spin out of a slipped sack on 0.5% (the test league 5.4%, 13.5%, 6.4% and 0.1%). A dropback with a move in the pocket and no break-out ends in a sack 11.6% of the time, a scramble 2.0%, a throw 84.7% and a throwaway 1.7%; one with a break-out or a spin 9.1%, 18.5%, 66.8% and 5.6%. A move takes his eyes off his reads on 9.2% of them (the test league 6.1%: the world's starters are 3.7 points of Composure under the typical one). No public charting counts the step up or the slide, so they have no real number.
+
+The other levels (test leagues, 2,000 games, seed 1; main, then built):
+
+| | FBS | high school |
+|---|---|---|
+| points a team game | 25.60, 25.51 | 20.79, 21.08 |
+| sacks a team game | 1.83, 1.85 | 1.62, 1.64 |
+| a pressure a sack | 0.222, 0.228 | 0.241, 0.242 |
+| scrambles a team game | 0.71, 0.90 | 0.41, 0.60 |
+| dropbacks out of the pocket | 5.0%, 10.0% | 5.4%, 11.3% |
+| throws thrown away | 0.7%, 1.1% | 1.1%, 1.7% |
+
+The ratings (`ab_check qb_pocket` and `qb_composure` on the NFL's typical team, 4,000 games an arm, a passer 15 under the typical starter against one 15 over; the two sizes were chosen on them):
+
+| | 15 under | typical | 15 over | swing (95% band) | main's swing |
+|---|---|---|---|---|---|
+| Pocket Presence: sacks a pressured dropback | 27.4% | 25.0% | 24.7% | -2.74 [-3.29, -2.19] | -1.94 |
+| Pocket Presence: sacks a dropback | 5.3% | 4.7% | 4.6% | -0.70 [-0.83, -0.58] | -0.44 |
+| Pocket Presence: scrambles a dropback | 1.9% | 2.4% | 2.6% | +0.69 [+0.62, +0.76] | +0.12 |
+| Composure: sacks a pressured dropback | 27.4% | 25.0% | 23.9% | -3.56 [-4.12, -3.00] | not read |
+| Composure: scrambles a dropback | 3.3% | 2.4% | 2.1% | -1.17 [-1.25, -1.08] | not read |
+| Composure: completion under pressure | 64.1% | 63.9% | 64.0% | -0.12 [-0.69, +0.44] | +0.92 [+0.26, +1.57] |
+
+- **Pocket Presence** now moves sacks under pressure by 0.13 of the real starters' spread (17.2% to 42.4% a pressure, p5 to p95; main's swing was under a tenth of it). At 0.1 s a 10 points it moved them no more than main, and at 0.3 s no more either (-1.66): what pays is the late side, a passer 15 under the typical starter moving only once the rush is on him. A passer 15 over saves almost nothing over the typical one (24.7% against 25.0%): seeing the rush sooner gives him time he has no use for while the throwaway is missing (below). He scrambles more, since he breaks out while there is room.
+- **Composure** keeps his eyes on his reads on the move, so a rattled passer goes down or runs: 3.56 points more sacks a pressured dropback and 1.17 more scrambles a dropback at 15 under against 15 over. His completion under pressure, which paid on main through the throw (`throw`'s pressure term, not touched here), shows no clear effect now; the likely reason is selection, since a rattled passer loses his hardest pressured dropbacks to sacks and scrambles before he throws, and the throws he makes are the easier ones. Not traced.
+- What they are worth in points the value tables measure again on their next nightly run (lane VM3), since every dropback under pressure changed. Real play under pressure is worth as much as the clean pocket (`GAPS.md`, "A quarterback's play under pressure pays nothing"); the sack side now pays, the throwaway and the throw on the move are still missing.
+
+Read again, as the brief asked (world 321's NFL clubs):
+
+- **The team's sacks**: 1.89 a team game (real 2.41; main 1.70), a fifth short where it was nearly a third. The NFL test league reads 1.73 (1.76), for the passers above. The sacks it adds land on edges and tackles alike: edges 0.76 a team game (real 1.27 with the edges listed as linebackers; main 0.70), tackles 0.75 (real 0.52; main 0.64), so the tackles' excess grows (`GAPS.md`, "An inside rusher wins his block as often as an edge does").
+- **Sacks with nickel and dime on the field**: a sack on 7.3% of dropbacks against four backs, 5.3% against five and 5.2% against six (real 5.6%, 6.5% and 8.6%; main 6.8%, 4.7% and 4.7%). Every package gains about the same, so the shape is as before: more sacks against base than real and fewer against nickel and dime. The gap is still the rush and the coverage behind four rushers on passing downs, not the passer.
+- **The four-man rush**: pressured on 16.3% and sacked on 4.1% of its dropbacks (real NFL 2021-25 27.2% and 6.0%; main 16.2% and 3.6%): its pressures turn into sacks 0.25 times (main 0.22), and the pressures themselves are what's short.
+
+The tape (`tests::tape_cues`, 16 games a level on seed 11): the lane tipped two thin rows, each fixed at its cause by another lane the same night. FBS's edge rusher's Anchor (shown on 42% of the snaps it moved, read on 50%) is the muffed punt lane's `PlayRecord::doubled`. With that, high school's back's Play Recognition in protection tipped (shown on 29% of his snaps, read on 49% of those): the tape showed a back's eyes on every blitz call, and the engine reads them only when a blitzer comes near him; the throw's miss lane's `PlayRecord::eyes_on_blitz` keeps where it does. This lane built the same record and dropped it for theirs. Main kept moving under all three open lanes, so this one carried both records byte for byte as they wrote them, and both reached main first (`doubled` with the goal-line runs, `eyes_on_blitz` with the throw's miss). The merge with the sideline's call (main 8686bae) tipped a third row, high school's edge rusher's Flexibility (it changed 54% of his rush snaps and showed on 50% of them): the engine reads an edge's bend on every contain rush, and the kick fouls lane's `PlayRecord::contain` (engine gaps item 21) records who kept contain, so this lane carried its hunks byte for byte, and the muffed punt lane took them to main first. The merge with the value model gaps lane (main 80c53b8) tipped a fourth, high school's zone corner's Motor (shown on 21% of his snaps, read on 20% of them): the tape showed a man's Motor wherever the frames had the carrier past him, and the engine reads it only on a stalled rush's counter, off a block with the runner a yard and a half past him, and on the chase from 4 yards behind and 8 away. This lane keeps where it does (`PlayRecord::motor`, from `Sim::motor` at those three reads, on filmed plays only, so no game changes), and the tape shows it there and nowhere else. All three levels pass on main 2058ef5 with this lane, on main 644b203 with this lane and both of theirs, on main 5ff95d7 (with the kneels and the goal-line runs), on main c000c8f (with the throw's miss), on main 8686bae (with the sideline's call and the contain record) and on main e408244 (with the value model gaps, the muffed punts and the motor record); the match engine bands too. The band test's 160 NFL games scored 29.24 points a team game on c000c8f (29.52 without this lane) against the test's 30 edge, and 30.03 on e408244 (29.13 without it), while 2,000 games on the same seed (seed 3) went from 29.37 to 29.06 with this lane (sacks 1.63 to 1.72, scrambles 0.63 to 0.82, sacks a pressure 0.244 to 0.255, third downs 46.4% to 46.0%). So the lane lowers the points a little, and 160 games move by up to a point with any lane that changes them: the edge went to 31 with that reason (the rosters' passing runs over real, `GAPS.md`). Two quick tests that count a few events in seeded games tipped on these merges and were made robust (`GAPS.md`, "Quick tests that count a few events in seeded games tip when any lane moves the games").
+
+What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
+
+- **Designed boots and rollouts.** Real offenses move the pocket by design: play action out of the pocket is 6.5% of real dropbacks (FTN 2023-24), the engine's boots about 1%. That's the calling's, and it is about half of what's missing out of the pocket.
+- **Out of the pocket without pressure.** Real passers leave a clean pocket on 8.1% of dropbacks when the coverage holds (a third of them scramble); here 2.6%, since receivers come open early and few reads run out.
+- **The throwaway.** A pressured passer out of the pocket throws 7% of his throws away (real 26%), 0.30 a team game in all (real 1.38): he throws it away only when nobody is open, and with receivers open early somebody nearly always is.
+- **The world's slow passers.** The world's NFL starters run a 5.03 forty; real starters ran 4.74 at the combine (start-weighted, 2023-24; age takes some of it). Slow passers break out and scramble less.
+
 ## High school points a play (engine gaps topic F, the high school engine lane, 2026-12-09)
 
 The engine's high school game scored 0.37 points a play over 55 plays a team game, where MaxPreps' 2026 games score 0.58 over 46 (engine gaps item 9, `data/real-world/hs_games.json`). This lane looked for the cause in what is the engine's own at high school, beside lanes HS1-HS4, which widen the schools (`docs/design/high-school-differences.md`). It was traced and not built (the stop rule): two trial builds and 18 arms moved points a play 3% at most, and a new read of MaxPreps' kicks, returns and fumbles then showed where about half the gap is. Every size below is proposed, not confirmed.
