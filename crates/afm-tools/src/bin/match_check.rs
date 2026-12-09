@@ -2462,6 +2462,7 @@ fn main() {
         foul_counts(&results, level);
         red_zone_counts(&results, level);
         off_script_counts(&results);
+        clock_gap_counts(&results, level);
     }
     if !burners.is_empty() {
         println!(
@@ -6507,6 +6508,188 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
         gambits[2] / tg,
         gambits[3] / tg
     );
+}
+
+/// AFM_GAPS=1: the clock after an in-bounds run (`GAPS.md`, "The clock
+/// barely runs between some in-bounds snaps"). Every designed run or
+/// scramble that ends in bounds with no score, accepted flag or turnover,
+/// followed by the same offense's next snap in the same quarter: the share
+/// of each time of the half, the seconds to that snap and the share 2-8 s
+/// later by what stopped the clock (the offense's timeout, the defense's,
+/// the two-minute warning, the chains on a college or high school first
+/// down, a pre-snap flag, or nothing). Real: NFL regular seasons 2021-25
+/// (nflverse), counted the same way, timeouts and flags read from their own
+/// rows.
+fn clock_gap_counts(results: &[afm_engine::game::GameResult], level: Level) {
+    use afm_engine::game::stats::PlayType as PT;
+    // [normal, late, two-minute] x [runs, seconds, 2-8 s, of them: the
+    // offense's timeout, the defense's, the warning, the chains, a flag,
+    // nothing].
+    let mut c = [[0.0f64; 9]; 3];
+    for r in results {
+        let plays = &r.stats.plays;
+        for (i, a) in plays.iter().enumerate() {
+            if !matches!(a.kind, PT::Run | PT::Scramble)
+                || a.nullified
+                || a.out_of_bounds
+                || a.touchdown
+                || a.turnover
+                || a.safety
+                || a.penalties.iter().any(|p| p.4)
+            {
+                continue;
+            }
+            let Some(k) = plays[i + 1..].iter().position(|p| p.kind != PT::NoPlay) else { continue };
+            let b = &plays[i + 1 + k];
+            let snap = matches!(
+                b.kind,
+                PT::Run | PT::Pass | PT::Sack | PT::Scramble | PT::Kneel | PT::Spike | PT::Punt | PT::FieldGoal
+            );
+            if !snap || b.quarter != a.quarter || b.offense != a.offense {
+                continue;
+            }
+            let gap = a.clock - b.clock;
+            let half_left = if a.quarter % 2 == 1 && a.quarter < 5 { a.clock + 900.0 } else { a.clock };
+            let t = if half_left <= 120.0 {
+                2
+            } else if a.quarter >= 4 && half_left <= 420.0 {
+                1
+            } else {
+                0
+            };
+            let e = &mut c[t];
+            e[0] += 1.0;
+            e[1] += gap;
+            if !(2.0..=8.0).contains(&gap) {
+                continue;
+            }
+            e[2] += 1.0;
+            let (o, d) = (a.offense, 1 - a.offense);
+            let used = |s: usize| match (a.timeouts, b.timeouts) {
+                (Some(x), Some(y)) => y[s] < x[s],
+                _ => false,
+            };
+            let why = if used(o) {
+                3
+            } else if used(d) {
+                4
+            } else if level == Level::NFL && (a.quarter == 2 || a.quarter == 4) && a.clock > 120.0 && b.clock == 120.0 {
+                5
+            } else if level != Level::NFL && a.first_down {
+                6
+            } else if k > 0 {
+                7
+            } else {
+                8
+            };
+            e[why] += 1.0;
+        }
+    }
+    let nfl = level == Level::NFL;
+    // NFL 2021-25 (nflverse, regular seasons): [share of the runs, seconds
+    // to the next snap, 2-8 s, the offense's timeout, the defense's, the
+    // warning, a flag or another stop, nothing].
+    let real = [
+        [0.826, 39.2, 0.0027, 0.0000, 0.0008, 0.0009, 0.0000, 0.0010],
+        [0.107, 31.3, 0.1964, 0.0036, 0.1702, 0.0151, 0.0006, 0.0105],
+        [0.067, 21.4, 0.3906, 0.1018, 0.2991, 0.0000, 0.0002, 0.0042],
+    ];
+    let all: f64 = c.iter().map(|e| e[0]).sum();
+    println!("\nThe clock after an in-bounds run (AFM_GAPS), engine{}", if nfl { " (real NFL 2021-25)" } else { "" });
+    for (t, name) in ["normal", "late in Q4 (7:00-2:00)", "a half's last 2:00"].iter().enumerate() {
+        let e = c[t];
+        let n = e[0].max(1.0);
+        let rl = |v: f64| if nfl { format!(" ({v:.3})") } else { String::new() };
+        let rs = |v: f64| if nfl { format!(" ({v:.1})") } else { String::new() };
+        println!(
+            "  {name}: {:.3}{} of the runs, {:.1} s to the next snap{}, 2-8 s {:.3}{}: the offense's timeout {:.3}{}, the defense's {:.3}{}, the warning {:.3}{}, the chains {:.3}, a flag {:.3}{}, nothing {:.3}{}",
+            e[0] / all.max(1.0),
+            rl(real[t][0]),
+            e[1] / n,
+            rs(real[t][1]),
+            e[2] / n,
+            rl(real[t][2]),
+            e[3] / n,
+            rl(real[t][3]),
+            e[4] / n,
+            rl(real[t][4]),
+            e[5] / n,
+            rl(real[t][5]),
+            e[6] / n,
+            e[7] / n,
+            rl(real[t][6]),
+            e[8] / n,
+            rl(real[t][7]),
+        );
+    }
+    let short: f64 = c.iter().map(|e| e[2]).sum();
+    println!("  all: 2-8 s {:.3}{}", short / all.max(1.0), if nfl { " (0.049)" } else { "" });
+    // Timeouts a team game: every one (a side's count falling from one snap
+    // to the next in a half), the half's last 2:00 of the second and fourth
+    // quarters, and those after a play that left the clock running (as
+    // above, catches and sacks too) in the half's last 7:00: the defense's
+    // in the fourth quarter behind or tied and in the second, the
+    // offense's within 15 s of the play's snap in the fourth behind or tied
+    // and in the second. Real NFL 2021-25 the same way.
+    let mut t = [0.0f64; 7];
+    for r in results {
+        let plays = &r.stats.plays;
+        for (i, a) in plays.iter().enumerate() {
+            let Some(b) = plays.get(i + 1) else { continue };
+            let half = |q: u8| if q >= 5 { 3 } else { q.div_ceil(2) };
+            if let (Some(x), Some(y)) = (a.timeouts, b.timeouts)
+                && half(a.quarter) == half(b.quarter)
+            {
+                let used = f64::from(x[0].saturating_sub(y[0]) + x[1].saturating_sub(y[1]));
+                t[0] += used;
+                if (b.quarter == 2 || b.quarter == 4) && b.clock <= 120.0 {
+                    t[if b.quarter == 2 { 1 } else { 2 }] += used;
+                }
+            }
+            let ran = matches!(a.kind, PT::Run | PT::Scramble | PT::Sack) || a.kind == PT::Pass && a.complete;
+            if !ran
+                || a.nullified
+                || a.out_of_bounds
+                || a.touchdown
+                || a.turnover
+                || a.safety
+                || a.interception
+                || a.penalties.iter().any(|p| p.4)
+                || !(a.quarter == 2 || a.quarter == 4)
+                || a.clock > 420.0
+            {
+                continue;
+            }
+            let Some(k) = plays[i + 1..].iter().position(|p| p.kind != PT::NoPlay) else { continue };
+            let b = &plays[i + 1 + k];
+            if b.quarter != a.quarter || b.offense != a.offense {
+                continue;
+            }
+            let (Some(x), Some(y)) = (a.timeouts, b.timeouts) else { continue };
+            let (o, d) = (a.offense, 1 - a.offense);
+            let lead = a.score[o] - a.score[d];
+            if y[d] < x[d] && (a.quarter == 2 || lead >= 0) {
+                t[if a.quarter == 4 { 3 } else { 4 }] += 1.0;
+            }
+            if y[o] < x[o] && a.clock - b.clock <= 15.0 && (a.quarter == 2 || lead <= 0) {
+                t[if a.quarter == 4 { 5 } else { 6 }] += 1.0;
+            }
+        }
+    }
+    let tg = results.len() as f64 * 2.0;
+    let real = [3.851, 1.372, 0.794, 0.779, 0.540, 0.150, 0.578];
+    let names = [
+        "timeouts a team game",
+        "  in the second quarter's last 2:00",
+        "  in the fourth quarter's last 2:00",
+        "  the defense's after a play in bounds, Q4 behind or tied (last 7:00)",
+        "  the defense's after a play in bounds, Q2 (last 7:00)",
+        "  the offense's to stop the clock, Q4 behind or tied",
+        "  the offense's to stop the clock, Q2",
+    ];
+    for (k, name) in names.iter().enumerate() {
+        println!("  {name}: {:.3}{}", t[k] / tg, if nfl { format!(" ({:.3})", real[k]) } else { String::new() });
+    }
 }
 
 /// AFM_GAPS=1, lane EG7 (the quarterback off script): dropbacks in and out
