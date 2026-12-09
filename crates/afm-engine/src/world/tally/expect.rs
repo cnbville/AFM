@@ -51,20 +51,23 @@ pub fn xrush_features(box_count: u8, outside: bool, to_goal: f64, togo: f64) -> 
 /// 2026-11-04 after lane NB5's passing changes, refitted 2026-11-07 after
 /// minor bugs batch 9, 2026-11-21 with scheme-fit lane SF10 once the
 /// physics lanes were in, the same day with lane SF9b, the open-field
-/// tackle, with engine gaps lane EG6, the red zone, and 2026-11-22 with
-/// lane EG7, the quarterback off script: the NFL's 29,919 designed runs
-/// went 4.45 yards a carry, the fit 4.44, the old weights 4.37).
+/// tackle, with engine gaps lane EG6, the red zone, 2026-11-22 with lane
+/// EG7, the quarterback off script, and 2026-12-08 with the throw's miss
+/// lane, which moved no run (the weights had drifted with the run lanes
+/// since EG7: FBS designed runs went 4.82 yards a carry, the old weights
+/// 4.71): the NFL's 30,452 designed runs went 4.39 yards a carry, the fit
+/// 4.38, the old weights 4.41).
 pub const XRUSH: [[f64; XRUSH_TERMS]; 5] = [
     // High school.
-    [5.4887, -0.2792, 0.2143, -0.0833, 2.6578, -3.2435, -0.3996, -0.6814],
+    [5.3664, 0.0280, 0.2584, -0.1007, 2.1561, -2.9646, -0.3543, -0.7686],
     // FBS.
-    [4.9724, -0.1430, -0.3068, -0.8772, 2.4423, -2.5791, -0.5263, -0.5140],
+    [4.8903, 0.2591, -0.1499, -0.7288, 2.0749, -2.5594, -0.5300, -0.4122],
     // FCS.
-    [5.3419, -0.0637, -0.4151, -0.8992, 2.7428, -2.6919, -0.4978, -0.5468],
+    [5.5141, -0.0866, -0.5132, -0.8613, 2.0893, -2.5999, -0.5646, -0.7295],
     // Small colleges.
-    [5.5643, -0.0471, -0.2720, -0.9237, 2.5420, -2.8152, -0.6149, -0.6303],
+    [5.0776, 0.5307, 0.1243, -0.5881, 2.1421, -2.6242, -0.4791, -0.3843],
     // NFL.
-    [4.5538, 0.0766, -0.1716, -0.3989, 1.9924, -2.5862, -0.4160, -0.7418],
+    [4.5981, 0.0544, -0.1944, -0.6319, 1.8677, -2.5073, -0.6597, -0.5876],
 ];
 
 /// Expected yards on a designed run, no more than the field left.
@@ -89,20 +92,21 @@ pub fn xyac_features(air: f64, sep: f64, man: bool, middle: bool) -> [f64; XYAC_
 
 /// The YAC model's weights by level, from `xyards_fit -- 600` (2026-11-04,
 /// refitted 2026-11-07 after minor bugs batch 9, 2026-11-21 with lanes
-/// SF10, SF9b and EG6 and 2026-11-22 with lane EG7; the NFL's 27,115
-/// catches went 4.72 yards after the catch, the fit 4.72, the old weights
-/// 4.75).
+/// SF10, SF9b and EG6, 2026-11-22 with lane EG7 and 2026-12-08 with the
+/// throw's miss lane (the old weights read 0.03 to 0.15 yards a catch more
+/// than the catches went: FBS 6.05 against 5.94); the NFL's 27,559 catches
+/// went 4.54 yards after the catch, the fit 4.54, the old weights 4.57).
 pub const XYAC: [[f64; XYAC_TERMS]; 5] = [
     // High school.
-    [0.6297, 2.2000, 0.9722, 2.0228, 1.5221, 0.9600, -0.3743],
+    [0.7520, 2.4998, 0.3970, 2.2272, 1.4484, 0.9986, -0.2138],
     // FBS.
-    [0.3944, 3.2557, 1.1266, 2.1382, 1.4005, 0.6177, -0.0363],
+    [0.3005, 2.8422, 1.1850, 1.5832, 1.4589, 0.5074, -0.3070],
     // FCS.
-    [0.3658, 2.9984, 1.4237, 2.8096, 1.5039, 0.8571, -0.1768],
+    [0.6459, 3.0842, 0.9313, 1.7141, 1.4341, 0.6915, -0.2354],
     // Small colleges.
-    [0.5022, 2.9965, 0.9350, 1.4955, 1.5123, 0.7474, -0.1515],
+    [0.7514, 3.2886, 0.4769, 1.5194, 1.3977, 0.5104, 0.1528],
     // NFL.
-    [-0.7871, 2.8934, 0.8570, 2.4328, 1.3547, 0.1777, 0.1066],
+    [-0.7933, 2.9627, 0.7666, 1.8847, 1.3514, 0.3017, 0.0925],
 ];
 
 /// Expected yards after the catch, never below zero.

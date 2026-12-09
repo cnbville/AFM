@@ -1784,25 +1784,31 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // (`game::sim`, `block_base`, `FEET_*`; `scrimmage`, `protect_eyes`,
         // `hot_men`, `KNOW_HOT`).
         Role::PassPro => {
-            let mut v = vec![
-                PassBlocking,
-                Footwork,
-                HandUse,
-                Anchor,
-                Strength,
-                LowerBody,
-                Balance,
-                Agility,
-                Acceleration,
-                Flexibility,
-            ];
+            let mut v = vec![PassBlocking, Footwork, HandUse, Strength, LowerBody, Balance, Agility, Acceleration];
+            // His bend against the arc and his anchor against the bull rush
+            // count only where a rusher's move was weighed against his block
+            // (`game::sim`, `block_base`): every move when a rusher took him
+            // on (`pick_move`), the move in play when he helped
+            // (`PlayRecord::weighed`). A tight end or a back kept in who
+            // chips, helps or has nobody shows only what he met.
+            use crate::game::sim::Move;
+            let weighed = |m: Move| r.weighed.contains(&(me, m));
+            if weighed(Move::Speed) {
+                v.push(Flexibility);
+            }
+            if weighed(Move::Power) {
+                v.push(Anchor);
+            }
             v.extend([FootballIq, Traffic]);
-            // A twist asks a lineman's eyes after the snap, a blitz a back's
-            // (`scrimmage`, `protect_eyes`: `stunt_pickup`, `picks_up`). A
-            // tight end kept in reads one on fewer than half his blitzes.
+            // A twist asks a lineman's eyes after the snap, a blitzer who
+            // comes near a back's (`scrimmage`, `protect_eyes`:
+            // `stunt_pickup`, `picks_up`), only where the engine read them
+            // (`PlayRecord::eyes_on_blitz`: shown on every blitz, they were
+            // read on 49% of those in a high school sample). A tight end
+            // kept in reads one on fewer than half his blitzes.
             let line = matches!(pos, Position::OT | Position::IOL);
             let twist = r.defense_call.contains("stunt") || r.defense_call.contains("twist");
-            if (line && twist) || (pos == Position::RB && r.blitz) {
+            if (line && twist) || (pos == Position::RB && r.eyes_on_blitz.contains(&me)) {
                 v.push(PlayRecognition);
             }
             // Beaten, his hands: a grab or a clean loss (`Sim`, the
