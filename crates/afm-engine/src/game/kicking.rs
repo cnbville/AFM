@@ -515,7 +515,7 @@ pub fn blocked_live(
     let mut sim = kick_sim(set.teams, rng, rules, cond, crew, 1.0, record, set.mood, set.los);
     sim.agents = agents;
     sim.progress = set.ball.x;
-    sim.fumble_rule = FumbleSnap { book: rules.fumble_rule(), fumbler_only: false, defense_ends: set.try_ends };
+    sim.fumble_rule = FumbleSnap { defense_ends: set.try_ends, ..FumbleSnap::plain(rules) };
     sim.loose = Some(Loose {
         vel: v2(ang.cos(), ang.sin()).scale(speed),
         at: set.ball,
@@ -902,6 +902,7 @@ pub fn kickoff(
             &mut res,
             true,
             None,
+            None,
         );
         return res;
     }
@@ -919,7 +920,23 @@ pub fn kickoff(
     // The return: a full tracked play.
     let catch = v2(land_x, land_y);
     let start_cover = if rules.nfl_kickoff { hang } else { 0.0 };
-    run_return(k, catch, hang, start_cover, from, rules, cond, crew, injury_scale, record, rng, &mut res, true, None);
+    run_return(
+        k,
+        catch,
+        hang,
+        start_cover,
+        from,
+        rules,
+        cond,
+        crew,
+        injury_scale,
+        record,
+        rng,
+        &mut res,
+        true,
+        None,
+        None,
+    );
     res
 }
 
@@ -1324,32 +1341,45 @@ pub fn punt(
     // back and muffs more doing it.
     let fc = if safe { 0.99 } else { clamp(0.95 - 0.004 * (judgment - 50.0) - 0.3 * lean, 0.45, 0.99) };
     let reach = if safe { 7.0 } else { 5.0 - 1.5 * lean };
+    let catch = v2(land_x, land_y.clamp(2.0, width() - 2.0));
     if !no_fc && (cover_gap < reach && rng.chance(fc) || cover_gap < 1.5) {
+        res.returner = Some(returner.id);
+        // A muff is no fair catch: the ball is loose with the gunners on
+        // him, and his side may only fall on it.
+        if muff(returner, punter, cond, rng) {
+            res.muffed = true;
+            run_return(
+                k,
+                catch,
+                hang,
+                0.0,
+                from,
+                rules,
+                cond,
+                crew,
+                injury_scale,
+                record,
+                rng,
+                &mut res,
+                false,
+                Some(cover_gap),
+                Some(true),
+            );
+            res.inside20 = res.spot <= 20.0;
+            return res;
+        }
         res.fair_catch = true;
         res.spot = land_x.max(1.0);
         res.inside20 = res.spot <= 20.0;
         res.duration = hang;
-        res.returner = Some(returner.id);
-        if muff(returner, punter, cond, rng) {
-            res.muffed = true;
-            res.recovered_by_kicking = rng.chance(0.45);
-            if res.recovered_by_kicking {
-                res.spot = goal() - res.spot;
-            }
-        }
         return res;
     }
     // Returning one with coverage close is how muffs happen.
     let crowded = if cover_gap < 5.0 { 2 } else { 1 };
     if (0..crowded).any(|_| muff(returner, punter, cond, rng)) {
         res.muffed = true;
-        res.returner = Some(returner.id);
-        res.recovered_by_kicking = rng.chance(0.5);
-        res.spot = if res.recovered_by_kicking { goal() - land_x } else { land_x };
-        res.duration = hang + 1.0;
-        return res;
     }
-    let catch = v2(land_x, land_y.clamp(2.0, width() - 2.0));
+    let muffed = res.muffed.then_some(false);
     run_return(
         k,
         catch,
@@ -1365,6 +1395,7 @@ pub fn punt(
         &mut res,
         false,
         Some(cover_gap),
+        muffed,
     );
     if no_yards > 0.0 && !res.return_td && !res.recovered_by_kicking {
         res.spot = (res.spot + no_yards).min(goal() - 1.0);
@@ -1373,15 +1404,36 @@ pub fn punt(
     res
 }
 
-/// A muffed punt: tracking the ball off the foot, then the hands. A
-/// left-footed punter's ball spins the other way, which returners see less
-/// (about 20% more muffs; proposed, not confirmed).
+/// A muffed punt (engine gaps item 20, the muff): tracking the ball off the foot,
+/// then the hands, more in the wind. Real NFL returners muffed 3.16% of
+/// the punts they fielded (fair caught, returned or muffed; nflverse
+/// 2021-25 regular seasons, 233 of 7,382), 2.2% indoors and about 4% in a
+/// wind of 8 mph or more: `MUFF_WIND` is the best fit of the rate on the
+/// game's wind (2.15% calm, plus 8.5% of that a mile an hour). Rain or
+/// snow in the forecast moved it nowhere (3.1% against 3.6% dry, 13
+/// muffs in 426), so a wet ball reads no more. A left-footed punter's ball
+/// spins the other way, which returners see less (about 20% more muffs;
+/// proposed, not confirmed). `MUFF` is sized so the level's returners
+/// muff at the real rate in the real wind.
+pub const MUFF: f64 = 0.0265;
+pub const MUFF_WIND: f64 = 0.085;
 fn muff(p: &GamePlayer, punter: &GamePlayer, cond: &Conditions, rng: &mut Rng) -> bool {
-    let wet = if cond.rain || cond.snow { 2.0 } else { 1.0 };
     let hands = 0.6 * p.a(Attr::BallTracking) + 0.4 * p.a(Attr::Catching);
     let spin = if punter.left_footed { 1.2 } else { 1.0 };
-    rng.chance(0.006 * wet * spin * (1.5 - hands / 100.0) * (1.0 + 0.02 * cond.wind))
+    rng.chance(MUFF * spin * (1.5 - hands / 100.0) * (1.0 + MUFF_WIND * cond.wind))
 }
+
+/// The ball off his hands on a muff: the punt carries on along its flight
+/// toward his goal at up to `MUFF_CARRY` yards a second, and comes off his
+/// hands, arms or chest at `MUFF_POP` yards a second in any direction;
+/// he is after it `MUFF_FIND` seconds on. Sized to who came up with real
+/// muffs and where (nflverse 2021-25: the kicking team 36%; the middle half
+/// of its recoveries from 3 yards nearer his goal than the muff to 2
+/// farther, the receiving team's from 2 nearer to 1 farther). Proposed, not
+/// confirmed.
+pub const MUFF_CARRY: f64 = 1.5;
+pub const MUFF_POP: (f64, f64) = (2.0, 10.0);
+pub const MUFF_FIND: f64 = 0.7;
 
 /// A tracked return (topic 7): the returner catches at `catch`, his
 /// blockers set up, the coverage arrives from where it was when the ball
@@ -1557,6 +1609,7 @@ fn run_return(
     res: &mut KickResult,
     kickoff: bool,
     gap: Option<f64>,
+    muff: Option<bool>,
 ) {
     let mut agents = Vec::with_capacity(22);
     let ret_id = k.ret[k.ret_on[0]].id;
@@ -1657,6 +1710,16 @@ fn run_return(
     agents.rotate_left(ret_idx);
     sim.agents = agents;
     sim.ball = Ball::Held(0);
+    // A muff (Some(whether he signaled for a fair catch)): the ball is loose
+    // at his hands as the coverage arrives, under the kick's rules.
+    if let Some(signaled) = muff {
+        sim.fumble_rule.signaled = signaled;
+        let ang = sim.rng.range(-std::f64::consts::PI, std::f64::consts::PI);
+        let pop = sim.rng.range(MUFF_POP.0, MUFF_POP.1);
+        let carry = sim.rng.range(0.0, MUFF_CARRY);
+        let vel = v2(-carry, 0.0) + v2(ang.cos(), ang.sin()).scale(pop);
+        sim.muff(0, vel, MUFF_FIND);
+    }
     // Each cover man's lane: he stays in it until he is near the returner,
     // so the coverage doesn't bunch up and open a seam.
     let lanes: Vec<f64> =
@@ -1882,6 +1945,24 @@ fn run_return(
         }
     }
     res.return_yards = end - catch.x;
+    // A muff is no return: the yards are his side's run from where it came
+    // up with it, as the book keeps them, and none when the kicking team
+    // has it.
+    if muff.is_some() {
+        res.return_yards = match sim.loose.and_then(|l| l.rec) {
+            Some((w, at)) if sim.agents[w].side == 0 && !res.recovered_by_kicking => {
+                let to = if res.return_td {
+                    goal()
+                } else if res.touchback {
+                    at.x
+                } else {
+                    res.spot
+                };
+                to - at.x
+            }
+            _ => 0.0,
+        };
+    }
     if ktrace && res.return_yards >= 40.0 {
         eprintln!(
             "=== {} return {:.0} yds from {:.0}\n{buf}",
