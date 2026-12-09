@@ -5463,6 +5463,114 @@ fn blitz_read(
     }
 }
 
+/// Muffed punts against the real NFL's (nflverse play text, regular
+/// seasons 2021-25: 233 muffs in 7,382 fielded punts, 2,710 team games):
+/// how often, who came up with it, how far from the muff and what came of
+/// it. A fielded punt is fair caught, returned or muffed. Where the
+/// kicking team has it is its next snap's spot; the return side's
+/// recovery is where its play ended less the yards it ran.
+fn muff_counts(results: &[afm_engine::game::GameResult]) {
+    use afm_engine::game::stats::PlayType as PT;
+    let tg = results.len() as f64 * 2.0;
+    // [fielded, muffs, kicking team, returner, his teammates, out of
+    // bounds, touchback, kicking team touchdowns, the return side ran on,
+    // its yards when it did].
+    let mut n = [0.0f64; 10];
+    let (mut k_far, mut r_far): (Vec<f64>, Vec<f64>) = (Vec::new(), Vec::new());
+    for r in results {
+        let plays = &r.stats.plays;
+        for (i, p) in plays.iter().enumerate() {
+            if p.kind != PT::Punt || p.blocked || p.nullified {
+                continue;
+            }
+            if !(p.fair_catch || p.tend.muffed || p.returner.is_some() && !p.touchback) {
+                continue;
+            }
+            n[0] += 1.0;
+            if !p.tend.muffed {
+                continue;
+            }
+            n[1] += 1.0;
+            // The returner's frame: his goal line at 0.
+            let at = p.yardline_100 - p.kick_distance;
+            let start = p.tend.start.unwrap_or(at);
+            let next = plays[i + 1..].iter().find(|q| !q.nullified);
+            let kicking = match p.recovered {
+                Some(id) => p.side_of(id) == Some(p.offense),
+                None => next.is_some_and(|q| q.offense == p.offense),
+            };
+            let out = p.fumble.is_some_and(|f| f.out);
+            if p.touchback {
+                n[6] += 1.0;
+            } else if out {
+                n[5] += 1.0;
+            } else if kicking {
+                n[2] += 1.0;
+                n[7] += (p.touchdown && p.turnover) as u8 as f64;
+                k_far.push((100.0 - start).min(100.0) - at);
+            } else {
+                if p.recovered.is_some() && p.recovered == p.returner {
+                    n[3] += 1.0;
+                } else {
+                    n[4] += 1.0;
+                }
+                let ran = p.return_yards != 0.0;
+                if ran {
+                    n[8] += 1.0;
+                    n[9] += p.return_yards;
+                }
+                r_far.push(start - p.return_yards - at);
+            }
+        }
+    }
+    let m = n[1].max(1.0);
+    let q = |v: &mut Vec<f64>, f: f64| {
+        if v.is_empty() {
+            return 0.0;
+        }
+        v.sort_by(f64::total_cmp);
+        v[((v.len() - 1) as f64 * f).round() as usize]
+    };
+    let near = |v: &[f64]| v.iter().filter(|x| x.abs() <= 3.0).count() as f64 / (v.len() as f64).max(1.0);
+    println!(
+        "muffed punts {:.4} a team game (real 0.086), {:.4} of fielded punts (real 0.0316); lost {:.4} a team game (real 0.031)",
+        n[1] / tg,
+        n[1] / n[0].max(1.0),
+        n[2] / tg
+    );
+    println!(
+        "  who has it: the kicking team {:.3} (real 0.361), the returner {:.3} (0.433), his teammates {:.3} (0.094), out of bounds {:.3} (0.103), a touchback {:.3} (0.009); kicking team TDs {:.4} a team game (real 0.0004)",
+        n[2] / m,
+        n[3] / m,
+        n[4] / m,
+        n[5] / m,
+        n[6] / m,
+        n[7] / tg
+    );
+    let rr = (n[3] + n[4]).max(1.0);
+    println!(
+        "  the return side ran on {:.3} of its recoveries (real 0.301), {:.1} yards when it did (real 7.2)",
+        n[8] / rr,
+        n[9] / n[8].max(1.0)
+    );
+    let (kn, rn) = (near(&k_far), near(&r_far));
+    println!(
+        "  yards from the muff to the kicking team's recovery: p10 {:+.1} p25 {:+.1} median {:+.1} p75 {:+.1} p90 {:+.1}, within 3 {:.3} (real -6.4 -3 0 +2 +4, 0.619); the return side's p10 {:+.1} p25 {:+.1} median {:+.1} p75 {:+.1} p90 {:+.1}, within 3 {:.3} (real -5 -2 0 +1 +2.8, 0.780)",
+        q(&mut k_far, 0.1),
+        q(&mut k_far, 0.25),
+        q(&mut k_far, 0.5),
+        q(&mut k_far, 0.75),
+        q(&mut k_far, 0.9),
+        kn,
+        q(&mut r_far, 0.1),
+        q(&mut r_far, 0.25),
+        q(&mut r_far, 0.5),
+        q(&mut r_far, 0.75),
+        q(&mut r_far, 0.9),
+        rn
+    );
+}
+
 /// AFM_GAPS=1: the engine gaps audit's counts (`docs/design/engine-gaps.md`),
 /// so every EG lane measures its items the same way before and after:
 /// points by quarter and late in each half, margins and overtime, injuries
@@ -5977,6 +6085,7 @@ fn gaps_counts(
         punt[3] / punt[2].max(1.0),
         punt[4] / punt[0].max(1.0)
     );
+    muff_counts(results);
     println!(
         "kickoffs {:.2} a team game, returned {:.3} avg {:.2}",
         ko[0] / tg,

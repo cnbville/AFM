@@ -264,7 +264,8 @@ pub struct PlayRecord {
     /// The play's first fumble (engine gaps items 4-7): how the ball came
     /// out, how far the man who came up with it took it and whether it
     /// went out of bounds; `recovered` is who came up with it. None on
-    /// almost every play.
+    /// almost every play. A muffed punt keeps both (`FumbleHow::Muff`) but
+    /// no `fumbled`: a muff is no fumble in the box score.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fumble: Option<super::sim::FumbleNote>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1617,8 +1618,11 @@ impl GameStats {
                     l.punt_in20 += r.inside20 as u32;
                     l.punt_tb += r.touchback as u32;
                 }
+                // A muff is his return only when his side ran with it.
+                let ran = r.return_yards != 0.0 || r.touchdown && !r.turnover;
                 if let Some(pr) = r.returner
                     && !r.fair_catch
+                    && (!r.tend.muffed || ran)
                 {
                     let l = self.line(d, pr);
                     l.pr += 1;
