@@ -262,6 +262,8 @@ Each built piece moves onto the one store first, with a test that the world play
 
 - **Built in IF1 (2026-12-09):** the one store, `World::infractions` (`world/infractions.rs`: acts, cases and penalties at every level, with where each penalty lands), and every piece in the table above except the compliance director (IF4) and the letters and story (they read the store or the systems as before) moved onto it: the rogue boosters' payments are acts and the NCAA finds them there; C15's tampering and ghost transfers, C18's steered transfers and C19's tampering are acts, with their cases when they come out; your practice cases are kept there; a file from before loads into it. No roll, key or size changed: the same drives on main and the branch printed the same lines (`tests/infractions_store.rs`). How it works: `docs/reference/how-it-works/infractions.md`, "The one store".
 
+- **C15's paid exits (2026-12-09, Cain's yes to recording them):** only the premium a collective puts on his NIL deal before the portal breaks a rule, NIL used to land a transfer until 1 July 2025 and a deal NIL Go never cleared after (`backchannel::exit_rule`); yours and the AI's sales are acts at the buyer, hidden until IF3's knowers. The buyout (the school he goes to pays it under its cap), the first call once he is in the portal and the release before October 2018 break none. No result changed. How it works: the same page.
+
 Two era fixes come with IF5: a case decided after July 2025 turns a scholarship cut into a fine of the scholarships' cost (today `ncaa_case` still cuts scholarships), and a postseason ban follows each era's rule.
 
 ## The measure (IF0)

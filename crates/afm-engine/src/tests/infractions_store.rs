@@ -193,6 +193,88 @@ fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
     assert_eq!(inf::suspensions(&w, 2027).len(), suspended);
 }
 
+/// C15's paid exits: only the premium a collective puts on his NIL deal
+/// before the portal breaks a rule, NIL used to land a transfer until July
+/// 2025 and a deal NIL Go never cleared after; a buyout paid to his school,
+/// a first call and a release before 2018 break none. Yours and the AI's
+/// alike, kept hidden. When the lane was built the same drive (every kind
+/// and answer on four days, then the AI's sales in four winters) was
+/// printed on main and on the branch, the store's acts left out, and
+/// matched line for line.
+#[test]
+fn c15_a_paid_exit_is_an_act_where_its_era_s_rules_make_it_one() {
+    let mut w = seat("college");
+    let Some(Team::College(j)) = Team::seat(&w) else { panic!("a college seat") };
+    w.programs[j].collective.budget = 60_000_000.0;
+    w.programs[j].collective.school = 30_000_000.0;
+    let small: Vec<usize> = (0..w.programs.len())
+        .filter(|&p| p != j && !matches!(w.programs[p].division, Division::FBS | Division::JUCO))
+        .take(24)
+        .collect();
+    let mut kids: Vec<(usize, usize)> = Vec::new();
+    for p in small {
+        for i in college_kids(&mut w, p, 2) {
+            kids.push((p, i));
+        }
+    }
+    // Your deals: each kind on a day of its era, the premium on each side
+    // of July 1, 2025.
+    let deals = [
+        (3u8, Date::ymd(2016, 12, 5)),
+        (2, Date::ymd(2019, 12, 2)),
+        (1, Date::ymd(2022, 11, 28)),
+        (1, Date::ymd(2025, 12, 1)),
+        (0, Date::ymd(2025, 12, 1)),
+    ];
+    // Only what the picks make counts: a world's history can hold acts,
+    // cases and sales of its own.
+    let (acts0, cases0, sold0) = (w.infractions.acts.len(), w.infractions.cases.len(), w.folk.backchannel.sold.len());
+    let budget0 = w.programs[j].collective.budget;
+    for (k, &(kind, d)) in deals.iter().enumerate() {
+        let (p, i) = kids[k];
+        w.today = d;
+        let cost = if kind <= 1 { 120_000.0 } else { 0.0 };
+        let mut s = scene(&w, 15, w.people[i].player.id, p as i64, [cost, kind as f32, 0.0, 0.0]);
+        backchannel::answer(&mut w, &mut s, 151, &Pick::default());
+    }
+    let acts = &w.infractions.acts[acts0..];
+    assert_eq!(acts.iter().map(|a| a.rule).collect::<Vec<_>>(), [RuleId::NilInducement, RuleId::UnclearedDeal]);
+    for (a, k) in acts.iter().zip([2, 3]) {
+        let id = w.people[kids[k].1].player.id;
+        assert_eq!((a.at, a.by, a.other), (Org::Program(j), Party::You, Some(Party::Player(id))));
+        assert_eq!((a.dollars, a.out, a.case, a.head), (120_000.0, None, None, w.programs[j].head_coach));
+        assert_eq!(a.there.first(), Some(&Party::Collective(j)));
+    }
+    // Every deal still bought its head start and paid its price; nothing
+    // came out.
+    assert_eq!(w.folk.backchannel.sold.len(), sold0 + deals.len());
+    assert_eq!(w.programs[j].collective.budget, budget0 - 3.0 * 120_000.0);
+    assert_eq!(w.infractions.cases.len(), cases0);
+    // The AI's sales in four winters: only the premium years keep acts, by
+    // the buyer's head coach (its collective with the job open).
+    let movers: Vec<usize> = kids[deals.len()..].iter().map(|x| x.1).collect();
+    for label in [2017, 2019, 2023] {
+        let before = (w.infractions.acts.len(), w.folk.backchannel.sold.len());
+        w.today = Date::ymd(label, 12, 4);
+        backchannel::ai_head_starts(&mut w, &movers, label);
+        let sold = &w.folk.backchannel.sold[before.1..];
+        let acts = &w.infractions.acts[before.0..];
+        if label < 2021 {
+            assert!(acts.is_empty(), "a favor or a release breaks no rule ({label})");
+            continue;
+        }
+        assert!(!sold.is_empty() && acts.len() == sold.len(), "every premium sale is an act");
+        for (a, s) in acts.iter().zip(sold) {
+            let by = w.programs[s.to].head_coach.map_or(Party::Collective(s.to), Party::Coach);
+            assert_eq!((a.rule, a.at, a.by), (RuleId::NilInducement, Org::Program(s.to), by));
+            assert_eq!((a.other, a.out), (Some(Party::Player(s.player)), None));
+            assert!(a.dollars >= 40_000.0);
+            assert!(a.by == Party::Collective(s.to) || a.there.contains(&Party::Collective(s.to)));
+        }
+    }
+    assert_eq!(w.infractions.cases.len(), cases0);
+}
+
 #[test]
 fn c18_a_steered_transfer_is_undue_influence_and_the_ruling_a_case() {
     let mut w = seat("hs");
