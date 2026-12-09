@@ -84,3 +84,40 @@ fn a_kickoff_fair_catch_names_its_catcher_and_is_no_return() {
     }
     assert!(fair > 0, "no kickoff was fair caught in 12 games");
 }
+
+/// A muffed punt is a live ball (engine gaps, the muff): the punting team
+/// falls on some and the return team keeps others, the punting team never
+/// runs with one, and a muff keeps its loose ball on the play log without
+/// being a fumble in the box score.
+#[test]
+fn a_muffed_punt_is_a_live_ball() {
+    use crate::game::sim::FumbleHow;
+    use crate::game::{PlayType, quick_game};
+    let (mut muffs, mut kept, mut lost) = (0, 0, 0);
+    for level in [Level::NFL, Level::FBS] {
+        let teams = synthetic_league(level, 32, 21);
+        for g in 0..100u64 {
+            let h = (g as usize * 7) % 32;
+            let a = (g as usize * 11 + 3) % 32;
+            let a = if a == h { (a + 1) % 32 } else { a };
+            let res = quick_game(&teams[h], &teams[a], level, 4_500_000 + g);
+            for p in res.stats.plays.iter().filter(|p| p.kind == PlayType::Punt && p.tend.muffed && !p.nullified) {
+                muffs += 1;
+                let note = p.fumble.expect("a muff keeps its loose ball");
+                assert_eq!(note.how, FumbleHow::Muff, "{}", p.why);
+                assert!(p.fumbled.is_none() && !p.fair_catch, "{}", p.why);
+                assert!(p.why.contains("muffed"), "{}", p.why);
+                match p.recovered.map(|id| p.side_of(id) == Some(p.offense)) {
+                    Some(true) => {
+                        lost += 1;
+                        assert_eq!(note.ran, 0.0, "the punting team ran with a muff: {}", p.why);
+                    }
+                    Some(false) => kept += 1,
+                    None => {}
+                }
+            }
+        }
+    }
+    assert!(muffs >= 15, "only {muffs} muffed punts in 200 games");
+    assert!(lost >= 3 && kept >= 3, "the punting team fell on {lost} of {muffs} muffs, the return team on {kept}");
+}

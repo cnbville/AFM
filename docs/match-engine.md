@@ -1612,7 +1612,7 @@ Tried and dropped (NFL, seed 1):
 - **The hit he never sees** (1.6-2 times the tackle's fumble from outside his view): catches fumbled about as often as runs (0.89% and 0.83%, real 1.13% and 0.75%). The ball not yet tucked away after a catch splits them (`FRESH_CATCH`).
 - **College's traffic:** the NFL's 2 yards: FBS ran back 0.015 a team game for scores. 1 yard: 0.034, but lost fumbles fell to 0.40 as defenders ran at balls the offense dove on. A man of the other side as near as him plus a quarter yard: 0.030 and 0.42; plus a yard: 0.015 and 0.42. Half a yard keeps lost fumbles at real.
 
-Still off (`GAPS.md`): fumbles go out of bounds less than half as often as real (3.8%, real 8.5%: plays seldom end near the sideline, designed runs out of bounds 1.1% against 5.5%); the defense gets 46% of sack fumbles (real 50%) and the passer 21% (15%); catch fumbles are run back 44% of the time (real 31%) and sacks' 22% (33%); fumbled snaps are lost 15% of the time (25%); a passer hit as he throws never fumbles (passes without a catch fumble 0.021 a team game, real 0.036, all on interception returns); a quarterback's designed runs fumble a third of the real rate (0.66%, real 2.12%); a muffed punt is still a roll (lane EG3); a fumbled return the return team downs in its own end zone is a touchback, not a safety; and FBS runs back 0.021 a team game for scores against 0.044 real.
+Still off (`GAPS.md`): fumbles go out of bounds less than half as often as real (3.8%, real 8.5%: plays seldom end near the sideline, designed runs out of bounds 1.1% against 5.5%); the defense gets 46% of sack fumbles (real 50%) and the passer 21% (15%); catch fumbles are run back 44% of the time (real 31%) and sacks' 22% (33%); fumbled snaps are lost 15% of the time (25%); a passer hit as he throws never fumbles (passes without a catch fumble 0.021 a team game, real 0.036, all on interception returns); a quarterback's designed runs fumble a third of the real rate (0.66%, real 2.12%); a muffed punt was still a roll until 2026-12-08 ("Muffed punts as live balls" below); a fumbled return the return team downs in its own end zone is a touchback, not a safety; and FBS runs back 0.021 a team game for scores against 0.044 real.
 
 ## Each level's rule book and the flags (engine gaps lane EG5, 2026-11-18)
 
@@ -1791,6 +1791,44 @@ The coaches' call table (`call_values.csv`) is kept: the lane changes no scrimma
 Speed: the same. Over main 569e61f, `match_check nfl 2000` took 16.8 s against main's 17.0 s, back to back on the same machine; over EG5 the same run took 19.2 s (main a7c9bf6 not timed here).
 
 Still off (`GAPS.md`): kickoff returns of 40+ and punt returns of 20+ at about half of real; no fouls on punts that are not returned; the cover men's face masks on punts at a fifth of real; the half's last kick reads the range alone (55+ tries in the last 30 seconds 0.030 a team game, real 0.060, lane EG4); long kicks in the wind tried 3% less (real 13%) and made 62% (78%); NFL kicks of 55+ made 66% (59.7%); blocked kicks run back for scores below real; high school field goals blocked 8.2% of tries, with no real rate to check; FBS tries few kicks of 50+ (no real count yet).
+
+## Muffed punts as live balls (engine gaps item 20, the muff, 2026-12-08)
+
+The target: `GAPS.md`, "A muffed punt is a roll", on the engine gaps list Cain agreed on 2026-12-08. Built over main 6ab127b. Every size is proposed, not confirmed.
+
+The cause: the punt settled a muff with a coin flip at the spot (`game/kicking.rs`, `punt`): the kicking team's ball 45% of the time after a fair catch and 50% on a return, else the returner's, where it landed. Nobody went for the ball, the return team never ran with one, none went out of bounds or into the end zone, and the rate itself was a sixth of real (0.006 a try, doubled in rain or snow). The loose ball lane EG2 built (and EG3's blocked kicks) was already there; only the muff never used it.
+
+The fix, where it starts:
+
+- The muff starts the tracked return (`run_return`) with the ball loose at the returner's hands (`Sim::muff`, `FumbleHow::Muff`), the gunners where they were when the ball came down. It goes on along the punt's flight at U(0, 1.5) yd/s plus U(2, 10) yd/s in any direction, and he is after it 0.7 s on (`MUFF_CARRY`, `MUFF_POP`, `MUFF_FIND`), sized to where real muffs were recovered.
+- The kick's rules (`loose_grab`, `loose_won`, `loose_end`): the kicking team only falls on it and it is dead where that team has it, a touchdown in the receiving team's end zone; the receiving team picks it up and goes, unless the returner signaled for a fair catch (`FumbleSnap::signaled`); out of bounds it is the receiving team's ball where it went out, and into its end zone a touchback, as the kick put it there.
+- The rate (`muff`, `MUFF`, `MUFF_WIND`): 0.0265 × (1.2 for a left-footed punter) × (1.5 - (0.6 Ball Tracking + 0.4 Catching) / 100) × (1 + 0.085 × wind mph), once on a fair catch and twice on a return with coverage within 5 yards. Real NFL returners muffed 3.16% of the punts they fielded (nflverse 2021-25 regular seasons, 233 of 7,382), 2.2% indoors and about 4% in a wind of 8 mph or more; 3.1% in rain or snow against 3.6% dry (13 in 426), so the wet ball's doubling is gone.
+- The book: the play keeps the loose ball's note and who came up with it, but a muff is no fumble in the box score (the real count of lost fumbles, 0.447 a team game, is the scrimmage's), and it is the returner's return only when his side ran with it. The line says what came of it: "Punt of 44 yards, muffed: the punting team falls on it at the 23."
+
+`match_check` with `AFM_GAPS=1`, main's roll against the live muff on the same games (the real column nflverse 2021-25; a fielded punt is fair caught, returned or muffed; recovery spots are yards from the muff, minus toward the returner's goal):
+
+| | NFL seed 11, main | NFL seed 11, now | NFL seed 5, main | NFL seed 5, now | real NFL |
+|---|---|---|---|---|---|
+| games | 6,000 | 6,000 | 6,000 | 6,000 | 1,355 |
+| muffs a fielded punt | 0.0054 | 0.0312 | 0.0047 | 0.0317 | 0.0316 |
+| muffs a team game | 0.012 | 0.067 | 0.010 | 0.070 | 0.086 |
+| lost a team game | 0.006 | 0.025 | 0.005 | 0.029 | 0.031 |
+| the punting team's share | 0.500 | 0.372 | 0.504 | 0.414 | 0.361 |
+| the returner's / his teammates' | (0.500 at the spot) | 0.581 / 0.040 | (0.496) | 0.548 / 0.037 | 0.433 / 0.094 |
+| out of bounds | 0 | 0.007 | 0 | 0.001 | 0.103 |
+| the return side ran with it | 0 | 0.321, 4.5 yards | 0 | 0.316, 4.2 yards | 0.301, 7.2 yards |
+| the punting team's recovery spot, p10 / p25 / median / p75 / p90 | all 0 | -5.0 / -3.1 / -0.8 / +1.3 / +2.8 | all 0 | -4.3 / -2.3 / -0.4 / +1.6 / +3.3 | -6.4 / -3 / 0 / +2 / +4 |
+| the return side's | all 0 | -4.2 / -2.0 / -0.1 / +1.4 / +2.9 | all 0 | -4.2 / -2.0 / -0.3 / +1.5 / +3.0 | -5 / -2 / 0 / +1 / +2.8 |
+
+The wind (NFL seed 11, 6,000 games each): 2.07% of fielded punts muffed in no wind (real indoors 2.2%), 3.12% at 5 mph and 4.98% at 15 mph. College and high school read their returners' hands against the same size, with no real count to check: FBS 3.66% (main 0.61%), lost 0.043 a team game (0.009), the punting team's share 0.37 and the return side running with 59% of its recoveries, since a college man runs onto a ball with nobody of the other side half a yard nearer it (lane EG2); high school 4.60% (0.75%), lost 0.036 (0.010), 0.29 and 70% (4,000 games each, seed 11).
+
+The rest held on the same games: NFL points 25.76 a team game against main's 25.70, the book's punt return average 9.05 against 9.10 (real 9.5), fair catches 0.262 of punts against 0.269 (real 0.275; a muff after the signal is no fair catch now).
+
+The changed FBS games tipped one thin row of `tests::tape_cues`: an edge's anchor on his rushes, shown on 38% of snaps and read on just under half of them. The tape had guessed a double team from two blockers within 1.6 yards of him in the frames, where the engine reads a rusher's anchor only when his block has a helper; the engine now notes who was doubled on filmed plays (`PlayRecord::doubled`, never written, no game changes) and the tape shows the anchor exactly there (`docs/reference/how-it-works/scouting.md`).
+
+The search: the pop at 1-6 yd/s with the returner after it at 0.35 s gave him 77% of his muffs (real 43%) and kept every recovery within a yard or two; bigger pops gave the punting team its share but scattered the ball farther than real; less carry along the flight centred the spots on the muff as real ones are. The chosen sizes were the best of 14 arms on 2,000-6,000 NFL games.
+
+Still off (`GAPS.md`): muffs go out of bounds a fifteenth as often as real (0.7%, real 10.3%), the returner keeps more of them and his teammates fewer, and the return side's runs are short (4.5 yards, real 7.2); the test league punts 2.98 times a team game against real 3.88, so muffs a team game are short at the real rate a fielded punt; kickoffs are never muffed; returners field punts in the wet as in the dry.
 
 ## The end of halves and game management (engine gaps lane EG4, 2026-11-19)
 

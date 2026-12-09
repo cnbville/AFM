@@ -119,6 +119,10 @@ pub struct PlayRecord {
     /// `Notes::broke_down`).
     #[serde(skip)]
     pub broke_down: Vec<u32>,
+    /// Who had two blockers on him at once, on plays that keep frames only;
+    /// never written (`film::tape`, `Notes::doubled`).
+    #[serde(skip)]
+    pub doubled: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4, the
     /// tape tags): (player, craft, -1 lost the rep, 0 in play, +1 won it).
     /// Read when the game ends, never stored (a game log or save stays the
@@ -251,7 +255,8 @@ pub struct PlayRecord {
     /// The play's first fumble (engine gaps items 4-7): how the ball came
     /// out, how far the man who came up with it took it and whether it
     /// went out of bounds; `recovered` is who came up with it. None on
-    /// almost every play.
+    /// almost every play. A muffed punt keeps both (`FumbleHow::Muff`) but
+    /// no `fumbled`: a muff is no fumble in the box score.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fumble: Option<super::sim::FumbleNote>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -336,6 +341,7 @@ impl PlayRecord {
             rush_wins: Vec::new(),
             rush_moves: Vec::new(),
             broke_down: Vec::new(),
+            doubled: Vec::new(),
             craft: Vec::new(),
             busts: Vec::new(),
             freelance: Vec::new(),
@@ -1593,8 +1599,11 @@ impl GameStats {
                     l.punt_in20 += r.inside20 as u32;
                     l.punt_tb += r.touchback as u32;
                 }
+                // A muff is his return only when his side ran with it.
+                let ran = r.return_yards != 0.0 || r.touchdown && !r.turnover;
                 if let Some(pr) = r.returner
                     && !r.fair_catch
+                    && (!r.tend.muffed || ran)
                 {
                     let l = self.line(d, pr);
                     l.pr += 1;

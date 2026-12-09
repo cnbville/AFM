@@ -1201,20 +1201,11 @@ pub(crate) fn job_on(
     let (los, _, _) = frame_of(r, fr, pos_of);
     let depth = fr[0].players.get(mi).map_or(0.0, |x| (x.1 as f64 - los).abs() as f32);
     let at_line = depth < 2.0;
-    // Two of theirs blocking within reach of him at once.
-    let doubled = fr.iter().any(|f| {
-        let Some(&(_, mx, my)) = f.players.get(mi) else { return false };
-        f.players
-            .iter()
-            .zip(&f.poses)
-            .filter(|((id, x, y), p)| {
-                p.act == Act::Block
-                    && pos_of(*id).is_some_and(|o| o.0 != side)
-                    && (x - mx).powi(2) + (y - my).powi(2) < 1.6 * 1.6
-            })
-            .count()
-            >= 2
-    });
+    // Two of theirs on him at once: the engine's double team, on the play's
+    // record (`PlayRecord::doubled`), where it reads his anchor. Two
+    // blockers within reach of him in the frames was a guess the engine's
+    // blocks don't always make.
+    let doubled = r.doubled.contains(&me);
     // The gunners and the jammers on them: the punt team's two split men
     // and the return team's two men on them, whose release and press the
     // engine reads on every punt it doesn't block (`kicking::punt`, the
