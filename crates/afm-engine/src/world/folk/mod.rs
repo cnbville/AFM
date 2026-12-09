@@ -28,6 +28,7 @@ pub mod building;
 pub mod captain;
 pub mod case;
 pub mod cast;
+pub mod check_in;
 pub mod claims;
 pub mod coach_life;
 pub mod coach_look;
@@ -544,6 +545,11 @@ pub struct Folk {
     /// sheet (sanity check J12, `aim`): keep him unless you set another.
     #[serde(default, skip_serializing_if = "aim::Aim::is_keep")]
     pub hand_aim: aim::Aim,
+    /// Your check-ins (mentoring day lane CD2, `check_in`): the last one
+    /// with each man, the week's contact, the term's class word, walked
+    /// past and the ones still open.
+    #[serde(default, skip_serializing_if = "check_in::Checks::is_empty")]
+    pub checks: check_in::Checks,
 }
 
 /// Fills what a world built before this build lacks (an old world or save

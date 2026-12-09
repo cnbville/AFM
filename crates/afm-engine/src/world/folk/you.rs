@@ -825,7 +825,7 @@ fn weighs(w: &World, d: Date) -> Option<Weighs> {
         season: in_season(w, d, &days),
         record: record(w),
         faith: ((0.55 - trust) / 0.3).clamp(0.0, 1.0),
-        hot: super::claims::hot_seat(w, me),
+        hot: crate::world::staff::hot_seat::on(w, me),
         out: out_on(w, d).is_some(),
     })
 }

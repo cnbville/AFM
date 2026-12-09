@@ -6627,6 +6627,24 @@ fn gaps_counts(
         share(&|x| x >= 14),
         share(&|x| x >= 21)
     );
+    // The key numbers (realism audit item 19): games by the final margin,
+    // against FBS against FBS 2014-2025 (`college_history.json`,
+    // `fbs_margin_table`) at a college level.
+    {
+        let hist: Value =
+            serde_json::from_str(include_str!("../../../../data/real-world/college_history.json")).unwrap();
+        let real = &hist["fbs_margin_table"]["share_by_final_margin"];
+        let cells: Vec<String> = (0..=17)
+            .map(|m| {
+                let r = if level.is_college() { real[m.to_string()].as_f64() } else { None };
+                match r {
+                    Some(r) => format!("{m} {:.3} ({r:.3})", share(&|x| x == m)),
+                    None => format!("{m} {:.3}", share(&|x| x == m)),
+                }
+            })
+            .collect();
+        println!("final margins (real FBS 2014-25): {}", cells.join(", "));
+    }
     println!("injuries a team game by position (all / 1+ week / plays on):");
     let mut tot = [0.0f64; 3];
     for e in inj.values() {

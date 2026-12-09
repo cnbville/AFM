@@ -1411,231 +1411,234 @@ document.addEventListener("click", async (ev) => {
   const el = ev.target.closest("[data-act^='tr-']");
   if (!el || el.tagName === "ST-MENU" || (el.tagName === "INPUT" && el.type !== "checkbox")) return;
   const d = el.dataset;
-  switch (d.act) {
-    case "tr-per": {
-      const { tpl } = trDays();
-      TR.sel = TR.sel && TR.sel.d === Number(d.d) && TR.sel.i === Number(d.i) && TR.sel.tpl === tpl ? null : { d: Number(d.d), i: Number(d.i), tpl };
-      trLocal();
-      break;
-    }
-    case "tr-wper": {
-      const same = TR.sel && TR.sel.tpl == null && TR.sel.d === Number(d.d) && TR.sel.i === Number(d.i);
-      TR.sel = same ? null : { d: Number(d.d), i: Number(d.i), tpl: null };
-      TW.side = null;
-      trLocal();
-      break;
-    }
-    case "tr-wclose": twClose(); break;
-    case "tr-wcoach": TR.sel = null; TW.side = { kind: "coach", key: d.key, n: d.n != null ? Number(d.n) : null }; trLocal(); break;
-    case "tr-wplayer": TR.sel = null; TW.side = { kind: "player", id: Number(d.id) }; trLocal(); break;
-    case "tr-wrule": TR.sel = null; TW.side = { kind: "rule" }; trLocal(); break;
-    case "tr-wprep": keep("twprep", { v: "two" }).v = d.v; trLocal(); break;
-    case "tr-wextra": {
-      const dv = await api("player_dev", { id: Number(d.id) });
-      const ex = dv.plan.extra;
-      const bits = (ex.film ? 1 : 0) | (ex.work ? 2 : 0) | (ex.lift ? 4 : 0);
-      if (await trDo("practice_plan", { id: Number(d.id), extra: bits | 1 }, "An extra film session each week.")) trRedraw();
-      break;
-    }
-    case "tr-pdone": TR.sel = null; trLocal(); break;
-    case "tr-padd": {
-      const { draft, tpl } = trDays();
-      const day = draft.days[Number(d.d)];
-      // A field period on a field day, film when the staff may only teach.
-      const meta = !tpl && TR.x ? TR.x.days[Number(d.d)] : null;
-      const field = !meta || !meta.allowed || meta.allowed.field;
-      day.periods.push(field ? { kind: "individual", min: 20, gear: "helmets", contact: "air", tempo: "normal", who: "all", what: 0 } : { kind: "film", min: 20, gear: "none", contact: "air", tempo: "normal", who: "all", what: 0 });
-      draft.dirty = true;
-      TR.sel = { d: Number(d.d), i: day.periods.length - 1, tpl };
-      TW.side = null;
-      trLocal();
-      break;
-    }
-    case "tr-pdel":
-    case "tr-pdup":
-    case "tr-pmove": {
-      const { draft } = trDays();
-      if (!TR.sel) break;
-      const ps = draft.days[TR.sel.d].periods;
-      const i = TR.sel.i;
-      if (d.act === "tr-pdel") { ps.splice(i, 1); TR.sel = null; }
-      else if (d.act === "tr-pdup") { ps.splice(i + 1, 0, JSON.parse(JSON.stringify(ps[i]))); TR.sel.i = i + 1; }
-      else {
-        // On this week's clock, earlier and later go by the day's order.
-        const order = TR.sel.tpl == null && TR.x ? twLayout(TR.x, draft.days[TR.sel.d], TR.x.days[TR.sel.d]).filter((it) => it.i != null).map((it) => it.i) : ps.map((_, n) => n);
-        const j = order[order.indexOf(i) + Number(d.dir)];
-        if (j == null) break;
-        [ps[i], ps[j]] = [ps[j], ps[i]];
-        TR.sel.i = j;
-      }
-      draft.dirty = true;
-      trLocal();
-      break;
-    }
-    case "tr-wsave": {
-      try {
-        await api("practice_week", { days: TR.week.days });
-        toast("This week saved.");
-        TR.week = null;
-        TR.sel = null;
-        trRedraw();
-      } catch (e) {
-        const m = e.message || String(e);
-        if (/Outside the rules/.test(m) && (await sure("Outside the rules", `${m} Run it anyway? A staff member or a player could report it, and a case costs practices or more.`, "Run it anyway"))) {
-          if (await trDo("practice_week", { days: TR.week.days, push: true }, "Saved outside the rules.")) { TR.week = null; TR.sel = null; trRedraw(); }
-        } else toast(m);
-      }
-      break;
-    }
-    case "tr-wundo": TR.week = null; TR.sel = null; trLocal(); break;
-    case "tr-wreset": if (await trDo("practice_week_reset", {}, "Your staff runs this week again.")) { TR.week = null; TR.sel = null; trRedraw(); } break;
-    case "tr-wtpl": {
-      const x = await api("practice");
-      if (await trDo("practice_template", { slot: x.slot, days: TR.week.days }, `Kept as the ${x.slot_label.toLowerCase()} template.`)) { delete TR.tpl[x.slot]; trRedraw(); }
-      break;
-    }
-    case "tr-slot": {
-      if (el.classList.contains("tr-slot") && d.board) {
-        // A spot on a board: pick it, or put the picked player there.
-        const k = Number(d.k);
-        if (el.classList.contains("locked")) { toast("That spot is the head coach's call."); break; }
-        TR.pick = TR.pick && TR.pick.board === d.board && TR.pick.k === k ? null : { board: d.board, k };
-        trRedraw();
+  // Its control says it is busy while the game works on it (`acting`).
+  await acting(el, ev, async () => {
+    switch (d.act) {
+      case "tr-per": {
+        const { tpl } = trDays();
+        TR.sel = TR.sel && TR.sel.d === Number(d.d) && TR.sel.i === Number(d.i) && TR.sel.tpl === tpl ? null : { d: Number(d.d), i: Number(d.i), tpl };
+        trLocal();
         break;
       }
-      break;
+      case "tr-wper": {
+        const same = TR.sel && TR.sel.tpl == null && TR.sel.d === Number(d.d) && TR.sel.i === Number(d.i);
+        TR.sel = same ? null : { d: Number(d.d), i: Number(d.i), tpl: null };
+        TW.side = null;
+        trLocal();
+        break;
+      }
+      case "tr-wclose": twClose(); break;
+      case "tr-wcoach": TR.sel = null; TW.side = { kind: "coach", key: d.key, n: d.n != null ? Number(d.n) : null }; trLocal(); break;
+      case "tr-wplayer": TR.sel = null; TW.side = { kind: "player", id: Number(d.id) }; trLocal(); break;
+      case "tr-wrule": TR.sel = null; TW.side = { kind: "rule" }; trLocal(); break;
+      case "tr-wprep": keep("twprep", { v: "two" }).v = d.v; trLocal(); break;
+      case "tr-wextra": {
+        const dv = await api("player_dev", { id: Number(d.id) });
+        const ex = dv.plan.extra;
+        const bits = (ex.film ? 1 : 0) | (ex.work ? 2 : 0) | (ex.lift ? 4 : 0);
+        if (await trDo("practice_plan", { id: Number(d.id), extra: bits | 1 }, "An extra film session each week.")) trRedraw();
+        break;
+      }
+      case "tr-pdone": TR.sel = null; trLocal(); break;
+      case "tr-padd": {
+        const { draft, tpl } = trDays();
+        const day = draft.days[Number(d.d)];
+        // A field period on a field day, film when the staff may only teach.
+        const meta = !tpl && TR.x ? TR.x.days[Number(d.d)] : null;
+        const field = !meta || !meta.allowed || meta.allowed.field;
+        day.periods.push(field ? { kind: "individual", min: 20, gear: "helmets", contact: "air", tempo: "normal", who: "all", what: 0 } : { kind: "film", min: 20, gear: "none", contact: "air", tempo: "normal", who: "all", what: 0 });
+        draft.dirty = true;
+        TR.sel = { d: Number(d.d), i: day.periods.length - 1, tpl };
+        TW.side = null;
+        trLocal();
+        break;
+      }
+      case "tr-pdel":
+      case "tr-pdup":
+      case "tr-pmove": {
+        const { draft } = trDays();
+        if (!TR.sel) break;
+        const ps = draft.days[TR.sel.d].periods;
+        const i = TR.sel.i;
+        if (d.act === "tr-pdel") { ps.splice(i, 1); TR.sel = null; }
+        else if (d.act === "tr-pdup") { ps.splice(i + 1, 0, JSON.parse(JSON.stringify(ps[i]))); TR.sel.i = i + 1; }
+        else {
+          // On this week's clock, earlier and later go by the day's order.
+          const order = TR.sel.tpl == null && TR.x ? twLayout(TR.x, draft.days[TR.sel.d], TR.x.days[TR.sel.d]).filter((it) => it.i != null).map((it) => it.i) : ps.map((_, n) => n);
+          const j = order[order.indexOf(i) + Number(d.dir)];
+          if (j == null) break;
+          [ps[i], ps[j]] = [ps[j], ps[i]];
+          TR.sel.i = j;
+        }
+        draft.dirty = true;
+        trLocal();
+        break;
+      }
+      case "tr-wsave": {
+        try {
+          await api("practice_week", { days: TR.week.days });
+          toast("This week saved.");
+          TR.week = null;
+          TR.sel = null;
+          trRedraw();
+        } catch (e) {
+          const m = e.message || String(e);
+          if (/Outside the rules/.test(m) && (await sure("Outside the rules", `${m} Run it anyway? A staff member or a player could report it, and a case costs practices or more.`, "Run it anyway"))) {
+            if (await trDo("practice_week", { days: TR.week.days, push: true }, "Saved outside the rules.")) { TR.week = null; TR.sel = null; trRedraw(); }
+          } else toast(m);
+        }
+        break;
+      }
+      case "tr-wundo": TR.week = null; TR.sel = null; trLocal(); break;
+      case "tr-wreset": if (await trDo("practice_week_reset", {}, "Your staff runs this week again.")) { TR.week = null; TR.sel = null; trRedraw(); } break;
+      case "tr-wtpl": {
+        const x = await api("practice");
+        if (await trDo("practice_template", { slot: x.slot, days: TR.week.days }, `Kept as the ${x.slot_label.toLowerCase()} template.`)) { delete TR.tpl[x.slot]; trRedraw(); }
+        break;
+      }
+      case "tr-slot": {
+        if (el.classList.contains("tr-slot") && d.board) {
+          // A spot on a board: pick it, or put the picked player there.
+          const k = Number(d.k);
+          if (el.classList.contains("locked")) { toast("That spot is the head coach's call."); break; }
+          TR.pick = TR.pick && TR.pick.board === d.board && TR.pick.k === k ? null : { board: d.board, k };
+          trRedraw();
+          break;
+        }
+        break;
+      }
+      case "tr-tslot": keep("trtpl", {}).slot = d.v; TR.sel = null; trRedraw(); break;
+      case "tr-tsave": {
+        const t = TR.tpl[d.slot];
+        try {
+          await api("practice_template", { slot: d.slot, days: t.days });
+          toast("Template saved.");
+          delete TR.tpl[d.slot];
+          TR.sel = null;
+          TR.week = null;
+          trRedraw();
+        } catch (e) { toast(e.message); }
+        break;
+      }
+      case "tr-tundo": delete TR.tpl[d.slot]; TR.sel = null; trRedraw(); break;
+      case "tr-treset": if (await trDo("practice_template_reset", { slot: d.slot }, "Back to your staff's template.")) { delete TR.tpl[d.slot]; TR.week = null; trRedraw(); } break;
+      case "tr-sit": keep("trsheet", {}).sit = Number(d.k); trRedraw(); break;
+      case "tr-sadd": {
+        const x = TR.plans;
+        const k = keep("trsheet", { sit: 0 }).sit;
+        const add = keep("tradd", {});
+        const sit = x.sheet[k];
+        const play = add.kind === "design" ? Number(add.play) : add.play;
+        await trSaveSheet(k, [...sit.plays, { ...add, play }]);
+        break;
+      }
+      case "tr-sdel":
+      case "tr-sup": {
+        const x = TR.plans;
+        const k = keep("trsheet", { sit: 0 }).sit;
+        const plays = x.sheet[k].plays.slice();
+        const i = Number(d.i);
+        if (d.act === "tr-sdel") plays.splice(i, 1);
+        else [plays[i - 1], plays[i]] = [plays[i], plays[i - 1]];
+        await trSaveSheet(k, plays);
+        break;
+      }
+      case "tr-inst": await trDo("plans_install", { design: Number(d.k), on: el.checked }, el.checked ? "It goes in this week." : "Taken out of the install."); break;
+      case "tr-dnew": TR.des = { k: null, d: newDesign(), role: null }; trRedraw(); break;
+      case "tr-dopen": TR.des = null; go("designer", { k: Number(d.k) }, false); break;
+      case "tr-dvsub": keep("devsub", { t: d.t }).t = d.t; refresh(el); break;
+      case "tr-dvpick": {
+        const id = Number(el.closest(".dv").dataset.pid);
+        keep("devpick:" + id, {}).code = Number(d.code);
+        refresh(el);
+        break;
+      }
+      case "tr-dvset": {
+        const dv = await api("player_dev", { id: Number(d.id) });
+        const mine = dv.craft.by === "you" ? dv.craft.points.map((x) => x.code) : [];
+        const code = Number(d.code);
+        const rest = mine.filter((c) => c !== code);
+        const codes = d.n === "1" ? [code, ...rest].slice(0, 2) : [rest[0], code].filter((c) => c != null).slice(0, 2);
+        await dvSetPoints(el, codes);
+        break;
+      }
+      case "tr-pjopen":
+      case "tr-pjpick":
+      case "tr-pjcancel": {
+        const id = Number(el.closest(".dv").dataset.pid);
+        const st = keep("devproj:" + id, { open: null, pick: null });
+        if (d.act === "tr-pjopen") { st.open = d.kind; st.pick = null; }
+        else if (d.act === "tr-pjpick") st.pick = d.k;
+        else st.open = null;
+        refresh(el);
+        break;
+      }
+      case "tr-pjstart": {
+        const id = Number(d.id);
+        const r = await trDo(d.kind === "body" ? "player_dev_body_start" : "player_dev_project_start", { id, what: d.k }, (x) => x.said);
+        if (r) { keep("devproj:" + id, {}).open = null; refresh(el); }
+        break;
+      }
+      case "tr-pjend": {
+        if (!(await sure("End this project?", "What it has built stays. A new project starts from year one.", "End it"))) break;
+        const r = await trDo(d.kind === "body" ? "player_dev_body_end" : "player_dev_project_end", { id: Number(d.id) }, (x) => x.said);
+        if (r) refresh(el);
+        break;
+      }
+      case "tr-dvoff": {
+        const dv = await api("player_dev", { id: Number(d.id) });
+        await dvSetPoints(el, dv.craft.points.map((x) => x.code).filter((c) => c !== Number(d.code)));
+        break;
+      }
+      case "tr-drole": TR.des.role = TR.des.role === d.role ? null : d.role; trRedraw(); break;
+      case "tr-dpa": TR.des.d.play_action = el.checked; trRedraw(); break;
+      case "tr-dsave": {
+        const r = await trDo("design_save", { design: TR.des.d, k: TR.des.k }, () => `Saved to your playbook. ${TR.des.k == null ? "It goes into this week's install." : "Your players learn it again."}`);
+        if (r) { TR.des.k = r.open != null ? r.open : TR.des.k; S.route.args = { k: TR.des.k }; trRedraw(); }
+        break;
+      }
+      case "tr-ddel": {
+        if (!(await sure("Delete this play?", "It comes off the card and out of the install.", "Delete"))) break;
+        if (await trDo("design_delete", { k: TR.des.k }, "Deleted.")) { TR.des = { k: null, d: newDesign(), role: null }; S.route.args = {}; trRedraw(); }
+        break;
+      }
+      case "tr-squnit": keep("sqf", {}).unit = d.v; trRedraw(); break;
+      case "tr-sqview":
+        keep("sqview", {}).v = d.v;
+        // The Squad beside the screen keeps its own view, as a tab does (core.js).
+        if (el.closest(".beside")) { if (S.beside) S.beside.args = { ...S.beside.args, view: d.v }; drawBeside(); }
+        else { S.route.args = { ...S.route.args, view: d.v }; trRedraw(); }
+        break;
+      case "tr-sqadv": if (await trDo("eval_advisory", { id: Number(d.id), on: d.on === "1" }, (r) => r.said)) trRedraw(); break;
+      case "tr-sqtalk": if (await trDo("eval_talk", { id: Number(d.id), say: Number(d.say) }, (r) => r.said)) trRedraw(); break;
+      case "tr-pp": {
+        if (ev.target.closest("[data-go]")) break;
+        if (!TR.pick) { toast("Pick a spot on the board first, or drag him onto one."); break; }
+        await trPlace(TR.pick.board, TR.pick.k, Number(d.pid));
+        break;
+      }
+      case "tr-bprop": {
+        const x = await api("boards", {});
+        const b = x.boards.find((q) => q.key === d.board);
+        const ids = b.slots.map((s) => (s.proposal ? s.proposal.id : s.player ? s.player.id : null));
+        const r = await trDo("board_set", { board: d.board, ids });
+        if (r) { toast(typeof r === "object" && r.note ? r.note : "Your coaches' picks are in."); trRedraw(); }
+        break;
+      }
+      case "tr-breset": if (await trDo("board_set", { board: d.board, reset: true }, "Your staff sets it again.")) trRedraw(); break;
+      case "tr-bclear": {
+        const x = await api("boards", {});
+        const b = x.boards.find((q) => q.key === d.board);
+        const ids = trBoardIds(b);
+        ids[Number(d.k)] = null;
+        // Clearing a spot touches its position only.
+        const args = b.kind === "base" ? { board: d.board, ids, positions: [b.slots[Number(d.k)].pos] } : { board: d.board, ids };
+        if (await trDo("board_set", args, "Cleared.")) { TR.pick = null; trRedraw(); }
+        break;
+      }
+      case "tr-poolall": keep("trpoolall", { v: false }).v = el.checked; trRedraw(); break;
     }
-    case "tr-tslot": keep("trtpl", {}).slot = d.v; TR.sel = null; trRedraw(); break;
-    case "tr-tsave": {
-      const t = TR.tpl[d.slot];
-      try {
-        await api("practice_template", { slot: d.slot, days: t.days });
-        toast("Template saved.");
-        delete TR.tpl[d.slot];
-        TR.sel = null;
-        TR.week = null;
-        trRedraw();
-      } catch (e) { toast(e.message); }
-      break;
-    }
-    case "tr-tundo": delete TR.tpl[d.slot]; TR.sel = null; trRedraw(); break;
-    case "tr-treset": if (await trDo("practice_template_reset", { slot: d.slot }, "Back to your staff's template.")) { delete TR.tpl[d.slot]; TR.week = null; trRedraw(); } break;
-    case "tr-sit": keep("trsheet", {}).sit = Number(d.k); trRedraw(); break;
-    case "tr-sadd": {
-      const x = TR.plans;
-      const k = keep("trsheet", { sit: 0 }).sit;
-      const add = keep("tradd", {});
-      const sit = x.sheet[k];
-      const play = add.kind === "design" ? Number(add.play) : add.play;
-      await trSaveSheet(k, [...sit.plays, { ...add, play }]);
-      break;
-    }
-    case "tr-sdel":
-    case "tr-sup": {
-      const x = TR.plans;
-      const k = keep("trsheet", { sit: 0 }).sit;
-      const plays = x.sheet[k].plays.slice();
-      const i = Number(d.i);
-      if (d.act === "tr-sdel") plays.splice(i, 1);
-      else [plays[i - 1], plays[i]] = [plays[i], plays[i - 1]];
-      await trSaveSheet(k, plays);
-      break;
-    }
-    case "tr-inst": await trDo("plans_install", { design: Number(d.k), on: el.checked }, el.checked ? "It goes in this week." : "Taken out of the install."); break;
-    case "tr-dnew": TR.des = { k: null, d: newDesign(), role: null }; trRedraw(); break;
-    case "tr-dopen": TR.des = null; go("designer", { k: Number(d.k) }, false); break;
-    case "tr-dvsub": keep("devsub", { t: d.t }).t = d.t; refresh(el); break;
-    case "tr-dvpick": {
-      const id = Number(el.closest(".dv").dataset.pid);
-      keep("devpick:" + id, {}).code = Number(d.code);
-      refresh(el);
-      break;
-    }
-    case "tr-dvset": {
-      const dv = await api("player_dev", { id: Number(d.id) });
-      const mine = dv.craft.by === "you" ? dv.craft.points.map((x) => x.code) : [];
-      const code = Number(d.code);
-      const rest = mine.filter((c) => c !== code);
-      const codes = d.n === "1" ? [code, ...rest].slice(0, 2) : [rest[0], code].filter((c) => c != null).slice(0, 2);
-      await dvSetPoints(el, codes);
-      break;
-    }
-    case "tr-pjopen":
-    case "tr-pjpick":
-    case "tr-pjcancel": {
-      const id = Number(el.closest(".dv").dataset.pid);
-      const st = keep("devproj:" + id, { open: null, pick: null });
-      if (d.act === "tr-pjopen") { st.open = d.kind; st.pick = null; }
-      else if (d.act === "tr-pjpick") st.pick = d.k;
-      else st.open = null;
-      refresh(el);
-      break;
-    }
-    case "tr-pjstart": {
-      const id = Number(d.id);
-      const r = await trDo(d.kind === "body" ? "player_dev_body_start" : "player_dev_project_start", { id, what: d.k }, (x) => x.said);
-      if (r) { keep("devproj:" + id, {}).open = null; refresh(el); }
-      break;
-    }
-    case "tr-pjend": {
-      if (!(await sure("End this project?", "What it has built stays. A new project starts from year one.", "End it"))) break;
-      const r = await trDo(d.kind === "body" ? "player_dev_body_end" : "player_dev_project_end", { id: Number(d.id) }, (x) => x.said);
-      if (r) refresh(el);
-      break;
-    }
-    case "tr-dvoff": {
-      const dv = await api("player_dev", { id: Number(d.id) });
-      await dvSetPoints(el, dv.craft.points.map((x) => x.code).filter((c) => c !== Number(d.code)));
-      break;
-    }
-    case "tr-drole": TR.des.role = TR.des.role === d.role ? null : d.role; trRedraw(); break;
-    case "tr-dpa": TR.des.d.play_action = el.checked; trRedraw(); break;
-    case "tr-dsave": {
-      const r = await trDo("design_save", { design: TR.des.d, k: TR.des.k }, () => `Saved to your playbook. ${TR.des.k == null ? "It goes into this week's install." : "Your players learn it again."}`);
-      if (r) { TR.des.k = r.open != null ? r.open : TR.des.k; S.route.args = { k: TR.des.k }; trRedraw(); }
-      break;
-    }
-    case "tr-ddel": {
-      if (!(await sure("Delete this play?", "It comes off the card and out of the install.", "Delete"))) break;
-      if (await trDo("design_delete", { k: TR.des.k }, "Deleted.")) { TR.des = { k: null, d: newDesign(), role: null }; S.route.args = {}; trRedraw(); }
-      break;
-    }
-    case "tr-squnit": keep("sqf", {}).unit = d.v; trRedraw(); break;
-    case "tr-sqview":
-      keep("sqview", {}).v = d.v;
-      // The Squad beside the screen keeps its own view, as a tab does (core.js).
-      if (el.closest(".beside")) { if (S.beside) S.beside.args = { ...S.beside.args, view: d.v }; drawBeside(); }
-      else { S.route.args = { ...S.route.args, view: d.v }; trRedraw(); }
-      break;
-    case "tr-sqadv": if (await trDo("eval_advisory", { id: Number(d.id), on: d.on === "1" }, (r) => r.said)) trRedraw(); break;
-    case "tr-sqtalk": if (await trDo("eval_talk", { id: Number(d.id), say: Number(d.say) }, (r) => r.said)) trRedraw(); break;
-    case "tr-pp": {
-      if (ev.target.closest("[data-go]")) break;
-      if (!TR.pick) { toast("Pick a spot on the board first, or drag him onto one."); break; }
-      await trPlace(TR.pick.board, TR.pick.k, Number(d.pid));
-      break;
-    }
-    case "tr-bprop": {
-      const x = await api("boards", {});
-      const b = x.boards.find((q) => q.key === d.board);
-      const ids = b.slots.map((s) => (s.proposal ? s.proposal.id : s.player ? s.player.id : null));
-      const r = await trDo("board_set", { board: d.board, ids });
-      if (r) { toast(typeof r === "object" && r.note ? r.note : "Your coaches' picks are in."); trRedraw(); }
-      break;
-    }
-    case "tr-breset": if (await trDo("board_set", { board: d.board, reset: true }, "Your staff sets it again.")) trRedraw(); break;
-    case "tr-bclear": {
-      const x = await api("boards", {});
-      const b = x.boards.find((q) => q.key === d.board);
-      const ids = trBoardIds(b);
-      ids[Number(d.k)] = null;
-      // Clearing a spot touches its position only.
-      const args = b.kind === "base" ? { board: d.board, ids, positions: [b.slots[Number(d.k)].pos] } : { board: d.board, ids };
-      if (await trDo("board_set", args, "Cleared.")) { TR.pick = null; trRedraw(); }
-      break;
-    }
-    case "tr-poolall": keep("trpoolall", { v: false }).v = el.checked; trRedraw(); break;
-  }
+  });
 });
 function twClose() {
   TR.sel = TR.sel && TR.sel.tpl != null ? TR.sel : null;

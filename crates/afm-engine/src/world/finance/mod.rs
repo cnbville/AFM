@@ -198,6 +198,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
 /// the day they take effect (conference moves 1a).
 pub fn after_load(w: &mut World) {
     ensure(w);
+    // Owners' ages and heirs (logic lane L1) for files from before them.
+    crate::world::pro::owners::fill(w);
     college::redate_moves(w);
 }
 

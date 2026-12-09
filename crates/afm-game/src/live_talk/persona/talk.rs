@@ -879,3 +879,7 @@ mod shortcut_tests;
 #[cfg(test)]
 #[path = "date_tests.rs"]
 mod date_tests;
+
+#[cfg(test)]
+#[path = "check_in_tests.rs"]
+mod check_in_tests;
