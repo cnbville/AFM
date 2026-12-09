@@ -3823,6 +3823,84 @@ The cause: every injury check read the man's proneness, his fatigue and the hit,
 
 NFL and FBS 2,000 games, high school 1,000. The game plays the same; injuries a week or more rise 1% to 3% because about one man in sixty who plays snaps on a hurt part (0.83 a team game in the NFL, 25 snaps on it) makes it worse, from 1.0 weeks to 3.1. Concussions played on run 3.1 weeks against 1.4 for those taken out at once (2.2 times; real 2.3). The read-out's "re-injury (engine gaps item 17)" lines give each kind's rate a thousand men's snaps, the rate the weak part multiplies (`crates/afm-tools/src/bin/match_check.rs`, `again_counts`). What a world shows (men back from a strain hurt again in the same season) needs a world run (`GAPS.md`).
 
+## Double teams on the pass rush and the star's pull (the double-team tally, 2026-12-08)
+
+The target: `GAPS.md`, "A star rusher's pull on his partners is unmeasured" (gap test `docs/trials/gap-test-scouting-eye-unit-identity.md`). Each staff's plan slides its help to the other team's best rusher (`game/calling.rs`, `make_plan`, `help_on`), but nothing counted double teams and no A/B arm read a teammate's pressures. Cain agreed to the tally and the arm on 2026-12-08 ("Agree on all"). It measures only: no game changes. `engine_hash 200 1` prints the same fingerprints at high school, FBS and the NFL as main 6ab127b, and `match_check nfl 400 1` prints the same averages with the line chart kept as without it.
+
+What's built:
+
+- **The double team's length.** Each block adds up the seconds a second blocker is on the rusher (`game/sim.rs`, `Engagement::doubled`, in `update_blocks`; nothing reads it). The line chart keeps it in tenths of a second (`game/chart.rs`, `Rep::dbl`), and `Rep::double_team` is ESPN's double team from NFL Next Gen Stats: two blockers on a pass rusher for 0.4 s or more, a back or tight end counting (`Rep::DOUBLE_TEAM`). The old `DOUBLE` flag marks only a helper there when the block ended, so it missed a helper who came off for another block and counted one who arrived at the end.
+- **The protection's star on the chart** (`Rusher::STAR`): the rusher `slide_to` sent the help to, the plan's star or the man your word to a lineman named.
+- **`match_check`'s `AFM_DOUBLES=1`**: double teams by group, the protection's star and his line mates, how often the star was the defense's best rusher, and the most doubled men with a starter's rushes against ESPN's leaders.
+- **`ab_check edge_star`**: each team's first edge on its depth chart gets 15 points of Power Rush and Finesse Rush, against the league as drawn, on the same games; the rows read his line mates first, then him.
+- **The real figures** (`data/real-world/double_teams.json`): ESPN publishes leaders and named men, never a league average. Myles Garrett had the NFL's highest edge rate in 2022, 31.1%, and Aidan Hutchinson about 30%; the eighth edge was at 22.6%. Aaron Donald was doubled on 70% of his rushes in 2018, far above anyone; Quinnen Williams was fourth inside in 2023 at 51%. Leonard Floyd, the edge beside Donald, was doubled on under 15% of his rushes in 2020.
+
+The NFL test league, 400 games, seed 1, measured over main 6ab127b (800 team games, 28,139 dropbacks). A rush is a dropback he rushed on; a pressure is a hurry, a hit or a sack:
+
+| | rushes a team game | doubled (0.4 s+) | two blockers at all | chipped | the protection's star | pressures a rush, single | when doubled | sacks a 100 rushes |
+|---|---|---|---|---|---|---|---|---|
+| edges | 74.5 | 23.0% | 24.2% | 1.7% | 14.7% | 5.9% | 5.3% | 1.23 |
+| inside linemen | 67.0 | 48.0% | 49.9% | 1.1% | 10.2% | 5.1% | 3.6% | 0.72 |
+| linebackers | 8.3 | 13.6% | 14.9% | 0 | 0 | 16.3% | 19.8% | 2.73 |
+| defensive backs | 1.9 | 5.4% | 6.2% | 0 | 0 | 12.6% | 8.4% | 2.23 |
+
+About 1.4 rushers a dropback are doubled for 0.4 s or more. A double team that comes late goes to a rusher already winning his block (the spare man helps a block whose rusher is over `LATE_HELP` before the nearest), so the "when doubled" column reads high; the planned double on the star halves his pressures (8.0% a rush single, 3.8% doubled, below).
+
+**The most doubled men are doubled more than real.** Among men with 294 rushes or more (ESPN's 200 a 17-game season over these 25 games a team):
+
+| doubled, by rank | 1st | 2nd | 4th | 8th | 16th | middle | real (ESPN) |
+|---|---|---|---|---|---|---|---|
+| edges (99 men) | 40.9% | 40.8% | 39.9% | 36.1% | 31.5% | 23.6% | 1st 31.1% (Garrett 2022), 8th 22.6% |
+| inside linemen (101 men) | 75.5% | 72.6% | 65.8% | 61.4% | 56.1% | 47.9% | 1st 70% (Donald 2018), 4th 51% (Q. Williams 2023) |
+
+The engine's 16th edge is doubled as often as the NFL's most doubled edge, and its 4th inside man 15 points more than the real fourth. Not traced. The likely cause is the spare man: with nobody free, a pass blocker helps the plan's star, then a block whose rusher is winning it, then the nearest block within 3.5 yards (`game/scrimmage.rs`, `run_snap`, `HELP_REACH`; "The four-man rush" above), so a free center doubles one of the two inside men on nearly every four-man rush. No real league average sizes the middle, so only the top can be checked (`GAPS.md`).
+
+**The protection's star is mostly film noise.** The protection slid to a star on 50.4% of dropbacks, and he was the defense's best rusher (its two best edges and inside men against the offense's two best tackles, by their true ratings) on 51.0% of those; 61.6% were edges. The plan reads each rusher with an error of sd 0.8 × (20 − film study), 8 points at the test league's film study of 10, larger than its 3-point bar and most gaps between rushers (`make_plan`, `HELP_GAP`):
+
+| the best rusher's edge over the offense's tackles | share of dropbacks | slid to a star | slid to the best rusher |
+|---|---|---|---|
+| under 0 points | 28.1% | 30.1% | 13.6% |
+| 0 to 3 | 23.1% | 49.3% | 21.4% |
+| 3 to 6 | 25.2% | 60.3% | 30.0% |
+| 6 or more | 23.5% | 65.1% | 39.8% |
+
+The star and his line mates on the same games (rows mix teams, so they show where the help went, not what it caused):
+
+| | rushes a team game | doubled | chipped | pressures a rush, single | when doubled | sacks a 100 rushes |
+|---|---|---|---|---|---|---|
+| the star, an edge | 10.9 | 49.7% | 11.3% | 8.0% | 3.8% | 1.32 |
+| his line mates, edges | 27.6 | 14.9% | 0 | 6.7% | 6.8% | 1.62 |
+| no star named, edges | 36.0 | 21.2% | 0 | 4.9% | 5.6% | 0.90 |
+| the star, an inside man | 6.8 | 85.6% | 10.8% | 7.4% | 1.9% | 0.47 |
+| his line mates, inside men | 26.3 | 30.7% | 0 | 6.5% | 4.8% | 1.06 |
+| no star named, inside men | 33.9 | 53.9% | 0 | 3.3% | 3.5% | 0.50 |
+
+When the help goes to a star, the edges beside him are doubled on 14.9% of their rushes, Leonard Floyd's real figure beside Donald.
+
+**The star's pull, A/B** (`ab_check edge_star nfl 4000 1`, 4,000 games an arm; 95% bands):
+
+| | as drawn | a star, +15 | change |
+|---|---|---|---|
+| the protection slid to him, a rush | 32.2% | 40.2% | +7.97 points [+7.23, +8.70] |
+| he was doubled | 28.9% | 31.6% | +2.73 [+2.41, +3.05] |
+| he was chipped | 3.4% | 4.3% | +0.92 [+0.78, +1.06] |
+| his pressures a rush | 7.5% | 8.7% | +1.23 [+1.01, +1.45] |
+| his line mates doubled | 36.3% | 35.3% | −1.03 [−1.24, −0.82] |
+| the inside men beside him doubled | 45.7% | 44.4% | −1.35 [−1.64, −1.07] |
+| the other edge's pressures a rush | 4.8% | 4.6% | −0.13 [−0.27, +0.00] |
+| the inside men's pressures a rush | 4.7% | 4.7% | +0.02 [−0.08, +0.13] |
+| his line mates' sacks a rush | 0.85% | 0.89% | +0.03 [+0.00, +0.06] |
+| the defense's pressure, sacks a dropback | 20.6%, 5.4% | 21.3%, 5.8% | +0.62, +0.41 |
+
+A star draws the help only 8 points more often, since the film error hides him, and his line mates lose 1.0 to 1.35 points of their doubles. A double takes 0.6 to 1.5 points off a rusher's pressures a rush in the group table and 4.2 off the star's planned one, so their expected gain is 0.01 to 0.06 points a rush, inside the noise (about ±0.1): in the engine a star barely frees his partners because the help rarely follows him, not because a freed man can't win. Nothing real sizes a partner's gain, so only its direction can be checked.
+
+The FBS test league (400 games, seed 1) reads the same: edges doubled on 21.1% of their rushes and inside men on 47.1%, a star named on 54.8% of dropbacks and the best rusher on 46.2% of those. ESPN's figures are NFL only.
+
+What it doesn't fix (`GAPS.md`, both not traced, each its own lane since a fix changes results):
+
+- **The protection's star is mostly film noise**, so a star's pull on his partners is small and random.
+- **Rushers are doubled more than real at the top of the list**, most likely through the spare man's help.
+
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).
 - `cargo run --release --bin match_check -- nfl|fbs|hs|cfl|arena|nfle|xfl2001|xfl|aaf|usfl1983|usfl|ufl2009|ufl [games] [seed] [pbp]`: averages against real data (the other leagues' books against their own real averages; `usfl` is the 2022 USFL); `pbp` prints the first game play by play with its whys. `AFM_ROSTERS=file.json` plays a trial's exported rosters (`python3 tools/rosters/export_rosters.py <raw dir> <out.json> [division]`, a college division (FBS by default) or NFL; the raw files must be unzipped), `AFM_DUMP=file.json` writes the synthetic teams, `AFM_AB_WORLD=<world file>` plays a world's 32 NFL clubs, or at `fbs` its FBS programs as its season played them on its own schedule (`AFM_CONF=1`: conference games; `AFM_TEAMS=<file>` keeps the teams, a world file takes a minute to read), `AFM_STARTERS=<points>` prints the teams' starters against the level's typical starter in every rating that far apart, `AFM_TYPICAL="OT,IOL;RB:Speed,weight"` moves those positions' men so their starters average him (`ALL` for every position), `AFM_SEASONS=13` reads the games as seasons of that many (thousand-yard backs and receivers, the leaders, the Heisman voters' read), `AFM_DEFENDERS=13` the defenders' season lines against `data/real-world/defenders.json` (realism audit item 3: the nth best sack, tackle-for-loss and tackle season a year, the men over each mark, team leaders' shares, the top men with their rush lines, the rush and the run defense by a man's lead on the typical blocker, a team's tackles by rank, snap shares and who covers kicks; and for who makes the tackle: tackle credits by play and by how far it went, plays that end out of bounds and who is credited, credits a 100 snaps by position on runs and on dropbacks, a team game's tackles by the final margin, the kick units' men and tackles, and the defense's backs on the field by the offense's receivers and the down, by the call and by listed position, by team, with the pass rush by the call's backs, who fills each back's slot and each receiver's place, the staffs' nickel and dime habits and who is named to the corner jobs; and for the front seven's share: on designed runs by their yards and catches by the yards after them, who makes a tackle alone and who shares one by listed position, how the book writes the tackled plays, credits a 100 runs and the pairs on a shared run tackle, each with the real NFL line, and the debug counts of the candidate rules for a second man and of the front at a run's first contact), `AFM_RUNDIAG=1` adds the run diagnostic (lane SF3: who starts the tackle by his block at the hit, the line's edge against yards before contact, the backs' lasting spread), `AFM_GAPS=1` the engine gaps audit's counts (lane EG1: injuries by position, cause and body part against nflverse, the sideline and concussion checks; lane EG2: fumbles by how the ball came out, by nflverse's kinds with who came up with them, and each kind's rate by position) and the rule books and flags (lane EG5: each foul kind flagged, accepted, declined, its yards and first downs against real; safeties on the offense's foul; pass interference by air yards; ineligible downfield by call and where the lineman stood; kickoffs; free plays; throwaways and grounding; pre-snap fouls a snap by down; delays on fourth down; fouls before a kick's snap; the hard count; the defense's hit fouls by where), and `AFM_RECDIAG=1` the receivers' (lane SF4: wide receivers', tight ends' and backs' contested share, contested catch rate and drops against real, their true spreads between men, an inch of height against contested balls, separation's spread and its slope on Speed, drops' slope on Catching with the spread Catching alone gives them, and the forty's slopes of aDOT and of targets 20+ yards downfield).

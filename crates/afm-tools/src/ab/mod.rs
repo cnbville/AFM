@@ -289,20 +289,34 @@ pub enum Knob {
 }
 
 /// Who a change reaches: positions, and optionally only one spot (the
-/// fullback, the center).
+/// fullback, the center) or only each team's first man (one star).
 #[derive(Clone, Debug)]
 pub struct Who {
     pub pos: Vec<Position>,
     pub spot: Option<Spot>,
+    /// Only the first man his team's staff lists at the position (the
+    /// star rusher's pull, `edge_star`): one man a team.
+    pub first: bool,
 }
 
 impl Who {
     pub fn at(pos: &[Position]) -> Who {
-        Who { pos: pos.to_vec(), spot: None }
+        Who { pos: pos.to_vec(), spot: None, first: false }
     }
 
     pub fn has(&self, gp: &GamePlayer) -> bool {
         self.pos.contains(&gp.position) && self.spot.is_none_or(|s| gp.spot == s)
+    }
+
+    /// The men it reaches on a team, as indices into its players: with
+    /// `first`, only the first of them the staff's depth chart lists.
+    pub fn on(&self, t: &GameTeam) -> Vec<usize> {
+        let all: Vec<usize> = (0..t.players.len()).filter(|&k| self.has(&t.players[k])).collect();
+        if !self.first {
+            return all;
+        }
+        let d = afm_engine::game::roster::depth_chart(t, 99.0);
+        self.pos.iter().flat_map(|&p| d.list(p).iter().copied()).find(|k| all.contains(k)).into_iter().collect()
     }
 }
 
@@ -574,10 +588,11 @@ pub fn teams_for(base: &[Squad], arm: &Arm, level: Level) -> Vec<GameTeam> {
             if arm.mine && ti != 0 {
                 return t;
             }
+            let reach: Vec<Vec<usize>> = arm.groups.iter().map(|(who, _)| who.on(&t)).collect();
             let mut boarded = Vec::new();
             for (k, gp) in t.players.iter_mut().enumerate() {
-                for (who, knobs) in &arm.groups {
-                    if who.has(gp) {
+                for (gi, (_, knobs)) in arm.groups.iter().enumerate() {
+                    if reach[gi].contains(&k) {
                         change(gp, &sq.people[k], knobs, level);
                         boarded.extend(
                             knobs.iter().filter_map(|n| if let Knob::Board(s) = n { Some((k, *s)) } else { None }),
@@ -634,7 +649,7 @@ pub fn focus_of(base: &[Squad], who: &Who, mine: bool) -> HashSet<u32> {
     base.iter()
         .enumerate()
         .filter(|(ti, _)| !mine || *ti == 0)
-        .flat_map(|(_, sq)| sq.team.players.iter().filter(|gp| who.has(gp)).map(|gp| gp.id))
+        .flat_map(|(_, sq)| who.on(&sq.team).into_iter().map(|k| sq.team.players[k].id))
         .collect()
 }
 
@@ -655,14 +670,34 @@ fn pair_mine(g: usize, n: usize) -> (usize, usize) {
     if g.is_multiple_of(2) { (0, opp) } else { (opp, 0) }
 }
 
-/// One game on its own seed, the same in every arm.
-fn one_game(teams: &[GameTeam], level: Level, g: usize, seed: u32, mine: bool) -> (GameResult, usize, usize) {
+/// One game on its own seed, the same in every arm. `chart` keeps each
+/// snap's line chart for the stats that read it (`CHART`): it only
+/// watches, so the game plays the same, and the replay setup kept with it
+/// is dropped.
+fn one_game(
+    teams: &[GameTeam],
+    level: Level,
+    g: usize,
+    seed: u32,
+    mine: bool,
+    chart: bool,
+) -> (GameResult, usize, usize) {
     let (h, a) = if mine { pair_mine(g, teams.len()) } else { pair(g, teams.len()) };
-    let venue =
-        Venue { cond: Conditions { crowd: 0.65, ..Conditions::default() }, wear: [0.0, 0.012], ..Venue::default() };
-    let r = quick_game_in(&teams[h], &teams[a], level, seed as u64 * 1_000_003 + g as u64, Default::default(), venue);
+    let venue = Venue {
+        cond: Conditions { crowd: 0.65, ..Conditions::default() },
+        wear: [0.0, 0.012],
+        keep: chart,
+        ..Venue::default()
+    };
+    let mut r =
+        quick_game_in(&teams[h], &teams[a], level, seed as u64 * 1_000_003 + g as u64, Default::default(), venue);
+    r.replay = None;
     (r, h, a)
 }
+
+/// The stats that read the line chart (double teams, the protection's star,
+/// chips), so their games keep it.
+pub const CHART: [&str; 5] = ["dl_dbl", "dl_star", "dl_chip", "pt_dbl", "pt_dt_dbl"];
 
 // ------------------------------------------------------------------ stats
 
@@ -824,6 +859,46 @@ fn pressured_by(r: &PlayRecord, id: u32) -> bool {
 }
 fn win_move(r: &PlayRecord, id: u32) -> Option<Move> {
     r.rush_wins.iter().find(|w| w.0 == id).map(|w| w.1)
+}
+/// The men who rushed the passer on a dropback (the defense's men whose
+/// bit is set in `rushed`).
+fn rushers(r: &PlayRecord) -> impl Iterator<Item = u32> + '_ {
+    r.on_field[1].iter().enumerate().filter(move |(k, _)| r.rushed >> k & 1 != 0).map(|(_, id)| *id)
+}
+/// Two blockers on him for 0.4 s or more in one of his pass blocks on this
+/// snap's line chart: a double team as ESPN counts one.
+fn doubled(r: &PlayRecord, id: u32) -> bool {
+    r.line.as_ref().is_some_and(|l| l.reps.iter().any(|x| x.defender == id && x.pass() && x.double_team()))
+}
+/// His line chart flags on this snap (`chart::Rusher`).
+fn rush_flags(r: &PlayRecord, id: u32) -> u8 {
+    r.line.as_ref().and_then(|l| l.rush.iter().find(|x| x.id == id)).map_or(0, |x| x.flags)
+}
+/// The focus men's rushes on a dropback, counted by `f`.
+fn focus_rush(r: &PlayRecord, c: &Cx, f: impl Fn(u32) -> bool) -> C {
+    if !dropback(r) || !c.my_def(r) {
+        return Z;
+    }
+    let mut o = Z;
+    for id in rushers(r).filter(|i| c.f(*i)) {
+        o[0] += bf(f(id));
+        o[1] += 1.0;
+    }
+    o
+}
+/// The focus men's line mates on a dropback a focus man rushed on: the
+/// other edges and inside linemen who rushed (`at` picks which), counted by
+/// `f` (the star rusher's pull on his partners).
+fn mates(r: &PlayRecord, c: &Cx, at: &[Position], f: impl Fn(u32) -> f64) -> C {
+    if !dropback(r) || !c.my_def(r) || !rushers(r).any(|i| c.f(i)) {
+        return Z;
+    }
+    let mut o = Z;
+    for id in rushers(r).filter(|i| !c.f(*i) && c.pos.get(i).is_some_and(|p| at.contains(p))) {
+        o[0] += f(id);
+        o[1] += 1.0;
+    }
+    o
 }
 fn fouls(r: &PlayRecord, c: &Cx, k: &[FoulKind]) -> f64 {
     r.penalties.iter().filter(|p| p.4 && c.f(p.2) && k.contains(&p.0)).count() as f64
@@ -1456,6 +1531,32 @@ pub fn stats() -> Vec<Stat> {
             rc(sacks_by(r, c), c.on(r))
         } else {
             Z
+        }),
+        // A star rusher's pull (the double-team tally lane): double teams
+        // as ESPN counts them, the protection's star and chips, read off
+        // the line chart (`CHART`), and his line mates' rushes.
+        play!("dl_dbl", "doubled a rush (two blockers 0.4 s+)", Pct, |r, c| focus_rush(r, c, |id| doubled(r, id))),
+        play!("dl_star", "the protection slid to him, a rush", Pct, |r, c| focus_rush(r, c, |id| rush_flags(r, id)
+            & afm_engine::game::chart::Rusher::STAR
+            != 0)),
+        play!("dl_chip", "chipped a rush", Pct, |r, c| focus_rush(r, c, |id| rush_flags(r, id)
+            & afm_engine::game::chart::Rusher::CHIPPED
+            != 0)),
+        play!("pt_dbl", "line mates doubled a rush", Pct, |r, c| mates(r, c, &[P::EDGE, P::DT], |id| bf(doubled(
+            r, id
+        )))),
+        play!("pt_dt_dbl", "inside line mates doubled a rush", Pct, |r, c| mates(r, c, &[P::DT], |id| bf(doubled(
+            r, id
+        )))),
+        play!("pt_edge_press", "the other edge's pressures a rush", Pct, |r, c| mates(r, c, &[P::EDGE], |id| bf(
+            pressured_by(r, id)
+        ))),
+        play!("pt_dt_press", "inside line mates' pressures a rush", Pct, |r, c| mates(r, c, &[P::DT], |id| bf(
+            pressured_by(r, id)
+        ))),
+        play!("pt_sack", "line mates' sacks a rush", Pct, |r, c| {
+            let share = if r.sackers.len() > 1 { 0.5 } else { 1.0 };
+            mates(r, c, &[P::EDGE, P::DT], |id| if r.sackers.contains(&id) { share } else { 0.0 })
         }),
         // Per defense snap, runs included, as the real numbers count them
         // (PFR pressures and sacks over all defense snaps).
