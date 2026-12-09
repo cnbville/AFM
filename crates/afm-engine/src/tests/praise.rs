@@ -10,6 +10,7 @@ use crate::player::{PlayingTime, Trait};
 use crate::world::folk::Team;
 use crate::world::folk::scene;
 use crate::world::folk::talks::{self, Subject};
+use crate::world::folk::{claims, talk_points};
 use crate::world::seat::Job;
 use crate::world::{Stage, World, WorldOptions};
 
@@ -40,8 +41,14 @@ fn three() -> (World, Vec<usize>) {
     let p = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
     let year = w.year;
-    let v: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(3).collect();
-    for &i in &v {
+    let mut v: Vec<usize> = Vec::new();
+    for i in 0..w.people.len() {
+        if v.len() == 3 {
+            break;
+        }
+        if w.people[i].stage != Stage::HighSchool {
+            continue;
+        }
         let q = &mut w.people[i];
         q.stage = Stage::College;
         q.college = Some(p);
@@ -58,6 +65,17 @@ fn three() -> (World, Vec<usize>) {
             q.player.personality.traits.set(t, 10.0);
         }
         w.programs[p].roster.push(i);
+        // Nothing of his own leads the talk (an arrest, a worry most on his
+        // mind, `talk_points::leads`), so the praise is said on his role:
+        // which boys the world draws first is not the test's to know.
+        if talk_points::leads(&claims::player(&w, i)).is_some() {
+            w.programs[p].roster.pop();
+            let q = &mut w.people[i];
+            q.stage = Stage::HighSchool;
+            q.college = None;
+            continue;
+        }
+        v.push(i);
     }
     (w, v)
 }
