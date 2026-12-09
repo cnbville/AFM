@@ -3624,9 +3624,13 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
     let mut raw = vec![[0.0f64; GRADE_COUNT]; n];
     // Playing time: how open next fall's depth chart is to a newcomer.
     let open = openings(w, year);
+    // Each season read against who the program played (Cain 2026-12-09):
+    // the share of its division its results say it would beat.
+    let shares = if w.recording { super::schedule_share::season(w, year) } else { vec![None; n] };
     for i in 0..n {
         let t = &results[i];
         let win = if t.games() > 0 { t.win_pct() } else { 0.5 };
+        let share = shares[i].filter(|_| t.games() > 0);
         let hc_rep = w.programs[i].head_coach.map_or(8.0, |c| w.coaches[c].reputation);
         let mut rng = w.rng.fork();
         let recording = w.recording;
@@ -3644,8 +3648,13 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
             Division::D3 => 0.15,
             Division::JUCO => 0.15,
         };
-        let season_score = program::season_score(p.division, win, t.conference_title, t.national_title);
+        let season_score =
+            program::season_score(p.division, share.unwrap_or(win), t.conference_title, t.national_title);
         if w.recording {
+            // The season's record keeps its share for the lived half.
+            if let Some(s) = p.seasons.iter_mut().rev().find(|s| s.year == year) {
+                s.share = share;
+            }
             // Recent results build slowly and don't max out (11.10): a season
             // counts for a quarter, so the last four carry about two-thirds
             // (a recruit's high school years), and a title season counts more

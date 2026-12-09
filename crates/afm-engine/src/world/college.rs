@@ -3250,6 +3250,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
             conference: (!prog.conference.is_empty()).then(|| prog.conference.clone()),
             division: Some(prog.division),
             points: t.points,
+            share: None,
         });
         let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
         let staff = staff_of(prog, head);

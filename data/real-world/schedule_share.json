@@ -1,0 +1,292 @@
+{
+ "source": "sportsdataverse cfb_schedules (CFBD), every completed game between NCAA teams, bowls and playoffs too",
+ "seasons": [
+  2005,
+  2006,
+  2007,
+  2008,
+  2009,
+  2010,
+  2011,
+  2012,
+  2013,
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025
+ ],
+ "divisions": {
+  "fbs": {
+   "seasons": 20,
+   "years": [
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+   ],
+   "within_conference_sd": 1.006,
+   "between_conference_sd": 0.948,
+   "home_field": 0.279,
+   "teams": 128
+  },
+  "fcs": {
+   "seasons": 20,
+   "years": [
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+   ],
+   "within_conference_sd": 1.037,
+   "between_conference_sd": 0.888,
+   "home_field": 0.279,
+   "teams": 125
+  },
+  "ii": {
+   "seasons": 5,
+   "years": [
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+   ],
+   "within_conference_sd": 1.316,
+   "between_conference_sd": 0.452,
+   "home_field": 0.216,
+   "teams": 163
+  },
+  "iii": {
+   "seasons": 4,
+   "years": [
+    2022,
+    2023,
+    2024,
+    2025
+   ],
+   "within_conference_sd": 1.615,
+   "between_conference_sd": 0.955,
+   "home_field": 0.224,
+   "teams": 240
+  }
+ },
+ "fbs_tiers": {
+  "power": {
+   "team_seasons": 1320,
+   "win": 0.564,
+   "share": 0.628
+  },
+  "group_of_5": {
+   "team_seasons": 1204,
+   "win": 0.468,
+   "share": 0.36
+  }
+ },
+ "fbs_by_win": [
+  {
+   "win": [
+    0.0,
+    0.25
+   ],
+   "power": 0.343,
+   "power_n": 66,
+   "group_of_5": 0.161,
+   "group_of_5_n": 168
+  },
+  {
+   "win": [
+    0.25,
+    0.42
+   ],
+   "power": 0.481,
+   "power_n": 316,
+   "group_of_5": 0.264,
+   "group_of_5_n": 387
+  },
+  {
+   "win": [
+    0.42,
+    0.58
+   ],
+   "power": 0.589,
+   "power_n": 280,
+   "group_of_5": 0.371,
+   "group_of_5_n": 247
+  },
+  {
+   "win": [
+    0.58,
+    0.75
+   ],
+   "power": 0.689,
+   "power_n": 359,
+   "group_of_5": 0.475,
+   "group_of_5_n": 259
+  },
+  {
+   "win": [
+    0.75,
+    0.9
+   ],
+   "power": 0.795,
+   "power_n": 244,
+   "group_of_5": 0.602,
+   "group_of_5_n": 120
+  },
+  {
+   "win": [
+    0.9,
+    1.0
+   ],
+   "power": 0.877,
+   "power_n": 55,
+   "group_of_5": 0.739,
+   "group_of_5_n": 23
+  }
+ ],
+ "examples": [
+  {
+   "season": 2006,
+   "team": "Boise State",
+   "record": "13-0",
+   "win": 1.0,
+   "share": 0.786,
+   "power": false
+  },
+  {
+   "season": 2009,
+   "team": "Boise State",
+   "record": "14-0",
+   "win": 1.0,
+   "share": 0.795,
+   "power": false
+  },
+  {
+   "season": 2009,
+   "team": "TCU",
+   "record": "12-1",
+   "win": 0.923,
+   "share": 0.804,
+   "power": false
+  },
+  {
+   "season": 2010,
+   "team": "TCU",
+   "record": "13-0",
+   "win": 1.0,
+   "share": 0.836,
+   "power": false
+  },
+  {
+   "season": 2017,
+   "team": "UCF",
+   "record": "13-0",
+   "win": 1.0,
+   "share": 0.839,
+   "power": false
+  },
+  {
+   "season": 2021,
+   "team": "Cincinnati",
+   "record": "13-1",
+   "win": 0.929,
+   "share": 0.803,
+   "power": false
+  },
+  {
+   "season": 2023,
+   "team": "Liberty",
+   "record": "13-1",
+   "win": 0.929,
+   "share": 0.659,
+   "power": false
+  },
+  {
+   "season": 2024,
+   "team": "Boise State",
+   "record": "12-2",
+   "win": 0.857,
+   "share": 0.665,
+   "power": false
+  },
+  {
+   "season": 2017,
+   "team": "Georgia",
+   "record": "13-2",
+   "win": 0.867,
+   "share": 0.871,
+   "power": true
+  },
+  {
+   "season": 2021,
+   "team": "Georgia",
+   "record": "14-1",
+   "win": 0.933,
+   "share": 0.894,
+   "power": true
+  },
+  {
+   "season": 2023,
+   "team": "Michigan",
+   "record": "15-0",
+   "win": 1.0,
+   "share": 0.923,
+   "power": true
+  },
+  {
+   "season": 2024,
+   "team": "Oregon",
+   "record": "13-1",
+   "win": 0.929,
+   "share": 0.903,
+   "power": true
+  },
+  {
+   "season": 2024,
+   "team": "Penn State",
+   "record": "13-3",
+   "win": 0.812,
+   "share": 0.855,
+   "power": true
+  }
+ ]
+}
