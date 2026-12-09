@@ -840,7 +840,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                 t
             };
             let context = [(g.home, g.away), (g.away, g.home)]
-                .map(|(me, opp)| season::game_context(&cs.coaches, g.division, &cs.results, me, opp));
+                .map(|(me, opp)| season::game_context(w, &cs.coaches, g.division, &cs.results, me, opp));
             let mut hurt: [Vec<u32>; 2] = Default::default();
             let teams = if cs.on_engine {
                 match (cs.teams.get(g.home).and_then(|t| t.as_ref()), cs.teams.get(g.away).and_then(|t| t.as_ref())) {
@@ -1744,10 +1744,7 @@ fn stakes_of(w: &World, idx: &[usize]) -> (Vec<StakeUpdate>, Vec<StakeNote>) {
             }
         }
         for t in [g.home, g.away] {
-            if cs.coaches.get(t).is_some_and(|c| c.hot_seat)
-                && cs.results[t].games() >= 6
-                && !tags.contains(&Tag::HotSeat)
-            {
+            if super::staff::hot_seat::program_on(w, t) && cs.results[t].games() >= 6 && !tags.contains(&Tag::HotSeat) {
                 tags.push(Tag::HotSeat);
             }
             let opp = g.opponent(t);
@@ -1892,8 +1889,7 @@ fn stakes_of(w: &World, idx: &[usize]) -> (Vec<StakeUpdate>, Vec<StakeNote>) {
                 let contender = r.games() >= 7 && r.losses <= 2 && ranked(t).is_some_and(|x| x <= 15);
                 let race = g.conference && r.conf_wins + r.conf_losses >= 4 && leader(t) && leader(opp);
                 let bowl = g.kind == GameKind::Regular && r.wins == 5 && left[t] == 1;
-                let job =
-                    tags.contains(&Tag::HotSeat) && cs.coaches.get(t).is_some_and(|c| c.hot_seat) && r.games() >= 8;
+                let job = tags.contains(&Tag::HotSeat) && super::staff::hot_seat::program_on(w, t) && r.games() >= 8;
                 let n = tags.contains(&Tag::Ranked) as u32 + contender as u32 + race as u32 + bowl as u32 + job as u32;
                 let rivalry = tags.contains(&Tag::Rivalry);
                 // Rivalry week alone is not enough (part D 26): it needs one
@@ -4528,7 +4524,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
         return None;
     }
     let context = [(g.home, g.away), (g.away, g.home)]
-        .map(|(me, opp)| season::game_context(&cs.coaches, g.division, &cs.results, me, opp));
+        .map(|(me, opp)| season::game_context(w, &cs.coaches, g.division, &cs.results, me, opp));
     home.day = game_day(w, g, g.home, &context[0], &home);
     away.day = game_day(w, g, g.away, &context[1], &away);
     let level = division_level(w.programs[g.home].division.min(w.programs[g.away].division));

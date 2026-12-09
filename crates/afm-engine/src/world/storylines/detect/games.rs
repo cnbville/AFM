@@ -210,7 +210,7 @@ fn runs(w: &mut World, g: &Played, t: TeamKey, o: TeamKey, won: bool, lost: bool
             && let Some(c) = head(w, t)
             && let Some(_) = id
         {
-            super::weekly::seat_look(w, t, c, true);
+            super::weekly::seat_look(w, t, c);
         }
     }
 }
