@@ -221,6 +221,13 @@ fn married_in(w: &World, c: usize, year: i32) -> bool {
     u < if age >= 30 { 0.84 } else { 0.45 }
 }
 
+/// The state a job in `year` keeps his family in (the world measure reads
+/// it): a college's or a high school's, an NFL club's in that year's era;
+/// none for another league's club.
+pub fn family_state(w: &World, e: Employer, year: i32) -> Option<usize> {
+    place(w, e, year)
+}
+
 /// His household now (lane CL7).
 pub fn household(w: &World, c: usize) -> Household {
     let (married, kids) = super::life::family(w, c);
@@ -286,6 +293,14 @@ pub fn household(w: &World, c: usize) -> Household {
 /// (the same state, another league's season, or he is out of work and
 /// wants one).
 pub(crate) fn family_pull(w: &World, c: usize, to: Employer) -> Vec<(f64, String)> {
+    if !pull_on() {
+        return Vec::new();
+    }
+    family_parts(w, c, to)
+}
+
+/// [`family_pull`] whatever the measure's switch says.
+fn family_parts(w: &World, c: usize, to: Employer) -> Vec<(f64, String)> {
     let co = &w.coaches[c];
     if co.job.is_none() || matches!(to, Employer::Other(_)) {
         return Vec::new();
@@ -637,4 +652,130 @@ fn log(w: &mut World, c: usize, d: Date, what: &str, back: Option<Date>, serious
     let when = back.map_or(String::new(), |b| format!(" He's back on {}.", crate::calendar::date_text(b)));
     let text = format!("{name} {what}.{when}{who}");
     super::post_mine(w, d, Loudness::Medium, false, "people: health", &text);
+}
+
+// ---------------------------------------------------------------------------
+// The world measure (tooling only: `family_check`).
+
+/// The measure's switch: `AFM_FAMILY_PULL=off` leaves every move as it was
+/// before this lane (the before arm of the world measure).
+fn pull_on() -> bool {
+    static ON: std::sync::LazyLock<bool> =
+        std::sync::LazyLock::new(|| std::env::var("AFM_FAMILY_PULL").map_or(true, |v| v != "off"));
+    *ON
+}
+
+/// The measure's log: with `AFM_OFFER_LOG` naming a file, every offer an AI
+/// coach in a job weighs and every man deciding whether to follow a new head
+/// coach is a row there, with what his family weighs on it whether the
+/// switch applied it or not. Recording only: the world never reads it.
+static OFFER_LOG: std::sync::LazyLock<Option<std::sync::Mutex<std::fs::File>>> = std::sync::LazyLock::new(|| {
+    use std::io::Write;
+    let mut f = std::fs::File::create(std::env::var_os("AFM_OFFER_LOG")?).ok()?;
+    let head = "kind,year,coach,age,from_level,from_role,from_state,to_level,to_role,to_state,\
+                family,parts,applied,rest,p_with,p_without,roll,said\n";
+    f.write_all(head.as_bytes()).ok()?;
+    Some(std::sync::Mutex::new(f))
+});
+
+/// The measure's log is on.
+pub(crate) fn logging_offers() -> bool {
+    OFFER_LOG.is_some()
+}
+
+/// What the measure's log calls a family part.
+fn part_tag(why: &str) -> &'static str {
+    if why.contains("junior") || why.contains("senior") {
+        "teen_last"
+    } else if why.contains("sophomore") {
+        "teen_soph"
+    } else if why.contains("starts high school") {
+        "teen_start"
+    } else if why.contains("built a life") {
+        "rooted"
+    } else if why.contains("work") {
+        "work"
+    } else if why.contains("settled") {
+        "unsettled"
+    } else {
+        "kids_away"
+    }
+}
+
+/// A job's level and role in the measure's log.
+fn level_tag(w: &World, e: Employer) -> &'static str {
+    match e {
+        Employer::College(p) => match w.programs[p].division {
+            Division::FBS => "FBS",
+            Division::FCS => "FCS",
+            Division::D2 => "D2",
+            Division::D3 => "D3",
+            Division::NAIA => "NAIA",
+            Division::JUCO => "JUCO",
+        },
+        Employer::Nfl(_) => "NFL",
+        Employer::HighSchool(_) => "HS",
+        Employer::Other(_) => "Other",
+    }
+}
+
+fn role_tag(r: Role) -> &'static str {
+    match r {
+        Role::HeadCoach => "HC",
+        Role::OffensiveCoordinator => "OC",
+        Role::DefensiveCoordinator => "DC",
+        Role::PositionCoach(_) => "PC",
+    }
+}
+
+/// One row of the measure's log. `kind` is "offer" (`staff::weigh_offer`:
+/// `pull` is what he weighed, the family in it when applied, and `chance`
+/// turns a pull over the bar into his chance of yes) or "follow"
+/// (`staff::bring_his_staff`: `pull` is the share without the family, read
+/// at 1.5 times). `roll` is his roll when he had one.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn note_offer(
+    w: &World,
+    kind: &str,
+    c: usize,
+    to: Employer,
+    role: Role,
+    pull: f64,
+    chance: &dyn Fn(f64) -> f64,
+    roll: Option<f64>,
+    said: &str,
+) {
+    use std::io::Write;
+    let Some(log) = OFFER_LOG.as_ref() else { return };
+    let co = &w.coaches[c];
+    let Some(job) = co.job else { return };
+    let parts = family_parts(w, c, to);
+    let family: f64 = parts.iter().map(|p| p.0).sum();
+    let tags: Vec<&str> = parts.iter().map(|p| part_tag(&p.1)).collect();
+    let (rest, with, without) = if kind == "follow" {
+        (pull, chance(pull + 1.5 * family), chance(pull))
+    } else {
+        let applied = pull_on() && w.career.as_ref().is_none_or(|k| k.coach != c);
+        let rest = if applied { pull - family } else { pull };
+        let p = |x: f64| if x > 0.03 { chance(x) } else { 0.0 };
+        (rest, p(rest + family), p(rest))
+    };
+    let code = |e: Employer| place(w, e, w.year).map_or("", |s| &*w.states[s].code);
+    let row = format!(
+        "{kind},{},{c},{},{},{},{},{},{},{},{family:.4},{},{},{rest:.4},{with:.4},{without:.4},{:.4},{said}\n",
+        w.year,
+        co.age,
+        level_tag(w, job.employer),
+        role_tag(job.role),
+        code(job.employer),
+        level_tag(w, to),
+        role_tag(role),
+        code(to),
+        tags.join(" "),
+        u8::from(pull_on()),
+        roll.unwrap_or(-1.0),
+    );
+    if let Ok(mut f) = log.lock() {
+        let _ = f.write_all(row.as_bytes());
+    }
 }
