@@ -1820,7 +1820,7 @@ pub fn feeder_of(w: &World, h: usize, i: usize) -> Option<usize> {
 /// at once).
 pub fn feeder_in(f: &[Feeder], w: &World, h: usize, i: usize) -> Option<usize> {
     let p = &w.people[i];
-    if p.transfers > 0 || p.hs != h {
+    if p.hs_transfers > 0 || p.hs != h {
         return None;
     }
     let u = key(w, SALT ^ 0xFE, p.player.id as u64);

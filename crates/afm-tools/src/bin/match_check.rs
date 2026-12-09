@@ -7622,6 +7622,41 @@ fn off_script_counts(results: &[afm_engine::game::GameResult]) {
             a.boot / n
         );
     }
+    // The pocket lane (2026-12-08): the passer's moves against the rush
+    // (`scrimmage::POCKET`), a dropback, and how the dropbacks with a move
+    // in the pocket and with a break-out ended. Real NFL 2023-24 (nflverse
+    // with FTN charting and Next Gen Stats' pressure): pressured passers in
+    // the pocket are sacked 0.261, scramble 0.014, throw it away 0.045;
+    // pressured and out of it 0.144, 0.200, 0.170.
+    let pk: Vec<f64> = afm_engine::game::scrimmage::POCKET
+        .iter()
+        .map(|x| x.load(std::sync::atomic::Ordering::Relaxed) as f64)
+        .collect();
+    let db = pk[15].max(1.0);
+    let ended = |b: usize| {
+        let n = (pk[b] + pk[b + 1] + pk[b + 2] + pk[b + 3]).max(1.0);
+        format!(
+            "{:.3} of dropbacks: sack {:.3}, scramble {:.3}, throw {:.3}, throwaway {:.3}",
+            n / db,
+            pk[b] / n,
+            pk[b + 1] / n,
+            pk[b + 2] / n,
+            pk[b + 3] / n
+        )
+    };
+    println!(
+        "  the pocket, a dropback: step-ups {:.3}, slides {:.3}; broke out under the rush {:.3}, spun out of a sack {:.3}; \
+         sack tries {:.3}, slipped {:.3} of them; eyes down on a move {:.3}",
+        pk[0] / db,
+        pk[1] / db,
+        pk[2] / db,
+        pk[3] / db,
+        pk[4] / db,
+        pk[5] / pk[4].max(1.0),
+        pk[6] / db
+    );
+    println!("    a move in the pocket, no break-out: {}", ended(7));
+    println!("    broke out under the rush or spun out: {}", ended(11));
 }
 
 /// AFM_GAPS=1, lane EG6 (the red zone): throws, dropbacks and runs by how

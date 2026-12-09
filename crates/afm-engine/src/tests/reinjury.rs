@@ -115,7 +115,11 @@ fn games(n: u64, weak: Option<Weak>) -> Vec<GameResult> {
 
 #[test]
 fn a_weak_part_goes_again_more_often_and_for_longer() {
-    let n = 100;
+    // 200 games: team 0's sound men pull about 15 hamstrings a 100 games
+    // (14.9 on main, 15.3 with the pocket lane, 1,000 games each; 10 to 23
+    // a 100), so at 100 the guard below sat inside the noise and any lane
+    // that moved the games could tip it (the pocket lane's merge drew 7).
+    let n = 200;
     let hams = |res: &[GameResult]| -> Vec<crate::game::sim::Injury> {
         let all = res.iter().flat_map(|r| r.injuries.iter());
         all.filter(|(t, i)| *t == 0 && i.kind == K::Hamstring).map(|(_, i)| i.clone()).collect()

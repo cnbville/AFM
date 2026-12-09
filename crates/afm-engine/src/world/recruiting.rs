@@ -22,11 +22,14 @@ use crate::scouting::{ScoutOptions, scout_player};
 
 // --- High school transfers ----------------------------------------------------------
 
-/// Powerhouses pull standouts (topic 2): exposure, coaching, a better shot at
-/// a big offer, sometimes a family move or an NIL perk. Loyalty, family ties,
-/// cost, crowded depth charts and a strong local coach hold them back. A kid
-/// may also move to escape a bad home (rare). Each state's transfer rule
-/// decides whether he sits.
+/// The summer's high school transfers: the boarding academies' classes
+/// (bug 126), then every boy's own reasons (HS3, `hs_transfer::summer`): a
+/// stronger program's pull by his standing (topic 2: exposure, coaching, a
+/// better shot at a big offer, an NIL perk; loyalty, family ties, cost, a
+/// crowded room and a strong local coach hold him back), a starter ahead of
+/// him, his coach's leaving, trouble and a rough home; then homesick
+/// boarders and reclassifying. Each state's transfer rule decides whether
+/// he sits. Family moves change schools in February (`hs_transfer::family_moves`).
 pub(crate) fn high_school_transfers(w: &mut World) {
     let year = w.year;
     w.rebuild_rosters();
@@ -56,161 +59,38 @@ pub(crate) fn high_school_transfers(w: &mut World) {
     // The boarding academies fill their own classes first (bug 126).
     let mut taken: std::collections::HashSet<usize> = std::collections::HashSet::new();
     boarding_intake(w, &by_state, &hunted, &mut taken, &mut moves, 15..=17);
-    for s in 0..51 {
-        let list = &by_state[s];
-        if list.is_empty() {
-            continue;
-        }
-        let mut ovr: Vec<f64> = list.iter().map(|&i| w.people[i].player.overall()).collect();
-        ovr.sort_by(|a, b| b.total_cmp(a));
-        let bar = ovr[(ovr.len() as f64 * 0.03) as usize];
-        // A boarding academy picks its own players; it isn't a powerhouse a family moves to.
-        let powerhouses: Vec<usize> = w.states[s]
-            .schools
-            .iter()
-            .copied()
-            .filter(|&h| w.high_schools[h].is_powerhouse() && !boarding(&w.high_schools[h]))
-            .collect();
-        let nil_state = w.states[s].hs_nil;
-        for &i in list {
-            if taken.contains(&i) {
-                continue;
-            }
-            let p = &w.people[i];
-            let cur = &w.high_schools[p.hs];
-            let standout = p.player.overall() >= bar;
-            // Escaping a bad home: a rare pull that isn't about football.
-            let escape = p.bg.safety < 0.3 && p.bg.home_stability < 0.35;
-            if !standout && !escape {
-                continue;
-            }
-            // Out of state, only the national powerhouses pull, and the family moves with him.
-            let national = standout && p.player.overall() >= ovr[0] - 2.0 && w.rng.chance(0.15);
-            let target = if national {
-                let nat: Vec<usize> = w
-                    .high_schools
-                    .iter()
-                    .filter(|h| h.national && h.state != s && !boarding(h))
-                    .map(|h| h.id)
-                    .collect();
-                if nat.is_empty() { None } else { Some(nat[w.rng.int(0, nat.len() as i32 - 1) as usize]) }
-            } else if !powerhouses.is_empty() {
-                Some(powerhouses[w.rng.int(0, powerhouses.len() as i32 - 1) as usize])
-            } else {
-                None
-            };
-            // A private power hunting him goes after him itself (SK67).
-            let hunter = hunted.get(&p.player.id).copied().filter(|&h| h != p.hs && !boarding(&w.high_schools[h]));
-            let Some(t) = hunter.or(target) else { continue };
-            if t == p.hs || cur.is_powerhouse() && !escape {
-                continue;
-            }
-            let dest = &w.high_schools[t];
-            // A hunter from another state is a move out of state too.
-            let out_of_state = dest.state != s;
-            let gain = (dest.prestige - cur.prestige).max(0.0);
-            let mut pull = 0.3 * gain;
-            // C8: a famous coach's name draws transfers (a star's name half
-            // again as many; proposed, not confirmed).
-            pull *= 1.0 + dest.coach.map_or(0.0, |c| w.coaches[c].name_pull(w.dates.season) / 6.0);
-            if nil_state || (out_of_state && w.states[dest.state].hs_nil) {
-                pull *= 1.4;
-            }
-            // A strong local coach keeps his stars often.
-            if let Some(c) = cur.coach {
-                let coach = &w.coaches[c];
-                if coach.ability().relationships >= 13.0 && coach.reputation >= 11.0 {
-                    pull *= 0.35;
-                }
-            }
-            pull *= 1.0 - 0.45 * p.bg.home_stability;
-            if dest.private && !out_of_state {
-                pull *= 0.45 + 0.55 * p.bg.money;
-            }
-            // Crowded depth chart at his position.
-            let ahead = dest
-                .roster
-                .iter()
-                .filter(|&&j| {
-                    w.people[j].player.position == p.player.position
-                        && w.people[j].player.overall() > p.player.overall()
-                })
-                .count();
-            if ahead >= crate::league::depth_slots(p.player.position).starters {
-                pull *= 0.5;
-            }
-            pull *= 1.0 + (p.player.personality.competitiveness - 10.0) * 0.04;
-            // A year of the hunter's courting (proposed, not confirmed: 1.8 times).
-            if hunter == Some(t) {
-                pull *= 1.8;
-            }
-            // The state's rule (Ground GR21): a transfer without a family
-            // move sits what the rule says, so fewer go; a family with the
-            // means moves into the new school's district so he plays at once
-            // (a move-in), where the rule lets a move do that.
-            let rule = w.states[dest.state].transfer;
-            let sit = if rule.free_once && p.transfers == 0 { 0.0 } else { rule.sit_out };
-            let move_in = if !out_of_state && sit > 0.0 && rule.move_exempt { move_in_chance(p.bg.money) } else { 0.0 };
-            let sits = if out_of_state { if rule.move_exempt { 0.0 } else { sit } } else { sit * (1.0 - move_in) };
-            pull *= 1.0 - SIT_WEIGHT * sits;
-            if escape {
-                pull += 0.015;
-            }
-            if w.rng.chance(clamp(pull, 0.0, 0.4)) {
-                // A move out of state moves the family, and he enrolls fresh.
-                let family_moves = out_of_state
-                    || escape && w.rng.chance(0.5)
-                    || key_uniform(w.options.seed as u64 ^ 0x40BE_0000 ^ ((year as u64) << 32), p.player.id as u64)
-                        < move_in;
-                moves.push((i, t, family_moves, out_of_state));
-            }
-        }
-    }
+    // Every other boy's reasons (HS3, `hs_transfer`): a stronger
+    // program, a starter ahead of him, his coach, trouble, a rough home.
+    let summer = super::hs_transfer::summer(w, &by_state, &hunted, &taken);
     // A kid moved today settles in before anything else moves him.
-    let moved: std::collections::HashSet<usize> = moves.iter().map(|m| m.0).collect();
-    for (i, t, family_moved, national) in moves {
-        let from = w.people[i].hs;
-        let from_name = w.school_name(from).to_string();
+    let moved: std::collections::HashSet<usize> = moves.iter().map(|m| m.0).chain(summer.iter().map(|m| m.i)).collect();
+    // The academies' boarders (the rest move in `hs_transfer::apply`).
+    for (i, t, _, national) in moves {
+        let from_name = w.school_name(w.people[i].hs).to_string();
         let to_name = w.school_name(t).to_string();
         let st = w.high_schools[t].state;
         let rule = w.states[st].transfer;
-        let boards = boarding(&w.high_schools[t]);
         let kind = if w.high_schools[t].is_powerhouse() { "powerhouse " } else { "" };
-        let p = &mut w.people[i];
-        let first = p.transfers == 0;
+        let p = &w.people[i];
         // An out-of-state boarder is a new enrollee, not a transfer inside
-        // the state; a family move frees him where the state's rule says so.
-        p.sit_out = if (family_moved && rule.move_exempt) || (national && boards) || (rule.free_once && first) {
-            0.0
-        } else {
-            rule.sit_out
-        };
-        let moved_in = family_moved && !national && !boards && p.home_state == st;
-        if boards {
-            let age = p.player.age;
-            p.note(format!("At {age} he left home to board at {to_name}."));
-        }
-        p.transfers += 1;
-        p.hs = t;
-        if family_moved {
-            p.home_state = st;
-        }
+        // the state; he keeps his home state.
+        let sit = if national || (rule.free_once && p.hs_transfers == 0) { 0.0 } else { rule.sit_out };
         let age = p.player.age;
-        let sit = if p.sit_out > 0.0 {
+        let sat = if sit > 0.0 {
             format!(" and had to sit out part of the season under {}'s transfer rule", w.states[st].code)
         } else {
             String::new()
         };
-        let why = if p.bg.safety < 0.3 && p.bg.home_stability < 0.35 {
-            " to get away from a rough home situation"
-        } else if moved_in {
-            ", his family moving into its district so he could play at once"
-        } else {
-            ""
-        };
-        p.note(format!("At {age} he transferred from {from_name} to {kind}{to_name}{why}{sit}."));
-        w.note_talent(i);
+        w.people[i].note(format!("At {age} he left home to board at {to_name}."));
+        super::hs_transfer::enroll(
+            w,
+            i,
+            t,
+            sit,
+            format!("At {age} he transferred from {from_name} to {kind}{to_name}{sat}."),
+        );
     }
+    super::hs_transfer::apply(w, summer);
     // Boarding away from home costs homesick kids (topic 4): one who wants
     // to be near home may go back after a year (proposed, not confirmed: up
     // to 30% a year for the most homesick).
@@ -241,56 +121,9 @@ pub(crate) fn high_school_transfers(w: &mut World) {
         let t = options[w.rng.int(0, options.len() as i32 - 1) as usize];
         let from_name = w.school_name(p.hs).to_string();
         let to_name = w.school_name(t).to_string();
-        let p = &mut w.people[i];
-        p.hs = t;
-        p.sit_out = 0.0;
         let age = p.player.age;
-        p.note(format!("Homesick at {age}, he left {from_name} and came home to play for {to_name}."));
-        w.note_talent(i);
-    }
-    // Crowded powerhouse depth charts push some kids out again for playing time.
-    // The backups at powerhouses found on all cores, in person order; the
-    // world's stream is drawn for each in turn as before (world speed lane).
-    let buried: Vec<usize> = (0..w.people.len())
-        .into_par_iter()
-        .with_min_len(4096)
-        .filter(|&i| {
-            let p = &w.people[i];
-            !(p.stage != Stage::HighSchool
-                || !(16..=17).contains(&p.player.age)
-                || p.last_role != Some(PlayingTime::Backup)
-                || moved.contains(&i))
-                && w.high_schools[p.hs].is_powerhouse()
-        })
-        .collect();
-    for i in buried {
-        let p = &w.people[i];
-        let cur = &w.high_schools[p.hs];
-        if !w.rng.chance(0.12) {
-            continue;
-        }
-        // A boarder buried at the academy goes home to play.
-        let state = if boarding(cur) { p.home_state } else { cur.state };
-        let options: Vec<usize> = w.states[state]
-            .schools
-            .iter()
-            .copied()
-            .filter(|&h| !w.high_schools[h].is_powerhouse() && w.high_schools[h].prestige > 0.35)
-            .collect();
-        if options.is_empty() {
-            continue;
-        }
-        let t = options[w.rng.int(0, options.len() as i32 - 1) as usize];
-        let from_name = w.school_name(p.hs).to_string();
-        let to_name = w.school_name(t).to_string();
-        let rule = w.states[state].transfer;
-        let p = &mut w.people[i];
-        p.sit_out = if rule.free_once && p.transfers == 0 { 0.0 } else { rule.sit_out };
-        p.transfers += 1;
-        p.hs = t;
-        let age = p.player.age;
-        p.note(format!("At {age}, buried on {from_name}'s depth chart, he transferred to {to_name} to play."));
-        w.note_talent(i);
+        let line = format!("Homesick at {age}, he left {from_name} and came home to play for {to_name}.");
+        super::hs_transfer::enroll(w, i, t, 0.0, line);
     }
     // Reclassifying: a few repeat a year or finish early to time their
     // college entry. Each on his own stream, so on all cores.
@@ -470,8 +303,10 @@ pub(crate) fn boarding_freshmen(w: &mut World) {
     boarding_intake(w, &by_state, &std::collections::HashMap::new(), &mut taken, &mut moves, 14..=14);
     for (i, t, _, _) in moves {
         let to_name = w.school_name(t).to_string();
+        let resources = w.high_schools[t].resources;
         let p = &mut w.people[i];
         p.hs = t;
+        p.bg.school_resources = resources;
         p.sit_out = 0.0;
         let age = p.player.age;
         p.note(format!("At {age} he left home to board at {to_name}."));
