@@ -164,7 +164,8 @@
   const head2 = (title, small, doorHtml) => `<div class="ma-h"><h2>${esc(title)}${small ? ` <small>${small}</small>` : ""}</h2>${doorHtml || ""}</div>`;
   async function morningAfter() {
     let x;
-    try { x = await api("gameday_after"); } catch (e) { return `<div class="panel warm">${stEmpty("", e.message)}</div>`; }
+    try { x = await api("gameday_after"); } catch (e) { return `<div class="panel warm">${panelFailed(e)}</div>`; }
+    if (x.none) return `<div class="panel warm">${stEmpty("", esc(x.none))}</div>`;
     const [us, them] = x.score;
     const word = x.result === "win" ? "A win" : x.result === "loss" ? "A loss" : "A tie";
     const gameArgs = (tab) => `data-go="game" ${args(tab ? { index: x.index, tab } : { index: x.index })}`;

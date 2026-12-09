@@ -42,11 +42,13 @@ const cpdHe = (d) => (d.she ? "she" : "he");
 const cpdHim = (d) => (d.she ? "her" : "him");
 
 screens.capitaldonors = async (args) => {
-  let v;
-  try { v = await api("capital_donors", {}); } catch (e) {
+  // Not the head coach is an answer (`none`, why); a call that failed is the
+  // page's own error (pageFailed).
+  const v = await api("capital_donors", {});
+  if (v.none) {
     title("Donors", "Capital");
     return `<div class="pad sl cpd"><section class="cpd-pb cpd-none"><div class="cpd-lab">Donors</div><b class="cpd-h">Donors are the head coach's to court.</b>
-      <p>${esc(e.message || "You're not the head coach of a college program.")} At a program where you are, your donors appear here, with the fever after your big moments.</p></section></div>`;
+      <p>${esc(v.none)} At a program where you are, your donors appear here, with the fever after your big moments.</p></section></div>`;
   }
   if (args && args.id) { CPD.id = +args.id; delete args.id; }
   const all = v.donors;

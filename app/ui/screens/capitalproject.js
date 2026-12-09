@@ -21,10 +21,12 @@ const CPJ = { pick: -1, said: "" };
 
 
 screens.capitalproject = async () => {
-  let x;
-  try { x = await api("capital_project", {}); } catch (e) {
+  // Not your seat's page is an answer (`none`, why); a call that failed
+  // is the page's own error (pageFailed).
+  let x = await api("capital_project", {});
+  if (x.none) {
     title("Project", "");
-    return `<div class="pad sl cpj"><section class="cpj-card"><div class="cpj-k">Capital</div>${stEmpty("", esc(e.message || String(e)))}</section></div>`;
+    return `<div class="pad sl cpj"><section class="cpj-card"><div class="cpj-k">Capital</div>${stEmpty("", esc(x.none))}</section></div>`;
   }
   title("Project", x.program);
   const b = x.building;

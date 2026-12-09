@@ -153,12 +153,17 @@ fn under_way(w: &World, prog: usize, x: &Project) -> Value {
 }
 
 fn campus_view(w: &World) -> Reply {
-    let prog = afm_engine::world::ground::week::seat_program(w)
-        .ok_or("Your campus is a college program's. High school and NFL buildings come with their own screen.")?;
+    // Not your seat's page, or a campus not set yet: an answer (`none`, why),
+    // not a failure.
+    let Some(prog) = afm_engine::world::ground::week::seat_program(w) else {
+        return Ok(
+            json!({ "none": "Your campus is a college program's. High school and NFL buildings come with their own screen." }),
+        );
+    };
     let year = w.year;
     let p = &w.programs[prog];
     if !p.campus.set {
-        return Err("The campus is not set yet.".into());
+        return Ok(json!({ "none": "The campus is not set yet." }));
     }
     let head = week::your_program(w).is_some();
 
