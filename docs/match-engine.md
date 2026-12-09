@@ -4091,6 +4091,39 @@ What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
 - **Two-point tries' runs score a third of the time** (36% and 38%, real 56%), less than third and fourth and goal's runs from the same 2 yards: on a try the defense doesn't read the offense's lean to the pass, as lane EG6 found for Cover 0. Not traced.
 - **A receiver never blocks a pressed corner on a run.** The stalk block takes only a man 1.5 yards or more off the line (`run_blocking`, minor bug 164), so a corner pressed at 1.2 yards is nobody's block. Letting a receiver take him lifted the wide runs from 5.35 to 5.50 a carry on the NFL test league (seed 1), already over real, so it waits for the wide run's lane.
 
+## The staff's kickoff call: deep, a hang kick or a squib (engine gaps item 19's follow-on, 2026-12-09)
+
+Found in engine gaps item 19 (`GAPS.md`): no AI staff dropped a kickoff short of the goal line on purpose. Every AI kicker kicked deep (`game/kicking.rs`, `kickoff`: a big leg aimed for the end zone, the rest as far as they could), and only your plan had a pooch or a squib. So 70% of FBS kickoffs went for touchbacks (real 57%), only 5% came down from the 3 to the 24 (real 21%), and the returner's fair catch, sized on real kicks in item 19, was seldom tested: 4.5% of kickoffs fair caught against 12.8%. The cause: the kickoff had no staff's call, only an aim from the leg. It is built the way real staffs make the call (Cain, 2026-12-08: logic answers what logic can); every size is proposed, not confirmed.
+
+- The call (`game/kicking.rs`, `kick_call`; called from `game/flow.rs`, `kickoff`, where your plan's kickoff is the staff's usual and the book leaves the kick to the kicking team, so not under the NFL's kickoff since 2024): the staff reads the yards a hang kick gives up against a touchback. A typical staff, kicker, returner and cover team start at 1.2 yards (4.3 under the NFL's books before 2024). A returner dangerous for the level adds 0.15 a point (his Speed and Elusiveness for his weight, as the NFL's kick-away reads him, against the level's typical receiver). A cover team faster than the level's typical safety and linebacker takes off 0.12 a point of Speed. A book where the fair catch is the spot of the catch takes off 0.5 (NFL 2.5): the returner seldom calls it there, so the kick forces a return. Every yard his full kick would come down short of 2 deep in the end zone (a short leg, cold, a headwind: `leg`) takes off a yard, since the deep kick gives no touchback then. The head coach's own habit takes off 0.8 a standard deviation (`Staff::kick_lean`, a keyed normal on him kept for his career, as the coordinators' nickel and dime habits are). He kicks it short with 1 / (1 + e^(yards / 2)). In the first half's last minute he squibs 7% of the time first.
+- The hang kick (`kickoff`, style 4): aimed from the goal line to the 12 (or as far as his leg goes), with the spread of his Kickoff Technique, and it hangs as his full kick does: a steeper kick, not a softer one. The returner's own call from item 19 decides the fair catch.
+
+The sizes come from FBS v FBS 2025 (cfbfastR's play text, both feeds, 7,975 kickoffs that name their length, onside kicks out): 0.569 touchbacks, 0.182 caught from the end zone to the 2 (the play text writes a return out of the end zone from the goal line), 0.151 from the 3 to the 9, 0.062 from the 10 to the 24 and 0.035 past the 25. Past the 25 is 0.025 in the first three quarters and 0.090 in the half's last minute; a kicking team ahead late squibs little more than usual (0.053 in the last five minutes up by 1 to 8, 132 kicks). Teams with 30 or more kicks put 0.45 to 0.70 into touchbacks (10th to 90th percentile). The NFL's books before 2024 from nflverse, kicks from the 35: 2022 (fair catch at the spot) 0.617 touchbacks, 2023 (fair catch inside the 25 a touchback) 0.748. College's touchbacks went from 0.43 in 2017 to 0.47 in 2018, when its fair catch inside the 25 became one.
+
+| `match_check`, 2,000 games | main | lane | real |
+|---|---|---|---|
+| FBS seed 1: touchbacks | 0.707 | 0.559 | 0.569 |
+| FBS seed 1: caught end zone to the 2 | 0.209 | 0.190 | 0.182 |
+| FBS seed 1: down at the 3 to the 9 | 0.051 | 0.165 | 0.151 |
+| FBS seed 1: down at the 10 to the 24 | 0.016 | 0.067 | 0.062 |
+| FBS seed 1: down past the 25 | 0.017 | 0.019 | 0.035 |
+| FBS seed 1: kickoffs fair caught | 0.045 | 0.073 | 0.128 |
+| FBS seed 1: kicks caught inside the 25 fair caught | 0.261 | 0.215 | 0.279 |
+| FBS seed 1: return from the end zone to the 2, 3 to 9, 10 to 24 | 26.7, 21.9, 12.0 | 26.1, 18.2, 10.5 | 23.8, 22.3, 14.4 |
+| FBS seed 1: kickoff return average | 23.7 | 19.8 | 23.0 (2025, both feeds) |
+| FBS seed 2: touchbacks, fair caught | 0.709, 0.034 | 0.529, 0.068 | 0.569, 0.128 |
+| NFL 2022: touchbacks | 0.841 | 0.624 | 0.617 |
+| NFL 2023: touchbacks, fair caught | 0.842, 0.006 | 0.758, 0.026 | 0.748, 0.033 |
+| NFL 2022: return from the 3 to the 9 | 14.0 (few) | 9.7 | 22.2 |
+| high school (1,000 games): touchbacks | 0.589 | 0.444 | no count |
+| NFL today (1,000 games): points | 26.230 | 26.230 | |
+
+Points a team game: FBS 25.53 to 25.25 (seed 1) and 26.01 to 26.05 (seed 2), the NFL in 2022 24.50 to 24.08 and in 2023 24.53 to 24.36, high school 21.04 to 21.21; the NFL today plays the same games (the call is not drawn under its kickoff).
+
+Where the kicks come down is now at real at FBS and the NFL's old books. Two things are still short, and they are one gap (`GAPS.md`): the engine's returns fall off far faster than real as the kick comes down shorter. Real FBS returns go 23.8 yards from the goal line and 22.3 from the 3 to the 9; the engine's 26.1 and 18.2, and at the NFL's old books 19.5 and 9.7 against 25.1 and 22.2. So the engine's cover team is on a returner of a short kick sooner than a real one is, and with the return worth less the returner's call brings out more of them, so fair catches stay short of real (0.073 against 0.128 at FBS). Fixing the return, not the call, is the next step: a softer kick that hangs less would have put returns closer to real but by the wrong cause. `match_check` prints where kickoffs came down and their returns from each spot under the kickoff fair catch's rows, with FBS 2025's real numbers.
+
+The changed FBS games tipped one row of `tests::tape_cues` (`tape_check fbs 16 11`): an edge rusher's Anchor, shown on 36% of the snaps where it changed the play and read on 47%, the row the muffed punt lane (PR 886) found first. The tape guessed a double team from two blockers near him in the frames; the engine reads his Anchor only when his block has a helper. This lane takes that lane's exact record, `PlayRecord::doubled` (`Notes::doubled`, set in `update_blocks`; filmed plays only), byte for byte, so the two merge cleanly.
+
 ## High school points a play (engine gaps topic F, the high school engine lane, 2026-12-09)
 
 The engine's high school game scored 0.37 points a play over 55 plays a team game, where MaxPreps' 2026 games score 0.58 over 46 (engine gaps item 9, `data/real-world/hs_games.json`). This lane looked for the cause in what is the engine's own at high school, beside lanes HS1-HS4, which widen the schools (`docs/design/high-school-differences.md`). It was traced and not built (the stop rule): two trial builds and 18 arms moved points a play 3% at most, and a new read of MaxPreps' kicks, returns and fumbles then showed where about half the gap is. Every size below is proposed, not confirmed.
@@ -4141,6 +4174,24 @@ What it shows:
 - The losers are at real. The gap is the winners': a real winner gains 8.3 yards a play (7.5 a carry with sacks in, 9.9 a pass), the engine's 6.4 (5.3 and 8.2).
 - The kickers are as accurate as real (PATs, field goals and the longest one made) but kick too far, and the scores off returns are a sixth of real.
 
+Read again on the same 12,000 games after two lanes merged the same day (main 5b8801e: the throw's miss and the staff's kickoff call, above):
+
+| a team game | main e5ac054 | main 5b8801e | real |
+|---|---|---|---|
+| points | 20.5 | 22.4 | 26.4 |
+| plays | 56.3 | 55.8 | 45.8 |
+| yards a play | 5.93 | 6.24 | 6.67 |
+| points a play | 0.364 | 0.403 | 0.576 |
+| yards a pass, completions | 7.26, 0.549 | 7.99, 0.589 | 7.85, 0.563 |
+| picks a pass | 0.013 | 0.015 | 0.039 |
+| winners: points, points a play | 27.2, 0.471 | 29.1, 0.510 | 39.4, 0.857 |
+| losers: points, points a play | 13.8, 0.251 | 15.8, 0.290 | 13.4, 0.293 |
+| kickoff yards, touchbacks | 60.9, 0.511 | 57.9, 0.355 | 43.4, 0.217 |
+| kickoff return yards | 22.6 | 18.6 | 16.8 |
+| a drive after a kickoff starts at | the 22.3 | the 22.3 | about the 31 to 35 |
+
+The throw's miss brought the passing to real or past it, so the losers now score over real and the gap left is the winners'. The kickoff call kicks shorter, and the returns came back shorter with it, so drives after a kickoff start where they did (cause 1 below).
+
 The arms, each on the same 12,000 games (main 2058ef5, temporary switches since removed):
 
 | arm | points | plays | points a play |
@@ -4166,7 +4217,7 @@ The arms, each on the same 12,000 games (main 2058ef5, temporary switches since 
 
 Two causes, neither built:
 
-1. **The kicks and the returns** (high school's own). A drive after a kickoff starts at the engine's 22.3 (4.36 a team game). A real high school kickoff goes 43 yards from the 40, 22% of them for touchbacks, and comes back 16.8, so a real drive starts about the 31 to 35. Two things hold the engine's at the 22. Its kicks go too far: a kickoff's reach is 55 yards plus 0.23 a point of Kick Power (`kicking.rs`, `kickoff`), a base that doesn't fall with the level, so a high school kicker reaches 61 yards and half his kicks are touchbacks. And a short kick comes back too short: the arm that cut kicks to about 45 yards had no touchbacks, but their returns went 6.7 yards against 22.6 for today's deep kicks, so the field didn't move (not traced: the hang's floor of 2.8 s, where the returner sets up and the return's own run are the places to look). By the engine's own points a drive (1.86 from the 20s, 2.30 from the 30s), real kickoff field position is worth about 1.5 to 2.5 points a team game. On top, the scores off returns come at a sixth of real (0.033 touchdowns a team game against 0.203; 2.5% of the engine's picks go back for six, about 13% of real ones), about a point more. Together about half the 5.9-point gap. Not measured as an arm (the stop rule); its own lane, read with the new read-out.
+1. **The kicks and the returns** (high school's own). A drive after a kickoff starts at the engine's 22.3 (4.36 a team game). A real high school kickoff goes 43 yards from the 40, 22% of them for touchbacks, and comes back 16.8, so a real drive starts about the 31 to 35. Two things hold the engine's at the 22. Its kicks go too far: a kickoff's reach is 55 yards plus 0.23 a point of Kick Power (`kicking.rs`, `kickoff`), a base that doesn't fall with the level, so a high school kicker reaches 61 yards and half his kicks are touchbacks. And a short kick comes back too short: the arm that cut kicks to about 45 yards had no touchbacks, but their returns went 6.7 yards against 22.6 for today's deep kicks, so the field didn't move (not traced: the hang's floor of 2.8 s, where the returner sets up and the return's own run are the places to look). By the engine's own points a drive (1.86 from the 20s, 2.30 from the 30s), real kickoff field position is worth about 1.5 to 2.5 points a team game. On top, the scores off returns come at a sixth of real (0.033 touchdowns a team game against 0.203; 2.5% of the engine's picks go back for six, about 13% of real ones), about a point more. Together about half the 5.9-point gap. Over main 5b8801e the staff's kickoff call (above) kicks shorter, 57.9 yards with 0.355 touchbacks, but the returns fell to 18.6 with it, so the start stayed at the 22.3: the short kick's return (`GAPS.md`, "Returns of short kickoffs fall off too fast", the same at FBS and the NFL's old books) is what holds the field, and the leg still reaches past real. Not measured as an arm (the stop rule); its own lane, read with the new read-out.
 2. **The shape of the plays** (every level's). The world's high school backs reach 10 yards on 19.3% of their designed runs, but only 34% of those reach 15 and 44% of those 20, where real backs' runs do 50% and 58% at FBS and 42% and 51% in the NFL (`AFM_RUNDIAG=1`, the SF9 read-out against `run_lengths.json`; no high school curve exists). Safeties end 45% of the runs stopped between 10 and 19 yards. That is the same wall at 10 to 15 yards the long runs lane found at FBS (32% reach 15) and on the NFL clubs (36%), so a better team's edge doesn't become long touchdowns and the winners score like a middling team, and the drives stall into kicks (4.6 punts and field goal tries a team game, real 2.2). Wider schools alone don't fix it: every world team moved twice as far from the mean gives a 16.6-point margin and still 20.6 points (audit item 7). Lane GP1, which measures the long runs at the NFL and FBS, should measure high school too, with real winners' 8.3 yards and 0.86 points a play as the mark.
 
 In the arms, the pace, the play callers' habits, the field goal choice, the fumbles, the run read and shorter kicks with today's returns each move points a play 2% or less, and the kicks, fumbles and punts together 3%. The defense's run read is read about the level (`level_read` in `run_snap`), and reading it raw adds only 0.1 yards a carry.

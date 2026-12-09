@@ -3170,7 +3170,7 @@ impl<'a> Game<'a> {
         let mut r = self.new_record(PlayType::Kickoff);
         r.offense = team;
         r.look = look;
-        let kt = KickTeams {
+        let mut kt = KickTeams {
             kick: &self.sides[team].team.players,
             ret: &self.sides[rec].team.players,
             kick_on: kick_on.clone(),
@@ -3184,9 +3184,16 @@ impl<'a> Game<'a> {
             style: if self.rules().nfl_kickoff { 0 } else { self.sides[team].team.prep.teams.kick },
             surprise,
         };
+        // The staff's own kickoff where your plan leaves it to them, and
+        // the book leaves it to the kicking team (`kicking::kick_call`).
         let mut rules = self.s.rules;
         rules.kickoff_from = from;
         let along = self.wind_along(team);
+        if kt.style == 0 && !onside && !rules.nfl_kickoff {
+            let half_end = !self.ot && self.quarter == 2 && self.half_left() < 60.0;
+            let lean = self.sides[team].team.staff.kick_lean;
+            kt.style = kicking::kick_call(&kt, &rules, &self.s.cond, along, lean, half_end, &mut self.rng);
+        }
         #[cfg(any(test, feature = "engine-reads"))]
         {
             super::reads::begin();
