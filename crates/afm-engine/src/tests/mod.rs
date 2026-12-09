@@ -6,6 +6,7 @@ mod aptitude;
 mod assignments;
 mod board_fit;
 mod bodies;
+mod bond_store;
 mod bonds;
 mod capital;
 mod capital_drive;

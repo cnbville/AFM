@@ -2466,6 +2466,8 @@ impl World {
         marks::keep_names(self, &map);
         let mut stays = map.iter();
         self.people.retain(|_| stays.next().is_some_and(|m| m.is_some()));
+        // Their bonds go with them (memory and size lane L7).
+        folk::bonds::people_left(self);
         // The short lists hold places in the people list (speed lane SP3).
         self.kept_reset();
         // Hand back the room of everyone who left, keeping a third more for
