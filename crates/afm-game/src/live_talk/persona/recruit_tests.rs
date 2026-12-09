@@ -485,19 +485,25 @@ fn his_answer_to_a_visit_is_the_one_he_says() {
         let Some(d) = open_visit_day(&mut g, sid) else { continue };
         if k > 0 {
             // Committed: to the school he likes best (far past your reach),
-            // or to one that holds him just past half his hold (a point
-            // could close it).
+            // or to the one that holds him by the least past half his hold
+            // (a point could close it). His hold reads the school he
+            // committed to, so each school is tried with his commitment.
             let w = g.world.as_mut().unwrap();
             let today = w.today;
-            let hold = 0.11;
-            let me = fc::appeal_of(w, i, mine);
-            let pick = (0..w.programs.len()).filter(|&x| x != mine).max_by(|&a, &b| {
-                let score = |x: usize| {
-                    let u = fc::appeal_of(w, i, x);
-                    if k == 1 { u } else { -(u + 0.5 * hold - me - 0.01).abs() }
-                };
-                score(a).total_cmp(&score(b))
-            });
+            let others: Vec<usize> = (0..w.programs.len()).filter(|&x| x != mine).collect();
+            let pick = if k == 1 {
+                others.iter().copied().max_by(|&a, &b| fc::appeal_of(w, i, a).total_cmp(&fc::appeal_of(w, i, b)))
+            } else {
+                let mut near: Option<(usize, f64)> = None;
+                for &x in &others {
+                    w.people[i].cal.commit = Some((x, today, false));
+                    let gap = fc::firm_gap(w, i, mine, x);
+                    if gap > 0.0 && near.is_none_or(|n| gap < n.1) {
+                        near = Some((x, gap));
+                    }
+                }
+                near.map(|n| n.0)
+            };
             w.people[i].cal.commit = Some((pick.unwrap(), today, false));
         }
         let (reply, firm) = {
