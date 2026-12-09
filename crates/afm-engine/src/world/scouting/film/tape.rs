@@ -1666,8 +1666,8 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     let tackle_try = r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me);
     // He broke down or squared up in front of the man he took for the ball
     // carrier (`PlayRecord::broke_down`): the engine reads his tackling in
-    // his feet there (`game::sim`, `pursue_cap`), so it shows whether or
-    // not he got a hand on him.
+    // his feet there (`game::sim`, `pursue_cap`: half Agility, then Tackling
+    // and Pursuit), so it shows whether or not he got a hand on him.
     let broke = r.broke_down.contains(&me);
     // A block of his the man shed: he was beaten, and the engine weighed his
     // Discipline then (whether he grabs, `Sim`'s beaten blocker).
@@ -2072,17 +2072,19 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // it: he covers down the middle (`Game::punt_units`), so the engine
         // reads his chase on every punt, as any cover man's (`Role::Coverage`)
         // and his angle and read of the return shape it when he doesn't get
-        // there himself.
+        // there himself. On any kick he covers like any man: his feet where
+        // he broke down on the returner (half his Agility, `pursue_cap`) and
+        // his chase from behind.
         Role::Away if pos == Position::LS && kick_play => {
             let mut v = vec![LongSnapping];
             if r.kind == PlayType::Punt {
                 v.extend([Speed, Acceleration, Agility, PlayRecognition]);
-                if c.trailing {
-                    v.extend([Pursuit, Motor]);
-                }
-                if broke {
-                    v.push(Tackling);
-                }
+            }
+            if broke {
+                v.extend([Agility, Tackling]);
+            }
+            if c.trailing {
+                v.extend([Pursuit, Motor]);
             }
             v
         }
@@ -2111,8 +2113,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             } else {
                 Vec::new()
             };
+            // Breaking down on the carrier is half his Agility (`pursue_cap`).
             if broke {
-                v.push(Tackling);
+                v.extend([Agility, Tackling]);
             }
             if c.trailing {
                 v.extend([Pursuit, Motor]);
