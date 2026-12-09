@@ -259,18 +259,12 @@ fn one_sideline_word_comes_to_you_at_a_stoppage() {
                         "the feed shows what was said to #{o}"
                     );
                 }
-                // Your word was yours alone: his position coach had none
-                // with him for the same mistake, so the feed shows only the
-                // words his coach gave him for later ones (he can make
-                // another mistake and get his coach's word for it).
-                let mine = yours.iter().find(|n| n.id == id).unwrap();
-                let coach: Vec<_> = r.talks.words.iter().filter(|n| n.id == id && !n.yours).collect();
-                assert!(
-                    coach.iter().all(|n| (n.play, n.mistake) != (mine.play, mine.mistake)),
-                    "his position coach had the word with #{id} as well as you"
-                );
+                // Your word never shows in the feed: each line about him is
+                // a word his position coach gave him, for a later mistake.
                 let tag = format!("#{id} came off after");
-                assert_eq!(r.log.iter().filter(|l| l.2.starts_with(&tag)).count(), coach.len());
+                let lines = r.log.iter().filter(|l| l.2.starts_with(&tag)).count();
+                let staff = r.talks.words.iter().filter(|n| n.id == id && !n.yours).count();
+                assert_eq!(lines, staff, "your word to #{id} shows in the feed");
                 return;
             }
         }

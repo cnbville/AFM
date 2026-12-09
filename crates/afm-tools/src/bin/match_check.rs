@@ -615,6 +615,15 @@ fn main() {
             t.prep.teams.fake = f;
         }
     }
+    // AFM_MEDICAL=5 puts every team's game-day medical staff that many
+    // points over the level's typical department (-5 under), for the
+    // sideline's call (`game::sideline`); AFM_PLAYOFF=1 below plays every
+    // game as a playoff game.
+    if let Some(m) = std::env::var("AFM_MEDICAL").ok().and_then(|v| v.parse::<f32>().ok()) {
+        for t in teams.iter_mut() {
+            t.medical = m;
+        }
+    }
     let t0 = std::time::Instant::now();
     let results: Vec<_> = (0..games)
         .into_par_iter()
@@ -647,6 +656,11 @@ fn main() {
             // cold run; the default is 60).
             if let Some(t) = env("AFM_TEMP") {
                 venue.cond.temperature = t;
+            }
+            // AFM_PLAYOFF=1: a playoff game (its stakes for the sideline's
+            // call, and overtime played out).
+            if env("AFM_PLAYOFF").is_some() {
+                venue.playoff = true;
             }
             // AFM_BLITZ and AFM_DOUBLES keep each snap's line chart (who the
             // protection gave each rusher at the snap, how long two blockers
@@ -1672,6 +1686,36 @@ fn main() {
                         *m.entry("ko_in25").or_default() += 1.0;
                         *m.entry("ko_in25_fc").or_default() += p.fair_catch as u8 as f64;
                     }
+                    // Where the kicks came down (the staff's kickoff call):
+                    // a touchback, then a kick caught from the end zone to
+                    // the 2 (the play text writes a return out of the end
+                    // zone as from the goal line), the 3 to the 9, the 10
+                    // to the 24 and past the 25, of the book's kickoffs.
+                    if p.call == "kickoff" && !free_kick {
+                        *m.entry("ko_land_n").or_default() += 1.0;
+                        let bin = if p.touchback {
+                            "ko_land_tb"
+                        } else if land < 2.5 {
+                            "ko_land_0"
+                        } else if land < 9.5 {
+                            "ko_land_3"
+                        } else if land < 24.5 {
+                            "ko_land_10"
+                        } else {
+                            "ko_land_25"
+                        };
+                        *m.entry(bin).or_default() += 1.0;
+                        if p.returner.is_some() && !p.touchback && !p.fair_catch {
+                            let (k, y) = match bin {
+                                "ko_land_0" => ("ko_ret_0", "ko_ret_0y"),
+                                "ko_land_3" => ("ko_ret_3", "ko_ret_3y"),
+                                "ko_land_10" => ("ko_ret_10", "ko_ret_10y"),
+                                _ => ("ko_ret_25", "ko_ret_25y"),
+                            };
+                            *m.entry(k).or_default() += 1.0;
+                            *m.entry(y).or_default() += p.return_yards;
+                        }
+                    }
                 }
                 _ => {}
             }
@@ -2073,6 +2117,41 @@ fn main() {
     };
     row("kickoff fair catch", g("ko_fc") / g("kickoffs"), fc_all);
     row("  of kicks caught inside the 25", g("ko_in25_fc") / g("ko_in25").max(1.0), fc_in25);
+    // Where kickoffs came down (the staff's kickoff call): FBS v FBS 2025,
+    // cfbfastR's play text in both feeds, 7,975 kickoffs that name their
+    // length (onside kicks out); no count for the other books.
+    let land_real: [Option<f64>; 5] = if level == Level::FBS && ko_book.fair_catch_touchback && !ko_book.nfl_kickoff {
+        [Some(0.569), Some(0.182), Some(0.151), Some(0.062), Some(0.035)]
+    } else {
+        [None; 5]
+    };
+    for (i, (k, name)) in [
+        ("ko_land_tb", "  kickoffs: touchback"),
+        ("ko_land_0", "  kickoffs: caught end zone to the 2"),
+        ("ko_land_3", "  kickoffs: down at the 3 to the 9"),
+        ("ko_land_10", "  kickoffs: down at the 10 to the 24"),
+        ("ko_land_25", "  kickoffs: down past the 25"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        row(name, g(k) / g("ko_land_n").max(1.0), land_real[i]);
+    }
+    // Their returns' yards by where they came down (FBS 2025, the newer
+    // feed: 23.8, 22.3, 14.4 and 5.5).
+    let ret_real: [Option<f64>; 4] =
+        if land_real[0].is_some() { [Some(23.8), Some(22.3), Some(14.4), Some(5.5)] } else { [None; 4] };
+    for (i, (k, name)) in [
+        ("ko_ret_0", "  return from end zone to the 2"),
+        ("ko_ret_3", "  return from the 3 to the 9"),
+        ("ko_ret_10", "  return from the 10 to the 24"),
+        ("ko_ret_25", "  return from past the 25"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        row(name, g(&format!("{k}y")) / g(k).max(1.0), ret_real[i]);
+    }
     // Pressure as PFR counts it (ab_real.json means, 2018-25): the passer
     // pressured on 22.2% of dropbacks (times pressured over play-by-play
     // dropbacks), 28.3% of those a sack. The engine's flag follows PFR's
@@ -2191,6 +2270,10 @@ fn main() {
     row("YAC 20+ of 10+", g("yac_20") / (g("yac_10") + g("yac_20")).max(1.0), Some(0.214));
     let real_ay = [(0.176, 0.788), (0.501, 0.709), (0.207, 0.545), (0.115, 0.360)];
     let tot: f64 = ay.iter().map(|b| b[0]).sum();
+    // The book's air yards are where the ball came down; nflverse's are where
+    // the target was, so a miss sits in another band here than in the real
+    // count (GAPS.md, "The book's air yards are where the ball came down").
+    println!("air bands below: the book's air yards (where the ball came down; real: where the target was)");
     for (k, name) in ["air < 0", "air 0-9", "air 10-19", "air 20+"].iter().enumerate() {
         row(&format!("{name} share"), ay[k][0] / tot.max(1.0), Some(real_ay[k].0));
         row(&format!("{name} completion"), ay[k][1] / ay[k][0].max(1.0), Some(real_ay[k].1));
@@ -8372,6 +8455,12 @@ fn injury_counts(
     let mut side = [0.0f64; 4];
     let mut side_wk = [0.0f64; 4];
     let mut back_plays = Vec::new();
+    // The sideline's call (`game::sideline`): men cleared but held out with
+    // the game decided, and of the men who went off, the share back in by
+    // how long the injury keeps him out (under 3 days, 3-6 days, a week or
+    // more): a sharper staff's read sends back fewer of the long ones.
+    let mut held = 0.0f64;
+    let mut off_band = [[0.0f64; 2]; 3];
     // Concussions: [all, played on (nobody caught it), back in, out].
     let mut conc = [0.0f64; 4];
     let mut checks = [0.0f64; 3];
@@ -8394,6 +8483,22 @@ fn injury_counts(
             side[k] += 1.0;
             if let Some(b) = i.back {
                 back_plays.push(b as f64);
+            }
+            if i.held {
+                held += 1.0;
+            }
+            if !i.plays_on && !matches!(i.kind, K::Acl | K::Achilles | K::Fracture | K::Concussion) {
+                let band = if i.weeks < 3.0 / 7.0 {
+                    0
+                } else if i.weeks < 1.0 {
+                    1
+                } else {
+                    2
+                };
+                off_band[band][0] += 1.0;
+                if i.back.is_some() {
+                    off_band[band][1] += 1.0;
+                }
             }
             if i.cause.non_contact() {
                 nc[0] += 1.0;
@@ -8483,6 +8588,16 @@ fn injury_counts(
         side_wk[1] / side_wk[0].max(1.0),
         side_wk[2] / side_wk[0].max(1.0),
         side_wk[3] / side_wk[0].max(1.0)
+    );
+    println!(
+        "the sideline's call: {:.3} of all injuries cleared but held out with the game decided; of the men who went off (not a torn ligament, a broken bone or a concussion), back in: under 3 days {:.3} ({:.0}), 3-6 days {:.3} ({:.0}), a week or more {:.3} ({:.0})",
+        held / side[0].max(1.0),
+        off_band[0][1] / off_band[0][0].max(1.0),
+        off_band[0][0],
+        off_band[1][1] / off_band[1][0].max(1.0),
+        off_band[1][0],
+        off_band[2][1] / off_band[2][0].max(1.0),
+        off_band[2][0]
     );
     println!(
         "men back in the same game {:.3} a team game; concussions {:.3} a game ({:.3} nobody caught, {:.3} back in, {:.3} out); cleared concussion checks {:.3} a game ({:.3} back in after {:.1} plays, {:.3} sat)",
@@ -8837,6 +8952,9 @@ fn pick_diag(
     println!(
         "\nWhere picks and breakups come from (AFM_PICKS): {tgt:.0} targeted throws, picked {:.2}% (real 2.3%)",
         100.0 * picks / tgt.max(1.0)
+    );
+    println!(
+        "  bands by the book's air yards, where the ball came down (real: where the target was, so a miss lands in another band)"
     );
     for (k, (_, name, real_share, real_int, real_cmp, real_pbu)) in BANDS.iter().enumerate() {
         let n = band[k][0].max(1.0);

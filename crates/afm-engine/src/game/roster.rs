@@ -477,6 +477,15 @@ pub struct Staff {
     /// (`calling::PACKAGE_DIME_OWN`).
     #[serde(default)]
     pub dime: f64,
+    /// The head coach's kickoff habit (engine gaps item 19's follow-on): how
+    /// readily his staff drops a kickoff short of the goal line with hang
+    /// instead of kicking it through the end zone, in standard deviations
+    /// about the typical staff (0). Real FBS staffs differ: the share of
+    /// their kickoffs that go for a touchback runs from about 0.45 to 0.70
+    /// (cfbfastR 2025, teams with 30 or more kicks). Read by
+    /// `kicking::kick_call`.
+    #[serde(default)]
+    pub kick_lean: f64,
 }
 
 fn ten() -> f64 {
@@ -516,6 +525,7 @@ impl Staff {
             motivation: 10.0,
             temper: 10.0,
             dime: 0.0,
+            kick_lean: 0.0,
         }
     }
 }
@@ -566,6 +576,12 @@ pub struct GameTeam {
     /// typical men.
     #[serde(default)]
     pub league: Option<std::sync::Arc<super::roster_fit::LeagueMen>>,
+    /// The game-day medical staff, its trainers and team doctors, in points
+    /// over the level's typical department (0 typical, and every team off
+    /// the world): how well the sideline reads an injury and catches a
+    /// concussion (`sideline`; `world::departments::sideline`).
+    #[serde(default)]
+    pub medical: f32,
 }
 
 /// A call sheet play: the formation's personnel, backfield and set, and the play.
@@ -878,6 +894,7 @@ impl GameTeam {
             prep: Prep::default(),
             day: Default::default(),
             league: None,
+            medical: 0.0,
         }
     }
 

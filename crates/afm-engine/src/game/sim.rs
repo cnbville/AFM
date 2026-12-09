@@ -803,6 +803,10 @@ pub struct Injury {
     /// What did it (engine gaps items 1 and 2).
     #[serde(default)]
     pub cause: Cause,
+    /// His staff cleared him, but the head coach held him out with the
+    /// game decided and never put him back in (`sideline::hold`).
+    #[serde(default)]
+    pub held: bool,
     /// The same body part hurt again (re-injury, engine gaps item 17): the
     /// weeks it still had to heal when it went (0 for one he had come back
     /// from). On the game's list (`GameResult::injuries`) an injury made
@@ -1339,6 +1343,19 @@ pub struct Notes {
     /// not (minor bug 317).
     #[serde(skip)]
     pub rush_moves: Vec<(u32, Move)>,
+    /// Every back whose eyes read a blitzer for his pickup
+    /// (`scrimmage::picks_up`), on plays that keep frames only (film
+    /// tapes): the tape shows his Play Recognition from it.
+    #[serde(skip)]
+    pub eyes_on_blitz: Vec<u32>,
+    /// Every pass blocker with each rush move his block was weighed
+    /// against (`block_base`), on plays that keep frames only (film tapes):
+    /// every move for the man a rusher picked his move against
+    /// (`pick_move`), the move in play for a helper or a new blocker. His
+    /// bend against the arc and anchor against the bull rush are read only
+    /// then, so the tape shows them from it.
+    #[serde(skip)]
+    pub weighed: Vec<(u32, Move)>,
     /// Every man who broke down or squared up in front of the man he took
     /// for the ball carrier (`Sim::pursue_cap`), on plays that keep frames
     /// only (film tapes): the tape shows his tackling from it.
@@ -3050,7 +3067,19 @@ impl<'a> Sim<'a> {
                 best = (mv, edge + noise, Some(edge));
             }
         }
+        for mv in [Move::Speed, Move::Power, Move::Finesse] {
+            self.note_weighed(b, mv);
+        }
         (best.0, best.2)
+    }
+
+    /// The tape's record of a pass block weighed against a move
+    /// (`Notes::weighed`), on plays that keep frames only.
+    fn note_weighed(&mut self, b: usize, mv: Move) {
+        let id = self.agents[b].id;
+        if self.record.is_some() && !self.notes.weighed.contains(&(id, mv)) {
+            self.notes.weighed.push((id, mv));
+        }
     }
 
     /// A rusher's finesse and power rush moves. A man rushing from off the
@@ -3518,6 +3547,12 @@ impl<'a> Sim<'a> {
                         // A stout man holds the point against two (proposed, not
                         // confirmed: 0.3 of his anchor above 60).
                         edge -= 0.6 * self.block_power(h, e.mv, e.pass) - 20.0 - 0.3 * (self.anchor(d) - 60.0);
+                    }
+                    if e.pass {
+                        self.note_weighed(b, e.mv);
+                        if let Some(h) = e.helper {
+                            self.note_weighed(h, e.mv);
+                        }
                     }
                     self.eng[k].edge_memo = Some((b, e.helper, e.mv, arc, edge));
                     edge
@@ -5718,6 +5753,7 @@ impl<'a> Sim<'a> {
             plays_on: false,
             back: None,
             cause,
+            held: false,
             again,
             played: 0,
         });
