@@ -6497,6 +6497,12 @@ impl<'a> Game<'a> {
             .take(16)
             .enumerate()
             .fold(0, |m, (k, &(_, i))| if res.rushed.contains(&i) { m | 1 << k } else { m });
+        // Who kept contain in the rush, on the same order (the tape).
+        r.contain = def
+            .iter()
+            .take(16)
+            .enumerate()
+            .fold(0, |m, (k, &(_, i))| if res.contain.contains(&i) { m | 1 << k } else { m });
         // Who had a man in man coverage at the snap, on the same order.
         r.in_man = def
             .iter()
