@@ -192,9 +192,12 @@ fn kickoffs_follow_each_levels_book() {
     use crate::game::{PlayType, quick_game};
     let mut length = [0.0f64; 2];
     for (n, level) in [Level::HS, Level::FBS].into_iter().enumerate() {
-        let teams = synthetic_league(level, 24, 91);
+        // 16 games: 12 gave about 100 kickoffs, right at the bar, so any
+        // change to scoring tipped it (realism audit item 16's fewer flags
+        // gave 100).
+        let teams = synthetic_league(level, 32, 91);
         let (from, mut kicks, mut deep) = (if level == Level::HS { 40.0 } else { 35.0 }, 0, 0);
-        for g in 0..12 {
+        for g in 0..16 {
             let res = quick_game(&teams[2 * g], &teams[2 * g + 1], level, 4_600_000 + g as u64);
             let mut after_safety = false;
             for p in res.stats.plays.iter().filter(|p| !p.nullified) {
