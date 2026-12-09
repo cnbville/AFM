@@ -1,0 +1,1707 @@
+{
+ "source": "sportsdataverse cfb_recruits (247Sports composite stars and grades) matched by name to cfbfastR-data rosters (hometown latitude and longitude); nflverse draft_picks. Campus places: hs_towns.csv and world/geo.rs.",
+ "classes": "2021-2025",
+ "match_rate": {
+  "2021": 0.786,
+  "2022": 0.829,
+  "2023": 0.83,
+  "2024": 0.836,
+  "2025": 0.827
+ },
+ "tier_rule": "FBS programs by their classes 2021-2025: each class's best 15 grades averaged (a missing place 70), averaged",
+ "tier_programs": {
+  "top 10": [
+   "Alabama",
+   "Georgia",
+   "Texas",
+   "Ohio State",
+   "Clemson",
+   "Oregon",
+   "Notre Dame",
+   "Texas A&M",
+   "Michigan",
+   "Florida"
+  ],
+  "11-25": [
+   "LSU",
+   "Miami (FL)",
+   "Penn State",
+   "Oklahoma",
+   "Tennessee",
+   "Auburn",
+   "Ole Miss",
+   "South Carolina",
+   "Florida State",
+   "Nebraska",
+   "Wisconsin",
+   "Iowa",
+   "Kentucky",
+   "Missouri",
+   "USC"
+  ],
+  "26-65": [
+   "Utah",
+   "North Carolina",
+   "Virginia Tech",
+   "Maryland",
+   "Stanford",
+   "Arkansas",
+   "Rutgers",
+   "Iowa State",
+   "Mississippi State",
+   "Baylor",
+   "Kansas State",
+   "Michigan State",
+   "Duke",
+   "TCU",
+   "Georgia Tech",
+   "California",
+   "Vanderbilt",
+   "Minnesota",
+   "NC State",
+   "Arizona",
+   "Texas Tech",
+   "Oklahoma State",
+   "Washington",
+   "West Virginia",
+   "Indiana",
+   "Illinois",
+   "Pittsburgh",
+   "Northwestern",
+   "Memphis",
+   "BYU",
+   "Boston College",
+   "Washington State",
+   "Syracuse",
+   "Purdue",
+   "Virginia",
+   "UCLA",
+   "Louisville",
+   "Wake Forest",
+   "Houston",
+   "Boise State"
+  ],
+  "66+": [
+   "UTSA",
+   "Oregon State",
+   "South Florida",
+   "UCF",
+   "Tulane",
+   "Cincinnati",
+   "Colorado",
+   "San Diego State",
+   "Kansas",
+   "East Carolina",
+   "SMU",
+   "Toledo",
+   "Coastal Carolina",
+   "Fresno State",
+   "Arkansas State",
+   "Florida Atlantic",
+   "Colorado State",
+   "Miami (OH)",
+   "FIU",
+   "Buffalo",
+   "Appalachian State",
+   "Louisiana",
+   "Georgia State",
+   "Troy",
+   "Arizona State",
+   "Northern Illinois",
+   "Georgia Southern",
+   "Temple",
+   "Louisiana Tech",
+   "North Texas",
+   "Old Dominion",
+   "South Alabama",
+   "UNLV",
+   "Eastern Michigan",
+   "Ball State",
+   "Ohio",
+   "Rice",
+   "Charlotte",
+   "Southern Miss",
+   "Nevada",
+   "San Jose State",
+   "Western Michigan",
+   "Central Michigan",
+   "UAB",
+   "Wyoming",
+   "Utah State",
+   "New Mexico State",
+   "Air Force",
+   "Liberty",
+   "UTEP",
+   "Kent State",
+   "Marshall",
+   "ULM",
+   "UConn",
+   "Bowling Green",
+   "Middle Tennessee",
+   "Army",
+   "Tulsa",
+   "Akron",
+   "Western Kentucky",
+   "New Mexico",
+   "James Madison",
+   "Hawaii",
+   "Texas State",
+   "Sam Houston",
+   "Navy",
+   "Sacramento State",
+   "UMass",
+   "North Dakota State",
+   "Jacksonville State",
+   "Missouri State",
+   "Kennesaw State",
+   "Delaware"
+  ]
+ },
+ "all_fbs": {
+  "n": 12460,
+  "out_of_state": 0.663,
+  "median_miles": 295,
+  "within_250": 0.45,
+  "from_250_to_500": 0.208,
+  "from_500_to_1000": 0.215,
+  "over_1000": 0.127,
+  "programs": 138,
+  "in_state_median": 0.304,
+  "in_state_p10": 0.118,
+  "in_state_p90": 0.643
+ },
+ "by_tier": {
+  "top 10": {
+   "n": 1114,
+   "out_of_state": 0.665,
+   "median_miles": 340,
+   "within_250": 0.438,
+   "from_250_to_500": 0.179,
+   "from_500_to_1000": 0.245,
+   "over_1000": 0.138,
+   "programs": 10,
+   "in_state_median": 0.302,
+   "in_state_p10": 0.139,
+   "in_state_p90": 0.587
+  },
+  "11-25": {
+   "n": 1574,
+   "out_of_state": 0.646,
+   "median_miles": 246,
+   "within_250": 0.503,
+   "from_250_to_500": 0.21,
+   "from_500_to_1000": 0.177,
+   "over_1000": 0.109,
+   "programs": 15,
+   "in_state_median": 0.319,
+   "in_state_p10": 0.213,
+   "in_state_p90": 0.53
+  },
+  "26-65": {
+   "n": 3935,
+   "out_of_state": 0.671,
+   "median_miles": 325,
+   "within_250": 0.416,
+   "from_250_to_500": 0.23,
+   "from_500_to_1000": 0.223,
+   "over_1000": 0.132,
+   "programs": 40,
+   "in_state_median": 0.303,
+   "in_state_p10": 0.146,
+   "in_state_p90": 0.604
+  },
+  "66+": {
+   "n": 5837,
+   "out_of_state": 0.662,
+   "median_miles": 281,
+   "within_250": 0.462,
+   "from_250_to_500": 0.198,
+   "from_500_to_1000": 0.215,
+   "over_1000": 0.126,
+   "programs": 73,
+   "in_state_median": 0.288,
+   "in_state_p10": 0.098,
+   "in_state_p90": 0.724
+  }
+ },
+ "by_group": {
+  "SEC": {
+   "n": 1694,
+   "out_of_state": 0.631,
+   "median_miles": 238,
+   "within_250": 0.517,
+   "from_250_to_500": 0.221,
+   "from_500_to_1000": 0.197,
+   "over_1000": 0.065,
+   "programs": 16,
+   "in_state_median": 0.339,
+   "in_state_p10": 0.209,
+   "in_state_p90": 0.552
+  },
+  "Big Ten": {
+   "n": 1889,
+   "out_of_state": 0.686,
+   "median_miles": 330,
+   "within_250": 0.446,
+   "from_250_to_500": 0.148,
+   "from_500_to_1000": 0.244,
+   "over_1000": 0.162,
+   "programs": 18,
+   "in_state_median": 0.31,
+   "in_state_p10": 0.212,
+   "in_state_p90": 0.422
+  },
+  "ACC": {
+   "n": 1611,
+   "out_of_state": 0.656,
+   "median_miles": 307,
+   "within_250": 0.431,
+   "from_250_to_500": 0.263,
+   "from_500_to_1000": 0.166,
+   "over_1000": 0.14,
+   "programs": 17,
+   "in_state_median": 0.307,
+   "in_state_p10": 0.143,
+   "in_state_p90": 0.59
+  },
+  "Big 12": {
+   "n": 1463,
+   "out_of_state": 0.626,
+   "median_miles": 347,
+   "within_250": 0.409,
+   "from_250_to_500": 0.225,
+   "from_500_to_1000": 0.227,
+   "over_1000": 0.139,
+   "programs": 16,
+   "in_state_median": 0.304,
+   "in_state_p10": 0.095,
+   "in_state_p90": 0.74
+  },
+  "Notre Dame": {
+   "n": 110,
+   "out_of_state": 0.927,
+   "median_miles": 552,
+   "within_250": 0.264,
+   "from_250_to_500": 0.118,
+   "from_500_to_1000": 0.427,
+   "over_1000": 0.191,
+   "programs": 1,
+   "in_state_median": 0.073,
+   "in_state_p10": 0.073,
+   "in_state_p90": 0.073
+  },
+  "Group of 5": {
+   "n": 5693,
+   "out_of_state": 0.671,
+   "median_miles": 286,
+   "within_250": 0.452,
+   "from_250_to_500": 0.205,
+   "from_500_to_1000": 0.218,
+   "over_1000": 0.125,
+   "programs": 70,
+   "in_state_median": 0.28,
+   "in_state_p10": 0.102,
+   "in_state_p90": 0.689
+  }
+ },
+ "by_stars": {
+  "5": {
+   "n": 184,
+   "out_of_state": 0.598,
+   "median_miles": 249,
+   "within_250": 0.505,
+   "from_250_to_500": 0.158,
+   "from_500_to_1000": 0.179,
+   "over_1000": 0.158,
+   "programs": 2,
+   "in_state_median": 0.371,
+   "in_state_p10": 0.248,
+   "in_state_p90": 0.493
+  },
+  "4": {
+   "n": 1328,
+   "out_of_state": 0.614,
+   "median_miles": 256,
+   "within_250": 0.497,
+   "from_250_to_500": 0.202,
+   "from_500_to_1000": 0.187,
+   "over_1000": 0.114,
+   "programs": 24,
+   "in_state_median": 0.39,
+   "in_state_p10": 0.121,
+   "in_state_p90": 0.62
+  },
+  "3": {
+   "n": 8958,
+   "out_of_state": 0.666,
+   "median_miles": 294,
+   "within_250": 0.447,
+   "from_250_to_500": 0.219,
+   "from_500_to_1000": 0.213,
+   "over_1000": 0.12,
+   "programs": 136,
+   "in_state_median": 0.277,
+   "in_state_p10": 0.103,
+   "in_state_p90": 0.685
+  },
+  "2": {
+   "n": 482,
+   "out_of_state": 0.668,
+   "median_miles": 339,
+   "within_250": 0.436,
+   "from_250_to_500": 0.141,
+   "from_500_to_1000": 0.243,
+   "over_1000": 0.18,
+   "programs": 1,
+   "in_state_median": 0.0,
+   "in_state_p10": 0.0,
+   "in_state_p90": 0.0
+  }
+ },
+ "by_stars_tier": {
+  "top 10": {
+   "5": {
+    "n": 124,
+    "out_of_state": 0.613,
+    "median_miles": 269,
+    "within_250": 0.484,
+    "from_250_to_500": 0.137,
+    "from_500_to_1000": 0.226,
+    "over_1000": 0.153,
+    "programs": 2,
+    "in_state_median": 0.371,
+    "in_state_p10": 0.248,
+    "in_state_p90": 0.493
+   },
+   "4": {
+    "n": 440,
+    "out_of_state": 0.657,
+    "median_miles": 302,
+    "within_250": 0.455,
+    "from_250_to_500": 0.191,
+    "from_500_to_1000": 0.23,
+    "over_1000": 0.125,
+    "programs": 10,
+    "in_state_median": 0.282,
+    "in_state_p10": 0.078,
+    "in_state_p90": 0.632
+   },
+   "3": {
+    "n": 454,
+    "out_of_state": 0.692,
+    "median_miles": 395,
+    "within_250": 0.414,
+    "from_250_to_500": 0.187,
+    "from_500_to_1000": 0.253,
+    "over_1000": 0.145,
+    "programs": 10,
+    "in_state_median": 0.332,
+    "in_state_p10": 0.151,
+    "in_state_p90": 0.535
+   },
+   "2": {
+    "n": 3,
+    "out_of_state": 0.333,
+    "median_miles": 119,
+    "within_250": 0.667,
+    "from_250_to_500": 0.0,
+    "from_500_to_1000": 0.333,
+    "over_1000": 0.0,
+    "programs": 0,
+    "in_state_median": null,
+    "in_state_p10": null,
+    "in_state_p90": null
+   }
+  },
+  "11-25": {
+   "5": {
+    "n": 47,
+    "out_of_state": 0.511,
+    "median_miles": 183,
+    "within_250": 0.681,
+    "from_250_to_500": 0.149,
+    "from_500_to_1000": 0.064,
+    "over_1000": 0.106,
+    "programs": 0,
+    "in_state_median": null,
+    "in_state_p10": null,
+    "in_state_p90": null
+   },
+   "4": {
+    "n": 447,
+    "out_of_state": 0.617,
+    "median_miles": 222,
+    "within_250": 0.537,
+    "from_250_to_500": 0.206,
+    "from_500_to_1000": 0.154,
+    "over_1000": 0.103,
+    "programs": 14,
+    "in_state_median": 0.469,
+    "in_state_p10": 0.171,
+    "in_state_p90": 0.579
+   },
+   "3": {
+    "n": 897,
+    "out_of_state": 0.664,
+    "median_miles": 278,
+    "within_250": 0.468,
+    "from_250_to_500": 0.23,
+    "from_500_to_1000": 0.19,
+    "over_1000": 0.113,
+    "programs": 15,
+    "in_state_median": 0.333,
+    "in_state_p10": 0.228,
+    "in_state_p90": 0.52
+   },
+   "2": {
+    "n": 17,
+    "out_of_state": 0.412,
+    "median_miles": 83,
+    "within_250": 0.706,
+    "from_250_to_500": 0.176,
+    "from_500_to_1000": 0.059,
+    "over_1000": 0.059,
+    "programs": 0,
+    "in_state_median": null,
+    "in_state_p10": null,
+    "in_state_p90": null
+   }
+  },
+  "26-65": {
+   "5": {
+    "n": 9,
+    "out_of_state": 0.667,
+    "median_miles": 436,
+    "within_250": 0.111,
+    "from_250_to_500": 0.444,
+    "from_500_to_1000": 0.222,
+    "over_1000": 0.222,
+    "programs": 0,
+    "in_state_median": null,
+    "in_state_p10": null,
+    "in_state_p90": null
+   },
+   "4": {
+    "n": 355,
+    "out_of_state": 0.535,
+    "median_miles": 226,
+    "within_250": 0.532,
+    "from_250_to_500": 0.189,
+    "from_500_to_1000": 0.166,
+    "over_1000": 0.113,
+    "programs": 0,
+    "in_state_median": null,
+    "in_state_p10": null,
+    "in_state_p90": null
+   },
+   "3": {
+    "n": 3138,
+    "out_of_state": 0.696,
+    "median_miles": 338,
+    "within_250": 0.398,
+    "from_250_to_500": 0.238,
+    "from_500_to_1000": 0.227,
+    "over_1000": 0.136,
+    "programs": 40,
+    "in_state_median": 0.253,
+    "in_state_p10": 0.152,
+    "in_state_p90": 0.576
+   },
+   "2": {
+    "n": 84,
+    "out_of_state": 0.393,
+    "median_miles": 87,
+    "within_250": 0.631,
+    "from_250_to_500": 0.214,
+    "from_500_to_1000": 0.083,
+    "over_1000": 0.071,
+    "programs": 0,
+    "in_state_median": null,
+    "in_state_p10": null,
+    "in_state_p90": null
+   }
+  },
+  "66+": {
+   "5": {
+    "n": 4,
+    "out_of_state": 1.0,
+    "median_miles": 1351,
+    "within_250": 0.0,
+    "from_250_to_500": 0.25,
+    "from_500_to_1000": 0.0,
+    "over_1000": 0.75,
+    "programs": 0,
+    "in_state_median": null,
+    "in_state_p10": null,
+    "in_state_p90": null
+   },
+   "4": {
+    "n": 86,
+    "out_of_state": 0.698,
+    "median_miles": 387,
+    "within_250": 0.36,
+    "from_250_to_500": 0.291,
+    "from_500_to_1000": 0.221,
+    "over_1000": 0.128,
+    "programs": 0,
+    "in_state_median": null,
+    "in_state_p10": null,
+    "in_state_p90": null
+   },
+   "3": {
+    "n": 4469,
+    "out_of_state": 0.644,
+    "median_miles": 264,
+    "within_250": 0.481,
+    "from_250_to_500": 0.207,
+    "from_500_to_1000": 0.204,
+    "over_1000": 0.108,
+    "programs": 71,
+    "in_state_median": 0.292,
+    "in_state_p10": 0.09,
+    "in_state_p90": 0.747
+   },
+   "2": {
+    "n": 378,
+    "out_of_state": 0.743,
+    "median_miles": 492,
+    "within_250": 0.378,
+    "from_250_to_500": 0.124,
+    "from_500_to_1000": 0.286,
+    "over_1000": 0.212,
+    "programs": 1,
+    "in_state_median": 0.0,
+    "in_state_p10": 0.0,
+    "in_state_p90": 0.0
+   }
+  }
+ },
+ "programs": {
+  "Air Force": {
+   "n": 54,
+   "in_state": 0.037,
+   "median_miles": 803,
+   "tier": "66+",
+   "rank": 113
+  },
+  "Akron": {
+   "n": 59,
+   "in_state": 0.288,
+   "median_miles": 281,
+   "tier": "66+",
+   "rank": 124
+  },
+  "Alabama": {
+   "n": 117,
+   "in_state": 0.265,
+   "median_miles": 393,
+   "tier": "top 10",
+   "rank": 1
+  },
+  "Appalachian State": {
+   "n": 99,
+   "in_state": 0.263,
+   "median_miles": 210,
+   "tier": "66+",
+   "rank": 86
+  },
+  "Arizona": {
+   "n": 102,
+   "in_state": 0.147,
+   "median_miles": 567,
+   "tier": "26-65",
+   "rank": 45
+  },
+  "Arizona State": {
+   "n": 90,
+   "in_state": 0.156,
+   "median_miles": 866,
+   "tier": "66+",
+   "rank": 90
+  },
+  "Arkansas": {
+   "n": 101,
+   "in_state": 0.218,
+   "median_miles": 285,
+   "tier": "26-65",
+   "rank": 31
+  },
+  "Arkansas State": {
+   "n": 98,
+   "in_state": 0.102,
+   "median_miles": 375,
+   "tier": "66+",
+   "rank": 80
+  },
+  "Army": {
+   "n": 121,
+   "in_state": 0.0,
+   "median_miles": 777,
+   "tier": "66+",
+   "rank": 122
+  },
+  "Auburn": {
+   "n": 102,
+   "in_state": 0.422,
+   "median_miles": 120,
+   "tier": "11-25",
+   "rank": 16
+  },
+  "BYU": {
+   "n": 62,
+   "in_state": 0.452,
+   "median_miles": 473,
+   "tier": "26-65",
+   "rank": 55
+  },
+  "Ball State": {
+   "n": 89,
+   "in_state": 0.315,
+   "median_miles": 163,
+   "tier": "66+",
+   "rank": 100
+  },
+  "Baylor": {
+   "n": 94,
+   "in_state": 0.723,
+   "median_miles": 144,
+   "tier": "26-65",
+   "rank": 35
+  },
+  "Boise State": {
+   "n": 100,
+   "in_state": 0.12,
+   "median_miles": 667,
+   "tier": "26-65",
+   "rank": 65
+  },
+  "Boston College": {
+   "n": 95,
+   "in_state": 0.189,
+   "median_miles": 603,
+   "tier": "26-65",
+   "rank": 56
+  },
+  "Bowling Green": {
+   "n": 80,
+   "in_state": 0.35,
+   "median_miles": 197,
+   "tier": "66+",
+   "rank": 120
+  },
+  "Buffalo": {
+   "n": 81,
+   "in_state": 0.148,
+   "median_miles": 313,
+   "tier": "66+",
+   "rank": 85
+  },
+  "California": {
+   "n": 89,
+   "in_state": 0.472,
+   "median_miles": 410,
+   "tier": "26-65",
+   "rank": 41
+  },
+  "Central Michigan": {
+   "n": 79,
+   "in_state": 0.43,
+   "median_miles": 223,
+   "tier": "66+",
+   "rank": 108
+  },
+  "Charlotte": {
+   "n": 73,
+   "in_state": 0.151,
+   "median_miles": 334,
+   "tier": "66+",
+   "rank": 103
+  },
+  "Cincinnati": {
+   "n": 89,
+   "in_state": 0.337,
+   "median_miles": 264,
+   "tier": "66+",
+   "rank": 71
+  },
+  "Clemson": {
+   "n": 96,
+   "in_state": 0.146,
+   "median_miles": 242,
+   "tier": "top 10",
+   "rank": 5
+  },
+  "Coastal Carolina": {
+   "n": 100,
+   "in_state": 0.14,
+   "median_miles": 432,
+   "tier": "66+",
+   "rank": 78
+  },
+  "Colorado": {
+   "n": 81,
+   "in_state": 0.099,
+   "median_miles": 903,
+   "tier": "66+",
+   "rank": 72
+  },
+  "Colorado State": {
+   "n": 93,
+   "in_state": 0.151,
+   "median_miles": 843,
+   "tier": "66+",
+   "rank": 82
+  },
+  "Delaware": {
+   "n": 43,
+   "in_state": 0.023,
+   "median_miles": 125,
+   "tier": "66+",
+   "rank": 138
+  },
+  "Duke": {
+   "n": 106,
+   "in_state": 0.208,
+   "median_miles": 345,
+   "tier": "26-65",
+   "rank": 38
+  },
+  "East Carolina": {
+   "n": 109,
+   "in_state": 0.275,
+   "median_miles": 308,
+   "tier": "66+",
+   "rank": 75
+  },
+  "Eastern Michigan": {
+   "n": 85,
+   "in_state": 0.141,
+   "median_miles": 362,
+   "tier": "66+",
+   "rank": 99
+  },
+  "FIU": {
+   "n": 85,
+   "in_state": 0.741,
+   "median_miles": 130,
+   "tier": "66+",
+   "rank": 84
+  },
+  "Florida": {
+   "n": 102,
+   "in_state": 0.48,
+   "median_miles": 298,
+   "tier": "top 10",
+   "rank": 10
+  },
+  "Florida Atlantic": {
+   "n": 76,
+   "in_state": 0.763,
+   "median_miles": 156,
+   "tier": "66+",
+   "rank": 81
+  },
+  "Florida State": {
+   "n": 99,
+   "in_state": 0.535,
+   "median_miles": 316,
+   "tier": "11-25",
+   "rank": 19
+  },
+  "Fresno State": {
+   "n": 105,
+   "in_state": 0.733,
+   "median_miles": 192,
+   "tier": "66+",
+   "rank": 79
+  },
+  "Georgia": {
+   "n": 122,
+   "in_state": 0.475,
+   "median_miles": 216,
+   "tier": "top 10",
+   "rank": 2
+  },
+  "Georgia Southern": {
+   "n": 98,
+   "in_state": 0.643,
+   "median_miles": 177,
+   "tier": "66+",
+   "rank": 92
+  },
+  "Georgia State": {
+   "n": 81,
+   "in_state": 0.432,
+   "median_miles": 184,
+   "tier": "66+",
+   "rank": 88
+  },
+  "Georgia Tech": {
+   "n": 94,
+   "in_state": 0.596,
+   "median_miles": 91,
+   "tier": "26-65",
+   "rank": 40
+  },
+  "Hawaii": {
+   "n": 64,
+   "in_state": 0.391,
+   "median_miles": 2545,
+   "tier": "66+",
+   "rank": 128
+  },
+  "Houston": {
+   "n": 84,
+   "in_state": 0.643,
+   "median_miles": 162,
+   "tier": "26-65",
+   "rank": 64
+  },
+  "Illinois": {
+   "n": 104,
+   "in_state": 0.327,
+   "median_miles": 447,
+   "tier": "26-65",
+   "rank": 51
+  },
+  "Indiana": {
+   "n": 114,
+   "in_state": 0.316,
+   "median_miles": 306,
+   "tier": "26-65",
+   "rank": 50
+  },
+  "Iowa": {
+   "n": 120,
+   "in_state": 0.408,
+   "median_miles": 194,
+   "tier": "11-25",
+   "rank": 22
+  },
+  "Iowa State": {
+   "n": 120,
+   "in_state": 0.267,
+   "median_miles": 305,
+   "tier": "26-65",
+   "rank": 33
+  },
+  "Jacksonville State": {
+   "n": 57,
+   "in_state": 0.351,
+   "median_miles": 165,
+   "tier": "66+",
+   "rank": 135
+  },
+  "James Madison": {
+   "n": 63,
+   "in_state": 0.206,
+   "median_miles": 208,
+   "tier": "66+",
+   "rank": 127
+  },
+  "Kansas": {
+   "n": 76,
+   "in_state": 0.092,
+   "median_miles": 636,
+   "tier": "66+",
+   "rank": 74
+  },
+  "Kansas State": {
+   "n": 116,
+   "in_state": 0.302,
+   "median_miles": 406,
+   "tier": "26-65",
+   "rank": 36
+  },
+  "Kennesaw State": {
+   "n": 44,
+   "in_state": 0.568,
+   "median_miles": 160,
+   "tier": "66+",
+   "rank": 137
+  },
+  "Kent State": {
+   "n": 84,
+   "in_state": 0.357,
+   "median_miles": 215,
+   "tier": "66+",
+   "rank": 116
+  },
+  "Kentucky": {
+   "n": 101,
+   "in_state": 0.208,
+   "median_miles": 275,
+   "tier": "11-25",
+   "rank": 23
+  },
+  "LSU": {
+   "n": 111,
+   "in_state": 0.523,
+   "median_miles": 170,
+   "tier": "11-25",
+   "rank": 11
+  },
+  "Liberty": {
+   "n": 72,
+   "in_state": 0.125,
+   "median_miles": 384,
+   "tier": "66+",
+   "rank": 114
+  },
+  "Louisiana": {
+   "n": 81,
+   "in_state": 0.469,
+   "median_miles": 160,
+   "tier": "66+",
+   "rank": 87
+  },
+  "Louisiana Tech": {
+   "n": 81,
+   "in_state": 0.407,
+   "median_miles": 224,
+   "tier": "66+",
+   "rank": 94
+  },
+  "Louisville": {
+   "n": 82,
+   "in_state": 0.122,
+   "median_miles": 361,
+   "tier": "26-65",
+   "rank": 62
+  },
+  "Marshall": {
+   "n": 74,
+   "in_state": 0.122,
+   "median_miles": 313,
+   "tier": "66+",
+   "rank": 117
+  },
+  "Maryland": {
+   "n": 106,
+   "in_state": 0.453,
+   "median_miles": 54,
+   "tier": "26-65",
+   "rank": 29
+  },
+  "Memphis": {
+   "n": 103,
+   "in_state": 0.184,
+   "median_miles": 330,
+   "tier": "26-65",
+   "rank": 54
+  },
+  "Miami (FL)": {
+   "n": 104,
+   "in_state": 0.587,
+   "median_miles": 207,
+   "tier": "11-25",
+   "rank": 12
+  },
+  "Miami (OH)": {
+   "n": 86,
+   "in_state": 0.291,
+   "median_miles": 201,
+   "tier": "66+",
+   "rank": 83
+  },
+  "Michigan": {
+   "n": 119,
+   "in_state": 0.185,
+   "median_miles": 448,
+   "tier": "top 10",
+   "rank": 9
+  },
+  "Michigan State": {
+   "n": 109,
+   "in_state": 0.339,
+   "median_miles": 472,
+   "tier": "26-65",
+   "rank": 37
+  },
+  "Middle Tennessee": {
+   "n": 77,
+   "in_state": 0.26,
+   "median_miles": 241,
+   "tier": "66+",
+   "rank": 121
+  },
+  "Minnesota": {
+   "n": 115,
+   "in_state": 0.304,
+   "median_miles": 355,
+   "tier": "26-65",
+   "rank": 43
+  },
+  "Mississippi State": {
+   "n": 102,
+   "in_state": 0.461,
+   "median_miles": 152,
+   "tier": "26-65",
+   "rank": 34
+  },
+  "Missouri": {
+   "n": 91,
+   "in_state": 0.319,
+   "median_miles": 361,
+   "tier": "11-25",
+   "rank": 24
+  },
+  "Missouri State": {
+   "n": 34,
+   "in_state": 0.147,
+   "median_miles": 449,
+   "tier": "66+",
+   "rank": 136
+  },
+  "NC State": {
+   "n": 95,
+   "in_state": 0.389,
+   "median_miles": 262,
+   "tier": "26-65",
+   "rank": 44
+  },
+  "Navy": {
+   "n": 75,
+   "in_state": 0.067,
+   "median_miles": 667,
+   "tier": "66+",
+   "rank": 131
+  },
+  "Nebraska": {
+   "n": 116,
+   "in_state": 0.259,
+   "median_miles": 568,
+   "tier": "11-25",
+   "rank": 20
+  },
+  "Nevada": {
+   "n": 83,
+   "in_state": 0.108,
+   "median_miles": 411,
+   "tier": "66+",
+   "rank": 105
+  },
+  "New Mexico": {
+   "n": 82,
+   "in_state": 0.183,
+   "median_miles": 626,
+   "tier": "66+",
+   "rank": 126
+  },
+  "New Mexico State": {
+   "n": 100,
+   "in_state": 0.05,
+   "median_miles": 642,
+   "tier": "66+",
+   "rank": 112
+  },
+  "North Carolina": {
+   "n": 108,
+   "in_state": 0.333,
+   "median_miles": 226,
+   "tier": "26-65",
+   "rank": 27
+  },
+  "North Dakota State": {
+   "n": 64,
+   "in_state": 0.125,
+   "median_miles": 390,
+   "tier": "66+",
+   "rank": 134
+  },
+  "North Texas": {
+   "n": 87,
+   "in_state": 0.793,
+   "median_miles": 145,
+   "tier": "66+",
+   "rank": 95
+  },
+  "Northern Illinois": {
+   "n": 105,
+   "in_state": 0.286,
+   "median_miles": 250,
+   "tier": "66+",
+   "rank": 91
+  },
+  "Northwestern": {
+   "n": 85,
+   "in_state": 0.224,
+   "median_miles": 348,
+   "tier": "26-65",
+   "rank": 53
+  },
+  "Notre Dame": {
+   "n": 110,
+   "in_state": 0.073,
+   "median_miles": 552,
+   "tier": "top 10",
+   "rank": 7
+  },
+  "Ohio": {
+   "n": 66,
+   "in_state": 0.364,
+   "median_miles": 273,
+   "tier": "66+",
+   "rank": 101
+  },
+  "Ohio State": {
+   "n": 106,
+   "in_state": 0.34,
+   "median_miles": 412,
+   "tier": "top 10",
+   "rank": 4
+  },
+  "Oklahoma": {
+   "n": 114,
+   "in_state": 0.211,
+   "median_miles": 355,
+   "tier": "11-25",
+   "rank": 14
+  },
+  "Oklahoma State": {
+   "n": 98,
+   "in_state": 0.306,
+   "median_miles": 230,
+   "tier": "26-65",
+   "rank": 47
+  },
+  "Old Dominion": {
+   "n": 88,
+   "in_state": 0.125,
+   "median_miles": 280,
+   "tier": "66+",
+   "rank": 96
+  },
+  "Ole Miss": {
+   "n": 103,
+   "in_state": 0.311,
+   "median_miles": 281,
+   "tier": "11-25",
+   "rank": 17
+  },
+  "Oregon": {
+   "n": 118,
+   "in_state": 0.153,
+   "median_miles": 763,
+   "tier": "top 10",
+   "rank": 6
+  },
+  "Oregon State": {
+   "n": 96,
+   "in_state": 0.177,
+   "median_miles": 637,
+   "tier": "66+",
+   "rank": 67
+  },
+  "Penn State": {
+   "n": 109,
+   "in_state": 0.303,
+   "median_miles": 193,
+   "tier": "11-25",
+   "rank": 13
+  },
+  "Pittsburgh": {
+   "n": 87,
+   "in_state": 0.207,
+   "median_miles": 318,
+   "tier": "26-65",
+   "rank": 52
+  },
+  "Purdue": {
+   "n": 87,
+   "in_state": 0.253,
+   "median_miles": 240,
+   "tier": "26-65",
+   "rank": 59
+  },
+  "Rice": {
+   "n": 89,
+   "in_state": 0.618,
+   "median_miles": 234,
+   "tier": "66+",
+   "rank": 102
+  },
+  "Rutgers": {
+   "n": 102,
+   "in_state": 0.363,
+   "median_miles": 120,
+   "tier": "26-65",
+   "rank": 32
+  },
+  "SMU": {
+   "n": 79,
+   "in_state": 0.772,
+   "median_miles": 28,
+   "tier": "66+",
+   "rank": 76
+  },
+  "Sacramento State": {
+   "n": 51,
+   "in_state": 0.745,
+   "median_miles": 113,
+   "tier": "66+",
+   "rank": 132
+  },
+  "Sam Houston": {
+   "n": 64,
+   "in_state": 0.891,
+   "median_miles": 110,
+   "tier": "66+",
+   "rank": 130
+  },
+  "San Diego State": {
+   "n": 96,
+   "in_state": 0.625,
+   "median_miles": 430,
+   "tier": "66+",
+   "rank": 73
+  },
+  "San Jose State": {
+   "n": 92,
+   "in_state": 0.804,
+   "median_miles": 303,
+   "tier": "66+",
+   "rank": 106
+  },
+  "South Alabama": {
+   "n": 68,
+   "in_state": 0.471,
+   "median_miles": 179,
+   "tier": "66+",
+   "rank": 97
+  },
+  "South Carolina": {
+   "n": 103,
+   "in_state": 0.359,
+   "median_miles": 192,
+   "tier": "11-25",
+   "rank": 18
+  },
+  "South Florida": {
+   "n": 92,
+   "in_state": 0.565,
+   "median_miles": 201,
+   "tier": "66+",
+   "rank": 68
+  },
+  "Southern Miss": {
+   "n": 73,
+   "in_state": 0.63,
+   "median_miles": 122,
+   "tier": "66+",
+   "rank": 104
+  },
+  "Stanford": {
+   "n": 100,
+   "in_state": 0.24,
+   "median_miles": 1802,
+   "tier": "26-65",
+   "rank": 30
+  },
+  "Syracuse": {
+   "n": 103,
+   "in_state": 0.184,
+   "median_miles": 286,
+   "tier": "26-65",
+   "rank": 58
+  },
+  "TCU": {
+   "n": 99,
+   "in_state": 0.758,
+   "median_miles": 173,
+   "tier": "26-65",
+   "rank": 39
+  },
+  "Temple": {
+   "n": 83,
+   "in_state": 0.133,
+   "median_miles": 281,
+   "tier": "66+",
+   "rank": 93
+  },
+  "Tennessee": {
+   "n": 101,
+   "in_state": 0.218,
+   "median_miles": 185,
+   "tier": "11-25",
+   "rank": 15
+  },
+  "Texas": {
+   "n": 119,
+   "in_state": 0.639,
+   "median_miles": 204,
+   "tier": "top 10",
+   "rank": 3
+  },
+  "Texas A&M": {
+   "n": 105,
+   "in_state": 0.581,
+   "median_miles": 170,
+   "tier": "top 10",
+   "rank": 8
+  },
+  "Texas State": {
+   "n": 57,
+   "in_state": 0.684,
+   "median_miles": 211,
+   "tier": "66+",
+   "rank": 129
+  },
+  "Texas Tech": {
+   "n": 93,
+   "in_state": 0.817,
+   "median_miles": 316,
+   "tier": "26-65",
+   "rank": 46
+  },
+  "Toledo": {
+   "n": 82,
+   "in_state": 0.366,
+   "median_miles": 128,
+   "tier": "66+",
+   "rank": 77
+  },
+  "Troy": {
+   "n": 83,
+   "in_state": 0.446,
+   "median_miles": 159,
+   "tier": "66+",
+   "rank": 89
+  },
+  "Tulane": {
+   "n": 87,
+   "in_state": 0.31,
+   "median_miles": 355,
+   "tier": "66+",
+   "rank": 70
+  },
+  "Tulsa": {
+   "n": 77,
+   "in_state": 0.234,
+   "median_miles": 245,
+   "tier": "66+",
+   "rank": 123
+  },
+  "UAB": {
+   "n": 72,
+   "in_state": 0.361,
+   "median_miles": 178,
+   "tier": "66+",
+   "rank": 109
+  },
+  "UCF": {
+   "n": 84,
+   "in_state": 0.607,
+   "median_miles": 141,
+   "tier": "66+",
+   "rank": 69
+  },
+  "UCLA": {
+   "n": 75,
+   "in_state": 0.6,
+   "median_miles": 231,
+   "tier": "26-65",
+   "rank": 61
+  },
+  "UConn": {
+   "n": 64,
+   "in_state": 0.125,
+   "median_miles": 377,
+   "tier": "66+",
+   "rank": 119
+  },
+  "ULM": {
+   "n": 82,
+   "in_state": 0.098,
+   "median_miles": 275,
+   "tier": "66+",
+   "rank": 118
+  },
+  "UMass": {
+   "n": 56,
+   "in_state": 0.179,
+   "median_miles": 638,
+   "tier": "66+",
+   "rank": 133
+  },
+  "UNLV": {
+   "n": 86,
+   "in_state": 0.151,
+   "median_miles": 423,
+   "tier": "66+",
+   "rank": 98
+  },
+  "USC": {
+   "n": 97,
+   "in_state": 0.402,
+   "median_miles": 596,
+   "tier": "11-25",
+   "rank": 25
+  },
+  "UTEP": {
+   "n": 102,
+   "in_state": 0.618,
+   "median_miles": 599,
+   "tier": "66+",
+   "rank": 115
+  },
+  "UTSA": {
+   "n": 85,
+   "in_state": 0.682,
+   "median_miles": 250,
+   "tier": "66+",
+   "rank": 66
+  },
+  "Utah": {
+   "n": 83,
+   "in_state": 0.193,
+   "median_miles": 582,
+   "tier": "26-65",
+   "rank": 26
+  },
+  "Utah State": {
+   "n": 71,
+   "in_state": 0.352,
+   "median_miles": 616,
+   "tier": "66+",
+   "rank": 111
+  },
+  "Vanderbilt": {
+   "n": 100,
+   "in_state": 0.15,
+   "median_miles": 419,
+   "tier": "26-65",
+   "rank": 42
+  },
+  "Virginia": {
+   "n": 88,
+   "in_state": 0.307,
+   "median_miles": 373,
+   "tier": "26-65",
+   "rank": 60
+  },
+  "Virginia Tech": {
+   "n": 99,
+   "in_state": 0.444,
+   "median_miles": 213,
+   "tier": "26-65",
+   "rank": 28
+  },
+  "Wake Forest": {
+   "n": 87,
+   "in_state": 0.138,
+   "median_miles": 298,
+   "tier": "26-65",
+   "rank": 63
+  },
+  "Washington": {
+   "n": 104,
+   "in_state": 0.26,
+   "median_miles": 709,
+   "tier": "26-65",
+   "rank": 48
+  },
+  "Washington State": {
+   "n": 152,
+   "in_state": 0.257,
+   "median_miles": 867,
+   "tier": "26-65",
+   "rank": 57
+  },
+  "West Virginia": {
+   "n": 92,
+   "in_state": 0.087,
+   "median_miles": 255,
+   "tier": "26-65",
+   "rank": 49
+  },
+  "Western Kentucky": {
+   "n": 62,
+   "in_state": 0.113,
+   "median_miles": 440,
+   "tier": "66+",
+   "rank": 125
+  },
+  "Western Michigan": {
+   "n": 92,
+   "in_state": 0.239,
+   "median_miles": 141,
+   "tier": "66+",
+   "rank": 107
+  },
+  "Wisconsin": {
+   "n": 103,
+   "in_state": 0.252,
+   "median_miles": 357,
+   "tier": "11-25",
+   "rank": 21
+  },
+  "Wyoming": {
+   "n": 101,
+   "in_state": 0.069,
+   "median_miles": 817,
+   "tier": "66+",
+   "rank": 110
+  }
+ },
+ "draft": {
+  "drafts": "2014-2025",
+  "picks": 3077,
+  "matched_recruit": 0.899,
+  "with_home": 0.925,
+  "by_band": {
+   "5": {
+    "picks": 342,
+    "share": 0.111,
+    "first_round": 0.333,
+    "with_signing": 342,
+    "signed_power4": 0.997,
+    "signed_group_of_5": 0.003,
+    "signed_fcs": 0.0,
+    "signed_other": 0.0,
+    "drafted_from_power4": 0.988,
+    "drafted_from_group_of_5": 0.009,
+    "drafted_from_fcs": 0.003,
+    "drafted_from_other": 0.0,
+    "moved_school": 0.073,
+    "out_of_state": 0.555,
+    "with_home": 339,
+    "median_miles": 213,
+    "over_500": 0.295
+   },
+   "4": {
+    "picks": 775,
+    "share": 0.252,
+    "first_round": 0.141,
+    "with_signing": 775,
+    "signed_power4": 0.986,
+    "signed_group_of_5": 0.013,
+    "signed_fcs": 0.001,
+    "signed_other": 0.0,
+    "drafted_from_power4": 0.972,
+    "drafted_from_group_of_5": 0.019,
+    "drafted_from_fcs": 0.006,
+    "drafted_from_other": 0.003,
+    "moved_school": 0.075,
+    "out_of_state": 0.574,
+    "with_home": 754,
+    "median_miles": 221,
+    "over_500": 0.269
+   },
+   "3": {
+    "picks": 1210,
+    "share": 0.393,
+    "first_round": 0.095,
+    "with_signing": 1210,
+    "signed_power4": 0.821,
+    "signed_group_of_5": 0.174,
+    "signed_fcs": 0.004,
+    "signed_other": 0.001,
+    "drafted_from_power4": 0.821,
+    "drafted_from_group_of_5": 0.165,
+    "drafted_from_fcs": 0.009,
+    "drafted_from_other": 0.005,
+    "moved_school": 0.058,
+    "out_of_state": 0.659,
+    "with_home": 1179,
+    "median_miles": 267,
+    "over_500": 0.319
+   },
+   "2": {
+    "picks": 197,
+    "share": 0.064,
+    "first_round": 0.046,
+    "with_signing": 197,
+    "signed_power4": 0.254,
+    "signed_group_of_5": 0.701,
+    "signed_fcs": 0.046,
+    "signed_other": 0.0,
+    "drafted_from_power4": 0.315,
+    "drafted_from_group_of_5": 0.624,
+    "drafted_from_fcs": 0.051,
+    "drafted_from_other": 0.01,
+    "moved_school": 0.091,
+    "out_of_state": 0.628,
+    "with_home": 183,
+    "median_miles": 249,
+    "over_500": 0.284
+   },
+   "listed, no stars": {
+    "picks": 242,
+    "share": 0.079,
+    "first_round": 0.083,
+    "with_signing": 242,
+    "signed_power4": 0.5,
+    "signed_group_of_5": 0.277,
+    "signed_fcs": 0.223,
+    "signed_other": 0.0,
+    "drafted_from_power4": 0.682,
+    "drafted_from_group_of_5": 0.149,
+    "drafted_from_fcs": 0.165,
+    "drafted_from_other": 0.004,
+    "moved_school": 0.653,
+    "out_of_state": 0.668,
+    "with_home": 199,
+    "median_miles": 310,
+    "over_500": 0.367
+   },
+   "not listed": {
+    "picks": 311,
+    "share": 0.101,
+    "first_round": 0.048,
+    "with_signing": 0,
+    "signed_power4": null,
+    "signed_group_of_5": null,
+    "signed_fcs": null,
+    "signed_other": null,
+    "drafted_from_power4": 0.418,
+    "drafted_from_group_of_5": 0.238,
+    "drafted_from_fcs": 0.196,
+    "drafted_from_other": 0.148,
+    "moved_school": null,
+    "out_of_state": 0.594,
+    "with_home": 192,
+    "median_miles": 272,
+    "over_500": 0.333
+   }
+  },
+  "low": {
+   "picks": 750,
+   "share": 0.244,
+   "first_round": 0.059,
+   "with_signing": 439,
+   "signed_power4": 0.39,
+   "signed_group_of_5": 0.467,
+   "signed_fcs": 0.144,
+   "signed_other": 0.0,
+   "drafted_from_power4": 0.476,
+   "drafted_from_group_of_5": 0.311,
+   "drafted_from_fcs": 0.148,
+   "drafted_from_other": 0.065,
+   "moved_school": 0.401,
+   "out_of_state": 0.631,
+   "with_home": 574,
+   "median_miles": 274,
+   "over_500": 0.329
+  },
+  "high": {
+   "picks": 1117,
+   "share": 0.363,
+   "first_round": 0.2,
+   "with_signing": 1117,
+   "signed_power4": 0.989,
+   "signed_group_of_5": 0.01,
+   "signed_fcs": 0.001,
+   "signed_other": 0.0,
+   "drafted_from_power4": 0.977,
+   "drafted_from_group_of_5": 0.016,
+   "drafted_from_fcs": 0.005,
+   "drafted_from_other": 0.002,
+   "moved_school": 0.074,
+   "out_of_state": 0.568,
+   "with_home": 1093,
+   "median_miles": 216,
+   "over_500": 0.277
+  }
+ }
+}
