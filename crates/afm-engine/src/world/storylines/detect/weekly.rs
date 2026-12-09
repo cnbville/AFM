@@ -745,7 +745,7 @@ fn season_looks(w: &mut World, d: Date, teams: &[TeamKey]) {
         if g >= seat_at
             && let Some(c) = head(w, t)
         {
-            seat_look(w, t, c, false);
+            seat_look(w, t, c);
         }
         if g >= coord_at {
             coordinator_heat(w, t);
@@ -794,9 +794,9 @@ fn season_looks(w: &mut World, d: Date, teams: &[TeamKey]) {
     chances(w, d);
 }
 
-/// The hot seat (S2): the record against the boss's patience. `push`: a
-/// losing streak lowers the bar.
-pub(crate) fn seat_look(w: &mut World, t: TeamKey, c: usize, push: bool) {
+/// The hot seat (S2): a story for every seat his boss has put him on
+/// (`staff::hot_seat`, the one store); the truth is how near a change is.
+pub(crate) fn seat_look(w: &mut World, t: TeamKey, c: usize) {
     if !on(w, t) {
         return;
     }
@@ -805,27 +805,17 @@ pub(crate) fn seat_look(w: &mut World, t: TeamKey, c: usize, push: bool) {
     let games = wins + losses;
     let ten = tenure(w, c);
     let prove = w.coaches[c].prove_it.is_some();
-    let (hot, truth) = match t {
+    let hot = crate::world::staff::hot_seat::on(w, c);
+    let truth = match t {
         TeamKey::College(p) => {
-            let ctx = w.college.as_ref().and_then(|cs| cs.coaches.get(p as usize)).is_some_and(|x| x.hot_seat);
             let vs = w.college.as_ref().and_then(|cs| cs.results.get(p as usize)).map_or(0.0, |r| r.vs_expectation());
-            let hot = (ctx && losses > wins)
-                || (ten >= 2 && losses >= wins + 3)
-                || (push && ten >= 2 && losses >= wins + 2 && games >= 5)
-                || (prove && losses >= wins);
-            (hot, (-2.5 * vs + if ten >= 3 { 0.15 } else { 0.0 } + if prove { 0.3 } else { 0.0 }) as f32)
+            (-2.5 * vs + if ten >= 3 { 0.15 } else { 0.0 } + if prove { 0.3 } else { 0.0 }) as f32
         }
-        TeamKey::Nfl(n) => {
+        TeamKey::Nfl(_) => {
             let pct = if games == 0 { 0.5 } else { wins as f64 / games as f64 };
-            // The owner's own seat (`staff::midseason`) is always a story.
-            let hot = w.folk.staff.seat(n as usize, c).is_some()
-                || (ten >= 2 && games >= 6 && pct < 0.36)
-                || (ten >= 1 && games >= 8 && pct <= 0.25)
-                || (push && ten >= 2 && pct < 0.42);
-            (hot, ((0.45 - pct) * 3.0 + if ten >= 4 { 0.1 } else { 0.0 }) as f32)
+            ((0.45 - pct) * 3.0 + if ten >= 4 { 0.1 } else { 0.0 }) as f32
         }
-        TeamKey::Hs(_) => (ten >= 3 && losses >= wins + 4, 0.0),
-        TeamKey::Other(_) => (false, 0.0),
+        _ => 0.0,
     };
     if !hot {
         return;

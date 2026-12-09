@@ -1904,11 +1904,11 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
 }
 
 /// What a head coach brings into a game besides his team (dynasty item 3):
-/// the programs that fired him, and whether his job is on the line.
+/// the programs that fired him. Whether his job is on the line is his seat
+/// on the day (`staff::hot_seat`), read in `game_context`.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct CoachContext {
     pub fired_by: Vec<usize>,
-    pub hot_seat: bool,
 }
 
 pub(crate) fn coach_context(w: &World, prog: &super::program::Program) -> CoachContext {
@@ -1920,20 +1920,14 @@ pub(crate) fn coach_context(w: &World, prog: &super::program::Program) -> CoachC
         .filter(|s| s.ended.starts_with("fired"))
         .filter_map(|s| if let Employer::College(p) = s.employer { Some(p) } else { None })
         .collect();
-    // The carousel's own measure of a bad stretch (`staff.rs`), or a
-    // prove-it year.
-    let n = c.recent.len();
-    let last = if n >= 1 { c.recent[n - 1] } else { 0.0 };
-    let before = if n >= 2 { c.recent[n - 2] } else { 0.0 };
-    let tenure = c.job.as_ref().map_or(0, |j| w.year - j.since);
-    let hot_seat = c.prove_it.is_some() || (tenure >= 2 && -(1.5 * last + 0.7 * before) > 0.06);
-    CoachContext { fired_by, hot_seat }
+    CoachContext { fired_by }
 }
 
 /// The situation pushes for one side of one game (proposed, not confirmed):
 /// a contender in the playoff race, a grudge against the program that fired
 /// him, a job on the line, a winning season in reach.
 pub(crate) fn game_context(
+    w: &World,
     coaches: &[CoachContext],
     division: Division,
     results: &[TeamResult],
@@ -1945,7 +1939,7 @@ pub(crate) fn game_context(
     crate::game::garbage::Context {
         race: division == Division::FBS && r.games() >= 4 && r.losses <= 1,
         grudge: c.fired_by.contains(&opp),
-        hot_seat: c.hot_seat,
+        hot_seat: super::staff::hot_seat::program_on(w, me),
         bowl_push: r.games() >= 7 && (4..=5).contains(&r.wins),
     }
 }

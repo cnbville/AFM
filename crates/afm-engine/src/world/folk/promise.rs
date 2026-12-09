@@ -622,7 +622,7 @@ pub fn shape(w: &World, i: usize, kind: PromiseKind, t: &Terms, backed: i8) -> f
     // A long promise weighs your job: a coach on the hot seat is believed
     // less.
     let long = t.by == By::NextSeason || kind == PromiseKind::Stay;
-    if long && you(w).is_some_and(|c| super::claims::hot_seat(w, c)) {
+    if long && you(w).is_some_and(|c| crate::world::staff::hot_seat::on(w, c)) {
         k *= 0.8;
     }
     if promised_twice_known(w, i, kind) {

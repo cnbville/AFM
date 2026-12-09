@@ -3637,10 +3637,8 @@ const STAR_EVAL: f64 = 0.5;
 
 /// What a desperate school (S7, S7a) adds for a timed burner, in film
 /// standard deviations, half again with two or more signs (proposed, not
-/// confirmed). A head coach is on the hot seat (a sign) from a third of the
-/// pressure the staff feels (`pressure`, from results under expectation).
+/// confirmed). A head coach on the hot seat (`staff::hot_seat`) is a sign.
 const BURNER_EVAL: f64 = 1.0;
-const HOT_SEAT: f64 = 0.34;
 
 /// What a recruit or transfer sees of a roster beyond the school's grades
 /// (trial 3 item 4, Raichel 2026-10-14): the room at his own position, and
@@ -5950,6 +5948,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
         })
         .collect();
+    // Whose head coach is on the hot seat (`staff::hot_seat`).
+    let hot: Vec<bool> = (0..w.programs.len()).map(|p| super::staff::hot_seat::program_on(w, p)).collect();
     let programs = &w.programs;
     let schools = &w.high_schools;
     // S7a: the schools whose good players keep moving up to bigger
@@ -6017,7 +6017,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             // S7a: how desperate the school is, by the signs it shows.
             let signs_at = |pos: Position| {
                 u8::from(late && plan.scholarship[pos.index()] > 0)
-                    + u8::from(pressure >= HOT_SEAT)
+                    + u8::from(hot[prog.id])
                     + u8::from(poached[prog.id])
             };
             // The staff's own ties to high schools, carried from their old jobs (note 4).

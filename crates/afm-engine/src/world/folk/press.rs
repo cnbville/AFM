@@ -224,8 +224,8 @@ fn week_questions(w: &World, team: Team, occasion: i64) -> Vec<Q> {
     if in_trouble(w, team).is_some() {
         v.push(Q::Trouble);
     }
-    let (wn, l) = facts::record_now(w, team);
-    if l >= wn + 2 && l >= 3 {
+    // Only a seat that is hot in public (`staff::hot_seat`).
+    if w.career.as_ref().is_some_and(|c| crate::world::staff::hot_seat::on(w, c.coach)) {
         v.push(Q::HotSeat);
     }
     let next = facts::team_games(w, team).into_iter().find(|g| g.0 >= w.today);

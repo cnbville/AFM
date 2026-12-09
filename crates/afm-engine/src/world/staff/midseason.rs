@@ -28,11 +28,10 @@
 
 use std::collections::HashMap;
 
-use super::{World, college_news, hire, leave, nfl_slot, set_nfl_coaching, slot, story};
+use super::{World, college_news, hire, hot_seat, leave, nfl_slot, set_nfl_coaching, slot, story};
 use crate::rng::clamp;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::data::Division;
-use crate::world::folk::staffing::Seat;
 use crate::world::front_office::market;
 use crate::world::news::NewsKind;
 use crate::world::nfl_year::NflSeason;
@@ -45,22 +44,6 @@ const COLLEGE_POSITION: f64 = 0.001;
 /// An NFL head coach's chance on one Monday from a hot seat, at the base
 /// heat (the owner's read 0.2 over the line).
 const NFL_HEAD: f64 = 0.035;
-/// The benefit of the doubt an owner gives his head coach, in games of
-/// .500 football added to the record he reads, by the coach's season in
-/// the job (first, second, later): he hired the man, so a season has to go
-/// wrong for a long time before it reads as the coach (2008-24: 3 of 36
-/// in-season firings came in a first season, none before game 11; 6 in a
-/// second; 27 later). An owner in a hurry gives less.
-const BENEFIT: [f64; 3] = [12.0, 8.0, 3.0];
-/// The read where talk of the head coach's job starts: the seat is hot.
-const SEAT_HOT: f64 = 0.25;
-/// The read where it stops again.
-const SEAT_COOL: f64 = 0.12;
-/// The Black Monday chance a kept head coach survived from which he
-/// starts the next season on the hot seat.
-const SEAT_CARRY: f64 = 0.2;
-/// Days a seat is public before the owner can act on it.
-const SEAT_NOTICE: i32 = 7;
 /// An NFL coordinator's.
 const NFL_COORD: f64 = 0.003;
 
@@ -142,8 +125,7 @@ pub(super) fn college_assistants(w: &mut World, gone: &[usize]) {
             Division::FCS => 0.4,
             _ => 0.1,
         };
-        let coach = &w.coaches[hc];
-        let seat = if coach.prove_it.is_some() || coach.recent.last().is_some_and(|&r| r < -0.05) { 1.8 } else { 1.0 };
+        let seat = if hot_seat::on(w, hc) { 1.8 } else { 1.0 };
         let sev = (bad / 0.15).min(2.5);
         let (m_pf, m_pa, n) = mean.get(&prog.division).copied().unwrap_or((1.0, 1.0, 1.0));
         let (m_pf, m_pa) = ((m_pf / n).max(1.0), (m_pa / n).max(1.0));
@@ -192,6 +174,9 @@ pub(super) fn hs_week(w: &mut World) {
     if !w.recording {
         return;
     }
+    // The principals' reads first: a seat that goes hot today is a week
+    // from a firing.
+    hot_seat::hs_week(w);
     let Some(hs) = w.hs_season.as_ref() else { return };
     let year = w.year;
     let mut heads: Vec<(usize, usize)> = Vec::new();
@@ -210,7 +195,7 @@ pub(super) fn hs_week(w: &mut World) {
         let stakes = school.prestige.clamp(0.0, 1.0).powi(2);
         // In his third season or later.
         let nth = w.coaches[hc].job.map_or(1, |j| j.season_no(year));
-        if nth >= 3 && key(w, 0x4511, s as u64) < HS_HEAD * sev * stakes {
+        if nth >= 3 && hot_seat::ripe(w, hc) && key(w, 0x4511, s as u64) < HS_HEAD * sev * stakes {
             heads.push((s, hc));
             continue;
         }
@@ -291,25 +276,14 @@ fn seat_read(w: &World, s: &NflSeason, t: usize) -> Option<SeatRead> {
     let won = s.wins[t] as f64 + 0.5 * s.ties[t] as f64;
     let expect = s.expect[t];
     let nth = w.coaches[hc].job.map_or(1, |j| j.season_no(s.year));
-    let hurry = clamp(1.0 - 0.03 * (w.nfl[t].owner - 10.0), 0.6, 1.4);
-    let benefit = BENEFIT[(nth - 1).clamp(0, 2) as usize] / hurry;
-    let n = games as f64 + benefit;
-    let held = (won + 0.5 * benefit) / n;
+    let hurry = hot_seat::owner_hurry(w, t);
     let last = w.nfl[t].win_share.last().copied().unwrap_or(0.5);
-    // Last season counts when it was his, and a first season as the owner
-    // read it then: with the benefit of the doubt beside its games.
-    let his_last = match nth {
-        ..=1 => 0.5,
-        2 => {
-            let played = if s.year > 2021 { 17.0 } else { 16.0 };
-            0.5 + (last - 0.5) * played / (played + BENEFIT[0] / hurry)
-        }
-        _ => last,
-    };
-    let bad = 1.2 * (0.5 - held) - 0.8 * (won - expect) / n + 0.4 * (0.5 - his_last);
+    let played = if s.year > 2021 { 17.0 } else { 16.0 };
+    let bad =
+        hot_seat::read(hot_seat::Season { won, games: games as f64, expect, nth, last, played, scale: 1.0, hurry });
     let share = won / games as f64;
     let raw = 1.2 * (0.5 - share) - 0.8 * (share - expect / games as f64) + 0.4 * (0.5 - last);
-    let hot = w.folk.staff.seat(t, hc).map(|x| x.since);
+    let hot = hot_seat::seat(w, hc).map(|x| x.since);
     Some(SeatRead {
         team: t,
         coach: hc,
@@ -348,10 +322,10 @@ pub(super) fn nfl_week(w: &mut World) {
     if !w.nfl_season.as_ref().is_some_and(|s| s.started && !s.booked) {
         return;
     }
-    // Interims gone since drop off the list, and seats whose coach left.
+    // Interims gone since drop off the list (a seat ends with its job,
+    // `hot_seat::clear`).
     let heads: Vec<Option<usize>> = w.nfl.iter().map(|t| t.head_coach).collect();
     w.folk.staff.interims.retain(|x| heads.get(x.0 as usize).copied().flatten() == Some(x.1 as usize));
-    w.folk.staff.seats.retain(|x| heads.get(x.team as usize).copied().flatten() == Some(x.coach as usize));
     let today = w.today;
     let Some(s) = w.nfl_season.as_ref() else { return };
     let season = s.year;
@@ -382,15 +356,15 @@ pub(super) fn nfl_week(w: &mut World) {
             Some(since) => {
                 let heat = clamp((r.bad - 0.15) / 0.2, 0.0, 2.0);
                 let chance = NFL_HEAD * era * r.hurry * heat;
-                if since.days_to(today) >= SEAT_NOTICE && key(w, 0x4EAD, t as u64) < chance {
+                if since.days_to(today) >= hot_seat::SEAT_NOTICE && key(w, 0x4EAD, t as u64) < chance {
                     heads_out.push((t, hc, record));
                     continue;
                 }
-                if r.bad < SEAT_COOL {
+                if r.bad < hot_seat::SEAT_COOL {
                     cooled.push(r);
                 }
             }
-            None if r.bad >= SEAT_HOT => warmed.push(r),
+            None if r.bad >= hot_seat::SEAT_HOT => warmed.push(r),
             None => {}
         }
         // His coordinators: yours are yours to fire.
@@ -418,10 +392,12 @@ pub(super) fn nfl_week(w: &mut World) {
         }
     }
     for r in warmed {
-        seat_hot(w, r);
+        let record = hot_seat::record_text(r.wins, r.losses, r.ties);
+        hot_seat::warm(w, r.coach, Employer::Nfl(r.team), &record, r.nth);
     }
     for r in cooled {
-        seat_cools(w, r);
+        let record = hot_seat::record_text(r.wins, r.losses, r.ties);
+        hot_seat::cool(w, r.coach, Employer::Nfl(r.team), &record);
     }
     for (t, role, a, record) in coords_out {
         if nfl_slot(&w.nfl[t], role) == Some(a) {
@@ -431,114 +407,12 @@ pub(super) fn nfl_week(w: &mut World) {
     set_nfl_coaching(w);
 }
 
-/// "3-8" or "3-8-1".
-fn record_text(r: &SeatRead) -> String {
-    if r.ties > 0 { format!("{}-{}-{}", r.wins, r.losses, r.ties) } else { format!("{}-{}", r.wins, r.losses) }
-}
-
-/// The seat goes hot: the talk about his job is public from today, and the
-/// owner can act from next Monday. You hear it from the owner himself.
-fn seat_hot(w: &mut World, r: SeatRead) {
-    let today = w.today;
-    w.folk.staff.seats.push(Seat { team: r.team as u32, coach: r.coach as u32, since: today, carried: false });
-    let team = w.nfl[r.team].name;
-    let record = record_text(&r);
-    let nth = super::ordinal(r.nth.max(1) as u32);
-    if w.recording {
-        let text = format!(
-            "The {team} are {record}, and head coach {} is on the hot seat in his {nth} season: the owner is said to be weighing a change.",
-            w.coaches[r.coach].name
-        );
-        let item = story(w, NewsKind::CoachSeat, None, Some(r.team), &[r.coach], text);
-        w.news.push(item);
-    }
-    if market::is_you(w, r.coach) {
-        market::seat_word(
-            w,
-            format!(
-                "The {team}'s owner called you up to his suite: {record} is not what he hired you for, and he said the results have to change. Your seat is hot, and the papers have it. He can make a change any Monday from next week on."
-            ),
-        );
-    }
-}
-
-/// The team steadied: the talk dies down.
-fn seat_cools(w: &mut World, r: SeatRead) {
-    w.folk.staff.seats.retain(|x| x.team as usize != r.team);
-    let team = w.nfl[r.team].name;
-    let record = record_text(&r);
-    if w.recording {
-        let text = format!(
-            "The {team} have steadied at {record}: the talk about head coach {}'s job has quieted.",
-            w.coaches[r.coach].name
-        );
-        let item = story(w, NewsKind::CoachSeat, None, Some(r.team), &[r.coach], text);
-        w.news.push(item);
-    }
-    if market::is_you(w, r.coach) {
-        market::seat_word(
-            w,
-            format!(
-                "The {team} are {record} and the talk about your job has quieted. The owner is off your back for now."
-            ),
-        );
-    }
-}
-
-/// Black Monday for a head coach the owner kept (`nfl_firing`): `p` is the
-/// chance of a firing he just survived. From `SEAT_CARRY` he starts the
-/// next season on the hot seat, in public from today, so the owner can act
-/// from its first Monday; under it the owner has backed him and any seat
-/// from this season is over.
-pub(super) fn carry_seat(w: &mut World, c: usize, t: usize, p: f64) {
-    let was = w.folk.staff.seat(t, c).is_some();
-    w.folk.staff.seats.retain(|x| x.team as usize != t);
-    let team = w.nfl[t].name;
-    if p < SEAT_CARRY {
-        if was && market::is_you(w, c) {
-            market::seat_word(
-                w,
-                format!(
-                    "The {team}'s owner is keeping you, and he has told the building so. The talk about your job is over."
-                ),
-            );
-        }
-        return;
-    }
-    let today = w.today;
-    w.folk.staff.seats.push(Seat { team: t as u32, coach: c as u32, since: today, carried: true });
-    let next = w.coaches[c].job.map_or(2, |j| j.season_no(w.year) + 1);
-    let nth = super::ordinal(next.max(1) as u32);
-    if w.recording {
-        let text = format!(
-            "The {team} keep head coach {} for a {nth} season, but the owner says the results have to change: he starts it on the hot seat.",
-            w.coaches[c].name
-        );
-        let item = story(w, NewsKind::CoachSeat, None, Some(t), &[c], text);
-        w.news.push(item);
-    }
-    if market::is_you(w, c) {
-        market::seat_word(
-            w,
-            format!(
-                "The {team}'s owner is keeping you for a {nth} season, but it was close, and he told you the results have to change. You start it on the hot seat: he can make a change during the season, from the Monday after week 4."
-            ),
-        );
-    }
-}
-
-/// The club's seat is over: its head coach is out.
-pub(super) fn clear_seat(w: &mut World, t: usize) {
-    w.folk.staff.seats.retain(|x| x.team as usize != t);
-}
-
 /// The owner fires his head coach in season: the better-regarded
 /// coordinator takes the games as interim head coach (never you: your
 /// own chair stays yours).
 fn fire_nfl_head(w: &mut World, t: usize, hc: usize, record: (u32, u32)) {
     let season = w.nfl_season.as_ref().map_or(w.year, |s| s.year);
     let nth = w.coaches[hc].job.map_or(1, |j| j.season_no(season));
-    clear_seat(w, t);
     leave(w, hc, "fired during the season");
     w.coaches[hc].recent.clear();
     let interim_words = name_interim(w, t, record);

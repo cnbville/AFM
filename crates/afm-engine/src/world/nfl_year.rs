@@ -2619,15 +2619,9 @@ fn stakes(w: &mut World, k: usize, d: Date) {
         let spot_open = alive && wins(t) <= nth(others.iter().map(|&o| best(o)).collect(), per_conf);
         (spot_open && (clinch_spot || ends_spot)) || clinch_div || ends_div
     };
-    // A head coach on the hot seat (part B 27): in his third season or
-    // later, a losing year after a losing one; his last two games decide it.
-    let hot = |t: usize| {
-        let games = s.wins[t] + s.losses[t] + s.ties[t];
-        let pct = wins(t) / games.max(1) as f64;
-        let last = w.nfl[t].win_share.last().copied().unwrap_or(0.5);
-        let his = w.nfl[t].head_coach.and_then(|c| w.coaches[c].job).map_or(1, |j| j.season_no(s.year));
-        k + 2 >= n_weeks && his >= 3 && games >= 10 && pct < 0.4 && last < 0.45
-    };
+    // A head coach on the hot seat (part B 27): his owner's seat
+    // (`staff::hot_seat`); his last two games decide it.
+    let hot = |t: usize| k + 2 >= n_weeks && w.nfl[t].head_coach.is_some_and(|c| super::staff::hot_seat::on(w, c));
     let mut huge: Vec<(usize, usize, [bool; 2], Moment)> = Vec::new();
     for (g, &(h, a)) in s.weeks[k].iter().enumerate() {
         let side = [settles(h) || hot(h), settles(a) || hot(a)];
