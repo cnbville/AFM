@@ -4119,6 +4119,55 @@ Points a team game move up a little, FBS 25.60 to 25.72 and 25.69 to 25.84 (seed
 
 The changed FBS games tipped one row of `tape_check fbs 16 11` (`tests::tape_cues`): a long snapper away from the ball on a punt, whose Agility changed 24% of 41 snaps with the tape showing only his snap. The engine reads it where he breaks down on the returner (`Sim::pursue_cap`, half Agility), so the tape now shows a man's Agility with his Tackling where he broke down away from the ball, and the long snapper's chase after his snap (`world/scouting/film/tape.rs`, `cues_of`).
 
+## A better passer or back never costs points: the free man's wait, the feed and the zone read's throw (value model gaps, 2026-12-08)
+
+The target: three entries in `GAPS.md` from the value tables (lane VM1, `docs/value-tables.md`). 10 points of a passer's Speed paid -0.03 to -0.24 points a game, his Composure -0.03 to -0.08, a back's Catching -0.04 to -0.09 and his Route Running -0.02 to -0.07. A better rating must never lose games (engine gaps item 11; real football settles it, so it needed no question). Built over main d7fa2b9. Every size is proposed, not confirmed.
+
+How it was measured: twin games on the level's typical team, one man's rating 15 points under and 15 over, the same games in both twins (NFL seed 161 and FBS seed 151 at 10,000 pairs, high school seed 141 at 6,000), each kind of play counted with its expected points (a scratch tool, not kept). 30 points of Speed is about 0.28 s on the forty.
+
+What was wrong, and where each starts:
+
+- **The free man's wait bought only sacks.** How close a passer let an unblocked rusher come before he threw hot or ran (`game/scrimmage.rs`, `quarterback`) read his own Composure and his Speed (`LEGS_WAIT`, 0.07 s a 10 points): a poised or fast passer waited longer. Nothing paid for the wait. The escape when the rusher gets there reads his Elusiveness, Agility and Strength, not his Speed, and a run can't start that early. At the NFL 30 points of Composure took 0.20 more sacks a team game and 30 of Speed 0.36, for 0.30 and 0.74 expected points.
+- **The feed promoted a back who wasn't out.** The feed (`run_snap`) moves the read who reads best as a receiver to the first look. It took every back in the reads, so a back on a check-release (he blocks and leaves only if nobody comes) or carrying out a play fake was fed as if he ran a route. 30 points of a back's Catching drew him 2.1 more targets a team game at the NFL, check-downs worth less than the throws they replaced.
+- **The zone read lost its throw.** College staffs call designed runs by their passer's legs (`game/calling.rs`, `QB_LEGS_LEAN`), and the zone read takes inside zone's place. Only inside zone, duo, power and counter carried an RPO (`rpo_chance`), so a faster passer's offense lost its RPO throws: 0.6 throws and 0.4 expected points a game at FBS for 30 points of Speed.
+
+What's built:
+
+- **The wait is his level's** (`quarterback`): 0.85 s less 0.004 a point of the level's typical starter's Composure over 60, plus what his read of the blitz gains (`BLITZ_ID`), for every passer. `LEGS_WAIT` is gone. His Composure still reads in his panic with the rush on him, and his Speed in his clock (`LEGS_HOLD`), his choice to run (`LEGS_RUN`) and the run.
+- **Only a man the call sends out is fed** (`run_snap`, `sent_out`): a man on a route, and the faking back only when his route after the fake (`Fake::route`) takes him out. A back's designed routes (the flat, the angle, the swing) are fed as before.
+- **The zone read carries the RPO** inside zone does (`rpo_chance`): it is inside zone with the backside end read, the three-way option of real college offenses, with the throw read at the mesh and the end after.
+
+The roster table (`data/roster_values.csv`) was not measured again. It still prices the passer's Speed -0.124 summed over its cells, but measured again on main's own engine it halves what the line's pass block is worth, from the lanes since it was last measured, and three engine tests read the old sizes; it waits for its own item (`GAPS.md`, "Tables measured before the even run block and the block's bend").
+
+Points a team game for 30 points of the rating (one man, the twins above), main against this lane, with expected points beside them (steadier than points; about ±0.25 points and ±0.3 expected points is noise):
+
+| 30 points of | NFL main | NFL now | FBS main | FBS now | HS main | HS now |
+|---|---|---|---|---|---|---|
+| a passer's Speed | -0.27 (EP -0.43) | +0.19 (EP +0.49) | -0.78 (-0.73) | -0.23 (-0.10) | -0.12 (-0.08) | +0.28 (+0.16) |
+| a passer's Composure | -0.20 (-0.44) | +0.08 (+0.13) | -0.13 (-0.16) | +0.10 (+0.06) | -0.27 (-0.28) | +0.08 (+0.04) |
+| a back's Catching | -0.89 (-0.67) | -0.12 (-0.06) | -0.27 (0.00) | +0.24 (-0.02) | -0.06 (-0.05) | -0.16 (-0.11) |
+| a back's Route Running | -0.57 (-0.30) | -0.23 (+0.02) | | | | |
+
+What a faster passer does now (the same twins, a team game): at the NFL sacks +0.31 to -0.05, scrambles +0.55 to +0.44; at FBS sacks +0.35 to +0.03, scrambles +0.36 to +0.26; in high school sacks +0.21 to +0.01, scrambles +0.23 to +0.16. A more poised passer's sacks: NFL +0.20 to -0.02, FBS +0.21 to 0.00, high school +0.13 to +0.04. A back's targets for 30 points of Catching: NFL +2.13 to +0.23, FBS +1.52 to +0.12, high school +0.91 to +0.06, the routes the call gives him. `ab_check qb_speed nfl 4000 161` against real NFL passers held equal on the rest, each 0.1 s faster on the forty:
+
+| | main | now | real |
+|---|---|---|---|
+| scrambles a dropback | +0.50 pts | +0.39 pts (0.5× real) | +0.82 pts |
+| yards a scramble | +0.04 (no clear effect) | +0.23 | +0.22 |
+| sacks a dropback | +0.38 pts | 0.00 (no clear effect) | +0.43 pts |
+| expected points a dropback | -0.002 | +0.005 | |
+
+League totals (`match_check`, 2,000 games a level, seed 11, main against this lane): NFL points 25.85 to 25.86, sacks 1.79 to 1.76, scrambles 0.66 to 0.63, the backs' share of targets 0.126 to 0.118 (real 0.181); FBS points 25.30 to 25.94, sacks 1.76 to 1.86, RPO share of snaps 0.085 to 0.101, the backs' share 0.122 to 0.111; high school points 21.86 to 21.92, RPO share 0.073 to 0.082, the backs' share 0.129 to 0.120.
+
+The tape: this lane merged with main c000c8f (the throw's miss, the goal-line runs, high school rosters) tipped one row of `tape_check hs 16 11` (`tests::tape_cues`): an edge's Flexibility changed 55% of his snaps and the tape showed it on 49% of them. The engine reads an edge's bend on every rush he keeps contain on, whatever his move (`Sim::engage`'s `EDGE_GETOFF_BEND`, `sack_check`'s `bend_reach`), and the tape showed it only on his speed moves. The kick fouls lane (engine gaps item 21) records who kept contain for the same row (`PlayRecord::contain`), so this lane takes that record and the tape's read of it byte for byte (`game/scrimmage.rs`, `game/stats.rs`, `game/flow.rs`; `world/scouting/film/tape.rs`, `cues_of`). Only the tape reads it, so no game changes.
+
+What is left (`GAPS.md`):
+
+- A faster college passer's offense still gives back part of what his runs gain: at FBS 30 points of Speed add 4.1 designed runs a game for +0.48 expected points, but his dropbacks lose 0.41: 0.15 fewer RPO throws (-0.17; the QB power his lean calls carries no RPO), and scrambles that take the place of throws and gain little at FBS (-0.10 expected points a scramble on the typical team, the NFL's +0.15).
+- A faster passer's sacks no longer rise, and his scrambles rise at half of real's slope. Real fast passers take more sacks because they extend plays, so the sacks come back with an escape that reads his legs (the pocket movement lane's).
+- RPO throws are worth 0.91 expected points a throw at the NFL and 0.82 at FBS on the typical team, against 0.20 and 0.22 for every dropback; real NFL pass RPOs are worth +0.07 a play (`docs/research/engine-and-tactics.md`). So every call that gains or loses an RPO swings the points, the zone read's included (most of the FBS points above).
+- A back's hands and routes now pay about nothing; real pays a good receiving back 0.22 points a game a step (lane VM2).
+
 ## Goal-line runs: the goal line is every fit's last line (engine gaps item 12, 2026-12-08)
 
 The target: `GAPS.md`, "Goal-line runs fail too often, most against Cover 0, and runs from 6 to 10 score too often", item 12 of the engine gaps list Cain agreed on 2026-12-08. Built over main 6ab127b under Cain's rule of the same day (logic and realism answer it, so no question). Every size is proposed, not confirmed.
