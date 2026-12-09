@@ -2439,6 +2439,12 @@ fn main() {
             );
         }
     }
+    if level == Level::HS {
+        hs_lines(&results);
+    }
+    if std::env::var("AFM_BUDGET").is_ok() {
+        clock_budget(&results);
+    }
     if qb_stats {
         let c: Vec<u64> =
             afm_engine::game::scrimmage::QB_WHY.iter().map(|x| x.load(std::sync::atomic::Ordering::Relaxed)).collect();
@@ -2918,6 +2924,234 @@ impl DefReal {
             ),
         }
     }
+}
+
+/// A high school team's game as MaxPreps keeps it (the high school engine
+/// lane, `data/real-world/hs_games.json`): points, plays (runs and passes;
+/// a sack, a scramble and a kneel are runs), runs, passes, run yards, pass
+/// yards, completions, touchdowns, giveaways, picks thrown, times sacked,
+/// punts, field goal tries and team games, summed.
+const HS_LINE: usize = 14;
+
+/// The same sums from a MaxPreps group in `hs_games.json` (each value a
+/// team game's average over `team_games`).
+fn hs_real_sums(v: &Value) -> [f64; HS_LINE] {
+    let n = v["team_games"].as_f64().unwrap_or(0.0);
+    let f = |k: &str| v[k].as_f64().unwrap_or(0.0) * n;
+    [
+        f("points"),
+        f("plays"),
+        f("runs"),
+        f("passes"),
+        f("run_yards"),
+        f("pass_yards"),
+        v["completion"].as_f64().unwrap_or(0.0) * f("passes"),
+        f("touchdowns"),
+        f("giveaways"),
+        f("picks_thrown"),
+        f("sacked"),
+        f("punts"),
+        f("field_goal_tries"),
+        n,
+    ]
+}
+
+/// High school team lines against MaxPreps' (the high school engine lane):
+/// the 190 11-player games of a random 68 varsity teams in 2026 where both
+/// schools' entries hold their scores, by the winners, the losers, the
+/// close games (8 or less, both teams) and every game (both teams). The
+/// drive ends are the ones MaxPreps can count (touchdowns, field goal
+/// tries, punts and giveaways); it keeps no drives.
+fn hs_lines(results: &[afm_engine::game::GameResult]) {
+    // Winners, losers, by 8 or less, 9 to 27, 28 or more, every game.
+    let mut acc = [[0.0f64; HS_LINE]; 6];
+    for r in results {
+        let s = &r.stats;
+        if s.score[0] == s.score[1] {
+            continue;
+        }
+        let margin = (s.score[0] - s.score[1]).abs();
+        let won = if s.score[0] > s.score[1] { 0 } else { 1 };
+        // Touchdowns from the score: each play holds the score at its snap,
+        // and a try is a play of its own.
+        let mut tds = [0.0f64; 2];
+        let mut prev: Option<[i32; 2]> = None;
+        for sc in s.plays.iter().map(|p| p.score).chain(std::iter::once(s.score)) {
+            if let Some(a) = prev {
+                for k in 0..2 {
+                    tds[k] += (sc[k] - a[k] >= 6) as u8 as f64;
+                }
+            }
+            prev = Some(sc);
+        }
+        for k in 0..2 {
+            let mut v = [0.0f64; HS_LINE];
+            v[0] = s.score[k] as f64;
+            for p in s.plays.iter().filter(|p| !p.nullified && p.offense == k) {
+                match p.kind {
+                    PlayType::Run | PlayType::Scramble | PlayType::Sack | PlayType::Kneel => {
+                        v[1] += 1.0;
+                        v[2] += 1.0;
+                        v[4] += p.yards;
+                        v[10] += (p.kind == PlayType::Sack) as u8 as f64;
+                    }
+                    PlayType::Pass | PlayType::Spike => {
+                        v[1] += 1.0;
+                        v[3] += 1.0;
+                        if p.complete {
+                            v[5] += p.yards;
+                            v[6] += 1.0;
+                        }
+                        v[8] += p.interception as u8 as f64;
+                        v[9] += p.interception as u8 as f64;
+                    }
+                    PlayType::Punt => v[11] += 1.0,
+                    PlayType::FieldGoal => v[12] += 1.0,
+                    _ => {}
+                }
+                if p.fumble_lost
+                    && matches!(p.kind, PlayType::Run | PlayType::Scramble | PlayType::Sack | PlayType::Pass)
+                {
+                    v[8] += 1.0;
+                }
+            }
+            v[7] = tds[k];
+            v[13] = 1.0;
+            let band = if margin <= 8 {
+                2
+            } else if margin < 28 {
+                3
+            } else {
+                4
+            };
+            for row in [if k == won { 0 } else { 1 }, band, 5] {
+                for i in 0..HS_LINE {
+                    acc[row][i] += v[i];
+                }
+            }
+        }
+    }
+    let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/hs_games.json")).unwrap();
+    let lines = &real["team_lines_11_man"];
+    let both = |a: [f64; HS_LINE], b: [f64; HS_LINE]| -> [f64; HS_LINE] { std::array::from_fn(|i| a[i] + b[i]) };
+    let pw = hs_real_sums(&lines["paired_games"]["winners"]);
+    let pl = hs_real_sums(&lines["paired_games"]["losers"]);
+    let band =
+        |k: &str| both(hs_real_sums(&lines["by_margin"][k]["winners"]), hs_real_sums(&lines["by_margin"][k]["losers"]));
+    let real_rows = [pw, pl, band("8_or_less"), band("9_to_27"), band("28_plus"), both(pw, pl)];
+    type Metric = (&'static str, fn(&[f64; HS_LINE]) -> f64);
+    let metrics: [Metric; 16] = [
+        ("team games", |v| v[13]),
+        ("points", |v| v[0] / v[13].max(1.0)),
+        ("plays", |v| v[1] / v[13].max(1.0)),
+        ("pass share", |v| v[3] / v[1].max(1.0)),
+        ("yards a play", |v| (v[4] + v[5]) / v[1].max(1.0)),
+        ("yards a carry (sacks in)", |v| v[4] / v[2].max(1.0)),
+        ("yards a pass", |v| v[5] / v[3].max(1.0)),
+        ("completions", |v| v[6] / v[3].max(1.0)),
+        ("points a play", |v| v[0] / v[1].max(1.0)),
+        ("touchdowns", |v| v[7] / v[13].max(1.0)),
+        ("giveaways", |v| v[8] / v[13].max(1.0)),
+        ("picks a pass", |v| v[9] / v[3].max(1.0)),
+        ("sacked", |v| v[10] / v[13].max(1.0)),
+        ("punts", |v| v[11] / v[13].max(1.0)),
+        ("field goal tries", |v| v[12] / v[13].max(1.0)),
+        ("drive ends counted", |v| (v[7] + v[8] + v[11] + v[12]) / v[13].max(1.0)),
+    ];
+    println!(
+        "\nHigh school team lines against MaxPreps' (2026, 11-player, both teams' lines kept):\n{:<26} {:>15} {:>15} {:>15} {:>15} {:>15} {:>15}",
+        "a team game (engine real)", "winners", "losers", "by 8 or less", "by 9 to 27", "by 28 or more", "every game"
+    );
+    for (name, m) in metrics {
+        let cells: Vec<String> = (0..6)
+            .map(|c| {
+                let (e, r) = (m(&acc[c]), m(&real_rows[c]));
+                if name == "team games" { format!("{e:>7.0} {r:>7.0}") } else { format!("{e:>7.3} {r:>7.3}") }
+            })
+            .collect();
+        println!("{:<26} {}", name, cells.join(" "));
+    }
+}
+
+/// Where a game's clock goes (`AFM_BUDGET=1`, the high school engine
+/// lane): a game's snaps and the seconds they took, its kicks, and the
+/// clock that ran from the end of one snap to the next by how the snap
+/// ended: in bounds short of the line to gain, a first down in bounds
+/// (the chains stop a college or high school clock for the ball's spot),
+/// or stopped (an incompletion, out of bounds, a score, a turnover, an
+/// accepted foul) until the snap or the ready signal.
+fn clock_budget(results: &[afm_engine::game::GameResult]) {
+    // Snaps, their seconds, kicks, their seconds, then the clock after a
+    // snap that ran on, ran on after a first down or stopped (each a count
+    // and seconds), no-huddle snaps and pre-snap fouls.
+    let mut a = [0.0f64; 12];
+    let n = results.len().max(1) as f64;
+    for r in results {
+        let pl = &r.stats.plays;
+        for (i, p) in pl.iter().enumerate() {
+            let scrim = matches!(
+                p.kind,
+                PlayType::Run
+                    | PlayType::Pass
+                    | PlayType::Sack
+                    | PlayType::Scramble
+                    | PlayType::Kneel
+                    | PlayType::Spike
+            );
+            if scrim {
+                a[0] += 1.0;
+                a[1] += p.duration;
+                a[10] += p.hurry as u8 as f64;
+            }
+            if matches!(p.kind, PlayType::Kickoff | PlayType::Punt | PlayType::FieldGoal) {
+                a[2] += 1.0;
+                a[3] += p.duration;
+            }
+            a[11] += (p.kind == PlayType::NoPlay) as u8 as f64;
+            let Some(b) = pl.get(i + 1) else { continue };
+            if b.quarter != p.quarter || !scrim {
+                continue;
+            }
+            let incomplete = p.kind == PlayType::Pass && !p.complete && !p.interception;
+            let stopped = incomplete
+                || p.out_of_bounds
+                || p.touchdown
+                || p.interception
+                || p.fumble_lost
+                || p.penalties.iter().any(|x| x.4);
+            let k = if stopped {
+                8
+            } else if p.first_down {
+                6
+            } else {
+                4
+            };
+            a[k] += 1.0;
+            a[k + 1] += (p.clock - p.duration - b.clock).max(0.0);
+        }
+    }
+    println!(
+        "\nWhere a game's clock goes: {:.1} snaps ({:.0} s, {:.2} a snap, no huddle on {:.3}), {:.1} kicks ({:.0} s), {:.1} pre-snap fouls",
+        a[0] / n,
+        a[1] / n,
+        a[1] / a[0].max(1.0),
+        a[10] / a[0].max(1.0),
+        a[2] / n,
+        a[3] / n,
+        a[11] / n
+    );
+    println!(
+        "  after a snap that left it running {:.1} a game at {:.1} s ({:.0} s), a first down in bounds {:.1} at {:.1} s ({:.0} s), one that stopped it {:.1} at {:.1} s ({:.0} s)",
+        a[4] / n,
+        a[5] / a[4].max(1.0),
+        a[5] / n,
+        a[6] / n,
+        a[7] / a[6].max(1.0),
+        a[7] / n,
+        a[8] / n,
+        a[9] / a[8].max(1.0),
+        a[9] / n
+    );
 }
 
 /// Each man's tackles on kicks in one game, solo and assists, where the
