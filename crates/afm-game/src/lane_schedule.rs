@@ -847,7 +847,7 @@ fn summary(w: &World, t: TeamRef, y: i32) -> Option<Value> {
         TeamRef::College(p) => w.programs[p].seasons.iter().find(|s| s.year == y).map(|s| {
             // The title at the level it was won at: "FCS champions" (bug 293).
             let champs = s.national_title
-                .then(|| views::upper_first(views::college_title(views::season_division(&w.programs[p], s)).champs));
+                .then(|| afm_engine::text::upper_first(views::college_title(views::season_division(&w.programs[p], s)).champs));
             json!({ "record": format!("{}-{}", s.wins, s.losses), "coach": coach(s.coach), "pf": s.totals.points_for, "pa": s.totals.points_against, "conf_title": s.conference_title, "title": s.national_title, "champs": champs })
         }),
         TeamRef::Nfl(c) => w.nfl_seasons.iter().find(|s| s.team == c && s.year == y).map(|s| {

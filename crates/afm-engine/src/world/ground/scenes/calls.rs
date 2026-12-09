@@ -397,7 +397,10 @@ pub(super) fn answer_night(w: &mut World, _prog: usize, s: &mut Scene, code: u32
             s.outcome = vec![format!(
                 "The night calls: {heard} {} from the road{}.",
                 if heard == 1 { "call" } else { "calls" },
-                st.stops.iter().find(|x| x.0 == "back").map_or(String::new(), |x| format!("; {}", x.1.to_lowercase()))
+                st.stops
+                    .iter()
+                    .find(|x| x.0 == "back")
+                    .map_or(String::new(), |x| format!("; {}", crate::text::lower_first(&x.1)))
             )];
             s.end();
             put_state(s, &st);

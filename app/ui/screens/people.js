@@ -507,7 +507,7 @@ Object.assign(CORE_MORE, {
       const r = e.target.closest("[data-s]");
       if (!r) return;
       closeMenu();
-      ppGoScene(api("people_talk", { id: Number(el.dataset.id), subject: r.dataset.s }));
+      return ppGoScene(api("people_talk", { id: Number(el.dataset.id), subject: r.dataset.s }));
     });
   },
   ppline: async (el) => { try { await api("people_line", { id: Number(el.dataset.id), line: el.dataset.v }); refresh(el); } catch (e) { toast(e.message); } },

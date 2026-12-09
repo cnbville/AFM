@@ -2,6 +2,7 @@
 
 use afm_engine::calendar::Date;
 use afm_engine::calendar::date_text;
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::data::Division;
 use afm_engine::world::marks::{self, CAREER, GAME, Mark, RATES, SEASON, Tier};
@@ -75,11 +76,6 @@ fn kind_of(b: Book) -> &'static str {
         Book::RateCareer(_) => "rate_career",
         Book::Streak(_) | Book::WinStreak => "streak",
     }
-}
-
-pub(crate) fn title_case(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 fn rate_value(k: usize, v: f64) -> String {
@@ -215,14 +211,14 @@ pub fn stat_history(w: &World, args: &Value) -> Value {
                 lists.push(list_json(
                     b,
                     depth(j),
-                    title_case(&b.name()),
+                    upper_first(&b.name()),
                     json!({ "stat": j, "real": real, "h8": RECORD_STATS[j].key() }),
                 ));
             }
             if tab == "career" && !conference {
                 for (k, s) in afm_engine::world::records::STREAKS.iter().enumerate() {
                     if get(Book::Streak(k)).is_some_and(|l| !l.is_empty()) {
-                        lists.push(list_json(Book::Streak(k), 10, title_case(s), json!({ "stat": null })));
+                        lists.push(list_json(Book::Streak(k), 10, upper_first(s), json!({ "stat": null })));
                     }
                 }
             }
@@ -237,7 +233,7 @@ pub fn stat_history(w: &World, args: &Value) -> Value {
                     let name = if k == 0 && tier == Tier::College {
                         format!("{} passing efficiency", if career { "Career" } else { "Single-season" })
                     } else {
-                        title_case(&b.name())
+                        upper_first(&b.name())
                     };
                     let real = if tier == Tier::Nfl && !career { real(3, k) } else { Value::Null };
                     lists.push(list_json(
@@ -269,7 +265,7 @@ pub fn stat_history(w: &World, args: &Value) -> Value {
         "divisions": Division::ALL.iter().map(|d| d.name()).collect::<Vec<_>>(),
         "conferences": conferences(w, &scope),
         "states": w.states.iter().map(|s| s.code.as_str()).collect::<Vec<_>>(),
-        "stats": RECORD_STATS.iter().map(|s| title_case(s.name())).collect::<Vec<_>>(),
+        "stats": RECORD_STATS.iter().map(|s| upper_first(s.name())).collect::<Vec<_>>(),
         "stat_keys": RECORD_STATS.iter().map(|s| s.key()).collect::<Vec<_>>(),
         "tab": tab,
         "lists": lists,
@@ -416,7 +412,7 @@ fn leaders(w: &World, tier: Tier, scope: &Scope, j: usize) -> Value {
                 .collect()
         }
     };
-    json!({ "stat": j, "name": title_case(RECORD_STATS[j].name()), "h8": RECORD_STATS[j].key(), "rows": rows })
+    json!({ "stat": j, "name": upper_first(RECORD_STATS[j].name()), "h8": RECORD_STATS[j].key(), "rows": rows })
 }
 
 fn chasing(w: &World, tier: Tier, scope: &Scope) -> Vec<Value> {
@@ -425,7 +421,7 @@ fn chasing(w: &World, tier: Tier, scope: &Scope) -> Vec<Value> {
         .map(|c| {
             let season = matches!(c.book, Book::Season(_));
             json!({
-                "book": title_case(&c.book.name()),
+                "book": upper_first(&c.book.name()),
                 "kind": if season { "season" } else { "career" },
                 "id": c.id,
                 "name": c.name,
@@ -477,7 +473,7 @@ fn fell(w: &World, tier: Tier, scope: &Scope) -> Vec<Value> {
             json!({
                 "date": date_text(f.date),
                 "year": f.year,
-                "book": title_case(&f.book.name()),
+                "book": upper_first(&f.book.name()),
                 "where": match f.team {
                     Some((t, i)) => team_json(w, t, i as usize),
                     None => Value::Null,
@@ -581,7 +577,7 @@ fn own_top(w: &World, t: TeamRef) -> Value {
             let first = |k: u8| marks::team_list(book, k, j).first().map(|m| mark_json(w, tier, 1, m));
             let (c, s, g) = (first(CAREER), first(SEASON), first(GAME));
             (c.is_some() || s.is_some() || g.is_some()).then(|| {
-                json!({ "stat": j, "name": title_case(RECORD_STATS[j].name()), "h8": RECORD_STATS[j].key(), "career": c, "season": s, "game": g })
+                json!({ "stat": j, "name": upper_first(RECORD_STATS[j].name()), "h8": RECORD_STATS[j].key(), "career": c, "season": s, "game": g })
             })
         })
         .collect();
@@ -594,7 +590,7 @@ pub fn team_book(w: &World, args: &Value) -> Value {
     let focus = args.get("stat").and_then(Value::as_u64).map(|x| x as usize);
     let mut v = team_book_json(w, t, focus);
     if let Value::Object(m) = &mut v {
-        m.insert("stats".into(), json!(RECORD_STATS.iter().map(|s| title_case(s.name())).collect::<Vec<_>>()));
+        m.insert("stats".into(), json!(RECORD_STATS.iter().map(|s| upper_first(s.name())).collect::<Vec<_>>()));
         m.insert("stat_keys".into(), json!(RECORD_STATS.iter().map(|s| s.key()).collect::<Vec<_>>()));
     }
     v

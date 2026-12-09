@@ -600,7 +600,7 @@ pub fn hint_of(a: Attr) -> &'static str {
 
 /// The attribute's words for a sheet or a hint ("press").
 pub fn short(a: Attr) -> String {
-    a.label().to_lowercase()
+    crate::text::lower(a.label())
 }
 
 /// After the whistle (SK51): what he does in the seconds after the play,

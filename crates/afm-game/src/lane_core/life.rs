@@ -12,6 +12,7 @@
 //! confirmed.
 
 use afm_engine::calendar::{Date, date_words_year, short_text, short_text_from};
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::folk::dating::{self, Stage};
@@ -160,7 +161,7 @@ fn stress_why_words(w: &World, why: &you::StressWhy) -> String {
         parts.push((why.losing, format!("losing{rec}")));
     }
     if why.boss > 0.0 {
-        let boss = views::mine(w).map(|t| super::people::boss(w, t).1.to_lowercase());
+        let boss = views::mine(w).map(|t| afm_engine::text::lower(super::people::boss(w, t).1));
         let who = boss.map_or("your boss".to_string(), |b| format!("your {b}"));
         parts.push((why.boss, if why.hot { "a seat gone hot".into() } else { format!("{who} losing faith") }));
     }
@@ -229,7 +230,7 @@ fn home_why(w: &World, alone: bool, ahead: &Option<(Vec<(Date, Night)>, you::Tur
         };
     }
     let mood = w.career.as_ref().map_or("", |c| market::family_mood_words(c.family.mood));
-    let mut s = format!("The family: {}.", lower_first(mood));
+    let mut s = format!("The family: {}.", afm_engine::text::lower_first(mood));
     if let Some((_, t)) = ahead {
         let need = t.need.round() as u32;
         s.push_str(&format!(
@@ -458,7 +459,7 @@ fn people(w: &World) -> Value {
                         s
                     }
                 };
-                json!({ "who": cap(e.kin.words()), "name": format!("{} {}", e.first, e.last), "line": line, "alive": e.died.is_none() })
+                json!({ "who": upper_first(e.kin.words()), "name": format!("{} {}", e.first, e.last), "line": line, "alive": e.died.is_none() })
             })
             .collect()
     };
@@ -490,7 +491,7 @@ fn people(w: &World) -> Value {
                     Some(f) => format!("{}.", f.now(w)),
                     None => x.work.map_or(String::new(), |j| format!("{} {}.", x.first, j.words())),
                 };
-                let line = [format!("{}.", cap(&x.how)), format!("Lives in {}.", x.place.words(w)), now]
+                let line = [format!("{}.", upper_first(&x.how)), format!("Lives in {}.", x.place.words(w)), now]
                     .into_iter()
                     .filter(|s| !s.is_empty() && s != ".")
                     .collect::<Vec<_>>()
@@ -505,7 +506,7 @@ fn people(w: &World) -> Value {
         .iter()
         .map(|f| {
             let line = match (f.how, f.married) {
-                (Ended::Died, Some(m)) => format!("Married in {}. {} died in {}.", m.year(), cap(yp::she_he(f.she)), f.ended.year()),
+                (Ended::Died, Some(m)) => format!("Married in {}. {} died in {}.", m.year(), upper_first(yp::she_he(f.she)), f.ended.year()),
                 (Ended::Divorced, Some(m)) => format!("Married in {}, divorced in {}.", m.year(), f.ended.year()),
                 (_, _) => format!("Together until {}.", f.ended.year()),
             };
@@ -518,7 +519,7 @@ fn people(w: &World) -> Value {
             if x.together { "Together from" } else { "Dated from" },
             short_text_from(x.met, today),
             short_text_from(x.ended, today),
-            cap(&x.why)
+            upper_first(&x.why)
         );
         json!({ "who": if x.engaged { "Engaged once" } else { "Dated" }, "name": format!("{} {}", x.first, x.last), "line": line, "alive": true })
     }));
@@ -699,7 +700,7 @@ fn program(w: &World) -> Value {
         let place = if c.town.is_empty() { "town".to_string() } else { c.town.clone() };
         let who = her.as_ref().map_or_else(|| "Your family".to_string(), |h| h.0.clone());
         let friend = match &her {
-            Some((_, she)) if c.friend => format!(" {} has a friend there.", cap(yp::she_he(*she))),
+            Some((_, she)) if c.friend => format!(" {} has a friend there.", upper_first(yp::she_he(*she))),
             _ => String::new(),
         };
         if c.since >= started {
@@ -734,7 +735,9 @@ fn program(w: &World) -> Value {
             json!({ "date": short_text_from(d.day, today), "who": name, "how": how })
         })
         .collect();
-    let son = program_family::son(w).and_then(|id| plays_at(w, id)).map(|t| format!("Your son: {}", lower_first(&t)));
+    let son = program_family::son(w)
+        .and_then(|id| plays_at(w, id))
+        .map(|t| format!("Your son: {}", afm_engine::text::lower_first(&t)));
     if circle.is_none() && table.is_none() && dinners.is_empty() && son.is_none() {
         return Value::Null;
     }
@@ -800,7 +803,11 @@ fn timeline(w: &World) -> Value {
         // The people you dated since the career began: met and parted.
         for x in &p.dated {
             store.push((x.met, format!("You met {} {}.", x.first, x.how.words()), "dating"));
-            store.push((x.ended, format!("It ended with {}: {}.", x.first, lower_first(&x.why)), "dating"));
+            store.push((
+                x.ended,
+                format!("It ended with {}: {}.", x.first, afm_engine::text::lower_first(&x.why)),
+                "dating",
+            ));
         }
         if let Some(s) = &p.seeing {
             store.push((s.her.met, format!("You met {} {}.", s.her.first, s.her.how.words()), "dating"));
@@ -823,7 +830,7 @@ fn timeline(w: &World) -> Value {
     let first = jobs.iter().filter(|j| j.from <= y0 + 1 && j.to.is_none_or(|t| y0 <= t)).max_by_key(|j| j.from);
     if let Some(j) = first {
         let at = if j.team.is_empty() { String::new() } else { format!(" at {}", j.team) };
-        items.push((started, format!("Your first day as {}{at}.", j.role.to_lowercase()), "career"));
+        items.push((started, format!("Your first day as {}{at}.", afm_engine::text::lower(&j.role)), "career"));
     }
     for (d, t) in &c.market.log {
         if let Some(rest) = t.strip_prefix("Took the ") {
@@ -900,16 +907,6 @@ fn join(list: &[String]) -> String {
         [a] => a.clone(),
         [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     }
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
-fn lower_first(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_lowercase().collect::<String>() + c.as_str())
 }
 
 fn ordinal(n: i32) -> String {

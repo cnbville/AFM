@@ -107,19 +107,22 @@ document.addEventListener("click", async (ev) => {
   if (!el || !String(el.dataset.act).startsWith("cf-")) return;
   ev.stopPropagation();
   ev.preventDefault();
-  const d = el.dataset;
-  try {
-    if (d.act === "cf-pick") {
-      await api("cfl_pick", { id: Number(d.id) });
-    } else if (d.act === "cf-auto") {
-      await api("cfl_auto", {});
-    } else if (d.act === "cf-offer") {
-      const r = await api("cfl_offer", { k: Number(d.k), say: d.say });
-      CF.said = r.said || "";
+  // Its control says it is busy while the game works on it (`acting`).
+  await acting(el, ev, async () => {
+    const d = el.dataset;
+    try {
+      if (d.act === "cf-pick") {
+        await api("cfl_pick", { id: Number(d.id) });
+      } else if (d.act === "cf-auto") {
+        await api("cfl_auto", {});
+      } else if (d.act === "cf-offer") {
+        const r = await api("cfl_offer", { k: Number(d.k), say: d.say });
+        CF.said = r.said || "";
+      }
+      if (S.status) S.status = await api("status");
+      render(0);
+    } catch (e) {
+      toast(e.message || String(e));
     }
-    if (S.status) S.status = await api("status");
-    render(0);
-  } catch (e) {
-    toast(e.message || String(e));
-  }
+  });
 });

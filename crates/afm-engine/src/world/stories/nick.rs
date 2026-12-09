@@ -1245,8 +1245,7 @@ fn unit_words(w: &World, t: TeamKey, unit: &str) -> String {
         _ => "backfield",
     };
     let s = format!("{poss} {u}");
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or(s)
+    crate::text::upper_first(&s)
 }
 
 /// Coaches' names (item 17), from what their seasons say about them.

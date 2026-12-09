@@ -17,6 +17,7 @@ use super::super::Them;
 use super::standing::{self, Road};
 use crate::calendar::rules::TransferRule;
 use crate::calendar::{Date, Level, YearDates};
+use crate::text::upper_first;
 use crate::training::rules::{Block, Frame, Tier};
 use crate::training::seat::GROUP_ONES;
 use crate::training::week::division_frame;
@@ -480,7 +481,7 @@ fn next_place(w: &World, f: &Frame) -> String {
                     "{opening}. Spring practice, to the spring game on {}, is the coaches' first look at who works with the starters; {camp}",
                     date_words(end)
                 ),
-                _ => format!("{opening}. {}", cap(&camp)),
+                _ => format!("{opening}. {}", upper_first(&camp)),
             }
         }
         Tier::Pro => {
@@ -518,11 +519,6 @@ fn next_place(w: &World, f: &Frame) -> String {
             )
         }
     }
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
 }
 
 /// The transfer window, on a college player's own card (`standing`): when

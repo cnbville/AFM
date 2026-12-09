@@ -18,6 +18,7 @@
 
 use super::Team;
 use crate::rng::{Rng, clamp};
+use crate::text::upper_first;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::ethnicity::Ethnicity;
@@ -688,17 +689,9 @@ pub fn get(w: &World, r: CastRef) -> Cast {
         _ => {}
     }
     if let Some(rep) = &c.reporter {
-        c.title = format!("{}, {}", cap(rep.beat), rep.outlet);
+        c.title = format!("{}, {}", upper_first(rep.beat), rep.outlet);
     }
     c
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
 }
 
 fn title(w: &World, c: &Cast) -> String {
@@ -723,7 +716,7 @@ fn title(w: &World, c: &Cast) -> String {
         (Team::Nfl(_), Role::OwnerKin) => "Limited partner".into(),
         (Team::High(_), Role::Booster) => "Local business owner".into(),
         (Team::High(_), Role::Feeder) => "Middle school coach".into(),
-        (_, r) => cap(r.name()),
+        (_, r) => upper_first(r.name()),
     }
 }
 

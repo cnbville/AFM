@@ -5,6 +5,7 @@
 //! coach's word and the depth behind him). The flat boards and lane 5's
 //! packages stay as they were; this reads the same depth.
 
+use afm_engine::text::upper_first;
 use std::collections::HashMap;
 
 use afm_engine::positions::Position;
@@ -109,7 +110,7 @@ pub(super) fn spot_words(slot: &str, pos: Position) -> String {
     if !named.is_empty() {
         return named.to_string();
     }
-    let what = super::cap(crate::lane_ratings::pos_words(pos).0);
+    let what = upper_first(crate::lane_ratings::pos_words(pos).0);
     format!("{what} ({slot})")
 }
 
@@ -518,7 +519,7 @@ fn changes(w: &World, spots: &[Spot], roster: &[usize]) -> Vec<Value> {
         seen.push(pos);
         let text = match views::person_index(w, first) {
             Some(i) => format!("{} first at {}", w.people[i].name, crate::lane_ratings::pos_words(pos).0),
-            None => format!("{} given back to the staff", super::cap(crate::lane_ratings::pos_words(pos).0)),
+            None => format!("{} given back to the staff", upper_first(crate::lane_ratings::pos_words(pos).0)),
         };
         out.push(json!({ "date": views::date_text(d), "who": "Y", "text": text }));
     }

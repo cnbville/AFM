@@ -581,7 +581,7 @@ pub fn why_guess(w: &World, i: usize, a: Attr) -> Option<String> {
             1 => format!("{} reads it", ways[0]),
             n => format!("{} or {} reads it", ways[..n - 1].join(", "), ways[n - 1]),
         };
-        return Some(format!("Film never shows his {}: {how}.", a.label().to_lowercase()));
+        return Some(format!("Film never shows his {}: {how}.", crate::text::lower(a.label())));
     }
     None
 }

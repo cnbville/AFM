@@ -735,7 +735,7 @@ Object.assign(CORE_MORE, {
     const d = el.dataset;
     const own = DP.rules ? DP.rules.grid.reduce((n, row) => n + row.cells.filter((c) => c.own).length, 0) : 0;
     if (d.k === "fourth" && own && !(await sure("Start the chart over from the preset?", `Your own ${dpPlural(own, "square")} go: the preset fills the whole chart.`, "Start over"))) return;
-    dpDo("dp_rules_set", { [d.k]: d.v }, el, "The standing rules are saved: game day starts from them.");
+    return dpDo("dp_rules_set", { [d.k]: d.v }, el, "The standing rules are saved: game day starts from them.");
   },
   dpcell: (el) => {
     const r = Number(el.dataset.r), c = Number(el.dataset.c);
@@ -744,11 +744,11 @@ Object.assign(CORE_MORE, {
   },
   dpcellset: (el) => {
     const d = el.dataset;
-    dpDo("dp_rules_set", { cell: [Number(d.r), Number(d.c), d.v || 0] }, el);
+    return dpDo("dp_rules_set", { cell: [Number(d.r), Number(d.c), d.v || 0] }, el);
   },
   dpcellclear: async (el) => {
     if (!(await sure("Clear your own squares?", "The chart goes back to the preset everywhere.", "Clear them"))) return;
-    dpDo("dp_rules_set", { clear_cells: true }, el);
+    return dpDo("dp_rules_set", { clear_cells: true }, el);
   },
   dpwords: async (el) => {
     const d = el.dataset;
@@ -756,7 +756,7 @@ Object.assign(CORE_MORE, {
     if (d.undo) return dpDo("dp_words", { side, act: "undo" }, el, "The old words are back.");
     const name = side ? "defense" : "offense";
     if (!(await sure(`New call names for the ${name}?`, "Your players learn new words this week: about one extra bust in 70 snaps. Everyone who left with the old words stops reading your calls.", "Change them"))) return;
-    dpDo("dp_words", { side, act: "change" }, el, `New ${name} words: the players learn them this week.`);
+    return dpDo("dp_words", { side, act: "change" }, el, `New ${name} words: the players learn them this week.`);
   },
   dpinst: (el) => dpDo("plans_install", { design: Number(el.dataset.k), on: el.checked }, el, el.checked ? "It goes in this week." : "Taken out of the install."),
   dpstudy: (el) => dpDo("dp_study", { side: el.dataset.side }, el, "Your staff ran the full study: every snap since spring."),
@@ -776,7 +776,7 @@ Object.assign(CORE_MORE, {
     const both = !k.only && act !== "other_on" && act !== "other_off";
     const where = both ? " Both sheets." : "";
     const said = { cut: "Cut from the sheet." + where, keep: "It stays on the sheet." + where, other_on: "On both sheets now.", other_off: "Taken off the other sheet." }[act] || "";
-    dpDo("dp_sheet_edit", { side: k.side, i: Number(el.dataset.i), act, only: !!k.only }, el, said);
+    return dpDo("dp_sheet_edit", { side: k.side, i: Number(el.dataset.i), act, only: !!k.only }, el, said);
   },
   dpscope: (el) => {
     keep("dpsheet", {}).only = el.dataset.v === "true";
@@ -794,7 +794,7 @@ Object.assign(CORE_MORE, {
   dpapprove: (el) => {
     const k = keep("dpsheet", { side: "offense", wet: false });
     const part = el.dataset.part != null ? Number(el.dataset.part) : undefined;
-    dpDo("dp_sheet_review", { side: k.side, approve: true, ...(part != null ? { part } : {}) }, el, part != null ? "Approved." : "The sheet is approved: it goes on the card as it stands.");
+    return dpDo("dp_sheet_review", { side: k.side, approve: true, ...(part != null ? { part } : {}) }, el, part != null ? "Approved." : "The sheet is approved: it goes on the card as it stands.");
   },
   dpsendback: async (el) => {
     const k = keep("dpsheet", { side: "offense", wet: false });
@@ -819,12 +819,12 @@ Object.assign(CORE_MORE, {
       const a = keep("dpadd", { personnel: "11", backfield: "shotgun", set: "doubles", kind: "pass", k: 0 });
       play = { kind: a.kind, k: Number(a.k), personnel: a.personnel, backfield: a.backfield, set: a.set };
     }
-    dpDo("dp_sheet_edit", { side: k.side, i, act: "add", play, only: !!k.only }, el, k.only ? "Added to this sheet." : "Added to both sheets.");
+    return dpDo("dp_sheet_edit", { side: k.side, i, act: "add", play, only: !!k.only }, el, k.only ? "Added to this sheet." : "Added to both sheets.");
   },
   dpextra: (el) => {
     const d = el.dataset;
     const k = keep("dpinst", { unit: "offense" });
-    dpDo("dp_install_extra", { id: Number(d.id), x: d.x, on: d.on === "1", unit: k.unit }, el);
+    return dpDo("dp_install_extra", { id: Number(d.id), x: d.x, on: d.on === "1", unit: k.unit }, el);
   },
   dpweek: (el) => {
     let args;
@@ -833,7 +833,7 @@ Object.assign(CORE_MORE, {
     } catch (e) {
       return;
     }
-    dpDo("dp_week_set", args, el, args.lock === true ? "The plan is locked: your staff's checks and switches go in as they stand." : "");
+    return dpDo("dp_week_set", args, el, args.lock === true ? "The plan is locked: your staff's checks and switches go in as they stand." : "");
   },
   dplike: (el) => dpDo("dp_like_us_add", { name: el.dataset.name, look: el.dataset.look }, el, "It's on the first-down list of the call sheet."),
 });
