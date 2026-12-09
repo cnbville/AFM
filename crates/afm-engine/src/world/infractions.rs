@@ -10,6 +10,9 @@
 //!   one act, and the case when it is found out;
 //! - C15 (`folk::backchannel`): going around a school to its star is a
 //!   tampering act, a ghost transfer its own act, each with what came of it;
+//!   a paid exit is an act where its era's rules make it one (a
+//!   collective's premium on his NIL deal before the portal), yours and the
+//!   AI's alike (`exit_rule`);
 //! - C18: a transfer steered to your high school is an undue influence act,
 //!   and the association's ruling a case;
 //! - C19: talking terms before the window is a tampering act, and the
@@ -55,6 +58,9 @@ pub enum Party {
     Contact(Other),
     /// A club's general manager (`World::nfl`).
     Gm(usize),
+    /// A program's collective (`Program::collective`): the booster money
+    /// that paid.
+    Collective(usize),
 }
 
 /// How an act came out.

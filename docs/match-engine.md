@@ -4760,6 +4760,26 @@ The changed games tipped two thin rows of `tests::tape_cues`: the high school ed
 
 Still off (`GAPS.md`): the punt team's coverage fouls (fair catch and kick catch interference, a man out of bounds, ineligible downfield, illegal touch, its formation; about 0.018 a punt real); leverage and leaping on place kicks; running into the kicker taken 93% of the time (real 50%); false starts before place kicks split evenly between field goals and tries.
 
+## The best receiver's share of the ball (realism audit item 8, 2026-12-09)
+
+The audit's world gave 17 thousand-yard FBS receivers a year (real 28 to 33), and the best regular receivers 10% to 13% short at the top. Two causes, both in the feed of the best receiver (`game/scrimmage.rs`, `feed_chance`, `receiving_read`), the only place a better receiver earns more of the ball: with the feed off, the world's FBS receivers ranked by how good a receiver each is draw the same targets a route (0.206, 0.210, 0.203, 0.196, 0.188, best to fifth).
+
+1. **Its size was never measured on real targets by rank.** New real counts (`data/real-world/receiver_shares.json`, cfbfastR and nflverse 2022-24): among a team's five most targeted men, real FBS teams give 32.5 / 23.8 / 18.3 / 14.1 / 11.3% of the targets and NFL clubs 32.2 / 23.6 / 17.8 / 14.5 / 11.9%. On the world's own FBS teams (12,000 games) the engine gave 30.0 / 24.4 / 20.1 / 15.9 / 9.6, and on its NFL clubs (8,160 games) 30.4 / 24.5 / 19.6 / 15.6 / 9.8: the top man short, the middle men over. `FEED_BASE`, `FEED_PER_POINT` and `FEED_MAX` go from 0.1, 0.02 and 0.55 to 0.25, 0.03 and 0.75, sized on four arms at both levels (proposed, not confirmed).
+2. **It read each man against the test league's typical starter.** The world's FBS tight ends stand 2.5 points of Route Running and 3.2 of Release over the test league's typical tight end, while its receivers sit at the typical receiver, so a tight end looked like the best receiver too often, and a bigger feed fed him past real: at the new sizes on the old read a tight end was the most targeted man on 33% of the world's FBS teams (main 30%, real 7%) and 18% of its NFL clubs (main 12%, real 12.5%). The feed now reads each receiver, tight end and back against his own league's typical starter at his spot, as the calls do since "The calls read each league's own men" (`feed_refs`: the mean of the league's first three receivers, its first tight end and its back from `roster_fit::LeagueMen`, on `Tactics::feed_ref`). A team with no league table (the test leagues, tools) and any other position read the level's typical starter as before.
+
+Measured on the world seed 321's FBS teams and NFL clubs, every game with the same starters (`match_check` with `AFM_AB_WORLD`, `AFM_SEASONS`, `AFM_LINES_ONLY=1`; the fair read is the share among the top five, since the same starters every game lift the top men's share of the whole team):
+
+| | FBS before | FBS after | FBS real | NFL before | NFL after | NFL real |
+|---|---|---|---|---|---|---|
+| targets among the top five | 30.0 / 24.4 / 20.1 / 15.9 / 9.6 | 32.3 / 24.8 / 19.2 / 14.8 / 8.9 | 32.5 / 23.8 / 18.3 / 14.1 / 11.3 | 30.4 / 24.5 / 19.6 / 15.6 / 9.8 | 32.3 / 24.7 / 19.0 / 14.6 / 9.4 | 32.2 / 23.6 / 17.8 / 14.5 / 11.9 |
+| receiving yards among the top five | 32.6 / 25.2 / 19.8 / 14.2 / 8.1 | 35.5 / 25.2 / 18.7 / 13.0 / 7.5 | 35.0 / 24.5 / 17.6 / 13.0 / 10.0 | 33.5 / 25.0 / 19.2 / 14.5 / 7.8 | 35.7 / 25.2 / 18.5 / 13.5 / 7.1 | 34.7 / 23.6 / 17.7 / 13.5 / 10.5 |
+| most targeted man a tight end | 30% | 28% | 7% | 12% | 11% | 12.5% |
+| points a team game | 28.45 | 28.65 | | 26.89 | 26.96 | |
+
+Measured over main ab2c1eb; over 6b0fd59 (engine gaps item 13, goal-line passing) every share above is the same within 0.2 points. On the test leagues (800 games, seed 7, no league table) points go 28.06 to 28.12 at the NFL, 27.68 to 28.42 at FBS and 24.04 to 23.76 in high school; completions and picks within noise. `match_check`'s season lines (`AFM_SEASONS`) now print each rank's share of targets and receiving yards, of the whole team and of its top five, the top man's share at the 10th, 50th and 90th percentiles, receivers, tight ends and backs, and the group of the most targeted man, each beside real at FBS and the NFL, then the men by how good a receiver each is (`receiving_ability`, every rating about the level's typical receiver) with their share of the targets and targets a route.
+
+What is left (in `GAPS.md`): the world's own season counts (thousand-yard receivers, the 90th and 99th percentiles) need a world run; FBS tight ends draw 22% of the targets (real 15.7%) and are the most targeted man on 28% of teams, from the concepts and personnel that read them, not the feed; the fifth man (mostly a back) draws short, with the checkdown ("The passer checks down a third as often as real").
+
 ## Where the teams' spread comes from (engine gaps item 25, 2026-12-09)
 
 The ask: backs' yards a carry spread 0.69 between 204-carry blocks (real 0.57), the NFL clubs' run games 0.62 by team season (real 0.448) and the FBS teams 17.2 points of strength (real 13.3), with the luck at real in each. Is the lasting part the schemes or the rosters? Measured on world seed 321's own teams with a new switch, `AFM_FLAT`, that makes the teams alike in one part at a time and reads what spread is left.
