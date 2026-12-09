@@ -477,6 +477,15 @@ pub struct Staff {
     /// (`calling::PACKAGE_DIME_OWN`).
     #[serde(default)]
     pub dime: f64,
+    /// The head coach's kickoff habit (engine gaps item 19's follow-on): how
+    /// readily his staff drops a kickoff short of the goal line with hang
+    /// instead of kicking it through the end zone, in standard deviations
+    /// about the typical staff (0). Real FBS staffs differ: the share of
+    /// their kickoffs that go for a touchback runs from about 0.45 to 0.70
+    /// (cfbfastR 2025, teams with 30 or more kicks). Read by
+    /// `kicking::kick_call`.
+    #[serde(default)]
+    pub kick_lean: f64,
 }
 
 fn ten() -> f64 {
@@ -516,6 +525,7 @@ impl Staff {
             motivation: 10.0,
             temper: 10.0,
             dime: 0.0,
+            kick_lean: 0.0,
         }
     }
 }

@@ -1682,6 +1682,36 @@ fn main() {
                         *m.entry("ko_in25").or_default() += 1.0;
                         *m.entry("ko_in25_fc").or_default() += p.fair_catch as u8 as f64;
                     }
+                    // Where the kicks came down (the staff's kickoff call):
+                    // a touchback, then a kick caught from the end zone to
+                    // the 2 (the play text writes a return out of the end
+                    // zone as from the goal line), the 3 to the 9, the 10
+                    // to the 24 and past the 25, of the book's kickoffs.
+                    if p.call == "kickoff" && !free_kick {
+                        *m.entry("ko_land_n").or_default() += 1.0;
+                        let bin = if p.touchback {
+                            "ko_land_tb"
+                        } else if land < 2.5 {
+                            "ko_land_0"
+                        } else if land < 9.5 {
+                            "ko_land_3"
+                        } else if land < 24.5 {
+                            "ko_land_10"
+                        } else {
+                            "ko_land_25"
+                        };
+                        *m.entry(bin).or_default() += 1.0;
+                        if p.returner.is_some() && !p.touchback && !p.fair_catch {
+                            let (k, y) = match bin {
+                                "ko_land_0" => ("ko_ret_0", "ko_ret_0y"),
+                                "ko_land_3" => ("ko_ret_3", "ko_ret_3y"),
+                                "ko_land_10" => ("ko_ret_10", "ko_ret_10y"),
+                                _ => ("ko_ret_25", "ko_ret_25y"),
+                            };
+                            *m.entry(k).or_default() += 1.0;
+                            *m.entry(y).or_default() += p.return_yards;
+                        }
+                    }
                 }
                 _ => {}
             }
@@ -2084,6 +2114,41 @@ fn main() {
     };
     row("kickoff fair catch", g("ko_fc") / g("kickoffs"), fc_all);
     row("  of kicks caught inside the 25", g("ko_in25_fc") / g("ko_in25").max(1.0), fc_in25);
+    // Where kickoffs came down (the staff's kickoff call): FBS v FBS 2025,
+    // cfbfastR's play text in both feeds, 7,975 kickoffs that name their
+    // length (onside kicks out); no count for the other books.
+    let land_real: [Option<f64>; 5] = if level == Level::FBS && ko_book.fair_catch_touchback && !ko_book.nfl_kickoff {
+        [Some(0.569), Some(0.182), Some(0.151), Some(0.062), Some(0.035)]
+    } else {
+        [None; 5]
+    };
+    for (i, (k, name)) in [
+        ("ko_land_tb", "  kickoffs: touchback"),
+        ("ko_land_0", "  kickoffs: caught end zone to the 2"),
+        ("ko_land_3", "  kickoffs: down at the 3 to the 9"),
+        ("ko_land_10", "  kickoffs: down at the 10 to the 24"),
+        ("ko_land_25", "  kickoffs: down past the 25"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        row(name, g(k) / g("ko_land_n").max(1.0), land_real[i]);
+    }
+    // Their returns' yards by where they came down (FBS 2025, the newer
+    // feed: 23.8, 22.3, 14.4 and 5.5).
+    let ret_real: [Option<f64>; 4] =
+        if land_real[0].is_some() { [Some(23.8), Some(22.3), Some(14.4), Some(5.5)] } else { [None; 4] };
+    for (i, (k, name)) in [
+        ("ko_ret_0", "  return from end zone to the 2"),
+        ("ko_ret_3", "  return from the 3 to the 9"),
+        ("ko_ret_10", "  return from the 10 to the 24"),
+        ("ko_ret_25", "  return from past the 25"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        row(name, g(&format!("{k}y")) / g(k).max(1.0), ret_real[i]);
+    }
     // Pressure as PFR counts it (ab_real.json means, 2018-25): the passer
     // pressured on 22.2% of dropbacks (times pressured over play-by-play
     // dropbacks), 28.3% of those a sack. The engine's flag follows PFR's
