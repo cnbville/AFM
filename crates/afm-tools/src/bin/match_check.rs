@@ -43,6 +43,13 @@ const ROUTE_GROUPS: [RouteGroup; 12] = [
     ("angle", &["ANGLE", "TEXAS/ANGLE"], &["TEXAS/ANGLE"]),
 ];
 
+/// Targets and catches by 10 air yards (0-9, 10-19, 20-29, 30+): where the
+/// target stood, then where the ball came down.
+const D10: [[[&str; 2]; 4]; 2] = [
+    [["d10_0", "d10_0c"], ["d10_1", "d10_1c"], ["d10_2", "d10_2c"], ["d10_3", "d10_3c"]],
+    [["d10b_0", "d10b_0c"], ["d10b_1", "d10b_1c"], ["d10b_2", "d10b_2c"], ["d10b_3", "d10b_3c"]],
+];
+
 fn route_group(route: &str, air: f64) -> Option<usize> {
     Some(match route {
         "go" | "fade" | "seam" => 0,
@@ -1775,6 +1782,20 @@ fn main() {
                     }
                     *m.entry("throw_aways").or_default() += p.throw_away as u8 as f64;
                     if !p.throw_away {
+                        // The two spots: where the target stood (the book's
+                        // air yards, as nflverse's) and where the ball came
+                        // down; past the end line on either is more than the
+                        // field holds.
+                        let field = p.yardline_100 + 10.0;
+                        *m.entry("past_field").or_default() += (p.air_yards > field) as u8 as f64;
+                        *m.entry("past_field_ball").or_default() += (p.ball_air as f64 > field) as u8 as f64;
+                        for (spot, keys) in [(p.air_yards, &D10[0]), (p.ball_air as f64, &D10[1])] {
+                            if spot >= 0.0 {
+                                let b = ((spot / 10.0) as usize).min(3);
+                                *m.entry(keys[b][0]).or_default() += 1.0;
+                                *m.entry(keys[b][1]).or_default() += p.complete as u8 as f64;
+                            }
+                        }
                         // Real completion by air-yards band (nflverse 2021-2024).
                         let b = if p.air_yards < 0.0 {
                             0
@@ -2532,10 +2553,17 @@ fn main() {
     row("YAC 20+ of 10+", g("yac_20") / (g("yac_10") + g("yac_20")).max(1.0), Some(0.214));
     let real_ay = [(0.176, 0.788), (0.501, 0.709), (0.207, 0.545), (0.115, 0.360)];
     let tot: f64 = ay.iter().map(|b| b[0]).sum();
-    // The book's air yards are where the ball came down; nflverse's are where
-    // the target was, so a miss sits in another band here than in the real
-    // count (GAPS.md, "The book's air yards are where the ball came down").
-    println!("air bands below: the book's air yards (where the ball came down; real: where the target was)");
+    // The book's air yards are where the target stood when the ball came
+    // down, as nflverse's; the ball's own spot is kept beside them. Real by
+    // 10 yards: nflverse with FTN 2022-24, no throwaways (the throw's miss
+    // lane).
+    row("throws past what the field holds, target", g("past_field") / g("att").max(1.0), Some(0.0));
+    row("throws past what the field holds, ball", g("past_field_ball") / g("att").max(1.0), None);
+    for (b, (name, real)) in [("0-9", 0.742), ("10-19", 0.581), ("20-29", 0.410), ("30+", 0.304)].iter().enumerate() {
+        row(&format!("air {name} completion, target / ball"), g(D10[0][b][1]) / g(D10[0][b][0]).max(1.0), Some(*real));
+        row("", g(D10[1][b][1]) / g(D10[1][b][0]).max(1.0), None);
+    }
+    println!("air bands below: where the target stood (as nflverse's air yards)");
     for (k, name) in ["air < 0", "air 0-9", "air 10-19", "air 20+"].iter().enumerate() {
         row(&format!("{name} share"), ay[k][0] / tot.max(1.0), Some(real_ay[k].0));
         row(&format!("{name} completion"), ay[k][1] / ay[k][0].max(1.0), Some(real_ay[k].1));

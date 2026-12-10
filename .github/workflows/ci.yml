@@ -116,6 +116,14 @@ jobs:
           free -m
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      # The updater's patch maker: crates/afm-patch with its `make` feature,
+      # which the workspace's builds leave off (its tar and bsdiff crates
+      # would make them another build of the engine than ENGINE's). Neither
+      # command builds the engine.
+      - name: The patch maker
+        run: |
+          cargo clippy -p afm-patch --all-targets --features make -- -D warnings
+          cargo test -p afm-patch --features make
       # A compile beside either of the engine's two needs more again, so each
       # of them compiles alone, then the rest. heavy_step.py writes the
       # memory in use every 30 seconds.

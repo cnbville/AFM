@@ -138,9 +138,12 @@ fn a_fake_punt_is_played_by_the_punt_units() {
         for t in teams.iter_mut() {
             t.prep.teams.fake = 2;
         }
+        // 32 games, two on each pair: the test leagues fake about 0.4 punts
+        // a game at the NFL, so 16 games drew 3 to 9 by the stream and a
+        // floor of 4 failed whenever the games changed.
         let mut fakes = 0;
-        for g in 0..16 {
-            let (h, a) = (g * 2, g * 2 + 1);
+        for g in 0..32 {
+            let (h, a) = ((g % 16) * 2, (g % 16) * 2 + 1);
             let res = quick_game(&teams[h], &teams[a], level, 7_300_003 + g as u64);
             for r in res.stats.plays.iter().filter(|r| r.call_why.starts_with("a fake punt") && r.kind == PlayType::Run)
             {
@@ -164,7 +167,7 @@ fn a_fake_punt_is_played_by_the_punt_units() {
                 assert_eq!(r.personnel, "punt");
             }
         }
-        assert!(fakes >= 4, "{level:?}: only {fakes} fake punts in 16 games");
+        assert!(fakes >= 8, "{level:?}: only {fakes} fake punts in 32 games");
     }
 }
 

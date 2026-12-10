@@ -9,11 +9,11 @@
   "unconfirmed": "a proposal Raichel hasn't answered"
  },
  "counts": {
-  "files": 75,
-  "figures": 770,
+  "files": 76,
+  "figures": 778,
   "debug_lab_figures": 15,
   "in_code": 146,
-  "memory_notes": 335,
+  "memory_notes": 336,
   "memory_notes_checked": 13,
   "memory_checks_that_differ": 3,
   "figures_from_memory": 2,
@@ -479,6 +479,19 @@
     "T3"
    ],
    "bytes": 11938
+  },
+  "schedule_share.json": {
+   "source": "CFBD schedules via sportsdataverse-data releases (https://github.com/sportsdataverse/sportsdataverse-data/releases) (cfb_schedules)",
+   "years": "2005-2025 (no 2020)",
+   "level": "FBS, FCS, D2, D3",
+   "status": "computed",
+   "holes": "no NAIA or JUCO; D2 from 2021 and D3 from 2022 (earlier files hold too few of their games)",
+   "script": "scripts/schedule_share.py",
+   "areas": [
+    "C2",
+    "C4"
+   ],
+   "bytes": 4061
   },
   "trial3_baselines.json": {
    "source": "CFBD scores, ESPN recruit ratings, nflverse draft/combine/players, CFBD rosters",
@@ -1410,6 +1423,7 @@
   "blitz.json",
   "college_candidates.csv",
   "college_expected_points.csv",
+  "college_two_point_habit.csv",
   "defenders.json",
   "double_teams.json",
   "fbs_classes_real.csv",
@@ -6040,6 +6054,115 @@
    "file": "college_scores.json",
    "years": "2022-2025",
    "status": "sourced"
+  },
+  {
+   "key": "schedule_share.json:seasons",
+   "file": "schedule_share.json",
+   "years": "2005-2025 (no 2020)",
+   "status": "computed",
+   "value": [
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+   ]
+  },
+  {
+   "key": "schedule_share.json:divisions.fbs",
+   "file": "schedule_share.json",
+   "years": "2005-2025 (no 2020)",
+   "status": "computed"
+  },
+  {
+   "key": "schedule_share.json:divisions.fcs",
+   "file": "schedule_share.json",
+   "years": "2005-2025 (no 2020)",
+   "status": "computed"
+  },
+  {
+   "key": "schedule_share.json:divisions.ii",
+   "file": "schedule_share.json",
+   "years": "2005-2025 (no 2020)",
+   "status": "computed",
+   "value": {
+    "seasons": 5,
+    "years": [
+     2021,
+     2022,
+     2023,
+     2024,
+     2025
+    ],
+    "within_conference_sd": 1.316,
+    "between_conference_sd": 0.452,
+    "home_field": 0.216,
+    "teams": 163
+   }
+  },
+  {
+   "key": "schedule_share.json:divisions.iii",
+   "file": "schedule_share.json",
+   "years": "2005-2025 (no 2020)",
+   "status": "computed",
+   "value": {
+    "seasons": 4,
+    "years": [
+     2022,
+     2023,
+     2024,
+     2025
+    ],
+    "within_conference_sd": 1.615,
+    "between_conference_sd": 0.955,
+    "home_field": 0.224,
+    "teams": 240
+   }
+  },
+  {
+   "key": "schedule_share.json:fbs_tiers",
+   "file": "schedule_share.json",
+   "years": "2005-2025 (no 2020)",
+   "status": "computed",
+   "value": {
+    "power": {
+     "team_seasons": 1320,
+     "win": 0.564,
+     "share": 0.628
+    },
+    "group_of_5": {
+     "team_seasons": 1204,
+     "win": 0.468,
+     "share": 0.36
+    }
+   }
+  },
+  {
+   "key": "schedule_share.json:fbs_by_win",
+   "file": "schedule_share.json",
+   "years": "2005-2025 (no 2020)",
+   "status": "computed"
+  },
+  {
+   "key": "schedule_share.json:examples",
+   "file": "schedule_share.json",
+   "years": "2005-2025 (no 2020)",
+   "status": "computed"
   },
   {
    "key": "trial3_baselines.json:title_game_winners",
@@ -12163,19 +12286,19 @@
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 3922,
+   "line": 3923,
    "text": "/// Clemson 2018, and a few dozen a year since (from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/schedule.rs",
-   "line": 747,
+   "line": 761,
    "text": "/// `by_pair`), earlier years from memory, and from 2026 each pair keeps its",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/schedule.rs",
-   "line": 790,
+   "line": 804,
    "text": "/// from memory of the TV schedules: FBS Thursday nights from 1990 (one a",
    "status": "from memory",
    "checked_by": "college_history.json fbs_game_days",
@@ -12184,7 +12307,7 @@
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 1834,
+   "line": 1835,
    "text": "/// International games a season (the real counts to 2025, from memory, to",
    "status": "from memory",
    "checked_by": "nfl_history.json schedule_facts.games_abroad",
@@ -12193,19 +12316,19 @@
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 1963,
+   "line": 1964,
    "text": "// on the schedule as released (real cap, from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 2070,
+   "line": 2071,
    "text": "// 2020 (2022: 11 games on Dec 24, 3 on Dec 25; from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 2151,
+   "line": 2147,
    "text": "/// `schedule_facts`; earlier years from memory), three a year after 2025",
    "status": "from memory",
    "checked_by": "nfl_history.json schedule_facts.christmas_day",
@@ -12214,7 +12337,7 @@
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 2167,
+   "line": 2163,
    "text": "/// (weeks 13-17, 28 days ahead, two a season) flex too (from memory, to",
    "status": "from memory",
    "checked_by": null,
@@ -12282,6 +12405,12 @@
    "file": "crates/afm-engine/src/world/pro/squad.rs",
    "line": 158,
    "text": "/// dozen poaches a year is from memory, to verify).",
+   "status": "from memory"
+  },
+  {
+   "file": "crates/afm-engine/src/world/pro/owners.rs",
+   "line": 20,
+   "text": "//! Real record 1995-2025 (Claude's count from memory of the clubs' own",
    "status": "from memory"
   },
   {
@@ -12985,7 +13114,7 @@
   },
   {
    "file": "docs/patch-notes.md",
-   "line": 500,
+   "line": 516,
    "text": "- A load no longer makes the Mac read your old world back from memory just to throw it away. (PR #780)",
    "status": "from memory"
   },
@@ -13039,25 +13168,25 @@
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 326,
+   "line": 327,
    "text": "- World: 38% of Heisman winners are quarterbacks (real 80%, from memory) and 24% of NFL MVPs (84%). 46% of Defensive Players of the Year come from the front seven (80%). 0.45 quarterbacks in the jersey top 10 (4).",
    "status": "from memory"
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 340,
+   "line": 341,
    "text": "- World: 20.5 points a team game (real about 26, from memory; 15.5 at trial 10). Best sack season 82 (real about 40), best receiving season 1,601 yards (real about 2,500), most interceptions 9 (12).",
    "status": "from memory"
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 352,
+   "line": 353,
    "text": "- World: MAC head coaches average $3.86M, Conference USA $3.73M, the Sun Belt $3.55M, the Mountain West $4.33M, the American $5.10M (real about $0.8M, $0.9M, $1.0M, $1.6M and $2.3M, USA Today's database from memory). The",
    "status": "from memory"
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 370,
+   "line": 371,
    "text": "- World: the average GM has held his job 13.9 years (real 4 to 6, from memory).",
    "status": "from memory"
   },
@@ -13908,6 +14037,7 @@
    "college_start_records.csv",
    "college_titles.csv",
    "college_seats.csv",
+   "schedule_share.json",
    "trial3_baselines.json",
    "college_history.json",
    "college_ap_polls.csv",
@@ -13926,6 +14056,7 @@
   "C4": [
    "colleges.csv",
    "college_scores.json",
+   "schedule_share.json",
    "trial3_baselines.json",
    "college_history.json",
    "college_history.json:scores_by_season",

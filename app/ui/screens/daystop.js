@@ -7,6 +7,10 @@
 // Continue's second gear, Next for you (lane T2), stands at the first stop
 // where something is yours and the card says what; a stop with nothing of
 // yours says so and names the next thing that is (`dsYours`).
+// Each stop is a place in your building (mentoring day lane CD3,
+// docs/design/coach-day.md): where you are, who is around and what they
+// noticed about your men, each with a check-in (`dsHere`). The date in the
+// top bar opens a closed card again while the clock stands at its stop.
 "use strict";
 
 // The six sections of your day, by the hour each starts.
@@ -37,10 +41,42 @@ function dsYours(c) {
     const more = why.length > 4 ? `<li class="ds-ymore">And ${why.length - 4} more of yours at this stop.</li>` : "";
     return `<div class="ds-yours"><div class="ds-yh"><span class="st-label">Next for you · stopped for</span><small>${esc(c.gear.played)}</small></div><ul>${rows}${more}</ul></div>`;
   }
-  if (!c.quiet) return "";
+  // Where you are takes the quiet line's place (`dsHere`).
+  if (!c.quiet || c.here) return "";
   const n = c.quiet.next;
   const next = n ? ` Next for you, ${esc(n.when)}: ${rich(n.what)}.` : ` Nothing of yours is set in the next ${esc(c.quiet.horizon)}.`;
   return `<div class="ds-yours quiet"><p class="ds-v"><b>${esc(c.quiet.text)}</b>${next}</p><button class="st-btn small glass" data-act="foryou" title="Play on to the next thing that is yours (Shift+Space)">${icon("ffwd")}<span>Next for you</span></button></div>`;
+}
+
+// "Strength coach Mike Barnes" as the list of who is around starts it.
+const dsUp = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+
+// Where you are (mentoring day lane CD3): the place, who is around and up to
+// three moments, each a sign with who told you and a check-in, a short
+// talk there at no talk hour that ends when you leave the stop (lane CD2).
+// A close man's hard moment you haven't been there for is yours: Next for
+// you stops for it. At a stop with nothing else of yours this takes the
+// quiet line's place, with Next for you and the next thing that is yours.
+function dsHere(c) {
+  const h = c.here;
+  if (!h) return "";
+  const around = (h.around || []).map(dsUp).map(esc).join(" · ");
+  const rows = (h.moments || []).map((m) => {
+    const kind = m.hard ? " hard" : m.good ? " good" : "";
+    const act = m.checked
+      ? `<span class="ds-mdone">You stopped for him</span>`
+      : `<button class="ds-go" data-act="dscheckin" data-id="${esc(m.id)}" title="A short talk with him here, at no talk hour">Check in ›</button>`;
+    return `<li class="ds-m${kind}${m.yours ? " yours" : ""}"><i aria-hidden="true"></i><span class="ds-mx">${rich(m.sign)}${m.from ? ` <small>${rich(dsUp(m.from))}</small>` : ""}</span>${act}</li>`;
+  }).join("");
+  const q = c.quiet;
+  const btn = q ? `<button class="st-btn small glass" data-act="foryou" title="Play on to the next thing that is yours (Shift+Space)">${icon("ffwd")}<span>Next for you</span></button>` : "";
+  const next = !q ? "" : q.next
+    ? `<p class="ds-hnext">Next for you, ${esc(q.next.when)}: ${rich(q.next.what)}.</p>`
+    : `<p class="ds-hnext">Nothing of yours is set in the next ${esc(q.horizon)}.</p>`;
+  return `<div class="ds-here${q ? " quiet" : ""}">
+    <div class="ds-hh"><div><span class="st-label">Where you are</span><p class="ds-v"><b>${esc(h.place)}</b>${around ? `<span class="ds-around">${around}</span>` : ""}</p></div>${btn}</div>
+    ${rows ? `<ul class="ds-ms">${rows}</ul>` : ""}${next}
+  </div>`;
 }
 
 function dsCard(c) {
@@ -51,7 +87,7 @@ function dsCard(c) {
     ? `<div class="ds-dues">${c.due.map((d) => `<div class="ds-d${d.tag ? " dl" : ""}"><b>${esc(d.when)}</b><span>${rich(d.what)}${d.tag ? ` <em>· ${esc(d.tag)}</em>` : ""}</span></div>`).join("")}</div>`
     : `<p class="ds-v quiet">${esc(c.due_none)}</p>`;
   const next = c.next ? `<div class="ds-next"><span class="st-label">Next · ${esc(c.next.when)}</span><p class="ds-v">${rich(c.next.what)}</p></div>` : "";
-  const links = `<div class="ds-links"><a class="gochip" data-go="inbox">Inbox</a><a class="gochip" data-go="news">News</a><a class="gochip" data-go="calendar">Today, hour by hour</a><span class="ds-hint">Click anywhere to close</span></div>`;
+  const links = `<div class="ds-links"><a class="gochip" data-go="inbox">Inbox</a><a class="gochip" data-go="news">News</a><a class="gochip" data-go="calendar">Today, hour by hour</a><span class="ds-hint">Click anywhere to close · the date opens it again</span></div>`;
   const head = c.live ? `Live · ${esc(c.live)}` : c.gear ? `Next for you · ${esc(c.stop)}` : `Section stop · ${esc(c.stop)} to ${esc(c.next_stop)}`;
   return `<section class="ds-card" aria-label="Since ${esc(c.since)}">
     <button class="ds-close" data-ds="close" aria-label="Close">${DS_X}</button>
@@ -60,6 +96,7 @@ function dsCard(c) {
       ${dsRail(c)}
     </header>
     ${dsYours(c)}
+    ${dsHere(c)}
     <div class="ds-since"><div class="ds-sh"><b>Since ${esc(c.since)}</b><small>${c.items.length + (c.more || 0)} new · in clock order</small></div><div class="ds-rows">${rows || none}</div>${c.more ? `<div class="ds-more">And ${c.more} more on the calendar and in the news.</div>` : ""}</div>
     <div class="ds-tiles">
       <div class="ds-tile now"><span class="st-label">Now · ${esc(c.stop)}</span><p class="ds-v">${rich(c.now)}</p></div>
@@ -83,6 +120,8 @@ function dsDraw() {
   const d = $(".topbar .datebox");
   if (d) d.classList.toggle("ds-on", !!S.stopCard);
   if (!S.stopCard) return;
+  // The date opens it again once closed, while the clock stands here.
+  S.lastStop = S.stopCard;
   main.insertAdjacentHTML("beforeend", `<div class="ds-scrim" data-ds="close"></div><div class="ds-drop" role="dialog" aria-label="Section stop"><span class="ds-notch"></span>${dsCard(S.stopCard)}</div>`);
   // The notch points at the date, wherever the buttons beside it leave it.
   const drop = main.querySelector(".ds-drop");
@@ -99,11 +138,30 @@ function dsClose() {
   dsDraw();
 }
 
+// The date in the top bar: closes the card, or opens this stop's card again
+// with where you are drawn afresh (a man you stopped for since says so).
+// Once the clock has moved, the card is gone with its stop.
+async function dsAgain() {
+  if (S.stopCard) { dsClose(); return; }
+  const card = S.lastStop;
+  if (!card) { toast("No stop card yet: Continue opens one at the next stop."); return; }
+  const r = await api("stop_here");
+  if (r.at !== card.at) { S.lastStop = null; toast("The clock has moved on since that stop."); return; }
+  card.here = r.here;
+  dsShow(card);
+}
+
+Object.assign(CORE_MORE, {
+  // Stop for a man's moment (lane CD2): the talk opens where you are.
+  dscheckin: (el) => ppGoScene(api("people_check_in", { id: Number(el.dataset.id) })),
+  stopcard: async () => { try { await dsAgain(); } catch (e) { toast(e.message); } },
+});
+
 // A click anywhere closes it: the cross, the dimmed screen, a link in it
 // (which then opens its screen), or anywhere outside it.
 document.addEventListener("click", (ev) => {
   if (!S.stopCard) return;
-  if (ev.target.closest("[data-act=continue], [data-act=foryou]")) return;
+  if (ev.target.closest("[data-act=continue], [data-act=foryou], [data-act=stopcard]")) return;
   const inside = ev.target.closest(".ds-drop");
   if (inside && !ev.target.closest("[data-ds=close], a, button")) return;
   dsClose();
