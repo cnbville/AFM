@@ -227,36 +227,46 @@ fn a_plan_naming_nobody_changes_no_game() {
     assert!(base[0].stats.plays.iter().filter(|p| p.kind == PlayType::Pass).all(|p| p.freedom > 0));
 }
 
+/// Four leagues: the gap-scheme setting's lift on the back's gap runs is a
+/// lean the caller weighs against the league, so it ran 0.03 to 0.21 a
+/// league over 20 leagues of 16 games (2026-12-09, main 8f8f892 and engine
+/// gaps item 23's games alike, mean 0.11 and 0.13), and one league's floor
+/// of 0.08 failed a quarter of them. Without the setting the two runs play
+/// the same games, so any lift is the setting's.
 #[test]
 fn the_offense_settings_move_their_measures() {
-    let t = synthetic_league(Level::NFL, 4, 82);
-    let base = games(&t[0], &t[1], 16, 6_000);
-    let qb = regular(&t[0], &base, Position::QB);
-    let rb = regular(&t[0], &base, Position::RB);
-    let te = regular(&t[0], &base, Position::TE);
-    let audibles = share(What::Freedom, 3);
-    let gap = share(What::RunFamily, 3);
-    let routes = share(What::Routes, 0);
-    let mut home = t[0].clone();
-    home.prep.keep.freedom = vec![(qb, 3)];
-    home.prep.keep.family = [0.0, 0.0, 1.0, 0.0];
-    home.prep.keep.release = vec![te];
-    home.prep.keep.qb_runs = -1;
-    let kept = games(&home, &t[1], 16, 6_000);
-    let (a0, a1) = (rate(&base, &audibles, qb), rate(&kept, &audibles, qb));
-    let (g0, g1) = (rate(&base, &gap, rb), rate(&kept, &gap, rb));
-    let (r0, r1) = (rate(&base, &routes, te), rate(&kept, &routes, te));
-    eprintln!("audibles {a0:.2} -> {a1:.2}; gap {g0:.2} -> {g1:.2}; routes {r0:.2} -> {r1:.2}");
-    assert!(a1 > 0.99, "full audibles on every snap: {a1:.2}");
-    assert!(g1 > g0 + 0.08, "the gap scheme: {g0:.2} -> {g1:.2}");
-    assert!(r1 > r0 && r1 > 0.99, "released on every dropback: {r0:.2} -> {r1:.2}");
-    let sneaks_or_more = kept
-        .iter()
-        .flat_map(|r| &r.stats.plays)
-        .filter(|p| p.offense == 0 && p.kind == PlayType::Run && p.carrier == Some(qb) && !p.scramble)
-        .filter(|p| usage::run_of(&p.call).is_some_and(crate::game::calling::qb_designed))
-        .count();
-    assert_eq!(sneaks_or_more, 0, "no designed runs");
+    let (mut g0s, mut g1s) = (0.0, 0.0);
+    for seed in 82..86 {
+        let t = synthetic_league(Level::NFL, 4, seed);
+        let base = games(&t[0], &t[1], 16, 6_000);
+        let qb = regular(&t[0], &base, Position::QB);
+        let rb = regular(&t[0], &base, Position::RB);
+        let te = regular(&t[0], &base, Position::TE);
+        let audibles = share(What::Freedom, 3);
+        let gap = share(What::RunFamily, 3);
+        let routes = share(What::Routes, 0);
+        let mut home = t[0].clone();
+        home.prep.keep.freedom = vec![(qb, 3)];
+        home.prep.keep.family = [0.0, 0.0, 1.0, 0.0];
+        home.prep.keep.release = vec![te];
+        home.prep.keep.qb_runs = -1;
+        let kept = games(&home, &t[1], 16, 6_000);
+        let (a0, a1) = (rate(&base, &audibles, qb), rate(&kept, &audibles, qb));
+        let (g0, g1) = (rate(&base, &gap, rb), rate(&kept, &gap, rb));
+        let (r0, r1) = (rate(&base, &routes, te), rate(&kept, &routes, te));
+        eprintln!("league {seed}: audibles {a0:.2} -> {a1:.2}; gap {g0:.2} -> {g1:.2}; routes {r0:.2} -> {r1:.2}");
+        assert!(a1 > 0.99, "full audibles on every snap: {a1:.2}");
+        assert!(r1 > r0 && r1 > 0.99, "released on every dropback: {r0:.2} -> {r1:.2}");
+        (g0s, g1s) = (g0s + g0 / 4.0, g1s + g1 / 4.0);
+        let sneaks_or_more = kept
+            .iter()
+            .flat_map(|r| &r.stats.plays)
+            .filter(|p| p.offense == 0 && p.kind == PlayType::Run && p.carrier == Some(qb) && !p.scramble)
+            .filter(|p| usage::run_of(&p.call).is_some_and(crate::game::calling::qb_designed))
+            .count();
+        assert_eq!(sneaks_or_more, 0, "no designed runs");
+    }
+    assert!(g1s > g0s + 0.05, "the gap scheme: {g0s:.2} -> {g1s:.2}");
 }
 
 #[test]
