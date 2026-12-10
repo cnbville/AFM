@@ -18,6 +18,7 @@ use crate::rng::{Rng, clamp};
 
 use super::front_office::{market, school};
 
+pub(crate) mod hot_seat;
 mod midseason;
 pub use midseason::SeatRead;
 pub(crate) mod pay;
@@ -326,6 +327,8 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
 pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     let year = w.year;
     let Some(job) = w.coaches[coach].job.take() else { return };
+    // A hot seat ends with the job.
+    hot_seat::clear(w, coach);
     let to = season_label(w, job.employer);
     // A decision you left open about him (keeping or letting him go) is settled: he is out.
     super::folk::settle_calls(w, coach);
@@ -1028,12 +1031,10 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
     if let Some((by, why)) = super::folk::persona::manner::offer_pull(w, c) {
         parts.push((by, why));
     }
-    // A seat getting hot: a way out before he is pushed.
+    // A seat getting hot: a way out before he is pushed (his own read of
+    // it, `hot_seat::feel`).
     if job.role == Role::HeadCoach {
-        let n = coach.recent.len();
-        let last = if n >= 1 { coach.recent[n - 1] } else { 0.0 };
-        let before = if n >= 2 { coach.recent[n - 2] } else { 0.0 };
-        let heat = clamp(-(1.5 * last + 0.7 * before) / 0.3, 0.0, 1.0);
+        let heat = hot_seat::feel(w, c);
         parts.push((0.03 * heat, "a way out before his seat got hot".to_string()));
     }
     // His own ambitions (update 2, G5): a homecoming, a revenge shot, a
@@ -1194,19 +1195,18 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
     let first = w.coaches[c].job.map_or(w.year, |j| j.first_season());
     let fresh = super::pro::owners::not_his(w, t, w.year, first);
     badness += super::pro::owners::NOT_HIS * fresh;
-    let patience = clamp(1.0 - 0.03 * (w.nfl[t].owner - 10.0), 0.6, 1.4);
+    let hurry = hot_seat::owner_hurry(w, t);
     let leash: f64 = match tenure {
         0 => 0.0,
         1 => 0.3,
         2 => 0.7,
         _ => 1.0,
     };
-    let p = clamp((badness - 0.1) * 3.2 * patience, 0.0, 0.9) * leash.max(fresh);
+    let p = clamp((badness - 0.1) * 3.2 * hurry, 0.0, 0.9) * leash.max(fresh);
     if w.rng.chance(p) {
         if market::spared(w, c, "fired") {
             return;
         }
-        midseason::clear_seat(w, t);
         leave(w, c, "fired");
         w.coaches[c].recent.clear();
         openings.push(Opening { employer: Employer::Nfl(t), role: Role::HeadCoach, prestige: 1.0 });
@@ -1236,7 +1236,7 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
     } else {
         // Kept after a year that nearly cost him the job: he starts the
         // next season on the hot seat, in public.
-        midseason::carry_seat(w, c, t, p);
+        hot_seat::carry(w, c, Employer::Nfl(t), p, false);
         pay::nfl_kept(w, c, last);
         for role in [Role::OffensiveCoordinator, Role::DefensiveCoordinator] {
             let p = clamp((0.42 - last) * 1.5, 0.0, 0.35);
@@ -2128,6 +2128,9 @@ fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<
             market::kept_teaching(w, s);
             let prestige = employer_prestige(w, Employer::HighSchool(s));
             openings.push(Opening { employer: Employer::HighSchool(s), role: Role::HeadCoach, prestige });
+        } else {
+            // Renewed: the school has backed you, and the fall's talk is over.
+            hot_seat::carry(w, c, Employer::HighSchool(s), 0.0, false);
         }
         return;
     }
@@ -2149,12 +2152,16 @@ fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<
         3 => 0.75,
         _ => 1.0,
     };
-    if w.rng.chance(0.5 * p_fire) {
-        leave(w, c, "fired");
-        w.coaches[c].recent.clear();
-        let prestige = employer_prestige(w, Employer::HighSchool(s));
-        openings.push(Opening { employer: Employer::HighSchool(s), role: Role::HeadCoach, prestige });
+    let p = 0.5 * p_fire;
+    if !w.rng.chance(p) {
+        // Kept: after a close call he starts the next season on the hot seat.
+        hot_seat::carry(w, c, Employer::HighSchool(s), p, false);
+        return;
     }
+    leave(w, c, "fired");
+    w.coaches[c].recent.clear();
+    let prestige = employer_prestige(w, Employer::HighSchool(s));
+    openings.push(Opening { employer: Employer::HighSchool(s), role: Role::HeadCoach, prestige });
 }
 
 /// How quick an FBS board is to fire, after the season and during it (minor
@@ -2348,6 +2355,13 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     if fire && market::spared(w, c, why) {
         fire = false;
     }
+    // Kept: on a prove-it year, or after a close call, he starts the next
+    // season on the hot seat; otherwise the athletic director has backed
+    // him (`hot_seat::carry`).
+    if !fire {
+        let proving = w.coaches[c].prove_it == Some(year);
+        hot_seat::carry(w, c, job.employer, if proving { 1.0 } else { p_fire }, proving);
+    }
     if fire {
         leave(w, c, why);
         w.coaches[c].recent.clear();
@@ -2386,7 +2400,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         && w.programs[p].fields_games(year)
         && !market::is_you(w, c)
     {
-        let hot = w.coaches[c].prove_it == Some(year) || (tenure >= 3 && wp2 < 0.4);
+        let hot = hot_seat::on(w, c);
         staff_review(w, p, last + 0.5 * before, hot, openings);
     }
     // A new contract: after a good year with two seasons or fewer left, or
@@ -2500,6 +2514,9 @@ pub(crate) fn in_season_firings(w: &mut World) {
     if !w.recording {
         return;
     }
+    // The athletic directors' reads first: a seat that goes hot today is a
+    // week from a firing.
+    hot_seat::college_week(w);
     let Some(cs) = w.college.as_ref() else { return };
     if !cs.started || cs.finished {
         return;
@@ -2528,11 +2545,11 @@ pub(crate) fn in_season_firings(w: &mut World) {
         if tenure < 2 || t.games() < 5 || t.win_pct() > 0.3 || t.vs_expectation() > -0.15 {
             continue;
         }
-        let coach = &w.coaches[c];
-        let hot = coach.prove_it.is_some() || coach.recent.last().is_some_and(|&r| r < -0.05);
-        if !hot {
+        // Only from a seat public a week or more (`hot_seat::ripe`).
+        if !hot_seat::ripe(w, c) {
             continue;
         }
+        let coach = &w.coaches[c];
         let buyout = coach.contract.map_or(0.0, |k| k.buyout(year));
         let money = super::finance::college::athletic_budget(w, p).unwrap_or_else(|| athletic_budget(prog))
             + prog.collective.boosters();
@@ -4212,7 +4229,6 @@ pub(crate) fn step_away_coach(w: &mut World, c: usize) {
         }
     };
     if let Some((t, record)) = in_season {
-        midseason::clear_seat(w, t);
         gone(w);
         midseason::name_interim(w, t, record);
         set_nfl_coaching(w);
