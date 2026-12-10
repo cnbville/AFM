@@ -14,14 +14,14 @@
 //! `read`; the shared parts (his stance on the card, a fair challenge, his
 //! asks, what he gives up, his wants, the line bank's facts, respect) work
 //! for any kind with a read. Filled so far: a coach on your staff when
-//! you're the head coach (lane LV1), and everyone else (lane LV9,
-//! `everyone`): your graduate assistants, analysts and quality-control
-//! coaches, your support staff, a coach on the same staff when you're an
-//! assistant, a candidate in an interview, coaches at other programs,
-//! high school coaches, a recruit's circle, other clubs' scouts, draft
-//! prospects, officials, compliance and another school's people hiring
-//! you. Recruits and transfers keep their offers line (`stakes::leverage`)
-//! until their lane folds it in here.
+//! you're the head coach (lane LV1), a reporter on your beat (lane LV8,
+//! `press`), and everyone else (lane LV9, `everyone`): your graduate
+//! assistants, analysts and quality-control coaches, your support staff, a
+//! coach on the same staff when you're an assistant, a candidate in an
+//! interview, coaches at other programs, high school coaches, a recruit's
+//! circle, other clubs' scouts, draft prospects, officials, compliance and
+//! another school's people hiring you. Recruits and transfers keep their
+//! offers line (`stakes::leverage`) until their lane folds it in here.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
@@ -35,10 +35,13 @@ use super::stakes::{self, Holdover};
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::folk::bonds::{self, Step};
+use crate::world::folk::cast::Role as CastRole;
 use crate::world::folk::claims::rooms::{self, Form};
 use crate::world::folk::persona::{coaching, review};
 use crate::world::folk::scene::{Kind as SceneKind, Scene};
 use crate::world::folk::{Team, facts};
+
+pub mod press;
 
 /// How strong a hand is: his case alone (`Leverage::case`) or everything
 /// together (`Leverage::hand`).
@@ -123,7 +126,8 @@ pub enum Decides {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Frame {
     /// His job or his standing, yours (or your boss's) to decide: a coach,
-    /// a junior or a support head on your staff.
+    /// a junior or a support head on your staff. The press keeps this
+    /// card's words too; its stance is its own (`press::stance`).
     Job,
     /// Something he's after that you decide, or that takes you both: a job
     /// on your staff, a place on your club's board, your word on a kid.
@@ -246,8 +250,11 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
         // A junior post, or a coach on the same staff when you're an
         // assistant, is everyone else's (lane LV9).
         (Them::Coach(c), Kind::Staff) => staff(w, s, c).or_else(|| super::everyone::read(w, s, him, Kind::Staff)),
+        (Them::Cast(r, term), Kind::Outside) if r.role == CastRole::Reporter => press::read(w, s, r, term),
         // Lane LV9: everyone else. A reporter is the press's (LV8).
-        (Them::Cast(..), k @ (Kind::Staff | Kind::Circle | Kind::OtherScout | Kind::Outside)) if !matches!(him, Them::Cast(r, _) if r.role == crate::world::folk::cast::Role::Reporter) => {
+        (Them::Cast(r, _), k @ (Kind::Staff | Kind::Circle | Kind::OtherScout | Kind::Outside))
+            if r.role != CastRole::Reporter =>
+        {
             super::everyone::read(w, s, him, k)
         }
         (
@@ -697,6 +704,9 @@ impl Leverage {
     /// How he carries himself, by his hand and whether the stake is on the
     /// line now, coloured by his makeup (never what his hand is).
     pub fn stance(&self, m: &Makeup) -> String {
+        if press::is(self) {
+            return press::stance(self, m);
+        }
         match self.frame {
             Frame::Job => {}
             Frame::After => return self.after(m),

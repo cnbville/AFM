@@ -112,6 +112,9 @@ const BANKS: &[&str] = &[
     // Ground's scenes (lane G5): a high school coach greeting you in his
     // office and on the phone.
     include_str!("../../../data/lines/ground.txt"),
+    // The kids who reach out to you (national recruiting NR7): the Monday
+    // letter from the staffer who sorted their film.
+    include_str!("../../../data/lines/reached_out.txt"),
     // The press's questions by what they ask, each angle with your answers
     // in its own words (thread "Fix talk options that ignore the question",
     // 2026-11-28; `tools/linebank/angles.py`).
