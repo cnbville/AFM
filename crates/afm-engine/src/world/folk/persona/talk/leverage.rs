@@ -14,7 +14,9 @@
 //! `read`; the shared parts (his stance on the card, a fair challenge, his
 //! asks, what he gives up, his wants, the line bank's facts, respect) work
 //! for any kind with a read. Filled so far: a coach on your staff when
-//! you're the head coach. Recruits and transfers keep their offers line
+//! you're the head coach, and a booster or a booster club's president
+//! talking with you as his team's head coach (lane LV7, `booster`).
+//! Recruits and transfers keep their offers line
 //! (`stakes::leverage`) until their lane folds it in here.
 //!
 //! The words are his own, in the second person, with only numbers he'd
@@ -44,7 +46,7 @@ pub enum Hand {
 }
 
 impl Hand {
-    fn of(sum: f32, bar: f32) -> Hand {
+    pub(super) fn of(sum: f32, bar: f32) -> Hand {
         if sum <= -bar {
             Hand::Weak
         } else if sum >= bar {
@@ -210,6 +212,7 @@ pub const REASONS: usize = 3;
 pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
     match (him, makeup::kind(w, him)) {
         (Them::Coach(c), Kind::Staff) => staff(w, s, c),
+        (Them::Cast(r, term), Kind::Booster) => super::booster::read(w, s, r, term),
         _ => None,
     }
 }
@@ -246,11 +249,11 @@ fn staff(w: &World, s: Option<&Scene>, c: usize) -> Option<Leverage> {
     Some(Leverage { him: Them::Coach(c), stake, decides: Decides::You, on_the_line, case: case_hand, hand, factors: f })
 }
 
-fn sum(f: &[Factor], part: Option<Part>) -> f32 {
+pub(super) fn sum(f: &[Factor], part: Option<Part>) -> f32 {
     f.iter().filter(|x| part.is_none_or(|p| x.part == p)).map(|x| x.by).sum()
 }
 
-fn push(f: &mut Vec<Factor>, part: Part, by: f32, words: impl Into<String>) {
+pub(super) fn push(f: &mut Vec<Factor>, part: Part, by: f32, words: impl Into<String>) {
     f.push(Factor { part, by, words: words.into() });
 }
 
@@ -606,7 +609,9 @@ impl Leverage {
         let record: Vec<&str> =
             self.factors.iter().filter(|x| x.part == Part::Case).map(|x| x.words.as_str()).collect();
         if !record.is_empty() {
-            out.push(format!("Your record here, as it stands: {}", record.join("; ")));
+            // A booster's case is his standing with you, not a record.
+            let head = super::booster::case_head(self).unwrap_or("Your record here, as it stands");
+            out.push(format!("{head}: {}", record.join("; ")));
         }
         let mut good: Vec<&Factor> = self.factors.iter().filter(|x| x.part != Part::Case && x.by > 0.0).collect();
         good.sort_by(|a, b| b.by.total_cmp(&a.by));
@@ -629,6 +634,9 @@ impl Leverage {
     /// How he carries himself, by his hand and whether the stake is on the
     /// line now, coloured by his makeup (never what his hand is).
     pub fn stance(&self, m: &Makeup) -> String {
+        if let Some(x) = super::booster::stance(self, m) {
+            return x;
+        }
         let base = match (self.on_the_line, self.hand) {
             (true, Hand::Weak) => {
                 "Your hand is weak, and you know it. So you own your numbers first, plainly and specifically, with no excuses and without blaming the players, the last staff or the schedule. Then you show him exactly what you'd change: in your scheme, your staff, how you teach, what the film showed you. You ask what he needs from you, and you'd take less to stay: less pay or a short deal. You never lecture him, test him or tell him what he should do: he's the one deciding"
@@ -698,19 +706,23 @@ impl Leverage {
 /// his pride, his job, his career or his scheme while his case is weak, or
 /// even with something in it against him; a doubt on what he just told you
 /// while his case is weak and his job is on the line; his job named as on
-/// the line while it truly is. A challenge his numbers don't back (a man
-/// with no record here has nothing to back it), and any insult, stays as
-/// the ear heard it.
+/// the line while it truly is. A booster's work is what he wants for his
+/// money, and his stake his pass (`booster::stake_want`). A challenge his
+/// numbers don't back (a man with no record here has nothing to back it),
+/// and any insult, stays as the ear heard it.
 pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
     let Some(l) = lev.filter(|l| l.him == h.on && l.case != Hand::Strong) else { return h.clone() };
     let backed = l.case == Hand::Weak || l.factors.iter().any(|x| x.part == Part::Case && x.by < 0.0);
     let want = |k: u8| wants.get(k as usize).map(|x| x.kind);
     let work = match h.item {
         Item::Pride => true,
-        Item::Want(k) => matches!(want(k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme)),
+        Item::Want(k) => {
+            matches!(want(k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme | WantKind::Booster(_)))
+        }
         _ => false,
     };
-    let job = matches!(h.item, Item::Want(k) if want(k) == Some(WantKind::Security));
+    let job = matches!(h.item, Item::Want(k)
+        if want(k).is_some_and(|x| x == WantKind::Security || super::booster::stake_want(l, x)));
     let fair = match h.how {
         How::Doubted if h.item == Item::HisWord => l.case == Hand::Weak && l.on_the_line,
         How::Doubted | How::Stung => work && backed,
@@ -752,9 +764,18 @@ pub fn respect(w: &World, him: Them) -> Respect {
         return Respect::Boss;
     }
     let amateur = matches!(Team::seat(w), Some(Team::College(_) | Team::High(_)));
+    // A booster is the college and high school game's own (lane LV7): he
+    // respects the head coach the way it does, however much he gives.
     let inside = matches!(
         kind,
-        Kind::Staff | Kind::Player | Kind::Recruit | Kind::Transfer | Kind::Family | Kind::HsCoach | Kind::Circle
+        Kind::Staff
+            | Kind::Player
+            | Kind::Recruit
+            | Kind::Transfer
+            | Kind::Family
+            | Kind::HsCoach
+            | Kind::Circle
+            | Kind::Booster
     );
     if amateur && inside { Respect::Deep } else { Respect::Professional }
 }
