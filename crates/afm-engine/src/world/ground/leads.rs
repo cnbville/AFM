@@ -8,6 +8,9 @@
 //!   (`news`);
 //! - a tip with tape from a trainer, a 7v7 man, an alum or a coach
 //!   (`folk/tips.rs`);
+//! - your players from away, back from a break with names from home: his
+//!   old school, his old 7v7 team, his brother (national recruiting lane
+//!   NR5, `from_away.rs`);
 //! - the camp walk-up, a kid who pops off another kid's tape;
 //! - the paper: box scores, track results, all-state lists and other
 //!   staffs' offers, which reach everyone at once.
@@ -60,6 +63,9 @@ pub enum How {
     Tape,
     /// The paper: everyone read it the same day.
     Paper,
+    /// One of your players from away named him: a kid from his old school,
+    /// his old 7v7 team or his family (national recruiting lane NR5).
+    Player,
     /// You picked him out yourself, in person (a school's weight room, your
     /// camp's stations: lane G5's scenes).
     Seen,
@@ -76,6 +82,7 @@ impl How {
             How::Camp => "camp",
             How::Tape => "tape",
             How::Paper => "paper",
+            How::Player => "player",
             How::Seen => "seen",
         }
     }
@@ -90,6 +97,7 @@ impl How {
             How::Camp => "walked up at your camp",
             How::Tape => "popped off another kid's tape",
             How::Paper => "the paper",
+            How::Player => "one of your players, from back home",
             How::Seen => "you saw him yourself",
         }
     }
@@ -478,6 +486,9 @@ fn teller(w: &World, who: Who) -> (f64, f64, f64) {
         A::Exposure => 0.5,
         A::Leavers => 0.4,
         A::Graduates => 0.2,
+        // Your player pushes his old teammates and his family, short of a
+        // family's love for its own son (lane NR5, build's pick).
+        A::Teammates => 0.7,
     };
     (m.eye as f64, m.straight as f64, push)
 }
@@ -492,7 +503,7 @@ fn lean(w: &World, prog: usize, who: Who) -> f64 {
 
 /// What he says a kid measures and runs: the truth, shaded his way, and
 /// blurred by his eye.
-fn numbers(w: &World, prog: usize, who: Who, i: usize, salt: u64) -> (f32, f32) {
+pub(crate) fn numbers(w: &World, prog: usize, who: Who, i: usize, salt: u64) -> (f32, f32) {
     let p = &w.people[i];
     let id = p.player.id as u64;
     let (eye, _, _) = teller(w, who);
@@ -526,7 +537,7 @@ impl Said {
 /// eye's miss, the better one's claim, a level up when he leans. A
 /// projection needs a true reason to give; None below the floor (he
 /// doesn't call).
-fn claim(w: &mut World, prog: usize, who: Who, i: usize, salt: u64) -> Option<Said> {
+pub(crate) fn claim(w: &mut World, prog: usize, who: Who, i: usize, salt: u64) -> Option<Said> {
     use crate::world::folk::tips;
     let level = tips::rank(w.programs[prog].division);
     let (eye, _, _) = teller(w, who);
@@ -556,7 +567,7 @@ fn claim(w: &mut World, prog: usize, who: Who, i: usize, salt: u64) -> Option<Sa
     Some(Said { claim: cl, projected, raw, why })
 }
 
-fn class_word(w: &World, class_of: i32) -> &'static str {
+pub(super) fn class_word(w: &World, class_of: i32) -> &'static str {
     match class_of - w.dates.season {
         1 => "senior",
         2 => "junior",
@@ -639,7 +650,7 @@ fn list_words(
 
 /// The man of yours who works a kid: the area man for his state, else his
 /// position coach.
-fn man_for(w: &World, prog: usize, i: usize) -> Option<u32> {
+pub(super) fn man_for(w: &World, prog: usize, i: usize) -> Option<u32> {
     crate::world::scouting::dept::recruiter_for(w, prog, i)
         .or_else(|| crate::world::scouting::dept::evaluator_for(w, prog, i))
         .map(|c| c as u32)
@@ -1126,8 +1137,9 @@ impl Board {
 }
 
 /// Each day for your seat: the news reaching you, Monday's look at what
-/// happened to the kids you follow, the leads that ended or went cold, your
-/// finds, and the tellers' words that settled (lane DL1).
+/// happened to the kids you follow, the leads that ended or went cold, the
+/// names your players from away bring back (lane NR5), your finds, and the
+/// tellers' words that settled (lane DL1).
 pub(crate) fn day(w: &mut World, d: Date) {
     let Some(prog) = seat(w) else { return };
     if d.weekday() == crate::calendar::Weekday::Mon {
@@ -1135,6 +1147,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     news::deliver(w, prog, d);
     ends(w, prog, d);
+    super::from_away::day(w, prog, d);
     super::finds::day(w, prog, d);
     projection::settle(w, prog, d);
     super::window::day(w, prog, d);
@@ -1142,7 +1155,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
 
 /// What ended a kid's lead today, if anything did: he signed, left high
 /// school, committed, has a fourth star, or you offered him.
-fn end_of(w: &World, prog: usize, p: &crate::world::Person, d: Date) -> Option<Closed> {
+pub(crate) fn end_of(w: &World, prog: usize, p: &crate::world::Person, d: Date) -> Option<Closed> {
     let close = |why, on, to: Option<usize>| {
         Some(Closed { why, on, at: d, to: to.map(|t| t as u32), by: None, said: String::new() })
     };

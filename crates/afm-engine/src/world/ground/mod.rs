@@ -44,6 +44,7 @@ pub mod campaign;
 pub mod card;
 pub mod favors;
 pub mod finds;
+pub mod from_away;
 pub mod jobs;
 pub mod leads;
 pub mod memory;

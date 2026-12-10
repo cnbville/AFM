@@ -340,6 +340,7 @@ pub fn who_code(who: Who) -> u64 {
         Who::Counselor(h) => (4, h as u64),
         Who::Family(k) => (5, k as u64),
         Who::Prep(k) => (6, k as u64),
+        Who::Player(id) => (7, id as u64),
     };
     t << 56 | v
 }
@@ -353,6 +354,7 @@ pub fn who_of(code: u64) -> Option<Who> {
         4 => Who::Counselor(v as u32),
         5 => Who::Family(v as u32),
         6 => Who::Prep(v as u16),
+        7 => Who::Player(v as u32),
         _ => return None,
     })
 }

@@ -1839,8 +1839,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 v.push(Discipline);
             }
             // A back or a tight end a man defender is on: his route running
-            // sets how close the man stays (`man_lag`).
-            if matches!(pos, Position::RB | Position::TE | Position::WR) && r.coverage_man {
+            // sets how close the man stays (`man_lag`). In a man call the
+            // man on a back can blitz or drop to a zone, so it shows where a
+            // defender had him (`PlayRecord::manned`; plays kept before it
+            // guess from the call).
+            let manned = if r.manned.is_empty() { r.coverage_man } else { r.manned.contains(&me) };
+            if matches!(pos, Position::RB | Position::TE | Position::WR) && r.coverage_man && manned {
                 v.push(RouteRunning);
             }
             v
