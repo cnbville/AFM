@@ -645,6 +645,7 @@ fn promise_words(p: &Promise, v: Voice) -> String {
         PromiseKind::Help(_) => "help, a starter added before the opener".into(),
         PromiseKind::Captain => format!("that {} be a captain", v.hed()),
         PromiseKind::Work(k) => format!("{} for {}", crate::world::folk::talks::work_words(k), v.him()),
+        PromiseKind::Parts => you_words(&p.words(), v),
     }
 }
 
