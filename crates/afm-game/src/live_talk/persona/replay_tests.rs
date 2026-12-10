@@ -168,6 +168,13 @@ fn script(facet: &str) -> &'static str {
         "oc" => {
             "I've watched the tape from last season. The offense wasn't good enough.|So convince me to let you stay OC.|Why did the run game fall apart late in the year?|What would you change with this group?|I'm letting you go. I appreciate what you did here."
         }
+        // Cain's holdover defensive coordinator (2026-12-09, leverage lane
+        // LV1), word for word: two seasons, 9-16, 38 points a game given up,
+        // his deal ending. "Any coach in this position should offer their
+        // first born to stay or at least give me a damn good reason."
+        "mcneil" => {
+            "How do you justify your 9-16 record ? or the fact that you gave up fucking 38 points a game.|that's too vague, i think you're underestimating how bad 38 points per game is|I'm not judging the room, i'm judging you, the DC"
+        }
         // Cain's five talks (2026-11-19, talk replies lane A): what each
         // should now get right.
         // A promise that his place wouldn't change, then "you'll be the
@@ -422,6 +429,12 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             ok(&mut g, "people_scene", json!({ "id": sid }));
             Some((g, sid))
         }
+        "mcneil" => {
+            let (mut g, _, _) = game("replay-mcneil", true);
+            let (_, sid) = super::leverage_tests::mcneil(&mut g, (4, 8), 456)?;
+            ok(&mut g, "people_scene", json!({ "id": sid }));
+            Some((g, sid))
+        }
         "sanders" | "lampkins" | "lampkins_work" => {
             use afm_engine::world::folk::talks::{Promise, PromiseKind, PromiseTo};
             let (mut g, _, him) = game(&format!("replay-{facet}"), true);
@@ -549,6 +562,7 @@ const FACETS: &[&str] = &[
     "veteran",
     "senior",
     "oc",
+    "mcneil",
     "team",
     "staff",
     "doctor",

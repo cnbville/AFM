@@ -93,6 +93,7 @@ pub(crate) mod recruiting;
 pub mod road_marks;
 pub mod sandbox;
 pub mod schedule;
+pub mod schedule_share;
 pub mod school_choice;
 pub mod scoreboard;
 pub mod scouting;

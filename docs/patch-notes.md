@@ -8,6 +8,193 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.891 (10 Dec, shipped): backs' yards after contact: the back's own skill counts in the tackle fight (PR #944), people name the projection (developer's loop lane DL1) (PR #955), NFL front offices hear their coaches before free agency (logic lane L4) (PR #949)
+**TLDR:** 3 changes ship together. Running backs now win their fights after contact on their own legs, balance and power. A tough back breaks tackles week after week, whoever blocks for him. The people on your ground now tell you about the kid who will be good, not only the kid who is good today, and they tell you why. Plus 1 more below.
+- Backs' yards after contact: the back's own skill counts in the tackle fight (PR #944): Running backs now win their fights after contact on their own legs, balance and power. A tough back breaks tackles week after week, whoever blocks for him.
+- A back's yards after first contact now depend on his own leg drive, balance, strength and elusiveness as much as on the tackler's skill. (PR #944)
+- Backs who break tackles keep breaking them from game to game, as real ones do. (PR #944)
+- Receivers and returners fight the same way after the catch, so a strong, balanced receiver gains more after it. (PR #944)
+- People name the projection (developer's loop lane DL1) (PR #955): The people on your ground now tell you about the kid who will be good, not only the kid who is good today, and they tell you why.
+- A high school coach, trainer or 7v7 man can put a raw kid on his list for what he'll become, and says why: he grew two inches, his frame will carry more, he barely played, he's new to the spot, he runs track. (PR #955)
+- Their word on these kids settles years later, and your staff tells you who was right. (PR #955)
+- The kids you notice in a weight room or at your camp's stations now include the ones still growing into themselves. (PR #955)
+- NFL area scouts now flag the senior who'll be a better player at 24 than he is today. (PR #955)
+- NFL front offices hear their coaches before free agency (logic lane L4) (PR #949): NFL clubs now listen to their coaches before free agency. Veterans the staff won't keep are released in the spring, so more real names reach the market when the league year opens.
+- Clubs release the men their coaches have moved on from before free agency, when letting him go frees real cap room. (PR #949)
+- Cheap depth players stay through camp and face the August cut, as on real clubs. (PR #949)
+- Clubs no longer restructure a deal to find room for a man they plan to release. (PR #949)
+- Cap cuts count room the way the offseason books do, so clubs clear what they need. (PR #949)
+- Every club makes its spring and cutdown calls on the same morning, against the same league. (PR #949)
+- Look at: your backs' yards after contact and broken tackles in the season stats, against a back of the same overall without his leg drive. (PR #944) a coach's list on a school visit, and the "A projection" tag on a lead card. (PR #955) the free agents on the day the league year opens. (PR #949)
+- Docs and tooling merged too, no game change: Backs' yards after contact leaves the agreed-not-built queue (PR #960).
+
+## 0.2.888 (10 Dec, shipped): mentoring day lane CD2: the check-in (PR #934), NFL front offices read their coaches' calls at the cutdown (logic lane L4) (PR #930), prestige drift: past facilities read at 2025's level (logic lane L2) (PR #935), and 10 more
+**TLDR:** 13 changes ship together. The people in your building are now people you can stop for: a quick word with a player where you are costs none of your week's talk hours and slowly builds the bond. NFL front offices now listen to their coaches at the cutdown, so who makes the 53 reflects what the position coaches see, not only the GM's desk. Plus 11 more below.
+- Mentoring day lane CD2: the check-in (PR #934): The people in your building are now people you can stop for: a quick word with a player where you are costs none of your week's talk hours and slowly builds the bond.
+- Stopping for a moment at a stop opens a short talk on the spot, up to four lines, at no talk hour. (PR #934)
+- A check-in counts toward his bond, and showing up when something hard happened to him counts as being there. (PR #934)
+- A word about class can lift a struggling student's grades a little each term. (PR #934)
+- Players close to you drop by your office just to talk, and a player you keep walking past while you stop for his teammates slowly loses trust. (PR #934)
+- NFL front offices read their coaches' calls at the cutdown (logic lane L4) (PR #930): NFL front offices now listen to their coaches at the cutdown, so who makes the 53 reflects what the position coaches see, not only the GM's desk.
+- Every club's coaches give their calls before the cutdown, and a man they'd release is more likely to go. (PR #930)
+- Where the head coach has the final say, his staff's word counts for more. (PR #930)
+- Your staff's suggested cut now matches the calls your coaches gave you in the cutdown meeting. (PR #930)
+- Prestige drift: past facilities read at 2025's level (logic lane L2) (PR #935): College programs' standing now holds steady through the world's history instead of creeping up, so the names you inherit in 2026 grew the way real ones did.
+- A school's facilities in past seasons are judged against the buildings of their own day. (PR #935)
+- Program prestige no longer rises across the whole country over the history. (PR #935)
+- The present day's facilities and prestige are unchanged. (PR #935)
+- One stored hot seat for every head coach at every level (PR #921): A coach's hot seat is now one thing the whole world agrees on, at every level. When your boss puts you on it you hear it first, and the press, your players and recruits all ask about the same seat.
+- College athletic directors and high school principals now put a head coach on the hot seat in public before they can fire him during the season, as NFL owners do. (PR #921)
+- A coach kept after a close call starts the next season on the hot seat; one his boss backs is safe. (PR #921)
+- The press, players, recruits, the news and the stories only talk about a seat that is really hot. (PR #921)
+- An owner's patience is one trait: the same owner judges his coach and his general manager the same way. (PR #921)
+- Feed the best receiver at the real share (realism audit item 8) (PR #936): Star receivers now get the ball like real ones. A team's best target draws his real share of the throws, so true number one receivers put up the seasons they should.
+- The quarterback looks to his best receiver first as often as real offenses do. (PR #936)
+- Each receiver, tight end and back is judged against the men in his own league, so a tight end is no longer the go-to target more often than in real football. (PR #936)
+- Top receivers' yards and catches now lead their team by real margins. (PR #936)
+- Record C15's paid exits as infractions (IF1 follow-up) (PR #939): A smaller school's offer of its star now tells you when the deal crosses the NIL rules.
+- When a friend at a smaller school offers you his star for a premium on the kid's NIL deal, the deal now says it breaks the rules and who knows about it. (PR #939)
+- The game now records those deals, yours and other schools', so later investigations can find them. (PR #939)
+- A buyout, a first call or a release from his school stays a clean deal, as it is in real life. (PR #939)
+- The coach's day on screen: where you are, check-ins, and Next for you for a close man's hard moment (mentoring day lane CD3) (PR #945): Every stop of your day now shows where you are and who is around you, with what people noticed about your players and a Check in on each. Next for you now stops when a player close to you is going through something hard.
+- The stop card names the place you are, who is around and up to three things people noticed about your players, each with who told you. (PR #945)
+- Check in on any of them right there: a short talk that costs no talk hour. (PR #945)
+- Next for you stops for a death in the family, a sick parent or a long injury of a man who trusts you, until you have been there for him. (PR #945)
+- Closed the card too soon? Click the date in the top bar to open it again. (PR #945)
+- A program's name weighs who it played: each season read against its schedule (PR #943): A college program's name now grows from who it beat, not only how often it won. An unbeaten season in a weak conference still builds a name, just less than a great season in the SEC or Big Ten.
+- Each season is judged against the schedule a team played, the way real rankings weigh it. (PR #943)
+- Group of 5 programs no longer build a Power 4 name from winning records alone. (PR #943)
+- Power 4 programs that win against strong schedules keep their standing with recruits and fans. (PR #943)
+- The gap between the conferences now looks like real college football's. (PR #943)
+- Updates bring only what changed: a 4 MB patch, not the whole 122 MB app (lane L7) (PR #940): From the next update on, AFM downloads only what changed, about 4 MB instead of the whole 122 MB app, so a new version is in place in seconds.
+- An update brings only the changes since your version, made for your Mac's chip. (PR #940)
+- The update bar says "only the changes" while it comes down. (PR #940)
+- If your version is more than about a day and a half old, or anything goes wrong, the whole app comes down as before. (PR #940)
+- Every update is still checked against the game's own signature before anything is installed. (PR #940)
+- Air yards are where the target stood, not where the ball came down (engine gaps item 26) (PR #922): no summary in the PR
+- Infractions lane IF2: acts come from people (PR #941): The football world now bends the rules the way real people do: boosters, coaches, players, families, agents and front offices cross the line by their own character, the pressure on them and what their era allows.
+- A school's own donors can start paying recruits under the table, and they come and go with their honesty, a hot seat and rivals who pay. (PR #941)
+- NIL-era deals, tampering with transfers, agents' early money and early free agent talks now happen across the world too, hidden for now. (PR #941)
+- Staffs also make honest mistakes, more often under a careless head coach. (PR #941)
+- Players can take extra benefits or bet on games, more once sports betting went legal. (PR #941)
+- From 2027 the NCAA may vote in an engagement period and a tougher tampering standard. (PR #941)
+- Judge the develop goal on the young men who grew (logic lane L3) (PR #948): When your boss asks you to develop the young players, he now really checks: the young men you start the season with must grow faster than young players like them elsewhere.
+- He counts the young men on your roster on the eve of the first game. (PR #948)
+- Each one is compared with players his age at your level who started the year near him. (PR #948)
+- Half of them or more growing faster meets the goal; young men you let go count against you. (PR #948)
+- The scoreboard shows how many are growing and keeps the count he judged after the review. (PR #948)
+- Minor bugs 425 and 426: a new career's first morning (PR #947): A new career starts clean: your first inbox holds only what is new, and your squad already shows next season's class years on your first morning.
+- Your first inbox no longer fills with old letters from high school coaches and families dated back to the fall. (PR #947)
+- Your Ground leads start with what you find yourself, not the old staff's fall trips. (PR #947)
+- No "slipping" warnings about high schools on your very first morning. (PR #947)
+- Class years, seasons left and who is out of eligibility are right from your first morning instead of 2 January. (PR #947)
+- Value tables measured again: FBS, FCS, NFL, HS on engine ab2c1eb [skip ci]
+- Look at: the moments on your stop card once the check-in button arrives with the next update. (PR #934) the roster meeting before the cutdown, then your staff's suggested cut. (PR #930) a program's prestige history on its page. (PR #935)
+- Docs and tooling merged too, no game change: Handoff: every agreed item that hasn't started (audit) (PR #946); Mentoring day CD3 leaves the agreed-not-built queue (PR #951).
+
+## 0.2.875 (10 Dec, shipped): talks: every press, boss and parents' question gets its own answers (logic lane L5) (PR #925), NIL medians on true roles: a non-starter's revenue share reads the starters' curve (PR #924), NFL owners as people: deaths, heirs, estates and sales (logic lane L1) (PR #933), and 2 more
+**TLDR:** 5 changes ship together. Press conferences, the boss's meetings and the parents' night now answer the question you were actually asked, across thousands more questions. College backups and rotation players are now paid like real Power 4 programs pay them, so your revenue share spreads across the roster the way it does in real life. Plus 3 more below.
+- Talks: every press, boss and parents' question gets its own answers (logic lane L5) (PR #925): Press conferences, the boss's meetings and the parents' night now answer the question you were actually asked, across thousands more questions.
+- Reporters ask about the whole range again: the play calling, the depth behind a hurt player, the staff, the young players, the officials and more. (PR #925)
+- Each answer on offer speaks to that question, and still keeps its usual effect. (PR #925)
+- Injury, trouble and midseason answers still state the real facts first, then answer the question. (PR #925)
+- The boss's season review and goals meeting answer his actual question too. (PR #925)
+- NIL medians on true roles: a non-starter's revenue share reads the starters' curve (PR #924): College backups and rotation players are now paid like real Power 4 programs pay them, so your revenue share spreads across the roster the way it does in real life.
+- A player who didn't start is paid by how well he played, how much he played and the year he is growing into. (PR #924)
+- Rotation players earn half of what a starter playing at their level would, backups two fifths. (PR #924)
+- Power 4 medians by position now sit near the real College Sports Commission figures. (PR #924)
+- NFL owners as people: deaths, heirs, estates and sales (logic lane L1) (PR #933): NFL clubs now change hands like real ones. Owners grow old and die, families take over, estates sell, and a new owner often brings in his own general manager and head coach.
+- Every owner has an age and a family, and the boss you talk to is the owner on the club's books. (PR #933)
+- When an owner dies, his son, daughter or wife takes over, or his estate sells the club. (PR #933)
+- Owners sell their clubs, and the Packers' board elects a new president when the old one retires. (PR #933)
+- A new owner gives the coach and general manager he inherited less time. (PR #933)
+- Realism audit item 19: the FBS home edge and finals by 3 and 7 (PR #937): College seasons look more like real ones: big programs buy home games from smaller schools instead of filling up on power matchups, and close games land on 3 and 7 more often.
+- Power conference teams now play a real non-conference slate: about one FCS visitor, one or two power opponents and a bought home game against a smaller school. (PR #937)
+- Home teams win non-conference games about as often as real. (PR #937)
+- Field goals and extra points are blocked about as rarely as in real football. (PR #937)
+- College coaches go for two about as often as real college coaches. (PR #937)
+- Refit the race odds for FBS quarterbacks and defensive backs (engine gaps item 28) (PR #928): New worlds' college quarterback rooms and defensive backfields now look more like real rosters.
+- Defensive back rooms at the top level have the mix real rosters have. (PR #928)
+- Quarterback rooms no longer lean the wrong way. (PR #928)
+- Only new worlds change; your saves stay as they are. (PR #928)
+- Look at: your next weekly press conference after a game. (PR #925) your NIL desk's roster split on July 1. (PR #924) the news for owner deaths and club sales, and your owner on the money page. (PR #933)
+
+## 0.2.870 (10 Dec, shipped): every high school boy can transfer for real reasons (high school differences lane HS3) (PR #903), kickoff legs and short returns: the leg by level, the hang, the NFHS touchback, the NFL's standing start, the wall and the returner on the move (PR #904), the passer's eyes stay on the man he decided on (engine gaps item 15) (PR #906), and 15 more
+**TLDR:** 18 changes ship together. High school players now change schools the way real ones do, so rosters shift every year and you can win or lose a kid in the summer. Kickoffs now play out like real ones at every level. High school kickers can't boom it like college kickers, and a short kick gets a real return instead of being smothered. Plus 16 more below.
+- Every high school boy can transfer for real reasons (high school differences lane HS3) (PR #903): High school players now change schools the way real ones do, so rosters shift every year and you can win or lose a kid in the summer.
+- A family that moves takes its son to the high school at its new home, sometimes in another state. (PR #903)
+- A player stuck behind a starter may leave for a nearby school where he would start, most often as a senior. (PR #903)
+- Strong programs pull good players by how good they are, not only the very best. (PR #903)
+- A starter may follow his old coach to a new school, and a suspended player may start over somewhere new. (PR #903)
+- Each state's transfer rule still decides who sits out. (PR #903)
+- Kickoff legs and short returns: the leg by level, the hang, the NFHS touchback, the NFL's standing start, the wall and the returner on the move (PR #904): Kickoffs now play out like real ones at every level. High school kickers can't boom it like college kickers, and a short kick gets a real return instead of being smothered.
+- High school kickoffs come down where real ones do, and fewer go into the end zone. (PR #904)
+- A high school kick into the end zone is a touchback, as in the real rule book. (PR #904)
+- Returners field short kicks on the run, and their blockers meet the coverage in front of them. (PR #904)
+- Older NFL seasons' kick coverage starts from a standing start, as their rules required. (PR #904)
+- College returns from the end zone count from the goal line, as official stats do. (PR #904)
+- The passer's eyes stay on the man he decided on (engine gaps item 15) (PR #906): Defenders now read a quarterback's eyes on the man he is actually throwing to, so passing plays come out more honest.
+- Once a quarterback decides on a throw, his eyes stay on that receiver until the ball is out. (PR #906)
+- Zone defenders who read his eyes now drift toward the real target, not the next man in his progression. (PR #906)
+- Slightly fewer yards a pass and a few more interceptions, closer to real football. (PR #906)
+- Fouls on kick plays: drawn from the blocks, with real enforcement (engine gaps item 21) (PR #896): Punts, field goals and extra points now draw the flags real kicks do, straight from the battles on the play, and the officials enforce them the way each level's rule book says.
+- A punt protector who gets beaten can hold, and a rusher who comes late can run into or rough the punter or kicker. (PR #896)
+- The man over the long snapper can be flagged for roughing him. (PR #896)
+- Gunners get held at the line on every punt, not only on returns, and the flag comes off where the kick ended. (PR #896)
+- Offside at a kick's snap is a live-ball foul: the kicking team can take the play or the yards. (PR #896)
+- Blocked punts are back down to a real rate. (PR #896)
+- Receiver separation: defenders drive to the catch point, the receiver fights for the ball (engine gaps item 14) (PR #911): Defenders now close on the ball the way real ones do, so tight windows stay tight and receivers have to win at the catch point.
+- Defenders break on a thrown ball at full speed and arrive with it instead of pulling up short. (PR #911)
+- More throws are contested, close to what real NFL charting shows. (PR #911)
+- A receiver fights for a ball when a defender jumps in front of him, so clean picks on tight coverage are rarer. (PR #911)
+- Short throws get broken up more often. (PR #911)
+- Good route runners get open more often than before. (PR #911)
+- Infractions lane IF0: the rule book by level and era, the real targets and infractions_check (PR #909): no summary in the PR
+- Ineligible downfield on play action: a line that shows the run (engine gaps item 24) (PR #908): Play action now looks like a run up front, so the boot's linemen climb to the second level and sometimes drift too far downfield for a flag.
+- On a play fake, a lineman with nobody to block steps up as if it were the run. (PR #908)
+- On a bootleg the line shows the run away from the roll before it helps. (PR #908)
+- Ineligible man downfield now comes on boots and play action, not just RPOs and screens. (PR #908)
+- A smart lineman stays behind the limit more often. (PR #908)
+- Goal-line passing: receivers stop at the end line, no catches out of bounds (engine gaps item 13) (PR #912): Throws into the end zone now play like real ones. Fades and corners near the goal line are fair contests at the back pylon.
+- Receivers stop at the back line of the end zone instead of running out of it. (PR #912)
+- A catch made out of bounds no longer counts, and defenders can still break it up or pick it off. (PR #912)
+- Corner routes near the goal line break toward the pylon at the right depth. (PR #912)
+- End zone throws are contested about as often as in the NFL. (PR #912)
+- High school staffs and strength programs differ (high school differences lane HS4) (PR #907): High schools now differ in who coaches the boys: big programs have a coach in every room and often a strength coach, while small schools stretch three or four teachers across the field.
+- A school's staff grows with its size, money and standing. (PR #907)
+- Many schools now have a strength and conditioning coach, and their boys get stronger and faster a little sooner. (PR #907)
+- Your staff page shows your school's strength coach beside the athletic trainer. (PR #907)
+- School weight rooms, film rooms and locker rooms now have a history before your career starts, and the district renovates them when they fall behind. (PR #907)
+- Program fortunes: read strength 10 years on like for like (PR #918): no summary in the PR
+- An assistant's career start runs no head coach's arrival (PR #917): Starting your career as a coordinator or position coach now feels like joining a staff, not taking over the program.
+- Your head coach's players no longer get a transfer window because you were hired. (PR #917)
+- They keep their trust in their head coach, and their portal thoughts don't move because of you. (PR #917)
+- You no longer get the head coach's welcome meetings, press conference or signee calls. (PR #917)
+- NFL GMs judged on their drafts (logic lane L1) (PR #920): NFL owners now judge their general managers on their drafts. A GM whose picks flop loses his owner's trust, and some lose their jobs over it.
+- Three years after each draft, owners read how their GM's class turned out. (PR #920)
+- A great class buys a GM time; a bust class puts him on the hot seat. (PR #920)
+- Black Monday news says when a GM was fired over his drafts. (PR #920)
+- A new GM no longer treats the last regime's final draft as his own picks. (PR #920)
+- Show a failed load as an error, never as an empty place (UI lane L6) (PR #916): When part of a screen can't load, it now says so plainly and gives you a Try again button, instead of looking like there is simply nothing there.
+- A panel, tab or card that fails to load shows "This didn't load", the reason, and Try again. The rest of the page stays as it is. (PR #916)
+- Screens that aren't for your job (Campus, Donors, Your desk and others) say why calmly, as before, and are never mistaken for an error. (PR #916)
+- The locker room on a day without a game says the room opens on game day, with a link to Game day. (PR #916)
+- Hover tips that fail to load try again the next time you hover. (PR #916)
+- Mentoring day lane CD1: your day as a building (PR #919): no summary in the PR
+- Infractions lane IF1: one store for every rule broken and every case (PR #923): no summary in the PR
+- Bonds store packed: same results, 28-44% smaller (lane L7) (PR #932): no summary in the PR
+- One helper for capitals: names never lose theirs (sanity fix O5) (PR #929): Names keep their capitals everywhere. Teams, conferences, bowls and people read right in the middle of a line.
+- A rival's claim, a portal reason or a story's question that starts with a school or a person keeps its capital. (PR #929)
+- Words like QB, FBS, ACL, AP and Super Bowl stay as they should inside sentences. (PR #929)
+- Building names, scene titles and staff lines keep their proper names. (PR #929)
+- A pressed button shows the game is working on it (UI lane L6) (PR #931): A button you press now shows that the game is working on it, so a slow action never looks dead and can't be sent twice.
+- After a quarter second, a pressed button dims a little and a soft line moves along its foot until the game answers. (PR #931)
+- Pressing it again while it works does nothing, so an offer, a cut or a signing goes in once. (PR #931)
+- A question the action asks you first takes the sign down while it waits for your answer. (PR #931)
+- Quick actions never blink. (PR #931)
+- Look at: your high school roster after June 15, and the notes on a transfer's player page. (PR #903) a high school game's kickoffs and where the drives after them start. (PR #904) a game's passing line and interceptions. (PR #906)
+- Docs and tooling merged too, no game change: Infractions: record Cain's yes (three pending changes join the fixed list) (PR #905); Gaps: the stay read's kept context is shared across parallel tests (PR #913); Gaps: three rush entries go to game planning lane GP5 (PR #914); Value model: carry safeties' hands to step 2 (PR #915); Engine gaps item 25: where the teams' spread comes from; one round robin for every check… (PR #926).
+
 ## 0.2.852 (9 Dec, shipped): strip sacks: the passer buried under the rusher, blockers' eyes on their man (engine gaps item 22) (PR #890), high school points a play: team lines, kicks and drives against MaxPreps' (engine gaps topic F) (PR #901), the passer's movement under pressure: the step up, the slide and the break-out (the pocket lane) (PR #897)
 **TLDR:** 3 changes ship together. Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time. High school points a play: team lines, kicks and drives against MaxPreps' (engine gaps topic F) Plus 1 more below.
 - Strip sacks: the passer buried under the rusher, blockers' eyes on their man (engine gaps item 22) (PR #890): Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time.

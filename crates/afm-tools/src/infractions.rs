@@ -6,8 +6,11 @@
 //! transfer suspensions, C15's tampering, C18's steered transfers, C19's
 //! leaked cases and your practice cases are read from it, show-cause orders
 //! from the coaches and C15's sales and C19's first words from the
-//! backchannel; each later lane (IF2 to IF9) adds its own rows here. It only
-//! reads: no world plays differently for it.
+//! backchannel; each later lane (IF2 to IF9) adds its own rows here. Lane
+//! IF2's rows are the acts people choose: by rule and level, by who, by era,
+//! the mistakes against the willful, the schemes still going, the donors
+//! paying now and the pending changes passed. It only reads: no world plays
+//! differently for it.
 
 use afm_engine::calendar::Date;
 use afm_engine::calendar::infractions::{self as book, Body};
@@ -42,7 +45,8 @@ pub struct Measure {
     /// NCAA cases by year: (year, program, money, scholarships, postseason
     /// years, show-cause years, head coach named, yours).
     pub cases: Vec<CaseRow>,
-    /// Rogue boosters paying today (hidden; before NIL only).
+    /// Programs with a donor paying its recruits today (hidden; the rogue
+    /// booster's place, a donor's own act since lane IF2).
     pub rogue_now: usize,
     /// Coaches ever given a show-cause, and those still under one.
     pub show_cause_ever: usize,
@@ -64,6 +68,53 @@ pub struct Measure {
     pub acts: usize,
     pub acts_out: usize,
     pub all_cases: usize,
+    /// Lane IF2, the acts people choose: by rule, (rule, college, NFL,
+    /// high school), in the book's order.
+    pub by_rule: Vec<(&'static str, usize, usize, usize)>,
+    /// By who broke the rule, in a fixed order (`WHO`).
+    pub by_who: [usize; WHO.len()],
+    /// College acts by the NCAA's eras (`ERAS`), and the years each covers.
+    pub by_era: [usize; 4],
+    /// Mistakes (Level III slips) and willful acts.
+    pub mistakes: usize,
+    pub willful: usize,
+    /// Mistakes at Division I programs (FBS and FCS).
+    pub mistakes_d1: usize,
+    /// Schemes still going (signals).
+    pub going: usize,
+    /// The pending changes passed, with their day.
+    pub passed: Vec<(&'static str, Date)>,
+}
+
+/// Who breaks rules, as the measure counts them.
+pub const WHO: [&str; 11] = [
+    "you",
+    "head coaches and assistants",
+    "staff aides",
+    "players",
+    "families",
+    "donors who pay",
+    "boosters (older files)",
+    "agents",
+    "collectives",
+    "general managers",
+    "others",
+];
+
+fn who(p: &inf::Party) -> usize {
+    match p {
+        inf::Party::You => 0,
+        inf::Party::Coach(_) => 1,
+        inf::Party::Aide(..) => 2,
+        inf::Party::Player(_) => 3,
+        inf::Party::Family(_) => 4,
+        inf::Party::Donor(_) => 5,
+        inf::Party::Booster(_) => 6,
+        inf::Party::Agent(_) => 7,
+        inf::Party::Collective(_) => 8,
+        inf::Party::Gm(_) => 9,
+        _ => 10,
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -122,6 +173,48 @@ pub fn measure(w: &World) -> Measure {
         acts: w.infractions.acts.len(),
         acts_out: w.infractions.acts.iter().filter(|a| a.out.is_some()).count(),
         all_cases: w.infractions.cases.len(),
+        ..acts_of(w)
+    }
+}
+
+/// Lane IF2's rows: every act in the store by rule, level, who and era.
+fn acts_of(w: &World) -> Measure {
+    let acts = &w.infractions.acts;
+    let mut by_rule: Vec<(&'static str, usize, usize, usize)> = Vec::new();
+    for r in book::RULES {
+        let mut row = (r.name, 0, 0, 0);
+        for a in acts.iter().filter(|a| a.rule == r.id) {
+            match a.at {
+                inf::Org::Program(_) => row.1 += 1,
+                inf::Org::Club(_) => row.2 += 1,
+                inf::Org::School(_) => row.3 += 1,
+            }
+        }
+        if row.1 + row.2 + row.3 > 0 {
+            by_rule.push(row);
+        }
+    }
+    let mut by_who = [0; WHO.len()];
+    let mut by_era = [0; 4];
+    for a in acts {
+        by_who[who(&a.by)] += 1;
+        if let inf::Org::Program(_) = a.at
+            && let Some(e) = ERAS.iter().position(|&(_, from, to)| a.year >= from && a.year < to)
+        {
+            by_era[e] += 1;
+        }
+    }
+    let d1 = |a: &inf::Act| matches!(a.at, inf::Org::Program(j) if matches!(w.programs.get(j).map(|p| p.division), Some(Division::FBS | Division::FCS)));
+    Measure {
+        by_rule,
+        by_who,
+        by_era,
+        mistakes: acts.iter().filter(|a| !a.willful).count(),
+        willful: acts.iter().filter(|a| a.willful).count(),
+        mistakes_d1: acts.iter().filter(|a| !a.willful && d1(a)).count(),
+        going: acts.iter().filter(|a| a.goes_on).count(),
+        passed: w.infractions.passed.iter().map(|&(p, d)| (p.name(), d)).collect(),
+        ..Default::default()
     }
 }
 
@@ -311,7 +404,7 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
     let _ = writeln!(s, "- programs with a case: {distinct}; repeat cases: {repeat}");
     let _ = writeln!(
         s,
-        "- rogue boosters paying now (hidden): {}; coaches ever shown cause: {} ({} still under one)",
+        "- donors paying recruits now (hidden): {}; coaches ever shown cause: {} ({} still under one)",
         m.rogue_now, m.show_cause_ever, m.show_cause_running
     );
     let _ = writeln!(s, "\n## Acts the built pieces keep (your seat and the AI's C15)");
@@ -324,6 +417,34 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
     let _ = writeln!(s, "- agents' first words: {} ({} leaked to the league)", m.first_words, m.league_cases);
     let _ = writeln!(s, "- your practice cases: {}", m.practice_cases);
     let _ = writeln!(s, "- the one store: {} acts ({} came out), {} cases", m.acts, m.acts_out, m.all_cases);
+    let _ = writeln!(s, "\n## Acts people chose (lane IF2; hidden until found)");
+    let _ = writeln!(
+        s,
+        "- {} willful, {} mistakes ({} at Division I programs, {:.1} a year); {} schemes still going",
+        m.willful,
+        m.mistakes,
+        m.mistakes_d1,
+        m.mistakes_d1 as f64 / years,
+        m.going
+    );
+    for (name, college, nfl, hs) in &m.by_rule {
+        let _ = writeln!(s, "- {name}: college {college}, NFL {nfl}, high school {hs}");
+    }
+    let who: Vec<String> =
+        WHO.iter().zip(m.by_who).filter(|&(_, n)| n > 0).map(|(name, n)| format!("{name} {n}")).collect();
+    let _ = writeln!(s, "- by who: {}", if who.is_empty() { "none".into() } else { who.join(", ") });
+    for ((name, from, to), n) in ERAS.iter().zip(m.by_era) {
+        let span = ((*to).min(m.last_year + 1) - (*from).max(m.first_year)).max(0);
+        let per = if span > 0 { n as f64 / span as f64 } else { 0.0 };
+        let _ = writeln!(s, "- college acts, {name}: {n} ({per:.1} a year)");
+    }
+    if m.passed.is_empty() {
+        let _ = writeln!(s, "- pending changes passed: none");
+    }
+    for (name, d) in &m.passed {
+        let (y, mo, dd) = d.parts();
+        let _ = writeln!(s, "- passed: {name}, {y}-{mo:02}-{dd:02}");
+    }
     let _ = writeln!(s, "\n## Beside real");
     let fb = &r["ncaa"]["football_cases_a_year"];
     let real_fb = (f(fb, &["2023-24"]) + f(fb, &["2024-25"])) / 2.0;
@@ -358,13 +479,14 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
     );
     let _ = writeln!(
         s,
-        "- Level III a year: world none (no store; IF1), real {} in Division I (2025)",
+        "- Level III slips a year: world {:.1} in Division I football (made, found or not), real {} found in Division I, every sport (2025)",
+        m.mistakes_d1 as f64 / years,
         f(&r["ncaa"]["calendar_2025"], &["d1_level_iii"])
     );
     let after = m.cases.iter().filter(|c| c.year >= 2025).count();
     let _ = writeln!(
         s,
-        "\nWhy: the built cases come only from a rogue booster's payments. Payments stop when NIL starts (July 2021) and old ones can surface for four more years, so {after} cases come from 2025 on; real enforcement kept deciding about the same number a year, with tampering, betting and NIL in place of booster cash. That is the root cause in the design, and lanes IF1-IF9 replace it."
+        "\nWhy: the built cases still come only from payments to recruits (a donor's since lane IF2). Cash nearly stops when NIL starts (July 2021) and comes back at half from July 2025, so {after} cases come from 2025 on; real enforcement kept deciding about the same number a year, with tampering, betting and NIL in place of booster cash. Lane IF2's other acts (tampering, NIL deals, betting, slips) wait for the knowers (IF3) and the office (IF4) to be found."
     );
     s
 }
