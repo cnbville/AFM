@@ -4,6 +4,7 @@ name: L1 spread (temporary)
 # part made alike in turn. Pushes its text to the branch, since a thread
 # can't read artifacts. Removed before the pull request.
 on:
+  workflow_dispatch:
   push:
     branches: [claude/project-thread-5b251n]
     paths: [.github/workflows/l1-spread.yml, .github/scripts/l1-spread.sh]
