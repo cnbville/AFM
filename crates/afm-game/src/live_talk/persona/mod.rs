@@ -124,6 +124,31 @@ pub struct EarAct {
     pub gives: Vec<EarGive>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub terms: Vec<EarTerm>,
+    /// A promise none of the kinds names, on one fact the world keeps
+    /// (what "fact", custom promises lane PW2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fact: Option<EarFact>,
+}
+
+/// A promise on one fact as the ear reads it (custom promises lane PW2,
+/// `parts::heard`): the fact's key, its argument, the mark and number, the
+/// seasons it covers, his side, in writing, and what was promised when the
+/// world keeps no fact for it.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct EarFact {
+    pub key: String,
+    pub arg: String,
+    /// "is", "at_least" or "at_most".
+    pub mark: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub number: Option<f32>,
+    pub times: bool,
+    pub seasons: u8,
+    /// "clean", "eligible" or "none".
+    pub side: String,
+    pub written: bool,
+    pub missing: String,
 }
 
 /// A usage term as the ear reads it: the usage reader's labels

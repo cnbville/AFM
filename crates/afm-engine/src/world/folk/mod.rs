@@ -415,6 +415,11 @@ pub struct Folk {
     /// Your people log: everything the meetings, talks and reports told you.
     pub log: Vec<Entry>,
     pub promises: Vec<talks::Promise>,
+    /// Promises the world couldn't hold you to, by what was promised
+    /// (custom promises lane PW2, `parts::heard`): kept with your save so
+    /// the facts people promise most can be added later.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing_facts: Vec<parts::heard::Missing>,
     /// Clauses on a season term (lane N2): NIL clauses and staff goals,
     /// settled after the season (`terms::day`).
     pub clauses: Vec<terms::Clause>,
