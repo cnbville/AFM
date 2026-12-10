@@ -552,7 +552,8 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
   3. Vague words ("we'll take care of him") are a promise of care: going plainly against them with no reason costs what a broken promise costs. A reason counts person by person: he, his family, the room and the trail each weigh it by what they can see and who they are, so a cut for his behavior, effort or no progress is "somewhat justified in her eyes even if the son doesn't agree". An unwritten "as long as you do your part" rides on every promise.
 - **Changes:** live talks' agreed item 9 (2026-11-14, `docs/design/live-talks-persona.md`): only a promise on a fact the world doesn't keep stays a talking point, counted on a list of missing facts; vague words now cost when you go against them.
 - **Builds on:** P1's belief and costs, the usage and season terms, P2's AI promises, where a promise stands (J5) and staff urgency's portal total. Talks that weigh what you say (40) owns arguments and this design owns promises; its ear lane PW2 comes after WA1.
-- **Proposed, not confirmed:** every size (how savvy a man is about what's likely, blame by who controls the fact, a good reason's 0.8 at most) and lanes PW1-PW5. Not built.
+- **Proposed, not confirmed:** every size (how savvy a man is about what's likely, blame by who controls the fact, a good reason's 0.8 at most) and lanes PW1-PW5.
+- **Built:** Cain's go 2026-12-09 23:08 UTC ("start with PW1-PW5"). PW1 built 2026-12-10 (`world/folk/parts/`; the picks taken for him in the spec's section 17, proposed, not confirmed). PW2-PW5 not built.
 
 ## 42. The developer's loop and national recruiting (thread "Gap test: rewarding the developer mindset", 2026-12-06)
 

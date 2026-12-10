@@ -1,6 +1,6 @@
 # Promises in your own words
 
-Design thread "Design free-form custom promises", 2026-12-05/06. Agreed by Cain on 2026-12-06. Not built. Every size and pick that Cain didn't answer by name is marked proposed, not confirmed. The working proposal is in the project folder at `afm/custom-promises/proposal.md`.
+Design thread "Design free-form custom promises", 2026-12-05/06. Agreed by Cain on 2026-12-06. Lane PW1 built 2026-12-10 (section 17; how it works in `docs/reference/how-it-works/people.md`, "Promises in your own words"); PW2-PW5 not built. Every size and pick that Cain didn't answer by name is marked proposed, not confirmed. The working proposal is in the project folder at `afm/custom-promises/proposal.md`.
 
 ## 1. Cain's words
 
@@ -208,6 +208,21 @@ Each lane in its own thread. Proposed, not confirmed: the split and the order.
 ## 15. Proposed, not confirmed
 
 Every size above: savvy (0.3, 0.6, 0.9) and the 0.85 base in likely as he reads it; blame (shared 0.6, outside 0.3, told straight half); a good reason's 0.8 at most; your words kept to about 200 characters; about 70 bank parts; the lanes' split and order. The catalogue's first entries are the facts kept today (section 5); each missing fact is its own small lane when wanted.
+
+## 17. PW1, built (2026-12-10)
+
+Cain's go 2026-12-09 ("start with PW1-PW5"). Code in `crates/afm-engine/src/world/folk/parts/`, on lane P1's promise (`PromiseKind::Parts`). The picks below are Claude's, proposed, not confirmed:
+
+1. **Twenty facts** in the first catalogue (the reference page lists them). Left out for now, each a missing fact: a brother's offer (a brother is not a person in the world), a redshirt year (no season-level read of it), an NFL club's free agent signings in the signings fact (it counts draft picks only).
+2. **Each part settles on its own day** by its weight's share; the promise closes when every part is judged (broken if any part broke).
+3. **A fact you control that isn't so today** ("he'll play safety", "he's on scholarship") opens three weeks on, or at next season's start for a recruit; one outside your hands that isn't so today is a lie on the day you say it.
+4. **A promise of care breaks** on a cut, a release, a trade or a dismissal, his pay cut below 0.8 of what he had on July's money year, or his scholarship taken; it lapses quietly after 5 years.
+5. **His family heard it** in a family call, a parents' meeting, a home visit or an official visit's talk: their trust moves with it (0.2 x the cost broken, +0.05 kept).
+6. **The reasons** (section 9) read team rulings (0.1 to 1 by the ruling's weight; public once he sat a game), arrests and court cases (0.9, public), your position coach's effort flags (0.4 each, 0.8 at most), your staff's roster call (move on 0.6, over him 0.3) and academic ineligibility (0.8). He weighs your staff's read at 0.35 untold and 0.7 told. The same weighing applies to P1's built kinds broken to a player.
+7. **A recruit who never comes** (signed or enrolled elsewhere, or not on your team once its first window opens) closes it quietly, as P1's lapse does.
+8. **The card's read** is P1's three bands (believes you, isn't sure, doesn't believe it), never a number.
+9. **The warnings** name at most four promises, then how many more; firing the coach who installed a system a promise names says "may break".
+10. **His answer in the meeting** uses the bank's `talk.reply.promise` parts (his family's `parents.reply.promise`) with plain lines in code until PW5.
 
 ## 16. Sources
 

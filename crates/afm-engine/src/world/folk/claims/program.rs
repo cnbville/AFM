@@ -759,6 +759,13 @@ fn picks_position(c: &Ctx, j: usize) -> Option<(f32, Point)> {
     let yours = picks.iter().filter(|a| now.iter().flatten().any(|&x| a.coached_by(x))).count();
     let best = picks.iter().min_by_key(|a| a.pick)?;
     let names: Vec<String> = picks.iter().take(3).map(|a| a.name.clone()).collect();
+    // How many came in at or under the line, and how many of those nobody
+    // else offered (developer's loop lane DL9). A specialist's stars are a
+    // camp's, so his room carries no such count.
+    let line = crate::world::developer::line(prog.division);
+    let low: Vec<_> =
+        picks.iter().filter(|a| !c.pos.is_specialist() && !a.position.is_specialist() && a.stars <= line).collect();
+    let alone = low.iter().filter(|a| a.alone).count();
     let mut pt = Point::new(Kind::PicksAtPosition)
         .count("picks", picks.len() as i64)
         .text("picks_words", words::counted(picks.len() as u32, "pick"))
@@ -768,6 +775,11 @@ fn picks_position(c: &Ctx, j: usize) -> Option<(f32, Point)> {
         .text("best_round", words::round_word(best.round as u32))
         .count("best_year", best.year as i64)
         .text("best_club", best.club.clone())
+        .count("low", low.len() as i64)
+        .text("low_words", crate::world::folk::count_words(low.len()))
+        .count("alone", alone as i64)
+        .text("alone_words", crate::world::folk::count_words(alone))
+        .text("stars_line", crate::world::developer::line_words(prog.division))
         .state(
             "coached",
             if yours == 0 {

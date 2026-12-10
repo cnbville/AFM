@@ -22,13 +22,12 @@ Keep this file as the queue (proposed, not confirmed): a lane leaves it when it 
 
 ## 1. Custom promises (PW1-PW5)
 
-Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). None started.
+Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17); the rest not started.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| PW1 | A promise in your own words gets a shape (what, the fact, the mark, when it's judged, his side). One catalogue of facts the world keeps, the judge, the ledger, a builder and confirm card, warnings on screen actions, the broken promise's reasons | Not started | Nothing |
-| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | PW1 (WA1 merged) |
-| PW3 | Today's built promise kinds move onto the catalogue (same-results test). The college money promise can be kept | Not started | PW1 |
+| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | Nothing (WA1 merged) |
+| PW3 | Today's built promise kinds move onto the catalogue (same-results test). The college money promise can be kept | Not started | Nothing |
 | PW4 | AI staffs and people ask for and make promises on the catalogue. `promise_check` measures it | Not started | PW3 |
 | PW5 | Lines from the bank for play without a key | Not started | PW2 |
 
@@ -50,8 +49,8 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | LV2 | Your players: his role and snaps against the typical starter, the portal, his draft read, the depth behind him | Not started | Nothing |
-| LV3 | Recruits and transfers: offers by school and level, his ranking, your other targets at his spot; folds `stakes::leverage` in | Not started | WA1 |
-| LV4 | Parents: their son's leverage seen from the family, and the family's own needs | Not started | WA1 |
+| LV3 | Recruits and transfers: offers by school and level, his ranking, your other targets at his spot; folds `stakes::leverage` in | Not started | Nothing (WA1 merged) |
+| LV4 | Parents: their son's leverage seen from the family, and the family's own needs | Not started | Nothing (WA1 merged) |
 | LV5 | Your boss: your record against his goals, your market and buyout, the hot names he could hire | Not started | Nothing |
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
 | LV7 | Boosters: your results, his warmth, his other school, other donors | Not started | Nothing |
@@ -60,11 +59,10 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 
 ## 3. The developer's loop (DL)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1 (2026-12-10).
+Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1 and DL9 (2026-12-10).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| DL9 | Credit that lands: your record with overlooked kids reaches the coaches who send you players | Not started | Nothing |
 | DL12 | Show the unlock: the play log shows what a man's skill opened for others | Not started | Nothing (adds save fields) |
 | DL6 | Rival staffs project raw kids too, and beat you to them | Not started. The "before" world read on today's code ran tonight | With NR15 (one shared world measure) |
 | DL3 | The high school coach says what he sees, and colleges that trust him listen | Not started | DL6 |
@@ -127,7 +125,7 @@ Agreed 2026-12-08 ("don't ask what real life answers"), one entry per thread; re
 |---|---|---|
 | L1 NFL structure | NFL champions repeat too often; too few undrafted players (27.9%, real 40.8%); games missed at a quarter of real; few players re-sign before free agency; good veterans left unsigned at the cutdown | GM tenure and drafts #920, owners #933 |
 | L2 College structure | Group of 5 schools all spend about the same; FBS champions concentrate over a decade; the Heisman and MVP go to quarterbacks half as often as real; quarterbacks as first picks | Prestige drift PR 935 |
-| L4 Roster calls | A roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917; spring releases (thread) |
+| L4 Roster calls | NFL clubs' draft doesn't read the coaches' calls; a roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917, spring releases #949 |
 | L5 Talks | "I'll show you the film" fails on a call; "he gives you nothing" under a warm reply; no voicemail; a recruit's leverage reaches only his tone; a guarded recruit tells wants in a typed talk; booster lines name people who don't exist; the position coach in his room doesn't speak; the high school holdover room is empty; the old interview never names a candidate's scheme; a candidate takes less than his own number; a man who said he'll enter the portal reads at the base rate | Every question answered #925 |
 | L6 Screens | Plans that land later never say when; "Asking for you" shows nothing; columns can't be sorted; the 400-row cap; Ground's counts show late; Go to chips ignore your seat; agent desk names are plain; no one number helper; class clashes; team abbreviations | #916, #931 |
 | L7 Memory and size | The autosave reads the whole world; resident memory 0.4 GB over the heap; retired careers kept whole | Bonds store #932; updates PR 940 |
@@ -245,7 +243,7 @@ Each was agreed with its design and is written only as a "Not built" note.
 - Infractions IF2 (PR 941), C15 paid exits (PR 939).
 - World measures: HS5 (thread), CL7 (PR 942), the January portal fix (thread), DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
-- L4 spring releases (thread), L7 updates (PR 940).
+- L7 updates (PR 940).
 - New lanes of 2026-12-09: Just-met bonds dropped (PR 938), the schedule in a program's name (PR 943). New minor bugs (thread).
 
 ## 16. Checked and built (where `CLAUDE.md` reads otherwise)

@@ -864,6 +864,9 @@ pub fn bars(w: &World, i: usize, kind: PromiseKind, stat: Stat, by: By) -> (f32,
 /// an unfair bar costs trust as a move against the facts does (-0.03 to
 /// -0.06, more with ego). Returns his belief.
 pub fn hear(w: &mut World, k: usize) -> f64 {
+    if w.folk.promises[k].kind == PromiseKind::Parts {
+        return super::parts::hear(w, k);
+    }
     let p = w.folk.promises[k].clone();
     let PromiseTo::Player(id) = p.to else { return 0.0 };
     let Some(i) = super::person(w, id) else { return 0.0 };
@@ -1018,7 +1021,7 @@ pub fn usage_kind(kind: PromiseKind) -> bool {
 
 /// A usage promise's game: 1 kept, 0 not, None when the game says nothing
 /// (a share with no chances in it).
-fn got_usage(w: &World, t: &Terms, g: &seen::Game, id: u32) -> Option<f64> {
+pub(crate) fn got_usage(w: &World, t: &Terms, g: &seen::Game, id: u32) -> Option<f64> {
     let u = t.usage?;
     let sg = w.seat_games.get(g.at)?;
     let played = g.line.is_some() && g.snaps() + g.line.as_ref().map_or(0, |l| l.snaps_st) > 0;
@@ -1113,6 +1116,9 @@ fn window(w: &World, p: &Promise, to: Date) -> Vec<seen::Game> {
 
 /// What he sees of an open promise today.
 pub fn state(w: &World, p: &Promise) -> State {
+    if p.kind == PromiseKind::Parts {
+        return super::parts::judge::state(w, p);
+    }
     let PromiseTo::Player(id) = p.to else { return State::Waiting };
     let Some(i) = super::person(w, id) else { return State::Waiting };
     if !over_games(p.kind) {
@@ -1163,7 +1169,7 @@ pub fn week(w: &mut World, d: Date) {
         let PromiseTo::Player(id) = p.to else { continue };
         let Some(i) = super::person(w, id) else { continue };
         // A promise from before lane P1: he hears it now.
-        if p.belief == 0.0 {
+        if p.belief == 0.0 && p.kind != PromiseKind::Parts {
             let b = belief_own(w, i, p.kind, &p.terms, p.backed) as f32;
             w.folk.promises[k].belief = b;
             w.folk.promises[k].said = b;
@@ -1364,6 +1370,9 @@ pub fn adds(w: &World, i: usize, kind: PromiseKind) -> f64 {
 /// fair condition lowers it a little (a sure thing is worth more than a
 /// chance).
 pub fn portal_pull(w: &World, i: usize, p: &Promise) -> f64 {
+    if p.kind == PromiseKind::Parts {
+        return super::parts::pull(w, p);
+    }
     let cond = if p.terms.cond != Cond::None { 0.85 } else { 1.0 };
     pull_of(w, i, p.kind, p.belief as f64, cond)
 }
@@ -1463,6 +1472,9 @@ pub struct Standing {
 /// read saw. One judged only on its day shows its own test read today
 /// (`day_read`).
 pub fn standing(w: &World, p: &Promise) -> Standing {
+    if p.kind == PromiseKind::Parts {
+        return super::parts::judge::standing(w, p);
+    }
     let test = test_words(w, p);
     if read_weekly(p) {
         let (read, next) = reads(w, p);
