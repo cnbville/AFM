@@ -130,6 +130,11 @@ fn script(facet: &str) -> &'static str {
         "team" => {
             "Listen up. Last week wasn't good enough and you all know it.|We go back to basics this week: tackling, ball security, effort.|Any questions?|Alright, let's go to work."
         }
+        // Cain's first team meeting at South Carolina (2026-12-10, group
+        // meetings GM1).
+        "first_meeting" => {
+            "Good to see everyone, welcome back. How is everyone feeling?|Our record the last few years is fucking disgusting. I believe we're gonna turn that the fuck around.|Any questions for me?"
+        }
         "staff" => {
             "Got a minute? How do you feel about your guys right now?|What's the biggest thing holding the unit back?|I want you to spend more time with the young corners this week.|How's your family settling in?|Thanks, good work this week."
         }
@@ -273,6 +278,22 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             let (mut g, _, _) = game("replay-team", true);
             fill_room(g.world.as_mut().unwrap(), 44);
             let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+            ok(&mut g, "people_scene", json!({ "id": sid }));
+            Some((g, sid))
+        }
+        // The first team meeting the takeover books (group meetings GM1).
+        "first_meeting" => {
+            let (mut g, _, _) = game("replay-first", true);
+            fill_room(g.world.as_mut().unwrap(), 44);
+            let w = g.world.as_mut().unwrap();
+            let sid = match w.folk.scenes.iter().find(|s| s.kind == Kind::TeamMeeting && !s.done) {
+                Some(s) => s.id,
+                None => {
+                    let mut s = Scene::new(Kind::TeamMeeting, w.today, "Your first team meeting");
+                    s.team = Team::seat(w);
+                    scene::add(w, s)
+                }
+            };
             ok(&mut g, "people_scene", json!({ "id": sid }));
             Some((g, sid))
         }
@@ -574,6 +595,7 @@ const FACETS: &[&str] = &[
     "oc",
     "mcneil",
     "team",
+    "first_meeting",
     "staff",
     "doctor",
     "recruit_home",
@@ -681,6 +703,19 @@ fn replay_talks_on_the_real_model() {
                     println!("  AFTER: {}", s["paras"]);
                 }
             }
+            // A room: where its men stand after the meeting so far (GM1).
+            if let Some(room) = left.as_ref().and_then(|v| v["talk"]["room"].as_array().cloned()) {
+                let mut tags: Vec<(String, usize)> = Vec::new();
+                for r in room.iter().skip(1) {
+                    let t = r["tag"].as_str().unwrap_or_default().to_string();
+                    match tags.iter_mut().find(|x| x.0 == t) {
+                        Some(x) => x.1 += 1,
+                        None => tags.push((t, 1)),
+                    }
+                }
+                let tags: Vec<String> = tags.iter().map(|(t, n)| format!("{t} {n}")).collect();
+                println!("  ROOM: {} ({})", room[0]["tag"].as_str().unwrap_or_default(), tags.join(", "));
+            }
             let log = kept.log.lock().unwrap();
             for (label, user, said) in &log[before..] {
                 if cards {
@@ -696,6 +731,18 @@ fn replay_talks_on_the_real_model() {
             if v["ended"].as_bool() == Some(true) {
                 println!("  (the talk ended)");
                 break;
+            }
+        }
+        // How a room's meeting went, however it ended (GM1): wrapped up
+        // here when the script didn't end it.
+        let room = g.world.as_ref().and_then(|w| w.folk.scenes.iter().find(|s| s.id == id).cloned());
+        if let Some(s) = room.filter(|s| afm_engine::world::folk::persona::gameday::group::is_group(s)) {
+            if !s.done {
+                let _ = g.call("talk_wrap", &json!({ "id": id }));
+            }
+            let s = g.world.as_ref().and_then(|w| w.folk.scenes.iter().find(|s| s.id == id).cloned());
+            for l in s.map(|s| s.outcome).unwrap_or_default() {
+                println!("  HOW IT WENT: {}", afm_engine::world::folk::plain(&l));
             }
         }
     }

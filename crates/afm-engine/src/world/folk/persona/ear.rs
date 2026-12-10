@@ -323,6 +323,10 @@ pub struct Reading {
     /// who isn't in the room is asked nothing.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub asks_of: Vec<(Them, Request)>,
+    /// The line is meant to get a laugh (group meetings GM1: a room laughs
+    /// or groans, `crowd::sounds`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub joke: bool,
 }
 
 /// A hit as the game sized it, from how much the item weighs for him and

@@ -322,6 +322,10 @@ pub struct EarReply {
     /// dial. None from an answer without it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manner: Option<EarManner>,
+    /// The line is meant to get a laugh (group meetings GM1). False from
+    /// an answer without it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub joke: bool,
 }
 
 /// The ear's five words on the coach's manner (`persona::manner`'s

@@ -41,9 +41,9 @@ pub fn flag(g: &Game, v: &mut Value) {
     let mut t = v.get("talk").filter(|t| t.is_object()).cloned().unwrap_or_else(|| json!({}));
     t["persona"] = json!(true);
     t["channel"] = json!(channel_words(room.channel));
-    // A room (group talks): its men with how your last line landed with
-    // each, its own count, your team's mark, the room's history with you,
-    // and ideas you'd say to a room.
+    // A room (group talks): its men seated by their rooms with where each
+    // stands after the meeting so far (GM1), its own count, your team's
+    // mark, the room's history with you, and ideas for the moment.
     if crowd::plays(&room) && group::is_group(s) {
         room_block(w, s, &room, &mut t);
         v["talk"] = t;
@@ -230,53 +230,114 @@ pub fn ideas_for(w: &World, s: &afm_engine::world::folk::scene::Scene, him: Them
     out
 }
 
-/// The page's block for a room (group talks): every man in it with how your
-/// last line landed with him (item 1's own takes, kept on the open talk),
-/// the room's count as the talk counts it, your team's mark in place of a
-/// face, what's at stake between you and the room, and ideas for a room.
+/// The page's block for a room (group talks; group meetings GM1): the room
+/// itself first with where it stands after the meeting so far, then every
+/// man seated as the room is (a full team: the leaders in the front row,
+/// then each position room, the old coach's men together near the back at
+/// your first meeting, as its opening says), each with his marks (captain
+/// or leader, senior) and a badge for where he stands after the meeting so
+/// far, on the room's one bar (`crowd::MOVED`). A row's `sign` (his body
+/// language, GM3) shows under it when set. Then the room's count as the
+/// talk counts it, your team's mark in place of a face, what's at stake
+/// between you and the room, and ideas for the moment.
 fn room_block(
     w: &World,
     s: &afm_engine::world::folk::scene::Scene,
     room: &afm_engine::world::folk::persona::room::Room,
     t: &mut Value,
 ) {
+    use afm_engine::world::coach::Group as Pos;
     use afm_engine::world::folk::persona::room::Seat;
     use afm_engine::world::folk::persona::talk::{channels, store};
-    let open = store::open(w, s.id);
-    let takes = open.map(|o| o.takes.clone()).unwrap_or_default();
+    use afm_engine::world::folk::scene::Kind as SceneKind;
+    use afm_engine::world::folk::{seen, takeover};
+    let stands: Vec<crowd::Stand> = store::open(w, s.id).map(|o| o.stands.clone()).unwrap_or_default();
     let leads = crowd::leaders(w, Some(s), room);
+    let team = s.team.or(folk::Team::seat(w));
+    let captains: Vec<Them> = team
+        .map(|tm| takeover::captains_of(w, tm).into_iter().map(|i| Them::Player(w.people[i].player.id)).collect())
+        .unwrap_or_default();
     let men: Vec<Them> = crowd::listeners(room).collect();
-    let mut rows: Vec<(Them, f32, Option<&'static str>, bool)> = men
-        .iter()
-        .map(|&x| {
-            let tk = takes.iter().find(|k| k.0 == x);
-            let tag = tk.and_then(|k| crowd::tag(k.1, k.2));
-            (x, tk.map_or(0.0, |k| k.1), tag, leads.contains(&x))
-        })
-        .collect();
-    // The leaders first, then the men the line moved most.
-    rows.sort_by(|a, b| b.3.cmp(&a.3).then(b.1.abs().total_cmp(&a.1.abs())));
-    let mut people: Vec<Value> =
-        vec![json!({ "lead": true, "name": s.title.clone(), "ini": "", "tag": "", "line": "" })];
-    for (x, v, tag, lead) in rows {
-        let name = channels::name(w, x);
-        let ini: String = name.split_whitespace().filter_map(|c| c.chars().next()).take(2).collect();
-        let pos = match x {
-            Them::Player(id) => folk::person(w, id).map(|i| format!("{:?}", w.people[i].player.position)),
+    let nfl = crowd::level(w) == afm_engine::calendar::Level::Nfl;
+    // A full team sits by its rooms; the old coach's men sit together near
+    // the back at your first meeting.
+    let seated = matches!(room.channel, Channel::Group(Group::Team));
+    let old = if s.kind == SceneKind::TeamMeeting { w.folk.takeover.as_ref().and_then(|x| x.old_coach) } else { None };
+    // (section, its words, lead, starter, senior, name, row)
+    let mut rows: Vec<(usize, String, bool, bool, bool, String, Value)> = Vec::new();
+    for &x in &men {
+        let i = match x {
+            Them::Player(id) => folk::person(w, id),
             _ => None,
         };
-        let line = [pos, lead.then(|| "Leader".to_string())].into_iter().flatten().collect::<Vec<_>>().join(" · ");
-        let kind = if v > 0.01 {
+        let st = stands.iter().find(|k| k.who == x);
+        let v = st.map_or(0.0, |k| k.v);
+        let lead = leads.contains(&x);
+        let senior = i.is_some_and(|i| crowd::Bloc::Seniors.has(w, i));
+        let starter = i.is_some_and(|i| seen::starter(w, i));
+        let pos = i.map(|i| format!("{:?}", w.people[i].player.position));
+        let mark = if captains.contains(&x) {
+            Some("Captain")
+        } else if lead {
+            Some("Leader")
+        } else {
+            None
+        };
+        let year = senior.then_some(if nfl { "Veteran" } else { "Senior" });
+        let line = [pos, mark.map(str::to_string), year.map(str::to_string)]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let close = |i: usize| old.is_some() && takeover::tie_to_old(w, i, old) > takeover::CLOSE_TO_OLD;
+        let (k, seat) = match i {
+            _ if !seated => (0, String::new()),
+            _ if lead => (0, "Front row".to_string()),
+            Some(i) if close(i) => (
+                99,
+                format!(
+                    "Close to {}, together near the back",
+                    old.map(|o| w.coaches[o].name.clone()).unwrap_or_default()
+                ),
+            ),
+            Some(i) => {
+                let g = Pos::of(w.people[i].player.position);
+                (1 + g as usize, upper_first(g.name()))
+            }
+            None => (98, "Also here".to_string()),
+        };
+        let name = channels::name(w, x);
+        let ini: String = name.split_whitespace().filter_map(|c| c.chars().next()).take(2).collect();
+        let kind = if v > crowd::MOVED {
             "good"
-        } else if v < -0.01 {
+        } else if v < -crowd::MOVED {
             "bad"
         } else {
             ""
         };
-        people.push(
-            json!({ "name": name, "link": super::super::links::them(w, x), "ini": ini, "tag": tag.unwrap_or("Listening"), "tagKind": kind, "line": line }),
-        );
+        let tag = st.and_then(crowd::tag).unwrap_or("Listening");
+        let row = json!({ "name": name, "link": super::super::links::them(w, x), "ini": ini, "tag": tag, "tagKind": kind, "line": line, "seat": seat });
+        rows.push((k, seat, lead, starter, senior, folk::plain(&name), row));
     }
+    // Seats don't move as the meeting goes: by section, then the leaders,
+    // the starters and the seniors, then by name.
+    rows.sort_by(|a, b| a.0.cmp(&b.0).then(b.2.cmp(&a.2)).then(b.3.cmp(&a.3)).then(b.4.cmp(&a.4)).then(a.5.cmp(&b.5)));
+    let (tag, kind) = match crowd::room_tag(&stands, men.len()) {
+        Some((words, mean)) => (
+            words,
+            if mean > crowd::MOVED / 3.0 {
+                "good"
+            } else if mean < -crowd::MOVED / 3.0 {
+                "bad"
+            } else {
+                ""
+            },
+        ),
+        None => ("", ""),
+    };
+    let mut people: Vec<Value> =
+        vec![json!({ "lead": true, "name": s.title.clone(), "ini": "", "tag": tag, "tagKind": kind, "line": "" })];
+    people.extend(rows.into_iter().map(|r| r.6));
     // Your staff at the front of a position room.
     for p in room.present.iter().filter(|p| p.seat == Seat::YourStaff) {
         let name = channels::name(w, p.who);
@@ -304,39 +365,128 @@ fn room_block(
         t["left"] = json!(left);
     }
     if t.get("ideas").is_none() {
-        t["ideas"] = json!(room_ideas(w, room, &leads));
+        t["ideas"] = json!(room_ideas(w, s, room, &leads));
     }
 }
 
-/// What you could say to a room: to the room, to its groups, to its
-/// leader by name. Never one man's own business in front of everyone.
-pub fn room_ideas(w: &World, room: &afm_engine::world::folk::persona::room::Room, leads: &[Them]) -> Vec<String> {
+/// When work starts, said to a room at your first meeting: "We start
+/// spring practice on 3 March. Be ready."
+fn start_words(p: &claims::Point) -> Option<String> {
+    let what = p.get("what")?;
+    let when = p.get("when")?;
+    Some(match p.check("what") {
+        Some("spring_game" | "opener" | "testing") => format!("{} is {when}. Be ready.", upper_first(what)),
+        _ => format!("We start {what} {when}. Be ready."),
+    })
+}
+
+/// What you could say to a room, by the moment (group meetings GM1): your
+/// first meeting is who you are, your standards, your staff and when work
+/// starts; a team talk after a loss, a win, in a rival week or once the
+/// season is over says what fits it; a position room its jobs; the
+/// captains and the council what they hear; parents and feeder coaches
+/// their own. To the room, to its groups, to its leader by name; never one
+/// man's own business in front of everyone.
+pub fn room_ideas(
+    w: &World,
+    s: &afm_engine::world::folk::scene::Scene,
+    room: &afm_engine::world::folk::persona::room::Room,
+    leads: &[Them],
+) -> Vec<String> {
+    use afm_engine::world::folk::claims::team_rooms;
+    use afm_engine::world::folk::scene::Kind as SceneKind;
     let lvl = crowd::level(w);
     let blocs = crowd::blocs(w, room);
     let has = |b: crowd::Bloc| blocs.contains(&b);
+    let team = s.team.or(folk::Team::seat(w));
+    let leader = leads.first().and_then(|x| match x {
+        Them::Player(id) => folk::person(w, *id),
+        _ => None,
+    });
+    let leader = leader.map(|i| w.people[i].name.split_whitespace().next().unwrap_or("").to_string());
+    let seniors = has(crowd::Bloc::Seniors).then(|| {
+        format!("{}, this is your team now. I need you to lead it.", upper_first(&crowd::Bloc::Seniors.words(lvl)))
+    });
     let mut out: Vec<String> = Vec::new();
-    if has(crowd::Bloc::Seniors) {
-        out.push(format!(
-            "{}, this is your team now. I need you to lead it.",
-            upper_first(&crowd::Bloc::Seniors.words(lvl))
-        ));
-    }
-    if has(crowd::Bloc::Starters) {
-        out.push("Every job in this room is open. Nobody plays on what he did last year.".into());
-    }
-    if has(crowd::Bloc::Defense) {
-        out.push("Defense, I want you flying to the ball on every snap.".into());
-    }
-    if let Some(Them::Player(id)) = leads.first()
-        && let Some(i) = folk::person(w, *id)
-    {
-        let first = w.people[i].name.split_whitespace().next().unwrap_or("").to_string();
-        if !first.is_empty() {
-            out.push(format!("{first}, where's this room at?"));
+    match s.kind {
+        SceneKind::TeamMeeting => {
+            out.push("Let me tell you who I am and why I'm here.".into());
+            out.push("Here's what I expect from every man in this room, every day.".into());
+            out.push("My staff is coming together. You'll meet your position coaches this week.".into());
+            out.extend(team.and_then(|tm| team_rooms::arrival(w, tm).ahead).and_then(|p| start_words(&p)));
+            out.extend(seniors);
+            out.push("Any questions for me?".into());
+        }
+        SceneKind::PositionRoom => {
+            out.push("Every job in this room is open. Nobody plays on what he did last year.".into());
+            out.push("What does this room need from me?".into());
+            out.extend(leader.filter(|n| !n.is_empty()).map(|n| format!("{n}, where's this room at?")));
+            out.push("Who in here is ready for more?".into());
+            out.push("Any questions for me?".into());
+        }
+        SceneKind::Council | SceneKind::Leaders => {
+            out.push("What are you hearing in the locker room?".into());
+            out.push("What's one thing we need to fix as a team?".into());
+            out.push("I need you to hold the room to our standard.".into());
+            out.push("Who needs us to look after him right now?".into());
+        }
+        SceneKind::Parents => {
+            out.push("Here's how we'll take care of your sons.".into());
+            out.push("What worries you about this season?".into());
+            out.push("Any questions for me?".into());
+        }
+        SceneKind::Feeder => {
+            out.push("What do your kids need from a staff like mine?".into());
+            out.push("Who are the kids in your programs I should know about?".into());
+            out.push("How can we help you run your programs?".into());
+        }
+        _ => {
+            let wk = team.map(|tm| team_rooms::week(w, tm));
+            let opp = wk.as_ref().and_then(|x| x.next.as_ref()).and_then(|p| p.get("opp")).map(str::to_string);
+            match &wk {
+                Some(x) if x.lost() => {
+                    out.push("That one's on all of us, me first. Here's what we fix this week.".into());
+                    out.push(match &opp {
+                        Some(o) => format!("Nobody in this room hangs his head. We've got {o} next."),
+                        None => "Nobody in this room hangs his head.".into(),
+                    });
+                    out.extend(leader.clone().filter(|n| !n.is_empty()).map(|n| format!("{n}, where's this room at?")));
+                }
+                Some(x) if x.won() => {
+                    out.push("Enjoy it tonight. Tomorrow we go back to work.".into());
+                    out.push("That's what it looks like when we play for each other.".into());
+                    out.extend(opp.as_ref().map(|o| format!("{o} is coming, and they watched that tape too.")));
+                }
+                Some(x) if x.rival_week() => {
+                    out.push("You all know what this week is.".into());
+                    out.extend(opp.as_ref().map(|o| format!("This is {o} week. Nobody in this building forgets it.")));
+                }
+                Some(x) if x.season().is_some() => {
+                    out.push("Look around. This is who we go to work with next year.".into());
+                    out.push("What we did this year is over. What we build now is next year.".into());
+                    out.extend(seniors.clone());
+                }
+                _ => {
+                    out.extend(seniors.clone());
+                    if has(crowd::Bloc::Starters) {
+                        out.push("Every job in this room is open. Nobody plays on what he did last year.".into());
+                    }
+                    if has(crowd::Bloc::Defense) {
+                        out.push("Defense, I want you flying to the ball on every snap.".into());
+                    }
+                    out.extend(leader.clone().filter(|n| !n.is_empty()).map(|n| format!("{n}, where's this room at?")));
+                }
+            }
+            out.push("Anyone have a problem with how we're going to do things?".into());
+            out.push("Any questions for me?".into());
         }
     }
-    out.push("Anyone have a problem with how we're going to do things?".into());
-    out.push("Any questions for me?".into());
+    let mut seen: Vec<String> = Vec::new();
+    out.retain(|x| {
+        let fresh = !seen.contains(x);
+        seen.push(x.clone());
+        fresh
+    });
     out.truncate(MAX_IDEAS);
     out
 }

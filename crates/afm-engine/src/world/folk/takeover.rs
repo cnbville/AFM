@@ -318,6 +318,11 @@ fn first_impressions(w: &mut World, team: Team, old: Option<usize>, fit: f32) {
     }
 }
 
+/// A man this close to the man you replaced sits with the others like him
+/// at your first team meeting (its opening; the room list, group meetings
+/// GM1).
+pub const CLOSE_TO_OLD: f32 = 0.45;
+
 /// How close a player is to the man you replaced, 0-1: years under him and
 /// whether he recruited him (half of it), and his bond with him.
 pub fn tie_to_old(w: &World, i: usize, old: Option<usize>) -> f32 {
@@ -1255,7 +1260,7 @@ fn team_meeting_open(w: &mut World, s: &mut Scene, team: Team) {
     // (`counts::roster_count`).
     let n = super::persona::gameday::group::in_room(w, team).len();
     let done = crate::world::counts::roster_count(w, team).done;
-    let close: Vec<usize> = roster.iter().copied().filter(|&i| tie_to_old(w, i, old) > 0.45).collect();
+    let close: Vec<usize> = roster.iter().copied().filter(|&i| tie_to_old(w, i, old) > CLOSE_TO_OLD).collect();
     let captains = captains_of(w, team);
     // What the room knows on your first day (talk facts lane L9): the
     // season before you, the man you replaced and why he left, what's next.

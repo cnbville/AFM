@@ -705,11 +705,12 @@ pub fn voices(w: &World, s: Option<&Scene>, room: &Room, reading: &Reading, open
 
 /// The man who answers after the first, if one has enough at stake to
 /// speak up in front of this room (item 5): a man the line moved the
-/// other way from the first counts half again.
-pub fn second(w: &World, room: &Room, hits: &[Sized], first: Them) -> Option<Them> {
+/// other way from the first man's lean (GM1, `Turned.lean`: his own take
+/// when he spoke for himself, the room's when he spoke for it) counts half
+/// again.
+pub fn second(w: &World, room: &Room, hits: &[Sized], first: Them, lean: f32) -> Option<Them> {
     let k = if big(room) { BIG_ROOM } else { 1.0 };
-    let f = take(hits, first);
-    let fs = (f.0 + f.1).signum();
+    let fs = lean.signum();
     listeners(room)
         .filter(|x| *x != first && matches!(x, Them::Player(_)))
         .map(|x| {
@@ -794,14 +795,297 @@ pub fn covers(w: &World, room: &Room, to: Option<Them>, kind: &str, answering: T
     }
 }
 
-// ---------- 8: the room's read, by groups ----------
+// ---------- 8: the room's read, by groups (GM1: one read, with directions) ----------
 
-/// How a line went over in the room: a sentence for the screen, and the
-/// short read for "Heard as".
+/// One bar for the room (group meetings GM1): a man a line, or the meeting
+/// so far, moved by more than this counts as moved, in the scene's read,
+/// in "Heard as", on his badge in the room list and in the summary. Before
+/// it a badge called a hair "Nodding" while the read needed 0.01 to count
+/// a man, so a room read "hard to tell" beside a list of nodding men.
+/// Proposed, not confirmed.
+pub const MOVED: f32 = 0.01;
+
+/// The most groups a read names. Proposed, not confirmed.
+pub const MAX_NAMED: usize = 3;
+
+/// How a line went over with the room as a whole, by how many men it moved
+/// each way (GM1: the room's own read comes first, always).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Overall {
+    /// Two in three or more moved your way.
+    Lands,
+    /// Two in five or more your way.
+    Good,
+    /// A few your way, the rest unmoved.
+    SomeUp,
+    /// Hardly anyone moved.
+    Quiet,
+    /// A few the other way, the rest unmoved.
+    SomeDown,
+    /// Two in five or more the other way.
+    Bad,
+    /// Two in three or more the other way.
+    Misses,
+    /// A quarter or more each way, leaning your way (1), against it (-1) or
+    /// neither (0).
+    Split(i8),
+}
+
+impl Overall {
+    /// From each man's take on a line (or on the meeting so far).
+    pub fn of(all: &[f32]) -> Overall {
+        let n = all.len() as f32;
+        let up = all.iter().filter(|v| **v > MOVED).count() as f32;
+        let down = all.iter().filter(|v| **v < -MOVED).count() as f32;
+        if n == 0.0 || up + down == 0.0 {
+            return Overall::Quiet;
+        }
+        let mean = all.iter().sum::<f32>() / n;
+        let lean = if mean > MOVED / 3.0 {
+            1
+        } else if mean < -MOVED / 3.0 {
+            -1
+        } else {
+            0
+        };
+        if up >= 0.66 * n {
+            Overall::Lands
+        } else if down >= 0.66 * n {
+            Overall::Misses
+        } else if up >= 0.25 * n && down >= 0.25 * n {
+            Overall::Split(lean)
+        } else if up >= 0.4 * n {
+            Overall::Good
+        } else if down >= 0.4 * n {
+            Overall::Bad
+        } else if up > down {
+            Overall::SomeUp
+        } else if down > up {
+            Overall::SomeDown
+        } else {
+            Overall::Quiet
+        }
+    }
+
+    /// "Heard as"'s words for it.
+    pub fn heard(self) -> &'static str {
+        match self {
+            Overall::Lands => "it landed with most of the room",
+            Overall::Good => "it landed with a good part of the room",
+            Overall::SomeUp => "a few warmed to it, the rest took it in quietly",
+            Overall::Quiet => "the room took it in without a stir",
+            Overall::SomeDown => "a few cooled on it, the rest took it in quietly",
+            Overall::Bad => "it didn't land with a good part of the room",
+            Overall::Misses => "it didn't land with most of the room",
+            Overall::Split(1) => "the room is split, leaning with you",
+            Overall::Split(-1) => "the room is split, leaning against it",
+            Overall::Split(_) => "the room is split down the middle",
+        }
+    }
+
+    /// The scene's ways of saying it: a meeting never hears one twice.
+    pub fn lines(self) -> &'static [&'static str] {
+        match self {
+            Overall::Lands => &[
+                "It lands with the room.",
+                "Heads nod all over the room.",
+                "The room is with you on that one.",
+                "That one lands.",
+            ],
+            Overall::Good => &[
+                "It lands with a good part of the room.",
+                "Plenty of heads nod.",
+                "A good part of the room is with you on it.",
+            ],
+            Overall::SomeUp => &[
+                "A few heads nod. The rest take it in.",
+                "It warms a few of them. The rest sit still.",
+                "Most of them take it in quietly; a few nod.",
+            ],
+            Overall::Quiet => &[
+                "They take it in.",
+                "The room takes it in without a sound.",
+                "Nobody moves much.",
+                "They listen. Nothing shows.",
+            ],
+            Overall::SomeDown => &[
+                "A few of them shift in their seats. The rest take it in.",
+                "It cools a few of them. The rest sit still.",
+                "Most of them take it in quietly; a few look away.",
+            ],
+            Overall::Bad => &[
+                "It doesn't land with a good part of the room.",
+                "Plenty of them look away.",
+                "A good part of the room isn't with you on it.",
+            ],
+            Overall::Misses => {
+                &["It doesn't land. The room goes quiet.", "The room goes cold.", "That one falls flat."]
+            }
+            Overall::Split(1) => &[
+                "The room is split, more of them with you than not.",
+                "It splits the room, more of it your way.",
+                "Some nod, some don't; more of them are with you.",
+            ],
+            Overall::Split(-1) => &[
+                "The room is split, more of them against it than with you.",
+                "It splits the room, more of it against you.",
+                "Some nod; more of them don't.",
+            ],
+            Overall::Split(_) => &[
+                "The room is split down the middle.",
+                "It splits the room in two.",
+                "Half of them nod. The other half don't.",
+            ],
+        }
+    }
+}
+
+/// A group the read names: its words, how far the line moved it on
+/// average, and the way it hit most of the men it moved that way.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Named {
+    pub bloc: Bloc,
+    pub words: String,
+    pub v: f32,
+    pub how: Option<How>,
+}
+
+/// How a line went over in the room (item 8; GM1, one read): the room's
+/// own read first, then the groups that stand out either way, then a man
+/// by name. The scene's line and "Heard as" are both made from it, so they
+/// never say different things (Cain's first meeting: "the quarterbacks
+/// stung; the room is split" in Heard as, "The quarterbacks nod along" in
+/// the scene).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Read {
-    pub line: String,
+    /// The room as a whole; none when the line went to groups alone.
+    pub overall: Option<Overall>,
+    pub groups: Vec<Named>,
+    /// A man who stands out, by name (a link), and whether the line warmed
+    /// him.
+    pub man: Option<(String, bool)>,
+    /// The short read for "Heard as".
     pub heard: String,
+}
+
+/// A named group's read, both ways: "Heard as"'s words ("fired up {}") and
+/// the scene's, for one group ("is fired up") and for more ("are fired
+/// up").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Way {
+    heard: &'static str,
+    one: &'static str,
+    many: &'static str,
+}
+
+/// Which way a line moved a group (GM1: a sting that fires a group up
+/// reads "fired up", never "stung").
+fn way(how: Option<How>, v: f32) -> Way {
+    let w = |heard, one, many| Way { heard, one, many };
+    if v.abs() <= MOVED {
+        return w("{} took it in quietly", "takes it in", "take it in");
+    }
+    match (how, v > 0.0) {
+        (Some(How::Reassured), true) => w("reassured {}", "looks reassured", "look reassured"),
+        (Some(How::Reassured), false) => w("didn't reassure {}", "doesn't look reassured", "don't look reassured"),
+        (Some(How::Respected), true) => w("honored {}", "sits up a little straighter", "sit up a little straighter"),
+        (Some(How::Respected), false) => w("didn't win over {}", "doesn't look won over", "don't look won over"),
+        (Some(How::Stung | How::Insulted | How::Doubted | How::Threatened), true) => {
+            w("fired up {}", "is fired up", "are fired up")
+        }
+        (Some(How::Stung), false) => w("stung {}", "looks stung", "look stung"),
+        (Some(How::Insulted), false) => w("insulted {}", "looks insulted", "look insulted"),
+        (Some(How::Doubted), false) => w("rubbed {} the wrong way", "bristles", "bristle"),
+        (Some(How::Threatened), false) => w("rattled {}", "looks rattled", "look rattled"),
+        (Some(How::Flattered), true) => w("pumped up {}", "is pumped", "are pumped"),
+        (Some(How::Flattered), false) => w("rang hollow with {}", "isn't buying it", "aren't buying it"),
+        (Some(How::Staked), true) => w("got {} believing", "stands a little taller", "stand a little taller"),
+        (Some(How::Staked), false) => w("didn't sell {}", "isn't buying it", "aren't buying it"),
+        (Some(How::Pressed), true) => w("got through to {}", "takes the challenge", "take the challenge"),
+        (Some(How::Pressed), false) => w("put {} on notice", "feels the heat", "feel the heat"),
+        (None, true) => w("landed with {}", "is with you", "are with you"),
+        (None, false) => w("didn't land with {}", "isn't sold", "aren't sold"),
+    }
+}
+
+/// What the line did to one man, for the read (GM1): his trust and mood
+/// summed, and the way of the hit that moved him most in that direction
+/// (a man stung and then pulled up by his leader reads by the pull).
+pub fn way_of(hits: &[Sized], who: Them) -> (f32, Option<How>) {
+    let mine: Vec<&Sized> = hits.iter().filter(|h| h.hit.on == who).collect();
+    let v: f32 = mine.iter().map(|h| h.trust + h.mood).sum();
+    let size = |h: &&Sized| h.trust + h.mood;
+    let along =
+        mine.iter().filter(|h| (size(h) >= 0.0) == (v >= 0.0)).max_by(|a, b| size(a).abs().total_cmp(&size(b).abs()));
+    let any = mine.iter().max_by(|a, b| size(a).abs().total_cmp(&size(b).abs()));
+    (v, along.or(any).map(|h| h.hit.how))
+}
+
+impl Read {
+    /// The read as a line on the screen: the first way of saying it this
+    /// meeting hasn't heard yet (GM1: no narration line repeats in a
+    /// meeting), or nothing when every way has been said.
+    pub fn line(&self, past: &[String]) -> String {
+        let overall: &[&str] = self.overall.map_or(&[], |o| o.lines());
+        let groups = self.group_lines();
+        let man: Vec<String> = match &self.man {
+            Some((name, true)) => vec![
+                format!("{name} is nodding hard."),
+                format!("{name} leans forward."),
+                format!("{name} nods along, hard."),
+                format!("{name} sits up."),
+            ],
+            Some((name, false)) => vec![
+                format!("{name} stares at the floor."),
+                format!("{name} shakes his head."),
+                format!("{name} folds his arms."),
+                format!("{name} looks away."),
+            ],
+            None => Vec::new(),
+        };
+        let (a, b) = (overall.len().max(1), man.len().max(1));
+        for k in 0..a * b {
+            let mut parts: Vec<String> = Vec::new();
+            if !overall.is_empty() {
+                parts.push(overall[k % a].to_string());
+            }
+            parts.extend(groups.iter().cloned());
+            if !man.is_empty() {
+                parts.push(man[(k / a) % b].clone());
+            }
+            let line = parts.join(" ");
+            if !line.is_empty() && !past.contains(&line) {
+                return line;
+            }
+        }
+        String::new()
+    }
+
+    /// The groups in the scene's words, those the line moved the same way
+    /// said together ("The quarterbacks and the running backs are fired
+    /// up.").
+    fn group_lines(&self) -> Vec<String> {
+        let mut by: Vec<(Way, Vec<&Named>)> = Vec::new();
+        for g in &self.groups {
+            let wy = way(g.how, g.v);
+            match by.iter_mut().find(|x| x.0.one == wy.one) {
+                Some(x) => x.1.push(g),
+                None => by.push((wy, vec![g])),
+            }
+        }
+        by.into_iter()
+            .map(|(wy, gs)| {
+                let words: Vec<String> = gs.iter().map(|g| g.words.clone()).collect();
+                let verb = if gs.len() == 1 && gs[0].bloc.one() { wy.one } else { wy.many };
+                format!("{} {verb}.", crate::text::upper_first(&crate::world::legacy::and_list(&words)))
+            })
+            .collect()
+    }
+
+    /// Whether it says nothing beyond a room that took it in quietly.
+    pub fn quiet(&self) -> bool {
+        self.groups.is_empty() && self.man.is_none() && matches!(self.overall, None | Some(Overall::Quiet))
+    }
 }
 
 /// The groups the read names: the sides and the position rooms in a full
@@ -816,70 +1100,24 @@ fn read_blocs(room: &Room) -> Vec<Bloc> {
     }
 }
 
-/// "nod along", "trade looks": what a group does, by how the line landed.
-fn does(b: Bloc, v: f32) -> String {
-    let one = b.one();
-    if v > 0.03 {
-        if one { "is with you".into() } else { "are with you".into() }
-    } else if v > 0.0 {
-        "nod along".into()
-    } else if v < -0.03 {
-        "trade looks".into()
-    } else {
-        if one { "isn't sold".into() } else { "aren't sold".into() }
-    }
-}
-
-fn how_word(h: How) -> &'static str {
-    match h {
-        How::Reassured => "reassured",
-        How::Respected => "respected",
-        How::Stung => "stung",
-        How::Insulted => "insulted",
-        How::Doubted => "doubted",
-        How::Flattered => "flattered",
-        How::Threatened => "threatened",
-        How::Staked => "backed",
-        How::Pressed => "pressed",
-    }
-}
-
-/// Item 8: how the line went over, read by groups, with a man by name only
-/// where he stands out. Never who answers: the reply says that.
+/// Item 8, GM1: how the line went over, the room's own read first, then
+/// the groups that stand out from it either way (the groups it went to
+/// first), with a man by name only where he stands out. Never who answers:
+/// the reply says that.
 pub fn read(w: &World, room: &Room, hits: &[Sized], speaker: Option<Them>) -> Read {
     let lvl = level(w);
     let men: Vec<(usize, Them, f32, Option<How>)> = players(w, room)
         .into_iter()
         .map(|i| {
             let x = Them::Player(w.people[i].player.id);
-            let t = take(hits, x);
-            (i, x, t.0 + t.1, t.2)
+            let (v, how) = way_of(hits, x);
+            (i, x, v, how)
         })
         .collect();
-    let others: Vec<(Them, f32)> = listeners(room)
-        .filter(|x| !matches!(x, Them::Player(_)))
-        .map(|x| {
-            let t = take(hits, x);
-            (x, t.0 + t.1)
-        })
-        .collect();
-    let all: Vec<f32> = men.iter().map(|m| m.2).chain(others.iter().map(|o| o.1)).collect();
-    if all.is_empty() || all.iter().all(|v| v.abs() <= 0.005) {
-        return Read { line: "They take it in.".into(), heard: "hard to tell how the room took it".into() };
-    }
-    let n = all.len() as f32;
-    let up = all.iter().filter(|v| **v > 0.01).count() as f32;
-    let down = all.iter().filter(|v| **v < -0.01).count() as f32;
-    let mean = all.iter().sum::<f32>() / n;
-    let (overall, overall_heard) = if up >= 0.66 * n {
-        ("It lands with the room.", "it landed with most of the room")
-    } else if down >= 0.66 * n {
-        ("The room goes quiet.", "it didn't land with most of the room")
-    } else if up >= 0.25 * n && down >= 0.25 * n {
-        ("The room is split.", "the room is split")
-    } else {
-        ("They take it in.", "hard to tell how the room took it")
-    };
+    let others: Vec<f32> =
+        listeners(room).filter(|x| !matches!(x, Them::Player(_))).map(|x| way_of(hits, x).0).collect();
+    let all: Vec<f32> = men.iter().map(|m| m.2).chain(others.iter().copied()).collect();
+    let mean = if all.is_empty() { 0.0 } else { all.iter().sum::<f32>() / all.len() as f32 };
     // The groups the line went to, as the ear aimed it: those are named
     // first, however close to the room they sit ("Defense, ..." reads as
     // the defense, never as its linebackers and its secondary).
@@ -892,36 +1130,31 @@ pub fn read(w: &World, room: &Room, hits: &[Sized], speaker: Option<Them>) -> Re
             aimed.push(b);
         }
     }
-    // The groups that stand out from the room, the furthest first. To the
-    // whole room, a group is named only when it clearly stands apart: half
-    // again the room's own read, and a position room only when it went the
-    // other way from the room (a few men in a small room always differ a
-    // little, which is no read).
-    let mut stand: Vec<(Bloc, f32, Option<How>)> = Vec::new();
+    // A line to the whole room reads the room first; one to groups alone
+    // reads those groups.
+    let whole = aimed.is_empty() || hits.iter().any(|h| h.hit.item == Item::Room);
+    // The groups that stand out from the room, either way, the furthest
+    // first: half again the room's own read and past the room's bar (a few
+    // men in a small room always differ a little, which is no read).
+    let mut stand: Vec<Named> = Vec::new();
     for b in aimed.iter().copied().chain(read_blocs(room).into_iter().filter(|b| !aimed.contains(b))) {
+        let to = aimed.contains(&b);
         let mine: Vec<&(usize, Them, f32, Option<How>)> = men.iter().filter(|m| b.has(w, m.0)).collect();
-        if mine.len() < 2 || mine.len() == men.len() {
+        if mine.is_empty() || (!to && mine.len() < 2) || mine.len() == men.len() {
             continue;
         }
         let v = mine.iter().map(|m| m.2).sum::<f32>() / mine.len() as f32;
-        if v.abs() < 0.008 {
-            continue;
-        }
-        if !aimed.contains(&b) {
-            let apart = (v - mean).abs();
-            if apart < 0.012f32.max(0.5 * mean.abs()) {
+        if !to || whole {
+            if v.abs() <= MOVED {
                 continue;
             }
-            if matches!(b, Bloc::Room(_)) && (v > 0.0) == (mean > 0.0) {
-                continue;
-            }
-            if !aimed.is_empty() && (v > 0.0) == (mean > 0.0) {
+            if !to && (v - mean).abs() < 0.012f32.max(0.5 * mean.abs()) {
                 continue;
             }
         }
-        // The way the line hit most of them.
+        // The way the line hit most of the men it moved this way.
         let mut hows: Vec<(How, usize)> = Vec::new();
-        for m in &mine {
+        for m in mine.iter().filter(|m| (m.2 > 0.0) == (v > 0.0)) {
             if let Some(h) = m.3 {
                 match hows.iter_mut().find(|x| x.0 == h) {
                     Some(x) => x.1 += 1,
@@ -930,77 +1163,149 @@ pub fn read(w: &World, room: &Room, hits: &[Sized], speaker: Option<Them>) -> Re
             }
         }
         let how = hows.into_iter().max_by_key(|x| x.1).map(|x| x.0);
-        stand.push((b, v, how));
+        stand.push(Named { bloc: b, words: b.words(lvl), v, how });
     }
-    // The aimed groups first, then the furthest from the room.
-    // A side before its rooms, so "Defense, ..." tagged on the defense and
-    // its linebackers reads as the defense alone.
+    // The aimed groups first, then a side before its rooms, then the
+    // furthest from the room.
     let side = |x: Bloc| matches!(x, Bloc::Offense | Bloc::Defense);
     stand.sort_by(|a, b| {
         aimed
-            .contains(&b.0)
-            .cmp(&aimed.contains(&a.0))
-            .then(side(b.0).cmp(&side(a.0)))
-            .then((b.1 - mean).abs().total_cmp(&(a.1 - mean).abs()))
+            .contains(&b.bloc)
+            .cmp(&aimed.contains(&a.bloc))
+            .then(side(b.bloc).cmp(&side(a.bloc)))
+            .then((b.v - mean).abs().total_cmp(&(a.v - mean).abs()))
     });
-    // A side covers its rooms: keep a room only when its side isn't named.
-    let mut named: Vec<(Bloc, f32, Option<How>)> = Vec::new();
+    // A side covers its rooms the same way: a room that went the other way
+    // from its side is still named.
+    let mut groups: Vec<Named> = Vec::new();
     for x in stand {
-        let covered = named.iter().any(|y| match (y.0, x.0) {
-            (Bloc::Offense, Bloc::Room(g)) => g.offense(),
-            (Bloc::Defense, Bloc::Room(g)) => !g.offense() && g != Pos::Specialists,
-            _ => false,
+        let covered = groups.iter().any(|y| {
+            let under = match (y.bloc, x.bloc) {
+                (Bloc::Offense, Bloc::Room(g)) => g.offense(),
+                (Bloc::Defense, Bloc::Room(g)) => !g.offense() && g != Pos::Specialists,
+                _ => false,
+            };
+            under && (y.v > 0.0) == (x.v > 0.0)
         });
-        if !covered && named.len() < 2 {
-            named.push(x);
+        if !covered && groups.len() < MAX_NAMED {
+            groups.push(x);
         }
     }
-    let cap = |s: String| crate::text::upper_first(&s);
-    let mut line: Vec<String> = Vec::new();
-    if named.is_empty() {
-        line.push(overall.into());
-    }
-    for (b, v, _) in &named {
-        line.push(format!("{} {}.", cap(b.words(lvl)), does(*b, *v)));
-    }
-    // A man who stands out from his group, by name: never the one who is
+    let overall = (whole || groups.is_empty()).then(|| Overall::of(&all));
+    // A man who stands out from the room, by name: never the one who is
     // about to answer.
-    let out = men
+    let man = men
         .iter()
         .filter(|m| Some(m.1) != speaker)
         .filter(|m| m.2.abs() >= 0.04 && (m.2 - mean).abs() >= 0.03)
-        .max_by(|a, b| (a.2 - mean).abs().total_cmp(&(b.2 - mean).abs()));
-    if let Some(m) = out {
-        let name = folk::player_link(w, m.0);
-        line.push(if m.2 < 0.0 { format!("{name} stares at the floor.") } else { format!("{name} is nodding hard.") });
+        .max_by(|a, b| (a.2 - mean).abs().total_cmp(&(b.2 - mean).abs()))
+        .map(|m| (folk::player_link(w, m.0), m.2 > 0.0));
+    let mut heard: Vec<String> = overall.iter().map(|o| o.heard().to_string()).collect();
+    let mut by: Vec<(&'static str, Vec<String>)> = Vec::new();
+    for g in &groups {
+        let h = way(g.how, g.v).heard;
+        match by.iter_mut().find(|x| x.0 == h) {
+            Some(x) => x.1.push(g.words.clone()),
+            None => by.push((h, vec![g.words.clone()])),
+        }
     }
-    // Parents or coaches in the room: how many of them it reached.
-    if men.is_empty() && !others.is_empty() {
-        line.clear();
-        line.push(overall.into());
-    }
-    let mut heard: Vec<String> =
-        named.iter().filter_map(|(b, _, h)| h.map(|h| format!("{} {}", b.words(lvl), how_word(h)))).collect();
-    heard.push(overall_heard.into());
-    Read { line: line.join(" "), heard: heard.join("; ") }
+    heard.extend(by.into_iter().map(|(h, ws)| h.replace("{}", &crate::world::legacy::and_list(&ws))));
+    Read { overall, groups, man, heard: heard.join("; ") }
 }
 
-/// A man's own take for his tag in the room list: how your last line landed
-/// with him ("With you", "Stung"), or none when it barely reached him.
-pub fn tag(v: f32, how: How) -> Option<&'static str> {
-    if v.abs() <= 0.005 {
+// ---------- GM1: the meeting so far, and each man's badge ----------
+
+/// Where a man stands after the meeting so far (GM1): what every line did
+/// to his trust and mood, summed, and the way the line that moved him most
+/// each way hit him. His badge on the room list and the summary read it.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Stand {
+    pub who: Them,
+    /// Trust and mood moved over the meeting, signed.
+    pub v: f32,
+    /// The way the line that warmed him most hit him, and how much.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub up: Option<(How, f32)>,
+    /// The way the line that cooled him most hit him, and how much.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub down: Option<(How, f32)>,
+}
+
+impl Stand {
+    /// The way the meeting moved him, on the side he stands.
+    pub fn how(&self) -> Option<How> {
+        let (a, b) = if self.v >= 0.0 { (self.up, self.down) } else { (self.down, self.up) };
+        a.or(b).map(|x| x.0)
+    }
+}
+
+/// Adds a line's takes to the meeting's stands (`Open.stands`).
+pub fn add_stands(stands: &mut Vec<Stand>, room: &Room, hits: &[Sized]) {
+    for x in listeners(room) {
+        let (v, how) = way_of(hits, x);
+        let Some(how) = how else { continue };
+        let k = match stands.iter().position(|s| s.who == x) {
+            Some(k) => k,
+            None => {
+                stands.push(Stand { who: x, v: 0.0, up: None, down: None });
+                stands.len() - 1
+            }
+        };
+        let s = &mut stands[k];
+        s.v += v;
+        let side = if v >= 0.0 { &mut s.up } else { &mut s.down };
+        if side.is_none_or(|(_, m)| v.abs() > m) {
+            *side = Some((how, v.abs()));
+        }
+    }
+}
+
+/// A man's badge on the room list (GM1): where he stands after the meeting
+/// so far, on the room's one bar (`MOVED`); none while it hasn't moved him
+/// (the list says he's listening).
+pub fn tag(st: &Stand) -> Option<&'static str> {
+    let v = st.v;
+    if v.abs() <= MOVED {
         return None;
     }
-    Some(match how {
-        How::Insulted if v < 0.0 => "Insulted",
-        How::Threatened if v < 0.0 => "Rattled",
-        How::Stung if v < 0.0 => "Stung",
-        _ if v < -0.03 => "Not buying it",
-        _ if v < 0.0 => "Unsure",
-        How::Flattered => "Pumped",
-        _ if v > 0.04 => "With you",
-        _ => "Nodding",
+    let how = st.how();
+    Some(if v < 0.0 {
+        match how {
+            Some(How::Insulted) => "Insulted",
+            Some(How::Threatened) => "Rattled",
+            Some(How::Stung) => "Stung",
+            Some(How::Doubted) => "Bristling",
+            _ if v < -0.03 => "Not buying it",
+            _ => "Unsure",
+        }
+    } else {
+        match how {
+            Some(How::Stung | How::Insulted | How::Doubted | How::Threatened) => "Fired up",
+            Some(How::Flattered) => "Pumped",
+            _ if v > 0.04 => "With you",
+            _ => "Warming",
+        }
     })
+}
+
+/// The room's own badge (GM1): where the room stands after the meeting so
+/// far, read like a line's; none while it hasn't moved. `n` counts every
+/// man in the room, those the meeting hasn't moved included.
+pub fn room_tag(stands: &[Stand], n: usize) -> Option<(&'static str, f32)> {
+    let mut all: Vec<f32> = stands.iter().map(|s| s.v).collect();
+    all.resize(n.max(all.len()), 0.0);
+    let mean = if all.is_empty() { 0.0 } else { all.iter().sum::<f32>() / all.len() as f32 };
+    let words = match Overall::of(&all) {
+        Overall::Lands => "With you",
+        Overall::Good => "Leaning your way",
+        Overall::SomeUp => "Warming",
+        Overall::Quiet => return None,
+        Overall::SomeDown => "Cooling",
+        Overall::Bad => "Leaning away",
+        Overall::Misses => "Against you",
+        Overall::Split(_) => "Split",
+    };
+    Some((words, mean))
 }
 
 // ---------- 7: a man who held back ----------
@@ -1010,9 +1315,10 @@ pub const HELD_DAYS: i32 = 1;
 
 /// A man who kept it to himself in front of the room asks to see you the
 /// next day (item 7): the most bothered one who trusts you enough to come,
-/// at most one a meeting, never one already on your calendar.
-pub fn held(w: &mut World, held: &[Them]) {
-    let Some(team) = Team::seat(w) else { return };
+/// at most one a line, never one already on your calendar. Returns him,
+/// for the meeting's summary (GM1).
+pub fn held(w: &mut World, held: &[Them]) -> Option<Them> {
+    let Some(team) = Team::seat(w) else { return None };
     let d = w.today.add(HELD_DAYS);
     for x in held {
         let Them::Player(id) = *x else { continue };
@@ -1030,8 +1336,9 @@ pub fn held(w: &mut World, held: &[Them]) {
         s.b = subject as u64;
         s.place = "Your office".into();
         folk::scene::add(w, s);
-        return;
+        return Some(*x);
     }
+    None
 }
 
 // ---------- 9: position room meetings ----------
@@ -1139,45 +1446,563 @@ pub struct Turned {
     pub walked: Vec<Them>,
     /// The room started to drift on this line.
     pub drift: bool,
+    /// The first man's lean (GM1): his own take when he spoke for himself,
+    /// the room's when he spoke for it. The second man backs him up or
+    /// pushes back by it.
+    pub lean: f32,
+    /// The room's sounds on this line (GM1): said on the screen, never a
+    /// reply.
+    pub sounds: Vec<String>,
+    /// The line called for the room's answer together (or a laugh): the
+    /// sounds stand in for silence and for a quiet read.
+    pub together: bool,
 }
 
-/// What the second man heard in a line, for his voice card (item 5): the
-/// group he heard it as one of, and which way it took him.
-pub fn take_words(w: &World, hits: &[Sized], who: Them) -> String {
-    let t = take(hits, who);
+/// The first man's lean (GM1): his own take when he speaks for himself,
+/// the room's on average when he speaks for it (his card carries the
+/// room's read, and he answers by it).
+pub fn lean(room: &Room, hits: &[Sized], first: Them, own: bool) -> f32 {
+    let sum = |x: Them| {
+        let t = take(hits, x);
+        t.0 + t.1
+    };
+    if own {
+        return sum(first);
+    }
+    let all: Vec<f32> = listeners(room).map(sum).collect();
+    if all.is_empty() { 0.0 } else { all.iter().sum::<f32>() / all.len() as f32 }
+}
+
+/// Which way a lean goes: 1 with you, -1 against, 0 neither.
+pub fn side(lean: f32) -> i8 {
+    if lean > MOVED / 2.0 {
+        1
+    } else if lean < -MOVED / 2.0 {
+        -1
+    } else {
+        0
+    }
+}
+
+/// How a line moved one man, in his own words ("fired him up", "stung
+/// him"), for the second man's card.
+fn him_words(how: Option<How>, v: f32) -> &'static str {
+    if v.abs() <= MOVED {
+        return "barely moved him";
+    }
+    match (how, v > 0.0) {
+        (Some(How::Reassured), true) => "reassured him",
+        (Some(How::Reassured), false) => "didn't reassure him",
+        (Some(How::Respected), true) => "made him feel respected",
+        (Some(How::Respected), false) => "didn't win him over",
+        (Some(How::Stung | How::Insulted | How::Doubted | How::Threatened), true) => "fired him up",
+        (Some(How::Stung), false) => "stung him",
+        (Some(How::Insulted), false) => "insulted him",
+        (Some(How::Doubted), false) => "rubbed him the wrong way",
+        (Some(How::Threatened), false) => "rattled him",
+        (Some(How::Flattered), true) => "pumped him up",
+        (Some(How::Flattered), false) => "rang hollow to him",
+        (Some(How::Staked), true) => "made him believe",
+        (Some(How::Staked), false) => "didn't sell him",
+        (Some(How::Pressed), true) => "got through to him",
+        (Some(How::Pressed), false) => "put him on notice",
+        (None, true) => "landed with him",
+        (None, false) => "didn't land with him",
+    }
+}
+
+/// A man's name for the screen: a player's as a link to his page.
+fn link_name(w: &World, who: Them) -> String {
+    match who {
+        Them::Player(id) => folk::person(w, id).map(|i| folk::player_link(w, i)),
+        _ => None,
+    }
+    .unwrap_or_else(|| super::talk::channels::name(w, who))
+}
+
+/// What the second man says, for his voice card (item 5; GM1, he hears
+/// the first): the group he heard the line as one of, which way it took
+/// him, and whether he backs the first man up or pushes back on him. His
+/// card also gets the first man's own words once they are said
+/// (`live_talk`'s second step).
+pub fn take_words(w: &World, hits: &[Sized], who: Them, first: Them, lean: f32) -> String {
+    let (v, how) = way_of(hits, who);
     let group = hits.iter().filter(|h| h.hit.on == who).find_map(|h| match h.hit.item {
         Item::Group(c) => Bloc::from_code(c),
         _ => None,
     });
     let as_one = group.map(|b| format!(" as one of {}", b.words(level(w)))).unwrap_or_default();
-    let how = t.2.map_or("unmoved", how_word);
-    let way = if t.0 + t.1 >= 0.0 { "he's with the coach on it" } else { "he doesn't like it" };
+    let felt = him_words(how, v);
+    let mine = if v >= 0.0 { "he's with the coach on it" } else { "he doesn't like it" };
+    let first = folk::plain(&super::talk::channels::name(w, first));
+    let with = match (side(lean), v >= 0.0) {
+        (0, _) => format!("He adds his own take after {first}"),
+        (1, true) | (-1, false) => format!("He backs {first} up"),
+        _ => format!("He pushes back on {first}"),
+    };
     format!(
-        "He heard the coach's line{as_one} and felt {how}: {way}. He speaks up after the first man, for himself, briefly, in front of everyone"
+        "He heard the coach's line{as_one} and it {felt}: {mine}. {with}, for himself, briefly, in front of everyone"
     )
 }
 
-/// The second man, said plainly when there's no voice to say it.
-pub fn second_words(w: &World, hits: &[Sized], who: Them) -> String {
-    let t = take(hits, who);
-    let name = match who {
-        Them::Player(id) => folk::person(w, id).map(|i| folk::player_link(w, i)),
-        _ => None,
-    }
-    .unwrap_or_else(|| super::talk::channels::name(w, who));
-    if t.0 + t.1 >= 0.0 {
-        format!("{name} speaks up too: he's with you on it.")
-    } else {
-        format!("{name} speaks up too: he doesn't like it.")
+/// The second man, said plainly when there's no voice to say it (GM1: he
+/// backs the first man up or pushes back on him).
+pub fn second_words(w: &World, hits: &[Sized], who: Them, first: Them, lean: f32) -> String {
+    let (v, _) = way_of(hits, who);
+    let name = link_name(w, who);
+    let first = link_name(w, first);
+    match (side(lean), v >= 0.0) {
+        (1, true) => format!("{name} backs {first} up: he's with you on it."),
+        (-1, false) => format!("{name} backs {first} up: he doesn't like it either."),
+        (1, false) => format!("{name} pushes back on {first}: he doesn't buy it."),
+        (-1, true) => format!("{name} pushes back on {first}: he's with you on it."),
+        (_, true) => format!("{name} speaks up too: he's with you on it."),
+        (_, false) => format!("{name} speaks up too: he doesn't like it."),
     }
 }
 
 /// A man walking out, for the screen.
 pub fn walked_words(w: &World, who: Them) -> String {
-    let name = match who {
-        Them::Player(id) => folk::person(w, id).map(|i| folk::player_link(w, i)),
-        _ => None,
+    format!("{} shoves his chair back and walks out.", link_name(w, who))
+}
+
+// ---------- GM1: no repeats ----------
+
+/// The first of a line's ways of saying it this meeting hasn't heard yet
+/// (GM1: no narration line repeats in a meeting); none when every one has
+/// been said.
+pub fn fresh<S: AsRef<str>>(past: &[String], options: &[S]) -> Option<String> {
+    options.iter().map(|o| o.as_ref()).find(|o| !past.iter().any(|p| p == o)).map(str::to_string)
+}
+
+/// The scene's narration so far, for `fresh`.
+pub fn narration(s: &Scene) -> Vec<String> {
+    s.lines.iter().filter(|l| l.by == 0).map(|l| l.text.clone()).collect()
+}
+
+/// Nobody answers a full room you asked (item 7), said a new way each time.
+pub fn silence(held: bool) -> &'static [&'static str] {
+    if held {
+        &[
+            "Nobody says a word. A few of them look like they have something on their mind.",
+            "No hands go up, though a few of them look like they want to say something.",
+            "The room stays quiet. A couple of guys trade a look.",
+        ]
+    } else {
+        &["Nobody says a word.", "No hands go up.", "The room stays quiet.", "Silence. Nobody moves."]
     }
-    .unwrap_or_else(|| super::talk::channels::name(w, who));
-    format!("{name} shoves his chair back and walks out.")
+}
+
+/// The room starting to drift (item 6), said a new way each time.
+pub const DRIFTING: &[&str] = &[
+    "Guys are starting to check the clock.",
+    "A few of them are checking the clock now.",
+    "The room is starting to drift.",
+];
+
+// ---------- GM1: the room's sounds ----------
+
+/// A man answers with the room past minus this (his meeting so far x 4,
+/// his trust over the middle, half his mood): a man who isn't against you
+/// answers a new coach. Proposed, not confirmed.
+pub const WITH: f32 = 0.05;
+/// Past this he's eager: loud when the line or the room has heat.
+/// Proposed, not confirmed.
+pub const EAGER: f32 = 0.1;
+/// Under minus this he's cold, and stays quiet. Proposed, not confirmed.
+pub const COLD: f32 = 0.15;
+/// A short call: how much the line must move a man, his boldness
+/// (`bold`), the line's heat, and the chance he says it out loud.
+/// Proposed, not confirmed.
+pub const CALL_TAKE: f32 = 0.04;
+pub const CALL_BOLD: f32 = 1.3;
+pub const CALL_HEAT: f32 = 0.45;
+pub const CALL_CHANCE: f32 = 0.5;
+
+/// What a line asks of the room together (GM1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Call {
+    /// How they are ("how's everyone feeling?").
+    Feeling,
+    /// A yes ("you with me?", "are we clear?").
+    Yes,
+}
+
+const FEELING_CALLS: &[&str] = &[
+    "how's everyone",
+    "how is everyone",
+    "how's everybody",
+    "how is everybody",
+    "how are we feeling",
+    "how we feeling",
+    "how are we doing",
+    "how we doing",
+    "how are y'all",
+    "how y'all",
+    "how are you all",
+    "how are you guys",
+    "how you guys",
+    "how's it going",
+    "how is it going",
+    "how are you doing",
+    "how you doing",
+    "everybody good",
+    "everyone good",
+    "we good",
+];
+
+const YES_CALLS: &[&str] = &[
+    "with me",
+    "we clear",
+    "am i clear",
+    "that clear",
+    "understood",
+    "understand",
+    "got it",
+    "hear me",
+    "let me hear",
+    "you ready",
+    "y'all ready",
+    "who's ready",
+    "we ready",
+    "make sense",
+    "sound good",
+    "fair enough",
+    "can i get",
+    "say it with me",
+    "agreed",
+];
+
+/// Whether a line calls for the room's answer together, and which: in its
+/// last sentence, said as a question or a shout. Never an open floor
+/// ("any questions?"), which asks for questions.
+pub fn calls(words: &str, reading: &Reading) -> Option<Call> {
+    let l = words.trim().to_lowercase().replace('\u{2019}', "'");
+    let end = l.trim_end_matches(|c: char| c == '"' || c == '\'' || c.is_whitespace());
+    if !(end.ends_with('?') || end.ends_with('!')) {
+        return None;
+    }
+    let last = end.trim_end_matches(['?', '!', '.']).rsplit(['.', '!', '?']).next().unwrap_or("").trim();
+    if open_floor(last) {
+        return None;
+    }
+    let all = super::gameday::group::ROOM;
+    let mood = reading.acts.iter().any(|a| {
+        matches!(a, Act::Question { topic: Topic::Mood, about, .. }
+            if about.is_none_or(|x| x == all || Bloc::of(x).is_some()))
+    });
+    if mood || FEELING_CALLS.iter().any(|c| last.contains(c)) {
+        return Some(Call::Feeling);
+    }
+    let right = last == "right" || last.ends_with(", right") || last.ends_with(" right");
+    (right || YES_CALLS.iter().any(|c| last.contains(c))).then_some(Call::Yes)
+}
+
+const FEEL_LOUD: &[&str] = &[
+    "\"Good, Coach!\" It comes back loud, from every row.",
+    "A loud \"Good, Coach!\" from the whole room.",
+    "The room booms back: \"Good, Coach!\"",
+];
+const FEEL_SOLID: &[&str] = &[
+    "\"Good, Coach,\" from most of the room.",
+    "Most of the room answers together: \"Good, Coach.\"",
+    "\"We're good, Coach,\" from most of them.",
+];
+const FEEL_SOME: &[&str] = &[
+    "A scattered \"Good, Coach\" from the front rows. The back stays quiet.",
+    "Some of them answer, \"Good, Coach.\" Plenty don't.",
+    "A few \"Good, Coach\"es from the front. The back rows stay quiet.",
+];
+const YES_LOUD: &[&str] = &[
+    "A loud \"Yes sir!\" from the whole room.",
+    "\"Yes sir!\" It comes back loud, from every row.",
+    "The room roars back: \"Yes sir!\"",
+];
+const YES_SOLID: &[&str] = &[
+    "\"Yes, Coach,\" from most of the room.",
+    "Most of the room answers together: \"Yes, Coach.\"",
+    "\"Yes sir,\" from most of them.",
+];
+const YES_SOME: &[&str] = &[
+    "A scattered \"Yes, Coach\" from the front rows. The back stays quiet.",
+    "Some of them answer, \"Yes, Coach.\" Plenty don't.",
+    "A few \"Yes sir\"s from the front. The back rows stay quiet.",
+];
+const MUMBLES: &[&str] =
+    &["A few mumbles. Nobody looks up.", "A low mumble, and not much else.", "Mumbles. A couple of shrugs."];
+const SILENT: &[&str] =
+    &["Silence. A few of them look at each other.", "Nobody answers. Somebody coughs.", "Dead quiet."];
+const LAUGH: &[&str] = &["The room laughs.", "That gets a big laugh.", "Laughter, even from the back rows."];
+const LAUGH_SOME: &[&str] =
+    &["A few laughs from the front.", "Some of them laugh. The back doesn't.", "Scattered laughs."];
+const GROANS: &[&str] = &["A couple of groans.", "Groans. Somebody shakes his head.", "Nobody laughs."];
+
+/// The room's sounds on a line (GM1).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sounds {
+    pub lines: Vec<String>,
+    /// The line called for the room's answer together or a laugh.
+    pub together: bool,
+}
+
+/// A roll for a man on a line, the same each time the line is replayed.
+fn roll(scene: u32, line: u8, x: Them) -> f32 {
+    let k = super::talk::store::word_key(x);
+    let mut h = (u64::from(scene) << 8 | u64::from(line)) ^ k.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+    h ^= h >> 33;
+    (h % 10_000) as f32 / 10_000.0
+}
+
+/// The room's sounds on a line (GM1): its answer together when the line
+/// calls for one, by how many are with you and the heat (the line's or
+/// the room's): a loud "Yes sir!", a scattered "Good, Coach", mumbles,
+/// silence; a laugh or groans for a joke; or one short call from a bold
+/// man the line fired up ("Let's go!") or a mutter from one it turned
+/// cold. Said on the screen, never a reply, never a line this meeting has
+/// heard already, and only in a room of players. `skip` holds the men who
+/// answer the line.
+#[allow(clippy::too_many_arguments)]
+pub fn sounds(
+    w: &World,
+    room: &Room,
+    open: &Open,
+    t: &Turn,
+    reading: &Reading,
+    words: &str,
+    past: &[String],
+    skip: &[Them],
+) -> Sounds {
+    let men = players(w, room);
+    if men.len() < 2 {
+        return Sounds::default();
+    }
+    let mut stands = open.stands.clone();
+    add_stands(&mut stands, room, &t.hits);
+    let warm: Vec<f32> = men
+        .iter()
+        .map(|&i| {
+            let x = Them::Player(w.people[i].player.id);
+            let v = stands.iter().find(|s| s.who == x).map_or(0.0, |s| s.v);
+            4.0 * v + (talk::trust_of(w, x) - 0.5) + 0.5 * w.people[i].mood
+        })
+        .collect();
+    let n = warm.len() as f32;
+    let share = |f: fn(f32) -> bool| warm.iter().filter(|v| f(**v)).count() as f32 / n;
+    let eager = share(|v| v > EAGER);
+    let with = share(|v| v >= -WITH);
+    let cold = share(|v| v < -COLD);
+    let line_heat = reading.manner.map_or(0.0, |m| m.heat);
+    let together = |opts: &[&str]| Sounds { lines: fresh(past, opts).into_iter().collect(), together: true };
+    if reading.joke {
+        return together(if with >= 0.75 && eager >= 0.25 {
+            LAUGH
+        } else if with >= 0.45 {
+            LAUGH_SOME
+        } else {
+            GROANS
+        });
+    }
+    if let Some(c) = calls(words, reading) {
+        let (loud, solid, some) = match c {
+            Call::Feeling => (FEEL_LOUD, FEEL_SOLID, FEEL_SOME),
+            Call::Yes => (YES_LOUD, YES_SOLID, YES_SOME),
+        };
+        return together(if eager >= 0.5 && line_heat.max(t.heat.0) >= CALL_HEAT {
+            loud
+        } else if with >= 0.75 {
+            solid
+        } else if with >= 0.45 {
+            some
+        } else if cold < 0.5 {
+            MUMBLES
+        } else {
+            SILENT
+        });
+    }
+    // One short call at most: the man the line moved hardest who'd say it.
+    let mut best: Option<(f32, bool, usize)> = None;
+    for &i in &men {
+        let x = Them::Player(w.people[i].player.id);
+        if skip.contains(&x) {
+            continue;
+        }
+        let (v, _) = way_of(&t.hits, x);
+        let b = bold(w, x);
+        let hot = v >= CALL_TAKE && b >= CALL_BOLD && line_heat >= CALL_HEAT;
+        let sour = v <= -CALL_TAKE && b >= 1.0;
+        if !(hot || sour) {
+            continue;
+        }
+        let s = v.abs() * b;
+        if best.is_none_or(|x| s > x.0) {
+            best = Some((s, hot, i));
+        }
+    }
+    let Some((_, hot, i)) = best else { return Sounds::default() };
+    if roll(open.scene, open.lines, Them::Player(w.people[i].player.id)) >= CALL_CHANCE {
+        return Sounds::default();
+    }
+    let opts: Vec<String> = if hot {
+        let name = folk::player_link(w, i);
+        vec![
+            format!("\"Let's go!\" That's {name}."),
+            format!("{name} slaps the table: \"Let's go!\""),
+            format!("\"That's right, Coach!\" That's {name}."),
+        ]
+    } else {
+        vec![
+            "From the back, somebody mutters, \"Here we go.\"".into(),
+            "Somebody mutters, \"Here we go again.\"".into(),
+            "A snort from somewhere in the back.".into(),
+        ]
+    };
+    Sounds { lines: fresh(past, &opts).into_iter().collect(), together: false }
+}
+
+// ---------- GM1: the summary when a meeting ends ----------
+
+/// A question a man raised in front of the room (GM1's summary): who, in
+/// the game's words for it ("he asks where he stands ..."), the line he
+/// raised it on, and whether your next line answered it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Raised {
+    pub who: Them,
+    pub words: String,
+    #[serde(default)]
+    pub line: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub answered: bool,
+}
+
+/// You'd guess a man is looking at the portal (or, in high school, at
+/// another school) when the meeting cooled him past this. Proposed, not
+/// confirmed.
+pub const LOOKING: f32 = 0.03;
+
+/// Whether a man could still leave: a college player with a season left
+/// after this one, a high school boy before his senior year.
+fn could_leave(w: &World, x: Them) -> bool {
+    let Them::Player(id) = x else { return false };
+    let Some(i) = folk::person(w, id) else { return false };
+    let p = &w.people[i];
+    match p.stage {
+        Stage::College => p
+            .college
+            .and_then(|c| w.programs.get(c))
+            .is_some_and(|pr| !crate::world::eligibility::exhausted_after(p, pr.division, w.year)),
+        Stage::Pro => false,
+        _ => crate::world::front_office::school::grade(w, p.class_of) < 12,
+    }
+}
+
+/// The meeting in a few lines when it ends, however it ends (GM1): who
+/// warmed to you and who cooled, who you'd guess is looking at the portal
+/// from what you saw, every promise and to whom, the questions left open,
+/// and who's coming to see you.
+pub fn summary(w: &World, o: &Open) -> Vec<String> {
+    let and = crate::world::legacy::and_list;
+    let names = |xs: &[Them]| -> String {
+        let mut v: Vec<String> = xs.iter().take(3).map(|x| link_name(w, *x)).collect();
+        if xs.len() > 3 {
+            v.push(format!("{} more", xs.len() - 3));
+        }
+        and(&v)
+    };
+    // Everyone who was there, the men who walked out too.
+    let mut men: Vec<Them> = listeners(&o.room).collect();
+    for s in &o.stands {
+        if !men.contains(&s.who) {
+            men.push(s.who);
+        }
+    }
+    let n = men.len();
+    let mut out: Vec<String> = Vec::new();
+    if o.patience.0 <= 0.0 {
+        out.push("You lost the room before the end.".into());
+    }
+    let mut warmed: Vec<&Stand> = o.stands.iter().filter(|s| s.v > MOVED).collect();
+    warmed.sort_by(|a, b| b.v.total_cmp(&a.v));
+    let mut cooled: Vec<&Stand> = o.stands.iter().filter(|s| s.v < -MOVED).collect();
+    cooled.sort_by(|a, b| a.v.total_cmp(&b.v));
+    let most = |v: &[&Stand]| and(&v.iter().take(3).map(|s| link_name(w, s.who)).collect::<Vec<_>>());
+    let who = |v: &[&Stand]| v.iter().map(|s| s.who).collect::<Vec<Them>>();
+    if warmed.is_empty() && cooled.is_empty() {
+        out.push("The room took it all in. Nobody moved much either way.".into());
+    }
+    if !warmed.is_empty() {
+        out.push(if warmed.len() <= 3 {
+            format!("{} warmed to you.", names(&who(&warmed)))
+        } else {
+            format!("{} of {n} warmed to you, most of all {}.", warmed.len(), most(&warmed))
+        });
+    }
+    if !cooled.is_empty() {
+        out.push(if cooled.len() <= 3 {
+            format!("{} cooled on you.", names(&who(&cooled)))
+        } else {
+            format!("{} of {n} cooled on you, most of all {}.", cooled.len(), most(&cooled))
+        });
+    }
+    let leaving: Vec<Them> =
+        cooled.iter().filter(|s| s.v <= -LOOKING).map(|s| s.who).filter(|x| could_leave(w, *x)).take(3).collect();
+    if !leaving.is_empty() {
+        match level(w) {
+            crate::calendar::Level::College => {
+                out.push(format!("From what you saw, {} could be looking at the portal.", names(&leaving)))
+            }
+            crate::calendar::Level::HighSchool => {
+                out.push(format!("From what you saw, {} could be thinking about another school.", names(&leaving)))
+            }
+            _ => {}
+        }
+    }
+    // Every promise and to whom: one said to the room is one to each man
+    // it covers, said once here.
+    let mut said: Vec<(String, Vec<Them>)> = Vec::new();
+    for &k in &o.promised {
+        let Some(p) = w.folk.promises.get(k as usize) else { continue };
+        let Some(x) = men.iter().copied().find(|x| x.promise_to() == Some(p.to)) else { continue };
+        let words = folk::plain(&p.words());
+        match said.iter_mut().find(|s| s.0 == words) {
+            Some(s) if !s.1.contains(&x) => s.1.push(x),
+            Some(_) => {}
+            None => said.push((words, vec![x])),
+        }
+    }
+    let lvl = level(w);
+    for (words, to) in said {
+        let group = blocs(w, &o.room).into_iter().find(|b| {
+            let m = members(w, &o.room, *b);
+            m.len() == to.len() && m.iter().all(|x| to.contains(x))
+        });
+        let to = if n > 1 && to.len() * 10 >= n * 9 {
+            "everyone in the room".to_string()
+        } else if let Some(b) = group {
+            b.words(lvl)
+        } else {
+            names(&to)
+        };
+        out.push(format!("You promised {to} {words}."));
+    }
+    for a in o.room_asks.iter().filter(|a| !a.answered) {
+        let name = link_name(w, a.who);
+        let q = match a.words.strip_prefix("he asks ") {
+            Some(r) => format!("{name} asked {r}"),
+            None => format!("{name}: {}", a.words),
+        };
+        out.push(format!("Still open: {q}."));
+    }
+    if !o.coming.is_empty() {
+        let verb = if o.coming.len() == 1 { "wants" } else { "want" };
+        out.push(format!("{} {verb} a word with you tomorrow.", names(&o.coming)));
+    }
+    let quiet = o.held_back.iter().filter(|x| !o.coming.contains(x)).count();
+    match quiet {
+        0 => {}
+        1 => out.push("One more looked like he had something on his mind.".into()),
+        k => out.push(format!("{k} more looked like they had something on their mind.")),
+    }
+    out
 }

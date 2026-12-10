@@ -339,16 +339,26 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         // the screen and for the man who answers; and the man who answers
         // after him (item 5), on his own card.
         let read = is_group.then(|| crowd::read(w, &room, &t.hits, t.speaker.map(|x| x.0)));
+        // The room's sounds are in his ears too (GM1): a loud "Yes sir!" or
+        // a laugh before he speaks.
+        let sounds = t.crowd.as_ref().map(|c| c.sounds.join(" ")).unwrap_or_default();
         let room_words = |read: &crowd::Read| {
-            vec![
+            let mut v = vec![
                 format!("{}, every one of them listening", cards::channel_words(room.channel)),
-                format!("How the room took the coach's line: {}", read.line),
-            ]
+                format!("How the room took the coach's line: {}", read.line(&[])),
+            ];
+            if !sounds.is_empty() {
+                v.push(format!("What the room did out loud, just now: {}", folk::plain(&sounds)));
+            }
+            v
         };
         if let Some(r) = &read {
             vc.room = room_words(r);
         }
-        let second = t.crowd.as_ref().and_then(|c| c.second).map(|x| {
+        // The second man answers the first man's lean, and his card gets the
+        // first man's own words once they are said (group meetings GM1).
+        let second = t.crowd.as_ref().and_then(|c| c.second.map(|x| (x, c.lean))).map(|(x, lean)| {
+            let first = t.speaker.map_or(x, |f| f.0);
             let t2 = Turn {
                 speaker: Some((x, afm_engine::world::folk::persona::room::Seat::Listener)),
                 crowd: Some(crowd::Turned { own: true, ..crowd::Turned::default() }),
@@ -357,11 +367,8 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
                 patience: t.patience,
                 manner: t.manner.clone(),
                 say: afm_engine::world::folk::persona::ear::Say {
-                    released: vec![crowd::take_words(w, &t.hits, x)],
-                    heard: t
-                        .speaker
-                        .map(|(f, _)| vec![format!("{} answered the coach first", channels::name(w, f))])
-                        .unwrap_or_default(),
+                    released: vec![crowd::take_words(w, &t.hits, x, first, lean)],
+                    heard: vec![format!("{} answered the coach first", folk::plain(&channels::name(w, first)))],
                     ..Default::default()
                 },
                 ..Turn::default()
@@ -370,30 +377,34 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             if let Some(r) = &read {
                 vc2.room = room_words(r);
             }
-            let plain = crowd::second_words(w, &t.hits, x);
-            Second { vc: vc2, t: t2, plain }
+            let plain = crowd::second_words(w, &t.hits, x, first, lean);
+            Second { vc: vc2, t: t2, plain, first, lean }
         });
         conv.apply(w, &t);
         negotiate::applied(w, played.facet, id, &t, &conv.said.promises);
-        if let Some(r) = &read
-            && let Some(sc) = w.folk.scenes.iter_mut().find(|x| x.id == id)
-        {
-            sc.narrate(r.line.clone());
-        }
-        // Who walked out, the room drifting, a full room that stays quiet
-        // (group talks, items 6 and 7).
-        if let Some(c) = &t.crowd {
-            let mut lines: Vec<String> = c.walked.iter().map(|x| crowd::walked_words(w, *x)).collect();
-            if c.drift {
-                lines.push("Guys are starting to check the clock.".into());
+        // The room's read, its sounds, who walked out, the room drifting, a
+        // full room that stays quiet (group talks, items 6-8; GM1: one read,
+        // the room's sounds, and no line said twice in a meeting).
+        if let Some(sc) = w.folk.scenes.iter().find(|x| x.id == id) {
+            let past = crowd::narration(sc);
+            let mut lines: Vec<String> = Vec::new();
+            let together = t.crowd.as_ref().is_some_and(|c| c.together);
+            if let Some(r) = &read
+                && !(together && r.quiet())
+            {
+                lines.push(r.line(&past));
             }
-            if c.silent {
-                lines.push(if c.held.is_empty() {
-                    "Nobody says a word.".into()
-                } else {
-                    "Nobody says a word. A few of them look like they have something on their mind.".into()
-                });
+            if let Some(c) = &t.crowd {
+                lines.extend(c.sounds.iter().cloned());
+                lines.extend(c.walked.iter().map(|x| crowd::walked_words(w, *x)));
+                if c.drift {
+                    lines.extend(crowd::fresh(&past, crowd::DRIFTING));
+                }
+                if c.silent && !c.together {
+                    lines.extend(crowd::fresh(&past, crowd::silence(!c.held.is_empty())));
+                }
             }
+            lines.retain(|l| !l.is_empty());
             if let Some(sc) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
                 for l in lines {
                     sc.narrate(l);
@@ -456,11 +467,15 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
 }
 
 /// The man who answers a room's line after the first (group talks, item
-/// 5): his own card, his turn, and his answer said plainly with no voice.
+/// 5): his own card, his turn, and his answer said plainly with no voice;
+/// the first man and his lean, for the card once the first man has spoken
+/// (group meetings GM1).
 struct Second {
     vc: VoiceCard,
     t: Turn,
     plain: String,
+    first: Them,
+    lean: f32,
 }
 
 /// What follows a voice call: the second man's call, or (for the second
@@ -500,7 +515,11 @@ fn voice_step(
             _ => his_line(g, id, &vc, &t, said.as_ref(), &card_text),
         }
         staff_notes(g, id, &notes);
-        if let Some(x) = second {
+        if let Some(mut x) = second {
+            // His card is made after the first man's line is in (GM1).
+            if let Some(w) = g.world.as_ref() {
+                cards::hears_first(w, id, &mut x.vc, x.first, x.lean);
+            }
             let text = x.vc.text();
             let req = voice::request(&text);
             if let Some(f) = g.ai.browser_fake() {
