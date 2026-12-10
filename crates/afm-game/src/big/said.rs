@@ -5,9 +5,12 @@
 //! cost), read from the same functions, so the confirm and the screen
 //! never disagree. Wording is proposed, not confirmed.
 
+use afm_engine::calendar::{Date, Moment};
 use afm_engine::world::folk::{self, scene, talks};
 use afm_engine::world::front_office::college::{self as fc, VisitKind};
-use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, walk_ons};
+use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, roster, walk_ons};
+use afm_engine::world::pro::{self, Status};
+use afm_engine::world::sandbox::Switch;
 use afm_engine::world::scouting::{live, own};
 use afm_engine::world::{Stage, World};
 use serde_json::Value;
@@ -112,21 +115,6 @@ pub fn visit_set(w: &World, a: &Value) -> Option<Said> {
         format!("Set {}'s {k}?", name(w, id(a))),
         "He and his family come on the date you picked, and your staff's time goes with it.",
         "Set it",
-    )
-}
-
-/// An NIL promise to a recruit under the academic line (a promise cleared
-/// asks nothing).
-pub fn recruit_promise(w: &World, a: &Value) -> Option<Said> {
-    if a.get("nil").is_none_or(Value::is_null) && a.get("coll").is_none_or(Value::is_null) {
-        return None;
-    }
-    heed(
-        w,
-        id(a),
-        format!("Promise {} NIL money?", name(w, id(a))),
-        "He and his family weigh your number from today.",
-        "Promise it",
     )
 }
 
@@ -1115,5 +1103,524 @@ pub fn finish_day(w: &World, _: &Value) -> Option<Said> {
         cost.join(" "),
         "What it skips can't be held later.",
         "Finish the day",
+    )
+}
+
+// --- Plans that land later --------------------------------------------------------------------
+//
+// A plan you file today makes its move on a day of its own: a claim when
+// the wire closes, an option or an answer to an offer sheet at its
+// deadline, the cut at cutdown, a squad player left open at Tuesday's
+// moves, a bid on the supplemental draft's day, the NIL desk's numbers on
+// 1 July, a promise to a recruit when he signs. A real front office signs
+// off when it files, so the question comes now: what the plan does when it
+// lands, the day and hour it lands, and that you can change it until then.
+// A plan that keeps things as they are asks nothing (a man kept on the 53
+// or handed back to your staff, a squad player protected, a claim
+// withdrawn, a bid taken back); its answer says when it takes hold.
+
+/// A day in a plan's words: "Tue 26 Aug", with its year when it isn't
+/// this one.
+pub(crate) fn day_of(w: &World, d: Date) -> String {
+    if d.year() == w.today.year() { afm_engine::calendar::day_text(d) } else { afm_engine::calendar::date_text(d) }
+}
+
+/// A plan's landing in words: "4 PM ET on Tue 26 Aug".
+pub(crate) fn at(w: &World, m: Moment) -> String {
+    format!("{} on {}", m.clock(), day_of(w, m.date))
+}
+
+/// Your NFL club, when you run one.
+fn my_club(w: &World) -> Option<usize> {
+    match crate::views::mine(w) {
+        Some(crate::views::TeamRef::Nfl(t)) => Some(t),
+        _ => None,
+    }
+}
+
+/// A waiver claim put in (withdrawing one asks nothing): it is decided when
+/// the wire closes, in the league's order, and takes over his deal. What
+/// `roster::seat_claim` reads when your turn comes is said now: a full
+/// roster with nobody named to let go, or too little cap room, and the
+/// claim can't go through.
+pub fn fo_claim(w: &World, a: &Value) -> Option<Said> {
+    if !flag(a, "on") {
+        return None;
+    }
+    let i = pro_index(w, a)?;
+    let t = my_club(w)?;
+    let c = w.people[i].pro.as_ref()?;
+    if !c.on_waivers {
+        return None;
+    }
+    let year = w.year;
+    let k = c.contract.as_ref();
+    let hit = k.map_or(0.0, |k| k.cap_hit(year));
+    let mut cost = vec![match k.map(|k| k.last_year()) {
+        Some(y) if y > year => format!("His deal comes with him: {} on this year's cap, through {y}.", money(hit)),
+        _ => format!("His deal comes with him: {} on this year's cap.", money(hit)),
+    }];
+    let room = pro::cap_room(w, t, year);
+    if pro::money::cap_books(year) && !w.sandbox(Switch::SalaryCap) && room < hit {
+        cost.push(format!(
+            "You have {} of cap room today: as things stand the claim can't go through.",
+            money(room.max(0.0))
+        ));
+    }
+    let limit = roster::roster_limit(w);
+    if !w.sandbox(Switch::RosterLimits) && roster::count(w, t, Status::Roster) >= limit {
+        match num(a, "drop") {
+            Some(d) => cost.push(format!("{} is released to make room.", name(w, Some(d as u32)))),
+            None => cost
+                .push(format!("Your roster is at {limit}: with nobody named to let go, the claim can't go through.")),
+        }
+    }
+    let place = roster::waiver_place(w, t).map_or(String::new(), |p| format!(" You're #{p} in the order."));
+    said(
+        format!("Claim {} off waivers?", name(w, id(a))),
+        format!(
+            "Your claim goes to the league today. At {} he's yours if no club ahead of you in the order claims him.{place}",
+            at(w, roster::claim_due(w, w.people[i].player.id))
+        ),
+        cost.join(" "),
+        "You can withdraw the claim until then. Once he's yours, letting him go is a release.",
+        "Put in the claim",
+    )
+}
+
+/// A fifth-year option picked up or declined: your staff files it at the
+/// deadline, and you can change your mind until then. Only where
+/// `nfl::set_option` takes a choice; elsewhere the command says why.
+pub fn fo_option(w: &World, a: &Value) -> Option<Said> {
+    let i = pro_index(w, a)?;
+    let c = w.people[i].pro.as_ref()?;
+    let k = c.contract.as_ref()?;
+    let open = k.kind == pro::money::Kind::Rookie && k.option.is_none() && c.draft.is_some_and(|x| x.1 == 1);
+    if !open || c.team != my_club(w) || w.year < 2011 || w.now() >= nfl::option_due(w) {
+        return None;
+    }
+    let who = name(w, id(a));
+    let when = at(w, nfl::option_due(w));
+    let (last, price) = (k.last_year(), nfl::option_price(w, i));
+    if flag(a, "take") {
+        // Guaranteed for injury before the 2020 CBA, in full after
+        // (`pro::market::set_option`).
+        let held = if w.year >= 2021 { "fully guaranteed" } else { "guaranteed for injury" };
+        said(
+            format!("Pick up {who}'s fifth-year option?"),
+            format!("Your staff files it at {when}: he's under contract for {} at {}.", last + 1, money(price)),
+            format!("{} on the {} cap, {held}.", money(price), last + 1),
+            "You can change your mind until then. Once it's filed it can't be taken back.",
+            "Pick it up",
+        )
+    } else {
+        said(
+            format!("Decline {who}'s fifth-year option?"),
+            format!(
+                "At {when} it lapses: he plays out his rookie deal and can reach free agency after the {last} season."
+            ),
+            format!("Picking it up would cost {} for {}.", money(price), last + 1),
+            "You can change your mind until then.",
+            "Decline it",
+        )
+    }
+}
+
+/// Your answer to an offer sheet on your restricted player: it stands when
+/// his five days run out (undecided, he isn't matched).
+pub fn fo_sheet(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::pro::money::Tender;
+    let i = pro_index(w, a)?;
+    let (s, due) = nfl::sheet_on(w, i)?;
+    let who = name(w, id(a));
+    let club = w.nfl[s.offer.team].name;
+    let when = at(w, due);
+    let terms = format!("{} at {} a year", noun(s.offer.years as usize, "year", "years"), money(s.offer.apy));
+    if flag(a, "match") {
+        return said(
+            format!("Match the {} offer sheet for {who}?", pro::possessive(club)),
+            format!("At {when} he stays with you on their terms: {terms}."),
+            format!("{} a year on your cap from the day it's matched.", money(s.offer.apy)),
+            "You can change your answer until then. Once matched it's a signed deal: cutting him later leaves dead money.",
+            "Match it",
+        );
+    }
+    // The pick his tender named (`pro::market::offer_sheets`).
+    let round = match s.tender {
+        Tender::First => Some(1),
+        Tender::Second => Some(2),
+        Tender::Original => w.people[i].pro.as_ref().and_then(|c| c.draft).map(|x| x.1),
+        Tender::RightOfFirstRefusal => None,
+    };
+    said(
+        format!("Let {who} go to the {club}?"),
+        format!("At {when} he signs their offer sheet: {terms}."),
+        match round {
+            Some(r) => format!("You get their round {r} pick in the {} draft.", w.year),
+            None => "You get nothing back: his tender named no pick.".into(),
+        },
+        "You can change your answer until then.",
+        "Let him go",
+    )
+}
+
+/// Your call on the cut to 53 for one man or many (the move bar's ticked
+/// players, `ids`): a cut, or a cut with a try for the practice squad, made
+/// at the cutdown. Keeping a man or handing him back to your staff asks
+/// nothing.
+pub fn fo_plan(w: &World, a: &Value) -> Option<Said> {
+    let squad = match a.get("cut").and_then(Value::as_str) {
+        Some("release") => false,
+        Some("squad") => true,
+        _ => return None,
+    };
+    let t = my_club(w)?;
+    let list: Vec<u32> = if a.get("ids").is_some() { ids(a) } else { id(a).into_iter().collect() };
+    let men: Vec<usize> = list
+        .iter()
+        .filter_map(|&id| folk::person(w, id))
+        .filter(|&i| w.people[i].pro.as_ref().is_some_and(|c| c.team == Some(t)))
+        .filter(|&i| !squad || roster::squad_ok(w, i))
+        .collect();
+    if men.is_empty() {
+        return None;
+    }
+    let cut = w.dates.cutdown;
+    let when =
+        if w.now() >= cut { "at next year's cutdown".to_string() } else { format!("at {}, cutdown day,", at(w, cut)) };
+    let (dead, saves) = men
+        .iter()
+        .filter_map(|&i| crate::lane_frontoffice::nfl::cut_dead(w, i))
+        .fold((0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1));
+    let cost = format!(
+        "{} dead money; {} {} this year.",
+        money(dead),
+        if saves >= 0.0 { "saves" } else { "costs" },
+        money(saves.abs())
+    );
+    let (title, what) = match (men.len(), squad) {
+        (1, false) => (
+            format!("Cut {} at the cutdown?", w.people[men[0]].name),
+            format!("Your call stands: {when} he's released, free to sign with any club."),
+        ),
+        (1, true) => (
+            format!("Cut {} and try for the practice squad?", w.people[men[0]].name),
+            format!(
+                "Your call stands: {when} he's released, and if no club claims him he signs to your practice squad."
+            ),
+        ),
+        (n, false) => (
+            format!("Cut {n} players at the cutdown?"),
+            format!("Your call stands: {when} they're released, free to sign with any club."),
+        ),
+        (n, true) => (
+            format!("Cut {n} players and try for the practice squad?"),
+            format!("Your call stands: {when} they're released, and each no club claims signs to your practice squad."),
+        ),
+    };
+    said(
+        title,
+        what,
+        cost,
+        "You can change your call until then; once the cuts are filed, it can't be taken back.",
+        if squad { "Make the call" } else { "Plan the cut" },
+    )
+}
+
+/// A squad player you stop protecting (protecting one asks nothing): from
+/// the next Tuesday's moves any club can sign him to its 53.
+pub fn fo_protect(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    if flag(a, "on") || !w.front_office.roster.protect.contains(&id) {
+        return None;
+    }
+    let from = match roster::protect_from(w) {
+        Some(m) => format!("From Tuesday's moves at {}", at(w, m)),
+        None => "From next season's cutdown".into(),
+    };
+    said(
+        format!("Stop protecting {}?", name(w, Some(id))),
+        format!("{from}, any club can sign him to its 53, and you get nothing back."),
+        "",
+        "You can protect him again before then.",
+        "Stop protecting him",
+    )
+}
+
+/// A bid in the supplemental draft (through 2019; taking a bid back asks
+/// nothing): the league opens the bids on its day, and the club that takes
+/// him gives up that round's pick in the next draft.
+pub fn supp_bid(w: &World, a: &Value) -> Option<Said> {
+    let round = num(a, "round").unwrap_or(0).min(7);
+    let day = afm_engine::world::scouting::supp::date(w.year);
+    if round == 0 || w.year > 2019 || w.today >= day {
+        return None;
+    }
+    said(
+        format!("Bid a round {round} pick for {}?", name(w, id(a))),
+        format!(
+            "Your bid goes to the league in secret. On {} the bids are opened: the earliest round wins, ties go to the worse record.",
+            day_of(w, day)
+        ),
+        format!("If he's yours, you give up your round {round} pick in the {} draft.", w.year + 1),
+        "You can change or take back your bid until then. Once he's yours, the pick is gone.",
+        "Put in the bid",
+    )
+}
+
+/// Money in a pot's words: "$40k revenue share and a $10k collective deal
+/// a year" in two pots (from 1 July 2025; a pot at nothing left out),
+/// "$40k a year" before.
+fn nil_words(two: bool, school: f64, coll: f64) -> String {
+    match (two, school >= 0.5, coll >= 0.5) {
+        (true, true, true) => {
+            format!("{} revenue share and a {} collective deal a year", money(school), money(coll))
+        }
+        (true, false, true) => format!("a {} collective deal a year", money(coll)),
+        (true, true, false) => format!("{} revenue share a year", money(school)),
+        (_, false, false) => "$0 a year".into(),
+        _ => format!("{} a year", money(school + coll)),
+    }
+}
+
+/// A money argument, as the college desk reads it.
+fn cash(a: &Value, k: &str) -> Option<f64> {
+    a.get(k).and_then(Value::as_f64)
+}
+
+/// A promise of NIL money to a recruit, made, changed or taken back: he and
+/// his family hear it today, and if he signs with you it is his first deal,
+/// paid each 1 July from his first summer with you. Your staff's word on a
+/// recruit who can't sign as things stand comes with it (hands-on J17).
+/// Clearing a promise he never had asks nothing.
+pub fn recruit_promise(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let i = folk::person(w, id)?;
+    let j = fc::paying(w)?;
+    let today = w.today;
+    if !afm_engine::world::ncaa::nil_era(today.year()) && today < Date::ymd(afm_engine::world::ncaa::NIL_START, 7, 1) {
+        return None;
+    }
+    let two = afm_engine::world::ncaa::two_pots(today);
+    let (nil, coll) = (cash(a, "nil"), cash(a, "coll"));
+    if nil.is_some_and(|x| x < 0.0) || coll.is_some_and(|x| x < 0.0) || (coll.is_some() && !two) {
+        return None;
+    }
+    let row = w.front_office.college.board.iter().find(|t| t.id == id);
+    let before = row
+        .filter(|t| t.nil.is_some() || t.nil_coll.is_some())
+        .map(|t| (t.nil.unwrap_or(0.0), t.nil_coll.unwrap_or(0.0)));
+    let who = name(w, Some(id));
+    let heed = short(w, Some(id)).unwrap_or_default();
+    if nil.is_none() && coll.is_none() {
+        before?;
+        return said(
+            format!("Take back your money for {who}?"),
+            "He and his family hear it today: your offer is the scholarship alone.",
+            heed,
+            "You can promise money again later; he hears every change.",
+            "Take it back",
+        );
+    }
+    let (s, c) = (nil.unwrap_or(0.0), coll.unwrap_or(0.0));
+    let (s0, c0) = before.unwrap_or((0.0, 0.0));
+    if before.is_some() && (s - s0).abs() < 0.5 && (c - c0).abs() < 0.5 {
+        return None;
+    }
+    // What the desk itself checks (a number that doesn't fit asks
+    // nothing: the desk says why). Your hunt draws on what you set aside
+    // for him (SK67).
+    let b = fc::budget(w, j);
+    let banked = if afm_engine::world::hunt::is_yours(w, id) { b.hunt } else { 0.0 };
+    if nil.is_some_and(|x| !b.fits(x - s0 - banked)) || coll.is_some_and(|x| !b.fits_coll(x - c0)) {
+        return None;
+    }
+    // He is paid from the summer he arrives: a high school class's own year.
+    let p = &w.people[i];
+    let from = match p.stage {
+        Stage::HighSchool | Stage::PrepSchool if p.class_of >= fc::payday(w).date.year() => {
+            format!("paid each 1 July from {}", p.class_of)
+        }
+        _ => "paid each 1 July from his first summer on your roster".into(),
+    };
+    said(
+        format!("Promise {who} {}?", nil_words(two, s, c)),
+        format!(
+            "He and his family hear your number today and weigh it against the other schools' money. If he signs with you, it's his first deal, {from}."
+        ),
+        heed,
+        "You can change it later; he hears every change.",
+        "Promise it",
+    )
+}
+
+/// One of your players' NIL deal set on the desk: he hears it today and
+/// answers, and 1 July pays it, then every 1 July after until you change
+/// it. A number that doesn't fit your pots, or lowers a multi-year deal,
+/// asks nothing: the desk says why.
+pub fn nil_set(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::ncaa;
+    let id = id(a)?;
+    let j = fc::paying(w)?;
+    let i = folk::person(w, id).filter(|&i| w.people[i].college == Some(j) && w.people[i].stage == Stage::College)?;
+    if !ncaa::nil_era(w.today.year()) && w.today < Date::ymd(ncaa::NIL_START, 6, 1) {
+        return None;
+    }
+    let two = ncaa::two_pots(w.today);
+    let (school, coll) = (cash(a, "amount"), cash(a, "coll"));
+    if school.is_none() && coll.is_none() || school.is_some_and(|x| x < 0.0) || coll.is_some_and(|x| x < 0.0) {
+        return None;
+    }
+    if coll.is_some() && !two {
+        return None;
+    }
+    // What the desk reads before it changes anything (`fc::put_deal`).
+    let (s0, c0) = fc::deal_now(w, id).unwrap_or((0.0, 0.0));
+    let (s, c) = (school.unwrap_or(s0), coll.unwrap_or(c0));
+    let deal = fc::contract_of(w, id);
+    // The same numbers change nothing, unless they lift a multi-year deal
+    // to what NIL Go clears today.
+    let lifts = deal.is_some_and(|(_, held)| s + fc::coll_cleared(w, j, id, c) > held + 0.5);
+    if (s - s0).abs() < 0.5 && (c - c0).abs() < 0.5 && !lifts {
+        return None;
+    }
+    if deal.is_some() && (s < s0 - 0.5 || c < c0 - 0.5) {
+        return None;
+    }
+    let b = fc::budget(w, j);
+    if school.is_some_and(|x| !b.fits(x - s0)) || coll.is_some_and(|x| !b.fits_coll(x - c0)) {
+        return None;
+    }
+    let pay = fc::payday(w);
+    said(
+        format!("Set {}'s deal at {}?", w.people[i].name, nil_words(two, s, c)),
+        format!(
+            "He hears it today and answers. It's paid at {}, then every 1 July after until you change it.",
+            at(w, pay)
+        ),
+        if s + c < s0 + c0 - 0.5 { "A cut lands with him today, before the money does." } else { "" },
+        "You can change it until then.",
+        "Set it",
+    )
+}
+
+/// The going rate in every empty box on the NIL desk: what 1 July pays them.
+pub fn nil_usual(w: &World, _: &Value) -> Option<Said> {
+    let j = fc::paying(w)?;
+    let two = afm_engine::world::ncaa::two_pots(w.today);
+    let empty = |id: u32, coll: bool| fc::deal_now(w, id).is_none_or(|d| if coll { d.1 } else { d.0 } <= 0.0);
+    let mut boxes: Vec<f64> =
+        fc::usual_deals(w, j).into_iter().filter(|x| empty(x.0, false) && x.1 >= 500.0).map(|x| x.1).collect();
+    if two {
+        boxes.extend(fc::collective_deals(w, j).into_iter().filter(|x| empty(x.0, true) && x.1 >= 500.0).map(|x| x.1));
+    }
+    if boxes.is_empty() {
+        return None;
+    }
+    let n = boxes.len();
+    said(
+        format!("Fill {} at the going rate?", noun(n, "empty box", "empty boxes")),
+        format!(
+            "Each gets the usual split for his role, rounded to $500, as far as your pots go. Nobody is singled out, so nobody answers. 1 July pays them at {}.",
+            at(w, fc::payday(w))
+        ),
+        format!("About {} a year in all.", money(boxes.iter().sum())),
+        "You can change any of them until then.",
+        "Fill them",
+    )
+}
+
+/// Every deal on the desk set to nothing (multi-year deals stand): 1 July
+/// pays them nothing until you set them again.
+pub fn nil_clear(w: &World, _: &Value) -> Option<Said> {
+    let j = fc::paying(w)?;
+    let n = w.programs[j]
+        .roster
+        .iter()
+        .map(|&i| &w.people[i])
+        .filter(|p| p.stage == Stage::College && p.college == Some(j))
+        .filter(|p| fc::contract_of(w, p.player.id).is_none())
+        .count();
+    if n == 0 {
+        return None;
+    }
+    said(
+        "Clear every deal?".into(),
+        format!(
+            "Every box on the roster goes to $0: {} paid nothing at {} until you set {} again. Multi-year deals stand.",
+            noun(n, "player is", "players are"),
+            at(w, fc::payday(w)),
+            if n == 1 { "his" } else { "theirs" }
+        ),
+        "A player paid under half his worth leans toward the portal.",
+        "You can set each one again until then.",
+        "Clear them",
+    )
+}
+
+/// A multi-year NIL deal (from July 2025): for one of your players he signs
+/// it today, guaranteed through its last money year; for a recruit or a
+/// transfer it is the term of your promise, his if he signs. One year asks
+/// nothing, nor a term he won't take.
+pub fn nil_term(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::nil_bid;
+    let id = id(a)?;
+    let j = fc::paying(w)?;
+    let years = num(a, "years")?.min(9) as u8;
+    if !afm_engine::world::ncaa::two_pots(w.today) || !(1..=4).contains(&years) {
+        return None;
+    }
+    let i = folk::person(w, id)?;
+    let who = w.people[i].name.clone();
+    let on_roster = w.people[i].college == Some(j) && w.people[i].stage == Stage::College;
+    if !on_roster {
+        let desk = &w.front_office.college;
+        let had = desk
+            .board
+            .iter()
+            .map(|t| (t.id, t.years))
+            .chain(desk.portal.iter().map(|t| (t.id, t.years)))
+            .find(|x| x.0 == id)?
+            .1;
+        if had.max(1) == years {
+            return None;
+        }
+        let (title, what) = if years >= 2 {
+            (
+                format!("Guarantee your money to {who} for {years} years?"),
+                format!("If he signs with you, your number is guaranteed for {years} years, paid each 1 July."),
+            )
+        } else {
+            (
+                format!("Make your money to {who} one year at a time?"),
+                "If he signs with you, your number is paid one year at a time, and each year's is yours to set."
+                    .to_string(),
+            )
+        };
+        return said(title, what, "", "You can change the term until he signs.", "Set the term");
+    }
+    // What `fc::set_term` signs: his deal as it stands, if he takes the term.
+    let year = fc::deals_year(w);
+    if years < 2
+        || fc::contract_of(w, id).is_some()
+        || (afm_engine::world::eligibility::seasons_left(&w.people[i], w.programs[j].division, year) as u8) < years
+        || nil_bid::term_taken(nil_bid::guarantee(&w.people[i]), years) < 2
+    {
+        return None;
+    }
+    let (s, c) = fc::deal_now(w, id).unwrap_or((0.0, 0.0));
+    if s + fc::coll_cleared(w, j, id, c) <= 0.0 {
+        return None;
+    }
+    said(
+        format!("Sign {who} to a {years}-year NIL deal?"),
+        format!(
+            "He signs today: his deal as it stands ({}) is guaranteed through the {} money year.",
+            nil_words(true, s, c),
+            year + years as i32 - 1
+        ),
+        "You can raise it later, never lower it, until it runs out.",
+        "It can't be taken back: cutting him ends it with no buyout.",
+        "Sign it",
     )
 }

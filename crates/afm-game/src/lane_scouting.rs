@@ -204,6 +204,15 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let pid = id()?;
             let w = game.wm()?;
             let round = num("round").unwrap_or(0) as u32;
+            // A bid lands on the draft's day (`sc::supp::day`): none after
+            // 2019, and none once this year's has been held.
+            let day = sc::supp::date(w.year);
+            if round > 0 && w.year > 2019 {
+                return Err("The NFL ended the supplemental draft after 2019.".into());
+            }
+            if round > 0 && w.today >= day {
+                return Err(format!("This year's supplemental draft was held on {}.", date_text(day)));
+            }
             w.scouting.pro.supp_bids.retain(|b| b.0 != pid);
             if round > 0 {
                 w.scouting.pro.supp_bids.push((pid, round.clamp(1, 7)));

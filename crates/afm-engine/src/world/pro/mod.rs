@@ -1386,14 +1386,10 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         hour::MARKET => {
             // The market: every day from the tampering window to two weeks into
             // the league year, then twice a week until camp.
-            let opened = y.tampering_open.map_or(y.league_year.date, |m| m.date);
-            if d >= opened && d < y.veterans_report {
-                let days = y.league_year.date.days_to(d);
-                if days <= 14 || matches!(d.weekday(), crate::calendar::Weekday::Tue | crate::calendar::Weekday::Fri) {
-                    super::clock::timed("pro market", || market::market_day(w, d));
-                    super::clock::timed("pro sheets", || market::offer_sheets(w, d));
-                    changed = true;
-                }
+            if market::opens_on(&y, d) {
+                super::clock::timed("pro market", || market::market_day(w, d));
+                super::clock::timed("pro sheets", || market::offer_sheets(w, d));
+                changed = true;
             }
         }
         hour::SHOW => {

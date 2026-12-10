@@ -344,7 +344,15 @@ async function moveBarAct(act, el) {
   switch (act) {
     case "mbclear": st.picked = []; refresh(el); return true;
     case "mblist": await each("list_add", (id) => ({ id }), (n) => `${n} on your list.`); return true;
-    case "mbplan": await each("fo_plan", (id) => ({ id, cut: el.dataset.cut }), (n) => `Your call on ${n}.`); return true;
+    case "mbplan": {
+      // One call for the ticked players: one question for the cut, and one
+      // answer with when it lands (lane L6).
+      try { toast((await api("fo_plan", { ids, cut: el.dataset.cut })).text); } catch (e) { toast(e.message || String(e)); }
+      peekForget();
+      S.status = null;
+      refresh(el);
+      return true;
+    }
     case "mbmore": {
       let lists = [];
       try { lists = await Promise.all(ids.map((id) => api("moves", { id }))); } catch (e) { toast(e.message); return true; }

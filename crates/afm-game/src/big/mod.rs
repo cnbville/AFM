@@ -21,6 +21,13 @@
 //! that lands a move you already confirmed (`CONFIRMS`). A table command
 //! whose arguments ask nothing (a meeting's answer that isn't final) is
 //! held to its word: it may change none of the four.
+//!
+//! A plan that lands later (a waiver claim, an option, an answer to an
+//! offer sheet, the cut to 53, a squad player left open, a supplemental
+//! bid, an NIL number or promise) is in the table too (lane L6): it asks
+//! the day you file it, with the day and hour it lands, as a front office
+//! signs off when it files. Its move is made later, inside a command that
+//! plays days, so the watch can't see it land; the row is what holds it.
 
 pub mod print;
 mod said;
@@ -33,6 +40,7 @@ use afm_engine::world::World;
 use serde_json::{Value, json};
 
 pub use said::Said;
+pub(crate) use said::at;
 
 /// What a big command changes: the watch's four parts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,6 +140,22 @@ pub const TABLE: &[Big] = &[
     big("eval_let_go", Kind::Staff, said::eval_let_go),
     big("eval_review_close", Kind::Staff, said::eval_review_close),
     big("market_accept", Kind::Staff, said::market_accept),
+    // Plans that land later: filed today, made on a day of their own (the
+    // wire's close, a deadline, the cutdown, Tuesday's moves, the
+    // supplemental draft, 1 July's NIL payday, a recruit's signing). They
+    // ask when filed, as a front office signs off then; a plan that keeps
+    // things as they are asks nothing (`said`, "Plans that land later").
+    big("fo_claim", Kind::Roster, said::fo_claim),
+    big("fo_option", Kind::Contract, said::fo_option),
+    big("fo_sheet", Kind::Contract, said::fo_sheet),
+    big("fo_plan", Kind::Roster, said::fo_plan),
+    big("fo_protect", Kind::Roster, said::fo_protect),
+    big("supp_bid", Kind::Roster, said::supp_bid),
+    big("recruit_promise", Kind::Offer, said::recruit_promise),
+    big("nil_set", Kind::Contract, said::nil_set),
+    big("nil_usual", Kind::Contract, said::nil_usual),
+    big("nil_clear", Kind::Contract, said::nil_clear),
+    big("nil_term", Kind::Contract, said::nil_term),
     // A meeting's answer that can't be undone: letting a coach go, a
     // ruling on a player, a signee let out, a job taken (the talks'
     // own list, `folk::finals`, and the picks marked final).
@@ -141,8 +165,9 @@ pub const TABLE: &[Big] = &[
 /// Commands that play days, build, open or load a world, or start a
 /// career, a game or the draft's clock: everything in the world moves
 /// under them, so the watch leaves them alone. The moves inside them were
-/// yours to set before (a cutdown plan, a waiver claim, a match on an
-/// offer sheet), or are the world's own.
+/// yours to set before, each asked when you filed it (a cutdown plan, a
+/// waiver claim, a match on an offer sheet: the table's plans), or are
+/// the world's own.
 pub const TIME: &[&str] = &[
     "continue",
     "day",
@@ -182,15 +207,12 @@ pub type TimeAsk = fn(&World, &Value) -> Option<Said>;
 pub const TIME_ASKS: &[(&str, TimeAsk)] = &[("finish_day", said::finish_day)];
 
 /// The commands that ask first only when your staff have a word on the
-/// man (hands-on lane J17): a visit, an NIL promise or your own time on a
-/// recruit who can't sign with you as things stand. They move nothing the
-/// watch reads, so it watches them as before; with nothing to say they
-/// play at once.
-pub const HEEDS: &[(&str, TimeAsk)] = &[
-    ("visit_set", said::visit_set),
-    ("recruit_promise", said::recruit_promise),
-    ("recruit_priority", said::recruit_priority),
-];
+/// man (hands-on lane J17): a visit or your own time on a recruit who
+/// can't sign with you as things stand. They move nothing the watch reads,
+/// so it watches them as before; with nothing to say they play at once.
+/// An NIL promise is a plan of its own and asks every time (the table),
+/// with your staff's word in it.
+pub const HEEDS: &[(&str, TimeAsk)] = &[("visit_set", said::visit_set), ("recruit_priority", said::recruit_priority)];
 
 /// The confirms that land a move asked about on a card of their own (a
 /// talk's action or final answer, `live_talk`).
