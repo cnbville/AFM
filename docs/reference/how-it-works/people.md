@@ -1,5 +1,7 @@
 # People: how it works today
 
+A coach's favour call can name a kid on what he'll be (developer's loop lane DL1: `folk/tips.rs`, `ask_kid`, `from_ask`) added over main 010bc3c on 2026-12-10, before it merged.
+
 The stop card and Next for you (mentoring day lane CD3: `app/ui/screens/daystop.js`, `dsHere`; `world/for_you.rs`, `here`; where you are and each moment's check-in on the card, the date opening it again, Next for you stopping for a close man's hard moment) added over main 1a4d395 on 2026-12-09, before it merged.
 
 NFL front offices hearing their coaches before free agency (logic lane L4: `world/pro/market.rs`, `plan_cuts`, `worth_heard`) added over main 1a4d395 on 2026-12-09, before it merged.
@@ -937,7 +939,7 @@ What your fans say, at all three levels (`world/folk/fans.rs`; screens in `crate
 
 - Tuesdays, when no favour call came in the last 21 days, a coach at 0.25 warmth or more may call (4% each, the first who rolls): a job for his nephew, a clinic talk, or a kid (a third each).
 - Your own staff only ask the job for a relative: no kid or clinic calls from them (SK73). No kid calls at a high school seat (SK74).
-- A kid call comes only with a kid worth it: his best kids by his read, the first above the floor whose public miss has a true reason (SK69, SK70; see [scouting.md](scouting.md), "What lane 7 added to tips"). No such kid, no call. His claim is at least "He can play for you".
+- A kid call comes only with a kid worth it: his best kids by his read, the one he can claim most for whose public miss has a true reason (SK69, SK70; see [scouting.md](scouting.md), "What lane 7 added to tips"), or since lane DL1 a kid he names on what he'll be, with its true reasons said before his claim ("He's raw right now. He grew two inches this year. He can play for you."; the Ground page, "Lane DL1"). No such kid, no call. His claim is at least "He can play for you".
 - Saying yes ("Send it over") costs an hour of your week (a clinic five), puts a favour on his ledger (+1 balance, +0.08 warmth) naming the kid with a link, sends his tape to your staff within the week, and puts the kid on My players with "<caller>'s word" as the reason (SK71, SK72; `network.rs`, `follow_on_word`). No costs 0.04 warmth; never calling back 0.05.
 - The cold call (C20): Tuesdays November-January, at a college seat, the coach of a five-star at a small school (under 1,000 students, or below the state's top two classes) whose top three includes you calls with no tie needed (8% a week, once a kid): hire him and the kid comes. From 2017 the NCAA allows only an on-field job; the job is his own group's position coach, and its holder is let go. The kid follows 25% + 60% × closeness (half a hidden draw, half his years under the coach of four); a follower commits to you two days later. December 1 after his first college season he leans 0.5 more toward the portal half the time if the coach has left your staff, else 15% + 30% × (1 − closeness) (`backchannel.rs`, `c20_week`, `c20_answer`, `c20_stay`, `closeness`).
 
