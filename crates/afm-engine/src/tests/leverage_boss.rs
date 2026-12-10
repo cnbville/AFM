@@ -278,11 +278,12 @@ fn the_reads_need_your_seat_and_a_head_coach() {
     let (mut w, _, c) = college(4, &[(7, 5, 0.0)]);
     let him = your_ad(&w);
     assert!(leverage::read(&w, None, him).is_some());
-    // An outside athletic director has no read here.
+    // An outside athletic director doesn't judge your work: his read, if
+    // any, is another school's (lane LV9), never a boss's.
     let Some(Team::College(p)) = Team::seat(&w) else { unreachable!() };
     let other = (0..w.programs.len()).find(|&q| q != p).unwrap();
     let outside = cast::get(&w, CastRef::new(Team::College(other), CastRole::AthleticDirector, 0));
-    assert!(leverage::read(&w, None, Them::Cast(outside.r, outside.term)).is_none());
+    assert!(leverage::read(&w, None, Them::Cast(outside.r, outside.term)).is_none_or(|l| !l.judges()));
     // Nor does a boss once you're not the head coach.
     w.coaches[c].job.as_mut().unwrap().role = Role::OffensiveCoordinator;
     assert!(leverage::read(&w, None, him).is_none());
