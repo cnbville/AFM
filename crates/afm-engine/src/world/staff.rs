@@ -1031,10 +1031,34 @@ fn level_rank(w: &World, e: Employer) -> Option<u8> {
     }
 }
 
+/// What a move costs to uproot, in the prestige points an offer is weighed
+/// in (11.13): a pull at it is a coin flip whether he takes the move
+/// seriously.
+pub(crate) const OFFER_BAR: f64 = 0.03;
+
+/// The spread of the parts of a move the world doesn't keep (his wife's
+/// read of the town, the athletic director across the table, the
+/// facilities tour, a friend on the staff): one standard deviation of
+/// them, about one part he does weigh (going home is 0.03, his family's
+/// pull 0.005-0.04). Proposed, not confirmed (the offer bar lane,
+/// 2026-12-10).
+pub(crate) const OFFER_SPREAD: f64 = 0.02;
+
+/// The chance a move whose pull the world reads at `pull` clears the bar
+/// once what the world doesn't keep is added: half at the bar, about 7% a
+/// bar below it (a pull of 0), about 98% two spreads over it, nothing a
+/// clear step down. A real man near indifference leans, he doesn't jump
+/// (the offer bar lane: the cliff at 0.03 turned whole 35-50% chances on
+/// any small part, `docs/trials/cl7-family-moves.md`).
+pub(crate) fn over_bar(pull: f64) -> f64 {
+    super::power::phi((pull - OFFER_BAR) / OFFER_SPREAD)
+}
+
 /// A coach weighs an offer (11.13): the job itself, the money, the NFL pull,
 /// the roster he would leave, his age, his roots and his seat. Each part is
 /// noteworthy and none decides alone. The move has to clear what it costs
-/// to uproot (0.03, the old bar), then his ambition and loyalty decide.
+/// to uproot ([`OFFER_BAR`]), on a smooth fall for what the world doesn't
+/// keep ([`over_bar`]), then his ambition and loyalty decide.
 /// Returns why he takes it, in plain words, or None.
 ///
 /// Sizes (proposed, not confirmed), in prestige points: doubling his pay is
@@ -1222,6 +1246,9 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
     let college_head = job.role == Role::HeadCoach && matches!(job.employer, Employer::College(_));
     let chance_at = |pull: f64| {
         let chance = clamp(0.35 + 0.04 * (ambition - 10.0) - 0.03 * (loyalty - 10.0) + 1.5 * pull, 0.05, 0.95);
+        // Near the bar he leans: what the world doesn't keep can carry a
+        // move just under it or sink one just over it (`over_bar`).
+        let chance = chance * over_bar(pull);
         // A college head coach is slower to go than an assistant: most of the
         // 17.6% of FBS programs with a new head coach each season (2000-2025,
         // `college_people.json`) are firings, and the rest leave for a bigger
@@ -1230,19 +1257,15 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
     };
     // The coach life world measure's log (`family_check`), recording only.
     let noted = super::folk::coach_life::logging_offers();
-    let note = |w: &World, roll: Option<f64>, said: &str| {
+    let note = |w: &World, roll: f64, said: &str| {
         if noted {
-            super::folk::coach_life::note_offer(w, "offer", c, o.employer, o.role, pull, &chance_at, roll, said);
+            super::folk::coach_life::note_offer(w, "offer", c, o.employer, o.role, pull, &chance_at, Some(roll), said);
         }
     };
-    if pull <= 0.03 {
-        note(w, None, "bar");
-        return None;
-    }
     let chance = chance_at(pull);
     let u = w.rng.next();
     if u >= chance {
-        note(w, Some(u), "no");
+        note(w, u, "no");
         return None;
     }
     // He means to go: his school can counter, and the two bid until one
@@ -1252,14 +1275,14 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
         let money = 0.05 * (last / stay).ln();
         let pull = pull - parts[money_part].0 + money;
         parts[money_part].0 = money;
-        if pull <= 0.03 || u >= chance_at(pull) {
-            note(w, Some(u), "kept");
+        if u >= chance_at(pull) {
+            note(w, u, "kept");
             pay::kept_by_counter(w, c, stay, o);
             return None;
         }
         offer = last;
     }
-    note(w, Some(u), "yes");
+    note(w, u, "yes");
     // Why, in plain words: the two biggest pulls.
     parts.sort_by(|x, y| y.0.total_cmp(&x.0));
     let why: Vec<String> = parts.into_iter().filter(|x| x.0 > 0.01 && !x.1.is_empty()).take(2).map(|x| x.1).collect();
@@ -2443,6 +2466,24 @@ fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<
 /// finished run lasts a median four seasons. Proposed, not confirmed.
 const FBS_FIRE: f64 = 0.7;
 
+/// What firing head coach `c` costs program `p` in `year`: his buyout, and
+/// the money it would come from (the athletic budget and the boosters'
+/// collective). The review reads them (`college_review`), and so does your
+/// boss's leverage in a talk (leverage lane LV5).
+pub(crate) fn fire_cost(w: &World, p: usize, c: usize, year: i32) -> (f64, f64) {
+    let prog = &w.programs[p];
+    let buyout = w.coaches[c].contract.map_or(0.0, |k| k.buyout(year));
+    let money = super::finance::college::athletic_budget(w, p).unwrap_or_else(|| athletic_budget(prog))
+        + prog.collective.boosters();
+    (buyout, money)
+}
+
+/// A buyout against a fifth of the money it comes from: past about 0.2 a
+/// school fires less readily (`college_review`).
+pub(crate) fn fire_share(buyout: f64, money: f64) -> f64 {
+    buyout / (0.2 * money).max(1.0)
+}
+
 /// The athletic director's review of his head coach after the regular
 /// season (trial 4 topic 4). Proposed, not confirmed, in its sizes:
 /// - He reads the last two seasons against what the roster should have won
@@ -2501,9 +2542,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         _ => 0.0,
     };
     let direction = 0.5 * roster_dir + 0.5 * class_dir;
-    let buyout = coach.contract.map_or(0.0, |k| k.buyout(year));
-    let money = super::finance::college::athletic_budget(w, p).unwrap_or_else(|| athletic_budget(prog))
-        + prog.collective.boosters();
+    let (buyout, money) = fire_cost(w, p, c, year);
     let expired = coach.contract.is_some_and(|k| k.through <= year);
     let sd = clamp(0.06 - 0.003 * (judgement - 10.0), 0.02, 0.1);
     let mut read = -(1.5 * last + 0.7 * before) + w.rng.normal(0.0, sd);
@@ -2549,7 +2588,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         Division::FCS => 0.5,
         _ => 0.35,
     };
-    p_fire *= clamp(1.2 - buyout / (0.2 * money).max(1.0), 0.15, 1.0);
+    p_fire *= clamp(1.2 - fire_share(buyout, money), 0.15, 1.0);
     if contending {
         p_fire = 0.0;
     }
@@ -3431,6 +3470,88 @@ fn his_old_program(w: &World, e: Employer) -> Option<usize> {
         },
         _ => None,
     }
+}
+
+/// A head coach's employer this much bigger than yours (`employer_prestige`)
+/// is a job its man wouldn't leave for yours. Proposed, not confirmed.
+const NAMES_STEP: f64 = 0.05;
+
+/// The names a search for head coach `c`'s job would call who are hotter
+/// than him (`hotness`, every name read as that search reads it, his job's
+/// level's eyes) and would take it: your boss's way out in a talk
+/// (leverage lane LV5), from the searches' own lists (`candidate_pool`).
+/// At a college: head coaches at his level or a level down whose own job
+/// is no bigger, his level's coordinators, an FBS job also the NFL's
+/// coordinators, and men out of work who held a job like it
+/// (`out_of_work`). At the NFL: every coordinator, its own head coaches out
+/// of work and the FBS head coaches. At a high school: the state's other
+/// head coaches whose school is no bigger. Their count and the hottest
+/// two, hottest first. None for a man who isn't a head coach, or in
+/// another league.
+pub(crate) fn hotter_names(w: &World, c: usize) -> Option<(usize, Vec<usize>)> {
+    let job = w.coaches.get(c)?.job?;
+    if job.role != Role::HeadCoach {
+        return None;
+    }
+    let ours = employer_prestige(w, job.employer);
+    let no_bigger = |e: Employer| employer_prestige(w, e) <= ours + NAMES_STEP;
+    let mut list: Vec<usize> = Vec::new();
+    match job.employer {
+        Employer::College(p) => {
+            let div = w.programs[p].division;
+            for (q, prog) in w.programs.iter().enumerate() {
+                if q == p || !prog.plays(w.year) {
+                    continue;
+                }
+                let same = prog.division == div;
+                let below = prog.division as usize == div as usize + 1;
+                if let Some(h) = prog.head_coach
+                    && (same || below)
+                    && no_bigger(Employer::College(q))
+                {
+                    list.push(h);
+                }
+                if same {
+                    list.extend([prog.oc, prog.dc].into_iter().flatten());
+                }
+            }
+            if div == Division::FBS {
+                list.extend(w.nfl.iter().flat_map(|t| [t.oc, t.dc]).flatten());
+            }
+            list.extend(out_of_work(w, Role::HeadCoach, div, &HashSet::new()));
+            list.retain(|&k| !barred(w, k));
+        }
+        Employer::Nfl(_) => {
+            list.extend(w.nfl.iter().flat_map(|t| [t.oc, t.dc]).flatten());
+            list.extend(live_where(w, |x| {
+                x.job.is_none()
+                    && !x.retired
+                    && x.age < 66
+                    && x.history.iter().any(|s| matches!(s.employer, Employer::Nfl(_)) && s.role == Role::HeadCoach)
+            }));
+            list.extend(w.programs.iter().filter(|p| p.division == Division::FBS).filter_map(|p| p.head_coach));
+        }
+        Employer::HighSchool(s) => {
+            let state = w.high_schools[s].state;
+            list.extend(
+                w.states[state]
+                    .schools
+                    .iter()
+                    .filter(|&&h| h != s && no_bigger(Employer::HighSchool(h)))
+                    .filter_map(|&h| w.high_schools[h].coach),
+            );
+        }
+        Employer::Other(_) => return None,
+    }
+    list.retain(|&k| k != c);
+    list.sort_unstable();
+    list.dedup();
+    // Every name as the search for his job would see it (`employer_seen`),
+    // his own too.
+    let reader = employer_seen(w, job.employer);
+    let mine = hotness(w, c, reader);
+    let hotter: Vec<usize> = list.into_iter().filter(|&k| hotness(w, k, reader) > mine).collect();
+    Some((hotter.len(), hottest(w, &hotter, 2, reader)))
 }
 
 fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usize]) -> Vec<usize> {
