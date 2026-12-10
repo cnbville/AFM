@@ -1,0 +1,152 @@
+name: National reach check
+# The world measure of national recruiting's NR15 and the developer's loop's
+# DL6 (docs/design/national-recruiting.md, NR15; docs/design/developer-loop.md,
+# DL6): how far each tier's signees come from and who finds the raw kids.
+# One full-size world on the stand-in (`national_check build`, about four
+# hours for 20 years of history), then every signee's rows as CSV, read
+# against real by tools/national/read.py. The settings are in
+# .github/national-check/run.txt (key=value lines: mode build or read, seed,
+# years, scale, minutes, on, run); a push that changes it starts a run, or
+# start one by hand (never on main). The rows go to the branch the run started on
+# (national-out/<run>/), since a thread can't download artifacts, and the
+# world goes up as an artifact a `read` run reads again (mode=read,
+# run=<that run's id>). A history that runs past `minutes` stops at a
+# season's end and a second machine finishes it.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - .github/national-check/run.txt
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      mode: ${{ steps.cfg.outputs.mode }}
+      run: ${{ steps.cfg.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: cfg
+        run: |
+          f=.github/national-check/run.txt
+          get() { sed -n "s/^$1=//p" "$f" | head -1; }
+          echo "mode=$(get mode)" >> "$GITHUB_OUTPUT"
+          echo "run=$(get run)" >> "$GITHUB_OUTPUT"
+          cat "$f"
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: national-check
+      - run: cargo build --release --bin national_check
+      - run: mkdir -p tools && cp target/release/national_check tools/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: national-tool
+          path: tools/
+          retention-days: 3
+  world:
+    needs: tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    outputs:
+      half: ${{ steps.build.outputs.half }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: national-tool
+          path: tools
+      - run: chmod +x tools/*
+      - name: The world to read again
+        if: needs.tools.outputs.mode == 'read'
+        uses: actions/download-artifact@v4
+        with:
+          name: national-world
+          path: out
+          run-id: ${{ needs.tools.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Build and read the world
+        id: build
+        run: |
+          f=.github/national-check/run.txt
+          get() { v=$(sed -n "s/^$1=//p" "$f" | head -1); echo "${v:-$2}"; }
+          mkdir -p out
+          set +e
+          if [ "$(get mode build)" = read ]; then
+            tools/national_check read out "$(get on 1)" 2>&1 | tee build.txt
+          else
+            tools/national_check build "$(get seed 411)" "$(get years 20)" "$(get scale 1.0)" out "$(get minutes 300)" "$(get on 1)" 2>&1 | tee build.txt
+          fi
+          code=${PIPESTATUS[0]}
+          set -e
+          ls -la out/
+          if [ "$code" = 3 ]; then echo "half=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          exit "$code"
+      # Both run even when the read fails, so a finished world and its log
+      # are never lost to a bug in the rows.
+      - name: Rows to the branch
+        if: always() && steps.build.outputs.half != 'yes'
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: .github/national-check/push-rows.sh
+      - name: Keep the world
+        if: always() && steps.build.outputs.half != 'yes' && needs.tools.outputs.mode != 'read' && hashFiles('out/world.afmworld') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: national-world
+          path: out/world.afmworld
+          retention-days: 7
+          compression-level: 0
+      - name: Keep the half-built world
+        if: steps.build.outputs.half == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: national-half
+          path: out/half.afmworld
+          retention-days: 2
+          compression-level: 0
+  finish:
+    needs: [tools, world]
+    if: needs.world.outputs.half == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: national-tool
+          path: tools
+      - run: chmod +x tools/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: national-half
+          path: out
+      - name: Finish and read the world
+        run: |
+          f=.github/national-check/run.txt
+          get() { v=$(sed -n "s/^$1=//p" "$f" | head -1); echo "${v:-$2}"; }
+          tools/national_check resume out 330 "$(get on 1)" 2>&1 | tee build.txt
+          ls -la out/
+      - name: Rows to the branch
+        if: always()
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: .github/national-check/push-rows.sh
+      - name: Keep the world
+        if: always() && hashFiles('out/world.afmworld') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: national-world
+          path: out/world.afmworld
+          retention-days: 7
+          compression-level: 0

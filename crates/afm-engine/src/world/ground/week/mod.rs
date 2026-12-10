@@ -62,6 +62,10 @@ pub struct Road {
     /// projection assignment's list (national recruiting NR14).
     #[serde(default)]
     pub kids: Vec<u32>,
+    /// A metro trip the coordinator planned (national recruiting NR1): a
+    /// far, dense metro worked for two or three days.
+    #[serde(default)]
+    pub trip: bool,
 }
 
 /// A call on your list this week (GR53).

@@ -498,6 +498,12 @@ struct Pass {
     /// Debug: what he did on the play (bit 0 a move in the pocket, bit 1
     /// broke out under the rush, bit 2 spun out of a sack).
     moves: u8,
+    /// Debug (`FTN_READ`): his decision was made under the gun (`urgent`),
+    /// the rushers at the snap, and the thrown read's class as FTN charts
+    /// it, for the outcome's count at the end of the snap.
+    why_urgent: bool,
+    rushers: u8,
+    ftn: Option<u8>,
 }
 
 impl Pass {
@@ -543,11 +549,71 @@ fn qb_why(k: usize, cov: Coverage) {
 pub static READ_THROWN: [std::sync::atomic::AtomicU64; 14 * 5] =
     [const { std::sync::atomic::AtomicU64::new(0) }; 14 * 5];
 
-fn read_thrown(ps: &Pass, r: usize) {
+fn read_thrown(sim: &Sim, ps: &mut Pass, r: usize, depth: f64, s: &Snap) {
+    use std::sync::atomic::Ordering::Relaxed;
     let at = ps.reads.iter().position(|&x| x == r).map_or(4, |k| k.min(3));
     let row = ps.why.min(6) + if ps.extend.is_some() { 7 } else { 0 };
-    READ_THROWN[row * 5 + at].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    READ_THROWN[row * 5 + at].fetch_add(1, Relaxed);
+    // FTN's class (the checkdown lane): the scramble drill out of the
+    // pocket; the checkdown for a throw he made as his checkdown, to the
+    // outlet the protection keeps (a man on his check-release) or short
+    // after his reads ran out; his first read for read 1 and the hot throw
+    // he makes under the gun; a later read for the rest.
+    let outlet = matches!(sim.agents[r].job, Job::Route { name: "check-release", .. });
+    let class = if ps.extend.is_some() {
+        3
+    } else if ps.why >= 5 || outlet {
+        2
+    } else if ps.why == 0 || ps.why == 4 && ps.why_urgent {
+        0
+    } else if ps.why == 4 && depth <= CK_REACH {
+        2
+    } else {
+        1
+    };
+    let group = match sim.agents[r].label {
+        "WR" => 0,
+        "TE" => 1,
+        "RB" | "FB" => 2,
+        _ => 3,
+    };
+    FTN_READ[class * 4 + group].fetch_add(1, Relaxed);
+    FTN_SUMS[class * 6].fetch_add(1, Relaxed);
+    FTN_SUMS[class * 6 + 1].fetch_add((sim.t * 1000.0) as i64, Relaxed);
+    FTN_SUMS[class * 6 + 2].fetch_add((depth * 1000.0) as i64, Relaxed);
+    ps.ftn = Some(class as u8);
+    let ck = (class == 2) as usize;
+    let down = (s.down.clamp(1, 4) - 1) as usize;
+    FTN_SPLIT[down * 2 + ck].fetch_add(1, Relaxed);
+    if s.down == 3 {
+        let togo = [3.0, 6.0, 10.0].iter().filter(|&&x| s.togo > x).count();
+        FTN_SPLIT[8 + togo * 2 + ck].fetch_add(1, Relaxed);
+    }
+    let zone = !s.dcall.coverage.is_man() as usize;
+    FTN_SPLIT[16 + zone * 2 + ck].fetch_add(1, Relaxed);
+    let rushers = (ps.rushers.clamp(3, 7) - 3) as usize;
+    FTN_SPLIT[20 + rushers * 2 + ck].fetch_add(1, Relaxed);
+    if ps.extend.is_none() {
+        let bin = [2.0, 2.5, 3.0, 3.5, 4.0].iter().filter(|&&x| sim.t >= x).count();
+        FTN_SPLIT[30 + bin * 4 + class].fetch_add(1, Relaxed);
+    }
 }
+
+/// Throws (screens out) as FTN charts `read_thrown` (the checkdown lane,
+/// 2026-12-10; `read_thrown` above): by class (his first read, a later read,
+/// the checkdown, the scramble drill), four a class by the target's group
+/// (WR, TE, back, other). For `match_check`, against
+/// `data/real-world/checkdowns.json`.
+pub static FTN_READ: [std::sync::atomic::AtomicU64; 16] = [const { std::sync::atomic::AtomicU64::new(0) }; 16];
+/// By class, six sums: throws, time to throw (ms), depth of the aim (mm),
+/// catches, yards gained on them (mm) and picks.
+pub static FTN_SUMS: [std::sync::atomic::AtomicI64; 24] = [const { std::sync::atomic::AtomicI64::new(0) }; 24];
+/// Throws and checkdowns in pairs: by down (0..8), on third down by yards
+/// to go, 1-3, 4-6, 7-10 and 11+ (8..16), against man and zone (16..20) and
+/// by rushers, 3 to 7+ (20..30); then from the pocket by time to throw
+/// (under 2.0, 2.0-2.5, 2.5-3.0, 3.0-3.5, 3.5-4.0, 4.0+ s), four classes a
+/// band (30..54).
+pub static FTN_SPLIT: [std::sync::atomic::AtomicU64; 54] = [const { std::sync::atomic::AtomicU64::new(0) }; 54];
 
 /// Debug sums of the throw miss (sd, thousandths of a yard) and count, by
 /// throw length (under 10, 10-20, over 20 yards): for `match_check`.
@@ -1167,6 +1233,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 escape_until: 0.0,
                 eyes_down: false,
                 moves: 0,
+                why_urgent: false,
+                rushers: 0,
+                ftn: None,
             });
             if c.drop == Drop::Screen {
                 sim.screen = pass.as_ref().and_then(|ps| ps.reads.first().copied());
@@ -1260,6 +1329,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             let hot = if pass.is_some() { hot_men(&mut sim, s, off_n, qb, &slot_of, fake_block.flatten()) } else { 0 };
             if let Some(ps) = pass.as_mut() {
                 ps.hot_men = hot;
+                ps.rushers =
+                    (off_n..sim.agents.len()).filter(|&i| matches!(sim.agents[i].job, Job::Rush { .. })).count() as u8;
             }
             res.rushed = (off_n..sim.agents.len())
                 .filter(|&i| matches!(sim.agents[i].job, Job::Rush { .. }))
@@ -1270,6 +1341,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 .map(|i| sim.agents[i].p)
                 .collect();
             res.in_man = in_man(&sim, off_n);
+            note_manned(&mut sim, off_n);
             blitz_timing(&mut sim, off_n, los);
             // The matchup plan (topic 5.4): the quarterback looks first at
             // the receiver on the corner the staff wants to attack, when that
@@ -1467,6 +1539,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 return_jobs(&mut sim, s, off_n, &slot_of, &role_of, look);
             }
             res.in_man = in_man(&sim, off_n);
+            note_manned(&mut sim, off_n);
             // The jet sweep: the motion man takes it on the run at the
             // quarterback; the back fakes the other way.
             if rc == RunConcept::JetSweep
@@ -1887,6 +1960,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                     escape_until: 0.0,
                                     eyes_down: false,
                                     moves: 0,
+                                    why_urgent: false,
+                                    rushers: 0,
+                                    ftn: None,
                                 });
                                 sim.agents[qb].job = Job::Passer;
                                 continue;
@@ -2836,6 +2912,20 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     for a in &sim.agents {
         res.work.push((a.side, a.p, a.work));
         sim.notes.top_speed.push((a.id, a.top));
+    }
+    // The thrown read's outcome by FTN's class (`FTN_SUMS`).
+    if let Some(c) = pass.as_ref().and_then(|ps| ps.ftn) {
+        let (c, o) = (c as usize, std::sync::atomic::Ordering::Relaxed);
+        match res.result {
+            Result::Complete => {
+                FTN_SUMS[c * 6 + 3].fetch_add(1, o);
+                FTN_SUMS[c * 6 + 4].fetch_add(((gained_to - los) * 1000.0) as i64, o);
+            }
+            Result::Interception => {
+                FTN_SUMS[c * 6 + 5].fetch_add(1, o);
+            }
+            _ => {}
+        }
     }
     // Who drew a double team on the rush (developer's loop DL12): two
     // blockers on him for 0.4 s or more in one pass block, as the line
@@ -3966,6 +4056,24 @@ fn in_man(sim: &Sim, off_n: usize) -> Vec<usize> {
         .filter(|&i| matches!(sim.agents[i].job, Job::Man { .. }))
         .map(|i| sim.agents[i].p)
         .collect()
+}
+
+/// The men a defender has in man coverage at the snap, kept on plays that
+/// keep frames so the tape shows a blocker's route running where `man_job`
+/// read it (`Notes::manned`; the tape showed it on every man call, and a
+/// high school back in pass pro had a man on him on 49% of them).
+fn note_manned(sim: &mut Sim, off_n: usize) {
+    if sim.record.is_none() {
+        return;
+    }
+    for i in off_n..sim.agents.len() {
+        if let Job::Man { target, .. } = &sim.agents[i].job {
+            let id = sim.agents[*target].id;
+            if !sim.notes.manned.contains(&id) {
+                sim.notes.manned.push(id);
+            }
+        }
+    }
 }
 
 fn man_job(sim: &Sim, d: usize, r: usize) -> Job {
@@ -5801,6 +5909,21 @@ const READ_NEED: f64 = 0.3;
 /// sacks a third short; proposed, not confirmed).
 const READ_START: f64 = 0.1;
 
+/// The checkdown in rhythm (the checkdown lane, 2026-12-10; `quarterback`):
+/// the read (counted from 0) from which the outlet underneath is part of
+/// every picture, so from his second look on; how far past the line a man
+/// can be and still be the checkdown (the clock's checkdown always took a
+/// man within 7 yards); and how much more room a full gunslinger wants of
+/// it, and a full checkdown man less (`Tend::Gunslinger`). Sized on FTN's
+/// charting 2022-24 (`data/real-world/checkdowns.json`; the NFL test
+/// league, 2,000 games on seed 3): from the first look on he checked down
+/// on 32.0% of his throws at 2.38 s, from the second 13.6% at 2.80 s, from
+/// the third 6.9% at 3.18 s (real 17.2% at 2.89 s; 4.7% at 3.36 s on the
+/// clock alone). Proposed, not confirmed.
+const CK_FROM: usize = 1;
+const CK_REACH: f64 = 7.0;
+const CK_SLING: f64 = 1.0;
+
 /// The end line takes the deep ball away (engine gaps lane EG6, item 8): a
 /// man defender keeps his cushion and stays over the top of his man for the
 /// deep ball, but with the end line close behind the receiver there is little
@@ -7101,6 +7224,7 @@ fn quarterback(
         if seen > need && best.is_none_or(|b| seen_pref > b.1) {
             best = Some((r, seen_pref, p, flight));
             ps.why = if over { 4 } else { ps.read.min(3) };
+            ps.why_urgent = urgent;
             // Thrown up high only because of the size: he puts it where
             // only his man can get it.
             ps.jump_r = (size > 0.0 && seen - size <= need).then_some(r);
@@ -7167,11 +7291,31 @@ fn quarterback(
     // covered, as real quarterbacks do far more often than they throw it
     // away. The catch point then decides: a contested catch, a breakup or
     // a pick.
+    //
+    // And in rhythm (the checkdown lane, 2026-12-10): from his second look
+    // on (`CK_FROM`), in the pocket and before his clock, the outlet
+    // underneath is part of every picture. With the read he is on covered,
+    // he takes the man in his reads within `CK_REACH` yards whom he sees
+    // most open past his read's own need, a gunslinger wanting more room
+    // and a checkdown man less (`CK_SLING`), a holder the 1.4 he wants of
+    // any short throw (his reads' 0.5 and 0.9 under 10 yards). It used to
+    // wait for his clock (3.3 s for the NFL's typical starter) with nobody
+    // open, so a back open underneath while his first read was covered was
+    // passed over for the later reads, and the NFL test league checked
+    // down on 4.7% of its throws: real passers check down on 17.2% of
+    // theirs, at 2.89 s, about when they throw a later read (2.98 s; FTN
+    // 2022-24, `data/real-world/checkdowns.json`).
     let ck_at = clock_out + 0.7 * sling.min(0.0);
-    if best.is_none() && (t > ck_at || urgent) && !screen && !early && !ps.eyes_down && ps.commit.is_none() {
-        let force = t > clock_out + 0.5 - 0.4 * sling.max(0.0) || urgent && soon < 0.5;
+    let on_clock = t > ck_at || urgent;
+    let rhythm = !on_clock && ps.extend.is_none() && ps.read >= CK_FROM;
+    if best.is_none() && (on_clock || rhythm) && !screen && !early && !ps.eyes_down && ps.commit.is_none() {
+        let force = on_clock && (t > clock_out + 0.5 - 0.4 * sling.max(0.0) || urgent && soon < 0.5);
         let mut ck: Option<(usize, f64, V2, f64)> = None;
-        for (k, &r) in cand.iter().enumerate() {
+        // On his clock he looks at the men he is reading (all of them once
+        // his reads ran out); in rhythm at every man in his reads but the
+        // one he is on, whom the read above has just judged.
+        let looks: &[usize] = if on_clock { cand } else { &ps.reads[..] };
+        for &r in looks.iter() {
             if !sim.agents[r].up(t) || !matches!(sim.agents[r].job, Job::Route { .. }) {
                 continue;
             }
@@ -7180,20 +7324,39 @@ fn quarterback(
             {
                 continue;
             }
-            // The checkdown has to be open (real checkdowns are about 9% of
-            // targets); forcing it takes at least a step on his man. With
-            // neither, he holds it: a scramble, a throwaway or a sack, as
-            // real dropbacks end about 15% of the time (proposed, not
-            // confirmed: it took anyone within 7 yards and 2.5 yards beaten).
-            // The reads above worked his window out this tick (the same
-            // value: nothing has moved since).
-            let (w, p, flight) = wins.get(k).copied().flatten().unwrap_or_else(|| window(sim, qb, r));
-            if if force { w < -1.2 } else { (p.x - s.los) * sim.goal > 7.0 || w < 0.3 } {
+            if rhythm && ps.reads.get(ps.read) == Some(&r) {
                 continue;
             }
-            if ck.is_none_or(|c| w > c.1) {
-                ck = Some((r, w, p, flight));
+            // On his clock the checkdown has to be open; forcing it takes
+            // at least a step on his man. With neither, he holds it: a
+            // scramble, a throwaway or a sack, as real dropbacks end about
+            // 15% of the time (proposed, not confirmed: it took anyone
+            // within 7 yards and 2.5 yards beaten). The reads above worked
+            // his window out this tick for the men he is reading (the same
+            // value: nothing has moved since).
+            let kept = cand.iter().position(|&x| x == r).and_then(|k| wins.get(k).copied().flatten());
+            let (w, p, flight) = kept.unwrap_or_else(|| window(sim, qb, r));
+            let deep = (p.x - s.los) * sim.goal;
+            let score = if on_clock {
+                if if force { w < -1.2 } else { deep > CK_REACH || w < 0.3 } {
+                    continue;
+                }
+                w
+            } else {
+                if deep > CK_REACH {
+                    continue;
+                }
+                let seen = w + noise * gauss(sim.rng);
+                let need = READ_NEED + caution - 0.44 * panic - 0.18 * tired.max(0.0) + CK_SLING * sling + 1.4 * hold;
+                if seen <= need {
+                    continue;
+                }
+                seen
+            };
+            if ck.is_none_or(|c| score > c.1) {
+                ck = Some((r, score, p, flight));
                 ps.why = if force { 6 } else { 5 };
+                ps.why_urgent = urgent;
             }
         }
         // Force it or throw it away (minor bug 138): with nobody open and
@@ -7859,7 +8022,7 @@ fn throw(
     ps.target = Some(r);
     if !matches!(ps.concept.drop, Drop::Screen | Drop::Bubble) {
         qb_why(ps.why, s.dcall.coverage);
-        read_thrown(ps, r);
+        read_thrown(sim, ps, r, (p.x - s.los) * sim.goal, s);
     }
     let height = if ps.batted.is_some() { 4.0 } else { 2.0 + 0.08 * dist };
     // How high it arrives (D1): a jump ball is put up where only his man
@@ -9548,6 +9711,14 @@ const FIGHT_REACH: f64 = 0.9;
 /// team game at real's 41% man; the engine's zone flags come out holds too
 /// often and contact too rarely (`GAPS.md`).
 fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pass>) {
+    // Only a dropback with the ball still in his hands can draw the flag, so
+    // only there is the chance rolled: a roll on a run or after the throw
+    // decided nothing and only moved the random stream, so the receiver's
+    // route on a run changed the play through it (realism audit item 16's
+    // tape: HS WR Away Route running).
+    if !pass.as_ref().is_some_and(|p| p.thrown.is_none()) {
+        return;
+    }
     let me = sim.agents[i].pos;
     let rd = sim.agents[target].pos.dist(me);
     if rd < FIGHT_REACH
@@ -9560,7 +9731,6 @@ fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pa
         )
     {
         let (id, at) = (sim.agents[i].id, me.x);
-        let ok = pass.as_ref().is_some_and(|p| p.thrown.is_none());
         let past5 = (sim.agents[target].pos.x - s.los) * sim.goal > 5.0;
         let hands = clamp(1.0 - 0.02 * (sim.agents[i].a(Attr::HandUse) - 60.0), 0.5, 1.6);
         let kind = if sim.rng.chance(DEF_HANDS * hands) {
@@ -9570,7 +9740,7 @@ fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pa
         } else {
             Some(FoulKind::DefensiveHolding)
         };
-        if ok && let Some(kind) = kind {
+        if let Some(kind) = kind {
             sim.notes.fouls.push(Foul { kind, side: 1, player: id, at });
         }
     }
@@ -9936,7 +10106,7 @@ fn catch_point(
             let fight_edge = contest_edge(sim.level, &ra, sim.player(r).position) + hp_r + late;
             let p_pbu = clamp((1.0 - dd / tip) * (hands - CONTEST_PBU * fight_edge) * size_on_def, 0.0, 0.75);
             if sim.rng.chance(p_pbu) {
-                if let Some(k) = pi_contact(sim, d, r, to, air, true) {
+                if let Some(k) = pi_contact(sim, d, r, to, air, true, from, release) {
                     pi_flag(sim, k, d, r, to);
                 }
                 if sim.rng.chance(PBU_PICK) {
@@ -9966,7 +10136,7 @@ fn catch_point(
             }
         }
         if nth == 0 && dd < 1.4 {
-            hinder = pi_contact(sim, d, r, to, air, false).map(|k| (k, d));
+            hinder = pi_contact(sim, d, r, to, air, false, from, release).map(|k| (k, d));
         }
     }
     // The catch itself.
@@ -10134,7 +10304,17 @@ const PI_HEIGHT: f64 = 0.06;
 /// the receiver's hands), or the receiver's push-off. `None` when it is
 /// clean. The caller flags it (`pi_flag`): a defender's is a foul when it
 /// hinders the catch (engine gaps lane EG5, item 27).
-fn pi_contact(sim: &mut Sim, d: usize, r: usize, to: V2, air: f64, broke_up: bool) -> Option<FoulKind> {
+#[allow(clippy::too_many_arguments)]
+fn pi_contact(
+    sim: &mut Sim,
+    d: usize,
+    r: usize,
+    to: V2,
+    air: f64,
+    broke_up: bool,
+    from: V2,
+    release: f64,
+) -> Option<FoulKind> {
     // Only a pass thrown past the line can be interfered with (it was only
     // one thrown 4 yards past it, EG5).
     if air < 1.0 {
@@ -10142,11 +10322,20 @@ fn pi_contact(sim: &mut Sim, d: usize, r: usize, to: V2, air: f64, broke_up: boo
     }
     let (da, ra) = (&sim.agents[d], &sim.agents[r]);
     let trailing = (to - da.pos).dot(to - ra.pos) > 0.0 && da.pos.dist(to) > ra.pos.dist(to);
-    let facing = da.face.dot((sim.ball_pos() - da.pos).norm()) > 0.3;
+    // Playing the ball or the man: a defender who has found the ball (his
+    // eyes back to the passer, or turned and found it over his shoulder,
+    // `ball_in_eyes`, as the catch point reads him) plays through the hands;
+    // one who never found it plays through the man. It read which way his
+    // body pointed at the catch, so once defenders drove at the catch point
+    // to arrive with the ball (engine gaps item 14) every trailing man whose
+    // run was turned by the receiver's body counted as back to the ball, and
+    // NFL interference rose from 0.73 a team game to 1.37 (real 0.50; the
+    // audit's item 16, 2026-12-09).
+    let found = ball_in_eyes(sim, d, from, release);
     let disc = sim.trait20(d, Attr::Discipline);
     // Half again what it was: pass interference ran 0.27 a team game, real
     // about 0.42, offensive 0.05 against 0.17 (proposed, not confirmed).
-    let base = if trailing && !facing {
+    let base = if trailing && !found {
         0.8
     } else if trailing {
         0.33
@@ -10191,6 +10380,11 @@ const OPI_HELP: f64 = 0.3;
 /// was 0.6 + air / 40 from 4 yards: deep balls drew a third too few flags
 /// and short ones half too few, against real NFL 2021-25 by air yards,
 /// EG5), and the receiver's push-off a contested catch (0.029 before).
-/// Proposed, not confirmed.
-const PI_DEPTH: (f64, f64) = (0.35, 22.0);
+/// Sized again (it was 0.35 + air / 22) once defenders drove at the catch
+/// point to arrive with the ball (engine gaps item 14), which put a man at
+/// the ball on far more throws than the size was fitted on: the NFL test
+/// league's flags a target by air yards now sit within a quarter of real's
+/// in every band (1-5 yards 0.006, real 0.008; 31+ 0.039, real 0.043; the
+/// audit's item 16). Proposed, not confirmed.
+const PI_DEPTH: (f64, f64) = (0.05, 32.0);
 const OPI_BASE: f64 = 0.032;

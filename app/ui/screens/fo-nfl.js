@@ -428,6 +428,9 @@ async function foDo(cmd, args, ok) {
     return r;
   } catch (e) {
     toast(e.message || String(e));
+    // A no or a refusal changed nothing: a switch or a box clicked on the
+    // way shows what holds again.
+    foRedraw();
     return null;
   }
 }
@@ -470,8 +473,10 @@ document.addEventListener("click", async (ev) => {
         if (d.before === "1") await foDo("fo_rescind", { id });
         else await foDo("fo_rescind", { id });
         break;
-      case "option": await foDo("fo_option", { id, take: d.take === "1" }, d.take === "1" ? "You'll pick up his option." : "You'll decline his option."); break;
-      case "sheet": await foDo("fo_sheet", { id, match: d.m === "1" }, d.m === "1" ? "You'll match." : "You'll let him go."); break;
+      // A plan that lands later asks when you file it, and its answer says
+      // when it lands (lane L6).
+      case "option": await foDo("fo_option", { id, take: d.take === "1" }); break;
+      case "sheet": await foDo("fo_sheet", { id, match: d.m === "1" }); break;
       case "capmove": {
         const opts = [];
         if (Number(d.re) && !Number(d.last)) opts.push({ v: "re0", t: "Restructure over the years left", s: "His base above the minimum becomes a signing bonus spread over his deal: room now, more on later caps." });
@@ -524,7 +529,7 @@ document.addEventListener("click", async (ev) => {
       case "plan": await foDo("fo_plan", { id, cut: d.cut || null }); break;
       case "signup": await foDo("fo_sign_up", { id }); break;
       case "signsquad": await foDo("fo_sign_squad", { id }); break;
-      case "claim": await foDo("fo_claim", { id, on: d.on === "1" }, d.on === "1" ? "Claim in." : "Claim withdrawn."); break;
+      case "claim": await foDo("fo_claim", { id, on: d.on === "1" }); break;
       case "call": await foDo("fo_call", { k: Number(d.k), yes: d.yes === "1" }); break;
       case "block": await foDo("fo_block", { id, on: d.on === "1" }, "Off the block."); break;
       // The trade finder shops him over days (TF1-TF19).
@@ -616,6 +621,6 @@ document.addEventListener("change", async (ev) => {
   } else if (dd.foBlockadd !== undefined && t.value) {
     await foDo("fo_block", { id: Number(t.value), on: true }, "On the block: buyers will call.");
   } else if (dd.foProtect) {
-    await foDo("fo_protect", { id: Number(dd.foProtect), on: t.checked }, t.checked ? "Protected this week." : "No longer protected.");
+    await foDo("fo_protect", { id: Number(dd.foProtect), on: t.checked });
   }
 });
