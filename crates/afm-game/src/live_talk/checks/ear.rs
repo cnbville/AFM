@@ -459,7 +459,9 @@ pub fn kept(reading: &Reading, promises: &[PromiseRead], keys: &EarKeys) -> (Vec
             Act::Offer(o) => k.deal = format!("{:?}", o.kind),
             Act::Promise { .. } => {
                 if let Some(p) = promise.next() {
-                    k.what = p.kind.clone();
+                    // A promise on one fact is graded by its key: "fact:
+                    // coach_job", "fact:no_fact" (custom promises lane PW2).
+                    k.what = p.fact.as_ref().map_or_else(|| p.kind.clone(), |f| format!("fact:{}", f.key));
                     k.when = p.by.clone();
                     k.about = tag(p.against.map(Them::Player));
                 }
@@ -692,9 +694,18 @@ pub(crate) fn perfect(l: &EarLine) -> Value {
             };
             let when = first(&a.when);
             let (when, date) = if kind == "deadline" { (String::new(), when) } else { (when, String::new()) };
+            // A promise on one fact, by its key (custom promises lane PW2).
+            let (what, fact) = match what.strip_prefix("fact:") {
+                Some(key) => (
+                    "fact".to_string(),
+                    json!({ "key": key, "arg": "", "mark": "is", "number": null, "times": false, "seasons": 0,
+                        "side": "none", "written": false, "missing": if key == "no_fact" { "what he was promised" } else { "" } }),
+                ),
+                None => (what, Value::Null),
+            };
             json!({ "act": kind, "topic": pick(&a.topic), "about": first(&a.about), "of": first(&a.of), "claim": pick(&a.claim),
                 "speaks_to": first(&a.speaks_to), "value": value, "deal": pick(&a.deal), "what": what, "when": when, "date": date,
-                "words": "", "gives": [], "terms": [] })
+                "words": "", "gives": [], "terms": [], "fact": fact })
         })
         .collect();
     let hits: Vec<Value> = l
@@ -779,7 +790,11 @@ mod tests {
                         a.act.split('|').any(|k| match k {
                             "request" => REQUESTS.contains(&v),
                             "decision" => DECISIONS.contains(&v),
-                            "promise" => PROMISE_KINDS.contains(&v),
+                            "promise" => {
+                                PROMISE_KINDS.contains(&v)
+                                    || v.strip_prefix("fact:")
+                                        .is_some_and(|k| afm_engine::world::folk::parts::heard::EAR_FACTS.contains(&k))
+                            }
                             "show" => ["film", "numbers", "facility", "alumni"].contains(&v),
                             "invite" => ["visit", "dinner", "meet"].contains(&v),
                             "answer" => ["accept", "counter", "refuse"].contains(&v),

@@ -434,6 +434,12 @@ fn playoff(g: &CollegeGame, round: u8) -> &'static str {
     if g.home_div != Division::FBS {
         return if y >= 2012 { "School stream" } else { "Local radio" };
     }
+    // The 24-team playoff's campus rounds (2027 on): ESPN holds them and
+    // may sublicense six of the twelve new games (TNT, as it took two of
+    // the 12-team playoff's first round), so six of the sixteen.
+    if y >= 2027 && round <= 2 {
+        return if g.key < 0.375 { "TNT" } else { "ESPN" };
+    }
     // The 12-team playoff's first round on campus (2024): two on TNT.
     if y >= 2024 && round == 1 {
         return if g.key < 0.5 { "TNT" } else { "ESPN" };

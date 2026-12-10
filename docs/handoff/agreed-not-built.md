@@ -50,6 +50,18 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 | LV4 | Parents: their son's leverage seen from the family, and the family's own needs | Not started | Nothing (WA1 merged) |
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
 
+## 2c. Group meetings that feel alive (GM1-GM5)
+
+Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| GM1 | The fixes and the screen: one read with directions, the second man hears the first, the list as the room, the room's sounds, no repeats, ideas by moment, the summary | Not started | Nothing |
+| GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | GM1; never beside WA4 |
+| GM3 | Body language, the spokesman's own story | Not started | GM1 |
+| GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
+| GM5 | Your position coach speaks, your staff in the room | Not started | GM1 |
+
 ## 3. The developer's loop (DL)
 
 Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1, DL9 and DL12 (2026-12-10).
@@ -67,7 +79,6 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | NR2 | The national power schools | Not started | Nothing (NR wave 2 built) |
-| NR4 | Junior college and prep school coaches | Not started | Nothing (NR wave 2 built) |
 | NR6 | 7-on-7 directors and trainers on the national circuit | Not started | Nothing (NR wave 2 built) |
 | NR9 | Your camp draws by your name | Not started | Nothing (NR wave 2 built) |
 | NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
@@ -139,6 +150,17 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 
 Items 7, 8, 10 and 16 are in flight (end of file).
 
+### 8b. Too many NFL drives score (audit item 11, third trace)
+
+Agreed 2026-12-10 (Cain: "agree" to all five): one engine lane at a time, in this order, each in a fresh thread, each read again on the share of drives scoring with the trace's drive replay (`docs/match-engine.md`, "Why too many NFL drives score, traced"; tools in the project folder at `afm/nfl-luck-trace/drives/`). Offensive fouls and fourth and long in the own half are read again after, not tuned now. Check each against GP5 (pressure and protection) before it starts, so nothing is built twice.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| D1 | The four-man rush wins late as real ones do (pressured 13%, real 27%; sacked 2.7%, real 6.0%) | Not started | Nothing |
+| D2 | The long dropback: out of the pocket, the drill at its real length, throwaways and scrambles at real | Not started | D1 |
+| D3 | Third down a passing down for the defense: more blitzes and hits, a passer who waits for routes past the sticks | Not started | D2 |
+| D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | D3 |
+
 ## 9. Value model: engine fixes for skills that pay nothing
 
 Agreed 2026-12-06, topic 6: "fix the engine", each skill real football pays and the engine doesn't in its own lane (`docs/design/value-model.md`). VM2 found them 2026-12-07. Only the skills that cost points are fixed (#898).
@@ -181,7 +203,7 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 
 ## 10c. The program's bar and the hot seat (PB)
 
-Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 46). Spec `docs/design/program-bar.md`, four questions open there. One fresh thread each, in this order. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
+Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 47). Spec `docs/design/program-bar.md`, four questions open there. One fresh thread each, in this order. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
