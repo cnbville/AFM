@@ -414,10 +414,10 @@ fn a_full_ai_staff_pushes_a_weak_commitment_off_for_a_transfer() {
     // below them, though the services gave him four stars.
     let (good, ceil) = {
         let t = &w.people[kids[0]].player;
-        (t.attributes.clone(), t.ceilings.clone())
+        (t.attributes, t.ceilings)
     };
     let lower = |a: &crate::attributes::Attributes, by: f64| {
-        let mut a = a.clone();
+        let mut a = *a;
         for k in 0..crate::attributes::ATTRIBUTE_COUNT {
             a.set_at(k, (a.at(k) - by).max(1.0));
         }
