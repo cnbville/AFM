@@ -10,7 +10,6 @@
 //! keeps it all.
 
 use super::legacy::seat;
-use crate::attributes::Attributes;
 use crate::calendar::{Date, Level};
 use crate::game::stats::{GameStats, StatLine};
 use crate::player::{PlayingTime, Trait};
@@ -173,21 +172,21 @@ fn the_same_cut_lands_by_the_reasons_each_person_sees() {
     let (mut w, _, v) = room(1);
     let i = v[0];
     let pid = id(&w, i);
-    // A good player (no staff read that he won't get there), who doesn't
-    // own his trouble: he plays it down or blames others.
-    w.people[i].player.attributes = Attributes::filled(90.0);
+    // He doesn't own his trouble: he plays it down or blames others.
     let tr = &mut w.people[i].player.personality.traits;
     tr.set(Trait::Professionalism, 3.0);
     tr.set(Trait::Ego, 18.0);
     tr.set(Trait::Temper, 17.0);
+    w.people[i].cal.spring_ineligible = false;
+    w.people[i].cal.fall_ineligible = false;
     let c = Ctx { to: PromiseTo::Player(pid), family: true };
     let k = parts::make(&mut w, &c, &Draft { fact: 0, ..Draft::default() }).unwrap();
     let today = w.today;
-    // No reason: the full cost for everyone.
+    // Your staff's read of him may already be a reason (only you see it).
     let p = w.folk.promises[k].clone();
-    let none = reasons::weigh(&w, &p, i, today);
-    assert_eq!((none.him, none.family, none.room), (1.0, 1.0, 1.0));
-    assert!(none.family_key.is_some(), "his family heard it: their promise too");
+    let base = reasons::weigh(&w, &p, i, today);
+    assert!(base.family_key.is_some(), "his family heard it: their promise too");
+    assert_eq!(base.family, 1.0, "his family sees nothing of your staff's read");
     // A team rule broken that only the room saw (extra running).
     w.folk.rules.rulings.push(Ruling {
         date: today.add(2),
@@ -198,7 +197,7 @@ fn the_same_cut_lands_by_the_reasons_each_person_sees() {
     });
     w.today = today.add(5);
     let quiet = reasons::weigh(&w, &p, i, w.today);
-    assert!(quiet.room < 1.0, "the room saw it");
+    assert!(quiet.room < base.room, "the room saw it: {quiet:?} {base:?}");
     // You tell his family why: his mother finds it somewhat justified even
     // if the son doesn't agree.
     parts::tell(&mut w, k, true).unwrap();
@@ -213,6 +212,21 @@ fn the_same_cut_lands_by_the_reasons_each_person_sees() {
     talks::he_left(&mut w, pid, seat, Exit::Released);
     assert_eq!(w.folk.promises[k].kept, Some(false));
     assert!(w.people[i].trust < trust);
+    // A man with nothing against him (a recruit: no rulings, no staff read):
+    // the full cost for everyone.
+    let r = (0..w.people.len())
+        .find(|&r| {
+            w.people[r].stage == Stage::HighSchool
+                && !w.people[r].cal.spring_ineligible
+                && !w.people[r].cal.fall_ineligible
+        })
+        .unwrap();
+    let c = to(&w, r);
+    let k = parts::make(&mut w, &c, &Draft { fact: 0, ..Draft::default() }).unwrap();
+    let p = w.folk.promises[k].clone();
+    let none = reasons::weigh(&w, &p, r, w.today);
+    assert_eq!((none.him, none.family, none.room, none.trail), (1.0, 1.0, 1.0, 1.0));
+    assert!(none.family_key.is_none(), "his family didn't hear it");
 }
 
 #[test]

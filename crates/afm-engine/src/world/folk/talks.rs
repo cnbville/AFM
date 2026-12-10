@@ -15,12 +15,12 @@
 
 use super::aim::Aim;
 use super::claims::{self, Kind as PointKind, Point, Sheet};
+use super::parts::reasons::Weigh;
 use super::scene::{self, Kind, Pick, PickKind, Scene, Who};
 use super::takeover::{Message, Tone};
 pub use super::talk_points::Topic;
 use super::talk_points::{self as tp, Answer, Rest, Stance};
 use super::voice::{Facts, Speaker};
-use super::parts::reasons::Weigh;
 use super::{Team, player_link};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Loudness, Weekday};

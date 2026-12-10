@@ -99,7 +99,8 @@ fn never_came(w: &World, p: &Promise, shape: &super::Shape, d: Date) -> bool {
         || q.college.is_some_and(other)
         || q.cal.signed.is_some_and(|s| other(s.program));
     // A promise of care has no window: it waits for where he goes.
-    let opened = !shape.care && shape.parts.iter().chain(shape.side.iter()).map(|x| x.from).min().is_some_and(|f| d > f);
+    let opened =
+        !shape.care && shape.parts.iter().chain(shape.side.iter()).map(|x| x.from).min().is_some_and(|f| d > f);
     elsewhere || opened
 }
 
@@ -246,7 +247,8 @@ pub(crate) fn land(w: &mut World, k: usize, x: usize, v: Done, d: Date) {
         Done::Broken(share) => {
             let public = if p.public { 2.0 } else { 1.0 };
             let care = catalogue::care(w, p.to, &part) as f32;
-            let cost = promise::broken_scale(p.belief, share as f64) * weight * public * blame(w, &p, part.fact, d) * care;
+            let cost =
+                promise::broken_scale(p.belief, share as f64) * weight * public * blame(w, &p, part.fact, d) * care;
             let weigh = weighed(w, &p, Some(part.fact), d);
             let why = if shape.lie && part.when == When::Through { Some(Reason::LieSeen) } else { None };
             talks::settle_weighed(w, &p, false, cost, &weigh, why);
@@ -493,14 +495,23 @@ pub fn state(w: &World, p: &Promise) -> State {
     if s.side.iter().any(|x| matches!(x.done, Some(Done::Broken(_)))) {
         return State::Missed;
     }
-    s.parts.iter().filter(|x| x.done.is_none()).map(|x| part_state(w, p, x)).max_by_key(|&x| rank(x)).unwrap_or(State::Waiting)
+    s.parts
+        .iter()
+        .filter(|x| x.done.is_none())
+        .map(|x| part_state(w, p, x))
+        .max_by_key(|&x| rank(x))
+        .unwrap_or(State::Waiting)
 }
 
 /// A part's test, in words.
 pub fn test_words(_w: &World, p: &Part) -> String {
     match p.when {
         When::Through if p.from > _w.today => {
-            format!("Judged every day from {} through {}: it breaks the day it isn't so.", date_text(p.from), date_text(p.day))
+            format!(
+                "Judged every day from {} through {}: it breaks the day it isn't so.",
+                date_text(p.from),
+                date_text(p.day)
+            )
         }
         When::Through => format!("Judged every day through {}: it breaks the day it isn't so.", date_text(p.day)),
         When::Games if p.fact == Fact::Practice => format!(
@@ -544,7 +555,11 @@ fn now_words(w: &World, p: &Promise, part: &Part) -> String {
             if got.is_empty() {
                 "No healthy games yet.".into()
             } else {
-                format!("Kept in {} of his {} healthy games so far.", got.iter().filter(|&&x| x > 0.0).count(), got.len())
+                format!(
+                    "Kept in {} of his {} healthy games so far.",
+                    got.iter().filter(|&&x| x > 0.0).count(),
+                    got.len()
+                )
             }
         }
         When::Through => "So far it holds.".into(),
@@ -567,7 +582,8 @@ pub fn standing(w: &World, p: &Promise) -> Standing {
         return Standing {
             state,
             why: "Nothing to check day by day.".into(),
-            test: "Broken if you go plainly against it: a cut, a release, a trade, his pay or his scholarship cut.".into(),
+            test: "Broken if you go plainly against it: a cut, a release, a trade, his pay or his scholarship cut."
+                .into(),
             read: None,
             next: None,
         };
@@ -576,7 +592,11 @@ pub fn standing(w: &World, p: &Promise) -> Standing {
     let mut why: Vec<String> = Vec::new();
     let mut test: Vec<String> = Vec::new();
     for part in s.parts.iter() {
-        let lead = if many { format!("{}: ", crate::text::upper_first(&catalogue::part_words(w, p.to, part))) } else { String::new() };
+        let lead = if many {
+            format!("{}: ", crate::text::upper_first(&catalogue::part_words(w, p.to, part)))
+        } else {
+            String::new()
+        };
         why.push(format!("{lead}{}", now_words(w, p, part)));
         if part.done.is_none() {
             test.push(test_words(w, part));

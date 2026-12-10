@@ -166,6 +166,8 @@ const MOST: &[Mark] = &[Mark::AtMost];
 const BOTH: &[Mark] = &[Mark::AtLeast, Mark::AtMost];
 const SIGN: &[Mark] = &[Mark::AtMost, Mark::AtLeast];
 
+/// One entry, in the table's column order.
+#[allow(clippy::too_many_arguments)]
 const fn e(
     fact: Fact,
     code: u16,
@@ -190,22 +192,178 @@ pub const CATALOGUE: [Entry; 20] = [
     e(Fact::Snaps, 2, "snaps", "His share of the snaps", When::Games, LEAST, Him, You, WantKind::Role, false, true),
     e(Fact::Usage, 3, "usage", "How you use him", When::Games, BOTH, Anyone, You, WantKind::Role, false, false),
     e(Fact::Season, 4, "season", "A season line", When::Season, BOTH, Anyone, Shared, WantKind::Role, true, true),
-    e(Fact::Practice, 5, "practice", "He practices with the first team", When::Games, IS, Him, You, WantKind::Role, false, true),
-    e(Fact::Position, 6, "position", "He plays a position", When::Through, IS, Anyone, You, WantKind::Role, false, true),
-    e(Fact::Roster, 7, "roster", "He keeps his place on the team", When::Through, IS, Anyone, You, WantKind::Security, false, true),
-    e(Fact::Scholarship, 8, "scholarship", "He's on scholarship", When::Through, IS, Anyone, You, WantKind::Security, false, true),
-    e(Fact::SchoolPay, 9, "school_pay", "What the school pays him next season", When::On, LEAST, Him, You, WantKind::Money, false, true),
+    e(
+        Fact::Practice,
+        5,
+        "practice",
+        "He practices with the first team",
+        When::Games,
+        IS,
+        Him,
+        You,
+        WantKind::Role,
+        false,
+        true,
+    ),
+    e(
+        Fact::Position,
+        6,
+        "position",
+        "He plays a position",
+        When::Through,
+        IS,
+        Anyone,
+        You,
+        WantKind::Role,
+        false,
+        true,
+    ),
+    e(
+        Fact::Roster,
+        7,
+        "roster",
+        "He keeps his place on the team",
+        When::Through,
+        IS,
+        Anyone,
+        You,
+        WantKind::Security,
+        false,
+        true,
+    ),
+    e(
+        Fact::Scholarship,
+        8,
+        "scholarship",
+        "He's on scholarship",
+        When::Through,
+        IS,
+        Anyone,
+        You,
+        WantKind::Security,
+        false,
+        true,
+    ),
+    e(
+        Fact::SchoolPay,
+        9,
+        "school_pay",
+        "What the school pays him next season",
+        When::On,
+        LEAST,
+        Him,
+        You,
+        WantKind::Money,
+        false,
+        true,
+    ),
     e(Fact::Captain, 10, "captain", "He's a captain", When::On, IS, Anyone, Shared, WantKind::Name, false, true),
     e(Fact::Graduates, 11, "graduates", "He graduates", When::By, IS, Anyone, Shared, WantKind::Academics, true, true),
-    e(Fact::Eligible, 12, "eligible", "He keeps his grades up", When::Through, IS, Him, Outside, WantKind::Academics, true, false),
-    e(Fact::Clean, 13, "clean", "He stays out of trouble", When::Through, IS, Anyone, Outside, WantKind::Role, true, false),
-    e(Fact::Drafted, 14, "drafted", "Your club drafts him", When::On, MOST, Anyone, Shared, WantKind::Draft, false, true),
+    e(
+        Fact::Eligible,
+        12,
+        "eligible",
+        "He keeps his grades up",
+        When::Through,
+        IS,
+        Him,
+        Outside,
+        WantKind::Academics,
+        true,
+        false,
+    ),
+    e(
+        Fact::Clean,
+        13,
+        "clean",
+        "He stays out of trouble",
+        When::Through,
+        IS,
+        Anyone,
+        Outside,
+        WantKind::Role,
+        true,
+        false,
+    ),
+    e(
+        Fact::Drafted,
+        14,
+        "drafted",
+        "Your club drafts him",
+        When::On,
+        MOST,
+        Anyone,
+        Shared,
+        WantKind::Draft,
+        false,
+        true,
+    ),
     e(Fact::Club, 15, "club", "You won't trade him", When::Through, IS, Anyone, You, WantKind::Security, false, true),
-    e(Fact::CoachJob, 16, "coach_job", "A coach stays on your staff", When::Through, IS, Anyone, Shared, WantKind::Development, false, true),
-    e(Fact::YouStay, 17, "you_stay", "You stay head coach here", When::Through, IS, Anyone, Shared, WantKind::Loyalty, false, true),
-    e(Fact::System, 18, "system", "Your team runs a system", When::Through, IS, Anyone, Shared, WantKind::Scheme, false, true),
-    e(Fact::Signings, 19, "signings", "Signings at a position", When::Through, SIGN, Anyone, You, WantKind::Role, false, true),
-    e(Fact::Room, 20, "room", "A room on campus built up", When::By, LEAST, InRoom, Shared, WantKind::Development, false, true),
+    e(
+        Fact::CoachJob,
+        16,
+        "coach_job",
+        "A coach stays on your staff",
+        When::Through,
+        IS,
+        Anyone,
+        Shared,
+        WantKind::Development,
+        false,
+        true,
+    ),
+    e(
+        Fact::YouStay,
+        17,
+        "you_stay",
+        "You stay head coach here",
+        When::Through,
+        IS,
+        Anyone,
+        Shared,
+        WantKind::Loyalty,
+        false,
+        true,
+    ),
+    e(
+        Fact::System,
+        18,
+        "system",
+        "Your team runs a system",
+        When::Through,
+        IS,
+        Anyone,
+        Shared,
+        WantKind::Scheme,
+        false,
+        true,
+    ),
+    e(
+        Fact::Signings,
+        19,
+        "signings",
+        "Signings at a position",
+        When::Through,
+        SIGN,
+        Anyone,
+        You,
+        WantKind::Role,
+        false,
+        true,
+    ),
+    e(
+        Fact::Room,
+        20,
+        "room",
+        "A room on campus built up",
+        When::By,
+        LEAST,
+        InRoom,
+        Shared,
+        WantKind::Development,
+        false,
+        true,
+    ),
 ];
 
 /// A fact's entry.
@@ -399,8 +557,8 @@ fn dates(w: &World, team: Team, f: Fact, span: u8) -> (Date, Date, i32) {
             (a, sb.add(1 + yrs), y0 + span as i32)
         }
         Fact::Captain => {
-            let d = super::super::captain::next_naming(w)
-                .map_or(today.add(330), |d| d.add(super::super::captain::GRACE));
+            let d =
+                super::super::captain::next_naming(w).map_or(today.add(330), |d| d.add(super::super::captain::GRACE));
             (today, d.add(yrs), 0)
         }
         Fact::Drafted => {
@@ -512,10 +670,7 @@ pub fn part(
     // A fact in your hands that isn't true yet (a move to a new position,
     // a walk-on put on scholarship, a recruit who hasn't come): its window
     // opens when there's time to make it so.
-    if p.when == When::Through
-        && e.control == Control::You
-        && holds(w, c.to, Some(team), &p) == Some(false)
-    {
+    if p.when == When::Through && e.control == Control::You && holds(w, c.to, Some(team), &p) == Some(false) {
         p.from = if span == 0 { w.today.add(21).min(p.day) } else { season_window(w, span).0 };
     }
     Ok(p)
@@ -766,7 +921,11 @@ pub fn likely(w: &World, to: PromiseTo, team: Option<Team>, p: &Part) -> f64 {
         }
         Fact::Room => {
             let short = (p.n - p.base).max(0.0);
-            if short <= 0.0 { 0.97 } else { ((0.75 - 0.2 * (short as f64 - 1.0)) * (0.8 * years).min(1.0)).clamp(0.05, 0.9) }
+            if short <= 0.0 {
+                0.97
+            } else {
+                ((0.75 - 0.2 * (short as f64 - 1.0)) * (0.8 * years).min(1.0)).clamp(0.05, 0.9)
+            }
         }
     };
     k.clamp(0.02, 0.99)
@@ -852,9 +1011,15 @@ pub fn part_words(w: &World, to: PromiseTo, p: &Part) -> String {
     let win = window(p);
     match p.fact {
         Fact::Starts => format!("he starts {win}"),
-        Fact::Snaps => format!("he plays at least {}% of the snaps on his side of the ball {win}", (p.n * 100.0).round()),
-        Fact::Usage => p.usage.map_or_else(|| format!("you use him as you said {win}"), |u| format!("{} {win}", u.words())),
-        Fact::Season => p.usage.map_or_else(|| format!("a season line {win}"), |u| format!("{} {win}", terms::words(&u))),
+        Fact::Snaps => {
+            format!("he plays at least {}% of the snaps on his side of the ball {win}", (p.n * 100.0).round())
+        }
+        Fact::Usage => {
+            p.usage.map_or_else(|| format!("you use him as you said {win}"), |u| format!("{} {win}", u.words()))
+        }
+        Fact::Season => {
+            p.usage.map_or_else(|| format!("a season line {win}"), |u| format!("{} {win}", terms::words(&u)))
+        }
         Fact::Practice => format!("he practices with the first team {win}"),
         Fact::Position => format!("he plays {} {win}", spot(p.arg)),
         Fact::Roster => format!("he keeps his place on the team {win}"),
@@ -968,7 +1133,14 @@ pub fn offers(w: &World, c: &Ctx) -> Vec<Offer> {
             When::On => (0..3u8)
                 .map(|s| {
                     let (_, d, _) = dates(w, team, e.fact, s);
-                    (s, if s == 0 { format!("The next one ({})", date_text(d)) } else { format!("The one after ({})", date_text(d)) })
+                    (
+                        s,
+                        if s == 0 {
+                            format!("The next one ({})", date_text(d))
+                        } else {
+                            format!("The one after ({})", date_text(d))
+                        },
+                    )
                 })
                 .take(2)
                 .collect(),
@@ -1007,7 +1179,8 @@ pub fn offers(w: &World, c: &Ctx) -> Vec<Offer> {
             },
             Fact::System => {
                 let inst = installed(w, team);
-                let mut v: Vec<(u32, String)> = systems().into_iter().map(|(c, t)| (c as u32, crate::text::upper_first(&t))).collect();
+                let mut v: Vec<(u32, String)> =
+                    systems().into_iter().map(|(c, t)| (c as u32, crate::text::upper_first(&t))).collect();
                 if let Some(inst) = inst {
                     let now = [system_code(0, inst.off), system_code(1, inst.front), system_code(2, inst.shell)];
                     v.sort_by_key(|x| !now.contains(&(x.0 as u16)));
@@ -1016,7 +1189,12 @@ pub fn offers(w: &World, c: &Ctx) -> Vec<Offer> {
             }
             Fact::Season => {
                 let him_keys = terms::SEASON_KEYS.len() + terms::LINES.len();
-                ((0..him_keys as u16).filter_map(|a| season_label(a).map(|t| (a as u32, crate::text::upper_first(&t)))).collect(), "arg")
+                (
+                    (0..him_keys as u16)
+                        .filter_map(|a| season_label(a).map(|t| (a as u32, crate::text::upper_first(&t))))
+                        .collect(),
+                    "arg",
+                )
             }
             Fact::Room => (Room::ALL.iter().map(|r| (*r as u32, crate::text::upper_first(r.words()))).collect(), "arg"),
             _ => (Vec::new(), ""),

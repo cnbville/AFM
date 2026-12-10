@@ -52,9 +52,9 @@ fn names_his_system(w: &World, p: &Promise, c: usize) -> bool {
     let Some(team) = p.team.or(Team::seat(w)) else { return false };
     let Some(inst) = catalogue::installed(w, team) else { return false };
     p.shape.as_deref().is_some_and(|s| {
-        s.parts.iter().any(|x| {
-            x.done.is_none() && x.fact == Fact::System && inst.by[(x.arg / 8).min(2) as usize] == Some(c)
-        })
+        s.parts
+            .iter()
+            .any(|x| x.done.is_none() && x.fact == Fact::System && inst.by[(x.arg / 8).min(2) as usize] == Some(c))
     })
 }
 
@@ -80,9 +80,9 @@ fn of_his(p: &Promise, id: u32) -> bool {
     talks::of_his_place(p) == Some(id)
         || matches!(p.to, PromiseTo::Player(x) if x == id)
             && p.kind == PromiseKind::Parts
-            && p.shape.as_deref().is_some_and(|s| {
-                s.care || s.parts.iter().any(|x| x.done.is_none() && super::judge::of_place(x.fact))
-            })
+            && p.shape
+                .as_deref()
+                .is_some_and(|s| s.care || s.parts.iter().any(|x| x.done.is_none() && super::judge::of_place(x.fact)))
 }
 
 /// The promises an action would break, in words for its confirm card:
@@ -106,7 +106,8 @@ pub fn breaks(w: &World, act: Act) -> Vec<String> {
             hit.push((lead.to_string(), format!("{}: {}", to_name(w, p), what(p))));
         }
     }
-    let mut out: Vec<String> = hit.iter().take(4).map(|(lead, t)| format!("It {lead}breaks your word to {t}.")).collect();
+    let mut out: Vec<String> =
+        hit.iter().take(4).map(|(lead, t)| format!("It {lead}breaks your word to {t}.")).collect();
     if hit.len() > 4 {
         out.push(format!("And {} more promises.", hit.len() - 4));
     }

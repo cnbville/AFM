@@ -237,7 +237,9 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
             .map(|c| Act::Trade(c.player))
             .into_iter()
             .collect(),
-        "tf_accept" | "tf_revised" => w.front_office.trades.shop.as_ref().map(|s| Act::Trade(s.player)).into_iter().collect(),
+        "tf_accept" | "tf_revised" => {
+            w.front_office.trades.shop.as_ref().map(|s| Act::Trade(s.player)).into_iter().collect()
+        }
         "recruit_offer" | "camp_offer" | "portal_offer" | "fo_offer" | "fo_sign_squad" | "draft_pick" | "cfl_pick"
         | "l7_outside_sign" => id.map(Act::Sign).into_iter().collect(),
         "chain_sign" => id

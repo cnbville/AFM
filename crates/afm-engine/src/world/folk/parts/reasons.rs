@@ -19,8 +19,8 @@ use crate::player::Trait;
 use crate::world::World;
 use crate::world::folk::persona::{self, Them};
 use crate::world::folk::roster_call::Move;
-use crate::world::folk::talks::{Promise, PromiseTo};
 use crate::world::folk::rules::Response;
+use crate::world::folk::talks::{Promise, PromiseTo};
 
 /// A good reason takes off at most this share of the cost.
 pub const REASON_MAX: f64 = 0.8;
@@ -70,21 +70,34 @@ pub fn conduct(w: &World, i: usize, from: Date, to: Date) -> Vec<Did> {
             4 | 5 => 0.7,
             _ => 1.0,
         };
-        let sat = matches!(
-            r.response,
-            Response::BenchGame | Response::Suspend(_) | Response::Indefinite | Response::Dismiss
-        );
-        v.push(Did { date: r.date, strength, public: sat, words: format!("a team rule broken on {}", date_text(r.date)) });
+        let sat =
+            matches!(r.response, Response::BenchGame | Response::Suspend(_) | Response::Indefinite | Response::Dismiss);
+        v.push(Did {
+            date: r.date,
+            strength,
+            public: sat,
+            words: format!("a team rule broken on {}", date_text(r.date)),
+        });
     }
     for a in w.folk.rules.arrests.iter().filter(|a| a.id == id && within(a.case)) {
-        v.push(Did { date: a.case, strength: 0.9, public: true, words: format!("{} on {}", a.charge, date_text(a.case)) });
+        v.push(Did {
+            date: a.case,
+            strength: 0.9,
+            public: true,
+            words: format!("{} on {}", a.charge, date_text(a.case)),
+        });
     }
     let courts = w.folk.courts.open.iter().chain(w.folk.courts.closed.iter());
     for c in courts.filter(|c| c.id == id && within(c.opened)) {
         if v.iter().any(|x| x.date == c.opened) {
             continue;
         }
-        v.push(Did { date: c.opened, strength: 0.9, public: true, words: format!("{} on {}", c.what, date_text(c.opened)) });
+        v.push(Did {
+            date: c.opened,
+            strength: 0.9,
+            public: true,
+            words: format!("{} on {}", c.what, date_text(c.opened)),
+        });
     }
     v
 }
@@ -132,7 +145,10 @@ pub fn found(w: &World, i: usize, from: Date, to: Date) -> Found {
         .count();
     if flags > 0 {
         f.effort = (0.4 * flags as f64).min(0.8);
-        f.words.push(format!("your position coach flagged his effort {}", if flags == 1 { "once".into() } else { format!("{flags} times") }));
+        f.words.push(format!(
+            "your position coach flagged his effort {}",
+            if flags == 1 { "once".into() } else { format!("{flags} times") }
+        ));
     }
     if let Some(c) = w.career.as_ref().map(|k| k.coach)
         && let Some(call) = crate::world::folk::roster_call::seat_call(w, i, c)
@@ -189,8 +205,8 @@ pub fn weigh(w: &World, p: &Promise, i: usize, act: Date) -> Weigh {
     let f = found(w, i, p.made, act);
     let shape = p.shape.as_deref();
     let told = shape.map_or(0, |s| s.told);
-    let told_him = told & TOLD_HIM != 0
-        || w.folk.mine.told_straight.iter().any(|x| x.0 == id && x.1 >= p.made && x.1 <= act);
+    let told_him =
+        told & TOLD_HIM != 0 || w.folk.mine.told_straight.iter().any(|x| x.0 == id && x.1 >= p.made && x.1 <= act);
     let told_family = told & TOLD_FAMILY != 0;
     let heard = shape.is_some_and(|s| s.family);
     let parent = persona::meetings::parent(w, id);

@@ -222,10 +222,10 @@ impl Ctx {
         if let Some(id) = s.who.iter().find_map(|x| if let Who::Player(id) = x { Some(*id) } else { None }) {
             return Some(Ctx { to: PromiseTo::Player(id), family });
         }
-        s.who.iter().find_map(|x| if let Who::Coach(c) = x { Some(*c) } else { None }).map(|c| Ctx {
-            to: PromiseTo::Coach(c),
-            family: false,
-        })
+        s.who
+            .iter()
+            .find_map(|x| if let Who::Coach(c) = x { Some(*c) } else { None })
+            .map(|c| Ctx { to: PromiseTo::Coach(c), family: false })
     }
 }
 
@@ -454,9 +454,7 @@ pub fn make(w: &mut World, c: &Ctx, d: &Draft) -> Result<usize, String> {
     let today = w.today;
     let due = if shape.care { today.add(365 * CARE_YEARS) } else { shape.last_day().unwrap_or(today).max(today) };
     let who = match c.to {
-        PromiseTo::Player(id) => {
-            super::person(w, id).map_or_else(|| "a player".into(), |i| super::player_link(w, i))
-        }
+        PromiseTo::Player(id) => super::person(w, id).map_or_else(|| "a player".into(), |i| super::player_link(w, i)),
         PromiseTo::Coach(k) => super::coach_link(w, k),
         PromiseTo::Cast(..) => return Err("The builder makes promises to players and coaches.".into()),
     };
@@ -571,7 +569,11 @@ pub fn in_scene(w: &mut World, scene: u32, k: usize) {
         PromiseTo::Coach(c) => (w.coaches.get(c).map_or_else(|| "him".into(), |x| x.name.clone()), None),
         PromiseTo::Cast(..) => ("them".into(), None),
     };
-    s.lines.push(super::scene::Said { by: 0, text: format!("You gave {name} your word {plain}."), ..Default::default() });
+    s.lines.push(super::scene::Said {
+        by: 0,
+        text: format!("You gave {name} your word {plain}."),
+        ..Default::default()
+    });
     match (to, him) {
         (PromiseTo::Player(_), Some(i)) => {
             let (speaker, who, key, fallback) = if family {
