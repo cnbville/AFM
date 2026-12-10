@@ -60,6 +60,9 @@ pub enum How {
     /// You picked him out yourself, in person (a school's weight room, your
     /// camp's stations: lane G5's scenes).
     Seen,
+    /// He reached out to you with his film, and your staff flagged it
+    /// (national recruiting NR7, `scouting::reach`).
+    Reached,
 }
 
 impl How {
@@ -73,6 +76,7 @@ impl How {
             How::Tape => "tape",
             How::Paper => "paper",
             How::Seen => "seen",
+            How::Reached => "reached",
         }
     }
 
@@ -86,6 +90,7 @@ impl How {
             How::Tape => "popped off another kid's tape",
             How::Paper => "the paper",
             How::Seen => "you saw him yourself",
+            How::Reached => "he reached out to you",
         }
     }
 }
@@ -634,7 +639,7 @@ fn list_words(
 
 /// The man of yours who works a kid: the area man for his state, else his
 /// position coach.
-fn man_for(w: &World, prog: usize, i: usize) -> Option<u32> {
+pub(crate) fn man_for(w: &World, prog: usize, i: usize) -> Option<u32> {
     crate::world::scouting::dept::recruiter_for(w, prog, i)
         .or_else(|| crate::world::scouting::dept::evaluator_for(w, prog, i))
         .map(|c| c as u32)

@@ -97,6 +97,11 @@ const FACTS: &str = concat!(
     // the kid plays, this year's growth, his weight now and what his frame
     // carries
     "where grew now then ",
+    // the kids who reach out to you (scouting/reach.rs, NR7): the week's
+    // kids, how many your staff read, more than one flagged, each one's
+    // claim and whether it is on what he'll be, and whether they're on
+    // your leads
+    "came read many claim projected leads ",
 );
 
 /// The parts the code asks for (talks, press, boss, rules, staffing,
@@ -426,6 +431,9 @@ fn asked() -> Vec<String> {
     // A teller names the projection (lane DL1, ground.txt): the openers and
     // every reason.
     v.extend(crate::world::ground::projection::PARTS.iter().map(|k| k.to_string()));
+    // The kids who reach out to you (NR7, reached_out.txt): the Monday
+    // letter's parts.
+    v.extend(crate::world::scouting::reach::PARTS.iter().map(|k| k.to_string()));
     v
 }
 
