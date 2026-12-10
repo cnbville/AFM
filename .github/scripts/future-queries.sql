@@ -1,21 +1,26 @@
--- columns that carry NIL, collective, budget, revenue, cap or wage
-select m.name || '.' || p.name from sqlite_master m, pragma_table_info(m.name) p where m.type = 'table' and m.name not like 'calendar%' and m.name not like '%refs' and (p.name like '%nil%' or p.name like '%collective%' or p.name like '%budget%' or p.name like '%revenue%' or p.name like '%cap%' or p.name like '%wage%') order by 1
-select 'log_history', group_concat(name, ', ') from pragma_table_info('log_history')
-select 'programs__seasons', group_concat(name, ', ') from pragma_table_info('programs__seasons')
+-- L1 champions: schema
+select 'nfl_seasons', group_concat(name, ', ') from pragma_table_info('nfl_seasons')
+select 'nfl_champions', group_concat(name, ', ') from pragma_table_info('nfl_champions')
 select 'people__pro__seasons', group_concat(name, ', ') from pragma_table_info('people__pro__seasons')
--- FBS program strength by year and level
-select s.year, p.division, count(*) n, round(avg(s.strength),2) mean_strength, round(max(s.strength),1) top, round(min(s.strength),1) bottom from programs__seasons s join programs p on p._row = s._parent where s.year >= 2018 and p.division in ('FBS','FCS') group by p.division, s.year order by p.division, s.year
--- NFL starters (8+ starts): mean overall by year, people and alumni together
-select year, count(*) n, round(avg(overall),2) mean_overall from (select s.year, h.overall from people__pro__seasons s join people p on p._row = s._parent join people__player__history h on h._parent = s._parent and h.age = s.year - p.class_of + 18 where s.starts >= 8 and h.level = 'NFL' union all select s.year, h.overall from alumni__pro__seasons s join alumni a on a._row = s._parent join alumni__player__history h on h._parent = s._parent and h.age = s.year - a.class_of + 18 where s.starts >= 8 and h.level = 'NFL') where year between 2012 and 2035 group by year order by year
--- NFL draftees: mean overall in their first NFL season, by draft year and round band
-select year, case when rnd = 1 then 'round 1' when rnd <= 3 then 'rounds 2-3' else 'rounds 4-7' end band, count(*) n, round(avg(overall),2) mean_overall, round(avg(age),2) mean_age from (select s.year, json_extract(p.pro__draft,'$[1]') rnd, h.overall, h.age from people__pro__seasons s join people p on p._row = s._parent join people__player__history h on h._parent = s._parent and h.age = s.year - p.class_of + 18 where json_extract(p.pro__draft,'$[0]') = s.year and h.level = 'NFL' union all select s.year, json_extract(a.pro__draft,'$[1]'), h.overall, h.age from alumni__pro__seasons s join alumni a on a._row = s._parent join alumni__player__history h on h._parent = s._parent and h.age = s.year - a.class_of + 18 where json_extract(a.pro__draft,'$[0]') = s.year and h.level = 'NFL') where year between 2018 and 2035 and rnd between 1 and 7 group by year, band order by band, year
--- national titles since 2026
-select p.real_name, count(*) titles from programs__seasons s join programs p on p._row = s._parent where s.year >= 2026 and s.national_title and s.national_title <> 0 group by p.real_name order by titles desc limit 14
--- FBS conference titles since 2026, most
-select p.real_name, p.conference, count(*) titles from programs__seasons s join programs p on p._row = s._parent where s.year >= 2026 and p.division = 'FBS' and s.conference_title and s.conference_title <> 0 group by p.real_name order by titles desc limit 12
--- college books by tier and year: revenue and cost a school, $M
-with cy as (select y.year, y._parent prog, (select sum(j.value) from json_each(y.l) j where j.key < 11) rev, (select sum(j.value) from json_each(y.l) j where j.key >= 11) cost from finance__college__years y) select cy.year, case when p.division = 'FBS' and p.conference in ('SEC','Big Ten') then '1 SEC and Big Ten' when p.division = 'FBS' and (p.conference in ('ACC','Big 12','Pac-12') or p.real_name = 'Notre Dame') then '2 ACC Big 12' when p.division = 'FBS' then '3 Group of 5' else '4 ' || p.division end grp, count(*) n, round(avg(rev)/1e6,1) rev_m, round(avg(cost)/1e6,1) cost_m from cy join programs p on p._row = cy.prog where cy.year >= 2021 group by 2, 1 order by 2, 1
--- NFL clubs: average revenue and cost a club, $M, and player share of revenue
-with ny as (select y.year, (select sum(j.value) from json_each(y.l) j where j.key < 10) rev, (select sum(j.value) from json_each(y.l) j where j.key >= 10) cost, json_extract(y.l,'$[10]') + json_extract(y.l,'$[11]') pay from finance__nfl__years y) select year, count(*) n, round(avg(rev)/1e6,1) rev_m, round(avg(cost)/1e6,1) cost_m, round(100.0*sum(pay)/sum(rev),1) player_share from ny where year >= 2015 group by year order by year
--- every check's own year series
-years %
+select 'people__player__history', group_concat(name, ', ') from pragma_table_info('people__player__history')
+select 'people', substr(group_concat(name, ', '),1,3000) from pragma_table_info('people')
+select 'log_clubs', group_concat(name, ', ') from pragma_table_info('log_clubs')
+select key, substr(value,1,200) from book_meta
+-- L1 champions by year with record, coach and how many clubs won more
+select c._0 year, c._1 team, s.wins, s.losses, s.ties, s.coach, (select count(*) from nfl_seasons t where t.year = c._0 and t.wins > s.wins) more_wins, (select n.wins from nfl_seasons n where n.year = c._0 + 1 and n.team = c._1) next_wins from nfl_champions c left join nfl_seasons s on s.year = c._0 and s.team = c._1 order by 1
+-- L1 titles by club and by coach
+select _1 team, count(*) titles, group_concat(_0, ' ') years from nfl_champions group by _1 order by titles desc
+select s.coach, count(*) titles, group_concat(c._0, ' ') years from nfl_champions c join nfl_seasons s on s.year = c._0 and s.team = c._1 group by s.coach order by titles desc limit 12
+-- L1 per season: win share sd, 13+ and 3- win clubs, most wins, playoff rounds present
+with s as (select year, team, (wins + 0.5 * ties) * 1.0 / (wins + losses + ties) w, wins from nfl_seasons where wins + losses + ties > 0) select year, count(*) n, round(sqrt(avg(w * w) - avg(w) * avg(w)), 3) sd, sum(wins >= 13) w13, sum(wins <= 3) w3, max(wins) mx from s group by year order by year
+-- L1 year to year win share correlation, pooled and mean of seasons, by era
+with s as (select year, team, (wins + 0.5 * ties) * 1.0 / (wins + losses + ties) w from nfl_seasons where wins + losses + ties > 0), pr as (select b.year, a.w x, b.w y from s a join s b on b.team = a.team and b.year = a.year + 1), co as (select year, (avg(x * y) - avg(x) * avg(y)) / sqrt((avg(x * x) - avg(x) * avg(x)) * (avg(y * y) - avg(y) * avg(y))) r from pr group by year having count(*) > 5) select case when year < 2010 then 'a <2010' when year < 2020 then 'b 2010s' when year < 2026 then 'c 2020-25' else 'd 2026+' end era, count(*) seasons, round(avg(r), 3) mean_r from co group by 1 union all select 'all', count(*), round(avg(r), 3) from co
+-- L1 win share two and three seasons on (persistence of the top)
+with s as (select year, team, (wins + 0.5 * ties) * 1.0 / (wins + losses + ties) w, wins from nfl_seasons where wins + losses + ties > 0), r as (select year, team, w, rank() over (partition by year order by w desc) rk from s) select case when r.rk = 1 then '1 best' when r.rk <= 4 then '2 top 2-4' when r.rk <= 8 then '3 top 5-8' else '4 rest' end grp, count(*) n, round(avg(r.w), 3) w0, round(avg(n1.w), 3) w1, round(avg(n2.w), 3) w2, round(avg(n3.w), 3) w3 from r left join s n1 on n1.team = r.team and n1.year = r.year + 1 left join s n2 on n2.team = r.team and n2.year = r.year + 2 left join s n3 on n3.team = r.team and n3.year = r.year + 3 group by 1 order by 1
+-- L1 how far the champion's club went the next season (round 0 out, 5 champion)
+select n.round, count(*) from nfl_champions c join nfl_seasons n on n.year = c._0 + 1 and n.team = c._1 group by n.round
+-- L1 playoff: share of titles by regular-season wins rank
+with r as (select year, team, wins, rank() over (partition by year order by wins desc) rk from nfl_seasons) select case when r.rk = 1 then 'most wins (tied incl)' when r.rk <= 3 then 'rank 2-3' when r.rk <= 6 then 'rank 4-6' else 'rank 7+' end grp, count(*) from nfl_champions c join r on r.year = c._0 and r.team = c._1 group by 1
+-- L1 one log_clubs row's shape
+select season, team, length(more('log_clubs', _more)) len from log_clubs order by season limit 3
+select substr(more('log_clubs', _more), 1, 3000) from log_clubs where season = 2025 limit 1
