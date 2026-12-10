@@ -437,7 +437,7 @@ fn a_full_ai_staff_pushes_a_weak_commitment_off_for_a_transfer() {
         p.player.position = pos;
         p.stars = if n == 2 { 4 } else { 0 };
         p.camp_stars = p.stars;
-        set_grade(&mut w, k, if n == 2 { 12.0 } else { 0.0 });
+        set_grade(&mut w, k, if n == 2 { 18.0 } else { 0.0 });
     }
     let weak = kids[2];
     let hs = w.people[weak].hs;
@@ -490,7 +490,7 @@ fn a_full_ai_staff_pushes_a_weak_commitment_off_for_a_transfer() {
     }
     let even = Held::of(&w, season);
     assert!(tries(&mut w, &even, PlayingTime::Starter).iter().all(Option::is_none), "no weak commitment");
-    set_grade(&mut w, weak, 12.0);
+    set_grade(&mut w, weak, 18.0);
 
     // The push: his commitment and offer go, and the program pays for it.
     let push0 = w.programs[a].story_push;
@@ -502,45 +502,4 @@ fn a_full_ai_staff_pushes_a_weak_commitment_off_for_a_transfer() {
     assert!(w.programs[a].story_push < push0, "rivals have the story");
     assert!(!push_off(&mut w, a, weak, i), "a man pushed off once can't be again");
     assert_eq!(crate::world::counts::places_next(&w, a, season).committed, 2);
-}
-
-#[test]
-fn tmp_grade_by_stars() {
-    let (w, _mine, _i) = entrant();
-    let season = w.portal_market.as_ref().unwrap().season;
-    let mut out = String::new();
-    let mut by: [Vec<f64>; 6] = Default::default();
-    let mut cls: std::collections::HashMap<usize, Vec<(f64, u8)>> = Default::default();
-    for p in &w.people {
-        if p.stage != Stage::HighSchool || p.class_of != season {
-            continue;
-        }
-        let g = recruiting::jan_worth(p.player.overall(), p.player.potential());
-        by[recruiting::recruiting_stars(p) as usize].push(g);
-        if let Some(c) = p.cal.commit {
-            cls.entry(c.0).or_default().push((g, recruiting::recruiting_stars(p)));
-        }
-    }
-    for (s, v) in by.iter().enumerate() {
-        let n = v.len() as f64;
-        let m = v.iter().sum::<f64>() / n.max(1.0);
-        let sd = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n.max(1.0)).sqrt();
-        out += &format!("stars {s}: n {n} mean {m:.2} sd {sd:.2}\n");
-    }
-    let mut rows: Vec<(String, usize, f64, f64, f64, usize)> = cls
-        .iter()
-        .map(|(&j, v)| {
-            let n = v.len() as f64;
-            let m = v.iter().map(|x| x.0).sum::<f64>() / n;
-            let sd = (v.iter().map(|x| (x.0 - m).powi(2)).sum::<f64>() / n).sqrt();
-            let mn = v.iter().map(|x| x.0).fold(f64::MAX, f64::min);
-            let unr = v.iter().filter(|x| x.1 == 0).count();
-            (format!("{:?}", w.programs[j].division), v.len(), m, sd, m - mn, unr)
-        })
-        .collect();
-    rows.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
-    for r in rows.iter().filter(|r| r.1 >= 8).take(60) {
-        out += &format!("{} n {} mean {:.1} sd {:.2} weakest gap {:.1} unrated {}\n", r.0, r.1, r.2, r.3, r.4, r.5);
-    }
-    panic!("TMPREPORT\n{out}");
 }
