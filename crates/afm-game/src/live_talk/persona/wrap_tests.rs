@@ -2,16 +2,21 @@
 //! a goodbye, typed or the Wrap it up button, ends a boss or staff meeting
 //! or one of the older meetings with no cost for leaving; what you didn't
 //! argue stands; End always closes the talk, and a decision it leaves open
-//! moves to its own screen with a line in your inbox (talk replies item 12).
+//! that the world still waits on moves to its own screen with a line in
+//! your inbox (talk replies item 12). A decision you make in the talk is
+//! the meeting's own answer (thread "Fix 'still your call' staff
+//! reminders"), and an interview holds none.
 
+use afm_engine::world::folk::persona::office::asks;
 use afm_engine::world::folk::persona::talk::store;
 use afm_engine::world::folk::persona::{makeup, meetings};
+use afm_engine::world::folk::rules::{RuleKind, Violation};
 use afm_engine::world::folk::scene::{self, Kind, Scene};
-use afm_engine::world::folk::{Team, boss};
+use afm_engine::world::folk::{Team, boss, facts};
 use serde_json::json;
 
 use super::super::{ear::EAR, voice::VOICE};
-use super::tests::{act, ear, finish, game, ok, scene_of, trust, voice};
+use super::tests::{act, ear, finish, game, ok, say, scene_of, trust, voice};
 use crate::Game;
 
 fn meeting(g: &mut Game, kind: Kind, him: u32) -> u32 {
@@ -139,27 +144,70 @@ fn inbox(g: &Game, rule: &str) -> Vec<String> {
         .collect()
 }
 
+/// A rule break your staff caught: its meeting and its open case.
+fn rule_break(g: &mut Game, him: u32) -> u32 {
+    let id = meeting(g, Kind::Discipline, him);
+    let w = g.world.as_mut().unwrap();
+    let today = w.today;
+    w.folk.cases.push(Violation { id: him, kind: RuleKind::ALL[0], date: today, scene: id, prior: 0 });
+    id
+}
+
 #[test]
-fn end_closes_a_meeting_that_holds_a_decision_and_the_decision_moves_to_its_screen() {
+fn end_without_a_ruling_closes_the_talk_and_you_see_him_again_tomorrow() {
     // Talk replies item 12 (Cain 2026-11-19: "When i confirm 'end' on a
-    // talk it should close the convo entirely").
+    // talk it should close the convo entirely"). Until 2026-12-10 the ruling
+    // then went to "your team rules", where none can be made, so the case
+    // stayed open for good (and three such cases stop your staff from
+    // catching any new break).
     let (mut g, f, him) = game("wrap-decide", true);
     let f = f.unwrap();
-    let id = meeting(&mut g, Kind::Discipline, him);
+    let id = rule_break(&mut g, him);
     assert!(!scene_of(&g, id).picks.is_empty());
     assert_eq!(goodbye(&mut g, &f, id, "We'll talk about this tomorrow. Go home.", "Yes, Coach.")["state"], "done");
     let s = scene_of(&g, id);
     assert!(s.done && s.picks.is_empty(), "the talk is over and closed: {s:?}");
-    assert!(s.outcome[0].starts_with("You ended the talk"), "{:?}", s.outcome);
-    assert!(s.outcome[0].contains("set it from your team rules"), "{:?}", s.outcome);
+    assert!(s.outcome[0].contains("without a ruling"), "{:?}", s.outcome);
     assert!(store::open(g.world.as_ref().unwrap(), id).is_none(), "the talk is closed");
-    let lines = inbox(&g, "people: decision");
-    assert!(lines.iter().any(|l| l.starts_with("Still your call")), "{lines:?}");
+    assert!(inbox(&g, "people: decision").is_empty(), "no line sends you where no ruling can be made");
+    let w = g.world.as_ref().unwrap();
+    let next = w
+        .folk
+        .scenes
+        .iter()
+        .find(|x| x.kind == Kind::Discipline && x.id != id && x.a == him as u64)
+        .expect("the ruling waits for a meeting of its own");
+    assert_eq!((next.date, next.done), (w.today.add(1), false));
+    assert_eq!(w.folk.cases.iter().map(|v| v.scene).collect::<Vec<_>>(), vec![next.id], "the case moved with it");
     assert!(g.call("people_say", &json!({ "id": id, "text": "One more thing." })).is_err());
 }
 
 #[test]
-fn ending_an_interview_leaves_him_waiting_on_the_staff_screen() {
+fn a_suspension_said_in_the_talk_is_the_meetings_own_ruling() {
+    let (mut g, f, him) = game("wrap-rule", true);
+    let f = f.unwrap();
+    let id = rule_break(&mut g, him);
+    f.push(EAR, Ok(ear(vec![act("decision", "suspended", "none", "")], vec![], false)));
+    f.push(VOICE, Ok(voice("Yes, Coach. I understand.", "")));
+    let v = say(&mut g, id, "You're sitting the next game.");
+    let before = scene_of(&g, id).lines.len();
+    ok(&mut g, "talk_confirm", v["confirm"][0]["args"].clone());
+    let s = scene_of(&g, id);
+    assert!(s.done, "the meeting ruled: {s:?}");
+    assert!(s.lines[before..].iter().all(|l| l.by == 0), "the talk said it; no stock line is added: {:?}", s.lines);
+    let w = g.world.as_ref().unwrap();
+    assert!(w.folk.cases.is_empty(), "the case is closed");
+    assert!(w.folk.rules.rulings.iter().any(|r| r.id == him), "the ruling is on the book");
+    assert!(store::open(w, id).is_none(), "the talk closed with the meeting");
+    assert!(waiting_calls(&g).is_empty(), "{:?}", waiting_calls(&g));
+}
+
+#[test]
+fn ending_an_interview_owes_him_no_hire() {
+    // Cain 2026-12-10: a red "Still your call after your talk with Malcolm
+    // Finley: hiring him" read as a promise to hire him ("i didn't promise
+    // to hire them"). An interview's picks are questions: it holds no
+    // decision, and he only waits to hear.
     use afm_engine::world::coach::{Group, Role};
     use afm_engine::world::folk::{hiring, staffing};
     let (mut g, f, _) = game("wrap-interview", true);
@@ -176,11 +224,12 @@ fn ending_an_interview_leaves_him_waiting_on_the_staff_screen() {
     assert_eq!(goodbye(&mut g, &f, id, "Thanks for coming in. I'll be in touch.", "Sounds good.")["state"], "done");
     let s = scene_of(&g, id);
     assert!(s.done, "an interview the talk ended is closed");
-    assert!(s.outcome[0].contains("staff screen"), "{:?}", s.outcome);
+    assert!(s.outcome[0].starts_with("You interviewed"), "{:?}", s.outcome);
+    assert!(s.outcome[0].contains("candidates if you want to make him an offer"), "{:?}", s.outcome);
     let w = g.world.as_ref().unwrap();
-    let t = hiring::talk(w, c).expect("a hiring talk waits for your offer");
+    let t = hiring::talk(w, c).expect("a hiring talk is there if you want to make an offer");
     assert_eq!(t.waiting, Some(w.today), "his patience runs from today");
-    assert!(inbox(&g, "people: decision").iter().any(|l| l.contains("staff screen")));
+    assert!(inbox(&g, "people: decision").is_empty(), "no line says you still owe him a hire");
 }
 
 /// The red "still your call" lines on the calendar that still wait on you.
@@ -225,5 +274,86 @@ fn a_decision_line_clears_when_you_settle_the_coach() {
         let fid = staffing::start_firing(w, b).unwrap();
         scene::hand(w, fid).unwrap();
     }
+    assert!(waiting_calls(&g).is_empty(), "{:?}", waiting_calls(&g));
+}
+
+/// A firing meeting opened from the staff screen's "Let him go...", with
+/// the coach it is about.
+fn firing(g: &mut Game) -> (usize, u32) {
+    let c = {
+        let w = g.world.as_ref().unwrap();
+        facts::assistants(w, Team::seat(w).unwrap())[0].0
+    };
+    let id = ok(g, "people_fire", json!({ "coach": c }))["scene"].as_u64().unwrap() as u32;
+    ok(g, "people_scene", json!({ "id": id }));
+    (c, id)
+}
+
+#[test]
+fn letting_him_go_in_the_talk_closes_the_firing_and_leaves_no_call() {
+    // Cain's save, 2026-12-10: three coaches let go in their firing talks,
+    // each with Do it pressed, then the talk ended, and each left a red
+    // "Still your call after your talk with Brian Crafts: letting him go,
+    // he stays on your staff until you let him go from the staff screen"
+    // with him already gone. The card ran the firing beside the meeting, so
+    // the meeting still held its picks when the talk ended.
+    let (mut g, f, _) = game("wrap-fire", true);
+    let f = f.unwrap();
+    let (c, id) = firing(&mut g);
+    f.push(EAR, Ok(ear(vec![act("decision", "coach_let_go", "none", "")], vec![], false)));
+    f.push(VOICE, Ok(voice("I understand, Coach.", "")));
+    let v = say(&mut g, id, "I'm letting you go. It's the results.");
+    let card = &v["confirm"][0];
+    assert_eq!(card["cmd"], "talk_confirm", "{v}");
+    ok(&mut g, "talk_confirm", card["args"].clone());
+    let s = scene_of(&g, id);
+    assert!(s.done, "the firing meeting closed on its own answer: {s:?}");
+    assert!(s.outcome.iter().any(|o| o.contains(" is out as ")), "{:?}", s.outcome);
+    let w = g.world.as_ref().unwrap();
+    assert!(!asks::yours(w, c), "he's gone");
+    assert!(store::open(w, id).is_none(), "the talk closed with the meeting");
+    assert!(waiting_calls(&g).is_empty(), "{:?}", waiting_calls(&g));
+    assert!(g.call("talk_wrap", &json!({ "id": id })).is_err(), "nothing is left to end");
+}
+
+#[test]
+fn letting_a_holdover_go_in_the_talk_is_the_meetings_own_answer() {
+    let (mut g, f, _) = game("wrap-holdover", true);
+    let f = f.unwrap();
+    let c = {
+        let w = g.world.as_ref().unwrap();
+        facts::assistants(w, Team::seat(w).unwrap())[0].0
+    };
+    let id = meeting(&mut g, Kind::Holdover, c as u32);
+    assert!(scene_of(&g, id).picks.iter().any(|p| p.code == 22), "{:?}", scene_of(&g, id).picks);
+    f.push(EAR, Ok(ear(vec![act("decision", "coach_let_go", "none", "")], vec![], false)));
+    f.push(VOICE, Ok(voice("I figured, Coach.", "")));
+    let v = say(&mut g, id, "I'm going with my own guy at your spot.");
+    let before = scene_of(&g, id).lines.len();
+    ok(&mut g, "talk_confirm", v["confirm"][0]["args"].clone());
+    let s = scene_of(&g, id);
+    assert!(s.done, "{s:?}");
+    assert!(s.lines[before..].iter().all(|l| l.by == 0), "no stock goodbye is put in your mouth: {:?}", s.lines);
+    assert!(!asks::yours(g.world.as_ref().unwrap(), c), "he's gone");
+    assert!(waiting_calls(&g).is_empty(), "{:?}", waiting_calls(&g));
+}
+
+#[test]
+fn a_firing_left_undone_stays_your_call_until_you_make_it_so() {
+    // Ended before Do it, the firing isn't done ("Nothing is done until he
+    // makes it so"), and the line says so truly; Do it on the card after
+    // still lets him go, and the line stops waiting on you.
+    let (mut g, f, _) = game("wrap-fire-late", true);
+    let f = f.unwrap();
+    let (c, id) = firing(&mut g);
+    f.push(EAR, Ok(ear(vec![act("decision", "coach_let_go", "none", "")], vec![], false)));
+    f.push(VOICE, Ok(voice("I understand, Coach.", "")));
+    let card = say(&mut g, id, "I'm letting you go.")["confirm"][0].clone();
+    assert_eq!(goodbye(&mut g, &f, id, "Good luck to you.", "Thanks, Coach.")["state"], "done");
+    assert!(asks::yours(g.world.as_ref().unwrap(), c), "nothing is done until you make it so");
+    let calls = waiting_calls(&g);
+    assert!(calls.len() == 1 && calls[0].contains("letting him go"), "{calls:?}");
+    ok(&mut g, "talk_confirm", card["args"].clone());
+    assert!(!asks::yours(g.world.as_ref().unwrap(), c), "he's gone");
     assert!(waiting_calls(&g).is_empty(), "{:?}", waiting_calls(&g));
 }
