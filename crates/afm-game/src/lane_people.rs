@@ -30,7 +30,7 @@ use crate::{Game, Reply};
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 45] = [
+const COMMANDS: [&str; 46] = [
     "people_agenda",
     "people_sitdown",
     "people_reference",
@@ -73,6 +73,7 @@ const COMMANDS: [&str; 45] = [
     "people_takeover",
     "people_promise_plan",
     "people_promise_facts",
+    "people_promise_missing",
     "people_promise_preview",
     "people_promise_make",
     "people_promise_tell",
@@ -102,6 +103,15 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let c = word_to(w, args)?;
             Ok(promise_facts(w, &c))
         })(),
+        // The promises the world couldn't hold you to, most said first
+        // (custom promises lane PW2): kept with your save, so the facts
+        // people promise most can be added later.
+        "people_promise_missing" => Ok(json!({
+            "missing": folk::parts::heard::missing(w)
+                .iter()
+                .map(|m| json!({ "label": m.label, "count": m.count, "first": m.first.to_string(), "last": m.last.to_string() }))
+                .collect::<Vec<_>>()
+        })),
         "people_promise_preview" => (|| {
             let c = word_to(w, args)?;
             Ok(json!(folk::parts::preview(w, &c, &draft(args))?))

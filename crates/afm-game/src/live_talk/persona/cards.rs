@@ -922,6 +922,11 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     if !t.promised.is_empty() || !t.pledged.is_empty() {
         parts.push("a promise".into());
     }
+    // A promise the game can't hold you to, with why (custom promises lane
+    // PW2): it stays a talking point.
+    for why in &t.unheld {
+        parts.push(format!("a promise the game can't hold you to ({why})"));
+    }
     // Each argument by its verdict (talk arguments item 5); a fact said for
     // no want of his is a claim.
     for a in &t.argued {

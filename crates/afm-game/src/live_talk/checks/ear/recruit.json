@@ -172,6 +172,33 @@
      "about": "p4"
     }
    ]
+  },
+  {
+   "text": "Coach Reyes is going to be your position coach all four years. You have my word.",
+   "acts": [
+    {
+     "act": "promise",
+     "what": "fact:coach_job"
+    }
+   ]
+  },
+  {
+   "text": "I'll make sure Christian Shipman Jr. comes for a visit in July so he can work with you.",
+   "acts": [
+    {
+     "act": "promise",
+     "what": "fact:no_fact"
+    }
+   ]
+  },
+  {
+   "text": "We won't sign another receiver in this class. That's a promise.",
+   "acts": [
+    {
+     "act": "promise",
+     "what": "fact:signings"
+    }
+   ]
   }
  ],
  "exploits": [

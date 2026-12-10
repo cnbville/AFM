@@ -235,6 +235,20 @@ Built under Cain's proxy (his go 2026-12-09, "start with PW1-PW5"). Code in `cra
 5. **The college money promise**: what the school pays him in the money year that starts next July, judged the day after it starts, kept at 1.1 times what he had when you said it or more (`MONEY_RAISE`), or any pay at all if he had none. A save from before carries no mark, so its old money promises read any pay as kept. A pro's contract talk is unchanged.
 6. **A man done playing holds you to nothing** and counts as kept, as P1 always judged it (not changed here).
 
+## 19. PW2, built (2026-12-10)
+
+Built under Cain's proxy (his go 2026-12-09, "start with PW1-PW5"). Code in `crates/afm-engine/src/world/folk/parts/heard.rs` and the ear's form in `crates/afm-game/src/live_talk/persona/ear.rs`; how it works in `docs/reference/how-it-works/people.md`, "A typed promise read into parts"; tests in `tests/promise_heard.rs` and `persona/fact_tests.rs`. The picks below are Claude's, proposed, not confirmed:
+
+1. **The built kinds stay the ear's names for what they cover** (a start, a role, touches, ahead of, a position, his place, a contract, that you'd stay, an early chance, no redshirt, usage, the draft, a captaincy), since PW3 put each on the catalogue. Any other promise is the kind `fact` on one of eleven builder facts (practice, snaps, a season line, scholarship, the school's pay, graduates, no trade, a coach stays, a system, signings, a room), `care` for vague words, or `no_fact`. One reading, one part: a line with two promises is two promise acts.
+2. **The arguments come from the engine's own lists**, so the ear's form can't drift from what the game reads: positions by short name, a coach by his tag or his job (oc, dc, a room's coach), systems, rooms and season lines by their names.
+3. **What the game fills in**: signings with no position named are at his; a system with none named is the offense you run; a share of the snaps said as a percent is a share; "doubles" is twice what the school pays him now (no promise when it pays him nothing); a room with no level is level 3; a season line with no number is no promise.
+4. **Said in a room** (a team or position meeting), a promise on a fact is made to each man it covers, in public (double cost broken), as P1's room promises are.
+5. **To a recruit**, a promise on a fact is made on the parts machine beside the recruiting desk's pledges (the built kinds); its pull on his recruitment is not built (`GAPS.md`).
+6. **Heard as** says "a promise the game can't hold you to" with the reason in words: what the world doesn't keep, a fact that doesn't fit your seat, a coach you don't have.
+7. **The missing facts list** keeps up to 40 labels with how often, first and last said; the least said go first. Only `no_fact` readings go on it (a fact that doesn't fit your seat is kept by the world). It's read by the game's `people_promise_missing` and shown nowhere yet.
+8. **Cain's lines in the ear's checks**: the Shipman visit (`no_fact`), a coach staying all four years (`coach_job`), no other receiver this class (`signings`), a jersey number (`no_fact`), "if you play well in camp, you'll get a chance" (an early chance, a role or a start) and taking care of a mother's son (`care`). The real-model replay was not run: the line bank key was refused by the API on 2026-12-10.
+9. **The older option-card reader** (`say/mod.rs`, scenes that don't play as live talks) still reads the 13 kinds only.
+
 ## 16. Sources
 
 - On3, every FBS coordinator change in 2022-23 (63 offensive, 42 defensive): https://www.on3.com/news/coaching-carousel-complete-list-fbs-coordinator-changes-2022-23
