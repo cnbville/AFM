@@ -25,6 +25,7 @@ pub mod scouts;
 pub mod squad;
 pub mod trades;
 
+use super::folk::roster_call::LevelMarks;
 use super::season::{key_normal, key_uniform};
 use super::{Person, PersonCal, Stage, World};
 use crate::calendar::{Date, Event, Kind, Level as CalLevel, Loudness};
@@ -606,7 +607,7 @@ pub(crate) fn roster_limit(w: &World, d: Date) -> usize {
 pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
     // The offseason rule of 51 (real): until the first game only a team's
     // 51 biggest cap hits count. A stack buffer: this runs for every offer.
-    let top51 = money::cap_books(year) && (year > w.year || (year == w.year && w.today < w.dates.nfl_kickoff));
+    let top51 = only_51_count(w, year);
     let mut buf = [0.0f64; 160];
     let mut n = 0;
     let mut all = 0.0;
@@ -642,6 +643,36 @@ pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
 
 /// The offseason rule of 51.
 const TOP_51: usize = 51;
+
+/// Whether only a club's 51 biggest cap hits count on a league year's
+/// books today: the offseason, until the first game (real).
+fn only_51_count(w: &World, year: i32) -> bool {
+    money::cap_books(year) && (year > w.year || (year == w.year && w.today < w.dates.nfl_kickoff))
+}
+
+/// The hit that takes a released man's place on a club's books this league
+/// year: while only the 51 biggest count (`payroll`), the 52nd biggest
+/// comes in for a man among them, and a man outside them frees nothing but
+/// takes on his dead money; 0 when every contract counts. So a release
+/// makes `save - hit.min(next_in(..))` of room (`market::room_made`).
+pub(crate) fn next_in(w: &World, t: usize, year: i32) -> f64 {
+    if !only_51_count(w, year) {
+        return 0.0;
+    }
+    let mut hits: Vec<f64> = w.clubs[t]
+        .roster
+        .iter()
+        .filter_map(|&i| {
+            let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
+            (k.team == t && k.last_year() >= year).then(|| k.cap_hit(year))
+        })
+        .collect();
+    if hits.len() <= TOP_51 {
+        return 0.0;
+    }
+    hits.select_nth_unstable_by(TOP_51, |a, b| b.total_cmp(a));
+    hits[TOP_51]
+}
 
 /// The cap space a team has in a league year (the carryover added). With
 /// no cap, the owner's budget plays the part: about the league's average
@@ -1195,7 +1226,7 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
             let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
             let price = money::minimum(year, credited);
             if money::cap_books(year) && !super::front_office::cap_lifted(w, t) && space(w, t, year) < price {
-                market::clear_room(w, t, d, false, price, false);
+                market::clear_room(w, t, d, false, price, false, None);
                 if space(w, t, year) < price && healthy >= dress {
                     break;
                 }
@@ -2269,7 +2300,13 @@ pub const COACH_SAY: f64 = 1.5;
 /// `cutdown`), best first: (person, score). The front office's desk
 /// (`desk_scores`) with its coaches' calls read in (`coaches_word`).
 pub(crate) fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
-    let word = coaches_word(w, t);
+    cut_scores_at(w, t, None)
+}
+
+/// `cut_scores` with the coaches' calls read against the league's marks as
+/// a pass over every club read them when it began (`coaches_word`).
+pub(crate) fn cut_scores_at(w: &World, t: usize, marks: Option<&LevelMarks>) -> Vec<(usize, f64)> {
+    let word = coaches_word(w, t, marks);
     let mut keep = desk_scores(w, t);
     for x in &mut keep {
         x.1 += word.get(&x.0).copied().unwrap_or(0.0);
@@ -2278,15 +2315,26 @@ pub(crate) fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
     keep
 }
 
-/// The coaches' calls on the club's men as its cutdown reads them (spec
-/// `staff-urgency.md` 5): a man his coaches would release (he won't reach
+/// The coaches' calls on the club's men as its front office hears them
+/// (spec `staff-urgency.md` 5), at the cutdown and in its spring moves
+/// (`market::clear_room`): a man his coaches would release (he won't reach
 /// the NFL mark for his job before his deal is up) loses `COACHES_RELEASE`
 /// points, more where the head coach has the final say. "Sign or draft a
 /// man over him" keeps him as depth and "keep him" is the desk's own read,
-/// so neither moves his score.
-pub(crate) fn coaches_word(w: &World, t: usize) -> std::collections::HashMap<usize, f64> {
+/// so neither moves his score. Under the world measure's before arm
+/// (`AFM_URGENCY=off`) an AI club hears nothing.
+///
+/// `marks` are the league's marks as a pass over every club read them
+/// when it began (`LevelMarks::nfl`; None reads them now). Every club
+/// decides on the same morning, so no club's calls read a league the clubs
+/// before it in the pass have already thinned.
+pub(crate) fn coaches_word(w: &World, t: usize, marks: Option<&LevelMarks>) -> std::collections::HashMap<usize, f64> {
+    use super::folk::{Team, roster_call};
+    if !roster_call::ai_on() && Team::seat(w) != Some(Team::Nfl(t)) {
+        return Default::default();
+    }
     let say = if w.clubs[t].office.power == office::Power::Coach { COACH_SAY } else { 1.0 };
-    super::folk::roster_call::club_calls(w, t)
+    roster_call::club_calls_at(w, t, marks)
         .into_iter()
         .filter(|c| c.mv == super::folk::roster_call::Move::MoveOn)
         .map(|c| (c.i, -COACHES_RELEASE * say))
@@ -2439,11 +2487,14 @@ pub(crate) fn cut_split(w: &World, t: usize, keep: &[(usize, f64)]) -> (Vec<usiz
 /// line go to the practice squad and the rest are released.
 pub(crate) fn cutdown(w: &mut World, d: Date) {
     let year = w.year;
+    // Every club cuts on the same day, against the league as it stood that
+    // morning.
+    let marks = LevelMarks::nfl(w);
     for t in 0..w.clubs.len() {
         if !super::franchise::active_in(w, t, year) {
             continue;
         }
-        let keep = cut_scores(w, t);
+        let keep = cut_scores_at(w, t, Some(&marks));
         // Your cut is yours (lane 10): your plan, and the staff's for
         // whatever you left open.
         let (chosen, squad, cut) =

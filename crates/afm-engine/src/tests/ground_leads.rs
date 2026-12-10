@@ -150,7 +150,7 @@ fn class_of_weak_kids(w: &mut World, kids: &[u32]) {
     let list: Vec<usize> = kids.iter().map(|&id| idx(w, id)).collect();
     let mut map = std::collections::HashMap::new();
     map.insert(h, list);
-    w.ground.classes = leads::Classes { day: Some(w.today), by, kids: map };
+    w.ground.classes = leads::Classes { day: Some(w.today), ceil: by.clone(), by, kids: map };
 }
 
 #[test]
@@ -356,6 +356,7 @@ fn an_oversold_kid_drops_the_tellers_record() {
             height: Some(tall),
             forty: None,
             claim: Some(1),
+            projected: false,
             news: Vec::new(),
             word: None,
             dropped: false,
@@ -400,6 +401,7 @@ fn a_blank_fills_by_its_look_and_your_board_reads_your_ground() {
             height: None,
             forty: None,
             claim: None,
+            projected: false,
             news: Vec::new(),
             word: None,
             dropped: false,
