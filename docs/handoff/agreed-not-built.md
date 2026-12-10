@@ -65,14 +65,13 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR3, NR5 and NR7 (2026-12-10), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR3, NR5, NR7 and NR8 (2026-12-10), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | NR2 | The national power schools | Not started | Nothing (NR wave 2 built) |
 | NR4 | Junior college and prep school coaches | Not started | Nothing (NR wave 2 built) |
 | NR6 | 7-on-7 directors and trainers on the national circuit | Not started | Nothing (NR wave 2 built) |
-| NR8 | The national convention and clinics | Not started | Nothing (NR wave 2 built) |
 | NR9 | Your camp draws by your name | Not started | Nothing (NR wave 2 built) |
 | NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
 | NR11 | The open combine circuit | Not started | Nothing (NR wave 2 built) |
