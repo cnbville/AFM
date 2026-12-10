@@ -24,9 +24,15 @@ pub enum What {
     ConferenceTitle,
     /// One of the draft's first ten picks.
     TopTenPick,
+    /// A playoff place: below the FBS, and an FBS seed with a home
+    /// first-round game.
     Playoff,
     BowlWin,
     RivalryWin,
+    /// An FBS playoff seed with a first-round bye.
+    PlayoffBye,
+    /// An FBS playoff seed that opens on the road.
+    PlayoffRoad,
 }
 
 impl What {
@@ -38,7 +44,11 @@ impl What {
             What::NationalTitle => 1.0,
             What::Heisman => 0.75,
             What::ConferenceTitle | What::TopTenPick => 0.5,
+            // The playoff by its seed's band (proposed, not confirmed): a
+            // bye 0.3, a home first-round game 0.25, a road one 0.2.
+            What::PlayoffBye => 0.3,
             What::Playoff => 0.25,
+            What::PlayoffRoad => 0.2,
             What::BowlWin => 0.12,
             What::RivalryWin => 0.08,
         }
@@ -49,7 +59,7 @@ impl What {
             What::Heisman => "the Heisman",
             What::ConferenceTitle => "the conference title",
             What::TopTenPick => "a top-10 pick",
-            What::Playoff => "the playoff",
+            What::Playoff | What::PlayoffBye | What::PlayoffRoad => "the playoff",
             What::BowlWin => "the bowl win",
             What::RivalryWin => "the rivalry win",
         }
@@ -145,7 +155,20 @@ pub(crate) fn day(w: &mut World, d: Date) {
                                 && (h.home == t || h.away == t)
                         });
                         if first {
-                            found.push(at(t, What::Playoff));
+                            use crate::world::college::{Band, cfp_seed};
+                            let byes = w.changes.rules(year).cfb_postseason.byes();
+                            let band = (g.division == crate::world::data::Division::FBS && byes > 0)
+                                .then(|| cfp_seed(cs, t))
+                                .flatten()
+                                .map(|s| Band::of(s, byes));
+                            found.push(at(
+                                t,
+                                match band {
+                                    Some(Band::Bye) => What::PlayoffBye,
+                                    Some(Band::Road) => What::PlayoffRoad,
+                                    _ => What::Playoff,
+                                },
+                            ));
                         }
                     }
                 }
@@ -226,7 +249,7 @@ fn news(w: &mut World, m: &Moment) {
         What::Heisman => format!("Donors answer the Heisman: {name}'s phones ring all week."),
         What::ConferenceTitle => format!("Donors answer the conference title: gifts to {name} pick up."),
         What::TopTenPick => format!("A top-10 pick for {name}: donors call about the program's next building."),
-        What::Playoff => format!("The playoff run has {name}'s donors talking."),
+        What::Playoff | What::PlayoffBye | What::PlayoffRoad => format!("The playoff run has {name}'s donors talking."),
         What::BowlWin => format!("A bowl win warms {name}'s donors."),
         What::RivalryWin => format!("The rivalry win has {name}'s donors in good spirits."),
     };
