@@ -95,12 +95,11 @@ Topics agreed 2026-11-27 (decisions section 35, `docs/design/game-planning.md`).
 
 ## 6. Infractions (IF, IS)
 
-Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941) and IF3 (#961) are built.
+Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941), IF3 (#961) and IF4 (#985) are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| IF4 | Your compliance office as a department | Not started | IF3 |
-| IF5 | The college case and its penalties, with the Commission's desk | Not started | IF4 |
+| IF5 | The college case and its penalties, with the Commission's desk | Not started | IF4 (built) |
 | IF6 | Your part: warnings, interviews as live talks, your choices, your job | Not started | IF5 |
 | IF7 | High school associations | Not started | IF6 |
 | IF8 | The NFL league office | Not started | IF7 |
