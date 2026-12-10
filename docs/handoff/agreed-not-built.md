@@ -182,9 +182,22 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Not started | Nothing |
+| Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Traced 2026-12-10 (`docs/trials/coordinator-turnover.md`, PR 988); the fix is PB5 (10c) | Done |
 | Searches that read interest | Every college and NFL search reads each man's likely interest before it calls him and skips a clear step down unless his seat is hot or he is out of work; a head job's short list draws from the men it is a step up for. Agreed 2026-12-10 (`docs/trials/sitting-head-coaches.md`). Measured with `family_check` on seed 529 against real (49% of new FBS head coaches were head coaches) | Not started | The offer bar (in-state searches merged 2026-12-10, `docs/trials/in-state-searches.md`) |
 | The offer bar | A smooth fall in place of the cliff at a pull of 0.03 in `staff::weigh_offer`, measured on a world | Not started | Nothing (in-state searches merged 2026-12-10) |
+
+## 10c. The program's bar and the hot seat (PB)
+
+Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 46). Spec `docs/design/program-bar.md`, four questions open there. One fresh thread each, in this order. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| PB0 | `bar_check`: the ladder's shares from a world, the bar replayed on real paths, the world's firing tables beside `coach_firings.json` | Waiting on Cain (the spec's questions) | Nothing |
+| PB1 | The bar per program, club and school; the ladder by level and era; 40/20 moves; the drift toward the program's means; replayed through history | Waiting on Cain | PB0 |
+| PB2 | Goodwill, heat and the firing read at every level; the roster read both ways; progress in years 1-3 | Waiting on Cain | PB1 |
+| PB3 | The boss's preseason goals from the bar, the press, donors and recruits reading the heat, rewards on the bar | Waiting on Cain | PB2 |
+| PB4 | The in-season hot seat reads the season's pace against the bar and the bank | Waiting on Cain | PB2 |
+| PB5 | Coordinators on their own side's EPA against the roster, two seasons, no flat base; position coaches on their own room | Waiting on Cain | The offer bar (10b) |
 
 ## 11. Draft and recruiting items
 

@@ -1,0 +1,235 @@
+# The program's bar and the hot seat
+
+Design, 2026-12-10. Not built. Every size here is proposed, not confirmed.
+
+## Where it comes from
+
+Thread "Trace coordinator job turnover" (`docs/trials/coordinator-turnover.md`, PR 988). Cain, 2026-12-10:
+
+- "i'm not sure why you aren't asking yourself why they're being fired more then real life, seems like there is a root cause instead of lowering the firing bar"
+- "I also worry that program expectation is not looked at enough with firing. Like for example a JMU or Boise state in real life is a strong school in a weak division so they're expected to win 9-3 at least and 8-4 is a 'bad' season [...] a Boise state adjacent school with back to back winning seasons but no prospect of play-offs should be on the hot seat while a bad school in a good conference that went 1-11 and now is 4-8 or 5-7 can be concidered improving depending on the recruiting class etc. Perhaps we should design a formula that calculates intangible improvements"
+- "make sure the bar syncs with long term success and gradually lowers or increases. A good coach with 3 good years, should feel the pressure to perform in year 4. While simultaniously a coach who has 3 good years, then a bad 4, shouldn't be punished toooooo harshly. [...] i don't want you to see it just as a 'firability meter' but as a system to keep a player on his toes/engaged. Look at a Coach sweeney from Clemson last two years"
+- "agreed" (18:30 UTC) to: (A) the bar, (B) the season judged against it, (C) coordinators judged on their own side.
+
+This spec does not touch your coach's ratings (Cain wants a new clean design there).
+
+## The problem today
+
+What a college head coach is judged on (`world/staff.rs`, `college_review`; how it works in `docs/reference/how-it-works/staff-and-coaches.md`, "Job security"):
+
+1. **Wins against the roster, not against the program.** The core of the read is `vs_expectation`: wins above what the preseason rosters said he should win (`college.rs`, `win_chance`). Boise State going 8-4 with an 8-4 roster reads as fine. Real Boise fired Andy Avalos at 5-5 in November 2023, two games before the end, a year after a 10-4 title game season.
+2. **The program's history is one small term.** Prestige moves the AD's bar by ±0.02 and the firing chance's slope. Nothing remembers that a program went to six straight playoffs.
+3. **No milestones.** A bowl, a conference title or a playoff win count only as wins. A 10-3 team that misses the playoff and a 10-3 team that wins its first conference title in 20 years read the same.
+4. **No memory of a coach's good years.** Only his last two seasons count. Three great years buy nothing in year four except the "prove-it year" for a few loyal winners.
+5. **Improvement reads only roster strength and classes** (`direction`). Close losses, the margin against the schedule, young players getting better and who stayed are not read.
+6. **The boss's goals and the bar are separate.** Your boss's season goals (`folk/boss.rs`, `draft_goals`) aim a little above your last three years' win share, so they never ask a dominant program for anything new.
+7. **Coordinators are judged on the team's record**, plus a flat 42% roll after an ordinary season (`staff_review`; the trace). Their own side of the ball (`SeasonTotals.epa`, `epa_allowed`) is stored and never read.
+
+The NFL (`nfl_firing`, `midseason.rs`) and high school (`hs_review`) read last season's win share the same way.
+
+## What real football does
+
+All numbers from `data/real-world/coach_firings.json` (`scripts/coach_firings.py`): Wikipedia's FBS coaching changes for 2010-2025 against every FBS season in CFBD's schedules. 1,992 program seasons with 6+ games and at least three FBS seasons before. "The program's record" below means its win share over the five seasons before, a plain stand-in for the bar.
+
+### Who gets forced out
+
+188 of 1,992 seasons ended with the head coach forced out (9.4%; 85 of them in season). Another 126 left for another job, 32 resigned and 17 retired: 18.2% changes a season in all (the world sits at 18.1%).
+
+The same record reads differently by tier. Share forced out:
+
+| Season's win share | Under .25 | .25-.40 | .40-.50 | .50-.60 | .60-.70 | .70-.80 | .80+ |
+|---|---|---|---|---|---|---|---|
+| Power programs | 26% | 20% | 16% | 12% | 3.5% | 2.3% | 0% |
+| Group of 5 | 20% | 18% | 10% | 1.3% | 2.4% | 1.1% | 0% |
+
+The season against the program's own record says more than the record alone. Share forced out by the gap (season minus the program's five-year win share):
+
+| Gap | -.30 or worse | -.30 to -.20 | -.20 to -.10 | -.10 to 0 | 0 to +.10 | +.10 to +.20 | +.20 or better |
+|---|---|---|---|---|---|---|---|
+| Power | 24% | 18% | 17% | 11% | 6% | 3% | 1.4% |
+| Group of 5 | 19% | 18% | 15% | 10% | 6.5% | 2.5% | 1.0% |
+
+A winning season is safe at a program used to losing and not safe at one used to winning:
+
+| The program's record before | Season .50-.60 | Season .60-.70 |
+|---|---|---|
+| Under .40 | 0 of 71 | 0 of 55 |
+| .55-.70 | 10% | 2.9% |
+| .70 or better | 8.6% | 7.4% |
+
+36 coaches were forced out after a winning season (about two a year): Mark Richt (Georgia 2015, 10-3), Bo Pelini (Nebraska 2014, 9-4), Kevin Sumlin (Texas A&M 2017, 7-6), Jimbo Fisher (Texas A&M 2023), Andy Avalos (Boise State 2023), James Franklin (Penn State 2025, after a 13-3 playoff semifinal year). A few are off-field causes inside the season's window; the season records include the interim's games.
+
+Milestones count. A power program that went to a bowl in four of its five years before: 17% forced out after missing one, 5% after making one. At a power program that rarely goes, making a bowl: 4.5%.
+
+Tenure: a first season almost never ends in a firing (2 of 265, 0.8%), a second 7%, later seasons 14-16%. A season 0.1+ under the program's record: 1% in year one, 20% in year two, 28-33% after.
+
+Goodwill is real. Seasons 0.1+ under the program's record, third season on, by how his two seasons before stood against it:
+
+| His two seasons before | Forced out |
+|---|---|
+| 0.2+ over in sum | 16% (14 of 90) |
+| Near it | 20% (40 of 197) |
+| 0.2+ under in sum | 36% (36 of 99) |
+
+Progress is real. Losing seasons, second season on: 14.5% forced out when 0.15+ better than last season, 25% when about the same.
+
+And many bad seasons are kept: 171 seasons under .34 in a coach's third season or later ended with him still there.
+
+### Clemson, Boise State, JMU, Vanderbilt
+
+From CFBD's results (`data/real-world/program_bar.json`, `scripts/program_bar.py`):
+
+- **Clemson** 2015-2020: six straight playoffs, two titles (14-1, 14-1, 12-2, 15-0, 14-1, 10-2). Then 10-3, 11-3 (ACC title), 9-4, 10-4 (ACC title and the playoff), 7-6 in 2025, the worst since 2010. Dabo Swinney was named on the hot seat going into 2026 (CBS Sports, On3), said "we fried it, and that's nobody's fault but mine", and stayed. His buyout after 2025 was about $60 million. The 2023 season (4-4 at one point, the "Tim from Clemson" radio call) already drew public heat.
+- **Boise State**: 10+ wins in most seasons since 2010, Mountain West titles 2014, 2017, 2019, 2023-25, the playoff in 2024 (12-2). Avalos went 7-5 in 2021 and 10-4 in 2022 and was fired at 5-5 in November 2023, in danger of the program's first losing season since 1997 ([CBS Sports](https://www.cbssports.com/college-football/news/boise-state-fires-andy-avalos-broncos-move-on-from-coach-amid-5-5-record-in-2023-season)). Spencer Danielson's 9-5 in 2025 (a third straight league title, a bowl blowout) drew criticism for an offense that couldn't reach the playoff.
+- **James Madison**: 11-2, 9-4, then 12-2 in 2025 with its first Sun Belt title and the playoff. Bob Chesney left for UCLA.
+- **Vanderbilt**: 2-10, 0-9, 2-10, 5-7, 2-10 from 2019 to 2023. Clark Lea was extended after 5-7 in 2022 and kept after 2-10 in 2023, then went 7-6 and 10-3 and signed a six-year extension in November 2025.
+
+### Coordinators
+
+Real FBS coordinator changes run about 40% of seats a season; about 10% of seats are let go by a head coach who stays (the trace's estimate; nobody publishes a count). A head coach on the hot seat often fires a coordinator to save himself (LSU let Joe Sloan go after Brian Kelly in 2025; Florida's Billy Napier refused to give up play calling and was fired).
+
+### The 24-team playoff
+
+From 2027 the playoff takes 24 teams (4 power conference champions, the best Group of 6 champion, 19 at-large, seeds 1-8 with byes) and the power conference title games end after 2026 (`docs/research/cfp-24-team.md`, PR 1016). Making the playoff becomes about as common as an 11-win season is today.
+
+## The design
+
+### 1. The bar (agreed item A)
+
+**What it is.** Each program, NFL club and high school has a bar: what its people expect a season to reach. It belongs to the program, not the coach. A new coach inherits it.
+
+**The ladder of milestones.** A season's mark is the rarest milestone it reached. Each milestone is worth how rare it is at that level in that era: −log2 of the share of teams that reach it. So the worth comes from the rule book and the world's own results, never a hand-set table. FBS, from CFBD (proposed reading of the real shares):
+
+| Milestone | 2014-2023 (4 teams) | 2024-2026 (12 teams) | 2027 on (24 teams, projected) |
+|---|---|---|---|
+| A bowl | 0.76 | 0.72 | 0.72 |
+| A winning season | 0.90 | 0.87 | 0.87 |
+| 9 wins | 1.85 | 1.60 | 1.60 |
+| 10 wins | 2.39 | 2.38 | 2.38 |
+| Conference title game | 2.72 | 2.91 | gone at power level |
+| Conference title | 3.46 | 2.99 | 2.99 |
+| 11 wins | 3.21 | 3.08 | 3.08 |
+| The playoff | 5.00 | 3.49 | 2.50 |
+| A playoff win (second round) | | 4.08 | 3.09 |
+| Quarterfinal won / semifinal | 5.00 | 5.08 | 5.09 |
+| Title game | 6.00 | 6.08 | 6.09 |
+| National title | 7.00 | 7.08 | 7.09 |
+
+The world counts the shares itself each season (the build's `bar_check` prints them beside these). The NFL's ladder is its own (a winning season, the playoffs, a division title, a playoff win, the conference final, the Super Bowl, the title), and each state's high schools theirs (the playoffs, a district title, each state round, the state title, from `hs_playoff_formats.csv`).
+
+**How it moves.** After each season the bar moves 40% of the way toward a better mark and 20% of the way toward a worse one (agreed sizes, proposed, not confirmed). Success raises expectations fast; failure lowers them slowly.
+
+**What the program's means add.** Real expectations also follow money and standing: Texas A&M after its spending, Vanderbilt after its stadium rebuild and NIL. Each season the bar also drifts 10% toward the mark that programs with the same money, conference and name (`program::lived`) reach on average (proposed, not confirmed). This is how a school that moves up a league, or whose donors build (Capital), gets a higher bar without winning first.
+
+**Replayed on real seasons** (2010-2025, the sizes above; mark, the bar before the season, the heat it left):
+
+| Season | Clemson | Boise State | Vanderbilt |
+|---|---|---|---|
+| 2019 | 14-1 title game: 6.0 vs 5.87, none | 12-2 league title: 3.46 vs 2.84, none | 3-9: 0 vs 0.69, 0.58 |
+| 2021 | 10-3: 2.39 vs 5.74, 1.89 | 7-5: 0.9 vs 2.65, 1.75 | 2-10: 0 vs 0.44, 0.44 |
+| 2023 | 9-4: 1.85 vs 4.75, 2.90 | 8-6 league title: 3.46 vs 2.47, none | 2-10: 0 vs 0.28, 0.28 |
+| 2024 | 10-4 playoff: 3.49 vs 4.17, 0.68 | 12-2 quarterfinal: 4.08 vs 2.87, none | 7-6: 0.87 vs 0.23, none |
+| 2025 | 7-6: 0.87 vs 4.03, 3.16 | 9-5 league title: 2.99 vs 3.35, none (bank) | 10-3: 2.38 vs 0.48, none |
+
+Clemson's 2025 is the hottest season in its replay, its 2023 next: both match the real noise. Vanderbilt's 2-10 in 2023 leaves little heat because the bar had already come down to "a bowl now and then". Boise State's bar sits near a league title every year, so 7-5 in 2021 is hot there; the same 7-5 at Vanderbilt in 2024 is a breakthrough. Clemson's bar after 2025 (about 3.4) still sits above an 11-win season or a league title: the bar comes down over years, not in one.
+
+### 2. Goodwill (agreed item A)
+
+Each coach has a goodwill bank with his program. A season above the bar adds how far above it was. The bank keeps two thirds of itself each year, so a season's credit is mostly gone in three (proposed, not confirmed). A season under the bar draws on the bank first; only what the bank can't cover becomes heat.
+
+So Michigan's 8-5 in 2024, the season after a 15-0 title, leaves no heat in the replay; a 9-4 a year later does. Penn State's 13-3 semifinal season in 2024 covers a 7-6 full season, but not the pace of the 3-6 start that got James Franklin fired in October (see 5).
+
+A new coach starts with an empty bank. A coach who leaves and comes back starts over too.
+
+### 3. The season against the bar (agreed item B)
+
+**Heat** is the shortfall the bank doesn't cover. It is the same for every coach at that program and that bar. It drives everything around the job:
+
+- the press and the hot seat story (`storylines`, `seat_look`) and the questions at the press conference;
+- your boss's mood in meetings, and his goals next season;
+- donors' warmth and their giving (Capital's donors, the booster talks);
+- recruits' and players' question whether you'll stay (`claims`);
+- your assistants' feel for their own futures (they look around more).
+
+**Firing** is a second read on top of heat. Heat says how much people want change; the firing read says whether the boss can and will make it:
+
+- the boss's patience and judgement (stored), and a new boss who didn't hire him;
+- the coach's tenure: year one almost never, year two rarely (the real table above);
+- **legacy**: a coach who won a national title or several conference titles here gets a shield that fades slowly and never goes to zero. It makes firing rarer, never heat smaller. This is Swinney: hot, kept;
+- the buyout against what the school can pay (as today);
+- never while playing for a title (as today).
+
+The sizes come from fitting the real tables above on the world's history: share forced out by tier and record, by the gap to the program's record, by tenure, with and without goodwill, improving or not. The build's measure (`bar_check world`) prints the world's tables beside `coach_firings.json`.
+
+**What he had.** The roster read stays, as how well he coached what he had (agreed item B), and it counts both ways at a smaller size than the bar: a thin roster that wins lowers the heat, a stacked roster that loses raises it. Penn State was ranked second before the 2025 season.
+
+**Progress** (agreed item B, "intangible improvements"). In his first three seasons the read also asks whether the program is getting better, from what a boss can see:
+
+- the margin against the schedule, season on season (`schedule_share`, `power`);
+- close losses (one score) against blowouts;
+- his recruiting classes against the three before him (as today);
+- his young players' growth against their age group (the L3 develop goal, `folk/develop.rs`);
+- who stayed: his starters and good young players who didn't enter the portal.
+
+Progress counts fully in year one, two thirds in year two, a third in year three, and not after (proposed, not confirmed). Real: losing seasons that improved by 0.15 or more were forced out at 14.5%, flat ones at 25%. This is Vanderbilt in 2022 and 2023: under a low bar already, with the margin and the classes moving.
+
+### 4. The bar shown to you (agreed item A)
+
+Before each season your boss gives you the bar as goals with a reason, in words, never a number ("We've won the league three years running. This group should be in the playoff."). The goals are the next rungs of the ladder from where the bar sits: one he expects, one that would be a good year, one that would be special. Your boss's goals (L3, `draft_goals`) read the bar in place of the last three years' win share.
+
+**A dominant program always has a next step.** The ladder's top is the national title, and a bar near the top asks for the playoff's later rounds and titles. Above the field, people also read the things beyond the record that real boards and fans talk about: the rival, an unbeaten season, the top recruiting class, players drafted in the first round, the NFL's view of your program. They feed the heat only a little and the rewards a lot.
+
+**Rewards follow the bar both ways.** A season over the bar fills your bank and brings what real programs give: an extension or a raise (`pay`), a bigger staff pool, a room from the donors (Capital), more say. This is the reason to keep playing at Ajax in year five: the board wants more, and gives more.
+
+The public bar you set (`Mine.expectation`, "We're here to win championships") moves your program's bar for three seasons instead of being added to your review on its own.
+
+### 5. In season
+
+The hot seat store (`hot_seat.rs`) reads the season's pace against the bar: the milestone the season is on track for, from the record so far and the games left (the power rating's win chances, `power.rs`), and the bank. A firing in season still needs a seat public for a week. A 3-6 start after a semifinal year empties the bank fast because the pace is far below the bar, not because the bar moved.
+
+### 6. Every seat and every coach
+
+The same bar, bank, heat and firing read for every head coach at every level: your seat and every AI coach. The NFL owner and the high school principal read their own ladders. Only the boss's makeup differs.
+
+### 7. Coordinators (agreed item C)
+
+Each coordinator is judged on his own side of the ball:
+
+- his side's EPA a play (`SeasonTotals.epa`, `epa_allowed`) against what his roster on that side should produce (the side's strength against the league's typical), over two seasons, the last counting more;
+- only what the head coach can see (the stats, the tape, his staff's word; never hidden ratings);
+- no flat base chance: a coordinator whose side is at or over what his men should do is very rarely let go;
+- the head coach's heat still counts (a head coach on the hot seat makes changes) and so does their bond (`folk/bonds.rs`) and his loyalty;
+- target: about 10% of FBS coordinator seats let go by a head coach who stays (the trace's estimate), measured on a world.
+
+Position coaches are judged on their own room (the room's growth against its age group and the room's play) and sized on their own.
+
+This lane runs after "the offer bar" lane (`docs/handoff/agreed-not-built.md`, 10b), which frees the voluntary moves the old firings stood in for.
+
+## Lanes (proposed, not confirmed)
+
+Each in its own fresh thread, in this order:
+
+| Lane | What it builds |
+|---|---|
+| PB0 | `bar_check`: the ladder's shares by level and era from a world's results, the bar replayed on real paths (the scripts here) and the world's firing tables beside `coach_firings.json` |
+| PB1 | The bar: one store per program, club and school; the ladder by level and era from the rule book (the 24-team playoff in 2027, the end of the power title games); moving 40/20; the means drift; replayed through the 30 years of history so 2026 starts with lived bars |
+| PB2 | Goodwill, heat and the firing read at every level, the roster read both ways and progress in years 1-3; replaces the core of `college_review`, `nfl_firing` and `hs_review` |
+| PB3 | What you see and what it pays: the boss's preseason goals with their reason, the press and stories, donors and recruits reading the heat, rewards on the bar |
+| PB4 | In season: the hot seat reads the pace against the bar and the bank |
+| PB5 | Coordinators and position coaches judged on their own side, after the offer bar lane |
+
+Each lane measures with `bar_check` on a small world and runs the world measure only with Cain's yes on its cost.
+
+## Questions
+
+1. **Milestones are worth how rare they are.** Each level and era's share of teams reaching it, so the 24-team playoff and the end of the power title games re-price the ladder by themselves. My pick: yes.
+2. **Heat and firing are two reads.** Heat comes from the bar and the bank, the same for everyone; legacy, the buyout, tenure and the boss's patience act only on whether he is fired. My pick: yes.
+3. **The big games.** A coach's record against ranked teams and the rival adds to the heat beside the milestones (Franklin's losing record against top-10 teams was the reason most cited when Penn State fired him). My pick: yes, sized from real firings.
+4. **Order.** PB0-PB4 first, then PB5 (coordinators) after the offer bar lane. My pick: yes.
+
+## Real sources
+
+- Wikipedia, "YEAR NCAA Division I FBS football season", Coaching changes, 2010-2025 (read 2026-12-10), and the sportsdataverse `cfb_schedules` release (CFBD), 2005-2025: `scripts/coach_firings.py`, `scripts/program_bar.py`.
+- Clemson 2025: [SI](https://www.si.com/fannation/college/cfb-hq/news/187-win-head-coach-dabo-swinney-faces-hot-seat-pressure-ahead-of-2026-college-football-season), [The Clemson Insider](https://www.theclemsoninsider.com/?p=666741); buyout: [SI](https://www.si.com/fannation/college/cfb-hq/news/dabo-swinney-buyout-contract-clemson-football-coach).
+- Boise State 2025: [SI](https://www.si.com/college/boise-state/football/boise-state-offense-vanished-against-quality-defenses-during-2025-college-football-season). JMU 2025: [iHeart](https://937now.iheart.com/content/2025-12-22-jmu-closes-a-historic-year-on-college-footballs-biggest-stage). Vanderbilt: [WSMV](https://www.wsmv.com/2025/11/28/clark-lea-agrees-6-year-extension-remain-vanderbilt).
+- 2025 firings: [6abc carousel](https://6abc.com/post/2025-college-football-coaching-carousel-firings-hirings/18019346/); LSU's coordinator: [On3](https://www.on3.com/college/lsu-tigers/news/report-lsu-fires-offensive-coordinator-joe-sloan).
