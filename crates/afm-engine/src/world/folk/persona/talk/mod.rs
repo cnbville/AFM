@@ -41,6 +41,7 @@ pub mod year;
 // Facet lanes (N5a-N5e): each plays its own talks on this conversation.
 pub mod hs_call;
 pub mod recruit;
+pub mod weigh;
 
 use super::Them;
 use super::ear::{Act, ActKind, Confirm, Ends, HisAsk, Item, Reading, Reply, Resolving, Say, Sized, Turn};
@@ -292,6 +293,8 @@ impl Resolving for Conversation<'_> {
             reading.hits.iter().map(|h| leverage::judge(lev.as_ref(), &wants, h)).collect();
         let mut promise_k = 0usize;
         let mut facts: Vec<Stated> = Vec::new();
+        // A recruit's lies he can only check on a later day.
+        let mut unseen_lies = 0usize;
         // Questions in this line: a fresh one he answers gets somewhere; one
         // he dodges or you'd already asked doesn't (Cain 2026-11-15), and
         // what pushing him cost isn't progress either.
@@ -545,7 +548,17 @@ impl Resolving for Conversation<'_> {
                         (None, Some((_, false))) => Truth::False,
                         (None, None) => s.map_or(Truth::Unknown, |s| claims::check::fact(w, s, st)),
                     };
-                    if truth == Truth::False {
+                    // A recruit's lie he can only check on a later day (a
+                    // money figure at signing) isn't caught as you say it:
+                    // it rests on his trust now and is judged on its day
+                    // (talk arguments item 2; lane 10's `landed` files it).
+                    let unseen = facet == Facet::Recruit
+                        && truth == Truth::False
+                        && s.is_some_and(|s| claims::check::recruit::read(w, s, st).sees.is_some());
+                    if unseen {
+                        unseen_lies += 1;
+                    }
+                    if truth == Truth::False && !unseen {
                         // He knows it isn't so as you say it (lane 9's
                         // rule): it costs what a move against the facts
                         // costs, and it heats him up.
@@ -614,12 +627,15 @@ impl Resolving for Conversation<'_> {
                 }
                 Act::Promise { .. } if facet == Facet::Recruit => {
                     // A recruit's promise is the recruiting desk's (`pledge`),
-                    // made in `apply`.
+                    // made in `apply`. How he takes it, with its reason, is
+                    // the weighing's (talk arguments item 5), and "Heard as"
+                    // shows it (fixed along the way 2).
                     if let (Some(s), Some(p)) = (s, self.said.promises.get(promise_k)) {
-                        let family = channels::speaker(room, reading)
-                            .filter(|(_, seat)| *seat == super::room::Seat::Decider)
-                            .map(|(x, _)| channels::name(w, x));
-                        t.say.released.push(recruit::promise_released(w, s, p, family.as_deref()));
+                        let words = recruit::promise_weighed(w, s, p);
+                        if recruit::promise_counts(w, s, p) {
+                            t.pledged.push(words.clone());
+                        }
+                        t.say.weighed.push(words);
                     }
                     promise_k += 1;
                 }
@@ -930,6 +946,13 @@ impl Resolving for Conversation<'_> {
             }
         }
         let sized = first..t.hits.len();
+        // Each argument in a recruit's line, weighed on the want it speaks
+        // to (talk arguments, lane WA1), by the trust of whoever hears it
+        // for him.
+        let hearer = channels::speaker(room, reading).map_or(him, |x| x.0);
+        if let (Facet::Recruit, Some(s)) = (facet, s) {
+            weigh::arguments(w, s, &reading.acts, &wants, &open, trust_of(w, hearer), &mut t);
+        }
         // You remembered something he told you about his life (personal
         // talk, item 7): a talk where it lands counts for the bond.
         if !in_group
@@ -1029,10 +1052,18 @@ impl Resolving for Conversation<'_> {
         match (facet, s) {
             (Facet::Recruit, Some(s)) => {
                 recruit::cap(w, s, &mut t.hits);
-                // His family's reaction when they answer the line.
-                let family = channels::speaker(room, reading)
-                    .filter(|(_, seat)| *seat == super::room::Seat::Decider)
-                    .map(|(x, _)| channels::name(w, x));
+                weigh::settle(w, s, &wants, &mut t);
+                // A claim about where he'll stand is a promise (lane 10's
+                // rule): "Heard as" and the voice hear it as one.
+                if self.said.promises.is_empty()
+                    && let Some(x) = recruit::with(w, s)
+                    && let Some(p) = recruit::standing_promise(&x, &facts)
+                    && recruit::promise_counts(w, s, &p)
+                {
+                    let words = recruit::promise_weighed(w, s, &p);
+                    t.pledged.push(words.clone());
+                    t.say.weighed.push(words);
+                }
                 // A question, an invite or an ask makes no point about
                 // your school, so it draws no reaction to one: "That's
                 // exactly what I'm looking for" came back to "How was your
@@ -1041,7 +1072,9 @@ impl Resolving for Conversation<'_> {
                     || !reading.acts.iter().all(|a| {
                         matches!(a.kind(), ActKind::Question | ActKind::Request | ActKind::Invite | ActKind::End)
                     });
-                t.say.released.extend(recruit::released(w, s, &t.hits, &wants, family.as_deref(), pitched));
+                t.say.released.extend(recruit::released(w, s, &t.hits));
+                let words = weigh::words(w, s, &wants, trust_of(w, hearer), pitched, &t);
+                t.say.weighed.extend(words);
             }
             (Facet::HsCall, Some(_)) => {}
             (_, Some(s)) => hits::cap(w, s, room, &mut t.hits),
@@ -1128,7 +1161,7 @@ impl Resolving for Conversation<'_> {
             _ => {}
         }
         // The stand-in for a lie he catches as you say it.
-        let caught = t.claims.iter().filter(|(_, x)| *x == Truth::False).count();
+        let caught = t.claims.iter().filter(|(_, x)| *x == Truth::False).count() - unseen_lies;
         t.heat = if crowd {
             super::crowd::heat(w, room, self.parts.feel, &open, &t, caught)
         } else {

@@ -214,6 +214,7 @@ fn a_typed_repeat_counts_as_the_clicked_repeat() {
 /// spot.
 fn stated(c: &Value, him: u32, mate: u32) -> claims::Stated {
     claims::Stated {
+        want: None,
         kind: c["kind"].as_str().unwrap().to_string(),
         about: match c["person"].as_str() {
             Some("p1") => Some(him),
@@ -342,7 +343,7 @@ fn a_typed_promise_is_judged_on_its_day_in_a_save_loaded_with_no_key() {
     // promise about what he'll see (the promise design, section 11).
     let code = scene_of(&w, id).picks.iter().find(|p| move_of(p.code) == Some(Move::Straight)).unwrap().code;
     let mut h = typed(code, "calm", "You're still my starter. Nothing changed.");
-    h.facts = vec![claims::Stated { kind: "depth_rank".into(), about: Some(him), value: "starter".into() }];
+    h.facts = vec![claims::Stated { want: None, kind: "depth_rank".into(), about: Some(him), value: "starter".into() }];
     scene::say(&mut w, id, h, false).unwrap();
     let k = w.folk.promises.len() - 1;
     let due = w.folk.promises[k].due;
