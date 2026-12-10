@@ -61,6 +61,10 @@ pub struct Proposal {
     /// Areas that matter to your program with nobody on them (GR67: their
     /// misses go in the ground report).
     pub empty: Vec<u16>,
+    /// The national power schools worth a spring stop (national recruiting
+    /// NR2, `power`): high school ids, the best first.
+    #[serde(default)]
+    pub powers: Vec<u32>,
 }
 
 /// A young coach riding along with a veteran (GR68).

@@ -8,6 +8,9 @@
 //! coach tells his ties and his area that you were the first to believe in
 //! the kid (`finds`), and a big bloom reaches every head coach there.
 //!
+//! Word from a national power school (national recruiting NR2) also
+//! reaches the home areas of its kids from away (`power::home_areas`).
+//!
 //! It reaches your program (its name in his area), not your men: nobody
 //! called. It isn't a contact, so it never opens a gate on its own, and a
 //! loss is never gated. A big moment reaches every head coach in his area
@@ -27,6 +30,9 @@ pub const AREA_SHARE: f32 = 0.25;
 /// The most head coaches in his area a big moment reaches (the build's
 /// pick, proposed, not confirmed).
 pub const AREA_MAX: usize = 40;
+/// The days more word from a national school takes to reach its kids'
+/// home areas (NR2; the build's pick, proposed, not confirmed).
+pub const HOME_LAG: i32 = 3;
 
 /// Word on its way.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -109,10 +115,16 @@ pub(crate) fn spread_words(
             holder: None,
         });
     }
-    // His area: lane G1a's ground area of his school.
-    if let Some(area) = people::school(w, from).and_then(|h| w.high_schools.get(h)).map(|s| s.ground_area) {
-        let ph = Holder::Program(prog as u32);
-        let talent = if big { standing::talents(w) } else { Vec::new() };
+    // His area: lane G1a's ground area of his school. A national school's
+    // word also reaches its kids' home areas a few days later (NR2).
+    let school = people::school(w, from).filter(|&h| h < w.high_schools.len());
+    let mut reach: Vec<(u16, i32)> = school.map(|h| (w.high_schools[h].ground_area, 0)).into_iter().collect();
+    if let Some(h) = school.filter(|&h| super::power::is_power(w, h)) {
+        reach.extend(super::power::home_areas(w, h).into_iter().map(|a| (a, HOME_LAG)));
+    }
+    let ph = Holder::Program(prog as u32);
+    let talent = if big && !reach.is_empty() { standing::talents(w) } else { Vec::new() };
+    for (area, later) in reach {
         let mut cands: Vec<(f32, Who)> = (0..w.high_schools.len())
             .filter(|&h| w.high_schools[h].ground_area == area)
             .filter_map(|h| people::head_coach_of(w, h).map(|c| (h, c)))
@@ -122,7 +134,10 @@ pub(crate) fn spread_words(
             .collect();
         cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         for (_, c) in cands.into_iter().take(AREA_MAX) {
-            let lag = 5 + (people::u(w, c, 0x3A8) * 8.0) as i32;
+            if out.iter().any(|t| t.to == c && !t.close) {
+                continue;
+            }
+            let lag = 5 + later + (people::u(w, c, 0x3A8) * 8.0) as i32;
             out.push(Travel {
                 due: d.add(lag),
                 prog: prog as u32,

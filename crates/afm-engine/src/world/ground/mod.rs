@@ -53,6 +53,7 @@ pub mod leads;
 pub mod memory;
 pub mod news;
 pub mod people;
+pub mod power;
 pub mod projection;
 pub mod race;
 pub mod scenes;
