@@ -84,16 +84,16 @@ Real: rosters read from cfbfastR-data and ESPN's count of programs with 20 or mo
 - Its cost is transfers. The class plan, not the portal, now decides how many land, and it plans for high schoolers first: classes 14% over real, landings 45% of real in the first one-window cycle (56% before).
 - PR 852's pushes are a few at FBS, but at FCS they land on unrated kids by the dozen, because unrated reads as the weakest.
 
-## Proposals for Cain (proposed, not confirmed)
+## Proposals for Cain (both agreed 2026-12-10)
 
-1. **The class plan holds places for the January window.** Each staff plans the transfers it will take, by its program and its coach's lean, as real staffs do before December, and signs high schoolers into the rest. Real 2026: classes of 23 (median) and about 22 transfers a program; the world: 29 and 10. This is item 4 of the research's proposals (2026-12-01), re-read with this measure. Yes / no. My pick: yes, measured on a full-size world after the build.
-2. **The push weighs the staff's own read of the kid, not his stars.** A commitment is pushed when the staff rates him below the transfer's spot and his class, so an unrated FCS kid is not the weakest by default. Yes / no. My pick: yes.
+1. **The class plan holds places for the January window.** Each staff plans the transfers it will take, by its program and its coach's lean, as real staffs do before December, and signs high schoolers into the rest. Real 2026: classes of 23 (median) and about 22 transfers a program; the world: 29 and 10. This is item 4 of the research's proposals (2026-12-01), re-read with this measure. Agreed by Cain 2026-12-10 with his condition: "as long as its not forcing them to skip on players good enough to then later on sign worse/equal players fine". So a place is held only when the staff expects a transfer there who is better than the best high schooler it could sign for that place now, and a high schooler as good or better gets the place. A staff can still end up worse off when January comes up short, as real staffs do, but never by plan. Built the same day (`class_plan`, `ClassPlan::jan`, `place_open`, `jan_worth`; `docs/reference/how-it-works/recruiting.md`, "The January room"); not measured yet, measured on a full-size world after the build (Sign check, needs Cain's cost yes).
+2. **The push picks the kid by the staff's own read, not his stars.** Today the staff takes the commitment with the fewest stars at the transfer's spot, and only if he sits half a star or more below his class's mean; its own read of each kid (`Held::of`, his level through the head coach's eye) only breaks ties. After: the commitment the staff reads lowest at that spot, and only when his read sits well below the rest of the class (size proposed, not confirmed), so an unrated FCS kid is not the weakest by default. Agreed by Cain 2026-12-10 ("yes agreed"), after an example in the thread.
 
 ## Gaps noticed
 
 Logic:
-- **The class plan decides the transfers** (medium, in `GAPS.md`'s "FBS signees run above real", updated): proposal 1.
-- **A push reads stars where most commitments are unrated** (medium, `GAPS.md`, replacing "not measured on a world"): proposal 2.
+- **The class plan decides the transfers** (medium, in `GAPS.md`'s "FBS signees run above real", updated): proposal 1 (agreed 2026-12-10).
+- **A push reads stars where most commitments are unrated** (medium, `GAPS.md`, replacing "not measured on a world"): proposal 2 (agreed 2026-12-10).
 - **A class over its places after the window can only tell the kid** (medium, `GAPS.md`, J16's item 1, no grayshirt; item 5 now measured): 79 FBS classes over by 151 on signing day.
 - **Schools without athletic aid push and land transfers like any FCS program** (low, new): Cornell 10, Dayton 9. Whether real Ivy and Pioneer League admissions take transfers this way was not checked.
 
