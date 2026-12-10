@@ -51,7 +51,15 @@ function ppWordRow(p) {
   const plan = p.plan
     ? `<br><span class="small">${esc(p.plan.kept_by)}</span> ${p.plan.off ? '<span class="tag soft">Setting off</span> ' : ""}<a class="link small" data-act="ppplan" data-i="${p.index}" data-off="${p.plan.off ? "" : "1"}">${p.plan.off ? "Turn it back on" : "Turn it off"}</a>`
     : "";
-  return `<div class="item pp-word"><span class="when">${ppWordTag(p)}</span><span>${rich(p.who)}: ${esc(p.what)}${p.public ? ' <span class="tag key">In public</span>' : ""}${p.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}${p.why ? `<br><span class="small muted">${esc(p.why)}</span>` : ""}${p.test ? `<br><span class="small">${esc(p.test)}</span>` : ""}${plan}<br><span class="small muted">${esc(days)}</span></span></div>`;
+  // Your own words beside a promise you built (custom promises PW1), and the
+  // real reason your staff found since: tell him (and his family, when they
+  // heard it) before it breaks, and each weighs it when it does.
+  const said = p.words ? `<br><span class="small">You said: \u201c${esc(p.words)}\u201d</span>` : "";
+  const r = p.reason;
+  const tell = r
+    ? `<br><span class="small muted">Your staff found: ${esc(r.words.join("; "))}.</span>${r.him ? ' <span class="tag soft">He knows why</span>' : ` <a class="link small" data-act="pptell" data-i="${p.index}" data-family="">Tell him why</a>`}${r.family === true ? ' <span class="tag soft">His family knows why</span>' : r.family === false ? ` <a class="link small" data-act="pptell" data-i="${p.index}" data-family="1">Tell his family why</a>` : ""}`
+    : "";
+  return `<div class="item pp-word"><span class="when">${ppWordTag(p)}</span><span>${rich(p.who)}: ${esc(p.what)}${p.public ? ' <span class="tag key">In public</span>' : ""}${p.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}${said}${p.why ? `<br><span class="small muted">${esc(p.why)}</span>` : ""}${p.test ? `<br><span class="small">${esc(p.test)}</span>` : ""}${plan}${tell}<br><span class="small muted">${esc(days)}</span></span></div>`;
 }
 function ppMoodDot(v) {
   const c = v > 0.35 ? "var(--good)" : v > 0.1 ? "color-mix(in oklab, var(--good) 55%, var(--fg3))" : v > -0.15 ? "var(--fg3)" : v > -0.4 ? "color-mix(in oklab, var(--live) 55%, var(--fg3))" : "var(--live)";
@@ -513,6 +521,7 @@ Object.assign(CORE_MORE, {
   ppline: async (el) => { try { await api("people_line", { id: Number(el.dataset.id), line: el.dataset.v }); refresh(el); } catch (e) { toast(e.message); } },
   // The plan setting that keeps a promise: off, your staff stops keeping it
   // and warns you before each game; back on, it keeps it again.
+  pptell: async (el) => { try { const r = await api("people_promise_tell", { index: Number(el.dataset.i), family: el.dataset.family === "1" }); toast(r.told); refresh(el); } catch (e) { toast(e.message); } },
   ppplan: async (el) => { try { await api("people_promise_plan", { index: Number(el.dataset.i), off: el.dataset.off === "1" }); refresh(el); } catch (e) { toast(e.message); } },
   pprule: async (el) => { try { await api("people_rules_set", { key: el.dataset.k, strict: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },
   pprituals: async (el) => { try { await api("people_rules_set", { rituals: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },

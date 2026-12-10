@@ -277,11 +277,15 @@ fn keeping_pays_more_from_a_doubter_and_breaking_costs_by_what_he_counted_on() {
     }
     w.today = d;
     w.folk.promises[k].due = d;
+    // Every promise carries an unwritten "do your part": a reason your
+    // staff has on him (here, at most its roster call) is weighed by what
+    // each one sees (custom promises, section 9).
+    let weigh = crate::world::folk::parts::reasons::weigh(&w, &w.folk.promises[k], i, d);
     talks::day(&mut w, d);
     assert_eq!(w.folk.promises[k].kept, Some(false));
     let scale = 0.4 + 0.6 * 0.5;
-    assert!((w.people[i].trust - (0.6 - 0.22 * scale)).abs() < 1e-5, "{}", w.people[i].trust);
-    assert!((w.folk.mine.name(Name::Room) - (room_before - 0.08 * scale)).abs() < 1e-5);
+    assert!((w.people[i].trust - (0.6 - 0.22 * scale * weigh.him)).abs() < 1e-5, "{}", w.people[i].trust);
+    assert!((w.folk.mine.name(Name::Room) - (room_before - 0.08 * scale * weigh.room)).abs() < 1e-5);
     assert_eq!(w.folk.mine.name(Name::Trail), trail_before, "the trail didn't hear it");
 }
 
