@@ -3075,16 +3075,22 @@ fn main() {
             std::fs::write(&f, out).unwrap();
         }
         // AFM_PLAYLOG=<file>: every play's quarter, clock, side, spot, kind
-        // and the score before it, for the drives and quarters read.
+        // and the score before it, for the drives and quarters read; then its
+        // distance, first down, completion, pick, lost fumble, air yards,
+        // yards after the catch, throwaway, nullified, kick good, touchback,
+        // kick distance and return. `to` also marks a missed or blocked field
+        // goal and a kick turned over: count turnovers on `int` and `fum`.
         if let Ok(f) = std::env::var("AFM_PLAYLOG") {
             use std::fmt::Write as _;
-            let mut out = String::from("game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa\n");
+            let mut out = String::from(
+                "game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa,togo,fd,cmp,int,fum,air,yac,thrown_away,nullified,kick_good,touchback,dist,ret\n",
+            );
             for (g, r) in results.iter().enumerate() {
                 let (h, a) = pair(g);
                 for pl in &r.stats.plays {
                     let _ = writeln!(
                         out,
-                        "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{}",
+                        "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.1},{:.1}",
                         pl.quarter,
                         pl.clock,
                         pl.offense,
@@ -3096,7 +3102,20 @@ fn main() {
                         pl.turnover as u8,
                         pl.safety as u8,
                         pl.score[0],
-                        pl.score[1]
+                        pl.score[1],
+                        pl.togo,
+                        pl.first_down as u8,
+                        pl.complete as u8,
+                        pl.interception as u8,
+                        pl.fumble_lost as u8,
+                        pl.air_yards,
+                        pl.yac,
+                        pl.throw_away as u8,
+                        pl.nullified as u8,
+                        pl.kick_good as u8,
+                        pl.touchback as u8,
+                        pl.kick_distance,
+                        pl.return_yards
                     );
                 }
             }
