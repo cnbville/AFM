@@ -103,6 +103,7 @@ mod leave_it;
 mod leaver;
 pub(crate) mod legacy;
 mod level_rating;
+mod leverage_boss;
 mod leverage_everyone;
 mod life_events;
 mod line_order;

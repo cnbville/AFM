@@ -231,6 +231,23 @@ pub fn review_push(w: &World, c: usize) -> f64 {
         TeamKey::College(p) => w.programs[p as usize].ad.as_ref().map_or(10.0, |a| a.judgement),
         _ => 10.0,
     };
+    let heat = seat_heat(w, c);
+    let pressure = 0.03 * heat / 100.0 * (1.0 + (10.0 - judgement) / 10.0).clamp(0.5, 1.8);
+    pressure.min(0.04) + super::credit::patience(w, c)
+}
+
+/// The public heat on coach `c`'s job, 0-100: the hottest open, public hot
+/// seat or buyout watch led by him, or fan revolt at his team, less the
+/// share of it on his side. What the reviews push by (`review_push`) and
+/// what your boss reads as the fans' and the press's say (leverage lane
+/// LV5).
+pub fn seat_heat(w: &World, c: usize) -> f64 {
+    let Some(team) =
+        w.coaches.get(c).and_then(|co| co.job).map(|j| crate::world::folk::Team::from_employer(j.employer))
+    else {
+        return 0.0;
+    };
+    let t = super::team_key(team);
     let mut heat = 0.0f64;
     for s in w.storylines.open.iter().filter(|s| s.public && s.team == Some(t)) {
         let k = K::ALL.get(s.kind as usize).copied();
@@ -240,6 +257,5 @@ pub fn review_push(w: &World, c: usize) -> f64 {
             heat = heat.max(s.heat as f64 * (1.0 - s.sides[1] as f64));
         }
     }
-    let pressure = 0.03 * heat / 100.0 * (1.0 + (10.0 - judgement) / 10.0).clamp(0.5, 1.8);
-    pressure.min(0.04) + super::credit::patience(w, c)
+    heat
 }
