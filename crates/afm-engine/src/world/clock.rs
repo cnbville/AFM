@@ -703,6 +703,11 @@ fn noon(w: &mut World, d: Date, y: &YearDates) {
     if d == y.ap_preseason_poll {
         college::release_poll(w, d, PollKind::ApPreseason);
     }
+    // From 2027 Selection Day is the Sunday after the regular season: the
+    // season's book and the champions come first, at noon.
+    if d == y.fbs_regular_end.add(1) && d == y.selection_day {
+        fbs_regular_end(w);
+    }
     if d == y.selection_day {
         // The human polls vote after the title games; the BCS standings
         // read them, the committee ranks on its own.
@@ -751,12 +756,19 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
             college::regular_season_end(w, div);
         }
     }
+    // From 2027 the Group of 6 leagues that keep a title game end their
+    // regular season a week early and set it on this Sunday.
+    if w.rules.cfb_postseason == crate::calendar::CfbPostseason::TwentyFourTeam
+        && d == y.conference_championships.add(-6)
+    {
+        college::regular_season_end(w, Division::FBS);
+    }
     // The Sunday after rivalry week: the regular season's book, then the
     // college coaching carousel (firings come before the title games).
     if d == y.fbs_regular_end.add(1) {
-        super::program::announce_drops(w);
-        college::record_regular_season(w);
-        college::regular_season_end(w, Division::FBS);
+        if d != y.selection_day {
+            fbs_regular_end(w);
+        }
         // Each head coach who leaves moves his players the day he goes
         // (`college::coach_gone`, minor bug 88).
         timed("carousel college", || staff::carousel(w, staff::Scope::College));
@@ -788,6 +800,14 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
     if d.weekday() == Weekday::Mon && d >= y.hs_school_start.add(35) && d <= y.thanksgiving.add(-21) {
         staff::hs_in_season(w);
     }
+}
+
+/// The Sunday after rivalry week's book: programs dropping football, the
+/// regular season's records, the title games or the champions.
+fn fbs_regular_end(w: &mut World) {
+    super::program::announce_drops(w);
+    college::record_regular_season(w);
+    college::regular_season_end(w, Division::FBS);
 }
 
 /// 2:00 PM Sundays: the weekly polls.
@@ -867,7 +887,9 @@ fn cfp(w: &mut World, d: Date, y: &YearDates) {
         && d < y.selection_day
         && matches!(
             w.rules.cfb_postseason,
-            crate::calendar::CfbPostseason::FourTeam | crate::calendar::CfbPostseason::TwelveTeam
+            crate::calendar::CfbPostseason::FourTeam
+                | crate::calendar::CfbPostseason::TwelveTeam
+                | crate::calendar::CfbPostseason::TwentyFourTeam
         )
     {
         college::release_poll(w, d, PollKind::Cfp);

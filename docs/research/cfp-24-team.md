@@ -2,6 +2,8 @@
 
 Research 2026-12-10, Cain asked. Research only: every pick below is **proposed, not confirmed**.
 
+**Built 2026-12-10** (the 24-team playoff lane) with Cain's two answers below: how it works now is in `docs/reference/how-it-works/college-postseason.md`. Not yet measured on a world played into 2028 (it waits on Cain's cost yes).
+
 Sources: [CFP release, 2026-11-09](https://collegefootballplayoff.com/news/2026/11/9/24-team-expansion) (seen through search only), [ESPN FAQ, Heather Dinich, 2026-11-09](https://www.espn.com/college-football/story/_/id/50433738/cfp-playoff-24-team-format-faq) (read in full), [NCAA.com, 2026-11-10](https://www.ncaa.com/news/football/article/2026-11-10/college-football-playoff-expand-24-teams-2027-28-season), [NCAA.com bracket explainer](https://www.ncaa.com/news/football/article/2026-11-11/everything-know-about-24-team-college-football-playoff-bracket), [FBSchedules on the scheduling standards](https://fbschedules.com/college-football-playoff-sets-scheduling-standards-for-24-team-era/), [Front Office Sports on the Group of 6](https://frontofficesports.com/article/cfp-expansion-raises-big-questions-for-group-of-6-conferences/), [WDSU](https://www.wdsu.com/article/college-football-playoff-expands-24-teams/74377137). collegefootballplayoff.com and fbschedules.com don't resolve from thread containers; ESPN does.
 
 ## 1. What real life is now

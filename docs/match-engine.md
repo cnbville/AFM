@@ -5076,6 +5076,75 @@ The FBS home edge and finals by 3 and 7 were short (home teams 54.9%, real 58.5%
 - **College's two-point habit.** Every level read the NFL's real habit (9.8% of tries; engine gaps item 19). Real FBS teams go for two on 6.7% of tries in regulation (cfbfastR 2022-25, FBS against FBS; `data/real-world/college_two_point_habit.csv` from `scripts/college_two_point.py`, read from each touchdown's play text, so close, not exact), and make 44.2% (the NFL 47.5%). College now reads its own table and rate (`tables::real_two_point_habit`, `calling::two_point_make`); high school still reads the NFL's. On the world's FBS teams two-point tries went from 0.38 to 0.31 a team game.
 - **Result** (`AFM_GAPS=1 AFM_AB_WORLD=<seed 321> match_check fbs 4000 1`, its new final-margin line against FBS 2014-25): finals by 3 8.6% (real 9.9%), by 7 7.7% (8.6%), by 14 3.3% (4.4%); home teams 56.6% on the world's old schedule (55.9% before). What is left (kicks over 40 yards still blocked too often, field goals made 1.07 a team game against 1.19, the two-point tries still over real) is in `GAPS.md`. Sizes are real; the readings are proposed, not confirmed.
 
+## Why too many NFL drives score, traced (realism audit item 11, third trace, 2026-12-10)
+
+The ask: the second trace of item 11 found 47.8% of the NFL test league's drives scoring (real 41.7%), turnovers a play about 20% over real and 53.3 points expected a game (real 45.8). Trace only, no fix; two attempts. Same games as before: `match_check nfl 2976 1` (main 76a0408) with `AFM_PLAYLOG` and `AFM_SCORES`, against nflverse's 2024 and 2025 regular seasons (544 games, regulation, FTN's charting joined for rushers, blitzers and throwaways). The test league scores 26.66 a team game (real 2024-25 22.96). Tools in the project folder at `afm/nfl-luck-trace/drives/`.
+
+**Not the field.** Drives that don't end the half score 48.0% of the time (real 42.0%). The engine's drive starts with real teams' scoring rate by start give 41.8%, real starts with the engine's rate 48.2%: all of the excess is what a drive does from where it starts.
+
+**Not the turnovers.** The play log's `to` flag also marks a missed or blocked field goal and a kick turned over (0.31 a team game of its 1.48), so a drive count on that flag puts missed field goals among the turnovers. Counted as nflverse does, 11.1% of drives end in an interception or a lost fumble (real 10.8%) and 2.5% in a missed field goal (2.8%). A play turns it over 1.90% of the time (1.84%), in the first quarter 1.76% (1.50%: real teams turn it over less early), and a team game has 0.75 interceptions and 0.45 lost fumbles (0.70 and 0.42 in 2024-25).
+
+**A set of downs converts too often.** A series from a first down ends in a first down or a touchdown 72.7% of the time (real 67.4%), at every spot on the field:
+
+| a series | engine | real 2024-25 |
+|---|---|---|
+| converted on first or second down | 50.1% | 45.6% |
+| reached third down | 43.4% | 47.4% |
+| third down converted (yards to go) | 44.5% (6.4) | 39.6% (7.0) |
+| the engine's third downs at real teams' rate by distance | 39.1% | |
+| fourth down faced, gone for | 22.6%, 25.3% | 26.7%, 21.1% |
+
+So about half the excess is first and second down (a dropback gains 6.84 yards, real 6.46) and half is third down, where the distance doesn't explain it: at the same distance the engine converts 5 points more.
+
+**Where it comes from, replayed.** Drives replayed from the engine's starts and fourth-down habit, each play drawn from that down, distance and spot's plays (within 16 points), give 47.7% scoring (the engine's own 48.0%). Swapping in real plays:
+
+| plays drawn from real 2024-25 | drives scoring | touchdowns |
+|---|---|---|
+| none (engine) | 47.7% | 31.6% |
+| every play | 44.5% | 26.8% |
+| dropbacks only | 44.6% | 26.9% |
+| runs only | 46.9% | 31.0% |
+| first and second down dropbacks | 46.6% | 29.0% |
+| third and fourth down dropbacks | 45.3% | 29.0% |
+| every play, and real fourth-down calls and kicks | 44.1% | 27.1% |
+| every play, and real penalties between plays (the engine's calls) | 43.1% | 25.3% |
+
+Of the 6.0 points of excess (in drives scoring): every play together 3.2, nearly all of it the dropbacks (3.1, third and fourth down about two thirds), the runs 0.8 on their own but almost nothing beside the dropbacks; the fourth-down calls 0.4 to 0.7 (the engine goes on fourth and 4 or more in its own half 8-11% of the time, real 1-7%); the penalties 0.6 to 0.8; the rest the replay's roughness (it leaves out the clock and plays its penalties as plain yards). All of the touchdown excess is the dropbacks.
+
+**The dropback that goes wrong is missing.** Real drives die on the long dropback: a sack, a scramble short of the sticks, a throwaway. The engine's passer rarely has one (`AFM_GAPS=1`, the off-script read-out; real NFL 2023-25):
+
+| a dropback | engine | real |
+|---|---|---|
+| time to throw; held past 3.94 s | 2.33 s; 1.4% | 2.65 s; 9.6% |
+| ends out of the pocket | 8.1% | 18.8% |
+| thrown on the drill out of the pocket, at | 2.68 s | 4.81 s |
+| sacked | 3.9% | 6.6% |
+| scrambles | 1.8% | 5.2% |
+| throwaways of throws | 0.7% | 4.1% |
+| four-man rush pressured, sacked (`AFM_BLITZ=1`) | 13.0%, 2.7% | 27.2%, 6.0% |
+| yards a dropback | 7.08 | 6.18 |
+
+Three quarters of dropbacks are four-man rushes, and they are pressured half as often as real ("The four-man rush gets half the real sacks", "NFL sacks are a fifth short of real" in `GAPS.md`); the pressure that comes, comes early (2.03 s, real 2.9). The passer who isn't pressured throws to his first open man by 2.5 s on 66% of dropbacks (real 50%) and seldom leaves the pocket ("Few passers get out of the pocket, and few scramble").
+
+**Third down is played like first down.** Sacks a dropback by down (scrambles out; real FTN-joined 2024-25, win probability 10-90%; engine within 14 points):
+
+| | 1st | 2nd | 3rd, 1-3 | 3rd, 4-6 | 3rd, 7+ |
+|---|---|---|---|---|---|
+| sacked, engine | 4.3% | 4.1% | 3.6% | 2.9% | 3.5% |
+| sacked, real | 5.0% | 5.8% | 7.5% | 10.1% | 10.7% |
+| completed, engine | 67.6% | 66.2% | 68.0% | 67.2% | 63.9% |
+| completed, real | 68.2% | 67.6% | 60.8% | 58.7% | 58.9% |
+| short of the sticks, caught, converted: engine | | | 66.4% | 53.7% | 30.6% |
+| real | | | 64.7% | 51.6% | 24.8% |
+
+Real defenses rush about as many men on third down (4.34 against 4.26) but blitz more (36% of dropbacks against 26%) and hit the passer twice as often (22.6% against 11.9%), and real passers wait for routes past the sticks. The engine's checkdown share is flat by distance on third down (0.14 to 0.17, FTN 0.09 to 0.27), its underneath zones sit at the same depths on every down ("Zone defenders never play the sticks"), and on first and second down its completions are at real: the excess is third down's.
+
+**The penalties.** Between plays the offense loses 1.70 yards a drive to fouls on 0.26 fouls a drive (real 2.44 on 0.34) and gains 2.21 on 0.21 (2.13 on 0.22). The fouls behind it: offensive holding 0.72 a team game (real 0.89), intentional grounding 0.013 (0.077), ineligible downfield 0.069 (0.106), roughing the passer 0.13 (0.18). Grounding and holding come with the long dropback above.
+
+**Causes, in size order.** (1) The four-man rush wins half as often as real, and late wins are missing. (2) The long dropback (out of the pocket, the drill, the throwaway, the scramble) is missing. (3) Third down isn't a passing down for the defense: no extra pressure, no coverage at the sticks. (4) Offensive fouls a fifth short, partly from (1) and (2). (5) Fourth and long gone for in the engine's own half. (1) to (3) are existing `GAPS.md` entries; this trace sizes them against the drives. The runs and the field are at or near real.
+
+**How to read it.** `AFM_PLAYLOG` now also writes each play's distance, first down, completion, interception, lost fumble, air yards, yards after the catch, throwaway, a nullified play, a kick good, a touchback, the kick's distance and its return. Its `to` flag marks missed field goals and kicks turned over too, so count turnovers on `int` and `fum`. The replay (`drive_sim.py`) and the drive, series and down tables (`analyze.py`, `stages.py`, `eng_down.py`, `real_down.py`, `pen_drift.py`) are in the project folder.
+
 ## Backs' yards after contact: the back's own skill in the tackle fight (engine gaps item 25's follow-on, 2026-12-09)
 
 The ask (Cain's yes, 2026-12-09): a back's yards after contact followed his line's blocking instead of his own skill. On world seed 321's NFL clubs (2,976 games on the round robin, `AFM_RUNDIAG=1`) backs' 204-carry blocks spread 0.162 a carry after contact (real 0.263), the clubs' backs 0.139 on offense and 0.156 on defense (real 0.23 and 0.17: in real football the runner's side spreads more than the tacklers'), and a back's after contact rose with his yards before contact.

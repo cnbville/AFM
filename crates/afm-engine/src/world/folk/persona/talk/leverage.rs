@@ -30,6 +30,11 @@
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
 //! (proposed, not confirmed).
+//!
+//! A negotiation call is read from the deal itself (lane LV6,
+//! `negotiate::leverage`): the agent across the desk, or a pro who handles
+//! his own deal, and another club's GM, from the desk's own deal math, each
+//! with a frame of its own (`Frame::Deal`, `Frame::Trade`).
 
 use super::super::Them;
 use super::super::ear::{Hit, How, Item};
@@ -153,6 +158,13 @@ pub enum Frame {
     Peer,
     /// The rules decide it: he applies them and doesn't bend them.
     Rules,
+    /// A contract across the desk on a negotiation call: his client's deal
+    /// with your club, or his own when he handles it himself (lane LV6). He
+    /// carries himself by the market's numbers.
+    Deal,
+    /// A trade between his club and yours, or the talk about one (lane
+    /// LV6). He carries himself by both clubs' needs.
+    Trade,
 }
 
 /// What one person holds in a talk.
@@ -259,6 +271,10 @@ pub const REASONS: usize = 3;
 /// What he holds in a talk, or None for a kind not filled yet (the spec's
 /// lanes LV2-LV9). `s` is the talk's scene when there is one.
 pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
+    // A negotiation call: the deal, for the agent and the GM (lane LV6).
+    if let Some(l) = s.and_then(|s| super::super::negotiate::leverage::read(w, s, him)) {
+        return Some(l);
+    }
     match (him, makeup::kind(w, him)) {
         // A junior post, or a coach on the same staff when you're an
         // assistant, is everyone else's (lane LV9).
@@ -343,11 +359,11 @@ fn staff(w: &World, s: Option<&Scene>, c: usize) -> Option<Leverage> {
     })
 }
 
-pub(super) fn sum(f: &[Factor], part: Option<Part>) -> f32 {
+pub(crate) fn sum(f: &[Factor], part: Option<Part>) -> f32 {
     f.iter().filter(|x| part.is_none_or(|p| x.part == p)).map(|x| x.by).sum()
 }
 
-pub(super) fn push(f: &mut Vec<Factor>, part: Part, by: f32, words: impl Into<String>) {
+pub(crate) fn push(f: &mut Vec<Factor>, part: Part, by: f32, words: impl Into<String>) {
     f.push(Factor { part, by, words: words.into() });
 }
 
@@ -739,6 +755,10 @@ impl Leverage {
             let head = super::booster::case_head(self).or(recruit::heading(self)).unwrap_or(match self.frame {
                 Frame::Job => "Your record here, as it stands",
                 Frame::Holds => "What you hold, as it stands",
+                // Across the desk, his client's case or his club's (lane LV6).
+                Frame::Deal if matches!(self.him, Them::Agent(_)) => "Your client's case, as it stands",
+                Frame::Deal => "Your case, as it stands",
+                Frame::Trade => "Where your club stands",
                 _ => "Your record, as it stands",
             });
             out.push(format!("{head}: {}", yours.join("; ")));
@@ -773,6 +793,9 @@ impl Leverage {
         // his spot, not playing for you.
         match self.frame {
             Frame::Job => {}
+            // On a negotiation call the agent and the GM carry themselves by
+            // the deal (lane LV6), a pro on his own deal too.
+            Frame::Deal | Frame::Trade => return super::super::negotiate::leverage::stance(self, m),
             Frame::After => return self.after(m),
             Frame::Holds => return holds(self.hand).to_string(),
             Frame::Peer => return peer(self.hand).to_string(),
@@ -956,6 +979,11 @@ pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
     let Some(l) = lev.filter(|l| l.him == h.on && l.case != Hand::Strong && !l.judges()) else { return h.clone() };
     let backed = l.case == Hand::Weak || l.factors.iter().any(|x| x.part == Part::Case && x.by < 0.0);
     let want = |k: u8| wants.get(k as usize).map(|x| x.kind);
+    // On a negotiation call his work is the deal, as the desk reads it (lane
+    // LV6).
+    if matches!(l.frame, Frame::Deal | Frame::Trade) {
+        return super::super::negotiate::leverage::judge(l, backed, wants, h);
+    }
     let player = matches!(l.him, Them::Player(_));
     let work = match h.item {
         Item::Pride => true,

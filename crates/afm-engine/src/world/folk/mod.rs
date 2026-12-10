@@ -303,6 +303,10 @@ pub struct Mine {
     /// you made it. It lands at his next practice week if his group there
     /// changed, and never if you undid it first.
     pub unseen: Vec<(u32, f32, u8, Date)>,
+    /// Players who asked for your word on a fact (custom promises lane
+    /// PW4, `parts::asks`): the player, the ask's code and the day. Kept a
+    /// year: he asks once.
+    pub asked_word: Vec<(u32, u8, Date)>,
     /// Hours used from this week's time budget (talks, calls, trips).
     pub week: Option<Date>,
     pub hours: f32,
