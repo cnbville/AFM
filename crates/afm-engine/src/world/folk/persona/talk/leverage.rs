@@ -14,11 +14,11 @@
 //! `read`; the shared parts (his stance on the card, a fair challenge, his
 //! asks, what he gives up, his wants, the line bank's facts, respect) work
 //! for any kind with a read. Filled so far: a coach on your staff when
-//! you're the head coach, and on a negotiation call a pro's agent (or a
-//! pro who handles his own deal) and another club's GM (lane LV6,
-//! `negotiate::leverage`, read from the desk's own deal math). Recruits
-//! and transfers keep their offers line (`stakes::leverage`) until their
-//! lane folds it in here.
+//! you're the head coach, a reporter on your beat (lane LV8, `press`),
+//! and on a negotiation call a pro's agent (or a pro who handles his own
+//! deal) and another club's GM (lane LV6, `negotiate::leverage`, read
+//! from the desk's own deal math). Recruits and transfers keep their
+//! offers line (`stakes::leverage`) until their lane folds it in here.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
@@ -32,10 +32,13 @@ use super::stakes::{self, Holdover};
 use crate::world::World;
 use crate::world::coach::{Group, Role};
 use crate::world::folk::bonds::{self, Step};
+use crate::world::folk::cast::Role as CastRole;
 use crate::world::folk::claims::rooms::{self, Form};
 use crate::world::folk::persona::{coaching, review};
 use crate::world::folk::scene::{Kind as SceneKind, Scene};
 use crate::world::folk::{Team, facts};
+
+pub mod press;
 
 /// How strong a hand is: his case alone (`Leverage::case`) or everything
 /// together (`Leverage::hand`).
@@ -220,6 +223,7 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
     }
     match (him, makeup::kind(w, him)) {
         (Them::Coach(c), Kind::Staff) => staff(w, s, c),
+        (Them::Cast(r, term), Kind::Outside) if r.role == CastRole::Reporter => press::read(w, s, r, term),
         _ => None,
     }
 }
@@ -656,6 +660,9 @@ impl Leverage {
     pub fn stance(&self, m: &Makeup) -> String {
         if matches!(self.kind, Kind::Agent | Kind::Gm) {
             return super::super::negotiate::leverage::stance(self, m);
+        }
+        if press::is(self) {
+            return press::stance(self, m);
         }
         let base = match (self.on_the_line, self.hand) {
             (true, Hand::Weak) => {
