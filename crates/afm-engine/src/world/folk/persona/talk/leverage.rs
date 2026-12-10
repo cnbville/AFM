@@ -14,8 +14,9 @@
 //! `read`; the shared parts (his stance on the card, a fair challenge, his
 //! asks, what he gives up, his wants, the line bank's facts, respect) work
 //! for any kind with a read. Filled so far: a coach on your staff when
-//! you're the head coach. Recruits and transfers keep their offers line
-//! (`stakes::leverage`) until their lane folds it in here.
+//! you're the head coach, and a reporter on your beat (lane LV8, `press`).
+//! Recruits and transfers keep their offers line (`stakes::leverage`) until
+//! their lane folds it in here.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
@@ -29,10 +30,13 @@ use super::stakes::{self, Holdover};
 use crate::world::World;
 use crate::world::coach::{Group, Role};
 use crate::world::folk::bonds::{self, Step};
+use crate::world::folk::cast::Role as CastRole;
 use crate::world::folk::claims::rooms::{self, Form};
 use crate::world::folk::persona::{coaching, review};
 use crate::world::folk::scene::{Kind as SceneKind, Scene};
 use crate::world::folk::{Team, facts};
+
+pub mod press;
 
 /// How strong a hand is: his case alone (`Leverage::case`) or everything
 /// together (`Leverage::hand`).
@@ -210,6 +214,7 @@ pub const REASONS: usize = 3;
 pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
     match (him, makeup::kind(w, him)) {
         (Them::Coach(c), Kind::Staff) => staff(w, s, c),
+        (Them::Cast(r, term), Kind::Outside) if r.role == CastRole::Reporter => press::read(w, s, r, term),
         _ => None,
     }
 }
@@ -633,6 +638,9 @@ impl Leverage {
     /// How he carries himself, by his hand and whether the stake is on the
     /// line now, coloured by his makeup (never what his hand is).
     pub fn stance(&self, m: &Makeup) -> String {
+        if press::is(self) {
+            return press::stance(self, m);
+        }
         let base = match (self.on_the_line, self.hand) {
             (true, Hand::Weak) => {
                 "Your hand is weak, and you know it. So you own your numbers first, plainly and specifically, with no excuses and without blaming the players, the last staff or the schedule. Then you show him exactly what you'd change: in your scheme, your staff, how you teach, what the film showed you. You ask what he needs from you, and you'd take less to stay: less pay or a short deal. You never lecture him, test him or tell him what he should do: he's the one deciding"

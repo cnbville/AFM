@@ -1217,9 +1217,6 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
         parts.extend(super::legacy::ambitions::ai_pulls(w, c, o.employer, job));
     }
     let pull: f64 = parts.iter().map(|p| p.0).sum();
-    if pull <= 0.03 {
-        return None;
-    }
     let p = &coach.personality;
     let (ambition, loyalty) = (p.ambition, p.loyalty);
     let college_head = job.role == Role::HeadCoach && matches!(job.employer, Employer::College(_));
@@ -1231,9 +1228,21 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
         // job (minor bug 124; 0.75 proposed, not confirmed).
         if college_head { chance * 0.75 } else { chance }
     };
+    // The coach life world measure's log (`family_check`), recording only.
+    let noted = super::folk::coach_life::logging_offers();
+    let note = |w: &World, roll: Option<f64>, said: &str| {
+        if noted {
+            super::folk::coach_life::note_offer(w, "offer", c, o.employer, o.role, pull, &chance_at, roll, said);
+        }
+    };
+    if pull <= 0.03 {
+        note(w, None, "bar");
+        return None;
+    }
     let chance = chance_at(pull);
     let u = w.rng.next();
     if u >= chance {
+        note(w, Some(u), "no");
         return None;
     }
     // He means to go: his school can counter, and the two bid until one
@@ -1244,11 +1253,13 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
         let pull = pull - parts[money_part].0 + money;
         parts[money_part].0 = money;
         if pull <= 0.03 || u >= chance_at(pull) {
+            note(w, Some(u), "kept");
             pay::kept_by_counter(w, c, stay, o);
             return None;
         }
         offer = last;
     }
+    note(w, Some(u), "yes");
     // Why, in plain words: the two biggest pulls.
     parts.sort_by(|x, y| y.0.total_cmp(&x.0));
     let why: Vec<String> = parts.into_iter().filter(|x| x.0 > 0.01 && !x.1.is_empty()).take(2).map(|x| x.1).collect();
@@ -3335,7 +3346,13 @@ pub(crate) fn bring_his_staff(
         // His family weighs on following him as on any move (coach life
         // lane CL7), at the size a pull has on an offer's chance.
         let family: f64 = super::folk::coach_life::family_pull(w, f, Employer::College(p)).iter().map(|x| x.0).sum();
-        if !w.rng.chance(clamp(share + 1.5 * family, 0.05, 0.95)) {
+        let yes = w.rng.chance(clamp(share + 1.5 * family, 0.05, 0.95));
+        if super::folk::coach_life::logging_offers() {
+            let chance = |x: f64| clamp(x, 0.05, 0.95);
+            let said = if yes { "yes" } else { "no" };
+            super::folk::coach_life::note_offer(w, "follow", f, Employer::College(p), role, share, &chance, None, said);
+        }
+        if !yes {
             continue;
         }
         // The man in that seat here makes way, unless it's you (you stay
