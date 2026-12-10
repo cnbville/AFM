@@ -106,6 +106,7 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **The edge:** a sharp staff finds a gem first and a dull one misses. Your edge becomes your eye against theirs.
 - These are round 2's proposals 3 and 4, and the race half of problem 6.
 - **Coordination:** it changes how the whole world recruits, so it's measured on a world before it merges (cost on the lane's brief, Cain's yes first), and it lines up with the value model's step 2 (`docs/design/value-model.md`).
+- **Before (2026-12-09, seed 411 at full size on main df71c5a; `docs/trials/national-reach-seed411.md`, the same tool as NR15's):** the sharpest third of FBS staffs signs 0.7-0.9 points more ceiling over the services' projection than the dullest, nearly all of it the program's standing (the eye's correlation with it +0.02 to +0.04 once prestige is out); 23% of the sharpest third's signees are gems against 23-26% of the dullest's; the first staff to reach a raw kid has the sharper eye 50% of the time. A class holds about 5,000-5,600 raw kids (2 stars or less with the median FBS signee's ceiling or better); 18% sign at FBS. The drafted 2-stars and unrated are 17% of picks (real 24%) and started at FBS 37% of the time (real at least 50%). The marks the lane should reach are in the report (proposed, not confirmed).
 
 ### DL7: your staff works your way
 
