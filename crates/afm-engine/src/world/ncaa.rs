@@ -555,6 +555,7 @@ pub(crate) fn keep_payment(
             goes_on: false,
             through: None,
             knew: Vec::new(),
+            covers: None,
         },
     )
 }
@@ -612,7 +613,8 @@ pub(crate) fn after_signing(w: &mut World) {
 /// (`knowers::taken_up`) opens the program's case, which takes every
 /// payment still inside the
 /// four-year limit (FBS and FCS: lane IF2 brings payers to both). A lead to
-/// your own compliance office waits for you (lanes IF4 and IF6). Then the
+/// a compliance office reaches the NCAA only once the school reports it
+/// (lane IF4, `Lead::to_body`); yours waits for you (lane IF6). Then the
 /// donors who pay come and go by their own makeup, the pressure on their
 /// program and what the era allows (`infractions::acts::payers`): before
 /// NIL, and again past the cap and NIL Go from July 2025; old payments can
@@ -620,10 +622,6 @@ pub(crate) fn after_signing(w: &mut World) {
 /// other acts (`infractions::acts::year`).
 pub(crate) fn enforcement(w: &mut World) {
     let year = w.year;
-    let mine = match crate::world::folk::Team::seat(w) {
-        Some(crate::world::folk::Team::College(p)) => Some(p),
-        _ => None,
-    };
     let mut found_now = vec![false; w.programs.len()];
     for j in 0..w.programs.len() {
         if !matches!(w.programs[j].division, Division::FBS | Division::FCS) {
@@ -640,11 +638,7 @@ pub(crate) fn enforcement(w: &mut World) {
             .leads
             .iter()
             .enumerate()
-            .find(|(n, l)| {
-                found.contains(&l.act)
-                    && !(l.channel == infractions::Channel::Office && mine == Some(j))
-                    && infractions::knowers::taken_up(w, *n, l)
-            })
+            .find(|(n, l)| found.contains(&l.act) && l.to_body() && infractions::knowers::taken_up(w, *n, l))
             .map(|(_, l)| *l);
         if let Some(l) = lead {
             ncaa_case(w, j, &l);

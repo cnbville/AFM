@@ -13,7 +13,9 @@
 //! and who told: the knowers an act has, the leads by channel and by the
 //! teller's part, the months to a lead, the share of willful Level I and
 //! II acts out within four years and of mistakes within one, and the
-//! office's share beside the real self-reports. It only reads: no world
+//! office's share beside the real self-reports. Lane IF4's rows are the
+//! offices by level and what the schools did with their leads (reported,
+//! sat on, waiting for you) and the head coaches' cover-ups. It only reads: no world
 //! plays differently for it.
 
 use afm_engine::calendar::Date;
@@ -104,7 +106,26 @@ pub struct Measure {
     pub serious_out: usize,
     pub mistakes_old: usize,
     pub mistakes_out: usize,
+    /// Lane IF4, the compliance offices: mean people and director rating
+    /// by level (`OFFICE_LEVELS`), and the teams counted.
+    pub office_people: [f64; 6],
+    pub office_director: [f64; 6],
+    pub offices: [usize; 6],
+    /// Leads to an office: found by it, told to it; what the school did
+    /// (reported, sat on, waiting for you); the head coaches' cover-ups.
+    pub office_found: usize,
+    pub office_told: usize,
+    pub reported: usize,
+    pub kept: usize,
+    pub waiting: usize,
+    pub cover_ups: usize,
+    /// Leads that reached a body, and those the school itself reported.
+    pub to_body: usize,
+    pub self_reported: usize,
 }
+
+/// The office's levels, as the support departments pay them.
+pub const OFFICE_LEVELS: [&str; 6] = ["Power 4", "Group of 5", "FCS", "Division II and below", "Division III", "NFL"];
 
 /// How a lead came out, as the measure counts them.
 pub const CHANNELS: [&str; 7] = [
@@ -322,8 +343,57 @@ fn leads_of(w: &World) -> Measure {
         serious_out,
         mistakes_old,
         mistakes_out,
-        ..Default::default()
+        ..offices_of(w)
     }
+}
+
+/// Lane IF4's rows: the offices and what the schools did with their leads.
+fn offices_of(w: &World) -> Measure {
+    use afm_engine::world::departments;
+    use afm_engine::world::infractions::office;
+    use afm_engine::world::people::Who;
+    let mut m = Measure::default();
+    let teams = (0..w.programs.len())
+        .filter(|&j| w.programs[j].plays(w.year))
+        .map(Who::Prog)
+        .chain((0..w.clubs.len().min(w.nfl.len())).map(Who::Club));
+    for who in teams {
+        let o = office::of(w, who);
+        if o.director.rating == 0 {
+            continue;
+        }
+        let lvl = departments::level(w, who).min(5);
+        m.offices[lvl] += 1;
+        m.office_people[lvl] += o.people();
+        m.office_director[lvl] += o.director.rating as f64;
+    }
+    for l in 0..6 {
+        if m.offices[l] > 0 {
+            m.office_people[l] /= m.offices[l] as f64;
+            m.office_director[l] /= m.offices[l] as f64;
+        }
+    }
+    for l in &w.infractions.leads {
+        if l.channel == inf::Channel::Office {
+            if l.teller.is_none() {
+                m.office_found += 1;
+            } else {
+                m.office_told += 1;
+            }
+            match l.office {
+                Some(inf::Verdict::Reported) => m.reported += 1,
+                Some(inf::Verdict::Kept) => m.kept += 1,
+                Some(inf::Verdict::Yours) => m.waiting += 1,
+                None => {}
+            }
+        }
+        if l.to_body() {
+            m.to_body += 1;
+            m.self_reported += (l.channel == inf::Channel::Office) as usize;
+        }
+    }
+    m.cover_ups = w.infractions.acts.iter().filter(|a| a.covers.is_some()).count();
+    m
 }
 
 fn f(v: &serde_json::Value, path: &[&str]) -> f64 {
@@ -578,6 +648,21 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         share(m.mistakes_out, m.mistakes_old),
         m.mistakes_old
     );
+    let _ = writeln!(s, "\n## The compliance offices (lane IF4)");
+    for (l, name) in OFFICE_LEVELS.iter().enumerate() {
+        if m.offices[l] > 0 {
+            let _ = writeln!(
+                s,
+                "- {name}: {} offices, {:.1} people, director {:.1}",
+                m.offices[l], m.office_people[l], m.office_director[l]
+            );
+        }
+    }
+    let _ = writeln!(
+        s,
+        "- leads to an office: {} it found itself, {} told to it; reported {}, sat on {}, waiting for you {}; cover-ups {}",
+        m.office_found, m.office_told, m.reported, m.kept, m.waiting, m.cover_ups
+    );
     let _ = writeln!(s, "\n## Beside real");
     let fb = &r["ncaa"]["football_cases_a_year"];
     let real_fb = (f(fb, &["2023-24"]) + f(fb, &["2024-25"])) / 2.0;
@@ -618,8 +703,8 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
     );
     let _ = writeln!(
         s,
-        "- leads to the compliance office: world {:.0}% of leads, real {:.0}% of possible violations self-reported (2025)",
-        share(m.leads_by_channel[2], m.leads),
+        "- self-reports: world {:.0}% of the leads that reached a body, real {:.0}% of possible violations self-reported (2025)",
+        share(m.self_reported, m.to_body),
         100.0 * f(&r["ncaa"]["calendar_2025"], &["self_reported_share"])
     );
     let _ = writeln!(
@@ -630,7 +715,7 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
     let after = m.cases.iter().filter(|c| c.year >= 2025).count();
     let _ = writeln!(
         s,
-        "\nWhy: the built cases still come only from payments to recruits (a donor's since lane IF2). Cash nearly stops when NIL starts (July 2021) and comes back at half from July 2025, so {after} cases come from 2025 on; real enforcement kept deciding about the same number a year, with tampering, betting and NIL in place of booster cash. Since lane IF3 a payment comes out through the men who know of it (or the press, the law, a rival) and the NCAA's case opens on a lead that holds up; the other acts come out as leads that wait for the office (IF4) and the case (IF5)."
+        "\nWhy: the built cases still come only from payments to recruits (a donor's since lane IF2). Cash nearly stops when NIL starts (July 2021) and comes back at half from July 2025, so {after} cases come from 2025 on; real enforcement kept deciding about the same number a year, with tampering, betting and NIL in place of booster cash. Since lane IF3 a payment comes out through the men who know of it (or the press, the law, a rival) and the NCAA's case opens on a lead that holds up; the other acts come out as leads. Since lane IF4 a lead to a school's compliance office reaches the NCAA only when the school reports it (a Level III slip right away, a bigger break when the head coach says so), and the offices find slips themselves; the case (IF5) still waits."
     );
     s
 }

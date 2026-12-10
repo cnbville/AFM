@@ -437,11 +437,15 @@ pub(crate) fn yearly(w: &mut World, rng: &mut Rng, ys: &Yardstick, grow: f64) {
     // The high schools' strength coaches (lane HS4).
     super::hs_staff::strength_coaches(w);
     w.support_market.typical = typical_table(w);
+    // The compliance offices (infractions lane IF4), on keyed draws.
+    super::infractions::office::yearly(w, ys);
 }
 
 /// Fills any team's empty departments (an older file, a new team) and the
 /// year's table, without the year's turnover.
 pub(crate) fn ensure(w: &mut World) {
+    // An older file's compliance offices (infractions lane IF4).
+    super::infractions::office::ensure(w);
     // An older file's high schools get their strength programs (lane HS4).
     if !w.high_schools.is_empty() && !super::hs_staff::drawn(w) {
         super::hs_staff::strength_coaches(w);
