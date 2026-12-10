@@ -3,7 +3,7 @@
 A season's record read against who the program played (the college prestige lane: `world/schedule_share.rs`, `program::season_share`, `ProgramSeason.share`) built over main d18b87c on 2026-12-09.
 
 Past facilities read at 2025's level (logic lane L2, prestige drift: `buildings::era_shift`, `ERA_SEASON`) built over main ab2c1eb on 2026-12-09.
-A strong high school coach's hold read as high schools see him (coach standing reads the résumé: `staff::hs_standing`) added over main 010bc3c on 2026-12-09, before it merged.
+A strong high school coach's hold read as high schools see him (coach standing reads the résumé: `staff::hs_standing`) added over main 143fa1b on 2026-12-10, before it merged.
 
 The revenue share on true roles (lane L8, NIL medians: `recruiting.rs`, `share_standing`, `SHARE_ROTATION`, `SHARE_BENCH`) built over main ab2c1eb on 2026-12-09.
 

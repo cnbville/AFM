@@ -158,3 +158,21 @@ fn your_road_standing_is_your_standing_where_you_start() {
     assert!((hs_standing(&w, me) - 6.0).abs() < 1e-9, "{}", hs_standing(&w, me));
     assert!((w.coaches[me].reputation - seen_at(CoachTier::HighSchool).up(6.0)).abs() < 1e-9);
 }
+
+/// The screens read a coach as your seat's level sees him: with no seat
+/// the trade's standing, at a high school the high schools' own read of a
+/// high school man, and an FBS man as the trade reads him anywhere.
+#[test]
+fn the_screens_read_standing_as_your_seat_sees_it() {
+    let mut w = tiny();
+    let k = hs_head(&w);
+    let hs = seen_at(CoachTier::HighSchool);
+    w.coaches[k].reputation = hs.up(18.0);
+    assert_eq!(staff::seen_by_you(&w, k), w.coaches[k].reputation, "no seat: the trade's");
+    let h = (0..w.high_schools.len()).find(|&h| w.high_schools[h].coach != Some(k)).expect("another school");
+    w.start_career(&super::legacy::you(), Job::HighSchool(h), 7);
+    let seen = staff::seen_by_you(&w, k);
+    assert!((seen - 18.0).abs() < 1e-9, "a high school seat reads him at {seen:.2}");
+    let (_, o) = fbs_oc(&w);
+    assert_eq!(staff::seen_by_you(&w, o), w.coaches[o].reputation, "an FBS man reads as the trade does");
+}

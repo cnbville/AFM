@@ -179,6 +179,17 @@ pub(crate) fn standing_at(w: &World, c: usize, e: Employer) -> f64 {
     standing_by(w, c, employer_seen(w, e))
 }
 
+/// His standing as your seat's level sees him, for the screens: the
+/// trade's own at FBS and the NFL; at a lower level, as that level's
+/// people see him (a high school's staff page reads its men as high
+/// schools do). With no seat, the trade's.
+pub fn seen_by_you(w: &World, c: usize) -> f64 {
+    match w.your_coach().and_then(|y| y.job) {
+        Some(j) => standing_at(w, c, j.employer),
+        None => w.coaches[c].reputation,
+    }
+}
+
 /// His standing as his own level sees him: how he sees himself.
 pub(crate) fn own_standing(w: &World, c: usize) -> f64 {
     let rep = w.coaches[c].reputation;

@@ -1,7 +1,7 @@
 # Staff and coaches: how it works today
 
 The hot seat as one store for every head coach at every level, and an NFL owner's one patience (logic lane L3: `world/staff/hot_seat.rs`) added over main ab2c1eb on 2026-12-09, before it merged.
-Coach standing reads the résumé (Cain's report of a 57-year-old high school coach hired as an SEC offensive coordinator, "one of the best in the game": standing as the trade's one scale, `coach::Seen`; each reader's view, `staff::standing_by`) added over main 010bc3c on 2026-12-09, before it merged.
+Coach standing reads the résumé (Cain's report of a 57-year-old high school coach hired as an SEC offensive coordinator, "one of the best in the game": standing as the trade's one scale, `coach::Seen`; each reader's view, `staff::standing_by`) added over main 143fa1b on 2026-12-10, before it merged.
 High school staffs by enrollment, money and standing, and high school strength coaches (high school differences lane HS4: `world/hs_staff.rs`) added over main 30c8afb on 2026-12-09, before it merged.
 AI coaches' families on their moves, the doctor's warning ending a job, and a man out on his doctor's orders taking no calls (coach life lane CL7: `world/folk/coach_life.rs`, `family_pull`, `staff::step_away_coach`) added over main 11ec898 on 2026-12-08, before it merged.
 
@@ -146,6 +146,7 @@ Built 2026-11-17 from `docs/design/support-departments.md` (Cain: "agree on all"
   - A moment that moves a standing (NIL jealousy, a backchannel case, clinics, all-star games, a Ground call, a pitch ruled illegal, a stake on a name, your tree, storylines) moves it by its points as his own level sees them (`staff::nudge_standing`); the Ground call's top was 99, now 20.
   - Your road's standing is your standing where you start (`take_seat_as`: `Seen::up` of it, so a high school start reads 6 to the schools around you, as agreed).
   - A file from before (`World::standing_rev` 0) puts each standing on the trade's scale from where it was built, once, on load (`World::after_load`, `staff::standing_after_load`).
+  - The screens show a coach's standing as your seat's level sees him (`staff::seen_by_you`; the game's `views::coach_standing_words`): your staff, the coach page, your profile and job-market stock, the hiring list and a staff member's name in the market. At FBS and the NFL that is the trade's own standing; at a high school or a smaller college a man who made his name at or below your level reads as your level sees him, as before. With no seat (setup) the trade's.
 - Unit records: how each group's players grew against everyone at their level and age (position coach credit 1, coordinator 0.5, HC 0.25; a high school HC 1 for every group), and how many moved up. `growth_read` = growth / (seasons + 8) (`world/coach.rs`, `UnitRecord`; `world/staff.rs`, `credit_teaching`; `credit_impact`). High school coaches get 1 / 0.5 / 0.25 "moved up" for FBS / FCS / other signees (`run_signing_stage`).
 
 ## The coaching ladder and the carousel
