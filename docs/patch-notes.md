@@ -8,8 +8,17 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
-## 0.2.891 (10 Dec, shipped): backs' yards after contact: the back's own skill counts in the tackle fight (PR #944), people name the projection (developer's loop lane DL1) (PR #955), NFL front offices hear their coaches before free agency (logic lane L4) (PR #949)
-**TLDR:** 3 changes ship together. Running backs now win their fights after contact on their own legs, balance and power. A tough back breaks tackles week after week, whoever blocks for him. The people on your ground now tell you about the kid who will be good, not only the kid who is good today, and they tell you why. Plus 1 more below.
+## 0.2.891 (10 Dec, shipped): NFL front offices hear their coaches before free agency (logic lane L4) (PR #949)
+**TLDR:** NFL clubs now listen to their coaches before free agency. Veterans the staff won't keep are released in the spring, so more real names reach the market when the league year opens.
+- Clubs release the men their coaches have moved on from before free agency, when letting him go frees real cap room. (PR #949)
+- Cheap depth players stay through camp and face the August cut, as on real clubs. (PR #949)
+- Clubs no longer restructure a deal to find room for a man they plan to release. (PR #949)
+- Cap cuts count room the way the offseason books do, so clubs clear what they need. (PR #949)
+- Every club makes its spring and cutdown calls on the same morning, against the same league. (PR #949)
+- Look at: the free agents on the day the league year opens. (PR #949)
+
+## 0.2.890 (10 Dec, shipped): backs' yards after contact: the back's own skill counts in the tackle fight (PR #944), people name the projection (developer's loop lane DL1) (PR #955)
+**TLDR:** 2 changes ship together. Running backs now win their fights after contact on their own legs, balance and power. A tough back breaks tackles week after week, whoever blocks for him. The people on your ground now tell you about the kid who will be good, not only the kid who is good today, and they tell you why.
 - Backs' yards after contact: the back's own skill counts in the tackle fight (PR #944): Running backs now win their fights after contact on their own legs, balance and power. A tough back breaks tackles week after week, whoever blocks for him.
 - A back's yards after first contact now depend on his own leg drive, balance, strength and elusiveness as much as on the tackler's skill. (PR #944)
 - Backs who break tackles keep breaking them from game to game, as real ones do. (PR #944)
@@ -19,13 +28,7 @@ The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-wri
 - Their word on these kids settles years later, and your staff tells you who was right. (PR #955)
 - The kids you notice in a weight room or at your camp's stations now include the ones still growing into themselves. (PR #955)
 - NFL area scouts now flag the senior who'll be a better player at 24 than he is today. (PR #955)
-- NFL front offices hear their coaches before free agency (logic lane L4) (PR #949): NFL clubs now listen to their coaches before free agency. Veterans the staff won't keep are released in the spring, so more real names reach the market when the league year opens.
-- Clubs release the men their coaches have moved on from before free agency, when letting him go frees real cap room. (PR #949)
-- Cheap depth players stay through camp and face the August cut, as on real clubs. (PR #949)
-- Clubs no longer restructure a deal to find room for a man they plan to release. (PR #949)
-- Cap cuts count room the way the offseason books do, so clubs clear what they need. (PR #949)
-- Every club makes its spring and cutdown calls on the same morning, against the same league. (PR #949)
-- Look at: your backs' yards after contact and broken tackles in the season stats, against a back of the same overall without his leg drive. (PR #944) a coach's list on a school visit, and the "A projection" tag on a lead card. (PR #955) the free agents on the day the league year opens. (PR #949)
+- Look at: your backs' yards after contact and broken tackles in the season stats, against a back of the same overall without his leg drive. (PR #944) a coach's list on a school visit, and the "A projection" tag on a lead card. (PR #955)
 - Docs and tooling merged too, no game change: Backs' yards after contact leaves the agreed-not-built queue (PR #960).
 
 ## 0.2.888 (10 Dec, shipped): mentoring day lane CD2: the check-in (PR #934), NFL front offices read their coaches' calls at the cutdown (logic lane L4) (PR #930), prestige drift: past facilities read at 2025's level (logic lane L2) (PR #935), and 10 more
