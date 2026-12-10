@@ -41,15 +41,14 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (
 | WA4 | The weighing in your players' one-on-ones and team rooms | Not started | Nothing (WA1 merged) |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
 
-## 2b. Leverage in every talk (LV3-LV6)
+## 2b. Leverage in every talk (LV3, LV4, LV6)
 
-Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, LV2, your players, LV9, everyone else (juniors, support staff, candidates, coaches elsewhere, high school coaches, a recruit's circle, scouts, prospects, officials, compliance, a school hiring you), and LV7, boosters, the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
+Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, LV2, your players, LV5, your boss, LV9, everyone else (juniors, support staff, candidates, coaches elsewhere, high school coaches, a recruit's circle, scouts, prospects, officials, compliance, a school hiring you), and LV7, boosters, the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | LV3 | Recruits and transfers: offers by school and level, his ranking, your other targets at his spot; folds `stakes::leverage` in | Not started | Nothing (WA1 merged) |
 | LV4 | Parents: their son's leverage seen from the family, and the family's own needs | Not started | Nothing (WA1 merged) |
-| LV5 | Your boss: your record against his goals, your market and buyout, the hot names he could hire | Not started | Nothing |
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
 
 ## 3. The developer's loop (DL)
