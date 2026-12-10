@@ -428,3 +428,24 @@ fn the_family_pull_across_the_staffs() {
     );
     assert!((-0.03..=-0.001).contains(&mean), "mean {mean}");
 }
+
+/// The offer bar is a smooth fall, not a cliff (the offer bar lane): half
+/// at the bar, a lean either side of it, nothing for a clear step down, and
+/// a small part near the bar moves the chance a little, never a whole one.
+#[test]
+fn offer_bar_is_a_smooth_fall() {
+    use crate::world::staff::{OFFER_BAR, over_bar};
+    assert!((over_bar(OFFER_BAR) - 0.5).abs() < 1e-6);
+    assert!((0.04..0.10).contains(&over_bar(0.0)), "a pull of 0: {}", over_bar(0.0));
+    assert!(over_bar(-0.17) < 1e-6, "the median step down");
+    assert!(over_bar(0.07) > 0.95);
+    let mut last = 0.0;
+    for k in -200..=200 {
+        let x = k as f64 * 0.001;
+        let y = over_bar(x);
+        assert!(y >= last, "it only rises");
+        // A family part of 0.008 moves the fall by at most about a sixth.
+        assert!(over_bar(x + 0.008) - y < 0.17, "no cliff at {x}");
+        last = y;
+    }
+}

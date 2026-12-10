@@ -1031,10 +1031,34 @@ fn level_rank(w: &World, e: Employer) -> Option<u8> {
     }
 }
 
+/// What a move costs to uproot, in the prestige points an offer is weighed
+/// in (11.13): a pull at it is a coin flip whether he takes the move
+/// seriously.
+pub(crate) const OFFER_BAR: f64 = 0.03;
+
+/// The spread of the parts of a move the world doesn't keep (his wife's
+/// read of the town, the athletic director across the table, the
+/// facilities tour, a friend on the staff): one standard deviation of
+/// them, about one part he does weigh (going home is 0.03, his family's
+/// pull 0.005-0.04). Proposed, not confirmed (the offer bar lane,
+/// 2026-12-10).
+pub(crate) const OFFER_SPREAD: f64 = 0.02;
+
+/// The chance a move whose pull the world reads at `pull` clears the bar
+/// once what the world doesn't keep is added: half at the bar, about 7% a
+/// bar below it (a pull of 0), about 98% two spreads over it, nothing a
+/// clear step down. A real man near indifference leans, he doesn't jump
+/// (the offer bar lane: the cliff at 0.03 turned whole 35-50% chances on
+/// any small part, `docs/trials/cl7-family-moves.md`).
+pub(crate) fn over_bar(pull: f64) -> f64 {
+    super::power::phi((pull - OFFER_BAR) / OFFER_SPREAD)
+}
+
 /// A coach weighs an offer (11.13): the job itself, the money, the NFL pull,
 /// the roster he would leave, his age, his roots and his seat. Each part is
 /// noteworthy and none decides alone. The move has to clear what it costs
-/// to uproot (0.03, the old bar), then his ambition and loyalty decide.
+/// to uproot ([`OFFER_BAR`]), on a smooth fall for what the world doesn't
+/// keep ([`over_bar`]), then his ambition and loyalty decide.
 /// Returns why he takes it, in plain words, or None.
 ///
 /// Sizes (proposed, not confirmed), in prestige points: doubling his pay is
@@ -1222,6 +1246,9 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
     let college_head = job.role == Role::HeadCoach && matches!(job.employer, Employer::College(_));
     let chance_at = |pull: f64| {
         let chance = clamp(0.35 + 0.04 * (ambition - 10.0) - 0.03 * (loyalty - 10.0) + 1.5 * pull, 0.05, 0.95);
+        // Near the bar he leans: what the world doesn't keep can carry a
+        // move just under it or sink one just over it (`over_bar`).
+        let chance = chance * over_bar(pull);
         // A college head coach is slower to go than an assistant: most of the
         // 17.6% of FBS programs with a new head coach each season (2000-2025,
         // `college_people.json`) are firings, and the rest leave for a bigger
@@ -1230,19 +1257,15 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
     };
     // The coach life world measure's log (`family_check`), recording only.
     let noted = super::folk::coach_life::logging_offers();
-    let note = |w: &World, roll: Option<f64>, said: &str| {
+    let note = |w: &World, roll: f64, said: &str| {
         if noted {
-            super::folk::coach_life::note_offer(w, "offer", c, o.employer, o.role, pull, &chance_at, roll, said);
+            super::folk::coach_life::note_offer(w, "offer", c, o.employer, o.role, pull, &chance_at, Some(roll), said);
         }
     };
-    if pull <= 0.03 {
-        note(w, None, "bar");
-        return None;
-    }
     let chance = chance_at(pull);
     let u = w.rng.next();
     if u >= chance {
-        note(w, Some(u), "no");
+        note(w, u, "no");
         return None;
     }
     // He means to go: his school can counter, and the two bid until one
@@ -1252,14 +1275,14 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
         let money = 0.05 * (last / stay).ln();
         let pull = pull - parts[money_part].0 + money;
         parts[money_part].0 = money;
-        if pull <= 0.03 || u >= chance_at(pull) {
-            note(w, Some(u), "kept");
+        if u >= chance_at(pull) {
+            note(w, u, "kept");
             pay::kept_by_counter(w, c, stay, o);
             return None;
         }
         offer = last;
     }
-    note(w, Some(u), "yes");
+    note(w, u, "yes");
     // Why, in plain words: the two biggest pulls.
     parts.sort_by(|x, y| y.0.total_cmp(&x.0));
     let why: Vec<String> = parts.into_iter().filter(|x| x.0 > 0.01 && !x.1.is_empty()).take(2).map(|x| x.1).collect();
