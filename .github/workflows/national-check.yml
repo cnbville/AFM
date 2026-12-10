@@ -6,23 +6,25 @@ name: National reach check
 # hours for 20 years of history), then every signee's rows as CSV, read
 # against real by tools/national/read.py. The settings are in
 # .github/national-check/run.txt (key=value lines: mode build or read, seed,
-# years, scale, minutes, on, run); a push that changes it starts a run, or
-# start one by hand (never on main). The rows go to the branch the run started on
+# years, scale, minutes, on, run) on the branch the run starts from. By hand
+# only, never on main (Actions, National reach check, Run workflow, or
+# `gh api -X POST repos/cnbville/AFM/actions/workflows/national-check.yml/dispatches -f ref=<branch>`):
+# a push never starts it, since merging main into an older branch adds
+# run.txt and would start a world run by accident. It is a world run, so it
+# needs Cain's cost yes. The rows go to the branch the run started on
 # (national-out/<run>/), since a thread can't download artifacts, and the
 # world goes up as an artifact a `read` run reads again (mode=read,
 # run=<that run's id>). A history that runs past `minutes` stops at a
 # season's end and a second machine finishes it.
 on:
-  push:
-    branches-ignore: [main]
-    paths:
-      - .github/national-check/run.txt
   workflow_dispatch:
 permissions:
   contents: write
   actions: read
 jobs:
   tools:
+    # Never on main: the rows are committed to the branch the run started on.
+    if: github.ref_name != 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     outputs:

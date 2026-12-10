@@ -197,7 +197,7 @@ Each is in `GAPS.md`; nothing was built.
 
 ## Run it again
 
-- **The world:** on a branch, set `.github/national-check/run.txt` (mode `build`, `seed`, `years`, `scale`, `minutes`, `on`) and push it. The rows come back to the branch at `national-out/<run id>/`; the world stays a week as the run's `national-world` artifact, and `mode=read` with `run=<id>` reads it again with a newer tool.
+- **The world:** on a branch, set `.github/national-check/run.txt` (mode `build`, `seed`, `years`, `scale`, `minutes`, `on`), push it, then start the National reach check workflow by hand on that branch (Actions, Run workflow, or `gh api -X POST repos/cnbville/AFM/actions/workflows/national-check.yml/dispatches -f ref=<branch>`); a push alone never starts it. The rows come back to the branch at `national-out/<run id>/`; the world stays a week as the run's `national-world` artifact, and `mode=read` with `run=<id>` reads it again with a newer tool.
 - **The real side:** `python3 -I data/real-world/scripts/national_reach.py <raw> data/real-world/national_reach.json` (the downloads are in its docstring; about 30 seconds).
 - **The reading:** `python3 -I tools/national/read.py <rows>` (gunzip the rows first or not; a second).
 - **Locally:** a scale-0.02 world with one history year takes 10 minutes after a 13-minute release build (LTO off, 16 codegen units); its numbers mean nothing (a tiny class signs nearly everyone), only that the tool runs.

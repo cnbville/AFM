@@ -4,13 +4,11 @@ name: Staff urgency check
 # AFM_URGENCY=off (the AI's staffs never move on from anyone) and on, so the
 # portal's size and who leaves, by role and level, can be read before and
 # after. Each arm runs on its own machine (about an hour and a half); the
-# two outputs are in the run's summary and its artifacts. Runs on a push
-# that changes this file, or by hand. AFM_URGENCY_TRACE prints each
+# two outputs are in the run's summary and its artifacts. By hand only
+# (a push that changed this file used to start it, so merging main into an
+# older branch started a world run by accident). AFM_URGENCY_TRACE prints each
 # winter window's AI calls by level and reason, and the market's spread.
 on:
-  push:
-    paths:
-      - .github/workflows/urgency-check.yml
   workflow_dispatch:
     inputs:
       scale:
