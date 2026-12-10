@@ -76,8 +76,15 @@ fn base(w: &World, on: Them, how: How) -> (f32, f32) {
         // A stake to someone who isn't a player is heard as reassurance;
         // a player's is sized by `stake`.
         How::Staked => (0.04, 0.07),
+        // A fair challenge (leverage lane LV1): no trust lost, since his
+        // own numbers back you, and a little weight on his mood.
+        How::Pressed => (0.0, PRESSED_MOOD),
     }
 }
+
+/// A fair challenge's weight on his mood, for an average man on an item
+/// that weighs 1 (leverage lane LV1). Proposed, not confirmed.
+pub const PRESSED_MOOD: f32 = -0.02;
 
 /// Generic praise: warm words that touch nothing of his but his pride.
 pub fn praise(h: &Hit) -> bool {
@@ -463,6 +470,15 @@ pub fn landing(him: Them, hits: &[Sized], committed: &[f32]) -> Landing {
         return Landing::Untouched;
     }
     let net = on.iter().map(|h| h.trust + h.mood).sum::<f32>() + committed.iter().sum::<f32>();
+    // A fair challenge his own numbers back hits home, unless something
+    // else in the line went against him on its own (an insult beside it)
+    // or the line lifted him past his bar (leverage lane LV1).
+    let pressed = on.iter().any(|h| h.hit.how == How::Pressed);
+    let other_wrong =
+        on.iter().any(|h| h.hit.how != How::Pressed && h.hit.item != Item::Manner && h.trust + h.mood < 0.0);
+    if pressed && !other_wrong && net <= landed_bars(him).0 {
+        return Landing::Home;
+    }
     read(net, landed_bars(him))
 }
 

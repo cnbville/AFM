@@ -124,11 +124,15 @@ The run isn't there, {ypc} a carry against {opp}. Let me throw it.
 
 @key takeover.holdover.record
 We're {record} since I took the {role} job here.
-{record} with me as the {role}. I know what that says.
-Look at the record since I got here: {record}.
-We've been {record} on my watch. I'd like to see it through.
-I've been the {role} for a team that's {record}. I'll stand on that.
-Judge me on {record}. That's what the {role} job has been.
+{record} with me as the {role}. I know what that says. ~ !winning=yes
+Look at the record since I got here: {record}. ~ winning=yes
+We've been {record} on my watch. I'd like to see it through. ~ !winning=no
+I've been the {role} for a team that's {record}. I'll stand on that. ~ winning=yes
+Judge me on {record}. That's what the {role} job has been. ~ winning=yes
+We're {record} since I took the job. I won't pretend that's good enough. ~ winning=no
+{record}. I'm not going to sit here and dress that up. ~ winning=no
+I know the number: {record} since I got here. That's on me as much as anybody. ~ winning=no
+{record} on my watch. I own that, and I know what I'd change. ~ winning=no
 My unit's been good. You can see it in the numbers. ~ form=good
 I know my unit's numbers haven't been what they should be. I'd fix them. ~ form=poor
 
