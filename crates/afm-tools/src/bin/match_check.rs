@@ -11,7 +11,10 @@
 //! its teams are (realism audit item 6). On any teams: AFM_STARTERS=<points> prints the starters against
 //! the level's typical starter, AFM_TYPICAL=<spec> moves groups to him, and
 //! AFM_SEASONS=<games> reads the games as seasons (thousand-yard backs and
-//! receivers, the leaders, the Heisman voters' read). AFM_DOUBLES=1 counts
+//! receivers, the leaders, the Heisman voters' read). With a world's
+//! schedule, 0 games plays its every game once, a season (lane HS5; at `hs`
+//! each team's season margin spread as MaxPreps' read counts it, and
+//! AFM_HS_SCHED=world the world's own regular season). AFM_DOUBLES=1 counts
 //! double teams on the pass rush as ESPN does, with the plan's star and his
 //! line mates.
 
@@ -324,6 +327,45 @@ fn team_ratings(margins: &[(usize, usize, f64)], n: usize) -> (Vec<f64>, f64, f6
     (r, home, (res / margins.len().max(1) as f64).sqrt())
 }
 
+/// Each team's offense and defense in points from games' two scores (logic
+/// lane L1): a side's points are the base, its offense, the other side's
+/// defense (points it gives up) and the home edge; returns offense,
+/// defense, and each game's two leftovers (home, away), the game's own luck.
+fn points_ratings(games: &[(usize, usize, f64, f64)], n: usize) -> (Vec<f64>, Vec<f64>, Vec<(f64, f64)>) {
+    let (mut o, mut d) = (vec![0.0f64; n], vec![0.0f64; n]);
+    let m = games.len().max(1) as f64;
+    let mut base = games.iter().map(|g| g.3).sum::<f64>() / m;
+    let mut home = games.iter().map(|g| g.2 - g.3).sum::<f64>() / m;
+    for _ in 0..500 {
+        let (mut so, mut sd, mut c) = (vec![0.0f64; n], vec![0.0f64; n], vec![0.0f64; n]);
+        for &(h, a, hp, ap) in games {
+            so[h] += hp - base - home - d[a];
+            so[a] += ap - base - d[h];
+            sd[a] += hp - base - home - o[h];
+            sd[h] += ap - base - o[a];
+            c[h] += 1.0;
+            c[a] += 1.0;
+        }
+        for i in 0..n {
+            if c[i] > 0.0 {
+                o[i] = so[i] / c[i];
+                d[i] = sd[i] / c[i];
+            }
+        }
+        let played: Vec<usize> = (0..n).filter(|&i| c[i] > 0.0).collect();
+        let k = played.len().max(1) as f64;
+        let (mo, md) = (played.iter().map(|&i| o[i]).sum::<f64>() / k, played.iter().map(|&i| d[i]).sum::<f64>() / k);
+        for &i in &played {
+            o[i] -= mo;
+            d[i] -= md;
+        }
+        base = games.iter().map(|&(h, a, _, ap)| ap - o[a] - d[h]).sum::<f64>() / m;
+        home = games.iter().map(|&(h, a, hp, _)| hp - base - o[h] - d[a]).sum::<f64>() / m;
+    }
+    let left = games.iter().map(|&(h, a, hp, ap)| (hp - base - home - o[h] - d[a], ap - base - o[a] - d[h])).collect();
+    (o, d, left)
+}
+
 /// The NFL's fouls on scrimmage plays, per team game, 2021-25 regular
 /// seasons (nflverse play-by-play, every penalty in the play text, 2,718
 /// team games; EG5, `docs/design/engine-gaps.md`): (the engine's kind,
@@ -412,6 +454,9 @@ fn main() {
         _ => (synthetic_league(level, 32, seed), Vec::new()),
     };
     let pair = |g: usize| if sched.is_empty() { pair_of(g) } else { sched[g % sched.len()] };
+    // 0 games on a world's schedule: every game on it once, a season
+    // (lane HS5: each team's season margin needs all its games).
+    let games = if games == 0 && !sched.is_empty() { sched.len() } else { games };
     // AFM_DUMP=path writes the teams as a rosters file (the AFM_ROSTERS
     // format) and stops: with tools/rosters/export_rosters.py output it lets
     // a check swap one position group between test and world rosters.
@@ -518,6 +563,27 @@ fn main() {
             })
             .collect();
         println!("teams' starters overall by the size of the team dressed: {}", parts.join(" | "));
+        // Against its own schedule (lane HS5): each team's starters about
+        // its opponents' in the games played, the gaps its games are
+        // decided on.
+        if !sched.is_empty() {
+            let mut opp = vec![(0.0f64, 0.0f64); teams.len()];
+            for g in 0..games {
+                let (h, a) = pair(g);
+                opp[h].0 += q[a];
+                opp[h].1 += 1.0;
+                opp[a].0 += q[h];
+                opp[a].1 += 1.0;
+            }
+            let d: Vec<f64> =
+                (0..teams.len()).filter(|&t| opp[t].1 > 0.0).map(|t| q[t] - opp[t].0 / opp[t].1).collect();
+            let dm = d.iter().sum::<f64>() / d.len().max(1) as f64;
+            let dsd = (d.iter().map(|x| (x - dm).powi(2)).sum::<f64>() / d.len().max(1) as f64).sqrt();
+            println!(
+                "teams' starters overall against their opponents' in the games played: sd {dsd:.2} ({} teams)",
+                d.len()
+            );
+        }
         q.sort_by(|a, b| a.total_cmp(b));
         let m = q.iter().sum::<f64>() / q.len().max(1) as f64;
         let sd = (q.iter().map(|x| (x - m).powi(2)).sum::<f64>() / q.len().max(1) as f64).sqrt();
@@ -2812,7 +2878,220 @@ fn main() {
             );
         }
     }
+    // The NFL's clubs, how far apart and how lucky (logic lane L1, champions
+    // who repeat): each club's strength in points a game from the margins
+    // (`team_ratings`), the games' own luck about it, and how often the
+    // stronger club wins by the fitted spread, against nflverse 1999-2024
+    // (`nfl_history.json` parity and closing lines). Real luck is about each
+    // season's ratings, so it also holds the season's injuries and form.
+    if level == Level::NFL {
+        let h: Value = serde_json::from_str(include_str!("../../../../data/real-world/nfl_history.json")).unwrap();
+        let p = &h["parity"];
+        let margins: Vec<(usize, usize, f64)> = results
+            .iter()
+            .enumerate()
+            .map(|(g, r)| {
+                let (h, a) = pair(g);
+                (h, a, (r.stats.score[0] - r.stats.score[1]) as f64)
+            })
+            .collect();
+        let (r, home, luck) = team_ratings(&margins, teams.len());
+        // The fit's degrees of freedom put back, as in the real one.
+        let (m, n) = (margins.len() as f64, teams.len() as f64);
+        let luck = if m > n + 1.0 { luck * (m / (m - n)).sqrt() } else { luck };
+        let mut v: Vec<f64> = r.clone();
+        v.sort_by(|a, b| b.total_cmp(a));
+        let rsd = (v.iter().map(|x| x * x).sum::<f64>() / v.len().max(1) as f64).sqrt();
+        // The fitted ratings carry each club's own games' noise.
+        let per_team = 2.0 * margins.len() as f64 / teams.len().max(1) as f64;
+        let true_sd = (rsd * rsd - luck * luck / per_team.max(1.0)).max(0.0).sqrt();
+        println!("{:<28} {:>9} {:>9}", "NFL clubs (nflverse 99-24)", "engine", "real");
+        row("clubs' strength sd (points)", true_sd, p["true_strength_sd"].as_f64());
+        row("a game's own luck (sd)", luck, p["game_sd_about_srs"].as_f64());
+        row("strength over luck", true_sd / luck.max(1e-9), None);
+        row("home edge (fitted)", home, p["home_edge_fitted"].as_f64());
+        if v.len() > 3 {
+            println!(
+                "  clubs' strength: best {:+.1}, 2nd {:+.1}, 4th {:+.1}, median {:+.1}, worst {:+.1}",
+                v[0],
+                v[1],
+                v[3],
+                v[v.len() / 2],
+                v[v.len() - 1]
+            );
+        }
+        // The favourite by the fitted spread against the closing line's.
+        let fav = &h["betting_lines"]["favorite_win_rate_by_spread"];
+        let bins = [("0_2.5", 0.0, 2.75), ("3_3.5", 2.75, 3.75), ("4_6.5", 3.75, 6.75), ("7_9.5", 6.75, 9.75)];
+        let bins = bins.into_iter().chain([("10_13.5", 9.75, 13.75), ("14_plus", 13.75, f64::MAX)]);
+        for (key, lo, hi) in bins {
+            let (mut n, mut won) = (0.0f64, 0.0f64);
+            for &(hh, a, m) in &margins {
+                let e = r[hh] - r[a] + home;
+                if e.abs() >= lo && e.abs() < hi && m != 0.0 {
+                    n += 1.0;
+                    won += f64::from(u8::from((m > 0.0) == (e > 0.0)));
+                }
+            }
+            if n > 0.0 {
+                row(&format!("favourite wins, {key}"), won / n, fav[key]["fav_win"].as_f64());
+            }
+        }
+        // How the two sides' points move together. Real scores are near
+        // independent (-0.034), and after each club's offense and defense
+        // the two sides' luck in a game barely moves together (0.041): a
+        // game's luck is the two sides' luck added. Where it moves together
+        // it cancels in the margin, and the stronger club wins more often.
+        let corr = |x: &[f64], y: &[f64]| {
+            let n = x.len().max(1) as f64;
+            let (mx, my) = (x.iter().sum::<f64>() / n, y.iter().sum::<f64>() / n);
+            let c = x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum::<f64>();
+            let vx = x.iter().map(|a| (a - mx).powi(2)).sum::<f64>();
+            let vy = y.iter().map(|b| (b - my).powi(2)).sum::<f64>();
+            c / (vx * vy).sqrt().max(1e-9)
+        };
+        let sd = |x: &[f64]| {
+            let n = x.len().max(1) as f64;
+            let m = x.iter().sum::<f64>() / n;
+            (x.iter().map(|t| (t - m).powi(2)).sum::<f64>() / n).sqrt()
+        };
+        // A side's points in quarters `q0..q1` (the fourth with overtime).
+        let part = |r: &afm_engine::game::GameResult, k: usize, q0: usize, q1: usize| -> f64 {
+            if q1 >= 4 {
+                let before: i32 = r.stats.quarters.iter().take(q0).map(|q| q[k]).sum();
+                (r.stats.score[k] - before) as f64
+            } else {
+                r.stats.quarters.iter().skip(q0).take(q1 - q0).map(|q| q[k] as f64).sum()
+            }
+        };
+        let fit = |q0: usize, q1: usize| {
+            let sc: Vec<(usize, usize, f64, f64)> = results
+                .iter()
+                .enumerate()
+                .map(|(g, r)| {
+                    let (h, a) = pair(g);
+                    (h, a, part(r, 0, q0, q1), part(r, 1, q0, q1))
+                })
+                .collect();
+            points_ratings(&sc, teams.len())
+        };
+        let (h_pts, a_pts): (Vec<f64>, Vec<f64>) =
+            results.iter().map(|r| (r.stats.score[0] as f64, r.stats.score[1] as f64)).unzip();
+        let total: Vec<f64> = h_pts.iter().zip(&a_pts).map(|(x, y)| x + y).collect();
+        let one: Vec<f64> = h_pts.iter().chain(&a_pts).copied().collect();
+        row("two sides' points, corr", corr(&h_pts, &a_pts), p["points_corr_home_away"].as_f64());
+        row("game total sd", sd(&total), p["game_total_sd"].as_f64());
+        row("one side's points sd", sd(&one), p["side_points_sd"].as_f64());
+        let (o, dd, left) = fit(0, 4);
+        let (lh, la): (Vec<f64>, Vec<f64>) = left.iter().cloned().unzip();
+        let lucks: Vec<f64> = lh.iter().chain(&la).copied().collect();
+        row("  luck on the two sides, corr", corr(&lh, &la), p["luck_corr_home_away"].as_f64());
+        let dof = if m > n + 1.0 { (m / (m - n)).sqrt() } else { 1.0 };
+        row("  one side's luck sd", sd(&lucks) * dof, p["side_luck_sd"].as_f64());
+        row("  offense against points given up", corr(&o, &dd), p["offense_against_allowed_corr"].as_f64());
+        // Quarter by quarter: in real games one side's points in a quarter
+        // come out of the other's (the ball and the clock are shared), so
+        // the two sides' luck pulls apart in each of the first three.
+        let real_q = &p["quarter_luck_corr"];
+        for q in 0..4 {
+            let (_, _, left) = fit(q, q + 1);
+            let (lh, la): (Vec<f64>, Vec<f64>) = left.iter().cloned().unzip();
+            row(&format!("  quarter {} luck, corr", q + 1), corr(&lh, &la), real_q[q].as_f64());
+        }
+        // Where the next drive starts (yards to the goal) after a kickoff
+        // and after a punt: real 2025 69.1 and 76.5 (nflverse), before 2024
+        // the same. A start after a score far ahead of the one after a punt
+        // gives each score a share of the other side's next drive.
+        let scrim = |k: &PlayType| {
+            matches!(
+                k,
+                PlayType::Pass
+                    | PlayType::Run
+                    | PlayType::Sack
+                    | PlayType::Scramble
+                    | PlayType::Kneel
+                    | PlayType::Spike
+                    | PlayType::Punt
+                    | PlayType::FieldGoal
+            )
+        };
+        let (mut after_ko, mut after_punt) = (Vec::new(), Vec::new());
+        for r in &results {
+            let pl = &r.stats.plays;
+            for (i, x) in pl.iter().enumerate() {
+                if !matches!(x.kind, PlayType::Kickoff | PlayType::Punt) {
+                    continue;
+                }
+                if let Some(n) = pl[i + 1..].iter().find(|n| scrim(&n.kind)).filter(|n| n.offense != x.offense) {
+                    if x.kind == PlayType::Kickoff { &mut after_ko } else { &mut after_punt }.push(n.yardline_100);
+                }
+            }
+        }
+        let mean = |x: &[f64]| x.iter().sum::<f64>() / x.len().max(1) as f64;
+        row("drive start after a kickoff", mean(&after_ko), p["start_after_kickoff_2025"].as_f64());
+        row("  its sd", sd(&after_ko), p["start_after_kickoff_sd_2025"].as_f64());
+        row("drive start after a punt", mean(&after_punt), p["start_after_punt_2025"].as_f64());
+        // AFM_SCORES=<file>: every game's two scores by half and through
+        // three quarters, drives, plays, turnovers and yards, for a closer
+        // read beside nflverse's games.
+        if let Ok(f) = std::env::var("AFM_SCORES") {
+            let mut out = String::from("home,away,hp,ap,h1,a1,h3,a3,dh,da,ph,pa,ot,toh,toa,yh,ya\n");
+            for (g, r) in results.iter().enumerate() {
+                let (h, a) = pair(g);
+                let q = |n: usize, k: usize| r.stats.quarters.iter().take(n).map(|q| q[k]).sum::<i32>();
+                let t = &r.stats.team;
+                out += &format!(
+                    "{h},{a},{},{},{},{},{},{},{},{},{},{},{},{},{},{:.0},{:.0}\n",
+                    r.stats.score[0],
+                    r.stats.score[1],
+                    q(2, 0),
+                    q(2, 1),
+                    q(3, 0),
+                    q(3, 1),
+                    t[0].drives,
+                    t[1].drives,
+                    t[0].plays,
+                    t[1].plays,
+                    r.stats.overtime as u8,
+                    t[0].turnovers,
+                    t[1].turnovers,
+                    t[0].yards,
+                    t[1].yards
+                );
+            }
+            std::fs::write(&f, out).unwrap();
+        }
+        // AFM_PLAYLOG=<file>: every play's quarter, clock, side, spot, kind
+        // and the score before it, for the drives and quarters read.
+        if let Ok(f) = std::env::var("AFM_PLAYLOG") {
+            use std::fmt::Write as _;
+            let mut out = String::from("game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa\n");
+            for (g, r) in results.iter().enumerate() {
+                let (h, a) = pair(g);
+                for pl in &r.stats.plays {
+                    let _ = writeln!(
+                        out,
+                        "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{}",
+                        pl.quarter,
+                        pl.clock,
+                        pl.offense,
+                        pl.down,
+                        pl.yardline_100,
+                        pl.kind,
+                        pl.yards,
+                        pl.touchdown as u8,
+                        pl.turnover as u8,
+                        pl.safety as u8,
+                        pl.score[0],
+                        pl.score[1]
+                    );
+                }
+            }
+            std::fs::write(&f, out).unwrap();
+        }
+    }
     if level == Level::HS {
+        hs_season_spread(&results, &pair, teams.len());
         hs_lines(&results);
         hs_kicks(&results);
     }
@@ -3379,6 +3658,58 @@ fn hs_real_sums(v: &Value) -> [f64; HS_LINE] {
 /// close games (8 or less, both teams) and every game (both teams). The
 /// drive ends are the ones MaxPreps can count (touchdowns, field goal
 /// tries, punts and giveaways); it keeps no drives.
+/// Each team's season as the read counts it (lane HS5, `hs_games.json`,
+/// `season_spread_11_man`: 56 random 11-player teams of MaxPreps' 2026
+/// season): the mean margin of its games, how far apart those stand from
+/// team to team, and that spread with a game's luck taken out (each team's
+/// games' variance over their number, averaged). Teams with 5 or more
+/// games, as the read keeps them.
+fn hs_season_spread(results: &[afm_engine::game::GameResult], pair: &dyn Fn(usize) -> (usize, usize), teams: usize) {
+    let mut by: Vec<Vec<f64>> = vec![Vec::new(); teams];
+    for (g, r) in results.iter().enumerate() {
+        let (h, a) = pair(g);
+        let m = (r.stats.score[0] - r.stats.score[1]) as f64;
+        by[h].push(m);
+        by[a].push(-m);
+    }
+    let season: Vec<(f64, f64)> = by
+        .iter()
+        .filter(|v| v.len() >= 5)
+        .map(|v| {
+            let n = v.len() as f64;
+            let mu = v.iter().sum::<f64>() / n;
+            (mu, v.iter().map(|x| (x - mu).powi(2)).sum::<f64>() / n / n)
+        })
+        .collect();
+    if season.len() < 3 {
+        return;
+    }
+    let n = season.len() as f64;
+    let mu = season.iter().map(|s| s.0).sum::<f64>() / n;
+    let seen = (season.iter().map(|s| (s.0 - mu).powi(2)).sum::<f64>() / n).sqrt();
+    let luck = season.iter().map(|s| s.1).sum::<f64>() / n;
+    let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/hs_games.json")).unwrap();
+    let rs = &real["season_spread_11_man"];
+    let games = by.iter().filter(|v| v.len() >= 5).map(|v| v.len()).sum::<usize>() as f64 / n;
+    println!(
+        "{:<28} {:>9.1} {:>9}",
+        "season margin sd (a team's)",
+        seen,
+        rs["season_margin_sd"].as_f64().map_or(String::new(), |x| format!("{x:.1}"))
+    );
+    println!(
+        "{:<28} {:>9.1} {:>9}",
+        "  with a game's luck out",
+        (seen * seen - luck).max(0.0).sqrt(),
+        rs["season_margin_sd_without_game_luck"].as_f64().map_or(String::new(), |x| format!("{x:.1}"))
+    );
+    println!(
+        "  ({} teams with 5 or more games, {games:.1} games each; a game's luck {:.1} a season)",
+        season.len(),
+        luck.sqrt()
+    );
+}
+
 fn hs_lines(results: &[afm_engine::game::GameResult]) {
     // Winners, losers, by 8 or less, 9 to 27, 28 or more, every game.
     let mut acc = [[0.0f64; HS_LINE]; 6];
