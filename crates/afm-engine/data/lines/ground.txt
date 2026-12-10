@@ -414,3 +414,32 @@ His dad played college ball. He's been around it his whole life.
 Football runs in the family: his dad played in college.
 His dad played in college, so he's been coached at home since he was little.
 His father played college ball, so he's heard it all at the dinner table.
+
+# Your coaching tree calls (national recruiting lane NR3,
+# `world/ground/tree.rs`): a man from your tree who coaches high school now
+# calls you about his kids, from wherever he coaches. His first words, said
+# once before the kids he names (one or more, so the line counts nobody).
+# ground.tree.player: a former player of yours. ground.tree.coach: a man
+# who learned the job under you, or your own mentor.
+#
+# Facts: you (your last name).
+
+@key ground.tree.player
+Coach {you}, you're the first call I made.
+Coach, you always told us to call you first. So I'm calling you first.
+Coach {you}, it's been too long. I've got something for you before anybody else gets it.
+Coach, I learned what a player looks like from you. Listen to this.
+Coach, nobody else has heard this yet. I wanted it to be you.
+Coach, I still go by what you taught us. Trust me on this.
+Coach {you}, you took a chance on me once. Take a look at what I've got.
+Coach, it's your old player. For once I'm the one with something for you.
+
+@key ground.tree.coach
+Coach {you}, before I call anybody else, I'm calling you.
+Coach, you taught me to call you first. So here I am.
+Coach {you}, I've got something you'll want, and nobody else has it yet.
+Coach, I'd want somebody to do this for me. You're my first call.
+Coach, you know I don't call unless it's real. This is real.
+Coach {you}, I've been doing this long enough to know. Listen.
+Coach, I know what you look for. This belongs on your board.
+Coach {you}, it's been a while. I didn't want you hearing this from somebody else.

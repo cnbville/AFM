@@ -69,6 +69,9 @@ pub enum How {
     /// You picked him out yourself, in person (a school's weight room, your
     /// camp's stations: lane G5's scenes).
     Seen,
+    /// A man from your coaching tree called you about him, wherever he
+    /// coaches (lane NR3, `tree.rs`).
+    Tree,
 }
 
 impl How {
@@ -84,6 +87,7 @@ impl How {
             How::Paper => "paper",
             How::Player => "player",
             How::Seen => "seen",
+            How::Tree => "tree",
         }
     }
 
@@ -99,6 +103,7 @@ impl How {
             How::Paper => "the paper",
             How::Player => "one of your players, from back home",
             How::Seen => "you saw him yourself",
+            How::Tree => "a call from your coaching tree",
         }
     }
 }
@@ -611,7 +616,7 @@ fn truth(w: &World, i: usize) -> Vec<String> {
 
 /// His words about a kid on his list: a projection says why in his own
 /// voice before the claim (lane DL1).
-fn list_words(
+pub(crate) fn list_words(
     w: &mut World,
     i: usize,
     said: &Said,

@@ -562,7 +562,8 @@ pub(crate) fn on_look(w: &mut World, id: u32, code: u32, kind: Kind, d: Date) {
 
 /// Your seat's ground each day: day one on a new job, promises and pulled
 /// offers as they happen, his kids' seasons on their dates, and on the
-/// first of each month the fade and the warnings.
+/// first of each month your tree's new men (lane NR3), the fade and the
+/// warnings.
 pub(crate) fn day(w: &mut World, d: Date) {
     let Some(prog) = seat_program(w) else { return };
     let you = w.career.as_ref().map_or(0, |c| c.coach);
@@ -572,6 +573,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     word(w, prog, d);
     kids(w, prog, d);
     if d.parts().2 == 1 {
+        tree(w, you, d, true);
         month(w, prog, d);
     }
 }
@@ -636,7 +638,7 @@ fn seed(w: &mut World, prog: usize, you: usize, d: Date) {
             m.keep(Moment { date: d, words, good: true, big: kind == Root::OwnSchool, holds_to: None });
         }
     }
-    tree(w, you, d);
+    tree(w, you, d, false);
     let mut whos: Vec<Who> = w.ground.memories.iter().map(|m| m.who).collect();
     whos.dedup();
     for who in whos {
@@ -649,37 +651,67 @@ fn seed(w: &mut World, prog: usize, you: usize, d: Date) {
 /// mentor and the men who learned under you start Trusted, Home when he
 /// is a loyal man; a former player of yours coaching high school starts
 /// Trusted, one coaching elsewhere or training kids Known.
-fn tree(w: &mut World, you: usize, d: Date) {
+///
+/// `fresh` (lane NR3, the first of each month): your tree grows by itself.
+/// A player you coached who became a coach, a trainer or a 7v7 man since
+/// joins on the same terms, with a line in your recruiting office's
+/// digest; a man on your staff today, a man already on your ground (his
+/// row keeps its own story) and your mentor and the men who learned under
+/// you (day one's, or lane G10's when one leaves your staff) don't.
+fn tree(w: &mut World, you: usize, d: Date, fresh: bool) {
     let yh = Holder::Coach(you as u32);
-    let mut v: Vec<(Who, f32, &str)> = Vec::new();
-    for (c, co) in w.coaches.iter().enumerate() {
-        if c == you || co.retired || co.job.is_none() {
-            continue;
-        }
-        let tie = co.mentor == Some(you) || w.coaches[you].mentor == Some(c);
-        if tie {
-            let pts = if co.personality.loyalty >= 14.0 { TREE_HOME } else { TREE };
-            let words =
-                if co.mentor == Some(you) { "I learned this job from you." } else { "You were always one of mine." };
-            v.push((Who::Coach(c as u32), pts, words));
+    let mut v: Vec<(Who, f32, &str, Option<String>)> = Vec::new();
+    if !fresh {
+        for (c, co) in w.coaches.iter().enumerate() {
+            if c == you || co.retired || co.job.is_none() {
+                continue;
+            }
+            let tie = co.mentor == Some(you) || w.coaches[you].mentor == Some(c);
+            if tie {
+                let pts = if co.personality.loyalty >= 14.0 { TREE_HOME } else { TREE };
+                let words = if co.mentor == Some(you) {
+                    "I learned this job from you."
+                } else {
+                    "You were always one of mine."
+                };
+                v.push((Who::Coach(c as u32), pts, words, None));
+            }
         }
     }
+    let yours = w.coaches.get(you).and_then(|c| c.job).map(|j| j.employer);
     for f in w.formers.list.iter().filter(|f| f.coached_by.contains(&(you as u32))) {
-        match (f.coach, f.life) {
-            (Some(c), _) => {
-                let hs = people::coach_school(w, c as usize).is_some();
-                v.push((Who::Coach(c), if hs { TREE } else { OLD_PLAYER }, "You coached me. I don't forget that."));
+        let who = match (f.coach, f.life) {
+            (Some(c), _) => Who::Coach(c),
+            (None, crate::world::former::Life::Trainer) => Who::Trainer(f.id),
+            (None, crate::world::former::Life::Camp) => Who::SevenOnSeven(f.id),
+            _ => continue,
+        };
+        if fresh {
+            let gone = |c: u32| {
+                w.coaches
+                    .get(c as usize)
+                    .is_none_or(|co| co.retired || co.job.is_none_or(|j| Some(j.employer) == yours))
+            };
+            if f.coach.is_some_and(gone) || w.ground.get(who, yh).is_some() {
+                continue;
             }
-            (None, crate::world::former::Life::Trainer) => {
-                v.push((Who::Trainer(f.id), OLD_PLAYER, "You coached me. I don't forget that."))
-            }
-            (None, crate::world::former::Life::Camp) => {
-                v.push((Who::SevenOnSeven(f.id), OLD_PLAYER, "You coached me. I don't forget that."))
-            }
-            _ => {}
         }
+        let pts = match who {
+            Who::Coach(c) if people::coach_school(w, c as usize).is_some() => TREE,
+            _ => OLD_PLAYER,
+        };
+        let line = fresh.then(|| {
+            let st = w.states.get(f.area as usize).map_or("", |s| s.code.as_str());
+            let now = match who {
+                Who::Coach(_) => format!("He's {} now", people::role(w, who)),
+                Who::Trainer(_) => format!("He trains players in {st} now"),
+                _ => format!("He runs a 7v7 team in {st} now"),
+            };
+            format!("{} played {}. {now}: one more in your coaching tree.", f.name, super::tree::played(w, you, f))
+        });
+        v.push((who, pts, "You coached me. I don't forget that.", line));
     }
-    for (who, pts, words) in v {
+    for (who, pts, words, line) in v {
         let m = w.ground.entry(who, yh, || Memory::new(who, yh, 0.0, d));
         if m.points < pts {
             m.points = pts;
@@ -699,6 +731,22 @@ fn tree(w: &mut World, you: usize, d: Date) {
         if !m.moments.iter().any(|x| x.words == words) {
             m.keep(Moment { date: d, words: words.into(), good: true, big: false, holds_to: None });
         }
+        if let Some(line) = line {
+            post_routine(w, d, line);
+        }
+    }
+}
+
+/// Lane NR3: your coaching tree holds at Known. Your old players and the
+/// men who learned under you call their old coach years later, so time
+/// alone doesn't take a tie of theirs at Known or better below Known; a
+/// grudge he holds still does, and a tie your word broke below it fades
+/// as any other.
+pub(crate) fn tree_floor(m: &Memory, d: Date) -> f32 {
+    if (m.roots.tree || m.roots.old_player) && m.points >= Level::Known.floor() && m.holding(d).is_none() {
+        Level::Known.floor()
+    } else {
+        0.0
     }
 }
 
@@ -1131,7 +1179,8 @@ fn month(w: &mut World, prog: usize, d: Date) {
         let m = &mut w.ground.memories[i];
         // A family keeps its memory for the younger brother (GR62).
         if m.last.days_to(d) > FADE_AFTER && !matches!(m.who, Who::Family(_)) {
-            m.points = (m.points - FADE - FADE_RIVAL * r).max(0.0);
+            let floor = tree_floor(m, d);
+            m.points = (m.points - FADE - FADE_RIVAL * r).max(floor);
         }
     }
     // Levels after the fade, and the warnings for the month ahead.
@@ -1148,6 +1197,11 @@ fn month(w: &mut World, prog: usize, d: Date) {
         let Ok(i) = w.ground.memories.binary_search_by(|m| (m.who, m.holder).cmp(&(who, holder))) else { continue };
         let m = &w.ground.memories[i];
         if lv == Level::Stranger || m.warned == lv as u8 + 1 || matches!(who, Who::Family(_)) {
+            continue;
+        }
+        // Your tree doesn't slip below Known by time (lane NR3).
+        if lv == Level::Known && w.ground.about(who).iter().any(|x| keep.contains(&x.holder) && tree_floor(x, d) > 0.0)
+        {
             continue;
         }
         let r = more(&w.ground, i);
@@ -1365,6 +1419,34 @@ pub(crate) fn post_call_about(w: &mut World, who: Who, d: Date, kid: u32, name: 
     let name = name.to_string();
     let Some(c) = w.career.as_mut() else { return };
     c.desk.fold(m, body, &[kid], |n| if n == 1 { format!("About {name}") } else { format!("About {n} kids") });
+}
+
+/// A man from your coaching tree calls about his kids (lane NR3): one call
+/// naming them all, at his hour, with who he is to you as its why.
+/// `kids` are the kids' player ids and names.
+pub(crate) fn post_tree_call(
+    w: &mut World,
+    who: Who,
+    d: Date,
+    body: Vec<String>,
+    why: Vec<String>,
+    kids: &[(u32, String)],
+) {
+    let subject = match kids {
+        [(_, name)] => format!("About {name}"),
+        _ => format!("About {} kids", kids.len()),
+    };
+    let Some(mut m) = letter(w, who, d, Head::Email, subject, body, 1) else { return };
+    m.why = why;
+    m.ids = kids.iter().map(|k| k.0).collect();
+    m.about = kids.first().map(|k| (0, k.0));
+    m.count = kids.len() as u32;
+    let Some(c) = w.career.as_mut() else { return };
+    if c.desk.has(m.id) {
+        return;
+    }
+    c.desk.mails.push(m);
+    c.desk.mails.sort_by_key(|m| (m.date, m.minute));
 }
 
 /// The letter `post` files, or none when you have no desk.

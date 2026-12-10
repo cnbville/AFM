@@ -191,7 +191,7 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 |---|---|---|---|
 | In-state searches | Coaching searches weigh coaches already in the state, sized to real FBS head coach hires (8.4% from another school in the same state; the world 4.3%), measured with `family_check` on a new seed | Not started | Nothing |
 | Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Not started | Nothing |
-| Sitting head coaches | Trace why only 27% of new FBS head coaches were sitting head coaches (real 49%) | Not started | Nothing |
+| Searches that read interest | Every college and NFL search reads each man's likely interest before it calls him and skips a clear step down unless his seat is hot or he is out of work; a head job's short list draws from the men it is a step up for. Agreed 2026-12-10 (`docs/trials/sitting-head-coaches.md`). Measured with `family_check` on seed 529 against real (49% of new FBS head coaches were head coaches) | Not started | The offer bar; not beside in-state searches |
 | The offer bar | A smooth fall in place of the cliff at a pull of 0.03 in `staff::weigh_offer`, measured on a world | Not started | Not beside in-state searches |
 
 ## 11. Draft and recruiting items
@@ -250,11 +250,11 @@ Each was agreed with its design and is written only as a "Not built" note.
 
 ## 15. Started, not merged (so nobody starts them twice)
 
-- World measures: HS5 (thread), the January portal fix (thread), DL6 and NR15 "before" read (thread).
+- World measures: the January portal fix (thread), DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
 - L7 updates (PR 940).
 - New lanes of 2026-12-09: Just-met bonds dropped (PR 938), the schedule in a program's name (PR 943). New minor bugs (thread).
 
 ## 16. Checked and built (where `CLAUDE.md` reads otherwise)
 
-Talk negotiation NG1-NG6 (#546, #567). Progression, both designs (#456 to #518). Live talks N0-N7. Every Ground lane (G1a-G11b, S1-S8). Hands-on J1-J24. Coach life CL1-CL7 and CS1. Value model VM0-VM3. High school HS1-HS4. The 2026-12-08 engine gaps list, except the open pull requests above.
+Talk negotiation NG1-NG6 (#546, #567). Progression, both designs (#456 to #518). Live talks N0-N7. Every Ground lane (G1a-G11b, S1-S8). Hands-on J1-J24. Coach life CL1-CL7 and CS1. Value model VM0-VM3. High school HS1-HS4, and HS5 measured on a world (#972). The 2026-12-08 engine gaps list, except the open pull requests above.

@@ -445,6 +445,9 @@ fn asked() -> Vec<String> {
     // A teller names the projection (lane DL1, ground.txt): the openers and
     // every reason.
     v.extend(crate::world::ground::projection::PARTS.iter().map(|k| k.to_string()));
+    // Your coaching tree calls (lane NR3, ground.txt): his first words.
+    v.push("ground.tree.player".into());
+    v.push("ground.tree.coach".into());
     v
 }
 

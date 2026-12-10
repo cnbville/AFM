@@ -31,6 +31,9 @@
 //! Lane DL1 (the developer's loop): people name the projection
 //! (`projection`): every teller reads a kid two ways, what he is and what
 //! he'll be, and says why when he claims the second.
+//! Lane NR3 (national recruiting): your coaching tree (`tree`): your old
+//! players and the men who learned under you call you about their kids
+//! from wherever they coach, and the tree grows by itself.
 //!
 //! The store is sparse: only your seat's holders (your program, you and
 //! your staff's men) keep memories, and only with people someone has dealt
@@ -56,6 +59,7 @@ pub mod scenes;
 pub mod staff;
 pub mod standing;
 pub mod stores;
+pub mod tree;
 pub mod week;
 pub mod window;
 pub mod word;
@@ -241,7 +245,8 @@ pub(crate) fn unit(seed: u32, parts: &[u64]) -> f64 {
 }
 
 /// Your seat's ground each day: standing (lane G1b), then word on its way,
-/// moves on the coaching carousel, and the older stores folded in.
+/// moves on the coaching carousel, your tree's calls (lane NR3), and the
+/// older stores folded in.
 pub(crate) fn day(w: &mut crate::world::World, d: crate::calendar::Date) {
     standing::day(w, d);
     if w.ground.off || standing::seat_program(w).is_none() {
@@ -249,6 +254,7 @@ pub(crate) fn day(w: &mut crate::world::World, d: crate::calendar::Date) {
     }
     word::day(w, d);
     jobs::day(w, d);
+    tree::day(w, d);
     staff::day(w, d);
     favors::day(w, d);
     stores::sync(w);
