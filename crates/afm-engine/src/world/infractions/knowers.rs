@@ -902,7 +902,7 @@ fn report(w: &World, a: &Act) -> Option<(Level, Option<usize>, String)> {
             )
         }
         R::CapEvasion => format!("Reports: {place} paid past the cap through a side deal."),
-        _ => format!("Reports: {place} broke the rules on {}.", book::rule(a.rule).name.to_lowercase()),
+        _ => format!("Reports: {place} broke the rules on {}.", crate::text::lower(book::rule(a.rule).name)),
     };
     Some((level, prog, text))
 }
