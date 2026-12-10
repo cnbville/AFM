@@ -148,7 +148,13 @@ pub fn derived(w: &World, who: Who, holder: Holder) -> f32 {
         (Who::Coach(c), Holder::Program(p)) => match people::coach_school(w, c as usize) {
             Some((h, Role::HeadCoach)) => program_part(w, p as usize, h),
             Some((h, _)) => SAT_IN * program_part(w, p as usize, h),
-            None => 0.0,
+            // A junior college coach knows the staffs that took his kids
+            // (lane NR4): his kids on the program's roster now.
+            None => match people::juco_of(w, c as usize) {
+                Some((j, Role::HeadCoach)) => super::movers::pipeline_points(w, p as usize, j),
+                Some((j, _)) => SAT_IN * super::movers::pipeline_points(w, p as usize, j),
+                None => 0.0,
+            },
         },
         (Who::Coach(c), Holder::Coach(k)) => coach_part(w, c, k),
         // A counselor knows the programs his kids went to and stayed in.
@@ -1456,7 +1462,7 @@ fn letter(w: &World, who: Who, d: Date, head: Head, subject: String, body: Vec<S
     let from = people::name(w, who);
     let role = people::role(w, who);
     let school = people::school(w, who);
-    let org = school.map_or_else(String::new, |h| w.school_name(h).to_string());
+    let org = people::org(w, who).unwrap_or_default();
     let you = crate::world::folk::scene::your_name(w);
     let (from, role, org, org_line, sign) = match head {
         Head::Memo => (

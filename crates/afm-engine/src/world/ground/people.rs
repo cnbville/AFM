@@ -250,6 +250,29 @@ pub fn coach_school(w: &World, c: usize) -> Option<(usize, Role)> {
     }
 }
 
+/// The junior college a coach works at now, and his role there (national
+/// recruiting lane NR4).
+pub fn juco_of(w: &World, c: usize) -> Option<(usize, Role)> {
+    let j = w.coaches.get(c)?.job?;
+    match j.employer {
+        Employer::College(p) if w.programs.get(p).is_some_and(|p| p.division == Division::JUCO) => Some((p, j.role)),
+        _ => None,
+    }
+}
+
+/// Where he works, in words for a letter's heading: his high school, his
+/// junior college or his prep school (lane NR4); None for the rest.
+pub fn org(w: &World, who: Who) -> Option<String> {
+    if let Some(h) = school(w, who) {
+        return Some(w.school_name(h).to_string());
+    }
+    match who {
+        Who::Coach(c) => juco_of(w, c as usize).map(|(p, _)| w.program_name(p).to_string()),
+        Who::Prep(k) => PREPS.get(k as usize).map(|p| p.0.to_string()),
+        _ => None,
+    }
+}
+
 /// His kind.
 pub fn kind(w: &World, who: Who) -> Kind {
     match who {
