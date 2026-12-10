@@ -150,9 +150,8 @@ async function verInstall(b, now) {
   updating = true;
   updateBar(`<b>Installing ${esc(b.version)}…</b><small id="upmb"></small>`);
   const stop = await T.event.listen("version-progress", (ev) => {
-    const { got, total } = ev.payload || {};
-    const el = $("#upmb");
-    if (el && total) el.textContent = `${Math.round(got / 1e6)} of ${Math.round(total / 1e6)} MB`;
+    const el = $("#upmb"), t = updateSize(ev.payload);
+    if (el && t) el.textContent = t;
   }).catch(() => () => {});
   try {
     await api("update_pin_set", { version: b.version, from: now });

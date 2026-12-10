@@ -92,21 +92,24 @@ pub fn xyac_features(air: f64, sep: f64, man: bool, middle: bool) -> [f64; XYAC_
 
 /// The YAC model's weights by level, from `xyards_fit -- 600` (2026-11-04,
 /// refitted 2026-11-07 after minor bugs batch 9, 2026-11-21 with lanes
-/// SF10, SF9b and EG6, 2026-11-22 with lane EG7 and 2026-12-08 with the
+/// SF10, SF9b and EG6, 2026-11-22 with lane EG7, 2026-12-08 with the
 /// throw's miss lane (the old weights read 0.03 to 0.15 yards a catch more
-/// than the catches went: FBS 6.05 against 5.94); the NFL's 27,559 catches
-/// went 4.54 yards after the catch, the fit 4.54, the old weights 4.57).
+/// than the catches went: FBS 6.05 against 5.94) and 2026-12-09 when air
+/// yards became where the target stood and yards after the catch run from
+/// his spot (engine gaps item 26; the old weights read 0.14 yards a catch
+/// short at high school to 0.06 over at FBS); the NFL's 26,203 catches went
+/// 4.43 yards after the catch, the fit 4.43, the old weights 4.44).
 pub const XYAC: [[f64; XYAC_TERMS]; 5] = [
     // High school.
-    [0.7520, 2.4998, 0.3970, 2.2272, 1.4484, 0.9986, -0.2138],
+    [0.7304, 2.4801, 0.1703, 1.3577, 1.5391, 1.1050, -0.4958],
     // FBS.
-    [0.3005, 2.8422, 1.1850, 1.5832, 1.4589, 0.5074, -0.3070],
+    [0.1358, 3.1117, 1.0223, 2.0392, 1.4178, 0.8952, -0.0386],
     // FCS.
-    [0.6459, 3.0842, 0.9313, 1.7141, 1.4341, 0.6915, -0.2354],
+    [0.4188, 3.3001, 1.2162, 1.7447, 1.4116, 0.9908, 0.0092],
     // Small colleges.
-    [0.7514, 3.2886, 0.4769, 1.5194, 1.3977, 0.5104, 0.1528],
+    [0.6743, 3.3220, 0.6305, 1.0882, 1.3747, 0.8695, 0.2597],
     // NFL.
-    [-0.7933, 2.9627, 0.7666, 1.8847, 1.3514, 0.3017, 0.0925],
+    [-0.7402, 3.3512, 0.5076, 1.8813, 1.2979, 0.6451, 0.0600],
 ];
 
 /// Expected yards after the catch, never below zero.
