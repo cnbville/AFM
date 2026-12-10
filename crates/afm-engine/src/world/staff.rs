@@ -2443,6 +2443,24 @@ fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<
 /// finished run lasts a median four seasons. Proposed, not confirmed.
 const FBS_FIRE: f64 = 0.7;
 
+/// What firing head coach `c` costs program `p` in `year`: his buyout, and
+/// the money it would come from (the athletic budget and the boosters'
+/// collective). The review reads them (`college_review`), and so does your
+/// boss's leverage in a talk (leverage lane LV5).
+pub(crate) fn fire_cost(w: &World, p: usize, c: usize, year: i32) -> (f64, f64) {
+    let prog = &w.programs[p];
+    let buyout = w.coaches[c].contract.map_or(0.0, |k| k.buyout(year));
+    let money = super::finance::college::athletic_budget(w, p).unwrap_or_else(|| athletic_budget(prog))
+        + prog.collective.boosters();
+    (buyout, money)
+}
+
+/// A buyout against a fifth of the money it comes from: past about 0.2 a
+/// school fires less readily (`college_review`).
+pub(crate) fn fire_share(buyout: f64, money: f64) -> f64 {
+    buyout / (0.2 * money).max(1.0)
+}
+
 /// The athletic director's review of his head coach after the regular
 /// season (trial 4 topic 4). Proposed, not confirmed, in its sizes:
 /// - He reads the last two seasons against what the roster should have won
@@ -2501,9 +2519,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         _ => 0.0,
     };
     let direction = 0.5 * roster_dir + 0.5 * class_dir;
-    let buyout = coach.contract.map_or(0.0, |k| k.buyout(year));
-    let money = super::finance::college::athletic_budget(w, p).unwrap_or_else(|| athletic_budget(prog))
-        + prog.collective.boosters();
+    let (buyout, money) = fire_cost(w, p, c, year);
     let expired = coach.contract.is_some_and(|k| k.through <= year);
     let sd = clamp(0.06 - 0.003 * (judgement - 10.0), 0.02, 0.1);
     let mut read = -(1.5 * last + 0.7 * before) + w.rng.normal(0.0, sd);
@@ -2549,7 +2565,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         Division::FCS => 0.5,
         _ => 0.35,
     };
-    p_fire *= clamp(1.2 - buyout / (0.2 * money).max(1.0), 0.15, 1.0);
+    p_fire *= clamp(1.2 - fire_share(buyout, money), 0.15, 1.0);
     if contending {
         p_fire = 0.0;
     }
@@ -3431,6 +3447,88 @@ fn his_old_program(w: &World, e: Employer) -> Option<usize> {
         },
         _ => None,
     }
+}
+
+/// A head coach's employer this much bigger than yours (`employer_prestige`)
+/// is a job its man wouldn't leave for yours. Proposed, not confirmed.
+const NAMES_STEP: f64 = 0.05;
+
+/// The names a search for head coach `c`'s job would call who are hotter
+/// than him (`hotness`, every name read as that search reads it, his job's
+/// level's eyes) and would take it: your boss's way out in a talk
+/// (leverage lane LV5), from the searches' own lists (`candidate_pool`).
+/// At a college: head coaches at his level or a level down whose own job
+/// is no bigger, his level's coordinators, an FBS job also the NFL's
+/// coordinators, and men out of work who held a job like it
+/// (`out_of_work`). At the NFL: every coordinator, its own head coaches out
+/// of work and the FBS head coaches. At a high school: the state's other
+/// head coaches whose school is no bigger. Their count and the hottest
+/// two, hottest first. None for a man who isn't a head coach, or in
+/// another league.
+pub(crate) fn hotter_names(w: &World, c: usize) -> Option<(usize, Vec<usize>)> {
+    let job = w.coaches.get(c)?.job?;
+    if job.role != Role::HeadCoach {
+        return None;
+    }
+    let ours = employer_prestige(w, job.employer);
+    let no_bigger = |e: Employer| employer_prestige(w, e) <= ours + NAMES_STEP;
+    let mut list: Vec<usize> = Vec::new();
+    match job.employer {
+        Employer::College(p) => {
+            let div = w.programs[p].division;
+            for (q, prog) in w.programs.iter().enumerate() {
+                if q == p || !prog.plays(w.year) {
+                    continue;
+                }
+                let same = prog.division == div;
+                let below = prog.division as usize == div as usize + 1;
+                if let Some(h) = prog.head_coach
+                    && (same || below)
+                    && no_bigger(Employer::College(q))
+                {
+                    list.push(h);
+                }
+                if same {
+                    list.extend([prog.oc, prog.dc].into_iter().flatten());
+                }
+            }
+            if div == Division::FBS {
+                list.extend(w.nfl.iter().flat_map(|t| [t.oc, t.dc]).flatten());
+            }
+            list.extend(out_of_work(w, Role::HeadCoach, div, &HashSet::new()));
+            list.retain(|&k| !barred(w, k));
+        }
+        Employer::Nfl(_) => {
+            list.extend(w.nfl.iter().flat_map(|t| [t.oc, t.dc]).flatten());
+            list.extend(live_where(w, |x| {
+                x.job.is_none()
+                    && !x.retired
+                    && x.age < 66
+                    && x.history.iter().any(|s| matches!(s.employer, Employer::Nfl(_)) && s.role == Role::HeadCoach)
+            }));
+            list.extend(w.programs.iter().filter(|p| p.division == Division::FBS).filter_map(|p| p.head_coach));
+        }
+        Employer::HighSchool(s) => {
+            let state = w.high_schools[s].state;
+            list.extend(
+                w.states[state]
+                    .schools
+                    .iter()
+                    .filter(|&&h| h != s && no_bigger(Employer::HighSchool(h)))
+                    .filter_map(|&h| w.high_schools[h].coach),
+            );
+        }
+        Employer::Other(_) => return None,
+    }
+    list.retain(|&k| k != c);
+    list.sort_unstable();
+    list.dedup();
+    // Every name as the search for his job would see it (`employer_seen`),
+    // his own too.
+    let reader = employer_seen(w, job.employer);
+    let mine = hotness(w, c, reader);
+    let hotter: Vec<usize> = list.into_iter().filter(|&k| hotness(w, k, reader) > mine).collect();
+    Some((hotter.len(), hottest(w, &hotter, 2, reader)))
 }
 
 fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usize]) -> Vec<usize> {
