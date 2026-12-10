@@ -100,6 +100,7 @@ fn season(w: &mut World, allowed: i32) {
         conference: None,
         division: None,
         points: [240, 12 * allowed.max(0) as u32],
+        share: None,
     });
 }
 

@@ -41,7 +41,9 @@ pub enum GoalKind {
     Clean,
     /// Grades: no player academically ineligible (APR at a college).
     Grades,
-    /// Develop the young players: a patient owner's rebuild.
+    /// Develop the young players: a patient owner's rebuild, judged on the
+    /// young men you start the season with against men their age at the
+    /// level (`develop`).
     Develop,
     /// Fill the stadium.
     Crowds,
@@ -602,7 +604,9 @@ pub(crate) fn why_goal(w: &World, team: Team, g: GoalKind) -> String {
         GoalKind::Recruiting(_) => "The rankings are how the boosters judge a staff in February.".into(),
         GoalKind::Clean => "One arrest in the paper is a week of phone calls for him.".into(),
         GoalKind::Grades => "The academic people report to the board.".into(),
-        GoalKind::Develop => "A rebuild: he wants to see the young players grow.".into(),
+        GoalKind::Develop => {
+            "A rebuild: he wants the young players he gave you to grow faster than young players do elsewhere.".into()
+        }
         GoalKind::Crowds => "Empty seats are lost money, and he counts it.".into(),
         GoalKind::Measure(_) => "It's the bar you agreed with him.".into(),
         GoalKind::Campaign(_) => "He set it the day after signing day.".into(),
@@ -717,6 +721,10 @@ pub fn judge(w: &mut World, team: Team, season: i32) -> Vec<(GoalKind, bool)> {
         goals.iter().map(|g| (g.kind, g.met.unwrap_or_else(|| goal_met(w, team, g.kind, season)))).collect();
     for g in w.folk.goals.iter_mut().filter(|g| g.season == season) {
         g.met = ended.iter().find(|x| x.0 == g.kind).map(|x| x.1);
+    }
+    // The young men's count he judged stays on the board after the review.
+    if goals.iter().any(|g| g.met.is_none() && g.kind == GoalKind::Develop) {
+        super::develop::freeze(w, team, season);
     }
     if fresh {
         let met = ended.iter().filter(|x| x.1).count() as f32;
@@ -1362,6 +1370,8 @@ pub fn meeting_days(w: &World, team: Team, season: i32) -> Option<(Date, Date, D
 /// the last game.
 pub(crate) fn day(w: &mut World, d: Date) {
     let Some(team) = Team::seat(w) else { return };
+    // A develop goal takes the young men you start the season with.
+    super::develop::day(w, team, d);
     let Some(since) = w.folk.mine.since else { return };
     if since.days_to(d) < 20 {
         return;

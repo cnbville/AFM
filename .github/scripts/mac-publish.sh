@@ -15,6 +15,10 @@
 # A job that was dropped from the queue costs nothing: the next one reads the
 # same releases and ends in the same place.
 #
+# The page's latest.json always ends up the same as its build's own: a build's
+# patches (mac-patches.sh) add the list of them to the build's latest.json
+# after the build is published, and this then puts it on the page.
+#
 # Two more jobs, both on the same releases:
 #   3. every finished build gets a manifest of its own, downgrade.json: the
 #      same signed update as its latest.json, but pointing at the app file on
@@ -121,14 +125,40 @@ fi
 title=$(ghw release view app-latest --repo "$worlds" --json name --jq .name 2>/dev/null || true)
 shown=$(printf '%s' "$title" | sed -n 's/.*0\.2\.\([0-9][0-9]*\).*/\1/p')
 shown=${shown:-0}
+
+# The page's latest.json kept the same as its build's own. A build's patches
+# job (mac-patches.sh) adds the list of patches to the build's latest.json
+# after the build's release is made, and another lane's publish can put the
+# build on the page before that: then the page gets the list now.
+sync_manifest() {
+  local d
+  d=$(mktemp -d)
+  if ghw release download app-latest --repo "$worlds" --pattern latest.json --dir "$d/page" 2>/dev/null \
+    && gha release download "app-$shown" --repo "$repo" --pattern latest.json --dir "$d/build" 2>/dev/null \
+    && [ "$(jq -r .version "$d/page/latest.json")" = "0.2.$shown" ] \
+    && [ "$(jq -r .version "$d/build/latest.json")" = "0.2.$shown" ]; then
+    if cmp -s "$d/page/latest.json" "$d/build/latest.json"; then
+      echo "Its latest.json is the build's own."
+    else
+      write ghw release upload app-latest "$d/build/latest.json" --repo "$worlds" --clobber
+      echo "Its latest.json is now the build's own, with the list of patches."
+    fi
+  else
+    echo "Its latest.json could not be compared with the build's own."
+  fi
+  rm -rf "$d"
+}
+
 if at_goal "$shown"; then
-  echo "The downloads page shows build $shown: nothing to do."
+  echo "The downloads page shows build $shown: nothing to do but its latest.json."
+  sync_manifest || echo "The page's latest.json could not be brought up to date this time; the next run tries again."
   exit 0
 fi
 echo "The downloads page shows build $shown: putting build $newest on it."
 
 dl=$(mktemp -d)
-gha release download "app-$newest" --repo "$repo" --dir "$dl"
+gha release download "app-$newest" --repo "$repo" --dir "$dl" \
+  --pattern AFM_universal.dmg --pattern AFM.app.tar.gz --pattern latest.json
 files=("$dl/AFM_universal.dmg")
 [ -f "$dl/AFM.app.tar.gz" ] && [ -f "$dl/latest.json" ] && files+=("$dl/AFM.app.tar.gz" "$dl/latest.json")
 

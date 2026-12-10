@@ -211,6 +211,12 @@ pub struct ProgramSeason {
     /// in an older file (then `totals` has the engine's).
     #[serde(default)]
     pub points: [u32; 2],
+    /// Its record read against who it played (`schedule_share`): the share
+    /// of its division's programs its results say it would beat on a
+    /// neutral field, set at February's book. None in an older file and
+    /// before the book; its plain win share stands in.
+    #[serde(default)]
+    pub share: Option<f64>,
 }
 
 /// A team's season totals from its engine games.
@@ -585,12 +591,20 @@ pub(crate) fn division_scale(d: Division) -> f64 {
 }
 
 /// A season's mark on a program's name, 0 to about 1.45: its level's scale
-/// times 0.2 + 0.8 × its win share, + 0.15 a conference title, + 0.3 a
-/// national title. The same score moves `recent` and the lived half of
-/// `tradition`.
-pub(crate) fn season_score(d: Division, win: f64, conference_title: bool, national_title: bool) -> f64 {
+/// times 0.2 + 0.8 × its share, + 0.15 a conference title, + 0.3 a
+/// national title. The share is its record read against who it played
+/// (`schedule_share`, Cain 2026-12-09): an 11-1 in a weak conference marks
+/// the name less than an 11-1 in a strong one. The same score moves
+/// `recent` and the lived half of `tradition`.
+pub(crate) fn season_score(d: Division, share: f64, conference_title: bool, national_title: bool) -> f64 {
     division_scale(d)
-        * (0.2 + 0.8 * win + if conference_title { 0.15 } else { 0.0 } + if national_title { 0.3 } else { 0.0 })
+        * (0.2 + 0.8 * share + if conference_title { 0.15 } else { 0.0 } + if national_title { 0.3 } else { 0.0 })
+}
+
+/// A recorded season's share: its record read against who it played, or
+/// its plain win share in an older file.
+pub fn season_share(s: &ProgramSeason) -> f64 {
+    s.share.unwrap_or(s.wins as f64 / (s.wins + s.losses).max(1) as f64)
 }
 
 /// Seasons the lived half of the name reads (program fortunes item 1).
@@ -602,8 +616,9 @@ pub const LIVED_SHARE: f64 = 0.5;
 
 /// The lived half of a program's name in `year` (program fortunes item 1,
 /// Cain 2026-11-24): the season scores of its last 20 seasons, `year`'s
-/// first, each weighing half as much seven seasons on. `now` is `year`'s
-/// own score when its book isn't closed yet. A season with no record (the
+/// first, each weighing half as much seven seasons on, each season's share
+/// read against who it played (`season_share`). `now` is `year`'s own
+/// score when its book isn't closed yet. A season with no record (the
 /// spin-up years, a season with no team) reads the program's all-time
 /// part, so the name doesn't jump when recorded history begins.
 pub fn lived(p: &Program, year: i32, now: Option<f64>) -> f64 {
@@ -615,8 +630,12 @@ pub fn lived(p: &Program, year: i32, now: Option<f64>) -> f64 {
             Some(s) => s,
             None => {
                 p.seasons.iter().rev().find(|s| s.year == y).filter(|s| s.wins + s.losses > 0).map_or(p.legacy, |s| {
-                    let win = s.wins as f64 / (s.wins + s.losses) as f64;
-                    season_score(s.division.unwrap_or(p.division), win, s.conference_title, s.national_title)
+                    season_score(
+                        s.division.unwrap_or(p.division),
+                        season_share(s),
+                        s.conference_title,
+                        s.national_title,
+                    )
                 })
             }
         };
