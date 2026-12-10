@@ -31,6 +31,7 @@ mod craft;
 mod craft_work;
 mod crowd;
 mod dating;
+mod deal_leverage;
 mod decide;
 mod depth;
 mod develop_goal;

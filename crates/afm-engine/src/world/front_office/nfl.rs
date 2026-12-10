@@ -569,35 +569,47 @@ fn check(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKind) -> Result<
     }
     // Year one's cap number must fit (an extension's new money starts next
     // year), unless sandbox mode lifted your cap.
-    if money::capped(year) && !super::cap_lifted(w, t) {
-        let start = if kind == TalkKind::Extension { year + 1 } else { year };
-        let age = w.people[i].player.age;
-        let deal = money::build(t, money::Kind::Veteran, start, &p.terms(start, age));
-        let hit = deal.cap_hit(start);
-        // An extension frees the old pay for the years it covers; the old
-        // bonus spread stays. Your own expiring player's void years land
-        // on this year's cap when his new deal replaces the old one.
-        let freed = if kind == TalkKind::Extension {
-            w.people[i]
-                .pro
-                .as_ref()
-                .and_then(|c| c.contract.as_ref())
-                .map_or(0.0, |k| k.cap_hit(start) - k.year(start).map_or(0.0, |y| y.proration))
-        } else if kind == TalkKind::ReSign {
-            -pro::void_ahead(w, i)
-        } else {
-            0.0
-        };
-        let room = pro::cap_room(w, t, start) + freed - committed_elsewhere(w, t, i);
-        if hit > room + 1.0 {
-            return Err(format!(
-                "Year one counts {} against the cap and you have {} of room.",
-                super::dollars(hit),
-                super::dollars(room.max(0.0))
-            ));
-        }
+    if let Some((hit, room)) = year_one(w, t, i, p, kind)
+        && hit > room + 1.0
+    {
+        return Err(format!(
+            "Year one counts {} against the cap and you have {} of room.",
+            super::dollars(hit),
+            super::dollars(room.max(0.0))
+        ));
     }
     Ok(())
+}
+
+/// A deal's year-one cap number and your club's room for it, as `check`
+/// reads them (an extension's new money starts next year); None when the
+/// cap doesn't bind (no cap that year, or sandbox mode lifted yours). The
+/// agent's leverage read (lane LV6) reads it too, so his card and your
+/// cap manager say the same.
+pub(crate) fn year_one(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKind) -> Option<(f64, f64)> {
+    let year = w.year;
+    if !money::capped(year) || super::cap_lifted(w, t) {
+        return None;
+    }
+    let start = if kind == TalkKind::Extension { year + 1 } else { year };
+    let age = w.people[i].player.age;
+    let deal = money::build(t, money::Kind::Veteran, start, &p.terms(start, age));
+    let hit = deal.cap_hit(start);
+    // An extension frees the old pay for the years it covers; the old
+    // bonus spread stays. Your own expiring player's void years land on
+    // this year's cap when his new deal replaces the old one.
+    let freed = if kind == TalkKind::Extension {
+        w.people[i]
+            .pro
+            .as_ref()
+            .and_then(|c| c.contract.as_ref())
+            .map_or(0.0, |k| k.cap_hit(start) - k.year(start).map_or(0.0, |y| y.proration))
+    } else if kind == TalkKind::ReSign {
+        -pro::void_ahead(w, i)
+    } else {
+        0.0
+    };
+    Some((hit, pro::cap_room(w, t, start) + freed - committed_elsewhere(w, t, i)))
 }
 
 /// Money already promised in your other standing offers and agreements.
@@ -1382,21 +1394,32 @@ pub fn tag_window(w: &World) -> bool {
     w.year >= 1993 && w.today >= w.dates.tag_window_open && w.today <= w.dates.tag_deadline.date
 }
 
-/// Tags one of your expiring players: "franchise", "exclusive" or "transition".
-pub fn tag(w: &mut World, id: u32, what: &str) -> Result<String, String> {
-    let t = club(w)?;
-    let i = person(w, id)?;
-    if !tag_window(w) {
-        return Err("Tags can only be used in the tag window (two weeks before the deadline).".into());
-    }
+/// Why a club can't tag a player (`tag_bar`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum TagBar {
+    /// He isn't the club's, or his deal doesn't run out.
+    NotExpiring,
+    /// He'd be a restricted free agent: a tender, not a tag.
+    Restricted,
+    /// The club has used this year's tag (of that kind, before 2011).
+    Used,
+    /// The tag, at this price, doesn't fit under the club's cap.
+    Room(f64),
+}
+
+/// Whether club `t` can put tag `what` on player `i`, and its price: the
+/// rules `tag` places it by, read without placing it and whatever the
+/// window (`tag_window`). The agent's leverage read (lane LV6) reads it
+/// too, so his card and your tag button agree.
+pub(crate) fn tag_bar(w: &World, t: usize, i: usize, what: &str) -> Result<f64, TagBar> {
     let year = w.year;
-    let c = w.people[i].pro.as_ref().ok_or("No such pro.")?;
-    let k = c.contract.as_ref().ok_or("He has no contract.")?;
+    let c = w.people[i].pro.as_ref().ok_or(TagBar::NotExpiring)?;
+    let k = c.contract.as_ref().ok_or(TagBar::NotExpiring)?;
     if c.team != Some(t) || k.last_year() >= year {
-        return Err("Only a player whose deal runs out can be tagged.".into());
+        return Err(TagBar::NotExpiring);
     }
     if c.accrued < money::ufa_seasons(year) {
-        return Err("He'd be a restricted free agent: tender him instead.".into());
+        return Err(TagBar::Restricted);
     }
     let used: Vec<money::Kind> = w.clubs[t]
         .roster
@@ -1408,11 +1431,7 @@ pub fn tag(w: &mut World, id: u32, what: &str) -> Result<String, String> {
     let kind = if what == "transition" { money::Kind::Transition } else { money::Kind::Franchise };
     // One tag a club a year from 2011; a franchise and a transition tag before.
     if year >= 2011 && !used.is_empty() || year < 2011 && used.contains(&kind) {
-        return Err(if year >= 2011 {
-            "You've used this year's tag.".into()
-        } else {
-            "You've used this year's tag of that kind.".into()
-        });
+        return Err(TagBar::Used);
     }
     let (f, x, tr) = tag_prices(w, i);
     let price = match what {
@@ -1422,21 +1441,46 @@ pub fn tag(w: &mut World, id: u32, what: &str) -> Result<String, String> {
     };
     let voids = pro::void_ahead(w, i);
     if money::capped(year) && !super::cap_lifted(w, t) && pro::cap_room(w, t, year) < price + voids {
-        return Err(if voids > 0.0 {
-            format!(
-                "The tag counts {} the moment it's placed, and his old deal's void years land {} more on this year's cap with it: you are {} short. Clear room on the cap sheet first.",
-                super::dollars(price),
-                super::dollars(voids),
-                super::dollars(price + voids - pro::cap_room(w, t, year))
-            )
-        } else {
-            format!(
-                "The tag counts {} the moment it's placed: you are {} short. Clear room on the cap sheet first.",
-                super::dollars(price),
-                super::dollars(price - pro::cap_room(w, t, year))
-            )
-        });
+        return Err(TagBar::Room(price));
     }
+    Ok(price)
+}
+
+/// Tags one of your expiring players: "franchise", "exclusive" or "transition".
+pub fn tag(w: &mut World, id: u32, what: &str) -> Result<String, String> {
+    let t = club(w)?;
+    let i = person(w, id)?;
+    if !tag_window(w) {
+        return Err("Tags can only be used in the tag window (two weeks before the deadline).".into());
+    }
+    let year = w.year;
+    let c = w.people[i].pro.as_ref().ok_or("No such pro.")?;
+    c.contract.as_ref().ok_or("He has no contract.")?;
+    let kind = if what == "transition" { money::Kind::Transition } else { money::Kind::Franchise };
+    let price = match tag_bar(w, t, i, what) {
+        Ok(price) => price,
+        Err(TagBar::NotExpiring) => return Err("Only a player whose deal runs out can be tagged.".into()),
+        Err(TagBar::Restricted) => return Err("He'd be a restricted free agent: tender him instead.".into()),
+        Err(TagBar::Used) if year >= 2011 => return Err("You've used this year's tag.".into()),
+        Err(TagBar::Used) => return Err("You've used this year's tag of that kind.".into()),
+        Err(TagBar::Room(price)) => {
+            let voids = pro::void_ahead(w, i);
+            return Err(if voids > 0.0 {
+                format!(
+                    "The tag counts {} the moment it's placed, and his old deal's void years land {} more on this year's cap with it: you are {} short. Clear room on the cap sheet first.",
+                    super::dollars(price),
+                    super::dollars(voids),
+                    super::dollars(price + voids - pro::cap_room(w, t, year))
+                )
+            } else {
+                format!(
+                    "The tag counts {} the moment it's placed: you are {} short. Clear room on the cap sheet first.",
+                    super::dollars(price),
+                    super::dollars(price - pro::cap_room(w, t, year))
+                )
+            });
+        }
+    };
     let deal = money::build(t, kind, year, &{
         let mut x = money::Terms::flat(1, price);
         x.base_guarantee = 1.0;

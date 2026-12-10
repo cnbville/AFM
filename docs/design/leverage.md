@@ -86,7 +86,19 @@ Shared, for every kind (`leverage::respect`). Respect for the head coach is the 
 
 **Your boss** (LV5). Rides on it: your job, your goals, your budget. Decides: him. Your case: your record against his goals and the program's expectations, your hot seat. Your way out: your market (other schools' interest), your buyout. His way out: hot names he could hire, the money to fire you. Clock: the review, the carousel. Say: the president or board, boosters, fans and press. His needs: the budget, the program's name.
 
-**Agents and GMs** (LV6). Rides on it: a deal. Decides: both sides. Case: the client's value against the market at his position; a trade's value both ways. Way out: other teams' interest, cap space around the league, other trade partners. Your way out: other players at the position, your cap. Clock: free agency, tag and trade deadlines, the draft. Say: the client and his family. Needs: the fee, the agent's name.
+**Agents and GMs** (built in LV6, 2026-12-10; `negotiate/leverage.rs`). Rides on it: a deal. Decides: both sides. Read only on a negotiation call, for the man across the desk: the agent (or a pro who handles his own deal, read as his own agent, his words in the first person) and the other club's GM. Every factor reads the number the desk already deals by, so the card says what his answers do.
+- An agent's case: where the market's pay ladder puts his client (`market::market_grade` of the league's read, the view his price is built on: top-five money, one of the better starters, a good starter, a starter, a backup, the minimum), then his number against what the market really pays him (`market::market_apy`, the number `nfl::judge` prices him by).
+- His way out: the other clubs that would bid, counted as the desk counts them (on the market `make_offer` 20 days in, as his claim of other interest; before it a month in for the year his new money starts, as his read of the market); an offer on the table or terms agreed with another club. On an offer sheet his only way out is a sheet the old club can match. A restricted man you tendered has none.
+- Your way out: your depth at his spot (starters ahead of him, a man close behind, or nobody who could start), the franchise tag until its deadline by the tag button's own rules (`nfl::tag_bar`: used this year, no cap room) for a man a club would tag (`market::tag_worthy`, the AI's tag rule), your tender, two or more free agents at his spot about as good, your cap against his number in year one as your cap manager reads it (`nfl::year_one`).
+- The clock: the market opening within a month, the negotiating window, free agency's first week or a month on, camps open, the season under way; an extension with two or more seasons left, or a contract year.
+- Others with a say: what his client wants most besides money (`rooms::top_want`), met or missed at your club as his number already reads it (`nfl::want_fit`).
+- A GM's case: the man the call is about against the AI's own trade rule (`trade::moves`: rebuilding, a backup, asked out, costs more than he's worth), or his club's need at your man's spot (`career::need`: badly at the bar his free agent offers use, a hole at the bar his own words use, set). Just talking: his club's mode and holes.
+- His way out: the other clubs that need the spot, or have a man like yours they'd move. Your way out: your need at his man's spot, other clubs with a man like his they'd move, other buyers for yours, your own reasons to move your man.
+- His needs: his cap room (plenty, tight, at the bars his words use), your clubs' past trades (`deals::margin`'s history and a bluff of yours he caught).
+- The clock: trades closed until the new league year (nothing on the line: he talks about what might work and commits to nothing), the trade deadline within two weeks for the side that needs the deal.
+- His stance: an agent's weak hand makes the case on what his client really does without overselling him and moves toward a number the market backs, an even one trades terms for money, a strong one holds his number; a GM's weak hand is open to a deal, an even one deals value for value, a strong one lets you come to him. His temper or pride colours it. Whether a claim of his is a bluff stays the desk's (his claim line and lies store), never the stance's.
+- A fair challenge: an agent's work is his client and his client's money and guarantees, a GM's his club and its winning; a doubt, a sting or a threat to walk away on them hits home while the deal's numbers back it. A doubt on his word stays as heard.
+- Not read yet (`GAPS.md`): a prospect's agent in the undrafted rush, your own pro's contract in a one-on-one, and a GM's say on a coach or staff hire. Sizes: below the staff's.
 
 **Boosters** (LV7). Rides on it: his gift. Decides: him. Case: your results, his warmth to you. Way out: his other school, NIL instead of buildings. Your way out: other donors. Clock: the drive. Say: the athletic director. Needs: what his money buys.
 
@@ -110,6 +122,16 @@ A coach on your staff (`leverage.rs`):
 - Case: weak at -1 or less, strong at +1 or more. Hand: weak at -1.5 or less, strong at +1.5 or more.
 - A fair challenge: no trust, -0.02 mood for an average man on an item that weighs 1.
 - Respect worn at trust 0.2 or under.
+
+Agents and GMs (`negotiate/leverage.rs`, LV6):
+- His number against what the market pays: up to 5% over +1, up to 15% over 0 (the usual room), up to 30% over -0.5, past it -1.
+- Three or more other clubs that would bid +1 (+0.5 at most for a man the market pays like a backup, nothing for one it pays the minimum, since any club finds another like him), one or two +0.5, none -1. Another club's offer on the table or terms agreed +1.
+- Starters ahead of him at his spot -1, a man within 3 grade points behind him -0.5, nobody who could start +0.5. The tag still open to you -1, the tag gone (deadline passed, used, no room) +0.5, only for a man a club would tag by the AI's own rule (`market::tag_worthy`: a market grade of 80 or more on your club's read, the tag within half again his worth a year). Your tender -1; an offer sheet the old club can match -1. Two or more free agents at his spot within a point of him -0.5. Your cap short of his number in year one -0.5, twice his number or more +0.25.
+- The market opening within 30 days (with a bidder) +0.5; the negotiating window or free agency's first week +0.5, more than 30 days in -0.5, camps or the season -1; an extension with two or more seasons left -0.5, a contract year (with a bidder) +0.5.
+- His client's top want met at your club (0.5 or more) -0.5, missed +0.5.
+- A GM's man he'd keep +1, one reason to move him -0.5, more -1. His need at your man's spot: badly (2.5) -1, a hole (1.2) -0.5, none +1. Three or more other buyers (or two or more sellers of a man within 3 points of yours) +0.5, none -0.5. Your need: badly +1, a hole +0.5, none -0.5; two or more other sellers -0.5; three or more other buyers for your man -0.5; your own reason to move him +0.5.
+- His cap room over 10% +0.25, 3% or under -0.5. Your clubs' past trades worth 500 or more on his chart to your side +0.5; a bluff of yours he caught +0.5. The trade deadline within 14 days +-0.5 for the side that needs the deal.
+- Case and hand at the staff's bars.
 
 ## Lanes
 

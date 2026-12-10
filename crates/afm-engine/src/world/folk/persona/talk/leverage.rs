@@ -14,8 +14,11 @@
 //! `read`; the shared parts (his stance on the card, a fair challenge, his
 //! asks, what he gives up, his wants, the line bank's facts, respect) work
 //! for any kind with a read. Filled so far: a coach on your staff when
-//! you're the head coach. Recruits and transfers keep their offers line
-//! (`stakes::leverage`) until their lane folds it in here.
+//! you're the head coach, and on a negotiation call a pro's agent (or a
+//! pro who handles his own deal) and another club's GM (lane LV6,
+//! `negotiate::leverage`, read from the desk's own deal math). Recruits
+//! and transfers keep their offers line (`stakes::leverage`) until their
+//! lane folds it in here.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
@@ -44,7 +47,7 @@ pub enum Hand {
 }
 
 impl Hand {
-    fn of(sum: f32, bar: f32) -> Hand {
+    pub(crate) fn of(sum: f32, bar: f32) -> Hand {
         if sum <= -bar {
             Hand::Weak
         } else if sum >= bar {
@@ -110,6 +113,9 @@ pub enum Decides {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Leverage {
     pub him: Them,
+    /// Whose rules his stance, his card and a fair challenge follow: a pro
+    /// who handles his own deal is read as his own agent.
+    pub kind: Kind,
     /// What rides on it, in his words ("your job").
     pub stake: String,
     pub decides: Decides,
@@ -208,6 +214,10 @@ pub const REASONS: usize = 3;
 /// What he holds in a talk, or None for a kind not filled yet (the spec's
 /// lanes LV2-LV9). `s` is the talk's scene when there is one.
 pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
+    // A negotiation call: the deal, for the agent and the GM (lane LV6).
+    if let Some(l) = s.and_then(|s| super::super::negotiate::leverage::read(w, s, him)) {
+        return Some(l);
+    }
     match (him, makeup::kind(w, him)) {
         (Them::Coach(c), Kind::Staff) => staff(w, s, c),
         _ => None,
@@ -243,14 +253,23 @@ fn staff(w: &World, s: Option<&Scene>, c: usize) -> Option<Leverage> {
     say(w, case_hand, &mut f);
     needs(w, c, team, &mut f);
     let hand = Hand::of(sum(&f, None), HAND_BAR);
-    Some(Leverage { him: Them::Coach(c), stake, decides: Decides::You, on_the_line, case: case_hand, hand, factors: f })
+    Some(Leverage {
+        him: Them::Coach(c),
+        kind: Kind::Staff,
+        stake,
+        decides: Decides::You,
+        on_the_line,
+        case: case_hand,
+        hand,
+        factors: f,
+    })
 }
 
-fn sum(f: &[Factor], part: Option<Part>) -> f32 {
+pub(crate) fn sum(f: &[Factor], part: Option<Part>) -> f32 {
     f.iter().filter(|x| part.is_none_or(|p| x.part == p)).map(|x| x.by).sum()
 }
 
-fn push(f: &mut Vec<Factor>, part: Part, by: f32, words: impl Into<String>) {
+pub(crate) fn push(f: &mut Vec<Factor>, part: Part, by: f32, words: impl Into<String>) {
     f.push(Factor { part, by, words: words.into() });
 }
 
@@ -606,7 +625,13 @@ impl Leverage {
         let record: Vec<&str> =
             self.factors.iter().filter(|x| x.part == Part::Case).map(|x| x.words.as_str()).collect();
         if !record.is_empty() {
-            out.push(format!("Your record here, as it stands: {}", record.join("; ")));
+            let head = match (self.kind, self.him) {
+                (Kind::Agent, Them::Agent(_)) => "Your client's case, as it stands",
+                (Kind::Agent, _) => "Your case, as it stands",
+                (Kind::Gm, _) => "Where your club stands",
+                _ => "Your record here, as it stands",
+            };
+            out.push(format!("{head}: {}", record.join("; ")));
         }
         let mut good: Vec<&Factor> = self.factors.iter().filter(|x| x.part != Part::Case && x.by > 0.0).collect();
         good.sort_by(|a, b| b.by.total_cmp(&a.by));
@@ -629,6 +654,9 @@ impl Leverage {
     /// How he carries himself, by his hand and whether the stake is on the
     /// line now, coloured by his makeup (never what his hand is).
     pub fn stance(&self, m: &Makeup) -> String {
+        if matches!(self.kind, Kind::Agent | Kind::Gm) {
+            return super::super::negotiate::leverage::stance(self, m);
+        }
         let base = match (self.on_the_line, self.hand) {
             (true, Hand::Weak) => {
                 "Your hand is weak, and you know it. So you own your numbers first, plainly and specifically, with no excuses and without blaming the players, the last staff or the schedule. Then you show him exactly what you'd change: in your scheme, your staff, how you teach, what the film showed you. You ask what he needs from you, and you'd take less to stay: less pay or a short deal. You never lecture him, test him or tell him what he should do: he's the one deciding"
@@ -700,20 +728,30 @@ impl Leverage {
 /// while his case is weak and his job is on the line; his job named as on
 /// the line while it truly is. A challenge his numbers don't back (a man
 /// with no record here has nothing to back it), and any insult, stays as
-/// the ear heard it.
+/// the ear heard it. On a negotiation call (lane LV6) his work is the deal:
+/// an agent's is his client and his client's money and guarantees, a GM's
+/// his club and its winning, and a threat to walk away is fair while the
+/// deal's numbers back it.
 pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
     let Some(l) = lev.filter(|l| l.him == h.on && l.case != Hand::Strong) else { return h.clone() };
     let backed = l.case == Hand::Weak || l.factors.iter().any(|x| x.part == Part::Case && x.by < 0.0);
     let want = |k: u8| wants.get(k as usize).map(|x| x.kind);
-    let work = match h.item {
-        Item::Pride => true,
-        Item::Want(k) => matches!(want(k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme)),
+    let work = match (l.kind, &h.item) {
+        (_, Item::Pride) => true,
+        (Kind::Agent, Item::Friend(_)) => matches!(l.him, Them::Agent(_)),
+        (Kind::Agent, Item::Want(k)) => matches!(want(*k), Some(WantKind::Money | WantKind::Security)),
+        (Kind::Gm, Item::Want(k)) => matches!(want(*k), Some(WantKind::Club | WantKind::Winning)),
+        (_, Item::Want(k)) => matches!(want(*k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme)),
         _ => false,
     };
-    let job = matches!(h.item, Item::Want(k) if want(k) == Some(WantKind::Security));
+    let deal = matches!(l.kind, Kind::Agent | Kind::Gm);
+    let job = !deal && matches!(h.item, Item::Want(k) if want(k) == Some(WantKind::Security));
     let fair = match h.how {
-        How::Doubted if h.item == Item::HisWord => l.case == Hand::Weak && l.on_the_line,
+        // Whether an agent's or a GM's claim is a bluff is the desk's call
+        // (his lies store), not his hand's.
+        How::Doubted if h.item == Item::HisWord => !deal && l.case == Hand::Weak && l.on_the_line,
         How::Doubted | How::Stung => work && backed,
+        How::Threatened if deal => work && backed && l.on_the_line,
         How::Threatened => job && l.on_the_line,
         _ => false,
     };
