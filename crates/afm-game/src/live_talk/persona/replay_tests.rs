@@ -147,6 +147,12 @@ fn script(facet: &str) -> &'static str {
         "recruit_call" => {
             "Hey, it's Coach. How was your game Friday?|We loved your film. What are you looking for in a school?|We'd love to get you on campus for a visit.|Who else is recruiting you hardest right now?|Alright, talk soon."
         }
+        // Cain's three lines to Andreas Jones's call, word for word (talk
+        // arguments, 2026-12-06). `andreas_fbs` is the same call with two
+        // more FBS offers, so line 2 is a lie he catches.
+        "andreas" | "andreas_fbs" => {
+            "I say, quality determines if you play, not age. If you play well camp, you will get a chance|Sounds to me like you're lacking trust that Andreas is ready. I'm promising you a far shot, but you're unranked, i'm the only FBS school that's promising him a spot. I want him at our school but i'm not going to make promises i can't keep|If you rather have your son play for an FCS team instead of an FBS team where's he promised a real change. That's fine by me"
+        }
         // You are the high school coach: the college coach called you.
         "hs_call" => {
             "Hey Coach, good to hear from you. He'll qualify, his grades are fine.|He's a great kid. Shows up early, takes coaching, never a problem.|What's your staff thinking about him?|Thanks for calling, let me know if you need anything else."
@@ -286,6 +292,10 @@ fn open(facet: &str) -> Option<(Game, u32)> {
         }
         "evelyn" => {
             let (g, sid) = rt::unoffered_qb("replay-evelyn");
+            Some((g, sid))
+        }
+        "andreas" | "andreas_fbs" => {
+            let (g, _, sid, ..) = rt::andreas(&format!("replay-{facet}"), facet == "andreas_fbs");
             Some((g, sid))
         }
         "hs_call" => {
@@ -555,6 +565,8 @@ const FACETS: &[&str] = &[
     "recruit_home",
     "recruit_call",
     "evelyn",
+    "andreas",
+    "andreas_fbs",
     "hs_call",
     "sanders",
     "lampkins",

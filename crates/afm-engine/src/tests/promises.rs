@@ -380,7 +380,12 @@ fn a_lie_he_sees_costs_by_how_far_he_believed_you() {
         &mut w,
         crate::world::folk::claims::truth::Lie {
             to: PromiseTo::Player(who),
-            fact: crate::world::folk::claims::Stated { kind: "nil".into(), about: Some(who), value: "1".into() },
+            fact: crate::world::folk::claims::Stated {
+                want: None,
+                kind: "nil".into(),
+                about: Some(who),
+                value: "1".into(),
+            },
             said: today,
             sees: today,
             seen: false,

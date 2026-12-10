@@ -671,6 +671,12 @@ pub fn belief_own(w: &World, i: usize, kind: PromiseKind, t: &Terms, backed: i8)
 /// place of trust and your room, and `likely` from the public roster (a
 /// recruit) or his play against the man he'd beat (a transfer).
 pub fn belief_out(w: &World, i: usize, j: usize, ear_of: Ear, likely: f64) -> f64 {
+    parts_out(w, i, j, ear_of, likely).belief()
+}
+
+/// The parts of `belief_out`, for the reason he believes it or not (talk
+/// arguments item 5).
+pub fn parts_out(w: &World, i: usize, j: usize, ear_of: Ear, likely: f64) -> Parts {
     let h = Hearer::Out(j, ear_of);
     Parts {
         trust: trust_part(w, i, h),
@@ -680,7 +686,6 @@ pub fn belief_out(w: &World, i: usize, j: usize, ear_of: Ear, likely: f64) -> f6
         ear: ear(w, i),
         shape: 1.0,
     }
-    .belief()
 }
 
 /// He'd have it anyway, from what he sees: a start for a starter, a role

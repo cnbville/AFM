@@ -1907,7 +1907,8 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
     }
     let p = &w.people[t.i];
     let kid = super::player_link(w, t.i);
-    let room = if let Some(r) = setting_words(w, &t, &kid) {
+    let change = reach::family_about(s).and_then(|(ev, _)| change_of(w, &t, ev, true));
+    let room = if let Some(r) = setting_words(w, &t, &kid, change.as_deref()) {
         r
     } else if !t.transfer {
         match p.family.decider {
@@ -2304,7 +2305,7 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
 
 /// Where the talk happens, for the talks lane L6 added (None for the
 /// living room and a transfer's talks, which say it as before).
-fn setting_words(w: &World, t: &Talk, kid: &str) -> Option<String> {
+fn setting_words(w: &World, t: &Talk, kid: &str, change: Option<&str>) -> Option<String> {
     let p = &w.people[t.i];
     let d = dialogue::decider_words(p);
     Some(match t.scene {
@@ -2313,9 +2314,19 @@ fn setting_words(w: &World, t: &Talk, kid: &str) -> Option<String> {
             let noun = crate::calendar::contact::Medium::of(w.today).noun();
             format!("You write {kid} a {noun}. One thing, said well.")
         }
-        Scenes::FamilyCall => match p.family.decider {
-            Decider::Himself => format!("{kid} calls you. Something changed, and he wants to hear it from you."),
-            _ => format!("{d} calls you about {kid}. Something changed, and they want to hear it from you."),
+        // The call names what changed (talk arguments, fixed along the way
+        // 1): "Something changed" left the call with no subject.
+        Scenes::FamilyCall => match (p.family.decider, change) {
+            (Decider::Himself, Some(c)) => {
+                format!("{kid} calls you about {c}. He wants to hear from you what it means for him.")
+            }
+            (Decider::Himself, None) => {
+                format!("{kid} calls you. Something changed, and he wants to hear it from you.")
+            }
+            (_, Some(c)) => {
+                format!("{d} calls you about {kid}, after {c}. They want to hear from you what it means for him.")
+            }
+            (_, None) => format!("{d} calls you about {kid}. Something changed, and they want to hear it from you."),
         },
         Scenes::OfficialTalk => match p.family.decider {
             Decider::Himself => format!(
@@ -2338,7 +2349,7 @@ fn family_opens(w: &mut World, s: &mut Scene, t: &Talk, ev: Kind) {
     let name = who(w, t);
     let f = base(w, t);
     let Some(pt) = sheet.get(ev).cloned() else { return };
-    let ff = pt.facts(&f);
+    let ff = pt.facts(&f).with("what", change_words(ev, &pt, true));
     let plain = |h: &str| pt.get(h).unwrap_or("").to_string();
     let fallback = match ev {
         Kind::CoachLeft => format!("We saw {} is gone. Who's going to coach him now?", plain("coach")),
@@ -2357,6 +2368,36 @@ fn family_opens(w: &mut World, s: &mut Scene, t: &Talk, ev: Kind) {
     s.them(&name, x, None);
     let today = w.today;
     w.folk.talked.note_in(today, s.id, t.id, &pt, false, "family");
+}
+
+/// What a family call is about, as a noun phrase ("Darius Hill signing
+/// with you at corner"), with you as the coach (`coach`) or as his school
+/// for his own card (talk arguments, fixed along the way 1).
+fn change_words(ev: Kind, pt: &Point, coach: bool) -> String {
+    let g = |h: &str| pt.get(h).unwrap_or("").to_string();
+    let (you, your) = if coach { ("you", "your") } else { ("his school", "his") };
+    match ev {
+        Kind::CoachLeft => format!("{} leaving {your} staff", g("coach")),
+        Kind::CommitAtSpot => format!("{} committing to {you} at {}", g("name"), g("spot")),
+        Kind::SigneeAtSpot => format!("{} signing with {you} at {}", g("name"), g("spot")),
+        Kind::TransferIn => format!("{} transferring in at {}", g("name"), g("spot")),
+        Kind::YourJob => format!("the talk about {your} job"),
+        Kind::NewOffer => format!("an offer from {}", g("school")),
+        _ => format!("news from {your} school"),
+    }
+}
+
+fn change_of(w: &World, t: &Talk, ev: Kind, coach: bool) -> Option<String> {
+    let sheet = claims::recruit(w, t.i, t.j, t.ear);
+    sheet.get(ev).map(|pt| change_words(ev, pt, coach))
+}
+
+/// What his family's call is about, for his own card: the change at the
+/// coach's school, in plain words (talk arguments, fixed along the way 1).
+pub fn family_change(w: &World, s: &Scene) -> Option<String> {
+    let (ev, _) = reach::family_about(s)?;
+    let t = talk(w, s)?;
+    change_of(w, &t, ev, false).map(|x| super::plain(&x))
 }
 
 /// Whether you can make a high school recruit a promise: your offer is out
@@ -2750,6 +2791,21 @@ pub fn promise_belief(w: &World, s: &Scene, kind: &str) -> Option<f64> {
     let sheet = claims::recruit(w, t.i, t.j, t.ear);
     let room = sheet.get(Kind::Room).and_then(|p| p.proof).map_or(0.5, |p| p.strength as f64);
     Some(pledge::belief(w, k, room, w.people[t.i].stars, t.i, t.j, t.ear))
+}
+
+/// The parts of a high school recruit's belief in a promise of `kind`,
+/// with the kind (talk arguments item 5: the voice hears why he believes
+/// it or not). None for a transfer, whose belief has no parts
+/// (`promise_belief`), or a kind this talk can't promise.
+pub fn promise_parts(w: &World, s: &Scene, kind: &str) -> Option<(pledge::Kind, super::promise::Parts)> {
+    let t = talk(w, s)?;
+    if t.transfer {
+        return None;
+    }
+    let k = hs_kind(kind)?;
+    let sheet = claims::recruit(w, t.i, t.j, t.ear);
+    let room = sheet.get(Kind::Room).and_then(|p| p.proof).map_or(0.5, |p| p.strength as f64);
+    Some((k, pledge::parts(w, k, room, w.people[t.i].stars, t.i, t.j, t.ear)))
 }
 
 fn hs_kind(kind: &str) -> Option<pledge::Kind> {

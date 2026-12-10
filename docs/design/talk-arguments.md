@@ -1,6 +1,6 @@
 # Talks that weigh what you say
 
-Design, 2026-12-06 (thread "Find the root problem in recruit talks"). Cain agreed to the problem at 01:30 UTC and to all eight items at 13:39 UTC. Every size and the lanes are proposed, not confirmed. Not built.
+Design, 2026-12-06 (thread "Find the root problem in recruit talks"). Cain agreed to the problem at 01:30 UTC and to all eight items at 13:39 UTC. Every size and the lanes are proposed, not confirmed. Lane WA1 (items 1 to 5 and the four fixes, for a recruit's talks) built 2026-12-09: what it chose and what it measured are in section 11. WA2 to WA5 not built.
 
 ## 1. Cain's words
 
@@ -289,3 +289,21 @@ WA4 and WA5 can run beside WA2 and WA3.
 | A lie he finds out later | lane 10's cost, on the day he can see it; kept a season | 2 |
 | A jab | as built (`recruit::size`), no more than `TRUST_FLOOR` (0.04) a line | 4 |
 | Honesty that costs you | +0.01 trust (a quarter of `TRUST_FLOOR`), once per kind of line a year | 8 |
+
+## 11. Lane WA1, as built (2026-12-09)
+
+How it works now: `docs/reference/how-it-works/live-talks.md`, "Talks that weigh what you say". The choices the build made, each proposed, not confirmed:
+
+1. **An argument is a claim the ear ties to one of his wants** (`speaks_to`, a want's tag on the card). A fact said for no want is a claim as before: checked, a lie still costs, and it makes no point.
+2. **A lie he can't see yet reads to him like a true claim he can't check**: it rests on his trust in you. He can't tell the two apart. Lane 10 still files it and judges it on its day.
+3. **Whose trust.** An argument he can't check counts times the trust of whoever hears the line for him (his parent on a family's call when the family decides).
+4. **One line, one count.** The ear's own warm hits on the group an argument counts on are the argument's wording and count nothing beside it.
+5. **A point already made** is an argument whose point would move his case no more than `recruit::MOVED`, as the landing read's "your case already gave him that".
+6. **A jab at his family** (a sting, an insult, a threat, or a doubt about his people) costs trust only. Before, a sting or an insult on his family was also a small point against you on close to home. A line about home itself (a hit on that want) is still a point.
+7. **Young players** are read on your program's public record: last season's freshmen and sophomores at his spot who started or played. A count is checked against that count.
+8. **His own stats**: his last high school season, true up to 10% over the real number (and one more). Saying less is modesty, true.
+9. **A ranking number** is his place on the services' list of his class, nationally, or at his spot when the words say position or name it. "Top N" is true within N; another number within a tenth of it, at least 2 places. Not on the list is unranked.
+10. **A transfer's own offers and season** are not checked in this lane (unknown): his suitors are the portal's race, not his high school offers.
+11. **Who is on a family's call.** A kid who decides for himself made the call, so he is alone on the line. When his family decides, the caller is on the line with him as before; their own cards are WA2.
+12. **A promise, weighed.** A high school recruit's take comes from the promise layer's parts (`pitch::promise_parts`): he believes it at `pledge::BELIEVES` (0.6) or more, and when he doesn't, the weakest part is named (his trust, your record, how likely it is, your past with promises like it). A transfer's comes from his trust, as before.
+13. **The voice's words.** At most two open wants (`OPEN_WANTS`); "you trust him" from 0.7, "you half trust him" from 0.45 (`TRUSTS`).

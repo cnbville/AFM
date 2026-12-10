@@ -112,6 +112,99 @@ pub(super) fn unoffered_qb(name: &str) -> (Game, u32) {
     (g, sid)
 }
 
+/// Andreas Jones's call (talk arguments, Cain 2026-12-06): an unranked
+/// senior corner who decides for himself calls about a corner who just
+/// committed to you. Yours is his only FBS offer and the rest are FCS (two
+/// more FBS offers when `fbs`, so "the only FBS school" is a lie he
+/// catches), and two corners who started for you last season were
+/// freshmen: (the game, the fake, the talk, his place, your program).
+pub(super) fn andreas(name: &str, fbs: bool) -> (Game, Arc<Fake>, u32, usize, usize) {
+    use afm_engine::calendar::Date;
+    use afm_engine::player::PlayingTime;
+    use afm_engine::positions::Position;
+    use afm_engine::world::folk::claims::{Group, Kind as Point};
+    use afm_engine::world::program::{ProgramSeason, SeasonTotals};
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    let mine = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+    w.start_career(&you(), Job::College(mine), 7);
+    w.add_class_aged(17);
+    let kids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).collect();
+    let i = kids
+        .iter()
+        .copied()
+        .filter(|&i| w.people[i].family().decider == Decider::Himself)
+        .min_by_key(|&i| (w.people[i].player.position != Position::CB, w.people[i].class_of, i))
+        .expect("a recruit who decides for himself");
+    {
+        let p = &mut w.people[i];
+        p.name = "Andreas Jones".into();
+        p.player.position = Position::CB;
+        p.stars = 0;
+        p.cal.offers.clear();
+        p.cal.early_offers.clear();
+        p.cal.commit = None;
+    }
+    let id = w.people[i].player.id;
+    fc::add(&mut w, id).unwrap();
+    fc::offer(&mut w, id).unwrap();
+    let level = |w: &World, d: Division, n: usize| -> Vec<usize> {
+        (0..w.programs.len()).filter(|&j| j != mine && w.programs[j].division == d).take(n).collect()
+    };
+    let mut others = level(&w, Division::FCS, 3);
+    if fbs {
+        others.extend(level(&w, Division::FBS, 2));
+    }
+    w.people[i].cal.offers.extend(others);
+    // A corner of his class who committed to you two days ago: the call.
+    let today = w.today;
+    let other = kids.iter().copied().find(|&k| k != i && w.people[k].class_of == w.people[i].class_of).unwrap();
+    w.people[other].player.position = Position::CB;
+    w.people[other].cal.commit = Some((mine, Date(today.0 - 2), false));
+    // Last season on the record, with two freshmen starting at corner.
+    let last = w.year - 1;
+    if w.programs[mine].seasons.last().is_none_or(|x| x.year != last) {
+        w.programs[mine].seasons.push(ProgramSeason {
+            year: last,
+            wins: 7,
+            losses: 5,
+            conference_title: false,
+            national_title: false,
+            coach: None,
+            strength: 0.5,
+            totals: SeasonTotals::default(),
+            conference_won: None,
+            conference: None,
+            division: Some(Division::FBS),
+            points: [0, 0],
+        });
+    }
+    for &k in kids.iter().filter(|&&k| k != i && k != other).take(2) {
+        let q = &mut w.people[k];
+        q.stage = Stage::College;
+        q.college = Some(mine);
+        q.class_of = last;
+        q.college_seasons = 1;
+        q.last_role = Some(PlayingTime::Starter);
+        q.player.position = Position::CB;
+        w.programs[mine].roster.push(k);
+    }
+    let mut s = Scene::new(Kind::FamilyCall, today, "Andreas Jones calls".to_string());
+    s.stops = true;
+    s.place = "A call from Andreas Jones".into();
+    s.a = id as u64;
+    s.b = mine as u64;
+    s.f[2] = Point::ALL.iter().position(|&k| k == Point::CommitAtSpot).unwrap() as f32;
+    s.f[3] = Group::PlayingTime as u8 as f32;
+    s.who = vec![Who::Player(id), Who::Group("He decides himself".into())];
+    let sid = scene::add(&mut w, s);
+    let mut g = Game::new(home(name));
+    g.world = Some(w);
+    let f = Arc::new(Fake::new());
+    g.ai.use_fake(f.clone());
+    g.call("people_scene", &json!({ "id": sid })).unwrap();
+    (g, f, sid, i, mine)
+}
+
 pub(super) fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
     g.call(cmd, &args).unwrap_or_else(|e| panic!("{cmd}: {e}"))
 }
@@ -202,9 +295,7 @@ fn a_question_draws_no_reaction_to_a_pitch() {
     // The talks audit, 2026-11-16: "That's exactly what I'm looking for"
     // was on his card for "How was your game Friday?", and "Polite enough,
     // Coach" came back to "How's his year going?".
-    let reaction = |card: &str| {
-        ["looking for.\"", "polite about it", "doesn't matter much", "back it up"].iter().any(|r| card.contains(r))
-    };
+    let reaction = |card: &str| card.contains("The coach made his case on");
     let mut cards = Vec::new();
     for (name, asked) in [("pitch-made", false), ("pitch-asked", true)] {
         let (mut g, f, sid, _, id, _) = recruit_talk(name, Kind::HomeVisit, Decider::Parent);
@@ -273,14 +364,18 @@ fn a_promise_to_a_recruit_counts_as_you_say_it() {
     assert_eq!(v["state"], "done", "{v}");
     assert!(v.get("confirm").is_none(), "a promise needs no confirm: {v}");
     assert_eq!(pledge::on_case(g.world.as_ref().unwrap(), i, mine), Some(pledge::Kind::Early));
-    // How it lands is his own words, quoted: "They've heard promises
-    // before" came back word for word (the talks audit, 2026-11-16).
+    // "Heard as" shows it (talk arguments, fixed along the way 2).
+    assert!(v["heard"].as_str().unwrap_or_default().contains("a promise"), "{v}");
+    // How it lands is weighed in his own terms, never a stock line to
+    // quote: "I've heard promises before" came back to every promise
+    // (talk arguments item 5).
     let card = f.asked().into_iter().rev().find(|r| r.label == VOICE).map(|r| r.user).unwrap_or_default();
     assert!(
-        card.contains("He says: \"I believe you.") || card.contains("He says: \"I've heard promises before."),
+        card.contains("The coach promised you")
+            && (card.contains("You believe him") || card.contains("You don't fully believe it yet")),
         "{card}"
     );
-    assert!(!card.contains("They've heard") && !card.contains("They believe"), "{card}");
+    assert!(!card.contains("He says: \"I've heard promises before.") && !card.contains("They believe"), "{card}");
 }
 
 #[test]
@@ -429,7 +524,7 @@ fn a_college_call_keeps_everything_you_said_weighed() {
         let w = g.world.as_ref().unwrap();
         let s = scene_of(&g, sid);
         let claim = |v: &str| Reading {
-            acts: vec![Act::Claim(Stated { kind: "stat".into(), about: Some(id), value: v.into() })],
+            acts: vec![Act::Claim(Stated { want: None, kind: "stat".into(), about: Some(id), value: v.into() })],
             ..Reading::default()
         };
         // His real average, then a stretch of 0.4 over it and one of 1.5.
@@ -680,7 +775,10 @@ fn a_point_his_case_already_holds_says_so() {
     let heard = v["heard"].as_str().unwrap_or_default();
     assert!(heard.contains("your case already gave"), "{heard}");
     let card = f.asked().into_iter().rev().find(|r| r.label == VOICE).map(|r| r.user).unwrap_or_default();
-    assert!(card.contains("adds nothing new for you"), "the voice is told why: {card}");
+    assert!(
+        card.contains("nothing new: his school has made that point to you already"),
+        "the voice is told why: {card}"
+    );
 }
 
 /// The ear card's tag for the first item whose words start so.
@@ -770,4 +868,145 @@ fn a_doubt_on_his_pride_is_a_question_not_a_line_that_moved_nothing() {
     let reading = ear(vec![q], vec![json!({ "on": "", "item": pride, "how": "doubted" })]);
     let v = say(&mut g, &f, sid, "You don't see your accuracy as a problem?", reading);
     assert_eq!(v["heard"], "a question", "{v}");
+}
+
+// Talk arguments, lane WA1 (`docs/design/talk-arguments.md`): Andreas
+// Jones's call, weighed.
+
+/// A claim on the ear's form, said for one of his wants (item 1).
+fn argued(kind: &str, value: &str, want: &str) -> Value {
+    let mut a = act("claim", "", value, "");
+    a["claim"] = json!(kind);
+    a["speaks_to"] = json!(want);
+    a
+}
+
+fn voice_card(f: &Fake) -> String {
+    f.asked().into_iter().rev().find(|r| r.label == VOICE).map(|r| r.user).unwrap_or_default()
+}
+
+/// The card's tag for his want your case speaks to best (the strongest
+/// point your school can make there against his other schools).
+fn best_want(g: &Game, sid: u32) -> String {
+    let w = g.world.as_ref().unwrap();
+    let s = scene_of(g, sid);
+    let wants = Parts::today().wanting.wants(w, Them::Player(s.a as u32));
+    let lean = |k: usize| {
+        recruit::group_of(wants[k].kind)
+            .and_then(|gr| pitch::typed_point(w, &s, None, Some(gr)))
+            .map_or(f32::MIN, |p| p.lean)
+    };
+    let k = (0..wants.len()).max_by(|a, b| lean(*a).total_cmp(&lean(*b))).expect("his wants");
+    assert!(lean(k) > 0.0, "a want your case speaks to: {wants:?}");
+    format!("c{}", k + 1)
+}
+
+fn trust_now(g: &Game, sid: u32) -> f32 {
+    let w = g.world.as_ref().unwrap();
+    afm_engine::world::folk::persona::talk::trust_of(w, Them::Player(scene_of(g, sid).a as u32))
+}
+
+/// Item 2, Cain's line 2: "I'm the only FBS school" is true and he knows
+/// it, so it counts on the want it speaks to; said while he holds two more
+/// FBS offers, it is a lie he catches on the spot and counts nothing.
+#[test]
+fn a_true_argument_he_knows_counts_and_one_he_knows_is_false_counts_nothing() {
+    for fbs in [false, true] {
+        let (mut g, f, sid, i, mine) = andreas(if fbs { "argue-lie" } else { "argue-true" }, fbs);
+        let want = best_want(&g, sid);
+        let before = case_total(&g, i, mine);
+        let reading = ear(vec![argued("offers", "the only FBS school that offered him", &want)], vec![]);
+        let v = say(&mut g, &f, sid, "I'm the only FBS school that's offered you.", reading);
+        assert_eq!(v["state"], "done", "{v}");
+        let heard = v["heard"].as_str().unwrap_or_default().to_string();
+        let moved = case_total(&g, i, mine) - before;
+        let card = voice_card(&f);
+        assert!(card.contains("The coach argued \"the only FBS school that offered him\""), "{card}");
+        if fbs {
+            assert!(heard.contains("a claim he knows is false"), "{heard}");
+            assert!(moved <= 1e-6, "a lie he caught counts nothing: {moved}");
+            assert!(card.contains("That isn't so, and you know it"), "{card}");
+        } else {
+            assert!(heard.contains("a true argument he knows"), "{heard}");
+            assert!(moved > 0.0, "a true argument counts: {moved}");
+            assert!(card.contains("True, and you know it"), "{card}");
+        }
+    }
+}
+
+/// Item 2: your NIL figure is real only on signing day, so until then it
+/// rests on his trust in you.
+#[test]
+fn an_argument_he_cant_check_yet_rests_on_his_trust() {
+    let (mut g, f, sid, ..) = andreas("argue-trust", false);
+    let want = best_want(&g, sid);
+    let reading = ear(vec![argued("nil_amount", "$1,000 a year in NIL", &want)], vec![]);
+    let v = say(&mut g, &f, sid, "We'll have a thousand a year in NIL for you.", reading);
+    assert_eq!(v["state"], "done", "{v}");
+    assert!(v["heard"].as_str().unwrap_or_default().contains("an argument resting on your word"), "{v}");
+    assert!(voice_card(&f).contains("it rests on your trust in him"), "{}", voice_card(&f));
+}
+
+/// Item 4, Cain's line 3: the jab at his family costs his trust beside the
+/// argument, which still counts, and is never a point on a want.
+#[test]
+fn a_jab_at_his_family_costs_trust_beside_the_argument() {
+    let (mut g, f, sid, i, mine) = andreas("argue-jab", false);
+    let (want, family) = (best_want(&g, sid), item_tag(&g, sid, "his family"));
+    let (trust, before) = (trust_now(&g, sid), case_total(&g, i, mine));
+    let reading = ear(
+        vec![argued("offers", "yours is an FBS offer and the others are FCS", &want)],
+        vec![json!({ "on": "", "item": family, "how": "insulted" })],
+    );
+    let line = "If you rather have your son play for an FCS team instead of an FBS team where's he promised a real change. That's fine by me";
+    let v = say(&mut g, &f, sid, line, reading);
+    assert_eq!(v["state"], "done", "{v}");
+    assert!(trust_now(&g, sid) < trust, "the jab costs his trust");
+    assert!(case_total(&g, i, mine) > before, "the argument still counts");
+    let card = voice_card(&f);
+    assert!(card.contains("the coach's insult at your family stings"), "{card}");
+}
+
+/// Fixed along the way 3: "unranked" is checked as his ranking, never as
+/// his film.
+#[test]
+fn unranked_is_read_as_his_ranking() {
+    use afm_engine::world::folk::claims::{Stated, Truth, check};
+    use afm_engine::world::folk::persona::negotiate::points;
+    let (mut g, _, sid, i, mine) = andreas("ranked", false);
+    let s = scene_of(&g, sid);
+    let said = |v: &str| Stated { kind: "ranking".into(), about: None, value: v.into(), want: None };
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(check::recruit::check(w, &s, &said("you're unranked")), Truth::True);
+    assert_eq!(check::recruit::check(w, &s, &said("a three-star corner")), Truth::False);
+    assert!(points::recruit_read(w, i, mine, &said("you're unranked")).is_none(), "no film read");
+    g.world.as_mut().unwrap().people[i].stars = 3;
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(check::recruit::check(w, &s, &said("you're unranked")), Truth::False);
+    assert_eq!(check::recruit::check(w, &s, &said("a three-star corner")), Truth::True);
+}
+
+/// Fixed along the way 1 and 4: the call says what changed, and the kid
+/// who decides for himself and made the call does the talking, under his
+/// own name, every line.
+#[test]
+fn his_call_says_what_changed_and_he_does_the_talking() {
+    let (mut g, f, sid, _, mine) = andreas("why", false);
+    let (other, his) = {
+        let w = g.world.as_ref().unwrap();
+        let s = scene_of(&g, sid);
+        let other = w.people.iter().find(|p| p.cal.commit.is_some_and(|c| c.0 == mine)).unwrap().name.clone();
+        (other, afm_engine::world::folk::persona::talk::channels::name(w, Them::Player(s.a as u32)))
+    };
+    let s = scene_of(&g, sid);
+    assert!(s.lines.iter().any(|l| l.text.contains(&format!("{other} committing to you"))), "{:?}", s.lines);
+    let mut q = act("question", "", "", "");
+    q["topic"] = json!("Wants");
+    let v = say(&mut g, &f, sid, "What's on your mind?", ear(vec![q], vec![]));
+    assert_eq!(v["state"], "done", "{v}");
+    let s = scene_of(&g, sid);
+    let theirs: Vec<&str> = s.lines.iter().filter(|l| l.by > 1).map(|l| l.name.as_str()).collect();
+    assert!(!theirs.is_empty() && theirs.iter().all(|n| *n == his), "{theirs:?} under {his}");
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(super::room_of(w, &s).present.len(), 1, "he alone is on the line");
 }
