@@ -193,6 +193,8 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 | Draft values speed | NFL boards value speed like real teams (real: 94% of combine 4.30s are drafted) | 2026-11-17 | Not started | Nothing (it waited on the scheme-fit lanes, all built) |
 | Production on boards | Draft boards read what a man produced on tape at every school, not only against weak schedules | 2026-11-15 | Not started | Nothing (it waited on the engine lane, built) |
 | Exploding offers | "Commit by this date for a bigger promise" in recruiting | 2026-12-05 (asked as its own update) | Not started | Sizes go to Cain first |
+| January room | Each AI class plan keeps places open for the January window, held only when the staff expects a transfer better than the best high schooler it could sign for that place now (`docs/trials/january-portal-commitments.md`, proposal 1) | 2026-12-10 | Not started (fresh thread asked) | Nothing |
+| Push by read | An AI staff pushes off the commitment it reads lowest at the transfer's spot, only when his read sits well below his class, not the one with the fewest stars (same doc, proposal 2) | 2026-12-10 | Not started (fresh thread asked) | Nothing |
 
 ## 12. Game day and practice, designed and agreed, never built
 
@@ -242,7 +244,7 @@ Each was agreed with its design and is written only as a "Not built" note.
 
 ## 15. Started, not merged (so nobody starts them twice)
 
-- World measures: the January portal fix (thread), DL6 and NR15 "before" read (thread).
+- World measures: DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
 - L7 updates (PR 940).
 - New lanes of 2026-12-09: New minor bugs (thread).
