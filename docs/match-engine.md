@@ -4646,7 +4646,79 @@ Engine gaps item 15 of 2026-12-08 (Cain agreed): "the passer throws to his secon
 
 (Main's read shares are its throws counted when he decided, with this lane's count on main's play; main's own count printed the NFL's first and second reads at 0.339 and 0.367. High school moved by noise: points 21.53 to 21.51, completion 58.0% to 57.9%.) The defense now reads his eyes on the man he throws to, so throws come out into a defense leaning the right way: half a point a team game less, a fifth of a yard an attempt less and more picks, each toward real at both levels.
 
-**What is left** (`GAPS.md`, "The passer checks down a third as often as real"): counted right, the first read is thrown more than real, not less, and the checkdown a third as often (5.6% of throws, real 16.4%); backs draw 11.4% of the NFL's targets (real 18.1%). His checkdown waits for his internal clock (3.6 s less his level's Decisions) with nobody open, so a back open underneath while his first read is covered is passed over for the later reads. That is the checkdown's own mechanism, not the read order. Every size is Claude's, proposed, not confirmed; nothing here was sized, only the beat after the decision changed.
+**What is left** (built in the checkdown lane, "Checkdowns in rhythm" below): counted right, the first read is thrown more than real, not less, and the checkdown a third as often (5.6% of throws, real 16.4%); backs draw 11.4% of the NFL's targets (real 18.1%). His checkdown waits for his internal clock (3.6 s less his level's Decisions) with nobody open, so a back open underneath while his first read is covered is passed over for the later reads. That is the checkdown's own mechanism, not the read order. Every size is Claude's, proposed, not confirmed; nothing here was sized, only the beat after the decision changed.
+
+## Checkdowns in rhythm: the outlet underneath is part of the picture (the checkdown lane, 2026-12-10)
+
+Agreed by Cain 2026-12-09, from engine gaps item 15 ("The passer's eyes stay on the man he decided on", above): passers checked down a third as often as real, and the fifth man, mostly a back, drew too few targets (realism audit item 8, "The best receiver's share of the ball").
+
+**Real.** FTN's charting 2022-24 (`data/real-world/checkdowns.json`; 45,355 NFL targets with throwaways and designed throws such as screens left out): his first read 61.8% at 2.37 s, a later read 14.1% at 2.98 s, the checkdown 17.2% at 2.89 s and 0.7 air yards (caught 82%, 5.6 yards a target, 64% to backs), the scramble drill 7.0% at 4.81 s. The checkdown is no last resort: it comes in the same beat as a later read, 2.89 s against 2.98 s, and from the pocket it is 23% to 30% of the throws made from 2.5 s on. It falls by down (19.7, 18.1, 13.8 and 6.1%), rises with third-down distance (8.8% at 1-3 yards to 26.9% past 10), and is 8.7% of throws against man and 22.7% against zone.
+
+**The count.** The read-order lane counted every throw "after his reads" (an open man late, the checkdown, the forced ball) as FTN's checkdown. Read throw by throw, part of those were his hot throws under the gun (FTN's first read: the man the protection leaves free is the play's first answer) and part were his later reads thrown late. Each throw is now classed where it went (`scrimmage::read_thrown`): the scramble drill when he threw on the move out of the pocket; the checkdown for the clock's checkdown, the forced ball, the new checkdown below and any throw to a back on his check-release; his first read for his first look or a throw under the gun; past his reads a man within 7 yards counts as the checkdown, any other as a later read. Counted so, main's NFL test league checked down on 4.7% of its throws at 3.36 s, not the 5.6% the old count gave.
+
+**The cause.** His checkdown waited for his clock (`ck_at`: 3.6 s less his level's Decisions, and less for a checkdown man; about 3.3 s at the NFL) with nobody open. Before it the back underneath was never a choice: a covered first read sent him to the second read and the third, deeper and later, and the outlet came only once the play was long. Real passers read the outlet as part of the progression from the second look on.
+
+**The fix** (`game/scrimmage.rs`, `quarterback`; sizes proposed, not confirmed). From his second look on (`CK_FROM`), in the pocket with his eyes up, when the read he is on isn't open, he looks at every man in his route underneath, within 7 yards past the line (`CK_REACH`), but the read he is on, and takes the best one open by the need he has for any read (his caution, less the longer he has stood since his set and the closer a rusher is), a full gunslinger wanting a yard more room and a full checkdown man a yard less (`CK_SLING`), a full holder 1.4 more and a quick passer less. Past his clock the old checkdown and the forced ball are as they were. Nothing reads the sticks: a rule that kept him off it short of the line to gain on third down turned the real rise with distance upside down and lifted the conversion rate away from real.
+
+`match_check nfl 2000 3` with `AFM_QBSTATS=1` for each start (the checkdown's share of throws and its time):
+
+| he can check down | checkdown | time | sacks a team game | targets to backs |
+|---|---|---|---|---|
+| on the clock only (main) | 4.7% | 3.36 s | 1.76 | 11.1% |
+| from his first look | 32.0% | 2.38 s | 1.02 | 26.0% |
+| from his second look (this lane) | 13.6% | 2.80 s | 1.40 | 16.0% |
+| from his third look | 6.9% | 3.18 s | 1.66 | 12.3% |
+| real | 17.2% | 2.89 s | 2.41 | 18.1% |
+
+(A wait of a quarter or half of a look before the second look's checkdown gave 11.8% at 2.94 s and 10.7% at 3.01 s, sacks 1.48 and 1.55: every step trades checkdowns for sacks, so the start that lands on real's share and time was kept.)
+
+The test leagues (2,000 games on seed 3), main 6faf8dd against this lane:
+
+| | NFL main | NFL now | FBS main | FBS now | HS main | HS now | real |
+|---|---|---|---|---|---|---|---|
+| first read | 0.691 | 0.677 | 0.737 | 0.720 | 0.755 | 0.738 | 0.618 |
+| a later read | 0.190 | 0.123 | 0.139 | 0.092 | 0.109 | 0.075 | 0.141 |
+| checkdown | 0.047 | 0.136 | 0.041 | 0.117 | 0.042 | 0.104 | 0.172 |
+| scramble drill | 0.071 | 0.064 | 0.082 | 0.071 | 0.094 | 0.082 | 0.070 |
+| checkdown's time (s) | 3.36 | 2.80 | 3.49 | 3.03 | 3.47 | 3.29 | 2.89 |
+| targets to backs | 0.111 | 0.160 | 0.104 | 0.143 | 0.115 | 0.149 | NFL 0.181, FBS 0.149 |
+| points a team game | 29.50 | 28.50 | 28.78 | 28.84 | 23.04 | 22.88 | NFL 22.5, FBS 27.0, HS 25.9 |
+| yards an attempt | 8.25 | 7.96 | 8.51 | 8.34 | 8.08 | 7.90 | NFL 7.05, FBS 7.29 |
+| completion % | 66.9 | 68.3 | 63.3 | 64.2 | 61.1 | 61.4 | NFL 64.5, FBS 60.6 |
+| sacks a team game | 1.76 | 1.40 | 1.89 | 1.60 | 1.93 | 1.66 | NFL 2.41, FBS 2.00, HS 1.08 |
+| pressure rate | 0.192 | 0.167 | 0.219 | 0.198 | 0.287 | 0.270 | NFL 0.222 |
+| third down conversions | 0.450 | 0.446 | 0.435 | 0.438 | 0.417 | 0.418 | NFL 0.398, FBS 0.403 |
+
+World seed 321's NFL clubs (2,720 games on seed 1) and FBS programs (3,000 games on seed 1), the same games before and after:
+
+| | NFL before | NFL after | FBS before | FBS after | real |
+|---|---|---|---|---|---|
+| first read | 0.719 | 0.706 | 0.784 | 0.771 | 0.618 |
+| a later read | 0.160 | 0.117 | 0.109 | 0.076 | 0.141 |
+| checkdown | 0.061 | 0.123 | 0.025 | 0.076 | 0.172 |
+| scramble drill | 0.060 | 0.053 | 0.082 | 0.077 | 0.070 |
+| targets to backs | 0.121 | 0.156 | 0.102 | 0.132 | NFL 0.181, FBS 0.149 |
+| points a team game | 28.42 | 27.65 | 30.36 | 30.32 | NFL 22.5, FBS 27.0 |
+| yards an attempt | 8.39 | 8.09 | 8.53 | 8.33 | NFL 7.05, FBS 7.29 |
+| completion % | 67.8 | 68.3 | 63.2 | 63.7 | NFL 64.5, FBS 60.6 |
+| sacks a team game | 2.20 | 1.92 | 1.97 | 1.76 | NFL 2.41, FBS 2.00 |
+| interceptions a team game | 0.524 | 0.515 | 0.584 | 0.575 | NFL 0.756, FBS 0.80 |
+
+On the world's seasons, every game with the same starters (`AFM_SEASONS`, `AFM_LINES_ONLY=1`; 8,160 NFL games and 12,000 FBS), the fifth man among a team's top five went from 9.6% of the targets to 11.3% at the NFL (real 11.9%) and from 9.1% to 10.1% at FBS (real 11.3%); backs from 12.6% of the targets to 16.2% at the NFL (real 18.7%) and from 10.3% to 13.4% at FBS (real 14.9%), the real shares from `receiver_shares.json`.
+
+The engine test bands (`afm-tools --test match_engine`) hold: the NFL's 160 games on seed 3 at 28.9 points, 68.1% completions, CPOE -0.6, 7.81 yards an attempt and 1.40 sacks; FBS's on seed 5 at 28.0 points, 64.8%, CPOE 0.0 and 8.23.
+
+`match_check`'s `AFM_QBSTATS` read-out now prints FTN's four classes beside real (share, time to throw, the aim's depth, catch rate, yards a target, picks and who caught it), the backs' targets by class, and the checkdown by down, by third-down distance, against man and zone, by rushers, and the reads by time in the pocket.
+
+**What is left** (`GAPS.md`):
+
+- **Sacks fall with it.** Plays that ran long because the outlet wasn't there end on it now: on the NFL test league throws from the pocket at 3.5 s or more went from 7.7% of throws to 3.8% (real 8.4%). Real plays last that long for reasons the engine keeps short: the first read thrown late (36% of real throws at 3.5-4.0 s are still the first read, 9% in the engine), everyone covered with the back in to block, and the scramble drill at 4.8 s (the engine's at 2.7 to 2.8 s). "NFL sacks are a fifth short of real" now reads two fifths short on the test league and still a fifth on the world's clubs.
+- **The first read is thrown too often, more against zone than man.** Real first reads are 71.4% of throws against man and 55.5% against zone; the engine's 55.5% and 73.7%, so its checkdown comes against man (22.1%, real 8.7%) more than zone (9.4%, real 22.7%).
+- **The checkdown doesn't read the down or the distance**: 12.9 to 14.3% on every down (real 19.7% on first falling to 6.1% on fourth), and 13.2 to 15.9% on third down at every distance (real 8.8% to 26.9%).
+- **Before 2.5 s only his first read is thrown**: 92% to 99% of the throws (real 74% to 88%), since his first look runs until the route breaks.
+- **The checkdown is caught 74% of the time** (real 82%) for 4.4 yards a target (5.6).
+
+Every size is Claude's, proposed, not confirmed.
 
 ## Kickoff legs and short returns (the kickoff lane, 2026-12-09)
 
@@ -4760,6 +4832,45 @@ The changed games tipped two thin rows of `tests::tape_cues`: the high school ed
 
 Still off (`GAPS.md`): the punt team's coverage fouls (fair catch and kick catch interference, a man out of bounds, ineligible downfield, illegal touch, its formation; about 0.018 a punt real); leverage and leaping on place kicks; running into the kicker taken 93% of the time (real 50%); false starts before place kicks split evenly between field goals and tries.
 
+## Pass interference after the drive to the ball, and where NFL passing runs hot (realism audit item 16, 2026-12-09)
+
+The audit's item 16: NFL passing and scoring run over real. How it was measured: `match_check` with `AFM_GAPS=1` at the NFL (2,000 games, seeds 1 and 2), FBS and high school (2,000 games, seed 1), main ab2c1eb against the lane; a scratch read-out (not committed) that split dropbacks by down, distance and how they ended, against nflverse's 2022-24 play by play read the same way; and scratch switches (not committed) for the defender's drive to the ball, the passer's bar for an open man and the man and zone defenders' lag.
+
+What was wrong:
+
+- **Pass interference read his body, not his eyes.** A trailing defender drew the high chance (0.8) when his body did not point at the ball at the catch. Since engine gaps item 14 a defender drives at the catch point to arrive with the ball, and a trailing man's run is turned by the receiver's body, so it counted as back to the ball: NFL defensive interference went from 0.73 accepted a team game (the old ease-in, same games) to 1.37 (real 0.50), FBS 1.11. The chance's depth size was fitted (lane EG5) when defenders arrived a yard short.
+
+What changed (`game/scrimmage.rs`, `pi_contact`, `PI_DEPTH`; sizes proposed, not confirmed):
+
+- **Found the ball or not.** The trailing man's high chance now reads whether he has found the ball (`ball_in_eyes`, the read the catch point already uses: his eyes back to the passer, or turned and found it over his shoulder), as real officials call a man playing through the receiver rather than the ball.
+- **The depth size again.** 0.05 + air / 32 (was 0.35 + air / 22), so the NFL test league's flags a target sit within a quarter of real's in every air-yard band (1-5 yards 0.006, real 0.008; 6-10 0.016, 0.017; 11-15 0.028, 0.028; 16-20 0.031, 0.027; 21-30 0.040, 0.038; 31+ 0.039, 0.043; nflverse 2021-25, accepted).
+
+The league (main > the lane; real NFL 2021-25):
+
+| | NFL seed 1 | NFL seed 2 | FBS seed 1 | high school seed 1 | real NFL |
+|---|---|---|---|---|---|
+| points a team game | 28.52 > 27.98 | 29.74 > 29.09 | 27.72 > 27.09 | 23.22 > 23.04 | 22.51 (FBS 26.97) |
+| defensive interference accepted a team game | 1.37 > 0.59 | 1.31 > 0.60 | 1.11 > 0.51 | 0.58 > 0.24 | 0.497 |
+| completion % | 67.1 > 66.7 | 68.5 > 68.3 | 64.2 > 63.7 | 60.5 > 60.3 | 64.5 |
+| yards an attempt | 7.93 > 7.93 | 8.27 > 8.29 | 8.27 > 8.23 | 7.72 > 7.71 | 7.05 |
+| third downs converted | 45.0 > 45.2 | 46.9 > 46.4 | 44.1 > 43.7 | 42.8 > 42.5 | 39.8 |
+| EPA a dropback | 0.220 > 0.197 | 0.282 > 0.261 | 0.226 > 0.205 | 0.106 > 0.092 | 0.029 |
+
+Why: a flag the defense no longer gives away is a down the offense has to earn, so points fall 0.5 to 0.7 at the NFL and FBS comes to real. FBS interference by both sides is now about 0.66 a team game against about 0.67 in cfbfastR's play text. High school has no real count; it follows the same size.
+
+Where the rest of the NFL's extra points come from (traced, not built):
+
+- **A thrown ball is caught at the real rate.** Taking throwaways out, the test league completes about 67.8% of its targets against real's about 67.5%, and each route's catch rate and yards a target sit near FTN's.
+- **Every dropback gains more.** By down and distance (seed 1 against nflverse 2022-24) a dropback gains 1.2 to 1.9 yards more than real in every bucket: third and 6-9 is converted 44.7% (real 37.2%), third and 10+ 27.4% (20.3%), second and 6-9 44.1% (34.8%). Third downs are reached about as long as real ones (the distance mix is close), so it is the plays, not the field.
+- **Third down is where it shows most.** 61% of third-down dropbacks are completions (real 50%), 4.3% sacks (9.6%) and 2.4% scrambles (6.0%): 7% end without a throw where real ones end so 16% of the time. On first and second down it is 7% against 10%. This is the "missing sacks sit in nickel and dime" entry in `GAPS.md` seen from the offense's side.
+- **No single lever moves it.** With the passer wanting 0.6 yards more room on every read, points fell 0.7 and his first read came down from 65% to 60% (FTN 59%), but third downs and completions did not move; a man defender's lag 0.1 s shorter took 0.3 off, a zone defender's 0.15 s shorter 0.5. Each moved the shares a little and none moved the third downs.
+- **Zone defenders never play the sticks.** The underneath zones sit at fixed depths (the hook 10 yards, the curl-flat 9, the flat 4; `assign_defense`) whatever the down and distance, where real underneath defenders sink to the sticks on third and long and rally to tackle short of them. Nothing in the coverage reads the line to gain except a linebacker's run fit (`lb_fill`). A new mechanic, its own lane (`GAPS.md`).
+- **The passer checks down a third as often as real** (`GAPS.md`): backs draw 11.4% of targets (real 18.1%) and 11.6% of targets are behind the line (17.6%), so targets run deeper than real (10.1 air yards an attempt, real 8.9, on the book's count).
+
+These numbers were read on the check tools' old league schedule (each team met the same two opponents; engine gaps item 25 found it and moved them to one round robin the same day). The lane's own change is a like-for-like A/B on the same games, so its size holds; the levels against real move a little on the new schedule.
+
+Merged over engine gaps item 23 (zone defenders' hand fight, 2026-12-10), the hand fight rolls its chance only on a dropback with the ball still in the passer's hands (`scrimmage::hand_fight`), the only place a flag can come from. Before, it rolled on runs and after the throw too and threw the roll away, so a receiver's route on a run changed the play through the random stream alone; flag rates are the same, games move only by the stream. The tape shows a blocker's route running where a man defender had him at the snap (`PlayRecord::manned`, filmed plays only), not on every man call.
+
 ## Air yards are where the target stood (engine gaps item 26, 2026-12-09)
 
 The blind test and the coach review saw 1.4% of NFL test-league throws with more air yards than the field holds. Two causes, both traced on 2,000 NFL games (seed 1):
@@ -4805,7 +4916,7 @@ Measured on the world seed 321's FBS teams and NFL clubs, every game with the sa
 
 Measured over main ab2c1eb; over 6b0fd59 (engine gaps item 13, goal-line passing) every share above is the same within 0.2 points. On the test leagues (800 games, seed 7, no league table) points go 28.06 to 28.12 at the NFL, 27.68 to 28.42 at FBS and 24.04 to 23.76 in high school; completions and picks within noise. `match_check`'s season lines (`AFM_SEASONS`) now print each rank's share of targets and receiving yards, of the whole team and of its top five, the top man's share at the 10th, 50th and 90th percentiles, receivers, tight ends and backs, and the group of the most targeted man, each beside real at FBS and the NFL, then the men by how good a receiver each is (`receiving_ability`, every rating about the level's typical receiver) with their share of the targets and targets a route.
 
-What is left (in `GAPS.md`): the world's own season counts (thousand-yard receivers, the 90th and 99th percentiles) need a world run; FBS tight ends draw 22% of the targets (real 15.7%) and are the most targeted man on 28% of teams, from the concepts and personnel that read them, not the feed; the fifth man (mostly a back) draws short, with the checkdown ("The passer checks down a third as often as real").
+What is left (in `GAPS.md`): the world's own season counts (thousand-yard receivers, the 90th and 99th percentiles) need a world run; FBS tight ends draw 22% of the targets (real 15.7%) and are the most targeted man on 28% of teams, from the concepts and personnel that read them, not the feed; the fifth man (mostly a back) draws short, with the checkdown (since "Checkdowns in rhythm" below, 10.1% at FBS and 11.3% at the NFL).
 
 ## Where the teams' spread comes from (engine gaps item 25, 2026-12-09)
 

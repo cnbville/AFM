@@ -259,7 +259,7 @@ fn boarding_intake(
                 pull *= clamp(1.0 - p.family.decider_wants.close_to_home * miles / BOARDING_MILES, 0.3, 1.0);
                 if let Some(c) = cur.coach {
                     let coach = &w.coaches[c];
-                    if coach.ability().relationships >= 13.0 && coach.reputation >= 11.0 {
+                    if coach.ability().relationships >= 13.0 && super::staff::hs_standing(w, c) >= 11.0 {
                         pull *= 0.35;
                     }
                 }
@@ -3443,7 +3443,27 @@ pub(crate) fn home_weight(programs: &[Program], p: &Person, year: i32) -> f64 {
     }
     let away =
         seen.iter().filter(|&&j| programs[j].state != p.home_state && programs[j].power_conference(year)).count();
-    HOME_FADE_FLOOR + (1.0 - HOME_FADE_FLOOR) * (-(away as f64) / HOME_FADE_OFFERS).exp()
+    home_fade(away as f64)
+}
+
+/// How much home pulls a recruit who holds this many offers from power
+/// programs outside his home state ([`home_weight`]'s curve; national
+/// recruiting NR1 reads a typical kid's by his stars).
+pub(crate) fn home_fade(away: f64) -> f64 {
+    HOME_FADE_FLOOR + (1.0 - HOME_FADE_FLOOR) * (-away / HOME_FADE_OFFERS).exp()
+}
+
+/// What a program's level and name are worth to a recruit with these
+/// prestige and development wants: the level and name parts of
+/// [`utility_fit`], with a 5-star's pull to the very top for a 5-star.
+/// National recruiting NR1 reads your pull in an area with it.
+pub(crate) fn level_name_pull(prog: &Program, year: i32, prestige: f64, development: f64, five_star: bool) -> f64 {
+    let lv = recruit_level(prog, year);
+    let mut u = 1.6 * lv * (0.5 + prestige + development) + (0.25 + prestige) * name_read(prog, lv);
+    if five_star {
+        u += FIVE_STAR_PULL * brand_of(prog).powi(3) * lv;
+    }
+    u
 }
 
 /// How much a recruit weighs a program's brand exposure (GR45): once for a
@@ -10284,9 +10304,14 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         // His old head coach's new school (minor bug 86), asked until he decides.
         let followed = w.coach_follows.iter().find(|f| f.0 == id).map(|f| f.1);
         // Whom he followed: the new school's head coach if they have a bond,
-        // else an assistant who moved there (coach and player bonds).
-        let followed_head = followed
-            .is_some_and(|j| w.programs[j].head_coach.is_some_and(|c| super::folk::bonds::bond(w, id, c).is_some()));
+        // or he was his head coach (the summer lets go of a Just met bond
+        // once they part), else an assistant who moved there (coach and
+        // player bonds).
+        let followed_head = followed.is_some_and(|j| {
+            w.programs[j].head_coach.is_some_and(|c| {
+                super::folk::bonds::bond(w, id, c).is_some() || w.people[i].college_staff.iter().any(|s| s.2 == Some(c))
+            })
+        });
         // His move is made: last season's reasons to leave are spent, so a
         // later window this offseason (spring, or a coaching change where he
         // landed) doesn't draw him again.
@@ -11850,7 +11875,7 @@ pub(crate) fn nil_payouts(w: &mut World) {
         if jealousy > 0.0
             && let Some(hc) = w.programs[j].head_coach
         {
-            w.coaches[hc].reputation = clamp(w.coaches[hc].reputation - 0.3 * jealousy, 1.0, 20.0);
+            super::staff::nudge_standing(w, hc, -0.3 * jealousy);
         }
     }
     if two {

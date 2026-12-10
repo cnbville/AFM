@@ -71,6 +71,10 @@ pub fn of(w: &World) -> Print {
         whole(&mut offer, &p.cal.commit);
         // What binds him: his signing, his scholarship, his pro deal.
         whole(&mut contract, &p.cal.signed);
+        // His NIL deal: a multi-year deal signed binds him as a pro deal
+        // does (lane L6; the yearly numbers on your desk are plans, paid
+        // on 1 July).
+        whole(&mut contract, &p.cal.nil_deal);
         p.later.walk_on.hash(&mut contract);
         if let Some(c) = p.pro.as_ref() {
             c.team.hash(&mut roster);
