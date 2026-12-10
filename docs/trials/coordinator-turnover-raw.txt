@@ -1,0 +1,158 @@
+######## ROUND 1 13:36
+
+=== schema
+
+>>> select 'coaches__history', group_concat(name, ', ') from pragma_table_info('coaches__history')
+'coaches__history' | group_concat(name, ', ')
+coaches__history | _row, _parent, _i, employer__College, role, from, to, wins, losses, titles, ended, role__PositionCoach, employer__Nfl, employer__HighSchool, employer__Other
+
+>>> select 'coaches', group_concat(name, ', ') from pragma_table_info('coaches')
+'coaches' | group_concat(name, ', ')
+coaches | _row, id, name, ethnicity, age, born, ability__teaching, ability__scheme, ability__game_management, ability__motivation, ability__discipline, ability__recruiting, ability__network, ability__relationships, learning_ceiling, reputation, personality__ambition, personality__loyalty, personality__temper, mentor, ex_pro, wins, losses, titles, career_titles, retired, came_up, sportsmanship, home_state, decline_from, decline_rate, systems__know, stat_buzz, freedom_norm, played__pos, played__grade, played__div, played__college, played__last, renown, fame, junior__employer__College, junior__post, junior__group, junior__since, junior__until, job__employer__Other, job__role, job__since, job__first, recent, job__employer__College, job__employer__HighSchool, contract__through, contract__salary, contract__buyout_share, job__role__PositionCoach, show_cause, junior__employer__Nfl, played__former, job__employer__Nfl, prove_it
+
+>>> select 'programs__seasons', group_concat(name, ', ') from pragma_table_info('programs__seasons')
+'programs__seasons' | group_concat(name, ', ')
+programs__seasons | _row, _parent, _i, year, wins, losses, conference_title, national_title, coach, strength, totals__games, totals__points_for, totals__points_against, totals__plays, totals__yards, totals__pass_yards, totals__rush_yards, totals__yards_allowed, totals__att, totals__cmp, totals__carries, totals__turnovers, totals__takeaways, totals__sacks, totals__sacks_allowed, totals__epa, totals__epa_allowed, totals__plays_allowed, conference, division, points, conference_won
+
+>>> select 'programs__history', group_concat(name, ', ') from pragma_table_info('programs__history')
+'programs__history' | group_concat(name, ', ')
+programs__history | _row, _parent, _i, _0, _1, _2, _3
+
+=== checks on coaches and coordinators
+
+>>> select id, title, unit, round(world,3), round(real,3), mark from checks where title like '%oordinator%' or title like '%head coach%turnover%' or id like 'S7.%' or id like 'S8.%'
+id | title | unit | round(world,3) | round(real,3) | mark
+S8.black_fbs_head_coaches | Black FBS head coaches | % | 10.145 | 11.9 | near
+S8.fbs_new_head_coaches | FBS programs with a new head coach a season | % | 18.055 | 17.6 | near
+S7.fbs_tenure_median | FBS head coach tenure (median, finished runs) | seasons | 4.0 | 4.0 | near
+S8.nfl_changes | NFL head coach changes a season |  | 7.74 | 6.5 | near
+S7.nfl_tenure_median | NFL head coach tenure (median, finished runs) | seasons | 3.0 | 3.0 | near
+S7.fbs_two_jobs | FBS head coaches who held two or more FBS head jobs | % | 20.595 | 30.2 | off
+
+=== FBS coordinator stints ended by reason, a share of FBS coordinator seats (2 a program season), by span
+
+>>> WITH st AS MATERIALIZED (SELECT h._parent AS c, h._i AS i, h.role AS role, h."from" AS a, h."to" AS z, h.ended AS ended, h.employer__College AS col, COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = h.employer__College AND h."to" BETWEEN x._0 AND x._1), p.division) AS lvl FROM coaches__history h JOIN programs p ON p._row = h.employer__College WHERE h.role IN ('OffensiveCoordinator','DefensiveCoordinator','HeadCoach')), fs AS MATERIALIZED (SELECT s._parent AS col, s.year AS year, s.wins AS w, s.losses AS l, s.coach AS hc FROM programs__seasons s JOIN programs p ON p._row = s._parent WHERE COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = s._parent AND s.year BETWEEN x._0 AND x._1), p.division) = 'FBS'), lg AS MATERIALIZED (SELECT col, z, COUNT(*) AS n FROM st WHERE lvl = 'FBS' AND ended = 'let go by the head coach' GROUP BY col, z) SELECT CASE WHEN st.z BETWEEN 2006 AND 2015 THEN '2006-15' WHEN st.z BETWEEN 2016 AND 2025 THEN '2016-25' ELSE '2026-35' END AS span, st.ended, COUNT(*) AS n, ROUND(100.0 * COUNT(*) / (2.0 * (SELECT COUNT(*) FROM fs WHERE fs.year BETWEEN (CASE WHEN st.z <= 2015 THEN 2006 WHEN st.z <= 2025 THEN 2016 ELSE 2026 END) AND (CASE WHEN st.z <= 2015 THEN 2015 WHEN st.z <= 2025 THEN 2025 ELSE 2035 END))), 1) AS pct_of_seats FROM st WHERE st.lvl = 'FBS' AND st.role <> 'HeadCoach' AND st.z BETWEEN 2006 AND 2035 GROUP BY span, st.ended ORDER BY span, n DESC
+span | ended | n | pct_of_seats
+2006-15 | let go by the head coach | 721 | 29.5
+2006-15 | left for another job | 335 | 13.7
+2006-15 | let go by the new staff | 214 | 8.7
+2006-15 | fired during the season | 56 | 2.3
+2006-15 | retired | 28 | 1.1
+2006-15 | retired for his health | 5 | 0.2
+2006-15 | his school dropped football | 2 | 0.1
+2006-15 | stepped away, burned out | 1 | 0.0
+2016-25 | let go by the head coach | 751 | 28.6
+2016-25 | left for another job | 306 | 11.7
+2016-25 | let go by the new staff | 222 | 8.5
+2016-25 | fired during the season | 72 | 2.7
+2016-25 | retired | 66 | 2.5
+2016-25 | retired for his health | 2 | 0.1
+2026-35 | let go by the head coach | 638 | 23.1
+2026-35 | let go by the new staff | 358 | 13.0
+2026-35 | left for another job | 290 | 10.5
+2026-35 | retired | 79 | 2.9
+2026-35 | fired during the season | 53 | 1.9
+2026-35 | retired for his health | 5 | 0.2
+
+=== FBS head coach stints ended by reason, a share of FBS program seasons, by span
+
+>>> WITH st AS MATERIALIZED (SELECT h._parent AS c, h._i AS i, h.role AS role, h."from" AS a, h."to" AS z, h.ended AS ended, h.employer__College AS col, COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = h.employer__College AND h."to" BETWEEN x._0 AND x._1), p.division) AS lvl FROM coaches__history h JOIN programs p ON p._row = h.employer__College WHERE h.role IN ('OffensiveCoordinator','DefensiveCoordinator','HeadCoach')), fs AS MATERIALIZED (SELECT s._parent AS col, s.year AS year, s.wins AS w, s.losses AS l, s.coach AS hc FROM programs__seasons s JOIN programs p ON p._row = s._parent WHERE COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = s._parent AND s.year BETWEEN x._0 AND x._1), p.division) = 'FBS'), lg AS MATERIALIZED (SELECT col, z, COUNT(*) AS n FROM st WHERE lvl = 'FBS' AND ended = 'let go by the head coach' GROUP BY col, z) SELECT CASE WHEN st.z BETWEEN 2006 AND 2015 THEN '2006-15' WHEN st.z BETWEEN 2016 AND 2025 THEN '2016-25' ELSE '2026-35' END AS span, st.ended, COUNT(*) AS n FROM st WHERE st.lvl = 'FBS' AND st.role = 'HeadCoach' AND st.z BETWEEN 2006 AND 2035 GROUP BY span, st.ended ORDER BY span, n DESC
+span | ended | n
+2006-15 | fired | 105
+2006-15 | left for another job | 35
+2006-15 | fired during the season | 24
+2006-15 | retired | 21
+2006-15 | not retained when his contract ran out | 8
+2006-15 | stepped away, burned out | 2
+2006-15 | retired for his health | 2
+2006-15 | his school dropped football | 1
+2006-15 | fired after his prove-it year | 1
+2016-25 | fired | 91
+2016-25 | retired | 41
+2016-25 | fired during the season | 35
+2016-25 | left for another job | 22
+2016-25 | not retained when his contract ran out | 8
+2016-25 | stepped away, burned out | 2
+2016-25 | retired for his health | 2
+2026-35 | fired | 125
+2026-35 | fired during the season | 48
+2026-35 | retired | 44
+2026-35 | left for another job | 34
+2026-35 | not retained when his contract ran out | 6
+2026-35 | stepped away, burned out | 4
+2026-35 | retired for his health | 3
+2026-35 | walked away on top | 1
+2026-35 | fired after his prove-it year | 1
+
+=== FBS program seasons a span
+
+>>> WITH st AS MATERIALIZED (SELECT h._parent AS c, h._i AS i, h.role AS role, h."from" AS a, h."to" AS z, h.ended AS ended, h.employer__College AS col, COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = h.employer__College AND h."to" BETWEEN x._0 AND x._1), p.division) AS lvl FROM coaches__history h JOIN programs p ON p._row = h.employer__College WHERE h.role IN ('OffensiveCoordinator','DefensiveCoordinator','HeadCoach')), fs AS MATERIALIZED (SELECT s._parent AS col, s.year AS year, s.wins AS w, s.losses AS l, s.coach AS hc FROM programs__seasons s JOIN programs p ON p._row = s._parent WHERE COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = s._parent AND s.year BETWEEN x._0 AND x._1), p.division) = 'FBS'), lg AS MATERIALIZED (SELECT col, z, COUNT(*) AS n FROM st WHERE lvl = 'FBS' AND ended = 'let go by the head coach' GROUP BY col, z) SELECT CASE WHEN year <= 2015 THEN '2006-15' WHEN year <= 2025 THEN '2016-25' ELSE '2026-35' END, COUNT(*) FROM fs WHERE year BETWEEN 2006 AND 2035 GROUP BY 1
+CASE WHEN year <= 2015 THEN '2006-15' WHEN year <= 2025 THEN '2016-25' ELSE '2026-35' END | COUNT(*)
+2006-15 | 1224
+2016-25 | 1312
+2026-35 | 1380
+
+=== coordinators let go by a kept head coach, by the season's win share (2016-35): per coordinator seat
+
+>>> WITH st AS MATERIALIZED (SELECT h._parent AS c, h._i AS i, h.role AS role, h."from" AS a, h."to" AS z, h.ended AS ended, h.employer__College AS col, COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = h.employer__College AND h."to" BETWEEN x._0 AND x._1), p.division) AS lvl FROM coaches__history h JOIN programs p ON p._row = h.employer__College WHERE h.role IN ('OffensiveCoordinator','DefensiveCoordinator','HeadCoach')), fs AS MATERIALIZED (SELECT s._parent AS col, s.year AS year, s.wins AS w, s.losses AS l, s.coach AS hc FROM programs__seasons s JOIN programs p ON p._row = s._parent WHERE COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = s._parent AND s.year BETWEEN x._0 AND x._1), p.division) = 'FBS'), lg AS MATERIALIZED (SELECT col, z, COUNT(*) AS n FROM st WHERE lvl = 'FBS' AND ended = 'let go by the head coach' GROUP BY col, z) SELECT CAST(MIN(9, 10.0 * fs.w / MAX(1, fs.w + fs.l)) AS INT) AS win_tenth, COUNT(*) AS seasons, SUM(COALESCE(lg.n, 0)) AS let_go, ROUND(100.0 * SUM(COALESCE(lg.n, 0)) / (2.0 * COUNT(*)), 1) AS pct_seat FROM fs LEFT JOIN lg ON lg.col = fs.col AND lg.z = fs.year WHERE fs.year BETWEEN 2016 AND 2035 GROUP BY 1 ORDER BY 1
+win_tenth | seasons | let_go | pct_seat
+0 | 102 | 56 | 27.5
+1 | 149 | 98 | 32.9
+2 | 238 | 171 | 35.9
+3 | 362 | 267 | 36.9
+4 | 427 | 280 | 32.8
+5 | 386 | 214 | 27.7
+6 | 514 | 257 | 25.0
+7 | 283 | 32 | 5.7
+8 | 162 | 11 | 3.4
+9 | 69 | 3 | 2.2
+
+=== FBS program seasons by how many coordinators the kept head coach let go (2016-35)
+
+>>> WITH st AS MATERIALIZED (SELECT h._parent AS c, h._i AS i, h.role AS role, h."from" AS a, h."to" AS z, h.ended AS ended, h.employer__College AS col, COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = h.employer__College AND h."to" BETWEEN x._0 AND x._1), p.division) AS lvl FROM coaches__history h JOIN programs p ON p._row = h.employer__College WHERE h.role IN ('OffensiveCoordinator','DefensiveCoordinator','HeadCoach')), fs AS MATERIALIZED (SELECT s._parent AS col, s.year AS year, s.wins AS w, s.losses AS l, s.coach AS hc FROM programs__seasons s JOIN programs p ON p._row = s._parent WHERE COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = s._parent AND s.year BETWEEN x._0 AND x._1), p.division) = 'FBS'), lg AS MATERIALIZED (SELECT col, z, COUNT(*) AS n FROM st WHERE lvl = 'FBS' AND ended = 'let go by the head coach' GROUP BY col, z) SELECT COALESCE(lg.n, 0) AS n_let_go, COUNT(*) FROM fs LEFT JOIN lg ON lg.col = fs.col AND lg.z = fs.year WHERE fs.year BETWEEN 2016 AND 2035 GROUP BY 1 ORDER BY 1
+n_let_go | COUNT(*)
+0 | 1598
+1 | 799
+2 | 295
+
+=== FBS coordinator stints ended 2016-35: years at the school
+
+>>> WITH st AS MATERIALIZED (SELECT h._parent AS c, h._i AS i, h.role AS role, h."from" AS a, h."to" AS z, h.ended AS ended, h.employer__College AS col, COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = h.employer__College AND h."to" BETWEEN x._0 AND x._1), p.division) AS lvl FROM coaches__history h JOIN programs p ON p._row = h.employer__College WHERE h.role IN ('OffensiveCoordinator','DefensiveCoordinator','HeadCoach')), fs AS MATERIALIZED (SELECT s._parent AS col, s.year AS year, s.wins AS w, s.losses AS l, s.coach AS hc FROM programs__seasons s JOIN programs p ON p._row = s._parent WHERE COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = s._parent AND s.year BETWEEN x._0 AND x._1), p.division) = 'FBS'), lg AS MATERIALIZED (SELECT col, z, COUNT(*) AS n FROM st WHERE lvl = 'FBS' AND ended = 'let go by the head coach' GROUP BY col, z) SELECT st.z - st.a + 1 AS years, COUNT(*), SUM(st.ended = 'let go by the head coach') AS let_go_by_hc FROM st WHERE st.lvl = 'FBS' AND st.role <> 'HeadCoach' AND st.z BETWEEN 2016 AND 2035 GROUP BY 1 ORDER BY 1
+years | COUNT(*) | let_go_by_hc
+1 | 13 | 0
+2 | 1556 | 767
+3 | 660 | 323
+4 | 309 | 153
+5 | 157 | 83
+6 | 70 | 36
+7 | 33 | 12
+8 | 23 | 10
+9 | 7 | 2
+10 | 4 | 0
+11 | 8 | 2
+12 | 1 | 0
+13 | 1 | 1
+
+=== coordinators let go by a head coach 2016-35: next job a year later (role, level)
+
+>>> WITH st AS MATERIALIZED (SELECT h._parent AS c, h._i AS i, h.role AS role, h."from" AS a, h."to" AS z, h.ended AS ended, h.employer__College AS col, COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = h.employer__College AND h."to" BETWEEN x._0 AND x._1), p.division) AS lvl FROM coaches__history h JOIN programs p ON p._row = h.employer__College WHERE h.role IN ('OffensiveCoordinator','DefensiveCoordinator','HeadCoach')), fs AS MATERIALIZED (SELECT s._parent AS col, s.year AS year, s.wins AS w, s.losses AS l, s.coach AS hc FROM programs__seasons s JOIN programs p ON p._row = s._parent WHERE COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = s._parent AND s.year BETWEEN x._0 AND x._1), p.division) = 'FBS'), lg AS MATERIALIZED (SELECT col, z, COUNT(*) AS n FROM st WHERE lvl = 'FBS' AND ended = 'let go by the head coach' GROUP BY col, z) SELECT COALESCE(n.role, 'none in history') AS next_role, COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = n.employer__College AND n."from" BETWEEN x._0 AND x._1), CASE WHEN n.employer__Nfl IS NOT NULL THEN 'NFL' WHEN n.employer__HighSchool IS NOT NULL THEN 'HS' END) AS next_lvl, COUNT(*) FROM st LEFT JOIN coaches__history n ON n._parent = st.c AND n."from" IN (st.z, st.z + 1) AND n._i = (SELECT MIN(m._i) FROM coaches__history m WHERE m._parent = st.c AND m."from" IN (st.z, st.z + 1) AND m._i > st.i) WHERE st.lvl = 'FBS' AND st.role <> 'HeadCoach' AND st.ended = 'let go by the head coach' AND st.z BETWEEN 2016 AND 2035 GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 20
+next_role | next_lvl | COUNT(*)
+OffensiveCoordinator |  | 461
+DefensiveCoordinator |  | 446
+none in history |  | 212
+HeadCoach |  | 61
+DefensiveCoordinator | FCS | 46
+OffensiveCoordinator | FBS | 42
+OffensiveCoordinator | FCS | 42
+DefensiveCoordinator | FBS | 31
+HeadCoach | HS | 15
+DefensiveCoordinator | NFL | 11
+HeadCoach | FBS | 5
+OffensiveCoordinator | HS | 4
+OffensiveCoordinator | NFL | 3
+none in history | FCS | 3
+DefensiveCoordinator | HS | 2
+HeadCoach | FCS | 2
+none in history | FBS | 2
+OffensiveCoordinator | D2 | 1
+######## END ROUND 1

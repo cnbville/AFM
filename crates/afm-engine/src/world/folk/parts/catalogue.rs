@@ -832,16 +832,18 @@ pub fn stay(w: &World, c: usize) -> f64 {
     rate.clamp(0.05, 0.98)
 }
 
-/// How far above the middle of his peers a coach's name is, 0-1.
+/// How far above the middle of his peers a coach's name is, 0-1. Each man
+/// as his own level's market reads him, as the pay market ranks them
+/// (coach standing reads the résumé).
 fn hot_share(w: &World, c: usize) -> f64 {
     let Some(job) = w.coaches.get(c).and_then(|x| x.job) else { return 0.0 };
-    let h = crate::world::staff::hotness(w, c);
+    let heat = |k: usize, e| crate::world::staff::hotness(w, k, crate::world::staff::employer_seen(w, e));
+    let h = heat(c, job.employer);
     let peers: Vec<f64> = w
         .coaches
         .iter()
         .enumerate()
-        .filter(|(_, x)| x.job.is_some_and(|j| j.role == job.role))
-        .map(|(k, _)| crate::world::staff::hotness(w, k))
+        .filter_map(|(k, x)| x.job.filter(|j| j.role == job.role).map(|j| heat(k, j.employer)))
         .collect();
     if peers.len() < 8 {
         return 0.0;

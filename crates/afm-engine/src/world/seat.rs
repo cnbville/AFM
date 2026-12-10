@@ -1851,6 +1851,12 @@ impl World {
             super::pro::role::write_all(self);
             self.pro_role_rev = super::pro::role::PRO_ROLE_REV;
         }
+        // A file from before coach standing read the résumé: every
+        // standing put on the trade's one scale from where it was built.
+        if self.standing_rev < super::staff::STANDING_REV {
+            super::staff::standing_after_load(self);
+            self.standing_rev = super::staff::STANDING_REV;
+        }
         let room = self.people.len() + self.people.len() / 3;
         self.people.shrink_to(room);
         // Each level's teams index its own list: a high school seat's

@@ -1,6 +1,6 @@
 # Coach life CL7, measured: AI coaches' families and moves to another state
 
-Thread "Measure CL7 coach moves on a world", 2026-12-09, on main 6d26767 with the measuring tool of this lane. The design is `docs/design/coach-life.md` (CL7, picks 9-12); how the pull works is `docs/reference/how-it-works/people.md`, "AI coaches' lives". Every CL7 size stays proposed, not confirmed.
+Thread "Measure CL7 coach moves on a world", 2026-12-09, on main 6d26767 with the measuring tool of this lane. The design is `docs/design/coach-life.md` (CL7, picks 9-12); how the pull works is `docs/reference/how-it-works/people.md`, "AI coaches' lives". Cain confirmed the family pull's sizes (CL7 picks 9, 11 and 12) on 2026-12-10; CL7's other sizes stay proposed, not confirmed.
 
 ## What was run
 
@@ -63,6 +63,18 @@ The share of coach-seasons that end in a move to another state:
 2. **Most of the drop lands on men the family barely touches**, through the chains: in the real carousel a declined job mostly still goes to a man who leaves another job behind; in the world it goes more often to a man out of work.
 3. **A man his family holds stays put.** Real coaches with a teenager take a job close to home (Dykes, McGuire); the world's searches rarely offer one in the state, so the family's real shape (fewer moves away, more moves near home) shows only as fewer moves.
 4. **The pull mostly works at the bar.** Its parts are sized against the money term, but 88% of the answers it turns are offers pushed from just over 0.03 to under it, where a whole 35-50% chance goes at once.
+
+## Cain's answers (2026-12-10)
+
+Cain said "agreed" to all five questions:
+
+1. **Family sizes**: the family pull's sizes are confirmed as built (CL7 picks 9, 11 and 12 in `docs/design/coach-life.md`).
+2. **In-state searches**: a lane of its own so searches weigh coaches already in the state, sized to real FBS head coach hires (8.4% from another school in the same state).
+3. **Coordinator turnover**: a trace of why FBS coordinators change jobs in 56% of seasons (real about 40%), on the full-size seed 321 world's book first.
+4. **Sitting head coaches**: a trace of why only 27% of new FBS head coaches were sitting head coaches (real 49%).
+5. **The offer bar**: a lane of its own that replaces the cliff at 0.03 with a smooth fall, measured on a world.
+
+Lanes 2-5 are in `docs/handoff/agreed-not-built.md` (section 10b) and `GAPS.md`, one fresh thread each.
 
 ## Caveats
 

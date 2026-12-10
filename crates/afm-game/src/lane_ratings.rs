@@ -836,11 +836,13 @@ fn ratings_page(w: &World, m: &Member) -> Value {
         })
         .unwrap_or_default();
     let outside = co.map(|co| {
-        let rep = views::reputation_words(co.reputation);
+        // His name as your level sees it (coach standing reads the résumé).
+        let standing = afm_engine::world::staff::seen_by_you(w, co.id);
+        let rep = views::reputation_words(standing);
         let climber = co.personality.ambition >= 14.0;
-        let market = if co.reputation >= 14.0 || (climber && co.reputation >= 11.0) {
+        let market = if standing >= 14.0 || (climber && standing >= 11.0) {
             "In demand"
-        } else if co.reputation >= 10.0 {
+        } else if standing >= 10.0 {
             "Some interest"
         } else {
             "Quiet"
@@ -866,7 +868,7 @@ fn ratings_page(w: &World, m: &Member) -> Value {
         let job = job_words(m);
         let good = (lo as u32 + hi as u32) >= 26;
         // Support staff have no name in the market to set it against.
-        let agree = match co.map(|c| c.reputation >= 12.0) {
+        let agree = match co.map(|c| afm_engine::world::staff::seen_by_you(w, c.id) >= 12.0) {
             None => "From his work so far",
             Some(rep_high) if rep_high == good => "Your read and his name agree",
             Some(true) => "His name is bigger than your read",

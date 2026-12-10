@@ -264,3 +264,31 @@ fn your_word_in_a_meeting_lands_on_the_ledger_and_a_cut_names_it() {
     assert_eq!(word.len(), 1, "{v}");
     assert!(word[0].as_str().unwrap().contains("keeps his place"));
 }
+
+/// A plan that lands later names your word too (UI lane L6 with PW1): a cut
+/// filed for the cutdown asks when you file it, and the card says which
+/// promise it breaks, as a release today would.
+#[test]
+fn a_cut_filed_for_the_cutdown_names_your_word() {
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    let t = (0..w.clubs.len())
+        .filter(|&t| afm_engine::world::franchise::active_in(&w, t, w.year))
+        .max_by_key(|&t| w.clubs[t].roster.len())
+        .unwrap();
+    w.start_career(&you(), Job::Nfl(t), 7);
+    let i = *w.clubs[t]
+        .roster
+        .iter()
+        .find(|&&i| w.people[i].pro.as_ref().is_some_and(|c| c.status == afm_engine::world::pro::Status::Roster))
+        .expect("a man on your 53");
+    let (id, name) = (w.people[i].player.id, w.people[i].name.clone());
+    let due = w.today.add(200);
+    said(&mut w, PromiseTo::Player(id), PromiseKind::Start, due);
+    let mut g = game_with(w);
+    let no = g.call("fo_plan", &json!({ "id": id, "cut": "release" })).unwrap_err();
+    let v: Value = serde_json::from_str(&no).unwrap();
+    assert_eq!(v["confirm"]["cmd"], "fo_plan", "{v}");
+    let word = rows(&v["confirm"], "word");
+    assert_eq!(word.len(), 1, "{v}");
+    assert!(word[0].as_str().unwrap().contains(&name), "{v}");
+}

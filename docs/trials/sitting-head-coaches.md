@@ -1,6 +1,6 @@
 # Why sitting head coaches rarely move: a trace
 
-Thread "Trace why sitting head coaches rarely move", 2026-12-10, on main 6ef54f8. A trace only, no fix. The numbers come from the CL7 world measure's raw files (seed 529, scale 0.03, seasons 2016-2025, the world with the family pull; `docs/trials/cl7-family-moves.md`, PR 942; files in the project folder at `afm/cl7-family-moves/`). Every proposal below is proposed, not confirmed.
+Thread "Trace why sitting head coaches rarely move", 2026-12-10, on main 6ef54f8. A trace only, no fix. The numbers come from the CL7 world measure's raw files (seed 529, scale 0.03, seasons 2016-2025, the world with the family pull; `docs/trials/cl7-family-moves.md`, PR 942; files in the project folder at `afm/cl7-family-moves/`). Cain agreed to the four proposals on 2026-12-10 ("agree on all 4"); their sizes are proposed, not confirmed.
 
 ## The finding
 
@@ -60,7 +60,7 @@ A search that runs out of names fills with a man out of work, a promotion or a y
 - Program fortunes (a rising Group of 5 coach moves up, his old school hires again).
 - Your own seat only through the jobs that open; your offers run on `market`, not this list.
 
-## Proposal (proposed, not confirmed)
+## Proposal (agreed 2026-12-10)
 
 1. A search reads each man's likely interest before it calls him, as athletic directors and search firms do: the job against his own by level, prestige and pay, his seat, his age. A man for whom it is a clear step down is not called, unless his seat is hot or he is out of work.
 2. A head job's short list takes its hottest names from the men the job would be a step up for (head coaches at smaller programs and a level down, coordinators, NFL coordinators), not from the hottest men in the trade.

@@ -78,7 +78,18 @@ Shared, for every kind (`leverage::respect`). Respect for the head coach is the 
 - Others with a say: your seat (hot, so you need results now, which cuts against a poor unit and for a good one).
 - His needs: his age (past 60, another job is hard to find), his family's roots here, what he's paid against his market.
 
-**Your players** (LV2). Rides on it: his role and snaps, staying, his future. Decides: you on his role, him on staying, transferring or declaring. Case: his play against the level's typical starter at his spot, his snaps and stats, his place on the chart. Way out: the portal (window open or when), eligibility left, the market at his spot and level, his draft read, NIL elsewhere. Your way out: the depth behind him, commits and portal targets at his spot. A break costs: his bonds in the room, recruits close to him, a leader's voice. Clock: portal windows, the draft deadline, eligibility. Say: his family, his agent or collective, his position coach. Needs: snaps for the draft, academics, money, home.
+**Your players** (built in LV2, `leverage/player.rs`). Any player on the team you coach: college, high school or the NFL. A recruit, a transfer shopping or another team's man has no read of this kind. Hidden values are gates only: his words carry only what he'd know (his film grades, his offers, the scouts' word), never a rating or a dollar figure.
+- Rides on it, and who decides: a ruling on a team rule he broke, his place after his coaches told him he isn't in the plans, his spot on the 53 before cutdown (you decide; the head coach above you when you're an assistant); coming back from the portal (both of you); declaring for the draft once the scouts' word is out or he raises it, and the portal when he raises it (him); his money (you at a school, the front office in the NFL); his last college season; else his role and snaps. A ruling, his place, the portal, the 53, the draft and a talk about his role or how you use him are on the line now.
+- Case: who he is (his class and spot); his place as he sees it, never your chart (`seen`: a job lost in the last month and why, buried after two seasons, a job won, starting now, else last season's role); his games and starts this season; his film in your games (the average game grade, this season's once he has three graded games, else last season's) against a typical starter's 60; a slump, his effort flagged, an award.
+- His way out: the portal's market at his spot (his play as the market reads it, `nil_bid::season_read`, against the starters at his level, then the level below), with his seasons left and the window (open now, or when it opens); no transferring in his last season; the scouts' word while the draft is near, with the deadline while going is his choice; a high schooler's college offers, commitment or signing; a pro's deal ending against what the market would pay him.
+- Your way out: for a starter, the first man behind him at his spot (pushing him, or nobody close); a commit coming at his spot next year (a four-star or better counts more); a transfer your staff has offered at his spot; an open case, a suspension or a broken team rule (cause).
+- A break costs: a captain's voice, or his seat on the leadership council; three or more close friends on the team; a commit who is close to him; a pro's dead money.
+- The clock: the portal window, the declare deadline, a pro's deal ending.
+- Others with a say: his position coach in his corner; a parent who called you; your seat when hot (against a weak case, for a strong one); for a high schooler, the college coaches who ask you about him.
+- His needs: his grades near or under the line; homesick, or playing close to home; paid under what players like him get (a pro who outplayed his deal); snaps on tape before the draft; a pro at 30 or older.
+- How he carries himself: as a player, by who decides. His role or his place: a weak hand on the line owns his film (or what he did) first, without blaming his coaches, teammates or the scheme, asks what it takes and means to do the work, and makes no demands or threats; an even hand owns what hasn't gone well and asks what it takes; a strong hand makes his case on his play and can say he'd have options; off the line a weak hand keeps his head down and asks what it takes, and a strong one has room to push. His own choice (the draft, the portal): he listens and weighs it, and owes you no answer today when his options are real. In the portal: back only on terms that work for him, or humbly when it hasn't come for him. His makeup colours it.
+- A fair challenge: his role and his draft are his work too, and his role named as on the line, while it is, is pressing. A player's day (the small draw each line puts on his freshest hit) shows only in his mood on a fair challenge, so it costs him no trust whatever his day.
+- What he gives up: no money in a talk (his money is the NIL desk's and his agent's); while his place is on the line his money weighs 0.3 as much from a weak hand and 0.6 from an even one.
 
 **Recruits and transfers** (LV3, after WA1; folds `stakes::leverage` in). Rides on it: his commitment. Decides: him and his family. Case: his ranking and stars, his tape, how much you need his spot. Way out: offers by school and level, visits, other schools' heat, spots left in their classes. Your way out: other targets at his spot on your board. A break costs: your class's standing. Clock: signing periods, visits, the portal window. Say: his parents, his high school and 7v7 coaches, a collective. Needs: playing time, development, home, academics, NIL.
 
@@ -131,6 +142,22 @@ A coach on your staff (`leverage.rs`):
 - A fair challenge: no trust, -0.02 mood for an average man on an item that weighs 1.
 - Respect worn at trust 0.2 or under.
 
+Your players (`leverage/player.rs`):
+- His film: an average game grade of 68 or more (the fact sheet's good season) +1, 76 or more +1.5; under 54 (its bad season) -1, under 46 -1.5; three graded games to count.
+- His place: benched for his play -1, for breaking team rules -0.5, while hurt 0; buried after two seasons -1; a job won in the last month +0.5; starting now or last season +0.5; in the rotation last season +0.25.
+- A slump -0.5, his effort flagged -0.5, an award +0.5.
+- The portal's market: beating half the starters at his spot at his level +1, a fifth +0.5; half at the level below +0.25; else -0.5. The window open now +0.25 when the market holds something for him. His last college season -0.5.
+- The scouts' word: the first round +1, the second or third +0.75, rounds four to seven +0.25, likely undrafted -0.25.
+- A high schooler: FBS offers, or committed or signed to an FBS school +0.5; other offers +0.25.
+- A pro: dead money of half his cap number or more +0.5; his deal ending with the market paying 1.1 times his deal or more +0.5, under 0.75 times -0.5.
+- A starter: the first man behind him within 2 overall points -0.5; none within 6 +0.5.
+- A commit at his spot next year: four stars or more -0.5, else -0.25. A transfer your staff has offered at his spot -0.25.
+- An open case -1; a suspension or a team rule broken in the last month -0.5.
+- A captain +0.5, else the leadership council +0.25. Three or more close friends on the team +0.25. A commit who is close to him +0.25.
+- His position coach in his corner +0.25. A parent who called in the last two weeks +0.25. Your seat at 0.5 or hotter: -0.5 with a weak case, +0.5 with a strong one. A high schooler's colleges asking you about him -0.25.
+- Grades near or under the line -0.25. Homesick +0.25, else playing in his home state -0.25. Paid under what players like him get +0.25 (+0.5 far under). Snaps needed before the draft -0.25. A pro at 30 or older -0.25.
+- The same case and hand bars as a coach's.
+
 Your boss (`leverage/boss.rs`; plus counts for him, minus for you):
 - Your season in the job: the first -1, the second -0.5.
 - Your last two seasons here against the bar (read as above): 0.12 short +1, 0.3 short +1.5, and the same past it the other way. A national title, a Super Bowl or a state title in your last three seasons -1.5; a conference title or a Super Bowl trip -1.
@@ -149,6 +176,7 @@ Your boss (`leverage/boss.rs`; plus counts for him, minus for you):
 ## Lanes
 
 - **LV1** (this lane): the shared read, the stance, the fair challenge, asks, gives, wants and line facts; respect for every kind; a coach on your staff filled in; Cain's McNeil talk held by tests on the game's side; the replay on the real model (facet `mcneil`) waits for a valid key (the API rejected it on 2026-12-10).
+- **LV2** (built 2026-12-10): your players' factors, a player's stance, his role and draft in the fair challenge, his money on the line; held by `leverage_player_tests.rs` on the game's side. No real-model replay: the API key was rejected (401) on 2026-12-10, so a fresh thread replays a player's talk once a valid key is in.
 - **LV5** your boss: built 2026-12-10 (`leverage/boss.rs`; "Your boss" above). The shared read gained a part for his read of you (`Part::YourCase`, `Leverage::judges`), so the card, the stance, the fair challenge and his wants read from his side; his yes to your asks moves with the hand (`folk::boss::chance_with`); the carousel's buyout read and its pool of names are shared with the world (`staff::fire_cost`, `fire_share`, `hotter_names`). Not run on the real model (the key).
 - **LV8** the press: built 2026-12-10 (`leverage/press.rs`; "The press" above).
-- **LV2** your players, **LV3** recruits and transfers (after WA1), **LV4** parents (after WA1), **LV6** agents and GMs, **LV7** boosters, **LV9** everyone else. One fresh thread each, after LV1 merges. Each fills its kind's factors in `leverage::read`, so the shared parts reach it with no new code of their own.
+- **LV3** recruits and transfers (after WA1), **LV4** parents (after WA1), **LV6** agents and GMs, **LV7** boosters, **LV9** everyone else. One fresh thread each, after LV1 merges. Each fills its kind's factors in `leverage::read`, so the shared parts reach it with no new code of their own.
