@@ -40,6 +40,21 @@
 //!   travels with him. The day's read pushes a player whose current head
 //!   coach broke one (`stay_read`, as yours).
 //!
+//! On the catalogue (custom promises lane PW4, `docs/design/custom-promises.md`
+//! section 12): every AI promise is judged on a catalogue fact (`fact`):
+//! a recruit's on his pledge, a transfer's on his role when he came, a stay
+//! meeting's on his starts. And a head coach sells what the recruit wants
+//! most: a kid who weighs his development over his snaps hears that his
+//! position coach stays through his first season (`Fact::CoachJob`), when
+//! the coach's own read of that man staying is sure, or a stretch he
+//! takes. The odds are the world's own (`Odds`, `catalogue::stay`'s rule
+//! read once a season); the promise is logged the day he says it and read
+//! every day (`watch`): the day that coach leaves, it breaks. Before the
+//! kid signs, the school's case turns against it; after, it costs what a
+//! broken word costs, by who controls the fact (shared: 0.6), and the day's
+//! read pushes him toward the portal, as any broken word from his head
+//! coach does.
+//!
 //! Every size here is Claude's, proposed, not confirmed, except the ones
 //! that are P1's (confirmed 2026-11-14).
 
@@ -47,12 +62,15 @@ use std::collections::{BTreeMap, HashMap};
 
 use super::case;
 use super::claims::{Ear, Group};
+use super::parts::catalogue::{self, Fact};
+use super::persona::wants::WantKind;
 use super::pledge::{self, Kind};
 use super::promise::{self, Parts};
 use super::{Team, person};
 use crate::calendar::Date;
 use crate::game::talk::normal;
 use crate::player::PlayingTime;
+use crate::world::coach::Role;
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
 
@@ -94,6 +112,70 @@ pub struct AiPromise {
     pub missed: f32,
     /// Nothing to judge: the coach or the player gone, or hurt all its term.
     pub lapsed: bool,
+    /// The catalogue fact it is judged on, by its code (lane PW4); 0 for
+    /// one from before, read from where it was made (`fact`).
+    pub fact: u16,
+    /// The coach a promise that a coach stays is about (a coach index).
+    pub about: u32,
+    /// The fact's argument: that coach's role (`catalogue::role_code`).
+    pub arg: u16,
+    /// A fact read every day: its window's last day.
+    pub until: Date,
+}
+
+/// What an AI head coach sold a recruit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sold {
+    /// A playing-time promise (`pledge::Kind`).
+    Pledge(Kind),
+    /// That his position coach (a coach index) stays through his first
+    /// season (`Fact::CoachJob`).
+    CoachStays(usize),
+}
+
+impl Sold {
+    /// The playing-time kind, if it is one.
+    pub fn pledge(self) -> Option<Kind> {
+        match self {
+            Sold::Pledge(k) => Some(k),
+            Sold::CoachStays(_) => None,
+        }
+    }
+}
+
+/// A recruit's case keeps a coach-stays promise under this code
+/// (`Case.promise`; the pledge kinds are 1-6).
+pub const CASE_COACH: u8 = 32;
+
+/// The fact an AI promise is judged on: its own, or for one from before
+/// lane PW4, a recruit's pledge, a transfer's role when he came or a stay
+/// meeting's starts.
+pub fn fact(x: &AiPromise) -> Fact {
+    if x.fact != 0
+        && let Some(f) = Fact::of(x.fact)
+    {
+        return f;
+    }
+    match x.from {
+        From::Recruit => Fact::Pledge,
+        From::Transfer => Fact::Join,
+        From::Stay => Fact::Starts,
+    }
+}
+
+/// The world's own odds of a college coach keeping his job a year, read
+/// once a season at fall camp as `catalogue::stay` reads them (the share
+/// of men in his role at his kind of employer new this season, less for a
+/// hot name), so a sit-down reads them without walking every coach.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Odds {
+    /// The season read.
+    pub season: i32,
+    /// The base rate a year by role code, college employers.
+    pub base: BTreeMap<u16, f32>,
+    /// Each role's heats at every 5th percentile (21 cuts), every employer.
+    pub heats: BTreeMap<u16, Vec<f32>>,
 }
 
 /// The AI staffs' promises (one per world).
@@ -114,6 +196,8 @@ pub struct Book {
     pub pending_season: i32,
     /// The last season judged (and the names faded).
     pub judged: i32,
+    /// The odds a coach stays, read at fall camp (lane PW4).
+    pub odds: Odds,
 }
 
 // ---------------------------------------------------------------------------
@@ -136,6 +220,12 @@ pub const OWN_NOISE: f64 = 2.0;
 pub const PENDING: [f32; 5] = [1.0, 0.5, 0.0, 0.25, 0.0];
 /// A burned man believes every later promise this much less (x).
 pub const BURNED: f64 = 0.88;
+/// A coach-stays promise's pull at its fullest, in appeal points: a real
+/// role's (`pledge::PULL`).
+pub const COACH_PULL: f64 = 0.035;
+/// What a coach-stays promise adds to what a recruit expects anyway: most
+/// position coaches do stay a year.
+pub const COACH_ADDS: f64 = 0.5;
 /// The trail name: kept +0.04, broken -0.08 x the broken scale (P1's).
 pub const KEPT_NAME: f32 = 0.04;
 pub const BROKEN_NAME: f32 = 0.08;
@@ -174,11 +264,23 @@ pub fn careful(w: &World, coach: usize) -> f64 {
 /// a stronger one reads as a stretch and he isn't careful enough to pass
 /// it up (`dare`, a roll for each stretch). None when nothing reads sure
 /// or taken.
-fn pick(w: &World, coach: usize, reads: &[(Kind, f64)], sell: f64, dare: impl Fn(usize) -> f64) -> Option<Kind> {
+fn pick<T: Copy>(w: &World, coach: usize, reads: &[(T, f64)], sell: f64, dare: impl Fn(usize) -> f64) -> Option<T> {
+    pick_by(w, coach, reads.iter().enumerate().map(|(n, &(k, r))| (k, r, n)), sell, dare)
+}
+
+/// `pick` with each read's own roll number (`dare(n)`), so a read put in
+/// front keeps the others' rolls.
+fn pick_by<T: Copy>(
+    w: &World,
+    coach: usize,
+    reads: impl IntoIterator<Item = (T, f64, usize)>,
+    sell: f64,
+    dare: impl Fn(usize) -> f64,
+) -> Option<T> {
     if sell >= sells(w, coach) {
         return None;
     }
-    for (n, &(k, r)) in reads.iter().enumerate() {
+    for (k, r, n) in reads {
         if r >= SURE {
             return Some(k);
         }
@@ -266,10 +368,13 @@ pub fn room(w: &World, i: usize, j: usize) -> f64 {
 }
 
 /// The head coach of AI program `j` at a sit-down with recruit `i` (said to
-/// `ear`): he reads the room and, when a start, a real role or an early
-/// chance reads sure (or a stretch he takes), promises the first one he
-/// will (one a school, on its case). Returns the kind.
-pub(crate) fn recruit(w: &mut World, i: usize, j: usize, ear: Ear, seed: u64) -> Option<Kind> {
+/// `ear`): he sells what the kid wants most. A kid who weighs his
+/// development over his snaps hears first that his position coach stays
+/// through his first season, when the head coach reads that man staying as
+/// sure, or a stretch he takes (lane PW4); then, as before, a start, a real
+/// role or an early chance by the room he reads. One a school, on its
+/// case. Returns what he sold.
+pub(crate) fn recruit(w: &mut World, i: usize, j: usize, ear: Ear, seed: u64) -> Option<Sold> {
     let c = ai_coach(w, j)?;
     if case::of(&w.people[i], j).is_some_and(|x| x.promise != 0) {
         return None;
@@ -277,10 +382,29 @@ pub(crate) fn recruit(w: &mut World, i: usize, j: usize, ear: Ear, seed: u64) ->
     let p = &w.people[i];
     let (stars, id, pos) = (p.stars, p.player.id as u64, p.player.position as u8);
     let truth = room(w, i, j);
-    let read = (truth + ROOM_NOISE * case::read_noise(w, Some(c)) * normal(seed ^ 0x9A00, id)).clamp(0.0, 1.0);
-    let reads: Vec<(Kind, f64)> =
-        [Kind::Start, Kind::Role, Kind::Early].into_iter().map(|k| (k, pledge::likely(k, read, stars))).collect();
-    let k = pick(w, c, &reads, key_uniform(seed ^ 0x9A10, id), |n| key_uniform(seed ^ 0x9A20 ^ n as u64, id))?;
+    let noise = case::read_noise(w, Some(c));
+    let read = (truth + ROOM_NOISE * noise * normal(seed ^ 0x9A00, id)).clamp(0.0, 1.0);
+    let mut reads: Vec<(Sold, f64, usize)> = Vec::new();
+    // His position coach staying, read first when his development weighs
+    // more with him than his snaps.
+    let coach = his_coach(w, i, j).filter(|_| coach_word_on() && development_first(w, i));
+    let mut coach_truth = 0.0;
+    if let Some(k) = coach {
+        coach_truth = coach_odds(w, j, k, first_season_end(w, i));
+        let r = (coach_truth + ROOM_NOISE * noise * normal(seed ^ 0x9A30, id)).clamp(0.0, 1.0);
+        reads.push((Sold::CoachStays(k), r, 16));
+    }
+    for (n, k) in [Kind::Start, Kind::Role, Kind::Early].into_iter().enumerate() {
+        reads.push((Sold::Pledge(k), pledge::likely(k, read, stars), n));
+    }
+    let sold = pick_by(w, c, reads, key_uniform(seed ^ 0x9A10, id), |n| key_uniform(seed ^ 0x9A20 ^ n as u64, id))?;
+    let k = match sold {
+        Sold::Pledge(k) => k,
+        Sold::CoachStays(k) => {
+            coach_stays(w, i, j, c, k, ear, coach_truth);
+            return Some(sold);
+        }
+    };
     let care = super::claims::group_cares(&w.people[i], ear)[Group::PlayingTime as usize] as f64;
     let b = belief(w, i, c, ear, pledge::likely(k, truth, stars), false);
     let pull = pledge::PULL[k as usize] * care * pledge::ADDS[k as usize] * b;
@@ -298,7 +422,206 @@ pub(crate) fn recruit(w: &mut World, i: usize, j: usize, ear: Ear, seed: u64) ->
         book.pending_season = season;
     }
     *book.pending.entry(spot_key(j, pos)).or_insert(0.0) += PENDING[k as usize];
-    Some(k)
+    Some(sold)
+}
+
+/// The measure's switch (tooling only, `promise_check`):
+/// `AFM_COACH_WORD=off` sells no coach-stays promise, the world before
+/// lane PW4's sells.
+fn coach_word_on() -> bool {
+    static ON: std::sync::LazyLock<bool> =
+        std::sync::LazyLock::new(|| std::env::var("AFM_COACH_WORD").map_or(true, |v| v != "off"));
+    *ON
+}
+
+/// The position coach of program `j` for recruit `i`'s spot.
+fn his_coach(w: &World, i: usize, j: usize) -> Option<usize> {
+    let g = crate::world::coach::Group::of(w.people[i].player.position);
+    w.programs.get(j)?.position_coaches[g as usize].filter(|&k| w.coaches.get(k).is_some_and(|x| x.job.is_some()))
+}
+
+/// His development weighs more with him (and whoever decides with him)
+/// than his snaps.
+fn development_first(w: &World, i: usize) -> bool {
+    let wants = super::persona::wanting::raw(w, super::persona::Them::Player(w.people[i].player.id));
+    let of = |k: WantKind| wants.iter().filter(|x| x.0 == k).map(|x| x.1).sum::<f32>();
+    of(WantKind::Development) > of(WantKind::Role)
+}
+
+/// The end of a recruit's first college season: his class's fall.
+fn first_season_end(w: &World, i: usize) -> Date {
+    let ahead = (w.people[i].class_of - w.dates.season).max(0);
+    w.dates.fbs_regular_end.add(3 + 365 * ahead)
+}
+
+/// The world's odds that coach `k` at program `j` is still in his job on
+/// `until` (`catalogue::stay`'s rule from the season's `Odds`, a year at a
+/// time), less when the head coach above him is on the hot seat.
+pub fn coach_odds(w: &World, j: usize, k: usize, until: Date) -> f64 {
+    let years = (w.today.days_to(until).max(30) as f64 / 365.0).clamp(0.1, 6.0);
+    let hot = w.programs.get(j).and_then(|p| p.head_coach).is_some_and(|h| crate::world::staff::hot_seat::on(w, h));
+    coach_year(w, k).powf(years) * if hot { 0.8 } else { 1.0 }
+}
+
+/// A coach's odds of keeping his job a year, from the season's `Odds`.
+pub fn coach_year(w: &World, k: usize) -> f64 {
+    let Some(job) = w.coaches.get(k).and_then(|x| x.job) else { return 0.0 };
+    let code = catalogue::role_code(job.role);
+    let o = &w.folk.ai_promises.odds;
+    let base = o.base.get(&code).copied().map_or(0.8, |x| x as f64);
+    let rate = if job.role == Role::HeadCoach {
+        if crate::world::staff::hot_seat::on(w, k) { base * 0.6 } else { base }
+    } else {
+        let cuts = o.heats.get(&code).map(Vec::as_slice).unwrap_or(&[]);
+        if cuts.is_empty() {
+            base
+        } else {
+            let h = crate::world::staff::hotness(w, k, crate::world::staff::employer_seen(w, job.employer));
+            let below = cuts.iter().filter(|&&x| (x as f64) < h).count() as f64 / cuts.len() as f64;
+            base * (1.0 - 0.35 * ((below - 0.5) * 2.0).clamp(0.0, 1.0))
+        }
+    };
+    rate.clamp(0.05, 0.98)
+}
+
+/// Reads the season's odds (at fall camp): each role's share of college
+/// men new in the job this season and every role's heats, as
+/// `catalogue::stay` reads them.
+pub(crate) fn read_odds(w: &mut World) {
+    use crate::world::coach::Employer;
+    let year = w.dates.season;
+    let mut n: BTreeMap<u16, (u32, u32)> = BTreeMap::new();
+    let mut heats: BTreeMap<u16, Vec<f64>> = BTreeMap::new();
+    for (k, x) in w.coaches.iter().enumerate() {
+        let Some(j) = x.job else { continue };
+        let code = catalogue::role_code(j.role);
+        if matches!(j.employer, Employer::College(_)) {
+            let e = n.entry(code).or_default();
+            e.0 += 1;
+            e.1 += u32::from(j.first >= year);
+        }
+        if j.role != Role::HeadCoach {
+            let h = crate::world::staff::hotness(w, k, crate::world::staff::employer_seen(w, j.employer));
+            heats.entry(code).or_default().push(h);
+        }
+    }
+    let base = n.into_iter().map(|(c, (n, new))| (c, if n < 8 { 0.8 } else { 1.0 - new as f32 / n as f32 })).collect();
+    let heats = heats
+        .into_iter()
+        .filter(|x| x.1.len() >= 8)
+        .map(|(c, mut v)| {
+            v.sort_by(f64::total_cmp);
+            let cuts = (0..=20).map(|q| v[(q * (v.len() - 1)) / 20] as f32).collect();
+            (c, cuts)
+        })
+        .collect();
+    w.folk.ai_promises.odds = Odds { season: year, base, heats };
+}
+
+/// The head coach of program `j` tells recruit `i` that his position
+/// coach `k` stays through his first season: it pulls on the school's
+/// case by how much his development means to him and how far he believes
+/// it, and goes in the book today, read every day (`watch`).
+fn coach_stays(w: &mut World, i: usize, j: usize, c: usize, k: usize, ear: Ear, truth: f64) {
+    let p = &w.people[i];
+    let (id, pos) = (p.player.id, p.player.position as u8);
+    let wants = super::persona::wanting::raw(w, super::persona::Them::Player(id));
+    let top = wants.iter().map(|x| x.1).fold(0.0f32, f32::max).max(1e-3);
+    let dev = wants.iter().filter(|x| x.0 == WantKind::Development).map(|x| x.1).sum::<f32>() / top;
+    let b = belief(w, i, c, ear, super::parts::read_likely(w, i, truth), false);
+    let pull = COACH_PULL * (dev as f64).clamp(0.0, 1.0) * COACH_ADDS * b;
+    let until = first_season_end(w, i);
+    let season = w.people[i].class_of.max(w.dates.season);
+    let role = w.coaches[k].job.map_or(0, |x| catalogue::role_code(x.role));
+    let today = w.today;
+    let x = case::case_mut(w, i, j);
+    x.promise = CASE_COACH;
+    x.pledge = pull as f32;
+    x.pos = pos;
+    x.promised = today;
+    x.belief = b as f32;
+    x.logged = true;
+    w.folk.ai_promises.promises.push(AiPromise {
+        to: id,
+        prog: j as u16,
+        coach: c as u32,
+        from: From::Recruit,
+        kind: CASE_COACH - 1,
+        pos,
+        made: today,
+        season,
+        belief: b as f32,
+        fact: Fact::CoachJob.code(),
+        about: k as u32,
+        arg: role,
+        until,
+        ..Default::default()
+    });
+}
+
+/// The catalogue part an AI promise read every day stands for.
+fn daily_part(x: &AiPromise) -> super::parts::Part {
+    super::parts::Part {
+        fact: fact(x),
+        about: super::parts::About::Coach(x.about),
+        arg: x.arg,
+        mark: super::parts::Mark::Is,
+        n: 0.0,
+        when: super::parts::When::Through,
+        from: x.made,
+        day: x.until,
+        year: x.season,
+        base: 0.0,
+        usage: None,
+        weight: 1.0,
+        done: None,
+        on: None,
+    }
+}
+
+/// Whether an AI promise is read every day (a coach who stays).
+fn daily(x: &AiPromise) -> bool {
+    x.fact == Fact::CoachJob.code()
+}
+
+/// What a promise read every day comes to today, by the catalogue's own
+/// reader at the school: he went elsewhere or the head coach who said it
+/// is gone, it lapses; false today, it breaks; true through its window,
+/// it's kept.
+fn daily_verdict(w: &World, x: &AiPromise, d: Date) -> Option<promise::Verdict> {
+    use promise::Verdict as V;
+    let Some(i) = person(w, x.to) else { return Some(V::Lapsed) };
+    let p = &w.people[i];
+    let j = x.prog as usize;
+    let here = match p.stage {
+        Stage::HighSchool => p.cal.signed.is_none_or(|s| s.program == j),
+        Stage::College => p.college == Some(j),
+        _ => false,
+    };
+    if !here || w.programs.get(j).and_then(|q| q.head_coach) != Some(x.coach as usize) {
+        return Some(V::Lapsed);
+    }
+    let team = Team::College(j);
+    match catalogue::holds(w, super::talks::PromiseTo::Player(x.to), Some(team), &daily_part(x)) {
+        Some(false) => Some(V::Broken(1.0)),
+        _ if d >= x.until => Some(V::Kept),
+        _ => None,
+    }
+}
+
+/// Every day: each open promise read every day is read by its fact.
+pub(crate) fn watch(w: &mut World, d: Date) {
+    let open: Vec<usize> = (0..w.folk.ai_promises.promises.len())
+        .filter(|&k| {
+            let x = &w.folk.ai_promises.promises[k];
+            x.kept.is_none() && !x.lapsed && daily(x)
+        })
+        .collect();
+    let verdicts: Vec<(usize, promise::Verdict)> =
+        open.into_iter().filter_map(|k| daily_verdict(w, &w.folk.ai_promises.promises[k], d).map(|v| (k, v))).collect();
+    for (k, v) in verdicts {
+        settle(w, k, v);
+    }
 }
 
 /// He enrolls at an AI program that promised him something: the promise
@@ -446,6 +769,14 @@ pub(crate) fn index(w: &World) -> HashMap<u32, (Option<(PlayingTime, f64)>, bool
         if x.lapsed || w.programs.get(x.prog as usize).and_then(|p| p.head_coach) != Some(x.coach as usize) {
             continue;
         }
+        // A coach-stays promise he broke counts as any broken word (lane
+        // PW4); it holds no role.
+        if daily(x) {
+            if x.kept == Some(false) {
+                m.entry(x.to).or_default().1 = true;
+            }
+            continue;
+        }
         let role = match Kind::of(x.kind) {
             Some(Kind::Start) => PlayingTime::Starter,
             Some(Kind::Role) => PlayingTime::Rotation,
@@ -515,6 +846,10 @@ fn verdict(w: &World, x: &AiPromise) -> promise::Verdict {
 /// this season is judged and paid out, the names fade a quarter, and
 /// promises judged more than two seasons ago go.
 pub(crate) fn day(w: &mut World, d: Date) {
+    if d == w.dates.fall_camp && w.folk.ai_promises.odds.season < w.dates.season {
+        read_odds(w);
+    }
+    watch(w, d);
     if d != w.dates.fbs_regular_end.add(3) || w.folk.ai_promises.judged >= w.dates.season {
         return;
     }
@@ -534,7 +869,7 @@ pub(crate) fn judge(w: &mut World) {
     let open: Vec<usize> = (0..w.folk.ai_promises.promises.len())
         .filter(|&k| {
             let x = &w.folk.ai_promises.promises[k];
-            x.kept.is_none() && !x.lapsed && x.season <= season
+            x.kept.is_none() && !x.lapsed && x.season <= season && !daily(x)
         })
         .collect();
     let verdicts: Vec<(usize, promise::Verdict)> =
@@ -591,7 +926,11 @@ fn settle(w: &mut World, k: usize, v: promise::Verdict) {
             }
         }
         V::Broken(share) => {
-            let scale = promise::broken_scale(x.belief, share);
+            // A fact read every day costs by who controls it (lane PW4: a
+            // coach can leave on his own, shared 0.6); the playing-time
+            // kinds keep P1's cost.
+            let blame = if daily(&x) { catalogue::entry(fact(&x)).control.blame() } else { 1.0 };
+            let scale = promise::broken_scale(x.belief, share) * blame;
             {
                 let e = &mut w.folk.ai_promises.promises[k];
                 e.kept = Some(false);
@@ -600,9 +939,22 @@ fn settle(w: &mut World, k: usize, v: promise::Verdict) {
             let dt = -0.22 * scale;
             let prog = w.program_name(x.prog as usize).to_string();
             let p_pos = w.people[i].player.position;
-            let what = Kind::of(x.kind).map_or_else(String::new, |kind| {
-                kind.words(crate::positions::Position::ALL.get(x.pos as usize).copied().unwrap_or(p_pos))
-            });
+            let what = if daily(&x) {
+                let name =
+                    w.coaches.get(x.about as usize).map_or_else(|| "his position coach".into(), |c| c.name.clone());
+                format!("that {name} would stay as his position coach")
+            } else {
+                Kind::of(x.kind).map_or_else(String::new, |kind| {
+                    kind.words(crate::positions::Position::ALL.get(x.pos as usize).copied().unwrap_or(p_pos))
+                })
+            };
+            // Before he signs, the school's case turns against it: its
+            // pull counts the other way.
+            if w.people[i].stage == Stage::HighSchool
+                && let Some(c) = w.people[i].cal.cases.iter_mut().find(|c| c.prog == x.prog)
+            {
+                c.pledge = -c.pledge.abs();
+            }
             let p = &mut w.people[i];
             if p.trust_in == x.coach {
                 p.trust = (p.trust + dt).clamp(0.0, 1.0);
