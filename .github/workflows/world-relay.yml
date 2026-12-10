@@ -1,0 +1,168 @@
+name: World relay
+# Scratch, never merged (thread "Build three new full world seeds",
+# 2026-12-10): carries a half-built world from a "Build a world" run on in
+# two legs when its finish job may not fit six hours. Leg one resumes the
+# source run's half-world and pauses again after `pause` minutes; leg two
+# finishes it, publishes it on the worlds page and the book job adds the
+# book, as build-world.yml's finish and book jobs do. The tools and the
+# scripts are the source run's commit (`code`), so the world is the one an
+# unbroken build gives (`tests::split_build`). Needs the WORLDS_TOKEN secret.
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: "The Build a world run holding world-tools and half-world"
+        default: ""
+      seed:
+        description: "Seed (for the release title)"
+        default: ""
+      years:
+        description: "Years of history (for the release title)"
+        default: "30"
+      stop:
+        description: "jan1 or feb9 (for the release title)"
+        default: "jan1"
+      pause:
+        description: "Minutes after which leg one stops at a season's end"
+        default: "150"
+      code:
+        description: "The commit the source run built (full sha)"
+        default: "b745c3533cc0d99244f261c9ec431e3b562d42b5"
+permissions:
+  contents: read
+  actions: read
+jobs:
+  leg1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    outputs:
+      half: ${{ steps.run.outputs.half }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.code }}
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: world-tools
+          path: tools
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+      - run: chmod +x tools/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: half-world
+          path: out
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+      - name: Carry the world on
+        id: run
+        env:
+          AFM_WORLD_LOG: "off"
+          AFM_PAUSE_AFTER: ${{ inputs.pause }}
+        run: |
+          ls -la out/ && du -sh out/*
+          tools/afm_world resume out/*.afmworld.half
+          ls -la out/ && du -sh out/* && df -h / /mnt
+          if ls out/*.afmworld > /dev/null 2>&1; then echo "half=no" >> "$GITHUB_OUTPUT"; else echo "half=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        if: steps.run.outputs.half == 'yes'
+        with:
+          name: half-world
+          path: |
+            out/*.afmworld.half
+            out/*.afmdata.part/
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+      - name: Stop if it finished here
+        if: steps.run.outputs.half != 'yes'
+        run: echo "The world finished in leg one; publish it by hand or rerun with a lower pause." && exit 1
+  leg2:
+    needs: leg1
+    if: needs.leg1.outputs.half == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.code }}
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: world-tools
+          path: tools
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+      - run: chmod +x tools/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: half-world
+          path: out
+      - name: Finish the world
+        env:
+          AFM_WORLD_LOG: "off"
+        run: |
+          ls -la out/ && du -sh out/*
+          tools/afm_world resume out/*.afmworld.half
+          rm -f out/*.afmworld.half
+          ls -la out/ && du -sh out/* && df -h / /mnt
+      - name: Publish it on the worlds page
+        id: publish
+        env:
+          GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
+          SEED: ${{ inputs.seed }}
+          YEARS: ${{ inputs.years }}
+          STOP: ${{ inputs.stop }}
+          SHA: ${{ inputs.code }}
+        run: .github/scripts/publish-world.sh
+      - name: Star mix check
+        continue-on-error: true
+        run: |
+          tools/star_mix out/*.afmworld | tee star_mix.txt
+          { echo '```'; cat star_mix.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+  book:
+    needs: leg2
+    if: needs.leg2.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.code }}
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Download the world
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.leg2.outputs.tag }}
+        run: |
+          cd out
+          gh release download "$TAG" --repo cnbville/afm-worlds --pattern '*.afmworld*'
+          f=$(ls | sed -n 's/\(.*\.afmworld\)\.[0-9]*$/\1/p' | head -1)
+          if [ -n "$f" ]; then cat "$f".[0-9][0-9][0-9] > "$f" && rm "$f".[0-9][0-9][0-9]; fi
+          ls -la && du -sh ./* && df -h / /mnt
+      - name: Build the book
+        env:
+          AFM_COMMIT: ${{ inputs.code }}
+        run: .github/scripts/build-book.sh
+      - name: Publish the book
+        env:
+          GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
+          TAG: ${{ needs.leg2.outputs.tag }}
+        run: |
+          cd out
+          for b in *.afmbook.zst; do
+            [ -f "$b" ] || continue
+            if [ "$(stat -c %s "$b")" -gt 2000000000 ]; then
+              split -b 1900M -d -a 3 --numeric-suffixes=1 "$b" "$b."
+              rm "$b"
+            fi
+            gh release upload "$TAG" ./"$b"* --repo cnbville/afm-worlds
+          done
