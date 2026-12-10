@@ -597,7 +597,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Changes:** a coach on trial no longer gets his record as "what you can point to" or the order to fight with reasons; a fair challenge on a man's work is no longer sized like a jab; the voice no longer argues every point put to it; live talks' "every person's own goals" (2026-11-15) keeps its stakes, with the case moved into the leverage read.
 - **Not asked (real life settles it):** what each kind of person holds (the spec's "Factors by kind"), that a weak hand owns its record and would take less to stay, that a fair question isn't an insult, that respect wears only when the relationship has.
 - **Proposed, not confirmed:** every size (the spec's "Sizes"), the respect bands by level and the trust for "nasty" (0.2), lanes LV2-LV9.
-- **Built** 2026-12-10: LV1 (the shared read, a coach on your staff, respect for every kind); LV2 (your players, under Cain's proxy: who decides what, the factors and a player's stance in the spec's "Your players", sizes proposed, not confirmed).
+- **Built** 2026-12-10: LV1 (the shared read, a coach on your staff, respect for every kind).
 
 ## Superseded decisions
 

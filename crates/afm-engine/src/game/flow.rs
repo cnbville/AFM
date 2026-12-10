@@ -7669,6 +7669,7 @@ impl<'a> Game<'a> {
         r.rush_wins = res.notes.rush_wins.clone();
         r.rush_moves = res.notes.rush_moves.clone();
         r.eyes_on_blitz = res.notes.eyes_on_blitz.clone();
+        r.manned = res.notes.manned.clone();
         r.weighed = res.notes.weighed.clone();
         r.craft = res.notes.craft.clone();
         r.line = res.notes.chart.clone();
