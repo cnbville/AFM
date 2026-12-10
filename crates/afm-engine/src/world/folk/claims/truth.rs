@@ -26,7 +26,7 @@ use crate::world::folk::{Team, person};
 
 /// The kinds of fact a typed line can state, as the reader labels them.
 /// The reader's schema lists exactly these.
-pub const CLAIM_KINDS: [&str; 13] = [
+pub const CLAIM_KINDS: [&str; 16] = [
     "depth_rank",
     "ahead_of_him",
     "role",
@@ -40,6 +40,13 @@ pub const CLAIM_KINDS: [&str; 13] = [
     "off_field",
     "interest",
     "record",
+    // A recruit's own standing and your program's record with young men
+    // (talk arguments item 2, lane WA1): his offers by school and level,
+    // his ranking with the services, and whether your program plays young
+    // men at his spot.
+    "offers",
+    "ranking",
+    "young_players",
 ];
 
 /// The kinds that say where he stands: his place on the chart, who is
@@ -60,6 +67,12 @@ pub struct Stated {
     pub about: Option<u32>,
     /// What was said, in the reader's short words ("1st on the chart").
     pub value: String,
+    /// The want of his the fact is said to answer, by its place in his
+    /// list (talk arguments item 1): a fact with a want is an argument,
+    /// weighed on that want (`persona::talk::weigh`). None for a fact said
+    /// for its own sake.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub want: Option<u8>,
 }
 
 /// What the game finds when it checks a typed fact.

@@ -610,6 +610,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         coach_told: if group { Vec::new() } else { shared_words(w, him, true) },
         coach_life: if group { Vec::new() } else { afm_engine::world::folk::persona::home::your_life(w) },
         landed: if group { String::new() } else { landed(w, him, t, &wants_all) },
+        weighed: if group { Vec::new() } else { say.weighed.clone() },
         habits: afm_engine::world::folk::persona::speech::habits(w, him, &folk::scene::your_name(w)),
         openers: openers(s),
         settled: settled(w, s),
@@ -777,6 +778,15 @@ impl VoiceCard {
         }
         put("Say this, not the truth", &self.lie);
         put("How the coach's line landed with you (let your answer show it, never say it)", &self.landed);
+        if !self.weighed.is_empty() {
+            // Talk arguments item 5: the verdict and its reason, never a
+            // stock line ("Words are cheap, Coach. I've heard promises
+            // before" came back from a handed line, 2026-12-06).
+            out.push_str("How you weigh what the coach just argued and promised (the game's verdict, true to the facts: answer what he actually said in your own words, never as a list or these words; here \"he\" and \"his\" in the coach's facts are you, and what is still open is what you want to hear about next):\n");
+            for x in &self.weighed {
+                out.push_str(&format!("~ {x}\n"));
+            }
+        }
         if !self.habits.is_empty() {
             out.push_str("Your way of talking (habits to play, never lines to copy):\n");
             for h in &self.habits {
@@ -907,10 +917,26 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     if !t.told.is_empty() {
         parts.push(if t.told.len() == 1 { "a question".into() } else { format!("{} questions", t.told.len()) });
     }
-    if !t.promised.is_empty() {
+    // A recruit's promise is made by the recruiting desk after this is
+    // read (talk arguments, fixed along the way 2).
+    if !t.promised.is_empty() || !t.pledged.is_empty() {
         parts.push("a promise".into());
     }
-    if !t.claims.is_empty() {
+    // Each argument by its verdict (talk arguments item 5); a fact said for
+    // no want of his is a claim.
+    for a in &t.argued {
+        use afm_engine::world::folk::persona::ear::Verdict;
+        parts.push(
+            match a.verdict {
+                Verdict::Known => "a true argument he knows",
+                Verdict::Trust => "an argument resting on your word",
+                Verdict::Made => "an argument he's heard from you already",
+                Verdict::Caught => "a claim he knows is false",
+            }
+            .into(),
+        );
+    }
+    if t.claims.len() > t.argued.len() {
         parts.push("a claim".into());
     }
     if !t.weighed.is_empty() {
@@ -959,6 +985,8 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     // line landed (talk replies item 10: "Heard as" ran to six parts, half
     // of them "reassured" with nothing after it).
     let size = |h: &&afm_engine::world::folk::persona::ear::Sized| h.trust + h.mood;
+    // An argument's own point is said above, by its verdict.
+    let argued = |k: usize| t.argued.iter().any(|a| a.hit == Some(k));
     // A fair challenge (leverage lane LV1) is said however little it
     // weighs on his mood, beside the worst other hit.
     let pressed = |h: &afm_engine::world::folk::persona::ear::Sized| {
@@ -967,6 +995,9 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     let hits: Vec<_> = t
         .hits
         .iter()
+        .enumerate()
+        .filter(|(k, _)| !argued(*k))
+        .map(|(_, h)| h)
         .filter(|h| h.hit.on == him && ((h.trust + h.mood).abs() > 0.005 || pressed(h)) && !dodge(h) && !manner(h))
         .filter(|h| items::known(w, him, &h.hit.item) && !items::short(w, him, &h.hit.item).is_empty())
         .collect();
