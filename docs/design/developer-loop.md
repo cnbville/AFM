@@ -161,6 +161,10 @@ Built 2026-12-06 (`world/scouting/grades.rs`; how it works in `docs/reference/ho
 - **On the screens:** the Data tab and the room show them. Pairs come from the play log: "McNeil's sacks against single blocks while Hutchinson was doubled."
 - **Stories:** DL8 can tell a unit's story from them.
 - **What it doesn't decide:** whether the engine pays for a unit is the value model's question; this lane only shows what happens on the field.
+- **Built 2026-12-10** (proxy picks, proposed, not confirmed): the play log keeps the blocker who sprang each designed run of 10 yards or more (`PlayRecord::sprung`, `Sim::spring_watch`) and each dropback's double teams (two blockers for 0.4 s or more, ESPN's count) and chips (`PlayRecord::doubles`, `chips`); counts only, every game plays the same (the engine's fingerprints match main's). Each man's game and season line keeps them (`StatLine::sprung`, `doubles`, `chips`), the Data section's position cards show them (sprung runs of 10+ and 20+; double-team and chip rates; pressure rate and sacks while a teammate drew the double) and the locker room's Groups tab gives each room its line ("Our receivers sprang 9 of Gibbs's 14 runs of 20 yards or more; St. Brown sprang 4."). How it works: `docs/reference/how-it-works/match-engine.md` ("The unlock") and `people.md` ("The locker room's unlock"). The picks:
+  - Who sprang it: not the man nearest the lane at the handoff, which would credit the point-of-attack block on almost every run and never the downfield block that makes 10 yards 20. It is the block on the last defender the runner went by within 3 yards, held in a live block or on the ground from a pancake (`SPRING_REACH`); a run with no such block is the back's own.
+  - The rooms read runs of 20+ once the team has 4, else 10+ (`UNLOCK_RUNS`); a rusher's double rate shows from 30 rushes (`UNLOCK_RUSHES`); the teammate named is the one with the most pressures without a double on him while the room's man was doubled.
+  - Stories: the fields are on every line for DL8's detectors; no unit story is told yet, since a new story changes the world's draws (`GAPS.md`).
 
 ### Away from home (problem 13)
 

@@ -45,7 +45,7 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). None 
 
 ## 2b. Leverage in every talk (LV2-LV9)
 
-Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
+Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
@@ -55,16 +55,14 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 | LV5 | Your boss: your record against his goals, your market and buyout, the hot names he could hire | Not started | Nothing |
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
 | LV7 | Boosters: your results, his warmth, his other school, other donors | Not started | Nothing |
-| LV8 | The press: the story and your access, other sources and outlets | Not started | Nothing |
 | LV9 | Everyone else: staff candidates, juniors, other coaches, high school coaches, officials and compliance | Not started | Nothing |
 
 ## 3. The developer's loop (DL)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1 and DL9 (2026-12-10).
+Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1, DL9 and DL12 (2026-12-10).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| DL12 | Show the unlock: the play log shows what a man's skill opened for others | Not started | Nothing (adds save fields) |
 | DL6 | Rival staffs project raw kids too, and beat you to them | Not started. The "before" world read on today's code ran tonight | With NR15 (one shared world measure) |
 | DL3 | The high school coach says what he sees, and colleges that trust him listen | Not started | DL6 |
 | DL4 | Friday nights in the fall: Ground's scenes run September to November | Not started | Last wave (the biggest lane) |
@@ -78,7 +76,6 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). 
 | NR1 | Your staff's map reads where the talent is, not only your footprint | Not started | Nothing (DL1 built) |
 | NR3 | Your coaching tree brings names from across the country | Not started | Nothing (DL1 built) |
 | NR5 | Your players from away bring names from home | Not started | Nothing (DL1 built) |
-| NR7 | Kids who reach out to you | Not started | Nothing (DL1 built) |
 | NR2 | The national power schools | Not started | NR wave 2 |
 | NR4 | Junior college and prep school coaches | Not started | NR wave 2 |
 | NR6 | 7-on-7 directors and trainers on the national circuit | Not started | NR wave 2 |
@@ -105,11 +102,10 @@ Topics agreed 2026-11-27 (decisions section 35, `docs/design/game-planning.md`).
 
 ## 6. Infractions (IF, IS)
 
-Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909) and IF1 (#923) are built. IF2 is open (PR 941).
+Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941) and IF3 (#961) are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| IF3 | Knowers and leaks: who knows a rule was broken and who tells | Not started | IF2 |
 | IF4 | Your compliance office as a department | Not started | IF3 |
 | IF5 | The college case and its penalties, with the Commission's desk | Not started | IF4 |
 | IF6 | Your part: warnings, interviews as live talks, your choices, your job | Not started | IF5 |
@@ -124,7 +120,7 @@ Agreed 2026-12-08 ("don't ask what real life answers"), one entry per thread; re
 
 | Lane | Entries not started | Built or in flight |
 |---|---|---|
-| L1 NFL structure | NFL champions repeat too often; too few undrafted players (27.9%, real 40.8%); games missed at a quarter of real; few players re-sign before free agency; good veterans left unsigned at the cutdown | GM tenure and drafts #920, owners #933 |
+| L1 NFL structure | Too few undrafted players (27.9%, real 40.8%); games missed at a quarter of real; few players re-sign before free agency; good veterans left unsigned at the cutdown | GM tenure and drafts #920, owners #933; champions repeating traced 2026-12-10 (item 11 below) |
 | L2 College structure | Group of 5 schools all spend about the same; FBS champions concentrate over a decade; the Heisman and MVP go to quarterbacks half as often as real; quarterbacks as first picks | Prestige drift PR 935 |
 | L4 Roster calls | NFL clubs' draft doesn't read the coaches' calls; a roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917, spring releases #949 |
 | L5 Talks | "I'll show you the film" fails on a call; "he gives you nothing" under a warm reply; no voicemail; a recruit's leverage reaches only his tone; a guarded recruit tells wants in a typed talk; booster lines name people who don't exist; the position coach in his room doesn't speak; the high school holdover room is empty; the old interview never names a candidate's scheme; a candidate takes less than his own number; a man who said he'll enter the portal reads at the base rate | Every question answered #925 |
@@ -139,7 +135,7 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 | Item | What it is | Status |
 |---|---|---|
 | 5 | The Heisman and the MVP go to quarterbacks half as often as real | Not started (also L2) |
-| 11 | NFL champions repeat too often | Not started (also L1) |
+| 11 | NFL champions repeat too often | Traced 2026-12-10 (L1): a game's luck is too small because a drive after a kickoff starts too far up under today's NFL kickoff. Not started: the fix, its own engine lane, the kick game to real 2025 field position (`GAPS.md`, "NFL drives after a kickoff start too far up") |
 | 13 | Too few undrafted players in the NFL | Not started (also L1) |
 | 15 | NFL games missed read at a quarter of real | Not started (also L1) |
 | 17 | Stars against the draft: unrated recruits are 5.5% of picks (real 25.2%), five-stars spread over too many programs | Not started |
@@ -183,7 +179,10 @@ Found but never asked: the skills that pay too much (a back's speed two to four 
 | C7 | Measure Capital on a world | 2026-11-17 | Not started | Waiting on Cain's cost yes |
 | G12 | The favors trial (six 30-year worlds); favors stay off until it passes | 2026-11-15 | Not run | Waiting on Cain's cost yes |
 | M3 | Memory diet item 13: 8-byte numbers stored in 4 | 2026-11-17 | Not started | Every engine lane merged; never beside a world build |
-| Checkdown and separation | The passer checks down a third as often as real; separation's leftovers | 2026-12-09 | Not started | Zone holds (PR 910) |
+| Checkdown | The passer checks down a third as often as real | 2026-12-09 | Started (thread) | Zone holds (PR 910, merged) |
+| Height in contested catches | A tall receiver's frame counts at the catch point on chest-high balls too, as the defender's does | 2026-12-09 | Traced and tried 2026-12-10, stopped after two tries; next size proposed in `GAPS.md` | Nothing |
+| Route running against zone | The zone defender's read of a route reads the route runner's Route Running, not only his own | 2026-12-09 | Traced 2026-12-10 (`GAPS.md`) | The checkdown lane |
+| Fast receivers' deep targets | The fastest receiver lines up where the call's deepest route runs | 2026-12-09 | Traced 2026-12-10 (`GAPS.md`) | Nothing |
 
 ## 11. Draft and recruiting items
 
@@ -241,7 +240,6 @@ Each was agreed with its design and is written only as a "Not built" note.
 
 ## 15. Started, not merged (so nobody starts them twice)
 
-- Infractions IF2 (PR 941), C15 paid exits (PR 939).
 - World measures: HS5 (thread), CL7 (PR 942), the January portal fix (thread), DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
 - L7 updates (PR 940).

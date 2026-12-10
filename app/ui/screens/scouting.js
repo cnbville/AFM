@@ -323,6 +323,7 @@ screens.scouting = async () => {
   const tab = scTabs("sc-dept", [
     ["Staff", "Staff and assignments", d.people.length],
     ["Instructions", "Instructions"],
+    ...(d.reach ? [["Inbox", "Kids who reach out", (d.reach.weeks[0] && d.reach.weeks[0].flagged.length) || null]] : []),
     ["Work", "Days and asks", d.asks.length || null],
     ["Mine", "My players", d.my_players.length],
     ["Seen", "Most seen", d.most_seen.length],
@@ -365,6 +366,37 @@ screens.scouting = async () => {
     const sw = (i) => stToggle(`class="row" data-act="sc-instr" data-key="${i.key}" data-on="${i.on ? 0 : 1}"`, i.on, esc(i.words));
     body = `<div class="grid2"><div class="panel warm"><h2>Standing instructions <small>plain choices; each man answers by his own lights</small></h2><div class="sc-toggles">${main.map(sw).join("")}</div></div>
       <div class="panel warm"><h2>A focus for the year <small>one at a time</small></h2><div class="sc-toggles">${focus.map(sw).join("")}</div></div></div>`;
+  } else if (tab.t === "Inbox") {
+    // The kids who reach out to you (NR7): what your staff sorts their
+    // film for, who sorts, and the last weeks.
+    const r = d.reach;
+    const tip = "Best now: your staff flags the kids whose film already clears your level's floor, the best first. Projection: the kids your staff reads as growing past your level's bar come first, each with a true reason he'll be more than his film (he grew, his frame, room to grow, few seasons on the field, another sport, a parent who played).";
+    const menu = stMenu(`class="small" data-act="sc-reach" title="${esc(tip)}"`, [["now", "Best now"], ["projection", "Projection"]], r.look);
+    const last = r.weeks[0];
+    const how = (x) => [[x.mail, "by mail"], [x.email, "by email"], [x.message, "by message"]].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(", ");
+    const names = (x) => (x.flagged.length ? x.flagged.map((f) => `${scName(f.id, f.name)} <small class="sub">· ${esc(f.claim.toLowerCase())}${f.projected ? ", on what he'll be" : ""} · ${esc(f.by)}</small>`).join("<br>") : '<span class="muted">Nobody</span>');
+    const sorters = table("sc-reach-staff", [
+      { k: "name", t: "Name", l: true, f: (x) => `<b>${esc(x.name)}</b>` },
+      { k: "job", t: "Job", l: true },
+      { k: "skims", t: "Skims a week", div: true, v: (x) => (x.away ? -1 : x.skims), f: (x) => (x.away ? '<span class="muted">On an assignment</span>' : String(x.skims)) },
+      { k: "full", t: "Full tapes", v: (x) => (x.away ? -1 : x.full), f: (x) => (x.away ? '<span class="muted">-</span>' : String(x.full)) },
+    ], r.sorters, { empty: "Nobody on your staff sorts film yet." });
+    const weeks = table("sc-reach-weeks", [
+      { k: "date", t: "Monday", l: true },
+      { k: "came", t: "Reached out", div: true },
+      { k: "how", t: "How", l: true, v: (x) => x.message, f: (x) => esc(how(x)) || '<span class="muted">-</span>' },
+      { k: "skimmed", t: "Read" },
+      { k: "known", t: "Had their tape" },
+      { k: "cleared", t: "Cleared the skim" },
+      { k: "look", t: "Sorted for", l: true },
+      { k: "flagged", t: "Flagged", l: true, wrap: true, div: true, v: (x) => x.flagged.length, f: names },
+    ], r.weeks, { empty: "No week sorted yet. Kids' film comes in all week; your staff sorts it on Mondays." });
+    body = `<div class="grid2"><div class="panel warm"><h2>Kids who reach out <small>their film, every week</small></h2>
+      <p class="sc-dim">Kids from everywhere send you their film, more of them the bigger your name, most of them far below your level. On Mondays your free personnel staff skims what it has time for. A kid whose film clears your level's floor gets his full tape watched: it goes in his file, he goes on your leads, and the week's flags come to you in one letter.</p>
+      <div class="sc-assignlook"><span class="st-label">Sort for</span>${menu}</div>
+      ${last ? `<p>Last week ${last.came} kids reached out. Your staff read ${last.skimmed} and flagged ${last.flagged.length}.</p>` : ""}</div>
+      <div class="panel warm"><h2>Who sorts <small>a man on an assignment is on the road</small></h2>${sorters}</div></div>
+      <div class="panel warm"><h2>The last weeks <small>${r.weeks.length}</small></h2>${weeks}</div>`;
   } else if (tab.t === "Work") {
     body = `<div class="grid2"><div class="panel warm"><h2>Asks on your staff's list <small>${d.asks.length}</small></h2>${d.asks.length ? `<div class="items">${d.asks.map((x) => `<div class="item"><span class="when">${esc(x.asked)}</span><span>${scName(x.id, x.name)} <small class="sub">· ${esc(x.kind)}</small></span></div>`).join("")}</div>` : scEmpty("No asks waiting. Ask for a look from any scouting file.")}</div>
       <div class="panel warm"><h2>Days on the road <small>the last ${d.days.length}</small></h2>${d.days.length ? `<div class="items">${d.days.map((x) => `<div class="item"><span class="when">${esc(x.date)}</span><span><b>${esc(x.who)}</b>${x.player ? ` saw ${scName(x.player.id, x.player.name)}` : ""}</span></div>`).join("")}</div>` : scEmpty(nfl ? "Your scouts' days show here as they take them." : "No evaluation days used yet. The fall period opens in September.")}</div></div>`;
@@ -964,6 +996,7 @@ document.addEventListener("click", async (ev) => {
     switch (d.act) {
       case "sc-assign": if (await scDo("scout_assign", { who: Number(d.who), target: el.value, look: d.look }, "Assignment set.")) scRedraw(); break;
       case "sc-look": if (await scDo("scout_assign", { who: Number(d.who), target: d.target, look: el.value }, el.value === "projection" ? "He looks for projection." : "He looks for the best now.")) scRedraw(); break;
+      case "sc-reach": if (await scDo("scout_reach", { look: el.value }, el.value === "projection" ? "Your staff sorts the film for projection." : "Your staff sorts the film for the best now.")) scRedraw(); break;
       case "sc-tier": if (await scDo("board_move", { id: Number(d.id), tier: Number(el.value) }, `Moved to tier ${el.value}.`)) scRedraw(); break;
       case "sc-supp": await scDo("supp_bid", { id: Number(d.id), round: Number(el.value) }, Number(el.value) ? `Bid in: round ${el.value}.` : "Bid taken back."); break;
       case "sc-proclub": keep("sc-pro", { club: null }).club = el.value === "" ? null : Number(el.value); render(); break;
