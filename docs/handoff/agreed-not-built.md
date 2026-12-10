@@ -22,13 +22,12 @@ Keep this file as the queue (proposed, not confirmed): a lane leaves it when it 
 
 ## 1. Custom promises (PW1-PW5)
 
-Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). None started.
+Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17); the rest not started.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| PW1 | A promise in your own words gets a shape (what, the fact, the mark, when it's judged, his side). One catalogue of facts the world keeps, the judge, the ledger, a builder and confirm card, warnings on screen actions, the broken promise's reasons | Not started | Nothing |
-| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | PW1 and WA1 |
-| PW3 | Today's built promise kinds move onto the catalogue (same-results test). The college money promise can be kept | Not started | PW1 |
+| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | WA1 |
+| PW3 | Today's built promise kinds move onto the catalogue (same-results test). The college money promise can be kept | Not started | Nothing |
 | PW4 | AI staffs and people ask for and make promises on the catalogue. `promise_check` measures it | Not started | PW3 |
 | PW5 | Lines from the bank for play without a key | Not started | PW2 |
 
