@@ -103,11 +103,10 @@ Topics agreed 2026-11-27 (decisions section 35, `docs/design/game-planning.md`).
 
 ## 6. Infractions (IF, IS)
 
-Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909) and IF1 (#923) are built. IF2 is open (PR 941).
+Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941) and IF3 (#961) are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| IF3 | Knowers and leaks: who knows a rule was broken and who tells | Not started | IF2 |
 | IF4 | Your compliance office as a department | Not started | IF3 |
 | IF5 | The college case and its penalties, with the Commission's desk | Not started | IF4 |
 | IF6 | Your part: warnings, interviews as live talks, your choices, your job | Not started | IF5 |
@@ -239,7 +238,6 @@ Each was agreed with its design and is written only as a "Not built" note.
 
 ## 15. Started, not merged (so nobody starts them twice)
 
-- Infractions IF2 (PR 941), C15 paid exits (PR 939).
 - World measures: HS5 (thread), CL7 (PR 942), the January portal fix (thread), DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
 - L7 updates (PR 940).
