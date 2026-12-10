@@ -95,6 +95,12 @@ impl Rep {
     pub fn secs(&self) -> f64 {
         self.t as f64 / 10.0
     }
+    /// A block's double team in tenths of a second, as a rep keeps it: the
+    /// line chart and the play log's doubles drawn (developer's loop DL12)
+    /// read it the same way.
+    pub fn tenths(doubled: f64) -> u8 {
+        (doubled * 10.0).round().clamp(0.0, 255.0) as u8
+    }
 
     /// The rep of a block as it ends: `down` when the defender is on the
     /// ground, `secs` how long it lasted.
@@ -122,7 +128,7 @@ impl Rep {
             flags,
             bpos: blocker_code(bl),
             dpos: defender_code(dl),
-            dbl: (e.doubled * 10.0).round().clamp(0.0, 255.0) as u8,
+            dbl: Rep::tenths(e.doubled),
         }
     }
 }

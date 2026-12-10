@@ -73,6 +73,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             instruct(w, args)?;
             Ok(department(w))
         })(),
+        "scout_reach" => (|| {
+            let w = game.wm()?;
+            reach_look(w, &text("look"))?;
+            Ok(department(w))
+        })(),
         "scout_ask" => (|| {
             let pid = id()?;
             let w = game.wm()?;
@@ -1190,7 +1195,90 @@ pub fn department(w: &World) -> Value {
         "my_players": my_players(w)["rows"],
         "public": public_boards(w),
         "lookback": lookback_view(w),
+        "reach": match staff {
+            readers::Staff::Program(j) => reach_view(w, j),
+            _ => Value::Null,
+        },
     })
+}
+
+/// The kids who reach out to you (national recruiting NR7): what your
+/// personnel staff sorts their film for, who sorts and how much a week, and
+/// the last weeks, newest first, with the kids they flagged.
+fn reach_view(w: &World, prog: usize) -> Value {
+    use afm_engine::world::folk::tips::CLAIMS;
+    use afm_engine::world::scouting::reach::{self, Channel};
+    let d = &w.scouting.dept;
+    let staff = readers::personnel(w, prog);
+    let sorters: Vec<Value> = staff
+        .iter()
+        .enumerate()
+        .map(|(k, s)| {
+            let code = readers::PERSONNEL + k as u32;
+            json!({
+                "name": s.name,
+                "job": afm_engine::text::upper_first(s.job),
+                "skims": reach::skims(s),
+                "full": reach::FULL_TAPES,
+                "away": d.assignments.iter().any(|a| a.who == code),
+            })
+        })
+        .collect();
+    let weeks: Vec<Value> = d
+        .reached
+        .iter()
+        .rev()
+        .map(|x| {
+            let flagged: Vec<Value> = x
+                .flagged
+                .iter()
+                .filter_map(|f| {
+                    let i = sc::place(w, f.kid)?;
+                    let how = match f.channel {
+                        Channel::Mail => "a tape in the mail",
+                        Channel::Email => "an email",
+                        Channel::Message => "a message",
+                    };
+                    Some(json!({
+                        "id": f.kid,
+                        "name": w.people[i].name,
+                        "by": staff_people_name(w, readers::Staff::Program(prog), f.who),
+                        "claim": CLAIMS[f.claim.min(2) as usize],
+                        "projected": f.projected,
+                        "how": how,
+                    }))
+                })
+                .collect();
+            json!({
+                "date": date_text(x.date),
+                "came": x.came,
+                "mail": x.mail,
+                "email": x.email,
+                "message": x.message,
+                "skimmed": x.skimmed,
+                "known": x.known,
+                "cleared": x.cleared,
+                "flagged": flagged,
+                "look": x.look.words(),
+                "sorters": x.sorters,
+            })
+        })
+        .collect();
+    json!({
+        "look": if d.reach_look == dept::Look::Projection { "projection" } else { "now" },
+        "sorters": sorters,
+        "weeks": weeks,
+    })
+}
+
+/// What your personnel staff sorts the kids who reach out for (NR7): the
+/// best now, or projection. A college staff only.
+fn reach_look(w: &mut World, look: &str) -> Result<(), String> {
+    if !matches!(readers::seat_staff(w), Some(readers::Staff::Program(_))) {
+        return Err("Only a college staff sorts the kids who reach out.".into());
+    }
+    w.scouting.dept.reach_look = if look == "projection" { dept::Look::Projection } else { dept::Look::Now };
+    Ok(())
 }
 
 fn staff_people_name(w: &World, staff: readers::Staff, who: u32) -> String {
