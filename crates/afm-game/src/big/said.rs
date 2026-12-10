@@ -1267,11 +1267,11 @@ pub fn fo_sheet(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
-/// Your call on the cut to 53 for one man or many (the move bar's ticked
-/// players, `ids`): a cut, or a cut with a try for the practice squad, made
-/// at the cutdown. Keeping a man or handing him back to your staff asks
-/// nothing.
-pub fn fo_plan(w: &World, a: &Value) -> Option<Said> {
+/// The men a cutdown plan will cut (`fo_plan`'s `cut` of "release" or
+/// "squad"): yours, and for the practice squad only men who can go there,
+/// as each man's id and row. None when it cuts nobody. The question and the
+/// promises it would break (`big::word`) both read it.
+pub(crate) fn plan_cuts(w: &World, a: &Value) -> Option<(bool, Vec<(u32, usize)>)> {
     let squad = match a.get("cut").and_then(Value::as_str) {
         Some("release") => false,
         Some("squad") => true,
@@ -1279,15 +1279,22 @@ pub fn fo_plan(w: &World, a: &Value) -> Option<Said> {
     };
     let t = my_club(w)?;
     let list: Vec<u32> = if a.get("ids").is_some() { ids(a) } else { id(a).into_iter().collect() };
-    let men: Vec<usize> = list
+    let men: Vec<(u32, usize)> = list
         .iter()
-        .filter_map(|&id| folk::person(w, id))
-        .filter(|&i| w.people[i].pro.as_ref().is_some_and(|c| c.team == Some(t)))
-        .filter(|&i| !squad || roster::squad_ok(w, i))
+        .filter_map(|&id| folk::person(w, id).map(|i| (id, i)))
+        .filter(|&(_, i)| w.people[i].pro.as_ref().is_some_and(|c| c.team == Some(t)))
+        .filter(|&(_, i)| !squad || roster::squad_ok(w, i))
         .collect();
-    if men.is_empty() {
-        return None;
-    }
+    (!men.is_empty()).then_some((squad, men))
+}
+
+/// Your call on the cut to 53 for one man or many (the move bar's ticked
+/// players, `ids`): a cut, or a cut with a try for the practice squad, made
+/// at the cutdown. Keeping a man or handing him back to your staff asks
+/// nothing.
+pub fn fo_plan(w: &World, a: &Value) -> Option<Said> {
+    let (squad, men) = plan_cuts(w, a)?;
+    let men: Vec<usize> = men.into_iter().map(|(_, i)| i).collect();
     let cut = w.dates.cutdown;
     let when =
         if w.now() >= cut { "at next year's cutdown".to_string() } else { format!("at {}, cutdown day,", at(w, cut)) };

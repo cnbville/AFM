@@ -249,6 +249,12 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
     let id = num("id").map(|x| x as u32);
     let acts: Vec<Act> = match cmd {
         "college_cut" | "fo_release" => id.map(Act::Cut).into_iter().collect(),
+        // Plans that land later (UI lane L6) warn when you file them: a cut
+        // at the cutdown, a waiver claim and a supplemental bid if they land.
+        "fo_plan" => said::plan_cuts(w, args)
+            .map_or(Vec::new(), |(_, men)| men.into_iter().map(|(id, _)| Act::Cut(id)).collect()),
+        "fo_claim" if args.get("on").and_then(Value::as_bool) == Some(true) => id.map(Act::Sign).into_iter().collect(),
+        "supp_bid" if num("round").is_some_and(|r| r > 0) => id.map(Act::Sign).into_iter().collect(),
         "tf_dump" | "tf_night" => id.map(Act::Trade).into_iter().collect(),
         "fo_trade_propose" => args
             .get("give_players")
