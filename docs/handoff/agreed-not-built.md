@@ -184,6 +184,17 @@ Found but never asked: the skills that pay too much (a back's speed two to four 
 | M3 | Memory diet item 13: 8-byte numbers stored in 4 | 2026-11-17 | Not started | Every engine lane merged; never beside a world build |
 | Checkdown and separation | The passer checks down a third as often as real; separation's leftovers | 2026-12-09 | Not started | Zone holds (PR 910) |
 
+## 10b. The coaching carousel (from the CL7 world measure)
+
+Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-family-moves.md`; decisions section 38). Each has its entry in `GAPS.md`. One fresh thread each. In-state searches and the offer bar both change `staff::weigh_offer` and the searches, so they never run side by side.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| In-state searches | Coaching searches weigh coaches already in the state, sized to real FBS head coach hires (8.4% from another school in the same state; the world 4.3%), measured with `family_check` on a new seed | Not started | Nothing |
+| Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Not started | Nothing |
+| Sitting head coaches | Trace why only 27% of new FBS head coaches were sitting head coaches (real 49%) | Not started | Nothing |
+| The offer bar | A smooth fall in place of the cliff at a pull of 0.03 in `staff::weigh_offer`, measured on a world | Not started | Not beside in-state searches |
+
 ## 11. Draft and recruiting items
 
 | Item | What it does | Agreed | Status | After |
@@ -241,7 +252,7 @@ Each was agreed with its design and is written only as a "Not built" note.
 ## 15. Started, not merged (so nobody starts them twice)
 
 - Infractions IF2 (PR 941), C15 paid exits (PR 939).
-- World measures: HS5 (thread), CL7 (PR 942), the January portal fix (thread), DL6 and NR15 "before" read (thread).
+- World measures: HS5 (thread), the January portal fix (thread), DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
 - L7 updates (PR 940).
 - New lanes of 2026-12-09: Just-met bonds dropped (PR 938), the schedule in a program's name (PR 943). New minor bugs (thread).
