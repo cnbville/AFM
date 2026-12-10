@@ -12,7 +12,9 @@
 //! loads into it and plays on the same way. Lane IF2 changes who pays (a
 //! donor by his makeup in place of the yearly roll) and keeps the year's
 //! other acts beside the payments; the cases and their penalties are as
-//! before.
+//! before. Lane IF3 finds a payment through the men who know of it: the
+//! NCAA's case opens on a lead that holds up, so here the big payers'
+//! payments get one (the knowers' own tests are `infractions_knowers`).
 
 use crate::calendar::Date;
 use crate::calendar::infractions::{Body, RuleId};
@@ -22,7 +24,8 @@ use crate::world::data::Division;
 use crate::world::folk::Team;
 use crate::world::folk::backchannel;
 use crate::world::folk::scene::{Kind, Pick, Scene};
-use crate::world::infractions::{self as inf, Channel, Forum, Org, Party, Penalty};
+use crate::world::infractions::knowers;
+use crate::world::infractions::{self as inf, Channel, Forum, Org, Part, Party, Penalty};
 use crate::world::ncaa::{self, RogueBooster};
 use crate::world::{Stage, World, WorldOptions};
 
@@ -65,8 +68,22 @@ fn rule_before(money: f64) -> (u32, u32, u32) {
     (scholarships, ban, (1.0 + (money / 100_000.0).round()).clamp(1.0, 8.0) as u32)
 }
 
+/// A lead on a payment, told by the booster who paid, that the NCAA's look
+/// holds up (each look is keyed to its lead).
+fn held(w: &mut World, act: u32) {
+    let by = w.infractions.acts[act as usize].by;
+    loop {
+        knowers::lead(w, act, Channel::Knower, Some((by, Part::Did)));
+        let n = w.infractions.leads.len() - 1;
+        if knowers::taken_up(w, n, &w.infractions.leads[n]) {
+            return;
+        }
+    }
+}
+
 /// Three signing days with rogue boosters paying at most FBS programs, from
-/// a few thousand dollars to millions, each followed by the NCAA's step.
+/// a few thousand dollars to millions, each followed by the NCAA's step;
+/// the big payers' payments have a lead that holds up.
 fn booster_years(seed: u32) -> World {
     let mut w = World::empty(WorldOptions { seed, scale: 0.02, history_years: 0, ..Default::default() });
     w.recording = true;
@@ -82,7 +99,13 @@ fn booster_years(seed: u32) -> World {
                 kids.iter().enumerate().map(|(k, &i)| (i, big * 150_000.0 * (1 + (j + k) % 7) as f64)).collect();
             w.programs[j].era.rogue = Some(RogueBooster { since: year - 2, pot: 1e6, targets, donor: None });
         }
+        let kept = w.infractions.acts.len();
         ncaa::after_signing(&mut w);
+        for k in kept..w.infractions.acts.len() {
+            if matches!(w.infractions.acts[k].at, Org::Program(j) if j % 3 == 0) {
+                held(&mut w, k as u32);
+            }
+        }
         let before = w.infractions.cases.len();
         ncaa::enforcement(&mut w);
         // Each new case holds every payment still findable at its program,
@@ -91,6 +114,7 @@ fn booster_years(seed: u32) -> World {
             let Org::Program(j) = c.at else { panic!("a booster case away from a program") };
             assert_eq!(c.forum, Forum::Rules(Body::Ncaa));
             assert!(c.ruled && c.decided == Some(w.today) && c.year == year);
+            assert_eq!((c.channel, c.how.as_str()), (Channel::Knower, "the booster who paid told the NCAA"));
             let money = c.dollars(&w);
             let (sch, ban, years) = rule_before(money);
             assert_eq!((c.scholarships(), c.postseason_years()), (sch, ban), "the penalties by the money found");
@@ -104,7 +128,7 @@ fn booster_years(seed: u32) -> World {
             for &a in &c.acts {
                 let x = &w.infractions.acts[a as usize];
                 assert!(x.rule == RuleId::RecruitInducement && x.at == c.at && year - x.year < 4);
-                assert_eq!(x.out, Some(Channel::Enforcement));
+                assert!(x.out.is_some());
             }
             // (Lane IF2's own payments, a staff's or a family's ask, wait for
             // the knowers: only a booster's are the NCAA's to find here.)
@@ -125,8 +149,8 @@ fn a_booster_s_payments_are_acts_and_his_case_lands_as_before() {
         let w = booster_years(seed);
         let cases = w.infractions.cases.len();
         assert!(cases > 20, "seed {seed}: the big payers are found ({cases} cases)");
-        // Every payment to a kid who signed is an act, found or not; the
-        // small ones mostly stay hidden. (Lane IF2 keeps the year's other
+        // Every payment to a kid who signed is an act, found or not; those
+        // nobody told of stay hidden. (Lane IF2 keeps the year's other
         // acts beside them; every case holds a booster's payments alone.)
         let acts = &w.infractions.acts;
         let paid: Vec<&inf::Act> = acts.iter().filter(|a| matches!(a.by, Party::Booster(_))).collect();
@@ -179,13 +203,15 @@ fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
     let suits = w.infractions.cases.iter().filter(|c| c.forum == Forum::Court).count();
     assert!(leaks >= 1 && suits <= leaks);
     // A ghost transfer found out: before the rule an open NCAA case that
-    // costs you a point of standing; after it, half a season and a fine.
+    // costs you a point of standing; after it the portal's record shows
+    // it, so always, half a season and a fine.
     let found: Vec<&inf::Case> =
         w.infractions.cases.iter().filter(|c| c.rule(&w) == Some(RuleId::GhostTransfer)).collect();
     let open = found.iter().filter(|c| !c.ruled).count();
     let suspended =
         found.iter().filter(|c| c.penalties.iter().any(|p| matches!(p, Penalty::Suspension { .. }))).count();
-    assert!(open >= 1 && suspended >= 1, "both eras' ghost transfers come out ({open} open, {suspended} suspended)");
+    assert!(open >= 1, "a ghost transfer before the rule comes out one time in three ({open})");
+    assert_eq!(suspended, 10, "every ghost transfer on the portal's record comes out (lane IF3)");
     assert_eq!(open + suspended, found.len());
     assert!(found.iter().all(|c| c.yours && c.forum == Forum::Rules(Body::Ncaa)));
     let rep = w.your_coach().unwrap().reputation;
@@ -390,6 +416,9 @@ fn an_older_file_moves_into_the_store() {
     let hidden: Vec<f64> =
         inf::hidden(&w, Org::Program(j), RuleId::RecruitInducement).map(|(_, a)| a.dollars).collect();
     assert_eq!(hidden, vec![9.0e6, 1.0e9]);
+    // An older file's undated payment comes out like any other (lane IF3).
+    let big = inf::hidden(&w, Org::Program(j), RuleId::RecruitInducement).map(|(k, _)| k).nth(1).unwrap();
+    held(&mut w, big);
     ncaa::enforcement(&mut w);
     let case = inf::booster_cases(&w, j).nth(1).expect("the NCAA finds $1B");
     assert_eq!(case.dollars(&w), 1.0e9);
