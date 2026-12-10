@@ -4760,6 +4760,45 @@ The changed games tipped two thin rows of `tests::tape_cues`: the high school ed
 
 Still off (`GAPS.md`): the punt team's coverage fouls (fair catch and kick catch interference, a man out of bounds, ineligible downfield, illegal touch, its formation; about 0.018 a punt real); leverage and leaping on place kicks; running into the kicker taken 93% of the time (real 50%); false starts before place kicks split evenly between field goals and tries.
 
+## Pass interference after the drive to the ball, and where NFL passing runs hot (realism audit item 16, 2026-12-09)
+
+The audit's item 16: NFL passing and scoring run over real. How it was measured: `match_check` with `AFM_GAPS=1` at the NFL (2,000 games, seeds 1 and 2), FBS and high school (2,000 games, seed 1), main ab2c1eb against the lane; a scratch read-out (not committed) that split dropbacks by down, distance and how they ended, against nflverse's 2022-24 play by play read the same way; and scratch switches (not committed) for the defender's drive to the ball, the passer's bar for an open man and the man and zone defenders' lag.
+
+What was wrong:
+
+- **Pass interference read his body, not his eyes.** A trailing defender drew the high chance (0.8) when his body did not point at the ball at the catch. Since engine gaps item 14 a defender drives at the catch point to arrive with the ball, and a trailing man's run is turned by the receiver's body, so it counted as back to the ball: NFL defensive interference went from 0.73 accepted a team game (the old ease-in, same games) to 1.37 (real 0.50), FBS 1.11. The chance's depth size was fitted (lane EG5) when defenders arrived a yard short.
+
+What changed (`game/scrimmage.rs`, `pi_contact`, `PI_DEPTH`; sizes proposed, not confirmed):
+
+- **Found the ball or not.** The trailing man's high chance now reads whether he has found the ball (`ball_in_eyes`, the read the catch point already uses: his eyes back to the passer, or turned and found it over his shoulder), as real officials call a man playing through the receiver rather than the ball.
+- **The depth size again.** 0.05 + air / 32 (was 0.35 + air / 22), so the NFL test league's flags a target sit within a quarter of real's in every air-yard band (1-5 yards 0.006, real 0.008; 6-10 0.016, 0.017; 11-15 0.028, 0.028; 16-20 0.031, 0.027; 21-30 0.040, 0.038; 31+ 0.039, 0.043; nflverse 2021-25, accepted).
+
+The league (main > the lane; real NFL 2021-25):
+
+| | NFL seed 1 | NFL seed 2 | FBS seed 1 | high school seed 1 | real NFL |
+|---|---|---|---|---|---|
+| points a team game | 28.52 > 27.98 | 29.74 > 29.09 | 27.72 > 27.09 | 23.22 > 23.04 | 22.51 (FBS 26.97) |
+| defensive interference accepted a team game | 1.37 > 0.59 | 1.31 > 0.60 | 1.11 > 0.51 | 0.58 > 0.24 | 0.497 |
+| completion % | 67.1 > 66.7 | 68.5 > 68.3 | 64.2 > 63.7 | 60.5 > 60.3 | 64.5 |
+| yards an attempt | 7.93 > 7.93 | 8.27 > 8.29 | 8.27 > 8.23 | 7.72 > 7.71 | 7.05 |
+| third downs converted | 45.0 > 45.2 | 46.9 > 46.4 | 44.1 > 43.7 | 42.8 > 42.5 | 39.8 |
+| EPA a dropback | 0.220 > 0.197 | 0.282 > 0.261 | 0.226 > 0.205 | 0.106 > 0.092 | 0.029 |
+
+Why: a flag the defense no longer gives away is a down the offense has to earn, so points fall 0.5 to 0.7 at the NFL and FBS comes to real. FBS interference by both sides is now about 0.66 a team game against about 0.67 in cfbfastR's play text. High school has no real count; it follows the same size.
+
+Where the rest of the NFL's extra points come from (traced, not built):
+
+- **A thrown ball is caught at the real rate.** Taking throwaways out, the test league completes about 67.8% of its targets against real's about 67.5%, and each route's catch rate and yards a target sit near FTN's.
+- **Every dropback gains more.** By down and distance (seed 1 against nflverse 2022-24) a dropback gains 1.2 to 1.9 yards more than real in every bucket: third and 6-9 is converted 44.7% (real 37.2%), third and 10+ 27.4% (20.3%), second and 6-9 44.1% (34.8%). Third downs are reached about as long as real ones (the distance mix is close), so it is the plays, not the field.
+- **Third down is where it shows most.** 61% of third-down dropbacks are completions (real 50%), 4.3% sacks (9.6%) and 2.4% scrambles (6.0%): 7% end without a throw where real ones end so 16% of the time. On first and second down it is 7% against 10%. This is the "missing sacks sit in nickel and dime" entry in `GAPS.md` seen from the offense's side.
+- **No single lever moves it.** With the passer wanting 0.6 yards more room on every read, points fell 0.7 and his first read came down from 65% to 60% (FTN 59%), but third downs and completions did not move; a man defender's lag 0.1 s shorter took 0.3 off, a zone defender's 0.15 s shorter 0.5. Each moved the shares a little and none moved the third downs.
+- **Zone defenders never play the sticks.** The underneath zones sit at fixed depths (the hook 10 yards, the curl-flat 9, the flat 4; `assign_defense`) whatever the down and distance, where real underneath defenders sink to the sticks on third and long and rally to tackle short of them. Nothing in the coverage reads the line to gain except a linebacker's run fit (`lb_fill`). A new mechanic, its own lane (`GAPS.md`).
+- **The passer checks down a third as often as real** (`GAPS.md`): backs draw 11.4% of targets (real 18.1%) and 11.6% of targets are behind the line (17.6%), so targets run deeper than real (10.1 air yards an attempt, real 8.9, on the book's count).
+
+These numbers were read on the check tools' old league schedule (each team met the same two opponents; engine gaps item 25 found it and moved them to one round robin the same day). The lane's own change is a like-for-like A/B on the same games, so its size holds; the levels against real move a little on the new schedule.
+
+Merged over engine gaps item 23 (zone defenders' hand fight, 2026-12-10), the hand fight rolls its chance only on a dropback with the ball still in the passer's hands (`scrimmage::hand_fight`), the only place a flag can come from. Before, it rolled on runs and after the throw too and threw the roll away, so a receiver's route on a run changed the play through the random stream alone; flag rates are the same, games move only by the stream. The tape shows a blocker's route running where a man defender had him at the snap (`PlayRecord::manned`, filmed plays only), not on every man call.
+
 ## Air yards are where the target stood (engine gaps item 26, 2026-12-09)
 
 The blind test and the coach review saw 1.4% of NFL test-league throws with more air yards than the field holds. Two causes, both traced on 2,000 NFL games (seed 1):
