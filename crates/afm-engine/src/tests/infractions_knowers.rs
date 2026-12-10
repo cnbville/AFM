@@ -465,3 +465,65 @@ fn knowers_and_leads_round_trip_and_an_older_file_reads() {
     };
     assert_eq!(knowers::when(&undated), Date::ymd(2013, 2, 1));
 }
+
+/// The sizes on a tiny world's own acts: its FBS programs stocked with
+/// first-year players, four Decembers of acts, then eight years of the
+/// knowers' pass. Nobody moves on here (no transfer, no staff change, no
+/// grudge), and an act has one to three knowers, so it reads well under the
+/// design's aim of about half of willful Level I and II acts out within four
+/// years (2026-12-10: 15%; a slip about four times in ten within a year).
+/// IF9's world measure sets the sizes (proposed, not confirmed).
+#[test]
+fn a_tiny_world_s_serious_acts_come_out_by_their_knowers() {
+    let mut w = world("college");
+    w.infractions = inf::Infractions::default();
+    for j in others(&w, 400) {
+        for i in college_kids(&mut w, j, 10) {
+            w.people[i].college_seasons = 0;
+        }
+    }
+    for y in 2008..2012 {
+        w.year = y;
+        w.today = Date::ymd(y, 12, 6);
+        crate::world::infractions::acts::year(&mut w);
+    }
+    months(&mut w, Date::ymd(2009, 1, 1), 96);
+    let first = |k: usize| w.infractions.leads.iter().find(|l| l.act as usize == k).map(|l| l.day);
+    let serious = |a: &inf::Act| {
+        a.willful && crate::calendar::infractions::rule(a.rule).weight != crate::calendar::infractions::Weight::Minor
+    };
+    let (mut n, mut out, mut slips, mut owned) = (0, 0, 0, 0);
+    let mut rows: std::collections::BTreeMap<String, (usize, usize, usize)> = Default::default();
+    for (k, a) in w.infractions.acts.iter().enumerate() {
+        let d = a.date.unwrap();
+        let within = |years: i32| first(k).is_some_and(|l| d.days_to(l) <= 365 * years);
+        if serious(a) {
+            n += 1;
+            out += within(4) as usize;
+            let by = format!("{:?}", a.by);
+            let r = rows.entry(format!("{:?} by {}", a.rule, &by[..by.find('(').unwrap_or(by.len())])).or_default();
+            r.0 += 1;
+            r.1 += within(4) as usize;
+            r.2 += knowers::knowers(a).len();
+        } else if !a.willful {
+            slips += 1;
+            owned += within(1) as usize;
+        }
+    }
+    for (k, r) in &rows {
+        println!("{k}: {} acts, {} out within four years, {:.1} knowers", r.0, r.1, r.2 as f64 / r.0 as f64);
+    }
+    let mut by: std::collections::BTreeMap<String, usize> = Default::default();
+    for l in &w.infractions.leads {
+        *by.entry(format!("{:?}", l.channel)).or_default() += 1;
+    }
+    let share = out as f64 / n.max(1) as f64;
+    println!(
+        "willful serious {n}, out within four years {share:.2}; mistakes {slips}, out within a year {:.2}; leads {} by channel {by:?}",
+        owned as f64 / slips.max(1) as f64,
+        w.infractions.leads.len()
+    );
+    let owned = owned as f64 / slips.max(1) as f64;
+    assert!(n >= 20 && (0.08..0.6).contains(&share), "{share:.2} of {n}");
+    assert!(slips >= 100 && (0.2..0.8).contains(&owned), "{owned:.2} of {slips}");
+}

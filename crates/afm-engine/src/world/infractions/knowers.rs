@@ -310,7 +310,7 @@ pub(crate) fn draw(w: &World, a: &Act, id: u32) -> Vec<Knower> {
     }
     if super::practice_rule(a.rule) {
         let mut men: Vec<(f64, u32)> =
-            room(w, a.at).into_iter().map(|id| (key_uniform(s ^ 0x5 ^ k, id as u64), id)).collect();
+            room(w, a.at).into_iter().map(|id| (key_uniform(s ^ 0x5, k << 32 ^ id as u64), id)).collect();
         men.sort_by(|x, y| x.0.total_cmp(&y.0));
         for (_, id) in men.into_iter().take(ROOM) {
             add(&mut all, Party::Player(id), Part::There);
@@ -321,7 +321,7 @@ pub(crate) fn draw(w: &World, a: &Act, id: u32) -> Vec<Knower> {
     {
         let mut n = 0;
         for d in w.capital.donors.iter().filter(|d| d.id != id && d.alive() && d.in_circle() == Some(c)) {
-            if n < CIRCLE_MOST && key_uniform(s ^ 0x6 ^ k, d.id as u64) < CIRCLE_HEARS {
+            if n < CIRCLE_MOST && key_uniform(s ^ 0x6, k << 32 ^ d.id as u64) < CIRCLE_HEARS {
                 add(&mut all, Party::Donor(d.id), Part::Knew);
                 n += 1;
             }
@@ -339,7 +339,7 @@ pub(crate) fn draw(w: &World, a: &Act, id: u32) -> Vec<Knower> {
         let m = makeup::makeup(w, t);
         for (to, tie) in stores::listeners(w, t) {
             let Some(q) = party_of(to) else { continue };
-            if key_uniform(s ^ 0x7 ^ k, key_of(p) ^ key_of(q).rotate_left(17))
+            if key_uniform(s ^ 0x7, k << 40 ^ key_of(p).rotate_left(7) ^ key_of(q).rotate_left(23))
                 < stores::pass_odds(&m, Passed::Secret(0), true, tie)
             {
                 add(&mut all, q, Part::Knew);
@@ -684,18 +684,23 @@ pub fn taken_up(w: &World, n: usize, l: &Lead) -> bool {
 /// to agree on the allegations).
 const INQUIRY_DAYS: i32 = 365;
 
-/// The places with an investigation on today: a lead a body took up (to
-/// the body, a rival, the press, a record or the law; the office's own wait
-/// for lane IF4) starts one for a year, and the leads it turns up don't
-/// stretch it; or a case opened there in the last two years and not yet
-/// decided.
+/// The places with an investigation on today: a lead on a Level I or II
+/// break a body took up (to the body, a rival, the press, a record or the
+/// law; the office's own wait for lane IF4) starts one for a year, and the
+/// leads it turns up don't stretch it; or a case opened there in the last
+/// two years and not yet decided. A Level III slip is handled on paper, with
+/// nobody interviewed.
 fn investigated(w: &World, today: Date) -> HashSet<Org> {
     let mut start: HashMap<Org, Date> = HashMap::new();
     for (n, l) in w.infractions.leads.iter().enumerate() {
         if l.channel == Channel::Office || l.day > today {
             continue;
         }
-        let at = w.infractions.acts[l.act as usize].at;
+        let a = &w.infractions.acts[l.act as usize];
+        if book::rule(a.rule).weight == Weight::Minor {
+            continue;
+        }
+        let at = a.at;
         if start.get(&at).is_some_and(|s| s.days_to(l.day) <= INQUIRY_DAYS) {
             continue;
         }
