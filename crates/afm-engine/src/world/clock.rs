@@ -161,7 +161,7 @@ pub(crate) fn all_star_roster_day(y: &YearDates) -> Date {
 
 /// The day high school coaching changes are made (January, after the state
 /// finals and the college carousel's hires).
-fn hs_carousel_day(y: &YearDates) -> Date {
+pub(crate) fn hs_carousel_day(y: &YearDates) -> Date {
     Date::ymd(y.season + 1, 1, 20)
 }
 
