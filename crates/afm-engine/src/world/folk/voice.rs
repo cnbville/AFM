@@ -120,6 +120,9 @@ const BANKS: &[&str] = &[
     // `tools/linebank/asked.py`): the press's, the boss's and the parents'
     // questions that had none, each under an angle with its answers.
     include_str!("../../../data/lines/asked.txt"),
+    // Your record with kids rated like him, after your picks at his
+    // position (developer's loop lane DL9).
+    include_str!("../../../data/lines/developer.txt"),
 ];
 
 /// The facts that gate a line which denies (`blameless`) or admits

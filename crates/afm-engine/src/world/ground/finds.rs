@@ -12,6 +12,13 @@
 //!   the gates, the moment in his words, his kid held up), your man (his
 //!   record), your name as a finder (noteworthy, never driving), and the
 //!   news when it's big.
+//! - Credit that lands (developer's loop lane DL9): each bloom travels as
+//!   word from the kid's coach to his ties and his area (`word`), and a
+//!   coach you are Known or better with, ordering his calls about a raw kid
+//!   of his, weighs calling you first by your name as a finder
+//!   (`calls_first`, read by `news`). Your whole record (`record`) is the
+//!   input Cain's new coach design reads for your own name; nothing on the
+//!   current coach system reads it.
 //! - Setbacks are felt: the flip (he signs elsewhere: still your find, and
 //!   your class misses him), the grades (a prep school or a junior college),
 //!   the bust (four years on, no bloom: the teller's word didn't hold).
@@ -125,9 +132,16 @@ pub struct Man {
 }
 
 /// What a bloom step pays the teller (standing points before the find's
-/// pay) and your name as a finder (build's picks).
+/// pay) and your name as a finder (build's picks). The word of it starts
+/// from his coach at the teller's size, so his ties hear it at half and
+/// his area at a quarter (`word`, lane DL9).
 pub const TELLER: [f32; 3] = [2.0, 4.0, 8.0];
 pub const FINDER: [f32; 3] = [0.5, 1.0, 2.0];
+/// Your name as a finder at which a coach weighing his calls on a raw kid
+/// calls you first half the time, within your level with him (lane DL9;
+/// proposed, not confirmed): a name of 5 ("word is getting around") about
+/// 0.38, 12 ("known for finding kids") 0.6.
+pub const FIRST_CALL_HALF: f32 = 8.0;
 /// Misses counted a September, at most.
 pub const MISSES: usize = 12;
 /// Misses kept in all.
@@ -137,7 +151,7 @@ pub const MISSES_KEPT: usize = 60;
 /// rating him low at your level: three stars at FBS, two below it (build's
 /// pick); five other offers.
 fn low(w: &World, prog: usize) -> u8 {
-    if w.programs[prog].division == crate::world::data::Division::FBS { 3 } else { 2 }
+    crate::world::developer::line(w.programs[prog].division)
 }
 const LOW_OFFERS: usize = 5;
 
@@ -370,6 +384,12 @@ fn bloom(w: &mut World, prog: usize, k: usize, step: u8, words: String, d: Date)
         let subject = format!("{}: {words}", f.name);
         standing::post_call(w, who, d, subject, vec![format!("\"{said}\"")], 1);
     }
+    // Word travels (lane DL9): his coach tells his ties, and his area hears
+    // it (every head coach there when it's big), that you believed first.
+    if let Some(coach) = people::head_coach_of(w, f.school as usize) {
+        let heard = format!("he heard you were the first to believe in {first}");
+        super::word::spread_words(w, prog, coach, TELLER[s] * f.pay, true, step == 3, true, heard, d);
+    }
     // The news names the program that believed first when it's big.
     if step == 3 {
         let school = w.program_name(f.prog as usize).to_string();
@@ -486,6 +506,58 @@ fn misses(w: &mut World, prog: usize, d: Date) {
     if n > MISSES_KEPT {
         w.ground.misses.drain(0..n - MISSES_KEPT);
     }
+}
+
+/// How likely a coach weighing his calls about a raw kid of his is to call
+/// you first within your level with him, by your name as a finder (lane
+/// DL9): name / (name + [`FIRST_CALL_HALF`]).
+pub fn first_call(name: f32) -> f32 {
+    if name <= 0.0 { 0.0 } else { name / (name + FIRST_CALL_HALF) }
+}
+
+/// Whether a coach ordering his calls about a kid calls you first within
+/// your level with him (lane DL9, `news`): a high school or prep coach,
+/// a kid the world still rates low at your level (`under_line`), and a
+/// keyed roll on the news against [`first_call`]. Nothing random moves.
+pub(crate) fn calls_first(w: &World, prog: usize, who: Who, kid: u32, salt: u64) -> bool {
+    if !matches!(who, Who::Coach(_) | Who::Prep(_)) || w.ground.finder <= 0.0 {
+        return false;
+    }
+    let Some(i) = crate::world::scouting::place(w, kid) else { return false };
+    matches!(w.people[i].stage, Stage::HighSchool | Stage::PrepSchool)
+        && under_line(w, prog, i)
+        && (super::unit(w.options.seed, &[0xF1DE, salt]) as f32) < first_call(w.ground.finder)
+}
+
+/// Your record as a finder, whole (lane DL9): your finds, how far they
+/// bloomed and your name. The input Cain's new coach design reads for your
+/// own name and job market; the current coach system reads none of it (his
+/// rule, 2026-12-03).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Record {
+    pub finds: u32,
+    /// Finds that reached a small bloom or better, a bloom or better, a
+    /// big bloom.
+    pub small: u32,
+    pub blooms: u32,
+    pub big: u32,
+    /// Finds who signed somewhere else (the flip): still yours.
+    pub lost: u32,
+    /// Your name as a finder (`Ground.finder`).
+    pub name: f32,
+}
+
+/// Your record as a finder today.
+pub fn record(w: &World) -> Record {
+    let mut r = Record { name: w.ground.finder, ..Record::default() };
+    for f in &w.ground.finds {
+        r.finds += 1;
+        r.small += (f.steps >= 1) as u32;
+        r.blooms += (f.steps >= 2) as u32;
+        r.big += (f.steps >= 3) as u32;
+        r.lost += f.lost.is_some() as u32;
+    }
+    r
 }
 
 /// Your name as a finder in words (noteworthy, never driving).
