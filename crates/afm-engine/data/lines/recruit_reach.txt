@@ -6,52 +6,86 @@
 # His family calls you: a coach left your staff ({coach}: the man who
 # left; {when}). Whoever decides says it; "we" is his side.
 @key recruit.family.coach_left
-We saw {coach} is gone. Who's going to coach him now?
-{coach} left. That was a big part of why we liked you. What happens now?
-We just read that {coach} is out. We need to hear it from you, Coach.
-{coach} was the man we trusted over there. Who takes his place?
-So {coach} is gone {when}. Where does that leave us?
-Nobody told us {coach} was leaving. Is there anything else we should know?
-We built a lot on {coach}. Tell us the plan now.
-With {coach} gone, why should we still believe in this?
+We saw {coach} is gone. Who's going to coach him now? ~ !himself
+{coach} left. That was a big part of why we liked you. What happens now? ~ !himself
+We just read that {coach} is out. We need to hear it from you, Coach. ~ !himself
+{coach} was the man we trusted over there. Who takes his place? ~ !himself
+So {coach} is gone {when}. Where does that leave us? ~ !himself
+Nobody told us {coach} was leaving. Is there anything else we should know? ~ !himself
+We built a lot on {coach}. Tell us the plan now. ~ !himself
+With {coach} gone, why should we still believe in this? ~ !himself
+I saw {coach} is gone. Who's going to coach me now? ~ himself
+{coach} was a big part of why I liked you. What happens now? ~ himself
+{coach} left. I need to hear it from you, Coach. ~ himself
 
 # His family calls you: you took a commitment at his spot ({name}, {spot},
 # {when}).
 @key recruit.family.commit_at_spot
-We saw {name} committed to you at {spot}. Where does that leave us?
-{name} is coming to play {spot}. Is there still a place for him?
-We heard about {name}. How many {spot} are you taking this year?
-You just took {name} at {spot}. Be honest with us about what that means.
-{name} committed {when}. Are you still counting on us?
-Another {spot} committed to you. We need to know where we stand.
+We saw {name} committed to you at {spot}. Where does that leave us? ~ !himself
+{name} is coming to play {spot}. Is there still a place for him? ~ !himself
+We heard about {name}. How many {spot} are you taking this year? ~ !himself
+You just took {name} at {spot}. Be honest with us about what that means. ~ !himself
+{name} committed {when}. Are you still counting on us? ~ !himself
+Another {spot} committed to you. We need to know where we stand. ~ !himself
+I saw {name} committed to you at {spot}. Where does that leave me? ~ himself
+{name} is coming to play {spot}. Is there still a place for me? ~ himself
+You just took {name} at {spot}. Be honest with me about what that means. ~ himself
 
 # His family calls you: another school ahead of you offered him
 # ({school}, {when}).
 @key recruit.family.new_offer
-{school} offered {when}. Tell us why we should stay with you.
-{school} called. It's a serious offer, Coach. What do you say to that?
-Now {school} is in it. Why are you still the place?
-{school} offered him. We'd like to hear your side before we think about it.
-We have an offer from {school} on the table. Make your case.
-{school} came in {when}. We're listening to everyone now.
+{school} offered {when}. Tell us why we should stay with you. ~ !himself
+{school} called. It's a serious offer, Coach. What do you say to that? ~ !himself
+Now {school} is in it. Why are you still the place? ~ !himself
+{school} offered him. We'd like to hear your side before we think about it. ~ !himself
+We have an offer from {school} on the table. Make your case. ~ !himself
+{school} came in {when}. We're listening to everyone now. ~ !himself
+{school} offered me {when}. Tell me why I should stay with you. ~ himself
+{school} offered me. I wanted to hear your side first. ~ himself
+I've got an offer from {school} now. Make your case, Coach. ~ himself
 
 # His family calls you: your job is in the news.
 @key recruit.family.your_job
-We keep reading about your job. Will you be there for him?
-People are saying you might not be there next year. Is that true?
-Coach, we need to know you're staying before we decide anything.
-The papers have you leaving. We're asking you straight.
-If you're not there in two years, none of this matters. Are you staying?
-We're hearing things about your job. Tell us what's real.
+We keep reading about your job. Will you be there for him? ~ !himself
+People are saying you might not be there next year. Is that true? ~ !himself
+Coach, we need to know you're staying before we decide anything. ~ !himself
+The papers have you leaving. We're asking you straight. ~ !himself
+If you're not there in two years, none of this matters. Are you staying? ~ !himself
+We're hearing things about your job. Tell us what's real. ~ !himself
+I keep reading about your job. Will you be there for me? ~ himself
+People are saying you might not be there next year. Is that true? ~ himself
+Coach, I need to know you're staying before I decide anything. ~ himself
 
 # His family calls you about something else that changed.
+# His family calls you: you signed a player at his spot ({name}, {spot},
+# {when}).
+@key recruit.family.signee_at_spot
+We saw {name} signed with you at {spot}. Where does that leave him? ~ !himself
+{name} signed with you at {spot}. Is there still a place for him in this class? ~ !himself
+You just signed {name} at {spot}. We need to know what that means for him. ~ !himself
+{name} signed {when}. Are you still counting on him? ~ !himself
+I saw {name} signed with you at {spot}. Where does that leave me? ~ himself
+You signed {name} at {spot}. Is there still a place for me in this class? ~ himself
+{name} just signed at {spot}. I need to know what that means for me. ~ himself
+
+# His family calls you: a transfer is coming in at his spot ({name},
+# {spot}, {when}).
+@key recruit.family.transfer_in
+{name} is transferring in at {spot}. Where does that leave him? ~ !himself
+You took {name} out of the portal at {spot}. Is he the starter now? ~ !himself
+We saw {name} is coming in at {spot}. Be straight with us about what that means. ~ !himself
+I saw {name} is transferring in at {spot}. Where does that leave me? ~ himself
+You took {name} out of the portal at {spot}. What does that mean for me? ~ himself
+{name} is coming in at {spot}. Be straight with me, Coach. ~ himself
+
 @key recruit.family.any
-Something changed, Coach. We wanted to hear it from you.
-We saw the news. We'd rather talk to you than read about it.
-Got a minute? We have questions after this week.
-Before we hear it from anybody else, tell us what's going on.
-We're still with you, but we need some answers.
-Help us understand where things stand now.
+We heard about {what}. We'd rather hear it from you than read about it. ~ !himself
+We saw {what}. Before we hear more from anybody else, tell us what it means. ~ !himself
+After {what}, we need to know where that leaves him. ~ !himself
+We're still with you, but after {what} we need some answers. ~ !himself
+I heard about {what}. I wanted to hear it from you. ~ himself
+I saw {what}. Tell me what that means for me. ~ himself
+After {what}, I need some answers, Coach. ~ himself
 
 # His answer to a message of yours about something that happened: warm
 # (you're among his first two schools), polite (third or fourth),

@@ -15,9 +15,14 @@
 //! asks, what he gives up, his wants, the line bank's facts, respect) work
 //! for any kind with a read. Filled so far: a coach on your staff when
 //! you're the head coach (lane LV1), your players (lane LV2, `player`), a
-//! reporter on your beat (lane LV8, `press`) and your boss (lane LV5,
-//! `boss`). Recruits and transfers keep their offers line
-//! (`stakes::leverage`) until their lane folds it in here.
+//! reporter on your beat (lane LV8, `press`), your boss (lane LV5,
+//! `boss`), and everyone else (lane LV9, `everyone`): your graduate
+//! assistants, analysts and quality-control coaches, your support staff, a
+//! coach on the same staff when you're an assistant, a candidate in an
+//! interview, coaches at other programs, high school coaches, a recruit's
+//! circle, other clubs' scouts, draft prospects, officials, compliance and
+//! another school's people hiring you. Recruits and transfers keep their
+//! offers line (`stakes::leverage`) until their lane folds it in here.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
@@ -29,7 +34,7 @@ use super::super::makeup::{self, Makeup};
 use super::super::wants::{Kind, Want, WantKind};
 use super::stakes::{self, Holdover};
 use crate::world::World;
-use crate::world::coach::{Group, Role};
+use crate::world::coach::{Employer, Group, Role};
 use crate::world::folk::bonds::{self, Step};
 use crate::world::folk::cast::Role as CastRole;
 use crate::world::folk::claims::rooms::{self, Form};
@@ -51,7 +56,7 @@ pub enum Hand {
 }
 
 impl Hand {
-    fn of(sum: f32, bar: f32) -> Hand {
+    pub fn of(sum: f32, bar: f32) -> Hand {
         if sum <= -bar {
             Hand::Weak
         } else if sum >= bar {
@@ -115,6 +120,35 @@ pub enum Decides {
     Both,
     /// Someone above the coach.
     Above,
+    /// The rules decide it, not either of them: an official's call, a
+    /// compliance ruling, a medical hold (lane LV9).
+    Rules,
+    /// Others decide it, in these words (lane LV9): a recruit and his
+    /// family with a coach's word counting, a club's draft room.
+    Others(&'static str),
+}
+
+/// What kind of stake it is to him, which sets the words of his stance
+/// (lane LV9): LV1's job talk, or one of everyone else's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Frame {
+    /// His job or his standing, yours (or your boss's) to decide: a coach,
+    /// a junior or a support head on your staff. Your players, the press
+    /// and your boss (your job, his to decide) keep this card's words too;
+    /// their stances are their own (`player::stance`, `press::stance`,
+    /// `boss::stance`).
+    Job,
+    /// Something he's after that you decide, or that takes you both: a job
+    /// on your staff, a place on your club's board, your word on a kid.
+    After,
+    /// Something he holds that you want: his players, a kid he'd steer, a
+    /// job he can offer you, his read in his club's room.
+    Holds,
+    /// Neither holds anything over the other: a coach at another program,
+    /// one of you the bigger name.
+    Peer,
+    /// The rules decide it: he applies them and doesn't bend them.
+    Rules,
 }
 
 /// What one person holds in a talk.
@@ -133,6 +167,8 @@ pub struct Leverage {
     /// Everything together.
     pub hand: Hand,
     pub factors: Vec<Factor>,
+    /// What kind of stake it is, which sets the words of his stance.
+    pub frame: Frame,
 }
 
 // ---------------------------------------------------------------------------
@@ -220,10 +256,24 @@ pub const REASONS: usize = 3;
 /// lanes LV2-LV9). `s` is the talk's scene when there is one.
 pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
     match (him, makeup::kind(w, him)) {
-        (Them::Coach(c), Kind::Staff) => staff(w, s, c),
+        // A junior post, or a coach on the same staff when you're an
+        // assistant, is everyone else's (lane LV9).
+        (Them::Coach(c), Kind::Staff) => staff(w, s, c).or_else(|| super::everyone::read(w, s, him, Kind::Staff)),
         (Them::Cast(..), Kind::Boss) => boss::read(w, him),
         (Them::Player(id), Kind::Player) => player::read(w, s, id),
         (Them::Cast(r, term), Kind::Outside) if r.role == CastRole::Reporter => press::read(w, s, r, term),
+        // Lane LV9: everyone else. A reporter is the press's (LV8).
+        (Them::Cast(r, _), k @ (Kind::Staff | Kind::Circle | Kind::OtherScout | Kind::Outside))
+            if r.role != CastRole::Reporter =>
+        {
+            super::everyone::read(w, s, him, k)
+        }
+        (
+            Them::Coach(_) | Them::Drawn(..) | Them::ProScout(_),
+            k
+            @ (Kind::OtherCoach | Kind::HsCoach | Kind::Circle | Kind::OtherScout | Kind::Official | Kind::Compliance),
+        )
+        | (Them::Player(_), k @ Kind::Prospect) => super::everyone::read(w, s, him, k),
         _ => None,
     }
 }
@@ -264,14 +314,23 @@ fn staff(w: &World, s: Option<&Scene>, c: usize) -> Option<Leverage> {
     say(w, case_hand, &mut f);
     needs(w, c, team, &mut f);
     let hand = Hand::of(sum(&f, None), HAND_BAR);
-    Some(Leverage { him: Them::Coach(c), stake, decides: Decides::You, on_the_line, case: case_hand, hand, factors: f })
+    Some(Leverage {
+        him: Them::Coach(c),
+        stake,
+        decides: Decides::You,
+        on_the_line,
+        case: case_hand,
+        hand,
+        factors: f,
+        frame: Frame::Job,
+    })
 }
 
-fn sum(f: &[Factor], part: Option<Part>) -> f32 {
+pub(super) fn sum(f: &[Factor], part: Option<Part>) -> f32 {
     f.iter().filter(|x| part.is_none_or(|p| x.part == p)).map(|x| x.by).sum()
 }
 
-fn push(f: &mut Vec<Factor>, part: Part, by: f32, words: impl Into<String>) {
+pub(super) fn push(f: &mut Vec<Factor>, part: Part, by: f32, words: impl Into<String>) {
     f.push(Factor { part, by, words: words.into() });
 }
 
@@ -400,7 +459,7 @@ pub fn market(w: &World, c: usize) -> Option<&'static str> {
 }
 
 /// A school courting him now (your staff on Ground): its name and the job.
-fn courted(w: &World, c: usize) -> Option<String> {
+pub(super) fn courted(w: &World, c: usize) -> Option<String> {
     let x = w.ground.staff.courted.iter().find(|x| x.man as usize == c)?;
     Some(format!(
         "{} is talking to you about its {} job",
@@ -428,7 +487,7 @@ fn way_out(w: &World, c: usize, role: Role, team: Team, f: &mut Vec<Factor>) {
 }
 
 /// Coordinator jobs open at other programs of his division now.
-fn openings(w: &World, role: Role, team: Team) -> usize {
+pub(super) fn openings(w: &World, role: Role, team: Team) -> usize {
     let Team::College(mine) = team else { return 0 };
     let div = w.programs[mine].division;
     (0..w.programs.len())
@@ -472,13 +531,22 @@ fn your_way_out(w: &World, c: usize, role: Role, team: Team, f: &mut Vec<Factor>
             );
         }
     }
+    if free_coaches(w, role, rep, e) >= FREE_MANY {
+        push(f, Part::YourWayOut, -FREE_BY, "good coaches who've done your job are out of work and looking");
+    }
+}
+
+/// Coaches out of work and free to hire, at this standing or better, who
+/// have done this job or a bigger one: each man's standing as the people
+/// at `e` see him (coach standing reads the résumé).
+pub(super) fn free_coaches(w: &World, role: Role, rep: f64, e: Employer) -> usize {
+    let at = |k: usize| crate::world::staff::standing_at(w, k, e);
     let rung = |r: Role| match r {
         Role::HeadCoach => 0,
         Role::OffensiveCoordinator | Role::DefensiveCoordinator => 1,
         Role::PositionCoach(_) => 2,
     };
-    let free = w
-        .coaches
+    w.coaches
         .iter()
         .enumerate()
         .filter(|&(k, x)| {
@@ -489,10 +557,7 @@ fn your_way_out(w: &World, c: usize, role: Role, team: Team, f: &mut Vec<Factor>
                 && x.history.last().is_some_and(|s| rung(s.role) <= rung(role))
                 && at(k) >= rep
         })
-        .count();
-    if free >= FREE_MANY {
-        push(f, Part::YourWayOut, -FREE_BY, "good coaches who've done your job are out of work and looking");
-    }
+        .count()
 }
 
 /// What a break costs: what's left on his deal, the players close to him,
@@ -569,7 +634,7 @@ fn cost(w: &World, c: usize, team: Team, f: &mut Vec<Factor>) {
 
 /// Others with a say: the head coach's own seat. Hot, he needs results
 /// now, which cuts against a poor unit and for a good one.
-fn say(w: &World, case: Hand, f: &mut Vec<Factor>) {
+pub(super) fn say(w: &World, case: Hand, f: &mut Vec<Factor>) {
     let Some(you) = makeup::your_coach(w) else { return };
     if crate::world::staff::hot_seat::feel(w, you) < SEAT_HOT {
         return;
@@ -634,6 +699,8 @@ impl Leverage {
             Decides::Both => "it takes both of you",
             Decides::Above if judges => "it's decided above you, and your word counts in it",
             Decides::Above => "it's decided above him",
+            Decides::Rules => "the rules decide it, not him",
+            Decides::Others(x) => x,
         };
         let rides = if judges { "What rides on this" } else { "What rides on this for you" };
         out.push(format!("{rides}: {}, and {who}", self.stake));
@@ -642,7 +709,14 @@ impl Leverage {
         };
         let (yours, his) = (record(Part::Case), record(Part::YourCase));
         if !yours.is_empty() {
-            out.push(format!("Your record here, as it stands: {}", yours.join("; ")));
+            // A man on your staff stands on his record here; everyone else
+            // on his record wherever it is, or on what he holds.
+            let head = match self.frame {
+                Frame::Job => "Your record here, as it stands",
+                Frame::Holds => "What you hold, as it stands",
+                _ => "Your record, as it stands",
+            };
+            out.push(format!("{head}: {}", yours.join("; ")));
         }
         if !his.is_empty() {
             out.push(format!("His record here, as you read it: {}", his.join("; ")));
@@ -669,6 +743,18 @@ impl Leverage {
     /// How he carries himself, by his hand and whether the stake is on the
     /// line now, coloured by his makeup (never what his hand is).
     pub fn stance(&self, m: &Makeup) -> String {
+        // A stake that isn't his job or standing with you has its own
+        // stance by what it is to him (lane LV9): a draft prospect is after
+        // his spot, not playing for you.
+        match self.frame {
+            Frame::Job => {}
+            Frame::After => return self.after(m),
+            Frame::Holds => return holds(self.hand).to_string(),
+            Frame::Peer => return peer(self.hand).to_string(),
+            Frame::Rules => return RULES.to_string(),
+        }
+        // Your boss judges your work and carries himself as the one who
+        // does (lane LV5).
         if self.judges() {
             return boss::stance(self, m);
         }
@@ -720,7 +806,7 @@ impl Leverage {
     /// that pays him what he makes already).
     pub fn floor(&self, w: &World, pay: f64) -> Option<f64> {
         let Them::Coach(c) = self.him else { return None };
-        if !self.on_the_line {
+        if !self.on_the_line || self.frame != Frame::Job {
             return None;
         }
         let share = match self.hand {
@@ -731,6 +817,46 @@ impl Leverage {
         let market = crate::world::staff::pay::read(w, c).unwrap_or(0.0);
         let floor = (pay * share).max(market).round();
         (floor < pay).then_some(floor)
+    }
+
+    /// How a man after something you decide carries himself (lane LV9): a
+    /// job on your staff, a place on your club's board, your word on a kid.
+    /// The man who needs it more owns the hard parts first and never
+    /// lectures the one deciding; a man who's wanted can say so, without a
+    /// bluff he doesn't mean.
+    fn after(&self, m: &Makeup) -> String {
+        let base = match (self.on_the_line, self.hand) {
+            (true, Hand::Weak) => {
+                "You need this more than he needs you, and you know it. So you own the hard parts of your record first, plainly and specifically, with no excuses and without blaming anyone. Then you show him exactly what you'd bring and ask what he's looking for. You bend on the terms, and you never lecture him, test him or tell him what he should do: it's his call"
+            }
+            (true, Hand::Even) => {
+                "It could go either way, and you know it. You own what went wrong, make your case on what went right with the facts behind it, show him what you'd bring and ask what he's looking for; you don't demand anything"
+            }
+            (true, Hand::Strong) => {
+                "You're wanted, and you know it. You make your case with confidence, on the facts, you can say what you'd want from it, and you can let him know others want you too, without a bluff you don't mean"
+            }
+            (false, Hand::Weak) => {
+                "You need him more than he needs you, and you know it: you're keen, and you don't push"
+            }
+            (false, Hand::Even) => "",
+            (false, Hand::Strong) => "You know you're wanted: you can take your time and ask your own questions",
+        };
+        if !self.on_the_line {
+            return base.to_string();
+        }
+        let charges = "When he raises your record or your work, answer it point by point; when he's on something else, you're on it with him";
+        let then = if m.temper >= 14.0 {
+            "If he says no, it stings and he hears it, though you stay a pro about it"
+        } else if m.ego >= 14.0 && self.hand == Hand::Strong {
+            "You won't sell yourself short: if he passes, you tell him plainly he's making a mistake"
+        } else if m.ego >= 14.0 {
+            "Owning the hard parts costs your pride, but you do it: you won't grovel, and you don't oversell a record the numbers don't back"
+        } else if m.loyalty >= 13.0 {
+            "You talk about the people you'd bring along and what you'd build with them, more than about yourself"
+        } else {
+            "If he says no, you keep your dignity and thank him for his time"
+        };
+        format!("{base}. {charges}. {then}")
     }
 
     /// How much his career, money and scheme weigh while his job is on the
@@ -747,6 +873,40 @@ impl Leverage {
         }
     }
 }
+
+/// How a man who holds something you want carries himself (lane LV9): his
+/// players, a kid he'd steer, a job he can offer you, his read in his
+/// club's room.
+fn holds(hand: Hand) -> &'static str {
+    match hand {
+        Hand::Strong => {
+            "You hold something he wants, and you both know it. You can take your time, ask your own questions and make him earn it, without a bluff you don't mean"
+        }
+        Hand::Even => "",
+        Hand::Weak => {
+            "What you hold doesn't count for much with him, and you know it: you're glad of his interest, you help where you can, and you don't make demands"
+        }
+    }
+}
+
+/// How a coach at another program carries himself, by which of the two is
+/// the bigger name (lane LV9).
+fn peer(hand: Hand) -> &'static str {
+    match hand {
+        Hand::Strong => {
+            "You're the bigger name of the two, and you both know it: you're at ease and sure of yourself, and you never talk down to him"
+        }
+        Hand::Even => "You talk as equals",
+        Hand::Weak => {
+            "He's the bigger name of the two, and you both know it: you're glad of his time, and you don't posture or puff yourself up"
+        }
+    }
+}
+
+/// How a man the rules speak through carries himself (lane LV9): an
+/// official, compliance, a trainer or doctor on a medical call. His hand
+/// doesn't move it.
+const RULES: &str = "This is the rules' call, not his and not yours alone: you explain the rule and how it applies, plainly, you don't bend it for a win or argue it into the ground, and his heat doesn't move you or make you take it personally";
 
 /// A challenge on his work that his own numbers back is fair
 /// (`How::Pressed`, set by the game, never the ear): a doubt or a sting on
@@ -814,11 +974,20 @@ pub fn respect(w: &World, him: Them) -> Respect {
         return Respect::Boss;
     }
     let amateur = matches!(Team::seat(w), Some(Team::College(_) | Team::High(_)));
+    // A man interviewing for your staff talks to the head coach he'd work
+    // for (lane LV9).
     let inside = matches!(
         kind,
         Kind::Staff | Kind::Player | Kind::Recruit | Kind::Transfer | Kind::Family | Kind::HsCoach | Kind::Circle
-    );
-    if amateur && inside { Respect::Deep } else { Respect::Professional }
+    ) || matches!(him, Them::Coach(c) if coaching::interviewing(w, c));
+    // A college coach after a high school coach's players talks to him with
+    // the deference the recruiting trail runs on: the high school coach
+    // opens the door to his players (lane LV9).
+    let recruiter = matches!(Team::seat(w), Some(Team::High(_)))
+        && matches!(him, Them::Coach(c) if w.coaches.get(c).and_then(|x| x.job).is_some_and(|j| matches!(j.employer, Employer::College(_))));
+    // A college player sizing up his future with an NFL head coach talks to
+    // him as he would his own (lane LV9).
+    if (amateur && (inside || recruiter)) || kind == Kind::Prospect { Respect::Deep } else { Respect::Professional }
 }
 
 /// The card's "Respect", in his terms. Empty for someone in the coach's

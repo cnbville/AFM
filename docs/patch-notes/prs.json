@@ -6185,6 +6185,19 @@
   "title": "Infractions lane IF0: the rule book by level and era, the real targets and infractions_check",
   "tldr": ""
  },
+ "910": {
+  "auto": false,
+  "bullets": [
+   "A hook or flat defender can be flagged for holding a crosser or for illegal contact past 5 yards.",
+   "Man coverage draws about half as many flags as before, at the real rate.",
+   "Defensive holding on passes now sits near the NFL's real count whatever coverages a team likes."
+  ],
+  "h": "c494fa7ba52e",
+  "look": "the penalties on a zone-heavy defense's pass plays in a box score.",
+  "players": true,
+  "title": "Zone defenders draw holds and illegal contact too (engine gaps item 23)",
+  "tldr": "Zone defenders now grab, shove and get flagged like real ones, so the flags you see on pass plays come from every coverage, not just man."
+ },
  "911": {
   "auto": false,
   "bullets": [
@@ -6636,6 +6649,20 @@
   "title": "NFL front offices hear their coaches before free agency (logic lane L4)",
   "tldr": "NFL clubs now listen to their coaches before free agency. Veterans the staff won't keep are released in the spring, so more real names reach the market when the league year opens."
  },
+ "950": {
+  "auto": false,
+  "bullets": [
+   "A school that changes head coach leaves its open staff jobs to the new head coach, as real schools do.",
+   "When you start, anyone the school brought in after its last game is gone, and those jobs are yours to fill.",
+   "The coaches who worked last season stay until you decide on them in your first meetings.",
+   "Your first day's note lists the open jobs on your staff."
+  ],
+  "h": "f7ccc8bb89f8",
+  "look": "a new career's first morning, then the staff screen.",
+  "players": true,
+  "title": "Hold new staff hires for the new head coach",
+  "tldr": "Take over a program and its staff jobs wait for you: the school no longer hires coordinators for you in the weeks before you arrive."
+ },
  "951": {
   "auto": true,
   "bullets": [],
@@ -6644,6 +6671,21 @@
   "players": true,
   "title": "Mentoring day CD3 leaves the agreed-not-built queue",
   "tldr": "Mentoring day lane CD3 merged in #945, so it leaves section 15 (\"Started, not merged\") of docs/handoff/agreed-not-built.md, as the file's own rule says (a lane leaves it when it merges)."
+ },
+ "954": {
+  "auto": false,
+  "bullets": [
+   "In any meeting with a player or one of your coaches, \"Give your word\" builds a promise on his place, his snaps, his scholarship, your staff, your system, your signings and more, with your own words beside it.",
+   "A card shows how each promise is judged, whether he can see it, how your staff thinks he takes it and what breaking it would cost.",
+   "Vague words count now: \"we'll take care of him\" breaks if you cut him, trade him, cut his pay or take his scholarship.",
+   "A broken promise is weighed by the reasons each person sees: his family can accept a cut after his trouble even when he doesn't, and you can tell them why first.",
+   "Cuts, trades, signings, firings and new jobs now warn you on their confirm when they would break your word."
+  ],
+  "h": "39fc3b3a2c43",
+  "look": "open a one-on-one with a player and press \"Give your word\".",
+  "players": true,
+  "title": "Promises in your own words (custom promises PW1)",
+  "tldr": "You can now give your word in your own terms: pick what you promise from what the game really tracks, see how it will be judged, and live with what happens when it breaks."
  },
  "955": {
   "auto": false,
@@ -6659,6 +6701,35 @@
   "title": "People name the projection (developer's loop lane DL1)",
   "tldr": "The people on your ground now tell you about the kid who will be good, not only the kid who is good today, and they tell you why."
  },
+ "957": {
+  "auto": false,
+  "bullets": [
+   "A coach on your staff weighs his own hand before a talk: his record against what this level expects, whether his deal is ending, whether anyone else wants him and who decides his future.",
+   "Press him on his numbers when they're bad and it hits home: he owns it, and asking costs you no trust.",
+   "A coach with a weak hand asks for nothing and will take a smaller deal to keep his job. One with a strong record still pushes back.",
+   "Respect for you as head coach runs through every talk, in each person's own way, and wears thin only when the relationship has turned nasty."
+  ],
+  "h": "2c3719ff020b",
+  "look": "meet a holdover coordinator after a losing season and ask him to justify his numbers.",
+  "players": true,
+  "title": "Leverage and respect in talks: a coach on your staff reads where he stands (lane LV1)",
+  "tldr": "The coaches on your staff now know where they stand when you sit down with them. A coordinator coming off a bad season owns his numbers instead of arguing, and everyone talks to you with the respect a head coach gets."
+ },
+ "958": {
+  "auto": false,
+  "bullets": [
+   "When one of your finds blooms, his high school coach tells the coaches around him that you believed first.",
+   "Coaches who know you call you first about their overlooked kids once you have a name for finding them.",
+   "Your pitch on your draft picks at a recruit's position now says how many came in with three stars or fewer, and how many had no other offer.",
+   "Schools with a record of drafting low-rated kids at a position pull harder on recruits like them.",
+   "The press writes up the program that keeps finding overlooked kids the day after the draft."
+  ],
+  "h": "cc9dc0ff8cf0",
+  "look": "a lead's news order after one of your finds blooms, and your pitch on draft picks to a two- or three-star recruit.",
+  "players": true,
+  "title": "Credit that lands: the developer record and the finder's first call (developer's loop DL9)",
+  "tldr": "Finding kids nobody else wanted now builds your name. Coaches call you first about their raw kids, and recruits who were overlooked see who turns players like them into draft picks."
+ },
  "960": {
   "auto": false,
   "bullets": [],
@@ -6667,5 +6738,17 @@
   "players": false,
   "title": "Backs' yards after contact leaves the agreed-not-built queue",
   "tldr": "_Generated by Claude Code_"
+ },
+ "962": {
+  "auto": true,
+  "bullets": [
+   "The L4 row lists \"NFL clubs' draft doesn't read the coaches' calls\" as the entry left, and #949 under built.",
+   "Section 15 (started, not merged) drops \"L4 spring releases (thread)\"."
+  ],
+  "h": "144e7c870d88",
+  "look": "",
+  "players": true,
+  "title": "L4 spring releases leave the agreed-not-built queue",
+  "tldr": "Logic lane L4's spring releases merged in #949."
  }
 }

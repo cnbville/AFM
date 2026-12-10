@@ -735,3 +735,124 @@ fn spring_releases_hear_the_coaches() {
         m.restructures
     );
 }
+
+#[test]
+fn the_draft_hears_the_coaches_calls() {
+    // Staff urgency spec 5 (logic lane L4): a club's draft needs read its
+    // coaches' calls. Each starter's job they would sign or draft a man over,
+    // or release him from, adds `COACHES_NEED` to the desk's own need there,
+    // a place in the two-deep `COACHES_DEPTH`, half again where the head
+    // coach has the final say; Keep and camp bodies add nothing. Each pick
+    // at the position answers one call, and the pick's why names the man
+    // when the call carried the need. At your club the calls are your staff's.
+    use crate::career::need;
+    use crate::world::folk::roster_call::{self, Job as CallJob, Move};
+    use crate::world::pro::scouts::Board;
+    use crate::world::recruiting::{DraftRun, called_need, draft_step, draft_value};
+    let (mut w, you) = nfl_world();
+    let marks = roster_call::LevelMarks::nfl(&w);
+    let clubs: Vec<usize> = (0..w.clubs.len()).filter(|&t| crate::world::franchise::active_in(&w, t, w.year)).collect();
+    let mut heard: Vec<pro::Called> = Vec::new();
+    for &t in &clubs {
+        let say = if w.clubs[t].office.power == pro::office::Power::Coach { pro::COACH_SAY } else { 1.0 };
+        let calls = roster_call::club_calls_at(&w, t, Some(&marks));
+        if t == you {
+            let mine: Vec<u32> = roster_call::seat_calls(&w).iter().map(|c| c.id).collect();
+            assert_eq!(calls.iter().map(|c| c.id).collect::<Vec<_>>(), mine, "your club hears your staff");
+        }
+        let two_deep = |c: &roster_call::Call| {
+            c.job == CallJob::Starter || c.place.0 <= 2 * crate::game::roster::starters(c.spot).max(1)
+        };
+        let needs = pro::coaches_needs(&w, t, Some(&marks));
+        assert_eq!(needs.len(), calls.iter().filter(|c| c.mv != Move::Keep && two_deep(c)).count());
+        let call = |c: &pro::Called| calls.iter().find(|x| x.i == c.i && x.spot == c.pos).unwrap();
+        for c in &needs {
+            let x = call(c);
+            assert_ne!(x.mv, Move::Keep, "a man his coaches keep is no need");
+            assert!(two_deep(x), "a camp body is no need");
+            assert_eq!(c.starter, x.job == CallJob::Starter);
+            // As far short of their bar as they read him by his last
+            // season, on the desk's step, up to the cap; a backup's share.
+            let short = ((x.bar - x.last) / pro::COACHES_STEP).clamp(0.0, pro::COACHES_NEED);
+            let share = if c.starter { 1.0 } else { pro::COACHES_DEPTH };
+            assert!(x.last < x.bar && (c.need - say * short * share).abs() < 1e-9, "{c:?}");
+        }
+        // Each position's starters first, the job wanted filled most first,
+        // so the club's first pick there is the man over him.
+        for p in needs.windows(2) {
+            let (a, b) = (&p[0], &p[1]);
+            assert!(a.pos.index() <= b.pos.index());
+            if a.pos == b.pos {
+                assert!(a.starter >= b.starter);
+                if a.starter == b.starter {
+                    assert!(a.need > b.need || (a.need == b.need && call(a).now <= call(b).now));
+                }
+            }
+        }
+        heard.extend(needs);
+    }
+    let starters = heard.iter().filter(|c| c.starter).count();
+    assert!(starters > 0, "no club's coaches want a starter's job filled");
+    // An AI club's starter's job its coaches carry the need for, the
+    // first call at that club and position.
+    let (t, pos) = heard
+        .iter()
+        .filter(|c| c.club != you && c.starter && !c.pos.is_specialist() && c.need >= need(&w.nfl[c.club], c.pos))
+        .max_by(|a, b| (a.need + need(&w.nfl[a.club], a.pos)).total_cmp(&(b.need + need(&w.nfl[b.club], b.pos))))
+        .map(|c| (c.club, c.pos))
+        .expect("an AI club's starter's job carried by its coaches");
+    let c = heard.iter().find(|c| c.club == t && c.pos == pos).unwrap().clone();
+    assert!(c.starter, "a starter's job comes first at its position");
+    let i = (0..w.people.len())
+        .find(|&i| w.people[i].player.position == pos && !w.clubs[t].roster.contains(&i))
+        .expect("a man to draft");
+    let mut boards = vec![Board::default(); w.clubs.len()];
+    boards[t].grade.insert(i, 70.0);
+    let year = w.year;
+    let run = |round: u32, called: &[pro::Called]| DraftRun {
+        year,
+        board: vec![(t, round)],
+        pool: vec![(i, 70.0)],
+        boards: boards.clone(),
+        next: 1,
+        called: called.to_vec(),
+        ..Default::default()
+    };
+    assert_eq!(called_need(&w, &run(4, &heard), t, pos), Some(&c), "the first call there is the starter's");
+    // Its need there rises by the job's points times the GM's own lean to
+    // need (0.5 to 1.5), half of it in rounds 1-2 as for any need.
+    let need_at = |r: &DraftRun| draft_value(&w, r, t, i, 1).unwrap().2;
+    let late = need_at(&run(4, &heard)) - need_at(&run(4, &[]));
+    let early = need_at(&run(1, &heard)) - need_at(&run(1, &[]));
+    assert!(late >= 0.5 * c.need - 1e-9 && late <= 1.5 * c.need + 1e-9, "{late} for a job of {}", c.need);
+    assert!((early - 0.5 * late).abs() < 1e-9);
+    // The pick answers the call: the next one there is open, and its why
+    // names the man the coaches wanted a man over.
+    let mut r = run(4, &heard);
+    let total = need_at(&r);
+    draft_step(&mut w, &mut r, None, None);
+    assert_eq!(r.picked.len(), 1);
+    assert_eq!(r.picked[0].0, i);
+    assert_eq!(called_need(&w, &r, t, pos), heard.iter().filter(|x| x.club == t && x.pos == pos).nth(1));
+    let why = &r.picked[0].3;
+    if total >= 1.0 {
+        let name = &w.people[c.i].name;
+        assert!(why.starts_with(&format!("their coaches wanted a man over {name}")), "{why}");
+    }
+    // A save made mid-draft before the calls carries on with none.
+    let mut v = serde_json::to_value(run(4, &heard)).unwrap();
+    assert!(v.as_object_mut().unwrap().remove("called").is_some());
+    let old: DraftRun = serde_json::from_value(v).unwrap();
+    assert!(old.called.is_empty());
+    let depth = heard.len() - starters;
+    let mean = heard.iter().filter(|c| c.starter).map(|c| c.need).sum::<f64>() / starters as f64;
+    eprintln!(
+        "draft needs from the coaches: {starters} starters' jobs (a mean {mean:.2} points of need) and {depth} \
+         two-deep places across {} clubs; the {} at {}: need {:.2} at a round 4 pick, {late:.2} of it the \
+         coaches' ({why})",
+        clubs.len(),
+        w.nfl[t].name,
+        pos.name(),
+        total
+    );
+}

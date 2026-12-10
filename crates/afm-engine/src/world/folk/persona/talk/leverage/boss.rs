@@ -17,8 +17,8 @@
 
 use super::super::stakes;
 use super::{
-    CLOSE_BY, CLOSE_FEW_BY, CLOSE_MANY, COLD, COMMIT_BY, COMMITS_BY, DONOR_WARM, Decides, Factor, HAND_BAR, Hand,
-    Leverage, MARKET_BY, Part, WANTED, push, sum,
+    CLOSE_BY, CLOSE_FEW_BY, CLOSE_MANY, COLD, COMMIT_BY, COMMITS_BY, DONOR_WARM, Decides, Factor, Frame, HAND_BAR,
+    Hand, Leverage, MARKET_BY, Part, WANTED, push, sum,
 };
 use crate::world::World;
 use crate::world::coach::{Job, Role};
@@ -159,6 +159,9 @@ pub(super) fn read(w: &World, him: Them) -> Option<Leverage> {
         case: Hand::Even,
         hand,
         factors: f,
+        // Your job is the stake and it's his to decide; his stance is his
+        // own (`stance`).
+        frame: Frame::Job,
     })
 }
 
