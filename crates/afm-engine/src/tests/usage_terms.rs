@@ -230,7 +230,10 @@ fn a_plan_naming_nobody_changes_no_game() {
 #[test]
 fn the_offense_settings_move_their_measures() {
     let t = synthetic_league(Level::NFL, 4, 82);
-    let base = games(&t[0], &t[1], 16, 6_000);
+    // 32 games: on 16 the gap scheme's lift read 0.078 after main's air
+    // yards lane (bar 0.08), on 32 to 64 it reads 0.11 to 0.12.
+    let n = 32;
+    let base = games(&t[0], &t[1], n, 6_000);
     let qb = regular(&t[0], &base, Position::QB);
     let rb = regular(&t[0], &base, Position::RB);
     let te = regular(&t[0], &base, Position::TE);
@@ -242,7 +245,7 @@ fn the_offense_settings_move_their_measures() {
     home.prep.keep.family = [0.0, 0.0, 1.0, 0.0];
     home.prep.keep.release = vec![te];
     home.prep.keep.qb_runs = -1;
-    let kept = games(&home, &t[1], 16, 6_000);
+    let kept = games(&home, &t[1], n, 6_000);
     let (a0, a1) = (rate(&base, &audibles, qb), rate(&kept, &audibles, qb));
     let (g0, g1) = (rate(&base, &gap, rb), rate(&kept, &gap, rb));
     let (r0, r1) = (rate(&base, &routes, te), rate(&kept, &routes, te));
