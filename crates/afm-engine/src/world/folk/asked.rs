@@ -644,9 +644,10 @@ pub fn because(s: &Said, a: &Answer) -> String {
                 format!("{he} doesn't believe you'll {}: {}.", g.words(s.level), record(g, r))
             }
             Why::TooSoon => "It's too early in your contract.".into(),
-            Why::Seat => {
-                format!("Your job is on the line: {} won't extend you until the results turn.", he.to_lowercase())
-            }
+            Why::Seat => format!(
+                "Your job is on the line: {} won't extend you until the results turn.",
+                if s.she { "she" } else { "he" }
+            ),
             Why::NoBar => "The season's goals aren't set yet: that's for the goals meeting.".into(),
             Why::TimeAsked => "You already asked for time this season.".into(),
             Why::YourWord => "You took on a higher bar this season.".into(),
