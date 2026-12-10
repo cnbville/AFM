@@ -192,6 +192,7 @@ mod schedule_share;
 mod school_choice;
 mod scoreboard;
 mod scouting;
+mod search_interest;
 mod split_build;
 mod staff_report;
 mod stale_games;

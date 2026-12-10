@@ -1076,26 +1076,11 @@ pub(crate) fn weigh_offer(w: &mut World, c: usize, o: Opening) -> Option<String>
 /// and the pay he signs for (the search's offer, or its last bid against
 /// his school's counter; realism audit item 6).
 fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(String, f64)> {
-    let year = w.year;
+    if !free_to_move(w, c, o) {
+        return None;
+    }
     let coach = &w.coaches[c];
     let Some(job) = coach.job else {
-        // A man who stepped away for his health since the last season sits
-        // out the carousels until the next one (coach life lane CL7).
-        if coach.history.last().is_some_and(|s| s.ended == super::folk::you::STEPPED_AWAY && s.to >= cycle_year(w)) {
-            return None;
-        }
-        // A man let go from an FBS or NFL staff since the last season holds
-        // out for a job near his level (minor bug 252): he waits on an
-        // analyst post or the next search rather than drop two levels.
-        // From the next carousel he takes what comes.
-        if let Some(s) = coach.history.last()
-            && s.to >= cycle_year(w)
-            && let (Some(was), Some(now)) = (level_rank(w, s.employer), level_rank(w, o.employer))
-            && was <= 1
-            && now >= was + 2
-        {
-            return None;
-        }
         // Out of work: he takes it.
         let why = coach.history.last().map_or(String::new(), |s| {
             let how = if s.ended.starts_with("fired") { "fired" } else { "let go" };
@@ -1103,143 +1088,8 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
         });
         return Some((why, pay::offer(w, c, o.employer, o.role, rank)));
     };
-    // Hired this cycle (a college job in December, say): he stays put
-    // through the NFL and high school carousels that follow.
-    if job.since == year {
-        return None;
-    }
-    // Out on his doctor's orders, he isn't taking calls (coach life lane
-    // CL7).
-    if super::folk::coach_life::out(w, c) {
-        return None;
-    }
-    // A coach whose team is still in the playoffs can't take a job until it
-    // is out (T9): the Super Bowl teams' staffs are hired after the game.
-    if let Employer::Nfl(t) = job.employer
-        && w.nfl_season
-            .as_ref()
-            .is_some_and(|s| s.booked && s.champion.is_none() && s.alive.iter().any(|a| a.contains(&t)))
-    {
-        return None;
-    }
-    let a = (coach.personality.ambition - 10.0) / 10.0;
-    let mut parts: Vec<(f64, String)> = Vec::new();
-    // The job: a bigger program, or a step up the ladder.
-    let been_head = coach
-        .history
-        .iter()
-        .map(|s| (s.employer, s.role))
-        .chain(std::iter::once((job.employer, job.role)))
-        .any(|(e, r)| r == Role::HeadCoach && !matches!(e, Employer::HighSchool(_)));
-    let first_head = o.role == Role::HeadCoach && !been_head && !matches!(o.employer, Employer::HighSchool(_));
-    // A step up the ladder is worth what it is to him (C29, C44, the same
-    // rule as your offers): ambition, and youth on the way to the NFL
-    // (proposed, not confirmed: scaled so a 50-year-old average man reads
-    // it about as before).
-    let up = rung(o.role) - rung(job.role);
-    let worth =
-        if up > 0.0 { super::folk::hiring::promotion_worth(coach.personality.ambition, coach.age) / 0.75 } else { 1.0 };
-    let gain = o.prestige - employer_prestige(w, job.employer) + up * worth;
-    let to_nfl = matches!(o.employer, Employer::Nfl(_));
-    let from_nfl = matches!(job.employer, Employer::Nfl(_));
-    let label = if to_nfl && !from_nfl {
-        "the step up to the NFL".to_string()
-    } else if o.prestige > employer_prestige(w, job.employer) + 0.02 {
-        "a bigger program".to_string()
-    } else if rung(o.role) > rung(job.role) && !first_head {
-        format!("a step up to {}", o.role.name())
-    } else {
-        String::new()
-    };
-    parts.push((gain, label));
-    if first_head {
-        parts.push((0.12 * (1.0 + 0.5 * a), "his first head job".to_string()));
-    }
-    // The money (realism audit item 6): the search's offer against what he
-    // makes now, his own deal, raised by the market and his results.
-    let now = super::folk::hiring::pay_now(w, c).max(1.0);
     let mut offer = pay::offer(w, c, o.employer, o.role, rank);
-    let money_part = parts.len();
-    parts.push((0.05 * (offer / now).ln(), "a big raise".to_string()));
-    // The NFL: the top of the profession for the ambitious. A gifted
-    // recruiter gives up his edge there; an NFL man who hates recruiting stays.
-    let recruiter = (coach.ability().recruiting - 10.0) / 10.0;
-    if to_nfl && !from_nfl {
-        parts.push((0.04 * a - 0.02 * recruiter, "the NFL, where he always wanted to coach".to_string()));
-        // A national champion has nothing left to prove in college; the
-        // NFL is the test left (A6: Saban after the 2003 title, Carroll
-        // after two, Harbaugh after the 2023 one).
-        let won = fbs_titles_here(w, c).min(2) as f64;
-        if won > 0.0 {
-            parts.push((0.03 * won, "nothing left to prove in college".to_string()));
-        }
-    } else if from_nfl && !to_nfl {
-        parts.push((0.02 * recruiter, "a return to the college game".to_string()));
-    }
-    // The roster he leaves: a young core coming back keeps a head coach.
-    if job.role == Role::HeadCoach
-        && let Employer::College(p) = job.employer
-    {
-        parts.push((-0.03 * young_core(w, p), String::new()));
-    }
-    let tenure = (year - job.since).clamp(0, 12) as f64;
-    if let Employer::HighSchool(h) = job.employer
-        && job.role == Role::HeadCoach
-    {
-        // A high school head coach who wins his state stays (minor bug
-        // 129): the dynasties keep their coach for decades (Bruce Rollinson
-        // at Mater Dei 1989-2021, Bob Ladouceur at De La Salle 1979-2012).
-        // Each title there in his last three seasons, to two, weighs 0.15
-        // against a move (proposed, not confirmed).
-        let won = w.high_schools[h].seasons.iter().rev().take(3);
-        let won = won.filter(|s| s.coach == Some(c) && s.state_title).count().min(2);
-        parts.push((-0.15 * won as f64, String::new()));
-    }
-    // An older coach and a man long in his job move less (his own roots;
-    // his family's weigh below).
-    parts.push((-0.003 * (coach.age as f64 - 52.0).max(0.0) - 0.0015 * tenure, String::new()));
-    // His family on a move to another state (coach life lane CL7): a
-    // teenager's last years of high school, a wife who has built a life
-    // here or whose work doesn't move, a household still settling in,
-    // children who live with their mother.
-    if w.career.as_ref().is_none_or(|k| k.coach != c) {
-        parts.extend(super::folk::coach_life::family_pull(w, c, o.employer));
-    }
-    // Family roots: going home pulls; leaving home costs.
-    let (here, there) = (employer_state(w, job.employer), employer_state(w, o.employer));
-    if let Some(home) = coach.home_state {
-        if there == Some(home) && here != Some(home) {
-            parts.push((0.03, format!("a chance to go home to {}", w.states[home].code)));
-        } else if here == Some(home) && there != Some(home) {
-            parts.push((-0.02, String::new()));
-        }
-    }
-    // Your assistant overruled again and again listens (SK29).
-    let over = super::front_office::chain::overruled_recent(w, c);
-    if over > 2 {
-        parts.push((0.015 * (over - 2).min(4) as f64, "a head coach who keeps overruling him".to_string()));
-    }
-    // His mood on your staff (Ground lane G10): a happy man stays, an
-    // unhappy one listens.
-    if let Some((by, why)) = super::ground::staff::offer_pull(w, c) {
-        parts.push((by, why));
-    }
-    // How his head coach talks to him and his guys (coach voice): a man
-    // gone at takes the first good offer; one who gets on with it stays.
-    if let Some((by, why)) = super::folk::persona::manner::offer_pull(w, c) {
-        parts.push((by, why));
-    }
-    // A seat getting hot: a way out before he is pushed (his own read of
-    // it, `hot_seat::feel`).
-    if job.role == Role::HeadCoach {
-        let heat = hot_seat::feel(w, c);
-        parts.push((0.03 * heat, "a way out before his seat got hot".to_string()));
-    }
-    // His own ambitions (update 2, G5): a homecoming, a revenge shot, a
-    // coach who means to retire where he is.
-    if w.career.as_ref().is_none_or(|k| k.coach != c) {
-        parts.extend(super::legacy::ambitions::ai_pulls(w, c, o.employer, job));
-    }
+    let (mut parts, money_part) = pull_parts(w, c, o, job, offer, Eye::His);
     let pull: f64 = parts.iter().map(|p| p.0).sum();
     let p = &coach.personality;
     let (ambition, loyalty) = (p.ambition, p.loyalty);
@@ -1287,6 +1137,266 @@ fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -> Option<(S
     parts.sort_by(|x, y| y.0.total_cmp(&x.0));
     let why: Vec<String> = parts.into_iter().filter(|x| x.0 > 0.01 && !x.1.is_empty()).take(2).map(|x| x.1).collect();
     Some((if why.is_empty() { "a fresh start".to_string() } else { why.join(" and ") }, offer))
+}
+
+/// Whether a man can take a job this cycle at all: what everyone in the
+/// trade knows, so a search doesn't call him ([`interest`]) and his own
+/// answer reads the same ([`weigh_offer`]). A man in a job can't when he
+/// was hired this cycle, is out on his doctor's orders or his NFL team is
+/// still in the playoffs; a man out of work can't when he stepped away for
+/// his health since the last season, or was let go from an FBS or NFL staff
+/// since then and the job is two levels down.
+fn free_to_move(w: &World, c: usize, o: Opening) -> bool {
+    let coach = &w.coaches[c];
+    let Some(job) = coach.job else {
+        // A man who stepped away for his health since the last season sits
+        // out the carousels until the next one (coach life lane CL7).
+        if coach.history.last().is_some_and(|s| s.ended == super::folk::you::STEPPED_AWAY && s.to >= cycle_year(w)) {
+            return false;
+        }
+        // A man let go from an FBS or NFL staff since the last season holds
+        // out for a job near his level (minor bug 252): he waits on an
+        // analyst post or the next search rather than drop two levels.
+        // From the next carousel he takes what comes.
+        if let Some(s) = coach.history.last()
+            && s.to >= cycle_year(w)
+            && let (Some(was), Some(now)) = (level_rank(w, s.employer), level_rank(w, o.employer))
+            && was <= 1
+            && now >= was + 2
+        {
+            return false;
+        }
+        return true;
+    };
+    // Hired this cycle (a college job in December, say): he stays put
+    // through the NFL and high school carousels that follow.
+    if job.since == w.year {
+        return false;
+    }
+    // Out on his doctor's orders, he isn't taking calls (coach life lane
+    // CL7).
+    if super::folk::coach_life::out(w, c) {
+        return false;
+    }
+    // A coach whose team is still in the playoffs can't take a job until it
+    // is out (T9): the Super Bowl teams' staffs are hired after the game.
+    if let Employer::Nfl(t) = job.employer
+        && w.nfl_season
+            .as_ref()
+            .is_some_and(|s| s.booked && s.champion.is_none() && s.alive.iter().any(|a| a.contains(&t)))
+    {
+        return false;
+    }
+    true
+}
+
+/// Who reads a move's pull (searches that read interest).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Eye {
+    /// The man himself, weighing an offer: every part, his own ambition,
+    /// and the words for why.
+    His,
+    /// A search before it calls him: only what the trade sees from outside,
+    /// his ambition read as the typical man's, no words.
+    Search,
+}
+
+/// The parts of the pull of opening `o` at `offer` for man `c` in `job`
+/// (11.13), as `eye` reads them, and where the money's part is among them.
+/// A search sees the job against his own by level, prestige, rung and pay,
+/// a first head job, the NFL's pull, the roster he'd leave, a high school
+/// dynasty, his age and years settled, his roots and his seat; it doesn't
+/// see his family, his mood on your staff, how his head coach talks to him
+/// or his own ambitions, and reads his ambition as the typical man's (10).
+/// For him the parts come in the order they always have, so his answer
+/// reads the same.
+fn pull_parts(w: &World, c: usize, o: Opening, job: Job, offer: f64, eye: Eye) -> (Vec<(f64, String)>, usize) {
+    let his = eye == Eye::His;
+    let say = |s: &str| if his { s.to_string() } else { String::new() };
+    let coach = &w.coaches[c];
+    let ambition = if his { coach.personality.ambition } else { 10.0 };
+    let a = (ambition - 10.0) / 10.0;
+    let mut parts: Vec<(f64, String)> = Vec::new();
+    // The job: a bigger program, or a step up the ladder.
+    let been_head = coach
+        .history
+        .iter()
+        .map(|s| (s.employer, s.role))
+        .chain(std::iter::once((job.employer, job.role)))
+        .any(|(e, r)| r == Role::HeadCoach && !matches!(e, Employer::HighSchool(_)));
+    let first_head = o.role == Role::HeadCoach && !been_head && !matches!(o.employer, Employer::HighSchool(_));
+    // A step up the ladder is worth what it is to him (C29, C44, the same
+    // rule as your offers): ambition, and youth on the way to the NFL
+    // (proposed, not confirmed: scaled so a 50-year-old average man reads
+    // it about as before).
+    let up = rung(o.role) - rung(job.role);
+    let worth = if up > 0.0 { super::folk::hiring::promotion_worth(ambition, coach.age) / 0.75 } else { 1.0 };
+    let gain = o.prestige - employer_prestige(w, job.employer) + up * worth;
+    let to_nfl = matches!(o.employer, Employer::Nfl(_));
+    let from_nfl = matches!(job.employer, Employer::Nfl(_));
+    let label = if !his {
+        String::new()
+    } else if to_nfl && !from_nfl {
+        "the step up to the NFL".to_string()
+    } else if o.prestige > employer_prestige(w, job.employer) + 0.02 {
+        "a bigger program".to_string()
+    } else if rung(o.role) > rung(job.role) && !first_head {
+        format!("a step up to {}", o.role.name())
+    } else {
+        String::new()
+    };
+    parts.push((gain, label));
+    if first_head {
+        parts.push((0.12 * (1.0 + 0.5 * a), say("his first head job")));
+    }
+    // The money (realism audit item 6): the search's offer against what he
+    // makes now, his own deal, raised by the market and his results.
+    let now = super::folk::hiring::pay_now(w, c).max(1.0);
+    let money_part = parts.len();
+    parts.push((0.05 * (offer / now).ln(), say("a big raise")));
+    // The NFL: the top of the profession for the ambitious. A gifted
+    // recruiter gives up his edge there; an NFL man who hates recruiting stays.
+    let recruiter = (coach.ability().recruiting - 10.0) / 10.0;
+    if to_nfl && !from_nfl {
+        parts.push((0.04 * a - 0.02 * recruiter, say("the NFL, where he always wanted to coach")));
+        // A national champion has nothing left to prove in college; the
+        // NFL is the test left (A6: Saban after the 2003 title, Carroll
+        // after two, Harbaugh after the 2023 one).
+        let won = fbs_titles_here(w, c).min(2) as f64;
+        if won > 0.0 {
+            parts.push((0.03 * won, say("nothing left to prove in college")));
+        }
+    } else if from_nfl && !to_nfl {
+        parts.push((0.02 * recruiter, say("a return to the college game")));
+    }
+    // The roster he leaves: a young core coming back keeps a head coach.
+    if job.role == Role::HeadCoach
+        && let Employer::College(p) = job.employer
+    {
+        parts.push((-0.03 * young_core(w, p), String::new()));
+    }
+    let tenure = (w.year - job.since).clamp(0, 12) as f64;
+    if let Employer::HighSchool(h) = job.employer
+        && job.role == Role::HeadCoach
+    {
+        // A high school head coach who wins his state stays (minor bug
+        // 129): the dynasties keep their coach for decades (Bruce Rollinson
+        // at Mater Dei 1989-2021, Bob Ladouceur at De La Salle 1979-2012).
+        // Each title there in his last three seasons, to two, weighs 0.15
+        // against a move (proposed, not confirmed).
+        let won = w.high_schools[h].seasons.iter().rev().take(3);
+        let won = won.filter(|s| s.coach == Some(c) && s.state_title).count().min(2);
+        parts.push((-0.15 * won as f64, String::new()));
+    }
+    // An older coach and a man long in his job move less (his own roots;
+    // his family's weigh below).
+    parts.push((-0.003 * (coach.age as f64 - 52.0).max(0.0) - 0.0015 * tenure, String::new()));
+    // His family on a move to another state (coach life lane CL7): a
+    // teenager's last years of high school, a wife who has built a life
+    // here or whose work doesn't move, a household still settling in,
+    // children who live with their mother. His own to weigh.
+    if his && w.career.as_ref().is_none_or(|k| k.coach != c) {
+        parts.extend(super::folk::coach_life::family_pull(w, c, o.employer));
+    }
+    // Family roots: going home pulls; leaving home costs. Where he is from
+    // is no secret.
+    let (here, there) = (employer_state(w, job.employer), employer_state(w, o.employer));
+    if let Some(home) = coach.home_state {
+        if there == Some(home) && here != Some(home) {
+            let why = if his { format!("a chance to go home to {}", w.states[home].code) } else { String::new() };
+            parts.push((0.03, why));
+        } else if here == Some(home) && there != Some(home) {
+            parts.push((-0.02, String::new()));
+        }
+    }
+    if his {
+        // Your assistant overruled again and again listens (SK29).
+        let over = super::front_office::chain::overruled_recent(w, c);
+        if over > 2 {
+            parts.push((0.015 * (over - 2).min(4) as f64, "a head coach who keeps overruling him".to_string()));
+        }
+        // His mood on your staff (Ground lane G10): a happy man stays, an
+        // unhappy one listens.
+        if let Some((by, why)) = super::ground::staff::offer_pull(w, c) {
+            parts.push((by, why));
+        }
+        // How his head coach talks to him and his guys (coach voice): a man
+        // gone at takes the first good offer; one who gets on with it stays.
+        if let Some((by, why)) = super::folk::persona::manner::offer_pull(w, c) {
+            parts.push((by, why));
+        }
+    }
+    // A seat getting hot: a way out before he is pushed (his own read of
+    // it, `hot_seat::feel`, from the record everyone sees).
+    if job.role == Role::HeadCoach {
+        let heat = hot_seat::feel(w, c);
+        parts.push((0.03 * heat, say("a way out before his seat got hot")));
+    }
+    // His own ambitions (update 2, G5): a homecoming, a revenge shot, a
+    // coach who means to retire where he is.
+    if his && w.career.as_ref().is_none_or(|k| k.coach != c) {
+        parts.extend(super::legacy::ambitions::ai_pulls(w, c, o.employer, job));
+    }
+    (parts, money_part)
+}
+
+/// A clear step down, as a search reads it (searches that read interest):
+/// a move whose pull sits three spreads under the bar, where under 0.2% of
+/// men take a move seriously (`over_bar`). Proposed, not confirmed.
+pub(crate) const CALL_FLOOR: f64 = OFFER_BAR - 3.0 * OFFER_SPREAD;
+
+/// What a search makes of a name before it calls him (searches that read
+/// interest).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Interest {
+    /// Not called: he can't come this cycle ([`free_to_move`]), or the job
+    /// is a clear step down for him and his seat isn't hot.
+    No,
+    /// He'd listen: a job about level with his own, or one below it with
+    /// his seat hot.
+    Listens,
+    /// A step up for him: he is out of work, or the move clears what it
+    /// costs him to uproot ([`OFFER_BAR`]) as the search reads it.
+    StepUp,
+}
+
+/// How a college or NFL search reads man `c`'s interest in its opening
+/// before it calls him (searches that read interest, Cain 2026-12-10,
+/// `docs/trials/sitting-head-coaches.md`), as athletic directors, owners
+/// and search firms do through his agent and what the trade knows: the
+/// pull he'd weigh at the search's best offer, on the parts a search can
+/// see ([`pull_parts`] with [`Eye::Search`]: the job against his own by
+/// level, prestige, rung and pay, his age and years settled, his roots, the
+/// roster he'd leave and his seat). Real searches call the men a job is a
+/// step up for (Cignetti from James Madison to Indiana and Sumrall from
+/// Troy to Tulane in 2023, then Tulane to Florida in 2025,
+/// `coach_moves.json`); a sitting head coach at a bigger program, for whom
+/// the job is a step down, isn't on the phone unless his seat is hot.
+pub(crate) fn interest(w: &World, c: usize, o: Opening) -> Interest {
+    if !free_to_move(w, c, o) {
+        return Interest::No;
+    }
+    let Some(job) = w.coaches[c].job else { return Interest::StepUp };
+    let offer = pay::offer(w, c, o.employer, o.role, 0);
+    let read: f64 = pull_parts(w, c, o, job, offer, Eye::Search).0.iter().map(|p| p.0).sum();
+    if read >= OFFER_BAR {
+        Interest::StepUp
+    } else if read >= CALL_FLOOR || hot_seat::on(w, c) {
+        Interest::Listens
+    } else {
+        Interest::No
+    }
+}
+
+/// The names on `list` a search for `o` calls, in their order (searches
+/// that read interest): (every man it would call, the men among them the
+/// job is a step up for). The reads run on all cores; each only reads.
+fn callable(w: &World, list: &[usize], o: Opening) -> (Vec<usize>, Vec<usize>) {
+    use rayon::prelude::*;
+    let reads: Vec<Interest> = list.par_iter().with_min_len(64).map(|&c| interest(w, c, o)).collect();
+    let calls = list.iter().zip(&reads).filter(|x| *x.1 != Interest::No).map(|x| *x.0).collect();
+    let up = list.iter().zip(&reads).filter(|x| *x.1 == Interest::StepUp).map(|x| *x.0).collect();
+    (calls, up)
 }
 
 /// A coach under 60 who steps away (11.15): his health, likelier with age,
@@ -3472,22 +3582,24 @@ fn his_old_program(w: &World, e: Employer) -> Option<usize> {
     }
 }
 
-/// A head coach's employer this much bigger than yours (`employer_prestige`)
-/// is a job its man wouldn't leave for yours. Proposed, not confirmed.
+/// A high school head coach's school this much bigger than yours
+/// (`employer_prestige`) is a job its man wouldn't leave for yours.
+/// Proposed, not confirmed.
 const NAMES_STEP: f64 = 0.05;
 
 /// The names a search for head coach `c`'s job would call who are hotter
 /// than him (`hotness`, every name read as that search reads it, his job's
 /// level's eyes) and would take it: your boss's way out in a talk
 /// (leverage lane LV5), from the searches' own lists (`candidate_pool`).
-/// At a college: head coaches at his level or a level down whose own job
-/// is no bigger, his level's coordinators, an FBS job also the NFL's
-/// coordinators, and men out of work who held a job like it
-/// (`out_of_work`). At the NFL: every coordinator, its own head coaches out
-/// of work and the FBS head coaches. At a high school: the state's other
-/// head coaches whose school is no bigger. Their count and the hottest
-/// two, hottest first. None for a man who isn't a head coach, or in
-/// another league.
+/// At a college: head coaches at his level or a level down, his level's
+/// coordinators, an FBS job also the NFL's coordinators, and men out of
+/// work who held a job like it (`out_of_work`). At the NFL: every
+/// coordinator, its own head coaches out of work and the FBS head coaches.
+/// A college or NFL name counts when the job is a step up for him as the
+/// search reads it (`interest`, searches that read interest). At a high
+/// school: the state's other head coaches whose school is no bigger. Their
+/// count and the hottest two, hottest first. None for a man who isn't a
+/// head coach, or in another league.
 pub(crate) fn hotter_names(w: &World, c: usize) -> Option<(usize, Vec<usize>)> {
     let job = w.coaches.get(c)?.job?;
     if job.role != Role::HeadCoach {
@@ -3507,7 +3619,6 @@ pub(crate) fn hotter_names(w: &World, c: usize) -> Option<(usize, Vec<usize>)> {
                 let below = prog.division as usize == div as usize + 1;
                 if let Some(h) = prog.head_coach
                     && (same || below)
-                    && no_bigger(Employer::College(q))
                 {
                     list.push(h);
                 }
@@ -3546,6 +3657,12 @@ pub(crate) fn hotter_names(w: &World, c: usize) -> Option<(usize, Vec<usize>)> {
     list.retain(|&k| k != c);
     list.sort_unstable();
     list.dedup();
+    // A college or NFL search reads each name's interest before it calls
+    // him: only the men his job would be a step up for would take it.
+    if matches!(job.employer, Employer::College(_) | Employer::Nfl(_)) {
+        let o = Opening { employer: job.employer, role: Role::HeadCoach, prestige: ours };
+        list = callable(w, &list, o).1;
+    }
     // Every name as the search for his job would see it (`employer_seen`),
     // his own too.
     let reader = employer_seen(w, job.employer);
@@ -3554,7 +3671,7 @@ pub(crate) fn hotter_names(w: &World, c: usize) -> Option<(usize, Vec<usize>)> {
     Some((hotter.len(), hottest(w, &hotter, 2, reader)))
 }
 
-fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usize]) -> Vec<usize> {
+pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usize]) -> Vec<usize> {
     let mut pool: Vec<usize> = Vec::new();
     // Names are hot as this search's level sees them (coach standing reads
     // the résumé).
@@ -3631,7 +3748,17 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                 Role::OffensiveCoordinator | Role::DefensiveCoordinator => 10,
                 Role::PositionCoach(_) => 0,
             };
-            pool.extend(hottest(w, &list, short, reader));
+            // What each name would make of the job (searches that read
+            // interest, Cain 2026-12-10): a man for whom it is a clear step
+            // down isn't called unless his seat is hot, and a head job's
+            // short lists take their hottest names only from the men it is
+            // a step up for (head coaches at smaller programs and a level
+            // down, coordinators, NFL coordinators), not from the hottest
+            // men in the trade, most of whom sit in bigger jobs.
+            let head = o.role == Role::HeadCoach;
+            let (list, up) = callable(w, &list, o);
+            let (near, near_up) = callable(w, &near, o);
+            pool.extend(hottest(w, if head { &up } else { &list }, short, reader));
             // The names in its own state (in-state searches): the athletic
             // director, the boosters and the state's press see these men
             // up close every fall, so a head or coordinator search calls the
@@ -3644,7 +3771,7 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                 Role::OffensiveCoordinator | Role::DefensiveCoordinator => NEAR_COORD,
                 Role::PositionCoach(_) => 0,
             };
-            pool.extend(hottest(w, &near, near_k, reader));
+            pool.extend(hottest(w, if head { &near_up } else { &near }, near_k, reader));
             sample(w, &list, 40, &mut pool);
             // Out-of-work head coaches and coordinators (minor bug 124): a
             // fired head coach is a name every search knows, not one in a
@@ -3653,9 +3780,23 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
             // year or more out). The hottest who held a job like it, at this
             // level or above, in the last three seasons (five, proposed, not
             // confirmed).
-            let out = out_of_work(w, o.role, div, moved);
+            let out = callable(w, &out_of_work(w, o.role, div, moved), o).0;
             pool.extend(hottest(w, &out, 5, reader));
-            // A big head job also calls the hottest NFL coordinators (proposed: 3).
+            // The school's own coordinators: every real head search looks at
+            // its own men (Lincoln Riley at Oklahoma in 2017, Ryan Day at
+            // Ohio State in 2018, Marcus Freeman at Notre Dame in 2021), and
+            // they read the school as well as anyone (`knows_state`). Before,
+            // they came in only once every name outside had said no.
+            if head {
+                let own: Vec<usize> = [w.programs[p].oc, w.programs[p].dc]
+                    .into_iter()
+                    .flatten()
+                    .filter(|&c| !moved.contains(&c) && !barred(w, c))
+                    .collect();
+                pool.extend(callable(w, &own, o).0);
+            }
+            // A big head job also calls the hottest NFL coordinators (proposed: 3)
+            // it is a step up for.
             if o.role == Role::HeadCoach && div == Division::FBS {
                 let nfl: Vec<usize> = w
                     .nfl
@@ -3664,6 +3805,7 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                     .flatten()
                     .filter(|&c| !moved.contains(&c) && !barred(w, c))
                     .collect();
+                let nfl = callable(w, &nfl, o).1;
                 pool.extend(hottest(w, &nfl, 3, reader));
             }
             // High school coaches: the top ones get small-college head jobs; a
@@ -3677,10 +3819,12 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                     .filter_map(|s| s.coach)
                     .filter(|c| !moved.contains(c))
                     .collect();
+                let hs = callable(w, &hs, o).0;
                 sample(w, &hs, 6, &mut pool);
             }
-            let free_buzz: Vec<usize> = buzz.iter().copied().filter(|c| !moved.contains(c)).collect();
             if o.role != Role::HeadCoach || div != Division::FBS {
+                let free_buzz: Vec<usize> = buzz.iter().copied().filter(|c| !moved.contains(c)).collect();
+                let free_buzz = callable(w, &free_buzz, o).0;
                 sample(w, &free_buzz, 3, &mut pool);
             }
             // Position coaches also come from strong high school staffs and ex-pros.
@@ -3706,7 +3850,10 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                 // (proposed, not confirmed). A smaller college looks wider.
                 let (k_hs, k_co) =
                     if div == Division::FBS { if w.rng.chance(0.2) { (1, 0) } else { (0, 0) } } else { (4, 2) };
-                sample(w, &hs, k_hs, &mut pool);
+                if k_hs > 0 {
+                    let hs = callable(w, &hs, o).0;
+                    sample(w, &hs, k_hs, &mut pool);
+                }
                 // High school coordinators on that side (C37), and the
                 // juniors who work with that room: the program's own first
                 // (C36).
@@ -3716,7 +3863,10 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                     .filter_map(|&h| if g.offense() { w.high_schools[h].oc } else { w.high_schools[h].dc })
                     .filter(|&c| !moved.contains(&c) && w.coaches[c].units[g as usize].growth_read() > 0.1)
                     .collect();
-                sample(w, &hs_coords, k_co, &mut pool);
+                if k_co > 0 {
+                    let hs_coords = callable(w, &hs_coords, o).0;
+                    sample(w, &hs_coords, k_co, &mut pool);
+                }
                 let near = |e: Employer| match e {
                     Employer::College(q) => (w.programs[q].division as usize) <= div as usize + 1,
                     Employer::Nfl(_) => true,
@@ -3730,8 +3880,10 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                 .into_iter()
                 .filter_map(|c| w.coaches[c].junior_now().map(|j| (c, j.employer)))
                 .partition::<Vec<(usize, Employer)>, _>(|(_, e)| *e == Employer::College(p));
-                pool.extend(own.into_iter().map(|x| x.0));
+                let own: Vec<usize> = own.into_iter().map(|x| x.0).collect();
+                pool.extend(callable(w, &own, o).0);
                 let other: Vec<usize> = other.into_iter().map(|x| x.0).collect();
+                let other = callable(w, &other, o).0;
                 sample(w, &other, 3, &mut pool);
                 // The three best-regarded men let go from that room at this
                 // level since the last season (an FBS search also the
@@ -3754,6 +3906,7 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                         && !moved.contains(&c.id)
                         && !barred(w, c.id)
                 });
+                let out = callable(w, &out, o).0;
                 pool.extend(hottest(w, &out, 3, reader));
                 if w.rng.chance(0.12) {
                     let tier = tier_of(div);
@@ -3822,20 +3975,26 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
         Employer::Nfl(t) => {
             // NFL coordinators: any of them for a head job, the same side of the
             // ball elsewhere for a coordinator job (11.12).
+            // Each name is read before the club calls him, as a college
+            // search reads them (searches that read interest): a clear step
+            // down isn't called, and a head job's hottest college and
+            // other-league names are men it is a step up for.
             let head = o.role == Role::HeadCoach;
             let side = o.role.offense();
+            let mut coords: Vec<usize> = Vec::new();
             for (u, team) in w.nfl.iter().enumerate() {
                 for (r, c) in [(Role::OffensiveCoordinator, team.oc), (Role::DefensiveCoordinator, team.dc)] {
                     if let Some(c) = c
                         && (head || (u != t && r.offense() == side))
                         && !moved.contains(&c)
                     {
-                        pool.push(c);
+                        coords.push(c);
                     }
                 }
             }
+            pool.extend(callable(w, &coords, o).0);
             // Out-of-work NFL coaches: former head coaches, and coordinators on that side.
-            pool.extend(live_where(w, |c| {
+            let out = live_where(w, |c| {
                 c.job.is_none()
                     && !c.retired
                     && c.age < 66
@@ -3844,7 +4003,8 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                             && (s.role == Role::HeadCoach || (!head && s.role.offense() == side))
                     })
                     && !moved.contains(&c.id)
-            }));
+            });
+            pool.extend(callable(w, &out, o).0);
             // The hottest college names: FBS head coaches for a head job, FBS
             // coordinators on that side for a coordinator job (proposed: 8 and 5).
             let college: Vec<usize> = w
@@ -3858,7 +4018,8 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                 })
                 .filter(|c| !moved.contains(c))
                 .collect();
-            pool.extend(hottest(w, &college, if head { 8 } else { 5 }, reader));
+            let (calls, up) = callable(w, &college, o);
+            pool.extend(hottest(w, if head { &up } else { &calls }, if head { 8 } else { 5 }, reader));
             // A winner in another league (Marc Trestman from the CFL to the
             // Bears in 2013; proposed: the two hottest head coaches there).
             if head {
@@ -3866,6 +4027,7 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                     .filter_map(|f| super::pro::other::head_coach(w, f))
                     .filter(|c| !moved.contains(c) && !barred(w, *c))
                     .collect();
+                let other = callable(w, &other, o).1;
                 pool.extend(hottest(w, &other, 2, reader));
             }
             // The league's position coaches (minor bug 244): most NFL
@@ -3969,6 +4131,10 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
         .filter(|c| !moved.contains(c))
         .take(400)
         .collect();
+    // A college or NFL search knows which of them hold out for a job near
+    // their level (searches that read interest).
+    let free =
+        if matches!(o.employer, Employer::College(_) | Employer::Nfl(_)) { callable(w, &free, o).0 } else { free };
     sample(w, &free, 8, &mut pool);
     pool.sort_unstable();
     pool.dedup();
