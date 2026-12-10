@@ -4704,6 +4704,8 @@ World seed 321's NFL clubs (2,720 games on seed 1) and FBS programs (3,000 games
 | sacks a team game | 2.20 | 1.92 | 1.97 | 1.76 | NFL 2.41, FBS 2.00 |
 | interceptions a team game | 0.524 | 0.515 | 0.584 | 0.575 | NFL 0.756, FBS 0.80 |
 
+On the world's seasons, every game with the same starters (`AFM_SEASONS`, `AFM_LINES_ONLY=1`; 8,160 NFL games and 12,000 FBS), the fifth man among a team's top five went from 9.6% of the targets to 11.3% at the NFL (real 11.9%) and from 9.1% to 10.1% at FBS (real 11.3%); backs from 12.6% of the targets to 16.2% at the NFL (real 18.7%) and from 10.3% to 13.4% at FBS (real 14.9%), the real shares from `receiver_shares.json`.
+
 The engine test bands (`afm-tools --test match_engine`) hold: the NFL's 160 games on seed 3 at 28.9 points, 68.1% completions, CPOE -0.6, 7.81 yards an attempt and 1.40 sacks; FBS's on seed 5 at 28.0 points, 64.8%, CPOE 0.0 and 8.23.
 
 `match_check`'s `AFM_QBSTATS` read-out now prints FTN's four classes beside real (share, time to throw, the aim's depth, catch rate, yards a target, picks and who caught it), the backs' targets by class, and the checkdown by down, by third-down distance, against man and zone, by rushers, and the reads by time in the pocket.
@@ -4875,7 +4877,7 @@ Measured on the world seed 321's FBS teams and NFL clubs, every game with the sa
 
 Measured over main ab2c1eb; over 6b0fd59 (engine gaps item 13, goal-line passing) every share above is the same within 0.2 points. On the test leagues (800 games, seed 7, no league table) points go 28.06 to 28.12 at the NFL, 27.68 to 28.42 at FBS and 24.04 to 23.76 in high school; completions and picks within noise. `match_check`'s season lines (`AFM_SEASONS`) now print each rank's share of targets and receiving yards, of the whole team and of its top five, the top man's share at the 10th, 50th and 90th percentiles, receivers, tight ends and backs, and the group of the most targeted man, each beside real at FBS and the NFL, then the men by how good a receiver each is (`receiving_ability`, every rating about the level's typical receiver) with their share of the targets and targets a route.
 
-What is left (in `GAPS.md`): the world's own season counts (thousand-yard receivers, the 90th and 99th percentiles) need a world run; FBS tight ends draw 22% of the targets (real 15.7%) and are the most targeted man on 28% of teams, from the concepts and personnel that read them, not the feed; the fifth man (mostly a back) draws short, with the checkdown ("The passer checks down a third as often as real").
+What is left (in `GAPS.md`): the world's own season counts (thousand-yard receivers, the 90th and 99th percentiles) need a world run; FBS tight ends draw 22% of the targets (real 15.7%) and are the most targeted man on 28% of teams, from the concepts and personnel that read them, not the feed; the fifth man (mostly a back) draws short, with the checkdown (since "Checkdowns in rhythm" below, 10.1% at FBS and 11.3% at the NFL).
 
 ## Where the teams' spread comes from (engine gaps item 25, 2026-12-09)
 

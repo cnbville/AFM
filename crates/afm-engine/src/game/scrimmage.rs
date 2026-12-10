@@ -1329,9 +1329,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             let hot = if pass.is_some() { hot_men(&mut sim, s, off_n, qb, &slot_of, fake_block.flatten()) } else { 0 };
             if let Some(ps) = pass.as_mut() {
                 ps.hot_men = hot;
-                ps.rushers = (off_n..sim.agents.len())
-                    .filter(|&i| matches!(sim.agents[i].job, Job::Rush { .. }))
-                    .count() as u8;
+                ps.rushers =
+                    (off_n..sim.agents.len()).filter(|&i| matches!(sim.agents[i].job, Job::Rush { .. })).count() as u8;
             }
             res.rushed = (off_n..sim.agents.len())
                 .filter(|&i| matches!(sim.agents[i].job, Job::Rush { .. }))
@@ -7328,8 +7327,7 @@ fn quarterback(
                     continue;
                 }
                 let seen = w + noise * gauss(sim.rng);
-                let need =
-                    READ_NEED + caution - 0.44 * panic - 0.18 * tired.max(0.0) + CK_SLING * sling + 1.4 * hold;
+                let need = READ_NEED + caution - 0.44 * panic - 0.18 * tired.max(0.0) + CK_SLING * sling + 1.4 * hold;
                 if seen <= need {
                     continue;
                 }

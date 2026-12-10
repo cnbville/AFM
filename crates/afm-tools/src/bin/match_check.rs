@@ -2873,15 +2873,19 @@ fn main() {
         // the throwaways in (0.592, 0.136, 0.164, 0.109).
         {
             use std::sync::atomic::Ordering::Relaxed;
-            let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/checkdowns.json")).unwrap();
+            let real: Value =
+                serde_json::from_str(include_str!("../../../../data/real-world/checkdowns.json")).unwrap();
             let f = |v: &Value| v.as_f64().unwrap_or(0.0);
-            let load = |a: &[std::sync::atomic::AtomicU64]| a.iter().map(|x| x.load(Relaxed) as f64).collect::<Vec<f64>>();
+            let load =
+                |a: &[std::sync::atomic::AtomicU64]| a.iter().map(|x| x.load(Relaxed) as f64).collect::<Vec<f64>>();
             let fr = load(&afm_engine::game::scrimmage::FTN_READ);
             let fs: Vec<f64> = afm_engine::game::scrimmage::FTN_SUMS.iter().map(|x| x.load(Relaxed) as f64).collect();
             let sp = load(&afm_engine::game::scrimmage::FTN_SPLIT);
             let tot = (0..4).map(|c| fs[c * 6]).sum::<f64>().max(1.0);
             let keys = ["first_read", "later_read", "checkdown", "scramble_drill"];
-            println!("  read thrown as FTN charts it   share  real   ttt  real    aim  real  catch  real  yds/tgt real    int   real |  WR   real   TE   real  back  real");
+            println!(
+                "  read thrown as FTN charts it   share  real   ttt  real    aim  real  catch  real  yds/tgt real    int   real |  WR   real   TE   real  back  real"
+            );
             for (c, n) in ["first read", "a later read", "checkdown", "scramble drill"].iter().enumerate() {
                 let k = fs[c * 6].max(1.0);
                 let g = (0..4).map(|g| fr[c * 4 + g]).sum::<f64>().max(1.0);
@@ -2922,7 +2926,8 @@ fn main() {
                     .collect::<Vec<_>>()
                     .join(" ")
             };
-            let rk = |v: &Value, ks: &[&str]| ks.iter().map(|k| format!("{:.3}", f(&v[*k]))).collect::<Vec<_>>().join(" ");
+            let rk =
+                |v: &Value, ks: &[&str]| ks.iter().map(|k| format!("{:.3}", f(&v[*k]))).collect::<Vec<_>>().join(" ");
             println!(
                 "    checkdown share by down 1-4  {} (FTN {})",
                 ck(0, 4),
@@ -2945,7 +2950,9 @@ fn main() {
             );
             let pocket = sp[30..54].iter().sum::<f64>().max(1.0);
             println!("    from the pocket by time to throw: first read, later, checkdown, share of throws (FTN)");
-            for (b, n) in ["under 2.0 s", "2.0-2.5 s", "2.5-3.0 s", "3.0-3.5 s", "3.5-4.0 s", "4.0 s or more"].iter().enumerate() {
+            for (b, n) in
+                ["under 2.0 s", "2.0-2.5 s", "2.5-3.0 s", "3.0-3.5 s", "3.5-4.0 s", "4.0 s or more"].iter().enumerate()
+            {
                 let row = &sp[30 + b * 4..34 + b * 4];
                 let all = row.iter().sum::<f64>().max(1.0);
                 let key = ["<2.0", "2.0-2.5", "2.5-3.0", "3.0-3.5", "3.5-4.0", "4.0+"][b];
