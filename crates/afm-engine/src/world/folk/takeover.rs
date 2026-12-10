@@ -157,7 +157,30 @@ pub fn begin(w: &mut World) {
     } else {
         format!("You took the job at {}. The first two weeks are meetings.", team.link(w))
     };
+    let text = match open_seats(w, team) {
+        Some(list) => format!("{text} Open on your staff, held for you to fill: {list}. Hire from the staff screen."),
+        None => text,
+    };
     super::note(w, "you", "You".into(), text, None);
+}
+
+/// The staff jobs open the day you start, in words ("the offensive
+/// coordinator and the quarterbacks coach"): the ones the team held for you
+/// (`staff::held_for_you`) and any other empty seat.
+fn open_seats(w: &World, team: Team) -> Option<String> {
+    use crate::world::coach::{Employer, Role};
+    let e = team.employer();
+    let roles: Vec<Role> = match e {
+        Employer::College(_) => crate::world::staff::college_roles().skip(1).collect(),
+        Employer::Nfl(_) => vec![Role::OffensiveCoordinator, Role::DefensiveCoordinator],
+        _ => return None,
+    };
+    let names: Vec<String> = roles
+        .into_iter()
+        .filter(|&r| crate::world::staff::open_slot(w, e, r))
+        .map(|r| format!("the {}", r.name()))
+        .collect();
+    (!names.is_empty()).then(|| crate::world::legacy::and_list(&names))
 }
 
 /// The winter rush (Jan 1 start, Cain 2026-11-08: "stuff all the welcome

@@ -29,10 +29,17 @@
 //! NFL front offices and coaches and high school coaches, each by his
 //! makeup, the pressure on him and the chance his era gives him.
 //!
+//! Lane IF3 gives every act its knowers (`knowers`): who did it, the other
+//! side, anyone there and whoever was told, each keeping it or telling by
+//! his reasons and his ties, and the paper trail, the press and the law
+//! beside them. What comes out is a lead (`Lead`), kept here with its day,
+//! its channel and who told.
+//!
 //! Nothing is ever removed, so an act's or a case's number is its place in
 //! its list.
 
 pub mod acts;
+pub mod knowers;
 
 use crate::calendar::Date;
 use crate::calendar::infractions::{Body, Pending, RuleId};
@@ -147,6 +154,51 @@ pub enum Channel {
     Press,
     /// A record: a video, a filing, the portal's own record.
     Paper,
+    /// Law enforcement: a criminal case, a state's gaming investigators
+    /// (lane IF3).
+    Law,
+}
+
+/// A knower's part in an act (lane IF3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Part {
+    /// He did it, or set it up.
+    Did,
+    /// The other side, who gained by it: the recruit, his family, the client.
+    Gained,
+    /// He was there: the trainer who steered a boy, the agent at the table,
+    /// a man in the room.
+    There,
+    /// He knew, or was told later.
+    Knew,
+    /// The school or club it was done against heard of it.
+    Rival,
+}
+
+/// Someone who knows of an act beyond the act's own people (lane IF3):
+/// drawn when it was kept (the head coach who knew, the rival who heard,
+/// the men in the room, a donor's circle) or told by the man who did it or
+/// the other side.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Knower {
+    pub who: Party,
+    pub part: Part,
+}
+
+/// An act that came out (lane IF3): the day, how and who told. The
+/// bodies' cases take leads on (your office IF4, the college case IF5,
+/// the associations IF7, the league office IF8); most die.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Lead {
+    pub act: u32,
+    pub day: Date,
+    pub channel: Channel,
+    /// The knower who told, when one did (none: the paper trail, the press
+    /// on its own, the law).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub teller: Option<Party>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<Part>,
 }
 
 /// Who judges a case: one of the rule book's bodies, or a court (C15: from
@@ -201,6 +253,10 @@ pub struct Act {
     pub goes_on: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub through: Option<Date>,
+    /// Who else knows (lane IF3, `knowers::draw`); the act's own people
+    /// (`knowers::knowers`) are read from it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub knew: Vec<Knower>,
 }
 
 impl Act {
@@ -225,6 +281,7 @@ impl Act {
             against: None,
             goes_on: false,
             through: None,
+            knew: Vec::new(),
         }
     }
 }
@@ -352,6 +409,10 @@ pub struct Infractions {
     /// The pending real changes adopted (calendar topic 11's items 14 and
     /// 15, lane IF2; 13 comes with IF5), each with the day it holds from.
     pub passed: Vec<(Pending, Date)>,
+    /// Every act that came out through a knower, the paper trail, the press
+    /// or the law, in the order it did (lane IF3).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub leads: Vec<Lead>,
 }
 
 /// Whether a pending change was adopted and holds on a day.
@@ -359,20 +420,22 @@ pub fn passed(w: &World, p: Pending, d: Date) -> bool {
     w.infractions.passed.iter().any(|&(x, from)| x == p && from <= d)
 }
 
-/// Keeps an act; its number.
-pub fn act(w: &mut World, a: Act) -> u32 {
+/// Keeps an act with whoever else knows of it (lane IF3); its number.
+pub fn act(w: &mut World, mut a: Act) -> u32 {
+    let id = w.infractions.acts.len() as u32;
+    a.knew = knowers::draw(w, &a, id);
     w.infractions.acts.push(a);
-    (w.infractions.acts.len() - 1) as u32
+    id
 }
 
-/// Keeps a case over its acts: each act comes out by the case's channel and
-/// goes into it. The case's number.
+/// Keeps a case over its acts: each goes into it, and one not out yet comes
+/// out by the case's channel (a lead keeps its own). The case's number.
 pub fn open(w: &mut World, mut c: Case, acts: &[u32]) -> u32 {
     let id = w.infractions.cases.len() as u32;
     for &a in acts {
         let x = &mut w.infractions.acts[a as usize];
         x.case = Some(id);
-        x.out = Some(c.channel);
+        x.out.get_or_insert(c.channel);
     }
     c.acts = acts.to_vec();
     w.infractions.cases.push(c);
@@ -500,6 +563,7 @@ pub(crate) fn ensure(w: &mut World) {
                             against: None,
                             goes_on: false,
                             through: None,
+                            knew: Vec::new(),
                         },
                     )
                 })

@@ -17,7 +17,18 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
-    v: "0.2.891", date: "10 Dec", title: "NFL front offices hear their coaches before free agency (logic lane L4) and 2 more",
+    v: "0.2.891", date: "10 Dec", title: "NFL front offices hear their coaches before free agency (logic lane L4)",
+    notes: [
+      "NFL clubs now listen to their coaches before free agency. Veterans the staff won't keep are released in the spring, so more real names reach the market when the league year opens.",
+      "Clubs release the men their coaches have moved on from before free agency, when letting him go frees real cap room.",
+      "Cheap depth players stay through camp and face the August cut, as on real clubs.",
+      "Clubs no longer restructure a deal to find room for a man they plan to release.",
+      "Cap cuts count room the way the offseason books do, so clubs clear what they need.",
+      "Every club makes its spring and cutdown calls on the same morning, against the same league.",
+    ],
+  },
+  {
+    v: "0.2.890", date: "10 Dec", title: "People name the projection (developer's loop lane DL1) and 1 more",
     notes: [
       "Running backs now win their fights after contact on their own legs, balance and power. A tough back breaks tackles week after week, whoever blocks for him.",
       "A back's yards after first contact now depend on his own leg drive, balance, strength and elusiveness as much as on the tackler's skill.",
