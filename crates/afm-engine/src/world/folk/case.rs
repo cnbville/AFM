@@ -295,7 +295,9 @@ pub(crate) fn backing_with(w: &World, i: usize, j: usize, money: f64) -> [f64; 7
         g(GradeCat::Academics),
         near,
         people,
-        (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0,
+        // Its record with kids rated like him at his position (lane DL9).
+        ((g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0 + crate::world::developer::pull(p, prog))
+            .clamp(0.0, 1.0),
         (g(GradeCat::TitleChances) + g(GradeCat::BrandExposure)) / 2.0,
     ]
 }
