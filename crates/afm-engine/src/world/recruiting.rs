@@ -10284,9 +10284,14 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         // His old head coach's new school (minor bug 86), asked until he decides.
         let followed = w.coach_follows.iter().find(|f| f.0 == id).map(|f| f.1);
         // Whom he followed: the new school's head coach if they have a bond,
-        // else an assistant who moved there (coach and player bonds).
-        let followed_head = followed
-            .is_some_and(|j| w.programs[j].head_coach.is_some_and(|c| super::folk::bonds::bond(w, id, c).is_some()));
+        // or he was his head coach (the summer lets go of a Just met bond
+        // once they part), else an assistant who moved there (coach and
+        // player bonds).
+        let followed_head = followed.is_some_and(|j| {
+            w.programs[j].head_coach.is_some_and(|c| {
+                super::folk::bonds::bond(w, id, c).is_some() || w.people[i].college_staff.iter().any(|s| s.2 == Some(c))
+            })
+        });
         // His move is made: last season's reasons to leave are spent, so a
         // later window this offseason (spring, or a coaching change where he
         // landed) doesn't draw him again.
