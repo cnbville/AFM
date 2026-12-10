@@ -149,9 +149,12 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
         // say in the scheme, a winner, a job that lasts, his family's move;
         // a high school coach also his best players recruited with him.
         Them::Coach(c) if super::coaching::interviewing(w, c) && kind != Kind::Staff => {
-            out.push((WantKind::Career, 0.3 + 0.2 * z(m.ambition)));
-            out.push((WantKind::Money, 0.2 + 0.15 * z(m.greed)));
-            out.push((WantKind::Scheme, 0.12 + 0.1 * z(m.ego)));
+            // A man who needs the job weighs his career, money and say
+            // less (leverage lane LV9), as a holdover does.
+            let k = super::talk::leverage::read(w, None, him).map_or(1.0, |l| l.wants_share());
+            out.push((WantKind::Career, k * (0.3 + 0.2 * z(m.ambition))));
+            out.push((WantKind::Money, k * (0.2 + 0.15 * z(m.greed))));
+            out.push((WantKind::Scheme, k * (0.12 + 0.1 * z(m.ego))));
             out.push((WantKind::Winning, 0.15));
             out.push((WantKind::Security, 0.1 + 0.08 * z(m.loyalty)));
             out.push((WantKind::Family, 0.08));
