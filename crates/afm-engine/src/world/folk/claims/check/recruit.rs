@@ -116,7 +116,7 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
 }
 
 /// The words of a fact, lower case, letters and digits only.
-fn tokens(v: &str) -> Vec<String> {
+pub(super) fn tokens(v: &str) -> Vec<String> {
     v.split(|c: char| !(c.is_ascii_alphanumeric() || c == '\'' || c == ','))
         .map(|x| x.trim_matches([',', '\'']).to_string())
         .filter(|x| !x.is_empty())
@@ -124,7 +124,7 @@ fn tokens(v: &str) -> Vec<String> {
 }
 
 /// A count said in digits or words ("three", "12"), never "a" or "no".
-fn count_in(t: &[String]) -> Option<f64> {
+pub(super) fn count_in(t: &[String]) -> Option<f64> {
     t.iter().find_map(|x| {
         if let Some(k) = WORDS.iter().position(|n| n == x) {
             return (k > 0).then_some(k as f64);
@@ -138,7 +138,7 @@ fn count_in(t: &[String]) -> Option<f64> {
     })
 }
 
-fn truth(b: bool) -> Truth {
+pub(super) fn truth(b: bool) -> Truth {
     if b { Truth::True } else { Truth::False }
 }
 
@@ -295,7 +295,7 @@ fn ranking(w: &World, i: usize, v: &str) -> Option<Truth> {
 }
 
 /// Whether the words name his position ("corners", "a quarterback").
-fn spot_named(v: &str, pos: crate::positions::Position) -> bool {
+pub(super) fn spot_named(v: &str, pos: crate::positions::Position) -> bool {
     use crate::positions::Position as P;
     let words: &[&str] = match pos {
         P::QB => &["quarterback", "qb"],
@@ -388,16 +388,29 @@ fn season(w: &World, i: usize, v: &str) -> Option<Truth> {
 /// did. Nothing to judge by (no season on the record, no young men at his
 /// spot) can't be checked.
 fn young(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
+    young_at(w, j, w.people[i].player.position, Some(i), v)
+}
+
+/// The same read at a position, leaving out the man it is said to (your
+/// player's own talks, talk arguments lane WA4, read the same record).
+pub(super) fn young_at(
+    w: &World,
+    j: usize,
+    pos: crate::positions::Position,
+    except: Option<usize>,
+    v: &str,
+) -> Option<Truth> {
     use crate::player::PlayingTime as T;
     let last = w.programs[j].seasons.last()?.year;
-    let pos = w.people[i].player.position;
     let young: Vec<usize> = w.programs[j]
         .roster
         .iter()
         .copied()
         .filter(|&k| {
             let q = &w.people[k];
-            k != i && q.player.position == pos && matches!(crate::world::eligibility::school_year(q, last), 1 | 2)
+            Some(k) != except
+                && q.player.position == pos
+                && matches!(crate::world::eligibility::school_year(q, last), 1 | 2)
         })
         .collect();
     let role = |k: &usize| w.people[*k].last_role;
@@ -442,17 +455,29 @@ fn record(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
             Truth::True
         });
     }
+    // Picks at his spot (talk arguments item 2): the fact sheet's ten
+    // years of them.
+    titles_and_picks(w, j, v, || {
+        spot_named(v, w.people[i].player.position).then(|| {
+            let sheet = claims::recruit(w, i, j, Ear::Himself);
+            sheet.get(Kind::PicksAtPosition).and_then(|pt| pt.get("picks")).and_then(|x| x.parse().ok()).unwrap_or(0.0)
+        })
+    })
+}
+
+/// The public record past a season's wins: national and conference
+/// titles, draft picks (every pick on the program's record, the most a
+/// coach could mean), first-rounders, and picks at a spot when the words
+/// name it (`at_spot`: the caller's count there, or none when the words
+/// name no spot). A count over the real one is false; under it is modesty.
+pub(super) fn titles_and_picks(w: &World, j: usize, v: &str, at_spot: impl FnOnce() -> Option<f64>) -> Option<Truth> {
+    let p = &w.programs[j];
     let n = number(v)?;
     let has = |x: &[&str]| x.iter().any(|k| v.contains(k));
     let truth = if has(&["first round", "first-round", "1st round", "first rounder", "first-rounder"]) {
         p.draft_picks.iter().filter(|x| x.1 == 1).count() as f64
-    } else if has(&["draft", "pick", "nfl", "pros", "the league"]) && spot_named(v, w.people[i].player.position) {
-        // Picks at his spot (talk arguments item 2): the fact sheet's ten
-        // years of them.
-        let sheet = claims::recruit(w, i, j, Ear::Himself);
-        sheet.get(Kind::PicksAtPosition).and_then(|pt| pt.get("picks")).and_then(|x| x.parse().ok()).unwrap_or(0.0)
     } else if has(&["draft", "pick", "nfl", "pros", "the league"]) {
-        p.draft_picks.len() as f64
+        at_spot().unwrap_or(p.draft_picks.len() as f64)
     } else if has(&["conference"]) {
         p.conference_titles as f64
     } else if has(&["national", "title", "championship", "natty", "ring"]) {
@@ -524,7 +549,7 @@ fn room(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
 }
 
 /// A record said as wins and losses ("11-2", "eleven and two").
-fn win_loss(v: &str) -> Option<(u32, u32)> {
+pub(super) fn win_loss(v: &str) -> Option<(u32, u32)> {
     let t: Vec<&str> = v.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-')).filter(|x| !x.is_empty()).collect();
     for x in &t {
         if let Some((a, b)) = x.split_once('-')

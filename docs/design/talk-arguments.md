@@ -2,6 +2,8 @@
 
 Design, 2026-12-06 (thread "Find the root problem in recruit talks"). Cain agreed to the problem at 01:30 UTC and to all eight items at 13:39 UTC. Every size and the lanes are proposed, not confirmed. Lane WA1 (items 1 to 5 and the four fixes, for a recruit's talks) built 2026-12-09: what it chose and what it measured are in section 11. WA2 to WA5 not built.
 
+Lane WA4 (items 1 to 5 for your players, one on one and in a room of them) built 2026-12-10: what it chose is in section 12.
+
 ## 1. Cain's words
 
 - 00:42 UTC, with two screenshots of a family call: "this talk is showing me a root problem i can't put my finger on"
@@ -309,3 +311,32 @@ How it works now: `docs/reference/how-it-works/live-talks.md`, "Talks that weigh
 11. **Who is on a family's call.** A kid who decides for himself made the call, so he is alone on the line. When his family decides, the caller is on the line with him as before; their own cards are WA2.
 12. **A promise, weighed.** A high school recruit's take comes from the promise layer's parts (`pitch::promise_parts`): he believes it at `pledge::BELIEVES` (0.6) or more, and when he doesn't, the weakest part is named (his trust, your record, how likely it is, your past with promises like it). A transfer's comes from his trust, as before.
 13. **The voice's words.** At most two open wants (`OPEN_WANTS`); "you trust him" from 0.7, "you half trust him" from 0.45 (`TRUSTS`).
+
+## 12. Lane WA4, as built (2026-12-10)
+
+How it works now: `docs/reference/how-it-works/live-talks.md`, "Talks that weigh what you say, your players". The choices the build made, each proposed, not confirmed:
+
+1. **A player checks every fact the game checks for him, as you say it** (item 2: "A player knows his snaps and the chart"): his body, a teammate's injury, case and place, his own season and a teammate's, your record, titles and draft picks, your young men at his spot. So an argument to him is true and known or a lie he catches; none rests on his trust, and none is filed for a later day. Your private plans are promises, never facts.
+2. **His season** is his line from your games over the season window (240 days): starts and games counted exactly; any number he adds up true within 10% over and one (WA1's rule for a recruit's season); a grade within 5 points; "graded well" at 70 or more and "graded poorly" under 60 (PFF's above-average and below-average marks). "Only N", said as a jab, is checked as the most he had. Each part of the words with a number is its own fact, and the line is false when any part is.
+3. **The record** is this season's once it has a game, else last season's, and "last season" in the words reads last season's. This fixes a latent bug: a true "we went 10-3 last year" read false all offseason.
+4. **A true argument counts at a true fact's chip size against its plain one** (`ARGUED`, about 1.43 times what the warm words alone count) on the want it speaks to, in place of those words, faded as any repeat in the talk, inside the line's day and caps. No extra weight for a fact on his mind: his want's weight already says how much it matters to him.
+5. **One line, one point on a want**, and the ear's own warm words on that want are the argument's wording, as in WA1.
+6. **A fact said against a want** (the ear heard a sting or a challenge on it) stays a claim beside the challenge, which leverage weighs on his numbers (section 9: `How::Pressed`, "it hit home").
+7. **A lie he catches reassures nothing**; its cost is lane 9's (what a move against the facts costs), as before.
+8. **A point already made** is one he has heard from you in this talk (the talk's fade, `AGAIN_IN_TALK`), and his card says so.
+9. **A room's wants** are those a quarter or more of its players hold (each man counted by his weight on it against his heaviest), six at most, the most held first. A man a room argument reaches takes it on his own want at his weight, as one of the room (`ROOM_WEIGHT`, 0.5), in place of the room's warm words to him on that line; the men who don't hold the want take nothing from it.
+10. **A lie to a room costs every man in it** what a move against the facts costs, by his ego, and the line's warm words reassure nobody.
+11. **No "still open" line for your players.** A recruit's card names his two most pressing open wants; a player's and a room's don't, because his own concerns are his asks', in their moment (Cain 2026-12-10, thread "Make talks human, not checklists": talks pushed the man's agenda over the coach's direction).
+12. **Money talks are left as they are**: NG3's true points, which WA5 moves into the weighing.
+13. **Young players for a player** are read on your program's public record (last season's freshmen and sophomores at the spot who started or played), as a recruit reads them, with the man himself left out.
+14. **Other rooms** (parents, feeder coaches, the holdover staff) keep no verdict on the voice's card.
+
+**The ear's changes, for lane GM2** (GM2 and WA4 both change the room's ear; they never run side by side):
+
+- A room of your players' ear card names the room's wants after `c0`, as "what they want: ..." items keyed `Item::Want(k)`, where k is the place in `weigh::room_wants` (the most held first). The ear's claim rule and its `speaks_to` field name "what they want" items too.
+- A hit the ear puts on one man on a room want is read on his own want of that kind (`weigh::room_item`) before leverage judges it and before it is sized; a man without that want takes nothing from it.
+- `claims::check::roster::check` reads claims in a room of your players with nobody named (`room_of_yours`).
+- A lie told to the room adds an `Item::Room` doubt on every player who heard it (`talk::turn`).
+- A true argument to the room replaces the warm `Item::Room` and `Item::Group` hits to the men it reaches, and the room's voice card carries the room's verdict (`VoiceCard.weighed`).
+
+**Measured.** Unit tests on a small world (`live_talk/persona/weigh_yours_tests.rs`) and one line each in the ear audit's player and team sets (`speaks_to` graded). Not measured on the real model: the line bank's key was refused (401) on 2026-12-10, so the replays and the ear audit wait for a working key. Then a fresh thread replays the team facet and a one-on-one with lines like the spec's own ("you've started three games and graded well"), with the earlier facets no worse.

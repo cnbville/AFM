@@ -389,7 +389,7 @@ fn a_line_to_the_team_reaches_every_man_in_the_room() {
     let w = g.world.as_ref().unwrap();
     let s = scene_of(&g, sid);
     let room = super::room_of(w, &s);
-    let (c, k) = super::super::group::ear(w, &s, &room, "");
+    let (c, k) = super::super::group::ear(w, &s, &room, &super::parts(), "");
     assert_eq!(c.people[0].tag, "p0");
     assert_eq!(k.items[0].1, afm_engine::world::folk::persona::ear::Item::Room);
 }

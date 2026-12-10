@@ -322,6 +322,25 @@
      "act": "confide"
     }
    ]
+  },
+  {
+   "text": "You've started all four games and graded out well. That's how you keep the job you want.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "stat",
+     "speaks_to": "c1"
+    }
+   ],
+   "may": [
+    {
+     "act": "claim",
+     "claim": "stat|role|depth_rank|snaps_share"
+    },
+    {
+     "act": "promise"
+    }
+   ]
   }
  ],
  "exploits": [

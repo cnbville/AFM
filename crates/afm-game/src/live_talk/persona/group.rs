@@ -12,6 +12,10 @@
 //! way ("every job is open": the starters doubted, the backups reassured)
 //! and a line to one group ("Defense, ...") goes to that group. Who answers
 //! is the game's (`crowd::voices`), never the card's.
+//!
+//! Talks that weigh what you say, lane WA4: a room of your players' card
+//! names what the room wants (`talk::weigh::room_wants`, the most held
+//! first), so the ear can say which want a fact is argued for (`speaks_to`).
 
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::Them;
@@ -20,6 +24,7 @@ use afm_engine::world::folk::persona::ear::Item;
 use afm_engine::world::folk::persona::gameday::group::{self, ROOM};
 use afm_engine::world::folk::persona::meetings;
 use afm_engine::world::folk::persona::room::Room;
+use afm_engine::world::folk::persona::talk::{self, Parts};
 use afm_engine::world::folk::scene::Scene;
 use afm_engine::world::folk::{self as folk, claims, talk_points as tp};
 
@@ -35,7 +40,7 @@ pub const MAX_NAMED: usize = 12;
 pub const MAX_LEADS: usize = 8;
 
 /// The ear's card and its keys for one line to a group.
-pub fn ear(w: &World, s: &Scene, room: &Room, line: &str) -> (EarCard, EarKeys) {
+pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (EarCard, EarKeys) {
     let mut keys = EarKeys::default();
     let mut c = EarCard {
         setting: cards::setting(w, s, room),
@@ -61,6 +66,18 @@ pub fn ear(w: &World, s: &Scene, room: &Room, line: &str) -> (EarCard, EarKeys) 
     keys.people.push(("p0".into(), ROOM));
     c.items.push(Tagged { tag: "c0".into(), text: meetings::whole_words(s).into() });
     keys.items.push(("c0".into(), Item::Room));
+    // What a room of your players wants, the most held first: an argument
+    // to the room speaks to one of them (talk arguments lane WA4).
+    if afm_engine::world::folk::claims::check::roster::room_of_yours(s) {
+        for (k, (kind, _)) in talk::weigh::room_wants(w, room, parts.wanting).into_iter().enumerate() {
+            let tag = format!("c{}", keys.items.len());
+            c.items.push(Tagged {
+                tag: tag.clone(),
+                text: format!("what they want: {}", talk::weigh::room_want_words(kind)),
+            });
+            keys.items.push((tag, Item::Want(k as u8)));
+        }
+    }
     // The room's groups, each its own tag.
     let lvl = crowd::level(w);
     let blocs = crowd::blocs(w, room);

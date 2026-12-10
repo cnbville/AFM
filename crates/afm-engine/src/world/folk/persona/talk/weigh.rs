@@ -23,8 +23,12 @@
 //! proposed, not confirmed.
 
 use super::super::Them;
+use super::super::crowd;
 use super::super::ear::{Act, Argued, Hit, How, Item, Moved, Sized, Turn, Verdict};
-use super::super::wants::Want;
+use super::super::gameday::group::ROOM_WEIGHT;
+use super::super::room::Room;
+use super::super::wants::{Want, WantKind, Wanting};
+use super::hits::{self, PLAYER_BARS, SMALL};
 use super::recruit;
 use super::store::Open;
 use crate::world::World;
@@ -257,6 +261,381 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, t:
         if !named.is_empty() {
             out.push(format!("Still open for you, most pressing first: {}", named.join("; ")));
         }
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Your players (lane WA4): a one-on-one, and a room of them. A player knows
+// his snaps and the chart, his own season and the team's, so every claim
+// the game checks for him (`claims::check::roster`) is one he can check as
+// you say it: true and he knows it, or a lie he catches. Nothing rests on
+// his trust here, and your private plans are promises, never facts.
+//
+// The point is his mood and trust, as any hit on a player is (`hits::size`),
+// held inside the line's caps (`hits::cap`). Every size here is proposed,
+// not confirmed.
+
+/// A true argument against the same warm words with no fact behind them:
+/// what a chip on a true fact counts against its plain version on his
+/// fact sheet (`claims::sheet::TRUE_FACT` over `PLAIN`, about 1.43).
+pub const ARGUED: f32 = claims::sheet::TRUE_FACT / claims::sheet::PLAIN;
+
+/// The least share of a room that holds a want for the room's card to name
+/// it (each man counted by his weight on it against his heaviest), and the
+/// most wants the card names.
+pub const ROOM_WANT_SHARE: f32 = 0.25;
+pub const ROOM_WANTS: usize = 6;
+
+/// The warm words an argument for a want is said in. A stake keeps its own
+/// size (`hits::stake`) beside it.
+fn wording(how: How) -> bool {
+    matches!(how, How::Reassured | How::Respected | How::Flattered)
+}
+
+/// What a room of your players wants (lane WA4): each want its men hold,
+/// by the share of the room that holds it, the most held first. The room's
+/// ear card names them in this order (`Item::Want` is a place in this list
+/// in a room), so the ear can say which one an argument speaks to.
+pub fn room_wants(w: &World, room: &Room, wanting: &dyn Wanting) -> Vec<(WantKind, f32)> {
+    let men: Vec<Them> = crowd::listeners(room).filter(|x| matches!(x, Them::Player(_))).collect();
+    if men.is_empty() {
+        return Vec::new();
+    }
+    let mut sum: Vec<(WantKind, f32)> = Vec::new();
+    for x in &men {
+        let ws = wanting.wants(w, *x);
+        let top = ws.iter().map(|v| v.weight).fold(0.0f32, f32::max).max(1e-3);
+        for v in &ws {
+            match sum.iter_mut().find(|s| s.0 == v.kind) {
+                Some(s) => s.1 += v.weight / top,
+                None => sum.push((v.kind, v.weight / top)),
+            }
+        }
+    }
+    let n = men.len() as f32;
+    let mut out: Vec<(WantKind, f32)> =
+        sum.into_iter().map(|(k, s)| (k, s / n)).filter(|x| x.1 >= ROOM_WANT_SHARE).collect();
+    out.sort_by(|a, b| b.1.total_cmp(&a.1));
+    out.truncate(ROOM_WANTS);
+    out
+}
+
+/// A room's want in its men's terms, for the ear's card ("their role:
+/// playing time, the jobs they see for themselves").
+pub fn room_want_words(k: WantKind) -> String {
+    match k {
+        WantKind::Role => "their roles: playing time, the jobs they see for themselves".into(),
+        WantKind::Winning => "winning, and being somewhere that matters".into(),
+        WantKind::Development => "getting better, a path to the next level".into(),
+        WantKind::Draft => "the draft".into(),
+        WantKind::Friends => "their friends on the team".into(),
+        WantKind::Family => "their families' good".into(),
+        _ => super::items::want_words(k).replace("his ", "their "),
+    }
+}
+
+/// A hit the ear put on one man in a room on one of the room's wants: on
+/// his own want of that kind, or nothing when he doesn't hold it (a hit
+/// that names nothing of his counts for nothing, section 14). Any other
+/// hit as heard.
+pub fn room_item(w: &World, rw: &[(WantKind, f32)], wanting: &dyn Wanting, h: &Hit) -> Option<Hit> {
+    let Item::Want(k) = h.item else { return Some(h.clone()) };
+    let kind = rw.get(k as usize)?.0;
+    let kx = wanting.wants(w, h.on).iter().position(|x| x.kind == kind)?;
+    Some(Hit { on: h.on, item: Item::Want(kx as u8), how: h.how })
+}
+
+/// Drops the hits marked, keeping every index the weighing handed out
+/// (`Argued::hit`, a room's reached men) on the hit it named.
+fn drop_marked(t: &mut Turn, gone: &[usize], reached: &mut [Vec<usize>]) {
+    if gone.is_empty() {
+        return;
+    }
+    let map: Vec<Option<usize>> = {
+        let mut k = 0;
+        (0..t.hits.len())
+            .map(|j| {
+                if gone.contains(&j) {
+                    None
+                } else {
+                    k += 1;
+                    Some(k - 1)
+                }
+            })
+            .collect()
+    };
+    let mut j = 0;
+    t.hits.retain(|_| {
+        j += 1;
+        !gone.contains(&(j - 1))
+    });
+    for a in t.argued.iter_mut() {
+        a.hit = a.hit.and_then(|k| map[k]);
+    }
+    for r in reached.iter_mut() {
+        *r = r.iter().filter_map(|&k| map[k]).collect();
+    }
+}
+
+/// Each argument in a line to your player, one on one (lane WA4), before
+/// the caps: its verdict, and in place of the ear's warm words on that want
+/// one point on it at a true fact's size (`ARGUED` times what the words
+/// alone would count, faded as any repeat in the talk). A lie he knows is
+/// false reassures nothing; what it costs is the claim's (`talk::turn`). A
+/// fact said against a want (the ear heard a sting or a challenge on it) is
+/// a claim beside that challenge, which leverage weighs on his numbers
+/// (`leverage::judge`). `from` is where the line's own sized hits start.
+pub fn player(w: &World, him: Them, acts: &[Act], wants: &[Want], open: &Open, from: usize, t: &mut Turn) {
+    let ear_end = t.hits.len();
+    let mut gone: Vec<usize> = Vec::new();
+    let mut made: Vec<(u8, usize)> = Vec::new();
+    for act in acts {
+        let Act::Claim(st) = act else { continue };
+        let Some(k) = st.want.filter(|k| wants.get(*k as usize).is_some()) else { continue };
+        let on = |h: &Sized| h.hit.on == him && h.hit.item == Item::Want(k);
+        if t.hits[from..ear_end].iter().any(|h| on(h) && !wording(h.hit.how) && h.hit.how != How::Staked) {
+            continue;
+        }
+        let truth = t.claims.iter().find(|(f, _)| f == st).map_or(Truth::Unknown, |c| c.1);
+        let mut verdict = match truth {
+            Truth::True => Verdict::Known,
+            Truth::False => Verdict::Caught,
+            _ => continue,
+        };
+        let words: Vec<usize> =
+            (from..ear_end).filter(|&j| on(&t.hits[j]) && wording(t.hits[j].hit.how) && !gone.contains(&j)).collect();
+        let mut hit = None;
+        if verdict == Verdict::Known {
+            // One line, one point on a want: a second fact for it in the
+            // same line adds to the case, not to his mood.
+            if let Some(&(_, j)) = made.iter().find(|m| m.0 == k) {
+                hit = Some(j);
+            } else {
+                let h = Hit { on: him, item: Item::Want(k), how: How::Reassured };
+                if let Some(mut sz) = hits::size(w, &h, wants, open) {
+                    sz.trust *= ARGUED;
+                    sz.mood *= ARGUED;
+                    if open.times(&h) > 0 {
+                        verdict = Verdict::Made;
+                    }
+                    let j = match words.first() {
+                        Some(&j) => {
+                            t.hits[j] = sz;
+                            j
+                        }
+                        None => {
+                            t.hits.push(sz);
+                            t.hits.len() - 1
+                        }
+                    };
+                    made.push((k, j));
+                    hit = Some(j);
+                }
+            }
+        }
+        // The ear's own warm words on that want were the argument's
+        // wording (or the lie's), not a second point beside it.
+        for j in words {
+            if Some(j) != hit && !made.iter().any(|m| m.1 == j) {
+                gone.push(j);
+            }
+        }
+        t.argued.push(Argued { fact: st.clone(), want: k, verdict, moved: Moved::Nothing, hit });
+    }
+    drop_marked(t, &gone, &mut []);
+}
+
+/// Each argument in a line to a room of your players (lane WA4), before
+/// the caps. `rw` is the room's wants, which an argument's want names a
+/// place in. Every man who holds that want takes the point on his own want,
+/// at his own weight as one of the room (`ROOM_WEIGHT`), in place of the
+/// room's warm words to him on that line; a man the line stung or
+/// challenged takes it as the ear heard it. A lie costs every man who heard
+/// it (`talk::turn`) and the line's warm words reassure nobody.
+/// Returns each argument's reached hits, in `Turn::argued`'s order.
+#[allow(clippy::too_many_arguments)]
+pub fn room(
+    w: &World,
+    room: &Room,
+    rw: &[(WantKind, f32)],
+    wanting: &dyn Wanting,
+    acts: &[Act],
+    open: &Open,
+    from: usize,
+    t: &mut Turn,
+) -> Vec<Vec<usize>> {
+    let ear_end = t.hits.len();
+    let men: Vec<Them> = crowd::listeners(room).filter(|x| matches!(x, Them::Player(_))).collect();
+    let mut gone: Vec<usize> = Vec::new();
+    let mut reached: Vec<Vec<usize>> = Vec::new();
+    // (man, want kind) points already made in this line.
+    let mut made: Vec<(Them, WantKind, usize)> = Vec::new();
+    for act in acts {
+        let Act::Claim(st) = act else { continue };
+        let Some((k, kind)) = st.want.and_then(|k| rw.get(k as usize).map(|x| (k, x.0))) else { continue };
+        let truth = t.claims.iter().find(|(f, _)| f == st).map_or(Truth::Unknown, |c| c.1);
+        let mut verdict = match truth {
+            Truth::True => Verdict::Known,
+            Truth::False => Verdict::Caught,
+            _ => continue,
+        };
+        let mut mine: Vec<usize> = Vec::new();
+        let mut again = false;
+        for &x in &men {
+            let to_him = |h: &Sized| h.hit.on == x && matches!(h.hit.item, Item::Room | Item::Group(_));
+            let words: Vec<usize> = (from..ear_end)
+                .filter(|&j| to_him(&t.hits[j]) && wording(t.hits[j].hit.how) && !gone.contains(&j))
+                .collect();
+            // A lie told to the room reassures nobody in it: the line's warm
+            // words to each man were its wording.
+            if verdict == Verdict::Caught {
+                gone.extend(words.into_iter().filter(|j| !made.iter().any(|m| m.2 == *j)));
+                continue;
+            }
+            let ws = wanting.wants(w, x);
+            let Some(kx) = ws.iter().position(|v| v.kind == kind) else { continue };
+            if t.hits[from..ear_end].iter().any(|h| to_him(h) && !wording(h.hit.how) && h.hit.how != How::Staked) {
+                continue;
+            }
+            // One line, one point on a man's want.
+            let mut hit = made.iter().find(|m| m.0 == x && m.1 == kind).map(|m| m.2);
+            let h = Hit { on: x, item: Item::Want(kx as u8), how: How::Reassured };
+            if hit.is_none()
+                && let Some(mut sz) = hits::size(w, &h, &ws, open)
+            {
+                sz.trust *= ARGUED * ROOM_WEIGHT;
+                sz.mood *= ARGUED * ROOM_WEIGHT;
+                again |= open.times(&h) > 0;
+                let j = match words.first() {
+                    Some(&j) => {
+                        t.hits[j] = sz;
+                        j
+                    }
+                    None => {
+                        t.hits.push(sz);
+                        t.hits.len() - 1
+                    }
+                };
+                made.push((x, kind, j));
+                hit = Some(j);
+            }
+            if let Some(j) = hit {
+                mine.push(j);
+            }
+            for j in words {
+                if Some(j) != hit && !made.iter().any(|m| m.2 == j) {
+                    gone.push(j);
+                }
+            }
+        }
+        if verdict == Verdict::Known && again {
+            verdict = Verdict::Made;
+        }
+        reached.push(mine);
+        t.argued.push(Argued { fact: st.clone(), want: k, verdict, moved: Moved::Nothing, hit: None });
+    }
+    drop_marked(t, &gone, &mut reached);
+    reached
+}
+
+/// How far an argument's point moved a man, on a player's landing bars.
+fn moved_by(net: f32) -> Moved {
+    if net > PLAYER_BARS.0 {
+        Moved::ALot
+    } else if net > SMALL * PLAYER_BARS.0 {
+        Moved::Some
+    } else {
+        Moved::Nothing
+    }
+}
+
+/// After the caps: how far each argument moved him (one on one: its own
+/// point; in a room: the men it reached, on average).
+pub fn settle_yours(t: &mut Turn, reached: &[Vec<usize>]) {
+    let room = !reached.is_empty();
+    for (n, a) in t.argued.iter_mut().enumerate() {
+        let net = if room {
+            let r = reached.get(n).map(Vec::as_slice).unwrap_or(&[]);
+            if r.is_empty() {
+                continue;
+            }
+            r.iter().map(|&k| t.hits[k].trust + t.hits[k].mood).sum::<f32>() / r.len() as f32
+        } else {
+            let Some(k) = a.hit else { continue };
+            t.hits[k].trust + t.hits[k].mood
+        };
+        a.moved = moved_by(net);
+    }
+}
+
+/// What the line argued and how your player weighs it, in his terms, for
+/// the voice (item 5): each argument's verdict and how far it moved him,
+/// and the jab beside it. What is still open for him isn't said: his own
+/// concerns are his asks', in their moment.
+pub fn player_words(w: &World, him: Them, wants: &[Want], t: &Turn) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in &t.argued {
+        let fact = folk::plain(&a.fact.value);
+        let head = format!("The coach argued \"{fact}\", for {}", want_words(wants, a.want));
+        out.push(match a.verdict {
+            Verdict::Caught => format!("{head}. That isn't so, and you know it: it does him no good with you"),
+            Verdict::Made => {
+                format!(
+                    "{head}. True, but he has made that point to you already in this talk: {}",
+                    moved_words(a.moved)
+                )
+            }
+            _ => format!("{head}. True, and you know it: {}", moved_words(a.moved)),
+        });
+    }
+    if out.is_empty() {
+        return out;
+    }
+    let took = t.argued.iter().any(|a| a.verdict != Verdict::Caught && a.moved != Moved::Nothing);
+    if let Some(j) = t
+        .hits
+        .iter()
+        .filter(|h| h.hit.on == him && h.trust < 0.0)
+        .min_by(|a, b| a.trust.total_cmp(&b.trust))
+        .and_then(|h| jab_words(w, h, wants))
+    {
+        out.push(if took {
+            format!("You take the point, but {j} stings, and it costs him some of your trust")
+        } else {
+            format!("{} stings, and it costs him some of your trust", crate::text::upper_first(&j))
+        });
+    }
+    out
+}
+
+/// What the line argued to the room and how the room weighs it, for the
+/// voice of whoever answers: each argument's verdict, how many in the room
+/// it spoke to, and how far it moved them.
+pub fn room_words(rw: &[(WantKind, f32)], men: usize, reached: &[Vec<usize>], t: &Turn) -> Vec<String> {
+    let mut out = Vec::new();
+    for (n, a) in t.argued.iter().enumerate() {
+        let fact = folk::plain(&a.fact.value);
+        let on = rw.get(a.want as usize).map(|x| room_want_words(x.0)).unwrap_or_default();
+        let head = format!("The coach argued to the room \"{fact}\", for {on}");
+        let many = match reached.get(n).map_or(0, Vec::len) {
+            0 => "nobody here wants that, so it moves nobody".to_string(),
+            r => {
+                let moved = match a.moved {
+                    Moved::ALot => "it moves them a lot",
+                    Moved::Some => "it moves them some",
+                    Moved::Nothing => "it adds nothing more for them this time",
+                };
+                format!("{r} of the {men} of you want that, and {moved}")
+            }
+        };
+        out.push(match a.verdict {
+            Verdict::Caught => {
+                format!("{head}. That isn't so, and every man here knows it: it costs him the room's trust")
+            }
+            Verdict::Made => format!("{head}. True, but he has made that point to the room already: {many}"),
+            _ => format!("{head}. True, and the room knows it: {many}"),
+        });
     }
     out
 }

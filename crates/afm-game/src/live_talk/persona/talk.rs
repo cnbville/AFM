@@ -216,7 +216,7 @@ pub fn say(g: &mut Game, id: u32, text: String) -> Reply {
     let played = Played::new(w, s);
     let p = parts_for(s, &played);
     let (card, keys) =
-        if group::is_group(s) { super::group::ear(w, s, &room, &text) } else { cards::ear(w, s, &room, &p, &text) };
+        if group::is_group(s) { super::group::ear(w, s, &room, &p, &text) } else { cards::ear(w, s, &room, &p, &text) };
     let body = card.text(&format!("{} ({})", crate::views::date_text(w.today), w.today));
     let req = ear::request(&body);
     if let Some(f) = g.ai.browser_fake() {
@@ -367,6 +367,9 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
                 ..Turn::default()
             };
             let mut vc2 = cards::voice(w, &s, &room, &conv.parts, &t2, &words, &keys);
+            // The room's verdict on what the line argued is his too (talk
+            // arguments lane WA4).
+            vc2.weighed = vc.weighed.clone();
             if let Some(r) = &read {
                 vc2.room = room_words(r);
             }
@@ -843,6 +846,10 @@ mod meetings_tests;
 #[cfg(test)]
 #[path = "weighed_tests.rs"]
 mod weighed_tests;
+
+#[cfg(test)]
+#[path = "weigh_yours_tests.rs"]
+mod weigh_yours_tests;
 
 #[cfg(test)]
 #[path = "wrap_tests.rs"]

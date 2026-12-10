@@ -291,11 +291,20 @@ impl Resolving for Conversation<'_> {
         // his own numbers back is fair, not a jab (`leverage::judge`). The
         // ear's reading is kept as the ear heard it.
         let lev = leverage::read(w, s, him);
+        // A room of your players (talk arguments lane WA4): what the room
+        // wants, as its card names it, and a hit the ear put on one man on
+        // one of them read on his own want of that kind.
+        let yours_room = crowd && s.is_some_and(claims::check::roster::room_of_yours);
+        let rw = if yours_room { weigh::room_wants(w, room, self.parts.wanting) } else { Vec::new() };
+        let heard: Vec<super::ear::Hit> = if yours_room {
+            reading.hits.iter().filter_map(|h| weigh::room_item(w, &rw, self.parts.wanting, h)).collect()
+        } else {
+            reading.hits.clone()
+        };
         // A hit on his family in the room is judged on the family's own
         // read (lane LV4): their son's case, in their words.
         let mut kin: Vec<(Them, Option<leverage::Leverage>)> = Vec::new();
-        let judged: Vec<super::ear::Hit> = reading
-            .hits
+        let judged: Vec<super::ear::Hit> = heard
             .iter()
             .map(|h| {
                 if h.on == him || !matches!(h.on, Them::Kin(..)) {
@@ -575,7 +584,22 @@ impl Resolving for Conversation<'_> {
                     if unseen {
                         unseen_lies += 1;
                     }
-                    if truth == Truth::False && !unseen {
+                    if truth == Truth::False && !unseen && yours_room {
+                        // Said to a room of your players, every man in it
+                        // knows it isn't so (talk arguments lane WA4): it
+                        // costs each of them what a move against the facts
+                        // costs, as one of the room.
+                        for x in super::crowd::listeners(room).filter(|x| matches!(x, Them::Player(_))) {
+                            let cost = claims::sheet::Basis::Against.trust_cost(f64::from(z(w, x, Trait::Ego)));
+                            t.hits.push(Sized {
+                                hit: super::ear::Hit { on: x, item: Item::Room, how: super::ear::How::Doubted },
+                                trust: -cost,
+                                mood: 0.0,
+                                faded: false,
+                            });
+                        }
+                        t.say.released.push(format!("The room knows that isn't true: {}.", folk::plain(&st.value)));
+                    } else if truth == Truth::False && !unseen {
                         // He knows it isn't so as you say it (lane 9's
                         // rule): it costs what a move against the facts
                         // costs, and it heats him up.
@@ -956,11 +980,31 @@ impl Resolving for Conversation<'_> {
             let sized = match (facet, s) {
                 (Facet::Recruit, Some(s)) => recruit::size(w, s, h, &wants, &open),
                 (Facet::HsCall, Some(s)) => hs_call::size(w, s, h),
+                // A man in a room on one of his own wants: his wants.
+                _ if yours_room && h.on != him && matches!(h.item, Item::Want(_)) => {
+                    hits::size(w, h, &self.parts.wanting.wants(w, h.on), &open)
+                }
                 _ => hits::size(w, h, &wants, &open),
             };
             if let Some(sz) = sized {
                 t.hits.push(sz);
             }
+        }
+        // Each argument in a line to your player or a room of your players,
+        // weighed on the want it speaks to (talk arguments, lane WA4), in
+        // place of the ear's warm words on it: part of the line's own hits
+        // (his day, the caps). Every one-on-one with a college player or a
+        // pro whose deal is open is also a money talk (`money_subject`): a
+        // stat point there still moves his number as NG3 built it (lane WA5
+        // moves that into the weighing), and here it counts on the want it
+        // was said for.
+        let mut reached: Vec<Vec<usize>> = Vec::new();
+        let to_yours = facet == Facet::Other;
+        if to_yours && yours_room {
+            reached = weigh::room(w, room, &rw, self.parts.wanting, &reading.acts, &open, first, &mut t);
+        } else if to_yours && s.and_then(|s| claims::truth::your_player(w, s)).is_some_and(|id| Them::Player(id) == him)
+        {
+            weigh::player(w, him, &reading.acts, &wants, &open, first, &mut t);
         }
         let sized = first..t.hits.len();
         // Each argument in a recruit's line, weighed on the want it speaks
@@ -1094,7 +1138,21 @@ impl Resolving for Conversation<'_> {
                 t.say.weighed.extend(words);
             }
             (Facet::HsCall, Some(_)) => {}
-            (_, Some(s)) => hits::cap(w, s, room, &mut t.hits),
+            (_, Some(s)) => {
+                hits::cap(w, s, room, &mut t.hits);
+                // Your player's or your room's arguments (lane WA4): how far
+                // each moved them, and the verdict for the voice.
+                if !t.argued.is_empty() {
+                    weigh::settle_yours(&mut t, &reached);
+                    let words = if yours_room {
+                        let men = super::crowd::listeners(room).filter(|x| matches!(x, Them::Player(_))).count();
+                        weigh::room_words(&rw, men, &reached, &t)
+                    } else {
+                        weigh::player_words(w, him, &wants, &t)
+                    };
+                    t.say.weighed.extend(words);
+                }
+            }
             _ => {}
         }
         // Someone in your building: inside what his meeting's chips can do

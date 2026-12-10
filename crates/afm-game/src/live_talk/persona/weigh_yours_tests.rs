@@ -1,0 +1,322 @@
+//! Talks that weigh what you say, lane WA4 (`docs/design/talk-arguments.md`):
+//! your players, one on one and in a room. A player knows his snaps, the
+//! chart, his own season and the team's, so a fact argued for one of his
+//! wants is true and he knows it, or a lie he catches. A true one counts
+//! more than the same warm words with nothing behind them; a lie reassures
+//! nothing and costs his trust (in a room, every man's); the same point
+//! again in the talk adds little; and the voice hears the verdict.
+
+use afm_engine::game::stats::{GameStats, StatLine};
+use afm_engine::world::folk::claims::{self, Stated, Truth};
+use afm_engine::world::folk::persona::Them;
+use afm_engine::world::folk::persona::ear::Item;
+use afm_engine::world::folk::persona::talk::store;
+use afm_engine::world::folk::{self, Team, seen};
+use afm_engine::world::program::ProgramSeason;
+use afm_engine::world::seat::SeatGame;
+use afm_engine::world::{Stage, World};
+use serde_json::{Value, json};
+
+use super::super::{ear::EAR, voice::VOICE};
+use super::tests::{ear, game, item_tag, ok, say, scene_of, talk, trust, voice};
+use crate::Game;
+
+/// A claim on the ear's form, said for one of his wants (item 1).
+fn argued(kind: &str, value: &str, want: &str) -> Value {
+    json!({ "act": "claim", "topic": "Nothing", "about": "", "claim": kind, "value": value, "speaks_to": want,
+        "deal": "none", "what": "", "when": "", "words": "" })
+}
+
+/// `n` of your games in the last weeks, with him on all 60 of his side's
+/// snaps (a start) and `line` as the rest of his line.
+fn games(g: &mut Game, him: u32, n: i32, line: &StatLine) {
+    let w = g.world.as_mut().unwrap();
+    let team = Team::seat(w).unwrap();
+    let Team::College(p) = team else { panic!("a college seat") };
+    let other = (0..w.programs.len()).find(|&k| k != p).unwrap();
+    let pos = w.people[folk::person(w, him).unwrap()].player.position;
+    let side = |l: &mut StatLine, n: u32| {
+        if seen::offense(pos) {
+            l.snaps_off = n;
+        } else {
+            l.snaps_def = n;
+        }
+    };
+    for k in 1..=n {
+        let mut stats = GameStats::default();
+        let mut mine = line.clone();
+        side(&mut mine, 60);
+        stats.players[0].insert(him, mine);
+        let mut mate = StatLine::default();
+        side(&mut mate, 60);
+        stats.players[0].insert(u32::MAX - 7, mate);
+        let date = w.today.add(-7 * k);
+        w.seat_games.push(SeatGame {
+            date,
+            level: team.games_level(),
+            teams: [p, other],
+            names: ["Us".into(), "Them".into()],
+            stats,
+            replay: Vec::new(),
+            marks: Vec::new(),
+            gone: Vec::new(),
+            spread: None,
+            talks: Default::default(),
+            whistle: None,
+            mine: Some(0),
+            hurt: Vec::new(),
+        });
+    }
+}
+
+/// Your program's last season on the record: `won`-`lost`.
+fn last_season(w: &mut World, won: u32, lost: u32) {
+    let Some(Team::College(p)) = Team::seat(w) else { panic!("a college seat") };
+    let year = w.year - 1;
+    w.programs[p].seasons.retain(|s| s.year != year);
+    w.programs[p].seasons.push(ProgramSeason {
+        year,
+        wins: won,
+        losses: lost,
+        conference_title: false,
+        national_title: false,
+        coach: None,
+        strength: 0.0,
+        totals: Default::default(),
+        conference_won: None,
+        conference: None,
+        division: None,
+        points: [0, 0],
+        share: None,
+    });
+}
+
+fn voice_card(f: &afm_ai::Fake) -> String {
+    super::n7_tests::last_cards(f).1
+}
+
+/// Every voice card sent after the first `from` calls: in a room, the man
+/// who answers first and the one who speaks up after him.
+fn voice_cards(f: &afm_ai::Fake, from: usize) -> String {
+    f.asked().iter().skip(from).filter(|r| r.label == VOICE).map(|r| r.user.clone()).collect::<Vec<_>>().join("\n")
+}
+
+/// Items 2 and 3, one on one: the same warm words on his want, alone, with
+/// a true fact he knows behind them, and with one he knows is false.
+#[test]
+fn a_true_fact_counts_more_than_the_words_alone_and_a_lie_reassures_nothing() {
+    let mut lifts = Vec::new();
+    for arm in ["words", "true", "lie"] {
+        let (mut g, f, him) = game(&format!("wa4-one-{arm}"), true);
+        let f = f.unwrap();
+        games(&mut g, him, 4, &StatLine::default());
+        let sid = talk(&mut g, him, "role");
+        let want = item_tag(&g, sid, "what he wants");
+        let acts = match arm {
+            "words" => vec![],
+            "true" => vec![argued("stat", "started all four games", &want)],
+            _ => vec![argued("stat", "started all eight games", &want)],
+        };
+        f.push(EAR, Ok(ear(acts, vec![json!({"on": "", "item": want, "how": "reassured"})], false)));
+        f.push(VOICE, Ok(voice("Appreciate that, Coach.", "")));
+        let before = trust(&g, him);
+        let v = say(&mut g, sid, "You've started every game for us. You're our guy.");
+        assert_eq!(v["state"], "done", "{v}");
+        lifts.push(trust(&g, him) - before);
+        let heard = v["heard"].as_str().unwrap_or_default().to_string();
+        let card = voice_card(&f);
+        match arm {
+            "words" => {
+                assert!(!heard.contains("argument") && !heard.contains("claim"), "{heard}");
+                assert!(!card.contains("The coach argued"), "{card}");
+            }
+            "true" => {
+                assert!(heard.contains("a true argument he knows"), "{heard}");
+                assert!(card.contains("The coach argued \"started all four games\", for your"), "{card}");
+                assert!(card.contains("True, and you know it"), "{card}");
+            }
+            _ => {
+                assert!(heard.contains("a claim he knows is false"), "{heard}");
+                assert!(card.contains("That isn't so, and you know it"), "{card}");
+            }
+        }
+    }
+    assert!(lifts[1] > lifts[0], "a true fact counts more than the words alone: {lifts:?}");
+    assert!(lifts[2] < 0.0, "a lie he caught reassures nothing and costs trust: {lifts:?}");
+}
+
+/// Item 3: a point already made in the talk adds little, and he says so.
+#[test]
+fn the_same_point_again_in_the_talk_is_one_he_has_heard() {
+    let (mut g, f, him) = game("wa4-again", true);
+    let f = f.unwrap();
+    games(&mut g, him, 4, &StatLine::default());
+    let sid = talk(&mut g, him, "role");
+    let want = item_tag(&g, sid, "what he wants");
+    let mut lifts = Vec::new();
+    for n in 0..2 {
+        f.push(EAR, Ok(ear(vec![argued("stat", "started all four games", &want)], vec![], false)));
+        f.push(VOICE, Ok(voice("Yes, Coach.", "")));
+        let before = trust(&g, him);
+        let v = say(&mut g, sid, "You've started all four games.");
+        assert_eq!(v["state"], "done", "{v}");
+        lifts.push(trust(&g, him) - before);
+        let heard = v["heard"].as_str().unwrap_or_default().to_string();
+        if n == 0 {
+            assert!(heard.contains("a true argument he knows"), "{heard}");
+        } else {
+            assert!(heard.contains("an argument he's heard from you already"), "{heard}");
+            let card = voice_card(&f);
+            assert!(card.contains("he has made that point to you already in this talk"), "{card}");
+        }
+    }
+    assert!(lifts[1] < lifts[0], "the second time counts less: {lifts:?}");
+}
+
+/// Item 2: what a player can check, as the game checks it. His own season
+/// and a teammate's from your games, your record out of season (last
+/// season's, which before this read false all spring), your titles.
+#[test]
+fn a_player_checks_his_season_your_record_and_your_titles() {
+    let (mut g, _, him) = game("wa4-checks", false);
+    let mut line = StatLine::default();
+    line.rec = 3;
+    line.targets = 5;
+    line.rec_yds = 40.0;
+    line.graded = 40;
+    // A season grade near 78 (`StatLine::grade`).
+    line.grade_sum = 7.0;
+    games(&mut g, him, 4, &line);
+    let sid = talk(&mut g, him, "role");
+    let w = g.world.as_mut().unwrap();
+    last_season(w, 10, 3);
+    let Some(Team::College(p)) = Team::seat(w) else { panic!() };
+    w.programs[p].conference_titles = 2;
+    let w = g.world.as_ref().unwrap();
+    let s = scene_of(&g, sid);
+    let check = |kind: &str, value: &str| {
+        claims::check::fact(w, &s, &Stated { kind: kind.into(), about: None, value: value.into(), want: None })
+    };
+    // His season: games and starts he counts exactly, catches within a
+    // tenth, a grade by its word.
+    assert_eq!(check("stat", "started four games"), Truth::True);
+    assert_eq!(check("stat", "started six games"), Truth::False);
+    assert_eq!(check("stat", "12 catches"), Truth::True);
+    assert_eq!(check("stat", "20 catches"), Truth::False);
+    assert_eq!(check("stat", "only 5 catches"), Truth::False, "said as a jab, under the real count");
+    assert_eq!(check("stat", "started four games and graded well"), Truth::True);
+    assert_eq!(check("stat", "started four games and graded poorly"), Truth::False);
+    // A team's number isn't his.
+    assert_eq!(check("stat", "we average 12 catches a game"), Truth::Unknown);
+    // Your record before the first game: last season's.
+    assert_eq!(check("record", "went 10-3 last season"), Truth::True);
+    assert_eq!(check("record", "10-3"), Truth::True);
+    assert_eq!(check("record", "went 12-1 last year"), Truth::False);
+    assert_eq!(check("record", "undefeated last season"), Truth::False);
+    // Your titles, the public record.
+    assert_eq!(check("record", "two conference titles"), Truth::True);
+    assert_eq!(check("record", "five conference titles"), Truth::False);
+    // A teammate's season, by name, said to another man of yours.
+    fill(g.world.as_mut().unwrap(), 1);
+    let mate = {
+        let w = g.world.as_ref().unwrap();
+        let Some(Team::College(p)) = Team::seat(w) else { panic!() };
+        w.people[*w.programs[p].roster.last().unwrap()].player.id
+    };
+    let other = talk(&mut g, mate, "role");
+    let w = g.world.as_ref().unwrap();
+    let s = scene_of(&g, other);
+    let about = |value: &str| Stated { kind: "stat".into(), about: Some(him), value: value.into(), want: None };
+    assert_eq!(claims::check::fact(w, &s, &about("12 catches")), Truth::True);
+    assert_eq!(claims::check::fact(w, &s, &about("20 catches")), Truth::False);
+}
+
+/// A room of your players: `n` more men at your program.
+fn fill(w: &mut World, n: usize) {
+    use afm_engine::player::PlayingTime;
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    w.add_class_aged(19);
+    let year = w.year;
+    let v: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(n).collect();
+    for (k, &i) in v.iter().enumerate() {
+        let q = &mut w.people[i];
+        q.stage = Stage::College;
+        q.college = Some(p);
+        q.class_of = year - 1 + (k % 4) as i32;
+        q.college_seasons = (3 - (k % 4)) as u32;
+        q.last_role = Some(if k % 3 == 0 { PlayingTime::Starter } else { PlayingTime::Backup });
+        q.trust = 0.5;
+        w.programs[p].roster.push(i);
+    }
+}
+
+/// Items 1 to 5 in a room: the room's card names what it wants, a true
+/// fact argued for one of them reaches the men who hold it on their own
+/// want, and a lie costs every man in the room.
+#[test]
+fn a_fact_to_the_team_reaches_the_men_who_want_it_and_a_lie_costs_every_man() {
+    for lie in [false, true] {
+        let (mut g, f, _) = game(if lie { "wa4-room-lie" } else { "wa4-room-true" }, true);
+        let f = f.unwrap();
+        fill(g.world.as_mut().unwrap(), 8);
+        last_season(g.world.as_mut().unwrap(), 10, 3);
+        let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+        ok(&mut g, "people_scene", json!({ "id": sid }));
+        let (tag, men) = {
+            let w = g.world.as_ref().unwrap();
+            let s = scene_of(&g, sid);
+            let room = super::room_of(w, &s);
+            let (c, k) = super::super::group::ear(w, &s, &room, &super::parts(), "");
+            let x =
+                c.items.iter().find(|i| i.text.starts_with("what they want:")).expect("the room's wants on its card");
+            let item = k.items.iter().find(|(t, _)| *t == x.tag).map(|(_, i)| i.clone());
+            assert_eq!(item, Some(Item::Want(0)), "the most held want first: {c:?}");
+            let men: Vec<u32> = room
+                .present
+                .iter()
+                .filter_map(|p| match p.who {
+                    Them::Player(id) => Some(id),
+                    _ => None,
+                })
+                .collect();
+            (x.tag.clone(), men)
+        };
+        assert!(men.len() >= 8, "{men:?}");
+        let value = if lie { "went undefeated last season" } else { "went 10-3 last season" };
+        f.push(
+            EAR,
+            Ok(ear(
+                vec![argued("record", value, &tag)],
+                vec![json!({"on": "p0", "item": "c0", "how": "reassured"})],
+                false,
+            )),
+        );
+        f.push(VOICE, Ok(voice("We hear you, Coach.", "")));
+        f.push(VOICE, Ok(voice("Yeah. We know.", "")));
+        let before: Vec<f32> = men.iter().map(|&id| trust(&g, id)).collect();
+        let asked = f.asked().len();
+        let v = say(&mut g, sid, "Last season we went 10-3. We know how to win here.");
+        assert_eq!(v["state"], "done", "{v}");
+        let after: Vec<f32> = men.iter().map(|&id| trust(&g, id)).collect();
+        let heard = v["heard"].as_str().unwrap_or_default().to_string();
+        let card = voice_cards(&f, asked);
+        assert!(card.contains(&format!("The coach argued to the room \"{value}\"")), "{card}");
+        let w = g.world.as_ref().unwrap();
+        let open = store::open(w, sid).expect("the talk is open");
+        let on_wants =
+            open.hits.iter().filter(|h| matches!(h.0, Them::Player(_)) && matches!(h.1, Item::Want(_))).count();
+        if lie {
+            assert!(heard.contains("a claim he knows is false"), "{heard}");
+            assert!(card.contains("every man here knows it"), "{card}");
+            assert_eq!(on_wants, 0, "a lie reassures nobody");
+            let fell = before.iter().zip(&after).filter(|(a, b)| b < a).count();
+            assert_eq!(fell, men.len(), "a lie to the room costs every man: {before:?} {after:?}");
+        } else {
+            assert!(heard.contains("a true argument he knows"), "{heard}");
+            assert!(card.contains("True, and the room knows it"), "{card}");
+            assert!(on_wants > 0, "the men who want it take it on their own want");
+            let rose = before.iter().zip(&after).filter(|(a, b)| b > a).count();
+            assert!(rose > 0, "{before:?} {after:?}");
+        }
+    }
+}

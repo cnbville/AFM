@@ -613,7 +613,9 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         coach_told: if group { Vec::new() } else { shared_words(w, him, true) },
         coach_life: if group { Vec::new() } else { afm_engine::world::folk::persona::home::your_life(w) },
         landed: if group { String::new() } else { landed(w, him, t, &wants_all) },
-        weighed: if group { Vec::new() } else { say.weighed.clone() },
+        // In a room of your players the room's verdict (talk arguments
+        // lane WA4), whoever answers for it; any other room's stays off.
+        weighed: if group && !claims::check::roster::room_of_yours(s) { Vec::new() } else { say.weighed.clone() },
         habits: afm_engine::world::folk::persona::speech::habits(w, him, &folk::scene::your_name(w)),
         openers: openers(s),
         settled: settled(w, s),
