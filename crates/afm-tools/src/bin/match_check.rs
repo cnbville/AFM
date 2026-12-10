@@ -11,7 +11,10 @@
 //! its teams are (realism audit item 6). On any teams: AFM_STARTERS=<points> prints the starters against
 //! the level's typical starter, AFM_TYPICAL=<spec> moves groups to him, and
 //! AFM_SEASONS=<games> reads the games as seasons (thousand-yard backs and
-//! receivers, the leaders, the Heisman voters' read). AFM_DOUBLES=1 counts
+//! receivers, the leaders, the Heisman voters' read). With a world's
+//! schedule, 0 games plays its every game once, a season (lane HS5; at `hs`
+//! each team's season margin spread as MaxPreps' read counts it, and
+//! AFM_HS_SCHED=world the world's own regular season). AFM_DOUBLES=1 counts
 //! double teams on the pass rush as ESPN does, with the plan's star and his
 //! line mates.
 
@@ -412,6 +415,9 @@ fn main() {
         _ => (synthetic_league(level, 32, seed), Vec::new()),
     };
     let pair = |g: usize| if sched.is_empty() { pair_of(g) } else { sched[g % sched.len()] };
+    // 0 games on a world's schedule: every game on it once, a season
+    // (lane HS5: each team's season margin needs all its games).
+    let games = if games == 0 && !sched.is_empty() { sched.len() } else { games };
     // AFM_DUMP=path writes the teams as a rosters file (the AFM_ROSTERS
     // format) and stops: with tools/rosters/export_rosters.py output it lets
     // a check swap one position group between test and world rosters.
@@ -518,6 +524,27 @@ fn main() {
             })
             .collect();
         println!("teams' starters overall by the size of the team dressed: {}", parts.join(" | "));
+        // Against its own schedule (lane HS5): each team's starters about
+        // its opponents' in the games played, the gaps its games are
+        // decided on.
+        if !sched.is_empty() {
+            let mut opp = vec![(0.0f64, 0.0f64); teams.len()];
+            for g in 0..games {
+                let (h, a) = pair(g);
+                opp[h].0 += q[a];
+                opp[h].1 += 1.0;
+                opp[a].0 += q[h];
+                opp[a].1 += 1.0;
+            }
+            let d: Vec<f64> =
+                (0..teams.len()).filter(|&t| opp[t].1 > 0.0).map(|t| q[t] - opp[t].0 / opp[t].1).collect();
+            let dm = d.iter().sum::<f64>() / d.len().max(1) as f64;
+            let dsd = (d.iter().map(|x| (x - dm).powi(2)).sum::<f64>() / d.len().max(1) as f64).sqrt();
+            println!(
+                "teams' starters overall against their opponents' in the games played: sd {dsd:.2} ({} teams)",
+                d.len()
+            );
+        }
         q.sort_by(|a, b| a.total_cmp(b));
         let m = q.iter().sum::<f64>() / q.len().max(1) as f64;
         let sd = (q.iter().map(|x| (x - m).powi(2)).sum::<f64>() / q.len().max(1) as f64).sqrt();
@@ -2813,6 +2840,7 @@ fn main() {
         }
     }
     if level == Level::HS {
+        hs_season_spread(&results, &pair, teams.len());
         hs_lines(&results);
         hs_kicks(&results);
     }
@@ -3379,6 +3407,58 @@ fn hs_real_sums(v: &Value) -> [f64; HS_LINE] {
 /// close games (8 or less, both teams) and every game (both teams). The
 /// drive ends are the ones MaxPreps can count (touchdowns, field goal
 /// tries, punts and giveaways); it keeps no drives.
+/// Each team's season as the read counts it (lane HS5, `hs_games.json`,
+/// `season_spread_11_man`: 56 random 11-player teams of MaxPreps' 2026
+/// season): the mean margin of its games, how far apart those stand from
+/// team to team, and that spread with a game's luck taken out (each team's
+/// games' variance over their number, averaged). Teams with 5 or more
+/// games, as the read keeps them.
+fn hs_season_spread(results: &[afm_engine::game::GameResult], pair: &dyn Fn(usize) -> (usize, usize), teams: usize) {
+    let mut by: Vec<Vec<f64>> = vec![Vec::new(); teams];
+    for (g, r) in results.iter().enumerate() {
+        let (h, a) = pair(g);
+        let m = (r.stats.score[0] - r.stats.score[1]) as f64;
+        by[h].push(m);
+        by[a].push(-m);
+    }
+    let season: Vec<(f64, f64)> = by
+        .iter()
+        .filter(|v| v.len() >= 5)
+        .map(|v| {
+            let n = v.len() as f64;
+            let mu = v.iter().sum::<f64>() / n;
+            (mu, v.iter().map(|x| (x - mu).powi(2)).sum::<f64>() / n / n)
+        })
+        .collect();
+    if season.len() < 3 {
+        return;
+    }
+    let n = season.len() as f64;
+    let mu = season.iter().map(|s| s.0).sum::<f64>() / n;
+    let seen = (season.iter().map(|s| (s.0 - mu).powi(2)).sum::<f64>() / n).sqrt();
+    let luck = season.iter().map(|s| s.1).sum::<f64>() / n;
+    let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/hs_games.json")).unwrap();
+    let rs = &real["season_spread_11_man"];
+    let games = by.iter().filter(|v| v.len() >= 5).map(|v| v.len()).sum::<usize>() as f64 / n;
+    println!(
+        "{:<28} {:>9.1} {:>9}",
+        "season margin sd (a team's)",
+        seen,
+        rs["season_margin_sd"].as_f64().map_or(String::new(), |x| format!("{x:.1}"))
+    );
+    println!(
+        "{:<28} {:>9.1} {:>9}",
+        "  with a game's luck out",
+        (seen * seen - luck).max(0.0).sqrt(),
+        rs["season_margin_sd_without_game_luck"].as_f64().map_or(String::new(), |x| format!("{x:.1}"))
+    );
+    println!(
+        "  ({} teams with 5 or more games, {games:.1} games each; a game's luck {:.1} a season)",
+        season.len(),
+        luck.sqrt()
+    );
+}
+
 fn hs_lines(results: &[afm_engine::game::GameResult]) {
     // Winners, losers, by 8 or less, 9 to 27, 28 or more, every game.
     let mut acc = [[0.0f64; HS_LINE]; 6];
