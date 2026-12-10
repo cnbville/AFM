@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.891", date: "10 Dec", title: "NFL front offices hear their coaches before free agency (logic lane L4) and 14 more",
+    notes: [
+      "The people in your building are now people you can stop for: a quick word with a player where you are costs none of your week's talk hours and slowly builds the bond.",
+      "Stopping for a moment at a stop opens a short talk on the spot, up to four lines, at no talk hour.",
+      "A check-in counts toward his bond, and showing up when something hard happened to him counts as being there.",
+      "A word about class can lift a struggling student's grades a little each term.",
+      "Players close to you drop by your office just to talk, and a player you keep walking past while you stop for his teammates slowly loses trust.",
+      "NFL front offices now listen to their coaches at the cutdown, so who makes the 53 reflects what the position coaches see, not only the GM's desk.",
+    ],
+  },
+  {
     v: "0.2.875", date: "10 Dec", title: "Refit the race odds for FBS quarterbacks and defensive backs (engine gaps item 28) and 4 more",
     notes: [
       "Press conferences, the boss's meetings and the parents' night now answer the question you were actually asked, across thousands more questions.",
