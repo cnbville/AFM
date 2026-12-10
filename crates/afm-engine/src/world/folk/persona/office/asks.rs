@@ -814,8 +814,14 @@ pub fn his_gives(w: &World, him: Them, k: WantKind) -> Vec<Give> {
         return Vec::new();
     }
     // A junior's post is year to year at the post's pay: he can ask for
-    // more money and nothing else (no title, no say in the scheme).
+    // more money and nothing else (no title, no say in the scheme), and
+    // nothing from a weak hand (leverage lane LV9).
     if !on_your_staff(w, c) {
+        let weak = super::super::talk::leverage::read(w, None, him)
+            .is_some_and(|l| l.hand == super::super::talk::leverage::Hand::Weak);
+        if weak {
+            return Vec::new();
+        }
         return match (k, crate::world::folk::staffing::junior_salary(w, c)) {
             (WantKind::Money, Some(s)) => vec![Give::Money((s * (1.0 + HIS_RAISE)).round())],
             _ => Vec::new(),

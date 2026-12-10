@@ -83,7 +83,7 @@ pub const MAX_POINTS: usize = 8;
 /// 2026-11-17, the landing read).
 pub const LANDED_SHARE: f32 = 0.5;
 /// Less than this on your case, either way, is no move at all.
-const MOVED: f32 = 1e-5;
+pub(super) const MOVED: f32 = 1e-5;
 
 /// How much a fair hard truth or a question you left unanswered costs a
 /// recruit's trust when your program is a clear step above every school
@@ -140,6 +140,11 @@ pub fn room(w: &World, s: &Scene) -> Option<Room> {
     let family = Present { who: fam, seat, speaks: true };
     let with_family = !decides_himself(w, &x);
     let (channel, present) = match (s.kind, x.at) {
+        // Whoever called is the one on the line (talk arguments, fixed along
+        // the way 4): a kid who decides for himself made the call, so the
+        // opening and every reply are his, under his name. Before, the
+        // opening came under his name and the replies under "his family".
+        (SceneKind::FamilyCall, _) if !with_family => (Channel::Phone, vec![him]),
         (SceneKind::FamilyCall, _) => (Channel::Through(fam), vec![him, family]),
         (_, Where::Message) => (Channel::Text, vec![him]),
         (_, Where::Call) => (Channel::Phone, vec![him]),
@@ -208,7 +213,7 @@ fn promise_words(w: &World, x: &With) -> Option<String> {
 
 /// The point a hit makes, if any: a point on his card, or your best point
 /// in the group of the want, or his family's (close to home).
-fn target(w: &World, s: &Scene, item: &Item, wants: &[Want]) -> Option<Typed> {
+pub(super) fn target(w: &World, s: &Scene, item: &Item, wants: &[Want]) -> Option<Typed> {
     match item {
         Item::Point(key) => pitch::typed_point(w, s, claims::Kind::from_key(key), None),
         Item::Want(k) => pitch::typed_point(w, s, None, group_of(wants.get(*k as usize)?.kind)),
@@ -218,7 +223,7 @@ fn target(w: &World, s: &Scene, item: &Item, wants: &[Want]) -> Option<Typed> {
 }
 
 /// The group a hit is about, when it has one.
-fn group_for(item: &Item, wants: &[Want]) -> Option<Group> {
+pub(super) fn group_for(item: &Item, wants: &[Want]) -> Option<Group> {
     match item {
         Item::Point(key) => claims::Kind::from_key(key).and_then(|k| k.group()),
         Item::Want(k) => wants.get(*k as usize).and_then(|x| group_of(x.kind)),
@@ -228,7 +233,7 @@ fn group_for(item: &Item, wants: &[Want]) -> Option<Group> {
 }
 
 /// Whether a person in the room hears for his case: him, or his family.
-fn on_case(x: &With, who: Them) -> bool {
+pub(super) fn on_case(x: &With, who: Them) -> bool {
     matches!(who, Them::Player(id) | Them::Kin(id, _) if id == x.id)
 }
 
@@ -244,7 +249,11 @@ pub fn size(w: &World, s: &Scene, h: &super::super::ear::Hit, wants: &[Want], op
     let ear = 0.6 + 0.8 * makeup::trust(w, h.on) as f32;
     let floor = case::POINT_RANGE.0 * x.scale;
     let pt = target(w, s, &h.item, wants);
-    let grouped = group_for(&h.item, wants).is_some();
+    // A jab at him or his people lands on his trust beside the argument,
+    // never as a point on a want (talk arguments item 4): a sting to his
+    // family was filed under close to home. A line about home itself (a
+    // hit on his want) is still a home point.
+    let grouped = group_for(&h.item, wants).is_some() && h.item != Item::Family;
     let ego = super::z(w, Them::Player(x.id), crate::player::Trait::Ego).max(0.0);
     let temper = super::z(w, Them::Player(x.id), crate::player::Trait::Temper).max(0.0);
     let (trust, lean) = match h.how {
@@ -252,6 +261,8 @@ pub fn size(w: &World, s: &Scene, h: &super::super::ear::Hit, wants: &[Want], op
         // prices its own pitch (`pitch`).
         How::Reassured | How::Respected | How::Staked => (0.0, pt.map_or(0.0, |p| p.lean)),
         How::Flattered => (0.0, pt.map_or(0.0, |p| FLATTER * p.lean)),
+        // A doubt about his people is a jab (item 4).
+        How::Doubted if h.item == Item::Family => (-0.02 * ear * eager(w, &x), 0.0),
         // A straight answer: no pull (applied as the chip's "be straight").
         How::Doubted | How::Pressed => (0.0, 0.0),
         How::Stung => (-0.02 * ear * eager(w, &x), if grouped { 0.5 * floor } else { 0.0 }),
@@ -330,7 +341,7 @@ fn kept(w: &World, s: &Scene, hits: &[Sized], wants: &[Want]) -> Option<(Typed, 
 /// straight"): his doubt on something in a group, with exchanges left.
 /// The group, and the point when the line named one.
 fn straight(w: &World, s: &Scene, hits: &[Sized], wants: &[Want]) -> Option<(Group, Option<claims::Kind>)> {
-    let h = hits.iter().find(|h| h.hit.how == How::Doubted)?;
+    let h = hits.iter().find(|h| h.hit.how == How::Doubted && h.hit.item != Item::Family)?;
     let g = group_for(&h.hit.item, wants)?;
     if pitch::exchanges_left(w, s) == 0 {
         return None;
@@ -439,62 +450,14 @@ pub fn landing(w: &World, s: &Scene, room: &Room, reading: &Reading, hits: &[Siz
     Landing::Nothing
 }
 
-/// How he takes the point that landed, in words for the voice: his own
-/// words, quoted, or his family's (`family`, their name) when they do the
-/// talking. "He says that's exactly what he's looking for" came back as
-/// "He's exactly what I'm looking for", "He says that point doesn't matter
-/// much to him" as "you're right that it doesn't matter much to me", and
-/// with his parents answering, as "Andrew says... 'That doesn't matter
-/// much to me'" (the talks audit, 2026-11-16).
-pub fn reaction_words(ev: Ev, family: Option<&str>) -> String {
-    let (says, are, looking, me, believe) = match family {
-        Some(f) => {
-            let many = f.ends_with("parents");
-            (
-                format!("{f} {}", if many { "say" } else { "says" }),
-                format!("{f} {}", if many { "are" } else { "is" }),
-                "we're",
-                "us",
-                "we don't",
-            )
-        }
-        None => ("He says".to_string(), "He's".to_string(), "I'm", "me", "I don't"),
-    };
-    match ev {
-        // "Came for" on a call read as the coach's reason for calling ("that's
-        // what you came for, right?", the talks audit, 2026-11-16).
-        Ev::TookWell => format!("{says}: \"That's exactly what {looking} looking for.\""),
-        Ev::Polite => format!("{are} polite about it, no more."),
-        // "It isn't his thing" came back as "football's not really his thing
-        // to talk about" (the talks audit, 2026-11-16).
-        Ev::Cool => format!("{says}: \"That doesn't matter much to {me}.\""),
-        Ev::Doubted => format!("{says}: \"That matters to {me}, but {believe} believe you can back it up.\""),
-        _ => String::new(),
-    }
-}
-
-/// What the voice may say about the point the line made (after `cap`);
-/// `family` is his family's name when they answer the line, and `pitched`
-/// whether the line made a point at all (a question or an invite doesn't).
-pub fn released(
-    w: &World,
-    s: &Scene,
-    hits: &[Sized],
-    wants: &[Want],
-    family: Option<&str>,
-    pitched: bool,
-) -> Vec<String> {
+/// What the voice may say about the talk's points (after `cap`): only that
+/// his case is heard for today once the talk's exchanges are spent. How he
+/// takes a point is the weighing's (`weigh::words`), in his terms with its
+/// reason: before, the voice was handed stock lines ("That doesn't matter
+/// much to me", "That's exactly what I'm looking for") and said them even
+/// when they didn't fit (talk arguments item 5).
+pub fn released(w: &World, s: &Scene, hits: &[Sized]) -> Vec<String> {
     let mut out = Vec::new();
-    if pitched
-        && let Some(h) = hits.iter().find(|h| h.mood != 0.0)
-        && let Some(p) = target(w, s, &h.hit.item, wants)
-        && let Some(ev) = pitch::typed_reaction(w, s, &p, h.mood)
-    {
-        let words = reaction_words(ev, family);
-        if !words.is_empty() {
-            out.push(words);
-        }
-    }
     if pitch::exchanges_left(w, s) == 0
         && hits.iter().any(|h| matches!(h.hit.how, How::Reassured | How::Respected | How::Staked))
     {
@@ -515,37 +478,71 @@ pub fn standing_promise(x: &With, facts: &[Stated]) -> Option<PromiseRead> {
     Some(PromiseRead { kind: kind.into(), claim: Some(f.clone()), ..PromiseRead::default() })
 }
 
-/// How a promise lands, for the voice, before it's made: his own words,
-/// quoted, or his family's (`family`, their name) when they do the
-/// talking. "They've heard promises before. They aren't sure they believe
-/// yours." came back word for word from his parents (the talks audit,
-/// 2026-11-16).
-pub fn promise_released(w: &World, s: &Scene, p: &PromiseRead, family: Option<&str>) -> String {
+/// The belief past which his reason is what made him believe you, and
+/// under which it is what holds him back (the words only; the promise's
+/// size is the promise layer's). Proposed, not confirmed.
+const DOUBT_PARTS: (f64, f64, f64, f64) = (0.6, 0.5, 0.8, 0.95);
+
+/// How he takes a promise as you make it, in his terms with its reason,
+/// for the voice (talk arguments item 5): before, the voice was handed
+/// "I've heard promises before. I'm not sure I believe yours." and said it
+/// almost word for word (Andreas Jones's family call, 2026-12-06).
+pub fn promise_weighed(w: &World, s: &Scene, p: &PromiseRead) -> String {
     if !pitch::can_promise_now(w, s) {
-        return "You've made him a promise already, or your offer isn't out: this one adds nothing.".into();
+        return "The coach made you a promise: he has made you one already, or his offer isn't out, so this one adds nothing".into();
     }
-    let (says, takes, we, have, are) = match family {
-        Some(f) => {
-            let many = f.ends_with("parents");
-            (
-                format!("{f} {}", if many { "say" } else { "says" }),
-                format!("{f} {}", if many { "take" } else { "takes" }),
-                "we",
-                "We've",
-                "We're",
-            )
-        }
-        None => ("He says".to_string(), "He takes".to_string(), "I", "I've", "I'm"),
+    let Some(x) = with(w, s) else { return String::new() };
+    let pos = w.people[x.i].player.position;
+    let yours = |k: pledge::Kind| match k {
+        pledge::Kind::Usage => "how he'd use you".to_string(),
+        _ => k.words(pos).replace("his ", "your ").replace("he'd", "you'd"),
     };
-    let we_cap = if we == "I" { "I" } else { "We" };
-    match pitch::promise_belief(w, s, &p.kind) {
-        Some(b) if b >= pledge::BELIEVES => {
-            format!("{says}: \"{we_cap} believe you. That's what {we} wanted to hear.\"")
+    if let Some((k, parts)) = pitch::promise_parts(w, s, &p.kind) {
+        let what = yours(k);
+        let (trust, record, likely, past) = DOUBT_PARTS;
+        if parts.belief() >= pledge::BELIEVES {
+            let why = if parts.trust >= trust {
+                "you trust him"
+            } else if parts.record >= record {
+                "his staff has a name for keeping its word"
+            } else if parts.likely >= likely {
+                "it fits what you can see of the room at your spot"
+            } else {
+                "it's what you wanted to hear"
+            };
+            return format!("The coach promised you {what}. You believe him: {why}");
         }
-        Some(_) => format!("{says}: \"{have} heard promises before. {are} not sure {we} believe yours.\""),
-        None if p.kind == "usage" && p.usage.is_some() => format!("{takes} in how you'd use him."),
-        None => "That isn't a promise this talk can make.".into(),
+        // What holds him back most, by how far each part falls short.
+        let short = [
+            (trust - parts.trust, "you don't know him well enough yet to take his word"),
+            (record - parts.record, "his staff hasn't shown you it keeps its word"),
+            (likely - parts.likely, "from what you can see of the room at your spot, it doesn't look likely"),
+            (past - parts.past, "you've been let down by promises before"),
+        ];
+        let why = short
+            .iter()
+            .filter(|x| x.0 > 0.0)
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map_or("schools have made you promises before", |x| x.1);
+        return format!("The coach promised you {what}. You don't fully believe it yet: {why}");
     }
+    let what = if matches!(p.kind.as_str(), "start" | "ahead_of") { "a starting job" } else { "a real role" };
+    match pitch::promise_belief(w, s, &p.kind) {
+        Some(b) if b >= pledge::BELIEVES => format!("The coach promised you {what}. You believe him"),
+        Some(_) => {
+            format!("The coach promised you {what}. You don't fully believe it yet: you'll believe it when you see it")
+        }
+        None if p.kind == "usage" && p.usage.is_some() => "The coach told you how he'd use you: you take it in".into(),
+        None => "The coach promised you something this talk can't hold him to: it counts for nothing".into(),
+    }
+}
+
+/// Whether a promise said to a recruit is one this talk makes (`apply`
+/// makes it through `pitch::promise_typed`): your offer is out, his case
+/// holds none, and it is a kind the desk can hold you to.
+pub fn promise_counts(w: &World, s: &Scene, p: &PromiseRead) -> bool {
+    pitch::can_promise_now(w, s)
+        && (pitch::promise_belief(w, s, &p.kind).is_some() || (p.kind == "usage" && p.usage.is_some()))
 }
 
 /// Whether he'd do what you ask, where the recruiting desk decides it:

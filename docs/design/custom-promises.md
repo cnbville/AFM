@@ -224,6 +224,17 @@ Cain's go 2026-12-09 ("start with PW1-PW5"). Code in `crates/afm-engine/src/worl
 9. **The warnings** name at most four promises, then how many more; firing the coach who installed a system a promise names says "may break".
 10. **His answer in the meeting** uses the bank's `talk.reply.promise` parts (his family's `parents.reply.promise`) with plain lines in code until PW5.
 
+## 18. PW3, built (2026-12-10)
+
+Built under Cain's proxy (his go 2026-12-09, "start with PW1-PW5"). Code in `crates/afm-engine/src/world/folk/parts/built.rs`; how it works in `docs/reference/how-it-works/people.md`, "The built kinds on the catalogue"; tests in `tests/built_promises.rs`. The picks below are Claude's, proposed, not confirmed:
+
+1. **Nine new facts** for the built kinds the first catalogue lacked: more touches, his place, a transfer's role, a recruit's signing promise, help your club signs, your word on his work, a pro contract, a booster's want and a raise (codes 21-29). The rest reuse PW1's facts: a start, snaps, his position, how you'll use him, the draft, a captaincy, that you'd stay, a college man's money. The nine are made only by their own talks, not on the builder.
+2. **Each kind keeps its own judge as its fact's reader**, as section 11 says: a kind over his games reads P1's terms (who he's ahead of, his condition, the injury rule); a captaincy reads the room's vote and his condition; the rest read on their day through the parts' own judge. Its window and day are P1's.
+3. **The same results**: the test plays every built kind through the new door and P1's old door (frozen in the test) at a college and an NFL club, on the day they're said, after games and after moves, cuts and transfers, and every verdict and every "holds today" matches. Costs stay P1's for the built kinds. Blame by who controls the fact and how much he cares still apply only to promises in your own words, so no result changes; whether the built kinds should read them too is in `GAPS.md` for Cain.
+4. **Two readers made one**: the draft fact reads the built draft rule for every promise (void if another club took him before your first chance by that round, or he went back to school; Cain 2026-11-15), and his position holds only while he's on your team, as the built kind always read it.
+5. **The college money promise**: what the school pays him in the money year that starts next July, judged the day after it starts, kept at 1.1 times what he had when you said it or more (`MONEY_RAISE`), or any pay at all if he had none. A save from before carries no mark, so its old money promises read any pay as kept. A pro's contract talk is unchanged.
+6. **A man done playing holds you to nothing** and counts as kept, as P1 always judged it (not changed here).
+
 ## 16. Sources
 
 - On3, every FBS coordinator change in 2022-23 (63 offensive, 42 defensive): https://www.on3.com/news/coaching-carousel-complete-list-fbs-coordinator-changes-2022-23
