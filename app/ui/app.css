@@ -334,6 +334,8 @@ tr.l7-best td b { color: var(--gold, #c9a227); }
 .overlay .box.ask { width: min(460px, calc(100vw - 48px)); }
 .overlay .box.ask input, .overlay .box.ask textarea { border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg); border-radius: 12px; padding: 10px 12px; font: inherit; resize: vertical; }
 .ask-actions { display: flex; justify-content: flex-end; gap: 10px; }
+/* A promise the move would break (custom promises PW1). */
+.overlay .box.ask .sub.word { color: var(--live); }
 .pool .overmsg { color: var(--live); font-weight: 600; }
 
 @media (max-width: 1100px) { .grid2, .grid3 { grid-template-columns: 1fr; } }

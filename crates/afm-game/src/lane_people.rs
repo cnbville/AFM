@@ -30,7 +30,7 @@ use crate::{Game, Reply};
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 41] = [
+const COMMANDS: [&str; 45] = [
     "people_agenda",
     "people_sitdown",
     "people_reference",
@@ -72,6 +72,10 @@ const COMMANDS: [&str; 41] = [
     "people_log",
     "people_takeover",
     "people_promise_plan",
+    "people_promise_facts",
+    "people_promise_preview",
+    "people_promise_make",
+    "people_promise_tell",
 ];
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
@@ -88,6 +92,34 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let off = args.get("off").and_then(Value::as_bool).unwrap_or(true);
             folk::usage::set_off(w, k, off)?;
             Ok(agenda(w))
+        })(),
+        // Promises in your own words (custom promises PW1): what you can
+        // give your word on to the man across from you in an open meeting
+        // (`id`, the meeting), a draft's confirm card, the promise made and
+        // said in the meeting, and telling him (or his family) the real
+        // reason before one breaks (`index` in the agenda's promises).
+        "people_promise_facts" => (|| {
+            let c = word_to(w, args)?;
+            Ok(promise_facts(w, &c))
+        })(),
+        "people_promise_preview" => (|| {
+            let c = word_to(w, args)?;
+            Ok(json!(folk::parts::preview(w, &c, &draft(args))?))
+        })(),
+        "people_promise_make" => (|| {
+            let id = num(args, "id")? as u32;
+            let c = word_to(w, args)?;
+            let k = folk::parts::make(w, &c, &draft(args))?;
+            folk::parts::in_scene(w, id, k);
+            scene(w, id)
+        })(),
+        "people_promise_tell" => (|| {
+            let k = num(args, "index")? as usize;
+            let family = args.get("family").and_then(Value::as_bool).unwrap_or(false);
+            let told = folk::parts::tell(w, k, family)?;
+            let mut v = agenda(w);
+            v["told"] = json!(told);
+            Ok(v)
         })(),
         "people_scene" => num(args, "id").and_then(|id| scene(w, id as u32)),
         // Live talks v3, lane N5c: a sit-down with someone in your building
@@ -522,6 +554,61 @@ fn scene_brief(w: &World, s: &Scene) -> Value {
 }
 
 /// One scene, opened when you look at it.
+/// Who you give your word to in an open meeting of today's (`id`).
+fn word_to(w: &World, args: &Value) -> Result<folk::parts::Ctx, String> {
+    let id = num(args, "id")? as u32;
+    let open = w.folk.scenes.iter().any(|s| s.id == id && !s.done && s.date <= w.today);
+    open.then(|| folk::parts::Ctx::of_scene(w, id))
+        .flatten()
+        .ok_or_else(|| "There's nobody here to give your word to.".to_string())
+}
+
+/// A promise as the builder sends it: the fact's code (0, vague words),
+/// the coach it's about, its argument, mark, number and span, his side,
+/// in writing, in public and your own words.
+fn draft(args: &Value) -> folk::parts::Draft {
+    let n = |k: &str| {
+        args.get(k).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))).unwrap_or(0.0)
+    };
+    let b = |k: &str| args.get(k).and_then(Value::as_bool).unwrap_or(false);
+    folk::parts::Draft {
+        fact: n("fact") as u16,
+        about: n("about") as u32,
+        arg: n("arg") as u16,
+        mark: n("mark") as u8,
+        n: n("n") as f32,
+        span: n("span") as u8,
+        side: n("side") as u16,
+        written: b("written"),
+        public: b("public"),
+        words: args.get("words").and_then(Value::as_str).unwrap_or("").to_string(),
+    }
+}
+
+/// The builder's choices for the man across from you: every fact that fits
+/// him at your seat with its marks, arguments, number and spans, his side's
+/// choices, and whether vague words (a promise of care) are open.
+fn promise_facts(w: &World, c: &folk::parts::Ctx) -> Value {
+    let name = match c.to {
+        PromiseTo::Player(id) => folk::person(w, id).map_or_else(|| "him".into(), |i| w.people[i].name.clone()),
+        PromiseTo::Coach(k) => w.coaches.get(k).map_or_else(|| "him".into(), |x| x.name.clone()),
+        PromiseTo::Cast(..) => "them".into(),
+    };
+    let player = matches!(c.to, PromiseTo::Player(_));
+    let sides: Vec<Value> = folk::parts::catalogue::sides(w, c)
+        .into_iter()
+        .map(|(code, name)| json!({ "code": code, "name": name }))
+        .collect();
+    json!({
+        "to": name,
+        "family": c.family,
+        "care": player,
+        "facts": folk::parts::catalogue::offers(w, c),
+        "sides": sides,
+        "wordsMax": folk::parts::WORDS_MAX,
+    })
+}
+
 fn scene(w: &mut World, id: u32) -> Reply {
     // A meeting set for a later day stays closed until its day.
     let future = w.folk.scenes.iter().find(|s| s.id == id).is_some_and(|s| s.date > w.today && !s.opened);
@@ -605,6 +692,15 @@ fn scene(w: &mut World, id: u32) -> Reply {
         v["kindName"] = json!(g.name());
         v["ground"] = crate::lane_groundweek::scene_part(w, &s);
     }
+    // You can give your word to the man across from you (custom promises
+    // PW1): a player, or a coach on your staff with something to promise.
+    v["promise"] = json!(
+        !future
+            && !s.done
+            && folk::parts::Ctx::of_scene(w, s.id).is_some_and(|c| {
+                matches!(c.to, PromiseTo::Player(_)) || !folk::parts::catalogue::offers(w, &c).is_empty()
+            })
+    );
     v["step"] = json!(s.step);
     v["hours"] = json!(talks::hours_left(w));
     v["team"] = s.team.map_or(Value::Null, |t| team_json(w, t));
@@ -750,6 +846,27 @@ fn promise_row(
         "index": k, "who": p.who, "what": p.words(), "made": date_text(p.made), "due": date_text(p.due),
         "kept": p.kept, "quiet": p.quiet(), "public": p.public, "plan": plan, "portal": portal,
     });
+    // A promise in your own words (custom promises PW1): what you said.
+    if let Some(sh) = p.shape.as_deref() {
+        v["words"] = json!(sh.words);
+    }
+    // The real reason, while it's open: what your staff found on him since
+    // your word, which you can tell him (and his family, when they heard
+    // it) before it breaks.
+    if p.kept.is_none()
+        && let PromiseTo::Player(id) = p.to
+        && let Some(i) = folk::person(w, id)
+    {
+        let found = folk::parts::reasons::found(w, i, p.made, w.today);
+        if found.any() {
+            let told = p.shape.as_deref().map_or(0, |s| s.told);
+            v["reason"] = json!({
+                "words": found.words,
+                "him": told & folk::parts::TOLD_HIM != 0,
+                "family": p.shape.as_deref().map(|s| s.family.then_some(told & folk::parts::TOLD_FAMILY != 0)),
+            });
+        }
+    }
     let state = if p.kept.is_none() {
         let s = folk::promise::standing(w, p);
         v["state"] = json!(s.state.key());
