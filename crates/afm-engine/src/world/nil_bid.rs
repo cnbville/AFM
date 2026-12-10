@@ -170,27 +170,6 @@ impl ShareBars {
         (!b.is_empty()).then(|| b[b.len() / 2] as f64)
     }
 
-    /// The share of the level's starters at `pos` a man at `play`
-    /// outplays: the k-th best of n sits at (k + 0.5) / n, linear between
-    /// two of them, 0 under the worst and 1 over the best. Half with no
-    /// starter to read him against.
-    pub fn outplays(&self, l: usize, pos: Position, play: f64) -> f64 {
-        let b = &self.play[l.min(3)][pos.index()];
-        let n = b.len();
-        if n == 0 {
-            return 0.5;
-        }
-        let hi = b.partition_point(|&x| x as f64 <= play);
-        if hi == 0 {
-            return 0.0;
-        }
-        let under = b[hi - 1] as f64;
-        if hi == n {
-            return if play > under { 1.0 } else { (n as f64 - 0.5) / n as f64 };
-        }
-        (hi as f64 - 0.5 + (play - under) / (b[hi] as f64 - under)) / n as f64
-    }
-
     /// Money level `l`'s lift over its division at `pos`, as the bars read
     /// it (`recruiting::bid_lifts`' form): the median play of the level's
     /// starters less the median of all FBS starters, for the Power 4 and

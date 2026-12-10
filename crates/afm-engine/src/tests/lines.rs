@@ -93,6 +93,16 @@ const FACTS: &str = concat!(
     // season before you, a family's complaint and what it sees, the day
     "game next_when next_place next_rival season_was ahead_when last_year why_left complaint with group snaps ",
     "starts seen penalty stakes playoff seniors hurt ",
+    // your record with kids rated like him after your picks at his position
+    // (pitch.rs `developed_words`, lane DL9)
+    "low_words stars_line alone_words ",
+    // a teller names the projection (ground/projection.rs, lane DL1): where
+    // the kid plays, this year's growth, his weight now and what his frame
+    // carries
+    "where grew now then ",
+    // leverage (lane LV1): a record he can stand on, and whether other jobs
+    // are calling (claims/rooms.rs `Unit::fill`, takeover.rs)
+    "winning market ",
 );
 
 /// The parts the code asks for (talks, press, boss, rules, staffing,
@@ -129,7 +139,7 @@ fn asked() -> Vec<String> {
         v.push(format!("press.q.{q}"));
     }
     // The open topics are asked by angle, each with your answers in its own
-    // words (`press::angles_of`).
+    // words (`Pen::ask`, `press::picks_of`).
     for (q, angles) in [
         ("vision", &["expect", "timeline", "rival", "believe", "identity", "bosses"][..]),
         ("oldcoach", &["legacy", "keep", "contact", "critique", "loyal"][..]),
@@ -419,6 +429,12 @@ fn asked() -> Vec<String> {
     }
     v.push("ground.eye.learns_low".into());
     v.push("ground.eye.knack_low".into());
+    // Your record with kids rated like him (pitch.rs, lane DL9).
+    v.push("recruit.pitch.developed".into());
+    v.push("recruit.pitch.developed.alone".into());
+    // A teller names the projection (lane DL1, ground.txt): the openers and
+    // every reason.
+    v.extend(crate::world::ground::projection::PARTS.iter().map(|k| k.to_string()));
     v
 }
 
@@ -963,6 +979,44 @@ fn held_lines_come_back_when_a_fact_backs_them() {
     assert!(back >= 300, "setting the facts brings back the held lines ({back})");
 }
 
+#[test]
+fn a_losing_record_is_never_a_line_he_stands_on() {
+    // A holdover's pitch and record (leverage lane LV1): on a 9-16 run with
+    // his unit poor and no other job calling, never "I'll stand on that",
+    // "the work speaks for itself" or calls nobody made (Cain 2026-12-09);
+    // on a winning record, never "I know what that says".
+    let who = Speaker { key: 3, tags: vec!["coach", "college", "climber", "calm", "young", "loyal"] };
+    let all = |key: &str, f: &Facts| -> HashSet<String> {
+        let mut p = Pen::on(1, Date::ymd(2026, 12, 10), Vec::new());
+        (0..bank().versions(key).len() * 40).filter_map(|_| p.part(key, &who, f)).collect()
+    };
+    let base = || Facts::new().with("role", "defensive coordinator").with("old_last", "Hayes");
+    let losing = base().with("record", "9-16").with("winning", "no").with("form", "poor");
+    let record = all("takeover.holdover.record", &losing);
+    assert!(record.len() >= 4, "{record:?}");
+    for x in &record {
+        assert!(!x.contains("stand on that") && !x.contains("Judge me on") && !x.contains("Look at the record"), "{x}");
+        assert!(!x.contains("see it through"), "{x}");
+    }
+    let pitch = all("takeover.holdover.pitch", &losing);
+    for x in &pitch {
+        assert!(!x.contains("couple of calls") && !x.contains("speaks for itself"), "{x}");
+        assert!(!x.contains("more this spring than anybody"), "{x}");
+    }
+    // Calls only when the market truly wants him.
+    let wanted = base().with("record", "9-16").with("winning", "no").with("market", "wanted");
+    assert!(all("takeover.holdover.pitch", &wanted).iter().any(|x| x.contains("couple of calls")));
+    let winning = base().with("record", "19-7").with("winning", "yes").with("form", "good");
+    let record = all("takeover.holdover.record", &winning);
+    assert!(record.iter().any(|x| x.contains("stand on that") || x.contains("Judge me on")), "{record:?}");
+    for x in &record {
+        assert!(
+            !x.contains("I know what that says") && !x.contains("dress that up") && !x.contains("I own that"),
+            "{x}"
+        );
+    }
+}
+
 fn player(key: u64, tags: &[&'static str]) -> Speaker {
     let mut t: Vec<&'static str> = vec!["player", "social", "modern", "nil"];
     t.extend_from_slice(tags);
@@ -1200,4 +1254,99 @@ fn a_season_of_talks_counts_its_repeats() {
     assert!(talks > 1500);
     // The rest holds for every man at full use.
     assert!(forced * 200 <= parts, "{forced} of {parts} parts came back to the same man inside a season");
+}
+
+/// Every asking part's angles with the picks the scene offers
+/// (`press::picks_of`, `boss.rs`, `takeover::parents_open`).
+const ASKING: &[(&str, &str, &[&str])] = &[
+    ("press.q.vision", "press.a.vision", &["0", "1", "2"]),
+    ("press.q.oldcoach", "press.a.oldcoach", &["0", "1"]),
+    ("press.q.recruiting", "press.a.recruiting", &["0", "1"]),
+    ("press.q.rival", "press.a.rival", &["0", "1"]),
+    ("press.q.hotseat", "press.a.hotseat", &["0", "1", "2"]),
+    ("press.q.battle", "press.a.battle", &["0", "1", "2"]),
+    ("press.q.lastgame", "press.a.lastgame", &["w0", "w1", "l0", "l1", "l2"]),
+    ("press.q.injury", "press.a.injury", &["0", "1"]),
+    ("press.q.player", "press.a.player", &["0", "1", "2"]),
+    ("press.q.trouble", "press.a.trouble", &["0", "1", "2"]),
+    ("parents.playing_time", "parents.a.playing_time", &["0", "1", "2"]),
+    ("boss.mid.open", "boss.a.mid", &["30", "31", "32"]),
+    ("boss.review.bad", "boss.a.review", &["50", "51", "52"]),
+    ("boss.review.good", "boss.a.review", &["50", "51", "52"]),
+    ("boss.review.mixed", "boss.a.review", &["50", "51", "52"]),
+    ("boss.goals.open", "boss.a.goals", &["20", "21", "22"]),
+    ("boss.goals.point", "boss.a.goals", &["20", "21", "22"]),
+];
+
+/// Every question is answered in its own words (logic lane L5): each
+/// angle a part is asked from has words for every pick the scene offers,
+/// a loss's picks only where its questions can follow a loss, and none of
+/// the questions set aside on 2026-11-28 is left without answers.
+#[test]
+fn every_angle_answers_each_pick() {
+    let b = bank();
+    let mut bad: Vec<String> = Vec::new();
+    let mut asked = 0;
+    for (part, answers, picks) in ASKING {
+        for a in b.angles(part, answers) {
+            let qs = b.versions(&format!("{part}.{a}"));
+            asked += qs.len();
+            let won_only = qs.iter().all(|v| v.4.contains(&"result"));
+            for p in *picks {
+                let said = b.versions(&format!("{answers}.{a}.{p}"));
+                // Words that look back on camp or spring are held until it
+                // opens, which would leave the pick its topic's plain words.
+                if said.iter().any(|v| v.2.iter().any(|t| t == "precamp" || t == "prespring")) {
+                    bad.push(format!("{answers}.{a}.{p}: held until camp or spring"));
+                }
+                let n = said.len();
+                let loss = p.starts_with('l');
+                if n == 0 && !(loss && won_only) {
+                    bad.push(format!("{answers}.{a}.{p}"));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} picks with no words, first: {:?}", bad.len(), &bad[..bad.len().min(20)]);
+    assert!(asked >= 4_500, "the angles hold {asked} questions");
+}
+
+/// A part and its angles are asked as often as the questions they hold,
+/// and a question from an angle comes with its answers.
+#[test]
+fn a_question_comes_with_its_answers() {
+    let b = bank();
+    let who = Speaker { key: 3, tags: vec!["writer", "college"] };
+    let you = Speaker { key: 0, tags: vec!["you", "college"] };
+    let f = Facts::new().with("player", "Marcus Hill").with("town", "Athens").with("team", "Georgia");
+    let mut pen = Pen::loose(41);
+    let (mut own, mut angled) = (0, 0);
+    for _ in 0..600 {
+        let (line, angle) = pen.ask("press.q.player", "press.a.player", &who, &f).expect("a question");
+        assert!(!line.is_empty());
+        match angle {
+            None => own += 1,
+            Some(a) => {
+                angled += 1;
+                for p in ["0", "1", "2"] {
+                    let x = pen.answer("press.a.player", Some(&a), p, &you, &f);
+                    assert!(x.is_some_and(|x| !x.contains('{')), "{a} pick {p}");
+                }
+            }
+        }
+    }
+    let plain = b.fitting("press.q.player", &who, &f) as f64;
+    let all = plain
+        + b.angles("press.q.player", "press.a.player")
+            .iter()
+            .map(|a| b.fitting(&format!("press.q.player.{a}"), &who, &f) as f64)
+            .sum::<f64>();
+    let share = own as f64 / 600.0;
+    assert!(
+        (share - plain / all).abs() < 0.08,
+        "own questions {share:.2} of asks, {:.2} of the questions",
+        plain / all
+    );
+    assert!(angled > 0 && own > 0);
+    assert_eq!(pen.answer("press.a.player", None, "0", &you, &f), None);
 }

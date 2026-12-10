@@ -1908,7 +1908,7 @@ pub const HELPER_REACH: f64 = 1.6;
 const BLOCK_BEND: f64 = 20.0;
 
 /// The edge as a block reads it (`BLOCK_BEND`).
-fn bend(edge: f64) -> f64 {
+pub(crate) fn bend(edge: f64) -> f64 {
     edge.signum() * BLOCK_BEND * (1.0 + edge.abs() / BLOCK_BEND).ln()
 }
 
@@ -1941,14 +1941,20 @@ const SHED_RUNNER: f64 = 1.0;
 /// more in the box (real 3.40; proposed, not confirmed). Past -0.75 it
 /// barely moves: -0.8 gave 4.44 and -0.7 4.40 with `SHED_RUNNER` at 1.
 const RUN_BLOCK_START: f64 = -0.75;
-/// How much of a ball carrier's own evade and break-tackle scores, over his
-/// level's typical man at his position, his miss and broken-tackle checks
-/// read (minor bug 334): with all of it a back's broken tackles a carry over
-/// two 182-carry blocks carried r 0.44 from one block to the next on the
-/// NFL test rosters, real 0.21 (nflverse 2018-25), since real broken
-/// tackles are mostly the play's luck; at 0.45 r 0.27 (proposed, not
-/// confirmed).
-const CARRIER_SPREAD: f64 = 0.45;
+/// How many times a ball carrier's after-contact skill over his level's
+/// typical man at his position counts in the tackle fight (`fight_tick`;
+/// backs' yards after contact): his Lower Body Strength, Leg Drive, Balance
+/// and Elusiveness counted 0.003, 0.005, 0.003 and 0.002 a point, 0.013
+/// together, against a tackler's Tackling and Lower Body Strength at 0.042,
+/// so who tackled him decided his yards after contact more than who he was.
+/// At 3 a point of his counts about what a point of the tackler's does. On
+/// world seed 321's NFL clubs (2,976 games on a round robin,
+/// `AFM_RUNDIAG=1`) backs' yards after contact spread 0.258 a carry across
+/// 204-carry blocks (real 0.263, PFR 2018-25; 0.162 before) and the clubs'
+/// 0.204 on offense and 0.171 on defense (real 0.23 and 0.17; 0.139 and
+/// 0.156 before), at the same 4.36 yards a carry. The typical man fights as
+/// before. Proposed, not confirmed.
+const CARRIER_FIGHT: f64 = 3.0;
 /// The same pull for a second-level defender (1.5+ yards past the line, a
 /// linebacker a blocker climbed to): he sees the runner coming from 3.5
 /// yards and gets this much more (minor bug 164, linebackers 21% of first
@@ -4642,27 +4648,31 @@ impl<'a> Sim<'a> {
         // and his agility his cut (`game/roster.rs`). His level's typical
         // man at his position evades as before (it read 0.5 Elusiveness,
         // 0.3 Agility and size_cost from 210 lb), so only the spread within
-        // the level changes.
+        // the level changes. His own evade counts whole (backs' yards after
+        // contact): minor bug 334 counted 0.45 of his gap from the typical
+        // man, sized on `match_check`'s old schedule, on which a team met
+        // two opponents, against real backs' broken tackles from one season
+        // to the next (r 0.21). Within a season the real ones carry r 0.27
+        // between halves of about 120 carries (PFR 2018-25, alternate
+        // games); the world's NFL backs carry 0.29 at that size, 0.07 at
+        // 0.45 (seed 321's clubs on a round robin).
         let pos = self.player(c).position;
         let typ = |a: Attr| super::synthetic::typical(self.level, pos, a);
         let was = 0.3 * (typ(Attr::Agility) - typ(Attr::Elusiveness))
             - size_cost(super::synthetic::typical_body(self.level, pos).1, 210.0);
-        let typ_evade = 0.8 * typ(Attr::Elusiveness) + 0.2 * typ(Attr::Speed);
         let own = 0.8 * r.a(Attr::Elusiveness) + 0.2 * r.a(Attr::Speed);
-        // His own evade over the typical man's counts `CARRIER_SPREAD` of it
-        // (minor bug 334).
         // Flaws and tools (individual practice), each its points on its
         // rating's share: the jump cut on a linebacker filling in the
         // backfield; diving at ankles and poor angles in the open field.
         use crate::craft::Craft;
         let behind = (r.pos.x - self.los) * self.goal < 0.5;
-        let cut = if behind && d.label == "LB" { 0.8 * CARRIER_SPREAD * self.craft_at(c, Craft::JumpCut) } else { 0.0 };
+        let cut = if behind && d.label == "LB" { 0.8 * self.craft_at(c, Craft::JumpCut) } else { 0.0 };
         let open = if r.vel.len() > 5.0 {
             0.6 * self.craft_at(i, Craft::AnkleDiver) + 0.2 * self.craft_at(i, Craft::PoorAngles)
         } else {
             0.0
         };
-        let evade = typ_evade + CARRIER_SPREAD * (own - typ_evade) + was + self.link(c, &[Link::Sudden]) + cut;
+        let evade = own + was + self.link(c, &[Link::Sudden]) + cut;
         let tackle = 0.6 * d.a(Attr::Tackling)
             + 0.2 * d.a(Attr::Agility)
             + 0.2 * d.a(Attr::Pursuit)
@@ -4882,13 +4892,21 @@ impl<'a> Sim<'a> {
         // drive reads the flaw lower.
         let upright = if t - self.fight_since < 0.5 { self.craft_at(c, crate::craft::Craft::Upright) } else { 0.0 };
         // Pad level and leg drive keep him going; balance keeps him up.
-        let resist = 1.0
-            + 0.003 * low
+        let pos = self.player(c).position;
+        let level = self.level;
+        let typ = |a: Attr| super::synthetic::typical(level, pos, a);
+        let skill = |lower: f64, legs: f64, balance: f64, elusive: f64| {
+            0.003 * (lower - 60.0) + 0.005 * (legs - 60.0) + 0.003 * (balance - 60.0) + 0.002 * (elusive - 60.0)
+        };
+        // His skill over his level's typical man at his position counts
+        // `CARRIER_FIGHT` times (backs' yards after contact).
+        let typical = skill(typ(Attr::LowerBody), typ(Attr::LegDrive), typ(Attr::Balance), typ(Attr::Elusiveness));
+        let his = 0.003 * low
             + 0.003 * ram
-            + 0.003 * (r.a(Attr::LowerBody) - 60.0)
-            + 0.005 * (r.a(Attr::LegDrive) - 60.0 + upright)
-            + 0.003 * (r.a(Attr::Balance) - 60.0)
-            + 0.002 * (r.a(Attr::Elusiveness) - 60.0)
+            + skill(r.a(Attr::LowerBody), r.a(Attr::LegDrive) + upright, r.a(Attr::Balance), r.a(Attr::Elusiveness));
+        let resist = 1.0
+            + typical
+            + CARRIER_FIGHT * (his - typical)
             + 0.006 * (self.trait20(c, Attr::Competitiveness) - 10.0)
             + 0.15 * self.lean(c, Tend::Contact)
             + (r.mass - 215.0) / 300.0;
@@ -4916,14 +4934,11 @@ impl<'a> Sim<'a> {
                 + 0.4 * d.whole()
                 + (d.mass - 215.0) * 0.08
                 + self.link(i, &[Link::BatteringRam, Link::Length]);
-            let pos = self.player(c).position;
-            let typ = |a: Attr| super::synthetic::typical(self.level, pos, a);
-            let tw = super::synthetic::typical_body(self.level, pos).1;
-            let typ_rb = 0.25 * (typ(Attr::Strength) + typ(Attr::LowerBody))
-                + 0.5 * typ(Attr::Elusiveness)
-                + (tw - 215.0) * 0.08;
-            let own = 0.5 * r.whole() + 0.5 * r.a(Attr::Elusiveness) + (r.mass - 215.0) * 0.08;
-            let rb = typ_rb + CARRIER_SPREAD * (own - typ_rb) + self.link(c, &[Link::BatteringRam, Link::LowCenter]);
+            // His own break-tackle score counts whole (see `first_hit`).
+            let rb = 0.5 * r.whole()
+                + 0.5 * r.a(Attr::Elusiveness)
+                + (r.mass - 215.0) * 0.08
+                + self.link(c, &[Link::BatteringRam, Link::LowCenter]);
             let p_break = 0.026 * (1.0 + (rb - tk) / 60.0).max(0.05);
             if self.rng.chance(p_break) {
                 if TRACE.load(std::sync::atomic::Ordering::Relaxed) {

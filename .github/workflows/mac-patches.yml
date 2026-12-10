@@ -1,0 +1,91 @@
+name: Mac patches
+# Updates that bring only what changed (2026-12-09, crates/afm-patch): once a
+# run of the Mac app workflow on main ends, this makes its build's patches. For
+# each chip, the build's update with only that chip's program, signed with the
+# update key, and a patch to it from each of the last builds: about 4 MB from
+# the build before, where the whole update is 122 MB. They go on the build's
+# release with their list in its latest.json, and the publish job puts that on
+# the downloads page if the page shows the build (.github/scripts/
+# mac-patches.sh, mac-publish.sh). An installed copy with no patch for it
+# downloads the whole app, as before.
+#
+# A workflow of its own, not a job of the Mac app one, so it never holds a
+# build lane: the next build starts as soon as the last one has published.
+# Runs for different builds go side by side; each publish waits its turn
+# (the mac-app-publish group). By hand (Actions, Mac patches, Run workflow):
+# any build's patches, made again if asked.
+on:
+  workflow_run:
+    workflows: ["Mac app"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "The build (Mac app run number)"
+        required: true
+      again:
+        description: "Make them again if the build has them"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  patches:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      made: ${{ steps.make.outputs.made }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.build || github.event.workflow_run.run_number }}
+      AGAIN: ${{ inputs.again && '1' || '' }}
+      AFM_PATCH: ${{ github.workspace }}/target/release/afm_patch
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      # Most runs end here: a run that was replaced before it built, or a
+      # build the downloads page has already passed.
+      - name: Is there anything to make?
+        id: check
+        env:
+          CHECK: "1"
+        run: bash .github/scripts/mac-patches.sh
+      - if: steps.check.outputs.todo == '1'
+        uses: dtolnay/rust-toolchain@stable
+      - if: steps.check.outputs.todo == '1'
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: afm-patch
+      - if: steps.check.outputs.todo == '1'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.check.outputs.todo == '1'
+        run: cargo build --release -p afm-patch --features make --bin afm_patch
+      - name: Make the patches
+        id: make
+        if: steps.check.outputs.todo == '1'
+        run: bash .github/scripts/mac-patches.sh
+  publish:
+    needs: patches
+    if: needs.patches.outputs.made == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: mac-app-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Put the list of patches on the downloads page
+        env:
+          REPO: ${{ github.repository }}
+          AFM_TOKEN: ${{ github.token }}
+          WORLDS_TOKEN: ${{ secrets.WORLDS_TOKEN }}
+        run: bash .github/scripts/mac-publish.sh

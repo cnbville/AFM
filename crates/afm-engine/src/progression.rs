@@ -1339,21 +1339,21 @@ impl News {
                 "position",
                 format!(
                     "has had it click on his {} project: it came to him all at once, and some of it already shows",
-                    a.label().to_lowercase()
+                    crate::text::lower(a.label())
                 ),
             ),
             News::Stalled(a) => (
                 "position",
                 format!(
                     "isn't getting much from his {} project: little came of it this year. Your position coach would end it and give the time to someone else",
-                    a.label().to_lowercase()
+                    crate::text::lower(a.label())
                 ),
             ),
             News::Dropped(a) => (
                 "position",
                 format!(
                     "is off his {} project: his position no longer works it. What it built stays",
-                    a.label().to_lowercase()
+                    crate::text::lower(a.label())
                 ),
             ),
             News::BodyDone(k) => (

@@ -146,19 +146,107 @@ fn rivals(w: &World, a: usize, b: usize) -> bool {
 /// A program's rivalry games outside its conference in a season (Clemson
 /// and South Carolina, Florida and Florida State): they take a date.
 fn outside_rivalries(w: &World, p: usize, season: i32) -> u32 {
+    outside_rivals(w, p, season).len() as u32
+}
+
+/// The rivals a program plays outside its conference in a season.
+fn outside_rivals(w: &World, p: usize, season: i32) -> Vec<usize> {
     let me = &w.programs[p];
     RIVALRIES
         .iter()
         .filter(|r| r.a == me.real_name || r.b == me.real_name)
-        .filter(|r| {
+        .filter_map(|r| {
             let other = if r.a == me.real_name { r.b } else { r.a };
-            let Some(q) = w.programs.iter().find(|q| q.real_name == other) else { return false };
-            q.division == me.division
+            let q = w.programs.iter().find(|q| q.real_name == other)?;
+            (q.division == me.division
                 && q.fields_games(season)
                 && (q.conference != me.conference || independent(&me.conference))
-                && super::data::rivalry_past(r.a, r.b).is_none_or(|h| h.played(season))
+                && super::data::rivalry_past(r.a, r.b).is_none_or(|h| h.played(season)))
+            .then_some(q.id)
         })
-        .count() as u32
+        .collect()
+}
+
+/// What an FBS program's non-conference season looks like (realism audit
+/// item 19), as shares of its non-conference dates with its rivals outside
+/// the conference counted in: real FBS 2021-2025 (CFBD, regular season,
+/// `data/real-world/scripts/college_schedule_mix.py`). A Power 4 school
+/// plays 0.83 FCS visitors, 1.23 Power 4 opponents (its rivals, a
+/// home-and-home leg, now and then a neutral-site opener), 1.17 Group of 5
+/// visitors it buys and 0.33 games at a Group of 5 school or a neutral site
+/// of 3.56 dates; a Group of 5 school 0.98 FCS visitors, 1.22 games at a
+/// Power 4 host (most of them bought), 0.31 Power 4 visitors and 2.03 Group
+/// of 5 opponents of 4.54. Before, every Power 4 school booked a Power 4
+/// home-and-home whenever one was free, so on world seed 321 it played
+/// 1.92 Power 4 opponents a season and bought 0.71 home games; the home
+/// side won 54.9% of FBS games (real 58.5%) because too few were a big
+/// program at home to a smaller one. The sizes are the real ones; the
+/// reading is proposed, not confirmed.
+const MIX: [[f64; 4]; 2] = [
+    // A Power 4 school: FCS, Power 4 anywhere, Group of 5 at home, Group of 5 away.
+    [0.233, 0.346, 0.329, 0.093],
+    // A Group of 5 school: FCS, Power 4 away, Power 4 at home, Group of 5 anywhere.
+    [0.216, 0.269, 0.068, 0.447],
+];
+
+/// The kind of date a game is for a program of tier `me` (0 Power 4, 1
+/// Group of 5) against a tier `opp`, at home or not: its place in `MIX`.
+fn mix_cat(me: u8, opp: u8, home: bool) -> usize {
+    match (me, opp) {
+        (_, 2..) => 0,
+        (0, 0) => 1,
+        (0, _) => {
+            if home {
+                2
+            } else {
+                3
+            }
+        }
+        (_, 0) => {
+            if home {
+                2
+            } else {
+                1
+            }
+        }
+        _ => 3,
+    }
+}
+
+/// A program's non-conference dates in a season by kind (`MIX`): its
+/// contracts, your bookings with it and its rivals outside the conference.
+pub(crate) fn mix_count(w: &World, p: usize, y: i32) -> [f64; 4] {
+    use super::finance::college::tier;
+    let me = tier(w, p, y).min(1);
+    let mut c = [0.0; 4];
+    for d in w.deals.iter().filter(|d| d.year == y && (d.home == p || d.away == p)) {
+        let (q, home) = if d.home == p { (d.away, d.site.is_none()) } else { (d.home, false) };
+        c[mix_cat(me, tier(w, q, y), home)] += 1.0;
+    }
+    for b in w.legacy.college.booked.iter().filter(|b| b.year == y && (b.program == p || b.opp == p)) {
+        if met(w, b.program, b.opp, y) {
+            continue;
+        }
+        let (q, home) =
+            if b.program == p { (b.opp, b.home && b.kind != 1) } else { (b.program, !b.home && b.kind != 1) };
+        c[mix_cat(me, tier(w, q, y), home)] += 1.0;
+    }
+    for q in outside_rivals(w, p, y) {
+        c[mix_cat(me, tier(w, q, y), true)] += 1.0;
+    }
+    c
+}
+
+/// How far a program is under its share of a kind of date in a season, in
+/// games (`MIX`).
+fn mix_short(w: &World, p: usize, y: i32, cat: usize) -> f64 {
+    use super::finance::college::tier;
+    let me = tier(w, p, y);
+    if me > 1 {
+        return 0.0;
+    }
+    let dates = (slots(w, p, y) + outside_rivalries(w, p, y)) as f64;
+    MIX[me as usize][cat] * dates - mix_count(w, p, y)[cat]
 }
 
 /// The non-conference dates a program has in a season.
@@ -330,42 +418,67 @@ fn trim(w: &mut World) {
 }
 
 /// Books one more non-conference game for a program in a season, if a
-/// partner with an open date fits.
+/// partner with an open date fits. Its athletic director fills the kind of
+/// date it is furthest short of (`MIX`), among the kinds booked that far
+/// out: a Power 4 home-and-home eight to twelve years ahead, a neutral-site
+/// opener three to six, a bought home game two to seven, an FCS visitor up
+/// to six (five at a Group of 5 school). A kind he is short of by less than
+/// a whole game is booked that often (a roll for the season), so the
+/// seasons average the real shares.
 fn book_one(w: &mut World, p: usize, y: i32, h: i32, salt: u32) -> bool {
     use super::finance::college::tier;
     let seed = w.options.seed as u64 ^ 0xB00C ^ (y as u64) << 24 ^ (salt as u64) << 52;
-    let roll = |what: u64| key_uniform(seed ^ what, p as u64);
+    // A season's own rolls, the same on every try.
+    let season = w.options.seed as u64 ^ 0xB00D ^ (y as u64) << 24;
+    let roll = |what: u64| key_uniform(season ^ what, p as u64);
     let me = tier(w, p, y);
-    let has_fcs = w.deals.iter().any(|d| d.year == y && d.home == p && w.programs[d.away].division == Division::FCS);
-    // The kinds a program of its tier books this far out, most likely first.
-    let mut kinds: Vec<(DealKind, u8)> = Vec::new();
+    // The kinds this far out: (kind, want, the date it fills for him).
+    let mut kinds: Vec<(DealKind, u8, usize)> = Vec::new();
     if me == 0 {
-        if !has_fcs && h <= 6 && roll(1) < 0.85 {
-            kinds.push((DealKind::OneOff, 2));
+        if h <= 6 {
+            kinds.push((DealKind::OneOff, 2, 0));
         }
         if (2..=6).contains(&h) && y >= 2008 && roll(2) < 0.09 {
-            kinds.push((DealKind::Neutral, 0));
+            kinds.push((DealKind::Neutral, 0, 1));
         }
-        if h <= 7 && roll(3) < 0.6 {
-            kinds.push((DealKind::OneOff, 1));
+        if h <= 7 {
+            kinds.push((DealKind::OneOff, 1, 2));
         }
         if h >= 2 {
-            kinds.push((DealKind::HomeAndHome, 0));
+            kinds.push((DealKind::HomeAndHome, 0, 1));
+            kinds.push((DealKind::HomeAndHome, 1, 3));
         }
-        kinds.push((DealKind::OneOff, 1));
     } else {
         // A Group of 5 school: its FCS home game, a road game a Power 4
-        // school buys, home-and-homes with its own kind.
-        if !has_fcs && h <= 5 && roll(4) < 0.6 {
-            kinds.push((DealKind::OneOff, 2));
+        // school buys, home-and-homes with its own kind and now and then
+        // with a Power 4 school.
+        if h <= 5 {
+            kinds.push((DealKind::OneOff, 2, 0));
         }
-        if h <= 6 && roll(5) < 0.55 {
-            kinds.push((DealKind::OneOff, ROAD));
+        if h <= 6 {
+            kinds.push((DealKind::OneOff, ROAD, 1));
         }
-        kinds.push((DealKind::HomeAndHome, 1));
-        kinds.push((DealKind::OneOff, ROAD));
+        kinds.push((DealKind::HomeAndHome, 1, 3));
+        if h >= 2 {
+            kinds.push((DealKind::HomeAndHome, 0, 2));
+        }
     }
-    for (kind, want) in kinds {
+    // The kinds whose roll he made first, then any he is still short of,
+    // so a date the books want filled is filled.
+    let mut short: Vec<(bool, f64, DealKind, u8)> = kinds
+        .into_iter()
+        .enumerate()
+        .filter_map(|(k, (kind, want, cat))| {
+            // A home-and-home takes a date this season and the next.
+            let mut gap = mix_short(w, p, y, cat);
+            if kind == DealKind::HomeAndHome {
+                gap = gap.min(mix_short(w, p, y + 1, cat));
+            }
+            (gap > 0.0).then_some((gap > roll(0x10 + k as u64), gap, kind, want))
+        })
+        .collect();
+    short.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    for (_, _, kind, want) in short {
         if let Some(d) = partner(w, p, y, kind, want, seed) {
             let n = d.len();
             w.deals.extend(d);
@@ -390,7 +503,11 @@ fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> 
         .filter(|q| q.id != p && q.fields_games(y))
         .filter(|q| q.conference != me.conference || independent(&me.conference))
         .filter(|q| match kind {
-            DealKind::OneOff if want == 2 => q.division == Division::FCS && fbs_trips(w, q.id, y) == 0,
+            // An FCS school goes to an FBS one once a season, now and then
+            // twice; the Ivy League's never.
+            DealKind::OneOff if want == 2 => {
+                q.division == Division::FCS && q.conference != "Ivy" && fbs_trips(w, q.id, y) < 2
+            }
             DealKind::OneOff if want == ROAD => q.division == Division::FBS && tier(w, q.id, y) == 0 && free(q.id, y),
             DealKind::OneOff => q.division == Division::FBS && tier(w, q.id, y) == 1 && free(q.id, y),
             DealKind::Neutral => q.division == Division::FBS && tier(w, q.id, y) == 0 && free(q.id, y),
@@ -410,7 +527,7 @@ fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> 
             let noise = key_uniform(seed ^ 0x9A57, (q.id as u64) << 20 ^ p as u64);
             let score = match kind {
                 // A neighbour for the buy games; the big names travel for a home-and-home.
-                DealKind::OneOff => miles + 900.0 * noise,
+                DealKind::OneOff => miles + 900.0 * noise + 2000.0 * fbs_trips(w, q.id, y) as f64,
                 DealKind::Neutral => 1500.0 * noise + 800.0 * (me.prestige - q.prestige).abs(),
                 DealKind::HomeAndHome => miles * 0.5 + 1600.0 * noise + 1200.0 * (me.prestige - q.prestige).abs(),
             };
@@ -418,7 +535,32 @@ fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> 
         })
         .collect();
     cands.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let &(_, q) = cands.first()?;
+    // The nearest whose own season has room for the kind of date it is to
+    // him (an FCS school takes any buy game).
+    let room = |q: usize| {
+        let (them, mine) = (tier(w, q, y), tier(w, p, y));
+        if them > 1 {
+            return true;
+        }
+        let home = match kind {
+            DealKind::OneOff => want == ROAD,
+            DealKind::Neutral => false,
+            // A home-and-home between a Power 4 and a Group of 5 school:
+            // the leg that is rarer for him.
+            DealKind::HomeAndHome => them == 1 && mine == 0,
+        };
+        // Short of it by more than his own roll for the season, as he
+        // books (`book_one`): every game between two FBS schools counts
+        // for both, so a partner taken while short by any part of a game
+        // overbooks the kind.
+        let cat = mix_cat(them, mine, home);
+        let mut gap = mix_short(w, q, y, cat);
+        if kind == DealKind::HomeAndHome {
+            gap = gap.min(mix_short(w, q, y + 1, cat));
+        }
+        gap > key_uniform(w.options.seed as u64 ^ 0xB00E ^ (y as u64) << 24 ^ (cat as u64) << 8, q as u64)
+    };
+    let &(_, q) = cands.iter().find(|c| room(c.1))?;
     // A contract fixes its sum when it is signed: the going rate that year.
     let signed = w.year;
     let noise = key_uniform(seed ^ 0xFEE, (q as u64) << 20 ^ p as u64);

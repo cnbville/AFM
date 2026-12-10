@@ -263,21 +263,24 @@ document.addEventListener("click", async (ev) => {
   if (!el || !el.contains(ev.target)) return;
   const t = ev.target.closest("[data-nb]");
   if (!t) return;
-  switch (t.dataset.nb) {
-    case "close": notebookClose(); break;
-    case "add": notebookAdd(); break;
-    case "chip": NOTEBOOK.cat = t.dataset.all === "1" ? null : t.dataset.cat; notebookDraw(); break;
-    case "newcat": {
-      const made = await notebookNewCategory();
-      if (made !== null) NOTEBOOK.cat = made;
-      notebookDraw();
-      break;
+  // Its control says it is busy while the game works on it (`acting`).
+  await acting(t, ev, async () => {
+    switch (t.dataset.nb) {
+      case "close": notebookClose(); break;
+      case "add": await notebookAdd(); break;
+      case "chip": NOTEBOOK.cat = t.dataset.all === "1" ? null : t.dataset.cat; notebookDraw(); break;
+      case "newcat": {
+        const made = await notebookNewCategory();
+        if (made !== null) NOTEBOOK.cat = made;
+        notebookDraw();
+        break;
+      }
+      case "rename": await notebookRename(); break;
+      case "delcat": await notebookDeleteCategory(); break;
+      case "del": await notebookDelete(t); break;
+      case "old": notebookClose(); await openNotes(); break;
     }
-    case "rename": notebookRename(); break;
-    case "delcat": notebookDeleteCategory(); break;
-    case "del": notebookDelete(t); break;
-    case "old": notebookClose(); openNotes(); break;
-  }
+  });
 });
 document.addEventListener("input", (ev) => {
   if (ev.target.classList && ev.target.classList.contains("nb-q") && notebookEl()?.contains(ev.target)) {

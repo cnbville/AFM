@@ -23,6 +23,11 @@
 //!   nothing here reads your coach's ratings (Cain designs those himself).
 //!   You see a sign, not the cause: "missed the 6 AM lift". The cause comes
 //!   out by talking (lane CD2, on personal talk's layers).
+//! - **On the screens** (lane CD3): the stop card draws the place, who is
+//!   around and the moments, each with its check-in; Next for you skips
+//!   them all but one that is yours (`Moment::yours`): a hard moment of a
+//!   man who trusts you or is closer, until you have been there for it
+//!   (`for_you::here`).
 //!
 //! Only a read: nothing here changes the world, and a stop's moments are
 //! drawn from keyed rolls on the day, the stop and the man, so the same
@@ -58,6 +63,11 @@ pub const STALE: f64 = 0.25;
 /// the dean's list.
 pub const BEHIND: f64 = 2.3;
 pub const DEANS: f64 = 3.5;
+/// A drop-by's weekly odds at full closeness and middling openness, and
+/// the closeness where they top out (the spec's sizes: 0.15 × openness ×
+/// min(1, closeness / 0.35)).
+pub const DROP_BY: f64 = 0.15;
+pub const DROP_BY_CLOSE: f64 = 0.35;
 /// An injury long enough for the training room to notice the man in it,
 /// in days (the spec's hard moment: four weeks or more).
 pub const LONG_OUT: i32 = 28;
@@ -154,6 +164,16 @@ impl Place {
         }
     }
 
+    /// Where a man can come by to see you (lane CD2, item 7): your office,
+    /// and your classroom at a high school.
+    pub fn door(self) -> Option<&'static str> {
+        match self {
+            Place::Office => Some("office"),
+            Place::SchoolDay => Some("classroom"),
+            _ => None,
+        }
+    }
+
     /// Who is around to notice there.
     pub fn eyes(self) -> &'static [Eye] {
         match self {
@@ -191,6 +211,9 @@ pub enum Cause {
     Scholarship,
     FriendGone,
     Birthday,
+    /// He came by your office (or your classroom) with something ordinary
+    /// (lane CD2, item 7): by his openness and his bond with you.
+    DropBy,
 }
 
 /// What kind of thing a cause is, for who can see it and how it shows.
@@ -218,7 +241,7 @@ impl Cause {
             Cause::Grades | Cause::DeansList => Sort::School,
             Cause::Hurt | Cause::Back => Sort::Body,
             Cause::FirstStart | Cause::Scholarship => Sort::Football,
-            Cause::Birthday => Sort::News,
+            Cause::Birthday | Cause::DropBy => Sort::News,
         }
     }
 
@@ -226,7 +249,12 @@ impl Cause {
         match self {
             Cause::Life(e) => e.good(),
             Cause::Mood(r) => matches!(r, Reason::Praise | Reason::PromiseKept),
-            Cause::DeansList | Cause::Back | Cause::FirstStart | Cause::Scholarship | Cause::Birthday => true,
+            Cause::DeansList
+            | Cause::Back
+            | Cause::FirstStart
+            | Cause::Scholarship
+            | Cause::Birthday
+            | Cause::DropBy => true,
             Cause::Grades | Cause::Hurt | Cause::FriendGone => false,
         }
     }
@@ -244,6 +272,7 @@ impl Cause {
             Cause::Scholarship => 6,
             Cause::FriendGone => 7,
             Cause::Birthday => 8,
+            Cause::DropBy => 9,
         }
     }
 
@@ -283,6 +312,46 @@ pub struct Moment {
     pub hard: bool,
     /// He trusts you or is closer (the bond's stage with you).
     pub trusts_you: bool,
+    /// You stopped for him at this stop (lane CD2, `check_in`).
+    pub checked: bool,
+    /// Yours: Next for you stops for it (lane CD3, `for_you::here`). A hard
+    /// moment of a man who trusts you or is closer that you haven't been
+    /// there for yet: no check-in or one-on-one with you since it began
+    /// (`bonds::Bonds::talked`), and you haven't stopped for him here.
+    pub yours: bool,
+}
+
+impl Moment {
+    /// About school (lane CD2's word on class): his grades, or a sign the
+    /// academic adviser or a teacher saw.
+    pub fn school(&self) -> bool {
+        self.cause.sort() == Sort::School || matches!(self.eye, Eye::Adviser | Eye::Teacher)
+    }
+
+    /// Who told you, in words ("strength coach Mike Barnes", "position
+    /// coach [[c:5|Name]]", "his family"): none when you saw it yourself or
+    /// he came to you himself.
+    pub fn source(&self) -> Option<String> {
+        let title = match self.eye {
+            Eye::You | Eye::Himself => return None,
+            Eye::Captain => "captain",
+            Eye::Friend => "his friend",
+            e => e.word(),
+        };
+        Some(match &self.by {
+            Some(name) => format!("{title} {name}"),
+            None => self.eye.word().to_string(),
+        })
+    }
+
+    /// The moment in one line (Next for you's reason, lane CD3): the sign,
+    /// and who told you.
+    pub fn told(&self) -> String {
+        match self.source() {
+            Some(s) => format!("{} ({s}).", self.sign.trim_end_matches('.')),
+            None => self.sign.clone(),
+        }
+    }
 }
 
 /// Your stop: where you are, who is around and what they notice.
@@ -684,7 +753,7 @@ impl<'a> Mine<'a> {
 }
 
 /// Classes are on: a college term, a high school's school year.
-fn school_term(w: &World, d: Date) -> bool {
+pub(crate) fn school_term(w: &World, d: Date) -> bool {
     let (_, m, day) = d.parts();
     let y = &w.dates;
     match w.seat_team().map(|x| x.0) {
@@ -780,7 +849,9 @@ fn sign(c: Cause, eye: Eye, name: &str, k: u64) -> String {
 /// less (a birthday only on the day, so always).
 fn today_chance(c: Cause, since: Date, today: Date) -> f64 {
     match c {
-        Cause::Birthday => 1.0,
+        // A birthday only on the day; a drop-by's week and day are rolled
+        // already (`drop_by`).
+        Cause::Birthday | Cause::DropBy => 1.0,
         Cause::Grades | Cause::Hurt => STALE * 0.5,
         _ if since.days_to(today) <= 7 => FRESH,
         _ => STALE,
@@ -804,19 +875,52 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
         let id = w.people[i].player.id;
         let trusts_you = me.is_some_and(|c| bonds::step_with(w, id, Some(c)) >= bonds::Step::TrustsYou);
         let close = bonds::close(w, id, me) as f64;
-        for (c, since) in facts(w, i, today, &mine) {
+        let checked = w.folk.checks.last.get(&id) == Some(&(today, s as u8));
+        // His last one-on-one or check-in with you (lane CD3: you were
+        // there for what began before it).
+        let talked = w.folk.bonds.talked.get(&id).copied();
+        let mut fs = facts(w, i, today, &mine);
+        if drop_by(w, i, today, close) {
+            fs.push((Cause::DropBy, today));
+        }
+        for (c, since) in fs {
             let k = (today.0 as u64) << 40 ^ (id as u64) << 12 ^ c.code();
             // Does it come up today, and where?
             if roll(w, 0xB01D_0001, k) >= today_chance(c, since, today) {
                 continue;
             }
+            // A drop-by comes to your door himself: wherever you have one
+            // today.
+            let door = c == Cause::DropBy;
             let sees = |e: Eye| c.seen_by(e) && (e != Eye::Himself || trusts_you);
-            let can: Vec<usize> = (0..6).filter(|&x| places[x].eyes().iter().any(|&e| sees(e))).collect();
+            let can: Vec<usize> = (0..6)
+                .filter(|&x| if door { places[x].door().is_some() } else { places[x].eyes().iter().any(|&e| sees(e)) })
+                .collect();
             if can.is_empty() {
                 continue;
             }
             let at = can[(roll(w, 0xB01D_0002, k) * can.len() as f64) as usize % can.len()];
             if at != s {
+                continue;
+            }
+            let name = super::player_link(w, i);
+            if door {
+                let sign = drop_by_sign(&name, here.door().unwrap_or("office"), roll(w, 0xB01D_0006, k));
+                let m = Moment {
+                    id,
+                    who: i,
+                    cause: c,
+                    since,
+                    eye: Eye::Himself,
+                    by: None,
+                    sign,
+                    good: true,
+                    hard: false,
+                    trusts_you,
+                    checked,
+                    yours: false,
+                };
+                moments.push((1.0 + roll(w, 0xB01D_0005, k) * 0.01, m));
                 continue;
             }
             // Who notices it there, and does the sign reach you?
@@ -832,14 +936,26 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
             if roll(w, 0xB01D_0004, k) >= chance {
                 continue;
             }
-            let name = super::player_link(w, i);
             let sign = if c == Cause::Birthday {
                 let years = today.parts().0 - w.people[i].born.parts().0;
                 format!("{name} turns {years} today.")
             } else {
                 sign(c, e, &name, (roll(w, 0xB01D_0006, k) * 1e6) as u64)
             };
-            let m = Moment { id, who: i, cause: c, since, eye: e, by, sign, good: c.good(), hard: hard(c), trusts_you };
+            let m = Moment {
+                id,
+                who: i,
+                cause: c,
+                since,
+                eye: e,
+                by,
+                sign,
+                good: c.good(),
+                hard: hard(c),
+                trusts_you,
+                checked,
+                yours: hard(c) && trusts_you && !checked && talked.is_none_or(|t| t < since),
+            };
             // Hard first, then the freshest.
             let weight =
                 if m.hard { 2.0 } else { 1.0 } - since.days_to(today) as f64 / 365.0 + roll(w, 0xB01D_0005, k) * 0.01;
@@ -849,6 +965,36 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
     moments.sort_by(|a, b| b.0.total_cmp(&a.0));
     let moments: Vec<Moment> = moments.into_iter().take(MOST).map(|x| x.1).collect();
     Some(Here { section: s, place: here, words: here.words(), around: around(w, here), moments })
+}
+
+/// He comes by your door this week (lane CD2, item 7): weekly odds
+/// `DROP_BY` × his openness (`bonds::openness_of`, 0.6-1.4) × min(1,
+/// closeness / `DROP_BY_CLOSE`), on a day of the week rolled for him; true
+/// on that day. Keyed on the week and the man, so it never changes.
+pub fn drop_by(w: &World, i: usize, today: Date, close: f64) -> bool {
+    if close <= 0.0 {
+        return false;
+    }
+    let p = &w.people[i];
+    let monday = today.on_or_before(crate::calendar::Weekday::Mon);
+    let k = (monday.0 as u64) << 32 ^ p.player.id as u64;
+    let odds = DROP_BY * bonds::openness_of(w, p) as f64 * (close / DROP_BY_CLOSE).min(1.0);
+    if roll(w, 0xB01D_0010, k) >= odds {
+        return false;
+    }
+    let day = ((roll(w, 0xB01D_0011, k) * 7.0) as i32).min(6);
+    monday.add(day) == today
+}
+
+/// What a drop-by looks like: something ordinary, at your door.
+fn drop_by_sign(name: &str, door: &str, r: f64) -> String {
+    let says = [
+        format!("knocks on your open {door} door, just to talk"),
+        format!("stops by your {door} to say hi and ends up staying a while"),
+        format!("drops by your {door} with nothing in particular on his mind"),
+        format!("comes by your {door} with a question and stays to talk"),
+    ];
+    format!("{name} {}.", says[((r * says.len() as f64) as usize).min(says.len() - 1)])
 }
 
 /// Your stop now.

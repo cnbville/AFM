@@ -43,6 +43,15 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **His record:** the teller's word settles three years on, as finds do. Overselling a raw kid costs him with you.
 - **At the NFL**, an area scout notes an unlisted senior when his own read of the man at 24 reaches the list's median, as well as his read today (`pro/scouts.rs`, `fall`).
 - Every Ground channel that ranks by `leads::worth` (the weight room, camp stations, open practice) reads the same two-way value.
+- **Built 2026-12-10** (`world/ground/projection.rs`; the claim in `ground/leads.rs` and `folk/tips.rs`; the man at 24 in `pro/scouts.rs`, `at_24`; how it works in `docs/reference/how-it-works/ground.md`, "Lane DL1", and `scouting.md`). The build's picks, proposed, not confirmed:
+  - the ceiling read is the overall at today's ceilings (`Player::potential`), never under the film, placed among the class's ceilings; a kicker's is his film;
+  - the cut reads the tips' bar and floor (`tips::two_way`): a projection only when it claims a level more than the film;
+  - the agenda's push is 2 points of ceiling at a full lean (about a quarter of a class's spread);
+  - the reasons and their order: grew 1.5 inches or more this year, else an inch still to grow; a frame 15 lb or more over his weight; one season or none on the field of two or more; a new spot this year; another sport; a better spot by the teller's eye (margin 0.05); young for his class (under 17¼ on 1 September of his senior year); learns fast (aptitude read a spread above the middle); a father who played (the world stores no parent's height, so "his dad's 6-7" is "his dad played in the league"); two at most; with none, only the film counts;
+  - the record settles on September 1 once the kid's road shows, on the tips' test at your level (two college seasons, the pros or out of football), for every claimed lead from a person on your ground, a find by its own bloom or bust; a projection's settling is your staff's memo;
+  - the man at 24 closes 0.15 of his room to his ceiling a year (the middle of a technique skill's base growth rate), against the listed men's median man at 24;
+  - a tip's teller sends the kid he can claim most for, his best film first among equals; a favour call says the reasons before the claim.
+  - Not measured on a world (no world run in the brief): how many projected leads a spring brings, how often they hold, and how many raw seniors the NFL's fall now notes.
 
 ### DL2: you notice what's there
 
@@ -121,6 +130,15 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **The program's name:** a developer record by position (picks and starters from three stars or fewer). Recruits read it in the development part of a school's appeal. This is round 2's "developer reputation".
 - **The press** writes the program that keeps finding them.
 - **Your own job market and reputation as a coach** belong to Cain's new coach design (his rule: nothing built on the current coach system). DL9 hands it the finder record as an input.
+- **Built 2026-12-10** (`world/developer.rs`; `folk/claims/alumni.rs`, `first_offer`; `ground/finds.rs`, `calls_first`, `first_call`, `record`; `ground/word.rs`, `spread_words`; `ground/news.rs`, `Why::Finder`; `data/lines/developer.txt`; how it works in `docs/reference/how-it-works/recruiting.md`, "The developer record", "The pitch" and "The press", and `ground.md`, lane G4's finds and news order). The build's picks under the night proxy, proposed, not confirmed:
+  - **The line** is the find's: three stars at FBS, two below (`developer::line`), so a find and the record read the same kid as rated low.
+  - **Picks only, not starters.** At Group of 5 and FCS programs nearly every starter came in under the line, so a starters' count would read a program's level, not its staff's eye or teaching. The record is the round-weighted picks from at or under the line at each position group in ten drafts, against 12 (`FULL`) and the division's mean, so 0 is the level's typical program. Starters could join later as a share above the level's typical program.
+  - **Who reads it:** high school, prep and junior college recruits at that group, 0.25 of it on the development part (`READ`), in full at or under the school's line and at 0.3 above it (`ABOVE`). A transfer reads none yet.
+  - **"Nobody else offered"** is known only for men still in the world's people: the alumni list keeps no offers.
+  - **The first call:** a high school or prep coach, on a kid your find line still reads low, calls you first within your level with him on a keyed roll of name / (name + 8) (`FIRST_CALL_HALF`). It never lifts you past a staff a level closer to him. Only your seat keeps finds, so only you have a name as a finder.
+  - **The word:** every bloom travels from the kid's high school head coach, at the teller's points: his ties at half, the head coaches in his area your program knows at a quarter, every head coach there (up to 40) on a big bloom.
+  - **The press:** the day after each draft, at FBS and at the FCS, the program with the most such picks in five drafts, at least three.
+  - Not measured on a world: no world run was in the brief, so the sizes wait on a measure with Cain's cost yes.
 
 ### DL10: draft grades and looking back
 

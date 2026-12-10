@@ -585,3 +585,153 @@ fn a_pros_last_case_stays_on_his_record() {
             .unwrap();
     assert_eq!(case.opened, Date::default());
 }
+
+#[test]
+fn every_clubs_cut_reads_its_coaches_calls() {
+    // Staff urgency spec 5: an NFL front office reads its coaches' moves at
+    // the cutdown. A man his coaches would release loses `COACHES_RELEASE`
+    // (half again where the head coach has the final say); every other man
+    // keeps the desk's score. At your club it is your own staff's calls.
+    use crate::world::folk::roster_call::{self, Move};
+    let (w, you) = nfl_world();
+    let (mut released, mut flips, mut men, mut moved_age, mut in_age) = (0usize, 0usize, 0usize, 0.0, 0.0);
+    let mut vets = 0;
+    for t in (0..w.clubs.len()).filter(|&t| crate::world::franchise::active_in(&w, t, w.year)) {
+        let calls = roster_call::club_calls(&w, t);
+        if t == you {
+            let mine: Vec<u32> = roster_call::seat_calls(&w).iter().map(|c| c.id).collect();
+            assert_eq!(calls.iter().map(|c| c.id).collect::<Vec<_>>(), mine, "your club hears your staff");
+        }
+        let say = if w.clubs[t].office.power == pro::office::Power::Coach { pro::COACH_SAY } else { 1.0 };
+        let word = pro::coaches_word(&w, t, None);
+        let desk = pro::desk_scores(&w, t);
+        let cut = pro::cut_scores(&w, t);
+        assert_eq!(desk.len(), cut.len());
+        for &(i, d) in &desk {
+            let s = cut.iter().find(|x| x.0 == i).unwrap().1;
+            let call = calls.iter().find(|c| c.i == i).map(|c| c.mv);
+            let want = if call == Some(Move::MoveOn) { -pro::COACHES_RELEASE * say } else { 0.0 };
+            assert!((s - d - want).abs() < 1e-9, "man {i}: desk {d}, cut {s}, call {call:?}");
+            assert_eq!(word.contains_key(&i), call == Some(Move::MoveOn));
+        }
+        released += word.len();
+        men += desk.len();
+        // The measure: who the coaches' word moves across the line.
+        let mut by_desk = desk.clone();
+        by_desk.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let (a, _, _) = pro::cut_split(&w, t, &by_desk);
+        let (b, _, _) = pro::cut_split(&w, t, &cut);
+        for &i in a.iter().filter(|i| !b.contains(i)) {
+            flips += 1;
+            moved_age += w.people[i].player.age as f64;
+            assert!(word.contains_key(&i), "only a man his coaches would release loses his place");
+            vets += usize::from(w.people[i].pro.as_ref().is_some_and(|c| c.seasons.len() >= 4));
+        }
+        for &i in b.iter().filter(|i| !a.contains(i)) {
+            in_age += w.people[i].player.age as f64;
+        }
+    }
+    eprintln!(
+        "coaches' calls at the cutdown: {released} of {men} men called release; {flips} lose their place on the 53 \
+         (average age {:.1}, {vets} with 4+ seasons); the men who take them average {:.1}",
+        moved_age / flips.max(1) as f64,
+        in_age / flips.max(1) as f64
+    );
+    assert!(released > 0, "no club's coaches would release anyone");
+}
+
+#[test]
+fn spring_releases_hear_the_coaches() {
+    // Staff urgency spec 5 (logic lane L4): before the league year an AI
+    // club lets go of the men its coaches would release when the release
+    // pays (he is worth little more than his hit as the club hears them,
+    // and it saves more than a veteran's minimum), room or no room. It
+    // restructures none of them, and at your club the calls stay yours.
+    use crate::world::folk::roster_call::{self, Move};
+    use std::collections::HashSet;
+    let (mut w, you) = nfl_world();
+    let year = w.year;
+    let d = w.today;
+    // Deals as a lived league holds them: signed before this league year
+    // (the start of history writes every deal this year, and a deal signed
+    // this league year stays until it opens).
+    for t in 0..w.clubs.len() {
+        for i in w.clubs[t].roster.clone() {
+            if let Some(k) = w.people[i].pro.as_mut().and_then(|c| c.contract.as_mut()) {
+                k.signed = year - 1;
+            }
+        }
+    }
+    let clubs: Vec<usize> = (0..w.clubs.len()).filter(|&t| crate::world::franchise::active_in(&w, t, year)).collect();
+    let (mut want, mut called, mut yours) = (HashSet::new(), HashSet::new(), HashSet::new());
+    let cap = money::price_cap(year);
+    let (mut age, mut hit, mut saved, mut vets) = (0.0, 0.0, 0.0, 0usize);
+    // Every club reads the league as it stood that morning: the marks
+    // are its two-deeps, and the clubs before it in the pass thin them.
+    let marks = roster_call::LevelMarks::nfl(&w);
+    for &t in &clubs {
+        let word = pro::coaches_word(&w, t, Some(&marks));
+        let calls = roster_call::club_calls_at(&w, t, Some(&marks));
+        for &i in word.keys() {
+            assert_eq!(
+                calls.iter().find(|c| c.i == i).map(|c| c.mv),
+                Some(Move::MoveOn),
+                "only a release call is heard"
+            );
+            called.insert(i);
+            if t == you {
+                yours.insert(i);
+            }
+        }
+        if t == you {
+            continue;
+        }
+        // In February only the 51 biggest hits count: the man who comes
+        // into them for a release.
+        let next = pro::next_in(&w, t, year);
+        for (i, save) in pro::market::plan_cuts(&w, t, d, &word, false) {
+            let c = w.people[i].pro.as_ref().unwrap();
+            let k = c.contract.as_ref().unwrap();
+            let (_, walk) = pro::market::worth_heard(&w, t, i, word[&i]);
+            assert!(walk - k.cap_hit(year) < 0.2 * k.cap_hit(year), "man {i}: the desk still wants him");
+            let room = pro::market::room_made(save, k.cap_hit(year), next);
+            assert!(room > money::minimum(year, 4), "man {i}: his release makes too little room");
+            age += w.people[i].player.age as f64;
+            hit += k.cap_hit(year) / cap;
+            saved += room / cap;
+            vets += usize::from(c.credited >= 4);
+            want.insert(i);
+        }
+    }
+    let count = |w: &World| w.market.years.iter().find(|m| m.year == year).map_or(0, |m| m.plan_cuts);
+    let before = count(&w);
+    pro::market::cap_moves(&mut w, d, true);
+    assert_eq!((count(&w) - before) as usize, want.len(), "every man the plans let go, and no one else");
+    for &i in &want {
+        assert!(w.people[i].pro.as_ref().unwrap().team.is_none(), "man {i} is still on his club");
+        assert!(w.people[i].notes.iter().any(|n| n.contains("not in his coaches' plans")), "man {i}: no reason");
+    }
+    for &i in &called {
+        assert!(!w.people[i].notes.iter().any(|n| n.starts_with("Restructured at")), "man {i} was restructured");
+    }
+    // At your club the calls are yours: your cap manager cuts only for room.
+    for &i in &yours {
+        assert!(!w.people[i].notes.iter().any(|n| n.contains("not in his coaches' plans")));
+    }
+    assert!(!want.is_empty(), "no club let anyone go for the plans");
+    let n = want.len() as f64;
+    let m = w.market.years.iter().find(|m| m.year == year).unwrap();
+    eprintln!(
+        "spring releases on {d}: {} men the coaches would release across {} clubs, {} let go for the plans \
+         (average age {:.1}, {vets} with 4+ seasons, cap hit {:.2}% and room made {:.2}% of the cap each); \
+         then {} cap casualties and {} restructures",
+        called.len(),
+        clubs.len(),
+        want.len(),
+        age / n,
+        100.0 * hit / n,
+        100.0 * saved / n,
+        m.cap_cuts,
+        m.restructures
+    );
+}

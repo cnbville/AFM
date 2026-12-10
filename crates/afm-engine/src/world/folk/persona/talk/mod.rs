@@ -28,6 +28,7 @@ pub mod channels;
 pub mod feel;
 pub mod hits;
 pub mod items;
+pub mod leverage;
 pub mod own_game;
 pub mod stakes;
 pub mod standing;
@@ -265,6 +266,11 @@ impl Resolving for Conversation<'_> {
                 if crowd { super::crowd::start(w, room, self.parts.feel) } else { self.parts.feel.start(w, him) };
         }
         let allows = channels::allows(room.channel);
+        // A check-in (mentoring day lane CD2): four lines at most, at no
+        // talk hour.
+        let check = scene(w, self.said.scene).is_some_and(talks::is_check_in);
+        let most = if check { super::super::check_in::CHECK_LINES } else { MAX_LINES };
+        let time_up = |w: &World| !check && talks::hours_left(w) <= 0.0;
         t.heat = open.heat;
         t.patience = open.patience;
         t.minutes = channels::minutes(room.channel, &self.said.words) + ANSWER_MINUTES;
@@ -278,6 +284,12 @@ impl Resolving for Conversation<'_> {
         let wants = self.parts.wanting.wants(w, him);
         let s = scene(w, self.said.scene);
         let facet = s.map_or(Facet::Other, Facet::of);
+        // What he holds (leverage lane LV1): a challenge on his work that
+        // his own numbers back is fair, not a jab (`leverage::judge`). The
+        // ear's reading is kept as the ear heard it.
+        let lev = leverage::read(w, s, him);
+        let judged: Vec<super::ear::Hit> =
+            reading.hits.iter().map(|h| leverage::judge(lev.as_ref(), &wants, h)).collect();
         let mut promise_k = 0usize;
         let mut facts: Vec<Stated> = Vec::new();
         // Questions in this line: a fresh one he answers gets somewhere; one
@@ -409,7 +421,7 @@ impl Resolving for Conversation<'_> {
                         said_before(s, &self.said.words),
                         &open,
                         &wants,
-                        &reading.hits,
+                        &judged,
                         &mut t,
                     ) {
                         answered = true;
@@ -431,8 +443,9 @@ impl Resolving for Conversation<'_> {
                         pushed,
                         // How the line itself landed on him: a proud man
                         // shows he minds a question that stung him, not a
-                        // fair one (Cain 2026-11-17).
-                        stung: reading.hits.iter().any(|h| {
+                        // fair one (Cain 2026-11-17), and a challenge his
+                        // own numbers back is a fair one (leverage lane LV1).
+                        stung: judged.iter().any(|h| {
                             h.on == him
                                 && matches!(
                                     h.how,
@@ -903,7 +916,7 @@ impl Resolving for Conversation<'_> {
         let line = open.lines;
         let first = t.hits.len();
         let own_sizes = matches!((facet, s), (Facet::Recruit, Some(_)) | (Facet::HsCall, Some(_)));
-        for h in &reading.hits {
+        for h in &judged {
             if !room.present.iter().any(|p| p.who == h.on) {
                 continue;
             }
@@ -1145,7 +1158,7 @@ impl Resolving for Conversation<'_> {
             if t.patience.0 <= 0.0 {
                 t.ends = Some(Ends::Him(None));
                 t.say.released.push("You've lost the room.".into());
-            } else if line + 1 >= allows.lines.min(MAX_LINES) || talks::hours_left(w) <= 0.0 {
+            } else if line + 1 >= allows.lines.min(most) || time_up(w) {
                 t.ends = Some(Ends::Time);
                 t.his_asks.clear();
             } else {
@@ -1161,7 +1174,7 @@ impl Resolving for Conversation<'_> {
             } else if t.patience.0 <= 0.0 {
                 t.ends = Some(Ends::Him(None));
                 t.say.released.push("He's done talking for today.".into());
-            } else if line + 1 >= allows.lines.min(MAX_LINES) || talks::hours_left(w) <= 0.0 {
+            } else if line + 1 >= allows.lines.min(most) || time_up(w) {
                 t.ends = Some(Ends::Time);
                 // The last exchange closes the talk: he answers and says
                 // goodbye, with no new question of his (the voice's card
@@ -1490,7 +1503,10 @@ impl Resolving for Conversation<'_> {
         // The draft side's rooms (lane N5e): the interview clock, a press,
         // a GM's word, a family's answer for the file.
         super::draft::after_line(w, id, &self.said, t);
-        talks::charge(w, t.minutes / 60.0);
+        // A check-in costs no talk hour (mentoring day lane CD2).
+        if !w.folk.scenes.iter().any(|s| s.id == id && talks::is_check_in(s)) {
+            talks::charge(w, t.minutes / 60.0);
+        }
         // How you said it, kept (coach voice): every man in the room, your
         // building's grapevine and your own read; a complaint when it
         // comes to that. And pressure on a hurt man reaches the training

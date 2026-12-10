@@ -28,6 +28,7 @@ let apiUndo = null;
 // asks first, lane T5: "Finish the day"). The caller hides it after.
 async function api(cmd, args = {}, opts = {}) {
   apiBusy++;
+  actPaint();
   try {
     let r;
     try {
@@ -38,9 +39,10 @@ async function api(cmd, args = {}, opts = {}) {
       if (!ask) throw e;
       // The dialog waits on you, not on the game.
       apiBusy--;
+      actPaint();
       if (opts.busy) hideBusy();
       let yes = false;
-      try { yes = await bigSure(ask); } finally { apiBusy++; }
+      try { yes = await bigSure(ask); } finally { apiBusy++; actPaint(); }
       if (!yes) throw new Error(BIG_NO);
       if (opts.busy) showBusy(opts.busy);
       r = await apiCall(cmd, { ...args, confirmed: true });
@@ -53,7 +55,60 @@ async function api(cmd, args = {}, opts = {}) {
     return r;
   } finally {
     apiBusy--;
+    actPaint();
   }
+}
+
+// ---------- an action's own wait (UI lane L6) ----------
+// A control you press whose action asks the game (a button, a chip, a row
+// or a box with an action) says that it is working: once its action has run
+// for LOADING_AFTER (250 ms, so a quick one never blinks) and while the game
+// works on one of its calls, it carries Showtime's `.st-acting` (dimmed,
+// with a soft line moving along its foot) and aria-busy. A second press of
+// it does nothing until the action ends, so a slow action is never sent
+// twice. A question the action asks you (a dialog, a big action's check)
+// takes the sign down while it waits on you, since the game isn't working
+// then, and so does the busy box of a Continue, a holiday or a save, which
+// says it for the whole window. The sign goes with the action's end, or with
+// the control itself when the page draws again.
+//
+// Every click handler runs its action through `acting` and awaits it, and
+// every action awaits (or returns) the calls it makes, its redraw included:
+// an action nobody waits on can't say it is busy. That is the cause the
+// lane found: most handlers ran with nobody awaiting them.
+const ACTING = new Map(); // the control -> { ev, runs, late }
+function acting(el, ev, run) {
+  const r0 = el ? ACTING.get(el) : null;
+  // A second press while the first is still at work. The same click going
+  // through a second handler is the same action.
+  if (r0 && r0.ev !== ev) {
+    if (ev) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+    return Promise.resolve(undefined);
+  }
+  if (!el) return Promise.resolve().then(run);
+  const r = r0 || { ev, runs: 0, late: false };
+  if (!r0) {
+    ACTING.set(el, r);
+    setTimeout(() => { r.late = true; actPaint(); }, LOADING_AFTER);
+  }
+  r.runs++;
+  let p;
+  try { p = Promise.resolve(run()); } catch (e) { p = Promise.reject(e); }
+  return p.finally(() => {
+    if (--r.runs > 0) return;
+    ACTING.delete(el);
+    actSign(el, false);
+  });
+}
+function actSign(el, on) {
+  if (el.classList.contains("st-acting") === on) return;
+  el.classList.toggle("st-acting", on);
+  if (on) el.setAttribute("aria-busy", "true"); else el.removeAttribute("aria-busy");
+}
+function actPaint() {
+  if (!ACTING.size) return;
+  const working = apiBusy > 0 && !document.getElementById("busy");
+  for (const [el, r] of ACTING) actSign(el, working && r.late && el.isConnected);
 }
 async function apiCall(cmd, args) {
   if (window.__TAURI__ && window.__TAURI__.core) {
@@ -391,6 +446,9 @@ function go(screen, args = {}, opt = true) {
 function enterCareer() {
   S.back = [];
   S.fwd = [];
+  // Another career's stop card is not this one's (screens/daystop.js).
+  S.stopCard = null;
+  S.lastStop = null;
   go("home", {}, { push: false, root: true });
   // This world's logos from an installed pack; the screen is drawn again
   // with them once they are known.
@@ -529,7 +587,7 @@ function frame(content, crumb) {
         <nav class="crumb" aria-label="Where you are">${crumb || ""}</nav>
         <div class="search"><span class="sicon">${icon("search")}</span><input id="q" placeholder="Search anything" autocomplete="off" spellcheck="false"><kbd>⌘K</kbd></div>
         <button class="st-icon-btn nb-toggle" data-act="notebook" title="Notebook: your own notes, in categories, beside any screen" aria-label="Notebook" aria-pressed="${typeof NOTEBOOK !== "undefined" && NOTEBOOK.open}">${icon("notebook")}</button>
-        <div class="datebox"><b>${esc(st.clock || st.today || "")}</b><small>${next ? esc(`${next.text.slice(0, 60)}${next.text.length > 60 ? "…" : ""} · ${next.in === 0 ? "today" : next.in === 1 ? "tomorrow" : "in " + next.in + " d"}`) : ""}</small></div>
+        <div class="datebox" data-act="stopcard" title="This stop's card"><b>${esc(st.clock || st.today || "")}</b><small>${next ? esc(`${next.text.slice(0, 60)}${next.text.length > 60 ? "…" : ""} · ${next.in === 0 ? "today" : next.in === 1 ? "tomorrow" : "in " + next.in + " d"}`) : ""}</small></div>
         <button class="st-btn primary continue ${S.busy ? "busy" : ""}" data-act="continue" title="Continue to the next stop (space)">${S.busy ? "Playing…" : "Continue"}</button>
         <button class="st-btn glass for-you ${S.busy ? "busy" : ""}" data-act="foryou" title="${esc(forYouTitle(st))}" aria-label="Next for you">${icon("ffwd")}<span>Next for you</span></button>
         ${S.busy ? '<div class="progress"><i></i></div>' : ""}
@@ -1244,6 +1302,11 @@ document.addEventListener("click", async (ev) => {
     go(d.go, args);
     return;
   }
+  // The action runs through `acting`: its control says it is busy while the
+  // game works on it, and a second press waits for it.
+  await acting(el, ev, () => appAct(d, el, ev));
+});
+async function appAct(d, el, ev) {
   if (typeof coreAct === "function" && (await coreAct(d.act, el, ev))) return;
   switch (d.act) {
     case "back": goBack(); break;
@@ -1304,7 +1367,7 @@ document.addEventListener("click", async (ev) => {
       break;
     }
   }
-});
+}
 function routeKey() {
   const a = S.route.args;
   return a.kind ? a.kind + a.id : "mine";
@@ -1486,9 +1549,8 @@ async function checkUpdate(manual) {
   // in app/src-tauri), not the updater's own one-connection download, which
   // took two minutes on a 700 Mbit line; it checks the signature, then installs.
   const stop = await T.event.listen("update-progress", (ev) => {
-    const { got, total } = ev.payload || {};
-    const el = $("#upmb");
-    if (el && total) el.textContent = `${Math.round(got / 1e6)} of ${Math.round(total / 1e6)} MB`;
+    const el = $("#upmb"), t = updateSize(ev.payload);
+    if (el && t) el.textContent = t;
   }).catch(() => () => {});
   let ver;
   try {
@@ -1506,6 +1568,15 @@ async function checkUpdate(manual) {
   // A career open, or a world being built or downloaded: never cut off.
   if (!(await updateBusy()).busy) return T.process.relaunch();
   await showPending();
+}
+// The update bar's size: "41 of 122 MB", or, when only the changes come down
+// (a patch from this build, a few MB; `fetch_install` in app/src-tauri),
+// "2.4 of 3.7 MB, only the changes".
+function updateSize(p) {
+  const { got, total, patch } = p || {};
+  if (!total) return "";
+  const mb = (n) => (total < 20e6 ? (n / 1e6).toFixed(1) : Math.round(n / 1e6));
+  return `${mb(got)} of ${mb(total)} MB${patch ? ", only the changes" : ""}`;
 }
 async function updateBusy() {
   const working = await api("job").then((j) => !!(j && !j.finished), () => false);

@@ -849,7 +849,7 @@ fn high_school(w: &World, h: usize, tab: Option<&str>) -> Reply {
         { "k": "Class", "v": if my_class > 0 && my_class <= 25 { format!("{} in {class}", ord(my_class)) } else { "NR".into() } },
         { "k": "State", "v": if my_state > 0 && my_state <= 25 { format!("{} in {state}", ord(my_state)) } else { "NR".into() } },
         { "k": "Record", "v": rec },
-        { "k": "Poll", "v": last.map_or("none yet".to_string(), |p| format!("{} of {}", p.which.to_lowercase(), day_text(p.date))) },
+        { "k": "Poll", "v": last.map_or("none yet".to_string(), |p| format!("{} of {}", afm_engine::text::lower(&p.which), day_text(p.date))) },
     ]);
     let table = standings.as_ref().map(|(n, rows)| {
         json!({
@@ -1019,7 +1019,7 @@ fn high_school(w: &World, h: usize, tab: Option<&str>) -> Reply {
     Ok(json!({
         "level": "hs",
         "team": views::team_brief(w, TeamRef::HighSchool(h)),
-        "head": format!("{head_base} · {} poll of {}", last.which.to_lowercase(), day_text(last.date)),
+        "head": format!("{head_base} · {} poll of {}", afm_engine::text::lower(&last.which), day_text(last.date)),
         "tabs": tabs,
         "tab": tab,
         "hero": hero,

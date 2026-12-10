@@ -55,10 +55,6 @@ pub const PIPELINE_TIE: f64 = 0.15;
 /// A drive a family makes on a Saturday morning, in miles.
 /// Proposed, not confirmed.
 pub const DAY_DRIVE: f64 = 300.0;
-/// A head coach whose last two seasons ran this far under what was
-/// expected is on the hot seat (as the grapevine reads it).
-/// Proposed, not confirmed.
-pub const HOT_SEAT: f64 = -0.12;
 /// How much he cares is kept inside these, in shares of an even split
 /// (1.0: a want of average weight).
 /// Proposed, not confirmed.
@@ -634,20 +630,13 @@ fn brother(c: &Ctx, j: usize) -> Option<(f32, Point)> {
 
 // ----- The people.
 
-/// Whether a head coach's last two seasons ran well under what was
-/// expected of him.
-pub fn hot_seat(w: &World, coach: usize) -> bool {
-    let r = &w.coaches[coach].recent;
-    r.len() >= 2 && r[r.len() - 1] + r[r.len() - 2] < HOT_SEAT
-}
-
 /// Your years here and how safe your job is.
 fn tenure(c: &Ctx, j: usize) -> Option<(f32, Point)> {
     let w = c.w;
     let hc = w.programs[j].head_coach?;
     let job = w.coaches[hc].job?;
     let years = (w.dates.season - job.first_season() + 1).max(0);
-    let hot = hot_seat(w, hc);
+    let hot = crate::world::staff::hot_seat::on(w, hc);
     let seat = if hot {
         "hot"
     } else if years < NEW_SEASONS {
@@ -770,6 +759,13 @@ fn picks_position(c: &Ctx, j: usize) -> Option<(f32, Point)> {
     let yours = picks.iter().filter(|a| now.iter().flatten().any(|&x| a.coached_by(x))).count();
     let best = picks.iter().min_by_key(|a| a.pick)?;
     let names: Vec<String> = picks.iter().take(3).map(|a| a.name.clone()).collect();
+    // How many came in at or under the line, and how many of those nobody
+    // else offered (developer's loop lane DL9). A specialist's stars are a
+    // camp's, so his room carries no such count.
+    let line = crate::world::developer::line(prog.division);
+    let low: Vec<_> =
+        picks.iter().filter(|a| !c.pos.is_specialist() && !a.position.is_specialist() && a.stars <= line).collect();
+    let alone = low.iter().filter(|a| a.alone).count();
     let mut pt = Point::new(Kind::PicksAtPosition)
         .count("picks", picks.len() as i64)
         .text("picks_words", words::counted(picks.len() as u32, "pick"))
@@ -779,6 +775,11 @@ fn picks_position(c: &Ctx, j: usize) -> Option<(f32, Point)> {
         .text("best_round", words::round_word(best.round as u32))
         .count("best_year", best.year as i64)
         .text("best_club", best.club.clone())
+        .count("low", low.len() as i64)
+        .text("low_words", crate::world::folk::count_words(low.len()))
+        .count("alone", alone as i64)
+        .text("alone_words", crate::world::folk::count_words(alone))
+        .text("stars_line", crate::world::developer::line_words(prog.division))
         .state(
             "coached",
             if yours == 0 {

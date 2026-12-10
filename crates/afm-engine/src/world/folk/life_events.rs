@@ -39,6 +39,7 @@
 
 use crate::calendar::{Date, Loudness, Weekday};
 use crate::rng::Rng;
+use crate::text::upper_first;
 use crate::world::World;
 
 use super::dating::{self, Dated, Stage};
@@ -227,11 +228,6 @@ fn along(t: &[(i32, f64)], x: f64) -> f64 {
         }
     }
     t[t.len() - 1].1
-}
-
-fn cap(x: &str) -> String {
-    let mut c = x.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 fn months(m: i32) -> i32 {
@@ -1291,7 +1287,7 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
                 "Promise to be home more",
                 "Promise",
                 "warm",
-                &format!("Three nights a week at home. {} will count.", cap(yp::she_he(she))),
+                &format!("Three nights a week at home. {} will count.", upper_first(yp::she_he(she))),
             );
             s.pick(
                 895,

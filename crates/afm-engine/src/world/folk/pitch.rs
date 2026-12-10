@@ -46,6 +46,7 @@ use super::reach;
 use super::scene::{self, Kind as Scenes, Pick, PickKind, Scene};
 use super::voice::{self, Facts, Speaker};
 use crate::player::{PlayingTime, Trait};
+use crate::text::upper_first;
 use crate::world::background::{Bloodline, Decider, FamilyStructure};
 use crate::world::front_office::portal;
 use crate::world::{Stage, World};
@@ -325,11 +326,6 @@ fn who(w: &World, t: &Talk) -> String {
     } else {
         channels::name(w, Them::Kin(t.id, 0))
     }
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
 }
 
 fn first(n: &str) -> String {
@@ -731,10 +727,10 @@ fn claim_words(pt: &Point, tier: Tier) -> String {
                 format!("{} opens in {}.", g("building"), n("opens"))
             }
         }
-        _ => format!("Let me tell you about {}.", pt.kind.group().map_or("us", |g| g.name()).to_lowercase()),
+        _ => format!("Let me tell you about {}.", crate::text::lower(pt.kind.group().map_or("us", |g| g.name()))),
     };
     let said = if missing.get() {
-        format!("Let me tell you about {}.", pt.kind.group().map_or("us", |g| g.name()).to_lowercase())
+        format!("Let me tell you about {}.", crate::text::lower(pt.kind.group().map_or("us", |g| g.name())))
     } else {
         said
     };
@@ -752,7 +748,7 @@ fn straight_words(pt: &Point) -> String {
 }
 
 fn group_straight_words(g: Option<Group>) -> String {
-    let g = g.map_or("this", |g| g.name()).to_lowercase();
+    let g = crate::text::lower(g.map_or("this", |g| g.name()));
     format!("I'll be straight with you: on {g}, others on your list can show you more than we can.")
 }
 
@@ -792,10 +788,38 @@ fn pitch_words(w: &World, s: &Scene, t: &Talk, pt: &Point, tier: Tier, straight:
         vec![format!("recruit.pitch.{}.{}", pt.kind.key(), tier.key())]
     };
     let look = voice::Look::new(w, (s.id as u64) << 16 ^ place_of(pt.kind) as u64 ^ (straight as u64) << 12);
-    keys.iter()
+    let said = keys
+        .iter()
         .find_map(|k| look.part(k, &me, &f))
         .map(|x| voice::tidy(&x))
-        .unwrap_or_else(|| if straight { straight_words(pt) } else { claim_words(pt, tier) })
+        .unwrap_or_else(|| if straight { straight_words(pt) } else { claim_words(pt, tier) });
+    match developed_words(&look, &me, &f, pt) {
+        Some(more) if !straight => format!("{said} {more}"),
+        _ => said,
+    }
+}
+
+/// Your record with kids rated like him, after your picks at his position
+/// (developer's loop lane DL9): how many came in at or under your line,
+/// and how many of those nobody else offered. None when none did.
+fn developed_words(look: &voice::Look, me: &Speaker, f: &Facts, pt: &Point) -> Option<String> {
+    let n = |h: &str| pt.get(h).and_then(|x| x.parse::<i64>().ok()).unwrap_or(0);
+    if pt.kind != Kind::PicksAtPosition || n("low") == 0 {
+        return None;
+    }
+    let key = if n("alone") > 0 { "recruit.pitch.developed.alone" } else { "recruit.pitch.developed" };
+    let plain = || {
+        let low = crate::text::upper_first(pt.get("low_words").unwrap_or_default());
+        let line = pt.get("stars_line").unwrap_or("three stars");
+        match n("alone") {
+            0 => format!("{low} of them came in as {line} or fewer."),
+            _ => format!(
+                "{low} of them came in as {line} or fewer, and {} had no other offer.",
+                pt.get("alone_words").unwrap_or_default()
+            ),
+        }
+    };
+    Some(look.part(key, me, f).map(|x| voice::tidy(&x)).unwrap_or_else(plain))
 }
 
 /// Your staff's note on a point: its read of your proof and, once his file
@@ -1594,8 +1618,9 @@ fn looking(w: &mut World, s: &mut Scene, t: &Talk) {
     let f = base(w, t).with("first", told_words(a)).with("second", told_words(b));
     let keys =
         vec![format!("recruit.tell.{}", a.key()), if t.transfer { "portal.tell" } else { "homevisit.tell" }.into()];
-    let x = say(w, s, 51, &keys, &sp, &f).unwrap_or_else(|| format!("{}, then {}.", cap(told_words(a)), told_words(b)));
-    s.them(&name, x, Some(format!("{} first, then {}.", a.name(), b.name().to_lowercase())));
+    let x = say(w, s, 51, &keys, &sp, &f)
+        .unwrap_or_else(|| format!("{}, then {}.", upper_first(told_words(a)), told_words(b)));
+    s.them(&name, x, Some(format!("{} first, then {}.", a.name(), crate::text::lower(b.name()))));
     if c[order[0] as usize] >= DEALBREAKER
         && !dress
         && let Some(x) = say(w, s, 52, &["recruit.want.dealbreaker".into()], &sp, &base(w, t))
@@ -1917,7 +1942,7 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
             Decider::Himself => format!("{kid} and his family sit across from you. He does the talking."),
             _ => {
                 let d = dialogue::decider_words(p);
-                format!("{kid} sits beside {}. {d} {} the talking.", d.to_lowercase(), verb(d, "does", "do"))
+                format!("{kid} sits beside {}. {d} {} the talking.", crate::text::lower(d), verb(d, "does", "do"))
             }
         }
     } else if t.at == Where::Campus {
@@ -2175,7 +2200,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         }
     }
     s.handed = Some(c.map_or("your staff".to_string(), |c| w.coaches[c].name.clone()));
-    let said: Vec<String> = covered.iter().map(|g| g.name().to_lowercase()).collect();
+    let said: Vec<String> = covered.iter().map(|g| crate::text::lower(g.name())).collect();
     s.outcome.push(if said.is_empty() {
         "He listened more than he sold.".to_string()
     } else {

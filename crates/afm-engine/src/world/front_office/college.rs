@@ -37,6 +37,7 @@
 //! person ids (people move when the world compacts each year).
 
 use crate::calendar::date_text;
+use crate::text::upper_first;
 use std::collections::HashMap;
 
 use super::{Duty, Owner, dollars, indices, key, note, tell};
@@ -4547,7 +4548,7 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
         d = d.add(1);
         let p = recruiting_period(y, d);
         if p != last {
-            v.push((d, format!("{} begins", cap(p.name()))));
+            v.push((d, format!("{} begins", upper_first(p.name()))));
             last = p;
         }
     }
@@ -4568,11 +4569,6 @@ pub fn next_signing(w: &World) -> Option<(Date, &'static str)> {
         v.push((e, "Early signing period"));
     }
     v.into_iter().filter(|s| s.0 >= w.today).min_by_key(|s| s.0)
-}
-
-fn cap(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
 /// The NCAA period today, in words, and what it allows.

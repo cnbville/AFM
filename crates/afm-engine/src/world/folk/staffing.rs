@@ -43,9 +43,22 @@ pub struct Deal {
     pub buyout: f32,
 }
 
-/// A head coach's hot seat with his owner.
+/// Where a hot seat is: the level of the employer `Seat::team` indexes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum SeatAt {
+    /// An NFL club (every seat before logic lane L3 was one).
+    #[default]
+    Nfl,
+    College,
+    HighSchool,
+}
+
+/// A head coach's hot seat with his boss (an NFL owner, a college athletic
+/// director, a high school's principal): the one store every reader of
+/// the seat reads (`staff::hot_seat`).
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Seat {
+    /// The club, program or school, by `at`.
     pub team: u32,
     pub coach: u32,
     /// The day it became public.
@@ -53,6 +66,21 @@ pub struct Seat {
     /// Carried in from Black Monday: kept after a year that nearly cost
     /// him the job.
     pub carried: bool,
+    #[serde(default)]
+    pub at: SeatAt,
+}
+
+impl Seat {
+    /// The employer the seat is with.
+    pub fn employer(&self) -> crate::world::coach::Employer {
+        use crate::world::coach::Employer;
+        let t = self.team as usize;
+        match self.at {
+            SeatAt::Nfl => Employer::Nfl(t),
+            SeatAt::College => Employer::College(t),
+            SeatAt::HighSchool => Employer::HighSchool(t),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -85,9 +113,9 @@ pub struct Staffs {
     /// This season's NFL interim head coaches: (team, coach, the team's
     /// wins and losses when he took over; realism audit item 7).
     pub interims: Vec<(u32, u32, u32, u32)>,
-    /// NFL head coaches on the hot seat with their owner: public the day
-    /// it starts, and an owner fires in season only from a seat at least a
-    /// week old (`staff::midseason`).
+    /// Head coaches on the hot seat at every level: public the day it
+    /// starts, and a boss fires in season only from a seat at least a week
+    /// old. Read only through `staff::hot_seat`.
     pub seats: Vec<Seat>,
     /// Raises you gave your graduate assistants, analysts and
     /// quality-control coaches (coach, the season his post began, dollars a
@@ -156,10 +184,6 @@ pub fn my_juniors(w: &World) -> Vec<usize> {
 }
 
 impl Staffs {
-    /// The hot seat of club `team`'s head coach `coach`, if he is on it.
-    pub fn seat(&self, team: usize, coach: usize) -> Option<&Seat> {
-        self.seats.iter().find(|x| x.team as usize == team && x.coach as usize == coach)
-    }
     pub fn deal(&self, c: usize) -> Option<&Deal> {
         self.deals.iter().find(|d| d.coach == c)
     }
@@ -664,11 +688,11 @@ pub fn now_words(w: &World, c: usize) -> String {
     let co = &w.coaches[c];
     match (co.job, co.junior_now()) {
         (Some(j), _) => {
-            format!("{}, {}", super::takeover::cap_first(j.role.name()), Team::from_employer(j.employer).name(w))
+            format!("{}, {}", crate::text::upper_first(j.role.name()), Team::from_employer(j.employer).name(w))
         }
         (None, Some(j)) => format!(
             "{} ({}), {}",
-            super::takeover::cap_first(j.post.name()),
+            crate::text::upper_first(j.post.name()),
             j.group.name(),
             Team::from_employer(j.employer).name(w)
         ),
@@ -1001,8 +1025,7 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
             // His real record and the real player he would work with (talk
             // facts item 23).
             if let Some(r) = rooms::candidate(w, c).record {
-                let mut x = r.chars();
-                let r = x.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + x.as_str());
+                let r = crate::text::upper_first(&r);
                 t = format!("{t} {r}.");
             }
             let group = match role {
@@ -1124,6 +1147,23 @@ pub fn raise(w: &mut World, c: usize, share: f64) -> Result<String, String> {
     w.folk.staff.raises.push((c, w.today));
     w.folk.mine.nudge(coach_key(c), 0.08);
     Ok(format!("{} now makes ${} a year.", w.coaches[c].name, facts::thousands((s / 1000.0) as u32) + ",000"))
+}
+
+/// Cuts a man's pay on his deal to `salary`: he took less to keep a job
+/// that was on the line (leverage lane LV1, `leverage::Leverage::floor`).
+/// Only his pay changes.
+pub fn cut(w: &mut World, c: usize, salary: f64) -> Result<String, String> {
+    let d = w.folk.staff.deals.iter_mut().find(|d| d.coach == c).ok_or("He has no deal with you.")?;
+    if salary >= d.salary || salary <= 0.0 {
+        return Err("That isn't a pay cut.".into());
+    }
+    d.salary = salary.round();
+    let s = d.salary;
+    Ok(format!(
+        "{} takes less to stay: he now makes ${} a year.",
+        w.coaches[c].name,
+        facts::thousands((s / 1000.0) as u32) + ",000"
+    ))
 }
 
 /// Raises a graduate assistant, analyst or quality-control coach above his

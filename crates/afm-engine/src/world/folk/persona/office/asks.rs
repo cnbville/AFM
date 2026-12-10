@@ -382,7 +382,7 @@ pub const PUSH_BACK: f64 = -0.45;
 fn plan_words(w: &World, m: u8, steps: f64) -> String {
     let (now, to) = crate::world::folk::dialogue::plan_step(w, m, steps);
     let pct = |x: f64| (100.0 * x).round() as i64;
-    let what = crate::world::folk::dialogue::PLAN_WORDS[m as usize].to_lowercase();
+    let what = crate::text::lower(crate::world::folk::dialogue::PLAN_WORDS[m as usize]);
     format!("{what} from {}% to {}%", pct(now), pct(to))
 }
 
@@ -824,6 +824,18 @@ pub fn his_gives(w: &World, him: Them, k: WantKind) -> Vec<Give> {
     let salary = w.folk.staff.deals.iter().find(|d| d.coach == c).map(|d| d.salary);
     let coordinator =
         w.coaches[c].job.is_some_and(|j| matches!(j.role, Role::OffensiveCoordinator | Role::DefensiveCoordinator));
+    // What he can ask for from where he stands (leverage lane LV1): a weak
+    // hand asks for nothing; an even one only for a raise he's owed by his
+    // market, and nothing at all while his job is on the line.
+    use super::super::talk::leverage::{self, Hand};
+    let lev = leverage::read(w, None, him);
+    let (hand, on_line) = lev.as_ref().map_or((Hand::Strong, false), |l| (l.hand, l.on_the_line));
+    let underpaid = salary.zip(crate::world::staff::pay::read(w, c)).is_some_and(|(s, m)| s < m);
+    match (hand, on_line) {
+        (Hand::Weak, _) | (Hand::Even, true) => return Vec::new(),
+        (Hand::Even, false) if !(k == WantKind::Money && underpaid) && k != WantKind::Scheme => return Vec::new(),
+        _ => {}
+    }
     match k {
         WantKind::Money => salary.map(|s| vec![Give::Money(s * (1.0 + HIS_RAISE))]).unwrap_or_default(),
         WantKind::Career if !w.folk.hiring.titles.iter().any(|x| x.0 == c) => vec![Give::Title],

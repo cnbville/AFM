@@ -338,7 +338,7 @@ fn upcoming(w: &World, f: impl Fn(&YearDates) -> Date) -> Date {
 }
 
 fn cap(s: &str) -> String {
-    crate::world::folk::takeover::cap_first(s)
+    crate::text::upper_first(s)
 }
 
 // --- Your boss ---------------------------------------------------------------------------------
@@ -359,7 +359,7 @@ fn last_word(w: &World, name: &str, his: &str) -> Option<(String, String)> {
             .iter()
             .rev()
             .find(|l| l.by == 2 && l.name == name)
-            .map(|l| (crate::world::folk::plain(&l.text), s.date, s.title.to_lowercase()))
+            .map(|l| (crate::world::folk::plain(&l.text), s.date, crate::text::lower_first(&s.title)))
     });
     let wrote = w.career.as_ref().and_then(|c| {
         c.desk.mails.iter().rev().filter(|m| m.from == name).find_map(|m| {
@@ -395,7 +395,7 @@ fn above(w: &World, team: Team, him: &str) -> Option<String> {
     }
     let c = cast::get(w, CastRef::new(team, role, 0));
     let word = last_word(w, &c.name, c.his()).map_or_else(|| "no word to you yet".to_string(), |(_, at)| at);
-    Some(format!("Above {him}: {}, the {} · {}", c.name, role.name(), word.to_lowercase()))
+    Some(format!("Above {him}: {}, the {} · {}", c.name, role.name(), crate::text::lower(&word)))
 }
 
 fn goal_sub(w: &World, team: Team, g: &Goal) -> String {
@@ -409,12 +409,16 @@ fn goal_sub(w: &World, team: Team, g: &Goal) -> String {
         }
     };
     match g.kind {
-        GoalKind::Recruiting(_) => format!("The class of {} · {}", g.season, how.to_lowercase()),
+        GoalKind::Recruiting(_) => format!("The class of {} · {}", g.season, crate::text::lower(how)),
         GoalKind::BeatRival => {
             facts::rival(w, team).map_or_else(|| how.to_string(), |(r, game, ..)| format!("{}, {game}", r.name(w)))
         }
         GoalKind::Grades => format!("No more than {} men ruled out for grades", standing::GRADES_MOST),
         GoalKind::Crowds => format!("{:.0}% of the seats over the home games", 100.0 * standing::FULL_SHARE),
+        GoalKind::Develop => {
+            "Half the young men you start the season with or more, each against men his age who started where he did"
+                .into()
+        }
         _ => how.to_string(),
     }
 }

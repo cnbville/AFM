@@ -859,7 +859,7 @@ What changed (`game/scrimmage.rs`, `game/sim.rs`; every size proposed, not confi
 - **The force.** Once the runner is 4 yards outside the ball on a back's side (`FORCE_WIDE`), that back (not a deep zone) takes the box fit and attacks the edge, and a corner on that side stops holding his outside leverage (`defend`; 3 and 5 yards moved outside runs about 0.1 a carry either way).
 - **The run block starts further ahead** (w -0.75 for runs, was -0.4, `RUN_BLOCK_START`) and **a lineman on a block sheds a little less as the runner goes by** (`SHED_RUNNER` 0.9, was 1.0), so the stops at the line come later. A start of -0.8 alone barely moved more (4.44 a carry); `SHED_RUNNER` 0.5-0.7 alone took linemen to 33-36% of first tackles.
 - **The strong safety spins at his own depth** (`ss_depth`, the depth he had before the motion: the typical man just outside the box, a hitter inside it), and **zone defenders set to the jet man's spot before the motion** (`align_defense`).
-- **The carrier's spread:** the miss and broken-tackle checks read 0.45 of his gap from his level's typical man at his position (`CARRIER_SPREAD`), who evades and breaks tackles as before.
+- **The carrier's spread:** the miss and broken-tackle checks read 0.45 of his gap from his level's typical man at his position (`CARRIER_SPREAD`), who evades and breaks tackles as before. Since 2026-12-09 they read his whole gap ("Backs' yards after contact" below).
 
 4,000 `match_check nfl` games, main and after:
 
@@ -4572,6 +4572,29 @@ Where the clock goes (`AFM_BUDGET=1`): a game has 117.8 snaps and 17.9 kicks. Af
 
 The high school gaps it found are in `GAPS.md`: the kicks and returns, the return and defensive scores, field goal tries and punts, the pass share, the plays a game, fumbles, sacks and blocked kicks.
 
+## Zone defenders fight for the receiver too (engine gaps item 23 of 2026-12-08, 2026-12-09)
+
+The cause: the defense's holding, illegal contact and illegal use of hands all came from one hand fight, and only a man defender on his own man ran it (`game/scrimmage.rs`, `cover_inner`). Real defenders hold in zone too: a hook defender grabs a crosser going by, a flat defender shoves a receiver running into him, a matched corner rides a vertical. EG5 had sized the man fight on seed 1 to every scrimmage play's flags, so a man dropback flagged 2.4 times real and the league's total moved with its man share (accepted defensive holding 0.19 to 0.29 a team game over seeds 1-4).
+
+- One hand fight for man and zone (`hand_fight`): a zone defender with a route runner within 0.9 yards (`FIGHT_REACH`, the nearest one) in the same window (0.8-2.6 s, `fighting`) draws at the man defender's chance a tick, with the same reads (crew, Discipline, his body, his Hand Use for the face) and the same kinds. How often each coverage flags comes from how long its defenders spend on a receiver, not a number of its own.
+- Sized again (`HAND_FIGHT` 0.0113 to 0.0057) on the mean of the four seeds read at real's man share (41%), against nflverse 2023-25 with NGS's man and zone label on each dropback (the labels cover every dropback from 2023; before, most flagged plays have none). Proposed, not confirmed.
+- `match_check`'s EG5 read-out (`AFM_GAPS=1`) gives the hand fight's flags a play by coverage against real, the share against zone and on runs (`foul_counts`, `REAL_FIGHT`).
+
+`AFM_GAPS=1 match_check`, main 30c8afb against this, NFL the mean of seeds 1-4 at 2,000 games each, FBS and high school seed 1 at 2,000; flagged a dropback unless named:
+
+| | NFL main | NFL now | real NFL |
+|---|---|---|---|
+| man dropback: holding, contact, hands | 0.0329, 0.0126, 0.0082 | 0.0174, 0.0073, 0.0045 | 0.0182, 0.0082, 0.0029 |
+| zone dropback: holding, contact, hands | 0.0000 | 0.0063, 0.0014, 0.0012 | 0.0039, 0.0036, 0.0017 |
+| defensive holding flagged a team game (seed range) | 0.412 (0.33-0.51) | 0.375 (0.33-0.42) | 0.384 on dropbacks, 0.452 every play |
+| illegal contact flagged a team game | 0.157 | 0.126 | 0.177 (2021-25), 0.214 (2023-25) |
+| points a team game | 29.16 | 29.08 | 22.51 |
+| net pass yards a team game | 262.6 | 262.8 | 218.6 |
+
+FBS points 28.00 to 28.11 and accepted defensive holding 0.333 to 0.275 (its 10 yards with a first down); high school 22.82 to 22.50 and 0.214 to 0.170. Neither has illegal contact.
+
+Two things are still off (`GAPS.md`, "The defense never holds on runs, and zone's flags lean to holding"). Zone's flags are 70% holds and 15% contact (real 43% and 39%): its fights come mostly inside 5 yards, where only a hold or the hands are flagged. A second try read the kind from where the defender stood (a receiver getting by is grabbed, one running at him is shoved) and gave man coverage 0.025 contact a dropback (real 0.008), because the engine's man defender plays over the top of his man, so it was dropped: the kind needs the defender's technique (press, trail, a collision in zone), not his place. And the defense draws nothing on runs (real 15.5% of its holding).
+
 ## Ineligible downfield on play action: a line that shows the run (engine gaps item 24, 2026-12-09)
 
 Cain agreed on 2026-12-08 to raise ineligible downfield to real (engine gaps item 24 of that list). Sizes are proposed, not confirmed.
@@ -4737,6 +4760,53 @@ The changed games tipped two thin rows of `tests::tape_cues`: the high school ed
 
 Still off (`GAPS.md`): the punt team's coverage fouls (fair catch and kick catch interference, a man out of bounds, ineligible downfield, illegal touch, its formation; about 0.018 a punt real); leverage and leaping on place kicks; running into the kicker taken 93% of the time (real 50%); false starts before place kicks split evenly between field goals and tries.
 
+## Air yards are where the target stood (engine gaps item 26, 2026-12-09)
+
+The blind test and the coach review saw 1.4% of NFL test-league throws with more air yards than the field holds. Two causes, both traced on 2,000 NFL games (seed 1):
+
+- **The book read the ball, not the man.** `PlayRecord::air_yards` was where the ball came down (the aim plus the throw's miss), where nflverse and the scorers chart where the targeted man stood when the ball got there, caught or not. A deep ball that sailed out the back of the end zone counted past the field while its man was inside it.
+- **The receiver ran out the back himself.** On main a man near the end line carried on past it, so 1.9% of throws found their man out the back of the end zone. That is the goal-line passing lane's root cause (engine gaps item 13, PR 912: routes fit inside the end line and a receiver stops on it).
+
+What changed (`game/scrimmage.rs`, where the ball comes down; `game/stats.rs`, `PlayRecord`):
+- Air yards are yards past the line to where the targeted man stood as the ball came down, and its side of the field (`throw_y`) is his too. Yards after the catch run from his spot, so the two add up to the gain.
+- The ball's own landing spot is kept beside them (`ball_air`). Whether a pass crossed the line, for the fouls, reads the ball's, so pass interference and ineligible downfield are judged as before.
+- A ball thrown away or batted at the line has no man at it, so its air yards are the ball's (a batted ball's where it was going).
+- The coaches' memory of deep throws (15+ air yards) and the replay's spots read the target's now, so games change a little: on the same 2,000 NFL games 28.52 to 28.32 points a team game, completion 67.1% to 67.0%, picks 0.757 both (one standard error is about 0.2 points).
+- The expected-completion model behind CPOE (`XCOMP`) and the after-the-catch model behind YACOE (`XYAC`) are refitted on the new count (`xcomp_fit 600`, `xyards_fit 600`): the old weights read CPOE -0.9 to +0.7 and missed 40+ yard throws by 8 to 13 points; YAC 0.14 a catch short at high school to 0.06 over at FBS.
+
+Throws with more air yards than the field holds (`match_check`'s new rows, 2,000 games, seed 1; real none):
+
+| | the ball's spot | the target's spot |
+|---|---|---|
+| NFL, this lane over main | 1.8% | 1.9% |
+| NFL, with the goal-line lane (PR 912) too | 1.6% | 0.4% |
+| FBS, this lane over main | 1.7% | 1.4% |
+| High school, this lane over main | 1.5% | 1.0% |
+
+So the book's count needs both lanes. What is left with both (0.4%) are men a yard or less over the end line on digs, slants and corners near the goal, all incomplete (`GAPS.md`).
+
+NFL completion by 10 yards of air, the target's spot and the ball's, with the goal-line lane (real nflverse with FTN 2022-24): 0-9 71.8% and 71.4% (74.2%), 10-19 53.6% and 53.4% (58.1%), 20-29 42.8% and 46.4% (41.0%), 30+ 32.1% and 30.2% (30.4%). On the ball's count an overthrow meant for 15 yards sat with the 20+ throws, so 20-29 yard throws looked 3.6 points easier than they are.
+
+## The best receiver's share of the ball (realism audit item 8, 2026-12-09)
+
+The audit's world gave 17 thousand-yard FBS receivers a year (real 28 to 33), and the best regular receivers 10% to 13% short at the top. Two causes, both in the feed of the best receiver (`game/scrimmage.rs`, `feed_chance`, `receiving_read`), the only place a better receiver earns more of the ball: with the feed off, the world's FBS receivers ranked by how good a receiver each is draw the same targets a route (0.206, 0.210, 0.203, 0.196, 0.188, best to fifth).
+
+1. **Its size was never measured on real targets by rank.** New real counts (`data/real-world/receiver_shares.json`, cfbfastR and nflverse 2022-24): among a team's five most targeted men, real FBS teams give 32.5 / 23.8 / 18.3 / 14.1 / 11.3% of the targets and NFL clubs 32.2 / 23.6 / 17.8 / 14.5 / 11.9%. On the world's own FBS teams (12,000 games) the engine gave 30.0 / 24.4 / 20.1 / 15.9 / 9.6, and on its NFL clubs (8,160 games) 30.4 / 24.5 / 19.6 / 15.6 / 9.8: the top man short, the middle men over. `FEED_BASE`, `FEED_PER_POINT` and `FEED_MAX` go from 0.1, 0.02 and 0.55 to 0.25, 0.03 and 0.75, sized on four arms at both levels (proposed, not confirmed).
+2. **It read each man against the test league's typical starter.** The world's FBS tight ends stand 2.5 points of Route Running and 3.2 of Release over the test league's typical tight end, while its receivers sit at the typical receiver, so a tight end looked like the best receiver too often, and a bigger feed fed him past real: at the new sizes on the old read a tight end was the most targeted man on 33% of the world's FBS teams (main 30%, real 7%) and 18% of its NFL clubs (main 12%, real 12.5%). The feed now reads each receiver, tight end and back against his own league's typical starter at his spot, as the calls do since "The calls read each league's own men" (`feed_refs`: the mean of the league's first three receivers, its first tight end and its back from `roster_fit::LeagueMen`, on `Tactics::feed_ref`). A team with no league table (the test leagues, tools) and any other position read the level's typical starter as before.
+
+Measured on the world seed 321's FBS teams and NFL clubs, every game with the same starters (`match_check` with `AFM_AB_WORLD`, `AFM_SEASONS`, `AFM_LINES_ONLY=1`; the fair read is the share among the top five, since the same starters every game lift the top men's share of the whole team):
+
+| | FBS before | FBS after | FBS real | NFL before | NFL after | NFL real |
+|---|---|---|---|---|---|---|
+| targets among the top five | 30.0 / 24.4 / 20.1 / 15.9 / 9.6 | 32.3 / 24.8 / 19.2 / 14.8 / 8.9 | 32.5 / 23.8 / 18.3 / 14.1 / 11.3 | 30.4 / 24.5 / 19.6 / 15.6 / 9.8 | 32.3 / 24.7 / 19.0 / 14.6 / 9.4 | 32.2 / 23.6 / 17.8 / 14.5 / 11.9 |
+| receiving yards among the top five | 32.6 / 25.2 / 19.8 / 14.2 / 8.1 | 35.5 / 25.2 / 18.7 / 13.0 / 7.5 | 35.0 / 24.5 / 17.6 / 13.0 / 10.0 | 33.5 / 25.0 / 19.2 / 14.5 / 7.8 | 35.7 / 25.2 / 18.5 / 13.5 / 7.1 | 34.7 / 23.6 / 17.7 / 13.5 / 10.5 |
+| most targeted man a tight end | 30% | 28% | 7% | 12% | 11% | 12.5% |
+| points a team game | 28.45 | 28.65 | | 26.89 | 26.96 | |
+
+Measured over main ab2c1eb; over 6b0fd59 (engine gaps item 13, goal-line passing) every share above is the same within 0.2 points. On the test leagues (800 games, seed 7, no league table) points go 28.06 to 28.12 at the NFL, 27.68 to 28.42 at FBS and 24.04 to 23.76 in high school; completions and picks within noise. `match_check`'s season lines (`AFM_SEASONS`) now print each rank's share of targets and receiving yards, of the whole team and of its top five, the top man's share at the 10th, 50th and 90th percentiles, receivers, tight ends and backs, and the group of the most targeted man, each beside real at FBS and the NFL, then the men by how good a receiver each is (`receiving_ability`, every rating about the level's typical receiver) with their share of the targets and targets a route.
+
+What is left (in `GAPS.md`): the world's own season counts (thousand-yard receivers, the 90th and 99th percentiles) need a world run; FBS tight ends draw 22% of the targets (real 15.7%) and are the most targeted man on 28% of teams, from the concepts and personnel that read them, not the feed; the fifth man (mostly a back) draws short, with the checkdown ("The passer checks down a third as often as real").
+
 ## Where the teams' spread comes from (engine gaps item 25, 2026-12-09)
 
 The ask: backs' yards a carry spread 0.69 between 204-carry blocks (real 0.57), the NFL clubs' run games 0.62 by team season (real 0.448) and the FBS teams 17.2 points of strength (real 13.3), with the luck at real in each. Is the lasting part the schemes or the rosters? Measured on world seed 321's own teams with a new switch, `AFM_FLAT`, that makes the teams alike in one part at a time and reads what spread is left.
@@ -4774,6 +4844,54 @@ So the schemes aren't the spread: with every man made alike, giving every club o
 **FBS: the starters' level, not the schemes.** On the world's own schedule (12,000 games) the teams' strength spreads 16.8 points. Every position's starters made alike at the league's mean leave 2.6 (2% of its variance), the offense's alone 9.9, one staff for every school 17.1. The starters' overall spreads 3.86 from school to school; 0.8 of that gap (`AFM_STRETCH=0.8`) gives 13.4 (real 13.3) but margins of 15.2 (16.9), since a game's own luck is 13.1 (14.3). So FBS wants a narrower talent gap (program fortunes, lane P3) and a little more luck a game together, as `GAPS.md` has it.
 
 How to read it: `AFM_FLAT="OT,IOL;RB!;STAFF;CHEM;ALL"` with `AFM_AB_WORLD` and `AFM_RUNDIAG=1`; the run diagnostic now prints each club's lasting yards a carry and before contact over every game on offense and defense, after contact for the backs' blocks, and each club's run mix.
+
+## Blocked kicks read about each league's men and college's own two-point habit (realism audit item 19, 2026-12-09)
+
+The FBS home edge and finals by 3 and 7 were short (home teams 54.9%, real 58.5%; finals by 3 6.7%, real 9.9%; by 7 6.2%, real 8.6%; `docs/trials/realism-audit-seed321.md`, item 19). Two of the three causes were in the engine; the third, the schedule, is in `docs/world-model.md` ("Non-conference contracts").
+
+- **Blocked place kicks.** The rush against a field goal or try read raw ratings: the two men over the snapper pushed by e^((power - anchor) / 15) and the edges came clean by e^((rush - stop) / 10). The test league's men were drawn with those sums close, but a world's real tackles carry Power Rush and its snappers and wings little Pass Blocking, so world seed 321's FBS teams blocked 0.37 kicks a team game and 4.8% of extra points, and its NFL clubs 0.55 (real NFL 0.072). An extra point blocked takes a final off 7, a field goal blocked one off 3. Each matchup is now read as every block reads it: the level's typical gap plus the bend (`sim::bend`) of this man's edge over his league's typical tackles, snapper and guard, edges and wings (`kicking::kick_men`, the league table on `GameTeam::league`). On the same 4,000 games of the world's FBS teams: 0.13 blocked kicks a team game, 1.0% of extra points; its NFL clubs 0.06. The test league is unchanged within noise (FBS 0.067 to 0.047, NFL 0.037).
+- **College's two-point habit.** Every level read the NFL's real habit (9.8% of tries; engine gaps item 19). Real FBS teams go for two on 6.7% of tries in regulation (cfbfastR 2022-25, FBS against FBS; `data/real-world/college_two_point_habit.csv` from `scripts/college_two_point.py`, read from each touchdown's play text, so close, not exact), and make 44.2% (the NFL 47.5%). College now reads its own table and rate (`tables::real_two_point_habit`, `calling::two_point_make`); high school still reads the NFL's. On the world's FBS teams two-point tries went from 0.38 to 0.31 a team game.
+- **Result** (`AFM_GAPS=1 AFM_AB_WORLD=<seed 321> match_check fbs 4000 1`, its new final-margin line against FBS 2014-25): finals by 3 8.6% (real 9.9%), by 7 7.7% (8.6%), by 14 3.3% (4.4%); home teams 56.6% on the world's old schedule (55.9% before). What is left (kicks over 40 yards still blocked too often, field goals made 1.07 a team game against 1.19, the two-point tries still over real) is in `GAPS.md`. Sizes are real; the readings are proposed, not confirmed.
+
+## Backs' yards after contact: the back's own skill in the tackle fight (engine gaps item 25's follow-on, 2026-12-09)
+
+The ask (Cain's yes, 2026-12-09): a back's yards after contact followed his line's blocking instead of his own skill. On world seed 321's NFL clubs (2,976 games on the round robin, `AFM_RUNDIAG=1`) backs' 204-carry blocks spread 0.162 a carry after contact (real 0.263), the clubs' backs 0.139 on offense and 0.156 on defense (real 0.23 and 0.17: in real football the runner's side spreads more than the tacklers'), and a back's after contact rose with his yards before contact.
+
+**Why.** Two reads took the carrier smaller than the tackler.
+
+- The tackle fight (`fight_tick`). A tackler's pull reads his Tackling at 0.03 a point and his Strength at 0.012, 0.042 together. The carrier's resistance read his Strength, Leg Drive, Balance and Elusiveness at 0.003, 0.005, 0.003 and 0.002, 0.013 together. So who tackled him decided his yards after contact about three times as much as who he was.
+- The miss and the break (`first_hit`, `fight_tick`). Minor bug 334 kept 0.45 of his gap from his level's typical man. It was sized against real backs' broken tackles from one season to the next (r 0.21), on `match_check`'s old schedule, where each club met the same two opponents all along. Within a season real backs' broken tackles carry r 0.27 between alternate-game halves of about 120 carries (PFR by week 2018-25, 160 back seasons of 100+ carries). At 0.45 the world's backs carried r 0.07 at that size, with the whole gap 0.29, and their broken tackles' lasting spread was 0.011 a carry (real 0.018 from the same halves, 0.022 in `ab_real.json`).
+
+**What changed** (`game/sim.rs`; sizes proposed, not confirmed):
+
+- In the fight his after-contact skill over his level's typical man at his position counts three times (`CARRIER_FIGHT`), so a point of his counts about what a point of the tackler's does. The typical man fights as before.
+- The miss and the break read his whole evade and break-tackle scores (`CARRIER_SPREAD` is gone). The typical man evades and breaks tackles as before.
+
+World seed 321's NFL clubs, 2,976 games, the same games before and after (main df71c5a):
+
+| read | before | after | real |
+|---|---|---|---|
+| backs' blocks, after contact, lasting spread | 0.162 | 0.258 | 0.263 |
+| backs' blocks, before contact, lasting spread | 0.384 | 0.367 | 0.355 |
+| backs' broken tackles a carry, lasting spread | 0.011 | 0.023 | 0.018 |
+| their link to after contact | +0.54 | +0.76 | +0.81 |
+| clubs' backs after contact, lasting, offense | 0.139 | 0.204 | 0.23 |
+| the same, defense | 0.156 | 0.171 | 0.17 |
+| backs' yards before and after contact a carry | 2.32, 2.05 | 2.27, 2.09 | 2.30, 2.08 |
+| receivers' yards after the catch | 5.04 | 5.19 | 5.20 |
+| points a team game | 26.87 | 27.39 | 22.51 |
+| backs' blocks, yards a carry, lasting spread | 0.463 | 0.508 | 0.402 |
+| clubs' backs' yards a carry by team season | 0.545 | 0.550 | 0.448 |
+
+On the head merged with main aaba844 (whose field goals now read the league's own kickers, about 0.6 points a team game more on these clubs) the same read gives 0.254 after contact, the clubs 0.204 and 0.169, 2.28 and 2.09 a carry before and after contact, receivers 5.16 after the catch and the backs' blocks 0.505 in all.
+
+The sizing. Three times with his level's typical starter in place of the typical man gives 0.274 after contact but takes the world's backs 0.1 a carry lower (1.96 after contact), since the world's NFL backs sit below the test league's starters there; the typical man, as the miss and the break read him, keeps the world's. Twice gives 0.210, two and a half 0.261, the whole gap in the miss and the break alone 0.201.
+
+The test leagues (2,000 games, seed 3), whose carriers are mostly starters, above the typical man: the NFL's 4.40 to 4.51 a carry (real 4.50) and 28.60 to 28.93 points a team game; FBS 4.77 to 4.89 (real 5.12) and 28.58 to 28.76; high school 5.29 to 5.40 and 22.23 to 22.54 (real 25.9 points).
+
+**What is left: the link to the line.** A back's after contact still rises with his yards before contact (+0.30 between the lasting parts, real -0.21), so now that his own part is the right size the backs' blocks spread wider than real in all (0.508 a carry, real 0.402; 0.463 before). With every back made alike the link stays (+0.024 of covariance): it is the team's. Made alike, the lines take a back's after contact against his teammates' yards before contact from +0.31 to +0.05 (real -0.09), the receivers and tight ends to +0.17. Without the runner's speed in the hit's momentum, or without the open field's edge in the miss, it goes to +0.19; neither is wrong on its own. Weight doesn't explain it: real heavier backs gain 0.128 a carry less before contact per 10 lb and 0.051 more after, so weight carries half the real link (-0.13 with weight held); the world's backs gain 0.06 less and 0.07 more, and with weight held their link is +0.50. So the engine's yards after contact still read the run's context (contact deeper and at speed, the help later) more than real ones do (`GAPS.md`).
+
+How to read it: `AFM_RUNDIAG=1` now prints the backs' lasting link between before and after contact and with broken tackles, the body (weight's slopes and the link with weight held), teammates, the slopes within one back game by game, after contact by where contact came, and the clubs' after contact on offense and defense, each with its real number.
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).

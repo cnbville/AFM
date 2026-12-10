@@ -894,7 +894,7 @@ fn bureau(w: &mut World, d: Date, draft: i32, edition: u8) {
         if let Some(i) = top.and_then(|id| crate::world::scouting::place(w, id)) {
             let text = format!(
                 "The CFL Scouting Bureau's {} edition for the {draft} draft: {} is No. 1.",
-                EDITIONS[edition as usize].to_lowercase(),
+                crate::text::lower(EDITIONS[edition as usize]),
                 w.people[i].name
             );
             super::market::post(w, d, None, Some(i), Loudness::Small, Kind::News, text);

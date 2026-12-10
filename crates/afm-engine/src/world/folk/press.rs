@@ -224,8 +224,8 @@ fn week_questions(w: &World, team: Team, occasion: i64) -> Vec<Q> {
     if in_trouble(w, team).is_some() {
         v.push(Q::Trouble);
     }
-    let (wn, l) = facts::record_now(w, team);
-    if l >= wn + 2 && l >= 3 {
+    // Only a seat that is hot in public (`staff::hot_seat`).
+    if w.career.as_ref().is_some_and(|c| crate::world::staff::hot_seat::on(w, c.coach)) {
         v.push(Q::HotSeat);
     }
     let next = facts::team_games(w, team).into_iter().find(|g| g.0 >= w.today);
@@ -338,17 +338,23 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
     }
     let (wn, l) = facts::record_now(w, team);
     f.set("record", format!("{wn}-{l}"));
+    // The battle's two men, for the answers that name them.
+    let fight = if q == Q::Battle { battle(w, team) } else { None };
+    if let Some((a, b)) = fight {
+        f.set("starter", w.people[a].name.clone());
+        f.set("other", w.people[b].name.clone());
+    }
     let story = story_of(s, q);
-    // Your answers in the words of the question asked (`press.a.*`); none
-    // keeps the topic's own words, which answer its plain question.
-    let mut said: Vec<Option<String>> = Vec::new();
+    // Your answers in the words of the question asked: each question is
+    // asked from an angle of its topic with your words for each pick
+    // (`press.a.*`, `data/lines/press_angles.txt` and `asked.txt`); the
+    // topic's own questions keep its own words, which answer them.
+    let mut said: Vec<(&str, String)> = Vec::new();
     let text = if let Some(id) = story {
         crate::world::storylines::moves::press_question(w, id)
     } else {
         let spk = r.as_ref().map_or_else(Speaker::default, |c| Speaker::cast(w, c));
         let you = Speaker::you(w);
-        let angles = angles_of(q);
-        let start = (super::roll(w, 0xA61E, s.id as u64 * 8 + k as u64) * angles.len() as f64) as usize;
         let mut pen = scene::pen(w, s, 10 + k as u64);
         // The step he has reached picks the reporter's words; a step with
         // no lines yet falls back to the plain question.
@@ -356,32 +362,30 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
         if let Some(step) = case.as_ref().and_then(|c| c.check("step")) {
             line = pen.line(&[&format!("press.q.trouble.{step}")], &spk, &f);
         }
-        if angles.is_empty() {
-            if line.is_empty() {
-                line = pen.line(&[&format!("press.q.{}", q.key())], &spk, &f);
-            }
-        } else {
-            // An open topic is asked from one of its angles, and the answers
-            // on offer are that angle's: the question on the table is the
-            // one you answer.
-            for j in 0..angles.len() {
-                let a = angles[(start + j) % angles.len()];
-                line = pen.line(&[&format!("press.q.{}.{a}", q.key())], &spk, &f);
-                if !line.is_empty() {
-                    said = (0..3)
-                        .map(|p| {
-                            let x = pen.line(&[&format!("press.a.{}.{a}.{p}", q.key())], &you, &f);
-                            (!x.is_empty()).then(|| format!("\"{x}\""))
-                        })
-                        .collect();
-                    break;
+        if line.is_empty() {
+            let answers = format!("press.a.{}", q.key());
+            if let Some((l, angle)) = pen.ask(&format!("press.q.{}", q.key()), &answers, &spk, &f) {
+                line = l;
+                for p in picks_of(q) {
+                    if let Some(x) = pen.answer(&answers, angle.as_deref(), p, &you, &f) {
+                        said.push((p, x));
+                    }
                 }
             }
         }
         pen.put(w);
         if line.is_empty() { q_fallback(w, q, &f, team) } else { line }
     };
-    let said = |p: usize, plain: &str| said.get(p).cloned().flatten().unwrap_or_else(|| plain.to_string());
+    // A pick's words: the angle's, else the topic's own.
+    let own = |p: &str| said.iter().find(|x| x.0 == p).map(|x| x.1.clone());
+    let said = |p: &str, plain: &str| own(p).map_or_else(|| plain.to_string(), |x| format!("\"{x}\""));
+    // A pick the code builds from the world: its own sentence, then the
+    // angle's words after it.
+    let then = |p: &str, lead: &str, plain: &str| match own(p) {
+        Some(x) => format!("\"{lead} {x}\""),
+        None if plain.is_empty() => format!("\"{lead}\""),
+        None => format!("\"{lead} {plain}\""),
+    };
     let name = reporter_name(r.as_ref());
     // The one asking is the one across from you: the room's other
     // reporters stay in it.
@@ -416,21 +420,21 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
         Q::Vision => {
             s.pick(
                 base,
-                said(0, "\"We're here to win championships. Not someday. Now.\""),
+                said("0", "\"We're here to win championships. Not someday. Now.\""),
                 "Promise",
                 "fiery",
                 "The room loves it. The bar you'll be judged by goes up.",
             );
             s.pick(
                 base + 1,
-                said(1, "\"It's a process. We'll build it the right way.\""),
+                said("1", "\"It's a process. We'll build it the right way.\""),
                 "Tell him straight",
                 "calm",
                 "Lowers what people expect of your first year.",
             );
             s.pick(
                 base + 2,
-                said(2, "\"I want a team this town is proud of, on and off the field.\""),
+                said("2", "\"I want a team this town is proud of, on and off the field.\""),
                 "Praise",
                 "warm",
                 "Safe and warm; your boss likes it.",
@@ -439,38 +443,38 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
         Q::OldCoach => {
             s.pick(
                 base,
-                said(0, "\"He built a lot here. I'm grateful for what he left.\""),
+                said("0", "\"He built a lot here. I'm grateful for what he left.\""),
                 "Praise",
                 "warm",
                 "His people warm to you.",
             );
             s.pick(
                 base + 1,
-                said(1, "\"That's the past. I'm here to talk about what's next.\""),
+                said("1", "\"That's the past. I'm here to talk about what's next.\""),
                 "Deflect",
                 "calm",
                 "Clean break; his loyalists notice.",
             );
         }
         Q::Battle => {
-            if let Some((a, b)) = battle(w, team) {
+            if let Some((a, b)) = fight {
                 s.pick(
                     base,
-                    format!("\"{} is our starter.\"", w.people[a].name),
+                    said("0", &format!("\"{} is our starter.\"", w.people[a].name)),
                     "Promise",
                     "firm",
                     "A public promise: break it and it costs double.",
                 );
                 s.pick(
                     base + 1,
-                    format!("\"It's open. {} and {} will compete.\"", w.people[a].name, w.people[b].name),
+                    said("1", &format!("\"It's open. {} and {} will compete.\"", w.people[a].name, w.people[b].name)),
                     "Challenge",
                     "calm",
                     "Competitors lift; nobody's promised anything.",
                 );
                 s.pick(
                     base + 2,
-                    "\"I'm not going to get into the depth chart.\"",
+                    said("2", "\"I'm not going to get into the depth chart.\""),
                     "Deflect",
                     "calm",
                     "Gives the writers nothing.",
@@ -482,14 +486,14 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
             if won {
                 s.pick(
                     base,
-                    "\"That's on the players. They earned it.\"",
+                    said("w0", "\"That's on the players. They earned it.\""),
                     "Praise",
                     "warm",
                     "The room hears you give them the credit.",
                 );
                 s.pick(
                     base + 1,
-                    "\"We left a lot out there. We can play better.\"",
+                    said("w1", "\"We left a lot out there. We can play better.\""),
                     "Challenge",
                     "firm",
                     "Keeps them hungry; some feel the win is never enough.",
@@ -497,16 +501,16 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
             } else {
                 s.pick(
                     base,
-                    "\"That's on me. I have to coach better.\"",
+                    said("l0", "\"That's on me. I have to coach better.\""),
                     "Take the blame",
                     "calm",
                     "Players respect it; your boss reads it either way.",
                 );
-                s.pick(base + 1, "\"We didn't execute. Simple as that.\"", "Deflect", "calm", "Neutral.");
+                s.pick(base + 1, said("l1", "\"We didn't execute. Simple as that.\""), "Deflect", "calm", "Neutral.");
                 if let Some(i) = sub {
                     s.pick(
                         base + 2,
-                        format!("\"{} has to play better. Period.\"", w.people[i].name),
+                        said("l2", &format!("\"{} has to play better. Period.\"", w.people[i].name)),
                         "Criticize",
                         "fiery",
                         "Public criticism counts double with him and the room.",
@@ -522,14 +526,20 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
             let injury = hurt.and_then(|p| p.get("injury"));
             s.pick(
                 base,
-                injury_straight(injury, weeks),
+                then("0", &injury_straight(injury, weeks), ""),
                 "Tell him straight",
                 "calm",
                 "Honest: the opponent knows too.",
             );
+            // "Day to day" stays the code's: it is said only of a man who is.
+            let short = weeks.is_some_and(|n| n <= SHORT_WEEKS);
             s.pick(
                 base + 1,
-                injury_deflect(weeks),
+                match own("1") {
+                    Some(x) if short => format!("\"Day to day. {x}\""),
+                    Some(x) => format!("\"{x}\""),
+                    None => injury_deflect(weeks).to_string(),
+                },
                 "Deflect",
                 "calm",
                 if matches!(team, Team::Nfl(_)) {
@@ -542,14 +552,14 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
         Q::Rival => {
             s.pick(
                 base,
-                said(0, "\"We're going to go down there and beat them.\""),
+                said("0", "\"We're going to go down there and beat them.\""),
                 "Promise",
                 "fiery",
                 "Bulletin-board material. Your fans love it; their locker room will too.",
             );
             s.pick(
                 base + 1,
-                said(1, "\"They're a good football team. It'll be a great game.\""),
+                said("1", "\"They're a good football team. It'll be a great game.\""),
                 "Praise",
                 "calm",
                 "Nothing for their locker room wall.",
@@ -558,21 +568,21 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
         Q::HotSeat => {
             s.pick(
                 base,
-                said(0, "\"I'm not worried about my job. I'm worried about this week.\""),
+                said("0", "\"I'm not worried about my job. I'm worried about this week.\""),
                 "Deflect",
                 "calm",
                 "The standard answer; nobody's convinced.",
             );
             s.pick(
                 base + 1,
-                said(1, "\"The people writing that have never coached a down.\""),
+                said("1", "\"The people writing that have never coached a down.\""),
                 "Fire back",
                 "fiery",
                 "Your players like the fight. The writers and your boss don't.",
             );
             s.pick(
                 base + 2,
-                said(2, "\"The record is the record. I own it.\""),
+                said("2", "\"The record is the record. I own it.\""),
                 "Take the blame",
                 "firm",
                 "Honest; your boss respects it more than the writers do.",
@@ -587,11 +597,11 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
             let charge = case.as_ref().and_then(|c| c.get("charge"));
             let again = case.as_ref().is_some_and(|c| c.is("again", "yes"));
             let out = sheet.as_ref().is_some_and(|x| x.has(claims::Kind::Suspended));
-            s.pick(base, trouble_deflect(step), "Deflect", "calm", "The standard line.");
+            s.pick(base, then("0", trouble_deflect(step), ""), "Deflect", "calm", "The standard line.");
             if !out {
                 s.pick(
                     base + 1,
-                    trouble_warn(charge),
+                    then("1", &trouble_warn(charge), ""),
                     "Warn",
                     "firm",
                     "Firm in public; he hears it from the TV first.",
@@ -599,7 +609,7 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
             }
             s.pick(
                 base + 2,
-                trouble_praise(again),
+                then("2", trouble_praise(again), ""),
                 "Praise",
                 "warm",
                 "Loyal to him; the boss would rather you said less.",
@@ -608,14 +618,14 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
         Q::Recruiting => {
             s.pick(
                 base,
-                said(0, "\"We're going to build a fence around this state.\""),
+                said("0", "\"We're going to build a fence around this state.\""),
                 "Promise",
                 "fiery",
                 "High school coaches in the state like hearing it.",
             );
             s.pick(
                 base + 1,
-                said(1, "\"We'll recruit everywhere. Best players we can find.\""),
+                said("1", "\"We'll recruit everywhere. Best players we can find.\""),
                 "Tell him straight",
                 "calm",
                 "Neutral.",
@@ -625,19 +635,25 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
             if let Some(i) = sub {
                 s.pick(
                     base,
-                    format!("\"{} is one of the best players I've coached.\"", w.people[i].name),
+                    said("0", &format!("\"{} is one of the best players I've coached.\"", w.people[i].name)),
                     "Praise",
                     "warm",
                     "Public praise counts double; an ego grows.",
                 );
                 s.pick(
                     base + 1,
-                    format!("\"{} knows what he has to do better.\"", w.people[i].name),
+                    said("1", &format!("\"{} knows what he has to do better.\"", w.people[i].name)),
                     "Challenge",
                     "firm",
                     "A public challenge, counted double.",
                 );
-                s.pick(base + 2, "\"I'm not going to single anyone out.\"", "Deflect", "calm", "Nothing either way.");
+                s.pick(
+                    base + 2,
+                    said("2", "\"I'm not going to single anyone out.\""),
+                    "Deflect",
+                    "calm",
+                    "Nothing either way.",
+                );
             } else {
                 s.pick(base, "\"It's a team game.\"", "Deflect", "calm", "Nothing either way.");
             }
@@ -646,14 +662,14 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
 }
 
 /// What you tell the press about his injury: the real one and how long
-/// he is out, when the sheet has them.
+/// he is out, when the sheet has them (your words, without the quote marks).
 fn injury_straight(injury: Option<&str>, weeks: Option<u32>) -> String {
     let out = weeks.map(|n| format!("He'll miss {}", claims::words::counted(n, "week")));
     match (injury, out) {
-        (Some(i), Some(o)) => format!("\"It's {} {i}. {o}.\"", super::a_an(i)),
-        (Some(i), None) => format!("\"It's {} {i}.\"", super::a_an(i)),
-        (None, Some(o)) => format!("\"{o}.\""),
-        (None, None) => "\"He's hurt, and he'll miss some time.\"".into(),
+        (Some(i), Some(o)) => format!("It's {} {i}. {o}.", super::a_an(i)),
+        (Some(i), None) => format!("It's {} {i}.", super::a_an(i)),
+        (None, Some(o)) => format!("{o}."),
+        (None, None) => "He's hurt, and he'll miss some time.".into(),
     }
 }
 
@@ -675,46 +691,41 @@ const SHORT_WEEKS: u32 = 2;
 fn trouble_deflect(step: Option<&str>) -> &'static str {
     match step {
         Some("arrest") => {
-            "\"We're aware he was arrested and we're gathering the facts. I won't say more until we have them.\""
+            "We're aware he was arrested and we're gathering the facts. I won't say more until we have them."
         }
-        Some("charged") => {
-            "\"He's been charged, and he'll have his day in court. I'm going to let that process work.\""
-        }
-        Some("court") => "\"It's in front of a judge. I'm not going to comment on a case that's in court.\"",
-        _ => "\"We're aware of it. It's being handled internally.\"",
+        Some("charged") => "He's been charged, and he'll have his day in court. I'm going to let that process work.",
+        Some("court") => "It's in front of a judge. I'm not going to comment on a case that's in court.",
+        _ => "We're aware of it. It's being handled internally.",
     }
 }
 
 /// Your firm answer. It names the charge when the sheet has it.
 fn trouble_warn(charge: Option<&str>) -> String {
     match charge {
-        Some(c) => format!("\"He's suspended indefinitely while {c} plays out. We hold our players to a standard.\""),
-        None => "\"He's suspended indefinitely. We hold our players to a standard.\"".into(),
+        Some(c) => format!("He's suspended indefinitely while {c} plays out. We hold our players to a standard."),
+        None => "He's suspended indefinitely. We hold our players to a standard.".into(),
     }
 }
 
 /// Your loyal answer. A man in trouble before is not simply "a good kid".
 fn trouble_praise(again: bool) -> &'static str {
     if again {
-        "\"He's been through this before, and I'm standing by him while the process plays out.\""
+        "He's been through this before, and I'm standing by him while the process plays out."
     } else {
-        "\"He's a good kid. Let the process play out.\""
+        "He's a good kid. Let the process play out."
     }
 }
 
-/// The angles of an open topic (`data/lines/press_angles.txt`): each a kind
-/// of question with your answers in its own words. A topic whose answers
-/// the game builds from the facts (the battle, the last game, an injury, a
-/// man in trouble, your key player) keeps one part, its questions only
-/// those its answers answer.
-fn angles_of(q: Q) -> &'static [&'static str] {
+/// The picks a topic's answers are written for (`press.a.<topic>.<angle>.<pick>`):
+/// the last game's by the result (`w` a win, `l` a loss), the rest in the
+/// order the scene offers them. A pick the code builds from the world (an
+/// injury, a case) says the angle's words after its own sentence.
+fn picks_of(q: Q) -> &'static [&'static str] {
     match q {
-        Q::Vision => &["expect", "timeline", "rival", "believe", "identity", "bosses"],
-        Q::OldCoach => &["legacy", "keep", "contact", "critique", "loyal"],
-        Q::Recruiting => &["state", "pitch", "family", "approach", "class"],
-        Q::Rival => &["week", "history", "them", "players"],
-        Q::HotSeat => &["job", "noise", "fix", "room", "self"],
-        _ => &[],
+        Q::Story | Q::Story2 => &[],
+        Q::LastGame => &["w0", "w1", "l0", "l1", "l2"],
+        Q::OldCoach | Q::Rival | Q::Recruiting | Q::Injury => &["0", "1"],
+        _ => &["0", "1", "2"],
     }
 }
 

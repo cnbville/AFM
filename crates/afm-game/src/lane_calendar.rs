@@ -751,7 +751,7 @@ fn plan_words(wk: &Week, block: Block) -> String {
     if s.is_empty() {
         return "No practice".into();
     }
-    s[..1].to_uppercase() + &s[1..]
+    afm_engine::text::upper_first(&s)
 }
 
 /// The NFL's draft and scouting periods (CAL5, the NFL's own version):
@@ -1106,8 +1106,22 @@ fn roster_notes(w: &World, me: Option<TeamRef>, lv: Lv, from: Date, to: Date, ys
             }),
             _ => None,
         };
+        // A career that started on January 1 counted the season on its
+        // first morning (minor bug 426): the line is on that day.
+        let counted = afm_engine::world::eligibility::counted_on(w, yr)
+            .filter(|&d| d < afm_engine::calendar::anchors::eligibility_day(yr));
         out.extend(
-            notes::all(&y, &w.changes.rules(yr), lv, hs.as_ref()).into_iter().filter(|h| h.date >= from && h.date < to),
+            notes::all(&y, &w.changes.rules(yr), lv, hs.as_ref())
+                .into_iter()
+                .map(|mut h| {
+                    if let Some(d) = counted
+                        && h.line.is_some_and(|l| l.0 == notes::CLASS_YEARS)
+                    {
+                        h.date = d;
+                    }
+                    h
+                })
+                .filter(|h| h.date >= from && h.date < to),
         );
     }
     out
@@ -1251,7 +1265,7 @@ fn board(w: &World, args: &Value) -> Value {
         ctx.push(if a.is_empty() { b.to_string() } else { format!("{b} · {a}") });
     }
     if let Some(p) = per_name {
-        ctx.push(format!("{lane_b}: {}", p.to_lowercase()));
+        ctx.push(format!("{lane_b}: {}", afm_engine::text::lower(p)));
     }
     let day = json!({
         "iso": iso(pick),
@@ -1318,7 +1332,7 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
             sub.push(g.tv.clone());
         }
         let s = sub.join(" · ");
-        out.push((g.date, title, s[..1.min(s.len())].to_uppercase() + &s[1.min(s.len())..], None));
+        out.push((g.date, title, afm_engine::text::upper_first(&s), None));
     }
     let s = season_of(today, ys);
     let class = match t {

@@ -18,12 +18,14 @@ pub mod market;
 pub mod money;
 pub mod office;
 pub mod other;
+pub mod owners;
 pub mod role;
 pub mod roles;
 pub mod scouts;
 pub mod squad;
 pub mod trades;
 
+use super::folk::roster_call::LevelMarks;
 use super::season::{key_normal, key_uniform};
 use super::{Person, PersonCal, Stage, World};
 use crate::calendar::{Date, Event, Kind, Level as CalLevel, Loudness};
@@ -605,7 +607,7 @@ pub(crate) fn roster_limit(w: &World, d: Date) -> usize {
 pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
     // The offseason rule of 51 (real): until the first game only a team's
     // 51 biggest cap hits count. A stack buffer: this runs for every offer.
-    let top51 = money::cap_books(year) && (year > w.year || (year == w.year && w.today < w.dates.nfl_kickoff));
+    let top51 = only_51_count(w, year);
     let mut buf = [0.0f64; 160];
     let mut n = 0;
     let mut all = 0.0;
@@ -641,6 +643,36 @@ pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
 
 /// The offseason rule of 51.
 const TOP_51: usize = 51;
+
+/// Whether only a club's 51 biggest cap hits count on a league year's
+/// books today: the offseason, until the first game (real).
+fn only_51_count(w: &World, year: i32) -> bool {
+    money::cap_books(year) && (year > w.year || (year == w.year && w.today < w.dates.nfl_kickoff))
+}
+
+/// The hit that takes a released man's place on a club's books this league
+/// year: while only the 51 biggest count (`payroll`), the 52nd biggest
+/// comes in for a man among them, and a man outside them frees nothing but
+/// takes on his dead money; 0 when every contract counts. So a release
+/// makes `save - hit.min(next_in(..))` of room (`market::room_made`).
+pub(crate) fn next_in(w: &World, t: usize, year: i32) -> f64 {
+    if !only_51_count(w, year) {
+        return 0.0;
+    }
+    let mut hits: Vec<f64> = w.clubs[t]
+        .roster
+        .iter()
+        .filter_map(|&i| {
+            let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
+            (k.team == t && k.last_year() >= year).then(|| k.cap_hit(year))
+        })
+        .collect();
+    if hits.len() <= TOP_51 {
+        return 0.0;
+    }
+    hits.select_nth_unstable_by(TOP_51, |a, b| b.total_cmp(a));
+    hits[TOP_51]
+}
 
 /// The cap space a team has in a league year (the carryover added). With
 /// no cap, the owner's budget plays the part: about the league's average
@@ -1194,7 +1226,7 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
             let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
             let price = money::minimum(year, credited);
             if money::cap_books(year) && !super::front_office::cap_lifted(w, t) && space(w, t, year) < price {
-                market::clear_room(w, t, d, false, price, false);
+                market::clear_room(w, t, d, false, price, false, None);
                 if space(w, t, year) < price && healthy >= dress {
                     break;
                 }
@@ -2256,9 +2288,68 @@ pub(crate) fn hof_game(w: &mut World, d: Date) {
     w.log.nfl_preseason_games += 1;
 }
 
+/// What the coaches' call to release a man takes off his cut score, where
+/// the GM or the owner holds the final say (points of the club's grade;
+/// proposed, not confirmed): the size of the desk's other camp judgments
+/// (a GM's bias at full strength, a man hurt in camp), so the coaches' word
+/// is one input among the desk's and never outweighs an early pick's
+/// rookie deal.
+pub const COACHES_RELEASE: f64 = 2.0;
+/// Where the head coach holds the final say his staff's word carries half
+/// again as much (the club's draft room weighs him the same way,
+/// `scouts::eye`; proposed, not confirmed).
+pub const COACH_SAY: f64 = 1.5;
+
 /// How a club's staff ranks its players for the cut to 53 (see
-/// `cutdown`), best first: (person, score).
+/// `cutdown`), best first: (person, score). The front office's desk
+/// (`desk_scores`) with its coaches' calls read in (`coaches_word`).
 pub(crate) fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
+    cut_scores_at(w, t, None)
+}
+
+/// `cut_scores` with the coaches' calls read against the league's marks as
+/// a pass over every club read them when it began (`coaches_word`).
+pub(crate) fn cut_scores_at(w: &World, t: usize, marks: Option<&LevelMarks>) -> Vec<(usize, f64)> {
+    let word = coaches_word(w, t, marks);
+    let mut keep = desk_scores(w, t);
+    for x in &mut keep {
+        x.1 += word.get(&x.0).copied().unwrap_or(0.0);
+    }
+    keep.sort_by(|a, b| b.1.total_cmp(&a.1));
+    keep
+}
+
+/// The coaches' calls on the club's men as its front office hears them
+/// (spec `staff-urgency.md` 5), at the cutdown and in its spring moves
+/// (`market::clear_room`): a man his coaches would release (he won't reach
+/// the NFL mark for his job before his deal is up) loses `COACHES_RELEASE`
+/// points, more where the head coach has the final say. "Sign or draft a
+/// man over him" keeps him as depth and "keep him" is the desk's own read,
+/// so neither moves his score. Under the world measure's before arm
+/// (`AFM_URGENCY=off`) an AI club hears nothing.
+///
+/// `marks` are the league's marks as a pass over every club read them
+/// when it began (`LevelMarks::nfl`; None reads them now). Every club
+/// decides on the same morning, so no club's calls read a league the clubs
+/// before it in the pass have already thinned.
+pub(crate) fn coaches_word(w: &World, t: usize, marks: Option<&LevelMarks>) -> std::collections::HashMap<usize, f64> {
+    use super::folk::{Team, roster_call};
+    if !roster_call::ai_on() && Team::seat(w) != Some(Team::Nfl(t)) {
+        return Default::default();
+    }
+    let say = if w.clubs[t].office.power == office::Power::Coach { COACH_SAY } else { 1.0 };
+    roster_call::club_calls_at(w, t, marks)
+        .into_iter()
+        .filter(|c| c.mv == super::folk::roster_call::Move::MoveOn)
+        .map(|c| (c.i, -COACHES_RELEASE * say))
+        .collect()
+}
+
+/// The front office's own ranking for the cut, before its coaches' calls:
+/// its grade, camp, tape and rust, a rookie deal's patience, last year's
+/// starter, youth, a veteran backup's cost, the GM's biases, the owner's
+/// pet and a man hurt in camp.
+pub(crate) fn desk_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
     let year = w.year;
     let mut keep: Vec<(usize, f64)> = Vec::new();
     for &i in &w.clubs[t].roster {
@@ -2326,7 +2417,6 @@ pub(crate) fn cut_scores(w: &World, t: usize) -> Vec<(usize, f64)> {
         let hurt = if c.out_weeks >= 6 { 2.0 } else { 0.0 };
         keep.push((i, seen + protection + if starter { 3.0 } else { 0.0 } + youth - cost + bias - hurt));
     }
-    keep.sort_by(|a, b| b.1.total_cmp(&a.1));
     keep
 }
 
@@ -2394,17 +2484,21 @@ pub(crate) fn cut_split(w: &World, t: usize, keep: &[(usize, f64)]) -> (Vec<usiz
 /// position is ranked on what the staff sees (its read of him, rust and a
 /// first camp at the level), a rookie deal buys early picks patience
 /// (`PIPELINE.rookie_protection`, for three years), last year's starter
-/// keeps an edge, teams lean young and a veteran backup costs more than a
-/// rookie who plays as well. Each position keeps its share of the era's
+/// keeps an edge, teams lean young, a veteran backup costs more than a
+/// rookie who plays as well and a man his coaches would release loses
+/// ground (`coaches_word`). Each position keeps its share of the era's
 /// roster limit, the best of the rest fill it; young players close to the
 /// line go to the practice squad and the rest are released.
 pub(crate) fn cutdown(w: &mut World, d: Date) {
     let year = w.year;
+    // Every club cuts on the same day, against the league as it stood that
+    // morning.
+    let marks = LevelMarks::nfl(w);
     for t in 0..w.clubs.len() {
         if !super::franchise::active_in(w, t, year) {
             continue;
         }
-        let keep = cut_scores(w, t);
+        let keep = cut_scores_at(w, t, Some(&marks));
         // Your cut is yours (lane 10): your plan, and the staff's for
         // whatever you left open.
         let (chosen, squad, cut) =
@@ -2422,7 +2516,8 @@ pub(crate) fn cutdown(w: &mut World, d: Date) {
                     cut.len(),
                     squad.len()
                 ),
-                "by the camp and preseason tape, and the best young men kept on the squad".to_string(),
+                "by the camp and preseason tape and the coaches' calls, and the best young men kept on the squad"
+                    .to_string(),
                 super::front_office::report::Door::to(
                     "fo_moves",
                     "Take the cutdown back next year, or sign a released man",

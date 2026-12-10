@@ -330,7 +330,7 @@ fn write(w: &mut World, by: Them, id: u32, topic: Topic, words: Vec<String>) {
         &format!("n5eask{}:{id}:{}", super::super::makeup::key(by), w.today.0),
         Head::Email,
         name.clone(),
-        crate::world::folk::takeover::cap_first(&job),
+        crate::text::upper_first(&job),
         format!("What you asked about {}", w.people[i].name),
     );
     m.body = body;

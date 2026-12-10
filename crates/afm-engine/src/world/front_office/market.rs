@@ -232,8 +232,7 @@ pub fn employer_name(w: &World, e: Employer) -> String {
 
 /// A role in a title's words ("Offensive coordinator").
 pub fn role_title(r: Role) -> String {
-    let n = r.name();
-    n[..1].to_uppercase() + &n[1..]
+    crate::text::upper_first(r.name())
 }
 
 fn post(w: &mut World, d: Date, level: Level, text: String, decision: bool) {
@@ -497,7 +496,7 @@ pub fn family_words(w: &World, e: Employer) -> String {
     } else {
         let mut s = parts.join("; ");
         s.push('.');
-        s[..1].to_uppercase() + &s[1..]
+        crate::text::upper_first(&s)
     }
 }
 
@@ -533,7 +532,7 @@ pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64) {
         && r != Role::HeadCoach
         && let Some(k) = c.known.iter().find(|k| k.coach == h)
     {
-        why.push(format!("{} knows you: {}", w.coaches[h].name, k.how.to_lowercase()));
+        why.push(format!("{} knows you: {}", w.coaches[h].name, crate::text::lower_first(&k.how)));
     }
     if state_of(w, e) == Some(c.you.home_state) {
         why.push("they like that you're from the state".into());
@@ -570,10 +569,7 @@ pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64) {
             until,
             pay,
             years,
-            why: {
-                let s = why.join("; ");
-                s[..1].to_uppercase() + &s[1..] + "."
-            },
+            why: { crate::text::upper_first(&why.join("; ")) + "." },
             family,
         });
         k.market.applied.retain(|x| !(x.0 == e && x.1 == r));
@@ -705,6 +701,14 @@ pub fn apply(w: &mut World, e: Employer, r: Role) -> Result<String, String> {
     if sit.is_some() {
         return Ok(format!(
             "{name} wants to sit down with you first. The interview is on your agenda today; they decide after it."
+        ));
+    }
+    // No head coach there yet: nobody hires his staff for him, so your name
+    // waits for the new man's search (Cain 2026-12-09).
+    if super::super::staff::waits_for_head(w, e, r) {
+        return Ok(format!(
+            "Your name is in at {name}. The {} job waits for their new head coach: he picks his own staff.",
+            r.name()
         ));
     }
     let prestige = super::super::staff::prestige_of(w, e);
@@ -895,8 +899,7 @@ fn fired_reveal(w: &mut World, name: &str, why: &str) {
         r.facts.push(("Job".into(), s.role.name().to_string()));
     }
     let said = crate::world::pronoun::to_you(why);
-    let mut cs = said.chars();
-    let said = cs.next().map(|c| c.to_uppercase().collect::<String>() + cs.as_str()).unwrap_or_default();
+    let said = crate::text::upper_first(&said);
     r.cards.push(("The reason".into(), vec![format!("{said}.")]));
     if let Some(c) = w.career.as_mut() {
         c.desk.reveals.push(r);
@@ -961,7 +964,10 @@ pub(crate) fn someone_hired(w: &mut World, c: usize, e: Employer, r: Role) {
         w,
         today,
         level_of(e),
-        format!("{name} ({}) is the new head coach at {at}. He'll be hiring a staff.", k.how.to_lowercase()),
+        format!(
+            "{name} ({}) is the new head coach at {at}. He'll be hiring a staff.",
+            crate::text::lower_first(&k.how)
+        ),
         false,
     );
 }

@@ -29,6 +29,7 @@
 //!
 //! Sizes are proposed, not confirmed.
 
+use crate::text::upper_first;
 use std::collections::{BTreeMap, HashSet};
 
 use super::Team;
@@ -191,12 +192,16 @@ impl Market {
     }
 }
 
-/// Each tier's starter and backup marks at every spot, read once.
+/// Each tier's starter and backup marks at every spot, read once (or the
+/// NFL's, `LevelMarks::nfl`).
 pub struct LevelMarks {
     marks: Vec<Option<[f64; 3]>>,
     /// Each program's places taken next season: the men who return and
     /// the recruits signed or committed to it (`recruiting::counted_rosters`).
     places: Vec<usize>,
+    /// The NFL's marks at every spot, for a front office pass over every
+    /// club (empty otherwise).
+    nfl: Vec<Option<[f64; 3]>>,
 }
 
 impl LevelMarks {
@@ -209,7 +214,20 @@ impl LevelMarks {
                 );
             }
         }
-        LevelMarks { marks, places: crate::world::recruiting::counted_rosters(w, next_season(w)) }
+        LevelMarks { marks, places: crate::world::recruiting::counted_rosters(w, next_season(w)), nfl: Vec::new() }
+    }
+
+    /// The NFL's marks at every spot as the league stands now. A pass over
+    /// every club (the spring's cap moves, the cutdown) reads them once:
+    /// the marks are the league's two-deeps, so read club by club they
+    /// would sink with each club's releases, and the last club would judge
+    /// its men against a weaker league than the first.
+    pub fn nfl(w: &World) -> LevelMarks {
+        let nfl = Position::ALL
+            .iter()
+            .map(|&pos| norms::marks(w, Pool::Nfl, pos, Rated::Overall).map(|m| [m.backup, m.starter, m.elite]))
+            .collect();
+        LevelMarks { marks: Vec::new(), places: Vec::new(), nfl }
     }
 
     fn get(&self, tier: u8, pos: Position) -> Option<[f64; 3]> {
@@ -372,16 +390,8 @@ fn clock_words(w: &World, c: Option<Clock>) -> String {
         Some(Clock::Window { open, .. }) => {
             format!("The next window is in {}.", crate::calendar::month_name(open.month()))
         }
-        Some(Clock::Nfl { day, what }) => format!("{} is on {}.", capital(what), day_words(today, day)),
+        Some(Clock::Nfl { day, what }) => format!("{} is on {}.", upper_first(what), day_words(today, day)),
         Some(Clock::Season { .. }) => "The season is the clock: he plays this fall or he doesn't.".into(),
-        None => String::new(),
-    }
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
         None => String::new(),
     }
 }
@@ -494,7 +504,7 @@ fn lean(w: &World, team: Team, coach: Option<usize>, i: usize, strong: bool, thi
         Team::Nfl(t) => (w.nfl.get(t).and_then(|c| c.head_coach), false, false),
         _ => (None, false, false),
     };
-    let hot = head.is_some_and(|h| super::claims::hot_seat(w, h));
+    let hot = head.is_some_and(|h| crate::world::staff::hot_seat::on(w, h));
     let ruthless = 0.25 * unit(pers.temper)
         + 0.25 * unit(pers.ambition)
         + if hot { 0.35 } else { 0.0 }
@@ -626,6 +636,7 @@ pub fn calls_by(
         }
         let m = match (level_marks, pool) {
             (Some(lm), Pool::College(t)) => lm.get(t, pos),
+            (Some(lm), Pool::Nfl) if !lm.nfl.is_empty() => lm.nfl[pos.index()],
             _ => norms::marks(w, pool, pos, Rated::Overall).map(|m| [m.backup, m.starter, m.elite]),
         };
         let Some([backup, starter, _]) = m else { continue };
@@ -705,6 +716,24 @@ pub fn seat_calls(w: &World) -> Vec<Call> {
     let Some(team) = Team::seat(w) else { return Vec::new() };
     let table = growth::cached(w);
     calls(w, team, &table, &|i, c| your_read(w, i, c).map(|r| r.0))
+}
+
+/// An NFL club's calls on its roster today, as its front office hears
+/// them (spec 5: "they read the coaches' moves as input"): your staff's
+/// calls at your club, the AI staff's own reads at every other.
+pub fn club_calls(w: &World, t: usize) -> Vec<Call> {
+    club_calls_at(w, t, None)
+}
+
+/// `club_calls` against the league's marks as a pass over every club read
+/// them when it began (`LevelMarks::nfl`; None reads them now).
+pub fn club_calls_at(w: &World, t: usize, marks: Option<&LevelMarks>) -> Vec<Call> {
+    let team = Team::Nfl(t);
+    let table = growth::cached(w);
+    if Team::seat(w) == Some(team) {
+        return calls_by(w, team, &table, &|i, c| your_read(w, i, c).map(|r| r.0), &|i| his_coach(w, i), marks);
+    }
+    calls_by(w, team, &table, &|i, _| Some(ai_read(w, i)), &|i| his_coach(w, i), marks)
 }
 
 /// One coach's call on one of your men (his own when he coaches him).
@@ -1121,8 +1150,9 @@ fn seat_trim(w: &mut World) -> usize {
 // --- The AI's staffs -------------------------------------------------------------
 
 /// The measure's switch: `AFM_URGENCY=off` leaves the AI's staffs as they
-/// were (the before arm of the world measure).
-fn ai_on() -> bool {
+/// were (the before arm of the world measure), NFL front offices too
+/// (`pro::coaches_word`).
+pub(crate) fn ai_on() -> bool {
     std::env::var("AFM_URGENCY").map_or(true, |v| v != "off")
 }
 

@@ -3508,7 +3508,9 @@ fn utility_fit(
     let path_w = 0.35 * drive.max(0.0) * wants.money;
     let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * eval_rank);
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
-    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0;
+    // The pro pipeline and the head coach, and its record with kids rated
+    // like him at his position (developer's loop lane DL9).
+    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0 + super::developer::pull(p, prog);
     // Every recruit wants the biggest name he can get at a level; how much
     // more depends on what he (or his decider) wants. A name reads at its
     // level's size, and its standing in its level at full size
@@ -3637,10 +3639,8 @@ const STAR_EVAL: f64 = 0.5;
 
 /// What a desperate school (S7, S7a) adds for a timed burner, in film
 /// standard deviations, half again with two or more signs (proposed, not
-/// confirmed). A head coach is on the hot seat (a sign) from a third of the
-/// pressure the staff feels (`pressure`, from results under expectation).
+/// confirmed). A head coach on the hot seat (`staff::hot_seat`) is a sign.
 const BURNER_EVAL: f64 = 1.0;
-const HOT_SEAT: f64 = 0.34;
 
 /// What a recruit or transfer sees of a roster beyond the school's grades
 /// (trial 3 item 4, Raichel 2026-10-14): the room at his own position, and
@@ -5950,6 +5950,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
         })
         .collect();
+    // Whose head coach is on the hot seat (`staff::hot_seat`).
+    let hot: Vec<bool> = (0..w.programs.len()).map(|p| super::staff::hot_seat::program_on(w, p)).collect();
     let programs = &w.programs;
     let schools = &w.high_schools;
     // S7a: the schools whose good players keep moving up to bigger
@@ -6017,7 +6019,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             // S7a: how desperate the school is, by the signs it shows.
             let signs_at = |pos: Position| {
                 u8::from(late && plan.scholarship[pos.index()] > 0)
-                    + u8::from(pressure >= HOT_SEAT)
+                    + u8::from(hot[prog.id])
                     + u8::from(poached[prog.id])
             };
             // The staff's own ties to high schools, carried from their old jobs (note 4).
@@ -7472,7 +7474,6 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
         }
     }
-    let schools = &w.high_schools;
     let month = today.month() as usize - 1;
     // Each program's multi-year money for the coming money years (item
     // 12), read when the first term is signed.
@@ -7537,11 +7538,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 let p = &w.people[i];
                 let steered = p.family.decider != Decider::Himself && {
                     let own = p.family.own_wants;
-                    let mine = utility(&norms, schools, p, &own, &w.programs[j], year, 1e5, 0.5, home_w[k]);
+                    let mine = utility(&norms, &w.high_schools, p, &own, &w.programs[j], year, 1e5, 0.5, home_w[k]);
                     // His own favorite among the programs that wanted him.
                     offers[k].iter().any(|&jj| {
                         jj != j
-                            && utility(&norms, schools, p, &own, &w.programs[jj], year, 1e5, 0.5, home_w[k])
+                            && utility(&norms, &w.high_schools, p, &own, &w.programs[jj], year, 1e5, 0.5, home_w[k])
                                 > mine + 0.06
                     })
                 };
@@ -7631,6 +7632,13 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let r = super::nil_bid::review(today, coll, top, room, go_free == Some(j));
                     super::nil_bid::count_in(&mut w.log, coll, &r);
                     w.programs[j].collective.moved += r.moved;
+                    // A refused part paid anyway (infractions lane IF2).
+                    super::infractions::acts::refused_paid(w, i, j, coll, &r, super::infractions::Gain::Signed);
+                }
+                // What his deal and his family did (infractions lane IF2):
+                // an NIL inducement in 2021-25, a family's ask for money.
+                if Some(j) != mj {
+                    super::infractions::acts::signed(w, i, j, held_gross[k]);
                 }
                 // What he weighed was his money times its term (item 12);
                 // what he is paid a year is the money. Later budgets are
@@ -10503,7 +10511,12 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             let r = super::nil_bid::review(today, coll, top, room, nil_go_free(w) == Some(j));
             super::nil_bid::count(w, coll, &r);
             w.programs[j].collective.moved += r.moved;
+            // A refused part paid anyway (infractions lane IF2).
+            super::infractions::acts::refused_paid(w, i, j, coll, &r, super::infractions::Gain::Moved);
         }
+        // Who reached him before he entered, and the collective's deal that
+        // landed him in 2021-25 (infractions lane IF2).
+        super::infractions::acts::landed(w, i, c, j, bid, label);
         let p = &mut w.people[i];
         p.pending_dip = Some(World::adjustment(p, step));
         p.college = Some(j);
@@ -11116,17 +11129,34 @@ pub(crate) fn college_season(p: &Person) -> bool {
         .is_some_and(|h| h.level.is_college())
 }
 
-/// What a man who didn't start but outplays every starter at his spot at
-/// his level is worth against a median starter there: he would start, and
-/// his school pays him to stay. The one size fitted in the split by value
-/// (`share_standing`), on seed 1's July 2026 payday (`nil_scheme market`,
-/// 7,540 Power 4 men without a deal): at 1.5 the paid Power 4 players'
-/// 10th percentile is $21-25K at every position (the College Sports
-/// Commission's 2025-26 revenue share: $17.5-25K), offensive linemen's
-/// 90th $498K ($512K), quarterbacks' 75th $558K and 90th $1.65M ($675K
-/// and $1.61M), and with third parties' money 44% of a roster makes $100K
-/// and 25% under $10K (35-45% and 25-30%). Proposed, not confirmed.
-const SHARE_REACH: f64 = 1.5;
+/// A man who didn't start, against a starter who plays as he does: a
+/// school pays the play it sees and the snaps that play has earned. The
+/// rotation, the men who played a fifth to half of a full starter's snaps
+/// (`college::real_role`), take half a starter's standing at the same play;
+/// everyone else with a season, the backups and the men who sat, two
+/// fifths. Fitted on the seed 321 world's July 2026 payday, played on from
+/// January 1 on the engine (`nil_scheme market`, 8,952 Power 4 men), the
+/// first payday read on true roles. Split by standing on its rows with
+/// rosters at ESPN's 115, the paid Power 4 medians run RB $110K, WR $118K,
+/// TE $95K, OL $140K, LB $123K, DB $125K and QB $224K against the College
+/// Sports Commission's $108.5K, $112.5K, $93K, $133K, $112.5K, $115K and
+/// $230K, DL $180K against $150K (its rotation is the deepest), the 10th
+/// percentile $26-27K ($17.5-25K). The world's own payday, whose July
+/// rosters run 132 men from before only a school's excess over the limit
+/// was designated, pays 99 men a school and reads RB $88K, WR $102K, CB
+/// $103K, S $100K, LB $93K, OT $123K, DT $139K and QB $168K. Proposed, not
+/// confirmed.
+///
+/// Before (2026-12-09), a non-starter's standing was 1.5 times the share
+/// of the level's starters he outplays, fitted on seed 1's July 2026
+/// payday, whose roles were still fall camp's (seed 1 was built on
+/// 1 November, before a season's role was read from the games he played,
+/// 7 November): camp held good young players back, so its backups outplayed
+/// many starters. Read from the games, a backup outplays almost none (on
+/// seed 321 a median 4%), so the Power 4's backups took about $36K and the
+/// paid medians ran RB $42K, WR $46K, LB $42K and S $41K.
+const SHARE_ROTATION: f64 = 0.5;
+const SHARE_BENCH: f64 = 0.4;
 
 /// The year a man grows before the season his share pays for, in points
 /// of play: going into his second year he sat 4.6 points over his play
@@ -11148,9 +11178,9 @@ const SHARE_OLD: f64 = 0.5;
 /// - A starter (a transfer in the place he landed, else his role last
 ///   season): his play against the level's median starter at his spot, 3%
 ///   a point, the market's own step and floor (`nil_bid::BID_PLAY`).
-/// - Anyone else with a season to read: the share of the level's starters
-///   at his spot he outplays (`ShareBars::outplays`) × `SHARE_REACH`, his
-///   play read ahead for the year he grows (`SHARE_YOUNG`, `SHARE_OLD`).
+/// - Anyone else with a season to read: a starter's standing at his play,
+///   read ahead for the year he grows (`SHARE_YOUNG`, `SHARE_OLD`), times
+///   his role's part of it (`SHARE_ROTATION`, `SHARE_BENCH`).
 /// - No play to read (no college season yet, or a season he sat out): his
 ///   stars as his school's level reads them (`ShareBars::stars`), the
 ///   market's read of a recruit.
@@ -11161,12 +11191,15 @@ pub(crate) fn share_standing(p: &Person, level: usize, season: i32, bars: &super
     let Some(play) = p.last_performance.get().filter(|_| college_season(p)) else {
         return bars.stars(level, recruiting_stars(p));
     };
-    if p.cal.nil_role.map_or(p.last_role, |r| Some(r.0)) == Some(PlayingTime::Starter) {
+    let role = p.cal.nil_role.map_or(p.last_role, |r| Some(r.0));
+    if role == Some(PlayingTime::Starter) {
         let edge = bars.median(level, pos).map_or(0.0, |m| play - m);
         return (super::nil_bid::BID_PLAY * edge.max(super::nil_bid::BID_FLOOR)).exp();
     }
     let step = if super::eligibility::school_year(p, season) <= 2 { SHARE_YOUNG } else { SHARE_OLD };
-    SHARE_REACH * bars.outplays(level, pos, play + step)
+    let part = if role == Some(PlayingTime::Rotation) { SHARE_ROTATION } else { SHARE_BENCH };
+    let edge = bars.median(level, pos).map_or(0.0, |m| play + step - m);
+    part * (super::nil_bid::BID_PLAY * edge.max(super::nil_bid::BID_FLOOR)).exp()
 }
 
 /// A man's weight in his school's revenue share: his standing
@@ -12422,7 +12455,7 @@ fn six_parts(
     // `appeal` and the portal read him at 0.6 of the way down a board.
     let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * 0.6);
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
-    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0;
+    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0 + super::developer::pull(p, prog);
     let brand = brand_of(prog);
     let lv = recruit_level(prog, w.year);
     let mut name = 1.6 * lv * (0.5 + wants.prestige + wants.development)
@@ -12437,7 +12470,7 @@ fn six_parts(
         (home * close_w * close, close),
         ((wants.playing_time + path_w) * playing, playing),
         (money_w * money * 1.5, money.min(1.0)),
-        ((wants.development + path_w) * development, development),
+        ((wants.development + path_w) * development, development.clamp(0.0, 1.0)),
         (name, (prestige + brand) / 2.0),
         (wants.academics * academics, g(GradeCat::Academics)),
     ]

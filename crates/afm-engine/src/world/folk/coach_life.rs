@@ -369,23 +369,12 @@ fn nfl_alive(w: &World, e: Employer) -> bool {
     w.nfl_season.as_ref().is_some_and(|s| s.booked && s.champion.is_none() && s.alive.iter().any(|a| a.contains(&t)))
 }
 
-/// His seat (the boss's faith in an AI man): his last two seasons against
-/// what was expected, read as a man reads his seat when an offer comes
-/// (`staff::weigh_offer`: 0 to 1 as 1.5 x the last and 0.7 x the one
-/// before fall to -0.3), and whether it has gone hot (two seasons under
-/// the line, `claims::hot_seat`, or an NFL head coach's seat gone hot in
-/// public, `staff::midseason`).
-fn seat(w: &World, c: usize, job: Job) -> (f32, bool) {
-    let r = &w.coaches[c].recent;
-    let n = r.len();
-    let last = if n >= 1 { r[n - 1] } else { 0.0 };
-    let before = if n >= 2 { r[n - 2] } else { 0.0 };
-    let faith = (-(1.5 * last + 0.7 * before) / 0.3).clamp(0.0, 1.0) as f32;
-    let public = match job.employer {
-        Employer::Nfl(t) if job.role == Role::HeadCoach => w.folk.staff.seat(t, c).is_some(),
-        _ => false,
-    };
-    (faith, public || super::claims::hot_seat(w, c))
+/// His seat (the boss's faith in an AI man): how he reads it himself
+/// (`hot_seat::feel`), and whether it has gone hot in public
+/// (`hot_seat::on`, the one store every reader asks).
+fn seat(w: &World, c: usize, _job: Job) -> (f32, bool) {
+    let s = crate::world::staff::hot_seat::feel(w, c) as f32;
+    (s, crate::world::staff::hot_seat::on(w, c))
 }
 
 /// Sunday night: every AI head coach's and coordinator's week turns on

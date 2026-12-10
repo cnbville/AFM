@@ -1,0 +1,126 @@
+{
+ "about": "How a team's targets and receiving yards spread between its men (realism audit item 8); shares in percent, averaged over team seasons. Made by scripts/receiver_shares.py.",
+ "fbs": {
+  "source": "cfbfastR play by play (sportsdataverse-data), FBS teams 2022-2024",
+  "team_seasons": 387,
+  "targets_by_rank": [
+   23.1,
+   16.8,
+   12.9,
+   9.9,
+   7.9
+  ],
+  "yards_by_rank": [
+   26.6,
+   18.6,
+   13.3,
+   9.7,
+   7.4
+  ],
+  "targets_top5": [
+   32.5,
+   23.8,
+   18.3,
+   14.1,
+   11.3
+  ],
+  "yards_top5": [
+   35.0,
+   24.5,
+   17.6,
+   13.0,
+   10.0
+  ],
+  "groups": {
+   "targets": {
+    "WR": 67.4,
+    "TE": 15.7,
+    "RB": 14.9
+   },
+   "yards": {
+    "WR": 72.7,
+    "TE": 15.1,
+    "RB": 10.9
+   }
+  },
+  "first": {
+   "WR": 91.7,
+   "TE": 7.0,
+   "RB": 0.8,
+   "other": 0.5
+  },
+  "top_share": {
+   "targets": {
+    "p10": 16.4,
+    "p50": 22.6,
+    "p90": 30.5
+   },
+   "yards": {
+    "p10": 19.0,
+    "p50": 25.9,
+    "p90": 34.8
+   }
+  }
+ },
+ "nfl": {
+  "source": "nflverse play by play and players, NFL regular seasons 2022-2024",
+  "team_seasons": 96,
+  "targets_by_rank": [
+   23.8,
+   17.4,
+   13.1,
+   10.7,
+   8.7
+  ],
+  "yards_by_rank": [
+   27.0,
+   18.4,
+   13.7,
+   10.4,
+   8.0
+  ],
+  "targets_top5": [
+   32.2,
+   23.6,
+   17.8,
+   14.5,
+   11.9
+  ],
+  "yards_top5": [
+   34.7,
+   23.6,
+   17.7,
+   13.5,
+   10.5
+  ],
+  "groups": {
+   "targets": {
+    "WR": 59.6,
+    "TE": 21.6,
+    "RB": 18.7
+   },
+   "yards": {
+    "WR": 64.1,
+    "TE": 21.4,
+    "RB": 14.4
+   }
+  },
+  "first": {
+   "WR": 84.4,
+   "TE": 12.5,
+   "RB": 3.1
+  },
+  "top_share": {
+   "targets": {
+    "p10": 18.3,
+    "p50": 23.6,
+    "p90": 29.3
+   },
+   "yards": {
+    "p10": 20.3,
+    "p50": 26.7,
+    "p90": 34.7
+   }
+  }
+ }
+}

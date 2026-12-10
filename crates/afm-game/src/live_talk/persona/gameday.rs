@@ -28,7 +28,7 @@ use afm_engine::world::folk::persona::gameday::{official, speech};
 use afm_engine::world::folk::persona::memory::Line;
 use afm_engine::world::folk::persona::people::People;
 use afm_engine::world::folk::persona::room::{Channel, Group, Place, Present, Room, Seat};
-use afm_engine::world::folk::persona::talk::{items, store, who};
+use afm_engine::world::folk::persona::talk::{items, leverage, store, who};
 use afm_engine::world::folk::persona::wants::{Kind as PKind, Wanting};
 use afm_engine::world::folk::scene::{self, Who as SWho};
 use afm_engine::world::folk::{self as folk, claims, talk_points as tp};
@@ -165,7 +165,8 @@ fn captain_card(w: &World, room: &Typed, pick: &Pick, heard: &str, words: &str, 
     if let Some(why) =
         reply["key"].as_array().and_then(|k| k.iter().find(|p| p["id"] == id)).and_then(|p| p["why"].as_str())
     {
-        released.push(format!("how the talk sits with you: {}", why.trim_end_matches('.').to_lowercase()));
+        released
+            .push(format!("how the talk sits with you: {}", afm_engine::text::lower_first(why.trim_end_matches('.'))));
     }
     Some(VoiceCard {
         setting: room.setting.clone(),
@@ -177,6 +178,7 @@ fn captain_card(w: &World, room: &Typed, pick: &Pick, heard: &str, words: &str, 
         football: who.football,
         known_you: who.known_you,
         room: vec!["the whole team, listening".into()],
+        respect: leverage::respect_words(w, him),
         swears: who.swears,
         may_name: room
             .people
@@ -351,10 +353,12 @@ pub fn word_typed(g: &mut Game, args: &Value) -> crate::Reply {
             Ok(x) => x,
             Err(e) => return Step::Done(json!({ "state": "none", "note": e })),
         };
-        let heard = format!("{}, {}", pick.mv.name().to_lowercase(), pick.tone.key());
+        let heard = format!("{}, {}", afm_engine::text::lower(pick.mv.name()), pick.tone.key());
         let done = json!({ "state": "done", "heard": heard, "marks": [], "reply": live });
-        let released =
-            vec![format!("how the word sits with you: {}", land.why.words().trim_end_matches('.').to_lowercase())];
+        let released = vec![format!(
+            "how the word sits with you: {}",
+            afm_engine::text::lower_first(land.why.words().trim_end_matches('.'))
+        )];
         his_answer(g, him, sideline_room(id), "On the sideline, during the game", released, &text, done)
     });
     tickets::start(g, req, next, false).map(|t| json!({ "ticket": t })).map_err(|f| f.note())
@@ -385,6 +389,7 @@ fn his_answer(
         mood: who.mood,
         football: who.football,
         known_you: who.known_you,
+        respect: leverage::respect_words(w, him),
         swears: who.swears,
         released,
         notebook: store::notebook(w, him),

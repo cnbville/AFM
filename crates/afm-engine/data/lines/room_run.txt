@@ -308,7 +308,7 @@ I won't be your friend. I'll be the guy your players learn from. ~ cold
 
 @key takeover.holdover.pitch
 I'd like to stay as {role}. I'm not asking for a bigger paycheck, just for the room I've built. ~ nfl
-In this league, the staff gets blamed first. I've been blamed fairly and unfairly. Just don't judge me on last year's record. ~ nfl
+In this league, the staff gets blamed first. I've been blamed fairly and unfairly. Just don't judge me on last year's record. ~ nfl !form=poor
 I didn't wait for a call to start prepping. I've already built a plan for my group for the spring. ~ nfl
 There's {role} work most coaches skip, the walkthrough details, the hand placement, the stuff nobody posts. That's what I do. ~ nfl modern
 Tell me if I'm in or out so I can tell my family. The league doesn't give you much time to move. ~ nfl
@@ -317,7 +317,7 @@ Coach, you're going to spend the first month learning names. Let me be the guy w
 I'll admit I'm hoping to be a coordinator someday. This job, done right for you, is how I get there. ~ nfl climber
 The players are going to hear rumors all week. A word from you that I'm staying would calm half this building. ~ nfl
 I spent a lot of years learning how to coach pros who've already made it. That's a hard thing to replace. ~ nfl old
-My phone's been ringing with offers from other staffs. I'd rather be here, but I need to know. ~ nfl climber modern
+My phone's been ringing with offers from other staffs. I'd rather be here, but I need to know. ~ nfl climber modern market=wanted
 I'll treat this like a new job, with new tape and new standards. I just won't make you hire a stranger. ~ nfl
 Veterans will test a new head coach. I can take some of that heat off you. ~ nfl
 You can fix a lot in a year with the right staff, and I'd like to be part of the fix. ~ nfl
@@ -346,7 +346,7 @@ Everybody in the league knows how you do things. I'd like to learn it from the i
 Rookies show up and have a hundred questions. I've answered them for years. Don't make them ask a stranger. ~ nfl
 It's hard to find an assistant who treats a veteran like a man and a rookie like a rookie. I do. ~ nfl
 You've got a hard job, Coach. I'd like to make a piece of it easier. ~ nfl
-If it comes down to a numbers game, let the tape decide. My room's tape is clean. ~ nfl cold
+If it comes down to a numbers game, let the tape decide. My room's tape is clean. ~ nfl cold !form=poor
 Hire me, and you won't read about my frustrations in the paper. ~ nfl loyal
 Texas football taught me you show up early and shut up and work. I'd like to keep doing that for you. ~ nfl texas
 Back in the Midwest, you keep your head down and do the job. That's how I'm built. ~ nfl midwest

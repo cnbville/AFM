@@ -1127,6 +1127,9 @@ fn college_changes(w: &mut World) {
         w.log.rule_changes.push(text.clone());
         w.calendar.post(Event::new(w.today, Level::College, Kind::RuleChange, Loudness::Big, text));
     }
+    // The pending changes 14 and 15 (infractions lane IF2), on keyed draws
+    // so the roll above is untouched.
+    super::infractions::acts::votes(w);
     if season >= 2027 {
         let odds = crate::calendar::rules::CHANGE_ODDS;
         for s in 0..w.states.len() {
@@ -1281,6 +1284,8 @@ pub fn continue_until_needed(w: &mut World) -> Date {
     if super::scouting::live::holds(w) {
         return w.today;
     }
+    // A check-in lasts only its stop (mentoring day lane CD2).
+    super::folk::check_in::leave(w);
     // What already holds the clock (the tools play on past it) doesn't
     // stop the run: the open-decisions list's meetings.
     let before: Vec<u32> = super::decisions::holding(w);
@@ -1323,6 +1328,7 @@ fn huge_for(seat: Option<super::Seat>, e: &Event) -> bool {
 /// stop for huge moments; then the clock stands at the first stop of
 /// `until`. Returns the day it stopped on.
 pub fn jump_to(w: &mut World, until: Date) -> Date {
+    super::folk::check_in::leave(w);
     while w.today < until {
         advance_day(w);
     }
@@ -1376,6 +1382,7 @@ pub fn holiday_plan(w: &mut World, until: Date, pass: &[Date], each_day: &mut dy
     use super::decisions;
     let seat = w.seat;
     let start = w.today;
+    super::folk::check_in::leave(w);
     // On your pinned row as you leave: what lapses before tomorrow's first
     // stop.
     let seen: Vec<decisions::Source> = {

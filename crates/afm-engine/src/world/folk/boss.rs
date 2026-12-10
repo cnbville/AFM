@@ -41,7 +41,9 @@ pub enum GoalKind {
     Clean,
     /// Grades: no player academically ineligible (APR at a college).
     Grades,
-    /// Develop the young players: a patient owner's rebuild.
+    /// Develop the young players: a patient owner's rebuild, judged on the
+    /// young men you start the season with against men their age at the
+    /// level (`develop`).
     Develop,
     /// Fill the stadium.
     Crowds,
@@ -90,8 +92,7 @@ impl GoalKind {
             GoalKind::Campaign(a) => {
                 let d = a.def();
                 let name = d.name.replace("{n}", &a.n.to_string());
-                let mut c = name.chars();
-                let name = c.next().map_or(String::new(), |f| f.to_lowercase().collect::<String>() + c.as_str());
+                let name = crate::text::lower_first(&name);
                 format!("meet the class goal you agreed: {name}")
             }
         }
@@ -391,27 +392,36 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             if let Some(p) = pace {
                 f.set("pace", p.key());
             }
-            let line = pen.line(&["boss.mid.open"], &spk, &f);
+            // Each question your words answer (`boss.a.mid`, `data/lines/asked.txt`),
+            // said after the sentence the season backs.
+            let asked = pen.ask("boss.mid.open", "boss.a.mid", &spk, &f);
+            let you = Speaker::you(w);
+            let angle = asked.as_ref().and_then(|x| x.1.clone());
+            let mut tail = |p: &str| pen.answer("boss.a.mid", angle.as_deref(), p, &you, &f);
+            let tails = [tail("30"), tail("31"), tail("32")];
             s.them(
                 &b.name,
-                if line.is_empty() { format!("{wn} and {l}. Talk to me. What do you see?") } else { line },
+                asked.map_or_else(|| format!("{wn} and {l}. Talk to me. What do you see?"), |x| x.0),
                 Some(boss_tell(&b, trust(w, team))),
             );
             // What you can say rests on where the season stands and who is
             // hurt (talk facts item 15): an option is on the table because
             // its fact is true.
             let rec = format!("{wn}-{l}");
+            let said = |k: usize, lead: String, plain: &str| {
+                format!("\"{}\"", format!("{lead} {}", tails[k].as_deref().unwrap_or(plain)).trim_end())
+            };
             let (label, hint) = match pace {
                 Some(Pace::Ahead) => (
-                    format!("\"We're {rec}, ahead of where you thought. Here's why.\""),
+                    said(0, format!("We're {rec}, ahead of where you thought."), "Here's why."),
                     "Honest about the good; he likes being told.",
                 ),
                 Some(Pace::Behind) => (
-                    format!("\"We're {rec}, and it isn't good enough. Here's what I see.\""),
+                    said(0, format!("We're {rec}, and it isn't good enough."), "Here's what I see."),
                     "Straight talk about a bad stretch; he likes being told early.",
                 ),
                 _ => (
-                    format!("\"We're {rec}, about where we should be. Here's what I see.\""),
+                    said(0, format!("We're {rec}, about where we should be."), "Here's what I see."),
                     "Straight talk; he likes being told.",
                 ),
             };
@@ -419,7 +429,7 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             if pace == Some(Pace::Behind) || l > wn {
                 s.pick(
                     31,
-                    "\"I'm not happy either. Here's what changes.\"",
+                    said(1, "I'm not happy either.".into(), "Here's what changes."),
                     "Take the blame",
                     "firm",
                     "Owning it builds trust when it's true.",
@@ -437,7 +447,7 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
                 };
                 s.pick(
                     32,
-                    format!("\"We've been without {names}. That's {starters} out.\""),
+                    said(2, format!("We've been without {names}. That's {starters} out."), ""),
                     "Deflect",
                     "calm",
                     "He hears an excuse unless it's plainly true.",
@@ -490,7 +500,15 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
                     _ => "goes through what the school expects of the program.",
                 }
             ));
-            let line = pen.line(&["boss.goals.open", "?boss.goals.point"], &spk, &f);
+            // His opener and, about half the time, his point; your words
+            // answer the last one he says (`boss.a.goals`).
+            let open = pen.ask("boss.goals.open", "boss.a.goals", &spk, &f);
+            let point = if pen.rng.chance(0.55) { pen.ask("boss.goals.point", "boss.a.goals", &spk, &f) } else { None };
+            let angle = point.as_ref().or(open.as_ref()).and_then(|x| x.1.clone());
+            let you = Speaker::you(w);
+            let mut own = |p: &str| pen.answer("boss.a.goals", angle.as_deref(), p, &you, &f);
+            let mine = [own("20"), own("21"), own("22")];
+            let line = [open, point].into_iter().flatten().map(|x| x.0).collect::<Vec<_>>().join(" ");
             s.them(
                 &b.name,
                 if line.is_empty() { "Here's what I need from you this year.".into() } else { line },
@@ -505,13 +523,13 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             for g in &kept {
                 doc.rows.push(DocRow {
                     pid: None,
-                    cells: vec![super::takeover::cap_first(&g.words(level)), "The bar you put up yourself.".into()],
+                    cells: vec![crate::text::upper_first(&g.words(level)), "The bar you put up yourself.".into()],
                 });
             }
             for g in &goals {
                 doc.rows.push(DocRow {
                     pid: None,
-                    cells: vec![super::takeover::cap_first(&g.words(level)), why_goal(w, team, *g)],
+                    cells: vec![crate::text::upper_first(&g.words(level)), why_goal(w, team, *g)],
                 });
             }
             s.docs.push(doc);
@@ -519,21 +537,28 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             for g in goals {
                 w.folk.goals.push(Goal { kind: g, season, deal: 0, met: None, set_on: w.today, talk: false });
             }
+            let said =
+                |k: usize, plain: &str| mine[k].as_ref().map_or_else(|| plain.to_string(), |x| format!("\"{x}\""));
             s.pick(
                 20,
-                "\"Done. I'd set them higher myself.\"",
+                said(0, "\"Done. I'd set them higher myself.\""),
                 "Promise",
                 "fiery",
                 "He likes the ambition; the bar goes up and you'll be judged by it.",
             );
-            s.pick(21, "\"Those are fair. We'll get there.\"", "Praise", "calm", "Goals as set.");
+            s.pick(21, said(1, "\"Those are fair. We'll get there.\""), "Praise", "calm", "Goals as set.");
             // Asking for time rests on a reason you can name: a losing year.
             // Without one it is only an ask (talk facts item 15).
             let ask_time = match facts::seasons(w, team, 1).last() {
                 Some(l) if l.losses > l.wins => {
-                    format!("\"We were {}-{} last year. Give me a year to build it.\"", l.wins, l.losses)
+                    format!("We were {}-{} last year. Give me a year to build it.", l.wins, l.losses)
                 }
-                _ => "\"Give me a year to build this the right way.\"".to_string(),
+                _ => "Give me a year to build this the right way.".to_string(),
+            };
+            // Your answer to his question comes first, then the ask.
+            let ask_time = match &mine[2] {
+                Some(x) => format!("\"{x} {ask_time}\""),
+                None => format!("\"{ask_time}\""),
             };
             s.pick(
                 22,
@@ -549,11 +574,7 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
 
 fn boss_tell(b: &Cast, t: f32) -> String {
     if t > 0.65 {
-        format!(
-            "{} leans back. {} is comfortable with you.",
-            b.first(),
-            b.he().to_string().to_uppercase().chars().next().map_or(String::new(), |c| c.to_string()) + &b.he()[1..]
-        )
+        format!("{} leans back. {} is comfortable with you.", b.first(), crate::text::upper_first(b.he()))
     } else if t < 0.35 {
         format!("{} doesn't sit down.", b.first())
     } else if b.temper >= 14.0 {
@@ -583,7 +604,9 @@ pub(crate) fn why_goal(w: &World, team: Team, g: GoalKind) -> String {
         GoalKind::Recruiting(_) => "The rankings are how the boosters judge a staff in February.".into(),
         GoalKind::Clean => "One arrest in the paper is a week of phone calls for him.".into(),
         GoalKind::Grades => "The academic people report to the board.".into(),
-        GoalKind::Develop => "A rebuild: he wants to see the young players grow.".into(),
+        GoalKind::Develop => {
+            "A rebuild: he wants the young players he gave you to grow faster than young players do elsewhere.".into()
+        }
         GoalKind::Crowds => "Empty seats are lost money, and he counts it.".into(),
         GoalKind::Measure(_) => "It's the bar you agreed with him.".into(),
         GoalKind::Campaign(_) => "He set it the day after signing day.".into(),
@@ -605,7 +628,7 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
             .map(|(k, ok)| DocRow {
                 pid: None,
                 cells: vec![
-                    super::takeover::cap_first(&k.words(level)),
+                    crate::text::upper_first(&k.words(level)),
                     if *ok { "Met".into() } else { "Missed".into() },
                 ],
             })
@@ -622,7 +645,13 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
         "boss.review.bad"
     };
     let spk = Speaker::cast(w, b);
-    let line = pen.line(&[key], &spk, f);
+    // Your words answer the question he asks (`boss.a.review`).
+    let asked = pen.ask(key, "boss.a.review", &spk, f);
+    let angle = asked.as_ref().and_then(|x| x.1.clone());
+    let you = Speaker::you(w);
+    let mine: Vec<Option<String>> =
+        ["50", "51", "52"].iter().map(|p| pen.answer("boss.a.review", angle.as_deref(), p, &you, f)).collect();
+    let line = asked.map(|x| x.0).unwrap_or_default();
     s.them(
         &b.name,
         if line.is_empty() {
@@ -648,7 +677,10 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
         if let Some(m) = missed {
             s.pick(
                 50,
-                format!("\"We fell short of the goal to {m}. That's on me, and here is what changes.\""),
+                match &mine[0] {
+                    Some(x) => format!("\"We fell short of the goal to {m}. That's on me. {x}\""),
+                    None => format!("\"We fell short of the goal to {m}. That's on me, and here is what changes.\""),
+                },
                 "Take the blame",
                 "firm",
                 "He hears you own it.",
@@ -657,13 +689,22 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
         if let Some(h) = hit {
             s.pick(
                 51,
-                format!("\"We hit the goal to {h}. That part of the plan worked.\""),
+                format!(
+                    "\"We hit the goal to {h}. {}\"",
+                    mine[1].as_deref().unwrap_or("That part of the plan worked.")
+                ),
                 "Tell him straight",
                 "calm",
                 "Fair, if the rest isn't dressed up behind it.",
             );
         }
-        s.pick(52, "\"What do you need to see from us next year?\"", "Ask", "calm", "He tells you what he'll judge.");
+        s.pick(
+            52,
+            format!("\"{}\"", mine[2].as_deref().unwrap_or("What do you need to see from us next year?")),
+            "Ask",
+            "calm",
+            "He tells you what he'll judge.",
+        );
     }
     add_ask_picks(w, s, team);
 }
@@ -680,6 +721,10 @@ pub fn judge(w: &mut World, team: Team, season: i32) -> Vec<(GoalKind, bool)> {
         goals.iter().map(|g| (g.kind, g.met.unwrap_or_else(|| goal_met(w, team, g.kind, season)))).collect();
     for g in w.folk.goals.iter_mut().filter(|g| g.season == season) {
         g.met = ended.iter().find(|x| x.0 == g.kind).map(|x| x.1);
+    }
+    // The young men's count he judged stays on the board after the review.
+    if goals.iter().any(|g| g.met.is_none() && g.kind == GoalKind::Develop) {
+        super::develop::freeze(w, team, season);
     }
     if fresh {
         let met = ended.iter().filter(|x| x.1).count() as f32;
@@ -763,7 +808,7 @@ fn add_ask_picks(w: &World, s: &mut Scene, team: Team) {
                     format!("Ask for a new {}", crate::world::capital::nfl::words(r)),
                     "Ask",
                     "calm",
-                    &format!("{}. Your leverage: {}.", crate::world::capital::nfl::unlocks(r), lev.to_lowercase()),
+                    &format!("{}. Your leverage: {}.", crate::world::capital::nfl::unlocks(r), crate::text::lower(lev)),
                 );
             }
             continue;
@@ -1232,7 +1277,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     s.outcome.push(format!(
         "You skipped the meeting with {}. {} didn't forget it.",
         b.name,
-        super::takeover::cap_first(b.he())
+        crate::text::upper_first(b.he())
     ));
 }
 
@@ -1325,6 +1370,8 @@ pub fn meeting_days(w: &World, team: Team, season: i32) -> Option<(Date, Date, D
 /// the last game.
 pub(crate) fn day(w: &mut World, d: Date) {
     let Some(team) = Team::seat(w) else { return };
+    // A develop goal takes the young men you start the season with.
+    super::develop::day(w, team, d);
     let Some(since) = w.folk.mine.since else { return };
     if since.days_to(d) < 20 {
         return;

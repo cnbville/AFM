@@ -4,6 +4,10 @@
 //! and the bad alike: a kid of his drafted from your program, a pulled
 //! offer, your word held or broken.
 //!
+//! A find's bloom travels the same way (developer's loop lane DL9): his
+//! coach tells his ties and his area that you were the first to believe in
+//! the kid (`finds`), and a big bloom reaches every head coach there.
+//!
 //! It reaches your program (its name in his area), not your men: nobody
 //! called. It isn't a contact, so it never opens a gate on its own, and a
 //! loss is never gated. A big moment reaches every head coach in his area
@@ -14,6 +18,7 @@ use super::Holder;
 use super::people::{self, Who};
 use super::standing;
 use crate::calendar::Date;
+use crate::text::upper_first;
 use crate::world::World;
 
 /// The share that reaches his close ties, and his area.
@@ -64,9 +69,30 @@ pub(crate) fn spread(
         (None, true) => format!("he heard good things from {who_name}"),
         (None, false) => format!("he heard what happened with {who_name}"),
     };
+    spread_words(w, prog, from, by, good, big, about.is_some(), words, d);
+}
+
+/// [`spread`] with its words given: `kid` when it is about one of his kids
+/// (his family was paid with him already, so it doesn't reach them again).
+/// A find's bloom travels this way (developer's loop lane DL9, `finds`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn spread_words(
+    w: &mut World,
+    prog: usize,
+    from: Who,
+    by: f32,
+    good: bool,
+    big: bool,
+    kid: bool,
+    words: String,
+    d: Date,
+) {
+    if w.ground.off || by == 0.0 {
+        return;
+    }
     let mut ties = people::ties(w, from);
     // About one of his kids: that kid's family was paid with him already.
-    if about.is_some() {
+    if kid {
         ties.retain(|t| !matches!(t, Who::Family(_)));
     }
     let mut out: Vec<Travel> = Vec::new();
@@ -166,14 +192,9 @@ pub(crate) fn day(w: &mut World, d: Date) {
             m.heard = Some(t.words.clone());
         }
         if t.close {
-            let line = format!("{}.", capital(&t.words)).replacen("He heard", "I heard", 1);
+            let line = format!("{}.", upper_first(&t.words)).replacen("He heard", "I heard", 1);
             m.keep(super::Moment { date: d, words: line, good: t.good, big: false, holds_to: None });
         }
         standing::announce(w, prog, t.to, before, d);
     }
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
 }

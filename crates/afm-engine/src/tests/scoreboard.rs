@@ -39,6 +39,7 @@ fn season_row(w: &mut World, p: usize, year: i32, wins: u32, losses: u32) {
         conference: None,
         division: None,
         points: [0, 0],
+        share: None,
     });
 }
 
@@ -158,14 +159,16 @@ fn on_the_review_day_each_light_is_the_verdict() {
     }
     // Each kind judged its own words.
     let light = |k: GoalKind| {
-        let words = crate::world::folk::takeover::cap_first(&k.words(team.level()));
+        let words = crate::text::upper_first(&k.words(team.level()));
         before.iter().find(|x| x.0 == words).map(|x| x.1).unwrap_or_else(|| panic!("{words} on the board"))
     };
     assert_eq!(light(GoalKind::Wins(8)), Light::Met, "8 wins of 8");
     assert_eq!(light(GoalKind::Wins(10)), Light::Missed, "8 wins of 10");
     assert_eq!(light(GoalKind::Postseason), Light::Met, "picked for a bowl");
     assert_eq!(light(GoalKind::Title), Light::Missed, "no conference title");
-    assert_eq!(light(GoalKind::Develop), Light::Met);
+    // The empty world has no young men to judge: nothing held against you
+    // (how the goal judges them is `tests::develop_goal`).
+    assert_eq!(light(GoalKind::Develop), Light::Met, "no young men");
     if facts::rival(&w, team).is_some() {
         assert_eq!(light(GoalKind::BeatRival), Light::Missed, "lost the game");
     }

@@ -186,6 +186,11 @@ pub(crate) struct CollegeSeason {
     /// National champions by division (FBS, FCS, D2, JUCO).
     pub champions: [Option<usize>; DIVISION_COUNT],
     pub finished: bool,
+    /// The morning the season was counted against everyone's eligibility
+    /// (`settle_eligibility`): once, on its eligibility day or on the first
+    /// morning of a career that starts before it (minor bug 426).
+    #[serde(default)]
+    pub settled: Option<Date>,
     /// Regular-season wins and losses already credited to head coaches.
     pub credited: Vec<(u32, u32)>,
     /// Titles already credited to a head coach who left before the season
@@ -310,6 +315,7 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         brackets: Vec::new(),
         champions: [None; DIVISION_COUNT],
         finished: false,
+        settled: None,
         credited: vec![(0, 0); np],
         title_credited: Vec::new(),
         awards: Vec::new(),
@@ -840,7 +846,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                 t
             };
             let context = [(g.home, g.away), (g.away, g.home)]
-                .map(|(me, opp)| season::game_context(&cs.coaches, g.division, &cs.results, me, opp));
+                .map(|(me, opp)| season::game_context(w, &cs.coaches, g.division, &cs.results, me, opp));
             let mut hurt: [Vec<u32>; 2] = Default::default();
             let teams = if cs.on_engine {
                 match (cs.teams.get(g.home).and_then(|t| t.as_ref()), cs.teams.get(g.away).and_then(|t| t.as_ref())) {
@@ -1744,10 +1750,7 @@ fn stakes_of(w: &World, idx: &[usize]) -> (Vec<StakeUpdate>, Vec<StakeNote>) {
             }
         }
         for t in [g.home, g.away] {
-            if cs.coaches.get(t).is_some_and(|c| c.hot_seat)
-                && cs.results[t].games() >= 6
-                && !tags.contains(&Tag::HotSeat)
-            {
+            if super::staff::hot_seat::program_on(w, t) && cs.results[t].games() >= 6 && !tags.contains(&Tag::HotSeat) {
                 tags.push(Tag::HotSeat);
             }
             let opp = g.opponent(t);
@@ -1892,8 +1895,7 @@ fn stakes_of(w: &World, idx: &[usize]) -> (Vec<StakeUpdate>, Vec<StakeNote>) {
                 let contender = r.games() >= 7 && r.losses <= 2 && ranked(t).is_some_and(|x| x <= 15);
                 let race = g.conference && r.conf_wins + r.conf_losses >= 4 && leader(t) && leader(opp);
                 let bowl = g.kind == GameKind::Regular && r.wins == 5 && left[t] == 1;
-                let job =
-                    tags.contains(&Tag::HotSeat) && cs.coaches.get(t).is_some_and(|c| c.hot_seat) && r.games() >= 8;
+                let job = tags.contains(&Tag::HotSeat) && super::staff::hot_seat::program_on(w, t) && r.games() >= 8;
                 let n = tags.contains(&Tag::Ranked) as u32 + contender as u32 + race as u32 + bowl as u32 + job as u32;
                 let rivalry = tags.contains(&Tag::Rivalry);
                 // Rivalry week alone is not enough (part D 26): it needs one
@@ -3250,6 +3252,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
             conference: (!prog.conference.is_empty()).then(|| prog.conference.clone()),
             division: Some(prog.division),
             points: t.points,
+            share: None,
         });
         let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
         let staff = staff_of(prog, head);
@@ -3745,6 +3748,9 @@ pub(crate) fn real_role(started: u32, played: u32, team_games: u32, share: f64) 
 pub(crate) fn settle_eligibility(w: &mut World) {
     use super::eligibility as el;
     let Some(cs) = w.college.as_ref() else { return };
+    if cs.settled.is_some() {
+        return;
+    }
     let season = cs.year;
     let four = w.rules.four_game_redshirt;
     let on_engine = cs.on_engine;
@@ -3864,6 +3870,29 @@ pub(crate) fn settle_eligibility(w: &mut World) {
     w.log.four_game_redshirts += kept;
     w.log.medical_hardships += hardships;
     w.log.sixth_years += sixth;
+    let today = w.today;
+    if let Some(cs) = w.college.as_mut() {
+        cs.settled = Some(today);
+    }
+}
+
+/// A career whose first morning falls in a season's winter before its
+/// eligibility day (the Jan 1 start, the day before the January window)
+/// settles the season that morning, so the first week reads next season's
+/// classes, as the window does a day later (minor bug 426, Cain
+/// 2026-12-09: "it's too confusing to postpone this to 2nd of january if
+/// we already have to make vital decisions on the first days"). The same
+/// count the world makes on the eligibility day, a day early: a game
+/// played on January 1 no longer counts toward a redshirt's four (before
+/// 2026; from 2026 Division I counts every year on a roster and the games
+/// change nothing), as the playoff's later games already don't.
+pub(crate) fn settle_for_new_career(w: &mut World) {
+    let Some(cs) = w.college.as_ref() else { return };
+    let day = crate::calendar::anchors::eligibility_day(cs.year);
+    if cs.settled.is_some() || w.today.year() <= cs.year || w.today >= day {
+        return;
+    }
+    settle_eligibility(w);
 }
 
 /// A camp redshirt who got into games (F1): his season row counts them.
@@ -4528,7 +4557,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
         return None;
     }
     let context = [(g.home, g.away), (g.away, g.home)]
-        .map(|(me, opp)| season::game_context(&cs.coaches, g.division, &cs.results, me, opp));
+        .map(|(me, opp)| season::game_context(w, &cs.coaches, g.division, &cs.results, me, opp));
     home.day = game_day(w, g, g.home, &context[0], &home);
     away.day = game_day(w, g, g.away, &context[1], &away);
     let level = division_level(w.programs[g.home].division.min(w.programs[g.away].division));

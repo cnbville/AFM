@@ -269,6 +269,11 @@ pub struct Tactics {
     /// him on it (`READ_CRASH`).
     #[serde(default)]
     pub qb_legs: f64,
+    /// The offense's league's typical starting receiver, tight end and back
+    /// as the feed reads a receiver (`feed_refs`), None to read each man
+    /// against his level's typical starter.
+    #[serde(default)]
+    pub feed_ref: Option<[f64; 3]>,
 }
 
 /// The men a plan keeps a usage promise to on one snap, by player index:
@@ -310,6 +315,7 @@ impl Default for Tactics {
             learn: [0.0; 2],
             keep: KeepSnap::default(),
             qb_legs: 0.0,
+            feed_ref: None,
         }
     }
 }
@@ -348,7 +354,13 @@ pub struct SnapResult {
     pub returner: Option<u32>,
     pub defender: Option<u32>,
     pub pbu: Option<u32>,
+    /// Yards past the line to where the targeted man stood when the ball
+    /// came down, caught or not (nflverse's air yards); the ball's own
+    /// landing spot is `ball_air`.
     pub air_yards: f64,
+    /// Yards past the line to where the ball came down (for a ball batted
+    /// at the line, where it was going): whether a pass crossed the line.
+    pub ball_air: f64,
     /// The route the target ran (empty when nobody was targeted).
     #[serde(deserialize_with = "crate::save::leaked")]
     pub route: crate::save::Text,
@@ -362,8 +374,9 @@ pub struct SnapResult {
     pub before_hit: f64,
     pub time_to_throw: f64,
     pub separation: f64,
-    /// Across the field: where the ball was snapped and where the throw
-    /// arrived (0 to 53.3, the offense's left high), for the pass chart.
+    /// Across the field: where the ball was snapped and where the throw's
+    /// target stood as it came down (0 to 53.3, the offense's left high),
+    /// for the pass chart.
     #[serde(default)]
     pub throw_y: Option<(f32, f32)>,
     pub throw_away: bool,
@@ -745,6 +758,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         defender: None,
         pbu: None,
         air_yards: 0.0,
+        ball_air: 0.0,
         route: "",
         yac: 0.0,
         before_contact: 0.0,
@@ -1269,11 +1283,16 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 && !matches!(c.drop, Drop::Screen | Drop::Bubble)
             {
                 // Each man is read as a receiver against his own position's
-                // typical starter (scheme-fit item 25, `receiving_read`): his
+                // typical starter in his league (scheme-fit item 25, realism
+                // audit item 8, `receiving_read`): his
                 // spot rating fed a back for his running and a tight end for
                 // his blocking. (Read at the receiver's spot, tight ends and
                 // backs never looked best and receivers drew 73% of NFL
-                // targets, real 59%: minor bug 137.)
+                // targets, real 59%: minor bug 137.) Against the level's
+                // typical men the world's tight ends read better than they
+                // are among their own league's men, and a tight end was the
+                // most targeted man on 18% of the world's NFL clubs at the
+                // feed's real size (real 12.5%; 11% on the league's men).
                 // Only a man the call sends out is fed (value model gaps,
                 // 2026-12-08): a back or tight end kept in to check-release
                 // blocks first and is the passer's last resort, and real
@@ -1298,7 +1317,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     .iter()
                     .enumerate()
                     .filter(|&(_, &r)| sent_out(r))
-                    .map(|(k, &r)| (k, receiving_read(&sim, r)))
+                    .map(|(k, &r)| (k, receiving_read(&sim, r, s.tac.feed_ref)))
                     .collect();
                 by.sort_by(|a, b| b.1.total_cmp(&a.1));
                 if by.len() > 1 && by[0].0 > 0 && sim.rng.chance(feed_chance(by[0].1 - by[1].1)) {
@@ -2517,10 +2536,21 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 .filter(|&(_, d)| d < 4.0)
                 .min_by(|a, b| a.1.total_cmp(&b.1))
                 .map(|(k, _)| sim.agents[k].id);
+            // Two spots. The ball's: where it came down, or for a ball batted
+            // at the line where it was going. The target's: where the man it
+            // was meant for stood as it came down, caught or not, which is
+            // where the scorers and nflverse put a throw's air yards and its
+            // side of the field (`throw_y`). A miss
+            // along the line moves the first and not the second, so a deep
+            // ball sailed out the back of the end zone landed past the field
+            // while its man was inside it. A ball thrown away or batted has
+            // no man at the ball, so its air yards are the ball's.
             let meant = batted.map_or(to, |b| b.1);
-            catch_x = meant.x;
-            res.air_yards = meant.x - los;
-            res.throw_y = Some((sim.mood.snap_y as f32, meant.y as f32));
+            let caught_at = if target.is_some() && batted.is_none() { sim.agents[tgt].pos } else { meant };
+            catch_x = caught_at.x;
+            res.air_yards = caught_at.x - los;
+            res.ball_air = meant.x - los;
+            res.throw_y = Some((sim.mood.snap_y as f32, caught_at.y as f32));
             if let Job::Route { name, .. } = sim.agents[tgt].job {
                 res.route = name;
             }
@@ -5197,11 +5227,14 @@ fn picks_up(sim: &Sim, i: usize, d: usize) -> bool {
     (key as f64 / 1000.0) < p
 }
 
-/// Hand-fighting in man coverage (EG5; proposed, not confirmed): a flag's
-/// chance a tick close to his man, the share that are his hands to the
-/// face, and of the rest past 5 yards the share that are a shove (illegal
-/// contact in the NFL, legal below it).
-const HAND_FIGHT: f64 = 0.0113;
+/// The hand fight (EG5, engine gaps item 23 of 2026-12-08; proposed, not
+/// confirmed): a flag's chance a tick close to a receiver, the share that
+/// are his hands to the face, and of the rest past 5 yards the share that
+/// are a shove (illegal contact in the NFL, legal below it). Sized on the
+/// mean of `match_check nfl 2000`'s seeds 1-4 read at real's man share
+/// (0.0113 when man coverage alone fought, sized on seed 1 to every
+/// scrimmage play's flags, runs' included).
+const HAND_FIGHT: f64 = 0.0057;
 const DEF_HANDS: f64 = 0.11;
 const CHUCK: f64 = 0.4;
 
@@ -7973,17 +8006,32 @@ fn batter(sim: &mut Sim, qb: usize, along: V2, dist: f64) -> Option<usize> {
 
 /// Feeding the best receiver (A9): the chance his first look goes to the
 /// best receiver in the progression when he isn't already first, by how
-/// much better he is (points of `receiving_read`). Real top receivers draw
-/// 25-30% of their team's targets; the engine gave the best one too few
-/// (Claude's pick, set by `match_check`).
-const FEED_BASE: f64 = 0.1;
-const FEED_PER_POINT: f64 = 0.02;
-const FEED_MAX: f64 = 0.55;
+/// much better he is (points of `receiving_read`). Sized on real targets by
+/// rank (realism audit item 8, `data/real-world/receiver_shares.json`):
+/// among a team's top five targets, real FBS teams give 32.5 / 23.8 / 18.3 /
+/// 14.1 / 11.3% and NFL clubs 32.2 / 23.6 / 17.8 / 14.5 / 11.9%; at 0.1 +
+/// 0.02 a point to 0.55 the world's FBS teams gave 30.0 / 24.4 / 20.1 /
+/// 15.9 / 9.6 and its NFL clubs 30.4 / 24.5 / 19.6 / 15.6 / 9.8, at these
+/// sizes 32.3 / 24.8 / 19.2 / 14.8 / 8.9 and 32.3 / 24.7 / 19.0 / 14.6 /
+/// 9.4 (proposed, not confirmed).
+const FEED_BASE: f64 = 0.25;
+const FEED_PER_POINT: f64 = 0.03;
+const FEED_MAX: f64 = 0.75;
 
 /// The chance the plan feeds a man who is `gap` points of
 /// `receiving_edge` better than the one it would otherwise look at first.
 pub(crate) fn feed_chance(gap: f64) -> f64 {
     clamp(FEED_BASE + FEED_PER_POINT * gap, 0.0, FEED_MAX)
+}
+
+/// A man as a receiver on one scale, every rating about the level's
+/// typical wide receiver (`match_check`'s read of who draws the targets by
+/// how good a receiver he is).
+pub fn receiving_ability(level: crate::player::Level, p: &GamePlayer) -> f64 {
+    FEED_READ
+        .iter()
+        .map(|&(a, w)| w * (p.a(a) - super::synthetic::typical_starter(level, crate::positions::Position::WR, a)))
+        .sum()
 }
 
 /// What the feed reads in a man as a receiver (scheme-fit item 25): his
@@ -8009,12 +8057,47 @@ pub(crate) fn receiving_edge(level: crate::player::Level, p: &GamePlayer) -> f64
     FEED_READ.iter().map(|&(a, w)| w * (p.a(a) - super::synthetic::typical_starter(level, p.position, a))).sum()
 }
 
-/// `receiving_edge` for the man on the field.
-fn receiving_read(sim: &Sim, r: usize) -> f64 {
+/// The feed's read of his league's typical starting receiver (the mean of
+/// its first three), tight end and back (`FEED_READ`), so a man is fed for
+/// his edge over the men his league plays with, as the calls read them
+/// (`roster_fit::LeagueMen`). None for a team with no table, or one from
+/// before a rating it reads.
+pub fn feed_refs(league: Option<&super::roster_fit::LeagueMen>) -> Option<[f64; 3]> {
+    use super::roster_fit::Slot;
+    let l = league?;
+    let at = |slots: &[Slot]| -> Option<f64> {
+        let mut t = 0.0;
+        for &(a, w) in FEED_READ.iter() {
+            let mut m = 0.0;
+            for &sl in slots {
+                m += l.get(sl, a.index() as u8)?;
+            }
+            t += w * m / slots.len() as f64;
+        }
+        Some(t)
+    };
+    Some([at(&[Slot::Wr1, Slot::Wr2, Slot::Wr3])?, at(&[Slot::Te1])?, at(&[Slot::Rb])?])
+}
+
+/// `receiving_edge` for the man on the field, against his league's typical
+/// starter at a receiver's, tight end's or back's spot when the offense has
+/// its league's men (`feed_refs`).
+fn receiving_read(sim: &Sim, r: usize, refs: Option<[f64; 3]>) -> f64 {
     // The passer's look at him, not his play (`reads`).
     #[cfg(any(test, feature = "engine-reads"))]
     let _look = super::reads::look();
-    receiving_edge(sim.level, sim.player(r))
+    use crate::positions::Position;
+    let p = sim.player(r);
+    let k = match p.position {
+        Position::WR => Some(0),
+        Position::TE => Some(1),
+        Position::RB => Some(2),
+        _ => None,
+    };
+    match (refs, k) {
+        (Some(refs), Some(k)) => FEED_READ.iter().map(|&(a, w)| w * p.a(a)).sum::<f64>() - refs[k],
+        _ => receiving_edge(sim.level, p),
+    }
 }
 
 /// The base chance he throws it away rather than force it to a covered man
@@ -9167,41 +9250,27 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 return;
             }
             sim.steer(i, want);
-            // Hand-fighting downfield can draw a flag: a hold, his hands to
-            // the receiver's face (illegal use of hands), or past 5 yards a
-            // shove the NFL's contact rule flags (illegal contact; college
-            // and high school have no such rule, so there it is legal). Real
-            // NFL on scrimmage plays 0.748 flagged a team game together:
-            // holding 0.452, contact 0.175, hands 0.121 (nflverse 2021-25,
-            // EG5; it was 0.0105 against Claude's 2023 reading, 0.65).
-            let rd = sim.agents[target].pos.dist(me);
-            if rd < 0.9
-                && t > 0.8
-                && t < 2.6
-                && sim.rng.chance(
-                    HAND_FIGHT
-                        * sim.crew.holding
-                        * (0.886 + 0.7 * (10.0 - sim.trait20(i, Attr::Discipline)) / 14.0).max(0.1)
-                        * hold_body(sim, i),
-                )
-            {
-                let (id, at) = (sim.agents[i].id, me.x);
-                let ok = pass.as_ref().is_some_and(|p| p.thrown.is_none());
-                let past5 = (sim.agents[target].pos.x - s.los) * sim.goal > 5.0;
-                let hands = clamp(1.0 - 0.02 * (sim.agents[i].a(Attr::HandUse) - 60.0), 0.5, 1.6);
-                let kind = if sim.rng.chance(DEF_HANDS * hands) {
-                    Some(FoulKind::IllegalUseOfHands)
-                } else if past5 && sim.rng.chance(CHUCK) {
-                    (s.rules.foul_book() == super::fouls::Fouls::Nfl).then_some(FoulKind::IllegalContact)
-                } else {
-                    Some(FoulKind::DefensiveHolding)
-                };
-                if ok && let Some(kind) = kind {
-                    sim.notes.fouls.push(Foul { kind, side: 1, player: id, at });
-                }
-            }
+            hand_fight(sim, i, target, s, pass);
         }
         Job::Zone { spot, deep, width, matched } => {
+            // A route that runs into him or past him is a hand fight too
+            // (engine gaps item 23 of 2026-12-08): he reroutes it, rides it
+            // or grabs it as it goes by, the man he is closest to.
+            if fighting(sim) {
+                let me = sim.agents[i].pos;
+                let mut near = Nearest::default();
+                for (r, a) in sim.agents.iter().enumerate().take_while(|(_, a)| a.side == 0) {
+                    if matches!(a.job, Job::Route { .. }) {
+                        let d = a.pos.dist_sq(me);
+                        if d < FIGHT_REACH * FIGHT_REACH {
+                            near.offer(r, d);
+                        }
+                    }
+                }
+                if let Some(r) = near.get() {
+                    hand_fight(sim, i, r, s, pass);
+                }
+            }
             let me = sim.agents[i].pos;
             let q = sim.agents[qb].pos;
             // Threats in his area that he can see, on the stack (a list only
@@ -9438,6 +9507,56 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             sim.agents[i].face_lock = t + 1.5 * DT;
         }
         _ => {}
+    }
+}
+
+/// The hand fight's window: past the release and before the ball is
+/// usually out (EG5's, for man and zone alike).
+fn fighting(sim: &Sim) -> bool {
+    sim.t > 0.8 && sim.t < 2.6
+}
+
+/// How close a defender is to a receiver to have his hands on him (yards).
+const FIGHT_REACH: f64 = 0.9;
+
+/// Hand-fighting downfield can draw a flag, in man coverage on his man
+/// and in zone on the route he is closest to: a hold, his hands to the
+/// receiver's face (illegal use of hands), or past 5 yards a shove the
+/// NFL's contact rule flags (illegal contact; college and high school have
+/// no such rule, so there it is legal). One chance a tick close to him, the
+/// same in man and zone, so how often each coverage draws one comes from
+/// how long it spends on a receiver (engine gaps item 23 of 2026-12-08).
+/// Real NFL 2023-25 (nflverse, flagged with the declined, NGS's man or zone
+/// label): a man dropback 0.0293 together (holding 0.0182, contact 0.0082,
+/// hands 0.0029) and a zone one 0.0091 (0.0039, 0.0036, 0.0017), 0.68 a
+/// team game at real's 41% man; the engine's zone flags come out holds too
+/// often and contact too rarely (`GAPS.md`).
+fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pass>) {
+    let me = sim.agents[i].pos;
+    let rd = sim.agents[target].pos.dist(me);
+    if rd < FIGHT_REACH
+        && fighting(sim)
+        && sim.rng.chance(
+            HAND_FIGHT
+                * sim.crew.holding
+                * (0.886 + 0.7 * (10.0 - sim.trait20(i, Attr::Discipline)) / 14.0).max(0.1)
+                * hold_body(sim, i),
+        )
+    {
+        let (id, at) = (sim.agents[i].id, me.x);
+        let ok = pass.as_ref().is_some_and(|p| p.thrown.is_none());
+        let past5 = (sim.agents[target].pos.x - s.los) * sim.goal > 5.0;
+        let hands = clamp(1.0 - 0.02 * (sim.agents[i].a(Attr::HandUse) - 60.0), 0.5, 1.6);
+        let kind = if sim.rng.chance(DEF_HANDS * hands) {
+            Some(FoulKind::IllegalUseOfHands)
+        } else if past5 && sim.rng.chance(CHUCK) {
+            (s.rules.foul_book() == super::fouls::Fouls::Nfl).then_some(FoulKind::IllegalContact)
+        } else {
+            Some(FoulKind::DefensiveHolding)
+        };
+        if ok && let Some(kind) = kind {
+            sim.notes.fouls.push(Foul { kind, side: 1, player: id, at });
+        }
     }
 }
 

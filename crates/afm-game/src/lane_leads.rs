@@ -147,6 +147,7 @@ fn row(w: &World, l: &Lead) -> Option<Value> {
         "how_words": l.how.words(),
         "from": l.from.map(|who| people::name(w, who)).or(l.tipper.clone()),
         "claim": l.claim.map(|c| afm_engine::world::folk::tips::CLAIMS[c as usize]),
+        "projected": l.projected,
         "filled": filled,
         "ready": filled == 5,
         "find": w.ground.finds.iter().any(|f| f.kid == l.kid),
@@ -272,7 +273,7 @@ fn word(w: &World, i: usize, open: &[Blank]) -> Value {
         options.push(json!({
             "key": "fill",
             "blank": b.key(),
-            "label": format!("Fill {} first", b.name().to_lowercase()),
+            "label": format!("Fill {} first", afm_engine::text::lower(b.name())),
             "risk": match clock.as_ref().and_then(|c| c.next().map(|e| (e.public, c.days().unwrap_or(0)))) {
                 Some((by, days)) => format!(
                     "{what} ({time}). Every staff can see him by {} ({}).",
@@ -524,6 +525,7 @@ fn card(w: &World, id: u32) -> Result<Value, String> {
             "level": level_name(l.level),
             "said": l.said,
             "claim": l.claim.map(|c| afm_engine::world::folk::tips::CLAIMS[c as usize]),
+            "projected": l.projected,
             "said_height": l.height.map(|h| afm_engine::body::height_text((h as f64 * 2.0).round() / 2.0)),
             "said_forty": l.forty,
             "word": l.word,

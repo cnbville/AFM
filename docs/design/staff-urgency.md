@@ -119,3 +119,24 @@ FBS entrants a program by cycle (the season just played; 2019 is a part cycle):
 - **On February 9, 2026** (the world's last day, the next window eleven months away), the FBS staffs would move on from 12.3 men a program (18.9 with urgency off, where nobody was told in January). That is the list a staff carries to its camp trim.
 
 Not measured here: your own seat's talks and meetings (unit tests and the persona evaluate test cover the words and the call), the spring window of 2022-24 (the AI tells only before winter, `GAPS.md`), and a full-scale world.
+
+## NFL front offices (logic lane L4, 2026-12-09)
+
+Spec 5: NFL front offices "read the coaches' moves as input". Two entries are built.
+
+- **The cutdown** (PR 930): a man his coaches would release loses 2 points of his cut score, 3 where the head coach has the final say (proposed, not confirmed). On a tiny test world one cut a club flipped, and the men cut were younger (25.2 against 26.2).
+- **The spring** (this entry): before the league year an AI club lets go of a man his coaches would release when the front office, hearing them, finds him worth under 1.2 times his hit and the release makes more than a veteran's minimum of room. The room is read on the offseason books, where only the 51 biggest hits count, so a cheap depth man frees nothing and waits for the cutdown. The club restructures none of these men, and its cap casualties weigh the same word. Every club reads the league's marks as they stood that morning, at the cutdown too: read club by club, each club's releases lowered the next club's bar. Sizes proposed, not confirmed.
+
+`urgency_check` on one small world (scale 0.02, 4 years of history, the NFL from 2010, stand-in games, seed 547), `AFM_URGENCY=off` and on. Both arms read the offseason books' 51; only the calls differ.
+
+| Springs | Arm | For the plans | Cap casualties | Restructures | June 1 |
+|---|---|---|---|---|---|
+| 2011-2025, all | off | 0 | 226 | 952 | 84 |
+| 2011-2025, all | on | 313 | 162 | 789 | 74 |
+| 2019-2025, a year | off | 0 | 10.0 | 28.0 | 2.1 |
+| 2019-2025, a year | on | 14.1 | 9.3 | 18.4 | 2.9 |
+
+- **What the calls add:** about 14 spring releases a year, 0.45 a club. The first springs (105 in 2011, 56 in 2012) clear the start of history's generated rosters, which carry men under the NFL marks on real money; from 2016 it is 0 to 22 a year.
+- **Restructures fall by a third** (28 to 18 a year from 2019): a club no longer pushes money into later years for a man it lets go, and the plan releases make room it no longer has to find.
+- **Who goes** (the 37 of 313 whose release notes the world keeps): mean age 27.4, rated 60.2 (cap casualties 27.2 and 64.8); 57% signed again with an NFL club, 43% with another league.
+- **Against real:** the spring is still small in both arms, about 23 releases a year in all with the calls on. The cap pass's own note puts real cap casualties at 100-150 a year (unsourced), and real clubs release a few veterans each before free agency. This is the cap pass's own size, not the calls': it is in `GAPS.md`.

@@ -4,6 +4,12 @@
 //! position, by name" and "the players you coached yourself" are facts a
 //! talk can stand on.
 //!
+//! Each pick keeps the stars the services gave him and, while he is still
+//! in the world's people, the program that offered him first and whether
+//! anyone else offered him at all (developer's loop lane DL9): "four of our
+//! six linemen were two-stars nobody else offered". The alumni list keeps
+//! no offers, so a man who retired reads with his stars only.
+//!
 //! Nothing is saved: the index is built from `World.people` (pros still
 //! playing) and `World.alumni` (pros who retired) the first time a sheet
 //! asks, and again once the alumni list has grown, the draft is held or
@@ -42,6 +48,15 @@ pub struct Alum {
     /// program (coach indices).
     pub head: Option<usize>,
     pub position_coach: Option<usize>,
+    /// The recruiting services' stars out of high school (or his junior
+    /// college's fresh read); a specialist's are his camp's.
+    pub stars: u8,
+    /// The program that offered him first, when the world knows it: the
+    /// first early offer by its day, else his one offer. None for a man
+    /// who retired (the alumni list keeps no offers).
+    pub first: Option<u32>,
+    /// Nobody but the program he was drafted from offered him.
+    pub alone: bool,
 }
 
 impl Alum {
@@ -85,6 +100,7 @@ impl Index {
             }
             let Some(&prog) = p.path.last().or(p.college.as_ref()) else { continue };
             let (head, position_coach) = coaches(&p.college_staff, prog);
+            let (first, alone) = first_offer(p, prog);
             all.push(Alum {
                 name: p.name.clone(),
                 id: Some(p.player.id),
@@ -97,6 +113,9 @@ impl Index {
                 active: p.stage == crate::world::Stage::Pro,
                 head,
                 position_coach,
+                stars: if p.player.position.is_specialist() { p.camp_stars } else { p.stars },
+                first,
+                alone,
             });
         }
         // Pros who retired: the alumni list keeps their careers. A drafted
@@ -123,6 +142,9 @@ impl Index {
                 active: false,
                 head,
                 position_coach,
+                stars: if a.position.is_specialist() { a.camp_stars } else { a.stars },
+                first: None,
+                alone: false,
             });
         }
         all.sort_by(|a, b| b.year.cmp(&a.year).then(a.pick.cmp(&b.pick)).then(a.name.cmp(&b.name)));
@@ -176,6 +198,24 @@ impl Index {
     pub fn coached(&self, c: usize) -> impl Iterator<Item = &Alum> + '_ {
         self.pick(self.by_coach.get(&c))
     }
+}
+
+/// The program that offered him first and whether nobody else did, from
+/// his offers out of high school (his early offers carry their days, the
+/// signing stages' offers don't): the first early offer by its day, else
+/// his only offer.
+fn first_offer(p: &crate::world::Person, prog: usize) -> (Option<u32>, bool) {
+    let mut all: Vec<usize> = p.cal.offers.iter().copied().chain(p.cal.early_offers.iter().map(|o| o.0)).collect();
+    all.sort_unstable();
+    all.dedup();
+    let first = p
+        .cal
+        .early_offers
+        .iter()
+        .min_by_key(|o| (o.1, o.0))
+        .map(|o| o.0 as u32)
+        .or_else(|| (all.len() == 1).then(|| all[0] as u32));
+    (first, all == [prog])
 }
 
 /// The day a round of this year's draft is held: round 1's night, rounds

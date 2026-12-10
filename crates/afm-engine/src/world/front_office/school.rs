@@ -538,7 +538,7 @@ pub(crate) fn open(w: &mut World, h: usize) {
     let base = booster_base(w, h);
     let members = (40.0 + base / 260.0) as u32;
     // Your teaching job: your degree decides your subject.
-    let degree = w.career.as_ref().map_or(String::new(), |c| c.you.profile.degree.to_lowercase());
+    let degree = w.career.as_ref().map_or(String::new(), |c| crate::text::lower(&c.you.profile.degree));
     let subject = subject_for(&degree);
     let pay = TEACHER_PAY.iter().find(|x| x.0 == code).map_or(62.0, |x| x.1) * 1000.0;
     let raise = 1.03f64.powi(year - 2024);
@@ -965,7 +965,7 @@ pub fn set_squad(w: &mut World, id: u32, to: Squad) -> Result<String, String> {
     }
     desk.set_on = Some(today);
     desk.suggestions.retain(|s| s.id != id);
-    super::note(w, format!("Moved {name} to {}.", to.name().to_lowercase()), Some(id));
+    super::note(w, format!("Moved {name} to {}.", crate::text::lower(to.name())), Some(id));
     Ok(format!("{name} plays {} now.", to.name()))
 }
 
@@ -1225,14 +1225,15 @@ fn ready_to_move_up(w: &mut World, h: usize, d: Date) {
         if staff {
             w.front_office.school.moves.retain(|m| m.0 != id);
             w.front_office.school.moves.push((id, to));
-            super::note(w, format!("Your staff moved {name} up to {}.", to.name().to_lowercase()), Some(id));
-            post(w, d, format!("Your staff moved {pos} {name} up to {}: {why}", to.name().to_lowercase()), false);
-            let why = format!("{}; {}", super::report::read_words(w, i), why.trim_end_matches('.').to_lowercase());
+            super::note(w, format!("Your staff moved {name} up to {}.", crate::text::lower(to.name())), Some(id));
+            post(w, d, format!("Your staff moved {pos} {name} up to {}: {why}", crate::text::lower(to.name())), false);
+            let why =
+                format!("{}; {}", super::report::read_words(w, i), crate::text::lower_first(why.trim_end_matches('.')));
             super::report::school(
                 w,
                 Duty::Squads,
                 Some(i),
-                format!("Moved {name} up to {}", to.name().to_lowercase()),
+                format!("Moved {name} up to {}", crate::text::lower(to.name())),
                 why,
                 super::report::Door::to("school", "Take squads back, or set him down again"),
             );
@@ -1241,7 +1242,7 @@ fn ready_to_move_up(w: &mut World, h: usize, d: Date) {
             post(
                 w,
                 d,
-                format!("Your staff thinks {pos} {name} is ready for {}: {why}", to.name().to_lowercase()),
+                format!("Your staff thinks {pos} {name} is ready for {}: {why}", crate::text::lower(to.name())),
                 false,
             );
         }
@@ -1361,7 +1362,7 @@ fn set_goals(w: &mut World, h: usize, first: bool) {
         desk.ad.name
     );
     if let Some(g) = desk.goals.iter().find(|g| g.kind == GoalKind::Playoffs) {
-        text += &format!(" The booster club's goal: {}.", goal_text(g).to_lowercase());
+        text += &format!(" The booster club's goal: {}.", crate::text::lower(&goal_text(g)));
     }
     post(w, w.today, text, false);
 }
@@ -1480,7 +1481,7 @@ fn review(w: &mut World, h: usize) {
     }
     let own: Vec<(Goal, bool)> = w.front_office.school.goals.iter().map(|g| (g.clone(), goal_now(w, h, g).1)).collect();
     for (g, ok) in &own {
-        state.push((goal_text(g).to_lowercase(), g.kind.want(), *ok));
+        state.push((crate::text::lower(&goal_text(g)), g.kind.want(), *ok));
     }
     if state.is_empty() {
         return;
@@ -1637,7 +1638,7 @@ fn booster_day(w: &mut World, h: usize, d: Date) {
                     let s = &mut w.high_schools[h];
                     s.resources = (s.resources + gain).min(1.0);
                 }
-                post(w, d, format!("The booster club voted to pay for {}.", name.to_lowercase()), false);
+                post(w, d, format!("The booster club voted to pay for {}.", crate::text::lower_first(name)), false);
             } else {
                 let short = cost + reserve - b.balance;
                 post(
@@ -1645,7 +1646,7 @@ fn booster_day(w: &mut World, h: usize, d: Date) {
                     d,
                     format!(
                         "The booster club can't fund {} yet: it is about {} short.",
-                        name.to_lowercase(),
+                        crate::text::lower_first(name),
                         super::dollars(short)
                     ),
                     false,

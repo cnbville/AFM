@@ -21,6 +21,7 @@
 //! away comes in one grouped recap (sanity check T4, `Desk::stand`).
 
 use afm_engine::calendar::{Date, Kind as EvKind, Level as CalLevel, Link};
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::coach::Employer;
 use afm_engine::world::desk::Reveal;
@@ -52,11 +53,6 @@ pub(super) fn ord(n: u32) -> String {
     format!("{n}{t}")
 }
 
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
 /// "You're hired": the job you were given, in the boss's expectation.
 pub(super) fn hire(w: &World, me: TeamRef, d: Date) -> Reveal {
     let team = views::team_name(w, me);
@@ -76,7 +72,7 @@ pub(super) fn hire(w: &World, me: TeamRef, d: Date) -> Reveal {
         kicker: "The job is yours".into(),
         number: d.year().to_string(),
         name: team,
-        sub: format!("{} · {}", capital(role), views::team_line(w, me)),
+        sub: format!("{} · {}", upper_first(role), views::team_line(w, me)),
         verdict: expectation(w, me),
         about: Some((ABOUT_TEAM, team_code(me))),
         colors: views::team_colors(w, me),
@@ -250,7 +246,11 @@ fn records(pen: &Pen, from: Date, to: Date, out: &mut Vec<Reveal>) {
             kicker: format!("A record falls · {}", scope_words(w, f)),
             number: new.clone(),
             name: f.name.clone(),
-            sub: format!("{} {}", capital(&f.book.name()), pos.map_or(String::new(), |p| format!("· {}", p.name()))),
+            sub: format!(
+                "{} {}",
+                upper_first(&f.book.name()),
+                pos.map_or(String::new(), |p| format!("· {}", p.name()))
+            ),
             verdict: format!(
                 "He passes {who_old}'s {old}, set in {}{}.",
                 f.old_year,

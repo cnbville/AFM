@@ -267,7 +267,7 @@ fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, a
             let a = skill_of(p, value)
                 .ok_or_else(|| format!("That isn't a skill a {} builds a project on.", p.position.name()))?;
             let start = one("player_dev_project_start", json!({ "id": id, "what": a.key() }));
-            let label = a.label().to_lowercase();
+            let label = afm_engine::text::lower(a.label());
             match projects::skill_check(w, id, a.key())? {
                 None => Ok(act(format!("Start a {label} project for {name}?"), start, word(0))),
                 Some(other) => {
@@ -289,7 +289,7 @@ fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, a
             plannable(w, id, i)?;
             let a = p.prog.project().ok_or("He has no skill project.")?;
             Ok(act(
-                format!("End {name}'s {} project?", a.label().to_lowercase()),
+                format!("End {name}'s {} project?", afm_engine::text::lower(a.label())),
                 one("player_dev_project_end", json!({ "id": id })),
                 None,
             ))
@@ -298,7 +298,9 @@ fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, a
             let v = norm(value);
             let kind =
                 if v.contains("speed") || v.contains("fast") || v.contains("quick") { "speed" } else { "strength" };
-            let label = projects::kind_label(projects::kind_of(kind).unwrap_or(pg::BodyKind::Strength)).to_lowercase();
+            let label = afm_engine::text::lower(projects::kind_label(
+                projects::kind_of(kind).unwrap_or(pg::BodyKind::Strength),
+            ));
             let start = one("player_dev_body_start", json!({ "id": id, "what": kind }));
             match projects::body_check(w, id, kind)? {
                 None => Ok(act(format!("Start a {label} for {name}?"), start, word(1))),
@@ -331,7 +333,7 @@ fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, a
             if let Some(o) = now.iter().find(|x| **x != pt) {
                 codes.push(o.code());
             }
-            let label = crate::lane_training::craft::point_label(pt).to_lowercase();
+            let label = afm_engine::text::lower(&crate::lane_training::craft::point_label(pt));
             Ok(act(
                 format!("Set {name}'s practice focus on {label}?"),
                 one("practice_points", json!({ "id": id, "points": codes })),
@@ -487,8 +489,7 @@ fn keyed<'a>(what: &'a str, words: &str, value: &str) -> &'a str {
 /// Lampkins").
 fn card_short(card: &str) -> String {
     let q = card.split('?').next().unwrap_or(card).trim();
-    let mut c = q.chars();
-    c.next().map_or_else(String::new, |f| f.to_lowercase().collect::<String>() + c.as_str())
+    afm_engine::text::lower_first(q)
 }
 
 /// An ask he agreed to that a screen makes real (talk replies item 13: the
@@ -579,7 +580,8 @@ pub fn card_lines(w: &World, keys: &EarKeys) -> Vec<String> {
         let p = &w.people[i].player;
         let mut can: Vec<String> = Vec::new();
         if plannable(w, id, i).is_ok() {
-            let skills: Vec<String> = pg::project_skills(p).iter().map(|a| a.label().to_lowercase()).collect();
+            let skills: Vec<String> =
+                pg::project_skills(p).iter().map(|a| afm_engine::text::lower(a.label())).collect();
             if !skills.is_empty() {
                 can.push(format!("skill_project ({})", skills.join(", ")));
             }
@@ -590,7 +592,7 @@ pub fn card_lines(w: &World, keys: &EarKeys) -> Vec<String> {
             if p.prog.body_project().is_some() {
                 can.push("end_body_project".into());
             }
-            let seen: Vec<String> = w.seen_of(id).iter().map(|x| x.0.name().to_lowercase()).take(6).collect();
+            let seen: Vec<String> = w.seen_of(id).iter().map(|x| afm_engine::text::lower(x.0.name())).take(6).collect();
             can.push(if seen.is_empty() {
                 "focus (a skill by name)".into()
             } else {

@@ -1,0 +1,35 @@
+# The line bank: your record with kids rated like him (developer's loop lane
+# DL9, `world/folk/pitch.rs`, `developed_words`). Said right after your
+# picks at his position, when some came in at or under your level's star
+# line. Written by hand; a bank run can add versions later. With no line
+# this speaker can say, the pitch says it in plain words.
+#
+# recruit.pitch.developed: how many of those picks came in at or under the
+# line. recruit.pitch.developed.alone: the same, when some of them had no
+# other offer.
+#
+# Facts: low_words (how many came in at or under the line, in words),
+# stars_line ("three stars", "two stars"), alone_words (how many of those
+# nobody else offered, in words).
+
+@key recruit.pitch.developed
+{low_words} of them came in as {stars_line} or fewer.
+{low_words} of those guys were {stars_line} or fewer out of high school.
+Here's the part I like: {low_words} of them were {stars_line} or less when they got here.
+{low_words} came to us with {stars_line} or fewer. Nobody was fighting over them.
+The services had {low_words} of them at {stars_line} or fewer. Look where they went.
+We don't need a kid to be a big name. {low_words} of them were {stars_line} or fewer.
+{low_words} of those picks were {stars_line} or fewer out of high school. Stars don't decide it here.
+Count them: {low_words} came in at {stars_line} or fewer.
+{low_words} of them were rated {stars_line} or fewer. We coached them up.
+Stars didn't get them drafted. {low_words} of them were {stars_line} or fewer.
+
+@key recruit.pitch.developed.alone
+{low_words} of them came in as {stars_line} or fewer, and {alone_words} had no other offer.
+{low_words} of them were {stars_line} or fewer, {alone_words} with nobody else offering.
+Nobody else offered {alone_words} of them. {low_words} were {stars_line} or fewer out of high school.
+{low_words} came in at {stars_line} or fewer, and for {alone_words} of them we were the only school that offered.
+We were the only offer for {alone_words} of them, and {low_words} were {stars_line} or fewer.
+{low_words} of those picks were {stars_line} or fewer, and {alone_words} had one offer: ours.
+The services had {low_words} of them at {stars_line} or fewer. For {alone_words}, we were the only school that called.
+{low_words} were {stars_line} or fewer coming out. {alone_words} of them had nobody else on them but us.

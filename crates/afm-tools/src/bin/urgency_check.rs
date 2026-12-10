@@ -6,8 +6,14 @@
 //! trims before camp, rosters against the limit, and the FBS staffs' calls
 //! on the world's last day.
 //!
+//! Then the NFL's spring (logic lane L4): each league year's men let go
+//! before free agency because their coaches would release them, beside the
+//! cap casualties and restructures, and every release by its reason with
+//! the men's age, rating and next deal.
+//!
 //! Run it twice on one seed: `AFM_URGENCY=off` is the world before (the AI's
-//! staffs never move on from anyone), the default the world after.
+//! staffs never move on from anyone, and no NFL front office hears its
+//! coaches), the default the world after.
 //! Usage: urgency_check [scale] [history_years] [seed] (defaults 0.25, 6, 311)
 
 use std::collections::BTreeMap;
@@ -32,6 +38,69 @@ fn main() {
     portal(&w);
     rosters(&w);
     calls(&w);
+    nfl(&w);
+}
+
+/// The NFL's spring (logic lane L4): the market's counters by league year,
+/// then every release by its reason from the men's own notes ("Released by
+/// the ... at AGE (WHY): rated N."), with where each went next.
+fn nfl(w: &World) {
+    println!("\n## NFL: the spring by league year");
+    println!("year  for the plans  cap casualties  restructures  June 1");
+    for m in &w.market.years {
+        println!("{}  {:>13}  {:>14}  {:>12}  {:>6}", m.year, m.plan_cuts, m.cap_cuts, m.restructures, m.june1);
+    }
+    // (men, ages, ratings, signed again with an NFL club, signed elsewhere)
+    let mut by: BTreeMap<&str, (usize, f64, f64, usize, usize)> = BTreeMap::new();
+    let notes = w.people.iter().map(|p| &p.notes).chain(w.alumni.iter().map(|a| &a.notes));
+    for list in notes {
+        for (k, n) in list.iter().enumerate() {
+            let Some(rest) = n.strip_prefix("Released by the ") else { continue };
+            let why = if rest.contains("(not in his coaches' plans") {
+                "for the plans"
+            } else if rest.contains("(a cap casualty") {
+                "cap casualty"
+            } else if rest.contains("(cut at the final cutdown") {
+                "final cutdown"
+            } else {
+                continue;
+            };
+            let age: f64 =
+                rest.split(" at ").nth(1).and_then(|s| s.split(' ').next()).and_then(|s| s.parse().ok()).unwrap_or(0.0);
+            let rated: f64 = rest
+                .split("rated ")
+                .nth(1)
+                .and_then(|s| s.split(|c: char| !c.is_ascii_digit()).next())
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0.0);
+            // His next deal, before any later release: an NFL club's (a deal,
+            // a practice squad, a reserve/future deal) or another league's
+            // ("Signed with a CFL team", "Signed with the X (UFL)").
+            let next = list[k + 1..]
+                .iter()
+                .find(|x| x.starts_with("Released by the ") || x.starts_with("Signed") || x.starts_with("Re-signed"));
+            let other = next.is_some_and(|x| x.starts_with("Signed with a ") || x.contains(") at "));
+            let nfl = next.is_some_and(|x| !x.starts_with("Released by the ")) && !other;
+            let e = by.entry(why).or_default();
+            e.0 += 1;
+            e.1 += age;
+            e.2 += rated;
+            e.3 += usize::from(nfl);
+            e.4 += usize::from(other);
+        }
+    }
+    println!("\n## NFL releases by reason, all years");
+    println!("reason          men  mean age  mean rating  signed again (NFL)  another league");
+    for (why, (n, age, rated, nfl, other)) in by {
+        let d = n.max(1) as f64;
+        println!(
+            "{why:<14} {n:>5}  {:>8.1}  {:>11.1}  {:>17.0}%  {:>13.0}%",
+            age / d,
+            rated / d,
+            100.0 * nfl as f64 / d,
+            100.0 * other as f64 / d
+        );
+    }
 }
 
 fn div_name(d: Division) -> &'static str {
