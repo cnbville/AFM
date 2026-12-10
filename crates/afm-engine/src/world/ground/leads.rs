@@ -60,6 +60,9 @@ pub enum How {
     /// You picked him out yourself, in person (a school's weight room, your
     /// camp's stations: lane G5's scenes).
     Seen,
+    /// A man from your coaching tree called you about him, wherever he
+    /// coaches (lane NR3, `tree.rs`).
+    Tree,
 }
 
 impl How {
@@ -73,6 +76,7 @@ impl How {
             How::Tape => "tape",
             How::Paper => "paper",
             How::Seen => "seen",
+            How::Tree => "tree",
         }
     }
 
@@ -86,6 +90,7 @@ impl How {
             How::Tape => "popped off another kid's tape",
             How::Paper => "the paper",
             How::Seen => "you saw him yourself",
+            How::Tree => "a call from your coaching tree",
         }
     }
 }
@@ -487,7 +492,7 @@ fn lean(w: &World, prog: usize, who: Who) -> f64 {
 
 /// What he says a kid measures and runs: the truth, shaded his way, and
 /// blurred by his eye.
-fn numbers(w: &World, prog: usize, who: Who, i: usize, salt: u64) -> (f32, f32) {
+pub(crate) fn numbers(w: &World, prog: usize, who: Who, i: usize, salt: u64) -> (f32, f32) {
     let p = &w.people[i];
     let id = p.player.id as u64;
     let (eye, _, _) = teller(w, who);
@@ -521,7 +526,7 @@ impl Said {
 /// eye's miss, the better one's claim, a level up when he leans. A
 /// projection needs a true reason to give; None below the floor (he
 /// doesn't call).
-fn claim(w: &mut World, prog: usize, who: Who, i: usize, salt: u64) -> Option<Said> {
+pub(crate) fn claim(w: &mut World, prog: usize, who: Who, i: usize, salt: u64) -> Option<Said> {
     use crate::world::folk::tips;
     let level = tips::rank(w.programs[prog].division);
     let (eye, _, _) = teller(w, who);
@@ -595,7 +600,7 @@ fn truth(w: &World, i: usize) -> Vec<String> {
 
 /// His words about a kid on his list: a projection says why in his own
 /// voice before the claim (lane DL1).
-fn list_words(
+pub(crate) fn list_words(
     w: &mut World,
     i: usize,
     said: &Said,
@@ -1137,7 +1142,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
 
 /// What ended a kid's lead today, if anything did: he signed, left high
 /// school, committed, has a fourth star, or you offered him.
-fn end_of(w: &World, prog: usize, p: &crate::world::Person, d: Date) -> Option<Closed> {
+pub(crate) fn end_of(w: &World, prog: usize, p: &crate::world::Person, d: Date) -> Option<Closed> {
     let close = |why, on, to: Option<usize>| {
         Some(Closed { why, on, at: d, to: to.map(|t| t as u32), by: None, said: String::new() })
     };
