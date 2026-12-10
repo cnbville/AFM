@@ -1228,7 +1228,7 @@ fn fit(w: &World, s: &Story, mv: Move) -> f32 {
 /// Makes a move on a story: its beat, what it does to the story and the
 /// people, and the words for the outcome.
 pub(crate) fn make(w: &mut World, id: u32, mv: Move, said: &str) -> Vec<String> {
-    make_with(w, id, mv, said, None)
+    make_with(w, id, mv, said, None, false)
 }
 
 /// The story told after a private talk you held (sanity check J9,
@@ -1240,10 +1240,24 @@ pub(crate) fn make_after(w: &mut World, id: u32, mv: Move, said: &str, text: &st
         add_beat(w, id, BeatKind::Private, Voice::You, 255, 0.0, text.to_string());
         return;
     }
-    make_with(w, id, mv, said, Some((text, went)));
+    make_with(w, id, mv, said, Some((text, went)), false);
 }
 
-fn make_with(w: &mut World, id: u32, mv: Move, said: &str, talked: Option<(&str, private::Went)>) -> Vec<String> {
+/// A no-comment cools a story this much (`Move::Quiet`), unless the one
+/// asking has it with or without you.
+pub const QUIET_COOL: f32 = 0.92;
+
+/// `anyway`: the reporter you answered has the story with or without you
+/// (his hand is strong, leverage lane LV8), so a no-comment is news in it
+/// and doesn't cool it.
+fn make_with(
+    w: &mut World,
+    id: u32,
+    mv: Move,
+    said: &str,
+    talked: Option<(&str, private::Went)>,
+    anyway: bool,
+) -> Vec<String> {
     let Some(s) = w.storylines.get(id).cloned() else { return Vec::new() };
     if !s.phase.open() {
         return Vec::new();
@@ -1339,8 +1353,8 @@ fn make_with(w: &mut World, id: u32, mv: Move, said: &str, talked: Option<(&str,
             Move::Promise => nudge(&mut sides[1], 0.05),
             _ => {}
         }
-        if mv == Move::Quiet {
-            st.heat *= 0.92;
+        if mv == Move::Quiet && !anyway {
+            st.heat *= QUIET_COOL;
         }
     }
     // The beat.
@@ -1348,8 +1362,10 @@ fn make_with(w: &mut World, id: u32, mv: Move, said: &str, talked: Option<(&str,
     let what = if mv.public() { BeatKind::Move } else { BeatKind::Private };
     let quiet_since = w.storylines.idx(id).map(|k| w.storylines.open[k].last_beat);
     add_beat(w, id, what, Voice::You, 255, mv.heat(), text);
-    // A no-comment is no news: the story can still go quiet.
+    // A no-comment is no news: the story can still go quiet. Not to a
+    // reporter who has it anyway: "declined to comment" runs in it.
     if mv == Move::Quiet
+        && !anyway
         && let (Some(k), Some(was)) = (w.storylines.idx(id), quiet_since)
     {
         w.storylines.open[k].last_beat = was;
@@ -1567,12 +1583,14 @@ pub(crate) fn press_menu(w: &mut World, id: u32) -> Vec<Opt> {
     menu(w, &s, true)
 }
 
-/// Your answer to a press question about a story.
-pub(crate) fn press_answer(w: &mut World, id: u32, opt: u32) -> Vec<String> {
+/// Your answer to a press question about a story. `anyway`: the reporter
+/// asking has the story with or without you (`talk::leverage::press`), so
+/// a no-comment doesn't cool it.
+pub(crate) fn press_answer(w: &mut World, id: u32, opt: u32, anyway: bool) -> Vec<String> {
     let Some(s) = w.storylines.get(id).cloned() else { return Vec::new() };
     let menu = menu(w, &s, true);
     let Some(o) = menu.get(opt as usize).cloned() else { return Vec::new() };
-    make(w, id, o.mv, &o.label)
+    make_with(w, id, o.mv, &o.label, None, anyway)
 }
 
 // --- Story meetings ---------------------------------------------------------

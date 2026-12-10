@@ -36,6 +36,7 @@ pub mod portal_tape;
 pub mod predraft;
 pub mod pro;
 pub mod public;
+pub mod reach;
 pub mod readers;
 pub mod services;
 pub mod signs;
