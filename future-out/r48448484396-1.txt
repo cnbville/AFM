@@ -1,0 +1,260 @@
+######## ROUND 1 02:04
+
+=== L1 champions: schema
+
+>>> select 'nfl_seasons', group_concat(name, ', ') from pragma_table_info('nfl_seasons')
+'nfl_seasons' | group_concat(name, ', ')
+nfl_seasons | _row, year, team, wins, losses, ties, coach, round
+
+>>> select 'nfl_champions', group_concat(name, ', ') from pragma_table_info('nfl_champions')
+'nfl_champions' | group_concat(name, ', ')
+nfl_champions | _row, _0, _1
+
+>>> select 'people__pro__seasons', group_concat(name, ', ') from pragma_table_info('people__pro__seasons')
+'people__pro__seasons' | group_concat(name, ', ')
+people__pro__seasons | _row, _parent, _i, year, team, games, starts, snaps, opp, ps_weeks, ir_weeks, full_pay_weeks, pay, pro_bowl, all_pro, elevations, stats__games, stats__snaps_off, stats__snaps_def, stats__snaps_st, stats__att, stats__cmp, stats__pass_yds, stats__pass_td, stats__int, stats__sacked, stats__sack_yds, stats__dropbacks, stats__pressured, stats__air_yds_att, stats__ttt, stats__pass_epa, stats__pass_success, stats__x_cmp, stats__big_time, stats__turnover_worthy, stats__pa_att, stats__pa_yds, stats__blitz_att, stats__blitz_yds, stats__deep_att, stats__deep_cmp, stats__throw_aways, stats__rush, stats__rush_yds, stats__rush_td, stats__rush_long, stats__ybc, stats__yaco, stats__forced_missed, stats__explosive_runs, stats__stuffs, stats__rush_success, stats__rush_first, stats__rush_epa, stats__scrambles, stats__scramble_yds, stats__scramble_epa, stats__fumbles, stats__fumbles_lost, stats__targets, stats__rec, stats__rec_yds, stats__rec_td, stats__rec_long, stats__drops, stats__tgt_air, stats__yac, stats__sep_sum, stats__routes, stats__contested_tgt, stats__contested_rec, stats__rec_first, stats__rec_epa, stats__pb_snaps, stats__pb_wins, stats__pressures_allowed, stats__sacks_allowed, stats__rb_snaps, stats__rb_wins, stats__rush_snaps, stats__rush_wins, stats__sacks, stats__qb_hits, stats__hurries, stats__pressures, stats__speed_wins, stats__power_wins, stats__finesse_wins, stats__ttp_sum, stats__tackles, stats__assists, stats__tfl, stats__stops, stats__missed, stats__forced_fumbles, stats__fumble_rec, stats__cov_snaps, stats__tgt_allowed, stats__cmp_allowed, stats__yds_allowed, stats__td_allowed, stats__ints, stats__pbus, stats__sep_allowed, stats__freelance, stats__freelance_won, stats__fg_att, stats__fg_made, stats__fg_long, stats__clutch_att, stats__clutch_made, stats__xp_att, stats__xp_made, stats__punts, stats__punt_yds, stats__punt_net, stats__punt_in20, stats__punt_tb, stats__hang_sum, stats__kickoffs, stats__ko_tb, stats__kr, stats__kr_yds, stats__kr_td, stats__pr, stats__pr_yds, stats__pr_td, stats__st_tackles, stats__penalties, stats__penalty_yds, stats__busts, stats__grade_sum, stats__graded, stats__top_speed, playoff_starts, field_starts, playoffs__games, playoffs__snaps_off, playoffs__snaps_def, playoffs__snaps_st, playoffs__att, playoffs__cmp, playoffs__pass_yds, playoffs__pass_td, playoffs__int, playoffs__sacked, playoffs__sack_yds, playoffs__dropbacks, playoffs__pressured, playoffs__air_yds_att, playoffs__ttt, playoffs__pass_epa, playoffs__pass_success, playoffs__x_cmp, playoffs__big_time, playoffs__turnover_worthy, playoffs__pa_att, playoffs__pa_yds, playoffs__blitz_att, playoffs__blitz_yds, playoffs__deep_att, playoffs__deep_cmp, playoffs__throw_aways, playoffs__rush, playoffs__rush_yds, playoffs__rush_td, playoffs__rush_long, playoffs__ybc, playoffs__yaco, playoffs__forced_missed, playoffs__explosive_runs, playoffs__stuffs, playoffs__rush_success, playoffs__rush_first, playoffs__rush_epa, playoffs__scrambles, playoffs__scramble_yds, playoffs__scramble_epa, playoffs__fumbles, playoffs__fumbles_lost, playoffs__targets, playoffs__rec, playoffs__rec_yds, playoffs__rec_td, playoffs__rec_long, playoffs__drops, playoffs__tgt_air, playoffs__yac, playoffs__sep_sum, playoffs__routes, playoffs__contested_tgt, playoffs__contested_rec, playoffs__rec_first, playoffs__rec_epa, playoffs__pb_snaps, playoffs__pb_wins, playoffs__pressures_allowed, playoffs__sacks_allowed, playoffs__rb_snaps, playoffs__rb_wins, playoffs__rush_snaps, playoffs__rush_wins, playoffs__sacks, playoffs__qb_hits, playoffs__hurries, playoffs__pressures, playoffs__speed_wins, playoffs__power_wins, playoffs__finesse_wins, playoffs__ttp_sum, playoffs__tackles, playoffs__assists, playoffs__tfl, playoffs__stops, playoffs__missed, playoffs__forced_fumbles, playoffs__fumble_rec, playoffs__cov_snaps, playoffs__tgt_allowed, playoffs__cmp_allowed, playoffs__yds_allowed, playoffs__td_allowed, playoffs__ints, playoffs__pbus, playoffs__sep_allowed, playoffs__freelance, playoffs__freelance_won, playoffs__fg_att, playoffs__fg_made, playoffs__fg_long, playoffs__clutch_att, playoffs__clutch_made, playoffs__xp_att, playoffs__xp_made, playoffs__punts, playoffs__punt_yds, playoffs__punt_net, playoffs__punt_in20, playoffs__punt_tb, playoffs__hang_sum, playoffs__kickoffs, playoffs__ko_tb, playoffs__kr, playoffs__kr_yds, playoffs__kr_td, playoffs__pr, playoffs__pr_yds, playoffs__pr_td, playoffs__st_tackles, playoffs__penalties, playoffs__penalty_yds, playoffs__busts, playoffs__grade_sum, playoffs__graded, playoffs__top_speed, awards
+
+>>> select 'people__player__history', group_concat(name, ', ') from pragma_table_info('people__player__history')
+'people__player__history' | group_concat(name, ', ')
+people__player__history | _row, _parent, _i, age, level, position, playing_time, overall_start, overall, potential, performance, level_rating, level_rating_end, coaching, events, games_missed, adjustment, spring_gain, results, team, depth, spring_open
+
+>>> select 'people', substr(group_concat(name, ', '),1,3000) from pragma_table_info('people')
+'people' | substr(group_concat(name, ', '),1,3000)
+people | _row, x_overall, x_potential, x_links, name, ethnicity, player__id, player__position, player__age, player__attributes, player__ceilings, player__original_potential, player__bloom, player__longevity, player__injury_proneness, player__wear, player__personality__work_ethic, player__personality__coachability, player__personality__competitiveness, player__personality__love_of_game, player__personality__traits__ambition, player__personality__traits__loyalty, player__personality__traits__greed, player__personality__traits__temper, player__personality__traits__ego, player__personality__traits__leadership, player__personality__traits__professionalism, player__personality__traits__adaptability, player__personality__traits__aura, player__body__height, player__body__weight, player__body__arm, player__body__hand, player__body__wingspan, player__body__frame_weight, player__body__left_handed, player__body__left_footed, player__spot, player__spots_played, player__game__consistency, player__game__temperament, player__game__recovery, player__tend__v, player__tend__was, player__tend__contact_dip, player__train__year__age, player__train__year__flags, player__train__year__coach, player__train__year__snaps, player__train__year__morale, player__train__year__physical, player__train__year__form, player__train__year__pcoach, player__train__year__form_tested, player__train__covered, player__train__due, player__train__bloom4, player__train__pos, player__train__load, player__train__grade, player__train__prep, player__train__rust, player__grow, player__craft__drawn, player__craft__lvl, player__prog__drawn, player__prog__knack, player__prog__over, player__prog__project, player__prog__project_years, player__prog__project_lift, player__prog__clicks, player__prog__yours, player__prog__pending, player__prog__body, player__prog__body_years, player__prog__body_used, player__prog__body_lbs, player__prog__body_yours, player__prog__project_on, player__prog__staff, rng__a, rng__b, rng__c, rng__d, bg__money, bg__safety, bg__home_stability, bg__school_resources, bg__exposure_network, bg__gpa, bg__stability, bg__grit, bg__yac_tendency, bg__mentor, bg__story, family__structure, family__decider, family__parent_style, family__bloodline, family__decider_wants__money, family__decider_wants__close_to_home, family__decider_wants__playing_time, family__decider_wants__academics, family__decider_wants__development, family__decider_wants__prestige, family__ambition, family__own_wants__money, family__own_wants__close_to_home, family__own_wants__playing_time, family__own_wants__academics, family__own_wants__development, family__own_wants__prestige, family__follows_brother, home_state, hs, stage, college, class_of, born, followers, spotlight, brand, stars, camp_stars, regular_talent, visibility, college_seasons, redshirt_used, sit_out, steered, nil_income, last_role, last_snaps, college_snaps, reps__year, reps__college, reps__share, last_performance, transfers, juco, path, on_notice, gpa_trend, gpa_at_s
+
+>>> select 'log_clubs', group_concat(name, ', ') from pragma_table_info('log_clubs')
+'log_clubs' | group_concat(name, ', ')
+log_clubs | _row, season, date, team, name, _more, segment
+
+>>> select key, substr(value,1,200) from book_meta
+key | substr(value,1,200)
+format | 1
+reader_commit | b3c90da265bda1d77f31b4cc4edf4e9a0f7c95d4
+world_file | world-2026-seed321-jan2036.afmworld
+world_commit | f84145c70435514c8d8df12bdffc28538c3b2918
+world_written | 2026-11-28 02:25 UTC
+world_date | 2036-01-01
+world_year | 2035
+seed | 321
+history_years | 30
+start_year | 2026
+first_season | 1996
+last_season | 2035
+career | 
+log | /home/runner/work/AFM/AFM/out/world-2026-seed321-jan2036.afmlog
+log_streams | ["clubs","coaches","dropped","events","exits","games-college","games-hs","games-nfl","games-other","growth","news","people","players","plays-college","plays-nfl","plays-other","programs","schools","si
+log_meta | {"format":1,"kinds":[["people","What never changes about a person, once, at the first book he is in: name, heritage, birth date, home state, first high school and class, family, the team he grew up ch
+missing | []
+header | {"career":null,"code":"2026-11-27 13:47 UTC","commit":"f84145c70435514c8d8df12bdffc28538c3b2918","history_years":30,"seed":321,"start_year":2026,"world_date":"2036-01-01","written":"2026-11-28 02:25 U
+world_format | 2
+records | 223214225
+seconds | 5616
+peak_mb | 5576
+
+=== L1 champions by year with record, coach and how many clubs won more
+
+>>> select c._0 year, c._1 team, s.wins, s.losses, s.ties, s.coach, (select count(*) from nfl_seasons t where t.year = c._0 and t.wins > s.wins) more_wins, (select n.wins from nfl_seasons n where n.year = c._0 + 1 and n.team = c._1) next_wins from nfl_champions c left join nfl_seasons s on s.year = c._0 and s.team = c._1 order by 1
+year | team | wins | losses | ties | coach | more_wins | next_wins
+1984 | 24 | 13 | 3 | 0 | 51611 | 1 | 13
+1985 | 16 | 14 | 2 | 0 | 51587 | 0 | 14
+1986 | 5 | 13 | 3 | 0 | 51624 | 2 | 11
+1987 | 7 | 12 | 3 | 0 | 51559 | 2 | 8
+1988 | 8 | 14 | 2 | 0 | 51569 | 1 | 12
+1989 | 21 | 15 | 1 | 0 | 58815 | 0 | 10
+1990 | 24 | 15 | 1 | 0 | 51611 | 0 | 12
+1991 | 27 | 14 | 2 | 0 | 64423 | 0 | 7
+1992 | 29 | 10 | 6 | 0 | 156 | 6 | 10
+1993 | 8 | 11 | 5 | 0 | 58800 | 2 | 10
+1994 | 23 | 9 | 7 | 0 | 70550 | 9 | 10
+1995 | 27 | 13 | 3 | 0 | 64423 | 0 | 6
+1996 | 15 | 12 | 4 | 0 | 51585 | 1 | 6
+1997 | 0 | 14 | 2 | 0 | 51562 | 0 | 10
+1998 | 27 | 12 | 4 | 0 | 64423 | 1 | 8
+1999 | 4 | 13 | 3 | 0 | 82915 | 0 | 7
+2000 | 24 | 12 | 4 | 0 | 55203 | 1 | 12
+2001 | 15 | 15 | 1 | 0 | 51585 | 0 | 8
+2002 | 30 | 15 | 1 | 0 | 56581 | 0 | 13
+2003 | 30 | 13 | 3 | 0 | 56581 | 2 | 10
+2004 | 23 | 13 | 3 | 0 | 62060 | 0 | 9
+2005 | 25 | 13 | 3 | 0 | 70606 | 1 | 13
+2006 | 25 | 13 | 3 | 0 | 70606 | 2 | 12
+2007 | 19 | 14 | 2 | 0 | 73807 | 0 | 15
+2008 | 19 | 15 | 1 | 0 | 73807 | 0 | 15
+2009 | 19 | 15 | 1 | 0 | 73807 | 0 | 12
+2010 | 15 | 11 | 5 | 0 | 62942 | 5 | 8
+2011 | 4 | 12 | 4 | 0 | 116985 | 2 | 9
+2012 | 10 | 12 | 4 | 0 | 63693 | 2 | 14
+2013 | 12 | 15 | 1 | 0 | 125303 | 0 | 10
+2014 | 12 | 10 | 6 | 0 | 125303 | 7 | 12
+2015 | 12 | 12 | 4 | 0 | 125303 | 1 | 12
+2016 | 9 | 11 | 5 | 0 | 51953 | 4 | 10
+2017 | 24 | 16 | 0 | 0 | 76659 | 0 | 14
+2018 | 10 | 11 | 5 | 0 | 63693 | 2 | 8
+2019 | 4 | 10 | 6 | 0 | 92484 | 5 | 11
+2020 | 17 | 13 | 3 | 0 | 62060 | 0 | 15
+2021 | 13 | 12 | 5 | 0 | 107827 | 5 | 9
+2022 | 5 | 12 | 5 | 0 | 176099 | 3 | 11
+2023 | 3 | 13 | 4 | 0 | 184803 | 3 | 6
+2024 | 13 | 13 | 4 | 0 | 107827 | 1 | 10
+2025 | 22 | 10 | 7 | 0 | 116957 | 6 | 6
+2026 | 26 | 14 | 3 | 0 | 129412 | 0 | 11
+2027 | 1 | 13 | 4 | 0 | 202756 | 0 | 12
+2028 | 0 | 13 | 4 | 0 | 87658 | 1 | 10
+2029 | 16 | 14 | 3 | 0 | 81377 | 1 | 13
+2030 | 16 | 13 | 4 | 0 | 81377 | 0 | 14
+2031 | 26 | 14 | 3 | 0 | 95814 | 0 | 14
+2032 | 30 | 16 | 1 | 0 | 84498 | 0 | 14
+2033 | 9 | 13 | 4 | 0 | 193728 | 3 | 14
+2034 | 9 | 14 | 3 | 0 | 194003 | 1 | 
+
+=== L1 titles by club and by coach
+
+>>> select _1 team, count(*) titles, group_concat(_0, ' ') years from nfl_champions group by _1 order by titles desc
+team | titles | years
+24 | 4 | 1984 1990 2000 2017
+30 | 3 | 2002 2003 2032
+27 | 3 | 1991 1995 1998
+19 | 3 | 2007 2008 2009
+16 | 3 | 1985 2029 2030
+15 | 3 | 1996 2001 2010
+12 | 3 | 2013 2014 2015
+9 | 3 | 2016 2033 2034
+4 | 3 | 1999 2011 2019
+26 | 2 | 2026 2031
+25 | 2 | 2005 2006
+23 | 2 | 1994 2004
+13 | 2 | 2021 2024
+10 | 2 | 2012 2018
+8 | 2 | 1988 1993
+5 | 2 | 1986 2022
+0 | 2 | 1997 2028
+29 | 1 | 1992
+22 | 1 | 2025
+21 | 1 | 1989
+17 | 1 | 2020
+7 | 1 | 1987
+3 | 1 | 2023
+1 | 1 | 2027
+
+>>> select s.coach, count(*) titles, group_concat(c._0, ' ') years from nfl_champions c join nfl_seasons s on s.year = c._0 and s.team = c._1 group by s.coach order by titles desc limit 12
+coach | titles | years
+125303 | 3 | 2013 2014 2015
+73807 | 3 | 2007 2008 2009
+64423 | 3 | 1991 1995 1998
+107827 | 2 | 2021 2024
+81377 | 2 | 2029 2030
+70606 | 2 | 2005 2006
+63693 | 2 | 2012 2018
+62060 | 2 | 2004 2020
+56581 | 2 | 2002 2003
+51611 | 2 | 1984 1990
+51585 | 2 | 1996 2001
+202756 | 1 | 2027
+
+=== L1 per season: win share sd, 13+ and 3- win clubs, most wins, playoff rounds present
+
+>>> with s as (select year, team, (wins + 0.5 * ties) * 1.0 / (wins + losses + ties) w, wins from nfl_seasons where wins + losses + ties > 0) select year, count(*) n, round(sqrt(avg(w * w) - avg(w) * avg(w)), 3) sd, sum(wins >= 13) w13, sum(wins <= 3) w3, max(wins) mx from s group by year order by year
+year | n | sd | w13 | w3 | mx
+1984 | 28 | 0.172 | 2 | 1 | 14
+1985 | 28 | 0.231 | 4 | 5 | 14
+1986 | 28 | 0.216 | 3 | 2 | 15
+1987 | 28 | 0.228 | 2 | 2 | 15
+1988 | 28 | 0.222 | 4 | 4 | 15
+1989 | 28 | 0.253 | 5 | 4 | 15
+1990 | 28 | 0.196 | 3 | 2 | 15
+1991 | 28 | 0.187 | 2 | 1 | 14
+1992 | 28 | 0.166 | 1 | 1 | 14
+1993 | 28 | 0.18 | 1 | 2 | 13
+1994 | 28 | 0.167 | 1 | 1 | 13
+1995 | 30 | 0.195 | 4 | 2 | 13
+1996 | 30 | 0.176 | 1 | 2 | 13
+1997 | 30 | 0.199 | 4 | 2 | 14
+1998 | 30 | 0.172 | 1 | 2 | 14
+1999 | 31 | 0.184 | 2 | 2 | 13
+2000 | 31 | 0.197 | 1 | 3 | 14
+2001 | 31 | 0.194 | 2 | 3 | 15
+2002 | 32 | 0.229 | 4 | 3 | 15
+2003 | 32 | 0.201 | 3 | 3 | 14
+2004 | 32 | 0.203 | 4 | 3 | 13
+2005 | 32 | 0.198 | 2 | 5 | 14
+2006 | 32 | 0.217 | 4 | 4 | 14
+2007 | 32 | 0.19 | 2 | 4 | 14
+2008 | 32 | 0.222 | 3 | 3 | 15
+2009 | 32 | 0.23 | 6 | 4 | 15
+2010 | 32 | 0.2 | 1 | 2 | 15
+2011 | 32 | 0.186 | 2 | 1 | 14
+2012 | 32 | 0.194 | 2 | 2 | 15
+2013 | 32 | 0.193 | 3 | 2 | 15
+2014 | 32 | 0.186 | 2 | 2 | 14
+2015 | 32 | 0.165 | 1 | 1 | 13
+2016 | 32 | 0.167 | 2 | 0 | 14
+2017 | 32 | 0.192 | 1 | 3 | 16
+2018 | 32 | 0.167 | 1 | 2 | 14
+2019 | 32 | 0.17 | 2 | 2 | 13
+2020 | 32 | 0.167 | 2 | 1 | 13
+2021 | 32 | 0.191 | 5 | 3 | 15
+2022 | 32 | 0.194 | 3 | 2 | 15
+2023 | 32 | 0.207 | 5 | 4 | 16
+2024 | 32 | 0.169 | 5 | 0 | 15
+2025 | 32 | 0.186 | 4 | 2 | 15
+2026 | 32 | 0.187 | 5 | 2 | 14
+2027 | 32 | 0.172 | 2 | 3 | 13
+2028 | 32 | 0.169 | 4 | 1 | 14
+2029 | 32 | 0.194 | 4 | 2 | 16
+2030 | 32 | 0.181 | 3 | 4 | 13
+2031 | 32 | 0.18 | 3 | 2 | 14
+2032 | 32 | 0.21 | 5 | 3 | 16
+2033 | 32 | 0.211 | 6 | 1 | 16
+2034 | 32 | 0.189 | 4 | 1 | 16
+
+=== L1 year to year win share correlation, pooled and mean of seasons, by era
+
+>>> with s as (select year, team, (wins + 0.5 * ties) * 1.0 / (wins + losses + ties) w from nfl_seasons where wins + losses + ties > 0), pr as (select b.year, a.w x, b.w y from s a join s b on b.team = a.team and b.year = a.year + 1), co as (select year, (avg(x * y) - avg(x) * avg(y)) / sqrt((avg(x * x) - avg(x) * avg(x)) * (avg(y * y) - avg(y) * avg(y))) r from pr group by year having count(*) > 5) select case when year < 2010 then 'a <2010' when year < 2020 then 'b 2010s' when year < 2026 then 'c 2020-25' else 'd 2026+' end era, count(*) seasons, round(avg(r), 3) mean_r from co group by 1 union all select 'all', count(*), round(avg(r), 3) from co
+era | seasons | mean_r
+a <2010 | 25 | 0.365
+b 2010s | 10 | 0.464
+c 2020-25 | 6 | 0.249
+d 2026+ | 9 | 0.38
+all | 50 | 0.373
+
+=== L1 win share two and three seasons on (persistence of the top)
+
+>>> with s as (select year, team, (wins + 0.5 * ties) * 1.0 / (wins + losses + ties) w, wins from nfl_seasons where wins + losses + ties > 0), r as (select year, team, w, rank() over (partition by year order by w desc) rk from s) select case when r.rk = 1 then '1 best' when r.rk <= 4 then '2 top 2-4' when r.rk <= 8 then '3 top 5-8' else '4 rest' end grp, count(*) n, round(avg(r.w), 3) w0, round(avg(n1.w), 3) w1, round(avg(n2.w), 3) w2, round(avg(n3.w), 3) w3 from r left join s n1 on n1.team = r.team and n1.year = r.year + 1 left join s n2 on n2.team = r.team and n2.year = r.year + 2 left join s n3 on n3.team = r.team and n3.year = r.year + 3 group by 1 order by 1
+grp | n | w0 | w1 | w2 | w3
+1 best | 71 | 0.868 | 0.675 | 0.608 | 0.554
+2 top 2-4 | 175 | 0.766 | 0.609 | 0.564 | 0.524
+3 top 5-8 | 214 | 0.659 | 0.531 | 0.536 | 0.519
+4 rest | 1117 | 0.404 | 0.467 | 0.478 | 0.492
+
+=== L1 how far the champion's club went the next season (round 0 out, 5 champion)
+
+>>> select n.round, count(*) from nfl_champions c join nfl_seasons n on n.year = c._0 + 1 and n.team = c._1 group by n.round
+round | count(*)
+0 | 14
+1 | 8
+2 | 10
+3 | 5
+4 | 5
+5 | 8
+
+=== L1 playoff: share of titles by regular-season wins rank
+
+>>> with r as (select year, team, wins, rank() over (partition by year order by wins desc) rk from nfl_seasons) select case when r.rk = 1 then 'most wins (tied incl)' when r.rk <= 3 then 'rank 2-3' when r.rk <= 6 then 'rank 4-6' else 'rank 7+' end grp, count(*) from nfl_champions c join r on r.year = c._0 and r.team = c._1 group by 1
+grp | count(*)
+most wins (tied incl) | 21
+rank 2-3 | 19
+rank 4-6 | 7
+rank 7+ | 4
+
+=== L1 one log_clubs row's shape
+
+>>> select season, team, length(more('log_clubs', _more)) len from log_clubs order by season limit 3
+Error: in prepare, no such function: more
+  select season, team, length(more('log_clubs', _more)) len from log_clubs order
+                error here ---^
+
+>>> select substr(more('log_clubs', _more), 1, 3000) from log_clubs where season = 2025 limit 1
+Error: in prepare, no such function: more
+  select substr(more('log_clubs', _more), 1, 3000) from log_clubs where season =
+                ^--- error here
+######## END ROUND 1
