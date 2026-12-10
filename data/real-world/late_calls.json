@@ -1,0 +1,568 @@
+{
+ "source": "First and second downs, runs and passes (sacks and scrambles are passes), kneels and spikes left out. NFL: nflverse play-by-play, regular seasons 2021-2025. FBS: cfbfastR play-by-play, FBS-vs-FBS regular seasons 2023-2024. Margin is the offense's before the snap; turnovers are interceptions and lost fumbles. Built by scripts/late_calls.py.",
+ "windows": "Q2 stops at the half's last 2:00; Q4 15:00-8:00 and 8:00-2:00 are the game clock in the fourth quarter.",
+ "nfl": {
+  "Q1": {
+   "down 17+": {
+    "pass": 0.5256,
+    "to_per_play": 0.0,
+    "int_per_pass": 0.0,
+    "n": 78
+   },
+   "down 9-16": {
+    "pass": 0.4975,
+    "to_per_play": 0.02104,
+    "int_per_pass": 0.02239,
+    "n": 808
+   },
+   "down 4-8": {
+    "pass": 0.492,
+    "to_per_play": 0.01326,
+    "int_per_pass": 0.01448,
+    "n": 5053
+   },
+   "down 1-3": {
+    "pass": 0.4924,
+    "to_per_play": 0.01305,
+    "int_per_pass": 0.01534,
+    "n": 2912
+   },
+   "tied": {
+    "pass": 0.4838,
+    "to_per_play": 0.01184,
+    "int_per_pass": 0.01373,
+    "n": 15958
+   },
+   "up 1-3": {
+    "pass": 0.4703,
+    "to_per_play": 0.01517,
+    "int_per_pass": 0.01823,
+    "n": 1516
+   },
+   "up 4-8": {
+    "pass": 0.4844,
+    "to_per_play": 0.01277,
+    "int_per_pass": 0.01464,
+    "n": 2820
+   },
+   "up 9-16": {
+    "pass": 0.4785,
+    "to_per_play": 0.00613,
+    "int_per_pass": 0.00641,
+    "n": 326
+   },
+   "up 17+": {
+    "pass": 0.4444,
+    "to_per_play": 0.0,
+    "int_per_pass": 0.0,
+    "n": 18
+   }
+  },
+  "Q2": {
+   "down 17+": {
+    "pass": 0.5366,
+    "to_per_play": 0.02364,
+    "int_per_pass": 0.03304,
+    "n": 846
+   },
+   "down 9-16": {
+    "pass": 0.5212,
+    "to_per_play": 0.01638,
+    "int_per_pass": 0.01597,
+    "n": 3603
+   },
+   "down 4-8": {
+    "pass": 0.4941,
+    "to_per_play": 0.01611,
+    "int_per_pass": 0.01786,
+    "n": 5213
+   },
+   "down 1-3": {
+    "pass": 0.5024,
+    "to_per_play": 0.0148,
+    "int_per_pass": 0.02123,
+    "n": 2906
+   },
+   "tied": {
+    "pass": 0.5049,
+    "to_per_play": 0.0144,
+    "int_per_pass": 0.01849,
+    "n": 3749
+   },
+   "up 1-3": {
+    "pass": 0.4797,
+    "to_per_play": 0.01412,
+    "int_per_pass": 0.01656,
+    "n": 2266
+   },
+   "up 4-8": {
+    "pass": 0.498,
+    "to_per_play": 0.01543,
+    "int_per_pass": 0.01732,
+    "n": 4406
+   },
+   "up 9-16": {
+    "pass": 0.466,
+    "to_per_play": 0.01349,
+    "int_per_pass": 0.01397,
+    "n": 2150
+   },
+   "up 17+": {
+    "pass": 0.5034,
+    "to_per_play": 0.03218,
+    "int_per_pass": 0.0274,
+    "n": 435
+   }
+  },
+  "Q3": {
+   "down 17+": {
+    "pass": 0.5988,
+    "to_per_play": 0.02184,
+    "int_per_pass": 0.02069,
+    "n": 3068
+   },
+   "down 9-16": {
+    "pass": 0.5224,
+    "to_per_play": 0.01823,
+    "int_per_pass": 0.02261,
+    "n": 4826
+   },
+   "down 4-8": {
+    "pass": 0.4886,
+    "to_per_play": 0.01595,
+    "int_per_pass": 0.01809,
+    "n": 4640
+   },
+   "down 1-3": {
+    "pass": 0.4796,
+    "to_per_play": 0.01445,
+    "int_per_pass": 0.01581,
+    "n": 2769
+   },
+   "tied": {
+    "pass": 0.4806,
+    "to_per_play": 0.01838,
+    "int_per_pass": 0.02186,
+    "n": 1904
+   },
+   "up 1-3": {
+    "pass": 0.479,
+    "to_per_play": 0.01486,
+    "int_per_pass": 0.01862,
+    "n": 2691
+   },
+   "up 4-8": {
+    "pass": 0.4744,
+    "to_per_play": 0.01514,
+    "int_per_pass": 0.01727,
+    "n": 4028
+   },
+   "up 9-16": {
+    "pass": 0.4612,
+    "to_per_play": 0.01164,
+    "int_per_pass": 0.01377,
+    "n": 3779
+   },
+   "up 17+": {
+    "pass": 0.4144,
+    "to_per_play": 0.01278,
+    "int_per_pass": 0.01762,
+    "n": 2191
+   }
+  },
+  "Q4 15:00-8:00": {
+   "down 17+": {
+    "pass": 0.7449,
+    "to_per_play": 0.02957,
+    "int_per_pass": 0.02961,
+    "n": 1995
+   },
+   "down 9-16": {
+    "pass": 0.6616,
+    "to_per_play": 0.02553,
+    "int_per_pass": 0.02477,
+    "n": 2624
+   },
+   "down 4-8": {
+    "pass": 0.5309,
+    "to_per_play": 0.0201,
+    "int_per_pass": 0.01748,
+    "n": 1940
+   },
+   "down 1-3": {
+    "pass": 0.5031,
+    "to_per_play": 0.01695,
+    "int_per_pass": 0.0195,
+    "n": 1121
+   },
+   "tied": {
+    "pass": 0.5228,
+    "to_per_play": 0.01478,
+    "int_per_pass": 0.02057,
+    "n": 744
+   },
+   "up 1-3": {
+    "pass": 0.4406,
+    "to_per_play": 0.01284,
+    "int_per_pass": 0.02004,
+    "n": 1246
+   },
+   "up 4-8": {
+    "pass": 0.4583,
+    "to_per_play": 0.01399,
+    "int_per_pass": 0.02198,
+    "n": 1787
+   },
+   "up 9-16": {
+    "pass": 0.3834,
+    "to_per_play": 0.00957,
+    "int_per_pass": 0.01175,
+    "n": 1776
+   },
+   "up 17+": {
+    "pass": 0.3083,
+    "to_per_play": 0.00909,
+    "int_per_pass": 0.01229,
+    "n": 1320
+   }
+  },
+  "Q4 8:00-2:00": {
+   "down 17+": {
+    "pass": 0.7593,
+    "to_per_play": 0.03032,
+    "int_per_pass": 0.02518,
+    "n": 2144
+   },
+   "down 9-16": {
+    "pass": 0.8462,
+    "to_per_play": 0.02785,
+    "int_per_pass": 0.02194,
+    "n": 2478
+   },
+   "down 4-8": {
+    "pass": 0.6356,
+    "to_per_play": 0.02186,
+    "int_per_pass": 0.02375,
+    "n": 1921
+   },
+   "down 1-3": {
+    "pass": 0.5821,
+    "to_per_play": 0.02022,
+    "int_per_pass": 0.02315,
+    "n": 1187
+   },
+   "tied": {
+    "pass": 0.4801,
+    "to_per_play": 0.00796,
+    "int_per_pass": 0.00552,
+    "n": 754
+   },
+   "up 1-3": {
+    "pass": 0.3363,
+    "to_per_play": 0.01791,
+    "int_per_pass": 0.01775,
+    "n": 1005
+   },
+   "up 4-8": {
+    "pass": 0.2919,
+    "to_per_play": 0.01118,
+    "int_per_pass": 0.00806,
+    "n": 1699
+   },
+   "up 9-16": {
+    "pass": 0.1794,
+    "to_per_play": 0.00529,
+    "int_per_pass": 0.00984,
+    "n": 1700
+   },
+   "up 17+": {
+    "pass": 0.1258,
+    "to_per_play": 0.00839,
+    "int_per_pass": 0.00667,
+    "n": 1192
+   }
+  }
+ },
+ "fbs": {
+  "Q1": {
+   "down 17+": {
+    "pass": 0.4684,
+    "to_per_play": 0.01266,
+    "int_per_pass": 0.00676,
+    "n": 316
+   },
+   "down 9-16": {
+    "pass": 0.4599,
+    "to_per_play": 0.01584,
+    "int_per_pass": 0.02375,
+    "n": 1831
+   },
+   "down 4-8": {
+    "pass": 0.4432,
+    "to_per_play": 0.01436,
+    "int_per_pass": 0.01782,
+    "n": 6966
+   },
+   "down 1-3": {
+    "pass": 0.4447,
+    "to_per_play": 0.01156,
+    "int_per_pass": 0.01207,
+    "n": 2422
+   },
+   "tied": {
+    "pass": 0.4477,
+    "to_per_play": 0.0128,
+    "int_per_pass": 0.01774,
+    "n": 18129
+   },
+   "up 1-3": {
+    "pass": 0.4346,
+    "to_per_play": 0.01176,
+    "int_per_pass": 0.01184,
+    "n": 1360
+   },
+   "up 4-8": {
+    "pass": 0.4426,
+    "to_per_play": 0.01594,
+    "int_per_pass": 0.01978,
+    "n": 4455
+   },
+   "up 9-16": {
+    "pass": 0.4552,
+    "to_per_play": 0.00509,
+    "int_per_pass": 0.00895,
+    "n": 982
+   },
+   "up 17+": {
+    "pass": 0.4088,
+    "to_per_play": 0.0146,
+    "int_per_pass": 0.01786,
+    "n": 137
+   }
+  },
+  "Q2": {
+   "down 17+": {
+    "pass": 0.5029,
+    "to_per_play": 0.01572,
+    "int_per_pass": 0.02138,
+    "n": 2418
+   },
+   "down 9-16": {
+    "pass": 0.4692,
+    "to_per_play": 0.01681,
+    "int_per_pass": 0.02047,
+    "n": 4580
+   },
+   "down 4-8": {
+    "pass": 0.4583,
+    "to_per_play": 0.01413,
+    "int_per_pass": 0.01681,
+    "n": 5450
+   },
+   "down 1-3": {
+    "pass": 0.4398,
+    "to_per_play": 0.01221,
+    "int_per_pass": 0.01758,
+    "n": 2458
+   },
+   "tied": {
+    "pass": 0.4377,
+    "to_per_play": 0.01353,
+    "int_per_pass": 0.01712,
+    "n": 4138
+   },
+   "up 1-3": {
+    "pass": 0.4292,
+    "to_per_play": 0.01903,
+    "int_per_pass": 0.02165,
+    "n": 2260
+   },
+   "up 4-8": {
+    "pass": 0.4444,
+    "to_per_play": 0.01146,
+    "int_per_pass": 0.01357,
+    "n": 4975
+   },
+   "up 9-16": {
+    "pass": 0.4394,
+    "to_per_play": 0.0131,
+    "int_per_pass": 0.01713,
+    "n": 3587
+   },
+   "up 17+": {
+    "pass": 0.4605,
+    "to_per_play": 0.01119,
+    "int_per_pass": 0.01662,
+    "n": 1698
+   }
+  },
+  "Q3": {
+   "down 17+": {
+    "pass": 0.4993,
+    "to_per_play": 0.01886,
+    "int_per_pass": 0.02657,
+    "n": 6257
+   },
+   "down 9-16": {
+    "pass": 0.4697,
+    "to_per_play": 0.01871,
+    "int_per_pass": 0.02452,
+    "n": 4863
+   },
+   "down 4-8": {
+    "pass": 0.4624,
+    "to_per_play": 0.01618,
+    "int_per_pass": 0.02535,
+    "n": 4265
+   },
+   "down 1-3": {
+    "pass": 0.4457,
+    "to_per_play": 0.02452,
+    "int_per_pass": 0.03985,
+    "n": 2365
+   },
+   "tied": {
+    "pass": 0.4375,
+    "to_per_play": 0.00915,
+    "int_per_pass": 0.01195,
+    "n": 2295
+   },
+   "up 1-3": {
+    "pass": 0.4037,
+    "to_per_play": 0.01715,
+    "int_per_pass": 0.02614,
+    "n": 2274
+   },
+   "up 4-8": {
+    "pass": 0.4068,
+    "to_per_play": 0.01248,
+    "int_per_pass": 0.01593,
+    "n": 4167
+   },
+   "up 9-16": {
+    "pass": 0.4044,
+    "to_per_play": 0.01147,
+    "int_per_pass": 0.01506,
+    "n": 4271
+   },
+   "up 17+": {
+    "pass": 0.4028,
+    "to_per_play": 0.009,
+    "int_per_pass": 0.01191,
+    "n": 5002
+   }
+  },
+  "Q4 15:00-8:00": {
+   "down 17+": {
+    "pass": 0.5884,
+    "to_per_play": 0.01964,
+    "int_per_pass": 0.02492,
+    "n": 3615
+   },
+   "down 9-16": {
+    "pass": 0.5804,
+    "to_per_play": 0.02302,
+    "int_per_pass": 0.02926,
+    "n": 2650
+   },
+   "down 4-8": {
+    "pass": 0.4629,
+    "to_per_play": 0.019,
+    "int_per_pass": 0.02985,
+    "n": 1737
+   },
+   "down 1-3": {
+    "pass": 0.4319,
+    "to_per_play": 0.02207,
+    "int_per_pass": 0.02444,
+    "n": 1042
+   },
+   "tied": {
+    "pass": 0.4137,
+    "to_per_play": 0.02157,
+    "int_per_pass": 0.02454,
+    "n": 788
+   },
+   "up 1-3": {
+    "pass": 0.3748,
+    "to_per_play": 0.01044,
+    "int_per_pass": 0.01266,
+    "n": 1054
+   },
+   "up 4-8": {
+    "pass": 0.368,
+    "to_per_play": 0.01232,
+    "int_per_pass": 0.01892,
+    "n": 1867
+   },
+   "up 9-16": {
+    "pass": 0.3182,
+    "to_per_play": 0.00953,
+    "int_per_pass": 0.01198,
+    "n": 2099
+   },
+   "up 17+": {
+    "pass": 0.2961,
+    "to_per_play": 0.00962,
+    "int_per_pass": 0.01508,
+    "n": 2911
+   }
+  },
+  "Q4 8:00-2:00": {
+   "down 17+": {
+    "pass": 0.62,
+    "to_per_play": 0.02817,
+    "int_per_pass": 0.0317,
+    "n": 3053
+   },
+   "down 9-16": {
+    "pass": 0.765,
+    "to_per_play": 0.03762,
+    "int_per_pass": 0.04087,
+    "n": 2047
+   },
+   "down 4-8": {
+    "pass": 0.5548,
+    "to_per_play": 0.02288,
+    "int_per_pass": 0.03125,
+    "n": 1442
+   },
+   "down 1-3": {
+    "pass": 0.5033,
+    "to_per_play": 0.01889,
+    "int_per_pass": 0.02428,
+    "n": 900
+   },
+   "tied": {
+    "pass": 0.4207,
+    "to_per_play": 0.01661,
+    "int_per_pass": 0.01316,
+    "n": 542
+   },
+   "up 1-3": {
+    "pass": 0.25,
+    "to_per_play": 0.01625,
+    "int_per_pass": 0.04,
+    "n": 800
+   },
+   "up 4-8": {
+    "pass": 0.2108,
+    "to_per_play": 0.0049,
+    "int_per_pass": 0.00388,
+    "n": 1224
+   },
+   "up 9-16": {
+    "pass": 0.1204,
+    "to_per_play": 0.01081,
+    "int_per_pass": 0.01198,
+    "n": 1387
+   },
+   "up 17+": {
+    "pass": 0.1496,
+    "to_per_play": 0.00752,
+    "int_per_pass": 0.01183,
+    "n": 2260
+   }
+  }
+ }
+}

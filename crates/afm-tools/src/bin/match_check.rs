@@ -2891,6 +2891,11 @@ fn main() {
             );
         }
     }
+    // AFM_LATE=1: calls by score and clock (late-game calling, realism audit
+    // item 11) against `late_calls.json`.
+    if std::env::var("AFM_LATE").is_ok() {
+        late_calls(&results, level);
+    }
     // The NFL's clubs, how far apart and how lucky (logic lane L1, champions
     // who repeat): each club's strength in points a game from the margins
     // (`team_ratings`), the games' own luck about it, and how often the
@@ -11126,5 +11131,76 @@ fn doubles_read(
             })
             .unwrap_or_default();
         println!("    real (ESPN): {}", marks.join("; "));
+    }
+}
+
+/// Calls by score and clock (late-game calling, realism audit item 11): on
+/// first and second down, the pass rate (sacks and scrambles are passes)
+/// and turnovers a play by the offense's margin in five windows, against
+/// nflverse 2021-25 or cfbfastR's FBS 2023-24 (`late_calls.json`). Every
+/// level below the NFL reads the FBS line; high school has no real play
+/// by play. The clock windows are the game clock's, so a high school
+/// fourth quarter's first window is 12:00 to 8:00.
+fn late_calls(results: &[afm_engine::game::GameResult], level: Level) {
+    let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/late_calls.json")).unwrap();
+    let real = &real[if level == Level::NFL { "nfl" } else { "fbs" }];
+    let bins: [(i32, i32, &str); 9] = [
+        (-99, -17, "down 17+"),
+        (-16, -9, "down 9-16"),
+        (-8, -4, "down 4-8"),
+        (-3, -1, "down 1-3"),
+        (0, 0, "tied"),
+        (1, 3, "up 1-3"),
+        (4, 8, "up 4-8"),
+        (9, 16, "up 9-16"),
+        (17, 99, "up 17+"),
+    ];
+    let windows = ["Q1", "Q2", "Q3", "Q4 15:00-8:00", "Q4 8:00-2:00"];
+    // [window][bin] = (passes, turnovers, plays, interceptions)
+    let mut t = [[(0.0f64, 0.0f64, 0.0f64, 0.0f64); 9]; 5];
+    for r in results {
+        for pl in &r.stats.plays {
+            let pass = match pl.kind {
+                PlayType::Pass | PlayType::Sack | PlayType::Scramble => true,
+                PlayType::Run => false,
+                _ => continue,
+            };
+            if !(1..=2).contains(&pl.down) {
+                continue;
+            }
+            let w = match pl.quarter {
+                1 | 3 => pl.quarter as usize - 1,
+                2 if pl.clock > 120.0 => 1,
+                4 if pl.clock > 480.0 => 3,
+                4 if pl.clock > 120.0 => 4,
+                _ => continue,
+            };
+            let o = pl.offense.min(1);
+            let m = pl.score[o] - pl.score[1 - o];
+            let Some(b) = bins.iter().position(|&(lo, hi, _)| (lo..=hi).contains(&m)) else { continue };
+            let c = &mut t[w][b];
+            c.0 += pass as u8 as f64;
+            c.1 += pl.turnover as u8 as f64;
+            c.2 += 1.0;
+            c.3 += pl.interception as u8 as f64;
+        }
+    }
+    let src = if level == Level::NFL { "nflverse 2021-25" } else { "cfbfastR FBS 2023-24" };
+    println!("Late-game calls (1st and 2nd down; engine / real, {src}):");
+    for (wi, w) in windows.iter().enumerate() {
+        println!("  {w}");
+        for (bi, (_, _, b)) in bins.iter().enumerate() {
+            let (p, to, n, i) = t[wi][bi];
+            let rr = &real[*w][*b];
+            let rp = rr["pass"].as_f64().map_or("  -  ".to_string(), |x| format!("{:.3}", x));
+            let rt = rr["to_per_play"].as_f64().map_or("  -  ".to_string(), |x| format!("{:.2}%", 100.0 * x));
+            let ri = rr["int_per_pass"].as_f64().map_or("  -  ".to_string(), |x| format!("{:.2}%", 100.0 * x));
+            println!(
+                "    {b:<10} pass {:.3} / {rp}   turnovers {:.2}% / {rt}   picks a pass {:.2}% / {ri}   plays {n:.0}",
+                p / n.max(1.0),
+                100.0 * to / n.max(1.0),
+                100.0 * i / p.max(1.0)
+            );
+        }
     }
 }
