@@ -1779,6 +1779,13 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.kind == PlayType::Punt {
                 v.push(BallTracking);
             }
+            // His legs in a tackler's arms: the tackle fight reads his Leg
+            // Drive on a return as on a run (`fight_tick`, three times his
+            // gap from the typical man since backs' yards after contact),
+            // so the tape shows it where he went down in bounds in one.
+            if !r.tacklers.is_empty() && !r.out_of_bounds {
+                v.push(LegDrive);
+            }
             v
         }
         Role::Carrier => {
