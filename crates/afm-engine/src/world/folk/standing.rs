@@ -7,7 +7,9 @@
 //! to a bowl" by the bowl, "make the playoffs" by the field, "win the
 //! conference" by the conference title (the division in the NFL, the
 //! district in high school), "beat the rival" by this season's game with
-//! him, "fill the stadium" by the home crowds against the seats. While a
+//! him, "fill the stadium" by the home crowds against the seats, "develop
+//! the young players" by how many of the young men you start the season
+//! with grow faster than men their age at the level (`develop`). While a
 //! goal is still open its light reads where it is heading: wins by the
 //! AD's own pace at his midseason check-in (`boss::pace_to`), a race by the
 //! field or the table as they stand today, one result from flipping either
@@ -75,9 +77,9 @@ fn read(w: &World, team: Team, k: GoalKind, season: i32) -> Reading {
         GoalKind::Recruiting(n) => recruiting(w, team, season, n as u32),
         GoalKind::Clean => clean(w, team, season),
         GoalKind::Grades => grades(w, team),
-        // He judges it by what he sees: the review has no number for it
-        // (GAPS.md, "An owner's 'develop players' goal is always met").
-        GoalKind::Develop => Reading::on("He judges it by what he sees"),
+        // The young men you start the season with, each against men his
+        // age at the level who started the year near him (`develop`).
+        GoalKind::Develop => super::develop::reading(w, team, season),
         GoalKind::Measure(u) => measure(w, team, season, &u, ahead),
         GoalKind::Campaign(a) => {
             let met = crate::world::ground::campaign::met(w, team, &a);

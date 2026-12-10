@@ -1,0 +1,29 @@
+[package]
+name = "afm-patch"
+description = "Updates that bring only what changed: the Mac app rebuilds a build's update from its own program and a small patch, and the Mac app workflow makes the patches. No game or world type in it."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+# The build's side: the patch search and the update archive written (`make`,
+# `bin/afm_patch.rs`, the crate's tests). Off unless asked for, so the app
+# carries only the patcher and the workspace's own builds never see tar and
+# bsdiff: their crates turn on libc's and num-traits' default features, which
+# the engine's dependencies share, so with them a workspace build would be
+# another build of the engine than CI's engine-alone step (ci.yml, ENGINE).
+# CI tests and lints it in a step of its own (ci.yml, "The patch maker").
+make = ["dep:qbsdiff", "dep:tar", "dep:flate2"]
+
+[dependencies]
+# The patches are bsdiff 4 files, their parts packed in bzip2 (the Rust one,
+# no C library).
+bzip2 = "0.6"
+serde_json = "1"
+qbsdiff = { version = "1.4.4", optional = true }
+tar = { version = "0.4", optional = true }
+flate2 = { version = "1", optional = true }
+
+[[bin]]
+name = "afm_patch"
+required-features = ["make"]

@@ -431,6 +431,18 @@
     "T3"
    ]
   },
+  "schedule_share.json": {
+   "source": "CFBD schedules via sportsdataverse-data releases (https://github.com/sportsdataverse/sportsdataverse-data/releases) (cfb_schedules)",
+   "years": "2005-2025 (no 2020)",
+   "level": "FBS, FCS, D2, D3",
+   "status": "computed",
+   "holes": "no NAIA or JUCO; D2 from 2021 and D3 from 2022 (earlier files hold too few of their games)",
+   "script": "scripts/schedule_share.py",
+   "areas": [
+    "C2",
+    "C4"
+   ]
+  },
   "trial3_baselines.json": {
    "source": "CFBD scores, ESPN recruit ratings, nflverse draft/combine/players, CFBD rosters",
    "years": "2001-2025 (varies by key)",

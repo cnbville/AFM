@@ -156,6 +156,10 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "home_tonight" => life::go_home(w),
         // What needs you: the whole open-decisions list.
         "needs" => Ok(json!({ "rows": needs::rows(w) })),
+        // Where you are now (mentoring day lane CD3): the stop card's place,
+        // who is around and the moments, drawn afresh when the date opens
+        // the card again; `at` says which stop the clock stands at.
+        "stop_here" => Ok(json!({ "at": crate::views::stop_stamp(w), "here": crate::views::here_card(w) })),
         // Yours this week (J23): hand a lever to your staff, or leave it.
         "lever_set" => levers::set(w, args),
         "profile" => id_arg(args).and_then(|id| pages::profile(w, id as u32)),
