@@ -158,7 +158,7 @@ fn a_true_point_moves_his_bar_toward_his_market_never_below_and_he_counters_prov
     let (mut w, i, _) = drops_world();
     let id = w.people[i].player.id;
     let him = Them::Player(id);
-    let said = Stated { kind: "stat".into(), about: Some(id), value: "6 drops".into() };
+    let said = Stated { want: None, kind: "stat".into(), about: Some(id), value: "6 drops".into() };
     let rd = points::read(&w, i, &said).expect("his season reads");
     assert!(rd.true_ && rd.bad > 0.9 && !rd.cherry, "{rd:?}");
     // A false number about it isn't true.
@@ -201,7 +201,8 @@ fn a_cherry_pick_is_caught_or_counts_half() {
             l.grade_sum = 0.2 * 80.0;
         }
     }
-    let rd = points::read(&w, i, &Stated { kind: "stat".into(), about: Some(id), value: "6 drops".into() }).unwrap();
+    let rd = points::read(&w, i, &Stated { want: None, kind: "stat".into(), about: Some(id), value: "6 drops".into() })
+        .unwrap();
     assert!(rd.cherry, "{rd:?}");
     let full = points::POINT_PULL * rd.bad * rd.on_him;
     let key = crate::world::folk::persona::makeup::key(him);
