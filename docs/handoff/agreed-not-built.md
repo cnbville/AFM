@@ -45,7 +45,7 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). None 
 
 ## 2b. Leverage in every talk (LV2-LV9)
 
-Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
+Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
@@ -55,7 +55,6 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 | LV5 | Your boss: your record against his goals, your market and buyout, the hot names he could hire | Not started | Nothing |
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
 | LV7 | Boosters: your results, his warmth, his other school, other donors | Not started | Nothing |
-| LV8 | The press: the story and your access, other sources and outlets | Not started | Nothing |
 | LV9 | Everyone else: staff candidates, juniors, other coaches, high school coaches, officials and compliance | Not started | Nothing |
 
 ## 3. The developer's loop (DL)
