@@ -1,0 +1,78 @@
+######## ROUND 8 02:52
+
+=== L1 round 8: each NFL season: win share spread, the champion and how many clubs had a better record (above) or the same (tied)
+
+>>> with s as (select year, team, (wins + 0.5 * ties) * 1.0 / (wins + losses + ties) w, round from nfl_seasons where wins + losses + ties > 0) select year, count(*) n, round(sqrt(avg(w * w) - avg(w) * avg(w)), 3) sd, (select team from s c where c.year = s.year and c.round = 5) champ, (select count(*) from s x where x.year = s.year and x.w > (select w from s c where c.year = s.year and c.round = 5)) above, (select count(*) from s x where x.year = s.year and x.w = (select w from s c where c.year = s.year and c.round = 5)) - 1 tied from s group by year order by year
+year | n | sd | champ | above | tied
+1984 | 28 | 0.172 | 24 | 1 | 0
+1985 | 28 | 0.231 | 16 | 0 | 1
+1986 | 28 | 0.216 | 5 | 2 | 0
+1987 | 28 | 0.228 | 7 | 2 | 2
+1988 | 28 | 0.222 | 8 | 1 | 0
+1989 | 28 | 0.253 | 21 | 0 | 2
+1990 | 28 | 0.196 | 24 | 0 | 0
+1991 | 28 | 0.187 | 27 | 0 | 1
+1992 | 28 | 0.166 | 29 | 6 | 0
+1993 | 28 | 0.18 | 8 | 2 | 3
+1994 | 28 | 0.167 | 23 | 9 | 4
+1995 | 30 | 0.195 | 27 | 0 | 3
+1996 | 30 | 0.176 | 15 | 1 | 1
+1997 | 30 | 0.199 | 0 | 0 | 0
+1998 | 30 | 0.172 | 27 | 1 | 2
+1999 | 31 | 0.184 | 4 | 0 | 1
+2000 | 31 | 0.197 | 24 | 1 | 3
+2001 | 31 | 0.194 | 15 | 0 | 0
+2002 | 32 | 0.229 | 30 | 0 | 0
+2003 | 32 | 0.201 | 30 | 2 | 0
+2004 | 32 | 0.203 | 23 | 0 | 3
+2005 | 32 | 0.198 | 25 | 1 | 0
+2006 | 32 | 0.217 | 25 | 2 | 1
+2007 | 32 | 0.19 | 19 | 0 | 0
+2008 | 32 | 0.222 | 19 | 0 | 0
+2009 | 32 | 0.23 | 19 | 0 | 0
+2010 | 32 | 0.2 | 15 | 5 | 2
+2011 | 32 | 0.186 | 4 | 2 | 1
+2012 | 32 | 0.194 | 10 | 2 | 2
+2013 | 32 | 0.193 | 12 | 0 | 0
+2014 | 32 | 0.186 | 12 | 7 | 4
+2015 | 32 | 0.165 | 12 | 1 | 3
+2016 | 32 | 0.167 | 9 | 4 | 2
+2017 | 32 | 0.192 | 24 | 0 | 0
+2018 | 32 | 0.167 | 10 | 2 | 3
+2019 | 32 | 0.17 | 4 | 5 | 2
+2020 | 32 | 0.167 | 17 | 0 | 1
+2021 | 32 | 0.191 | 13 | 5 | 1
+2022 | 32 | 0.194 | 5 | 3 | 4
+2023 | 32 | 0.207 | 3 | 3 | 1
+2024 | 32 | 0.169 | 13 | 1 | 3
+2025 | 32 | 0.186 | 22 | 6 | 5
+2026 | 32 | 0.187 | 26 | 0 | 2
+2027 | 32 | 0.172 | 1 | 0 | 1
+2028 | 32 | 0.169 | 0 | 1 | 2
+2029 | 32 | 0.194 | 16 | 1 | 1
+2030 | 32 | 0.181 | 16 | 0 | 2
+2031 | 32 | 0.18 | 26 | 0 | 1
+2032 | 32 | 0.21 | 30 | 0 | 0
+2033 | 32 | 0.211 | 9 | 3 | 2
+2034 | 32 | 0.189 | 9 | 1 | 0
+
+=== L1 round 8: win share a season against the next, by decade
+
+>>> with s as (select year, team, (wins + 0.5 * ties) * 1.0 / (wins + losses + ties) w from nfl_seasons where wins + losses + ties > 0), p as (select a.year y, a.w x, b.w z from s a join s b on a.team = b.team and b.year = a.year + 1) select (y - 1985) / 10 decade, min(y) first, max(y) last, count(*) n, round((avg(x * z) - avg(x) * avg(z)) / sqrt((avg(x * x) - avg(x) * avg(x)) * (avg(z * z) - avg(z) * avg(z))), 3) corr from p group by decade order by decade
+decade | first | last | n | corr
+0 | 1984 | 1994 | 308 | 0.391
+1 | 1995 | 2004 | 308 | 0.344
+2 | 2005 | 2014 | 320 | 0.454
+3 | 2015 | 2024 | 320 | 0.328
+4 | 2025 | 2033 | 288 | 0.373
+
+=== L1 round 8: win share against the season two years on, by decade
+
+>>> with s as (select year, team, (wins + 0.5 * ties) * 1.0 / (wins + losses + ties) w from nfl_seasons where wins + losses + ties > 0), p as (select a.year y, a.w x, b.w z from s a join s b on a.team = b.team and b.year = a.year + 2) select (y - 1985) / 10 decade, count(*) n, round((avg(x * z) - avg(x) * avg(z)) / sqrt((avg(x * x) - avg(x) * avg(x)) * (avg(z * z) - avg(z) * avg(z))), 3) corr from p group by decade order by decade
+decade | n | corr
+0 | 307 | 0.379
+1 | 308 | 0.173
+2 | 320 | 0.251
+3 | 320 | 0.118
+4 | 256 | 0.243
+######## END ROUND 8
