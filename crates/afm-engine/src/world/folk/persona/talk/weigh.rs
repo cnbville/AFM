@@ -242,7 +242,7 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, t:
         out.push(if took {
             format!("You take the point, but {j} stings, and it costs him some of your trust")
         } else {
-            format!("{} stings, and it costs him some of your trust", upper(&j))
+            format!("{} stings, and it costs him some of your trust", crate::text::upper_first(&j))
         });
     }
     // What is still open for him: the wants your case holds no point on
@@ -259,9 +259,4 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, t:
         }
     }
     out
-}
-
-fn upper(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
