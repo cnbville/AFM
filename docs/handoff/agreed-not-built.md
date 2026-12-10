@@ -22,12 +22,13 @@ Keep this file as the queue (proposed, not confirmed): a lane leaves it when it 
 
 ## 1. Custom promises (PW1-PW5)
 
-Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18); the rest not started.
+Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17); the rest not started.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | WA1 |
-| PW4 | AI staffs and people ask for and make promises on the catalogue. `promise_check` measures it | Not started | Nothing (PW3 merged) |
+| PW3 | Today's built promise kinds move onto the catalogue (same-results test). The college money promise can be kept | Not started | Nothing |
+| PW4 | AI staffs and people ask for and make promises on the catalogue. `promise_check` measures it | Not started | PW3 |
 | PW5 | Lines from the bank for play without a key | Not started | PW2 |
 
 ## 2. Talks that weigh what you say (WA1-WA5)
@@ -44,7 +45,7 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). None 
 
 ## 2b. Leverage in every talk (LV2-LV9)
 
-Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
+Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
@@ -54,7 +55,6 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 | LV5 | Your boss: your record against his goals, your market and buyout, the hot names he could hire | Not started | Nothing |
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
 | LV7 | Boosters: your results, his warmth, his other school, other donors | Not started | Nothing |
-| LV8 | The press: the story and your access, other sources and outlets | Not started | Nothing |
 | LV9 | Everyone else: staff candidates, juniors, other coaches, high school coaches, officials and compliance | Not started | Nothing |
 
 ## 3. The developer's loop (DL)
@@ -69,13 +69,12 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR5 and NR7 (2026-12-10), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | NR1 | Your staff's map reads where the talent is, not only your footprint | Not started | Nothing (DL1 built) |
 | NR3 | Your coaching tree brings names from across the country | Not started | Nothing (DL1 built) |
-| NR5 | Your players from away bring names from home | Not started | Nothing (DL1 built) |
 | NR2 | The national power schools | Not started | NR wave 2 |
 | NR4 | Junior college and prep school coaches | Not started | NR wave 2 |
 | NR6 | 7-on-7 directors and trainers on the national circuit | Not started | NR wave 2 |
@@ -179,7 +178,21 @@ Found but never asked: the skills that pay too much (a back's speed two to four 
 | C7 | Measure Capital on a world | 2026-11-17 | Not started | Waiting on Cain's cost yes |
 | G12 | The favors trial (six 30-year worlds); favors stay off until it passes | 2026-11-15 | Not run | Waiting on Cain's cost yes |
 | M3 | Memory diet item 13: 8-byte numbers stored in 4 | 2026-11-17 | Not started | Every engine lane merged; never beside a world build |
-| Checkdown and separation | The passer checks down a third as often as real; separation's leftovers | 2026-12-09 | Not started | Zone holds (PR 910) |
+| Checkdown | The passer checks down a third as often as real | 2026-12-09 | Started (thread) | Zone holds (PR 910, merged) |
+| Height in contested catches | A tall receiver's frame counts at the catch point on chest-high balls too, as the defender's does | 2026-12-09 | Traced and tried 2026-12-10, stopped after two tries; next size proposed in `GAPS.md` | Nothing |
+| Route running against zone | The zone defender's read of a route reads the route runner's Route Running, not only his own | 2026-12-09 | Traced 2026-12-10 (`GAPS.md`) | The checkdown lane |
+| Fast receivers' deep targets | The fastest receiver lines up where the call's deepest route runs | 2026-12-09 | Traced 2026-12-10 (`GAPS.md`) | Nothing |
+
+## 10b. The coaching carousel (from the CL7 world measure)
+
+Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-family-moves.md`; decisions section 38). Each has its entry in `GAPS.md`. One fresh thread each. In-state searches and the offer bar both change `staff::weigh_offer` and the searches, so they never run side by side.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| In-state searches | Coaching searches weigh coaches already in the state, sized to real FBS head coach hires (8.4% from another school in the same state; the world 4.3%), measured with `family_check` on a new seed | Not started | Nothing |
+| Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Not started | Nothing |
+| Searches that read interest | Every college and NFL search reads each man's likely interest before it calls him and skips a clear step down unless his seat is hot or he is out of work; a head job's short list draws from the men it is a step up for. Agreed 2026-12-10 (`docs/trials/sitting-head-coaches.md`). Measured with `family_check` on seed 529 against real (49% of new FBS head coaches were head coaches) | Not started | The offer bar; not beside in-state searches |
+| The offer bar | A smooth fall in place of the cliff at a pull of 0.03 in `staff::weigh_offer`, measured on a world | Not started | Not beside in-state searches |
 
 ## 11. Draft and recruiting items
 
@@ -237,11 +250,11 @@ Each was agreed with its design and is written only as a "Not built" note.
 
 ## 15. Started, not merged (so nobody starts them twice)
 
-- World measures: HS5 (thread), CL7 (PR 942), the January portal fix (thread), DL6 and NR15 "before" read (thread).
+- World measures: the January portal fix (thread), DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
 - L7 updates (PR 940).
 - New lanes of 2026-12-09: Just-met bonds dropped (PR 938), the schedule in a program's name (PR 943). New minor bugs (thread).
 
 ## 16. Checked and built (where `CLAUDE.md` reads otherwise)
 
-Talk negotiation NG1-NG6 (#546, #567). Progression, both designs (#456 to #518). Live talks N0-N7. Every Ground lane (G1a-G11b, S1-S8). Hands-on J1-J24. Coach life CL1-CL7 and CS1. Value model VM0-VM3. High school HS1-HS4. The 2026-12-08 engine gaps list, except the open pull requests above.
+Talk negotiation NG1-NG6 (#546, #567). Progression, both designs (#456 to #518). Live talks N0-N7. Every Ground lane (G1a-G11b, S1-S8). Hands-on J1-J24. Coach life CL1-CL7 and CS1. Value model VM0-VM3. High school HS1-HS4, and HS5 measured on a world (#972). The 2026-12-08 engine gaps list, except the open pull requests above.
