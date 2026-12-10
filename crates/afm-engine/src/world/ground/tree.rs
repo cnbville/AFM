@@ -210,9 +210,7 @@ fn to_you(w: &World, you: usize, who: Who, h: usize) -> Vec<String> {
     }
     if let Some(s) = w.high_schools.get(h) {
         let st = w.states.get(s.state).map_or("", |x| x.code.as_str());
-        let role = people::role(w, who);
-        let mut first = role.chars();
-        let role = first.next().map_or(String::new(), |c| c.to_uppercase().chain(first).collect());
+        let role = crate::text::upper_first(&people::role(w, who));
         v.push(format!("{role} now, in {}, {st}", s.town));
     }
     v
