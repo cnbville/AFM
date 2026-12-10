@@ -415,6 +415,10 @@ fn goal_sub(w: &World, team: Team, g: &Goal) -> String {
         }
         GoalKind::Grades => format!("No more than {} men ruled out for grades", standing::GRADES_MOST),
         GoalKind::Crowds => format!("{:.0}% of the seats over the home games", 100.0 * standing::FULL_SHARE),
+        GoalKind::Develop => {
+            "Half the young men you start the season with or more, each against men his age who started where he did"
+                .into()
+        }
         _ => how.to_string(),
     }
 }
