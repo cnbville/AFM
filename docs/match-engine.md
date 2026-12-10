@@ -4832,6 +4832,45 @@ The changed games tipped two thin rows of `tests::tape_cues`: the high school ed
 
 Still off (`GAPS.md`): the punt team's coverage fouls (fair catch and kick catch interference, a man out of bounds, ineligible downfield, illegal touch, its formation; about 0.018 a punt real); leverage and leaping on place kicks; running into the kicker taken 93% of the time (real 50%); false starts before place kicks split evenly between field goals and tries.
 
+## Pass interference after the drive to the ball, and where NFL passing runs hot (realism audit item 16, 2026-12-09)
+
+The audit's item 16: NFL passing and scoring run over real. How it was measured: `match_check` with `AFM_GAPS=1` at the NFL (2,000 games, seeds 1 and 2), FBS and high school (2,000 games, seed 1), main ab2c1eb against the lane; a scratch read-out (not committed) that split dropbacks by down, distance and how they ended, against nflverse's 2022-24 play by play read the same way; and scratch switches (not committed) for the defender's drive to the ball, the passer's bar for an open man and the man and zone defenders' lag.
+
+What was wrong:
+
+- **Pass interference read his body, not his eyes.** A trailing defender drew the high chance (0.8) when his body did not point at the ball at the catch. Since engine gaps item 14 a defender drives at the catch point to arrive with the ball, and a trailing man's run is turned by the receiver's body, so it counted as back to the ball: NFL defensive interference went from 0.73 accepted a team game (the old ease-in, same games) to 1.37 (real 0.50), FBS 1.11. The chance's depth size was fitted (lane EG5) when defenders arrived a yard short.
+
+What changed (`game/scrimmage.rs`, `pi_contact`, `PI_DEPTH`; sizes proposed, not confirmed):
+
+- **Found the ball or not.** The trailing man's high chance now reads whether he has found the ball (`ball_in_eyes`, the read the catch point already uses: his eyes back to the passer, or turned and found it over his shoulder), as real officials call a man playing through the receiver rather than the ball.
+- **The depth size again.** 0.05 + air / 32 (was 0.35 + air / 22), so the NFL test league's flags a target sit within a quarter of real's in every air-yard band (1-5 yards 0.006, real 0.008; 6-10 0.016, 0.017; 11-15 0.028, 0.028; 16-20 0.031, 0.027; 21-30 0.040, 0.038; 31+ 0.039, 0.043; nflverse 2021-25, accepted).
+
+The league (main > the lane; real NFL 2021-25):
+
+| | NFL seed 1 | NFL seed 2 | FBS seed 1 | high school seed 1 | real NFL |
+|---|---|---|---|---|---|
+| points a team game | 28.52 > 27.98 | 29.74 > 29.09 | 27.72 > 27.09 | 23.22 > 23.04 | 22.51 (FBS 26.97) |
+| defensive interference accepted a team game | 1.37 > 0.59 | 1.31 > 0.60 | 1.11 > 0.51 | 0.58 > 0.24 | 0.497 |
+| completion % | 67.1 > 66.7 | 68.5 > 68.3 | 64.2 > 63.7 | 60.5 > 60.3 | 64.5 |
+| yards an attempt | 7.93 > 7.93 | 8.27 > 8.29 | 8.27 > 8.23 | 7.72 > 7.71 | 7.05 |
+| third downs converted | 45.0 > 45.2 | 46.9 > 46.4 | 44.1 > 43.7 | 42.8 > 42.5 | 39.8 |
+| EPA a dropback | 0.220 > 0.197 | 0.282 > 0.261 | 0.226 > 0.205 | 0.106 > 0.092 | 0.029 |
+
+Why: a flag the defense no longer gives away is a down the offense has to earn, so points fall 0.5 to 0.7 at the NFL and FBS comes to real. FBS interference by both sides is now about 0.66 a team game against about 0.67 in cfbfastR's play text. High school has no real count; it follows the same size.
+
+Where the rest of the NFL's extra points come from (traced, not built):
+
+- **A thrown ball is caught at the real rate.** Taking throwaways out, the test league completes about 67.8% of its targets against real's about 67.5%, and each route's catch rate and yards a target sit near FTN's.
+- **Every dropback gains more.** By down and distance (seed 1 against nflverse 2022-24) a dropback gains 1.2 to 1.9 yards more than real in every bucket: third and 6-9 is converted 44.7% (real 37.2%), third and 10+ 27.4% (20.3%), second and 6-9 44.1% (34.8%). Third downs are reached about as long as real ones (the distance mix is close), so it is the plays, not the field.
+- **Third down is where it shows most.** 61% of third-down dropbacks are completions (real 50%), 4.3% sacks (9.6%) and 2.4% scrambles (6.0%): 7% end without a throw where real ones end so 16% of the time. On first and second down it is 7% against 10%. This is the "missing sacks sit in nickel and dime" entry in `GAPS.md` seen from the offense's side.
+- **No single lever moves it.** With the passer wanting 0.6 yards more room on every read, points fell 0.7 and his first read came down from 65% to 60% (FTN 59%), but third downs and completions did not move; a man defender's lag 0.1 s shorter took 0.3 off, a zone defender's 0.15 s shorter 0.5. Each moved the shares a little and none moved the third downs.
+- **Zone defenders never play the sticks.** The underneath zones sit at fixed depths (the hook 10 yards, the curl-flat 9, the flat 4; `assign_defense`) whatever the down and distance, where real underneath defenders sink to the sticks on third and long and rally to tackle short of them. Nothing in the coverage reads the line to gain except a linebacker's run fit (`lb_fill`). A new mechanic, its own lane (`GAPS.md`).
+- **The passer checks down a third as often as real** (`GAPS.md`): backs draw 11.4% of targets (real 18.1%) and 11.6% of targets are behind the line (17.6%), so targets run deeper than real (10.1 air yards an attempt, real 8.9, on the book's count).
+
+These numbers were read on the check tools' old league schedule (each team met the same two opponents; engine gaps item 25 found it and moved them to one round robin the same day). The lane's own change is a like-for-like A/B on the same games, so its size holds; the levels against real move a little on the new schedule.
+
+Merged over engine gaps item 23 (zone defenders' hand fight, 2026-12-10), the hand fight rolls its chance only on a dropback with the ball still in the passer's hands (`scrimmage::hand_fight`), the only place a flag can come from. Before, it rolled on runs and after the throw too and threw the roll away, so a receiver's route on a run changed the play through the random stream alone; flag rates are the same, games move only by the stream. The tape shows a blocker's route running where a man defender had him at the snap (`PlayRecord::manned`, filmed plays only), not on every man call.
+
 ## Air yards are where the target stood (engine gaps item 26, 2026-12-09)
 
 The blind test and the coach review saw 1.4% of NFL test-league throws with more air yards than the field holds. Two causes, both traced on 2,000 NFL games (seed 1):
@@ -4916,6 +4955,45 @@ So the schemes aren't the spread: with every man made alike, giving every club o
 **FBS: the starters' level, not the schemes.** On the world's own schedule (12,000 games) the teams' strength spreads 16.8 points. Every position's starters made alike at the league's mean leave 2.6 (2% of its variance), the offense's alone 9.9, one staff for every school 17.1. The starters' overall spreads 3.86 from school to school; 0.8 of that gap (`AFM_STRETCH=0.8`) gives 13.4 (real 13.3) but margins of 15.2 (16.9), since a game's own luck is 13.1 (14.3). So FBS wants a narrower talent gap (program fortunes, lane P3) and a little more luck a game together, as `GAPS.md` has it.
 
 How to read it: `AFM_FLAT="OT,IOL;RB!;STAFF;CHEM;ALL"` with `AFM_AB_WORLD` and `AFM_RUNDIAG=1`; the run diagnostic now prints each club's lasting yards a carry and before contact over every game on offense and defense, after contact for the backs' blocks, and each club's run mix.
+
+## How lucky an NFL game is, and why favourites win too often (logic lane L1, 2026-12-10)
+
+The ask: NFL champions repeat too often (realism audit item 11). On world seed 321 (1984 to 2034) 8 champions repeated in 50 seasons, with two three-peats, and 78% of champions had one of the season's top three records (nflverse 1999-2024: 58%).
+
+**What is at real.** The records spread as real ones do (win share sd 0.192, real 0.191). Win share carried to the next season reads 0.33 to 0.45 by decade (real 0.29 to 0.37 by era), and two seasons on 0.23 (real 0.27), so strength doesn't last too long. Injuries, star passers and the playoff games' own flag don't explain it either.
+
+**What isn't: a game's luck.** In the world's own 2026-2034 games the clubs' strength spreads 4.84 points a game (real 5.24) and a game's luck about it is 11.76 (12.59). In the playoffs the favourite by the regular season's ratings won 69% (real 63%), and the margin about the ratings spread 11.2 (13.6). On the seed 321 clubs in `match_check` (each club plays every other six times) strength spreads 5.53 and luck 11.21, so strength over luck is 0.49 against real 0.42, and the stronger club wins more often at every spread. A title model (32 clubs, 17 games, the 14-club playoffs) puts most of the excess of champions with top-three records on the playoff games' luck.
+
+**Why the luck is small.** One side's luck is real-sized: 9.1 points a game after each club's offense and defense, real 9.1. But the two sides' luck in one game moves together (correlation +0.29 on the NFL test league over main b745c35 and +0.22 in the world's games; real +0.04), so part of it cancels in the margin. In real games one side's points in a quarter come out of the other's, because the ball and the clock are shared:
+
+| quarter's luck, the two sides' correlation | 1st | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| real, play-by-play 2018-2025 | -0.145 | -0.157 | -0.099 | +0.053 |
+| engine, today's kickoff | -0.031 | +0.014 | -0.003 | +0.197 |
+| engine, the 2019 kickoff (`AFM_YEAR=2019`) | -0.102 | -0.121 | -0.083 | +0.086 |
+
+(`match_check nfl 2976 1` over main b745c35, each club against every other six times.)
+
+Ruled out on the test league (before the merge with main b745c35, when the two sides read +0.24): the pace (the drives and plays taken out leave +0.22), the weather (fixed in the check), the points (a wind that takes scoring to real leaves +0.16), overtime (regulation alone +0.23), injuries, turnovers, the crew and each man's form.
+
+**The cause found: the kick game.** Under the 2019 kickoff the first three quarters read about as real ones do, the fourth comes near, and the two sides' luck falls from +0.29 to +0.16 (a game's luck 11.16 to 11.60). Under today's kickoff a drive after a kickoff starts 65.8 yards from the goal (real 2025 69.1) with an sd of 7.5 (9.3), and one after a punt at 78.4 (76.5). Each score hands the other side a start 12.6 yards better than a punt does (real 7.4), so the two sides' scores move together. The rest (+0.16 against +0.04) isn't traced. Part of it may be the kick game too: under the 2019 kickoff a drive after a kickoff still starts 2.6 yards better than one after a punt (74.2 and 76.8 yards from the goal), where real 2018-2023 drives started 1.0 yard better (74.5 and 75.5). The fix lane reads it first.
+
+| kickoffs, NFL 2025 rules | engine | real 2025 (nflverse) |
+|---|---|---|
+| touchbacks | 18.0% | 20.7% |
+| caught in the end zone to the 2: share, return | 10.4%, 35.3 yards | 26.8%, 27.8 yards (to the 28.4) |
+| caught at the 3 to the 9 | 58.5%, 28.9 | 42.1%, 25.4 (to the 30.6) |
+| caught at the 10 to the 24 | 12.3%, 21.0 | 5.7%, 21.4 (to the 33.2) |
+| return touchdowns a team game | 0.031 | 0.011 |
+| out of bounds a team game | 0.121 | 0.070 |
+
+(The engine's column is the test league before the merge with main b745c35; its touchbacks read 17.7% after.)
+
+Two parts, both the engine's: kickers land too few kicks deep, and returns from the goal line come out 3.5 to 7.5 yards too far. Punts lean the same way a little (returns of 20 yards or more 0.045 a team game, real 0.080).
+
+**Not built here.** The fix reaches every level's kick units and returns (`kicking.rs`: the aim under the landing zone in `kickoff`, the wall and the coverage from a stand in `run_return`; the kick units' men in `Side::cover_best`, whose kickoff team carries 2.4 linemen a kick, real 0.4), so it is its own lane (`GAPS.md`, "NFL drives after a kickoff start too far up"). After it, read the records' spread again: the world's in-season strength spread is under real (4.84), so more luck a game could leave the records too close.
+
+**How to read it.** `match_check nfl` prints the clubs' strength, a game's luck, the favourite's wins by spread, the two sides' points and luck correlations, each quarter's, and where drives start after a kickoff and after a punt, against nflverse (`nfl_history.json`, `parity`). `AFM_SCORES=<file>` writes each game's scores, drives, plays, turnovers and yards, and `AFM_PLAYLOG=<file>` each play, for a closer read.
 
 ## Blocked kicks read about each league's men and college's own two-point habit (realism audit item 19, 2026-12-09)
 
