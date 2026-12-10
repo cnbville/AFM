@@ -15,7 +15,7 @@
 //! film grades, his offers, the scouts' word), never a rating or a dollar
 //! figure. Every size is Claude's (proposed, not confirmed).
 
-use super::{CASE_BAR, Decides, Factor, HAND_BAR, Hand, Kind, Leverage, NEEDS_BY, Part, SEAT_BY, SEAT_HOT, push, sum};
+use super::{CASE_BAR, Decides, Factor, Frame, HAND_BAR, Hand, Leverage, NEEDS_BY, Part, SEAT_BY, SEAT_HOT, push, sum};
 use crate::calendar::text::date_words;
 use crate::calendar::{Date, YearDates};
 use crate::player::PlayingTime;
@@ -150,13 +150,13 @@ pub(super) fn read(w: &World, s: Option<&Scene>, id: u32) -> Option<Leverage> {
     let hand = Hand::of(sum(&f, None), HAND_BAR);
     Some(Leverage {
         him: Them::Player(id),
-        kind: Kind::Player,
         stake,
         decides,
         on_the_line,
         case: case_hand,
         hand,
         factors: f,
+        frame: Frame::Job,
     })
 }
 
@@ -820,7 +820,9 @@ pub(super) fn stance(l: &Leverage, m: &Makeup) -> String {
                 "You're in the portal, and it hasn't come for you the way you hoped: you'd like to come back, and you ask humbly"
             }
         },
-        Decides::You | Decides::Above => match (l.on_the_line, l.hand) {
+        // A player's read is never decided by the rules or others alone
+        // (those are everyone else's, lane LV9): it reads as decided over him.
+        Decides::You | Decides::Above | Decides::Rules | Decides::Others(_) => match (l.on_the_line, l.hand) {
             (true, Hand::Weak) if rules => {
                 "Your hand is weak, and you know it. So you own what you did first, plainly, with no excuses and without blaming anyone else. You ask what it takes to earn his trust back, and you mean it. You don't make demands or threaten to leave: he's the one deciding"
             }

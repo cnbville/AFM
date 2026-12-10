@@ -13,9 +13,9 @@ use crate::world::folk::persona::makeup::Makeup;
 use crate::world::folk::persona::negotiate::{self, leverage as deal, trade};
 use crate::world::folk::persona::talk::{
     self,
-    leverage::{self, Decides, Factor, Hand, Leverage, Part},
+    leverage::{self, Decides, Factor, Frame, Hand, Leverage, Part},
 };
-use crate::world::folk::persona::wants::{Kind, Want, WantKind};
+use crate::world::folk::persona::wants::{Want, WantKind};
 use crate::world::front_office::nfl::{self, TagBar};
 use crate::world::pro::{market, money};
 use crate::world::{World, franchise};
@@ -41,7 +41,7 @@ fn an_agent_reads_his_clients_market_as_the_desk_prices_it() {
     let sid = negotiate::call_agent(&mut w, id).unwrap();
     let s = talk::scene(&w, sid).unwrap().clone();
     let l = leverage::read(&w, Some(&s), him).expect("the agent on the call has a read");
-    assert_eq!((l.kind, l.decides, l.on_the_line), (Kind::Agent, Decides::Both, true));
+    assert_eq!((l.frame, l.decides, l.on_the_line), (Frame::Deal, Decides::Both, true));
     assert!(l.stake.contains(&w.people[i].name) && l.stake.contains(w.nfl[t].name), "{}", l.stake);
     // Only the man across the desk, and only on the call.
     assert!(leverage::read(&w, None, him).is_none());
@@ -150,7 +150,7 @@ fn a_pro_on_his_own_deal_reads_as_his_own_agent() {
     let s = talk::scene(&w, sid).unwrap().clone();
     let him = Them::Player(id);
     let l = leverage::read(&w, Some(&s), him).expect("the pro on the call has a read");
-    assert_eq!(l.kind, Kind::Agent);
+    assert_eq!(l.frame, Frame::Deal);
     assert!(l.stake.starts_with("your new deal with the"), "{}", l.stake);
     assert!(l.factors[0].words.starts_with("the market pays you "), "{:?}", l.factors);
     let card = l.card(&Makeup::default()).join(" | ");
@@ -200,7 +200,7 @@ fn a_gm_reads_his_club_and_yours_by_the_trade_rules() {
     let sell = w.clubs[o].roster.iter().copied().find(|&i| !trade::moves(&w, o, i).is_empty()).expect("a man to move");
     let s = call(&mut w, sell);
     let l = leverage::read(&w, Some(&s), him).expect("the GM on the call has a read");
-    assert_eq!((l.kind, l.decides, l.on_the_line), (Kind::Gm, Decides::Both, true));
+    assert_eq!((l.frame, l.decides, l.on_the_line), (Frame::Trade, Decides::Both, true));
     let reasons = trade::moves(&w, o, sell).len();
     let case = l.factors.iter().find(|x| x.part == Part::Case).unwrap();
     let expect = if reasons == 1 { -deal::REASON_BY } else { -deal::REASONS_BY };

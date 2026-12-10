@@ -152,7 +152,10 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
     if kind == Kind::Boss && matches!(s.kind, SceneKind::BossMeeting | SceneKind::BossFirst) {
         out.extend(boss_talk(w, s));
     }
-    let staff = matches!(kind, Kind::Staff | Kind::OtherCoach);
+    // A high school coach up for a job on your staff talks as a coach after
+    // the job (leverage lane LV9).
+    let staff = matches!(kind, Kind::Staff | Kind::OtherCoach)
+        || matches!(him, Them::Coach(c) if super::super::coaching::interviewing(w, c));
     // What he holds (leverage lane LV1): his record, his hand and how he
     // carries himself go on the card's leverage block.
     let lev = super::leverage::read(w, Some(s), him);
@@ -165,11 +168,15 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
             let w = match (x.kind, him) {
                 (WantKind::Career, Them::Cast(..)) if staff => "your own career: a bigger job one day".to_string(),
                 // A man who can't hold out for years wants his job, not a
-                // long deal.
+                // long deal; a candidate who needs it wants the job
+                // (leverage lane LV9).
                 (WantKind::Security, _)
                     if staff && lev.as_ref().is_some_and(|l| l.hand != super::leverage::Hand::Strong) =>
                 {
-                    "keeping your job".to_string()
+                    match lev.as_ref().map(|l| l.frame) {
+                        Some(super::leverage::Frame::After) => "landing this job".to_string(),
+                        _ => "keeping your job".to_string(),
+                    }
                 }
                 _ => you_want_as(x.kind, staff, kind == Kind::Boss),
             };
@@ -187,8 +194,12 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
         if lev.is_some() {
             // His record, what counts for and against him and how he
             // carries himself are the leverage block's (`Leverage::card`):
-            // here, only his deal.
+            // here, only his deal, or a junior's post (lane LV9).
             out.extend(deal_words(w, c));
+            let post = junior_facts(w, c, true);
+            if !post.is_empty() {
+                out.push(format!("Your post: {}", post.join("; ")));
+            }
         } else {
             out.extend(his_case(w, c, on_trial));
             if on_trial {

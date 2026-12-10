@@ -28,8 +28,7 @@
 
 use super::super::Them;
 use super::super::makeup::Makeup;
-use super::super::talk::leverage::{CASE_BAR, Decides, Factor, HAND_BAR, Hand, Leverage, Part, push, sum};
-use super::super::wants::Kind;
+use super::super::talk::leverage::{CASE_BAR, Decides, Factor, Frame, HAND_BAR, Hand, Leverage, Part, push, sum};
 use super::trade::{self, Move};
 use super::{Facet, facet, gm_club, knows};
 use crate::calendar::text::date_words;
@@ -448,7 +447,7 @@ fn agent_read(w: &World, i: usize, him: Them) -> Option<Leverage> {
     }
 
     let hand = Hand::of(sum(&f, None), HAND_BAR);
-    Some(Leverage { him, kind: Kind::Agent, stake, decides: Decides::Both, on_the_line: true, case, hand, factors: f })
+    Some(Leverage { him, stake, decides: Decides::Both, on_the_line: true, case, hand, factors: f, frame: Frame::Deal })
 }
 
 /// The other clubs that would bid for him, as the desk counts them: on the
@@ -648,7 +647,16 @@ fn gm_read(w: &World, club: usize, about: Option<usize>, him: Them) -> Option<Le
     }
     let case = Hand::of(sum(&f, Some(Part::Case)), CASE_BAR);
     let hand = Hand::of(sum(&f, None), HAND_BAR);
-    Some(Leverage { him, kind: Kind::Gm, stake, decides: Decides::Both, on_the_line: open, case, hand, factors: f })
+    Some(Leverage {
+        him,
+        stake,
+        decides: Decides::Both,
+        on_the_line: open,
+        case,
+        hand,
+        factors: f,
+        frame: Frame::Trade,
+    })
 }
 
 /// The other active clubs, not `skip`, that need a man at `pos`
@@ -704,7 +712,7 @@ fn their_words(m: Move, name: &str, club: &str) -> String {
 /// makeup (never what his hand is). Whether a claim of his is a bluff is
 /// the desk's (his claim line), never the stance's.
 pub fn stance(l: &Leverage, m: &Makeup) -> String {
-    if l.kind == Kind::Gm {
+    if l.frame == Frame::Trade {
         return gm_stance(l, m);
     }
     let own = !matches!(l.him, Them::Agent(_));
