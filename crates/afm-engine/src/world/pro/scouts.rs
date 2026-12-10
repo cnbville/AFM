@@ -1424,7 +1424,7 @@ pub(crate) fn fall(w: &mut World) {
             let n = visits.len().max(1);
             for (j, &c) in visits.iter().enumerate() {
                 let day = free.get(j * free.len() / n).copied().unwrap_or((j * upto as usize / n) as i32);
-                school_call(w, t, k as u8, s, &fl.seniors[c], on_list, fl.bar, fall_start.add(day));
+                school_call(w, t, k as u8, s, &fl.seniors[c], on_list, (fl.bar, fl.bar24), fall_start.add(day));
             }
         }
     }
@@ -1460,15 +1460,34 @@ fn visit_list(schools: &[usize], count: &[usize], calls: usize) -> Vec<usize> {
 }
 
 /// The fall's list: the class's seniors by program (four-year programs),
-/// the top 5 × draft slots by last December's read, the bar an unlisted
-/// senior must clear (the list's median overall) and each program's draw
-/// (its listed seniors, the best counting most).
+/// the top 5 × draft slots by last December's read, the bars an unlisted
+/// senior must clear (the list's median overall, and its median man at 24,
+/// lane DL1) and each program's draw (its listed seniors, the best counting
+/// most).
 struct FallList {
     seniors: Vec<Vec<usize>>,
     on_list: HashSet<usize>,
     bar: f64,
+    bar24: f64,
     pull: Vec<f64>,
     count: Vec<usize>,
+}
+
+/// The share of a senior's room to his ceiling that closes each year on the
+/// way to 24 (the developer's loop, lane DL1): the middle of a technique
+/// skill's base growth rate, 0.12 to 0.20 of the gap a year
+/// (`docs/reference/how-it-works/development.md`, "Growth toward the
+/// ceiling"). Proposed, not confirmed.
+pub const AT24_RATE: f64 = 0.15;
+
+/// The man at 24 (lane DL1): his overall now and the share of his room to
+/// his ceiling that closes by his 24th birthday. A man 24 or older is what
+/// he is.
+pub(crate) fn at_24(p: &crate::player::Player) -> f64 {
+    let now = p.overall();
+    let room = (p.potential() - now).max(0.0);
+    let years = (24.0 - crate::body::age_now(p)).max(0.0);
+    now + room * (1.0 - (1.0 - AT24_RATE).powf(years))
 }
 
 fn fall_list(w: &World, draft_year: i32) -> FallList {
@@ -1499,6 +1518,9 @@ fn fall_list(w: &World, draft_year: i32) -> FallList {
     let mut overalls: Vec<f64> = listed.iter().map(|x| w.people[x.0].player.overall()).collect();
     overalls.sort_by(|a, b| a.total_cmp(b));
     let bar = overalls.get(overalls.len() / 2).copied().unwrap_or(60.0);
+    let mut men: Vec<f64> = listed.iter().map(|x| at_24(&w.people[x.0].player)).collect();
+    men.sort_by(|a, b| a.total_cmp(b));
+    let bar24 = men.get(men.len() / 2).copied().unwrap_or(bar);
     let top = listed.first().map_or(0.0, |x| x.1);
     let mut pull = vec![0.0f64; w.programs.len()];
     let mut count = vec![0usize; w.programs.len()];
@@ -1508,7 +1530,7 @@ fn fall_list(w: &World, draft_year: i32) -> FallList {
             count[c] += 1;
         }
     }
-    FallList { seniors, on_list, bar, pull, count }
+    FallList { seniors, on_list, bar, bar24, pull, count }
 }
 
 /// A region's programs with seniors, by their draw.
@@ -1536,7 +1558,9 @@ fn service_list(
 }
 
 /// One school call: the listed seniors, and the unlisted ones his eye and
-/// his sources (trainers, coaches) put on the radar.
+/// his sources (trainers, coaches) put on the radar: his read of the man
+/// today against the list's median, or his read of the man at 24 against
+/// the list's median man at 24 (lane DL1), each with his eye's miss.
 #[allow(clippy::too_many_arguments)]
 fn school_call(
     w: &mut World,
@@ -1545,14 +1569,17 @@ fn school_call(
     s: &Scout,
     seniors: &[usize],
     on_list: &HashSet<usize>,
-    bar: f64,
+    (bar, bar24): (f64, f64),
     date: Date,
 ) {
     for &i in seniors {
         let id = w.people[i].player.id as u64;
         let seen = on_list.contains(&i) || {
-            let eye = w.people[i].player.overall() + 5.0 * sharp(s.judge as f64) * key_normal(s.key ^ 0xD15C, id);
-            eye >= bar && key_uniform(s.key ^ 0xD15D, id) < 0.4 + 0.03 * (s.network as f64 - 10.0)
+            let p = &w.people[i].player;
+            let miss = 5.0 * sharp(s.judge as f64);
+            let eye = p.overall() + miss * key_normal(s.key ^ 0xD15C, id);
+            let ahead = at_24(p) + miss * key_normal(s.key ^ 0xD15E, id);
+            (eye >= bar || ahead >= bar24) && key_uniform(s.key ^ 0xD15D, id) < 0.4 + 0.03 * (s.network as f64 - 10.0)
         };
         if seen {
             file(w, t, i, k, LookKind::School, date);
@@ -1602,7 +1629,7 @@ pub(crate) fn region_week(w: &mut World, t: usize, k: u8, region: u8, d: Date, s
             if date >= fall_start.add(FALL_DAYS) || date > w.dates.fbs_regular_end {
                 break;
             }
-            school_call(w, t, k, &s, &fl.seniors[c], &list, fl.bar, date);
+            school_call(w, t, k, &s, &fl.seniors[c], &list, (fl.bar, fl.bar24), date);
         }
     } else {
         let draft_year = coming_draft(w);

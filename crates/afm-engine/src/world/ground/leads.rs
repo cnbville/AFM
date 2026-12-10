@@ -33,6 +33,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::news::{self, News};
 use super::people::{self, Who};
+use super::projection::{self, Why};
 use super::standing::{self, Level};
 use crate::body::{Drills, body_now, height_text};
 use crate::calendar::Date;
@@ -114,6 +115,11 @@ pub struct Lead {
     pub forty: Option<f32>,
     /// His claim: 0 worth a look, 1 can play for you, 2 a sure thing.
     pub claim: Option<u8>,
+    /// His claim is on what the kid will be, not what he is (the
+    /// developer's loop, lane DL1, `projection.rs`): his read of the kid's
+    /// ceiling claimed more than his film, and his words say why.
+    #[serde(default)]
+    pub projected: bool,
     /// The news about him that reached you, newest last (`news::News::key`).
     pub news: Vec<u64>,
     /// His word settled: held (the kid was what he said, or bloomed) or not.
@@ -406,47 +412,49 @@ pub(crate) fn settle(w: &mut World, kid: u32, held: bool) -> Option<Who> {
 }
 
 /// Each sorted class's film values (the coach's read is placed in his
-/// kid's class), worked out once a day.
+/// kid's class) and ceilings (his read of what the kid will be, lane DL1),
+/// worked out once a day.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Classes {
     pub(crate) day: Option<Date>,
     pub(crate) by: Vec<(i32, Vec<f64>)>,
+    /// Each class's ceilings, sorted (`projection::ceiling`).
+    pub(crate) ceil: Vec<(i32, Vec<f64>)>,
     /// Each school's recruits (people indexes), for his coach's list.
     pub(crate) kids: HashMap<usize, Vec<usize>>,
 }
 
-fn classes(w: &mut World) -> &Classes {
+pub(crate) fn classes(w: &mut World) -> &Classes {
     let d = w.today;
     if w.ground.classes.day != Some(d) {
         let season = w.dates.season;
         let played = crate::world::recruiting::hs_played(w);
         let mut by: Vec<(i32, Vec<f64>)> = (1..=3).map(|k| (season + k, Vec::new())).collect();
+        let mut ceil = by.clone();
         let mut kids: HashMap<usize, Vec<usize>> = HashMap::new();
         for (i, q) in w.people.iter().enumerate() {
             if matches!(q.stage, Stage::HighSchool | Stage::PrepSchool)
-                && let Some(x) = by.iter_mut().find(|x| x.0 == q.class_of)
+                && let Some(k) = by.iter().position(|x| x.0 == q.class_of)
             {
-                x.1.push(crate::world::recruiting::film_raw(q, &played));
+                by[k].1.push(crate::world::recruiting::film_raw(q, &played));
+                ceil[k].1.push(super::projection::ceiling(q, &played));
                 if news::recruit(q, season) {
                     kids.entry(q.hs).or_default().push(i);
                 }
             }
         }
-        for x in &mut by {
+        for x in by.iter_mut().chain(ceil.iter_mut()) {
             x.1.sort_by(|a, b| a.total_cmp(b));
         }
-        w.ground.classes = Classes { day: Some(d), by, kids };
+        w.ground.classes = Classes { day: Some(d), by, ceil, kids };
     }
     &w.ground.classes
 }
 
-/// Where a read ranks in a class, 0-1.
-fn percentile(c: &Classes, class_of: i32, read: f64) -> f64 {
-    let Some(v) = c.by.iter().find(|x| x.0 == class_of).map(|x| &x.1) else { return 0.0 };
-    if v.is_empty() {
-        return 0.0;
-    }
-    v.partition_point(|&x| x < read) as f64 / v.len() as f64
+/// Where a read ranks in a class, 0-1: among its film (`by`) or its
+/// ceilings (`ceil`).
+pub(crate) fn percentile(by: &[(i32, Vec<f64>)], class_of: i32, read: f64) -> f64 {
+    by.iter().find(|x| x.0 == class_of).map_or(0.0, |x| super::projection::rank_in(&x.1, read))
 }
 
 /// A person's eye (1-20) and straightness (1-20, how little he oversells),
@@ -491,35 +499,56 @@ fn numbers(w: &World, prog: usize, who: Who, i: usize, salt: u64) -> (f32, f32) 
     (h as f32, f as f32)
 }
 
-/// His claim on a kid from his read against your level's bar (as tips),
-/// a level up when he leans: None below the floor (he doesn't call).
-fn claim(w: &mut World, prog: usize, who: Who, i: usize, salt: u64) -> Option<u8> {
-    let level = crate::world::folk::tips::rank(w.programs[prog].division);
+/// His word on a kid on his list (lane DL1): what he claims, whether it's
+/// a projection, and why.
+#[derive(Clone, Debug)]
+pub(crate) struct Said {
+    pub(crate) claim: u8,
+    pub(crate) projected: bool,
+    /// His film alone wouldn't have put the kid on the list: raw today.
+    pub(crate) raw: bool,
+    pub(crate) why: Vec<Why>,
+}
+
+impl Said {
+    fn plain(claim: u8) -> Said {
+        Said { claim, projected: false, raw: false, why: Vec::new() }
+    }
+}
+
+/// His claim on a kid from his two reads against your level's bar (as
+/// tips, lane DL1): his film today and what the kid will be, each with his
+/// eye's miss, the better one's claim, a level up when he leans. A
+/// projection needs a true reason to give; None below the floor (he
+/// doesn't call).
+fn claim(w: &mut World, prog: usize, who: Who, i: usize, salt: u64) -> Option<Said> {
+    use crate::world::folk::tips;
+    let level = tips::rank(w.programs[prog].division);
     let (eye, _, _) = teller(w, who);
     let lean = lean(w, prog, who);
     let played = crate::world::recruiting::hs_played(w);
-    let (value, class_of, id) = {
+    let (value, ceiling, class_of, id) = {
         let p = &w.people[i];
-        (crate::world::recruiting::film_raw(p, &played), p.class_of, p.player.id)
+        (crate::world::recruiting::film_raw(p, &played), projection::ceiling(p, &played), p.class_of, p.player.id)
     };
-    let sd = 1.5 + 0.45 * (20.0 - eye).max(0.0);
+    let sd = projection::miss(eye);
     let read = value + sd * crate::world::season::key_normal(salt, id as u64);
-    let pct = percentile(classes(w), class_of, read);
-    let bar = crate::world::folk::tips::bar(false, level);
-    if pct < crate::world::folk::tips::floor(false, level) {
-        return None;
+    let ahead =
+        ceiling + sd * crate::world::season::key_normal(salt ^ projection::SALT, id as u64) + projection::PUSH * lean;
+    let c = classes(w);
+    let (film, will) = (percentile(&c.by, class_of, read), percentile(&c.ceil, class_of, ahead));
+    let (mut cl, mut projected) = tips::two_way(film, will, false, level)?;
+    let why = if projected { projection::why(w, i, eye, projection::teller_key(Some(who), 0)) } else { Vec::new() };
+    if projected && why.is_empty() {
+        // Nothing true to say for what he'll be: only his film counts.
+        cl = tips::claim_at(film, false, level)?;
+        projected = false;
     }
-    let mut c = if pct >= 1.0 - 0.35 * (1.0 - bar) {
-        2
-    } else if pct >= bar {
-        1
-    } else {
-        0
-    };
     if crate::world::folk::roll(w, salt ^ 0x0E5E, id as u64) < lean {
-        c = (c + 1).min(2);
+        cl = (cl + 1).min(2);
     }
-    Some(c)
+    let raw = projected && tips::claim_at(film, false, level).is_none();
+    Some(Said { claim: cl, projected, raw, why })
 }
 
 fn class_word(w: &World, class_of: i32) -> &'static str {
@@ -564,18 +593,34 @@ fn truth(w: &World, i: usize) -> Vec<String> {
     v
 }
 
-/// His words about a kid on his list.
-fn list_words(w: &World, i: usize, c: u8, (h, f): (f32, f32), trusted: bool) -> String {
+/// His words about a kid on his list: a projection says why in his own
+/// voice before the claim (lane DL1).
+fn list_words(
+    w: &mut World,
+    i: usize,
+    said: &Said,
+    (h, f): (f32, f32),
+    trusted: bool,
+    coach: Who,
+    salt: u64,
+) -> String {
+    let why = if said.projected {
+        let who = projection::speaker(w, Some(coach), 0);
+        let seed = salt ^ ((w.people[i].player.id as u64) << 24);
+        format!("{} ", projection::words(w, i, &said.why, said.raw, &who, true, seed))
+    } else {
+        String::new()
+    };
     let p = &w.people[i];
     let pos = p.player.position.name();
     let weight = body_now(&p.player).weight.round();
     let fast = if p.player.position.is_specialist() { String::new() } else { format!(", runs about a {f:.2}") };
     let mut s = format!(
-        "\"{}, a {} {pos}: {}, {weight}{fast}. {}.",
+        "\"{}, a {} {pos}: {}, {weight}{fast}. {why}{}.",
         p.name,
         class_word(w, p.class_of),
         height_text((h as f64 * 2.0).round() / 2.0),
-        crate::world::folk::tips::CLAIMS[c as usize]
+        crate::world::folk::tips::CLAIMS[said.claim as usize]
     );
     if trusted {
         for t in truth(w, i) {
@@ -621,37 +666,37 @@ pub(crate) fn coach_list(w: &mut World, prog: usize, man: Option<u32>, hs: usize
         .filter(|&i| w.people.get(i).is_some_and(|q| q.hs == hs && news::recruit(q, season)))
         .collect();
     let salt = super::key(&[0x115A, d.0 as u64, hs as u64]);
-    let mut picked: Vec<(usize, u8)> = Vec::new();
+    let mut picked: Vec<(usize, Said)> = Vec::new();
     if lv == Level::Stranger {
         // The names everyone has: three stars or an offer.
         for &i in &kids {
             let p = &w.people[i];
             if p.stars >= 3 || !p.cal.offers.is_empty() {
-                picked.push((i, 0));
+                picked.push((i, Said::plain(0)));
             }
         }
     } else {
         for &i in &kids {
-            if let Some(c) = claim(w, prog, coach, i, salt) {
-                picked.push((i, c));
+            if let Some(s) = claim(w, prog, coach, i, salt) {
+                picked.push((i, s));
             }
         }
     }
-    picked.sort_by_key(|x| std::cmp::Reverse(x.1));
+    picked.sort_by_key(|x| std::cmp::Reverse(x.1.claim));
     picked.truncate(LIST_MAX);
     let trusted = lv >= Level::Trusted;
-    for (i, c) in picked {
+    for (i, s) in picked {
         let id = w.people[i].player.id;
         if lead(w, id).is_some_and(|l| l.live()) {
             continue;
         }
-        let (since, said, nums, claim) = if lv == Level::Stranger {
+        let (since, said, nums, claim, projected) = if lv == Level::Stranger {
             let later = d.add(1 + (super::unit(w.options.seed, &[0x115B, salt, id as u64]) < 0.5) as i32);
             let p = &w.people[i];
-            (later, format!("\"{} is the one everybody's asking about.\"", p.name), None, None)
+            (later, format!("\"{} is the one everybody's asking about.\"", p.name), None, None, false)
         } else {
             let nums = numbers(w, prog, coach, i, salt);
-            (d, list_words(w, i, c, nums, trusted), Some(nums), Some(c))
+            (d, list_words(w, i, &s, nums, trusted, coach, salt), Some(nums), Some(s.claim), s.projected)
         };
         let man = man.or_else(|| man_for(w, prog, i));
         add(
@@ -668,6 +713,7 @@ pub(crate) fn coach_list(w: &mut World, prog: usize, man: Option<u32>, hs: usize
                 height: nums.map(|x| x.0),
                 forty: nums.map(|x| x.1),
                 claim,
+                projected,
                 news: Vec::new(),
                 word: None,
                 dropped: false,
@@ -738,18 +784,20 @@ pub(crate) fn seen(w: &mut World, man: Option<u32>, id: u32, d: Date, said: Stri
     add(w, walk_up(id, d, How::Seen, man, said))
 }
 
-/// Where a kid's film ranks in his class (0-1) when it is at or above your
+/// Where a kid ranks in his class (0-1) when it is at or above your
 /// level's floor (the tips' floor, `folk/tips.rs`): a kid worth noticing
-/// in person. His real film, not anyone's read: whether you notice him is
-/// your eye's roll.
+/// in person. Two ways (lane DL1): his film among his class's film, or
+/// what he'll be among his class's ceilings, the better. His real values,
+/// not anyone's read: whether you notice him is your eye's roll.
 pub(crate) fn worth(w: &mut World, prog: usize, i: usize) -> Option<f64> {
     let level = crate::world::folk::tips::rank(w.programs[prog].division);
     let played = crate::world::recruiting::hs_played(w);
-    let (value, class_of) = {
+    let (value, ceiling, class_of) = {
         let p = w.people.get(i)?;
-        (crate::world::recruiting::film_raw(p, &played), p.class_of)
+        (crate::world::recruiting::film_raw(p, &played), projection::ceiling(p, &played), p.class_of)
     };
-    let pct = percentile(classes(w), class_of, value);
+    let c = classes(w);
+    let pct = percentile(&c.by, class_of, value).max(percentile(&c.ceil, class_of, ceiling));
     (pct >= crate::world::folk::tips::floor(false, level)).then_some(pct)
 }
 
@@ -771,6 +819,7 @@ fn walk_up(kid: u32, d: Date, how: How, man: Option<u32>, said: String) -> Lead 
         height: None,
         forty: None,
         claim: None,
+        projected: false,
         news: Vec::new(),
         word: None,
         dropped: false,
@@ -814,12 +863,34 @@ fn measured(w: &mut World, i: usize, d: Date) {
     standing::post_memo(w, who, d, format!("{name} was oversold"), body, 1);
 }
 
+/// Who a tip's sender is on your ground: a coach at a school, a trainer or
+/// a 7v7 man, else a tipper by name. None for a sender Ground keeps no
+/// lead from (an agent, an athletic director).
+pub(crate) fn tip_teller(
+    w: &World,
+    sender: (usize, Option<crate::world::folk::network::Other>),
+) -> Option<(Option<Who>, Option<String>)> {
+    use crate::world::folk::network::Other;
+    Some(match sender.1 {
+        None if people::coach_school(w, sender.0).is_some() => (Some(Who::Coach(sender.0 as u32)), None),
+        None => (None, w.coaches.get(sender.0).map(|c| c.name.clone())),
+        Some(Other::Former(f)) => match w.formers.get(f).map(|x| x.life) {
+            Some(crate::world::former::Life::Trainer) => (Some(Who::Trainer(f)), None),
+            Some(crate::world::former::Life::Camp) => (Some(Who::SevenOnSeven(f)), None),
+            _ => (None, w.formers.get(f).map(|x| x.name.clone())),
+        },
+        Some(_) => return None,
+    })
+}
+
 /// A tip with tape (`folk/tips.rs`): a lead from the person who sent it.
+/// `projected` when his claim is on what the kid will be (lane DL1).
 pub(crate) fn from_tip(
     w: &mut World,
     sender: (usize, Option<crate::world::folk::network::Other>),
     id: u32,
     c: u8,
+    projected: bool,
     text: &str,
     nums: Option<(f64, f64)>,
 ) {
@@ -828,17 +899,7 @@ pub(crate) fn from_tip(
     if !matches!(w.people[i].stage, Stage::HighSchool | Stage::PrepSchool) {
         return;
     }
-    use crate::world::folk::network::Other;
-    let (from, tipper) = match sender.1 {
-        None if people::coach_school(w, sender.0).is_some() => (Some(Who::Coach(sender.0 as u32)), None),
-        None => (None, w.coaches.get(sender.0).map(|c| c.name.clone())),
-        Some(Other::Former(f)) => match w.formers.get(f).map(|x| x.life) {
-            Some(crate::world::former::Life::Trainer) => (Some(Who::Trainer(f)), None),
-            Some(crate::world::former::Life::Camp) => (Some(Who::SevenOnSeven(f)), None),
-            _ => (None, w.formers.get(f).map(|x| x.name.clone())),
-        },
-        Some(_) => return,
-    };
+    let Some((from, tipper)) = tip_teller(w, sender) else { return };
     let level = from.map_or(0, |who| standing::level(w, prog, who) as u8);
     let man = man_for(w, prog, i);
     add(
@@ -855,6 +916,7 @@ pub(crate) fn from_tip(
             height: nums.map(|x| x.1 as f32),
             forty: nums.map(|x| x.0 as f32),
             claim: Some(c),
+            projected,
             news: Vec::new(),
             word: None,
             dropped: false,
@@ -917,6 +979,7 @@ pub(crate) fn from_news(w: &mut World, prog: usize, n: &News) {
             height: None,
             forty: None,
             claim: None,
+            projected: false,
             news: vec![n.key],
             word: None,
             dropped: false,
@@ -1058,8 +1121,8 @@ impl Board {
 }
 
 /// Each day for your seat: the news reaching you, Monday's look at what
-/// happened to the kids you follow, the leads that ended or went cold, and
-/// your finds.
+/// happened to the kids you follow, the leads that ended or went cold, your
+/// finds, and the tellers' words that settled (lane DL1).
 pub(crate) fn day(w: &mut World, d: Date) {
     let Some(prog) = seat(w) else { return };
     if d.weekday() == crate::calendar::Weekday::Mon {
@@ -1068,6 +1131,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     news::deliver(w, prog, d);
     ends(w, prog, d);
     super::finds::day(w, prog, d);
+    projection::settle(w, prog, d);
     super::window::day(w, prog, d);
 }
 
@@ -1159,10 +1223,10 @@ fn cold_words(w: &mut World, prog: usize, k: usize) -> (Option<u32>, String) {
             let p = &w.people[i];
             (crate::world::recruiting::film_raw(p, &played), p.class_of)
         };
-        let sd = 1.5 + 0.45 * (20.0 - eye).max(0.0);
+        let sd = projection::miss(eye);
         let read = value + sd * crate::world::season::key_normal(super::key(&[0xC01D, prog as u64]), kid as u64);
         let young = class_of - w.dates.season >= 2;
-        if percentile(classes(w), class_of, read) < crate::world::folk::tips::bar(false, level) {
+        if percentile(&classes(w).by, class_of, read) < crate::world::folk::tips::bar(false, level) {
             if young { "Watched his tape: not our level yet." } else { "Watched his tape: not our level." }
         } else {
             "Good tape, but nobody's taken the next step in two months. He's in his file if you want him."

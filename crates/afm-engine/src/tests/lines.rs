@@ -96,6 +96,10 @@ const FACTS: &str = concat!(
     // your record with kids rated like him after your picks at his position
     // (pitch.rs `developed_words`, lane DL9)
     "low_words stars_line alone_words ",
+    // a teller names the projection (ground/projection.rs, lane DL1): where
+    // the kid plays, this year's growth, his weight now and what his frame
+    // carries
+    "where grew now then ",
 );
 
 /// The parts the code asks for (talks, press, boss, rules, staffing,
@@ -425,6 +429,9 @@ fn asked() -> Vec<String> {
     // Your record with kids rated like him (pitch.rs, lane DL9).
     v.push("recruit.pitch.developed".into());
     v.push("recruit.pitch.developed.alone".into());
+    // A teller names the projection (lane DL1, ground.txt): the openers and
+    // every reason.
+    v.extend(crate::world::ground::projection::PARTS.iter().map(|k| k.to_string()));
     v
 }
 

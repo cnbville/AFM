@@ -8,6 +8,82 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.870 (10 Dec, shipped): every high school boy can transfer for real reasons (high school differences lane HS3) (PR #903), kickoff legs and short returns: the leg by level, the hang, the NFHS touchback, the NFL's standing start, the wall and the returner on the move (PR #904), the passer's eyes stay on the man he decided on (engine gaps item 15) (PR #906), and 15 more
+**TLDR:** 18 changes ship together. High school players now change schools the way real ones do, so rosters shift every year and you can win or lose a kid in the summer. Kickoffs now play out like real ones at every level. High school kickers can't boom it like college kickers, and a short kick gets a real return instead of being smothered. Plus 16 more below.
+- Every high school boy can transfer for real reasons (high school differences lane HS3) (PR #903): High school players now change schools the way real ones do, so rosters shift every year and you can win or lose a kid in the summer.
+- A family that moves takes its son to the high school at its new home, sometimes in another state. (PR #903)
+- A player stuck behind a starter may leave for a nearby school where he would start, most often as a senior. (PR #903)
+- Strong programs pull good players by how good they are, not only the very best. (PR #903)
+- A starter may follow his old coach to a new school, and a suspended player may start over somewhere new. (PR #903)
+- Each state's transfer rule still decides who sits out. (PR #903)
+- Kickoff legs and short returns: the leg by level, the hang, the NFHS touchback, the NFL's standing start, the wall and the returner on the move (PR #904): Kickoffs now play out like real ones at every level. High school kickers can't boom it like college kickers, and a short kick gets a real return instead of being smothered.
+- High school kickoffs come down where real ones do, and fewer go into the end zone. (PR #904)
+- A high school kick into the end zone is a touchback, as in the real rule book. (PR #904)
+- Returners field short kicks on the run, and their blockers meet the coverage in front of them. (PR #904)
+- Older NFL seasons' kick coverage starts from a standing start, as their rules required. (PR #904)
+- College returns from the end zone count from the goal line, as official stats do. (PR #904)
+- The passer's eyes stay on the man he decided on (engine gaps item 15) (PR #906): Defenders now read a quarterback's eyes on the man he is actually throwing to, so passing plays come out more honest.
+- Once a quarterback decides on a throw, his eyes stay on that receiver until the ball is out. (PR #906)
+- Zone defenders who read his eyes now drift toward the real target, not the next man in his progression. (PR #906)
+- Slightly fewer yards a pass and a few more interceptions, closer to real football. (PR #906)
+- Fouls on kick plays: drawn from the blocks, with real enforcement (engine gaps item 21) (PR #896): Punts, field goals and extra points now draw the flags real kicks do, straight from the battles on the play, and the officials enforce them the way each level's rule book says.
+- A punt protector who gets beaten can hold, and a rusher who comes late can run into or rough the punter or kicker. (PR #896)
+- The man over the long snapper can be flagged for roughing him. (PR #896)
+- Gunners get held at the line on every punt, not only on returns, and the flag comes off where the kick ended. (PR #896)
+- Offside at a kick's snap is a live-ball foul: the kicking team can take the play or the yards. (PR #896)
+- Blocked punts are back down to a real rate. (PR #896)
+- Receiver separation: defenders drive to the catch point, the receiver fights for the ball (engine gaps item 14) (PR #911): Defenders now close on the ball the way real ones do, so tight windows stay tight and receivers have to win at the catch point.
+- Defenders break on a thrown ball at full speed and arrive with it instead of pulling up short. (PR #911)
+- More throws are contested, close to what real NFL charting shows. (PR #911)
+- A receiver fights for a ball when a defender jumps in front of him, so clean picks on tight coverage are rarer. (PR #911)
+- Short throws get broken up more often. (PR #911)
+- Good route runners get open more often than before. (PR #911)
+- Infractions lane IF0: the rule book by level and era, the real targets and infractions_check (PR #909): no summary in the PR
+- Ineligible downfield on play action: a line that shows the run (engine gaps item 24) (PR #908): Play action now looks like a run up front, so the boot's linemen climb to the second level and sometimes drift too far downfield for a flag.
+- On a play fake, a lineman with nobody to block steps up as if it were the run. (PR #908)
+- On a bootleg the line shows the run away from the roll before it helps. (PR #908)
+- Ineligible man downfield now comes on boots and play action, not just RPOs and screens. (PR #908)
+- A smart lineman stays behind the limit more often. (PR #908)
+- Goal-line passing: receivers stop at the end line, no catches out of bounds (engine gaps item 13) (PR #912): Throws into the end zone now play like real ones. Fades and corners near the goal line are fair contests at the back pylon.
+- Receivers stop at the back line of the end zone instead of running out of it. (PR #912)
+- A catch made out of bounds no longer counts, and defenders can still break it up or pick it off. (PR #912)
+- Corner routes near the goal line break toward the pylon at the right depth. (PR #912)
+- End zone throws are contested about as often as in the NFL. (PR #912)
+- High school staffs and strength programs differ (high school differences lane HS4) (PR #907): High schools now differ in who coaches the boys: big programs have a coach in every room and often a strength coach, while small schools stretch three or four teachers across the field.
+- A school's staff grows with its size, money and standing. (PR #907)
+- Many schools now have a strength and conditioning coach, and their boys get stronger and faster a little sooner. (PR #907)
+- Your staff page shows your school's strength coach beside the athletic trainer. (PR #907)
+- School weight rooms, film rooms and locker rooms now have a history before your career starts, and the district renovates them when they fall behind. (PR #907)
+- Program fortunes: read strength 10 years on like for like (PR #918): no summary in the PR
+- An assistant's career start runs no head coach's arrival (PR #917): Starting your career as a coordinator or position coach now feels like joining a staff, not taking over the program.
+- Your head coach's players no longer get a transfer window because you were hired. (PR #917)
+- They keep their trust in their head coach, and their portal thoughts don't move because of you. (PR #917)
+- You no longer get the head coach's welcome meetings, press conference or signee calls. (PR #917)
+- NFL GMs judged on their drafts (logic lane L1) (PR #920): NFL owners now judge their general managers on their drafts. A GM whose picks flop loses his owner's trust, and some lose their jobs over it.
+- Three years after each draft, owners read how their GM's class turned out. (PR #920)
+- A great class buys a GM time; a bust class puts him on the hot seat. (PR #920)
+- Black Monday news says when a GM was fired over his drafts. (PR #920)
+- A new GM no longer treats the last regime's final draft as his own picks. (PR #920)
+- Show a failed load as an error, never as an empty place (UI lane L6) (PR #916): When part of a screen can't load, it now says so plainly and gives you a Try again button, instead of looking like there is simply nothing there.
+- A panel, tab or card that fails to load shows "This didn't load", the reason, and Try again. The rest of the page stays as it is. (PR #916)
+- Screens that aren't for your job (Campus, Donors, Your desk and others) say why calmly, as before, and are never mistaken for an error. (PR #916)
+- The locker room on a day without a game says the room opens on game day, with a link to Game day. (PR #916)
+- Hover tips that fail to load try again the next time you hover. (PR #916)
+- Mentoring day lane CD1: your day as a building (PR #919): no summary in the PR
+- Infractions lane IF1: one store for every rule broken and every case (PR #923): no summary in the PR
+- Bonds store packed: same results, 28-44% smaller (lane L7) (PR #932): no summary in the PR
+- One helper for capitals: names never lose theirs (sanity fix O5) (PR #929): Names keep their capitals everywhere. Teams, conferences, bowls and people read right in the middle of a line.
+- A rival's claim, a portal reason or a story's question that starts with a school or a person keeps its capital. (PR #929)
+- Words like QB, FBS, ACL, AP and Super Bowl stay as they should inside sentences. (PR #929)
+- Building names, scene titles and staff lines keep their proper names. (PR #929)
+- A pressed button shows the game is working on it (UI lane L6) (PR #931): A button you press now shows that the game is working on it, so a slow action never looks dead and can't be sent twice.
+- After a quarter second, a pressed button dims a little and a soft line moves along its foot until the game answers. (PR #931)
+- Pressing it again while it works does nothing, so an offer, a cut or a signing goes in once. (PR #931)
+- A question the action asks you first takes the sign down while it waits for your answer. (PR #931)
+- Quick actions never blink. (PR #931)
+- Look at: your high school roster after June 15, and the notes on a transfer's player page. (PR #903) a high school game's kickoffs and where the drives after them start. (PR #904) a game's passing line and interceptions. (PR #906)
+- Docs and tooling merged too, no game change: Infractions: record Cain's yes (three pending changes join the fixed list) (PR #905); Gaps: the stay read's kept context is shared across parallel tests (PR #913); Gaps: three rush entries go to game planning lane GP5 (PR #914); Value model: carry safeties' hands to step 2 (PR #915); Engine gaps item 25: where the teams' spread comes from; one round robin for every check… (PR #926).
+
 ## 0.2.852 (9 Dec, shipped): strip sacks: the passer buried under the rusher, blockers' eyes on their man (engine gaps item 22) (PR #890), high school points a play: team lines, kicks and drives against MaxPreps' (engine gaps topic F) (PR #901), the passer's movement under pressure: the step up, the slide and the break-out (the pocket lane) (PR #897)
 **TLDR:** 3 changes ship together. Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time. High school points a play: team lines, kicks and drives against MaxPreps' (engine gaps topic F) Plus 1 more below.
 - Strip sacks: the passer buried under the rusher, blockers' eyes on their man (engine gaps item 22) (PR #890): Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time.
