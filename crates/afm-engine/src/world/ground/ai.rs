@@ -82,6 +82,12 @@ const TALENT: [[f32; 6]; 4] = [
     [1.2, 1.5, 1.2, 0.3, 0.0, 0.0],
 ];
 
+/// What a kid with these stars is worth to a talent class's staffs
+/// (`TALENT`; your seat's map reads it too, national recruiting NR1).
+pub(crate) fn talent_weight(class: usize, stars: u8) -> f32 {
+    TALENT[class.min(3)][(stars as usize).min(5)]
+}
+
 /// A division's talent class (`TALENT`'s row).
 pub fn class_of(d: Division) -> usize {
     match d {
