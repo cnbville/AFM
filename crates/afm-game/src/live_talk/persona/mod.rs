@@ -99,6 +99,10 @@ pub struct EarAct {
     pub claim: Option<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub value: String,
+    /// The want a claim is said to answer, by its item tag (talk arguments
+    /// item 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speaks_to: Option<String>,
     /// An offer's kind.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deal: Option<DealKind>,
@@ -427,6 +431,10 @@ pub struct VoiceCard {
     pub coach_life: Vec<String>,
     /// How the line landed with him, in his terms (talk replies item 1).
     pub landed: String,
+    /// How he weighs what the line argued and promised (talk arguments
+    /// item 5): each verdict with its reason, the jab beside it and what is
+    /// still open for him, for the voice to say in its own words.
+    pub weighed: Vec<String>,
     /// His own way of talking (talk replies item 8, `persona::speech`).
     pub habits: Vec<String>,
     /// How his own lines so far began: no reusing one (item 8).
