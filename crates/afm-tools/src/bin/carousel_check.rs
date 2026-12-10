@@ -1029,8 +1029,9 @@ fn rank_of(level: &str) -> u8 {
 
 /// Coach standing against his résumé (Cain 2026-12-09: a 57-year-old who
 /// never coached a college game hired as an SEC offensive coordinator,
-/// "best in the game"): standing by level and rung now, the words the
-/// staff page shows (16+ "One of the best in the game"), where today's FBS
+/// "best in the game"): standing by level and rung now, the share at 16
+/// or more (the staff page's cut for "One of the best in the game" before
+/// the words went by place, 2026-12-10, kept to read against), where today's FBS
 /// coordinators and position coaches came from, and the men on FBS staffs
 /// whose whole career before this job was high school or nothing.
 fn standing(w: &World) {
@@ -1049,7 +1050,7 @@ fn standing(w: &World) {
         by.entry((rank_of(l), l, rung(j.role))).or_default().push(c.reputation);
     }
     println!(
-        "\nstanding now by level and rung (n, mean, 90th, max, share 16+ = the staff page's 'One of the best in the game', share 17+)"
+        "\nstanding now by level and rung (n, mean, 90th, max, share 16+ = the old cut for 'One of the best in the game', share 17+)"
     );
     for ((_, l, r), mut v) in by {
         v.sort_by(|a, b| a.total_cmp(b));
@@ -1065,8 +1066,8 @@ fn standing(w: &World) {
             pct(top17, n)
         );
     }
-    // Who reads "One of the best in the game" (16+): the highest level he
-    // has ever held a full-time job at.
+    // Who stands at 16 or more (the old cut for "One of the best in the
+    // game"): the highest level he has ever held a full-time job at.
     let mut best: BTreeMap<(u8, &str), usize> = BTreeMap::new();
     let mut n16 = 0;
     for c in &w.coaches {
