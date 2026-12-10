@@ -33,14 +33,16 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             nfl::tender(w, id(args)?, level).map(|t| json!({ "text": t }))
         }),
         "fo_rescind" => game.world.as_mut().map(|w| nfl::rescind(w, id(args)?).map(|t| json!({ "text": t }))),
-        "fo_option" => game
-            .world
-            .as_mut()
-            .map(|w| nfl::set_option(w, id(args)?, flag(args, "take")).map(|_| json!({ "text": "Noted." }))),
-        "fo_sheet" => game
-            .world
-            .as_mut()
-            .map(|w| nfl::set_sheet(w, id(args)?, flag(args, "match")).map(|_| json!({ "text": "Noted." }))),
+        "fo_option" => game.world.as_mut().map(|w| {
+            let (id, take) = (id(args)?, flag(args, "take"));
+            nfl::set_option(w, id, take)?;
+            Ok(json!({ "text": option_words(w, id, take) }))
+        }),
+        "fo_sheet" => game.world.as_mut().map(|w| {
+            let (id, matched) = (id(args)?, flag(args, "match"));
+            nfl::set_sheet(w, id, matched)?;
+            Ok(json!({ "text": sheet_words(w, id, matched) }))
+        }),
         "fo_free_agents" => game.world.as_ref().map(|w| free_agents(w, args)),
         "fo_visit" => game.world.as_mut().map(|w| nfl::visit(w, id(args)?).map(|t| json!({ "text": t }))),
         "fo_restructure" => game.world.as_mut().map(|w| {
@@ -74,20 +76,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             deals::answer_call(w, k, flag(args, "yes")).map(|t| json!({ "text": t }))
         }),
         "fo_cutdown" => game.world.as_ref().map(cutdown),
-        "fo_plan" => game.world.as_mut().map(|w| {
-            let cut = match args.get("cut").and_then(Value::as_str) {
-                Some("keep") => Some(roster::Cut::Keep),
-                Some("squad") => Some(roster::Cut::Squad),
-                Some("release") => Some(roster::Cut::Release),
-                _ => None,
-            };
-            roster::set_plan(w, id(args)?, cut).map(|_| json!({ "ok": true }))
-        }),
+        "fo_plan" => game.world.as_mut().map(|w| plan(w, args)),
         "fo_squad" => game.world.as_ref().map(practice_squad),
-        "fo_protect" => game
-            .world
-            .as_mut()
-            .map(|w| roster::set_protect(w, id(args)?, flag(args, "on")).map(|_| json!({ "ok": true }))),
+        "fo_protect" => game.world.as_mut().map(|w| {
+            let (id, on) = (id(args)?, flag(args, "on"));
+            roster::set_protect(w, id, on)?;
+            Ok(json!({ "ok": true, "text": protect_words(w, id, on) }))
+        }),
         "fo_sign_squad" => {
             game.world.as_mut().map(|w| roster::sign_to_squad(w, id(args)?).map(|t| json!({ "text": t })))
         }
@@ -95,11 +90,116 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "fo_wire" => game.world.as_ref().map(wire),
         "fo_claim" => game.world.as_mut().map(|w| {
             let drop = args.get("drop").and_then(Value::as_u64).map(|x| x as u32);
-            roster::claim(w, id(args)?, drop, flag(args, "on")).map(|_| json!({ "ok": true }))
+            let (id, on) = (id(args)?, flag(args, "on"));
+            // Read before the claim: the wire's day for him.
+            let due = crate::big::at(w, roster::claim_due(w, id));
+            roster::claim(w, id, drop, on)?;
+            let name = person_name(w, id);
+            let text = if on {
+                format!("Your claim on {name} is in. It's decided at {due}, in the league's order.")
+            } else {
+                format!("Your claim on {name} is withdrawn.")
+            };
+            Ok(json!({ "ok": true, "text": text }))
         }),
         _ => return None,
     };
     Some(r.unwrap_or_else(|| Err("No world is loaded.".into())))
+}
+
+// --- Plans that land later: what each answer says (lane L6) -----------------------------------
+
+/// A player's name by id, or "him".
+fn person_name(w: &World, id: u32) -> String {
+    afm_engine::world::folk::person(w, id).map_or_else(|| "him".into(), |i| w.people[i].name.clone())
+}
+
+/// A fifth-year option choice, with when your staff files it.
+fn option_words(w: &World, id: u32, take: bool) -> String {
+    let (name, at) = (person_name(w, id), crate::big::at(w, nfl::option_due(w)));
+    if take {
+        format!("You'll pick up {name}'s option. Your staff files it at {at}.")
+    } else {
+        format!("You'll decline {name}'s option. It lapses at {at}.")
+    }
+}
+
+/// Your answer to an offer sheet, with when it stands.
+fn sheet_words(w: &World, id: u32, matched: bool) -> String {
+    let name = person_name(w, id);
+    let Some((s, due)) = afm_engine::world::folk::person(w, id).and_then(|i| nfl::sheet_on(w, i)) else {
+        return if matched { format!("You'll match for {name}.") } else { format!("You'll let {name} go.") };
+    };
+    let (at, club) = (crate::big::at(w, due), w.nfl[s.offer.team].name);
+    if matched {
+        format!("You'll match the {} offer sheet. At {at} {name} stays with you on their terms.", pro::possessive(club))
+    } else {
+        format!("You'll let {name} go. At {at} he signs with the {club}.")
+    }
+}
+
+/// A squad player protected or left open, with when it takes hold.
+fn protect_words(w: &World, id: u32, on: bool) -> String {
+    let name = person_name(w, id);
+    match (roster::protect_from(w), on) {
+        (Some(m), true) => format!("{name} is protected from Tuesday's moves at {}.", crate::big::at(w, m)),
+        (Some(m), false) => {
+            format!("From Tuesday's moves at {}, any club can sign {name} to its 53.", crate::big::at(w, m))
+        }
+        (None, true) => format!("{name} is protected when squads form again at the cutdown."),
+        (None, false) => format!("{name} is no longer protected."),
+    }
+}
+
+/// Your call on the cut to 53 for one man (`id`) or many (`ids`, the move
+/// bar's ticked players): each is set alone, and the answer says when the
+/// cut lands and who it couldn't be set for.
+fn plan(w: &mut World, args: &Value) -> Reply {
+    let cut = match args.get("cut").and_then(Value::as_str) {
+        Some("keep") => Some(roster::Cut::Keep),
+        Some("squad") => Some(roster::Cut::Squad),
+        Some("release") => Some(roster::Cut::Release),
+        _ => None,
+    };
+    let list: Vec<u32> = match args.get("ids").and_then(Value::as_array) {
+        Some(v) => v.iter().filter_map(Value::as_u64).map(|x| x as u32).collect(),
+        None => vec![id(args)?],
+    };
+    let (mut done, mut last) = (Vec::new(), None);
+    for &x in &list {
+        match roster::set_plan(w, x, cut) {
+            Ok(()) => done.push(x),
+            Err(e) => last = Some(e),
+        }
+    }
+    if done.is_empty() {
+        return Err(last.unwrap_or_else(|| "Nobody to set.".into()));
+    }
+    let cutdown = w.dates.cutdown;
+    let when = if w.now() >= cutdown {
+        "at next year's cutdown".to_string()
+    } else {
+        format!("at {}, cutdown day", crate::big::at(w, cutdown))
+    };
+    let who = match done.as_slice() {
+        [one] => person_name(w, *one),
+        many => format!("{} players", many.len()),
+    };
+    let mut text = match cut {
+        Some(roster::Cut::Release) => format!("{who}: cut {when}."),
+        Some(roster::Cut::Squad) => {
+            format!(
+                "{who}: cut {when}, then to your practice squad if no club claims {}.",
+                if done.len() == 1 { "him" } else { "them" }
+            )
+        }
+        Some(roster::Cut::Keep) => format!("{who}: on your 53 {when}."),
+        None => format!("{who}: your staff makes the call {when}."),
+    };
+    if let Some(e) = last.filter(|_| done.len() < list.len()) {
+        text.push_str(&format!(" {} not: {e}", list.len() - done.len()));
+    }
+    Ok(json!({ "ok": true, "text": text }))
 }
 
 fn id(args: &Value) -> Result<u32, String> {
@@ -167,6 +267,17 @@ pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
         "dj": dj.round(), "dj2": dj2.round(), "sj": k.cut_savings(year, today, true).round(),
         "june1": if after { 0 } else { 2usize.saturating_sub(used) },
     }))
+}
+
+/// What cutting player `i` at the cutdown leaves on your cap: (dead money,
+/// what it saves this year), read on cutdown day while it is still to come,
+/// since the cut lands then, and today after it. The cut to 53's "Dead if
+/// cut" and the plan's question both read it.
+pub(crate) fn cut_dead(w: &World, i: usize) -> Option<(f64, f64)> {
+    let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
+    let d = w.today.max(w.dates.cutdown.date);
+    let june1 = pro::after_june1(w, d);
+    Some((k.dead_if_cut(w.year, d, june1).0, k.cut_savings(w.year, d, june1)))
 }
 
 // --- The front office home ---------------------------------------------------------------------
@@ -991,8 +1102,7 @@ fn cutdown(w: &World) -> Reply {
             v["squad_ok"] = json!(roster::squad_ok(w, i));
             let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
             v["hit"] = json!(k.map_or(0.0, |k| k.cap_hit(w.year)).round());
-            v["dead"] =
-                json!(k.map_or(0.0, |k| k.dead_if_cut(w.year, w.today, pro::after_june1(w, w.today)).0).round());
+            v["dead"] = json!(cut_dead(w, i).map_or(0.0, |x| x.0).round());
             v["round"] = json!(w.people[i].pro.as_ref().and_then(|c| c.draft).map(|d| d.1));
             v["draft"] =
                 json!(w.people[i].pro.as_ref().and_then(|c| c.draft).map(|d| format!("{} R{} · #{}", d.0, d.1, d.2)));

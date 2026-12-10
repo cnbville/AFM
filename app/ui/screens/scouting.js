@@ -998,7 +998,13 @@ document.addEventListener("click", async (ev) => {
       case "sc-look": if (await scDo("scout_assign", { who: Number(d.who), target: d.target, look: el.value }, el.value === "projection" ? "He looks for projection." : "He looks for the best now.")) scRedraw(); break;
       case "sc-reach": if (await scDo("scout_reach", { look: el.value }, el.value === "projection" ? "Your staff sorts the film for projection." : "Your staff sorts the film for the best now.")) scRedraw(); break;
       case "sc-tier": if (await scDo("board_move", { id: Number(d.id), tier: Number(el.value) }, `Moved to tier ${el.value}.`)) scRedraw(); break;
-      case "sc-supp": await scDo("supp_bid", { id: Number(d.id), round: Number(el.value) }, Number(el.value) ? `Bid in: round ${el.value}.` : "Bid taken back."); break;
+      case "sc-supp": {
+        // The game asks first, with the draft's day (lane L6); after a no
+        // the menu shows the bid that holds.
+        const r = await scDo("supp_bid", { id: Number(d.id), round: Number(el.value) }, (x) => (Number(el.value) ? `Bid in: round ${el.value}. The bids are opened on ${x.supp_date}.` : "Bid taken back."));
+        if (!r) scRedraw();
+        break;
+      }
       case "sc-proclub": keep("sc-pro", { club: null }).club = el.value === "" ? null : Number(el.value); render(); break;
       case "sc-rbf": S.keep["sc-rb"][d.f] = el.value; scRedraw(); break;
       case "sc-wargroup": keep("sc-war", { group: "All" }).group = el.value; scRedraw(); break;

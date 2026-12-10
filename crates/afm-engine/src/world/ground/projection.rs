@@ -291,11 +291,18 @@ pub(crate) fn teller_key(who: Option<Who>, tipper: u64) -> u64 {
         Some(Who::Family(k)) => super::key(&[0xD1, 5, k as u64]),
         Some(Who::Prep(k)) => super::key(&[0xD1, 6, k as u64]),
         None => super::key(&[0xD1, 7, tipper]),
+        Some(Who::Player(id)) => super::key(&[0xD1, 8, id as u64]),
     }
 }
 
-/// A teller's voice for the bank: a coach's own, anyone else's by his kind.
+/// A teller's voice for the bank: a coach's own, your player's own (lane
+/// NR5), anyone else's by his kind.
 pub(crate) fn speaker(w: &World, who: Option<Who>, salt: u64) -> Speaker {
+    if let Some(Who::Player(id)) = who
+        && let Some(i) = crate::world::folk::person(w, id)
+    {
+        return Speaker::player(w, i);
+    }
     match who {
         Some(Who::Coach(c)) if (c as usize) < w.coaches.len() => Speaker::coach(w, c as usize),
         _ => {
