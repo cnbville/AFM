@@ -405,6 +405,9 @@ impl ProgramEra {
     }
 }
 
+/// A donor paying recruits under the table (lane IF2: one of the
+/// program's own donors, by his makeup, the pressure on the program and
+/// what his era allows; `infractions::acts::payers`).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RogueBooster {
     pub since: i32,
@@ -412,6 +415,10 @@ pub struct RogueBooster {
     pub pot: f64,
     /// This signing day's targets: (person index, dollars).
     pub(crate) targets: Vec<(usize, f64)>,
+    /// The donor (Capital's `donors`, by id); none from an older file,
+    /// whose booster was drawn by the old yearly roll.
+    #[serde(default)]
+    pub donor: Option<u32>,
 }
 
 /// A payment as an older file kept it (the one store keeps them now, as
@@ -454,7 +461,7 @@ pub struct EraYear {
 /// What a rogue booster pays a recruit, by stars: Alabama booster Logan
 /// Young paid about $150,000 to land a top defensive lineman in 2000
 /// (proposed, not confirmed: $50K for a 4-star, $15K for a 3-star).
-fn booster_price(stars: u8) -> f64 {
+pub(crate) fn booster_price(stars: u8) -> f64 {
     match stars {
         5 => 150_000.0,
         4 => 50_000.0,
@@ -462,20 +469,6 @@ fn booster_price(stars: u8) -> f64 {
     }
 }
 
-/// A new rogue booster's yearly pot, $50K-$300K (proposed, not confirmed:
-/// SMU's boosters paid 13 players about $61,000 in 1985-86; one Alabama
-/// recruit cost $150,000).
-fn booster_pot(u: f64) -> f64 {
-    (50_000.0f64.ln() + u * (300_000.0f64.ln() - 50_000.0f64.ln())).exp()
-}
-
-/// Each year an FBS program without one gains a rogue booster with this
-/// chance times its fan base (0-1), half again with a big booster (proposed,
-/// not confirmed: about 9 of 138 programs at a time).
-const ROGUE_ARRIVAL: f64 = 0.02;
-/// A rogue booster stops on his own (falls out with the staff, runs out of
-/// money, dies) with this chance a year (proposed, not confirmed).
-const ROGUE_QUITS: f64 = 0.1;
 /// The chance a year that payments surface is 1 - exp(-paid / this), with
 /// `paid` the dollars paid in the last four years (proposed, not confirmed:
 /// $500K in four years is found about 6% of the time each year, $1.5M 17%).
@@ -492,7 +485,9 @@ pub(crate) fn before_matching(w: &mut World, recruits: &[usize]) {
         w.programs[j].era.roster_before = w.programs[j].roster.len();
         let Some(pot) = w.programs[j].era.rogue.as_ref().map(|r| r.pot) else { continue };
         let mut targets: Vec<(usize, f64)> = Vec::new();
-        if !nil_era(year) {
+        // Cash goes under the table when the era leaves no other road for
+        // it: before NIL, and past the cap and NIL Go (lane IF2).
+        if infractions::acts::cash(w.today) > 0.0 {
             let pseed = seed ^ (j as u64).wrapping_mul(0x1000_0001);
             // Lane G9: the kids whose coaches its staff knows.
             let gindex = super::ground::ai::index(w);
@@ -529,18 +524,20 @@ pub(crate) fn booster_cash(prog: &Program, person: usize) -> f64 {
 }
 
 /// A booster's payment to a recruit: an act in the one store, hidden until
-/// the NCAA finds it (`infractions`).
+/// the NCAA finds it (`infractions`). `by` is the donor who paid (lane
+/// IF2), or the program's booster from an older file. Its number.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn keep_payment(
     w: &mut World,
     j: usize,
+    by: Party,
     year: i32,
     date: Option<Date>,
     player: u32,
     amount: f64,
     head: Option<usize>,
     staff: Option<usize>,
-) {
+) -> u32 {
     infractions::act(
         w,
         infractions::Act {
@@ -548,7 +545,7 @@ pub(crate) fn keep_payment(
             year,
             date,
             at: Org::Program(j),
-            by: Party::Booster(j),
+            by,
             other: Some(Party::Player(player)),
             head,
             staff,
@@ -557,15 +554,22 @@ pub(crate) fn keep_payment(
             what: Vec::new(),
             out: None,
             case: None,
+            gained: infractions::Gain::Signed,
+            willful: true,
+            against: None,
+            goes_on: false,
+            through: None,
         },
-    );
+    )
 }
 
-/// The payments the NCAA can still find at a program: not in a case, inside
-/// the four-year limit, in the order they were made.
+/// The payments the NCAA can still find at a program: a booster's or a
+/// donor's, not in a case, inside the four-year limit, in the order they
+/// were made. (A family's ask or a staff's own payment waits for the
+/// knowers, lane IF3.)
 fn findable(w: &World, j: usize, year: i32) -> Vec<u32> {
     infractions::hidden(w, Org::Program(j), RuleId::RecruitInducement)
-        .filter(|(_, a)| year - a.year < 4)
+        .filter(|(_, a)| year - a.year < 4 && matches!(a.by, Party::Booster(_) | Party::Donor(_)))
         .map(|(k, _)| k)
         .collect()
 }
@@ -575,6 +579,7 @@ fn findable(w: &World, j: usize, year: i32) -> Vec<u32> {
 pub(crate) fn after_signing(w: &mut World) {
     let year = w.year;
     for j in 0..w.programs.len() {
+        let by = w.programs[j].era.rogue.as_ref().map(|r| r.donor.map_or(Party::Booster(j), Party::Donor));
         let targets = w.programs[j].era.rogue.as_mut().map(|r| std::mem::take(&mut r.targets)).unwrap_or_default();
         for (i, amount) in targets {
             let p = &w.people[i];
@@ -585,7 +590,8 @@ pub(crate) fn after_signing(w: &mut World) {
             let (player, head, staff) =
                 (p.player.id, prog.head_coach, prog.position_coaches[Group::of(p.player.position) as usize]);
             let today = w.today;
-            keep_payment(w, j, year, Some(today), player, amount, head, staff);
+            let a = keep_payment(w, j, by.unwrap_or(Party::Booster(j)), year, Some(today), player, amount, head, staff);
+            infractions::acts::payment_form(w, a, i);
         }
         if w.recording {
             let prog = &w.programs[j];
@@ -606,35 +612,28 @@ pub(crate) fn after_signing(w: &mut World) {
 
 /// The NCAA each offseason, before the coaching carousel. A booster's
 /// payments surface with a chance that grows with how much he paid in the
-/// last four years. Rogue boosters come and go before NIL; once NIL is legal
-/// their money goes through the collective, though old payments can still
-/// surface (Tennessee's 2023 case covered 2018-20).
+/// last four years (FBS and FCS: lane IF2 brings payers to both). Then the
+/// donors who pay come and go by their own makeup, the pressure on their
+/// program and what the era allows (`infractions::acts::payers`): before
+/// NIL, and again past the cap and NIL Go from July 2025; old payments can
+/// still surface (Tennessee's 2023 case covered 2018-20). Then the year's
+/// other acts (`infractions::acts::year`).
 pub(crate) fn enforcement(w: &mut World) {
     let year = w.year;
     let seed = w.options.seed as u64 ^ ((year as u64) << 20) ^ 0x0C0A;
+    let mut found_now = vec![false; w.programs.len()];
     for j in 0..w.programs.len() {
-        if w.programs[j].division != Division::FBS {
+        if !matches!(w.programs[j].division, Division::FBS | Division::FCS) {
             continue;
         }
         let found: f64 = findable(w, j, year).iter().map(|&a| w.infractions.acts[a as usize].dollars).sum();
         if found > 0.0 && key_uniform(seed, j as u64) < 1.0 - (-found / DETECTION_SCALE).exp() {
             ncaa_case(w, j);
-            continue;
-        }
-        let u = key_uniform(seed ^ 0x77, j as u64);
-        let prog = &w.programs[j];
-        if prog.era.rogue.is_some() {
-            if nil_era(year) || u < ROGUE_QUITS {
-                w.programs[j].era.rogue = None;
-            }
-        } else if !nil_era(year) {
-            let arrive = ROGUE_ARRIVAL * prog.fans * if prog.collective.big_booster.is_some() { 1.5 } else { 1.0 };
-            if u < arrive {
-                let pot = booster_pot(key_uniform(seed ^ 0x99, j as u64));
-                w.programs[j].era.rogue = Some(RogueBooster { since: year, pot, targets: Vec::new() });
-            }
+            found_now[j] = true;
         }
     }
+    infractions::acts::payers(w, &found_now);
+    infractions::acts::year(w);
 }
 
 /// An NCAA case: the real penalty types, acting through the world's own

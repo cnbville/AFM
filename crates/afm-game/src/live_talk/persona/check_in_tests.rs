@@ -55,3 +55,34 @@ fn a_check_in_is_four_lines_at_no_talk_hour() {
     // A second check-in at the same stop is refused.
     assert!(g.call("people_check_in", &json!({ "id": him })).is_err());
 }
+
+/// Mentoring day lane CD3: the stop card carries where you are, each
+/// moment with who told you and whether it is yours, and the stop it
+/// belongs to; the date opens it again with the moments drawn afresh while
+/// the clock stands there (`stop_here`).
+#[test]
+fn the_stop_card_carries_each_check_in() {
+    let (mut g, _, him) = game("stop-card", false);
+    let from = g.world.as_ref().unwrap().dates.fall_camp.add(14);
+    his_moment(&mut g, him, from);
+    let card = {
+        let w = g.world.as_ref().unwrap();
+        crate::views::stopped(w, w.now(), &[])["card"].clone()
+    };
+    let his = |here: &serde_json::Value| {
+        here["moments"].as_array().and_then(|v| v.iter().find(|m| m["id"] == him).cloned()).expect("his moment")
+    };
+    assert!(card["here"]["place"].as_str().is_some_and(|p| !p.is_empty()), "{}", card["here"]);
+    let m = his(&card["here"]);
+    assert_eq!(m["checked"], false, "{m}");
+    assert_eq!(m["yours"], false, "a birthday is not a hard moment: {m}");
+    assert!(m.get("from").is_some(), "{m}");
+    let again = ok(&mut g, "stop_here", json!({}));
+    assert_eq!(again["at"], card["at"], "the same stop");
+    assert_eq!(again["here"], card["here"], "nothing changed at the stop");
+    // After you stop for him, the card opened again says so.
+    ok(&mut g, "people_check_in", json!({ "id": him }));
+    let after = ok(&mut g, "stop_here", json!({}));
+    assert_eq!(after["at"], card["at"]);
+    assert_eq!(his(&after["here"])["checked"], true, "{}", after["here"]);
+}
