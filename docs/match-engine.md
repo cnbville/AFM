@@ -4797,6 +4797,8 @@ Where the rest of the NFL's extra points come from (traced, not built):
 
 These numbers were read on the check tools' old league schedule (each team met the same two opponents; engine gaps item 25 found it and moved them to one round robin the same day). The lane's own change is a like-for-like A/B on the same games, so its size holds; the levels against real move a little on the new schedule.
 
+Merged over engine gaps item 23 (zone defenders' hand fight, 2026-12-10), the hand fight rolls its chance only on a dropback with the ball still in the passer's hands (`scrimmage::hand_fight`), the only place a flag can come from. Before, it rolled on runs and after the throw too and threw the roll away, so a receiver's route on a run changed the play through the random stream alone; flag rates are the same, games move only by the stream. The tape shows a blocker's route running where a man defender had him at the snap (`PlayRecord::manned`, filmed plays only), not on every man call.
+
 ## Air yards are where the target stood (engine gaps item 26, 2026-12-09)
 
 The blind test and the coach review saw 1.4% of NFL test-league throws with more air yards than the field holds. Two causes, both traced on 2,000 NFL games (seed 1):

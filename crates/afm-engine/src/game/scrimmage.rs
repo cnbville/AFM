@@ -1270,6 +1270,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 .map(|i| sim.agents[i].p)
                 .collect();
             res.in_man = in_man(&sim, off_n);
+            note_manned(&mut sim, off_n);
             blitz_timing(&mut sim, off_n, los);
             // The matchup plan (topic 5.4): the quarterback looks first at
             // the receiver on the corner the staff wants to attack, when that
@@ -1467,6 +1468,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 return_jobs(&mut sim, s, off_n, &slot_of, &role_of, look);
             }
             res.in_man = in_man(&sim, off_n);
+            note_manned(&mut sim, off_n);
             // The jet sweep: the motion man takes it on the run at the
             // quarterback; the back fakes the other way.
             if rc == RunConcept::JetSweep
@@ -3953,6 +3955,24 @@ fn in_man(sim: &Sim, off_n: usize) -> Vec<usize> {
         .filter(|&i| matches!(sim.agents[i].job, Job::Man { .. }))
         .map(|i| sim.agents[i].p)
         .collect()
+}
+
+/// The men a defender has in man coverage at the snap, kept on plays that
+/// keep frames so the tape shows a blocker's route running where `man_job`
+/// read it (`Notes::manned`; the tape showed it on every man call, and a
+/// high school back in pass pro had a man on him on 49% of them).
+fn note_manned(sim: &mut Sim, off_n: usize) {
+    if sim.record.is_none() {
+        return;
+    }
+    for i in off_n..sim.agents.len() {
+        if let Job::Man { target, .. } = &sim.agents[i].job {
+            let id = sim.agents[*target].id;
+            if !sim.notes.manned.contains(&id) {
+                sim.notes.manned.push(id);
+            }
+        }
+    }
 }
 
 fn man_job(sim: &Sim, d: usize, r: usize) -> Job {
@@ -9532,6 +9552,14 @@ const FIGHT_REACH: f64 = 0.9;
 /// team game at real's 41% man; the engine's zone flags come out holds too
 /// often and contact too rarely (`GAPS.md`).
 fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pass>) {
+    // Only a dropback with the ball still in his hands can draw the flag, so
+    // only there is the chance rolled: a roll on a run or after the throw
+    // decided nothing and only moved the random stream, so the receiver's
+    // route on a run changed the play through it (realism audit item 16's
+    // tape: HS WR Away Route running).
+    if !pass.as_ref().is_some_and(|p| p.thrown.is_none()) {
+        return;
+    }
     let me = sim.agents[i].pos;
     let rd = sim.agents[target].pos.dist(me);
     if rd < FIGHT_REACH
@@ -9544,7 +9572,6 @@ fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pa
         )
     {
         let (id, at) = (sim.agents[i].id, me.x);
-        let ok = pass.as_ref().is_some_and(|p| p.thrown.is_none());
         let past5 = (sim.agents[target].pos.x - s.los) * sim.goal > 5.0;
         let hands = clamp(1.0 - 0.02 * (sim.agents[i].a(Attr::HandUse) - 60.0), 0.5, 1.6);
         let kind = if sim.rng.chance(DEF_HANDS * hands) {
@@ -9554,7 +9581,7 @@ fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pa
         } else {
             Some(FoulKind::DefensiveHolding)
         };
-        if ok && let Some(kind) = kind {
+        if let Some(kind) = kind {
             sim.notes.fouls.push(Foul { kind, side: 1, player: id, at });
         }
     }
