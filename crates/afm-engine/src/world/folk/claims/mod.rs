@@ -69,6 +69,7 @@ pub use memory::{KEEP_DAYS, Row, Talked};
 pub(crate) use player::GRADE_LINE;
 pub use program::Ear;
 pub(crate) use program::{CARE_RANGE, NEED_MONEY, cares as group_cares, rival_for};
+pub(crate) use season::{BAD_SEASON, GOOD_SEASON};
 pub use sheet::{Basis, Conduct, Point, Proof, Ref, Sheet, Tier};
 pub use truth::{Lie, Live, Stated, Truth};
 
