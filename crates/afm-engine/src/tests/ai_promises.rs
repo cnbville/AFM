@@ -362,18 +362,34 @@ fn a_kid_who_weighs_his_development_hears_his_position_coach_stays_and_it_breaks
     assert_eq!((b.about as usize, b.coach as usize, b.from), (k, c, From::Recruit));
     assert!(b.until > w.today && b.kept.is_none() && !b.lapsed);
     assert_eq!(ai_promise::fact(&b), crate::world::folk::parts::Fact::CoachJob);
+    // A second kid told the same has signed with the school.
+    let signed = told[1];
+    w.people[signed].cal.signed = Some(crate::world::Signed {
+        program: j,
+        walk_on: false,
+        date: w.today,
+        early_enrollee: false,
+        flipped: false,
+        committed: None,
+    });
     // Nothing breaks while he's in his job.
     let today = w.today;
     ai_promise::watch(&mut w, today);
     assert!(coach_word(&w, i).kept.is_none());
-    // The day he leaves, it breaks: the school's case turns against it, the
-    // kid is burned, the head coach's trail name drops and the day's read
-    // sees a broken word.
     w.coaches[k].job = None;
     ai_promise::watch(&mut w, today);
-    assert_eq!(coach_word(&w, i).kept, Some(false));
+    // The day he leaves, the pitch to a kid who hasn't signed ends (Cain
+    // 2026-12-10, "No burn before signing"): the school's case turns
+    // against it, but the kid isn't burned and the trail name holds.
+    let ended = told.len() - 1;
+    assert!(coach_word(&w, i).lapsed && coach_word(&w, i).kept.is_none());
     assert!(case::of(&w.people[i], j).unwrap().pledge < 0.0);
-    let id = w.people[i].player.id;
+    assert!(!ai_promise::burned(&w, w.people[i].player.id));
+    assert_eq!(w.folk.ai_promises.pitches_ended as usize, ended);
+    // To the kid who signed, it breaks: he is burned, the head coach's
+    // trail name drops and the day's read sees a broken word.
+    assert_eq!(coach_word(&w, signed).kept, Some(false));
+    let id = w.people[signed].player.id;
     assert!(ai_promise::burned(&w, id));
     assert!(ai_promise::trail(&w, c) < 0.0);
     assert!(ai_promise::index(&w).get(&id).is_some_and(|x| x.1));

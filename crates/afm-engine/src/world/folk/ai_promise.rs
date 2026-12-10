@@ -198,6 +198,9 @@ pub struct Book {
     pub judged: i32,
     /// The odds a coach stays, read at fall camp (lane PW4).
     pub odds: Odds,
+    /// Coach-stays pitches that ended before the kid signed: the coach
+    /// left first, so the pitch is gone, not broken (Cain 2026-12-10).
+    pub pitches_ended: u32,
 }
 
 // ---------------------------------------------------------------------------
@@ -620,7 +623,32 @@ pub(crate) fn watch(w: &mut World, d: Date) {
     let verdicts: Vec<(usize, promise::Verdict)> =
         open.into_iter().filter_map(|k| daily_verdict(w, &w.folk.ai_promises.promises[k], d).map(|v| (k, v))).collect();
     for (k, v) in verdicts {
-        settle(w, k, v);
+        if matches!(v, promise::Verdict::Broken(_)) && unsigned(w, w.folk.ai_promises.promises[k].to) {
+            pitch_ends(w, k);
+        } else {
+            settle(w, k, v);
+        }
+    }
+}
+
+/// A high school kid who hasn't signed anywhere yet.
+fn unsigned(w: &World, id: u32) -> bool {
+    person(w, id).is_some_and(|i| w.people[i].stage == Stage::HighSchool && w.people[i].cal.signed.is_none())
+}
+
+/// The coach left before the kid signed (Cain 2026-12-10, "No burn before
+/// signing"): the pitch is gone, so the school's case turns against it,
+/// but nobody is burned and the head coach's trail name doesn't move. A
+/// kid whose recruiter leaves before signing day reopens his recruitment;
+/// he doesn't call the head coach a liar.
+fn pitch_ends(w: &mut World, k: usize) {
+    let x = w.folk.ai_promises.promises[k];
+    w.folk.ai_promises.promises[k].lapsed = true;
+    w.folk.ai_promises.pitches_ended += 1;
+    if let Some(i) = person(w, x.to)
+        && let Some(c) = w.people[i].cal.cases.iter_mut().find(|c| c.prog == x.prog)
+    {
+        c.pledge = -c.pledge.abs();
     }
 }
 

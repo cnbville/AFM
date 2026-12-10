@@ -109,6 +109,10 @@ fn book(w: &World) {
             coach[1] + coach[2]
         );
     }
+    println!(
+        "Coach-stays pitches ended before the kid signed (the coach left first; no burn, no trail): {}",
+        b.pitches_ended
+    );
     let names: Vec<f32> = b.trail.values().copied().collect();
     let low = names.iter().filter(|&&x| x < -0.05).count();
     let high = names.iter().filter(|&&x| x > 0.05).count();

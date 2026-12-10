@@ -271,7 +271,22 @@ What each line says, and why:
 4. **The portal shows no clear effect.** Sells on has 1-4% fewer FBS entries in 2024 and 2025, about the same in 2023. Two worlds part after the first sell, so this is inside the noise of one seed.
 5. **The playing-time kinds all lapse** on stand-in games (no play log), as before PW4. They need an engine world to be judged.
 
-Proposed fix (Cain's call, asked 2026-12-10): a coach who leaves before the kid signs ends the pitch. The school's case loses the pull, as now, but nobody is burned and the trail name doesn't move. Burns and trail names start once he signs. `promise_check` then reads kept and broken for signed kids only.
+**Cain's pick 2026-12-10 ("No burn before signing"), built the same day:** a coach who leaves before the kid signs ends the pitch (`ai_promise::pitch_ends`). The school's case loses the pull, as before, but nobody is burned and the trail name doesn't move. Burns and trail names start once he signs, so `promise_check`'s kept and broken now read signed kids only, and it counts the ended pitches apart.
+
+Measured again the same night on the same seed (sells on, the new rule; about 22 minutes):
+
+| | before the pick | after |
+|---|---|---|
+| Coach-stays promises said | 3,247 | 2,994 |
+| Judged in the last two seasons: kept, broken, lapsed | 216, 532, 2,443 | 201, 43, 2,706 |
+| Kept of judged | 29% | 82% |
+| Pitches ended before the kid signed (all three years) | | 3,471 |
+| Burned players (4 with no sells) | 1,160 | 193 |
+| Coaches with a trail name (5 with no sells) | 686: 68 under -0.05, 63 over 0.05, lowest -0.21 | 560: 5 under -0.05, 120 over 0.05, lowest -0.07 |
+| Portal entries 2023, 2024, 2025 | 7,099, 8,730, 8,745 | 7,295, 9,047, 8,516 |
+| College position coaches staying a year | 65% | 62% |
+
+Why: a broken promise now needs a kid who signed, so only 43 break in two seasons and 82% of signed kids see it kept. That is above the world's 62% a year because the head coach sells it only when he reads his man as likely to stay, and the window from signing day to the end of the first season holds one winter of moves. Burned players fall to 193, and trail names now lean good (kept +0.04 each). The portal still moves inside one seed's noise (worlds part after the first sell).
 
 ## 16. Sources
 
