@@ -133,6 +133,16 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
                     }
                 }
             }
+            // While his place on the team is in play (told he isn't in the
+            // plans, in the portal, a pro on the bubble), money weighs less
+            // the weaker his hand (leverage lane LV2). Everyone else's wants
+            // are untouched.
+            if kind == Kind::Player && super::talk::leverage::place_on_the_line(w, him) {
+                let k = super::talk::leverage::read(w, None, him).map_or(1.0, |l| l.wants_share());
+                for x in out.iter_mut().filter(|x| x.0 == WantKind::Money) {
+                    x.1 *= k;
+                }
+            }
         }
         Them::Kin(_, slot) => {
             let Some(i) = makeup::index(w, him) else { return out };

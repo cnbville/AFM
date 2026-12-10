@@ -14,14 +14,15 @@
 //! `read`; the shared parts (his stance on the card, a fair challenge, his
 //! asks, what he gives up, his wants, the line bank's facts, respect) work
 //! for any kind with a read. Filled so far: a coach on your staff when
-//! you're the head coach (lane LV1), a reporter on your beat (lane LV8,
-//! `press`), and everyone else (lane LV9, `everyone`): your graduate
-//! assistants, analysts and quality-control coaches, your support staff, a
-//! coach on the same staff when you're an assistant, a candidate in an
-//! interview, coaches at other programs, high school coaches, a recruit's
-//! circle, other clubs' scouts, draft prospects, officials, compliance and
-//! another school's people hiring you. Recruits and transfers keep their
-//! offers line (`stakes::leverage`) until their lane folds it in here.
+//! you're the head coach (lane LV1), your players (lane LV2, `player`), a
+//! reporter on your beat (lane LV8, `press`), and everyone else (lane LV9,
+//! `everyone`): your graduate assistants, analysts and quality-control
+//! coaches, your support staff, a coach on the same staff when you're an
+//! assistant, a candidate in an interview, coaches at other programs, high
+//! school coaches, a recruit's circle, other clubs' scouts, draft
+//! prospects, officials, compliance and another school's people hiring
+//! you. Recruits and transfers keep their offers line (`stakes::leverage`)
+//! until their lane folds it in here.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
@@ -41,6 +42,7 @@ use crate::world::folk::persona::{coaching, review};
 use crate::world::folk::scene::{Kind as SceneKind, Scene};
 use crate::world::folk::{Team, facts};
 
+mod player;
 pub mod press;
 
 /// How strong a hand is: his case alone (`Leverage::case`) or everything
@@ -126,8 +128,9 @@ pub enum Decides {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Frame {
     /// His job or his standing, yours (or your boss's) to decide: a coach,
-    /// a junior or a support head on your staff. The press keeps this
-    /// card's words too; its stance is its own (`press::stance`).
+    /// a junior or a support head on your staff. Your players and the
+    /// press keep this card's words too; their stances are their own
+    /// (`player::stance`, `press::stance`).
     Job,
     /// Something he's after that you decide, or that takes you both: a job
     /// on your staff, a place on your club's board, your word on a kid.
@@ -250,6 +253,7 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
         // A junior post, or a coach on the same staff when you're an
         // assistant, is everyone else's (lane LV9).
         (Them::Coach(c), Kind::Staff) => staff(w, s, c).or_else(|| super::everyone::read(w, s, him, Kind::Staff)),
+        (Them::Player(id), Kind::Player) => player::read(w, s, id),
         (Them::Cast(r, term), Kind::Outside) if r.role == CastRole::Reporter => press::read(w, s, r, term),
         // Lane LV9: everyone else. A reporter is the press's (LV8).
         (Them::Cast(r, _), k @ (Kind::Staff | Kind::Circle | Kind::OtherScout | Kind::Outside))
@@ -265,6 +269,13 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
         | (Them::Player(_), k @ Kind::Prospect) => super::everyone::read(w, s, him, k),
         _ => None,
     }
+}
+
+/// A player of yours whose place on the team is in play now, read without
+/// a talk (told he isn't in the plans, in the portal, a pro on the bubble):
+/// the cheap gate before his wants read his hand (lane LV2).
+pub fn place_on_the_line(w: &World, him: Them) -> bool {
+    matches!(him, Them::Player(id) if player::place_on_the_line(w, id))
 }
 
 /// A coach on your staff, when you're the head coach and so decide his
@@ -483,9 +494,12 @@ pub(super) fn openings(w: &World, role: Role, team: Team) -> usize {
 }
 
 /// Your way out as he can see it: a man on your staff who could run his
-/// side, good coaches out of work who have done his job.
+/// side, good coaches out of work who have done his job. Each man's
+/// standing as your level sees him (coach standing reads the résumé).
 fn your_way_out(w: &World, c: usize, role: Role, team: Team, f: &mut Vec<Factor>) {
-    let rep = w.coaches[c].reputation;
+    let e = team.employer();
+    let at = |k: usize| crate::world::staff::standing_at(w, k, e);
+    let rep = at(c);
     let me = makeup::your_coach(w);
     if let (Role::OffensiveCoordinator | Role::DefensiveCoordinator, Some(side)) = (role, role.offense()) {
         let up = facts::assistants(w, team)
@@ -494,9 +508,9 @@ fn your_way_out(w: &World, c: usize, role: Role, team: Team, f: &mut Vec<Factor>
                 k != c
                     && Some(k) != me
                     && matches!(r, Role::PositionCoach(g) if g != Group::Specialists && g.offense() == side)
-                    && w.coaches[k].reputation >= rep
+                    && at(k) >= rep
             })
-            .max_by(|a, b| w.coaches[a.0].reputation.total_cmp(&w.coaches[b.0].reputation).then(b.0.cmp(&a.0)));
+            .max_by(|a, b| at(a.0).total_cmp(&at(b.0)).then(b.0.cmp(&a.0)));
         if let Some((k, _)) = up {
             push(
                 f,
@@ -510,14 +524,16 @@ fn your_way_out(w: &World, c: usize, role: Role, team: Team, f: &mut Vec<Factor>
             );
         }
     }
-    if free_coaches(w, role, rep) >= FREE_MANY {
+    if free_coaches(w, role, rep, e) >= FREE_MANY {
         push(f, Part::YourWayOut, -FREE_BY, "good coaches who've done your job are out of work and looking");
     }
 }
 
-/// Coaches out of work and free to hire, at this reputation or better, who
-/// have done this job or a bigger one.
-pub(super) fn free_coaches(w: &World, role: Role, rep: f64) -> usize {
+/// Coaches out of work and free to hire, at this standing or better, who
+/// have done this job or a bigger one: each man's standing as the people
+/// at `e` see him (coach standing reads the résumé).
+pub(super) fn free_coaches(w: &World, role: Role, rep: f64, e: Employer) -> usize {
+    let at = |k: usize| crate::world::staff::standing_at(w, k, e);
     let rung = |r: Role| match r {
         Role::HeadCoach => 0,
         Role::OffensiveCoordinator | Role::DefensiveCoordinator => 1,
@@ -525,13 +541,14 @@ pub(super) fn free_coaches(w: &World, role: Role, rep: f64) -> usize {
     };
     w.coaches
         .iter()
-        .filter(|x| {
+        .enumerate()
+        .filter(|&(k, x)| {
             x.job.is_none()
                 && !x.retired
                 && x.junior_now().is_none()
                 && x.show_cause.is_none_or(|y| y < w.year)
-                && x.reputation >= rep
                 && x.history.last().is_some_and(|s| rung(s.role) <= rung(role))
+                && at(k) >= rep
         })
         .count()
 }
@@ -704,15 +721,23 @@ impl Leverage {
     /// How he carries himself, by his hand and whether the stake is on the
     /// line now, coloured by his makeup (never what his hand is).
     pub fn stance(&self, m: &Makeup) -> String {
-        if press::is(self) {
-            return press::stance(self, m);
-        }
+        // A stake that isn't his job or standing with you has its own
+        // stance by what it is to him (lane LV9): a draft prospect is after
+        // his spot, not playing for you.
         match self.frame {
             Frame::Job => {}
             Frame::After => return self.after(m),
             Frame::Holds => return holds(self.hand).to_string(),
             Frame::Peer => return peer(self.hand).to_string(),
             Frame::Rules => return RULES.to_string(),
+        }
+        // A player carries himself as a player: his play and his choices,
+        // never a coach's deal (lane LV2).
+        if matches!(self.him, Them::Player(_)) {
+            return player::stance(self, m);
+        }
+        if press::is(self) {
+            return press::stance(self, m);
         }
         let base = match (self.on_the_line, self.hand) {
             (true, Hand::Weak) => {
@@ -857,19 +882,25 @@ const RULES: &str = "This is the rules' call, not his and not yours alone: you e
 /// his pride, his job, his career or his scheme while his case is weak, or
 /// even with something in it against him; a doubt on what he just told you
 /// while his case is weak and his job is on the line; his job named as on
-/// the line while it truly is. A challenge his numbers don't back (a man
-/// with no record here has nothing to back it), and any insult, stays as
-/// the ear heard it.
+/// the line while it truly is. A player's work is also his role and his
+/// draft, and his role is his job (lane LV2). A challenge his numbers
+/// don't back (a man with no record here has nothing to back it), and any
+/// insult, stays as the ear heard it.
 pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
     let Some(l) = lev.filter(|l| l.him == h.on && l.case != Hand::Strong) else { return h.clone() };
     let backed = l.case == Hand::Weak || l.factors.iter().any(|x| x.part == Part::Case && x.by < 0.0);
     let want = |k: u8| wants.get(k as usize).map(|x| x.kind);
+    let player = matches!(l.him, Them::Player(_));
     let work = match h.item {
         Item::Pride => true,
-        Item::Want(k) => matches!(want(k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme)),
+        Item::Want(k) => {
+            matches!(want(k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme))
+                || player && matches!(want(k), Some(WantKind::Role | WantKind::Draft))
+        }
         _ => false,
     };
-    let job = matches!(h.item, Item::Want(k) if want(k) == Some(WantKind::Security));
+    let job = matches!(h.item, Item::Want(k)
+        if want(k) == Some(WantKind::Security) || player && want(k) == Some(WantKind::Role));
     let fair = match h.how {
         How::Doubted if h.item == Item::HisWord => l.case == Hand::Weak && l.on_the_line,
         How::Doubted | How::Stung => work && backed,

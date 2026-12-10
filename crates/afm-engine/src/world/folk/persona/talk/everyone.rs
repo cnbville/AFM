@@ -55,6 +55,7 @@ use crate::world::folk::claims::{rooms, words};
 use crate::world::folk::scene::{Kind as SceneKind, Scene};
 use crate::world::folk::{Team, facts, staffing};
 use crate::world::people::{self, Dept, Staffer};
+use crate::world::staff::standing_at;
 
 // ---------------------------------------------------------------------------
 // Sizes, all proposed, not confirmed.
@@ -75,8 +76,8 @@ pub const ROOM_BY: f32 = 0.25;
 /// A junior up for a full-time job on the staff he works on: he knows the
 /// system and the players.
 pub const SYSTEM_BY: f32 = 0.5;
-/// A coach's name against yours (reputation, 1-20): this far apart counts
-/// 0.5, `NAME_FAR` 1.
+/// A coach's name against yours (standing, 1-20, as one reader sees you
+/// both): this far apart counts 0.5, `NAME_FAR` 1.
 pub const NAME_OFF: f64 = 2.0;
 pub const NAME_FAR: f64 = 4.0;
 pub const NAME_BY: f32 = 0.5;
@@ -204,8 +205,8 @@ fn record_by(wins: u32, losses: u32) -> f32 {
     }
 }
 
-/// A name's weight against another's (reputation, 1-20): plus when his is
-/// bigger.
+/// A name's weight against another's (standing, 1-20, read by the same
+/// eyes): plus when his is bigger.
 fn name_by(his: f64, other: f64) -> f32 {
     let d = his - other;
     if d.abs() >= NAME_FAR {
@@ -258,7 +259,8 @@ fn junior(w: &World, s: Option<&Scene>, c: usize) -> Option<Leverage> {
     let mut f = Vec::new();
     if let Some(role) = promo {
         push(&mut f, Part::Case, SYSTEM_BY, "you know his system and his players already");
-        if free_coaches(w, role, co.reputation) >= FREE_MANY {
+        let e = team.employer();
+        if free_coaches(w, role, standing_at(w, c, e), e) >= FREE_MANY {
             push(&mut f, Part::YourWayOut, -FREE_BY, "good coaches who've done this job are out of work and looking");
         }
     }
@@ -276,7 +278,7 @@ fn junior(w: &World, s: Option<&Scene>, c: usize) -> Option<Leverage> {
             push(&mut f, Part::Case, -ROOM_BY, "the room you help with hasn't grown the way it should");
         }
     }
-    // His name among his level's young coaches.
+    // His name among his level's young coaches, as the trade sees them.
     let level_of = |e: Employer| matches!(e, Employer::Nfl(_));
     let mine = level_of(j.employer);
     let peers: Vec<f64> = w
@@ -336,7 +338,8 @@ fn colleague(w: &World, c: usize) -> Option<Leverage> {
     if let Some(job) = co.job {
         his_record(w, c, team, job.role, &mut f, false);
     }
-    let by = name_by(co.reputation, w.coaches[me].reputation);
+    let e = team.employer();
+    let by = name_by(standing_at(w, c, e), standing_at(w, me, e));
     if by > 0.0 {
         push(&mut f, Part::Say, by, "your name in the game is bigger than his, and the head coach knows it");
     } else if by < 0.0 {
@@ -632,7 +635,8 @@ fn candidate(w: &World, s: Option<&Scene>, c: usize) -> Option<Leverage> {
     if openings(w, role, seat) >= OPEN_MANY {
         push(&mut f, Part::WayOut, OPEN_BY, "jobs like this one are open at other schools right now");
     }
-    if free_coaches(w, role, co.reputation) >= FREE_MANY {
+    let e = seat.employer();
+    if free_coaches(w, role, standing_at(w, c, e), e) >= FREE_MANY {
         push(&mut f, Part::YourWayOut, -FREE_BY, "good coaches who've done this job are out of work and looking");
     }
     let to_camp = w.today.days_to(w.dates.fall_camp);
@@ -704,7 +708,11 @@ fn peer(w: &World, c: usize) -> Option<Leverage> {
             );
         }
     }
-    let by = name_by(co.reputation, w.coaches[me].reputation);
+    // Both names as his level sees them (his job, or the last he had).
+    let by = match co.job.map(|j| j.employer).or_else(|| co.history.last().map(|x| x.employer)) {
+        Some(e) => name_by(standing_at(w, c, e), standing_at(w, me, e)),
+        None => name_by(co.reputation, w.coaches[me].reputation),
+    };
     if by > 0.0 {
         push(&mut f, Part::Say, by, "your name in the game is bigger than his");
     } else if by < 0.0 {
@@ -1042,7 +1050,8 @@ fn hiring(w: &World, him: Them, r: CastRef) -> Option<Leverage> {
     let me = makeup::your_coach(w)?;
     let you = &w.coaches[me];
     let mut f = Vec::new();
-    if free_coaches(w, Role::HeadCoach, you.reputation) >= FREE_MANY {
+    let e = r.team.employer();
+    if free_coaches(w, Role::HeadCoach, standing_at(w, me, e), e) >= FREE_MANY {
         push(&mut f, Part::WayOut, FREE_BY, "good head coaches are out of work and looking");
     }
     match you.job {
