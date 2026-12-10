@@ -259,12 +259,13 @@ fn keeping_pays_more_from_a_doubter_and_breaking_costs_by_what_he_counted_on() {
     assert!((promise::broken_scale(0.0001, 1.0) - 0.4).abs() < 1e-3, "never believed: 40%");
     assert!((promise::broken_scale(1.0, 1.0) - 1.0).abs() < 1e-6, "counted on it: all of it");
     assert!((promise::broken_scale(1.0, 0.5) - 0.5).abs() < 1e-6, "half the games: half");
-    // Through the day's check: a contract talk you never held, from a man
-    // who half believed it.
+    // Through the day's check: your word on a skill project you never
+    // started, from a man who half believed it. (A college man's money
+    // promise is next season's pay since lane PW3, `tests::built_promises`.)
     let (mut w, _, v) = room(1);
     let i = v[0];
     let who = id(&w, i);
-    talks::promise(&mut w, PromiseTo::Player(who), PromiseKind::Contract, 0);
+    talks::promise(&mut w, PromiseTo::Player(who), PromiseKind::Work(0), 0);
     let k = w.folk.promises.len() - 1;
     w.folk.promises[k].belief = 0.5;
     w.folk.promises[k].due = w.today;
@@ -384,7 +385,12 @@ fn a_lie_he_sees_costs_by_how_far_he_believed_you() {
         &mut w,
         crate::world::folk::claims::truth::Lie {
             to: PromiseTo::Player(who),
-            fact: crate::world::folk::claims::Stated { kind: "nil".into(), about: Some(who), value: "1".into() },
+            fact: crate::world::folk::claims::Stated {
+                want: None,
+                kind: "nil".into(),
+                about: Some(who),
+                value: "1".into(),
+            },
             said: today,
             sees: today,
             seen: false,

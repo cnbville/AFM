@@ -67,19 +67,18 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR5 and NR7 (2026-12-10), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR3, NR5 and NR7 (2026-12-10), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| NR3 | Your coaching tree brings names from across the country | Not started | Nothing (DL1 built) |
-| NR2 | The national power schools | Not started | NR wave 2 |
-| NR4 | Junior college and prep school coaches | Not started | NR wave 2 |
-| NR6 | 7-on-7 directors and trainers on the national circuit | Not started | NR wave 2 |
-| NR8 | The national convention and clinics | Not started | NR wave 2 |
-| NR9 | Your camp draws by your name | Not started | NR wave 2 |
-| NR10 | Satellite camps | Not started | NR wave 2 |
-| NR11 | The open combine circuit | Not started | NR wave 2 |
-| NR12 | Track meets and basketball circuits | Not started | NR wave 2 |
+| NR2 | The national power schools | Not started | Nothing (NR wave 2 built) |
+| NR4 | Junior college and prep school coaches | Not started | Nothing (NR wave 2 built) |
+| NR6 | 7-on-7 directors and trainers on the national circuit | Not started | Nothing (NR wave 2 built) |
+| NR8 | The national convention and clinics | Not started | Nothing (NR wave 2 built) |
+| NR9 | Your camp draws by your name | Not started | Nothing (NR wave 2 built) |
+| NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
+| NR11 | The open combine circuit | Not started | Nothing (NR wave 2 built) |
+| NR12 | Track meets and basketball circuits | Not started | Nothing (NR wave 2 built) |
 | NR15 | Every AI staff on the same channels, with one world measure | Not started | NR1-NR12, with DL6 |
 
 ## 5. Coordinator-grade game planning (GP)
@@ -118,7 +117,7 @@ Agreed 2026-12-08 ("don't ask what real life answers"), one entry per thread; re
 |---|---|---|
 | L1 NFL structure | Too few undrafted players (27.9%, real 40.8%); games missed at a quarter of real; few players re-sign before free agency; good veterans left unsigned at the cutdown | GM tenure and drafts #920, owners #933; champions repeating traced 2026-12-10 (item 11 below) |
 | L2 College structure | Group of 5 schools all spend about the same; FBS champions concentrate over a decade; the Heisman and MVP go to quarterbacks half as often as real; quarterbacks as first picks | Prestige drift PR 935 |
-| L4 Roster calls | NFL clubs' draft doesn't read the coaches' calls; a roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917, spring releases #949 |
+| L4 Roster calls | A roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917, spring releases #949, draft #979 |
 | L5 Talks | "I'll show you the film" fails on a call; "he gives you nothing" under a warm reply; no voicemail; a recruit's leverage reaches only his tone; a guarded recruit tells wants in a typed talk; booster lines name people who don't exist; the position coach in his room doesn't speak; the high school holdover room is empty; the old interview never names a candidate's scheme; a candidate takes less than his own number; a man who said he'll enter the portal reads at the base rate | Every question answered #925 |
 | L6 Screens | "Asking for you" shows nothing; columns can't be sorted; the 400-row cap; Ground's counts show late; Go to chips ignore your seat; agent desk names are plain; no one number helper; class clashes; team abbreviations | #916, #931, plans that land later #959 |
 | L7 Memory and size | The autosave reads the whole world; resident memory 0.4 GB over the heap; retired careers kept whole | Bonds store #932; updates PR 940 |
@@ -185,10 +184,9 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| In-state searches | Coaching searches weigh coaches already in the state, sized to real FBS head coach hires (8.4% from another school in the same state; the world 4.3%), measured with `family_check` on a new seed | Not started | Nothing |
 | Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Not started | Nothing |
-| Searches that read interest | Every college and NFL search reads each man's likely interest before it calls him and skips a clear step down unless his seat is hot or he is out of work; a head job's short list draws from the men it is a step up for. Agreed 2026-12-10 (`docs/trials/sitting-head-coaches.md`). Measured with `family_check` on seed 529 against real (49% of new FBS head coaches were head coaches) | Not started | The offer bar; not beside in-state searches |
-| The offer bar | A smooth fall in place of the cliff at a pull of 0.03 in `staff::weigh_offer`, measured on a world | Not started | Not beside in-state searches |
+| Searches that read interest | Every college and NFL search reads each man's likely interest before it calls him and skips a clear step down unless his seat is hot or he is out of work; a head job's short list draws from the men it is a step up for. Agreed 2026-12-10 (`docs/trials/sitting-head-coaches.md`). Measured with `family_check` on seed 529 against real (49% of new FBS head coaches were head coaches) | Not started | The offer bar (in-state searches merged 2026-12-10, `docs/trials/in-state-searches.md`) |
+| The offer bar | A smooth fall in place of the cliff at a pull of 0.03 in `staff::weigh_offer`, measured on a world | Not started | Nothing (in-state searches merged 2026-12-10) |
 
 ## 11. Draft and recruiting items
 

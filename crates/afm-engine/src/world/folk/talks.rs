@@ -457,7 +457,11 @@ pub fn promise(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8) {
     };
     w.folk.promises.retain(|p| !(p.to == to && p.kind == kind && p.kept.is_none()));
     let team = Team::seat(w);
-    w.folk.promises.push(Promise { made: today, due, who, team, ..Promise::blank(to, kind) });
+    // A college man's money promise keeps what the school pays him now, its
+    // mark for next season (custom promises lane PW3).
+    let shape =
+        if kind == PromiseKind::Contract { super::parts::built::money_shape(w, to).map(Box::new) } else { None };
+    w.folk.promises.push(Promise { made: today, due, who, team, shape, ..Promise::blank(to, kind) });
     if w.folk.promises.len() > 120
         && let Some(k) = w.folk.promises.iter().position(|p| p.kept.is_some())
     {
@@ -534,6 +538,13 @@ fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
             let e = end(w);
             if e > today.add(14) { e } else { e.add(365) }
         }
+        // A college man's money: what the school pays him in the money year
+        // after next July (custom promises lane PW3), the day after it
+        // starts. A pro's contract talk: 150 days.
+        PromiseKind::Contract if matches!(Team::seat(w), Some(Team::College(_))) => {
+            let d = w.dates.money_year;
+            (if d > today { d } else { d.add(365) }).add(1)
+        }
         PromiseKind::Contract => today.add(150),
         PromiseKind::Stay | PromiseKind::Raise => today.add(330),
         PromiseKind::Booster(_) => end(w).max(today.add(60)),
@@ -575,23 +586,14 @@ pub fn check_promises(w: &mut World, d: Date) {
         })
         .collect();
     for k in due {
+        // Every built kind is judged through the catalogue's one door
+        // (custom promises lane PW3): a promise of his place he left on his
+        // own lapses quietly, one your club cut or traded him on is broken,
+        // the rest by their fact's reader.
         let p = w.folk.promises[k].clone();
-        // A promise of his place lapses, quietly, once he left on his own.
-        if lapsed(w, &p) {
-            w.folk.promises[k].kept = Some(true);
-            w.folk.promises[k].released = true;
-            continue;
+        if let Some(verdict) = super::parts::built::verdict(w, &p, d) {
+            land(w, k, verdict, d);
         }
-        // A pro your club cut or traded: broken, whatever his games with
-        // you said.
-        let verdict = if sent_away(w, &p) {
-            super::promise::Verdict::Broken(1.0)
-        } else {
-            super::promise::judge(w, &p).unwrap_or_else(|| {
-                if kept(w, &p) { super::promise::Verdict::Kept } else { super::promise::Verdict::Broken(1.0) }
-            })
-        };
-        land(w, k, verdict, d);
     }
 }
 
@@ -823,90 +825,10 @@ fn settle(
     }
 }
 
+/// Whether a built promise holds today, as he sees it: read off its fact
+/// in the catalogue (custom promises lane PW3, `parts::built::now`).
 pub(crate) fn kept(w: &World, p: &Promise) -> bool {
-    // You're still at the team where you said you'd stay (`job_taken`
-    // judges it the day you start somewhere else).
-    let stayed = |w: &World| match p.team {
-        Some(t) => Team::seat(w) == Some(t),
-        None => w.folk.mine.since.is_some_and(|s| s <= p.made),
-    };
-    match (p.to, p.kind) {
-        (PromiseTo::Player(id), kind) => {
-            let Some(i) = super::person(w, id) else { return true };
-            let pp = &w.people[i];
-            if pp.stage == Stage::Done {
-                return true;
-            }
-            // What he sees, never your chart (the promises design, section 2).
-            let here = Team::seat(w).is_some_and(|t| t.roster(w).contains(&i));
-            match kind {
-                PromiseKind::Start => super::seen::starter(w, i),
-                PromiseKind::Snaps | PromiseKind::Touches => {
-                    super::seen::starter(w, i) || super::promise::share_now(w, i) >= super::promise::ROLE_SHARE
-                }
-                PromiseKind::Position(pos) => here && pp.player.position as u8 == pos,
-                PromiseKind::Place(r) => {
-                    // His place as he sees it: 0 a starter, 1 a real role,
-                    // 2 any other place on the team.
-                    let seen = if super::seen::starter(w, i) {
-                        0
-                    } else if super::promise::share_now(w, i) >= super::promise::ROLE_SHARE {
-                        1
-                    } else {
-                        2
-                    };
-                    here && (r >= 2 || seen <= r)
-                }
-                PromiseKind::Join(r) => {
-                    let mine = Team::seat(w).and_then(|t| match t {
-                        Team::College(c) => Some(c as u32),
-                        _ => None,
-                    });
-                    let line = w
-                        .tallies
-                        .players
-                        .get(crate::world::tally::Level::College, id)
-                        .filter(|s| Some(s.team) == mine && w.tallies.season == w.dates.season);
-                    let (games, starts) = line.map_or((0, 0), |s| (s.games, s.starts));
-                    here && if r == 0 {
-                        starts > 0 || super::seen::with_the_ones(w, id)
-                    } else {
-                        games >= 8 || starts >= 3
-                    }
-                }
-                PromiseKind::Recruit(k, pos) => {
-                    let mine = Team::seat(w).and_then(|t| match t {
-                        Team::College(c) => Some(c as u32),
-                        _ => None,
-                    });
-                    let line = w
-                        .tallies
-                        .players
-                        .get(crate::world::tally::Level::College, id)
-                        .filter(|s| Some(s.team) == mine && w.tallies.season == w.dates.season);
-                    let (games, starts) = line.map_or((0, 0), |s| (s.games, s.starts));
-                    here && super::pledge::kept(w, i, k, pos, games as u32, starts as u32)
-                }
-                PromiseKind::Contract => {
-                    pp.pro.as_ref().and_then(|c| c.contract.as_ref()).is_some_and(|k| {
-                        k.signed >= w.year && k.signed > p.made.year() - 1 && p.made.days_to(w.today) > 0
-                    })
-                }
-                PromiseKind::Stay => stayed(w),
-                PromiseKind::Draft(r) => draft_call(w, i, r, p.made) == DraftCall::Kept,
-                PromiseKind::Help(pos) => help_kept(w, pos),
-                PromiseKind::Captain => {
-                    here && Team::seat(w).is_some_and(|t| super::takeover::captains_of(w, t).contains(&i))
-                }
-                PromiseKind::Work(k) => here && work_kept(w, id, k),
-                _ => true,
-            }
-        }
-        (_, PromiseKind::Stay) => stayed(w),
-        (_, PromiseKind::Booster(want)) => super::backers::kept(w, p.to, p.made, want),
-        (PromiseTo::Coach(c), PromiseKind::Raise) => w.folk.staff.raised_since(c, p.made),
-        _ => true,
-    }
+    super::parts::built::now(w, p)
 }
 
 /// A promise to a player of his place on your team: the kinds that end

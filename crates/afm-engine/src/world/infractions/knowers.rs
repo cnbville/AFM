@@ -25,9 +25,12 @@
 //!   investigation at the place for a year, and while it's on everyone there
 //!   talks more, to the investigators.
 //!
-//! A lead is not a case: your office (IF4), the college case (IF5), the
-//! associations (IF7) and the league office (IF8) take leads on. Until then
-//! only the NCAA's booster case reads them (`ncaa::enforcement`): a lead on
+//! A lead is not a case. A lead to a compliance office is heard there (lane
+//! IF4, `office::hear`): reported to the body, sat on, or at your place
+//! waiting for you; the office also finds some acts itself, as a fifth eye
+//! (`office::sees`). The college case (IF5), the associations (IF7) and the
+//! league office (IF8) take leads on. Until then only the NCAA's booster
+//! case reads them (`ncaa::enforcement`): a lead on
 //! a payment to a recruit that the NCAA takes up opens it, in place of the
 //! old yearly roll. A ghost
 //! transfer from February 2026 is on the portal's record, so it always comes
@@ -686,18 +689,18 @@ const INQUIRY_DAYS: i32 = 365;
 
 /// The places with an investigation on today: a lead on a Level I or II
 /// break a body took up (to the body, a rival, the press, a record or the
-/// law; the office's own wait for lane IF4) starts one for a year, and the
+/// law, or the school's own report, `Lead::to_body`) starts one for a year, and the
 /// leads it turns up don't stretch it; or a case opened there in the last
 /// two years and not yet decided. A Level III slip is handled on paper, with
 /// nobody interviewed.
 fn investigated(w: &World, today: Date) -> HashSet<Org> {
     let mut start: HashMap<Org, Date> = HashMap::new();
     for (n, l) in w.infractions.leads.iter().enumerate() {
-        if l.channel == Channel::Office || l.day > today {
+        if !l.to_body() || l.day > today {
             continue;
         }
         let a = &w.infractions.acts[l.act as usize];
-        if book::rule(a.rule).weight == Weight::Minor {
+        if super::office::level_three(a) {
             continue;
         }
         let at = a.at;
@@ -792,6 +795,10 @@ pub(crate) fn month(w: &mut World) {
                 }
                 u -= pm;
             }
+            // Then the place's own compliance office (lane IF4).
+            if seen.is_none() && u < monthly(super::office::sees(w, a)) {
+                seen = Some(Channel::Office);
+            }
             if let Some(c) = seen {
                 found.push((k as u32, c, None));
                 continue;
@@ -813,7 +820,12 @@ pub(crate) fn month(w: &mut World) {
                     continue;
                 }
                 if u < (r * lean(part, a.willful, &makeup_of(w, p))).min(MONTH_MOST) {
-                    let c = channel(a, part, t, exposed, key_uniform(s ^ 0x3 ^ key_of(p), kk));
+                    let mut c = channel(a, part, t, exposed, key_uniform(s ^ 0x3 ^ key_of(p), kk));
+                    // The compliance director who knew of it is the office:
+                    // overruled, he goes to the body.
+                    if c == Channel::Office && matches!(p, Party::Aide(_, Aide::Compliance)) && part == Part::Knew {
+                        c = Channel::Knower;
+                    }
                     found.push((k as u32, c, Some((p, part))));
                     break;
                 }
@@ -830,8 +842,18 @@ pub(crate) fn month(w: &mut World) {
 /// of a serious break at an FBS program or an NFL club is news.
 pub fn lead(w: &mut World, k: u32, channel: Channel, who: Option<(Party, Part)>) {
     let day = w.today;
-    w.infractions.leads.push(Lead { act: k, day, channel, teller: who.map(|x| x.0), part: who.map(|x| x.1) });
+    w.infractions.leads.push(Lead {
+        act: k,
+        day,
+        channel,
+        teller: who.map(|x| x.0),
+        part: who.map(|x| x.1),
+        office: None,
+    });
     w.infractions.acts[k as usize].out = Some(channel);
+    if channel == Channel::Office {
+        super::office::hear(w, w.infractions.leads.len() - 1);
+    }
     if channel == Channel::Press
         && let Some((level, prog, text)) = report(w, &w.infractions.acts[k as usize])
     {
