@@ -271,7 +271,7 @@ pub fn pay_now(w: &World, c: usize) -> f64 {
             let base = crate::world::staff::salary(w, j.employer, j.role);
             match (j.role, co.contract) {
                 (Role::HeadCoach, Some(k)) => k.salary,
-                _ => base * (0.8 + 0.4 * co.reputation / 20.0),
+                _ => base * (0.8 + 0.4 * crate::world::staff::standing_at(w, c, j.employer) / 20.0),
             }
         }
         (None, Some(_)) => super::staffing::junior_salary(w, c).unwrap_or(0.0),
@@ -287,7 +287,8 @@ pub fn ask(w: &World, c: usize, role: Role) -> f64 {
     let co = &w.coaches[c];
     let base = crate::world::staff::salary(w, team.employer(), role);
     let employed = co.job.is_some();
-    let mut a = base * (0.85 + 0.35 * co.reputation / 20.0) * if employed { 1.15 } else { 0.95 };
+    let rep = crate::world::staff::standing_at(w, c, team.employer());
+    let mut a = base * (0.85 + 0.35 * rep / 20.0) * if employed { 1.15 } else { 0.95 };
     let now = pay_now(w, c);
     if employed && step(w, c, role, 0) < 0.15 {
         a = a.max(now * 1.05);
@@ -624,7 +625,9 @@ fn counter(w: &mut World, c: usize, role: Role, t: &Terms) -> Option<(f64, f32, 
     // can pay, no longer 1.2 times the job's line.
     let top = crate::world::staff::pay::keep_top(w, c);
     let now = pay_now(w, c);
-    let rated = co.reputation >= 12.0 || co.units.iter().any(|u| u.seasons >= 6.0 && u.growth_read() >= 0.5);
+    // As his own school sees him.
+    let standing = |k: usize| crate::world::staff::standing_at(w, k, job.employer);
+    let rated = standing(c) >= 12.0 || co.units.iter().any(|u| u.seasons >= 6.0 && u.growth_read() >= 0.5);
     let side_coord = match job.role {
         Role::PositionCoach(g) if g != Group::Specialists => {
             if g.offense() {
@@ -636,7 +639,7 @@ fn counter(w: &mut World, c: usize, role: Role, t: &Terms) -> Option<(f64, f32, 
         _ => None,
     };
     let coord_open = matches!(job.role, Role::PositionCoach(g) if g != Group::Specialists) && side_coord.is_none();
-    let close = coord_open || side_coord.is_some_and(|k| w.coaches[k].age >= 63 || w.coaches[k].reputation >= 14.0);
+    let close = coord_open || side_coord.is_some_and(|k| w.coaches[k].age >= 63 || standing(k) >= 14.0);
     let first = job.since >= crate::world::staff::cycle_year(w);
     let chance = (if rated {
         0.7
