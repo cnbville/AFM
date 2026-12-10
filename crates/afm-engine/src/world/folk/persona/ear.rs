@@ -282,6 +282,11 @@ pub enum How {
     /// going to break records for us"): a commitment he weighs by how much
     /// he believes you (agreed 2026-11-15; `talk::hits::stake_belief`).
     Staked,
+    /// A fair challenge: a doubt or a sting on his work, or his job named
+    /// as on the line, that his own numbers back (leverage lane LV1,
+    /// `talk::leverage::judge`). Set by the game, never by the ear: it costs
+    /// no trust, and it hits home.
+    Pressed,
 }
 
 /// One hit: which real item, how, and on whom in the room.
@@ -443,6 +448,11 @@ pub enum Landing {
     /// why, and it made up a reason (Cain 2026-11-22: "I'm a junior, so the
     /// freshman talk doesn't fit me").
     Covered,
+    /// A fair challenge his own numbers back (`How::Pressed`): he can't
+    /// argue it, so he owns it (leverage lane LV1). Before, a fair question
+    /// to a coordinator whose defense gave up 38 a game read "it didn't
+    /// land" (Cain 2026-12-09).
+    Home,
 }
 
 impl Landing {
@@ -459,6 +469,7 @@ impl Landing {
             Landing::Spent => "you've made your case for today".into(),
             Landing::Unbacked => "nothing of yours backs that up".into(),
             Landing::Covered => format!("your case already gave {object} that"),
+            Landing::Home => "it hit home".into(),
         }
     }
 

@@ -468,6 +468,9 @@ pub(crate) fn after_draft(w: &mut crate::world::World, board: &[(usize, u32)], t
     // The desks' grades of every club's class, and the classes from three
     // drafts and four signing days ago looked at again (lane DL10).
     grades::after_draft(w);
+    // Each program's record with the kids the world rated low, and the
+    // press on the one that keeps finding them (lane DL9).
+    crate::world::developer::after_draft(w);
     // The draft side's settling (lane N5e): what each club's word came to,
     // and the men who thought you'd take them.
     crate::world::folk::persona::draft::after_draft(w);

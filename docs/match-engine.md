@@ -4572,6 +4572,29 @@ Where the clock goes (`AFM_BUDGET=1`): a game has 117.8 snaps and 17.9 kicks. Af
 
 The high school gaps it found are in `GAPS.md`: the kicks and returns, the return and defensive scores, field goal tries and punts, the pass share, the plays a game, fumbles, sacks and blocked kicks.
 
+## Zone defenders fight for the receiver too (engine gaps item 23 of 2026-12-08, 2026-12-09)
+
+The cause: the defense's holding, illegal contact and illegal use of hands all came from one hand fight, and only a man defender on his own man ran it (`game/scrimmage.rs`, `cover_inner`). Real defenders hold in zone too: a hook defender grabs a crosser going by, a flat defender shoves a receiver running into him, a matched corner rides a vertical. EG5 had sized the man fight on seed 1 to every scrimmage play's flags, so a man dropback flagged 2.4 times real and the league's total moved with its man share (accepted defensive holding 0.19 to 0.29 a team game over seeds 1-4).
+
+- One hand fight for man and zone (`hand_fight`): a zone defender with a route runner within 0.9 yards (`FIGHT_REACH`, the nearest one) in the same window (0.8-2.6 s, `fighting`) draws at the man defender's chance a tick, with the same reads (crew, Discipline, his body, his Hand Use for the face) and the same kinds. How often each coverage flags comes from how long its defenders spend on a receiver, not a number of its own.
+- Sized again (`HAND_FIGHT` 0.0113 to 0.0057) on the mean of the four seeds read at real's man share (41%), against nflverse 2023-25 with NGS's man and zone label on each dropback (the labels cover every dropback from 2023; before, most flagged plays have none). Proposed, not confirmed.
+- `match_check`'s EG5 read-out (`AFM_GAPS=1`) gives the hand fight's flags a play by coverage against real, the share against zone and on runs (`foul_counts`, `REAL_FIGHT`).
+
+`AFM_GAPS=1 match_check`, main 30c8afb against this, NFL the mean of seeds 1-4 at 2,000 games each, FBS and high school seed 1 at 2,000; flagged a dropback unless named:
+
+| | NFL main | NFL now | real NFL |
+|---|---|---|---|
+| man dropback: holding, contact, hands | 0.0329, 0.0126, 0.0082 | 0.0174, 0.0073, 0.0045 | 0.0182, 0.0082, 0.0029 |
+| zone dropback: holding, contact, hands | 0.0000 | 0.0063, 0.0014, 0.0012 | 0.0039, 0.0036, 0.0017 |
+| defensive holding flagged a team game (seed range) | 0.412 (0.33-0.51) | 0.375 (0.33-0.42) | 0.384 on dropbacks, 0.452 every play |
+| illegal contact flagged a team game | 0.157 | 0.126 | 0.177 (2021-25), 0.214 (2023-25) |
+| points a team game | 29.16 | 29.08 | 22.51 |
+| net pass yards a team game | 262.6 | 262.8 | 218.6 |
+
+FBS points 28.00 to 28.11 and accepted defensive holding 0.333 to 0.275 (its 10 yards with a first down); high school 22.82 to 22.50 and 0.214 to 0.170. Neither has illegal contact.
+
+Two things are still off (`GAPS.md`, "The defense never holds on runs, and zone's flags lean to holding"). Zone's flags are 70% holds and 15% contact (real 43% and 39%): its fights come mostly inside 5 yards, where only a hold or the hands are flagged. A second try read the kind from where the defender stood (a receiver getting by is grabbed, one running at him is shoved) and gave man coverage 0.025 contact a dropback (real 0.008), because the engine's man defender plays over the top of his man, so it was dropped: the kind needs the defender's technique (press, trail, a collision in zone), not his place. And the defense draws nothing on runs (real 15.5% of its holding).
+
 ## Ineligible downfield on play action: a line that shows the run (engine gaps item 24, 2026-12-09)
 
 Cain agreed on 2026-12-08 to raise ineligible downfield to real (engine gaps item 24 of that list). Sizes are proposed, not confirmed.

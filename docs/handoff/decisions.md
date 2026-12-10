@@ -551,7 +551,8 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
   3. Vague words ("we'll take care of him") are a promise of care: going plainly against them with no reason costs what a broken promise costs. A reason counts person by person: he, his family, the room and the trail each weigh it by what they can see and who they are, so a cut for his behavior, effort or no progress is "somewhat justified in her eyes even if the son doesn't agree". An unwritten "as long as you do your part" rides on every promise.
 - **Changes:** live talks' agreed item 9 (2026-11-14, `docs/design/live-talks-persona.md`): only a promise on a fact the world doesn't keep stays a talking point, counted on a list of missing facts; vague words now cost when you go against them.
 - **Builds on:** P1's belief and costs, the usage and season terms, P2's AI promises, where a promise stands (J5) and staff urgency's portal total. Talks that weigh what you say (40) owns arguments and this design owns promises; its ear lane PW2 comes after WA1.
-- **Proposed, not confirmed:** every size (how savvy a man is about what's likely, blame by who controls the fact, a good reason's 0.8 at most) and lanes PW1-PW5. Not built.
+- **Proposed, not confirmed:** every size (how savvy a man is about what's likely, blame by who controls the fact, a good reason's 0.8 at most) and lanes PW1-PW5.
+- **Built:** Cain's go 2026-12-09 23:08 UTC ("start with PW1-PW5"). PW1 built 2026-12-10 (`world/folk/parts/`; the picks taken for him in the spec's section 17, proposed, not confirmed). PW2-PW5 not built.
 
 ## 42. The developer's loop and national recruiting (thread "Gap test: rewarding the developer mindset", 2026-12-06)
 
@@ -588,6 +589,15 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Changes:** world topic 2 ("no consequences for powerhouses") and topic 8 (tampering "never punished"), both marked in `docs/design/world.md`; calendar topic 11's list (`docs/design/calendar.md`).
 - **Not asked (real life settles it):** every rule, step and penalty as the NCAA, the Commission, the state associations and the NFL run them in December 2026, head coach responsibility, show-cause effects, the AI on the same rules.
 - **Proposed, not confirmed:** every size (act rates, a knower's chance to tell, office sizes, the share never found, penalty sizes inside the real ranges), lanes IF0-IF9 and screens IS1-IS3. Not built.
+
+## 45. Leverage and respect in talks (thread "Make holdover coaches talk from weak leverage", 2026-12-09/10)
+
+- **Asked (Cain, 2026-12-09, 23:41 UTC),** after a holdover defensive coordinator (two seasons, the team 9-16, his defense 38 points a game, his deal ending) answered vaguely and told the new head coach he was judging the room wrong: "Any coach in this position should offer their first born to stay or at least give me a damn good reason". Spec: `docs/design/leverage.md`.
+- **Agreed:** the root ("people don't understand the position or the leverage they hold", 23:54 UTC). One shared leverage read every talk goes through, every kind of person in its own fresh thread after this lane merges, recruits and parents after WA1 ("1. agreed", 23:58 UTC). "make the leverage read exhaustive" (23:58 UTC). "make sure there is an innate tone of respect towards the HC while keeping it organic and natural, especially in NCAA unless the relationship is bordering 'nasty'" (2026-12-10, 00:01 UTC, edited 00:03).
+- **Changes:** a coach on trial no longer gets his record as "what you can point to" or the order to fight with reasons; a fair challenge on a man's work is no longer sized like a jab; the voice no longer argues every point put to it; live talks' "every person's own goals" (2026-11-15) keeps its stakes, with the case moved into the leverage read.
+- **Not asked (real life settles it):** what each kind of person holds (the spec's "Factors by kind"), that a weak hand owns its record and would take less to stay, that a fair question isn't an insult, that respect wears only when the relationship has.
+- **Proposed, not confirmed:** every size (the spec's "Sizes"), the respect bands by level and the trust for "nasty" (0.2), lanes LV2-LV9.
+- **Built** 2026-12-10: LV1 (the shared read, a coach on your staff, respect for every kind).
 
 ## Superseded decisions
 

@@ -467,11 +467,22 @@ impl Unit {
     }
 
     /// Puts him into a line's facts: `record` (the team's while he held the
-    /// job), `unit` (his unit's year in words) and `form=good|poor` when
-    /// there is a read. The tree sets `role` and `years` its own way.
+    /// job) with `winning=yes|no|even`, `unit` (his unit's year in words)
+    /// and `form=good|poor` when there is a read. The tree sets `role` and
+    /// `years` its own way. A losing record is never a line he stands on
+    /// (leverage lane LV1: "I've been the defensive coordinator for a team
+    /// that's 9-16. I'll stand on that.").
     pub fn fill(&self, f: &mut Facts) {
         if let Some(r) = self.record_words() {
             f.set("record", r);
+            f.set(
+                "winning",
+                match self.wins.cmp(&self.losses) {
+                    std::cmp::Ordering::Greater => "yes",
+                    std::cmp::Ordering::Less => "no",
+                    std::cmp::Ordering::Equal => "even",
+                },
+            );
         }
         if let Some(u) = self.unit_words() {
             f.set("unit", u);

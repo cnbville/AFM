@@ -840,6 +840,7 @@ fn how_word(h: How) -> &'static str {
         How::Flattered => "flattered",
         How::Threatened => "threatened",
         How::Staked => "backed",
+        How::Pressed => "pressed",
     }
 }
 

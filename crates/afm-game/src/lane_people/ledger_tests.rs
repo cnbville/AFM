@@ -228,3 +228,39 @@ fn a_clean_program_reads_behind_on_the_first_arrest_since() {
     let why = row["why"].as_str().unwrap();
     assert!(why.contains("a DUI arrest"), "the case that breaks it: {why}");
 }
+
+/// Promises in your own words (custom promises PW1): in a one-on-one the
+/// builder offers the facts that fit him, the card says how it's judged,
+/// giving your word puts your line and his answer in the meeting and the
+/// promise on the ledger with your words, and cutting him then names it
+/// on the confirm card.
+#[test]
+fn your_word_in_a_meeting_lands_on_the_ledger_and_a_cut_names_it() {
+    let (mut w, _, ids) = world(1);
+    let id = ids[0];
+    let sid = talks::start_talk_on(&mut w, id, talks::Topic::Subject(talks::Subject::Role)).unwrap();
+    let mut g = game_with(w);
+    let scene = ok(&mut g, "people_scene", json!({ "id": sid }));
+    assert_eq!(scene["promise"], true, "you can give him your word here");
+    let facts = ok(&mut g, "people_promise_facts", json!({ "id": sid }));
+    assert_eq!(facts["care"], true);
+    let roster = rows(&facts, "facts").into_iter().find(|f| f["key"] == "roster").expect("his place is a fact");
+    let words = "You've got a home here.";
+    let draft = json!({ "id": sid, "fact": roster["code"], "span": 0, "words": words });
+    let card = ok(&mut g, "people_promise_preview", draft.clone());
+    assert!(card["plain"].as_str().unwrap().contains("keeps his place"), "{card}");
+    assert!(!rows(&card, "judged").is_empty() && !rows(&card, "sees").is_empty());
+    let after = ok(&mut g, "people_promise_make", draft);
+    let lines = rows(&after, "lines");
+    assert!(lines.iter().any(|l| l["by"] == 1 && l["typed"] == words), "your line");
+    assert_eq!(lines.last().map(|l| l["by"].clone()), Some(json!(2)), "he answers");
+    let agenda = ok(&mut g, "people_agenda", json!({}));
+    let row = rows(&agenda, "promises").into_iter().find(|r| r["words"] == words).expect("on the ledger");
+    assert!(row["what"].as_str().unwrap().contains("keeps his place"));
+    // Cutting him asks first and names your word.
+    let no = g.call("college_cut", &json!({ "id": id })).unwrap_err();
+    let v: Value = serde_json::from_str(&no).unwrap();
+    let word = rows(&v["confirm"], "word");
+    assert_eq!(word.len(), 1, "{v}");
+    assert!(word[0].as_str().unwrap().contains("keeps his place"));
+}

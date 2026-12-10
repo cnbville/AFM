@@ -27,7 +27,7 @@ pub fn move_of(how: How) -> Move {
         How::Reassured | How::Flattered | How::Staked => Move::Praise,
         How::Respected => Move::Straight,
         How::Stung | How::Insulted => Move::Criticize,
-        How::Doubted => Move::Challenge,
+        How::Doubted | How::Pressed => Move::Challenge,
         How::Threatened => Move::Warn,
     }
 }
