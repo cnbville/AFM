@@ -366,12 +366,15 @@ fn the_ncaa_s_booster_case_opens_on_a_lead_that_holds_up() {
             })
             .collect()
     };
-    let progs = others(&w, 3);
-    let (a, b, c) = (progs[0], progs[1], progs[2]);
-    let (pa, pb, pc, pm) = (pay(&mut w, a), pay(&mut w, b), pay(&mut w, c), pay(&mut w, mine));
+    let progs = others(&w, 10);
+    let (a, b) = (progs[0], progs[1]);
+    let (pa, pb, pm) = (pay(&mut w, a), pay(&mut w, b), pay(&mut w, mine));
+    // Schools whose office hears of it: the head coach reports it or sits
+    // on it (lane IF4).
+    let pcs: Vec<(usize, Vec<u32>)> = progs[2..].iter().map(|&c| (c, pay(&mut w, c))).collect();
     // No lead, no case: nothing is found by a roll any more.
     ncaa::enforcement(&mut w);
-    assert!([a, b, c, mine].iter().all(|&j| inf::booster_cases(&w, j).count() == 0));
+    assert!(progs.iter().chain([&mine]).all(|&j| inf::booster_cases(&w, j).count() == 0));
     // A lead that dies opens nothing; one that holds opens the program's
     // case with its channel, every payment inside the limit in it.
     let elsewhere = inf::Act::new(&w, RuleId::ExtraBenefit, Org::Program(999_999), Party::Player(1));
@@ -387,9 +390,13 @@ fn the_ncaa_s_booster_case_opens_on_a_lead_that_holds_up() {
         w.infractions.leads[n].act = elsewhere;
     }
     held(&mut w, pa[0], Channel::Knower);
-    held(&mut w, pc[1], Channel::Office);
+    let c = pcs
+        .iter()
+        .find(|(_, pc)| held(&mut w, pc[1], Channel::Office).office == Some(inf::Verdict::Reported))
+        .map(|x| x.0)
+        .expect("a head coach who reports it");
     // Your own office's lead waits for you (lanes IF4 and IF6).
-    held(&mut w, pm[0], Channel::Office);
+    assert_eq!(held(&mut w, pm[0], Channel::Office).office, Some(inf::Verdict::Yours));
     ncaa::enforcement(&mut w);
     assert_eq!(inf::booster_cases(&w, b).count(), 0, "a rival's complaint that didn't hold");
     assert_eq!(inf::booster_cases(&w, mine).count(), 0, "your office waits for you");
@@ -471,8 +478,9 @@ fn knowers_and_leads_round_trip_and_an_older_file_reads() {
 /// knowers' pass. Nobody moves on here (no transfer, no staff change, no
 /// grudge), and an act has one to three knowers, so it reads well under the
 /// design's aim of about half of willful Level I and II acts out within four
-/// years (2026-12-10: 15%; a slip about four times in ten within a year).
-/// IF9's world measure sets the sizes (proposed, not confirmed).
+/// years (2026-12-10: 15%; a slip about four times in ten within a year;
+/// with lane IF4's offices watching and hearing, 25% and 55%). IF9's world
+/// measure sets the sizes (proposed, not confirmed).
 #[test]
 fn a_tiny_world_s_serious_acts_come_out_by_their_knowers() {
     let mut w = world("college");
