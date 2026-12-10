@@ -2572,6 +2572,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         }
 
         sim.advance();
+        // The block that sprang the run (developer's loop DL12): pure reads.
+        sim.spring_watch();
 
         // ---- the ball in the air
         if let Ball::Air { to, arrive, target, release, from, .. } = sim.ball
@@ -2922,6 +2924,17 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 FTN_SUMS[c * 6 + 5].fetch_add(1, o);
             }
             _ => {}
+        }
+    }
+    // Who drew a double team on the rush (developer's loop DL12): two
+    // blockers on him for 0.4 s or more in one pass block, as the line
+    // chart and ESPN count one.
+    for e in &sim.eng {
+        if e.pass && super::chart::Rep::tenths(e.doubled) >= super::chart::Rep::DOUBLE_TEAM {
+            let id = sim.agents[e.defender].id;
+            if !sim.notes.rush_doubles.contains(&id) {
+                sim.notes.rush_doubles.push(id);
+            }
         }
     }
     res.notes = std::mem::take(&mut sim.notes);
@@ -4919,11 +4932,14 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
                 }
                 sim.agents[d].vel = sim.agents[d].vel.scale(0.5);
                 sim.chip = None;
-                // The line chart keeps it (the promises on usage): it
-                // changes nothing in the play.
+                // The line chart and the play log keep it (the promises on
+                // usage, DL12's chips drawn): it changes nothing in the play.
                 let rid = sim.agents[d].id;
                 if let Some(r) = sim.notes.chart.as_mut().and_then(|c| c.rush.iter_mut().find(|r| r.id == rid)) {
                     r.flags |= super::chart::Rusher::CHIPPED;
+                }
+                if !sim.notes.chips.contains(&rid) {
+                    sim.notes.chips.push(rid);
                 }
                 if let Job::Route { release_delay, .. } = &mut sim.agents[i].job {
                     *release_delay = t + 0.15;

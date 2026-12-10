@@ -129,6 +129,15 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **The program's name:** a developer record by position (picks and starters from three stars or fewer). Recruits read it in the development part of a school's appeal. This is round 2's "developer reputation".
 - **The press** writes the program that keeps finding them.
 - **Your own job market and reputation as a coach** belong to Cain's new coach design (his rule: nothing built on the current coach system). DL9 hands it the finder record as an input.
+- **Built 2026-12-10** (`world/developer.rs`; `folk/claims/alumni.rs`, `first_offer`; `ground/finds.rs`, `calls_first`, `first_call`, `record`; `ground/word.rs`, `spread_words`; `ground/news.rs`, `Why::Finder`; `data/lines/developer.txt`; how it works in `docs/reference/how-it-works/recruiting.md`, "The developer record", "The pitch" and "The press", and `ground.md`, lane G4's finds and news order). The build's picks under the night proxy, proposed, not confirmed:
+  - **The line** is the find's: three stars at FBS, two below (`developer::line`), so a find and the record read the same kid as rated low.
+  - **Picks only, not starters.** At Group of 5 and FCS programs nearly every starter came in under the line, so a starters' count would read a program's level, not its staff's eye or teaching. The record is the round-weighted picks from at or under the line at each position group in ten drafts, against 12 (`FULL`) and the division's mean, so 0 is the level's typical program. Starters could join later as a share above the level's typical program.
+  - **Who reads it:** high school, prep and junior college recruits at that group, 0.25 of it on the development part (`READ`), in full at or under the school's line and at 0.3 above it (`ABOVE`). A transfer reads none yet.
+  - **"Nobody else offered"** is known only for men still in the world's people: the alumni list keeps no offers.
+  - **The first call:** a high school or prep coach, on a kid your find line still reads low, calls you first within your level with him on a keyed roll of name / (name + 8) (`FIRST_CALL_HALF`). It never lifts you past a staff a level closer to him. Only your seat keeps finds, so only you have a name as a finder.
+  - **The word:** every bloom travels from the kid's high school head coach, at the teller's points: his ties at half, the head coaches in his area your program knows at a quarter, every head coach there (up to 40) on a big bloom.
+  - **The press:** the day after each draft, at FBS and at the FCS, the program with the most such picks in five drafts, at least three.
+  - Not measured on a world: no world run was in the brief, so the sizes wait on a measure with Cain's cost yes.
 
 ### DL10: draft grades and looking back
 
@@ -151,6 +160,10 @@ Built 2026-12-06 (`world/scouting/grades.rs`; how it works in `docs/reference/ho
 - **On the screens:** the Data tab and the room show them. Pairs come from the play log: "McNeil's sacks against single blocks while Hutchinson was doubled."
 - **Stories:** DL8 can tell a unit's story from them.
 - **What it doesn't decide:** whether the engine pays for a unit is the value model's question; this lane only shows what happens on the field.
+- **Built 2026-12-10** (proxy picks, proposed, not confirmed): the play log keeps the blocker who sprang each designed run of 10 yards or more (`PlayRecord::sprung`, `Sim::spring_watch`) and each dropback's double teams (two blockers for 0.4 s or more, ESPN's count) and chips (`PlayRecord::doubles`, `chips`); counts only, every game plays the same (the engine's fingerprints match main's). Each man's game and season line keeps them (`StatLine::sprung`, `doubles`, `chips`), the Data section's position cards show them (sprung runs of 10+ and 20+; double-team and chip rates; pressure rate and sacks while a teammate drew the double) and the locker room's Groups tab gives each room its line ("Our receivers sprang 9 of Gibbs's 14 runs of 20 yards or more; St. Brown sprang 4."). How it works: `docs/reference/how-it-works/match-engine.md` ("The unlock") and `people.md` ("The locker room's unlock"). The picks:
+  - Who sprang it: not the man nearest the lane at the handoff, which would credit the point-of-attack block on almost every run and never the downfield block that makes 10 yards 20. It is the block on the last defender the runner went by within 3 yards, held in a live block or on the ground from a pancake (`SPRING_REACH`); a run with no such block is the back's own.
+  - The rooms read runs of 20+ once the team has 4, else 10+ (`UNLOCK_RUNS`); a rusher's double rate shows from 30 rushes (`UNLOCK_RUSHES`); the teammate named is the one with the most pressures without a double on him while the room's man was doubled.
+  - Stories: the fields are on every line for DL8's detectors; no unit story is told yet, since a new story changes the world's draws (`GAPS.md`).
 
 ### Away from home (problem 13)
 
