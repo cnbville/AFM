@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.870", date: "10 Dec", title: "A pressed button shows the game is working on it (UI lane L6) and 12 more",
+    notes: [
+      "High school players now change schools the way real ones do, so rosters shift every year and you can win or lose a kid in the summer.",
+      "A family that moves takes its son to the high school at its new home, sometimes in another state.",
+      "A player stuck behind a starter may leave for a nearby school where he would start, most often as a senior.",
+      "Strong programs pull good players by how good they are, not only the very best.",
+      "A starter may follow his old coach to a new school, and a suspended player may start over somewhere new.",
+      "Each state's transfer rule still decides who sits out.",
+    ],
+  },
+  {
     v: "0.2.852", date: "9 Dec", title: "The passer's movement under pressure: the step up, the slide and the break-out (the pocket lane) and 1 more",
     notes: [
       "Strip sacks now play out like real ones: the quarterback ends up buried under the man who sacked him, and the defense comes up with the ball about half the time.",

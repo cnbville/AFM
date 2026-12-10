@@ -55,6 +55,7 @@ fn lead(kid: u32, d: Date, claim: Option<u8>) -> Lead {
         height: None,
         forty: None,
         claim,
+        projected: false,
         news: Vec::new(),
         word: None,
         dropped: false,
