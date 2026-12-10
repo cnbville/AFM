@@ -1,0 +1,659 @@
+######## ROUND 6 12:11
+
+=== Q01 checks with data on the asked pages, and every off or far off one
+
+>>> select id, mark, round(world,3) w, round(real,3) r, unit, substr(title,1,64) title from checks where world is not null and (page in ('games','money','coaches','nfl','programs','world') or mark in ('off','far off')) order by page, id
+id | mark | w | r | unit | title
+S7.fbs_tenure_median | near | 4.0 | 4.0 | seasons | FBS head coach tenure (median, finished runs)
+S7.fbs_two_jobs | off | 18.336 | 30.2 | % | FBS head coaches who held two or more FBS head jobs
+S7.nfl_tenure_median | near | 3.0 | 3.0 | seasons | NFL head coach tenure (median, finished runs)
+S8.black_fbs_head_coaches | near | 11.029 | 11.9 | % | Black FBS head coaches
+S8.fbs_new_head_coaches | near | 17.109 | 17.6 | % | FBS programs with a new head coach a season
+S8.nfl_changes | near | 7.5 | 6.5 |  | NFL head coach changes a season
+G1.fbs_points | near | 28.37 | 26.969 | pts | FBS points a team game
+G1.fcs_points | off | 29.216 | 26.271 | pts | FCS points a team game
+G15.pythag_rmse | near | 0.086 | 0.08 | win share | How far FBS win shares miss the Pythagorean line
+G15.turnover_corr | no real | 0.464 |  | correlation | Turnover margin against win share, FBS seasons
+G17.cpoe_spread | no real | 6.203 |  | points | Spread of FBS QB completion % over expected
+G17.drop_rate | near | 5.505 | 5.0 | % | FBS wide receiver drop rate
+G17.qb_epa_spread | no real | 0.213 |  | EPA | Spread of FBS QB EPA per dropback (100+ dropbacks)
+G17.qb_stickiness | no real | 0.68 |  | correlation | Year-to-year correlation of FBS QB EPA per dropback
+G17.ypc_spread | no real | 0.913 |  | yards | Spread of FBS RB yards a carry (60+ carries)
+G19.flag_rate | no real | 0.69 |  | % | FBS book seasons flagged on any footprint metric
+G2.fbs_completion | near | 59.454 | 60.62 | % | FBS completion rate
+G2.fbs_pass_yards | near | 217.589 | 226.234 | yds | FBS passing yards a team game
+G2.fbs_plays | near | 68.183 | 66.573 |  | FBS plays a team game
+G2.fbs_rush_yards | off | 205.783 | 171.827 | yds | FBS rushing yards a team game
+G2.fbs_sacks | off | 2.266 | 1.997 |  | FBS sacks a team game
+G2.fbs_yards_per_attempt | near | 7.129 | 7.292 | yds | FBS passing yards an attempt
+G2.fbs_yards_per_carry | off | 5.794 | 5.122 | yds | FBS rushing yards a carry
+G20.fbs_season_0 | near | 5475.132 | 5967.0 | passing yards | FBS single-season record: passing yards
+G20.fbs_season_1 | near | 57.0 | 62.0 | passing TDs | FBS single-season record: passing TDs
+G20.fbs_season_2 | near | 2850.811 | 2628.0 | rushing yards | FBS single-season record: rushing yards
+G20.fbs_season_5 | near | 2151.606 | 2060.0 | receiving yards | FBS single-season record: receiving yards
+G20.fbs_season_8 | far off | 84.5 | 24.0 | sacks | FBS single-season record: sacks
+G20.fbs_season_9 | off | 11.0 | 14.0 | interceptions | FBS single-season record: interceptions
+G20.fbs_win_streak | off | 65.0 | 47.0 | games | Longest FBS winning streak
+G20.hs_win_streak | near | 127.0 | 151.0 | games | Longest high school winning streak
+G21.breaks_settled | no real | 11.684 |  | a year | Records broken a year once the books are established
+G22.heisman_qbs | far off | 37.931 | 80.0 | % | Heisman winners who were quarterbacks
+G23.class_size | no real | 18.0 |  | a class | College Hall of Fame class size
+G24.skill_corr | no real | 0.053 |  | correlation | Unit EPA percentile against the coach's scheme rating
+G25.qb_epa_mean | off | 0.147 | 0.07 | EPA | NFL QB EPA per dropback, qualified seasons
+G25.qb_epa_spread | off | 0.152 | 0.12 | EPA | Spread of NFL QB EPA per dropback (300+ dropbacks)
+G25.top_target | near | 21.445 | 23.5 | % | NFL team's top target share
+G25.wr_target_share | near | 60.982 | 59.3 | % | NFL targets to wide receivers
+G25.ypc_spread | near | 0.673 | 0.567 | yards | Spread of NFL RB yards a carry (120+ carries)
+G26.hall_class | near | 5.067 | 6.3 | a class | Pro Football Hall of Fame class size
+G26.hall_coaches | off | 0.6 | 0.33 | a class | Coaches in the Pro Football Hall of Fame a class
+G26.hall_receivers | near | 13.953 | 17.0 | % | Receivers among Hall of Fame inductees
+G26.mvp_qbs | far off | 24.39 | 84.0 | % | NFL MVPs who were quarterbacks
+G37.nfl_pressure | off | 21.412 | 29.52 | % | NFL pressure rate (level chart)
+G37.nfl_ttt | far off | 2.278 | 2.708 | seconds | NFL time to throw (level chart)
+G4.most_titles_15 | off | 3.0 | 4.0 |  | Most Super Bowls by one club in any 15 seasons
+G4.parity_corr | off | 0.389 | 0.329 |  | NFL win share year-to-year correlation
+G5.unbeaten_rate | far off | 1.133 | 0.6 |  | Unbeaten FBS seasons a year
+C24.streak | off | 127.0 | 151.0 | games | Longest high school winning streak
+G27.interceptions | off | 9.0 | 12.0 |  | Most interceptions in a high school season
+G27.sacks | far off | 82.0 | 40.0 | sacks | Most sacks in a high school season
+G27.top_receiving | off | 1601.0 | 2500.0 | yards | Best high school receiving season
+G27.top_sacks | far off | 82.0 | 40.0 | sacks | Best high school sack season
+G7.hs_points | off | 20.453 | 26.0 | pts | High school points a team game
+G7.longest_streak | off | 127.0 | 151.0 | games | Longest high school winning streak
+N30.attendance | far off | 57295.505 | 69000.0 | people | Crowd a home game
+N30.club_revenue | near | 725.654 | 720.0 | $M | Revenue per club in 2024
+N30.covid_dip | far off | 65.949 | 79.7 | % | League revenue in 2020 against 2019
+N30.dallas_rank | near | 1.0 | 1.0 | rank | Where Dallas ranks in income
+N30.league_2010 | off | 9.208 | 8.5 | $B | League revenue in 2010
+N30.league_2024 | near | 23.221 | 23.0 | $B | League revenue in 2024
+N30.player_share | near | 45.721 | 44.0 | % | Player pay and benefits as a share of revenue
+N30.sales_a_year | off | 0.619 | 0.4 | sales | Club sales a year
+N30.ticket_2010 | off | 82.31 | 76.47 | $ | Average ticket in 2010
+N30.ticket_2019 | near | 104.306 | 100.75 | $ | Average ticket in 2019
+N30.value_2024 | near | 5.843 | 5.9 | $B | Average club value in 2024
+N30.value_multiple | near | 8.052 | 7.9 | x | Club value over income in 2024
+N31.fbs_attendance | near | 38397.142 | 41000.0 | people | FBS crowd a home game
+N31.fcs_revenue | near | 19.914 | 25.0 | $M | FCS revenue a school
+N31.g5_revenue | near | 47.956 | 55.0 | $M | Group of 5 revenue a school
+N31.g5_support | off | 56.571 | 40.0 | % | Group of 5 revenue from the university and student fees
+N31.sec_revenue | near | 166.559 | 200.0 | $M | SEC and Big Ten revenue a school
+N33.ats_best | off | 65.546 | 60.0 | % | Best long-run cover rate among coaches
+N1.clubs_1990 | near | 28.0 | 28.0 | clubs | Clubs in 1990
+N1.clubs_1997 | near | 30.0 | 30.0 | clubs | Clubs in 1997 (Cleveland dark)
+N1.clubs_2005 | near | 32.0 | 32.0 | clubs | Clubs in 2005
+N11.option_rate | near | 49.859 | 50.0 | % | Fifth-year options taken
+N13.comp_a_year | near | 32.0 | 32.0 | a year | Compensatory picks a year
+N14.elevations | near | 14.906 | 17.5 | a club | Game-day elevations a club a season
+N14.futures | near | 9.37 | 12.5 | a club | Futures deals a club a year
+N15.holdouts | near | 2.854 | 2.0 | a year | Holdouts a year
+N15.mood_wins | no real | 0.472 |  | correlation | Team mood against last season's wins
+N16.one_day | off | 2.545 | 1.5 | a year | One-day contracts a year
+N16.qb_age | off | 26.378 | 29.1 | years | QB age at retirement
+N16.rb_age | near | 26.264 | 26.9 | years | RB age at retirement
+N17.fans_wins | no real | 0.867 |  | correlation | Fan mood against last season's wins
+N17.gm_tenure | far off | 13.875 | 5.0 | years | GM tenure so far
+N18.giants_round1 | near | 77.049 | 70.0 | % | First-round picks with a giant agency
+N19.dpoy_front | far off | 46.341 | 80.0 | % | Defensive Players of the Year from the front seven
+N19.pro_bowl_wins | no real | 0.575 |  | correlation | Pro Bowl picks against club wins
+N2.big_seasons | near | 2.634 | 3.5 | a year | NFL clubs winning 13 or more a year
+N2.ties | off | 0.366 | 1.0 | a year | NFL ties a year
+N20.fcs_share_of_picks | off | 8.19 | 6.0 | % | FCS players among draft picks
+N20.qb_first | far off | 31.25 | 73.1 | % | First overall picks who were quarterbacks
+N20.qb_top10_share | off | 11.333 | 19.1 | % | Quarterbacks among top-10 picks
+N22.area_scouts | near | 9.094 | 10.0 | a club | Area scouts a club
+N23.mock_hits | far off | 1.0 | 10.0 | picks | Exact first-round hits by the best mock
+N24.rookie_scale | near | 14.323 | 14.32 | $M | First pick's rookie deal per year
+N24.udfa | off | 350.568 | 550.0 | a year | Undrafted signings a year
+N25.rate | off | 1.0 | 0.4 | a year | Supplemental picks a year
+N27.cases_a_year | near | 47.488 | 45.0 | a year | NFL off-field cases a year
+N27.fines | near | 199.375 | 300.0 | a year | NFL fines a year
+N28.coach_health_age | no real | 3.334 |  | years | Age of coaches with a health episode against all coaches
+N3.abroad | near | 7.0 | 9.0 | games | NFL games abroad this season
+N3.primetime_max | near | 6.0 | 6.0 | games | Most primetime games for one club in a season
+N4.average_age | near | 27.325 | 26.6 | years | Average age on NFL rosters
+N4.undrafted | off | 27.863 | 40.8 | % | Undrafted players on 53-man rosters
+N5.round1_length | near | 9.411 | 9.0 | seasons | Seasons played by retired first-round picks
+N6.league_completion | near | 65.418 | 64.53 | % | League completion %, the latest season
+N6.league_ypa | off | 7.802 | 7.051 | yards | League yards an attempt, the latest season
+N7.top_edge | near | 16.104 | 16.7 | % | Top EDGE deal as a share of the cap
+N7.top_qb | near | 21.873 | 21.5 | % | Top QB deal as a share of the cap
+N7.top_wr | near | 14.3 | 14.4 | % | Top WR deal as a share of the cap
+N8.median_cap_use | near | 95.47 | 97.0 | % | Median club's opening-day cap use
+N8.median_dead | near | 8.339 | 7.5 | % of cap | Median club's dead money
+N9.deadline_trades | off | 9.2 | 17.6 | a year | In-season trades a year
+N9.resigned_share | off | 27.32 | 45.0 | % | Free agents who re-sign with their club
+N9.sheets | near | 0.4 | 1.0 | a year | Offer sheets a year
+N9.tags | near | 9.2 | 7.5 | a year | Franchise tags a year
+N9.trades | near | 84.8 | 91.2 | a year | Trades a year (players or picks)
+N9.ufa | off | 312.0 | 550.0 | a year | Unrestricted free agents a year
+N9.waiver_claims | no real | 858.0 |  | a year | Waiver claims a year
+P12.peak_qb | far off | 24.0 | 29.0 | years | Median peak age of quarterbacks
+P14.qb_30_plus | off | 41.435 | 35.4 | % | NFL starter seasons by QBs at 30 and over
+P14.r1_years | off | 11.0 | 9.0 | years | Median years from the draft to the last season, round 1
+P15.nfl_missed | far off | 0.337 | 1.2 | games | NFL games missed a season, every position
+P29.fbs_rush_leader | off | 2141.001 | 1809.0 | yds | FBS rushing leader a season
+P29.nfl_4000 | off | 11.818 | 9.4 | players | 4,000-yard passers a season
+P3.suffix_jr | off | 5.445 | 4.5 | % | College players named Jr.
+P30.k_careers | far off | 14.0 | 6.0 | years | Median years from the draft to the last season, kickers
+P5.weight_rb | off | 220.625 | 213.0 | lb | Drafted running backs' weight
+P9.qb_first_pick | far off | 33.333 | 73.1 | % | Quarterbacks taken first overall
+C1.fbs_programs | near | 136.0 | 138.0 |  | FBS programs this season
+C12.win_carry | near | 0.579 | 0.536 |  | FBS win rate carried into next season (correlation)
+C19.fbs_tenure_5 | off | 52.184 | 43.3 | % | FBS head coaches who last five seasons
+C20.fbs_qbs | off | 6.544 | 5.8 |  | Quarterbacks on an FBS roster
+C21.fbs_roster_median | far off | 132.0 | 105.0 | players | FBS roster size (median)
+C22.colleges_with_pick | off | 117.7 | 97.2 |  | Colleges with a draft pick a year
+C4.distinct_champions_15y | far off | 11.533 | 8.0 |  | Different FBS champions in 15 years
+C4.fbs_points | near | 28.19 | 27.6 | pts | FBS points a team game
+C4.p4_drought | no real | 30.0 |  | seasons | Longest power-program run without a winning season
+C4.titles_most_15y | near | 6.0 | 5.0 |  | Most FBS titles by one school in any 15 years
+C5.power_champions | near | 0.0 | 0.0 | % | FBS champions from outside the power conferences
+C5.unbeaten_champions | off | 68.966 | 52.0 | % | FBS champions who went unbeaten
+C5.unbeaten_per_year | off | 1.133 | 0.6 |  | Unbeaten FBS teams a year
+C6.conf_titles_15y | near | 12.0 | 10.0 |  | Most conference titles by one FBS school in 15 years
+C28.florida_share | off | 9.448 | 10.6 | % | Florida share of FBS signees
+C30.unrated_picks | far off | 5.517 | 25.2 | % | Unrated recruits among draft picks
+C31.five_spread | off | 0.157 | 0.26 |  | Five-stars a class: spread from class to class
+C31.four_spread | off | 0.117 | 0.2 |  | Four-stars a class: spread from class to class
+C36.decommit_share | off | 19.299 | 15.0 | % | Verbal commitments broken
+C37.five_star_programs | far off | 22.8 | 16.0 | programs | FBS programs signing a five-star a class
+C41.p4_under_10k | far off | 24.331 | 66.5 | % | Power 4 players under $10K of NIL a year
+P25.five_star_drafted | off | 72.283 | 63.0 | % | Five-stars drafted
+P25.four_star_drafted | off | 16.415 | 22.1 | % | Four-stars drafted
+P25.picks_three_star | far off | 47.228 | 35.9 | % | Draft picks who were 3-stars
+P25.picks_unrated | far off | 5.517 | 25.2 | % | Draft picks who were unrated
+T7.top5_five_stars | off | 30.293 | 40.6 | % | Top five programs' share of five-stars (15 classes)
+N35.cap_1994 | near | 34.608 | 34.6 | $M | The first salary cap, 1994
+N35.cap_2024 | near | 255.4 | 255.4 | $M | The salary cap in 2024
+N36.huge_a_year | no real | 4.333 |  | events | Huge moments a year (not games)
+N38.draft_age_22 | no real | 29.88 |  | % | Drafted at 22
+N38.fall_born_drafted | near | 25.222 | 25.98 | % | Drafted players born September to November
+N38.held_back | near | 10.394 | 10.0 | % | Boys a year older than their class
+N39.preseason | near | 49.0 | 49.0 | games | NFL preseason games a year from 2021
+N40.black_fbs_coaches | near | 11.029 | 11.9 | % | Black FBS head coaches
+N40.fbs_changes | near | 23.267 | 24.0 | coaches | FBS head coaches hired a year
+N41.nfl_nicknames | near | 5.967 | 4.0 | nicknames | New NFL nicknames a year
+N42.nfl_parade_crowd | near | 884933.333 | 853000.0 | people | NFL title parade crowd
+N43.qb_top_followed | near | 9.0 | 8.0 | players | Quarterbacks among the 25 most-followed pros
+N43.top_brand | near | 23.95 | 30.0 | $M | The top brand earner's money a year
+N44.fizzled | no real | 12.954 |  | % | Ended stories that fizzled
+N44.nfl_hot_seats | near | 7.475 | 6.8 | coaches | NFL head coaches fired a season
+N44.nfl_qb_battles | near | 5.5 | 8.0 | stories | NFL quarterback battles a season
+T9.fantasy_qb | near | 417.161 | 402.8 | points | Top fantasy QB's points (full PPR seasons)
+T9.fantasy_rb | near | 366.751 | 395.1 | points | Top fantasy RB's points (full PPR seasons)
+T9.fantasy_te | near | 259.34 | 286.1 | points | Top fantasy TE's points (full PPR seasons)
+T9.fantasy_wr | near | 365.506 | 388.9 | points | Top fantasy WR's points (full PPR seasons)
+T9.jersey_qbs | far off | 0.455 | 4.0 | players | Quarterbacks in the NFL jersey top 10
+T9.one_day | near | 1.333 | 1.1 | contracts | One-day contracts a year
+T9.preseason_hits | near | 13.0 | 14.9 | teams | Preseason top 25 teams that finish ranked
+T9.vg_corr | no real | 0.77 |  | r | NFL video-game rating against true overall: rank correlation
+
+=== Q02 check marks
+
+>>> select mark, count(*) n from checks group by mark
+mark | n
+far off | 25
+near | 122
+no data | 107
+no real | 23
+off | 53
+
+=== Q03 scoring and team spread by division, team seasons 2016-2025
+
+>>> with ps as (select s.year, coalesce(s.division, h._2, p.division) div, s.totals__games g, s.totals__points_for pf, s.totals__points_against pa from programs__seasons s join programs p on p._row = s._parent left join programs__history h on h._parent = s._parent and s.year between h._0 and h._1) select div, count(*) n, round(sum(pf)*1.0/sum(g),2) ppg, round(sqrt(avg(((pf-pa)*1.0/g)*((pf-pa)*1.0/g)) - avg((pf-pa)*1.0/g)*avg((pf-pa)*1.0/g)),2) margin_sd from ps where year between 2016 and 2025 and g > 0 group by div order by n desc
+div | n | ppg | margin_sd
+D3 | 2452 | 31.57 | 7.63
+D2 | 1617 | 31.19 | 8.17
+FBS | 1312 | 28.77 | 10.79
+FCS | 1281 | 29.21 | 9.11
+JUCO | 1130 | 32.11 | 9.13
+NAIA | 965 | 30.75 | 7.99
+
+=== Q04 FBS points a team game and margin spread by season
+
+>>> with ps as (select s.year, coalesce(s.division, h._2, p.division) div, s.totals__games g, s.totals__points_for pf, s.totals__points_against pa from programs__seasons s join programs p on p._row = s._parent left join programs__history h on h._parent = s._parent and s.year between h._0 and h._1) select year, count(*) n, round(sum(pf)*1.0/sum(g),2) ppg, round(sqrt(avg(((pf-pa)*1.0/g)*((pf-pa)*1.0/g)) - avg((pf-pa)*1.0/g)*avg((pf-pa)*1.0/g)),2) margin_sd from ps where div = 'FBS' and g > 0 and year >= 1996 group by year order by year
+year | n | ppg | margin_sd
+1996 | 111 | 27.26 | 12.61
+1997 | 112 | 27.67 | 12.58
+1998 | 112 | 27.18 | 12.39
+1999 | 114 | 27.44 | 13.86
+2000 | 115 | 27.14 | 12.64
+2001 | 117 | 28.53 | 11.9
+2002 | 117 | 27.28 | 12.47
+2003 | 117 | 27.62 | 11.69
+2004 | 118 | 27.2 | 12.9
+2005 | 119 | 26.69 | 12.82
+2006 | 119 | 28.08 | 12.24
+2007 | 120 | 28.13 | 11.48
+2008 | 120 | 28.15 | 12.0
+2009 | 120 | 28.41 | 11.76
+2010 | 120 | 27.64 | 11.69
+2011 | 120 | 28.25 | 12.65
+2012 | 124 | 27.89 | 11.94
+2013 | 125 | 28.62 | 11.5
+2014 | 128 | 28.78 | 11.83
+2015 | 128 | 28.33 | 10.58
+2016 | 128 | 28.31 | 11.36
+2017 | 130 | 28.35 | 11.4
+2018 | 130 | 28.96 | 10.59
+2019 | 130 | 29.55 | 10.47
+2020 | 130 | 29.46 | 10.43
+2021 | 130 | 29.39 | 10.05
+2022 | 131 | 29.69 | 10.65
+2023 | 133 | 27.96 | 10.96
+2024 | 134 | 28.25 | 10.07
+2025 | 136 | 27.84 | 11.75
+
+=== Q05 team seasons in the tallies by level and parent (the NFL is the level with 32 teams)
+
+>>> select level, _parent, count(*) n, round(avg(games),1) games, round(sum(points_for)*1.0/sum(games),2) ppg, round(sqrt(avg(((points_for-points_against)*1.0/games)*((points_for-points_against)*1.0/games)) - avg((points_for-points_against)*1.0/games)*avg((points_for-points_against)*1.0/games)),2) margin_sd, round(avg(wins*1.0/games),3) win_share from tallies__squads__seasons where games > 0 group by level, _parent order by level, _parent
+level | _parent | n | games | ppg | margin_sd | win_share
+0 | 0 | 879 | 10.8 | 29.87 | 8.49 | 0.492
+1 | 0 | 32 | 16.0 | 24.94 | 6.68 | 0.5
+2 | 0 | 14078 | 10.5 | 20.47 | 7.84 | 0.483
+
+=== Q06 college game scores 2024-25, both teams in one division
+
+>>> with g as (select home, away, division, kind, played__score sc from college__games union all select home, away, division, kind, played__score from college_prev__games), t as (select g.division d, json_extract(sc,'$[0]') a, json_extract(sc,'$[1]') b from g join programs ph on ph._row = g.home join programs pa on pa._row = g.away where sc is not null and ph.division = pa.division), u as (select d, a pts, a - b m from t union all select d, b, b - a from t) select d, count(*)/2 games, round(avg(pts),2) ppg, round(sqrt(avg(pts*pts) - avg(pts)*avg(pts)),2) pts_sd, round(100*avg(abs(m) <= 8),1) one_score, round(100*avg(abs(m) >= 28),1) by28, round(100*avg(abs(m) = 3),1) by3, round(100*avg(abs(m) = 7),1) by7, round(100*avg(pts = 0),2) shutout from u group by d order by games desc
+d | games | ppg | pts_sd | one_score | by28 | by3 | by7 | shutout
+D3 | 2482 | 30.78 | 11.83 | 40.9 | 9.6 | 8.7 | 7.0 | 0.32
+D2 | 1811 | 30.22 | 12.22 | 38.4 | 10.7 | 8.6 | 6.0 | 0.55
+FBS | 1641 | 27.3 | 13.51 | 33.2 | 19.2 | 6.6 | 6.2 | 2.01
+FCS | 1374 | 28.93 | 12.42 | 38.1 | 12.2 | 8.4 | 5.7 | 0.84
+JUCO | 1020 | 31.43 | 11.47 | 39.5 | 8.8 | 8.6 | 6.0 | 0.29
+NAIA | 997 | 29.95 | 12.23 | 40.6 | 10.8 | 8.5 | 8.5 | 1.0
+
+=== Q07 home teams in college games 2024-25 (regular season, not neutral, same division)
+
+>>> with g as (select home, away, division, kind, conference, site__state st, played__score sc, played__home_won hw from college__games union all select home, away, division, kind, conference, site__state, played__score, played__home_won from college_prev__games) select g.division, g.conference conf_game, count(*) n, round(avg(hw),3) home_win, round(avg(json_extract(sc,'$[0]') - json_extract(sc,'$[1]')),2) margin from g join programs ph on ph._row = g.home join programs pa on pa._row = g.away where g.kind = 'Regular' and coalesce(g.st,'') = '' and sc is not null and ph.division = pa.division group by g.division, g.conference order by n desc limit 14
+division | conf_game | n | home_win | margin
+D3 | 1 | 1742 | 0.518 | 1.36
+D2 | 1 | 1239 | 0.539 | 1.21
+FBS | 1 | 1074 | 0.545 | 2.15
+FCS | 1 | 967 | 0.523 | 1.38
+NAIA | 1 | 712 | 0.525 | 1.94
+D3 | 0 | 681 | 0.539 | 1.3
+JUCO | 1 | 618 | 0.536 | 1.71
+D2 | 0 | 518 | 0.515 | 0.71
+FBS | 0 | 452 | 0.56 | 5.37
+JUCO | 0 | 396 | 0.545 | 1.6
+FCS | 0 | 356 | 0.511 | 0.01
+NAIA | 0 | 247 | 0.498 | 1.35
+
+=== Q08 NFL home teams (1 home won, -1 away won, 0 tie)
+
+>>> select 'last season' s, count(*) n, round(avg(_2 = 1),3) home_win, sum(_2 = 0) ties from nfl_prev__results union all select 'this season', count(*), round(avg(_2 = 1),3), sum(_2 = 0) from nfl_season__results
+s | n | home_win | ties
+last season | 272 | 0.592 | 0
+this season | 256 | 0.547 | 0
+
+=== Q09 FBS champions
+
+>>> with ps as (select s.year, coalesce(s.division, h._2, p.division) div, s.national_title nt, coalesce(p.real_name, p.fictional_name) name, coalesce(s.conference, h._3, p.conference) conf from programs__seasons s join programs p on p._row = s._parent left join programs__history h on h._parent = s._parent and s.year between h._0 and h._1) select year, name, conf from ps where div = 'FBS' and nt and nt <> 0 order by year
+year | name | conf
+1996 | Miami (FL) | Big East
+1997 | Arizona State | Pac-10
+1998 | Michigan | Big Ten
+1999 | Texas | Big 12
+2000 | Miami (FL) | Big East
+2001 | Pittsburgh | Big East
+2002 | Miami (FL) | Big East
+2003 | Texas | Big 12
+2004 | Georgia | SEC
+2005 | Virginia Tech | ACC
+2006 | North Carolina | ACC
+2007 | Texas | Big 12
+2008 | Georgia Tech | ACC
+2009 | Texas | Big 12
+2010 | Texas | Big 12
+2011 | Georgia | SEC
+2012 | Georgia | SEC
+2013 | Georgia | SEC
+2014 | Pittsburgh | ACC
+2015 | Georgia | SEC
+2016 | Alabama | SEC
+2017 | Pittsburgh | ACC
+2018 | Miami (FL) | ACC
+2019 | Maryland | Big Ten
+2020 | Georgia Tech | ACC
+2021 | Florida | SEC
+2022 | Texas | Big 12
+2023 | Georgia | SEC
+2024 | Georgia | SEC
+
+=== Q10 NFL champions
+
+>>> select c._0 year, n.name from nfl_champions c join nfl n on n._row = c._1 where c._0 >= 1996 order by 1
+year | name
+1996 | Kansas City Chiefs
+1997 | Arizona Cardinals
+1998 | San Francisco 49ers
+1999 | Carolina Panthers
+2000 | New York Jets
+2001 | Kansas City Chiefs
+2002 | Tennessee Titans
+2003 | Tennessee Titans
+2004 | New York Giants
+2005 | Philadelphia Eagles
+2006 | Philadelphia Eagles
+2007 | Miami Dolphins
+2008 | Miami Dolphins
+2009 | Miami Dolphins
+2010 | Kansas City Chiefs
+2011 | Carolina Panthers
+2012 | Detroit Lions
+2013 | Houston Texans
+2014 | Houston Texans
+2015 | Houston Texans
+2016 | Denver Broncos
+2017 | New York Jets
+2018 | Detroit Lions
+2019 | Carolina Panthers
+2020 | Los Angeles Chargers
+2021 | Indianapolis Colts
+2022 | Chicago Bears
+2023 | Buffalo Bills
+2024 | Indianapolis Colts
+
+=== Q11 FBS 1,000-yard receivers and rushers and the season leaders
+
+>>> select year, count(distinct program) teams, sum(json_extract(s,'$[27]') >= 1000) rec1000, sum(json_extract(s,'$[17]') >= 1000) rush1000, sum(json_extract(s,'$[5]') >= 4000) pass4000, round(max(json_extract(s,'$[27]'))) top_rec, round(max(json_extract(s,'$[17]'))) top_rush, round(max(json_extract(s,'$[5]'))) top_pass, max(json_extract(s,'$[41]')) top_sacks, max(json_extract(s,'$[43]')) top_tackles from stats__seasons where division = 'FBS' and year >= 2010 group by year order by year
+year | teams | rec1000 | rush1000 | pass4000 | top_rec | top_rush | top_pass | top_sacks | top_tackles
+2010 | 120 | 8 | 76 | 6 | 1480.0 | 2533.0 | 4731.0 | 29 | 228
+2011 | 120 | 11 | 87 | 3 | 1365.0 | 2461.0 | 4447.0 | 26.5 | 200
+2012 | 124 | 10 | 88 | 7 | 1255.0 | 2059.0 | 4402.0 | 34 | 201
+2013 | 125 | 11 | 95 | 6 | 1506.0 | 2284.0 | 4763.0 | 26 | 179
+2014 | 128 | 12 | 95 | 7 | 1565.0 | 2337.0 | 4979.0 | 21.5 | 177
+2015 | 128 | 15 | 95 | 5 | 1297.0 | 2851.0 | 4428.0 | 26 | 181
+2016 | 128 | 19 | 88 | 11 | 1747.0 | 2020.0 | 5178.0 | 24 | 197
+2017 | 130 | 24 | 85 | 6 | 1542.0 | 2129.0 | 5117.0 | 30 | 178
+2018 | 130 | 19 | 98 | 10 | 1767.0 | 2720.0 | 5475.0 | 53.5 | 210
+2019 | 130 | 20 | 99 | 8 | 1907.0 | 2299.0 | 4564.0 | 25 | 181
+2020 | 130 | 19 | 98 | 4 | 1747.0 | 2004.0 | 4400.0 | 29 | 188
+2021 | 130 | 16 | 99 | 3 | 1432.0 | 1816.0 | 4291.0 | 22 | 210
+2022 | 131 | 28 | 85 | 7 | 2152.0 | 2221.0 | 5111.0 | 47 | 210
+2023 | 133 | 20 | 79 | 2 | 1484.0 | 1902.0 | 4238.0 | 26.5 | 207
+2024 | 134 | 23 | 82 | 6 | 1599.0 | 2438.0 | 4912.0 | 28.5 | 196
+
+=== Q12 NFL 1,000-yard receivers and the season leaders (a man's teams added)
+
+>>> with r as (select _parent pid, year, sum(stats__rec_yds) rec, sum(stats__rush_yds) rush, sum(stats__pass_yds) pass, sum(stats__sacks) sk from people__pro__seasons group by _parent, year union all select -1 - _parent, year, sum(stats__rec_yds), sum(stats__rush_yds), sum(stats__pass_yds), sum(stats__sacks) from alumni__pro__seasons group by _parent, year) select year, sum(rec >= 1000) rec1000, sum(rush >= 1000) rush1000, sum(pass >= 4000) pass4000, round(max(rec)) top_rec, round(max(rush)) top_rush, round(max(pass)) top_pass, max(sk) top_sacks from r where year >= 2010 group by year order by year
+year | rec1000 | rush1000 | pass4000 | top_rec | top_rush | top_pass | top_sacks
+2010 | 15 | 22 | 2 | 1439.0 | 1911.0 | 4187.0 | 25.5
+2011 | 14 | 22 | 6 | 1254.0 | 2297.0 | 5643.0 | 22.0
+2012 | 15 | 21 | 7 | 1890.0 | 2357.0 | 5461.0 | 22.5
+2013 | 22 | 24 | 11 | 1521.0 | 2009.0 | 5174.0 | 25.0
+2014 | 29 | 25 | 10 | 2018.0 | 1905.0 | 5665.0 | 31.0
+2015 | 25 | 18 | 12 | 1709.0 | 1981.0 | 5343.0 | 25.0
+2016 | 28 | 23 | 11 | 1615.0 | 1568.0 | 5384.0 | 34.5
+2017 | 25 | 26 | 11 | 1472.0 | 1825.0 | 5054.0 | 45.5
+2018 | 25 | 17 | 11 | 1559.0 | 1845.0 | 5825.0 | 21.5
+2019 | 30 | 21 | 15 | 2023.0 | 1619.0 | 5275.0 | 18.0
+2020 | 18 | 18 | 11 | 1681.0 | 1726.0 | 5518.0 | 19.5
+2021 | 28 | 24 | 10 | 1529.0 | 1764.0 | 5047.0 | 24.0
+2022 | 33 | 25 | 12 | 1696.0 | 1622.0 | 5255.0 | 25.0
+2023 | 28 | 21 | 14 | 1947.0 | 1627.0 | 5709.0 | 20.0
+2024 | 29 | 22 | 13 | 1806.0 | 2050.0 | 5881.0 | 30.5
+2025 | 13 | 15 | 10 | 1496.0 | 1629.0 | 4932.0 | 22.5
+
+=== Q13 NFL head coach changes a season
+
+>>> with x as (select year, team, coach, lag(coach) over (partition by team order by year) prev from nfl_seasons) select year, sum(coach <> prev) changes from x where prev is not null and year >= 1996 group by year order by year
+year | changes
+1996 | 4
+1997 | 5
+1998 | 8
+1999 | 9
+2000 | 4
+2001 | 5
+2002 | 10
+2003 | 10
+2004 | 7
+2005 | 9
+2006 | 9
+2007 | 10
+2008 | 7
+2009 | 10
+2010 | 7
+2011 | 9
+2012 | 9
+2013 | 14
+2014 | 7
+2015 | 9
+2016 | 10
+2017 | 10
+2018 | 11
+2019 | 7
+2020 | 7
+2021 | 4
+2022 | 9
+2023 | 11
+2024 | 8
+
+=== Q14 NFL owner changes by decade
+
+>>> select cast(strftime('%Y', date(when__date*86400,'unixepoch')) as int)/10*10 decade, sum(text like '%approve the sale%') sales, sum(text like '%from the estate%') estate_sales, sum(text like '%passes to%') heirs, sum(text like '%hands control%') handovers, sum(text like '%to his estate%' or text like '%to her estate%') estates, sum(text like '%Packers president%') packers from calendar__history where level = 'Nfl' group by 1 order by 1
+decade | sales | estate_sales | heirs | handovers | estates | packers
+1980 | 6 | 0 | 0 | 0 | 0 | 0
+1990 | 3 | 0 | 0 | 0 | 0 | 0
+2000 | 6 | 0 | 0 | 0 | 0 | 0
+2010 | 5 | 0 | 0 | 0 | 0 | 0
+2020 | 6 | 0 | 0 | 0 | 0 | 0
+
+=== Q15 NFL club sales: the head coach found, one and two seasons on, and today's GM's first year
+
+>>> with s as (select nfl_team t, cast(strftime('%Y', date(when__date*86400,'unixepoch')) as int) y, date(when__date*86400,'unixepoch') d, text like '%from the estate%' estate from calendar__history where text like '%approve the sale%') select s.d, s.estate, (select name from nfl where _row = s.t) club, (select coach from nfl_seasons where team = s.t and year = s.y) c0, (select coach from nfl_seasons where team = s.t and year = s.y + 1) c1, (select coach from nfl_seasons where team = s.t and year = s.y + 2) c2, (select office__gm__since from clubs where _row = s.t) gm_since from s order by s.d
+d | estate | club | c0 | c1 | c2 | gm_since
+1985-05-21 | 0 | New York Giants | 51608 | 51608 | 51608 | 2015
+1988-05-17 | 0 | Indianapolis Colts | 55182 | 58812 | 58812 | 2023
+1988-05-17 | 0 | Tennessee Titans | 55190 | 55190 | 55190 | 1994
+1988-05-17 | 0 | Washington Commanders | 51632 | 51632 | 51632 | 2021
+1989-05-16 | 0 | Buffalo Bills | 51557 | 64430 | 883 | 2021
+1989-05-16 | 0 | New England Patriots | 58815 | 58815 | 58815 | 2018
+1992-05-19 | 0 | Chicago Bears | 51624 | 51624 | 51624 | 2019
+1995-05-16 | 0 | Denver Broncos | 70528 | 70528 | 73828 | 2013
+1999-05-18 | 0 | Los Angeles Chargers | 73807 | 73807 | 73807 | 2004
+2000-05-16 | 0 | Buffalo Bills | 51595 | 51595 | 69280 | 2021
+2002-05-21 | 0 | Chicago Bears | 51587 | 51587 | 51587 | 2019
+2002-05-21 | 0 | Miami Dolphins | 6732 | 116961 | 89182 | 2015
+2003-05-20 | 0 | Philadelphia Eagles | 76667 | 70606 | 70606 | 2022
+2006-05-16 | 0 | Tampa Bay Buccaneers | 64368 | 64368 | 4244 | 2020
+2007-05-15 | 0 | Pittsburgh Steelers | 81128 | 81128 | 81128 | 2020
+2010-05-18 | 0 | Philadelphia Eagles | 70606 | 70606 | 64415 | 2022
+2011-05-17 | 0 | Houston Texans | 125303 | 125303 | 125303 | 2007
+2016-05-17 | 0 | Cincinnati Bengals | 150077 | 150077 | 150077 | 1986
+2017-05-16 | 0 | Kansas City Chiefs | 171562 | 171562 | 171562 | 2023
+2018-05-15 | 0 | Las Vegas Raiders | 16201 | 16201 | 16201 | 2009
+2020-05-19 | 0 | New York Giants | 81642 | 81642 | 81642 | 2015
+2021-05-18 | 0 | Cleveland Browns | 78156 | 78156 | 78156 | 2022
+2021-05-18 | 0 | Denver Broncos | 51953 | 51953 | 189228 | 2013
+2022-05-17 | 0 | Atlanta Falcons | 162682 | 202733 | 202756 | 2013
+2023-05-16 | 0 | Green Bay Packers | 87180 | 87180 |  | 1986
+2024-05-21 | 0 | Tennessee Titans | 60175 |  |  | 1994
+
+=== Q15b any NFL club: head coach changed within two Black Mondays (all club seasons 1996-2023)
+
+>>> with x as (select team, year, coach c0, lead(coach,1) over (partition by team order by year) c1, lead(coach,2) over (partition by team order by year) c2 from nfl_seasons) select count(*) n, round(avg(c1 <> c0 or c2 <> c0),3) within_two from x where year between 1996 and 2023 and c2 is not null
+n | within_two
+855 | 0.433
+
+=== Q16 NFL GMs: first year of today's GM and changes since the start
+
+>>> select office__gm__since since, count(*) clubs, sum(office__gm_changes) changes from clubs group by 1 order by 1
+since | clubs | changes
+1976 | 1 | 0
+1978 | 1 | 0
+1986 | 2 | 2
+1994 | 1 | 1
+1999 | 1 | 1
+2001 | 1 | 3
+2002 | 1 | 2
+2004 | 1 | 1
+2007 | 1 | 2
+2008 | 1 | 4
+2009 | 1 | 3
+2010 | 1 | 3
+2013 | 2 | 5
+2015 | 3 | 15
+2016 | 1 | 3
+2018 | 1 | 3
+2019 | 1 | 3
+2020 | 2 | 6
+2021 | 2 | 9
+2022 | 3 | 13
+2023 | 4 | 18
+
+=== Q17 FBS head coach news by season
+
+>>> select n.year, sum(n.kind = 'CoachHired') hired, sum(n.kind = 'CoachFired') fired, sum(n.kind = 'CoachLeft') left_job, sum(n.kind = 'CoachExtended') extended from news n join programs p on p._row = n.program where p.division = 'FBS' and n.year >= 2010 group by n.year order by n.year
+year | hired | fired | left_job | extended
+2010 | 46 | 24 | 13 | 31
+2011 | 36 | 22 | 6 | 23
+2012 | 27 | 18 | 4 | 30
+2013 | 33 | 16 | 9 | 31
+2014 | 57 | 28 | 7 | 29
+2015 | 54 | 29 | 9 | 29
+2016 | 43 | 22 | 12 | 29
+2017 | 45 | 20 | 9 | 18
+2018 | 48 | 22 | 6 | 36
+2019 | 36 | 15 | 8 | 33
+2020 | 51 | 23 | 11 | 28
+2021 | 52 | 17 | 5 | 23
+2022 | 49 | 27 | 6 | 28
+2023 | 45 | 24 | 9 | 24
+2024 | 32 | 17 | 8 | 41
+2025 | 37 | 25 | 3 | 30
+
+=== Q18 prestige by tier: ten years ago and now, and how it holds
+
+>>> with ph as (select _parent prog, _0 y, _1 v from programs__prestige_history), last as (select max(_0) y from programs__prestige_history), t as (select p._row prog, case when p.division = 'FBS' and p.conference in ('SEC','Big Ten') then '1 SEC+B1G' when p.division = 'FBS' and (p.conference in ('ACC','Big 12') or p.real_name = 'Notre Dame') then '2 ACC+B12' when p.division = 'FBS' then '3 G5' else '4 ' || p.division end tier from programs p) select t.tier, (select y from last) now_year, count(*) n, round(avg(a.v),3) ten_ago, round(avg(b.v),3) now, round(min(b.v),3) low, round(max(b.v),3) high, round((avg(a.v*b.v) - avg(a.v)*avg(b.v)) / sqrt((avg(a.v*a.v) - avg(a.v)*avg(a.v)) * (avg(b.v*b.v) - avg(b.v)*avg(b.v))),3) corr from t join ph a on a.prog = t.prog and a.y = (select y from last) - 10 join ph b on b.prog = t.prog and b.y = (select y from last) group by t.tier order by t.tier
+tier | now_year | n | ten_ago | now | low | high | corr
+1 SEC+B1G | 2024 | 34 | 0.73 | 0.748 | 0.552 | 1.0 | 0.924
+2 ACC+B12 | 2024 | 34 | 0.66 | 0.671 | 0.467 | 0.874 | 0.902
+3 G5 | 2024 | 72 | 0.46 | 0.491 | 0.251 | 0.681 | 0.761
+4 D2 | 2024 | 208 | 0.132 | 0.134 | 0.094 | 0.223 | 0.775
+4 D3 | 2024 | 315 | 0.094 | 0.096 | 0.067 | 0.152 | 0.782
+4 FCS | 2024 | 210 | 0.217 | 0.221 | 0.121 | 0.354 | 0.806
+4 JUCO | 2024 | 148 | 0.099 | 0.1 | 0.061 | 0.201 | 0.838
+4 NAIA | 2024 | 160 | 0.11 | 0.11 | 0.078 | 0.233 | 0.851
+
+=== Q19 FBS prestige top 15 now, ten years ago, titles since
+
+>>> with ph as (select _parent prog, _0 y, _1 v from programs__prestige_history), last as (select max(_0) y from programs__prestige_history) select coalesce(p.real_name, p.fictional_name) name, p.conference conf, round(b.v,3) now, round(a.v,3) ten_ago, (select count(*) from programs__seasons s where s._parent = p._row and s.year > (select y from last) - 10 and s.national_title and s.national_title <> 0) titles_10y, (select sum(s.wins) || '-' || sum(s.losses) from programs__seasons s where s._parent = p._row and s.year > (select y from last) - 10) record_10y from programs p join ph b on b.prog = p._row and b.y = (select y from last) left join ph a on a.prog = p._row and a.y = (select y from last) - 10 where p.division = 'FBS' order by b.v desc limit 15
+name | conf | now | ten_ago | titles_10y | record_10y
+Georgia | SEC | 1.0 | 0.972 | 3 | 134-20
+Texas | SEC | 0.958 | 0.928 | 1 | 129-21
+Maryland | Big Ten | 0.916 | 0.789 | 1 | 123-28
+Alabama | SEC | 0.875 | 0.876 | 1 | 99-48
+Pittsburgh | ACC | 0.874 | 0.948 | 1 | 118-32
+USC | Big Ten | 0.845 | 0.888 | 0 | 113-35
+Miami (FL) | ACC | 0.833 | 0.76 | 1 | 114-33
+Texas A&M | SEC | 0.829 | 0.816 | 0 | 103-42
+Florida | SEC | 0.824 | 0.762 | 1 | 114-35
+Michigan | Big Ten | 0.823 | 0.899 | 0 | 94-51
+Iowa | Big Ten | 0.818 | 0.76 | 0 | 106-40
+Illinois | Big Ten | 0.816 | 0.75 | 0 | 94-50
+Washington | Big Ten | 0.815 | 0.818 | 0 | 102-43
+Notre Dame | Independent | 0.81 | 0.811 | 0 | 93-45
+Ohio State | Big Ten | 0.808 | 0.794 | 0 | 98-45
+
+=== Q20 FBS prestige risers and fallers over ten years
+
+>>> with ph as (select _parent prog, _0 y, _1 v from programs__prestige_history), last as (select max(_0) y from programs__prestige_history), d as (select coalesce(p.real_name, p.fictional_name) name, p.conference conf, round(a.v,3) ten_ago, round(b.v,3) now, round(b.v - a.v,3) change from programs p join ph b on b.prog = p._row and b.y = (select y from last) join ph a on a.prog = p._row and a.y = (select y from last) - 10 where p.division = 'FBS') select * from (select * from d order by change desc limit 6) union all select * from (select * from d order by change asc limit 6)
+name | conf | ten_ago | now | change
+Liberty | CUSA | 0.235 | 0.478 | 0.243
+Coastal Carolina | Sun Belt | 0.268 | 0.453 | 0.185
+UAB | American | 0.349 | 0.533 | 0.184
+Jacksonville State | CUSA | 0.238 | 0.422 | 0.183
+James Madison | Sun Belt | 0.262 | 0.423 | 0.161
+Maryland | Big Ten | 0.789 | 0.916 | 0.128
+Fresno State | Mountain West | 0.537 | 0.444 | -0.093
+North Carolina | ACC | 0.696 | 0.606 | -0.09
+Stanford | ACC | 0.745 | 0.656 | -0.09
+Air Force | Mountain West | 0.7 | 0.622 | -0.078
+Michigan | Big Ten | 0.899 | 0.823 | -0.076
+Georgia Tech | ACC | 0.819 | 0.744 | -0.075
+
+=== Q21 college books by tier and year: revenue and cost a school, $M
+
+>>> with cy as (select y.year, y._parent prog, (select sum(j.value) from json_each(y.l) j where j.key < 11) rev, (select sum(j.value) from json_each(y.l) j where j.key >= 11) cost from finance__college__years y) select cy.year, case when p.division = 'FBS' and p.conference in ('SEC','Big Ten') then '1 SEC and Big Ten' when p.division = 'FBS' and (p.conference in ('ACC','Big 12','Pac-12') or p.real_name = 'Notre Dame') then '2 ACC Big 12' when p.division = 'FBS' then '3 Group of 5' else '4 ' || p.division end grp, count(*) n, round(avg(rev)/1e6,1) rev_m, round(avg(cost)/1e6,1) cost_m from cy join programs p on p._row = cy.prog where cy.year >= 2021 group by 2, 1 order by 2, 1
+year | grp | n | rev_m | cost_m
+2021 | 1 SEC and Big Ten | 34 | 140.7 | 141.3
+2022 | 1 SEC and Big Ten | 34 | 149.9 | 150.8
+2023 | 1 SEC and Big Ten | 34 | 156.2 | 155.5
+2024 | 1 SEC and Big Ten | 34 | 166.6 | 165.7
+2021 | 2 ACC Big 12 | 36 | 102.6 | 102.7
+2022 | 2 ACC Big 12 | 36 | 107.6 | 107.8
+2023 | 2 ACC Big 12 | 36 | 117.7 | 118.1
+2024 | 2 ACC Big 12 | 36 | 122.2 | 122.6
+2021 | 3 Group of 5 | 70 | 41.5 | 41.2
+2022 | 3 Group of 5 | 70 | 43.7 | 43.6
+2023 | 3 Group of 5 | 70 | 45.5 | 45.6
+2024 | 3 Group of 5 | 70 | 47.8 | 47.8
+2021 | 4 D2 | 208 | 8.4 | 8.4
+2022 | 4 D2 | 208 | 8.6 | 8.7
+2023 | 4 D2 | 208 | 8.9 | 8.9
+2024 | 4 D2 | 208 | 9.2 | 9.2
+2021 | 4 D3 | 315 | 1.9 | 1.9
+2022 | 4 D3 | 315 | 2.0 | 2.0
+2023 | 4 D3 | 315 | 2.1 | 2.1
+2024 | 4 D3 | 315 | 2.2 | 2.2
+2021 | 4 FCS | 210 | 17.9 | 17.8
+2022 | 4 FCS | 210 | 18.6 | 18.5
+2023 | 4 FCS | 210 | 19.2 | 19.1
+2024 | 4 FCS | 210 | 19.9 | 19.8
+2021 | 4 JUCO | 148 | 13.6 | 13.7
+2022 | 4 JUCO | 148 | 13.8 | 14.0
+2023 | 4 JUCO | 148 | 14.1 | 14.3
+2024 | 4 JUCO | 148 | 14.3 | 14.5
+2021 | 4 NAIA | 160 | 5.3 | 5.3
+2022 | 4 NAIA | 160 | 5.5 | 5.5
+2023 | 4 NAIA | 160 | 5.6 | 5.7
+2024 | 4 NAIA | 160 | 5.8 | 5.8
+
+=== Q22 NFL clubs: average revenue and cost a club, $M, and player share of revenue
+
+>>> with ny as (select y.year, (select sum(j.value) from json_each(y.l) j where j.key < 10) rev, (select sum(j.value) from json_each(y.l) j where j.key >= 10) cost, json_extract(y.l,'$[10]') + json_extract(y.l,'$[11]') pay from finance__nfl__years y) select year, count(*) n, round(avg(rev)/1e6,1) rev_m, round(avg(cost)/1e6,1) cost_m, round(100.0*sum(pay)/sum(rev),1) player_share from ny where year >= 2015 group by year order by year
+year | n | rev_m | cost_m | player_share
+2015 | 32 | 388.1 | 316.7 | 43.5
+2016 | 32 | 420.3 | 343.8 | 44.1
+2017 | 32 | 443.0 | 359.2 | 43.4
+2018 | 32 | 466.4 | 377.0 | 44.5
+2019 | 32 | 485.9 | 392.2 | 44.7
+2020 | 32 | 320.5 | 415.1 | 71.4
+2021 | 32 | 553.8 | 442.3 | 42.3
+2022 | 32 | 600.4 | 472.4 | 42.5
+2023 | 32 | 642.9 | 498.6 | 42.6
+2024 | 32 | 725.7 | 545.4 | 42.5
+
+=== Q23 news kinds
+
+>>> select kind, count(*) n, min(year) first, max(year) last from news group by kind order by n desc
+kind | n | first | last
+CoachHired | 12216 | 1996 | 2025
+CoachFired | 3760 | 1996 | 2025
+CoachLeft | 2477 | 1996 | 2025
+CoachExtended | 907 | 1996 | 2025
+NationalTitle | 203 | 1996 | 2024
+ | 159 | 2021 | 2024
+DiversityReport | 24 | 1998 | 2024
+NcaaPenalty | 1 | 2018 | 2018
+
+=== Q24 the calendar events table
+
+>>> select group_concat(name, ', ') from pragma_table_info('calendar__events')
+group_concat(name, ', ')
+_row, _key, _0__when__date, _0__when__minute, _0__level, _0__kind, _0__loud, _0__needs_decision, _0__rule, _0__program, _0__text, _0__memorable, _0__regular, _1__when__date, _1__when__minute, _1__level, _1__kind, _1__loud, _1__needs_decision, _1__rule, _1__text, _1__memorable, _1__regular, _2__when__date, _2__when__minute, _2__level, _2__kind, _2__loud, _2__needs_decision, _2__rule, _2__text, _2__memorable, _2__regular, _3__when__date, _3__when__minute, _3__level, _3__kind, _3__loud, _3__needs_decision, _3__rule, _3__text, _3__memorable, _3__regular, _4__when__date, _4__when__minute, _4__level, _4__kind, _4__loud, _4__needs_decision, _4__rule, _4__text, _4__memorable, _4__regular, _5__when__date, _5__when__minute, _5__level, _5__kind, _5__loud, _5__needs_decision, _5__rule, _5__text, _5__memorable, _5__regular, _6__when__date, _6__when__minute, _6__level, _6__kind, _6__loud, _6__needs_decision, _6__rule, _6__nfl_team, _6__text, _6__memorable, _6__regular, _7__when__date, _7__when__minute, _7__level, _7__kind, _7__loud, _7__needs_decision, _7__rule, _7__nfl_team, _7__text, _7__memorable, _7__regular, _8__when__date, _8__when__minute, _8__level, _8__kind, _8__loud, _8__needs_decision, _8__rule, _8__nfl_team, _8__text, _8__memorable, _8__regular, _9__when__date, _9__when__minute, _9__level, _9__kind, _9__loud, _9__needs_decision, _9__rule, _9__nfl_team, _9__text, _9__memorable, _9__regular, _10__when__date, _10__when__minute, _10__level, _10__kind, _10__loud, _10__needs_decision, _10__rule, _10__nfl_team, _10__text, _10__memorable, _10__regular, _11__when__date, _11__when__minute, _11__level, _11__kind, _11__loud, _11__needs_decision, _11__rule, _11__nfl_team, _11__text, _11__memorable, _11__regular, _12__when__date, _12__when__minute, _12__level, _12__kind, _12__loud, _12__needs_decision, _12__rule, _12__program, _12__text, _12__memorable, _12__regular, _13__when__date, _13__when__minute, _13__level, _13__kind, _13__loud, _13__needs_decision, _13__rule, _13__program, _13__text, _13__memorable, _13__regular, _14__when__date, _14__when__minute, _14__level, _14__kind, _14__loud, _14__needs_decision, _14__rule, _14__program, _14__text, _14__memorable, _14__regular, _15__when__date, _15__when__minute, _15__level, _15__kind, _15__loud, _15__needs_decision, _15__rule, _15__program, _15__text, _15__memorable, _15__regular, _16__when__date, _16__when__minute, _16__level, _16__kind, _16__loud, _16__needs_decision, _16__rule, _16__program, _16__text, _16__memorable, _16__regular, _17__when__date, _17__when__minute, _17__level, _17__kind, _17__loud, _17__needs_decision, _17__rule, _17__program, _17__text, _17__memorable, _17__regular, _18__when__date, _18__when__minute, _18__level, _18__kind, _18__loud, _18__needs_decision, _18__rule, _18__program, _18__text, _18__memorable, _18__regular, _19__when__date, _19__when__minute, _19__level, _19__kind, _19__loud, _19__needs_decision, _19__rule, _19__program, _19__text, _19__memorable, _19__regular, _20__when__date, _20__when__minute, _20__level, _20__kind, _20__loud, _20__needs_decision, _20__rule, _20__program, _20__text, _20__memorable, _20__regular, _21__when__date, _21__when__minute, _21__level, _21__kind, _21__loud, _21__needs_decision, _21__rule, _21__program, _21__text, _21__memorable, _21__regular, _22__when__date, _22__when__minute, _22__level, _22__kind, _22__loud, _22__needs_decision, _22__rule, _22__program, _22__text, _22__memorable, _22__regular, _23__when__date, _23__when__minute, _23__level, _23__kind, _23__loud, _23__needs_decision, _23__rule, _23__program, _23__text, _23__memorable, _23__regular, _24__when__date, _24__when__minute, _24__level, _24__kind, _24__loud, _24__needs_decision, _24__rule, _24__program, _24__text, _24__memorable, _24__regular, _25__when__date, _25__when__minute, _25__level, _25__kind, _25__loud, _25__needs_decision, _25__rule, _25__program, _25__text, _25__memorable, _25__regular, _26__when__date, _26__when__minute, _26__level, _26__kind, _26__loud, _26__needs_decision, _26__rule, _26__program, _26__text, _26__memorable, _26__regular, _27__when__date, _27__when__minute, _27__level, _27__kind, _27__loud, _27__needs_decision, _27__rule, _27__program, _27__text, _27__memorable, _27__regular, _28__when__date, _28__when__minute, _28__level, _28__kind, _28__loud, _28__needs_decision, _28__rule, _28__program, _28__text, _28__memorable, _28__regular, _10__program, _11__program, _12__nfl_team, _13__nfl_team, _14__nfl_team, _15__nfl_team, _29__when__date, _29__when__minute, _29__level, _29__kind, _29__loud, _29__needs_decision, _29__rule, _29__text, _29__memorable, _29__regular, _30__when__date, _30__when__minute, _30__level, _30__kind, _30__loud, _30__needs_decision, _30__rule, _30__text, _30__memorable, _30__regular, _31__when__date, _31__when__minute, _31__level, _31__kind, _31__loud, _31__needs_decision, _31__rule, _31__program, _31__text, _31__memorable, _31__regular, _32__when__date, _32__when__minute, _32__level, _32__kind, _32__loud, _32__needs_decision, _32__rule, _32__program, _32__text, _32__memorable, _32__regular, _33__when__date, _33__when__minute, _33__level, _33__kind, _33__loud, _33__needs_decision, _33__rule, _33__program, _33__text, _33__memorable, _33__regular, _34__when__date, _34__when__minute, _34__level, _34__kind, _34__loud, _34__needs_decision, _34__rule, _34__program, _34__text, _34__memorable, _34__regular, _35__when__date, _35__when__minute, _35__level, _35__kind, _35__loud, _35__needs_decision, _35__rule, _35__program, _35__text, _35__memorable, _35__regular, _36__when__date, _36__when__minute, _36__level, _36__kind, _36__loud, _36__needs_decision, _36__rule, _36__program, _36__text, _36__memorable, _36__regular, _37__when__date, _37__when__minute, _37__level, _37__kind, _37__loud, _37__needs_decision, _37__rule, _37__program, _37__text, _37__memorable, _37__regular, _38__when__date, _38__when__minute, _38__level, _38__kind, _38__loud, _38__needs_decision, _38__rule, _38__program, _38__text, _38__memorable, _38__regular, _0__nfl_team, _1__nfl_team, _2__program, _3__program, _4__nfl_team, _5__program, _7__program, _8__program, _9__program, _1__program, _4__program, _6__program, _19__nfl_team, _5__nfl_team, _18__nfl_team, _20__nfl_team, _21__nfl_team, _22__nfl_team, _23__nfl_team, _24__nfl_team, _2__nfl_team, _3__nfl_team, _29__program, _30__program, _39__when__date, _39__when__minute, _39__level, _39__kind, _39__loud, _39__needs_decision, _39__rule, _39__program, _39__text, _39__memorable, _39__regular, _40__when__date, _40__when__minute, _40__level, _40__kind, _40__loud, _40__needs_decision, _40__rule, _40__program, _40__text, _40__memorable, _40__regular, _41__when__date, _41__when__minute, _41__level, _41__kind, _41__loud, _41__needs_decision, _41__rule, _41__program, _41__text, _41__memorable, _41__regular, _42__when__date, _42__when__minute, _42__level, _42__kind, _42__loud, _42__needs_decision, _42__rule, _42__program, _42__text, _42__memorable, _42__regular, _43__when__date, _43__when__minute, _43__level, _43__kind, _43__loud, _43__needs_decision, _43__rule, _43__program, _43__text, _43__memorable, _43__regular, _44__when__date, _44__when__minute, _44__level, _44__kind, _44__loud, _44__needs_decision, _44__rule, _44__program, _44__text, _44__memorable, _44__regular, _45__when__date, _45__when__minute, _45__level, _45__kind, _45__loud, _45__needs_decision, _45__rule, _45__program, _45__text, _45__memorable, _45__regular, _46__when__date, _46__when__minute, _46__level, _46__kind, _46__loud, _46__needs_decision, _46__rule, _46__program, _46__text, _46__memorable, _46__regular, _47__when__date, _47__when__minute, _47__level, _47__kind, _47__loud, _47__needs_decision, _47__rule, _47__program, _47__text, _47__memorable, _47__regular, _48__when__date, _48__when__minute, _48__level, _48__kind, _48__loud, _48__needs_decision, _48__rule, _48__program, _48__text, _48__memorable, _48__regular, _49__when__date, _49__when__minute, _49__level, _49__kind, _49__loud, _49__needs_decision, _49__rule, _49__program, _49__text, _49__memorable, _49__regular, _50__when__date, _50__when__minute, _50__level, _50__kind, _50__loud, _50__needs_decision, _50__rule, _50__program, _50__text, _50__memorable, _50__regular, _51__when__date, _51__when__minute, _51__level, _51__kind, _51__loud, _51__needs_decision, _51__rule, _51__program, _51__text, _51__memorable, _51__regular, _52__when__date, _52__when__minute, _52__level, _52__kind, _52__loud, _52__needs_decision, _52__rule, _52__program, _52__text, _52__memorable, _52__regular, _53__when__date, _53__when__minute, _53__level, _53__kind, _53__loud, _53__needs_decision, _53__rule, _53__program, _53__text, _53__memorable, _53__regular, _54__when__date, _54__when__minute, _54__level, _54__kind, _54__loud, _54__needs_decision, _54__rule, _54__program, _54__text, _54__memorable, _54__regular, _55__when__date, _55__when__minute, _55__level, _55__kind, _55__loud, _55__needs_decision, _55__rule, _55__program, _55__text, _55__memorable, _55__regular, _56__when__date, _56__when__minute, _56__level, _56__kind, _56__loud, _56__needs_decision, _56__rule, _56__program, _56__text, _56__memorable, _56__regular, _57__when__date, _57__when__minute, _57__level, _57__kind, _57__loud, _57__needs_decision, _57__rule, _57__program, _57__text, _57__memorable, _57__regular, _58__when__date, _58__when__minute, _58__level, _58__kind, _58__loud, _58__needs_decision, _58__rule, _58__program, _58__text, _58__memorable, _58__regular, _59__when__date, _59__when__minute, _59__level, _59__kind, _59__loud, _59__needs_decision, _59__rule, _59__program, _59__text, _59__memorable, _59__regular, _60__when__date, _60__when__minute, _60__level, _60__kind, _60__loud, _60__needs_decision, _60__rule, _60__program, _60__text, _60__memorable, _60__regular, _61__when__date, _61__when__minute, _61__level, _61__kind, _61__loud, _61__needs_decision, _61__rule, _61__program, _61__text, _61__memorable, _61__regular, _62__when__date, _62__when__minute, _62__level, _62__kind, _62__loud, _62__needs_decision, _62__rule, _62__program, _62__text, _62__memorable, _62__regular, _63__when__date, _63__when__minute, _63__level, _63__kind, _63__loud, _63__needs_decision, _63__rule, _63__program, _63__text, _63__memorable, _63__regular, _64__when__date, _64__when__minute, _64__level, _64__kind, _64__loud, _64__needs_decision, _64__rule, _64__text, _64__memorable, _64__regular, _65__when__date, _65__when__minute, _65__level, _65__kind, _65__loud, _65__needs_decision, _65__rule, _65__program, _65__text, _65__memorable, _65__regular, _66__when__date, _66__when__minute, _66__level, _66__kind, _66__loud, _66__needs_decision, _66__rule, _66__text, _66__memorable, _66__regular, _67__when__date, _67__when__minute, _67__level, _67__kind, _67__loud, _67__needs_decision, _67__rule, _67__program, _67__text, _67__memorable, _67__regular, _16__nfl_team, _17__nfl_team, _27__nfl_team, _25__nfl_team, _26__nfl_team, _35__nfl_team, _31__nfl_team, _64__program, _66__program, _68__when__date, _68__when__minute, _68__level, _68__kind, _68__loud, _68__needs_decision, _68__rule, _68__program, _68__text, _68__memorable, _68__regular, _69__when__date, _69__when__minute, _69__level, _69__kind, _69__loud, _69__needs_decision, _69__rule, _69__program, _69__text, _69__memorable, _69__regular, _70__when__date, _70__when__minute, _70__level, _70__kind, _70__loud, _70__needs_decision, _70__rule, _70__program, _70__text, _70__memorable, _70__regular, _71__when__date, _71__when__minute, _71__level, _71__kind, _71__loud, _71__needs_decision, _71__rule, _71__program, _71__text, _71__memorable, _71__regular, _72__when__date, _72__when__minute, _72__level, _72__kind, _72__loud, _72__needs_decision, _72__rule, _72__program, _72__text, _72__memorable, _72__regular, _73__when__date, _73__when__minute, _73__level, _73__kind, _73__loud, _73__needs_decision, _73__rule, _73__program, _73__text, _73__memorable, _73__regular, _74__when__date, _74__when__minute, _74__level, _74__kind, _74__loud, _74__needs_decision, _74__rule, _74__program, _74__text, _74__memorable, _74__regular, _75__when__date, _75__when__minute, _75__level, _75__kind, _75__loud, _75__needs_decision, _75__rule, _75__program, _75__text, _75__memorable, _75__regular, _76__when__date, _76__when__minute, _76__level, _76__kind, _76__loud, _76__needs_decision, _76__rule, _76__program, _76__text, _76__memorable, _76__regular, _77__when__date, _77__when__minute, _77__level, _77__kind, _77__loud, _77__needs_decision, _77__rule, _77__program, _77__text, _77__memorable, _77__regular, _78__when__date, _78__when__minute, _78__level, _78__kind, _78__loud, _78__needs_decision, _78__rule, _78__program, _78__text, _78__memorable, _78__regular, _79__when__date, _79__when__minute, _79__level, _79__kind, _79__loud, _79__needs_decision, _79__rule, _79__program, _79__text, _79__memorable, _79__regular, _80__when__date, _80__when__minute, _80__level, _80__kind, _80__loud, _80__needs_decision, _80__rule, _80__program, _80__text, _80__memorable, _80__regular, _81__when__date, _81__when__minute, _81__level, _81__kind, _81__loud, _81__needs_decision, _81__rule, _81__program, _81__text, _81__memorable, _81__regular, _82__when__date, _82__when__minute, _82__level, _82__kind, _82__loud, _82__needs_decision, _82__rule, _82__program, _82__text, _82__memorable, _82__regular, _83__when__date, _83__when__minute, _83__level, _83__kind, _83__loud, _83__needs_decision, _83__rule, _83__program, _83__text, _83__memorable, _83__regular, _84__when__date, _84__when__minute, _84__level, _84__kind, _84__loud, _84__needs_decision, _84__rule, _84__program, _84__text, _84__memorable, _84__regular, _85__when__date, _85__when__minute, _85__level, _85__kind, _85__loud, _85__needs_decision, _85__rule, _85__program, _85__text, _85__memorable, _85__regular, _86__when__date, _86__when__minute, _86__level, _86__kind, _86__loud, _86__needs_decision, _86__rule, _86__program, _86__text, _86__memorable, _86__regular, _87__when__date, _87__when__minute, _87__level, _87__kind, _87__loud, _87__needs_decision, _87__rule, _87__program, _87__text, _87__memorable, _87__regular, _88__when__date, _88__when__minute, _88__level, _88__kind, _88__loud, _88__needs_decision, _88__rule, _88__program, _88__text, _88__memorable, _88__regular, _89__when__date, _89__when__minute, _89__level, _89__kind, _89__loud, _89__needs_decision, _89__rule, _89__program, _89__text, _89__memorable, _89__regular, _90__when__date, _90__when__minute, _90__level, _90__kind, _90__loud, _90__needs_decision, _90__rule, _90__program, _90__text, _90__memorable, _90__regular, _91__when__date, _91__when__minute, _91__level, _91__kind, _91__loud, _91__needs_decision, _91__rule, _91__program, _91__text, _91__memorable, _91__regular, _92__when__date, _92__when__minute, _92__level, _92__kind, _92__loud, _92__needs_decision, _92__rule, _92__program, _92__text, _92__memorable, _92__regular, _93__when__date, _93__when__minute, _93__level, _93__kind, _93__loud, _93__needs_decision, _93__rule, _93__program, _93__text, _93__memorable, _93__regular, _94__when__date, _94__when__minute, _94__level, _94__kind, _94__loud, _94__needs_decision, _94__rule, _94__program, _94__text, _94__memorable, _94__regular, _95__when__date, _95__when__minute, _95__level, _95__kind, _95__loud, _95__needs_decision, _95__rule, _95__program, _95__text, _95__memorable, _95__regular, _96__when__date, _96__when__minute, _96__level, _96__kind, _96__loud, _96__needs_decision, _96__rule, _96__program, _96__text, _96__memorable, _96__regular, _97__when__date, _97__when__minute, _97__level, _97__kind, _97__loud, _97__needs_decision, _97__rule, _97__program, _97__text, _97__memorable, _97__regular, _98__when__date, _98__when__minute, _98__level, _98__kind, _98__loud, _98__needs_decision, _98__rule, _98__program, _98__text, _98__memorable, _98__regular, _99__when__date, _99__when__minute, _99__level, _99__kind, _99__loud, _99__needs_decision, _99__rule, _99__program, _99__text, _99__memorable, _99__regular, _100__when__date, _100__when__minute, _100__level, _100__kind, _100__loud, _100__needs_decision, _100__rule, _100__program, _100__text, _100__memorable, _100__regular, _101__when__date, _101__when__minute, _101__level, _101__kind, _101__loud, _101__needs_decision, _101__rule, _101__program, _101__text, _101__memorable, _101__regular, _102__when__date, _102__when__minute, _102__level, _102__kind, _102__loud, _102__needs_decision, _102__rule, _102__program, _102__text, _102__memorable, _102__regular, _103__when__date, _103__when__minute, _103__level, _103__kind, _103__loud, _103__needs_decision, _103__rule, _103__program, _103__text, _103__memorable, _103__regular, _104__when__date, _104__when__minute, _104__level, _104__kind, _104__loud, _104__needs_decision, _104__rule, _104__program, _104__text, _104__memorable, _104__regular, _105__when__date, _105__when__minute, _105__level, _105__kind, _105__loud, _105__needs_decision, _105__rule, _105__program, _105__text, _105__memorable, _105__regular, _106__when__date, _106__when__minute, _106__level, _106__kind, _106__loud, _106__needs_decision, _106__rule, _106__program, _106__text, _106__memorable, _106__regular, _107__when__date, _107__when__minute, _107__level, _107__kind, _107__loud, _107__needs_decision, _107__rule, _107__program, _107__text, _107__memorable, _107__regular, _108__when__date, _108__when__minute, _108__level, _108__kind, _108__loud, _108__needs_decision, _108__rule, _108__program, _108__text, _108__memorable, _108__regular, _109__when__date, _109__when__minute, _109__level, _109__kind, _109__loud, _109__needs_decision, _109__rule, _109__program, _109__text, _109__memorable, _109__regular, _110__when__date, _110__when__minute, _110__level, _110__kind, _110__loud, _110__needs_decision, _110__rule, _110__program, _110__text, _110__memorable, _110__regular, _111__when__date, _111__when__minute, _111__level, _111__kind, _111__loud, _111__needs_decision, _111__rule, _111__program, _111__text, _111__memorable, _111__regular, _112__when__date, _112__when__minute, _112__level, _112__kind, _112__loud, _112__needs_decision, _112__rule, _112__program, _112__text, _112__memorable, _112__regular, _113__when__date, _113__when__minute, _113__level, _113__kind, _113__loud, _113__needs_decision, _113__rule, _113__program, _113__text, _113__memorable, _113__regular, _114__when__date, _114__when__minute, _114__level, _114__kind, _114__loud, _114__needs_decision, _114__rule, _114__program, _114__text, _114__memorable, _114__regular, _115__when__date, _115__when__minute, _115__level, _115__kind, _115__loud, _115__needs_decision, _115__rule, _115__program, _115__text, _115__memorable, _115__regular, _116__when__date, _116__when__minute, _116__level, _116__kind, _116__loud, _116__needs_decision, _116__rule, _116__program, _116__text, _116__memorable, _116__regular, _117__when__date, _117__when__minute, _117__level, _117__kind, _117__loud, _117__needs_decision, _117__rule, _117__program, _117__text, _117__memorable, _117__regular, _118__when__date, _118__when__minute, _118__level, _118__kind, _118__loud, _118__needs_decision, _118__rule, _118__program, _118__text, _118__memorable, _118__regular, _119__when__date, _119__when__minute, _119__level, _119__kind, _119__loud, _119__needs_decision, _119__rule, _119__program, _119__text, _119__memorable, _119__regular, _120__when__date, _120__when__minute, _120__level, _120__kind, _120__loud, _120__needs_decision, _120__rule, _120__program, _120__text, _120__memorable, _120__regular, _121__when__date, _121__when__minute, _121__level, _121__kind, _121__loud, _121__needs_decision, _121__rule, _121__program, _121__text, _121__memorable, _121__regular, _122__when__date, _122__when__minute, _122__level, _122__kind, _122__loud, _122__needs_decision, _122__rule, _122__program, _122__text, _122__memorable, _122__regular, _123__when__date, _123__when__minute, _123__level, _123__kind, _123__loud, _123__needs_decision, _123__rule, _123__program, _123__text, _123__memorable, _123__regular, _124__when__date, _124__when__minute, _124__level, _124__kind, _124__loud, _124__needs_decision, _124__rule, _124__program, _124__text, _124__memorable, _124__regular, _125__when__date, _125__when__minute, _125__level, _125__kind, _125__loud, _125__needs_decision, _125__rule, _125__program, _125__text, _125__memorable, _125__regular, _126__when__date, _126__when__minute, _126__level, _126__kind, _126__loud, _126__needs_decision, _126__rule, _126__program, _126__text, _126__memorable, _126__regular, _127__when__date, _127__when__minute, _127__level, _127__kind, _127__loud, _127__needs_decision, _127__rule, _127__program, _127__text, _127__memorable, _127__regular, _128__when__date, _128__when__minute, _128__level, _128__kind, _128__loud, _128__needs_decision, _128__rule, _128__program, _128__text, _128__memorable, _128__regular, _129__when__date, _129__when__minute, _129__level, _129__kind, _129__loud, _129__needs_decision, _129__rule, _129__program, _129__text, _129__memorable, _129__regular, _130__when__date, _130__when__minute, _130__level, _130__kind, _130__loud, _130__needs_decision, _130__rule, _130__program, _130__text, _130__memorable, _130__regular, _131__when__date, _131__when__minute, _131__level, _131__kind, _131__loud, _131__needs_decision, _131__rule, _131__program, _131__text, _131__memorable, _131__regular, _132__when__date, _132__when__minute, _132__level, _132__kind, _132__loud, _132__needs_decision, _132__rule, _132__program, _132__text, _132__memorable, _132__regular, _133__when__date, _133__when__minute, _133__level, _133__kind, _133__loud, _extra
+
+>>> select * from calendar__events limit 2
+_row | _key | _0__when__date | _0__when__minute | _0__level | _0__kind | _0__loud | _0__needs_decision | _0__rule | _0__program | _0__text | _0__memorable | _0__regular | _1__when__date | _1__when__minute | _1__level | _1__kind | _1__loud | _1__needs_decision | _1__rule | _1__text | _1__memorable | _1__regular | _2__when__date | _2__when__minute | _2__level | _2__kind | _2__loud | _2__needs_decision | _2__rule | _2__text | _2__memorable | _2__regular | _3__when__date | _3__when__minute | _3__level | _3__kind | _3__loud | _3__needs_decision | _3__rule | _3__text | _3__memorable | _3__regular | _4__when__date | _4__when__minute | _4__level | _4__kind | _4__loud | _4__needs_decision | _4__rule | _4__text | _4__memorable | _4__regular | _5__when__date | _5__when__minute | _5__level | _5__kind | _5__loud | _5__needs_decision | _5__rule | _5__text | _5__memorable | _5__regular | _6__when__date | _6__when__minute | _6__level | _6__kind | _6__loud | _6__needs_decision | _6__rule | _6__nfl_team | _6__text | _6__memorable | _6__regular | _7__when__date | _7__when__minute | _7__level | _7__kind | _7__loud | _7__needs_decision | _7__rule | _7__nfl_team | _7__text | _7__memorable | _7__regular | _8__when__date | _8__when__minute | _8__level | _8__kind | _8__loud | _8__needs_decision | _8__rule | _8__nfl_team | _8__text | _8__memorable | _8__regular | _9__when__date | _9__when__minute | _9__level | _9__kind | _9__loud | _9__needs_decision | _9__rule | _9__nfl_team | _9__text | _9__memorable | _9__regular | _10__when__date | _10__when__minute | _10__level | _10__kind | _10__loud | _10__needs_decision | _10__rule | _10__nfl_team | _10__text | _10__memorable | _10__regular | _11__when__date | _11__when__minute | _11__level | _11__kind | _11__loud | _11__needs_decision | _11__rule | _11__nfl_team | _11__text | _11__memorable | _11__regular | _12__when__date | _12__when__minute | _12__level | _12__kind | _12__loud | _12__needs_decision | _12__rule | _12__program | _12__text | _12__memorable | _12__regular | _13__when__date | _13__when__minute | _13__level | _13__kind | _13__loud | _13__needs_decision | _13__rule | _13__program | _13__text | _13__memorable | _13__regular | _14__when__date | _14__when__minute | _14__level | _14__kind | _14__loud | _14__needs_decision | _14__rule | _14__program | _14__text | _14__memorable | _14__regular | _15__when__date | _15__when__minute | _15__level | _15__kind | _15__loud | _15__needs_decision | _15__rule | _15__program | _15__text | _15__memorable | _15__regular | _16__when__date | _16__when__minute | _16__level | _16__kind | _16__loud | _16__needs_decision | _16__rule | _16__program | _16__text | _16__memorable | _16__regular | _17__when__date | _17__when__minute | _17__level | _17__kind | _17__loud | _17__needs_decision | _17__rule | _17__program | _17__text | _17__memorable | _17__regular | _18__when__date | _18__when__minute | _18__level | _18__kind | _18__loud | _18__needs_decision | _18__rule | _18__program | _18__text | _18__memorable | _18__regular | _19__when__date | _19__when__minute | _19__level | _19__kind | _19__loud | _19__needs_decision | _19__rule | _19__program | _19__text | _19__memorable | _19__regular | _20__when__date | _20__when__minute | _20__level | _20__kind | _20__loud | _20__needs_decision | _20__rule | _20__program | _20__text | _20__memorable | _20__regular | _21__when__date | _21__when__minute | _21__level | _21__kind | _21__loud | _21__needs_decision | _21__rule | _21__program | _21__text | _21__memorable | _21__regular | _22__when__date | _22__when__minute | _22__level | _22__kind | _22__loud | _22__needs_decision | _22__rule | _22__program | _22__text | _22__memorable | _22__regular | _23__when__date | _23__when__minute | _23__level | _23__kind | _23__loud | _23__needs_decision | _23__rule | _23__program | _23__text | _23__memorable | _23__regular | _24__when__date | _24__when__minute | _24__level | _24__kind | _24__loud | _24__needs_decision | _24__rule | _24__program | _24__text | _24__memorable | _24__regular | _25__when__date | _25__when__minute | _25__level | _25__kind | _25__loud | _25__needs_decision | _25__rule | _25__program | _25__text | _25__memorable | _25__regular | _26__when__date | _26__when__minute | _26__level | _26__kind | _26__loud | _26__needs_decision | _26__rule | _26__program | _26__text | _26__memorable | _26__regular | _27__when__date | _27__when__minute | _27__level | _27__kind | _27__loud | _27__needs_decision | _27__rule | _27__program | _27__text | _27__memorable | _27__regular | _28__when__date | _28__when__minute | _28__level | _28__kind | _28__loud | _28__needs_decision | _28__rule | _28__program | _28__text | _28__memorable | _28__regular | _10__program | _11__program | _12__nfl_team | _13__nfl_team | _14__nfl_team | _15__nfl_team | _29__when__date | _29__when__minute | _29__level | _29__kind | _29__loud | _29__needs_decision | _29__rule | _29__text | _29__memorable | _29__regular | _30__when__date | _30__when__minute | _30__level | _30__kind | _30__loud | _30__needs_decision | _30__rule | _30__text | _30__memorable | _30__regular | _31__when__date | _31__when__minute | _31__level | _31__kind | _31__loud | _31__needs_decision | _31__rule | _31__program | _31__text | _31__memorable | _31__regular | _32__when__date | _32__when__minute | _32__level | _32__kind | _32__loud | _32__needs_decision | _32__rule | _32__program | _32__text | _32__memorable | _32__regular | _33__when__date | _33__when__minute | _33__level | _33__kind | _33__loud | _33__needs_decision | _33__rule | _33__program | _33__text | _33__memorable | _33__regular | _34__when__date | _34__when__minute | _34__level | _34__kind | _34__loud | _34__needs_decision | _34__rule | _34__program | _34__text | _34__memorable | _34__regular | _35__when__date | _35__when__minute | _35__level | _35__kind | _35__loud | _35__needs_decision | _35__rule | _35__program | _35__text | _35__memorable | _35__regular | _36__when__date | _36__when__minute | _36__level | _36__kind | _36__loud | _36__needs_decision | _36__rule | _36__program | _36__text | _36__memorable | _36__regular | _37__when__date | _37__when__minute | _37__level | _37__kind | _37__loud | _37__needs_decision | _37__rule | _37__program | _37__text | _37__memorable | _37__regular | _38__when__date | _38__when__minute | _38__level | _38__kind | _38__loud | _38__needs_decision | _38__rule | _38__program | _38__text | _38__memorable | _38__regular | _0__nfl_team | _1__nfl_team | _2__program | _3__program | _4__nfl_team | _5__program | _7__program | _8__program | _9__program | _1__program | _4__program | _6__program | _19__nfl_team | _5__nfl_team | _18__nfl_team | _20__nfl_team | _21__nfl_team | _22__nfl_team | _23__nfl_team | _24__nfl_team | _2__nfl_team | _3__nfl_team | _29__program | _30__program | _39__when__date | _39__when__minute | _39__level | _39__kind | _39__loud | _39__needs_decision | _39__rule | _39__program | _39__text | _39__memorable | _39__regular | _40__when__date | _40__when__minute | _40__level | _40__kind | _40__loud | _40__needs_decision | _40__rule | _40__program | _40__text | _40__memorable | _40__regular | _41__when__date | _41__when__minute | _41__level | _41__kind | _41__loud | _41__needs_decision | _41__rule | _41__program | _41__text | _41__memorable | _41__regular | _42__when__date | _42__when__minute | _42__level | _42__kind | _42__loud | _42__needs_decision | _42__rule | _42__program | _42__text | _42__memorable | _42__regular | _43__when__date | _43__when__minute | _43__level | _43__kind | _43__loud | _43__needs_decision | _43__rule | _43__program | _43__text | _43__memorable | _43__regular | _44__when__date | _44__when__minute | _44__level | _44__kind | _44__loud | _44__needs_decision | _44__rule | _44__program | _44__text | _44__memorable | _44__regular | _45__when__date | _45__when__minute | _45__level | _45__kind | _45__loud | _45__needs_decision | _45__rule | _45__program | _45__text | _45__memorable | _45__regular | _46__when__date | _46__when__minute | _46__level | _46__kind | _46__loud | _46__needs_decision | _46__rule | _46__program | _46__text | _46__memorable | _46__regular | _47__when__date | _47__when__minute | _47__level | _47__kind | _47__loud | _47__needs_decision | _47__rule | _47__program | _47__text | _47__memorable | _47__regular | _48__when__date | _48__when__minute | _48__level | _48__kind | _48__loud | _48__needs_decision | _48__rule | _48__program | _48__text | _48__memorable | _48__regular | _49__when__date | _49__when__minute | _49__level | _49__kind | _49__loud | _49__needs_decision | _49__rule | _49__program | _49__text | _49__memorable | _49__regular | _50__when__date | _50__when__minute | _50__level | _50__kind | _50__loud | _50__needs_decision | _50__rule | _50__program | _50__text | _50__memorable | _50__regular | _51__when__date | _51__when__minute | _51__level | _51__kind | _51__loud | _51__needs_decision | _51__rule | _51__program | _51__text | _51__memorable | _51__regular | _52__when__date | _52__when__minute | _52__level | _52__kind | _52__loud | _52__needs_decision | _52__rule | _52__program | _52__text | _52__memorable | _52__regular | _53__when__date | _53__when__minute | _53__level | _53__kind | _53__loud | _53__needs_decision | _53__rule | _53__program | _53__text | _53__memorable | _53__regular | _54__when__date | _54__when__minute | _54__level | _54__kind | _54__loud | _54__needs_decision | _54__rule | _54__program | _54__text | _54__memorable | _54__regular | _55__when__date | _55__when__minute | _55__level | _55__kind | _55__loud | _55__needs_decision | _55__rule | _55__program | _55__text | _55__memorable | _55__regular | _56__when__date | _56__when__minute | _56__level | _56__kind | _56__loud | _56__needs_decision | _56__rule | _56__program | _56__text | _56__memorable | _56__regular | _57__when__date | _57__when__minute | _57__level | _57__kind | _57__loud | _57__needs_decision | _57__rule | _57__program | _57__text | _57__memorable | _57__regular | _58__when__date | _58__when__minute | _58__level | _58__kind | _58__loud | _58__needs_decision | _58__rule | _58__program | _58__text | _58__memorable | _58__regular | _59__when__date | _59__when__minute | _59__level | _59__kind | _59__loud | _59__needs_decision | _59__rule | _59__program | _59__text | _59__memorable | _59__regular | _60__when__date | _60__when__minute | _60__level | _60__kind | _60__loud | _60__needs_decision | _60__rule | _60__program | _60__text | _60__memorable | _60__regular | _61__when__date | _61__when__minute | _61__level | _61__kind | _61__loud | _61__needs_decision | _61__rule | _61__program | _61__text | _61__memorable | _61__regular | _62__when__date | _62__when__minute | _62__level | _62__kind | _62__loud | _62__needs_decision | _62__rule | _62__program | _62__text | _62__memorable | _62__regular | _63__when__date | _63__when__minute | _63__level | _63__kind | _63__loud | _63__needs_decision | _63__rule | _63__program | _63__text | _63__memorable | _63__regular | _64__when__date | _64__when__minute | _64__level | _64__kind | _64__loud | _64__needs_decision | _64__rule | _64__text | _64__memorable | _64__regular | _65__when__date | _65__when__minute | _65__level | _65__kind | _65__loud | _65__needs_decision | _65__rule | _65__program | _65__text | _65__memorable | _65__regular | _66__when__date | _66__when__minute | _66__level | _66__kind | _66__loud | _66__needs_decision | _66__rule | _66__text | _66__memorable | _66__regular | _67__when__date | _67__when__minute | _67__level | _67__kind | _67__loud | _67__needs_decision | _67__rule | _67__program | _67__text | _67__memorable | _67__regular | _16__nfl_team | _17__nfl_team | _27__nfl_team | _25__nfl_team | _26__nfl_team | _35__nfl_team | _31__nfl_team | _64__program | _66__program | _68__when__date | _68__when__minute | _68__level | _68__kind | _68__loud | _68__needs_decision | _68__rule | _68__program | _68__text | _68__memorable | _68__regular | _69__when__date | _69__when__minute | _69__level | _69__kind | _69__loud | _69__needs_decision | _69__rule | _69__program | _69__text | _69__memorable | _69__regular | _70__when__date | _70__when__minute | _70__level | _70__kind | _70__loud | _70__needs_decision | _70__rule | _70__program | _70__text | _70__memorable | _70__regular | _71__when__date | _71__when__minute | _71__level | _71__kind | _71__loud | _71__needs_decision | _71__rule | _71__program | _71__text | _71__memorable | _71__regular | _72__when__date | _72__when__minute | _72__level | _72__kind | _72__loud | _72__needs_decision | _72__rule | _72__program | _72__text | _72__memorable | _72__regular | _73__when__date | _73__when__minute | _73__level | _73__kind | _73__loud | _73__needs_decision | _73__rule | _73__program | _73__text | _73__memorable | _73__regular | _74__when__date | _74__when__minute | _74__level | _74__kind | _74__loud | _74__needs_decision | _74__rule | _74__program | _74__text | _74__memorable | _74__regular | _75__when__date | _75__when__minute | _75__level | _75__kind | _75__loud | _75__needs_decision | _75__rule | _75__program | _75__text | _75__memorable | _75__regular | _76__when__date | _76__when__minute | _76__level | _76__kind | _76__loud | _76__needs_decision | _76__rule | _76__program | _76__text | _76__memorable | _76__regular | _77__when__date | _77__when__minute | _77__level | _77__kind | _77__loud | _77__needs_decision | _77__rule | _77__program | _77__text | _77__memorable | _77__regular | _78__when__date | _78__when__minute | _78__level | _78__kind | _78__loud | _78__needs_decision | _78__rule | _78__program | _78__text | _78__memorable | _78__regular | _79__when__date | _79__when__minute | _79__level | _79__kind | _79__loud | _79__needs_decision | _79__rule | _79__program | _79__text | _79__memorable | _79__regular | _80__when__date | _80__when__minute | _80__level | _80__kind | _80__loud | _80__needs_decision | _80__rule | _80__program | _80__text | _80__memorable | _80__regular | _81__when__date | _81__when__minute | _81__level | _81__kind | _81__loud | _81__needs_decision | _81__rule | _81__program | _81__text | _81__memorable | _81__regular | _82__when__date | _82__when__minute | _82__level | _82__kind | _82__loud | _82__needs_decision | _82__rule | _82__program | _82__text | _82__memorable | _82__regular | _83__when__date | _83__when__minute | _83__level | _83__kind | _83__loud | _83__needs_decision | _83__rule | _83__program | _83__text | _83__memorable | _83__regular | _84__when__date | _84__when__minute | _84__level | _84__kind | _84__loud | _84__needs_decision | _84__rule | _84__program | _84__text | _84__memorable | _84__regular | _85__when__date | _85__when__minute | _85__level | _85__kind | _85__loud | _85__needs_decision | _85__rule | _85__program | _85__text | _85__memorable | _85__regular | _86__when__date | _86__when__minute | _86__level | _86__kind | _86__loud | _86__needs_decision | _86__rule | _86__program | _86__text | _86__memorable | _86__regular | _87__when__date | _87__when__minute | _87__level | _87__kind | _87__loud | _87__needs_decision | _87__rule | _87__program | _87__text | _87__memorable | _87__regular | _88__when__date | _88__when__minute | _88__level | _88__kind | _88__loud | _88__needs_decision | _88__rule | _88__program | _88__text | _88__memorable | _88__regular | _89__when__date | _89__when__minute | _89__level | _89__kind | _89__loud | _89__needs_decision | _89__rule | _89__program | _89__text | _89__memorable | _89__regular | _90__when__date | _90__when__minute | _90__level | _90__kind | _90__loud | _90__needs_decision | _90__rule | _90__program | _90__text | _90__memorable | _90__regular | _91__when__date | _91__when__minute | _91__level | _91__kind | _91__loud | _91__needs_decision | _91__rule | _91__program | _91__text | _91__memorable | _91__regular | _92__when__date | _92__when__minute | _92__level | _92__kind | _92__loud | _92__needs_decision | _92__rule | _92__program | _92__text | _92__memorable | _92__regular | _93__when__date | _93__when__minute | _93__level | _93__kind | _93__loud | _93__needs_decision | _93__rule | _93__program | _93__text | _93__memorable | _93__regular | _94__when__date | _94__when__minute | _94__level | _94__kind | _94__loud | _94__needs_decision | _94__rule | _94__program | _94__text | _94__memorable | _94__regular | _95__when__date | _95__when__minute | _95__level | _95__kind | _95__loud | _95__needs_decision | _95__rule | _95__program | _95__text | _95__memorable | _95__regular | _96__when__date | _96__when__minute | _96__level | _96__kind | _96__loud | _96__needs_decision | _96__rule | _96__program | _96__text | _96__memorable | _96__regular | _97__when__date | _97__when__minute | _97__level | _97__kind | _97__loud | _97__needs_decision | _97__rule | _97__program | _97__text | _97__memorable | _97__regular | _98__when__date | _98__when__minute | _98__level | _98__kind | _98__loud | _98__needs_decision | _98__rule | _98__program | _98__text | _98__memorable | _98__regular | _99__when__date | _99__when__minute | _99__level | _99__kind | _99__loud | _99__needs_decision | _99__rule | _99__program | _99__text | _99__memorable | _99__regular | _100__when__date | _100__when__minute | _100__level | _100__kind | _100__loud | _100__needs_decision | _100__rule | _100__program | _100__text | _100__memorable | _100__regular | _101__when__date | _101__when__minute | _101__level | _101__kind | _101__loud | _101__needs_decision | _101__rule | _101__program | _101__text | _101__memorable | _101__regular | _102__when__date | _102__when__minute | _102__level | _102__kind | _102__loud | _102__needs_decision | _102__rule | _102__program | _102__text | _102__memorable | _102__regular | _103__when__date | _103__when__minute | _103__level | _103__kind | _103__loud | _103__needs_decision | _103__rule | _103__program | _103__text | _103__memorable | _103__regular | _104__when__date | _104__when__minute | _104__level | _104__kind | _104__loud | _104__needs_decision | _104__rule | _104__program | _104__text | _104__memorable | _104__regular | _105__when__date | _105__when__minute | _105__level | _105__kind | _105__loud | _105__needs_decision | _105__rule | _105__program | _105__text | _105__memorable | _105__regular | _106__when__date | _106__when__minute | _106__level | _106__kind | _106__loud | _106__needs_decision | _106__rule | _106__program | _106__text | _106__memorable | _106__regular | _107__when__date | _107__when__minute | _107__level | _107__kind | _107__loud | _107__needs_decision | _107__rule | _107__program | _107__text | _107__memorable | _107__regular | _108__when__date | _108__when__minute | _108__level | _108__kind | _108__loud | _108__needs_decision | _108__rule | _108__program | _108__text | _108__memorable | _108__regular | _109__when__date | _109__when__minute | _109__level | _109__kind | _109__loud | _109__needs_decision | _109__rule | _109__program | _109__text | _109__memorable | _109__regular | _110__when__date | _110__when__minute | _110__level | _110__kind | _110__loud | _110__needs_decision | _110__rule | _110__program | _110__text | _110__memorable | _110__regular | _111__when__date | _111__when__minute | _111__level | _111__kind | _111__loud | _111__needs_decision | _111__rule | _111__program | _111__text | _111__memorable | _111__regular | _112__when__date | _112__when__minute | _112__level | _112__kind | _112__loud | _112__needs_decision | _112__rule | _112__program | _112__text | _112__memorable | _112__regular | _113__when__date | _113__when__minute | _113__level | _113__kind | _113__loud | _113__needs_decision | _113__rule | _113__program | _113__text | _113__memorable | _113__regular | _114__when__date | _114__when__minute | _114__level | _114__kind | _114__loud | _114__needs_decision | _114__rule | _114__program | _114__text | _114__memorable | _114__regular | _115__when__date | _115__when__minute | _115__level | _115__kind | _115__loud | _115__needs_decision | _115__rule | _115__program | _115__text | _115__memorable | _115__regular | _116__when__date | _116__when__minute | _116__level | _116__kind | _116__loud | _116__needs_decision | _116__rule | _116__program | _116__text | _116__memorable | _116__regular | _117__when__date | _117__when__minute | _117__level | _117__kind | _117__loud | _117__needs_decision | _117__rule | _117__program | _117__text | _117__memorable | _117__regular | _118__when__date | _118__when__minute | _118__level | _118__kind | _118__loud | _118__needs_decision | _118__rule | _118__program | _118__text | _118__memorable | _118__regular | _119__when__date | _119__when__minute | _119__level | _119__kind | _119__loud | _119__needs_decision | _119__rule | _119__program | _119__text | _119__memorable | _119__regular | _120__when__date | _120__when__minute | _120__level | _120__kind | _120__loud | _120__needs_decision | _120__rule | _120__program | _120__text | _120__memorable | _120__regular | _121__when__date | _121__when__minute | _121__level | _121__kind | _121__loud | _121__needs_decision | _121__rule | _121__program | _121__text | _121__memorable | _121__regular | _122__when__date | _122__when__minute | _122__level | _122__kind | _122__loud | _122__needs_decision | _122__rule | _122__program | _122__text | _122__memorable | _122__regular | _123__when__date | _123__when__minute | _123__level | _123__kind | _123__loud | _123__needs_decision | _123__rule | _123__program | _123__text | _123__memorable | _123__regular | _124__when__date | _124__when__minute | _124__level | _124__kind | _124__loud | _124__needs_decision | _124__rule | _124__program | _124__text | _124__memorable | _124__regular | _125__when__date | _125__when__minute | _125__level | _125__kind | _125__loud | _125__needs_decision | _125__rule | _125__program | _125__text | _125__memorable | _125__regular | _126__when__date | _126__when__minute | _126__level | _126__kind | _126__loud | _126__needs_decision | _126__rule | _126__program | _126__text | _126__memorable | _126__regular | _127__when__date | _127__when__minute | _127__level | _127__kind | _127__loud | _127__needs_decision | _127__rule | _127__program | _127__text | _127__memorable | _127__regular | _128__when__date | _128__when__minute | _128__level | _128__kind | _128__loud | _128__needs_decision | _128__rule | _128__program | _128__text | _128__memorable | _128__regular | _129__when__date | _129__when__minute | _129__level | _129__kind | _129__loud | _129__needs_decision | _129__rule | _129__program | _129__text | _129__memorable | _129__regular | _130__when__date | _130__when__minute | _130__level | _130__kind | _130__loud | _130__needs_decision | _130__rule | _130__program | _130__text | _130__memorable | _130__regular | _131__when__date | _131__when__minute | _131__level | _131__kind | _131__loud | _131__needs_decision | _131__rule | _131__program | _131__text | _131__memorable | _131__regular | _132__when__date | _132__when__minute | _132__level | _132__kind | _132__loud | _132__needs_decision | _132__rule | _132__program | _132__text | _132__memorable | _132__regular | _133__when__date | _133__when__minute | _133__level | _133__kind | _133__loud | _extra
+1 | 20129 | 20129 | 1440 | College | RuleChange | Medium | 0 |  | 249 | UTRGV plays its first season of football, in FCS in the Southland. | 0 | 0 | 20129 | 1440 | Nfl | Date | Small | 0 |  | The football year begins. | 0 | 0 | 20129 | 1440 | Recruiting | Window | Small | 0 |  | Junior days open: programs host juniors on campus. | 0 | 0 | 20129 | 1440 | HighSchool | Window | Small | 0 |  | High school offseason lifting and track. | 0 | 0 | 20129 | 1440 | Nfl | Window | Small | 0 | CBA: offseason | Players are on their own until the offseason program; rehab can happen at the facility. | 0 | 0 | 20129 | 1440 | Nfl | Window | Small | 0 | CBA: reserve/future | Reserve/future contracts can be signed. | 0 | 0 | 20129 | 600 | Nfl | News | Big | 0 | money | 3 | The Buffalo Bills open their new training facility. | 0 | 0 | 20129 | 600 | Nfl | News | Big | 0 | money | 5 | The Chicago Bears open their new training facility. | 0 | 0 | 20129 | 600 | Nfl | News | Big | 0 | money | 11 | The Green Bay Packers open their new training facility. | 0 | 0 | 20129 | 600 | Nfl | News | Big | 0 | money | 14 | The Jacksonville Jaguars open their new training facility. | 0 | 0 | 20129 | 600 | Nfl | News | Big | 0 | money | 21 | The New England Patriots open their new training facility. | 0 | 0 | 20129 | 600 | Nfl | News | Big | 0 | money | 30 | The Tennessee Titans open their new training facility. | 0 | 0 | 20129 | 1200 | Recruiting | Offer | Small | 0 |  | 264 | West Georgia offers sophomore K Preston Rodeffer, his first scholarship offer. | 0 | 0 | 20129 | 1200 | Recruiting | Offer | Small | 0 |  | 31 | Florida offers sophomore RB Donald Brotherton, his first scholarship offer. | 0 | 0 | 20129 | 1200 | Recruiting | Offer | Small | 0 |  | 181 | Houston Christian offers sophomore EDGE Maurice Daniel Jr., his first scholarship offer. | 0 | 0 | 20129 | 1200 | Recruiting | Offer | Small | 0 |  | 59 | Miami (FL) offers sophomore DT Connor Lindsay, his first scholarship offer. | 0 | 0 | 20129 | 1200 | Recruiting | Offer | Small | 0 |  | 213 | Northern Arizona offers sophomore IOL Elijah Boisseau, his first scholarship offer. | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 82 | Brennon Mays transfers from Southern Nazarene to Oklahoma. | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 52 | Benjamin Winslow transfers from Southern Nazarene to Louisiana. | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 786 | Kyle Wallace transfers from DePauw to Blinn. | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 804 | Andre Warren transfers from Concordia-Moorhead to M State Fergus Falls. | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 877 | Devin Towler II transfers from Concordia (IL) to LA Valley. | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 818 | Kamarie Peterson transfers from Capital to De Anza. | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 808 | Thomas Tate transfers from Thiel to Hudson Valley CC. | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 865 | Salvatore Watson transfers from Louisville to Southwestern (CA). | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 864 | Zacary Kim transfers from San Diego State to Palomar. | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 870 | Skyler Martinez transfers from Colorado to West LA. | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 830 | David Sharick transfers from Oregon State to Sacramento City. | 0 | 0 | 20129 | 1350 | College | Transfer | Small | 0 |  | 857 | Max Driscoll transfers from UNLV to Santa Barbara City. | 0 | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 
+2 | 20130 | 20130 | 1440 | College | Transfer | Small | 0 |  | 680 | Kevin Kirbo (DT, Briar Cliff) enters the transfer portal. | 0 | 0 | 20130 | 240 | HighSchool | News | Small | 0 | storylines | Sierra Canyon names Michael Connell its head coach. | 0 | 0 | 20130 | 240 | Recruiting | News | Small | 0 | storylines | DaRian Chambers Jr. is the best player in Florida, and every program that matters is in his living room this year. Where will DaRian Chambers Jr. sign? | 0 | 0 | 20130 | 240 | Recruiting | News | Small | 0 | storylines | Joshua Holtman is the best player in Florida, and every program that matters is in his living room this year. Where will Joshua Holtman sign? | 0 | 0 | 20130 | 240 | Recruiting | News | Small | 0 | storylines | Christian Dolson is the best player in Florida, and every program that matters is in his living room this year. Where will Christian Dolson sign? | 0 | 0 | 20130 | 240 | Recruiting | News | Small | 0 | storylines | Charleston Singleton is the best player in Louisiana, and every program that matters is in his living room this year. Where will Charleston Singleton sign? | 0 | 0 | 20130 | 240 | Recruiting | News | Small | 0 | storylines |  | Nikolas Overstreet is the best player in Florida, and every program that matters is in his living room this year. Where will Nikolas Overstreet sign? | 0 | 0 | 20130 | 240 | Recruiting | News | Small | 0 | storylines |  | Isaiah Caviness is the best player in Arizona, and every program that matters is in his living room this year. Where will Isaiah Caviness sign? | 0 | 0 | 20130 | 240 | Recruiting | News | Small | 0 | storylines |  | Anthony Machado is the best player in Georgia, and every program that matters is in his living room this year. Where will Anthony Machado sign? | 0 | 0 | 20130 | 240 | Recruiting | News | Small | 0 | storylines |  | Christian Mitchell is the best player in Maryland, and every program that matters is in his living room this year. Where will Christian Mitchell sign? | 0 | 0 | 20130 | 240 | College | News | Small | 0 | storylines |  | Max Driscoll transfers to Santa Barbara City. | 0 | 0 | 20130 | 240 | College | News | Small | 0 | storylines |  | The portal window closed. South Dakota State lost 27 players. | 0 | 0 | 20130 | 240 | Nfl | News | Small | 0 | storylines |  | Marquise Ware played. His teammates met him at midfield after the game. | 0 | 0 | 20130 | 240 | Nfl | News | Small | 0 | storylines |  | Elias Vasquez played. His teammates met him at midfield after the game. | 0 | 0 | 20130 | 240 | Nfl | Whisper | Small | 0 | storylines |  | The beat writers kept at it this week, and the answer is still the same. Nobody knows. | 0 | 0 | 20130 | 240 | Nfl | News | Small | 0 | storylines |  | John Overton of the Miami Gardens Tribune says Giles has told friends he is leaning one way. Neither friend would say which. | 0 | 0 | 20130 | 240 | College | News | Small | 0 | storylines | 201 | The window is closing. Where will Zachary Higgins land? | 0 | 0 | 20130 | 240 | College | News | Small | 0 | storylines | 209 | The window is closing. Where will Tristan Jordan land? | 0 | 0 | 20130 | 240 | College | News | Small | 0 | storylines | 20 | Aaron Oliveira of the Cincinnati Star spent the week on it. Where will Gary Zachary land? | 0 | 0 | 20130 | 240 | College | News | Small | 0 | storylines | 20 | The national view: Where will Austin Adams land? | 0 | 0 | 20130 | 240 | College | News | Small | 0 | storylines | 103 | A post from Lucas Shaw: "Business is business." The replies have not stopped. | 0 | 0 | 20130 | 240 | College | News | Medium | 0 | storylines | 62 | The window closes soon. How many more are leaving Michigan State? | 0 | 0 | 20130 | 240 | College | News | Small | 0 | storylines | 77 | The window is closing. Where will Anden Apgar land? | 0 | 0 | 20130 | 240 | College | News | Small | 0 | storylines | 161 | Steven Tarbell built a winner at Trinity (Tombstone). Now he is going to Davidson. Can Steven Tarbell make it at Davidson? | 0 | 0 | 20130 | 240 | College | News | Small | 0 | storylines | 57 | Kyle Norman started the year as a first-round prospect. Where did Kyle Norman's season go? | 0 | 0 | 20130 | 240 | College | News | Small | 0 | storylines | 34 | The boards turned ugly this week. "Enough," read the most liked post, and it was not close. | 0 | 0 | 20130 | 240 | Recruiting | News | Small | 0 | storylines |  | Daiden Glass is the best player in North Carolina, and every program that matters is in his living room this year. Where will Daiden Glass sign? | 0 | 0 | 20130 | 240 | Recruiting | News | Small | 0 | storylines |  | Prince Young is the best player in Maryland, and every program that matters is in his living room this year. Where will Prince Young sign? | 0 | 0 | 20130 | 240 | Recruiting | News | Small | 0 | storylines |  | Anthony Machado is the best player in Georgia, and every program that matters is in his living room this year. Where will Anthony Machado sign? | 0 | 0 | 121 | 231 | 11 | 31 | 8 | 19 | 20130 | 600 | College | Window | Medium | 0 | NCAA: transfer window | Players at programs with a new head coach may enter the portal until Wed Mar 12, 2025. | 0 | 0 | 20130 | 600 | Nfl | Date | Medium | 0 |  | The NFL invites 330 prospects to the scouting combine. | 0 | 0 | 20130 | 1350 | College | Transfer | Small | 0 |  | 823 | Kevin Jenkins transfers from Western New England to Sierra. | 0 | 0 | 20130 | 1350 | College | Transfer | Small | 0 |  | 812 | Gavin Edwards transfers from Gallaudet to Louisburg. | 0 | 0 | 20130 | 1350 | College | Transfer | Small | 0 |  | 811 | Camryn Zellmer transfers from Averett to Community Christian (MI). | 0 | 0 | 20130 | 1350 | College | Transfer | Small | 0 |  | 801 | Daniel Dillingham transfers from Carleton to Minnesota West CTC. | 0 | 0 | 20130 | 1350 | College | Transfer | Small | 0 |  | 850 | Marcus Reiman transfers from Wisconsin-La Crosse to San Bernardino Valley. | 0 | 0 | 20130 | 1350 | College | Transfer | Small | 0 |  | 833 | Jacob Huie Jr. transfers from Davidson to Coalinga. | 0 | 0 | 20130 | 1350 | College | Transfer | Small | 0 |  | 795 | Hubert Kiser transfers from Central Michigan to Iowa Central CC. | 0 | 0 | 20130 | 1350 | College | Transfer | Small | 0 |  | 779 | Trayvon Dillon transfers from Elon to Butler CC. | 0 | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 
+
+>>> select name from sqlite_master where type = 'table' and name like 'calendar%' and name not like '%refs' order by 1
+name
+calendar
+calendar__counts
+calendar__events
+calendar__history
+######## END ROUND 6
