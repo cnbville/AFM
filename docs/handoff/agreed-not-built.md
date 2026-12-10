@@ -51,7 +51,6 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | DL1 | People name the projection: a coach calls about his raw junior who grew two inches | Not started | Nothing |
-| DL9 | Credit that lands: your record with overlooked kids reaches the coaches who send you players | Not started | Nothing |
 | DL12 | Show the unlock: the play log shows what a man's skill opened for others | Not started | Nothing (adds save fields) |
 | DL6 | Rival staffs project raw kids too, and beat you to them | Not started. The "before" world read on today's code ran tonight | With NR15 (one shared world measure) |
 | DL3 | The high school coach says what he sees, and colleges that trust him listen | Not started | DL6 |

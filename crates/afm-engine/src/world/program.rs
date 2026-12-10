@@ -396,6 +396,13 @@ pub struct Program {
     /// day sell the path to the league. Appeal points, up to 0.03.
     #[serde(default)]
     pub pro_day: f32,
+    /// Its developer record by position group (developer's loop lane DL9,
+    /// `world/developer.rs`): its picks from at or under its level's star
+    /// line in ten drafts, read against its division's typical program (0
+    /// typical), in `coach::Group` order. Recruits read it in the
+    /// development part of its appeal.
+    #[serde(default)]
+    pub developer: [f32; super::coach::GROUP_COUNT],
 }
 
 /// A school single-season record (A40).
@@ -747,6 +754,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         captains: Vec::new(),
         story_push: 0.0,
         pro_day: 0.0,
+        developer: [0.0; super::coach::GROUP_COUNT],
     };
     p.prestige = prestige_of(&p, 10.0, 0.5);
     p

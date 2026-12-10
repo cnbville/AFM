@@ -93,6 +93,9 @@ const FACTS: &str = concat!(
     // season before you, a family's complaint and what it sees, the day
     "game next_when next_place next_rival season_was ahead_when last_year why_left complaint with group snaps ",
     "starts seen penalty stakes playoff seniors hurt ",
+    // your record with kids rated like him after your picks at his position
+    // (pitch.rs `developed_words`, lane DL9)
+    "low_words stars_line alone_words ",
 );
 
 /// The parts the code asks for (talks, press, boss, rules, staffing,
@@ -419,6 +422,9 @@ fn asked() -> Vec<String> {
     }
     v.push("ground.eye.learns_low".into());
     v.push("ground.eye.knack_low".into());
+    // Your record with kids rated like him (pitch.rs, lane DL9).
+    v.push("recruit.pitch.developed".into());
+    v.push("recruit.pitch.developed.alone".into());
     v
 }
 

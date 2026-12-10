@@ -120,6 +120,15 @@ The under-grown kid gets the same full loop the under-seen kid has today:
 - **The program's name:** a developer record by position (picks and starters from three stars or fewer). Recruits read it in the development part of a school's appeal. This is round 2's "developer reputation".
 - **The press** writes the program that keeps finding them.
 - **Your own job market and reputation as a coach** belong to Cain's new coach design (his rule: nothing built on the current coach system). DL9 hands it the finder record as an input.
+- **Built 2026-12-10** (`world/developer.rs`; `folk/claims/alumni.rs`, `first_offer`; `ground/finds.rs`, `calls_first`, `first_call`, `record`; `ground/word.rs`, `spread_words`; `ground/news.rs`, `Why::Finder`; `data/lines/developer.txt`; how it works in `docs/reference/how-it-works/recruiting.md`, "The developer record", "The pitch" and "The press", and `ground.md`, lane G4's finds and news order). The build's picks under the night proxy, proposed, not confirmed:
+  - **The line** is the find's: three stars at FBS, two below (`developer::line`), so a find and the record read the same kid as rated low.
+  - **Picks only, not starters.** At Group of 5 and FCS programs nearly every starter came in under the line, so a starters' count would read a program's level, not its staff's eye or teaching. The record is the round-weighted picks from at or under the line at each position group in ten drafts, against 12 (`FULL`) and the division's mean, so 0 is the level's typical program. Starters could join later as a share above the level's typical program.
+  - **Who reads it:** high school, prep and junior college recruits at that group, 0.25 of it on the development part (`READ`), in full at or under the school's line and at 0.3 above it (`ABOVE`). A transfer reads none yet.
+  - **"Nobody else offered"** is known only for men still in the world's people: the alumni list keeps no offers.
+  - **The first call:** a high school or prep coach, on a kid your find line still reads low, calls you first within your level with him on a keyed roll of name / (name + 8) (`FIRST_CALL_HALF`). It never lifts you past a staff a level closer to him. Only your seat keeps finds, so only you have a name as a finder.
+  - **The word:** every bloom travels from the kid's high school head coach, at the teller's points: his ties at half, the head coaches in his area your program knows at a quarter, every head coach there (up to 40) on a big bloom.
+  - **The press:** the day after each draft, at FBS and at the FCS, the program with the most such picks in five drafts, at least three.
+  - Not measured on a world: no world run was in the brief, so the sizes wait on a measure with Cain's cost yes.
 
 ### DL10: draft grades and looking back
 

@@ -1864,6 +1864,8 @@ impl World {
             g.teams.iter().all(|&t| t < n)
         });
         super::scouting::after_load(self);
+        // A file from before lane DL9 reads each program's developer record.
+        super::developer::after_load(self);
         // The chain reaction (Ground GR21): each school's start.
         super::high_school::chain_after_load(self);
         self.fill_final_build_fields();

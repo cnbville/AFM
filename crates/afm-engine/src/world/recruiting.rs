@@ -3508,7 +3508,9 @@ fn utility_fit(
     let path_w = 0.35 * drive.max(0.0) * wants.money;
     let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * eval_rank);
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
-    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0;
+    // The pro pipeline and the head coach, and its record with kids rated
+    // like him at his position (developer's loop lane DL9).
+    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0 + super::developer::pull(p, prog);
     // Every recruit wants the biggest name he can get at a level; how much
     // more depends on what he (or his decider) wants. A name reads at its
     // level's size, and its standing in its level at full size
@@ -12442,7 +12444,7 @@ fn six_parts(
     // `appeal` and the portal read him at 0.6 of the way down a board.
     let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * 0.6);
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
-    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0;
+    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0 + super::developer::pull(p, prog);
     let brand = brand_of(prog);
     let lv = recruit_level(prog, w.year);
     let mut name = 1.6 * lv * (0.5 + wants.prestige + wants.development)
@@ -12457,7 +12459,7 @@ fn six_parts(
         (home * close_w * close, close),
         ((wants.playing_time + path_w) * playing, playing),
         (money_w * money * 1.5, money.min(1.0)),
-        ((wants.development + path_w) * development, development),
+        ((wants.development + path_w) * development, development.clamp(0.0, 1.0)),
         (name, (prestige + brand) / 2.0),
         (wants.academics * academics, g(GradeCat::Academics)),
     ]
