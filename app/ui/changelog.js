@@ -17,7 +17,18 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
-    v: "0.2.891", date: "10 Dec", title: "NFL front offices hear their coaches before free agency (logic lane L4) and 14 more",
+    v: "0.2.891", date: "10 Dec", title: "NFL front offices hear their coaches before free agency (logic lane L4) and 2 more",
+    notes: [
+      "Running backs now win their fights after contact on their own legs, balance and power. A tough back breaks tackles week after week, whoever blocks for him.",
+      "A back's yards after first contact now depend on his own leg drive, balance, strength and elusiveness as much as on the tackler's skill.",
+      "Backs who break tackles keep breaking them from game to game, as real ones do.",
+      "Receivers and returners fight the same way after the catch, so a strong, balanced receiver gains more after it.",
+      "The people on your ground now tell you about the kid who will be good, not only the kid who is good today, and they tell you why.",
+      "A high school coach, trainer or 7v7 man can put a raw kid on his list for what he'll become, and says why: he grew two inches, his frame will carry more, he barely played, he's new to the spot, he runs track.",
+    ],
+  },
+  {
+    v: "0.2.888", date: "10 Dec", title: "Minor bugs 425 and 426: a new career's first morning and 11 more",
     notes: [
       "The people in your building are now people you can stop for: a quick word with a player where you are costs none of your week's talk hours and slowly builds the bond.",
       "Stopping for a moment at a stop opens a short talk on the spot, up to four lines, at no talk hour.",
