@@ -146,11 +146,13 @@ pub(crate) fn refresh(w: &mut World) {
 /// hotter than his (`hotness`, read live: the order the market read pairs
 /// to the pay lines). What a coach of yours knows of his own way out
 /// (leverage lane LV1). None for a man with no rung (a high school or
-/// another league's job) or alone on it.
+/// another league's job) or alone on it. Each man is read as his own
+/// level's market reads him, as `refresh` ranks them (coach standing reads
+/// the résumé).
 pub(crate) fn heat_place(w: &World, c: usize) -> Option<f64> {
     let job = w.coaches.get(c)?.job?;
     let g = group(w, job.employer, job.role)?;
-    let mine = super::hotness(w, c);
+    let mine = hotness(w, c, super::employer_seen(w, job.employer));
     let (mut n, mut hotter) = (0usize, 0usize);
     for (k, co) in w.coaches.iter().enumerate() {
         if k == c {
@@ -161,7 +163,7 @@ pub(crate) fn heat_place(w: &World, c: usize) -> Option<f64> {
             continue;
         }
         n += 1;
-        if super::hotness(w, k) > mine {
+        if hotness(w, k, super::employer_seen(w, j.employer)) > mine {
             hotter += 1;
         }
     }
