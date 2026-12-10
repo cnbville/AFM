@@ -2,7 +2,7 @@
 
 Staff seats that wait for the new head coach, and the jobs your team filled since its last season held for you at your start (Cain 2026-12-09: `staff.rs`, `waits_for_head`, `open_his_seats`, `held_for_you`) added over main 501f201 on 2026-12-09, before it merged.
 The hot seat as one store for every head coach at every level, and an NFL owner's one patience (logic lane L3: `world/staff/hot_seat.rs`) added over main ab2c1eb on 2026-12-09, before it merged.
-Coach standing reads the résumé (Cain's report of a 57-year-old high school coach hired as an SEC offensive coordinator, "one of the best in the game": standing as the trade's one scale, `coach::Seen`; each reader's view, `staff::standing_by`) added over main a815758 on 2026-12-10, before it merged.
+Coach standing reads the résumé (Cain's report of a 57-year-old high school coach hired as an SEC offensive coordinator, "one of the best in the game": standing as the trade's one scale, `coach::Seen`; each reader's view, `staff::standing_by`) added over main af4d799 on 2026-12-10, before it merged.
 High school staffs by enrollment, money and standing, and high school strength coaches (high school differences lane HS4: `world/hs_staff.rs`) added over main 30c8afb on 2026-12-09, before it merged.
 AI coaches' families on their moves, the doctor's warning ending a job, and a man out on his doctor's orders taking no calls (coach life lane CL7: `world/folk/coach_life.rs`, `family_pull`, `staff::step_away_coach`) added over main 11ec898 on 2026-12-08, before it merged.
 

@@ -4,7 +4,7 @@ A coach's opening number raised by his family's price on a move (coach life lane
 
 Leverage and respect (lane LV1, `docs/design/leverage.md`) over main 39d709d on 2026-12-10, before it merged.
 
-A coach's way out and his place on the market read as his level sees each man (coach standing reads the résumé: `staff::standing_at`, `staff::pay::heat_place`) added over main a815758 on 2026-12-10, before it merged.
+A coach's way out and his place on the market read as his level sees each man (coach standing reads the résumé: `staff::standing_at`, `staff::pay::heat_place`) added over main af4d799 on 2026-12-10, before it merged.
 
 Live talks are typed lines to your players, recruits and staff, answered in character by Claude Haiku 5.5, on top of the chips and the line bank, which always still work. The rule under all of it: the AI only reads your words and writes theirs; the game decides every result. The design is `afm/live-talks/proposal.md` in the project folder; this page says what the code does.
 
