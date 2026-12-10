@@ -4845,6 +4845,45 @@ So the schemes aren't the spread: with every man made alike, giving every club o
 
 How to read it: `AFM_FLAT="OT,IOL;RB!;STAFF;CHEM;ALL"` with `AFM_AB_WORLD` and `AFM_RUNDIAG=1`; the run diagnostic now prints each club's lasting yards a carry and before contact over every game on offense and defense, after contact for the backs' blocks, and each club's run mix.
 
+## How lucky an NFL game is, and why favourites win too often (logic lane L1, 2026-12-10)
+
+The ask: NFL champions repeat too often (realism audit item 11). On world seed 321 (1984 to 2034) 8 champions repeated in 50 seasons, with two three-peats, and 78% of champions had one of the season's top three records (nflverse 1999-2024: 58%).
+
+**What is at real.** The records spread as real ones do (win share sd 0.192, real 0.191). Win share carried to the next season reads 0.33 to 0.45 by decade (real 0.29 to 0.37 by era), and two seasons on 0.23 (real 0.27), so strength doesn't last too long. Injuries, star passers and the playoff games' own flag don't explain it either.
+
+**What isn't: a game's luck.** In the world's own 2026-2034 games the clubs' strength spreads 4.84 points a game (real 5.24) and a game's luck about it is 11.76 (12.59). In the playoffs the favourite by the regular season's ratings won 69% (real 63%), and the margin about the ratings spread 11.2 (13.6). On the seed 321 clubs in `match_check` (each club plays every other six times) strength spreads 5.53 and luck 11.21, so strength over luck is 0.49 against real 0.42, and the stronger club wins more often at every spread. A title model (32 clubs, 17 games, the 14-club playoffs) puts most of the excess of champions with top-three records on the playoff games' luck.
+
+**Why the luck is small.** One side's luck is real-sized: 9.1 points a game after each club's offense and defense, real 9.1. But the two sides' luck in one game moves together (correlation +0.29 on the NFL test league over main b745c35 and +0.22 in the world's games; real +0.04), so part of it cancels in the margin. In real games one side's points in a quarter come out of the other's, because the ball and the clock are shared:
+
+| quarter's luck, the two sides' correlation | 1st | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| real, play-by-play 2018-2025 | -0.145 | -0.157 | -0.099 | +0.053 |
+| engine, today's kickoff | -0.031 | +0.014 | -0.003 | +0.197 |
+| engine, the 2019 kickoff (`AFM_YEAR=2019`) | -0.102 | -0.121 | -0.083 | +0.086 |
+
+(`match_check nfl 2976 1` over main b745c35, each club against every other six times.)
+
+Ruled out on the test league (before the merge with main b745c35, when the two sides read +0.24): the pace (the drives and plays taken out leave +0.22), the weather (fixed in the check), the points (a wind that takes scoring to real leaves +0.16), overtime (regulation alone +0.23), injuries, turnovers, the crew and each man's form.
+
+**The cause found: the kick game.** Under the 2019 kickoff the first three quarters read about as real ones do, the fourth comes near, and the two sides' luck falls from +0.29 to +0.16 (a game's luck 11.16 to 11.60). Under today's kickoff a drive after a kickoff starts 65.8 yards from the goal (real 2025 69.1) with an sd of 7.5 (9.3), and one after a punt at 78.4 (76.5). Each score hands the other side a start 12.6 yards better than a punt does (real 7.4), so the two sides' scores move together. The rest (+0.16 against +0.04) isn't traced. Part of it may be the kick game too: under the 2019 kickoff a drive after a kickoff still starts 2.6 yards better than one after a punt (74.2 and 76.8 yards from the goal), where real 2018-2023 drives started 1.0 yard better (74.5 and 75.5). The fix lane reads it first.
+
+| kickoffs, NFL 2025 rules | engine | real 2025 (nflverse) |
+|---|---|---|
+| touchbacks | 18.0% | 20.7% |
+| caught in the end zone to the 2: share, return | 10.4%, 35.3 yards | 26.8%, 27.8 yards (to the 28.4) |
+| caught at the 3 to the 9 | 58.5%, 28.9 | 42.1%, 25.4 (to the 30.6) |
+| caught at the 10 to the 24 | 12.3%, 21.0 | 5.7%, 21.4 (to the 33.2) |
+| return touchdowns a team game | 0.031 | 0.011 |
+| out of bounds a team game | 0.121 | 0.070 |
+
+(The engine's column is the test league before the merge with main b745c35; its touchbacks read 17.7% after.)
+
+Two parts, both the engine's: kickers land too few kicks deep, and returns from the goal line come out 3.5 to 7.5 yards too far. Punts lean the same way a little (returns of 20 yards or more 0.045 a team game, real 0.080).
+
+**Not built here.** The fix reaches every level's kick units and returns (`kicking.rs`: the aim under the landing zone in `kickoff`, the wall and the coverage from a stand in `run_return`; the kick units' men in `Side::cover_best`, whose kickoff team carries 2.4 linemen a kick, real 0.4), so it is its own lane (`GAPS.md`, "NFL drives after a kickoff start too far up"). After it, read the records' spread again: the world's in-season strength spread is under real (4.84), so more luck a game could leave the records too close.
+
+**How to read it.** `match_check nfl` prints the clubs' strength, a game's luck, the favourite's wins by spread, the two sides' points and luck correlations, each quarter's, and where drives start after a kickoff and after a punt, against nflverse (`nfl_history.json`, `parity`). `AFM_SCORES=<file>` writes each game's scores, drives, plays, turnovers and yards, and `AFM_PLAYLOG=<file>` each play, for a closer read.
+
 ## Blocked kicks read about each league's men and college's own two-point habit (realism audit item 19, 2026-12-09)
 
 The FBS home edge and finals by 3 and 7 were short (home teams 54.9%, real 58.5%; finals by 3 6.7%, real 9.9%; by 7 6.2%, real 8.6%; `docs/trials/realism-audit-seed321.md`, item 19). Two of the three causes were in the engine; the third, the schedule, is in `docs/world-model.md` ("Non-conference contracts").

@@ -3249,6 +3249,17 @@
   "srs_sd_per_season": 6.07,
   "game_sd_about_srs": 12.59,
   "home_edge_fitted": 2.25,
+  "points_corr_home_away": -0.034,
+  "game_total_sd": 14.14,
+  "side_points_sd": 10.24,
+  "playoff_points_corr_home_away": 0.05,
+  "luck_corr_home_away": 0.041,
+  "side_luck_sd": 9.11,
+  "offense_against_allowed_corr": -0.236,
+  "quarter_luck_corr": [-0.145, -0.157, -0.099, 0.053],
+  "start_after_kickoff_2025": 69.13,
+  "start_after_kickoff_sd_2025": 9.27,
+  "start_after_punt_2025": 76.5,
   "srs_year_to_year_corr": {
    "1999-2024": 0.44
   },
@@ -3275,7 +3286,7 @@
    "next": 5.8
   },
   "playoff_favourite_by_srs_win": 0.628,
-  "note_strength": "1999-2024 regular seasons, nflverse games.csv: each season's simple rating (least squares on margins with one home edge, ratings averaging 0); game_sd_about_srs is the margin's sd about the two ratings and home (dof-corrected); true_strength_sd takes each rating's own noise (game sd / sqrt(16.2 games)) out of srs_sd_per_season. Lags are the mean of per-season correlations of win share. Champion facts: the Super Bowl winner's rank by that season's rating, its rating and the next season's."
+  "note_strength": "1999-2024 regular seasons, nflverse games.csv: each season's simple rating (least squares on margins with one home edge, ratings averaging 0); game_sd_about_srs is the margin's sd about the two ratings and home (dof-corrected); true_strength_sd takes each rating's own noise (game sd / sqrt(16.2 games)) out of srs_sd_per_season. Lags are the mean of per-season correlations of win share. points_corr_home_away, game_total_sd and side_points_sd are the two sides' scores in a regular-season game (2010-2024: -0.046, 13.86, 10.09); playoff_points_corr_home_away the playoffs' (296 games; 2010-2024 0.098). luck_corr_home_away, side_luck_sd and offense_against_allowed_corr come from each season's fit of every club's offense and defense in points (a side's points are a base, its offense, the other side's defense and the home edge): the two sides' leftovers in a game, how they move together, their sd with the fit's degrees of freedom put back, and how a club's offense goes with the points its defense gives up (1999-2024). quarter_luck_corr is the same fit on each quarter's points, the fourth with overtime (play-by-play 2018-2025 without 2020; 2024-2025 alone -0.125, -0.102, -0.070, 0.085). start_after_kickoff and start_after_punt are the yards to the goal at the next scrimmage play by the other side, 2025 regular season (2018-2023: 74.4 after a touchdown's kickoff, 75.5 after a punt). Champion facts: the Super Bowl winner's rank by that season's rating, its rating and the next season's."
  },
  "betting_lines": {
   "years": "1999-2025, closing lines (positive spread_line = home favored)",
