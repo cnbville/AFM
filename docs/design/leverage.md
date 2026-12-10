@@ -1,0 +1,117 @@
+# Leverage and respect in talks
+
+2026-12-09/10, thread "Fix staff talks so people read their leverage", from Cain's talk with a holdover defensive coordinator.
+
+## Why
+
+Cain took over a program and met Timothy McNeil Jr., the defensive coordinator the last staff left him. McNeil had been there two seasons, the team was 9-16 since he took the job, his defense gave up 38 points a game over 12 games, his deal ran out after the season and the new head coach hadn't decided on him. Cain asked him how he justified that. McNeil answered in general terms, then told the new head coach he was judging the room wrong. "Heard as" read the challenge as "doubted on his pride; it didn't land".
+
+Cain: "Any coach in this position should offer their first born to stay or at least give me a damn good reason." Then: "people don't understand the position or the leverage they hold" (2026-12-09, 23:54 UTC).
+
+The root, from the code (main 010bc3c):
+
+- No talk turns a person's position into leverage. The card gives him facts about where he stands, but nothing reads what he holds over you, what you hold over him, and what that means for how he carries himself.
+- A coach on trial got his record as "What you can point to" ("the team is 9-16 since you took the job; the defense gave up 38 a game"). The card told him to "fight for it with reasons", and told a proud man to argue on his record and tell you you're making a mistake (`stakes::his_case`, `takes_a_no`).
+- The voice's rules told everyone put on the spot to argue "what you've done, why it went the way it did".
+- A challenge on his work was sized like any jab (`hits::base`, a doubt costs trust), whatever his record. So a fair, direct question from the man deciding his job read as "it didn't land".
+- His opening line could stand on a losing record ("Look at the record since I got here: 9-16"). A climber with no market could claim calls about other jobs.
+- His asks (a 10% raise, a title, play-calling) and his wants (his career, his pay) ignored where he stood. A pay cut he'd offer to keep the job was refused by the deal code.
+- Recruits and transfers were the one exception. Since Cain's fix of 2026-11-22 they get one line on their offers against your program (`stakes::leverage`).
+
+## Agreed by Cain
+
+- The root: people don't understand their position or the leverage they hold (2026-12-09, 23:54 UTC).
+- One shared leverage read that every talk goes through. Every kind of person gets it, one fresh thread each after this lane merges. Recruits and parents come after WA1, which is building recruit talks. ("1. agreed", 23:58 UTC.)
+- "make the leverage read exhaustive" (23:58 UTC).
+- "make sure there is an innate tone of respect towards the HC while keeping it organic and natural, especially in NCAA unless the relationship is bordering 'nasty'" (2026-12-10, 00:01 UTC, edited 00:03).
+
+Every size below is Claude's: proposed, not confirmed.
+
+## The shared read
+
+One read for every person in a talk (`world/folk/persona/talk/leverage.rs`, `read`). It has ten parts. Each part is a list of factors read from the world, and each factor has its words for the card and a weight: plus helps him, minus hurts him.
+
+1. **What rides on it**: his job, his role, his commitment, a deal, a gift, a story.
+2. **Who decides**: you, him, both of you (a deal), or someone above you.
+3. **His case against the bar**: his results against what's expected at his level, in the numbers he knows (record, his unit's points against the level's usual and his place in the conference, the trend, his teaching, his recruiting, his stats against the level's).
+4. **His way out**: what he can do if this goes badly, and how real it is today (his market, who is calling now, open jobs, other offers, the portal, the draft).
+5. **Your way out, as far as he can see it**: what you can do without him (a man on your staff who could step up, good coaches out of work, the depth behind him, other recruits at his spot, other donors).
+6. **What a break costs each side**: money owed, the players and recruits who'd leave or waver with him, donors who'd sour, your standing.
+7. **The clock**: his deal's end, the windows (carousel, portal, signing day, the draft deadline), the time of year.
+8. **Others with a say**: your seat (hot or safe), your boss, boosters, the room, his family.
+9. **His own needs**: his age and career stage, his roots, his family, what he's paid against his market.
+10. **The relationship**: his trust in you and your record of keeping your word. It sets the respect (below), not his hand.
+
+The case part alone says whether a challenge on his work is fair (`Case`: weak, even, strong). The sum of every factor is his hand (`Hand`: weak, even, strong). Whether the stake is on the line now (a holdover you haven't decided on, a man you called in about his job) changes how the hand shows.
+
+## What the read drives
+
+Shared, for every kind with a read:
+
+- **His stance on the card** ("Your leverage", with the reasons that count most). A weak hand on the line: he owns his numbers first, plainly and specifically, with no excuses and no blaming the players, the old staff or the schedule. Then he shows exactly what he'd change, asks what you need, and offers what he can give (less pay, a short deal). He never lectures, tests or instructs the man deciding. An even hand: he owns what went wrong, argues what went right with the facts, says what he'd change, and asks. A strong hand: he makes his case with confidence and can let you know he has options, without a threat he doesn't mean. Off the line, a weak hand keeps his head down and doesn't push, and a strong hand has room to push. His makeup colours how he does it (pride, temper, loyalty), never what his hand is.
+- **How a challenge lands**. A challenge on his work that his own numbers back (a weak case, or an even one with something in it against him) is fair (`How::Pressed`, set by the game, never the ear). It costs no trust and weighs a little on his mood. "Heard as" says "a fair challenge on his record; it hit home" (`Landing::Home`), and the voice is told he's right about the numbers, so he owns them. A challenge his numbers don't back stays a doubt or a sting. An insult is never fair. Saying out loud that his job is on the line, while it truly is, is pressing, not threatening.
+- **What he asks for**. No raise, title or play-calling from a weak hand, nor from an even hand while his job is on the line. Off the line, an even hand asks a raise only when he's paid under his market, or for his say in the scheme.
+- **What he gives up**. To keep a job that's on the line, a weak hand takes a pay cut down to his floor (the higher of his market and three quarters of his pay), and an even hand down to the higher of his market and nine tenths. Under it he names his floor. A strong hand takes none, and nor does a man whose market already pays what he makes.
+- **What he cares about most**. While his job is on the line, his career, money and scheme weigh 0.3 as much from a weak hand and 0.6 from an even one. "Keeping your job" drops "on a deal that lasts" below a strong hand.
+- **The line bank's facts**. `winning` (yes or no by the record since he came), `form` and `market` (wanted, some, cold) gate the openings, so a man never stands on a losing record, says the work speaks for itself after a poor year or claims calls nobody made.
+
+## Respect
+
+Shared, for every kind (`leverage::respect`). Respect for the head coach is the default, and it shows the way it does in real life: in what a person says and how, never by stock courtesy ("yes sir", "with all due respect") or by calling him Coach every line.
+
+- **College and high school**: players, recruits, parents, staff and high school coaches respect the head coach the way the college game does (a coach, when your seat isn't the head coach's). They can disagree and say so plainly, but never talk down to him, mock him, lecture him or curse at him.
+- **The NFL and the outside** (agents, GMs, the press, other coaches): a professional's respect. Blunt when it's needed, never belittling, never cursing at him.
+- **Your boss**: the respect a boss has for the coach he hired. Direct about the goals and the money, never belittling.
+- **Worn to the minimum** only when the relationship borders on nasty: his trust in you at 0.2 or under. Then he is civil, short and cold, and curses at you only past his point. The card names why when the world knows it (a promise you broke).
+- A man who may swear may swear, but not at the coach unless respect is worn.
+- Someone in your own life (you're dating her, your partner) gets no respect line: it isn't that kind of talk.
+
+## Factors by kind (exhaustive)
+
+**A coach on your staff** (built in LV1). Only a coach in a full-time job, and only when you're the head coach: you decide his job. A graduate assistant, analyst or quality-control coach keeps the old card (his post's facts) until LV9. His years in the job open his record on the card ("hired after the last season, so its results aren't yours" when he hasn't coached a game here).
+- Rides on it: his job when it's on the line (a holdover you haven't decided on, a firing talk), coaching for his job when kept, else his standing (raises, a title, the play-calling).
+- Case: his unit's points a game against the level's usual and its place in the conference; the team's record since he came; the trend from last season; a position coach's teaching record; the recruits who signed through him.
+- His way out: his place on his rung's market (the hottest quarter wanted, the bottom 40% cold); a school courting him now; open jobs like his right now.
+- Your way out: a man on your staff who could step up; good coordinators out of work.
+- A break costs: what's left on his deal and how much of it you'd owe; the players close to him ("he'd follow him anywhere"); the unsigned commits who came through him; a donor who thinks the world of him.
+- The clock: his deal ending after this season.
+- Others with a say: your seat (hot, so you need results now, which cuts against a poor unit and for a good one).
+- His needs: his age (past 60, another job is hard to find), his family's roots here, what he's paid against his market.
+
+**Your players** (LV2). Rides on it: his role and snaps, staying, his future. Decides: you on his role, him on staying, transferring or declaring. Case: his play against the level's typical starter at his spot, his snaps and stats, his place on the chart. Way out: the portal (window open or when), eligibility left, the market at his spot and level, his draft read, NIL elsewhere. Your way out: the depth behind him, commits and portal targets at his spot. A break costs: his bonds in the room, recruits close to him, a leader's voice. Clock: portal windows, the draft deadline, eligibility. Say: his family, his agent or collective, his position coach. Needs: snaps for the draft, academics, money, home.
+
+**Recruits and transfers** (LV3, after WA1; folds `stakes::leverage` in). Rides on it: his commitment. Decides: him and his family. Case: his ranking and stars, his tape, how much you need his spot. Way out: offers by school and level, visits, other schools' heat, spots left in their classes. Your way out: other targets at his spot on your board. A break costs: your class's standing. Clock: signing periods, visits, the portal window. Say: his parents, his high school and 7v7 coaches, a collective. Needs: playing time, development, home, academics, NIL.
+
+**Parents** (LV4, after WA1). Their son's leverage seen from the family, plus the family's own needs (distance, a parent's work, money, who really decides).
+
+**Your boss** (LV5). Rides on it: your job, your goals, your budget. Decides: him. Your case: your record against his goals and the program's expectations, your hot seat. Your way out: your market (other schools' interest), your buyout. His way out: hot names he could hire, the money to fire you. Clock: the review, the carousel. Say: the president or board, boosters, fans and press. His needs: the budget, the program's name.
+
+**Agents and GMs** (LV6). Rides on it: a deal. Decides: both sides. Case: the client's value against the market at his position; a trade's value both ways. Way out: other teams' interest, cap space around the league, other trade partners. Your way out: other players at the position, your cap. Clock: free agency, tag and trade deadlines, the draft. Say: the client and his family. Needs: the fee, the agent's name.
+
+**Boosters** (LV7). Rides on it: his gift. Decides: him. Case: your results, his warmth to you. Way out: his other school, NIL instead of buildings. Your way out: other donors. Clock: the drive. Say: the athletic director. Needs: what his money buys.
+
+**The press** (LV8). Rides on it: the story and your access. Way out: other sources. Your way out: other outlets, shutting him out. Clock: his deadline. Needs: the story.
+
+**Everyone else** (LV9): a staff candidate in an interview (his market, his current job, your need), other coaches, high school coaches (their players), officials and compliance (the rules decide, not you).
+
+## Sizes (proposed, not confirmed)
+
+A coach on your staff (`leverage.rs`):
+- His unit's points against the usual: within 15% nothing; 15-30% off plus or minus 1; past 30% plus or minus 1.5. A position coach's teaching record plus or minus 0.75.
+- The team's record since he came: a winning share of 0.6 or more +0.5, 0.4 or less -0.5.
+- The trend: his unit 15% better than the season before +0.5, 15% worse -0.5.
+- Three or more signings through him in the last classes +0.25.
+- His market: the hottest quarter of his rung +1, the coldest 40% -1. A school courting him now +1. Open jobs like his now +0.25.
+- A man on your staff who could step up -0.5. Three or more good coaches out of work at his job -0.5.
+- Two or more seasons left on his deal with half or more owed +0.5; his deal ending after this season -0.5.
+- Three or more players at "In his corner" or closer +0.5, one or two +0.25. Two or more unsigned commits through him +0.5, one +0.25. A donor at 0.75 warmth or more +0.25.
+- Your seat at 0.5 or hotter: -0.5 with a weak case, +0.5 with a strong one.
+- Past 60 -0.25. His roots in this state -0.25. Paid over his market -0.25, under it +0.25.
+- Case: weak at -1 or less, strong at +1 or more. Hand: weak at -1.5 or less, strong at +1.5 or more.
+- A fair challenge: no trust, -0.02 mood for an average man on an item that weighs 1.
+- Respect worn at trust 0.2 or under.
+
+## Lanes
+
+- **LV1** (this lane): the shared read, the stance, the fair challenge, asks, gives, wants and line facts; respect for every kind; a coach on your staff filled in; replayed on Cain's McNeil talk (replay facet `mcneil`).
+- **LV2** your players, **LV3** recruits and transfers (after WA1), **LV4** parents (after WA1), **LV5** your boss, **LV6** agents and GMs, **LV7** boosters, **LV8** the press, **LV9** everyone else. One fresh thread each, after LV1 merges. Each fills its kind's factors in `leverage::read`, so the shared parts reach it with no new code of their own.

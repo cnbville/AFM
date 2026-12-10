@@ -44,6 +44,21 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). None 
 | WA4 | The weighing in your players' one-on-ones and team rooms | Not started | WA1 |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | WA1 |
 
+## 2b. Leverage in every talk (LV2-LV9)
+
+Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| LV2 | Your players: his role and snaps against the typical starter, the portal, his draft read, the depth behind him | Not started | Nothing |
+| LV3 | Recruits and transfers: offers by school and level, his ranking, your other targets at his spot; folds `stakes::leverage` in | Not started | WA1 |
+| LV4 | Parents: their son's leverage seen from the family, and the family's own needs | Not started | WA1 |
+| LV5 | Your boss: your record against his goals, your market and buyout, the hot names he could hire | Not started | Nothing |
+| LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
+| LV7 | Boosters: your results, his warmth, his other school, other donors | Not started | Nothing |
+| LV8 | The press: the story and your access, other sources and outlets | Not started | Nothing |
+| LV9 | Everyone else: staff candidates, juniors, other coaches, high school coaches, officials and compliance | Not started | Nothing |
+
 ## 3. The developer's loop (DL)
 
 Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11).

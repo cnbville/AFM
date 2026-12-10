@@ -296,7 +296,29 @@ fn own(w: &World, c: usize, o: &Offer) -> Weighed {
             && *x > 0.0
             && *x < s
         {
-            return Weighed::No;
+            // To keep a job that's on the line he takes less, down to his
+            // floor, and names it when you go under (leverage lane LV1).
+            // Before, any cut was a no, so a man the card told to offer
+            // one couldn't.
+            let floor = (!junior)
+                .then(|| super::super::talk::leverage::read(w, None, Them::Coach(c)))
+                .flatten()
+                .and_then(|l| l.floor(w, s));
+            match floor {
+                Some(f) if *x >= f => {}
+                Some(f) => {
+                    return Weighed::Counter(Counter {
+                        asks: vec![format!(
+                            "he'd take less to keep his job, but not that little: he names {} a year",
+                            super::super::terms::money_words(f)
+                        )],
+                        gives: vec![Give::Money(f)],
+                        terms: Vec::new(),
+                        why: None,
+                    });
+                }
+                None => return Weighed::No,
+            }
         }
     }
     if o.gives.iter().any(|g| matches!(g, Give::Calling)) && side(w, c).is_none() {
@@ -373,6 +395,12 @@ fn own_agree(w: &mut World, c: usize, o: &Offer) -> Vec<String> {
                 let Some(s) = pay(w) else { continue };
                 if *x > s {
                     match staffing::raise(w, c, *x / s - 1.0) {
+                        Ok(t) => out.push(t),
+                        Err(e) => out.push(e),
+                    }
+                } else if *x < s && !junior {
+                    // Less to keep his job (leverage lane LV1).
+                    match staffing::cut(w, c, *x) {
                         Ok(t) => out.push(t),
                         Err(e) => out.push(e),
                     }

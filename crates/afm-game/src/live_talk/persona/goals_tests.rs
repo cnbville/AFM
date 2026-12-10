@@ -1,8 +1,9 @@
 //! Every person's voice plays toward his own goals (Cain 2026-11-15: "give
 //! the AI targets"): a holdover coordinator knows his job is on the line
-//! and who's who in the room, wants to keep it, and has his case and his
-//! deal on the card, never a player's framing. And he answers what was
-//! said, in his own situation, before he raises his own concern.
+//! and who's who in the room, wants to keep it, and has his deal on the
+//! card and his case in his leverage (leverage lane LV1), never a player's
+//! framing. And he answers what was said, in his own situation, before he
+//! raises his own concern.
 
 use afm_engine::world::folk::Team;
 use afm_engine::world::folk::persona::Them;
@@ -55,7 +56,10 @@ fn a_holdover_coordinator_fights_for_his_job() {
     assert!(all.contains(&format!("{you}, the man talking with you, is your boss")), "{all}");
     assert!(all.contains("new head coach"), "{all}");
     assert!(all.contains("keeping your job"), "{all}");
-    assert!(all.contains("What you can point to"), "{all}");
+    // His case is his leverage's: what rides on it, who decides, his years.
+    let hand = vc.leverage.join(" | ");
+    assert!(hand.contains("What rides on this for you: your job, and he decides it"), "{hand}");
+    assert!(hand.contains("Your record here, as it stands: you"), "{hand}");
     assert!(!all.contains("playing time"), "no player framing: {all}");
     // He is a coach on the card, with his own makeup, not a blank.
     assert!(!vc.background.is_empty() && !vc.football.is_empty() && !vc.known_you.is_empty(), "{vc:?}");
@@ -65,6 +69,8 @@ fn a_holdover_coordinator_fights_for_his_job() {
     assert!(!vc.may_name.iter().any(|n| n.text.split(',').next() == Some(me_name.as_str())), "{:?}", vc.may_name);
     let text = vc.text();
     assert!(text.contains("What this talk is to you"), "{text}");
+    assert!(text.contains("Your leverage (true"), "{text}");
+    assert!(text.contains("Respect: You respect him and his job"), "{text}");
     // The page tells you what's at stake, the way you'd know it.
     let about = stakes::situation(w, &s, Them::Coach(c)).join(" ");
     assert!(about.contains("his job is on the line"), "{about}");
