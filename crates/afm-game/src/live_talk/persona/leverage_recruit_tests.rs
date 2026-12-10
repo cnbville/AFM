@@ -53,11 +53,13 @@ fn an_unranked_quarterback_with_no_offers_reads_a_weak_hand() {
     assert!(c.contains("You don't hold the cards here: you want his offer"), "{c}");
     assert!(c.contains("you hear his read on your game out even where you see it differently"), "{c}");
 
-    // A hard truth on his game is fair: his own standing backs it. An
-    // insult is never fair.
+    // A hard truth on his game is fair: his own standing backs it. A
+    // question stays a question, and an insult is never fair.
     let wants = super::parts_of(s.kind).wanting.wants(w, them);
+    let truth = Hit { on: them, item: Item::Pride, how: How::Stung };
+    assert_eq!(leverage::judge(Some(&l), &wants, &truth).how, How::Pressed);
     let doubt = Hit { on: them, item: Item::Pride, how: How::Doubted };
-    assert_eq!(leverage::judge(Some(&l), &wants, &doubt).how, How::Pressed);
+    assert_eq!(leverage::judge(Some(&l), &wants, &doubt).how, How::Doubted);
     let insult = Hit { on: them, item: Item::Pride, how: How::Insulted };
     assert_eq!(leverage::judge(Some(&l), &wants, &insult).how, How::Insulted);
 
@@ -97,10 +99,10 @@ fn a_five_star_with_bigger_offers_reads_a_strong_hand() {
     assert!(c.contains("is a step above his program"), "{c}");
     assert!(c.contains("you've taken official visits to"), "{c}");
     assert!(c.contains("Schools are lining up for you"), "{c}");
-    // A doubt on a five-star's game isn't backed by his standing.
+    // A hard truth on a five-star's game isn't backed by his standing.
     let wants = super::parts_of(Kind::RecruitCall).wanting.wants(w, them);
-    let doubt = Hit { on: them, item: Item::Pride, how: How::Doubted };
-    assert_eq!(leverage::judge(Some(&l), &wants, &doubt).how, How::Doubted);
+    let truth = Hit { on: them, item: Item::Pride, how: How::Stung };
+    assert_eq!(leverage::judge(Some(&l), &wants, &truth).how, How::Stung);
     assert_eq!(leverage::money_share(w, them), 1.0, "nothing of his is on the line");
 }
 

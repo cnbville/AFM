@@ -768,6 +768,10 @@ pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
     let job = matches!(h.item, Item::Want(k)
         if want(k) == Some(WantKind::Security) || player && want(k) == Some(WantKind::Role));
     let fair = match h.how {
+        // A question to a recruit or his family is a question (Cain
+        // 2026-11-22: "You don't see your accuracy as a problem?"); only a
+        // hard truth said outright is pressed (lanes LV3 and LV4).
+        How::Doubted if recruit::is(l) || recruit::is_family(l) => false,
         How::Doubted if h.item == Item::HisWord => l.case == Hand::Weak && l.on_the_line,
         How::Doubted | How::Stung => work && backed,
         How::Threatened => job && l.on_the_line,

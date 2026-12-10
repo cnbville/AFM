@@ -101,7 +101,7 @@ Shared, for every kind (`leverage::respect`). Respect for the head coach is the 
 - Others with a say: whoever in his family decides (words only).
 - His needs: the academic line; home, when it weighs on him (his family's want when it decides), by miles from your school.
 - How he carries himself: before your offer a weak hand wants it (eager and respectful, hears your read of his game out, no demands, no playing schools off each other), an even one wants to see if you're serious, a strong one isn't chasing you; with your offer out a weak hand takes it seriously and doesn't push for promises, an even one asks hard questions, a strong one is in no hurry and can say he has options; a commit to you talks like one of yours. Pride and loyalty colour it.
-- A fair challenge, his wants and respect follow the shared rules: a hard truth on his game his standing backs is pressed (a straight answer in a recruit's talk); money weighs less while your offer is what rides on it.
+- A fair challenge, his wants and respect follow the shared rules: a hard truth said outright on his game that his standing backs is pressed (it costs no trust and "it hit home"), while a question stays a question for a recruit or his family (Cain 2026-11-22); money weighs less while your offer is what rides on it.
 - Not read yet (in `GAPS.md`): spots left in other schools' classes, his high school and 7v7 coaches, a collective, his honors.
 
 **Parents** (built in LV4, 2026-12-10, `leverage/recruit.rs`, `family`). The family of a recruit, a transfer or a player of yours.
