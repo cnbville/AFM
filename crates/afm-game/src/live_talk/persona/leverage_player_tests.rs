@@ -118,9 +118,10 @@ fn a_backup_with_poor_film_reads_a_weak_hand_in_a_role_talk() {
     w.people[i].trust = 0.1;
     assert_eq!(leverage::respect(w, them), Respect::Worn);
 
-    // A recruit isn't yours: no read of a player's kind for him.
+    // A recruit isn't yours: his read is a recruit's (lane LV3), never a
+    // player's.
     let recruit = w.people.iter().find(|p| p.stage == Stage::HighSchool).map(|p| p.player.id).unwrap();
-    assert!(leverage::read(w, None, Them::Player(recruit)).is_none());
+    assert!(leverage::read(w, None, Them::Player(recruit)).is_none_or(|l| leverage::recruit::is(&l)));
 }
 
 #[test]
