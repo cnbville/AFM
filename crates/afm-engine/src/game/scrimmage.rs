@@ -8581,7 +8581,7 @@ fn edge_arm_reach(sim: &Sim, d: usize) -> f64 {
 /// than him. On the NFL test league a hit throw is completed 48% of the
 /// time (real 47%). Four-man rush lane D1; sizes proposed, not confirmed.
 const HIT_REACH: f64 = 1.6;
-const HIT_MISS: f64 = 2.5;
+const HIT_MISS: f64 = 2.1;
 const HIT_POISE: f64 = 0.6;
 
 fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {

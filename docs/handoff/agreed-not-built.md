@@ -145,8 +145,7 @@ Agreed 2026-12-10 (Cain: "agree" to all five): one engine lane at a time, in thi
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| D1 | The four-man rush wins late as real ones do (pressured 13%, real 27%; sacked 2.7%, real 6.0%) | Not started | Nothing |
-| D2 | The long dropback: out of the pocket, the drill at its real length, throwaways and scrambles at real | Not started | D1 |
+| D2 | The long dropback: out of the pocket, the drill at its real length, throwaways and scrambles at real | Not started | Nothing (D1 built 2026-12-10: `docs/match-engine.md`, "The four-man rush wins late") |
 | D3 | Third down a passing down for the defense: more blitzes and hits, a passer who waits for routes past the sticks | Not started | D2 |
 | D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | D3 |
 
