@@ -43,9 +43,9 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). None 
 | WA4 | The weighing in your players' one-on-ones and team rooms | Not started | WA1 |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | WA1 |
 
-## 2b. Leverage in every talk (LV2-LV9)
+## 2b. Leverage in every talk (LV2-LV8)
 
-Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
+Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV9 (everyone else: juniors, support staff, candidates, coaches elsewhere, high school coaches, a recruit's circle, scouts, prospects, officials, compliance, a school hiring you) the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
@@ -56,7 +56,6 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
 | LV7 | Boosters: your results, his warmth, his other school, other donors | Not started | Nothing |
 | LV8 | The press: the story and your access, other sources and outlets | Not started | Nothing |
-| LV9 | Everyone else: staff candidates, juniors, other coaches, high school coaches, officials and compliance | Not started | Nothing |
 
 ## 3. The developer's loop (DL)
 

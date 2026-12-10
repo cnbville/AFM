@@ -14,6 +14,7 @@ use super::legacy::seat;
 use crate::world::coach::{Employer, Group, Junior, Post, Role};
 use crate::world::folk::cast::{self, CastRef, Role as CastRole};
 use crate::world::folk::persona::Them;
+use crate::world::folk::persona::coaching;
 use crate::world::folk::persona::ear::{Hit, How, Item};
 use crate::world::folk::persona::makeup;
 use crate::world::folk::persona::office::{asks, rules};
@@ -28,7 +29,7 @@ fn read(w: &World, s: Option<&Scene>, him: Them) -> Leverage {
     leverage::read(w, s, him).unwrap_or_else(|| panic!("a {:?} has a read", makeup::kind(w, him)))
 }
 
-fn card(w: &World, l: &Leverage) -> String {
+fn card_of(w: &World, l: &Leverage) -> String {
     l.card(&makeup::makeup(w, l.him)).join(" | ")
 }
 
@@ -41,13 +42,31 @@ fn cast_of(w: &World, team: Team, role: CastRole) -> Them {
     Them::Cast(r, cast::get(w, r).term)
 }
 
-/// A coach out of work, made a junior on your staff in his second season.
+/// A coach free to take a post: one out of work, else an assistant at
+/// another team let go for the test.
+fn spare(w: &mut World) -> usize {
+    let me = makeup::your_coach(w).unwrap();
+    let team = Team::seat(w).unwrap();
+    let free = |w: &World, c: usize| c != me && !staffing::my_junior(w, c) && !coaching::interviewing(w, c);
+    if let Some(c) = (0..w.coaches.len()).find(|&c| free(w, c) && w.coaches[c].job.is_none()) {
+        return c;
+    }
+    let c = (0..w.coaches.len())
+        .find(|&c| {
+            free(w, c)
+                && w.coaches[c]
+                    .job
+                    .is_some_and(|j| j.role != Role::HeadCoach && Team::from_employer(j.employer) != team)
+        })
+        .expect("an assistant at another team");
+    w.coaches[c].job = None;
+    c
+}
+
+/// A coach made a junior on your staff in his second season.
 fn junior(w: &mut World, post: Post, group: Group) -> usize {
     let team = Team::seat(w).unwrap();
-    let me = makeup::your_coach(w).unwrap();
-    let c = (0..w.coaches.len())
-        .find(|&c| c != me && w.coaches[c].job.is_none() && w.coaches[c].junior.is_none())
-        .expect("a coach out of work");
+    let c = spare(w);
     w.coaches[c].junior = Some(Junior { employer: team.employer(), post, group, since: w.year - 1, until: None });
     c
 }
@@ -73,7 +92,7 @@ fn a_graduate_assistant_in_his_last_year_holds_a_weak_hand() {
     let l = read(&w, None, him);
     assert_eq!((l.frame, l.decides, l.on_the_line), (Frame::Job, Decides::You, false));
     assert_eq!(l.hand, Hand::Weak, "{:?}", l.factors);
-    let card = card(&w, &l);
+    let card = card_of(&w, &l);
     assert!(
         card.contains(
             "What rides on this for you: your post here as a graduate assistant, and your next step: a full-time job, and he decides it"
@@ -108,7 +127,7 @@ fn a_junior_up_for_a_full_time_job_is_after_his_first_one() {
     let s = interview(&mut w, c, Role::PositionCoach(Group::LB));
     let l = read(&w, Some(&s), Them::Coach(c));
     assert_eq!((l.frame, l.decides, l.on_the_line), (Frame::After, Decides::You, true));
-    let card = card(&w, &l);
+    let card = card_of(&w, &l);
     assert!(card.contains("job on his staff: your first full-time job, and he decides it"), "{card}");
     assert!(card.contains("you know his system and his players already"), "{card}");
     // The read finds the interview on its own too (his wants and asks read
@@ -129,7 +148,7 @@ fn support_staff_read_their_job_and_the_rules() {
     assert_eq!(makeup::kind(&w, trainer), WhoKind::Staff);
     let l = read(&w, None, trainer);
     assert_eq!((l.frame, l.decides), (Frame::Rules, Decides::Rules));
-    let card = card(&w, &l);
+    let card = card_of(&w, &l);
     assert!(card.contains("the rules decide it, not him"), "{card}");
     assert!(card.contains("a coach can't overrule a medical hold"), "{card}");
     assert!(card.contains("This is the rules' call"), "{card}");
@@ -161,7 +180,7 @@ fn support_staff_read_their_job_and_the_rules() {
     let l = read(&w, None, strength);
     assert!(l.on_the_line, "{:?}", l.factors);
     assert!(has(&l, "a new head coach usually brings his own man"), "{:?}", l.factors);
-    assert!(card(&w, &l).contains("What rides on this for you: your job, and he decides it"));
+    assert!(card_of(&w, &l).contains("What rides on this for you: your job, and he decides it"));
     // The man who came with you is yours.
     people::support_mut(&mut w, Who::Prog(p)).strength.coach = Some(me);
     let l = read(&w, None, strength);
@@ -174,16 +193,15 @@ fn a_candidate_out_of_work_needs_the_job() {
     let mut w = seat("college");
     let team = Team::seat(&w).unwrap();
     let me = makeup::your_coach(&w).unwrap();
-    let free = (0..w.coaches.len())
-        .find(|&c| c != me && w.coaches[c].job.is_none() && w.coaches[c].junior.is_none())
-        .expect("a coach out of work");
+    let free = spare(&mut w);
+    w.coaches[free].junior = None;
     let s = interview(&mut w, free, Role::DefensiveCoordinator);
     let him = Them::Coach(free);
     assert_eq!(makeup::kind(&w, him), WhoKind::OtherCoach);
     let l = read(&w, Some(&s), him);
     assert_eq!((l.frame, l.decides, l.on_the_line), (Frame::After, Decides::Both, true));
     assert_ne!(l.hand, Hand::Strong, "{:?}", l.factors);
-    let card = card(&w, &l);
+    let card = card_of(&w, &l);
     assert!(
         card.contains(
             "What rides on this for you: the defensive coordinator job on his staff, and it takes both of you"
@@ -197,6 +215,24 @@ fn a_candidate_out_of_work_needs_the_job() {
         assert!(l.wants_share() < 1.0);
         assert!(card.contains("You need this more than he needs you, and you know it"), "{card}");
     }
+
+    // A graduate assistant at another school would be taking his first
+    // full-time job.
+    let ga = spare(&mut w);
+    let elsewhere = (0..w.programs.len()).find(|&q| Team::College(q) != team).unwrap();
+    let year = w.year;
+    w.coaches[ga].junior = Some(Junior {
+        employer: Employer::College(elsewhere),
+        post: Post::GradAssistant,
+        group: Group::DB,
+        since: year,
+        until: None,
+    });
+    interview(&mut w, ga, Role::PositionCoach(Group::DB));
+    let l = read(&w, None, Them::Coach(ga));
+    assert!(has(&l, "you're a graduate assistant at"), "{:?}", l.factors);
+    assert!(has(&l, "this would be your first full-time job"), "{:?}", l.factors);
+    assert!(!has(&l, "you're out of work"), "{:?}", l.factors);
 
     // A coordinator with a job of his own doesn't need yours.
     let hired = (0..w.coaches.len())
@@ -234,7 +270,7 @@ fn a_high_school_coach_holds_his_players() {
     let l = read(&w, None, him);
     assert_eq!((l.frame, l.on_the_line), (Frame::Holds, false));
     assert!(has(&l, "you have no player most colleges are after right now"), "{:?}", l.factors);
-    let card = card(&w, &l);
+    let card = card_of(&w, &l);
     assert!(
         card.contains(
             "What rides on this for you: your players' recruitment, and your players and their families decide it, and your word counts with them"
@@ -247,7 +283,7 @@ fn a_high_school_coach_holds_his_players() {
         w.people[k].stars = 4;
         let l = read(&w, None, him);
         assert!(has(&l, "is one every school wants"), "{:?}", l.factors);
-        assert!(card(&w, &l).contains("What you hold, as it stands"));
+        assert!(card_of(&w, &l).contains("What you hold, as it stands"));
     }
 }
 
@@ -282,7 +318,7 @@ fn coaches_elsewhere_read_as_peers() {
     // On a reference call, his word on a man you'd hire is his to give.
     let s = Scene::new(Kind::Reference, w.today, "A reference call");
     let l = read(&w, Some(&s), him);
-    assert!(card(&w, &l).contains("your word on a coach you know, given as fairly as you would, and you decide it"));
+    assert!(card_of(&w, &l).contains("your word on a coach you know, given as fairly as you would, and you decide it"));
 
     // When you're an assistant, a coach beside you on the staff: the head
     // coach decides both your standings.
@@ -290,7 +326,7 @@ fn coaches_elsewhere_read_as_peers() {
     w.coaches[me].job.as_mut().unwrap().role = Role::OffensiveCoordinator;
     let l = read(&w, None, Them::Coach(other));
     assert_eq!((l.frame, l.decides), (Frame::Job, Decides::Above));
-    assert!(card(&w, &l).contains("your standing on the staff beside him, and it's decided above him"));
+    assert!(card_of(&w, &l).contains("your standing on the staff beside him, and it's decided above him"));
 }
 
 #[test]
@@ -300,7 +336,7 @@ fn officials_and_compliance_speak_for_the_rules() {
     let official = Them::Drawn(WhoKind::Official, 7);
     let l = read(&w, None, official);
     assert_eq!((l.frame, l.decides, l.hand), (Frame::Rules, Decides::Rules, Hand::Strong));
-    let card = card(&w, &l);
+    let card = card_of(&w, &l);
     assert!(
         card.contains("What rides on this for you: the call on the field, and the rules decide it, not him"),
         "{card}"
@@ -322,9 +358,14 @@ fn officials_and_compliance_speak_for_the_rules() {
 #[test]
 fn a_prospect_reads_where_the_boards_have_him() {
     let mut w = seat("nfl");
+    // A young man who has declared for the draft.
+    if !w.people.iter().any(|p| matches!(p.stage, Stage::College | Stage::HighSchool)) {
+        w.add_class_aged(21);
+    }
     let i = (0..w.people.len())
-        .find(|&i| w.people[i].stage == Stage::College && w.people[i].cal.portal.is_none())
-        .expect("a college player");
+        .find(|&i| matches!(w.people[i].stage, Stage::College | Stage::HighSchool) && w.people[i].cal.portal.is_none())
+        .expect("a young player");
+    w.people[i].stage = Stage::Declared;
     let id = w.people[i].player.id;
     let him = Them::Player(id);
     assert_eq!(makeup::kind(&w, him), WhoKind::Prospect);
@@ -342,7 +383,7 @@ fn a_prospect_reads_where_the_boards_have_him() {
     s.a = id as u64;
     let l = read(&w, Some(&s), him);
     assert_eq!((l.case, l.hand, l.on_the_line), (Hand::Weak, Hand::Weak, true));
-    let card = card(&w, &l);
+    let card = card_of(&w, &l);
     assert!(
         card.contains(
             "What rides on this for you: where his club takes you in the draft, and his club decides it in its draft room"
@@ -363,7 +404,7 @@ fn a_scout_and_a_school_hiring_you_hold_what_you_want() {
     assert_eq!(makeup::kind(&w, scout), WhoKind::OtherScout);
     let l = read(&w, None, scout);
     assert_eq!(l.frame, Frame::Holds);
-    assert!(card(&w, &l).contains(
+    assert!(card_of(&w, &l).contains(
         "his players' place on your club's board, and your club's room decides it, and your read counts there"
     ));
     assert_eq!(leverage::respect(&w, scout), Respect::Professional);
@@ -373,7 +414,7 @@ fn a_scout_and_a_school_hiring_you_hold_what_you_want() {
     assert_eq!(makeup::kind(&w, ad), WhoKind::Outside);
     let l = read(&w, None, ad);
     assert_eq!((l.frame, l.decides), (Frame::Holds, Decides::Both));
-    assert!(card(&w, &l).contains(
+    assert!(card_of(&w, &l).contains(
         "What rides on this for you: your head coaching job: whether he's your man, and it takes both of you"
     ));
     assert!(has(&l, "he has a job, so he doesn't need yours"), "{:?}", l.factors);
@@ -391,7 +432,7 @@ fn a_feeder_coach_and_a_college_coach_calling_a_high_school_coach() {
     assert_eq!(makeup::kind(&w, feeder), WhoKind::Circle);
     let l = read(&w, None, feeder);
     assert_eq!(l.frame, Frame::Holds);
-    assert!(card(&w, &l).contains("What rides on this for you: the boys you send up to his program"));
+    assert!(card_of(&w, &l).contains("What rides on this for you: the boys you send up to his program"));
     assert_eq!(leverage::respect(&w, feeder), Respect::Deep);
 
     // A college coach calls you about a kid: his shot at him, the kid and
@@ -413,7 +454,7 @@ fn a_feeder_coach_and_a_college_coach_calling_a_high_school_coach() {
     assert_eq!(makeup::kind(&w, him), WhoKind::OtherCoach);
     let l = read(&w, Some(&s), him);
     assert_eq!((l.frame, l.on_the_line), (Frame::After, true));
-    let card = card(&w, &l);
+    let card = card_of(&w, &l);
     let kid = w.people[i].name.clone();
     assert!(
         card.contains(&format!(

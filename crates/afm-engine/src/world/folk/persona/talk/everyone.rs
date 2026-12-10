@@ -92,8 +92,10 @@ pub const OLD_MAN_BY: f32 = 0.5;
 /// him.
 pub const ABOVE_BY: f32 = 0.5;
 pub const RULES_BY: f32 = 1.0;
-/// A candidate with a job of his own, or out of work.
+/// A candidate with a job of his own, a junior post elsewhere, or out of
+/// work.
 pub const EMPLOYED_BY: f32 = 0.5;
+pub const POST_BY: f32 = 0.5;
 pub const OUT_OF_WORK_BY: f32 = 1.0;
 /// Camp this close (days) with the job still open.
 pub const CAMP_SOON: i32 = 60;
@@ -575,6 +577,19 @@ fn candidate(w: &World, s: Option<&Scene>, c: usize) -> Option<Leverage> {
     let seat = Team::seat(w)?;
     let mut f = Vec::new();
     match co.job {
+        // A graduate assistant, analyst or quality-control coach elsewhere:
+        // a post to go back to, and this would be his first full-time job.
+        None if co.junior_now().is_some() => {
+            if let Some(j) = co.junior_now() {
+                let at = crate::world::front_office::market::employer_name(w, j.employer);
+                push(
+                    &mut f,
+                    Part::WayOut,
+                    -POST_BY,
+                    format!("you're a {} at {at}: this would be your first full-time job", j.post.name()),
+                );
+            }
+        }
         Some(job) => {
             let team = Team::from_employer(job.employer);
             his_record(w, c, team, job.role, &mut f, true);

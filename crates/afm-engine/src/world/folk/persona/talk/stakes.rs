@@ -149,7 +149,10 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
     if kind == Kind::Boss && matches!(s.kind, SceneKind::BossMeeting | SceneKind::BossFirst) {
         out.extend(boss_talk(w, s));
     }
-    let staff = matches!(kind, Kind::Staff | Kind::OtherCoach);
+    // A high school coach up for a job on your staff talks as a coach after
+    // the job (leverage lane LV9).
+    let staff = matches!(kind, Kind::Staff | Kind::OtherCoach)
+        || matches!(him, Them::Coach(c) if super::super::coaching::interviewing(w, c));
     // What he holds (leverage lane LV1): his record, his hand and how he
     // carries himself go on the card's leverage block.
     let lev = super::leverage::read(w, Some(s), him);
