@@ -374,6 +374,52 @@ fn football_aid(d: Division) -> f64 {
 /// not confirmed.
 const G5_GIFT_RATIO: f64 = 2.6;
 
+/// The least a department spends on its other sports and offices a year,
+/// 2024 dollars: what it takes to field the sports its level must sponsor
+/// (the FBS's sixteen, Division I's fourteen, Title IX's women's teams).
+/// The Group of 5's and the FCS's are sized on the poorest real budgets
+/// (logic lane L2, the NCAA's 2024 Division I finances report: the poorest
+/// FBS department spent $21.1M in all in fiscal 2023, the poorest FCS one
+/// $4.8M); the others are the older sizes. The university covers what a
+/// department can't reach (`open_year`; proposed, not confirmed).
+fn spend_floor(t: u8, d: Division) -> f64 {
+    match (t, d) {
+        (0, _) => 34.0e6,
+        (1, _) => 10.0e6,
+        (2, _) => 3.0e6,
+        (_, Division::D2) => 3.0e6,
+        (_, Division::JUCO) => 0.7e6,
+        _ => 1.6e6,
+    }
+}
+
+/// What a university gives its athletic department of its own accord, a
+/// year in 2024 dollars, by tier (Group of 5, FCS): the median school's sum
+/// and how far apart schools are (the spread of a log-normal draw). It is
+/// each university's own call (its board, its state's rules, how much it
+/// wants the exposure), so a school's draw holds for the life of the
+/// world. Sized on the NCAA's 2024 Division I finances report so that a
+/// world's departments, in budget order, get what the real ones do from
+/// the university and student fees together (total revenue less generated
+/// revenue, fiscal 2023): the FBS nonautonomy schools $22.6M in their lower
+/// half and $31.0M in their upper half (the FBS expense quartiles 4 and
+/// 3), the FCS $10.6M, $14.8M, $22.1M and $31.5M from its lowest quarter
+/// up (logic lane L2; proposed, not confirmed).
+const UNIVERSITY_GIVES: [(f64, f64); 2] = [(17.0e6, 0.5), (15.0e6, 0.6)];
+
+/// What a school's university gives its athletic department a year of its
+/// own accord, in 2024 dollars (`UNIVERSITY_GIVES`). A Power 4 school's
+/// university gives only what covers a gap, and so do those below the
+/// FCS (`open_year`).
+fn university_support(w: &World, p: usize, t: u8) -> f64 {
+    let (mid, spread) = match t {
+        1 => UNIVERSITY_GIVES[0],
+        2 => UNIVERSITY_GIVES[1],
+        _ => return 0.0,
+    };
+    mid * (spread * draw_normal(w, 0x5C0B, p as u64, 0)).exp()
+}
+
 /// The year's budget, set when the money year opens in July.
 pub fn open_year(w: &mut World, p: usize, year: i32) {
     let prog = &w.programs[p];
@@ -490,19 +536,13 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
             }
             * idx) as f32;
     b.l[GUARANTEES_OUT] = 0.0;
-    // The other sports and the offices take what is left, down to the
-    // floor every department carries (Title IX's women's sports, the
-    // NCAA's sport minimums); the university covers the gap up to its
-    // level's usual share (USA Today's NCAA finances: Power 4 schools take
-    // little, most others half or more).
-    let floor = match (t, prog.division) {
-        (0, _) => 34.0e6,
-        (1, _) => 20.0e6,
-        (2, _) => 7.0e6,
-        (_, Division::D2) => 3.0e6,
-        (_, Division::JUCO) => 0.7e6,
-        _ => 1.6e6,
-    } * idx;
+    // The other sports and the offices take what is left after football and
+    // what the university gives. The university gives its own yearly sum
+    // (`university_support`), and it covers any gap down to the floor every
+    // department carries (Title IX's women's sports, the NCAA's sport
+    // minimums) up to its level's usual share (USA Today's NCAA finances:
+    // Power 4 schools take little, most others half or more).
+    let floor = spend_floor(t, prog.division) * idx;
     let income = b.sum(0..INCOME);
     let football = b.sum(INCOME..N);
     let left = income - football;
@@ -513,7 +553,8 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
         _ => 0.92,
     };
     let need = (floor - left).max(0.0);
-    let support = need.min(cap * (football + floor));
+    let given = university_support(w, p, t) * idx;
+    let support = given.max(need.min(cap * (football + floor)));
     b.l[SUPPORT] = support as f32;
     let other = (left + support).max(floor * 0.8);
     // A rich department keeps a little back; the rest goes to the sports.
