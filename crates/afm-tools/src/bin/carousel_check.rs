@@ -1044,7 +1044,9 @@ fn standing(w: &World) {
         let l = level_of(w, j.employer);
         by.entry((rank_of(l), l, rung(j.role))).or_default().push(c.reputation);
     }
-    println!("\nstanding now by level and rung (n, mean, 90th, max, share 16+ = the staff page's 'One of the best in the game', share 17+)");
+    println!(
+        "\nstanding now by level and rung (n, mean, 90th, max, share 16+ = the staff page's 'One of the best in the game', share 17+)"
+    );
     for ((_, l, r), mut v) in by {
         v.sort_by(|a, b| a.total_cmp(b));
         let n = v.len();
@@ -1119,7 +1121,16 @@ fn standing(w: &World) {
     }
     rows.sort_by(|a, b| b.5.total_cmp(&a.5));
     for r in rows.iter().take(15) {
-        println!("    {} ({}), {} at {}: standing {:.1}, pay ${:.0}K; before: {}", r.0, r.1, r.2, r.3, r.5, r.6 / 1e3, r.4);
+        println!(
+            "    {} ({}), {} at {}: standing {:.1}, pay ${:.0}K; before: {}",
+            r.0,
+            r.1,
+            r.2,
+            r.3,
+            r.5,
+            r.6 / 1e3,
+            r.4
+        );
     }
     // FBS hires since 2016 straight from high school, by rung, with their
     // age at hire.
@@ -1141,7 +1152,9 @@ fn standing(w: &World) {
             }
         }
     }
-    println!("  FBS hires since 2016 straight from a high school job (real: 0.9-2.1% of all on-field hires, coordinators rarer)");
+    println!(
+        "  FBS hires since 2016 straight from a high school job (real: 0.9-2.1% of all on-field hires, coordinators rarer)"
+    );
     for (r, (k, n, ages)) in hs {
         let mut ages = ages;
         ages.sort();

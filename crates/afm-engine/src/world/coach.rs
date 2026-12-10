@@ -1153,8 +1153,7 @@ pub fn candidate_score(c: &Coach, buzz: f64, needs: HiringNeeds, rng: &mut Rng) 
     let a = &c.ability;
     let teach: f64 = a.teaching.iter().sum::<f64>() / GROUP_COUNT as f64;
     let read = |v: f64, rng: &mut Rng| v + rng.normal(0.0, 2.5);
-    buzz
-        + needs.network * (read(a.network, rng) - 10.0) * 1.2
+    buzz + needs.network * (read(a.network, rng) - 10.0) * 1.2
         + needs.teaching * (read(teach, rng) - 10.0) * 0.6
         + needs.recruiting * (read(a.recruiting, rng) - 10.0) * 0.6
         + if c.ex_pro { 2.0 * needs.network } else { 0.0 }
