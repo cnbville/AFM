@@ -206,7 +206,7 @@ function glMid(x) {
   const voices = [];
   if (l && (l.from || l.tipper)) {
     const nm = l.from ? l.from.name : l.tipper;
-    voices.push(`<div class="gl-vc">${glIni(nm, 34)}<div><b>${esc(nm)} told you</b>${l.claim ? `<span class="gl-tag sm">${esc(l.claim)}</span>` : ""}<p>${esc(glQuote(l.said))}</p><small>${l.from ? `You're ${esc(l.from.level)} with him. ${esc(l.from.why || "")}` : "A tip, not a person on your ground."}</small></div></div>`);
+    voices.push(`<div class="gl-vc">${glIni(nm, 34)}<div><b>${esc(nm)} told you</b>${l.claim ? `<span class="gl-tag sm">${esc(l.claim)}</span>` : ""}${l.projected ? `<span class="gl-tag sm" title="His claim is on what the kid will be, not what his film shows today">A projection</span>` : ""}<p>${esc(glQuote(l.said))}</p><small>${l.from ? `You're ${esc(l.from.level)} with him. ${esc(l.from.why || "")}` : "A tip, not a person on your ground."}</small></div></div>`);
   }
   // What you (or your men) caught about him in person: the newest first.
   const nt = x.noticed || [];

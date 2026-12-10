@@ -1,6 +1,6 @@
 //! The infractions measure (lane IF0): the real targets parse with every
 //! figure the report reads, the book prints every body, and a world's
-//! built cases are counted where they are kept. Sizes are the tool's job
+//! built cases and acts (lane IF2) are counted where they are kept. Sizes are the tool's job
 //! (`cargo run --release --bin infractions_check`), not this test's; the
 //! world here is an empty one, so no history is played.
 
@@ -59,12 +59,25 @@ fn a_world_s_built_cases_are_counted() {
                 ],
             );
     store::open(&mut w, case, &acts);
+    // Lane IF2: a compliance aide's slip, a mistake nobody has found.
+    let at = store::Org::Program(j);
+    let mut slip =
+        store::Act::new(&w, RuleId::ImpermissibleContact, at, store::Party::Aide(at, store::Aide::Compliance));
+    slip.willful = false;
+    store::act(&mut w, slip);
     let m = inf::measure(&w);
     assert_eq!(m.cases.len(), 1);
     assert_eq!((m.cases[0].program, m.cases[0].scholarships, m.cases[0].yours), (j, 13, false));
     assert_eq!((m.cases[0].money, m.cases[0].postseason_years), (200_000.0, 1));
-    assert_eq!((m.acts, m.acts_out, m.all_cases), (2, 2, 1));
+    assert_eq!((m.acts, m.acts_out, m.all_cases), (3, 2, 1));
     assert!(m.fbs > 0 && m.practice_cases == 0 && m.sold == 0);
+    assert_eq!((m.willful, m.mistakes, m.mistakes_d1, m.going), (2, 1, 1, 0));
+    assert_eq!(m.by_rule.iter().map(|r| r.1).sum::<usize>(), 3);
+    let who = |name: &str| m.by_who[inf::WHO.iter().position(|&n| n == name).unwrap()];
+    assert_eq!((who("boosters (older files)"), who("staff aides"), who("you")), (2, 1, 0));
+    assert_eq!(m.by_era.iter().sum::<usize>(), 3);
+    assert!(m.passed.is_empty());
     let text = inf::world_text(&m, &inf::real());
     assert!(text.contains("the House era") && !text.contains("NaN"), "{text}");
+    assert!(text.contains("Acts people chose") && text.contains("staff aides 1"), "{text}");
 }

@@ -120,6 +120,12 @@ pub fn predecessor(w: &World, team: Team, you: usize) -> Option<(usize, String, 
             continue;
         }
         for s in &c.history {
+            // A head coach the team hired after its season and let go the
+            // day you started never coached its players: the man you
+            // replaced is the one who did (`staff::held_for_you`).
+            if s.ended == crate::world::staff::REPLACED_BEFORE_A_GAME {
+                continue;
+            }
             if s.employer == emp && s.role == Role::HeadCoach && best.as_ref().is_none_or(|b| s.to > b.3) {
                 best = Some((c.id, s.ended.to_string(), s.from, s.to));
             }

@@ -432,6 +432,48 @@ fn a_camp_redshirt_who_plays_has_a_season_on_his_row() {
     }
 }
 
+/// Minor bug 426 (Cain 2026-12-09: "Make sure the years are already
+/// flipped as soon as a new career starts"): a career that starts on
+/// January 1, the morning before the season's eligibility day, reads next
+/// season's classes from its first morning, and the eligibility day
+/// doesn't count the season a second time.
+#[test]
+fn a_career_that_starts_on_january_1_starts_with_next_seasons_classes() {
+    use crate::calendar::Date;
+    use crate::world::seat::Job;
+    use crate::world::{Stage, World, WorldOptions};
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    w.add_class_aged(18);
+    let prog = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+    let mut cs = crate::world::college::new_season(&w);
+    let season = cs.year;
+    // A junior who played every game of the season just finished: his year
+    // is pending.
+    let i = (0..w.people.len()).find(|&i| w.people[i].stage == Stage::HighSchool).expect("a class of 18-year-olds");
+    cs.snaps.insert(w.people[i].player.id, (600, 12));
+    w.college = Some(cs);
+    let p = &mut w.people[i];
+    p.stage = Stage::College;
+    p.college = Some(prog);
+    p.class_of = season - 2;
+    p.college_seasons = 2;
+    p.redshirt_used = false;
+    p.cal.count_pending = true;
+    // Before the new year a career leaves the season to its day.
+    w.today = Date::ymd(season, 12, 20);
+    crate::world::college::settle_for_new_career(&mut w);
+    assert_eq!(w.people[i].college_seasons, 2, "a December start waits for the eligibility day");
+    w.today = Date::ymd(season + 1, 1, 1);
+    w.start_career(&super::legacy::you(), Job::College(prog), 7);
+    assert_eq!(w.people[i].college_seasons, 3, "a senior from the first morning");
+    assert!(!w.people[i].cal.count_pending);
+    let counted = crate::world::eligibility::counted_on(&w, season);
+    assert_eq!(counted, Some(Date::ymd(season + 1, 1, 1)), "the Calendar's line moves to that morning");
+    // The eligibility day finds the season settled.
+    crate::world::college::settle_eligibility(&mut w);
+    assert_eq!(w.people[i].college_seasons, 3, "the season counts once");
+}
+
 #[test]
 fn a_redshirt_who_costs_nothing_fills_a_hole_before_one_whose_year_it_would_take() {
     // Review fix: one regular quarterback is out, so the two-deep is one

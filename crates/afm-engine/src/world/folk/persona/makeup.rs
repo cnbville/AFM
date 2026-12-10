@@ -239,6 +239,12 @@ pub fn makeup(w: &World, him: Them) -> Makeup {
     }
 }
 
+/// A player's makeup by his place in `w.people` (no lookup by id): what
+/// `makeup` gives `Them::Player` for him.
+pub fn of_person(w: &World, i: usize) -> Makeup {
+    player(w, i, Them::Player(w.people[i].player.id))
+}
+
 fn player(w: &World, i: usize, him: Them) -> Makeup {
     let p = &w.people[i];
     let per = &p.player.personality;

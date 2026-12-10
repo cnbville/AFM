@@ -28,7 +28,7 @@ use afm_engine::world::folk::persona::gameday::{official, speech};
 use afm_engine::world::folk::persona::memory::Line;
 use afm_engine::world::folk::persona::people::People;
 use afm_engine::world::folk::persona::room::{Channel, Group, Place, Present, Room, Seat};
-use afm_engine::world::folk::persona::talk::{items, store, who};
+use afm_engine::world::folk::persona::talk::{items, leverage, store, who};
 use afm_engine::world::folk::persona::wants::{Kind as PKind, Wanting};
 use afm_engine::world::folk::scene::{self, Who as SWho};
 use afm_engine::world::folk::{self as folk, claims, talk_points as tp};
@@ -178,6 +178,7 @@ fn captain_card(w: &World, room: &Typed, pick: &Pick, heard: &str, words: &str, 
         football: who.football,
         known_you: who.known_you,
         room: vec!["the whole team, listening".into()],
+        respect: leverage::respect_words(w, him),
         swears: who.swears,
         may_name: room
             .people
@@ -388,6 +389,7 @@ fn his_answer(
         mood: who.mood,
         football: who.football,
         known_you: who.known_you,
+        respect: leverage::respect_words(w, him),
         swears: who.swears,
         released,
         notebook: store::notebook(w, him),

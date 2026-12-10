@@ -74,7 +74,14 @@ pub struct PlayRecord {
     pub forced_fumble: Option<u32>,
     pub fumbled: Option<u32>,
     pub fumble_lost: bool,
+    /// Yards past the line to where the targeted man stood when the ball
+    /// came down, caught or not, as nflverse charts air yards (a throw
+    /// away's or a batted ball's: where the ball was going).
     pub air_yards: f64,
+    /// Yards past the line to where the ball came down: an overthrow lands
+    /// past its man, out the back of the end zone too.
+    #[serde(default)]
+    pub ball_air: f32,
     pub yac: f64,
     pub before_contact: f64,
     pub time_to_throw: f64,
@@ -176,8 +183,8 @@ pub struct PlayRecord {
     /// A close call by the officials, and any review of it.
     #[serde(default)]
     pub officiating: Option<super::live::Officiating>,
-    /// Across the field: the snap and where the throw arrived (0 to 53.3,
-    /// the offense's left high), for the pass chart.
+    /// Across the field: the snap and where the throw's target stood as it
+    /// came down (0 to 53.3, the offense's left high), for the pass chart.
     #[serde(default)]
     pub throw_y: Option<(f32, f32)>,
     /// A 4th down weighed by the model at the snap: the true win chance of
@@ -326,6 +333,7 @@ impl PlayRecord {
             fumbled: None,
             fumble_lost: false,
             air_yards: 0.0,
+            ball_air: 0.0,
             yac: 0.0,
             before_contact: 0.0,
             time_to_throw: 0.0,
@@ -888,20 +896,23 @@ pub fn fg_band(d: f64) -> usize {
 /// -0.1), 2026-11-22 with lane EG7, the quarterback off script (the old
 /// weights read CPOE -0.5 to +0.3), and 2026-12-08 with the throw's miss
 /// lane (the deep ball's miss and the defenders' play on it; the old weights
-/// read CPOE +2.6 to +4.5).
+/// read CPOE +2.6 to +4.5), and 2026-12-09 when air yards became where the
+/// target stood, not where the ball came down (engine gaps item 26; the old
+/// weights read CPOE -0.9 to +0.7, and missed the 40+ yard band by 8 to 13
+/// points).
 // Fitted weights: a refit can land one near a named constant.
 #[allow(clippy::approx_constant)]
 pub const XCOMP: [[f64; XCOMP_TERMS]; 5] = [
-    // High school: 25,339 throws, 62.8% complete.
-    [1.0009, -0.0135, -0.1597, -0.6518, -0.9257, -1.4753, -1.6240, -2.9117, -0.9059, -0.1209, 0.1134, -0.2257],
-    // FBS: 38,725 throws, 65.8%.
-    [1.3209, -0.1562, -0.1615, -0.7871, -1.0287, -1.3772, -1.8732, -2.9554, -1.2510, -0.3784, -0.0974, -0.2456],
-    // FCS: 37,435 throws, 65.9%.
-    [1.2375, -0.0694, -0.1091, -0.6433, -0.9803, -1.4270, -1.7535, -2.7892, -1.1471, -0.3224, -0.1234, -0.2671],
-    // Small colleges: 36,964 throws, 65.3%.
-    [1.2047, -0.1048, -0.2003, -0.6676, -1.0550, -1.3973, -1.8629, -3.0505, -1.0725, -0.2598, 0.0031, -0.1826],
-    // NFL: 40,057 throws, 68.8%.
-    [1.6065, -0.2473, -0.2484, -0.8704, -1.0534, -1.2762, -1.6929, -2.5001, -1.8157, -0.8305, -0.4597, -0.0855],
+    // High school: 24,515 throws, 61.5% complete.
+    [1.0772, -0.1295, -0.2311, -0.7537, -1.0739, -1.7124, -2.0292, -2.1092, -0.6990, -0.1498, -0.0064, -0.2967],
+    // FBS: 37,769 throws, 64.5%.
+    [1.3021, -0.1419, -0.1771, -0.7089, -1.1495, -1.6067, -1.8865, -2.2233, -1.0261, -0.3711, -0.2218, -0.2412],
+    // FCS: 36,506 throws, 64.4%.
+    [1.2774, -0.1376, -0.2567, -0.7558, -1.2992, -1.6748, -2.0994, -2.1496, -0.9118, -0.2491, -0.0887, -0.2015],
+    // Small colleges: 35,377 throws, 64.4%.
+    [1.2689, -0.1621, -0.2518, -0.7308, -1.2223, -1.7641, -2.0825, -2.4352, -0.8160, -0.2771, -0.0985, -0.2368],
+    // NFL: 38,536 throws, 68.0%.
+    [1.5479, -0.1641, -0.1864, -0.7613, -1.0715, -1.3598, -1.7335, -1.7457, -1.4464, -0.7951, -0.5463, -0.0247],
 ];
 
 /// How many terms the expected-completion model reads.

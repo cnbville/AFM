@@ -1150,6 +1150,23 @@ pub fn raise(w: &mut World, c: usize, share: f64) -> Result<String, String> {
     Ok(format!("{} now makes ${} a year.", w.coaches[c].name, facts::thousands((s / 1000.0) as u32) + ",000"))
 }
 
+/// Cuts a man's pay on his deal to `salary`: he took less to keep a job
+/// that was on the line (leverage lane LV1, `leverage::Leverage::floor`).
+/// Only his pay changes.
+pub fn cut(w: &mut World, c: usize, salary: f64) -> Result<String, String> {
+    let d = w.folk.staff.deals.iter_mut().find(|d| d.coach == c).ok_or("He has no deal with you.")?;
+    if salary >= d.salary || salary <= 0.0 {
+        return Err("That isn't a pay cut.".into());
+    }
+    d.salary = salary.round();
+    let s = d.salary;
+    Ok(format!(
+        "{} takes less to stay: he now makes ${} a year.",
+        w.coaches[c].name,
+        facts::thousands((s / 1000.0) as u32) + ",000"
+    ))
+}
+
 /// Raises a graduate assistant, analyst or quality-control coach above his
 /// post's pay (C36): he trusts you more, and a man paid over his post is
 /// less likely to move on at the year's turn (`staff::junior_year`).

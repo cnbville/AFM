@@ -157,7 +157,30 @@ pub fn begin(w: &mut World) {
     } else {
         format!("You took the job at {}. The first two weeks are meetings.", team.link(w))
     };
+    let text = match open_seats(w, team) {
+        Some(list) => format!("{text} Open on your staff, held for you to fill: {list}. Hire from the staff screen."),
+        None => text,
+    };
     super::note(w, "you", "You".into(), text, None);
+}
+
+/// The staff jobs open the day you start, in words ("the offensive
+/// coordinator and the quarterbacks coach"): the ones the team held for you
+/// (`staff::held_for_you`) and any other empty seat.
+fn open_seats(w: &World, team: Team) -> Option<String> {
+    use crate::world::coach::{Employer, Role};
+    let e = team.employer();
+    let roles: Vec<Role> = match e {
+        Employer::College(_) => crate::world::staff::college_roles().skip(1).collect(),
+        Employer::Nfl(_) => vec![Role::OffensiveCoordinator, Role::DefensiveCoordinator],
+        _ => return None,
+    };
+    let names: Vec<String> = roles
+        .into_iter()
+        .filter(|&r| crate::world::staff::open_slot(w, e, r))
+        .map(|r| format!("the {}", r.name()))
+        .collect();
+    (!names.is_empty()).then(|| crate::world::legacy::and_list(&names))
 }
 
 /// The winter rush (Jan 1 start, Cain 2026-11-08: "stuff all the welcome
@@ -1695,6 +1718,11 @@ fn holdover_open(w: &mut World, s: &mut Scene, team: Team) {
         }
         u.fill(&mut f);
     }
+    // Whether other jobs are calling him (leverage lane LV1): "I've had a
+    // couple of calls" only when they are.
+    if let Some(m) = super::persona::talk::leverage::market(w, c) {
+        f.set("market", m);
+    }
     holdover_facts(w, team, c, years, &mut f);
     let mut pen = scene::pen(w, s, 1);
     let pitch =
@@ -1751,8 +1779,14 @@ fn holdover_open(w: &mut World, s: &mut Scene, team: Team) {
 
 fn holdover_tell(w: &World, c: usize) -> String {
     let co = &w.coaches[c];
-    if co.personality.ambition >= 14.0 {
+    // Calls about other jobs only when the market truly wants him
+    // (leverage lane LV1); an ambitious man nobody calls talks about his
+    // career instead.
+    let wanted = super::persona::talk::leverage::market(w, c) == Some("wanted");
+    if co.personality.ambition >= 14.0 && wanted {
         "He mentions twice that he's had calls about other jobs.".into()
+    } else if co.personality.ambition >= 14.0 {
+        "He talks about where his career is going more than about his players.".into()
     } else if co.personality.loyalty >= 14.0 {
         "He talks about the players by their first names, and about the town like it's home.".into()
     } else if co.personality.temper >= 14.0 {

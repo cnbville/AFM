@@ -1738,7 +1738,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         }
         Role::Target => {
             let mut v = if r.separation < 1.0 {
-                vec![ContestedCatch, Catching, RouteRunning, BodyControl, Competitiveness]
+                vec![ContestedCatch, Catching, RouteRunning, BodyControl]
             } else if r.air_yards >= 20.0 {
                 vec![BallTracking, Speed, RouteRunning, Acceleration, Catching]
             } else {
@@ -1753,6 +1753,14 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             if r.complete {
                 v.extend([Elusiveness, BallCarrierVision, LowerBody, Balance]);
+            }
+            // His fight for the ball he won in a crowd: the engine reads his
+            // Competitiveness only once he has it and is in a tackler's
+            // arms (`fight_tick`), not at the contest itself, so the tape
+            // shows it there. On every contested target it was shown where
+            // it was read about half the time (realism audit item 16).
+            if r.separation < 1.0 && r.complete && !r.tacklers.is_empty() && !r.out_of_bounds {
+                v.push(Competitiveness);
             }
             v
         }
@@ -1770,6 +1778,13 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 vec![BallCarrierVision, Elusiveness, Speed, BallSecurity, Acceleration, Agility, LowerBody, Balance];
             if r.kind == PlayType::Punt {
                 v.push(BallTracking);
+            }
+            // His legs in a tackler's arms: the tackle fight reads his Leg
+            // Drive on a return as on a run (`fight_tick`, three times his
+            // gap from the typical man since backs' yards after contact),
+            // so the tape shows it where he went down in bounds in one.
+            if !r.tacklers.is_empty() && !r.out_of_bounds {
+                v.push(LegDrive);
             }
             v
         }

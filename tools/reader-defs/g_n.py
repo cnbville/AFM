@@ -219,12 +219,12 @@ check("N8.median_dead", NP, "N8", "Median club's dead money", "% of cap", "SELEC
 
 # ---------------------------------------------------------------- N9 the market's year
 MY = ["ufa", "resigned", "signed_new", "perfect", "swayed", "tags", "transition", "tenders", "sheets", "sheets_matched", "options_taken", "options_declined", "extensions", "rookie_extensions",
-      "restructures", "cap_cuts", "june1", "futures", "waiver_claims", "poached", "signed_up", "settlements", "trouble", "suspensions", "draft_trades", "udfa_signed", "holdouts", "holdins",
+      "restructures", "cap_cuts", "plan_cuts", "june1", "futures", "waiver_claims", "poached", "signed_up", "settlements", "trouble", "suspensions", "draft_trades", "udfa_signed", "holdouts", "holdins",
       "bluffs", "bluffs_called", "agents_fired", "promises_broken", "trades", "deadline_trades", "picks_traded", "comp_picks", "other_league", "ipp"]
 for c_ in MY:
     col("market__years", c_)
 panel("N9.years", NP, "N9", "The market's year: every counter", "table",
-  "Each league year's market: unrestricted free agents, re-signed, signed elsewhere, deals at first offer, players swayed by a better offer, tags, tenders, offer sheets, options, extensions, restructures, cap cuts, June 1 releases, futures, claims and the rest. Before 1993 there was no free agency (1989-92 Plan B).",
+  "Each league year's market: unrestricted free agents, re-signed, signed elsewhere, deals at first offer, players swayed by a better offer, tags, tenders, offer sheets, options, extensions, restructures, cap cuts, releases before free agency for the coaches' plans (plan cuts, from logic lane L4), June 1 releases, futures, claims and the rest. Before 1993 there was no free agency (1989-92 Plan B).",
   "SELECT year, " + ", ".join(f'{c} AS "{c.replace("_", " ")}"' for c in MY) + " FROM market__years ORDER BY year")
 panel("N9.flow", NP, "N9", "Free agency year by year", "line",
   "Unrestricted free agents, re-signed with their club and signed with a new one each year. Real (from memory): about 550 UFAs a year, 40-50% re-signing.",
