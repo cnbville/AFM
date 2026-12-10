@@ -50,3 +50,5 @@ select kind, count(*) n, min(year) first, max(year) last from news group by kind
 select group_concat(name, ', ') from pragma_table_info('calendar__events')
 select * from calendar__events limit 2
 select name from sqlite_master where type = 'table' and name like 'calendar%' and name not like '%refs' order by 1
+-- Q25 national titles of programs in FBS today won in another division (the C4 checks count them)
+with ps as (select s.year, s.national_title nt, coalesce(s.division, h._2) season_div, p.division now_div, coalesce(p.real_name, p.fictional_name) name from programs__seasons s join programs p on p._row = s._parent left join programs__history h on h._parent = s._parent and s.year between h._0 and h._1) select year, name, season_div, now_div from ps where now_div = 'FBS' and nt = 1 and coalesce(season_div, '?') <> 'FBS' order by year
