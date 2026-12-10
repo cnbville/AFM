@@ -153,6 +153,19 @@ pub enum Want {
 }
 
 impl Want {
+    /// Every want, by its index (a promise's catalogue argument).
+    pub const ALL: [Want; 9] = [
+        Want::BeatRival,
+        Want::Access,
+        Want::SayInHires,
+        Want::SayOnPlayer,
+        Want::NilDeals,
+        Want::Clean,
+        Want::Building,
+        Want::OldSchool,
+        Want::WinNow,
+    ];
+
     pub fn words(self) -> &'static str {
         match self {
             Want::BeatRival => "beating the rival, every year",
