@@ -172,6 +172,14 @@ Before 2013 cases were major or secondary. A repeat major case within five years
   - a paper trail: NIL Go flags a deal, a transcript sent to compliance (how North Dakota's came out), a contract filed with the league, eligibility certification, a betting monitor's alert
   - law enforcement (the FBI's basketball case, 2017)
 - More knowers and a longer run make it likelier to come out. A ghost transfer from February 2026 is on the portal's record, so it always comes out.
+- **Built in IF3 (2026-12-10):** `world/infractions/knowers.rs`; how it works in `docs/reference/how-it-works/infractions.md`, "Who knows, and who tells (lane IF3)". Every act keeps its knowers: the man who did it, the other side and his family, anyone there, and those drawn when it's kept (the head coach or position coach who knew, the rival who heard, three men in the room, a donor's circle, and whoever they told, by the grapevine's own listeners and odds). On the first of each month each keeps it or tells by his part, his stand (inside, outside, gone, sour), how long it ran, an investigation at the place, money for the story and his makeup; the paper trail, the press, the law and a rival find some with no one telling. What comes out is a lead with its day, channel and teller. A press report of a serious break at an FBS program or an NFL club is news. Only the NCAA's booster case reads leads yet: it opens on a lead it takes up, in place of the roll by the money found. A ghost transfer from 25 February 2026 always comes out. Picks taken under the night proxy (proposed, not confirmed):
+  - The people stores (`Secret`, `Unseen`, the grapevine) keep only your seat's people, at most 600 rows trimmed each year, so an act's knowers are kept on the act in the one store and read the same makeup, listeners and odds.
+  - A lead is not a case: every other lead waits for its body's lane (IF4, IF5, IF7, IF8).
+  - Most leads die: a body takes a lead up by where it came from (the school's own report 90%, a record or the law 75%, a man in it telling 60%, a story with no source 30%, a man who heard 25%, a rival's complaint 15%), until IF5's investigation. One taken up starts a year of investigation at the place, when everyone there talks more and to the investigators.
+  - A lead to an AI program's compliance office reaches the NCAA as its self-report; one to yours waits for you (IF4, IF6).
+  - Your coach is never a knower, and your own acts keep the built pieces' discovery until IF6; their knowers are drawn now.
+  - Nothing is taken up under a rule no longer enforced (NIL in recruiting after February 2024) or eight years past an act's last day.
+  - Sizes aim at about half of willful Level I and II acts out within four years. Not run on a world (no world runs without Cain's cost yes).
 
 ### IN4. Your compliance office
 - A department beside the other support departments (`support-departments.md`): a director and staff by level and money (proposed, not confirmed: Power 4 6 to 12 people, Group of 5 3 to 6, FCS 1 to 3; at high school the athletic director; in the NFL the club's football administration and cap office).
@@ -251,9 +259,9 @@ Each built piece moves onto the one store first, with a test that the world play
 
 | Built piece | Becomes |
 |---|---|
-| Rogue boosters (`world/ncaa.rs`) | donors' acts (IF2), knowers (IF3), the case and each era's penalties (IF5) |
+| Rogue boosters (`world/ncaa.rs`) | donors' acts (IF2), knowers (IF3, built: the case opens on a lead), the case and each era's penalties (IF5) |
 | Practice cases (`training/offseason.rs`) | your acts, found by knowers and your office |
-| C15's leak and ghost transfer | tampering acts; a ghost transfer always found from February 2026 |
+| C15's leak and ghost transfer | tampering acts; a ghost transfer always found from February 2026 (built in IF3) |
 | C18's ruling | the association's case (IF7) |
 | C19's leak | the league's case (IF8) |
 | The compliance director | the head of the office (IF4) |

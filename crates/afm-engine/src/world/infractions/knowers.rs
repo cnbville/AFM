@@ -20,13 +20,16 @@
 //! - Where it goes (`channel`): a man inside tells his own compliance office
 //!   (at a high school the athletic director; at an NFL club the league, a
 //!   player through the union); a man outside goes to the body or the
-//!   press, the press more often with a grudge; a rival reports it; once an
-//!   investigation is on, people talk to the investigators.
+//!   press, the press more often with a grudge; a rival reports it. A lead
+//!   a body takes up (`taken_up`, by where it came from: most die) starts an
+//!   investigation at the place for a year, and while it's on everyone there
+//!   talks more, to the investigators.
 //!
 //! A lead is not a case: your office (IF4), the college case (IF5), the
 //! associations (IF7) and the league office (IF8) take leads on. Until then
 //! only the NCAA's booster case reads them (`ncaa::enforcement`): a lead on
-//! a payment to a recruit opens it, in place of the old yearly roll. A ghost
+//! a payment to a recruit that the NCAA takes up opens it, in place of the
+//! old yearly roll. A ghost
 //! transfer from February 2026 is on the portal's record, so it always comes
 //! out (`eyes`; your own in `folk::backchannel`). A press report of a
 //! serious break at an FBS program or an NFL club is news.
@@ -40,7 +43,7 @@
 //! proposed, not confirmed: IF9's world measure sets them against the share
 //! found and how it surfaces (a fifth self-reported in 2025).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::{Act, Aide, Channel, Knower, Lead, Org, Part, Party};
 use crate::calendar::infractions::{self as book, RuleId as R, Weight, day};
@@ -306,7 +309,8 @@ pub(crate) fn draw(w: &World, a: &Act, id: u32) -> Vec<Knower> {
         add(&mut all, Party::Coach(c), Part::Rival);
     }
     if super::practice_rule(a.rule) {
-        let mut men: Vec<(f64, u32)> = room(w, a.at).into_iter().map(|id| (key_uniform(s ^ 0x5 ^ k, id as u64), id)).collect();
+        let mut men: Vec<(f64, u32)> =
+            room(w, a.at).into_iter().map(|id| (key_uniform(s ^ 0x5 ^ k, id as u64), id)).collect();
         men.sort_by(|x, y| x.0.total_cmp(&y.0));
         for (_, id) in men.into_iter().take(ROOM) {
             add(&mut all, Party::Player(id), Part::There);
@@ -335,7 +339,9 @@ pub(crate) fn draw(w: &World, a: &Act, id: u32) -> Vec<Knower> {
         let m = makeup::makeup(w, t);
         for (to, tie) in stores::listeners(w, t) {
             let Some(q) = party_of(to) else { continue };
-            if key_uniform(s ^ 0x7 ^ k, key_of(p) ^ key_of(q).rotate_left(17)) < stores::pass_odds(&m, Passed::Secret(0), true, tie) {
+            if key_uniform(s ^ 0x7 ^ k, key_of(p) ^ key_of(q).rotate_left(17))
+                < stores::pass_odds(&m, Passed::Secret(0), true, tie)
+            {
                 add(&mut all, q, Part::Knew);
             }
         }
@@ -542,7 +548,16 @@ fn lean(part: Part, willful: bool, m: &Makeup) -> f64 {
 
 /// A knower's chance this month to tell, all of it.
 #[allow(clippy::too_many_arguments)]
-pub fn odds(part: Part, willful: bool, m: &Makeup, tie: Tie, exposed: bool, dollars: f64, run: f64, glass: bool) -> f64 {
+pub fn odds(
+    part: Part,
+    willful: bool,
+    m: &Makeup,
+    tie: Tie,
+    exposed: bool,
+    dollars: f64,
+    run: f64,
+    glass: bool,
+) -> f64 {
     (reach(part, willful, tie, exposed, dollars, run, glass) * lean(part, willful, m)).min(MONTH_MOST)
 }
 
@@ -640,15 +655,56 @@ fn pursued(rule: R, today: Date) -> bool {
     book::rule(rule).unenforced_from.is_none_or(|u| today < day(u))
 }
 
-/// The places with an investigation on: a lead to a body or the press in
-/// the last two years, or a case opened in them and not yet decided.
+/// How often a body takes a lead up, by where it came from (proposed, not
+/// confirmed; the investigation itself is lane IF5's): the school's own
+/// report nearly always, a record or the law most times, the man who did it
+/// or gained by it telling it first-hand more often than not; a man who only
+/// heard of it, a story with no source or a rival's complaint seldom. Most
+/// leads die: 348 in 2025, 75 Division I cases opened, 12 with allegations,
+/// across every sport.
+pub fn holds(l: &Lead) -> f64 {
+    match (l.channel, l.part) {
+        (Channel::Office, _) => 0.9,
+        (Channel::Paper | Channel::Law, _) => 0.75,
+        (_, Some(Part::Did | Part::Gained)) => 0.6,
+        (Channel::Rival, _) => 0.15,
+        (Channel::Press, None) => 0.3,
+        _ => 0.25,
+    }
+}
+
+/// Whether a body takes up the `n`th lead in the store: keyed to the lead,
+/// so it is the same each time it is looked at.
+pub fn taken_up(w: &World, n: usize, l: &Lead) -> bool {
+    key_uniform(seed(w, 0x30), n as u64) < holds(l)
+}
+
+/// How long an investigation asks people at a place (proposed, not
+/// confirmed: a year, the NCAA's six months of investigation and the months
+/// to agree on the allegations).
+const INQUIRY_DAYS: i32 = 365;
+
+/// The places with an investigation on today: a lead a body took up (to
+/// the body, a rival, the press, a record or the law; the office's own wait
+/// for lane IF4) starts one for a year, and the leads it turns up don't
+/// stretch it; or a case opened there in the last two years and not yet
+/// decided.
 fn investigated(w: &World, today: Date) -> HashSet<Org> {
-    let mut s = HashSet::new();
-    for l in &w.infractions.leads {
-        if l.channel != Channel::Office && l.day.days_to(today) <= 730 {
-            s.insert(w.infractions.acts[l.act as usize].at);
+    let mut start: HashMap<Org, Date> = HashMap::new();
+    for (n, l) in w.infractions.leads.iter().enumerate() {
+        if l.channel == Channel::Office || l.day > today {
+            continue;
+        }
+        let at = w.infractions.acts[l.act as usize].at;
+        if start.get(&at).is_some_and(|s| s.days_to(l.day) <= INQUIRY_DAYS) {
+            continue;
+        }
+        if taken_up(w, n, l) {
+            start.insert(at, l.day);
         }
     }
+    let mut s: HashSet<Org> =
+        start.into_iter().filter(|(_, d)| d.days_to(today) <= INQUIRY_DAYS).map(|(o, _)| o).collect();
     for c in &w.infractions.cases {
         if !c.ruled && c.opened.is_some_and(|d| d.days_to(today) <= 730) {
             s.insert(c.at);
@@ -816,16 +872,25 @@ fn report(w: &World, a: &Act) -> Option<(Level, Option<usize>, String)> {
         R::AgentBenefits => format!("Reports: an agent paid {him} and his family while he played at {place}."),
         R::Tampering => format!("Reports: {place} reached {him} before he entered the portal."),
         R::ExtraBenefit => {
-            format!("Reports: {} of {place} took benefits past the rules.", name(Some(a.by)).unwrap_or_else(|| "a player".into()))
+            format!(
+                "Reports: {} of {place} took benefits past the rules.",
+                name(Some(a.by)).unwrap_or_else(|| "a player".into())
+            )
         }
-        R::Betting => format!("Reports: {} of {place} bet on college games.", name(Some(a.by)).unwrap_or_else(|| "a player".into())),
+        R::Betting => format!(
+            "Reports: {} of {place} bet on college games.",
+            name(Some(a.by)).unwrap_or_else(|| "a player".into())
+        ),
         R::OffCampusScouting => {
             format!("Reports: {place} sent people to future opponents' games to film their signals.")
         }
         R::NflTampering => format!("Reports: {place} talked terms with {him} before the window opened."),
         R::CapAndContracts => format!("Reports: {place} kept pay off the cap through a side deal."),
         R::NflGambling => {
-            format!("Reports: {} of {place} bet against the league's policy.", name(Some(a.by)).unwrap_or_else(|| "a player".into()))
+            format!(
+                "Reports: {} of {place} bet against the league's policy.",
+                name(Some(a.by)).unwrap_or_else(|| "a player".into())
+            )
         }
         R::CapEvasion => format!("Reports: {place} paid past the cap through a side deal."),
         _ => format!("Reports: {place} broke the rules on {}.", book::rule(a.rule).name.to_lowercase()),
@@ -836,7 +901,13 @@ fn report(w: &World, a: &Act) -> Option<(Level, Option<usize>, String)> {
 /// The acts a man knows of, by their number in the store: for the talks
 /// and the interviews that ask him (IF6).
 pub fn known_by(w: &World, p: Party) -> Vec<u32> {
-    w.infractions.acts.iter().enumerate().filter(|(_, a)| knowers(a).iter().any(|x| x.0 == p)).map(|(k, _)| k as u32).collect()
+    w.infractions
+        .acts
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| knowers(a).iter().any(|x| x.0 == p))
+        .map(|(k, _)| k as u32)
+        .collect()
 }
 
 /// How a lead came out, in plain words ("the booster who paid told the

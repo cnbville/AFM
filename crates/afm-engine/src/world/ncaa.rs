@@ -469,7 +469,6 @@ pub(crate) fn booster_price(stars: u8) -> f64 {
     }
 }
 
-
 /// Signing day, before the offers: every program notes its roster, and each
 /// rogue booster picks the recruits he will pay. He goes after the best his
 /// program recruits hardest, in its own footprint.
@@ -609,8 +608,9 @@ pub(crate) fn after_signing(w: &mut World) {
 
 /// The NCAA each offseason, before the coaching carousel. A booster's
 /// payments come out through the men who know of them (lane IF3,
-/// `infractions::knowers`): a lead on one of them that holds up opens the
-/// program's case (`holds`), which takes every payment still inside the
+/// `infractions::knowers`): a lead on one of them that the NCAA takes up
+/// (`knowers::taken_up`) opens the program's case, which takes every
+/// payment still inside the
 /// four-year limit (FBS and FCS: lane IF2 brings payers to both). A lead to
 /// your own compliance office waits for you (lanes IF4 and IF6). Then the
 /// donors who pay come and go by their own makeup, the pressure on their
@@ -643,7 +643,7 @@ pub(crate) fn enforcement(w: &mut World) {
             .find(|(n, l)| {
                 found.contains(&l.act)
                     && !(l.channel == infractions::Channel::Office && mine == Some(j))
-                    && lead_holds(w, *n, l)
+                    && infractions::knowers::taken_up(w, *n, l)
             })
             .map(|(_, l)| *l);
         if let Some(l) = lead {
@@ -653,31 +653,6 @@ pub(crate) fn enforcement(w: &mut World) {
     }
     infractions::acts::payers(w, &found_now);
     infractions::acts::year(w);
-}
-
-/// How often the NCAA's look at a lead on a booster's payments holds up, by
-/// where it came from (proposed, not confirmed; the investigation itself is
-/// lane IF5's): the school's own report nearly always, a record or the law
-/// most times, the booster, the kid or his family telling it first-hand
-/// more often than not; a man who only heard of it, a story with no source
-/// or a rival's complaint seldom. Most leads die: 348 in 2025, 75 cases
-/// opened and 12 with allegations, across every sport.
-pub(crate) fn holds(l: &infractions::Lead) -> f64 {
-    use infractions::{Channel as C, Part};
-    match (l.channel, l.part) {
-        (C::Office, _) => 0.9,
-        (C::Paper | C::Law, _) => 0.75,
-        (_, Some(Part::Did | Part::Gained)) => 0.6,
-        (C::Rival, _) => 0.15,
-        (C::Press, None) => 0.3,
-        _ => 0.25,
-    }
-}
-
-/// Whether the NCAA's look at the `n`th lead in the store holds up: keyed
-/// to the lead, so a lead is the same each time it's looked at.
-pub(crate) fn lead_holds(w: &World, n: usize, l: &infractions::Lead) -> bool {
-    key_uniform(w.options.seed as u64 ^ 0x1EAD_0C0A, n as u64) < holds(l)
 }
 
 /// An NCAA case: the real penalty types, acting through the world's own
