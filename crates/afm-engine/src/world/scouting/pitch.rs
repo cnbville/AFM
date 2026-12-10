@@ -244,7 +244,7 @@ fn caught(w: &mut World, h: usize, k: usize, d: Date) {
     }
     w.scouting.pitches.suspended = Some(d.add(365));
     if let Some(c) = w.career.as_ref().map(|c| c.coach) {
-        w.coaches[c].reputation = (w.coaches[c].reputation - 1.0).max(1.0);
+        crate::world::staff::nudge_standing(w, c, -1.0);
     }
     let forfeits = if lost > 0 { format!(" {school} forfeits {lost} wins.") } else { String::new() };
     crate::world::front_office::tell(

@@ -2391,6 +2391,13 @@ pub fn standings(w: &World, args: &Value) -> Value {
     })
 }
 
+/// A coach's standing words as your seat's level sees him (coach standing
+/// reads the résumé): the trade's own at FBS and the NFL, a lower level's
+/// own view of its men below them.
+pub(crate) fn coach_standing_words(w: &World, c: usize) -> &'static str {
+    reputation_words(afm_engine::world::staff::seen_by_you(w, c))
+}
+
 pub(crate) fn reputation_words(r: f64) -> &'static str {
     match r {
         x if x >= 16.0 => "One of the best in the game",
@@ -2443,7 +2450,7 @@ pub(crate) fn coach_row(w: &World, c: usize, role: &str) -> Value {
         "name": co.name,
         "role": role,
         "age": co.age_on(w.today),
-        "reputation": reputation_words(co.reputation),
+        "reputation": coach_standing_words(w, c),
         "renown": name_words(co.name_value()),
         "played": played_words(w, c),
         "came_up": came_up(w, c),
@@ -2580,7 +2587,7 @@ pub fn coach(w: &World, c: usize) -> Result<Value, String> {
         .collect();
     let mentor = co.mentor.and_then(|m| w.coaches.get(m)).map(|m| json!({ "id": m.id, "name": m.name }));
     Ok(json!({
-        "id": c, "name": co.name, "age": co.age_on(w.today), "reputation": reputation_words(co.reputation),
+        "id": c, "name": co.name, "age": co.age_on(w.today), "reputation": coach_standing_words(w, c),
         "renown": name_words(co.name_value()), "played": played_words(w, c),
         "came_up": came_up(w, c), "ex_pro": co.ex_pro, "job": job, "history": history,
         "mentor": mentor, "titles": co.career_titles,
@@ -3419,7 +3426,7 @@ pub fn you(w: &World) -> Value {
         profile["photo"] = Value::Null;
     }
     json!({
-        "name": y.name, "age": co.age_on(w.today), "reputation": reputation_words(co.reputation),
+        "name": y.name, "age": co.age_on(w.today), "reputation": coach_standing_words(w, c.coach),
         "record": format!("{wn}-{l}"), "titles": co.career_titles,
         "started": date_text(c.started), "road": y.road,
         "teaching": Group::ALL.iter().map(|g| json!({ "group": g.coach_title(), "value": (ab.teaching[*g as usize] * 10.0).round() / 10.0 })).collect::<Vec<_>>(),

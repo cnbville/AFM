@@ -183,7 +183,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
             (false, false) => -0.01,
         };
         if let Some(c) = you {
-            w.coaches[c].reputation = (w.coaches[c].reputation + rep).clamp(1.0, 20.0);
+            crate::world::staff::nudge_standing(w, c, rep);
         }
         for m in crate::world::staff_read::members(w) {
             w.folk.mine.nudge(m.key, trust);

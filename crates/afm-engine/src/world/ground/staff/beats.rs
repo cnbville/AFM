@@ -102,21 +102,13 @@ pub fn state_man(w: &World, prog: usize, st: usize) -> Option<usize> {
     n.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0))).map(|x| x.0 as usize)
 }
 
-/// What an area holds for a program: its recruits on your board (the
-/// week's need), and the talent its schools control times how far the
-/// program reaches there (its name in the state, the drive).
-fn worth(w: &World, prog: usize, by_area: &[Vec<usize>], talent: &[f32], need: &[f64]) -> Vec<f64> {
-    let p = &w.programs[prog];
-    (0..areas::table().len())
-        .map(|a| {
-            let ar = areas::area(a as u16);
-            let t: f32 = by_area[a].iter().map(|&h| talent.get(h).copied().unwrap_or(1.0)).sum();
-            let foot = p.footprint.get(ar.state).copied().unwrap_or(0.0);
-            let near = if areas::trip_to_area(w, prog, a as u16).flight() { 0.25 } else { 1.0 };
-            let home = if ar.state == p.state { 0.6 } else { 0.0 };
-            3.0 * need[a] + (t as f64 / 60.0) * (foot + home) * near
-        })
-        .collect()
+/// What an area holds for your program (national recruiting NR1): its
+/// recruits on your board (the week's need), then the talent its schools
+/// sent out at the positions your class needs times your pull there, a
+/// flight's half day to the airport taken off (`pull::read`). Your
+/// footprint is one part of the pull, no longer a gate.
+fn worth(read: &super::pull::Read, need: &[f64]) -> Vec<f64> {
+    need.iter().zip(&read.value).map(|(&n, &v)| 3.0 * n + v).collect()
 }
 
 /// A man's claim on an area: his own standing with its head coaches, and
@@ -162,10 +154,32 @@ pub fn propose(w: &World, prog: usize, d: Date) -> Proposal {
     for (&h, kids) in &by_school {
         need[w.high_schools[h].ground_area as usize] += road::school_need(w, kids, &wt, since);
     }
-    let value = worth(w, prog, &by_area, &talent, &need);
+    let read = super::pull::read(w, prog);
+    let value = worth(&read, &need);
     let mut order: Vec<u16> = (0..value.len() as u16).filter(|&a| value[a as usize] > 0.05).collect();
     order.sort_by(|a, b| value[*b as usize].total_cmp(&value[*a as usize]).then(a.cmp(b)));
+    // A flight costs what it costs (NR1): as many far areas as the week's
+    // road money flies a man to, best first.
+    let mut flights = road::purse(w, prog, &[]).flights as usize;
+    order.retain(|&a| {
+        if !areas::trip_to_area(w, prog, a).flight() {
+            return true;
+        }
+        let fly = flights > 0;
+        flights = flights.saturating_sub(1);
+        fly
+    });
     order.truncate((staff.len() * 2).max(4));
+    // A far area's line says why it's on the map: what came out of there.
+    let home = w.programs[prog].state;
+    let why = |m: usize, a: u16| {
+        let own = why_words(w, m, a, &by_area[a as usize]);
+        if areas::area(a).state == home {
+            own
+        } else {
+            format!("{}; {own}", super::pull::signees_words(w, prog, read.signees[a as usize]))
+        }
+    };
     let mut load: HashMap<usize, usize> = HashMap::new();
     let mut rows: Vec<Beat> = Vec::new();
     let mut empty: Vec<u16> = Vec::new();
@@ -180,7 +194,7 @@ pub fn propose(w: &World, prog: usize, d: Date) -> Proposal {
         match pick {
             Some((_, m)) => {
                 *load.entry(m).or_default() += 1;
-                rows.push(Beat { man: m as u32, area: a, since: d, yours: false, why: why_words(w, m, a, schools) });
+                rows.push(Beat { man: m as u32, area: a, since: d, yours: false, why: why(m, a) });
             }
             None => empty.push(a),
         }

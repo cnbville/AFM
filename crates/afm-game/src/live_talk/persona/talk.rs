@@ -891,3 +891,7 @@ mod booster_tests;
 #[cfg(test)]
 #[path = "leverage_tests.rs"]
 mod leverage_tests;
+
+#[cfg(test)]
+#[path = "leverage_player_tests.rs"]
+mod leverage_player_tests;

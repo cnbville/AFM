@@ -55,6 +55,7 @@ Each stage of the loop has its own national channels:
 - **The metro trip:** in an evaluation period, a man flies to a dense metro and works 4-6 schools a day for 2-3 days. The built schools-a-day already reads density; the plan now proposes the trip.
 - **Whose news you keep** follows every area a man worked this year and every place you have a find, not only your state (`news.rs`, `region`).
 - **Example:** "Hudson: Houston, three days in May. 22 of last year's FBS signees came from there; we're Known with two head coaches."
+- **Built 2026-12-10** (thread "Build NR1"; how it works: `docs/reference/how-it-works/ground.md`, "National recruiting NR1: the map reads talent and your pull"). An area's worth is the talent its schools sent out in the last four classes at the positions your class needs (each kid at the AI's own weight for his stars at your level), times the chance a kid of his stars from there takes you over the school he'd usually sign with at your level: your level and name against that school's, the miles on his own closeness curve against the real median of 295, home against the real 34% of FBS signees who stay in their state (fading for a blue chip the country courts), your pipeline at his school and your footprint in his state (`staff/pull.rs`). A flight loses half its first day, and the map keeps no more far areas than the week's road money flies. The metro trip is the spring's: a man whose map holds a far metro of four or more schools a day that nobody of yours has worked in six weeks flies there Tuesday to Thursday, ahead of the board's days, with its own line in the Monday letter (`week/plan.rs`, `metro_for`). The fall's 42 evaluation days stay with the board's games. Whose news you keep adds every area your men worked in the last year and the area of every find from the last four (`news.rs`, `Region`). Your seat only; the AI keeps its footprint-gated map until NR15. Sizes proposed, not confirmed.
 
 ### NR2: the national power schools
 
@@ -69,6 +70,7 @@ Each stage of the loop has its own national channels:
 - **In the game:** day one already gives them points (`derived`: 30 for a former player, 40 for a man who coached him). Now they call: a tree man with a raw kid calls you as a Known or better coach would, wherever he is, and DL1's projection naming applies to him.
 - **Grows by itself:** every player you coach who becomes a coach adds a node. A long career builds a national web.
 - **Example:** "Marcus Bell, your linebacker in 2029, now coaches in Toledo: 'Coach, I've got a 6-6 sophomore who doesn't know how good he can be.'"
+- **Built 2026-12-10** (thread "Build NR3 your tree nationally", night proxy; how it works: `docs/reference/how-it-works/ground.md`, "Lane NR3: your coaching tree, nationally"). The build's picks, proposed, not confirmed: a tree man who coaches high school (any role) calls on his own weekday, at most once a month (the same 30-day clock as his list on your man's visit), when your staff is Known or better with him and he holds no grudge; he names at most 3 kids at his school worth your level that you don't have, read two ways as every DL1 teller, the best claims first and a projection first among equals; Trusted adds the truth and his tape before you ask. One call on your desk with his first words (two new bank parts) and who he is to you. The tree grows on the first of each month with every former player you coached (college head and position coaches, the world's record) who coaches, trains or runs 7v7 since, on day one's terms, with a digest line. A tree tie at Known or better doesn't fade below Known by time (a grudge still fades it). Junior college men in your tree wait for NR4, trainers and 7v7 men for NR6.
 
 ### NR4: junior college and prep school coaches
 
@@ -81,6 +83,7 @@ Each stage of the loop has its own national channels:
 - **Real:** an out-of-state player tells you about his old teammates, his 7v7 teammates, his cousin.
 - **In the game:** each of your players is a person with his own ties back home (built for families and cousins, `ground/people.rs`). He becomes a teller for his home school and his 7v7 team. His word weighs by his bond with you and how he's doing with you.
 - **Example:** "Your freshman from Tulsa: 'My old school has a sophomore corner, all arms. Nobody's seen him because he's on JV.'"
+- **Built 2026-12-10** (thread "Build national recruiting lane NR5"; how it works: `docs/reference/how-it-works/ground.md`, "Lane NR5: your players from away"). Each player whose high school is out of state is a teller on Ground (`Who::Player`), never on the ladder: his standing is his bond with your staff's men (just met a Stranger up to in his corner Home). On the days your players are back from home (12 January and the first Monday of June) each speaks up by his best bond (10% just met, 30% knows you, 60% trusts you, 80% in his corner, 90% at the top) times his mood, and names one kid: his brother or cousin first, then a kid at his old school, then a kid from the 7v7 team he ran with one or two classes behind him. He reads them as every teller does (DL1: film and ceiling, his eye's miss), with the eye and straightness he keeps as a former player and an agenda that pushes his people at 0.7, less the closer he is to you. The lead names who told you and the man he told; one memo lists the day's names; his record settles like any teller's. Sizes proposed, not confirmed.
 
 ### NR6: 7v7 directors and trainers on the national circuit
 
@@ -169,4 +172,5 @@ One lane a fresh thread; lanes with no arrow between them run at once. The waves
 
 - 2026-12-06, 17:04 UTC: "agreed" to this proposal at its depth. NR13 and NR14 go ahead with the developer's loop's wave 1 (decisions section 42). Sizes stay proposed, not confirmed.
 - NR13 built 2026-12-06 (above).
+- NR1 built 2026-12-10 (above).
 - NR7 built 2026-12-10 (above), under the night proxy: sizes proposed, not confirmed.
