@@ -15,8 +15,9 @@
 //! asks, what he gives up, his wants, the line bank's facts, respect) work
 //! for any kind with a read. Filled so far: a coach on your staff when
 //! you're the head coach (lane LV1), your players (lane LV2, `player`) and
-//! a reporter on your beat (lane LV8, `press`). Recruits and transfers keep
-//! their offers line (`stakes::leverage`) until their lane folds it in here.
+//! a reporter on your beat (lane LV8, `press`), recruits, transfers and
+//! their families, and the families of your players (lanes LV3 and LV4,
+//! `recruit`, which folded in the recruit's old offers line).
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
@@ -38,6 +39,7 @@ use crate::world::folk::{Team, facts};
 
 mod player;
 pub mod press;
+pub mod recruit;
 
 /// How strong a hand is: his case alone (`Leverage::case`) or everything
 /// together (`Leverage::hand`).
@@ -216,6 +218,8 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
     match (him, makeup::kind(w, him)) {
         (Them::Coach(c), Kind::Staff) => staff(w, s, c),
         (Them::Player(id), Kind::Player) => player::read(w, s, id),
+        (Them::Player(id), Kind::Recruit | Kind::Transfer) => recruit::read(w, id),
+        (Them::Kin(id, slot), Kind::Family) => recruit::family(w, s, id, slot),
         (Them::Cast(r, term), Kind::Outside) if r.role == CastRole::Reporter => press::read(w, s, r, term),
         _ => None,
     }
@@ -226,6 +230,16 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
 /// the cheap gate before his wants read his hand (lane LV2).
 pub fn place_on_the_line(w: &World, him: Them) -> bool {
     matches!(him, Them::Player(id) if player::place_on_the_line(w, id))
+}
+
+/// How much money weighs to a recruit, a transfer or a family while what
+/// rides on the talk is in play now (lanes LV3 and LV4): a kid you haven't
+/// offered doesn't haggle over money, the less the weaker his hand
+/// (`Leverage::wants_share`). 1 for everyone else.
+pub fn money_share(w: &World, him: Them) -> f32 {
+    read(w, None, him)
+        .filter(|l| l.on_the_line && (recruit::is(l) || recruit::is_family(l)))
+        .map_or(1.0, |l| l.wants_share())
 }
 
 /// A coach on your staff, when you're the head coach and so decide his
@@ -620,11 +634,17 @@ impl Leverage {
             Decides::Both => "it takes both of you",
             Decides::Above => "it's decided above him",
         };
-        out.push(format!("What rides on this for you: {}, and {who}", self.stake));
+        // A family's stake names who in it decides (lane LV4).
+        if recruit::is_family(self) {
+            out.push(format!("What rides on this for your family: {}", self.stake));
+        } else {
+            out.push(format!("What rides on this for you: {}, and {who}", self.stake));
+        }
         let record: Vec<&str> =
             self.factors.iter().filter(|x| x.part == Part::Case).map(|x| x.words.as_str()).collect();
         if !record.is_empty() {
-            out.push(format!("Your record here, as it stands: {}", record.join("; ")));
+            let heading = recruit::heading(self).unwrap_or("Your record here, as it stands");
+            out.push(format!("{heading}: {}", record.join("; ")));
         }
         let mut good: Vec<&Factor> = self.factors.iter().filter(|x| x.part != Part::Case && x.by > 0.0).collect();
         good.sort_by(|a, b| b.by.total_cmp(&a.by));
@@ -647,8 +667,12 @@ impl Leverage {
     /// How he carries himself, by his hand and whether the stake is on the
     /// line now, coloured by his makeup (never what his hand is).
     pub fn stance(&self, m: &Makeup) -> String {
-        // A player carries himself as a player: his play and his choices,
+        // A recruit, a transfer or a family carries himself as one (lanes
+        // LV3 and LV4); a player as a player: his play and his choices,
         // never a coach's deal (lane LV2).
+        if recruit::is(self) || recruit::is_family(self) {
+            return recruit::stance(self, m);
+        }
         if matches!(self.him, Them::Player(_)) {
             return player::stance(self, m);
         }

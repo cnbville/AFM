@@ -289,8 +289,23 @@ impl Resolving for Conversation<'_> {
         // his own numbers back is fair, not a jab (`leverage::judge`). The
         // ear's reading is kept as the ear heard it.
         let lev = leverage::read(w, s, him);
-        let judged: Vec<super::ear::Hit> =
-            reading.hits.iter().map(|h| leverage::judge(lev.as_ref(), &wants, h)).collect();
+        // A hit on his family in the room is judged on the family's own
+        // read (lane LV4): their son's case, in their words.
+        let mut kin: Vec<(Them, Option<leverage::Leverage>)> = Vec::new();
+        let judged: Vec<super::ear::Hit> = reading
+            .hits
+            .iter()
+            .map(|h| {
+                if h.on == him || !matches!(h.on, Them::Kin(..)) {
+                    return leverage::judge(lev.as_ref(), &wants, h);
+                }
+                if !kin.iter().any(|k| k.0 == h.on) {
+                    kin.push((h.on, leverage::read(w, s, h.on)));
+                }
+                let l = kin.iter().find(|k| k.0 == h.on).and_then(|k| k.1.as_ref());
+                leverage::judge(l, &wants, h)
+            })
+            .collect();
         let mut promise_k = 0usize;
         let mut facts: Vec<Stated> = Vec::new();
         // A recruit's lies he can only check on a later day.
