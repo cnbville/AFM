@@ -248,6 +248,31 @@ Built under Cain's proxy (his go 2026-12-09, "start with PW1-PW5"). Code in `cra
 7. **Your players ask** once a year at a college seat, only in a one-on-one with no point's question and no job question: his position coach staying (he weighs development at least as much as snaps, or is close to the man at 0.4; the odds as he reads them under 0.8), or nobody else at his spot (a starter who wants his snaps most, a man at his spot committed). Your promise runs through next season.
 8. **Not in this lane**: AI staffs selling a system, no other signing (their recruiting would have to keep it), graduation or money; coach-stays to transfers or at the stay meeting; high school and the NFL; asks with a key; the bank's lines for the asks (PW5).
 
+### PW4's world measure (2026-12-10)
+
+Cain's yes 2026-12-10. `promise_check 0.05 3 587 2100` on main 7756b77, twice: sells on, and `AFM_COACH_WORD=off` (the world before PW4). Stand-in games, about 31 minutes a world on 4 cores.
+
+| | sells on | sells off |
+|---|---|---|
+| Coach-stays promises said | 3,247 | 0 |
+| Judged in the last two seasons: kept, broken, lapsed | 216, 532, 2,443 | |
+| Playing-time pledges said to recruits | 2,670 | 2,844 |
+| College position coaches staying a year (2025 fall camp) | 65% | 63% |
+| Burned players | 1,160 | 4 |
+| Coaches with a trail name | 686 (lowest -0.21) | 5 (lowest -0.04) |
+| Portal entries 2023, 2024, 2025 | 7,099, 8,730, 8,745 | 7,276, 8,956, 8,811 |
+| FBS portal entries 2023, 2024, 2025 | 3,630, 4,735, 4,765 | 3,626, 4,918, 4,817 |
+
+What each line says, and why:
+
+1. **The sell is common.** About one recruit promise in two is now a coach-stays one. It is read first for a kid who weighs his development over his snaps, so it takes 6% of the pledges a kid would have heard before. Real staffs pitch the position coach to nearly every kid like that, so this reads right.
+2. **The world's stay rate is near real.** 63-65% of college position coaches keep their job a year. Two worlds part after the first sell, so the 2 points between them are noise.
+3. **"Kept 29% of judged" is not a fair read, and too much breaks.** A promise is read every day from the sit-down, and a kid who hasn't signed counts as still the school's. So a coach who leaves before the kid signs breaks the promise to a kid who was going elsewhere anyway: 77% of the promises lapse when the kid signs elsewhere, but every one of them could break first. Kept ones count only kids who came. This also burns those kids and costs the head coach his trail name, so 1,160 players are burned (4 before) and 686 head coaches carry a trail name (5 before), 68 of them below -0.05. A kid whose recruiter leaves before signing day reopens his recruitment; he doesn't call the head coach a liar. The run can't split the 532 broken ones by signed and unsigned.
+4. **The portal shows no clear effect.** Sells on has 1-4% fewer FBS entries in 2024 and 2025, about the same in 2023. Two worlds part after the first sell, so this is inside the noise of one seed.
+5. **The playing-time kinds all lapse** on stand-in games (no play log), as before PW4. They need an engine world to be judged.
+
+Proposed fix (Cain's call, asked 2026-12-10): a coach who leaves before the kid signs ends the pitch. The school's case loses the pull, as now, but nobody is burned and the trail name doesn't move. Burns and trail names start once he signs. `promise_check` then reads kept and broken for signed kids only.
+
 ## 16. Sources
 
 - On3, every FBS coordinator change in 2022-23 (63 offensive, 42 defensive): https://www.on3.com/news/coaching-carousel-complete-list-fbs-coordinator-changes-2022-23
