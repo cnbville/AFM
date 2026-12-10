@@ -941,6 +941,10 @@ pub(crate) fn played(w: &mut World, idx: &[usize]) {
         // trips lose money).
         if matches!(kind, GameKind::Bowl(_) | GameKind::Playoff(_) | GameKind::Title | GameKind::Celebration) {
             for p in [home, away] {
+                // A playoff game on campus (the 12-team playoff's first
+                // round; the 24-team playoff's first two): the host keeps
+                // the gate above and has no trip; the visitor travels.
+                let at_home = !neutral && p == home;
                 if p >= w.finance.college.len() {
                     continue;
                 }
@@ -954,6 +958,7 @@ pub(crate) fn played(w: &mut World, idx: &[usize]) {
                     (1, _) => (0.9e6, 1.1e6),
                     _ => (0.15e6, 0.25e6),
                 };
+                let trip = if at_home { 0.0 } else { trip };
                 let d = &mut w.finance.college[p];
                 d.now.l[POSTSEASON] += (allow * idx) as f32;
                 d.now.l[BOWL_TRIP] += (trip * idx) as f32;

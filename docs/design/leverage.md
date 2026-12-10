@@ -91,9 +91,26 @@ Shared, for every kind (`leverage::respect`). Respect for the head coach is the 
 - A fair challenge: his role and his draft are his work too, and his role named as on the line, while it is, is pressing. A player's day (the small draw each line puts on his freshest hit) shows only in his mood on a fair challenge, so it costs him no trust whatever his day.
 - What he gives up: no money in a talk (his money is the NIL desk's and his agent's); while his place is on the line his money weighs 0.3 as much from a weak hand and 0.6 from an even one.
 
-**Recruits and transfers** (LV3, after WA1; folds `stakes::leverage` in). Rides on it: his commitment. Decides: him and his family. Case: his ranking and stars, his tape, how much you need his spot. Way out: offers by school and level, visits, other schools' heat, spots left in their classes. Your way out: other targets at his spot on your board. A break costs: your class's standing. Clock: signing periods, visits, the portal window. Say: his parents, his high school and 7v7 coaches, a collective. Needs: playing time, development, home, academics, NIL.
+**Recruits and transfers** (built in LV3, 2026-12-10, `leverage/recruit.rs`; folds `stakes::leverage` in). A high schooler or a transfer your college staff recruits, until he signs. Hidden values are gates only: his words carry his stars, his rank, his offers, his visits, his grades and his miles from home.
+- Rides on it, and who decides: your offer before you've made it (you, on the line now); where he plays once you have (him); his commitment to you until he signs (both); whether he looks again past a commitment elsewhere (him). A transfer the same out of the portal.
+- Case: his stars and his place in the services' national order. A transfer: his play as the portal's market reads it (lane LV2's read) against the starters at his level, then the level below. (His tape, read by your staff, is hidden: a gate the read doesn't use yet.)
+- His way out: his other offers against your program (bigger, about yours, none as good, none), how many; official visits he took elsewhere; his top schools named with or without you; a commitment elsewhere.
+- Your way out: the commits you already have at his room in his class; the others your board has offered there; a transfer's, the others you've offered in the portal at his room.
+- A break costs you: the best-rated name in your class so far, or the first big one.
+- The clock: signing day near for an open recruit, cutting against him when he holds nothing as good as your offer and for him when he holds bigger ones; a transfer's last season and the window.
+- Others with a say: whoever in his family decides (words only).
+- His needs: the academic line; home, when it weighs on him (his family's want when it decides), by miles from your school.
+- How he carries himself: before your offer a weak hand wants it (eager and respectful, hears your read of his game out, no demands, no playing schools off each other), an even one wants to see if you're serious, a strong one isn't chasing you; with your offer out a weak hand takes it seriously and doesn't push for promises, an even one asks hard questions, a strong one is in no hurry and can say he has options; a commit to you talks like one of yours. Pride and loyalty colour it.
+- A fair challenge, his wants and respect follow the shared rules: a hard truth said outright on his game that his standing backs is pressed (it costs no trust and "it hit home"), while a question stays a question for a recruit or his family (Cain 2026-11-22); money weighs less while your offer is what rides on it.
+- Not read yet (in `GAPS.md`): spots left in other schools' classes, his high school and 7v7 coaches, a collective, his honors.
 
-**Parents** (LV4, after WA1). Their son's leverage seen from the family, plus the family's own needs (distance, a parent's work, money, who really decides).
+**Parents** (built in LV4, 2026-12-10, `leverage/recruit.rs`, `family`). The family of a recruit, a transfer or a player of yours.
+- Their son's read seen from the family: a recruit's or a transfer's factors in their words (his first name, never "you"); a player of yours's read (lane LV2) summed: his case, and his options past your team.
+- Who decides goes with the stake: the decider has the last word; when the boy decides himself, or someone else in the family does, a parent has a say.
+- The family's own needs: money at home (hidden, a gate), and how far your school is from home when they want him close.
+- Their stance by their son's hand: warm and grateful with a weak hand, careful with an even one, gracious but in no hurry with a strong one; a parent of your player asks where he stands and what he needs to do without demanding snaps, or says plainly he has earned more.
+- It shows when a family member answers the line (the voice card's leverage and respect are theirs) and in a parent's call about your player.
+- Not read yet (in `GAPS.md`): a parent's work (the world keeps none).
 
 **Your boss** (built in LV5, `leverage/boss.rs`). Only when you're the head coach, for the people you answer to at your team: the athletic director and the president at a college, the owner, his family, the team president and the general manager in the NFL, the principal, the school's athletic director and the superintendent at a high school. An assistant's head coach has no read yet (`GAPS.md`). Every factor is read from the same places the world's own firing reads (`staff::college_review`, `nfl_firing`, `front_office::school::verdict`, the hot seat's store), so the card says what truly decides your job. Each is in his second person ("he" is you), with only what he'd know and no dollar figure.
 - Rides on it: your job, your goals and your budget. Decides: him (the athletic director, a president, the owner, the principal, the superintendent); a general manager, a team president, the owner's family or a high school's athletic director has a say above you ("it's decided above you, and your word counts in it").
@@ -209,12 +226,25 @@ A booster (`booster.rs`):
 - The ear of those above you +0.5 for the biggest giver, else +0.25. Your seat at 0.5 or hotter +0.5; a new man -0.25; a safe job on a winning record -0.5. The program caught with boosters paying in the last four years -0.25.
 - His kids on your team -0.5. His bond with the school at 0.85 or more -0.25. His first want yours to give -0.25. His fear of his payments coming out -0.25.
 
+Recruits, transfers and their families (`leverage/recruit.rs`):
+- His stars: five +1.5, four +1, three 0, two -0.5, unranked -1.
+- A transfer's play: starting at his level +1, a shot to start +0.5, starting a level down +0.25, else -0.5 (lane LV2's bars, 0.5 and 0.2 of the starters).
+- His other offers against yours: bigger +1, about yours +0.25, none as good -0.5, none at all -1; ten or more +0.25 more.
+- Official visits elsewhere +0.25. His top schools without you +0.5. Committed elsewhere +0.5.
+- Your commits at his room in his class: two or more -0.5, one -0.25. Others offered there: three or more -0.5, else -0.25 (a transfer: two or more -0.5).
+- The best name in your class +0.5; the first four-star or better +0.25.
+- Signing day within 45 days: -0.25 with nothing as good as your offer, +0.25 with bigger ones. A transfer's last season -0.25.
+- Short of the academic line -0.5. A home want of 0.25 or more: within 250 miles -0.25, 800 or more +0.25.
+- His family's money: tight (under 0.25) -0.25, comfortable (0.8 or more) +0.25. A player of yours's options past the team in words at a point either way.
+- The same case and hand bars as a coach's. Money weighs 0.3 (weak) and 0.6 (even) while your offer is what rides on it.
+
 ## Lanes
 
 - **LV1** (this lane): the shared read, the stance, the fair challenge, asks, gives, wants and line facts; respect for every kind; a coach on your staff filled in; Cain's McNeil talk held by tests on the game's side; the replay on the real model (facet `mcneil`) waits for a valid key (the API rejected it on 2026-12-10).
 - **LV2** (built 2026-12-10): your players' factors, a player's stance, his role and draft in the fair challenge, his money on the line; held by `leverage_player_tests.rs` on the game's side. No real-model replay: the API key was rejected (401) on 2026-12-10, so a fresh thread replays a player's talk once a valid key is in.
 - **LV5** your boss: built 2026-12-10 (`leverage/boss.rs`; "Your boss" above). The shared read gained a part for his read of you (`Part::YourCase`, `Leverage::judges`), so the card, the stance, the fair challenge and his wants read from his side; his yes to your asks moves with the hand (`folk::boss::chance_with`); the carousel's buyout read and its pool of names are shared with the world (`staff::fire_cost`, `fire_share`, `hotter_names`). Not run on the real model (the key).
+- **LV3** recruits and transfers and **LV4** parents (built 2026-12-10, one lane after WA1): held by `leverage_recruit_tests.rs` on the game's side. Their reads set `frame: Frame::Job` and keep their own stances (`recruit::stance`). No real-model replay: the API key was rejected (401) on 2026-12-10.
 - **LV7** (built 2026-12-10, thread "Give boosters the leverage read"): boosters and a high school's booster club president, in `talk/booster.rs` (the read, the stance, the case's heading, the stake that is his pass), the booster arm in `leverage::read`, a booster's wants and pass in `leverage::judge`, boosters' respect with the college game's. Held by `tests/booster_leverage.rs` and the game's `booster_tests.rs`; the replay on the real model (facet `booster`) waits for a valid key (the API rejected it on 2026-12-10).
 - **LV8** (built 2026-12-10, PR 965): the press, in `leverage/press.rs` ("The press" above).
 - **LV9** (built 2026-12-10): everyone else in `talk/everyone.rs`, as "Factors by kind" says, held by `tests::leverage_everyone`. It adds `Leverage::frame` and two answers to who decides, so a lane that builds a `Leverage` by hand sets `frame` (LV1's job talk is `Frame::Job`, and so are your players', the press's and your boss's, whose stances are their own). The replay on the real model waits for a valid key, as LV1's does.
-- **LV3** recruits and transfers (after WA1), **LV4** parents (after WA1), **LV6** agents and GMs. One fresh thread each, after LV1 merges. Each fills its kind's factors in `leverage::read`, so the shared parts reach it with no new code of their own.
+- **LV6** agents and GMs. One fresh thread, after LV1 merges. It fills its kind's factors in `leverage::read`, so the shared parts reach it with no new code of their own.

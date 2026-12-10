@@ -27,6 +27,7 @@ These pages describe what the code does on `main`, not what the design docs plan
 | [injuries.md](injuries.md) | Injury odds in games and practice, what reads them, types and lengths, recovery, carry-over |
 | [infractions.md](infractions.md) | The infractions rule book: every rule by level and era (NCAA, the College Sports Commission, state associations, the NFL), who it binds, its level in each era, the NCAA's process by era, the pending changes, the real targets and `infractions_check` |
 | [nfl.md](nfl.md) | The living NFL: contracts, the cap, free agency, tags, trades, waivers, retirement, honors |
+| [college-postseason.md](college-postseason.md) | Conference champions and tiebreaks, title games and the Group of 6 opt-out, Selection Day, the playoff by era (12 teams to 2026, 24 from 2027), the scheduling standards, the money and what reads a playoff place |
 | [inbox.md](inbox.md) | The inbox: where a message comes from, what makes it "Needs you", the college seat's writers (the portal, the recruiting trail, signing days, NIL answers, the trainers, the coaching carousel, polls, selection day, honors, NCAA letters, practice cases) |
 | [people.md](people.md) | Personality, morale, relationships, chemistry, talks, life off the field, media, fame and Aura, ethnicity by position and level |
 | [new-teams.md](new-teams.md) | NFL expansion and the expansion draft, colleges starting football and their build year, new high schools and their zones, ground zero starts |
