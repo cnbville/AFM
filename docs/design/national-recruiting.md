@@ -94,6 +94,7 @@ Each stage of the loop has its own national channels:
 - **Real:** every staff gets thousands of questionnaires, emailed Hudl links and social messages from kids nationwide. The recruiting staff sorts them, and a good sorter finds gems.
 - **In the game:** each week, kids who want your school send their tape, more of them the bigger your name, by era (online film from 2008 as the film rules read; social messages from about 2012, proposed, not confirmed). Your recruiting staff (`world/departments.rs`) sorts them by its eye and your instruction (best now or projection). The ones that pass land on your desk with a film look attached.
 - **Example:** "Monday: 212 kids reached out. Your director flagged 3. One is a 6-6 Kansas junior with basketball tape and a 4.7 laser time."
+- **Built 2026-12-10** (thread "Build national recruiting lane NR7"; `world/scouting/reach.rs`; how it works: `docs/reference/how-it-works/scouting.md`, "The kids who reach out"). The recruiting staff that sorts is your personnel staff (`scouting/readers.rs`, `personnel`), the people who already study film on Mondays, not a support department. A kid of the next two classes who hopes to play in college (his film in the top 70% of his class) spreads a week's contacts over the levels he reads himself at, four times better than his film, Division I most and junior colleges least, and inside a level by each school's name and nearness, with a share to the national names he dreams of. Measured on two fresh classes (no offers yet), a January week at full size: FBS 435 a program (Michigan 1,420), FCS 229, Division II 134, NAIA 132, Division III 75, junior college 104; August about half. Your free staffers skim up to 250 tapes a week each by work rate, read each reel with their eye a quarter noisier than a full watch, and the department passes its best five a week (each staffer's best two): a film look, a lead ("He reached out") and one letter. The instruction (best now or projection) is on the department's Kids who reach out tab. Sizes proposed, not confirmed; the counts on a played world wait for NR15's world measure.
 
 ### NR8: the national convention and clinics
 
@@ -169,3 +170,4 @@ One lane a fresh thread; lanes with no arrow between them run at once. The waves
 
 - 2026-12-06, 17:04 UTC: "agreed" to this proposal at its depth. NR13 and NR14 go ahead with the developer's loop's wave 1 (decisions section 42). Sizes stay proposed, not confirmed.
 - NR13 built 2026-12-06 (above).
+- NR7 built 2026-12-10 (above), under the night proxy: sizes proposed, not confirmed.

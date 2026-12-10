@@ -54,6 +54,9 @@ pub enum How {
     Told,
     /// A tip with his tape (a trainer, a 7v7 man, an alum, a coach).
     Tip,
+    /// He reached out to you with his film, and your staff flagged it
+    /// (national recruiting NR7, `scouting::reach`).
+    Reached,
     /// He walked up at your camp.
     Camp,
     /// He popped off another kid's tape.
@@ -75,6 +78,7 @@ impl How {
             How::Called => "called",
             How::Told => "told",
             How::Tip => "tip",
+            How::Reached => "reached",
             How::Camp => "camp",
             How::Tape => "tape",
             How::Paper => "paper",
@@ -89,6 +93,7 @@ impl How {
             How::Called => "a call with news",
             How::Told => "told when your staff called",
             How::Tip => "a tip with his tape",
+            How::Reached => "he reached out to you",
             How::Camp => "walked up at your camp",
             How::Tape => "popped off another kid's tape",
             How::Paper => "the paper",

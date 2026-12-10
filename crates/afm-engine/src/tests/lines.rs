@@ -100,6 +100,11 @@ const FACTS: &str = concat!(
     // the kid plays, this year's growth, his weight now and what his frame
     // carries
     "where grew now then ",
+    // the kids who reach out to you (scouting/reach.rs, NR7): the week's
+    // kids, how many your staff read, more than one flagged, each one's
+    // claim and whether it is on what he'll be, and whether they're on
+    // your leads
+    "came read many claim projected leads ",
     // leverage (lane LV1): a record he can stand on, and whether other jobs
     // are calling (claims/rooms.rs `Unit::fill`, takeover.rs)
     "winning market ",
@@ -432,6 +437,9 @@ fn asked() -> Vec<String> {
     // Your record with kids rated like him (pitch.rs, lane DL9).
     v.push("recruit.pitch.developed".into());
     v.push("recruit.pitch.developed.alone".into());
+    // The kids who reach out to you (NR7, reached_out.txt): the Monday
+    // letter's parts.
+    v.extend(crate::world::scouting::reach::PARTS.iter().map(|k| k.to_string()));
     // Your players from away name a kid from home (lane NR5, ground.txt).
     v.extend(crate::world::ground::from_away::PARTS.iter().map(|k| k.to_string()));
     // A teller names the projection (lane DL1, ground.txt): the openers and
