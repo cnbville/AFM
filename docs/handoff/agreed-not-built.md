@@ -50,6 +50,19 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 | LV4 | Parents: their son's leverage seen from the family, and the family's own needs | Not started | Nothing (WA1 merged) |
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
 
+## 2c. Talks with a person (TD1-TD6)
+
+Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 46, `docs/design/talk-direction.md`). One fresh thread each, in this order.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| TD1 | Power: who leads a talk, how he speaks by power, what he calls you; an interview opens with you (items 3-5) | Not started | Nothing; not beside a lane mid-build in `stakes.rs`, `speech.rs` or `voice.rs` |
+| TD2 | The interview: the job on his card and in the scene, his wants read against it, you as the head coach hiring him, What he's after and the ideas (items 11-13) | Not started | Beside TD1 |
+| TD3 | Your lead: the ear hears your direction, the talk keeps it, his asks wait for their moment, his card follows the talk (items 1, 2, 6, 7) | Not started | TD1 and GM1 |
+| TD4 | He feels what you just said (item 8) | Not started | TD3 |
+| TD5 | He chooses what to say and asks you back (items 9, 10) | Not started | TD4 |
+| TD6 | A coach knows his own coaching (item 14) | Not started | TD2 |
+
 ## 3. The developer's loop (DL)
 
 Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1, DL9 and DL12 (2026-12-10).
