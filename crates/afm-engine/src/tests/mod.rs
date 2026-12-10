@@ -132,6 +132,7 @@ mod no_fire;
 mod offer_days;
 mod one_on_ones;
 mod one_store;
+mod one_talk;
 mod outside_talks;
 mod paid_memo;
 mod persona;

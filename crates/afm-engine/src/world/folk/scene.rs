@@ -588,6 +588,10 @@ pub fn add(w: &mut World, mut s: Scene) -> u32 {
         super::post_mine(w, s.date, loud, true, CAL_RULE, &text);
     }
     super::letters::for_scene(w, &s);
+    // A call that rings already open (an agent calling back) begins here.
+    if s.opened && !s.done {
+        super::persona::talk::wrap::for_new(w, &s);
+    }
     w.folk.scenes.push(s);
     // Keep the newest scenes; drop old finished ones first.
     if w.folk.scenes.len() > 80 {
@@ -660,13 +664,28 @@ pub fn open(w: &mut World, id: u32) -> Option<Scene> {
     let k = w.folk.scenes.iter().position(|s| s.id == id)?;
     if !w.folk.scenes[k].opened && !w.folk.scenes[k].done {
         let mut s = w.folk.scenes[k].clone();
-        s.opened = true;
-        dispatch_open(w, &mut s);
+        begin(w, &mut s);
         if let Some(slot) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
             *slot = s;
         }
     }
     w.folk.scenes.iter().find(|s| s.id == id).cloned()
+}
+
+/// A talk begins: its first lines are written. Every other talk under way
+/// with someone in its room wraps up first, the way a goodbye ends it:
+/// you can't be with a man in two places at once (`wrap::for_new`; Cain
+/// 2026-12-10: "if i start a second convo with the same person, the first
+/// should be wrapped up"). Handing a meeting to your staff begins nothing
+/// of yours (`hand_with`).
+fn begin(w: &mut World, s: &mut Scene) {
+    s.opened = true;
+    super::persona::talk::wrap::for_new(w, s);
+    dispatch_open(w, s);
+    // A meeting that names who's across only as it opens.
+    if !s.done {
+        super::persona::talk::wrap::for_new(w, s);
+    }
 }
 
 /// You pick an answer.
@@ -780,8 +799,7 @@ fn land(w: &mut World, id: u32, code: u32, heard: Option<Heard>) -> Result<Scene
         return Err(format!("That meeting is set for {}.", date_text(s.date)));
     }
     if !s.opened {
-        s.opened = true;
-        dispatch_open(w, &mut s);
+        begin(w, &mut s);
     }
     // A talk's move may be said in any tone (screens topic 8).
     let talk = matches!(s.kind, Kind::OneOnOne);

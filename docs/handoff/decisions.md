@@ -604,6 +604,14 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Proposed, not confirmed:** every size (the spec's "Sizes"), the respect bands by level and the trust for "nasty" (0.2), lanes LV2-LV9.
 - **Built** 2026-12-10: LV1 (the shared read, a coach on your staff, respect for every kind); LV2 (your players, under Cain's proxy: who decides what, the factors and a player's stance in the spec's "Your players", sizes proposed, not confirmed; PR 976); LV9 (everyone else, under Cain's proxy: who decides each kind's talk, the frame that words his stance by what the stake is to him and each kind's factors in the spec's "Everyone else", sizes proposed, not confirmed; PR 973); LV7 (boosters and a high school's booster club president, under Cain's proxy: his money his to decide and his pass in the locker room test yours, the factors and a booster's stance in the spec's "A booster", a college or high school booster's respect as the college game's, sizes proposed, not confirmed; PR 970).
 
+## 46. One talk with a man at a time (Cain's ask, 2026-12-10)
+
+- **Asked (Cain, 2026-12-10, 20:55 UTC):** "if i start a second convo with the same person, the first should be wrapped up, it breaks the immersion of the players/me being somewhere specific".
+- **Changes:** when a talk begins, every other talk under way with someone in its room wraps up the way a goodbye ends it, with what it came to kept. A check-in no longer reopens the one-on-one in your office, and a talk from his page no longer reopens a check-in held at a stop.
+- **Not asked (real life settles it):** a man is in one conversation at a time; a talk you spoke in counts when it ends, one you never spoke in lands nothing; Talk again on the office talk under way is that same talk; a talk set for later hasn't begun and stays.
+- **Proposed, not confirmed:** a room of people (the team, a position room, the council, your staff, the parents, a camp's coaches) is no one man's talk, so it neither wraps up nor is wrapped up by a talk with one of them.
+- **Built** 2026-12-10 (`persona::talk::wrap::for_new`, `wrap::up`; how it works: `docs/reference/how-it-works/live-talks.md`, "One talk with a man at a time").
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

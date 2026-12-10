@@ -1696,7 +1696,14 @@ pub(crate) fn open_one_on_one(w: &mut World, id: u32, topic: Topic, check: Optio
     if !team.roster(w).contains(&i) {
         return Err("He isn't on your roster.".into());
     }
-    if let Some(s) = w.folk.scenes.iter().find(|s| !s.done && s.kind == Kind::OneOnOne && s.a == id as u64) {
+    // A one-on-one with him, set or under way, is the one you go to: Talk
+    // again is the same talk. A check-in starts where you are, and a talk
+    // from his page starts in your office, so a check-in under way with him
+    // wraps up as the new one begins (`wrap::for_new`).
+    if check.is_none()
+        && let Some(s) =
+            w.folk.scenes.iter().find(|s| !s.done && s.kind == Kind::OneOnOne && s.a == id as u64 && !is_check_in(s))
+    {
         return Ok(s.id);
     }
     if check.is_none() && !spend(w, 1.0) {

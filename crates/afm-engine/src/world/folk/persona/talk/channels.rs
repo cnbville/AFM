@@ -16,7 +16,7 @@ use super::super::wants::Boil;
 use super::MAX_LINES;
 use crate::world::World;
 use crate::world::folk::dialogue::TYPED_CHARS_A_MINUTE;
-use crate::world::folk::scene::Scene;
+use crate::world::folk::scene::{Kind as SceneKind, Scene};
 use crate::world::folk::{self as folk, Team};
 
 /// What a channel allows.
@@ -128,6 +128,51 @@ pub fn room_for(w: &World, s: &Scene) -> Room {
         .or_else(|| super::hs_call::room(s))
         .or_else(|| super::super::meetings::room(w, s))
         .unwrap_or_else(|| one_on_one(s))
+}
+
+/// The room a scene's talk is held in, whatever its kind: the open talk's
+/// (with whoever you brought in), else the one its lane sets (someone in
+/// your building, lane N5c; a negotiation's call, lane N5b; the older
+/// meetings; a group's room, lane N5d; a recruit's talk or a college
+/// staff's call, lane N5a), else a one-on-one's. None for a scene that is
+/// no talk with anyone (a press conference, a story meeting, a briefing
+/// with nobody across).
+pub fn room_of(w: &World, s: &Scene) -> Option<Room> {
+    use super::super::{gameday::group, meetings, negotiate, office};
+    super::store::room(w, s.id)
+        .or_else(|| office::plays(s.kind).then(|| office::room(w, s)).flatten())
+        .or_else(|| negotiate::room(w, s))
+        .or_else(|| meetings::room(w, s))
+        .or_else(|| group::room(w, s))
+        .or_else(|| super::recruit::room(w, s))
+        .or_else(|| super::hs_call::room(s))
+        .or_else(|| (s.kind == SceneKind::OneOnOne).then(|| one_on_one(s)))
+}
+
+/// Who a scene's talk is with: everyone in its room but you. Empty for a
+/// room of people (the team, a position room, the council, your staff, the
+/// parents, a camp's coaches: lane N5d's groups), which is no one man's
+/// talk, and for a scene with nobody across.
+pub fn parties(w: &World, s: &Scene) -> Vec<Them> {
+    if super::super::gameday::group::is_group(s) {
+        return Vec::new();
+    }
+    let Some(room) = room_of(w, s) else { return Vec::new() };
+    if matches!(room.channel, Channel::Group(_)) {
+        return Vec::new();
+    }
+    let me = super::super::makeup::your_coach(w).map(Them::Coach);
+    let mut v: Vec<Them> = Vec::new();
+    let through = match room.channel {
+        Channel::Through(x) => Some(x),
+        _ => None,
+    };
+    for who in room.present.iter().map(|p| p.who).chain(through) {
+        if Some(who) != me && !v.contains(&who) {
+            v.push(who);
+        }
+    }
+    v
 }
 
 /// A place from a scene's words.

@@ -110,6 +110,88 @@ pub fn close(w: &mut World, id: u32) -> bool {
     true
 }
 
+/// A talk is beginning (its first opening, a first answer, a call that
+/// rings already open): every other talk under way with someone in its room
+/// wraps up first (`up`), as a real conversation ends when you go into
+/// another with the same man (Cain 2026-12-10: "if i start a second convo
+/// with the same person, the first should be wrapped up"). A talk under way
+/// is one you went into and haven't ended; one set for later hasn't begun
+/// and stays. A room of people is no one man's talk (`channels::parties`).
+/// Returns the talks it wrapped up.
+pub fn for_new(w: &mut World, new: &Scene) -> Vec<u32> {
+    let them = super::channels::parties(w, new);
+    if them.is_empty() {
+        return Vec::new();
+    }
+    let under_way: Vec<u32> = w
+        .folk
+        .scenes
+        .iter()
+        .filter(|s| s.id != new.id && s.opened && !s.done)
+        .filter(|s| super::channels::parties(w, s).iter().any(|x| them.contains(x)))
+        .map(|s| s.id)
+        .collect();
+    for &id in &under_way {
+        up(w, id);
+    }
+    under_way
+}
+
+/// Wraps up a talk under way the way a goodbye ends it (`talk::end`), with
+/// what it came to kept: a meeting as `close` ends it (a decision it holds
+/// moves to its own screen); a one-on-one or a check-in lands his mood and
+/// the points made, or, with nothing said yet, he goes back to his day; a
+/// recruit's talk or a caller's ends as their goodbye does; a draft talk
+/// files itself.
+pub fn up(w: &mut World, id: u32) {
+    let Some(s) = w.folk.scenes.iter().find(|s| s.id == id) else { return };
+    if s.done {
+        return;
+    }
+    if kept_open(s.kind) {
+        close(w, id);
+    } else {
+        let name = super::channels::room_of(w, s)
+            .and_then(|r| super::across(&r))
+            .map(|him| crate::world::folk::plain(&super::channels::name(w, him)));
+        let personal = super::store::open(w, id).is_some_and(|o| o.personal);
+        scene::leave(w, id, |w, s| {
+            let spoke = s.lines.iter().any(|l| l.by == 1);
+            if s.kind == Kind::OneOnOne {
+                let pid = s.a as u32;
+                if !spoke {
+                    s.outcome.push("You moved on before you got to talk.".into());
+                    return;
+                }
+                // Something personal landed: one more week of contact, as
+                // on a goodbye (personal talk, item 8).
+                if personal {
+                    crate::world::folk::bonds::personal(w, pid);
+                }
+                crate::world::folk::talks::finish_talk(w, s, pid);
+            } else {
+                match super::Facet::of(s) {
+                    super::Facet::Recruit => super::recruit::end(w, s),
+                    super::Facet::HsCall => super::hs_call::end(w, s),
+                    super::Facet::Other => {
+                        super::super::draft::end(w, s);
+                    }
+                }
+            }
+            s.outcome.insert(
+                0,
+                match &name {
+                    Some(n) => format!("You wrapped it up with {n}."),
+                    None => "You wrapped it up.".into(),
+                },
+            );
+        });
+        super::store::close(w, id);
+    }
+    // A check-in ends with its stop's list.
+    w.folk.checks.open.retain(|o| o.scene != id);
+}
+
 /// The decision a meeting leaves open when you end the talk, and the
 /// screen it moves to. Proposed, not confirmed.
 fn still_yours(kind: Kind) -> (&'static str, &'static str) {
