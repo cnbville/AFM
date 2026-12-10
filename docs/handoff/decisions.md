@@ -522,8 +522,9 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Agreed:** the problem ("i agree on principle"), the three deeper layers ("agree": you aren't a person in the game, home and the program aren't separate, no people of your own outside the job), and the design with all five answers ("agree on all"): dates as live talks with a written fallback; your evenings as one pool; home moves your stress and energy, and through them film and road tiredness and health scares, but not how you come across in talks your staff gives; her evening with a recruit's family counts on the visit; AI coaches keep drawn families with only world-changing parts on the same rules.
 - **Never:** touching your coach's ratings (Cain designs those himself).
 - **Lanes agreed** (Cain, 2026-12-05: "agreed, start building when it's the right time"): CL1-CL7 and CS1, each in its own thread.
-- **Proposed, not confirmed:** every size and the You page's look (Claude's pick).
+- **Proposed, not confirmed:** every size but CL7's family pull, and the You page's look (Claude's pick).
 - **Built** 2026-12-07 and 08: CL1-CL7, then CS1 (the You page as the Your life tab of Your career, and Home's strip; its picks under CS1 in the spec).
+- **CL7 measured, five answers** (Cain, 2026-12-10: "agreed"; thread "Measure CL7 coach moves on a world", `docs/trials/cl7-family-moves.md`): the family pull's sizes are confirmed (CL7 picks 9, 11 and 12). Four new lanes, one thread each: searches that weigh coaches already in the state, sized to real FBS hires; a trace of FBS coordinator turnover, on the seed 321 world's book first; a trace of why so few new FBS head coaches were sitting head coaches; and a smooth fall in place of the offer bar's cliff, measured on a world.
 
 ## 39. The coach's day as a building (thread "Make the coach's day feel like mentoring", 2026-12-05/06)
 
