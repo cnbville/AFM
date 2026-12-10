@@ -469,10 +469,6 @@ pub(crate) fn booster_price(stars: u8) -> f64 {
     }
 }
 
-/// The chance a year that payments surface is 1 - exp(-paid / this), with
-/// `paid` the dollars paid in the last four years (proposed, not confirmed:
-/// $500K in four years is found about 6% of the time each year, $1.5M 17%).
-const DETECTION_SCALE: f64 = 8.0e6;
 
 /// Signing day, before the offers: every program notes its roster, and each
 /// rogue booster picks the recruits he will pay. He goes after the best his
@@ -559,14 +555,15 @@ pub(crate) fn keep_payment(
             against: None,
             goes_on: false,
             through: None,
+            knew: Vec::new(),
         },
     )
 }
 
 /// The payments the NCAA can still find at a program: a booster's or a
 /// donor's, not in a case, inside the four-year limit, in the order they
-/// were made. (A family's ask or a staff's own payment waits for the
-/// knowers, lane IF3.)
+/// were made. (A family's ask or a staff's own payment comes out as a lead
+/// like any act; its case waits for lane IF5.)
 fn findable(w: &World, j: usize, year: i32) -> Vec<u32> {
     infractions::hidden(w, Org::Program(j), RuleId::RecruitInducement)
         .filter(|(_, a)| year - a.year < 4 && matches!(a.by, Party::Booster(_) | Party::Donor(_)))
@@ -611,8 +608,11 @@ pub(crate) fn after_signing(w: &mut World) {
 }
 
 /// The NCAA each offseason, before the coaching carousel. A booster's
-/// payments surface with a chance that grows with how much he paid in the
-/// last four years (FBS and FCS: lane IF2 brings payers to both). Then the
+/// payments come out through the men who know of them (lane IF3,
+/// `infractions::knowers`): a lead on one of them that holds up opens the
+/// program's case (`holds`), which takes every payment still inside the
+/// four-year limit (FBS and FCS: lane IF2 brings payers to both). A lead to
+/// your own compliance office waits for you (lanes IF4 and IF6). Then the
 /// donors who pay come and go by their own makeup, the pressure on their
 /// program and what the era allows (`infractions::acts::payers`): before
 /// NIL, and again past the cap and NIL Go from July 2025; old payments can
@@ -620,20 +620,64 @@ pub(crate) fn after_signing(w: &mut World) {
 /// other acts (`infractions::acts::year`).
 pub(crate) fn enforcement(w: &mut World) {
     let year = w.year;
-    let seed = w.options.seed as u64 ^ ((year as u64) << 20) ^ 0x0C0A;
+    let mine = match crate::world::folk::Team::seat(w) {
+        Some(crate::world::folk::Team::College(p)) => Some(p),
+        _ => None,
+    };
     let mut found_now = vec![false; w.programs.len()];
     for j in 0..w.programs.len() {
         if !matches!(w.programs[j].division, Division::FBS | Division::FCS) {
             continue;
         }
-        let found: f64 = findable(w, j, year).iter().map(|&a| w.infractions.acts[a as usize].dollars).sum();
-        if found > 0.0 && key_uniform(seed, j as u64) < 1.0 - (-found / DETECTION_SCALE).exp() {
-            ncaa_case(w, j);
+        let found = findable(w, j, year);
+        if found.is_empty() {
+            continue;
+        }
+        // The first lead on one of them that holds up, each looked at once
+        // (keyed to the lead).
+        let lead = w
+            .infractions
+            .leads
+            .iter()
+            .enumerate()
+            .find(|(n, l)| {
+                found.contains(&l.act)
+                    && !(l.channel == infractions::Channel::Office && mine == Some(j))
+                    && lead_holds(w, *n, l)
+            })
+            .map(|(_, l)| *l);
+        if let Some(l) = lead {
+            ncaa_case(w, j, &l);
             found_now[j] = true;
         }
     }
     infractions::acts::payers(w, &found_now);
     infractions::acts::year(w);
+}
+
+/// How often the NCAA's look at a lead on a booster's payments holds up, by
+/// where it came from (proposed, not confirmed; the investigation itself is
+/// lane IF5's): the school's own report nearly always, a record or the law
+/// most times, the booster, the kid or his family telling it first-hand
+/// more often than not; a man who only heard of it, a story with no source
+/// or a rival's complaint seldom. Most leads die: 348 in 2025, 75 cases
+/// opened and 12 with allegations, across every sport.
+pub(crate) fn holds(l: &infractions::Lead) -> f64 {
+    use infractions::{Channel as C, Part};
+    match (l.channel, l.part) {
+        (C::Office, _) => 0.9,
+        (C::Paper | C::Law, _) => 0.75,
+        (_, Some(Part::Did | Part::Gained)) => 0.6,
+        (C::Rival, _) => 0.15,
+        (C::Press, None) => 0.3,
+        _ => 0.25,
+    }
+}
+
+/// Whether the NCAA's look at the `n`th lead in the store holds up: keyed
+/// to the lead, so a lead is the same each time it's looked at.
+pub(crate) fn lead_holds(w: &World, n: usize, l: &infractions::Lead) -> bool {
+    key_uniform(w.options.seed as u64 ^ 0x1EAD_0C0A, n as u64) < holds(l)
 }
 
 /// An NCAA case: the real penalty types, acting through the world's own
@@ -646,8 +690,9 @@ pub(crate) fn enforcement(w: &mut World) {
 /// (proposed, not confirmed: one scholarship per $15K, 3 to 30; a one-year
 /// ban from $100K and two from $300K; the head coach is named in one case
 /// in four, otherwise the recruit's position coach, for 1 year plus one per
-/// $100K, up to 8). The program disassociates the booster.
-fn ncaa_case(w: &mut World, j: usize) {
+/// $100K, up to 8). The program disassociates the booster. The case opens
+/// through the lead that held up, and says how it came out.
+fn ncaa_case(w: &mut World, j: usize, lead: &infractions::Lead) {
     let year = w.year;
     let seed = w.options.seed as u64 ^ ((year as u64) << 20) ^ 0x0CA5E;
     let found = findable(w, j, year);
@@ -710,8 +755,10 @@ fn ncaa_case(w: &mut World, j: usize) {
         penalties.push(Penalty::ShowCause { coach, years, until: year + years as i32, head });
     }
     penalties.push(Penalty::Disassociation);
-    let case = infractions::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), infractions::Channel::Enforcement)
-        .ruled(w, penalties);
+    let mut case =
+        infractions::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), lead.channel).ruled(w, penalties);
+    case.how = infractions::knowers::told(w, lead);
+    let how = case.how.clone();
     infractions::open(w, case, &found);
     if w.recording {
         let name = w.programs[j].name(w.options.names).to_string();
@@ -732,7 +779,7 @@ fn ncaa_case(w: &mut World, j: usize) {
         );
         w.programs[j].story.push((year, line));
         let text = format!(
-            "The NCAA penalizes {name} for a booster's payments to {} {} (about ${:.0}K): {scholarships} scholarships over three seasons{ban_text}{coach_text}.",
+            "The NCAA penalizes {name} for a booster's payments to {} {} (about ${:.0}K): {scholarships} scholarships over three seasons{ban_text}{coach_text}. It came out when {how}.",
             paid.len(),
             crate::world::folk::noun(paid.len(), "recruit"),
             money / 1e3
