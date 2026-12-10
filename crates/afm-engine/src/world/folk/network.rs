@@ -1073,9 +1073,11 @@ fn asks_week(w: &mut World, d: Date) {
     let mut s = Scene::new(Kind::ReachOut, d, format!("{} calls with a favour", w.coaches[c].name));
     s.a = c as u64;
     s.b = what;
-    if let Some((id, cl, why)) = kid {
+    if let Some((id, cl, how, why)) = kid {
         s.c = id as i64;
         s.f[0] = cl as f32;
+        // On what he'll be (lane DL1): 1, and raw today, 2.
+        s.f[2] = how as f32;
         s.place = why.unwrap_or_default();
     }
     s.stops = false;
@@ -1106,13 +1108,15 @@ fn ask_open(w: &mut World, s: &mut Scene) {
                     Stage::College | Stage::Declared => p.college.map_or(String::new(), |c| format!(" at {}", w.program_name(c))),
                     _ => format!(" at {}", w.school_name(p.hs)),
                 };
-                let why = if s.place.is_empty() { String::new() } else { format!(" {}", s.place) };
-                format!(
-                    "I've got a kid, {}, a {}{at}. {}.{why} Would you look at his film?",
-                    player_link(w, i),
-                    p.player.position.name(),
-                    super::tips::CLAIMS[(s.f[0] as usize).min(2)]
-                )
+                let claim = super::tips::CLAIMS[(s.f[0] as usize).min(2)];
+                let (link, pos) = (player_link(w, i), p.player.position.name());
+                if s.f[2] > 0.0 && !s.place.is_empty() {
+                    // A projection says why before the claim (lane DL1).
+                    format!("I've got a kid, {link}, a {pos}{at}. {} {claim}. Would you look at his film?", s.place)
+                } else {
+                    let why = if s.place.is_empty() { String::new() } else { format!(" {}", s.place) };
+                    format!("I've got a kid, {link}, a {pos}{at}. {claim}.{why} Would you look at his film?")
+                }
             }
             None => "I've got a kid I think can play for you. Would you look at his film?".to_string(),
         },
@@ -1158,7 +1162,7 @@ fn ask_answer(w: &mut World, s: &mut Scene, code: u32) {
         // (SK72); he goes on My players on the caller's word (SK71).
         if let Some(i) = kid {
             let id = w.people[i].player.id;
-            if let Some(t) = super::tips::from_ask(w, c, id, s.f[0] as u8) {
+            if let Some(t) = super::tips::from_ask(w, c, id, s.f[0] as u8, s.f[2] as u8) {
                 s.outcome.push(t);
             }
             follow_on_word(w, i, c);

@@ -173,6 +173,8 @@ pub(crate) fn sign_agent(w: &mut World, i: usize) {
     let a = pool[(v * pool.len() as f64) as usize % pool.len()];
     w.market.agents[a].clients += 1;
     w.people[i].pro.as_mut().unwrap().agent = Some(a);
+    // His agent's money before his last college game (infractions lane IF2).
+    crate::world::infractions::acts::agent_signed(w, i, a);
 }
 
 /// A player fires his agent (a bluff that cost him, a deal below his
@@ -1386,6 +1388,11 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
             let id = w.people[i].player.id;
             let why = Why::Market { id, ideal, offers: offers.clone(), best: best.team, score: s, outcome };
             w.log_why(why);
+        }
+        // Terms agreed the first day talks were allowed were talked before
+        // them (infractions lane IF2); your own free agency is yours.
+        if s >= 0.85 && days == 0 && !fo::yours(w, best.team, Duty::FreeAgency) {
+            crate::world::infractions::acts::fa_agreed(w, i, best.team, best.apy);
         }
         if s >= 1.0 {
             w.market.year_mut(year).perfect += 1;

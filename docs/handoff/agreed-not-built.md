@@ -45,11 +45,10 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). None 
 
 ## 3. The developer's loop (DL)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11).
+Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1 (2026-12-10).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| DL1 | People name the projection: a coach calls about his raw junior who grew two inches | Not started | Nothing |
 | DL9 | Credit that lands: your record with overlooked kids reaches the coaches who send you players | Not started | Nothing |
 | DL12 | Show the unlock: the play log shows what a man's skill opened for others | Not started | Nothing (adds save fields) |
 | DL6 | Rival staffs project raw kids too, and beat you to them | Not started. The "before" world read on today's code ran tonight | With NR15 (one shared world measure) |
@@ -62,10 +61,10 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). 
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| NR1 | Your staff's map reads where the talent is, not only your footprint | Not started | DL1 |
-| NR3 | Your coaching tree brings names from across the country | Not started | DL1 |
-| NR5 | Your players from away bring names from home | Not started | DL1 |
-| NR7 | Kids who reach out to you | Not started | DL1 |
+| NR1 | Your staff's map reads where the talent is, not only your footprint | Not started | Nothing (DL1 built) |
+| NR3 | Your coaching tree brings names from across the country | Not started | Nothing (DL1 built) |
+| NR5 | Your players from away bring names from home | Not started | Nothing (DL1 built) |
+| NR7 | Kids who reach out to you | Not started | Nothing (DL1 built) |
 | NR2 | The national power schools | Not started | NR wave 2 |
 | NR4 | Junior college and prep school coaches | Not started | NR wave 2 |
 | NR6 | 7-on-7 directors and trainers on the national circuit | Not started | NR wave 2 |
@@ -113,7 +112,6 @@ Agreed 2026-12-08 ("don't ask what real life answers"), one entry per thread; re
 |---|---|---|
 | L1 NFL structure | NFL champions repeat too often; too few undrafted players (27.9%, real 40.8%); games missed at a quarter of real; few players re-sign before free agency; good veterans left unsigned at the cutdown | GM tenure and drafts #920, owners #933 |
 | L2 College structure | Group of 5 schools all spend about the same; FBS champions concentrate over a decade; the Heisman and MVP go to quarterbacks half as often as real; quarterbacks as first picks | Prestige drift PR 935 |
-| L3 Bosses | An NFL owner's patience is stored twice; an owner's "develop players" goal is always met; a college AD can fire in season with no public warning | One hot seat PR 921 |
 | L4 Roster calls | A roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917; spring releases (thread) |
 | L5 Talks | "I'll show you the film" fails on a call; "he gives you nothing" under a warm reply; no voicemail; a recruit's leverage reaches only his tone; a guarded recruit tells wants in a typed talk; booster lines name people who don't exist; the position coach in his room doesn't speak; the high school holdover room is empty; the old interview never names a candidate's scheme; a candidate takes less than his own number; a man who said he'll enter the portal reads at the base rate | Every question answered #925 |
 | L6 Screens | Plans that land later never say when; "Asking for you" shows nothing; columns can't be sorted; the 400-row cap; Ground's counts show late; Go to chips ignore your seat; agent desk names are plain; no one number helper; class clashes; team abbreviations | #916, #931 |
@@ -232,8 +230,8 @@ Each was agreed with its design and is written only as a "Not built" note.
 - Infractions IF2 (PR 941), C15 paid exits (PR 939).
 - World measures: HS5 (thread), CL7 (PR 942), the January portal fix (thread), DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
-- L3 hot seat (PR 921), L4 spring releases (thread), L7 updates (PR 940).
-- New lanes of 2026-12-09: backs' yards after contact (thread), Just-met bonds dropped (PR 938), the schedule in a program's name (PR 943). New minor bugs (thread).
+- L4 spring releases (thread), L7 updates (PR 940).
+- New lanes of 2026-12-09: Just-met bonds dropped (PR 938), the schedule in a program's name (PR 943). New minor bugs (thread).
 
 ## 16. Checked and built (where `CLAUDE.md` reads otherwise)
 
