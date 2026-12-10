@@ -14,7 +14,7 @@ use crate::world::coach::{Group, Role};
 use crate::world::folk::persona::Them;
 use crate::world::folk::persona::wants::WantKind;
 use crate::world::folk::promise::{self, Terms};
-use crate::world::folk::talks::{PromiseKind, PromiseTo};
+use crate::world::folk::talks::{self, PromiseKind, PromiseTo};
 use crate::world::folk::{Team, terms};
 use crate::world::staff::hot_seat;
 use crate::world::systems::{FRONTS, Installed, OFFENSES, SHELLS};
@@ -64,10 +64,35 @@ pub enum Fact {
     Signings,
     /// A room on your campus built to a level (Capital).
     Room,
+    /// More touches (carries and targets) than now, over his games (the
+    /// built kind `Touches`; custom promises lane PW3).
+    Touches,
+    /// His place doesn't change (the built kind `Place`): 0 a starter, 1 a
+    /// real role, over his games; 2 any place on the team, on its day.
+    Place,
+    /// A transfer's promise when he came (the built kind `Join`): 0 a
+    /// starting job, 1 a real role, over his games for you.
+    Join,
+    /// A high school recruit's promise when he signed (the built kind
+    /// `Recruit`): the pledge kind x 256 + his position then.
+    Pledge,
+    /// Your NFL club signs a starter at a position (255 any) who starts
+    /// next season's opener (the built kind `Help`).
+    Help,
+    /// His work: a skill project, a body project, a focus or a move (the
+    /// built kind `Work`).
+    Work,
+    /// A new pro contract signed (the built kind `Contract` at a pro
+    /// club; a college man's money promise is `SchoolPay`).
+    ProContract,
+    /// A booster's want (the built kind `Booster`), by the want's index.
+    Booster,
+    /// A raise or a new title for an assistant (the built kind `Raise`).
+    Raise,
 }
 
 impl Fact {
-    pub const ALL: [Fact; 20] = [
+    pub const ALL: [Fact; 29] = [
         Fact::Starts,
         Fact::Snaps,
         Fact::Usage,
@@ -88,6 +113,15 @@ impl Fact {
         Fact::System,
         Fact::Signings,
         Fact::Room,
+        Fact::Touches,
+        Fact::Place,
+        Fact::Join,
+        Fact::Pledge,
+        Fact::Help,
+        Fact::Work,
+        Fact::ProContract,
+        Fact::Booster,
+        Fact::Raise,
     ];
 
     /// Its stable code (never reused).
@@ -187,7 +221,7 @@ const fn e(
 use Control::{Outside, Shared, You};
 use Seen::{Anyone, Him, Room as InRoom};
 
-pub const CATALOGUE: [Entry; 20] = [
+pub const CATALOGUE: [Entry; 29] = [
     e(Fact::Starts, 1, "starts", "He starts", When::Games, IS, Anyone, You, WantKind::Role, false, true),
     e(Fact::Snaps, 2, "snaps", "His share of the snaps", When::Games, LEAST, Him, You, WantKind::Role, false, true),
     e(Fact::Usage, 3, "usage", "How you use him", When::Games, BOTH, Anyone, You, WantKind::Role, false, false),
@@ -364,6 +398,29 @@ pub const CATALOGUE: [Entry; 20] = [
         false,
         true,
     ),
+    // The built kinds' own facts (lane PW3): made in talks, meetings and
+    // deals, not on the builder; each read by its kind's own judge.
+    e(Fact::Touches, 21, "touches", "More touches", When::Games, LEAST, Anyone, You, WantKind::Role, false, false),
+    e(Fact::Place, 22, "place", "His place doesn't change", When::Games, IS, Anyone, You, WantKind::Role, false, false),
+    e(Fact::Join, 23, "join", "A transfer's role", When::Games, IS, Anyone, You, WantKind::Role, false, false),
+    e(Fact::Pledge, 24, "pledge", "A recruit's promise", When::Games, IS, Anyone, You, WantKind::Role, false, false),
+    e(Fact::Help, 25, "help", "Your club signs him help", When::On, IS, Anyone, You, WantKind::Winning, false, false),
+    e(Fact::Work, 26, "work", "Your word on his work", When::On, IS, Him, You, WantKind::Development, false, false),
+    e(
+        Fact::ProContract,
+        27,
+        "pro_contract",
+        "A new contract",
+        When::On,
+        IS,
+        Anyone,
+        Shared,
+        WantKind::Money,
+        false,
+        false,
+    ),
+    e(Fact::Booster, 28, "booster", "A booster's want", When::On, IS, Anyone, Shared, WantKind::Name, false, false),
+    e(Fact::Raise, 29, "raise", "A raise or a title", When::On, IS, Him, You, WantKind::Money, false, false),
 ];
 
 /// A fact's entry.
@@ -421,6 +478,16 @@ pub fn fits(w: &World, c: &Ctx, team: Team, f: Fact) -> bool {
         Fact::System => ours && installed(w, team).is_some(),
         Fact::Signings => ours && (college || nfl),
         Fact::Room => ours && college,
+        // The built kinds' facts come from their own talks (lane PW3).
+        Fact::Touches
+        | Fact::Place
+        | Fact::Join
+        | Fact::Pledge
+        | Fact::Help
+        | Fact::Work
+        | Fact::ProContract
+        | Fact::Booster
+        | Fact::Raise => false,
     }
 }
 
@@ -688,7 +755,10 @@ pub fn value(w: &World, to: PromiseTo, team: Option<Team>, p: &Part) -> Option<f
     let i = id.and_then(|id| crate::world::folk::person(w, id));
     let b = |x: bool| if x { 1.0 } else { 0.0 };
     Some(match p.fact {
-        Fact::Position => b(w.people[i?].player.position as u16 == p.arg),
+        Fact::Position => {
+            let i = i?;
+            b(team.roster(w).contains(&i) && w.people[i].player.position as u16 == p.arg)
+        }
         Fact::Roster => b(team.roster(w).contains(&i?)),
         Fact::Scholarship => {
             let i = i?;
@@ -707,13 +777,23 @@ pub fn value(w: &World, to: PromiseTo, team: Option<Team>, p: &Part) -> Option<f
             b(!q.cal.spring_ineligible && !q.cal.fall_ineligible)
         }
         Fact::Clean => b(super::reasons::conduct(w, i?, p.from, w.today).is_empty()),
+        // The draft read the way the built draft promise always was (Cain
+        // 2026-11-15): kept if your club took him by the round, void if
+        // another club took him before your first chance by then or he went
+        // back to school, broken otherwise (`talks::draft_call`).
         Fact::Drafted => {
-            let q = &w.people[i?];
-            match q.pro.as_ref().and_then(|c| c.draft) {
-                Some((y, r, _, club)) if y == p.year && team == Team::Nfl(club) => r as f64,
-                Some((y, ..)) if y == p.year => 99.0,
-                _ if w.today >= p.day.add(-1) => 99.0,
-                _ => return None,
+            let i = i?;
+            let taken = w.people[i].pro.as_ref().and_then(|c| c.draft).is_some_and(|d| d.0 == p.year);
+            if !taken && w.today < p.day.add(-1) {
+                return None;
+            }
+            let r = p.n.round().clamp(1.0, 7.0) as u8;
+            match talks::draft_call(w, i, r, p.from) {
+                talks::DraftCall::Kept => {
+                    w.people[i].pro.as_ref().and_then(|c| c.draft).map_or(r as f64, |d| (d.1 as f64).min(r as f64))
+                }
+                talks::DraftCall::Broken => 99.0,
+                talks::DraftCall::Void => return None,
             }
         }
         Fact::Club => {
@@ -735,7 +815,41 @@ pub fn value(w: &World, to: PromiseTo, team: Option<Team>, p: &Part) -> Option<f
             let Team::College(prog) = team else { return None };
             w.programs.get(prog)?.campus.level(Room::from_index(p.arg as u8)?)
         }
-        Fact::Starts | Fact::Snaps | Fact::Usage | Fact::Practice | Fact::Season => return None,
+        Fact::Starts | Fact::Snaps | Fact::Usage | Fact::Practice | Fact::Season | Fact::Touches | Fact::Join => {
+            return None;
+        }
+        // The built kinds' facts read on their day (lane PW3): each kind's
+        // own judge, kept as its fact's reader.
+        Fact::Place => {
+            let i = i?;
+            b(team.roster(w).contains(&i) && super::built::place_now(w, i, p.arg as u8))
+        }
+        Fact::Pledge => {
+            let i = i?;
+            let (k, pos) = ((p.arg >> 8) as u8, (p.arg & 0xFF) as u8);
+            b(team.roster(w).contains(&i) && super::built::pledge_now(w, i, k, pos))
+        }
+        Fact::Help => b(talks::help_kept(w, p.arg as u8)),
+        Fact::Work => {
+            let i = i?;
+            b(team.roster(w).contains(&i) && talks::work_kept(w, w.people[i].player.id, p.arg as u8))
+        }
+        Fact::ProContract => {
+            let made = p.from;
+            b(w.people[i?]
+                .pro
+                .as_ref()
+                .and_then(|c| c.contract.as_ref())
+                .is_some_and(|k| k.signed >= w.year && k.signed > made.year() - 1 && made.days_to(w.today) > 0))
+        }
+        Fact::Booster => {
+            let want = crate::world::folk::cast::Want::ALL.get(p.arg as usize).copied()?;
+            b(crate::world::folk::backers::kept(w, to, p.from, want))
+        }
+        Fact::Raise => match to {
+            PromiseTo::Coach(c) => b(w.folk.staff.raised_since(c, p.from)),
+            _ => 1.0,
+        },
     })
 }
 
@@ -921,6 +1035,20 @@ pub fn likely(w: &World, to: PromiseTo, team: Option<Team>, p: &Part) -> f64 {
                 0.75
             }
         }
+        // The built kinds' facts: P1's odds for their kind as he reads
+        // them (lane PW3).
+        Fact::Touches
+        | Fact::Place
+        | Fact::Join
+        | Fact::Pledge
+        | Fact::Help
+        | Fact::Work
+        | Fact::ProContract
+        | Fact::Booster
+        | Fact::Raise => match (i, super::built::kind_of(p)) {
+            (Some(i), Some(kind)) => promise::likely_own(w, i, kind, &plain),
+            _ => 0.6,
+        },
         Fact::Room => {
             let short = (p.n - p.base).max(0.0);
             if short <= 0.0 {
@@ -1026,6 +1154,9 @@ pub fn part_words(w: &World, to: PromiseTo, p: &Part) -> String {
         Fact::Position => format!("he plays {} {win}", spot(p.arg)),
         Fact::Roster => format!("he keeps his place on the team {win}"),
         Fact::Scholarship => format!("he's on scholarship {win}"),
+        Fact::SchoolPay if p.n < 1000.0 => {
+            format!("the school pays him in the money year that starts {}", date_text(p.day.add(-1)))
+        }
         Fact::SchoolPay => format!(
             "the school pays him at least ${}k in the money year that starts {}",
             ((p.n as f64) / 1000.0).round(),
@@ -1066,6 +1197,16 @@ pub fn part_words(w: &World, to: PromiseTo, p: &Part) -> String {
             Room::from_index(p.arg as u8).map_or("room", |r| r.words()),
             p.n.round() as i32
         ),
+        // The built kinds' facts in their kind's own words (lane PW3).
+        Fact::Touches
+        | Fact::Place
+        | Fact::Join
+        | Fact::Pledge
+        | Fact::Help
+        | Fact::Work
+        | Fact::ProContract
+        | Fact::Booster
+        | Fact::Raise => super::built::kind_of(p).map_or_else(String::new, |k| format!("{} {win}", k.words())),
     }
 }
 

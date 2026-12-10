@@ -1073,9 +1073,12 @@ pub fn kickoff(
     let max = full + rng.normal(0.0, 3.0);
     // Where he aims: under the NFL's 2025 rule a kick into the end zone is a
     // touchback to the 35, so most kickers drop it in the landing zone and
-    // make the return team bring it out (real 2025: 75% returned). A
-    // dangerous returner gets kicked away from more often (proposed, not
-    // confirmed). Elsewhere a big leg aims for a touchback.
+    // make the return team bring it out (real 2025: 76% returned). The
+    // staff's target is the landing zone's deepest five yards, the goal line
+    // to the 5 (`KO_ZONE_AIM`), and his leg's own swing decides how many
+    // carry into the end zone (below). Only a returner more dangerous than
+    // the league's typical one gets kicked away from, more often the more
+    // dangerous he is (`KO_AWAY`). Elsewhere a big leg aims for a touchback.
     // Against a returner who brings everything out, the plan kicks it to
     // land just inside the goal line and lets him (tendencies topic 4.4).
     let deep = k.kick_deep > 0.0 && rng.chance(0.6 * k.kick_deep);
@@ -1085,8 +1088,12 @@ pub fn kickoff(
         let r = &k.ret[k.ret_on[0]];
         // Read for his weight, as the forty is (A3).
         let danger = 0.5 * (r.a(Attr::Speed) + r.a(Attr::Elusiveness)) - super::sim::size_cost(r.weight, 200.0) - 80.0;
-        let away = clamp(0.2 + 0.012 * danger, 0.08, 0.45);
-        if from - max < -1.0 && rng.chance(away) { -2.0 - rng.range(0.0, 5.0) } else { 2.0 + rng.range(0.0, 8.0) }
+        let away = clamp(KO_AWAY * danger, 0.0, 0.45);
+        if from - max < -1.0 && rng.chance(away) {
+            -2.0 - rng.range(0.0, 5.0)
+        } else {
+            KO_ZONE_AIM.0 + rng.range(0.0, KO_ZONE_AIM.1 - KO_ZONE_AIM.0)
+        }
     } else if from - max < -2.0 {
         -5.0
     } else {
@@ -1118,7 +1125,15 @@ pub fn kickoff(
     // is a short kick to return. Proposed, not confirmed.
     let mishit = rng.chance(MISHIT * clamp(1.4 - tech / 100.0, 0.4, 1.2));
     let carry = if mishit { rng.range(0.45, 0.7) } else { 1.0 };
-    let land_x = if mishit { from - max * carry } else { (from - max).max(aim) + rng.normal(0.0, 2.5 * spread) };
+    // A kick placed in the landing zone is a controlled drive short of his
+    // full leg, and it swings with his leg as a full one does: this kick's
+    // swing (`max` against `full`) in proportion to the yards he kicks it.
+    // It used to land where he aimed give or take his technique alone (2.5
+    // yards at the typical NFL kicker's), so almost none carried into the
+    // end zone by mistake (`KO_ZONE_AIM`).
+    let swing = if rules.nfl_kickoff && aim > from - max { (full - max) * (from - aim) / full } else { 0.0 };
+    let land_x =
+        if mishit { from - max * carry } else { (from - max).max(aim) + swing + rng.normal(0.0, 2.5 * spread) };
     let land_y = clamp(mid() + rng.normal(0.0, 7.0), 2.0, width() - 2.0);
     let hang = clamp(kick_hang(full, tech) + rng.normal(0.0, 0.2), 2.0, 4.8);
     // A mis-hit comes off low, a line drive that hangs for the share of its
@@ -1140,8 +1155,11 @@ pub fn kickoff(
     // (the NFL's 40, college's 35 from the 35, high school's 35 from the
     // 40: `fouls::kick_out_spot`, engine gaps lane EG5, item 25).
     // (0.006 before EG5 booked it: 1.7% of the test league's kickoffs, real
-    // NFL 2025 1.4%, 0.072 flagged a team game; proposed, not confirmed.)
-    if rng.chance(0.0042 * (1.4 - kicker.a(Attr::KickoffTechnique) / 100.0)) {
+    // NFL 2025 1.4%, 0.072 flagged a team game; then 0.0042, sized when
+    // every return run out of bounds was booked as a kick out of bounds too,
+    // so the NFL's kicks went out 0.010 a team game once it wasn't;
+    // `KO_OUT`; proposed, not confirmed.)
+    if rng.chance(KO_OUT * (1.4 - kicker.a(Attr::KickoffTechnique) / 100.0)) {
         // One that goes out behind the goal line is a touchback under
         // every book with an end zone (it used to be the out-of-bounds
         // foul's spot).
@@ -1468,6 +1486,29 @@ const KO_RET_ROOM: f64 = 20.0;
 /// The hit he sees coming: yards off his return for each yard the first
 /// cover man is closer than `KO_HIT_ROOM` when the ball comes down.
 const KO_HIT: f64 = 3.6;
+
+/// Under the NFL's kickoff since 2024, the staff's target for a kick it
+/// wants returned: the goal line to the 5, drawn evenly. Real 2025 kickoffs
+/// from the 35 were fielded around the 3 (nflverse, 2,706: 21.2%
+/// touchbacks, 27.2% fielded from the end zone to the 2, 43.2% at the 3 to
+/// the 9, 5.6% at the 10 to the 24). It was the 2 to the 10, with the leg's
+/// swing left out, so 10.4% came down from the end zone to the 2 and 58.5%
+/// at the 3 to the 9 (`match_check nfl`, 2,976 games; kickoff field
+/// position lane, 2026-12-10). Proposed, not confirmed.
+const KO_ZONE_AIM: (f64, f64) = (0.0, 5.0);
+/// The share of his kicks a staff puts in the end zone a point of a
+/// returner's danger over the league's typical returner (his Speed and
+/// Elusiveness read for his weight, less 80): none against a typical one,
+/// 24% against one 20 points better. It was 20% plus this against every
+/// returner, at least 8%, which took the touchbacks to 34% once the kicks
+/// came down where real ones do (real 21.2%; real clubs' touchback shares
+/// spread about as chance alone would, so few kick away on purpose).
+/// Proposed, not confirmed.
+const KO_AWAY: f64 = 0.012;
+/// A kickoff's chance to go out of bounds, times (1.4 - Kickoff Technique
+/// / 100): 0.070 a team game in the NFL (real 2025 0.070 flagged). Proposed,
+/// not confirmed.
+const KO_OUT: f64 = 0.029;
 const KO_HIT_ROOM: f64 = 8.0;
 
 /// A punt from the kicking team's `los`. Everything in the receiving team's
@@ -2394,7 +2435,11 @@ fn run_return(
             catch.x
         );
     }
-    res.out_of_bounds = sim.out_of_bounds;
+    // A return run out of bounds is no kick out of bounds: the returner's
+    // spot is the spot (`res.spot`), and `out_of_bounds` stays the kick's
+    // own (it used to take the return's, so the flow booked the kicking
+    // team's foul for a kick out of bounds and wrote the play as one, and
+    // the UFL's punt rule moved a return run out inside the 35 to it).
     let before = res.notes.tend;
     res.notes = std::mem::take(&mut sim.notes);
     res.notes.tend.deep_kick = before.deep_kick;
