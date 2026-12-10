@@ -380,6 +380,9 @@ pub struct PromiseRead {
     pub claim: Option<super::claims::Stated>,
     /// How you'll use him, when the kind is "usage" (`usage::read`).
     pub usage: Option<super::usage::Usage>,
+    /// A promise none of the kinds names, on one fact of the catalogue
+    /// (kind "fact", custom promises lane PW2, `parts::heard`).
+    pub fact: Option<super::parts::heard::FactRead>,
 }
 
 /// A game plan ask read from a typed line (lane 6's staff meeting).

@@ -17,14 +17,15 @@
 //! you're the head coach (lane LV1), your players (lane LV2, `player`), a
 //! reporter on your beat (lane LV8, `press`), your boss (lane LV5,
 //! `boss`), a booster or a booster club's president talking with you as
-//! his team's head coach (lane LV7, `booster`), and everyone else (lane
-//! LV9, `everyone`): your graduate
-//! assistants, analysts and quality-control coaches, your support staff, a
-//! coach on the same staff when you're an assistant, a candidate in an
-//! interview, coaches at other programs, high school coaches, a recruit's
-//! circle, other clubs' scouts, draft prospects, officials, compliance and
-//! another school's people hiring you. Recruits and transfers keep their
-//! offers line (`stakes::leverage`) until their lane folds it in here.
+//! his team's head coach (lane LV7, `booster`), recruits, transfers and
+//! their families, and the families of your players (lanes LV3 and LV4,
+//! `recruit`, which folded in the recruit's old offers line), and everyone
+//! else (lane LV9, `everyone`): your graduate assistants, analysts and
+//! quality-control coaches, your support staff, a coach on the same staff
+//! when you're an assistant, a candidate in an interview, coaches at other
+//! programs, high school coaches, a recruit's circle, other clubs' scouts,
+//! draft prospects, officials, compliance and another school's people
+//! hiring you.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
@@ -52,6 +53,7 @@ use crate::world::folk::{Team, facts};
 pub mod boss;
 mod player;
 pub mod press;
+pub mod recruit;
 
 /// How strong a hand is: his case alone (`Leverage::case`) or everything
 /// together (`Leverage::hand`).
@@ -279,6 +281,8 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
         (Them::Coach(c), Kind::Staff) => staff(w, s, c).or_else(|| super::everyone::read(w, s, him, Kind::Staff)),
         (Them::Cast(..), Kind::Boss) => boss::read(w, him),
         (Them::Player(id), Kind::Player) => player::read(w, s, id),
+        (Them::Player(id), Kind::Recruit | Kind::Transfer) => recruit::read(w, id),
+        (Them::Kin(id, slot), Kind::Family) => recruit::family(w, s, id, slot),
         (Them::Cast(r, term), Kind::Outside) if r.role == CastRole::Reporter => press::read(w, s, r, term),
         (Them::Cast(r, term), Kind::Booster) => super::booster::read(w, s, r, term),
         // Lane LV9: everyone else. A reporter is the press's (LV8).
@@ -302,6 +306,16 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
 /// the cheap gate before his wants read his hand (lane LV2).
 pub fn place_on_the_line(w: &World, him: Them) -> bool {
     matches!(him, Them::Player(id) if player::place_on_the_line(w, id))
+}
+
+/// How much money weighs to a recruit, a transfer or a family while what
+/// rides on the talk is in play now (lanes LV3 and LV4): a kid you haven't
+/// offered doesn't haggle over money, the less the weaker his hand
+/// (`Leverage::wants_share`). 1 for everyone else.
+pub fn money_share(w: &World, him: Them) -> f32 {
+    read(w, None, him)
+        .filter(|l| l.on_the_line && (recruit::is(l) || recruit::is_family(l)))
+        .map_or(1.0, |l| l.wants_share())
 }
 
 /// A coach on your staff, when you're the head coach and so decide his
@@ -721,17 +735,24 @@ impl Leverage {
             Decides::Rules => "the rules decide it, not him",
             Decides::Others(x) => x,
         };
-        let rides = if judges { "What rides on this" } else { "What rides on this for you" };
-        out.push(format!("{rides}: {}, and {who}", self.stake));
+        // A family's stake names who in it decides (lane LV4).
+        if recruit::is_family(self) {
+            out.push(format!("What rides on this for your family: {}", self.stake));
+        } else {
+            let rides = if judges { "What rides on this" } else { "What rides on this for you" };
+            out.push(format!("{rides}: {}, and {who}", self.stake));
+        }
         let record = |part: Part| -> Vec<&str> {
             self.factors.iter().filter(|x| x.part == part).map(|x| x.words.as_str()).collect()
         };
         let (yours, his) = (record(Part::Case), record(Part::YourCase));
         if !yours.is_empty() {
             // A booster's case is his standing with you, not a record (lane
-            // LV7). A man on your staff stands on his record here; everyone
-            // else on his record wherever it is, or on what he holds.
-            let head = super::booster::case_head(self).unwrap_or(match self.frame {
+            // LV7); a recruit, a transfer or a family stands on where he
+            // stands (lanes LV3 and LV4). A man on your staff stands on his
+            // record here; everyone else on his record wherever it is, or on
+            // what he holds.
+            let head = super::booster::case_head(self).or(recruit::heading(self)).unwrap_or(match self.frame {
                 Frame::Job => "Your record here, as it stands",
                 Frame::Holds => "What you hold, as it stands",
                 // Across the desk, his client's case or his club's (lane LV6).
@@ -785,8 +806,12 @@ impl Leverage {
         if self.judges() {
             return boss::stance(self, m);
         }
-        // A player carries himself as a player: his play and his choices,
+        // A recruit, a transfer or a family carries himself as one (lanes
+        // LV3 and LV4); a player as a player: his play and his choices,
         // never a coach's deal (lane LV2).
+        if recruit::is(self) || recruit::is_family(self) {
+            return recruit::stance(self, m);
+        }
         if matches!(self.him, Them::Player(_)) {
             return player::stance(self, m);
         }
@@ -973,6 +998,10 @@ pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
             || player && want(k) == Some(WantKind::Role)
             || want(k).is_some_and(|x| super::booster::stake_want(l, x)));
     let fair = match h.how {
+        // A question to a recruit or his family is a question (Cain
+        // 2026-11-22: "You don't see your accuracy as a problem?"); only a
+        // hard truth said outright is pressed (lanes LV3 and LV4).
+        How::Doubted if recruit::is(l) || recruit::is_family(l) => false,
         How::Doubted if h.item == Item::HisWord => l.case == Hand::Weak && l.on_the_line,
         How::Doubted | How::Stung => work && backed,
         How::Threatened => job && l.on_the_line,

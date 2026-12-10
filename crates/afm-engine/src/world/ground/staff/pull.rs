@@ -70,6 +70,11 @@ pub struct Read {
     pub value: Vec<f64>,
     /// Each area's signees at your level in the last class.
     pub signees: Vec<u32>,
+    /// Each national power school as its own node (national recruiting
+    /// NR2): (school, its talent at your class's needs times your pull, in
+    /// the plan's units with a flight's airport time taken off, its signees
+    /// at your level in the last class).
+    pub powers: Vec<(usize, f64, u32)>,
 }
 
 /// One kid of the last four classes.
@@ -150,6 +155,7 @@ pub fn read(w: &World, prog: usize) -> Read {
     let mut tier = [(0.0f64, 0.0f64); 6];
     let mut pool = [0.0f64; POSITION_COUNT];
     let mut signees = vec![0u32; n];
+    let mut power_signees: std::collections::HashMap<usize, u32> = std::collections::HashMap::new();
     let last = last_class(w);
     for kid in kids(w) {
         let s = (kid.stars as usize).min(5);
@@ -165,6 +171,9 @@ pub fn read(w: &World, prog: usize) -> Read {
             && let Some(h) = w.high_schools.get(kid.hs)
         {
             signees[h.ground_area as usize] += 1;
+            if h.national {
+                *power_signees.entry(kid.hs).or_default() += 1;
+            }
         }
     }
     // A star count nobody at your level signed reads your level's typical
@@ -213,18 +222,33 @@ pub fn read(w: &World, prog: usize) -> Read {
         })
         .collect();
     let mut value = vec![0.0f64; n];
+    let mut power: std::collections::HashMap<usize, f64> = std::collections::HashMap::new();
     for kid in kids(w) {
         let Some(&(near, ties)) = parts.get(kid.hs) else { continue };
         let s = (kid.stars as usize).min(5);
         let pull = 1.0 / (1.0 + (-(name[s] + fade[s] * near + ties) / SPREAD).exp());
         let weight = f64::from(ai::talent_weight(level, kid.stars)) * pos_w[kid.pos.min(POSITION_COUNT - 1)];
-        value[w.high_schools[kid.hs].ground_area as usize] += weight * pull;
+        let school = &w.high_schools[kid.hs];
+        value[school.ground_area as usize] += weight * pull;
+        if school.national {
+            *power.entry(kid.hs).or_default() += weight * pull;
+        }
     }
+    let trips: Vec<f64> = (0..n)
+        .map(|a| if areas::trip_to_area(w, prog, a as u16).flight() { 1.0 - 0.5 / TRIP_DAYS } else { 1.0 })
+        .collect();
     for (a, v) in value.iter_mut().enumerate() {
-        let trip = if areas::trip_to_area(w, prog, a as u16).flight() { 1.0 - 0.5 / TRIP_DAYS } else { 1.0 };
-        *v *= SCALE * trip;
+        *v *= SCALE * trips[a];
     }
-    Read { value, signees }
+    let mut powers: Vec<(usize, f64, u32)> = (0..w.high_schools.len())
+        .filter(|&h| w.high_schools[h].national)
+        .map(|h| {
+            let v = power.get(&h).copied().unwrap_or(0.0) * SCALE * trips[w.high_schools[h].ground_area as usize];
+            (h, v, power_signees.get(&h).copied().unwrap_or(0))
+        })
+        .collect();
+    powers.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    Read { value, signees, powers }
 }
 
 /// Each area's signees at your level in the last class (`Read::signees`
