@@ -440,3 +440,16 @@ pub(crate) fn summer_roads(w: &mut super::World) {
     }
     w.rebuild_rosters();
 }
+
+/// The morning `season` was counted against everyone's eligibility, once
+/// it has been (`college::settle_eligibility`): its eligibility day
+/// (`anchors::eligibility_day`), or the first morning of a career that
+/// started on January 1, before it (minor bug 426). The Calendar puts its
+/// "Class years move up" line on that day.
+pub fn counted_on(w: &super::World, season: i32) -> Option<crate::calendar::Date> {
+    [w.college.as_ref(), w.college_prev.as_ref()]
+        .into_iter()
+        .flatten()
+        .find(|c| c.year == season)
+        .and_then(|c| c.settled)
+}
