@@ -656,7 +656,7 @@ fn ghost_risk(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) {
     } else {
         let mut case = infractions::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), Channel::Enforcement);
         if let Some(c) = you(w) {
-            w.coaches[c].reputation = (w.coaches[c].reputation - 1.0).max(1.0);
+            crate::world::staff::nudge_standing(w, c, -1.0);
             case.penalties.push(Penalty::Standing { coach: Party::You, points: 1.0 });
         }
         case.yours = true;
@@ -1290,7 +1290,7 @@ fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
     if ruled {
         let mut penalties = vec![Penalty::SitOut { player: id }, Penalty::Sanction];
         if let Some(c) = you(w) {
-            w.coaches[c].reputation = (w.coaches[c].reputation - 0.5).max(1.0);
+            crate::world::staff::nudge_standing(w, c, -0.5);
             penalties.push(Penalty::Standing { coach: Party::You, points: 0.5 });
         }
         let mut case = infractions::Case::new(w, Forum::Rules(Body::Association), Org::School(h), Channel::Enforcement)

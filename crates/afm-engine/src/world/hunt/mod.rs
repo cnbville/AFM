@@ -829,7 +829,7 @@ fn look_backs(w: &mut World, d: Date) {
             (false, true) => -0.6,
         };
         if let Some(c) = readers::you(w) {
-            w.coaches[c].reputation = (w.coaches[c].reputation + rep).clamp(1.0, 99.0);
+            crate::world::staff::nudge_standing(w, c, rep);
         }
         let line = if hit {
             format!("Three years on, the hunt for {} paid off: {words}.", h.name)

@@ -48,7 +48,7 @@ Real searches lean on the state. The athletic director, the boosters and the sta
 
 - One seed on a tiny world, on the stand-in. A world's single share of 30 in-state hires moves about 2 points between runs.
 - The list's 4 and 3 and the score's halves are not sized apart: only their sum was read against the one real share.
-- Main moved after these worlds were built (engine lanes, nothing in the carousel); the shipped code is the measured code on today's main.
+- Main moved after these worlds were built. One change reaches the searches: coach standing now reads the résumé (PR 953), so the hottest names, the in-state 4 and 3 included, are ranked by a level's own read of a man's standing. The in-state code is the measured code; its share on the new standing wasn't measured again.
 
 ## Reproduce
 

@@ -300,7 +300,7 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
         "now": staffing::now_words(w, c),
         "level": level,
         "cameUp": upper_first(co.came_up.name()),
-        "rep": folk::rep_words(co.reputation),
+        "rep": folk::rep_words(afm_engine::world::staff::seen_by_you(w, c)),
         "yours": yours,
         "facets": facets,
         "ambition": range(amb),
