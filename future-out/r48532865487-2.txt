@@ -1,0 +1,230 @@
+######## ROUND 2 12:00
+
+=== round 2: realism read queries (dev run on seed 321)
+
+>>> select m.name, group_concat(p.name, ', ') from sqlite_master m, pragma_table_info(m.name) p where m.type='table' and m.name in ('programs','programs__prestige_history','nfl_season__results','nfl_prev__results','nfl_champions','nfl','coaches__history','log_history') group by m.name
+name | group_concat(p.name, ', ')
+coaches__history | _row, _parent, _i, employer__College, role, from, to, wins, losses, titles, ended, role__PositionCoach, employer__Nfl, employer__HighSchool, employer__Other
+log_history | _row, year, system_switches, fbs_systems, games, snow_games, rain_games, freezing_games, lightning_delays, weather_moves, weather_cancels, opt_outs, bowl_practice_gain, four_game_redshirts, redshirt_tricks, spring_notices, spring_breakouts, spring_fizzles, hs_games, hs_engine_games, hs_totals__games, hs_totals__points_for, hs_totals__points_against, hs_totals__plays, hs_totals__yards, hs_totals__pass_yards, hs_totals__rush_yards, hs_totals__yards_allowed, hs_totals__att, hs_totals__cmp, hs_totals__carries, hs_totals__turnovers, hs_totals__takeaways, hs_totals__sacks, hs_totals__sacks_allowed, hs_totals__epa, hs_totals__epa_allowed, hs_totals__plays_allowed, hs_forfeits, hs_no_contests, hs_grade_outs, hs_homecomings, hs_senior_nights, hs_all_state, heat_limited_days, commits, commits_by_month, decommits, signee_releases, walk_on_scholarships, tryouts, late_pool, portal_landed_after, portal_unplaced_at_camp, graduates, graduate_transfers, flips, signed_early, signed_late, official_visits, unofficial_visits, drop_ins, early_enrollees, declared, withdrew, declared_graduates, early_drafted, portal_entries, portal_by_division, portal_landed, nil_go_reviewed, nil_go_denied, nil_go_reviewed_money, nil_go_denied_money, nil_go_moved, nil_multi, nil_multi_stars, nil_multi_money, nil_multi_bound, nil_multi_transfers, nil_buyouts, nil_buyout_money, portal_returned, whispers, sit_out_transfers, spring_ineligible, fall_ineligible, combine_invites, all_star_invites, all_star_declined, nfl_games, nfl_preseason_games, nfl_huge_by_team, medical_hardships, sixth_years, covid_returns, covid_declined, missions, enlisted, returned, moved_up_far, college_rolled, college_trouble, blue_verbal, blue_broken, bar_commits, blue_signed, blue_signed_summer, rule_changes
+nfl | _row, id, name, draft_skill, owner, coaching, staff_years, head_coach, oc, dc, win_share
+nfl_champions | _row, _0, _1
+nfl_prev__results | _row, _0, _1, _2
+nfl_season__results | _row, _0, _1, _2
+programs | _row, id, real_name, fictional_name, division, conference, city, state, enrollment, academic_tier, stadium, tradition, recent, facilities, campus__level, campus__since, campus__read, campus__typical, campus__typical_read, campus__temporary, campus__live, campus__set, campus__open_plots, fans, prestige, prestige_start, prestige_rel, base, grades, brand_lift, last_grades, collective__budget, collective__school, collective__base, collective__trend, collective__drying_years, collective__moved, collective__buyouts, footprint, pipeline, pipeline_last_impact, head_coach, ad__name, ad__judgement, ad__patience, ad__since, sideline, hc_changed, oc, dc, position_coaches, roster, titles, titles_before, conference_titles, admissions_bar, special_admits, era__cut, era__cut_until, era__ban_until, era__roster_before, installed__off, installed__front, installed__shell, installed__off_known, installed__def_known, installed__by, film__off_snaps, film__def_snaps, film__concepts, film__faked, film__runs, film__cov, film__blitz, film__fronts, support__strength__name, support__strength__she, support__strength__rating, support__strength__since, support__strength__born, support__strength__pay, support__strength__coach, support__medical__name, support__medical__she, support__medical__rating, support__medical__since, support__medical__born, support__medical__pay, support__analytics__name, support__analytics__she, support__analytics__rating, support__analytics__since, support__analytics__born, support__analytics__pay, support__academic__name, support__academic__she, support__academic__rating, support__academic__since, support__academic__born, support__academic__pay, support__engagement__name, support__engagement__she, support__engagement__rating, support__engagement__since, support__engagement__born, support__engagement__pay, support__boss, support__seen, support__ops, support__staffed, team_mood, captains, story_push, pro_day, collective__big_booster, season_records
+programs__prestige_history | _row, _parent, _i, _0, _1
+
+>>> select * from nfl_season__results limit 2
+_row | _0 | _1 | _2
+0 | 13 | 14 | -1
+1 | 22 | 18 | -1
+
+>>> select * from nfl_champions limit 3
+_row | _0 | _1
+0 | 1984 | 24
+1 | 1985 | 16
+2 | 1986 | 5
+
+>>> select * from programs__prestige_history limit 3
+_row | _parent | _i | _0 | _1
+1 | 0 | 0 | 1995 | 0.541742641449214
+2 | 0 | 1 | 1996 | 0.535894951265796
+3 | 0 | 2 | 1997 | 0.521436033115102
+
+>>> select kind, count(*) n, min(year), max(year) from news group by kind order by n desc limit 40
+kind | n | min(year) | max(year)
+CoachHired | 12216 | 1996 | 2025
+CoachFired | 3760 | 1996 | 2025
+CoachLeft | 2477 | 1996 | 2025
+CoachExtended | 907 | 1996 | 2025
+NationalTitle | 203 | 1996 | 2024
+ | 159 | 2021 | 2024
+DiversityReport | 24 | 1998 | 2024
+NcaaPenalty | 1 | 2018 | 2018
+
+>>> select m.name from sqlite_master m, pragma_table_info(m.name) p where m.type='table' and p.name='text' and m.name not like 'calendar__events%' and m.name not like '%refs'
+name
+news
+calendar__history
+market__picks__trades
+storylines__open__beats
+storylines__ended__beats
+real_memory_notes
+
+=== scoring and team spread by division, 2016-2025 (team seasons)
+
+>>> with ps as (select s.year, coalesce(s.division, h._2, p.division) div, s.totals__games g, s.totals__points_for pf, s.totals__points_against pa from programs__seasons s join programs p on p._row = s._parent left join programs__history h on h._parent = s._parent and s.year between h._0 and h._1) select div, count(*) n, round(sum(pf)*1.0/sum(g),2) ppg, round(sqrt(avg(((pf-pa)*1.0/g)*((pf-pa)*1.0/g)) - avg((pf-pa)*1.0/g)*avg((pf-pa)*1.0/g)),2) margin_sd from ps where year between 2016 and 2025 and g > 0 group by div order by n desc
+div | n | ppg | margin_sd
+D3 | 2452 | 31.57 | 7.63
+D2 | 1617 | 31.19 | 8.17
+FBS | 1312 | 28.77 | 10.79
+FCS | 1281 | 29.21 | 9.11
+JUCO | 1130 | 32.11 | 9.13
+NAIA | 965 | 30.75 | 7.99
+
+=== FBS champions by year
+
+>>> with ps as (select s.year, coalesce(s.division, h._2, p.division) div, s.national_title nt, coalesce(p.real_name, p.fictional_name) name, coalesce(s.conference, h._3, p.conference) conf from programs__seasons s join programs p on p._row = s._parent left join programs__history h on h._parent = s._parent and s.year between h._0 and h._1) select year, name, conf from ps where div = 'FBS' and nt and nt <> 0 order by year
+year | name | conf
+1996 | Miami (FL) | Big East
+1997 | Arizona State | Pac-10
+1998 | Michigan | Big Ten
+1999 | Texas | Big 12
+2000 | Miami (FL) | Big East
+2001 | Pittsburgh | Big East
+2002 | Miami (FL) | Big East
+2003 | Texas | Big 12
+2004 | Georgia | SEC
+2005 | Virginia Tech | ACC
+2006 | North Carolina | ACC
+2007 | Texas | Big 12
+2008 | Georgia Tech | ACC
+2009 | Texas | Big 12
+2010 | Texas | Big 12
+2011 | Georgia | SEC
+2012 | Georgia | SEC
+2013 | Georgia | SEC
+2014 | Pittsburgh | ACC
+2015 | Georgia | SEC
+2016 | Alabama | SEC
+2017 | Pittsburgh | ACC
+2018 | Miami (FL) | ACC
+2019 | Maryland | Big Ten
+2020 | Georgia Tech | ACC
+2021 | Florida | SEC
+2022 | Texas | Big 12
+2023 | Georgia | SEC
+2024 | Georgia | SEC
+
+=== home teams in college games 2024-25 (regular season, not neutral, same division)
+
+>>> with g as (select home, away, division, kind, conference, site__state st, played__score sc, played__home_won hw from college__games union all select home, away, division, kind, conference, site__state, played__score, played__home_won from college_prev__games) select g.division, g.conference conf_game, count(*) n, round(avg(hw),3) home_win, round(avg(json_extract(sc,'$[0]') - json_extract(sc,'$[1]')),2) margin, round(avg(json_extract(sc,'$[0]') + json_extract(sc,'$[1]'))/2,2) ppg from g join programs ph on ph._row = g.home join programs pa on pa._row = g.away where g.kind = 'Regular' and coalesce(g.st,'') = '' and sc is not null and ph.division = pa.division group by g.division, g.conference order by n desc limit 14
+division | conf_game | n | home_win | margin | ppg
+D3 | 1 | 1742 | 0.518 | 1.36 | 30.73
+D2 | 1 | 1239 | 0.539 | 1.21 | 30.3
+FBS | 1 | 1074 | 0.545 | 2.15 | 27.42
+FCS | 1 | 967 | 0.523 | 1.38 | 28.79
+NAIA | 1 | 712 | 0.525 | 1.94 | 29.64
+D3 | 0 | 681 | 0.539 | 1.3 | 31.01
+JUCO | 1 | 618 | 0.536 | 1.71 | 31.62
+D2 | 0 | 518 | 0.515 | 0.71 | 30.01
+FBS | 0 | 452 | 0.56 | 5.37 | 26.95
+JUCO | 0 | 396 | 0.545 | 1.6 | 31.14
+FCS | 0 | 356 | 0.511 | 0.01 | 28.96
+NAIA | 0 | 247 | 0.498 | 1.35 | 30.53
+
+=== 1,000-yard receivers and rushers at FBS by season
+
+>>> select year, count(distinct program) teams, sum(json_extract(s,'$[27]') >= 1000) rec1000, sum(json_extract(s,'$[17]') >= 1000) rush1000, max(json_extract(s,'$[27]')) top_rec from stats__seasons where division = 'FBS' and year >= 2012 group by year order by year
+year | teams | rec1000 | rush1000 | top_rec
+2012 | 124 | 10 | 88 | 1255.1687
+2013 | 125 | 11 | 95 | 1505.7109
+2014 | 128 | 12 | 95 | 1565.4711
+2015 | 128 | 15 | 95 | 1296.6135
+2016 | 128 | 19 | 88 | 1747.3705
+2017 | 130 | 24 | 85 | 1541.59
+2018 | 130 | 19 | 98 | 1766.9452
+2019 | 130 | 20 | 99 | 1907.1979
+2020 | 130 | 19 | 98 | 1746.8976
+2021 | 130 | 16 | 99 | 1431.8895
+2022 | 131 | 28 | 85 | 2151.6064
+2023 | 133 | 20 | 79 | 1483.5787
+2024 | 134 | 23 | 82 | 1599.3086
+
+=== 1,000-yard receivers in the NFL by season (people and alumni, a man's teams added)
+
+>>> with r as (select _parent pid, year, sum(stats__rec_yds) y from people__pro__seasons group by _parent, year union all select -1 - _parent, year, sum(stats__rec_yds) from alumni__pro__seasons group by _parent, year) select year, sum(y >= 1000) n1000, sum(y >= 1500) n1500, max(y) top from r where year >= 2012 group by year order by year
+year | n1000 | n1500 | top
+2012 | 15 | 2 | 1889.55349174496
+2013 | 22 | 1 | 1520.77190091738
+2014 | 29 | 5 | 2018.40392039205
+2015 | 25 | 2 | 1708.72354293677
+2016 | 28 | 1 | 1614.91047808365
+2017 | 25 | 0 | 1471.64388481892
+2018 | 25 | 1 | 1558.64082896572
+2019 | 30 | 2 | 2022.64475813728
+2020 | 18 | 4 | 1680.81402147718
+2021 | 28 | 2 | 1528.77537663593
+2022 | 33 | 2 | 1696.33627517793
+2023 | 28 | 2 | 1946.66958393404
+2024 | 29 | 4 | 1806.29490914618
+2025 | 13 | 0 | 1496.33691785139
+
+=== NFL head coach changes a year
+
+>>> with x as (select year, team, coach, lag(coach) over (partition by team order by year) prev from nfl_seasons) select year, sum(coach <> prev) changes from x where prev is not null and year >= 2006 group by year order by year
+year | changes
+2006 | 9
+2007 | 10
+2008 | 7
+2009 | 10
+2010 | 7
+2011 | 9
+2012 | 9
+2013 | 14
+2014 | 7
+2015 | 9
+2016 | 10
+2017 | 10
+2018 | 11
+2019 | 7
+2020 | 7
+2021 | 4
+2022 | 9
+2023 | 11
+2024 | 8
+
+=== NFL club sales and the head coach two seasons on
+
+>>> with s as (select nfl_team t, cast(strftime('%Y', date(when__date*86400,'unixepoch')) as int) y, date(when__date*86400,'unixepoch') d from calendar__history where text like '%approve the sale%') select s.d, (select name from nfl where _row = s.t) club, (select coach from nfl_seasons where team = s.t and year = s.y) c0, (select coach from nfl_seasons where team = s.t and year = s.y + 1) c1, (select coach from nfl_seasons where team = s.t and year = s.y + 2) c2, (select office__gm__since from clubs where _row = s.t) gm_since from s order by s.d
+d | club | c0 | c1 | c2 | gm_since
+1985-05-21 | New York Giants | 51608 | 51608 | 51608 | 2015
+1988-05-17 | Indianapolis Colts | 55182 | 58812 | 58812 | 2023
+1988-05-17 | Tennessee Titans | 55190 | 55190 | 55190 | 1994
+1988-05-17 | Washington Commanders | 51632 | 51632 | 51632 | 2021
+1989-05-16 | Buffalo Bills | 51557 | 64430 | 883 | 2021
+1989-05-16 | New England Patriots | 58815 | 58815 | 58815 | 2018
+1992-05-19 | Chicago Bears | 51624 | 51624 | 51624 | 2019
+1995-05-16 | Denver Broncos | 70528 | 70528 | 73828 | 2013
+1999-05-18 | Los Angeles Chargers | 73807 | 73807 | 73807 | 2004
+2000-05-16 | Buffalo Bills | 51595 | 51595 | 69280 | 2021
+2002-05-21 | Chicago Bears | 51587 | 51587 | 51587 | 2019
+2002-05-21 | Miami Dolphins | 6732 | 116961 | 89182 | 2015
+2003-05-20 | Philadelphia Eagles | 76667 | 70606 | 70606 | 2022
+2006-05-16 | Tampa Bay Buccaneers | 64368 | 64368 | 4244 | 2020
+2007-05-15 | Pittsburgh Steelers | 81128 | 81128 | 81128 | 2020
+2010-05-18 | Philadelphia Eagles | 70606 | 70606 | 64415 | 2022
+2011-05-17 | Houston Texans | 125303 | 125303 | 125303 | 2007
+2016-05-17 | Cincinnati Bengals | 150077 | 150077 | 150077 | 1986
+2017-05-16 | Kansas City Chiefs | 171562 | 171562 | 171562 | 2023
+2018-05-15 | Las Vegas Raiders | 16201 | 16201 | 16201 | 2009
+2020-05-19 | New York Giants | 81642 | 81642 | 81642 | 2015
+2021-05-18 | Cleveland Browns | 78156 | 78156 | 78156 | 2022
+2021-05-18 | Denver Broncos | 51953 | 51953 | 189228 | 2013
+2022-05-17 | Atlanta Falcons | 162682 | 202733 | 202756 | 2013
+2023-05-16 | Green Bay Packers | 87180 | 87180 |  | 1986
+2024-05-21 | Tennessee Titans | 60175 |  |  | 1994
+
+>>> select office__gm__since since, count(*) clubs, sum(office__gm_changes) changes from clubs group by 1 order by 1
+since | clubs | changes
+1976 | 1 | 0
+1978 | 1 | 0
+1986 | 2 | 2
+1994 | 1 | 1
+1999 | 1 | 1
+2001 | 1 | 3
+2002 | 1 | 2
+2004 | 1 | 1
+2007 | 1 | 2
+2008 | 1 | 4
+2009 | 1 | 3
+2010 | 1 | 3
+2013 | 2 | 5
+2015 | 3 | 15
+2016 | 1 | 3
+2018 | 1 | 3
+2019 | 1 | 3
+2020 | 2 | 6
+2021 | 2 | 9
+2022 | 3 | 13
+2023 | 4 | 18
+######## END ROUND 2
