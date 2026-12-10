@@ -146,6 +146,9 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
     if let Some(x) = college_call(w, s) {
         out.push(x);
     }
+    if let Some(x) = family_call(w, s) {
+        out.push(x);
+    }
     if kind == Kind::Boss && matches!(s.kind, SceneKind::BossMeeting | SceneKind::BossFirst) {
         out.extend(boss_talk(w, s));
     }
@@ -419,6 +422,16 @@ fn college_call(w: &World, s: &Scene) -> Option<String> {
     };
     Some(format!(
         "You called {you}, the high school coach, about his player {kid}, whom your school is recruiting. You want the truth about {what}, and a high school coach who'll steer the kid your way. {you} coaches {kid}: he knows him, you don't yet"
+    ))
+}
+
+/// Why his side called the coach (talk arguments, fixed along the way 1):
+/// the change at the coach's school they heard about. Before this the card
+/// never said, and the call opened on "we need some answers" about nothing.
+fn family_call(w: &World, s: &Scene) -> Option<String> {
+    let what = folk::pitch::family_change(w, s)?;
+    Some(format!(
+        "Your side called the coach, about {what}. You want to hear from him where that leaves you before you decide anything"
     ))
 }
 

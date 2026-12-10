@@ -1728,6 +1728,34 @@ pub(crate) fn college_searches_day(w: &mut World, force: bool) {
 /// is (proposed, not confirmed).
 const CALL_WEIGHT: f64 = 0.6;
 
+/// In-state searches: how many of the best-known coaches in the school's own
+/// state a head search and a coordinator search call (proposed, not
+/// confirmed).
+const NEAR_HEAD: usize = 4;
+const NEAR_COORD: usize = 3;
+/// What a college search gives a man who knows its state, in the score's
+/// points, when he coaches there now and his recruiting ties cover it
+/// (proposed, not confirmed). Sized on the FBS head coach hires of 2021-2025,
+/// 8.4% from another school in the same state (`coach_moves.json`): on seed
+/// 563's small world 4.4% before, 10.5% at 1.0 and 1.3, 12.8% at 2.0
+/// (`docs/trials/in-state-searches.md`).
+const NEAR_EDGE: f64 = 1.0;
+
+/// How well a man knows a state's football, 0-1 (in-state searches): half
+/// for coaching there now (or last, when he is between jobs), where its
+/// athletic director, boosters and press have watched him; half for his
+/// recruiting ties to its high schools, built from the players he coached
+/// out of them (`Work::ties`), on a curve where 1.5 full ties read 0.63.
+/// A man who grew up there adds a little on top (proposed, not confirmed).
+pub(crate) fn knows_state(w: &World, c: usize, state: usize) -> f64 {
+    let co = &w.coaches[c];
+    let at = co.job.map(|j| j.employer).or_else(|| co.history.last().map(|s| s.employer));
+    let here = if at.and_then(|e| employer_state(w, e)) == Some(state) { 1.0 } else { 0.0 };
+    let ties: f64 = co.ties.iter().filter(|(h, _)| w.high_schools[**h].state == state).map(|(_, t)| *t).sum();
+    let home = if co.home_state == Some(state) { 0.15 } else { 0.0 };
+    (0.5 * here + 0.5 * (1.0 - (-ties / 1.5).exp()) + home).min(1.0)
+}
+
 /// Whether a staff seat waits for its team's next head coach (Cain
 /// 2026-12-09): an athletic director or an owner doesn't hire coordinators
 /// and position coaches for a head coach he hasn't hired yet. A seat that
@@ -1850,6 +1878,10 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     };
     let fbs_assistant = o.role != Role::HeadCoach
         && matches!(o.employer, Employer::College(p) if w.programs[p].division == Division::FBS);
+    let near_state = match o.employer {
+        Employer::College(p) => Some(w.programs[p].state),
+        _ => None,
+    };
     // Each man's standing and form as this search's level sees them (coach
     // standing reads the résumé).
     let reader = employer_seen(w, o.employer);
@@ -1952,6 +1984,13 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
                 if !known {
                     s -= 2.0;
                 }
+            }
+            // A college search weighs a man who knows its state (in-state
+            // searches): its recruiting is in his ties, and its athletic
+            // director, boosters and press know his work. An NFL club and a
+            // high school (whose pool is its state already) don't.
+            if let Some(st) = near_state {
+                s += NEAR_EDGE * knows_state(w, c, st);
             }
             // Head coaches hire from their own tree (note 2: how the gap travels).
             if hiring_hc.is_some() && w.coaches[c].mentor == hiring_hc {
@@ -3437,6 +3476,8 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
             // speed lane): `fits` only ever asks for a level, never against
             // one, so a slot that fits at none of them fits nowhere.
             let roles: Vec<Role> = college_roles().filter(|&role| fits(role, true, true, true)).collect();
+            let state = w.programs[p].state;
+            let mut near: Vec<usize> = Vec::new();
             for q in 0..w.programs.len() {
                 if q == p {
                     continue;
@@ -3454,6 +3495,9 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                     let Some(c) = slot(prog, role) else { continue };
                     if fits(role, same, below, above) && !moved.contains(&c) && !barred(w, c) {
                         list.push(c);
+                        if prog.state == state {
+                            near.push(c);
+                        }
                     }
                 }
             }
@@ -3467,6 +3511,19 @@ fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usi
                 Role::PositionCoach(_) => 0,
             };
             pool.extend(hottest(w, &list, short, reader));
+            // The names in its own state (in-state searches): the athletic
+            // director, the boosters and the state's press see these men
+            // up close every fall, so a head or coordinator search calls the
+            // best-known of them whatever the national list says (Joey
+            // McGuire Baylor to Texas Tech, Sonny Dykes SMU to TCU, Troy
+            // Taylor Sacramento State to Stanford). Proposed, not confirmed:
+            // the 4 hottest for a head job, 3 for a coordinator job.
+            let near_k = match o.role {
+                Role::HeadCoach => NEAR_HEAD,
+                Role::OffensiveCoordinator | Role::DefensiveCoordinator => NEAR_COORD,
+                Role::PositionCoach(_) => 0,
+            };
+            pool.extend(hottest(w, &near, near_k, reader));
             sample(w, &list, 40, &mut pool);
             // Out-of-work head coaches and coordinators (minor bug 124): a
             // fired head coach is a name every search knows, not one in a

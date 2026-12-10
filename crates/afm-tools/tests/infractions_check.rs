@@ -90,4 +90,7 @@ fn a_world_s_built_cases_are_counted() {
     assert!(text.contains("the House era") && !text.contains("NaN"), "{text}");
     assert!(text.contains("Acts people chose") && text.contains("staff aides 1"), "{text}");
     assert!(text.contains("Who knew and who told") && text.contains("the compliance office 1"), "{text}");
+    // Lane IF4: the school reported its office's slip right away.
+    assert_eq!((m.office_told, m.reported, m.kept, m.self_reported, m.to_body), (1, 1, 0, 1, 1));
+    assert!(text.contains("## The compliance offices (lane IF4)") && text.contains("reported 1, sat on 0"), "{text}");
 }

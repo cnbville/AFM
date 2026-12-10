@@ -76,7 +76,7 @@ fn typed(code: u32, facts: Vec<Stated>) -> Heard {
 }
 
 fn fact(kind: &str, value: String) -> Stated {
-    Stated { kind: kind.into(), about: None, value }
+    Stated { kind: kind.into(), about: None, value, want: None }
 }
 
 fn total(w: &World, i: usize, mine: usize) -> f32 {
