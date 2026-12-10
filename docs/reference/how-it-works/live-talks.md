@@ -8,7 +8,7 @@ The press's hand (lane LV8, `docs/design/leverage.md`, "The press") over main b7
 
 Leverage for everyone else (lane LV9, `docs/design/leverage.md`) over main 1c91ed4 on 2026-12-10, before it merged.
 
-Talks that weigh what you say, your players (talk arguments lane WA4: claims your players check, the weighing in a one-on-one and in a room of them) over main 1bc0ee0 on 2026-12-10, before it merged.
+Talks that weigh what you say, your players (talk arguments lane WA4: claims your players check, the weighing in a one-on-one and in a room of them) over main 2e65343 on 2026-12-10, before it merged.
 
 An agent's and a GM's leverage on a negotiation call (lane LV6, `docs/design/leverage.md`) over main 91ecac3 on 2026-12-10, before it merged.
 
