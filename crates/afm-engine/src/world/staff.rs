@@ -920,7 +920,7 @@ const HOT_ABOVE: f64 = 6.0;
 /// How hot a name is to a search at a level (`reader`, coach standing
 /// reads the résumé): his standing and his results as that level sees
 /// them (`buzz_by`, `form_by`).
-fn hotness(w: &World, c: usize, reader: Seen) -> f64 {
+pub(crate) fn hotness(w: &World, c: usize, reader: Seen) -> f64 {
     let coach = &w.coaches[c];
     let form = form_by(w, c, reader);
     let mut h = coach.hiring_buzz_seen(0.0, standing_by(w, c, reader), form);

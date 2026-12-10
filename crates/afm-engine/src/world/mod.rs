@@ -30,6 +30,7 @@ pub mod data;
 pub mod deals;
 pub mod decisions;
 pub mod desk;
+pub mod developer;
 pub(crate) mod early_entry;
 pub mod eligibility;
 pub mod ethnicity;
@@ -1025,6 +1026,11 @@ pub struct World {
     /// every standing put on the trade's one scale when it loads.
     #[serde(default)]
     pub(crate) standing_rev: u8,
+    /// The version of the programs' developer records
+    /// (`developer::DEVELOPER_REV`): a file saved before lane DL9 reads 0
+    /// and reads every program's record once when it loads.
+    #[serde(default)]
+    pub(crate) developer_rev: u8,
     /// Each job's typical college player read in that job's fit table, in
     /// each coaching system (S3; by job since lane SF11, so a file from
     /// before it reads none here and works them out on load).
@@ -1818,6 +1824,7 @@ impl World {
             portal_landings: Default::default(),
             pro_role_rev: pro::role::PRO_ROLE_REV,
             standing_rev: staff::STANDING_REV,
+            developer_rev: developer::DEVELOPER_REV,
             system_norms: Default::default(),
             recruiting_log: RecruitingLog::default(),
             next_person: 1,
