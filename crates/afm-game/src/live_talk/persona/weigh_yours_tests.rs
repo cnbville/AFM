@@ -179,13 +179,8 @@ fn the_same_point_again_in_the_talk_is_one_he_has_heard() {
 #[test]
 fn a_player_checks_his_season_your_record_and_your_titles() {
     let (mut g, _, him) = game("wa4-checks", false);
-    let mut line = StatLine::default();
-    line.rec = 3;
-    line.targets = 5;
-    line.rec_yds = 40.0;
-    line.graded = 40;
     // A season grade near 78 (`StatLine::grade`).
-    line.grade_sum = 7.0;
+    let line = StatLine { rec: 3, targets: 5, rec_yds: 40.0, graded: 40, grade_sum: 7.0, ..StatLine::default() };
     games(&mut g, him, 4, &line);
     let sid = talk(&mut g, him, "role");
     let w = g.world.as_mut().unwrap();

@@ -324,10 +324,10 @@ How it works now: `docs/reference/how-it-works/live-talks.md`, "Talks that weigh
 6. **A fact said against a want** (the ear heard a sting or a challenge on it) stays a claim beside the challenge, which leverage weighs on his numbers (section 9: `How::Pressed`, "it hit home").
 7. **A lie he catches reassures nothing**; its cost is lane 9's (what a move against the facts costs), as before.
 8. **A point already made** is one he has heard from you in this talk (the talk's fade, `AGAIN_IN_TALK`), and his card says so.
-9. **A room's wants** are those a quarter or more of its players hold (each man counted by his weight on it against his heaviest), six at most, the most held first. A man a room argument reaches takes it on his own want at his weight, as one of the room (`ROOM_WEIGHT`, 0.5), in place of the room's warm words to him on that line; the men who don't hold the want take nothing from it.
+9. **A room's wants** are those a quarter or more of its players hold (each man counted by his weight on it against his heaviest), six at most, the most held first. A man a room argument reaches takes it on his own want at his weight, as one of the room (`ROOM_WEIGHT`, 0.5), in place of the line's warm words to him; a man who doesn't hold the want takes nothing from the argument and hears only the words.
 10. **A lie to a room costs every man in it** what a move against the facts costs, by his ego, and the line's warm words reassure nobody.
 11. **No "still open" line for your players.** A recruit's card names his two most pressing open wants; a player's and a room's don't, because his own concerns are his asks', in their moment (Cain 2026-12-10, thread "Make talks human, not checklists": talks pushed the man's agenda over the coach's direction).
-12. **Money talks are left as they are**: NG3's true points, which WA5 moves into the weighing.
+12. **NG3's money points stay as built.** A one-on-one with a college player, or a pro whose deal is open, is also a money talk to the game (`money_subject`): a stat point there still moves his number as NG3 built it, and the weighing counts the same fact on the want it was said for. WA5 moves NG3's points into the weighing.
 13. **Young players for a player** are read on your program's public record (last season's freshmen and sophomores at the spot who started or played), as a recruit reads them, with the man himself left out.
 14. **Other rooms** (parents, feeder coaches, the holdover staff) keep no verdict on the voice's card.
 
@@ -337,6 +337,6 @@ How it works now: `docs/reference/how-it-works/live-talks.md`, "Talks that weigh
 - A hit the ear puts on one man on a room want is read on his own want of that kind (`weigh::room_item`) before leverage judges it and before it is sized; a man without that want takes nothing from it.
 - `claims::check::roster::check` reads claims in a room of your players with nobody named (`room_of_yours`).
 - A lie told to the room adds an `Item::Room` doubt on every player who heard it (`talk::turn`).
-- A true argument to the room replaces the warm `Item::Room` and `Item::Group` hits to the men it reaches, and the room's voice card carries the room's verdict (`VoiceCard.weighed`).
+- A true argument to the room replaces the warm `Item::Room` and `Item::Group` hits to the men it reaches, and the room's voice cards carry the room's verdict (`VoiceCard.weighed`), the first man's and the second's.
 
 **Measured.** Unit tests on a small world (`live_talk/persona/weigh_yours_tests.rs`) and one line each in the ear audit's player and team sets (`speaks_to` graded). Not measured on the real model: the line bank's key was refused (401) on 2026-12-10, so the replays and the ear audit wait for a working key. Then a fresh thread replays the team facet and a one-on-one with lines like the spec's own ("you've started three games and graded well"), with the earlier facets no worse.

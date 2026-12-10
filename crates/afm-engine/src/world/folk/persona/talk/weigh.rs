@@ -483,7 +483,14 @@ pub fn room(
         let mut mine: Vec<usize> = Vec::new();
         let mut again = false;
         for &x in &men {
-            let to_him = |h: &Sized| h.hit.on == x && matches!(h.hit.item, Item::Room | Item::Group(_));
+            let ws = wanting.wants(w, x);
+            let his = ws.iter().position(|v| v.kind == kind).map(|k| Item::Want(k as u8));
+            // The line's words to him: to the room, his group, or (said to
+            // him by name) on his own want of that kind.
+            let to_him = |h: &Sized| {
+                h.hit.on == x
+                    && (matches!(h.hit.item, Item::Room | Item::Group(_)) || his.as_ref() == Some(&h.hit.item))
+            };
             let words: Vec<usize> = (from..ear_end)
                 .filter(|&j| to_him(&t.hits[j]) && wording(t.hits[j].hit.how) && !gone.contains(&j))
                 .collect();
@@ -493,14 +500,14 @@ pub fn room(
                 gone.extend(words.into_iter().filter(|j| !made.iter().any(|m| m.2 == *j)));
                 continue;
             }
-            let ws = wanting.wants(w, x);
-            let Some(kx) = ws.iter().position(|v| v.kind == kind) else { continue };
+            // A man who doesn't hold the want hears only the words.
+            let Some(&Item::Want(kx)) = his.as_ref() else { continue };
             if t.hits[from..ear_end].iter().any(|h| to_him(h) && !wording(h.hit.how) && h.hit.how != How::Staked) {
                 continue;
             }
             // One line, one point on a man's want.
             let mut hit = made.iter().find(|m| m.0 == x && m.1 == kind).map(|m| m.2);
-            let h = Hit { on: x, item: Item::Want(kx as u8), how: How::Reassured };
+            let h = Hit { on: x, item: Item::Want(kx), how: How::Reassured };
             if hit.is_none()
                 && let Some(mut sz) = hits::size(w, &h, &ws, open)
             {
@@ -571,9 +578,10 @@ pub fn settle_yours(t: &mut Turn, reached: &[Vec<usize>]) {
 
 /// What the line argued and how your player weighs it, in his terms, for
 /// the voice (item 5): each argument's verdict and how far it moved him,
-/// and the jab beside it. What is still open for him isn't said: his own
-/// concerns are his asks', in their moment.
-pub fn player_words(w: &World, him: Them, wants: &[Want], t: &Turn) -> Vec<String> {
+/// and the jab beside it, among the hits the ear heard (from `from`: a
+/// lie's own cost is no jab). What is still open for him isn't said: his
+/// own concerns are his asks', in their moment.
+pub fn player_words(w: &World, him: Them, wants: &[Want], from: usize, t: &Turn) -> Vec<String> {
     let mut out = Vec::new();
     for a in &t.argued {
         let fact = folk::plain(&a.fact.value);
@@ -596,6 +604,7 @@ pub fn player_words(w: &World, him: Them, wants: &[Want], t: &Turn) -> Vec<Strin
     if let Some(j) = t
         .hits
         .iter()
+        .skip(from)
         .filter(|h| h.hit.on == him && h.trust < 0.0)
         .min_by(|a, b| a.trust.total_cmp(&b.trust))
         .and_then(|h| jab_words(w, h, wants))

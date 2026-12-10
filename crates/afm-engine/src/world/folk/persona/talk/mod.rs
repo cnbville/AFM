@@ -1148,7 +1148,7 @@ impl Resolving for Conversation<'_> {
                         let men = super::crowd::listeners(room).filter(|x| matches!(x, Them::Player(_))).count();
                         weigh::room_words(&rw, men, &reached, &t)
                     } else {
-                        weigh::player_words(w, him, &wants, &t)
+                        weigh::player_words(w, him, &wants, first, &t)
                     };
                     t.say.weighed.extend(words);
                 }
