@@ -1989,9 +1989,15 @@ fn update_records(w: &mut World, year: i32) {
 /// other (only when every one of them played every other), then by their
 /// record against the league opponents they all played, then by the
 /// metrics (the ranking, `rank`). The first team out of a tie is taken and
-/// the rest start over, as the leagues' multi-team rules do.
+/// the rest start over, as the leagues' multi-team rules do. A member
+/// that played no league game has no place in the standings: a lone
+/// school in a league (one moved in by realignment) wins no title.
 fn conference_order(cs: &CollegeSeason, members: &[usize], rank: &HashMap<usize, usize>) -> Vec<usize> {
-    let mut v: Vec<usize> = members.iter().copied().filter(|&t| !cs.banned[t]).collect();
+    let mut v: Vec<usize> = members
+        .iter()
+        .copied()
+        .filter(|&t| !cs.banned[t] && cs.results[t].conf_wins + cs.results[t].conf_losses > 0)
+        .collect();
     let pct = |t: usize| {
         let r = &cs.results[t];
         let g = r.conf_wins + r.conf_losses;
@@ -5288,10 +5294,17 @@ mod tests {
         let cs = w.college.as_ref().unwrap();
         assert!(cs.games.iter().all(|g| g.date == Date::ymd(2027, 11, 27)));
         assert!(fbs.iter().all(|&t| !cs.results[t].conference_title), "no champion named yet");
+        // A school realignment left alone in a league plays no league game
+        // and wins no title.
+        let lone = *fbs.iter().rev().find(|&&t| w.programs[t].conference == "ACC").unwrap();
+        w.programs[lone].conference = "Missouri Valley".into();
+        let r = &mut w.college.as_mut().unwrap().results[lone];
+        (r.conf_wins, r.conf_losses, r.wins, r.losses) = (0, 0, 10, 0);
         // Selection Day: the rest name their champions, co-champions shared.
         w.today = w.dates.selection_day;
         regular_season_end(&mut w, Division::FBS);
         let cs = w.college.as_ref().unwrap();
+        assert!(!cs.results[lone].conference_title && !cs.results[lone].auto_bid, "no league games, no title");
         assert!(!ccg(&w, "SEC"), "the Sunday adds no Power 4 title game");
         for conf in ["SEC", "Big Ten", "Big 12", "ACC"] {
             let members: Vec<usize> = fbs.iter().copied().filter(|&t| w.programs[t].conference == conf).collect();
