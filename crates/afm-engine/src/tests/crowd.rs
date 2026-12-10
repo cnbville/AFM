@@ -501,7 +501,7 @@ fn a_mans_badge_is_where_he_stands_after_the_meeting_so_far() {
 }
 
 #[test]
-fn the_second_man_answers_the_first_mans_lean() {
+fn the_second_man_speaks_after_the_first_by_his_own_take() {
     let (mut w, ids) = team(8);
     even(&mut w, &ids);
     let (_, room) = meeting(&mut w);
@@ -513,17 +513,22 @@ fn the_second_man_answers_the_first_mans_lean() {
     assert!((crowd::lean(&room, &hits, first, true) - 0.12).abs() < 1e-6);
     let n = crowd::listeners(&room).count() as f32;
     assert!((crowd::lean(&room, &hits, first, false) - 0.12 / n).abs() < 1e-6);
-    // The first man was with you: the man against it pushes back.
+    // The lean picks him: a man the line moved the other way speaks.
     assert_eq!(crowd::second(&w, &room, &hits, first, 0.12), Some(against));
-    let words = crowd::take_words(&w, &hits, against, first, 0.12);
-    assert!(words.contains("He pushes back on"), "{words}");
-    assert!(crowd::second_words(&w, &hits, against, first, 0.12).contains("pushes back on"));
-    // Had the first man pushed back, the man with you speaks.
     assert_eq!(crowd::second(&w, &room, &hits, first, -0.12), Some(with));
-    let words = crowd::take_words(&w, &hits, with, first, -0.12);
-    assert!(words.contains("He pushes back on"), "{words}");
-    // Backing him up.
-    assert!(crowd::take_words(&w, &hits, with, first, 0.12).contains("He backs"));
+    // His card says his own take and that he speaks right after the first
+    // man; whether he backs him up is for the first man's own words, never
+    // a label of the game's (a captain the room's read called against you
+    // said "Nobody in here is arguing that, Coach" on the real model).
+    let words = crowd::take_words(&w, &hits, against, first);
+    assert!(words.contains("rubbed him the wrong way: he doesn't like it"), "{words}");
+    assert!(words.contains("He speaks right after") && words.contains("words match his own take"), "{words}");
+    assert!(!words.contains("pushes back on") && !words.contains("He backs"), "{words}");
+    let words = crowd::take_words(&w, &hits, with, first);
+    assert!(words.contains("made him feel respected: he's with the coach on it"), "{words}");
+    // Said plainly, his own take and nothing about the first man's.
+    assert!(crowd::second_words(&w, &hits, against).ends_with("speaks up too: he doesn't like it."));
+    assert!(crowd::second_words(&w, &hits, with).ends_with("speaks up too: he's with you on it."));
 }
 
 #[test]

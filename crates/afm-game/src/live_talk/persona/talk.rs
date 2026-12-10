@@ -355,9 +355,9 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         if let Some(r) = &read {
             vc.room = room_words(r);
         }
-        // The second man answers the first man's lean, and his card gets the
-        // first man's own words once they are said (group meetings GM1).
-        let second = t.crowd.as_ref().and_then(|c| c.second.map(|x| (x, c.lean))).map(|(x, lean)| {
+        // The second man speaks after the first, and his card gets the first
+        // man's own words once they are said (group meetings GM1).
+        let second = t.crowd.as_ref().and_then(|c| c.second).map(|x| {
             let first = t.speaker.map_or(x, |f| f.0);
             let t2 = Turn {
                 speaker: Some((x, afm_engine::world::folk::persona::room::Seat::Listener)),
@@ -367,8 +367,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
                 patience: t.patience,
                 manner: t.manner.clone(),
                 say: afm_engine::world::folk::persona::ear::Say {
-                    released: vec![crowd::take_words(w, &t.hits, x, first, lean)],
-                    heard: vec![format!("{} answered the coach first", folk::plain(&channels::name(w, first)))],
+                    released: vec![crowd::take_words(w, &t.hits, x, first)],
                     ..Default::default()
                 },
                 ..Turn::default()
@@ -377,8 +376,8 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             if let Some(r) = &read {
                 vc2.room = room_words(r);
             }
-            let plain = crowd::second_words(w, &t.hits, x, first, lean);
-            Second { vc: vc2, t: t2, plain, first, lean }
+            let plain = crowd::second_words(w, &t.hits, x);
+            Second { vc: vc2, t: t2, plain, first }
         });
         conv.apply(w, &t);
         negotiate::applied(w, played.facet, id, &t, &conv.said.promises);
@@ -475,7 +474,6 @@ struct Second {
     t: Turn,
     plain: String,
     first: Them,
-    lean: f32,
 }
 
 /// What follows a voice call: the second man's call, or (for the second
@@ -518,7 +516,7 @@ fn voice_step(
         if let Some(mut x) = second {
             // His card is made after the first man's line is in (GM1).
             if let Some(w) = g.world.as_ref() {
-                cards::hears_first(w, id, &mut x.vc, x.first, x.lean);
+                cards::hears_first(w, id, &mut x.vc, x.first);
             }
             let text = x.vc.text();
             let req = voice::request(&text);

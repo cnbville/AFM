@@ -505,8 +505,16 @@ fn the_second_man_hears_what_the_first_man_said() {
     assert_eq!(v["state"], "done", "{v}");
     let cards: Vec<String> = f.asked().iter().filter(|r| r.label == VOICE).map(|r| r.user.clone()).collect();
     assert_eq!(cards.len(), 2, "two men answer: {cards:?}");
-    assert!(cards[1].contains("answered the coach first: \"That means a lot, Coach. I'm all in.\""), "{}", cards[1]);
-    assert!(cards[1].contains("was with the coach on it"), "{}", cards[1]);
+    // The second man's card holds the first man's own words in the talk so
+    // far, and the game puts no label of its own on which way he leaned.
+    let so_far = cards[1].split("<talk_so_far>").nth(1).unwrap_or_default();
+    assert!(so_far.contains("That means a lot, Coach. I'm all in."), "{}", cards[1]);
+    assert!(cards[1].contains("He speaks right after"), "{}", cards[1]);
+    for label in
+        ["was with the coach on it", "pushed back on the coach", "didn't take a side", "answered the coach first"]
+    {
+        assert!(!cards[1].contains(label), "{label}: {}", cards[1]);
+    }
     let s = scene_of(&g, sid);
     let theirs: Vec<&str> = s.lines.iter().filter(|l| l.by >= 2).map(|l| l.text.as_str()).collect();
     assert_eq!(

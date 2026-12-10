@@ -1447,8 +1447,8 @@ pub struct Turned {
     /// The room started to drift on this line.
     pub drift: bool,
     /// The first man's lean (GM1): his own take when he spoke for himself,
-    /// the room's when he spoke for it. The second man backs him up or
-    /// pushes back by it.
+    /// the room's when he spoke for it. It picks the second man (`second`);
+    /// the second man's voice hears the first man's own words.
     pub lean: f32,
     /// The room's sounds on this line (GM1): said on the screen, never a
     /// reply.
@@ -1471,17 +1471,6 @@ pub fn lean(room: &Room, hits: &[Sized], first: Them, own: bool) -> f32 {
     }
     let all: Vec<f32> = listeners(room).map(sum).collect();
     if all.is_empty() { 0.0 } else { all.iter().sum::<f32>() / all.len() as f32 }
-}
-
-/// Which way a lean goes: 1 with you, -1 against, 0 neither.
-pub fn side(lean: f32) -> i8 {
-    if lean > MOVED / 2.0 {
-        1
-    } else if lean < -MOVED / 2.0 {
-        -1
-    } else {
-        0
-    }
 }
 
 /// How a line moved one man, in his own words ("fired him up", "stung
@@ -1522,10 +1511,13 @@ fn link_name(w: &World, who: Them) -> String {
 
 /// What the second man says, for his voice card (item 5; GM1, he hears
 /// the first): the group he heard the line as one of, which way it took
-/// him, and whether he backs the first man up or pushes back on him. His
-/// card also gets the first man's own words once they are said
-/// (`live_talk`'s second step).
-pub fn take_words(w: &World, hits: &[Sized], who: Them, first: Them, lean: f32) -> String {
+/// him, and that he speaks right after the first man. His card is made
+/// once the first man's line is in (`live_talk`'s second step), so his
+/// voice reads the first man's own words and backs him up or says its own
+/// piece by his own take. No lean of the game's stands in for those words:
+/// on the real model (2026-12-10) a captain the room's read called against
+/// the coach answered "Nobody in here is arguing that, Coach".
+pub fn take_words(w: &World, hits: &[Sized], who: Them, first: Them) -> String {
     let (v, how) = way_of(hits, who);
     let group = hits.iter().filter(|h| h.hit.on == who).find_map(|h| match h.hit.item {
         Item::Group(c) => Bloc::from_code(c),
@@ -1535,29 +1527,20 @@ pub fn take_words(w: &World, hits: &[Sized], who: Them, first: Them, lean: f32) 
     let felt = him_words(how, v);
     let mine = if v >= 0.0 { "he's with the coach on it" } else { "he doesn't like it" };
     let first = folk::plain(&super::talk::channels::name(w, first));
-    let with = match (side(lean), v >= 0.0) {
-        (0, _) => format!("He adds his own take after {first}"),
-        (1, true) | (-1, false) => format!("He backs {first} up"),
-        _ => format!("He pushes back on {first}"),
-    };
     format!(
-        "He heard the coach's line{as_one} and it {felt}: {mine}. {with}, for himself, briefly, in front of everyone"
+        "He heard the coach's line{as_one} and it {felt}: {mine}. He speaks right after {first}, for himself, briefly, in front of everyone: he backs {first} up if {first}'s words match his own take, and says his own piece if they don't"
     )
 }
 
-/// The second man, said plainly when there's no voice to say it (GM1: he
-/// backs the first man up or pushes back on him).
-pub fn second_words(w: &World, hits: &[Sized], who: Them, first: Them, lean: f32) -> String {
+/// The second man, said plainly when his voice fails (GM1): his own take,
+/// never a claim on what the first man said.
+pub fn second_words(w: &World, hits: &[Sized], who: Them) -> String {
     let (v, _) = way_of(hits, who);
     let name = link_name(w, who);
-    let first = link_name(w, first);
-    match (side(lean), v >= 0.0) {
-        (1, true) => format!("{name} backs {first} up: he's with you on it."),
-        (-1, false) => format!("{name} backs {first} up: he doesn't like it either."),
-        (1, false) => format!("{name} pushes back on {first}: he doesn't buy it."),
-        (-1, true) => format!("{name} pushes back on {first}: he's with you on it."),
-        (_, true) => format!("{name} speaks up too: he's with you on it."),
-        (_, false) => format!("{name} speaks up too: he doesn't like it."),
+    if v >= 0.0 {
+        format!("{name} speaks up too: he's with you on it.")
+    } else {
+        format!("{name} speaks up too: he doesn't like it.")
     }
 }
 

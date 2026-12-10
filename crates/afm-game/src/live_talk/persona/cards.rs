@@ -1025,22 +1025,13 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
 /// The second man's card once the first man has spoken (group meetings
 /// GM1; Cain's first meeting: "TreVaughn said it first, and I'm saying it
 /// too" from a man agreeing with the coach after TreVaughn doubted him):
-/// the first man's own words and which way he leaned, the talk so far with
-/// his line in it, and the first man among the people he may name.
-pub fn hears_first(w: &World, id: u32, vc: &mut VoiceCard, first: Them, lean: f32) {
+/// the talk so far with the first man's own words in it, and the first man
+/// among the people he may name. Which way the first man leaned is in his
+/// words; the game adds no label of its own (on the real model, 2026-12-10,
+/// the room's read called a captain's "Nobody in here is arguing that,
+/// Coach" a push back).
+pub fn hears_first(w: &World, id: u32, vc: &mut VoiceCard, first: Them) {
     let Some(s) = w.folk.scenes.iter().find(|s| s.id == id) else { return };
-    let name = folk::plain(&channels::name(w, first));
-    // His line: the last answer since your line.
-    let said = s.lines.iter().rev().take_while(|l| l.by != 1).find(|l| l.by >= 2).map(|l| folk::plain(&l.text));
-    let way = match crowd::side(lean) {
-        1 => format!("{name} was with the coach on it"),
-        -1 => format!("{name} pushed back on the coach"),
-        _ => format!("{name} didn't take a side"),
-    };
-    vc.heard = match said {
-        Some(x) => vec![format!("{name} answered the coach first: \"{}\"", quoted(&x)), way],
-        None => vec![format!("{name} answered the coach first"), way],
-    };
     vc.so_far = so_far(s);
     let him = person(w, first);
     if !vc.may_name.iter().any(|t| t.text == him) {
