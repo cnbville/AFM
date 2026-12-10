@@ -169,6 +169,9 @@ pub fn derived(w: &World, who: Who, holder: Holder) -> f32 {
         (Who::Trainer(f) | Who::SevenOnSeven(f), Holder::Coach(k)) => {
             w.formers.get(f).filter(|x| x.coached_by.contains(&k)).map_or(0.0, |_| OLD_PLAYER)
         }
+        // Your player (national recruiting lane NR5): his bond with the
+        // man, read live; the program itself holds nothing with him.
+        (Who::Player(id), Holder::Coach(k)) => super::from_away::points(w, id, k),
         _ => 0.0,
     }
 }
@@ -1288,6 +1291,11 @@ fn up_words(w: &World, who: Who, lv: Level) -> String {
             "I'll tell you about my leavers before they hit the portal.",
             "You get my first call on anybody I can't keep.",
         ]),
+        K::Player => pick([
+            "Coach, I'll tell you if anybody back home can play.",
+            "Anybody good back home, you hear it from me.",
+            "Whoever's next back home, you're my first call.",
+        ]),
     }
 }
 
@@ -1418,6 +1426,20 @@ pub(crate) fn post_memo(w: &mut World, who: Who, d: Date, subject: String, body:
     post(w, who, d, Head::Memo, subject, body, loud);
 }
 
+/// A staff memo that names players (lane NR5: the names your players
+/// brought back from home), each linked from the mail, at the first
+/// person's hour.
+pub(crate) fn post_memo_about(w: &mut World, who: Who, d: Date, subject: String, body: Vec<String>, ids: Vec<u32>) {
+    let Some(mut m) = letter(w, who, d, Head::Memo, subject, body, 1) else { return };
+    m.ids = ids;
+    let Some(c) = w.career.as_mut() else { return };
+    if c.desk.has(m.id) {
+        return;
+    }
+    c.desk.mails.push(m);
+    c.desk.mails.sort_by_key(|m| (m.date, m.minute));
+}
+
 /// A person's own call or letter (lane G4: news, a bloom), at his hour.
 pub(crate) fn post_call(w: &mut World, who: Who, d: Date, subject: String, body: Vec<String>, loud: u8) {
     post(w, who, d, Head::Email, subject, body, loud);
@@ -1426,6 +1448,10 @@ pub(crate) fn post_call(w: &mut World, who: Who, d: Date, subject: String, body:
 /// A bloom pays the person who told you (lane G4, GR67): points inside the
 /// gates with your program and your head coach, and the moment in his words.
 pub(crate) fn bloom(w: &mut World, prog: usize, who: Who, by: f32, words: String, big: bool, d: Date) {
+    // Your player isn't on the ladder: his standing is his bond (lane NR5).
+    if matches!(who, Who::Player(_)) {
+        return;
+    }
     let before = level(w, prog, who);
     let mut targets = vec![Holder::Program(prog as u32)];
     if let Some(h) = head_holder(w, prog) {
@@ -1450,6 +1476,7 @@ fn who_key(who: Who) -> u64 {
         Who::Counselor(h) => (4 << 40) | h as u64,
         Who::Family(k) => (5 << 40) | k as u64,
         Who::Prep(k) => (6 << 40) | k as u64,
+        Who::Player(id) => (7 << 40) | id as u64,
     }
 }
 
@@ -1530,6 +1557,8 @@ pub fn why(w: &World, prog: usize, who: Who) -> String {
                     w.coaches.get(c as usize).map_or("a coach".into(), |c| c.name.clone())
                 }
             ),
+            // Your player (lane NR5): his bond and how he's doing with you.
+            (Who::Player(id), Holder::Coach(c)) => super::from_away::why_words(w, id, c),
             _ => String::new(),
         };
         if !words.is_empty() {

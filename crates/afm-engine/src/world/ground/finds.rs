@@ -361,9 +361,13 @@ fn bloom(w: &mut World, prog: usize, k: usize, step: u8, words: String, d: Date)
     }
     let first = f.name.split_whitespace().last().unwrap_or(&f.name).to_string();
     if let Some(who) = f.teller {
-        let said = match step {
-            1 => format!("Everybody's calling about {first} now. You were first."),
-            2 => format!("You were the first to believe in my {first}."),
+        let said = match (step, who) {
+            // Your player who named him (lane NR5): told you so.
+            (1, Who::Player(_)) => format!("Everybody's on {first} now, Coach. You were first."),
+            (2, Who::Player(_)) => format!("Told you {first} could play, Coach."),
+            (_, Who::Player(_)) => format!("Told you about {first} before anybody, Coach. Look at him now."),
+            (1, _) => format!("Everybody's calling about {first} now. You were first."),
+            (2, _) => format!("You were the first to believe in my {first}."),
             _ => format!("You were the first to believe in my kid. Look at {first} now."),
         };
         standing::bloom(w, prog, who, TELLER[s] * f.pay, said.clone(), step == 3, d);
