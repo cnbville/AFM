@@ -191,8 +191,8 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Not started | Nothing |
-| Sitting head coaches | Trace why only 27% of new FBS head coaches were sitting head coaches (real 49%) | Not started | Nothing |
-| The offer bar | A smooth fall in place of the cliff at a pull of 0.03 in `staff::weigh_offer`, measured on a world | Not started | Nothing (in-state searches merged 2026-12-10, `docs/trials/in-state-searches.md`) |
+| Searches that read interest | Every college and NFL search reads each man's likely interest before it calls him and skips a clear step down unless his seat is hot or he is out of work; a head job's short list draws from the men it is a step up for. Agreed 2026-12-10 (`docs/trials/sitting-head-coaches.md`). Measured with `family_check` on seed 529 against real (49% of new FBS head coaches were head coaches) | Not started | The offer bar (in-state searches merged 2026-12-10, `docs/trials/in-state-searches.md`) |
+| The offer bar | A smooth fall in place of the cliff at a pull of 0.03 in `staff::weigh_offer`, measured on a world | Not started | Nothing (in-state searches merged 2026-12-10) |
 
 ## 11. Draft and recruiting items
 

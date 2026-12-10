@@ -200,6 +200,49 @@ The {what} isn't there for {name} yet. It may never come easy.
 {name} has the body for it. The {what} just doesn't click.
 {name} thinks his way through the {what}, a beat behind every time.
 
+# Your players from away (national recruiting lane NR5,
+# `world/ground/from_away.rs`): back on campus from home, a player names a
+# kid from back home to his position coach. How he opens, by where the kid
+# comes from: his old school, the 7v7 team he ran with, his little brother,
+# his cousin. The kid's name, size, why he'll be more and the claim follow
+# in the code, so a version never names him and ends a sentence.
+#
+# Facts: old_school (the player's old high school), school (the kid's).
+
+@key ground.player.school
+There's a kid at {old_school} you need to see.
+Coach, my old school's got one.
+You need to get somebody through {old_school}.
+Back home at {old_school} there's a kid nobody's on yet.
+Nobody's been through {old_school} for this one yet.
+My old coach has a kid you should see.
+I've got one for you from {old_school}, Coach.
+We've got a kid at {old_school} who's going to be a problem.
+
+@key ground.player.seven
+A kid I ran 7v7 with back home, Coach.
+One of my old 7v7 teammates. You need to see him.
+I ran with a kid on my 7v7 team who's better than people think.
+We played 7v7 together every summer. Trust me on this one.
+There's a kid from my old 7v7 team nobody's offered yet.
+My 7v7 team back home has one you need to see.
+
+@key ground.player.brother
+You need to see my little brother.
+My little brother, Coach. I'm not just saying it.
+My brother's better than I was at his age.
+Coach, my little brother. Watch him before anybody else does.
+I know what you're thinking, but my little brother can play.
+It's my brother, so I know how this sounds.
+
+@key ground.player.cousin
+You need to see my cousin at {school}.
+My cousin back home, Coach.
+My cousin's the real deal. We grew up together.
+My little cousin's been watching me play here.
+Nobody's on my cousin yet, Coach.
+I know he's family, but my cousin can play.
+
 # A teller names the projection (the developer's loop, lane DL1,
 # `world/ground/projection.rs`): a kid's coach on his list, or the coach,
 # trainer, 7v7 man or tipper who sends his tape, says why the kid will be
@@ -222,6 +265,7 @@ He doesn't look like much on film yet, I know.
 Right now he's all tools and no polish.
 His film is the least of him.
 He's a long way from finished, and it shows on tape.
+Don't go off his film, Coach. I've seen him up close. ~ player
 He hasn't put it together {where} yet. ~ coach
 He's not a finished {pos}, not even close. ~ coach
 In my gym he's a different kid than he is on Friday nights. ~ trainer
@@ -275,6 +319,8 @@ He's been on the sideline more than the field so far.
 He hasn't had his chance yet. The snaps are coming.
 There's next to no tape on him because he hasn't played.
 We haven't had him on the field much. That changes this fall. ~ coach
+He's been stuck on JV, so nobody's seen him. ~ player
+He sat behind a senior, so there's no tape on him. ~ player
 
 @key ground.project.late_one
 He's only had one season on the field.
@@ -346,7 +392,8 @@ He's a young {pos} for his class, and he plays like it.
 @key ground.project.learns
 He learns fast.
 Tell him once and it's fixed.
-He picks things up faster than anybody I've had.
+He picks things up faster than anybody I've had. ~ !player
+He picks things up faster than anybody I've played with. ~ player
 He's a sponge.
 Show him something on Monday and he's doing it on Friday.
 He learns quick. Whatever you teach him sticks.
@@ -367,3 +414,32 @@ His dad played college ball. He's been around it his whole life.
 Football runs in the family: his dad played in college.
 His dad played in college, so he's been coached at home since he was little.
 His father played college ball, so he's heard it all at the dinner table.
+
+# Your coaching tree calls (national recruiting lane NR3,
+# `world/ground/tree.rs`): a man from your tree who coaches high school now
+# calls you about his kids, from wherever he coaches. His first words, said
+# once before the kids he names (one or more, so the line counts nobody).
+# ground.tree.player: a former player of yours. ground.tree.coach: a man
+# who learned the job under you, or your own mentor.
+#
+# Facts: you (your last name).
+
+@key ground.tree.player
+Coach {you}, you're the first call I made.
+Coach, you always told us to call you first. So I'm calling you first.
+Coach {you}, it's been too long. I've got something for you before anybody else gets it.
+Coach, I learned what a player looks like from you. Listen to this.
+Coach, nobody else has heard this yet. I wanted it to be you.
+Coach, I still go by what you taught us. Trust me on this.
+Coach {you}, you took a chance on me once. Take a look at what I've got.
+Coach, it's your old player. For once I'm the one with something for you.
+
+@key ground.tree.coach
+Coach {you}, before I call anybody else, I'm calling you.
+Coach, you taught me to call you first. So here I am.
+Coach {you}, I've got something you'll want, and nobody else has it yet.
+Coach, I'd want somebody to do this for me. You're my first call.
+Coach, you know I don't call unless it's real. This is real.
+Coach {you}, I've been doing this long enough to know. Listen.
+Coach, I know what you look for. This belongs on your board.
+Coach {you}, it's been a while. I didn't want you hearing this from somebody else.

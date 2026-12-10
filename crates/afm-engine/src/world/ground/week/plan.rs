@@ -21,6 +21,12 @@ use crate::world::{Stage, World};
 /// the spring and January, the fall's Thursday and Friday (proposed, not
 /// confirmed).
 pub const DAYS_PER_MAN: [u32; 3] = [3, 2, 3];
+/// A metro trip (national recruiting NR1): a far area dense enough that a
+/// man works four or more schools a day there (`areas::schools_a_day`).
+pub const METRO_SCHOOLS: u32 = 4;
+/// The days before the coordinator flies a man back to a metro your staff
+/// worked: six weeks, about twice a spring (proposed, not confirmed).
+pub const METRO_GAP: i32 = 42;
 /// The calls the coordinator lists for you a week.
 pub const CALLS: usize = 5;
 /// The scenes a week that come to you (GR51), the Monday meeting included.
@@ -343,7 +349,20 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
     });
     let mut all: Vec<u16> = (0..need.len() as u16).filter(|&a| need[a as usize] > 0.0).collect();
     all.sort_by(|a, b| need[*b as usize].total_cmp(&need[*a as usize]).then(a.cmp(b)));
+    // A metro trip (national recruiting NR1): in the spring, a man whose
+    // map holds a far, dense metro nobody of yours has worked in six weeks
+    // flies there and works its schools, whatever the board holds there
+    // yet, ahead of the board's own days.
+    let trips = win == Window::Spring && per_man >= 2;
+    let mut trip_men: Vec<usize> = Vec::new();
+    let mut signees: Option<Vec<u32>> = None;
     for (man, mine) in rest {
+        if trips && let Some(a) = metro_for(w, prog, man, monday, &picks) {
+            trip_men.push(man);
+            let n = signees.get_or_insert_with(|| crate::world::ground::staff::pull::signees(w, prog))[a as usize];
+            picks.push((man, a, f64::MAX / 4.0, format!("A metro trip: {}", trip_words(w, prog, a, n)), Vec::new()));
+            continue;
+        }
         let free = |a: u16, picks: &[(usize, u16, f64, String, Vec<u32>)]| {
             need[a as usize] > 0.0 && (taken(picks, a) == 0 || taken(picks, a) == 1 && need[a as usize] > 12.0)
         };
@@ -388,10 +407,9 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
                 continue;
             }
         }
-        let mut days = 0u8;
-        let mut n = 0;
+        let mut take: Vec<u32> = Vec::new();
         for &k in &order {
-            if n >= per_man || left == 0 {
+            if take.len() as u32 >= per_man || left as usize <= take.len() {
                 break;
             }
             if per_day[k as usize] >= cap {
@@ -402,17 +420,55 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
             if Some(man) == hc && w.capital.booked.iter().any(|b| b.date == monday.add(k as i32)) {
                 continue;
             }
+            take.push(k);
+        }
+        // A metro trip is two days or more, or it waits for another week.
+        let trip = trip_men.contains(&man);
+        if trip && take.len() < 2 {
+            continue;
+        }
+        let mut days = 0u8;
+        for &k in &take {
             days |= 1 << k;
             per_day[k as usize] += 1;
-            n += 1;
             left -= 1;
         }
         if days != 0 {
             let kids = kids_of.remove(&man).unwrap_or_default().into_iter().map(|i| w.people[i].player.id).collect();
-            rows.push(Road { man: man as u32, area, days, flight: t.flight(), why, yours: false, focus, kids });
+            rows.push(Road { man: man as u32, area, days, flight: t.flight(), why, yours: false, focus, kids, trip });
         }
     }
     rows
+}
+
+/// A far, dense metro on a man's map (national recruiting NR1) that nobody
+/// of yours has worked in `METRO_GAP` days and nobody goes to this week:
+/// the one never worked, else the one worked longest ago.
+fn metro_for(
+    w: &World,
+    prog: usize,
+    man: usize,
+    monday: Date,
+    picks: &[(usize, u16, f64, String, Vec<u32>)],
+) -> Option<u16> {
+    let mine = crate::world::ground::staff::beats::his_areas(w, prog, man)?;
+    mine.into_iter()
+        .filter(|&a| areas::schools_a_day(a) >= METRO_SCHOOLS && areas::trip_to_area(w, prog, a).flight())
+        .filter(|&a| !picks.iter().any(|p| p.1 == a))
+        .filter_map(|a| match crate::world::ground::staff::worked_last(w, a) {
+            Some(d) if d.days_to(monday) < METRO_GAP => None,
+            last => Some((last, a)),
+        })
+        .min()
+        .map(|x| x.1)
+}
+
+/// What a metro trip is for, in words, with the area's signees at your
+/// level last year: "22 of last year's FBS signees came from there; we're
+/// Known with two head coaches".
+fn trip_words(w: &World, prog: usize, area: u16, signees: u32) -> String {
+    use crate::world::ground::staff::pull;
+    format!("{}; {}", pull::signees_words(w, prog, signees), pull::standing_words(w, prog, area))
 }
 
 /// The week's calls for you (GR53: the phone is an FBS head coach's spring
@@ -660,6 +716,7 @@ pub fn set_road(w: &mut World, man: u32, area: u16, days: &[u32]) -> Result<Stri
         yours: true,
         focus: Vec::new(),
         kids: Vec::new(),
+        trip: false,
     };
     w.ground.week.roads.retain(|r| r.man != man);
     w.ground.week.roads.push(row);
@@ -857,6 +914,22 @@ fn letter(w: &World, prog: usize, monday: Date, old_board: Option<&Vec<u32>>, bo
         .collect();
     if !rows.is_empty() {
         lines.push(format!("The plan: {}.", rows.join(", ")));
+    }
+    // A metro trip gets its own line (national recruiting NR1): "Hudson:
+    // Houston, three days in May. 22 of last year's FBS signees came from
+    // there; we're Known with two head coaches."
+    let mut signees: Option<Vec<u32>> = None;
+    for r in w.ground.week.roads.iter().filter(|r| r.trip) {
+        let first = monday.add(r.days.trailing_zeros() as i32);
+        let n = signees.get_or_insert_with(|| crate::world::ground::staff::pull::signees(w, prog))[r.area as usize];
+        lines.push(format!(
+            "{}: {}, {} days in {}. {}.",
+            last_name(w, r.man),
+            areas::area(r.area).name,
+            crate::world::folk::count_words(r.days.count_ones() as usize),
+            crate::calendar::month_name(first.month()),
+            crate::text::upper_first(&trip_words(w, prog, r.area, n))
+        ));
     }
     let yours: Vec<String> = w
         .ground
