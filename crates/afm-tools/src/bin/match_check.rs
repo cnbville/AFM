@@ -9173,8 +9173,8 @@ fn run_diag(
     let mut team_ypc: Vec<f64> = Vec::new();
     // Each team's backs' runs over every game (engine gaps item 25), on
     // offense and against its defense: [runs, yards, yards², before contact,
-    // before contact²].
-    let mut team_all = std::collections::BTreeMap::<usize, [[f64; 5]; 2]>::new();
+    // before contact², after contact, after contact²].
+    let mut team_all = std::collections::BTreeMap::<usize, [[f64; 7]; 2]>::new();
     // And by the call's side on offense: [inside runs, yards, outside, yards].
     let mut team_dir = std::collections::BTreeMap::<usize, [f64; 4]>::new();
     use afm_engine::positions::Position as P;
@@ -9187,7 +9187,20 @@ fn run_diag(
     let mut box_sit = [[[0.0f64; 3]; 5]; 5];
     // Each back's carries in blocks of 204 (a real 120+ carry season's mean):
     // the spread of yards a carry across blocks, all and within one back.
-    let mut per_back = std::collections::HashMap::<u32, (f64, f64, f64)>::new();
+    let mut per_back = std::collections::HashMap::<u32, [f64; 4]>::new();
+    // The same blocks' broken tackles a carry, and each club's backs over
+    // every game ([carries, before contact, yards, broken tackles]), and
+    // the yards after contact by where contact came (before contact under
+    // -2, -1, 0, 1, 2, 3, 5, 8 and past: [runs, after contact, broken
+    // tackles, two men in, after contact²]).
+    let mut brk_blocks: Vec<(u32, f64)> = Vec::new();
+    let mut mates = std::collections::BTreeMap::<(usize, u32), [f64; 4]>::new();
+    let mut yac_at = [[0.0f64; 5]; 9];
+    // Each back's games ([carries, before contact, yards, broken tackles]),
+    // for the slopes of after contact on before contact and on broken
+    // tackles within one back (real, PFR by week 2018-25, backs' 100+ carry
+    // seasons, games of 5+ carries: -0.009 and 4.19).
+    let mut back_games = std::collections::BTreeMap::<(u32, usize), [f64; 4]>::new();
     let mut blocks: Vec<(u32, f64)> = Vec::new();
     // The same blocks' yards before contact a carry (scheme-fit item 7):
     // real backs' seasons have a true spread of 0.36 (PFR 2018-25), mostly
@@ -9241,6 +9254,9 @@ fn run_diag(
                 x[2] += p.yards * p.yards;
                 x[3] += p.before_contact;
                 x[4] += p.before_contact * p.before_contact;
+                let yac = p.yards - p.before_contact;
+                x[5] += yac;
+                x[6] += yac * yac;
             }
             let bx = (p.box_count as usize).clamp(5, 9) - 5;
             let diff = (p.score[0] - p.score[1]).abs();
@@ -9270,15 +9286,36 @@ fn run_diag(
                     bt_blocks.push((c, e.1 / e.0));
                     *e = (0.0, 0.0);
                 }
+                let brk = p.missed_tackles.iter().filter(|m| m.1 == c).count() as f64;
                 let e = per_back.entry(c).or_default();
-                e.0 += 1.0;
-                e.1 += p.yards;
-                e.2 += p.before_contact;
-                if e.0 >= 204.0 {
-                    blocks.push((c, e.1 / e.0));
-                    ybc_blocks.push((c, e.2 / e.0));
-                    *e = (0.0, 0.0, 0.0);
+                e[0] += 1.0;
+                e[1] += p.yards;
+                e[2] += p.before_contact;
+                e[3] += brk;
+                if e[0] >= 204.0 {
+                    blocks.push((c, e[1] / e[0]));
+                    ybc_blocks.push((c, e[2] / e[0]));
+                    brk_blocks.push((c, e[3] / e[0]));
+                    *e = [0.0; 4];
                 }
+                let bg = back_games.entry((c, gi)).or_default();
+                bg[0] += 1.0;
+                bg[1] += p.before_contact;
+                bg[2] += p.yards;
+                bg[3] += brk;
+                let m = mates.entry((team, c)).or_default();
+                m[0] += 1.0;
+                m[1] += p.before_contact;
+                m[2] += p.yards;
+                m[3] += brk;
+                let at = [-2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 5.0, 8.0].iter().filter(|&&x| p.before_contact >= x).count();
+                let yac = p.yards - p.before_contact;
+                let y = &mut yac_at[at];
+                y[0] += 1.0;
+                y[1] += yac;
+                y[2] += brk;
+                y[3] += f64::from(u8::from(p.tacklers.len() >= 2));
+                y[4] += yac * yac;
             }
             // The first tackler's run blocks on record (scheme-fit item 7,
             // the audit's count): one he never shed (still on it at the
@@ -9496,6 +9533,156 @@ fn run_diag(
     println!(
         "  backs' 204-carry blocks, after contact: lasting spread {yac_true:.3}, consecutive r {yac_r:.3} (real true spread 0.263; yards a carry 0.402)"
     );
+    // The lasting link between two parts: one block's first part against
+    // the next block's second and the other way round (a block's own split
+    // shares its noise). Real (PFR by week 2018-25, backs' 100+ carry
+    // seasons split by alternate games): before and after contact -0.21
+    // (-0.13 at 150+), broken tackles and after contact +0.81 at 12.4
+    // yards a broken tackle a carry, broken tackles' lasting sd 0.018.
+    let link = |a: &[(u32, f64)], b: &[(u32, f64)]| {
+        let (mut xs, mut ys) = (Vec::new(), Vec::new());
+        for id in &ids {
+            let va: Vec<f64> = a.iter().filter(|x| x.0 == *id).map(|x| x.1).collect();
+            let vb: Vec<f64> = b.iter().filter(|x| x.0 == *id).map(|x| x.1).collect();
+            for k in 1..va.len().min(vb.len()) {
+                xs.push(va[k - 1]);
+                ys.push(vb[k]);
+                xs.push(va[k]);
+                ys.push(vb[k - 1]);
+            }
+        }
+        let k = xs.len().max(2) as f64;
+        let mx = xs.iter().sum::<f64>() / k;
+        let my = ys.iter().sum::<f64>() / k;
+        xs.iter().zip(&ys).map(|(x, y)| (x - mx) * (y - my)).sum::<f64>() / (k - 1.0)
+    };
+    let (brk_true, brk_r, _) = lasting(&brk_blocks);
+    let c_ba = link(&ybc_blocks, &yac_blocks);
+    let c_ka = link(&brk_blocks, &yac_blocks);
+    println!(
+        "  backs' blocks, the lasting link: before and after contact cov {c_ba:+.4}, corr {:+.3} (real -0.21); broken tackles a carry lasting sd {brk_true:.4} (real 0.018), consecutive r {brk_r:.3}, corr with after contact {:+.3} (real +0.81) at {:.1} yards a broken tackle a carry (real 12.4)",
+        c_ba / (ybc_true * yac_true).max(1e-9),
+        c_ka / (brk_true * yac_true).max(1e-9),
+        c_ka / (brk_true * brk_true).max(1e-9)
+    );
+    // The body (real, the same halves: a back's weight, sd 12.1 lb, moves
+    // before contact -0.128 and after contact +0.051 a carry per 10 lb, and
+    // with weight held the lasting link is -0.13, cov -0.0109).
+    {
+        let wt_of: std::collections::HashMap<u32, f64> =
+            teams.iter().flat_map(|t| t.players.iter().map(|p| (p.id, p.weight))).collect();
+        let w: Vec<f64> = ybc_blocks.iter().map(|b| wt_of.get(&b.0).copied().unwrap_or(215.0)).collect();
+        let k = w.len().max(2) as f64;
+        let mw = w.iter().sum::<f64>() / k;
+        let vw = w.iter().map(|x| (x - mw).powi(2)).sum::<f64>() / (k - 1.0);
+        let slope = |bl: &[(u32, f64)]| {
+            let m = bl.iter().map(|b| b.1).sum::<f64>() / k;
+            bl.iter().zip(&w).map(|(b, x)| (x - mw) * (b.1 - m)).sum::<f64>() / (k - 1.0) / vw.max(1e-9)
+        };
+        let (sb, sa) = (slope(&ybc_blocks), slope(&yac_blocks));
+        let held = |bl: &[(u32, f64)], s: f64| -> Vec<(u32, f64)> {
+            bl.iter().zip(&w).map(|(b, x)| (b.0, b.1 - s * (x - mw))).collect()
+        };
+        let (hb, ha) = (held(&ybc_blocks, sb), held(&yac_blocks, sa));
+        let (hb_true, _, _) = lasting(&hb);
+        let (ha_true, _, _) = lasting(&ha);
+        let c = link(&hb, &ha);
+        println!(
+            "  the body: weight sd {:.1} lb, a carry per 10 lb before contact {:+.3} (real -0.128), after contact {:+.3} (real +0.051); weight held, the lasting link cov {c:+.4}, corr {:+.3} (real -0.0109, -0.13)",
+            vw.sqrt(),
+            10.0 * sb,
+            10.0 * sa,
+            c / (hb_true * ha_true).max(1e-9)
+        );
+    }
+    // Teammates (real, backs' 40+ carry seasons with a mate: his after
+    // contact against his mates' before -0.09, his before against theirs
+    // +0.20, his after against theirs +0.21).
+    {
+        let mut rows = Vec::new();
+        let teams_seen: std::collections::BTreeSet<usize> = mates.keys().map(|k| k.0).collect();
+        for t in teams_seen {
+            let backs: Vec<(u32, [f64; 4])> =
+                mates.iter().filter(|(k, v)| k.0 == t && v[0] >= 100.0).map(|(k, v)| (k.1, *v)).collect();
+            for (id, v) in &backs {
+                let o: Vec<&[f64; 4]> = backs.iter().filter(|b| b.0 != *id).map(|b| &b.1).collect();
+                let oc: f64 = o.iter().map(|x| x[0]).sum();
+                if oc < 100.0 {
+                    continue;
+                }
+                let ob = o.iter().map(|x| x[1]).sum::<f64>() / oc;
+                let oa = o.iter().map(|x| x[2] - x[1]).sum::<f64>() / oc;
+                rows.push([v[1] / v[0], (v[2] - v[1]) / v[0], ob, oa]);
+            }
+        }
+        // Each row: [his before contact, his after, his mates' before, theirs after].
+        let corr = |a: usize, b: usize| {
+            let v: Vec<(f64, f64)> = rows.iter().map(|r: &[f64; 4]| (r[a], r[b])).collect();
+            let k = v.len().max(2) as f64;
+            let mx = v.iter().map(|x| x.0).sum::<f64>() / k;
+            let my = v.iter().map(|x| x.1).sum::<f64>() / k;
+            let c: f64 = v.iter().map(|x| (x.0 - mx) * (x.1 - my)).sum();
+            let vx: f64 = v.iter().map(|x| (x.0 - mx).powi(2)).sum();
+            let vy: f64 = v.iter().map(|x| (x.1 - my).powi(2)).sum();
+            c / (vx * vy).sqrt().max(1e-9)
+        };
+        println!(
+            "  teammates ({} backs with 100+ carries and a mate): his after contact against his mates' before contact {:+.3} (real -0.09), before against before {:+.3} (+0.20), after against after {:+.3} (+0.21)",
+            rows.len(),
+            corr(1, 2),
+            corr(0, 2),
+            corr(1, 3)
+        );
+    }
+    {
+        // Within one back, game by game: after contact a carry on before
+        // contact a carry, each game weighted by its carries.
+        let mut tot = std::collections::BTreeMap::<u32, [f64; 4]>::new();
+        for ((c, _), v) in &back_games {
+            let t = tot.entry(*c).or_default();
+            for (a, b) in t.iter_mut().zip(v) {
+                *a += b;
+            }
+        }
+        let (mut sxx, mut sxy, mut skk, mut sky) = (0.0, 0.0, 0.0, 0.0);
+        for ((c, _), v) in back_games.iter().filter(|(_, v)| v[0] >= 5.0) {
+            let t = tot[c];
+            if t[0] < 100.0 {
+                continue;
+            }
+            let x = v[1] / v[0] - t[1] / t[0];
+            let y = (v[2] - v[1]) / v[0] - (t[2] - t[1]) / t[0];
+            let k = v[3] / v[0] - t[3] / t[0];
+            sxx += v[0] * x * x;
+            sxy += v[0] * x * y;
+            skk += v[0] * k * k;
+            sky += v[0] * k * y;
+        }
+        println!(
+            "  within one back, game by game: after contact {:+.3} a yard before contact (real -0.009), {:+.2} a broken tackle (real 4.19)",
+            sxy / sxx.max(1e-9),
+            sky / skk.max(1e-9)
+        );
+    }
+    let cells: Vec<String> = ["<-2", "-2", "-1", "0", "1", "2", "3", "5", "8+"]
+        .iter()
+        .zip(&yac_at)
+        .map(|(l, y)| {
+            let k = y[0].max(1.0);
+            format!(
+                "{l}:{:.3}/{:.2}/{:.3}/{:.2}/{:.2}",
+                y[0] / n.max(1.0),
+                y[1] / k,
+                y[2] / k,
+                y[3] / k,
+                (y[4] / k - (y[1] / k).powi(2)).max(0.0).sqrt()
+            )
+        })
+        .collect();
+    println!(
+        "  after contact by where contact came (yards before contact: share/after contact/broken tackles/two men in/after contact sd): {}",
+        cells.join(" ")
+    );
     println!(
         "  backs' 204-carry blocks, before contact: mean {:.2}, sd {:.3}, consecutive r {ybc_r:.3} ({ybc_n} pairs), lasting spread {ybc_true:.3} (real true spread 0.36); yards a carry lasting spread {ypc_true:.3}",
         ybc.iter().sum::<f64>() / ybc.len().max(1) as f64,
@@ -9512,7 +9699,7 @@ fn run_diag(
     // taken out, on offense and on defense, yards a carry and before contact.
     for (k, side) in ["offense", "defense"].into_iter().enumerate() {
         let mut parts = Vec::new();
-        for (m, q, what) in [(1usize, 2usize, "ypc"), (3, 4, "before contact")] {
+        for (m, q, what) in [(1usize, 2usize, "ypc"), (3, 4, "before contact"), (5, 6, "after contact")] {
             let rows: Vec<(f64, f64)> = team_all
                 .values()
                 .map(|x| {
@@ -9526,7 +9713,14 @@ fn run_diag(
             let raw = sd(&means);
             parts.push(format!("{what} sd {raw:.3}, lasting {:.3}", (raw * raw - noise).max(0.0).sqrt()));
         }
-        println!("  teams' backs' runs over every game, {side}: {}", parts.join(" | "));
+        // Real team seasons' lasting parts (PFR by week 2018-25, split by
+        // alternate games, 100+ carries each half): offense before contact
+        // 0.27, after 0.23; defense 0.25 and 0.17.
+        let real = if k == 0 { "real 0.27 and 0.23" } else { "real 0.25 and 0.17" };
+        println!(
+            "  teams' backs' runs over every game, {side}: {} (before and after contact, {real})",
+            parts.join(" | ")
+        );
     }
     let list: Vec<String> = team_all.iter().map(|(t, x)| format!("{t}:{:.2}", x[0][1] / x[0][0].max(1.0))).collect();
     println!("  teams' backs' ypc on offense: {}", list.join(" "));

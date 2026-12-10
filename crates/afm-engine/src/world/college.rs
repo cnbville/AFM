@@ -186,6 +186,11 @@ pub(crate) struct CollegeSeason {
     /// National champions by division (FBS, FCS, D2, JUCO).
     pub champions: [Option<usize>; DIVISION_COUNT],
     pub finished: bool,
+    /// The morning the season was counted against everyone's eligibility
+    /// (`settle_eligibility`): once, on its eligibility day or on the first
+    /// morning of a career that starts before it (minor bug 426).
+    #[serde(default)]
+    pub settled: Option<Date>,
     /// Regular-season wins and losses already credited to head coaches.
     pub credited: Vec<(u32, u32)>,
     /// Titles already credited to a head coach who left before the season
@@ -310,6 +315,7 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         brackets: Vec::new(),
         champions: [None; DIVISION_COUNT],
         finished: false,
+        settled: None,
         credited: vec![(0, 0); np],
         title_credited: Vec::new(),
         awards: Vec::new(),
@@ -3742,6 +3748,9 @@ pub(crate) fn real_role(started: u32, played: u32, team_games: u32, share: f64) 
 pub(crate) fn settle_eligibility(w: &mut World) {
     use super::eligibility as el;
     let Some(cs) = w.college.as_ref() else { return };
+    if cs.settled.is_some() {
+        return;
+    }
     let season = cs.year;
     let four = w.rules.four_game_redshirt;
     let on_engine = cs.on_engine;
@@ -3861,6 +3870,29 @@ pub(crate) fn settle_eligibility(w: &mut World) {
     w.log.four_game_redshirts += kept;
     w.log.medical_hardships += hardships;
     w.log.sixth_years += sixth;
+    let today = w.today;
+    if let Some(cs) = w.college.as_mut() {
+        cs.settled = Some(today);
+    }
+}
+
+/// A career whose first morning falls in a season's winter before its
+/// eligibility day (the Jan 1 start, the day before the January window)
+/// settles the season that morning, so the first week reads next season's
+/// classes, as the window does a day later (minor bug 426, Cain
+/// 2026-12-09: "it's too confusing to postpone this to 2nd of january if
+/// we already have to make vital decisions on the first days"). The same
+/// count the world makes on the eligibility day, a day early: a game
+/// played on January 1 no longer counts toward a redshirt's four (before
+/// 2026; from 2026 Division I counts every year on a roster and the games
+/// change nothing), as the playoff's later games already don't.
+pub(crate) fn settle_for_new_career(w: &mut World) {
+    let Some(cs) = w.college.as_ref() else { return };
+    let day = crate::calendar::anchors::eligibility_day(cs.year);
+    if cs.settled.is_some() || w.today.year() <= cs.year || w.today >= day {
+        return;
+    }
+    settle_eligibility(w);
 }
 
 /// A camp redshirt who got into games (F1): his season row counts them.
