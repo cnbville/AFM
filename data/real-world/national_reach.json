@@ -1,5 +1,5 @@
 {
- "source": "sportsdataverse cfb_recruits (247Sports composite stars and grades) matched by name to cfbfastR-data rosters (hometown latitude and longitude); nflverse draft_picks. Campus places: hs_towns.csv and world/geo.rs.",
+ "source": "sportsdataverse cfb_recruits (stars and grades; the release rates.json counts as ESPN's) matched by name to cfbfastR-data rosters (hometown latitude and longitude); nflverse draft_picks. Campus places: hs_towns.csv and world/geo.rs.",
  "classes": "2021-2025",
  "match_rate": {
   "2021": 0.786,

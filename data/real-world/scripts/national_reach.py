@@ -3,9 +3,10 @@ low-rated kids who are drafted later. The real side of the world measure for nat
 recruiting's NR15 and the developer's loop's DL6 (docs/design/national-recruiting.md, NR15;
 docs/design/developer-loop.md, DL6); `tools/national/read.py` sets a world against it.
 
-Signees: rated signees by class and signing school (sportsdataverse cfb_recruits: 247Sports
-composite stars and grades, high school and junior college, no hometown), each matched by name
-to his signing school's roster in his
+Signees: rated signees by class and signing school (sportsdataverse cfb_recruits: stars and
+grades, high school and junior college, no hometown; the release whose star counts rates.json
+reads as ESPN's and the world's star tiers follow), each matched by name to his signing school's
+roster in his
 class's season or the next (cfbfastR-data rosters/csv: ESPN rosters with each player's
 hometown and its latitude and longitude). A campus's place is the world's own: the towns
 table (hs_towns.csv) and the engine's campus list (crates/afm-engine/src/world/geo.rs,
@@ -195,7 +196,7 @@ def group(r):
 
 sg["group"] = [group(r) for r in sg.itertuples()]
 out = dict(
-    source="sportsdataverse cfb_recruits (247Sports composite stars and grades) matched by name to cfbfastR-data rosters "
+    source="sportsdataverse cfb_recruits (stars and grades; the release rates.json counts as ESPN's) matched by name to cfbfastR-data rosters "
            "(hometown latitude and longitude); nflverse draft_picks. Campus places: hs_towns.csv and world/geo.rs.",
     classes="2021-2025", match_rate=match,
     tier_rule="FBS programs by their classes 2021-2025: each class's best 15 grades averaged (a missing place 70), averaged",
