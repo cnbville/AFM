@@ -145,6 +145,9 @@ fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
             kids.push((p, i));
         }
     }
+    // A standing on the 1-20 scale (the test coach's 60 is off it).
+    let me = w.career.as_ref().unwrap().coach;
+    w.coaches[me].reputation = 15.0;
     let rep0 = w.your_coach().unwrap().reputation;
     for (k, &(p, i)) in kids.iter().enumerate() {
         let code = if k < 20 { 152 } else { 153 };

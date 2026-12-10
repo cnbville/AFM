@@ -3815,7 +3815,9 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
     for i in 0..n {
         let t = &results[i];
         let win = if t.games() > 0 { t.win_pct() } else { 0.5 };
-        let hc_rep = w.programs[i].head_coach.map_or(8.0, |c| w.coaches[c].reputation);
+        // As his program's own level sees him (its prestige already reads
+        // the level's place; coach standing reads the résumé).
+        let hc_rep = w.programs[i].head_coach.map_or(8.0, |c| standing_at(w, c, Employer::College(i)));
         let mut rng = w.rng.fork();
         let recording = w.recording;
         let past = year < w.options.start_year;
@@ -3915,7 +3917,8 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
     for i in 0..n {
         let t = &results[i];
         let win = if t.games() > 0 { t.win_pct() } else { 0.5 };
-        let hc_rep = w.programs[i].head_coach.map_or(8.0, |c| w.coaches[c].reputation);
+        // Ranked within his division, as its level sees him.
+        let hc_rep = w.programs[i].head_coach.map_or(8.0, |c| standing_at(w, c, Employer::College(i)));
         // The head coach's own record counts in his school's pitch
         // (program fortunes item 2, Cain 2026-11-24): the picks his staffs
         // developed and his wins above his rosters, wherever he coached.
