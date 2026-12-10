@@ -46,6 +46,7 @@ with cy as (select y.year, y._parent prog, (select sum(j.value) from json_each(y
 with ny as (select y.year, (select sum(j.value) from json_each(y.l) j where j.key < 10) rev, (select sum(j.value) from json_each(y.l) j where j.key >= 10) cost, json_extract(y.l,'$[10]') + json_extract(y.l,'$[11]') pay from finance__nfl__years y) select year, count(*) n, round(avg(rev)/1e6,1) rev_m, round(avg(cost)/1e6,1) cost_m, round(100.0*sum(pay)/sum(rev),1) player_share from ny where year >= 2015 group by year order by year
 -- Q23 news kinds
 select kind, count(*) n, min(year) first, max(year) last from news group by kind order by n desc
--- Q24 this year's NFL office lines kept in the calendar (GM changes, owners)
-select count(*) n, min(date(when__date*86400,'unixepoch')) first, max(date(when__date*86400,'unixepoch')) last from calendar__events
-select date(when__date*86400,'unixepoch') d, substr(text,1,140) text from calendar__events where text like '%general manager%' or text like '%hands control%' or text like '%approve the sale%' or text like '%passes to%' or text like '%estate%' order by 1 limit 60
+-- Q24 the calendar events table
+select group_concat(name, ', ') from pragma_table_info('calendar__events')
+select * from calendar__events limit 2
+select name from sqlite_master where type = 'table' and name like 'calendar%' and name not like '%refs' order by 1
