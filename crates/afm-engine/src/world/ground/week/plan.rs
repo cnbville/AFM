@@ -347,6 +347,36 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
         let nb = b.1.first().map_or(0.0, |&x| need[x as usize]);
         nb.total_cmp(&na).then(a.0.cmp(&b.0))
     });
+    // The national power schools (NR2): in the spring, a stop your men
+    // haven't made in six weeks takes a free man for a day at that one
+    // school, the man whose map holds its state first, else the one the
+    // board needs least.
+    let mut power_men: Vec<usize> = Vec::new();
+    if win == Window::Spring && w.ground.staff.program == Some(prog as u32) {
+        for &h in &w.ground.staff.proposal.powers {
+            let h = h as usize;
+            let Some(s) = w.high_schools.get(h) else { continue };
+            let a = s.ground_area;
+            if picks.iter().any(|p| p.1 == a)
+                || crate::world::ground::staff::worked_last(w, a)
+                    .is_some_and(|d| d.days_to(monday) < crate::world::ground::power::STOP_GAP)
+            {
+                continue;
+            }
+            let k = rest
+                .iter()
+                .position(|(_, mine)| mine.iter().any(|&x| areas::area(x).state == s.state))
+                .or_else(|| rest.len().checked_sub(1));
+            let Some(k) = k else { break };
+            let (man, _) = rest.remove(k);
+            let kids = crate::world::ground::power::prospects(w, prog, h);
+            let why =
+                format!("A day at {}: {}", w.school_name(h), crate::world::ground::power::crowd_words(w, prog, h));
+            picks.push((man, a, f64::MAX / 8.0, why, vec![h as u32]));
+            kids_of.insert(man, kids);
+            power_men.push(man);
+        }
+    }
     let mut all: Vec<u16> = (0..need.len() as u16).filter(|&a| need[a as usize] > 0.0).collect();
     all.sort_by(|a, b| need[*b as usize].total_cmp(&need[*a as usize]).then(a.cmp(b)));
     // A metro trip (national recruiting NR1): in the spring, a man whose
@@ -427,6 +457,11 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
         if trip && take.len() < 2 {
             continue;
         }
+        // A national school is one day (NR2).
+        let power = power_men.contains(&man);
+        if power {
+            take.truncate(1);
+        }
         let mut days = 0u8;
         for &k in &take {
             days |= 1 << k;
@@ -435,7 +470,18 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
         }
         if days != 0 {
             let kids = kids_of.remove(&man).unwrap_or_default().into_iter().map(|i| w.people[i].player.id).collect();
-            rows.push(Road { man: man as u32, area, days, flight: t.flight(), why, yours: false, focus, kids, trip });
+            rows.push(Road {
+                man: man as u32,
+                area,
+                days,
+                flight: t.flight(),
+                why,
+                yours: false,
+                focus,
+                kids,
+                trip,
+                power,
+            });
         }
     }
     rows
@@ -717,6 +763,7 @@ pub fn set_road(w: &mut World, man: u32, area: u16, days: &[u32]) -> Result<Stri
         focus: Vec::new(),
         kids: Vec::new(),
         trip: false,
+        power: false,
     };
     w.ground.week.roads.retain(|r| r.man != man);
     w.ground.week.roads.push(row);
@@ -929,6 +976,20 @@ fn letter(w: &World, prog: usize, monday: Date, old_board: Option<&Vec<u32>>, bo
             crate::world::folk::count_words(r.days.count_ones() as usize),
             crate::calendar::month_name(first.month()),
             crate::text::upper_first(&trip_words(w, prog, r.area, n))
+        ));
+    }
+    // A day at a national school gets its own line (NR2): "Hudson: IMG
+    // Academy, a day in April. Coach Smith knows 31 programs, us among
+    // them."
+    for r in w.ground.week.roads.iter().filter(|r| r.power) {
+        let first = monday.add(r.days.trailing_zeros() as i32);
+        let Some(&h) = r.focus.first() else { continue };
+        lines.push(format!(
+            "{}: {}, a day in {}. {}.",
+            last_name(w, r.man),
+            w.school_name(h as usize),
+            crate::calendar::month_name(first.month()),
+            crate::world::ground::power::crowd_words(w, prog, h as usize)
         ));
     }
     let yours: Vec<String> = w

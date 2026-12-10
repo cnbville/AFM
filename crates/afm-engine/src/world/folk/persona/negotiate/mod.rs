@@ -34,6 +34,7 @@ pub mod acts;
 pub mod contract;
 pub mod day;
 pub mod knows;
+pub mod leverage;
 pub mod points;
 pub mod rush;
 pub mod trade;

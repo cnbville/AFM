@@ -591,7 +591,7 @@ pub struct Odds {
     /// A place in its level's playoff field (the BCS era's title game).
     pub playoff: f64,
     /// A first-round bye (the NFL's top seed; the twelve-team playoff's top
-    /// four).
+    /// four, the 24-team playoff's top eight from 2027).
     pub bye: f64,
     /// A winning record or better (high school).
     pub winning: f64,
@@ -813,6 +813,13 @@ fn college_field(
             };
             if n < 12 {
                 return (pool.iter().copied().take(n).collect(), Vec::new());
+            }
+            // The 24-team playoff (2027 on): the Power 4 champions and the
+            // best Group of 6 champion, seeded straight, byes for 1-8.
+            if rules.cfb_postseason == CfbPostseason::TwentyFourTeam {
+                let field = super::college::playoff_field(&pool, n, |k| champs.contains(&k), conf);
+                let byes = field.iter().copied().take(rules.cfb_postseason.byes()).collect();
+                return (field, byes);
             }
             let champs5: Vec<usize> = pool.iter().copied().filter(|k| champs.contains(k)).take(5).collect();
             let mut field = champs5.clone();

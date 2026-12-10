@@ -249,6 +249,14 @@ fn stand_in(card: &super::EarCard) -> Value {
     if line.contains("bench") {
         acts.push(act("decision", "benched", "none", ""));
     }
+    // A promise on a fact the game doesn't keep (custom promises lane PW2):
+    // "Heard as" names what's missing.
+    if line.contains("jersey") {
+        let mut a = act("promise", "fact", "none", "");
+        a["fact"] = json!({ "key": "no_fact", "arg": "", "mark": "is", "number": null, "times": false,
+            "seasons": 0, "side": "none", "written": false, "missing": "his jersey number" });
+        acts.push(a);
+    }
     // The manner (coach voice): a "!" or capitals is hot, a curse
     // profane, and a curse with "you" in it aimed at the man.
     let swore = ["fuck", "shit", "damn", "hell"].iter().any(|x| line.contains(x));
@@ -825,6 +833,10 @@ mod recruit_tests;
 mod future_tests;
 
 #[cfg(test)]
+#[path = "fact_tests.rs"]
+mod fact_tests;
+
+#[cfg(test)]
 #[path = "stay_tests.rs"]
 mod stay_tests;
 
@@ -895,3 +907,7 @@ mod leverage_tests;
 #[cfg(test)]
 #[path = "leverage_player_tests.rs"]
 mod leverage_player_tests;
+
+#[cfg(test)]
+#[path = "leverage_recruit_tests.rs"]
+mod leverage_recruit_tests;

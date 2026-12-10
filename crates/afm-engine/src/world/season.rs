@@ -32,7 +32,15 @@ pub(crate) struct TeamResult {
     pub expected: f64,
     pub strength: f64,
     pub preseason: f64,
+    /// The conference title, shared by co-champions in a league without a
+    /// title game (the Big Ten's three in 2010, every Power 4 league's ties
+    /// from 2027).
     pub conference_title: bool,
+    /// The league's one champion for the postseason: the title game's
+    /// winner, else the winner of the league's tiebreaks among the
+    /// co-champions (it takes the automatic bid).
+    #[serde(default)]
+    pub auto_bid: bool,
     pub national_title: bool,
     pub state_title: bool,
     /// Off-field incidents on the roster this season.
