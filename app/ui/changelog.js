@@ -17,6 +17,39 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.891", date: "10 Dec", title: "NFL front offices hear their coaches before free agency (logic lane L4) and 2 more",
+    notes: [
+      "Running backs now win their fights after contact on their own legs, balance and power. A tough back breaks tackles week after week, whoever blocks for him.",
+      "A back's yards after first contact now depend on his own leg drive, balance, strength and elusiveness as much as on the tackler's skill.",
+      "Backs who break tackles keep breaking them from game to game, as real ones do.",
+      "Receivers and returners fight the same way after the catch, so a strong, balanced receiver gains more after it.",
+      "The people on your ground now tell you about the kid who will be good, not only the kid who is good today, and they tell you why.",
+      "A high school coach, trainer or 7v7 man can put a raw kid on his list for what he'll become, and says why: he grew two inches, his frame will carry more, he barely played, he's new to the spot, he runs track.",
+    ],
+  },
+  {
+    v: "0.2.888", date: "10 Dec", title: "Minor bugs 425 and 426: a new career's first morning and 11 more",
+    notes: [
+      "The people in your building are now people you can stop for: a quick word with a player where you are costs none of your week's talk hours and slowly builds the bond.",
+      "Stopping for a moment at a stop opens a short talk on the spot, up to four lines, at no talk hour.",
+      "A check-in counts toward his bond, and showing up when something hard happened to him counts as being there.",
+      "A word about class can lift a struggling student's grades a little each term.",
+      "Players close to you drop by your office just to talk, and a player you keep walking past while you stop for his teammates slowly loses trust.",
+      "NFL front offices now listen to their coaches at the cutdown, so who makes the 53 reflects what the position coaches see, not only the GM's desk.",
+    ],
+  },
+  {
+    v: "0.2.875", date: "10 Dec", title: "Refit the race odds for FBS quarterbacks and defensive backs (engine gaps item 28) and 4 more",
+    notes: [
+      "Press conferences, the boss's meetings and the parents' night now answer the question you were actually asked, across thousands more questions.",
+      "Reporters ask about the whole range again: the play calling, the depth behind a hurt player, the staff, the young players, the officials and more.",
+      "Each answer on offer speaks to that question, and still keeps its usual effect.",
+      "Injury, trouble and midseason answers still state the real facts first, then answer the question.",
+      "The boss's season review and goals meeting answer his actual question too.",
+      "College backups and rotation players are now paid like real Power 4 programs pay them, so your revenue share spreads across the roster the way it does in real life.",
+    ],
+  },
+  {
     v: "0.2.870", date: "10 Dec", title: "A pressed button shows the game is working on it (UI lane L6) and 12 more",
     notes: [
       "High school players now change schools the way real ones do, so rosters shift every year and you can win or lose a kid in the summer.",

@@ -280,6 +280,8 @@ Each lane in its own thread.
 
 WA4 and WA5 can run beside WA2 and WA3.
 
+Leverage (decisions section 45, `docs/design/leverage.md`, lane LV1 built 2026-12-10): the weighing reads each person's leverage once his kind has a read. A challenge on a man's work that his own numbers back is already the game's call (`How::Pressed`, "it hit home", no trust lost); WA4 and WA5 weigh the rest of the line beside it, and the LV lanes fill each kind's read.
+
 ## 10. Every size (proposed, not confirmed)
 
 | Size | Value | Item |

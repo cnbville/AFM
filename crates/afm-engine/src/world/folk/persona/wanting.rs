@@ -167,9 +167,17 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
                 out.push((WantKind::Winning, 0.15));
             }
             _ => {
-                out.push((WantKind::Career, 0.3 + 0.2 * z(m.ambition)));
-                out.push((WantKind::Money, 0.15 + 0.15 * z(m.greed)));
-                out.push((WantKind::Scheme, 0.15 + 0.1 * z(m.ego)));
+                // While his job is on the line his career, money and say
+                // weigh less the weaker his hand (leverage lane LV1). Read
+                // only for a holdover: everyone else's wants are untouched.
+                let k = if kind == Kind::Staff && super::talk::stakes::holdover(w, c).is_some() {
+                    super::talk::leverage::read(w, None, him).map_or(1.0, |l| l.wants_share())
+                } else {
+                    1.0
+                };
+                out.push((WantKind::Career, k * (0.3 + 0.2 * z(m.ambition))));
+                out.push((WantKind::Money, k * (0.15 + 0.15 * z(m.greed))));
+                out.push((WantKind::Scheme, k * (0.15 + 0.1 * z(m.ego))));
                 out.push((WantKind::Winning, 0.2));
                 out.push((WantKind::Loyalty, 0.1 + 0.1 * z(m.loyalty)));
                 out.push((WantKind::Family, 0.08));

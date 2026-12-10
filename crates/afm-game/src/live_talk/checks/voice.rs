@@ -104,6 +104,8 @@ impl SetVoice {
             known_you: self.known_you.clone(),
             standing: Vec::new(),
             stakes: self.stakes.clone(),
+            leverage: Vec::new(),
+            respect: String::new(),
             room: self.room.clone(),
             swears: self.swears,
             care: self.care,

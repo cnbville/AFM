@@ -28,6 +28,7 @@ pub mod channels;
 pub mod feel;
 pub mod hits;
 pub mod items;
+pub mod leverage;
 pub mod own_game;
 pub mod stakes;
 pub mod standing;
@@ -284,6 +285,12 @@ impl Resolving for Conversation<'_> {
         let wants = self.parts.wanting.wants(w, him);
         let s = scene(w, self.said.scene);
         let facet = s.map_or(Facet::Other, Facet::of);
+        // What he holds (leverage lane LV1): a challenge on his work that
+        // his own numbers back is fair, not a jab (`leverage::judge`). The
+        // ear's reading is kept as the ear heard it.
+        let lev = leverage::read(w, s, him);
+        let judged: Vec<super::ear::Hit> =
+            reading.hits.iter().map(|h| leverage::judge(lev.as_ref(), &wants, h)).collect();
         let mut promise_k = 0usize;
         let mut facts: Vec<Stated> = Vec::new();
         // A recruit's lies he can only check on a later day.
@@ -417,7 +424,7 @@ impl Resolving for Conversation<'_> {
                         said_before(s, &self.said.words),
                         &open,
                         &wants,
-                        &reading.hits,
+                        &judged,
                         &mut t,
                     ) {
                         answered = true;
@@ -439,8 +446,9 @@ impl Resolving for Conversation<'_> {
                         pushed,
                         // How the line itself landed on him: a proud man
                         // shows he minds a question that stung him, not a
-                        // fair one (Cain 2026-11-17).
-                        stung: reading.hits.iter().any(|h| {
+                        // fair one (Cain 2026-11-17), and a challenge his
+                        // own numbers back is a fair one (leverage lane LV1).
+                        stung: judged.iter().any(|h| {
                             h.on == him
                                 && matches!(
                                     h.how,
@@ -924,7 +932,7 @@ impl Resolving for Conversation<'_> {
         let line = open.lines;
         let first = t.hits.len();
         let own_sizes = matches!((facet, s), (Facet::Recruit, Some(_)) | (Facet::HsCall, Some(_)));
-        for h in &reading.hits {
+        for h in &judged {
             if !room.present.iter().any(|p| p.who == h.on) {
                 continue;
             }

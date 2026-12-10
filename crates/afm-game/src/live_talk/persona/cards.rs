@@ -328,7 +328,10 @@ fn settled(w: &World, s: &Scene) -> Vec<String> {
 fn landed(w: &World, him: Them, t: &Turn, wants: &[afm_engine::world::folk::persona::wants::Want]) -> String {
     use afm_engine::world::folk::persona::ear::{How, Item, Landing, Sized};
     let size = |h: &Sized| h.trust + h.mood;
-    let his = |h: &&Sized| h.hit.on == him && h.hit.item != Item::Manner && size(h).abs() > 0.005;
+    // A fair challenge (`How::Pressed`) counts however small its weight.
+    let his = |h: &&Sized| {
+        h.hit.on == him && h.hit.item != Item::Manner && (size(h).abs() > 0.005 || h.hit.how == How::Pressed)
+    };
     let what = |item: &Item| -> String {
         match item {
             Item::Want(k) => talk::want_at(wants, *k)
@@ -356,14 +359,19 @@ fn landed(w: &World, him: Them, t: &Turn, wants: &[afm_engine::world::folk::pers
             How::Insulted => format!("it insults you{on}"),
             How::Doubted => format!("he doubts you{on}"),
             How::Threatened => format!("it feels like a threat{on}"),
+            How::Pressed => format!("he presses you{on}, and your own numbers back him"),
         }
     };
     let mut parts: Vec<String> = Vec::new();
     let hits: Vec<&Sized> = t.hits.iter().filter(his).collect();
-    if let Some(h) = hits.iter().filter(|h| size(h) > 0.0).max_by(|a, b| size(a).total_cmp(&size(b))) {
+    let pressed = |h: &&&Sized| h.hit.how == How::Pressed;
+    if let Some(h) = hits.iter().filter(|h| size(h) > 0.0 && !pressed(h)).max_by(|a, b| size(a).total_cmp(&size(b))) {
         parts.push(say(h));
     }
-    if let Some(h) = hits.iter().filter(|h| size(h) < 0.0).min_by(|a, b| size(a).total_cmp(&size(b))) {
+    if let Some(h) = hits.iter().find(pressed) {
+        parts.push(say(h));
+    }
+    if let Some(h) = hits.iter().filter(|h| size(h) < 0.0 && !pressed(h)).min_by(|a, b| size(a).total_cmp(&size(b))) {
         parts.push(say(h));
     }
     if t.dodged {
@@ -379,6 +387,7 @@ fn landed(w: &World, him: Them, t: &Turn, wants: &[afm_engine::world::folk::pers
         Landing::Spent => "you've heard his pitch for today",
         Landing::Unbacked => "nothing he has backs that up, and you can tell",
         Landing::Covered => "you've heard as much from his school already, so it adds nothing new for you",
+        Landing::Home => "he's right about it, and you know it: you can't argue the numbers, so you own them",
     };
     if !sat.is_empty() {
         parts.push(sat.into());
@@ -454,6 +463,15 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     // his own promises and talks.
     let known_you = if group { talk::between::room(w).join(". ") } else { known_you };
     let mut stakes = talk::stakes::stakes(w, s, him, &wants);
+    // His hand (leverage lane LV1). In front of the room he answers for the
+    // group, so no hand of his own.
+    let leverage = if group {
+        Vec::new()
+    } else {
+        talk::leverage::read(w, Some(s), him)
+            .map(|l| l.card(&afm_engine::world::folk::persona::makeup::makeup(w, him)))
+            .unwrap_or_default()
+    };
     if group {
         stakes.push(
             "You're answering in front of the room, for the group: what the room feels and will do, never your own role, snaps, money or contract"
@@ -552,6 +570,8 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         // situation: no "Where you stand" of the man who speaks.
         standing: if group { Vec::new() } else { talk::standing::words(w, him) },
         stakes,
+        leverage,
+        respect: talk::leverage::respect_words(w, him),
         room: room_words,
         swears,
         care,
@@ -716,8 +736,33 @@ impl VoiceCard {
         );
         put("Where you stand (true, and you know all of it already)", &self.standing.join(". "));
         put("What this talk is to you (play toward it)", &self.stakes.join(". "));
+        if !self.leverage.is_empty() {
+            out.push_str(
+                "Your leverage (true, and you know all of it already: carry yourself by it, never say it as a list):\n",
+            );
+            for x in &self.leverage {
+                out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
+            }
+        }
+        let mut put = |k: &str, v: &str| {
+            let v = v.trim().trim_end_matches('.');
+            if !v.is_empty() {
+                out.push_str(&format!("{k}: {v}.\n"));
+            }
+        };
+        put("Respect", &self.respect);
         put("Also in the room", &self.room.join("; "));
-        put("Language", if self.swears { "you may swear, as you would here" } else { "no swearing here" });
+        // Respect keeps a curse off him (Cain 2026-12-10), unless the
+        // relationship has worn down.
+        let at_him = self.respect.is_empty() || self.respect.starts_with("The relationship has turned nasty");
+        put(
+            "Language",
+            match (self.swears, at_him) {
+                (true, true) => "you may swear, as you would here",
+                (true, false) => "you may swear, as you would here, but never at him",
+                (false, _) => "no swearing here",
+            },
+        );
         if self.care {
             put("Care", "something hard is going on in your life: if it comes up, speak of it with care");
         }
@@ -942,19 +987,29 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     let size = |h: &&afm_engine::world::folk::persona::ear::Sized| h.trust + h.mood;
     // An argument's own point is said above, by its verdict.
     let argued = |k: usize| t.argued.iter().any(|a| a.hit == Some(k));
+    // A fair challenge (leverage lane LV1) is said however little it
+    // weighs on his mood, beside the worst other hit.
+    let pressed = |h: &afm_engine::world::folk::persona::ear::Sized| {
+        h.hit.how == afm_engine::world::folk::persona::ear::How::Pressed
+    };
     let hits: Vec<_> = t
         .hits
         .iter()
         .enumerate()
         .filter(|(k, _)| !argued(*k))
         .map(|(_, h)| h)
-        .filter(|h| h.hit.on == him && (h.trust + h.mood).abs() > 0.005 && !dodge(h) && !manner(h))
+        .filter(|h| h.hit.on == him && ((h.trust + h.mood).abs() > 0.005 || pressed(h)) && !dodge(h) && !manner(h))
         .filter(|h| items::known(w, him, &h.hit.item) && !items::short(w, him, &h.hit.item).is_empty())
         .collect();
-    let best = hits.iter().filter(|h| size(h) > 0.0).max_by(|a, b| size(a).total_cmp(&size(b)));
-    let worst = hits.iter().filter(|h| size(h) < 0.0).min_by(|a, b| size(a).total_cmp(&size(b)));
-    for h in best.into_iter().chain(worst) {
-        let how = format!("{:?}", h.hit.how).to_lowercase();
+    let best = hits.iter().filter(|h| size(h) > 0.0 && !pressed(h)).max_by(|a, b| size(a).total_cmp(&size(b)));
+    let fair = hits.iter().find(|h| pressed(h));
+    let worst = hits.iter().filter(|h| size(h) < 0.0 && !pressed(h)).min_by(|a, b| size(a).total_cmp(&size(b)));
+    for h in best.into_iter().chain(fair).chain(worst) {
+        // A challenge his own numbers back (leverage lane LV1).
+        let how = match h.hit.how {
+            afm_engine::world::folk::persona::ear::How::Pressed => "a fair challenge".to_string(),
+            x => format!("{x:?}").to_lowercase(),
+        };
         parts.push(format!("{how} on {}", items::short(w, him, &h.hit.item)));
     }
     // How it went over, as the game read it (`Turn.landing`: a recruit's

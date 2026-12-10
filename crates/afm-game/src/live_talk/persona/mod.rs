@@ -372,6 +372,15 @@ pub struct VoiceCard {
     /// What the talk is to him (`talk::stakes`): who you are to him, what
     /// rides on it, what he wants from it, what he can point to.
     pub stakes: Vec<String>,
+    /// His hand in this talk (`talk::leverage`, leverage lane LV1): what
+    /// rides on it and who decides, his record against the bar, what he has
+    /// going for him and against him, and how a man with that hand carries
+    /// himself. Empty for a kind the read doesn't cover yet.
+    pub leverage: Vec<String>,
+    /// The respect he carries toward you as the head coach
+    /// (`talk::leverage::respect_words`, Cain 2026-12-10): natural and
+    /// organic, cold only when the relationship has gone bad.
+    pub respect: String,
     /// Who else is in the room and how they sit.
     pub room: Vec<String>,
     /// He'd swear, in this setting.

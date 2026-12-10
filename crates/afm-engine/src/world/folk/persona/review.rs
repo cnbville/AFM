@@ -282,6 +282,20 @@ fn place(v: f64, vals: &[f64], high_good: bool) -> Option<f64> {
     Some(better as f64 / (vals.len() - 1).max(1) as f64)
 }
 
+/// Where a team's points a game placed it among its peers in a season
+/// (scored, or given up): its place (1 the best), of how many, and how to
+/// say where ("in the Big 12"). None with too few peers or games. What a
+/// coordinator knows of his own unit (leverage lane LV1).
+pub fn points_rank(w: &World, team: Team, season: i32, scored: bool) -> Option<(usize, usize, String)> {
+    let (label, rows) = peers(w, team, season)?;
+    let (level, id) = level_of(team)?;
+    let per = |s: &Season| f64::from(if scored { s.points_for } else { s.points_against }) / f64::from(s.games.max(1));
+    let me = w.tally_squad(level, season, id).filter(|s| s.games >= MIN_GAMES)?;
+    let v = per(&me);
+    let better = rows.iter().filter(|s| if scored { per(s) > v + 1e-9 } else { per(s) < v - 1e-9 }).count();
+    Some((better + 1, rows.len(), label))
+}
+
 pub fn ordinal(n: usize) -> String {
     let suffix = match (n % 10, n % 100) {
         (_, 11..=13) => "th",

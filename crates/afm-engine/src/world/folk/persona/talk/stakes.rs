@@ -153,6 +153,9 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
         out.extend(boss_talk(w, s));
     }
     let staff = matches!(kind, Kind::Staff | Kind::OtherCoach);
+    // What he holds (leverage lane LV1): his record, his hand and how he
+    // carries himself go on the card's leverage block.
+    let lev = super::leverage::read(w, Some(s), him);
     let named: Vec<String> = wants
         .iter()
         .take(MAX_WANTS)
@@ -161,6 +164,13 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
             // job one day.
             let w = match (x.kind, him) {
                 (WantKind::Career, Them::Cast(..)) if staff => "your own career: a bigger job one day".to_string(),
+                // A man who can't hold out for years wants his job, not a
+                // long deal.
+                (WantKind::Security, _)
+                    if staff && lev.as_ref().is_some_and(|l| l.hand != super::leverage::Hand::Strong) =>
+                {
+                    "keeping your job".to_string()
+                }
                 _ => you_want_as(x.kind, staff, kind == Kind::Boss),
             };
             if x.met { format!("{w} (he's given you that already)") } else { w }
@@ -174,12 +184,32 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
     }
     let on_trial = hold.is_some() || s.kind == SceneKind::Firing;
     if let (Them::Coach(c), Kind::Staff) = (him, kind) {
-        out.extend(his_case(w, c, on_trial));
-        if on_trial {
-            out.push(takes_a_no(&makeup::makeup(w, him)));
+        if lev.is_some() {
+            // His record, what counts for and against him and how he
+            // carries himself are the leverage block's (`Leverage::card`):
+            // here, only his deal.
+            out.extend(deal_words(w, c));
+        } else {
+            out.extend(his_case(w, c, on_trial));
+            if on_trial {
+                out.push(takes_a_no(&makeup::makeup(w, him)));
+            }
         }
     }
     out
+}
+
+/// His deal as he knows it: when it runs out, and what you'd owe him if
+/// you let him go.
+fn deal_words(w: &World, c: usize) -> Option<String> {
+    let d = w.folk.staff.deal(c)?;
+    let share = if d.buyout > 0.0 { d.buyout } else { 0.25 };
+    let owed = match share {
+        x if x >= 0.75 => "most of what's left on it",
+        x if x >= 0.45 => "about half of what's left on it",
+        _ => "a part of what's left on it",
+    };
+    Some(format!("Your deal runs through the {} season; if he lets you go, he owes you {owed}", d.through))
 }
 
 /// Who's who in a takeover, so the voice never mixes the new head coach up
@@ -346,7 +376,8 @@ fn this_talk(s: &Scene, him: Them, kind: Kind, hold: Option<Holdover>) -> Option
     let about_him = matches!(him, Them::Coach(c) if s.a == c as u64 || s.a == u64::MAX);
     Some(match (s.kind, kind, hold) {
         (SceneKind::Holdover, Kind::Staff, Some(Holdover::OnTheLine)) if about_him => {
-            "This meeting is about your job. He's the new head coach, and he's deciding whether to keep you or bring in his own man. You want to keep your job: make your case the way you would, ask what he needs from you, and if he lets you go, leave with your dignity".into()
+            // How he makes his case is his hand's (`leverage::Leverage::stance`).
+            "This meeting is about your job. He's the new head coach, and he's deciding whether to keep you or bring in his own man. You want to keep your job".into()
         }
         (_, Kind::Staff, Some(Holdover::OnTheLine)) => {
             "Your job is on the line: he's the new head coach and hasn't said yet whether you stay. You want to keep it".into()
@@ -541,15 +572,7 @@ fn his_case(w: &World, c: usize, on_trial: bool) -> Vec<String> {
         }
         out.push(case);
     }
-    if let Some(d) = w.folk.staff.deal(c) {
-        let share = if d.buyout > 0.0 { d.buyout } else { 0.25 };
-        let owed = match share {
-            x if x >= 0.75 => "most of what's left on it",
-            x if x >= 0.45 => "about half of what's left on it",
-            _ => "a part of what's left on it",
-        };
-        out.push(format!("Your deal runs through the {} season; if he lets you go, he owes you {owed}", d.through));
-    }
+    out.extend(deal_words(w, c));
     let post = junior_facts(w, c, true);
     if !post.is_empty() {
         out.push(format!("What you can point to: {}", post.join("; ")));
