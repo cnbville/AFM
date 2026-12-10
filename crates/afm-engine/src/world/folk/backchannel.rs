@@ -671,11 +671,12 @@ fn ghost_risk(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) {
     }
 }
 
-/// Football's yearly spending from the books.
+/// Football's yearly spending from the books (the university's support is
+/// money in, not football's spending: logic lane L2).
 fn football_budget(w: &World, j: usize) -> f64 {
     use crate::world::finance::college as fc;
     w.finance.college.get(j).map_or(0.0, |d| {
-        [fc::SUPPORT, fc::COACHES, fc::STAFF, fc::RECRUITING, fc::SCHOLARSHIPS, fc::REV_SHARE, fc::TRAVEL]
+        [fc::COACHES, fc::STAFF, fc::RECRUITING, fc::SCHOLARSHIPS, fc::REV_SHARE, fc::TRAVEL]
             .iter()
             .map(|&k| d.budget.l[k] as f64)
             .sum()
