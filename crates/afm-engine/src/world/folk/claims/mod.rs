@@ -64,6 +64,7 @@ pub mod truth;
 pub mod words;
 
 pub use alumni::{Alum, Alumni};
+pub(crate) use alumni::{Index as AlumniIndex, PICK_YEARS};
 pub use kinds::{Family, Group, Kind, When, Whose};
 pub use memory::{KEEP_DAYS, Row, Talked};
 pub(crate) use player::GRADE_LINE;

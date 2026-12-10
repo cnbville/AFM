@@ -788,10 +788,38 @@ fn pitch_words(w: &World, s: &Scene, t: &Talk, pt: &Point, tier: Tier, straight:
         vec![format!("recruit.pitch.{}.{}", pt.kind.key(), tier.key())]
     };
     let look = voice::Look::new(w, (s.id as u64) << 16 ^ place_of(pt.kind) as u64 ^ (straight as u64) << 12);
-    keys.iter()
+    let said = keys
+        .iter()
         .find_map(|k| look.part(k, &me, &f))
         .map(|x| voice::tidy(&x))
-        .unwrap_or_else(|| if straight { straight_words(pt) } else { claim_words(pt, tier) })
+        .unwrap_or_else(|| if straight { straight_words(pt) } else { claim_words(pt, tier) });
+    match developed_words(&look, &me, &f, pt) {
+        Some(more) if !straight => format!("{said} {more}"),
+        _ => said,
+    }
+}
+
+/// Your record with kids rated like him, after your picks at his position
+/// (developer's loop lane DL9): how many came in at or under your line,
+/// and how many of those nobody else offered. None when none did.
+fn developed_words(look: &voice::Look, me: &Speaker, f: &Facts, pt: &Point) -> Option<String> {
+    let n = |h: &str| pt.get(h).and_then(|x| x.parse::<i64>().ok()).unwrap_or(0);
+    if pt.kind != Kind::PicksAtPosition || n("low") == 0 {
+        return None;
+    }
+    let key = if n("alone") > 0 { "recruit.pitch.developed.alone" } else { "recruit.pitch.developed" };
+    let plain = || {
+        let low = crate::text::upper_first(pt.get("low_words").unwrap_or_default());
+        let line = pt.get("stars_line").unwrap_or("three stars");
+        match n("alone") {
+            0 => format!("{low} of them came in as {line} or fewer."),
+            _ => format!(
+                "{low} of them came in as {line} or fewer, and {} had no other offer.",
+                pt.get("alone_words").unwrap_or_default()
+            ),
+        }
+    };
+    Some(look.part(key, me, f).map(|x| voice::tidy(&x)).unwrap_or_else(plain))
 }
 
 /// Your staff's note on a point: its read of your proof and, once his file

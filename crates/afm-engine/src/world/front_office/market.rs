@@ -703,6 +703,14 @@ pub fn apply(w: &mut World, e: Employer, r: Role) -> Result<String, String> {
             "{name} wants to sit down with you first. The interview is on your agenda today; they decide after it."
         ));
     }
+    // No head coach there yet: nobody hires his staff for him, so your name
+    // waits for the new man's search (Cain 2026-12-09).
+    if super::super::staff::waits_for_head(w, e, r) {
+        return Ok(format!(
+            "Your name is in at {name}. The {} job waits for their new head coach: he picks his own staff.",
+            r.name()
+        ));
+    }
     let prestige = super::super::staff::prestige_of(w, e);
     super::super::staff::fill_now(w, e, r, prestige);
     let offered = w.career.as_ref().is_some_and(|c| c.market.offers.iter().any(|o| o.employer == e && o.role == r));
