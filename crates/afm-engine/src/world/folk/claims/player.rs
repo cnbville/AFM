@@ -757,9 +757,9 @@ fn life_events(r: &Reader, m: &Man) -> Vec<Point> {
 }
 
 /// A promise's topic, so two promises due the same day are two points.
-pub(super) const PROMISE_TOPICS: [&str; 16] = [
+pub(super) const PROMISE_TOPICS: [&str; 17] = [
     "start", "snaps", "contract", "stay", "booster", "raise", "place", "join", "recruit", "touches", "position",
-    "usage", "draft", "help", "captain", "work",
+    "usage", "draft", "help", "captain", "work", "word",
 ];
 
 fn promise_topic(k: talks::PromiseKind) -> &'static str {
@@ -781,6 +781,7 @@ fn promise_topic(k: talks::PromiseKind) -> &'static str {
         P::Help(_) => 13,
         P::Captain => 14,
         P::Work(_) => 15,
+        P::Parts => 16,
     }]
 }
 

@@ -290,7 +290,10 @@ function cvRight(s, pp, T, moves, v3, key, box) {
   const end = cvEnd(s);
   const wrap = v3 && !end ? `<button type="button" class="st-btn small glass" data-act="cvdo" data-cmd="talk_wrap" data-args='${esc(JSON.stringify({ id: s.id }))}' title="Say your goodbyes. What you didn't argue stands; nothing is held against you for leaving.">Wrap it up</button>` : "";
   const hand = talking ? "" : `<button type="button" class="st-btn small glass ${ppHandCls(s)}" data-act="pphand" data-id="${s.id}" title="See what you give up and what you get first">${esc(ppHandLabel(s))}</button>`;
-  if (!s.done) out.push(`<div class="cv-foot">${hand}${end}${wrap}</div>`);
+  // Promises in your own words (custom promises PW1): build one on the facts
+  // the game keeps, see its card, then give your word.
+  const word = s.promise ? `<button type="button" class="st-btn small glass" data-act="cvword" data-id="${s.id}" title="Promise him something on what the game keeps: his place, his snaps, his scholarship, your staff, your system, your signings, his pay">Give your word</button>` : "";
+  if (!s.done) out.push(`<div class="cv-foot">${word}${hand}${end}${wrap}</div>`);
   return out.join("");
 }
 // The decision a talk didn't settle: the meeting's own picks, in full, one click each.
@@ -455,8 +458,102 @@ function cvBuilder(s, m) {
   return `<div class="cv-build"><div class="cv-h">${esc(b.title || "Build it")}</div><div class="cv-fields">${fields}</div>${b.say ? `<div class="cv-h">You'd say</div><p class="cv-q">${cvT(b.say)}</p>` : ""}${b.judged ? `<div class="cv-h">Judged on · plan setting</div><p class="cv-small">${cvT(b.judged)}</p>` : ""}${b.go ? `<button type="button" class="st-btn primary cv-go" data-act="cvbuild" data-id="${s.id}" data-cmd="${esc(b.go.cmd)}" data-args='${esc(JSON.stringify(b.go.args || {}))}'>${esc(b.go.text || "Say it")}</button>` : ""}</div>`;
 }
 
+// ---------- your word (custom promises PW1) ----------
+// A promise built from facts the game keeps, judged by what he can see. The
+// game sends
+//   people_promise_facts {id} -> {to, family, care, wordsMax, sides:[{code, name}],
+//     facts:[{code, name, note, marks:[[v, t]], args:[[v, t]], arg_is: "about"|"arg"|"",
+//             n:[words, value, low, high, step] | null, spans:[[v, t]]}]}
+//   people_promise_preview {id, fact, about, arg, mark, n, span, side, written, public, words}
+//     -> {title, plain, words, judged:[], sees:[], read, cost, warn:[]}
+//   people_promise_make {same} -> the meeting, with your line and his answer
+// Fact 0 is vague words: a promise that you'll look after him.
+function cvWordFields(x, d) {
+  const f = x.facts.find((o) => o.code === d.fact);
+  const field = (l, h) => `<label class="cv-f"><span>${esc(l)}</span>${h}</label>`;
+  const facts = (x.care ? [[0, "Vague words: you'll look after him"]] : []).concat(x.facts.map((o) => [o.code, o.name]));
+  let h = field("What you give your word on", stMenu('class="large" data-w="fact" aria-label="What you give your word on"', facts, d.fact));
+  if (f) {
+    h += `<small class="sub">${esc(f.note)}</small>`;
+    if (f.args.length) h += field(f.arg_is === "about" ? "Who" : "Which", stMenu(`data-w="${f.arg_is}" aria-label="Which"`, f.args, d[f.arg_is] ?? f.args[0][0]));
+    if (f.marks.length > 1) h += field("Mark", stMenu('data-w="mark" aria-label="Mark"', f.marks, d.mark ?? f.marks[0][0]));
+    if (f.n) h += field(f.n[0], `<input type="number" data-w="n" min="${f.n[2]}" max="${f.n[3]}" step="${f.n[4]}" value="${esc(d.n ?? f.n[1])}">`);
+    if (f.spans.length) h += field("When", stMenu('data-w="span" aria-label="When"', f.spans, d.span ?? f.spans[0][0]));
+    if (x.sides.length > 1) h += field("His side", stMenu('data-w="side" aria-label="His side"', x.sides.map((o) => [o.code, o.name]), d.side ?? 0));
+  } else if (!x.care || d.fact !== 0) {
+    h += stEmpty('class="small"', "Nothing here fits him today.", "", "");
+  } else {
+    h += `<small class="sub">Nothing to check day by day. Going plainly against it later (a cut, a release, a trade, his pay or his scholarship cut) breaks it, weighed by the reasons each person can see.</small>`;
+  }
+  h += `<div class="cv-foot">${stToggle('data-w="written" aria-label="In writing"', d.written, "In writing")}${stToggle('data-w="public" aria-label="Said in public"', d.public, "Said in public")}</div>`;
+  h += field("Your own words", `<textarea data-w="words" rows="3" maxlength="${x.wordsMax}" placeholder="What you'd say to ${esc(x.to)}. Leave it empty to keep it plain.">${esc(d.words || "")}</textarea>`);
+  return h;
+}
+
+// The draft as the form holds it now.
+function cvWordRead(f, x) {
+  const v = (k) => { const e = f.querySelector(`[data-w="${k}"]`); return e ? e.value : undefined; };
+  const on = (k) => { const e = f.querySelector(`[data-w="${k}"]`); return !!e && e.getAttribute("aria-pressed") === "true"; };
+  const d = { fact: Number(v("fact") ?? 0), written: on("written"), public: on("public"), words: String(v("words") || "").trim() };
+  for (const k of ["about", "arg", "mark", "span", "side", "n"]) if (v(k) != null && v(k) !== "") d[k] = Number(v(k));
+  return d;
+}
+
+// One step of the word: its own box, with a way back that says where it goes.
+function cvWordBox(html, ok, no, onOk, wire) {
+  const o = document.createElement("div");
+  o.className = "overlay" + (outside(S.route) ? " pg-dlg" : "");
+  o.innerHTML = `<form class="box ask cv-word">${html}<div class="ask-actions"><button type="button" class="st-btn glass" data-dlg="no">${esc(no)}</button><button type="submit" class="st-btn primary">${esc(ok)}</button></div></form>`;
+  document.body.appendChild(o);
+  const f = o.querySelector("form");
+  if (wire) wire(f);
+  return new Promise((done) => {
+    const keys = (ev) => { if (ev.key === "Escape") { ev.preventDefault(); end(null); } };
+    const end = (v) => { o.remove(); document.removeEventListener("keydown", keys, true); done(v); };
+    document.addEventListener("keydown", keys, true);
+    f.addEventListener("submit", (ev) => { ev.preventDefault(); end(onOk(f)); });
+    o.querySelector("[data-dlg=no]").addEventListener("click", () => end(null));
+    o.addEventListener("mousedown", (ev) => { if (ev.target === o) end(null); });
+  });
+}
+
+async function cvWordFlow(id) {
+  let x;
+  try { x = await api("people_promise_facts", { id }); } catch (e) { toast(e.message); return false; }
+  let d = { fact: x.care ? 0 : (x.facts[0] ? x.facts[0].code : 0), written: false, public: false, words: "" };
+  for (;;) {
+    const head = `<b>Give ${esc(x.to)} your word</b><small class="sub">${x.family ? "His family hears it too: it's their promise as well. " : ""}He judges it by what he can see, and holds you to what you say.</small>`;
+    d = await cvWordBox(`${head}<div class="cv-word-f">${cvWordFields(x, d)}</div>`, "See the card", "Cancel", (f) => cvWordRead(f, x), (f) => {
+      const box = f.querySelector(".cv-word-f");
+      f.addEventListener("click", (ev) => {
+        const t = ev.target.closest && ev.target.closest(".st-toggle[data-w]");
+        if (t) t.setAttribute("aria-pressed", t.getAttribute("aria-pressed") === "true" ? "false" : "true");
+      });
+      // A new fact brings its own choices; what you typed stays.
+      f.addEventListener("change", (ev) => {
+        if (!(ev.target.closest && ev.target.closest('[data-w="fact"]'))) return;
+        const now = cvWordRead(f, x);
+        box.innerHTML = cvWordFields(x, { fact: now.fact, written: now.written, public: now.public, words: now.words });
+      });
+    });
+    if (!d) return false;
+    let card;
+    try { card = await api("people_promise_preview", { id, ...d }); } catch (e) { toast(e.message); continue; }
+    const list = (h, xs) => (xs && xs.length ? `<span class="st-label">${esc(h)}</span>${xs.map((t) => `<small class="sub">${esc(t)}</small>`).join("")}` : "");
+    const html = `<b>${esc(card.title)}</b><p>${esc(card.plain)}.</p>${card.words ? `<p class="cv-q">\u201c${esc(card.words)}\u201d</p>` : ""}${list("How it's judged", card.judged)}${list("Who sees it", card.sees)}${card.read ? `<small class="sub">${esc(card.read)}</small>` : ""}${list("If it breaks", [card.cost])}${(card.warn || []).map((t) => `<small class="sub word">${esc(t)}</small>`).join("")}`;
+    const yes = await cvWordBox(html, "Give your word", "Change it", () => true);
+    if (!yes) continue;
+    try { await api("people_promise_make", { id, ...d }); return true; } catch (e) { toast(e.message); }
+  }
+}
+
 // ---------- what its buttons do ----------
 Object.assign(CORE_MORE, {
+  // Your word: build it, see its card, give it; the meeting shows your line and his answer.
+  cvword: async (el) => {
+    el.disabled = true;
+    try { if (await cvWordFlow(Number(el.dataset.id))) refresh(el); } finally { el.disabled = false; }
+  },
   cvto: (el) => { keep("cvto:" + el.dataset.id, {}).who = el.dataset.v; refresh(el); },
   cvpos: (el) => { keep("cvp", {}).t = el.dataset.v; refresh(el); },
   cvtab: (el) => { keep("cvm:" + el.dataset.id, {}).k = el.dataset.v; refresh(el); },

@@ -1,6 +1,6 @@
 # Big actions: how it works today
 
-Checked against main at c648c3c on 2026-12-01 (lane A1 of the seed 402 sanity check, confirm every big action first). "Finish the day" asking first (lane T5, `big::TIME_ASKS`) checked over main 9b1f810 on 2026-12-02, before it merged.
+Checked against main at c648c3c on 2026-12-01 (lane A1 of the seed 402 sanity check, confirm every big action first). "Finish the day" asking first (lane T5, `big::TIME_ASKS`) checked over main 9b1f810 on 2026-12-02, before it merged. The promises a move would break (custom promises lane PW1, `big::word`) added over main 501f201 on 2026-12-10, before it merged.
 
 ## Quick answers
 
@@ -35,7 +35,8 @@ What is not in the table, and why: plans that wait for a date or a deadline (a c
 
 ## The refusal and the dialog
 
-- The refusal is the command's error, JSON: `{"confirm": {"cmd", "kind", "title", "what", "cost", "back", "ok"}}` (`big::refusal`).
+- The refusal is the command's error, JSON: `{"confirm": {"cmd", "kind", "title", "what", "cost", "back", "ok", "word"}}` (`big::refusal`).
+- **The promises it would break** (custom promises lane PW1, 2026-12-10): `word` lists every open promise at your seat the move goes against, each in words ("It breaks your word to Marcus Hill: that he keeps his place on the team through ..."; at most four, then how many more). `big::word` reads the move as a cut (`college_cut`, `fo_release`), a trade (`fo_trade_propose`'s players you give, `fo_call`, `tf_accept`, `tf_revised`, `tf_dump`, `tf_night`), a man added at a position (`recruit_offer`, `camp_offer`, `portal_offer`, a `chain_sign` offer, `fo_offer`, `fo_sign_squad`, `draft_pick`, `cfl_pick`, `l7_outside_sign`), a coach let go (`people_answer` on a firing or a holdover told you're bringing your own man) or a job taken (`market_accept`), and `folk::parts::warn::breaks` names the promises: a promise of his place or care for him on a cut or a trade, a promise that a coach stays (or "may break" one about a system he installed) when he's let go, a signings cap a new man would pass, and a promise that you'd stay when you take a job. Built kinds and promises in your own words alike. The dialog shows each as its own line in the live colour (`bigSure`, `.sub.word`).
 - `api()` reads it (`bigAsk`), shows the shared dialog with the title in bold and what, cost and back as its small lines (`bigSure`, on `dialog`, the same look as every other question), and sends the call again with `confirmed: true`. Only `true` counts as a yes (`big::confirmed`).
 - A no throws a quiet error the callers' toasts drop (`BIG_NO`, `toast`), so a screen's catch never shows a word for it.
 - The screens no longer ask before a table command themselves; a test reads every screen file and fails on a `sure()` line naming one (`big/tests.rs`, `the_screens_leave_the_asking_to_the_game`).

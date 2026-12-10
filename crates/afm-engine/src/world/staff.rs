@@ -753,7 +753,7 @@ const PAY_MONEY: [(f64, f64); 6] =
 /// a season's worth of wins above the roster.
 const HOT_ABOVE: f64 = 6.0;
 
-fn hotness(w: &World, c: usize) -> f64 {
+pub(crate) fn hotness(w: &World, c: usize) -> f64 {
     let coach = &w.coaches[c];
     let mut h = coach.hiring_buzz();
     let Some(job) = coach.job else { return h };
