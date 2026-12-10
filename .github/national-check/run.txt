@@ -1,7 +1,7 @@
-mode=build
+mode=read
 seed=411
 years=20
 scale=1.0
 minutes=300
 on=1
-run=2
+run=48409143324

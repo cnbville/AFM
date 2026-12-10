@@ -116,6 +116,10 @@ fn history(w: &mut World, dir: &Path, minutes: f64) {
 }
 
 fn read(w: &mut World, dir: &Path, on: u32) {
+    // Each class's last star rating as the services gave it, with the
+    // stars its score alone gives, for the classes played on (the trace
+    // "FBS classes lean on 2-stars").
+    afm_engine::debug::keep_star_ratings(true);
     let t = Instant::now();
     let year = w.year;
     put(dir, &format!("programs_{year}.csv"), &programs(w));
@@ -130,7 +134,28 @@ fn read(w: &mut World, dir: &Path, on: u32) {
         println!("played on to {} in {:.0} s", w.today, t.elapsed().as_secs_f64());
         put(dir, &format!("programs_{year}.csv"), &programs(w));
         put(dir, &format!("class_{year}.csv"), &class(w, year));
+        if let Some(r) = stars(year) {
+            put(dir, &format!("stars_{year}.csv"), &r);
+        }
     }
+}
+
+/// The class's last star rating (`debug::star_rating`): the services' order
+/// down to the 20,000th and every kid owed a speed floor, with the score,
+/// its offer sheet part, his floor, the stars he got and the stars the score
+/// alone gives.
+fn stars(year: i32) -> Option<String> {
+    let (class, day, quotas, rows) = afm_engine::debug::star_rating(year)?;
+    println!("  class {class}: last rating on day {day}, quotas {quotas:?}");
+    let mut s = String::from("class,id,day,rank,score,sheet,film,projection,visibility,floor,stars,plain\n");
+    for r in &rows {
+        let _ = writeln!(
+            s,
+            "{class},{},{day},{},{:.3},{:.3},{:.3},{:.3},{:.3},{},{},{}",
+            r.id, r.rank, r.score, r.sheet, r.film, r.projection, r.visibility, r.floor, r.stars, r.plain
+        );
+    }
+    Some(s)
 }
 
 fn put(dir: &Path, name: &str, text: &str) {

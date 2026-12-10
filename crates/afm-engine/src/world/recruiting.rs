@@ -5918,6 +5918,31 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             w.people[pool[k].person].stars = stars;
             w.note_talent(pool[k].person);
         }
+        #[cfg(feature = "debug")]
+        if crate::debug::stars_wanted() {
+            let plain = service_stars(&specialist, &quotas);
+            let rows = by_star
+                .iter()
+                .enumerate()
+                .filter(|&(r, _)| r < 20_000 || floor[r] > 0)
+                .map(|(r, &k)| {
+                    let x = &pool[k];
+                    crate::debug::StarRow {
+                        id: w.people[x.person].player.id,
+                        rank: r as u32,
+                        score: score[k],
+                        sheet: OFFER_READ * all_mean_sd.1 * sheets[k],
+                        film: x.film,
+                        projection: x.projection,
+                        visibility: x.visibility,
+                        floor: floor[r],
+                        stars: w.people[x.person].stars,
+                        plain: plain[r],
+                    }
+                })
+                .collect();
+            crate::debug::capture_stars(sign_year, today.0, &quotas, rows);
+        }
         // Kickers, punters and long snappers get their own stars from the
         // camps (fix list 1.5); the camps find the snappers once a class,
         // at its first rating.

@@ -112,6 +112,52 @@ pub fn captured() -> Vec<Captured> {
     std::mem::take(&mut CAPTURED.lock().unwrap())
 }
 
+/// The services' last star rating of each class (a measure's read, off
+/// unless a tool turns it on with [`keep_star_ratings`]): every kid down to
+/// the 20,000th of the score's order and every kid owed a speed floor, with
+/// the score, its offer sheet part, the floor, the stars he was given and
+/// the stars the score alone gives (no floors). Only reads: the stars given
+/// are the world's.
+#[derive(Clone, Debug)]
+pub struct StarRow {
+    pub id: u32,
+    pub rank: u32,
+    pub score: f64,
+    pub sheet: f64,
+    pub film: f64,
+    pub projection: f64,
+    pub visibility: f64,
+    pub floor: u8,
+    pub stars: u8,
+    pub plain: u8,
+}
+
+/// One class's last rating: (class, day, quotas, rows).
+pub type StarRating = (i32, i32, Vec<(u8, usize)>, Vec<StarRow>);
+
+static STARS_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static STARS: std::sync::Mutex<Vec<StarRating>> = std::sync::Mutex::new(Vec::new());
+
+/// Keep each class's last star rating from now on.
+pub fn keep_star_ratings(on: bool) {
+    STARS_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn stars_wanted() -> bool {
+    STARS_ON.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn capture_stars(class: i32, day: i32, quotas: &[(u8, usize)], rows: Vec<StarRow>) {
+    let mut s = STARS.lock().unwrap();
+    s.retain(|x| x.0 != class);
+    s.push((class, day, quotas.to_vec(), rows));
+}
+
+/// The class's last kept rating.
+pub fn star_rating(class: i32) -> Option<StarRating> {
+    STARS.lock().unwrap().iter().find(|x| x.0 == class).cloned()
+}
+
 /// A world player's hidden reads (the world reader, lane R2): how visible
 /// he is to recruiters, his grades' trend, and the role he left when he
 /// transferred.
