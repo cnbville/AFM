@@ -1317,6 +1317,36 @@ pub(crate) fn talking(w: &World, t: usize, i: usize) -> bool {
     })
 }
 
+/// When your fifth-year option choices are filed: 4 PM ET on the deadline
+/// (`pro::market::fifth_year_options`).
+pub fn option_due(w: &World) -> Moment {
+    crate::calendar::zone::moment(w.dates.fifth_year_option, crate::world::clock::hour::DEADLINE)
+}
+
+/// The offer sheet another club signed with your player `i`, and when your
+/// answer to it stands (`sheet_due`; undecided, it isn't matched).
+pub fn sheet_on(w: &World, i: usize) -> Option<(&Sheet, Moment)> {
+    let t = club(w).ok()?;
+    let s = w.market.sheets.iter().find(|s| s.person == i && s.old == t)?;
+    Some((s, sheet_due(w, s.until)))
+}
+
+/// When a sheet whose five days run out on `until` is settled: the
+/// market's hour on the first market day from then (`pro::market::opens_on`,
+/// `offer_sheets`), every day in the first two weeks of the league year,
+/// then Tuesdays and Fridays.
+fn sheet_due(w: &World, until: Date) -> Moment {
+    let at = |d: Date| crate::calendar::zone::moment(d, crate::world::clock::hour::MARKET);
+    let mut d = until;
+    while d < w.dates.veterans_report {
+        if market::opens_on(&w.dates, d) {
+            return at(d);
+        }
+        d = d.add(1);
+    }
+    at(until)
+}
+
 /// Sets a fifth-year option choice (it takes effect on the deadline).
 pub fn set_option(w: &mut World, id: u32, take: bool) -> Result<(), String> {
     let t = club(w)?;
@@ -1330,7 +1360,8 @@ pub fn set_option(w: &mut World, id: u32, take: bool) -> Result<(), String> {
     if !ok || w.year < 2011 {
         return Err("He has no fifth-year option to decide.".into());
     }
-    if w.today > w.dates.fifth_year_option {
+    // Filed at the deadline's hour: a choice after it would never land.
+    if w.now() >= option_due(w) {
         return Err("The option deadline has passed.".into());
     }
     w.front_office.nfl.options.retain(|x| x.0 != id);
@@ -1941,6 +1972,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     if d == y.fifth_year_option.add(-8) && super::yours(w, t, Duty::Contracts) {
         let open: Vec<String> = options_open(w, t);
+        let due = option_due(w);
         if !open.is_empty() {
             remind_due(
                 w,
@@ -1951,10 +1983,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
                     open.join(", ")
                 ),
                 true,
-                Some((
-                    crate::calendar::zone::moment(y.fifth_year_option, crate::world::clock::hour::DEADLINE),
-                    "Undecided options are declined: each player plays out his rookie deal.".to_string(),
-                )),
+                Some((due, "Undecided options are declined: each player plays out his rookie deal.".to_string())),
             );
         }
     }
@@ -1968,18 +1997,18 @@ pub(crate) fn day(w: &mut World, d: Date) {
         }
         w.front_office.nfl.sheets_told.push((id, year));
         let name = w.people[i].name.clone();
+        // The sheet is settled on the first market day from its last day
+        // (`sheet_due`, `pro::market::offer_sheets`); undecided, it isn't
+        // matched (`sheet_match`).
+        let by = sheet_due(w, until);
         let text = format!(
             "The {} signed {name} to an offer sheet: {} {} at {} a year. You have until {} to match.",
             w.nfl[o.team].name,
             o.years,
             crate::world::folk::noun(o.years, "year"),
             super::dollars(o.apy),
-            date_text(until)
+            date_text(by.date)
         );
-        // The sheet is settled at the NFL's deadline hour of its last day
-        // (`pro::market::offer_sheets`); undecided, it isn't matched
-        // (`sheet_match`).
-        let by = crate::calendar::zone::moment(until, crate::world::clock::hour::DEADLINE);
         let club = w.nfl[o.team].name;
         super::tell_due(w, d, text, &[i], by, format!("Not matched by then: {name} signs with the {club}."));
     }

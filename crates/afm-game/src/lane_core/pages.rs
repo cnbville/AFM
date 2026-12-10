@@ -1625,7 +1625,7 @@ pub fn coach_page(w: &World, c: usize) -> Result<Value, String> {
         .enumerate()
         .filter(|(_, x)| x.mentor == Some(c))
         .map(|(i, x)| {
-            json!({ "id": i, "name": x.name, "job": views::coach(w, i).ok().map(|v| v["job"].clone()), "reputation": views::reputation_words(x.reputation) })
+            json!({ "id": i, "name": x.name, "job": views::coach(w, i).ok().map(|v| v["job"].clone()), "reputation": views::coach_standing_words(w, i) })
         })
         .collect();
     let mut developed: Vec<Value> = w
@@ -1765,7 +1765,7 @@ pub fn career_page(w: &World) -> Value {
         })
         .collect();
     v["market"] = json!(open);
-    v["stock"] = json!(views::reputation_words(co.reputation));
+    v["stock"] = json!(views::coach_standing_words(w, c.coach));
     v
 }
 

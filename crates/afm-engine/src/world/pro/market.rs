@@ -1971,6 +1971,17 @@ pub(crate) fn open_league_year(w: &mut World, d: Date) {
     rank_totals(w);
 }
 
+/// Whether the market runs on day `d` (at the market hour, `pro::step`):
+/// every day from the tampering window to two weeks into the league year,
+/// then Tuesdays and Fridays until camp. Offer sheets are settled then too.
+pub(crate) fn opens_on(y: &crate::calendar::YearDates, d: Date) -> bool {
+    let opened = y.tampering_open.map_or(y.league_year.date, |m| m.date);
+    d >= opened
+        && d < y.veterans_report
+        && (y.league_year.date.days_to(d) <= 14
+            || matches!(d.weekday(), crate::calendar::Weekday::Tue | crate::calendar::Weekday::Fri))
+}
+
 /// RFA offer sheets (from 1993, until the April deadline): a team that
 /// values a tendered player well above his tender and will give up the
 /// tender's pick signs him to a sheet; his team has five days to match
