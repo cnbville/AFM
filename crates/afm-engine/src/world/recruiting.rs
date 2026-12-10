@@ -2501,11 +2501,7 @@ pub(crate) fn counted_rosters(w: &World, season: i32) -> Vec<usize> {
         .people
         .par_iter()
         .with_min_len(4096)
-        .filter_map(|p| {
-            super::counts::signee_place(w, p, season).or_else(|| {
-                if super::portal_room::before_fixes() { None } else { super::counts::commit_place(w, p, season) }
-            })
-        })
+        .filter_map(|p| super::counts::signee_place(w, p, season).or_else(|| super::counts::commit_place(w, p, season)))
         .collect();
     for j in signees {
         n[j] += 1;

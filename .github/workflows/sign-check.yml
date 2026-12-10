@@ -1,22 +1,28 @@
-name: Sign check (January portal measure)
-# TEMPORARY (thread "Measure the January portal fix", 2026-12-09): the world
-# measure of PRs 848 and 852. One full-size world on the stand-in, seed 521,
-# built twice: "after" is main, "before" turns both fixes off with the
-# temporary AFM_PORTAL_BEFORE switch (`portal_room::before_fixes`). Each arm
-# runs on its own machine; the outputs are in the run's summary and its
-# artifacts. The switch and this file go before the lane's pull request.
+name: Sign check
+# Signing day and the January portal measured on a world (sanity check J15;
+# the measure of PRs 848 and 852 in docs/trials/january-portal-commitments.md):
+# one world on the stand-in, played on from the morning after the Super Bowl
+# to the day after the next signing day, with `sign_check`'s read-outs. A
+# full-size world (scale 1.0, 3 years of history) takes about 3 hours on one
+# machine; a thread's container restarts too often to hold it. By hand only
+# (Actions, Sign check, Run workflow): it is a world run, so it needs Cain's
+# cost yes. The output is in the run's summary and its artifact.
 on:
-  push:
-    paths:
-      - .github/workflows/sign-check.yml
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: "World scale"
+        default: "1.0"
+      years:
+        description: "Years of history"
+        default: "3"
+      seed:
+        description: "Seed (a new one: see the seeds taken in project memory)"
+        default: "521"
 jobs:
-  arm:
+  world:
     runs-on: ubuntu-latest
     timeout-minutes: 340
-    strategy:
-      fail-fast: false
-      matrix:
-        arm: ["after", "before"]
     steps:
       - uses: actions/checkout@v4
       - name: Make room
@@ -25,14 +31,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile
         run: cargo build --release --bin sign_check
-      - name: The world, ${{ matrix.arm }} the two fixes
+      - name: The world
         run: |
-          if [ "${{ matrix.arm }}" = before ]; then export AFM_PORTAL_BEFORE=1; fi
-          ./target/release/sign_check 1.0 3 521 2>&1 | tee sign-${{ matrix.arm }}.txt
-          { echo '```'; grep -v "^by program" sign-${{ matrix.arm }}.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ./target/release/sign_check "${{ inputs.scale }}" "${{ inputs.years }}" "${{ inputs.seed }}" 2>&1 | tee sign-check.txt
+          { echo '```'; grep -v "^by program" sign-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sign-${{ matrix.arm }}
-          path: sign-${{ matrix.arm }}.txt
+          name: sign-check
+          path: sign-check.txt
           retention-days: 14
