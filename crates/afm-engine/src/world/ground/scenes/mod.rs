@@ -34,7 +34,12 @@ pub mod eye;
 mod visit;
 
 use crate::calendar::date_text;
-pub use coaches::{clinic_day, convention_day};
+pub(crate) use coaches::away;
+#[cfg(test)]
+pub(crate) use coaches::away_crowd;
+pub use coaches::{
+    AWAY_STATES, Away, afca_day, afca_host, away_states, clinic_day, clinic_reach, convention_day, state_words,
+};
 
 use super::people::{self, Who};
 use super::standing::{self, Contact, Level};
