@@ -398,6 +398,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - Likely cause: in `GAPS.md` ("NFL scoring runs 4 to 7 points over real"). Cain chose on 2026-10-19 to leave NFL passing as it was for now.
 - Touches: the match engine, NFL stat lines, contracts by production.
 - Status: known. Listed only because every engine lane is now built.
+- Traced 2026-12-09 (thread "Fix realism audit item 16"; `docs/match-engine.md`, "Pass interference after the drive to the ball, and where NFL passing runs hot"). One cause fixed: defensive pass interference read which way a trailing defender's body pointed, so when defenders began driving at the catch point (engine gaps item 14, the same day) it doubled (NFL test league 1.37 accepted a team game, real 0.50); it now reads whether he found the ball, sized again by depth: 0.59, NFL points 28.5 to 28.0 and 29.7 to 29.1 on seeds 1 and 2, FBS 27.7 to 27.1 (real 27.0). The rest traced, not built: a thrown ball is caught at about the real rate, but every dropback gains 1.2 to 1.9 yards more than real at every down and distance, and third downs end without a throw 7% of the time (real 16%); the passer's bar, man and zone lag each move points under a point. Two causes in `GAPS.md`, each its own lane: zone defenders never play the sticks (new) and the passer checks down a third as often as real. Status: partly fixed.
 
 ### Low
 
