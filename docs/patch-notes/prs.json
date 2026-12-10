@@ -6312,6 +6312,33 @@
   "title": "Infractions lane IF1: one store for every rule broken and every case",
   "tldr": ""
  },
+ "924": {
+  "auto": false,
+  "bullets": [
+   "A player who didn't start is paid by how well he played, how much he played and the year he is growing into.",
+   "Rotation players earn half of what a starter playing at their level would, backups two fifths.",
+   "Power 4 medians by position now sit near the real College Sports Commission figures."
+  ],
+  "h": "c8dd5a0ab9c3",
+  "look": "your NIL desk's roster split on July 1.",
+  "players": true,
+  "title": "NIL medians on true roles: a non-starter's revenue share reads the starters' curve",
+  "tldr": "College backups and rotation players are now paid like real Power 4 programs pay them, so your revenue share spreads across the roster the way it does in real life."
+ },
+ "925": {
+  "auto": false,
+  "bullets": [
+   "Reporters ask about the whole range again: the play calling, the depth behind a hurt player, the staff, the young players, the officials and more.",
+   "Each answer on offer speaks to that question, and still keeps its usual effect.",
+   "Injury, trouble and midseason answers still state the real facts first, then answer the question.",
+   "The boss's season review and goals meeting answer his actual question too."
+  ],
+  "h": "9ccde9f76131",
+  "look": "your next weekly press conference after a game.",
+  "players": true,
+  "title": "Talks: every press, boss and parents' question gets its own answers (logic lane L5)",
+  "tldr": "Press conferences, the boss's meetings and the parents' night now answer the question you were actually asked, across thousands more questions."
+ },
  "926": {
   "auto": false,
   "bullets": [],
@@ -6320,6 +6347,19 @@
   "players": false,
   "title": "Engine gaps item 25: where the teams' spread comes from; one round robin for every check tool",
   "tldr": ""
+ },
+ "928": {
+  "auto": false,
+  "bullets": [
+   "Defensive back rooms at the top level have the mix real rosters have.",
+   "Quarterback rooms no longer lean the wrong way.",
+   "Only new worlds change; your saves stay as they are."
+  ],
+  "h": "7560a6ce8a6d",
+  "look": "a top program's roster page, sorted by position.",
+  "players": true,
+  "title": "Refit the race odds for FBS quarterbacks and defensive backs (engine gaps item 28)",
+  "tldr": "New worlds' college quarterback rooms and defensive backfields now look more like real rosters."
  },
  "929": {
   "auto": false,
@@ -6356,5 +6396,33 @@
   "players": false,
   "title": "Bonds store packed: same results, 28-44% smaller (lane L7)",
   "tldr": ""
+ },
+ "933": {
+  "auto": false,
+  "bullets": [
+   "Every owner has an age and a family, and the boss you talk to is the owner on the club's books.",
+   "When an owner dies, his son, daughter or wife takes over, or his estate sells the club.",
+   "Owners sell their clubs, and the Packers' board elects a new president when the old one retires.",
+   "A new owner gives the coach and general manager he inherited less time."
+  ],
+  "h": "38fc2530537b",
+  "look": "the news for owner deaths and club sales, and your owner on the money page.",
+  "players": true,
+  "title": "NFL owners as people: deaths, heirs, estates and sales (logic lane L1)",
+  "tldr": "NFL clubs now change hands like real ones. Owners grow old and die, families take over, estates sell, and a new owner often brings in his own general manager and head coach."
+ },
+ "937": {
+  "auto": false,
+  "bullets": [
+   "Power conference teams now play a real non-conference slate: about one FCS visitor, one or two power opponents and a bought home game against a smaller school.",
+   "Home teams win non-conference games about as often as real.",
+   "Field goals and extra points are blocked about as rarely as in real football.",
+   "College coaches go for two about as often as real college coaches."
+  ],
+  "h": "e81b01324b12",
+  "look": "your team's schedule page a few seasons ahead.",
+  "players": true,
+  "title": "Realism audit item 19: the FBS home edge and finals by 3 and 7",
+  "tldr": "College seasons look more like real ones: big programs buy home games from smaller schools instead of filling up on power matchups, and close games land on 3 and 7 more often."
  }
 }

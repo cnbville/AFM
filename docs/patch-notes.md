@@ -8,6 +8,33 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.875 (10 Dec, shipped): talks: every press, boss and parents' question gets its own answers (logic lane L5) (PR #925), NIL medians on true roles: a non-starter's revenue share reads the starters' curve (PR #924), NFL owners as people: deaths, heirs, estates and sales (logic lane L1) (PR #933), and 2 more
+**TLDR:** 5 changes ship together. Press conferences, the boss's meetings and the parents' night now answer the question you were actually asked, across thousands more questions. College backups and rotation players are now paid like real Power 4 programs pay them, so your revenue share spreads across the roster the way it does in real life. Plus 3 more below.
+- Talks: every press, boss and parents' question gets its own answers (logic lane L5) (PR #925): Press conferences, the boss's meetings and the parents' night now answer the question you were actually asked, across thousands more questions.
+- Reporters ask about the whole range again: the play calling, the depth behind a hurt player, the staff, the young players, the officials and more. (PR #925)
+- Each answer on offer speaks to that question, and still keeps its usual effect. (PR #925)
+- Injury, trouble and midseason answers still state the real facts first, then answer the question. (PR #925)
+- The boss's season review and goals meeting answer his actual question too. (PR #925)
+- NIL medians on true roles: a non-starter's revenue share reads the starters' curve (PR #924): College backups and rotation players are now paid like real Power 4 programs pay them, so your revenue share spreads across the roster the way it does in real life.
+- A player who didn't start is paid by how well he played, how much he played and the year he is growing into. (PR #924)
+- Rotation players earn half of what a starter playing at their level would, backups two fifths. (PR #924)
+- Power 4 medians by position now sit near the real College Sports Commission figures. (PR #924)
+- NFL owners as people: deaths, heirs, estates and sales (logic lane L1) (PR #933): NFL clubs now change hands like real ones. Owners grow old and die, families take over, estates sell, and a new owner often brings in his own general manager and head coach.
+- Every owner has an age and a family, and the boss you talk to is the owner on the club's books. (PR #933)
+- When an owner dies, his son, daughter or wife takes over, or his estate sells the club. (PR #933)
+- Owners sell their clubs, and the Packers' board elects a new president when the old one retires. (PR #933)
+- A new owner gives the coach and general manager he inherited less time. (PR #933)
+- Realism audit item 19: the FBS home edge and finals by 3 and 7 (PR #937): College seasons look more like real ones: big programs buy home games from smaller schools instead of filling up on power matchups, and close games land on 3 and 7 more often.
+- Power conference teams now play a real non-conference slate: about one FCS visitor, one or two power opponents and a bought home game against a smaller school. (PR #937)
+- Home teams win non-conference games about as often as real. (PR #937)
+- Field goals and extra points are blocked about as rarely as in real football. (PR #937)
+- College coaches go for two about as often as real college coaches. (PR #937)
+- Refit the race odds for FBS quarterbacks and defensive backs (engine gaps item 28) (PR #928): New worlds' college quarterback rooms and defensive backfields now look more like real rosters.
+- Defensive back rooms at the top level have the mix real rosters have. (PR #928)
+- Quarterback rooms no longer lean the wrong way. (PR #928)
+- Only new worlds change; your saves stay as they are. (PR #928)
+- Look at: your next weekly press conference after a game. (PR #925) your NIL desk's roster split on July 1. (PR #924) the news for owner deaths and club sales, and your owner on the money page. (PR #933)
+
 ## 0.2.870 (10 Dec, shipped): every high school boy can transfer for real reasons (high school differences lane HS3) (PR #903), kickoff legs and short returns: the leg by level, the hang, the NFHS touchback, the NFL's standing start, the wall and the returner on the move (PR #904), the passer's eyes stay on the man he decided on (engine gaps item 15) (PR #906), and 15 more
 **TLDR:** 18 changes ship together. High school players now change schools the way real ones do, so rosters shift every year and you can win or lose a kid in the summer. Kickoffs now play out like real ones at every level. High school kickers can't boom it like college kickers, and a short kick gets a real return instead of being smothered. Plus 16 more below.
 - Every high school boy can transfer for real reasons (high school differences lane HS3) (PR #903): High school players now change schools the way real ones do, so rosters shift every year and you can win or lose a kid in the summer.

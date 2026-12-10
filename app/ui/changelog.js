@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.875", date: "10 Dec", title: "Refit the race odds for FBS quarterbacks and defensive backs (engine gaps item 28) and 4 more",
+    notes: [
+      "Press conferences, the boss's meetings and the parents' night now answer the question you were actually asked, across thousands more questions.",
+      "Reporters ask about the whole range again: the play calling, the depth behind a hurt player, the staff, the young players, the officials and more.",
+      "Each answer on offer speaks to that question, and still keeps its usual effect.",
+      "Injury, trouble and midseason answers still state the real facts first, then answer the question.",
+      "The boss's season review and goals meeting answer his actual question too.",
+      "College backups and rotation players are now paid like real Power 4 programs pay them, so your revenue share spreads across the roster the way it does in real life.",
+    ],
+  },
+  {
     v: "0.2.870", date: "10 Dec", title: "A pressed button shows the game is working on it (UI lane L6) and 12 more",
     notes: [
       "High school players now change schools the way real ones do, so rosters shift every year and you can win or lose a kid in the summer.",
