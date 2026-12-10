@@ -127,10 +127,10 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 | 13 | Too few undrafted players in the NFL | Not started (also L1) |
 | 15 | NFL games missed read at a quarter of real | Not started (also L1) |
 | 17 | Stars against the draft: unrated recruits are 5.5% of picks (real 25.2%), five-stars spread over too many programs | Not started |
-| 18 | Kickers last 14 years at the median (real 6) | Not started |
 | 21 | Draft picks come from 118 colleges a year (real 97) | Not started |
 | 24 | Reader housekeeping: odd-28 still shows open; the champions count, quarterbacks' peak age and roster size read the wrong thing | Not started |
 | 2 | Program fortunes: talent read like for like (#918) | Results on an engine world wait on Cain's cost yes |
+| 18 | Kickers last 14 years at the median (real 6) | Built 2026-12-10: every club and the market read a kicker's kicks (`world/pro/kicks.rs`). The world measure waits on Cain's cost yes |
 | 3 | Defenders' impossible seasons: its lanes built 2026-11-25 to 2026-12-07 | The college side and two men at the catch were traced, not built (college long runs went to GP1) |
 | 4 | Quarterbacks go first overall too rarely | Built once (#662), still short of real |
 | 6 | The lower divisions score too much | The name read built (#871); two causes traced, not built |

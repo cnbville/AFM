@@ -13,6 +13,7 @@ pub mod bargain;
 pub mod cfl;
 pub mod games;
 pub mod honors;
+pub mod kicks;
 pub mod leagues;
 pub mod market;
 pub mod money;
@@ -490,7 +491,8 @@ pub(crate) fn rebuild(w: &mut World) {
 /// on him.
 pub(crate) fn grade(w: &World, t: usize, i: usize) -> f64 {
     let p = &w.people[i];
-    let ovr = p.player.overall();
+    // A kicker's kicks count with his rating (realism audit item 18).
+    let ovr = kicks::seen(w, i);
     let seasons = p.pro.as_ref().map_or(0, |c| c.seasons.len()) as f64;
     let skill = w.nfl.get(t).map_or(10.0, |x| x.draft_skill);
     let sd = crate::career::draft_board_noise(skill) * 0.6 / (1.0 + 0.4 * seasons);
@@ -546,6 +548,7 @@ pub(crate) fn mirror(w: &mut World) {
             let k = pos.index();
             let slots = depth_slots(pos);
             for (slot, &i) in w.clubs[t].depth.get(k).map_or(&[][..], |v| v.as_slice()).iter().enumerate() {
+                let rating = kicks::seen(w, i);
                 let p = &w.people[i].player;
                 let role = if slot < slots.starters {
                     PlayingTime::Starter
@@ -554,13 +557,7 @@ pub(crate) fn mirror(w: &mut World) {
                 } else {
                     PlayingTime::Backup
                 };
-                lists[k].push(Member {
-                    rating: p.overall(),
-                    age: p.age,
-                    id: Some(i as u32),
-                    role: Some(role),
-                    depth: None,
-                });
+                lists[k].push(Member { rating, age: p.age, id: Some(i as u32), role: Some(role), depth: None });
             }
         }
         for &i in &w.clubs[t].roster {
@@ -568,7 +565,7 @@ pub(crate) fn mirror(w: &mut World) {
             if p.pro.as_ref().is_some_and(|c| c.status == Status::PracticeSquad) {
                 let k = p.player.position.index();
                 lists[k].push(Member {
-                    rating: p.player.overall(),
+                    rating: kicks::seen(w, i),
                     age: p.player.age,
                     id: Some(i as u32),
                     role: Some(PlayingTime::PracticeSquad),
@@ -1127,7 +1124,7 @@ fn street_or_new(w: &mut World, pos: Position) -> usize {
                 && p.pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent && !c.on_waivers)
                 && !w.market.pending.iter().any(|x| x.person == i)
         })
-        .map(|i| (w.people[i].player.overall(), i))
+        .map(|i| (kicks::seen(w, i), i))
         .max_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     if let Some((_, i)) = street {
         return i;
@@ -1303,6 +1300,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 // year's deals), then its pay ladders: the veterans by
                 // position after last season.
                 market::set_shares(w);
+                kicks::fill_rates(w);
                 market::set_ladders(w);
                 // Cap cuts and restructures start right after the season, so teams
                 // can talk with their own free agents (real: February into March).
@@ -1701,7 +1699,7 @@ pub(crate) fn ask(w: &World, i: usize, year: i32, d: Date) -> (f64, u32) {
     let p = &w.people[i];
     let c = p.pro.as_ref();
     let credited = c.map_or(0, |c| c.credited);
-    let g = p.player.overall();
+    let g = kicks::seen(w, i);
     let weeks = (w.dates.league_year.date.days_to(d).max(0) / 7) as u32 + c.map_or(0, |c| c.weeks_unsigned);
     let min = money::minimum(year, credited);
     let rel = market::market_grade(w, p.player.position, g);
@@ -1732,7 +1730,7 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
                 && !w.market.pending.iter().any(|x| x.person == i)
         })
         .collect();
-    pool.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
+    pool.sort_by(|&a, &b| kicks::seen(w, b).total_cmp(&kicks::seen(w, a)));
     let mut changed = false;
     for i in pool {
         let pos = w.people[i].player.position;
@@ -2870,6 +2868,7 @@ fn unsigned_week(w: &mut World, d: Date) {
         })
         .collect();
     for i in pros {
+        let seen = kicks::seen(w, i);
         let p = &mut w.people[i];
         let c = p.pro.as_mut().unwrap();
         c.weeks_unsigned += 1;
@@ -2877,7 +2876,7 @@ fn unsigned_week(w: &mut World, d: Date) {
         let ethic = p.player.personality.work_ethic;
         c.sharpness = clamp(c.sharpness - 0.02 - 0.002 * (10.0 - ethic), 0.4, 1.0);
         let pos = p.player.position;
-        let gap = p.player.overall() - floor[pos.index()].min(99.0);
+        let gap = seen - floor[pos.index()].min(99.0);
         let call = clamp(0.5 + gap / 8.0, 0.02, 0.95) * if pos == Position::QB { 1.3 } else { 1.0 };
         let age = p.player.age as f64;
         let love = p.player.personality.love_of_game;
@@ -2940,6 +2939,8 @@ pub(crate) fn retire(w: &mut World, i: usize, d: Date, why: &str) {
 /// read on persons).
 fn season_end(w: &mut World, d: Date) {
     let year = w.year;
+    // The season's make rates, before anyone retires (realism audit item 18).
+    kicks::set_rates(w);
     let pros: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::Pro).collect();
     let season_games = w.rules.nfl_games.max(1);
     // A season on the stand-in has no box scores: a player on a roster at
