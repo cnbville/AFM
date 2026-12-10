@@ -435,9 +435,12 @@ fn openings(w: &World, role: Role, team: Team) -> usize {
 }
 
 /// Your way out as he can see it: a man on your staff who could run his
-/// side, good coaches out of work who have done his job.
+/// side, good coaches out of work who have done his job. Each man's
+/// standing as your level sees him (coach standing reads the résumé).
 fn your_way_out(w: &World, c: usize, role: Role, team: Team, f: &mut Vec<Factor>) {
-    let rep = w.coaches[c].reputation;
+    let e = team.employer();
+    let at = |k: usize| crate::world::staff::standing_at(w, k, e);
+    let rep = at(c);
     let me = makeup::your_coach(w);
     if let (Role::OffensiveCoordinator | Role::DefensiveCoordinator, Some(side)) = (role, role.offense()) {
         let up = facts::assistants(w, team)
@@ -446,9 +449,9 @@ fn your_way_out(w: &World, c: usize, role: Role, team: Team, f: &mut Vec<Factor>
                 k != c
                     && Some(k) != me
                     && matches!(r, Role::PositionCoach(g) if g != Group::Specialists && g.offense() == side)
-                    && w.coaches[k].reputation >= rep
+                    && at(k) >= rep
             })
-            .max_by(|a, b| w.coaches[a.0].reputation.total_cmp(&w.coaches[b.0].reputation).then(b.0.cmp(&a.0)));
+            .max_by(|a, b| at(a.0).total_cmp(&at(b.0)).then(b.0.cmp(&a.0)));
         if let Some((k, _)) = up {
             push(
                 f,
@@ -470,13 +473,14 @@ fn your_way_out(w: &World, c: usize, role: Role, team: Team, f: &mut Vec<Factor>
     let free = w
         .coaches
         .iter()
-        .filter(|x| {
+        .enumerate()
+        .filter(|&(k, x)| {
             x.job.is_none()
                 && !x.retired
                 && x.junior_now().is_none()
                 && x.show_cause.is_none_or(|y| y < w.year)
-                && x.reputation >= rep
                 && x.history.last().is_some_and(|s| rung(s.role) <= rung(role))
+                && at(k) >= rep
         })
         .count();
     if free >= FREE_MANY {
